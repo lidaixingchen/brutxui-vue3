@@ -237,6 +237,33 @@ test('API 文档生成检查读取候选快照并保持工作树与 index 不变
     assert.equal(readFileSync(join(repoRoot, DOCS_API_OUTPUT), 'utf8'), '{"description":"unstaged"}\n')
 })
 
+test('仅暂存 API 生成辅助脚本时检查文档候选快照', async t => {
+    for (const inputPath of [
+        'scripts/docs/component-doc-coverage.ts',
+        'scripts/shared/fs-native.mjs',
+        'scripts/shared/path.mjs',
+    ]) {
+        await t.test(inputPath, async subtest => {
+            const repoRoot = createRepo()
+            subtest.after(() => disposeRepo(repoRoot))
+            stageFile(repoRoot, inputPath, 'export const staged = true\n')
+            stageFile(repoRoot, 'scripts/docs/check-doc-links.mjs', 'export const unrelated = true\n')
+            modifyWorktree(repoRoot, inputPath, 'export const staged = false\n')
+            const calls = []
+            const result = await checkStagedSnapshot({
+                repoRoot,
+                generatorRunner: createRunner(calls, ({ candidateRoot }) => {
+                    assert.equal(readFileSync(join(candidateRoot, inputPath), 'utf8'), 'export const staged = true\n')
+                    return successfulRun()
+                }),
+            })
+
+            assert.deepEqual(result.packages, ['docs'])
+            assert.deepEqual(calls.map(call => call.packageName), ['docs'])
+        })
+    }
+})
+
 test('API 文档生成失败指出只读检查命令', async t => {
     const repoRoot = createRepo()
     t.after(() => disposeRepo(repoRoot))

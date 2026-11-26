@@ -16,6 +16,11 @@ const DOCS_PACKAGE_FILES = new Set(['apps/docs/package.json', 'apps/docs/tsconfi
 const ROOT_PACKAGE_FILES = new Set(['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'turbo.json'])
 const UI_PACKAGE_FILES = new Set(['packages/ui/package.json', 'packages/ui/api-contract.ts', 'packages/ui/tsconfig.json'])
 const SHARED_PACKAGE_FILES = new Set(['packages/shared/package.json', 'packages/shared/tsconfig.json'])
+const GENERATOR_HELPER_FILES = new Set([
+    'scripts/docs/component-doc-coverage.ts',
+    'scripts/shared/fs-native.mjs',
+    'scripts/shared/path.mjs',
+])
 const COMPONENT_PAGE_DIRECTORIES = ['apps/docs/components/', 'apps/docs/en/components/']
 const UI_API_SOURCE_DIRECTORIES = ['packages/ui/src/', 'packages/ui/scripts/']
 const SHARED_SOURCE_DIRECTORY = 'packages/shared/src/'
@@ -34,6 +39,8 @@ const WATCH_ROOTS = [
     { relativePath: 'packages/ui/scripts', recursive: true },
     { relativePath: 'packages/shared', recursive: false },
     { relativePath: 'packages/shared/src', recursive: true },
+    ...Array.from(new Set([...GENERATOR_HELPER_FILES].map(file => path.posix.dirname(file))),
+        relativePath => ({ relativePath, recursive: false })),
 ]
 
 function normalizeRelativePath(relativePath) {
@@ -45,6 +52,7 @@ export function isDocsApiGenerationInput(relativePath) {
     if (!normalized || normalized === '.' || TEST_FILE_PATTERN.test(normalized)) return false
     if (ROOT_PACKAGE_FILES.has(normalized) || ROOT_TYPESCRIPT_CONFIGURATION.test(normalized)) return true
     if (DOCS_PACKAGE_FILES.has(normalized) || UI_PACKAGE_FILES.has(normalized) || SHARED_PACKAGE_FILES.has(normalized)) return true
+    if (GENERATOR_HELPER_FILES.has(normalized)) return true
     if (normalized === API_TYPES_FILE || normalized === VITEPRESS_CONFIG_FILE) return true
     if (normalized.startsWith(`${API_CONTENT_DIRECTORY}/`)) return true
     if (COMPONENT_PAGE_DIRECTORIES.some(directory => normalized.startsWith(directory))) return true

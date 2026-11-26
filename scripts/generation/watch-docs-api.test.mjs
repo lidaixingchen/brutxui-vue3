@@ -75,6 +75,12 @@ test('只将 API 清单依赖变化作为文档生成输入', () => {
     assert.equal(isDocsApiGenerationInput('apps/docs/.vitepress/api-content/button.ts'), true)
     assert.equal(isDocsApiGenerationInput('apps/docs/en/components/button.md'), true)
     assert.equal(isDocsApiGenerationInput('packages/ui/scripts/api-docs/catalog.ts'), true)
+    assert.equal(isDocsApiGenerationInput('scripts/docs/component-doc-coverage.ts'), true)
+    assert.equal(isDocsApiGenerationInput('scripts/shared/fs-native.mjs'), true)
+    assert.equal(isDocsApiGenerationInput('scripts/shared/path.mjs'), true)
+    assert.equal(isDocsApiGenerationInput('scripts\\shared\\fs-native.mjs'), true)
+    assert.equal(isDocsApiGenerationInput('scripts/docs/check-doc-links.mjs'), false)
+    assert.equal(isDocsApiGenerationInput('scripts/shared/fs-native.test.mjs'), false)
     assert.equal(isDocsApiGenerationInput('tsconfig.base.json'), true)
     assert.equal(isDocsApiGenerationInput('apps/docs/.vitepress/api-generated/button.en.json'), false)
     assert.equal(isDocsApiGenerationInput('packages/ui/scripts/api-docs/catalog.test.ts'), false)
@@ -105,11 +111,19 @@ test('文件监听器连接源码目录并忽略无关文档', () => {
     emit('packages/ui/src', 'components/button/Button.vue')
     emit('apps/docs/components', 'button.md')
     emit('apps/docs', 'blog/announcement.md')
+    emit('scripts/docs', 'component-doc-coverage.ts')
+    emit('scripts/docs', 'check-doc-links.mjs')
+    emit('scripts/shared', 'fs-native.mjs')
+    emit('scripts/shared', 'path.mjs')
+    emit('scripts/shared', 'fs-native.test.mjs')
 
     assert.equal(watched.find(item => item.watchPath === path.resolve('/candidate/packages/ui/src')).options.recursive, true)
     assert.deepEqual(changes, [
         'packages/ui/src/components/button/Button.vue',
         'apps/docs/components/button.md',
+        'scripts/docs/component-doc-coverage.ts',
+        'scripts/shared/fs-native.mjs',
+        'scripts/shared/path.mjs',
     ])
     close()
     assert.equal(closedCount, watched.length)
