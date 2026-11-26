@@ -801,7 +801,7 @@
             "references": [
               {
                 "name": "FormStep",
-                "text": "export interface FormStep {\n    /** 向导内唯一且稳定的步骤标识 */\n    id: string\n    title: string\n    description?: string\n    icon?: Component\n    /** 入参为全量 values（跨步骤共享的扁平字段集合），约定只返回当前步骤相关字段的错误 */\n    validator?: (values: Record<string, unknown>) => ValidationResult\n    /** 线性导航下可跳过（不要求完成即可前进），但不豁免 validator */\n    optional?: boolean\n}",
+                "text": "export interface FormStep {\n    /** 向导内唯一且稳定的步骤标识 */\n    id: string\n    title: string\n    description?: string\n    icon?: Component\n    /** 入参为全量 values（跨步骤共享的扁平字段集合），约定只返回当前步骤相关字段的错误 */\n    validator?: (values: Record<string, unknown>) => ValidationResult\n    /** 可直接跨过的线性前置步骤，通过下一步离开和完成表单时仍执行已启用的校验 */\n    optional?: boolean\n}",
                 "id": "type-packages%2Fui%2Fsrc%2Fcomponents%2Fform%2Fform-wizard-types.ts%23FormStep"
               }
             ]
@@ -897,7 +897,7 @@
             ],
             "references": []
           },
-          "description": "Validates the current step when advancing, and revalidates all steps with validators when completing, including optional steps.",
+          "description": "Uses parent-accepted values to validate the current step on Next, revalidate required preceding steps during linear advancement, and validate every step with a validator on completion.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/form-wizard-types.ts",
@@ -967,7 +967,7 @@
             ],
             "references": []
           },
-          "description": "Requires preceding required steps to be completed before forward navigation. Optional steps may be skipped; backward navigation is unrestricted.",
+          "description": "Forward navigation requires all preceding required steps to be complete and pass any enabled validation. Optional steps can be skipped, and backward navigation is unrestricted.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/form-wizard-types.ts",
@@ -1065,7 +1065,7 @@
             "literals": [],
             "references": []
           },
-          "description": "Emits the target and previous zero-based indices on navigation or when completion validation returns to a failing step.",
+          "description": "Emits once when the active step changes, with the target and previous zero-based indices.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/FormWizard.vue"
@@ -1099,7 +1099,7 @@
             "literals": [],
             "references": []
           },
-          "description": "Emits the target and blocking indices when linear navigation encounters an incomplete required preceding step.",
+          "description": "Emits the target and blocking indices when linear advancement encounters a required preceding step that is incomplete or fails validation.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/FormWizard.vue"
@@ -1120,7 +1120,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/FormWizard.vue",
-            "line": 217
+            "line": 286
           },
           "origin": "supplement"
         }

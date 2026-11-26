@@ -8,7 +8,7 @@ export interface FormStep {
     icon?: Component
     /** 入参为全量 values（跨步骤共享的扁平字段集合），约定只返回当前步骤相关字段的错误 */
     validator?: (values: Record<string, unknown>) => ValidationResult
-    /** 线性导航下可跳过（不要求完成即可前进），但不豁免 validator */
+    /** 可直接跨过的线性前置步骤，通过下一步离开和完成表单时仍执行已启用的校验 */
     optional?: boolean
 }
 
@@ -28,6 +28,7 @@ export interface FormWizardProps {
 }
 
 export interface FormWizardContext {
+    /** 当前步骤索引，赋值与调用 goToStep 采用同一导航规则 */
     currentStep: Ref<number>
     steps: ComputedRef<FormStep[]>
     values: ComputedRef<Record<string, unknown>>
@@ -35,9 +36,9 @@ export interface FormWizardContext {
     updateValues: (values: Record<string, unknown>) => void
     nextStep: () => void
     previousStep: () => void
-    /** 实现层已做边界防御：越界（<0 或 >= steps.length）时静默忽略 */
+    /** 请求跳转到指定索引，目标为当前步骤或越界时保持当前步骤 */
     goToStep: (step: number) => void
-    /** 提交前校验所有带 validator 的步骤，全部通过才触发 complete */
+    /** 启用 validateOnNext 时在提交前校验所有带 validator 的步骤，全部通过后触发 complete */
     complete: () => void
     /** undefined 表示该步骤未校验或已通过；非 undefined 表示存在校验失败记录（errors 可能为空对象） */
     getStepErrors: (step: number) => Record<string, string> | undefined

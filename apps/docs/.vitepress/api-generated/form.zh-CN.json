@@ -801,7 +801,7 @@
             "references": [
               {
                 "name": "FormStep",
-                "text": "export interface FormStep {\n    /** 向导内唯一且稳定的步骤标识 */\n    id: string\n    title: string\n    description?: string\n    icon?: Component\n    /** 入参为全量 values（跨步骤共享的扁平字段集合），约定只返回当前步骤相关字段的错误 */\n    validator?: (values: Record<string, unknown>) => ValidationResult\n    /** 线性导航下可跳过（不要求完成即可前进），但不豁免 validator */\n    optional?: boolean\n}",
+                "text": "export interface FormStep {\n    /** 向导内唯一且稳定的步骤标识 */\n    id: string\n    title: string\n    description?: string\n    icon?: Component\n    /** 入参为全量 values（跨步骤共享的扁平字段集合），约定只返回当前步骤相关字段的错误 */\n    validator?: (values: Record<string, unknown>) => ValidationResult\n    /** 可直接跨过的线性前置步骤，通过下一步离开和完成表单时仍执行已启用的校验 */\n    optional?: boolean\n}",
                 "id": "type-packages%2Fui%2Fsrc%2Fcomponents%2Fform%2Fform-wizard-types.ts%23FormStep"
               }
             ]
@@ -897,7 +897,7 @@
             ],
             "references": []
           },
-          "description": "前进时验证当前步骤；完成时重新验证全部带 validator 的步骤，包括 optional 步骤。",
+          "description": "使用父组件确认的值执行步骤校验。点击下一步时校验当前步骤，线性前进时重新验证必选前置步骤，完成时验证全部带 validator 的步骤。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/form-wizard-types.ts",
@@ -967,7 +967,7 @@
             ],
             "references": []
           },
-          "description": "向前导航前要求目标之前的必选步骤已完成；optional 步骤可跳过，向后导航不受此限制。",
+          "description": "向前导航要求目标前的必选步骤已完成，并通过已启用的校验。可直接跨过 optional 步骤或向后导航。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/form-wizard-types.ts",
@@ -1065,7 +1065,7 @@
             "literals": [],
             "references": []
           },
-          "description": "导航切换或完成校验失败后回到错误步骤时，发出目标与先前的步骤索引，均从 0 开始。",
+          "description": "实际切换步骤时发出一次，依次提供目标索引与先前的步骤索引，均从 0 开始。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/FormWizard.vue"
@@ -1099,7 +1099,7 @@
             "literals": [],
             "references": []
           },
-          "description": "线性导航遇到未完成的必选前置步骤时，发出目标索引和阻塞步骤索引。",
+          "description": "线性前进遇到未完成或校验失败的必选前置步骤时，发出目标索引和阻塞步骤索引。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/FormWizard.vue"
@@ -1120,7 +1120,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/FormWizard.vue",
-            "line": 217
+            "line": 286
           },
           "origin": "supplement"
         }

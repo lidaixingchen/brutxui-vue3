@@ -58,10 +58,7 @@ const completedSteps = ref(new Set<string>())
 const stepErrors = ref(new Map<string, Record<string, string>>())
 const currentStep = computed({
     get: () => activeStepId.value === undefined ? 0 : Math.max(stepIds.value.indexOf(activeStepId.value), 0),
-    set: (index) => {
-        const step = props.steps[index]
-        if (step) activeStepId.value = step.id
-    },
+    set: goToStep,
 })
 
 const stepperSteps = computed<StepperStep[]>(() =>
@@ -93,12 +90,14 @@ watch(stepIds, (ids, previousIds) => {
 })
 
 watch(() => props.modelValue, () => {
-    // 同批回退时，仍从发起编辑的步骤清除该步骤及后续步骤的校验结论。
+    // 已确认的字段可影响任一步骤的规则。
+    stepErrors.value.clear()
+
+    // 同批回退时，仍从发起编辑的步骤重置完成进度。
     const sourceId = pendingValueBatch?.sourceStepId
     const sourceIndex = sourceId === undefined ? -1 : stepIds.value.indexOf(sourceId)
     for (const id of stepIds.value.slice(sourceIndex < 0 ? currentStep.value : sourceIndex)) {
         completedSteps.value.delete(id)
-        stepErrors.value.delete(id)
     }
 }, { deep: true })
 
@@ -107,7 +106,6 @@ function validateStep(step: FormStep, index: number, values: Record<string, unkn
 
     const result = step.validator(values)
     if (!result.valid) {
-        completedSteps.value.delete(step.id)
         stepErrors.value.set(step.id, result.errors)
         emit('validation-error', index, result.errors)
         return false
@@ -117,57 +115,65 @@ function validateStep(step: FormStep, index: number, values: Record<string, unkn
     return true
 }
 
-// 跳转步骤的统一入口：goToStep（线性拦截后）与 complete（失败回跳）共用，
-// 避免跳转语义在两处漂移
-function setCurrentStep(step: number) {
+function setCurrentStep(index: number, stepId: string) {
+    if (stepId === activeStepId.value) return
+
     const previousStep = currentStep.value
-    currentStep.value = step
-    emit('step-change', step, previousStep)
+    activeStepId.value = stepId
+    emit('step-change', index, previousStep)
 }
 
-function navigateToStep(step: number) {
-    if (!props.steps[step]) return
+function navigateToStep(index: number, advance: boolean) {
+    const target = props.steps[index]
+    if (!target || target.id === activeStepId.value) return
 
-    if (props.linear && step > currentStep.value) {
-        for (let i = 0; i < step; i++) {
+    const from = currentStep.value
+    const values = props.modelValue
+    if (advance) {
+        const current = currentStepConfig.value
+        if (!current || (props.validateOnNext && !validateStep(current, from, values))) return
+        completedSteps.value.add(current.id)
+    }
+
+    if (props.linear && index > from) {
+        for (let i = 0; i < index; i++) {
             const prerequisite = props.steps[i]
-            if (!prerequisite.optional && !completedSteps.value.has(prerequisite.id)) {
-                emit('navigation-blocked', step, i)
+            if (prerequisite.optional || (advance && i === from)) continue
+            if (!completedSteps.value.has(prerequisite.id) ||
+                (props.validateOnNext && !validateStep(prerequisite, i, values))) {
+                emit('navigation-blocked', index, i)
                 return
             }
         }
     }
 
-    setCurrentStep(step)
+    setCurrentStep(index, target.id)
 }
 
-function goToStep(step: number) {
-    const targetId = stepIds.value[step]
-    if (targetId === undefined) return
+function requestNavigation(index: number, advance = false) {
+    const targetId = stepIds.value[index]
+    if (targetId === undefined || targetId === activeStepId.value) return
 
-    if (props.linear && step > currentStep.value) {
-        withConfirmedValues(() => navigateToStep(stepIds.value.indexOf(targetId)))
+    if (advance || (props.linear && index > currentStep.value)) {
+        withConfirmedValues(() => {
+            const targetIndex = advance ? currentStep.value + 1 : stepIds.value.indexOf(targetId)
+            navigateToStep(targetIndex, advance)
+        })
     } else {
-        navigateToStep(step)
+        navigateToStep(index, advance)
     }
 }
 
+function goToStep(step: number) {
+    requestNavigation(step)
+}
+
 function nextStep() {
-    if (!currentStepConfig.value || isLastStep.value) return
-
-    withConfirmedValues(() => {
-        const step = currentStepConfig.value
-        if (!step || isLastStep.value) return
-        if (props.validateOnNext && !validateStep(step, currentStep.value, props.modelValue)) return
-
-        completedSteps.value.add(step.id)
-        navigateToStep(currentStep.value + 1)
-    })
+    requestNavigation(currentStep.value + 1, true)
 }
 
 function previousStep() {
-    if (isFirstStep.value) return
-    navigateToStep(currentStep.value - 1)
+    requestNavigation(currentStep.value - 1)
 }
 
 function complete() {
@@ -177,7 +183,7 @@ function complete() {
             for (const [index, step] of props.steps.entries()) {
                 if (!step.validator) continue
                 if (!validateStep(step, index, values)) {
-                    if (step.id !== activeStepId.value) setCurrentStep(index)
+                    setCurrentStep(index, step.id)
                     return
                 }
                 completedSteps.value.add(step.id)

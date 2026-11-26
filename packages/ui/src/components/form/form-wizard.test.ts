@@ -156,18 +156,21 @@ describe('FormWizard', () => {
         expect(wrapper.text()).toContain('Name is required')
     })
 
-    it('navigates to specific step when clicking indicator', async () => {
+    it('navigates without checking prerequisites in non-linear mode', async () => {
+        const validator = vi.fn(() => ({ valid: false, errors: { name: 'Required' } }))
         const wrapper = mount(FormWizard, {
             props: {
-                steps: testSteps,
-                validateOnNext: false,
+                steps: [{ ...testSteps[0], validator }, ...testSteps.slice(1)],
                 linear: false,
             },
             global: globalProvide,
         })
         const stepButtons = wrapper.findAll('[role="listitem"] button')
         await stepButtons[2].trigger('click')
-        expect(wrapper.emitted('step-change')).toBeTruthy()
+        await wrapper.findAll('button').find(button => button.text() === 'Previous')!.trigger('click')
+        await wrapper.findAll('button').find(button => button.text() === 'Next')!.trigger('click')
+        expect(wrapper.emitted('step-change')).toEqual([[2, 0], [1, 2], [2, 1]])
+        expect(validator).not.toHaveBeenCalled()
     })
 
     it('clears completedSteps of downstream steps when modelValue changes', async () => {
@@ -310,6 +313,112 @@ describe('FormWizard', () => {
     })
 
     describe('model update and navigation', () => {
+        it('applies the same linear navigation to context writes, methods, and the indicator', async () => {
+            const steps = [testSteps[0], { ...testSteps[1], optional: true }, testSteps[2]]
+            let wizard!: ReturnType<typeof useFormWizard>
+            const Consumer = defineComponent({
+                setup() {
+                    wizard = useFormWizard()
+                    return () => h('span')
+                },
+            })
+            const wrapper = mount(FormWizard, {
+                props: { steps },
+                global: globalProvide,
+                slots: { 'step-step1': () => h(Consumer) },
+            })
+            const finalIndicator = wrapper.findAll('[data-step-button]')[2]
+
+            wizard.currentStep.value = 2
+            wizard.goToStep(2)
+            await finalIndicator.trigger('click')
+            expect(wizard.currentStep.value).toBe(0)
+            expect(wrapper.emitted('navigation-blocked')).toEqual([[2, 0], [2, 0], [2, 0]])
+            expect(wrapper.emitted('step-change')).toBeUndefined()
+
+            wizard.nextStep()
+            wizard.currentStep.value = 2
+            wizard.currentStep.value = 2
+            wizard.goToStep(2)
+            wizard.nextStep()
+            await finalIndicator.trigger('click')
+            expect(wizard.currentStep.value).toBe(2)
+            expect(wrapper.get('[aria-label="Review"][role="tabpanel"]').isVisible()).toBe(true)
+            expect(wrapper.emitted('step-change')).toEqual([[1, 0], [2, 1]])
+            expect(wrapper.emitted('complete')).toBeUndefined()
+        })
+
+        it('allows skipping an optional prerequisite and validates it on Next and Complete', async () => {
+            const errors = { address: 'Address is required' }
+            const validator = vi.fn(() => ({ valid: false, errors }))
+            const steps = [testSteps[0], { ...testSteps[1], validator, optional: true }, testSteps[2]]
+            const wrapper = mount(FormWizard, { props: { steps }, global: globalProvide })
+            const navButton = (text: string) => wrapper.findAll('button').find(button => button.text() === text)!
+
+            await navButton('Next').trigger('click')
+            expect(validator).not.toHaveBeenCalled()
+            await navButton('Next').trigger('click')
+            expect(wrapper.emitted('validation-error')).toEqual([[1, errors]])
+            expect(wrapper.emitted('step-change')).toEqual([[1, 0]])
+            await wrapper.findAll('[data-step-button]')[2].trigger('click')
+            expect(validator).toHaveBeenCalledTimes(1)
+            expect(wrapper.emitted('navigation-blocked')).toBeUndefined()
+
+            await navButton('Complete').trigger('click')
+            expect(wrapper.emitted('complete')).toBeUndefined()
+            expect(wrapper.emitted('validation-error')).toEqual([[1, errors], [1, errors]])
+            expect(wrapper.emitted('step-change')).toEqual([[1, 0], [2, 1], [1, 2]])
+        })
+
+        it.each([true, false])('checks prerequisites against the parent model after a downstream edit (accepted: %s)', async (accept) => {
+            const errors = { paymentAllowed: 'Payment unavailable' }
+            const validator = vi.fn((values: Record<string, unknown>) => ({ valid: Boolean(values.paymentAllowed), errors }))
+            const steps = [{ ...testSteps[0], validator }, ...testSteps.slice(1)]
+            let wizard!: ReturnType<typeof useFormWizard>
+            const Consumer = defineComponent({
+                setup() {
+                    wizard = useFormWizard()
+                    return () => h('span')
+                },
+            })
+            const modelValue = ref<Record<string, unknown>>({ paymentAllowed: true })
+            const Host = defineComponent({
+                setup() {
+                    return () => h(FormWizard, {
+                        steps,
+                        modelValue: modelValue.value,
+                        'onUpdate:modelValue': (values) => {
+                            if (accept) modelValue.value = values
+                        },
+                    }, { 'step-step1': () => h(Consumer) })
+                },
+            })
+            const host = mount(Host, { global: globalProvide })
+            const wrapper = host.getComponent(FormWizard)
+            const nextButton = () => host.findAll('button').find(button => button.text() === 'Next')!
+
+            await nextButton().trigger('click')
+            wizard.updateValues({ paymentAllowed: false })
+            await nextButton().trigger('click')
+            await flushPromises()
+
+            expect(validator.mock.calls).toEqual([[{ paymentAllowed: true }], [{ paymentAllowed: !accept }]])
+            expect(wizard.currentStep.value).toBe(accept ? 1 : 2)
+            expect(wrapper.emitted('step-change')).toEqual(accept ? [[1, 0]] : [[1, 0], [2, 1]])
+            expect(wrapper.emitted('navigation-blocked')).toEqual(accept ? [[2, 0]] : undefined)
+            expect(wrapper.emitted('validation-error')).toEqual(accept ? [[0, errors]] : undefined)
+            expect(wizard.getStepErrors(0)).toEqual(accept ? errors : undefined)
+
+            if (accept) {
+                wizard.updateValues({ paymentAllowed: true })
+                await nextButton().trigger('click')
+                await flushPromises()
+                expect(wizard.currentStep.value).toBe(2)
+                expect(wizard.getStepErrors(0)).toBeUndefined()
+                expect(wrapper.emitted('step-change')).toEqual([[1, 0], [2, 1]])
+            }
+        })
+
         it.each(['accept', 'normalize-first', 'reject-first'] as const)('merges consecutive proposals against the committed model (%s)', async (policy) => {
             const Consumer = defineComponent({
                 setup() {

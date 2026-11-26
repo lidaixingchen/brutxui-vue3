@@ -233,7 +233,7 @@ Access the wizard context within FormWizard child components:
 
 ```ts
 const {
-    currentStep,    // Ref<number> - Current step
+    currentStep,    // Ref<number> - Current step, writable to request navigation
     steps,          // ComputedRef<FormStep[]> - Step configuration
     values,         // ComputedRef<Record<string, unknown>> - Form data
     updateValues,   // (values: Record<string, unknown>) => void - Update form data
@@ -248,7 +248,9 @@ const {
 } = useFormWizard()
 ```
 
-You can call `updateValues()` several times in one interaction. The wizard emits the first update immediately, then merges each subsequent patch into the `modelValue` accepted by the parent. A following `nextStep()`, forward `goToStep()` in linear mode, or `complete()` waits for those updates before validating. If the parent waits for a remote response to update `modelValue`, call the navigation or submission method after the parent accepts the change.
+You can call `updateValues()` several times in one interaction. The wizard emits the first update immediately, then merges each subsequent patch into the `modelValue` accepted by the parent. `nextStep()`, a forward jump in linear mode, and `complete()` wait for the pending updates and validate the values accepted by the parent. If the parent waits for a remote response to update `modelValue`, request navigation or submission after the parent accepts the change.
+
+Assigning to `currentStep.value` follows the same rules as calling `goToStep()` or using the step indicator. In linear mode, forward jumps require all required steps before the target to be complete. Next completes the current step. With `validateOnNext` enabled, the wizard revalidates required preceding steps against the latest shared values. If a prerequisite is incomplete or fails validation, the wizard stays on the current step and emits `navigation-blocked`. Read validation errors with `getStepErrors()`. Each step transition emits `step-change` once.
 
 ## Programmatic Control
 
@@ -315,9 +317,8 @@ function handleReset() {
 
 ### FormWizard Navigation
 
-- The step indicator uses `role="tablist"` and `role="tab"` semantics.
+- The step indicator uses a list and buttons. The current step is marked with `aria-current="step"`.
 - Supports keyboard navigation (Tab, Enter, Space).
-- When `linear` mode is enabled, blocked steps are identified with `aria-disabled`.
 
 ## FAQ
 
@@ -327,7 +328,7 @@ A: Make sure you have correctly installed and configured the `vee-validate` and 
 
 **Q: How do I skip validation for certain steps in FormWizard?**
 
-A: Set `optional: true` in the `steps` configuration to mark a step as optional. Optional steps do not trigger validation when advancing. For finer control, you can customize the validation logic in the step's `validator` function and return `{ valid: true, errors: {} }` to skip validation conditionally.
+A: Set `optional: true` to allow linear navigation to skip the step. With `validateOnNext` enabled, clicking Next on that step or completing the form still runs its `validator`. To skip validation conditionally, have the `validator` return `{ valid: true, errors: {} }` based on the current shared values.
 
 **Q: Why isn't the FormConditional condition function working?**
 

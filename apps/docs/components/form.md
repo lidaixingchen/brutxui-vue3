@@ -232,7 +232,7 @@ interface ValidationResult {
 
 ```ts
 const {
-    currentStep,    // Ref<number> - 当前步骤
+    currentStep,    // Ref<number> - 当前步骤，赋值时请求导航
     steps,          // ComputedRef<FormStep[]> - 步骤配置
     values,         // ComputedRef<Record<string, unknown>> - 表单数据
     updateValues,   // (values: Record<string, unknown>) => void - 更新表单数据
@@ -247,7 +247,9 @@ const {
 } = useFormWizard()
 ```
 
-同一次操作可以多次调用 `updateValues()`。第一份更新立即发出，后续更新依次合并到父组件确认的 `modelValue`。紧接着调用 `nextStep()`、线性向前的 `goToStep()` 或 `complete()` 时，向导等这些更新完成后再校验。如果父组件需要等待远程响应才更新 `modelValue`，请在确认后调用导航或提交方法。
+同一次操作可以多次调用 `updateValues()`。第一份更新立即发出，后续更新依次合并到父组件确认的 `modelValue`。`nextStep()`、线性向前跳转和 `complete()` 会等待同批更新处理完毕，再使用父组件确认的值校验。如果父组件需要等待远程响应才更新 `modelValue`，请在确认后请求导航或提交。
+
+给 `currentStep.value` 赋值与调用 `goToStep()` 等效，步骤指示器也使用这条规则。线性向前跳转要求目标之前的必选步骤都已完成。“下一步”会完成当前步骤。启用 `validateOnNext` 时，向导用最新的共享表单值重新验证必选前置步骤。前置步骤未完成或校验失败时，向导停留在当前步骤并发出 `navigation-blocked`，校验错误可通过 `getStepErrors()` 读取。每次实际切换只发出一次 `step-change`。
 
 ## 程序化控制
 
@@ -315,9 +317,8 @@ function handleReset() {
 
 ### FormWizard 导航
 
-- 步骤指示器使用 `role="tablist"` 和 `role="tab"` 语义。
+- 步骤指示器使用列表和按钮，当前步骤通过 `aria-current="step"` 标识。
 - 支持键盘导航（Tab、Enter、Space）。
-- 当 `linear` 模式启用时，被阻止的步骤会通过 `aria-disabled` 标识。
 
 ## 常见问题
 
@@ -327,7 +328,7 @@ A: 请确认已正确安装并配置了 `vee-validate` 和 `@vee-validate/zod` �
 
 **Q: FormWizard 中如何跳过某些步骤的验证？**
 
-A: 在 `steps` 配置中设置 `optional: true` 可将步骤标记为可选，可选步骤在前进时不会触发验证。如果需要更精细的控制，可以在步骤的 `validator` 函数中自定义验证逻辑，根据条件返回 `{ valid: true, errors: {} }` 来跳过验证。
+A: 设置 `optional: true` 后，线性跳转可以直接跨过该步骤。启用 `validateOnNext` 时，点击该步骤的“下一步”或完成表单仍会执行其 `validator`。如需按条件跳过验证，可在 `validator` 中根据当前共享值返回 `{ valid: true, errors: {} }`。
 
 **Q: FormConditional 的条件函数为什么不生效？**
 
