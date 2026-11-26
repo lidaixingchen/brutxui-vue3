@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, reactive, ref, useModel, watch } from 'vue'
 import { cn } from '@/lib/utils'
 import { useUpload } from '@/composables/useUpload'
 import type { UploadFile, UploadError, UploadRequestOptions } from './upload-types'
@@ -61,22 +61,29 @@ const emit = defineEmits<{
 
 let isUnmounted: boolean = false
 
+const fileListModel = useModel(props, 'fileList')
+
 // 内部文件列表
 const internalFileList = ref<UploadFile[]>([...props.fileList])
 
 interface UploadAttempt {
     readonly file: UploadFile
+    retryRequested?: boolean
     request?: {
         readonly controller: AbortController
         readonly onAbort: () => void
     }
 }
 
+type UploadAdmission = Promise<UploadAttempt | undefined>
+
 type UploadResult =
     | { status: 'success' | 'canceled' }
     | { status: 'error', error: UploadError }
 
 const uploadAttempts = new Map<string, UploadAttempt>()
+let admissionQueue = Promise.resolve()
+let activeAdmission: { attempt: UploadAttempt, result: UploadAdmission } | undefined
 
 function isCurrentAttempt(attempt: UploadAttempt): boolean {
     return uploadAttempts.get(attempt.file.id) === attempt
@@ -228,6 +235,13 @@ async function startUpload(attempt: UploadAttempt): Promise<void> {
 
 // 重试上传
 async function retryUpload(uploadFile: UploadFile): Promise<void> {
+    const admission = activeAdmission
+    if (admission?.attempt.file.id === uploadFile.id) {
+        const { attempt } = admission
+        attempt.retryRequested = true
+        if (await admission.result !== attempt || !isCurrentAttempt(attempt)) return
+    }
+
     const listedFile = internalFileList.value.find(file => file.id === uploadFile.id)
     const file = listedFile ?? uploadAttempts.get(uploadFile.id)?.file ?? uploadFile
     if (isUnmounted || file.status === 'success') return
@@ -255,106 +269,120 @@ async function retryUpload(uploadFile: UploadFile): Promise<void> {
     await startUpload(attempt)
 }
 
-// 处理文件选择
-async function handleFileSelect(files: FileList | File[]): Promise<void> {
+function reportSelectionError(file: File, message: string): void {
+    const error: UploadError = { message }
+    props.onError?.(error, {
+        id: '',
+        name: file.name,
+        size: file.size,
+        type: file.type,
+        status: 'error',
+        progress: 0,
+        error,
+    })
+}
+
+function hasReachedFileLimit(): boolean {
+    return props.limit !== undefined && internalFileList.value.length >= props.limit
+}
+
+function reportFileLimitError(file: File): void {
+    reportSelectionError(file, `最多只能上传 ${props.limit} 个文件`)
+}
+
+async function admitFile(file: File, result: UploadAdmission): UploadAdmission {
     if (isUnmounted) return
-    const fileArray = Array.from(files)
-    const pendingUploads: UploadAttempt[] = []
-
-    function reportLimitError(file: File) {
-        const error: UploadError = {
-            message: `最多只能上传 ${props.limit} 个文件`,
-        }
-        props.onError?.(error, {
-            id: '',
-            name: file.name,
-            size: file.size,
-            type: file.type,
-            status: 'error',
-            progress: 0,
-            error,
-        })
+    if (hasReachedFileLimit()) {
+        reportFileLimitError(file)
+        return
     }
 
+    const uploadFile = reactive(createUploadFile(file))
+    const attempt: UploadAttempt = { file: uploadFile }
+    activeAdmission = { attempt, result }
+    uploadAttempts.set(uploadFile.id, attempt)
+    let admitted = false
     try {
-        for (const file of fileArray) {
-            if (isUnmounted) return
-
-            // 验证文件大小
-            if (!validateFileSize(file)) {
-                const error: UploadError = {
-                    message: `文件 ${file.name} 大小超过限制`,
-                }
-                props.onError?.(error, {
-                    id: '',
-                    name: file.name,
-                    size: file.size,
-                    type: file.type,
-                    status: 'error',
-                    progress: 0,
-                    error,
-                })
-                continue
-            }
-
-            if (!matchesAccept(file)) {
-                const error: UploadError = {
-                    message: `文件 ${file.name} 类型不符合要求`,
-                }
-                props.onError?.(error, {
-                    id: '',
-                    name: file.name,
-                    size: file.size,
-                    type: file.type,
-                    status: 'error',
-                    progress: 0,
-                    error,
-                })
-                continue
-            }
-
-            // 预检剩余数量额度（快速失败，避免超限文件触发耗时的 beforeUpload）
-            if (props.limit !== undefined && internalFileList.value.length >= props.limit) {
-                reportLimitError(file)
-                continue
-            }
-
-            // 执行 beforeUpload 钩子
-            if (props.beforeUpload) {
-                const result = await props.beforeUpload(file)
-                if (isUnmounted) return
-                if (result === false) continue
-            }
-
-            // 严格验证剩余数量额度（在 beforeUpload 之后紧邻校验，避免异步挂起期间并发超限）
-            if (props.limit !== undefined && internalFileList.value.length >= props.limit) {
-                reportLimitError(file)
-                continue
-            }
-
-            const uploadFile = reactive(createUploadFile(file))
-            const attempt = { file: uploadFile }
-            uploadAttempts.set(uploadFile.id, attempt)
-            pendingUploads.push(attempt)
-            internalFileList.value.push(uploadFile)
-            emit('update:fileList', [...internalFileList.value])
-            if (isUnmounted) return
-            if (uploadFile.status === 'ready' && internalFileList.value.includes(uploadFile)) {
-                emit('file-change', uploadFile)
-            }
-            if (isUnmounted) return
+        internalFileList.value.push(uploadFile)
+        fileListModel.value = [...internalFileList.value]
+        if (isUnmounted) return
+        if (uploadFile.status === 'ready' && internalFileList.value.includes(uploadFile)) {
+            emit('file-change', uploadFile)
         }
+        if (isUnmounted) return
 
-        if (pendingUploads.length > 0) {
-            // 先同步父组件在文件新增事件中提交的列表，再启动整批上传。
-            await nextTick()
-            if (props.autoUpload) await Promise.allSettled(pendingUploads.map(startUpload))
+        // 等待父组件确认本次提交的列表，下一次准入以确认后的列表为准。
+        await nextTick()
+        if (isUnmounted || !isCurrentAttempt(attempt)) return
+        const index = internalFileList.value.indexOf(uploadFile)
+        if (index === -1) return
+        if (!fileListModel.value.some(file => file.id === uploadFile.id)) {
+            internalFileList.value.splice(index, 1)
+            cancelUpload(uploadFile)
+            return
         }
+        admitted = true
+        return attempt
     } finally {
-        for (const attempt of pendingUploads) {
-            if (!attempt.request) releaseUpload(attempt)
+        if (!admitted) releaseUpload(attempt)
+        activeAdmission = undefined
+    }
+}
+
+function queueAdmission(file: File): UploadAdmission {
+    const result: UploadAdmission = admissionQueue.then(() => admitFile(file, result))
+    admissionQueue = result.then(() => {}, () => {})
+    return result
+}
+
+async function handleFileSelect(files: FileList | File[]): Promise<void> {
+    const requests: Promise<unknown>[] = []
+
+    for (const file of Array.from(files)) {
+        if (isUnmounted) return
+
+        if (!validateFileSize(file)) {
+            reportSelectionError(file, `文件 ${file.name} 大小超过限制`)
+            continue
+        }
+
+        if (!matchesAccept(file)) {
+            reportSelectionError(file, `文件 ${file.name} 类型不符合要求`)
+            continue
+        }
+
+        if (hasReachedFileLimit()) {
+            await admissionQueue
+            if (isUnmounted) return
+            if (hasReachedFileLimit()) {
+                reportFileLimitError(file)
+                continue
+            }
+        }
+
+        if (props.beforeUpload) {
+            try {
+                const allowed = await props.beforeUpload(file)
+                if (isUnmounted) return
+                if (allowed === false) continue
+            } catch (reason) {
+                if (isUnmounted) return
+                const message = reason instanceof Error ? reason.message : reason
+                reportSelectionError(file, typeof message === 'string' && message ? message : `文件 ${file.name} 未通过上传前校验`)
+                continue
+            }
+        }
+
+        const attempt = await queueAdmission(file)
+        if (!attempt || attempt.retryRequested) continue
+        if (props.autoUpload) {
+            requests.push(Promise.allSettled([startUpload(attempt)]))
+        } else {
+            releaseUpload(attempt)
         }
     }
+
+    await Promise.all(requests)
 }
 
 // 删除文件
@@ -380,7 +408,7 @@ async function handleFileRemove(file: UploadFile): Promise<void> {
     internalFileList.value.splice(index, 1)
     cancelUpload(listedFile)
     if (isUnmounted) return
-    emit('update:fileList', [...internalFileList.value])
+    fileListModel.value = [...internalFileList.value]
     if (isUnmounted) return
     emit('file-remove', listedFile)
 }

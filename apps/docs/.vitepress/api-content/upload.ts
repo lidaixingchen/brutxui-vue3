@@ -30,8 +30,8 @@ const content = {
                     "en": "Maximum retry attempts per file. Once reached, another retry reports an error and does not start an upload."
                 },
                 "beforeUpload": {
-                    "zh": "在文件加入列表前运行的同步或异步校验；返回 false 时跳过该文件。",
-                    "en": "A synchronous or asynchronous check run before a file is added to the list. Returning false skips that file."
+                    "zh": "按选择顺序逐个校验文件。返回 false 时跳过当前文件，抛出异常或 Promise 拒绝时通过 onError 报告校验失败，再处理下一个文件。",
+                    "en": "Validates each file in selection order. Returning false skips the current file. Throwing or rejecting reports a validation failure through onError, then processing continues with the next file."
                 },
                 "beforeRemove": {
                     "zh": "删除文件前运行的同步或异步确认；返回 false 时保留该文件。",
@@ -46,16 +46,16 @@ const content = {
                     "en": "Selects the text, picture, or picture-card layout for file entries."
                 },
                 "autoUpload": {
-                    "zh": "是否在文件通过校验并加入列表后立即启动上传；关闭后可通过 retryUpload 主动启动上传。",
-                    "en": "Whether to start uploading as soon as a validated file is added. When false, retryUpload can start the upload explicitly."
+                    "zh": "启用时，每个文件通过校验并在父组件同步后仍留在列表中，即可启动上传。关闭后可通过 retryUpload 主动启动。",
+                    "en": "When enabled, each file starts uploading once it passes validation and remains in the list after the parent syncs it. When disabled, retryUpload can start the upload explicitly."
                 },
                 "drag": {
                     "zh": "是否启用触发区域的拖放选择行为。",
                     "en": "Enables or disables file dropping on the trigger area."
                 },
                 "onError": {
-                    "zh": "收到文件类型/大小/数量校验错误、上传失败或重试次数超限时调用的回调。",
-                    "en": "Called for file type, size, or count validation failures, upload failures, and retry-limit errors."
+                    "zh": "收到文件类型、大小或数量校验错误，beforeUpload 抛出异常或拒绝，上传失败或重试次数超限时调用。",
+                    "en": "Called for file type, size, or count validation failures, exceptions or rejections from beforeUpload, upload failures, and retry-limit errors."
                 },
                 "class": {
                     "zh": "追加到 Upload 根容器的自定义 CSS 类。",
@@ -108,8 +108,8 @@ const content = {
                     "en": "Programmatically removes a file. The operation still honors beforeRemove and aborts an in-progress upload."
                 },
                 "retryUpload": {
-                    "zh": "以编程方式重试指定文件；成功文件不重试，且受 maxRetries 限制。",
-                    "en": "Programmatically retries a file. Successful files are not retried, and the attempt is limited by maxRetries."
+                    "zh": "以编程方式重试指定文件。文件还在等待列表确认时，组件会在文件获准保留后发起请求。成功文件不重试，且受 maxRetries 限制。",
+                    "en": "Programmatically retries a file. If the file is awaiting list confirmation, the request starts once the file is retained. Successful files are not retried, and the attempt is limited by maxRetries."
                 }
             }
         },

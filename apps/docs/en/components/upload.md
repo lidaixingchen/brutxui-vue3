@@ -86,6 +86,10 @@ const fileList = ref<UploadFile[]>([])
 
 ### With Hooks
 
+For a batch selection, the component calls `beforeUpload` in selection order. With auto-upload enabled, each file starts uploading once it passes validation and remains in the list after the parent syncs it. Earlier files can upload while later checks are pending. Returning `false` skips the file. Throwing or rejecting reports a validation failure through `onError`. The component then continues with the next file.
+
+Concurrent selections validate independently. The component checks the remaining quota and updates the list in the order files reach admission after validation. When you call `retryUpload` from `file-change`, the request starts once the file is retained in the list.
+
 ```vue
 <script setup>
 import { ref } from 'vue'

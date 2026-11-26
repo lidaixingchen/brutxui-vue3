@@ -220,7 +220,7 @@
             "literals": [],
             "references": []
           },
-          "description": "A synchronous or asynchronous check run before a file is added to the list. Returning false skips that file.",
+          "description": "Validates each file in selection order. Returning false skips the current file. Throwing or rejecting reports a validation failure through onError, then processing continues with the next file.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/upload/Upload.vue",
@@ -367,7 +367,7 @@
             ],
             "references": []
           },
-          "description": "Whether to start uploading as soon as a validated file is added. When false, retryUpload can start the upload explicitly.",
+          "description": "When enabled, each file starts uploading once it passes validation and remains in the list after the parent syncs it. When disabled, retryUpload can start the upload explicitly.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/upload/Upload.vue",
@@ -445,7 +445,7 @@
               }
             ]
           },
-          "description": "Called for file type, size, or count validation failures, upload failures, and retry-limit errors.",
+          "description": "Called for file type, size, or count validation failures, exceptions or rejections from beforeUpload, upload failures, and retry-limit errors.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/upload/Upload.vue",
@@ -690,7 +690,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/upload/Upload.vue",
-            "line": 403
+            "line": 431
           },
           "origin": "declared",
           "nullable": false,
@@ -715,7 +715,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/upload/Upload.vue",
-            "line": 404
+            "line": 432
           },
           "origin": "declared",
           "nullable": false,
@@ -736,11 +736,11 @@
               }
             ]
           },
-          "description": "Programmatically retries a file. Successful files are not retried, and the attempt is limited by maxRetries.",
+          "description": "Programmatically retries a file. If the file is awaiting list confirmation, the request starts once the file is retained. Successful files are not retried, and the attempt is limited by maxRetries.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/upload/Upload.vue",
-            "line": 405
+            "line": 433
           },
           "origin": "declared",
           "nullable": false,

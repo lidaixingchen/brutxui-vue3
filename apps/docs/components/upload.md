@@ -86,6 +86,10 @@ const fileList = ref<UploadFile[]>([])
 
 ### 使用钩子函数
 
+批量选择时，组件按选择顺序调用 `beforeUpload`。自动上传会在每个文件通过校验、父组件同步后仍保留该文件时启动，因此早先通过校验的文件可以在后续校验期间继续上传。钩子返回 `false` 时直接跳过该文件，抛出异常或 Promise 拒绝时通过 `onError` 报告校验失败。随后组件继续处理下一个文件。
+
+并发选择各自执行校验。通过校验的文件按进入准入队列的顺序检查剩余额度并更新列表。在 `file-change` 中调用 `retryUpload` 时，组件会在文件获准保留后启动请求。
+
 ```vue
 <script setup>
 import { ref } from 'vue'

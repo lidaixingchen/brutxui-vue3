@@ -220,7 +220,7 @@
             "literals": [],
             "references": []
           },
-          "description": "在文件加入列表前运行的同步或异步校验；返回 false 时跳过该文件。",
+          "description": "按选择顺序逐个校验文件。返回 false 时跳过当前文件，抛出异常或 Promise 拒绝时通过 onError 报告校验失败，再处理下一个文件。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/upload/Upload.vue",
@@ -367,7 +367,7 @@
             ],
             "references": []
           },
-          "description": "是否在文件通过校验并加入列表后立即启动上传；关闭后可通过 retryUpload 主动启动上传。",
+          "description": "启用时，每个文件通过校验并在父组件同步后仍留在列表中，即可启动上传。关闭后可通过 retryUpload 主动启动。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/upload/Upload.vue",
@@ -445,7 +445,7 @@
               }
             ]
           },
-          "description": "收到文件类型/大小/数量校验错误、上传失败或重试次数超限时调用的回调。",
+          "description": "收到文件类型、大小或数量校验错误，beforeUpload 抛出异常或拒绝，上传失败或重试次数超限时调用。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/upload/Upload.vue",
@@ -690,7 +690,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/upload/Upload.vue",
-            "line": 403
+            "line": 431
           },
           "origin": "declared",
           "nullable": false,
@@ -715,7 +715,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/upload/Upload.vue",
-            "line": 404
+            "line": 432
           },
           "origin": "declared",
           "nullable": false,
@@ -736,11 +736,11 @@
               }
             ]
           },
-          "description": "以编程方式重试指定文件；成功文件不重试，且受 maxRetries 限制。",
+          "description": "以编程方式重试指定文件。文件还在等待列表确认时，组件会在文件获准保留后发起请求。成功文件不重试，且受 maxRetries 限制。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/upload/Upload.vue",
-            "line": 405
+            "line": 433
           },
           "origin": "declared",
           "nullable": false,
