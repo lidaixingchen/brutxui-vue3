@@ -197,7 +197,7 @@ const newNodes = moveNode(nodes, draggedNode, targetNode, 'before')
 
 ## 懒加载
 
-启用 `lazy` 并提供 `load` 函数后，展开未加载节点时自动触发异步加载。组件内部通过 `loadingKeys` 防止并发请求，加载完成后自动标记 `loaded` 状态。
+启用 `lazy` 并提供 `load` 函数后，展开未加载节点时自动触发异步加载。不同节点可以同时加载，同一节点在加载期间重复展开会复用当前加载。加载成功后组件将节点标记为 `loaded`。
 
 ```vue
 <script setup>
@@ -277,7 +277,7 @@ function handleSearch() {
 
 ## 重载节点
 
-通过组件实例的 `reloadNode` 方法可以重置指定节点的 `loaded` 状态并重新触发懒加载，适用于需要刷新子节点数据的场景。
+通过组件实例的 `reloadNode` 方法可以清除指定节点的子节点并重新触发懒加载。若该节点已有请求在途，只有新请求的结果能更新该节点的子节点和加载状态。启用 `retryOnError` 时，新请求失败后可点击重试。
 
 ```vue
 <script setup>

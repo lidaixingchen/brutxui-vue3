@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, shallowRef, computed, watch, provide, type ComputedRef } from 'vue';
+import { ref, shallowRef, computed, watch, provide, onBeforeUnmount, type ComputedRef } from 'vue';
 import { getDocument } from '@/lib/env';
 import { cn } from '@/lib/utils';
 import TreeViewNode from './TreeViewNode.vue';
@@ -142,7 +142,7 @@ function clearPointerHighlight() {
 }
 
 function toggleExpand(id: string) {
-    const node = findNodeById(localNodes.value, id);
+    const node = nodesById.value.get(id);
     if (node?.disabled) return;
     const nextSet = new Set(expandedIds.value)
     if (nextSet.has(id)) {
@@ -273,22 +273,46 @@ const dropType = ref<'before' | 'after' | 'inner' | null>(null);
 
 const loadingKeys = ref<Set<string>>(new Set());
 const failedKeys = ref<Set<string>>(new Set());
+const activeLoads = new Map<string, symbol>();
 
-function findNodeById(nodes: TreeNode[], id: string): TreeNode | null {
-    for (const node of nodes) {
-        if (node.id === id) return node;
-        if (node.children && node.children.length > 0) {
-            const found = findNodeById(node.children, id);
-            if (found) return found;
+function clearLoad(nodeId: string) {
+    activeLoads.delete(nodeId);
+    loadingKeys.value.delete(nodeId);
+}
+
+const nodesById = computed(() => {
+    const index = new Map<string, TreeNode>();
+    function indexNodes(nodes: TreeNode[]) {
+        for (const node of nodes) {
+            index.set(node.id, node);
+            if (node.children) indexNodes(node.children);
         }
     }
-    return null;
-}
+    indexNodes(localNodes.value);
+    return index;
+});
+
+watch(
+    () => loadingKeys.value.size || failedKeys.value.size ? nodesById.value : undefined,
+    (index) => {
+        if (!index) return;
+        for (const nodeId of activeLoads.keys()) {
+            if (!index.has(nodeId)) clearLoad(nodeId);
+        }
+        for (const nodeId of failedKeys.value) {
+            if (!index.has(nodeId)) failedKeys.value.delete(nodeId);
+        }
+    }
+);
+
+onBeforeUnmount(() => activeLoads.clear());
 
 async function triggerLoad(node: TreeNode) {
     const nodeId = node.id;
-    if (loadingKeys.value.has(nodeId)) return;
+    if (activeLoads.has(nodeId)) return;
 
+    const request = Symbol();
+    activeLoads.set(nodeId, request);
     loadingKeys.value.add(nodeId);
     node.loading = true;
     failedKeys.value.delete(nodeId);
@@ -296,7 +320,8 @@ async function triggerLoad(node: TreeNode) {
     
     try {
         const result = await props.load?.(node);
-        const currentNode = findNodeById(localNodes.value, nodeId);
+        if (activeLoads.get(nodeId) !== request) return;
+        const currentNode = nodesById.value.get(nodeId);
         if (!currentNode) return;
         if (result) {
             currentNode.children = result;
@@ -305,15 +330,16 @@ async function triggerLoad(node: TreeNode) {
         currentNode.loading = false;
         emitNodesUpdate();
     } catch (err) {
+        if (activeLoads.get(nodeId) !== request) return;
         console.error(`Failed to load children for node ${nodeId}:`, err);
-        const currentNode = findNodeById(localNodes.value, nodeId);
+        const currentNode = nodesById.value.get(nodeId);
         if (!currentNode) return;
         currentNode.loading = false;
         currentNode.loaded = false;
         failedKeys.value.add(nodeId);
         emitNodesUpdate();
     } finally {
-        loadingKeys.value.delete(nodeId);
+        if (activeLoads.get(nodeId) === request) clearLoad(nodeId);
     }
 }
 
@@ -480,12 +506,12 @@ provide('TreeViewContext', {
 });
 
 function reloadNode(nodeKey: string) {
-    const node = findNodeById(localNodes.value, nodeKey)
+    const node = nodesById.value.get(nodeKey)
     if (!node) return
+    clearLoad(nodeKey)
     node.loaded = false
     node.loading = false
     node.children = undefined
-    loadingKeys.value.delete(nodeKey)
     failedKeys.value.delete(nodeKey)
     emitNodesUpdate()
     if (props.lazy && props.load) {

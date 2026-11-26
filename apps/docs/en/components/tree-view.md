@@ -196,7 +196,7 @@ const newNodes = moveNode(nodes, draggedNode, targetNode, 'before')
 
 ## Lazy Loading
 
-Enable `lazy` and provide a `load` function to automatically load children asynchronously when expanding unloaded nodes. The component uses `loadingKeys` internally to prevent concurrent requests and marks the `loaded` state upon completion.
+Enable `lazy` and provide a `load` function to load children asynchronously when expanding unloaded nodes. Different nodes can load concurrently. Expanding a node again while it is loading reuses the current load. A successful load marks the node as `loaded`.
 
 ```vue
 <script setup>
@@ -276,7 +276,7 @@ function handleSearch() {
 
 ## Reload Node
 
-Use the component instance's `reloadNode` method to reset a node's `loaded` state and re-trigger lazy loading. Useful for refreshing child node data.
+Use the component instance's `reloadNode` method to clear a node's children and start a new lazy load. If a request is already pending for that node, only the new request can update its children and loading state. With `retryOnError` enabled, users can retry if the new request fails.
 
 ```vue
 <script setup>
