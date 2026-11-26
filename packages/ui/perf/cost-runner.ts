@@ -1,14 +1,15 @@
 import { execFileSync, spawnSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { createReadStream } from 'node:fs'
 import { cp, lstat, mkdir, mkdtemp, readFile, readdir, rmdir, stat, unlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { dirname, extname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { brotliCompressSync, gzipSync } from 'node:zlib'
 import { once } from 'node:events'
 import { chromium } from 'playwright'
+// eslint-disable-next-line no-restricted-imports -- 成本场景与 CLI 矩阵共享仓库级消费者锁。
+import { consumerLockEnv, FROZEN_CONSUMER_INSTALL_ARGS, installLockedConsumer } from '../../../scripts/testing/consumer-lock.mjs'
 import {
     BROWSER_PROFILES,
     CONSUMER_OPTIONAL_PEER_PACKAGES,
@@ -145,12 +146,9 @@ const UI_DIR = resolve(PERF_DIR, '..')
 const REPO_ROOT = resolve(UI_DIR, '../..')
 const SOURCE_LOCK_PATH = join(REPO_ROOT, 'pnpm-lock.yaml')
 const SOURCE_PACKAGE_JSON_PATH = join(REPO_ROOT, 'package.json')
-const ARTIFACT_INTEGRITY_PLACEHOLDER = '__BRUTX_ARTIFACT_INTEGRITY__'
 const DEFAULT_OUTPUT_DIR = join(PERF_DIR, '.cache', 'cost-current')
 const FIXED_FIXTURE_LOCK_PATH = join(PERF_DIR, 'fixtures', 'consumer-lock.yaml')
 const FIXTURE_PACKAGE_NAME = 'brutx-cost-consumer'
-const FIXTURE_ARTIFACT_DIR = 'artifacts'
-const FIXTURE_ARTIFACT_NAME = 'brutx-ui-vue.tgz'
 const FIXTURE_SRC_DIR = 'src'
 const FIXTURE_DIST_DIR = 'dist'
 const MANIFEST_CANDIDATE_PATHS = ['.vite/manifest.json', 'manifest.json']
@@ -235,14 +233,14 @@ function runGit(args: string[]): string {
 }
 
 function runPnpm(fixtureRoot: string, args: string[], allowFailure = false): string {
-    const env = {
+    const env = consumerLockEnv({
         ...process.env,
         CI: 'true',
         NODE_PATH: '',
         npm_config_ignore_scripts: 'true',
         pnpm_config_enable_global_virtual_store: 'false',
         pnpm_config_verify_deps_before_run: 'error',
-    }
+    })
     const result = spawnSync(PNPM_EXECUTABLE, args, {
         cwd: fixtureRoot,
         env,
@@ -309,62 +307,45 @@ function assertLockedProfile(lockedVersions: Record<string, string>): void {
     }
 }
 
-function packageJsonForFixture(artifactRelativePath: string, packageManager: string): Record<string, unknown> {
+function packageJsonForFixture(packageManager: string): Record<string, unknown> {
     return {
         name: FIXTURE_PACKAGE_NAME,
         private: true,
         type: 'module',
         packageManager,
-        dependencies: {
-            'brutx-ui-vue': artifactRelativePath,
-            ...CONSUMER_UI_PEER_PACKAGES,
-        },
+        dependencies: CONSUMER_UI_PEER_PACKAGES,
         devDependencies: Object.fromEntries(
             Object.entries(CONSUMER_TOOLCHAIN_PACKAGES).filter(([name]) => name !== 'vue'),
         ),
     }
 }
 
-async function createFixture(artifactPath: string, outputDir: string): Promise<{
-    root: string
+async function prepareFixture(fixtureRoot: string, artifactPath: string, outputDir: string): Promise<{
     lockPath: string
     packageManager: string
 }> {
-    const fixtureRoot = await mkdtemp(join(tmpdir(), 'brutx-ui-button-cost-consumer-'))
-    const artifactDir = join(fixtureRoot, FIXTURE_ARTIFACT_DIR)
-    await mkdir(artifactDir, { recursive: true })
-    const artifactTarget = join(artifactDir, FIXTURE_ARTIFACT_NAME)
-    await cp(artifactPath, artifactTarget)
-
     const sourcePackageJson = JSON.parse(await readFile(SOURCE_PACKAGE_JSON_PATH, 'utf8')) as { packageManager?: string }
     if (!sourcePackageJson.packageManager?.startsWith('pnpm@')) throw new Error('根 package.json 缺少 pnpm packageManager')
-    const packageJson = JSON.stringify(
-        packageJsonForFixture(`./${FIXTURE_ARTIFACT_DIR}/${FIXTURE_ARTIFACT_NAME}`, sourcePackageJson.packageManager),
-        null,
-        4,
-    )
+    const packageJson = JSON.stringify(packageJsonForFixture(sourcePackageJson.packageManager), null, 4)
     const packageJsonPath = join(fixtureRoot, 'package.json')
     await writeFile(packageJsonPath, `${packageJson}\n`, 'utf8')
 
-    const lockPath = join(fixtureRoot, 'pnpm-lock.yaml')
-    const lockTemplate = await readFile(FIXED_FIXTURE_LOCK_PATH, 'utf8')
-    if (lockTemplate.split(ARTIFACT_INTEGRITY_PLACEHOLDER).length !== 2) {
-        throw new Error('消费者锁文件必须包含一个候选产物摘要占位符')
-    }
-    const artifactIntegrity = `sha512-${createHash('sha512').update(await readFile(artifactTarget)).digest('base64')}`
-    await writeFile(lockPath, lockTemplate.replace(ARTIFACT_INTEGRITY_PLACEHOLDER, artifactIntegrity))
-    runPnpm(fixtureRoot, ['install', '--frozen-lockfile', '--ignore-scripts'])
+    const lockPath = installLockedConsumer({
+        directory: fixtureRoot,
+        id: 'UI 成本场景',
+        artifact: { name: 'brutx-ui-vue', tarballPath: artifactPath },
+        templatePath: FIXED_FIXTURE_LOCK_PATH,
+        run: (args: string[]) => runPnpm(fixtureRoot, args),
+    })
 
     const lockText = await readFile(lockPath, 'utf8')
     await mkdir(outputDir, { recursive: true })
-    await writeFile(join(outputDir, 'fixture-package.json'), `${packageJson}\n`, 'utf8')
+    await cp(packageJsonPath, join(outputDir, 'fixture-package.json'))
     const lockSnapshotPath = join(outputDir, 'fixture-pnpm-lock.yaml')
     await writeFile(lockSnapshotPath, lockText, 'utf8')
-    const packageManager = (JSON.parse(packageJson) as { packageManager: string }).packageManager
     return {
-        root: fixtureRoot,
         lockPath: lockSnapshotPath,
-        packageManager,
+        packageManager: sourcePackageJson.packageManager,
     }
 }
 
@@ -1101,14 +1082,15 @@ async function main(): Promise<void> {
 
     await clearOutputArtifacts(outputDir)
     await mkdir(join(outputDir, 'build-logs'), { recursive: true })
-    const fixture = await createFixture(artifactPath, outputDir)
+    const fixtureRoot = await mkdtemp(join(tmpdir(), 'brutx-ui-button-cost-consumer-'))
     let server: ReturnType<typeof createServer> | undefined
     let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined
     try {
+        const fixture = await prepareFixture(fixtureRoot, artifactPath, outputDir)
         const bundles: BundleRecord[] = []
         for (const scenario of scenarios) {
             console.log(`[cost] build ${scenario.id}`)
-            bundles.push(await buildScenario(fixture.root, scenario, outputDir))
+            bundles.push(await buildScenario(fixtureRoot, scenario, outputDir))
         }
         const emptyBundle = bundles.find(bundle => bundle.id === 'empty')
         if (!emptyBundle) throw new Error('成本结果缺少 empty 基线场景')
@@ -1153,13 +1135,13 @@ async function main(): Promise<void> {
                 fixedLockPath: FIXED_FIXTURE_LOCK_PATH,
                 packageManager: fixture.packageManager,
                 optionalPeerPackages: [...CONSUMER_OPTIONAL_PEER_PACKAGES],
-                root: options.keepFixture ? fixture.root : undefined,
+                root: options.keepFixture ? fixtureRoot : undefined,
                 nodePath: '',
-                installArgs: ['install', '--frozen-lockfile', '--ignore-scripts'],
+                installArgs: FROZEN_CONSUMER_INSTALL_ARGS,
             },
             environment: {
                 node: process.version,
-                pnpm: runPnpm(fixture.root, ['--version']).trim(),
+                pnpm: runPnpm(fixtureRoot, ['--version']).trim(),
                 pnpmPath: PNPM_EXECUTABLE,
                 platform: process.platform,
                 arch: process.arch,
@@ -1222,7 +1204,7 @@ async function main(): Promise<void> {
                     })
                 }
             } finally {
-                if (!options.keepFixture) await removeFixturePath(fixture.root)
+                if (!options.keepFixture) await removeFixturePath(fixtureRoot)
             }
         }
     }

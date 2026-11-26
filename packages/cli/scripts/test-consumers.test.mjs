@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { assertConsumerLocks, installLockedConsumer } from '../../../scripts/testing/consumer-lock.mjs';
 import {
     loadCandidateArtifacts,
     summarizeCandidateArtifacts,
@@ -314,5 +316,143 @@ test('candidate artifact loader reports a missing tarball', () => {
         );
     } finally {
         fs.rmSync(candidateDir, { recursive: true, force: true });
+    }
+});
+
+test('consumer locks refresh a same-version candidate and retain per-matrix resolutions offline', (t) => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'brutx-consumer-lock-test-'));
+    t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+
+    const artifactName = 'brutx-test-candidate';
+    const dependencyName = 'brutx-test-dependency';
+    const consumerPin = 'brutx-test-consumer-pin';
+    const optionalPeer = 'brutx-test-optional-peer';
+    const lockDirectory = path.join(directory, 'locks');
+    const store = path.join(directory, 'store');
+    const env = {
+        ...process.env,
+        CI: 'true',
+        NODE_PATH: '',
+        npm_config_offline: 'true',
+        pnpm_config_offline: 'true',
+        npm_config_store_dir: store,
+        pnpm_config_store_dir: store,
+        pnpm_config_auto_install_peers: 'false',
+        PNPM_CONFIG_AUTO_INSTALL_PEERS: 'false',
+        npm_config_auto_install_peers: 'false',
+        pnpm_config_exclude_links_from_lockfile: 'true',
+        NPM_CONFIG_EXCLUDE_LINKS_FROM_LOCKFILE: 'true',
+        pnpm_config_enable_global_virtual_store: 'false',
+        pnpm_config_verify_deps_before_run: 'warn',
+    };
+    const writeManifest = (root, manifest) => fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify(manifest));
+    const pack = (label, manifest) => {
+        const root = path.join(directory, label);
+        fs.mkdirSync(root);
+        writeManifest(root, { main: 'index.cjs', ...manifest });
+        fs.writeFileSync(path.join(root, 'index.cjs'), `module.exports = ${JSON.stringify(manifest.version)}`);
+        execFileSync('pnpm', ['pack', '--pack-destination', root], { cwd: root, env, stdio: 'pipe' });
+        return path.join(root, `${manifest.name}-${manifest.version}.tgz`);
+    };
+    const firstVersion = '1.0.0';
+    const secondVersion = '2.0.0';
+    const firstRange = '^1.0.0';
+    const secondRange = '^2.0.0';
+    const firstTarball = pack('dep-old', { name: dependencyName, version: firstVersion });
+    const secondTarball = pack('dep-new', { name: dependencyName, version: secondVersion });
+    const c1Pin = pack('pin-c1', { name: consumerPin, version: firstVersion });
+    const c3Pin = pack('pin-c3', { name: consumerPin, version: secondVersion });
+    const packCandidate = (label, range) => pack(label, {
+        name: artifactName,
+        version: firstVersion,
+        dependencies: range === undefined ? {} : { [dependencyName]: range },
+        peerDependencies: { [optionalPeer]: firstRange },
+        peerDependenciesMeta: { [optionalPeer]: { optional: true } },
+    });
+
+    const baseline = packCandidate('candidate-baseline');
+    const added = packCandidate('candidate-added', firstRange);
+    const changed = packCandidate('candidate-changed', secondRange);
+    const matrices = [
+        { id: 'C1', pin: c1Pin, expectedPinVersion: firstVersion },
+        { id: 'C3', pin: c3Pin, expectedPinVersion: secondVersion },
+    ];
+    const exercise = (matrix, tarballPath, update = false) => {
+        const { id, pin } = matrix;
+        const root = fs.mkdtempSync(path.join(directory, `${id}-`));
+        const importer = id === 'C3' ? path.join(root, 'apps/web') : root;
+        fs.mkdirSync(importer, { recursive: true });
+        if (importer !== root) writeManifest(root, { name: 'consumer', private: true });
+        writeManifest(importer, { name: 'consumer-app', private: true, dependencies: { [consumerPin]: `file:${pin}` } });
+        const workspace = {
+            packages: ['apps/*'],
+            overrides: {
+                [`${artifactName}>${dependencyName}@${firstRange}`]: `file:${firstTarball}`,
+                [`${artifactName}>${dependencyName}@${secondRange}`]: `file:${secondTarball}`,
+            },
+        };
+        fs.writeFileSync(path.join(root, 'pnpm-workspace.yaml'), JSON.stringify(workspace));
+        installLockedConsumer({
+            directory: root,
+            id,
+            artifact: { name: artifactName, tarballPath },
+            lockDirectory,
+            env: { ...env, BRUTX_UPDATE_CONSUMER_LOCKS: update ? '1' : '0' },
+        });
+        const fromCandidate = `
+            const load = require('node:module').createRequire(require.resolve(process.argv[1]));
+            try { console.log(load(process.argv[2])); }
+            catch (error) {
+                if (error.code !== 'MODULE_NOT_FOUND') throw error;
+                console.log(error.code);
+            }
+        `;
+        const loadFromCandidate = name => execFileSync(process.execPath, ['-e', fromCandidate, artifactName, name], {
+            cwd: root, env, encoding: 'utf8',
+        }).trim();
+        const pinVersion = execFileSync(process.execPath, ['-p', 'require(process.argv[1])', consumerPin], {
+            cwd: importer, env, encoding: 'utf8',
+        }).trim();
+        assert.equal(pinVersion, matrix.expectedPinVersion);
+        assert.equal(loadFromCandidate(optionalPeer), 'MODULE_NOT_FOUND');
+        return loadFromCandidate(dependencyName);
+    };
+
+    for (const matrix of matrices) {
+        assert.equal(exercise(matrix, baseline, true), 'MODULE_NOT_FOUND');
+    }
+    const scenarios = matrices.map(({ id }) => ({ id, artifact: { name: artifactName, tarballPath: added } }));
+    assert.throws(
+        () => assertConsumerLocks(scenarios, lockDirectory, { ...env, BRUTX_UPDATE_CONSUMER_LOCKS: '0' }),
+        new RegExp(`C1 锁文件中的 ${artifactName}[^\\n]+\\nC3 锁文件中的 ${artifactName}`),
+    );
+    for (const matrix of matrices) {
+        const templatePath = path.join(lockDirectory, `${matrix.id.toLowerCase()}-lock.yaml`);
+        const baselineTemplate = fs.readFileSync(templatePath, 'utf8');
+        assert.match(baselineTemplate, /^ {2}autoInstallPeers: true$/m);
+        assert.match(baselineTemplate, /^ {2}excludeLinksFromLockfile: false$/m);
+        const stale = (candidate, expected) => {
+            assert.throws(() => exercise(matrix, candidate), (error) => {
+                assert.match(error.message, new RegExp(`^${matrix.id} 锁文件中的 ${artifactName}`));
+                assert.ok(error.message.includes(expected));
+                assert.match(error.message, /BRUTX_UPDATE_CONSUMER_LOCKS=1/);
+                return true;
+            });
+        };
+        stale(added, `dependencies.${dependencyName}（未声明 → "${firstRange}"）`);
+        assert.equal(fs.readFileSync(templatePath, 'utf8'), baselineTemplate);
+        assert.equal(exercise(matrix, added, true), firstVersion);
+        const refreshedTemplate = fs.readFileSync(templatePath, 'utf8');
+        assert.match(refreshedTemplate, /^ {2}autoInstallPeers: true$/m);
+        assert.match(refreshedTemplate, /^ {2}excludeLinksFromLockfile: false$/m);
+        assert.equal(exercise(matrix, added), firstVersion);
+        if (matrix.id === 'C1') {
+            stale(changed, `dependencies.${dependencyName}（"${firstRange}" → "${secondRange}"）`);
+            assert.equal(exercise(matrix, changed, true), secondVersion);
+            assert.equal(exercise(matrix, changed), secondVersion);
+            stale(baseline, `dependencies.${dependencyName}（"${secondRange}" → 未声明）`);
+            assert.equal(exercise(matrix, baseline, true), 'MODULE_NOT_FOUND');
+            assert.equal(exercise(matrix, baseline), 'MODULE_NOT_FOUND');
+        }
     }
 });

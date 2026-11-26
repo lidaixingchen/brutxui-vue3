@@ -4,40 +4,174 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 const INTEGRITY_TOKEN = '__BRUTX_ARTIFACT_INTEGRITY__'
+// pnpm 的包快照保存解析结果，候选包依赖声明保留原始范围。
+const DECLARATIONS_PREFIX = '# 候选包依赖声明 '
+const ARTIFACT_DIRECTORY = 'artifacts'
+const DEPENDENCY_FIELDS = ['dependencies', 'optionalDependencies', 'peerDependencies']
+const REFRESH_HINT = '使用 BRUTX_UPDATE_CONSUMER_LOCKS=1 刷新对应场景并审查锁文件'
+const CONSUMER_LOCK_SETTING_ENV = /^(?:pnpm|npm)_config_(?:auto[-_]install[-_]peers|exclude[-_]links[-_]from[-_]lockfile)$/i
+export const FROZEN_CONSUMER_INSTALL_ARGS = Object.freeze(['install', '--frozen-lockfile', '--ignore-scripts'])
 
-export function installLockedConsumer({ directory, id, artifact, lockDirectory, evidenceDirectory, env }) {
-    const artifactDirectory = path.join(directory, 'artifacts')
-    fs.mkdirSync(artifactDirectory, { recursive: true })
-    const artifactName = `${artifact.name}.tgz`
-    fs.copyFileSync(artifact.tarballPath, path.join(artifactDirectory, artifactName))
-    const packagePath = path.join(directory, 'package.json')
-    const packageJson = JSON.parse(fs.readFileSync(packagePath, 'utf8'))
-    packageJson.dependencies[artifact.name] = `file:artifacts/${artifactName}`
-    fs.writeFileSync(packagePath, `${JSON.stringify(packageJson, null, 2)}\n`)
-    const integrity = `sha512-${createHash('sha512').update(fs.readFileSync(artifact.tarballPath)).digest('base64')}`
-    const templatePath = path.join(lockDirectory, `${id.toLowerCase()}-lock.yaml`)
-    const lockPath = path.join(directory, 'pnpm-lock.yaml')
-    const run = (args) => execFileSync('pnpm', args, { cwd: directory, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+export function consumerLockEnv(env) {
+    return {
+        ...Object.fromEntries(Object.entries(env).filter(([key]) => !CONSUMER_LOCK_SETTING_ENV.test(key))),
+        pnpm_config_auto_install_peers: 'true',
+        pnpm_config_exclude_links_from_lockfile: 'false',
+    }
+}
 
-    if (env.BRUTX_UPDATE_CONSUMER_LOCKS === '1') {
-        run(['install', '--lockfile-only', '--ignore-scripts'])
+function sortedEntries(entries) {
+    return Object.fromEntries(Object.keys(entries).sort().map(name => [name, entries[name]]))
+}
+
+function readCandidateDeclarations(tarballPath, env) {
+    const manifest = JSON.parse(execFileSync('tar', ['-xOf', tarballPath, 'package/package.json'], {
+        env,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+    }))
+    const declarations = Object.fromEntries(
+        DEPENDENCY_FIELDS.map(field => [field, sortedEntries(manifest[field] ?? {})])
+    )
+    declarations.peerDependenciesMeta = sortedEntries(
+        Object.fromEntries(Object.entries(manifest.peerDependenciesMeta ?? {})
+            .filter(([name, meta]) => Object.hasOwn(declarations.peerDependencies, name) && meta.optional === true)
+            .map(([name]) => [name, { optional: true }]))
+    )
+    const bundled = manifest.bundleDependencies ?? manifest.bundledDependencies ?? []
+    declarations.bundleDependencies = Array.isArray(bundled) ? [...new Set(bundled)].sort() : bundled
+    return { name: manifest.name, declarations }
+}
+
+function assertCandidateDeclarations(template, { name, declarations }, id, expectedName) {
+    if (name !== expectedName) throw new Error(`${id} 期望候选包 ${expectedName}，实际为 ${name}`)
+    if (template === undefined) throw new Error(`${id} 缺少消费者锁文件；${REFRESH_HINT}`)
+    const header = template.split('\n', 1)[0]
+    if (!header.startsWith(DECLARATIONS_PREFIX)) {
+        throw new Error(`${id} 锁文件缺少 ${name} 的候选包依赖声明；${REFRESH_HINT}`)
+    }
+    const locked = JSON.parse(header.slice(DECLARATIONS_PREFIX.length))
+    const changes = Object.entries(declarations).flatMap(([field, value]) => {
+        if (JSON.stringify(value) === JSON.stringify(locked[field])) return []
+        if (field === 'bundleDependencies') return [field]
+        const previous = locked[field] ?? {}
+        const names = new Set([...Object.keys(previous), ...Object.keys(value)])
+        return [...names].filter(key => JSON.stringify(previous[key]) !== JSON.stringify(value[key]))
+            .map(key => `${field}.${key}（${JSON.stringify(previous[key]) ?? '未声明'} → ${JSON.stringify(value[key]) ?? '未声明'}）`)
+    })
+    if (changes.length > 0) {
+        throw new Error(`${id} 锁文件中的 ${name} 依赖声明已过期：${changes.join('、')}；${REFRESH_HINT}`)
+    }
+}
+
+function consumerTemplatePath(lockDirectory, id) {
+    return path.join(lockDirectory, `${id.toLowerCase()}-lock.yaml`)
+}
+
+function readTemplate(templatePath) {
+    return fs.existsSync(templatePath) ? fs.readFileSync(templatePath, 'utf8') : undefined
+}
+
+export function assertConsumerLocks(scenarios, lockDirectory, env = process.env) {
+    if (env.BRUTX_UPDATE_CONSUMER_LOCKS === '1') return
+
+    const candidates = new Map()
+    const errors = []
+    for (const { id, artifact } of scenarios) {
+        try {
+            if (!candidates.has(artifact.tarballPath)) {
+                candidates.set(artifact.tarballPath, readCandidateDeclarations(artifact.tarballPath, env))
+            }
+            assertCandidateDeclarations(
+                readTemplate(consumerTemplatePath(lockDirectory, id)),
+                candidates.get(artifact.tarballPath),
+                id,
+                artifact.name,
+            )
+        } catch (error) {
+            errors.push(error.message)
+        }
+    }
+    if (errors.length > 0) throw new Error(errors.join('\n'))
+}
+
+function refreshTemplate({ template, lockPath, artifactTarget, artifactRelativePath, setArtifactSpecifier, run, integrity, declarations, id }) {
+    const refreshPath = artifactRelativePath.replace(/\.tgz$/, '.refresh.tgz')
+    const refreshTarget = path.join(path.dirname(artifactTarget), path.basename(refreshPath))
+    // 新的文件引用会使 pnpm 重新解析候选包，原场景的锁仍为其他依赖提供版本选择。
+    fs.copyFileSync(artifactTarget, refreshTarget)
+    if (template !== undefined) fs.writeFileSync(lockPath, template)
+    try {
+        setArtifactSpecifier(refreshPath)
+        run(['install', '--lockfile-only', '--no-frozen-lockfile', '--ignore-scripts'])
         const resolvedLock = fs.readFileSync(lockPath, 'utf8')
         if (!resolvedLock.includes(integrity)) throw new Error(`${id} 锁文件缺少候选产物摘要`)
-        fs.mkdirSync(lockDirectory, { recursive: true })
-        fs.writeFileSync(templatePath, resolvedLock.replace(integrity, INTEGRITY_TOKEN))
+        return `${DECLARATIONS_PREFIX}${JSON.stringify(declarations)}\n${resolvedLock
+            .replaceAll(refreshPath, artifactRelativePath).replace(integrity, INTEGRITY_TOKEN)}`
+    } finally {
+        fs.unlinkSync(refreshTarget)
+        setArtifactSpecifier(artifactRelativePath)
     }
-    if (!fs.existsSync(templatePath)) {
-        throw new Error(`${id} 缺少消费者锁文件；使用 BRUTX_UPDATE_CONSUMER_LOCKS=1 显式更新后审查锁文件`)
+}
+
+export function installLockedConsumer({
+    directory,
+    id,
+    artifact,
+    lockDirectory,
+    templatePath = consumerTemplatePath(lockDirectory, id),
+    evidenceDirectory,
+    env = process.env,
+    run = args => execFileSync('pnpm', args, {
+        cwd: directory, env: consumerLockEnv(env), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
+    }),
+}) {
+    const update = env.BRUTX_UPDATE_CONSUMER_LOCKS === '1'
+    let template = readTemplate(templatePath)
+
+    const artifactName = `${artifact.name.replace(/^@/, '').replace('/', '-')}.tgz`
+    const artifactRelativePath = `${ARTIFACT_DIRECTORY}/${artifactName}`
+    const artifactTarget = path.join(directory, artifactRelativePath)
+    fs.mkdirSync(path.dirname(artifactTarget), { recursive: true })
+    fs.copyFileSync(artifact.tarballPath, artifactTarget)
+
+    const candidate = readCandidateDeclarations(artifactTarget, env)
+    const { name, declarations } = candidate
+    if (!update) assertCandidateDeclarations(template, candidate, id, artifact.name)
+    else if (name !== artifact.name) throw new Error(`${id} 期望候选包 ${artifact.name}，实际为 ${name}`)
+
+    const packagePath = path.join(directory, 'package.json')
+    const packageJson = JSON.parse(fs.readFileSync(packagePath, 'utf8'))
+    const setArtifactSpecifier = (relativePath) => {
+        packageJson.dependencies ??= {}
+        packageJson.dependencies[name] = `file:${relativePath}`
+        fs.writeFileSync(packagePath, `${JSON.stringify(packageJson, null, 2)}\n`)
     }
-    const template = fs.readFileSync(templatePath, 'utf8')
-    if (template.indexOf(INTEGRITY_TOKEN) === -1 || template.indexOf(INTEGRITY_TOKEN) !== template.lastIndexOf(INTEGRITY_TOKEN)) {
+    const integrity = `sha512-${createHash('sha512').update(fs.readFileSync(artifactTarget)).digest('base64')}`
+    const lockPath = path.join(directory, 'pnpm-lock.yaml')
+    if (update) {
+        template = refreshTemplate({
+            template, lockPath, artifactTarget, artifactRelativePath, setArtifactSpecifier, run, integrity, declarations, id,
+        })
+    } else {
+        setArtifactSpecifier(artifactRelativePath)
+    }
+
+    if (template.split(INTEGRITY_TOKEN).length !== 2) {
         throw new Error(`${id} 锁文件必须包含唯一候选产物摘要`)
     }
     fs.writeFileSync(lockPath, template.replace(INTEGRITY_TOKEN, integrity))
-    const installOutput = run(['install', '--frozen-lockfile', '--ignore-scripts'])
-    const evidence = path.join(evidenceDirectory, id)
-    fs.mkdirSync(evidence, { recursive: true })
-    fs.copyFileSync(lockPath, path.join(evidence, 'pnpm-lock.yaml'))
-    fs.copyFileSync(packagePath, path.join(evidence, 'package.json'))
-    fs.writeFileSync(path.join(evidence, 'install.log'), installOutput)
+    const installOutput = run(FROZEN_CONSUMER_INSTALL_ARGS)
+    if (update) {
+        fs.mkdirSync(path.dirname(templatePath), { recursive: true })
+        fs.writeFileSync(templatePath, template)
+    }
+    if (evidenceDirectory !== undefined) {
+        const evidence = path.join(evidenceDirectory, id)
+        fs.mkdirSync(evidence, { recursive: true })
+        fs.copyFileSync(lockPath, path.join(evidence, 'pnpm-lock.yaml'))
+        fs.copyFileSync(packagePath, path.join(evidence, 'package.json'))
+        fs.writeFileSync(path.join(evidence, 'install.log'), installOutput)
+    }
+    return lockPath
 }

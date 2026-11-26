@@ -1,4 +1,4 @@
-import { installLockedConsumer } from '../../../scripts/testing/consumer-lock.mjs';
+import { assertConsumerLocks, consumerLockEnv, installLockedConsumer } from '../../../scripts/testing/consumer-lock.mjs';
 import { execFileSync, execSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -25,9 +25,11 @@ const __dirname = path.dirname(__filename);
 const cliPackageRoot = path.resolve(__dirname, '..');
 const repoRoot = path.resolve(cliPackageRoot, '../..');
 const localRegistryDir = path.join(repoRoot, 'packages/registry/registry');
+const consumerLockDirectory = path.join(__dirname, 'fixtures/consumers');
 
 const ALL_CONSUMER_IDS = Object.freeze(['U1', 'C1', 'C3']);
 const DEFAULT_CONSUMER_IDS = Object.freeze(['U1', 'C1']);
+const CONSUMER_ARTIFACT_NAMES = Object.freeze({ U1: 'brutx-ui-vue', C1: 'brutx-vue', C3: 'brutx-vue' });
 const COLLECTION_COMPONENT_NAMES = Object.freeze([
     'select',
     'command',
@@ -91,7 +93,7 @@ const processManager = new ProcessTreeManager();
 registerConsumerMatrixSignalHandlers(processManager);
 
 function consumerEnv(overrides = {}) {
-    return {
+    return consumerLockEnv({
         ...process.env,
         NODE_PATH: '',
         CI: 'true',
@@ -100,7 +102,7 @@ function consumerEnv(overrides = {}) {
         pnpm_config_enable_global_virtual_store: 'false',
         pnpm_config_verify_deps_before_run: 'warn',
         ...overrides,
-    };
+    });
 }
 
 function execWithLogging(cmd, options = {}) {
@@ -656,7 +658,6 @@ const selectedTransfer = ref<(string | number)[]>(['one']);
 async function runU1(manifest, artifactSummary) {
     const startTime = Date.now();
     const tempConsumerDir = fs.mkdtempSync(path.join(os.tmpdir(), 'brutx-u1-consumer-'));
-    const uiTarball = manifest.packages['brutx-ui-vue'].tarballPath;
 
     try {
         console.log(`[U1] Setting up isolated Vite + Vue + Tailwind consumer in ${tempConsumerDir}...`);
@@ -669,7 +670,6 @@ async function runU1(manifest, artifactSummary) {
                 typecheck: 'vue-tsc --noEmit --skipLibCheck false',
             },
             dependencies: {
-                'brutx-ui-vue': `file:${uiTarball}`,
                 vue: CONSUMER_VERSIONS.vue,
                 '@vitejs/plugin-vue': CONSUMER_VERSIONS.vitePluginVue,
                 'reka-ui': CONSUMER_VERSIONS.rekaUi,
@@ -695,8 +695,8 @@ async function runU1(manifest, artifactSummary) {
         installLockedConsumer({
             directory: tempConsumerDir,
             id: 'U1',
-            artifact: manifest.packages['brutx-ui-vue'],
-            lockDirectory: path.join(__dirname, 'fixtures/consumers'),
+            artifact: manifest.packages[CONSUMER_ARTIFACT_NAMES.U1],
+            lockDirectory: consumerLockDirectory,
             evidenceDirectory: process.env.BRUTX_CONSUMER_EVIDENCE_DIR ?? path.join(path.dirname(manifest.packages['brutx-ui-vue'].tarballPath), 'consumers'),
             env: consumerEnv(),
         });
@@ -1036,22 +1036,9 @@ function assertC1PublicIndexes(tempConsumerDir) {
 async function runC1(manifest, artifactSummary) {
     const startTime = Date.now();
     const tempConsumerDir = fs.mkdtempSync(path.join(os.tmpdir(), 'brutx-c1-consumer-'));
-    const cliTarball = manifest.packages['brutx-vue'].tarballPath;
     const baselineRegistry = path.join(tempConsumerDir, 'registry-baseline');
 
     try {
-        execFileSync('pnpm', [
-            'exec',
-            'tsx',
-            path.join(__dirname, 'fixtures/consumer-registry.ts'),
-            localRegistryDir,
-            baselineRegistry,
-            JSON.stringify(C1_UPDATE_TARGET_FILES),
-        ], {
-            cwd: cliPackageRoot,
-            env: consumerEnv(),
-            stdio: 'pipe',
-        });
         console.log(`[C1] Setting up isolated Vite source consumer in ${tempConsumerDir}...`);
         writeJson(path.join(tempConsumerDir, 'package.json'), {
             name: 'c1-cli-consumer',
@@ -1062,7 +1049,6 @@ async function runC1(manifest, artifactSummary) {
                 typecheck: 'vue-tsc --noEmit --skipLibCheck false',
             },
             dependencies: {
-                'brutx-vue': `file:${cliTarball}`,
                 ...packageVersions(),
                 'class-variance-authority': CONSUMER_VERSIONS.classVarianceAuthority,
                 clsx: CONSUMER_VERSIONS.clsx,
@@ -1081,12 +1067,24 @@ async function runC1(manifest, artifactSummary) {
         installLockedConsumer({
             directory: tempConsumerDir,
             id: 'C1',
-            artifact: manifest.packages['brutx-vue'],
-            lockDirectory: path.join(__dirname, 'fixtures/consumers'),
+            artifact: manifest.packages[CONSUMER_ARTIFACT_NAMES.C1],
+            lockDirectory: consumerLockDirectory,
             evidenceDirectory: process.env.BRUTX_CONSUMER_EVIDENCE_DIR ?? path.join(path.dirname(manifest.packages['brutx-ui-vue'].tarballPath), 'consumers'),
             env: consumerEnv(),
         });
         assertNoWorktreePackageLinks(tempConsumerDir);
+        execFileSync('pnpm', [
+            'exec',
+            'tsx',
+            path.join(__dirname, 'fixtures/consumer-registry.ts'),
+            localRegistryDir,
+            baselineRegistry,
+            JSON.stringify(C1_UPDATE_TARGET_FILES),
+        ], {
+            cwd: cliPackageRoot,
+            env: consumerEnv(),
+            stdio: 'pipe',
+        });
         writeC1ViteConfig(tempConsumerDir);
         writeC1Source(tempConsumerDir);
 
@@ -1178,16 +1176,12 @@ async function runC1(manifest, artifactSummary) {
 async function runC3(manifest, artifactSummary) {
     const startTime = Date.now();
     const tempMonorepoDir = fs.mkdtempSync(path.join(os.tmpdir(), 'brutx-c3-monorepo-'));
-    const cliTarball = manifest.packages['brutx-vue'].tarballPath;
 
     try {
         console.log(`[C3] Setting up isolated pnpm workspace in ${tempMonorepoDir}...`);
         writeJson(path.join(tempMonorepoDir, 'package.json'), {
             name: 'c3-workspace-root',
             private: true,
-            dependencies: {
-                'brutx-vue': `file:${cliTarball}`,
-            },
         });
         writeText(
             path.join(tempMonorepoDir, 'pnpm-workspace.yaml'),
@@ -1211,8 +1205,8 @@ async function runC3(manifest, artifactSummary) {
         installLockedConsumer({
             directory: tempMonorepoDir,
             id: 'C3',
-            artifact: manifest.packages['brutx-vue'],
-            lockDirectory: path.join(__dirname, 'fixtures/consumers'),
+            artifact: manifest.packages[CONSUMER_ARTIFACT_NAMES.C3],
+            lockDirectory: consumerLockDirectory,
             evidenceDirectory: process.env.BRUTX_CONSUMER_EVIDENCE_DIR ?? path.join(path.dirname(manifest.packages['brutx-ui-vue'].tarballPath), 'consumers'),
             env: consumerEnv(),
         });
@@ -1330,6 +1324,13 @@ async function main() {
         const artifactSummary = summarizeCandidateArtifacts(manifest);
         console.log(`[test-consumers] Shared candidate summary: ${JSON.stringify(artifactSummary)}`);
         console.log(`[test-consumers] Selected consumer matrices: ${options.tests.join(', ')}`);
+        if (options.tests.length > 1) {
+            assertConsumerLocks(
+                options.tests.map(id => ({ id, artifact: manifest.packages[CONSUMER_ARTIFACT_NAMES[id]] })),
+                consumerLockDirectory,
+                consumerEnv(),
+            );
+        }
 
         let results;
         if (options.parallel) {
