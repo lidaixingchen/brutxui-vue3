@@ -16,6 +16,7 @@ import {
 } from './api-page-parser'
 
 const SEARCH_RENDERING_KEY = '__brutxApiPageSearchRendering'
+const SEARCH_CATALOG_MISSING_KEY = '__brutxApiPageSearchCatalogMissing'
 const API_CALLS_KEY = '__brutxApiPageCalls'
 const MARKDOWN_TOKENS_KEY = '__brutxApiPageMarkdownTokens'
 const LEGACY_ANCHOR_MARKER = '<!--__brutx-api-legacy-anchor-point-->'
@@ -44,6 +45,7 @@ interface SfcScriptBlock {
 
 type MarkdownEnvironment = MarkdownEnv & {
     [SEARCH_RENDERING_KEY]?: boolean
+    [SEARCH_CATALOG_MISSING_KEY]?: boolean
     [API_CALLS_KEY]?: ApiPageInvocation[]
     [MARKDOWN_TOKENS_KEY]?: MarkdownToken[]
 }
@@ -78,6 +80,7 @@ export function createApiPagePlugin(options: ApiPagePluginOptions): (md: Markdow
         md.core.ruler.after('inline', 'brutx-api-page', (rawState) => {
             const state = rawState as unknown as MarkdownState
             const env = state.env as unknown as MarkdownEnvironment
+            if (env[SEARCH_CATALOG_MISSING_KEY]) return
             const sourceFile = resolveSourceFile(env, options.docsRoot)
             const catalog = readCatalog()
             const imports = new Map<string, string>()
@@ -144,19 +147,32 @@ export function createApiPagePlugin(options: ApiPagePluginOptions): (md: Markdow
     }
 }
 
-export function createApiPageSearchOptions(options: ApiPagePluginOptions): ApiPageSearchOptions {
+export function createApiPageSearchOptions(
+    options: ApiPagePluginOptions,
+    dev?: {
+        onRender: (file: string, inputs: string[]) => void
+        isDataAvailable: (file: string) => boolean
+    },
+): ApiPageSearchOptions {
     return {
         _render(source, env, md) {
-            const parsed = parseApiPageMarkdown(source, env, md)
+            const catalogMissing = dev && !dev.isDataAvailable(options.catalogPath)
+            const searchEnv: MarkdownEnvironment = catalogMissing ? { ...env, [SEARCH_CATALOG_MISSING_KEY]: true } : env
+            const parsed = parseApiPageMarkdown(source, searchEnv, md)
             let pageHtml = parsed.html
             const searchEnvironment = parsed.environment
-            if (searchEnvironment.frontmatter?.search === false) return ''
+            if (searchEnvironment.frontmatter?.search === false) {
+                if (env.path) dev?.onRender(env.path, [])
+                return ''
+            }
 
             for (const call of parsed.calls) {
                 if (call.searchMarker) {
-                    pageHtml = pageHtml.replace(call.searchMarker, call.search ? renderSearchProjection(call, options) : '')
+                    const include = call.search && (dev?.isDataAvailable(call.generatedFile) ?? true)
+                    pageHtml = pageHtml.replace(call.searchMarker, include ? renderSearchProjection(call, options) : '')
                 }
             }
+            if (env.path) dev?.onRender(env.path, parsed.calls.filter(call => call.search).map(call => call.generatedFile))
             return pageHtml
         },
     }

@@ -2,7 +2,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { defineConfig, type UserConfig } from 'vitepress'
 import tailwindcss from '@tailwindcss/vite'
-import { createApiPagePlugin, createApiPageSearchOptions } from './api-page'
+import { createApiPagePlugin } from './api-page'
+import { createApiSearchDev } from './api-search-dev'
 import { generateComponentsSidebar, generateBlocksSidebar } from './theme/lib/sidebar-generator'
 import { CHANGELOG_GUIDE, DOCS_CANONICAL_ROOT, createDocsSitePaths } from './site-paths'
 import { docsPageCanonical, docsPagePath } from './site-translations'
@@ -27,7 +28,7 @@ const apiPageOptions = {
     generatedDir: path.resolve(import.meta.dirname, 'api-generated'),
     docsRoot: path.resolve(import.meta.dirname, '..'),
 }
-const apiPageSearchOptions = createApiPageSearchOptions(apiPageOptions)
+const apiSearch = createApiSearchDev(apiPageOptions)
 
 /**
  * 扫描 apps/docs/changelog/ 目录，按 major 版本分组生成侧边栏。
@@ -168,7 +169,7 @@ export default defineConfig({
                 search: {
                     provider: 'local',
                     options: {
-                        ...apiPageSearchOptions,
+                        ...apiSearch.options,
                         translations: {
                             button: { buttonText: 'Search docs', buttonAriaLabel: 'Search docs' },
                             modal: {
@@ -323,7 +324,7 @@ export default defineConfig({
         search: {
             provider: 'local',
             options: {
-                ...apiPageSearchOptions,
+                ...apiSearch.options,
                 translations: {
                     button: {
                         buttonText: '搜索文档',
@@ -357,7 +358,7 @@ export default defineConfig({
     },
     vite: {
         // @ts-expect-error VitePress 1.x PluginOption 类型与 Vite 8 不兼容 (TS2322)
-        plugins: [tailwindcss(), languageMenuPlugin, siteTranslations.plugin],
+        plugins: [tailwindcss(), languageMenuPlugin, siteTranslations.plugin, apiSearch.plugin],
         resolve: {
             alias: {
                 '@': import.meta.dirname,
