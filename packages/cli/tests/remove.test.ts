@@ -233,7 +233,7 @@ describe('remove command', () => {
         it('should list orphaned files in dry-run output', async () => {
             mockedReadConfigSafe.mockResolvedValue(defaultConfig);
             await createComponent('button', {
-                'Button.vue': `import { useButton } from '@/composables/useButton.ts';\n<template>btn</template>`,
+                'Button.vue': `<script setup>import { useButton } from '@/composables/useButton.ts';</script>\n<template>btn</template>`,
             });
             const composablesDir = path.join(tmpDir, 'src', 'composables');
             await fs.mkdirp(composablesDir);
@@ -554,7 +554,7 @@ describe('remove command', () => {
             expect(warnMessages.some(m => m.includes('card') && m.includes('depends on') && m.includes('button'))).toBe(true);
         });
 
-        it('should check remaining component dependencies from their installed registry source', async () => {
+        it('warns from installed declarations without fetching upstream', async () => {
             mockedReadConfigSafe.mockResolvedValue(defaultConfig);
             const fetchItemSpy = vi.spyOn(RegistryClient.prototype, 'fetchItem');
 
@@ -586,17 +586,14 @@ describe('remove command', () => {
                         installedAt: '2026-07-07T00:00:00.000Z',
                         files: ['src/components/card/Card.vue'],
                         dependencies: [],
-                        registryDependencies: ['button'],
+                        registryDependencies: ['button@1.0.0'],
                     },
                 },
             });
 
             await remove(['button'], { cwd: tmpDir, silent: true, yes: true });
 
-            expect(fetchItemSpy).toHaveBeenCalledWith('card', {
-                sourceOverride: 'https://custom.example.test/registry',
-                useCache: true,
-            });
+            expect(fetchItemSpy).not.toHaveBeenCalled();
             const warnMessages = getLoggedMessages(warnSpy);
             expect(warnMessages.some(m => m.includes('card') && m.includes('depends on') && m.includes('button'))).toBe(true);
         });
@@ -636,7 +633,7 @@ describe('remove command', () => {
 
             await createComponent('button', {
                 'Button.vue': [
-                    `import { useButton } from '@/composables/useButton.ts';`,
+                    `<script setup>import { useButton } from '@/composables/useButton.ts';</script>`,
                     `<template><button>Click</button></template>`,
                 ].join('\n'),
             });
@@ -664,7 +661,7 @@ describe('remove command', () => {
 
             await createComponent('button', {
                 'Button.vue': [
-                    `import { useButton } from '@/composables/useButton.ts';`,
+                    `<script setup>import { useButton } from '@/composables/useButton.ts';</script>`,
                     `<template><button>Click</button></template>`,
                 ].join('\n'),
             });
@@ -688,7 +685,7 @@ describe('remove command', () => {
 
             await createComponent('button', {
                 'Button.vue': [
-                    `import { useButton } from '@/composables/useButton.ts';`,
+                    `<script setup>import { useButton } from '@/composables/useButton.ts';</script>`,
                     `<template><button>Click</button></template>`,
                 ].join('\n'),
             });
@@ -709,7 +706,7 @@ describe('remove command', () => {
         it('should not treat files as orphaned if still imported by remaining components', async () => {
             mockedReadConfigSafe.mockResolvedValue(defaultConfig);
 
-            const sharedImport = `import { useShared } from '@/composables/useShared.ts'`;
+            const sharedImport = `<script setup>import { useShared } from '@/composables/useShared.ts';</script>`;
 
             await createComponent('button', {
                 'Button.vue': [
