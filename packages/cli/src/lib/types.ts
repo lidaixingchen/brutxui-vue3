@@ -411,6 +411,7 @@ export interface DiffResult {
     component: string;
     status: DiffComponentStatus;
     files: FileDiff[];
+    dependencyDeclarationsChanged?: boolean;
     installedIntegrity?: string;
     latestIntegrity?: string;
     integrityStatus?: DiffIntegrityStatus;

@@ -10,8 +10,12 @@ import { diffAllComponents, getInstalledComponents } from '../lib/services/diff-
 import { logger } from '../lib/logger.js';
 export { diffComponent, diffAllComponents, getInstalledComponents } from '../lib/services/diff-service.js';
 
-function getIntegrityHint(result: DiffResult): string {
-    return result.integrityStatus === 'outdated'
+function hasUpdateAvailable(result: DiffResult): boolean {
+    return result.integrityStatus === 'outdated' || result.dependencyDeclarationsChanged === true;
+}
+
+function getUpdateHint(result: DiffResult): string {
+    return hasUpdateAvailable(result)
         ? chalk.yellow(' (update available)')
         : '';
 }
@@ -42,7 +46,10 @@ function printDiffReport(results: DiffResult[]): void {
         logger.log(chalk.yellow(`  🔄 MODIFIED (${modified.length})`));
         for (const result of modified) {
             const changedFiles = result.files.filter((f) => f.status !== 'unchanged').length;
-            logger.log(`    — ${result.component}    (${changedFiles} file${changedFiles !== 1 ? 's' : ''} changed)${getIntegrityHint(result)}`);
+            const changes: string[] = [];
+            if (changedFiles > 0) changes.push(`${changedFiles} file${changedFiles !== 1 ? 's' : ''} changed`);
+            if (result.dependencyDeclarationsChanged) changes.push('dependency declarations changed');
+            logger.log(`    — ${result.component}    (${changes.join(', ')})${getUpdateHint(result)}`);
 
             for (const file of result.files) {
                 if (file.status === 'modified' && file.patch) {
@@ -66,7 +73,7 @@ function printDiffReport(results: DiffResult[]): void {
     if (upToDate.length > 0) {
         logger.log(chalk.green(`  ✅ UP-TO-DATE (${upToDate.length})`));
         for (const result of upToDate) {
-            logger.log(`    — ${result.component}${getIntegrityHint(result)}`);
+            logger.log(`    — ${result.component}${getUpdateHint(result)}`);
         }
         logger.newLine();
     }
@@ -104,7 +111,7 @@ function printDiffReport(results: DiffResult[]): void {
         logger.newLine();
     }
 
-    const updateAvailable = results.filter((r) => r.integrityStatus === 'outdated').length;
+    const updateAvailable = results.filter(hasUpdateAvailable).length;
     const updateSummary = updateAvailable > 0 ? `, ${chalk.yellow(`${updateAvailable} update available`)}` : '';
     const otherSummary = other.length > 0 ? `, ${chalk.magenta(`${other.length} unknown status`)}` : '';
     logger.log(`  Summary: ${chalk.yellow(`${modified.length} modified`)}, ${chalk.green(`${upToDate.length} up-to-date`)}, ${chalk.gray(`${notInstalled.length} not in registry`)}, ${chalk.gray(`${localOnly.length} local-only`)}, ${chalk.red(`${registryUnreachable.length} registry unreachable`)}${otherSummary}${updateSummary}`);

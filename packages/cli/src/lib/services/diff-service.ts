@@ -10,7 +10,7 @@ import type {
     RegistryItem,
     RegistryItemSnapshot,
 } from '../types.js';
-import { getUpdateRegistrySource, resolveRegistrySources } from '../registry-source.js';
+import { getUpdateRegistrySource, hasDependencyDeclarationChanges, resolveRegistrySources } from '../registry-source.js';
 import { REGISTRY_PATH_PREFIXES } from '../constants.js';
 import { ProjectContext } from '../project-context.js';
 import { projectRegistryFiles, resolveInstalledFile } from '../component-files.js';
@@ -229,12 +229,16 @@ export async function diffComponent(
         }
     }
 
-    const hasChanges = fileDiffs.some((f) => f.status !== 'unchanged');
+    const dependencyDeclarationsChanged = manifestEntry
+        ? hasDependencyDeclarationChanges(manifestEntry, registryItem)
+        : undefined;
+    const hasFileChanges = fileDiffs.some((f) => f.status !== 'unchanged');
 
     return {
         component: componentName,
-        status: hasChanges ? 'modified' : 'up-to-date',
+        status: hasFileChanges || dependencyDeclarationsChanged ? 'modified' : 'up-to-date',
         files: fileDiffs,
+        ...(dependencyDeclarationsChanged === undefined ? {} : { dependencyDeclarationsChanged }),
         ...getIntegrityMetadata(snapshot, manifestEntry),
     };
 }

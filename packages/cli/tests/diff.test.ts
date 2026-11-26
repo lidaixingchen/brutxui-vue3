@@ -380,6 +380,105 @@ describe('diff command', () => {
     });
 
     describe('diff status determination', () => {
+        it.each([
+            {
+                title: 'npm declaration change with identical files',
+                installed: { dependencies: ['vue@^3.4'] },
+                upstream: { dependencies: ['vue@^3.5'], registryDependencies: [] },
+                local: 'upstream content',
+                status: 'modified',
+                fileStatus: 'unchanged',
+                declarationsChanged: true,
+                text: '(dependency declarations changed) (update available)',
+            },
+            {
+                title: 'registry declaration removal alongside a local file edit',
+                installed: { dependencies: [], registryDependencies: ['primitive'] },
+                upstream: { dependencies: [], registryDependencies: [] },
+                local: 'local content',
+                status: 'modified',
+                fileStatus: 'modified',
+                declarationsChanged: true,
+                text: '(1 file changed, dependency declarations changed) (update available)',
+            },
+            {
+                title: 'declaration order and duplicates',
+                installed: { dependencies: ['vue', 'reka-ui'], registryDependencies: ['primitive', 'button'] },
+                upstream: { dependencies: ['reka-ui', 'vue', 'vue'], registryDependencies: ['button', 'primitive'] },
+                local: 'upstream content',
+                status: 'up-to-date',
+                fileStatus: 'unchanged',
+                declarationsChanged: false,
+                text: 'UP-TO-DATE (1)',
+            },
+            {
+                title: 'legacy installation without a manifest',
+                installed: undefined,
+                upstream: { dependencies: ['vue'], registryDependencies: ['primitive'] },
+                local: 'upstream content',
+                status: 'up-to-date',
+                fileStatus: 'unchanged',
+                declarationsChanged: undefined,
+                text: 'UP-TO-DATE (1)',
+            },
+        ])('reports $title', async ({ installed, upstream, local, status, fileStatus, declarationsChanged, text }) => {
+            mockedReadConfigSafe.mockResolvedValue(createConfig());
+            await writeLocalFile(tmpDir, 'card', 'Card.vue', local);
+            const source = 'https://example.test/registry';
+            const integrity = 'sha256-installed';
+            if (installed) {
+                await fs.outputJson(path.join(tmpDir, '.brutx', 'manifest.json'), {
+                    version: 1,
+                    components: {
+                        card: {
+                            name: 'card',
+                            registrySource: source,
+                            integrity,
+                            installedAt: '2026-07-07T00:00:00.000Z',
+                            files: ['src/components/card/Card.vue'],
+                            ...installed,
+                        },
+                    },
+                });
+            }
+            stubRegistryItem({
+                name: 'card',
+                type: 'registry:ui',
+                title: 'Card',
+                description: 'Card',
+                files: [{ path: 'components/ui/card/Card.vue', content: 'upstream content' }],
+                integrity,
+                ...upstream,
+            }, source);
+
+            const [result] = await runDiffJson(tmpDir, { components: ['card'] });
+            expect(result).toMatchObject({
+                status,
+                integrityStatus: installed ? 'current' : 'unknown',
+                files: [{ status: fileStatus }],
+            });
+            if (declarationsChanged === undefined) {
+                expect(result).not.toHaveProperty('dependencyDeclarationsChanged');
+            } else {
+                expect(result.dependencyDeclarationsChanged).toBe(declarationsChanged);
+            }
+            if (fileStatus === 'modified') expect(result.files[0].patch).toContain('+local content');
+
+            const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+            try {
+                await diff({ cwd: tmpDir, components: ['card'] });
+                const output = log.mock.calls.flat().join('\n');
+                expect(output).toContain(text);
+                if (declarationsChanged) {
+                    expect(output).toContain('1 update available');
+                } else {
+                    expect(output).not.toContain('update available');
+                }
+            } finally {
+                log.mockRestore();
+            }
+        });
+
         it('should mark file as modified when content differs', async () => {
             mockedReadConfigSafe.mockResolvedValue(createConfig());
             await writeLocalFile(tmpDir, 'button', 'Button.vue', '<template>local version</template>');
