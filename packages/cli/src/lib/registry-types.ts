@@ -1,5 +1,5 @@
 import type { FileSystemAdapter } from './fs/file-system-adapter.js';
-import type { RegistryItem, RegistryItemSnapshot } from './types.js';
+import type { BaselineRegistrySelection, RegistryItem, RegistryItemSnapshot } from './types.js';
 import type { CacheStorage } from './storage/cache-storage.js';
 import type { RegistrySourceTracker } from './resilience/source-tracker.js';
 import type { TrustedPublicKey } from './types.js';
@@ -43,6 +43,12 @@ export interface FetchItemOptions {
     readonly signal?: AbortSignal;
     /** 请求级覆盖是否使用缓存（缺省沿用客户端全局配置） */
     readonly useCache?: boolean;
+}
+
+export interface ResolveComponentOptions extends FetchItemOptions {
+    readonly rootSnapshots?: ReadonlyMap<string, RegistryItemSnapshot>;
+    readonly installedSelections?: ReadonlyMap<string, BaselineRegistrySelection>;
+    readonly acrossVersions?: boolean;
 }
 
 export interface ListComponentsOptions {

@@ -17,7 +17,7 @@ vi.mock('../src/lib/config.js', async (importOriginal) => {
 
 vi.mock('../src/lib/services/diff-service.js', async (importOriginal) => {
     const original = await importOriginal<typeof import('../src/lib/services/diff-service.js')>();
-    return { ...original, getInstalledComponents: vi.fn(), diffComponent: vi.fn() };
+    return { ...original, getInstalledComponents: vi.fn() };
 });
 
 const mockPlanUpdate = vi.fn();
@@ -42,17 +42,16 @@ import fs from 'fs-extra';
 import os from 'os';
 import path from 'path';
 import { readConfigSafe } from '../src/lib/config.js';
-import { RegistryClient } from '../src/lib/registry-client.js';
+import { RegistryClient, parseComponentSpecifier } from '../src/lib/registry-client.js';
 import * as diffService from '../src/lib/services/diff-service.js';
 import * as prompts from '@inquirer/prompts';
 import { update } from '../src/commands/update.js';
-import type { DiffResult, InstalledComponentManifest, RegistryItem, RegistryItemSnapshot } from '../src/lib/types.js';
-import type { ComponentUpdatePlanOptions } from '../src/lib/services/component-mutation-engine.js';
-import { ProjectContext } from '../src/lib/project-context.js';
+import type { InstalledComponentManifest, RegistryItem, RegistryItemSnapshot } from '../src/lib/types.js';
+import type { ComponentUpdatePlanOptions, PlanFileAction } from '../src/lib/services/component-mutation-engine.js';
 
 const mockedReadConfigSafe = vi.mocked(readConfigSafe);
 const mockedGetInstalledComponents = vi.mocked(diffService.getInstalledComponents);
-const mockedDiffComponent = vi.mocked(diffService.diffComponent);
+const fetchItemWithMeta = () => vi.mocked(RegistryClient.prototype.fetchItemWithMeta);
 const mockedCheckbox = vi.mocked(prompts.checkbox);
 const mockedConfirm = vi.mocked(prompts.confirm);
 
@@ -65,62 +64,38 @@ const defaultConfig = {
 
 const dummyCwd = path.join(os.tmpdir(), 'brutx-dummy-cwd');
 
-const upToDateResult: DiffResult = {
-    component: 'badge',
-    status: 'up-to-date',
-    files: [{ path: 'components/badge/Badge.vue', status: 'unchanged' }],
-};
-
-const outdatedIntegrityResult: DiffResult = {
-    component: 'badge',
-    status: 'up-to-date',
-    files: [{ path: 'components/badge/Badge.vue', status: 'unchanged' }],
-    integrityStatus: 'outdated',
-};
-
-const modifiedResult: DiffResult = {
-    component: 'button',
-    status: 'modified',
-    files: [
-        { path: 'components/button/Button.vue', status: 'modified', patch: '--- a\n+++ b\n-old\n+new' },
-        { path: 'components/button/button-variants.ts', status: 'unchanged' },
-    ],
-};
-
-const modifiedNoPatch: DiffResult = {
-    component: 'card',
-    status: 'modified',
-    files: [
-        { path: 'components/card/Card.vue', status: 'added' },
-    ],
-};
-
 describe('update command', () => {
     let savedEnv: string | undefined;
     let tmpDirs: string[];
+    let plannedChanges: Record<string, PlanFileAction | 'registry'>;
+    const setChanges = (changes: Record<string, PlanFileAction | 'registry'>) => {
+        plannedChanges = changes;
+    };
 
     beforeEach(() => {
         vi.clearAllMocks();
         tmpDirs = [];
+        plannedChanges = {};
         savedEnv = process.env.BRUTX_NO_CACHE;
         process.env.BRUTX_NO_CACHE = '1';
         mockedReadConfigSafe.mockResolvedValue(defaultConfig);
 
-        mockPlanUpdate.mockImplementation(async (opts) => {
+        mockPlanUpdate.mockImplementation(async (opts: ComponentUpdatePlanOptions) => {
+            const names = opts.components.map(specifier => parseComponentSpecifier(specifier).name);
             return {
-                items: opts.components.map((name: string) => ({ name, files: [], dependencies: [], registryDependencies: [] })),
-                files: [],
-                npmDependencies: [],
-                ensureUtils: false,
-                updateSnippets: false,
-                registrySources: {},
-                versionByName: new Map(),
-                warnings: [],
+                items: names.map(name => ({ name, registryDependencies: [] })),
+                updateNames: new Set(names.filter(name => name in plannedChanges)),
+                files: names.flatMap(name => {
+                    const action = plannedChanges[name];
+                    return action && action !== 'registry'
+                        ? [{ componentName: name, filePath: `components/${name}.vue`, action }]
+                        : [];
+                }),
             };
         });
 
-        mockExecute.mockResolvedValue({
-            succeeded: ['button'],
+        mockExecute.mockImplementation(async plan => ({
+            succeeded: [...plan.updateNames],
             skipped: [],
             filesWritten: [],
             filesDeleted: [],
@@ -128,24 +103,24 @@ describe('update command', () => {
             dependencies: { status: 'skipped', packages: [] },
             manifestUpdated: true,
             stats: { createdFiles: 0, mergedFiles: 1, deletedFiles: 0, skippedFiles: 0 },
-        });
-        vi.spyOn(RegistryClient.prototype, 'fetchItem').mockResolvedValue({
-            name: 'button',
-            type: 'registry:ui',
-            title: 'Button',
-            description: 'Button',
-            dependencies: [],
-            registryDependencies: [],
-            tailwind: {},
-            cssVars: {},
-            integrity: 'sha256-test',
-            files: [
-                {
-                    path: 'components/ui/button/Button.vue',
+        }));
+        vi.spyOn(RegistryClient.prototype, 'fetchItemWithMeta').mockImplementation(async (specifier, options) => {
+            const { name } = parseComponentSpecifier(specifier);
+            return {
+                item: {
+                    name,
                     type: 'registry:ui',
-                    content: '<template><button>Updated</button></template>',
+                    title: name,
+                    description: name,
+                    dependencies: [],
+                    registryDependencies: [],
+                    tailwind: {},
+                    cssVars: {},
+                    integrity: 'sha256-test',
+                    files: [],
                 },
-            ],
+                source: options?.sourceOverride ?? 'https://example.test/registry',
+            };
         });
     });
 
@@ -197,47 +172,44 @@ describe('update command', () => {
 
             await update([], { cwd: dummyCwd, silent: true });
 
-            expect(mockedDiffComponent).not.toHaveBeenCalled();
+            expect(fetchItemWithMeta()).not.toHaveBeenCalled();
             expect(mockPlanUpdate).not.toHaveBeenCalled();
         });
 
         it('should use provided component names instead of auto-discovery', async () => {
-            mockedDiffComponent.mockResolvedValue(upToDateResult);
 
             await update(['badge'], { cwd: dummyCwd, silent: true });
 
             expect(mockedGetInstalledComponents).not.toHaveBeenCalled();
-            expect(mockedDiffComponent).toHaveBeenCalledOnce();
+            expect(fetchItemWithMeta()).toHaveBeenCalledOnce();
         });
     });
 
     describe('all up-to-date', () => {
-        it('should not call add when all components are up-to-date', async () => {
+        it('does not execute when the plan has no updates', async () => {
             mockedGetInstalledComponents.mockResolvedValue(['badge']);
-            mockedDiffComponent.mockResolvedValue(upToDateResult);
 
             await update([], { cwd: dummyCwd, silent: true });
 
-            expect(mockPlanUpdate).not.toHaveBeenCalled();
+            expect(mockPlanUpdate).toHaveBeenCalledOnce();
+            expect(mockExecute).not.toHaveBeenCalled();
         });
     });
 
     describe('has updates with --dry-run', () => {
-        it('should return without calling add in dry-run mode', async () => {
+        it('uses the same plan in dry-run mode', async () => {
             mockedGetInstalledComponents.mockResolvedValue(['button', 'badge']);
-            mockedDiffComponent.mockImplementation(async (_context, name) => {
-                if (name === 'button') return modifiedResult;
-                return upToDateResult;
-            });
+            setChanges({ button: 'overwrite' });
 
             await update([], { cwd: dummyCwd, silent: true, dryRun: true });
 
-            expect(mockPlanUpdate).not.toHaveBeenCalled();
+            expect(mockPlanUpdate).toHaveBeenCalledOnce();
+            expect(mockExecute).toHaveBeenCalledWith(mockPlanUpdate.mock.settledResults[0]?.value, { dryRun: true });
         });
 
         it('should not prompt user in dry-run mode', async () => {
             mockedGetInstalledComponents.mockResolvedValue(['button']);
-            mockedDiffComponent.mockResolvedValue(modifiedResult);
+            setChanges({ button: 'overwrite' });
 
             await update([], { cwd: dummyCwd, silent: true, dryRun: true });
 
@@ -247,19 +219,16 @@ describe('update command', () => {
     });
 
     describe('has updates with --yes --all', () => {
-        it('should call add with all outdated components when --force is specified', async () => {
+        it('executes the full plan when --force is specified', async () => {
             mockedGetInstalledComponents.mockResolvedValue(['button', 'badge']);
-            mockedDiffComponent.mockImplementation(async (_context, name) => {
-                if (name === 'button') return modifiedResult;
-                return upToDateResult;
-            });
+            setChanges({ button: 'overwrite' });
 
             await update([], { cwd: dummyCwd, silent: true, yes: true, all: true, force: true });
 
             expect(mockPlanUpdate).toHaveBeenCalledOnce();
             expect(mockPlanUpdate).toHaveBeenCalledWith(
                 expect.objectContaining({
-                    components: ['button'],
+                    components: ['button', 'badge'],
                     overwrite: true,
                 })
             );
@@ -268,7 +237,7 @@ describe('update command', () => {
 
         it('should update components with outdated manifest integrity even when files match latest', async () => {
             mockedGetInstalledComponents.mockResolvedValue(['badge']);
-            mockedDiffComponent.mockResolvedValue(outdatedIntegrityResult);
+            setChanges({ badge: 'registry' });
 
             await update([], { cwd: dummyCwd, silent: true, yes: true, all: true, force: true });
 
@@ -284,7 +253,7 @@ describe('update command', () => {
         it('should pass cwd and registry options to engine', async () => {
             const testCwd = path.join(os.tmpdir(), 'my-project');
             mockedGetInstalledComponents.mockResolvedValue(['button']);
-            mockedDiffComponent.mockResolvedValue(modifiedResult);
+            setChanges({ button: 'overwrite' });
 
             await update([], {
                 cwd: testCwd,
@@ -309,18 +278,11 @@ describe('update command', () => {
                 button: { registrySource: 'https://example.test/registry-a' },
             });
             mockedGetInstalledComponents.mockResolvedValue(['button']);
-            mockedDiffComponent.mockResolvedValue(modifiedResult);
+            setChanges({ button: 'overwrite' });
 
             await update([], { cwd: tmpDir, silent: true, yes: true, force: true });
 
-            expect(mockedDiffComponent).toHaveBeenCalledWith(
-                expect.any(ProjectContext),
-                'button',
-                'https://example.test/registry-a',
-                expect.objectContaining({ name: 'button' }),
-                true,
-                expect.any(Function),
-            );
+            expect(fetchItemWithMeta()).toHaveBeenCalledWith('button', { sourceOverride: 'https://example.test/registry-a', useCache: true });
             expect(mockPlanUpdate).toHaveBeenCalledWith(
                 expect.objectContaining({
                     components: ['button'],
@@ -336,10 +298,7 @@ describe('update command', () => {
                 card: { registrySource: 'https://example.test/registry-b' },
             });
             mockedGetInstalledComponents.mockResolvedValue(['button', 'card']);
-            mockedDiffComponent.mockImplementation(async (_context, name) => {
-                if (name === 'button') return modifiedResult;
-                return modifiedNoPatch;
-            });
+            setChanges({ button: 'overwrite' });
 
             await update([], { cwd: tmpDir, silent: true, yes: true, all: true, force: true });
 
@@ -357,7 +316,7 @@ describe('update command', () => {
                 button: { registrySource: 'https://example.test/registry-a' },
             });
             mockedGetInstalledComponents.mockResolvedValue(['button']);
-            mockedDiffComponent.mockResolvedValue(modifiedResult);
+            setChanges({ button: 'overwrite' });
 
             await update([], {
                 cwd: tmpDir,
@@ -367,14 +326,7 @@ describe('update command', () => {
                 registry: 'https://override.test/registry',
             });
 
-            expect(mockedDiffComponent).toHaveBeenCalledWith(
-                expect.any(ProjectContext),
-                'button',
-                'https://override.test/registry',
-                expect.objectContaining({ name: 'button' }),
-                true,
-                expect.any(Function),
-            );
+            expect(fetchItemWithMeta()).toHaveBeenCalledWith('button', { sourceOverride: 'https://override.test/registry', useCache: true });
             expect(mockPlanUpdate).toHaveBeenCalledWith(
                 expect.objectContaining({
                     components: ['button'],
@@ -387,17 +339,13 @@ describe('update command', () => {
     describe('multiple outdated components', () => {
         it('should update all outdated components with --all', async () => {
             mockedGetInstalledComponents.mockResolvedValue(['button', 'card', 'badge']);
-            mockedDiffComponent.mockImplementation(async (_context, name) => {
-                if (name === 'button') return modifiedResult;
-                if (name === 'card') return modifiedNoPatch;
-                return upToDateResult;
-            });
+            setChanges({ button: 'overwrite', card: 'create' });
 
             await update([], { cwd: dummyCwd, silent: true, yes: true, all: true, force: true });
 
             expect(mockPlanUpdate).toHaveBeenCalledWith(
                 expect.objectContaining({
-                    components: ['button', 'card'],
+                    components: ['button', 'card', 'badge'],
                 })
             );
         });
@@ -406,7 +354,7 @@ describe('update command', () => {
     describe('overwrite warning for local modifications', () => {
         it('should warn about modified files and proceed with --yes', async () => {
             mockedGetInstalledComponents.mockResolvedValue(['button']);
-            mockedDiffComponent.mockResolvedValue(modifiedResult);
+            setChanges({ button: 'overwrite' });
 
             await update([], { cwd: dummyCwd, silent: true, yes: true, force: true });
 
@@ -416,7 +364,7 @@ describe('update command', () => {
 
         it('should ask for confirmation when not --yes and files are modified', async () => {
             mockedGetInstalledComponents.mockResolvedValue(['button']);
-            mockedDiffComponent.mockResolvedValue(modifiedResult);
+            setChanges({ button: 'overwrite' });
             mockedCheckbox.mockResolvedValue(['button']);
             mockedConfirm.mockResolvedValue(true);
 
@@ -433,24 +381,21 @@ describe('update command', () => {
 
         it('should cancel update when user declines overwrite confirmation', async () => {
             mockedGetInstalledComponents.mockResolvedValue(['button']);
-            mockedDiffComponent.mockResolvedValue(modifiedResult);
+            setChanges({ button: 'overwrite' });
             mockedCheckbox.mockResolvedValue(['button']);
             mockedConfirm.mockResolvedValue(false);
 
             await update([], { cwd: dummyCwd, silent: true, force: true });
 
-            expect(mockPlanUpdate).not.toHaveBeenCalled();
+            expect(mockPlanUpdate).toHaveBeenCalledOnce();
+            expect(mockExecute).not.toHaveBeenCalled();
         });
     });
 
     describe('interactive selection', () => {
         it('should use checkbox for component selection when not --yes', async () => {
             mockedGetInstalledComponents.mockResolvedValue(['button', 'card']);
-            mockedDiffComponent.mockImplementation(async (_context, name) => {
-                if (name === 'button') return modifiedResult;
-                if (name === 'card') return modifiedNoPatch;
-                return upToDateResult;
-            });
+            setChanges({ button: 'overwrite', card: 'create' });
             mockedCheckbox.mockResolvedValue(['button']);
             mockedConfirm.mockResolvedValue(true);
 
@@ -474,12 +419,13 @@ describe('update command', () => {
 
         it('should return early when no components selected', async () => {
             mockedGetInstalledComponents.mockResolvedValue(['button']);
-            mockedDiffComponent.mockResolvedValue(modifiedResult);
+            setChanges({ button: 'overwrite' });
             mockedCheckbox.mockResolvedValue([]);
 
             await update([], { cwd: dummyCwd, silent: true });
 
-            expect(mockPlanUpdate).not.toHaveBeenCalled();
+            expect(mockPlanUpdate).toHaveBeenCalledOnce();
+            expect(mockExecute).not.toHaveBeenCalled();
         });
     });
 
@@ -488,27 +434,16 @@ describe('update command', () => {
         const pinnedSource = baseSource.replace('/main/', '/v2.0.0/');
         const pendingFile = 'src/components/ui/button/button.vue';
 
-        // Helper: build a modified DiffResult whose `component` matches the name being diffed.
-        // update.ts reads `result.component` (not the input name) when grouping selected updates,
-        // so reusing a constant result with a mismatched name causes wrong components to be selected.
-        const modifiedFor = (name: string): DiffResult => ({
-            component: name,
-            status: 'modified',
-            files: [
-                { path: `components/${name}/${name}.vue`, status: 'modified', patch: '--- a\n+++ b\n-old\n+new' },
-            ],
-        });
-
         it('should skip version-pinned components by default', async () => {
             const tmpDir = await createProjectWithManifest({
                 button: { registrySource: 'https://example.test/registry', version: 'v1.2.0' },
             });
             mockedGetInstalledComponents.mockResolvedValue(['button']);
-            mockedDiffComponent.mockResolvedValue(modifiedFor('button'));
+            setChanges({ button: 'overwrite' });
 
             await update([], { cwd: tmpDir, silent: true, yes: true, all: true });
 
-            expect(mockedDiffComponent).not.toHaveBeenCalled();
+            expect(fetchItemWithMeta()).not.toHaveBeenCalled();
             expect(mockPlanUpdate).not.toHaveBeenCalled();
         });
 
@@ -520,12 +455,12 @@ describe('update command', () => {
             const tmpDir = await createProjectWithManifest({
                 button: { registrySource: pinnedSource, registryBaseSource: baseSource, version, pendingFiles: [pendingFile] },
             });
-            mockedDiffComponent.mockResolvedValue(modifiedFor('button'));
+            setChanges({ button: 'overwrite' });
 
             await update([specifier], { cwd: tmpDir, silent: true, yes: true });
 
-            expect(mockedDiffComponent).toHaveBeenCalledWith(
-                expect.any(ProjectContext), specifier, source, expect.objectContaining({ version }), true, expect.any(Function),
+            expect(fetchItemWithMeta()).toHaveBeenCalledWith(
+                specifier, { sourceOverride: source, useCache: true },
             );
             expect(mockPlanUpdate).toHaveBeenCalledWith(expect.objectContaining({ components: [specifier], acrossVersions: false }));
         });
@@ -540,11 +475,11 @@ describe('update command', () => {
             const tmpDir = await createProjectWithManifest({
                 button: { registrySource: source, version: '2.0.0', pendingFiles: [pendingFile] },
             });
-            mockedDiffComponent.mockResolvedValue(modifiedFor('button'));
+            setChanges({ button: 'overwrite' });
 
             await update([specifier], { cwd: tmpDir, silent: true, yes: true });
 
-            expect(mockedDiffComponent).not.toHaveBeenCalled();
+            expect(fetchItemWithMeta()).not.toHaveBeenCalled();
             expect(mockPlanUpdate).not.toHaveBeenCalled();
         });
 
@@ -553,11 +488,11 @@ describe('update command', () => {
                 button: { registrySource: 'https://example.test/registry', version: 'v1.2.0' },
             });
             mockedGetInstalledComponents.mockResolvedValue(['button']);
-            mockedDiffComponent.mockResolvedValue(modifiedFor('button'));
+            setChanges({ button: 'overwrite' });
 
             await update([], { cwd: tmpDir, silent: true, yes: true, all: true, acrossVersions: true, force: true });
 
-            expect(mockedDiffComponent).toHaveBeenCalledOnce();
+            expect(fetchItemWithMeta()).toHaveBeenCalledOnce();
             expect(mockPlanUpdate).toHaveBeenCalledWith(
                 expect.objectContaining({
                     components: ['button'],
@@ -571,11 +506,11 @@ describe('update command', () => {
                 button: { registrySource: 'https://example.test/registry', version: 'latest' },
             });
             mockedGetInstalledComponents.mockResolvedValue(['button']);
-            mockedDiffComponent.mockResolvedValue(modifiedFor('button'));
+            setChanges({ button: 'overwrite' });
 
             await update([], { cwd: tmpDir, silent: true, yes: true, all: true, force: true });
 
-            expect(mockedDiffComponent).toHaveBeenCalledOnce();
+            expect(fetchItemWithMeta()).toHaveBeenCalledOnce();
             expect(mockPlanUpdate).toHaveBeenCalledWith(
                 expect.objectContaining({
                     components: ['button'],
@@ -589,11 +524,11 @@ describe('update command', () => {
                 button: { registrySource: 'https://example.test/registry' },
             });
             mockedGetInstalledComponents.mockResolvedValue(['button']);
-            mockedDiffComponent.mockResolvedValue(modifiedFor('button'));
+            setChanges({ button: 'overwrite' });
 
             await update([], { cwd: tmpDir, silent: true, yes: true, all: true, force: true });
 
-            expect(mockedDiffComponent).toHaveBeenCalledOnce();
+            expect(fetchItemWithMeta()).toHaveBeenCalledOnce();
             expect(mockPlanUpdate).toHaveBeenCalledWith(
                 expect.objectContaining({
                     components: ['button'],
@@ -609,23 +544,13 @@ describe('update command', () => {
                 card: { registrySource: 'https://example.test/registry', version: 'v0.9.0' },
             });
             mockedGetInstalledComponents.mockResolvedValue(['button', 'badge', 'card']);
-            mockedDiffComponent.mockImplementation(async (_context, name) => {
-                if (name === 'badge') return modifiedFor('badge');
-                return upToDateResult;
-            });
+            setChanges({ badge: 'overwrite' });
 
             await update([], { cwd: tmpDir, silent: true, yes: true, all: true, force: true });
 
             // only badge should be diffed and updated; button/card are version-pinned
-            expect(mockedDiffComponent).toHaveBeenCalledTimes(1);
-            expect(mockedDiffComponent).toHaveBeenCalledWith(
-                expect.any(ProjectContext),
-                'badge',
-                'https://example.test/registry',
-                expect.objectContaining({ name: 'badge' }),
-                true,
-                expect.any(Function),
-            );
+            expect(fetchItemWithMeta()).toHaveBeenCalledTimes(1);
+            expect(fetchItemWithMeta()).toHaveBeenCalledWith('badge', { sourceOverride: 'https://example.test/registry', useCache: true });
             expect(mockPlanUpdate).toHaveBeenCalledWith(
                 expect.objectContaining({
                     components: ['badge'],
@@ -640,11 +565,11 @@ describe('update command', () => {
                 badge: { registrySource: 'https://example.test/registry', version: 'v2.0.0' },
             });
             mockedGetInstalledComponents.mockResolvedValue(['button', 'badge']);
-            mockedDiffComponent.mockResolvedValue(modifiedFor('button'));
+            setChanges({ button: 'overwrite' });
 
             await update([], { cwd: tmpDir, silent: true, yes: true, all: true });
 
-            expect(mockedDiffComponent).not.toHaveBeenCalled();
+            expect(fetchItemWithMeta()).not.toHaveBeenCalled();
             expect(mockPlanUpdate).not.toHaveBeenCalled();
         });
 
@@ -654,13 +579,11 @@ describe('update command', () => {
                 badge: { registrySource: 'https://example.test/registry' },
             });
             mockedGetInstalledComponents.mockResolvedValue(['button', 'badge']);
-            mockedDiffComponent.mockImplementation(async (_context, name) => {
-                return modifiedFor(name);
-            });
+            setChanges({ button: 'overwrite', card: 'create', badge: 'overwrite' });
 
             await update([], { cwd: tmpDir, silent: true, yes: true, all: true, acrossVersions: true, force: true });
 
-            expect(mockedDiffComponent).toHaveBeenCalledTimes(2);
+            expect(fetchItemWithMeta()).toHaveBeenCalledTimes(2);
             expect(mockPlanUpdate).toHaveBeenCalledWith(
                 expect.objectContaining({
                     components: ['button', 'badge'],
@@ -673,11 +596,11 @@ describe('update command', () => {
             // When readManifest fails (returns null), update should proceed normally
             // without version-pinning logic, since we cannot determine pinned state.
             mockedGetInstalledComponents.mockResolvedValue(['button']);
-            mockedDiffComponent.mockResolvedValue(modifiedFor('button'));
+            setChanges({ button: 'overwrite' });
 
             await update([], { cwd: dummyCwd, silent: true, yes: true, all: true, force: true });
 
-            expect(mockedDiffComponent).toHaveBeenCalledOnce();
+            expect(fetchItemWithMeta()).toHaveBeenCalledOnce();
             expect(mockPlanUpdate).toHaveBeenCalledWith(
                 expect.objectContaining({
                     components: ['button'],
@@ -688,9 +611,9 @@ describe('update command', () => {
     });
 
     describe('network failure', () => {
-        it('should propagate diffComponent errors', async () => {
+        it('reports registry fetch errors', async () => {
             mockedGetInstalledComponents.mockResolvedValue(['button']);
-            mockedDiffComponent.mockRejectedValue(new Error('Network timeout'));
+            fetchItemWithMeta().mockRejectedValue(new Error('Network timeout'));
 
             await expect(update([], { cwd: dummyCwd, silent: true }))
                 .rejects.toThrow('Network timeout');
@@ -698,20 +621,12 @@ describe('update command', () => {
     });
 
     describe('--no-cache flag', () => {
-        it('should pass useCache=false to diffComponent when cache is false', async () => {
+        it('bypasses registry cache when requested', async () => {
             mockedGetInstalledComponents.mockResolvedValue(['badge']);
-            mockedDiffComponent.mockResolvedValue(upToDateResult);
 
             await update([], { cwd: dummyCwd, silent: true, cache: false } as any);
 
-            expect(mockedDiffComponent).toHaveBeenCalledWith(
-                expect.any(ProjectContext),
-                'badge',
-                undefined,
-                undefined,
-                false,
-                expect.any(Function),
-            );
+            expect(fetchItemWithMeta()).toHaveBeenCalledWith('badge', { sourceOverride: undefined, useCache: false });
         });
 
         it('reuses the no-cache registry snapshot for the selected update plan', async () => {
@@ -744,17 +659,12 @@ describe('update command', () => {
             const registrySource: string = 'https://mirror.example.test/registry';
             const fetchItemWithMetaSpy = vi.spyOn(RegistryClient.prototype, 'fetchItemWithMeta')
                 .mockResolvedValue({ item: registryItem, source: registrySource });
-            const actualDiffService = await vi.importActual<typeof import('../src/lib/services/diff-service.js')>(
-                '../src/lib/services/diff-service.js'
-            );
-            mockedDiffComponent.mockImplementation((
-                ...args: Parameters<typeof diffService.diffComponent>
-            ): Promise<DiffResult> => actualDiffService.diffComponent(...args));
+            setChanges({ button: 'overwrite' });
 
             await update([], { cwd: tmpDir, silent: true, yes: true, all: true, force: true, cache: false });
 
             expect(fetchItemWithMetaSpy).toHaveBeenCalledTimes(1);
-            expect(fetchItemWithMetaSpy).toHaveBeenCalledWith('button', { useCache: false });
+            expect(fetchItemWithMetaSpy).toHaveBeenCalledWith('button', { sourceOverride: 'https://example.test/registry', useCache: false });
             const planOptions: ComponentUpdatePlanOptions = mockPlanUpdate.mock.calls[0]?.[0] as ComponentUpdatePlanOptions;
             const snapshot: RegistryItemSnapshot | undefined = planOptions.registrySnapshots?.get('button');
             expect(snapshot).toEqual({ item: registryItem, source: registrySource });
@@ -771,7 +681,7 @@ describe('update command', () => {
             await fs.writeFile(buttonFile, '<template><button>3way</button></template>');
 
             mockedGetInstalledComponents.mockResolvedValue(['button']);
-            mockedDiffComponent.mockResolvedValue(modifiedResult);
+            setChanges({ button: 'overwrite' });
 
             await update([], { cwd: tmpDir, silent: true, yes: true, all: true });
 
@@ -792,7 +702,7 @@ describe('update command', () => {
                 button: { registrySource: 'https://example.test/registry' },
             });
             mockedGetInstalledComponents.mockResolvedValue(['button']);
-            mockedDiffComponent.mockResolvedValue(modifiedResult);
+            setChanges({ button: 'overwrite' });
 
             await update([], { cwd: tmpDir, silent: true, yes: true, all: true, ours: true });
 
@@ -810,7 +720,7 @@ describe('update command', () => {
                 button: { registrySource: 'https://example.test/registry' },
             });
             mockedGetInstalledComponents.mockResolvedValue(['button']);
-            mockedDiffComponent.mockResolvedValue(modifiedResult);
+            setChanges({ button: 'overwrite' });
 
             mockExecute.mockRejectedValueOnce(new Error('Merge disk I/O error'));
 
@@ -832,7 +742,7 @@ describe('update command', () => {
                 button: { registrySource: 'https://example.test/registry' },
             });
             mockedGetInstalledComponents.mockResolvedValue(['button']);
-            mockedDiffComponent.mockResolvedValue(modifiedResult);
+            setChanges({ button: 'overwrite' });
 
             mockExecute.mockResolvedValueOnce({
                 succeeded: ['button'],

@@ -27,6 +27,7 @@ import type {
     RegistryClientOptions,
     ResolvedComponentPlan,
     FetchItemOptions,
+    ResolveComponentOptions,
     ListComponentsOptions,
     HttpFetcher,
 } from './registry-types.js';
@@ -50,6 +51,14 @@ interface RegistryItemRequest {
     name: string;
     sources: RegistrySourceSelection[];
     requestedTag?: string;
+}
+
+function sameRegistrySource(left: string, right: string): boolean {
+    return left.replace(/[/\\]+$/, '') === right.replace(/[/\\]+$/, '');
+}
+
+function getItemRequestKey(name: string, sources: readonly RegistrySourceSelection[]): string {
+    return JSON.stringify([name, sources.map(({ source, version, baseSource }) => [source, version, baseSource])]);
 }
 
 /**
@@ -268,7 +277,7 @@ export class RegistryClient {
                 .map(source => selectRegistrySource(source, version));
 
         return {
-            key: JSON.stringify([name, sources]),
+            key: getItemRequestKey(name, sources),
             name,
             sources,
             requestedTag: requestedRegistryTag(version),
@@ -782,7 +791,7 @@ export class RegistryClient {
      */
     public async resolve(
         specifiers: readonly string[],
-        options?: FetchItemOptions,
+        options?: ResolveComponentOptions,
     ): Promise<ResolvedComponentPlan> {
         const resolved: RegistryItem[] = [];
         const hitSources = new Map<string, string>();
@@ -809,21 +818,57 @@ export class RegistryClient {
             if (!previous) pins.set(request.name, request);
         };
         const selectRequest = (request: RegistryItemRequest) => pins.get(request.name) ?? request;
-        const rootRequests = Array.from(
-            collectRegistryComponentRequests(specifiers).values(),
-            specifier => this.createItemRequest(specifier, options),
-        );
+        const snapshotsByKey = new Map<string, RegistryItemSnapshot>();
+        const requestForSource = (name: string, selection: RegistrySourceSelection, version?: string): RegistryItemRequest => ({
+            name,
+            key: getItemRequestKey(name, [selection]),
+            sources: [selection],
+            requestedTag: requestedRegistryTag(version ?? selection.version),
+        });
+        const rootRequests = Array.from(collectRegistryComponentRequests(specifiers).values(), specifier => {
+            const snapshot = options?.rootSnapshots?.get(specifier.name);
+            if (!snapshot) return this.createItemRequest(specifier, options);
+            const { source, baseSource, version } = snapshot;
+            const request = requestForSource(specifier.name, { source, baseSource, version }, specifier.version);
+            snapshotsByKey.set(request.key, snapshot);
+            return request;
+        });
         rootRequests.forEach(registerPin);
 
         const nodes = new Map<string, ResolvedNode>();
         // 更深层的依赖可以指定版本，先保留读取错误，最终只报告选中路径上的错误。
         const loadErrors = new Map<string, unknown>();
         const loadNode = async (request: RegistryItemRequest): Promise<ResolvedNode> => {
-            const snapshot = await this.fetchRequest(request, options);
+            const snapshot = snapshotsByKey.get(request.key) ?? await this.fetchRequest(request, options);
             const { item, ...parent } = snapshot;
-            const dependencies = item.registryDependencies.map(specifier =>
-                this.createItemRequest(parseComponentSpecifier(specifier), options, parent),
-            );
+            const dependencies = item.registryDependencies.map(specifier => {
+                const dependency = parseComponentSpecifier(specifier);
+                const request = this.createItemRequest(dependency, options, parent);
+                const installed = options?.installedSelections?.get(dependency.name);
+                if (!installed) return request;
+
+                const target = request.sources[0]!;
+                const sameSource = sameRegistrySource(installed.registrySource, target.source)
+                    || sameRegistrySource(installed.registryBaseSource ?? installed.registrySource, target.baseSource ?? target.source);
+                if (!sameSource && options?.sourceOverride === undefined) {
+                    throw new CliError(
+                        `Component "${dependency.name}" was resolved from conflicting registries ${installed.registrySource} and ${target.source}. Select the desired registry with --registry.`,
+                        { code: 'INVALID_REGISTRY' },
+                    );
+                }
+
+                const pin = requestedRegistryTag(installed.version);
+                if (!pin || options?.acrossVersions) return request;
+                assertMatchingRegistryTags(dependency.name, pin, requestedRegistryTag(dependency.version));
+                if (!sameSource) {
+                    return this.createItemRequest({ ...dependency, version: installed.version }, options, parent);
+                }
+                return requestForSource(dependency.name, {
+                    source: installed.registrySource,
+                    baseSource: installed.registryBaseSource,
+                    version: installed.version,
+                });
+            });
             return { request, snapshot, dependencies };
         };
 
@@ -903,6 +948,13 @@ export class RegistryClient {
 
                 const { snapshot } = node;
                 const { item } = snapshot;
+                const selected = itemSnapshots.get(item.name);
+                if (selected && !sameRegistrySource(selected.source, snapshot.source)) {
+                    throw new CliError(
+                        `Component "${item.name}" was resolved from conflicting registries ${selected.source} and ${snapshot.source}.`,
+                        { code: 'INVALID_REGISTRY' },
+                    );
+                }
                 if (!itemSnapshots.has(item.name)) {
                     resolved.push(item);
                     hitSources.set(item.name, snapshot.source);

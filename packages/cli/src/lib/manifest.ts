@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import path from 'path';
+import { isDeepStrictEqual } from 'node:util';
 import { DiskFileSystemAdapter, type FileSystemAdapter } from './fs/index.js';
 import { MANIFEST_VERSION } from './types.js';
 import type { BaselineRegistrySelection, BrutxManifest, InstalledComponentManifest, RegistryItem } from './types.js';
@@ -34,20 +35,21 @@ export interface InstalledManifestEntryInput {
     version?: string;
     baselines?: Record<string, string>;
     pendingFiles?: string[];
+    pendingNpmDependencies?: string[];
     baselineSources?: Record<string, BaselineRegistrySelection>;
 }
 
 type InstalledRegistrySelection = Pick<InstalledManifestEntryInput, 'item' | 'registrySource' | 'registryBaseSource' | 'version'>;
-export type RegistrySelectionUpdate = InstalledRegistrySelection & Pick<InstalledComponentManifest, 'installedAt'>;
+export type RegistrySelectionUpdate = InstalledRegistrySelection & Pick<InstalledComponentManifest, 'installedAt' | 'pendingNpmDependencies'>;
 
 export type InstalledComponentIdentity = Pick<
-    InstalledComponentManifest, 'installedAt' | 'version' | 'registrySource' | 'registryBaseSource'
+    InstalledComponentManifest, 'installedAt' | 'version' | 'registrySource' | 'registryBaseSource' | 'pendingNpmDependencies'
 >;
 
 export function getInstalledComponentIdentity(entry?: InstalledComponentManifest): InstalledComponentIdentity | null {
     if (!entry) return null;
-    const { installedAt, version, registrySource, registryBaseSource } = entry;
-    return { installedAt, version, registrySource, registryBaseSource };
+    const { installedAt, version, registrySource, registryBaseSource, pendingNpmDependencies } = entry;
+    return { installedAt, version, registrySource, registryBaseSource, ...(pendingNpmDependencies ? { pendingNpmDependencies } : {}) };
 }
 
 export function assertInstalledComponentIdentity(
@@ -61,6 +63,7 @@ export function assertInstalledComponentIdentity(
             && current.version === expected.version
             && current.registrySource === expected.registrySource
             && current.registryBaseSource === expected.registryBaseSource
+            && isDeepStrictEqual(current.pendingNpmDependencies, expected.pendingNpmDependencies)
         : current === undefined;
     if (!matches) {
         throw new Error(`Installed component "${componentName}" changed during merge planning. Run the merge again.`);
@@ -78,6 +81,7 @@ interface ManifestWriteOptions {
     transaction?: FileTransaction;
     registrySelections?: readonly RegistrySelectionUpdate[];
     baselineRecoveries?: readonly BaselineRecovery[];
+    completedNpmDependencies?: { componentNames: readonly string[]; packages: readonly string[] };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -127,7 +131,8 @@ function validateManifestEntry(value: unknown, componentName: string): Installed
 
     assertStringArray(value.files, `${componentName}.files`);
     assertStringArray(value.dependencies, `${componentName}.dependencies`);
-    assertStringArray(value.registryDependencies, `${componentName}.registryDependencies`);
+    const registryDependencies = value.registryDependencies === undefined ? [] : value.registryDependencies;
+    assertStringArray(registryDependencies, `${componentName}.registryDependencies`);
     assertCategory(value.category, componentName);
     const examples = value.examples ?? [];
     assertStringArray(examples, `${componentName}.examples`);
@@ -159,6 +164,8 @@ function validateManifestEntry(value: unknown, componentName: string): Installed
 
     const pendingFiles = value.pendingFiles;
     if (pendingFiles !== undefined) assertStringArray(pendingFiles, `${componentName}.pendingFiles`);
+    const pendingNpmDependencies = value.pendingNpmDependencies;
+    if (pendingNpmDependencies !== undefined) assertStringArray(pendingNpmDependencies, `${componentName}.pendingNpmDependencies`);
     const baselineSources = value.baselineSources;
     if (baselineSources !== undefined && (!isRecord(baselineSources) || Object.values(baselineSources).some(source =>
         !isRecord(source) || typeof source.registrySource !== 'string' || typeof source.integrity !== 'string'
@@ -178,13 +185,14 @@ function validateManifestEntry(value: unknown, componentName: string): Installed
         installedAt,
         files: value.files,
         dependencies: value.dependencies,
-        registryDependencies: value.registryDependencies,
+        registryDependencies,
         category: value.category,
         examples,
         status,
         replacement,
         baselines: baselines as Record<string, string> | undefined,
         ...(pendingFiles?.length ? { pendingFiles } : {}),
+        ...(pendingNpmDependencies?.length ? { pendingNpmDependencies } : {}),
         ...(baselineSources ? { baselineSources: baselineSources as Record<string, BaselineRegistrySelection> } : {}),
     };
 }
@@ -308,7 +316,7 @@ export async function updateInstalledComponents(
     options: ManifestWriteOptions = {},
     fsAdapter: FileSystemAdapter = defaultDiskFs
 ): Promise<void> {
-    if (entries.length === 0 && !options.registrySelections?.length && !options.baselineRecoveries?.length) {
+    if (entries.length === 0 && !options.registrySelections?.length && !options.baselineRecoveries?.length && !options.completedNpmDependencies?.packages.length) {
         return;
     }
 
@@ -345,6 +353,9 @@ async function applyInstalledComponents(
             throw new Error(`Installed component "${selection.item.name}" changed during update planning. Run the update again.`);
         }
         Object.assign(entry, registryManifestFields(selection));
+        if (selection.pendingNpmDependencies !== undefined) {
+            entry.pendingNpmDependencies = selection.pendingNpmDependencies.length ? selection.pendingNpmDependencies : undefined;
+        }
     }
     // 同一事务共享安装时间，后续事务用它确定共享文件的安装顺序。
     let installationTime = Date.now();
@@ -363,11 +374,24 @@ async function applyInstalledComponents(
             files: entry.files.map(file => toPortableRelativePath(cwd, file)),
             baselines: entry.baselines,
             pendingFiles: entry.pendingFiles,
+            pendingNpmDependencies: entry.pendingNpmDependencies?.length ? entry.pendingNpmDependencies : undefined,
             baselineSources: entry.baselineSources,
         };
     }
 
-    await writeManifest(cwd, manifest, transaction);
+    const completed = new Set(options.completedNpmDependencies?.packages);
+    let clearedPending = false;
+    for (const name of options.completedNpmDependencies?.componentNames ?? []) {
+        const entry = manifest.components[name];
+        if (!entry?.pendingNpmDependencies) continue;
+        const remaining = entry.pendingNpmDependencies.filter(dependency => !completed.has(dependency));
+        if (remaining.length === entry.pendingNpmDependencies.length) continue;
+        entry.pendingNpmDependencies = remaining.length ? remaining : undefined;
+        clearedPending = true;
+    }
+    if (entries.length > 0 || options.registrySelections?.length || options.baselineRecoveries?.length || clearedPending) {
+        await writeManifest(cwd, manifest, transaction);
+    }
 }
 
 export function getBaselinesDir(cwd: string): string {

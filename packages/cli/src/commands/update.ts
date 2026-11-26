@@ -1,7 +1,7 @@
 import { checkbox, confirm } from '@inquirer/prompts';
 import chalk from 'chalk';
 import ora from 'ora';
-import type { UpdateOptions, DiffResult, RegistryItemSnapshot } from '../lib/types.js';
+import type { UpdateOptions, RegistryItemSnapshot } from '../lib/types.js';
 import {
     readConfigSafe,
     CliError,
@@ -13,10 +13,10 @@ import {
     ProjectContext,
     ComponentMutationEngine,
 } from '../lib/index.js';
-import { getInstalledComponents, diffComponent } from '../lib/services/diff-service.js';
-import { collectRegistryComponentRequests, isRegistryVersionAlias } from '../lib/registry-client.js';
+import { getInstalledComponents } from '../lib/services/diff-service.js';
+import { collectRegistryComponentRequests, isRegistryVersionAlias, parseComponentSpecifier } from '../lib/registry-client.js';
 import { withRegistryOperationCache } from '../lib/storage/cache-storage.js';
-import { getUpdateRegistrySource, isRegistrySelectionOnlyUpdate } from '../lib/registry-source.js';
+import { getUpdateRegistrySource, resolveRegistrySources } from '../lib/registry-source.js';
 
 export async function update(components: string[], options: UpdateOptions): Promise<void> {
     const cwd = options.cwd ?? process.cwd();
@@ -62,6 +62,7 @@ async function updateInner(components: string[], options: UpdateOptions, cwd: st
         });
     }
 
+    const registryOverride = options.registry === undefined ? undefined : resolveRegistrySources(config, options.registry)[0];
     const context = await ProjectContext.loadUninitialized(cwd, { configOverride: config });
 
     const specifiers = components.length > 0
@@ -74,7 +75,7 @@ async function updateInner(components: string[], options: UpdateOptions, cwd: st
     }
 
     logger.info('Checking for updates...');
-    const manifest = await readManifest(cwd).catch(() => null);
+    const manifest = await readManifest(cwd);
 
     const requests = collectRegistryComponentRequests(specifiers);
     // 版本约束：version-pinned 组件默认锁定，需 --across-versions 才跨版本更新。
@@ -87,10 +88,10 @@ async function updateInner(components: string[], options: UpdateOptions, cwd: st
             const entry = manifest.components[name];
             if (!entry?.version || entry.version === 'latest') continue;
 
-            const retryingPartialSelection = entry.pendingFiles?.length && (
+            const retryingPartialSelection = (entry.pendingFiles?.length || entry.pendingNpmDependencies?.length) && (
                 version === undefined || version === entry.version
                 || isRegistryVersionAlias(
-                    version, entry.version, options.registry ?? entry.registryBaseSource ?? entry.registrySource, entry.registrySource,
+                    version, entry.version, registryOverride ?? entry.registryBaseSource ?? entry.registrySource, entry.registrySource,
                 )
             );
             if (!retryingPartialSelection) {
@@ -117,168 +118,125 @@ async function updateInner(components: string[], options: UpdateOptions, cwd: st
         return;
     }
 
-    // 错误隔离：单个组件的更新检查失败（registry 不可达、缓存损坏等）不中止其余组件，
-    // 失败明细告警后继续；全部失败时才抛汇总 CliError
-    const registrySnapshotsByComponent: Map<string, RegistryItemSnapshot> = new Map();
+    const registrySnapshots = new Map<string, RegistryItemSnapshot>();
     const settled = await Promise.allSettled(
-        updatableComponents.map(({ name, version, specifier }) => diffComponent(
-            context,
-            specifier,
-            getUpdateRegistrySource(manifest?.components[name], options.registry, acrossVersions || version !== undefined),
-            manifest?.components[name],
+        updatableComponents.map(({ name, version, specifier }) => context.registry.fetchItemWithMeta(specifier, {
+            sourceOverride: getUpdateRegistrySource(manifest?.components[name], registryOverride, acrossVersions || version !== undefined),
             useCache,
-            (snapshot: RegistryItemSnapshot): void => {
-                registrySnapshotsByComponent.set(specifier, snapshot);
-            },
-        ))
+        })),
     );
-
-    const results: DiffResult[] = [];
     const checkFailures: Array<{ name: string; message: string }> = [];
-    for (let i = 0; i < settled.length; i++) {
-        const entry = settled[i];
-        const { name } = updatableComponents[i];
-        if (entry.status === 'rejected') {
-            const message = entry.reason instanceof Error ? entry.reason.message : String(entry.reason);
-            checkFailures.push({ name, message });
-            logger.warn(`⚠ Update check failed for "${name}": ${message}`);
-        } else if (entry.value.status === 'registry-unreachable') {
-            // diffComponent 内部已 catch registry 错误并以 registry-unreachable 返回（不会 reject）：
-            // 必须同样计入失败集合，否则全部 registry 不可达时会被误报为"全部最新"
-            const message = entry.value.registryError ?? 'registry unreachable';
-            checkFailures.push({ name, message });
-            logger.warn(`⚠ Update check failed for "${name}": ${message}`);
+    for (const [index, result] of settled.entries()) {
+        const { name, specifier } = updatableComponents[index];
+        if (result.status === 'fulfilled') {
+            registrySnapshots.set(specifier, result.value);
         } else {
-            results.push(entry.value);
+            const message = result.reason instanceof Error ? result.reason.message : String(result.reason);
+            checkFailures.push({ name, message });
+            logger.warn(`⚠ Update check failed for "${name}": ${message}`);
         }
     }
 
-    if (results.length === 0 && checkFailures.length > 0) {
+    if (registrySnapshots.size === 0) {
         throw new CliError(
             `Update check failed for all ${checkFailures.length} component(s). First error: ${checkFailures[0].message}`,
-            { code: 'REGISTRY_FETCH_FAILED' }
+            { code: 'REGISTRY_FETCH_FAILED' },
         );
     }
 
-    const registrySelectionOnly = new Set<string>();
-    for (const { name, version, specifier } of updatableComponents) {
-        if ((acrossVersions || version !== undefined)
-            && isRegistrySelectionOnlyUpdate(manifest?.components[name], registrySnapshotsByComponent.get(specifier))) {
-            registrySelectionOnly.add(name);
-        }
-    }
-    const outdated = results.filter(result => result.status === 'modified' || result.integrityStatus === 'outdated'
-        || registrySelectionOnly.has(result.component));
-
-    if (outdated.length === 0) {
-        // 部分组件检查失败时不能输出"全部最新"：如实区分成功与失败
+    const engine = new ComponentMutationEngine(context);
+    const makePlan = (components: string[]) => engine.planUpdate({
+        components,
+        acrossVersions,
+        overwrite: options.force === true,
+        conflictStrategy: options.ours ? 'ours' : options.theirs ? 'theirs' : 'markers',
+        registryOverride,
+        useCache,
+        registrySnapshots,
+        installedManifest: manifest,
+    });
+    let selectedSpecifiers = [...registrySnapshots.keys()];
+    let plan = await makePlan(selectedSpecifiers);
+    const updates = [...(plan.updateNames ?? [])];
+    if (updates.length === 0) {
         if (checkFailures.length > 0) {
             logger.warn(
                 `All reachable components are up-to-date, but update check failed for ${checkFailures.length} component(s): ${checkFailures.map(f => f.name).join(', ')}.`
             );
-            return;
+        } else {
+            logger.success('All components are up-to-date.');
         }
-        logger.success('All components are up-to-date.');
         return;
     }
 
     logger.newLine();
-    logger.bold(`${outdated.length} component(s) have updates available:`);
+    logger.bold(`${updates.length} component(s) have updates available:`);
     logger.newLine();
-
-    for (const result of outdated) {
-        const changedFiles = result.files.filter(f => f.status !== 'unchanged');
-        const statuses = changedFiles.map(f => f.status).filter((s, i, arr) => arr.indexOf(s) === i);
-        const statusLabel = statuses.length > 0 && !registrySelectionOnly.has(result.component)
-            ? statuses.join(', ')
-            : 'registry';
-        logger.info(`  ${chalk.yellow('●')} ${result.component}  ${chalk.dim(`(${statusLabel})`)}`);
+    for (const name of updates) {
+        const actions = new Set(plan.files
+            .filter(file => file.componentName === name && file.action !== 'skip')
+            .map(file => file.action));
+        logger.info(`  ${chalk.yellow('●')} ${name}  ${chalk.dim(`(${[...actions].join(', ') || 'registry'})`)}`);
     }
-
     logger.newLine();
 
     if (options.dryRun) {
-        logger.info(`[Dry Run] Would update ${outdated.length} component(s): ${outdated.map(r => r.component).join(', ')}`);
+        const preview = await engine.execute(plan, { dryRun: true });
+        const names = [...preview.succeeded, ...(preview.partial ?? []).map(item => item.component)];
+        logger.info(`[Dry Run] Would update ${names.length} component(s): ${names.join(', ')}`);
+        if (preview.dependencies.packages.length > 0) {
+            logger.info(`[Dry Run] Would install npm dependencies: ${preview.dependencies.packages.join(', ')}`);
+        }
         return;
     }
 
-    let selected: string[];
-
-    if (options.all || options.yes) {
-        selected = outdated.map(r => r.component);
-    } else {
-        selected = await checkbox({
+    if (!options.all && !options.yes) {
+        const affected = new Set(updates);
+        for (const item of plan.items) {
+            if (item.registryDependencies.some(specifier => affected.has(parseComponentSpecifier(specifier).name))) {
+                affected.add(item.name);
+            }
+        }
+        const selected = await checkbox({
             message: 'Select components to update:',
-            choices: outdated.map(r => ({
-                name: r.component,
-                value: r.component,
-                checked: true,
-            })),
+            choices: selectedSpecifiers.map(specifier => parseComponentSpecifier(specifier).name)
+                .filter(name => affected.has(name))
+                .map(name => ({ name, value: name, checked: true })),
             pageSize: 15,
         });
-    }
-
-    if (selected.length === 0) {
-        logger.warn('No components selected for update.');
-        return;
-    }
-
-    if (options.force) {
-        const filesToOverwrite: Array<{ component: string; modifiedFiles: number }> = [];
-        for (const result of outdated) {
-            if (!selected.includes(result.component) || registrySelectionOnly.has(result.component)) continue;
-            const modifiedFiles = result.files.filter(f => f.status === 'modified').length;
-            const integrityDrift = result.integrityStatus === 'outdated' ? 1 : 0;
-            if (modifiedFiles + integrityDrift > 0) {
-                filesToOverwrite.push({ component: result.component, modifiedFiles: modifiedFiles + integrityDrift });
-            }
+        if (selected.length === 0) {
+            logger.warn('No components selected for update.');
+            return;
         }
-
-        if (filesToOverwrite.length > 0 && !options.yes) {
-            const proceed = await confirm({
-                message: `Force overwrite local modifications in ${filesToOverwrite.length} component(s)?`,
-                default: false,
-            });
-
-            if (!proceed) {
-                logger.info('Update cancelled.');
-                return;
-            }
+        if (selected.length !== selectedSpecifiers.length) {
+            selectedSpecifiers = selected.map(name => requests.get(name)!.specifier);
+            plan = await makePlan(selectedSpecifiers);
         }
     }
 
-    const conflictStrategy = options.ours ? 'ours' : options.theirs ? 'theirs' : 'markers';
-    const engine = new ComponentMutationEngine(context);
-    const selectedRegistrySnapshots: Map<string, RegistryItemSnapshot> = new Map();
-    const selectedSpecifiers = selected.map(name => requests.get(name)!.specifier);
-    for (const specifier of selectedSpecifiers) {
-        const snapshot: RegistryItemSnapshot | undefined = registrySnapshotsByComponent.get(specifier);
-        if (snapshot) {
-            selectedRegistrySnapshots.set(specifier, snapshot);
+    const overwritten = new Set(plan.files.filter(file => file.action === 'overwrite').map(file => file.componentName));
+    if (options.force && !options.yes && overwritten.size > 0) {
+        const proceed = await confirm({
+            message: `Force overwrite local modifications in ${overwritten.size} component(s)?`,
+            default: false,
+        });
+        if (!proceed) {
+            logger.info('Update cancelled.');
+            return;
         }
     }
 
     logger.newLine();
-    if (selected.every(name => registrySelectionOnly.has(name))) {
+    if ([...(plan.updateNames ?? [])].every(name => plan.registrySelectionOnly?.has(name))) {
         logger.info('Updating registry versions for selected components...');
     } else {
         logger.info(options.force ? 'Overwriting selected components...' : 'Applying 3-Way Merge for selected components...');
     }
     logger.newLine();
 
-    const plan = await engine.planUpdate({
-        components: selectedSpecifiers,
-        acrossVersions,
-        overwrite: options.force === true,
-        conflictStrategy,
-        registryOverride: options.registry,
-        useCache,
-        registrySnapshots: selectedRegistrySnapshots,
-    });
-
     const spinner = options.silent ? null : ora({ isSilent: false });
     if (spinner) {
-        spinner.start(`Updating ${selected.length} component(s)...`);
+        spinner.start(`Updating ${plan.updateNames?.size ?? 0} component(s)...`);
     }
 
     let result;
@@ -298,10 +256,16 @@ async function updateInner(components: string[], options: UpdateOptions, cwd: st
                 },
             },
         });
-        spinner?.succeed(`Updated ${result.succeeded.length} component(s)`);
+        if (result.dependencies.status === 'failed') spinner?.warn('Component files applied. Dependencies still need installation.');
+        else spinner?.succeed(`Updated ${result.succeeded.length} component(s)`);
     } catch (err) {
         spinner?.fail('Failed to update components');
         throw err;
+    }
+
+    if (result.dependencies.status === 'failed') {
+        const manual = result.dependencies.manualCommand ? ` Run manually: ${result.dependencies.manualCommand}.` : '';
+        throw new CliError(`Component files were applied, but npm dependencies are pending: ${result.dependencies.packages.join(', ')}. ${result.dependencies.error ?? ''}${manual}`.trim());
     }
 
     const deletedStats = result.stats.deletedFiles > 0 ? `, ${result.stats.deletedFiles} deleted` : '';
@@ -339,11 +303,5 @@ async function updateInner(components: string[], options: UpdateOptions, cwd: st
     if (result.dependencies.status === 'installed') {
         logger.newLine();
         logger.success(`✓ Installed newly required npm dependencies: ${result.dependencies.packages.join(', ')}`);
-    } else if (result.dependencies.status === 'failed') {
-        logger.newLine();
-        logger.warn('⚠ Failed to install newly required npm dependencies automatically.');
-        if (result.dependencies.manualCommand) {
-            logger.info(`  Run manually: ${result.dependencies.manualCommand}`);
-        }
     }
 }

@@ -290,7 +290,7 @@ describe('list command', () => {
             const { parsed } = await captureListJson({ cwd: tmpDir, json: true, silent: true, checkUpdates: true });
             const button = parsed.find(c => c.name === 'button')!;
 
-            expect(fetchItemSpy).toHaveBeenCalledWith('button', { useCache: true });
+            expect(fetchItemSpy).toHaveBeenCalledWith('button', { sourceOverride: 'https://example.test/registry', useCache: true });
             expect(button.latestIntegrity).toBe('sha256-button-new');
             expect(button.updateAvailable).toBe(true);
         });

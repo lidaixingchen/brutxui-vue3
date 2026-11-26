@@ -143,6 +143,7 @@ function withManifestDefaults(
         installedAt: manifestEntry?.installedAt,
         manifestFiles: manifestEntry?.files,
         ...(manifestEntry?.pendingFiles?.length ? { pendingFiles: manifestEntry.pendingFiles } : {}),
+        ...(manifestEntry?.pendingNpmDependencies?.length ? { pendingNpmDependencies: manifestEntry.pendingNpmDependencies } : {}),
         managed: manifestEntry !== undefined,
     };
 }

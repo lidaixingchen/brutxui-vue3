@@ -68,6 +68,18 @@ export function getUpdateRegistrySource(
     return registryOverride ?? (useBaseSource ? entry?.registryBaseSource : undefined) ?? entry?.registrySource;
 }
 
+export function hasDependencyDeclarationChanges(
+    installed: { dependencies?: readonly string[]; registryDependencies?: readonly string[] },
+    target: { dependencies?: readonly string[]; registryDependencies?: readonly string[] },
+): boolean {
+    const differ = (before: readonly string[] = [], after: readonly string[] = []) => {
+        const existing = new Set(before);
+        return existing.size !== new Set(after).size || after.some(dependency => !existing.has(dependency));
+    };
+    return differ(installed.dependencies, target.dependencies)
+        || differ(installed.registryDependencies, target.registryDependencies);
+}
+
 export function isRegistrySelectionOnlyUpdate(
     entry: InstalledComponentManifest | undefined,
     snapshot: RegistryItemSnapshot | undefined,

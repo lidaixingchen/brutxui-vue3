@@ -2,6 +2,7 @@ import chalk from 'chalk';
 import type { ListOptions, InstalledComponentInfo } from '../lib/types.js';
 import { readConfigSafe, CliError, withOfflineScope, resolveRegistrySources, ProjectContext } from '../lib/index.js';
 import { logger } from '../lib/logger.js';
+import { hasDependencyDeclarationChanges } from '../lib/registry-source.js';
 
 async function attachUpdateInfo(
     infos: InstalledComponentInfo[],
@@ -23,7 +24,10 @@ async function attachUpdateInfo(
         }
 
         try {
-            const latest = await client.fetchItem(info.name, { useCache });
+            const latest = await client.fetchItem(info.name, {
+                useCache,
+                ...(registryOverride === undefined && info.registrySource ? { sourceOverride: info.registrySource } : {}),
+            });
             // 远端项缺失 integrity 时不能比较：显式判空，避免恒为"可更新"的误判
             if (!latest.integrity) {
                 return {
@@ -34,7 +38,8 @@ async function attachUpdateInfo(
             return {
                 ...info,
                 latestIntegrity: latest.integrity,
-                updateAvailable: Boolean(info.pendingFiles?.length) || latest.integrity !== info.integrity,
+                updateAvailable: Boolean(info.pendingFiles?.length || info.pendingNpmDependencies?.length) || latest.integrity !== info.integrity
+                    || hasDependencyDeclarationChanges(info, latest),
             };
         } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
@@ -61,7 +66,7 @@ function formatSource(source: string | undefined): string {
 function formatStatus(info: InstalledComponentInfo): string {
     const status = info.status ?? 'stable';
     const registryStatus = status !== 'stable' && info.replacement ? `${status} -> ${info.replacement}` : status;
-    return info.pendingFiles?.length ? `${registryStatus} / partial` : registryStatus;
+    return info.pendingFiles?.length || info.pendingNpmDependencies?.length ? `${registryStatus} / partial` : registryStatus;
 }
 
 function formatCategory(info: InstalledComponentInfo): string {

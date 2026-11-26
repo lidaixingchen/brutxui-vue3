@@ -6,6 +6,7 @@ import { ProjectContext } from '../src/lib/project-context.js';
 import { ComponentMutationEngine } from '../src/lib/services/component-mutation-engine.js';
 import type { BrutalistConfig, RegistryItem, RegistryItemSnapshot } from '../src/lib/types.js';
 import { RegistryClient } from '../src/lib/registry-client.js';
+import type { ResolveComponentOptions } from '../src/lib/registry-types.js';
 import { BaselineProvider } from '../src/lib/merge/baseline-provider.js';
 import { diffComponent } from '../src/lib/services/diff-service.js';
 import { CliError } from '../src/lib/error.js';
@@ -70,13 +71,24 @@ describe('ComponentMutationEngine (VFS Zero-IO)', () => {
     }
 
     function setupMockRegistry(context: ProjectContext, items: RegistryItem[] = [buttonItem]) {
+        const source = 'https://registry.example.com';
+        const graphClient = new RegistryClient({
+            sources: [source],
+            httpFetcher: async url => {
+                const item = items.find(item => url.endsWith(`/${item.name}.json`));
+                return item ? Response.json(item) : new Response(null, { status: 404 });
+            },
+        });
         const mockClient = {
-            resolve: vi.fn().mockResolvedValue({
-                items,
-                npmDependencies: ['clsx', 'tailwind-merge'],
-                registryDependencies: [],
-                missingComponents: [],
-                hitSources: new Map(items.map(i => [i.name, 'https://registry.example.com'])),
+            resolve: vi.fn((components: string[], options?: ResolveComponentOptions) => {
+                if (options?.rootSnapshots) return graphClient.resolve(components, options);
+                return Promise.resolve({
+                    items,
+                    npmDependencies: ['clsx', 'tailwind-merge'],
+                    registryDependencies: [],
+                    missingComponents: [],
+                    hitSources: new Map(items.map(i => [i.name, source])),
+                });
             }),
             fetchItem: vi.fn().mockImplementation(async (name: string) => {
                 const found = items.find(i => i.name === name);
@@ -239,6 +251,26 @@ describe('ComponentMutationEngine (VFS Zero-IO)', () => {
             expect(manifest.components.beta.files).not.toContain(context.toRelativePosixPath(sharedPath));
         },
     );
+
+    it('rejects a force update when its source file changes after planning', async () => {
+        const items = [buttonItem];
+        const context = await ProjectContext.loadUninitialized(projectCwd, { fs });
+        setupMockRegistry(context, items);
+        const engine = new ComponentMutationEngine(context);
+        const executeOptions = { skipDependencies: true };
+        await engine.execute(await engine.planInstall({ components: ['button'] }), executeOptions);
+
+        const target = await context.resolveTargetPath(buttonFiles[0].path);
+        items[0] = makeComponentItem('button', [{ ...buttonFiles[0], content: '<template>upstream</template>' }]);
+        const plan = await engine.planUpdate({ components: ['button'], overwrite: true });
+        expect((await engine.execute(plan, { dryRun: true })).succeeded).toEqual(['button']);
+
+        const edit = '<template>local edit</template>';
+        await fs.writeFile(target, edit);
+        await expect(engine.execute(plan, executeOptions)).rejects.toThrow('changed during merge planning');
+        expect(await fs.readFile(target, 'utf-8')).toBe(edit);
+        expect((await readManifest(projectCwd, fs))?.components.button.integrity).toBe(buttonItem.integrity);
+    });
 
     it('keeps a file registered by another component after update planning', async () => {
         const card = { ...buttonFiles[0], path: 'components/ui/card/Card.vue' };
@@ -996,11 +1028,71 @@ describe('ComponentMutationEngine (VFS Zero-IO)', () => {
         expect(await fs.pathExists(path.join(projectCwd, 'src/components/ui/button/Button.vue'))).toBe(true);
     });
 
-    it('syncs dependency declarations when a new version keeps the installed source files', async () => {
+    it('keeps an installed dependency and its dependent unchanged while a required local file is pending', async () => {
+        const card = { ...buttonFiles[0], path: 'components/ui/card/Card.vue' };
+        const ready = { ...buttonFiles[0], path: 'components/ui/button/ready.ts', content: 'export const ready = true;\n' };
+        const items = [makeComponentItem('card', [card]), makeComponentItem('button', [...buttonFiles, ready])];
+        const context = await ProjectContext.loadUninitialized(projectCwd, { fs });
+        const readyPath = await context.resolveTargetPath(ready.path);
+        const local = 'export const myLocalHelper = true;\n';
+        await fs.ensureDir(path.dirname(readyPath));
+        await fs.writeFile(readyPath, local);
+        setupMockRegistry(context, items);
+        const engine = new ComponentMutationEngine(context);
+        const executeOptions = { skipDependencies: true };
+        const added = await engine.execute(await engine.planInstall({ components: ['card', 'button'] }), executeOptions);
+        expect(added.partial).toEqual([{ component: 'button', pendingFiles: [context.toRelativePosixPath(readyPath)] }]);
+
+        items[0] = { ...makeComponentItem('card', [{
+            ...card,
+            content: "<script setup>import { ready } from '../button/ready'</script>\n<template>{{ ready }}</template>\n",
+        }]), registryDependencies: ['button'] };
+        const previous = await readManifest(projectCwd, fs);
+        await expect(engine.planUpdate({ components: ['card'] })).rejects.toThrow('Required component "button" has unresolved files');
+        expect(await readManifest(projectCwd, fs)).toEqual(previous);
+        expect(await fs.readFile(readyPath, 'utf-8')).toBe(local);
+
+        const recovered = await engine.execute(await engine.planUpdate({
+            components: ['card'], conflictStrategy: 'theirs',
+        }), executeOptions);
+        expect(recovered.succeeded).toEqual(['button', 'card']);
+        expect(await fs.readFile(readyPath, 'utf-8')).toBe(ready.content);
+        expect((await readManifest(projectCwd, fs))?.components.button.pendingFiles).toBeUndefined();
+    });
+
+    it('serializes a pending npm retry against plans created before it completed', async () => {
         const context = await ProjectContext.loadUninitialized(projectCwd, { fs });
         setupMockRegistry(context, [buttonItem]);
+        const { PackageManagerAdapter } = await import('../src/lib/workspace/package-manager-adapter.js');
+        const install = vi.spyOn(PackageManagerAdapter, 'executeInstall')
+            .mockClear()
+            .mockRejectedValueOnce(new Error('install interrupted'))
+            .mockResolvedValue(undefined);
+        try {
+            const engine = new ComponentMutationEngine(context);
+            const added = await engine.execute(await engine.planInstall({ components: ['button'] }));
+            expect(added.dependencies.status).toBe('failed');
+            expect((await readManifest(projectCwd, fs))?.components.button.pendingNpmDependencies).toEqual(buttonItem.dependencies);
+
+            const retry = await engine.planUpdate({ components: ['button'] });
+            expect(retry.npmDependencies).toEqual(buttonItem.dependencies);
+            expect((await engine.execute(retry)).filesWritten).toEqual([]);
+            expect((await readManifest(projectCwd, fs))?.components.button.pendingNpmDependencies).toBeUndefined();
+            await expect(engine.execute(retry)).rejects.toThrow('changed during merge planning');
+            expect(install).toHaveBeenCalledTimes(2);
+        } finally {
+            install.mockRestore();
+        }
+    });
+
+    it('syncs dependency declarations when a new version keeps the installed source files', async () => {
+        const context = await ProjectContext.loadUninitialized(projectCwd, { fs });
+        const items = [buttonItem];
+        setupMockRegistry(context, items);
         const engine = new ComponentMutationEngine(context);
         await engine.execute(await engine.planInstall({ components: ['button'] }), { skipDependencies: true });
+        const badge = makeComponentItem('badge', [{ ...buttonFiles[0], path: 'components/ui/badge/Badge.vue' }]);
+        items.push(badge);
         const version = '2.0.0';
         const specifier = `button@${version}`;
         const baseSource = 'https://registry.example.com';
@@ -1008,10 +1100,10 @@ describe('ComponentMutationEngine (VFS Zero-IO)', () => {
         const snapshot = { item, source: `${baseSource}/v${version}`, baseSource, version };
         const plan = await engine.planUpdate({ components: [specifier], registrySnapshots: new Map([[specifier, snapshot]]) });
 
-        expect(plan.files).toEqual([]);
+        expect(plan.files).toEqual([expect.objectContaining({ componentName: 'badge', action: 'create' })]);
         expect(plan.npmDependencies).toEqual(['vue']);
         const result = await engine.execute(plan, { skipDependencies: true });
-        expect(result.filesWritten).toEqual([]);
+        expect(result.filesWritten).toEqual([await context.resolveTargetPath(badge.files[0].path)]);
         expect((await readManifest(projectCwd, fs))?.components.button).toMatchObject({
             version,
             dependencies: item.dependencies,
