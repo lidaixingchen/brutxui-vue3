@@ -4,6 +4,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { installFakePnpm } from './fake-pnpm.mjs';
 import {
     DefaultReleaseAdapter,
@@ -32,6 +34,7 @@ class MockReleaseAdapter {
             isPrerelease: false,
             assets: [],
         };
+        this.githubLatestTag = options.githubLatestTag;
         this.npmPackages = options.initialNpmPackages ?? {
             'brutx-ui-vue': { published: false, distTags: {}, shasum: null, integrity: null },
             'brutx-vue': { published: false, distTags: {}, shasum: null, integrity: null },
@@ -139,6 +142,12 @@ class MockReleaseAdapter {
     async setReleaseLatest(tag, makeLatest = 'true') {
         this.calls.push({ method: 'setReleaseLatest', tag, makeLatest });
         this.githubRelease.latest = makeLatest === 'true';
+        this.githubLatestTag = tag;
+    }
+
+    async getGithubLatestTag() {
+        this.calls.push({ method: 'getGithubLatestTag' });
+        return this.githubLatestTag;
     }
 
     async getNpmPackageInfo(pkgName, version) {
@@ -153,12 +162,11 @@ class MockReleaseAdapter {
         const shasum = computeSha1(buffer);
         const integrity = computeSri(buffer);
 
-        const targetVersion = path.basename(tarballPath).split('-').pop().replace('.tgz', '');
-        const initialTagVersion = this.failAdvanceDistTag ? '0.0.0-outdated' : targetVersion;
+        const targetVersion = name === 'brutx-ui-vue' ? this.uiVersion : this.cliVersion;
 
         this.npmPackages[name] = {
             published: true,
-            distTags: { [options.tag || 'latest']: initialTagVersion },
+            distTags: { ...this.npmPackages[name]?.distTags, [options.tag]: targetVersion },
             shasum,
             integrity,
         };
@@ -234,7 +242,6 @@ console.log(JSON.stringify({
 
         assert.deepEqual(await adapter.getNpmPackageInfo('brutx-ui-vue', '0.2.1'), {
             published: false,
-            distTags: {},
         });
     } finally {
         process.env.PATH = previousPath;
@@ -242,7 +249,346 @@ console.log(JSON.stringify({
     }
 });
 
+describe('发布适配器远端查询', () => {
+    it('区分 npm 元数据、缺失版本和异常响应', async (context) => {
+        const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'brutx-release-npm-query-'));
+        const previousPath = process.env.PATH;
+        process.env.PATH = `${fixtureRoot}${path.delimiter}${previousPath ?? ''}`;
+        context.after(() => {
+            process.env.PATH = previousPath;
+            fs.rmSync(fixtureRoot, { recursive: true, force: true });
+        });
+        installFakePnpm(fixtureRoot, `
+const [command, spec, format] = process.argv.slice(2);
+if (command === 'publish') {
+    console.error('[E403] forbidden');
+    process.exit(1);
+}
+if (command !== 'view' || format !== '--json') throw new Error('Unexpected query');
+const [name, version] = spec.split('@');
+if (version === '0.2.0') {
+    console.log(JSON.stringify({ name, version, 'dist-tags': { 'brutx-staging': version } }));
+} else if (version === '0.2.1') {
+    console.log(JSON.stringify({ error: { code: 'ERR_PNPM_FETCH_404' } }));
+    process.exitCode = 1;
+} else if (version === '0.2.2') {
+    console.log(JSON.stringify({ error: { code: 'ERR_PNPM_FETCH_503' } }));
+    process.exitCode = 1;
+} else if (version === '0.2.3') {
+    console.log(JSON.stringify({ name, version }));
+} else {
+    console.log('invalid JSON');
+}
+`);
+        const adapter = new DefaultReleaseAdapter({ rootDir: fixtureRoot });
+        const getInfo = version => adapter.getNpmPackageInfo('brutx-ui-vue', version);
+        assert.deepEqual((await getInfo('0.2.0')).distTags, { 'brutx-staging': '0.2.0' });
+        assert.equal((await getInfo('0.2.1')).published, false);
+        await assert.rejects(getInfo('0.2.2'), /ERR_PNPM_FETCH_503/);
+        await assert.rejects(getInfo('0.2.3'), /Unexpected npm package data/);
+        await assert.rejects(getInfo('0.2.4'), /Failed to read JSON/);
+        await assert.rejects(adapter.publishNpmPackage('fixture.tgz'), /\[E403\] forbidden/);
+    });
+
+    it('区分 GitHub latest 首发、权限错误及异常响应', { skip: process.platform === 'win32' }, async (context) => {
+        const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'brutx-release-gh-query-'));
+        const previousPath = process.env.PATH;
+        process.env.PATH = `${fixtureRoot}${path.delimiter}${previousPath ?? ''}`;
+        context.after(() => {
+            process.env.PATH = previousPath;
+            fs.rmSync(fixtureRoot, { recursive: true, force: true });
+        });
+        const githubCommand = path.join(fixtureRoot, 'gh');
+        const setGhResponse = source => fs.writeFileSync(githubCommand, `#!${process.execPath}\n${source}`, { mode: 0o755 });
+        const adapter = new DefaultReleaseAdapter({ rootDir: fixtureRoot });
+
+        setGhResponse(`console.error('release not found'); process.exitCode = 1;`);
+        assert.equal(await adapter.getGithubLatestTag(), undefined);
+        assert.equal((await adapter.getGithubRelease('v0.2.0')).exists, false);
+        setGhResponse(`console.error('HTTP 403: permission denied'); process.exitCode = 1;`);
+        await assert.rejects(adapter.getGithubLatestTag(), /Failed to query GitHub Release latest.*HTTP 403/);
+        await assert.rejects(adapter.getGithubRelease('v0.2.0'), /Failed to query GitHub Release v0.2.0/);
+        setGhResponse(`console.log('{}');`);
+        await assert.rejects(adapter.getGithubLatestTag(), /Unexpected GitHub Release data/);
+        setGhResponse(`
+const assert = require('node:assert/strict');
+assert.deepEqual(process.argv.slice(2, 5), ['release', 'view', '--json']);
+console.log(JSON.stringify({ tagName: 'v0.2.0', isDraft: false, isPrerelease: false, assets: [] }));
+`);
+        assert.equal(await adapter.getGithubLatestTag(), 'v0.2.0');
+    });
+});
+
+it('命令行 dry-run 仅输出预览并保留 staging', (context) => {
+    const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'brutx-release-preview-'));
+    context.after(() => fs.rmSync(fixtureRoot, { recursive: true, force: true }));
+    const binDir = path.join(fixtureRoot, 'bin');
+    const stagingDir = path.join(fixtureRoot, 'staging');
+    const stagedFile = path.join(stagingDir, 'existing-artifact');
+    const callLog = path.join(fixtureRoot, 'unexpected-external-command');
+    fs.mkdirSync(binDir);
+    fs.mkdirSync(stagingDir);
+    fs.writeFileSync(stagedFile, 'already staged');
+    const unexpectedCommand = `
+require('node:fs').appendFileSync(process.env.BRUTX_TEST_RELEASE_CALLS, process.argv.join(' ') + '\\n');
+process.exitCode = 1;
+`;
+    installFakePnpm(binDir, unexpectedCommand);
+    for (const command of ['gh', 'git']) {
+        fs.writeFileSync(path.join(binDir, command), `#!${process.execPath}\n${unexpectedCommand}`, { mode: 0o755 });
+    }
+
+    const entry = fileURLToPath(new URL('../release-coordinator.mjs', import.meta.url));
+    for (const flags of [['--dry-run'], ['--release-notes-file', '--dry-run']]) {
+        const result = spawnSync(process.execPath, [entry, '--staging-dir', stagingDir, ...flags], {
+            encoding: 'utf-8',
+            env: { ...process.env, PATH: binDir, BRUTX_TEST_RELEASE_CALLS: callLog },
+        });
+
+        assert.equal(result.status, 0, result.stderr);
+        assert.match(result.stdout, /Release preview/);
+        const preview = JSON.parse(result.stdout.slice(result.stdout.indexOf('{')));
+        assert.equal(preview.dryRun, true);
+        assert.deepEqual(preview.stagesCompleted, []);
+        assert.deepEqual(preview.publishedPackages, []);
+    }
+    assert.equal(fs.readFileSync(stagedFile, 'utf-8'), 'already staged');
+    assert.equal(fs.existsSync(callLog), false);
+});
+
 describe('ReleaseCoordinator 状态机与故障恢复测试', () => {
+    const packages = ['brutx-ui-vue', 'brutx-vue'];
+
+    function setupRelease(context, options) {
+        const adapter = new MockReleaseAdapter(options);
+        context.after(() => adapter.cleanup());
+        const coordinator = new ReleaseCoordinator(adapter);
+        const stagingDir = path.join(adapter.tmpDir, 'staging');
+        return { adapter, release: () => coordinator.execute({ stagingDir, provenance: true }) };
+    }
+
+    function currentChannels(adapter, tag = 'latest') {
+        return [...packages.map(name => adapter.npmPackages[name].distTags[tag]), adapter.githubLatestTag];
+    }
+
+    it('第二包上传失败时保留旧渠道并在恢复后推进三个渠道', async (context) => {
+        const { adapter, release } = setupRelease(context, { githubLatestTag: 'v0.1.9' });
+        for (const name of packages) adapter.npmPackages[name].distTags.latest = '0.1.9';
+        const publish = adapter.publishNpmPackage.bind(adapter);
+        context.mock.method(adapter, 'publishNpmPackage', async (file, options) => {
+            assert.equal(options.tag, 'brutx-staging');
+            assert.equal(options.provenance, true);
+            if (path.basename(file).startsWith('brutx-vue-')) throw new Error('CLI upload interrupted');
+            await publish(file, options);
+        });
+
+        await assert.rejects(release(), /CLI upload interrupted/);
+        assert.deepEqual(currentChannels(adapter), ['0.1.9', '0.1.9', 'v0.1.9']);
+        assert.equal(adapter.npmPackages[packages[0]].published, true);
+        assert.equal(adapter.npmPackages[packages[1]].published, false);
+        assert.equal(adapter.advancedDistTags.length, 0);
+
+        context.mock.restoreAll();
+        const summary = await release();
+        assert.deepEqual(summary.verifiedPackages, [packages[0]]);
+        assert.deepEqual(summary.publishedPackages, [packages[1]]);
+        assert.deepEqual(currentChannels(adapter), ['0.2.0', '0.2.0', 'v0.2.0']);
+    });
+
+    it('两个版本的远端确认完成后才写公开渠道', async (context) => {
+        const { adapter, release } = setupRelease(context);
+        const publish = adapter.publishNpmPackage.bind(adapter);
+        context.mock.method(adapter, 'publishNpmPackage', async (file, options) => {
+            if (path.basename(file).startsWith('brutx-ui-vue-')) await publish(file, options);
+        });
+
+        await assert.rejects(release(), /Version brutx-vue@0\.2\.0 is not visible on npm/);
+        assert.deepEqual(currentChannels(adapter), [undefined, undefined, undefined]);
+        assert.equal(adapter.githubRelease.isDraft, true);
+        assert.equal(adapter.advancedDistTags.length, 0);
+    });
+
+    it('首发在第二个 npm 包就绪前保留草稿和空渠道', async (context) => {
+        const { adapter, release } = setupRelease(context);
+        const upload = adapter.publishNpmPackage.bind(adapter);
+        const openRelease = adapter.publishGithubRelease.bind(adapter);
+        let shouldInterrupt = true;
+        context.mock.method(adapter, 'publishNpmPackage', async (file, options) => {
+            if (shouldInterrupt && path.basename(file).startsWith('brutx-vue-')) throw new Error('CLI upload interrupted');
+            await upload(file, options);
+        });
+        context.mock.method(adapter, 'publishGithubRelease', async (...args) => {
+            await openRelease(...args);
+            adapter.githubLatestTag ??= args[0];
+        });
+
+        await assert.rejects(release(), /CLI upload interrupted/);
+        assert.equal(adapter.githubRelease.isDraft, true);
+        assert.deepEqual(currentChannels(adapter), [undefined, undefined, undefined]);
+
+        shouldInterrupt = false;
+        assert.equal((await release()).stagesCompleted.at(-1), ReleaseStage.COMPLETED);
+        assert.equal(adapter.githubRelease.isDraft, false);
+        assert.deepEqual(currentChannels(adapter), ['0.2.0', '0.2.0', 'v0.2.0']);
+    });
+
+    it('用语义化版本比较保留各渠道较新的发布', async (context) => {
+        const { adapter, release } = setupRelease(context, {
+            uiVersion: '0.9.9',
+            cliVersion: '0.9.8',
+            githubLatestTag: 'v0.10.0',
+        });
+        adapter.npmPackages[packages[0]].distTags.latest = '0.10.0';
+        adapter.npmPackages[packages[1]].distTags.latest = '0.10.1';
+
+        assert.equal((await release()).stagesCompleted.at(-1), ReleaseStage.COMPLETED);
+        assert.deepEqual(currentChannels(adapter), ['0.10.0', '0.10.1', 'v0.10.0']);
+        assert.equal(adapter.advancedDistTags.length, 0);
+        assert.equal(adapter.calls.some(call => call.method === 'setReleaseLatest'), false);
+    });
+
+    for (const [step, interrupted] of ['UI', 'CLI', 'GitHub'].entries()) {
+        it(`${interrupted} 渠道更新后中断可从远端实际进度续跑`, async (context) => {
+            const { adapter, release } = setupRelease(context);
+            const writes = [];
+            const advance = adapter.advanceNpmDistTag.bind(adapter);
+            const updateGitHub = adapter.setReleaseLatest.bind(adapter);
+            function stopAfter(channel) {
+                writes.push(channel);
+                if (writes.length === step + 1) throw new Error('Connection lost after write');
+            }
+            context.mock.method(adapter, 'advanceNpmDistTag', async (...args) => {
+                await advance(...args);
+                stopAfter(args[0]);
+            });
+            context.mock.method(adapter, 'setReleaseLatest', async (...args) => {
+                await updateGitHub(...args);
+                stopAfter('GitHub');
+            });
+
+            await assert.rejects(release(), /Connection lost after write/);
+            assert.equal((await release()).stagesCompleted.at(-1), ReleaseStage.COMPLETED);
+            assert.deepEqual(writes, [...packages, 'GitHub']);
+            assert.deepEqual(currentChannels(adapter), ['0.2.0', '0.2.0', 'v0.2.0']);
+        });
+    }
+
+    it('历史预发布保留更高的 beta 序号和稳定渠道', async (context) => {
+        const { adapter, release } = setupRelease(context, {
+            uiVersion: '0.2.0-beta.9', cliVersion: '0.2.0-beta.9', githubLatestTag: 'v0.2.0',
+        });
+        for (const name of packages) Object.assign(adapter.npmPackages[name].distTags, { latest: '0.2.0', beta: '0.2.0-beta.10' });
+
+        assert.equal((await release()).channel, 'beta');
+        assert.deepEqual(currentChannels(adapter, 'beta'), ['0.2.0-beta.10', '0.2.0-beta.10', 'v0.2.0']);
+        assert.deepEqual(currentChannels(adapter), ['0.2.0', '0.2.0', 'v0.2.0']);
+        assert.equal(adapter.advancedDistTags.length, 0);
+        assert.equal(adapter.calls.some(call => call.method === 'getGithubLatestTag'), false);
+    });
+
+    it('保留预发布名称 latest 的稳定渠道隔离', async (context) => {
+        const { adapter, release } = setupRelease(context, { uiVersion: '0.2.0-latest.1', cliVersion: '0.2.0-latest.1' });
+
+        assert.equal((await release()).channel, 'next');
+        assert.deepEqual(currentChannels(adapter), [undefined, undefined, undefined]);
+        assert.deepEqual(currentChannels(adapter, 'next'), ['0.2.0-latest.1', '0.2.0-latest.1', undefined]);
+    });
+
+    it('预发布渠道可使用 constructor 作为标签', async (context) => {
+        const version = '0.2.0-constructor.1';
+        const { adapter, release } = setupRelease(context, { uiVersion: version, cliVersion: version });
+
+        assert.equal((await release()).channel, 'constructor');
+        assert.deepEqual(currentChannels(adapter, 'constructor'), [version, version, undefined]);
+        assert.equal((await release()).stagesCompleted.at(-1), ReleaseStage.COMPLETED);
+        assert.equal(adapter.advancedDistTags.length, packages.length);
+    });
+
+    it('每次写入前重新读取渠道并保留已前移的版本', async (context) => {
+        const { adapter, release } = setupRelease(context);
+        const advance = adapter.advanceNpmDistTag.bind(adapter);
+        context.mock.method(adapter, 'advanceNpmDistTag', async (...args) => {
+            await advance(...args);
+            if (args[0] === packages[0]) {
+                adapter.npmPackages[packages[1]].distTags.latest = '0.3.0';
+                adapter.githubLatestTag = 'v0.3.0';
+            }
+        });
+
+        assert.equal((await release()).stagesCompleted.at(-1), ReleaseStage.COMPLETED);
+        assert.deepEqual(currentChannels(adapter), ['0.2.0', '0.3.0', 'v0.3.0']);
+        assert.deepEqual(adapter.advancedDistTags.map(({ pkgName }) => pkgName), [packages[0]]);
+        assert.equal(adapter.calls.some(call => call.method === 'setReleaseLatest'), false);
+    });
+
+    it('停止写入指向异常版本的 npm 渠道', async (context) => {
+        const { adapter, release } = setupRelease(context);
+        adapter.npmPackages[packages[1]].distTags.latest = 'unparseable';
+
+        await assert.rejects(release(), /Invalid release version for npm dist-tag/);
+        assert.equal(adapter.advancedDistTags.length, 0);
+        assert.equal(adapter.githubLatestTag, undefined);
+    });
+
+    it('GitHub 稳定渠道查询失败时保留两个 npm 渠道', async (context) => {
+        const { adapter, release } = setupRelease(context, { githubLatestTag: 'v0.1.9' });
+        for (const name of packages) adapter.npmPackages[name].distTags.latest = '0.1.9';
+        context.mock.method(adapter, 'getGithubLatestTag', async () => { throw new Error('GitHub 503'); });
+
+        await assert.rejects(release(), /GitHub 503/);
+        assert.equal(adapter.advancedDistTags.length, 0);
+        assert.equal(adapter.githubRelease.isDraft, true);
+        assert.deepEqual(currentChannels(adapter), ['0.1.9', '0.1.9', 'v0.1.9']);
+    });
+
+    it('npm 上传返回 E403 后根据远端包身份继续发布', async (context) => {
+        const { adapter, release } = setupRelease(context);
+        const publish = adapter.publishNpmPackage.bind(adapter);
+        context.mock.method(adapter, 'publishNpmPackage', async (file, options) => {
+            await publish(file, options);
+            if (path.basename(file).startsWith('brutx-ui-vue-')) throw new Error('[E403] forbidden');
+        });
+
+        const summary = await release();
+        assert.deepEqual(summary.verifiedPackages, [packages[0]]);
+        assert.deepEqual(summary.publishedPackages, [packages[1]]);
+        assert.deepEqual(currentChannels(adapter), ['0.2.0', '0.2.0', 'v0.2.0']);
+    });
+
+    it('npm 无法确认精确版本身份时保留原上传错误', async (context) => {
+        const { adapter, release } = setupRelease(context);
+        const publishError = new Error('[E403] forbidden');
+        let attempted = false;
+        context.mock.method(adapter, 'publishNpmPackage', async () => {
+            attempted = true;
+            throw publishError;
+        });
+        const query = adapter.getNpmPackageInfo.bind(adapter);
+        context.mock.method(adapter, 'getNpmPackageInfo', async (...args) => {
+            if (attempted) throw new Error('npm query failed');
+            return query(...args);
+        });
+
+        await assert.rejects(release(), error => error === publishError);
+        assert.equal(adapter.githubRelease.isDraft, true);
+        assert.deepEqual(currentChannels(adapter), [undefined, undefined, undefined]);
+    });
+
+    it('npm 上传报错后拒绝复用身份不符的远端版本', async (context) => {
+        const { adapter, release } = setupRelease(context);
+        const publish = adapter.publishNpmPackage.bind(adapter);
+        const publishError = new Error('[E403] forbidden');
+        context.mock.method(adapter, 'publishNpmPackage', async (file, options) => {
+            await publish(file, options);
+            adapter.npmPackages[packages[0]].integrity = 'different integrity';
+            throw publishError;
+        });
+
+        await assert.rejects(release(), error => error.cause === publishError && /different integrity/.test(error.message));
+        assert.equal(adapter.githubRelease.isDraft, true);
+        assert.deepEqual(currentChannels(adapter), [undefined, undefined, undefined]);
+    });
+
     it('全流程干净稳定版本发布：完整阶段流转并正确推进 latest 指针', async () => {
         const adapter = new MockReleaseAdapter({ uiVersion: '0.2.0', cliVersion: '0.2.0' });
         try {
@@ -255,8 +601,8 @@ describe('ReleaseCoordinator 状态机与故障恢复测试', () => {
             assert.deepEqual(summary.stagesCompleted, [
                 ReleaseStage.PREPARED,
                 ReleaseStage.DRAFT_ASSETS_READY,
-                ReleaseStage.RELEASE_PUBLISHED,
                 ReleaseStage.NPM_PACKAGES_READY,
+                ReleaseStage.RELEASE_PUBLISHED,
                 ReleaseStage.CHANNELS_ADVANCED,
                 ReleaseStage.COMPLETED,
             ]);

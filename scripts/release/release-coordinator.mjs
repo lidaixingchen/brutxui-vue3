@@ -2,16 +2,49 @@ import crypto from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
+const requireFromCli = createRequire(new URL('../../packages/cli/package.json', import.meta.url));
+const { compare, parse, validRange } = requireFromCli('semver');
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const isWin = process.platform === 'win32';
+const NPM_UPLOAD_TAG = 'brutx-staging';
+const LATEST_CHANNEL = 'latest';
+
+function parseVersion(value, source) {
+    const version = parse(value);
+    if (!version) {
+        throw new Error(`Invalid release version for ${source}: ${JSON.stringify(value)}`);
+    }
+    return version;
+}
+
+function resolveNpmChannel(version) {
+    if (!version.prerelease.length) return LATEST_CHANNEL;
+
+    const prefix = String(version.prerelease[0]).match(/^[a-zA-Z]+/)?.[0];
+    if (!prefix || prefix.toLowerCase() === LATEST_CHANNEL || validRange(prefix)) return 'next';
+    return prefix;
+}
+
+function channelHasReached(current, target, source) {
+    return current !== undefined && compare(parseVersion(current, source), target) >= 0;
+}
+
+function readQueryJson(result, source) {
+    try {
+        return JSON.parse(result.stdout);
+    } catch (cause) {
+        throw new Error(`Failed to read JSON for ${source}: ${result.error ?? (result.stderr || result.stdout)}`, { cause });
+    }
+}
 
 export const ReleaseStage = {
     PREPARED: 'PREPARED',
     DRAFT_ASSETS_READY: 'DRAFT_ASSETS_READY',
-    RELEASE_PUBLISHED: 'RELEASE_PUBLISHED',
     NPM_PACKAGES_READY: 'NPM_PACKAGES_READY',
+    RELEASE_PUBLISHED: 'RELEASE_PUBLISHED',
     CHANNELS_ADVANCED: 'CHANNELS_ADVANCED',
     COMPLETED: 'COMPLETED',
 };
@@ -93,6 +126,7 @@ export class DefaultReleaseAdapter {
 
         const uiVersion = this.getUiVersion();
         const cliVersion = this.getCliVersion();
+        const channel = resolveNpmChannel(parseVersion(uiVersion, 'brutx-ui-vue'));
         const uiTarball = `brutx-ui-vue-${uiVersion}.tgz`;
         const cliTarball = `brutx-vue-${cliVersion}.tgz`;
         const uiTarballPath = path.join(stagingDir, uiTarball);
@@ -153,14 +187,14 @@ export class DefaultReleaseAdapter {
                     tarball: path.basename(uiTarballPath),
                     sha256: computeFileSha256(uiTarballPath),
                     sri: computeSri(readFileSync(uiTarballPath)),
-                    channel: uiVersion.includes('-') ? 'next' : 'latest',
+                    channel,
                 },
                 'brutx-vue': {
                     version: cliVersion,
                     tarball: path.basename(cliTarballPath),
                     sha256: computeFileSha256(cliTarballPath),
                     sri: computeSri(readFileSync(cliTarballPath)),
-                    channel: cliVersion.includes('-') ? 'next' : 'latest',
+                    channel,
                 },
             },
             assets: [
@@ -206,27 +240,44 @@ export class DefaultReleaseAdapter {
     }
 
     async getGithubRelease(tag) {
-        const res = spawnSync('gh', ['release', 'view', tag, '--json', 'id,name,tagName,isDraft,isPrerelease,assets'], {
+        const args = ['release', 'view'];
+        if (tag !== undefined) args.push(tag);
+        args.push('--json', 'id,tagName,isDraft,isPrerelease,assets');
+        const source = tag ?? 'latest';
+        const res = spawnSync('gh', args, {
             cwd: this.rootDir,
             encoding: 'utf-8',
         });
 
-        if (res.status !== 0) {
+        if (res.status === 1 && res.stderr.trim() === 'release not found') {
             return { exists: false, isDraft: false, isPrerelease: false, assets: [] };
+        }
+        if (res.status !== 0) {
+            throw new Error(`Failed to query GitHub Release ${source}: ${res.error ?? res.stderr}`);
         }
 
-        try {
-            const data = JSON.parse(res.stdout);
-            return {
-                exists: true,
-                id: data.id,
-                isDraft: Boolean(data.isDraft),
-                isPrerelease: Boolean(data.isPrerelease),
-                assets: Array.isArray(data.assets) ? data.assets.map(a => ({ name: a.name, digest: a.digest, size: a.size })) : [],
-            };
-        } catch {
-            return { exists: false, isDraft: false, isPrerelease: false, assets: [] };
+        const data = readQueryJson(res, `GitHub Release ${source}`);
+        if (typeof data?.tagName !== 'string' || typeof data.isDraft !== 'boolean'
+            || typeof data.isPrerelease !== 'boolean' || !Array.isArray(data.assets)
+            || (tag !== undefined && data.tagName !== tag)) {
+            throw new Error(`Unexpected GitHub Release data for ${source}`);
         }
+        return {
+            exists: true,
+            id: data.id,
+            tagName: data.tagName,
+            isDraft: data.isDraft,
+            isPrerelease: data.isPrerelease,
+            assets: data.assets.map(asset => ({ name: asset.name, digest: asset.digest, size: asset.size })),
+        };
+    }
+
+    async getGithubLatestTag() {
+        const release = await this.getGithubRelease();
+        if (release.isDraft || release.isPrerelease) {
+            throw new Error(`GitHub latest points to an unpublished or prerelease version: ${release.tagName}`);
+        }
+        return release.tagName;
     }
 
     async createDraftRelease(tag, notes, options = {}) {
@@ -305,44 +356,33 @@ export class DefaultReleaseAdapter {
     }
 
     async getNpmPackageInfo(pkgName, version) {
-        const res = spawnSync('pnpm', ['view', `${pkgName}@${version}`, '--json'], {
+        const spec = `${pkgName}@${version}`;
+        const res = spawnSync('pnpm', ['view', spec, '--json'], {
             cwd: this.rootDir,
             encoding: 'utf-8',
             shell: isWin,
         });
 
-        if (res.status !== 0) {
-            return { published: false, distTags: {} };
+        const data = readQueryJson(res, `npm package ${spec}`);
+        if (data?.error?.code === 'ERR_PNPM_PACKAGE_NOT_FOUND' || data?.error?.code === 'ERR_PNPM_FETCH_404') {
+            return { published: false };
+        }
+        if (res.status !== 0 || data?.error) {
+            throw new Error(`Failed to query npm package ${spec}: ${res.stderr || JSON.stringify(data)}`);
         }
 
-        try {
-            const data = JSON.parse(res.stdout);
-            if (data.error) {
-                return { published: false, distTags: {} };
-            }
-            const distTagsRes = spawnSync('pnpm', ['view', pkgName, 'dist-tags', '--json'], {
-                cwd: this.rootDir,
-                encoding: 'utf-8',
-                shell: isWin,
-            });
-            let distTags = {};
-            if (distTagsRes.status === 0) {
-                try {
-                    distTags = JSON.parse(distTagsRes.stdout);
-                } catch {
-                    // ignore
-                }
-            }
-
-            return {
-                published: true,
-                distTags,
-                integrity: data.dist?.integrity,
-                shasum: data.dist?.shasum,
-            };
-        } catch {
-            return { published: false, distTags: {} };
+        const distTags = data?.['dist-tags'];
+        if (data?.name !== pkgName || data.version !== version || !distTags
+            || typeof distTags !== 'object' || Array.isArray(distTags)) {
+            throw new Error(`Unexpected npm package data for ${spec}`);
         }
+
+        return {
+            published: true,
+            distTags,
+            integrity: data.dist?.integrity,
+            shasum: data.dist?.shasum,
+        };
     }
 
     async publishNpmPackage(tarballPath, options = {}) {
@@ -361,11 +401,8 @@ export class DefaultReleaseAdapter {
         });
 
         if (res.status !== 0) {
-            const out = `${res.stdout}\n${res.stderr}`;
-            if (out.includes('EPUBLISHCONFLICT') || out.includes('already published')) {
-                throw new Error(`EPUBLISHCONFLICT: ${out}`);
-            }
-            throw new Error(`pnpm publish failed for ${tarballPath}: ${out}`);
+            const detail = res.error ?? `${res.stdout}\n${res.stderr}`;
+            throw new Error(`pnpm publish failed for ${tarballPath}: ${detail}`);
         }
     }
 
@@ -390,24 +427,19 @@ export class ReleaseCoordinator {
         this.options = options;
     }
 
-    isPrerelease(version) {
-        return version.includes('-') || version.includes('alpha') || version.includes('beta') || version.includes('rc');
-    }
-
-    resolveChannel(version) {
-        if (!this.isPrerelease(version)) return 'latest';
-        const match = version.match(/-([a-zA-Z]+)/);
-        return match ? match[1] : 'next';
-    }
-
     async execute(options = {}) {
         const stagingDir = options.stagingDir ?? path.join(repoRoot, 'tmp', 'release-staging');
         const uiVersion = this.adapter.getUiVersion();
         const cliVersion = this.adapter.getCliVersion();
         const releaseTag = options.tag ?? `v${uiVersion}`;
-        const isPrerelease = this.isPrerelease(uiVersion);
-        const channel = this.resolveChannel(uiVersion);
+        const uiSemver = parseVersion(uiVersion, 'brutx-ui-vue');
+        const cliSemver = parseVersion(cliVersion, 'brutx-vue');
+        const isPrerelease = uiSemver.prerelease.length > 0;
+        const channel = resolveNpmChannel(uiSemver);
         const isStable = !isPrerelease;
+        if (releaseTag !== `v${uiVersion}` || (isStable && cliSemver.prerelease.length)) {
+            throw new Error(`Incompatible release tag and package versions: ${releaseTag}, UI ${uiVersion}, CLI ${cliVersion}`);
+        }
 
         const summary = {
             tag: releaseTag,
@@ -420,23 +452,20 @@ export class ReleaseCoordinator {
             publishedPackages: [],
             verifiedPackages: [],
         };
+        if (options.dryRun) return { ...summary, dryRun: true };
 
         // 阶段 1：打包密封资产 (PREPARED)
         const artifacts = await this.adapter.packArtifacts(stagingDir);
-        const uiTarballHash = computeFileSha256(artifacts.uiTarball);
-        const cliTarballHash = computeFileSha256(artifacts.cliTarball);
         summary.stagesCompleted.push(ReleaseStage.PREPARED);
 
         // 阶段 2：草稿与资产完整性核验 (DRAFT_ASSETS_READY)
         const ghRelease = await this.adapter.getGithubRelease(releaseTag);
-        let draftCreated = false;
 
         if (!ghRelease.exists) {
             await this.adapter.createDraftRelease(releaseTag, options.releaseNotes || `Release ${releaseTag}`, {
                 makeLatest: 'false',
                 prerelease: isPrerelease,
             });
-            draftCreated = true;
         } else {
             summary.recovered = true;
         }
@@ -470,109 +499,99 @@ export class ReleaseCoordinator {
         }
         summary.stagesCompleted.push(ReleaseStage.DRAFT_ASSETS_READY);
 
-        // 阶段 3：Release 公开 (RELEASE_PUBLISHED)
-        // 关键契约：必须显式发送 make_latest: "false"，先公开特定 tag 的资产下载能力，暂不推进 latest 指针
-        const currentGh = await this.adapter.getGithubRelease(releaseTag);
-        if (currentGh.isDraft) {
-            await this.adapter.publishGithubRelease(releaseTag, {
-                makeLatest: 'false',
-                prerelease: isPrerelease,
-            });
-        }
-        summary.stagesCompleted.push(ReleaseStage.RELEASE_PUBLISHED);
-
-        // 阶段 4：NPM 版本发布与确定性校验 (NPM_PACKAGES_READY)
+        // 阶段 3：npm 版本发布与确认 (NPM_PACKAGES_READY)
         const packagesToPublish = [
-            { name: 'brutx-ui-vue', version: uiVersion, tarball: artifacts.uiTarball, hash: uiTarballHash },
-            { name: 'brutx-vue', version: cliVersion, tarball: artifacts.cliTarball, hash: cliTarballHash },
+            { name: 'brutx-ui-vue', version: uiVersion, semver: uiSemver, tarball: artifacts.uiTarball },
+            { name: 'brutx-vue', version: cliVersion, semver: cliSemver, tarball: artifacts.cliTarball },
         ];
 
         for (const pkg of packagesToPublish) {
-            const info = await this.adapter.getNpmPackageInfo(pkg.name, pkg.version);
-            if (info.published) {
-                // 如果已在 npm 存在，核验远程 shasum 或 integrity 是否完全匹配
-                const tarballSha1 = computeSha1(readFileSync(pkg.tarball));
-                const tarballSri = computeSri(readFileSync(pkg.tarball));
-
-                if (info.shasum && info.shasum !== tarballSha1) {
-                    throw new Error(
-                        `Release blocked: Package "${pkg.name}@${pkg.version}" already published on npm with different shasum! ` +
-                        `Expected: ${tarballSha1}, remote: ${info.shasum}. Cannot overwrite immutable releases.`
-                    );
-                }
-                if (info.integrity && info.integrity !== tarballSri) {
-                    throw new Error(
-                        `Release blocked: Package "${pkg.name}@${pkg.version}" already published on npm with different integrity! ` +
-                        `Expected: ${tarballSri}, remote: ${info.integrity}. Cannot overwrite immutable releases.`
-                    );
-                }
-                summary.verifiedPackages.push(pkg.name);
-            } else {
+            let info = await this.adapter.getNpmPackageInfo(pkg.name, pkg.version);
+            let publishError;
+            if (!info.published) {
                 try {
                     await this.adapter.publishNpmPackage(pkg.tarball, {
-                        tag: isStable ? 'latest' : channel,
+                        tag: NPM_UPLOAD_TAG,
                         provenance: options.provenance ?? false,
                     });
                     summary.publishedPackages.push(pkg.name);
-                } catch (err) {
-                    if (err.message && err.message.includes('EPUBLISHCONFLICT')) {
-                        const postInfo = await this.adapter.getNpmPackageInfo(pkg.name, pkg.version);
-                        if (postInfo.published) {
-                            const tarballSha1 = computeSha1(readFileSync(pkg.tarball));
-                            const tarballSri = computeSri(readFileSync(pkg.tarball));
-                            if (postInfo.shasum && postInfo.shasum !== tarballSha1) {
-                                throw new Error(
-                                    `Release blocked on conflict: Package "${pkg.name}@${pkg.version}" already published on npm with different shasum! ` +
-                                    `Expected: ${tarballSha1}, remote: ${postInfo.shasum}.`
-                                );
-                            }
-                            if (postInfo.integrity && postInfo.integrity !== tarballSri) {
-                                throw new Error(
-                                    `Release blocked on conflict: Package "${pkg.name}@${pkg.version}" already published on npm with different integrity! ` +
-                                    `Expected: ${tarballSri}, remote: ${postInfo.integrity}.`
-                                );
-                            }
-                            summary.verifiedPackages.push(pkg.name);
-                        } else {
-                            throw err;
-                        }
-                    } else {
-                        throw err;
+                    continue;
+                } catch (error) {
+                    publishError = error;
+                    try {
+                        info = await this.adapter.getNpmPackageInfo(pkg.name, pkg.version);
+                    } catch {
+                        throw publishError;
                     }
+                    if (!info.published || (!info.shasum && !info.integrity)) throw publishError;
                 }
+            }
+
+            const tarball = readFileSync(pkg.tarball);
+            for (const [field, expected] of [['shasum', computeSha1(tarball)], ['integrity', computeSri(tarball)]]) {
+                if (info[field] && info[field] !== expected) {
+                    throw new Error(
+                        `Release blocked: Package "${pkg.name}@${pkg.version}" already published on npm with different ${field}! ` +
+                        `Expected: ${expected}, remote: ${info[field]}. Cannot overwrite immutable releases.`,
+                        { cause: publishError }
+                    );
+                }
+            }
+            summary.verifiedPackages.push(pkg.name);
+        }
+        const npmChannelsToAdvance = [];
+        for (const pkg of packagesToPublish) {
+            const source = `npm dist-tag "${channel}" for "${pkg.name}"`;
+            const current = await this.getNpmChannelVersion(pkg, channel);
+            if (!channelHasReached(current, pkg.semver, source)) {
+                npmChannelsToAdvance.push({ pkg, source });
             }
         }
         summary.stagesCompleted.push(ReleaseStage.NPM_PACKAGES_READY);
 
-        // 阶段 5：渠道与最新指针推进 (CHANNELS_ADVANCED)
-        // 全部 npm 包就绪后，若为稳定版本推进 GitHub make_latest: "true"
-        if (isStable) {
-            await this.adapter.setReleaseLatest(releaseTag, 'true');
+        // 阶段 4：两个 npm 版本均已确认，公开版本化资产 (RELEASE_PUBLISHED)
+        const currentGh = await this.adapter.getGithubRelease(releaseTag);
+        if (!currentGh.exists || currentGh.isPrerelease !== isPrerelease) {
+            throw new Error(`Unexpected GitHub Release state for ${releaseTag} after preparing assets`);
         }
+        const githubChannel = 'GitHub latest';
+        const githubLatestBeforePublish = isStable ? await this.adapter.getGithubLatestTag() : undefined;
+        const githubNeedsPromotion = isStable && !channelHasReached(githubLatestBeforePublish, uiSemver, githubChannel);
+        if (currentGh.isDraft) {
+            await this.adapter.publishGithubRelease(releaseTag, { makeLatest: 'false', prerelease: isPrerelease });
+        }
+        summary.stagesCompleted.push(ReleaseStage.RELEASE_PUBLISHED);
 
-        // 推进并核验 npm dist-tag
-        for (const pkg of packagesToPublish) {
-            const targetTag = isStable ? 'latest' : channel;
-            const remoteInfo = await this.adapter.getNpmPackageInfo(pkg.name, pkg.version);
-            const currentPointer = remoteInfo.distTags?.[targetTag];
+        // 阶段 5：渠道与最新指针推进 (CHANNELS_ADVANCED)
+        for (const { pkg, source } of npmChannelsToAdvance) {
+            const current = await this.getNpmChannelVersion(pkg, channel);
+            if (channelHasReached(current, pkg.semver, source)) continue;
 
-            if (currentPointer !== pkg.version) {
-                await this.adapter.advanceNpmDistTag(pkg.name, pkg.version, targetTag);
+            await this.adapter.advanceNpmDistTag(pkg.name, pkg.version, channel);
+            const updated = await this.getNpmChannelVersion(pkg, channel);
+            if (!channelHasReached(updated, pkg.semver, source)) {
+                throw new Error(`Failed to verify ${source}. Expected "${pkg.version}", but got "${updated}".`);
             }
-
-            // 指针核验
-            const verifiedInfo = await this.adapter.getNpmPackageInfo(pkg.name, pkg.version);
-            if (verifiedInfo.distTags?.[targetTag] !== pkg.version) {
-                throw new Error(
-                    `Failed to verify npm dist-tag "${targetTag}" for "${pkg.name}". ` +
-                    `Expected "${pkg.version}", but got "${verifiedInfo.distTags?.[targetTag]}".`
-                );
+        }
+        if (githubNeedsPromotion && !channelHasReached(await this.adapter.getGithubLatestTag(), uiSemver, githubChannel)) {
+            await this.adapter.setReleaseLatest(releaseTag, 'true');
+            const updated = await this.adapter.getGithubLatestTag();
+            if (!channelHasReached(updated, uiSemver, githubChannel)) {
+                throw new Error(`Failed to verify ${githubChannel}. Expected "${releaseTag}", but got "${updated}".`);
             }
         }
         summary.stagesCompleted.push(ReleaseStage.CHANNELS_ADVANCED);
 
         summary.stagesCompleted.push(ReleaseStage.COMPLETED);
         return summary;
+    }
+
+    async getNpmChannelVersion(pkg, channel) {
+        const info = await this.adapter.getNpmPackageInfo(pkg.name, pkg.version);
+        if (!info.published) {
+            throw new Error(`Version ${pkg.name}@${pkg.version} is not visible on npm`);
+        }
+        return Object.hasOwn(info.distTags, channel) ? info.distTags[channel] : undefined;
     }
 }
 
@@ -581,7 +600,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     let tag;
     let stagingDir;
     let provenance = false;
-    let dryRun = false;
+    const dryRun = args.includes('--dry-run');
     let releaseNotes;
 
     for (let i = 0; i < args.length; i++) {
@@ -591,20 +610,18 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
             stagingDir = args[++i];
         } else if (args[i] === '--release-notes-file' && args[i + 1]) {
             const rnf = args[++i];
-            if (existsSync(rnf)) {
+            if (!dryRun && existsSync(rnf)) {
                 releaseNotes = readFileSync(rnf, 'utf-8');
             }
         } else if (args[i] === '--provenance') {
             provenance = true;
-        } else if (args[i] === '--dry-run') {
-            dryRun = true;
         }
     }
 
     const coordinator = new ReleaseCoordinator();
     coordinator.execute({ tag, stagingDir, provenance, dryRun, releaseNotes })
         .then((summary) => {
-            console.log('[release-coordinator] Release completed successfully:');
+            console.log(summary.dryRun ? '[release-coordinator] Release preview:' : '[release-coordinator] Release completed successfully:');
             console.log(JSON.stringify(summary, null, 2));
         })
         .catch((err) => {

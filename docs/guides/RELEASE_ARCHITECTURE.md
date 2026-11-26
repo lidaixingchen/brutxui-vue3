@@ -21,11 +21,13 @@
 
 1. **`PREPARED`**：先清理并重建 staging 目录，再密封打包各包 tarball 并收集 registry 产物，生成权威快照 `release-manifest.json` 与 `SHA256SUMS` 校验清单；
 2. **`DRAFT_ASSETS_READY`**：创建或复用 GitHub Release Draft，先行上传所有 registry 资产、tarball 密封包与校验清单；
-3. **`RELEASE_PUBLISHED`**：将 GitHub Release 设为 Published，但显式保留 `make_latest: "false"`，对外公开资产寻址能力，但严密隔离 latest 主通道；
-4. **`NPM_PACKAGES_READY`**：以一次性打包的密封原件逐包发布到 npm。若版本已存在，执行双哈希强校验（本地 tarball 与远程 npm 的 shasum / integrity），一致则安全幂等通过，不一致则立即熔断阻断；
-5. **`CHANNELS_ADVANCED`**：npm 验证全部通过后，针对正式版本推进分发通道：更新 GitHub Release 为 `make_latest: "true"`，并将 npm latest dist-tag 指向当前版本（预发布版本严格隔离）；
-6. **`COMPLETED`**：持久化发布审计清单，发布成功结束。
-GitHub Release、npm 包与渠道更新分别提交；协调器按远端状态支持幂等续跑。
+3. **`NPM_PACKAGES_READY`**：使用 `brutx-staging` 标签上传密封 tarball，并确认 npm 可查询到两个包的精确版本。恢复时核对已上传版本的 shasum 和 integrity。上传报错后，精确版本及包身份核验通过才继续。
+4. **`RELEASE_PUBLISHED`**：两个精确版本可查询后，以 `make_latest: "false"` 公开 GitHub Release 的版本化资产。仓库首发时，GitHub 可能自动选取这份正式 Release 作为 `latest`。
+5. **`CHANNELS_ADVANCED`**：依次推进并核验两个 npm 包的渠道。正式版本使用 `latest`，随后更新 GitHub Release 的 `make_latest: "true"`。预发布版本使用 `beta`、`rc` 等对应的 npm 渠道，GitHub Release 保留预发布标记。协调器每次写入前按语义化版本比较目标与当前渠道，保留等于或高于目标的版本。
+6. **`COMPLETED`**：输出已完成阶段、新发布包和恢复时核验的包。
+GitHub Release、npm 包与渠道更新分别提交。重跑时协调器读取各渠道的实际状态，继续尚未完成的更新。公开渠道查询均成功后才开始写入，并在每次推进前重新读取对应渠道。所有写入者共同使用 `publish-global` 并发组时，渠道的读取与写入由发布工作流串行协调。
+
+使用 `node scripts/release/release-coordinator.mjs --dry-run` 可预览版本和渠道。预览仅读取本地包版本并输出计划。
 本地通过 `pnpm release`（`pnpm release:check` 的同名别名）执行发布门禁核验；云端 CI 则在 Tag 触发后统一调用 `node scripts/release/release-coordinator.mjs` 执行六阶段发布。针对状态机逻辑的自动化演练与流程测试由 `pnpm test:release` 独立保障。
 ## Changelog 自动生成（changeset）
 
