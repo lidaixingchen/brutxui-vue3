@@ -190,7 +190,7 @@ export async function writeComponentFiles(
                         continue;
                     }
 
-                    const resolvedContent = context.resolveImportAlias(file.content);
+                    const resolvedContent = context.resolveImportAlias(file.content, file.path);
                     await transaction.writeFile(targetPath, resolvedContent);
                     actualWritesCount++;
 

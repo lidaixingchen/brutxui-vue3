@@ -14,7 +14,7 @@ export async function projectRegistryFiles(context: ProjectContext, files: Regis
             registryPath: file.path,
             absolutePath,
             relativePath: context.toRelativePosixPath(absolutePath),
-            content: context.resolveImportAlias(file.content),
+            content: context.resolveImportAlias(file.content, file.path),
         };
     }));
 }
