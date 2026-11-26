@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { nextTick } from 'vue'
-import VirtualScrollTestFixture from './VirtualScrollTestFixture.vue'
+import VirtualScrollTestFixture from '@/test/fixtures/VirtualScrollTestFixture.vue'
 import { mount } from '@/test/browser-mount'
 
 describe('VirtualScroll Browser Integration (Chromium)', () => {

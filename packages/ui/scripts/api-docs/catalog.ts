@@ -27,13 +27,7 @@ const PRIMARY_MEMBERS: Readonly<Record<string, string>> = {
     tooltip: 'TooltipContent',
 }
 
-/** 浏览器测试直接导入的夹具来源，用于核对公开契约中的分类冲突。 */
-const TEST_FIXTURE_SOURCES = new Set([
-    'packages/ui/src/components/dialog/DialogTestFixture.vue',
-    'packages/ui/src/components/dialog/NestedDialogTestFixture.vue',
-    'packages/ui/src/components/select/SelectTestFixture.vue',
-    'packages/ui/src/components/virtual-scroll/VirtualScrollTestFixture.vue',
-])
+const TEST_FIXTURE_DIRECTORY = 'packages/ui/src/test/fixtures/'
 
 export interface CatalogDiagnostic {
     ruleId: string
@@ -151,7 +145,7 @@ export function collectApiCatalog(root: string, contract: ApiContract): ApiCatal
                 supportingExports.push({ name: item.publicName, source, sourceName: item.sourceName, kind: item.kind })
                 continue
             }
-            const classification = TEST_FIXTURE_SOURCES.has(source) ? 'test-fixture' : 'component'
+            const classification = source.startsWith(TEST_FIXTURE_DIRECTORY) ? 'test-fixture' : 'component'
             const member = { id: `${groupId}/${item.publicName}`, name: item.publicName, source, sourceName: item.sourceName, classification } satisfies CatalogMember
             members.push(member)
             if (classification === 'test-fixture') report({ ruleId: 'API_PUBLIC_TEST_FIXTURE', groupId, member: item.publicName, file: source, message: `测试夹具 ${item.publicName} 位于公开契约，须核定公开范围` })

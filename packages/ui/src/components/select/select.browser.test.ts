@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { nextTick } from 'vue'
-import SelectTestFixture from './SelectTestFixture.vue'
+import SelectTestFixture from '@/test/fixtures/SelectTestFixture.vue'
 import { mount } from '@/test/browser-mount'
 
 describe('Select Browser Integration (Chromium)', () => {

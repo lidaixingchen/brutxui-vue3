@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import Select from './Select.vue'
+import Select from '@/components/select/Select.vue'
 
 const selectedValue = ref('')
 const options = [
@@ -17,8 +17,8 @@ defineExpose({
 <template>
     <div class="p-8">
         <Select
-            v-model="selectedValue"
             id="test-select"
+            v-model="selectedValue"
             :options="options"
             placeholder="Choose a fruit"
         />

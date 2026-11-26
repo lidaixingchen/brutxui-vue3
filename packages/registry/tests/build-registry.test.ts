@@ -388,6 +388,19 @@ describe('registry build items', () => {
             expect(index?.content).not.toContain('export *');
         }
     });
+
+    it.each([
+        ['dialog', 'DialogContent.vue', ['DialogTestFixture.vue', 'NestedDialogTestFixture.vue']],
+        ['select', 'Select.vue', ['SelectTestFixture.vue']],
+        ['virtual-scroll', 'VirtualScroll.vue', ['VirtualScrollTestFixture.vue']],
+    ] as const)('ships the %s runtime entry and keeps its fixture sources local', async (name, runtimeFile, fixtureFiles) => {
+        const item = await buildRegistryItem(name);
+        const paths = item.files.map(file => file.path);
+        expect(paths).toContain(`components/ui/${name}/${runtimeFile}`);
+        for (const fixtureFile of fixtureFiles) {
+            expect(paths.some(file => file.endsWith(`/${fixtureFile}`))).toBe(false);
+        }
+    });
 });
 
 describe('computeSourceHash cache key', () => {

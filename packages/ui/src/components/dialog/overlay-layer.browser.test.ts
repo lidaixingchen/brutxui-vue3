@@ -3,7 +3,7 @@ import { nextTick } from 'vue'
 import { page, userEvent } from 'vitest/browser'
 import '../../../dist/styles.css'
 import OverlayLayerTestFixture from '@/test/fixtures/OverlayLayerTestFixture.vue'
-import NestedDialogTestFixture from './NestedDialogTestFixture.vue'
+import NestedDialogTestFixture from '@/test/fixtures/NestedDialogTestFixture.vue'
 import { mount } from '@/test/browser-mount'
 
 const OVERLAY_SETTLE_DURATION_MS = 100

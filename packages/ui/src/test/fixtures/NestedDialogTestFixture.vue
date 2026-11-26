@@ -6,10 +6,10 @@ import {
     PopoverRoot,
     PopoverTrigger,
 } from 'reka-ui'
-import DialogContent from './DialogContent.vue'
-import DialogHeader from './DialogHeader.vue'
-import DialogTitle from './DialogTitle.vue'
-import DialogDescription from './DialogDescription.vue'
+import DialogContent from '@/components/dialog/DialogContent.vue'
+import DialogHeader from '@/components/dialog/DialogHeader.vue'
+import DialogTitle from '@/components/dialog/DialogTitle.vue'
+import DialogDescription from '@/components/dialog/DialogDescription.vue'
 import PopoverContent from '@/components/popover/PopoverContent.vue'
 
 const outerOpen = ref(false)

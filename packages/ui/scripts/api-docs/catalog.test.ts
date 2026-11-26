@@ -120,12 +120,12 @@ describe('公开组件文档清单', () => {
         expect(catalog.diagnostics.some(item => item.ruleId === 'API_PRIMARY_MEMBER_MISSING' && item.groupId === group.id)).toBe(true)
     })
 
-    it('公开测试夹具产生来源诊断并保留在清单中', () => {
-        const contract = changeButton(entry => ({ ...entry, exports: [...entry.exports, { source: '../select/SelectTestFixture.vue', sourceName: 'default', publicName: 'PublicFixture', kind: 'value' }] }))
+    it.each(['SelectTestFixture.vue', 'OverlayLayerTestFixture.vue'])('公开测试夹具 %s 产生来源诊断并保留在清单中', (fixtureFile) => {
+        const contract = changeButton(entry => ({ ...entry, exports: [...entry.exports, { source: `../../test/fixtures/${fixtureFile}`, sourceName: 'default', publicName: 'PublicFixture', kind: 'value' }] }))
         const catalog = collectApiCatalog(ROOT, contract)
         const fixture = catalog.groups.find(group => group.id === 'component:button')!.members.find(member => member.name === 'PublicFixture')
         expect(fixture?.classification).toBe('test-fixture')
-        expect(catalog.diagnostics).toContainEqual(expect.objectContaining({ ruleId: 'API_PUBLIC_TEST_FIXTURE', member: 'PublicFixture', file: 'packages/ui/src/components/select/SelectTestFixture.vue' }))
+        expect(catalog.diagnostics).toContainEqual(expect.objectContaining({ ruleId: 'API_PUBLIC_TEST_FIXTURE', member: 'PublicFixture', file: `packages/ui/src/test/fixtures/${fixtureFile}` }))
     })
 
     it('缺失公开成员源码时报告准确来源', () => {

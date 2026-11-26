@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, type ComponentPublicInstance } from 'vue'
-import VirtualScroll from './VirtualScroll.vue'
+import VirtualScroll from '@/components/virtual-scroll/VirtualScroll.vue'
 
 interface TestItem {
     id: number
