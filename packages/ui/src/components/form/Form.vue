@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { provide, computed, ref, watch, onBeforeUnmount } from 'vue'
-import { useForm } from 'vee-validate'
 import { cn } from '@/lib/utils'
 import { formContextKey, formSchemaValidationKey } from './form-context'
+import { useFormValidation } from './form-validation'
 
 interface FormProps {
     /** 行内表单布局 */
@@ -36,12 +36,10 @@ const emit = defineEmits<{
 }>()
 
 const formRef = ref<HTMLFormElement | null>(null)
-const validationSchema = computed(() => props.validationSchema)
-
-const form = useForm({
-    initialValues: props.initialValues,
-    validationSchema,
-})
+const { form, schema, hasSchema, validateField: validateRegisteredField, invalidateSchema } = useFormValidation(
+    props.initialValues,
+    () => props.validationSchema,
+)
 
 let invalidateValidation: (() => void) | undefined
 
@@ -65,7 +63,7 @@ function beginValidation() {
 }
 
 onBeforeUnmount(() => invalidateValidation?.())
-watch(validationSchema, () => invalidateValidation?.(), { flush: 'sync' })
+watch(schema, () => invalidateValidation?.(), { flush: 'sync' })
 
 async function onSubmit(event: Event) {
     const attempt = beginValidation()
@@ -98,6 +96,7 @@ const formContext = computed(() => ({
 // 重置表单字段
 function resetFields() {
     invalidateValidation?.()
+    invalidateSchema()
     form.resetForm()
 }
 
@@ -110,7 +109,7 @@ function clearValidate(fields?: string[]) {
 
 // 验证单个字段
 async function validateField(field: string): Promise<boolean> {
-    const { valid } = await form.validateField(field)
+    const { valid } = await validateRegisteredField(field)
     return valid
 }
 
@@ -138,7 +137,8 @@ function scrollToField(field: string) {
 async function validate(): Promise<boolean> {
     const attempt = beginValidation()
     try {
-        const { valid, errors } = await form.validate()
+        const result = await form.validate()
+        const { valid, errors } = typeof result === 'boolean' ? { valid: result, errors: form.errors.value } : result
         if (attempt.isCurrent() && !valid && props.scrollToError) {
             const firstErrorField = Object.keys(errors).find(field => form.errors.value[field])
             if (firstErrorField) scrollToField(firstErrorField)
@@ -156,13 +156,22 @@ watch(
     (newValues) => {
         if (newValues && !form.meta.value.dirty) {
             invalidateValidation?.()
+            invalidateSchema()
             form.resetForm({ values: newValues })
         }
     },
 )
 
 provide(formContextKey, formContext)
-provide(formSchemaValidationKey, validationSchema.value ? form : undefined)
+provide(formSchemaValidationKey, {
+    hasSchema,
+    setFieldValue: (field, value, shouldValidate = true) => {
+        form.setFieldValue(field, value, false)
+        if (shouldValidate) void validateRegisteredField(field)
+    },
+    setFieldTouched: form.setFieldTouched,
+    validateField: validateRegisteredField,
+})
 
 defineExpose({
     validate,

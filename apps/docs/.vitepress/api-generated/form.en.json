@@ -257,7 +257,7 @@
             "literals": [],
             "references": []
           },
-          "description": "The reactive validation schema passed to vee-validate, using supported rules or a converted Zod schema.",
+          "description": "A vee-validate schema, such as a field rule map or a converted Zod schema. Set, replace, or remove the schema after mounting while preserving field values. When present, the schema determines validation rules. Removing it restores rules registered on individual fields.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/Form.vue",
@@ -327,7 +327,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/Form.vue",
-            "line": 168
+            "line": 177
           },
           "origin": "declared",
           "nullable": false,
@@ -346,7 +346,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/Form.vue",
-            "line": 169
+            "line": 178
           },
           "origin": "declared",
           "nullable": false,
@@ -365,7 +365,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/Form.vue",
-            "line": 170
+            "line": 179
           },
           "origin": "declared",
           "nullable": false,
@@ -384,7 +384,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/Form.vue",
-            "line": 171
+            "line": 180
           },
           "origin": "declared",
           "nullable": false,
@@ -403,7 +403,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/Form.vue",
-            "line": 172
+            "line": 181
           },
           "origin": "declared",
           "nullable": false,

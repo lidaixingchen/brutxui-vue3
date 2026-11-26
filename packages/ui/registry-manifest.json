@@ -613,6 +613,8 @@
       "FormMessage.vue",
       "FormWizard.vue",
       "form-context.ts",
+      "form-schema.ts",
+      "form-validation.ts",
       "form-variants.ts",
       "form-wizard-types.ts",
       "form-wizard-utils.ts",

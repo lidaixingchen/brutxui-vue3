@@ -27,7 +27,9 @@ export interface FormLayoutContext {
     size?: 'sm' | 'default' | 'lg'
 }
 
-type FormSchemaValidation = Pick<VeeFormContext, 'setFieldValue' | 'setFieldTouched' | 'validateField'>
+type FormSchemaValidation = Pick<VeeFormContext, 'setFieldValue' | 'setFieldTouched' | 'validateField'> & {
+    hasSchema: ComputedRef<boolean>
+}
 
 export const formContextKey: InjectionKey<ComputedRef<VeeFormContext & FormLayoutContext>> = Symbol('formContext')
 export const formSchemaValidationKey: InjectionKey<FormSchemaValidation | undefined> = Symbol('formSchemaValidation')

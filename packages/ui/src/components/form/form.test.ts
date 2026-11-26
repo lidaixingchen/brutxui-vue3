@@ -1,6 +1,8 @@
 import { mount, flushPromises } from '@vue/test-utils'
-import { computed, nextTick, provide, ref, defineComponent, inject } from 'vue'
-import { useField } from 'vee-validate'
+import { computed, nextTick, provide, ref, defineComponent, inject, h } from 'vue'
+import type { PropType } from 'vue'
+import { useField, useForm } from 'vee-validate'
+import type { GenericValidateFunction } from 'vee-validate'
 import Form from './Form.vue'
 import FormField from './FormField.vue'
 import FormItem from './FormItem.vue'
@@ -25,10 +27,11 @@ function deferred<T>() {
 const RegisteredField = defineComponent({
     props: {
         name: { type: String, required: true },
+        rule: { type: Function as PropType<GenericValidateFunction>, default: undefined },
     },
     setup(props) {
-        const { value, errorMessage } = useField(props.name)
-        return { value, errorMessage }
+        const { value, errorMessage, meta, setValue } = useField(props.name, props.rule)
+        return { value, errorMessage, meta, setValue }
     },
     template: `<div><input :name="name" v-model="value" /><span data-testid="error">{{ errorMessage }}</span></div>`,
 })
@@ -139,6 +142,7 @@ function mountFormDescription(options: Record<string, unknown> = {}) {
 function mountFormWithField(options: {
     initialValues?: Record<string, unknown>
     validationSchema?: unknown
+    fieldRule?: GenericValidateFunction
     scrollToError?: boolean
     formProps?: Record<string, unknown>
 } = {}) {
@@ -150,10 +154,7 @@ function mountFormWithField(options: {
             ...options.formProps,
         },
         slots: {
-            default: {
-                components: { RegisteredField },
-                template: '<RegisteredField name="name" />',
-            } as any,
+            default: () => h(RegisteredField, { name: 'name', rule: options.fieldRule }),
         },
     })
 }
@@ -277,20 +278,202 @@ describe('Form', () => {
         expect(wrapper.find('.child-content').exists()).toBe(true)
     })
 
+    it.each([false, true])('preserves registered field rules across a schema lifecycle (initially active: %s)', async (initiallyActive) => {
+        const fieldError = 'Use a local name'
+        const schemaError = 'Use a schema name'
+        const localRule = vi.fn(() => fieldError)
+        const schema = { name: () => schemaError }
+        const wrapper = mountFormWithField({
+            initialValues: { name: 'seed' },
+            validationSchema: initiallyActive ? schema : undefined,
+            fieldRule: localRule,
+        })
+        const error = wrapper.get('[data-testid="error"]')
+        if (!initiallyActive) {
+            await flushPromises()
+            expect(localRule).toHaveBeenCalledOnce()
+            expect(wrapper.getComponent(RegisteredField).vm.meta.valid).toBe(false)
+            expect(error.text()).toBe('')
+            expect(await wrapper.vm.validateField('name')).toBe(false)
+            expect(error.text()).toBe(fieldError)
+            await wrapper.setProps({ validationSchema: schema })
+        }
+        const input = wrapper.get('input')
+        await input.setValue('edited')
+        expect(await wrapper.vm.validate()).toBe(false)
+        expect(error.text()).toBe(schemaError)
+
+        await wrapper.setProps({ validationSchema: undefined })
+        expect(await wrapper.vm.validateField('name')).toBe(false)
+        expect(error.text()).toBe(fieldError)
+        expect(await wrapper.vm.validate()).toBe(false)
+        await wrapper.get('form').trigger('submit')
+        await flushPromises()
+        expect(wrapper.emitted('submit')).toBeUndefined()
+        expect(input.element.value).toBe('edited')
+    })
+
+    it('keeps the restored field rule error when an older schema finishes after removal', async () => {
+        const pending = deferred<string>()
+        const started = deferred<void>()
+        const fieldError = 'Use a local name'
+        const wrapper = mountFormWithField({
+            initialValues: { name: 'seed' },
+            fieldRule: () => fieldError,
+            validationSchema: {
+                name(value: unknown) {
+                    if (value !== 'edited') return true
+                    started.resolve()
+                    return pending.promise
+                },
+            },
+        })
+        expect(await wrapper.vm.validate()).toBe(true)
+        await wrapper.get('input').setValue('edited')
+        await started.promise
+
+        await wrapper.setProps({ validationSchema: undefined })
+        expect(await wrapper.vm.validate()).toBe(false)
+        pending.resolve('Outdated schema error')
+        await flushPromises()
+
+        expect(wrapper.get('[data-testid="error"]').text()).toBe(fieldError)
+    })
+
+    it('keeps the result of each concurrent validation of a schema-only field', async () => {
+        const wrapper = mountFormWithField({
+            validationSchema: { missing: () => 'Required by the schema' },
+        })
+
+        await expect(Promise.all([
+            wrapper.vm.validateField('missing'),
+            wrapper.vm.validateField('missing'),
+        ])).resolves.toEqual([false, false])
+    })
+
+    it('keeps a direct field error when the field changes immediately after schema removal', async () => {
+        const wrapper = mountFormWithField({
+            validationSchema: { name: () => 'Schema message' },
+            fieldRule: () => 'Local message',
+        })
+        expect(await wrapper.vm.validate()).toBe(false)
+        const field = wrapper.getComponent(RegisteredField)
+
+        await wrapper.setProps({ validationSchema: undefined })
+        await wrapper.get('input').setValue('edited')
+        await flushPromises()
+
+        expect(field.vm.errorMessage).toBe('Local message')
+        expect(field.vm.meta.valid).toBe(false)
+        expect(await wrapper.vm.validateField('name')).toBe(false)
+    })
+
+    it('keeps the schema error when a previous direct field validation settles after activation', async () => {
+        const pending = deferred<string>()
+        const started = deferred<void>()
+        const wrapper = mountFormWithField({
+            fieldRule(value) {
+                if (value !== 'edited') return true
+                started.resolve()
+                return pending.promise
+            },
+        })
+        await wrapper.get('input').setValue('edited')
+        await started.promise
+
+        await wrapper.setProps({ validationSchema: { name: () => 'Schema message' } })
+        expect(await wrapper.vm.validate()).toBe(false)
+        expect(wrapper.get('[data-testid="error"]').text()).toBe('Schema message')
+        pending.resolve('Obsolete local message')
+        await flushPromises()
+
+        expect(wrapper.get('[data-testid="error"]').text()).toBe('Schema message')
+        expect(wrapper.getComponent(RegisteredField).vm.meta.valid).toBe(false)
+    })
+
+    it('retains schema validity after a previously started silent field validation', async () => {
+        const pending = deferred<true>()
+        const started = deferred<void>()
+        const wrapper = mountFormWithField({
+            fieldRule(value) {
+                if (value !== 'edited') return true
+                started.resolve()
+                return pending.promise
+            },
+        })
+        const field = wrapper.getComponent(RegisteredField)
+        field.vm.setValue('edited', false)
+        await started.promise
+
+        await wrapper.setProps({ validationSchema: { name: () => 'Schema message' } })
+        expect(await wrapper.vm.validate()).toBe(false)
+        pending.resolve(true)
+        await flushPromises()
+
+        expect(field.vm.meta.valid).toBe(false)
+        expect(field.vm.errorMessage).toBe('Schema message')
+    })
+
+    it('keeps the parent vee-validate context independent', async () => {
+        const parentRule = vi.fn(() => 'Parent message')
+        const Parent = defineComponent({
+            setup() {
+                useForm({ initialValues: { name: 'outer' } })
+                return () => h('section', [
+                    h(RegisteredField, { name: 'name', rule: parentRule }),
+                    h(Form, {
+                        initialValues: { name: 'inner' },
+                        validationSchema: { name: () => 'Child message' },
+                    }, { default: () => h(RegisteredField, { name: 'name' }) }),
+                ])
+            },
+        })
+        const wrapper = mount(Parent)
+        const child = wrapper.getComponent(Form)
+        expect(await child.vm.validate()).toBe(false)
+        const [outer, inner] = wrapper.findAllComponents(RegisteredField)
+        expect(outer?.vm.value).toBe('outer')
+        expect(outer?.vm.errorMessage).toBeUndefined()
+        expect(inner?.vm.value).toBe('inner')
+        expect(inner?.vm.errorMessage).toBe('Child message')
+        expect(parentRule).toHaveBeenCalledTimes(1)
+    })
+
+    it('preserves typed schema defaults and tracks its required field metadata', async () => {
+        const wrapper = mountFormWithField({
+            validationSchema: {
+                __type: 'VVTypedSchema',
+                cast: () => ({ name: 'default' }),
+                async parse() { return { errors: [] } },
+                describe: (path: string) => ({ required: path === 'name' }),
+            },
+        })
+        const field = wrapper.getComponent(RegisteredField)
+        expect(field.vm.value).toBe('default')
+        expect(field.vm.meta.required).toBe(true)
+
+        await wrapper.setProps({ validationSchema: undefined })
+
+        expect(field.vm.value).toBe('default')
+        expect(field.vm.meta.required).toBe(false)
+    })
+
     describe('submit', () => {
-        it('keeps schema-transformed output and suppresses invalid submissions', async () => {
+        it.each([false, true])('keeps schema-transformed output and suppresses invalid submissions (initially active: %s)', async (initiallyActive) => {
+            const validationSchema = {
+                __type: 'VVTypedSchema',
+                async parse(values: { name: string }) {
+                    const name = values.name.trim()
+                    return name
+                        ? { errors: [], value: { name: name.toUpperCase() } }
+                        : { errors: [{ path: 'name', errors: ['Name is required'] }] }
+                },
+            }
             const wrapper = mountFormWithField({
                 initialValues: { name: ' alice ', ignored: true },
-                validationSchema: {
-                    __type: 'VVTypedSchema',
-                    async parse(values: { name: string }) {
-                        const name = values.name.trim()
-                        return name
-                            ? { errors: [], value: { name: name.toUpperCase() } }
-                            : { errors: [{ path: 'name', errors: ['Name is required'] }] }
-                    },
-                },
+                validationSchema: initiallyActive ? validationSchema : undefined,
             })
+            if (!initiallyActive) await wrapper.setProps({ validationSchema })
 
             await wrapper.get('form').trigger('submit')
             await vi.waitFor(() => expect(wrapper.emitted('submit')).toEqual([[{ name: 'ALICE' }]]))

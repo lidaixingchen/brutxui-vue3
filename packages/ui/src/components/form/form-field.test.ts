@@ -71,6 +71,100 @@ describe('FormField componentField', () => {
         expect(validator).toHaveBeenCalled()
     })
 
+    it('uses the current schema on every validation entry point throughout one mount', async () => {
+        const required = 'Username is required'
+        const replacementError = 'Use an available username'
+        const requireUsername = vi.fn((value: unknown) => !!value || required)
+        const rejectTakenUsername = vi.fn((value: unknown) => value !== 'taken' || replacementError)
+        const schema = { username: requireUsername }
+        const wrapper = mountField('seed')
+        const input = wrapper.get('input')
+        const form = wrapper.get('form')
+
+        await input.setValue('')
+        await input.trigger('focusout')
+        expect(await wrapper.vm.validateField('username')).toBe(true)
+        expect(await wrapper.vm.validate()).toBe(true)
+        await form.trigger('submit')
+        await flushPromises()
+        expect(wrapper.emitted('submit')).toEqual([[{ username: '' }]])
+
+        await wrapper.setProps({ validationSchema: schema })
+        await input.trigger('focusout')
+        await vi.waitFor(() => expect(wrapper.get('[role="alert"]').text()).toBe(required))
+        expect(await wrapper.vm.validateField('username')).toBe(false)
+        expect(await wrapper.vm.validate()).toBe(false)
+        requireUsername.mockClear()
+        await form.trigger('submit')
+        await vi.waitFor(() => expect(requireUsername).toHaveBeenCalled())
+        await flushPromises()
+        expect(wrapper.emitted('submit')).toHaveLength(1)
+
+        await input.setValue('taken')
+        await vi.waitFor(() => expect(wrapper.find('[role="alert"]').exists()).toBe(false))
+        expect(await wrapper.vm.validate()).toBe(true)
+        await wrapper.setProps({ validationSchema: { username: rejectTakenUsername } })
+        await input.trigger('focusout')
+        await vi.waitFor(() => expect(wrapper.get('[role="alert"]').text()).toBe(replacementError))
+        expect(await wrapper.vm.validateField('username')).toBe(false)
+        expect(await wrapper.vm.validate()).toBe(false)
+        rejectTakenUsername.mockClear()
+        await form.trigger('submit')
+        await vi.waitFor(() => expect(rejectTakenUsername).toHaveBeenCalled())
+        await flushPromises()
+        expect(wrapper.emitted('submit')).toHaveLength(1)
+
+        await wrapper.setProps({ validationSchema: undefined })
+        await input.trigger('focusout')
+        await vi.waitFor(() => expect(wrapper.find('[role="alert"]').exists()).toBe(false))
+        expect(await wrapper.vm.validateField('username')).toBe(true)
+        expect(await wrapper.vm.validate()).toBe(true)
+        await form.trigger('submit')
+        await vi.waitFor(() => expect(wrapper.emitted('submit')).toEqual([
+            [{ username: '' }],
+            [{ username: 'taken' }],
+        ]))
+        expect(wrapper.get('input').element).toBe(input.element)
+        expect(input.element.value).toBe('taken')
+
+        wrapper.vm.resetFields()
+        await nextTick()
+        expect(input.element.value).toBe('seed')
+    })
+
+    it.each(['replace', 'remove'])('ignores a pending schema error after rule %s', async (change) => {
+        const started = deferred<void>()
+        const pending = deferred<string>()
+        const wrapper = mountField('initial')
+        let pause = false
+        await wrapper.setProps({
+            validationSchema: {
+                username() {
+                    if (!pause) return true
+                    started.resolve()
+                    return pending.promise
+                },
+            },
+        })
+        expect(await wrapper.vm.validate()).toBe(true)
+        pause = true
+        await wrapper.get('input').trigger('focusout')
+        await started.promise
+
+        await wrapper.setProps({
+            validationSchema: change === 'remove' ? undefined : { username: () => 'Current error' },
+        })
+        const valid = await wrapper.vm.validate()
+        expect(valid).toBe(change === 'remove')
+        pending.resolve('Outdated error')
+        await flushPromises()
+
+        expect(wrapper.find('[role="alert"]').exists()).toBe(change === 'replace')
+        if (change === 'replace') {
+            expect(wrapper.get('[role="alert"]').text()).toBe('Current error')
+        }
+    })
+
     it.each(['resetFields', 'validate'] as const)(
         'ignores an older input schema error after %s',
         async (action) => {

@@ -257,7 +257,7 @@
             "literals": [],
             "references": []
           },
-          "description": "传给 vee-validate 的响应式验证模式，可使用其支持的规则或转换后的 Zod schema。",
+          "description": "vee-validate 校验模式，支持字段规则映射或转换后的 Zod schema。表单挂载后可设置、替换或移除校验模式，字段值保持不变。提供校验模式时使用其中的规则，移除后使用字段自身注册的规则。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/Form.vue",
@@ -327,7 +327,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/Form.vue",
-            "line": 168
+            "line": 177
           },
           "origin": "declared",
           "nullable": false,
@@ -346,7 +346,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/Form.vue",
-            "line": 169
+            "line": 178
           },
           "origin": "declared",
           "nullable": false,
@@ -365,7 +365,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/Form.vue",
-            "line": 170
+            "line": 179
           },
           "origin": "declared",
           "nullable": false,
@@ -384,7 +384,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/Form.vue",
-            "line": 171
+            "line": 180
           },
           "origin": "declared",
           "nullable": false,
@@ -403,7 +403,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/Form.vue",
-            "line": 172
+            "line": 181
           },
           "origin": "declared",
           "nullable": false,

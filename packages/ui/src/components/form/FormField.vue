@@ -16,7 +16,7 @@ const schemaForm = inject(formSchemaValidationKey)
 
 // Schema 校验统一由表单写入结果，和整表校验及重置共享同一校验时序。
 function setValue(value: unknown, shouldValidate = true) {
-    if (schemaForm) {
+    if (schemaForm?.hasSchema.value) {
         schemaForm.setFieldValue(unref(field.name), value, shouldValidate)
     } else {
         field.setValue(value, shouldValidate)
@@ -40,7 +40,7 @@ const value = computed({
 const componentField = computed(() => ({
     name: fieldName.value,
     modelValue: value.value,
-    'onUpdate:modelValue': schemaForm ? setValue : field.handleChange,
+    'onUpdate:modelValue': schemaForm?.hasSchema.value ? setValue : field.handleChange,
     onFocusout: handleFocusout,
 }))
 

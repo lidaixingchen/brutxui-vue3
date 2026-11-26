@@ -12,7 +12,10 @@ const content = {
                 size: { zh: '为表单项间距、标签、说明和错误消息提供统一尺寸，并通过 FormControl 插槽向控件提供 size。', en: 'Provides a shared size for item spacing, labels, descriptions, and errors, and exposes size to controls through the FormControl slot.' },
                 class: { zh: '合并到原生 form 根元素的自定义 CSS 类。', en: 'Custom CSS classes merged onto the native form root.' },
                 initialValues: { zh: '传给 vee-validate 的表单初始字段值；属性引用改变且表单尚未被用户修改时，使用新值重置表单。', en: 'Initial field values passed to vee-validate. A changed prop reference resets the form with the new values while the form is pristine.' },
-                validationSchema: { zh: '传给 vee-validate 的响应式验证模式，可使用其支持的规则或转换后的 Zod schema。', en: 'The reactive validation schema passed to vee-validate, using supported rules or a converted Zod schema.' },
+                validationSchema: {
+                    zh: 'vee-validate 校验模式，支持字段规则映射或转换后的 Zod schema。表单挂载后可设置、替换或移除校验模式，字段值保持不变。提供校验模式时使用其中的规则，移除后使用字段自身注册的规则。',
+                    en: 'A vee-validate schema, such as a field rule map or a converted Zod schema. Set, replace, or remove the schema after mounting while preserving field values. When present, the schema determines validation rules. Removing it restores rules registered on individual fields.',
+                },
             },
             events: {
                 submit: { zh: '表单提交且 vee-validate 验证通过后发出字段值。', en: 'Emits field values after form submission passes vee-validate validation.' },
