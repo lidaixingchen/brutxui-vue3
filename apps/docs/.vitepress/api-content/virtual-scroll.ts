@@ -38,8 +38,8 @@ const content = {
                     "en": "The number of extra items rendered beyond the visible region, passed to the virtualizer."
                 },
                 "scrollEndThreshold": {
-                    "zh": "距离滚动底部小于此像素数时触发 scroll-end。",
-                    "en": "The pixel distance from the bottom at which scroll-end is emitted."
+                    "zh": "当剩余纵向滚动距离小于该正值时发出 scroll-end。设为 0 时在到达底部时发出。",
+                    "en": "A positive value emits scroll-end when the remaining vertical distance is less than that many pixels. Set to 0 to emit at the bottom."
                 },
                 "role": {
                     "zh": "设置虚拟列表滚动容器的 ARIA role，默认 list。",
@@ -52,8 +52,8 @@ const content = {
             },
             "events": {
                 "scroll-end": {
-                    "zh": "滚动位置进入 scrollEndThreshold 指定的底部范围时发出；离开该范围后再次进入可重新触发。",
-                    "en": "Emitted when scrolling enters the bottom range set by scrollEndThreshold. It can fire again after leaving and re-entering that range."
+                    "zh": "纵向滚动进入 scrollEndThreshold 指定的底部范围时发出。离开该范围后再次进入可重新触发。",
+                    "en": "Emitted when vertical scrolling enters the bottom range set by scrollEndThreshold. It can fire again after leaving and re-entering that range."
                 },
                 "scroll": {
                     "zh": "滚动容器发生滚动时发出当前 scrollTop，单位为像素。",
@@ -96,8 +96,8 @@ const content = {
                     "en": "Re-measures all mounted item sizes, for use after content heights change."
                 },
                 "virtualizer": {
-                    "zh": "底层 TanStack Virtualizer 的浅层响应式引用；依赖加载完成前或加载失败时引用值为 null。",
-                    "en": "The shallow reactive reference to the underlying TanStack Virtualizer. Its value is null until the dependency loads, and remains null if loading fails."
+                    "zh": "公开实例上的 TanStack Virtualizer。依赖加载完成前或加载失败时为 null。",
+                    "en": "The TanStack Virtualizer on the public instance. It is null until the dependency loads and remains null if loading fails."
                 }
             }
         }

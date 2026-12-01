@@ -120,16 +120,22 @@ const totalSize = computed(() => virtualizerRef.value?.getTotalSize() ?? 0)
 const isEmpty = computed(() => props.items.length === 0)
 
 const isScrollEndEmitting = ref(false)
+let previousScrollTop = 0
 
 function handleScroll() {
     if (!parentRef.value) return
 
     const { scrollTop, scrollHeight, clientHeight } = parentRef.value
+    const scrolledVertically = scrollTop !== previousScrollTop
+    previousScrollTop = scrollTop
 
     emit('scroll', scrollTop)
 
-    const isNearEnd = scrollHeight - scrollTop - clientHeight < props.scrollEndThreshold
-    if (isNearEnd && !isScrollEndEmitting.value) {
+    const remaining = scrollHeight - clientHeight - scrollTop
+    const isNearEnd = scrollHeight > clientHeight && (props.scrollEndThreshold === 0
+        ? remaining <= 0
+        : remaining < props.scrollEndThreshold)
+    if (isNearEnd && scrolledVertically && !isScrollEndEmitting.value) {
         isScrollEndEmitting.value = true
         emit('scroll-end')
     } else if (!isNearEnd) {
@@ -144,6 +150,8 @@ watch(
             oldEl.removeEventListener('scroll', handleScroll)
         }
         if (newEl) {
+            previousScrollTop = newEl.scrollTop
+            isScrollEndEmitting.value = false
             newEl.addEventListener('scroll', handleScroll)
         }
     },

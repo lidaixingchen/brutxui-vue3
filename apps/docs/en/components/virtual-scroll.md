@@ -183,4 +183,4 @@ A: `VirtualScroll` depends on `@tanstack/vue-virtual`, which is an optional depe
 
 **Q: The `scroll-end` event is not firing when I scroll to the bottom?**
 
-A: Please check whether the data source is provided correctly. The `scroll-end` event only fires when the container actually scrolls and reaches the bottom. If the data volume is insufficient to produce a scrollbar (the list height does not exceed the container), the event will not fire. You can adjust the `scrollEndThreshold` value to control the trigger sensitivity.
+A: The container needs vertically scrollable content. With a positive `scrollEndThreshold`, scrolling down emits the event once the remaining distance is less than that value. With `0`, the event fires at the bottom. It can fire again after you leave and re-enter the bottom range.

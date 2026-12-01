@@ -25,6 +25,86 @@ describe('VirtualScroll Browser Integration (Chromium)', () => {
         }
     })
 
+    it.each([0, SHORT_HEIGHT])('emits once per vertical entry into the scroll-end range (%i px)', async (threshold) => {
+        const viewportSize = SHORT_HEIGHT * 2
+        const items = Array.from({ length: PAGE_LENGTH }, (_, index) => index)
+        const scrollEvents: number[] = []
+        let scrollEndEvents = 0
+        const wrapper = mount(defineComponent({
+            setup: () => () => h(VirtualScroll<number>, {
+                items,
+                itemHeight: SHORT_HEIGHT,
+                scrollEndThreshold: threshold,
+                style: { position: 'relative', width: `${viewportSize}px`, height: `${viewportSize}px`, overflow: 'auto' },
+                onScroll: offset => scrollEvents.push(offset),
+                onScrollEnd: () => { scrollEndEvents += 1 },
+            }, {
+                default: ({ item }: { item: number }) => h('div', { style: { width: `${viewportSize * 2}px` } }, item),
+            }),
+        }), { attachTo: host! })
+
+        try {
+            const container = wrapper.element as HTMLElement
+            await expect.poll(() => container.scrollHeight).toBe(items.length * SHORT_HEIGHT)
+            await expect.poll(() => container.scrollWidth).toBe(viewportSize * 2)
+            const bottom = container.scrollHeight - container.clientHeight
+
+            async function scrollTo(top: number, left: number) {
+                const previousEventCount = scrollEvents.length
+                container.scrollTo({ top, left })
+                await expect.poll(() => scrollEvents.length).toBeGreaterThan(previousEventCount)
+                expect(scrollEvents.at(-1)).toBe(top)
+            }
+
+            const boundary = bottom - (threshold || 1)
+            await scrollTo(boundary, 0)
+            expect(scrollEndEvents).toBe(0)
+
+            await scrollTo(bottom - Math.max(0, threshold - 1), 0)
+            expect(scrollEndEvents).toBe(1)
+
+            await scrollTo(bottom, SHORT_HEIGHT)
+            await scrollTo(bottom, 0)
+            expect(scrollEndEvents).toBe(1)
+
+            await scrollTo(boundary, 0)
+            expect(scrollEndEvents).toBe(1)
+
+            await scrollTo(bottom, 0)
+            expect(scrollEndEvents).toBe(2)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it('keeps horizontal overflow out of vertical scroll-end detection', async () => {
+        const viewportSize = SHORT_HEIGHT * 2
+        const scrollEvents: number[] = []
+        let scrollEndEvents = 0
+        const wrapper = mount(defineComponent({
+            setup: () => () => h(VirtualScroll<number>, {
+                items: [],
+                itemHeight: SHORT_HEIGHT,
+                style: { position: 'relative', width: `${viewportSize}px`, height: `${viewportSize}px`, overflow: 'auto' },
+                onScroll: offset => scrollEvents.push(offset),
+                onScrollEnd: () => { scrollEndEvents += 1 },
+            }, {
+                empty: () => h('div', { style: { width: `${viewportSize * 2}px` } }, 'Empty list'),
+            }),
+        }), { attachTo: host! })
+
+        try {
+            const container = wrapper.element as HTMLElement
+            await expect.poll(() => container.scrollWidth).toBe(viewportSize * 2)
+            expect(container.scrollHeight).toBe(container.clientHeight)
+            container.scrollLeft = SHORT_HEIGHT
+            await expect.poll(() => scrollEvents).toEqual([0])
+            expect(scrollEndEvents).toBe(0)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
     it('renders bounded DOM nodes for 500 items and recycles invisible items on scroll', async () => {
         const wrapper = mount(VirtualScrollTestFixture, { attachTo: host! })
 

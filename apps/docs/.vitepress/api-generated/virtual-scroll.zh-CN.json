@@ -272,7 +272,7 @@
             "literals": [],
             "references": []
           },
-          "description": "距离滚动底部小于此像素数时触发 scroll-end。",
+          "description": "当剩余纵向滚动距离小于该正值时发出 scroll-end。设为 0 时在到达底部时发出。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/virtual-scroll/types.ts",
@@ -368,7 +368,7 @@
             "literals": [],
             "references": []
           },
-          "description": "滚动位置进入 scrollEndThreshold 指定的底部范围时发出；离开该范围后再次进入可重新触发。",
+          "description": "纵向滚动进入 scrollEndThreshold 指定的底部范围时发出。离开该范围后再次进入可重新触发。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/virtual-scroll/VirtualScroll.vue"
@@ -517,7 +517,7 @@
               }
             ]
           },
-          "description": "底层 TanStack Virtualizer 的浅层响应式引用；依赖加载完成前或加载失败时引用值为 null。",
+          "description": "公开实例上的 TanStack Virtualizer。依赖加载完成前或加载失败时为 null。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/virtual-scroll/VirtualScroll.vue"

@@ -272,7 +272,7 @@
             "literals": [],
             "references": []
           },
-          "description": "The pixel distance from the bottom at which scroll-end is emitted.",
+          "description": "A positive value emits scroll-end when the remaining vertical distance is less than that many pixels. Set to 0 to emit at the bottom.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/virtual-scroll/types.ts",
@@ -368,7 +368,7 @@
             "literals": [],
             "references": []
           },
-          "description": "Emitted when scrolling enters the bottom range set by scrollEndThreshold. It can fire again after leaving and re-entering that range.",
+          "description": "Emitted when vertical scrolling enters the bottom range set by scrollEndThreshold. It can fire again after leaving and re-entering that range.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/virtual-scroll/VirtualScroll.vue"
@@ -517,7 +517,7 @@
               }
             ]
           },
-          "description": "The shallow reactive reference to the underlying TanStack Virtualizer. Its value is null until the dependency loads, and remains null if loading fails.",
+          "description": "The TanStack Virtualizer on the public instance. It is null until the dependency loads and remains null if loading fails.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/virtual-scroll/VirtualScroll.vue"

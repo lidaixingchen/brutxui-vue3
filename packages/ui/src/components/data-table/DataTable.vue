@@ -382,7 +382,7 @@ function exportData(format: 'csv' | 'json') {
 
 function isInteractiveEvent(event: Event): boolean {
     const target = event.target
-    if (!(target instanceof HTMLElement)) return false
+    if (!(target instanceof Element)) return false
     return Boolean(target.closest(
         'button, input, select, textarea, a, label, summary, details, [contenteditable=""], [contenteditable="true"], [role="button"], [role="checkbox"], [role="switch"], [role="radio"], [role="tab"], [role="menuitem"]',
     ))

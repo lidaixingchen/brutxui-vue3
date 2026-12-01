@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import { userEvent } from 'vitest/browser'
 import { mount } from '@/test/browser-mount'
+import Button from '../button/Button.vue'
 import DataTable from './DataTable.vue'
 import type { DataTableColumn } from './types'
 
@@ -53,6 +54,53 @@ function mountDataTable(layout: (typeof layouts)[number], onSort: (column: strin
 }
 
 describe.each(layouts)('DataTable $name keyboard interactions', (layout) => {
+    it('routes SVG clicks and keyboard activation to the cell button and activates the row separately', async () => {
+        const rowEvents: Row[] = []
+        let buttonClicks = 0
+        const wrapper = mount(defineComponent({
+            setup: () => () => h(DataTable<Row>, {
+                data: rows,
+                columns: [
+                    { id: 'id', header: 'ID', accessorKey: 'id', width: 80 },
+                    ...columns.map((column) => ({ ...column, width: 120 })),
+                ],
+                rowKey: 'id',
+                rowClickable: true,
+                virtualScroll: layout.virtualScroll,
+                onRowClick: (row: Row) => rowEvents.push(row),
+            }, {
+                'cell-name': () => h(Button, {
+                    'aria-label': 'Open row action',
+                    onClick: () => { buttonClicks += 1 },
+                }, () => h('svg', { width: 16, height: 16, viewBox: '0 0 16 16' }, [
+                    h('path', { d: 'M0 0 H16 V16 H0 Z' }),
+                ])),
+            }),
+        }))
+        unmount = wrapper.unmount
+        const getButton = () => wrapper.element.querySelector<HTMLButtonElement>('button[aria-label="Open row action"]')
+        await expect.poll(getButton).not.toBeNull()
+        const button = getButton()!
+
+        await userEvent.click(button.querySelector('path')!)
+        expect(buttonClicks).toBe(1)
+        expect(rowEvents).toEqual([])
+
+        button.focus()
+        await userEvent.keyboard('{Enter}')
+        expect(buttonClicks).toBe(2)
+        expect(rowEvents).toEqual([])
+
+        const row = button.closest<HTMLElement>('[role="row"]')!
+        await userEvent.click(row.querySelector('[role="gridcell"]')!)
+        expect(rowEvents).toEqual([rows[0]])
+
+        row.focus()
+        await userEvent.keyboard('{Enter}')
+        expect(rowEvents).toEqual([rows[0], rows[0]])
+        expect(buttonClicks).toBe(2)
+    })
+
     it.each(keys)('opens the filter with $name without sorting', async ({ input }) => {
         const sortEvents: Array<[string, 'asc' | 'desc' | null]> = []
         const wrapper = mountDataTable(layout, (column, direction) => sortEvents.push([column, direction]))
