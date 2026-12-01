@@ -106,18 +106,40 @@ import { PopoverContent, Button } from 'brutx-ui-vue'
 - 需要更细粒度地控制打开/关闭时机
 
 ```vue
-<!-- Popconfirm：一行搞定确认操作 -->
-<Popconfirm title="确定删除？" @confirm="handleDelete">
-    <Button variant="destructive">删除</Button>
-</Popconfirm>
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Button, Popconfirm } from 'brutx-ui-vue'
+import { Popover, PopoverTrigger, PopoverContent } from 'brutx-ui-vue/popover'
 
-<!-- Popover 手动组合：完全自定义 -->
-<Popover>
-    <PopoverTrigger as-child>
-        <Button variant="outline">自定义</Button>
-    </PopoverTrigger>
-    <PopoverContent>
-        <!-- 任意内容：表单、列表、自定义按钮等 -->
-    </PopoverContent>
-</Popover>
+const open = ref(false)
+
+function handleDelete() {
+    open.value = false
+    alert('已确认删除！')
+}
+</script>
+
+<template>
+    <Popconfirm
+        title="确定删除？"
+        confirm-button-text="确认"
+        cancel-button-text="取消"
+        @confirm="handleDelete"
+    >
+        <Button variant="danger">删除</Button>
+    </Popconfirm>
+
+    <Popover v-model:open="open">
+        <PopoverTrigger as-child>
+            <Button variant="outline">自定义确认</Button>
+        </PopoverTrigger>
+        <PopoverContent>
+            <p>删除此项？</p>
+            <form @submit.prevent="handleDelete" @reset.prevent="open = false">
+                <Button type="reset" variant="outline">取消</Button>
+                <Button type="submit" variant="danger">确认删除</Button>
+            </form>
+        </PopoverContent>
+    </Popover>
+</template>
 ```

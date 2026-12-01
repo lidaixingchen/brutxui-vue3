@@ -105,18 +105,40 @@ Set `id` on `PopoverTrigger` to identify the trigger. The popover content uses t
 - Fine-grained control over open/close timing
 
 ```vue
-<!-- Popconfirm: one-line confirm action -->
-<Popconfirm title="Are you sure to delete?" @confirm="handleDelete">
-    <Button variant="destructive">Delete</Button>
-</Popconfirm>
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Button, Popconfirm } from 'brutx-ui-vue'
+import { Popover, PopoverTrigger, PopoverContent } from 'brutx-ui-vue/popover'
 
-<!-- Popover manual combination: fully custom -->
-<Popover>
-    <PopoverTrigger as-child>
-        <Button variant="outline">Custom</Button>
-    </PopoverTrigger>
-    <PopoverContent>
-        <!-- Any content: forms, lists, custom buttons, etc. -->
-    </PopoverContent>
-</Popover>
+const open = ref(false)
+
+function handleDelete() {
+    open.value = false
+    alert('Deletion confirmed!')
+}
+</script>
+
+<template>
+    <Popconfirm
+        title="Are you sure to delete?"
+        confirm-button-text="Confirm"
+        cancel-button-text="Cancel"
+        @confirm="handleDelete"
+    >
+        <Button variant="danger">Delete</Button>
+    </Popconfirm>
+
+    <Popover v-model:open="open">
+        <PopoverTrigger as-child>
+            <Button variant="outline">Custom confirmation</Button>
+        </PopoverTrigger>
+        <PopoverContent>
+            <p>Delete this item?</p>
+            <form @submit.prevent="handleDelete" @reset.prevent="open = false">
+                <Button type="reset" variant="outline">Cancel</Button>
+                <Button type="submit" variant="danger">Confirm deletion</Button>
+            </form>
+        </PopoverContent>
+    </Popover>
+</template>
 ```

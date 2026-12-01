@@ -19,66 +19,15 @@ description: 轻量级的确认气泡弹窗，用于确认操作。
 
 ## 用法
 
-```vue
-<script setup>
-import { Popconfirm, Button } from 'brutx-ui-vue'
-
-function handleConfirm() {
-    console.log('已确认!')
-}
-
-function handleCancel() {
-    console.log('已取消!')
-}
-</script>
-
-<template>
-    <Popconfirm
-        title="确定要删除此项吗？"
-        @confirm="handleConfirm"
-        @cancel="handleCancel"
-    >
-        <Button variant="destructive">删除</Button>
-    </Popconfirm>
-</template>
-```
+<<< @/.vitepress/examples/PopconfirmBasic.vue
 
 ### 自定义按钮文字
 
-```vue
-<script setup>
-import { Popconfirm, Button } from 'brutx-ui-vue'
-</script>
-
-<template>
-    <Popconfirm
-        title="提交此表单？"
-        confirm-button-text="是，提交"
-        cancel-button-text="不，返回"
-        confirm-button-type="primary"
-    >
-        <Button>提交</Button>
-    </Popconfirm>
-</template>
-```
+<<< @/.vitepress/examples/PopconfirmCustom.vue
 
 ### 危险操作
 
-```vue
-<script setup>
-import { Popconfirm, Button } from 'brutx-ui-vue'
-</script>
-
-<template>
-    <Popconfirm
-        title="此操作不可撤销。"
-        confirm-button-type="destructive"
-        :cancelable="false"
-    >
-        <Button variant="destructive">删除账户</Button>
-    </Popconfirm>
-</template>
-```
+<<< @/.vitepress/examples/PopconfirmDestructive.vue
 
 ## API 参考
 

@@ -19,66 +19,15 @@ A lightweight confirmation popover that appears when clicking a trigger element.
 
 ## Usage
 
-```vue
-<script setup>
-import { Popconfirm, Button } from 'brutx-ui-vue'
-
-function handleConfirm() {
-    console.log('Confirmed!')
-}
-
-function handleCancel() {
-    console.log('Cancelled!')
-}
-</script>
-
-<template>
-    <Popconfirm
-        title="Are you sure you want to delete this item?"
-        @confirm="handleConfirm"
-        @cancel="handleCancel"
-    >
-        <Button variant="destructive">Delete</Button>
-    </Popconfirm>
-</template>
-```
+<<< @/.vitepress/examples/PopconfirmBasicEn.vue
 
 ### Custom Button Text
 
-```vue
-<script setup>
-import { Popconfirm, Button } from 'brutx-ui-vue'
-</script>
-
-<template>
-    <Popconfirm
-        title="Submit this form?"
-        confirm-button-text="Yes, submit"
-        cancel-button-text="No, go back"
-        confirm-button-type="primary"
-    >
-        <Button>Submit</Button>
-    </Popconfirm>
-</template>
-```
+<<< @/.vitepress/examples/PopconfirmCustomEn.vue
 
 ### Destructive Action
 
-```vue
-<script setup>
-import { Popconfirm, Button } from 'brutx-ui-vue'
-</script>
-
-<template>
-    <Popconfirm
-        title="This action cannot be undone."
-        confirm-button-type="destructive"
-        :cancelable="false"
-    >
-        <Button variant="destructive">Delete Account</Button>
-    </Popconfirm>
-</template>
-```
+<<< @/.vitepress/examples/PopconfirmDestructiveEn.vue
 
 ## API Reference
 
