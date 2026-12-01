@@ -3,6 +3,8 @@ import { Minimatch } from 'minimatch';
 import { parse as parseYaml } from 'yaml';
 import type { FileSystemAdapter } from '../fs/index.js';
 import type { WorkspaceTopology, WorkspacePackageInfo, PackageManager } from '../types.js';
+import { PNPM_WORKSPACE_MANIFEST } from '../constants.js';
+import { detectPackageManager, detectWorkspaceRoot } from '../env-detector.js';
 
 interface TopologyCacheEntry {
     topology: WorkspaceTopology;
@@ -107,26 +109,7 @@ export class WorkspaceTopologyEngine {
     }
 
     static async findWorkspaceRoot(cwd: string, fsAdapter: FileSystemAdapter): Promise<string | null> {
-        let current = path.resolve(cwd);
-
-        while (true) {
-            if (await fsAdapter.pathExists(path.join(current, 'pnpm-workspace.yaml'))) return current;
-            if (await fsAdapter.pathExists(path.join(current, 'lerna.json'))) return current;
-            if (await fsAdapter.pathExists(path.join(current, 'turbo.json'))) return current;
-
-            const pkgPath = path.join(current, 'package.json');
-            if (await fsAdapter.pathExists(pkgPath)) {
-                try {
-                    const pkg = await fsAdapter.readJson<Record<string, unknown>>(pkgPath);
-                    if (pkg['workspaces']) return current;
-                } catch { /* 忽略格式错误 */ }
-            }
-
-            const parent = path.dirname(current);
-            if (parent === current) break;
-            current = parent;
-        }
-        return null;
+        return detectWorkspaceRoot(cwd, fsAdapter);
     }
 
     static async findCallingDirectory(cwd: string, topology: WorkspaceTopology, fsAdapter: FileSystemAdapter): Promise<string> {
@@ -146,24 +129,11 @@ export class WorkspaceTopologyEngine {
     }
 
     static async detectPackageManager(cwd: string, fsAdapter: FileSystemAdapter): Promise<PackageManager> {
-        const pkgPath = path.join(cwd, 'package.json');
-        if (await fsAdapter.pathExists(pkgPath)) {
-            const pkg = await fsAdapter.readJson<{ packageManager?: unknown }>(pkgPath).catch(() => undefined);
-            if (typeof pkg?.packageManager === 'string') {
-                const name = /^(pnpm|npm|yarn|bun)@/.exec(pkg.packageManager)?.[1] as PackageManager | undefined;
-                if (name) return name;
-            }
-        }
-        if (await fsAdapter.pathExists(path.join(cwd, 'pnpm-workspace.yaml')) || await fsAdapter.pathExists(path.join(cwd, 'pnpm-lock.yaml'))) {
-            return 'pnpm';
-        }
-        if (await fsAdapter.pathExists(path.join(cwd, 'yarn.lock'))) return 'yarn';
-        if (await fsAdapter.pathExists(path.join(cwd, 'bun.lockb')) || await fsAdapter.pathExists(path.join(cwd, 'bun.lock'))) return 'bun';
-        return 'npm';
+        return detectPackageManager(cwd, fsAdapter, { searchParents: false });
     }
 
     static async getWorkspaceGlobs(workspaceRoot: string, pm: PackageManager, fsAdapter: FileSystemAdapter): Promise<string[]> {
-        const pnpmYamlPath = path.join(workspaceRoot, 'pnpm-workspace.yaml');
+        const pnpmYamlPath = path.join(workspaceRoot, PNPM_WORKSPACE_MANIFEST);
         if (pm === 'pnpm' && await fsAdapter.pathExists(pnpmYamlPath)) {
             const content = await fsAdapter.readFile(pnpmYamlPath, 'utf-8');
             const config = parseYaml(content) as { packages?: unknown } | null;

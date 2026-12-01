@@ -335,7 +335,7 @@ export async function init(options: InitOptions & { dryRun?: boolean }): Promise
             fs: defaultDiskFs,
             preserveExisting,
             vscode: options.vscode ?? 'auto',
-        }, workspaceRoot, defaultDiskFs);
+        }, workspaceRoot, defaultDiskFs, options.packageManager);
 
         if (!transaction) {
             printDryRunPlan(plan);

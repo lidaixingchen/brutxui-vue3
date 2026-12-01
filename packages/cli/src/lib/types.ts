@@ -184,6 +184,8 @@ export type RuleSeverity = 'off' | 'warn' | 'error';
 export interface RegistrySourceStatus {
     url: string;
     reachable: boolean;
+    /** 离线模式下跳过探测时为 true。 */
+    skipped?: boolean;
     latencyMs?: number;
     error?: string;
 }
@@ -196,6 +198,7 @@ export interface InitOptions {
     silent?: boolean;
     vscode?: boolean;
     workspaceRoot?: string;
+    packageManager?: PackageManager;
 }
 
 export type CreateTemplate = 'default' | 'nuxt';

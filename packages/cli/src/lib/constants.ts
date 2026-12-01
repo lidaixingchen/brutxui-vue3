@@ -32,6 +32,8 @@ async function resolveStylesDir(): Promise<string> {
 
 export { COMPONENTS, AVAILABLE_COMPONENTS } from 'brutx-shared-vue';
 
+export const PNPM_WORKSPACE_MANIFEST = 'pnpm-workspace.yaml';
+
 export const CONFIG_FILES = {
     nuxt: ['nuxt.config.js', 'nuxt.config.ts', 'nuxt.config.mjs'],
     tailwind: [
@@ -41,10 +43,11 @@ export const CONFIG_FILES = {
         'tailwind.config.cjs',
     ],
     tsconfig: ['tsconfig.json', 'jsconfig.json'],
-    lockfiles: {
-        pnpm: 'pnpm-lock.yaml',
-        yarn: 'yarn.lock',
-        bun: 'bun.lockb',
+    packageManagerMarkers: {
+        pnpm: ['pnpm-lock.yaml', PNPM_WORKSPACE_MANIFEST],
+        yarn: ['yarn.lock'],
+        bun: ['bun.lock', 'bun.lockb'],
+        npm: ['package-lock.json', 'npm-shrinkwrap.json'],
     },
 } as const;
 

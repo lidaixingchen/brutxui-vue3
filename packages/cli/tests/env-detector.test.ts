@@ -62,11 +62,44 @@ describe('env-detector', () => {
             expect(pm).toBe('pnpm');
         });
 
-        it('detects bun when bun.lockb is present', async () => {
+        it.each(['bun.lock', 'bun.lockb'])('detects bun when %s is present', async lockfile => {
             await fs.ensureDir(cwd);
-            await fs.writeFile(`${cwd}/bun.lockb`, '');
+            await fs.writeFile(`${cwd}/${lockfile}`, '');
             const pm = await detectPackageManager(cwd, fs);
             expect(pm).toBe('bun');
+        });
+
+        it.each(['pnpm', 'yarn', 'npm', 'bun'])('uses a declared %s before a lockfile in the same directory', async manager => {
+            await fs.ensureDir(cwd);
+            await fs.writeJson(`${cwd}/package.json`, { packageManager: `${manager}@1.2.0` });
+            await fs.writeFile(`${cwd}/pnpm-lock.yaml`, '');
+
+            expect(await detectPackageManager(cwd, fs)).toBe(manager);
+        });
+
+        it('walks from the target directory to a workspace declaration', async () => {
+            const app = `${cwd}/apps/web`;
+            await fs.ensureDir(app);
+            await fs.writeJson(`${cwd}/package.json`, { packageManager: 'bun@1.2.0', workspaces: ['apps/*'] });
+            await fs.writeJson(`${app}/package.json`, { name: 'web' });
+
+            expect(await detectPackageManager(app, fs)).toBe('bun');
+
+            await fs.writeFile(`${app}/yarn.lock`, '');
+            expect(await detectPackageManager(app, fs)).toBe('yarn');
+        });
+
+        it.each(['package-lock.json', 'npm-shrinkwrap.json'])('uses a local %s before searching ancestors', async lockfile => {
+            const app = `${cwd}/apps/web`;
+            await fs.ensureDir(app);
+            await fs.writeJson(`${cwd}/package.json`, { packageManager: 'bun@1.2.0' });
+            await fs.writeJson(`${app}/package.json`, { name: 'web' });
+            await fs.writeJson(`${app}/${lockfile}`, {});
+
+            expect(await detectPackageManager(app, fs)).toBe('npm');
+
+            await fs.writeJson(`${app}/package.json`, { packageManager: 'yarn@4.5.0' });
+            expect(await detectPackageManager(app, fs)).toBe('yarn');
         });
 
         it('detects yarn when yarn.lock is present', async () => {

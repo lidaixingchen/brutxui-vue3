@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { parse as parseJsonc } from 'jsonc-parser';
 import { DiskFileSystemAdapter, type FileSystemAdapter } from './fs/index.js';
 import type { ProjectType, TsConfig, AliasConfig, PackageManager } from './types.js';
-import { CONFIG_FILES, CSS_LOCATIONS, DEFAULT_ALIASES } from './constants.js';
+import { CONFIG_FILES, CSS_LOCATIONS, DEFAULT_ALIASES, PNPM_WORKSPACE_MANIFEST } from './constants.js';
 import { logger } from './logger.js';
 
 const defaultDiskFs = new DiskFileSystemAdapter();
@@ -81,7 +81,7 @@ export async function detectWorkspaceRoot(cwd: string, fsAdapter: FileSystemAdap
     let current = path.resolve(cwd);
 
     while (true) {
-        if (await fsAdapter.pathExists(path.join(current, 'pnpm-workspace.yaml'))) {
+        if (await fsAdapter.pathExists(path.join(current, PNPM_WORKSPACE_MANIFEST))) {
             return current;
         }
 
@@ -111,21 +111,35 @@ export async function detectWorkspaceRoot(cwd: string, fsAdapter: FileSystemAdap
     return null;
 }
 
-export async function detectPackageManager(cwd: string, fsAdapter: FileSystemAdapter = defaultDiskFs): Promise<PackageManager> {
-    const { lockfiles } = CONFIG_FILES;
+export async function detectPackageManager(
+    cwd: string,
+    fsAdapter: FileSystemAdapter = defaultDiskFs,
+    { searchParents = true, fallback = 'npm' }: { searchParents?: boolean; fallback?: PackageManager } = {},
+): Promise<PackageManager> {
+    const { packageManagerMarkers } = CONFIG_FILES;
     let current = path.resolve(cwd);
 
     while (true) {
-        if (await fsAdapter.pathExists(path.join(current, lockfiles.pnpm))) return 'pnpm';
-        if (await fsAdapter.pathExists(path.join(current, lockfiles.yarn))) return 'yarn';
-        if (await fsAdapter.pathExists(path.join(current, lockfiles.bun))) return 'bun';
+        const pkgPath = path.join(current, 'package.json');
+        if (await fsAdapter.pathExists(pkgPath)) {
+            const pkg = await fsAdapter.readJson<{ packageManager?: unknown }>(pkgPath).catch(() => undefined);
+            if (typeof pkg?.packageManager === 'string') {
+                const name = /^(pnpm|npm|yarn|bun)@/.exec(pkg.packageManager)?.[1] as PackageManager | undefined;
+                if (name) return name;
+            }
+        }
+
+        if (await hasAnyFile(current, packageManagerMarkers.pnpm, fsAdapter)) return 'pnpm';
+        if (await hasAnyFile(current, packageManagerMarkers.yarn, fsAdapter)) return 'yarn';
+        if (await hasAnyFile(current, packageManagerMarkers.bun, fsAdapter)) return 'bun';
+        if (await hasAnyFile(current, packageManagerMarkers.npm, fsAdapter)) return 'npm';
 
         const parent = path.dirname(current);
-        if (parent === current) break;
+        if (!searchParents || parent === current) break;
         current = parent;
     }
 
-    return 'npm';
+    return fallback;
 }
 
 interface RawTsConfig extends TsConfig {

@@ -118,6 +118,7 @@ export async function create(projectName: string, options: CreateOptions): Promi
             yes: true,
             force: true,
             silent: false,
+            packageManager,
         });
     } catch (error) {
         // 与 scaffold/install 步骤一致：包装为带操作上下文的 CliError。

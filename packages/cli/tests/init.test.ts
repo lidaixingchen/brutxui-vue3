@@ -105,6 +105,29 @@ describe('init', { timeout: 25000 }, () => {
         }
     });
 
+    it.each([
+        { name: 'Bun workspace and app', rootManager: 'bun', appManager: 'bun', lockfiles: { 'bun.lock': '' } },
+        { name: 'Bun workspace with an npm app', rootManager: 'bun', appManager: 'npm', lockfiles: { 'bun.lock': '', 'apps/web/package-lock.json': {} } },
+        { name: 'npm workspace and app', rootManager: 'npm', appManager: 'npm', lockfiles: { 'npm-shrinkwrap.json': {} } },
+    ])('installs scoped dependencies in $name', async ({ rootManager, appManager, lockfiles }) => {
+        const cwd = await setupProject({
+            'package.json': { name: 'workspace', workspaces: ['apps/*'] },
+            'apps/web/package.json': { name: 'web', dependencies: { vue: '^3.5.0' } },
+            'apps/web/src/index.css': '@import "tailwindcss";\n',
+            ...lockfiles,
+        });
+        const app = path.join(cwd, 'apps/web');
+        try {
+            const { init } = await import('../src/commands/init.js');
+            await init({ cwd: app, defaults: true, silent: true });
+
+            expect(installPackages).toHaveBeenNthCalledWith(1, rootManager, SHARED_DEPENDENCIES, cwd);
+            expect(installPackages).toHaveBeenNthCalledWith(2, appManager, COMPONENT_DEPENDENCIES, app);
+        } finally {
+            await fs.remove(cwd);
+        }
+    });
+
     it('retries only the missing dependencies and keeps existing project files', async () => {
         const cwd = await setupProject({
             'src/index.css': '@import "tailwindcss";\n',

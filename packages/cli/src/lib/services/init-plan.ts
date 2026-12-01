@@ -3,6 +3,7 @@ import semver from 'semver';
 import {
     BASE_DEPENDENCIES,
     COMPONENT_DEPENDENCIES,
+    PNPM_WORKSPACE_MANIFEST,
     SHARED_DEPENDENCIES,
 } from '../constants.js';
 import { detectPackageManager } from '../env-detector.js';
@@ -14,7 +15,6 @@ import type { PackageManager } from '../types.js';
 import { planProjectInitializationFiles } from './init-service.js';
 
 const PACKAGE_MANIFEST = 'package.json';
-const PNPM_WORKSPACE_MANIFEST = 'pnpm-workspace.yaml';
 
 interface DependencyTarget {
     cwd: string;
@@ -74,15 +74,17 @@ async function planDependencies(
     target: DependencyTarget,
     workspaceRoot: string | null,
     fs: FileSystemAdapter,
+    override?: PackageManager,
 ): Promise<DependencyStep> {
     const { cwd, packages } = target;
     const manifestPath = path.join(cwd, PACKAGE_MANIFEST);
     const manifest = await fs.pathExists(manifestPath) ? await fs.readJson<PackageManifest>(manifestPath) : {};
     const declared = { ...manifest.dependencies, ...manifest.devDependencies, ...manifest.optionalDependencies };
     const missing = packages.filter(dependency => !(dependency in declared));
-    const detected = await detectPackageManager(cwd, fs);
     const inPnpmWorkspace = workspaceRoot !== null && await fs.pathExists(path.join(workspaceRoot, PNPM_WORKSPACE_MANIFEST));
-    const packageManager = detected === 'npm' && inPnpmWorkspace ? 'pnpm' : detected;
+    const packageManager = override ?? await detectPackageManager(cwd, fs, {
+        fallback: inPnpmWorkspace ? 'pnpm' : 'npm',
+    });
     const step = { ...target, packageManager, missing, pnpmWorkspaceRoot: inPnpmWorkspace && workspaceRoot === cwd };
 
     if (missing.length > 0) return { ...step, action: 'add' };
@@ -100,6 +102,7 @@ export async function planInitialization(
     options: InitFileOptions,
     workspaceRoot: string | null,
     fs: FileSystemAdapter,
+    packageManager?: PackageManager,
 ) {
     const { cwd } = options;
     const targets: DependencyTarget[] = workspaceRoot && workspaceRoot !== cwd
@@ -111,7 +114,7 @@ export async function planInitialization(
 
     const [files, dependencies] = await Promise.all([
         planProjectInitializationFiles(options),
-        Promise.all(targets.map(target => planDependencies(target, workspaceRoot, fs))),
+        Promise.all(targets.map(target => planDependencies(target, workspaceRoot, fs, packageManager))),
     ]);
     return { files, dependencies };
 }
