@@ -43,6 +43,7 @@ const COLLECTION_COMPONENT_NAMES = Object.freeze([
 const C1_COMPONENT_NAMES = Object.freeze([
     'popconfirm',
     'button',
+    'code-block',
     ...COLLECTION_COMPONENT_NAMES,
 ]);
 const C1_UPDATE_TARGET_FILES = Object.freeze({
@@ -70,7 +71,6 @@ const CONSUMER_VERSIONS = Object.freeze({
     clsx: '2.1.1',
     tailwindMerge: '3.6.0',
     vueUseCore: '14.3.0',
-    typesPrismjs: '1.26.6',
     typesWebBluetooth: '0.0.21',
     vueComponentTypeHelpers: '3.3.3',
     vitePluginVue: '6.0.7',
@@ -83,7 +83,6 @@ const CONSUMER_VERSIONS = Object.freeze({
     typescript: '6.0.3',
     tanstackVueVirtual: '3.13.30',
     emblaCarouselVue: '8.6.0',
-    prismjs: '1.30.0',
     vCalendar: '3.1.2',
     veeValidate: '4.15.1',
 });
@@ -453,6 +452,7 @@ createApp(App).mount('#app');
         path.join(srcDir, 'consumer-types.ts'),
         `import {
     Button,
+    CodeBlock,
     Loading,
     Select,
     Command,
@@ -471,6 +471,7 @@ import type {
     TreeNode,
 } from 'brutx-ui-vue';
 import { Button as ButtonFromSubpath } from 'brutx-ui-vue/button';
+import { CodeBlock as CodeBlockFromSubpath, getGrammar, Prism } from 'brutx-ui-vue/code-block';
 import { Loading as LoadingFromSubpath } from 'brutx-ui-vue/loading';
 import { Select as SelectFromSubpath } from 'brutx-ui-vue/select';
 import { Command as CommandFromSubpath } from 'brutx-ui-vue/command';
@@ -506,6 +507,7 @@ const rootTransferData: TransferDataItem[] = [{ key: 'one', label: 'One' }];
 const subpathTransferData: TransferDataItemFromSubpath[] = rootTransferData;
 
 type ButtonProps = ComponentProps<typeof Button>;
+type CodeBlockProps = ComponentProps<typeof CodeBlock>;
 type LoadingProps = ComponentProps<typeof Loading>;
 type SelectProps = ComponentProps<typeof Select>;
 type CommandProps = ComponentProps<typeof Command>;
@@ -521,6 +523,7 @@ type TransferSubpathProps = ComponentProps<typeof TransferFromSubpath>;
 type DropdownMenuItemProps = ComponentProps<typeof DropdownMenuItem>;
 
 const buttonProps: Partial<ButtonProps> = { variant: 'default', loading: false };
+const codeBlockProps: CodeBlockProps = { code: 'print(42)', language: 'python' };
 const loadingProps: Partial<LoadingProps> = { loading: true, text: 'Loading' };
 const selectProps: Partial<SelectProps> = { options: [{ value: 'one', label: 'One' }] };
 const commandProps: Partial<CommandProps> = { disableFilter: false };
@@ -535,8 +538,16 @@ const transferProps: Partial<TransferProps> = { data: subpathTransferData, model
 const transferSubpathProps: Partial<TransferSubpathProps> = { data: subpathTransferData, modelValue: ['one'] };
 const dropdownMenuItemProps: Partial<DropdownMenuItemProps> = { dataTone: 'danger' };
 
+const grammar = getGrammar('python');
+if (grammar) {
+    Prism.highlight(codeBlockProps.code, grammar, 'python');
+    // @ts-expect-error Prism expects the source to be a string.
+    Prism.highlight(42, grammar, 'python');
+}
+
 export const consumerTypeProbe = {
     ButtonFromSubpath,
+    CodeBlockFromSubpath,
     LoadingFromSubpath,
     SelectFromSubpath,
     CommandFromSubpath,
@@ -550,6 +561,7 @@ export const consumerTypeProbe = {
     useTheme,
     useToast,
     buttonProps,
+    codeBlockProps,
     loadingProps,
     selectProps,
     commandProps,
@@ -572,6 +584,7 @@ export const consumerTypeProbe = {
 import { ref } from 'vue';
 import {
     Button,
+    CodeBlock,
     Loading,
     Select,
     Command,
@@ -591,6 +604,7 @@ import {
     DropdownMenuSubContent,
 } from 'brutx-ui-vue';
 import { Button as ButtonFromSubpath } from 'brutx-ui-vue/button';
+import { CodeBlock as CodeBlockFromSubpath } from 'brutx-ui-vue/code-block';
 import { Loading as LoadingFromSubpath } from 'brutx-ui-vue/loading';
 import {
     DropdownMenuRoot,
@@ -612,6 +626,8 @@ const selectedTransfer = ref<(string | number)[]>(['one']);
     <main class="p-8">
         <Button variant="default">Root Button</Button>
         <ButtonFromSubpath variant="primary">Subpath Button</ButtonFromSubpath>
+        <CodeBlock code="print(42)" language="python" />
+        <CodeBlockFromSubpath code="const answer: number = 42" language="typescript" />
         <Loading :loading="isLoading" />
         <LoadingFromSubpath :loading="isLoading" />
         <Select v-model="selectedOption" :options="options" />
@@ -681,11 +697,9 @@ async function runU1(manifest, artifactSummary) {
                 typescript: CONSUMER_VERSIONS.typescript,
                 '@tanstack/vue-virtual': CONSUMER_VERSIONS.tanstackVueVirtual,
                 'embla-carousel-vue': CONSUMER_VERSIONS.emblaCarouselVue,
-                prismjs: CONSUMER_VERSIONS.prismjs,
                 'v-calendar': CONSUMER_VERSIONS.vCalendar,
                 'vee-validate': CONSUMER_VERSIONS.veeValidate,
                 '@vueuse/core': CONSUMER_VERSIONS.vueUseCore,
-                '@types/prismjs': CONSUMER_VERSIONS.typesPrismjs,
                 '@types/web-bluetooth': CONSUMER_VERSIONS.typesWebBluetooth,
                 'vue-component-type-helpers': CONSUMER_VERSIONS.vueComponentTypeHelpers,
             },
@@ -709,6 +723,19 @@ async function runU1(manifest, artifactSummary) {
             env: consumerEnv(),
         });
         runU1NegativeImports(tempConsumerDir);
+
+        console.log('[U1] Loading a CodeBlock grammar from the packed ESM subpath...');
+        execFileSync(process.execPath, ['--input-type=module', '--eval', `
+            import assert from 'node:assert/strict';
+            import { CodeBlock, getGrammar, loadLanguage, Prism } from 'brutx-ui-vue/code-block';
+            import { CodeBlock as RootCodeBlock } from 'brutx-ui-vue';
+            assert.equal(CodeBlock, RootCodeBlock);
+            const language = await loadLanguage('python');
+            assert.equal(language, 'python');
+            const grammar = getGrammar(language);
+            assert.ok(grammar);
+            assert.match(Prism.highlight('print(42)', grammar, language), /token/);
+        `], { cwd: tempConsumerDir, env: consumerEnv(), stdio: 'inherit' });
 
         console.log('[U1] Running Vite production build...');
         execWithLogging('pnpm exec vite build', {
@@ -789,6 +816,7 @@ createApp(App).mount('#app');
         `<script setup lang="ts">
 import { ref } from 'vue';
 import { Button } from '@/components/ui/button';
+import { CodeBlock } from '@/components/ui/code-block';
 import { Select } from '@/components/ui/select';
 import { Command, CommandInput, CommandList, CommandItem } from '@/components/ui/command';
 import { Combobox } from '@/components/ui/combobox';
@@ -824,6 +852,7 @@ const selectedTransfer = ref<(string | number)[]>(['one']);
 <template>
     <main class="p-4">
         <Button>CLI Added Button</Button>
+        <CodeBlock code="print(42)" language="python" />
         <Popconfirm title="确认操作">
             <Button>确认</Button>
         </Popconfirm>
@@ -1101,6 +1130,13 @@ async function runC1(manifest, artifactSummary) {
                 cwd: tempConsumerDir,
                 env: consumerEnv(),
             });
+        }
+
+        const { dependencies } = JSON.parse(fs.readFileSync(path.join(tempConsumerDir, 'package.json'), 'utf8'));
+        for (const dependency of ['prismjs', '@types/prismjs']) {
+            if (!Object.hasOwn(dependencies, dependency)) {
+                throw new Error(`C1 CLI did not install CodeBlock dependency ${dependency}.`);
+            }
         }
 
         assertC1BaselineDependencies(projectC1Components(tempConsumerDir));

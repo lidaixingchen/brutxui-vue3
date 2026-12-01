@@ -307,6 +307,7 @@
       "CodeBlock.vue",
       "brutx-prism.css",
       "code-block-variants.ts",
+      "prism-grammar-modules.d.ts",
       "prism-languages.ts"
     ],
     "composables": [

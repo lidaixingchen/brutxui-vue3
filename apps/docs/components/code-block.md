@@ -18,11 +18,7 @@ description: 新粗野主义风格的代码块组件，集成 Prism 语法高亮
 <InstallationTabs componentName="code-block" />
 
 ::: tip 依赖提示
-CodeBlock 的语法高亮功能依赖 `prismjs`（可选 peer 依赖）。如果未安装，组件会自动降级为纯文本渲染。
-
-```bash
-pnpm add prismjs
-```
+通过 npm 安装组件库时，包管理器会安装 `prismjs` 和 `@types/prismjs`。通过 CLI 安装 CodeBlock 源码时，CLI 会安装这两个依赖，并将语言模块声明随源码一起复制到项目中。
 :::
 
 ## 用法
@@ -81,13 +77,13 @@ console.log(sorted)`
 
 ## 功能特性
 
-- **语法高亮**：内置 Prism 语法高亮引擎，支持 JavaScript、TypeScript、Python、Rust、Go 等 20+ 种语言。语言语法按需加载，未使用的语言零体积。
+- **语法高亮**：使用 Prism 高亮 JavaScript、TypeScript、Python、Rust、Go 等语言，按需加载语言模块。
 - **文件名对比度**：顶栏文件名使用完整的 `brutal-fg` 语义前景色；自定义主题应确保 `--brutal-fg` 与 `--brutal-muted` 的对比度满足 WCAG AA。
 - **一键复制**：右上角无缝集成了 `CopyToClipboard` 按钮，并在复制成功后提供触感物理动画及文本反馈。
 - **行号支持**：配置 `show-line-numbers` 属性为 `true` 后，会自动在左侧展示行号列表，且行号栏伴有经典的右侧实心线条分割。
 - **折叠展开**：通过 `maxLines` 属性限制代码区域可见行数，超出部分自动裁剪并提供"展开"/"收起"按钮，适合在有限空间内展示长代码。
 - **插槽扩展**：使用默认插槽可跳过内置高亮，直接渲染自定义 HTML 内容（如使用 Shiki 等其他高亮引擎时）。
-- **自动降级**：`prismjs` 为可选依赖，未安装时组件自动降级为纯文本渲染；传入不支持的语言时同样降级为纯文本。
+- **纯文本回退**：省略 `language`、传入未支持的语言或语言模块加载失败时，组件渲染纯文本。
 
 ## 支持的语言
 
@@ -111,11 +107,7 @@ console.log(sorted)`
 | YAML | `yaml`, `yml` |
 | Markdown | `markdown`, `md` |
 
-如需额外语言，可自行导入对应的 Prism 语法文件：
-
-```ts
-import 'prismjs/components/prism-dart'
-```
+如需高亮更多语言，可用默认插槽渲染自定义高亮内容。
 
 ## 自定义高亮配色
 

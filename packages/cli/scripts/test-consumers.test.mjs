@@ -77,9 +77,10 @@ test('private consumer type checks derive composables from the API contract', ()
     assert.ok(privateComposableNames.length > 0);
 });
 
-test('U1 and C1 fixtures render every collection component and register it with the CLI', () => {
+test('U1 and C1 fixtures render collection components and CodeBlock', () => {
     assert.deepEqual(COLLECTION_COMPONENT_NAMES, collectionFixtureTags.map(([name]) => name));
     assert.ok(COLLECTION_COMPONENT_NAMES.every(name => C1_COMPONENT_NAMES.includes(name)));
+    assert.ok(C1_COMPONENT_NAMES.includes('code-block'));
 
     const u1Dir = fs.mkdtempSync(path.join(os.tmpdir(), 'brutx-u1-fixture-test-'));
     const c1Dir = fs.mkdtempSync(path.join(os.tmpdir(), 'brutx-c1-fixture-test-'));
@@ -95,6 +96,9 @@ test('U1 and C1 fixtures render every collection component and register it with 
         }
         assert.match(u1Source, /<DropdownMenuItem data-tone="danger">/);
         assert.match(c1Source, /<DropdownMenuItem data-tone="danger">/);
+        assert.match(u1Source, /<CodeBlock\s/);
+        assert.match(u1Source, /<CodeBlockFromSubpath\s/);
+        assert.match(c1Source, /<CodeBlock\s/);
     } finally {
         fs.rmSync(u1Dir, { recursive: true, force: true });
         fs.rmSync(c1Dir, { recursive: true, force: true });

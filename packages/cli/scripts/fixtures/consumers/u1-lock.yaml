@@ -1,4 +1,4 @@
-# 候选包依赖声明 {"dependencies":{"class-variance-authority":"^0.7.0","clsx":"^2.1.0","tailwind-merge":"^3.6.0"},"optionalDependencies":{},"peerDependencies":{"@lucide/vue":"^1.0.0","@tanstack/vue-virtual":"^3.0.0","embla-carousel-vue":"^8.6.0","prismjs":"^1.29.0","reka-ui":"^2.9.0","tailwindcss":"^4.0.0","v-calendar":"^3.0.0","vee-validate":"^4.0.0","vue":"^3.5.0"},"peerDependenciesMeta":{"@lucide/vue":{"optional":true},"@tanstack/vue-virtual":{"optional":true},"embla-carousel-vue":{"optional":true},"prismjs":{"optional":true},"v-calendar":{"optional":true},"vee-validate":{"optional":true}},"bundleDependencies":[]}
+# 候选包依赖声明 {"dependencies":{"@types/prismjs":"^1.26.6","class-variance-authority":"^0.7.0","clsx":"^2.1.0","prismjs":"^1.29.0","tailwind-merge":"^3.6.0"},"optionalDependencies":{},"peerDependencies":{"@lucide/vue":"^1.0.0","@tanstack/vue-virtual":"^3.0.0","embla-carousel-vue":"^8.6.0","reka-ui":"^2.9.0","tailwindcss":"^4.0.0","v-calendar":"^3.0.0","vee-validate":"^4.0.0","vue":"^3.5.0"},"peerDependenciesMeta":{"@lucide/vue":{"optional":true},"@tanstack/vue-virtual":{"optional":true},"embla-carousel-vue":{"optional":true},"v-calendar":{"optional":true},"vee-validate":{"optional":true}},"bundleDependencies":[]}
 lockfileVersion: '9.0'
 
 settings:
@@ -18,9 +18,6 @@ importers:
       '@tanstack/vue-virtual':
         specifier: 3.13.30
         version: 3.13.30(vue@3.5.35(typescript@6.0.3))
-      '@types/prismjs':
-        specifier: 1.26.6
-        version: 1.26.6
       '@types/web-bluetooth':
         specifier: 0.0.21
         version: 0.0.21
@@ -32,13 +29,10 @@ importers:
         version: 14.3.0(vue@3.5.35(typescript@6.0.3))
       brutx-ui-vue:
         specifier: file:artifacts/brutx-ui-vue.tgz
-        version: file:artifacts/brutx-ui-vue.tgz(@lucide/vue@1.17.0(vue@3.5.35(typescript@6.0.3)))(@tanstack/vue-virtual@3.13.30(vue@3.5.35(typescript@6.0.3)))(embla-carousel-vue@8.6.0(vue@3.5.35(typescript@6.0.3)))(prismjs@1.30.0)(reka-ui@2.9.9(vue@3.5.35(typescript@6.0.3)))(tailwindcss@4.3.0)(v-calendar@3.1.2(@popperjs/core@2.11.8)(vue@3.5.35(typescript@6.0.3)))(vee-validate@4.15.1(vue@3.5.35(typescript@6.0.3)))(vue@3.5.35(typescript@6.0.3))
+        version: file:artifacts/brutx-ui-vue.tgz(@lucide/vue@1.17.0(vue@3.5.35(typescript@6.0.3)))(@tanstack/vue-virtual@3.13.30(vue@3.5.35(typescript@6.0.3)))(embla-carousel-vue@8.6.0(vue@3.5.35(typescript@6.0.3)))(reka-ui@2.9.9(vue@3.5.35(typescript@6.0.3)))(tailwindcss@4.3.0)(v-calendar@3.1.2(@popperjs/core@2.11.8)(vue@3.5.35(typescript@6.0.3)))(vee-validate@4.15.1(vue@3.5.35(typescript@6.0.3)))(vue@3.5.35(typescript@6.0.3))
       embla-carousel-vue:
         specifier: 8.6.0
         version: 8.6.0(vue@3.5.35(typescript@6.0.3))
-      prismjs:
-        specifier: 1.30.0
-        version: 1.30.0
       reka-ui:
         specifier: 2.9.9
         version: 2.9.9(vue@3.5.35(typescript@6.0.3))
@@ -475,7 +469,6 @@ packages:
       '@lucide/vue': ^1.0.0
       '@tanstack/vue-virtual': ^3.0.0
       embla-carousel-vue: ^8.6.0
-      prismjs: ^1.29.0
       reka-ui: ^2.9.0
       tailwindcss: ^4.0.0
       v-calendar: ^3.0.0
@@ -487,8 +480,6 @@ packages:
       '@tanstack/vue-virtual':
         optional: true
       embla-carousel-vue:
-        optional: true
-      prismjs:
         optional: true
       v-calendar:
         optional: true
@@ -1283,10 +1274,12 @@ snapshots:
 
   birpc@2.9.0: {}
 
-  brutx-ui-vue@file:artifacts/brutx-ui-vue.tgz(@lucide/vue@1.17.0(vue@3.5.35(typescript@6.0.3)))(@tanstack/vue-virtual@3.13.30(vue@3.5.35(typescript@6.0.3)))(embla-carousel-vue@8.6.0(vue@3.5.35(typescript@6.0.3)))(prismjs@1.30.0)(reka-ui@2.9.9(vue@3.5.35(typescript@6.0.3)))(tailwindcss@4.3.0)(v-calendar@3.1.2(@popperjs/core@2.11.8)(vue@3.5.35(typescript@6.0.3)))(vee-validate@4.15.1(vue@3.5.35(typescript@6.0.3)))(vue@3.5.35(typescript@6.0.3)):
+  brutx-ui-vue@file:artifacts/brutx-ui-vue.tgz(@lucide/vue@1.17.0(vue@3.5.35(typescript@6.0.3)))(@tanstack/vue-virtual@3.13.30(vue@3.5.35(typescript@6.0.3)))(embla-carousel-vue@8.6.0(vue@3.5.35(typescript@6.0.3)))(reka-ui@2.9.9(vue@3.5.35(typescript@6.0.3)))(tailwindcss@4.3.0)(v-calendar@3.1.2(@popperjs/core@2.11.8)(vue@3.5.35(typescript@6.0.3)))(vee-validate@4.15.1(vue@3.5.35(typescript@6.0.3)))(vue@3.5.35(typescript@6.0.3)):
     dependencies:
+      '@types/prismjs': 1.26.6
       class-variance-authority: 0.7.1
       clsx: 2.1.1
+      prismjs: 1.30.0
       reka-ui: 2.9.9(vue@3.5.35(typescript@6.0.3))
       tailwind-merge: 3.7.0
       tailwindcss: 4.3.0
@@ -1295,7 +1288,6 @@ snapshots:
       '@lucide/vue': 1.17.0(vue@3.5.35(typescript@6.0.3))
       '@tanstack/vue-virtual': 3.13.30(vue@3.5.35(typescript@6.0.3))
       embla-carousel-vue: 8.6.0(vue@3.5.35(typescript@6.0.3))
-      prismjs: 1.30.0
       v-calendar: 3.1.2(@popperjs/core@2.11.8)(vue@3.5.35(typescript@6.0.3))
       vee-validate: 4.15.1(vue@3.5.35(typescript@6.0.3))
 

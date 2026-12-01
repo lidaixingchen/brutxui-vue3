@@ -18,11 +18,7 @@ A card-style container designed for displaying formatted code or scripts. Featur
 
 <InstallationTabs componentName="code-block" />
 
-The syntax highlighting feature depends on `prismjs` (optional peer dependency). If not installed, the component automatically falls back to plain text rendering.
-
-```bash
-pnpm add prismjs
-```
+Installing the component library from npm also installs `prismjs` and `@types/prismjs`. When you install CodeBlock through the CLI, it installs both dependencies and copies the grammar module declarations with the component source.
 
 ## Usage
 
@@ -78,13 +74,13 @@ console.log(sorted)`
 
 ## Features
 
-- **Syntax Highlighting**: Built-in Prism syntax highlighting engine supporting 20+ languages including JavaScript, TypeScript, Python, Rust, Go, etc. Language grammars are loaded on demand; unused languages have zero footprint.
+- **Syntax Highlighting**: Uses Prism to highlight JavaScript, TypeScript, Python, Rust, Go, and other languages. Grammar modules load on demand.
 - **Filename Contrast**: The header filename uses the full `brutal-fg` semantic foreground color. Custom themes should keep `--brutal-fg` and `--brutal-muted` at WCAG AA contrast.
 - **One-Click Copy**: Seamlessly integrates a `CopyToClipboard` button in the top-right corner, providing tactile physics animation and text feedback on successful copy.
 - **Line Numbers**: Set the `show-line-numbers` prop to `true` to display a line number list on the left side, with a classic solid line separator on the right edge of the gutter.
 - **Collapse/Expand**: Use the `maxLines` prop to limit visible lines in the code area. Excess lines are automatically clipped with "Expand"/"Collapse" buttons, ideal for displaying long code in limited space.
 - **Slot Extension**: Use the default slot to bypass built-in highlighting and render custom HTML content directly (e.g., when using other highlighters like Shiki).
-- **Auto Fallback**: `prismjs` is an optional dependency. When not installed, the component automatically falls back to plain text rendering. Unsupported languages also fall back to plain text.
+- **Plain Text Fallback**: CodeBlock renders plain text when you omit `language`, choose an unsupported language, or a grammar module fails to load.
 
 ## Supported Languages
 
@@ -108,11 +104,7 @@ The `language` prop supports the following languages (including common aliases):
 | YAML | `yaml`, `yml` |
 | Markdown | `markdown`, `md` |
 
-For additional languages, you can import the corresponding Prism grammar file:
-
-```ts
-import 'prismjs/components/prism-dart'
-```
+To highlight additional languages, render your own highlighted content in the default slot.
 
 ## Custom Highlight Colors
 

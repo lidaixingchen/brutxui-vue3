@@ -130,7 +130,7 @@ export const COMPONENTS: Record<string, RegistryComponentMeta> = {
     'code-block': {
         titleZh: '代码块',
         category: 'data-display',
-        dependencies: ['@lucide/vue', 'prismjs'],
+        dependencies: ['@lucide/vue', '@types/prismjs', 'prismjs'],
         description: 'Syntax-highlighted code display with language selector and copy button.',
     },
     'color-mode-switcher': {

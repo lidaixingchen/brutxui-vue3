@@ -11,7 +11,6 @@ export const CONSUMER_UI_PEER_PACKAGES = {
     '@lucide/vue': '1.17.0',
     '@tanstack/vue-virtual': '3.13.30',
     'embla-carousel-vue': '8.6.0',
-    prismjs: '1.30.0',
     'reka-ui': '2.9.9',
     tailwindcss: '4.3.0',
     'v-calendar': '3.1.2',
@@ -23,7 +22,6 @@ export const CONSUMER_OPTIONAL_PEER_PACKAGES = [
     '@lucide/vue',
     '@tanstack/vue-virtual',
     'embla-carousel-vue',
-    'prismjs',
     'v-calendar',
     'vee-validate',
 ] as const

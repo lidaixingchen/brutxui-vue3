@@ -18,11 +18,11 @@ function failOnAttempt(name: string): void {
 
 // rust / sql 两个独立 canonical：现有成功路径测试不触碰它们（go/ts/tsx 等），
 // 各自可独立覆盖「重试→降级」与「失败→恢复」，避免模块级 failedAttempts 状态跨测试串扰。
-vi.mock('prismjs/components/prism-rust', () => {
+vi.mock('prismjs/components/prism-rust.js', () => {
     failOnAttempt('rust')
     return {}
 })
-vi.mock('prismjs/components/prism-sql', () => {
+vi.mock('prismjs/components/prism-sql.js', () => {
     failOnAttempt('sql')
     return {}
 })
