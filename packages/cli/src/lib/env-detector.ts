@@ -246,6 +246,11 @@ export async function findTailwindConfig(cwd: string, fsAdapter: FileSystemAdapt
 }
 
 export async function findCssFile(cwd: string, projectType: ProjectType, fsAdapter: FileSystemAdapter = defaultDiskFs): Promise<string | null> {
+    if (projectType === 'vite-vue' || projectType === 'vite-vue-src') {
+        const { findViteStyleEntry } = await import('./frameworks/vite-style-entry.js');
+        const entry = await findViteStyleEntry(cwd, fsAdapter);
+        if (entry) return entry;
+    }
     const locations = CSS_LOCATIONS[projectType];
     return findFirstExisting(cwd, locations, fsAdapter);
 }

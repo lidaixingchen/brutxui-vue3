@@ -81,6 +81,8 @@ The init command executes the following setup steps automatically:
 6. Creates the `components.json` configuration file and components directory
 7. Detects Monorepo workspaces (pnpm / lerna / turbo) with support for root-level shared dependencies
 
+For Vite projects, `init` looks for global CSS loaded by enabled, all-media stylesheet links in the root `index.html` and by local static module dependencies. If the app loads multiple stylesheets and exactly one loads Tailwind's main or utilities stylesheet directly or through local CSS imports, `init` selects that stylesheet. When it cannot identify a single entry, it checks conventional paths and lets you specify the file in the interactive prompt. An existing `tailwind.css` setting in `components.json` takes precedence.
+
 `init` looks for the package manager starting from each dependency installation directory and walking up. In each directory it checks `packageManager` in `package.json` first, then lockfiles and `pnpm-workspace.yaml`. It recognizes `bun.lock` and `bun.lockb` for Bun and `package-lock.json` and `npm-shrinkwrap.json` for npm. It falls back to npm when it finds no package manager.
 
 #### Options

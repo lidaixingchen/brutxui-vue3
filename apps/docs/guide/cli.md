@@ -80,6 +80,8 @@ init 命令将自动完成以下初始化步骤：
 6. 生成 `components.json` 配置文件并创建组件目录结构
 7. 自动识别 Monorepo 工作区（pnpm / lerna / turbo），支持根目录依赖沉降
 
+在 Vite 项目中，`init` 优先从根目录 `index.html` 中已启用且适用于所有媒体的样式链接，以及本地静态模块依赖中查找全局 CSS。若应用加载多个样式入口，且其中只有一个直接或通过本地 CSS 导入加载 Tailwind 主样式或工具类样式，`init` 使用这个入口。无法确定唯一入口时，仍按常见路径探测，并支持通过交互提示指定文件。已有 `components.json` 中的 `tailwind.css` 优先。
+
 `init` 从依赖安装目录向上查找包管理器。每级目录优先读取 `package.json` 的 `packageManager`，再检查锁文件和 `pnpm-workspace.yaml`。Bun 支持 `bun.lock` 和 `bun.lockb`，npm 支持 `package-lock.json` 和 `npm-shrinkwrap.json`。无可用线索时使用 npm。
 
 #### 选项

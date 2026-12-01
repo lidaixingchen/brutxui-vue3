@@ -41,11 +41,24 @@ export interface CssGraphScanOptions {
 }
 
 const THEME_PATTERN = /@theme\s*\{/;
-const TW_CORE_PATTERN = /@import\s+['"]tailwindcss['"][^;]*;/;
+const TW_CORE_PATTERN = /@import\s+['"]tailwindcss(?:\/(?:index|utilities)(?:\.css)?)?['"][^;]*;/;
+const TW_IMPORT_PATTERN = /@import\s+['"]tailwindcss(?:\/(?:index|theme|preflight|utilities)(?:\.css)?)?['"][^;]*;/g;
+const TW_UTILITIES_PATTERN = /@tailwind\s+utilities\s*;/;
 const EXTERNAL_URL_PATTERN = /^(?:[a-z][a-z\d+.-]*:|\/\/)/i;
 
 export function stripCssComments(css: string): string {
     return css.replace(/\/\*[\s\S]*?\*\//g, match => match.replace(/[^\r\n]/g, ' '));
+}
+
+async function hasInstalledPackage(specifier: string, directory: string, fs: FileSystemAdapter): Promise<boolean> {
+    const packageName = specifier.split('/')[0];
+    let current = directory;
+    while (true) {
+        if (await fs.pathExists(path.join(current, 'node_modules', packageName, 'package.json'))) return true;
+        const parent = path.dirname(current);
+        if (parent === current) return false;
+        current = parent;
+    }
 }
 
 export async function scanCssGraph(
@@ -114,7 +127,7 @@ export async function scanCssGraph(
 
         const hasTokens = hasBrutxCssBlock(content);
         const sanitizedContent = stripCssComments(content);
-        const hasTailwindCore = TW_CORE_PATTERN.test(sanitizedContent);
+        const hasTailwindCore = TW_CORE_PATTERN.test(sanitizedContent) || TW_UTILITIES_PATTERN.test(sanitizedContent);
         const hasThemeBlock = THEME_PATTERN.test(sanitizedContent);
 
         if (hasTokens) {
@@ -135,7 +148,15 @@ export async function scanCssGraph(
                 specifier.startsWith('~/') ||
                 (resolveAlias !== undefined && getTsConfigPathCandidates(specifier, cwd, aliasConfig ?? null).length > 0)
             );
-            const isExternal = isRemote || (!isRelativeOrAbsolute && !isAlias);
+            const directory = path.dirname(normalizedPath);
+            const fromRoot = specifier.startsWith('/') && path.resolve(cwd, `.${specifier}`);
+            const localPath = fromRoot && !isRemote && await fs.pathExists(fromRoot)
+                ? fromRoot : path.resolve(directory, specifier);
+            // Tailwind 优先解析裸路径对应的包，包不存在时再尝试同目录样式。
+            const isBareLocalCss = !isRemote && !isRelativeOrAbsolute && !isAlias && !specifier.startsWith('@') &&
+                specifier.endsWith('.css') && (await fs.stat(localPath).catch(() => undefined))?.isFile() &&
+                !await hasInstalledPackage(specifier, directory, fs);
+            const isExternal = isRemote || (!isRelativeOrAbsolute && !isAlias && !isBareLocalCss);
             const line = content.slice(0, match.index).split('\n').length;
 
             let resolvedPath: string | null = null;
@@ -147,7 +168,7 @@ export async function scanCssGraph(
                         resolvedPath = null;
                     }
                 } else {
-                    resolvedPath = path.resolve(path.dirname(normalizedPath), specifier);
+                    resolvedPath = localPath;
                 }
             }
 
@@ -232,7 +253,7 @@ export function injectImportStatement(mainContent: string, importSpecifier: stri
 
     const statement = `@import "${importSpecifier}";`;
 
-    const twMatch = TW_CORE_PATTERN.exec(sanitizedContent);
+    const twMatch = [...sanitizedContent.matchAll(TW_IMPORT_PATTERN)].at(-1);
     if (twMatch) {
         const insertIndex = twMatch.index + twMatch[0].length;
         const prefix = mainContent.slice(0, insertIndex);
