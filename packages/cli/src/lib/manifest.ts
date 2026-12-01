@@ -35,6 +35,7 @@ export interface InstalledManifestEntryInput {
     version?: string;
     baselines?: Record<string, string>;
     pendingFiles?: string[];
+    mergeConflicts?: InstalledComponentManifest['mergeConflicts'];
     pendingNpmDependencies?: string[];
     baselineSources?: Record<string, BaselineRegistrySelection>;
     baselineProjections?: InstalledComponentManifest['baselineProjections'];
@@ -45,14 +46,15 @@ export type RegistrySelectionUpdate = InstalledRegistrySelection & Pick<Installe
 export type PendingNpmInstallState = Pick<InstalledComponentManifest, 'pendingNpmDependencies' | 'pendingNpmDependencyTargets'>;
 
 export type InstalledComponentIdentity = Pick<
-    InstalledComponentManifest, 'installedAt' | 'version' | 'registrySource' | 'registryBaseSource' | 'npmDependencyTargets'
+    InstalledComponentManifest, 'installedAt' | 'version' | 'registrySource' | 'registryBaseSource' | 'mergeConflicts' | 'npmDependencyTargets'
 > & PendingNpmInstallState;
 
 export function getInstalledComponentIdentity(entry?: InstalledComponentManifest): InstalledComponentIdentity | null {
     if (!entry) return null;
-    const { installedAt, version, registrySource, registryBaseSource, npmDependencyTargets, pendingNpmDependencies, pendingNpmDependencyTargets } = entry;
+    const { installedAt, version, registrySource, registryBaseSource, mergeConflicts, npmDependencyTargets, pendingNpmDependencies, pendingNpmDependencyTargets } = entry;
     return {
         installedAt, version, registrySource, registryBaseSource,
+        ...(mergeConflicts ? { mergeConflicts } : {}),
         ...(npmDependencyTargets ? { npmDependencyTargets } : {}),
         ...(pendingNpmDependencies ? { pendingNpmDependencies } : {}),
         ...(pendingNpmDependencyTargets ? { pendingNpmDependencyTargets } : {}),
@@ -70,6 +72,7 @@ export function assertInstalledComponentIdentity(
             && current.version === expected.version
             && current.registrySource === expected.registrySource
             && current.registryBaseSource === expected.registryBaseSource
+            && isDeepStrictEqual(current.mergeConflicts, expected.mergeConflicts)
             && isDeepStrictEqual(current.npmDependencyTargets, expected.npmDependencyTargets)
             && isDeepStrictEqual(current.pendingNpmDependencies, expected.pendingNpmDependencies)
             && isDeepStrictEqual(current.pendingNpmDependencyTargets, expected.pendingNpmDependencyTargets)
@@ -174,6 +177,13 @@ function validateManifestEntry(value: unknown, componentName: string): Installed
 
     const pendingFiles = value.pendingFiles;
     if (pendingFiles !== undefined) assertStringArray(pendingFiles, `${componentName}.pendingFiles`);
+    const mergeConflicts = value.mergeConflicts;
+    if (mergeConflicts !== undefined && (!isRecord(mergeConflicts) || Object.values(mergeConflicts).some(conflict =>
+        !isRecord(conflict) || (conflict.kind !== 'markers' && conflict.kind !== 'deleted')
+            || (conflict.upstream !== undefined && typeof conflict.upstream !== 'string'),
+    ))) {
+        throw new Error(`Invalid manifest entry for "${componentName}": "mergeConflicts" must record a conflict kind for each path.`);
+    }
     const npmDependencyTargets = value.npmDependencyTargets;
     if (npmDependencyTargets !== undefined && (!Array.isArray(npmDependencyTargets) || !npmDependencyTargets.length
         || npmDependencyTargets.some(target => !isRecord(target) || typeof target.path !== 'string' || !target.path
@@ -225,6 +235,7 @@ function validateManifestEntry(value: unknown, componentName: string): Installed
         replacement,
         baselines: baselines as Record<string, string> | undefined,
         ...(pendingFiles?.length ? { pendingFiles } : {}),
+        ...(mergeConflicts ? { mergeConflicts: mergeConflicts as InstalledComponentManifest['mergeConflicts'] } : {}),
         ...(npmDependencyTargets ? { npmDependencyTargets: npmDependencyTargets as InstalledComponentManifest['npmDependencyTargets'] } : {}),
         ...(pendingNpmDependencies?.length ? { pendingNpmDependencies } : {}),
         ...(pendingNpmDependencyTargets ? { pendingNpmDependencyTargets: pendingNpmDependencyTargets as Record<string, string[]> } : {}),
@@ -411,6 +422,7 @@ async function applyInstalledComponents(
             files: entry.files.map(file => toPortableRelativePath(cwd, file)),
             baselines: entry.baselines,
             pendingFiles: entry.pendingFiles,
+            mergeConflicts: entry.mergeConflicts,
             npmDependencyTargets: manifest.components[entry.item.name]?.npmDependencyTargets,
             pendingNpmDependencies: entry.pendingNpmDependencies?.length ? entry.pendingNpmDependencies : undefined,
             baselineSources: entry.baselineSources,

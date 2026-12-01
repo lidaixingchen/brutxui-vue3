@@ -11,7 +11,7 @@ import {
 } from '../manifest.js';
 import { projectRegistryFiles, resolveInstalledFile } from '../component-files.js';
 import { REGISTRY_PATH_PREFIXES } from '../constants.js';
-import { registryImportAlias } from '../project-imports.js';
+import { registryImportAlias, registryImportProjectionKey } from '../project-imports.js';
 import { logger } from '../logger.js';
 
 export interface ComponentBaselineResult {
@@ -113,8 +113,11 @@ function replayInstalledImports(
     file: RegistryItem['files'][number],
     imports: Readonly<Record<string, string>> | undefined,
 ): string {
-    return SfcAstEngine.transformImports(file.content, ({ specifier }) => {
+    return SfcAstEngine.transformImports(file.content, reference => {
+        const { specifier } = reference;
         if (!registryImportAlias(specifier)) return specifier;
+        const key = registryImportProjectionKey(reference);
+        if (imports && Object.hasOwn(imports, key)) return imports[key];
         if (imports && Object.hasOwn(imports, specifier)) return imports[specifier];
         throw new Error(`No installed import recorded for "${specifier}" in ${relativePath}.`);
     }, file.path);

@@ -1,4 +1,5 @@
 import type { BaselineRecovery, InstalledComponentIdentity } from '../manifest.js';
+import type { PendingMergeConflict } from '../types.js';
 
 /**
  * 单文件合并处理状态
@@ -35,6 +36,7 @@ export interface SingleFileMergeResult {
     hasConflicts: boolean;
     conflictCount: number;
     detectedEol: '\n' | '\r\n';
+    pendingConflict?: PendingMergeConflict;
 }
 
 export interface ComponentMergePlan {

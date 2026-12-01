@@ -1,10 +1,7 @@
 import * as Diff from 'diff';
 import type { ConflictStrategy, SingleFileMergeResult, ThreeWayMergeOptions } from './types.js';
 import { detectEol, normalizeEol, normalizeLineForFuzzyDiff, restoreEol } from './whitespace-normalizer.js';
-
-const LOCAL_MARKER_START = '<<<<<<< LOCAL';
-const CONFLICT_DIVIDER = '=======';
-const REMOTE_MARKER_END = '>>>>>>> REMOTE';
+import { CONFLICT_DIVIDER, LOCAL_MARKER_START, REMOTE_MARKER_END } from './conflict-markers.js';
 
 export function areLineArraysFuzzyEqual(a: string[], b: string[]): boolean {
     if (a.length !== b.length) return false;

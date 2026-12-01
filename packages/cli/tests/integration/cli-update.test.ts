@@ -307,6 +307,295 @@ fs.writeFileSync(packagePath, JSON.stringify(pkg));
         expect(await cli('update', 'card', '--yes')).toContain('All components are up-to-date.');
     });
 
+    it('keeps conflict markers across retries while applying independent upstream changes', async () => {
+        const name = 'card';
+        const source = (heading: string, detail = 'initial') => file(name, 'card.ts', [
+            `export const heading = ${JSON.stringify(heading)};`,
+            'export const firstSeparator = true;',
+            `export const detail = ${JSON.stringify(detail)};`,
+            'export const secondSeparator = true;',
+            '',
+        ].join('\n'));
+        const helper = (value: string) => file(name, 'helper.ts', `export const helper = ${JSON.stringify(value)};\n`);
+        const cardPath = installedFile(name, 'card.ts');
+        const helperPath = installedFile(name, 'helper.ts');
+        const args = ['update', name, '--yes', '--ci'];
+        const conflict = async (...flags: string[]) => {
+            const result = await runCli(project, [...args, ...flags]);
+            expect(result.code).toBe(1);
+            expect(result.stderr).toContain('Unresolved merge conflicts detected');
+            expect(result.stderr).toContain(cardPath);
+        };
+
+        await writeItem(name, [source('original'), helper('initial')]);
+        await cli('add', name, '--yes');
+        const local = source('local').content;
+        await fs.writeFile(cardPath, local);
+        await writeItem(name, [source('upstream'), helper('initial')]);
+
+        const initialManifest = await fs.readFile(manifestPath, 'utf-8');
+        await conflict('--dry-run');
+        expect(await fs.readFile(manifestPath, 'utf-8')).toBe(initialManifest);
+        expect(await fs.readFile(cardPath, 'utf-8')).toBe(local);
+        await conflict();
+        const manifestWithConflict = await fs.readFile(manifestPath, 'utf-8');
+        const markers = await fs.readFile(cardPath, 'utf-8');
+        expect(markers).toContain('<<<<<<< LOCAL');
+        await conflict();
+        expect(await fs.readFile(manifestPath, 'utf-8')).toBe(manifestWithConflict);
+        expect(await fs.readFile(cardPath, 'utf-8')).toBe(markers);
+
+        const separateLocalEdit = 'export const localNote = true;\n';
+        await fs.appendFile(cardPath, separateLocalEdit);
+        const latest = source('new upstream', 'new detail');
+        await writeItem(name, [latest, helper('latest')]);
+        await conflict();
+        expect(await fs.readFile(cardPath, 'utf-8')).toBe(markers + separateLocalEdit);
+        expect(await fs.readFile(helperPath, 'utf-8')).toBe(helper('latest').content);
+
+        const beforeResolution = await fs.readFile(manifestPath, 'utf-8');
+        await cli(...args, '--theirs', '--dry-run');
+        expect(await fs.readFile(manifestPath, 'utf-8')).toBe(beforeResolution);
+        expect(await fs.readFile(cardPath, 'utf-8')).toBe(markers + separateLocalEdit);
+        await cli(...args, '--theirs');
+        expect(await fs.readFile(cardPath, 'utf-8')).toBe(latest.content + separateLocalEdit);
+        expect((await readManifest()).components[name].pendingFiles).toBeUndefined();
+        expect(await cli(...args)).toContain('All components are up-to-date.');
+    });
+
+    it.each(['--ours', '--theirs'])('resolves an upstream edit of a locally deleted file with %s', async strategy => {
+        const name = 'card';
+        const base = vue(name, 'Card.vue', 'original');
+        await writeItem(name, [base]);
+        await cli('add', name, '--yes');
+        const cardPath = installedFile(name, 'Card.vue');
+        await fs.remove(cardPath);
+        const latest = vue(name, 'Card.vue', 'latest');
+        await writeItem(name, [latest]);
+
+        const args = ['update', name, '--yes', '--ci'];
+        const originalManifest = await fs.readFile(manifestPath, 'utf-8');
+        const preview = await runCli(project, [...args, '--dry-run']);
+        expect(preview.code).toBe(1);
+        expect(preview.stderr).toContain(cardPath);
+        expect(await fs.readFile(manifestPath, 'utf-8')).toBe(originalManifest);
+        const first = await runCli(project, args);
+        expect(first.code).toBe(1);
+        const pending = (await readManifest()).components[name];
+        const relPath = 'src/components/ui/card/Card.vue';
+        expect(pending.pendingFiles).toEqual([relPath]);
+        expect(await fs.readFile(path.join(project.root, pending.baselines![relPath]), 'utf-8')).toBe(base.content);
+        expect(await fs.pathExists(cardPath)).toBe(false);
+        expect((await runCli(project, args)).code).toBe(1);
+
+        await cli(...args, strategy);
+        expect(await fs.pathExists(cardPath)).toBe(strategy === '--theirs');
+        if (strategy === '--theirs') expect(await fs.readFile(cardPath, 'utf-8')).toBe(latest.content);
+        expect((await readManifest()).components[name].pendingFiles).toBeUndefined();
+        expect(await cli(...args)).toContain('All components are up-to-date.');
+    });
+
+    it('recognizes conflict markers from an older update and leaves ordinary marker text intact', async () => {
+        const name = 'card';
+        const upstream = file(name, 'card.ts', 'export const heading = "upstream";\n');
+        const literal = "export const markerText = `\n<<<<<<< LOCAL\nexample\n=======\ndocumentation\n>>>>>>> REMOTE\n`;\n";
+        const reference = file(name, 'reference.ts', upstream.content);
+        await writeItem(name, [upstream, reference]);
+        await cli('add', name, '--yes');
+        const cardPath = installedFile(name, 'card.ts');
+        const local = 'export const heading = "local";\n';
+        const legacy = `<<<<<<< LOCAL\n${local}=======\nexport const heading = "edited upstream side";\n>>>>>>> REMOTE\n`;
+        const referencePath = installedFile(name, 'reference.ts');
+        const localReference = reference.content + literal.replace('documentation\n', upstream.content);
+        await fs.writeFile(cardPath, legacy);
+        await fs.writeFile(referencePath, localReference);
+        const args = ['update', name, '--yes', '--ci'];
+        const dryRun = await runCli(project, [...args, '--dry-run']);
+        expect(dryRun.code).toBe(1);
+        expect(dryRun.stderr).toContain(cardPath);
+        expect(dryRun.stderr).not.toContain('reference.ts');
+        await cli(...args, '--ours');
+        expect(await fs.readFile(cardPath, 'utf-8')).toBe(local);
+        await cli(...args, '--theirs');
+        expect(await fs.readFile(referencePath, 'utf-8')).toBe(localReference);
+    });
+
+    it.each([
+        { extension: 'css', format: (value: string) => `.card {\n  color: ${value};\n}\n`, comment: ['/*', '*/'] },
+        { extension: 'html', format: (value: string) => `<section>\n  <span>${value}</span>\n</section>\n`, comment: ['<!--', '-->'] },
+        { extension: 'json', format: (value: string) => `{\n  "tone": "${value}"\n}\n` },
+        { extension: 'jsonc', format: (value: string) => `{\n  "tone": "${value}"\n}\n`, comment: ['/*', '*/'] },
+    ])('recognizes edited legacy $extension markers and preserves examples', async ({ extension, format, comment }) => {
+        if (extension === 'html') vi.stubEnv('NODE_ENV', 'production');
+        const name = 'card';
+        const fileName = `card.${extension}`;
+        const referenceName = `reference.${extension}`;
+        const local = format('red');
+        const upstream = format('blue');
+        const [before, localLine, after] = local.trimEnd().split('\n');
+        const upstreamLine = upstream.split('\n')[1];
+        const block = (remoteLine: string, firstLine = localLine) => `<<<<<<< LOCAL\n${firstLine}\n=======\n${remoteLine}\n>>>>>>> REMOTE\n`;
+        const markers = `${before}\n${block(format('green').split('\n')[1])}${after}\n`;
+        const upstreamExample = `${before}\n${block(upstreamLine)}${after}\n`;
+        const quotedExample = block(upstreamLine, format('purple').split('\n')[1]);
+        await writeItem(name, [file(name, fileName, upstream), file(name, referenceName, upstreamExample)]);
+        await cli('add', name, '--yes');
+        const target = installedFile(name, fileName);
+        const reference = installedFile(name, referenceName);
+        const example = comment ? `${upstreamExample}\n${comment[0]}\n${quotedExample}${comment[1]}\n` : upstreamExample;
+        if (extension === 'html') {
+            await fs.writeFile(reference, `${example}<script>const example = \`\n${quotedExample}\`;</script>\n`);
+        } else {
+            await fs.writeFile(reference, example);
+        }
+        const originalReference = await fs.readFile(reference, 'utf-8');
+        await fs.writeFile(target, markers);
+
+        const args = ['update', name, '--yes', '--ci'];
+        const previousManifest = await fs.readFile(manifestPath, 'utf-8');
+        const preview = await runCli(project, [...args, '--dry-run']);
+        expect(preview.code).toBe(1);
+        expect(preview.stderr).toContain(fileName);
+        expect(preview.stderr).not.toContain(referenceName);
+        expect(await fs.readFile(manifestPath, 'utf-8')).toBe(previousManifest);
+        expect(await fs.readFile(target, 'utf-8')).toBe(markers);
+        expect((await runCli(project, args)).code).toBe(1);
+        expect((await readManifest()).components[name].pendingFiles).toEqual([`src/components/ui/${name}/${fileName}`]);
+        expect(await fs.readFile(target, 'utf-8')).toBe(markers);
+
+        await cli(...args, '--ours');
+        expect(await fs.readFile(target, 'utf-8')).toBe(local);
+        await fs.writeFile(target, `${before}\n${block(upstreamLine)}${after}\n`);
+        await cli(...args, '--theirs');
+        expect(await fs.readFile(target, 'utf-8')).toBe(upstream);
+        expect(await fs.readFile(reference, 'utf-8')).toBe(originalReference);
+    });
+
+    it.each([
+        { fileName: 'Card.vue', format: (value: string) => `<template><div>${value}</div></template>\n` },
+        { fileName: 'card.css', format: (value: string) => `.card { color: ${value}; }\n` },
+    ])('reports legacy $fileName markers when the installed baseline cannot be recovered', async ({ fileName, format }) => {
+        const name = 'card';
+        const upstream = file(name, fileName, format('inherit'));
+        await writeItem(name, [upstream]);
+        await cli('add', name, '--yes');
+        const cardPath = installedFile(name, fileName);
+        const legacy = `<<<<<<< LOCAL\n${format('revert')}=======\n${upstream.content}>>>>>>> REMOTE\n`;
+        await fs.writeFile(cardPath, legacy);
+        const entry = (await readManifest()).components[name];
+        await fs.remove(path.join(project.root, entry.baselines![`src/components/ui/${name}/${fileName}`]));
+        await writeItem(name, [file(name, fileName, format('initial'))]);
+
+        const args = ['update', name, '--yes', '--ci'];
+        for (const flags of [['--dry-run'], [], ['--theirs']]) {
+            const result = await runCli(project, [...args, ...flags]);
+            expect(result.code).toBe(1);
+            expect(result.stderr).toContain('Unresolved merge conflicts detected');
+            expect(await fs.readFile(cardPath, 'utf-8')).toBe(legacy);
+        }
+    });
+
+    it.each([false, true])('merges a manually restored deletion against the applied baseline (newer: %s)', async newer => {
+        const name = 'card';
+        const source = (heading: string, detail: string) => file(name, 'card.ts', [
+            `export const heading = ${JSON.stringify(heading)};`,
+            'export const separator = true;',
+            `export const detail = ${JSON.stringify(detail)};`,
+            '',
+        ].join('\n'));
+        await writeItem(name, [source('original', 'original')]);
+        await cli('add', name, '--yes');
+        const cardPath = installedFile(name, 'card.ts');
+        await fs.remove(cardPath);
+        await writeItem(name, [source('first upstream', 'original')]);
+        const args = ['update', name, '--yes', '--ci'];
+        expect((await runCli(project, args)).code).toBe(1);
+        await fs.writeFile(cardPath, source('original', 'local edit').content);
+        const latest = newer ? 'second upstream' : 'first upstream';
+        if (newer) await writeItem(name, [source(latest, 'original')]);
+        await cli(...args, '--dry-run');
+        expect(await fs.readFile(cardPath, 'utf-8')).toBe(source('original', 'local edit').content);
+        await cli(...args);
+        expect(await fs.readFile(cardPath, 'utf-8')).toBe(source(latest, 'local edit').content);
+        expect((await readManifest()).components[name].mergeConflicts).toBeUndefined();
+    });
+
+    it('plans and applies npm-only changes during an unresolved merge', async () => {
+        const name = 'card';
+        const dependency = 'example-package';
+        await fs.outputFile(path.join(project.root, 'pnpm-lock.yaml'), '');
+        const installer = `require('node:fs').writeFileSync(${JSON.stringify(project.installLog)}, JSON.stringify(process.argv.slice(2)));`;
+        const shim = path.join(project.fakeBin, 'install.cjs');
+        await fs.outputFile(shim, installer);
+        await fs.outputFile(path.join(project.fakeBin, 'pnpm'), `#!${process.execPath}\nrequire(${JSON.stringify(shim)});\n`, { mode: 0o755 });
+        await fs.outputFile(path.join(project.fakeBin, 'pnpm.cmd'), `@echo off\r\n"${process.execPath}" "${shim}" %*\r\n`);
+        await fs.outputFile(path.join(project.fakeBin, 'pnpm.ps1'), `& "${process.execPath}" "${shim}" $args\r\n`);
+        const cardPath = installedFile(name, 'Card.vue');
+        await writeItem(name, [vue(name, 'Card.vue', 'original')]);
+        await cli('add', name, '--yes');
+        await fs.writeFile(cardPath, vue(name, 'Card.vue', 'local').content);
+        const upstream = vue(name, 'Card.vue', 'upstream');
+        await writeItem(name, [upstream]);
+        const args = ['update', name, '--yes', '--ci'];
+        expect((await runCli(project, args)).code).toBe(1);
+        const markers = await fs.readFile(cardPath, 'utf-8');
+        await writeItem(name, [upstream], [], { dependencies: [dependency] });
+
+        const preview = await runCli(project, [...args, '--dry-run']);
+        expect(preview.code).toBe(1);
+        expect(preview.stdout).toContain(`Would install npm dependencies: ${dependency}`);
+        expect(await fs.pathExists(project.installLog)).toBe(false);
+        expect((await runCli(project, args)).code).toBe(1);
+        expect(await fs.readJson(project.installLog)).toEqual(['add', dependency]);
+        expect((await readManifest()).components[name].dependencies).toEqual([dependency]);
+        expect(await fs.readFile(cardPath, 'utf-8')).toBe(markers);
+    });
+
+    it('applies safe changes to an installed registry dependency with a pending deletion', async () => {
+        const card = vue('card', 'Card.vue', 'original');
+        const helper = (number: number) => file('card', 'helper.ts', `export const helper = ${number};\n`);
+        await writeItem('card', [card, helper(1)]);
+        await writeItem('panel', [vue('panel', 'Panel.vue', 'panel')], ['card']);
+        await cli('add', 'panel', '--yes');
+        const cardPath = installedFile('card', 'Card.vue');
+        const helperPath = installedFile('card', 'helper.ts');
+        await fs.remove(cardPath);
+        await writeItem('card', [vue('card', 'Card.vue', 'upstream'), helper(2)]);
+        const args = ['update', 'panel', 'card', '--yes', '--ci'];
+        const preview = await runCli(project, [...args, '--dry-run']);
+        expect(preview.stderr).toContain('Unresolved merge conflicts detected');
+        expect(preview.code).toBe(1);
+        expect(await fs.readFile(helperPath, 'utf-8')).toBe(helper(1).content);
+        const result = await runCli(project, args);
+        expect(result.stderr).toContain('Unresolved merge conflicts detected');
+        expect(result.code).toBe(1);
+        expect(await fs.readFile(helperPath, 'utf-8')).toBe(helper(2).content);
+        expect(await fs.pathExists(cardPath)).toBe(false);
+    });
+
+    it('accepts a manual resolution and merges upstream changes made after the conflict', async () => {
+        const name = 'card';
+        const source = (selected: string, detail: string) => file(name, 'card.ts', [
+            `export const selected = ${JSON.stringify(selected)};`,
+            'export const separator = true;',
+            `export const detail = ${JSON.stringify(detail)};`,
+            '',
+        ].join('\n'));
+        const cardPath = installedFile(name, 'card.ts');
+        const args = ['update', name, '--yes', '--ci'];
+        await writeItem(name, [source('original', 'original')]);
+        await cli('add', name, '--yes');
+        await fs.writeFile(cardPath, source('local', 'original').content);
+        await writeItem(name, [source('upstream', 'original')]);
+        expect((await runCli(project, args)).code).toBe(1);
+
+        await fs.writeFile(cardPath, source('hand-edited', 'original').content);
+        await writeItem(name, [source('upstream', 'new')]);
+        await cli(...args);
+        expect(await fs.readFile(cardPath, 'utf-8')).toBe(source('hand-edited', 'new').content);
+        expect((await readManifest()).components[name].mergeConflicts).toBeUndefined();
+    });
+
     it.each([{ flags: [] }, { flags: ['--force'] }])('retires only unused registered files with options $flags', async ({ flags }) => {
         const card = vue('card', 'Card.vue', 'card');
         const unused = file('card', 'unused.ts', 'export const unused = true;\n');

@@ -1473,7 +1473,7 @@ describe('ComponentMutationEngine (VFS Zero-IO)', () => {
         expect(plan.files[0].action).toBe('merge');
 
         const result = await engine.execute(plan, { skipDependencies: true });
-        expect(result.succeeded).toEqual(['button']);
+        expect(result.partial).toEqual([{ component: 'button', pendingFiles: ['src/components/ui/button/Button.vue'] }]);
         expect(result.manifestUpdated).toBe(true);
 
         expect(result.conflicts).toHaveLength(1);
@@ -1632,9 +1632,12 @@ describe('ComponentMutationEngine (VFS Zero-IO)', () => {
 
         const update = await engine.planUpdate({ components: ['card'], conflictStrategy: 'markers' });
         expect(update.files.find(file => file.filePath === cardFile)?.action).toBe('skip');
+        const preview = await engine.execute(update, { dryRun: true, skipDependencies: true });
         const result = await engine.execute(update, { skipDependencies: true });
 
-        expect(result.succeeded).toEqual(['card']);
+        expect(result.partial).toEqual([{ component: 'card', pendingFiles: ['src/components/ui/card/Card.vue'] }]);
+        expect(result.conflicts).toEqual([{ component: 'card', conflictFiles: [cardFile] }]);
+        expect(preview.conflicts).toEqual(result.conflicts);
         expect(result.manifestUpdated).toBe(true);
         expect(await fs.pathExists(cardFile)).toBe(false);
         expect(await fs.readFile(optionsFile, 'utf-8')).toBe('export const options = "remote-v2";\n');
@@ -1645,6 +1648,11 @@ describe('ComponentMutationEngine (VFS Zero-IO)', () => {
             'src/components/ui/card/card-options.ts',
         ]);
         expect(manifest.components.card.installedContentHash).toBeUndefined();
+        const cardPath = context.toRelativePosixPath(cardFile);
+        const optionsPath = context.toRelativePosixPath(optionsFile);
+        const baselines = manifest.components.card.baselines;
+        expect(await fs.readFile(path.join(projectCwd, baselines[cardPath]), 'utf-8')).toBe('export const card = "base";\n');
+        expect(await fs.readFile(path.join(projectCwd, baselines[optionsPath]), 'utf-8')).toBe('export const options = "remote-v2";\n');
     });
 
     it('planUpdate should reuse supplied registry snapshots and their resolved sources', async () => {

@@ -17,6 +17,7 @@ import type { ComponentMergePlan, MergeExecutionOptions } from './types.js';
 import { normalizeEol } from './whitespace-normalizer.js';
 import { withRegistryOperationCache, withRegistryPlanningCache } from '../storage/cache-storage.js';
 import { assertMergeFilesUnchanged } from './file-observations.js';
+import { inspectConflictMarkers, LOCAL_MARKER_START } from './conflict-markers.js';
 
 export interface ExecuteComponentMergeOptions extends MergeExecutionOptions {
     transaction?: FileTransaction;
@@ -75,13 +76,25 @@ export class MergeExecutor {
         const projectedFiles = await projectRegistryFiles(context, remoteItem.files ?? []);
         const remoteContents = new Map(projectedFiles.map(file => [file.relativePath, file.content]));
         const installedEntry = installedManifest?.components[componentName];
+        const pendingConflicts = new Map(Object.entries(installedEntry?.mergeConflicts ?? {}).map(([file, conflict]) =>
+            [this.installedPath(context, file), conflict],
+        ));
         const pendingPaths = new Set(installedEntry?.pendingFiles?.map(file => this.installedPath(context, file)));
         const installedAt = Date.parse(installedEntry?.installedAt ?? '');
         const ownersByPath = new Map<string, string[]>();
         const appliedOwnersByPath = new Map<string, AppliedBaselineOwner[]>();
         const sharedOwners = new Set<string>();
+        const installedIdentities = new Map([
+            [componentName, getInstalledComponentIdentity(installedEntry)],
+        ]);
         for (const [owner, entry] of Object.entries(installedManifest?.components ?? {})) {
             if (owner === componentName) continue;
+            for (const [file, conflict] of Object.entries(entry.mergeConflicts ?? {})) {
+                const relativePath = this.installedPath(context, file);
+                if (!remoteContents.has(relativePath) || pendingConflicts.has(relativePath)) continue;
+                pendingConflicts.set(relativePath, conflict);
+                installedIdentities.set(owner, getInstalledComponentIdentity(entry));
+            }
             // 只有晚于本次部分安装且已应用该文件的归属，才能证明磁盘内容来自另一个安装。
             const installedLater = pendingPaths.size > 0 && Date.parse(entry.installedAt) > installedAt;
             const ownerPending = new Set(installedLater ? entry.pendingFiles?.map(file => this.installedPath(context, file)) : undefined);
@@ -107,9 +120,6 @@ export class MergeExecutor {
             [owner, await this.baselineProvider.getComponentBaseline(context, owner, baselineOptions)] as const
         )));
         const sharedBaselines = new Map<string, string>();
-        const installedIdentities = new Map([
-            [componentName, getInstalledComponentIdentity(installedEntry)],
-        ]);
         for (const [relativePath, owners] of ownersByPath) {
             const remoteContent = normalizeEol(remoteContents.get(relativePath)!);
             const baselines = owners.map(owner => ownerBaselines.get(owner)?.files.get(relativePath));
@@ -129,6 +139,7 @@ export class MergeExecutor {
             retainedPaths: ownedFiles,
             sharedBaselines,
             projectedFiles,
+            pendingConflicts,
             getAppliedSharedBaseline: appliedOwnersByPath.size === 0 ? undefined : async (relativePath, normalizedLocalContent) => {
                 for (const { entry, readBaseline } of appliedOwnersByPath.get(relativePath) ?? []) {
                     const content = await readBaseline(relativePath);
@@ -145,6 +156,19 @@ export class MergeExecutor {
         return context.toRelativePosixPath(resolveInstalledFile(context, file));
     }
 
+    async hasLegacyConflicts(context: ProjectContext, entry: InstalledComponentManifest): Promise<boolean> {
+        const { projectPaths, read } = this.baselineProvider.localBaselines(context, entry);
+        for (const file of projectPaths) {
+            const absolutePath = resolveInstalledFile(context, file);
+            if (!await context.isSafePath(absolutePath) || !await context.fs.pathExists(absolutePath)) continue;
+            const local = await context.fs.readFile(absolutePath, 'utf-8');
+            if (!local.includes(LOCAL_MARKER_START)) continue;
+            const upstream = await read(file);
+            if (inspectConflictMarkers(local, file, upstream, true).count > 0) return true;
+        }
+        return false;
+    }
+
     async planAndExecute(
         context: ProjectContext,
         componentName: string,
@@ -156,8 +180,8 @@ export class MergeExecutor {
         );
 
         const isCi = options.isCi ?? (process.env.CI === 'true' || !process.stdout.isTTY);
-        if (isCi && plan.hasConflicts && options.conflictStrategy !== 'ours' && options.conflictStrategy !== 'theirs') {
-            const conflictedFiles = plan.files.filter(f => f.status === 'conflict' || f.status === 'restore-prompt');
+        if (isCi && plan.hasConflicts) {
+            const conflictedFiles = plan.files.filter(f => f.hasConflicts);
             throw new CliError(
                 `[CI Blocked] Unresolved merge conflicts detected in component "${componentName}":\n` +
                 conflictedFiles.map(f => `  - ${f.filePath}`).join('\n') +

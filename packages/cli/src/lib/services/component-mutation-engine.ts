@@ -1,6 +1,7 @@
 import path from 'path';
+import { isDeepStrictEqual } from 'node:util';
 import type { ProjectContext } from '../project-context.js';
-import type { BaselineRegistrySelection, BrutxManifest, InstalledComponentManifest, RegistryItem, RegistryItemSnapshot } from '../types.js';
+import type { BaselineRegistrySelection, BrutxManifest, InstalledComponentManifest, PendingMergeConflict, RegistryItem, RegistryItemSnapshot } from '../types.js';
 import { DEFAULT_REGISTRY_URL } from '../constants.js';
 import { ensureUtilsFile } from './add-service.js';
 import { mergeSnippetsFile, hasVscodeDir } from '../vscode-snippets.js';
@@ -48,6 +49,7 @@ export interface MutationPlanFile {
     hasConflicts?: boolean;
     conflictMarkers?: boolean;
     retainBaseline?: boolean;
+    pendingConflict?: PendingMergeConflict;
 }
 
 export interface ComponentMutationPlan {
@@ -211,12 +213,25 @@ function resolveFileOwnership(
             retainedPaths.add(relativePath);
         }
     }
+    for (const file of itemFiles) {
+        if (!file.pendingConflict) continue;
+        const relativePath = context.toRelativePosixPath(file.filePath);
+        pendingFiles.add(relativePath);
+        if (ownedPaths.has(relativePath)) retainedPaths.add(relativePath);
+    }
     return { ownedPaths, acceptedPaths, retainedPaths, pendingFiles, preservedLocalEdits };
 }
 
-function requiredComponentNames(items: readonly RegistryItem[]): Set<string> {
-    return new Set(items.flatMap(item =>
-        item.registryDependencies.map(specifier => parseComponentSpecifier(specifier).name)));
+function requiredComponentNames(items: readonly RegistryItem[], installed?: BrutxManifest | null): Set<string> {
+    const required = new Set<string>();
+    for (const item of items) {
+        const previousDependencies = installed?.components[item.name]?.registryDependencies;
+        for (const specifier of item.registryDependencies) {
+            const { name } = parseComponentSpecifier(specifier);
+            if (!installed?.components[name]?.files.length || !previousDependencies?.includes(specifier)) required.add(name);
+        }
+    }
+    return required;
 }
 
 function registrySelectionFor(plan: ComponentMutationPlan, item: RegistryItem) {
@@ -301,9 +316,10 @@ export class ComponentMutationEngine {
                         action,
                         sourceContent: sources.get(absPath) ?? '',
                         mergedContent: fileResult.content,
-                        hasConflicts: fileResult.status === 'conflict' || fileResult.status === 'restore-prompt',
+                        hasConflicts: fileResult.hasConflicts,
                         conflictMarkers: fileResult.status === 'conflict',
-                        retainBaseline: action === 'skip' && (fileResult.status === 'fallback-diff' || fileResult.status === 'restore-prompt'),
+                        retainBaseline: fileResult.hasConflicts || (action === 'skip' && fileResult.status === 'fallback-diff'),
+                        pendingConflict: fileResult.pendingConflict,
                     });
                 }
             } else {
@@ -426,6 +442,8 @@ export class ComponentMutationEngine {
         const remoteItems = [...resolution.items];
         const registrySources = Object.fromEntries(resolution.hitSources);
         const requiredNames = requiredComponentNames(remoteItems);
+        const unfulfilledNames = requiredComponentNames(remoteItems, manifest);
+        const mergeExecutor = new MergeExecutor({ fs: this.context.fs });
         for (const item of remoteItems) {
             const snapshot = resolution.itemSnapshots?.get(item.name) ?? rootSnapshots.get(item.name);
             const entry = manifest?.components[item.name];
@@ -434,13 +452,13 @@ export class ComponentMutationEngine {
             if (entry && (options.acrossVersions || requests.get(item.name)?.version !== undefined)
                 && isRegistrySelectionOnlyUpdate(entry, snapshot)
                 && !requiredNames.has(item.name)
-                && (await Promise.all(entry.files.map(file => this.context.fs.pathExists(resolveInstalledFile(this.context, file))))).every(Boolean)) {
+                && (await Promise.all(entry.files.map(file => this.context.fs.pathExists(resolveInstalledFile(this.context, file))))).every(Boolean)
+                && !await mergeExecutor.hasLegacyConflicts(this.context, entry)) {
                 registrySelectionOnly.set(item.name, entry.installedAt);
             }
         }
 
         const conflictStrategy = options.conflictStrategy ?? 'markers';
-        const mergeExecutor = new MergeExecutor({ fs: this.context.fs });
         const files: MutationPlanFile[] = [];
         const baselineRecoveries: BaselineRecovery[] = [];
         const observedFiles = new Map<string, string | undefined>();
@@ -492,13 +510,14 @@ export class ComponentMutationEngine {
                         hasConflicts: false,
                     });
                 }
-                const hasRetirement = manifest?.components[item.name]?.files.some(file =>
-                    !retainedPaths.has(resolveInstalledFile(this.context, file)));
+                const previous = manifest?.components[item.name];
+                const hasRetirement = previous?.files.some(file => !retainedPaths.has(resolveInstalledFile(this.context, file)))
+                    || Object.keys(previous?.mergeConflicts ?? {}).some(file => !targetContents.has(resolveInstalledFile(this.context, file)));
                 if (!hasRetirement) continue;
             }
 
             const mergePlan = await mergeExecutor.plan(this.context, item.name, item, {
-                conflictStrategy: requiredNames.has(item.name) && conflictStrategy === 'ours' ? 'markers' : conflictStrategy,
+                conflictStrategy: unfulfilledNames.has(item.name) && conflictStrategy === 'ours' ? 'markers' : conflictStrategy,
                 registrySource: registrySources[item.name] ?? options.registryOverride,
                 useCache: options.useCache,
                 installedManifest: manifest,
@@ -511,15 +530,15 @@ export class ComponentMutationEngine {
             for (const fileResult of mergePlan.files) {
                 const absPath = path.resolve(this.context.cwd, fileResult.filePath);
                 if (fileResult.status === 'delete-skipped') protectedRetirements.add(absPath);
-                if (options.overwrite && fileResult.action !== 'delete') continue;
-                const restoreDependency = requiredNames.has(item.name) && sources.has(absPath)
+                if (options.overwrite && (sources.has(absPath) || (fileResult.action !== 'delete' && !fileResult.hasConflicts))) continue;
+                const restoreDependency = !fileResult.hasConflicts && requiredNames.has(item.name) && sources.has(absPath)
                     && observedFiles.has(absPath) && observedFiles.get(absPath) === undefined;
                 let action: PlanFileAction;
                 if (restoreDependency) {
                     action = 'create';
                 } else if (fileResult.action === 'write' && (fileResult.hasConflicts
                     || fileResult.content !== observedFiles.get(absPath))) {
-                    action = fileResult.status === 'added' ? 'create' : 'merge';
+                    action = observedFiles.get(absPath) === undefined ? 'create' : 'merge';
                 } else if (fileResult.action === 'delete') {
                     action = 'delete';
                 } else {
@@ -532,10 +551,10 @@ export class ComponentMutationEngine {
                     action,
                     sourceContent: sources.get(absPath) ?? '',
                     mergedContent: restoreDependency ? undefined : fileResult.content,
-                    hasConflicts: !restoreDependency && (fileResult.status === 'conflict' || fileResult.status === 'restore-prompt'),
+                    hasConflicts: fileResult.hasConflicts,
                     conflictMarkers: fileResult.status === 'conflict',
-                    retainBaseline: action === 'skip' && (fileResult.status === 'fallback-diff'
-                        || (fileResult.status === 'restore-prompt' && Boolean(manifest?.components[item.name]?.pendingFiles?.length))),
+                    retainBaseline: fileResult.hasConflicts || (action === 'skip' && fileResult.status === 'fallback-diff'),
+                    pendingConflict: fileResult.pendingConflict,
                 });
             }
         }
@@ -622,7 +641,7 @@ export class ComponentMutationEngine {
         for (const item of remoteItems) {
             const entry = manifest?.components[item.name];
             const mutation = await this.resolveItemMutation(plan, item, entry, writes);
-            if (requiredNames.has(item.name)) this.assertRequiredFiles(item, mutation);
+            if (unfulfilledNames.has(item.name)) this.assertRequiredFiles(item, mutation);
             const componentDependencies = new Set<string>();
             for (const pending of entry?.pendingNpmDependencies ?? []) {
                 if (!item.dependencies.includes(pending)) continue;
@@ -630,6 +649,7 @@ export class ComponentMutationEngine {
                 npmRetryNames.add(item.name);
                 updateNames.add(item.name);
             }
+            if (mutation.itemFiles.some(file => file.hasConflicts)) updateNames.add(item.name);
             if (registrySelectionOnly.has(item.name) || mutation.shouldApply) {
                 updateNames.add(item.name);
                 for (const dependency of item.dependencies) {
@@ -654,7 +674,20 @@ export class ComponentMutationEngine {
         const projectedFiles = await projectRegistryFiles(this.context, item.files);
         const selection = registrySelectionFor(plan, item);
         const ownership = resolveFileOwnership(this.context, plan, item, projectedFiles, itemFiles, previousEntry, writesByPath);
-        const { acceptedPaths, ownedPaths, pendingFiles } = ownership;
+        const unresolved = new Map(itemFiles.flatMap(file => file.pendingConflict
+            ? [[this.context.toRelativePosixPath(file.filePath), file.pendingConflict] as const] : []));
+        if (plan.installMode === 'copy') {
+            for (const [file, conflict] of Object.entries(previousEntry?.mergeConflicts ?? {})) {
+                if (!ownership.acceptedPaths.has(file)) {
+                    unresolved.set(file, conflict);
+                    ownership.pendingFiles.add(file);
+                }
+            }
+        }
+        const mergeConflicts = unresolved.size ? Object.fromEntries(unresolved) : undefined;
+        const conflictsChanged = !isDeepStrictEqual(previousEntry?.mergeConflicts, mergeConflicts)
+            || Boolean(mergeConflicts && previousEntry?.integrity !== item.integrity);
+        const { acceptedPaths, ownedPaths, pendingFiles, retainedPaths } = ownership;
         const hasFileMutations = itemFiles.some(file => file.action !== 'skip');
         const installStateChanged = plan.installMode && acceptedPaths.size > 0 && (
             [...acceptedPaths].some(filePath => !ownedPaths.has(filePath))
@@ -670,17 +703,20 @@ export class ComponentMutationEngine {
             const content = write?.mergedContent ?? write?.sourceContent ?? plan.observedFiles?.get(file.absolutePath);
             return content !== undefined && normalizeEol(content) === normalizeEol(file.content);
         });
+        const declarationsChanged = !plan.installMode && previousEntry && hasDependencyDeclarationChanges(previousEntry, item);
         const appliedUpdate = !plan.installMode && previousEntry && pendingFiles.size === 0 && (
             (itemFiles.every(file => !file.hasConflicts) && previousEntry.integrity !== item.integrity)
             || (previousEntry.version ?? 'latest') !== selection.version
             || previousEntry.registrySource !== selection.registrySource
             || previousEntry.registryBaseSource !== selection.registryBaseSource
-            || hasDependencyDeclarationChanges(previousEntry, item)
             || Boolean(previousEntry.pendingFiles?.length)
             || [...acceptedPaths].some(filePath => !ownedPaths.has(filePath))
         );
-        const shouldApply = Boolean(hasFileMutations || adoptExistingFiles || installStateChanged || appliedUpdate || plan.fileOwnershipUpdates?.has(item.name));
-        return { itemFiles, projectedFiles, selection, ownership, shouldApply };
+        const ownerRetired = plan.fileOwnershipUpdates?.has(item.name)
+            && [...ownedPaths].some(file => !acceptedPaths.has(file) && !retainedPaths.has(file));
+        const shouldApply = Boolean(hasFileMutations || adoptExistingFiles || installStateChanged || appliedUpdate
+            || declarationsChanged || conflictsChanged || ownerRetired);
+        return { itemFiles, projectedFiles, selection, ownership, mergeConflicts, shouldApply };
     }
 
     private assertRequiredFiles(item: RegistryItem, mutation: Awaited<ReturnType<ComponentMutationEngine['resolveItemMutation']>>): void {
@@ -724,8 +760,13 @@ export class ComponentMutationEngine {
 
         const writtenFiles = plan.files.filter(file => file.action !== 'skip' && file.action !== 'delete');
         const writesByPath = new Map(writtenFiles.map(file => [file.filePath, file]));
-        const requiredNames = requiredComponentNames(plan.items);
+        const conflicts = plan.items.flatMap(item => {
+            const conflictFiles = plan.files.filter(file => file.componentName === item.name && file.hasConflicts)
+                .map(file => file.filePath);
+            return conflictFiles.length > 0 ? [{ component: item.name, conflictFiles }] : [];
+        });
         const resolveMutations = async (manifest: BrutxManifest | null) => {
+            const requiredNames = requiredComponentNames(plan.items, plan.installMode ? undefined : manifest);
             const mutations = new Map<string, Awaited<ReturnType<ComponentMutationEngine['resolveItemMutation']>>>();
             for (const item of plan.items) {
                 if (plan.registrySelectionOnly?.has(item.name)) continue;
@@ -755,8 +796,8 @@ export class ComponentMutationEngine {
                     recordOutcome(item.name, true, []);
                     continue;
                 }
-                const { shouldApply, ownership } = mutations.get(item.name)!;
-                recordOutcome(item.name, shouldApply || plan.npmRetryNames?.has(item.name) === true, [...ownership.pendingFiles]);
+                const { shouldApply, ownership, mergeConflicts } = mutations.get(item.name)!;
+                recordOutcome(item.name, shouldApply || Boolean(mergeConflicts) || plan.npmRetryNames?.has(item.name) === true, [...ownership.pendingFiles]);
             }
 
             const dependencyPlan = plan.npmDependencies.length && !options.skipDependencies
@@ -773,11 +814,7 @@ export class ComponentMutationEngine {
                 ...(partial.length ? { partial } : {}),
                 filesWritten,
                 filesDeleted,
-                conflicts: plan.items.flatMap(item => {
-                    const conflictFiles = writtenFiles.filter(file => file.componentName === item.name && file.conflictMarkers)
-                        .map(file => file.filePath);
-                    return conflictFiles.length > 0 ? [{ component: item.name, conflictFiles }] : [];
-                }),
+                conflicts,
                 dependencies: {
                     status: 'skipped',
                     packages: plan.npmDependencies,
@@ -799,7 +836,6 @@ export class ComponentMutationEngine {
         const filesDeleted: string[] = [];
         const manifestEntries: InstalledManifestEntryInput[] = [];
         const hashableEntries: InstalledManifestEntryInput[] = [];
-        const conflictsMap = new Map<string, string[]>();
         const registrySelections: RegistrySelectionUpdate[] = [];
         let manifestUpdated = false;
         let dependenciesResult: DependencyInstallResult = { status: 'skipped', packages: plan.npmDependencies };
@@ -853,10 +889,10 @@ export class ComponentMutationEngine {
                     continue;
                 }
 
-                const { itemFiles, projectedFiles, selection, ownership, shouldApply } = mutations.get(item.name)!;
+                const { itemFiles, projectedFiles, selection, ownership, mergeConflicts, shouldApply } = mutations.get(item.name)!;
                 const { ownedPaths, acceptedPaths, retainedPaths: retainedPathsForItem, pendingFiles, preservedLocalEdits } = ownership;
                 const pending = [...pendingFiles];
-                recordOutcome(item.name, shouldApply || plan.npmRetryNames?.has(item.name) === true, pending);
+                recordOutcome(item.name, shouldApply || Boolean(mergeConflicts) || plan.npmRetryNames?.has(item.name) === true, pending);
                 if (!shouldApply) continue;
 
                 for (const file of itemFiles) {
@@ -892,12 +928,6 @@ export class ComponentMutationEngine {
                         filePath: file.filePath,
                         action: file.action,
                     });
-
-                    if (file.conflictMarkers) {
-                        const currentConflicts = conflictsMap.get(item.name) ?? [];
-                        currentConflicts.push(file.filePath);
-                        conflictsMap.set(item.name, currentConflicts);
-                    }
                 }
 
                 const installedPaths = projectedFiles.filter(({ relativePath }) =>
@@ -953,12 +983,13 @@ export class ComponentMutationEngine {
                     }
                 }
 
-                if (installedPaths.length > 0 || previousEntry) {
+                if (installedPaths.length > 0 || mergeConflicts || previousEntry) {
                     const manifestEntry: InstalledManifestEntryInput = {
                         ...selection,
                         files: installedPaths,
                         baselines: componentBaselines,
                         ...(pending.length ? { pendingFiles: pending } : {}),
+                        ...(mergeConflicts ? { mergeConflicts } : {}),
                         ...(Object.keys(baselineSources).length ? { baselineSources } : {}),
                         ...(Object.keys(baselineProjections).length ? { baselineProjections } : {}),
                     };
@@ -1063,11 +1094,6 @@ export class ComponentMutationEngine {
                 cause: error,
             });
         }
-
-        const conflicts = Array.from(conflictsMap.entries()).map(([component, conflictFiles]) => ({
-            component,
-            conflictFiles,
-        }));
 
         return {
             succeeded,

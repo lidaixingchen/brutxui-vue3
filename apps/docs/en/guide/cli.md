@@ -302,7 +302,9 @@ npx brutx-vue@latest update --dry-run
 
 #### Conflict Strategy Options
 
-When local modifications collide with incoming updates, control merge behavior with conflict strategy flags:
+By default, `update` writes conflict markers when local edits overlap upstream changes. If you deleted a file that upstream changed, it stays absent. The CLI records unresolved paths and continues applying changes to other files. It reports unresolved paths again on subsequent runs, including when a newer upstream version is available. Use `--dry-run` to preview the results. With `--ci`, both preview and execution exit with code 1 while conflicts remain.
+
+After resolving the markers or restoring a missing file manually, run `update` again to record the resolution and merge any subsequent upstream changes. You can also rerun with `--ours` to keep the local side of the conflict or preserve a deletion, or `--theirs` to accept the upstream side or restore the file. Both strategies preserve edits that can be merged independently. Resolve existing markers manually if the merge baseline for a legacy installation cannot be recovered.
 
 | Flag | Description | Default |
 | :--- | :--- | :--- |

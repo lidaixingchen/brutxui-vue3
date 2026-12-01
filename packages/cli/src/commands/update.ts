@@ -16,6 +16,26 @@ import { getInstalledComponents } from '../lib/services/diff-service.js';
 import { collectRegistryComponentRequests, isRegistryVersionAlias, parseComponentSpecifier } from '../lib/registry-client.js';
 import { withRegistryOperationCache } from '../lib/storage/cache-storage.js';
 import { getUpdateRegistrySource, resolveRegistrySources } from '../lib/registry-source.js';
+import { MergeExecutor } from '../lib/merge/merge-executor.js';
+
+function reportConflicts(conflicts: ReadonlyArray<{ component: string; conflictFiles: string[] }>, ci?: boolean): void {
+    if (conflicts.length === 0) return;
+
+    logger.newLine();
+    logger.warn(`Notice: ${conflicts.length} component(s) have unresolved merge conflicts. Inspect these paths or select --ours / --theirs:`);
+    for (const { component, conflictFiles } of conflicts) {
+        logger.warn(`  ${chalk.yellow('⚠')} ${chalk.bold(component)}:`);
+        for (const file of conflictFiles) logger.log(`    ${chalk.dim('→')} ${file}`);
+    }
+
+    if (ci) {
+        const conflictList = conflicts.flatMap(c => c.conflictFiles.map(f => `  - ${c.component}: ${f}`)).join('\n');
+        throw new CliError(
+            `[CI Blocked] Unresolved merge conflicts detected during update in ${conflicts.length} component(s):\n${conflictList}\nResolve conflicts locally or run with --ours / --theirs.`,
+            { code: 'MERGE_CONFLICT_CI_BLOCKED', exitCode: 1 },
+        );
+    }
+}
 
 export async function update(components: string[], options: UpdateOptions): Promise<void> {
     const cwd = options.cwd ?? process.cwd();
@@ -75,16 +95,17 @@ async function updateInner(components: string[], options: UpdateOptions, cwd: st
     const acrossVersions = options.acrossVersions === true;
     const versionPinnedNames: string[] = [];
     if (!acrossVersions && manifest) {
+        const mergeExecutor = new MergeExecutor({ fs: context.fs });
         for (const { name, version } of requests.values()) {
             const entry = manifest.components[name];
             if (!entry?.version || entry.version === 'latest') continue;
 
-            const retryingPartialSelection = (entry.pendingFiles?.length || entry.pendingNpmDependencies?.length) && (
-                version === undefined || version === entry.version
+            const sameSelection = version === undefined || version === entry.version
                 || isRegistryVersionAlias(
                     version, entry.version, registryOverride ?? entry.registryBaseSource ?? entry.registrySource, entry.registrySource,
-                )
-            );
+                );
+            const retryingPartialSelection = sameSelection && (entry.pendingFiles?.length || entry.pendingNpmDependencies?.length
+                || await mergeExecutor.hasLegacyConflicts(context, entry));
             if (!retryingPartialSelection) {
                 versionPinnedNames.push(name);
             }
@@ -165,8 +186,8 @@ async function updateInner(components: string[], options: UpdateOptions, cwd: st
     logger.newLine();
     for (const name of updates) {
         const actions = new Set(plan.files
-            .filter(file => file.componentName === name && file.action !== 'skip')
-            .map(file => file.action));
+            .filter(file => file.componentName === name && (file.action !== 'skip' || file.hasConflicts))
+            .map(file => file.hasConflicts ? 'conflict' : file.action));
         logger.info(`  ${chalk.yellow('●')} ${name}  ${chalk.dim(`(${[...actions].join(', ') || 'registry'})`)}`);
     }
     logger.newLine();
@@ -180,6 +201,7 @@ async function updateInner(components: string[], options: UpdateOptions, cwd: st
             for (const command of preview.dependencies.plannedCommands ?? []) logger.info(`  ${command}`);
             if (preview.dependencies.error) logger.warn(preview.dependencies.error);
         }
+        reportConflicts(preview.conflicts, options.ci);
         return;
     }
 
@@ -257,6 +279,7 @@ async function updateInner(components: string[], options: UpdateOptions, cwd: st
     }
 
     if (result.dependencies.status === 'failed') {
+        reportConflicts(result.conflicts);
         const manual = result.dependencies.manualCommand ? ` Run manually: ${result.dependencies.manualCommand}.` : '';
         throw new CliError(`Component files were applied, but npm dependencies are pending: ${result.dependencies.packages.join(', ')}. ${result.dependencies.error ?? ''}${manual}`.trim());
     }
@@ -270,28 +293,7 @@ async function updateInner(components: string[], options: UpdateOptions, cwd: st
         logger.warn(`Partially updated ${component}. Pending files: ${pendingFiles.join(', ')}.`);
     }
 
-    if (result.conflicts.length > 0) {
-        logger.newLine();
-        logger.warn(
-            `Notice: ${result.conflicts.length} component(s) have unresolved conflict markers. Please inspect and resolve them in your editor:`
-        );
-        for (const c of result.conflicts) {
-            logger.warn(`  ${chalk.yellow('⚠')} ${chalk.bold(c.component)}:`);
-            for (const cf of c.conflictFiles) {
-                logger.log(`    ${chalk.dim('→')} ${cf}`);
-            }
-        }
-
-        if (options.ci) {
-            const conflictList = result.conflicts
-                .flatMap(c => c.conflictFiles.map(f => `  - ${c.component}: ${f}`))
-                .join('\n');
-            throw new CliError(
-                `[CI Blocked] Unresolved merge conflicts detected during update in ${result.conflicts.length} component(s):\n${conflictList}\nResolve conflicts locally or run with --ours / --theirs.`,
-                { code: 'MERGE_CONFLICT_CI_BLOCKED', exitCode: 1 }
-            );
-        }
-    }
+    reportConflicts(result.conflicts, options.ci);
 
     if (result.dependencies.status === 'installed') {
         logger.newLine();

@@ -359,6 +359,12 @@ export interface BaselineFileProjection {
     readonly imports?: Readonly<Record<string, string>>;
 }
 
+export interface PendingMergeConflict {
+    kind: 'markers' | 'deleted';
+    /** 产生冲突时的项目路径投影，用于合并解决冲突后的后续上游变更。 */
+    upstream?: string;
+}
+
 export interface NpmDependencyTarget {
     path: string;
     packageName?: string;
@@ -378,6 +384,7 @@ export interface InstalledComponentManifest extends BaselineRegistrySelection {
     baselines?: Record<string, string>;
     /** 仍待应用所选注册表版本的项目相对路径。 */
     pendingFiles?: string[];
+    mergeConflicts?: Record<string, PendingMergeConflict>;
     /** 组件的 npm 依赖安装目标，路径相对于工作区根目录。 */
     npmDependencyTargets?: NpmDependencyTarget[];
     pendingNpmDependencies?: string[];

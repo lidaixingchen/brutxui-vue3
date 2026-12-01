@@ -1,7 +1,7 @@
 import path from 'path';
 import type { FileSystemAdapter } from '../fs/index.js';
 import type { ProjectContext } from '../project-context.js';
-import type { RegistryItem } from '../types.js';
+import type { PendingMergeConflict, RegistryItem } from '../types.js';
 import { projectRegistryFiles } from '../component-files.js';
 import type { ComponentBaselineResult } from './baseline-provider.js';
 import { threeWayMerge } from './three-way-merge-engine.js';
@@ -11,6 +11,7 @@ import type {
     ThreeWayMergeOptions,
 } from './types.js';
 import { detectEol, normalizeEol, restoreEol } from './whitespace-normalizer.js';
+import { inspectConflictMarkers, LOCAL_MARKER_START } from './conflict-markers.js';
 
 export interface DirectoryMergePlannerOptions {
     fs?: FileSystemAdapter;
@@ -34,11 +35,13 @@ export class DirectoryMergePlanner {
             sharedBaselines = new Map(),
             projectedFiles,
             getAppliedSharedBaseline,
+            pendingConflicts,
         }: {
             retainedPaths?: ReadonlySet<string>;
             sharedBaselines?: ReadonlyMap<string, string>;
             projectedFiles?: Awaited<ReturnType<typeof projectRegistryFiles>>;
             getAppliedSharedBaseline?: (relativePath: string, normalizedLocalContent: string) => Promise<string | undefined>;
+            pendingConflicts?: ReadonlyMap<string, PendingMergeConflict>;
         } = {},
     ): Promise<ComponentMergePlan> {
         const fs = this.fsAdapter ?? context.fs;
@@ -51,7 +54,7 @@ export class DirectoryMergePlanner {
         }
 
         // 收集所有相关文件的 POSIX 相对路径
-        const allRelPaths = new Set(remoteFilesMap.keys());
+        const allRelPaths = new Set([...remoteFilesMap.keys(), ...(pendingConflicts?.keys() ?? [])]);
 
         for (const key of baseline.projectPaths ?? baseline.files.keys()) {
             const relPath = baseline.projectPaths || key.includes('/') ? key : baseNameToRelPath.get(key);
@@ -79,11 +82,15 @@ export class DirectoryMergePlanner {
         const fileResults: SingleFileMergeResult[] = [];
         const observedFiles = new Map<string, string | undefined>();
         const isFallback = baseline.status === 'fallback-diff';
+        const strategy = options.conflictStrategy ?? 'markers';
 
         for (const relPath of Array.from(allRelPaths).sort()) {
             const absPath = path.resolve(context.cwd, relPath);
+            const pending = pendingConflicts?.get(relPath);
+            if (pending && !remoteFilesMap.has(relPath)) await context.assertSafePath(absPath);
             const localExists = await fs.pathExists(absPath);
-            const localContent = localExists ? await fs.readFile(absPath) : undefined;
+            const observedLocal = localExists ? await fs.readFile(absPath) : undefined;
+            let localContent = observedLocal;
             const remoteInfo = remoteFilesMap.get(relPath);
             const baseName = path.posix.basename(relPath);
             const installedBase = baseline.projectPaths
@@ -91,19 +98,49 @@ export class DirectoryMergePlanner {
                 : baseline.files.get(relPath) ?? baseline.files.get(baseName);
             const recordedBase = installedBase ?? sharedBaselines.get(relPath);
             let appliedSharedBase: string | undefined;
-            if (getAppliedSharedBaseline && remoteInfo && localContent !== undefined) {
+            if (!pending && getAppliedSharedBaseline && remoteInfo && localContent !== undefined) {
                 const normalizedLocal = normalizeEol(localContent);
                 if ((recordedBase === undefined || normalizeEol(recordedBase) !== normalizedLocal)
                     && normalizeEol(remoteInfo.content) !== normalizedLocal) {
                     appliedSharedBase = await getAppliedSharedBaseline(relPath, normalizedLocal);
                 }
             }
-            const baseContent = appliedSharedBase ?? recordedBase;
-            if (remoteInfo || baseContent !== undefined || baseline.projectPaths?.has(relPath)) {
-                observedFiles.set(absPath, localContent);
+            let baseContent = (pending?.kind === 'markers' ? pending.upstream : undefined) ?? appliedSharedBase ?? recordedBase;
+            if (remoteInfo || pending || baseContent !== undefined || baseline.projectPaths?.has(relPath)) {
+                observedFiles.set(absPath, observedLocal);
             }
             const detectedEol = localContent ? detectEol(localContent) : '\n';
 
+            const hasRecordedMarkers = pending?.kind === 'markers';
+            const canHaveLegacyMarkers = !pending && baseline.projectPaths?.has(relPath);
+            if (localContent !== undefined && (hasRecordedMarkers || (canHaveLegacyMarkers && localContent.includes(LOCAL_MARKER_START)))) {
+                const markerUpstream = pending?.upstream ?? installedBase;
+                const markers = inspectConflictMarkers(localContent, relPath, markerUpstream, !hasRecordedMarkers);
+                if (markers.incomplete || (markers.count && (strategy === 'markers' || markerUpstream === undefined))) {
+                    fileResults.push({
+                        filePath: relPath,
+                        status: 'conflict',
+                        action: 'skip',
+                        content: localContent,
+                        hasConflicts: true,
+                        conflictCount: markers.count || 1,
+                        detectedEol,
+                        pendingConflict: pending ?? { kind: 'markers', upstream: markerUpstream },
+                    });
+                    continue;
+                }
+                if (markers.count && strategy !== 'markers' && markerUpstream !== undefined) {
+                    localContent = markers.select(strategy);
+                    if (!remoteInfo) {
+                        fileResults.push({
+                            filePath: relPath, status: 'delete-skipped', action: 'write', content: localContent,
+                            hasConflicts: false, conflictCount: 0, detectedEol,
+                        });
+                        continue;
+                    }
+                    baseContent = markerUpstream;
+                }
+            }
             const lacksInstalledBaseline = baseContent === undefined && isFallback
                 && (baseline.projectPaths?.has(relPath) ?? true);
             if (lacksInstalledBaseline && localContent !== undefined) {
@@ -121,24 +158,27 @@ export class DirectoryMergePlanner {
                 continue;
             }
 
-            // 2. Base 存在时的标准四象限 3-Way Merge 拓扑判定
-            const hasBase = baseContent !== undefined;
-            const hasLocal = localExists && localContent !== undefined;
+            const mergeBase = baseContent;
+            const mergeLocal = localContent;
+            const hasBase = mergeBase !== undefined;
+            const hasLocal = mergeLocal !== undefined;
             const hasRemote = remoteInfo !== undefined;
 
-            if (hasBase && hasLocal && hasRemote) {
-                // Case 1: 三方均存在 -> 进入单文件 3-Way Merge
+            if (hasLocal && hasRemote) {
+                // 没有安装基线的同名新文件以空内容为共同起点。
                 const mergeRes = threeWayMerge(
-                    baseContent,
-                    localContent,
+                    mergeBase ?? '',
+                    mergeLocal,
                     remoteInfo.content,
                     {
                         filePath: relPath,
-                        conflictStrategy: options.conflictStrategy,
+                        conflictStrategy: strategy,
                     }
                 );
+                if (mergeRes.hasConflicts) mergeRes.pendingConflict = { kind: 'markers', upstream: remoteInfo.content };
+                if (localContent !== observedLocal) mergeRes.action = 'write';
                 fileResults.push(mergeRes);
-            } else if (!hasBase && !hasLocal && hasRemote) {
+            } else if (!hasBase && !hasLocal && hasRemote && pending?.kind !== 'deleted') {
                 // Case 2: 官方新增文件 -> 安全写入
                 fileResults.push({
                     filePath: relPath,
@@ -151,7 +191,7 @@ export class DirectoryMergePlanner {
                 });
             } else if (hasBase && hasLocal && !hasRemote) {
                 // Case 3: 官方弃用文件
-                const isLocalModified = normalizeEol(localContent) !== normalizeEol(baseContent);
+                const isLocalModified = normalizeEol(mergeLocal) !== normalizeEol(mergeBase);
                 if (isLocalModified || retainedPaths.has(absPath)) {
                     // 用户有修改 -> 冲突保留
                     fileResults.push({
@@ -175,19 +215,21 @@ export class DirectoryMergePlanner {
                         detectedEol,
                     });
                 }
-            } else if (hasBase && !hasLocal && hasRemote) {
+            } else if (!hasLocal && hasRemote) {
                 // Case 4: 用户在本地删除了该文件
-                const isRemoteUpdated = normalizeEol(remoteInfo.content) !== normalizeEol(baseContent);
-                if (isRemoteUpdated) {
-                    // 远端有更新，用户删除了 -> 提示恢复
+                const isRemoteUpdated = hasBase && normalizeEol(remoteInfo.content) !== normalizeEol(mergeBase);
+                if (pending?.kind === 'deleted' || isRemoteUpdated) {
+                    const restore = strategy === 'theirs';
+                    const unresolved = strategy === 'markers';
                     fileResults.push({
                         filePath: relPath,
-                        status: 'restore-prompt',
-                        action: 'skip',
-                        content: undefined,
-                        hasConflicts: true,
-                        conflictCount: 1,
+                        status: restore ? 'added' : unresolved ? 'restore-prompt' : 'deleted',
+                        action: restore ? 'write' : 'skip',
+                        content: restore ? remoteInfo.content : undefined,
+                        hasConflicts: unresolved,
+                        conflictCount: Number(unresolved),
                         detectedEol,
+                        ...(unresolved ? { pendingConflict: { kind: 'deleted' } } : {}),
                     });
                 } else {
                     // 远端无更新，保持删除
@@ -201,24 +243,12 @@ export class DirectoryMergePlanner {
                         detectedEol,
                     });
                 }
-            } else if (!hasBase && hasLocal && hasRemote) {
-                // Case 5: 本地自建同名文件 vs 官方新增 -> 执行合并
-                const mergeRes = threeWayMerge(
-                    '',
-                    localContent,
-                    remoteInfo.content,
-                    {
-                        filePath: relPath,
-                        conflictStrategy: options.conflictStrategy,
-                    }
-                );
-                fileResults.push(mergeRes);
             }
         }
 
         const totalFiles = fileResults.length;
         const mergedFiles = fileResults.filter(f => f.status === 'merged').length;
-        const conflictedFiles = fileResults.filter(f => f.status === 'conflict' || f.status === 'restore-prompt').length;
+        const conflictedFiles = fileResults.filter(f => f.hasConflicts).length;
         const addedFiles = fileResults.filter(f => f.status === 'added').length;
         const deletedFiles = fileResults.filter(f => f.status === 'deleted' && f.action === 'delete').length;
         const hasConflicts = conflictedFiles > 0;
