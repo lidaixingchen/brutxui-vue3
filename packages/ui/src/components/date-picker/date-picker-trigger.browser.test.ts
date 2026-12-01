@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { commands, userEvent } from 'vitest/browser'
 import { defineComponent, h, nextTick, ref, type Component } from 'vue'
+import { parseFormattedDate } from '@/lib/date'
 import { mount } from '@/test/browser-mount'
 import '../../../dist/styles.css'
 import DatePicker from './DatePicker.vue'
@@ -31,10 +32,13 @@ const PICKERS: { name: string; component: Component }[] = [
     { name: 'WeekPicker', component: WeekPicker },
     { name: 'YearPicker', component: YearPicker },
 ]
-const CLEAR_PICKERS: { name: string; component: Component; hasHiddenInput: boolean }[] = [
+const CALENDAR_PICKERS: { name: string; component: Component; hasHiddenInput: boolean }[] = [
     { name: 'DatePicker', component: DatePicker, hasHiddenInput: true },
     { name: 'DateTimePicker', component: DateTimePicker, hasHiddenInput: true },
     { name: 'DatePickerRange', component: DatePickerRange, hasHiddenInput: false },
+]
+const CLEAR_PICKERS: { name: string; component: Component; hasHiddenInput: boolean }[] = [
+    ...CALENDAR_PICKERS,
     { name: 'MonthPicker', component: MonthPicker, hasHiddenInput: true },
     { name: 'WeekPicker', component: WeekPicker, hasHiddenInput: true },
     { name: 'YearPicker', component: YearPicker, hasHiddenInput: true },
@@ -56,7 +60,7 @@ function mountPicker(component: Component, props: Record<string, unknown> = {}) 
     return wrapper.element
 }
 
-function mountControlledPicker(component: Component, props: Record<string, unknown> = {}) {
+function mountControlledPicker(component: Component, props: Record<string, unknown> | (() => Record<string, unknown>) = {}) {
     const modelValue = ref<unknown>(component === DatePickerRange ? RANGE_VALUE : VALUE)
     const emitted = {
         updates: [] as unknown[],
@@ -70,7 +74,7 @@ function mountControlledPicker(component: Component, props: Record<string, unkno
             h(component, {
                 clearable: true,
                 name: 'selected-date',
-                ...props,
+                ...(typeof props === 'function' ? props() : props),
                 modelValue: modelValue.value,
                 'onUpdate:modelValue': (value: unknown) => {
                     emitted.updates.push(value)
@@ -233,6 +237,105 @@ describe('DatePickerRange readonly keyboard behavior', () => {
 
         await userEvent.tab({ shift: true })
         expect(document.activeElement).toBe(before)
+    })
+})
+
+describe.each(CALENDAR_PICKERS)('$name readonly transition', ({ component }) => {
+    it('cancels the open panel and restores interaction when editing resumes', async () => {
+        const readonly = ref(false)
+        const { root, emitted } = mountControlledPicker(component, () => ({ readonly: readonly.value }))
+        const { trigger } = getControls(root)
+
+        await userEvent.click(trigger)
+        expect(trigger.getAttribute('aria-expanded')).toBe('true')
+        const panel = document.querySelector<HTMLElement>('[role="dialog"]')!
+        const panelButtons = Array.from(panel.querySelectorAll('button')).filter(button =>
+            /^(Clear|清除|Confirm|确认)$/.test(button.textContent?.trim() ?? ''),
+        )
+        expect(panelButtons).toHaveLength(2)
+        readonly.value = true
+        await nextTick()
+
+        expect(trigger.getAttribute('aria-expanded')).toBe('false')
+        expect(getControls(root).clear).toBeNull()
+        for (const button of panelButtons) button.click()
+        trigger.click()
+        trigger.focus()
+        await userEvent.keyboard('{Enter}{Space}')
+        expect(trigger.getAttribute('aria-expanded')).toBe('false')
+        expect(emitted.updates).toEqual([])
+        expect(emitted.changes).toEqual([])
+        expect(emitted.opens).toHaveLength(1)
+        expect(emitted.closes).toHaveLength(1)
+
+        readonly.value = false
+        await nextTick()
+        await userEvent.click(trigger)
+        expect(trigger.getAttribute('aria-expanded')).toBe('true')
+        expect(emitted.opens).toHaveLength(2)
+    })
+})
+
+describe.each([
+    { component: DatePicker, format: 'YYYY-MM-DD', type: 'date' },
+    { component: DateTimePicker, format: 'YYYY-MM-DD HH:mm:ss', type: 'datetime-local' },
+])('calendar year form submission with $type', ({ component, format, type }) => {
+    it.each(['0099', '0100', '0999', '2026'])('selects a day in year %s and submits its date', async (year) => {
+        const date = new Date(2026, 0, 5)
+        date.setFullYear(Number(year))
+        if (type === 'datetime-local') date.setHours(14, 30, 45)
+        const model = ref<Date | null>(date)
+        const updates: Array<Date | null> = []
+        const changes: Array<Date | null> = []
+        const fieldName = 'selected-date'
+        wrapper = mount(defineComponent({
+            setup: () => () => h('form', [
+                h(component, {
+                    name: fieldName,
+                    modelValue: model.value,
+                    showSeconds: true,
+                    clearable: true,
+                    'onUpdate:modelValue': (value: Date | null) => {
+                        updates.push(value)
+                        model.value = value
+                    },
+                    onChange: (value: Date | null) => changes.push(value),
+                }),
+            ]),
+        }))
+
+        await userEvent.click(getControls(wrapper.element).trigger)
+        await expect.poll(() => document.querySelector('.vc-title')?.textContent).toContain(year)
+        const findDay = () => Array.from(document.querySelectorAll<HTMLElement>('.vc-day:not(.is-not-in-month) [role="button"]'))
+            .find(element => element.textContent?.trim() === '6')
+        await expect.poll(findDay).toBeDefined()
+        const dayButton = findDay()!
+        expect(dayButton.getAttribute('aria-label')).toContain(String(Number(year)))
+        await userEvent.click(dayButton)
+        const confirm = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"] button'))
+            .find(button => /^(Confirm|确认)$/.test(button.textContent?.trim() ?? ''))!
+        await userEvent.click(confirm)
+        expect(updates).toHaveLength(2)
+        expect(changes).toEqual([model.value])
+        expect(model.value?.getFullYear()).toBe(Number(year))
+        expect(model.value?.getDate()).toBe(6)
+
+        const day = `${year}-01-06`
+        const expected = type === 'date' ? day : `${day} 14:30:45`
+        const submitted = new FormData(wrapper.element as HTMLFormElement).get(fieldName)
+        expect(submitted).toBe(expected)
+        const parsed = parseFormattedDate(String(submitted), format)
+        if (type === 'date') {
+            const midnight = new Date(model.value!)
+            midnight.setHours(0, 0, 0, 0)
+            expect(parsed).toEqual(midnight)
+        } else {
+            expect(parsed).toEqual(model.value)
+        }
+        const native = document.createElement('input')
+        native.type = type
+        native.value = String(submitted)
+        expect(native.value).toBe(expected.replace(' ', 'T'))
     })
 })
 

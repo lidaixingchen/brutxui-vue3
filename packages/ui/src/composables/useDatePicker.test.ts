@@ -341,4 +341,103 @@ describe('useDatePicker', () => {
         expect(emitted.filter(([event]) => event === 'update:modelValue')).toEqual([])
         expect(emitted.filter(([event]) => event === 'change')).toEqual([])
     })
+
+    it('closes on readonly, discards an unaccepted draft, and restores editing after unlocking', async () => {
+        const readonly = ref(false)
+        const modelValue = new Date(2026, 0, 1)
+        const draft = new Date(2026, 0, 2)
+        const emit = vi.fn()
+        const picker = createDatePicker({ readonly, modelValue, emit })
+
+        picker.open.value = true
+        await nextTick()
+        picker.handlePanelUpdate(draft)
+        readonly.value = true
+        picker.handlePanelUpdate(null)
+        picker.handlePanelConfirm(draft)
+        picker.handlePanelClear()
+        picker.handleClearClick(new MouseEvent('click'))
+        await nextTick()
+
+        expect(picker.open.value).toBe(false)
+        expect(picker.displayValue.value).toEqual(modelValue)
+        expect(emit.mock.calls).toEqual([['open'], ['update:modelValue', draft], ['close']])
+
+        readonly.value = false
+        await nextTick()
+        picker.open.value = true
+        await nextTick()
+        picker.handlePanelConfirm(draft)
+        await nextTick()
+
+        expect(emit.mock.calls.slice(3)).toEqual([
+            ['open'], ['update:modelValue', draft], ['change', draft], ['close'],
+        ])
+    })
+
+    it.each([false, undefined])('recovers when a controlled close request is followed by open=%s', async (settledOpen) => {
+        const readonly = ref(false)
+        const openProp = ref<boolean | undefined>(false)
+        const emit = vi.fn()
+        const emitUpdateOpen = vi.fn()
+        const { open, handlePanelUpdate } = createDatePicker({ readonly, openProp, emit, emitUpdateOpen })
+
+        openProp.value = true
+        await nextTick()
+        readonly.value = true
+        await nextTick()
+        expect(open.value).toBe(false)
+        expect(emitUpdateOpen.mock.calls).toEqual([[false]])
+        expect(emit.mock.calls).toEqual([['open'], ['close']])
+
+        readonly.value = false
+        await nextTick()
+        handlePanelUpdate(new Date(2026, 0, 1))
+        expect(open.value).toBe(false)
+        expect(emit.mock.calls).toEqual([['open'], ['close']])
+
+        openProp.value = settledOpen
+        await nextTick()
+        expect(open.value).toBe(false)
+        expect(emit.mock.calls).toEqual([['open'], ['close']])
+
+        open.value = true
+        if (settledOpen === false) openProp.value = true
+        await nextTick()
+        expect(open.value).toBe(true)
+        expect(emitUpdateOpen.mock.calls).toEqual([[false], [true]])
+        expect(emit.mock.calls).toEqual([['open'], ['close'], ['open']])
+    })
+
+    it('requests closing an initially readonly controlled panel without announcing it as open', async () => {
+        const emit = vi.fn()
+        const emitUpdateOpen = vi.fn()
+        const { open } = createDatePicker({ readonly: true, openProp: true, emit, emitUpdateOpen })
+        await nextTick()
+
+        expect(open.value).toBe(false)
+        expect(emitUpdateOpen.mock.calls).toEqual([[false]])
+        expect(emit).not.toHaveBeenCalled()
+    })
+
+    it('discards the draft when the parent closes and locks the panel in the same update', async () => {
+        const readonly = ref(false)
+        const openProp = ref(true)
+        const modelValue = new Date(2026, 0, 1)
+        const draft = new Date(2026, 0, 2)
+        const emit = vi.fn()
+        const emitUpdateOpen = vi.fn()
+        const { displayValue, handlePanelUpdate } = createDatePicker({
+            readonly, openProp, modelValue, emit, emitUpdateOpen,
+        })
+
+        handlePanelUpdate(draft)
+        openProp.value = false
+        readonly.value = true
+        await nextTick()
+
+        expect(displayValue.value).toEqual(modelValue)
+        expect(emit.mock.calls).toEqual([['update:modelValue', draft], ['close']])
+        expect(emitUpdateOpen).not.toHaveBeenCalled()
+    })
 })

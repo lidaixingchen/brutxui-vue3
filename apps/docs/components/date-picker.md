@@ -206,6 +206,8 @@ const year = ref(null)
 
 启用 `clearable` 且已有值时，`DatePicker`、`DatePickerRange`、`DateTimePicker`、`MonthPicker`、`WeekPicker` 和 `YearPicker` 的触发器与独立清除按钮在悬停和按压时作为一个整体移动，清除图标会保持在触发器预留的位置。使用键盘清除时，值更新并移除清除按钮后，焦点返回实际触发器；清除按钮也使用统一的键盘焦点环。设置 `disabled` 或 `readonly` 时，清除按钮隐藏。
 
+打开面板后启用 `readonly` 会关闭面板，丢弃父组件尚未接收的选择，并保留当前绑定值。受控模式会发出 `update:open(false)`。父组件将 `open` 更新为 `false` 或解除绑定后，关闭只读即可重新打开。
+
 `DatePickerRange` 处于只读状态时，Enter 和 Space 不会打开面板，Tab 与 Shift+Tab 仍可移出触发器。
 
 ### 日期范围限制
@@ -243,6 +245,8 @@ const maxDate = new Date(2026, 11, 31)
 ```
 
 `displayFormat` 只影响输入框中的展示字符串，不改变 `modelValue`、`minDate`、`maxDate`、`shortcuts` 和事件参数的类型；这些公开 API 始终使用 `Date`、`[Date, Date]` 或 `null`。如需跨时区一致的日期时间语义，请在业务层传入已经标准化的 `Date`、时间戳或带时区偏移的完整 ISO 字符串后再转换为 `Date`，不要依赖浏览器对任意日期字符串的隐式解析。
+
+`YYYY` 为较短年份补齐前导零，例如 `0099` 和 `0999`。日历按实际年份显示并选择日期，范围选择可以跨年，受 `minDate` 和 `maxDate` 约束。`DatePicker` 和 `DateTimePicker` 的原生表单字段也使用此年份格式。使用 `YYYY-WW` 时，年份采用 ISO 周所属年份，解析结果为该周的周一。
 
 为日期选择器或其面板设置 `modelValue` 会同步回显。用户选择或清除时会触发 `update:modelValue`，范围面板在选取结束日期前也会通过此事件提供预览。弹出式选择器确认时会提交当前值并触发 `change`。
 
@@ -328,7 +332,7 @@ const {
 | `modelValue` | `MaybeRefOrGetter<Date \| null>` | `null` | 当前选中日期（支持 v-model） |
 | `displayFormat` | `MaybeRefOrGetter<string>` | `'YYYY-MM-DD'` | 显示格式（支持 `YYYY`、`YY`、`MM`、`DD`、`HH`、`mm`、`ss`、`WW` token） |
 | `disabled` | `MaybeRefOrGetter<boolean>` | `false` | 是否禁用 |
-| `readonly` | `MaybeRefOrGetter<boolean>` | `false` | 阻止内部打开面板 |
+| `readonly` | `MaybeRefOrGetter<boolean>` | `false` | 关闭面板并阻止打开、选择、确认和清除 |
 | `openProp` | `MaybeRefOrGetter<boolean \| undefined>` | `undefined` | 受控面板开关；省略时使用内部状态 |
 | `emitUpdateOpen` | `(value: boolean) => void` | — | 请求设置面板开关时调用，配合 openProp 同步受控状态 |
 | `emit` | `DatePickerEmit` | — | 触发事件的函数（必填，类型与组件 emits 一致） |

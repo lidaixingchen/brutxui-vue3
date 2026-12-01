@@ -55,8 +55,8 @@ const triggerProps = {
         en: 'Disables the trigger and hides its clear button. Pickers with a hidden form field also disable that field.',
     },
     readonly: {
-        zh: '阻止组件内部打开面板，并隐藏触发器清除按钮，保留当前日期的显示。',
-        en: 'Prevents the component from opening its panel internally and hides the trigger clear button while preserving the displayed date.',
+        zh: '关闭已打开的面板，阻止打开、选择、确认和清除，并保留当前绑定值。',
+        en: 'Closes the panel, blocks opening, selection, confirmation, and clearing, and preserves the current bound value.',
     },
     clearable: {
         zh: '显示面板底部的清除和确认操作；有值且未禁用、未只读时，也显示触发器清除按钮。',
@@ -95,8 +95,8 @@ const popupEvents = {
 const pickerEvents = {
     ...popupEvents,
     'update:open': {
-        zh: '组件请求设置面板开关时触发，用于 v-model:open；受控模式下需由父组件更新 open 才会改变显示状态。',
-        en: 'Emitted when the component requests an open-state update for v-model:open. In controlled mode, the parent must update open to change the displayed state.',
+        zh: '组件请求设置面板开关时触发，用于 v-model:open；正常交互由父组件更新 open，启用只读或禁用会立即关闭面板并发出关闭请求。',
+        en: 'Emitted when the component requests an open-state update for v-model:open. During normal interaction, the parent updates open. Enabling readonly or disabled closes the panel immediately and emits a close request.',
     },
     'update:modelValue': {
         zh: '面板选择、确认或清除日期时触发，用于更新 v-model；清除时传入 null。',

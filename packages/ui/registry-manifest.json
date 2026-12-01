@@ -486,6 +486,8 @@
   },
   "date-picker": {
     "files": [
+      "CalendarComponent.vue",
+      "CalendarNavigation.vue",
       "DatePicker.vue",
       "DatePickerPanel.vue",
       "DatePickerPanelFooter.vue",
@@ -500,8 +502,10 @@
       "WeekPickerPanel.vue",
       "YearPicker.vue",
       "YearPickerPanel.vue",
+      "calendar-component.ts",
       "calendar-day-events.ts",
       "calendar-range-preview.ts",
+      "calendar-year.ts",
       "date-picker-utils.ts",
       "date-picker-variants.ts",
       "panel-styles.css",

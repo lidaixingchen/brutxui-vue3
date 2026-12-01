@@ -400,7 +400,7 @@
             ],
             "references": []
           },
-          "description": "Prevents the component from opening its panel internally and hides the trigger clear button while preserving the displayed date.",
+          "description": "Closes the panel, blocks opening, selection, confirmation, and clearing, and preserves the current bound value.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
@@ -652,7 +652,7 @@
             ],
             "references": []
           },
-          "description": "Emitted when the component requests an open-state update for v-model:open. In controlled mode, the parent must update open to change the displayed state.",
+          "description": "Emitted when the component requests an open-state update for v-model:open. During normal interaction, the parent updates open. Enabling readonly or disabled closes the panel immediately and emits a close request.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DatePicker.vue"
@@ -724,7 +724,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DatePickerPanel.vue",
-            "line": 32
+            "line": 16
           },
           "origin": "declared",
           "required": false,
@@ -756,7 +756,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DatePickerPanel.vue",
-            "line": 33
+            "line": 17
           },
           "origin": "declared",
           "required": false,
@@ -788,7 +788,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DatePickerPanel.vue",
-            "line": 34
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -826,7 +826,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DatePickerPanel.vue",
-            "line": 35
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -861,7 +861,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DatePickerPanel.vue",
-            "line": 36
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -893,7 +893,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DatePickerPanel.vue",
-            "line": 37
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -1515,7 +1515,7 @@
             ],
             "references": []
           },
-          "description": "Prevents the component from opening its panel internally and hides the trigger clear button while preserving the displayed date.",
+          "description": "Closes the panel, blocks opening, selection, confirmation, and clearing, and preserves the current bound value.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
@@ -1816,7 +1816,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DatePickerRangePanel.vue",
-            "line": 34
+            "line": 17
           },
           "origin": "declared",
           "required": false,
@@ -1848,7 +1848,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DatePickerRangePanel.vue",
-            "line": 35
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -1880,7 +1880,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DatePickerRangePanel.vue",
-            "line": 36
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -1918,7 +1918,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DatePickerRangePanel.vue",
-            "line": 37
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -1953,7 +1953,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DatePickerRangePanel.vue",
-            "line": 38
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -1985,7 +1985,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DatePickerRangePanel.vue",
-            "line": 39
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -2540,7 +2540,7 @@
             ],
             "references": []
           },
-          "description": "Prevents the component from opening its panel internally and hides the trigger clear button while preserving the displayed date.",
+          "description": "Closes the panel, blocks opening, selection, confirmation, and clearing, and preserves the current bound value.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
@@ -2792,7 +2792,7 @@
             ],
             "references": []
           },
-          "description": "Emitted when the component requests an open-state update for v-model:open. In controlled mode, the parent must update open to change the displayed state.",
+          "description": "Emitted when the component requests an open-state update for v-model:open. During normal interaction, the parent updates open. Enabling readonly or disabled closes the panel immediately and emits a close request.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DateTimePicker.vue"
@@ -2864,7 +2864,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DateTimePickerPanel.vue",
-            "line": 33
+            "line": 17
           },
           "origin": "declared",
           "required": false,
@@ -2896,7 +2896,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DateTimePickerPanel.vue",
-            "line": 34
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -2928,7 +2928,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DateTimePickerPanel.vue",
-            "line": 35
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -2966,7 +2966,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DateTimePickerPanel.vue",
-            "line": 36
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -3001,7 +3001,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DateTimePickerPanel.vue",
-            "line": 37
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -3036,7 +3036,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DateTimePickerPanel.vue",
-            "line": 38
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -3068,7 +3068,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DateTimePickerPanel.vue",
-            "line": 39
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -3101,7 +3101,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DateTimePickerPanel.vue",
-            "line": 40
+            "line": 24
           },
           "origin": "declared",
           "required": false,
@@ -3505,7 +3505,7 @@
             ],
             "references": []
           },
-          "description": "Prevents the component from opening its panel internally and hides the trigger clear button while preserving the displayed date.",
+          "description": "Closes the panel, blocks opening, selection, confirmation, and clearing, and preserves the current bound value.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
@@ -3757,7 +3757,7 @@
             ],
             "references": []
           },
-          "description": "Emitted when the component requests an open-state update for v-model:open. In controlled mode, the parent must update open to change the displayed state.",
+          "description": "Emitted when the component requests an open-state update for v-model:open. During normal interaction, the parent updates open. Enabling readonly or disabled closes the panel immediately and emits a close request.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/MonthPicker.vue"
@@ -4670,7 +4670,7 @@
             ],
             "references": []
           },
-          "description": "Prevents the component from opening its panel internally and hides the trigger clear button while preserving the displayed date.",
+          "description": "Closes the panel, blocks opening, selection, confirmation, and clearing, and preserves the current bound value.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
@@ -4922,7 +4922,7 @@
             ],
             "references": []
           },
-          "description": "Emitted when the component requests an open-state update for v-model:open. In controlled mode, the parent must update open to change the displayed state.",
+          "description": "Emitted when the component requests an open-state update for v-model:open. During normal interaction, the parent updates open. Enabling readonly or disabled closes the panel immediately and emits a close request.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/WeekPicker.vue"
@@ -5602,7 +5602,7 @@
             ],
             "references": []
           },
-          "description": "Prevents the component from opening its panel internally and hides the trigger clear button while preserving the displayed date.",
+          "description": "Closes the panel, blocks opening, selection, confirmation, and clearing, and preserves the current bound value.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
@@ -5854,7 +5854,7 @@
             ],
             "references": []
           },
-          "description": "Emitted when the component requests an open-state update for v-model:open. In controlled mode, the parent must update open to change the displayed state.",
+          "description": "Emitted when the component requests an open-state update for v-model:open. During normal interaction, the parent updates open. Enabling readonly or disabled closes the panel immediately and emits a close request.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/YearPicker.vue"

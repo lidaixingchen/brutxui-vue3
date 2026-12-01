@@ -1,7 +1,22 @@
 import { TWO_DIGIT_YEAR_PIVOT } from './defaults'
 
+const YEAR_TOKEN_WIDTH = 'YYYY'.length
+
 function pad2(value: number): string {
     return value.toString().padStart(2, '0')
+}
+
+export function formatYear(year: number): string {
+    const value = String(year)
+    return year < 0 ? value : value.padStart(YEAR_TOKEN_WIDTH, '0')
+}
+
+function createLocalDate(year: number, month: number, day: number, hours = 0, minutes = 0, seconds = 0): Date {
+    // setFullYear 按原值设置 0–99 年。
+    const date = new Date(0)
+    date.setHours(hours, minutes, seconds, 0)
+    date.setFullYear(year, month, day)
+    return date
 }
 
 /** 校验时分秒是否在合法范围内，避免 Date 构造函数对越界值自动进位（如 00:60 → 01:00） */
@@ -13,20 +28,24 @@ function pivotTwoDigitYear(twoDigitYear: number): number {
     return twoDigitYear >= TWO_DIGIT_YEAR_PIVOT ? 1900 + twoDigitYear : 2000 + twoDigitYear
 }
 
-export function getISOWeekNumber(date: Date): number {
-    const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()))
+function getISOWeekThursday(date: Date): Date {
+    const d = new Date(0)
+    d.setUTCFullYear(date.getFullYear(), date.getMonth(), date.getDate())
     const dayNum = d.getUTCDay() || 7
     d.setUTCDate(d.getUTCDate() + 4 - dayNum)
-    const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1))
+    return d
+}
+
+export function getISOWeekNumber(date: Date): number {
+    const d = getISOWeekThursday(date)
+    const yearStart = new Date(0)
+    yearStart.setUTCFullYear(d.getUTCFullYear())
     return Math.ceil((((d.getTime() - yearStart.getTime()) / 86400000) + 1) / 7)
 }
 
 /** ISO 8601 周年份：跨年时与自然年可能不同（如 2024-12-31 属于 2025-W01） */
 export function getISOWeekYear(date: Date): number {
-    const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()))
-    const dayNum = d.getUTCDay() || 7
-    d.setUTCDate(d.getUTCDate() + 4 - dayNum)
-    return d.getUTCFullYear()
+    return getISOWeekThursday(date).getUTCFullYear()
 }
 
 export function getWeekStartDate(date: Date, weekStartsOn: 0 | 1 = 1): Date {
@@ -42,23 +61,20 @@ export function getWeekStartDate(date: Date, weekStartsOn: 0 | 1 = 1): Date {
 
 export function formatDate(date: Date | null | undefined, format: string): string {
     if (!date || Number.isNaN(date.getTime())) return ''
+    // 仅周格式采用 ISO 周年份，含 MM/DD 时保留公历年。
+    const year = format.includes('WW') && !format.includes('MM') && !format.includes('DD')
+        ? getISOWeekYear(date)
+        : date.getFullYear()
+    const yearText = formatYear(year)
     const tokens: Record<string, string> = {
-        YYYY: String(date.getFullYear()),
-        YY: String(date.getFullYear()).slice(-2),
+        YYYY: yearText,
+        YY: yearText.slice(-2),
         MM: pad2(date.getMonth() + 1),
         DD: pad2(date.getDate()),
         HH: pad2(date.getHours()),
         mm: pad2(date.getMinutes()),
         ss: pad2(date.getSeconds()),
         WW: pad2(getISOWeekNumber(date)),
-    }
-    // 仅当格式含 WW 且不含 MM/DD 时，YYYY/YY 采用 ISO 周年份，保证跨年日期可往返还原
-    //（如 2024-12-31 属 2025-W01，'YYYY-WW' 应输出 '2025-01'）；
-    // 与解析侧"WW 与 MM/DD 共存时优先 MM/DD"保持一致，保证组合格式（如 'YYYY-MM-DD-WW'）往返一致
-    if (format.includes('WW') && !format.includes('MM') && !format.includes('DD')) {
-        const isoYear = getISOWeekYear(date)
-        tokens.YYYY = String(isoYear)
-        tokens.YY = String(isoYear).slice(-2)
     }
     let result = format
     for (const [token, value] of Object.entries(tokens)) {
@@ -72,7 +88,7 @@ export function parseFormattedDate(text: string, format: string): Date | null {
     const trimmed = text.trim()
     const escaped = format.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     const tokenRegex = escaped
-        .replace(/YYYY/g, '(\\d{4})')
+        .replace(/YYYY/g, `(\\d{${YEAR_TOKEN_WIDTH}})`)
         .replace(/YY/g, '(\\d{2})')
         .replace(/MM/g, '(\\d{1,2})')
         .replace(/DD/g, '(\\d{1,2})')
@@ -112,7 +128,7 @@ export function parseFormattedDate(text: string, format: string): Date | null {
         const minutes = parts.mm ?? 0
         const seconds = parts.ss ?? 0
         if (!isValidTime(hours, minutes, seconds)) return null
-        const date = new Date(isoDate.getFullYear(), isoDate.getMonth(), isoDate.getDate(), hours, minutes, seconds)
+        const date = createLocalDate(isoDate.getFullYear(), isoDate.getMonth(), isoDate.getDate(), hours, minutes, seconds)
         if (Number.isNaN(date.getTime())) return null
         return date
     }
@@ -122,7 +138,7 @@ export function parseFormattedDate(text: string, format: string): Date | null {
     const minutes = parts.mm ?? 0
     const seconds = parts.ss ?? 0
     if (!isValidTime(hours, minutes, seconds)) return null
-    const date = new Date(year, month, day, hours, minutes, seconds)
+    const date = createLocalDate(year, month, day, hours, minutes, seconds)
     if (Number.isNaN(date.getTime())) return null
     if (date.getFullYear() !== year) return null
     if (date.getMonth() !== month) return null
@@ -134,14 +150,8 @@ export function parseFormattedDate(text: string, format: string): Date | null {
 function dateFromISOWeek(year: number, week: number): Date | null {
     if (week < 1 || week > 53) return null
     // Jan 4 始终在第 1 周
-    const jan4 = new Date(year, 0, 4)
-    const jan4Day = jan4.getDay() || 7 // 周日=7
-    // 第 1 周的周一 = Jan 4 - (jan4Day - 1) 天
-    // 注意：week 1 的周一可能落在 year-1 的 12 月底（如 2025-W01 周一为 2024-12-30）
-    const week1Monday = new Date(jan4)
-    week1Monday.setDate(jan4.getDate() - (jan4Day - 1))
-    const result = new Date(week1Monday)
-    result.setDate(week1Monday.getDate() + (week - 1) * 7)
+    const result = getWeekStartDate(createLocalDate(year, 0, 4))
+    result.setDate(result.getDate() + (week - 1) * 7)
     // 仅部分年份存在第 53 周，回验避免静默返回下一年的第 1 周日期
     if (getISOWeekNumber(result) !== week) return null
     return result

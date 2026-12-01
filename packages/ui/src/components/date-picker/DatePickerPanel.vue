@@ -1,22 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, h } from 'vue'
-
-const DatePicker = defineAsyncComponent(async () => {
-    try {
-        const mod = await import('v-calendar')
-        await import('v-calendar/style.css')
-        return mod.DatePicker
-    } catch {
-        console.warn('[BrutxUI] Calendar component requires v-calendar. Install it: pnpm add v-calendar')
-        // 可见错误占位：避免静默渲染空白日历区域
-        return {
-            name: 'CalendarUnavailable',
-            render: () =>
-                h('div', { class: 'p-4 text-sm font-bold text-brutal-destructive' },
-                    '[BrutxUI] v-calendar is not installed: pnpm add v-calendar'),
-        }
-    }
-})
+import { computed } from 'vue'
 import { ChevronLeft, ChevronRight } from '@lucide/vue'
 import { cn } from '@/lib/utils'
 import { brutalPress } from '@/lib/brutal-interaction-variants'
@@ -26,6 +9,7 @@ import { type DatePickerShortcut } from './types'
 import { isDateWithinBounds, resolveShortcutValue } from './date-picker-utils'
 import DatePickerPanelFooter from './DatePickerPanelFooter.vue'
 import { useCalendarDayEvents } from './calendar-day-events'
+import { CalendarComponent } from './calendar-component'
 import './panel-styles.css'
 
 interface DatePickerPanelProps {
@@ -157,7 +141,7 @@ function getShortcutClasses(shortcut: DatePickerShortcut): string {
 
         <div class="flex flex-col">
             <div :class="rootClasses">
-                <DatePicker
+                <CalendarComponent
                     :model-value="modelValue"
                     mode="date"
                     :min-date="minDate"
@@ -171,11 +155,6 @@ function getShortcutClasses(shortcut: DatePickerShortcut): string {
                     <template #header-prev-button>
                         <ChevronLeft class="w-4 h-4" />
                     </template>
-                    <template #header-title="{ title }">
-                        <span class="font-black text-xs sm:text-sm tracking-tight uppercase text-brutal-fg">
-                            {{ title }}
-                        </span>
-                    </template>
                     <template #header-next-button>
                         <ChevronRight class="w-4 h-4" />
                     </template>
@@ -188,7 +167,7 @@ function getShortcutClasses(shortcut: DatePickerShortcut): string {
                             {{ day.label }}
                         </div>
                     </template>
-                </DatePicker>
+                </CalendarComponent>
             </div>
 
             <DatePickerPanelFooter

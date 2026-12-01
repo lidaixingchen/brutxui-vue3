@@ -18,8 +18,8 @@ afterEach(() => {
 
 const range = (start: number, end: number): DateRange => [new Date(2026, 4, start), new Date(2026, 4, end)]
 
-function mountRange(component: Component) {
-    const value = ref<DateRange | null>(range(10, 11))
+function mountRange(component: Component, initial = range(10, 11), limits: { minDate?: Date; maxDate?: Date } = {}) {
+    const value = ref<DateRange | null>(initial)
     const updates: Array<DateRange | null> = []
     let accept = true
     wrapper = mount(defineComponent({
@@ -28,6 +28,7 @@ function mountRange(component: Component) {
             return () => h(component, {
                 modelValue: value.value,
                 clearable: true,
+                ...limits,
                 'onUpdate:modelValue': (next: DateRange | null) => {
                     updates.push(next)
                     const unchanged = next?.[0].getTime() === value.value?.[0].getTime()
@@ -105,4 +106,33 @@ it('publishes completion when the user selects the original range after a differ
     await expect.poll(() => updates).toEqual([range(10, 10), range(10, 13), range(10, 11)])
     expect(value.value).toEqual(range(10, 11))
     await expect.poll(highlightedDays).toEqual([10, 11])
+})
+
+it('selects a bounded range across years 0099 and 0100 using the calendar grid', async () => {
+    function date(year: number, month: number, day: number) {
+        const value = new Date(2026, 0, 1)
+        value.setFullYear(year, month, day)
+        return value
+    }
+    const minDate = date(99, 11, 29)
+    const start = date(99, 11, 31)
+    const end = date(100, 0, 2)
+    const { value, updates } = mountRange(DatePickerRange, [minDate, date(99, 11, 30)], { minDate, maxDate: end })
+    await userEvent.click(wrapper!.element.querySelector<HTMLElement>('[role="combobox"]')!)
+    const title = () => document.querySelector('.vc-title')?.textContent
+    await expect.poll(title).toContain('0099')
+    expect((await calendarDay(28)).getAttribute('aria-disabled')).toBe('true')
+    const lastDay = await calendarDay(31)
+    await userEvent.click(lastDay)
+    await expect.poll(() => updates.at(-1)).toEqual([start, start])
+    lastDay.focus()
+    await userEvent.keyboard('[ArrowRight]')
+    await expect.poll(title).toContain('0100')
+    expect((await calendarDay(3)).getAttribute('aria-disabled')).toBe('true')
+    await userEvent.click(await calendarDay(2))
+    await expect.poll(() => value.value).toEqual([start, end])
+    const confirm = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"] button'))
+        .find(button => button.textContent?.trim() === 'Confirm')!
+    await userEvent.click(confirm)
+    expect(updates.at(-1)).toEqual([start, end])
 })

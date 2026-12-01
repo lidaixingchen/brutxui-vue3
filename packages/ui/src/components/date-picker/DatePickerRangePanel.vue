@@ -1,23 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, h, ref, useTemplateRef, watch } from 'vue'
-import type { createDatePicker } from 'v-calendar'
-
-const DatePicker = defineAsyncComponent(async () => {
-    try {
-        const mod = await import('v-calendar')
-        await import('v-calendar/style.css')
-        return mod.DatePicker
-    } catch {
-        console.warn('[BrutxUI] Calendar component requires v-calendar. Install it: pnpm add v-calendar')
-        // 可见错误占位：避免静默渲染空白日历区域
-        return {
-            name: 'CalendarUnavailable',
-            render: () =>
-                h('div', { class: 'p-4 text-sm font-bold text-brutal-destructive' },
-                    '[BrutxUI] v-calendar is not installed: pnpm add v-calendar'),
-        }
-    }
-})
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import { ChevronLeft, ChevronRight } from '@lucide/vue'
 import { cn } from '@/lib/utils'
 import { brutalPress } from '@/lib/brutal-interaction-variants'
@@ -27,6 +9,7 @@ import { type DatePickerRangeShortcut, type DateRange } from './types'
 import { isDateWithinBounds, resolveRangeShortcutValue } from './date-picker-utils'
 import DatePickerPanelFooter from './DatePickerPanelFooter.vue'
 import { useCalendarDayEvents } from './calendar-day-events'
+import { CalendarComponent } from './calendar-component'
 import { type CalendarRange, useCalendarRangePreview } from './calendar-range-preview'
 import './panel-styles.css'
 
@@ -74,17 +57,15 @@ const vCalendarModelValue = computed<CalendarRange | null>(() => {
     return { start: props.modelValue[0], end: props.modelValue[1] }
 })
 
-type CalendarContext = ReturnType<typeof createDatePicker>
-type CalendarPicker = Pick<CalendarContext, 'updateValue'> & {
-    isDragging: boolean
-    dateParts: CalendarContext['dateParts']['value']
-}
-
-const calendar = useTemplateRef<CalendarPicker>('calendar')
+const calendar = useTemplateRef<{
+    isDragging?: boolean
+    selectedRange: CalendarRange | null
+    finishDrag: (value: CalendarRange | null) => void
+}>('calendar')
 const { modelValue: calendarModelValue, hasPreview, finishPreview, cancelPreview, recordPreview } =
     useCalendarRangePreview(() => vCalendarModelValue.value, (value) => {
         if (calendar.value?.isDragging) {
-            void calendar.value.updateValue(value, { dragging: false })
+            calendar.value.finishDrag(value)
         }
     })
 
@@ -94,9 +75,9 @@ watch(() => calendar.value?.isDragging, (isDragging) => {
 
 function completeCalendarRange(dayDisabled: boolean) {
     if (dayDisabled || !hasPreview() || !calendar.value || calendar.value.isDragging) return
-    const [start, end] = calendar.value.dateParts
+    const range = calendar.value.selectedRange
     // v-calendar 仅在内部选区变化时通知，结束拖动时也可能选回原区间。
-    if (start && end) onCalendarUpdate({ start: start.date, end: end.date })
+    if (range) onCalendarUpdate(range)
 }
 
 function emitRange(value: CalendarRange | null) {
@@ -253,7 +234,7 @@ function getShortcutClasses(shortcut: DatePickerRangeShortcut): string {
 
         <div class="flex flex-col">
             <div :class="rootClasses">
-                <DatePicker
+                <CalendarComponent
                     ref="calendar"
                     :model-value="calendarModelValue"
                     mode="date"
@@ -271,11 +252,6 @@ function getShortcutClasses(shortcut: DatePickerRangeShortcut): string {
                     <template #header-prev-button>
                         <ChevronLeft class="w-4 h-4" />
                     </template>
-                    <template #header-title="{ title }">
-                        <span class="font-black text-xs sm:text-sm tracking-tight uppercase text-brutal-fg">
-                            {{ title }}
-                        </span>
-                    </template>
                     <template #header-next-button>
                         <ChevronRight class="w-4 h-4" />
                     </template>
@@ -288,7 +264,7 @@ function getShortcutClasses(shortcut: DatePickerRangeShortcut): string {
                             {{ day.label }}
                         </div>
                     </template>
-                </DatePicker>
+                </CalendarComponent>
             </div>
 
             <DatePickerPanelFooter

@@ -18,14 +18,15 @@ export function useDatePickerSelection<TValue extends Date | readonly [Date, Dat
     isSameValue: (a: TValue | null, b: TValue | null) => boolean,
 ) {
     const internalOpen = ref(false)
+    const controlledOpen = computed(() => toValue(options.openProp))
+    const interactionBlocked = computed(() => Boolean(toValue(options.disabled) || toValue(options.readonly)))
+    const awaitingControlledClose = ref(false)
     const open = computed({
-        get: () => {
-            const controlledOpen = toValue(options.openProp)
-            return controlledOpen !== undefined ? controlledOpen : internalOpen.value
-        },
+        get: () => !interactionBlocked.value && !awaitingControlledClose.value
+            && (controlledOpen.value ?? internalOpen.value),
         set: (value: boolean) => {
-            if (value && toValue(options.readonly)) return
-            if (toValue(options.openProp) === undefined) internalOpen.value = value
+            if (awaitingControlledClose.value || (value && interactionBlocked.value)) return
+            if (controlledOpen.value === undefined) internalOpen.value = value
             options.emitUpdateOpen?.(value)
         },
     })
@@ -35,6 +36,19 @@ export function useDatePickerSelection<TValue extends Date | readonly [Date, Dat
     const readonlyDisplayValue: DeepReadonly<Ref<TValue | null>> = readonly(displayValue)
     let suppressCloseChange = false
 
+    watch([interactionBlocked, controlledOpen], ([blocked, controlled]) => {
+        // 父级确认关闭或解除绑定前，已取消的面板会保持关闭。
+        if (controlled !== true) awaitingControlledClose.value = false
+        if (controlled !== undefined) internalOpen.value = controlled && !awaitingControlledClose.value
+        if (!blocked || !internalOpen.value) return
+
+        displayValue.value = getModelValue()
+        suppressCloseChange = true
+        awaitingControlledClose.value = controlled === true
+        internalOpen.value = false
+        options.emitUpdateOpen?.(false)
+    }, { immediate: true })
+
     watch(open, (isOpen) => {
         if (isOpen) {
             suppressCloseChange = false
@@ -43,32 +57,22 @@ export function useDatePickerSelection<TValue extends Date | readonly [Date, Dat
             return
         }
 
+        const blocked = interactionBlocked.value
+        if (blocked) displayValue.value = getModelValue()
         options.emit('close')
-        if (suppressCloseChange) {
+        if (suppressCloseChange || blocked) {
             suppressCloseChange = false
         } else if (!isSameValue(displayValue.value, getModelValue())) {
             options.emit('change', displayValue.value)
         }
     })
 
-    watch(() => toValue(options.disabled), (isDisabled) => {
-        if (!isDisabled || !(toValue(options.openProp) ?? internalOpen.value)) return
-
-        displayValue.value = getModelValue()
-        suppressCloseChange = true
-        open.value = false
-    }, { immediate: true })
-
-    watch(() => toValue(options.openProp), (value) => {
-        if (value !== undefined) internalOpen.value = value
-    }, { immediate: true })
-
     watch(() => toValue(options.modelValue), (value) => {
         displayValue.value = value ?? null
     })
 
     function handlePanelUpdate(value: TValue | null) {
-        if (toValue(options.disabled)) return
+        if (interactionBlocked.value || awaitingControlledClose.value) return
         displayValue.value = value
         // 面板清除后会补发一次空值更新。重新选值后，关闭面板时再比较当前值。
         if (value !== null) suppressCloseChange = false
@@ -76,7 +80,7 @@ export function useDatePickerSelection<TValue extends Date | readonly [Date, Dat
     }
 
     function commitSelection(value: TValue | null) {
-        if (toValue(options.disabled)) return false
+        if (interactionBlocked.value) return false
         displayValue.value = value
         options.emit('update:modelValue', value)
         options.emit('change', value)
@@ -85,11 +89,11 @@ export function useDatePickerSelection<TValue extends Date | readonly [Date, Dat
     }
 
     function handlePanelConfirm(value: TValue | null) {
-        if (commitSelection(value)) open.value = false
+        if (!awaitingControlledClose.value && commitSelection(value)) open.value = false
     }
 
     function handlePanelClear() {
-        commitSelection(null)
+        if (!awaitingControlledClose.value) commitSelection(null)
     }
 
     function handleClearClick(event: Event) {
@@ -99,7 +103,7 @@ export function useDatePickerSelection<TValue extends Date | readonly [Date, Dat
 
     function handleTriggerKeydown(event: KeyboardEvent) {
         if (
-            (toValue(options.disabled) || toValue(options.readonly))
+            interactionBlocked.value
             && (event.key === 'Enter' || event.key === ' ')
         ) {
             event.preventDefault()

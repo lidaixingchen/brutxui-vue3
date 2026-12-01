@@ -2,6 +2,7 @@ import {
     formatDate,
     parseFormattedDate,
     getISOWeekNumber,
+    getISOWeekYear,
     getWeekStartDate,
 } from './date'
 
@@ -119,6 +120,38 @@ function pad2(value: number): string {
 }
 
 describe('parseFormattedDate', () => {
+    it.each([['0099', 99], ['0999', 999], ['2026', 2026]])('roundtrips calendar year %s', (textYear, year) => {
+        const date = new Date(2026, 0, 5)
+        date.setFullYear(year)
+        const format = 'YYYY-MM-DD'
+        const text = `${textYear}-01-05`
+        expect(formatDate(date, format)).toBe(text)
+        expect(parseFormattedDate(text, format)).toEqual(date)
+
+        date.setHours(14, 30, 45)
+        expect(formatDate(date, `${format} HH:mm:ss`)).toBe(`${text} 14:30:45`)
+        expect(parseFormattedDate(`${text} 14:30:45`, `${format} HH:mm:ss`)).toEqual(date)
+    })
+
+    it.each([
+        [99, 0, 1, '0099-01', '0098-12-29'],
+        [99, 11, 31, '0099-53', '0099-12-28'],
+        [999, 0, 1, '0999-01', '0998-12-31'],
+        [999, 11, 31, '1000-01', '0999-12-30'],
+        [2026, 0, 1, '2026-01', '2025-12-29'],
+    ])('roundtrips the ISO week of %i-%i-%i', (year, month, day, week, monday) => {
+        const date = new Date(2026, 0, 1)
+        date.setFullYear(year, month, day)
+        const [isoYear, isoWeek] = week.split('-').map(Number)
+        expect(getISOWeekYear(date)).toBe(isoYear)
+        expect(getISOWeekNumber(date)).toBe(isoWeek)
+        expect(formatDate(date, 'YYYY-WW')).toBe(week)
+        expect(formatDate(parseFormattedDate(week, 'YYYY-WW'), 'YYYY-MM-DD')).toBe(monday)
+        expect(formatDate(parseFormattedDate(`${week} 14:30:45`, 'YYYY-WW HH:mm:ss'), 'YYYY-MM-DD HH:mm:ss'))
+            .toBe(`${monday} 14:30:45`)
+        expect(parseFormattedDate(formatDate(date, 'YYYY-MM-DD-WW'), 'YYYY-MM-DD-WW')).toEqual(date)
+    })
+
     it('parses YYYY-MM-DD correctly', () => {
         const result = parseFormattedDate('2026-01-05', 'YYYY-MM-DD')
         expect(result).not.toBeNull()

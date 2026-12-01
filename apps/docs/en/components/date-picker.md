@@ -207,6 +207,8 @@ const year = ref(null)
 
 When `clearable` is enabled and a value is selected, the `DatePicker`, `DatePickerRange`, `DateTimePicker`, `MonthPicker`, `WeekPicker`, and `YearPicker` trigger and separate clear button move together on hover and press. The clear icon stays aligned with the space reserved in the trigger. After keyboard clearing updates the value and removes the clear button, focus returns to the actual trigger. The clear button uses the shared keyboard focus ring. The clear button is hidden when `disabled` or `readonly` is set.
 
+Enabling `readonly` while the panel is open closes it, discards selections the parent has yet to accept, and preserves the bound value. A controlled picker emits `update:open(false)`. Once the parent sets `open` to `false` or removes the binding, turning off `readonly` allows the panel to open again.
+
 For a read-only `DatePickerRange`, Enter and Space do not open the panel, while Tab and Shift+Tab can still move focus away from the trigger.
 
 ### Date Range Constraints
@@ -244,6 +246,8 @@ Supports `YYYY`, `YY`, `MM`, `DD`, `HH`, `mm`, `ss`, `WW` (ISO week number) toke
 ```
 
 `displayFormat` only affects the string shown in the input. It does not change the types of `modelValue`, `minDate`, `maxDate`, `shortcuts`, or emitted payloads; those public APIs always use `Date`, `[Date, Date]`, or `null`. For cross-time-zone datetime consistency, normalize values in your application as `Date`, timestamps, or full ISO strings with explicit offsets before converting them to `Date`; do not rely on native parsing of arbitrary date strings.
+
+`YYYY` pads shorter years with leading zeros, as in `0099` and `0999`. The calendar displays and selects dates in their actual calendar year. Ranges can cross year boundaries within `minDate` and `maxDate`. The native form fields of `DatePicker` and `DateTimePicker` use the same year format. With `YYYY-WW`, the year is the ISO week year, and parsing returns the Monday of that week.
 
 Setting `modelValue` synchronizes the display of the date pickers and their panels. User selection and clearing emit `update:modelValue`. The range panel also uses this event to publish a preview before the end date is selected. Confirming in a popup picker commits the current value and emits `change`.
 
@@ -329,7 +333,7 @@ const {
 | `modelValue` | `MaybeRefOrGetter<Date \| null>` | `null` | Currently selected date (supports v-model) |
 | `displayFormat` | `MaybeRefOrGetter<string>` | `'YYYY-MM-DD'` | Display format (supports `YYYY`, `YY`, `MM`, `DD`, `HH`, `mm`, `ss`, `WW` tokens) |
 | `disabled` | `MaybeRefOrGetter<boolean>` | `false` | Whether disabled |
-| `readonly` | `MaybeRefOrGetter<boolean>` | `false` | Prevents opening the panel internally |
+| `readonly` | `MaybeRefOrGetter<boolean>` | `false` | Closes the panel and blocks opening, selection, confirmation, and clearing |
 | `openProp` | `MaybeRefOrGetter<boolean \| undefined>` | `undefined` | Controlled open state; omitted values use internal state |
 | `emitUpdateOpen` | `(value: boolean) => void` | — | Called on open-state requests to synchronize controlled state with openProp |
 | `emit` | `DatePickerEmit` | — | Event emission function (required, type consistent with component emits) |
