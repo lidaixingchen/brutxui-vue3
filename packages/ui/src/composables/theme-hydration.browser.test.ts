@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { createSSRApp, defineComponent, h, nextTick } from 'vue'
 import { renderToString } from '@vue/server-renderer'
-import { createTheme, provideTheme, useTheme, destroyFallback, type ThemeSnapshot, type UseThemeReturn } from './useTheme'
+import { BrutxUIPlugin } from '../plugin'
+import { createTheme, provideTheme, useTheme, destroyFallback, THEME_KEY, type ThemeOptions, type ThemeSnapshot, type UseThemeReturn } from './useTheme'
 
 describe('Theme SSR to Browser Hydration', () => {
     let host: HTMLDivElement | null = null
@@ -166,43 +167,73 @@ describe('Theme SSR to Browser Hydration', () => {
         clientApp.unmount()
     })
 
-    it('does not trigger initTheme prematurely when initialization is manual', async () => {
-        let clientTheme: UseThemeReturn | null = null
+    it('applies explicitly selected preferences only after manual initialization', async () => {
+        let clientTheme!: UseThemeReturn
         const snapshot: ThemeSnapshot = {
             theme: 'pastel',
             colorMode: 'light',
             resolvedColorMode: 'light',
         }
 
-        const Consumer = defineComponent({
-            setup() {
-                clientTheme = useTheme()
-                return () => h('div', 'test')
-            },
+        const root = document.documentElement
+        root.classList.add('theme-pastel')
+        localStorage.setItem('brutx-theme', 'warm')
+        localStorage.setItem('brutx-color-mode', 'system')
+        const readPreferences = () => ({
+            pastel: root.classList.contains('theme-pastel'),
+            mono: root.classList.contains('theme-mono'),
+            dark: root.classList.contains('dark'),
+            storedTheme: localStorage.getItem('brutx-theme'),
+            storedMode: localStorage.getItem('brutx-color-mode'),
         })
+        const beforeHydration = readPreferences()
+        let duringHydration: ReturnType<typeof readPreferences> | undefined
 
-        const ClientRoot = defineComponent({
-            setup() {
-                provideTheme({
-                    initialState: snapshot,
-                    initialization: 'manual',
-                })
-                return () => h(Consumer)
-            },
-        })
+        const buildApp = (onSetup?: (theme: UseThemeReturn) => void) => {
+            const app = createSSRApp(defineComponent({
+                setup() {
+                    const theme = useTheme()
+                    theme.setTheme('mono')
+                    theme.toggleColorMode()
+                    onSetup?.(theme)
+                    return () => h('div', `${theme.theme.value}/${theme.resolvedColorMode.value}`)
+                },
+            }))
+            const options: ThemeOptions = { initialState: snapshot, initialization: 'manual' }
+            if (onSetup) {
+                app.use(BrutxUIPlugin, { theme: options })
+            } else {
+                app.provide(THEME_KEY, createTheme(options))
+            }
+            return app
+        }
 
         host = document.createElement('div')
-        host.innerHTML = '<div>test</div>'
+        host.innerHTML = await renderToString(buildApp())
+        expect(readPreferences()).toEqual(beforeHydration)
+        const serverNode = host.firstChild
         document.body.appendChild(host)
 
-        const clientApp = createSSRApp(ClientRoot)
+        const clientApp = buildApp((theme) => {
+            clientTheme = theme
+            duringHydration = readPreferences()
+        })
         clientApp.mount(host)
         await nextTick()
 
-        expect(document.documentElement.classList.contains('theme-pastel')).toBe(false)
+        expect(host.firstChild).toBe(serverNode)
+        expect(host.textContent).toBe('mono/dark')
+        expect(duringHydration).toEqual(beforeHydration)
+        expect(readPreferences()).toEqual(beforeHydration)
 
-        clientTheme!.initTheme()
-        expect(document.documentElement.classList.contains('theme-pastel')).toBe(true)
+        clientTheme.initTheme()
+        expect(readPreferences()).toEqual({
+            pastel: false,
+            mono: true,
+            dark: true,
+            storedTheme: 'mono',
+            storedMode: 'dark',
+        })
 
         clientApp.unmount()
     })

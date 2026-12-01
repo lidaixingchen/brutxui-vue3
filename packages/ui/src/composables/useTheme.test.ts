@@ -213,6 +213,44 @@ describe('useTheme', () => {
         })
 
         describe('initTheme', () => {
+            it('commits manual changes and starts watching system color mode at initialization', () => {
+                const retainedVariable = '--theme-test-retained'
+                const removedVariable = '--theme-test-removed'
+                const style = document.documentElement.style
+                style.setProperty(removedVariable, 'old')
+                const theme = createTheme({ initialization: 'manual' })
+                theme.setTheme('mono')
+                theme.applyColorMode('system')
+                theme.setCustomVariable(retainedVariable, 'new')
+                theme.removeCustomVariable(removedVariable)
+
+                expect(theme.theme.value).toBe('mono')
+                expect(theme.colorMode.value).toBe('system')
+                expect(document.documentElement.classList.contains('theme-mono')).toBe(false)
+                expect(style.getPropertyValue(retainedVariable)).toBe('')
+                expect(style.getPropertyValue(removedVariable)).toBe('old')
+                expect(mockSafeSetStorageItem).not.toHaveBeenCalled()
+                expect(mockAddEventListener).not.toHaveBeenCalled()
+
+                theme.initTheme()
+                theme.initTheme()
+                expect(style.getPropertyValue(retainedVariable)).toBe('new')
+                expect(style.getPropertyValue(removedVariable)).toBe('')
+                expect(mockSafeSetStorageItem.mock.calls).toEqual([
+                    ['brutx-theme', 'mono'],
+                    ['brutx-color-mode', 'system'],
+                ])
+                expect(mockAddEventListener).toHaveBeenCalledTimes(1)
+                const systemChange = mockAddEventListener.mock.calls[0]?.[1]
+                systemChange({ matches: true })
+                expect(theme.resolvedColorMode.value).toBe('dark')
+                expect(document.documentElement.classList.contains('dark')).toBe(true)
+
+                theme.destroy()
+                expect(mockRemoveEventListener).toHaveBeenCalledWith('change', systemChange)
+                style.removeProperty(retainedVariable)
+            })
+
             it('should load saved theme from localStorage', () => {
                 mockSafeGetStorageItem.mockImplementation((key: string) => {
                     if (key === 'brutx-theme') return 'warm'

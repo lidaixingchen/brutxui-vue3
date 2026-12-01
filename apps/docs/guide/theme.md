@@ -425,6 +425,12 @@ const {
 | `initTheme()` | `() => void` | 从 localStorage 恢复用户偏好，或跟随系统偏好 |
 | `destroy()` | `() => void` | 清理 matchMedia 监听器（组件卸载时自动调用） |
 
+### SSR 手动初始化
+
+使用插件的 `theme` 选项或 `provideTheme()` 时，可指定 `initialization: 'manual'`，并在服务端渲染与客户端首帧使用同一份 `initialState`。等所有依赖该主题实例的水合边界完成后，再调用 `initTheme()`。
+
+显式初始化之前，`setTheme()`、`applyColorMode()` 和 `toggleColorMode()` 仅更新当前主题实例，自定义 CSS 变量变更也暂存在实例中。调用 `initTheme()` 后，实例将主题、颜色模式及待应用的 CSS 变量同步到文档根元素，保存显式选择，并开始监听系统颜色模式。
+
 ### 使用示例
 
 在应用入口调用 `initTheme` 恢复用户上次的选择：

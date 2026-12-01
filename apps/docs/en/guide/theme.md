@@ -425,6 +425,12 @@ const {
 | `initTheme()` | `() => void` | Restores preference from localStorage or follows system |
 | `destroy()` | `() => void` | Disposes matchMedia event listeners |
 
+### Manual initialization for SSR
+
+Set `initialization: 'manual'` in the plugin's `theme` option or in `provideTheme()`, and use the same `initialState` for the server render and the first client render. Call `initTheme()` after all hydration boundaries that use this theme instance have completed.
+
+Before initialization, `setTheme()`, `applyColorMode()`, and `toggleColorMode()` update the theme instance only. The instance also holds pending custom CSS variable changes. Calling `initTheme()` applies the theme, color mode, and pending CSS variables to the document root, saves explicit preferences, and starts watching the system color mode.
+
 ### Example
 
 Restore preferences at application launch:

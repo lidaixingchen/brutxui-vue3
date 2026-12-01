@@ -73,6 +73,7 @@ function getThemeClass(name: ThemeName): string {
 }
 
 export function createTheme(options?: ThemeOptions): UseThemeReturn {
+    const initialization = options?.initialization ?? 'mounted'
     const defaultTheme: ThemeName = options?.initialState?.theme ?? options?.defaultTheme ?? 'classic'
     const defaultColorMode: ColorMode = options?.initialState?.colorMode ?? options?.defaultColorMode ?? 'light'
     const defaultIsSystemDark = options?.initialState
@@ -82,11 +83,12 @@ export function createTheme(options?: ThemeOptions): UseThemeReturn {
     const theme = ref<ThemeName>(defaultTheme)
     const colorMode = ref<ColorMode>(defaultColorMode)
     const isSystemDark = ref<boolean>(defaultIsSystemDark)
-    let mediaQuery: MediaQueryList | null = null
+    let mediaQuery: MediaQueryList | undefined
     let initialized = false
 
     let explicitThemeSet = false
     let explicitColorModeSet = false
+    const pendingCustomVariables = new Map<`--${string}`, string | null>()
 
     const resolvedColorMode = computed<ResolvedColorMode>(() => {
         if (colorMode.value === 'system') {
@@ -105,10 +107,14 @@ export function createTheme(options?: ThemeOptions): UseThemeReturn {
         root.classList.add(getThemeClass(name))
     }
 
-    function applyTheme(name: ThemeName) {
+    function canApplyPreferences() {
+        return hasDocument && isClient && (initialized || initialization !== 'manual')
+    }
+
+    function setTheme(name: ThemeName) {
         theme.value = name
         explicitThemeSet = true
-        if (hasDocument && isClient) {
+        if (canApplyPreferences()) {
             applyThemeToDom(name)
             safeSetStorageItem('brutx-theme', name)
         }
@@ -128,13 +134,9 @@ export function createTheme(options?: ThemeOptions): UseThemeReturn {
     function applyColorMode(mode: ColorMode) {
         colorMode.value = mode
         explicitColorModeSet = true
-        if (hasDocument && isClient) {
+        if (canApplyPreferences()) {
             safeSetStorageItem('brutx-color-mode', mode)
-            if (mode === 'system') {
-                applyResolvedMode(isSystemDark.value ? 'dark' : 'light')
-            } else {
-                applyResolvedMode(mode)
-            }
+            applyResolvedMode(resolvedColorMode.value)
         }
     }
 
@@ -143,17 +145,21 @@ export function createTheme(options?: ThemeOptions): UseThemeReturn {
         applyColorMode(newMode)
     }
 
-    function setTheme(name: ThemeName) {
-        applyTheme(name)
-    }
-
     function setCustomVariable(name: `--${string}`, value: string) {
         if (!hasDocument || !isClient) return
+        if (!canApplyPreferences()) {
+            pendingCustomVariables.set(name, value)
+            return
+        }
         getDocument()?.documentElement.style.setProperty(name, value)
     }
 
     function removeCustomVariable(name: `--${string}`) {
         if (!hasDocument || !isClient) return
+        if (!canApplyPreferences()) {
+            pendingCustomVariables.set(name, null)
+            return
+        }
         getDocument()?.documentElement.style.removeProperty(name)
     }
 
@@ -168,61 +174,38 @@ export function createTheme(options?: ThemeOptions): UseThemeReturn {
         if (!isClient || initialized) return
         initialized = true
 
-        if (isClient) {
-            const mq = matchMedia('(prefers-color-scheme: dark)')
-            if (mq) {
-                mediaQuery = mq
-                isSystemDark.value = mq.matches
-                mq.addEventListener('change', onSystemDarkChange)
-            }
+        mediaQuery = matchMedia('(prefers-color-scheme: dark)')
+        if (mediaQuery) {
+            isSystemDark.value = mediaQuery.matches
+            mediaQuery.addEventListener('change', onSystemDarkChange)
         }
 
-        if (!explicitThemeSet) {
-            if (options?.initialState?.theme) {
-                applyThemeToDom(theme.value)
-            } else {
-                const savedThemeRaw = safeGetStorageItem('brutx-theme')
-                const savedTheme = isValidTheme(savedThemeRaw) ? savedThemeRaw : null
-                if (savedTheme) {
-                    theme.value = savedTheme
-                    applyThemeToDom(savedTheme)
-                } else {
-                    applyThemeToDom(theme.value)
-                }
-            }
-        } else {
-            applyThemeToDom(theme.value)
+        if (!explicitThemeSet && !options?.initialState?.theme) {
+            const savedTheme = safeGetStorageItem('brutx-theme')
+            if (isValidTheme(savedTheme)) theme.value = savedTheme
         }
 
-        if (!explicitColorModeSet) {
-            if (options?.initialState?.colorMode) {
-                if (colorMode.value === 'system') {
-                    applyResolvedMode(isSystemDark.value ? 'dark' : 'light')
-                } else {
-                    applyResolvedMode(colorMode.value as ResolvedColorMode)
-                }
+        if (!explicitColorModeSet && !options?.initialState?.colorMode) {
+            const savedMode = safeGetStorageItem('brutx-color-mode')
+            colorMode.value = isValidColorMode(savedMode) ? savedMode : 'system'
+        }
+
+        applyThemeToDom(theme.value)
+        applyResolvedMode(resolvedColorMode.value)
+
+        if (initialization === 'manual' && hasDocument) {
+            if (explicitThemeSet) safeSetStorageItem('brutx-theme', theme.value)
+            if (explicitColorModeSet) safeSetStorageItem('brutx-color-mode', colorMode.value)
+        }
+
+        for (const [name, value] of pendingCustomVariables) {
+            if (value === null) {
+                removeCustomVariable(name)
             } else {
-                const savedModeRaw = safeGetStorageItem('brutx-color-mode')
-                const savedMode = isValidColorMode(savedModeRaw) ? savedModeRaw : null
-                if (savedMode) {
-                    colorMode.value = savedMode
-                    if (savedMode === 'system') {
-                        applyResolvedMode(isSystemDark.value ? 'dark' : 'light')
-                    } else {
-                        applyResolvedMode(savedMode)
-                    }
-                } else {
-                    colorMode.value = 'system'
-                    applyResolvedMode(isSystemDark.value ? 'dark' : 'light')
-                }
-            }
-        } else {
-            if (colorMode.value === 'system') {
-                applyResolvedMode(isSystemDark.value ? 'dark' : 'light')
-            } else {
-                applyResolvedMode(colorMode.value as ResolvedColorMode)
+                setCustomVariable(name, value)
             }
         }
+        pendingCustomVariables.clear()
     }
 
     function getSnapshot(): ThemeSnapshot {
@@ -235,7 +218,7 @@ export function createTheme(options?: ThemeOptions): UseThemeReturn {
 
     function destroy() {
         mediaQuery?.removeEventListener('change', onSystemDarkChange)
-        mediaQuery = null
+        mediaQuery = undefined
         initialized = false
     }
 
@@ -255,7 +238,7 @@ export function createTheme(options?: ThemeOptions): UseThemeReturn {
     }
 
     Object.defineProperty(returnObj, '__initialization', {
-        value: options?.initialization ?? 'mounted',
+        value: initialization,
         enumerable: false,
         writable: false,
     })
@@ -274,8 +257,8 @@ export function provideTheme(options?: ThemeOptions): UseThemeReturn {
     const theme = createTheme(options)
     provide(THEME_KEY, theme)
 
-    if (isClient && getCurrentInstance() && options?.initialization !== 'manual') {
-        onMounted(() => theme.initTheme())
+    if (isClient && getCurrentInstance()) {
+        if (options?.initialization !== 'manual') onMounted(() => theme.initTheme())
         onUnmounted(() => theme.destroy())
     }
 
