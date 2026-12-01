@@ -20,7 +20,7 @@ import type {
 import { BUILTIN_RULES } from './rules/index.js';
 import { ProjectContext } from '../project-context.js';
 import { readManifest } from '../manifest.js';
-import { CONFIG_FILE_NAME, readConfigSnapshotSafe, resolveConfig } from '../config.js';
+import { CONFIG_FILE_NAME, findConfigSnapshot, resolveConfig } from '../config.js';
 import { CliError } from '../error.js';
 import { assertSafePath } from '../security.js';
 import { CustomRuleLoader } from './custom-rule-loader.js';
@@ -154,19 +154,24 @@ export class DiagnosticEngine {
     private async createContext(options: DiagnoseOptions): Promise<DiagnosticContext> {
         const cwd = path.resolve(options.cwd ?? options.context?.cwd ?? process.cwd());
         const fs = options.context?.fs ?? options.fs;
-        const snapshot = await readConfigSnapshotSafe(cwd, fs);
+        let configError: CliError | undefined;
+        const snapshot = await findConfigSnapshot(cwd, fs).catch(error => {
+            if (!(error instanceof CliError) || error.code !== 'CONFIG_INVALID') throw error;
+            configError = error;
+            return null;
+        });
         const projectContext = options.context ?? await ProjectContext.loadUninitialized(cwd, {
             fs,
-            configOverride: snapshot?.config,
-            optionalConfig: true,
+            configOverride: snapshot?.config ?? null,
         });
 
         return {
             cwd,
             projectContext,
             fs: projectContext.fs,
-            config: options.context?.config ?? snapshot?.config ?? null,
+            config: configError ? null : options.context?.config ?? snapshot?.config ?? null,
             rawConfig: snapshot?.raw ?? null,
+            configError,
             manifest: await readManifest(cwd, projectContext.fs),
             offline: options.offline ?? false,
         };

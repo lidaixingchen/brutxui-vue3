@@ -222,13 +222,18 @@ async function main(): Promise<void> {
 
         if (error instanceof CliError) {
             logger.error(error.message);
+            const reportFailure = error.code === 'DOCTOR_FAILED' || error.code === 'CONFIG_NOT_FOUND' || error.code === 'CONFIG_INVALID';
             for (const line of getCliErrorAdvice(error)) {
-                logger.info(line);
+                if (reportFailure) logger.warn(line);
+                else logger.info(line);
             }
 
             if (verbose && error.stack) {
-                logger.newLine();
-                logger.dim(error.stack);
+                if (reportFailure) logger.warn(error.stack);
+                else {
+                    logger.newLine();
+                    logger.dim(error.stack);
+                }
             }
 
             process.exit(error.exitCode);

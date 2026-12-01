@@ -6,7 +6,7 @@ import type { BrutalistConfig, ListOptions, InstalledComponentInfo } from '../sr
 
 vi.mock('../src/lib/config.js', async (importOriginal) => {
     const actual = await importOriginal<typeof import('../src/lib/config.js')>();
-    return { ...actual, readConfigSafe: vi.fn() };
+    return { ...actual, readConfigOptional: vi.fn() };
 });
 
 vi.mock('../src/lib/project.js', async (importOriginal) => {
@@ -14,13 +14,13 @@ vi.mock('../src/lib/project.js', async (importOriginal) => {
     return { ...actual, resolveAliasPath: vi.fn() };
 });
 
-import { readConfigSafe } from '../src/lib/config.js';
+import { readConfigOptional } from '../src/lib/config.js';
 import { RegistryClient } from '../src/lib/registry-client.js';
 import * as project from '../src/lib/project.js';
 import { list } from '../src/commands/list.js';
 import { CliError } from '../src/lib/error.js';
 
-const mockedReadConfigSafe = vi.mocked(readConfigSafe);
+const mockedReadConfigOptional = vi.mocked(readConfigOptional);
 const mockedResolveAliasPath = vi.mocked(project.resolveAliasPath);
 
 function makeConfig(overrides: Partial<BrutalistConfig> = {}): BrutalistConfig {
@@ -56,7 +56,7 @@ describe('list command', () => {
 
     beforeEach(async () => {
         tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'brutx-list-'));
-        mockedReadConfigSafe.mockReset();
+        mockedReadConfigOptional.mockReset();
         mockedResolveAliasPath.mockReset();
 
         mockedResolveAliasPath.mockImplementation(async (alias: string) => {
@@ -70,8 +70,8 @@ describe('list command', () => {
     });
 
     describe('no config', () => {
-        it('throws CliError when readConfigSafe returns null', async () => {
-            mockedReadConfigSafe.mockResolvedValue(null);
+        it('throws CliError when readConfigOptional returns null', async () => {
+            mockedReadConfigOptional.mockResolvedValue(null);
 
             await expect(
                 list({ cwd: tmpDir, silent: true }),
@@ -79,13 +79,13 @@ describe('list command', () => {
 
             await expect(
                 list({ cwd: tmpDir, silent: true }),
-            ).rejects.toThrow('No components.json found. Run `brutx-vue init` first.');
+            ).rejects.toThrow('No components.json found');
         });
     });
 
     describe('no installed components', () => {
         it('logs message when components directory is empty', async () => {
-            mockedReadConfigSafe.mockResolvedValue(makeConfig());
+            mockedReadConfigOptional.mockResolvedValue(makeConfig());
             await fs.ensureDir(path.join(tmpDir, 'src', 'components'));
 
             const infoSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -105,7 +105,7 @@ describe('list command', () => {
         });
 
         it('logs message when components directory does not exist', async () => {
-            mockedReadConfigSafe.mockResolvedValue(makeConfig());
+            mockedReadConfigOptional.mockResolvedValue(makeConfig());
 
             // Components dir does not exist at all — resolveAliasPath still returns the path
             let stdoutOutput = '';
@@ -122,7 +122,7 @@ describe('list command', () => {
 
     describe('lists installed components', () => {
         it('detects button and card components with correct file counts', async () => {
-            mockedReadConfigSafe.mockResolvedValue(makeConfig());
+            mockedReadConfigOptional.mockResolvedValue(makeConfig());
 
             const buttonDir = path.join(tmpDir, 'src', 'components', 'button');
             await fs.ensureDir(buttonDir);
@@ -159,7 +159,7 @@ describe('list command', () => {
         });
 
         it('merges manifest metadata into scanned components', async () => {
-            mockedReadConfigSafe.mockResolvedValue(makeConfig());
+            mockedReadConfigOptional.mockResolvedValue(makeConfig());
 
             const buttonDir = path.join(tmpDir, 'src', 'components', 'button');
             await fs.ensureDir(buttonDir);
@@ -205,7 +205,7 @@ describe('list command', () => {
         });
 
         it('lists manifest-only components when local component directory is missing', async () => {
-            mockedReadConfigSafe.mockResolvedValue(makeConfig());
+            mockedReadConfigOptional.mockResolvedValue(makeConfig());
 
             const manifestPath = path.join(tmpDir, '.brutx', 'manifest.json');
             await fs.ensureDir(path.dirname(manifestPath));
@@ -246,7 +246,7 @@ describe('list command', () => {
         });
 
         it('checks manifest integrity against registry when requested', async () => {
-            mockedReadConfigSafe.mockResolvedValue(makeConfig());
+            mockedReadConfigOptional.mockResolvedValue(makeConfig());
             const fetchItemSpy = vi.spyOn(RegistryClient.prototype, 'fetchItem').mockResolvedValue({
                 name: 'button',
                 type: 'registry:ui',
@@ -296,7 +296,7 @@ describe('list command', () => {
         });
 
         it('handles missing local integrity during update check', async () => {
-            mockedReadConfigSafe.mockResolvedValue(makeConfig());
+            mockedReadConfigOptional.mockResolvedValue(makeConfig());
 
             const buttonDir = path.join(tmpDir, 'src', 'components', 'button');
             await fs.ensureDir(buttonDir);
@@ -308,7 +308,7 @@ describe('list command', () => {
         });
 
         it('handles missing remote integrity during update check', async () => {
-            mockedReadConfigSafe.mockResolvedValue(makeConfig());
+            mockedReadConfigOptional.mockResolvedValue(makeConfig());
             vi.spyOn(RegistryClient.prototype, 'fetchItem').mockResolvedValue({
                 name: 'button',
                 type: 'registry:ui',
@@ -348,7 +348,7 @@ describe('list command', () => {
         });
 
         it('handles remote fetch failure gracefully during update check', async () => {
-            mockedReadConfigSafe.mockResolvedValue(makeConfig());
+            mockedReadConfigOptional.mockResolvedValue(makeConfig());
             vi.spyOn(RegistryClient.prototype, 'fetchItem').mockRejectedValue(new Error('Connection timeout'));
 
             const buttonDir = path.join(tmpDir, 'src', 'components', 'button');
@@ -379,7 +379,7 @@ describe('list command', () => {
 
     describe('JSON output', () => {
         it('produces valid JSON with expected shape', async () => {
-            mockedReadConfigSafe.mockResolvedValue(makeConfig());
+            mockedReadConfigOptional.mockResolvedValue(makeConfig());
 
             const compDir = path.join(tmpDir, 'src', 'components', 'alert');
             await fs.ensureDir(compDir);
@@ -406,7 +406,7 @@ describe('list command', () => {
         });
 
         it('fileCount matches actual file count in files array', async () => {
-            mockedReadConfigSafe.mockResolvedValue(makeConfig());
+            mockedReadConfigOptional.mockResolvedValue(makeConfig());
 
             const compDir = path.join(tmpDir, 'src', 'components', 'badge');
             await fs.ensureDir(compDir);
@@ -424,7 +424,7 @@ describe('list command', () => {
 
     describe('extracts dependencies', () => {
         it('parses import statements from .vue and .ts files', async () => {
-            mockedReadConfigSafe.mockResolvedValue(makeConfig());
+            mockedReadConfigOptional.mockResolvedValue(makeConfig());
 
             const compDir = path.join(tmpDir, 'src', 'components', 'icon-button');
             await fs.ensureDir(compDir);
@@ -449,7 +449,7 @@ import { cn } from '@/lib/utils';
         });
 
         it('deduplicates dependencies across multiple files', async () => {
-            mockedReadConfigSafe.mockResolvedValue(makeConfig());
+            mockedReadConfigOptional.mockResolvedValue(makeConfig());
 
             const compDir = path.join(tmpDir, 'src', 'components', 'dialog');
             await fs.ensureDir(compDir);
@@ -482,7 +482,7 @@ import { DialogTrigger } from 'reka-ui';
 
     describe('skips empty directories', () => {
         it('does not include empty component directories in results', async () => {
-            mockedReadConfigSafe.mockResolvedValue(makeConfig());
+            mockedReadConfigOptional.mockResolvedValue(makeConfig());
 
             // One valid component
             const validDir = path.join(tmpDir, 'src', 'components', 'valid');
@@ -501,7 +501,7 @@ import { DialogTrigger } from 'reka-ui';
 
     describe('skips directories without .vue files', () => {
         it('excludes directories that only contain .ts files', async () => {
-            mockedReadConfigSafe.mockResolvedValue(makeConfig());
+            mockedReadConfigOptional.mockResolvedValue(makeConfig());
 
             // Directory with only .ts files
             const tsOnlyDir = path.join(tmpDir, 'src', 'components', 'utils-only');
@@ -523,7 +523,7 @@ import { DialogTrigger } from 'reka-ui';
 
     describe('components with subdirectories', () => {
         it('includes files from subdirectories and counts them correctly', async () => {
-            mockedReadConfigSafe.mockResolvedValue(makeConfig());
+            mockedReadConfigOptional.mockResolvedValue(makeConfig());
 
             const dataTableDir = path.join(tmpDir, 'src', 'components', 'data-table');
             await fs.ensureDir(dataTableDir);
@@ -549,7 +549,7 @@ import { DialogTrigger } from 'reka-ui';
         });
 
         it('handles deeply nested subdirectories', async () => {
-            mockedReadConfigSafe.mockResolvedValue(makeConfig());
+            mockedReadConfigOptional.mockResolvedValue(makeConfig());
 
             const compDir = path.join(tmpDir, 'src', 'components', 'form');
             await fs.ensureDir(compDir);
@@ -573,7 +573,7 @@ import { DialogTrigger } from 'reka-ui';
 
     describe('sorted alphabetically', () => {
         it('returns components sorted by name regardless of creation order', async () => {
-            mockedReadConfigSafe.mockResolvedValue(makeConfig());
+            mockedReadConfigOptional.mockResolvedValue(makeConfig());
 
             // Create components in non-alphabetical order
             const names = ['tooltip', 'alert', 'modal', 'badge', 'card'];
@@ -596,7 +596,7 @@ import { DialogTrigger } from 'reka-ui';
 
     describe('table output (non-JSON)', () => {
         it('calls printTable when json option is not set', async () => {
-            mockedReadConfigSafe.mockResolvedValue(makeConfig());
+            mockedReadConfigOptional.mockResolvedValue(makeConfig());
 
             const compDir = path.join(tmpDir, 'src', 'components', 'button');
             await fs.ensureDir(compDir);
@@ -621,7 +621,7 @@ import { DialogTrigger } from 'reka-ui';
         });
 
         it('shows manifest source in table output', async () => {
-            mockedReadConfigSafe.mockResolvedValue(makeConfig());
+            mockedReadConfigOptional.mockResolvedValue(makeConfig());
 
             const compDir = path.join(tmpDir, 'src', 'components', 'button');
             await fs.ensureDir(compDir);

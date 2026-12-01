@@ -617,7 +617,7 @@ BrutxUI 源码级分发体系内建了企业级防篡改与合规能力：
 | 错误代码 | 错误原因 | 建议对策 |
 | :--- | :--- | :--- |
 | `CONFIG_NOT_FOUND` | 未找到 `components.json` 配置文件 | 先在项目根目录运行 `brutx-vue init` 进行初始化 |
-| `CONFIG_INVALID` | `components.json` 格式错误或缺失必须字段 | 运行 `brutx-vue doctor --fix` 进行配置自愈修复 |
+| `CONFIG_INVALID` | `components.json` 包含无效的 JSON 或配置值 | 根据错误中的文件路径和原因修正现有配置，然后重试 |
 | `COMPONENT_NOT_FOUND` | 请求添加的组件不存在于注册表中 | 检查组件名称拼写，或运行 `brutx-vue list` 查看可用列表 |
 | `REGISTRY_FETCH_FAILED` | 无法连接到 Registry 注册表 | 检查本地网络环境，或使用 `--registry` 指定可访问的镜像源 |
 | `REGISTRY_OFFLINE_UNAVAILABLE` | 离线模式下请求的组件未在本地缓存中 | 切换为在线模式运行一次以预热缓存，或关闭 `--offline` |

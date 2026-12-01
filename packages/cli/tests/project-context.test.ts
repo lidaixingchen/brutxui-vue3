@@ -11,13 +11,11 @@ describe('ProjectContext', () => {
 
     const sampleConfig: BrutalistConfig = {
         $schema: 'https://brutx.dev/schema.json',
-        $version: '1.0.0',
+        $version: 1,
         style: 'brutalism',
         tailwind: {
             config: 'tailwind.config.js',
             css: 'src/assets/main.css',
-            baseColor: 'slate',
-            cssVariables: true,
         },
         aliases: {
             components: '@/components',
@@ -65,7 +63,7 @@ describe('ProjectContext', () => {
     it('should throw when loading uninitialized project via ProjectContext.load', async () => {
         await fs.remove(path.join(projectCwd, 'components.json'));
 
-        await expect(ProjectContext.load(projectCwd, { fs })).rejects.toThrow(/components\.json not found/);
+        await expect(ProjectContext.load(projectCwd, { fs })).rejects.toMatchObject({ code: 'CONFIG_NOT_FOUND' });
     });
 
     it('should load uninitialized project and support bindConfig', async () => {
@@ -74,7 +72,7 @@ describe('ProjectContext', () => {
         const ctx = await ProjectContext.loadUninitialized(projectCwd, { fs });
         expect(ctx.isConfigured).toBe(false);
         expect(ctx.config).toBeUndefined();
-        expect(() => ctx.requireConfig()).toThrow(/not initialized/);
+        expect(() => ctx.requireConfig()).toThrow('No components.json found');
 
         ctx.bindConfig(sampleConfig);
         expect(ctx.isConfigured).toBe(true);

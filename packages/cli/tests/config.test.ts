@@ -1,9 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import path from 'node:path';
 import { MemoryFileSystemAdapter } from 'brutx-shared-vue/fs';
 import {
     validateBrutalistConfig,
     migrateConfig,
     readConfig,
+    readConfigOptional,
     readConfigSafe,
 } from '../src/lib/config.js';
 import { CURRENT_CONFIG_VERSION, SCHEMA_URL } from '../src/lib/constants.js';
@@ -71,14 +73,35 @@ describe('Config Domain Module', () => {
 
     describe('readConfig and readConfigSafe (Side-effect free)', () => {
         it('throws when components.json is missing', async () => {
-            await expect(readConfig('/workspace', memoryFs)).rejects.toThrow('components.json not found');
+            await expect(readConfig('/workspace', memoryFs)).rejects.toMatchObject({ code: 'CONFIG_NOT_FOUND' });
+            expect(await readConfigOptional('/workspace', memoryFs)).toBeNull();
             expect(await readConfigSafe('/workspace', memoryFs)).toBeNull();
         });
 
         it('throws on malformed JSON', async () => {
             await memoryFs.writeFile('/workspace/components.json', '{ bad json');
-            await expect(readConfig('/workspace', memoryFs)).rejects.toThrow('Failed to parse components.json: invalid JSON');
+            await expect(readConfigOptional('/workspace', memoryFs)).rejects.toMatchObject({
+                code: 'CONFIG_INVALID',
+                message: expect.stringContaining(`Failed to parse components.json: invalid JSON in "${path.resolve('/workspace/components.json')}"`),
+                cause: expect.any(SyntaxError),
+            });
             expect(await readConfigSafe('/workspace', memoryFs)).toBeNull();
+        });
+
+        it.each(['targetPackage', 'caller', 'both'])('keeps the workspace %s dependency policy after config resolution', async installDependenciesTo => {
+            const workspace = { mode: 'hybrid', targetPackage: 'apps/web', sharedUtilsPackage: 'packages/shared', installDependenciesTo };
+            await memoryFs.writeJson('/workspace/components.json', { workspace });
+
+            expect(await readConfig('/workspace', memoryFs)).toMatchObject({ workspace });
+        });
+
+        it('reports an invalid workspace install policy with its filename', async () => {
+            await memoryFs.writeJson('/workspace/components.json', { workspace: { installDependenciesTo: 'other' } });
+
+            await expect(readConfig('/workspace', memoryFs)).rejects.toMatchObject({
+                code: 'CONFIG_INVALID',
+                message: expect.stringMatching(/components\.json.*workspace\.installDependenciesTo/),
+            });
         });
 
         it('reads valid config and does NOT pollute global signature mode or public keys', async () => {

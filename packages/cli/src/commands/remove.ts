@@ -47,15 +47,7 @@ async function removeInner(components: string[], options: RemoveOptions, cwd: st
         throw new CliError('Please specify at least one component to remove.');
     }
 
-    let context: ProjectContext;
-    try {
-        context = await ProjectContext.load(cwd);
-    } catch (error) {
-        throw new CliError('No components.json found. Run `brutx-vue init` first.', {
-            code: 'CONFIG_NOT_FOUND',
-            cause: error,
-        });
-    }
+    const context = await ProjectContext.load(cwd);
 
     const useCache = options.cache !== false;
     const removal = await prepareRemoveComponents(context, components, null, useCache);

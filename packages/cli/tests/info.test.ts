@@ -7,7 +7,7 @@ vi.mock('../src/lib/config.js', async (importOriginal) => {
     const original = await importOriginal<typeof import('../src/lib/config.js')>();
     return {
         ...original,
-        readConfigSafe: vi.fn(),
+        readConfigOptional: vi.fn(),
     };
 });
 
@@ -18,7 +18,7 @@ import type { BrutalistConfig, InfoOptions, RegistryItem } from '../src/lib/type
 import { DEFAULT_REGISTRY_URL, DEFAULT_REGISTRY_SOURCES } from '../src/lib/constants.js';
 import { CliError } from '../src/lib/error.js';
 
-const mockedReadConfigSafe = vi.mocked(configLib.readConfigSafe);
+const mockedReadConfigOptional = vi.mocked(configLib.readConfigOptional);
 let fetchItemSpy: ReturnType<typeof vi.spyOn>;
 function stubRegistryItem(item: RegistryItem, source = DEFAULT_REGISTRY_URL) {
     fetchItemSpy.mockResolvedValue({ item, source });
@@ -76,9 +76,9 @@ describe('info command', () => {
     });
 
     describe('no config', () => {
-        it('should throw CliError when readConfigSafe returns null', async () => {
+        it('should throw CliError when readConfigOptional returns null', async () => {
             tmpDir = await createTempDir();
-            mockedReadConfigSafe.mockResolvedValue(null);
+            mockedReadConfigOptional.mockResolvedValue(null);
 
             await expect(
                 info('button', { cwd: tmpDir, silent: true }),
@@ -87,18 +87,18 @@ describe('info command', () => {
 
         it('should include "brutx-vue init" hint in the error message', async () => {
             tmpDir = await createTempDir();
-            mockedReadConfigSafe.mockResolvedValue(null);
+            mockedReadConfigOptional.mockResolvedValue(null);
 
             await expect(
                 info('button', { cwd: tmpDir, silent: true }),
-            ).rejects.toThrow('Run `brutx-vue init` first.');
+            ).rejects.toThrow(`Run \`brutx-vue init --cwd "${tmpDir}"\` first.`);
         });
     });
 
     describe('installed component with registry', () => {
         it.each([false, true])('prefers files from the historical component directory (ui has files: %s)', async (uiHasFiles) => {
             tmpDir = await createTempDir();
-            mockedReadConfigSafe.mockResolvedValue(defaultConfig);
+            mockedReadConfigOptional.mockResolvedValue(defaultConfig);
             const legacyDir = path.join(tmpDir, 'src', 'components', 'card');
             const uiDir = path.join(tmpDir, 'src', 'components', 'ui', 'card');
             await fs.outputFile(path.join(legacyDir, 'Card.vue'), '<template>card</template>');
@@ -141,7 +141,7 @@ describe('info command', () => {
                         },
                     },
                 });
-                mockedReadConfigSafe.mockResolvedValue(defaultConfig);
+                mockedReadConfigOptional.mockResolvedValue(defaultConfig);
                 stubRegistryItem({ name, type: 'registry:ui', files: [] }, source);
 
                 const result = await runInfoJson(name, { cwd: tmpDir });
@@ -186,7 +186,7 @@ describe('info command', () => {
                     },
                 },
             });
-            mockedReadConfigSafe.mockResolvedValue({ ...defaultConfig, registries: [`${origin}/configured`] });
+            mockedReadConfigOptional.mockResolvedValue({ ...defaultConfig, registries: [`${origin}/configured`] });
             fetchItemSpy.mockResolvedValue({ item: { name, files: [] }, source: `${origin}${hit}` });
 
             const result = await runInfoJson(specifier, {
@@ -201,7 +201,7 @@ describe('info command', () => {
 
         it('should report status as installed with registry item and local files', async () => {
             tmpDir = await createTempDir();
-            mockedReadConfigSafe.mockResolvedValue(defaultConfig);
+            mockedReadConfigOptional.mockResolvedValue(defaultConfig);
 
             const registryItem: RegistryItem = {
                 name: 'button',
@@ -232,7 +232,7 @@ describe('info command', () => {
 
         it('should call getItem with the component name and default registry URL', async () => {
             tmpDir = await createTempDir();
-            mockedReadConfigSafe.mockResolvedValue(defaultConfig);
+            mockedReadConfigOptional.mockResolvedValue(defaultConfig);
 
             stubRegistryItem({
                 name: 'button',
@@ -253,7 +253,7 @@ describe('info command', () => {
     describe('not-installed component', () => {
         it('should report status as not-installed when registry item exists but no local files', async () => {
             tmpDir = await createTempDir();
-            mockedReadConfigSafe.mockResolvedValue(defaultConfig);
+            mockedReadConfigOptional.mockResolvedValue(defaultConfig);
 
             const registryItem: RegistryItem = {
                 name: 'button',
@@ -274,7 +274,7 @@ describe('info command', () => {
 
         it('should report not-installed when component directory does not exist', async () => {
             tmpDir = await createTempDir();
-            mockedReadConfigSafe.mockResolvedValue(defaultConfig);
+            mockedReadConfigOptional.mockResolvedValue(defaultConfig);
 
             stubRegistryItem({
                 name: 'card',
@@ -294,7 +294,7 @@ describe('info command', () => {
     describe('registry unreachable', () => {
         it('should report status as registry-unreachable when registry throws but local files exist', async () => {
             tmpDir = await createTempDir();
-            mockedReadConfigSafe.mockResolvedValue(defaultConfig);
+            mockedReadConfigOptional.mockResolvedValue(defaultConfig);
             fetchItemSpy.mockRejectedValue(new Error('Network error'));
 
             const componentDir = path.join(tmpDir, 'src', 'components', 'button');
@@ -312,7 +312,7 @@ describe('info command', () => {
 
         it('should gracefully handle various registry error types', async () => {
             tmpDir = await createTempDir();
-            mockedReadConfigSafe.mockResolvedValue(defaultConfig);
+            mockedReadConfigOptional.mockResolvedValue(defaultConfig);
             fetchItemSpy.mockRejectedValue(new Error('ETIMEDOUT'));
 
             const componentDir = path.join(tmpDir, 'src', 'components', 'button');
@@ -329,7 +329,7 @@ describe('info command', () => {
     describe('registry unreachable and no local files', () => {
         it('should report status as registry-unreachable when both registry and local files are unavailable', async () => {
             tmpDir = await createTempDir();
-            mockedReadConfigSafe.mockResolvedValue(defaultConfig);
+            mockedReadConfigOptional.mockResolvedValue(defaultConfig);
             fetchItemSpy.mockRejectedValue(new Error('Network error'));
 
             const result = await runInfoJson('nonexistent', { cwd: tmpDir });
@@ -342,7 +342,7 @@ describe('info command', () => {
 
         it('should report registry-unreachable when component directory is empty and registry fails', async () => {
             tmpDir = await createTempDir();
-            mockedReadConfigSafe.mockResolvedValue(defaultConfig);
+            mockedReadConfigOptional.mockResolvedValue(defaultConfig);
             fetchItemSpy.mockRejectedValue(new Error('Network error'));
 
             await fs.mkdirp(path.join(tmpDir, 'src', 'components', 'ghost'));
@@ -357,7 +357,7 @@ describe('info command', () => {
     describe('JSON output format', () => {
         it('should output valid JSON when json option is true', async () => {
             tmpDir = await createTempDir();
-            mockedReadConfigSafe.mockResolvedValue(defaultConfig);
+            mockedReadConfigOptional.mockResolvedValue(defaultConfig);
 
             stubRegistryItem({
                 name: 'button',
@@ -386,7 +386,7 @@ describe('info command', () => {
 
         it('should contain all expected keys in JSON output', async () => {
             tmpDir = await createTempDir();
-            mockedReadConfigSafe.mockResolvedValue(defaultConfig);
+            mockedReadConfigOptional.mockResolvedValue(defaultConfig);
 
             stubRegistryItem({
                 name: 'button',
@@ -405,7 +405,7 @@ describe('info command', () => {
 
         it('should include the registry source URL in JSON output', async () => {
             tmpDir = await createTempDir();
-            mockedReadConfigSafe.mockResolvedValue(defaultConfig);
+            mockedReadConfigOptional.mockResolvedValue(defaultConfig);
 
             stubRegistryItem({
                 name: 'button',
@@ -422,7 +422,7 @@ describe('info command', () => {
     describe('custom registry source', () => {
         it('should pass custom registry URL to getItem', async () => {
             tmpDir = await createTempDir();
-            mockedReadConfigSafe.mockResolvedValue(defaultConfig);
+            mockedReadConfigOptional.mockResolvedValue(defaultConfig);
 
             const customRegistry = 'https://custom-registry.example.com/registry';
             stubRegistryItem({
@@ -438,7 +438,7 @@ describe('info command', () => {
 
         it('should reflect custom registry source in JSON output', async () => {
             tmpDir = await createTempDir();
-            mockedReadConfigSafe.mockResolvedValue(defaultConfig);
+            mockedReadConfigOptional.mockResolvedValue(defaultConfig);
 
             const customRegistry = 'https://custom-registry.example.com/registry';
             stubRegistryItem({
@@ -454,7 +454,7 @@ describe('info command', () => {
 
         it('should use default registry URL when no registry option is provided', async () => {
             tmpDir = await createTempDir();
-            mockedReadConfigSafe.mockResolvedValue(defaultConfig);
+            mockedReadConfigOptional.mockResolvedValue(defaultConfig);
 
             stubRegistryItem({
                 name: 'button',
@@ -472,7 +472,7 @@ describe('info command', () => {
     describe('component with dependencies', () => {
         it('should include dependencies in registry item', async () => {
             tmpDir = await createTempDir();
-            mockedReadConfigSafe.mockResolvedValue(defaultConfig);
+            mockedReadConfigOptional.mockResolvedValue(defaultConfig);
 
             const registryItem: RegistryItem = {
                 name: 'data-table',
@@ -495,7 +495,7 @@ describe('info command', () => {
 
         it('should handle component with no dependencies', async () => {
             tmpDir = await createTempDir();
-            mockedReadConfigSafe.mockResolvedValue(defaultConfig);
+            mockedReadConfigOptional.mockResolvedValue(defaultConfig);
 
             const registryItem: RegistryItem = {
                 name: 'badge',
@@ -515,7 +515,7 @@ describe('info command', () => {
 
         it('should handle component with empty dependency arrays', async () => {
             tmpDir = await createTempDir();
-            mockedReadConfigSafe.mockResolvedValue(defaultConfig);
+            mockedReadConfigOptional.mockResolvedValue(defaultConfig);
 
             const registryItem: RegistryItem = {
                 name: 'badge',
@@ -539,7 +539,7 @@ describe('info command', () => {
     describe('local files with subdirectories', () => {
         it('should include nested file paths in localFiles', async () => {
             tmpDir = await createTempDir();
-            mockedReadConfigSafe.mockResolvedValue(defaultConfig);
+            mockedReadConfigOptional.mockResolvedValue(defaultConfig);
 
             stubRegistryItem({
                 name: 'data-table',
@@ -566,7 +566,7 @@ describe('info command', () => {
 
         it('should handle deeply nested subdirectories', async () => {
             tmpDir = await createTempDir();
-            mockedReadConfigSafe.mockResolvedValue(defaultConfig);
+            mockedReadConfigOptional.mockResolvedValue(defaultConfig);
 
             stubRegistryItem({
                 name: 'complex',
@@ -594,7 +594,7 @@ describe('info command', () => {
 
         it('should report registry-unreachable with subdirectory files even when registry is unreachable', async () => {
             tmpDir = await createTempDir();
-            mockedReadConfigSafe.mockResolvedValue(defaultConfig);
+            mockedReadConfigOptional.mockResolvedValue(defaultConfig);
             fetchItemSpy.mockRejectedValue(new Error('Network error'));
 
             const baseDir = path.join(tmpDir, 'src', 'components', 'data-table');
@@ -616,17 +616,17 @@ describe('info command', () => {
     describe('edge cases', () => {
         it('should use cwd from options instead of process.cwd()', async () => {
             tmpDir = await createTempDir();
-            mockedReadConfigSafe.mockResolvedValue(defaultConfig);
+            mockedReadConfigOptional.mockResolvedValue(defaultConfig);
             fetchItemSpy.mockRejectedValue(new Error('Network error'));
 
             await runInfoJson('button', { cwd: tmpDir });
 
-            expect(mockedReadConfigSafe).toHaveBeenCalledWith(tmpDir);
+            expect(mockedReadConfigOptional).toHaveBeenCalledWith(tmpDir, expect.anything());
         });
 
         it('should handle component with single file', async () => {
             tmpDir = await createTempDir();
-            mockedReadConfigSafe.mockResolvedValue(defaultConfig);
+            mockedReadConfigOptional.mockResolvedValue(defaultConfig);
 
             stubRegistryItem({
                 name: 'badge',
@@ -647,7 +647,7 @@ describe('info command', () => {
 
         it('should not produce JSON output when json option is false', async () => {
             tmpDir = await createTempDir();
-            mockedReadConfigSafe.mockResolvedValue(defaultConfig);
+            mockedReadConfigOptional.mockResolvedValue(defaultConfig);
 
             stubRegistryItem({
                 name: 'button',
@@ -674,7 +674,7 @@ describe('info command', () => {
 
         it('should correctly resolve alias path using config aliases', async () => {
             tmpDir = await createTempDir();
-            mockedReadConfigSafe.mockResolvedValue({
+            mockedReadConfigOptional.mockResolvedValue({
                 ...defaultConfig,
                 aliases: { ...defaultConfig.aliases, components: '@/custom' },
             });
@@ -688,7 +688,7 @@ describe('info command', () => {
     describe('not-found component', () => {
         it('should report not-found when registry returns 404 for the component', async () => {
             tmpDir = await createTempDir();
-            mockedReadConfigSafe.mockResolvedValue(defaultConfig);
+            mockedReadConfigOptional.mockResolvedValue(defaultConfig);
             fetchItemSpy.mockRejectedValue(
                 new CliError('Component "button" not found in registry: Not Found', {
                     code: 'COMPONENT_NOT_FOUND',
@@ -703,7 +703,7 @@ describe('info command', () => {
 
         it('should report not-found when local registry file is missing', async () => {
             tmpDir = await createTempDir();
-            mockedReadConfigSafe.mockResolvedValue(defaultConfig);
+            mockedReadConfigOptional.mockResolvedValue(defaultConfig);
             fetchItemSpy.mockRejectedValue(
                 new CliError('Component "button" not found in local registry: /tmp/registry', {
                     code: 'COMPONENT_NOT_FOUND',
@@ -717,7 +717,7 @@ describe('info command', () => {
 
         it('should keep registry-unreachable for network errors', async () => {
             tmpDir = await createTempDir();
-            mockedReadConfigSafe.mockResolvedValue(defaultConfig);
+            mockedReadConfigOptional.mockResolvedValue(defaultConfig);
             fetchItemSpy.mockRejectedValue(
                 new CliError('All 1 registry source(s) failed. Last error: ETIMEDOUT', {
                     code: 'REGISTRY_FETCH_FAILED',
@@ -733,7 +733,7 @@ describe('info command', () => {
     describe('component name path safety', () => {
         it('should throw PATH_UNSAFE for component name containing ".."', async () => {
             tmpDir = await createTempDir();
-            mockedReadConfigSafe.mockResolvedValue(defaultConfig);
+            mockedReadConfigOptional.mockResolvedValue(defaultConfig);
 
             await expect(info('../secret', { cwd: tmpDir, silent: true }))
                 .rejects.toMatchObject({ code: 'PATH_UNSAFE', exitCode: 2 });
@@ -741,7 +741,7 @@ describe('info command', () => {
 
         it('should throw PATH_UNSAFE for component name containing backslash', async () => {
             tmpDir = await createTempDir();
-            mockedReadConfigSafe.mockResolvedValue(defaultConfig);
+            mockedReadConfigOptional.mockResolvedValue(defaultConfig);
 
             await expect(info('a\\b', { cwd: tmpDir, silent: true }))
                 .rejects.toMatchObject({ code: 'PATH_UNSAFE' });
@@ -749,7 +749,7 @@ describe('info command', () => {
 
         it('should throw PATH_UNSAFE for names escaping the components dir after normalization', async () => {
             tmpDir = await createTempDir();
-            mockedReadConfigSafe.mockResolvedValue(defaultConfig);
+            mockedReadConfigOptional.mockResolvedValue(defaultConfig);
 
             // 'a/../../secret' 归一化后位于 components 目录之外，由解析后越界检查兜底拒绝
             await expect(info('a/../../secret', { cwd: tmpDir, silent: true }))
@@ -758,7 +758,7 @@ describe('info command', () => {
 
         it('should allow scoped component names (containing "/") inside the components dir', async () => {
             tmpDir = await createTempDir();
-            mockedReadConfigSafe.mockResolvedValue(defaultConfig);
+            mockedReadConfigOptional.mockResolvedValue(defaultConfig);
             fetchItemSpy.mockRejectedValue(
                 new CliError('All 1 registry source(s) failed. Last error: ETIMEDOUT', {
                     code: 'REGISTRY_FETCH_FAILED',

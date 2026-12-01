@@ -11,7 +11,7 @@ vi.mock('../src/lib/config.js', async (importOriginal) => {
     const original = await importOriginal<typeof import('../src/lib/config.js')>();
     return {
         ...original,
-        readConfigSafe: vi.fn(),
+        readConfigOptional: vi.fn(),
     };
 });
 
@@ -41,7 +41,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import fs from 'fs-extra';
 import os from 'os';
 import path from 'path';
-import { readConfigSafe } from '../src/lib/config.js';
+import { readConfigOptional } from '../src/lib/config.js';
 import { RegistryClient, parseComponentSpecifier } from '../src/lib/registry-client.js';
 import * as diffService from '../src/lib/services/diff-service.js';
 import * as prompts from '@inquirer/prompts';
@@ -49,7 +49,7 @@ import { update } from '../src/commands/update.js';
 import type { InstalledComponentManifest, RegistryItem, RegistryItemSnapshot } from '../src/lib/types.js';
 import type { ComponentUpdatePlanOptions, PlanFileAction } from '../src/lib/services/component-mutation-engine.js';
 
-const mockedReadConfigSafe = vi.mocked(readConfigSafe);
+const mockedReadConfigOptional = vi.mocked(readConfigOptional);
 const mockedGetInstalledComponents = vi.mocked(diffService.getInstalledComponents);
 const fetchItemWithMeta = () => vi.mocked(RegistryClient.prototype.fetchItemWithMeta);
 const mockedCheckbox = vi.mocked(prompts.checkbox);
@@ -78,7 +78,7 @@ describe('update command', () => {
         plannedChanges = {};
         savedEnv = process.env.BRUTX_NO_CACHE;
         process.env.BRUTX_NO_CACHE = '1';
-        mockedReadConfigSafe.mockResolvedValue(defaultConfig);
+        mockedReadConfigOptional.mockResolvedValue(defaultConfig);
 
         mockPlanUpdate.mockImplementation(async (opts: ComponentUpdatePlanOptions) => {
             const names = opts.components.map(specifier => parseComponentSpecifier(specifier).name);
@@ -159,7 +159,7 @@ describe('update command', () => {
 
     describe('no config', () => {
         it('should throw CliError when components.json not found', async () => {
-            mockedReadConfigSafe.mockResolvedValue(null);
+            mockedReadConfigOptional.mockResolvedValue(null);
 
             await expect(update([], { cwd: dummyCwd, silent: true }))
                 .rejects.toThrow('No components.json found');

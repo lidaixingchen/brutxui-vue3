@@ -3,7 +3,6 @@ import chalk from 'chalk';
 import ora from 'ora';
 import type { UpdateOptions, RegistryItemSnapshot } from '../lib/types.js';
 import {
-    readConfigSafe,
     CliError,
     logger,
     readManifest,
@@ -54,16 +53,8 @@ async function updateInner(components: string[], options: UpdateOptions, cwd: st
         });
     }
 
-    const config = await readConfigSafe(cwd);
-
-    if (!config) {
-        throw new CliError('No components.json found. Run `brutx-vue init` first.', {
-            code: 'CONFIG_NOT_FOUND',
-        });
-    }
-
-    const registryOverride = options.registry === undefined ? undefined : resolveRegistrySources(config, options.registry)[0];
-    const context = await ProjectContext.loadUninitialized(cwd, { configOverride: config });
+    const context = await ProjectContext.load(cwd);
+    const registryOverride = options.registry === undefined ? undefined : resolveRegistrySources(context.requireConfig(), options.registry)[0];
 
     const specifiers = components.length > 0
         ? components

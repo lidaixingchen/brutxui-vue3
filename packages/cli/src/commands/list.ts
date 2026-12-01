@@ -1,6 +1,6 @@
 import chalk from 'chalk';
 import type { ListOptions, InstalledComponentInfo } from '../lib/types.js';
-import { readConfigSafe, CliError, withOfflineScope, resolveRegistrySources, ProjectContext } from '../lib/index.js';
+import { withOfflineScope, resolveRegistrySources, ProjectContext } from '../lib/index.js';
 import { logger } from '../lib/logger.js';
 import { hasDependencyDeclarationChanges } from '../lib/registry-source.js';
 
@@ -141,18 +141,10 @@ export async function list(options: ListOptions): Promise<void> {
 }
 
 async function listInner(options: ListOptions, cwd: string): Promise<void> {
-    const config = await readConfigSafe(cwd);
-
-    if (!config) {
-        throw new CliError('No components.json found. Run `brutx-vue init` first.', {
-            code: 'CONFIG_NOT_FOUND',
-        });
-    }
-
-    const ctx = await ProjectContext.loadUninitialized(cwd, { configOverride: config });
+    const ctx = await ProjectContext.load(cwd);
     let infos = await ctx.getInstalledComponentInfos();
 
-    if (infos.length === 0) {
+    if (infos.length === 0 && !options.json) {
         logger.info('No installed components found.');
         return;
     }

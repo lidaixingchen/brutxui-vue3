@@ -2,6 +2,7 @@ import type { BrutalistConfig, BrutxManifest, CheckStatus } from '../types.js';
 import { FixId } from '../types.js';
 import type { ProjectContext } from '../project-context.js';
 import type { FileSystemAdapter } from '../fs/file-system-adapter.js';
+import type { CliError } from '../error.js';
 
 export type { CheckStatus };
 export { FixId };
@@ -60,6 +61,8 @@ export interface DiagnosticContext {
     readonly config: BrutalistConfig | null;
     /** components.json 中实际保存的字段 */
     readonly rawConfig?: Readonly<Record<string, unknown>> | null;
+    /** 配置文件读取或校验失败的原因 */
+    readonly configError?: CliError;
     /** 解析到的组件清单；无清单时为 null */
     readonly manifest: BrutxManifest | null;
     /** 是否处于离线模式 */

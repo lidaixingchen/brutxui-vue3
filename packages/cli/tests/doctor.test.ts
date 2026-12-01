@@ -149,7 +149,28 @@ describe('checkConfigExists', () => {
             const results = await runDoctor(cwd, { silent: true });
             const check = results.find((r) => r.name === 'components.json exists');
             expect(check?.status).toBe('error');
-            expect(check?.message).toContain('not found');
+            expect(check?.message).toContain('No components.json found');
+        } finally {
+            await fs.remove(cwd);
+        }
+    });
+
+    it('reports invalid JSON with its path and parse failure', async () => {
+        const cwd = await createTempProject();
+        try {
+            const configPath = path.join(cwd, 'components.json');
+            await fs.writeFile(configPath, '{');
+            const checks = await runDoctor(cwd, { silent: true, rule: 'config.exists' });
+
+            expect(checks).toHaveLength(1);
+            expect(checks[0]).toMatchObject({
+                ruleId: 'config.exists',
+                status: 'error',
+                message: expect.stringContaining(`invalid JSON in "${configPath}"`),
+                location: { file: 'components.json' },
+            });
+            expect(checks[0].message).not.toContain('brutx-vue init');
+            expect(await fs.readFile(configPath, 'utf-8')).toBe('{');
         } finally {
             await fs.remove(cwd);
         }

@@ -618,7 +618,7 @@ When an operation fails, the CLI provides standardized error codes with actionab
 | Error Code | Root Cause | Recommended Action |
 | :--- | :--- | :--- |
 | `CONFIG_NOT_FOUND` | Missing `components.json` file | Run `brutx-vue init` in your project root |
-| `CONFIG_INVALID` | Malformed or invalid `components.json` | Run `brutx-vue doctor --fix` to repair configuration |
+| `CONFIG_INVALID` | Invalid JSON or configuration values in `components.json` | Correct the reported problem in the indicated file and retry |
 | `COMPONENT_NOT_FOUND` | Component name not found in registry | Check spelling or run `brutx-vue list` to see available items |
 | `REGISTRY_FETCH_FAILED` | Cannot reach remote registry | Verify network connectivity or specify mirror with `--registry` |
 | `REGISTRY_OFFLINE_UNAVAILABLE` | Component is missing from cache in offline mode | Run online once to warm up cache or disable `--offline` |

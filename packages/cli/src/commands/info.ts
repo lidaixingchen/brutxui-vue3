@@ -2,7 +2,7 @@ import path from 'path';
 import chalk from 'chalk';
 import type { InfoOptions, InstalledComponentManifest, RegistryItem } from '../lib/types.js';
 import { assertSafeComponentName, isComponentNotFoundError, parseComponentSpecifier } from '../lib/registry-client.js';
-import { readConfigSafe, CliError, resolveRegistrySources, withOfflineScope } from '../lib/index.js';
+import { CliError, resolveRegistrySources, withOfflineScope } from '../lib/index.js';
 import { resolveInstalledFile } from '../lib/component-files.js';
 import { readManifest } from '../lib/manifest.js';
 import { ProjectContext } from '../lib/project-context.js';
@@ -176,15 +176,7 @@ export async function info(component: string, options: InfoOptions): Promise<voi
 }
 
 async function infoInner(component: string, options: InfoOptions, cwd: string): Promise<void> {
-    const config = await readConfigSafe(cwd);
-
-    if (!config) {
-        throw new CliError('No components.json found. Run `brutx-vue init` first.', {
-            code: 'CONFIG_NOT_FOUND',
-        });
-    }
-
-    const context = await ProjectContext.loadUninitialized(cwd, { configOverride: config });
+    const context = await ProjectContext.load(cwd);
     const result = await getComponentInfo(context, component, options.registry);
 
     if (options.json) {

@@ -4,7 +4,7 @@ import type {
     DiffResult,
     DiffOptions,
 } from '../lib/types.js';
-import { readConfigSafe, CliError, readManifest, withOfflineScope, withAuditLog, ProjectContext } from '../lib/index.js';
+import { CliError, readManifest, withOfflineScope, withAuditLog, ProjectContext } from '../lib/index.js';
 import { parseComponentSpecifier } from '../lib/registry-client.js';
 import { diffAllComponents, getInstalledComponents } from '../lib/services/diff-service.js';
 import { logger } from '../lib/logger.js';
@@ -126,15 +126,7 @@ export async function diff(options: DiffOptions): Promise<void> {
 
     const restoreOffline = withOfflineScope(options.offline === true);
     try {
-        const config = await readConfigSafe(cwd);
-
-        if (!config) {
-            throw new CliError('No components.json found. Run `brutx-vue init` first.', {
-                code: 'CONFIG_NOT_FOUND',
-            });
-        }
-
-        const context = await ProjectContext.loadUninitialized(cwd, { configOverride: config });
+        const context = await ProjectContext.load(cwd);
 
         const targetComponents = options.components?.length
             ? options.components

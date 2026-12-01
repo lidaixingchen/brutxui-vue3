@@ -1,7 +1,7 @@
 import path from 'path';
 import type { CheckResult, DiagnosticContext, DiagnosticRule, PlanFixResult } from '../types.js';
 import { FixId } from '../types.js';
-import { DEFAULT_CONFIG_STYLE } from '../../config.js';
+import { CONFIG_FILE_NAME, DEFAULT_CONFIG_STYLE, missingConfigError } from '../../config.js';
 import { CONFIG_FILES, CURRENT_CONFIG_VERSION, SCHEMA_URL } from '../../constants.js';
 
 export const configExistsRule: DiagnosticRule = {
@@ -16,7 +16,8 @@ export const configExistsRule: DiagnosticRule = {
                 category: 'config',
                 name: 'components.json exists',
                 status: 'error',
-                message: 'components.json not found. Run `brutx-vue init` first.',
+                message: ctx.configError?.message ?? missingConfigError(ctx.cwd).message,
+                ...(ctx.configError ? { location: { file: CONFIG_FILE_NAME } } : {}),
             };
         }
         return {

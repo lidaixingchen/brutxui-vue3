@@ -9,7 +9,7 @@ import { diff } from '../src/commands/diff.js';
 import { logger } from '../src/lib/logger.js';
 import type { BrutalistConfig, DiffResult, RegistryItem } from '../src/lib/types.js';
 
-let mockedReadConfigSafe: ReturnType<typeof vi.spyOn>;
+let mockedReadConfigOptional: ReturnType<typeof vi.spyOn>;
 let fetchItemSpy: ReturnType<typeof vi.spyOn>;
 
 function stubRegistryItem(item: RegistryItem, source: string = 'https://example.test/registry'): void {
@@ -79,7 +79,7 @@ describe('diff command', () => {
     let savedEnv: string | undefined;
 
     beforeEach(async () => {
-        mockedReadConfigSafe = vi.spyOn(configLib, 'readConfigSafe');
+        mockedReadConfigOptional = vi.spyOn(configLib, 'readConfigOptional');
         fetchItemSpy = vi.spyOn(RegistryClient.prototype, 'fetchItemWithMeta');
         tmpDir = await createTmpProject();
         savedEnv = process.env.BRUTX_NO_CACHE;
@@ -100,7 +100,7 @@ describe('diff command', () => {
             const installedSource = 'https://installed.example.test/registry';
             const configuredSource = 'https://configured.example.test/registry';
             const integrity = 'sha256-installed';
-            mockedReadConfigSafe.mockResolvedValue(createConfig({ registries: [configuredSource] }));
+            mockedReadConfigOptional.mockResolvedValue(createConfig({ registries: [configuredSource] }));
             await fs.outputJson(path.join(tmpDir, '.brutx', 'manifest.json'), {
                 version: 1,
                 components: {
@@ -149,7 +149,7 @@ describe('diff command', () => {
             const installedSource = `${installedUrl}/v1.2.0`;
             const localPath = 'src/composables/useButton.ts';
             const integrity = 'sha256-installed';
-            mockedReadConfigSafe.mockResolvedValue(createConfig({ registries: [`${origin}/configured`] }));
+            mockedReadConfigOptional.mockResolvedValue(createConfig({ registries: [`${origin}/configured`] }));
             await fs.outputFile(path.join(tmpDir, localPath), 'export const useButton = true');
             await fs.outputJson(path.join(tmpDir, '.brutx', 'manifest.json'), {
                 version: 1,
@@ -198,7 +198,7 @@ describe('diff command', () => {
         });
 
         it('discovers installed components from manifest when component directory is missing', async () => {
-            mockedReadConfigSafe.mockResolvedValue(createConfig());
+            mockedReadConfigOptional.mockResolvedValue(createConfig());
             await fs.ensureDir(path.join(tmpDir, '.brutx'));
             await fs.writeJson(path.join(tmpDir, '.brutx', 'manifest.json'), {
                 version: 1,
@@ -238,7 +238,7 @@ describe('diff command', () => {
         });
 
         it('should match registry file with backslash path to local file', async () => {
-            mockedReadConfigSafe.mockResolvedValue(createConfig());
+            mockedReadConfigOptional.mockResolvedValue(createConfig());
             await writeLocalFile(tmpDir, 'button', 'Button.vue', '<template>btn</template>');
 
             const registryItem: RegistryItem = {
@@ -259,7 +259,7 @@ describe('diff command', () => {
         });
 
         it('should match registry file with forward slash path to local file', async () => {
-            mockedReadConfigSafe.mockResolvedValue(createConfig());
+            mockedReadConfigOptional.mockResolvedValue(createConfig());
             await writeLocalFile(tmpDir, 'button', 'Button.vue', '<template>btn</template>');
 
             const registryItem: RegistryItem = {
@@ -280,7 +280,7 @@ describe('diff command', () => {
         });
 
         it('should match simple file name without directory prefix', async () => {
-            mockedReadConfigSafe.mockResolvedValue(createConfig());
+            mockedReadConfigOptional.mockResolvedValue(createConfig());
             await writeLocalFile(tmpDir, 'button', 'Button.vue', '<template>btn</template>');
 
             const registryItem: RegistryItem = {
@@ -303,7 +303,7 @@ describe('diff command', () => {
 
     describe('line ending normalization', () => {
         it('should treat CRLF and LF content as unchanged', async () => {
-            mockedReadConfigSafe.mockResolvedValue(createConfig());
+            mockedReadConfigOptional.mockResolvedValue(createConfig());
 
             const lfContent = 'line1\nline2\nline3\n';
             const crlfContent = 'line1\r\nline2\r\nline3\r\n';
@@ -322,7 +322,7 @@ describe('diff command', () => {
         });
 
         it('should treat CR-only and LF content as unchanged', async () => {
-            mockedReadConfigSafe.mockResolvedValue(createConfig());
+            mockedReadConfigOptional.mockResolvedValue(createConfig());
 
             const lfContent = 'line1\nline2\n';
             const crContent = 'line1\rline2\r';
@@ -341,7 +341,7 @@ describe('diff command', () => {
         });
 
         it('should treat mixed CRLF and LF as unchanged', async () => {
-            mockedReadConfigSafe.mockResolvedValue(createConfig());
+            mockedReadConfigOptional.mockResolvedValue(createConfig());
 
             const lfContent = 'line1\nline2\nline3\n';
             const mixedContent = 'line1\r\nline2\nline3\r\n';
@@ -360,7 +360,7 @@ describe('diff command', () => {
         });
 
         it('should still detect actual content differences with mixed line endings', async () => {
-            mockedReadConfigSafe.mockResolvedValue(createConfig());
+            mockedReadConfigOptional.mockResolvedValue(createConfig());
 
             const registryContent = 'line1\nline2\nline3\n';
             const localContent = 'line1\r\nmodified\r\nline3\r\n';
@@ -422,7 +422,7 @@ describe('diff command', () => {
                 text: 'UP-TO-DATE (1)',
             },
         ])('reports $title', async ({ installed, upstream, local, status, fileStatus, declarationsChanged, text }) => {
-            mockedReadConfigSafe.mockResolvedValue(createConfig());
+            mockedReadConfigOptional.mockResolvedValue(createConfig());
             await writeLocalFile(tmpDir, 'card', 'Card.vue', local);
             const source = 'https://example.test/registry';
             const integrity = 'sha256-installed';
@@ -480,7 +480,7 @@ describe('diff command', () => {
         });
 
         it('should mark file as modified when content differs', async () => {
-            mockedReadConfigSafe.mockResolvedValue(createConfig());
+            mockedReadConfigOptional.mockResolvedValue(createConfig());
             await writeLocalFile(tmpDir, 'button', 'Button.vue', '<template>local version</template>');
 
             stubRegistryItem({
@@ -501,7 +501,7 @@ describe('diff command', () => {
         });
 
         it('should compare manifest integrity with latest registry integrity', async () => {
-            mockedReadConfigSafe.mockResolvedValue(createConfig());
+            mockedReadConfigOptional.mockResolvedValue(createConfig());
             await writeLocalFile(tmpDir, 'button', 'Button.vue', '<template>button</template>');
             const manifestPath = path.join(tmpDir, '.brutx', 'manifest.json');
             await fs.ensureDir(path.dirname(manifestPath));
@@ -542,7 +542,7 @@ describe('diff command', () => {
         });
 
         it('should let --registry override manifest registry source', async () => {
-            mockedReadConfigSafe.mockResolvedValue(createConfig());
+            mockedReadConfigOptional.mockResolvedValue(createConfig());
             await writeLocalFile(tmpDir, 'button', 'Button.vue', '<template>button</template>');
             const manifestPath = path.join(tmpDir, '.brutx', 'manifest.json');
             await fs.ensureDir(path.dirname(manifestPath));
@@ -580,7 +580,7 @@ describe('diff command', () => {
         });
 
         it('should include unified diff patch for modified files', async () => {
-            mockedReadConfigSafe.mockResolvedValue(createConfig());
+            mockedReadConfigOptional.mockResolvedValue(createConfig());
             await writeLocalFile(tmpDir, 'button', 'Button.vue', '<template>local</template>\n');
 
             stubRegistryItem({
@@ -602,7 +602,7 @@ describe('diff command', () => {
         });
 
         it('should mark file as unchanged when content is identical', async () => {
-            mockedReadConfigSafe.mockResolvedValue(createConfig());
+            mockedReadConfigOptional.mockResolvedValue(createConfig());
             const content = '<template>exact same content</template>\n';
             await writeLocalFile(tmpDir, 'button', 'Button.vue', content);
 
@@ -620,7 +620,7 @@ describe('diff command', () => {
         });
 
         it('should mark file as added when registry has it but local does not', async () => {
-            mockedReadConfigSafe.mockResolvedValue(createConfig());
+            mockedReadConfigOptional.mockResolvedValue(createConfig());
             await fs.mkdirp(path.join(tmpDir, 'src', 'components', 'button'));
 
             stubRegistryItem({
@@ -643,7 +643,7 @@ describe('diff command', () => {
         });
 
         it('should mark file as removed when local has it but registry does not', async () => {
-            mockedReadConfigSafe.mockResolvedValue(createConfig());
+            mockedReadConfigOptional.mockResolvedValue(createConfig());
             await writeLocalFile(tmpDir, 'button', 'Button.vue', '<template>button</template>');
             await writeLocalFile(tmpDir, 'button', 'ExtraFile.vue', '<template>extra</template>');
 
@@ -668,7 +668,7 @@ describe('diff command', () => {
         });
 
         it('should mark component as modified when it has a mix of file statuses', async () => {
-            mockedReadConfigSafe.mockResolvedValue(createConfig());
+            mockedReadConfigOptional.mockResolvedValue(createConfig());
             await writeLocalFile(tmpDir, 'button', 'Button.vue', '<template>same</template>\n');
             await writeLocalFile(tmpDir, 'button', 'Helper.vue', '<template>local only</template>');
 
@@ -700,7 +700,7 @@ describe('diff command', () => {
 
     describe('integration', () => {
         it('should handle multiple components in a single diff', async () => {
-            mockedReadConfigSafe.mockResolvedValue(createConfig());
+            mockedReadConfigOptional.mockResolvedValue(createConfig());
 
             const buttonContent = '<template>button</template>\n';
             const inputContent = '<template>input</template>\n';
@@ -745,7 +745,7 @@ describe('diff command', () => {
         });
 
         it('should auto-discover installed components when none are specified', async () => {
-            mockedReadConfigSafe.mockResolvedValue(createConfig());
+            mockedReadConfigOptional.mockResolvedValue(createConfig());
             await writeLocalFile(tmpDir, 'button', 'Button.vue', 'btn');
             await writeLocalFile(tmpDir, 'input', 'Input.vue', 'inp');
 
@@ -764,7 +764,7 @@ describe('diff command', () => {
         });
 
         it('should handle component with subdirectories', async () => {
-            mockedReadConfigSafe.mockResolvedValue(createConfig());
+            mockedReadConfigOptional.mockResolvedValue(createConfig());
 
             await fs.mkdirp(path.join(tmpDir, 'src', 'components', 'data-table'));
             await fs.writeFile(
@@ -802,7 +802,7 @@ describe('diff command', () => {
         });
 
         it('should output valid JSON when json option is true', async () => {
-            mockedReadConfigSafe.mockResolvedValue(createConfig());
+            mockedReadConfigOptional.mockResolvedValue(createConfig());
             await writeLocalFile(tmpDir, 'button', 'Button.vue', 'btn');
 
             stubRegistryItem({
@@ -838,7 +838,7 @@ describe('diff command', () => {
         });
 
         it('should show update availability in non-JSON output when manifest integrity is outdated', async () => {
-            mockedReadConfigSafe.mockResolvedValue(createConfig());
+            mockedReadConfigOptional.mockResolvedValue(createConfig());
             await writeLocalFile(tmpDir, 'button', 'Button.vue', '<template>button</template>');
             const manifestPath = path.join(tmpDir, '.brutx', 'manifest.json');
             await fs.ensureDir(path.dirname(manifestPath));
@@ -894,7 +894,7 @@ describe('diff command', () => {
                     composables: '~/composables',
                 },
             });
-            mockedReadConfigSafe.mockResolvedValue(config);
+            mockedReadConfigOptional.mockResolvedValue(config);
 
             const localContent = '<script>\nimport { cn } from "~/lib/utils";\n</script>\n<template>btn</template>\n';
             await writeLocalFile(tmpDir, 'button', 'Button.vue', localContent);
@@ -919,7 +919,7 @@ describe('diff command', () => {
 
     describe('edge cases', () => {
         it('should handle empty component directory', async () => {
-            mockedReadConfigSafe.mockResolvedValue(createConfig());
+            mockedReadConfigOptional.mockResolvedValue(createConfig());
             await fs.mkdirp(path.join(tmpDir, 'src', 'components'));
 
             const output: string[] = [];
@@ -937,7 +937,7 @@ describe('diff command', () => {
         });
 
         it('should handle non-existent components directory', async () => {
-            mockedReadConfigSafe.mockResolvedValue(createConfig());
+            mockedReadConfigOptional.mockResolvedValue(createConfig());
 
             const aliasSpy = vi.spyOn(project, 'resolveAliasPath')
                 .mockResolvedValue(path.join(tmpDir, 'src', 'components'));
@@ -958,7 +958,7 @@ describe('diff command', () => {
         });
 
         it('should return registry-unreachable when registry is unreachable but local files exist', async () => {
-            mockedReadConfigSafe.mockResolvedValue(createConfig());
+            mockedReadConfigOptional.mockResolvedValue(createConfig());
             await writeLocalFile(tmpDir, 'button', 'Button.vue', '<template>btn</template>');
 
             fetchItemSpy.mockRejectedValue(new Error('Network error: registry unreachable'));
@@ -973,7 +973,7 @@ describe('diff command', () => {
         });
 
         it('should return registry-unreachable when registry is unreachable and no local files exist', async () => {
-            mockedReadConfigSafe.mockResolvedValue(createConfig());
+            mockedReadConfigOptional.mockResolvedValue(createConfig());
 
             fetchItemSpy.mockRejectedValue(new Error('Network error: registry unreachable'));
 
@@ -987,7 +987,7 @@ describe('diff command', () => {
         });
 
         it('should handle component with no files in registry', async () => {
-            mockedReadConfigSafe.mockResolvedValue(createConfig());
+            mockedReadConfigOptional.mockResolvedValue(createConfig());
             await writeLocalFile(tmpDir, 'button', 'Button.vue', '<template>btn</template>');
 
             stubRegistryItem({
@@ -1004,7 +1004,7 @@ describe('diff command', () => {
         });
 
         it('should throw CliError when components.json is missing', async () => {
-            mockedReadConfigSafe.mockResolvedValue(null);
+            mockedReadConfigOptional.mockResolvedValue(null);
 
             await expect(diff({
                 cwd: tmpDir,
@@ -1013,7 +1013,7 @@ describe('diff command', () => {
         });
 
         it('should handle all files being added (empty local component dir)', async () => {
-            mockedReadConfigSafe.mockResolvedValue(createConfig());
+            mockedReadConfigOptional.mockResolvedValue(createConfig());
             await fs.mkdirp(path.join(tmpDir, 'src', 'components', 'card'));
 
             stubRegistryItem({

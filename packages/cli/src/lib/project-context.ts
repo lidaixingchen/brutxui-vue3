@@ -29,6 +29,7 @@ import {
     type ResolvedTsConfig,
 } from './env-detector.js';
 import { ComponentScanner } from './component-scanner.js';
+import { missingConfigError, readConfigOptional } from './config.js';
 
 export interface ProjectEnvironmentInfo {
     projectType: ProjectType;
@@ -40,7 +41,7 @@ export interface ProjectEnvironmentInfo {
 
 export interface ProjectContextOptions {
     fs?: FileSystemAdapter;
-    configOverride?: BrutalistConfig;
+    configOverride?: BrutalistConfig | null;
     optionalConfig?: boolean;
     registryClient?: RegistryClient;
 }
@@ -106,22 +107,14 @@ export class ProjectContext {
 
     requireConfig(): BrutalistConfig {
         if (!this._config) {
-            throw new CliError('Project is not initialized with components.json. Run "brutx init" first.', {
-                code: 'CONFIG_NOT_FOUND',
-                exitCode: 1,
-            });
+            throw missingConfigError(this.cwd);
         }
         return this._config;
     }
 
     static async load(cwd: string = process.cwd(), options: ProjectContextOptions = {}): Promise<ProjectContext> {
         const ctx = await this.loadUninitialized(cwd, options);
-        if (!ctx.isConfigured) {
-            throw new CliError(`components.json not found in "${cwd}". Run "brutx init" first.`, {
-                code: 'CONFIG_NOT_FOUND',
-                exitCode: 1,
-            });
-        }
+        ctx.requireConfig();
         return ctx;
     }
 
@@ -147,21 +140,12 @@ export class ProjectContext {
             isNuxt,
         };
 
-        let config = options.configOverride;
-        if (!config) {
-            const configPath = path.join(resolvedCwd, 'components.json');
-            if (await fsAdapter.pathExists(configPath)) {
-                try {
-                    config = await fsAdapter.readJson<BrutalistConfig>(configPath);
-                } catch (error) {
-                    if (!options.optionalConfig) {
-                        throw new CliError(`Failed to parse components.json in "${resolvedCwd}": ${error instanceof Error ? error.message : String(error)}`, {
-                            code: 'CONFIG_INVALID',
-                            exitCode: 1,
-                        });
-                    }
-                    config = undefined;
-                }
+        let config = options.configOverride ?? undefined;
+        if (options.configOverride === undefined) {
+            try {
+                config = await readConfigOptional(resolvedCwd, fsAdapter) ?? undefined;
+            } catch (error) {
+                if (!options.optionalConfig || !(error instanceof CliError) || error.code !== 'CONFIG_INVALID') throw error;
             }
         }
 

@@ -9,7 +9,7 @@ export function getCliErrorAdvice(error: CliError): string[] {
             ];
         case 'CONFIG_INVALID':
             return [
-                'Run brutx-vue doctor --fix to repair fixable configuration issues.',
+                'Correct the reported problem in components.json and retry.',
                 'Use brutx-vue init --force only if you want to regenerate the config.',
             ];
         case 'REGISTRY_FETCH_FAILED':

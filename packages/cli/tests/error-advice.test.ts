@@ -21,12 +21,12 @@ describe('getCliErrorAdvice', () => {
         expect(advice.join('\n')).toContain('--no-cache');
     });
 
-    it('suggests doctor fix and force init for invalid config errors', () => {
+    it('suggests correcting or regenerating an invalid config', () => {
         const advice = getCliErrorAdvice(new CliError('Invalid config', {
             code: 'CONFIG_INVALID',
         }));
 
-        expect(advice.join('\n')).toContain('brutx-vue doctor --fix');
+        expect(advice.join('\n')).toContain('Correct the reported problem in components.json');
         expect(advice.join('\n')).toContain('brutx-vue init --force');
     });
 
