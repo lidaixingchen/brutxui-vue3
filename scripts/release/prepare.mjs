@@ -1,7 +1,8 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { readPassedReleaseCheck } from './check-record.mjs';
 
 // 发布准备一体化脚本：
@@ -52,8 +53,12 @@ function pnpm(args) {
     }
 }
 
-function uiVersion() {
-    return JSON.parse(readFileSync(UI_PKG_PATH, 'utf-8')).version;
+function uiPackage() {
+    return JSON.parse(readFileSync(UI_PKG_PATH, 'utf-8'));
+}
+
+function tagExists(tagName) {
+    return gitOk(['rev-parse', '-q', '--verify', `refs/tags/${tagName}`]);
 }
 
 /** 是否有已跟踪文件的未提交改动（未跟踪文件仅警告，不硬拦截） */
@@ -67,10 +72,39 @@ function untrackedFiles() {
         .filter((line) => line.startsWith('??'));
 }
 
-function pendingChangesets() {
-    const dir = path.join(repoRoot, '.changeset');
-    if (!existsSync(dir)) return [];
-    return readdirSync(dir).filter((f) => f.endsWith('.md') && f !== 'README.md');
+// 版本计划与 changeset version 共用工作区解析和 Changesets 库的版本。
+function loadChangesetsModule(name) {
+    const requireFromChangesets = createRequire(import.meta.resolve('@changesets/cli/package.json'));
+    return import(pathToFileURL(requireFromChangesets.resolve(name)));
+}
+
+async function readReleasePlan() {
+    const [{ getPackages }, { readConfig }, { readChangesets }, { assembleReleasePlan }] = await Promise.all([
+        loadChangesetsModule('@manypkg/get-packages'),
+        loadChangesetsModule('@changesets/config'),
+        loadChangesetsModule('@changesets/read'),
+        loadChangesetsModule('@changesets/assemble-release-plan'),
+    ]);
+    const packages = await getPackages(repoRoot);
+    const { config, errors } = await readConfig(packages.rootDir, packages);
+    if (errors) throw new Error(errors.join('\n'));
+    const preStateFile = path.join(repoRoot, '.changeset', 'pre.json');
+    const preState = existsSync(preStateFile) ? JSON.parse(readFileSync(preStateFile, 'utf-8')) : undefined;
+    const changesets = new Map((await readChangesets(repoRoot)).map(changeset => [changeset.id, changeset]));
+    const legacyPreFiles = preState?.changesets == null && preState?.initialVersions == null
+        ? []
+        : ['.changeset/pre.json'];
+    // 旧版预发布状态用 changesets 记录已处理的声明。预演只在计划中将它们归入 pre/。
+    for (const id of preState?.changesets ?? []) {
+        const changeset = changesets.get(id);
+        if (changeset) {
+            changesets.delete(id);
+            const migratedId = `pre/${id}`;
+            changesets.set(migratedId, { ...changeset, id: migratedId });
+            legacyPreFiles.push(`.changeset/${id}.md`, `.changeset/${migratedId}.md`);
+        }
+    }
+    return { ...assembleReleasePlan([...changesets.values()], packages, config, preState), legacyPreFiles };
 }
 
 function archivedVersions() {
@@ -96,7 +130,7 @@ function logNext(label, commands) {
 
 // ---------- prepare 模式 ----------
 
-function prepare(dryRun) {
+async function prepare(dryRun) {
     step('守卫检查');
 
     if (trackedDirty()) {
@@ -108,11 +142,22 @@ function prepare(dryRun) {
         console.warn(untracked.join('\n'));
     }
 
-    const changesets = pendingChangesets();
-    if (changesets.length === 0) {
+    const { changesets, releases, legacyPreFiles } = await readReleasePlan();
+    if (changesets.length === 0 && releases.length === 0) {
         fail('没有待发布 changeset。请先运行 `pnpm changeset` 声明本次变更，再执行发布准备。');
     }
     step(`检测到 ${changesets.length} 个待发布 changeset`);
+
+    const { name, version: currentVersion } = uiPackage();
+    const uiRelease = releases.find(release => release.name === name);
+    if (!uiRelease || uiRelease.newVersion === currentVersion) {
+        fail(`本批 Changesets 未提升 UI 版本（${name}@${currentVersion}）。请补充 UI 版本提升声明，再执行发布准备。`);
+    }
+    const nextTag = `v${uiRelease.newVersion}`;
+    if (tagExists(nextTag)) {
+        fail(`本批计划使用的发行 tag ${nextTag} 已存在。请调整 Changesets，使 UI 版本对应新的发行 tag。`);
+    }
+    step(`计划发行 tag ${nextTag}`);
 
     if (dryRun) {
         step('[dry-run] 将执行: pnpm version-packages（bump 版本 + 生成包 CHANGELOG + 版本提交）');
@@ -124,10 +169,18 @@ function prepare(dryRun) {
 
     const archivedBefore = archivedVersions();
 
+    if (legacyPreFiles.length) {
+        // 先迁移旧声明，让 version 一次读取已整理的目录，并随版本提交迁移文件。
+        const { readPreState } = await loadChangesetsModule('@changesets/pre');
+        await readPreState(repoRoot);
+        const add = git(['add', '--', ...legacyPreFiles]);
+        if (add.status !== 0) fail(`暂存预发布声明迁移失败：${add.stderr}`);
+    }
+
     step('执行 pnpm version-packages（bump 版本 + 生成包 CHANGELOG + 版本提交）');
     pnpm(['version-packages']);
 
-    const version = uiVersion();
+    const { version } = uiPackage();
     step(`ui 版本已提升至 ${version}`);
 
     step('执行 pnpm changelog（更新根 CHANGELOG + 自动归档）');
@@ -170,7 +223,7 @@ function prepare(dryRun) {
 // ---------- --tag 模式 ----------
 
 function tag(force, dryRun) {
-    const version = uiVersion();
+    const { version } = uiPackage();
     const tagName = `v${version}`;
 
     step('守卫检查');
@@ -179,7 +232,7 @@ function tag(force, dryRun) {
     }
 
     const headCommit = git(['rev-parse', 'HEAD']).stdout.trim();
-    const exists = gitOk(['rev-parse', '-q', '--verify', `refs/tags/${tagName}`]);
+    const exists = tagExists(tagName);
     if (exists && !force) {
         const tagCommit = git(['rev-list', '-n', '1', `refs/tags/${tagName}`]).stdout.trim();
         if (tagCommit === headCommit) {
@@ -222,8 +275,12 @@ const argv = process.argv.slice(2);
 const dryRun = argv.includes('--dry-run') || argv.includes('-n');
 const force = argv.includes('--force') || argv.includes('-f');
 
-if (argv.includes('--tag')) {
-    tag(force, dryRun);
-} else {
-    prepare(dryRun);
+try {
+    if (argv.includes('--tag')) {
+        tag(force, dryRun);
+    } else {
+        await prepare(dryRun);
+    }
+} catch (error) {
+    fail(error.message);
 }

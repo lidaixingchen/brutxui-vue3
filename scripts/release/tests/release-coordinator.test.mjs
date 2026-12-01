@@ -129,6 +129,7 @@ class MockReleaseAdapter {
             isDraft: true,
             isPrerelease: Boolean(options.prerelease),
             makeLatest: options.makeLatest,
+            notes,
             assets: [],
         };
     }
@@ -167,6 +168,7 @@ class MockReleaseAdapter {
         this.calls.push({ method: 'publishGithubRelease', tag, options });
         this.githubRelease.isDraft = false;
         this.githubRelease.publishedMakeLatest = options.makeLatest;
+        if (options.releaseNotes) this.githubRelease.notes = options.releaseNotes;
     }
 
     async setReleaseLatest(tag, makeLatest = 'true') {
@@ -532,7 +534,7 @@ it('严格客户端验收 Registry 构建入口签发的候选版本和实际条
     await assert.rejects(run(valid), /integrity/);
 });
 
-describe('发布适配器远端查询', () => {
+describe('发布适配器远端命令', () => {
     it('区分 npm 元数据、缺失版本和异常响应', async (context) => {
         const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'brutx-release-npm-query-'));
         const previousPath = process.env.PATH;
@@ -573,7 +575,7 @@ if (version === '0.2.0') {
         await assert.rejects(adapter.publishNpmPackage('fixture.tgz'), /\[E403\] forbidden/);
     });
 
-    it('区分 GitHub latest 首发、权限错误及异常响应', { skip: process.platform === 'win32' }, async (context) => {
+    it('处理 GitHub 查询、资产与草稿公开命令', { skip: process.platform === 'win32' }, async (context) => {
         const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'brutx-release-gh-query-'));
         const previousPath = process.env.PATH;
         process.env.PATH = `${fixtureRoot}${path.delimiter}${previousPath ?? ''}`;
@@ -620,6 +622,15 @@ if (command[1] === 'delete-asset') {
         await adapter.downloadReleaseAssets('v0.2.0', downloadDir);
         assert.equal(fs.readFileSync(path.join(downloadDir, 'release-manifest.json'), 'utf-8'), 'fixture manifest\n');
         assert.equal(fs.readFileSync(path.join(downloadDir, 'button.json'), 'utf-8'), 'fixture registry\n');
+
+        const releaseNotes = '## 修复\n\n当前候选的说明\n';
+        setGhResponse(`
+const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+assert.deepEqual(process.argv.slice(2), ['release', 'edit', 'v0.2.0', '--draft=false', '--latest=false', '--notes-file', '-']);
+assert.equal(readFileSync(0, 'utf-8'), ${JSON.stringify(releaseNotes)});
+`);
+        await adapter.publishGithubRelease('v0.2.0', { makeLatest: 'false', releaseNotes });
     });
 });
 
@@ -668,7 +679,7 @@ describe('ReleaseCoordinator 状态机与故障恢复测试', () => {
         context.after(() => adapter.cleanup());
         const coordinator = new ReleaseCoordinator(adapter);
         const stagingDir = path.join(adapter.tmpDir, 'staging');
-        return { adapter, release: () => coordinator.execute({ stagingDir, provenance: true }) };
+        return { adapter, release: options => coordinator.execute({ stagingDir, provenance: true, ...options }) };
     }
 
     for (const state of ['新发布', '草稿恢复', '公开恢复']) {
@@ -996,9 +1007,12 @@ describe('ReleaseCoordinator 状态机与故障恢复测试', () => {
         const { adapter, release } = setupRelease(context);
         const registryManifest = 'registry-manifest.json';
         const getAsset = name => adapter.githubRelease.assets.find(asset => asset.name === name);
+        const oldNotes = '初始候选的说明';
+        const releaseNotes = '## 修复\n\n当前候选的说明\n';
         const publishNpm = adapter.publishNpmPackage.bind(adapter);
         context.mock.method(adapter, 'publishNpmPackage', async () => { throw new Error('npm unavailable'); });
-        await assert.rejects(release(), /npm unavailable/);
+        await assert.rejects(release({ releaseNotes: oldNotes }), /npm unavailable/);
+        assert.equal(adapter.githubRelease.notes, oldNotes);
         const previousManifest = getAsset(registryManifest);
         adapter.githubRelease.assets.push({ name: 'obsolete.json' });
         adapter.registryManifestDigest = 'mock-digest-456';
@@ -1009,16 +1023,19 @@ describe('ReleaseCoordinator 状态机与故障恢复测试', () => {
             await upload(tag, files.filter(file => path.basename(file) === 'release-manifest.json'));
             throw new Error('asset upload interrupted');
         });
-        await assert.rejects(release(), /asset upload interrupted/);
+        await assert.rejects(release({ releaseNotes }), /asset upload interrupted/);
         assert.equal(adapter.githubRelease.isDraft, true);
+        assert.equal(adapter.githubRelease.notes, oldNotes);
         assert.deepEqual(getAsset(registryManifest).bytes, previousManifest.bytes);
         assert.equal(adapter.publishedNpmPackages.length, 0);
 
         interrupted.mock.restore();
         adapter.uploadedAssets.length = 0;
-        const summary = await release();
+        const summary = await release({ releaseNotes });
         assert.equal(summary.recovered, true);
         assert.equal(summary.stagesCompleted.at(-1), ReleaseStage.COMPLETED);
+        assert.equal(adapter.githubRelease.isDraft, false);
+        assert.equal(adapter.githubRelease.notes, releaseNotes);
         assert.equal(getAsset('obsolete.json'), undefined);
         assert.equal(getAsset(registryManifest).size, previousManifest.size);
         assert.notDeepEqual(getAsset(registryManifest).bytes, previousManifest.bytes);
@@ -1050,8 +1067,10 @@ describe('ReleaseCoordinator 状态机与故障恢复测试', () => {
             if (name === packages[1]) throw new Error('CLI channel interrupted');
             await advance(name, ...args);
         });
-        await assert.rejects(release(), /CLI channel interrupted/);
+        const releaseNotes = '已公开的发行说明';
+        await assert.rejects(release({ releaseNotes }), /CLI channel interrupted/);
         assert.equal(adapter.githubRelease.isDraft, false);
+        assert.equal(adapter.githubRelease.notes, releaseNotes);
         assert.deepEqual(currentChannels(adapter), ['0.2.0', '0.1.9', 'v0.1.9']);
         const publishedAssets = adapter.githubRelease.assets;
         const publishManifest = publishedAssets.find(asset => asset.name === 'release-manifest.json');
@@ -1059,9 +1078,10 @@ describe('ReleaseCoordinator 状态机与故障恢复测试', () => {
         interrupted.mock.restore();
         adapter.nodeVersion = 'v22.20.1';
         adapter.calls.length = 0;
-        await release();
+        await release({ releaseNotes: '重跑提供的发行说明' });
 
         assert.deepEqual(currentChannels(adapter), ['0.2.0', '0.2.0', 'v0.2.0']);
+        assert.equal(adapter.githubRelease.notes, releaseNotes);
         assert.equal(JSON.parse(publishManifest.bytes).environment.node, 'v22.20.0');
         assert.equal(adapter.githubRelease.assets, publishedAssets);
         assert.deepEqual(adapter.calls.filter(call => call.method === 'advanceNpmDistTag').map(call => call.pkgName), [packages[1]]);

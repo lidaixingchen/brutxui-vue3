@@ -41,7 +41,7 @@ git push origin v<version>         # ⑥ 推送 tag 后自动发布
    - **四处一致**：任何影响组件安装、注册表生成或发布产物的改动，都要同步检查 `packages/ui/`、`packages/shared/`、`packages/registry/`、`packages/cli/`（源码、组件元数据、registry 构建脚本、CLI 安装复制逻辑）
 
 2. **`pnpm release:prepare`**：一条命令完成版本准备
-   - 守卫：工作区干净 + 存在待发布 changeset
+   - 守卫检查工作区与 Changesets 版本计划。本批计划必须提升 UI 版本，且目标 `v<version>` tag 尚未存在。CLI 可以独立提交变更声明。若整批仅含 CLI 变化，补充 UI patch 声明并写明该批交付的 CLI 修复。守卫失败时，版本、声明和当前提交都保留。
    - `pnpm version-packages`（changeset）→ bump 版本、生成各包 CHANGELOG、自动提交 `chore(release): 更新工作区版本`，正文列出本次变更包与目标版本
    - Changesets 的变更声明与版本提交均由[项目提交信息生成器](../../scripts/release/changeset-commit.mjs)生成，遵循中文 Conventional Commits 格式并通过同一套 commitlint 校验；生成器不追加 `[skip ci]`
    - `pnpm changelog` → 更新根 CHANGELOG + 自动归档旧版本
@@ -62,7 +62,7 @@ git push origin v<version>         # ⑥ 推送 tag 后自动发布
 
 ### 发布后修复
 
-- 发布中断时，在 GitHub Actions 重跑对应的 Publish run。发布协调器重新对待分发的两个 tarball 执行 U1、C1、C3，并使用候选 CLI 严格校验待分发 Registry 的签名、版本和条目。草稿资产在验收通过后按当前候选整组重新上传。已公开的资产先与本次候选逐件核对。两个 npm 精确版本均可查询后，协调器才继续公开 Release 和推进渠道，并保留等于或高于目标的渠道版本。
+- 发布中断时，在 GitHub Actions 重跑对应的 Publish run。发布协调器重新对待分发的两个 tarball 执行 U1、C1、C3，并使用候选 CLI 严格校验待分发 Registry 的签名、版本和条目。草稿资产在验收通过后按当前候选整组重新上传。已公开的资产先与本次候选逐件核对。两个 npm 精确版本均可查询后，协调器才继续公开 Release 和推进渠道。公开草稿时同时写入当前候选的发行说明，已公开的发行说明在重跑时保留。渠道保留等于或高于目标的版本。
 - 重跑使用历史 tag 当时的工作流和协调器。渠道版本保护适用于采用当前协调器的 Publish run。更早的协调器可能将渠道回拨到旧版本。
 - 重打 tag 前，先停止该 tag 正在运行或排队的 Publish run，再确认 GitHub Release 尚未公开，且本次候选的 npm 包尚未发布。使用 `brutx-staging` 上传的精确版本已可访问，同样属于发布。满足条件时，可用 `pnpm release:tag --force` 将 tag 重打到已通过 CI 的修复提交。已分发的产物需要补修时，提交修复并准备新版本与 tag。
 

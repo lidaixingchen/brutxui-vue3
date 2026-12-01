@@ -413,10 +413,14 @@ export class DefaultReleaseAdapter {
         if (options.prerelease) {
             args.push('--prerelease');
         }
+        if (options.releaseNotes) {
+            args.push('--notes-file', '-');
+        }
 
         const res = spawnSync('gh', args, {
             cwd: this.rootDir,
             encoding: 'utf-8',
+            input: options.releaseNotes,
         });
         if (res.status !== 0) {
             throw new Error(`Failed to promote draft release ${tag} to published: ${res.stderr}`);
@@ -631,7 +635,11 @@ export class ReleaseCoordinator {
         const githubLatestBeforePublish = isStable ? await this.adapter.getGithubLatestTag() : undefined;
         const githubNeedsPromotion = isStable && !channelHasReached(githubLatestBeforePublish, uiSemver, githubChannel);
         if (currentGh.isDraft) {
-            await this.adapter.publishGithubRelease(releaseTag, { makeLatest: 'false', prerelease: isPrerelease });
+            await this.adapter.publishGithubRelease(releaseTag, {
+                makeLatest: 'false',
+                prerelease: isPrerelease,
+                releaseNotes: options.releaseNotes,
+            });
         }
         summary.stagesCompleted.push(ReleaseStage.RELEASE_PUBLISHED);
 

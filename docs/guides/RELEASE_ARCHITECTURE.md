@@ -22,7 +22,7 @@
 1. **`PREPARED`**：先清理并重建 staging 目录，再通过与 CI 消费者任务共用的归档入口打包 `build:artifact` 的输出。归档阶段禁用打包钩子。协调器收集 Registry 产物，生成 `release-manifest.json` 与 `SHA256SUMS`，核对已发布的精确版本和公开资产，再通过候选清单安装并验收同目录的两个 tarball。C1 和 C3 通过回环 HTTP 读取待分发的 Registry 文件，使用候选 CLI 的严格模式与内置公钥验签。C1 核对 Registry 版本、tag、提交和签名清单中的所有条目。任一验收失败即终止发布。
 2. **`DRAFT_ASSETS_READY`**：协调器清理当前候选未包含的草稿资产，并将通过验收的 Registry、tarball 和发布清单整组上传。恢复已公开的 Release 时，协调器在准备阶段批量下载资产，比对发布清单中的版本、提交和资产声明，并逐件比对其余资产内容。缺少两项签名凭证时，仅当已公开的 Registry 清单移除签名与密钥 ID 后与本次构建清单一致，才可采用已公开的签名清单继续核对和严格验收。发布清单的运行环境字段只记录原发布环境。
 3. **`NPM_PACKAGES_READY`**：使用 `brutx-staging` 标签上传密封 tarball，并确认 npm 可查询到两个包的精确版本。恢复时核对已上传版本的 shasum 和 integrity。上传报错后，精确版本及包身份核验通过才继续。
-4. **`RELEASE_PUBLISHED`**：两个精确版本可查询后，以 `make_latest: "false"` 公开 GitHub Release 的版本化资产。仓库首发时，GitHub 可能自动选取这份正式 Release 作为 `latest`。
+4. **`RELEASE_PUBLISHED`**：两个精确版本可查询后，以 `make_latest: "false"` 公开 GitHub Release 的版本化资产，同时同步当前候选的发行说明。仓库首发时，GitHub 可能自动选取这份正式 Release 作为 `latest`。
 5. **`CHANNELS_ADVANCED`**：依次推进并核验两个 npm 包的渠道。正式版本使用 `latest`，随后更新 GitHub Release 的 `make_latest: "true"`。预发布版本使用 `beta`、`rc` 等对应的 npm 渠道，GitHub Release 保留预发布标记。协调器每次写入前按语义化版本比较目标与当前渠道，保留等于或高于目标的版本。
 6. **`COMPLETED`**：输出已完成阶段、新发布包和恢复时核验的包。
 GitHub Release、npm 包与渠道更新分别提交。重跑时协调器读取各渠道的实际状态，继续尚未完成的更新。公开渠道查询均成功后才开始写入，并在每次推进前重新读取对应渠道。所有写入者共同使用 `publish-global` 并发组时，渠道的读取与写入由发布工作流串行协调。
@@ -37,7 +37,7 @@ GitHub Release、npm 包与渠道更新分别提交。重跑时协调器读取�
 ### 工作原理
 
 1. **声明变更**：PR 时通过 `pnpm changeset` 交互式生成 `.changeset/*.md` 文件，描述变更类型（major/minor/patch）和变更内容
-2. **版本提升**：合并 PR 后运行 `pnpm release:prepare`（底层调用 `changeset version`），读取 `.changeset/*.md`，自动 bump 受影响包版本号并生成各包 CHANGELOG；由项目提交信息生成器自动提交 `chore(release): 更新工作区版本`，正文列出本次变更包与目标版本
+2. **版本提升**：合并 PR 后运行 `pnpm release:prepare`，依据当前工作区的全部声明、依赖和预发布状态计算 Changesets 版本计划，确认 UI 版本会提升，且对应的发行 tag 尚未存在。然后调用 `changeset version` 更新受影响包的版本号和 CHANGELOG，由项目提交信息生成器自动提交 `chore(release): 更新工作区版本`，正文列出本次变更包与目标版本。
 3. **门禁与发布**：本地运行 `pnpm release:check` 验证全部契约，打 tag 推送后由 CI 状态机协调器完成发布
 
 当 PR 修改 UI 或 CLI 的 `src/` 或 `package.json` 时，CI 比较合并基点与 PR 分支提交以识别新增声明，再以目标提交为基线，用 Changesets 在 GitHub 的合并结果上计算版本计划。至少一份新增声明须为可参与版本提升的工作区包指定 `major`、`minor` 或 `patch`。符合豁免条件时，可在 PR 标题使用 `[no-changeset]`。
@@ -88,7 +88,7 @@ Breaking Change 标记方式：
 
 ## GitHub 发行版描述（Release Notes）同步
 
-发布时通过 [scripts/release/extract-release-notes.mjs](../../scripts/release/extract-release-notes.mjs) 将 `CHANGELOG.md`（若已归档则回退至 `apps/docs/changelog/`）中对应版本的结构化变更日志提取为独立 Markdown 文件，并在末尾追加 `**Full Changelog**: https://github.com/.../compare/...`。在 CI (`publish.yml`) 中通过 `gh release create|edit --notes-file` 同步至 GitHub Release 页面，保证单一事实源。
+发布时通过 [scripts/release/extract-release-notes.mjs](../../scripts/release/extract-release-notes.mjs) 将 `CHANGELOG.md`（若已归档则回退至 `apps/docs/changelog/`）中对应版本的结构化变更日志提取为独立 Markdown 文件，并在末尾追加 `**Full Changelog**: https://github.com/.../compare/...`。CI（`publish.yml`）将说明交给发布协调器。协调器在新建草稿时写入说明，并在公开新建或已有的草稿时，通过同一次 `gh release edit` 提交当前候选说明和公开状态。已公开的 Release 重跑时沿用已公开的说明。
 
 ## CHANGELOG 归档机制
 
