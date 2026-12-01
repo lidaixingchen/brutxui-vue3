@@ -20,7 +20,7 @@
             "references": [
               {
                 "name": "TreeNode",
-                "text": "export interface TreeNode<T = unknown> {\n    /** 节点唯一标识 */\n    id: string\n    /** 节点显示文本 */\n    label: string\n    /** 节点图标名称或自定义图标类名 */\n    icon?: string\n    /** 子节点列表 */\n    children?: TreeNode<T>[]\n    /** 自定义业务数据 */\n    data?: T\n    /** 是否禁用交互 */\n    disabled?: boolean\n    /** 是否叶子节点（懒加载时若为 true 则不展示展开图标） */\n    isLeaf?: boolean\n    /** 懒加载子节点是否已加载 */\n    loaded?: boolean\n    /** 懒加载是否处于请求中 */\n    loading?: boolean\n    /** 过滤搜索时是否隐藏 */\n    hidden?: boolean\n}",
+                "text": "export interface TreeNode<T = unknown> {\n    /** 节点唯一标识 */\n    id: string\n    /** 节点显示文本 */\n    label: string\n    /** 节点图标名称或自定义图标类名 */\n    icon?: string\n    /** 子节点列表 */\n    children?: TreeNode<T>[]\n    /** 自定义业务数据 */\n    data?: T\n    /** 是否禁用交互 */\n    disabled?: boolean\n    /** 是否叶子节点（懒加载时若为 true 则不展示展开图标） */\n    isLeaf?: boolean\n    /** 懒加载子节点是否已加载 */\n    loaded?: boolean\n    /** 懒加载是否处于请求中 */\n    loading?: boolean\n    /** TreeView 是否隐藏此节点及其子树 */\n    hidden?: boolean\n}",
                 "id": "type-packages%2Fui%2Fsrc%2Ftypes%2Ftree.ts%23TreeNode"
               }
             ]
@@ -256,7 +256,7 @@
             "references": [
               {
                 "name": "TreeNode",
-                "text": "export interface TreeNode<T = unknown> {\n    /** 节点唯一标识 */\n    id: string\n    /** 节点显示文本 */\n    label: string\n    /** 节点图标名称或自定义图标类名 */\n    icon?: string\n    /** 子节点列表 */\n    children?: TreeNode<T>[]\n    /** 自定义业务数据 */\n    data?: T\n    /** 是否禁用交互 */\n    disabled?: boolean\n    /** 是否叶子节点（懒加载时若为 true 则不展示展开图标） */\n    isLeaf?: boolean\n    /** 懒加载子节点是否已加载 */\n    loaded?: boolean\n    /** 懒加载是否处于请求中 */\n    loading?: boolean\n    /** 过滤搜索时是否隐藏 */\n    hidden?: boolean\n}",
+                "text": "export interface TreeNode<T = unknown> {\n    /** 节点唯一标识 */\n    id: string\n    /** 节点显示文本 */\n    label: string\n    /** 节点图标名称或自定义图标类名 */\n    icon?: string\n    /** 子节点列表 */\n    children?: TreeNode<T>[]\n    /** 自定义业务数据 */\n    data?: T\n    /** 是否禁用交互 */\n    disabled?: boolean\n    /** 是否叶子节点（懒加载时若为 true 则不展示展开图标） */\n    isLeaf?: boolean\n    /** 懒加载子节点是否已加载 */\n    loaded?: boolean\n    /** 懒加载是否处于请求中 */\n    loading?: boolean\n    /** TreeView 是否隐藏此节点及其子树 */\n    hidden?: boolean\n}",
                 "id": "type-packages%2Fui%2Fsrc%2Ftypes%2Ftree.ts%23TreeNode"
               }
             ]
@@ -294,7 +294,7 @@
             "references": [
               {
                 "name": "TreeNode",
-                "text": "export interface TreeNode<T = unknown> {\n    /** 节点唯一标识 */\n    id: string\n    /** 节点显示文本 */\n    label: string\n    /** 节点图标名称或自定义图标类名 */\n    icon?: string\n    /** 子节点列表 */\n    children?: TreeNode<T>[]\n    /** 自定义业务数据 */\n    data?: T\n    /** 是否禁用交互 */\n    disabled?: boolean\n    /** 是否叶子节点（懒加载时若为 true 则不展示展开图标） */\n    isLeaf?: boolean\n    /** 懒加载子节点是否已加载 */\n    loaded?: boolean\n    /** 懒加载是否处于请求中 */\n    loading?: boolean\n    /** 过滤搜索时是否隐藏 */\n    hidden?: boolean\n}",
+                "text": "export interface TreeNode<T = unknown> {\n    /** 节点唯一标识 */\n    id: string\n    /** 节点显示文本 */\n    label: string\n    /** 节点图标名称或自定义图标类名 */\n    icon?: string\n    /** 子节点列表 */\n    children?: TreeNode<T>[]\n    /** 自定义业务数据 */\n    data?: T\n    /** 是否禁用交互 */\n    disabled?: boolean\n    /** 是否叶子节点（懒加载时若为 true 则不展示展开图标） */\n    isLeaf?: boolean\n    /** 懒加载子节点是否已加载 */\n    loaded?: boolean\n    /** 懒加载是否处于请求中 */\n    loading?: boolean\n    /** TreeView 是否隐藏此节点及其子树 */\n    hidden?: boolean\n}",
                 "id": "type-packages%2Fui%2Fsrc%2Ftypes%2Ftree.ts%23TreeNode"
               }
             ]
@@ -367,7 +367,7 @@
             "references": [
               {
                 "name": "TreeNode",
-                "text": "export interface TreeNode<T = unknown> {\n    /** 节点唯一标识 */\n    id: string\n    /** 节点显示文本 */\n    label: string\n    /** 节点图标名称或自定义图标类名 */\n    icon?: string\n    /** 子节点列表 */\n    children?: TreeNode<T>[]\n    /** 自定义业务数据 */\n    data?: T\n    /** 是否禁用交互 */\n    disabled?: boolean\n    /** 是否叶子节点（懒加载时若为 true 则不展示展开图标） */\n    isLeaf?: boolean\n    /** 懒加载子节点是否已加载 */\n    loaded?: boolean\n    /** 懒加载是否处于请求中 */\n    loading?: boolean\n    /** 过滤搜索时是否隐藏 */\n    hidden?: boolean\n}",
+                "text": "export interface TreeNode<T = unknown> {\n    /** 节点唯一标识 */\n    id: string\n    /** 节点显示文本 */\n    label: string\n    /** 节点图标名称或自定义图标类名 */\n    icon?: string\n    /** 子节点列表 */\n    children?: TreeNode<T>[]\n    /** 自定义业务数据 */\n    data?: T\n    /** 是否禁用交互 */\n    disabled?: boolean\n    /** 是否叶子节点（懒加载时若为 true 则不展示展开图标） */\n    isLeaf?: boolean\n    /** 懒加载子节点是否已加载 */\n    loaded?: boolean\n    /** 懒加载是否处于请求中 */\n    loading?: boolean\n    /** TreeView 是否隐藏此节点及其子树 */\n    hidden?: boolean\n}",
                 "id": "type-packages%2Fui%2Fsrc%2Ftypes%2Ftree.ts%23TreeNode"
               }
             ]
@@ -475,12 +475,12 @@
             "references": [
               {
                 "name": "TreeNode",
-                "text": "export interface TreeNode<T = unknown> {\n    /** 节点唯一标识 */\n    id: string\n    /** 节点显示文本 */\n    label: string\n    /** 节点图标名称或自定义图标类名 */\n    icon?: string\n    /** 子节点列表 */\n    children?: TreeNode<T>[]\n    /** 自定义业务数据 */\n    data?: T\n    /** 是否禁用交互 */\n    disabled?: boolean\n    /** 是否叶子节点（懒加载时若为 true 则不展示展开图标） */\n    isLeaf?: boolean\n    /** 懒加载子节点是否已加载 */\n    loaded?: boolean\n    /** 懒加载是否处于请求中 */\n    loading?: boolean\n    /** 过滤搜索时是否隐藏 */\n    hidden?: boolean\n}",
+                "text": "export interface TreeNode<T = unknown> {\n    /** 节点唯一标识 */\n    id: string\n    /** 节点显示文本 */\n    label: string\n    /** 节点图标名称或自定义图标类名 */\n    icon?: string\n    /** 子节点列表 */\n    children?: TreeNode<T>[]\n    /** 自定义业务数据 */\n    data?: T\n    /** 是否禁用交互 */\n    disabled?: boolean\n    /** 是否叶子节点（懒加载时若为 true 则不展示展开图标） */\n    isLeaf?: boolean\n    /** 懒加载子节点是否已加载 */\n    loaded?: boolean\n    /** 懒加载是否处于请求中 */\n    loading?: boolean\n    /** TreeView 是否隐藏此节点及其子树 */\n    hidden?: boolean\n}",
                 "id": "type-packages%2Fui%2Fsrc%2Ftypes%2Ftree.ts%23TreeNode"
               }
             ]
           },
-          "description": "Custom node matching rule. Return true to keep a node; when omitted, the query is matched against its label.",
+          "description": "A matching predicate that receives the query and current node. The default matches the node label case-insensitively.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-view/TreeView.vue",
@@ -532,7 +532,7 @@
             "references": [
               {
                 "name": "TreeNode",
-                "text": "export interface TreeNode<T = unknown> {\n    /** 节点唯一标识 */\n    id: string\n    /** 节点显示文本 */\n    label: string\n    /** 节点图标名称或自定义图标类名 */\n    icon?: string\n    /** 子节点列表 */\n    children?: TreeNode<T>[]\n    /** 自定义业务数据 */\n    data?: T\n    /** 是否禁用交互 */\n    disabled?: boolean\n    /** 是否叶子节点（懒加载时若为 true 则不展示展开图标） */\n    isLeaf?: boolean\n    /** 懒加载子节点是否已加载 */\n    loaded?: boolean\n    /** 懒加载是否处于请求中 */\n    loading?: boolean\n    /** 过滤搜索时是否隐藏 */\n    hidden?: boolean\n}",
+                "text": "export interface TreeNode<T = unknown> {\n    /** 节点唯一标识 */\n    id: string\n    /** 节点显示文本 */\n    label: string\n    /** 节点图标名称或自定义图标类名 */\n    icon?: string\n    /** 子节点列表 */\n    children?: TreeNode<T>[]\n    /** 自定义业务数据 */\n    data?: T\n    /** 是否禁用交互 */\n    disabled?: boolean\n    /** 是否叶子节点（懒加载时若为 true 则不展示展开图标） */\n    isLeaf?: boolean\n    /** 懒加载子节点是否已加载 */\n    loaded?: boolean\n    /** 懒加载是否处于请求中 */\n    loading?: boolean\n    /** TreeView 是否隐藏此节点及其子树 */\n    hidden?: boolean\n}",
                 "id": "type-packages%2Fui%2Fsrc%2Ftypes%2Ftree.ts%23TreeNode"
               }
             ]
@@ -609,12 +609,12 @@
             "references": [
               {
                 "name": "TreeNode",
-                "text": "export interface TreeNode<T = unknown> {\n    /** 节点唯一标识 */\n    id: string\n    /** 节点显示文本 */\n    label: string\n    /** 节点图标名称或自定义图标类名 */\n    icon?: string\n    /** 子节点列表 */\n    children?: TreeNode<T>[]\n    /** 自定义业务数据 */\n    data?: T\n    /** 是否禁用交互 */\n    disabled?: boolean\n    /** 是否叶子节点（懒加载时若为 true 则不展示展开图标） */\n    isLeaf?: boolean\n    /** 懒加载子节点是否已加载 */\n    loaded?: boolean\n    /** 懒加载是否处于请求中 */\n    loading?: boolean\n    /** 过滤搜索时是否隐藏 */\n    hidden?: boolean\n}",
+                "text": "export interface TreeNode<T = unknown> {\n    /** 节点唯一标识 */\n    id: string\n    /** 节点显示文本 */\n    label: string\n    /** 节点图标名称或自定义图标类名 */\n    icon?: string\n    /** 子节点列表 */\n    children?: TreeNode<T>[]\n    /** 自定义业务数据 */\n    data?: T\n    /** 是否禁用交互 */\n    disabled?: boolean\n    /** 是否叶子节点（懒加载时若为 true 则不展示展开图标） */\n    isLeaf?: boolean\n    /** 懒加载子节点是否已加载 */\n    loaded?: boolean\n    /** 懒加载是否处于请求中 */\n    loading?: boolean\n    /** TreeView 是否隐藏此节点及其子树 */\n    hidden?: boolean\n}",
                 "id": "type-packages%2Fui%2Fsrc%2Ftypes%2Ftree.ts%23TreeNode"
               }
             ]
           },
-          "description": "Emits the updated tree data after drag-and-drop changes the node order or parent.",
+          "description": "Emits the full updated tree when drag-and-drop or lazy loading updates nodes.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-view/TreeView.vue"
@@ -635,7 +635,7 @@
             "references": [
               {
                 "name": "TreeNode",
-                "text": "export interface TreeNode<T = unknown> {\n    /** 节点唯一标识 */\n    id: string\n    /** 节点显示文本 */\n    label: string\n    /** 节点图标名称或自定义图标类名 */\n    icon?: string\n    /** 子节点列表 */\n    children?: TreeNode<T>[]\n    /** 自定义业务数据 */\n    data?: T\n    /** 是否禁用交互 */\n    disabled?: boolean\n    /** 是否叶子节点（懒加载时若为 true 则不展示展开图标） */\n    isLeaf?: boolean\n    /** 懒加载子节点是否已加载 */\n    loaded?: boolean\n    /** 懒加载是否处于请求中 */\n    loading?: boolean\n    /** 过滤搜索时是否隐藏 */\n    hidden?: boolean\n}",
+                "text": "export interface TreeNode<T = unknown> {\n    /** 节点唯一标识 */\n    id: string\n    /** 节点显示文本 */\n    label: string\n    /** 节点图标名称或自定义图标类名 */\n    icon?: string\n    /** 子节点列表 */\n    children?: TreeNode<T>[]\n    /** 自定义业务数据 */\n    data?: T\n    /** 是否禁用交互 */\n    disabled?: boolean\n    /** 是否叶子节点（懒加载时若为 true 则不展示展开图标） */\n    isLeaf?: boolean\n    /** 懒加载子节点是否已加载 */\n    loaded?: boolean\n    /** 懒加载是否处于请求中 */\n    loading?: boolean\n    /** TreeView 是否隐藏此节点及其子树 */\n    hidden?: boolean\n}",
                 "id": "type-packages%2Fui%2Fsrc%2Ftypes%2Ftree.ts%23TreeNode"
               }
             ]
@@ -658,7 +658,7 @@
             "references": [
               {
                 "name": "TreeNode",
-                "text": "export interface TreeNode<T = unknown> {\n    /** 节点唯一标识 */\n    id: string\n    /** 节点显示文本 */\n    label: string\n    /** 节点图标名称或自定义图标类名 */\n    icon?: string\n    /** 子节点列表 */\n    children?: TreeNode<T>[]\n    /** 自定义业务数据 */\n    data?: T\n    /** 是否禁用交互 */\n    disabled?: boolean\n    /** 是否叶子节点（懒加载时若为 true 则不展示展开图标） */\n    isLeaf?: boolean\n    /** 懒加载子节点是否已加载 */\n    loaded?: boolean\n    /** 懒加载是否处于请求中 */\n    loading?: boolean\n    /** 过滤搜索时是否隐藏 */\n    hidden?: boolean\n}",
+                "text": "export interface TreeNode<T = unknown> {\n    /** 节点唯一标识 */\n    id: string\n    /** 节点显示文本 */\n    label: string\n    /** 节点图标名称或自定义图标类名 */\n    icon?: string\n    /** 子节点列表 */\n    children?: TreeNode<T>[]\n    /** 自定义业务数据 */\n    data?: T\n    /** 是否禁用交互 */\n    disabled?: boolean\n    /** 是否叶子节点（懒加载时若为 true 则不展示展开图标） */\n    isLeaf?: boolean\n    /** 懒加载子节点是否已加载 */\n    loaded?: boolean\n    /** 懒加载是否处于请求中 */\n    loading?: boolean\n    /** TreeView 是否隐藏此节点及其子树 */\n    hidden?: boolean\n}",
                 "id": "type-packages%2Fui%2Fsrc%2Ftypes%2Ftree.ts%23TreeNode"
               }
             ]
@@ -681,7 +681,7 @@
             "references": [
               {
                 "name": "TreeNode",
-                "text": "export interface TreeNode<T = unknown> {\n    /** 节点唯一标识 */\n    id: string\n    /** 节点显示文本 */\n    label: string\n    /** 节点图标名称或自定义图标类名 */\n    icon?: string\n    /** 子节点列表 */\n    children?: TreeNode<T>[]\n    /** 自定义业务数据 */\n    data?: T\n    /** 是否禁用交互 */\n    disabled?: boolean\n    /** 是否叶子节点（懒加载时若为 true 则不展示展开图标） */\n    isLeaf?: boolean\n    /** 懒加载子节点是否已加载 */\n    loaded?: boolean\n    /** 懒加载是否处于请求中 */\n    loading?: boolean\n    /** 过滤搜索时是否隐藏 */\n    hidden?: boolean\n}",
+                "text": "export interface TreeNode<T = unknown> {\n    /** 节点唯一标识 */\n    id: string\n    /** 节点显示文本 */\n    label: string\n    /** 节点图标名称或自定义图标类名 */\n    icon?: string\n    /** 子节点列表 */\n    children?: TreeNode<T>[]\n    /** 自定义业务数据 */\n    data?: T\n    /** 是否禁用交互 */\n    disabled?: boolean\n    /** 是否叶子节点（懒加载时若为 true 则不展示展开图标） */\n    isLeaf?: boolean\n    /** 懒加载子节点是否已加载 */\n    loaded?: boolean\n    /** 懒加载是否处于请求中 */\n    loading?: boolean\n    /** TreeView 是否隐藏此节点及其子树 */\n    hidden?: boolean\n}",
                 "id": "type-packages%2Fui%2Fsrc%2Ftypes%2Ftree.ts%23TreeNode"
               }
             ]
@@ -704,7 +704,7 @@
             "references": [
               {
                 "name": "TreeNode",
-                "text": "export interface TreeNode<T = unknown> {\n    /** 节点唯一标识 */\n    id: string\n    /** 节点显示文本 */\n    label: string\n    /** 节点图标名称或自定义图标类名 */\n    icon?: string\n    /** 子节点列表 */\n    children?: TreeNode<T>[]\n    /** 自定义业务数据 */\n    data?: T\n    /** 是否禁用交互 */\n    disabled?: boolean\n    /** 是否叶子节点（懒加载时若为 true 则不展示展开图标） */\n    isLeaf?: boolean\n    /** 懒加载子节点是否已加载 */\n    loaded?: boolean\n    /** 懒加载是否处于请求中 */\n    loading?: boolean\n    /** 过滤搜索时是否隐藏 */\n    hidden?: boolean\n}",
+                "text": "export interface TreeNode<T = unknown> {\n    /** 节点唯一标识 */\n    id: string\n    /** 节点显示文本 */\n    label: string\n    /** 节点图标名称或自定义图标类名 */\n    icon?: string\n    /** 子节点列表 */\n    children?: TreeNode<T>[]\n    /** 自定义业务数据 */\n    data?: T\n    /** 是否禁用交互 */\n    disabled?: boolean\n    /** 是否叶子节点（懒加载时若为 true 则不展示展开图标） */\n    isLeaf?: boolean\n    /** 懒加载子节点是否已加载 */\n    loaded?: boolean\n    /** 懒加载是否处于请求中 */\n    loading?: boolean\n    /** TreeView 是否隐藏此节点及其子树 */\n    hidden?: boolean\n}",
                 "id": "type-packages%2Fui%2Fsrc%2Ftypes%2Ftree.ts%23TreeNode"
               }
             ]
@@ -727,7 +727,7 @@
             "references": [
               {
                 "name": "TreeNode",
-                "text": "export interface TreeNode<T = unknown> {\n    /** 节点唯一标识 */\n    id: string\n    /** 节点显示文本 */\n    label: string\n    /** 节点图标名称或自定义图标类名 */\n    icon?: string\n    /** 子节点列表 */\n    children?: TreeNode<T>[]\n    /** 自定义业务数据 */\n    data?: T\n    /** 是否禁用交互 */\n    disabled?: boolean\n    /** 是否叶子节点（懒加载时若为 true 则不展示展开图标） */\n    isLeaf?: boolean\n    /** 懒加载子节点是否已加载 */\n    loaded?: boolean\n    /** 懒加载是否处于请求中 */\n    loading?: boolean\n    /** 过滤搜索时是否隐藏 */\n    hidden?: boolean\n}",
+                "text": "export interface TreeNode<T = unknown> {\n    /** 节点唯一标识 */\n    id: string\n    /** 节点显示文本 */\n    label: string\n    /** 节点图标名称或自定义图标类名 */\n    icon?: string\n    /** 子节点列表 */\n    children?: TreeNode<T>[]\n    /** 自定义业务数据 */\n    data?: T\n    /** 是否禁用交互 */\n    disabled?: boolean\n    /** 是否叶子节点（懒加载时若为 true 则不展示展开图标） */\n    isLeaf?: boolean\n    /** 懒加载子节点是否已加载 */\n    loaded?: boolean\n    /** 懒加载是否处于请求中 */\n    loading?: boolean\n    /** TreeView 是否隐藏此节点及其子树 */\n    hidden?: boolean\n}",
                 "id": "type-packages%2Fui%2Fsrc%2Ftypes%2Ftree.ts%23TreeNode"
               }
             ]
@@ -750,7 +750,7 @@
             "references": [
               {
                 "name": "TreeNode",
-                "text": "export interface TreeNode<T = unknown> {\n    /** 节点唯一标识 */\n    id: string\n    /** 节点显示文本 */\n    label: string\n    /** 节点图标名称或自定义图标类名 */\n    icon?: string\n    /** 子节点列表 */\n    children?: TreeNode<T>[]\n    /** 自定义业务数据 */\n    data?: T\n    /** 是否禁用交互 */\n    disabled?: boolean\n    /** 是否叶子节点（懒加载时若为 true 则不展示展开图标） */\n    isLeaf?: boolean\n    /** 懒加载子节点是否已加载 */\n    loaded?: boolean\n    /** 懒加载是否处于请求中 */\n    loading?: boolean\n    /** 过滤搜索时是否隐藏 */\n    hidden?: boolean\n}",
+                "text": "export interface TreeNode<T = unknown> {\n    /** 节点唯一标识 */\n    id: string\n    /** 节点显示文本 */\n    label: string\n    /** 节点图标名称或自定义图标类名 */\n    icon?: string\n    /** 子节点列表 */\n    children?: TreeNode<T>[]\n    /** 自定义业务数据 */\n    data?: T\n    /** 是否禁用交互 */\n    disabled?: boolean\n    /** 是否叶子节点（懒加载时若为 true 则不展示展开图标） */\n    isLeaf?: boolean\n    /** 懒加载子节点是否已加载 */\n    loaded?: boolean\n    /** 懒加载是否处于请求中 */\n    loading?: boolean\n    /** TreeView 是否隐藏此节点及其子树 */\n    hidden?: boolean\n}",
                 "id": "type-packages%2Fui%2Fsrc%2Ftypes%2Ftree.ts%23TreeNode"
               }
             ]
@@ -777,7 +777,7 @@
             "references": [
               {
                 "name": "TreeNode",
-                "text": "export interface TreeNode<T = unknown> {\n    /** 节点唯一标识 */\n    id: string\n    /** 节点显示文本 */\n    label: string\n    /** 节点图标名称或自定义图标类名 */\n    icon?: string\n    /** 子节点列表 */\n    children?: TreeNode<T>[]\n    /** 自定义业务数据 */\n    data?: T\n    /** 是否禁用交互 */\n    disabled?: boolean\n    /** 是否叶子节点（懒加载时若为 true 则不展示展开图标） */\n    isLeaf?: boolean\n    /** 懒加载子节点是否已加载 */\n    loaded?: boolean\n    /** 懒加载是否处于请求中 */\n    loading?: boolean\n    /** 过滤搜索时是否隐藏 */\n    hidden?: boolean\n}",
+                "text": "export interface TreeNode<T = unknown> {\n    /** 节点唯一标识 */\n    id: string\n    /** 节点显示文本 */\n    label: string\n    /** 节点图标名称或自定义图标类名 */\n    icon?: string\n    /** 子节点列表 */\n    children?: TreeNode<T>[]\n    /** 自定义业务数据 */\n    data?: T\n    /** 是否禁用交互 */\n    disabled?: boolean\n    /** 是否叶子节点（懒加载时若为 true 则不展示展开图标） */\n    isLeaf?: boolean\n    /** 懒加载子节点是否已加载 */\n    loaded?: boolean\n    /** 懒加载是否处于请求中 */\n    loading?: boolean\n    /** TreeView 是否隐藏此节点及其子树 */\n    hidden?: boolean\n}",
                 "id": "type-packages%2Fui%2Fsrc%2Ftypes%2Ftree.ts%23TreeNode"
               }
             ]
@@ -799,11 +799,11 @@
             "literals": [],
             "references": []
           },
-          "description": "Filters nodes by query text; pass an empty string to restore all nodes.",
+          "description": "Keeps the query applied to the current node data. Pass an empty string to clear it and restore the expansion state from before filtering.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-view/TreeView.vue",
-            "line": 523
+            "line": 527
           },
           "origin": "declared",
           "nullable": false,
@@ -822,7 +822,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-view/TreeView.vue",
-            "line": 524
+            "line": 528
           },
           "origin": "declared",
           "nullable": false,
@@ -847,7 +847,7 @@
             "references": [
               {
                 "name": "TreeNode",
-                "text": "export interface TreeNode<T = unknown> {\n    /** 节点唯一标识 */\n    id: string\n    /** 节点显示文本 */\n    label: string\n    /** 节点图标名称或自定义图标类名 */\n    icon?: string\n    /** 子节点列表 */\n    children?: TreeNode<T>[]\n    /** 自定义业务数据 */\n    data?: T\n    /** 是否禁用交互 */\n    disabled?: boolean\n    /** 是否叶子节点（懒加载时若为 true 则不展示展开图标） */\n    isLeaf?: boolean\n    /** 懒加载子节点是否已加载 */\n    loaded?: boolean\n    /** 懒加载是否处于请求中 */\n    loading?: boolean\n    /** 过滤搜索时是否隐藏 */\n    hidden?: boolean\n}",
+                "text": "export interface TreeNode<T = unknown> {\n    /** 节点唯一标识 */\n    id: string\n    /** 节点显示文本 */\n    label: string\n    /** 节点图标名称或自定义图标类名 */\n    icon?: string\n    /** 子节点列表 */\n    children?: TreeNode<T>[]\n    /** 自定义业务数据 */\n    data?: T\n    /** 是否禁用交互 */\n    disabled?: boolean\n    /** 是否叶子节点（懒加载时若为 true 则不展示展开图标） */\n    isLeaf?: boolean\n    /** 懒加载子节点是否已加载 */\n    loaded?: boolean\n    /** 懒加载是否处于请求中 */\n    loading?: boolean\n    /** TreeView 是否隐藏此节点及其子树 */\n    hidden?: boolean\n}",
                 "id": "type-packages%2Fui%2Fsrc%2Ftypes%2Ftree.ts%23TreeNode"
               }
             ]
@@ -856,7 +856,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-view/TreeViewNode.vue",
-            "line": 20
+            "line": 21
           },
           "origin": "declared",
           "required": true,
@@ -882,7 +882,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-view/TreeViewNode.vue",
-            "line": 21
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -914,7 +914,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-view/TreeViewNode.vue",
-            "line": 22
+            "line": 23
           },
           "origin": "declared",
           "required": true,
@@ -938,7 +938,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-view/TreeViewNode.vue",
-            "line": 23
+            "line": 24
           },
           "origin": "declared",
           "required": false,
@@ -973,7 +973,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-view/TreeViewNode.vue",
-            "line": 24
+            "line": 25
           },
           "origin": "declared",
           "required": false,
@@ -1014,7 +1014,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-view/TreeViewNode.vue",
-            "line": 25
+            "line": 26
           },
           "origin": "declared",
           "required": false,
@@ -1046,7 +1046,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-view/TreeViewNode.vue",
-            "line": 26
+            "line": 27
           },
           "origin": "declared",
           "required": false,
@@ -1081,7 +1081,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-view/TreeViewNode.vue",
-            "line": 27
+            "line": 28
           },
           "origin": "declared",
           "required": false,
@@ -1113,7 +1113,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-view/TreeViewNode.vue",
-            "line": 28
+            "line": 29
           },
           "origin": "declared",
           "required": false,
@@ -1142,7 +1142,7 @@
             "references": [
               {
                 "name": "TreeNode",
-                "text": "export interface TreeNode<T = unknown> {\n    /** 节点唯一标识 */\n    id: string\n    /** 节点显示文本 */\n    label: string\n    /** 节点图标名称或自定义图标类名 */\n    icon?: string\n    /** 子节点列表 */\n    children?: TreeNode<T>[]\n    /** 自定义业务数据 */\n    data?: T\n    /** 是否禁用交互 */\n    disabled?: boolean\n    /** 是否叶子节点（懒加载时若为 true 则不展示展开图标） */\n    isLeaf?: boolean\n    /** 懒加载子节点是否已加载 */\n    loaded?: boolean\n    /** 懒加载是否处于请求中 */\n    loading?: boolean\n    /** 过滤搜索时是否隐藏 */\n    hidden?: boolean\n}",
+                "text": "export interface TreeNode<T = unknown> {\n    /** 节点唯一标识 */\n    id: string\n    /** 节点显示文本 */\n    label: string\n    /** 节点图标名称或自定义图标类名 */\n    icon?: string\n    /** 子节点列表 */\n    children?: TreeNode<T>[]\n    /** 自定义业务数据 */\n    data?: T\n    /** 是否禁用交互 */\n    disabled?: boolean\n    /** 是否叶子节点（懒加载时若为 true 则不展示展开图标） */\n    isLeaf?: boolean\n    /** 懒加载子节点是否已加载 */\n    loaded?: boolean\n    /** 懒加载是否处于请求中 */\n    loading?: boolean\n    /** TreeView 是否隐藏此节点及其子树 */\n    hidden?: boolean\n}",
                 "id": "type-packages%2Fui%2Fsrc%2Ftypes%2Ftree.ts%23TreeNode"
               }
             ]
@@ -1216,7 +1216,7 @@
             "references": [
               {
                 "name": "TreeNode",
-                "text": "export interface TreeNode<T = unknown> {\n    /** 节点唯一标识 */\n    id: string\n    /** 节点显示文本 */\n    label: string\n    /** 节点图标名称或自定义图标类名 */\n    icon?: string\n    /** 子节点列表 */\n    children?: TreeNode<T>[]\n    /** 自定义业务数据 */\n    data?: T\n    /** 是否禁用交互 */\n    disabled?: boolean\n    /** 是否叶子节点（懒加载时若为 true 则不展示展开图标） */\n    isLeaf?: boolean\n    /** 懒加载子节点是否已加载 */\n    loaded?: boolean\n    /** 懒加载是否处于请求中 */\n    loading?: boolean\n    /** 过滤搜索时是否隐藏 */\n    hidden?: boolean\n}",
+                "text": "export interface TreeNode<T = unknown> {\n    /** 节点唯一标识 */\n    id: string\n    /** 节点显示文本 */\n    label: string\n    /** 节点图标名称或自定义图标类名 */\n    icon?: string\n    /** 子节点列表 */\n    children?: TreeNode<T>[]\n    /** 自定义业务数据 */\n    data?: T\n    /** 是否禁用交互 */\n    disabled?: boolean\n    /** 是否叶子节点（懒加载时若为 true 则不展示展开图标） */\n    isLeaf?: boolean\n    /** 懒加载子节点是否已加载 */\n    loaded?: boolean\n    /** 懒加载是否处于请求中 */\n    loading?: boolean\n    /** TreeView 是否隐藏此节点及其子树 */\n    hidden?: boolean\n}",
                 "id": "type-packages%2Fui%2Fsrc%2Ftypes%2Ftree.ts%23TreeNode"
               }
             ]
@@ -1344,7 +1344,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-view/TreeViewNode.vue",
-            "line": 288
+            "line": 290
           },
           "origin": "declared",
           "nullable": false,
@@ -1363,7 +1363,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-view/TreeViewNode.vue",
-            "line": 288
+            "line": 290
           },
           "origin": "declared",
           "nullable": false,

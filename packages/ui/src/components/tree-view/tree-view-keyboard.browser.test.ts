@@ -48,6 +48,7 @@ function mountTreeInTabOrder(initialValue: string | null, selectionMode: Selecti
     const before = ref<HTMLButtonElement | null>(null)
     const after = ref<HTMLButtonElement | null>(null)
     const selectedIds: (string | null)[] = []
+    const nodeUpdates: TreeNode[][] = []
 
     wrapper = mount(defineComponent({
         setup: () => () => h('div', [
@@ -61,6 +62,7 @@ function mountTreeInTabOrder(initialValue: string | null, selectionMode: Selecti
                 filterable: true,
                 'onUpdate:modelValue': id => selectedIds.push(id),
                 'onUpdate:checkedIds': ids => { checkedIds.value = ids },
+                'onUpdate:nodes': value => { nodeUpdates.push(value) },
             }),
             h('button', { type: 'button', ref: after }, 'After'),
         ]),
@@ -83,7 +85,7 @@ function mountTreeInTabOrder(initialValue: string | null, selectionMode: Selecti
         if (item) expect(tabStops[0]).toBe(item)
     }
 
-    return { nodes, modelValue, tree, selectedIds, expectTabEntry }
+    return { nodes, modelValue, tree, selectedIds, nodeUpdates, expectTabEntry }
 }
 
 describe('TreeView sequential keyboard focus', () => {
@@ -176,6 +178,34 @@ describe('TreeView sequential keyboard focus', () => {
         tree.value!.filter('')
         await nextTick()
         await expectTabEntry('Branch')
+    })
+
+    it('keeps the active query and visible keyboard order after the parent replaces the tree', async () => {
+        const { nodes, modelValue, tree, nodeUpdates, selectedIds, expectTabEntry } = mountTreeInTabOrder('child')
+        tree.value!.filter('Child')
+        await nextTick()
+        await expectTabEntry('Child')
+
+        nodes.value = [
+            { id: 'branch', label: 'Branch', children: [{ id: 'child', label: 'Other label' }] },
+            { id: 'middle', label: 'New branch', children: [{ id: 'new', label: 'Child result' }] },
+            { id: 'tail', label: 'Child tail' },
+            { id: 'hidden', label: 'Child hidden', hidden: true },
+        ]
+        await nextTick()
+        expect(treeItem('Branch').getClientRects()).toHaveLength(0)
+        expect(treeItem('Child hidden').getClientRects()).toHaveLength(0)
+        await expectTabEntry('New branch')
+        treeItem('New branch').focus()
+        await userEvent.keyboard('{ArrowDown}')
+        expect(document.activeElement).toBe(treeItem('Child result'))
+        await userEvent.keyboard('{ArrowDown}')
+        expect(document.activeElement).toBe(treeItem('Child tail'))
+        await userEvent.keyboard('{ArrowDown}')
+        expect(document.activeElement).toBe(treeItem('Child tail'))
+        expect(modelValue.value).toBe('child')
+        expect(selectedIds).toEqual([])
+        expect(nodeUpdates).toEqual([])
     })
 })
 

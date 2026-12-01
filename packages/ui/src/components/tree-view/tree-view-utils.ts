@@ -5,6 +5,7 @@ export type { CheckState } from './types'
 
 export const TREE_CHECK_STATES_KEY: InjectionKey<ComputedRef<ReadonlyMap<string, CheckState>>> = Symbol('TreeViewCheckStates')
 export const TREE_TAB_STOP_ID_KEY: InjectionKey<ComputedRef<string | undefined>> = Symbol('TreeViewTabStopId')
+export const TREE_FILTER_VISIBLE_IDS_KEY: InjectionKey<ComputedRef<ReadonlySet<string> | undefined>> = Symbol('TreeViewFilterVisibleIds')
 
 export function isTreeViewLeaf(node: TreeNode, lazy: boolean): boolean {
     return node.isLeaf ?? ((!lazy || Boolean(node.loaded)) && !node.children?.length)

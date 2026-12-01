@@ -3,7 +3,7 @@ import { ref, shallowRef, computed, watch, provide, onBeforeUnmount, type Comput
 import { getDocument } from '@/lib/env';
 import { cn } from '@/lib/utils';
 import TreeViewNode from './TreeViewNode.vue';
-import { getCheckStateMap, getCheckableDescendantIds, isTreeViewLeaf, moveNode, cloneTree, TREE_CHECK_STATES_KEY, TREE_TAB_STOP_ID_KEY } from './tree-view-utils';
+import { getCheckStateMap, getCheckableDescendantIds, isTreeViewLeaf, moveNode, cloneTree, TREE_CHECK_STATES_KEY, TREE_FILTER_VISIBLE_IDS_KEY, TREE_TAB_STOP_ID_KEY } from './tree-view-utils';
 import { useLocale } from '@/composables/useLocale';
 import type { CheckState, SelectionMode, TreeNode, TreeViewContext } from './types';
 
@@ -94,10 +94,67 @@ function emitNodesUpdate() {
     lastEmittedNodes = localNodes.value;
 }
 
-// 使用 shallowRef 避免对 Set 进行深层响应式转换
-// defaultExpanded 仅作为非受控初始值：初始化时生效，后续变化不覆盖用户手动展开状态。
-// 若需受控同步展开状态，应通过 v-model:expanded（expanded prop + update:expanded event）实现。
-const expandedIds = shallowRef<Set<string>>(new Set(props.defaultExpanded));
+const manualExpandedIds = shallowRef(new Set(props.defaultExpanded));
+const filterQuery = ref('');
+// 查询期间的手动展开和折叠只影响当前查询。
+const filterExpansionOverrides = ref(new Map<string, boolean>());
+
+const filterResult = computed(() => {
+    const query = filterQuery.value;
+    if (!props.filterable || !query) return undefined;
+
+    const visibleIds = new Set<string>();
+    const expandedIds = new Set<string>();
+    const method = props.filterMethod;
+    const normalizedQuery = query.toLowerCase();
+    const lazy = props.lazy;
+
+    function visit(nodes: TreeNode[]): boolean {
+        let matched = false;
+        for (const node of nodes) {
+            if (node.hidden) continue;
+            const selfMatch = method ? method(query, node) : node.label.toLowerCase().includes(normalizedQuery);
+            const descendantMatch = node.children && !isTreeViewLeaf(node, lazy) && visit(node.children);
+            if (descendantMatch) expandedIds.add(node.id);
+            if (selfMatch || descendantMatch) {
+                visibleIds.add(node.id);
+                matched = true;
+            }
+        }
+        return matched;
+    }
+
+    visit(localNodes.value);
+    return { visibleIds, expandedIds };
+});
+
+const filterVisibleIds = computed(() => filterResult.value?.visibleIds);
+const expandedIds = computed(() => {
+    const result = filterResult.value;
+    if (!result) return manualExpandedIds.value;
+    const ids = new Set([...manualExpandedIds.value, ...result.expandedIds]);
+    for (const [id, expanded] of filterExpansionOverrides.value) {
+        if (expanded) ids.add(id);
+        else ids.delete(id);
+    }
+    return ids;
+});
+
+let lastReportedExpandedIds: ReadonlySet<string> = expandedIds.value;
+
+function emitExpandedUpdate(ids: ReadonlySet<string>) {
+    lastReportedExpandedIds = ids;
+    emit('update:expanded', Array.from(ids));
+}
+
+function reportExpandedChange(ids: ReadonlySet<string>) {
+    const previousIds = lastReportedExpandedIds;
+    if (ids.size !== previousIds.size || [...ids].some(id => !previousIds.has(id))) {
+        emitExpandedUpdate(ids);
+    }
+}
+
+watch(expandedIds, reportExpandedChange);
 
 const checkedSet = computed(() => new Set(props.checkedIds));
 const checkStates: ComputedRef<ReadonlyMap<string, CheckState>> = computed((): ReadonlyMap<string, CheckState> => {
@@ -107,12 +164,13 @@ const checkStates: ComputedRef<ReadonlyMap<string, CheckState>> = computed((): R
 const tabStopId = computed(() => {
     const selectedId = props.modelValue
     const expanded = expandedIds.value
+    const filterVisible = filterVisibleIds.value
     const lazy = props.lazy
     let firstEnabledId: string | undefined
 
     function findTabStop(nodes: TreeNode[]): string | undefined {
         for (const node of nodes) {
-            if (node.hidden) continue
+            if (node.hidden || filterVisible?.has(node.id) === false) continue
             if (!node.disabled) {
                 if (selectedId === null || node.id === selectedId) return node.id
                 firstEnabledId ??= node.id
@@ -144,19 +202,20 @@ function clearPointerHighlight() {
 function toggleExpand(id: string) {
     const node = nodesById.value.get(id);
     if (node?.disabled) return;
-    const nextSet = new Set(expandedIds.value)
-    if (nextSet.has(id)) {
-        nextSet.delete(id)
+    const expanded = !expandedIds.value.has(id);
+    if (filterResult.value) {
+        filterExpansionOverrides.value.set(id, expanded);
     } else {
-        nextSet.add(id)
-        
-        if (node && props.lazy && props.load && !node.loaded && !node.isLeaf) {
-            triggerLoad(node);
-        }
+        const nextSet = new Set(manualExpandedIds.value);
+        if (expanded) nextSet.add(id);
+        else nextSet.delete(id);
+        manualExpandedIds.value = nextSet;
     }
-    expandedIds.value = nextSet
-    emit('expand', id, nextSet.has(id))
-    emit('update:expanded', Array.from(nextSet))
+    if (expanded && node && props.lazy && props.load && !node.loaded && !node.isLeaf) {
+        triggerLoad(node);
+    }
+    emit('expand', id, expanded);
+    emitExpandedUpdate(expandedIds.value);
 }
 
 function selectNode(node: TreeNode) {
@@ -422,70 +481,15 @@ function onNodeDrop(event: DragEvent, node: TreeNode) {
     dropType.value = null;
 }
 
-let filterExpandedSnapshot: Set<string> | null = null
-
 function filter(query: string) {
     if (!props.filterable) return;
-    
-    if (!query) {
-        function resetHidden(nodesList: TreeNode[]) {
-            for (const node of nodesList) {
-                node.hidden = false;
-                if (node.children) {
-                    resetHidden(node.children);
-                }
-            }
-        }
-        resetHidden(localNodes.value);
-        if (filterExpandedSnapshot !== null) {
-            expandedIds.value = filterExpandedSnapshot;
-            emit('update:expanded', Array.from(filterExpandedSnapshot));
-            filterExpandedSnapshot = null;
-        }
-        emitNodesUpdate();
-        return;
-    }
-    
-    if (filterExpandedSnapshot === null) {
-        filterExpandedSnapshot = new Set(expandedIds.value);
-    }
-    
-    const method = props.filterMethod || ((q: string, n: TreeNode) => 
-        n.label.toLowerCase().includes(q.toLowerCase())
-    );
-    
-    const nextExpanded = new Set(expandedIds.value);
-    
-    function runFilter(nodesList: TreeNode[]): boolean {
-        let anyMatch = false;
-        for (const node of nodesList) {
-            const selfMatch = method(query, node);
-            let childrenMatch = false;
-            
-            if (node.children && node.children.length > 0) {
-                childrenMatch = runFilter(node.children);
-            }
-            
-            const isMatch = selfMatch || childrenMatch;
-            node.hidden = !isMatch;
-            
-            if (isMatch) {
-                anyMatch = true;
-                if (childrenMatch) {
-                    nextExpanded.add(node.id);
-                }
-            }
-        }
-        return anyMatch;
-    }
-    
-    runFilter(localNodes.value);
-    expandedIds.value = nextExpanded;
-    emit('update:expanded', Array.from(nextExpanded));
-    emitNodesUpdate();
+    filterExpansionOverrides.value.clear();
+    filterQuery.value = query;
+    reportExpandedChange(expandedIds.value);
 }
 
 provide(TREE_CHECK_STATES_KEY, checkStates)
+provide(TREE_FILTER_VISIBLE_IDS_KEY, filterVisibleIds)
 provide(TREE_TAB_STOP_ID_KEY, tabStopId)
 provide('TreeViewContext', {
     lazy: computed(() => props.lazy),

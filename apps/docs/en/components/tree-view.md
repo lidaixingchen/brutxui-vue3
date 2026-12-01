@@ -108,7 +108,7 @@ interface TreeNode {
     isLeaf?: boolean      // Whether the node is a leaf (used in lazy mode to determine if expandable)
     loaded?: boolean      // Whether children have been loaded (marks lazy load completion)
     loading?: boolean     // Whether children are currently loading
-    hidden?: boolean      // Whether the node is hidden (set by node filtering)
+    hidden?: boolean      // Whether this node and its subtree are hidden
 }
 ```
 
@@ -233,7 +233,9 @@ async function loadChildren(node: TreeNode): Promise<TreeNode[]> {
 
 ## Node Filtering
 
-Enable `filterable` and use the component instance's `filter` method to trigger filtering. Filtering recursively computes match state -- matched nodes and their ancestors are shown, the rest are hidden, and parent nodes of matched nodes are automatically expanded.
+Enable `filterable` and call `filter(query)` on the component instance to search the current node data. By default, the query matches `label` case-insensitively. Use `filterMethod` to supply your own predicate. Matching nodes and their ancestors are shown, and branches along the matching paths expand automatically. The active query also applies when the parent replaces the data or lazy loading adds children.
+
+Call `filter('')` to restore the expansion state from before filtering. `hidden: true` always hides the node and its subtree. Filtering affects display only and neither changes node data nor emits `update:nodes`.
 
 ```vue
 <script setup>

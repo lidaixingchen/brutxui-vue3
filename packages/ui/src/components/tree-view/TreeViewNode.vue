@@ -4,12 +4,13 @@ import { Check, ChevronRight, File, Folder, FolderOpen, Loader2, RotateCw } from
 import { cn } from '@/lib/utils';
 import { iconSizeVariants } from '@/lib/icon-size-variants';
 import { treeItemVariants } from './tree-view-variants';
-import { getCheckStateMap, isTreeViewLeaf, TREE_CHECK_STATES_KEY, TREE_TAB_STOP_ID_KEY } from './tree-view-utils';
+import { getCheckStateMap, isTreeViewLeaf, TREE_CHECK_STATES_KEY, TREE_FILTER_VISIBLE_IDS_KEY, TREE_TAB_STOP_ID_KEY } from './tree-view-utils';
 import { INDENT_PER_DEPTH, BASE_INDENT_TREE_VIEW, treeChevronBaseClass, treeChevronExpandedClass, treeLabelBaseClass } from '@/lib/tree-variants';
 import Checkbox from '../checkbox/Checkbox.vue';
 import type { CheckState, SelectionMode, TreeNode, TreeViewContext } from './types';
 
 const context = inject<TreeViewContext | null>('TreeViewContext', null);
+const filterVisibleIds = inject(TREE_FILTER_VISIBLE_IDS_KEY, null);
 const treeTabStopId = inject(TREE_TAB_STOP_ID_KEY, null);
 const checkboxTabIndex = treeTabStopId ? -1 : undefined;
 
@@ -63,6 +64,7 @@ const isHighlighted = computed(() => props.highlightedId === undefined
 const isLeaf = computed(() => isTreeViewLeaf(props.node, context?.lazy?.value ?? false));
 const isExpanded = computed(() => props.expandedIds.has(props.node.id));
 const isSelected = computed(() => props.selectedId === props.node.id);
+const isHidden = computed(() => props.node.hidden || filterVisibleIds?.value?.has(props.node.id) === false);
 const tabIndex = computed(() => {
     const isTabStop = treeTabStopId ? treeTabStopId.value === props.node.id : isSelected.value || props.isFirstRoot;
     return !props.disabled && isTabStop ? 0 : -1;
@@ -290,11 +292,11 @@ defineExpose({ focus, nodeId: props.node.id });
 
 <template>
     <div
-        v-show="!node.hidden"
+        v-show="!isHidden"
         ref="treeItemRef"
         class="focus:outline-hidden"
         role="treeitem"
-        :data-hidden="node.hidden ? 'true' : undefined"
+        :data-hidden="isHidden ? 'true' : undefined"
         :tabindex="tabIndex"
         :aria-expanded="!isLeaf ? isExpanded : undefined"
         :aria-controls="!isLeaf ? contentId : undefined"

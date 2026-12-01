@@ -18,7 +18,7 @@ const content = {
                 load: { zh: '异步加载指定节点的子节点；返回的节点数组会写回树数据。', en: 'Asynchronously loads children for a node; the returned nodes are written into the tree data.' },
                 retryOnError: { zh: '加载失败时显示重试操作；启用后重试会重新请求该节点。', en: 'Shows a retry action after a load failure and requests that node again when activated.' },
                 filterable: { zh: '启用节点过滤能力；通过暴露的 filter 方法提交查询文本。', en: 'Enables node filtering; provide a query through the exposed filter method.' },
-                filterMethod: { zh: '自定义节点匹配规则；返回 true 的节点保留，未提供时按节点 label 匹配查询文本。', en: 'Custom node matching rule. Return true to keep a node; when omitted, the query is matched against its label.' },
+                filterMethod: { zh: '以查询文本和当前节点为参数的匹配规则。默认按节点 label 忽略大小写匹配。', en: 'A matching predicate that receives the query and current node. The default matches the node label case-insensitively.' },
             },
             events: {
                 'update:modelValue': { zh: '选中节点变化时发出新的节点 id；清空选择时发出 null。', en: 'Emits the new selected node id when selection changes, or null when selection is cleared.' },
@@ -26,7 +26,7 @@ const content = {
                 expand: { zh: '节点展开状态切换时发出节点 id 与切换后的布尔状态。', en: 'Emits a node id and its new expanded state when the node is expanded or collapsed.' },
                 'update:checkedIds': { zh: '复选集合变化时发出最新的已勾选节点 id 列表。', en: 'Emits the updated list of checked node ids when the checked set changes.' },
                 'update:expanded': { zh: '展开集合变化时发出最新的展开节点 id 列表。', en: 'Emits the updated list of expanded node ids when the expanded set changes.' },
-                'update:nodes': { zh: '拖拽排序改变树结构后发出更新后的完整节点数据。', en: 'Emits the updated tree data after drag-and-drop changes the node order or parent.' },
+                'update:nodes': { zh: '拖拽排序或懒加载更新节点时发出更新后的完整树数据。', en: 'Emits the full updated tree when drag-and-drop or lazy loading updates nodes.' },
                 check: { zh: '复选状态切换时发出节点数据及切换后的勾选状态。', en: 'Emits the node and its new checked state when its checkbox changes.' },
                 'node-drag-start': { zh: '节点拖拽开始时发出原生 DragEvent 和被拖动节点。', en: 'Emits the native DragEvent and dragged node when dragging starts.' },
                 'node-drag-enter': { zh: '拖动指针进入节点区域时发出 DragEvent 和该节点。', en: 'Emits the DragEvent and node when the pointer enters that node during a drag.' },
@@ -36,7 +36,7 @@ const content = {
                 'node-drop': { zh: '节点成功放置时发出 DragEvent、目标节点以及 before、after 或 inner 放置位置。', en: 'Emits the DragEvent, target node, and before, after, or inner drop position after a successful drop.' },
             },
             exposes: {
-                filter: { zh: '按查询文本过滤节点；清空查询字符串可恢复全部节点。', en: 'Filters nodes by query text; pass an empty string to restore all nodes.' },
+                filter: { zh: '持续将查询应用到当前节点数据。传入空字符串可清除查询并恢复过滤前的展开状态。', en: 'Keeps the query applied to the current node data. Pass an empty string to clear it and restore the expansion state from before filtering.' },
                 reloadNode: { zh: '重新加载指定节点的子节点；用于刷新懒加载数据。', en: 'Reloads the children of the specified node to refresh its lazy-loaded data.' },
             },
         },

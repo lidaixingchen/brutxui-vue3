@@ -124,6 +124,29 @@ describe('TreeView', () => {
         expect(wrapper.emitted('update:expanded')![0][0]).toEqual([])
     })
 
+    it('reports each expansion when two clicks occur before the next render', async () => {
+        const events: unknown[][] = []
+        const wrapper = mount(TreeView, {
+            props: {
+                nodes: sampleNodes,
+                onExpand: (id, expanded) => { events.push(['expand', id, expanded]) },
+                'onUpdate:expanded': ids => { events.push(['update:expanded', ids]) },
+            },
+            global: { provide: localeProvide },
+        })
+        const branch = wrapper.get<HTMLElement>('[role="treeitem"] > div').element
+
+        branch.click()
+        branch.click()
+        const expected = [
+            ['expand', 'src', true], ['update:expanded', ['src']],
+            ['expand', 'src', false], ['update:expanded', []],
+        ]
+        expect(events).toEqual(expected)
+        await nextTick()
+        expect(events).toEqual(expected)
+    })
+
     it('expands nodes with defaultExpanded prop', () => {
         const wrapper = mount(TreeView, {
             props: { nodes: sampleNodes, defaultExpanded: ['src'] },
@@ -1952,6 +1975,149 @@ describe('TreeView - Lazy Loading', () => {
 })
 
 describe('TreeView - Filtering', () => {
+    it('reports each expansion when a query is applied and cleared before the next render', async () => {
+        const onExpanded = vi.fn<(ids: string[]) => void>()
+        const wrapper = mount(TreeView, {
+            props: { nodes: sampleNodes, filterable: true, 'onUpdate:expanded': onExpanded },
+            global: { provide: localeProvide },
+        })
+        onExpanded.mockImplementationOnce(() => wrapper.vm.filter('main'))
+
+        wrapper.vm.filter('main')
+        wrapper.vm.filter('')
+        const expected = [[['src']], [[]]]
+        expect(wrapper.emitted('update:expanded')).toEqual(expected)
+        await nextTick()
+        expect(wrapper.emitted('update:expanded')).toEqual(expected)
+        expect(wrapper.emitted('update:nodes')).toBeUndefined()
+    })
+
+    it('reapplies the active query to parent replacements and restores manual expansions', async () => {
+        const wrapper = mount(TreeView, {
+            props: {
+                nodes: [
+                    { id: 'first', label: 'First branch', children: [{ id: 'a', label: 'Match old' }] },
+                    { id: 'second', label: 'Second branch', children: [{ id: 'b', label: 'Ignore old' }] },
+                    { id: 'manual', label: 'Manual branch', children: [{ id: 'other', label: 'Other' }] },
+                ],
+                filterable: true,
+                modelValue: 'a',
+            },
+            global: { provide: localeProvide },
+        })
+        const getItem = (id: string) => wrapper.findAllComponents(TreeViewNode)
+            .find(item => item.props('node').id === id)!
+
+        await getItem('manual').get('[role="treeitem"] > div').trigger('click')
+        wrapper.vm.filter('match')
+        await nextTick()
+        expect(getItem('a').attributes('tabindex')).toBe('0')
+        expect(getItem('second').attributes('data-hidden')).toBe('true')
+
+        const replacement: TreeNode[] = [
+            { id: 'first', label: 'First branch', children: [{ id: 'a', label: 'Ignore new' }] },
+            { id: 'second', label: 'Second branch', children: [{ id: 'b', label: 'Match new' }] },
+            { id: 'manual', label: 'Manual branch', children: [{ id: 'other', label: 'Other' }] },
+            { id: 'hidden', label: 'Hidden branch', hidden: true, children: [{ id: 'c', label: 'Match hidden' }] },
+        ]
+        await wrapper.setProps({ nodes: replacement })
+        expect(getItem('first').attributes('data-hidden')).toBe('true')
+        expect(getItem('first').attributes('aria-expanded')).toBe('false')
+        expect(getItem('second').attributes('tabindex')).toBe('0')
+        expect(getItem('b').attributes('data-hidden')).toBeUndefined()
+        expect(getItem('hidden').attributes('data-hidden')).toBe('true')
+        expect(getItem('hidden').attributes('aria-expanded')).toBe('false')
+        expect(wrapper.props('modelValue')).toBe('a')
+
+        wrapper.vm.filter('')
+        await nextTick()
+        expect(getItem('manual').attributes('aria-expanded')).toBe('true')
+        expect(getItem('second').attributes('aria-expanded')).toBe('false')
+        expect(getItem('hidden').attributes('data-hidden')).toBe('true')
+        expect(wrapper.emitted('update:modelValue')).toEqual([['manual']])
+        expect(wrapper.emitted('update:expanded')).toEqual([
+            [['manual']], [['manual', 'first']], [['manual', 'second']], [['manual']],
+        ])
+        expect(wrapper.emitted('update:nodes')).toBeUndefined()
+    })
+
+    it('recomputes a custom match after in-place node and matcher updates', async () => {
+        const nodes = ref<TreeNode[]>([
+            { id: 'a', label: 'Alpha', data: 'team' },
+            { id: 'b', label: 'Team calendar', data: 'general' },
+        ])
+        const wrapper = mount(TreeView, {
+            props: { nodes: nodes.value, filterable: true, filterMethod: (query, node) => node.data === query },
+            global: { provide: localeProvide },
+        })
+        const getVisibleLabels = () => wrapper.findAll('[role="treeitem"]:not([data-hidden])').map(item => item.text())
+
+        wrapper.vm.filter('team')
+        await nextTick()
+        expect(getVisibleLabels()).toEqual(['Alpha'])
+
+        nodes.value[0]!.data = 'general'
+        await nextTick()
+        expect(getVisibleLabels()).toEqual([])
+
+        await wrapper.setProps({ filterMethod: (query, node) => node.label.toLowerCase().includes(query) })
+        expect(getVisibleLabels()).toEqual(['Team calendar'])
+        expect(wrapper.emitted('update:nodes')).toBeUndefined()
+    })
+
+    it('keeps lazy-loaded children in the data and applies the active query to their display', async () => {
+        const children: TreeNode[] = [
+            { id: 'matching', label: 'Match child', isLeaf: true },
+            { id: 'other', label: 'Other child', isLeaf: true },
+            { id: 'hidden', label: 'Match hidden child', isLeaf: true, hidden: true },
+        ]
+        const load = vi.fn().mockResolvedValue(children)
+        const wrapper = mount(TreeView, {
+            props: { nodes: [{ id: 'root', label: 'Match branch' }], filterable: true, lazy: true, load },
+            global: { provide: localeProvide },
+        })
+        wrapper.vm.filter('Match')
+        await nextTick()
+        expect(wrapper.emitted('update:nodes')).toBeUndefined()
+        expect(load).not.toHaveBeenCalled()
+
+        await wrapper.get('[role="treeitem"] > div').trigger('click')
+        await flushPromises()
+        expect(load).toHaveBeenCalledTimes(1)
+        const visibleChildren = () => wrapper.findAll('[role="group"] > [role="treeitem"]:not([data-hidden])').map(item => item.text())
+        expect(visibleChildren()).toEqual(['Match child'])
+        expect(wrapper.emitted('update:nodes')).toHaveLength(2)
+        const latestNodes = wrapper.emitted<[TreeNode[]]>('update:nodes')!.at(-1)![0]
+        expect(latestNodes[0]!.children).toEqual(children)
+        expect(children.map(node => node.hidden)).toEqual([undefined, undefined, true])
+
+        wrapper.vm.filter('')
+        await nextTick()
+        expect(wrapper.get('[role="treeitem"]').attributes('aria-expanded')).toBe('false')
+        expect(wrapper.emitted('update:nodes')).toHaveLength(2)
+    })
+
+    it('reorders the full tree while filtering and preserves authored hidden values', async () => {
+        const visibleDrag = { id: 'drag', label: 'Match drag' }
+        const outsideQuery = { id: 'other', label: 'Other' }
+        const visibleTarget = { id: 'target', label: 'Match target' }
+        const authorHidden = { id: 'hidden', label: 'Match hidden', hidden: true }
+        const wrapper = mount(TreeView, {
+            props: { nodes: [visibleDrag, outsideQuery, visibleTarget, authorHidden], draggable: true, filterable: true },
+            global: { provide: localeProvide },
+        })
+        wrapper.vm.filter('Match')
+        await nextTick()
+        const [drag, target] = wrapper.findAll('[role="treeitem"]:not([data-hidden]) > [draggable="true"]')
+        await drag!.trigger('dragstart')
+        await target!.trigger('dragover', { clientY: 1 })
+        await target!.trigger('drop')
+
+        expect(wrapper.emitted('update:nodes')).toEqual([[[outsideQuery, visibleTarget, visibleDrag, authorHidden]]])
+        expect(wrapper.findAll('[role="treeitem"]:not([data-hidden])').map(item => item.text()))
+            .toEqual(['Match target', 'Match drag'])
+    })
+
     it('filters nodes based on query and exposes filter method', async () => {
         const tree: TreeNode[] = [
             {

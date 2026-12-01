@@ -107,7 +107,7 @@ interface TreeNode {
     isLeaf?: boolean      // 是否为叶节点（懒加载模式下用于判断是否可展开）
     loaded?: boolean      // 是否已加载（懒加载模式下标记子节点是否已加载完成）
     loading?: boolean     // 是否正在加载（懒加载模式下标记子节点加载状态）
-    hidden?: boolean      // 是否隐藏（节点过滤模式下标记不匹配的节点）
+    hidden?: boolean      // 是否隐藏此节点及其子树
 }
 ```
 
@@ -234,7 +234,9 @@ async function loadChildren(node: TreeNode): Promise<TreeNode[]> {
 
 ## 节点过滤
 
-启用 `filterable` 后，通过组件实例的 `filter` 方法触发过滤。过滤会递归计算匹配状态，匹配节点及其祖先节点显示，其余隐藏，匹配节点的父级自动展开。
+启用 `filterable` 后，调用组件实例的 `filter(query)` 按当前节点数据过滤。默认按 `label` 忽略大小写匹配，也可通过 `filterMethod` 自定义匹配规则。匹配节点及其祖先会显示，匹配路径上的分支会自动展开。父级替换数据或懒加载新增子节点时，当前查询会自动应用到新数据。
+
+调用 `filter('')` 恢复过滤前的展开状态。`hidden: true` 始终隐藏此节点及其子树。过滤只影响显示，不修改节点数据或触发 `update:nodes`。
 
 ```vue
 <script setup>

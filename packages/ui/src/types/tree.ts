@@ -20,6 +20,6 @@ export interface TreeNode<T = unknown> {
     loaded?: boolean
     /** 懒加载是否处于请求中 */
     loading?: boolean
-    /** 过滤搜索时是否隐藏 */
+    /** TreeView 是否隐藏此节点及其子树 */
     hidden?: boolean
 }
