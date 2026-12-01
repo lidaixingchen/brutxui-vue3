@@ -86,6 +86,8 @@ function createToastInstance(globalOptions?: { grouping?: boolean }) {
     }
 
     function enqueueToast(toast: Omit<ToastItem, 'id'>, isLoading = false) {
+        if (destroyed) return ''
+
         const isGroupingEnabled = toast.grouping ?? globalGrouping
         if (isGroupingEnabled) {
             // 匹配键包含 description/size，避免标题与变体相同但内容不同的 toast 被误合并
@@ -255,7 +257,6 @@ export function createToast(isFallback = false, globalOptions?: { grouping?: boo
     return toast
 }
 
-// 共享 fallback 单例：懒创建 + 引用计数清理 + beforeunload 注册/移除统一由 lib/fallback-manager 管理
 const fallbackManager = createFallbackManager({
     name: 'useToast',
     isClient,

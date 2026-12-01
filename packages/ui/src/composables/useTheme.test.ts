@@ -736,10 +736,8 @@ describe('useTheme', () => {
         })
     })
 
-    describe('beforeunload global listener cleanup', () => {
-        it('destroyFallback removes the lazily-registered beforeunload listener (HMR/multi-app cleanup)', async () => {
-            // 独立模块实例：beforeunload 监听在首次 fallback 单例创建（懒注册）时注册，
-            // 先触发 useTheme() 再验证 destroyFallback 会将其移除
+    describe('pagehide listener cleanup', () => {
+        it('destroyFallback removes the lazily registered pagehide listener', async () => {
             vi.resetModules()
             vi.doMock('../lib/env', () => ({
                 hasDocument: true,
@@ -754,9 +752,9 @@ describe('useTheme', () => {
             const { destroyFallback: freshDestroyFallback, useTheme: freshUseTheme } = await import('./useTheme')
             const removeSpy = vi.spyOn(window, 'removeEventListener')
             const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
-            freshUseTheme() // 触发 fallback 单例创建 → 注册 beforeunload
+            freshUseTheme()
             freshDestroyFallback()
-            expect(removeSpy).toHaveBeenCalledWith('beforeunload', expect.any(Function))
+            expect(removeSpy).toHaveBeenCalledWith('pagehide', expect.any(Function))
             warnSpy.mockRestore()
         })
     })

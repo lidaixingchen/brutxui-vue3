@@ -25,25 +25,33 @@ export interface FallbackManager<T> {
 interface Entry<T> {
     instance: T
     scope?: EffectScope
+    clientRef?: WeakRef<Entry<T>>
     refCount: number
     disposed: boolean
 }
 
 export function createFallbackManager<T>(options: FallbackManagerOptions<T>): FallbackManager<T> {
     let appEntries = new WeakMap<AppContext, Entry<T>>()
+    // 实例的响应式订阅可能持有组件，通过弱引用遍历客户端资源。
+    const activeClientEntries = new Set<WeakRef<Entry<T>>>()
+    const collectedEntries = options.isClient
+        ? new FinalizationRegistry<WeakRef<Entry<T>>>(entryRef => activeClientEntries.delete(entryRef))
+        : undefined
     let browserFallbackEntry: Entry<T> | null = null
-    let beforeUnloadHandler: (() => void) | null = null
+    let pageHideHandler: ((event: PageTransitionEvent) => void) | null = null
 
-    function registerBeforeUnload(): void {
-        if (!options.isClient || beforeUnloadHandler) return
-        beforeUnloadHandler = () => destroy()
-        getWindow()?.addEventListener('beforeunload', beforeUnloadHandler)
+    function registerPageHide(): void {
+        if (!options.isClient || pageHideHandler) return
+        pageHideHandler = (event) => {
+            if (!event.persisted) destroy()
+        }
+        getWindow()?.addEventListener('pagehide', pageHideHandler)
     }
 
-    function unregisterBeforeUnload(): void {
-        if (beforeUnloadHandler) {
-            getWindow()?.removeEventListener('beforeunload', beforeUnloadHandler)
-            beforeUnloadHandler = null
+    function unregisterPageHide(): void {
+        if (pageHideHandler) {
+            getWindow()?.removeEventListener('pagehide', pageHideHandler)
+            pageHideHandler = null
         }
     }
 
@@ -52,17 +60,36 @@ export function createFallbackManager<T>(options: FallbackManagerOptions<T>): Fa
             const scope = effectScope(true)
             const instance = scope.run(() => options.createInstance(appContext))!
             options.initInstance?.(instance)
-            return {
+            const entry: Entry<T> = {
                 instance,
                 scope,
                 refCount: 0,
                 disposed: false,
             }
+            const entryRef = new WeakRef(entry)
+            entry.clientRef = entryRef
+            activeClientEntries.add(entryRef)
+            collectedEntries?.register(entry, entryRef, entry)
+            return entry
         }
         return {
             instance: options.createInstance(appContext),
             refCount: 0,
             disposed: false,
+        }
+    }
+
+    function disposeEntry(entry: Entry<T>): void {
+        if (entry.disposed) return
+        entry.disposed = true
+        if (entry.clientRef) {
+            activeClientEntries.delete(entry.clientRef)
+            collectedEntries?.unregister(entry)
+        }
+        try {
+            options.destroyInstance(entry.instance)
+        } finally {
+            entry.scope?.stop()
         }
     }
 
@@ -83,11 +110,9 @@ export function createFallbackManager<T>(options: FallbackManagerOptions<T>): Fa
                 onUnmounted(() => {
                     if (capturedEntry.disposed) return
                     capturedEntry.refCount--
-                    if (capturedEntry.refCount <= 0) {
-                        capturedEntry.disposed = true
-                        options.destroyInstance(capturedEntry.instance)
-                        capturedEntry.scope?.stop()
-                        appEntries.delete(appContext)
+                    if (capturedEntry.refCount === 0) {
+                        if (appEntries.get(appContext) === capturedEntry) appEntries.delete(appContext)
+                        disposeEntry(capturedEntry)
                     }
                 })
             }
@@ -107,21 +132,28 @@ export function createFallbackManager<T>(options: FallbackManagerOptions<T>): Fa
 
         if (!browserFallbackEntry || browserFallbackEntry.disposed) {
             browserFallbackEntry = createScopedEntry()
-            registerBeforeUnload()
+            registerPageHide()
         }
 
         return browserFallbackEntry.instance
     }
 
     function destroy(): void {
-        unregisterBeforeUnload()
-        if (browserFallbackEntry && !browserFallbackEntry.disposed) {
-            browserFallbackEntry.disposed = true
-            options.destroyInstance(browserFallbackEntry.instance)
-            browserFallbackEntry.scope?.stop()
-            browserFallbackEntry = null
-        }
+        unregisterPageHide()
+        const entries = [...activeClientEntries].map(entryRef => entryRef.deref())
+        activeClientEntries.clear()
         appEntries = new WeakMap<AppContext, Entry<T>>()
+        browserFallbackEntry = null
+        const errors: unknown[] = []
+        for (const entry of entries) {
+            if (!entry) continue
+            try {
+                disposeEntry(entry)
+            } catch (error) {
+                errors.push(error)
+            }
+        }
+        if (errors.length) throw new AggregateError(errors, `[BrutxUI] Failed to destroy ${options.name} fallbacks.`)
     }
 
     return { acquire, destroy }

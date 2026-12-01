@@ -795,17 +795,15 @@ describe('useToast', () => {
             }
         })
 
-        it('destroyFallback removes the lazily-registered beforeunload listener (HMR/multi-app cleanup)', async () => {
-            // 独立模块实例：beforeunload 监听在首次 fallback 单例创建（懒注册）时注册，
-            // 先触发 useToast() 再验证 destroyFallback 会将其移除
+        it('destroyFallback removes the lazily registered pagehide listener', async () => {
             vi.resetModules()
             const { destroyFallback: freshDestroyFallback, useToast: freshUseToast } = await import('./useToast')
 
             const removeSpy = vi.spyOn(window, 'removeEventListener')
             const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
-            freshUseToast() // 触发 fallback 单例创建 → 注册 beforeunload
+            freshUseToast()
             freshDestroyFallback()
-            expect(removeSpy).toHaveBeenCalledWith('beforeunload', expect.any(Function))
+            expect(removeSpy).toHaveBeenCalledWith('pagehide', expect.any(Function))
             warnSpy.mockRestore()
         })
     })

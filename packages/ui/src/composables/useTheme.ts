@@ -1,6 +1,7 @@
 import {
     computed,
     getCurrentInstance,
+    getCurrentScope,
     inject,
     onMounted,
     onUnmounted,
@@ -8,6 +9,7 @@ import {
     readonly,
     ref,
     type ComputedRef,
+    type EffectScope,
     type InjectionKey,
     type Ref,
 } from 'vue'
@@ -73,6 +75,10 @@ function getThemeClass(name: ThemeName): string {
 }
 
 export function createTheme(options?: ThemeOptions): UseThemeReturn {
+    return createThemeInstance(options)
+}
+
+function createThemeInstance(options?: ThemeOptions, fallbackScope?: EffectScope): UseThemeReturn {
     const initialization = options?.initialization ?? 'mounted'
     const defaultTheme: ThemeName = options?.initialState?.theme ?? options?.defaultTheme ?? 'classic'
     const defaultColorMode: ColorMode = options?.initialState?.colorMode ?? options?.defaultColorMode ?? 'light'
@@ -108,10 +114,11 @@ export function createTheme(options?: ThemeOptions): UseThemeReturn {
     }
 
     function canApplyPreferences() {
-        return hasDocument && isClient && (initialized || initialization !== 'manual')
+        return hasDocument && isClient && fallbackScope?.active !== false && (initialized || initialization !== 'manual')
     }
 
     function setTheme(name: ThemeName) {
+        if (fallbackScope?.active === false) return
         theme.value = name
         explicitThemeSet = true
         if (canApplyPreferences()) {
@@ -132,6 +139,7 @@ export function createTheme(options?: ThemeOptions): UseThemeReturn {
     }
 
     function applyColorMode(mode: ColorMode) {
+        if (fallbackScope?.active === false) return
         colorMode.value = mode
         explicitColorModeSet = true
         if (canApplyPreferences()) {
@@ -146,7 +154,7 @@ export function createTheme(options?: ThemeOptions): UseThemeReturn {
     }
 
     function setCustomVariable(name: `--${string}`, value: string) {
-        if (!hasDocument || !isClient) return
+        if (!hasDocument || !isClient || fallbackScope?.active === false) return
         if (!canApplyPreferences()) {
             pendingCustomVariables.set(name, value)
             return
@@ -155,7 +163,7 @@ export function createTheme(options?: ThemeOptions): UseThemeReturn {
     }
 
     function removeCustomVariable(name: `--${string}`) {
-        if (!hasDocument || !isClient) return
+        if (!hasDocument || !isClient || fallbackScope?.active === false) return
         if (!canApplyPreferences()) {
             pendingCustomVariables.set(name, null)
             return
@@ -164,6 +172,7 @@ export function createTheme(options?: ThemeOptions): UseThemeReturn {
     }
 
     function onSystemDarkChange(e: MediaQueryListEvent) {
+        if (fallbackScope?.active === false) return
         isSystemDark.value = e.matches
         if (colorMode.value === 'system') {
             applyResolvedMode(e.matches ? 'dark' : 'light')
@@ -171,7 +180,7 @@ export function createTheme(options?: ThemeOptions): UseThemeReturn {
     }
 
     function initTheme() {
-        if (!isClient || initialized) return
+        if (!isClient || initialized || fallbackScope?.active === false) return
         initialized = true
 
         mediaQuery = matchMedia('(prefers-color-scheme: dark)')
@@ -249,7 +258,7 @@ export function createTheme(options?: ThemeOptions): UseThemeReturn {
 const fallbackManager = createFallbackManager<UseThemeReturn>({
     name: 'useTheme',
     isClient,
-    createInstance: () => createTheme(),
+    createInstance: () => createThemeInstance(undefined, isClient ? getCurrentScope() : undefined),
     destroyInstance: (instance) => instance.destroy(),
 })
 
