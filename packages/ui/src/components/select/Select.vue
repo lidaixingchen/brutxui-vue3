@@ -41,10 +41,12 @@ const hasDefaultSlot = computed(() => !!slots.default)
 const hasTriggerSlot = computed(() => !!slots.trigger)
 
 interface GroupedItems {
-    key: string
+    key: string | symbol
     label: string
     options: SelectOption[]
 }
+
+const ungroupedKey = Symbol('select-ungrouped')
 
 // 组件级归一化：父组件可能显式传 null（如 data?.list），解构默认值仅在 undefined 时生效，
 // 这里统一归一化为空数组，供分组/非分组两条渲染路径共用，避免各路径各自防御造成不一致
@@ -56,7 +58,7 @@ const grouped = computed<GroupedItems[]>(() => {
     if (!groupField) {
         return []
     }
-    const groups: Record<string, SelectOption[]> = {}
+    const groups: Record<string, SelectOption[]> = Object.create(null)
     const noGroup: SelectOption[] = []
 
     list.forEach((opt) => {
@@ -72,24 +74,22 @@ const grouped = computed<GroupedItems[]>(() => {
         }
     })
 
-    const result: GroupedItems[] = []
-
-    Object.keys(groups).forEach((key) => {
-        const firstOpt = groups[key][0]
+    const result: GroupedItems[] = Object.entries(groups).map(([key, groupOptions]) => {
+        const firstOpt = groupOptions[0]
         const label =
             groupLabel && firstOpt && firstOpt[groupLabel] !== undefined
                 ? String(firstOpt[groupLabel])
                 : key
-        result.push({
+        return {
             key,
             label,
-            options: groups[key],
-        })
+            options: groupOptions,
+        }
     })
 
     if (noGroup.length > 0) {
         result.push({
-            key: '__ungrouped__',
+            key: ungroupedKey,
             label: '',
             options: noGroup,
         })
