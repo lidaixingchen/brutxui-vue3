@@ -29,7 +29,8 @@ export class WorkspaceTopologyEngine {
      */
     static async resolveTopology(
         cwd: string,
-        fsAdapter: FileSystemAdapter
+        fsAdapter: FileSystemAdapter,
+        options: { fresh?: boolean } = {},
     ): Promise<WorkspaceTopology> {
         const resolvedCwd = path.resolve(cwd);
         const workspaceRoot = await WorkspaceTopologyEngine.findWorkspaceRoot(resolvedCwd, fsAdapter);
@@ -48,7 +49,7 @@ export class WorkspaceTopologyEngine {
         const currentMtime = rootStat?.mtimeMs ?? 0;
         const cached = topologyCache.get(cacheKey);
 
-        if (cached && cached.mtimeMs === currentMtime) {
+        if (!options.fresh && cached && cached.mtimeMs === currentMtime) {
             return cached.topology;
         }
 

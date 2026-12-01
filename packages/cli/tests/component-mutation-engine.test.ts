@@ -11,7 +11,7 @@ import { BaselineProvider } from '../src/lib/merge/baseline-provider.js';
 import { diffComponent } from '../src/lib/services/diff-service.js';
 import { CliError } from '../src/lib/error.js';
 import { DEFAULT_REGISTRY_URL } from '../src/lib/constants.js';
-import { getBaselineRelativePath, readManifest, updateInstalledComponents } from '../src/lib/manifest.js';
+import { getBaselineRelativePath, getManifestPath, readManifest, updateInstalledComponents } from '../src/lib/manifest.js';
 import { integrityHashDriftRule } from '../src/lib/diagnostics/rules/integrity-rules.js';
 import { prepareRemoveComponents, removeComponents } from '../src/lib/services/remove-service.js';
 
@@ -1129,8 +1129,251 @@ describe('ComponentMutationEngine (VFS Zero-IO)', () => {
             expect(next.dependencies.status).toBe('installed');
             expect(install.mock.calls.map(call => call[3])).toEqual(['./test-app', './caller', './caller']);
             const entry = (await readManifest(projectCwd, fs))?.components.button;
+            expect(entry?.npmDependencyTargets).toEqual([
+                { path: 'test-app', packageName: 'test-app' },
+                { path: 'caller', packageName: 'caller' },
+            ]);
             expect(entry?.pendingNpmDependencies).toBeUndefined();
             expect(entry?.pendingNpmDependencyTargets).toBeUndefined();
+        } finally {
+            install.mockRestore();
+            WorkspaceTopologyEngine.clearCache();
+        }
+    });
+
+    it.each(['installed', 'pending', 'removed'])('registers a second caller when the first caller is %s', async firstCaller => {
+        const workspaceRoot = path.resolve(projectCwd, '..');
+        const first = { packageRoot: path.join(workspaceRoot, 'caller-a'), packageName: 'caller-a' };
+        const second = { packageRoot: path.join(workspaceRoot, 'caller-b'), packageName: 'caller-b' };
+        const workspaceConfig = path.join(workspaceRoot, 'pnpm-workspace.yaml');
+        const originalMembers = 'packages: [test-app, caller-a, caller-b]\n';
+        await fs.writeFile(workspaceConfig, originalMembers);
+        await fs.writeJson(path.join(first.packageRoot, 'package.json'), { name: first.packageName });
+        await fs.writeJson(path.join(second.packageRoot, 'package.json'), { name: second.packageName });
+        const { WorkspaceTopologyEngine } = await import('../src/lib/workspace/topology-engine.js');
+        const { PackageManagerAdapter } = await import('../src/lib/workspace/package-manager-adapter.js');
+        WorkspaceTopologyEngine.clearCache();
+        const topology = await WorkspaceTopologyEngine.resolveTopology(projectCwd, fs);
+        const context = await ProjectContext.load(projectCwd, { fs });
+        const items = [buttonItem];
+        setupMockRegistry(context, items);
+        const engine = new ComponentMutationEngine(context);
+        const install = vi.spyOn(PackageManagerAdapter, 'executeInstall').mockClear().mockResolvedValue(undefined);
+        const components = ['button'];
+        const dependenciesFor = (selector: string) => install.mock.calls.filter(call => call[3] === selector).map(call => call[1]);
+        try {
+            if (firstCaller !== 'installed') install.mockRejectedValueOnce(new Error('interrupted'));
+            await engine.execute(await engine.planInstall({ components }), { dependencyInstallation: { topology, targets: [first] } });
+            expect(dependenciesFor('./caller-a')).toEqual([buttonItem.dependencies]);
+            install.mockClear();
+            if (firstCaller === 'removed') await fs.writeFile(workspaceConfig, 'packages: [test-app, caller-b]\n');
+
+            const secondOptions = { dependencyInstallation: { topology, targets: [second] } };
+            const add = await engine.planInstall({ components });
+            const preview = await engine.execute(add, { ...secondOptions, dryRun: true });
+            expect(preview.dependencies.plannedCommands).toContain(`pnpm --filter ./caller-b add ${buttonItem.dependencies.join(' ')}`);
+            expect((await readManifest(projectCwd, fs))?.components.button.npmDependencyTargets).toEqual([
+                { path: first.packageName, packageName: first.packageName },
+            ]);
+            const added = await engine.execute(add, secondOptions);
+            expect(added.filesWritten).toEqual([]);
+            expect(added.dependencies.status).toBe(firstCaller === 'removed' ? 'failed' : 'installed');
+            expect(dependenciesFor('./caller-a')).toEqual(firstCaller === 'pending' ? [buttonItem.dependencies] : []);
+            expect(dependenciesFor('./caller-b')).toEqual([buttonItem.dependencies]);
+            const registered = [
+                { path: first.packageName, packageName: first.packageName },
+                { path: second.packageName, packageName: second.packageName },
+            ];
+            expect((await readManifest(projectCwd, fs))?.components.button.npmDependencyTargets).toEqual(registered);
+            install.mockClear();
+
+            const extraDependency = 'third-party-extra';
+            items[0] = { ...buttonItem, dependencies: [...buttonItem.dependencies, extraDependency] };
+            const updated = await engine.execute(await engine.planUpdate({ components }));
+            expect(updated.dependencies.status).toBe(firstCaller === 'removed' ? 'failed' : 'installed');
+            expect(dependenciesFor('./caller-a')).toEqual(firstCaller === 'removed' ? [] : [[extraDependency]]);
+            expect(dependenciesFor('./caller-b')).toEqual([[extraDependency]]);
+            expect(dependenciesFor('./test-app')).toEqual([]);
+
+            if (firstCaller === 'removed') {
+                expect((await readManifest(projectCwd, fs))?.components.button.pendingNpmDependencyTargets).toEqual(
+                    Object.fromEntries(items[0].dependencies.map(dependency => [dependency, ['caller-a']])),
+                );
+                install.mockClear();
+                await fs.writeFile(workspaceConfig, originalMembers);
+                const retry = await engine.execute(await engine.planUpdate({ components }));
+                expect(retry.dependencies.status).toBe('installed');
+                expect(dependenciesFor('./caller-a')).toEqual([[...buttonItem.dependencies, extraDependency]]);
+                expect(dependenciesFor('./caller-b')).toEqual([]);
+            }
+            const entry = (await readManifest(projectCwd, fs))?.components.button;
+            expect(entry?.npmDependencyTargets).toEqual(registered);
+            expect(entry?.pendingNpmDependencies).toBeUndefined();
+        } finally {
+            install.mockRestore();
+            WorkspaceTopologyEngine.clearCache();
+        }
+    });
+
+    it.each(['named', 'legacy', 'unnamed'])('resolves the %s workspace root by its recorded identity', async identity => {
+        const workspaceRoot = path.resolve(projectCwd, '..');
+        const rootPackage = path.join(workspaceRoot, 'package.json');
+        await fs.writeFile(path.join(workspaceRoot, 'pnpm-workspace.yaml'), 'packages: [test-app]\n');
+        await fs.writeJson(rootPackage, identity === 'unnamed' ? { private: true } : { name: 'workspace' });
+        const { WorkspaceTopologyEngine } = await import('../src/lib/workspace/topology-engine.js');
+        const { PackageManagerAdapter } = await import('../src/lib/workspace/package-manager-adapter.js');
+        WorkspaceTopologyEngine.clearCache();
+        const topology = await WorkspaceTopologyEngine.resolveTopology(projectCwd, fs);
+        const context = await ProjectContext.load(projectCwd, { fs });
+        const items = [buttonItem];
+        setupMockRegistry(context, items);
+        const engine = new ComponentMutationEngine(context);
+        const install = vi.spyOn(PackageManagerAdapter, 'executeInstall').mockClear().mockResolvedValue(undefined);
+        const components = ['button'];
+        try {
+            await engine.execute(await engine.planInstall({ components }), {
+                dependencyInstallation: { topology, targets: [{ packageRoot: workspaceRoot }] },
+            });
+            const manifest = (await readManifest(projectCwd, fs))!;
+            expect(manifest.components.button.npmDependencyTargets).toEqual(
+                identity === 'unnamed' ? [{ path: '.' }] : [{ path: '.', packageName: 'workspace' }],
+            );
+            expect(install).toHaveBeenCalledWith('pnpm', buttonItem.dependencies, workspaceRoot, undefined, true);
+            if (identity === 'legacy') {
+                manifest.components.button.npmDependencyTargets = [{ path: '.' }];
+                await fs.writeJson(getManifestPath(projectCwd), manifest);
+            }
+            if (identity !== 'unnamed') await fs.writeJson(rootPackage, { name: 'renamed-workspace' });
+            install.mockClear();
+
+            const dependency = 'root-extra';
+            items[0] = { ...buttonItem, dependencies: [...buttonItem.dependencies, dependency] };
+            const updated = await engine.execute(await engine.planUpdate({ components }));
+            if (identity === 'named') {
+                expect(updated.dependencies).toMatchObject({ status: 'failed', error: expect.stringContaining('"." for "workspace"') });
+                expect(install).not.toHaveBeenCalled();
+                expect((await readManifest(projectCwd, fs))?.components.button.pendingNpmDependencyTargets).toEqual({ [dependency]: ['.'] });
+            } else {
+                expect(updated.dependencies.status).toBe('installed');
+                expect(install).toHaveBeenCalledWith('pnpm', [dependency], workspaceRoot, undefined, true);
+            }
+        } finally {
+            install.mockRestore();
+            WorkspaceTopologyEngine.clearCache();
+        }
+    });
+
+    it('batches a mixed update by recorded destinations and keeps the default for old manifest entries', async () => {
+        const workspaceRoot = path.resolve(projectCwd, '..');
+        const callerRoot = path.join(workspaceRoot, 'caller');
+        await fs.writeFile(path.join(workspaceRoot, 'pnpm-workspace.yaml'), 'packages: [test-app, caller]\n');
+        await fs.writeJson(path.join(callerRoot, 'package.json'), { name: 'caller' });
+        const { WorkspaceTopologyEngine } = await import('../src/lib/workspace/topology-engine.js');
+        const { PackageManagerAdapter } = await import('../src/lib/workspace/package-manager-adapter.js');
+        WorkspaceTopologyEngine.clearCache();
+        const topology = await WorkspaceTopologyEngine.resolveTopology(projectCwd, fs);
+        const context = await ProjectContext.load(projectCwd, { fs });
+        const engine = new ComponentMutationEngine(context);
+        const caller = { packageRoot: callerRoot, packageName: 'caller' };
+        const target = { packageRoot: projectCwd, packageName: 'test-app' };
+        const card = makeComponentItem('card', [{ ...buttonFiles[0], path: 'components/ui/card/Card.vue' }]);
+        const badge = makeComponentItem('badge', [{ ...buttonFiles[0], path: 'components/ui/badge/Badge.vue' }]);
+        const install = vi.spyOn(PackageManagerAdapter, 'executeInstall').mockClear().mockResolvedValue(undefined);
+        try {
+            setupMockRegistry(context, [buttonItem]);
+            await engine.execute(await engine.planInstall({ components: ['button'] }), {
+                dependencyInstallation: { topology, targets: [caller] },
+            });
+            setupMockRegistry(context, [card]);
+            await engine.execute(await engine.planInstall({ components: ['card'] }), {
+                dependencyInstallation: { topology, targets: [target, caller] },
+                skipDependencies: true,
+            });
+            setupMockRegistry(context, [badge]);
+            await engine.execute(await engine.planInstall({ components: ['badge'] }), { skipDependencies: true });
+            expect((await readManifest(projectCwd, fs))?.components.badge.npmDependencyTargets).toBeUndefined();
+            install.mockClear();
+
+            const sharedDependency = 'example-shared';
+            const callerOnly = 'example-caller';
+            const targetOnly = 'example-target';
+            setupMockRegistry(context, [
+                { ...buttonItem, dependencies: [...buttonItem.dependencies, sharedDependency, callerOnly] },
+                { ...card, dependencies: [sharedDependency] },
+                { ...badge, dependencies: [sharedDependency, targetOnly] },
+            ]);
+            const plan = await engine.planUpdate({ components: ['button', 'card', 'badge'] });
+            const result = await engine.execute(plan);
+            expect(result.dependencies.status).toBe('installed');
+            const byDestination = new Map(install.mock.calls.map(call => [call[3], new Set(call[1])]));
+            expect(install).toHaveBeenCalledTimes(2);
+            expect(byDestination).toEqual(new Map([
+                ['./caller', new Set([sharedDependency, callerOnly])],
+                ['./test-app', new Set([sharedDependency, targetOnly])],
+            ]));
+            expect((await readManifest(projectCwd, fs))?.components.badge.npmDependencyTargets).toBeUndefined();
+        } finally {
+            install.mockRestore();
+            WorkspaceTopologyEngine.clearCache();
+        }
+    });
+
+    it.each(['removed', 'moved', 'replaced'])('keeps a %s destination pending while completing the remaining route', async change => {
+        const workspaceRoot = path.resolve(projectCwd, '..');
+        const callerRoot = path.join(workspaceRoot, 'caller');
+        const callerPackage = path.join(callerRoot, 'package.json');
+        const workspaceConfig = path.join(workspaceRoot, 'pnpm-workspace.yaml');
+        const workspaceMembers = 'packages: [test-app, caller, moved]\n';
+        await fs.writeFile(workspaceConfig, workspaceMembers);
+        await fs.writeJson(callerPackage, { name: 'caller' });
+        const { WorkspaceTopologyEngine } = await import('../src/lib/workspace/topology-engine.js');
+        const { PackageManagerAdapter } = await import('../src/lib/workspace/package-manager-adapter.js');
+        WorkspaceTopologyEngine.clearCache();
+        const topology = await WorkspaceTopologyEngine.resolveTopology(projectCwd, fs);
+        const context = await ProjectContext.load(projectCwd, { fs });
+        const engine = new ComponentMutationEngine(context);
+        const items = [buttonItem];
+        setupMockRegistry(context, items);
+        const install = vi.spyOn(PackageManagerAdapter, 'executeInstall').mockClear().mockResolvedValue(undefined);
+        try {
+            const components = ['button'];
+            await engine.execute(await engine.planInstall({ components }), {
+                dependencyInstallation: {
+                    topology,
+                    targets: [{ packageRoot: projectCwd, packageName: 'test-app' }, { packageRoot: callerRoot, packageName: 'caller' }],
+                },
+            });
+            install.mockClear();
+
+            if (change === 'replaced') await fs.writeJson(callerPackage, { name: 'replacement' });
+            else await fs.writeFile(workspaceConfig, 'packages: [test-app, moved]\n');
+            if (change === 'moved') await fs.writeJson(path.join(workspaceRoot, 'moved', 'package.json'), { name: 'caller' });
+
+            const dependency = 'example-new';
+            items[0] = { ...buttonItem, dependencies: [...buttonItem.dependencies, dependency] };
+            const plan = await engine.planUpdate({ components });
+            const before = await readManifest(projectCwd, fs);
+            const preview = await engine.execute(plan, { dryRun: true });
+            expect(preview.dependencies).toMatchObject({
+                plannedCommands: [`pnpm --filter ./test-app add ${dependency}`],
+                error: expect.stringContaining('Recorded workspace dependency destination "caller" for "caller" is unavailable'),
+            });
+            expect(await readManifest(projectCwd, fs)).toEqual(before);
+            expect(install).not.toHaveBeenCalled();
+
+            const result = await engine.execute(plan);
+            expect(result.dependencies).toMatchObject({ status: 'failed', packages: [dependency], error: preview.dependencies.error });
+            expect(install.mock.calls.map(call => call[3])).toEqual(['./test-app']);
+            const entry = (await readManifest(projectCwd, fs))?.components.button;
+            expect(entry?.pendingNpmDependencyTargets).toEqual({ [dependency]: ['caller'] });
+            expect(entry?.npmDependencyTargets).toEqual(before?.components.button.npmDependencyTargets);
+
+            await fs.writeFile(workspaceConfig, workspaceMembers);
+            await fs.writeJson(callerPackage, { name: 'caller' });
+            const retry = await engine.execute(await engine.planUpdate({ components }));
+            expect(retry.dependencies.status).toBe('installed');
+            expect(install.mock.calls.map(call => call[3])).toEqual(['./test-app', './caller']);
+            expect((await readManifest(projectCwd, fs))?.components.button.pendingNpmDependencyTargets).toBeUndefined();
         } finally {
             install.mockRestore();
             WorkspaceTopologyEngine.clearCache();

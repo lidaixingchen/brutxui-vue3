@@ -160,7 +160,11 @@ Initialize the target package with `npx brutx-vue@latest init --cwd apps/web`. Y
 
 Target selection checks `--shared`, `--filter`, and `workspace.targetPackage` from the caller's configuration in that order. Without one of these selections, a workspace member uses itself. An invocation from the workspace root can select a detected shared UI package.
 
-Component files always go into the target package. npm dependencies default to the target package (`targetPackage`). Set `workspace.installDependenciesTo` to `caller` to use the calling package or to `both` to install in both. The CLI checks the caller's installation policy first, then the target's. When invoked from the workspace root, `caller` means the root's `package.json`. If the caller and the target are the same package, the CLI installs dependencies once. If a dependency installation fails, rerun the original `add` or run `update` from the target package to install the remaining dependencies.
+Component files always go into the target package. npm dependencies default to the target package (`targetPackage`). Set `workspace.installDependenciesTo` to `caller` to use the calling package or to `both` to install in both. The CLI checks the caller's installation policy first, then the target's. When invoked from the workspace root, `caller` means the root's `package.json`. If the caller and the target are the same package, the CLI installs dependencies once.
+
+The manifest records the dependency destinations selected by explicit `add` commands for each component. When another calling package adds the same shared component with the `caller` policy, the CLI installs its dependencies for that caller and adds it to the existing destinations. Later, `update` from the target package installs new dependencies in all recorded destinations. Use `update --dry-run` to preview the installation commands. Older manifest entries without a recorded destination continue to use the target package for new dependencies.
+
+If a dependency installation fails, rerun the original `add` or run `update` from the target package to install the remaining dependencies. If a recorded workspace member is removed, moved, or renamed, the CLI reports the original location and keeps that installation pending. Restore the member at the recorded location, then rerun `update`.
 
 #### Version Pinning with `@version` Syntax
 

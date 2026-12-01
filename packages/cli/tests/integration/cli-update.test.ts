@@ -200,6 +200,73 @@ describe('CLI component update plans', { timeout: 30000 }, () => {
         expect(await cli('update', 'card', '--yes')).toContain('All components are up-to-date.');
     });
 
+    it.each([
+        { policy: 'targetPackage', callerDirectory: 'caller', selection: ['project'] },
+        { policy: 'caller', callerDirectory: 'caller', selection: ['caller'] },
+        { policy: 'both', callerDirectory: 'caller', selection: ['project', 'caller'] },
+        { policy: 'both', callerDirectory: 'project', selection: ['project'] },
+        { policy: 'caller', callerDirectory: '.', selection: ['.'], firstDependencyOnUpdate: true },
+    ])('keeps the $policy dependency destinations on update from $callerDirectory', async ({
+        policy, callerDirectory, selection, firstDependencyOnUpdate,
+    }) => {
+        const caller = path.join(project.workspaceRoot, callerDirectory);
+        await fs.outputJson(path.join(project.workspaceRoot, 'package.json'), { name: 'workspace', private: true });
+        await fs.outputFile(path.join(project.workspaceRoot, 'pnpm-workspace.yaml'), 'packages: [project, caller]\n');
+        await fs.outputJson(path.join(project.root, 'package.json'), { name: '@fixture/ui', dependencies: { vue: '^3.5.0' } });
+        if (callerDirectory === 'caller') await fs.outputJson(path.join(caller, 'package.json'), { name: '@fixture/web' });
+        const targetConfig = await fs.readJson(path.join(project.root, 'components.json'));
+        await fs.outputJson(path.join(caller, 'components.json'), { ...targetConfig, workspace: { installDependenciesTo: policy } });
+
+        const shim = path.join(project.fakeBin, 'install.cjs');
+        await fs.outputFile(shim, `require('node:fs').appendFileSync(process.env.BRUTX_FAKE_PM_LOG, JSON.stringify(process.argv.slice(2)) + '\\n');`);
+        await fs.outputFile(path.join(project.fakeBin, 'pnpm'), `#!${process.execPath}\nrequire(${JSON.stringify(shim)});\n`, { mode: 0o755 });
+        await fs.outputFile(path.join(project.fakeBin, 'pnpm.cmd'), `@echo off\r\n"${process.execPath}" "${shim}" %*\r\n`);
+        await fs.outputFile(path.join(project.fakeBin, 'pnpm.ps1'), `& "${process.execPath}" "${shim}" $args\r\n`);
+        const attempts = async () => await fs.pathExists(project.installLog)
+            ? (await fs.readFile(project.installLog, 'utf-8')).trim().split('\n').map(line => JSON.parse(line))
+            : [];
+        const argsFor = (member: string, dependency: string) => member === '.'
+            ? ['add', '--workspace-root', dependency]
+            : ['--filter', `./${member}`, 'add', dependency];
+
+        const oldDependency = 'example-old';
+        const newDependency = 'example-new';
+        const card = vue('card', 'Card.vue', 'card');
+        const initialDependencies = firstDependencyOnUpdate ? [] : [oldDependency];
+        await writeItem('card', [card], [], { dependencies: initialDependencies });
+        const added = await runCli(project, ['add', 'card', '--filter', '@fixture/ui', '--yes'], { cwd: caller });
+        expect(added.code, added.stderr || added.stdout).toBe(0);
+        const addAttempts = firstDependencyOnUpdate ? [] : selection.map(member => argsFor(member, oldDependency));
+        expect(await attempts()).toEqual(addAttempts);
+        const installedEntry = (await readManifest()).components.card;
+        expect(installedEntry.npmDependencyTargets).toEqual(selection.map(member => ({
+            path: member,
+            packageName: member === '.' ? 'workspace' : member === 'project' ? '@fixture/ui' : '@fixture/web',
+        })));
+        expect(installedEntry.pendingNpmDependencyTargets).toBeUndefined();
+
+        await writeItem('card', [card], [], { dependencies: [...initialDependencies, newDependency] });
+        const before = await fs.readFile(manifestPath, 'utf-8');
+        const preview = await cli('update', 'card', '--dry-run', '--yes');
+        for (const member of ['project', 'caller', '.']) {
+            const command = `pnpm ${argsFor(member, newDependency).join(' ')}`;
+            if (selection.includes(member)) expect(preview).toContain(command);
+            else expect(preview).not.toContain(command);
+        }
+        expect(await attempts()).toEqual(addAttempts);
+        expect(await fs.readFile(manifestPath, 'utf-8')).toBe(before);
+
+        await cli('update', 'card', '--yes');
+        expect(await attempts()).toEqual([
+            ...addAttempts,
+            ...selection.map(member => argsFor(member, newDependency)),
+        ]);
+        const updatedEntry = (await readManifest()).components.card;
+        expect(updatedEntry.npmDependencyTargets).toEqual(installedEntry.npmDependencyTargets);
+        expect(updatedEntry.pendingNpmDependencies).toBeUndefined();
+        expect(updatedEntry.pendingNpmDependencyTargets).toBeUndefined();
+    });
+
     it('persists a failed package-manager attempt and retries without rewriting component files', async () => {
         const card = vue('card', 'Card.vue', 'card');
         const dependency = 'example-package';

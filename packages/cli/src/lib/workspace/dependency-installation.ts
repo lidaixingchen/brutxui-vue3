@@ -2,7 +2,7 @@ import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import type { PendingNpmInstallState } from '../manifest.js';
 import type { ProjectContext } from '../project-context.js';
-import type { BrutxManifest, RegistryItem, WorkspaceTopology } from '../types.js';
+import type { BrutxManifest, NpmDependencyTarget, RegistryItem, WorkspaceTopology } from '../types.js';
 import { PackageManagerAdapter } from './package-manager-adapter.js';
 import { findWorkspaceMember, type WorkspaceTarget } from './target-resolver.js';
 import { WorkspaceTopologyEngine } from './topology-engine.js';
@@ -12,13 +12,21 @@ export interface WorkspaceDependencyInstallation {
     readonly targets: readonly WorkspaceTarget[];
 }
 
-type PendingDependencies = Map<string, readonly string[] | undefined>;
+interface DependencyRoute {
+    path: string;
+    workspace: boolean;
+    error?: string;
+}
+
+type PendingDependencies = Map<string, readonly DependencyRoute[]>;
 
 interface DependencyPlan {
     topology?: WorkspaceTopology;
     destinations: ReadonlyMap<string, WorkspaceTarget>;
     pending: ReadonlyMap<string, PendingDependencies>;
     batches: ReadonlyMap<string, Set<string>>;
+    unavailable: ReadonlyMap<string, Set<string>>;
+    registrations: ReadonlyMap<string, NpmDependencyTarget[]>;
     classicYarnRoot?: boolean;
     error?: string;
 }
@@ -44,12 +52,17 @@ export async function planDependencyInstallation(
     targetPackageName?: string,
 ): Promise<DependencyPlan> {
     const destinations = new Map<string, WorkspaceTarget>();
+    const workspaceMembers = new Map<string, WorkspaceTarget>();
+    let explicitTargets: NpmDependencyTarget[] | undefined;
     let defaultTargets: string[] = [];
     let topology: WorkspaceTopology | undefined;
     let error: string | undefined;
-    if (packages.size > 0) {
+    if (packages.size || installation?.topology.isMonorepo) {
         try {
-            const workspace = installation?.topology ?? await WorkspaceTopologyEngine.resolveTopology(context.cwd, context.fs);
+            const hasRecordedTargets = items.some(item => manifest?.components[item.name]?.npmDependencyTargets);
+            const workspace = hasRecordedTargets
+                ? await WorkspaceTopologyEngine.resolveTopology(context.cwd, context.fs, { fresh: true })
+                : installation?.topology ?? await WorkspaceTopologyEngine.resolveTopology(context.cwd, context.fs);
             topology = workspace;
             const directory = await WorkspaceTopologyEngine.findCallingDirectory(context.cwd, workspace, context.fs);
             const member = findWorkspaceMember(workspace, directory);
@@ -60,48 +73,107 @@ export async function planDependencyInstallation(
                 packageRoot: member?.rootDir ?? workspace.workspaceRoot,
                 packageName: targetPackageName ?? member?.name,
             };
-            const catalog: WorkspaceTarget[] = [
-                { packageRoot: workspace.workspaceRoot },
-                ...[...workspace.packages.values()].map(pkg => ({ packageRoot: pkg.rootDir, packageName: pkg.name })),
-                ...(installation?.targets ?? [defaultTarget]),
-            ];
-            for (const target of catalog) destinations.set(workspaceRelativeTarget(workspace, target), target);
-            defaultTargets = [...new Set((installation?.targets ?? [defaultTarget]).map(target => workspaceRelativeTarget(workspace, target)))];
+            const root = { packageRoot: workspace.workspaceRoot };
+            destinations.set('.', root);
+            if (workspace.isMonorepo) {
+                const rootPackage = await context.fs.readJson<{ name?: unknown }>(path.join(workspace.workspaceRoot, 'package.json')).catch(() => undefined);
+                if (rootPackage) {
+                    const packageName = typeof rootPackage.name === 'string' && rootPackage.name ? rootPackage.name : undefined;
+                    workspaceMembers.set('.', { ...root, packageName });
+                }
+            }
+            for (const pkg of workspace.packages.values()) {
+                const target = { packageRoot: pkg.rootDir, packageName: pkg.name };
+                const label = workspaceRelativeTarget(workspace, target);
+                workspaceMembers.set(label, target);
+                destinations.set(label, target);
+            }
+            const selectedTargets = installation?.targets ?? [defaultTarget];
+            for (const target of selectedTargets) {
+                const label = workspaceRelativeTarget(workspace, target);
+                const workspaceMember = installation ? workspaceMembers.get(label) : undefined;
+                destinations.set(label, installation && label === '.' ? root : workspaceMember ?? target);
+            }
+            defaultTargets = [...new Set(selectedTargets.map(target => workspaceRelativeTarget(workspace, target)))];
+            if (installation && workspace.isMonorepo && defaultTargets.length) {
+                explicitTargets = defaultTargets.map(label => {
+                    const packageName = (label === '.' ? workspaceMembers : destinations).get(label)?.packageName;
+                    return { path: label, ...(packageName ? { packageName } : {}) };
+                });
+            }
         } catch (cause) {
             error = cause instanceof Error ? cause.message : String(cause);
         }
     }
 
     const pending = new Map<string, PendingDependencies>();
+    const registrations = new Map<string, NpmDependencyTarget[]>();
     const batches = new Map<string, Set<string>>();
+    const unavailable = new Map<string, Set<string>>();
     const unassigned = new Set(packages);
-    const schedule = (dependency: string, targets: readonly string[]) => {
-        for (const target of targets) {
-            const batch = batches.get(target) ?? new Set<string>();
+    const resolveRoute = (label: string, workspace: boolean, recorded?: NpmDependencyTarget): DependencyRoute => {
+        const route = { path: label, workspace };
+        if (recorded) {
+            const member = workspaceMembers.get(label);
+            const legacyRoot = label === '.' && recorded.packageName === undefined;
+            if (!topology?.isMonorepo || !member || (!legacyRoot && member.packageName !== recorded.packageName)) {
+                const name = recorded.packageName ? ` for "${recorded.packageName}"` : '';
+                return { ...route, error: `Recorded workspace dependency destination "${label}"${name} is unavailable. Restore that workspace member at the recorded path to retry.` };
+            }
+        } else if (topology && !destinations.has(label)) {
+            return { ...route, error: `Workspace dependency destination "${label}" was not found in "${topology.workspaceRoot}".` };
+        }
+        return route;
+    };
+    const defaultRoutes = defaultTargets.map(label => resolveRoute(label, topology?.isMonorepo === true));
+    const schedule = (dependency: string, routes: readonly DependencyRoute[]) => {
+        for (const route of routes) {
+            const batchMap = route.error ? unavailable : batches;
+            const key = route.error ?? route.path;
+            const batch = batchMap.get(key) ?? new Set<string>();
             batch.add(dependency);
-            batches.set(target, batch);
+            batchMap.set(key, batch);
         }
     };
     for (const item of items) {
         const previous = manifest?.components[item.name];
+        const recordedTargets = previous?.npmDependencyTargets;
+        const recordedByPath = new Map(recordedTargets?.map(target => [target.path, target]));
+        const componentRoutes = installation ? defaultRoutes
+            : recordedTargets?.map(target => resolveRoute(target.path, true, target)) ?? defaultRoutes;
+        const newRoutes = componentRoutes.filter(route => !recordedByPath.has(route.path));
+        if (explicitTargets) {
+            const registered = new Map(recordedByPath);
+            for (const target of explicitTargets) {
+                if (!registered.get(target.path)?.packageName) registered.set(target.path, target);
+            }
+            const targets = [...registered.values()];
+            if (!isDeepStrictEqual(recordedTargets, targets)) registrations.set(item.name, targets);
+        }
         const previousRoutes = new Map(Object.entries(previous?.pendingNpmDependencyTargets ?? {}));
         const selected = packagesByComponent?.get(item.name);
         const dependencies: PendingDependencies = new Map();
         for (const dependency of item.dependencies) {
             const attempted = packages.has(dependency) && (!packagesByComponent || selected?.has(dependency));
-            const previousTargets = previousRoutes.get(dependency);
+            const pendingRoutes = previousRoutes.get(dependency)?.map(label => resolveRoute(label, true, recordedByPath.get(label)));
             if (attempted) {
-                const targets = previousTargets?.length ? previousTargets : defaultTargets;
-                schedule(dependency, targets);
+                let routes = componentRoutes;
+                if (pendingRoutes?.length) {
+                    const pendingPaths = new Set(pendingRoutes.map(route => route.path));
+                    routes = installation
+                        ? [...pendingRoutes, ...newRoutes.filter(route => !pendingPaths.has(route.path))]
+                        : pendingRoutes;
+                }
+                schedule(dependency, routes);
                 unassigned.delete(dependency);
-                dependencies.set(dependency, targets.length ? targets : undefined);
+                dependencies.set(dependency, routes);
             } else if (previous?.pendingNpmDependencies?.includes(dependency)) {
-                dependencies.set(dependency, previousTargets);
+                dependencies.set(dependency, pendingRoutes ?? []);
             }
         }
         if (dependencies.size || previous?.pendingNpmDependencies?.length) pending.set(item.name, dependencies);
     }
-    for (const dependency of unassigned) schedule(dependency, defaultTargets);
+    for (const dependency of unassigned) schedule(dependency, defaultRoutes);
 
     let classicYarnRoot: boolean | undefined;
     if (topology?.isMonorepo && topology.packageManager === 'yarn' && batches.has('.')) {
@@ -116,14 +188,15 @@ export async function planDependencyInstallation(
             error = cause instanceof Error ? cause.message : String(cause);
         }
     }
-    return { topology, destinations, pending, batches, classicYarnRoot, error };
+    return { topology, destinations, pending, batches, unavailable, registrations, classicYarnRoot, error };
 }
 
 export function pendingDependencyStates(plan: DependencyPlan): Map<string, PendingNpmInstallState> {
     return new Map([...plan.pending].map(([component, dependencies]) => {
-        const targets = Object.fromEntries([...dependencies].flatMap(([dependency, destinations]) =>
-            destinations?.length && plan.topology?.isMonorepo !== false ? [[dependency, [...destinations]]] : []
-        ));
+        const targets = Object.fromEntries([...dependencies].flatMap(([dependency, routes]) => {
+            const labels = routes.filter(route => route.workspace).map(route => route.path);
+            return labels.length ? [[dependency, labels]] : [];
+        }));
         return [component, {
             pendingNpmDependencies: dependencies.size ? [...dependencies.keys()] : undefined,
             pendingNpmDependencyTargets: Object.keys(targets).length ? targets : undefined,
@@ -152,9 +225,14 @@ function routeArguments(plan: DependencyPlan, target: WorkspaceTarget): [string 
     return args;
 }
 
+export function dependencyPlanningError(plan: DependencyPlan): string | undefined {
+    if (plan.error) return plan.error;
+    return [...plan.unavailable.keys()].join('\n') || undefined;
+}
+
 export function plannedDependencyCommands(plan: DependencyPlan): string[] {
     const { topology } = plan;
-    if (!topology) return [];
+    if (!topology || plan.error) return [];
     return [...plan.batches].flatMap(([destination, dependencies]) => {
         const target = plan.destinations.get(destination);
         return target ? [PackageManagerAdapter.getManualInstallCommand(topology.packageManager, [...dependencies], ...routeArguments(plan, target))] : [];
@@ -164,18 +242,16 @@ export function plannedDependencyCommands(plan: DependencyPlan): string[] {
 export async function installPlannedDependencies(plan: DependencyPlan): Promise<DependencyOutcome> {
     const { topology } = plan;
     if (plan.error !== undefined) return { error: plan.error, completed: false };
-    if (!topology || !plan.batches.size) return { error: 'No npm dependency installation destination was resolved.', completed: false };
-    const failures: string[] = [];
-    const pendingPackages = new Set<string>();
+    if (!topology || (!plan.batches.size && !plan.unavailable.size)) {
+        return { error: 'No npm dependency installation destination was resolved.', completed: false };
+    }
+    const failures = [...plan.unavailable.keys()];
+    const pendingPackages = new Set([...plan.unavailable.values()].flatMap(dependencies => [...dependencies]));
     const manualCommands: string[] = [];
     let completed = false;
     for (const [destination, dependencySet] of plan.batches) {
         const target = plan.destinations.get(destination);
-        if (!target) {
-            failures.push(`Workspace dependency destination "${destination}" was not found in "${topology.workspaceRoot}".`);
-            for (const dependency of dependencySet) pendingPackages.add(dependency);
-            continue;
-        }
+        if (!target) continue;
 
         const packages = [...dependencySet];
         const args = routeArguments(plan, target);
@@ -193,8 +269,8 @@ export async function installPlannedDependencies(plan: DependencyPlan): Promise<
         for (const dependencies of plan.pending.values()) {
             for (const dependency of packages) {
                 const remaining = dependencies.get(dependency);
-                if (!remaining?.includes(destination)) continue;
-                const remainingTargets = remaining.filter(label => label !== destination);
+                if (!remaining?.some(route => !route.error && route.path === destination)) continue;
+                const remainingTargets = remaining.filter(route => route.error || route.path !== destination);
                 if (remainingTargets.length) dependencies.set(dependency, remainingTargets);
                 else dependencies.delete(dependency);
             }

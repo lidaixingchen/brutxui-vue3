@@ -338,6 +338,7 @@ async function addInner(
                 for (const command of mutationResult.dependencies.plannedCommands ?? []) {
                     logger.info(`  ${command}`);
                 }
+                if (mutationResult.dependencies.error) logger.warn(mutationResult.dependencies.error);
             } else if (mutationResult.dependencies.status === 'installed') {
                 logger.success('✓ Dependencies installed');
             } else if (mutationResult.dependencies.status === 'failed') {

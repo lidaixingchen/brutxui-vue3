@@ -3,7 +3,7 @@ import path from 'path';
 import { isDeepStrictEqual } from 'node:util';
 import { DiskFileSystemAdapter, type FileSystemAdapter } from './fs/index.js';
 import { MANIFEST_VERSION } from './types.js';
-import type { BaselineRegistrySelection, BrutxManifest, InstalledComponentManifest, RegistryItem } from './types.js';
+import type { BaselineRegistrySelection, BrutxManifest, InstalledComponentManifest, NpmDependencyTarget, RegistryItem } from './types.js';
 import { FileTransaction } from './file-transaction.js';
 
 const defaultDiskFs = new DiskFileSystemAdapter();
@@ -45,14 +45,15 @@ export type RegistrySelectionUpdate = InstalledRegistrySelection & Pick<Installe
 export type PendingNpmInstallState = Pick<InstalledComponentManifest, 'pendingNpmDependencies' | 'pendingNpmDependencyTargets'>;
 
 export type InstalledComponentIdentity = Pick<
-    InstalledComponentManifest, 'installedAt' | 'version' | 'registrySource' | 'registryBaseSource'
+    InstalledComponentManifest, 'installedAt' | 'version' | 'registrySource' | 'registryBaseSource' | 'npmDependencyTargets'
 > & PendingNpmInstallState;
 
 export function getInstalledComponentIdentity(entry?: InstalledComponentManifest): InstalledComponentIdentity | null {
     if (!entry) return null;
-    const { installedAt, version, registrySource, registryBaseSource, pendingNpmDependencies, pendingNpmDependencyTargets } = entry;
+    const { installedAt, version, registrySource, registryBaseSource, npmDependencyTargets, pendingNpmDependencies, pendingNpmDependencyTargets } = entry;
     return {
         installedAt, version, registrySource, registryBaseSource,
+        ...(npmDependencyTargets ? { npmDependencyTargets } : {}),
         ...(pendingNpmDependencies ? { pendingNpmDependencies } : {}),
         ...(pendingNpmDependencyTargets ? { pendingNpmDependencyTargets } : {}),
     };
@@ -69,6 +70,7 @@ export function assertInstalledComponentIdentity(
             && current.version === expected.version
             && current.registrySource === expected.registrySource
             && current.registryBaseSource === expected.registryBaseSource
+            && isDeepStrictEqual(current.npmDependencyTargets, expected.npmDependencyTargets)
             && isDeepStrictEqual(current.pendingNpmDependencies, expected.pendingNpmDependencies)
             && isDeepStrictEqual(current.pendingNpmDependencyTargets, expected.pendingNpmDependencyTargets)
         : current === undefined;
@@ -89,6 +91,7 @@ interface ManifestWriteOptions {
     registrySelections?: readonly RegistrySelectionUpdate[];
     baselineRecoveries?: readonly BaselineRecovery[];
     npmInstallStates?: ReadonlyMap<string, PendingNpmInstallState>;
+    npmDependencyTargets?: ReadonlyMap<string, NpmDependencyTarget[]>;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -171,6 +174,12 @@ function validateManifestEntry(value: unknown, componentName: string): Installed
 
     const pendingFiles = value.pendingFiles;
     if (pendingFiles !== undefined) assertStringArray(pendingFiles, `${componentName}.pendingFiles`);
+    const npmDependencyTargets = value.npmDependencyTargets;
+    if (npmDependencyTargets !== undefined && (!Array.isArray(npmDependencyTargets) || !npmDependencyTargets.length
+        || npmDependencyTargets.some(target => !isRecord(target) || typeof target.path !== 'string' || !target.path
+            || (target.packageName !== undefined && (typeof target.packageName !== 'string' || !target.packageName))))) {
+        throw new Error(`Invalid manifest entry for "${componentName}": "npmDependencyTargets" must record workspace package paths.`);
+    }
     const pendingNpmDependencies = value.pendingNpmDependencies;
     if (pendingNpmDependencies !== undefined) assertStringArray(pendingNpmDependencies, `${componentName}.pendingNpmDependencies`);
     const pendingNpmDependencyTargets = value.pendingNpmDependencyTargets;
@@ -216,6 +225,7 @@ function validateManifestEntry(value: unknown, componentName: string): Installed
         replacement,
         baselines: baselines as Record<string, string> | undefined,
         ...(pendingFiles?.length ? { pendingFiles } : {}),
+        ...(npmDependencyTargets ? { npmDependencyTargets: npmDependencyTargets as InstalledComponentManifest['npmDependencyTargets'] } : {}),
         ...(pendingNpmDependencies?.length ? { pendingNpmDependencies } : {}),
         ...(pendingNpmDependencyTargets ? { pendingNpmDependencyTargets: pendingNpmDependencyTargets as Record<string, string[]> } : {}),
         ...(baselineSources ? { baselineSources: baselineSources as Record<string, BaselineRegistrySelection> } : {}),
@@ -342,7 +352,8 @@ export async function updateInstalledComponents(
     options: ManifestWriteOptions = {},
     fsAdapter: FileSystemAdapter = defaultDiskFs
 ): Promise<void> {
-    if (entries.length === 0 && !options.registrySelections?.length && !options.baselineRecoveries?.length && !options.npmInstallStates?.size) {
+    if (entries.length === 0 && !options.registrySelections?.length && !options.baselineRecoveries?.length
+        && !options.npmInstallStates?.size && !options.npmDependencyTargets?.size) {
         return;
     }
 
@@ -400,13 +411,20 @@ async function applyInstalledComponents(
             files: entry.files.map(file => toPortableRelativePath(cwd, file)),
             baselines: entry.baselines,
             pendingFiles: entry.pendingFiles,
+            npmDependencyTargets: manifest.components[entry.item.name]?.npmDependencyTargets,
             pendingNpmDependencies: entry.pendingNpmDependencies?.length ? entry.pendingNpmDependencies : undefined,
             baselineSources: entry.baselineSources,
             baselineProjections: entry.baselineProjections,
         };
     }
 
-    let pendingChanged = false;
+    let dependenciesChanged = false;
+    for (const [name, targets] of options.npmDependencyTargets ?? []) {
+        const entry = manifest.components[name];
+        if (!entry || isDeepStrictEqual(entry.npmDependencyTargets, targets)) continue;
+        entry.npmDependencyTargets = targets;
+        dependenciesChanged = true;
+    }
     for (const [name, state] of options.npmInstallStates ?? []) {
         const entry = manifest.components[name];
         if (!entry) continue;
@@ -414,9 +432,9 @@ async function applyInstalledComponents(
             && isDeepStrictEqual(entry.pendingNpmDependencyTargets, state.pendingNpmDependencyTargets)) continue;
         entry.pendingNpmDependencies = state.pendingNpmDependencies;
         entry.pendingNpmDependencyTargets = state.pendingNpmDependencyTargets;
-        pendingChanged = true;
+        dependenciesChanged = true;
     }
-    if (entries.length > 0 || options.registrySelections?.length || options.baselineRecoveries?.length || pendingChanged) {
+    if (entries.length > 0 || options.registrySelections?.length || options.baselineRecoveries?.length || dependenciesChanged) {
         await writeManifest(cwd, manifest, transaction);
     }
 }

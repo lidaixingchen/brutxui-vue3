@@ -25,6 +25,7 @@ import { assertMergeFilesUnchanged, recordMergeFileObservations } from '../merge
 import { withRegistryPlanningCache } from '../storage/cache-storage.js';
 import {
     changedDependencyStates,
+    dependencyPlanningError,
     installPlannedDependencies,
     pendingDependencyStates,
     planDependencyInstallation,
@@ -758,12 +759,14 @@ export class ComponentMutationEngine {
                 recordOutcome(item.name, shouldApply || plan.npmRetryNames?.has(item.name) === true, [...ownership.pendingFiles]);
             }
 
-            const dependencyCommands = options.dependencyInstallation && !options.skipDependencies
-                ? plannedDependencyCommands(await planDependencyInstallation(
+            const dependencyPlan = plan.npmDependencies.length && !options.skipDependencies
+                ? await planDependencyInstallation(
                     this.context, plan.items, manifest, new Set(plan.npmDependencies), plan.npmDependenciesByComponent,
                     options.dependencyInstallation, options.targetPackageName,
-                ))
+                )
                 : undefined;
+            const dependencyCommands = dependencyPlan && plannedDependencyCommands(dependencyPlan);
+            const dependencyError = dependencyPlan && dependencyPlanningError(dependencyPlan);
             return {
                 succeeded,
                 skipped,
@@ -779,6 +782,7 @@ export class ComponentMutationEngine {
                     status: 'skipped',
                     packages: plan.npmDependencies,
                     ...(dependencyCommands?.length ? { plannedCommands: dependencyCommands } : {}),
+                    ...(dependencyError ? { error: dependencyError } : {}),
                 },
                 manifestUpdated: false,
                 stats: {
@@ -966,9 +970,11 @@ export class ComponentMutationEngine {
             }
 
             const registeredNames = new Set(manifestEntries.map(entry => entry.item.name));
+            const isRegistered = (name: string) => registeredNames.has(name) || previousManifest?.components[name] !== undefined;
             for (const name of npmInstallStates.keys()) {
-                if (!registeredNames.has(name) && !previousManifest?.components[name]) npmInstallStates.delete(name);
+                if (!isRegistered(name)) npmInstallStates.delete(name);
             }
+            const npmDependencyTargets = new Map([...dependencyPlan.registrations].filter(([name]) => isRegistered(name)));
             const previousNpmStates = new Map(Object.entries(previousManifest?.components ?? {}));
             for (const name of registeredNames) previousNpmStates.delete(name);
             const changedNpmStates = changedDependencyStates(npmInstallStates, previousNpmStates);
@@ -978,7 +984,8 @@ export class ComponentMutationEngine {
 
             const baselineRecoveries = plan.installMode === 'copy' ? undefined
                 : plan.baselineRecoveries?.filter(recovery => !registeredNames.has(recovery.componentName));
-            if (manifestEntries.length > 0 || registrySelections.length > 0 || baselineRecoveries?.length || changedNpmStates.size) {
+            if (manifestEntries.length > 0 || registrySelections.length > 0 || baselineRecoveries?.length
+                || changedNpmStates.size || npmDependencyTargets.size) {
                 if (manifestEntries.length > 0) {
                     await ensureGitattributes(this.context.cwd, this.context.fs, transaction);
                 }
@@ -993,6 +1000,7 @@ export class ComponentMutationEngine {
                     registrySelections,
                     baselineRecoveries,
                     npmInstallStates: changedNpmStates,
+                    npmDependencyTargets,
                 }, this.context.fs);
                 manifestUpdated = true;
             }

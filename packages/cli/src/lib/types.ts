@@ -359,6 +359,11 @@ export interface BaselineFileProjection {
     readonly imports?: Readonly<Record<string, string>>;
 }
 
+export interface NpmDependencyTarget {
+    path: string;
+    packageName?: string;
+}
+
 export interface InstalledComponentManifest extends BaselineRegistrySelection {
     name: string;
     installedContentHash?: string;
@@ -373,6 +378,8 @@ export interface InstalledComponentManifest extends BaselineRegistrySelection {
     baselines?: Record<string, string>;
     /** 仍待应用所选注册表版本的项目相对路径。 */
     pendingFiles?: string[];
+    /** 组件的 npm 依赖安装目标，路径相对于工作区根目录。 */
+    npmDependencyTargets?: NpmDependencyTarget[];
     pendingNpmDependencies?: string[];
     /** 对尚未装齐的 npm 依赖，记录余下目标包相对于工作区根目录的路径。 */
     pendingNpmDependencyTargets?: Record<string, string[]>;

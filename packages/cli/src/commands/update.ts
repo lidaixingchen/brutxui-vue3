@@ -177,6 +177,8 @@ async function updateInner(components: string[], options: UpdateOptions, cwd: st
         logger.info(`[Dry Run] Would update ${names.length} component(s): ${names.join(', ')}`);
         if (preview.dependencies.packages.length > 0) {
             logger.info(`[Dry Run] Would install npm dependencies: ${preview.dependencies.packages.join(', ')}`);
+            for (const command of preview.dependencies.plannedCommands ?? []) logger.info(`  ${command}`);
+            if (preview.dependencies.error) logger.warn(preview.dependencies.error);
         }
         return;
     }

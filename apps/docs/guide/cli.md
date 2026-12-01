@@ -159,7 +159,11 @@ npx brutx-vue@latest add --all
 
 `--shared`、`--filter` 和调用目录中配置的 `workspace.targetPackage` 按顺序决定目标。未指定时，包内调用使用当前包，工作区根目录调用可自动选择共享 UI 包。
 
-组件源文件始终写入目标包。npm 依赖默认写入目标包（`targetPackage`）。可用 `workspace.installDependenciesTo` 改为调用包（`caller`）或同时写入两包（`both`）。CLI 优先读取调用目录的依赖安装策略，其次读取目标包的策略。从工作区根目录调用时，`caller` 指根目录的 `package.json`。两者为同一个包时只安装一次。依赖安装失败后，重跑原来的 `add` 或在目标包中执行 `update` 可继续安装待完成的依赖。
+组件源文件始终写入目标包。npm 依赖默认写入目标包（`targetPackage`）。可用 `workspace.installDependenciesTo` 改为调用包（`caller`）或同时写入两包（`both`）。CLI 优先读取调用目录的依赖安装策略，其次读取目标包的策略。从工作区根目录调用时，`caller` 指根目录的 `package.json`。两者为同一个包时只安装一次。
+
+每个组件的安装清单记录各次显式 `add` 选中的依赖目标。不同调用包通过 `caller` 添加同一个共享组件时，本次安装按当前调用包执行，并把它加入该组件的已有目标。以后在目标包执行 `update` 时，新增依赖写入所有已登记的位置。`update --dry-run` 可预览安装命令。旧清单若没有目标记录，新增依赖沿用默认目标包。
+
+依赖安装失败后，重跑原来的 `add` 或在目标包中执行 `update` 可继续安装待完成的依赖。记录的成员移除、迁移或更名时，CLI 会指出原位置并保留待办。恢复对应成员后可重新执行 `update`。
 
 #### 版本锁定与 `@version` 语法
 
