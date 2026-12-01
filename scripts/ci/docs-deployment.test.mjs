@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import {
     DOCS_SITE_ARTIFACT_NAME,
@@ -18,6 +19,12 @@ const successfulMainPush = {
     head_sha: mainSha,
     head_repository: { full_name: repository },
 }
+
+test('bypasses the site artifact cache for Git-derived dates', () => {
+    const { tasks } = JSON.parse(readFileSync(new URL('../../turbo.json', import.meta.url), 'utf8'))
+
+    assert.equal(tasks['docs#build:artifact'].cache, false)
+})
 
 test('allows only a successful current main push from the same repository', () => {
     assert.equal(isEligibleDocsWorkflowRun({

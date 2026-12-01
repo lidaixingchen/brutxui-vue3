@@ -84,6 +84,7 @@
             ]
         },
         "docs#build:artifact": {
+            "cache": false,
             "dependsOn": [
                 "brutx-ui-vue#build:artifact",
                 "brutx-ui-vue#docs:manifest"

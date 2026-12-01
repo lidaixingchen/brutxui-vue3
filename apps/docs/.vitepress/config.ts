@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { defineConfig, type UserConfig } from 'vitepress'
@@ -198,7 +199,7 @@ export default defineConfig({
     },
     description: 'Neo-Brutalism 风格 Vue 3 组件库',
     base: sitePaths.base,
-    lastUpdated: true,
+    lastUpdated: spawnSync('git', ['--version'], { stdio: 'ignore' }).status === 0,
     sitemap: {
         hostname: DOCS_CANONICAL_ROOT,
     },
