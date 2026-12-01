@@ -359,7 +359,7 @@ npx brutx-vue@latest doctor [options]
 - **config**：`components.json` 架构、版本号与路径别名有效性
 - **tailwind**：Tailwind CSS 版本、全局 CSS 入口及 `--brutal-*` 令牌注入状态
 - **structure**：组件目录结构、`cn()` 工具函数存在性
-- **integrity**：已安装组件内容哈希比对、文件完整性与审计日志健康度
+- **integrity**：已安装组件文件比对、文件完整性与审计日志健康度
 - **custom**：用户自定义或第三方诊断插件规则
 
 #### 高级诊断与 CI 门禁选项
@@ -396,12 +396,14 @@ npx brutx-vue@latest doctor [options]
 | `create-components-dir` | 组件存放目录不存在 | 自动创建目标目录 |
 | `create-utils-file` | `src/lib/utils.ts` 工具文件缺失 | 创建包含 `cn()` 的工具文件 |
 | `add-cn-function` | 工具文件中未定义 `cn()` 函数 | 向 utils 文件追加 `cn()` 导出 |
-| `restore-integrity` | 已安装组件缺件或内容偏离基线 | 缺件规则按清单补回文件，内容漂移规则按组件恢复 |
+| `restore-integrity` | 已安装组件缺件或内容偏离安装快照 | 按清单逐文件恢复上次确认安装的内容 |
 | `remove-orphans` | 基线记录能定位曾受 CLI 管理、现已无所有者和源码引用的文件 | 清理确认的孤立文件，保留项目自有文件 |
 
 `integrity.registry-deps` 使用安装清单检查注册表依赖。裸组件名和 `@latest` 检查组件是否已安装，显式版本同时核对已登记的版本。
 
-要保留现有文件中的定制，只补回缺件，可运行 `brutx-vue doctor --rule integrity.manifest-files --fix`。CLI 优先使用本地基线，再根据安装记录恢复原路径和文件中的导入。旧清单缺少足够依据时，诊断会指出需要手动恢复的文件。一次修复部分成功后，重跑会继续处理剩余缺件。
+只补回缺件时，运行 `brutx-vue doctor --rule integrity.manifest-files --fix`。用 `brutx-vue doctor --rule integrity.hash-drift --fix --dry-run` 查看已有文件的修复差异，确认后移除 `--dry-run` 执行。
+
+CLI 在原安装路径逐文件恢复已确认安装的内容，包括更新时接纳的本地定制，以及原有导入和资源路径。两种内容一致时，安装记录复用本地合并基线。历史安装记录缺少恢复依据时，诊断会列出需要手动处理的路径。部分修复成功后，重跑可继续处理剩余文件。
 
 #### 修复计划演练预览（`--fix --dry-run`）
 

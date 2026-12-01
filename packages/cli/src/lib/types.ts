@@ -373,6 +373,8 @@ export interface NpmDependencyTarget {
 export interface InstalledComponentManifest extends BaselineRegistrySelection {
     name: string;
     installedContentHash?: string;
+    /** 项目相对路径对应的实际安装内容来源。 */
+    installedFiles?: Record<string, 'baseline' | 'snapshot'>;
     installedAt: string;
     files: string[];
     dependencies: string[];

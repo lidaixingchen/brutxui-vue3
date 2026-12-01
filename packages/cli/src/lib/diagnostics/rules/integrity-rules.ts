@@ -4,13 +4,13 @@ import type { CheckResult, DiagnosticContext, DiagnosticRule, PlanFixResult, Rep
 import { FixId } from '../types.js';
 import type { FileSystemAdapter } from '../../fs/file-system-adapter.js';
 import { auditLogExists, countAuditEntries, getRecentFailures } from '../../audit.js';
-import { computeInstalledContentHash } from '../../manifest.js';
+import { hashInstalledContents } from '../../manifest.js';
 import { getCacheStats } from '../../storage/cache-storage.js';
 import { resolveRegistrySources } from '../../registry-source.js';
-import { collectFormerComponentFilePaths, collectInstalledFilePaths, collectPendingComponentFilePaths, projectRegistryFiles, resolveInstalledFile } from '../../component-files.js';
+import { collectFormerComponentFilePaths, collectInstalledFilePaths, collectPendingComponentFilePaths, resolveInstalledFile } from '../../component-files.js';
 import { isRegistryVersionAlias, parseComponentSpecifier } from '../../registry-client.js';
 import { findFilesReferencedByInstalledComponents } from '../../services/remove-service.js';
-import { BaselineProvider } from '../../merge/baseline-provider.js';
+import { getInstalledFileOwnerState, InstalledFileRecovery } from '../installed-file-recovery.js';
 
 const AUDIT_FAILURE_REPORT_LIMIT = 5;
 const REGISTRY_PROBE_TIMEOUT_MS = 10000;
@@ -44,87 +44,52 @@ function collectOrphanProtectedPaths(ctx: DiagnosticContext): Set<string> {
     return protectedPaths;
 }
 
-export async function planRestoreComponentFromRegistry(
+async function planInstalledFileRepair(
     ctx: DiagnosticContext,
     componentName: string,
     ruleId: string,
+    files: readonly string[],
+    missing: boolean,
 ): Promise<PlanFixResult> {
-    const entry = ctx.manifest?.components[componentName];
-    if (!entry) {
-        return {
-            status: 'failed',
-            reason: `Manifest entry not found for "${componentName}".`,
-        };
-    }
-
-    try {
-        const { projectContext } = ctx;
-        const targets = new Map<string, string | undefined>();
-        for (const filePath of entry.files) {
-            const absolutePath = resolveInstalledFile(projectContext, filePath);
-            const relativePath = projectContext.toRelativePosixPath(absolutePath);
-            targets.set(relativePath, undefined);
-        }
-        if (targets.size === 0) {
-            return { status: 'skipped', reason: `No files to restore for ${componentName}.` };
-        }
-
-        const client = projectContext.getRegistryClient({ offline: ctx.offline });
-        const item = await client.fetchItem(componentName, {
-            sourceOverride: entry.registrySource,
-            useCache: true,
-        });
-        if (entry.files.length !== item.files.length) {
-            return {
-                status: 'failed',
-                reason: `File count mismatch for ${componentName} (manifest: ${entry.files.length}, registry: ${item.files.length}). Run update manually.`,
-            };
-        }
-        const projected = await projectRegistryFiles(projectContext, item.files);
-        for (const { relativePath, content } of projected) {
-            if (targets.has(relativePath) && targets.get(relativePath) === undefined) {
-                targets.set(relativePath, content);
-            }
-        }
-        for (const { registryPath, relativePath, content } of projected) {
-            if (targets.has(relativePath)) continue;
-            const legacyPath = projectContext.toRelativePosixPath(resolveInstalledFile(projectContext, registryPath));
-            if (targets.has(legacyPath) && targets.get(legacyPath) === undefined) {
-                targets.set(legacyPath, content);
-            }
-        }
-
-        const actions: RepairAction[] = [];
-        for (const [relativePath, content] of targets) {
+    const recovery = new InstalledFileRecovery(ctx);
+    const actions: RepairAction[] = [];
+    const failures: string[] = [];
+    for (const relativePath of new Set(files.map(file => recovery.relative(file)))) {
+        try {
+            const previousContent = await recovery.observe(relativePath);
+            if (missing !== (previousContent === undefined)) continue;
+            const { content, reason } = await recovery.expected(relativePath);
             if (content === undefined) {
-                return {
-                    status: 'failed',
-                    reason: `Could not locate installed file ${relativePath} for ${componentName}. Run update manually.`,
-                };
+                failures.push(`Could not recover installed contents for ${relativePath}. ${reason ?? ''}`.trimEnd());
+            } else if (content !== previousContent) {
+                const filePath = resolveInstalledFile(ctx, relativePath);
+                actions.push({
+                    type: 'write-file',
+                    filePath,
+                    content,
+                    ...(missing ? { createOnly: true } : {}),
+                    installedRepair: { previousContent, owners: getInstalledFileOwnerState(ctx.manifest, ctx.cwd, filePath) },
+                    description: `Restore ${relativePath}`,
+                });
             }
-            actions.push({
-                type: 'write-file',
-                filePath: resolveInstalledFile(projectContext, relativePath),
-                content,
-                description: `Restore ${relativePath}`,
-            });
+        } catch (error) {
+            failures.push(`Could not restore ${relativePath}: ${error instanceof Error ? error.message : String(error)}`);
         }
-
-        return {
-            status: 'planned',
-            plan: {
-                fixId: FixId.RestoreIntegrity,
-                ruleId,
-                description: `Restore ${componentName} from registry.`,
-                actions,
-            },
-        };
-    } catch (error) {
-        return {
-            status: 'failed',
-            reason: `Could not restore ${componentName} from registry: ${error instanceof Error ? error.message : String(error)}`,
-        };
     }
+    if (!actions.length) {
+        return failures.length ? { status: 'failed', reason: failures.join('\n') }
+            : { status: 'skipped', reason: `No files to restore for ${componentName}.` };
+    }
+    return {
+        status: 'planned',
+        ...(failures.length ? { failures } : {}),
+        plan: {
+            fixId: FixId.RestoreIntegrity,
+            ruleId,
+            description: `Restore installed files for ${componentName}.`,
+            actions,
+        },
+    };
 }
 
 async function collectComponentDirs(componentsPath: string, fsAdapter: FileSystemAdapter): Promise<string[]> {
@@ -201,7 +166,7 @@ export const integrityManifestFilesRule: DiagnosticRule = {
                     status: 'error',
                     message: `Missing ${missingFiles.length} file(s) recorded in manifest: ${missingFiles.join(', ')}`,
                     fixId: FixId.RestoreIntegrity,
-                    fixDescription: `Run \`brutx-vue update ${componentName}\` to restore missing files`,
+                    fixDescription: `Restore missing installed files for ${componentName}`,
                     componentName,
                     missingFiles,
                 });
@@ -224,50 +189,7 @@ export const integrityManifestFilesRule: DiagnosticRule = {
         if (!componentName || !missingFiles?.length) {
             return { status: 'skipped', reason: 'No missing manifest files were reported.' };
         }
-        const { projectContext } = ctx;
-        const repairPaths = new Set<string>();
-        for (const filePath of missingFiles) {
-            const absolutePath = resolveInstalledFile(projectContext, filePath);
-            if (await ctx.fs.pathExists(absolutePath)) continue;
-            repairPaths.add(projectContext.toRelativePosixPath(absolutePath));
-        }
-        if (repairPaths.size === 0) {
-            return { status: 'skipped', reason: `No files to restore for ${componentName}.` };
-        }
-
-        const baseline = await new BaselineProvider().getComponentBaseline(projectContext, componentName, {
-            installedManifest: ctx.manifest,
-            offline: ctx.offline,
-            repairPaths,
-        });
-        const actions: RepairAction[] = [];
-        const failures: string[] = [];
-        for (const relativePath of repairPaths) {
-            const content = baseline.files.get(relativePath);
-            if (content === undefined) {
-                const detail = baseline.fileErrors?.get(relativePath) ?? baseline.message;
-                failures.push(`Could not recover the installed baseline for ${relativePath}.${detail ? ` ${detail}` : ''}`);
-                continue;
-            }
-            actions.push({
-                type: 'write-file',
-                filePath: resolveInstalledFile(projectContext, relativePath),
-                content,
-                createOnly: true,
-                description: `Restore ${relativePath}`,
-            });
-        }
-        if (!actions.length) return { status: 'failed', reason: failures.join('\n') };
-        return {
-            status: 'planned',
-            ...(failures.length ? { failures } : {}),
-            plan: {
-                fixId: FixId.RestoreIntegrity,
-                ruleId: result.ruleId,
-                description: baseline.recovery ? `Restore ${componentName} from registry.` : `Restore missing files for ${componentName}.`,
-                actions,
-            },
-        };
+        return await planInstalledFileRepair(ctx, componentName, result.ruleId, missingFiles, true);
     },
 };
 
@@ -357,57 +279,66 @@ export const integrityHashDriftRule: DiagnosticRule = {
         }
 
         const results: CheckResult[] = [];
+        const recovery = new InstalledFileRecovery(ctx);
         for (const [componentName, entry] of Object.entries(ctx.manifest.components)) {
-            if (!entry.installedContentHash) {
-                results.push({
-                    ruleId: 'integrity.hash-drift',
-                    category: 'integrity',
-                    name: `component ${componentName} integrity`,
-                    status: 'warn',
-                    message: 'No installedContentHash recorded in manifest. Run update to enable drift detection.',
-                    componentName,
-                });
+            if (!entry.files.length) continue;
+            const check = {
+                ruleId: 'integrity.hash-drift',
+                category: 'integrity',
+                name: `component ${componentName} integrity`,
+                componentName,
+            } as const;
+            const paths = entry.files.map(file => recovery.relative(file));
+            if (!entry.installedContentHash && !entry.installedFiles) {
+                results.push({ ...check, status: 'warn', message: `Installed contents are unavailable for drift detection: ${paths.join(', ')}.` });
                 continue;
             }
-
-            if (entry.files.length === 0) continue;
-
-            try {
-                const absFiles = entry.files.map(f => resolveInstalledFile(ctx, f));
-                const currentHash = await computeInstalledContentHash(absFiles, ctx.fs);
-                if (currentHash !== entry.installedContentHash) {
-                    results.push({
-                        ruleId: 'integrity.hash-drift',
-                        category: 'integrity',
-                        name: `component ${componentName} integrity`,
-                        status: 'warn',
-                        message: `Integrity drift detected — component files have been modified since install. Run \`brutx-vue update ${componentName}\` to restore.`,
-                        fixId: FixId.RestoreIntegrity,
-                        fixDescription: `Restore ${componentName} from registry`,
-                        componentName,
-                    });
-                } else {
-                    results.push({
-                        ruleId: 'integrity.hash-drift',
-                        category: 'integrity',
-                        name: `component ${componentName} integrity`,
-                        status: 'pass',
-                        message: 'Component files match installed snapshot.',
-                        componentName,
-                    });
+            const observed = await Promise.all(paths.map(file => recovery.observe(file).catch(() => null)));
+            const allPresent = observed.every(content => typeof content === 'string');
+            const originalHashMatches = paths.some(file => entry.installedFiles?.[file] === undefined)
+                && entry.installedContentHash && allPresent && hashInstalledContents(observed) === entry.installedContentHash;
+            const driftFiles: string[] = [];
+            const unavailableFiles: string[] = [];
+            for (const [index, file] of paths.entries()) {
+                if (observed[index] === undefined) continue;
+                if (observed[index] === null) {
+                    unavailableFiles.push(file);
+                    continue;
                 }
-            } catch {
-                // If files are missing, integrity.manifest-files handles it
+                const recorded = entry.installedFiles?.[file];
+                if (!recorded && (originalHashMatches || entry.pendingFiles?.includes(file))) continue;
+                const { content } = await recovery.expected(file);
+                if (content === undefined) unavailableFiles.push(file);
+                else if (content !== observed[index]) driftFiles.push(file);
+            }
+
+            const restorePaths = [...driftFiles, ...unavailableFiles];
+            if (restorePaths.length) {
+                const drift = driftFiles.length ? `Integrity drift detected: ${driftFiles.join(', ')}.`
+                    : !entry.installedFiles && entry.installedContentHash && allPresent && !originalHashMatches
+                        ? 'Integrity drift detected.' : '';
+                const unavailable = unavailableFiles.length ? ` Installed contents could not be established for: ${unavailableFiles.join(', ')}.` : '';
+                results.push({
+                    ...check,
+                    status: 'warn',
+                    message: (drift + unavailable).trim(),
+                    fixId: FixId.RestoreIntegrity,
+                    fixDescription: `Restore installed files for ${componentName}`,
+                    driftFiles: restorePaths,
+                });
+            } else if (allPresent) {
+                results.push({ ...check, status: 'pass', message: 'Component files match installed snapshot.' });
             }
         }
 
         return results;
     },
     async planFix(ctx: DiagnosticContext, result: CheckResult): Promise<PlanFixResult> {
-        if (!result.componentName) {
-            return { status: 'skipped', reason: 'No component name specified.' };
+        const { componentName, driftFiles } = result;
+        if (!componentName || !driftFiles?.length) {
+            return { status: 'skipped', reason: 'No files with reported drift.' };
         }
-        return await planRestoreComponentFromRegistry(ctx, result.componentName, 'integrity.hash-drift');
+        return await planInstalledFileRepair(ctx, componentName, result.ruleId, driftFiles, false);
     },
 };
 

@@ -9,6 +9,7 @@ import { computeRegistryIntegrity } from 'brutx-shared-vue';
 import { BRUTX_CSS_END_MARKER, BRUTX_CSS_START_MARKER, CURRENT_CONFIG_VERSION, SCHEMA_URL } from '../../src/lib/constants.js';
 import { projectRegistryFiles } from '../../src/lib/component-files.js';
 import { DiskFileSystemAdapter } from '../../src/lib/fs/index.js';
+import { hashInstalledContents } from '../../src/lib/manifest.js';
 import { ProjectContext } from '../../src/lib/project-context.js';
 import { CacheStorage } from '../../src/lib/storage/cache-storage.js';
 import { MANIFEST_VERSION, type BrutxManifest, type RegistryItem } from '../../src/lib/types.js';
@@ -226,6 +227,162 @@ describe('CLI doctor repair preview', { timeout: 20000 }, () => {
         });
     });
 
+    it.each(['add', 'merge', 'overwrite'])('restores changed and missing paths from the applied %s', async operation => {
+        const { cwd, cli } = await createFixture();
+        const registry = path.join(fixtureDir!, 'registry');
+        const name = 'snapshot-probe';
+        const registryPath = path.join(registry, `${name}.json`);
+        const component = 'components/ui/snapshot-probe';
+        const componentDir = path.join(cwd, 'src/kit/ui', name);
+        const main = path.join(componentDir, 'Main.vue');
+        const sub = path.join(componentDir, 'Sub.vue');
+        const manifestPath = path.join(cwd, '.brutx', 'manifest.json');
+        const mainUpstream = '<template>upstream main</template>\n';
+        const custom = '<template>accepted customization</template>\n';
+        const drift = '<template>second local edit</template>\n';
+        const subOriginal = '<template>original sub</template>\n';
+        const subUpdate = '<template>updated sub</template>\n';
+        const subNewest = '<template>uninstalled sub</template>\n';
+        const putRegistry = async (mainContent: string, subContent: string) => {
+            const files = [
+                { path: `${component}/Main.vue`, type: 'registry:ui' as const, content: mainContent },
+                { path: `${component}/Sub.vue`, type: 'registry:ui' as const, content: subContent },
+            ];
+            await fs.outputJson(registryPath, {
+                name, type: 'registry:ui', title: name, description: name, files,
+                registryDependencies: [], dependencies: [], tailwind: {}, cssVars: {}, integrity: computeRegistryIntegrity(files),
+            });
+        };
+        await fs.writeJson(path.join(cwd, 'components.json'), {
+            tailwind: { css: 'src/index.css' }, aliases: { components: '@/kit', utils: '@/lib/utils' }, registries: [registry],
+        });
+        await fs.writeJson(path.join(cwd, 'tsconfig.json'), { compilerOptions: { paths: { '@/*': ['./src/*'] } } });
+        await putRegistry(mainUpstream, subOriginal);
+        const add = ['add', name, '--yes', '--no-cache'];
+        expect((await cli(add)).code).toBe(0);
+
+        if (operation !== 'add') {
+            await fs.writeFile(main, custom);
+            await putRegistry(mainUpstream, subUpdate);
+            const applied = await cli(operation === 'merge' ? ['update', name, '--yes', '--no-cache'] : [...add, '--overwrite']);
+            expect(applied.code, applied.stderr || applied.stdout).toBe(0);
+        }
+        const expected = operation === 'merge' ? custom : mainUpstream;
+        const manifest = await fs.readJson(manifestPath) as BrutxManifest;
+        const installed = manifest.components[name];
+        const mainRelative = `src/kit/ui/${name}/Main.vue`;
+        const subRelative = `src/kit/ui/${name}/Sub.vue`;
+        expect(installed.installedFiles).toEqual({
+            [mainRelative]: operation === 'merge' ? 'snapshot' : 'baseline',
+            [subRelative]: 'baseline',
+        });
+        expect(await fs.readFile(path.join(cwd, installed.baselines![mainRelative]), 'utf-8')).toBe(mainUpstream);
+        expect(await fs.readFile(main, 'utf-8')).toBe(expected);
+        expect(await fs.pathExists(path.join(cwd, '.brutx/installed', mainRelative))).toBe(operation === 'merge');
+
+        await putRegistry('<template>uninstalled main</template>\n', subNewest);
+        await fs.writeFile(main, drift);
+        await fs.remove(sub);
+        const restoreMissing = await cli(['doctor', '--rule', 'integrity.manifest-files', '--fix', '--yes', '--offline']);
+        expect(restoreMissing.code, restoreMissing.stderr || restoreMissing.stdout).toBe(0);
+        expect(await fs.readFile(main, 'utf-8')).toBe(drift);
+        expect(await fs.readFile(sub, 'utf-8')).toBe(operation === 'add' ? subOriginal : subUpdate);
+
+        const args = ['doctor', '--rule', 'integrity.hash-drift', '--fix', '--yes', '--offline', ...warningThreshold];
+        const before = await snapshotTree(cwd);
+        const preview = await cli([...args, '--dry-run']);
+        expect(preview.code).toBe(diagnosticFailureExitCode);
+        expect(preview.stdout).toContain(`+${expected.trimEnd()}`);
+        expect(preview.stdout).not.toContain(subRelative);
+        expect(await snapshotTree(cwd)).toEqual(before);
+        const repaired = await cli(args);
+        expect(repaired.code, repaired.stderr || repaired.stdout).toBe(0);
+        expect(await fs.readFile(main, 'utf-8')).toBe(expected);
+        expect(await fs.readJson(manifestPath)).toEqual(manifest);
+        expect((await cli(args)).stdout).toContain('Applied 0/0 fixes.');
+
+        if (operation === 'merge') {
+            await fs.remove(main);
+            const restoreMerged = await cli(['doctor', '--rule', 'integrity.manifest-files', '--fix', '--yes', '--offline']);
+            expect(restoreMerged.code, restoreMerged.stderr || restoreMerged.stdout).toBe(0);
+            expect(await fs.readFile(main, 'utf-8')).toBe(custom);
+        }
+    });
+
+    it.each(['local deletion', 'legacy installation', 'legacy installation with unknown contents'])(
+        'preserves previously installed files across registry changes after a %s',
+        async scenario => {
+            const { cwd, cli } = await createFixture();
+            const registry = path.join(fixtureDir!, 'registry');
+            const name = 'retained-probe';
+            const mainRelative = `src/components/ui/${name}/Main.vue`;
+            const subRelative = `src/components/ui/${name}/Sub.vue`;
+            const main = path.join(cwd, mainRelative);
+            const sub = path.join(cwd, subRelative);
+            const manifestPath = path.join(cwd, '.brutx', 'manifest.json');
+            const original = '<template>first installed main</template>\n';
+            const upstream = '<template>new upstream main</template>\n';
+            const newSub = '<template>new upstream sub</template>\n';
+            const putRegistry = async (mainContent: string, subContent?: string) => {
+                const registryFile = (file: string, content: string) => ({
+                    path: `components/ui/${name}/${file}`, type: 'registry:ui' as const, content,
+                });
+                const files = [registryFile('Main.vue', mainContent)];
+                if (subContent) files.push(registryFile('Sub.vue', subContent));
+                await fs.outputJson(path.join(registry, `${name}.json`), {
+                    name, type: 'registry:ui', title: name, description: name, files,
+                    dependencies: [], registryDependencies: [], tailwind: {}, cssVars: {}, integrity: computeRegistryIntegrity(files),
+                });
+            };
+            await fs.writeJson(path.join(cwd, 'components.json'), { tailwind: { css: 'src/index.css' }, registries: [registry] });
+            await fs.writeJson(path.join(cwd, 'tsconfig.json'), { compilerOptions: { paths: { '@/*': ['./src/*'] } } });
+            await putRegistry(original);
+            const add = ['add', name, '--yes', '--no-cache'];
+            const doctor = ['doctor', '--rule', 'integrity.manifest-files', '--fix', '--yes', '--offline'];
+            expect((await cli(add)).code).toBe(0);
+            const legacy = scenario !== 'local deletion';
+            const unknown = scenario === 'legacy installation with unknown contents';
+            if (legacy) {
+                const manifest = await fs.readJson(manifestPath) as BrutxManifest;
+                const entry = manifest.components[name];
+                delete entry.installedFiles;
+                if (unknown) entry.installedContentHash = hashInstalledContents(['<template>prior customization</template>']);
+                await fs.writeJson(manifestPath, manifest);
+                if (!unknown) {
+                    await fs.remove(main);
+                    const restoreBefore = await cli(doctor);
+                    expect(restoreBefore.code, restoreBefore.stderr || restoreBefore.stdout).toBe(0);
+                    expect(await fs.readFile(main, 'utf-8')).toBe(original);
+                }
+            } else {
+                await fs.remove(main);
+            }
+
+            await putRegistry(upstream, newSub);
+            const update = await cli(legacy ? add : ['update', name, '--ours', '--yes', '--no-cache']);
+            expect(update.code, update.stderr || update.stdout).toBe(0);
+            expect(await fs.readFile(sub, 'utf-8')).toBe(newSub);
+            const installed = (await fs.readJson(manifestPath) as BrutxManifest).components[name];
+            expect(await fs.readFile(path.join(cwd, installed.baselines![mainRelative]), 'utf-8')).toBe(legacy ? original : upstream);
+            if (legacy) {
+                expect(await fs.readFile(main, 'utf-8')).toBe(original);
+                await fs.remove(main);
+            } else {
+                expect(await fs.pathExists(main)).toBe(false);
+            }
+            const restore = await cli(doctor);
+            if (unknown) {
+                expect(restore.code).toBe(diagnosticFailureExitCode);
+                expect(`${restore.stdout}\n${restore.stderr}`).toContain(`Could not recover installed contents for ${mainRelative}`);
+                expect(await fs.pathExists(main)).toBe(false);
+            } else {
+                expect(restore.code, restore.stderr || restore.stdout).toBe(0);
+                expect(await fs.readFile(main, 'utf-8')).toBe(original);
+                expect((await cli(doctor)).stdout).toContain('Applied 0/0 fixes.');
+            }
+        },
+    );
+
     const baselineSources = ['installed baseline', 'registry projection', 'recorded file sources', 'unavailable installed version', 'unresolved alias'];
     it.each(baselineSources)('repairs only missing paths when resolving the %s', async (source) => {
         const { cwd, cacheDir, cli } = await createFixture();
@@ -316,7 +473,7 @@ describe('CLI doctor repair preview', { timeout: 20000 }, () => {
         }
         if (source === 'unavailable installed version') {
             expect(repaired.code, repaired.stderr || repaired.stdout).toBe(diagnosticFailureExitCode);
-            expect(`${repaired.stdout}\n${repaired.stderr}`).toContain('Could not recover the installed baseline');
+            expect(`${repaired.stdout}\n${repaired.stderr}`).toContain('Could not recover installed contents');
             expect(await fs.readFile(installed('Main.vue'), 'utf8')).toBe(userMain);
             expect(await fs.readFile(installed('desktop/index.ts'), 'utf8')).toBe(userDesktop);
             expect(await fs.pathExists(installed('Sub.vue'))).toBe(false);
@@ -423,7 +580,7 @@ describe('CLI doctor repair preview', { timeout: 20000 }, () => {
         expect(drift.code, drift.stderr || drift.stdout).toBe(0);
     });
 
-    it('preserves existing V1 files with mixed path separators during a default repair', async () => {
+    it.each([true, false])('preserves edited V1 files and requires proof for missing paths (hash recorded: %s)', async recorded => {
         const { cwd, cli } = await createFixture();
         const registry = path.join(fixtureDir!, 'registry');
         const name = 'legacy-repair';
@@ -446,12 +603,28 @@ describe('CLI doctor repair preview', { timeout: 20000 }, () => {
         const manifestPath = path.join(cwd, '.brutx', 'manifest.json');
         const manifest = await fs.readJson(manifestPath) as BrutxManifest;
         manifest.components[name].files = [mainPath.replace(/\//g, '\\'), repairedPath];
+        if (recorded) manifest.components[name].installedContentHash = hashInstalledContents([content, content]);
         await fs.writeJson(manifestPath, manifest);
         await fs.outputFile(path.join(cwd, mainPath), userContent);
 
-        await cli(['doctor', '--fix', '--yes', '--offline']);
+        const result = await cli(['doctor', '--rule', 'integrity.manifest-files', '--fix', '--yes', '--offline']);
         expect(await fs.readFile(path.join(cwd, mainPath), 'utf-8')).toBe(userContent);
-        expect(await fs.readFile(path.join(cwd, repairedPath), 'utf-8')).toBe(content);
+        expect(await fs.pathExists(path.join(cwd, repairedPath))).toBe(recorded);
+        if (recorded) {
+            expect(await fs.readFile(path.join(cwd, repairedPath), 'utf-8')).toBe(content);
+            const latestFiles = files.map(file => ({ ...file, content: '<template>new registry content</template>' }));
+            await fs.outputJson(path.join(registry, `${name}.json`), {
+                ...item, files: latestFiles, integrity: computeRegistryIntegrity(latestFiles),
+            });
+            const drift = await cli(['doctor', '--rule', 'integrity.hash-drift', '--fix', '--yes', '--offline', ...warningThreshold]);
+            expect(drift.code).toBe(diagnosticFailureExitCode);
+            expect(`${drift.stdout}\n${drift.stderr}`).toContain(`Could not recover installed contents for ${mainPath}`);
+            expect(await fs.readFile(path.join(cwd, mainPath), 'utf-8')).toBe(userContent);
+            expect(await fs.readFile(path.join(cwd, repairedPath), 'utf-8')).toBe(content);
+        } else {
+            expect(result.code).toBe(diagnosticFailureExitCode);
+            expect(`${result.stdout}\n${result.stderr}`).toContain(`Could not recover installed contents for ${repairedPath}`);
+        }
     });
 
     it('reads a warm offline cache and revalidates it online without touching cache or project files', async () => {
@@ -481,6 +654,7 @@ describe('CLI doctor repair preview', { timeout: 20000 }, () => {
             const manifest = await fs.readJson(manifestPath) as BrutxManifest;
             const projectedFiles = await projectRegistryFiles(await ProjectContext.load(cwd), item.files);
             manifest.components[item.name].files = projectedFiles.map(file => file.relativePath);
+            manifest.components[item.name].installedFiles = Object.fromEntries(projectedFiles.map(file => [file.relativePath, 'baseline']));
             manifest.components[item.name].baselineProjections = Object.fromEntries(projectedFiles.map(file => [
                 file.relativePath, { registryPath: file.registryPath, imports: file.imports },
             ]));
@@ -497,7 +671,7 @@ describe('CLI doctor repair preview', { timeout: 20000 }, () => {
             const offline = await cli(['--dry-run', ...args, '--offline']);
             expect(offline.code, offline.stderr || offline.stdout).toBe(diagnosticFailureExitCode);
             expect(offline.stdout).toContain('[OFFLINE CACHE HIT]');
-            expect(offline.stdout).toContain('[integrity.manifest-files] Restore button from registry.');
+            expect(offline.stdout).toContain('[integrity.manifest-files] Restore installed files for button.');
             expect(conditionalRequests).toEqual([]);
             expect(await snapshotTree(cwd)).toEqual(projectBefore);
             expect(await snapshotTree(cacheDir)).toEqual(cacheBefore);
@@ -505,7 +679,7 @@ describe('CLI doctor repair preview', { timeout: 20000 }, () => {
             const reportPath = path.join('reports', 'doctor.json');
             const online = await cli([...args, '--dry-run', '--reporter', 'json', '--output-file', reportPath]);
             expect(online.code, online.stderr || online.stdout).toBe(diagnosticFailureExitCode);
-            expect(online.stdout).toContain('[integrity.manifest-files] Restore button from registry.');
+            expect(online.stdout).toContain('[integrity.manifest-files] Restore installed files for button.');
             expect(conditionalRequests).toEqual([etag]);
             expect(await snapshotTree(cwd)).toEqual(projectBefore);
             expect(await snapshotTree(cacheDir)).toEqual(cacheBefore);

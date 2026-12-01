@@ -1,3 +1,4 @@
+import type { getInstalledFileOwnerState } from './installed-file-recovery.js';
 import type { BrutalistConfig, BrutxManifest, CheckStatus } from '../types.js';
 import { FixId } from '../types.js';
 import type { ProjectContext } from '../project-context.js';
@@ -46,6 +47,7 @@ export interface CheckResult {
     readonly componentName?: string;
     /** 检查时缺失的清单文件路径 */
     readonly missingFiles?: readonly string[];
+    readonly driftFiles?: readonly string[];
     /** 领域分类 */
     readonly category?: DiagnosticCategory;
     /** 规则帮助文档 URL（在 CI / SARIF 中提供一键直达指引） */
@@ -79,6 +81,10 @@ export type RepairAction =
           readonly content: string;
           /** 普通修复提交后，只在目标缺失时发布文件。 */
           readonly createOnly?: boolean;
+          readonly installedRepair?: {
+              readonly previousContent?: string;
+              readonly owners: ReturnType<typeof getInstalledFileOwnerState>;
+          };
           readonly description?: string;
       }
     | {

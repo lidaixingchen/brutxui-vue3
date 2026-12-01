@@ -11,8 +11,10 @@ import { BaselineProvider } from '../src/lib/merge/baseline-provider.js';
 import { diffComponent } from '../src/lib/services/diff-service.js';
 import { CliError } from '../src/lib/error.js';
 import { DEFAULT_REGISTRY_URL } from '../src/lib/constants.js';
-import { getBaselineRelativePath, getManifestPath, readManifest, updateInstalledComponents } from '../src/lib/manifest.js';
-import { integrityHashDriftRule } from '../src/lib/diagnostics/rules/integrity-rules.js';
+import { getBaselineRelativePath, getInstalledSnapshotPath, getManifestPath, readManifest, updateInstalledComponents } from '../src/lib/manifest.js';
+import { DiagnosticEngine } from '../src/lib/diagnostics/engine.js';
+import type { DiagnosticRule } from '../src/lib/diagnostics/types.js';
+import { integrityHashDriftRule, integrityManifestFilesRule } from '../src/lib/diagnostics/rules/integrity-rules.js';
 import { prepareRemoveComponents, removeComponents } from '../src/lib/services/remove-service.js';
 
 describe('ComponentMutationEngine (VFS Zero-IO)', () => {
@@ -389,6 +391,189 @@ describe('ComponentMutationEngine (VFS Zero-IO)', () => {
         expect(finalRemoval.orphanedFiles).toEqual([sharedPath]);
         await removeComponents(context, finalRemoval.toRemove, finalRemoval.orphanedFiles);
         expect(await fs.pathExists(sharedPath)).toBe(false);
+    });
+
+    it('restores the last accepted shared contents after another owner updates and is removed', async () => {
+        const shared = { ...buttonFiles[0], path: 'lib/shared.ts', content: 'export const shared = "original";\n' };
+        const items = [makeComponentItem('card', [shared]), makeComponentItem('badge', [shared])];
+        const context = await ProjectContext.loadUninitialized(projectCwd, { fs });
+        setupMockRegistry(context, items);
+        const engine = new ComponentMutationEngine(context);
+        const execute = { skipDependencies: true };
+        await engine.execute(await engine.planInstall({ components: ['card', 'badge'] }), execute);
+        const installedPath = await context.resolveTargetPath(shared.path);
+        const relativePath = context.toRelativePosixPath(installedPath);
+        const saved = getInstalledSnapshotPath(projectCwd, relativePath);
+        const replacement = 'export const shared = "applied by badge";\n';
+        items[1] = makeComponentItem('badge', [{ ...shared, content: replacement }]);
+        await engine.execute(await engine.planUpdate({ components: ['badge'], overwrite: true }), execute);
+
+        let manifest = (await readManifest(projectCwd, fs))!;
+        expect(manifest.components.card.installedFiles?.[relativePath]).toBe('snapshot');
+        expect(manifest.components.badge.installedFiles?.[relativePath]).toBe('baseline');
+        expect(await fs.readFile(saved, 'utf-8')).toBe(replacement);
+        const doctor = new DiagnosticEngine();
+        const diagnose = { context, ruleIds: ['integrity.hash-drift'], offline: true };
+        expect((await doctor.diagnose(diagnose)).checks.map(check => check.status)).toEqual(['pass', 'pass']);
+
+        await fs.writeFile(installedPath, 'export const shared = "drift";\n');
+        const preview = await doctor.previewRepair(diagnose);
+        expect(preview.fileDiffs).toHaveLength(1);
+        expect(preview.fileDiffs[0].newContent).toBe(replacement);
+        expect((await doctor.repair(diagnose)).freshReport.hasWarnings).toBe(false);
+        const badgeRemoval = await prepareRemoveComponents(context, ['badge'], manifest, false);
+        await removeComponents(context, badgeRemoval.toRemove, badgeRemoval.orphanedFiles);
+
+        await fs.remove(installedPath);
+        const missing = await doctor.repair({ ...diagnose, ruleIds: ['integrity.manifest-files'] });
+        expect(missing.freshReport.hasErrors).toBe(false);
+        expect(await fs.readFile(installedPath, 'utf-8')).toBe(replacement);
+        manifest = (await readManifest(projectCwd, fs))!;
+        const cardRemoval = await prepareRemoveComponents(context, ['card'], manifest, false);
+        await removeComponents(context, cardRemoval.toRemove, cardRemoval.orphanedFiles);
+        expect(await fs.pathExists(saved)).toBe(false);
+    });
+
+    it('keeps the previously installed shared file when an owner advances only its merge baseline', async () => {
+        const shared = { ...buttonFiles[0], path: 'lib/shared.ts', content: 'export const shared = "installed";\n' };
+        const sibling = { ...shared, path: 'components/ui/badge/companion.ts' };
+        const items = [makeComponentItem('card', [shared]), makeComponentItem('badge', [shared])];
+        const context = await ProjectContext.loadUninitialized(projectCwd, { fs });
+        setupMockRegistry(context, items);
+        const engine = new ComponentMutationEngine(context);
+        const execute = { skipDependencies: true };
+        await engine.execute(await engine.planInstall({ components: ['card', 'badge'] }), execute);
+        const installed = await context.resolveTargetPath(shared.path);
+        const relative = context.toRelativePosixPath(installed);
+        await fs.remove(installed);
+
+        const upstream = 'export const shared = "upstream";\n';
+        items[1] = makeComponentItem('badge', [{ ...shared, content: upstream }, sibling]);
+        await engine.execute(await engine.planUpdate({ components: ['badge'], conflictStrategy: 'ours' }), execute);
+
+        const manifest = (await readManifest(projectCwd, fs))!;
+        const badge = manifest.components.badge;
+        expect(badge.installedFiles?.[relative]).toBe('snapshot');
+        expect(await fs.readFile(path.join(projectCwd, badge.baselines![relative]), 'utf-8')).toBe(upstream);
+        expect(await fs.pathExists(installed)).toBe(false);
+        await removeComponents(context, ['card']);
+        const repair = await new DiagnosticEngine([integrityManifestFilesRule]).repair({ context, offline: true });
+        expect(repair.freshReport.hasErrors).toBe(false);
+        expect(await fs.readFile(installed, 'utf-8')).toBe(shared.content);
+    });
+
+    it('commits the migration of legacy recovery evidence with the rest of the installation', async () => {
+        const main = { ...buttonFiles[0], path: 'components/ui/card/main.ts', content: 'export const main = "installed";\n' };
+        const companion = { ...main, path: 'components/ui/card/companion.ts' };
+        const items = [makeComponentItem('card', [main])];
+        const context = await ProjectContext.loadUninitialized(projectCwd, { fs });
+        setupMockRegistry(context, items);
+        const engine = new ComponentMutationEngine(context);
+        const execute = { skipDependencies: true };
+        await engine.execute(await engine.planInstall({ components: ['card'] }), execute);
+        const installed = await context.resolveTargetPath(main.path);
+        const added = await context.resolveTargetPath(companion.path);
+        const manifestPath = getManifestPath(projectCwd);
+        const legacy = (await readManifest(projectCwd, fs))!;
+        delete legacy.components.card.installedFiles;
+        await fs.writeJson(manifestPath, legacy);
+
+        items[0] = makeComponentItem('card', [{ ...main, content: 'export const main = "upstream";\n' }, companion]);
+        const plan = await engine.planInstall({ components: ['card'] });
+        const writeJson = fs.writeJson.bind(fs);
+        const failingWrite = vi.spyOn(fs, 'writeJson').mockImplementation(async (file, content, options) => {
+            if (file === manifestPath) throw new Error('Test manifest write failure');
+            await writeJson(file, content, options);
+        });
+        await expect(engine.execute(plan, execute)).rejects.toThrow('Test manifest write failure');
+        expect(await readManifest(projectCwd, fs)).toEqual(legacy);
+        expect(await fs.pathExists(added)).toBe(false);
+
+        failingWrite.mockRestore();
+        await engine.execute(plan, execute);
+        await fs.remove(installed);
+        const repair = await new DiagnosticEngine([integrityManifestFilesRule]).repair({ context, offline: true });
+        expect(repair.freshReport.hasErrors).toBe(false);
+        expect(await fs.readFile(installed, 'utf-8')).toBe(main.content);
+    });
+
+    it('keeps an unresolved merge file and restores the manual resolution after update accepts it', async () => {
+        const original = { ...buttonFiles[0], path: 'components/ui/card/card.ts', content: 'export const label = "original";\n' };
+        const items = [makeComponentItem('card', [original])];
+        const context = await ProjectContext.loadUninitialized(projectCwd, { fs });
+        setupMockRegistry(context, items);
+        const engine = new ComponentMutationEngine(context);
+        const execute = { skipDependencies: true };
+        await engine.execute(await engine.planInstall({ components: ['card'] }), execute);
+        const target = await context.resolveTargetPath(original.path);
+        await fs.writeFile(target, 'export const label = "local";\n');
+        items[0] = makeComponentItem('card', [{ ...original, content: 'export const label = "upstream";\n' }]);
+        const update = { components: ['card'], conflictStrategy: 'markers' as const };
+        const conflict = await engine.execute(await engine.planUpdate(update), execute);
+        expect(conflict.conflicts).toHaveLength(1);
+        const before = await fs.readFile(target, 'utf-8');
+        const doctor = new DiagnosticEngine();
+        const diagnose = { context, ruleIds: ['integrity.hash-drift'], offline: true };
+        const unresolvedRepair = await doctor.repair(diagnose);
+        expect(unresolvedRepair.failed[0].message).toContain('pending merge conflict');
+        expect(await fs.readFile(target, 'utf-8')).toBe(before);
+
+        const resolved = 'export const label = "manual resolution";\n';
+        await fs.writeFile(target, resolved);
+        expect((await engine.execute(await engine.planUpdate(update), execute)).conflicts).toEqual([]);
+        await fs.writeFile(target, 'export const label = "later edit";\n');
+        const repaired = await doctor.repair(diagnose);
+        expect(repaired.freshReport.hasWarnings).toBe(false);
+        expect(await fs.readFile(target, 'utf-8')).toBe(resolved);
+    });
+
+    it.each(['source edit', 'owner removal', 'write failure'])('preserves other files and supports retry after %s', async scenario => {
+        const original = { ...buttonFiles[0], path: 'components/ui/card/card.ts', content: 'export const card = true;\n' };
+        const other = { ...original, path: 'components/ui/card/secondary.ts' };
+        const items = [makeComponentItem('card', [original, other])];
+        const context = await ProjectContext.loadUninitialized(projectCwd, { fs });
+        setupMockRegistry(context, items);
+        const engine = new ComponentMutationEngine(context);
+        await engine.execute(await engine.planInstall({ components: ['card'] }), { skipDependencies: true });
+        const first = await context.resolveTargetPath(original.path);
+        const second = await context.resolveTargetPath(other.path);
+        const drift = 'export const card = false;\n';
+        const userContent = 'export const card = "edited after planning";\n';
+        await fs.writeFile(first, drift);
+        await fs.writeFile(second, drift);
+        const raceRule: DiagnosticRule = {
+            id: 'integrity.test-race',
+            name: 'Simulate a project change during planning',
+            category: 'integrity',
+            check: async () => ({ ruleId: 'integrity.test-race', name: 'Test race', status: 'warn', fixId: 'race' }),
+            planFix: async () => {
+                if (scenario === 'source edit') await fs.writeFile(second, userContent);
+                if (scenario === 'owner removal') await removeComponents(context, ['card']);
+                return { status: 'skipped', reason: 'Project change completed' };
+            },
+        };
+        const originalWrite = fs.writeFile.bind(fs);
+        if (scenario === 'write failure') {
+            vi.spyOn(fs, 'writeFile').mockImplementation(async (file, content, encoding) => {
+                if (file === second && content === original.content) throw new Error('Test write failure');
+                await originalWrite(file, content, encoding);
+            });
+        }
+        const repair = await new DiagnosticEngine([integrityHashDriftRule, raceRule]).repair({ context });
+        expect(repair.failed.some(result => result.message?.includes(context.toRelativePosixPath(second)))).toBe(true);
+        if (scenario === 'owner removal') {
+            expect(await fs.pathExists(first)).toBe(false);
+            expect(await fs.pathExists(second)).toBe(false);
+            return;
+        }
+        expect(await fs.readFile(first, 'utf-8')).toBe(original.content);
+        expect(await fs.readFile(second, 'utf-8')).toBe(scenario === 'source edit' ? userContent : drift);
+        vi.restoreAllMocks();
+
+        const retry = await new DiagnosticEngine([integrityHashDriftRule, integrityManifestFilesRule]).repair({ context });
+        expect(retry.preview?.fileDiffs.map(file => file.filePath)).toEqual([context.toRelativePosixPath(second)]);
+        expect(retry.freshReport.hasWarnings).toBe(false);
+        expect(await fs.readFile(second, 'utf-8')).toBe(original.content);
     });
 
     it('keeps locally owned and shared files outside a partial add', async () => {

@@ -1,4 +1,5 @@
 import path from 'path';
+import { isDeepStrictEqual } from 'node:util';
 import { createTwoFilesPatch } from 'diff';
 import type {
     CheckResult,
@@ -20,6 +21,7 @@ import type {
 import { BUILTIN_RULES } from './rules/index.js';
 import { ProjectContext } from '../project-context.js';
 import { readManifest } from '../manifest.js';
+import { getInstalledFileOwnerState } from './installed-file-recovery.js';
 import { CONFIG_FILE_NAME, findConfigSnapshot, resolveConfig } from '../config.js';
 import { CliError } from '../error.js';
 import { assertSafePath } from '../security.js';
@@ -347,7 +349,8 @@ export class DiagnosticEngine {
 
                     const existing = writeActionMap.get(normalized);
                     if (existing) {
-                        if (existing.content !== action.content || Boolean(existing.createOnly) !== Boolean(action.createOnly)) {
+                        if (existing.content !== action.content || Boolean(existing.createOnly) !== Boolean(action.createOnly)
+                            || !isDeepStrictEqual(existing.installedRepair, action.installedRepair)) {
                             throw new CliError(`Conflicting write actions detected for path "${absPath}".`, {
                                 code: 'ACTION_CONFLICT',
                             });
@@ -426,9 +429,11 @@ export class DiagnosticEngine {
                     const relPath = path.relative(cwd, absPath).replace(/\\/g, '/');
                     const exists = await projectContext.fs.pathExists(absPath);
                     if (exists && action.createOnly) continue;
-                    const rawOldContent = exists ? await projectContext.fs.readFile(absPath, 'utf-8') : null;
-                    const oldContent = rawOldContent !== null ? normalizeNewlines(rawOldContent) : null;
-                    const newContent = normalizeNewlines(action.content);
+                    const rawOldContent = action.installedRepair
+                        ? action.installedRepair.previousContent ?? null
+                        : exists ? await projectContext.fs.readFile(absPath, 'utf-8') : null;
+                    const oldContent = rawOldContent !== null && !action.installedRepair ? normalizeNewlines(rawOldContent) : rawOldContent;
+                    const newContent = action.installedRepair ? action.content : normalizeNewlines(action.content);
                     const diff = createTwoFilesPatch(
                         relPath,
                         relPath,
@@ -585,7 +590,7 @@ export class DiagnosticEngine {
             // Phase 3: write-file (全局写文件)
             for (const { plan } of plannedItems) {
                 for (const action of plan.actions) {
-                    if (action.type === 'write-file' && !action.createOnly) {
+                    if (action.type === 'write-file' && !action.createOnly && !action.installedRepair) {
                         const filePath = path.resolve(cwd, action.filePath);
                         await transaction.writeFile(filePath, action.content);
                     }
@@ -612,32 +617,32 @@ export class DiagnosticEngine {
             projectContext.bindConfig(await resolveConfig(preview.configChanges.after));
         }
 
-        // 清单已跟踪这些文件。逐文件发布后保留结果，后续运行可以继续恢复缺件。
-        const createOutcomes = new Map<string, boolean | Error>();
+        // 各安装文件独立提交。重新执行时只需处理尚有缺件或漂移的路径。
+        const fileOutcomes = new Map<string, boolean | Error>();
         for (const { check, plan } of plannedItems) {
             const details = { ruleId: check.ruleId, checkName: check.name, fixId: check.fixId ?? 'auto-fix' };
             const published: string[] = [];
             let failedToPublish = false;
             let ordinaryRepair = false;
             for (const action of plan.actions) {
-                if (action.type !== 'write-file' || !action.createOnly) {
+                if (action.type !== 'write-file' || (!action.createOnly && !action.installedRepair)) {
                     ordinaryRepair = true;
                     continue;
                 }
                 const filePath = path.resolve(cwd, action.filePath);
                 const relativePath = projectContext.toRelativePosixPath(filePath);
                 const key = normalizePathKey(filePath, cwd);
-                let outcome = createOutcomes.get(key);
+                let outcome = fileOutcomes.get(key);
                 if (outcome === undefined) {
                     try {
-                        if (!fs.createFileIfMissing) throw new Error('This file system adapter does not support exclusive file creation.');
-                        await assertSafePath(filePath, cwd, fs);
-                        await fs.ensureDir(path.dirname(filePath));
-                        outcome = await fs.createFileIfMissing(filePath, action.content);
+                        outcome = action.installedRepair
+                            ? await this.restoreInstalledFile(projectContext, filePath, action)
+                            : await publishMissingFile(fs, cwd, filePath, action.content);
                     } catch (error) {
+                        if (error instanceof CliError && error.code === 'WRITE_FAILED') throw error;
                         outcome = error instanceof Error ? error : new Error(String(error));
                     }
-                    createOutcomes.set(key, outcome);
+                    fileOutcomes.set(key, outcome);
                 }
                 if (outcome instanceof Error) {
                     failedToPublish = true;
@@ -650,7 +655,7 @@ export class DiagnosticEngine {
                 const message = failedToPublish ? `Completed repairs. Restored files: ${published.join(', ') || 'none'}.` : plan.description;
                 appliedReports.push({ ...details, status: 'applied', message });
             } else if (!failedToPublish) {
-                skippedReports.push({ ...details, status: 'skipped', message: 'The files to restore are already present.' });
+                skippedReports.push({ ...details, status: 'skipped', message: 'The files already contain the restored contents or were created after planning.' });
             }
         }
 
@@ -665,4 +670,51 @@ export class DiagnosticEngine {
             freshReport,
         };
     }
+
+    private async restoreInstalledFile(
+        context: ProjectContext,
+        filePath: string,
+        action: Extract<RepairAction, { type: 'write-file' }>,
+    ): Promise<boolean> {
+        const { fs, cwd } = context;
+        const { previousContent, owners } = action.installedRepair!;
+        const transaction = context.createTransaction();
+        try {
+            await transaction.lockProjectWrites();
+            const manifest = await readManifest(cwd, fs);
+            if (!isDeepStrictEqual(getInstalledFileOwnerState(manifest, cwd, filePath), owners)) {
+                throw new Error('The installed file record changed during repair planning. Run doctor again.');
+            }
+            await assertSafePath(filePath, cwd, fs);
+            const current = await fs.pathExists(filePath) ? await fs.readFile(filePath, 'utf-8') : undefined;
+            if (current === action.content || (action.createOnly && current !== undefined)) {
+                await transaction.commit();
+                return false;
+            }
+            if (current !== previousContent) {
+                throw new Error('The file changed during repair planning. Run doctor again.');
+            }
+            let published = true;
+            if (action.createOnly) {
+                published = await publishMissingFile(fs, cwd, filePath, action.content);
+            } else {
+                await transaction.writeFile(filePath, action.content);
+            }
+            await transaction.commit();
+            return published;
+        } catch (error) {
+            const rollbackFailures = await transaction.rollback();
+            if (rollbackFailures.length) {
+                throw new CliError(`Rollback failed for: ${rollbackFailures.join(', ')}`, { code: 'WRITE_FAILED', cause: error });
+            }
+            throw error;
+        }
+    }
+}
+
+async function publishMissingFile(fs: DiagnosticContext['fs'], cwd: string, filePath: string, content: string): Promise<boolean> {
+    if (!fs.createFileIfMissing) throw new Error('This file system adapter does not support exclusive file creation.');
+    await assertSafePath(filePath, cwd, fs);
+    await fs.ensureDir(path.dirname(filePath));
+    return await fs.createFileIfMissing(filePath, content);
 }

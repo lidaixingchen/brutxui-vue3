@@ -5,11 +5,13 @@ import { DiskFileSystemAdapter, type FileSystemAdapter } from './fs/index.js';
 import { MANIFEST_VERSION } from './types.js';
 import type { BaselineRegistrySelection, BrutxManifest, InstalledComponentManifest, NpmDependencyTarget, RegistryItem } from './types.js';
 import { FileTransaction } from './file-transaction.js';
+import { resolveInstalledFile } from './component-files.js';
 
 const defaultDiskFs = new DiskFileSystemAdapter();
 
 export const MANIFEST_RELATIVE_PATH = '.brutx/manifest.json';
 export const BASELINES_DIR_RELATIVE_PATH = '.brutx/baselines';
+const INSTALLED_FILES_DIR_RELATIVE_PATH = '.brutx/installed';
 export const GITATTRIBUTES_RELATIVE_PATH = '.brutx/.gitattributes';
 
 const COMPONENT_CATEGORIES: Array<NonNullable<RegistryItem['category']>> = [
@@ -39,6 +41,7 @@ export interface InstalledManifestEntryInput {
     pendingNpmDependencies?: string[];
     baselineSources?: Record<string, BaselineRegistrySelection>;
     baselineProjections?: InstalledComponentManifest['baselineProjections'];
+    refreshedBaselinePaths?: ReadonlySet<string>;
 }
 
 type InstalledRegistrySelection = Pick<InstalledManifestEntryInput, 'item' | 'registrySource' | 'registryBaseSource' | 'version'>;
@@ -95,6 +98,7 @@ interface ManifestWriteOptions {
     baselineRecoveries?: readonly BaselineRecovery[];
     npmInstallStates?: ReadonlyMap<string, PendingNpmInstallState>;
     npmDependencyTargets?: ReadonlyMap<string, NpmDependencyTarget[]>;
+    installedFileContents?: ReadonlyMap<string, string>;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -165,6 +169,13 @@ function validateManifestEntry(value: unknown, componentName: string): Installed
         throw new Error(`Invalid manifest entry for "${componentName}": "installedContentHash" must be a non-empty string when provided.`);
     }
 
+    const installedFiles = value.installedFiles;
+    if (installedFiles !== undefined && (!isRecord(installedFiles) || Object.values(installedFiles).some(source =>
+        source !== 'baseline' && source !== 'snapshot',
+    ))) {
+        throw new Error(`Invalid manifest entry for "${componentName}": "installedFiles" must record an installed content source for each path.`);
+    }
+
     const version = value.version;
     if (version !== undefined && (typeof version !== 'string' || version.length === 0)) {
         throw new Error(`Invalid manifest entry for "${componentName}": "version" must be a non-empty string when provided.`);
@@ -224,6 +235,7 @@ function validateManifestEntry(value: unknown, componentName: string): Installed
         registryBaseSource,
         integrity,
         installedContentHash,
+        ...(installedFiles ? { installedFiles: installedFiles as InstalledComponentManifest['installedFiles'] } : {}),
         version,
         installedAt,
         files: value.files,
@@ -309,7 +321,11 @@ export async function computeInstalledContentHash(files: string[], fsAdapter: Fi
             throw new Error(`Failed to read file for integrity check: ${filePath} (${detail})`, { cause: error });
         }
     }));
-    const allContent = contents.map((content: string) => `${content.length}:${content}`).join('');
+    return hashInstalledContents(contents);
+}
+
+export function hashInstalledContents(contents: readonly string[]): string {
+    const allContent = contents.map(content => `${content.length}:${content}`).join('');
     return 'sha256-' + crypto.createHash('sha256').update(allContent).digest('hex');
 }
 
@@ -381,6 +397,7 @@ async function applyInstalledComponents(
     transaction: FileTransaction,
 ): Promise<void> {
     const manifest = await readManifest(cwd, fsAdapter) ?? createEmptyManifest();
+    const previousSnapshots = collectInstalledSnapshots(manifest);
     for (const recovery of options.baselineRecoveries ?? []) {
         if (recovery.identity) assertInstalledComponentIdentity(manifest, recovery.componentName, recovery.identity);
         const entry = manifest.components[recovery.componentName];
@@ -413,13 +430,21 @@ async function applyInstalledComponents(
     }
     const installedAt = new Date(installationTime).toISOString();
     for (const entry of entries) {
+        const files = entry.files.map(file => toPortableRelativePath(cwd, file));
+        const installedFiles = manifest.components[entry.item.name]?.installedFiles;
+        const retained = files.filter(file =>
+            installedFiles?.[file] !== undefined
+            && !options.installedFileContents?.has(file)
+            && (installedFiles[file] !== 'baseline' || !entry.refreshedBaselinePaths?.has(file)),
+        );
         manifest.components[entry.item.name] = {
             name: entry.item.name,
             ...registryManifestFields(entry),
             integrity: entry.item.integrity,
             installedContentHash: entry.installedContentHash,
             installedAt,
-            files: entry.files.map(file => toPortableRelativePath(cwd, file)),
+            files,
+            ...(retained.length ? { installedFiles: Object.fromEntries(retained.map(file => [file, installedFiles![file]])) } : {}),
             baselines: entry.baselines,
             pendingFiles: entry.pendingFiles,
             mergeConflicts: entry.mergeConflicts,
@@ -428,6 +453,11 @@ async function applyInstalledComponents(
             baselineSources: entry.baselineSources,
             baselineProjections: entry.baselineProjections,
         };
+    }
+
+    if (entries.length > 0) {
+        await recordInstalledFiles(cwd, manifest, options.installedFileContents ?? new Map(), fsAdapter, transaction);
+        await pruneInstalledSnapshots(cwd, previousSnapshots, manifest, transaction);
     }
 
     let dependenciesChanged = false;
@@ -451,6 +481,65 @@ async function applyInstalledComponents(
     }
 }
 
+export function getInstalledSnapshotPath(cwd: string, relativePath: string): string {
+    const installedDir = path.join(cwd, INSTALLED_FILES_DIR_RELATIVE_PATH);
+    const target = path.resolve(installedDir, relativePath);
+    const relative = path.relative(installedDir, target);
+    if (!relative || relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+        throw new Error(`Invalid installed snapshot path: ${relativePath}`);
+    }
+    return target;
+}
+
+function collectInstalledSnapshots(manifest: BrutxManifest): Set<string> {
+    return new Set(Object.values(manifest.components).flatMap(entry =>
+        Object.entries(entry.installedFiles ?? {}).filter(([, source]) => source === 'snapshot').map(([file]) => file),
+    ));
+}
+
+async function pruneInstalledSnapshots(
+    cwd: string,
+    previous: ReadonlySet<string>,
+    manifest: BrutxManifest,
+    transaction: FileTransaction,
+): Promise<void> {
+    const current = collectInstalledSnapshots(manifest);
+    for (const file of previous) {
+        if (!current.has(file)) await transaction.remove(getInstalledSnapshotPath(cwd, file));
+    }
+}
+
+async function recordInstalledFiles(
+    cwd: string,
+    manifest: BrutxManifest,
+    contents: ReadonlyMap<string, string>,
+    fs: FileSystemAdapter,
+    transaction: FileTransaction,
+): Promise<void> {
+    if (!contents.size) return;
+    const snapshots = new Set<string>();
+    for (const entry of Object.values(manifest.components)) {
+        for (const file of entry.files) {
+            const relativePath = toPortableRelativePath(cwd, resolveInstalledFile({ cwd }, file));
+            const content = contents.get(relativePath);
+            if (content === undefined) continue;
+            const baselinePath = entry.baselines?.[relativePath];
+            const baseline = baselinePath && resolveInstalledFile({ cwd }, baselinePath);
+            const matchesBaseline = baseline && await fs.pathExists(baseline) && await fs.readFile(baseline, 'utf-8') === content;
+            entry.installedFiles ??= Object.create(null);
+            entry.installedFiles![relativePath] = matchesBaseline ? 'baseline' : 'snapshot';
+            if (!matchesBaseline) snapshots.add(relativePath);
+        }
+    }
+    for (const relativePath of snapshots) {
+        const absolutePath = getInstalledSnapshotPath(cwd, relativePath);
+        const content = contents.get(relativePath)!;
+        if (!await fs.pathExists(absolutePath) || await fs.readFile(absolutePath, 'utf-8') !== content) {
+            await transaction.writeFile(absolutePath, content);
+        }
+    }
+}
+
 export function getBaselinesDir(cwd: string): string {
     return path.join(cwd, BASELINES_DIR_RELATIVE_PATH);
 }
@@ -468,30 +557,16 @@ export async function ensureGitattributes(
     transaction?: FileTransaction,
 ): Promise<void> {
     const gitattributesPath = getGitattributesPath(cwd);
-    const rule = 'baselines/** -text\n';
-
+    const current = await fsAdapter.pathExists(gitattributesPath) ? await fsAdapter.readFile(gitattributesPath, 'utf-8') : '';
+    const rules = ['baselines/** -text', 'installed/** -text'];
+    const missing = rules.filter(rule => !current.split(/\r?\n/).includes(rule));
+    if (!missing.length) return;
+    const next = current + (current && !current.endsWith('\n') ? '\n' : '') + missing.join('\n') + '\n';
     if (transaction) {
-        const exists = await fsAdapter.pathExists(gitattributesPath);
-        if (!exists) {
-            await transaction.writeFile(gitattributesPath, rule);
-        } else {
-            const current = await fsAdapter.readFile(gitattributesPath, 'utf-8');
-            if (!current.includes('baselines/** -text')) {
-                await transaction.writeFile(gitattributesPath, current.endsWith('\n') ? current + rule : current + '\n' + rule);
-            }
-        }
-        return;
-    }
-
-    const exists = await fsAdapter.pathExists(gitattributesPath);
-    if (!exists) {
-        await fsAdapter.ensureDir(path.dirname(gitattributesPath));
-        await fsAdapter.writeFile(gitattributesPath, rule);
+        await transaction.writeFile(gitattributesPath, next);
     } else {
-        const current = await fsAdapter.readFile(gitattributesPath, 'utf-8');
-        if (!current.includes('baselines/** -text')) {
-            await fsAdapter.writeFile(gitattributesPath, current.endsWith('\n') ? current + rule : current + '\n' + rule);
-        }
+        await fsAdapter.ensureDir(path.dirname(gitattributesPath));
+        await fsAdapter.writeFile(gitattributesPath, next);
     }
 }
 
@@ -509,6 +584,7 @@ export async function removeInstalledComponents(
         const manifest = await readManifest(cwd, fsAdapter);
         if (!manifest) return;
 
+        const previousSnapshots = collectInstalledSnapshots(manifest);
         let changed = false;
         for (const componentName of componentNames) {
             if (manifest.components[componentName]) {
@@ -517,6 +593,7 @@ export async function removeInstalledComponents(
             }
         }
         if (changed) {
+            await pruneInstalledSnapshots(cwd, previousSnapshots, manifest, transaction);
             await writeManifest(cwd, manifest, transaction);
         }
     });

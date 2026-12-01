@@ -199,6 +199,7 @@ export class BaselineProvider {
         const result = { componentName, version: entry.version, registrySource, files, projectPaths };
 
         const missingPaths = new Set<string>();
+        const fileErrors = new Map<string, string>();
         const remember = (relativePath: string, content: string) => {
             files.set(relativePath, content);
             const basename = path.posix.basename(relativePath);
@@ -206,9 +207,15 @@ export class BaselineProvider {
         };
         for (const relativePath of projectPaths) {
             if (options.repairPaths && !options.repairPaths.has(relativePath)) continue;
-            const content = await read(relativePath);
-            if (content === undefined) missingPaths.add(relativePath);
-            else remember(relativePath, content);
+            try {
+                const content = await read(relativePath);
+                if (content === undefined) missingPaths.add(relativePath);
+                else remember(relativePath, content);
+            } catch (error) {
+                if (!options.repairPaths) throw error;
+                fileErrors.set(relativePath, error instanceof Error ? error.message : String(error));
+                missingPaths.add(relativePath);
+            }
         }
 
         if (missingPaths.size === 0) return { ...result, status: 'ready' };
@@ -232,7 +239,6 @@ export class BaselineProvider {
         let message: string | undefined;
         let rawItem: RegistryItem | undefined;
         const recovered: Array<{ relativePath: string; content: string }> = [];
-        const fileErrors = new Map<string, string>();
         const client = options.offline === undefined ? context.registry : context.getRegistryClient({ offline: options.offline });
         for (const { selection, paths } of recoveryGroups.values()) {
             const fetchTargets = [componentName];
@@ -277,6 +283,7 @@ export class BaselineProvider {
                             }
                             remember(relativePath, content);
                             missingPaths.delete(relativePath);
+                            fileErrors.delete(relativePath);
                             recovered.push({ relativePath, content });
                         } catch (error) {
                             fileErrors.set(relativePath, error instanceof Error ? error.message : String(error));

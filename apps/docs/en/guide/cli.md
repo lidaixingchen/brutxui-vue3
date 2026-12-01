@@ -397,12 +397,14 @@ Pass these IDs to `--fix-only <fixId>`:
 | `create-components-dir` | Components directory does not exist | Creates components target directory |
 | `create-utils-file` | `src/lib/utils.ts` missing | Generates utility file with `cn()` |
 | `add-cn-function` | Missing `cn()` export in utils file | Appends `cn()` export to utils file |
-| `restore-integrity` | Installed files are missing or have drifted from their baseline | The missing-file rule restores individual files. The drift rule restores the component. |
+| `restore-integrity` | Installed files are missing or differ from the installed snapshot | Restores the last installed contents one file at a time. |
 | `remove-orphans` | Baseline records identify formerly managed files with no remaining owner or source imports | Removes confirmed orphan files and preserves project-owned files |
 
 `integrity.registry-deps` checks registry dependencies against the installation manifest. Bare names and `@latest` check whether the component is installed. An explicit version also checks the recorded version.
 
-To restore missing files and keep your edits to existing files, run `brutx-vue doctor --rule integrity.manifest-files --fix`. The CLI checks the local baseline first, then uses the installation record to recover the original paths and imports. If an older manifest lacks that information, the diagnostic identifies the file that needs manual recovery. After a partial repair, rerun the command to restore the remaining files.
+Run `brutx-vue doctor --rule integrity.manifest-files --fix` to restore missing files. Preview repairs to existing files with `brutx-vue doctor --rule integrity.hash-drift --fix --dry-run` and remove `--dry-run` to apply them.
+
+The CLI restores each file to its original installed path with the contents last accepted at installation or update. This includes local customizations accepted by an update and the original imports and asset paths. The install record reuses the local merge baseline when the contents are identical. If an older manifest cannot establish the installed contents, the diagnostic lists the paths that require manual recovery. Rerun the command after a partial repair to handle the remaining files.
 
 #### Dry-Run Repair Plan Preview (`--fix --dry-run`)
 

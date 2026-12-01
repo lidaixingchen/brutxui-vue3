@@ -23,6 +23,7 @@ import { normalizeEol } from '../merge/whitespace-normalizer.js';
 import { MergeExecutor } from '../merge/merge-executor.js';
 import { BaselineProvider } from '../merge/baseline-provider.js';
 import { assertMergeFilesUnchanged, recordMergeFileObservations } from '../merge/file-observations.js';
+import { InstalledFileRecovery } from '../diagnostics/installed-file-recovery.js';
 import { withRegistryPlanningCache } from '../storage/cache-storage.js';
 import {
     changedDependencyStates,
@@ -849,6 +850,45 @@ export class ComponentMutationEngine {
             );
             const npmInstallStates = pendingDependencyStates(dependencyPlan);
             const mutations = await resolveMutations(previousManifest);
+            const acceptedInstalledPaths = new Set<string>();
+            const pathsToPreserve = new Set<string>();
+            const acceptsLocalContent = plan.installMode !== 'copy' && plan.installMode !== 'overwrite';
+            for (const [name, { shouldApply, projectedFiles, ownership }] of mutations) {
+                if (!shouldApply) continue;
+                const previous = previousManifest?.components[name];
+                for (const { absolutePath, relativePath, content } of projectedFiles) {
+                    if (!ownership.acceptedPaths.has(relativePath)) continue;
+                    const write = writesByPath.get(absolutePath);
+                    const observed = plan.observedFiles?.get(absolutePath);
+                    const acceptsContent = write ? !write.pendingConflict
+                        : observed !== undefined && (acceptsLocalContent || normalizeEol(observed) === normalizeEol(content));
+                    if (acceptsContent) acceptedInstalledPaths.add(relativePath);
+                }
+                if (!previous) continue;
+                for (const file of ownership.ownedPaths) {
+                    const source = previous.installedFiles?.[file];
+                    const refreshesBaseline = ownership.acceptedPaths.has(file);
+                    const migratesLegacy = source === undefined && previous.installedContentHash !== undefined;
+                    if ((refreshesBaseline && source === 'baseline')
+                        || (migratesLegacy && (refreshesBaseline || ownership.retainedPaths.has(file)))) {
+                        pathsToPreserve.add(file);
+                    }
+                }
+            }
+            // 合并基线可以先于实际落盘文件推进，迁移证据需读取本次事务开始前的内容。
+            const installedFileContents = new Map<string, string>();
+            if (pathsToPreserve.size) {
+                const recovery = new InstalledFileRecovery({
+                    projectContext: this.context, cwd: this.context.cwd, fs: this.context.fs,
+                    manifest: previousManifest, offline: true,
+                });
+                for (const file of pathsToPreserve) {
+                    if (acceptedInstalledPaths.has(file)) continue;
+                    const { content } = await recovery.readRecordedContents(file);
+                    if (content !== undefined) installedFileContents.set(file, content);
+                }
+            }
+
             const updatedNames = new Set(plan.items.filter(item => !plan.registrySelectionOnly?.has(item.name)).map(item => item.name));
             const retainedPaths = collectInstalledFilePaths(this.context, previousManifest, updatedNames);
             if (deletedFiles > 0) {
@@ -988,6 +1028,7 @@ export class ComponentMutationEngine {
                         ...selection,
                         files: installedPaths,
                         baselines: componentBaselines,
+                        refreshedBaselinePaths: acceptedPaths,
                         ...(pending.length ? { pendingFiles: pending } : {}),
                         ...(mergeConflicts ? { mergeConflicts } : {}),
                         ...(Object.keys(baselineSources).length ? { baselineSources } : {}),
@@ -1026,8 +1067,16 @@ export class ComponentMutationEngine {
                     if (allInstalledFilesExist) entry.installedContentHash = await computeInstalledContentHash(entry.files, this.context.fs);
                 }));
 
+                for (const relativePath of acceptedInstalledPaths) {
+                    const file = resolveInstalledFile(this.context, relativePath);
+                    if (await this.context.fs.pathExists(file)) {
+                        installedFileContents.set(relativePath, await this.context.fs.readFile(file, 'utf-8'));
+                    }
+                }
+
                 await updateInstalledComponents(this.context.cwd, manifestEntries, {
                     transaction,
+                    installedFileContents,
                     registrySelections,
                     baselineRecoveries,
                     npmInstallStates: changedNpmStates,
