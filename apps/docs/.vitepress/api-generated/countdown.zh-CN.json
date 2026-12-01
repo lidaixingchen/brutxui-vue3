@@ -59,7 +59,7 @@
             "literals": [],
             "references": []
           },
-          "description": "剩余时间格式，支持 DD、D、HH、H、mm、m、ss、s、SSS、SS、S 和方括号转义文本。包含 S 时使用毫秒级刷新。",
+          "description": "剩余时间格式，支持 DD、D、HH、H、mm、m、ss、s、SSS、SS、S 和方括号转义文本。显示整秒时向上取整，S、SS、SSS 标记启用毫秒级刷新。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/countdown/types.ts",
@@ -327,7 +327,7 @@
             "literals": [],
             "references": []
           },
-          "description": "计时刷新或目标时间重新计算时发出剩余毫秒数，最小为零。",
+          "description": "计时刷新或目标时间重新计算时发出实际剩余毫秒数，最小为零。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/countdown/Countdown.vue"
@@ -365,7 +365,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/countdown/Countdown.vue",
-            "line": 26
+            "line": 28
           },
           "origin": "declared",
           "nullable": false
@@ -383,7 +383,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/countdown/Countdown.vue",
-            "line": 27
+            "line": 29
           },
           "origin": "declared",
           "nullable": false
@@ -401,7 +401,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/countdown/Countdown.vue",
-            "line": 28
+            "line": 30
           },
           "origin": "declared",
           "nullable": false
@@ -419,7 +419,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/countdown/Countdown.vue",
-            "line": 29
+            "line": 31
           },
           "origin": "declared",
           "nullable": false

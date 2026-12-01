@@ -59,7 +59,7 @@
             "literals": [],
             "references": []
           },
-          "description": "The remaining-time format, supporting DD, D, HH, H, mm, m, ss, s, SSS, SS, S, and literal text in square brackets. Formats containing S use millisecond-level updates.",
+          "description": "The remaining-time format, supporting DD, D, HH, H, mm, m, ss, s, SSS, SS, S, and literal text in square brackets. Whole-second displays round up. The S, SS, and SSS tokens enable millisecond refreshes.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/countdown/types.ts",
@@ -327,7 +327,7 @@
             "literals": [],
             "references": []
           },
-          "description": "Emits the remaining milliseconds, clamped at zero, when the timer updates or the target is recalculated.",
+          "description": "Emits the actual remaining milliseconds, clamped at zero, when the timer updates or the target is recalculated.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/countdown/Countdown.vue"
@@ -365,7 +365,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/countdown/Countdown.vue",
-            "line": 26
+            "line": 28
           },
           "origin": "declared",
           "nullable": false
@@ -383,7 +383,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/countdown/Countdown.vue",
-            "line": 27
+            "line": 29
           },
           "origin": "declared",
           "nullable": false
@@ -401,7 +401,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/countdown/Countdown.vue",
-            "line": 28
+            "line": 30
           },
           "origin": "declared",
           "nullable": false
@@ -419,7 +419,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/countdown/Countdown.vue",
-            "line": 29
+            "line": 31
           },
           "origin": "declared",
           "nullable": false

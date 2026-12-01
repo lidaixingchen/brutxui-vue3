@@ -17,13 +17,16 @@ describe('Countdown SSR hydration', () => {
         vi.restoreAllMocks()
     })
 
-    it('hydrates across a one millisecond clock difference and starts after mount', async () => {
+    it.each([
+        ['HH:mm:ss', '24:30:00'],
+        ['HH:mm:ss.SSS', '24:29:59.999'],
+    ])('hydrates %s across a one millisecond clock difference and starts after mount', async (format, expected) => {
         const now = vi.spyOn(Date, 'now').mockReturnValue(SERVER_NOW)
         const Root = defineComponent({
             setup() {
                 return () => h(Countdown, {
                     value: TARGET_TIMESTAMP,
-                    format: 'HH:mm:ss.SSS',
+                    format,
                 }, {
                     default: ({ formatted, isReady }: { formatted: string; isReady: boolean }) =>
                         h('span', { class: 'countdown-value', 'data-ready': String(isReady) }, formatted),
@@ -47,7 +50,7 @@ describe('Countdown SSR hydration', () => {
         expect(consoleError).not.toHaveBeenCalled()
         expect(consoleWarn).not.toHaveBeenCalled()
         expect(host.querySelector('.countdown-value')?.getAttribute('data-ready')).toBe('true')
-        expect(host.querySelector('.countdown-value')?.textContent).toBe('24:29:59.999')
+        expect(host.querySelector('.countdown-value')?.textContent).toBe(expected)
         app.unmount()
     })
 })

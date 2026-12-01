@@ -4,6 +4,13 @@ import { defineComponent, h } from 'vue'
 import Countdown from './Countdown.vue'
 import { provideLocale } from '@/composables/useLocale'
 import { en } from '@/locales/en'
+import { formatCountdown } from './countdown-format'
+
+const NOW = 1700000000000
+const SECOND_MS = 1000
+const MINUTE_MS = 60 * SECOND_MS
+const HOUR_MS = 60 * MINUTE_MS
+const DAY_MS = 24 * HOUR_MS
 
 describe('Countdown', () => {
     beforeEach(() => {
@@ -83,6 +90,91 @@ describe('Countdown', () => {
         vi.advanceTimersByTime(2000)
         await wrapper.vm.$nextTick()
         expect(wrapper.text()).toContain('00:00:02')
+    })
+
+    it('shows the final second up to the deadline when a timer runs late', async () => {
+        const now = vi.spyOn(Date, 'now').mockReturnValue(NOW)
+        const deadline = NOW + 2 * SECOND_MS
+        const wrapper = mount(Countdown, { props: { value: deadline } })
+        await wrapper.vm.$nextTick()
+        expect(wrapper.text()).toContain('00:00:02')
+
+        now.mockReturnValue(NOW + SECOND_MS + 1)
+        await vi.advanceTimersByTimeAsync(SECOND_MS)
+        expect(wrapper.text()).toContain('00:00:01')
+        expect(wrapper.emitted('change')).toEqual([[SECOND_MS - 1]])
+
+        now.mockReturnValue(deadline - 1)
+        await vi.advanceTimersByTimeAsync(SECOND_MS - 2)
+        expect(wrapper.text()).toContain('00:00:01')
+        expect(wrapper.emitted('finish')).toBeUndefined()
+
+        now.mockReturnValue(deadline)
+        await vi.advanceTimersByTimeAsync(1)
+        expect(wrapper.text()).toContain('00:00:00')
+        expect(wrapper.emitted('change')).toEqual([[SECOND_MS - 1], [0]])
+        expect(wrapper.emitted('finish')).toHaveLength(1)
+        await vi.advanceTimersByTimeAsync(SECOND_MS)
+        expect(wrapper.emitted('finish')).toHaveLength(1)
+        wrapper.unmount()
+    })
+
+    it.each([
+        [SECOND_MS, 's [SSS]', '1 SSS'],
+        [MINUTE_MS, 'mm:ss', '01:00'],
+        [HOUR_MS, 'HH:mm:ss', '01:00:00'],
+        [DAY_MS, 'DD HH:mm:ss', '01 00:00:00'],
+        [SECOND_MS, 'ss.S', '00.9'],
+        [SECOND_MS, 'ss.SS', '00.99'],
+        [SECOND_MS, 'ss.SSS', '00.999'],
+        [SECOND_MS, 'SSS [ss]', '999 ss'],
+        [SECOND_MS, 'mm [ss]', '00 ss'],
+    ])('formats %i minus 1 ms with %s as %s', async (boundary, format, expected) => {
+        vi.setSystemTime(NOW)
+        const wrapper = mount(Countdown, { props: { value: NOW + boundary - 1, format } })
+        await wrapper.vm.$nextTick()
+        expect(wrapper.text()).toBe(expected)
+        wrapper.unmount()
+    })
+
+    it('updates slot display and timing when the target and format change', async () => {
+        vi.setSystemTime(NOW)
+        const onChange = vi.fn()
+        const onFinish = vi.fn()
+        const wrapper = mount(Countdown, {
+            props: { value: NOW + 2 * SECOND_MS, onChange, onFinish },
+            slots: {
+                default: ({ remaining, formatted }: { remaining: number; formatted: string }) =>
+                    h('span', { 'data-remaining': remaining }, formatted),
+            },
+        })
+        const remaining = SECOND_MS - 1
+        await wrapper.setProps({ value: NOW + remaining, format: 'ss [SSS]' })
+        expect(wrapper.text()).toBe('01 SSS')
+        expect(wrapper.get('[data-remaining]').attributes('data-remaining')).toBe(String(remaining))
+
+        const elapsed = 100
+        onChange.mockClear()
+        await vi.advanceTimersByTimeAsync(elapsed)
+        expect(onChange).not.toHaveBeenCalled()
+        await wrapper.setProps({ format: 'ss.SSS' })
+        expect(wrapper.text()).toBe('00.899')
+        const millisecondRefresh = 33
+        await vi.advanceTimersByTimeAsync(millisecondRefresh)
+        const current = remaining - elapsed - millisecondRefresh
+        expect(wrapper.get('[data-remaining]').attributes('data-remaining')).toBe(String(current))
+        await wrapper.setProps({ format: 'ss' })
+        expect(wrapper.text()).toBe('01')
+
+        wrapper.unmount()
+        onChange.mockClear()
+        await vi.advanceTimersByTimeAsync(SECOND_MS)
+        expect(onChange).not.toHaveBeenCalled()
+        expect(onFinish).not.toHaveBeenCalled()
+    })
+
+    it('formats only complete seconds through the standalone formatter', () => {
+        expect(formatCountdown(SECOND_MS - 1)).toBe('00:00:00')
     })
 
     it('recovers immediately without drift after sleep or background wake-up', async () => {

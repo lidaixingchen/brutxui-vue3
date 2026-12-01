@@ -60,7 +60,9 @@ During SSR and hydration, the component displays `placeholder` (default `-`) fir
 
 ### Millisecond Refresh and Escaping
 
-Including `SSS` in the `format` string automatically enables high-frequency (~30fps) refreshes. Literal letters matching format tokens (like `D`, `H`, `m`, `s`) can be escaped inside brackets `[...]`:
+When `format` includes a seconds token (`s` or `ss`) and displays whole seconds, the remaining time rounds up to the next second. With 1 millisecond left, the default format shows `00:00:01` and reaches `00:00:00` at the deadline. The default slot's `remaining` value and the `change` event still report the actual remaining milliseconds.
+
+The millisecond tokens `S`, `SS`, and `SSS` enable refreshes at about 30 frames per second. Square brackets `[...]` mark literal text. For example, `ss [SSS]` displays whole seconds.
 
 ```vue
 <script setup>
@@ -86,7 +88,7 @@ onMounted(() => {
 
 ### Finish and Change Events
 
-Listen to the `@finish` event when countdown hits zero, and monitor `@change` for remaining milliseconds:
+Listen for `@finish` when the deadline is reached and use `@change` to get the remaining milliseconds on each update.
 
 ```vue
 <script setup>

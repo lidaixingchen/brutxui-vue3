@@ -6,7 +6,9 @@ import { useLocale } from '@/composables/useLocale'
 import Statistic from '../statistic/Statistic.vue'
 import type { CountdownProps, CountdownEmits } from './types'
 import { countdownVariants } from './countdown-variants'
-import { parseCountdownTarget, formatCountdown } from './countdown-format'
+import { parseCountdownTarget, formatCountdown, getCountdownFormatPrecision, MILLISECONDS_PER_SECOND } from './countdown-format'
+
+const MILLISECOND_REFRESH_INTERVAL = 33
 
 const props = withDefaults(defineProps<CountdownProps>(), {
     value: undefined,
@@ -35,6 +37,7 @@ const isMounted = ref(false)
 let timerId: ReturnType<typeof setTimeout> | null = null
 
 const targetTimestamp = computed(() => parseCountdownTarget(props.value))
+const formatPrecision = computed(() => getCountdownFormatPrecision(props.format))
 
 function clearTimer(): void {
     if (timerId !== null) {
@@ -50,6 +53,13 @@ function calculateRemaining(): number {
 
 const remaining = ref(0)
 const isFinished = ref(false)
+
+function scheduleTick(rem: number): void {
+    const delay = formatPrecision.value === 'millisecond'
+        ? Math.min(rem, MILLISECOND_REFRESH_INTERVAL)
+        : (rem % MILLISECONDS_PER_SECOND) || MILLISECONDS_PER_SECOND
+    timerId = setTimeout(tick, delay)
+}
 
 function tick(): void {
     if (targetTimestamp.value === null) {
@@ -71,12 +81,7 @@ function tick(): void {
         return
     }
 
-    const hasMs = /S/.test(props.format)
-    const delay = hasMs
-        ? Math.min(rem, 33)
-        : Math.min(rem, (rem % 1000) || 1000)
-
-    timerId = setTimeout(tick, delay)
+    scheduleTick(rem)
 }
 
 function restartCountdown(): void {
@@ -102,11 +107,7 @@ function restartCountdown(): void {
 
     isFinished.value = false
     if (isMounted.value) {
-        const hasMs = /S/.test(props.format)
-        const delay = hasMs
-            ? Math.min(rem, 33)
-            : Math.min(rem, (rem % 1000) || 1000)
-        timerId = setTimeout(tick, delay)
+        scheduleTick(rem)
     }
 }
 
@@ -148,11 +149,7 @@ onMounted(() => {
             emit('finish')
         } else {
             isFinished.value = false
-            const hasMs = /S/.test(props.format)
-            const delay = hasMs
-                ? Math.min(rem, 33)
-                : Math.min(rem, (rem % 1000) || 1000)
-            timerId = setTimeout(tick, delay)
+            scheduleTick(rem)
         }
     }
     getDocument()?.addEventListener('visibilitychange', handleVisibilityChange)
@@ -169,7 +166,10 @@ const formattedDisplay = computed(() => {
     if (!isMounted.value || targetTimestamp.value === null) {
         return props.placeholder ?? '-'
     }
-    return formatCountdown(remaining.value, props.format)
+    const displayTime = formatPrecision.value === 'second'
+        ? Math.ceil(remaining.value / MILLISECONDS_PER_SECOND) * MILLISECONDS_PER_SECOND
+        : remaining.value
+    return formatCountdown(displayTime, props.format)
 })
 
 const classes = computed(() =>
