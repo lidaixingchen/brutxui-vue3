@@ -170,7 +170,10 @@ export class ProjectContext {
         const sharedBase = config.sharedBase;
         let resolved: string;
 
-        if (registryPath.startsWith(REGISTRY_PATH_PREFIXES.components)) {
+        if (registryPath.startsWith(REGISTRY_PATH_PREFIXES.assets)) {
+            const base = sharedBase ? await this.resolveAliasPath(sharedBase) : await this.resolveByProjectType('');
+            resolved = path.join(base, registryPath);
+        } else if (registryPath.startsWith(REGISTRY_PATH_PREFIXES.components)) {
             const relative = registryPath.slice(REGISTRY_PATH_PREFIXES.components.length);
             const aliasPath = await this.resolveAliasPath(config.aliases.components);
             resolved = path.join(aliasPath, relative);
@@ -199,7 +202,8 @@ export class ProjectContext {
                 ? await this.resolveAliasPath(sharedBase)
                 : path.dirname(await this.resolveAliasPath(config.aliases.composables));
             resolved = path.join(aliasPath, 'types', relative);
-        } else if (registryPath.startsWith('lib/utils') || registryPath.startsWith(REGISTRY_PATH_PREFIXES.libUtils)) {
+        } else if (/^lib\/utils(?:\.[cm]?[jt]sx?)?$/u.test(registryPath)
+            || registryPath.startsWith(REGISTRY_PATH_PREFIXES.libUtils)) {
             resolved = await this.resolveUtilsFilePath();
         } else if (registryPath.startsWith(REGISTRY_PATH_PREFIXES.lib)) {
             const relative = registryPath.slice(REGISTRY_PATH_PREFIXES.lib.length);
@@ -309,9 +313,14 @@ export class ProjectContext {
         return path.join(this.cwd, base, relativePath);
     }
 
-    transformImports(content: string, filename = 'component.vue', record?: (original: string, projected: string) => void): string {
+    transformImports(
+        content: string,
+        filename = 'component.vue',
+        record?: (original: string, projected: string) => void,
+        templateAssets?: ReadonlyMap<string, string>,
+    ): string {
         const { aliases, sharedBase } = this.requireConfig();
-        return transformRegistryImports(content, filename, aliases, sharedBase, record);
+        return transformRegistryImports(content, filename, aliases, sharedBase, record, undefined, templateAssets);
     }
 
     resolveImportAlias(content: string, filename = 'component.vue'): string {

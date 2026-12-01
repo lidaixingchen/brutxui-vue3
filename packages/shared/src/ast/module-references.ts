@@ -7,6 +7,7 @@ import type {
     SourceDiagnostic,
 } from './types.js';
 import { createSourceRange, type ParseSession } from './source-parser.js';
+import { findTemplateAssetReferences } from './template-assets.js';
 
 function isEntirelyTypeOnlyBindings(
     bindings: ts.NamedImportBindings | ts.NamedExportBindings | undefined,
@@ -154,12 +155,15 @@ export function analyzeModuleReferences(session: ParseSession): ModuleAnalysisRe
         }
     }
 
+    references.push(...findTemplateAssetReferences(session));
+
     // 聚合依赖事实
     const seen = new Map<string, {
         specifier: string;
         isTypeOnly: boolean;
         isDynamic: boolean;
         hasVerbatimSideEffect: boolean;
+        isTemplateAsset?: true;
     }>();
 
     for (const ref of references) {
@@ -171,6 +175,7 @@ export function analyzeModuleReferences(session: ParseSession): ModuleAnalysisRe
                 isTypeOnly: ref.isTypeOnly,
                 isDynamic: ref.isDynamic,
                 hasVerbatimSideEffect: Boolean(ref.hasVerbatimSideEffect),
+                ...(ref.kind === 'template-asset' && { isTemplateAsset: true }),
             });
         } else {
             // 只要存在任一非 type 引用，或存在动态引用，该模块即为运行时依赖
@@ -183,15 +188,11 @@ export function analyzeModuleReferences(session: ParseSession): ModuleAnalysisRe
             if (ref.hasVerbatimSideEffect) {
                 existing.hasVerbatimSideEffect = true;
             }
+            if (ref.kind === 'template-asset') existing.isTemplateAsset = true;
         }
     }
 
-    const dependencies: ClassifiedModuleSpecifier[] = Array.from(seen.values()).map(item => ({
-        specifier: item.specifier,
-        isTypeOnly: item.isTypeOnly,
-        isDynamic: item.isDynamic,
-        hasVerbatimSideEffect: item.hasVerbatimSideEffect,
-    }));
+    const dependencies: ClassifiedModuleSpecifier[] = Array.from(seen.values());
 
     // 完整性评估
     let completeness: ModuleCompleteness = 'complete';

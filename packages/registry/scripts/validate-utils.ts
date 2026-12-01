@@ -6,7 +6,7 @@ import { toPosixPath } from 'brutx-shared-vue/path'
 import { projectPublicIndexExports } from '../../shared/src/ast/public-index-projection.js'
 import type { RegistryReferenceItem } from '../src/compiler/dependency-graph.js'
 import { requiresRuntimeModule } from '../src/compiler/ast-rewriter.js'
-import { findUndeliveredRegistryTypeImports } from '../src/compiler/delivery-imports.js'
+import { findUndeliveredRegistryImports, MODULE_SOURCE_PATTERN } from '../src/compiler/delivery-imports.js'
 
 export { findRegistryDependencyCycles, type RegistryReferenceItem } from '../src/compiler/dependency-graph.js'
 
@@ -490,7 +490,7 @@ export function validateRegistryItemInternalImports(
     item: Pick<RegistryItem, 'name' | 'files' | 'registryDependencies'>,
     items?: ReadonlyMap<string, Pick<RegistryItem, 'name' | 'files' | 'registryDependencies'>>,
 ): string[] {
-    const errors = findUndeliveredRegistryTypeImports(item, items)
+    const errors = findUndeliveredRegistryImports(item, items)
     const registryDependencies = new Set(item.registryDependencies)
     const rootDir = path.resolve('registry-item')
     const files = new Set(
@@ -504,10 +504,11 @@ export function validateRegistryItemInternalImports(
     })
 
     for (const file of item.files) {
+        if (!MODULE_SOURCE_PATTERN.test(file.path)) continue
         const classifiedSpecifiers = extractClassifiedModuleSpecifiers(file.content, file.path)
         const filename = path.resolve(rootDir, file.path)
         for (const classified of classifiedSpecifiers) {
-            if (classified.isTypeOnly) continue
+            if (classified.isTypeOnly || classified.isTemplateAsset) continue
             const modulePath = getModuleSpecifierPath(classified.specifier)
             const directComponentAlias = /^@\/components\/([a-zA-Z0-9-]+)(?:\/|$)/.exec(
                 modulePath,
@@ -644,7 +645,7 @@ function extractCrossComponentImports(
     const deps = new Set<string>()
 
     for (const classified of specifiers) {
-        if (!requiresRuntimeModule(classified)) continue
+        if (!requiresRuntimeModule(classified) || classified.isTemplateAsset) continue
 
         const cleanSpecifier = classified.specifier.split(/[?#]/)[0]
         const match = /^@\/components\/ui\/([a-zA-Z0-9-]+)(?:\/|$)/.exec(cleanSpecifier)

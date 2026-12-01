@@ -108,6 +108,36 @@ const count = ref(0);
     });
 
     describe('analyzeModules & extractModuleSpecifiers', () => {
+        it('finds and rewrites local static template assets with Vue default attributes', () => {
+            const source = [
+                '<template>',
+                '  <!-- <img src="./comment.svg"> -->',
+                '  <img src=./cover.svg srcset="data:image/svg+xml;base64,SVG 1x, ./large.svg?raw&amp;color=blue 2x, //example.com/remote.svg 3x">',
+                '  <video src="./clip.txt" poster="./poster.svg">',
+                "    <source src='./fallback.txt' srcset='./wide.svg 1000w, ./narrow.svg 500w'>",
+                '  </video>',
+                '  <svg><image href="./symbols.svg?raw#mark" /><use xlink:href="@/lib/shared.svg#shape" /><use href="#local" /></svg>',
+                "  <img :src=\"'./bound.svg'\" src='https://example.com/remote.svg'>",
+                '  <img src="/public.svg"><img src="blob:example"><img src="data:image/svg+xml,DATA">',
+                '  <CustomImage src="./custom.svg" />',
+                '</template>',
+            ].join('\n');
+            const dependencies = SfcAstEngine.extractModuleSpecifiers(source);
+            expect(dependencies.map(dependency => dependency.specifier)).toEqual([
+                './cover.svg', './large.svg?raw&color=blue', './clip.txt', './poster.svg', './fallback.txt',
+                './wide.svg', './narrow.svg', './symbols.svg?raw#mark', '@/lib/shared.svg#shape', '/public.svg',
+            ]);
+            expect(dependencies.every(dependency => dependency.isTemplateAsset && !dependency.isTypeOnly)).toBe(true);
+
+            const rewritten = SfcAstEngine.transformImports(source, ({ specifier }) => specifier.replace('./', '@/assets/'));
+            expect(rewritten).toContain('src="@/assets/cover.svg"');
+            expect(rewritten).toContain('srcset="data:image/svg+xml;base64,SVG 1x, @/assets/large.svg?raw&amp;color=blue 2x, //example.com/remote.svg 3x"');
+            expect(rewritten).toContain("srcset='@/assets/wide.svg 1000w, @/assets/narrow.svg 500w'");
+            expect(rewritten).toContain('href="@/assets/symbols.svg?raw#mark"');
+            expect(rewritten).toContain('<use href="#local" />');
+            expect(rewritten).toContain("'./bound.svg'");
+        });
+
         it('classifies static value and type-only imports', () => {
             const code = `
 import { type PropType, defineComponent } from 'vue';

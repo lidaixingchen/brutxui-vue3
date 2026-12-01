@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import path from 'path';
 import { MemoryFileSystemAdapter } from '../src/lib/fs/memory-fs.js';
 import { ProjectContext } from '../src/lib/project-context.js';
+import { projectRegistryFiles } from '../src/lib/component-files.js';
 import { readConfig } from '../src/lib/config.js';
 import type { BrutalistConfig } from '../src/lib/types.js';
 
@@ -58,6 +59,33 @@ describe('ProjectContext', () => {
         expect(ctx.env.isNuxt).toBe(false);
         expect(ctx.registry).toBeDefined();
         expect(ctx.registry).toBe(ctx.registry);
+    });
+
+    it.each(['@', '~', 'src'])('projects template assets from their installed locations with %s paths', async alias => {
+        const config = {
+            ...sampleConfig,
+            aliases: { ...sampleConfig.aliases, components: `${alias}/kit`, utils: `${alias}/lib/utils` },
+            sharedBase: `${alias}/foundation`,
+        };
+        await fs.writeFile(path.join(projectCwd, 'components.json'), JSON.stringify(config), 'utf-8');
+        const paths = alias === 'src' ? {} : { [`${alias}/*`]: ['./src/*'] };
+        await fs.writeFile(path.join(projectCwd, 'tsconfig.json'), JSON.stringify({ compilerOptions: { paths } }), 'utf-8');
+        const context = await ProjectContext.load(projectCwd, { fs });
+        const [source, sharedAsset, crossComponentAsset] = await projectRegistryFiles(context, [
+            {
+                path: 'components/ui/button/Button.vue', type: 'registry:ui',
+                content: '<template><img srcset="@/assets/art.svg?url#logo 1x, @/components/ui/card/card.svg 2x"></template>',
+            },
+            { path: 'assets/art.svg', type: 'registry:lib', content: '<svg />' },
+            { path: 'components/ui/card/card.svg', type: 'registry:lib', content: '<svg />' },
+        ]);
+        expect(sharedAsset.relativePath).toBe('src/foundation/assets/art.svg');
+        expect(crossComponentAsset.relativePath).toBe('src/kit/ui/card/card.svg');
+        expect(source.content).toContain('srcset="../../../foundation/assets/art.svg?url#logo 1x, ../card/card.svg 2x"');
+        expect(source.imports).toEqual({
+            'template:@/assets/art.svg?url#logo': '../../../foundation/assets/art.svg?url#logo',
+            'template:@/components/ui/card/card.svg': '../card/card.svg',
+        });
     });
 
     it('should throw when loading uninitialized project via ProjectContext.load', async () => {

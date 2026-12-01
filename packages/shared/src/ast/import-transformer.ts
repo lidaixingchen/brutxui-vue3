@@ -9,6 +9,7 @@ import type {
 } from './types.js';
 import { parseSource } from './source-parser.js';
 import { analyzeModuleReferences } from './module-references.js';
+import { formatTemplateAssetSpecifier } from './template-assets.js';
 
 export function escapeSpecifier(value: string, quoteChar: '\'' | '"' | '`'): string {
     // 统一处理反斜杠转义
@@ -25,6 +26,11 @@ export function escapeSpecifier(value: string, quoteChar: '\'' | '"' | '`'): str
     return escaped.replace(/\r/g, '\\r').replace(/\n/g, '\\n');
 }
 
+function escapeTemplateAttribute(value: string, quote: string): string {
+    const escaped = value.replace(/&/gu, '&amp;').replace(/</gu, '&lt;');
+    return quote === "'" ? escaped.replace(/'/gu, '&#39;') : escaped.replace(/"/gu, '&quot;');
+}
+
 export function transformImportsInternal(
     input: SourceInput,
     references: readonly ModuleReference[],
@@ -37,7 +43,7 @@ export function transformImportsInternal(
 
     // 过滤出可改写的字符串字面量引用，按起点排序
     const rewritableRefs = references
-        .filter(r => r.kind !== 'require')
+        .filter(r => r.kind !== 'require' && !r.templateValue)
         .sort((a, b) => a.range.startOffset - b.range.startOffset);
 
     // 检查范围是否有重叠
@@ -60,9 +66,10 @@ export function transformImportsInternal(
         }
     }
 
-    for (const ref of rewritableRefs) {
+    const rewrite = (ref: ModuleReference): string | undefined | null => {
         const quoteChar = ref.quoteChar ?? '\'';
         const ctx: ImportRewriteContext = {
+            kind: ref.kind,
             specifier: ref.specifier,
             isTypeOnly: ref.isTypeOnly,
             isDynamic: ref.isDynamic,
@@ -71,12 +78,38 @@ export function transformImportsInternal(
             endOffset: ref.range.endOffset,
         };
 
-        const replacement = rewriter(ctx);
+        return rewriter(ctx);
+    };
+
+    for (const ref of rewritableRefs) {
+        const replacement = rewrite(ref);
         if (replacement !== undefined && replacement !== null && replacement !== ref.specifier) {
+            const quoteChar = ref.quoteChar ?? '\'';
             const escaped = escapeSpecifier(replacement, quoteChar);
             s.overwrite(ref.range.startOffset, ref.range.endOffset, `${quoteChar}${escaped}${quoteChar}`);
             changed = true;
         }
+    }
+
+    // srcset 可在同一个属性中包含多个模块，按属性一次性写回。
+    const templateEdits = new Map<number, { ref: ModuleReference; content: string }>();
+    for (const ref of [...references].reverse()) {
+        const value = ref.templateValue;
+        if (!value) continue;
+        const replacement = rewrite(ref);
+        if (replacement === undefined || replacement === null || replacement === ref.specifier) continue;
+        const key = ref.range.startOffset;
+        const content = templateEdits.get(key)?.content ?? value.content;
+        templateEdits.set(key, {
+            ref,
+            content: content.slice(0, value.start) + formatTemplateAssetSpecifier(replacement) + content.slice(value.end),
+        });
+    }
+    for (const { ref, content } of templateEdits.values()) {
+        const quote = ref.quoteChar ?? '"';
+        const escaped = escapeTemplateAttribute(content, quote);
+        s.overwrite(ref.range.startOffset, ref.range.endOffset, `${quote}${escaped}${quote}`);
+        changed = true;
     }
 
     if (!changed) {

@@ -99,6 +99,7 @@ export function getDefaultTokensFilePath(cssPath: string): string {
 }
 
 export const REGISTRY_PATH_PREFIXES = {
+    assets: 'assets/',
     components: 'components/',
     composables: 'composables/',
     locales: 'locales/',

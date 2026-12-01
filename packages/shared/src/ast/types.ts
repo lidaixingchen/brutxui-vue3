@@ -28,6 +28,7 @@ export type ModuleReferenceKind =
     | 'import-type'
     | 'export-declaration'
     | 'dynamic-import'
+    | 'template-asset'
     | 'import-equals'
     | 'require';
 
@@ -39,6 +40,11 @@ export interface ModuleReference {
     readonly hasVerbatimSideEffect?: boolean;
     readonly range: SourceRange;
     readonly quoteChar?: '\'' | '"' | '`';
+    readonly templateValue?: {
+        readonly content: string;
+        readonly start: number;
+        readonly end: number;
+    };
 }
 
 export type ModuleCompleteness = 'complete' | 'partial' | 'invalid';
@@ -48,6 +54,7 @@ export interface ClassifiedModuleSpecifier {
     readonly isTypeOnly: boolean;
     readonly isDynamic: boolean;
     readonly hasVerbatimSideEffect?: boolean;
+    readonly isTemplateAsset?: true;
 }
 
 export interface ModuleAnalysisResult {
@@ -98,6 +105,7 @@ export interface ParsedSfcDescriptor {
 }
 
 export interface ImportRewriteContext {
+    readonly kind: ModuleReferenceKind;
     readonly specifier: string;
     readonly isTypeOnly: boolean;
     readonly isDynamic: boolean;

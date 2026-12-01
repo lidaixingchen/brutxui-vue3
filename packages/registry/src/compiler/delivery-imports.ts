@@ -9,7 +9,7 @@ export const MODULE_SOURCE_PATTERN = /\.(?:vue|[cm]?[jt]sx?)$/u;
 
 type DeliveryItem = Pick<RegistryItem, 'name' | 'files' | 'registryDependencies'>;
 
-export function findUndeliveredRegistryTypeImports(
+export function findUndeliveredRegistryImports(
     item: DeliveryItem,
     items: ReadonlyMap<string, DeliveryItem> = new Map(),
 ): string[] {
@@ -40,16 +40,25 @@ export function findUndeliveredRegistryTypeImports(
         const filename = path.resolve(rootDir, file.path);
         const reported = new Set<string>();
         for (const reference of SfcAstEngine.analyzeModules(file.content, file.path).references) {
-            if (!reference.isTypeOnly) continue;
-            const mode = requiresRuntimeModule(reference) ? 'runtime' : 'type';
+            const isTemplateAsset = reference.kind === 'template-asset';
+            if (!reference.isTypeOnly && !isTemplateAsset) continue;
+            const mode = isTemplateAsset ? 'asset' : requiresRuntimeModule(reference) ? 'runtime' : 'type';
             const key = `${mode}\0${reference.specifier}`;
             if (reported.has(key)) continue;
             const resolution = resolver.resolve(filename, reference.specifier, mode);
-            if (resolution.kind === 'external' || resolution.kind === 'internal') continue;
+            if (resolution.kind === 'internal'
+                || (resolution.kind === 'external' && (mode !== 'asset' || reference.specifier.startsWith('/')))) continue;
 
             reported.add(key);
             const { startLine, startColumn } = reference.range;
             const location = `file "${file.path}:${startLine}:${startColumn}"`;
+            if (mode === 'asset') {
+                errors.push(
+                    `${location} references template asset "${reference.specifier}", ` +
+                    `but it does not resolve within the Registry installation for "${item.name}".`,
+                );
+                continue;
+            }
             if (mode === 'runtime') {
                 errors.push(
                     `${location} requires runtime module "${reference.specifier}" with verbatimModuleSyntax, ` +

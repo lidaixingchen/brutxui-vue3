@@ -57,6 +57,8 @@ export interface ModuleAlias {
 export interface ModuleResolverOptions {
     readonly rootDir: string;
     readonly tsconfigPath?: string;
+    readonly assetSourceRoot?: string;
+    readonly onConfigInput?: (filename: string) => void;
     readonly aliases?: readonly ModuleAlias[];
     readonly viteAliases?: readonly ModuleAlias[];
     readonly extensions?: readonly string[];
@@ -91,6 +93,7 @@ export interface ModuleResolution {
     readonly packageSubpath?: string;
     readonly isNodeBuiltin?: boolean;
     readonly candidates: readonly string[];
+    readonly lookupPaths?: readonly string[];
     readonly diagnostics: readonly ModuleResolutionDiagnostic[];
 }
 
@@ -99,7 +102,7 @@ export interface ModuleSourceAnalysis {
     readonly analysis: ModuleAnalysisResult;
 }
 
-type ModuleResolutionMode = 'source' | 'type' | 'runtime';
+type ModuleResolutionMode = 'source' | 'type' | 'runtime' | 'asset';
 
 export interface ModuleResolver {
     readonly rootDir: string;
@@ -273,6 +276,7 @@ function collectCandidates(
     extensions: readonly string[],
     mode: ModuleResolutionMode,
 ): PathCandidate[] {
+    if (mode === 'asset') return [{ absolutePath: path.resolve(basePath) }];
     const candidates: PathCandidate[] = [];
     const addCandidate = (candidatePath: string): void => {
         if (mode === 'runtime' && isModuleDeclarationFile(candidatePath)) return;
@@ -353,13 +357,26 @@ function getAliasBaseDir(alias: ModuleAlias, rootDir: string): string {
     return alias.baseDir ? path.resolve(alias.baseDir) : path.resolve(rootDir);
 }
 
-function parseTsconfigAliases(tsconfigPath: string): ModuleAlias[] {
-    const configFile = ts.readConfigFile(tsconfigPath, ts.sys.readFile);
+function parseTsconfigAliases(tsconfigPath: string, onConfigInput?: ModuleResolverOptions['onConfigInput']): ModuleAlias[] {
+    const host = onConfigInput
+        ? {
+            ...ts.sys,
+            readFile(filename: string) {
+                onConfigInput(filename);
+                return ts.sys.readFile(filename);
+            },
+            fileExists(filename: string) {
+                onConfigInput(filename);
+                return ts.sys.fileExists(filename);
+            },
+        }
+        : ts.sys;
+    const configFile = ts.readConfigFile(tsconfigPath, host.readFile);
     if (configFile.error) {
         const message = ts.flattenDiagnosticMessageText(configFile.error.messageText, '\n');
         throw new Error(`无法读取 tsconfig：${tsconfigPath}：${message}`);
     }
-    const parsed = ts.parseJsonConfigFileContent(configFile.config, ts.sys, path.dirname(tsconfigPath));
+    const parsed = ts.parseJsonConfigFileContent(configFile.config, host, path.dirname(tsconfigPath));
     if (parsed.errors.length > 0) {
         const message = parsed.errors
             .map((error) => ts.flattenDiagnosticMessageText(error.messageText, '\n'))
@@ -378,7 +395,7 @@ function mergeAliases(options: ModuleResolverOptions): ModuleAlias[] {
     const aliases = [
         ...(options.aliases ?? []),
         ...(options.viteAliases ?? []),
-        ...(options.tsconfigPath ? parseTsconfigAliases(options.tsconfigPath) : []),
+        ...(options.tsconfigPath ? parseTsconfigAliases(options.tsconfigPath, options.onConfigInput) : []),
     ];
     const seen = new Set<string>();
     return aliases.filter((alias) => {
@@ -527,10 +544,40 @@ export function createModuleResolver(options: ModuleResolverOptions): ModuleReso
             const isPosixAbs: boolean = modulePath.startsWith('/');
             const isAbsolute: boolean = isWinDrive || isPosixAbs || path.isAbsolute(modulePath);
             const moduleExtensions = mode === 'type' ? typeExtensions : extensions;
+            const resolveFrom = (basePaths: readonly string[]): ModuleResolution => {
+                const candidates = basePaths.flatMap(basePath =>
+                    collectCandidates(basePath, moduleExtensions, mode).map(item => item.absolutePath));
+                const resolution = resolveInternal(rootDir, normalizedImporter, specifier, candidates, inspect);
+                const selected = resolution.resolvedPath && candidates.findIndex(candidate =>
+                    normalizeAbsolute(candidate) === resolution.resolvedPath);
+                const lookupPaths = typeof selected === 'number' && selected >= 0
+                    ? candidates.slice(0, selected + 1)
+                    : candidates;
+                return { ...resolution, lookupPaths: lookupPaths.map(normalizeAbsolute) };
+            };
 
             let result: ModuleResolution;
 
-            if (isWinDrive && process.platform !== 'win32') {
+            if (mode === 'asset' && isPosixAbs) {
+                const sourceRoot = options.assetSourceRoot;
+                const projectRoot = sourceRoot && path.dirname(sourceRoot);
+                const projectPath = projectRoot && path.resolve(projectRoot, modulePath.slice(1));
+                const publicPath = projectRoot && path.resolve(projectRoot, 'public', modulePath.slice(1));
+                const localPath = projectPath && sourceRoot && isPathInside(sourceRoot, projectPath) ? projectPath : undefined;
+                if (localPath && (!publicPath || inspect(publicPath).status !== 'file')) {
+                    const resolved = resolveFrom([localPath]);
+                    result = { ...resolved, lookupPaths: [...(publicPath ? [publicPath] : []), ...(resolved.lookupPaths ?? [])] };
+                } else {
+                    result = {
+                        importer: normalizedImporter,
+                        specifier,
+                        kind: 'external',
+                        candidates: [],
+                        lookupPaths: localPath && publicPath ? [publicPath, localPath] : [],
+                        diagnostics: [],
+                    };
+                }
+            } else if (isWinDrive && process.platform !== 'win32') {
                 result = {
                     importer: normalizedImporter,
                     specifier,
@@ -568,7 +615,7 @@ export function createModuleResolver(options: ModuleResolverOptions): ModuleReso
                             diagnostics,
                         };
                     } else {
-                        result = resolveInternal(rootDir, normalizedImporter, specifier, collectCandidates(uniqueAliasCandidates[0], moduleExtensions, mode).map((item) => item.absolutePath), inspect);
+                        result = resolveFrom([uniqueAliasCandidates[0]]);
                     }
                 } else {
                     const identity = packageIdentity(specifier);
@@ -586,8 +633,7 @@ export function createModuleResolver(options: ModuleResolverOptions): ModuleReso
             } else {
                 const normalizedSpec: string = isRelative ? toPosixPath(modulePath) : modulePath;
                 const basePath: string = isAbsolute ? path.resolve(normalizedSpec) : path.resolve(path.dirname(normalizedImporter), normalizedSpec);
-                const candidatePaths: string[] = collectCandidates(basePath, moduleExtensions, mode).map((item) => item.absolutePath);
-                result = resolveInternal(rootDir, normalizedImporter, specifier, candidatePaths, inspect);
+                result = resolveFrom([basePath]);
             }
 
             cache.resolutions.set(cacheKey, result);

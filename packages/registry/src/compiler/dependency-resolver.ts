@@ -84,7 +84,17 @@ export class DependencyAnalysisSession {
     constructor(
         private readonly moduleResolver?: ModuleResolver,
         private readonly createResolver?: () => Promise<ModuleResolver>,
+        private readonly buildInputs?: Set<string>,
     ) {}
+
+    public addBuildInputs(paths: readonly string[]): void {
+        if (!this.buildInputs) return;
+        for (const filename of paths) this.buildInputs.add(filename);
+    }
+
+    public recordResolution(resolution: ModuleResolution | undefined): void {
+        if (resolution) this.addBuildInputs(resolution.lookupPaths ?? resolution.candidates);
+    }
 
     public async getModuleResolver(): Promise<ModuleResolver | undefined> {
         if (this.moduleResolver) return this.moduleResolver;
@@ -124,9 +134,11 @@ export class DependencyResolver {
         private getPublicProjection?: (name: string) => PublicComponentProjection | undefined,
     ) {}
 
-    public createAnalysisSession(): DependencyAnalysisSession {
+    public createAnalysisSession(buildInputs?: Set<string>): DependencyAnalysisSession {
         return new DependencyAnalysisSession(this.moduleResolver, async () => {
-            if (this.fs instanceof DiskFileSystemAdapter) return createComponentModuleResolver(this.paths);
+            if (this.fs instanceof DiskFileSystemAdapter) {
+                return createComponentModuleResolver(this.paths, undefined, buildInputs && (filename => buildInputs.add(filename)));
+            }
 
             const files = new Set<string>();
             const scan = async (directory: string): Promise<void> => {
@@ -141,26 +153,33 @@ export class DependencyResolver {
                 }
             };
             const { componentsDir, composablesDir, directivesDir, libDir, localesDir, typesDir } = this.paths;
-            await Promise.all([componentsDir, composablesDir, directivesDir, libDir, localesDir, typesDir]
+            const sourceRoot = path.dirname(path.resolve(componentsDir));
+            await Promise.all([componentsDir, composablesDir, directivesDir, libDir, localesDir, typesDir,
+                path.join(sourceRoot, 'assets'), path.join(sourceRoot, '../public')]
                 .filter((directory): directory is string => Boolean(directory))
                 .map(scan));
             return createComponentModuleResolver(this.paths, filename => files.has(filename));
-        });
+        }, buildInputs);
     }
 
     private resolveSourcePath(
         directory: string,
         name: string,
-        moduleResolver?: ModuleResolver,
+        moduleResolver: ModuleResolver | undefined,
+        session: DependencyAnalysisSession,
     ): string {
-        return moduleResolver?.resolve(path.resolve(directory, 'index.ts'), `./${name}`).resolvedPath
-            ?? path.resolve(directory, name);
+        const resolution = moduleResolver?.resolve(path.resolve(directory, 'index.ts'), `./${name}`);
+        session.recordResolution(resolution);
+        const filename = resolution?.resolvedPath ?? path.resolve(directory, name);
+        session.addBuildInputs([filename]);
+        return filename;
     }
 
     private async assertPublicProjectionSources(
         componentName: string,
         projection: PublicComponentProjection,
         moduleResolver: ModuleResolver | undefined,
+        session: DependencyAnalysisSession,
     ): Promise<void> {
         const componentDir = path.join(this.paths.componentsDir, componentName);
         for (const item of projection.exports) {
@@ -194,7 +213,7 @@ export class DependencyResolver {
                 );
             }
 
-            const resolvedPath = this.resolveSourcePath(baseDir, relativeSource, moduleResolver);
+            const resolvedPath = this.resolveSourcePath(baseDir, relativeSource, moduleResolver, session);
             if (!relativeModulePath(baseDir, resolvedPath)) {
                 throw new Error(
                     `Public projection source escapes its source directory: "${item.source}" for Registry component "${componentName}"`,
@@ -234,9 +253,11 @@ export class DependencyResolver {
     private toDeliverySpecifier(
         specifier: string,
         target: DeliveryTarget,
+        isTemplateAsset?: true,
     ): string {
         const sourcePath = getModuleSpecifierPath(specifier);
         const suffix = specifier.slice(sourcePath.length);
+        if (isTemplateAsset) return `@/${target.path}${suffix}`;
         const sourceExtension = getModuleFileExtension(sourcePath);
         const resolvedExtension = getModuleFileExtension(target.path);
         if (target.componentIndex && path.basename(sourcePath, sourceExtension) !== 'index') {
@@ -313,22 +334,39 @@ export class DependencyResolver {
         const rewrittenSpecifiers = new Map<string, string>();
         const resolvedReferences: NonNullable<RewrittenModuleSource['resolvedReferences']>[number][] = [];
         for (const dependency of analyzed.analysis.dependencies) {
-            const { specifier } = dependency;
+            const { specifier, isTemplateAsset } = dependency;
             const needsRuntime = requiresRuntimeModule(dependency);
-            const resolution = moduleResolver?.resolve(filename, specifier, needsRuntime ? 'runtime' : 'type');
+            const resolution = moduleResolver?.resolve(filename, specifier, isTemplateAsset ? 'asset' : needsRuntime ? 'runtime' : 'type');
+            session.recordResolution(resolution);
             const resolvedPath = resolution?.kind === 'internal'
                 ? resolution.resolvedPath
-                : this.getGeneratedIndexPath(resolution, componentName, knownComponents);
+                : isTemplateAsset ? undefined : this.getGeneratedIndexPath(resolution, componentName, knownComponents);
             const runtimeExtension = resolvedPath ? getModuleFileExtension(resolvedPath) : '';
-            const declarationPath = needsRuntime && (resolution?.kind === 'unresolved' || JS_MODULE_EXTENSION.test(runtimeExtension))
-                ? moduleResolver?.resolve(filename, specifier, 'type').resolvedPath
+            const typeResolution = !isTemplateAsset && needsRuntime && (resolution?.kind === 'unresolved' || JS_MODULE_EXTENSION.test(runtimeExtension))
+                ? moduleResolver?.resolve(filename, specifier, 'type')
                 : undefined;
+            session.recordResolution(typeResolution);
+            const declarationPath = typeResolution?.resolvedPath;
             const declaration = declarationPath && isModuleDeclarationFile(declarationPath) ? declarationPath : undefined;
             if (resolvedPath) {
-                const target = this.getDeliveryTarget(resolvedPath, groups, knownComponents);
-                const rewrittenSpecifier = target ? this.toDeliverySpecifier(specifier, target) : specifier;
+                let target = this.getDeliveryTarget(resolvedPath, groups, knownComponents);
+                if (isTemplateAsset && !target) {
+                    const assetsDir = path.join(path.dirname(path.resolve(this.paths.componentsDir)), 'assets');
+                    const assetPath = relativeModulePath(assetsDir, resolvedPath);
+                    if (assetPath) target = { path: `assets/${assetPath}` };
+                }
+                if (isTemplateAsset && !target) {
+                    throw new Error(`Unable to deliver template asset "${specifier}" from "${filename}": source "${resolvedPath}" is outside the Registry component, shared and assets directories.`);
+                }
+                const retainRelative = isTemplateAsset && target?.group === group && /^\.{1,2}\//u.test(specifier);
+                const rewrittenSpecifier = target && !retainRelative
+                    ? this.toDeliverySpecifier(specifier, target, isTemplateAsset)
+                    : specifier;
                 rewrittenSpecifiers.set(specifier, rewrittenSpecifier);
-                resolvedReferences.push({ specifier: rewrittenSpecifier, resolvedPath });
+                const assetDeliveryPath = isTemplateAsset && target && (!target.group || target.group.context === 'locale')
+                    ? target.path
+                    : undefined;
+                resolvedReferences.push({ specifier: rewrittenSpecifier, resolvedPath, assetDeliveryPath });
                 if (declaration) {
                     const declarationExtension = getModuleFileExtension(declaration);
                     const runtimeStem = resolvedPath.slice(0, -runtimeExtension.length);
@@ -339,13 +377,16 @@ export class DependencyResolver {
                 }
                 continue;
             }
+            if (isTemplateAsset && resolution?.kind === 'external' && !specifier.startsWith('/')) {
+                throw new Error(`Unable to resolve template asset "${specifier}" from "${filename}": configure its local alias in tsconfig paths.`);
+            }
             if (declaration) {
                 throw new Error(`Unable to resolve runtime module "${specifier}" from "${filename}". Found only the TypeScript declaration "${declaration}".`);
             }
             if (dependency.hasVerbatimSideEffect && resolution && resolution.kind !== 'external') {
                 throw new Error(`Unable to resolve runtime module "${specifier}" from "${filename}". Inline type bindings retain module side effects with verbatimModuleSyntax.`);
             }
-            if (strictResolution && resolution && resolution.kind !== 'external' && /^(?:\.|\/|@\/)/u.test(specifier)) {
+            if (strictResolution && resolution && resolution.kind !== 'external' && (isTemplateAsset || /^(?:\.|\/|@\/)/u.test(specifier))) {
                 const details = resolution.diagnostics.map(diagnostic => diagnostic.message).join('; ');
                 throw new Error(`Unable to resolve module "${specifier}" from "${filename}": ${details}`);
             }
@@ -372,28 +413,40 @@ export class DependencyResolver {
         }
 
         const moduleResolver = await session.getModuleResolver();
-        await this.assertPublicProjectionSources(name, publicProjection, moduleResolver);
+        await this.assertPublicProjectionSources(name, publicProjection, moduleResolver, session);
         const groups = this.getGroups(name);
         const componentGroup = groups[0];
         const registryDependencies = new Set<string>();
+        const referencedAssets = new Map<string, string>();
         const queuedFiles = new Set<string>();
         const pending: { group: SourceGroup; filename: string }[] = [];
 
         const enqueue = (group: SourceGroup, filename: string): void => {
             if (queuedFiles.has(filename)) return;
             queuedFiles.add(filename);
+            session.addBuildInputs([filename]);
             pending.push({ group, filename });
         };
 
         const addDependencies = (rewritten: RewrittenModuleSource): void => {
             assertKnownRegistryDeps(rewritten, name, path.basename(rewritten.filename), knownComponents);
-            for (const dependency of extractRegistryDeps(rewritten, name, knownComponents)) {
+            const templateAssetPaths = new Set(rewritten.resolvedReferences
+                ?.filter(reference => reference.assetDeliveryPath)
+                .map(reference => reference.specifier));
+            for (const dependency of extractRegistryDeps({
+                ...rewritten,
+                dependencies: rewritten.dependencies.filter(entry => !entry.isTemplateAsset || !templateAssetPaths.has(entry.specifier)),
+            }, name, knownComponents)) {
                 registryDependencies.add(dependency);
             }
 
             for (const reference of rewritten.resolvedReferences ?? []) {
                 const filename = reference.resolvedPath;
                 if (!filename) continue;
+                if (reference.assetDeliveryPath) {
+                    referencedAssets.set(reference.assetDeliveryPath, filename);
+                    continue;
+                }
                 const sourceGroup = this.getDeliveryTarget(filename, groups, knownComponents)?.group;
                 if (sourceGroup) enqueue(sourceGroup, filename);
             }
@@ -411,7 +464,7 @@ export class DependencyResolver {
                     ? extractComponentFileDeps(unresolved, name)
                     : extractDeps(unresolved, group.deliveryPath);
                 for (const filename of names) {
-                    enqueue(group, this.resolveSourcePath(group.directory, filename, moduleResolver));
+                    enqueue(group, this.resolveSourcePath(group.directory, filename, moduleResolver, session));
                 }
             }
         };
@@ -428,7 +481,7 @@ export class DependencyResolver {
         queuedFiles.add(toPosixPath(indexFilename));
         for (const group of groups) {
             for (const file of seededFiles[group.context] ?? []) {
-                const filename = this.resolveSourcePath(group.directory, file, moduleResolver);
+                const filename = this.resolveSourcePath(group.directory, file, moduleResolver, session);
                 const target = this.getDeliveryTarget(filename, groups, knownComponents);
                 if (target?.group || !target) enqueue(target?.group ?? group, filename);
             }
@@ -475,8 +528,17 @@ export class DependencyResolver {
 
         const indexPath = `${componentGroup.deliveryPath}/index.ts`;
         componentGroup.files.push({ path: indexPath, content: index.code, type: getFileType(indexPath) });
+        const files = new Map(groups.flatMap(group => group.files).map(file => [file.path, file]));
+        for (const [assetPath, filename] of referencedAssets) {
+            if (files.has(assetPath)) continue;
+            files.set(assetPath, {
+                path: assetPath,
+                content: await readRegistryText(this.fs, filename, name),
+                type: getFileType(assetPath),
+            });
+        }
         return {
-            files: groups.flatMap(group => group.files),
+            files: [...files.values()],
             registryDependencies: Array.from(registryDependencies).sort(),
         };
     }

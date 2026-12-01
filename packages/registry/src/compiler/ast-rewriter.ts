@@ -32,6 +32,7 @@ export interface RewrittenModuleSource {
     readonly resolvedReferences?: readonly {
         readonly specifier: string;
         readonly resolvedPath?: string;
+        readonly assetDeliveryPath?: string;
     }[];
 }
 
@@ -42,6 +43,7 @@ interface MutableModuleSpecifier {
     isTypeOnly: boolean;
     isDynamic: boolean;
     hasVerbatimSideEffect: boolean;
+    isTemplateAsset?: true;
 }
 
 export function analyzeModuleSource(source: string, filename: string = 'component.vue'): AnalyzedModuleSource {
@@ -76,6 +78,7 @@ function rewriteClassifiedModuleSpecifiers(
                 isTypeOnly: dependency.isTypeOnly,
                 isDynamic: dependency.isDynamic,
                 hasVerbatimSideEffect: Boolean(dependency.hasVerbatimSideEffect),
+                ...(dependency.isTemplateAsset && { isTemplateAsset: true }),
             });
             continue;
         }
@@ -83,6 +86,7 @@ function rewriteClassifiedModuleSpecifiers(
         if (!dependency.isTypeOnly || dependency.isDynamic) existing.isTypeOnly = false;
         if (dependency.isDynamic) existing.isDynamic = true;
         if (dependency.hasVerbatimSideEffect) existing.hasVerbatimSideEffect = true;
+        if (dependency.isTemplateAsset) existing.isTemplateAsset = true;
     }
 
     return Array.from(rewritten.values());

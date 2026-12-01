@@ -1,4 +1,4 @@
-import { parse as parseSfcCompiler } from '@vue/compiler-sfc';
+import { parse as parseSfcCompiler, type SFCTemplateBlock } from '@vue/compiler-sfc';
 import ts from 'typescript';
 import type {
     ParsedSfcDescriptor,
@@ -21,6 +21,7 @@ export interface ParseSession {
     readonly input: SourceInput;
     readonly descriptor: ParsedSfcDescriptor;
     readonly scriptBlocks: readonly ScriptSessionBlock[];
+    readonly template?: SFCTemplateBlock;
     readonly diagnostics: readonly SourceDiagnostic[];
 }
 
@@ -347,6 +348,7 @@ export function parseSource(input: SourceInput): ParseSession {
         input,
         descriptor,
         scriptBlocks: sessionBlocks,
+        template: sfcDescriptor.template ?? undefined,
         diagnostics,
     };
 }

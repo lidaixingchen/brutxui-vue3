@@ -21,7 +21,7 @@ import type { FileSystemAdapter } from '../fs/file-system-adapter.js';
 import { DiskFileSystemAdapter } from '../fs/disk-fs.js';
 import { buildRegistrySbom, resolveRegistryBuildTimestamp } from '../emitters/sbom-generator.js';
 import { assertRegistryDependencyGraph } from './dependency-graph.js';
-import { findUndeliveredRegistryTypeImports } from './delivery-imports.js';
+import { findUndeliveredRegistryImports } from './delivery-imports.js';
 import { rewriteImports } from './ast-rewriter.js';
 import { DependencyResolver, readRegistryText, type DependencyAnalysisSession } from './dependency-resolver.js';
 import { CACHE_VERSION, CacheManager, computeInputDigest } from './cache-manager.js';
@@ -146,7 +146,7 @@ export class RegistryCompiler {
         return files.sort();
     }
 
-    private async assertManifestFresh(manifest: RegistryManifest): Promise<void> {
+    private async assertManifestFresh(manifest: RegistryManifest, buildInputs?: Set<string>): Promise<void> {
         const componentsDir = this.paths.componentsDir;
         if (!(await this.fs.pathExists(componentsDir))) {
             throw new Error(`Components directory not found: ${componentsDir}`);
@@ -160,13 +160,14 @@ export class RegistryCompiler {
         const problems: string[] = [];
 
         for (const name of sourceComponents) {
+            const componentDir = path.join(componentsDir, name);
+            buildInputs?.add(componentDir);
             const manifestEntry = manifest[name];
             if (!manifestEntry) {
                 problems.push(`component ${name} is missing from registry-manifest.json`);
                 continue;
             }
 
-            const componentDir = path.join(componentsDir, name);
             const sourceFiles = await this.listComponentSourceFiles(componentDir);
             const manifestFiles = [...manifestEntry.files].map(file => file.replace(/\\/g, '/')).sort();
             const sourceSet = new Set(sourceFiles);
@@ -177,6 +178,7 @@ export class RegistryCompiler {
             for (const file of manifestFiles) {
                 if (sourceSet.has(file)) continue;
                 const filename = path.resolve(componentDir, file);
+                buildInputs?.add(filename);
                 const stat = relativeModulePath(componentDir, filename)
                     ? await this.fs.stat(filename).catch(() => undefined)
                     : undefined;
@@ -190,7 +192,9 @@ export class RegistryCompiler {
             ];
             for (const [baseDir, file, kind] of referencedFiles) {
                 const candidate = path.extname(file) ? file : `${file}.ts`;
-                if (!(await this.fs.pathExists(path.join(baseDir, candidate)))) {
+                const filename = path.join(baseDir, candidate);
+                buildInputs?.add(filename);
+                if (!(await this.fs.pathExists(filename))) {
                     problems.push(`component ${name} references missing ${kind} ${file}`);
                 }
             }
@@ -275,7 +279,7 @@ export class RegistryCompiler {
         return this.computeItemSourceHash(name, normalizedFileMapping, componentInfo, closure);
     }
 
-    public async loadMergedRegistry(): Promise<Record<string, MergedRegistryEntry>> {
+    public async loadMergedRegistry(buildInputs?: Set<string>): Promise<Record<string, MergedRegistryEntry>> {
         let manifest: RegistryManifest;
         if (this.configuredManifest) {
             manifest = this.configuredManifest;
@@ -307,7 +311,7 @@ export class RegistryCompiler {
         }
 
         if (this.validateManifestFreshness) {
-            await this.assertManifestFresh(manifest);
+            await this.assertManifestFresh(manifest, buildInputs);
         }
         const merged: Record<string, MergedRegistryEntry> = {};
 
@@ -343,7 +347,7 @@ export class RegistryCompiler {
         const registry = mergedRegistry ?? await this.loadMergedRegistry();
         const session = this.dependencyResolver.createAnalysisSession();
         const result = await this.compileItemWithSession(name, registry, session);
-        let errors = findUndeliveredRegistryTypeImports(result.item);
+        let errors = findUndeliveredRegistryImports(result.item);
         if (errors.length && result.item.registryDependencies.length) {
             const items = new Map([[name, result.item]]);
             const pending = new Set(result.item.registryDependencies);
@@ -355,7 +359,7 @@ export class RegistryCompiler {
                 items.set(dependency, compiled.item);
                 for (const next of compiled.item.registryDependencies) pending.add(next);
             }
-            errors = findUndeliveredRegistryTypeImports(result.item, items);
+            errors = findUndeliveredRegistryImports(result.item, items);
         }
         if (errors.length) throw new Error(errors.join('\n'));
         return result;
@@ -489,12 +493,12 @@ export class RegistryCompiler {
         };
     }
 
-    public async compileAll(options: { forceRebuild?: boolean } = {}): Promise<CompiledRegistryResult> {
+    public async compileAll(options: { forceRebuild?: boolean; buildInputs?: Set<string> } = {}): Promise<CompiledRegistryResult> {
         const totalStartTime = Date.now();
-        const mergedRegistry = await this.loadMergedRegistry();
+        const mergedRegistry = await this.loadMergedRegistry(options.buildInputs);
         const componentNames = Object.keys(mergedRegistry).sort();
         const previousCache = options.forceRebuild ? {} : await this.cacheManager.loadCache();
-        const analysisSession: DependencyAnalysisSession = this.dependencyResolver.createAnalysisSession();
+        const analysisSession: DependencyAnalysisSession = this.dependencyResolver.createAnalysisSession(options.buildInputs);
 
         const itemsMap = new Map<string, RegistryItem>();
         const itemResults: CompiledItemResult[] = [];
@@ -555,8 +559,8 @@ export class RegistryCompiler {
         });
 
         assertRegistryDependencyGraph(indexItems);
-        const typeImportErrors = [...itemsMap.values()].flatMap(item => findUndeliveredRegistryTypeImports(item, itemsMap));
-        if (typeImportErrors.length) throw new Error(typeImportErrors.join('\n'));
+        const deliveryImportErrors = [...itemsMap.values()].flatMap(item => findUndeliveredRegistryImports(item, itemsMap));
+        if (deliveryImportErrors.length) throw new Error(deliveryImportErrors.join('\n'));
 
         const resolvedVersion = await this.resolveVersion();
         const resolvedReleaseTag = this.resolveReleaseTag(resolvedVersion);

@@ -47,6 +47,7 @@ export interface ScanOptions extends ComponentSourceDirectories {
 export function createComponentModuleResolver(
     directories: ComponentSourceDirectories,
     fileExists?: ModuleResolverOptions['fileExists'],
+    onConfigInput?: ModuleResolverOptions['onConfigInput'],
 ): ModuleResolver {
     const sourceRoot = path.resolve(directories.componentsDir, '..');
     const sourceDirectories = {
@@ -71,9 +72,12 @@ export function createComponentModuleResolver(
         while (!isInsideDir(rootDir, absoluteDir)) rootDir = path.dirname(rootDir);
     }
     const tsconfigPath = path.resolve(sourceRoot, '../tsconfig.json');
+    if (!fileExists) onConfigInput?.(tsconfigPath);
     return createModuleResolver({
         rootDir,
+        assetSourceRoot: sourceRoot,
         tsconfigPath: !fileExists && fs.existsSync(tsconfigPath) ? tsconfigPath : undefined,
+        onConfigInput,
         viteAliases: aliases,
         fileExists,
     });
@@ -148,8 +152,8 @@ function scanComponent(
             throw new Error(`Failed to parse file "${file}" in component "${componentName}": ${errMsgs}`);
         }
 
-        for (const { specifier } of analysis.dependencies) {
-            const resolved = moduleResolver.resolve(filename, specifier);
+        for (const { specifier, isTemplateAsset } of analysis.dependencies) {
+            const resolved = moduleResolver.resolve(filename, specifier, isTemplateAsset ? 'asset' : 'source');
             if (resolved.kind !== 'internal' || !resolved.resolvedPath) continue;
             const target = resolved.resolvedPath;
             const localFile = relativeModulePath(componentDir, target);

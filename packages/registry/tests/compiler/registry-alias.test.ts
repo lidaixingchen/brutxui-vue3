@@ -9,6 +9,82 @@ import { MemoryFileSystemAdapter } from '../../src/fs/memory-fs.js';
 import { createRegistryCompiler } from '../../src/runner/build-runner.js';
 
 describe('Registry component alias compilation', () => {
+    it('delivers configured template asset aliases, source-root and cross-component references', async () => {
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'brutx-template-assets-'));
+        const sourceRoot = path.join(root, 'src');
+        const paths = {
+            componentsDir: path.join(sourceRoot, 'components'),
+            composablesDir: path.join(sourceRoot, 'composables'),
+            directivesDir: path.join(sourceRoot, 'directives'),
+            localesDir: path.join(sourceRoot, 'locales'),
+            libDir: path.join(sourceRoot, 'lib'),
+            typesDir: path.join(sourceRoot, 'types'),
+            manifestPath: path.join(root, 'registry-manifest.json'),
+            outputDir: path.join(root, 'registry'),
+        };
+        const button = 'src/components/button/Button.vue';
+        const template = '<template><img srcset="art/icon.svg 1x, /src/lib/icon.svg?url#logo 2x">'
+            + '<img src="../card/card.svg"><img src="@/assets/badge.svg"><img src="/public.svg"></template>';
+        const svg = '<svg xmlns="http://www.w3.org/2000/svg"/>';
+        function write(file: string, content: string) {
+            const target = path.join(root, file);
+            fs.mkdirSync(path.dirname(target), { recursive: true });
+            fs.writeFileSync(target, content);
+        }
+        try {
+            write('tsconfig.json', JSON.stringify({ compilerOptions: { paths: { 'art/*': ['./src/lib/*'] } } }));
+            write('src/env.d.ts', 'export {};');
+            write(button, template);
+            write('src/components/card/Card.vue', '<template><div /></template>');
+            write('src/components/card/card.svg', svg);
+            write('src/lib/icon.svg', svg);
+            write('src/assets/badge.svg', svg);
+            write('public/public.svg', svg);
+            const manifest = scanComponentFiles(paths);
+            expect(manifest.button.lib).toEqual(['icon.svg']);
+            const { compiler } = await createRegistryCompiler({
+                paths,
+                manifest,
+                metadata: { button: COMPONENT_METADATA.button, card: COMPONENT_METADATA.card },
+                publicProjection: {
+                    button: { componentId: 'button', exports: [
+                        { source: './Button.vue', sourceName: 'default', publicName: 'Button', kind: 'value' },
+                        { source: '../../types/new-type', sourceName: 'NewType', publicName: 'NewType', kind: 'type' },
+                    ] },
+                    card: { componentId: 'card', exports: [
+                        { source: './Card.vue', sourceName: 'default', publicName: 'Card', kind: 'value' },
+                    ] },
+                },
+            });
+
+            const buildInputs = new Set<string>();
+            const typeFile = 'src/types/new-type.ts';
+            await expect(compiler.compileAll({ buildInputs })).rejects.toThrow(/Public projection source not found.*new-type/u);
+            expect(buildInputs).toContain(path.join(root, typeFile));
+            write(typeFile, 'export type NewType = string;');
+
+            const { items } = await compiler.compileAll();
+            const item = items.get('button')!;
+            const files = new Map(item.files.map(file => [file.path, file.content]));
+            expect(files.get('components/ui/button/Button.vue')).toContain('srcset="@/lib/icon.svg 1x, @/lib/icon.svg?url#logo 2x"');
+            expect(files.get('components/ui/button/Button.vue')).toContain('src="/public.svg"');
+            expect(files.get('components/ui/card/card.svg')).toBe(svg);
+            expect(files.get('assets/badge.svg')).toBe(svg);
+            expect(files.get('lib/icon.svg')).toBe(svg);
+            expect(item.registryDependencies).not.toContain('card');
+            expect(validateRegistryItemInternalImports(item, items)).toEqual([]);
+            expect(validateRegistryItemInternalImports({
+                ...item,
+                files: item.files.filter(file => !file.path.endsWith('card.svg')),
+            }, items)).toEqual([expect.stringContaining('references template asset "@/components/ui/card/card.svg"')]);
+
+            write(button, '<template><img src="runtimeAlias/icon.svg"></template>');
+            await expect(compiler.compileAll()).rejects.toThrow(/runtimeAlias\/icon\.svg.*configure its local alias in tsconfig paths/u);
+        } finally {
+            fs.rmSync(root, { recursive: true, force: true });
+        }
+    });
+
     it.each(['disk', 'VFS'])('uses the same source paths for manifest generation and %s registry delivery', async backend => {
         const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), 'brutx-registry-imports-'));
         try {
@@ -41,10 +117,12 @@ describe('Registry component alias compilation', () => {
                     'void svg;',
                     'void styles;',
                     '</script>',
+                    '<template><img src="./template.svg#icon" srcset="./template.svg 1x, ../../lib/art/poster.svg?image&amp;mode=light 2x"></template>',
                 ].join('\n'),
                 'src/components/button/helper.variant.ts': 'export const variant = "dotted";',
                 'src/components/button/icon.svg': '<svg>\r\n<text>合法替换字符 �</text>\r\n</svg>',
                 'src/components/button/button.css': '.button { color: red; }\r\n',
+                'src/components/button/template.svg': '<svg><title>模板资源</title></svg>',
                 'src/components/button/sub/index.ts': 'export { wrap } from "./wrap";',
                 'src/components/button/sub/wrap.ts': [
                     'import { helper } from "./helper";',
@@ -56,6 +134,7 @@ describe('Registry component alias compilation', () => {
                 'src/components/badge/Badge.vue': '<template><span /></template>',
                 'src/lib/adapter.ts': 'export { helper as adapter } from "./sub/helper.js";',
                 'src/lib/sub/helper.ts': 'export { helper } from "@/composables/sub/helper";',
+                'src/lib/art/poster.svg': '<svg><title>共享资源</title></svg>',
                 'src/composables/sub/helper.ts': 'export const helper = "composable";',
             };
             for (const [relativePath, content] of Object.entries(sources)) {
@@ -64,7 +143,8 @@ describe('Registry component alias compilation', () => {
                 fs.writeFileSync(filename, content);
             }
             const manifest = scanComponentFiles(paths);
-            expect(manifest.button.lib).toEqual(['adapter.ts']);
+            expect(manifest.button.lib).toEqual(['adapter.ts', 'art/poster.svg']);
+            expect(manifest.button.files).toContain('template.svg');
             fs.writeFileSync(paths.manifestPath, JSON.stringify(manifest));
 
             const vfs = backend === 'VFS' ? new MemoryFileSystemAdapter({
@@ -100,6 +180,10 @@ describe('Registry component alias compilation', () => {
             expect(files.get('components/ui/button/icon.svg')).toBe(sources['src/components/button/icon.svg']);
             expect(files.get('components/ui/button/Button.vue')).toContain('from "@/components/ui/button/button.css?raw"');
             expect(files.get('components/ui/button/button.css')).toBe(sources['src/components/button/button.css']);
+            expect(files.get('components/ui/button/Button.vue')).toContain('src="./template.svg#icon"');
+            expect(files.get('components/ui/button/Button.vue')).toContain('srcset="./template.svg 1x, @/lib/art/poster.svg?image&amp;mode=light 2x"');
+            expect(files.get('components/ui/button/template.svg')).toBe(sources['src/components/button/template.svg']);
+            expect(files.get('lib/art/poster.svg')).toBe(sources['src/lib/art/poster.svg']);
             expect(files.get('components/ui/button/sub/index.ts')).toContain('from "@/components/ui/button/sub/wrap"');
             expect(files.get('components/ui/button/sub/wrap.ts')).toContain('from "@/components/ui/button/sub/helper"');
             expect(files.get('components/ui/button/sub/wrap.ts')).toContain('from "@/components/ui/badge/Badge.vue"');
@@ -113,6 +197,13 @@ describe('Registry component alias compilation', () => {
             const incomplete = { ...item, files: item.files.filter(file => file.path !== 'lib/sub/helper.ts') };
             expect(validateRegistryItemInternalImports(incomplete)).toEqual([
                 expect.stringContaining('imports "@/lib/sub/helper.js"'),
+            ]);
+            const missingAsset = {
+                ...item,
+                files: item.files.filter(file => file.path !== 'lib/art/poster.svg'),
+            };
+            expect(validateRegistryItemInternalImports(missingAsset, items)).toEqual([
+                expect.stringContaining('references template asset "@/lib/art/poster.svg?image&mode=light"'),
             ]);
 
             const scopedPaths = { ...paths, libDir: path.join(paths.componentsDir, 'button/lib') };
@@ -144,13 +235,17 @@ describe('Registry component alias compilation', () => {
 
             const binaryPath = path.join(paths.componentsDir, 'button/icon.png');
             const invalidUtf8 = Uint8Array.of(0x89, 0x50, 0x4e, 0x47);
-            const importBinary = '<script setup>import icon from "./icon.png"; void icon;</script>';
-            fs.writeFileSync(scopedSource, importBinary);
             fs.writeFileSync(binaryPath, invalidUtf8);
-            await vfs?.writeFile(scopedSource, importBinary);
             await vfs?.writeFile(binaryPath, invalidUtf8);
 
-            await expect(scopedCompiler.compileItem('button')).rejects.toThrow(/icon\.png.*UTF-8/u);
+            for (const importBinary of [
+                '<script setup>import icon from "./icon.png"; void icon;</script>',
+                '<template><img src="./icon.png"></template>',
+            ]) {
+                fs.writeFileSync(scopedSource, importBinary);
+                await vfs?.writeFile(scopedSource, importBinary);
+                await expect(scopedCompiler.compileItem('button')).rejects.toThrow(/icon\.png.*UTF-8/u);
+            }
         } finally {
             fs.rmSync(rootDir, { recursive: true, force: true });
         }
