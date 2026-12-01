@@ -238,6 +238,55 @@ describe('useDataTableSort', () => {
         expect(result.map((r) => r.id)).toEqual([1, 3, 2])
     })
 
+    it('sorts mixed numbers and numeric strings ahead of natural text and missing values', () => {
+        const values = ['資料10', '2.50', NaN, '資料2', '-10.25', -2, 2.5, '', null, undefined]
+        const rows = values.map((value) => ({ value }))
+        const { toggleSort, sortedData } = useDataTableSort<{ value: typeof values[number] }>({
+            columns: [{ id: 'value', header: 'Value', accessorFn: (row) => row.value }],
+            sortable: true,
+        })
+
+        toggleSort('value')
+        expect(sortedData(rows).map(({ value }) => value)).toEqual([
+            '-10.25', -2, '2.50', 2.5, '', '資料2', '資料10', NaN, null, undefined,
+        ])
+        toggleSort('value')
+        expect(sortedData(rows).map(({ value }) => value)).toEqual([
+            '2.50', 2.5, -2, '-10.25', '資料10', '資料2', '', NaN, null, undefined,
+        ])
+    })
+
+    it('orders Date objects, timestamps and parseable date strings on the same timeline', () => {
+        const earlier = '2024-01-02T00:00:00Z'
+        const later = '2024-01-01T23:00:00-03:00'
+        const date = new Date('2024-01-02T01:00:00Z')
+        const timestamp = Date.parse('2024-01-02T01:30:00Z')
+        const rows = [later, date, timestamp, earlier].map((value) => ({ value }))
+        const { toggleSort, sortedData } = useDataTableSort<{ value: number | string | Date }>({
+            columns: [{ id: 'value', header: 'Value', accessorKey: 'value' }],
+            sortable: true,
+        })
+
+        toggleSort('value')
+        expect(sortedData(rows).map(({ value }) => value)).toEqual([earlier, date, timestamp, later])
+        toggleSort('value')
+        expect(sortedData(rows).map(({ value }) => value)).toEqual([later, timestamp, date, earlier])
+    })
+
+    it('keeps natural sorting when the column contains only text and missing values', () => {
+        const values = ['item10', '-10', 'item2', '-1', NaN]
+        const rows = values.map((value) => ({ value }))
+        const { toggleSort, sortedData } = useDataTableSort<{ value: typeof values[number] }>({
+            columns: [{ id: 'value', header: 'Value', accessorKey: 'value' }],
+            sortable: true,
+        })
+
+        toggleSort('value')
+        expect(sortedData(rows).map(({ value }) => value)).toEqual(['-1', '-10', 'item2', 'item10', NaN])
+        toggleSort('value')
+        expect(sortedData(rows).map(({ value }) => value)).toEqual(['item10', 'item2', '-10', '-1', NaN])
+    })
+
     it('resumes the remembered sort when the hidden column is shown again', () => {
         const columnsRef = ref([...columns])
         const { sortState, toggleSort, sortedData } = useDataTableSort({

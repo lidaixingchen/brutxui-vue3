@@ -99,6 +99,10 @@ Use `title` and `description` to label the table. Long Chinese text wraps at nat
 
 Enable sorting via the `sortable` prop. Set `sortable: false` in column definitions to disable sorting for specific columns. Clicking the header toggles between ascending / descending / default.
 
+Sorting uses the column values that remain after filtering. If they include a valid number or `Date`, strings that can be parsed as numbers or dates sort alongside them by numeric value or timestamp. Other values follow in natural text order. Text-only columns use natural order, so `Item2` comes before `Item10`.
+
+Rows whose sort values are `null`, `undefined`, or `NaN` appear last in both directions. An `accessorFn` preserves an `undefined` return value. With `accessorKey`, a missing field or a field containing `undefined` sorts as an empty string. Rows with equal sort keys retain their input order.
+
 Hiding the sorted column or disabling its sorting restores the filtered input order for pagination. Showing and enabling the column again restores the previous sort direction.
 
 ### Enabling Filtering
