@@ -15,6 +15,8 @@ import type { StepperStep } from './types';
 export type { StepperStep };
 
 const MIN_VERTICAL_CONNECTOR_HEIGHT = '2rem'
+const STEPPER_ROOT_SELECTOR = '[data-stepper-root]'
+const STEP_BUTTON_SELECTOR = 'button[data-step-button]'
 
 interface StepperProps {
     steps: StepperStep[];
@@ -110,16 +112,15 @@ function clickStep(index: number) {
 }
 
 function handleStepKeydown(event: KeyboardEvent) {
-    const target = event.target
-    if (!(target instanceof HTMLElement)) return
-    if (target.tagName !== 'BUTTON') return
+    if (!props.clickable) return
 
-    const container = target.closest('[role="list"]')
-    if (!container) return
+    const { currentTarget: root, target } = event
+    if (!(root instanceof HTMLElement) || !(target instanceof HTMLButtonElement)) return
+    if (!target.matches(STEP_BUTTON_SELECTOR) || target.closest(STEPPER_ROOT_SELECTOR) !== root) return
 
-    const buttons = Array.from(container.querySelectorAll<HTMLElement>('[data-step-button]'))
+    const buttons = Array.from(root.querySelectorAll<HTMLButtonElement>(STEP_BUTTON_SELECTOR))
+        .filter(button => button.closest(STEPPER_ROOT_SELECTOR) === root)
     const currentIndex = buttons.indexOf(target)
-    if (currentIndex === -1) return
 
     let nextIndex: number | null = null
     switch (event.key) {
@@ -214,7 +215,7 @@ const connectorClasses = computed(() =>
 </script>
 
 <template>
-    <div :class="rootClass" role="list" :aria-label="t('stepper.progressSteps')" :aria-orientation="orientation" @keydown="handleStepKeydown">
+    <div :class="rootClass" role="list" data-stepper-root :aria-label="t('stepper.progressSteps')" :aria-orientation="orientation" @keydown="handleStepKeydown">
         <template v-for="(step, index) in steps" :key="step.id">
             <!-- Step Item -->
             <div

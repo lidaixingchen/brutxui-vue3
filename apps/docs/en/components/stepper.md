@@ -125,7 +125,7 @@ In vertical mode, each step can inject content via the `#step-{id}` slot when ac
 
 ## Accessibility
 
-- **Keyboard**: Step buttons support arrow key navigation (`←`/`→` in horizontal mode, `↑`/`↓` in vertical mode), `Home`/`End` to jump to the first/last step, `Enter`/`Space` to click the currently focused step
+- **Keyboard**: Arrow keys (`←`/`→` in horizontal mode, `↑`/`↓` in vertical mode) move focus within the current Stepper. `Home` and `End` focus its first and last steps, respectively. A Stepper nested in a slot navigates according to its own orientation. `Enter` or `Space` activates the focused step button.
 - **Focus Management**: Step buttons can be focused via the Tab key
 
 ### Node State Reference
