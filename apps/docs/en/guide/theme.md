@@ -422,29 +422,29 @@ const {
 | `removeCustomVariable(name)` | `(name: \`--${string}\`) => void` | Removes custom inline CSS variable |
 | `toggleColorMode()` | `() => void` | Cycles through light → dark → system |
 | `applyColorMode(mode)` | `(mode: ColorMode) => void` | Explicitly applies specified color mode |
-| `initTheme()` | `() => void` | Restores preference from localStorage or follows system |
+| `initTheme()` | `() => void` | Applies the theme state and starts watching the system color mode. Restores preferences from `localStorage` when no initial snapshot or explicit selection supplies them |
 | `destroy()` | `() => void` | Disposes matchMedia event listeners |
 
 ### Manual initialization for SSR
 
-Set `initialization: 'manual'` in the plugin's `theme` option or in `provideTheme()`, and use the same `initialState` for the server render and the first client render. Call `initTheme()` after all hydration boundaries that use this theme instance have completed.
+For SSR, create the app with `createSSRApp()` and install `BrutxUIPlugin` on both the server and the client. Pass `initialization: 'manual'` and the same `initialState` in the plugin's `theme` option. On the client, call `app.runWithContext(() => useTheme().initTheme())` after every hydration boundary using that theme instance has finished. If you use `provideTheme()` to give a component subtree its own theme, pass the same initialization options and call `initTheme()` on the returned instance after the subtree has hydrated.
 
 Before initialization, `setTheme()`, `applyColorMode()`, and `toggleColorMode()` update the theme instance only. The instance also holds pending custom CSS variable changes. Calling `initTheme()` applies the theme, color mode, and pending CSS variables to the document root, saves explicit preferences, and starts watching the system color mode.
 
 ### Example
 
-Restore preferences at application launch:
+For client-side rendering, you can restore preferences before mounting. Install the plugin, then use `app.runWithContext()` to initialize the theme instance it provides. Components get the same instance from `useTheme()`.
 
 ```ts
 // main.ts
 import { createApp } from 'vue'
 import App from './App.vue'
-import { useTheme } from 'brutx-ui-vue'
+import { BrutxUIPlugin, useTheme } from 'brutx-ui-vue'
 
-const { initTheme } = useTheme()
-initTheme()
-
-createApp(App).mount('#app')
+const app = createApp(App)
+app.use(BrutxUIPlugin)
+app.runWithContext(() => useTheme().initTheme())
+app.mount('#app')
 ```
 
 Switch presets and color modes within components:

@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { createSSRApp, defineComponent, h, nextTick } from 'vue'
+import { createApp, createSSRApp, defineComponent, h, nextTick } from 'vue'
 import { renderToString } from '@vue/server-renderer'
 import { BrutxUIPlugin } from '../plugin'
 import { createTheme, provideTheme, useTheme, destroyFallback, THEME_KEY, type ThemeOptions, type ThemeSnapshot, type UseThemeReturn } from './useTheme'
 
-describe('Theme SSR to Browser Hydration', () => {
+describe('Theme App Initialization and Hydration', () => {
     let host: HTMLDivElement | null = null
 
     beforeEach(() => {
@@ -31,6 +31,43 @@ describe('Theme SSR to Browser Hydration', () => {
                 root.classList.remove(cls)
             }
         })
+    })
+
+    it('restores preferences before mounting the client app and shares them with components', async () => {
+        localStorage.setItem('brutx-theme', 'pastel')
+        localStorage.setItem('brutx-color-mode', 'dark')
+
+        let componentTheme!: UseThemeReturn
+        const App = defineComponent({
+            setup() {
+                componentTheme = useTheme()
+                return () => h('div', `${componentTheme.theme.value}/${componentTheme.resolvedColorMode.value}`)
+            },
+        })
+        host = document.createElement('div')
+        document.body.appendChild(host)
+
+        const app = createApp(App)
+        app.use(BrutxUIPlugin)
+        app.runWithContext(() => useTheme().initTheme())
+        const root = document.documentElement
+        const rootClassesBeforeMount = Array.from(root.classList)
+
+        app.mount(host)
+        try {
+            expect(rootClassesBeforeMount).toEqual(expect.arrayContaining(['theme-pastel', 'dark']))
+            expect(app.runWithContext(() => useTheme())).toBe(componentTheme)
+            expect(host.textContent).toBe('pastel/dark')
+
+            componentTheme.applyColorMode('light')
+            await nextTick()
+
+            expect(host.textContent).toBe('pastel/light')
+            expect(root.classList.contains('dark')).toBe(false)
+            expect(localStorage.getItem('brutx-color-mode')).toBe('light')
+        } finally {
+            app.unmount()
+        }
     })
 
     it('hydrates smoothly from server snapshot matching rendered HTML', async () => {
@@ -226,7 +263,8 @@ describe('Theme SSR to Browser Hydration', () => {
         expect(duringHydration).toEqual(beforeHydration)
         expect(readPreferences()).toEqual(beforeHydration)
 
-        clientTheme.initTheme()
+        expect(clientApp.runWithContext(() => useTheme())).toBe(clientTheme)
+        clientApp.runWithContext(() => useTheme().initTheme())
         expect(readPreferences()).toEqual({
             pastel: false,
             mono: true,

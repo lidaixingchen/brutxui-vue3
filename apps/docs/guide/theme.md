@@ -422,29 +422,29 @@ const {
 | `removeCustomVariable(name)` | `(name: \`--${string}\`) => void` | 移除自定义 CSS 变量 |
 | `toggleColorMode()` | `() => void` | 在 light → dark → system 之间循环切换 |
 | `applyColorMode(mode)` | `(mode: ColorMode) => void` | 设置指定的颜色模式 |
-| `initTheme()` | `() => void` | 从 localStorage 恢复用户偏好，或跟随系统偏好 |
+| `initTheme()` | `() => void` | 应用主题状态并开始监听系统颜色模式。未提供初始快照或显式设置时，从 `localStorage` 恢复用户偏好 |
 | `destroy()` | `() => void` | 清理 matchMedia 监听器（组件卸载时自动调用） |
 
 ### SSR 手动初始化
 
-使用插件的 `theme` 选项或 `provideTheme()` 时，可指定 `initialization: 'manual'`，并在服务端渲染与客户端首帧使用同一份 `initialState`。等所有依赖该主题实例的水合边界完成后，再调用 `initTheme()`。
+服务端渲染时，通过 `createSSRApp()` 创建应用，在服务端和客户端安装 `BrutxUIPlugin`，并为 `theme` 传入 `initialization: 'manual'` 和相同的 `initialState`。等客户端所有使用该主题实例的水合边界完成后，再调用 `app.runWithContext(() => useTheme().initTheme())`。如果通过 `provideTheme()` 为组件子树提供独立主题，请给它传入相同的初始化选项，并在子树水合后对其返回的实例调用 `initTheme()`。
 
 显式初始化之前，`setTheme()`、`applyColorMode()` 和 `toggleColorMode()` 仅更新当前主题实例，自定义 CSS 变量变更也暂存在实例中。调用 `initTheme()` 后，实例将主题、颜色模式及待应用的 CSS 变量同步到文档根元素，保存显式选择，并开始监听系统颜色模式。
 
 ### 使用示例
 
-在应用入口调用 `initTheme` 恢复用户上次的选择：
+纯客户端渲染时，可在挂载前恢复用户偏好。先安装插件，再通过 `app.runWithContext()` 初始化应用提供的主题实例。组件中的 `useTheme()` 会获取同一个实例。
 
 ```ts
 // main.ts
 import { createApp } from 'vue'
 import App from './App.vue'
-import { useTheme } from 'brutx-ui-vue'
+import { BrutxUIPlugin, useTheme } from 'brutx-ui-vue'
 
-const { initTheme } = useTheme()
-initTheme()
-
-createApp(App).mount('#app')
+const app = createApp(App)
+app.use(BrutxUIPlugin)
+app.runWithContext(() => useTheme().initTheme())
+app.mount('#app')
 ```
 
 在组件中切换主题和暗色模式：
