@@ -412,6 +412,23 @@
           "origin": "declared",
           "nullable": false,
           "readonly": true
+        },
+        {
+          "id": "api-component_3Astepper_2FStepper-slots-step_2D_7Bid_7D",
+          "name": "step-{id}",
+          "kind": "slots",
+          "type": {
+            "text": "{}",
+            "literals": [],
+            "references": []
+          },
+          "description": "Customizes the active step’s content in vertical mode. The slot name combines step- with the step’s string or numeric ID.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/stepper/Stepper.vue",
+            "line": 302
+          },
+          "origin": "supplement"
         }
       ]
     }

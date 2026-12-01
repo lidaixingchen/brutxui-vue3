@@ -28,6 +28,19 @@ const content = {
             },
         },
     },
+    supplements: {
+        Stepper: [{
+            name: 'step-{id}',
+            kind: 'slots',
+            type: '{}',
+            origin: 'supplement',
+            source: { file: 'packages/ui/src/components/stepper/Stepper.vue', line: 302 },
+            description: {
+                'zh-CN': '自定义垂直模式下当前步骤的内容。插槽名称由 step- 和步骤的字符串或数字 id 组成。',
+                en: 'Customizes the active step’s content in vertical mode. The slot name combines step- with the step’s string or numeric ID.',
+            },
+        }],
+    },
 } satisfies ApiContent
 
 export default content
