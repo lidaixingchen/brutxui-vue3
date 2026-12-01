@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { parse as parseJsonc } from 'jsonc-parser';
+import { VUE_RUNTIME_PACKAGE } from 'brutx-shared-vue';
 import { isInsideDir, toPosixPath } from 'brutx-shared-vue/path';
 import { hasApplicationSources, isAuxiliaryProjectPath, type TsConfigSourceScope } from './tsconfig-source-scope.js';
 import { DiskFileSystemAdapter, type FileSystemAdapter } from './fs/index.js';
@@ -50,8 +51,8 @@ async function hasVueDependency(cwd: string, fsAdapter: FileSystemAdapter = defa
     try {
         const packageJson: Record<string, Record<string, string> | undefined> = await fsAdapter.readJson(path.join(cwd, 'package.json'));
         return Boolean(
-            packageJson.dependencies?.['vue'] ||
-                packageJson.devDependencies?.['vue'] ||
+            packageJson.dependencies?.[VUE_RUNTIME_PACKAGE] ||
+                packageJson.devDependencies?.[VUE_RUNTIME_PACKAGE] ||
                 packageJson.dependencies?.['nuxt'] ||
                 packageJson.devDependencies?.['nuxt']
         );

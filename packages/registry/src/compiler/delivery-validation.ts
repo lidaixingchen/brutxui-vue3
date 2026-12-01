@@ -1,23 +1,21 @@
 import path from 'node:path'
-import { COMPONENT_METADATA, type RegistryItem } from 'brutx-shared-vue'
+import { COMPONENT_METADATA } from 'brutx-shared-vue'
 import { extractClassifiedModuleSpecifiers } from 'brutx-shared-vue/ast'
 import { createModuleResolver, getModuleSpecifierPath } from 'brutx-shared-vue/module-resolver'
 import { toPosixPath } from 'brutx-shared-vue/path'
 import { requiresRuntimeModule } from './ast-rewriter.js'
-import { analyzeRegistryDeliveryImports, findUndeliveredRegistryImports, MODULE_SOURCE_PATTERN } from './delivery-imports.js'
+import { analyzeRegistryDeliveryImports, findUndeliveredRegistryImports, MODULE_SOURCE_PATTERN, type DeliveryItem } from './delivery-imports.js'
 
 const REGISTRY_ITEM_IGNORED_IMPORTS = new Set([
     'lib/utils.ts',
 ])
 
-type RegistryDeliveryItem = Pick<RegistryItem, 'name' | 'files' | 'registryDependencies'>
-
 const SHARED_DELIVERY_PREFIXES = ['composables/', 'locales/', 'lib/', 'directives/', 'types/']
 const TEMPLATE_ASSET_DELIVERY_PATTERN = /^(?:assets\/|components\/ui\/[^/]+\/).+/u
 
 export function validateRegistryItemDelivery(
-    item: RegistryDeliveryItem,
-    items?: ReadonlyMap<string, RegistryDeliveryItem>,
+    item: DeliveryItem,
+    items?: ReadonlyMap<string, DeliveryItem>,
 ): string[] {
     const { errors, templateAssets } = analyzeRegistryDeliveryImports(item, items)
     const directPrefixes = [`components/ui/${item.name}/`, ...SHARED_DELIVERY_PREFIXES]
@@ -35,13 +33,13 @@ export function validateRegistryItemDelivery(
 }
 
 export function validateRegistryItemInternalImports(
-    item: RegistryDeliveryItem,
-    items?: ReadonlyMap<string, RegistryDeliveryItem>,
+    item: DeliveryItem,
+    items?: ReadonlyMap<string, DeliveryItem>,
 ): string[] {
     return [...findUndeliveredRegistryImports(item, items), ...validateRegistryRuntimeImports(item)]
 }
 
-function validateRegistryRuntimeImports(item: RegistryDeliveryItem): string[] {
+function validateRegistryRuntimeImports(item: DeliveryItem): string[] {
     const errors: string[] = []
     const registryDependencies = new Set(item.registryDependencies)
     const rootDir = path.resolve('registry-item')

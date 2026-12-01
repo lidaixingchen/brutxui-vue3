@@ -19,6 +19,31 @@ function isEntirelyTypeOnlyBindings(
     return false;
 }
 
+function createBindingChecker(sourceFile: ts.SourceFile): ts.TypeChecker {
+    const { fileName, text } = sourceFile;
+    const sourcePath = ts.sys.resolvePath(fileName);
+    const isSourceFile = (filename: string) => ts.sys.resolvePath(filename) === sourcePath;
+    return ts.createProgram([fileName], { allowJs: true, noResolve: true, noLib: true, types: [] }, {
+        getSourceFile: filename => isSourceFile(filename) ? sourceFile : undefined,
+        getDefaultLibFileName: () => '',
+        getCurrentDirectory: ts.sys.getCurrentDirectory,
+        getCanonicalFileName: filename => filename,
+        getNewLine: () => '\n',
+        useCaseSensitiveFileNames: () => true,
+        fileExists: isSourceFile,
+        readFile: filename => isSourceFile(filename) ? text : undefined,
+        writeFile: () => undefined,
+    }).getTypeChecker();
+}
+
+function declaresRuntimeBinding(declaration: ts.Declaration): boolean {
+    if (ts.getCombinedModifierFlags(declaration) & ts.ModifierFlags.Ambient) return false;
+    if (ts.isImportClause(declaration) || ts.isImportEqualsDeclaration(declaration)) return !declaration.isTypeOnly;
+    if (ts.isNamespaceImport(declaration)) return !declaration.parent.isTypeOnly;
+    if (ts.isImportSpecifier(declaration)) return !declaration.isTypeOnly && !declaration.parent.parent.isTypeOnly;
+    return true;
+}
+
 export function analyzeModuleReferences(session: ParseSession): ModuleAnalysisResult {
     const { input, scriptBlocks } = session;
     const rawSource = input.source;
@@ -27,6 +52,19 @@ export function analyzeModuleReferences(session: ParseSession): ModuleAnalysisRe
     const references: ModuleReference[] = [];
     const diagnostics: SourceDiagnostic[] = [...session.diagnostics];
     let hasPartialWarning = false;
+
+    // 普通 script 顶层绑定也可被 script setup 的运行时代码引用。
+    const moduleScript = scriptBlocks.find(block => !block.setup)?.sourceFile;
+    const bindingCheckers = new Map<ts.SourceFile, ts.TypeChecker>();
+    const hasLocalRequireBinding = (sourceFile: ts.SourceFile, location: ts.Node): boolean => {
+        let checker = bindingCheckers.get(sourceFile);
+        if (!checker) {
+            checker = createBindingChecker(sourceFile);
+            bindingCheckers.set(sourceFile, checker);
+        }
+        const symbol = checker.resolveName('require', location, ts.SymbolFlags.Value | ts.SymbolFlags.Alias, false);
+        return symbol?.declarations?.some(declaresRuntimeBinding) ?? false;
+    };
 
     for (const block of scriptBlocks) {
         const sourceFile = block.sourceFile;
@@ -121,7 +159,9 @@ export function analyzeModuleReferences(session: ParseSession): ModuleAnalysisRe
                 ts.isCallExpression(node) &&
                 ts.isIdentifier(node.expression) &&
                 node.expression.text === 'require' &&
-                node.arguments.length === 1
+                node.arguments.length === 1 &&
+                !hasLocalRequireBinding(sourceFile, node.expression) &&
+                !(block.setup && moduleScript && hasLocalRequireBinding(moduleScript, moduleScript))
             ) {
                 const arg = node.arguments[0];
                 hasPartialWarning = true;

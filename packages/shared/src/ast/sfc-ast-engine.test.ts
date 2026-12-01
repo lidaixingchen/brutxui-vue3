@@ -216,6 +216,34 @@ const dynamic = import(\`@/lib/dynamic-helper\`);
             expect(analysis.references.some(r => r.kind === 'require' && r.specifier === 'fs')).toBe(true);
         });
 
+        it('uses lexical value bindings to distinguish local require calls from CommonJS', () => {
+            const code = [
+                'export const setup = (require: (key: string) => unknown) => require("parameter-key");',
+                'declare const require: (id: string) => unknown;',
+                '{ const { require } = rules; require("block-key"); }',
+                'const runtime = require("runtime-package");',
+            ].join('\n');
+            const analysis = SfcAstEngine.analyzeModules(code, './src/runtime.cts');
+            expect(analysis.completeness).toBe('partial');
+            expect(analysis.references).toMatchObject([{ kind: 'require', specifier: 'runtime-package' }]);
+            expect(analysis.diagnostics.filter(d => d.code === 'AST_REQUIRE_CANDIDATE')).toHaveLength(1);
+        });
+
+        it('recognizes module-scope bindings in Vue script setup', () => {
+            const code = [
+                '<script lang="ts">',
+                'import { lookup as require } from "./lookup";',
+                '</script>',
+                '<script setup lang="ts">',
+                'const value = require("application-key");',
+                '</script>',
+                '<template><span>{{ value }}</span></template>',
+            ].join('\n');
+            const analysis = SfcAstEngine.analyzeModules(code, 'Lookup.vue');
+            expect(analysis.completeness).toBe('complete');
+            expect(analysis.references).toMatchObject([{ kind: 'import-declaration', specifier: './lookup' }]);
+        });
+
         it('reports invalid completeness on SFC syntax errors', () => {
             const brokenSfc = `<template><div unclosed></template>`;
             const analysis = SfcAstEngine.analyzeModules(brokenSfc, 'broken.vue');

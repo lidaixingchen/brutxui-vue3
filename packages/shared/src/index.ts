@@ -31,6 +31,8 @@ export type {
 export {
     REGISTRY_FILE_TYPES,
     REGISTRY_ITEM_SCHEMA_URL,
+    VUE_RUNTIME_PACKAGE,
+    SHARED_DEPENDENCIES,
     RegistryIntegrityMismatchError,
     computeRegistryIntegrity,
     computeRegistryManifestIntegrity,

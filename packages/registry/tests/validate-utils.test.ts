@@ -490,6 +490,63 @@ describe('validate-registry helpers', () => {
         expect(validateRegistryItemInternalImports(item)).toEqual([])
     })
 
+    it('requires runtime npm packages in the transitive installation and preserves manual declarations', () => {
+        const item = {
+            ...createRegistryItem('dialog', {
+                description: 'Dialog',
+                files: ['components/ui/dialog/index.ts', 'composables/useDialog.d.mts'],
+                dependencies: ['@types/example'],
+            }),
+            registryDependencies: ['card'],
+        }
+        item.files[0].content = [
+            "import 'vue'",
+            "import 'clsx'",
+            "import 'node:path'",
+            "import type { Shape } from '@example/type-only'",
+            "export type Palette = import('@example/other-types').Palette",
+            "export { type Token } from '@example/theme/types'",
+            "export const load = () => import('@example/renderer/runtime.js')",
+        ].join('\n')
+        item.files[1].content = "export { Shape } from '@example/declaration-export'"
+        const card = {
+            ...createRegistryItem('card', { description: 'Card', files: [] }),
+            registryDependencies: ['button'],
+        }
+        const button = createRegistryItem('button', {
+            description: 'Button',
+            files: [],
+            dependencies: ['@example/renderer@1.2.3', '@example/theme@next'],
+        })
+        const items = new Map([[card.name, card], [button.name, button]])
+
+        expect(validateRegistryItemDelivery(item, new Map([[card.name, card]]))).toEqual([
+            expect.stringMatching(/dialog\/index\.ts:6:\d+.*@example\/theme\/types.*npm package "@example\/theme"/u),
+            expect.stringMatching(/dialog\/index\.ts:7:\d+.*@example\/renderer\/runtime\.js.*npm package "@example\/renderer"/u),
+        ])
+        expect(validateRegistryItemDelivery(item, items)).toEqual([])
+        expect(button.dependencies).toEqual(['@example/renderer@1.2.3', '@example/theme@next'])
+        expect(item.dependencies).toEqual(['@types/example'])
+    })
+
+    it('requires npm package subpaths alongside builtins and locally bound require calls', () => {
+        const item = createRegistryItem('dialog', { description: 'Dialog', files: ['components/ui/dialog/Dialog.vue'] })
+        item.files[0].content = [
+            '<script setup lang="ts">',
+            "import 'node:fs'",
+            "import 'fs/promises'",
+            "import 'events/events.js'",
+            'const require = (key: string) => key',
+            "const value = require('application-key')",
+            '</script>',
+            '<template><div>{{ value }}</div></template>',
+        ].join('\n')
+        expect(validateRegistryItemDelivery(item)).toEqual([
+            expect.stringMatching(/Dialog\.vue:4:\d+.*events\/events\.js.*npm package "events"/u),
+        ])
+        expect(validateRegistryItemDelivery({ ...item, dependencies: ['events@3.3.0'] })).toEqual([])
+    })
+
     it.each([['.js', '.d.ts'], ['.mjs', '.d.mts'], ['.cjs', '.d.cts']])('checks declarations reached through %s specifiers', (requested, declaration) => {
         const item = createRegistryItem('tree-select', {
             description: 'Tree select',

@@ -1,4 +1,4 @@
-import { builtinModules, isBuiltin } from 'node:module';
+import { isBuiltin } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
@@ -325,11 +325,6 @@ function packageIdentity(specifier: string): { packageName: string; packageSubpa
     };
 }
 
-function isNodeBuiltinSpecifier(specifier: string, packageName: string): boolean {
-    if (specifier.startsWith('node:')) return true;
-    return builtinModules.includes(packageName) || builtinModules.includes(`node:${packageName}`);
-}
-
 function aliasMatches(specifier: string, alias: ResolverAlias): AliasMatch | undefined {
     const wildcardIndex = alias.find.indexOf(WILDCARD);
     if (wildcardIndex >= 0) {
@@ -564,7 +559,7 @@ export function createModuleResolver(options: ModuleResolverOptions): ModuleReso
                     specifier,
                     kind: 'external',
                     ...identity,
-                    isNodeBuiltin: isNodeBuiltinSpecifier(modulePath, identity.packageName),
+                    isNodeBuiltin: isBuiltin(modulePath),
                     candidates: [],
                     lookupPaths,
                     diagnostics: [],

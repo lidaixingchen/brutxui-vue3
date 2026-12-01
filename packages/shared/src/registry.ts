@@ -3,6 +3,14 @@ import { CATEGORIES, ComponentCategory } from './types.js';
 
 export const REGISTRY_ITEM_SCHEMA_URL = 'https://ui.shadcn.com/schema/registry-item.json';
 
+export const VUE_RUNTIME_PACKAGE = 'vue';
+
+export const SHARED_DEPENDENCIES = [
+    'clsx',
+    'tailwind-merge',
+    'class-variance-authority',
+] as const;
+
 export const REGISTRY_FILE_TYPES = [
     'registry:ui',
     'registry:hook',

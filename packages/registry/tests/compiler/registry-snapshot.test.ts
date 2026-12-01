@@ -88,6 +88,19 @@ describe('Registry Snapshot & Digest Verification', () => {
         expect(recomputed).toBe(manifest.digest);
     });
 
+    it('rejects external runtime dependencies missing from item metadata before writing a snapshot', async () => {
+        const fs = createVfs();
+        await fs.writeFile(
+            '/virtual/ui/src/components/button/Button.vue',
+            '<script setup lang="ts">import "@example/widgets/controls";</script><template><button /></template>',
+        );
+        const compiler = new RegistryCompiler({ fs, paths, metadata: mockMetadata, publicProjection });
+        const message = /components\/ui\/button\/Button\.vue:1:\d+.*npm package "@example\/widgets".*"button"/u;
+
+        await expect(compiler.compileItem('button')).rejects.toThrow(message);
+        await expect(compiler.compileAll()).rejects.toThrow(message);
+    });
+
     it('invalidates digest when releaseTag or gitCommit is tampered', async () => {
         const fs = createVfs();
         const compiler = new RegistryCompiler({

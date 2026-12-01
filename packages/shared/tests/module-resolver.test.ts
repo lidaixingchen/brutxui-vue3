@@ -284,6 +284,14 @@ describe('module resolver', () => {
         expect(nodeBuiltin.kind).toBe('external');
         expect(nodeBuiltin.packageName).toBe('node:path');
         expect(nodeBuiltin.isNodeBuiltin).toBe(true);
+        expect(resolver.resolve(importer, 'fs/promises').isNodeBuiltin).toBe(true);
+        expect(resolver.resolve(importer, 'events').isNodeBuiltin).toBe(true);
+        expect(resolver.resolve(importer, 'events/events.js')).toMatchObject({
+            kind: 'external',
+            packageName: 'events',
+            packageSubpath: 'events.js',
+            isNodeBuiltin: false,
+        });
     });
 
     it('支持 Windows 反斜杠风格相对说明符并保持统一解析', () => {

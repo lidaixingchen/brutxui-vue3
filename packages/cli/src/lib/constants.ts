@@ -1,6 +1,7 @@
 import { readFile, stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { SHARED_DEPENDENCIES } from 'brutx-shared-vue';
 import type { ProjectType, TrustedPublicKey } from './types.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -30,7 +31,7 @@ async function resolveStylesDir(): Promise<string> {
     throw new Error(`无法定位 styles 目录（已尝试: ${candidates.join(', ')}）`);
 }
 
-export { COMPONENTS, AVAILABLE_COMPONENTS } from 'brutx-shared-vue';
+export { COMPONENTS, AVAILABLE_COMPONENTS, SHARED_DEPENDENCIES } from 'brutx-shared-vue';
 
 export const PNPM_WORKSPACE_MANIFEST = 'pnpm-workspace.yaml';
 
@@ -64,12 +65,6 @@ export const CSS_LOCATIONS: Record<ProjectType, readonly string[]> = {
         'index.css',
     ],
 } as const;
-
-export const SHARED_DEPENDENCIES = [
-    'clsx',
-    'tailwind-merge',
-    'class-variance-authority',
-] as const;
 
 export const COMPONENT_DEPENDENCIES = [
     '@lucide/vue',

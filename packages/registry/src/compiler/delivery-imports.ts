@@ -1,13 +1,19 @@
 import path from 'node:path';
-import { DEFAULT_LIB_EXCLUDE, type RegistryItem } from 'brutx-shared-vue';
+import { DEFAULT_LIB_EXCLUDE, SHARED_DEPENDENCIES, VUE_RUNTIME_PACKAGE, type RegistryItem } from 'brutx-shared-vue';
 import { SfcAstEngine } from 'brutx-shared-vue/ast';
-import { createModuleResolver } from 'brutx-shared-vue/module-resolver';
+import { createModuleResolver, isModuleDeclarationFile } from 'brutx-shared-vue/module-resolver';
 import { toPosixPath } from 'brutx-shared-vue/path';
 import { requiresRuntimeModule } from './ast-rewriter.js';
 
 export const MODULE_SOURCE_PATTERN = /\.(?:vue|[cm]?[jt]sx?)$/u;
+const NPM_PACKAGE_NAME_PATTERN = /^(?:@[a-z\d._-]+\/[a-z\d._-]+|[a-z\d-][a-z\d._-]*)$/iu;
 
-type DeliveryItem = Pick<RegistryItem, 'name' | 'files' | 'registryDependencies'>;
+export type DeliveryItem = Pick<RegistryItem, 'name' | 'files' | 'dependencies' | 'registryDependencies'>;
+
+function getDeclaredPackageName(specifier: string): string {
+    const versionSeparator = specifier.indexOf('@', 1);
+    return versionSeparator < 0 ? specifier : specifier.slice(0, versionSeparator);
+}
 
 export function findUndeliveredRegistryImports(
     item: DeliveryItem,
@@ -22,10 +28,12 @@ export function analyzeRegistryDeliveryImports(
 ) {
     const rootDir = path.resolve('registry-item');
     const files = new Set([...DEFAULT_LIB_EXCLUDE].map(file => toPosixPath(path.resolve(rootDir, 'lib', file))));
+    const packages = new Set<string>([VUE_RUNTIME_PACKAGE, ...SHARED_DEPENDENCIES]);
     const pending = [item];
     const included = new Set([item.name]);
     for (const entry of pending) {
         for (const file of entry.files) files.add(toPosixPath(path.resolve(rootDir, file.path)));
+        for (const specifier of entry.dependencies) packages.add(getDeclaredPackageName(specifier));
         for (const name of entry.registryDependencies) {
             const dependency = items.get(name);
             if (dependency && !included.has(name)) {
@@ -46,12 +54,15 @@ export function analyzeRegistryDeliveryImports(
     for (const file of item.files) {
         if (!MODULE_SOURCE_PATTERN.test(file.path)) continue;
         const filename = path.resolve(rootDir, file.path);
+        const isDeclaration = isModuleDeclarationFile(filename);
         const checkedReferences = new Set<string>();
         for (const reference of SfcAstEngine.analyzeModules(file.content, file.path).references) {
             const isTemplateAsset = reference.kind === 'template-asset';
-            if (!reference.isTypeOnly && !isTemplateAsset) continue;
             const mode = isTemplateAsset ? 'asset' : requiresRuntimeModule(reference) ? 'runtime' : 'type';
-            const key = `${mode}\0${reference.specifier}`;
+            const checksLocalDelivery = isTemplateAsset || reference.isTypeOnly;
+            const checksNpmDependency = mode === 'runtime' && !isDeclaration;
+            if (!checksLocalDelivery && !checksNpmDependency) continue;
+            const key = `${mode}\0${checksLocalDelivery}\0${reference.specifier}`;
             if (checkedReferences.has(key)) continue;
             checkedReferences.add(key);
             const resolution = resolver.resolve(filename, reference.specifier, mode);
@@ -64,10 +75,21 @@ export function analyzeRegistryDeliveryImports(
                 }
                 continue;
             }
-            if (resolution.kind === 'external' && (mode !== 'asset' || reference.specifier.startsWith('/'))) continue;
-
             const { startLine, startColumn } = reference.range;
             const location = `file "${file.path}:${startLine}:${startColumn}"`;
+            if (resolution.kind === 'external' && (mode !== 'asset' || reference.specifier.startsWith('/'))) {
+                const { packageName, isNodeBuiltin } = resolution;
+                if (checksNpmDependency && packageName && !isNodeBuiltin && NPM_PACKAGE_NAME_PATTERN.test(packageName)
+                    && !packages.has(packageName)) {
+                    errors.push(
+                        `${location} imports runtime module "${reference.specifier}", ` +
+                        `but npm package "${packageName}" is not declared in the Registry installation for "${item.name}". ` +
+                        'Declare it in the entry dependencies or in its registryDependencies closure.',
+                    );
+                }
+                continue;
+            }
+            if (!checksLocalDelivery) continue;
             if (mode === 'asset') {
                 errors.push(
                     `${location} references template asset "${reference.specifier}", ` +

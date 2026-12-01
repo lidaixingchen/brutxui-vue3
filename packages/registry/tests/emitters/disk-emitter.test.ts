@@ -245,16 +245,19 @@ describe('DiskEmitter', () => {
         expect(fs.dump()).toEqual(baseline);
     });
 
-    it('refuses to publish a candidate with an undelivered runtime module', async () => {
+    it.each([
+        ['./Missing.vue', 'Missing.vue'],
+        ['@example/widgets/controls', 'npm package "@example/widgets"'],
+    ])('refuses to publish a candidate missing the runtime dependency %s', async (specifier, message) => {
         const fs = new MemoryFileSystemAdapter();
         const emitter = new DiskEmitter(fs);
         await emitter.emit(first, output);
         const baseline = fs.dump();
         const broken = makeResult(
-            '<script setup lang="ts">import "./Missing.vue";</script><template><button /></template>',
+            `<script setup lang="ts">import "${specifier}";</script><template><button /></template>`,
             '0.2.0',
         );
-        await expect(emitter.emit(broken, output)).rejects.toThrow('Missing.vue');
+        await expect(emitter.emit(broken, output)).rejects.toThrow(message);
         expect(fs.dump()).toEqual(baseline);
     });
 

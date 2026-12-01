@@ -30,7 +30,7 @@ export const COMPONENTS: Record<string, RegistryComponentMeta> = {
     avatar: {
         titleZh: '头像',
         category: 'data-display',
-        dependencies: ['reka-ui'],
+        dependencies: ['reka-ui', '@lucide/vue'],
         description: 'User avatar with image, fallback initials, and status indicator support.',
     },
     backtop: {
