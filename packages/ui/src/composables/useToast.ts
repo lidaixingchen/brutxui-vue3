@@ -1,4 +1,4 @@
-import { ref, inject, provide, readonly, getCurrentScope, onScopeDispose, type InjectionKey, type DeepReadonly, type Ref } from 'vue'
+import { computed, ref, inject, provide, readonly, toRaw, getCurrentScope, onScopeDispose, type ComputedRef, type InjectionKey, type DeepReadonly, type Ref } from 'vue'
 import { MAX_TOASTS, DEFAULT_TOAST_DURATION } from '../lib/defaults'
 import type { VariantProps } from 'class-variance-authority'
 import { toastVariants } from '../components/toast/toast-variants'
@@ -62,24 +62,56 @@ export interface UseToastReturn {
 
 export const TOAST_KEY: InjectionKey<UseToastReturn> = Symbol('brutx-toast')
 
+const toastPresentationKeys = new WeakMap<Readonly<ToastItem>, symbol>()
+
+interface ToastPresentation {
+    readonly id: string
+    readonly toast: Readonly<ToastItem>
+    readonly count: number
+    readonly key: symbol
+}
+
+type ToastQueue = UseToastReturn['toasts']
+
+const presentationsByQueue = new WeakMap<ToastQueue, ComputedRef<readonly ToastPresentation[]>>()
+
+export const TOAST_PRESENTATION_KEY: InjectionKey<(id: string) => symbol | undefined> = Symbol('brutx-toast-presentation')
+
+function getToastPresentationKey(toast: Readonly<ToastItem>): symbol | undefined {
+    return toastPresentationKeys.get(toRaw(toast))
+}
+
+export function getToastPresentations(toasts: ToastQueue): ComputedRef<readonly ToastPresentation[]> {
+    const existing = presentationsByQueue.get(toasts)
+    if (existing) return existing
+
+    const presentations = computed<readonly ToastPresentation[]>((previous) => {
+        const previousById = new Map(previous?.map((entry) => [entry.id, entry]))
+        return toasts.value.map((toast) => {
+            const { id } = toast
+            const count = toast.count ?? 1
+            const prior = previousById.get(id)
+            // 自定义 TOAST_KEY 队列以计数增加表示开始新一轮展示。
+            const key = getToastPresentationKey(toast) ?? (!prior || count > prior.count ? Symbol(id) : prior.key)
+            return { id, toast, count, key }
+        })
+    })
+    presentationsByQueue.set(toasts, presentations)
+    return presentations
+}
+
 function createToastInstance(globalOptions?: { grouping?: boolean }) {
     const toasts = ref<ToastItem[]>([])
     const globalGrouping = globalOptions?.grouping ?? false
     const loadingToastIds = new Set<string>()
     let destroyed = false
 
-    // 注意：useToast 层不再启动自动移除定时器。离场倒计时由渲染层（Toast.vue）的
-    // duration 定时器驱动，Toast.vue 在动画完成后 emit('close')，调用方通过
-    // @close="removeToast(toast.id)" 触发状态层移除。这样：
-    // 1. 避免双定时器冲突（useToast + Toast.vue 各起一个 setTimeout）
-    // 2. pauseOnHover 自然生效（仅 Toast.vue 控制 pause/resume）
-    // 3. 离场动画能正常播放（useToast 不会提前从数组移除导致组件卸载）
-
     function addToast(toast: Omit<ToastItem, 'id'>) {
         return enqueueToast(toast)
     }
 
-    function replaceToast(index: number, toast: ToastItem) {
+    function replaceToast(index: number, toast: ToastItem, key = getToastPresentationKey(toasts.value[index])) {
+        if (key !== undefined) toastPresentationKeys.set(toast, key)
         const nextToasts = [...toasts.value]
         nextToasts[index] = toast
         toasts.value = nextToasts
@@ -120,7 +152,7 @@ function createToastInstance(globalOptions?: { grouping?: boolean }) {
                     ...mergedFields,
                     id: existing.id,
                     count: updatedCount,
-                })
+                }, Symbol(existing.id))
 
                 return existing.id
             }
@@ -133,7 +165,9 @@ function createToastInstance(globalOptions?: { grouping?: boolean }) {
             nextToasts = nextToasts.slice(1)
         }
         if (isLoading) loadingToastIds.add(id)
-        toasts.value = [...nextToasts, { ...toast, id, count: toast.count ?? 1 }]
+        const item = { ...toast, id, count: toast.count ?? 1 }
+        toastPresentationKeys.set(item, Symbol(id))
+        toasts.value = [...nextToasts, item]
 
         return id
     }

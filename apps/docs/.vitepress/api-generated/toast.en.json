@@ -30,7 +30,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toast/Toast.vue",
-            "line": 17
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -67,7 +67,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toast/Toast.vue",
-            "line": 18
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -99,7 +99,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toast/Toast.vue",
-            "line": 19
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -131,7 +131,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toast/Toast.vue",
-            "line": 20
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -163,7 +163,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toast/Toast.vue",
-            "line": 21
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -198,7 +198,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toast/Toast.vue",
-            "line": 22
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -230,7 +230,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toast/Toast.vue",
-            "line": 23
+            "line": 24
           },
           "origin": "declared",
           "required": false,
@@ -275,7 +275,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toast/Toast.vue",
-            "line": 24
+            "line": 25
           },
           "origin": "declared",
           "required": false,
@@ -307,7 +307,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toast/Toast.vue",
-            "line": 25
+            "line": 26
           },
           "origin": "declared",
           "required": false,
@@ -395,7 +395,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toast/ToastContainer.vue",
-            "line": 35
+            "line": 46
           },
           "origin": "declared",
           "required": false,
@@ -433,7 +433,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toast/ToastContainer.vue",
-            "line": 36
+            "line": 47
           },
           "origin": "declared",
           "required": false,
@@ -465,7 +465,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toast/ToastContainer.vue",
-            "line": 37
+            "line": 48
           },
           "origin": "declared",
           "required": false,
@@ -489,14 +489,21 @@
           "name": "default",
           "kind": "slots",
           "type": {
-            "text": "{}",
+            "text": "{ toasts: readonly RenderedToast[]; }",
             "literals": [],
-            "references": []
+            "references": [
+              {
+                "name": "RenderedToast",
+                "text": "interface RenderedToast {\n    readonly toast: Readonly<ToastItem>\n    readonly key: symbol\n    readonly close: () => void\n}",
+                "id": "type-packages%2Fui%2Fsrc%2Fcomponents%2Ftoast%2FToastContainer.vue%23RenderedToast"
+              }
+            ]
           },
-          "description": "Custom container content; when provided, the caller renders and manages the toast list. Otherwise, the container automatically renders toasts from useToast.",
+          "description": "Custom rendering for the toast list. Each entry includes the toast data, the current display key, and its close callback. The container renders the list automatically when the slot is omitted.",
           "notes": [],
           "source": {
-            "file": "packages/ui/src/components/toast/ToastContainer.vue"
+            "file": "packages/ui/src/components/toast/ToastContainer.vue",
+            "line": 20
           },
           "origin": "declared",
           "nullable": false

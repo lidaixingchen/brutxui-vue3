@@ -78,21 +78,26 @@ function showCustomToast() {
 
 > 注意：`pauseOnHover` 是 `<Toast>` 组件自身的 prop，不通过 `useToast` 的 `addToast` / `ToastItem` 传递。在自定义 `ToastContainer` 渲染 `<Toast>` 时直接绑定即可。
 
+默认插槽提供可渲染的 `toasts`。每项包含 `toast` 数据、当前展示的 `key` 和对应的 `close`。同类提示合并时保留 `toast.id`，并用新的 `key` 重新开始展示。将 `close` 绑定到离场完成事件，回调只会移除对应的当前展示。
+
 ```vue
 <script setup>
 import { useToast, ToastContainer, Toast } from 'brutx-ui-vue'
 
-const { toasts, addToast, removeToast } = useToast()
+const { addToast } = useToast()
 </script>
 
 <template>
-    <ToastContainer position="bottom-right">
+    <ToastContainer v-slot="{ toasts }" position="bottom-right">
         <Toast
-            v-for="toast in toasts"
-            :key="toast.id"
+            v-for="{ toast, key, close } in toasts"
+            :key="key"
+            :title="toast.title"
+            :description="toast.description"
             :duration="toast.duration"
+            :count="toast.count"
             :pause-on-hover="true"
-            @close="removeToast(toast.id)"
+            @close="close"
         />
     </ToastContainer>
 
@@ -178,7 +183,7 @@ const {
 |------|------|------|
 | `toasts` | `Ref<ToastItem[]>` | 响应式提示列表 |
 | `addToast` | `(toast: Omit<ToastItem, 'id'>) => string` | 添加自定义提示，返回提示 ID |
-| `removeToast` | `(id: string) => void` | 移除指定提示 |
+| `removeToast` | `(id: string) => void` | 按队列 ID 直接移除指定提示 |
 | `clearToasts` | `() => void` | 清除所有提示 |
 | `clearAllTimers` | `() => void` | 清除所有定时器 |
 | `success` | `(title: string, description?: string) => string` | 显示成功提示 |

@@ -79,21 +79,26 @@ function showCustomToast() {
 
 > Note: `pauseOnHover` is a prop on the `<Toast>` component itself, not passed through `useToast`'s `addToast` / `ToastItem`. When rendering `<Toast>` inside a custom `ToastContainer`, bind it directly.
 
+The default slot provides the `toasts` to render. Each entry contains the `toast` data, the current display `key`, and its `close` callback. Grouping keeps `toast.id` stable and starts a new display with a new `key`. Bind `close` to the exit completion event so it only removes its own display while that display is current.
+
 ```vue
 <script setup>
 import { useToast, ToastContainer, Toast } from 'brutx-ui-vue'
 
-const { toasts, addToast, removeToast } = useToast()
+const { addToast } = useToast()
 </script>
 
 <template>
-    <ToastContainer position="bottom-right">
+    <ToastContainer v-slot="{ toasts }" position="bottom-right">
         <Toast
-            v-for="toast in toasts"
-            :key="toast.id"
+            v-for="{ toast, key, close } in toasts"
+            :key="key"
+            :title="toast.title"
+            :description="toast.description"
             :duration="toast.duration"
+            :count="toast.count"
             :pause-on-hover="true"
-            @close="removeToast(toast.id)"
+            @close="close"
         />
     </ToastContainer>
 
@@ -179,7 +184,7 @@ const {
 |------|------|-------------|
 | `toasts` | `Ref<ToastItem[]>` | Reactive toast list |
 | `addToast` | `(toast: Omit<ToastItem, 'id'>) => string` | Add a custom toast, returns the toast ID |
-| `removeToast` | `(id: string) => void` | Remove a specific toast |
+| `removeToast` | `(id: string) => void` | Remove a specific toast directly by its queue ID |
 | `clearToasts` | `() => void` | Clear all toasts |
 | `clearAllTimers` | `() => void` | Clear all timers |
 | `success` | `(title: string, description?: string) => string` | Show a success toast |

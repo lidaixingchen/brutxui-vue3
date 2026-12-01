@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { createApp, defineComponent, effectScope, h, ref, nextTick } from 'vue'
-import { createToast, provideToast, useToast, destroyFallback, DEFAULT_TOAST_DURATION } from './useToast'
+import { createToast, getToastPresentations, provideToast, useToast, destroyFallback, DEFAULT_TOAST_DURATION } from './useToast'
 import { MAX_TOASTS } from '../lib/defaults'
 
 function deferred<T>() {
@@ -433,6 +433,32 @@ describe('useToast', () => {
                 duration: DEFAULT_TOAST_DURATION,
             })
             expect(toasts.value).toContainEqual(expect.objectContaining({ title: 'Failed', variant: 'error' }))
+        })
+
+        it('keeps a new presentation when enqueue and settlement leave the count unchanged', async () => {
+            const { toasts, promise } = createToast(false, { grouping: true })
+            const presentations = getToastPresentations(toasts)
+            const options = { loading: 'Loading', success: 'Done', error: 'Failed' }
+            const first = deferred<string>()
+            const second = deferred<string>()
+            const third = deferred<string>()
+            const firstResult = promise(first.promise, options)
+            const secondResult = promise(second.promise, options)
+            const before = presentations.value[0]
+            expect(before.count).toBe(2)
+
+            first.resolve('first')
+            const thirdResult = promise(third.promise, options)
+            await firstResult
+
+            const after = presentations.value[0]
+            expect(after.id).toBe(before.id)
+            expect(after.count).toBe(before.count)
+            expect(after.key).not.toBe(before.key)
+
+            second.resolve('second')
+            third.resolve('third')
+            await Promise.all([secondResult, thirdResult])
         })
 
         it.each(['clear', 'remove'] as const)('shows the result after manual %s', async (dismiss) => {

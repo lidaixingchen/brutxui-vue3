@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, onMounted, onBeforeUnmount, watch } from 'vue'
+import { computed, getCurrentInstance, inject, ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import { X, CheckCircle, AlertCircle, AlertTriangle, Info, Zap } from '@lucide/vue'
 import { type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
@@ -7,6 +7,7 @@ import Button from '../button/Button.vue'
 import { toastVariants } from './toast-variants'
 import { iconSizeVariants, type IconSize } from '@/lib/icon-size-variants'
 import { useLocale } from '@/composables/useLocale'
+import { TOAST_PRESENTATION_KEY } from '@/composables/useToast'
 import { DEFAULT_TOAST_DURATION } from '@/lib/defaults'
 
 type ToastVariantProps = VariantProps<typeof toastVariants>
@@ -41,6 +42,11 @@ const emit = defineEmits<{ close: [] }>()
 
 const { t } = useLocale()
 
+// 自定义列表可以使用队列 ID 保持组件实例，此时用展示 key 同步倒计时与离场。
+const vnodeKey = getCurrentInstance()?.vnode.key
+const getPresentationKey = inject(TOAST_PRESENTATION_KEY, undefined)
+const presentationKey = computed(() => typeof vnodeKey === 'string' ? getPresentationKey?.(vnodeKey) : undefined)
+
 const isLeaving = ref(false)
 const isPaused = ref(false)
 const isHovering = ref(false)
@@ -49,15 +55,28 @@ const leaveTimer = ref<ReturnType<typeof setTimeout> | undefined>(undefined)
 const remainingTime = ref(props.duration)
 let startTime = 0
 
-function startLeave() {
-    if (isLeaving.value) return
+function clearTimer() {
     if (timer.value) {
         clearTimeout(timer.value)
         timer.value = undefined
     }
+}
+
+function clearLeaveTimer() {
+    if (leaveTimer.value) {
+        clearTimeout(leaveTimer.value)
+        leaveTimer.value = undefined
+    }
+}
+
+function startLeave() {
+    if (isLeaving.value) return
+    clearTimer()
     isLeaving.value = true
+    const leavingKey = presentationKey.value
     leaveTimer.value = setTimeout(() => {
-        emit('close')
+        leaveTimer.value = undefined
+        if (presentationKey.value === leavingKey) emit('close')
     }, LEAVE_ANIMATION_DELAY)
 }
 
@@ -94,12 +113,13 @@ onMounted(() => {
     }
 })
 
-watch(() => props.duration, (newDuration) => {
-    if (isLeaving.value) return
-    if (timer.value) {
-        clearTimeout(timer.value)
-        timer.value = undefined
+watch([() => props.duration, presentationKey], ([newDuration, key], [, previousKey]) => {
+    if (key !== undefined && key !== previousKey) {
+        clearLeaveTimer()
+        isLeaving.value = false
     }
+    if (isLeaving.value) return
+    clearTimer()
     remainingTime.value = newDuration
     if (newDuration > 0) {
         if (isHovering.value && props.pauseOnHover) {
@@ -123,8 +143,8 @@ watch(() => props.pauseOnHover, (pauseOnHover: boolean): void => {
 })
 
 onBeforeUnmount(() => {
-    if (timer.value) clearTimeout(timer.value)
-    if (leaveTimer.value) clearTimeout(leaveTimer.value)
+    clearTimer()
+    clearLeaveTimer()
 })
 
 function onMouseEnter() {
@@ -182,6 +202,7 @@ const progressBarStyle = computed(() => ({
     <div :class="classes" :role="ariaRole" :aria-live="ariaLive" tabindex="0" @mouseenter="onMouseEnter" @mouseleave="onMouseLeave" @keydown="onKeydown">
         <div v-if="duration" class="absolute top-0 left-0 right-0 h-1 overflow-hidden" aria-hidden="true">
             <div
+                :key="presentationKey"
                 class="h-full bg-current animate-nb-shrink"
                 :style="progressBarStyle"
             />

@@ -1,33 +1,44 @@
 <script setup lang="ts">
-import { computed, shallowRef, watch } from 'vue'
+import { computed, provide, shallowRef, watch } from 'vue'
 import { cn } from '@/lib/utils'
 import { DEFAULT_TOAST_MAX_VISIBLE, DEFAULT_TOAST_GAP_PX } from '@/lib/defaults'
-import type { ToastItem, ToastPosition, ToastStackOptions } from '@/composables/useToast'
+import { getToastPresentations, TOAST_PRESENTATION_KEY, useToast, type ToastItem, type ToastPosition, type ToastStackOptions } from '@/composables/useToast'
 import { useLocale } from '@/composables/useLocale'
-import { useToast } from '@/composables/useToast'
 import Toast from './Toast.vue'
 
 const { t } = useLocale()
 const { toasts, removeToast } = useToast()
-const renderedToasts = shallowRef<{ toast: Readonly<ToastItem>; key: symbol }[]>([])
 
-// 新分组提示重启倒计时，异步操作结算引起的计数减少沿用进行中的离场动画。
-watch(toasts, (items) => {
-    const previousById = new Map(renderedToasts.value.map((entry) => [entry.toast.id, entry]))
-    renderedToasts.value = items.map((toast) => {
-        const previous = previousById.get(toast.id)
-        const key = !previous || (toast.count ?? 1) > (previous.toast.count ?? 1)
-            ? Symbol(toast.id)
-            : previous.key
-        return { toast, key }
-    })
+interface RenderedToast {
+    readonly toast: Readonly<ToastItem>
+    readonly key: symbol
+    readonly close: () => void
+}
+
+defineSlots<{
+    /** 自定义提示列表，可使用当前展示的 key 和 close 管理离场。 */
+    default?: (props: { toasts: readonly RenderedToast[] }) => unknown
+}>()
+
+const presentations = getToastPresentations(toasts)
+const renderedToasts = shallowRef<readonly RenderedToast[]>([])
+
+function presentationKeyForId(id: string) {
+    return presentations.value.find((entry) => entry.id === id)?.key
+}
+
+// 同步记录外部队列在同一批渲染期间发出的每次计数变化。
+watch(presentations, (items) => {
+    renderedToasts.value = items.map(({ id, toast, key }) => ({
+        toast,
+        key,
+        close: () => {
+            if (presentationKeyForId(id) === key) removeToast(id)
+        },
+    }))
 }, { immediate: true, flush: 'sync' })
 
-// 当用户未提供 default slot 时，自动渲染 Toast 列表并连接 @close 事件。
-// 这使 <ToastContainer /> 简化用法可用：useToast.addToast 后 toast 自动显示，
-// 离场动画由 Toast.vue 内部定时器驱动，动画完成后 emit('close') 触发 removeToast。
-// 用户仍可通过 <ToastContainer><Toast v-for @close="removeToast" /></ToastContainer>
-// 完全自定义渲染。
+provide(TOAST_PRESENTATION_KEY, presentationKeyForId)
 
 const DEFAULT_EXPAND_DIRECTION: ToastStackOptions['expandDirection'] = 'down'
 
@@ -145,9 +156,9 @@ watch(
 
 <template>
     <div :class="classes" :style="{ ...positionStyle, ...gapStyle }" aria-live="polite" :aria-label="t('toast.container')">
-        <slot>
+        <slot :toasts="renderedToasts">
             <Toast
-                v-for="{ toast, key } in renderedToasts"
+                v-for="{ toast, key, close } in renderedToasts"
                 :key="key"
                 :variant="toast.variant"
                 :size="toast.size"
@@ -155,7 +166,7 @@ watch(
                 :description="toast.description"
                 :duration="toast.duration"
                 :count="toast.count"
-                @close="removeToast(toast.id)"
+                @close="close"
             />
         </slot>
     </div>

@@ -28,7 +28,7 @@ const content = {
                 stack: ['设置可见提示数量上限、提示间距以及容器展开方向。', 'Configures the visible-toast limit, spacing between toasts, and the direction in which the stack expands.'],
                 class: ['追加到固定定位提示容器的 CSS 类。', 'CSS classes added to the fixed-position toast container.'],
             }),
-            slots: describe({ default: ['自定义容器内容；提供时由调用方渲染和管理提示列表，未提供时容器自动渲染 useToast 中的提示。', 'Custom container content; when provided, the caller renders and manages the toast list. Otherwise, the container automatically renders toasts from useToast.'] }),
+            slots: describe({ default: ['自定义渲染提示列表。每项提供 toast 数据、当前展示的 key 和对应的 close 回调。省略插槽时由容器自动渲染。', 'Custom rendering for the toast list. Each entry includes the toast data, the current display key, and its close callback. The container renders the list automatically when the slot is omitted.'] }),
         },
     },
 } satisfies ApiContent

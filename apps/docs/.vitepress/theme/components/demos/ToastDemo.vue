@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import { useToast, ToastContainer, Toast, Button } from 'brutx-ui-vue'
 
-const { toasts, removeToast, addToast, success, error, warning, info } = useToast()
+const { addToast, success, error, warning, info } = useToast()
 
 const pauseOnHover = ref(true)
 </script>
@@ -47,17 +47,18 @@ const pauseOnHover = ref(true)
             </div>
         </div>
 
-        <ToastContainer position="bottom-right">
+        <ToastContainer v-slot="{ toasts }" position="bottom-right">
             <Toast
-                v-for="toast in toasts"
-                :key="toast.id"
+                v-for="{ toast, key, close } in toasts"
+                :key="key"
                 :variant="toast.variant"
                 :size="toast.size"
                 :title="toast.title"
                 :description="toast.description"
                 :duration="toast.duration"
+                :count="toast.count"
                 :pause-on-hover="pauseOnHover"
-                @close="removeToast(toast.id)"
+                @close="close"
             />
         </ToastContainer>
     </div>

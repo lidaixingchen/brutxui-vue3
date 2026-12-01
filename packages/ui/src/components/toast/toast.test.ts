@@ -1,8 +1,8 @@
-import { nextTick } from 'vue'
+import { h, nextTick, provide, readonly, ref } from 'vue'
 import { mount } from '@vue/test-utils'
 import { en } from '@/locales/en'
 import { LOCALE_INJECTION_KEY } from '@/composables/useLocale'
-import { provideToast } from '@/composables/useToast'
+import { createToast, provideToast, TOAST_KEY, type ToastItem } from '@/composables/useToast'
 import Toast from './Toast.vue'
 import ToastContainer from './ToastContainer.vue'
 
@@ -12,6 +12,7 @@ const TEST_ELAPSED_DURATION_MS: number = 2000
 const TEST_RESUMED_DURATION_MS: number = 1000
 const TEST_LEAVE_ANIMATION_DELAY_MS: number = 300
 const TEST_REMAINING_DURATION_MS: number = TEST_TOAST_DURATION_MS - TEST_ELAPSED_DURATION_MS
+type ToastSlotProps = Parameters<NonNullable<InstanceType<typeof ToastContainer>['$slots']['default']>>[0]
 
 describe('Toast', () => {
     afterEach(() => {
@@ -454,40 +455,53 @@ describe('ToastContainer', () => {
         expect(wrapper.findAllComponents(Toast).length).toBe(0)
     })
 
-    it('restarts the grouped toast lifecycle after a close begins in each default container', async () => {
+    it.each(['default', 'custom', 'mixed'] as const)('restarts the grouped lifecycle in %s containers after a close begins', async (mode) => {
         vi.useFakeTimers()
         let toastStore: ReturnType<typeof provideToast> | undefined
 
         const wrapper = mount({
-            components: { ToastContainer },
+            components: { ToastContainer, Toast },
             setup() {
                 toastStore = provideToast({ grouping: true })
-                return {}
+                const { toasts, removeToast } = toastStore
+                return { mode, toasts, removeToast }
             },
-            template: '<div><ToastContainer /><ToastContainer /></div>',
+            template: `
+                <div>
+                    <ToastContainer v-if="mode !== 'custom'" />
+                    <ToastContainer v-if="mode !== 'default'" class="custom-toast-container">
+                        <Toast
+                            v-for="toast in toasts"
+                            :key="toast.id"
+                            :title="toast.title"
+                            :duration="toast.duration"
+                            :count="toast.count"
+                            @close="removeToast(toast.id)"
+                        />
+                    </ToastContainer>
+                </div>
+            `,
         }, { global: globalProvide })
 
-        const firstId = toastStore!.addToast({
+        const notification = {
             title: 'Repeated notification',
-            variant: 'success',
             duration: TEST_TOAST_DURATION_MS,
-        })
+        }
+        const firstId = toastStore!.addToast(notification)
         await nextTick()
-        expect(wrapper.findAllComponents(Toast)).toHaveLength(2)
+        const renderedCount = mode === 'mixed' ? 2 : 1
+        expect(wrapper.findAllComponents(Toast)).toHaveLength(renderedCount)
 
-        await wrapper.findComponent(Toast).find('button[aria-label="Close"]').trigger('click')
+        const closingButton = mode === 'default' ? 'button[aria-label="Close"]' : '.custom-toast-container button[aria-label="Close"]'
+        await wrapper.get(closingButton).trigger('click')
 
-        const groupedId = toastStore!.addToast({
-            title: 'Repeated notification',
-            variant: 'success',
-            duration: TEST_TOAST_DURATION_MS,
-        })
+        const groupedId = toastStore!.addToast(notification)
         await nextTick()
 
         expect(groupedId).toBe(firstId)
         expect(toastStore!.toasts.value).toHaveLength(1)
         expect(toastStore!.toasts.value[0].count).toBe(2)
-        expect(wrapper.findAllComponents(Toast)).toHaveLength(2)
+        expect(wrapper.findAllComponents(Toast)).toHaveLength(renderedCount)
 
         vi.advanceTimersByTime(TEST_TOAST_DURATION_MS - TEST_LEAVE_ANIMATION_DELAY_MS)
         await nextTick()
@@ -507,6 +521,156 @@ describe('ToastContainer', () => {
         await nextTick()
         expect(toastStore!.toasts.value).toHaveLength(0)
         expect(wrapper.findAllComponents(Toast)).toHaveLength(0)
+        wrapper.unmount()
+    })
+
+    it('ignores a scoped close from a previous presentation of the same queue item', async () => {
+        vi.useFakeTimers()
+        let store!: ReturnType<typeof provideToast>
+        let displayed: ToastSlotProps['toasts'] = []
+        const wrapper = mount({
+            setup() {
+                store = provideToast({ grouping: true })
+                return () => h(ToastContainer, null, {
+                    default: (scope: { toasts: typeof displayed }) => {
+                        displayed = scope.toasts
+                        return displayed.map(({ toast, key, close }) => h(Toast, {
+                            key,
+                            title: toast.title,
+                            duration: toast.duration,
+                            onClose: close,
+                        }))
+                    },
+                })
+            },
+        }, { global: globalProvide })
+
+        const item = { title: 'Repeated notification', duration: TEST_TOAST_DURATION_MS }
+        const id = store.addToast(item)
+        await nextTick()
+        const original = displayed[0]
+
+        expect(store.addToast(item)).toBe(id)
+        original.close()
+        await nextTick()
+
+        expect(displayed[0].key).not.toBe(original.key)
+        expect(displayed[0].toast).toMatchObject({ id, count: 2 })
+        displayed[0].close()
+        await nextTick()
+        expect(displayed).toHaveLength(0)
+        wrapper.unmount()
+    })
+
+    it('shares count-based presentation changes across containers using a custom TOAST_KEY queue', async () => {
+        vi.useFakeTimers()
+        const id = 'custom-provider-toast'
+        const queue = ref<ToastItem[]>([{ id, title: 'External notification', duration: TEST_TOAST_DURATION_MS, count: 1 }])
+        const removeToast = vi.fn((id: string) => { queue.value = queue.value.filter((toast) => toast.id !== id) })
+        const scopedEntries = new Map<string, ToastSlotProps['toasts'][number]>()
+        const wrapper = mount({
+            setup() {
+                provide(TOAST_KEY, { ...createToast(), toasts: readonly(queue), removeToast })
+                const scoped = (className: string) => h(ToastContainer, { class: className }, {
+                    default: ({ toasts }: ToastSlotProps) => toasts.map((entry) => {
+                        scopedEntries.set(className, entry)
+                        return h(Toast, {
+                            key: entry.key,
+                            title: entry.toast.title,
+                            duration: entry.toast.duration,
+                            count: entry.toast.count,
+                            onClose: entry.close,
+                        })
+                    }),
+                })
+                return () => h('div', [
+                    h(ToastContainer, { class: 'stock' }),
+                    h(ToastContainer, { class: 'legacy' }, {
+                        default: () => queue.value.map((toast) => h(Toast, {
+                            key: toast.id,
+                            title: toast.title,
+                            duration: toast.duration,
+                            count: toast.count,
+                            onClose: () => removeToast(toast.id),
+                        })),
+                    }),
+                    scoped('scoped-first'),
+                    scoped('scoped-second'),
+                ])
+            },
+        }, { global: globalProvide })
+
+        const initial = scopedEntries.get('scoped-first')!
+        const closeLegacy = () => wrapper.get('.legacy button[aria-label="Close"]').trigger('click')
+        await closeLegacy()
+        expect(wrapper.findAll('.animate-out')).toHaveLength(1)
+
+        queue.value[0].count = 2
+        initial.close()
+        await nextTick()
+        const updated = scopedEntries.get('scoped-first')!
+        expect(updated.key).not.toBe(initial.key)
+        expect(updated.key).toBe(scopedEntries.get('scoped-second')!.key)
+        expect(removeToast).not.toHaveBeenCalled()
+        expect(wrapper.findAll('.animate-out')).toHaveLength(0)
+
+        vi.advanceTimersByTime(TEST_REMAINING_DURATION_MS)
+        await nextTick()
+        expect(wrapper.findAll('.animate-out')).toHaveLength(0)
+        for (const toast of wrapper.findAllComponents(Toast)) expect(toast.text()).toContain('(2)')
+
+        await closeLegacy()
+        queue.value[0].count = 3
+        queue.value[0].count = 2
+        updated.close()
+        await nextTick()
+        const renewed = scopedEntries.get('scoped-first')!
+        expect(renewed.key).not.toBe(updated.key)
+        expect(renewed.key).toBe(scopedEntries.get('scoped-second')!.key)
+        expect(removeToast).not.toHaveBeenCalled()
+        expect(wrapper.findAll('.animate-out')).toHaveLength(0)
+
+        await closeLegacy()
+        queue.value[0].count = 1
+        await nextTick()
+        expect(scopedEntries.get('scoped-first')!.key).toBe(renewed.key)
+        queue.value = [{ ...queue.value[0] }]
+        await nextTick()
+        expect(scopedEntries.get('scoped-second')!.key).toBe(renewed.key)
+        expect(wrapper.findAll('.animate-out')).toHaveLength(1)
+        vi.advanceTimersByTime(TEST_LEAVE_ANIMATION_DELAY_MS)
+        await nextTick()
+        expect(removeToast).toHaveBeenCalledExactlyOnceWith(id)
+        expect(wrapper.findAllComponents(Toast)).toHaveLength(0)
+        wrapper.unmount()
+    })
+
+    it('cancels local timers when a container unmounts during leave', async () => {
+        vi.useFakeTimers()
+        let store!: ReturnType<typeof provideToast>
+        const visible = ref(true)
+        const wrapper = mount({
+            components: { ToastContainer },
+            setup() {
+                store = provideToast()
+                return { visible }
+            },
+            template: '<ToastContainer v-if="visible" />',
+        }, { global: globalProvide })
+
+        const closingId = store.addToast({ title: 'Pending close', duration: TEST_TOAST_DURATION_MS })
+        const activeId = store.addToast({ title: 'Pending timeout', duration: TEST_TOAST_DURATION_MS })
+        await nextTick()
+        await wrapper.get('button[aria-label="Close"]').trigger('click')
+        expect(vi.getTimerCount()).toBe(2)
+        visible.value = false
+        await nextTick()
+        expect(vi.getTimerCount()).toBe(0)
+        vi.advanceTimersByTime(TEST_TOAST_DURATION_MS + TEST_LEAVE_ANIMATION_DELAY_MS)
+
+        expect(store.toasts.value.map((toast) => toast.id)).toEqual([closingId, activeId])
+        store.removeToast(closingId)
+        expect(store.toasts.value.map((toast) => toast.id)).toEqual([activeId])
         wrapper.unmount()
     })
 
