@@ -1,6 +1,7 @@
 import uiPackage from '../../../../../packages/ui/package.json'
-import type { ApiComponent, ApiDefault, ApiKind, ApiMember, ApiSource } from '../../api-types'
+import type { ApiComponent, ApiDefault, ApiKind, ApiLocale, ApiMember, ApiSource } from '../../api-types'
 import { apiAnchorPart } from '../../api-types'
+import { getApiMemberSearchFields } from '../../api-member-search'
 
 const SOURCE_BRANCH_REFERENCE = 'HEAD'
 
@@ -27,10 +28,6 @@ export interface ComponentApiMemberLabels {
     copied: string
     copyFailed: string
     typeLiterals: string
-}
-
-export function getApiMemberAnchorId(member: ApiMember, instance?: string): string {
-    return instance ? instance + '-' + member.id : member.id
 }
 
 export function getApiComponentAnchorId(component: ApiComponent, instance?: string): string {
@@ -69,12 +66,11 @@ export function getApiDefaultMainValue(defaultValue: ApiDefault | undefined, fac
     return defaultValue.declaration.text
 }
 
-export function matchesApiMember(member: ApiMember, query: string): boolean {
+export function matchesApiMember(member: ApiMember, query: string, locale: ApiLocale): boolean {
     const normalizedQuery = query.trim().toLocaleLowerCase()
     if (!normalizedQuery) return true
 
-    return [member.name, member.type.displayText ?? '', member.type.text, member.description, ...member.notes,
-        ...member.type.references.flatMap(reference => [reference.name, reference.text])]
+    return getApiMemberSearchFields(member, locale)
         .some(value => value.toLocaleLowerCase().includes(normalizedQuery))
 }
 
@@ -98,10 +94,4 @@ export function findApiComponent(components: ApiComponent[], name: string): ApiC
 
 export function isApiKind(value: string): value is ApiKind {
     return value === 'props' || value === 'events' || value === 'slots' || value === 'exposes'
-}
-
-export function getApiMemberDisplayName(member: ApiMember): string {
-    if (member.kind === 'events') return '@' + member.name
-    if (member.kind === 'slots') return '#' + member.name
-    return member.name
 }

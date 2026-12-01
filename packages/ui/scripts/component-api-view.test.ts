@@ -5,6 +5,7 @@ import { renderToString } from 'vue/server-renderer'
 import { describe, expect, it, vi } from 'vitest'
 import { apiMemberId, type ApiGroup } from '../../../apps/docs/.vitepress/api-types'
 import { getApiDefaultMainValue, getApiSourceUrl, getApiTypeReferenceAnchorId } from '../../../apps/docs/.vitepress/theme/components/component-api-view'
+import { API_ANCHOR_NAVIGATION_EVENT } from '../../../apps/docs/.vitepress/theme/lib/api-anchor-navigation'
 
 import ComponentApi from '../../../apps/docs/.vitepress/theme/components/ComponentApi.vue'
 
@@ -45,7 +46,7 @@ const apiData: ApiGroup = {
                     kind: 'events',
                     type: { text: '(event: MouseEvent) => void', literals: [], references: [] },
                     description: '触发点击回调',
-                    notes: [],
+                    notes: ['内部处理器会调用 `stopPropagation()`。'],
                     source: { file: 'packages/ui/src/components/button/Button.vue' },
                 },
             ],
@@ -138,6 +139,34 @@ describe('ComponentApi 展示', () => {
             expect(document.activeElement?.id).toBe(memberId)
             expect(wrapper.findAll('tr').some(row => row.attributes('id') === memberId)).toBe(true)
             expect(wrapper.text()).toContain('variant')
+        } finally {
+            wrapper.unmount()
+            window.history.replaceState(null, '', originalUrl)
+            scrollTo.mockRestore()
+        }
+    })
+
+    it('重复导航到同一个锚点会显示被分类筛选隐藏的成员', async () => {
+        const originalUrl = window.location.href
+        const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+        const memberId = apiData.components[0].members[0].id
+        window.history.replaceState(null, '', `#${memberId}`)
+        const wrapper = mount(ComponentApi, { props: { name: 'button', data: apiData }, attachTo: document.body })
+
+        try {
+            await nextTick()
+            const events = wrapper.get('.component-api-category-filter').findAll('button')
+                .find(button => button.text().startsWith('事件'))!
+            await events.trigger('click')
+            expect(wrapper.find(`#${memberId}`).exists()).toBe(false)
+
+            window.dispatchEvent(new Event(API_ANCHOR_NAVIGATION_EVENT))
+            await nextTick()
+            await nextTick()
+
+            expect(window.location.hash).toBe(`#${memberId}`)
+            expect(wrapper.find(`#${memberId}`).exists()).toBe(true)
+            expect(document.activeElement?.id).toBe(memberId)
         } finally {
             wrapper.unmount()
             window.history.replaceState(null, '', originalUrl)
@@ -256,7 +285,7 @@ describe('ComponentApi 展示', () => {
                     { ...component.members[0], name: 'factoryValue', id: apiMemberId(component.id, 'props', 'factoryValue'), default: { declaration: { kind: 'factory', text: '() => []' } } },
                     { ...component.members[0], name: 'absentValue', id: apiMemberId(component.id, 'props', 'absentValue'), default: { declaration: { kind: 'absent' } } },
                     { ...component.members[0], name: 'resolvedFactory', id: apiMemberId(component.id, 'props', 'resolvedFactory'), default: { declaration: { kind: 'factory', text: '() => []' }, resolution: { kind: 'resolved', text: '[]' } } },
-                    { ...component.members[0], name: 'runtimeValue', id: apiMemberId(component.id, 'props', 'runtimeValue'), default: { declaration: { kind: 'absent' }, fallback: '运行时语言文本' } },
+                    { ...component.members[0], name: 'runtimeValue', id: apiMemberId(component.id, 'props', 'runtimeValue'), default: { declaration: { kind: 'absent' }, fallback: '读取 `submitButton.submitting`' } },
                 ],
             }],
         }
@@ -267,6 +296,7 @@ describe('ComponentApi 展示', () => {
         expect(parsed.querySelector('.component-api-root')?.textContent).not.toContain('API 参考')
 
         const wrapper = mount(ComponentApi, { props: { name: 'button', data } })
+        await nextTick()
         const getDefaultText = (name: string) => {
             const member = data.components[0].members.find(item => item.name === name)
             return wrapper.get(`#${member?.id} .component-api-default-value`).text()
@@ -277,11 +307,20 @@ describe('ComponentApi 展示', () => {
         expect(getDefaultText('resolvedFactory')).toBe('[]')
         expect(wrapper.get(`#${data.components[0].members[3].id} .component-api-factory-note`).text()).toContain('按实例调用')
         expect(getDefaultText('runtimeValue')).toBe('—')
-        expect(wrapper.get(`#${data.components[0].members[4].id}-type`).text()).toContain('运行时语言文本')
+        expect(wrapper.get(`#${data.components[0].members[4].id}-type`).text()).toContain('submitButton.submitting')
         expect(wrapper.get(`#${data.components[0].members[2].id}-type`).text()).toContain('未声明默认值')
         expect(wrapper.get(`#${data.components[0].members[0].id}-type`).text()).toContain('声明')
         expect(wrapper.get(`#${data.components[0].members[1].id}-type`).text()).toContain('() => []')
         expect(getApiDefaultMainValue({ declaration: { kind: 'expression', text: 'undefined' } }, '工厂函数')).toBe('undefined')
+
+        for (const [query, names] of [
+            ['submitButton.submitting', ['runtimeValue']],
+            ['按实例调用工厂函数', ['factoryValue', 'resolvedFactory']],
+            ['undefined', ['explicitUndefined']],
+        ] as const) {
+            await wrapper.get('input[type="search"]').setValue(query)
+            expect(wrapper.findAll('.component-api-member-name').map(name => name.text())).toEqual(names)
+        }
         wrapper.unmount()
     })
 
@@ -291,10 +330,12 @@ describe('ComponentApi 展示', () => {
         })
         await nextTick()
         const input = wrapper.get('input[type="search"]')
-        await input.setValue('click')
+        await input.setValue('@click')
         await nextTick()
         expect(wrapper.text()).toContain('@click')
         expect(wrapper.text()).not.toContain('ButtonGroup')
+        await input.setValue('调用 stopPropagation()')
+        expect(wrapper.findAll('.component-api-member-name').map(name => name.text())).toEqual(['@click'])
         expect(wrapper.find('[aria-label="按组件筛选"]').exists()).toBe(false)
 
         await wrapper.setProps({ data: { ...apiData, locale: 'en' } })

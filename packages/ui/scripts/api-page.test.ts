@@ -4,6 +4,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMarkdownRenderer, disposeMdItInstance } from '../../../apps/docs/node_modules/vitepress/dist/node/index.js'
 import { createApiPagePlugin, createApiPageSearchOptions, getApiPageInvocations, parseApiPageMarkdown } from '../../../apps/docs/.vitepress/api-page'
+import { splitApiSearchSections } from '../../../apps/docs/.vitepress/api-search-sections'
 
 interface ApiPageTestEnvironment extends Record<string, unknown> {
     path: string
@@ -293,7 +294,12 @@ describe('VitePress 组件 API 页面编译与搜索', () => {
             createEnvironment('components/button.md'),
             md,
         )
-        expect(zhHtml).toContain('按钮标签')
+        const zhMember = zhHtml.match(/<h3>Button modelValue [^\n]+<\/h3><p data-api-search="zh-CN">([^\n]+)<\/p>/u)?.[1]
+        for (const field of ['按钮标签', '备注', '运行时回退', '按实例调用工厂函数', 'Value summary', 'ButtonValue', 'export type', '&#39;literal&#39;', 'createValue()', 'resolvedValue']) {
+            expect(zhMember).toContain(field)
+        }
+        expect(zhMember).not.toContain('example.com')
+        expect(zhMember).not.toContain('Runtime fallback')
         expect(zhHtml).toContain('href="#first-api-component%3Abutton%2FButton-props-modelValue"')
         expect(zhHtml).toContain('href="#second-api-component%3Abutton%2FButton-props-modelValue"')
 
@@ -305,6 +311,10 @@ describe('VitePress 组件 API 页面编译与搜索', () => {
 
         expect(enHtml).toContain('Button label')
         expect(enHtml).not.toContain('按钮标签')
+        expect(enHtml).toContain('Member note')
+        expect(enHtml).toContain('Runtime fallback')
+        expect(enHtml).toContain('Factory evaluated per instance')
+        expect(enHtml).not.toContain('运行时回退')
         expect(enHtml).toContain('href="#first-api-component%3Abutton%2FButton-props-modelValue"')
         expect(enHtml).toContain('href="#second-api-component%3Abutton%2FButton-props-modelValue"')
         expect(enHtml.match(/<script setup/gu)).toBeNull()
@@ -331,6 +341,27 @@ describe('VitePress 组件 API 页面编译与搜索', () => {
         const duplicateMemberMd = await createRenderer()
         expect(() => duplicateMemberMd.render('<ComponentApi name="button" />', createEnvironment('components/button.md')))
             .toThrow(/\[API_DATA_MEMBER_ID_DUPLICATE\]/u)
+    })
+
+    it('保留安全的搜索 HTML，并按纯文本索引中文短语与泛型签名', async () => {
+        writeGroup('zh-CN', '接收当前表单的完整值对象，组件内部点击处理器会调用')
+        const md = await createRenderer()
+        const search = createApiPageSearchOptions(pluginOptions)
+        const source = '# 页面\n\n## API\n\n<ComponentApi name="button" instance="first" />\n\n## 其他\n\n原有正文'
+        const env = createEnvironment('components/button.md')
+        const html = search._render(source, env, md)
+        const sections = [...splitApiSearchSections(env.path, html)]
+        const member = sections.find(section => section.anchor === 'first-api-component%3Abutton%2FButton-props-modelValue')
+
+        expect(html).toContain('Record&lt;string, unknown&gt;')
+        expect(html).not.toContain('Record<string, unknown>')
+        expect(member?.titles).toEqual(['页面', 'API', 'Button modelValue'])
+        expect(member?.text).toContain('export type ButtonValue = Record<string, unknown>')
+        expect(member?.text).not.toContain('Record&lt;string')
+        for (const phrase of ['完整值对象', '内部点击处理器']) {
+            expect(member?.text.split(/\s+/u).some(term => term.startsWith(phrase))).toBe(true)
+        }
+        expect(sections.find(section => section.titles.at(-1) === '其他')?.text.trim()).toBe('原有正文')
     })
 })
 
@@ -362,10 +393,20 @@ function writeGroup(locale: 'zh-CN' | 'en', buttonDescription: string): void {
                         id: 'api-component%3Abutton%2FButton-props-modelValue',
                         name: 'modelValue',
                         kind: 'props',
-                        type: { text: 'string', literals: [], references: [] },
-                        description: buttonDescription,
-                        notes: [],
+                        type: {
+                            text: 'string',
+                            displayText: 'Value summary',
+                            literals: ["'literal'"],
+                            references: [{ name: 'ButtonValue', text: 'export type ButtonValue = Record<string, unknown>', id: 'button-value' }],
+                        },
+                        description: `[${buttonDescription}](https://example.com)`,
+                        notes: [locale === 'en' ? '`Member note`' : '`备注`'],
                         source: { file: 'Button.vue' },
+                        default: {
+                            declaration: { kind: 'factory', text: 'createValue()' },
+                            resolution: { kind: 'resolved', text: 'resolvedValue' },
+                            fallback: locale === 'en' ? 'Runtime fallback' : '运行时回退',
+                        },
                     },
                 ],
             },

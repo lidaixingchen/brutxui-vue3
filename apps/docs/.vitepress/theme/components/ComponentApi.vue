@@ -3,12 +3,13 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } fro
 import { Search, X } from '@lucide/vue'
 import { Button, Input, Select, SelectContent, SelectItem, SelectTrigger } from 'brutx-ui-vue'
 import { SelectValue } from 'reka-ui'
+import { getApiFactoryInstanceLabel, getApiMemberAnchorId } from '../../api-member-search'
 import { API_KINDS, type ApiGroup, type ApiKind } from '../../api-types'
+import { API_ANCHOR_NAVIGATION_EVENT } from '../lib/api-anchor-navigation'
 import ComponentApiMember from './ComponentApiMember.vue'
 import {
     getApiComponentAnchorId,
     getApiKindAnchorId,
-    getApiMemberAnchorId,
     getApiTypeReferenceAnchorId,
     matchesApiMember,
     matchesApiName,
@@ -67,6 +68,7 @@ const isHydrated = ref(false)
 const copyTimers = new Map<string, ReturnType<typeof setTimeout>>()
 const copyOperations = new Map<string, number>()
 let pageGeneration = 0
+let pendingHashTarget = ''
 
 const isNameResolved = computed(() => matchesApiName(props.name, props.data))
 const fixedComponent = computed(() => {
@@ -102,7 +104,7 @@ const anchorableMembers = computed(() => baseComponents.value.flatMap(component 
 ))
 
 const searchMatchedMembers = computed(() => allScopedMembers.value.filter(({ member }) =>
-    matchesApiMember(member, searchQuery.value),
+    matchesApiMember(member, searchQuery.value, props.data.locale),
 ))
 
 const kindCounts = computed<Record<ApiKind, number>>(() => Object.fromEntries(
@@ -197,6 +199,7 @@ function getLabels(locale: ApiGroup['locale']): ComponentApiLabels {
 }
 
 const memberLabels = computed<ComponentApiMemberLabels>(() => {
+    const factoryInstance = getApiFactoryInstanceLabel(props.data.locale)
     if (props.data.locale === 'en') {
         return {
             required: 'Required',
@@ -211,7 +214,7 @@ const memberLabels = computed<ComponentApiMemberLabels>(() => {
             resolutionExpression: 'Resolution expression',
             fallback: 'Runtime fallback',
             fallbackExplanation: 'Applied by the component under the documented runtime conditions.',
-            factoryInstance: 'Factory evaluated per instance',
+            factoryInstance,
             source: 'Source',
             typeReferences: 'Referenced types',
             typeReferenceDefinition: 'Type definition',
@@ -237,7 +240,7 @@ const memberLabels = computed<ComponentApiMemberLabels>(() => {
         resolutionExpression: '解析表达式',
         fallback: '运行时回退',
         fallbackExplanation: '组件在说明的运行条件下采用此回退值。',
-        factoryInstance: '按实例调用工厂函数',
+        factoryInstance,
         source: '来源',
         typeReferences: '关联类型',
         typeReferenceDefinition: '类型定义',
@@ -337,6 +340,8 @@ function revealHashTarget(): boolean {
     const componentAnchors = component ? [getApiComponentAnchorId(component, props.instance), ...API_KINDS.map(kind => getApiKindAnchorId(component, kind, props.instance))] : []
     const targetId = typeReference?.targetId ?? member?.anchorId ?? componentAnchors.find(anchor => matchesHash(anchor, hash))
     if (!targetId) return false
+    if (pendingHashTarget === targetId) return true
+    pendingHashTarget = targetId
 
     searchQuery.value = ''
     selectedComponentId.value = 'all'
@@ -344,6 +349,8 @@ function revealHashTarget(): boolean {
     collapsedSections.value = new Set()
 
     void nextTick(() => {
+        if (pendingHashTarget !== targetId) return
+        pendingHashTarget = ''
         const target = document.getElementById(targetId)
         if (!target) return
 
@@ -394,12 +401,14 @@ onMounted(() => {
     isHydrated.value = true
     window.addEventListener('hashchange', handleHashChange)
     window.addEventListener('popstate', handleHashChange)
+    window.addEventListener(API_ANCHOR_NAVIGATION_EVENT, handleHashChange)
     if (!revealHashTarget()) applyDefaultKind()
 })
 
 onBeforeUnmount(() => {
     window.removeEventListener('hashchange', handleHashChange)
     window.removeEventListener('popstate', handleHashChange)
+    window.removeEventListener(API_ANCHOR_NAVIGATION_EVENT, handleHashChange)
     clearCopyFeedback()
 })
 

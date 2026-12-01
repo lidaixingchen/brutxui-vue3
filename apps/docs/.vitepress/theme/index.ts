@@ -14,6 +14,7 @@ import ThemeToggle from './components/ThemeToggle.vue';
 import ThemePlayground from './components/ThemePlayground.vue';
 import Logo from './components/Logo.vue';
 import TranslationBanner from './components/TranslationBanner.vue';
+import { installApiAnchorNavigation } from './lib/api-anchor-navigation';
 import 'v-calendar/style.css';
 import './style.css';
 
@@ -41,7 +42,8 @@ const GLOBAL_COMPONENTS: Record<string, Component> = {
 export default {
     extends: DefaultTheme,
     Layout,
-    enhanceApp({ app }) {
+    enhanceApp({ app, router }) {
+        installApiAnchorNavigation(router);
         // 注册全局框架组件
         for (const [name, component] of Object.entries(GLOBAL_COMPONENTS)) {
             app.component(name, component);

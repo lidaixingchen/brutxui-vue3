@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { defineComponent, h, type VNodeChild } from 'vue'
+import { defineComponent, h } from 'vue'
+import { parseApiDescription } from '../../api-description'
 
 interface Props {
     text: string
@@ -7,48 +8,21 @@ interface Props {
 
 const props = defineProps<Props>()
 
-function resolveHref(value: string): string | undefined {
-    const href = value.trim()
-    if (/^(https?:\/\/|mailto:|tel:)/i.test(href)) return href
-    if (/^(#|\?)/.test(href)) return href
-    if (/^\/(?!\/)|^\.\.?\//.test(href)) return href
-    return undefined
-}
-
 function renderDescription() {
-    const nodes: VNodeChild[] = []
-    const token = /\[([^\]]+)\]\(([^\s)]+)\)|`([^`]+)`/g
-    let cursor = 0
-
-    for (const match of props.text.matchAll(token)) {
-        const index = match.index ?? 0
-        if (index > cursor) nodes.push(props.text.slice(cursor, index))
-
-        const label = match[1]
-        const href = match[2]
-        const code = match[3]
-        if (label !== undefined && href !== undefined) {
-            const safeHref = resolveHref(href)
-            if (safeHref) {
-                const external = /^https?:\/\//i.test(safeHref)
-                nodes.push(h('a', {
-                    href: safeHref,
-                    ...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {}),
-                    class: 'font-bold underline underline-offset-2 text-brutal-fg',
-                }, label))
-            } else {
-                nodes.push(match[0])
-            }
-        } else if (code !== undefined) {
-            nodes.push(h('code', { class: 'px-1 py-0.5 font-mono text-brutal-fg bg-brutal-muted border border-brutal' }, code))
-        } else {
-            nodes.push(match[0])
+    return parseApiDescription(props.text).map(part => {
+        if (part.kind === 'link') {
+            const external = /^https?:\/\//i.test(part.href)
+            return h('a', {
+                href: part.href,
+                ...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {}),
+                class: 'font-bold underline underline-offset-2 text-brutal-fg',
+            }, part.text)
         }
-        cursor = index + match[0].length
-    }
-
-    if (cursor < props.text.length) nodes.push(props.text.slice(cursor))
-    return nodes
+        if (part.kind === 'code') {
+            return h('code', { class: 'px-1 py-0.5 font-mono text-brutal-fg bg-brutal-muted border border-brutal' }, part.text)
+        }
+        return part.text
+    })
 }
 
 defineOptions({

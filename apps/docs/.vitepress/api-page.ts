@@ -1,6 +1,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import type { MarkdownEnv, MarkdownRenderer } from 'vitepress'
+import { getApiMemberAnchorId, getApiMemberSearchFields } from './api-member-search'
+import { renderApiSearchText } from './api-search-sections'
 import type { ApiGroup } from './api-types'
 import {
     createApiPagePosition,
@@ -205,7 +207,7 @@ export function validateApiPageCalls(
         const components = selectApiComponents(call.group, data, call.subcomponent, call.position)
         for (const component of components) {
             for (const member of component.members) {
-                const id = call.instance ? `${call.instance}-${member.id}` : member.id
+                const id = getApiMemberAnchorId(member, call.instance)
                 if (seen.has(id) || existingIds.has(id)) {
                     throw diagnostic(call.position, 'API_PAGE_ANCHOR_DUPLICATE', `API 成员锚点 ${id} 在页面中重复`)
                 }
@@ -222,10 +224,10 @@ export function renderSearchProjection(call: ApiPageInvocation, _options: ApiPag
 
     for (const component of components) {
         for (const member of component.members) {
-            const id = call.instance ? `${call.instance}-${member.id}` : member.id
+            const id = getApiMemberAnchorId(member, call.instance)
             const title = `${component.name} ${member.name}`
-            const text = [member.name, member.type?.text, member.description].filter(Boolean).join(' ')
-            blocks.push(`<h3>${escapeHtml(title)} <a href="#${escapeAttribute(id)}">API</a></h3><p>${escapeHtml(text)}</p>`)
+            const text = getApiMemberSearchFields(member, data.locale).join(' ')
+            blocks.push(`<h3>${escapeHtml(title)} <a href="#${escapeAttribute(id)}">API</a></h3>${renderApiSearchText(escapeHtml(text), data.locale)}`)
         }
     }
 

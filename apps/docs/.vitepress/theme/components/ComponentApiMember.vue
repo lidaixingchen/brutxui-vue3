@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { AlertCircle, Check, Copy } from '@lucide/vue'
 import { Button } from 'brutx-ui-vue'
+import { getApiMemberDisplayName } from '../../api-member-search'
 import type { ApiDefault, ApiLocale, ApiMember, ApiSource } from '../../api-types'
 import ComponentApiDescription from './ComponentApiDescription.vue'
 import {
@@ -9,7 +10,6 @@ import {
     getApiSourceFileName,
     getApiSourceUrl,
     getApiTypeReferenceAnchorId,
-    getApiMemberDisplayName,
     type ComponentApiMemberLabels,
 } from './component-api-view'
 

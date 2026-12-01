@@ -3,6 +3,7 @@ import { createRequire } from 'node:module'
 import path from 'node:path'
 import { resolvePages, type createServer, type DefaultTheme, type SiteConfig, type UserConfig } from 'vitepress'
 import { createApiPageSearchOptions, type ApiPagePluginOptions, type ApiPageSearchOptions } from './api-page'
+import { splitApiSearchSections } from './api-search-sections'
 import { docsPagePath } from './site-translations'
 
 type VitePlugin = Extract<NonNullable<NonNullable<UserConfig['vite']>['plugins']>[number], { name: string }>
@@ -30,27 +31,6 @@ interface PageSearch {
 const SEARCH_MODULE = '/@localSearchIndex'
 const SEARCH_FIELDS = ['title', 'titles', 'text']
 const SEARCH_STORE_FIELDS = ['title', 'titles']
-
-function splitSearchPage(id: string, html: string): SearchDocument[] {
-    const groups = html.split(/<h(\d).*?>(.*?<a.*? href="#.*?".*?>.*?<\/a>)<\/h\1>/giu)
-    groups.shift()
-    const documents: SearchDocument[] = []
-    const parents: string[] = []
-    const stripTags = (value: string) => value.replace(/<[^>]*>/gu, '')
-    for (let i = 0; i < groups.length; i += 3) {
-        const [level, heading, content] = groups.slice(i, i + 3)
-        const match = /(.*?)<a.*? href="#(.*?)".*?>.*?<\/a>/iu.exec(heading)
-        if (!match || !content) continue
-        const title = stripTags(match[1]).trim()
-        if (!title) continue
-        const depth = Number(level) - 1
-        const titles = parents.slice(0, depth).filter(Boolean)
-        documents.push({ id: match[2] ? `${id}#${match[2]}` : id, title, titles, text: stripTags(content) })
-        if (depth === 0) parents.length = 0
-        parents[depth] = title
-    }
-    return documents
-}
 
 function collectIncludes(root: string, page: string): Set<string> {
     const inputs = new Set<string>([page])
@@ -88,7 +68,9 @@ export function createApiSearchDev(pageOptions: ApiPagePluginOptions) {
     let routes: SiteRoutes
     let refreshQueue = Promise.resolve()
     let renderPage: (context: { file: string }) => Promise<void>
-    const miniSearch: NonNullable<DefaultTheme.LocalSearchOptions['miniSearch']> = {}
+    const miniSearch: NonNullable<DefaultTheme.LocalSearchOptions['miniSearch']> = {
+        _splitIntoSections: splitApiSearchSections,
+    }
     const catalogPath = path.normalize(pageOptions.catalogPath)
 
     const options: ApiPageSearchOptions & Pick<DefaultTheme.LocalSearchOptions, 'miniSearch'> = {
@@ -196,7 +178,12 @@ export function createApiSearchDev(pageOptions: ApiPagePluginOptions) {
                 const page = path.relative(site.srcDir, absolute).split(path.sep).join('/')
                 const locale = Object.keys(site.site.locales).find(key => key !== 'root' && page.startsWith(`${key}/`)) ?? 'root'
                 const id = path.posix.join(site.site.base, docsPagePath(routes.rewrites.map[page] ?? page, site.cleanUrls))
-                const documents = splitSearchPage(id, html)
+                const documents = [...splitApiSearchSections(file, html)].map(({ anchor, titles, text }) => ({
+                    id: anchor ? `${id}#${anchor}` : id,
+                    title: titles.at(-1)!,
+                    titles: titles.slice(0, -1),
+                    text,
+                }))
                 const inputs = collectIncludes(site.srcDir, absolute)
                 server.watcher.add([...inputs])
                 for (const input of apiInputs.get(absolute) ?? []) inputs.add(path.normalize(input))
