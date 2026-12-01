@@ -231,6 +231,34 @@ test('consumer and cost fixtures select their real execution checks', () => {
     assert.equal(classifyGitChangePaths(['packages/cli/scripts/test-consumers.mjs']).consumers, true)
     assert.equal(classifyGitChangePaths(['packages/ui/perf/fixtures/consumer-lock.yaml']).cost, true)
     assert.equal(classifyGitChangePaths(['packages/shared/src/api-contract.ts']).cost, true)
+    assert.deepEqual(classifyGitChangePaths(['scripts/testing/consumer-matrix.mjs']), expectedFlags('tooling', 'consumers'))
+})
+
+test('a pull request changing the shared lock installer selects consumers and the browser cost checks', (t) => {
+    const repository = mkdtempSync(path.join(os.tmpdir(), 'brutx-consumer-lock-scope-'))
+    t.after(() => rmSync(repository, { recursive: true, force: true }))
+    const git = (...args) => execFileSync('git', args, { cwd: repository, encoding: 'utf8' }).trim()
+
+    git('init', '--quiet')
+    git('config', 'user.name', 'Scope Test')
+    git('config', 'user.email', 'scope@example.test')
+
+    const file = 'scripts/testing/consumer-lock.mjs'
+    const installer = path.join(repository, file)
+    mkdirSync(path.dirname(installer), { recursive: true })
+    writeFileSync(installer, 'export const installer = true\n')
+    git('add', '--', file)
+    git('commit', '--quiet', '-m', 'base')
+    const base = git('rev-parse', 'HEAD')
+
+    writeFileSync(installer, 'export const installer = false\n')
+    git('add', '--', file)
+    git('commit', '--quiet', '-m', 'change shared lock installer')
+    const head = git('rev-parse', 'HEAD')
+
+    const flags = classifyCiChangeScope({ eventName: 'pull_request', base, head, cwd: repository })
+    assert.deepEqual(flags, expectedFlags('tooling', 'consumers', 'cost'))
+    assert.deepEqual(selectCiChecks(flags), ['tooling', 'quality', 'test', 'browser', 'consumers'])
 })
 
 test('root build inputs and change-scope logic force a full comparable run', () => {

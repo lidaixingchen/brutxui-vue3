@@ -352,6 +352,7 @@ function classifyScriptPath(file, flags) {
 
     if (isWithin(file, 'scripts/testing')) {
         mark(flags, 'consumers')
+        if (file === 'scripts/testing/consumer-lock.mjs') mark(flags, 'cost')
         return
     }
 }

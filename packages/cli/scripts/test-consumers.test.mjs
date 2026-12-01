@@ -381,7 +381,7 @@ test('consumer locks refresh a same-version candidate and retain per-matrix reso
         { id: 'C1', pin: c1Pin, expectedPinVersion: firstVersion },
         { id: 'C3', pin: c3Pin, expectedPinVersion: secondVersion },
     ];
-    const exercise = (matrix, tarballPath, update = false) => {
+    const exercise = (matrix, tarballPath, update = false, templateOptions = { lockDirectory }) => {
         const { id, pin } = matrix;
         const root = fs.mkdtempSync(path.join(directory, `${id}-`));
         const importer = id === 'C3' ? path.join(root, 'apps/web') : root;
@@ -400,7 +400,7 @@ test('consumer locks refresh a same-version candidate and retain per-matrix reso
             directory: root,
             id,
             artifact: { name: artifactName, tarballPath },
-            lockDirectory,
+            ...templateOptions,
             env: { ...env, BRUTX_UPDATE_CONSUMER_LOCKS: update ? '1' : '0' },
         });
         const fromCandidate = `
@@ -451,6 +451,9 @@ test('consumer locks refresh a same-version candidate and retain per-matrix reso
         assert.match(refreshedTemplate, /^ {2}excludeLinksFromLockfile: false$/m);
         assert.equal(exercise(matrix, added), firstVersion);
         if (matrix.id === 'C1') {
+            const explicitTemplatePath = path.join(directory, 'consumer-lock.yaml');
+            fs.copyFileSync(templatePath, explicitTemplatePath);
+            assert.equal(exercise(matrix, added, false, { templatePath: explicitTemplatePath }), firstVersion);
             stale(changed, `dependencies.${dependencyName}（"${firstRange}" → "${secondRange}"）`);
             assert.equal(exercise(matrix, changed, true), secondVersion);
             assert.equal(exercise(matrix, changed), secondVersion);
