@@ -1,6 +1,7 @@
 import path from 'path';
 import { SfcAstEngine } from 'brutx-shared-vue/ast';
 import { getModuleSpecifierPath } from 'brutx-shared-vue/module-resolver';
+import { REGISTRY_PATH_PREFIXES } from './constants.js';
 import { registryImportAlias } from './project-imports.js';
 import type { ProjectContext } from './project-context.js';
 import type { BrutxManifest, InstalledComponentManifest, RegistryItem } from './types.js';
@@ -8,6 +9,12 @@ import type { BrutxManifest, InstalledComponentManifest, RegistryItem } from './
 export interface PlannedComponentSource {
     componentName: string;
     content: string;
+}
+
+function relativeImportPath(importer: string, target: string): string {
+    const relative = path.relative(path.dirname(importer), target).split(path.sep).join('/');
+    if (!relative) return '.';
+    return relative === '..' || relative.startsWith('../') ? relative : `./${relative}`;
 }
 
 async function projectTemplateAssets(
@@ -24,21 +31,25 @@ async function projectTemplateAssets(
     await Promise.all(assets.map(async ({ specifier }) => {
         const canonical = getModuleSpecifierPath(specifier);
         const target = await context.resolveTargetPath(canonical.slice('@/'.length));
-        const relative = path.relative(path.dirname(absolutePath), target).split(path.sep).join('/');
-        const relativeSpecifier = relative.startsWith('../') ? relative : `./${relative}`;
-        projected.set(specifier, relativeSpecifier + specifier.slice(canonical.length));
+        projected.set(specifier, relativeImportPath(absolutePath, target) + specifier.slice(canonical.length));
     }));
     return projected;
 }
 
 export async function projectRegistryFiles(context: ProjectContext, files: RegistryItem['files']) {
+    const libDirectory = context.hasExactUtilsAlias()
+        ? await context.resolveTargetPath(REGISTRY_PATH_PREFIXES.lib)
+        : undefined;
     return Promise.all(files.map(async file => {
         const absolutePath = await context.resolveTargetPath(file.path.replace(/\\/g, '/'));
         const templateAssets = await projectTemplateAssets(context, file, absolutePath);
         const imports: Record<string, string> = {};
         const content = context.transformImports(file.content, file.path, (original, projected) => {
             imports[original] = projected;
-        }, templateAssets);
+        }, {
+            templateAssets,
+            libImportDirectory: libDirectory && relativeImportPath(absolutePath, libDirectory),
+        });
         return {
             registryPath: file.path,
             absolutePath,

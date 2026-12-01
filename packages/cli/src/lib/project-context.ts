@@ -30,7 +30,7 @@ import {
 } from './env-detector.js';
 import { ComponentScanner } from './component-scanner.js';
 import { missingConfigError, readConfigOptional } from './config.js';
-import { transformRegistryImports } from './project-imports.js';
+import { transformRegistryImports, type RegistryImportProjectionOptions } from './project-imports.js';
 
 export interface ProjectEnvironmentInfo {
     projectType: ProjectType;
@@ -313,14 +313,24 @@ export class ProjectContext {
         return path.join(this.cwd, base, relativePath);
     }
 
+    hasExactUtilsAlias(): boolean {
+        const { aliases, sharedBase } = this.requireConfig();
+        const paths = this.tsConfig?.compilerOptions?.paths;
+        return !sharedBase && paths !== undefined && Object.hasOwn(paths, aliases.utils)
+            && Boolean(paths[aliases.utils]?.length);
+    }
+
     transformImports(
         content: string,
         filename = 'component.vue',
         record?: (original: string, projected: string) => void,
-        templateAssets?: ReadonlyMap<string, string>,
+        options?: Omit<RegistryImportProjectionOptions, 'exactUtilsAlias'>,
     ): string {
         const { aliases, sharedBase } = this.requireConfig();
-        return transformRegistryImports(content, filename, aliases, sharedBase, record, undefined, templateAssets);
+        return transformRegistryImports(content, filename, aliases, sharedBase, record, undefined, {
+            ...options,
+            exactUtilsAlias: this.hasExactUtilsAlias(),
+        });
     }
 
     resolveImportAlias(content: string, filename = 'component.vue'): string {

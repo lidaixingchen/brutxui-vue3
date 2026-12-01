@@ -1,6 +1,7 @@
 import path from 'path';
 import type { AddOptions, BrutalistConfig, RegistryItem } from '../types.js';
 import { UTILS_TEMPLATE } from '../constants.js';
+import { projectRegistryFiles } from '../component-files.js';
 import { ProjectContext } from '../project-context.js';
 import { FileTransaction } from '../file-transaction.js';
 import type { FileSystemAdapter } from '../fs/file-system-adapter.js';
@@ -171,11 +172,9 @@ export async function writeComponentFiles(
                     itemAdded = true;
                 }
             } else {
-                for (const file of item.files) {
-                    const targetPath = await context.resolveTargetPath(file.path);
-
+                for (const { absolutePath: targetPath, registryPath, content } of await projectRegistryFiles(context, item.files)) {
                     if (await context.fs.pathExists(targetPath) && !options.overwrite) {
-                        options.callbacks?.onSkipFile?.({ item, filePath: file.path });
+                        options.callbacks?.onSkipFile?.({ item, filePath: registryPath });
                         itemSkipped = true;
                         continue;
                     }
@@ -190,8 +189,7 @@ export async function writeComponentFiles(
                         continue;
                     }
 
-                    const resolvedContent = context.resolveImportAlias(file.content, file.path);
-                    await transaction.writeFile(targetPath, resolvedContent);
+                    await transaction.writeFile(targetPath, content);
                     actualWritesCount++;
 
                     itemAdded = true;

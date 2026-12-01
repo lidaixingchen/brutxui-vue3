@@ -2,17 +2,19 @@ import { execFile } from 'node:child_process';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import fs from 'fs-extra';
 import { expect, it } from 'vitest';
 import { scanComponentFiles } from 'brutx-shared-vue/scan';
 import { compileRegistry, DiskEmitter, DiskFileSystemAdapter } from '../../../registry/src/index.js';
-import { ComponentMutationEngine } from '../../src/api.js';
+import { validateRegistryItemDelivery } from '../../../registry/src/compiler/delivery-validation.js';
+import { ComponentMutationEngine, ensureUtilsFile, writeComponentFiles } from '../../src/api.js';
 import { ProjectContext } from '../../src/lib/project-context.js';
 
 const tscPath = createRequire(import.meta.url).resolve('typescript/bin/tsc');
 const execFileAsync = promisify(execFile);
+const consumerTypecheckTimeoutMs = 30_000;
 
 it('installs a Registry component with JSX and TSX under custom aliases', async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), 'brutx-project-components-'));
@@ -93,3 +95,140 @@ it('installs a Registry component with JSX and TSX under custom aliases', async 
         await fs.remove(root);
     }
 });
+
+it('installs Registry JavaScript specifiers for shared utils and ordinary lib files', async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'brutx-project-utils-'));
+    const author = path.join(root, 'author');
+    const registry = path.join(root, 'registry');
+    const paths = {
+        componentsDir: path.join(author, 'src/components'),
+        composablesDir: path.join(author, 'src/composables'),
+        directivesDir: path.join(author, 'src/directives'),
+        libDir: path.join(author, 'src/lib'),
+        localesDir: path.join(author, 'src/locales'),
+        typesDir: path.join(author, 'src/types'),
+        manifestPath: path.join(author, 'registry-manifest.json'),
+        outputDir: registry,
+    };
+    const workspace = path.join(root, 'workspace');
+    const uiRoot = new URL('../../../ui/', import.meta.url);
+    const vueTscPath = createRequire(new URL('package.json', uiRoot)).resolve('vue-tsc/bin/vue-tsc.js');
+    const tsconfig = {
+        compilerOptions: {
+            module: 'ESNext', moduleResolution: 'Bundler', strict: true,
+            target: 'ES2022', paths: { '@/*': ['./src/*'] }, types: [],
+        },
+        include: ['src/**/*.vue', 'src/**/*.ts'],
+    };
+
+    try {
+        await Promise.all([
+            fs.symlink(fileURLToPath(new URL('node_modules/', uiRoot)), path.join(root, 'node_modules'), 'junction'),
+            fs.outputFile(path.join(workspace, 'pnpm-workspace.yaml'), 'packages:\n  - packages/*\n'),
+            fs.outputFile(path.join(paths.componentsDir, 'demo/Demo.vue'), [
+                '<script setup lang="ts">',
+                "import { cn } from '../../lib/utils.js'",
+                "import { demoClass } from '../../lib/utils-demo.js'",
+                'const classes = cn(demoClass)',
+                '</script>',
+                '<template><div :class="classes"><img src="../../assets/demo.svg?url#icon" alt="Demo"></div></template>',
+            ].join('\n')),
+            fs.outputFile(path.join(author, 'src/assets/demo.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>'),
+            fs.outputFile(path.join(paths.libDir, 'utils.ts'), 'export const cn = (...args: string[]) => args.join(" ")\n'),
+            fs.outputFile(path.join(paths.libDir, 'utils-demo.ts'), "export { demoClass } from './demo-constants.js'\n"),
+            fs.outputFile(path.join(paths.libDir, 'demo-constants.ts'), 'export const demoClass = "block"\n'),
+        ]);
+        const compiled = await compileRegistry({
+            paths,
+            manifest: scanComponentFiles(paths),
+            metadata: {
+                demo: {
+                    name: 'demo', title: 'Demo', titleZh: '示例', description: 'Fixture',
+                    category: 'action', kind: 'component', dependencies: [], examples: [],
+                },
+            },
+            publicProjection: {
+                demo: { componentId: 'demo', exports: [{
+                    source: './Demo.vue', sourceName: 'default', publicName: 'Demo', kind: 'value',
+                }] },
+            },
+        });
+        const item = compiled.items.get('demo');
+        if (!item) throw new Error('Expected a compiled Registry item for demo');
+        expect(validateRegistryItemDelivery(item, compiled.items)).toEqual([]);
+        expect(item.files.map(file => file.path)).not.toContain('lib/utils.ts');
+        expect(item.files.find(file => file.path.endsWith('/Demo.vue'))?.content).toContain("from '@/lib/utils.js'");
+        await new DiskEmitter(new DiskFileSystemAdapter()).emit(compiled, registry);
+
+        const consumers = [
+            {
+                cwd: path.join(root, 'default'), utilsAlias: undefined,
+                utilsTarget: 'lib/utils', libTarget: 'lib',
+            },
+            {
+                cwd: path.join(workspace, 'packages/app'), utilsAlias: '@/lib/utils', sharedBase: '@/foundation',
+                utilsTarget: 'foundation/utils', libTarget: 'foundation/lib',
+            },
+            {
+                cwd: path.join(root, 'custom'), utilsAlias: '@/tools/classnames.ts',
+                utilsTarget: 'tools/classnames', libTarget: 'tools',
+            },
+            {
+                cwd: path.join(root, 'exact'), utilsAlias: '@/lib/utils', exactUtils: true,
+                utilsTarget: 'tools/classnames', libTarget: 'tools',
+            },
+            {
+                cwd: path.join(root, 'exact-js'), utilsAlias: '@/helpers.js', exactUtils: true,
+                utilsTarget: 'tools/classnames', libTarget: 'tools',
+            },
+            {
+                cwd: path.join(root, 'api-exact'), utilsAlias: '@/lib/utils', exactUtils: true, directWrite: true,
+                utilsTarget: 'tools/classnames', libTarget: 'tools',
+            },
+        ];
+        for (const { cwd, utilsAlias, sharedBase, exactUtils, directWrite, utilsTarget, libTarget } of consumers) {
+            const aliases = { ...tsconfig.compilerOptions.paths };
+            if (exactUtils && utilsAlias) Object.assign(aliases, { [utilsAlias]: [`./src/${utilsTarget}.ts`] });
+            await Promise.all([
+                fs.ensureDir(path.join(cwd, 'src')),
+                fs.outputJson(path.join(cwd, 'components.json'), {
+                    style: 'brutalism', aliases: { components: '@/kit', utils: utilsAlias }, sharedBase,
+                }),
+                fs.outputJson(path.join(cwd, 'tsconfig.json'), {
+                    ...tsconfig, compilerOptions: { ...tsconfig.compilerOptions, paths: aliases },
+                }),
+            ]);
+            const context = await ProjectContext.load(cwd);
+            if (directWrite) {
+                await ensureUtilsFile(context);
+                const result = await writeComponentFiles(context, [item]);
+                expect(result.added).toEqual(['demo']);
+            } else {
+                const engine = new ComponentMutationEngine(context);
+                const plan = await engine.planInstall({ components: ['demo'], registryOverride: pathToFileURL(registry).href, useCache: false });
+                const result = await engine.execute(plan, { skipDependencies: true });
+                expect(result.succeeded).toEqual(['demo']);
+            }
+            expect(await fs.pathExists(path.join(cwd, 'src', `${utilsTarget}.ts`))).toBe(true);
+            expect(await fs.pathExists(path.join(cwd, 'src', libTarget, 'utils-demo.ts'))).toBe(true);
+
+            const typecheck = await execFileAsync(process.execPath, [vueTscPath, '--noEmit'], { cwd })
+                .then(() => '', error => error.stdout || error.stderr || String(error));
+            expect(typecheck, cwd).toBe('');
+            const vueSource = await fs.readFile(path.join(cwd, 'src/kit/ui/demo/Demo.vue'), 'utf8');
+            expect(vueSource).toContain(`from '${exactUtils ? utilsAlias : `@/${utilsTarget}.js`}'`);
+            expect(vueSource).toContain(`from '${exactUtils ? '../../..' : '@'}/${libTarget}/utils-demo.js'`);
+            const assetRelative = sharedBase ? 'foundation/assets' : 'assets';
+            expect(vueSource).toContain(`src="../../../${assetRelative}/demo.svg?url#icon"`);
+            expect(await fs.pathExists(path.join(cwd, 'src', assetRelative, 'demo.svg'))).toBe(true);
+            if (exactUtils) {
+                expect(context.transformImports("import '@/lib/utils.js?mode=fixture#entry'", 'fixture.ts'))
+                    .toBe(`import '${utilsAlias}?mode=fixture#entry'`);
+                const libSource = await fs.readFile(path.join(cwd, 'src', libTarget, 'utils-demo.ts'), 'utf8');
+                expect(libSource).toContain("from './demo-constants.js'");
+            }
+        }
+    } finally {
+        await fs.remove(root);
+    }
+}, consumerTypecheckTimeoutMs);

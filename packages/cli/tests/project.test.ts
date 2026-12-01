@@ -42,6 +42,23 @@ describe('resolveImportAlias', () => {
         expect(resolved).toContain('import { cn } from "@/lib/utils";');
     });
 
+    it('keeps the shared utils module extension and suffix on its configured alias', () => {
+        const content = [
+            "export { cn } from '@/lib/utils.jsx?mode=fixture#entry'",
+            "export { sibling } from '@/lib/utils.extra.js?mode=fixture#entry'",
+        ].join('\n');
+        const config = {
+            style: 'brutalism',
+            tailwind: { config: 'tailwind.config.js', css: 'src/index.css' },
+            aliases: { components: '@/components', utils: '@/tools/classnames.ts' },
+        };
+
+        expect(resolveImportAlias(content, config, 'index.ts')).toBe([
+            "export { cn } from '@/tools/classnames.jsx?mode=fixture#entry'",
+            "export { sibling } from '@/tools/utils.extra.js?mode=fixture#entry'",
+        ].join('\n'));
+    });
+
     it('should correctly resolve deeply nested component imports', () => {
         const content = `import { AccordionItem } from "@/components/ui/accordion";\nimport { useToast } from "@/composables/useToast";`;
 
