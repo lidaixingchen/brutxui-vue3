@@ -55,6 +55,14 @@ try {
         throw new Error('Expected extracted directory "package" was not found');
     }
 
+    const distDir = path.dirname(distIndex);
+    const packedDistDir = path.join(packageRoot, 'dist');
+    for (const entry of fs.readdirSync(distDir, { withFileTypes: true })) {
+        if (entry.isFile() && entry.name.endsWith('.js') && !fs.existsSync(path.join(packedDistDir, entry.name))) {
+            throw new Error(`Tarball is missing a JavaScript bundle: ${entry.name}`);
+        }
+    }
+
     // 4. Audit package files for private dependencies
     console.log('[smoke-package] Auditing unpacked contents for private dependencies...');
     const privatePkg = 'brutx-shared-vue';
@@ -111,16 +119,22 @@ try {
 
     // 6. Test CLI execution from installed package
     console.log('[smoke-package] Testing CLI executable output from installed package...');
-    const helpOutput = execSync('pnpm exec brutx-vue --help', {
+    const cliOptions = {
         cwd: consumerDir,
         encoding: 'utf-8',
         env: {
             ...process.env,
             NODE_PATH: '',
         },
-    });
+    };
+    const helpOutput = execSync('pnpm exec brutx-vue --help', cliOptions);
     if (!helpOutput.includes('brutx-vue') && !helpOutput.includes('Usage:')) {
         throw new Error(`CLI help output unexpected: ${helpOutput}`);
+    }
+    const registryOutput = execSync('pnpm exec brutx-vue registry list --offline --json', cliOptions);
+    const sources = JSON.parse(registryOutput);
+    if (!Array.isArray(sources) || sources.length === 0 || !sources.every(source => source.skipped === true)) {
+        throw new Error(`CLI registry list output unexpected: ${registryOutput}`);
     }
     console.log('[smoke-package] CLI execution passed.');
 

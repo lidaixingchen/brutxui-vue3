@@ -1,18 +1,9 @@
 import { Command } from 'commander';
 import { createRequire } from 'module';
-import { init } from './commands/init.js';
-import { add } from './commands/add.js';
-import { doctor } from './commands/doctor.js';
-import { diff } from './commands/diff.js';
-import { update } from './commands/update.js';
-import { list } from './commands/list.js';
-import { info } from './commands/info.js';
-import { remove } from './commands/remove.js';
-import { create } from './commands/create.js';
-import { registryList, registryAdd, registryRemove } from './commands/registry.js';
-import { CliError, getCliErrorAdvice, logger, clearCache } from './lib/index.js';
+import { CliError } from './lib/error.js';
+import { getCliErrorAdvice } from './lib/error-advice.js';
 import { setGlobalDryRun } from './lib/global-dry-run.js';
-import { VERBOSE_LEVEL_NONE, VERBOSE_LEVEL_STEP, VERBOSE_LEVEL_TRACE } from './lib/logger.js';
+import { logger, VERBOSE_LEVEL_NONE, VERBOSE_LEVEL_STEP, VERBOSE_LEVEL_TRACE } from './lib/logger.js';
 
 const require = createRequire(import.meta.url);
 const pkg = require('../package.json');
@@ -38,7 +29,10 @@ program
     .option('-s, --silent', 'Mute output', false)
     .option('--vscode', 'Generate VS Code snippets')
     .option('--workspace-root <path>', 'Specify the workspace root directory')
-    .action(init);
+    .action(async (...args: Parameters<typeof import('./commands/init.js').init>) => {
+        const { init } = await import('./commands/init.js');
+        return init(...args);
+    });
 
 program
     .command('add')
@@ -58,7 +52,10 @@ program
     .option('--vscode', 'Update VS Code snippets with new components')
     .option('--filter <package>', 'Target workspace package in a monorepo')
     .option('--shared', 'Target the shared UI package in a monorepo', false)
-    .action(add);
+    .action(async (...args: Parameters<typeof import('./commands/add.js').add>) => {
+        const { add } = await import('./commands/add.js');
+        return add(...args);
+    });
 
 program
     .command('doctor')
@@ -78,7 +75,10 @@ program
     .option('--offline', 'Skip registry reachability checks', false)
     .option('--sbom', 'Generate CycloneDX SBOM for installed components and exit', false)
     .option('--sbom-output <path>', 'SBOM output file path (default: ./brutx-sbom.json)')
-    .action(doctor);
+    .action(async (...args: Parameters<typeof import('./commands/doctor.js').doctor>) => {
+        const { doctor } = await import('./commands/doctor.js');
+        return doctor(...args);
+    });
 
 program
     .command('diff')
@@ -91,7 +91,10 @@ program
     .option('-s, --silent', 'Mute output', false)
     .option('--no-cache', 'Skip registry cache')
     .option('--offline', 'Use only cached data, never hit the network', false)
-    .action((components: string[], options: Parameters<typeof diff>[0]) => diff({ ...options, components }));
+    .action(async (components: string[], options: Parameters<typeof import('./commands/diff.js').diff>[0]) => {
+        const { diff } = await import('./commands/diff.js');
+        return diff({ ...options, components });
+    });
 
 program
     .command('update')
@@ -110,7 +113,10 @@ program
     .option('--theirs', 'Accept all remote changes in conflicts', false)
     .option('-f, --force', 'Force full overwrite, ignoring local changes', false)
     .option('--ci', 'Run in CI mode, exit with code 1 on unresolved conflicts', false)
-    .action(update);
+    .action(async (...args: Parameters<typeof import('./commands/update.js').update>) => {
+        const { update } = await import('./commands/update.js');
+        return update(...args);
+    });
 
 program
     .command('list')
@@ -122,7 +128,10 @@ program
     .option('--check-updates', 'Check registry integrity to show available updates', false)
     .option('--no-cache', 'Skip registry cache when checking updates')
     .option('--offline', 'Use only cached data, never hit the network', false)
-    .action(list);
+    .action(async (...args: Parameters<typeof import('./commands/list.js').list>) => {
+        const { list } = await import('./commands/list.js');
+        return list(...args);
+    });
 
 program
     .command('info')
@@ -133,7 +142,10 @@ program
     .option('-s, --silent', 'Mute output', false)
     .option('-r, --registry <registry>', 'Specify registry path or URL')
     .option('--offline', 'Use only cached data, never hit the network', false)
-    .action(info);
+    .action(async (...args: Parameters<typeof import('./commands/info.js').info>) => {
+        const { info } = await import('./commands/info.js');
+        return info(...args);
+    });
 
 program
     .command('remove')
@@ -143,7 +155,10 @@ program
     .option('-y, --yes', 'Skip confirmation prompts', false)
     .option('-s, --silent', 'Mute output', false)
     .option('--dry-run', 'Show which files would be removed without deleting', false)
-    .action(remove);
+    .action(async (...args: Parameters<typeof import('./commands/remove.js').remove>) => {
+        const { remove } = await import('./commands/remove.js');
+        return remove(...args);
+    });
 
 program
     .command('create')
@@ -153,7 +168,10 @@ program
     .option('--package-manager <pm>', 'Package manager to use (pnpm, npm, yarn, bun)', 'pnpm')
     .option('-c, --cwd <cwd>', 'The directory to create the project in', process.cwd())
     .option('-y, --yes', 'Skip confirmation prompts', false)
-    .action(create);
+    .action(async (...args: Parameters<typeof import('./commands/create.js').create>) => {
+        const { create } = await import('./commands/create.js');
+        return create(...args);
+    });
 
 const registryCmd = program
     .command('registry')
@@ -165,19 +183,28 @@ registryCmd
     .option('-c, --cwd <cwd>', 'The working directory', process.cwd())
     .option('--json', 'Output JSON format', false)
     .option('--offline', 'Skip network reachability probes', false)
-    .action(registryList);
+    .action(async (...args: Parameters<typeof import('./commands/registry.js').registryList>) => {
+        const { registryList } = await import('./commands/registry.js');
+        return registryList(...args);
+    });
 
 registryCmd
     .command('add <url>')
     .description('Add a registry source to components.json')
     .option('-c, --cwd <cwd>', 'The working directory', process.cwd())
-    .action(registryAdd);
+    .action(async (...args: Parameters<typeof import('./commands/registry.js').registryAdd>) => {
+        const { registryAdd } = await import('./commands/registry.js');
+        return registryAdd(...args);
+    });
 
 registryCmd
     .command('remove <url>')
     .description('Remove a registry source from components.json')
     .option('-c, --cwd <cwd>', 'The working directory', process.cwd())
-    .action(registryRemove);
+    .action(async (...args: Parameters<typeof import('./commands/registry.js').registryRemove>) => {
+        const { registryRemove } = await import('./commands/registry.js');
+        return registryRemove(...args);
+    });
 
 program
     .command('cache')
@@ -201,6 +228,7 @@ program
             logger.error(`--max-age must be a positive integer (got: ${rawMaxAge})`);
             process.exit(1);
         }
+        const { clearCache } = await import('./lib/storage/cache-storage.js');
         await clearCache(maxAgeDays);
         if (maxAgeDays !== undefined) {
             logger.success(`Cleared cache entries older than ${maxAgeDays} day(s).`);
