@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { h, ref } from 'vue'
 import { mount } from '@/test/browser-mount'
+import { useColorHistory } from '@/composables/useColorHistory'
 import '../../../dist/styles.css'
 import ColorPicker from './ColorPicker.vue'
 import ColorPickerPanel from './ColorPickerPanel.vue'
@@ -211,22 +212,48 @@ describe('ColorPicker final selection', () => {
         expect(confirm.mock.calls).toEqual([[expected]])
     })
 
-    it('keeps the history cleared when a second mounted panel selects a new color', async () => {
+    it('synchronizes confirmations and clears between mounted panels with different history limits', async () => {
         localStorage.setItem(HISTORY_KEY, JSON.stringify(ORIGINAL_HISTORY))
+        const panels = [
+            { label: '第一面板', props: { presets: [PRESET_COLOR], historyMax: 1 } },
+            { label: '第二面板', props: { presets: [PREVIEW_COLOR] } },
+        ]
         wrapper = mount({
-            render: () => h('main', ['第一面板', '第二面板'].map(label => h('section', { 'aria-label': label }, [
-                h(ColorPickerPanel, { presets: [PRESET_COLOR], historyStorageKey: HISTORY_KEY }),
+            render: () => h('main', panels.map(({ label, props }) => h('section', { 'aria-label': label }, [
+                h(ColorPickerPanel, { ...props, historyStorageKey: HISTORY_KEY }),
             ]))),
         })
         const first = page.getByRole('region', { name: '第一面板' })
         const second = page.getByRole('region', { name: '第二面板' })
+        const firstHistory = first.getByRole('group', { name: '历史记录' })
+        const secondHistory = second.getByRole('group', { name: '历史记录' })
+        const originalInFirst = firstHistory.getByRole('button', { name: ORIGINAL_HISTORY[0], exact: true })
+        const originalInSecond = secondHistory.getByRole('button', { name: ORIGINAL_HISTORY[0], exact: true })
+
+        await expect.element(originalInFirst).toBeVisible()
+        await expect.element(originalInSecond).toBeVisible()
+        await first.getByRole('group', { name: '预设颜色' }).getByRole('button', { name: PRESET_COLOR }).click()
+        await expect.element(originalInFirst).not.toBeInTheDocument()
+        await expect.element(originalInSecond).toBeVisible()
+        await expect.element(secondHistory.getByRole('button', { name: PRESET_COLOR })).toBeVisible()
+        expect(readHistory()).toEqual([PRESET_COLOR, ...ORIGINAL_HISTORY])
 
         await first.getByRole('button', { name: '清空历史' }).click()
+        await expect.element(firstHistory).not.toBeInTheDocument()
+        await expect.element(secondHistory).not.toBeInTheDocument()
         expect(readHistory()).toEqual([])
-        await second.getByRole('group', { name: '预设颜色' }).getByRole('button', { name: PRESET_COLOR }).click()
 
-        expect(readHistory()).toEqual([PRESET_COLOR])
-        await expect.element(second.getByRole('button', { name: ORIGINAL_HISTORY[0], exact: true })).not.toBeInTheDocument()
+        const nextPreset = second.getByRole('group', { name: '预设颜色' }).getByRole('button', { name: PREVIEW_COLOR })
+        await nextPreset.click()
+        await nextPreset.click()
+        await expect.element(firstHistory.getByRole('button', { name: PREVIEW_COLOR })).toBeVisible()
+        await expect.element(originalInSecond).not.toBeInTheDocument()
+        expect(readHistory()).toEqual([PREVIEW_COLOR])
+
+        useColorHistory({ storageKey: HISTORY_KEY }).clearHistory()
+        await expect.element(firstHistory).not.toBeInTheDocument()
+        await expect.element(secondHistory).not.toBeInTheDocument()
+        expect(readHistory()).toEqual([])
     })
 
     it('reacts to an independently mounted panel history key, limit and visibility', async () => {

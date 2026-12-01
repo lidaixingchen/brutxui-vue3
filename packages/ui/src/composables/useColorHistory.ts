@@ -1,6 +1,6 @@
-import { type DeepReadonly, type Ref, readonly, ref, watch } from 'vue'
+import { type DeepReadonly, type Ref, computed, getCurrentScope, onScopeDispose, readonly, shallowRef, watch } from 'vue'
 import { normalizeColor } from '../lib/color'
-import { getLocalStorage } from '../lib/env'
+import { getLocalStorage, isClient } from '../lib/env'
 
 export interface UseColorHistoryOptions {
     storageKey?: string
@@ -16,10 +16,38 @@ export interface UseColorHistoryReturn {
 
 const DEFAULT_MAX_ITEMS = 8
 
-function readStorage(storageKey: string | undefined): string | null | undefined {
+interface HistoryState {
+    colors: Ref<string[]>
+    limits: Set<() => number>
+    storedValue?: string | null
+    pendingWrite?: 'merge' | 'replace'
+}
+
+function createHistoryState(): HistoryState {
+    return {
+        colors: shallowRef([]),
+        limits: new Set<() => number>(),
+    }
+}
+
+const browserHistories = new Map<string, HistoryState>()
+
+function releaseHistory(storageKey: string | undefined, current: HistoryState) {
+    if (isClient && storageKey && current.limits.size === 0 && !current.pendingWrite && browserHistories.get(storageKey) === current) {
+        browserHistories.delete(storageKey)
+    }
+}
+
+function copyHistory(target: HistoryState, source: HistoryState, limit: number) {
+    target.storedValue = source.storedValue
+    target.pendingWrite = source.pendingWrite
+    target.colors.value = source.colors.value.slice(0, limit)
+}
+
+function readStorage(storage: Storage | undefined, storageKey: string | undefined): string | null | undefined {
     if (!storageKey) return undefined
     try {
-        return getLocalStorage()?.getItem(storageKey)
+        return storage?.getItem(storageKey)
     } catch {
         return undefined
     }
@@ -40,71 +68,137 @@ function parseHistory(raw: string | null): string[] {
     }
 }
 
+function currentHistory(current: HistoryState, storedValue: string | null | undefined) {
+    if (storedValue === undefined) return current.colors.value
+    const previousValue = current.storedValue
+    current.storedValue = storedValue
+    if (current.pendingWrite) {
+        if (storedValue === previousValue) return current.colors.value
+        // 首次读取存储时，清空覆盖旧记录，新增则与存储中的颜色合并。
+        if (previousValue === undefined) {
+            if (current.pendingWrite === 'replace') return current.colors.value
+            return [...new Set([...current.colors.value, ...parseHistory(storedValue)])]
+        }
+        current.pendingWrite = undefined
+    }
+    return parseHistory(storedValue)
+}
+
 export function useColorHistory(options: UseColorHistoryOptions = {}): UseColorHistoryReturn {
     const getStorageKey = () => options.storageKey
-    const getMaxItems = () => Math.max(0, Math.floor(options.maxItems ?? DEFAULT_MAX_ITEMS))
+    const getMaxItems = () => Math.max(0, Math.floor(options.maxItems ?? DEFAULT_MAX_ITEMS)) || 0
     const isEnabled = () => options.enabled ?? true
-    const history = ref<string[]>([])
+    const localHistory = createHistoryState()
+    const state = shallowRef(localHistory)
+    const history = computed(() => state.value.colors.value.slice(0, getMaxItems()))
     let loadedKey = getStorageKey()
-    let failedWrite: { key: string; storedValue: string | null | undefined } | undefined
+    const scope = getCurrentScope()
 
-    function currentHistory(storageKey: string | undefined, storedValue: string | null | undefined) {
-        const cached = storageKey === loadedKey ? history.value : []
-        if (storedValue === undefined) return cached
-        // 持久化失败时沿用当前面板的内存记录，检测到外部存储更新后恢复以存储值为准。
-        if (failedWrite && failedWrite.key === storageKey && failedWrite.storedValue === storedValue) return cached
-        failedWrite = undefined
-        return parseHistory(storedValue)
+    function detachHistory() {
+        const shared = state.value
+        if (shared === localHistory) return
+        shared.limits.delete(getMaxItems)
+        releaseHistory(loadedKey, shared)
+        copyHistory(localHistory, shared, getMaxItems())
+        state.value = localHistory
     }
 
-    function saveHistory(colors: string[], storageKey: string | undefined, storedValue: string | null | undefined) {
-        loadedKey = storageKey
-        history.value = colors.slice(0, getMaxItems())
-        if (!storageKey) return
-        const storage = getLocalStorage()
-        if (!storage) return
-        try {
-            storage.setItem(storageKey, JSON.stringify(history.value))
-            failedWrite = undefined
-        } catch {
-            failedWrite = { key: storageKey, storedValue }
+    function configureHistory(storageKey: string | undefined, enabled: boolean) {
+        if (storageKey !== loadedKey) {
+            detachHistory()
+            loadedKey = storageKey
+            localHistory.storedValue = undefined
+            localHistory.pendingWrite = undefined
+            localHistory.colors.value = []
         }
+        if (!enabled) detachHistory()
+        if (!enabled || !isClient || !scope?.active || !storageKey || state.value !== localHistory) return
+
+        const shared = historyForKey(storageKey)
+        browserHistories.set(storageKey, shared)
+        shared.limits.add(getMaxItems)
+        state.value = shared
+    }
+
+    function historyForKey(storageKey: string | undefined) {
+        if (!isClient || !storageKey) return localHistory
+        const shared = browserHistories.get(storageKey)
+        if (shared) return shared
+
+        const transient = createHistoryState()
+        // 待写记录由键对应的共享状态管理，失效的命令快照不能重新进入合并路径。
+        if (!localHistory.pendingWrite) copyHistory(transient, localHistory, getMaxItems())
+        return transient
+    }
+
+    function retentionLimit(current: HistoryState) {
+        if (current.limits.size === 0) return getMaxItems()
+        let limit = 0
+        for (const getLimit of current.limits) limit = Math.max(limit, getLimit())
+        return limit
+    }
+
+    function publishHistory(current: HistoryState, colors: string[], storageKey: string | undefined) {
+        if (isClient && storageKey && current.pendingWrite) browserHistories.set(storageKey, current)
+        else releaseHistory(storageKey, current)
+        current.colors.value = colors
+        if (current !== state.value) copyHistory(localHistory, current, getMaxItems())
+    }
+
+    function saveHistory(current: HistoryState, colors: string[], storageKey: string | undefined, storage: Storage | undefined, clear = false) {
+        const next = colors.slice(0, retentionLimit(current))
+        if (storageKey) {
+            const pendingWrite = clear ? 'replace' : current.pendingWrite ?? 'merge'
+            current.pendingWrite = pendingWrite
+            try {
+                if (storage) {
+                    const raw = JSON.stringify(next)
+                    storage.setItem(storageKey, raw)
+                    current.storedValue = raw
+                    current.pendingWrite = undefined
+                }
+            } catch {
+                // 存储不可用时，后续操作继续使用内存记录。
+            }
+        }
+        publishHistory(current, next, storageKey)
+    }
+
+    function mutateHistory(color?: string) {
+        if (!isEnabled()) return
+        const storageKey = getStorageKey()
+        configureHistory(storageKey, true)
+        const current = historyForKey(storageKey)
+        const storage = storageKey ? getLocalStorage() : undefined
+        const colors = currentHistory(current, readStorage(storage, storageKey))
+        const next = color ? [color, ...colors.filter(item => item !== color)] : []
+        saveHistory(current, next, storageKey, storage, color === undefined)
     }
 
     function addToHistory(color: string) {
-        if (!isEnabled()) return
         const normalized = normalizeColor(color)
-        if (!normalized) return
-        const storageKey = getStorageKey()
-        const storedValue = readStorage(storageKey)
-        const current = currentHistory(storageKey, storedValue)
-        saveHistory([normalized, ...current.filter(item => item !== normalized)], storageKey, storedValue)
+        if (normalized) mutateHistory(normalized)
     }
 
     function clearHistory() {
-        if (!isEnabled()) return
-        const storageKey = getStorageKey()
-        saveHistory([], storageKey, readStorage(storageKey))
+        mutateHistory()
     }
 
     watch([getStorageKey, getMaxItems, isEnabled], ([storageKey, maxItems, enabled], [previousKey, previousMax = maxItems, wasEnabled]) => {
-        if (!enabled) {
-            if (storageKey !== loadedKey) {
-                history.value = []
-                loadedKey = storageKey
-                failedWrite = undefined
-            }
+        configureHistory(storageKey, enabled)
+        if (!enabled) return
+        const current = historyForKey(storageKey)
+        const storage = storageKey ? getLocalStorage() : undefined
+        const colors = currentHistory(current, readStorage(storage, storageKey))
+        if ((current === state.value || current.limits.size === 0) && storageKey === previousKey && wasEnabled
+            && maxItems < previousMax && colors.length > retentionLimit(current)) {
+            saveHistory(current, colors, storageKey, storage)
             return
         }
-        const storedValue = readStorage(storageKey)
-        const current = currentHistory(storageKey, storedValue)
-        if (storageKey === previousKey && wasEnabled && maxItems < previousMax && current.length > maxItems) {
-            saveHistory(current, storageKey, storedValue)
-            return
-        }
-        loadedKey = storageKey
-        history.value = current.slice(0, maxItems)
+        publishHistory(current, current === localHistory ? colors.slice(0, maxItems) : colors, storageKey)
     }, { immediate: true })
+
+    if (scope) onScopeDispose(detachHistory)
 
     return {
         history: readonly(history),
