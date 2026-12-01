@@ -6,7 +6,7 @@ import { toPosixPath } from 'brutx-shared-vue/path'
 import { projectPublicIndexExports } from '../../shared/src/ast/public-index-projection.js'
 import type { RegistryReferenceItem } from '../src/compiler/dependency-graph.js'
 import { requiresRuntimeModule } from '../src/compiler/ast-rewriter.js'
-import { findUndeliveredRegistryImports, MODULE_SOURCE_PATTERN } from '../src/compiler/delivery-imports.js'
+import { analyzeRegistryDeliveryImports, findUndeliveredRegistryImports, MODULE_SOURCE_PATTERN } from '../src/compiler/delivery-imports.js'
 
 export { findRegistryDependencyCycles, type RegistryReferenceItem } from '../src/compiler/dependency-graph.js'
 
@@ -486,11 +486,39 @@ function extractSidebarSlug(link: string, linkPrefix: string): string | null {
     return link.slice(linkPrefix.length).replace(/\.html$/, '')
 }
 
-export function validateRegistryItemInternalImports(
-    item: Pick<RegistryItem, 'name' | 'files' | 'registryDependencies'>,
-    items?: ReadonlyMap<string, Pick<RegistryItem, 'name' | 'files' | 'registryDependencies'>>,
+type RegistryDeliveryItem = Pick<RegistryItem, 'name' | 'files' | 'registryDependencies'>
+
+const SHARED_DELIVERY_PREFIXES = ['composables/', 'locales/', 'lib/', 'directives/', 'types/']
+const TEMPLATE_ASSET_DELIVERY_PATTERN = /^(?:assets\/|components\/ui\/[^/]+\/).+/u
+
+export function validateRegistryItemDelivery(
+    item: RegistryDeliveryItem,
+    items?: ReadonlyMap<string, RegistryDeliveryItem>,
 ): string[] {
-    const errors = findUndeliveredRegistryImports(item, items)
+    const { errors, templateAssets } = analyzeRegistryDeliveryImports(item, items)
+    const directPrefixes = [`components/ui/${item.name}/`, ...SHARED_DELIVERY_PREFIXES]
+    const hasDirectOwnership = (file: string) => directPrefixes.some(prefix => file.startsWith(prefix))
+    const referencedAssets = new Set(templateAssets
+        .filter(({ importer }) => hasDirectOwnership(importer))
+        .map(({ target }) => target))
+
+    for (const { path: file } of item.files) {
+        if (hasDirectOwnership(file) || (TEMPLATE_ASSET_DELIVERY_PATTERN.test(file) && referencedAssets.has(file))) continue
+        errors.push(`File path "${file}" must be within ${directPrefixes.map(prefix => `"${prefix}"`).join(', ')} or be a referenced template asset under "assets/" or "components/ui/".`)
+    }
+
+    return [...errors, ...validateRegistryRuntimeImports(item)]
+}
+
+export function validateRegistryItemInternalImports(
+    item: RegistryDeliveryItem,
+    items?: ReadonlyMap<string, RegistryDeliveryItem>,
+): string[] {
+    return [...findUndeliveredRegistryImports(item, items), ...validateRegistryRuntimeImports(item)]
+}
+
+function validateRegistryRuntimeImports(item: RegistryDeliveryItem): string[] {
+    const errors: string[] = []
     const registryDependencies = new Set(item.registryDependencies)
     const rootDir = path.resolve('registry-item')
     const files = new Set(

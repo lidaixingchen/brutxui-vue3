@@ -13,6 +13,7 @@ import {
     validateDocsComponentPageCoverage,
     validateDocsDemoCoverage,
     validateGeneratedItemMatchesMetadata,
+    validateRegistryItemDelivery,
     validateRegistryItemInternalImports,
     validateRegistryManifestConsistency,
     validateRegistryPublicIndexProjection,
@@ -433,6 +434,49 @@ describe('validate-registry helpers', () => {
         expect(validateRegistryItemInternalImports(item)).toEqual([
             'file "lib/modal-variants.ts" imports "@/lib/brutal-interaction-variants", but generated registry item is missing "lib/brutal-interaction-variants.ts"',
             'file "composables/useDialog.ts" imports "@/composables/useLocale", but generated registry item is missing "composables/useLocale.ts"',
+        ])
+    })
+
+    it('accepts exact template resources delivered by the referencing entry', () => {
+        const item = createRegistryItem('button', {
+            description: 'Button',
+            files: ['components/ui/button/Button.vue', 'assets/icon dark.svg', 'components/ui/card/icon.svg'],
+        })
+        item.files[0].content = '<template><img srcset="@/assets/icon%20dark.svg?url#mark 1x, ../card/icon.svg 2x"></template>'
+
+        expect(validateRegistryItemDelivery(item)).toEqual([])
+
+        item.files.pop()
+        expect(validateRegistryItemDelivery(item)).toEqual([
+            expect.stringContaining('references template asset "../card/icon.svg"'),
+        ])
+
+        const dependency = createRegistryItem('card', {
+            description: 'Card',
+            files: ['components/ui/card/icon.svg'],
+        })
+        expect(validateRegistryItemDelivery({ ...item, registryDependencies: ['card'] }, new Map([[dependency.name, dependency]]))).toEqual([])
+    })
+
+    it('requires an owned template to reference delivered resources in eligible paths', () => {
+        const item = createRegistryItem('button', {
+            description: 'Button',
+            files: [
+                'components/ui/button/Button.vue',
+                'other/icon.svg',
+                'assets/unreferenced.svg',
+                'components/ui/card/Extra.vue',
+                'components/ui/card/unreferenced.svg',
+            ],
+        })
+        item.files[0].content = '<template><img src="@/other/icon.svg"></template>'
+        item.files[3].content = '<template><img src="./unreferenced.svg"></template>'
+
+        expect(validateRegistryItemDelivery(item)).toEqual([
+            expect.stringContaining('File path "other/icon.svg"'),
+            expect.stringContaining('File path "assets/unreferenced.svg"'),
+            expect.stringContaining('File path "components/ui/card/Extra.vue"'),
+            expect.stringContaining('File path "components/ui/card/unreferenced.svg"'),
         ])
     })
 

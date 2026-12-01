@@ -20,7 +20,7 @@ import {
     validateDocsComponentPageCoverage,
     validateDocsDemoCoverage,
     validateGeneratedItemMatchesMetadata,
-    validateRegistryItemInternalImports,
+    validateRegistryItemDelivery,
     validateRegistryManifestConsistency,
     validateRegistryPublicIndexProjection,
     validateSidebarCoverage,
@@ -414,12 +414,6 @@ function validate() {
             });
 
             totalFiles += data.files.length;
-            for (const fileObj of data.files) {
-                if (!fileObj.path.startsWith(`components/ui/${data.name}/`) && !fileObj.path.startsWith('composables/') && !fileObj.path.startsWith('locales/') && !fileObj.path.startsWith('lib/') && !fileObj.path.startsWith('directives/') && !fileObj.path.startsWith('types/')) {
-                    console.error(`✗ [${file}] File path "${fileObj.path}" does not match expected pattern "components/ui/${data.name}/", "composables/", "locales/", "lib/", "directives/", or "types/".`);
-                    errorCount++;
-                }
-            }
 
             const seenDeps = new Set<string>();
             for (const dep of data.dependencies) {
@@ -445,7 +439,7 @@ function validate() {
     }
 
     for (const [name, item] of registryItems) {
-        for (const error of validateRegistryItemInternalImports(item, registryItems)) {
+        for (const error of validateRegistryItemDelivery(item, registryItems)) {
             console.error(`✗ [${name}.json] ${error}`);
             errorCount++;
         }

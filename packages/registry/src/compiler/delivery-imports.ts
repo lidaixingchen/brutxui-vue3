@@ -11,8 +11,15 @@ type DeliveryItem = Pick<RegistryItem, 'name' | 'files' | 'registryDependencies'
 
 export function findUndeliveredRegistryImports(
     item: DeliveryItem,
-    items: ReadonlyMap<string, DeliveryItem> = new Map(),
+    items?: ReadonlyMap<string, DeliveryItem>,
 ): string[] {
+    return analyzeRegistryDeliveryImports(item, items).errors;
+}
+
+export function analyzeRegistryDeliveryImports(
+    item: DeliveryItem,
+    items: ReadonlyMap<string, DeliveryItem> = new Map(),
+) {
     const rootDir = path.resolve('registry-item');
     const files = new Set([...DEFAULT_LIB_EXCLUDE].map(file => toPosixPath(path.resolve(rootDir, 'lib', file))));
     const pending = [item];
@@ -35,21 +42,30 @@ export function findUndeliveredRegistryImports(
     });
 
     const errors: string[] = [];
+    const templateAssets: { importer: string; target: string }[] = [];
     for (const file of item.files) {
         if (!MODULE_SOURCE_PATTERN.test(file.path)) continue;
         const filename = path.resolve(rootDir, file.path);
-        const reported = new Set<string>();
+        const checkedReferences = new Set<string>();
         for (const reference of SfcAstEngine.analyzeModules(file.content, file.path).references) {
             const isTemplateAsset = reference.kind === 'template-asset';
             if (!reference.isTypeOnly && !isTemplateAsset) continue;
             const mode = isTemplateAsset ? 'asset' : requiresRuntimeModule(reference) ? 'runtime' : 'type';
             const key = `${mode}\0${reference.specifier}`;
-            if (reported.has(key)) continue;
+            if (checkedReferences.has(key)) continue;
+            checkedReferences.add(key);
             const resolution = resolver.resolve(filename, reference.specifier, mode);
-            if (resolution.kind === 'internal'
-                || (resolution.kind === 'external' && (mode !== 'asset' || reference.specifier.startsWith('/')))) continue;
+            if (resolution.kind === 'internal') {
+                if (isTemplateAsset && resolution.resolvedPath) {
+                    templateAssets.push({
+                        importer: file.path,
+                        target: toPosixPath(path.relative(rootDir, resolution.resolvedPath)),
+                    });
+                }
+                continue;
+            }
+            if (resolution.kind === 'external' && (mode !== 'asset' || reference.specifier.startsWith('/'))) continue;
 
-            reported.add(key);
             const { startLine, startColumn } = reference.range;
             const location = `file "${file.path}:${startLine}:${startColumn}"`;
             if (mode === 'asset') {
@@ -74,5 +90,5 @@ export function findUndeliveredRegistryImports(
             );
         }
     }
-    return errors;
+    return { errors, templateAssets };
 }
