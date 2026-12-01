@@ -20,7 +20,7 @@
 门禁通过后，云端统一启动状态机协调器执行密封打包与分阶段分发，严格遵循六大状态流转：
 
 1. **`PREPARED`**：先清理并重建 staging 目录，再密封打包各包 tarball 并收集 registry 产物，生成权威快照 `release-manifest.json` 与 `SHA256SUMS` 校验清单；
-2. **`DRAFT_ASSETS_READY`**：创建或复用 GitHub Release Draft，先行上传所有 registry 资产、tarball 密封包与校验清单；
+2. **`DRAFT_ASSETS_READY`**：先查询两个 npm 精确版本并核对已存在的包，再准备 GitHub Release Draft。协调器清理当前候选未包含的草稿资产，并将 registry、tarball 和清单整组上传。恢复已公开的 Release 时，协调器批量下载资产，比对发布清单中的版本、提交和资产声明，并逐件比对其余资产内容。清单的运行环境字段只记录原发布环境。
 3. **`NPM_PACKAGES_READY`**：使用 `brutx-staging` 标签上传密封 tarball，并确认 npm 可查询到两个包的精确版本。恢复时核对已上传版本的 shasum 和 integrity。上传报错后，精确版本及包身份核验通过才继续。
 4. **`RELEASE_PUBLISHED`**：两个精确版本可查询后，以 `make_latest: "false"` 公开 GitHub Release 的版本化资产。仓库首发时，GitHub 可能自动选取这份正式 Release 作为 `latest`。
 5. **`CHANNELS_ADVANCED`**：依次推进并核验两个 npm 包的渠道。正式版本使用 `latest`，随后更新 GitHub Release 的 `make_latest: "true"`。预发布版本使用 `beta`、`rc` 等对应的 npm 渠道，GitHub Release 保留预发布标记。协调器每次写入前按语义化版本比较目标与当前渠道，保留等于或高于目标的版本。

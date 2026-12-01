@@ -25,6 +25,8 @@ class MockReleaseAdapter {
         this.uiVersion = options.uiVersion ?? '0.2.0';
         this.cliVersion = options.cliVersion ?? '0.2.0';
         this.gitHeadCommit = options.gitHeadCommit ?? 'abc1234567890abcdef1234567890abcdef123456';
+        this.registryManifestDigest = 'mock-digest-123';
+        this.nodeVersion = 'v22.20.0';
         this.tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'brutx-release-mock-'));
 
         // 模拟远程状态
@@ -75,7 +77,7 @@ class MockReleaseAdapter {
         fs.writeFileSync(uiTarballPath, 'mock-ui-tarball-content');
         fs.writeFileSync(cliTarballPath, 'mock-cli-tarball-content');
         fs.writeFileSync(regFile1, JSON.stringify({ name: 'button', type: 'component' }));
-        fs.writeFileSync(regFile2, JSON.stringify({ name: 'manifest', digest: 'mock-digest-123' }));
+        fs.writeFileSync(regFile2, JSON.stringify({ name: 'manifest', digest: this.registryManifestDigest }));
 
         const registryFiles = [regFile1, regFile2];
 
@@ -93,6 +95,13 @@ class MockReleaseAdapter {
             schema: 'https://brutx.dev/schemas/release-manifest.v1.json',
             tag: `v${this.uiVersion}`,
             gitCommit: this.gitHeadCommit,
+            registryManifestDigest: this.registryManifestDigest,
+            assets: [uiTarballPath, cliTarballPath, sha256SumsPath, ...registryFiles].map(file => ({
+                name: path.basename(file),
+                size: fs.statSync(file).size,
+                sha256: computeFileSha256(file),
+            })),
+            environment: { node: this.nodeVersion },
         }, null, 2));
 
         return {
@@ -122,14 +131,29 @@ class MockReleaseAdapter {
 
     async uploadReleaseAssets(tag, filePaths) {
         this.calls.push({ method: 'uploadReleaseAssets', tag, filePaths });
+        assert.equal(this.githubRelease.isDraft, true);
         for (const fp of filePaths) {
             const name = path.basename(fp);
+            const bytes = fs.readFileSync(fp);
             this.uploadedAssets.push(name);
-            this.githubRelease.assets.push({
-                name,
-                size: fs.statSync(fp).size,
-                digest: computeFileSha256(fp),
-            });
+            this.githubRelease.assets = [
+                ...this.githubRelease.assets.filter(asset => asset.name !== name),
+                { name, size: bytes.length, bytes },
+            ];
+        }
+    }
+
+    async deleteReleaseAsset(tag, name) {
+        this.calls.push({ method: 'deleteReleaseAsset', tag, name });
+        assert.equal(this.githubRelease.isDraft, true);
+        this.githubRelease.assets = this.githubRelease.assets.filter(asset => asset.name !== name);
+    }
+
+    async downloadReleaseAssets(tag, directory) {
+        this.calls.push({ method: 'downloadReleaseAssets', tag, directory });
+        assert.equal(this.githubRelease.isDraft, false);
+        for (const { name, bytes } of this.githubRelease.assets) {
+            fs.writeFileSync(path.join(directory, name), bytes);
         }
     }
 
@@ -316,6 +340,27 @@ assert.deepEqual(process.argv.slice(2, 5), ['release', 'view', '--json']);
 console.log(JSON.stringify({ tagName: 'v0.2.0', isDraft: false, isPrerelease: false, assets: [] }));
 `);
         assert.equal(await adapter.getGithubLatestTag(), 'v0.2.0');
+
+        setGhResponse(`
+const assert = require('node:assert/strict');
+const { realpathSync, writeFileSync } = require('node:fs');
+const path = require('node:path');
+const command = process.argv.slice(2);
+if (command[1] === 'delete-asset') {
+    assert.deepEqual(command, ['release', 'delete-asset', 'v0.2.0', '--yes', '--', 'old.json']);
+} else {
+    assert.deepEqual(command.slice(0, -1), ['release', 'download', 'v0.2.0', '--dir']);
+    assert.equal(realpathSync(command[4]), realpathSync(path.join(process.cwd(), 'download')));
+    writeFileSync(path.join(command[4], 'release-manifest.json'), 'fixture manifest\\n');
+    writeFileSync(path.join(command[4], 'button.json'), 'fixture registry\\n');
+}
+`);
+        const downloadDir = path.join(fixtureRoot, 'download');
+        fs.mkdirSync(downloadDir);
+        await adapter.deleteReleaseAsset('v0.2.0', 'old.json');
+        await adapter.downloadReleaseAssets('v0.2.0', downloadDir);
+        assert.equal(fs.readFileSync(path.join(downloadDir, 'release-manifest.json'), 'utf-8'), 'fixture manifest\n');
+        assert.equal(fs.readFileSync(path.join(downloadDir, 'button.json'), 'utf-8'), 'fixture registry\n');
     });
 });
 
@@ -660,38 +705,99 @@ describe('ReleaseCoordinator 状态机与故障恢复测试', () => {
         }
     });
 
-    it('中断幂等恢复：草稿已存在且已有部分资产，仅补传缺失资产', async () => {
-        const expectedUiSize = Buffer.byteLength('mock-ui-tarball-content');
-        const adapter = new MockReleaseAdapter({
-            uiVersion: '0.2.0',
-            cliVersion: '0.2.0',
-            initialGithubRelease: {
-                exists: true,
-                isDraft: true,
-                isPrerelease: false,
-                assets: [
-                    { name: 'brutx-ui-vue-0.2.0.tgz', size: expectedUiSize, digest: 'mock' },
-                ],
-            },
+    it('同名同尺寸的 Registry 清单随整份草稿切换候选，上传中断后可继续', async (context) => {
+        const { adapter, release } = setupRelease(context);
+        const registryManifest = 'registry-manifest.json';
+        const getAsset = name => adapter.githubRelease.assets.find(asset => asset.name === name);
+        const publishNpm = adapter.publishNpmPackage.bind(adapter);
+        context.mock.method(adapter, 'publishNpmPackage', async () => { throw new Error('npm unavailable'); });
+        await assert.rejects(release(), /npm unavailable/);
+        const previousManifest = getAsset(registryManifest);
+        adapter.githubRelease.assets.push({ name: 'obsolete.json' });
+        adapter.registryManifestDigest = 'mock-digest-456';
+
+        context.mock.method(adapter, 'publishNpmPackage', publishNpm);
+        const upload = adapter.uploadReleaseAssets.bind(adapter);
+        const interrupted = context.mock.method(adapter, 'uploadReleaseAssets', async (tag, files) => {
+            await upload(tag, files.filter(file => path.basename(file) === 'release-manifest.json'));
+            throw new Error('asset upload interrupted');
         });
-        try {
-            const coordinator = new ReleaseCoordinator(adapter);
-            const stagingDir = path.join(adapter.tmpDir, 'staging');
+        await assert.rejects(release(), /asset upload interrupted/);
+        assert.equal(adapter.githubRelease.isDraft, true);
+        assert.deepEqual(getAsset(registryManifest).bytes, previousManifest.bytes);
+        assert.equal(adapter.publishedNpmPackages.length, 0);
 
-            const summary = await coordinator.execute({ stagingDir });
+        interrupted.mock.restore();
+        adapter.uploadedAssets.length = 0;
+        const summary = await release();
+        assert.equal(summary.recovered, true);
+        assert.equal(summary.stagesCompleted.at(-1), ReleaseStage.COMPLETED);
+        assert.equal(getAsset('obsolete.json'), undefined);
+        assert.equal(getAsset(registryManifest).size, previousManifest.size);
+        assert.notDeepEqual(getAsset(registryManifest).bytes, previousManifest.bytes);
+        assert.deepEqual(new Set(adapter.uploadedAssets), new Set(adapter.githubRelease.assets.map(asset => asset.name)));
+        const candidateDigest = JSON.parse(getAsset('release-manifest.json').bytes).registryManifestDigest;
+        assert.equal(JSON.parse(getAsset(registryManifest).bytes).digest, candidateDigest);
+        assert.ok(getAsset('SHA256SUMS').bytes.toString().includes(`${computeSha256(getAsset(registryManifest).bytes)}  ${registryManifest}`));
+    });
 
-            assert.equal(summary.recovered, true);
-            // 不会重复创建草稿
-            const createCalls = adapter.calls.filter(c => c.method === 'createDraftRelease');
-            assert.equal(createCalls.length, 0);
+    it('已公开版本与当前候选不同时保留原资产和渠道', async (context) => {
+        const { adapter, release } = setupRelease(context);
+        await release();
+        const originalAssets = adapter.githubRelease.assets;
+        adapter.gitHeadCommit = '1234567890abcdef1234567890abcdef123456ab';
+        adapter.calls.length = 0;
 
-            // 仅补传缺失的资产（不重复上传已有资产 brutx-ui-vue-0.2.0.tgz）
-            assert.ok(!adapter.uploadedAssets.includes('brutx-ui-vue-0.2.0.tgz'));
-            assert.ok(adapter.uploadedAssets.includes('brutx-vue-0.2.0.tgz'));
-            assert.ok(adapter.uploadedAssets.includes('SHA256SUMS'));
-        } finally {
-            adapter.cleanup();
-        }
+        await assert.rejects(release(), /Published GitHub Release v0.2.0 has a different candidate/);
+        assert.equal(adapter.githubRelease.assets, originalAssets);
+        assert.deepEqual(adapter.calls.map(call => call.method), [
+            'getNpmPackageInfo', 'getNpmPackageInfo', 'getGithubRelease', 'downloadReleaseAssets',
+        ]);
+    });
+
+    it('已公开同候选可跨 Node 补丁版本恢复余下的渠道', async (context) => {
+        const { adapter, release } = setupRelease(context, { githubLatestTag: 'v0.1.9' });
+        for (const name of packages) adapter.npmPackages[name].distTags.latest = '0.1.9';
+        const advance = adapter.advanceNpmDistTag.bind(adapter);
+        const interrupted = context.mock.method(adapter, 'advanceNpmDistTag', async (name, ...args) => {
+            if (name === packages[1]) throw new Error('CLI channel interrupted');
+            await advance(name, ...args);
+        });
+        await assert.rejects(release(), /CLI channel interrupted/);
+        assert.equal(adapter.githubRelease.isDraft, false);
+        assert.deepEqual(currentChannels(adapter), ['0.2.0', '0.1.9', 'v0.1.9']);
+        const publishedAssets = adapter.githubRelease.assets;
+        const publishManifest = publishedAssets.find(asset => asset.name === 'release-manifest.json');
+
+        interrupted.mock.restore();
+        adapter.nodeVersion = 'v22.20.1';
+        adapter.calls.length = 0;
+        await release();
+
+        assert.deepEqual(currentChannels(adapter), ['0.2.0', '0.2.0', 'v0.2.0']);
+        assert.equal(JSON.parse(publishManifest.bytes).environment.node, 'v22.20.0');
+        assert.equal(adapter.githubRelease.assets, publishedAssets);
+        assert.deepEqual(adapter.calls.filter(call => call.method === 'advanceNpmDistTag').map(call => call.pkgName), [packages[1]]);
+        assert.equal(adapter.calls.filter(call => call.method === 'downloadReleaseAssets').length, 1);
+        assert.equal(adapter.publishedNpmPackages.length, packages.length);
+    });
+
+    it('已公开清单匹配时仍拒绝内容不同的等长 Registry 资产', async (context) => {
+        const { adapter, release } = setupRelease(context, { githubLatestTag: 'v0.1.9' });
+        for (const name of packages) adapter.npmPackages[name].distTags.latest = '0.1.9';
+        const interrupted = context.mock.method(adapter, 'advanceNpmDistTag', async () => { throw new Error('channel interrupted'); });
+        await assert.rejects(release(), /channel interrupted/);
+        const asset = adapter.githubRelease.assets.find(asset => asset.name === 'button.json');
+        asset.bytes = Buffer.from(asset.bytes.toString().replace('button', 'toggle'));
+        assert.equal(asset.bytes.length, asset.size);
+        interrupted.mock.restore();
+        adapter.calls.length = 0;
+
+        await assert.rejects(release(), /different contents for "button\.json"/);
+        assert.deepEqual(currentChannels(adapter), ['0.1.9', '0.1.9', 'v0.1.9']);
+        assert.deepEqual(adapter.calls.map(call => call.method), [
+            'getNpmPackageInfo', 'getNpmPackageInfo', 'getGithubRelease', 'downloadReleaseAssets',
+        ]);
     });
 
     it('npm 幂等跳过：已有版本且 shasum 一致时安全跳过，发布其余未完成包', async () => {
@@ -733,35 +839,17 @@ describe('ReleaseCoordinator 状态机与故障恢复测试', () => {
         }
     });
 
-    it('不可变发布防御：已有版本但 shasum 不一致时立即熔断阻断', async () => {
-        const adapter = new MockReleaseAdapter({
-            uiVersion: '0.2.0',
-            cliVersion: '0.2.0',
-            initialNpmPackages: {
-                'brutx-ui-vue': {
-                    published: true,
-                    distTags: { latest: '0.2.0' },
-                    shasum: 'mismatched-remote-sha1-hash',
-                },
-                'brutx-vue': {
-                    published: false,
-                    distTags: {},
-                },
-            },
+    it('第二个 npm 包版本已占用时保留原草稿并避免提前发布第一个包', async (context) => {
+        const originalAssets = [{ name: 'registry-manifest.json' }];
+        const { adapter, release } = setupRelease(context, {
+            initialGithubRelease: { exists: true, isDraft: true, isPrerelease: false, assets: originalAssets },
         });
-        try {
-            const coordinator = new ReleaseCoordinator(adapter);
-            const stagingDir = path.join(adapter.tmpDir, 'staging');
+        adapter.npmPackages[packages[1]] = { published: true, distTags: {}, shasum: 'mismatched-remote-sha1-hash' };
 
-            await assert.rejects(
-                async () => {
-                    await coordinator.execute({ stagingDir });
-                },
-                /Release blocked: Package "brutx-ui-vue@0.2.0" already published on npm with different shasum/
-            );
-        } finally {
-            adapter.cleanup();
-        }
+        await assert.rejects(release(), /Release blocked: Package "brutx-vue@0.2.0" already published on npm with different shasum/);
+        assert.equal(adapter.publishedNpmPackages.length, 0);
+        assert.equal(adapter.githubRelease.assets, originalAssets);
+        assert.deepEqual(adapter.calls.map(call => call.method), ['getNpmPackageInfo', 'getNpmPackageInfo']);
     });
 
     it('指针核验熔断：npm dist-tag 推进未生效时抛出明确异常', async () => {

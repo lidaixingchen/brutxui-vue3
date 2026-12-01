@@ -1,9 +1,11 @@
 import crypto from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 
 const requireFromCli = createRequire(new URL('../../packages/cli/package.json', import.meta.url));
 const { compare, parse, validRange } = requireFromCli('semver');
@@ -38,6 +40,31 @@ function readQueryJson(result, source) {
     } catch (cause) {
         throw new Error(`Failed to read JSON for ${source}: ${result.error ?? (result.stderr || result.stdout)}`, { cause });
     }
+}
+
+function verifyNpmPackage(pkg, info, cause) {
+    const spec = `${pkg.name}@${pkg.version}`;
+    if (!info.shasum && !info.integrity) {
+        throw new Error(`Release blocked: npm package identity is unavailable for ${spec}`);
+    }
+
+    const tarball = readFileSync(pkg.tarball);
+    for (const [field, expected] of [['shasum', computeSha1(tarball)], ['integrity', computeSri(tarball)]]) {
+        if (info[field] && info[field] !== expected) {
+            throw new Error(
+                `Release blocked: Package "${spec}" already published on npm with different ${field}! ` +
+                `Expected: ${expected}, remote: ${info[field]}. Cannot overwrite immutable releases.`,
+                { cause }
+            );
+        }
+    }
+}
+
+function readCandidateIdentity(manifestPath) {
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf-8'));
+    delete manifest.environment;
+    manifest.assets.sort((left, right) => left.name.localeCompare(right.name));
+    return manifest;
 }
 
 export const ReleaseStage = {
@@ -324,6 +351,26 @@ export class DefaultReleaseAdapter {
         }
     }
 
+    async deleteReleaseAsset(tag, name) {
+        const res = spawnSync('gh', ['release', 'delete-asset', tag, '--yes', '--', name], {
+            cwd: this.rootDir,
+            encoding: 'utf-8',
+        });
+        if (res.status !== 0) {
+            throw new Error(`Failed to delete asset "${name}" from GitHub draft ${tag}: ${res.error ?? res.stderr}`);
+        }
+    }
+
+    async downloadReleaseAssets(tag, directory) {
+        const res = spawnSync('gh', ['release', 'download', tag, '--dir', directory], {
+            cwd: this.rootDir,
+            encoding: 'utf-8',
+        });
+        if (res.status !== 0) {
+            throw new Error(`Failed to download assets from GitHub Release ${tag}: ${res.error ?? res.stderr}`);
+        }
+    }
+
     async publishGithubRelease(tag, options = {}) {
         const makeLatest = options.makeLatest === true || options.makeLatest === 'true' ? 'true' : 'false';
         const args = [
@@ -458,18 +505,22 @@ export class ReleaseCoordinator {
         const artifacts = await this.adapter.packArtifacts(stagingDir);
         summary.stagesCompleted.push(ReleaseStage.PREPARED);
 
-        // 阶段 2：草稿与资产完整性核验 (DRAFT_ASSETS_READY)
-        const ghRelease = await this.adapter.getGithubRelease(releaseTag);
-
-        if (!ghRelease.exists) {
-            await this.adapter.createDraftRelease(releaseTag, options.releaseNotes || `Release ${releaseTag}`, {
-                makeLatest: 'false',
-                prerelease: isPrerelease,
-            });
-        } else {
-            summary.recovered = true;
+        const packagesToPublish = [
+            { name: 'brutx-ui-vue', version: uiVersion, semver: uiSemver, tarball: artifacts.uiTarball },
+            { name: 'brutx-vue', version: cliVersion, semver: cliSemver, tarball: artifacts.cliTarball },
+        ];
+        const unpublishedPackages = [];
+        for (const pkg of packagesToPublish) {
+            const info = await this.adapter.getNpmPackageInfo(pkg.name, pkg.version);
+            if (info.published) {
+                verifyNpmPackage(pkg, info);
+                summary.verifiedPackages.push(pkg.name);
+            } else {
+                unpublishedPackages.push(pkg);
+            }
         }
 
+        // 阶段 2：按同一候选准备整份 GitHub 草稿 (DRAFT_ASSETS_READY)
         const allAssetPaths = [
             artifacts.uiTarball,
             artifacts.cliTarball,
@@ -477,67 +528,53 @@ export class ReleaseCoordinator {
             artifacts.releaseManifestPath,
             ...artifacts.registryFiles,
         ];
-
-        const existingAssetMap = new Map((ghRelease.assets || []).map(a => [a.name, a]));
-        const missingAssets = [];
-
-        for (const fp of allAssetPaths) {
-            const name = path.basename(fp);
-            const existing = existingAssetMap.get(name);
-            if (!existing) {
-                missingAssets.push(fp);
-            } else {
-                const localSize = statSync(fp).size;
-                if (existing.size !== undefined && existing.size !== localSize) {
-                    missingAssets.push(fp);
-                }
-            }
+        const ghRelease = await this.adapter.getGithubRelease(releaseTag);
+        summary.recovered = ghRelease.exists;
+        if (ghRelease.exists && ghRelease.isPrerelease !== isPrerelease) {
+            throw new Error(`Unexpected GitHub Release state for ${releaseTag} before preparing assets`);
         }
 
-        if (missingAssets.length > 0) {
-            await this.adapter.uploadReleaseAssets(releaseTag, missingAssets);
+        const names = new Set(allAssetPaths.map(file => path.basename(file)));
+        if (ghRelease.exists && !ghRelease.isDraft) {
+            if (ghRelease.assets.length !== names.size || ghRelease.assets.some(asset => !names.has(asset.name))) {
+                throw new Error(`Release blocked: Published GitHub Release ${releaseTag} has a different candidate. Prepare a new version.`);
+            }
+            await this.verifyPublishedAssets(releaseTag, artifacts.releaseManifestPath, allAssetPaths);
+        } else {
+            if (!ghRelease.exists) {
+                await this.adapter.createDraftRelease(releaseTag, options.releaseNotes || `Release ${releaseTag}`, {
+                    makeLatest: 'false',
+                    prerelease: isPrerelease,
+                });
+            }
+
+            for (const { name } of ghRelease.assets) {
+                if (!names.has(name)) await this.adapter.deleteReleaseAsset(releaseTag, name);
+            }
+            // 草稿只有在整组资产上传成功后才可进入 npm 发布。
+            await this.adapter.uploadReleaseAssets(releaseTag, allAssetPaths);
         }
         summary.stagesCompleted.push(ReleaseStage.DRAFT_ASSETS_READY);
 
         // 阶段 3：npm 版本发布与确认 (NPM_PACKAGES_READY)
-        const packagesToPublish = [
-            { name: 'brutx-ui-vue', version: uiVersion, semver: uiSemver, tarball: artifacts.uiTarball },
-            { name: 'brutx-vue', version: cliVersion, semver: cliSemver, tarball: artifacts.cliTarball },
-        ];
-
-        for (const pkg of packagesToPublish) {
-            let info = await this.adapter.getNpmPackageInfo(pkg.name, pkg.version);
-            let publishError;
-            if (!info.published) {
+        for (const pkg of unpublishedPackages) {
+            try {
+                await this.adapter.publishNpmPackage(pkg.tarball, {
+                    tag: NPM_UPLOAD_TAG,
+                    provenance: options.provenance ?? false,
+                });
+                summary.publishedPackages.push(pkg.name);
+            } catch (publishError) {
+                let info;
                 try {
-                    await this.adapter.publishNpmPackage(pkg.tarball, {
-                        tag: NPM_UPLOAD_TAG,
-                        provenance: options.provenance ?? false,
-                    });
-                    summary.publishedPackages.push(pkg.name);
-                    continue;
-                } catch (error) {
-                    publishError = error;
-                    try {
-                        info = await this.adapter.getNpmPackageInfo(pkg.name, pkg.version);
-                    } catch {
-                        throw publishError;
-                    }
-                    if (!info.published || (!info.shasum && !info.integrity)) throw publishError;
+                    info = await this.adapter.getNpmPackageInfo(pkg.name, pkg.version);
+                } catch {
+                    throw publishError;
                 }
+                if (!info.published || (!info.shasum && !info.integrity)) throw publishError;
+                verifyNpmPackage(pkg, info, publishError);
+                summary.verifiedPackages.push(pkg.name);
             }
-
-            const tarball = readFileSync(pkg.tarball);
-            for (const [field, expected] of [['shasum', computeSha1(tarball)], ['integrity', computeSri(tarball)]]) {
-                if (info[field] && info[field] !== expected) {
-                    throw new Error(
-                        `Release blocked: Package "${pkg.name}@${pkg.version}" already published on npm with different ${field}! ` +
-                        `Expected: ${expected}, remote: ${info[field]}. Cannot overwrite immutable releases.`,
-                        { cause: publishError }
-                    );
-                }
-            }
-            summary.verifiedPackages.push(pkg.name);
         }
         const npmChannelsToAdvance = [];
         for (const pkg of packagesToPublish) {
@@ -584,6 +621,27 @@ export class ReleaseCoordinator {
 
         summary.stagesCompleted.push(ReleaseStage.COMPLETED);
         return summary;
+    }
+
+    async verifyPublishedAssets(tag, manifestPath, assetPaths) {
+        const directory = mkdtempSync(path.join(os.tmpdir(), 'brutx-published-assets-'));
+        try {
+            await this.adapter.downloadReleaseAssets(tag, directory);
+            const publishedManifest = path.join(directory, path.basename(manifestPath));
+            if (!isDeepStrictEqual(readCandidateIdentity(publishedManifest), readCandidateIdentity(manifestPath))) {
+                throw new Error(`Release blocked: Published GitHub Release ${tag} has a different candidate. Prepare a new version.`);
+            }
+            for (const file of assetPaths) {
+                if (file === manifestPath) continue;
+                const name = path.basename(file);
+                if (!readFileSync(path.join(directory, name)).equals(readFileSync(file))) {
+                    throw new Error(`Release blocked: Published GitHub Release ${tag} has different contents for "${name}". Prepare a new version.`);
+                }
+            }
+        } finally {
+            for (const name of readdirSync(directory)) rmSync(path.join(directory, name));
+            rmdirSync(directory);
+        }
     }
 
     async getNpmChannelVersion(pkg, channel) {

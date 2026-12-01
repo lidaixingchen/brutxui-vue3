@@ -62,9 +62,9 @@ git push origin v<version>         # ⑥ 推送 tag 后自动发布
 
 ### 发布后修复
 
-- 发布中断时，在 GitHub Actions 重跑对应的 Publish run。当前协调器在两个包均可按精确版本查询后推进公开渠道，保留等于或高于目标的渠道版本。
+- 发布中断时，在 GitHub Actions 重跑对应的 Publish run。草稿资产按当前候选整组重新上传。两个 npm 精确版本均可查询后，协调器才继续公开 Release 和推进渠道，并保留等于或高于目标的渠道版本。
 - 重跑使用历史 tag 当时的工作流和协调器。渠道版本保护适用于采用当前协调器的 Publish run。更早的协调器可能将渠道回拨到旧版本。
-- 发布产物需要补修时，提交修复并准备新版本与 tag。产物尚未分发时，可用 `pnpm release:tag --force` 将 tag 重打到已通过 CI 的修复提交。
+- 重打 tag 前，先停止该 tag 正在运行或排队的 Publish run，再确认 GitHub Release 尚未公开，且本次候选的 npm 包尚未发布。使用 `brutx-staging` 上传的精确版本已可访问，同样属于发布。满足条件时，可用 `pnpm release:tag --force` 将 tag 重打到已通过 CI 的修复提交。已分发的产物需要补修时，提交修复并准备新版本与 tag。
 
 ## 体积报告与按需导入预算
 
