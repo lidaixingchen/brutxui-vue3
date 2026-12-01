@@ -25,22 +25,32 @@ export async function runWatch(options: RunnerOptions = {}): Promise<void> {
         },
         // 注入的文件系统和解析器需要保留在调用进程中。
         onRebuild: options.fs || options.componentIndexBuilder || options.moduleResolver
-            ? () => import('./build-runner.js').then(({ runBuild }) => runBuild(options))
-            : () => runBuildInWorker(options),
+            ? inputs => import('./build-runner.js').then(({ runBuild }) => runBuild(options, inputs))
+            : inputs => runBuildInWorker(options, inputs),
     });
 
     await watcher.start({ buildInitially: true });
 }
 
-export function runBuildInWorker(options: RunnerOptions): Promise<void> {
+export interface RegistryWorkerData {
+    options: RunnerOptions;
+    collectInputs: boolean;
+}
+
+export function runBuildInWorker(options: RunnerOptions, buildInputs?: Set<string>): Promise<void> {
     return new Promise((resolve, reject) => {
         // 每次构建使用独立的模块缓存，读取共享源码及公开契约的当前内容。
         const worker = new Worker(new URL('./build-worker.ts', import.meta.url), {
-            workerData: options,
+            workerData: { options, collectInputs: Boolean(buildInputs) } satisfies RegistryWorkerData,
             argv: process.argv.slice(2),
             execArgv: ['--import', import.meta.resolve('tsx')],
         });
         let failure: unknown;
+        if (buildInputs) {
+            worker.on('message', (inputs: string[]) => {
+                for (const input of inputs) buildInputs.add(input);
+            });
+        }
         worker.once('error', error => {
             failure = error;
         });

@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { isComponentSourceDirectory, isComponentSourceFile } from 'brutx-shared-vue/scan';
 import type { CompilerPaths } from '../compiler/types.js';
 
 export const WATCH_DEBOUNCE_MS = 100;
@@ -27,14 +28,31 @@ function containsPath(directory: string, candidate: string): boolean {
     return !path.isAbsolute(relative) && relative !== '..' && !relative.startsWith(`..${path.sep}`);
 }
 
+function matchesComponentSource(directory: string, filename: string, renamed: boolean): boolean {
+    const segments = path.relative(directory, filename).split(path.sep);
+    const basename = segments.pop()!;
+    if (!segments.every(isComponentSourceDirectory)) return false;
+    if (segments.length > 0 && isComponentSourceFile([...segments.slice(1), basename].join(path.sep))) return true;
+    if (!renamed || !isComponentSourceDirectory(basename)) return false;
+    try {
+        return fs.statSync(filename, { throwIfNoEntry: false })?.isDirectory() === true;
+    } catch {
+        return false;
+    }
+}
+
 export interface WatcherOptions {
     debounceMs?: number;
-    onRebuild: () => Promise<void>;
+    onRebuild: (inputs: Set<string>) => Promise<void>;
     additionalInputs?: WatchInputs;
 }
 
 export class RegistryWatcher {
     private watchers: fs.FSWatcher[] = [];
+    private dependencyWatchers = new Map<string, fs.FSWatcher>();
+    private watchRoots = new Map<string, boolean>();
+    private buildInputs = new Set<string>();
+    private deferredEvents = new Map<string, boolean>();
     private debounceTimer: NodeJS.Timeout | null = null;
     private started = false;
     private isBuilding = false;
@@ -52,14 +70,17 @@ export class RegistryWatcher {
         if (this.started) return;
         this.started = true;
 
+        const componentsDir = path.resolve(this.paths.componentsDir);
+        const localesDir = path.resolve(this.paths.localesDir);
+        const toolDirectories = new Set((this.options.additionalInputs?.directories ?? []).map(directory => path.resolve(directory)));
         const directories = [
-            this.paths.componentsDir,
+            componentsDir,
             this.paths.composablesDir,
-            this.paths.localesDir,
+            localesDir,
             this.paths.libDir,
             this.paths.directivesDir,
             this.paths.typesDir,
-            ...(this.options.additionalInputs?.directories ?? []),
+            ...toolDirectories,
         ];
         const files = [
             this.paths.manifestPath,
@@ -83,16 +104,25 @@ export class RegistryWatcher {
         for (const [root, targets] of inputsByRoot) {
             const recursive = targets.directories.length > 0
                 || targets.files.some(file => path.dirname(file) !== root);
+            this.watchRoots.set(root, recursive);
             this.watch(root, recursive, (eventType, filename) => {
                 const changed = path.resolve(root, filename);
+                if (this.isBuildOutput(changed)) return false;
+                const renamed = eventType === 'rename';
                 if (targets.files.some(file => changed === file
-                    || (eventType === 'rename' && containsPath(changed, file)))) return true;
-                return targets.directories.some(directory => {
-                    if (eventType === 'rename' && containsPath(changed, directory)) return true;
-                    if (!containsPath(directory, changed) || /\.(test|spec)\.[^.]+$/u.test(changed)) return false;
-                    const extension = path.extname(changed);
-                    return WATCHED_EXTENSIONS.has(extension) || (eventType === 'rename' && !extension);
-                });
+                    || (renamed && containsPath(changed, file)))) return true;
+                if (this.matchesBuildInput(changed, renamed)) return true;
+                if (targets.directories.some(directory => {
+                    if (renamed && containsPath(changed, directory)) return true;
+                    if (!containsPath(directory, changed)) return false;
+                    if (directory === componentsDir && matchesComponentSource(directory, changed, renamed)) return true;
+                    if (directory === localesDir && path.dirname(changed) === directory
+                        && changed.endsWith('.ts') && !changed.endsWith('.test.ts')) return true;
+                    return toolDirectories.has(directory) && !/\.(test|spec)\.[^.]+$/u.test(changed)
+                        && (WATCHED_EXTENSIONS.has(path.extname(changed)) || (renamed && !path.extname(changed)));
+                })) return true;
+                if (this.isBuilding) this.deferredEvents.set(changed, renamed || this.deferredEvents.get(changed) === true);
+                return false;
             });
         }
 
@@ -115,13 +145,64 @@ export class RegistryWatcher {
             watcher.close();
         }
         this.watchers = [];
+        for (const watcher of this.dependencyWatchers.values()) watcher.close();
+        this.dependencyWatchers.clear();
+        this.watchRoots.clear();
+        this.buildInputs.clear();
+        this.deferredEvents.clear();
     };
+
+    private isBuildOutput(filename: string): boolean {
+        const outputDir = path.resolve(this.paths.outputDir);
+        const parent = path.dirname(outputDir);
+        return containsPath(outputDir, filename)
+            || filename === path.join(parent, '.registry-cache.json')
+            || filename === path.join(parent, 'bench.json');
+    }
+
+    private matchesBuildInput(filename: string, renamed: boolean): boolean {
+        if (this.buildInputs.has(filename)) return true;
+        return renamed && [...this.buildInputs].some(input => containsPath(filename, input));
+    }
+
+    private updateBuildInputs(inputs: Set<string>, succeeded: boolean): void {
+        if (!this.started) return;
+        if (succeeded) this.buildInputs.clear();
+        for (const input of inputs) {
+            const filename = path.resolve(input);
+            if (!this.isBuildOutput(filename)) this.buildInputs.add(filename);
+        }
+
+        const extraRoots = new Set<string>();
+        for (const input of this.buildInputs) {
+            const covered = [...this.watchRoots].some(([root, recursive]) =>
+                recursive ? containsPath(root, input) : path.dirname(input) === root);
+            if (!covered) extraRoots.add(watchRoot(input));
+        }
+        for (const [root, watcher] of this.dependencyWatchers) {
+            if (!extraRoots.has(root)) {
+                watcher.close();
+                this.dependencyWatchers.delete(root);
+            }
+        }
+        for (const root of extraRoots) {
+            if (this.dependencyWatchers.has(root)) continue;
+            const watcher = this.watch(root, true, (eventType, filename) =>
+                this.matchesBuildInput(path.resolve(root, filename), eventType === 'rename'), false);
+            if (watcher) this.dependencyWatchers.set(root, watcher);
+        }
+
+        for (const [filename, renamed] of this.deferredEvents) {
+            if (this.matchesBuildInput(filename, renamed)) this.pendingChange = true;
+        }
+    }
 
     private watch(
         directory: string,
         recursive: boolean,
         matches: (eventType: string, filename: string) => boolean,
-    ): void {
+        permanent = true,
+    ): fs.FSWatcher | undefined {
         const reportError = (error: unknown) => {
             console.warn(`  Failed to watch ${directory}: ${error instanceof Error ? error.message : error}`);
         };
@@ -130,10 +211,12 @@ export class RegistryWatcher {
                 if (filename && matches(eventType, filename)) this.handleFileChange();
             });
             watcher.on('error', reportError);
-            this.watchers.push(watcher);
+            if (permanent) this.watchers.push(watcher);
             console.log(`  Watching ${path.relative(process.cwd(), directory) || '.'}/`);
+            return watcher;
         } catch (error) {
             reportError(error);
+            return undefined;
         }
     }
 
@@ -158,9 +241,12 @@ export class RegistryWatcher {
         this.isBuilding = true;
 
         const startTime = Date.now();
+        const inputs = new Set<string>();
+        let succeeded = false;
         try {
             if (!initial) console.log('\n🔄 Change detected, rebuilding...');
-            await this.options.onRebuild();
+            await this.options.onRebuild(inputs);
+            succeeded = true;
             if (this.started && !initial) {
                 const elapsed = Date.now() - startTime;
                 console.log(`✅ Rebuild complete in ${elapsed}ms. Watching for more changes...`);
@@ -171,6 +257,8 @@ export class RegistryWatcher {
                 console.log('  (watch mode continues, fix the error and save again)');
             }
         } finally {
+            this.updateBuildInputs(inputs, succeeded);
+            this.deferredEvents.clear();
             this.isBuilding = false;
             this.scheduleRebuild();
         }

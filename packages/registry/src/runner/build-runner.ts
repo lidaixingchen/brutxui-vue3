@@ -101,7 +101,7 @@ export async function compileRegistry(options: RunnerOptions = {}): Promise<Comp
     return compiler.compileAll({ forceRebuild: options.forceRebuild });
 }
 
-export async function runBuild(options: RunnerOptions = {}): Promise<void> {
+export async function runBuild(options: RunnerOptions = {}, buildInputs?: Set<string>): Promise<void> {
     const verbose = options.verbose ?? process.argv.includes('--verbose') ?? false;
     const isBench = options.bench ?? process.argv.includes('--bench') ?? false;
 
@@ -111,7 +111,7 @@ export async function runBuild(options: RunnerOptions = {}): Promise<void> {
 
     try {
         const { fs, paths, compiler } = await createRegistryCompiler(options);
-        const result = await compiler.compileAll({ forceRebuild: options.forceRebuild });
+        const result = await compiler.compileAll({ forceRebuild: options.forceRebuild, buildInputs });
 
         // 签名 Manifest（若配置私钥）
         result.manifest = signManifestFromEnv(result.manifest, { verbose });

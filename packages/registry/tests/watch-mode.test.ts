@@ -85,15 +85,15 @@ describe('RegistryWatcher', () => {
     const sharedDirectory = path.resolve(__dirname, '../../shared');
     const registryDirectory = path.resolve(__dirname, '..');
     const debounceMs = 10;
-    const emitRename = new Map<string, (filename: string) => void>();
+    const emitRename = new Map<string, (filename: string, event?: fs.WatchEventType) => void>();
     const close = vi.fn();
-    const onRebuild = vi.fn<() => Promise<void>>();
+    const onRebuild = vi.fn<(inputs: Set<string>) => Promise<void>>();
     let watcher: RegistryWatcher;
 
     beforeEach(() => {
         vi.useFakeTimers();
         vi.spyOn(fs, 'watch').mockImplementation((target, _options, listener) => {
-            if (listener) emitRename.set(String(target), filename => listener('rename', filename));
+            if (listener) emitRename.set(String(target), (filename, event = 'rename') => listener(event, filename));
             return Object.assign(new EventEmitter(), { close }) as fs.FSWatcher;
         });
         onRebuild.mockReset().mockResolvedValue(undefined);
@@ -138,9 +138,12 @@ describe('RegistryWatcher', () => {
         }
     });
 
-    it('observes files inside a replaced input directory from its ancestor', async () => {
+    it('observes tracked files inside a replaced input directory from its ancestor', async () => {
         const existsSync = fs.existsSync;
         vi.spyOn(fs, 'existsSync').mockImplementation(target => target !== paths.typesDir && existsSync(target));
+        onRebuild.mockImplementation(async inputs => {
+            inputs.add(path.join(paths.typesDir!, 'example.ts'));
+        });
         await watcher.start();
         const emitSourceRename = emitRename.get(uiSources)!;
         emitSourceRename('types');
@@ -150,6 +153,55 @@ describe('RegistryWatcher', () => {
         emitSourceRename(path.join('types', 'example.ts'));
         await vi.advanceTimersByTimeAsync(debounceMs);
         expect(onRebuild).toHaveBeenCalledTimes(2);
+    });
+
+    it('observes tracked resources and missing candidates across builds', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const asset = path.join('components', 'button', 'icon.svg');
+        const missing = path.join('lib', 'data.payload');
+        const build = Promise.withResolvers<void>();
+        onRebuild.mockImplementationOnce(async inputs => {
+            await build.promise;
+            inputs.add(path.join(uiSources, asset));
+        });
+        const started = watcher.start({ buildInitially: true });
+        const emit = emitRename.get(uiSources)!;
+        emit(asset, 'change');
+        build.resolve();
+        await started;
+        onRebuild.mockImplementation(async inputs => {
+            inputs.add(path.join(uiSources, asset));
+        });
+        await vi.advanceTimersByTimeAsync(debounceMs);
+        expect(onRebuild).toHaveBeenCalledTimes(2);
+
+        emit(path.join('components', 'button', 'unrelated.svg'), 'change');
+        emit(path.join('components', 'button', 'replacement.svg'));
+        emitRename.get(registryDirectory)!(path.join('registry', 'button.json'), 'change');
+        await vi.advanceTimersByTimeAsync(debounceMs);
+        expect(onRebuild).toHaveBeenCalledTimes(2);
+
+        emit(asset, 'change');
+        await vi.advanceTimersByTimeAsync(debounceMs);
+        expect(onRebuild).toHaveBeenCalledTimes(3);
+        emit(asset);
+        await vi.advanceTimersByTimeAsync(debounceMs);
+        expect(onRebuild).toHaveBeenCalledTimes(4);
+
+        onRebuild.mockImplementationOnce(async inputs => {
+            inputs.add(path.join(uiSources, missing));
+            throw new Error('Missing resource');
+        });
+        emit(asset);
+        await vi.advanceTimersByTimeAsync(debounceMs);
+        expect(onRebuild).toHaveBeenCalledTimes(5);
+        emit(missing);
+        await vi.advanceTimersByTimeAsync(debounceMs);
+        expect(onRebuild).toHaveBeenCalledTimes(6);
+
+        emit(missing, 'change');
+        await vi.advanceTimersByTimeAsync(debounceMs);
+        expect(onRebuild).toHaveBeenCalledTimes(6);
     });
 
     it('defers changes during the initial build, retries after failure, and cancels pending work on stop', async () => {
