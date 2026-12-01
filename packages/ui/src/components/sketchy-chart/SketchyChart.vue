@@ -18,9 +18,9 @@ import TableCell from '../table/TableCell.vue'
 import { sketchyChartVariants } from './sketchy-chart-variants'
 import { SKETCHY_CHART_DEFAULT_WIDTH_PX, SKETCHY_CHART_DEFAULT_HEIGHT_PX } from '@/lib/defaults'
 import {
-    createChartModel, createChartTicks, chartYPosition, createPieGeometry,
+    createChartModel, createChartPercentageFormatter, createChartTicks, chartYPosition, createPieGeometry,
     cartesianLabelFontSize, cartesianX, createCartesianLayout, hitCartesianChart, measureCartesianLayout,
-    CHART_PADDING, PIE_RADIUS_RATIO, PERCENTAGE_DECIMAL_PLACES, PERCENTAGE_MULTIPLIER,
+    CHART_PADDING, PIE_RADIUS_RATIO, FULL_PERCENTAGE_UNITS, PERCENTAGE_MULTIPLIER,
     type CartesianLayout, type CartesianLayoutInput, type ChartDataItem, type ChartDatum, type ChartModel, type ChartType, type PieGeometry,
 } from './sketchy-chart-data'
 
@@ -40,6 +40,7 @@ interface SketchyChartProps {
 interface ChartReading extends ChartDatum {
     formattedValue: string
     formattedPercentage: string
+    percentageUnits: number | undefined
     color: string
 }
 interface TooltipReading {
@@ -104,23 +105,25 @@ const numberFormat: ComputedRef<Intl.NumberFormat> = computed((): Intl.NumberFor
     new Intl.NumberFormat(locale.value.code ?? 'zh-CN', { maximumSignificantDigits: NUMBER_SIGNIFICANT_DIGITS }))
 const scientificNumberFormats = computed(() => AXIS_SCIENTIFIC_PRECISIONS.map((maximumSignificantDigits) =>
     new Intl.NumberFormat(locale.value.code ?? 'zh-CN', { notation: 'scientific', maximumSignificantDigits }).format))
-const percentageFormat: ComputedRef<Intl.NumberFormat> = computed((): Intl.NumberFormat =>
-    new Intl.NumberFormat(locale.value.code ?? 'zh-CN', { style: 'percent', maximumFractionDigits: PERCENTAGE_DECIMAL_PLACES }))
+const percentageFormat = computed(() => createChartPercentageFormatter(locale.value.code ?? 'zh-CN'))
 function formatValue(value: number): string {
     return props.valueFormatter ? props.valueFormatter(value) : numberFormat.value.format(value)
 }
-const readings: ComputedRef<ChartReading[]> = computed((): ChartReading[] => model.value.items.map((item: ChartDatum): ChartReading => ({
-    ...item,
-    formattedValue: item.valid ? formatValue(item.value) : t('sketchyChart.invalidValueText'),
-    formattedPercentage: item.percentage === undefined ? t('sketchyChart.unavailablePercentage') : percentageFormat.value.format(item.percentage),
-    color: PIE_COLORS[item.index % PIE_COLORS.length]!,
-})))
+const readings: ComputedRef<ChartReading[]> = computed((): ChartReading[] => model.value.items.map((item: ChartDatum): ChartReading => {
+    const percentage = item.percentage === undefined ? undefined : percentageFormat.value(item.percentage)
+    return {
+        ...item,
+        formattedValue: item.valid ? formatValue(item.value) : t('sketchyChart.invalidValueText'),
+        formattedPercentage: percentage?.text ?? t('sketchyChart.unavailablePercentage'),
+        percentageUnits: percentage?.units,
+        color: PIE_COLORS[item.index % PIE_COLORS.length]!,
+    }
+}))
 const tableColumns = computed(() => props.type === 'pie' ? TABLE_COLUMNS : TABLE_COLUMNS.slice(0, 2))
 const hasRoundingDifference: ComputedRef<boolean> = computed((): boolean => {
     if (props.type !== 'pie' || model.value.state !== 'ready') return false
-    const precision: number = PERCENTAGE_MULTIPLIER * 10 ** PERCENTAGE_DECIMAL_PLACES
-    const total: number = readings.value.reduce((sum: number, item: ChartReading): number => sum + Math.round((item.percentage ?? 0) * precision), 0)
-    return total !== precision
+    const total: number = readings.value.reduce((sum: number, item: ChartReading): number => sum + (item.percentageUnits ?? 0), 0)
+    return total !== FULL_PERCENTAGE_UNITS
 })
 const processedData: ComputedRef<ChartDatum[]> = computed((): ChartDatum[] => model.value.state === 'ready' ? model.value.items : [])
 const baseFrequency: ComputedRef<number> = computed((): number => props.sketchiness * BASE_FREQUENCY_FACTOR)

@@ -81,8 +81,10 @@ export const CHART_PADDING: Readonly<{ top: number; right: number; bottom: numbe
     top: 30, right: 30, bottom: 40, left: 60,
 }
 export const PIE_RADIUS_RATIO: number = 0.7
-export const PERCENTAGE_DECIMAL_PLACES: number = 1
 export const PERCENTAGE_MULTIPLIER: number = 100
+const DECIMAL_BASE: number = 10
+const PERCENTAGE_DECIMAL_PLACES: number = 1
+export const FULL_PERCENTAGE_UNITS: number = PERCENTAGE_MULTIPLIER * DECIMAL_BASE ** PERCENTAGE_DECIMAL_PLACES
 const DEGENERATE_DOMAIN_MIN: number = -1
 const DEGENERATE_DOMAIN_MAX: number = 1
 const DEFAULT_SCALE: number = 1
@@ -102,6 +104,24 @@ const POINTER_COORDINATE_TOLERANCE_PX: number = 1
 const LABEL_ELLIPSIS: string = '…'
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg'
 const graphemeSegmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : undefined
+
+export function createChartPercentageFormatter(locale: string): (percentage: number) => { text: string; units: number } {
+    const formatter = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: PERCENTAGE_DECIMAL_PLACES, useGrouping: false })
+    const digits = Array.from({ length: DECIMAL_BASE }, (_, digit) =>
+        formatter.formatToParts(digit / PERCENTAGE_MULTIPLIER).find(part => part.type === 'integer')!.value)
+
+    return (percentage) => {
+        // 整数单位和展示文本都取自同一次本地化舍入。
+        const parts = formatter.formatToParts(percentage)
+        const integer = parts.find(part => part.type === 'integer')!.value
+        const fraction = [...(parts.find(part => part.type === 'fraction')?.value ?? '')]
+        const value = [...integer, ...fraction].reduce((sum, digit) => sum * DECIMAL_BASE + digits.indexOf(digit), 0)
+        return {
+            text: parts.map(part => part.value).join(''),
+            units: value * DECIMAL_BASE ** (PERCENTAGE_DECIMAL_PLACES - fraction.length),
+        }
+    }
+}
 
 export function createChartModel(data: readonly ChartDataItem[], type: ChartType): ChartModel {
     const items: ChartDatum[] = data.map((item: ChartDataItem, index: number): ChartDatum => ({

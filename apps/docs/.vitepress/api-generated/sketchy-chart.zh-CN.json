@@ -403,7 +403,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/sketchy-chart/SketchyChart.vue",
-            "line": 54
+            "line": 55
           },
           "origin": "declared",
           "nullable": false

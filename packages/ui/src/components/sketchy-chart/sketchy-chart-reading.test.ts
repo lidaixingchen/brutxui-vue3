@@ -50,6 +50,29 @@ describe('图表等价读数', (): void => {
         }
     })
 
+    it.each([
+        { code: 'zh-CN', percentages: ['49.3%', '50.8%'] },
+        { code: 'ar-EG', percentages: ['٤٩٫٣٪؜', '٥٠٫٨٪؜'] },
+        { code: 'zh-CN-u-nu-hanidec', percentages: ['四九.三%', '五〇.八%'] },
+        { code: 'en-US-u-nu-mathbold', percentages: ['𝟒𝟗.𝟑%', '𝟓𝟎.𝟖%'] },
+    ])('$code 的饼图读数合计为 100.1% 时显示舍入提示', async ({ code, percentages }): Promise<void> => {
+        const locale: Ref<Locale> = ref({ ...zhCN, code })
+        const wrapper = mount(SketchyChart, {
+            props: { type: 'pie', data: [{ label: '甲', value: 197 }, { label: '乙', value: 203 }] },
+            global: { provide: { [LOCALE_INJECTION_KEY as symbol]: locale } },
+        })
+        await wrapper.get('[data-chart-table-trigger]').trigger('click')
+        expect(wrapper.findAll('tbody tr').map(row => row.findAll('td').at(-1)?.text())).toEqual(percentages)
+        wrapper.findAll('[data-slot="pie-legend"] li').forEach((item, index) => {
+            expect(item.text()).toContain(percentages[index])
+        })
+        expect(wrapper.get('[role="slider"]').attributes('aria-valuetext')).toContain(percentages[0])
+        expect(wrapper.text()).toContain(zhCN.sketchyChart.roundingText)
+
+        await wrapper.setProps({ data: [{ label: '甲', value: 1 }, { label: '乙', value: 1 }] })
+        expect(wrapper.text()).not.toContain(zhCN.sketchyChart.roundingText)
+    })
+
     it('全零饼图保留图例和表格，不表达占比', async (): Promise<void> => {
         const wrapper = mount(SketchyChart, { props: { type: 'pie', data: [{ label: '甲', value: 0 }, { label: '乙', value: 0 }] } })
         expect(wrapper.attributes('data-chart-state')).toBe('zero-total')
@@ -58,6 +81,7 @@ describe('图表等价读数', (): void => {
         await wrapper.get('button').trigger('click')
         expect(wrapper.get('tbody').text()).toContain('无法计算占比')
         expect(wrapper.get('tbody').text()).not.toContain('0%')
+        expect(wrapper.text()).not.toContain(zhCN.sketchyChart.roundingText)
     })
 
     it('仅正值生成扇区但零值保留在图例', (): void => {
