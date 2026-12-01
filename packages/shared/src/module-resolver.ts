@@ -1,4 +1,4 @@
-import { builtinModules } from 'node:module';
+import { builtinModules, isBuiltin } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
@@ -30,6 +30,10 @@ const TS_EXTENSION_SUBSTITUTIONS: Readonly<Partial<Record<string, readonly strin
 } as const);
 
 const DECLARATION_EXTENSION_PATTERN = /\.d\.[cm]?ts$/u;
+const PACKAGE_RESOLUTION_OPTIONS: ts.CompilerOptions = {
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+};
 
 export function getModuleSpecifierPath(specifier: string): string {
     const suffixOffset = specifier.slice(1).search(/[?#]/u);
@@ -112,8 +116,12 @@ export interface ModuleResolver {
     analyze(source: string, importer: string, language?: SourceLanguage): ModuleSourceAnalysis;
 }
 
+interface ResolverAlias extends ModuleAlias {
+    readonly fromTsconfig?: true;
+}
+
 interface AliasMatch {
-    readonly alias: ModuleAlias;
+    readonly alias: ResolverAlias;
     readonly suffix: string;
     readonly score: number;
 }
@@ -322,7 +330,7 @@ function isNodeBuiltinSpecifier(specifier: string, packageName: string): boolean
     return builtinModules.includes(packageName) || builtinModules.includes(`node:${packageName}`);
 }
 
-function aliasMatches(specifier: string, alias: ModuleAlias): AliasMatch | undefined {
+function aliasMatches(specifier: string, alias: ResolverAlias): AliasMatch | undefined {
     const wildcardIndex = alias.find.indexOf(WILDCARD);
     if (wildcardIndex >= 0) {
         const prefix = alias.find.slice(0, wildcardIndex);
@@ -333,22 +341,23 @@ function aliasMatches(specifier: string, alias: ModuleAlias): AliasMatch | undef
         return {
             alias,
             suffix: specifier.slice(prefix.length, middleEnd),
-            score: prefix.length + suffix.length + WILDCARD.length,
+            score: alias.fromTsconfig ? prefix.length : prefix.length + suffix.length + WILDCARD.length,
         };
     }
-    if (specifier !== alias.find && !specifier.startsWith(`${alias.find}/`)) return undefined;
+    if (specifier === alias.find) return { alias, suffix: '', score: Number.POSITIVE_INFINITY };
+    if (alias.fromTsconfig || !specifier.startsWith(`${alias.find}/`)) return undefined;
     return {
         alias,
         suffix: specifier.slice(alias.find.length).replace(/^\//, ''),
-        score: alias.find.length + (specifier === alias.find ? 1 : 0),
+        score: alias.find.length,
     };
 }
 
-function applyAlias(alias: ModuleAlias, suffix: string): string[] {
+function applyAlias(alias: ResolverAlias, suffix: string): string[] {
     const replacements = typeof alias.replacement === 'string' ? [alias.replacement] : [...alias.replacement];
     return replacements.map((replacement) => {
         if (replacement.includes(WILDCARD)) return replacement.replace(WILDCARD, suffix);
-        if (!suffix) return replacement;
+        if (!suffix || alias.fromTsconfig) return replacement;
         return path.join(replacement, suffix);
     });
 }
@@ -357,7 +366,7 @@ function getAliasBaseDir(alias: ModuleAlias, rootDir: string): string {
     return alias.baseDir ? path.resolve(alias.baseDir) : path.resolve(rootDir);
 }
 
-function parseTsconfigAliases(tsconfigPath: string, onConfigInput?: ModuleResolverOptions['onConfigInput']): ModuleAlias[] {
+function parseTsconfigAliases(tsconfigPath: string, onConfigInput?: ModuleResolverOptions['onConfigInput']): ResolverAlias[] {
     const host = onConfigInput
         ? {
             ...ts.sys,
@@ -384,14 +393,15 @@ function parseTsconfigAliases(tsconfigPath: string, onConfigInput?: ModuleResolv
         throw new Error(`tsconfig 解析失败：${tsconfigPath}：${message}`);
     }
     const paths = parsed.options.paths ?? {};
-    const baseDir = parsed.options.baseUrl ?? path.dirname(tsconfigPath);
+    const { baseUrl, pathsBasePath } = parsed.options;
+    const baseDir = baseUrl ?? (typeof pathsBasePath === 'string' ? pathsBasePath : path.dirname(tsconfigPath));
     return Object.entries(paths).flatMap(([find, replacements]) => {
         if (!Array.isArray(replacements) || replacements.length === 0) return [];
-        return [{ find, replacement: replacements, baseDir }];
+        return [{ find, replacement: replacements, baseDir, fromTsconfig: true }];
     });
 }
 
-function mergeAliases(options: ModuleResolverOptions): ModuleAlias[] {
+function mergeAliases(options: ModuleResolverOptions): ResolverAlias[] {
     const aliases = [
         ...(options.aliases ?? []),
         ...(options.viteAliases ?? []),
@@ -426,6 +436,7 @@ function resolveInternal(
     specifier: string,
     candidates: readonly string[],
     inspect: (candidate: string) => ExactPathResult,
+    stopAtFirstMatch: boolean,
 ): ModuleResolution {
     const diagnostics: ModuleResolutionDiagnostic[] = [];
     const caseMismatchCandidates: string[] = [];
@@ -452,6 +463,7 @@ function resolveInternal(
                 };
             }
             resolvedCandidates.push(exact.actualPath);
+            if (stopAtFirstMatch) break;
             continue;
         }
         if (exact.status === 'case-mismatch') caseMismatchCandidates.push(...(exact.candidates ?? []));
@@ -521,6 +533,7 @@ export function createModuleResolver(options: ModuleResolverOptions): ModuleReso
     const enforceCaseSensitive = options.enforceCaseSensitive ?? true;
     const aliases = Object.freeze(mergeAliases({ ...options, rootDir }));
     const cache = createResolverCache();
+    const packageCache = ts.createModuleResolutionCache(rootDir, ts.sys.useCaseSensitiveFileNames ? value => value : value => value.toLowerCase());
     const fileExists = options.fileExists;
     const inspect = fileExists
         ? (candidate: string): ExactPathResult => fileExists(normalizeAbsolute(candidate))
@@ -544,10 +557,23 @@ export function createModuleResolver(options: ModuleResolverOptions): ModuleReso
             const isPosixAbs: boolean = modulePath.startsWith('/');
             const isAbsolute: boolean = isWinDrive || isPosixAbs || path.isAbsolute(modulePath);
             const moduleExtensions = mode === 'type' ? typeExtensions : extensions;
-            const resolveFrom = (basePaths: readonly string[]): ModuleResolution => {
+            const external = (lookupPaths?: readonly string[]): ModuleResolution => {
+                const identity = packageIdentity(modulePath);
+                return {
+                    importer: normalizedImporter,
+                    specifier,
+                    kind: 'external',
+                    ...identity,
+                    isNodeBuiltin: isNodeBuiltinSpecifier(modulePath, identity.packageName),
+                    candidates: [],
+                    lookupPaths,
+                    diagnostics: [],
+                };
+            };
+            const resolveFrom = (basePaths: readonly string[], stopAtFirstMatch = false): ModuleResolution => {
                 const candidates = basePaths.flatMap(basePath =>
                     collectCandidates(basePath, moduleExtensions, mode).map(item => item.absolutePath));
-                const resolution = resolveInternal(rootDir, normalizedImporter, specifier, candidates, inspect);
+                const resolution = resolveInternal(rootDir, normalizedImporter, specifier, candidates, inspect, stopAtFirstMatch);
                 const selected = resolution.resolvedPath && candidates.findIndex(candidate =>
                     normalizeAbsolute(candidate) === resolution.resolvedPath);
                 const lookupPaths = typeof selected === 'number' && selected >= 0
@@ -596,7 +622,10 @@ export function createModuleResolver(options: ModuleResolverOptions): ModuleReso
                     .filter((match): match is AliasMatch => match !== undefined);
                 if (matches.length > 0) {
                     const bestScore = Math.max(...matches.map((match) => match.score));
-                    const bestMatches = matches.filter((match) => match.score === bestScore);
+                    const topMatches = matches.filter((match) => match.score === bestScore);
+                    // TypeScript 按声明顺序选择前缀等长的 paths 模式。
+                    const firstTsconfigMatch = topMatches.find(match => match.alias.fromTsconfig);
+                    const bestMatches = topMatches.filter(match => !match.alias.fromTsconfig || match === firstTsconfigMatch);
                     const aliasCandidates = bestMatches.flatMap((match) => applyAlias(match.alias, match.suffix).map((item) => path.resolve(getAliasBaseDir(match.alias, rootDir), item)));
                     const uniqueAliasCandidates = [...new Set(aliasCandidates)];
                     if (bestMatches.length > 1 && uniqueAliasCandidates.length > 1) {
@@ -615,20 +644,15 @@ export function createModuleResolver(options: ModuleResolverOptions): ModuleReso
                             diagnostics,
                         };
                     } else {
-                        result = resolveFrom([uniqueAliasCandidates[0]]);
+                        result = resolveFrom(uniqueAliasCandidates, uniqueAliasCandidates.length > 1);
+                        if (firstTsconfigMatch && mode !== 'asset' && result.diagnostics.some(({ code }) => code === 'MODULE_NOT_FOUND')
+                            && (isBuiltin(modulePath) || ts.resolveModuleName(modulePath, normalizedImporter, PACKAGE_RESOLUTION_OPTIONS, ts.sys,
+                                packageCache).resolvedModule?.isExternalLibraryImport)) {
+                            result = external(result.lookupPaths);
+                        }
                     }
                 } else {
-                    const identity = packageIdentity(specifier);
-                    result = {
-                        importer: normalizedImporter,
-                        specifier,
-                        kind: 'external',
-                        packageName: identity.packageName,
-                        packageSubpath: identity.packageSubpath,
-                        isNodeBuiltin: isNodeBuiltinSpecifier(specifier, identity.packageName),
-                        candidates: [],
-                        diagnostics: [],
-                    };
+                    result = external();
                 }
             } else {
                 const normalizedSpec: string = isRelative ? toPosixPath(modulePath) : modulePath;

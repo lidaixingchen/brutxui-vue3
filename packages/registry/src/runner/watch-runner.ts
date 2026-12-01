@@ -9,6 +9,7 @@ const runnerDir = path.dirname(fileURLToPath(import.meta.url));
 
 export async function runWatch(options: RunnerOptions = {}): Promise<void> {
     const paths = { ...getDefaultPaths(), ...(options.paths ?? {}) };
+    const buildOptions = { ...options, useLiveManifest: true };
     console.log('👀 Starting registry build in watch mode...');
 
     const watcher = new RegistryWatcher(paths, {
@@ -25,8 +26,8 @@ export async function runWatch(options: RunnerOptions = {}): Promise<void> {
         },
         // 注入的文件系统和解析器需要保留在调用进程中。
         onRebuild: options.fs || options.componentIndexBuilder || options.moduleResolver
-            ? inputs => import('./build-runner.js').then(({ runBuild }) => runBuild(options, inputs))
-            : inputs => runBuildInWorker(options, inputs),
+            ? inputs => import('./build-runner.js').then(({ runBuild }) => runBuild(buildOptions, inputs))
+            : inputs => runBuildInWorker(buildOptions, inputs),
     });
 
     await watcher.start({ buildInitially: true });

@@ -386,7 +386,7 @@ export class DependencyResolver {
             if (dependency.hasVerbatimSideEffect && resolution && resolution.kind !== 'external') {
                 throw new Error(`Unable to resolve runtime module "${specifier}" from "${filename}". Inline type bindings retain module side effects with verbatimModuleSyntax.`);
             }
-            if (strictResolution && resolution && resolution.kind !== 'external' && (isTemplateAsset || /^(?:\.|\/|@\/)/u.test(specifier))) {
+            if (strictResolution && resolution && resolution.kind !== 'external') {
                 const details = resolution.diagnostics.map(diagnostic => diagnostic.message).join('; ');
                 throw new Error(`Unable to resolve module "${specifier}" from "${filename}": ${details}`);
             }

@@ -6,9 +6,105 @@ import { COMPONENT_METADATA } from 'brutx-shared-vue';
 import { scanComponentFiles } from 'brutx-shared-vue/scan';
 import { validateRegistryItemInternalImports } from '../../scripts/validate-utils.js';
 import { MemoryFileSystemAdapter } from '../../src/fs/memory-fs.js';
-import { createRegistryCompiler } from '../../src/runner/build-runner.js';
+import { createRegistryCompiler, runBuild } from '../../src/runner/build-runner.js';
 
 describe('Registry component alias compilation', () => {
+    it('delivers ordered tsconfig path targets and reports missing local aliases', async () => {
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'brutx-ordered-aliases-'));
+        const sourceRoot = path.join(root, 'src');
+        const paths = {
+            componentsDir: path.join(sourceRoot, 'components'),
+            composablesDir: path.join(sourceRoot, 'composables'),
+            directivesDir: path.join(sourceRoot, 'directives'),
+            localesDir: path.join(sourceRoot, 'locales'),
+            libDir: path.join(sourceRoot, 'lib'),
+            typesDir: path.join(sourceRoot, 'types'),
+            manifestPath: path.join(root, 'registry-manifest.json'),
+            outputDir: path.join(root, 'registry'),
+        };
+        const write = (filename: string, content: string) => {
+            fs.mkdirSync(path.dirname(filename), { recursive: true });
+            fs.writeFileSync(filename, content);
+        };
+        const preferred = path.join(paths.libDir, 'overrides/choice.ts');
+        const fallback = path.join(paths.libDir, 'fallback/choice.ts');
+        const vue = path.join(paths.componentsDir, 'button/Button.vue');
+        try {
+            write(path.join(root, 'tsconfig.json'), JSON.stringify({ compilerOptions: { paths: {
+                'widget/*': ['./src/lib/overrides/*', './src/lib/fallback/*'],
+                'widget-kind/*': ['./src/types/overrides/*', './src/types/fallback/*'],
+                'art/*': ['./src/assets/overrides/*', './src/assets/fallback/*'],
+                '*': ['./src/lib/overrides/*', './src/lib/fallback/*'],
+            } } }));
+            write(path.join(root, 'node_modules/vue/package.json'), JSON.stringify({
+                name: 'vue', type: 'module', exports: { '.': { import: './index.js' } },
+            }));
+            write(path.join(root, 'node_modules/vue/index.js'), 'export function ref(value) { return { value }; }');
+            write(vue, [
+                '<script setup lang="ts">',
+                'import { ref } from "vue";',
+                'import type { Value } from "widget-kind/value.js";',
+                'import { choice } from "widget/choice";',
+                'const selected = ref<Value>(choice);',
+                '</script>',
+                '<template><img src="art/icon.svg?url#logo" :alt="selected" /></template>',
+            ].join('\n'));
+            write(fallback, 'export const choice = "fallback";');
+            write(path.join(paths.typesDir, 'fallback/value.d.ts'), 'export type Value = string;');
+            write(path.join(sourceRoot, 'assets/fallback/icon.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>');
+
+            const runnerOptions = {
+                paths,
+                metadata: { button: COMPONENT_METADATA.button },
+                publicProjection: { button: { componentId: 'button', exports: [
+                    { source: './Button.vue', sourceName: 'default', publicName: 'Button', kind: 'value' as const },
+                ] } },
+            };
+            const persistManifest = () => write(paths.manifestPath, JSON.stringify(scanComponentFiles(paths)));
+            const getEmittedFiles = (): { path: string; content: string }[] =>
+                JSON.parse(fs.readFileSync(path.join(paths.outputDir, 'button.json'), 'utf-8')).files;
+
+            persistManifest();
+            const buildInputs = new Set<string>();
+            await runBuild(runnerOptions, buildInputs);
+            const files = new Map(getEmittedFiles().map(file => [file.path, file.content]));
+            const source = files.get('components/ui/button/Button.vue');
+            expect(source).toContain('from "vue"');
+            expect(source).toContain('from "@/lib/fallback/choice"');
+            expect(source).toContain('from "@/types/fallback/value.js"');
+            expect(source).toContain('src="@/assets/fallback/icon.svg?url#logo"');
+            expect(files.has('lib/fallback/choice.ts')).toBe(true);
+            expect(files.has('types/fallback/value.d.ts')).toBe(true);
+            expect(files.has('assets/fallback/icon.svg')).toBe(true);
+            expect(buildInputs).toContain(preferred);
+            expect(buildInputs).toContain(fallback);
+            expect(buildInputs).toContain(path.join(paths.libDir, 'overrides/vue.ts'));
+
+            write(preferred, 'export const choice = "preferred";');
+            await expect(runBuild(runnerOptions)).rejects.toThrow('registry-manifest.json is stale');
+            const liveOptions = { ...runnerOptions, useLiveManifest: true };
+            await runBuild(liveOptions);
+            expect(getEmittedFiles().find(file => file.path.endsWith('Button.vue'))?.content).toContain('from "@/lib/overrides/choice"');
+            expect(getEmittedFiles().map(file => file.path)).not.toContain('lib/fallback/choice.ts');
+
+            persistManifest();
+            const preferredManifest = fs.readFileSync(paths.manifestPath, 'utf-8');
+            fs.unlinkSync(preferred);
+            await expect(runBuild(runnerOptions)).rejects.toThrow('registry-manifest.json is stale');
+            await runBuild(liveOptions);
+            expect(getEmittedFiles().find(file => file.path.endsWith('Button.vue'))?.content).toContain('from "@/lib/fallback/choice"');
+            expect(getEmittedFiles().map(file => file.path)).not.toContain('lib/overrides/choice.ts');
+            expect(fs.readFileSync(paths.manifestPath, 'utf-8')).toBe(preferredManifest);
+            fs.unlinkSync(fallback);
+            const missingInputs = new Set<string>();
+            await expect(runBuild(liveOptions, missingInputs)).rejects.toThrow(/Unable to resolve module "widget\/choice".*Button\.vue/u);
+            expect(missingInputs).toContain(preferred);
+            expect(missingInputs).toContain(fallback);
+        } finally {
+            fs.rmSync(root, { recursive: true, force: true });
+        }
+    });
+
     it('delivers configured template asset aliases, source-root and cross-component references', async () => {
         const root = fs.mkdtempSync(path.join(os.tmpdir(), 'brutx-template-assets-'));
         const sourceRoot = path.join(root, 'src');

@@ -2,6 +2,7 @@ import { execSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import {
     COMPONENT_METADATA,
     CSS_VARS,
@@ -16,7 +17,7 @@ import {
     type RegistryItem,
     type RegistryManifest,
 } from 'brutx-shared-vue';
-import { isComponentSourceDirectory, isComponentSourceFile, relativeModulePath } from 'brutx-shared-vue/scan';
+import { isComponentSourceDirectory, isComponentSourceFile, relativeModulePath, scanComponentFiles } from 'brutx-shared-vue/scan';
 import type { FileSystemAdapter } from '../fs/file-system-adapter.js';
 import { DiskFileSystemAdapter } from '../fs/disk-fs.js';
 import { buildRegistrySbom, resolveRegistryBuildTimestamp } from '../emitters/sbom-generator.js';
@@ -312,6 +313,12 @@ export class RegistryCompiler {
 
         if (this.validateManifestFreshness) {
             await this.assertManifestFresh(manifest, buildInputs);
+            if (!this.configuredManifest && !this.moduleResolver && this.fs instanceof DiskFileSystemAdapter) {
+                const sourceManifest = scanComponentFiles(this.paths);
+                if (!isDeepStrictEqual(manifest, sourceManifest)) {
+                    throw new Error('registry-manifest.json is stale; run pnpm --filter brutx-ui-vue generate to synchronize source dependencies.');
+                }
+            }
         }
         const merged: Record<string, MergedRegistryEntry> = {};
 

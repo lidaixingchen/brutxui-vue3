@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { scanComponentFiles } from 'brutx-shared-vue/scan';
 import { DiskFileSystemAdapter } from '../fs/disk-fs.js';
 import { RegistryCompiler } from '../compiler/registry-compiler.js';
 import { computeInputDigest } from '../compiler/cache-manager.js';
@@ -22,6 +23,7 @@ export interface RunnerOptions extends CompilerOptions {
     verbose?: boolean;
     bench?: boolean;
     forceRebuild?: boolean;
+    useLiveManifest?: boolean;
 }
 
 interface UiApiContractModule {
@@ -86,10 +88,14 @@ export async function createRegistryCompiler(
         ?? (options.publicProjection === undefined && paths.apiContractPath
             ? computeInputDigest(await fs.readFile(paths.apiContractPath, 'utf-8'))
             : undefined);
+    const manifest = options.useLiveManifest && !options.moduleResolver && fs instanceof DiskFileSystemAdapter
+        ? options.manifest ?? scanComponentFiles(paths)
+        : options.manifest;
     const compiler = new RegistryCompiler({
         ...options,
         fs,
         paths,
+        manifest,
         publicProjection,
         publicProjectionDigest,
     });

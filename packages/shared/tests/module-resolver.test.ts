@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import ts from 'typescript';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
     analyzeModuleSource,
@@ -95,6 +96,120 @@ describe('module resolver', () => {
                 specifier,
             });
         }
+    });
+
+    it('按命中的 paths 模式依次解析替换项并记录改变命中的路径', () => {
+        const rootDir = createFixture();
+        const tsconfigPath = writeFixture(rootDir, 'tsconfig.json', JSON.stringify({
+            compilerOptions: { paths: {
+                'widget/*': ['./src/overrides/*', './src/fallback/*'],
+                'widget/exact': ['./src/overrides/pinned', './src/fallback/pinned'],
+                'widget/blocked': ['./src/overrides/absent', './src/fallback/absent'],
+                'widget/tie/*': ['./src/tie/*'],
+                'widget/tie/*-alias': ['./src/suffix/*'],
+                'widget/literal/*': ['./src/fallback/pinned.ts'],
+                'standalone': ['./src/fallback/pinned'],
+            } },
+        }));
+        const importer = writeFixture(rootDir, 'src/entry.ts');
+        const fallback = writeFixture(rootDir, 'src/fallback/choice.ts');
+        const exact = writeFixture(rootDir, 'src/fallback/pinned.ts');
+        const tie = writeFixture(rootDir, 'src/tie/choice-alias.ts');
+        writeFixture(rootDir, 'src/suffix/choice.ts');
+        writeFixture(rootDir, 'src/fallback/exact.ts');
+        writeFixture(rootDir, 'src/fallback/blocked.ts');
+        writeFixture(rootDir, 'src/fallback/tie/missing.ts');
+        const preferred = path.join(rootDir, 'src/overrides/choice.ts');
+        const resolver = createModuleResolver({ rootDir, tsconfigPath });
+
+        const result = resolver.resolve(importer, 'widget/choice');
+        expect(result.resolvedPath).toBe(fallback);
+        expect(result.lookupPaths).toContain(preferred);
+        expect(result.lookupPaths?.at(-1)).toBe(fallback);
+        expect(resolver.resolve(importer, 'widget/exact').resolvedPath).toBe(exact);
+        expect(resolver.resolve(importer, 'widget/blocked').kind).toBe('unresolved');
+        expect(resolver.resolve(importer, 'widget/tie/choice-alias').resolvedPath).toBe(tie);
+        expect(resolver.resolve(importer, 'widget/tie/missing').kind).toBe('unresolved');
+        expect(resolver.resolve(importer, 'widget/literal/anything').resolvedPath).toBe(exact);
+        expect(resolver.resolve(importer, 'standalone/child')).toMatchObject({ kind: 'external', packageName: 'standalone' });
+
+        const missing = resolver.resolve(importer, 'widget/missing');
+        expect(missing).toMatchObject({ kind: 'unresolved', diagnostics: [{ code: 'MODULE_NOT_FOUND' }] });
+        expect(missing.lookupPaths).toEqual(expect.arrayContaining([
+            path.join(rootDir, 'src/overrides/missing.ts'),
+            path.join(rootDir, 'src/fallback/missing.ts'),
+        ]));
+
+        writeFixture(rootDir, 'src/overrides/choice.ts');
+        const newResult = createModuleResolver({ rootDir, tsconfigPath }).resolve(importer, 'widget/choice');
+        expect(newResult.resolvedPath).toBe(preferred);
+        expect(newResult.lookupPaths).not.toContain(fallback);
+    });
+
+    it('按引用模式选择同一别名下的候选文件', () => {
+        const rootDir = createFixture();
+        const importer = writeFixture(rootDir, 'src/entry.ts');
+        const declaration = writeFixture(rootDir, 'src/overrides/choice.d.ts');
+        const runtime = writeFixture(rootDir, 'src/fallback/choice.ts');
+        const asset = writeFixture(rootDir, 'src/fallback/icon.svg');
+        const resolver = createModuleResolver({
+            rootDir,
+            aliases: [{ find: 'widget/*', replacement: ['src/overrides/*', 'src/fallback/*'] }],
+        });
+
+        expect(resolver.resolve(importer, 'widget/choice.js', 'type').resolvedPath).toBe(declaration);
+        expect(resolver.resolve(importer, 'widget/choice.js', 'runtime').resolvedPath).toBe(runtime);
+        expect(resolver.resolve(importer, 'widget/icon.svg?url#choice', 'asset').resolvedPath).toBe(asset);
+    });
+
+    it('从声明 paths 的配置目录解析继承的候选路径', () => {
+        const rootDir = createFixture();
+        const tsconfigPath = writeFixture(rootDir, 'tsconfig.json', JSON.stringify({
+            extends: './configs/paths.json',
+            compilerOptions: { module: 'ESNext', moduleResolution: 'Bundler' },
+        }));
+        writeFixture(rootDir, 'configs/paths.json', JSON.stringify({
+            compilerOptions: { paths: { 'widget/*': ['../src/preferred/*', '../src/fallback/*'] } },
+        }));
+        const importer = writeFixture(rootDir, 'src/entry.ts');
+        const fallback = writeFixture(rootDir, 'src/fallback/item.ts');
+        const config = ts.readConfigFile(tsconfigPath, ts.sys.readFile);
+        const { options } = ts.parseJsonConfigFileContent(config.config, ts.sys, rootDir);
+        const specifier = 'widget/item';
+        const expected = ts.resolveModuleName(specifier, importer, options, ts.sys).resolvedModule?.resolvedFileName;
+
+        expect(expected).toBe(fallback);
+        expect(createModuleResolver({ rootDir, tsconfigPath }).resolve(importer, specifier)).toMatchObject({
+            kind: 'internal', resolvedPath: expected,
+        });
+    });
+
+    it('本地候选缺失时保留已安装外部包并记录本地查找路径', () => {
+        const rootDir = createFixture();
+        const tsconfigPath = writeFixture(rootDir, 'tsconfig.json', JSON.stringify({
+            compilerOptions: { paths: { '*': ['./src/preferred/*', './src/fallback/*'] } },
+        }));
+        const importer = writeFixture(rootDir, 'src/entry.ts');
+        writeFixture(rootDir, 'node_modules/example/package.json', JSON.stringify({
+            name: 'example', type: 'module', exports: { '.': { import: './index.js' } },
+        }));
+        writeFixture(rootDir, 'node_modules/example/index.js', 'export const value = 42;');
+        const resolver = createModuleResolver({ rootDir, tsconfigPath });
+
+        const result = resolver.resolve(importer, 'example', 'runtime');
+        expect(result).toMatchObject({ kind: 'external', packageName: 'example', diagnostics: [] });
+        expect(result.lookupPaths).toEqual(expect.arrayContaining([
+            path.join(rootDir, 'src/preferred/example.ts'),
+            path.join(rootDir, 'src/fallback/example.ts'),
+        ]));
+        expect(resolver.resolve(importer, 'example/unexported', 'runtime').kind).toBe('unresolved');
+        expect(resolver.resolve(importer, 'node:path', 'runtime').kind).toBe('external');
+        expect(resolver.resolve(importer, 'example', 'asset').kind).toBe('unresolved');
+
+        const local = writeFixture(rootDir, 'src/fallback/example.ts');
+        expect(createModuleResolver({ rootDir, tsconfigPath }).resolve(importer, 'example', 'runtime')).toMatchObject({
+            kind: 'internal', resolvedPath: local,
+        });
     });
 
     it.each([
