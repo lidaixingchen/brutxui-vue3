@@ -166,12 +166,12 @@ async function renameFile() {
 
 ### showMessageBox(options)
 
-Low-level imperative mounting handle based on host controller:
+Both `showMessageBox(options)` and `useMessageBox().show(options)` return a `MessageBoxInstance`.
 
 ```ts
 import { showMessageBox, type MessageBoxResult } from 'brutx-ui-vue'
 
-const { close, promise } = showMessageBox({
+const { promise } = showMessageBox({
     title: 'System Notice',
     message: 'Core service upgraded successfully.',
     type: 'success',
@@ -183,18 +183,27 @@ const result: MessageBoxResult = await promise
 
 ### Deterministic Non-Rejecting Promise Contract
 
-The Promise returned by `MessageBox` functional APIs **always resolves (never rejects)**, eliminating unhandled rejection errors. Use `result.action` to branch interaction paths:
+`MessageBoxInstance.promise` resolves to a `MessageBoxResult` when the instance closes or is destroyed.
 
 ```ts
 export type MessageBoxAction = 'confirm' | 'cancel' | 'destroy'
 
 export interface MessageBoxResult {
-    /** confirm: Confirm button; cancel: Cancel/ESC/backdrop/close button; destroy: manual destroy */
     action: MessageBoxAction
     /** Input text value on confirm (Prompt mode) */
     value?: string
 }
 ```
+
+| `action` | Trigger |
+| --- | --- |
+| `confirm` | The confirm button. Input mode includes `value`. |
+| `cancel` | The cancel button, Escape, the backdrop, the close button, `close()` without a result, or SSR. |
+| `destroy` | `destroy()` without a result or global cleanup with `destroyBrutxUI()`. |
+
+Use `close(result)` or `destroy(result)` to pass an explicit result. The Promise keeps the first accepted result, and destruction or global cleanup can still remove the instance during its leave transition.
+
+`showConfirm` and `useMessageBox().confirm` resolve to `true` only for the `confirm` result. `showPrompt` and `useMessageBox().prompt` resolve to the same `MessageBoxResult`. `showAlert` and `useMessageBox().alert` resolve to `void` after the instance closes or is destroyed.
 
 ## FAQ
 
@@ -204,4 +213,4 @@ A: Declarative Dialog, AlertDialog, Sheet, and MessageBox share an active stack 
 
 **Q: Is it safe to call in SSR environments?**
 
-A: Yes. All functional and composable APIs include built-in SSR guards. In server-side environments without a DOM, `showConfirm` safely returns `false`, `showPrompt` returns `{ action: 'cancel' }`, and `showAlert` resolves immediately.
+A: During SSR, the handles from `showMessageBox` and `useMessageBox().show` immediately resolve to `{ action: 'cancel' }`. The confirm, prompt, and alert shortcuts resolve to `false`, `{ action: 'cancel' }`, and `void`, respectively.

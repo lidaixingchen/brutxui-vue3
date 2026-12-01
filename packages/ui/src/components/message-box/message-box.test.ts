@@ -9,6 +9,7 @@ import {
     showPrompt,
 } from './functional'
 import * as envModule from '@/lib/env'
+import { destroyBrutxUI } from '@/composables/destroyFallbacks'
 
 describe('MessageBox Component & Functional API', () => {
     beforeEach(() => {
@@ -17,6 +18,7 @@ describe('MessageBox Component & Functional API', () => {
     })
 
     afterEach(() => {
+        destroyBrutxUI()
         vi.restoreAllMocks()
         vi.useRealTimers()
         document.body.innerHTML = ''
@@ -207,9 +209,44 @@ describe('MessageBox Component & Functional API', () => {
             )
             expect(confirmBtn).toBeDefined()
             confirmBtn!.click()
+            destroyBrutxUI()
 
             const result = await instance.promise
             expect(result).toEqual({ action: 'confirm', value: undefined })
+        })
+
+        it('settles a programmatic close with cancel and retains explicit results', async () => {
+            const closed = showMessageBox()
+            const explicitClose = showMessageBox()
+            const explicitDestroy = showMessageBox()
+
+            closed.close()
+            closed.destroy()
+            const accepted = { action: 'confirm', value: '自定义结果' } as const
+            explicitClose.close(accepted)
+            explicitClose.destroy()
+            explicitDestroy.destroy(accepted)
+
+            await expect(closed.promise).resolves.toEqual({ action: 'cancel' })
+            await expect(explicitClose.promise).resolves.toBe(accepted)
+            await expect(explicitDestroy.promise).resolves.toBe(accepted)
+        })
+
+        it('settles direct and global destruction for handles and shortcuts', async () => {
+            const direct = showMessageBox()
+            const global = showMessageBox()
+            const confirm = showConfirm('确认')
+            const prompt = showPrompt('输入')
+            const alert = showAlert('提示')
+
+            direct.destroy()
+            destroyBrutxUI()
+
+            await expect(direct.promise).resolves.toEqual({ action: 'destroy' })
+            await expect(global.promise).resolves.toEqual({ action: 'destroy' })
+            await expect(confirm).resolves.toBe(false)
+            await expect(prompt).resolves.toEqual({ action: 'destroy' })
+            await expect(alert).resolves.toBeUndefined()
         })
 
         it('showConfirm resolves boolean true on confirm and false on cancel', async () => {
@@ -274,6 +311,10 @@ describe('MessageBox Component & Functional API', () => {
 
         it('handles SSR environment gracefully', async () => {
             vi.spyOn(envModule, 'canUseDocumentBody').mockReturnValue(false)
+
+            const instance = showMessageBox()
+            instance.destroy({ action: 'destroy' })
+            await expect(instance.promise).resolves.toEqual({ action: 'cancel' })
 
             const confirmed = await showConfirm('SSR Test')
             expect(confirmed).toBe(false)

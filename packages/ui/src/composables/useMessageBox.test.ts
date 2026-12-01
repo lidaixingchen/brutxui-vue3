@@ -157,7 +157,9 @@ describe('useMessageBox Composable', () => {
     it('gracefully handles non-client SSR environments', async () => {
         vi.spyOn(envModule, 'canUseDocumentBody').mockReturnValue(false)
 
-        const { confirm, alert, prompt } = useMessageBox()
+        const { show, confirm, alert, prompt } = useMessageBox()
+        await expect(show().promise).resolves.toEqual({ action: 'cancel' })
+
         const confirmed = await confirm('SSR Test')
         expect(confirmed).toBe(false)
 

@@ -2,14 +2,13 @@ import { type AppContext } from 'vue'
 import { mountOverlay, type OverlayInstanceHandle } from '@/lib/render-imperative'
 import MessageBox, { type MessageBoxProps } from './MessageBox.vue'
 import type { MessageBoxType } from './message-box-variants'
-import { canUseDocumentBody } from '@/lib/env'
 
 export type { MessageBoxType }
 
 export type MessageBoxAction = 'confirm' | 'cancel' | 'destroy'
 
 export interface MessageBoxResult {
-    /** 关闭路径：confirm=确认按钮；cancel=取消/ESC/遮罩/关闭按钮；destroy=手动销毁 */
+    /** 关闭路径：confirm 为确认，cancel 为取消或 SSR，destroy 为强制销毁或全局清理 */
     action: MessageBoxAction
     /** 输入框确认时的值（showInput / showPrompt 场景） */
     value?: string
@@ -36,14 +35,14 @@ export function showMessageBox(options: MessageBoxOptions = {}): MessageBoxInsta
             open: context.isOpen.value,
             'onUpdate:open': (val: boolean) => {
                 if (!val) {
-                    context.close({ action: 'cancel' })
+                    context.close()
                 }
             },
             onConfirm: (val?: string) => {
                 context.close({ action: 'confirm', value: val })
             },
             onCancel: () => {
-                context.close({ action: 'cancel' })
+                context.close()
             },
         }),
         {
@@ -51,6 +50,7 @@ export function showMessageBox(options: MessageBoxOptions = {}): MessageBoxInsta
             transitionDuration,
             modal: false,
             enableEsc,
+            defaultResults: { close: { action: 'cancel' }, destroy: { action: 'destroy' } },
         }
     )
 }
@@ -77,12 +77,10 @@ export async function showConfirm(
     optionsOrMessage: string | MessageBoxOptions,
     options: MessageBoxOptions = {}
 ): Promise<boolean> {
-    if (!canUseDocumentBody()) return false
-
     const mergedOptions = normalizeMessageBoxOptions(optionsOrMessage, options, 'warning')
     const instance = showMessageBox(mergedOptions)
 
-    const result = (await instance.promise) ?? { action: 'cancel' }
+    const result = await instance.promise
     return result.action === 'confirm'
 }
 
@@ -93,8 +91,6 @@ export async function showAlert(
     optionsOrMessage: string | MessageBoxOptions,
     options: MessageBoxOptions = {}
 ): Promise<void> {
-    if (!canUseDocumentBody()) return
-
     const mergedOptions = normalizeMessageBoxOptions(
         optionsOrMessage,
         { showCancelButton: false, ...options },
@@ -112,15 +108,10 @@ export async function showPrompt(
     optionsOrMessage: string | MessageBoxOptions,
     options: MessageBoxOptions = {}
 ): Promise<MessageBoxResult> {
-    if (!canUseDocumentBody()) return { action: 'cancel' }
-
     const mergedOptions = normalizeMessageBoxOptions(
         optionsOrMessage,
         { showInput: true, ...options },
         'info'
     )
-    const instance = showMessageBox(mergedOptions)
-
-    const result = (await instance.promise) ?? { action: 'cancel' }
-    return result
+    return await showMessageBox(mergedOptions).promise
 }

@@ -830,7 +830,6 @@
     ],
     "directives": [],
     "lib": [
-      "env.ts",
       "icon-size-variants.ts",
       "overlay-layer.ts",
       "portal-theme.ts",

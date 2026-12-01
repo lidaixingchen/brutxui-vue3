@@ -353,6 +353,6 @@ function openWithValidation() {
 </script>
 ```
 
-**Q: useMessageBox 的 promise 什么时候会 reject？**
+**Q: 如何读取 useMessageBox 的关闭结果？**
 
-A: 不会 reject。promise 恒兑现 `MessageBoxResult`：确认按钮 → `{ action: 'confirm' }`（`showInput` 时含 `value`）；取消按钮 / ESC / 遮罩 / 关闭按钮 → `{ action: 'cancel' }`；手动 `destroy()` → `{ action: 'destroy' }`。判断确认请用 `result.action === 'confirm'`（旧版本的 `.catch()` 分支已废弃）。
+A: 等待 `useMessageBox().show(options).promise`，通过 `result.action === 'confirm'` 判断是否确认。无参 `close()` 和 SSR 得到 `cancel`，无参 `destroy()` 和全局清理得到 `destroy`。详见 [MessageBox 的 Promise 契约](./message-box.md#确定性非拒绝-promise-契约)。

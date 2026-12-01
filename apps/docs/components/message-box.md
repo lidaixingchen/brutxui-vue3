@@ -167,12 +167,12 @@ async function renameFile() {
 
 ### showMessageBox(options)
 
-底层命令式入口，基于宿主深模块控制器挂载，返回 `MessageBoxInstance`：
+`showMessageBox(options)` 与 `useMessageBox().show(options)` 均返回 `MessageBoxInstance`。
 
 ```ts
 import { showMessageBox, type MessageBoxResult } from 'brutx-ui-vue'
 
-const { close, promise } = showMessageBox({
+const { promise } = showMessageBox({
     title: '系统通知',
     message: '核心服务已成功升级。',
     type: 'success',
@@ -184,18 +184,27 @@ const result: MessageBoxResult = await promise
 
 ### 确定性非拒绝 Promise 契约
 
-`MessageBox` 函数式 API 的 Promise **恒为兑现状态（Never Rejects）**，避免产生未捕获的 Unhandled Rejection 异常。通过 `result.action` 区分用户的交互终态：
+`MessageBoxInstance.promise` 在关闭或销毁时兑现为 `MessageBoxResult`。
 
 ```ts
 export type MessageBoxAction = 'confirm' | 'cancel' | 'destroy'
 
 export interface MessageBoxResult {
-    /** confirm: 确认按钮; cancel: 取消/ESC/遮罩/关闭; destroy: 手动销毁 */
     action: MessageBoxAction
     /** 输入框确认时的值（Prompt 模式） */
     value?: string
 }
 ```
+
+| `action` | 触发方式 |
+| --- | --- |
+| `confirm` | 点击确认按钮。输入模式下带有 `value`。 |
+| `cancel` | 取消按钮、Escape、遮罩、关闭按钮、无参 `close()` 或 SSR。 |
+| `destroy` | 无参 `destroy()` 或 `destroyBrutxUI()` 全局清理。 |
+
+调用 `close(result)` 或 `destroy(result)` 可以显式传入结果。Promise 采用首次接受的结果，离场期间的销毁和全局清理仍会移除实例。
+
+`showConfirm` 和 `useMessageBox().confirm` 只在结果为 `confirm` 时兑现 `true`。`showPrompt` 和 `useMessageBox().prompt` 兑现同一个 `MessageBoxResult`。`showAlert` 和 `useMessageBox().alert` 在关闭或销毁后兑现 `void`。
 
 ## 常见问题
 
@@ -205,4 +214,4 @@ A: 同一文档中的声明式 Dialog、AlertDialog、Sheet、MessageBox 和命�
 
 **Q: 在 SSR / 服务端渲染环境下调用会报错吗？**
 
-A: 不会。所有命令式与 Composable API 均内置 SSR 安全守卫。在非客户端无 DOM 环境下，`showConfirm` 安全返回 `false`，`showPrompt` 返回 `{ action: 'cancel' }`，`showAlert` 立即 resolve，保障服务端代码健壮性。
+A: 在 SSR 中，`showMessageBox` 和 `useMessageBox().show` 返回的句柄立即兑现 `{ action: 'cancel' }`。对应的确认、输入和提示快捷方法分别兑现 `false`、`{ action: 'cancel' }` 和 `void`。

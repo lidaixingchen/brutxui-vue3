@@ -26,7 +26,7 @@ import {
 } from './modal-layer-stack'
 import { FALLBACK_LOCALE_INJECTION_KEY, LOCALE_INJECTION_KEY } from '../composables/useLocale'
 
-export interface MountOverlayOptions {
+export interface MountOverlayOptions<R = never> {
     /** 注入的 AppContext，默认自动继承当前组件实例或全局 AppContext */
     appContext?: AppContext
     /** 过渡离场动画持续时间（毫秒），用于守护自动物理 GC */
@@ -41,6 +41,8 @@ export interface MountOverlayOptions {
     onClose?: () => void
     /** 完全销毁/GC 移除时的回调 */
     onDestroy?: () => void
+    /** 无参关闭（含 SSR）及销毁的终态。配置后，关闭和销毁请求在通知同步监听器前结算。 */
+    defaultResults?: { close: R; destroy: R }
 }
 
 export interface OverlayInstanceHandle<R = unknown> {
@@ -108,14 +110,26 @@ export function captureImperativeAppContext(): AppContext | undefined {
  */
 export function mountOverlay<P extends object = Record<string, unknown>, R = unknown>(
     component: Component,
+    propsOrFactory?: P | OverlayPropsFactory<P, R>,
+    options?: MountOverlayOptions,
+): OverlayInstanceHandle<R>
+export function mountOverlay<P extends object = Record<string, unknown>, R = unknown>(
+    component: Component,
+    propsOrFactory?: P | OverlayPropsFactory<P, R>,
+    options?: MountOverlayOptions<R>,
+): OverlayInstanceHandle<R>
+export function mountOverlay<P extends object = Record<string, unknown>, R = unknown>(
+    component: Component,
     propsOrFactory: P | OverlayPropsFactory<P, R> = {} as P,
-    options: MountOverlayOptions = {}
+    options: MountOverlayOptions<R> = {},
 ): OverlayInstanceHandle<R> {
+    const { defaultResults } = options
+    const defaultCloseResult = defaultResults?.close as R
     if (!canUseDocumentBody()) {
         return {
             close: () => {},
             destroy: () => {},
-            promise: Promise.resolve(undefined as unknown as R),
+            promise: Promise.resolve(defaultCloseResult),
         }
     }
 
@@ -159,18 +173,14 @@ export function mountOverlay<P extends object = Record<string, unknown>, R = unk
         }
     })
 
-    const handleClose = (result?: R): void => {
+    const handleClose = (result = defaultCloseResult): void => {
         if (isClosed || isDestroyed) return
         isClosed = true
+        if (defaultResults) resolvePromise(result)
         isOpen.value = false
 
         releaseModalLayer?.()
-
-        if (result !== undefined) {
-            resolvePromise(result)
-        } else if (!isResolved) {
-            resolvePromise(undefined as unknown as R)
-        }
+        if (!defaultResults) resolvePromise(result)
 
         try {
             options.onClose?.()
@@ -178,20 +188,21 @@ export function mountOverlay<P extends object = Record<string, unknown>, R = unk
             // 防御外部 onClose 抛错打断销毁流程
         }
 
+        if (isDestroyed) return
+
         const transitionMs = options.transitionDuration ?? DEFAULT_DIALOG_TRANSITION_MS
         if (transitionMs > 0) {
-            destroyTimer = setTimeout(() => {
-                handleDestroy(result)
-            }, transitionMs)
+            destroyTimer = setTimeout(handleDestroy, transitionMs)
         } else {
-            handleDestroy(result)
+            handleDestroy()
         }
     }
 
-    const handleDestroy = (fallbackResult?: R): void => {
+    const handleDestroy = (result = defaultResults?.destroy as R): void => {
         if (isDestroyed) return
         isDestroyed = true
         isClosed = true
+        if (defaultResults) resolvePromise(result)
 
         if (destroyTimer) {
             clearTimeout(destroyTimer)
@@ -200,12 +211,7 @@ export function mountOverlay<P extends object = Record<string, unknown>, R = unk
 
         releaseModalLayer?.()
         activeOverlays.delete(handleDestroy)
-
-        if (fallbackResult !== undefined) {
-            resolvePromise(fallbackResult)
-        } else if (!isResolved) {
-            resolvePromise(undefined as unknown as R)
-        }
+        if (!defaultResults) resolvePromise(result)
 
         try {
             options.onDestroy?.()

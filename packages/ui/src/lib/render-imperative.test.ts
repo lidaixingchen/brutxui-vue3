@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { defineComponent, h, nextTick } from 'vue'
+import { defineComponent, h, nextTick, watch } from 'vue'
 import {
     mountOverlay,
     renderImperative,
@@ -123,6 +123,41 @@ describe('Imperative Overlay Host Controller (mountOverlay)', () => {
 
         const result = await handle.promise
         expect(result).toEqual({ action: 'destroy' })
+    })
+
+    it.each([
+        { callback: 'resolve', close: undefined, result: 'observed result', defaults: undefined },
+        { callback: 'destroy', close: 'accepted', result: 'observed result', defaults: undefined },
+        { callback: 'none', close: undefined, result: undefined, defaults: undefined },
+        { callback: 'none', close: 'accepted', result: 'accepted', defaults: undefined },
+        { callback: 'resolve', close: undefined, result: 'closed', defaults: { close: 'closed', destroy: 'destroyed' } },
+        { callback: 'destroy', close: 'accepted', result: 'accepted', defaults: { close: 'closed', destroy: 'destroyed' } },
+    ])('settles a close with $callback observer, $close result and $defaults defaults', async ({ callback, close, result, defaults }) => {
+        const onDestroy = vi.fn()
+        const ObservedModal = defineComponent({
+            props: { onOpen: { type: Function, required: true } },
+            setup(props) {
+                props.onOpen()
+                return () => null
+            },
+        })
+        const handle = mountOverlay<{ onOpen: () => void }, string>(
+            ObservedModal,
+            context => ({
+                onOpen: () => watch(context.isOpen, (open) => {
+                    if (open) return
+                    if (callback === 'resolve') context.resolve('observed result')
+                    if (callback === 'destroy') context.destroy('observed result')
+                }, { flush: 'sync' }),
+            }),
+            { defaultResults: defaults, onDestroy, transitionDuration: 0 },
+        )
+
+        handle.close(close)
+
+        await expect(handle.promise).resolves.toBe(result)
+        expect(onDestroy).toHaveBeenCalledTimes(1)
+        expect(vi.getTimerCount()).toBe(0)
     })
 
     it('should manage LIFO stack and automatically increment z-index based on defaults', async () => {

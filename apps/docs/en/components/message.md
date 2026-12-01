@@ -354,6 +354,6 @@ function openWithValidation() {
 </script>
 ```
 
-**Q: When does the useMessageBox promise reject?**
+**Q: How do I read the result from useMessageBox?**
 
-A: It never rejects. The promise always resolves with `MessageBoxResult`: confirm button → `{ action: 'confirm' }` (`value` included with `showInput`); cancel button / ESC / overlay / close button → `{ action: 'cancel' }`; manual `destroy()` → `{ action: 'destroy' }`. Check `result.action === 'confirm'` (the old `.catch()` branch is deprecated).
+A: Await `useMessageBox().show(options).promise` and check `result.action === 'confirm'`. Calling `close()` without a result and rendering in SSR both yield `cancel`. Calling `destroy()` without a result and running global cleanup both yield `destroy`. See the [MessageBox Promise contract](./message-box.md#deterministic-non-rejecting-promise-contract).
