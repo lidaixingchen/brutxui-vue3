@@ -1,8 +1,8 @@
 import { mount, flushPromises } from '@vue/test-utils'
 import { computed, nextTick, provide, ref, defineComponent, inject, h } from 'vue'
 import type { PropType } from 'vue'
-import { useField, useForm } from 'vee-validate'
-import type { GenericValidateFunction } from 'vee-validate'
+import { useField, useFieldArray, useForm, useFormContext, useValidateField } from 'vee-validate'
+import type { GenericValidateFunction, TypedSchema } from 'vee-validate'
 import Form from './Form.vue'
 import FormField from './FormField.vue'
 import FormItem from './FormItem.vue'
@@ -349,6 +349,82 @@ describe('Form', () => {
             wrapper.vm.validateField('missing'),
             wrapper.vm.validateField('missing'),
         ])).resolves.toEqual([false, false])
+    })
+
+    it.each([
+        ['object rules', false],
+        ['object rules', true],
+        ['typed schema', false],
+        ['typed schema', true],
+    ] as const)('shares %s field validation with vee-validate (registered: %s)', async (schemaKind, registered) => {
+        const path = 'users[0].email'
+        const validEmail = 'valid@example.com'
+        const invalidEmail = 'invalid'
+        const schemaError = 'Invalid email'
+        const localError = 'Rejected by the field rule'
+        type User = { email: string }
+        const objectRules = { [path]: async (value: unknown) => value === validEmail || schemaError }
+        const typedSchema: TypedSchema<{ users: User[] }, { parsedEmail: string }> = {
+            __type: 'VVTypedSchema',
+            async parse(values) {
+                const email = values.users[0]?.email
+                return email === validEmail
+                    ? { value: { parsedEmail: email }, errors: [] }
+                    : { errors: [{ path, errors: [schemaError] }] }
+            },
+        }
+        let validateInjected!: ReturnType<typeof useValidateField>
+        let context!: ReturnType<typeof useFormContext>
+        let array!: ReturnType<typeof useFieldArray<User>>
+        const Consumer = defineComponent({
+            setup() {
+                if (registered) useField(path, () => localError)
+                context = useFormContext()
+                validateInjected = useValidateField(path)
+                array = useFieldArray<User>('users')
+                return () => null
+            },
+        })
+        const wrapper = mount(Form, {
+            props: {
+                initialValues: { users: [{ email: invalidEmail }, { email: validEmail }] },
+                validationSchema: schemaKind === 'object rules' ? objectRules : typedSchema,
+            },
+            slots: { default: () => h(Consumer) },
+        })
+
+        const invalid = { valid: false, errors: [schemaError] }
+        await expect(Promise.all([
+            validateInjected(),
+            context.validateField(path),
+            wrapper.vm.validateField(path),
+        ])).resolves.toEqual([invalid, invalid, false])
+        expect(context.errors.value).toEqual({ [path]: schemaError })
+        await wrapper.get('form').trigger('submit')
+        await flushPromises()
+        expect(wrapper.emitted('submit')).toBeUndefined()
+
+        const originalKeys = array.fields.value.map(field => field.key)
+        array.move(0, 1)
+        await nextTick()
+        expect(array.fields.value.map(field => field.key)).toEqual([...originalKeys].reverse())
+        await expect(validateInjected()).resolves.toEqual({ valid: true, errors: [] })
+        await expect(context.validateField(path)).resolves.toEqual({ valid: true, errors: [] })
+        await expect(wrapper.vm.validateField(path)).resolves.toBe(true)
+        expect(context.errors.value).toEqual({})
+        await wrapper.get('form').trigger('submit')
+        await flushPromises()
+        const submitted = schemaKind === 'object rules'
+            ? { users: [{ email: validEmail }, { email: invalidEmail }] }
+            : { parsedEmail: validEmail }
+        expect(wrapper.emitted('submit')).toEqual([[submitted]])
+
+        if (registered) {
+            await wrapper.setProps({ validationSchema: undefined })
+            await expect(validateInjected()).resolves.toMatchObject({ valid: false, errors: [localError] })
+            await expect(context.validateField(path)).resolves.toMatchObject({ valid: false, errors: [localError] })
+            await expect(wrapper.vm.validateField(path)).resolves.toBe(false)
+        }
     })
 
     it('keeps a direct field error when the field changes immediately after schema removal', async () => {

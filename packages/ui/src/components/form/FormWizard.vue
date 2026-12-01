@@ -75,17 +75,18 @@ const currentStepConfig = computed(() => props.steps.find(step => step.id === ac
 const currentStepErrors = computed(() => activeStepId.value === undefined ? undefined : stepErrors.value.get(activeStepId.value))
 const canGoNext = computed(() => !props.linear || !props.validateOnNext || !currentStepErrors.value)
 
-watch(stepIds, (ids, previousIds) => {
-    const existingIds = new Set(ids)
-    for (const id of previousIds) {
-        if (existingIds.has(id)) continue
+watch(() => props.steps.map(({ id, validator }) => [id, validator] as const), (steps, previousSteps) => {
+    const validators = new Map(steps)
+    for (const [id, validator] of previousSteps) {
+        if (validators.has(id) && validators.get(id) === validator) continue
         completedSteps.value.delete(id)
         stepErrors.value.delete(id)
     }
 
     const activeId = activeStepId.value
-    if (activeId !== undefined && existingIds.has(activeId)) return
-    const previousIndex = activeId === undefined ? 0 : previousIds.indexOf(activeId)
+    if (activeId !== undefined && validators.has(activeId)) return
+    const previousIndex = previousSteps.findIndex(([id]) => id === activeId)
+    const ids = stepIds.value
     activeStepId.value = ids[clampStepIndex(previousIndex, ids.length)]
 })
 

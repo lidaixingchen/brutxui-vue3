@@ -27,6 +27,7 @@ type LegacyField = Omit<RegisteredField, 'path' | 'label'> & { label?: string | 
 type FieldIndex = Ref<Record<string, LegacyField | LegacyField[]>>
 type ValidationContext = {
     setFieldValue: ReturnType<typeof useForm>['setFieldValue']
+    validateField?: ReturnType<typeof useForm>['validateField']
     validateSchema?: (mode?: SchemaValidationMode | boolean) => Promise<Result | Result['results']>
     getAllPathStates?: () => PathState[]
     createPathState?: PathRegistration
@@ -36,7 +37,9 @@ type ValidationContext = {
     isValidating?: Ref<boolean>
 }
 
-const validField = { valid: true, errors: [] }
+function validField(): FieldResult {
+    return { valid: true, errors: [] }
+}
 
 function closestRegisteredPath(path: string, fields: Map<string, RegisteredField>) {
     let parent = path
@@ -81,12 +84,14 @@ export function useFormValidation(initialValues: Values | undefined, getSchema: 
         ? initialSchema.cast({ ...initialValues })
         : initialValues
     const form = useForm({ initialValues: values })
+    const validateVeeField = form.validateField
     const instance = getCurrentInstance() as ComponentInternalInstance & { provides: Record<symbol, unknown> }
 
-    // 早期 vee-validate 4 未公开注入键；以 useForm 刚注册的上下文及其方法识别当前表单。
-    const context = Object.getOwnPropertySymbols(instance.provides)
+    // vee-validate 4 的注入键随版本而异，内部和公开上下文均使用当前表单的 setFieldValue。
+    const contexts = Object.getOwnPropertySymbols(instance.provides)
         .map(key => instance.provides[key] as ValidationContext)
-        .find(candidate => candidate?.setFieldValue === form.setFieldValue)!
+        .filter(candidate => candidate?.setFieldValue === form.setFieldValue)
+    const context = contexts[0]!
     const legacyIndex = context.fieldsByPath ?? context.fields
     const legacySchemaMode = !!context.fields
 
@@ -140,7 +145,7 @@ export function useFormValidation(initialValues: Values | undefined, getSchema: 
                 fieldResults.set(fieldPath, { errors: messages, valid: messages.length === 0 })
             }
             for (const path of [...fields.keys(), ...displayedSchemaErrors.keys()]) {
-                if (!fieldResults.has(path)) fieldResults.set(path, validField)
+                if (!fieldResults.has(path)) fieldResults.set(path, validField())
             }
             const errors = Object.fromEntries([...fieldResults].flatMap(([path, field]) =>
                 field.errors.length ? [[path, field.errors[0]!]] : [],
@@ -276,16 +281,25 @@ export function useFormValidation(initialValues: Values | undefined, getSchema: 
 
     const validateField = async (path: string, options?: ValidationOptions): Promise<FieldResult> => {
         const normalized = normalizedPath(path)
-        const field = registeredFields().find(candidate => candidate.path === normalized)
         if (!hasSchema.value) {
+            if (validateVeeField) {
+                const legacyPath = legacyIndex && Object.keys(unref(legacyIndex)).find(key => normalizedPath(key) === normalized)
+                if (legacyIndex && legacyPath === undefined && options?.warn === false) return validField()
+                return validateVeeField(legacyPath ?? normalized, options)
+            }
+            const field = registeredFields().find(candidate => candidate.path === normalized)
             const result = await field?.validate?.(options)
-            return result ? { ...result, valid: result.valid ?? !result.errors.length } : validField
+            return result ? { ...result, valid: result.valid ?? !result.errors.length } : validField()
         }
+        const field = registeredFields().find(candidate => candidate.path === normalized)
         const mode = options?.mode ?? 'validated-only'
         if (field && mode !== 'silent') field.meta.validated = true
         const { result } = await runSchemaValidation(mode)
-        return result.results[normalized] ?? validField
+        return result.results[normalized] ?? validField()
     }
 
-    return { form, schema, hasSchema, validateField, invalidateSchema }
+    form.validateField = validateField
+    for (const target of contexts) target.validateField = validateField
+
+    return { form, schema, hasSchema, invalidateSchema }
 }

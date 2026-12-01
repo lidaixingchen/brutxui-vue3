@@ -36,7 +36,7 @@ const emit = defineEmits<{
 }>()
 
 const formRef = ref<HTMLFormElement | null>(null)
-const { form, schema, hasSchema, validateField: validateRegisteredField, invalidateSchema } = useFormValidation(
+const { form, schema, hasSchema, invalidateSchema } = useFormValidation(
     props.initialValues,
     () => props.validationSchema,
 )
@@ -109,7 +109,7 @@ function clearValidate(fields?: string[]) {
 
 // 验证单个字段
 async function validateField(field: string): Promise<boolean> {
-    const { valid } = await validateRegisteredField(field)
+    const { valid } = await form.validateField(field, { warn: false })
     return valid
 }
 
@@ -167,10 +167,10 @@ provide(formSchemaValidationKey, {
     hasSchema,
     setFieldValue: (field, value, shouldValidate = true) => {
         form.setFieldValue(field, value, false)
-        if (shouldValidate) void validateRegisteredField(field)
+        if (shouldValidate) void form.validateField(field)
     },
     setFieldTouched: form.setFieldTouched,
-    validateField: validateRegisteredField,
+    validateField: form.validateField,
 })
 
 defineExpose({

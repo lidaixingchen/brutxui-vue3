@@ -342,7 +342,7 @@
             "literals": [],
             "references": []
           },
-          "description": "按字段名称验证单个字段，并异步返回该字段是否有效。",
+          "description": "按路径验证单个字段，支持仅在校验模式中定义的路径，并异步返回该字段是否有效。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/Form.vue",
@@ -806,7 +806,7 @@
               }
             ]
           },
-          "description": "步骤配置列表，包含稳定 id、标题及可选 validator；id 决定 step-{id} 插槽名称。",
+          "description": "步骤配置列表，包含稳定 id、标题及可选 validator。id 决定 step-{id} 插槽名称。validator 变化时清除该步骤的校验错误和完成状态。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/form-wizard-types.ts",

@@ -310,6 +310,89 @@ describe('FormWizard', () => {
             await wrapper.findAll('[role="listitem"] button')[2].trigger('click')
             expect(wrapper.emitted('step-change')).toEqual([[1, 0], [2, 1]])
         })
+
+        it.each(['replace', 'remove'] as const)('clears the affected error when steps %s a validator', async (change) => {
+            const firstErrors = { name: 'Name is required' }
+            const secondErrors = { address: 'Address is required' }
+            const first = { ...testSteps[0], validator: () => ({ valid: false, errors: firstErrors }) }
+            const second = { ...testSteps[1], validator: () => ({ valid: false, errors: secondErrors }) }
+            const passes = vi.fn(() => ({ valid: true, errors: {} }))
+            let wizard!: ReturnType<typeof useFormWizard>
+            const Consumer = defineComponent({
+                setup() {
+                    wizard = useFormWizard()
+                    return () => null
+                },
+            })
+            const wrapper = mount(FormWizard, {
+                props: { steps: [first, second, testSteps[2]], linear: false },
+                global: globalProvide,
+                slots: { 'step-step1': () => h(Consumer) },
+            })
+            wizard.nextStep()
+            wizard.goToStep(1)
+            wizard.nextStep()
+            await wrapper.setProps({ linear: true })
+
+            const nextButton = () => wrapper.findAll('button').find(button => button.text() === 'Next')!
+            const revised = { ...second, validator: change === 'replace' ? passes : undefined }
+            expect(wizard.currentStep.value).toBe(1)
+            expect(nextButton().element.disabled).toBe(true)
+            expect(wizard.getStepErrors(1)).toEqual(secondErrors)
+
+            await wrapper.setProps({ steps: [first, revised, testSteps[2]] })
+            expect(wizard.currentStep.value).toBe(1)
+            expect(wizard.getStepErrors(0)).toEqual(firstErrors)
+            expect(wizard.getStepErrors(1)).toBeUndefined()
+            expect(wizard.canGoNext.value).toBe(true)
+            expect(nextButton().element.disabled).toBe(false)
+            expect(passes).not.toHaveBeenCalled()
+
+            // 保持前置步骤的错误，同时分别验证按钮和上下文调用执行当前规则。
+            await nextButton().trigger('click')
+            wizard.nextStep()
+            expect(wrapper.emitted('navigation-blocked')).toEqual([[2, 0], [2, 0]])
+            expect(wrapper.emitted('validation-error')).toEqual([[0, firstErrors], [1, secondErrors]])
+            expect(passes).toHaveBeenCalledTimes(change === 'replace' ? 2 : 0)
+        })
+
+        it('requires completion again only for the step whose validator changed', async () => {
+            const valid = () => ({ valid: true, errors: {} })
+            const first = { ...testSteps[0], validator: valid }
+            const second = { ...testSteps[1], validator: valid }
+            const third = { ...testSteps[2], validator: valid }
+            const fourth = { id: 'confirm', title: 'Confirm' }
+            let wizard!: ReturnType<typeof useFormWizard>
+            const Consumer = defineComponent({
+                setup() {
+                    wizard = useFormWizard()
+                    return () => null
+                },
+            })
+            const wrapper = mount(FormWizard, {
+                props: { steps: [first, second, third, fourth] },
+                global: globalProvide,
+                slots: { 'step-step1': () => h(Consumer) },
+            })
+            wizard.nextStep()
+            wizard.nextStep()
+            wizard.nextStep()
+            expect(wizard.currentStep.value).toBe(3)
+
+            const replacement = vi.fn(valid)
+            await wrapper.setProps({ steps: [first, { ...second, validator: replacement }, third, fourth] })
+            wizard.goToStep(0)
+            wizard.goToStep(3)
+            expect(wizard.currentStep.value).toBe(0)
+            expect(wrapper.emitted('navigation-blocked')).toEqual([[3, 1]])
+            expect(replacement).not.toHaveBeenCalled()
+
+            wizard.goToStep(1)
+            wizard.nextStep()
+            expect(wizard.currentStep.value).toBe(2)
+            wizard.goToStep(3)
+            expect(wizard.currentStep.value).toBe(3)
+        })
     })
 
     describe('model update and navigation', () => {

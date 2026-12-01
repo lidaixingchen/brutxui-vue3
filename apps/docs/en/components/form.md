@@ -28,6 +28,8 @@ pnpm add vee-validate @vee-validate/zod zod
 
 Changing field values or starting a new form validation invalidates a submission that is awaiting asynchronous validation. A submission emits `submit` only if it passes validation while still current.
 
+The instance method `validateField(path)` and vee-validate's form-context field validation use the same rules. The schema can validate paths without a separately registered field, such as `users[0].email` managed by `useFieldArray('users')`. The vee-validate context method returns `{ valid, errors }`, and the Form instance returns `valid`.
+
 ```vue
 <script setup>
 import { toTypedSchema } from '@vee-validate/zod'
@@ -77,7 +79,7 @@ function onSubmit(values) {
 
 A wizard-style form built on the `Stepper` component, supporting step validation, linear navigation, and custom step content.
 
-When steps are reordered, the wizard preserves the active step, completion status, and validation errors by `step.id`. If the active step is removed, the wizard selects the step at its former position or the last step if that position is out of range.
+When steps are reordered, the wizard preserves the active step, completion status, and validation errors by `step.id`. Adding, replacing, or removing a step's `validator` clears that step's validation errors and completion status. If the active step is removed, the wizard selects the step at its former position or the last step if that position is out of range.
 
 ```vue
 <script setup>

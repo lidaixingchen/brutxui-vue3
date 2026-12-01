@@ -342,7 +342,7 @@
             "literals": [],
             "references": []
           },
-          "description": "Validates one field by name and asynchronously returns whether it is valid.",
+          "description": "Validates one field by path, including paths defined only in the schema, and asynchronously returns whether it is valid.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/Form.vue",
@@ -806,7 +806,7 @@
               }
             ]
           },
-          "description": "The step configuration list with stable IDs, titles, and optional validators. Each ID determines its step-{id} slot name.",
+          "description": "The step configuration list with stable IDs, titles, and optional validators. Each ID determines its step-{id} slot name. Changing a validator clears that step’s errors and completion status.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/form-wizard-types.ts",

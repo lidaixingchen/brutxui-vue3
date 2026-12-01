@@ -27,6 +27,8 @@ pnpm add vee-validate @vee-validate/zod zod
 
 异步校验期间，修改字段值或启动新一轮表单校验会使等待中的提交失效。只有仍有效的提交通过校验后才触发 `submit`。
 
+实例的 `validateField(path)` 与 vee-validate 表单上下文的字段校验使用同一套规则。校验模式可覆盖未单独注册的路径，例如由 `useFieldArray('users')` 管理的 `users[0].email`。vee-validate 的上下文方法返回 `{ valid, errors }`，Form 实例返回 `valid`。
+
 ```vue
 <script setup>
 import { toTypedSchema } from '@vee-validate/zod'
@@ -76,7 +78,7 @@ function onSubmit(values) {
 
 基于 `Stepper` 组件构建的向导式表单，支持步骤验证、线性导航和自定义步骤内容。
 
-步骤重排时，当前步骤、完成状态和校验错误随 `step.id` 保留。移除当前步骤时，向导选择原位置上仍有效的步骤，原位置超出范围时选择最后一步。
+步骤重排时，当前步骤、完成状态和校验错误随 `step.id` 保留。添加、替换或移除某一步骤的 `validator` 时，清除该步骤已有的校验错误和完成状态。移除当前步骤时，向导选择原位置上仍有效的步骤，原位置超出范围时选择最后一步。
 
 ```vue
 <script setup>
