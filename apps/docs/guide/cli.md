@@ -153,6 +153,14 @@ npx brutx-vue@latest add --all
 | `--filter <package>` | **Monorepo**：指定组件安装的目标工作区子包 | — |
 | `--shared` | **Monorepo**：指定安装到拓扑中的共享 UI 基础包 | `false` |
 
+#### 工作区安装目标
+
+先用 `npx brutx-vue@latest init --cwd apps/web` 初始化目标包。可在工作区根目录使用 `add button --filter apps/web`，也可进入 `apps/web` 直接运行 `add button`。两种方式都使用目标包的 `components.json`、TypeScript 别名和安装清单。后续可在目标包里运行 `list`、`info`、`update` 和 `remove`，或为命令传入 `--cwd apps/web`。
+
+`--shared`、`--filter` 和调用目录中配置的 `workspace.targetPackage` 按顺序决定目标。未指定时，包内调用使用当前包，工作区根目录调用可自动选择共享 UI 包。
+
+组件源文件始终写入目标包。npm 依赖默认写入目标包（`targetPackage`）。可用 `workspace.installDependenciesTo` 改为调用包（`caller`）或同时写入两包（`both`）。CLI 优先读取调用目录的依赖安装策略，其次读取目标包的策略。从工作区根目录调用时，`caller` 指根目录的 `package.json`。两者为同一个包时只安装一次。依赖安装失败后，重跑原来的 `add` 或在目标包中执行 `update` 可继续安装待完成的依赖。
+
 #### 版本锁定与 `@version` 语法
 
 项目配置自定义 GitHub Raw 注册表后，以下命令从 `v1.2.0` 标签安装组件并记录实际来源。
@@ -499,6 +507,7 @@ npx brutx-vue@latest registry remove https://mirror.example.com/registry
 | `aliases.directives` | `string` | *(可选)* Vue 自定义指令导入别名 |
 | `workspace` | `object` | *(可选)* Monorepo 工作区多包架构策略配置 |
 | `workspace.mode` | `string` | 工作区模式：`standalone` / `shared-package` / `app-local` / `hybrid` |
+| `workspace.targetPackage` | `string` | 默认目标工作区包名或相对工作区根目录的包路径 |
 | `workspace.installDependenciesTo` | `string` | 依赖写入策略：`targetPackage` / `caller` / `both` |
 | `registries` | `string[]` | *(可选)* 多 Registry 镜像源列表，按序自动降级重试 |
 | `requireSignature` | `boolean` | *(可选)* 严格签名模式：为 `true` 时强制 Manifest 数字验签 |

@@ -23,8 +23,14 @@ import { MergeExecutor } from '../merge/merge-executor.js';
 import { BaselineProvider } from '../merge/baseline-provider.js';
 import { assertMergeFilesUnchanged, recordMergeFileObservations } from '../merge/file-observations.js';
 import { withRegistryPlanningCache } from '../storage/cache-storage.js';
-import { PackageManagerAdapter } from '../workspace/package-manager-adapter.js';
-import { WorkspaceTopologyEngine } from '../workspace/topology-engine.js';
+import {
+    changedDependencyStates,
+    installPlannedDependencies,
+    pendingDependencyStates,
+    planDependencyInstallation,
+    plannedDependencyCommands,
+    type WorkspaceDependencyInstallation,
+} from '../workspace/dependency-installation.js';
 import { CliError } from '../error.js';
 import { collectRegistryComponentRequests, parseComponentSpecifier } from '../registry-client.js';
 import { getUpdateRegistrySource, hasDependencyDeclarationChanges, isRegistrySelectionOnlyUpdate } from '../registry-source.js';
@@ -65,6 +71,7 @@ export interface ComponentMutationPlan {
     fileOwnershipUpdates?: ReadonlySet<string>;
     updateNames?: ReadonlySet<string>;
     npmRetryNames?: ReadonlySet<string>;
+    npmDependenciesByComponent?: ReadonlyMap<string, ReadonlySet<string>>;
     /** 执行事务时待写入的已安装版本基线 */
     baselineRecoveries?: readonly BaselineRecovery[];
     /** 安装时使用的合并基线对应的清单身份 */
@@ -114,6 +121,7 @@ export interface ComponentExecuteOptions {
     skipDependencies?: boolean;
     /** 目标子包名称（Monorepo 场景下指定安装依赖的具体子包） */
     targetPackageName?: string;
+    dependencyInstallation?: WorkspaceDependencyInstallation;
     /** 执行回调 */
     callbacks?: MutationCallbacks;
 }
@@ -122,6 +130,7 @@ export interface DependencyInstallResult {
     status: 'installed' | 'skipped' | 'failed';
     packages: string[];
     manualCommand?: string;
+    plannedCommands?: string[];
     error?: string;
 }
 
@@ -358,6 +367,9 @@ export class ComponentMutationEngine {
             items: [...resolution.items],
             files,
             npmDependencies: [...resolution.npmDependencies],
+            npmRetryNames: new Set(resolution.items.filter(item =>
+                existingManifest?.components[item.name]?.pendingNpmDependencies?.some(dependency => item.dependencies.includes(dependency))
+            ).map(item => item.name)),
             ensureUtils,
             updateSnippets,
             registrySources: Object.fromEntries(resolution.hitSources),
@@ -605,24 +617,30 @@ export class ComponentMutationEngine {
         const updateNames = new Set(registrySelectionOnly.keys());
         const npmDependencies = new Set<string>();
         const npmRetryNames = new Set<string>();
+        const npmDependenciesByComponent = new Map<string, Set<string>>();
         for (const item of remoteItems) {
             const entry = manifest?.components[item.name];
             const mutation = await this.resolveItemMutation(plan, item, entry, writes);
             if (requiredNames.has(item.name)) this.assertRequiredFiles(item, mutation);
+            const componentDependencies = new Set<string>();
             for (const pending of entry?.pendingNpmDependencies ?? []) {
                 if (!item.dependencies.includes(pending)) continue;
-                npmDependencies.add(pending);
+                componentDependencies.add(pending);
                 npmRetryNames.add(item.name);
                 updateNames.add(item.name);
             }
             if (registrySelectionOnly.has(item.name) || mutation.shouldApply) {
                 updateNames.add(item.name);
                 for (const dependency of item.dependencies) {
-                    if (!entry?.dependencies.includes(dependency)) npmDependencies.add(dependency);
+                    if (!entry?.dependencies.includes(dependency)) componentDependencies.add(dependency);
                 }
             }
+            if (componentDependencies.size) {
+                npmDependenciesByComponent.set(item.name, componentDependencies);
+                for (const dependency of componentDependencies) npmDependencies.add(dependency);
+            }
         }
-        return { ...plan, updateNames, npmRetryNames, npmDependencies: [...npmDependencies] };
+        return { ...plan, updateNames, npmRetryNames, npmDependencies: [...npmDependencies], npmDependenciesByComponent };
     }
 
     private async resolveItemMutation(
@@ -673,61 +691,6 @@ export class ComponentMutationEngine {
             `Required component "${item.name}" has unresolved files: ${[...paths].join(', ')}. Resolve these files or explicitly select the upstream contents.`,
             { code: 'ACTION_CONFLICT' },
         );
-    }
-
-    private async installDependencies(
-        packages: string[],
-        options: ComponentExecuteOptions,
-    ): Promise<DependencyInstallResult> {
-        let topology: Awaited<ReturnType<typeof WorkspaceTopologyEngine.resolveTopology>> | undefined;
-        let targetPackage: string | undefined = options.targetPackageName;
-        try {
-            options.callbacks?.onDependencyStart?.(packages);
-            topology = await WorkspaceTopologyEngine.resolveTopology(this.context.cwd, this.context.fs);
-
-            if (!targetPackage && topology.isMonorepo) {
-                try {
-                    const pkgJsonPath = path.resolve(this.context.cwd, 'package.json');
-                    if (await this.context.fs.pathExists(pkgJsonPath)) {
-                        const raw = await this.context.fs.readFile(pkgJsonPath, 'utf8');
-                        const parsed = JSON.parse(raw);
-                        if (typeof parsed?.name === 'string') {
-                            targetPackage = parsed.name;
-                        }
-                    }
-                } catch {
-                    // 包名不可用时，在工作区层级安装依赖。
-                }
-            }
-
-            await PackageManagerAdapter.executeInstall(
-                topology.packageManager,
-                packages,
-                topology.workspaceRoot,
-                targetPackage,
-                topology.isMonorepo
-            );
-            return {
-                status: 'installed',
-                packages,
-            };
-        } catch (dependencyError: unknown) {
-            const manualCommand: string | undefined = topology
-                ? PackageManagerAdapter.getManualInstallCommand(
-                    topology.packageManager,
-                    packages,
-                    targetPackage,
-                    topology.isMonorepo
-                )
-                : undefined;
-
-            return {
-                status: 'failed',
-                packages,
-                ...(manualCommand ? { manualCommand } : {}),
-                error: dependencyError instanceof Error ? dependencyError.message : String(dependencyError),
-            };
-        }
     }
 
     private async readMutationManifest(plan: ComponentMutationPlan) {
@@ -784,7 +747,8 @@ export class ComponentMutationEngine {
             const filesDeleted = plan.files
                 .filter(f => f.action === 'delete')
                 .map(f => f.filePath);
-            const mutations = await resolveMutations(await this.readMutationManifest(plan));
+            const manifest = await this.readMutationManifest(plan);
+            const mutations = await resolveMutations(manifest);
             for (const item of plan.items) {
                 if (plan.registrySelectionOnly?.has(item.name)) {
                     recordOutcome(item.name, true, []);
@@ -794,6 +758,12 @@ export class ComponentMutationEngine {
                 recordOutcome(item.name, shouldApply || plan.npmRetryNames?.has(item.name) === true, [...ownership.pendingFiles]);
             }
 
+            const dependencyCommands = options.dependencyInstallation && !options.skipDependencies
+                ? plannedDependencyCommands(await planDependencyInstallation(
+                    this.context, plan.items, manifest, new Set(plan.npmDependencies), plan.npmDependenciesByComponent,
+                    options.dependencyInstallation, options.targetPackageName,
+                ))
+                : undefined;
             return {
                 succeeded,
                 skipped,
@@ -808,6 +778,7 @@ export class ComponentMutationEngine {
                 dependencies: {
                     status: 'skipped',
                     packages: plan.npmDependencies,
+                    ...(dependencyCommands?.length ? { plannedCommands: dependencyCommands } : {}),
                 },
                 manifestUpdated: false,
                 stats: {
@@ -829,13 +800,14 @@ export class ComponentMutationEngine {
         let manifestUpdated = false;
         let dependenciesResult: DependencyInstallResult = { status: 'skipped', packages: plan.npmDependencies };
         const attemptedNpm = new Set(options.skipDependencies ? [] : plan.npmDependencies);
-        const pendingDependencies = (item: RegistryItem, previousEntry?: InstalledComponentManifest) =>
-            item.dependencies.filter(dependency =>
-                attemptedNpm.has(dependency) || previousEntry?.pendingNpmDependencies?.includes(dependency));
-
         try {
             await transaction.lockProjectWrites();
             const previousManifest = await this.readMutationManifest(plan);
+            const dependencyPlan = await planDependencyInstallation(
+                this.context, plan.items, previousManifest, attemptedNpm, plan.npmDependenciesByComponent,
+                options.dependencyInstallation, options.targetPackageName,
+            );
+            const npmInstallStates = pendingDependencyStates(dependencyPlan);
             const mutations = await resolveMutations(previousManifest);
             const updatedNames = new Set(plan.items.filter(item => !plan.registrySelectionOnly?.has(item.name)).map(item => item.name));
             const retainedPaths = collectInstalledFilePaths(this.context, previousManifest, updatedNames);
@@ -870,10 +842,9 @@ export class ComponentMutationEngine {
                 });
 
                 const previousEntry = previousManifest?.components[item.name];
-                const pendingNpmDependencies = pendingDependencies(item, previousEntry);
                 const installedAt = plan.registrySelectionOnly?.get(item.name);
                 if (installedAt !== undefined) {
-                    registrySelections.push({ ...registrySelectionFor(plan, item), installedAt, pendingNpmDependencies });
+                    registrySelections.push({ ...registrySelectionFor(plan, item), installedAt });
                     recordOutcome(item.name, true, []);
                     continue;
                 }
@@ -979,7 +950,6 @@ export class ComponentMutationEngine {
                         ...selection,
                         files: installedPaths,
                         baselines: componentBaselines,
-                        pendingNpmDependencies,
                         ...(pending.length ? { pendingFiles: pending } : {}),
                         ...(Object.keys(baselineSources).length ? { baselineSources } : {}),
                     };
@@ -991,13 +961,19 @@ export class ComponentMutationEngine {
             }
 
             const registeredNames = new Set(manifestEntries.map(entry => entry.item.name));
+            for (const name of npmInstallStates.keys()) {
+                if (!registeredNames.has(name) && !previousManifest?.components[name]) npmInstallStates.delete(name);
+            }
+            const previousNpmStates = new Map(Object.entries(previousManifest?.components ?? {}));
+            for (const name of registeredNames) previousNpmStates.delete(name);
+            const changedNpmStates = changedDependencyStates(npmInstallStates, previousNpmStates);
             if (plan.updateSnippets && registeredNames.size > 0) {
                 await mergeSnippetsFile(this.context.cwd, [...registeredNames], this.context.fs, transaction);
             }
 
             const baselineRecoveries = plan.installMode === 'copy' ? undefined
                 : plan.baselineRecoveries?.filter(recovery => !registeredNames.has(recovery.componentName));
-            if (manifestEntries.length > 0 || registrySelections.length > 0 || baselineRecoveries?.length) {
+            if (manifestEntries.length > 0 || registrySelections.length > 0 || baselineRecoveries?.length || changedNpmStates.size) {
                 if (manifestEntries.length > 0) {
                     await ensureGitattributes(this.context.cwd, this.context.fs, transaction);
                 }
@@ -1011,23 +987,34 @@ export class ComponentMutationEngine {
                     transaction,
                     registrySelections,
                     baselineRecoveries,
+                    npmInstallStates: changedNpmStates,
                 }, this.context.fs);
                 manifestUpdated = true;
             }
 
             if (attemptedNpm.size > 0) {
-                dependenciesResult = await this.installDependencies(plan.npmDependencies, options);
-                const hasPendingNpm = plan.items.some(item =>
-                    previousManifest?.components[item.name]?.pendingNpmDependencies?.some(dependency => attemptedNpm.has(dependency)));
-                if (dependenciesResult.status === 'installed' && (manifestUpdated || hasPendingNpm)) {
-                    await updateInstalledComponents(this.context.cwd, [], {
-                        transaction,
-                        completedNpmDependencies: {
-                            componentNames: plan.items.map(item => item.name),
-                            packages: dependenciesResult.packages,
-                        },
-                    }, this.context.fs);
-                    manifestUpdated = true;
+                let outcome: Awaited<ReturnType<typeof installPlannedDependencies>>;
+                try {
+                    options.callbacks?.onDependencyStart?.(plan.npmDependencies);
+                    outcome = await installPlannedDependencies(dependencyPlan);
+                } catch (error) {
+                    outcome = { completed: false, error: error instanceof Error ? error.message : String(error) };
+                }
+                dependenciesResult = {
+                    status: outcome.error === undefined ? 'installed' : 'failed',
+                    packages: outcome.pendingPackages ?? plan.npmDependencies,
+                    ...(outcome.error !== undefined ? { error: outcome.error } : {}),
+                    ...(outcome.manualCommand ? { manualCommand: outcome.manualCommand } : {}),
+                };
+                if (outcome.completed && npmInstallStates.size) {
+                    const completedStates = changedDependencyStates(pendingDependencyStates(dependencyPlan), npmInstallStates);
+                    for (const name of completedStates.keys()) {
+                        if (!npmInstallStates.has(name)) completedStates.delete(name);
+                    }
+                    if (completedStates.size) {
+                        await updateInstalledComponents(this.context.cwd, [], { transaction, npmInstallStates: completedStates }, this.context.fs);
+                        manifestUpdated = true;
+                    }
                 }
             }
         } catch (error: unknown) {

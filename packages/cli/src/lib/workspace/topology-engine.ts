@@ -1,4 +1,6 @@
 import path from 'node:path';
+import { Minimatch } from 'minimatch';
+import { parse as parseYaml } from 'yaml';
 import type { FileSystemAdapter } from '../fs/index.js';
 import type { WorkspaceTopology, WorkspacePackageInfo, PackageManager } from '../types.js';
 
@@ -8,6 +10,11 @@ interface TopologyCacheEntry {
 }
 
 const topologyCache = new Map<string, TopologyCacheEntry>();
+const ignoredDirectories = new Set(['node_modules', 'bower_components']);
+
+function workspacePatterns(value: unknown): string[] | undefined {
+    return Array.isArray(value) ? value.filter((pattern): pattern is string => typeof pattern === 'string') : undefined;
+}
 
 export class WorkspaceTopologyEngine {
     /**
@@ -100,20 +107,9 @@ export class WorkspaceTopologyEngine {
 
     static async findWorkspaceRoot(cwd: string, fsAdapter: FileSystemAdapter): Promise<string | null> {
         let current = path.resolve(cwd);
-        const root = path.parse(current).root;
 
-        while (current !== root) {
-            const pnpmWorkspacePath = path.join(current, 'pnpm-workspace.yaml');
-            if (await fsAdapter.pathExists(pnpmWorkspacePath)) {
-                try {
-                    const content = await fsAdapter.readFile(pnpmWorkspacePath, 'utf-8');
-                    if (/^\s*packages:\s*$/m.test(content)) {
-                        return current;
-                    }
-                } catch {
-                    return current;
-                }
-            }
+        while (true) {
+            if (await fsAdapter.pathExists(path.join(current, 'pnpm-workspace.yaml'))) return current;
             if (await fsAdapter.pathExists(path.join(current, 'lerna.json'))) return current;
             if (await fsAdapter.pathExists(path.join(current, 'turbo.json'))) return current;
 
@@ -132,7 +128,31 @@ export class WorkspaceTopologyEngine {
         return null;
     }
 
+    static async findCallingDirectory(cwd: string, topology: WorkspaceTopology, fsAdapter: FileSystemAdapter): Promise<string> {
+        const resolved = path.resolve(cwd);
+        if (!topology.isMonorepo || resolved === topology.workspaceRoot) return resolved;
+
+        let directory = resolved;
+        while (directory !== topology.workspaceRoot) {
+            if (topology.packages.has(directory) || await fsAdapter.pathExists(path.join(directory, 'package.json'))) {
+                return directory;
+            }
+            const parent = path.dirname(directory);
+            if (parent === directory) break;
+            directory = parent;
+        }
+        return resolved;
+    }
+
     static async detectPackageManager(cwd: string, fsAdapter: FileSystemAdapter): Promise<PackageManager> {
+        const pkgPath = path.join(cwd, 'package.json');
+        if (await fsAdapter.pathExists(pkgPath)) {
+            const pkg = await fsAdapter.readJson<{ packageManager?: unknown }>(pkgPath).catch(() => undefined);
+            if (typeof pkg?.packageManager === 'string') {
+                const name = /^(pnpm|npm|yarn|bun)@/.exec(pkg.packageManager)?.[1] as PackageManager | undefined;
+                if (name) return name;
+            }
+        }
         if (await fsAdapter.pathExists(path.join(cwd, 'pnpm-workspace.yaml')) || await fsAdapter.pathExists(path.join(cwd, 'pnpm-lock.yaml'))) {
             return 'pnpm';
         }
@@ -141,44 +161,20 @@ export class WorkspaceTopologyEngine {
         return 'npm';
     }
 
-    static async getWorkspaceGlobs(workspaceRoot: string, _pm: PackageManager, fsAdapter: FileSystemAdapter): Promise<string[]> {
+    static async getWorkspaceGlobs(workspaceRoot: string, pm: PackageManager, fsAdapter: FileSystemAdapter): Promise<string[]> {
         const pnpmYamlPath = path.join(workspaceRoot, 'pnpm-workspace.yaml');
-        let hasPnpmWorkspace = false;
-        if (await fsAdapter.pathExists(pnpmYamlPath)) {
-            hasPnpmWorkspace = true;
+        if (pm === 'pnpm' && await fsAdapter.pathExists(pnpmYamlPath)) {
             const content = await fsAdapter.readFile(pnpmYamlPath, 'utf-8');
-            const lines = content.split(/\r?\n/);
-            const globs: string[] = [];
-            let inPackages = false;
-            for (const line of lines) {
-                if (/^\s*packages:\s*$/.test(line)) {
-                    inPackages = true;
-                    continue;
-                }
-                if (inPackages) {
-                    const lineWithoutComment = line.replace(/#.*$/, '').trim();
-                    if (/^-\s+/.test(lineWithoutComment)) {
-                        const clean = lineWithoutComment.replace(/^-\s+['"]?/, '').replace(/['"]?\s*$/, '').trim();
-                        if (clean) globs.push(clean);
-                    } else if (lineWithoutComment.length > 0 && /^\S/.test(lineWithoutComment)) {
-                        inPackages = false;
-                    }
-                }
-            }
-            if (globs.length > 0) return globs;
+            const config = parseYaml(content) as { packages?: unknown } | null;
+            return workspacePatterns(config?.packages) ?? [];
         }
 
         const rootPkgPath = path.join(workspaceRoot, 'package.json');
         if (await fsAdapter.pathExists(rootPkgPath)) {
-            try {
-                const rootPkg = await fsAdapter.readJson<{ workspaces?: string[] | { packages?: string[] } }>(rootPkgPath);
-                if (Array.isArray(rootPkg.workspaces)) return rootPkg.workspaces;
-                if (Array.isArray(rootPkg.workspaces?.packages)) return rootPkg.workspaces.packages;
-            } catch { /* 忽略解析错误 */ }
-        }
-
-        if (hasPnpmWorkspace) {
-            return [];
+            const rootPkg = await fsAdapter.readJson<{ workspaces?: string[] | { packages?: string[] } }>(rootPkgPath).catch(() => undefined);
+            const workspaces = rootPkg?.workspaces;
+            const patterns = workspacePatterns(Array.isArray(workspaces) ? workspaces : workspaces?.packages);
+            if (patterns) return patterns;
         }
 
         return ['packages/*', 'apps/*'];
@@ -190,48 +186,44 @@ export class WorkspaceTopologyEngine {
         fsAdapter: FileSystemAdapter
     ): Promise<WorkspacePackageInfo[]> {
         const results: WorkspacePackageInfo[] = [];
-        const visitedDirs = new Set<string>();
+        const includes: Minimatch[] = [];
+        const excludes: Minimatch[] = [];
+        for (const glob of globs) {
+            const negative = glob.startsWith('!') && !glob.startsWith('!(');
+            const relative = path.posix.normalize((negative ? glob.slice(1) : glob).replace(/\\/g, '/')).replace(/\/$/, '');
+            (negative ? excludes : includes).push(new Minimatch(relative, { nonegate: true }));
+        }
+        if (!includes.length) return results;
 
-        const inspectAndAdd = async (subPkgDir: string): Promise<void> => {
-            const resolvedPath = path.resolve(subPkgDir);
-            if (visitedDirs.has(resolvedPath)) return;
-            visitedDirs.add(resolvedPath);
+        const visit = async (directory: string, relativeDir: string): Promise<void> => {
+            if (relativeDir && !includes.some(pattern => pattern.match(relativeDir, true))) return;
 
-            const pkgJsonPath = path.join(subPkgDir, 'package.json');
-            if (await fsAdapter.pathExists(pkgJsonPath)) {
-                try {
-                    const pkgJson = await fsAdapter.readJson<Record<string, unknown>>(pkgJsonPath);
-                    const relDir = path.relative(workspaceRoot, subPkgDir).replace(/\\/g, '/');
-                    const hasComponentsConfig = await fsAdapter.pathExists(path.join(subPkgDir, 'components.json'));
-                    results.push({
-                        name: String(pkgJson['name'] ?? path.basename(subPkgDir)),
-                        rootDir: resolvedPath,
-                        relativeDir: relDir,
-                        isRoot: false,
-                        role: WorkspaceTopologyEngine.inferPackageRole(pkgJson, relDir),
-                        hasComponentsConfig,
-                        packageJson: pkgJson,
-                    });
-                } catch { /* 忽略损坏的 package.json */ }
+            if (relativeDir && includes.some(pattern => pattern.match(relativeDir)) && !excludes.some(pattern => pattern.match(relativeDir))) {
+                const pkgJsonPath = path.join(directory, 'package.json');
+                if (await fsAdapter.pathExists(pkgJsonPath)) {
+                    const packageJson = await fsAdapter.readJson<Record<string, unknown>>(pkgJsonPath).catch(() => undefined);
+                    if (packageJson) {
+                        results.push({
+                            name: typeof packageJson.name === 'string' ? packageJson.name : path.basename(directory),
+                            rootDir: directory,
+                            relativeDir,
+                            isRoot: false,
+                            role: WorkspaceTopologyEngine.inferPackageRole(packageJson, relativeDir),
+                            hasComponentsConfig: await fsAdapter.pathExists(path.join(directory, 'components.json')),
+                            packageJson,
+                        });
+                    }
+                }
+            }
+
+            for (const entry of await fsAdapter.readdir(directory, { withFileTypes: true })) {
+                if (entry.isDirectory() && !ignoredDirectories.has(entry.name)) {
+                    await visit(path.join(directory, entry.name), relativeDir ? `${relativeDir}/${entry.name}` : entry.name);
+                }
             }
         };
 
-        for (const pattern of globs) {
-            const cleanPattern = pattern.replace(/^['"]/, '').replace(/['"]$/, '').replace(/\\/g, '/');
-            if (cleanPattern.endsWith('/*')) {
-                const baseDir = path.join(workspaceRoot, cleanPattern.replace(/\/\*$/, ''));
-                if (!await fsAdapter.pathExists(baseDir)) continue;
-                const entries = await fsAdapter.readdir(baseDir);
-                for (const entry of entries) {
-                    await inspectAndAdd(path.join(baseDir, entry));
-                }
-            } else {
-                const targetDir = path.join(workspaceRoot, cleanPattern);
-                if (await fsAdapter.pathExists(targetDir)) {
-                    await inspectAndAdd(targetDir);
-                }
-            }
-        }
+        await visit(workspaceRoot, '');
         return results;
     }
 }

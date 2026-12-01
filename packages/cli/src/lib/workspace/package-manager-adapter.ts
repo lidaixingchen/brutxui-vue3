@@ -15,14 +15,15 @@ export class PackageManagerAdapter {
         pm: PackageManager,
         deps: string[],
         targetPackageName?: string,
-        isMonorepo?: boolean
+        isMonorepo?: boolean,
+        classicYarnRoot?: boolean,
     ): CommandExecutionSpec {
-        if (!isMonorepo || !targetPackageName || targetPackageName === 'standalone') {
+        if (!isMonorepo || !targetPackageName) {
             switch (pm) {
                 case 'pnpm':
-                    return { command: 'pnpm', args: ['add', ...deps] };
+                    return { command: 'pnpm', args: ['add', ...(isMonorepo ? ['--workspace-root'] : []), ...deps] };
                 case 'yarn':
-                    return { command: 'yarn', args: ['add', ...deps] };
+                    return { command: 'yarn', args: ['add', ...(classicYarnRoot ? ['--ignore-workspace-root-check'] : []), ...deps] };
                 case 'bun':
                     return { command: 'bun', args: ['add', ...deps] };
                 case 'npm':
@@ -37,7 +38,7 @@ export class PackageManagerAdapter {
             case 'yarn':
                 return { command: 'yarn', args: ['workspace', targetPackageName, 'add', ...deps] };
             case 'bun':
-                return { command: 'bun', args: ['--filter', targetPackageName, 'add', ...deps] };
+                return { command: 'bun', args: ['add', '--filter', targetPackageName, ...deps] };
             case 'npm':
             default:
                 return { command: 'npm', args: ['--workspace', targetPackageName, 'install', ...deps] };
@@ -51,9 +52,10 @@ export class PackageManagerAdapter {
         pm: PackageManager,
         deps: string[],
         targetPackageName?: string,
-        isMonorepo?: boolean
+        isMonorepo?: boolean,
+        classicYarnRoot?: boolean,
     ): string {
-        const spec = PackageManagerAdapter.buildInstallCommand(pm, deps, targetPackageName, isMonorepo);
+        const spec = PackageManagerAdapter.buildInstallCommand(pm, deps, targetPackageName, isMonorepo, classicYarnRoot);
         return `${spec.command} ${spec.args.join(' ')}`;
     }
 
@@ -65,9 +67,10 @@ export class PackageManagerAdapter {
         deps: string[],
         workingDir: string,
         targetPackageName?: string,
-        isMonorepo?: boolean
+        isMonorepo?: boolean,
+        classicYarnRoot?: boolean,
     ): Promise<void> {
-        const spec = PackageManagerAdapter.buildInstallCommand(pm, deps, targetPackageName, isMonorepo);
+        const spec = PackageManagerAdapter.buildInstallCommand(pm, deps, targetPackageName, isMonorepo, classicYarnRoot);
         await runProcess(spec.command, spec.args, {
             cwd: workingDir,
             stdio: 'pipe',

@@ -369,6 +369,8 @@ export interface InstalledComponentManifest extends BaselineRegistrySelection {
     /** 仍待应用所选注册表版本的项目相对路径。 */
     pendingFiles?: string[];
     pendingNpmDependencies?: string[];
+    /** 对尚未装齐的 npm 依赖，记录余下目标包相对于工作区根目录的路径。 */
+    pendingNpmDependencyTargets?: Record<string, string[]>;
     /** 与组件当前注册表版本不同的逐文件基线来源。 */
     baselineSources?: Record<string, BaselineRegistrySelection>;
 }

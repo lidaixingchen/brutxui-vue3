@@ -18,12 +18,14 @@ import {
     ProjectContext,
     WorkspaceTopologyEngine,
     TargetResolver,
-    PackageManagerAdapter,
     RegistryClient,
     ComponentMutationEngine,
 } from '../lib/index.js';
 import { parseComponentSpecifier } from '../lib/registry-client.js';
 import { withRegistryOperationCache } from '../lib/storage/cache-storage.js';
+import type { WorkspaceTarget } from '../lib/workspace/target-resolver.js';
+import type { WorkspaceTopology } from '../lib/types.js';
+import { DiskFileSystemAdapter } from '../lib/fs/index.js';
 
 function validateComponents(components: string[], hasCustomRegistry: boolean): void {
     const MAX_COMPONENT_NAME_LENGTH = 100;
@@ -142,17 +144,34 @@ export async function add(components: string[], options: AddOptions): Promise<vo
 
     const restoreOffline = withOfflineScope(options.offline === true);
     try {
+        const fs = new DiskFileSystemAdapter();
+        const topology = await WorkspaceTopologyEngine.resolveTopology(cwd, fs);
+        const callingDirectory = await WorkspaceTopologyEngine.findCallingDirectory(cwd, topology, fs);
+        const caller = await ProjectContext.loadUninitialized(callingDirectory, { fs });
+        const target = TargetResolver.resolveTarget(callingDirectory, options.filter, topology, caller.config?.workspace, options.shared, cwd);
+        const targetContext = target.packageRoot === caller.cwd
+            ? caller
+            : await ProjectContext.load(target.packageRoot, { fs: caller.fs });
+        const targetConfig = targetContext.requireConfig();
+        const context = targetCwd === cwd
+            ? targetContext
+            : await ProjectContext.load(targetCwd, { fs: caller.fs, configOverride: targetConfig });
+        const dependencyTargets = TargetResolver.resolveDependencyTargets(
+            target, callingDirectory, topology,
+            caller.config?.workspace?.installDependenciesTo ?? targetConfig.workspace?.installDependenciesTo,
+        );
+
         await withAuditLog(
-            targetCwd,
+            context.cwd,
             {
                 command: 'add',
                 components,
-                cwd: targetCwd,
+                cwd: context.cwd,
                 dryRun: effectiveDryRun,
                 registrySource: options.registry ?? DEFAULT_REGISTRY_URL,
             },
             () => withRegistryOperationCache(effectiveDryRun, () =>
-                addInner(components, { ...options, dryRun: effectiveDryRun }, cwd, targetCwd, useCache),
+                addInner(components, { ...options, dryRun: effectiveDryRun }, context, target, topology, dependencyTargets, useCache),
             ),
         );
     } finally {
@@ -163,31 +182,13 @@ export async function add(components: string[], options: AddOptions): Promise<vo
 async function addInner(
     components: string[],
     options: AddOptions,
-    cwd: string,
-    targetCwd: string,
+    context: ProjectContext,
+    target: WorkspaceTarget,
+    topology: WorkspaceTopology,
+    dependencyTargets: WorkspaceTarget[],
     useCache: boolean,
 ): Promise<void> {
-    const callerContext = await ProjectContext.loadUninitialized(cwd);
-    const topology = await WorkspaceTopologyEngine.resolveTopology(cwd, callerContext.fs);
-    const rootConfig = callerContext.config;
-
-    if (!callerContext.isConfigured && !topology.isMonorepo) {
-        throw new CliError(`components.json not found in "${cwd}". Run "brutx init" first.`, {
-            code: 'CONFIG_NOT_FOUND',
-            exitCode: 1,
-        });
-    }
-
-    const plan = TargetResolver.resolvePlan(cwd, options.filter, topology, rootConfig, options.shared);
-
-    let context = callerContext;
-    const effectiveTargetCwd = targetCwd !== cwd ? targetCwd : plan.targetPackageRoot;
-    if (effectiveTargetCwd !== cwd || !context.isConfigured) {
-        context = await ProjectContext.loadUninitialized(effectiveTargetCwd, {
-            fs: callerContext.fs,
-            configOverride: plan.effectiveConfig,
-        });
-    }
+    const effectiveTargetCwd = context.cwd;
 
     validateComponents(components, Boolean(options.registry || context.config?.registries?.length));
 
@@ -221,7 +222,7 @@ async function addInner(
         }
 
         logger.bold('\n📦 Brutx-Vue CLI - Installation Plan:');
-        logger.info(`   Target package: ${plan.targetPackageName} (${plan.targetPackageRoot})`);
+        logger.info(`   Target package: ${target.packageName ?? 'standalone'} (${target.packageRoot})`);
         const registrySources = [...new Set(Object.values(mutationPlan.registrySources))];
         logger.info(`   Registry source: ${registrySources.join(', ')}`);
         logger.newLine();
@@ -267,7 +268,7 @@ async function addInner(
 
         const mutationResult = await engine.execute(mutationPlan, {
             dryRun: options.dryRun,
-            targetPackageName: plan.depInstallTarget.packageName,
+            dependencyInstallation: { topology, targets: dependencyTargets },
             callbacks: {
                 onProgress: info => {
                     if (spinner) {
@@ -333,14 +334,10 @@ async function addInner(
         if (mutationPlan.npmDependencies.length > 0) {
             logger.newLine();
             if (options.dryRun) {
-                const manualCmd = PackageManagerAdapter.getManualInstallCommand(
-                    topology.packageManager,
-                    mutationPlan.npmDependencies,
-                    plan.depInstallTarget.packageName,
-                    topology.isMonorepo
-                );
                 logger.bold(`[Dry Run] Would install dependencies using ${topology.packageManager}:`);
-                logger.info(`  ${manualCmd}`);
+                for (const command of mutationResult.dependencies.plannedCommands ?? []) {
+                    logger.info(`  ${command}`);
+                }
             } else if (mutationResult.dependencies.status === 'installed') {
                 logger.success('✓ Dependencies installed');
             } else if (mutationResult.dependencies.status === 'failed') {
@@ -352,7 +349,7 @@ async function addInner(
         if (mutationResult.succeeded.length > 0) {
             logger.newLine();
             logger.bold('Usage:');
-            printUsageExample(mutationResult.succeeded[0], plan.effectiveConfig.aliases.components);
+            printUsageExample(mutationResult.succeeded[0], context.requireConfig().aliases.components);
         }
 
     } catch (error: unknown) {

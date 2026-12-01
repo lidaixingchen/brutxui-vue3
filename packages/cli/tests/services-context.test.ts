@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import path from 'path';
 import { MemoryFileSystemAdapter } from '../src/lib/fs/memory-fs.js';
 import { ProjectContext } from '../src/lib/project-context.js';
-import { readConfig } from '../src/lib/config.js';
 import { writeComponentFiles, ensureUtilsFile } from '../src/lib/services/add-service.js';
 import { initializeProjectFiles } from '../src/lib/services/init-service.js';
 import { prepareRemoveComponents, removeComponents } from '../src/lib/services/remove-service.js';
@@ -107,28 +106,27 @@ describe('Services with ProjectContext (VFS)', () => {
         expect(writtenContent).toContain('import { cn } from "@/lib/utils";');
     });
 
-    it('preserves workspace registry security settings through target resolution and full item fetch', async () => {
+    it('preserves target package registry security settings through target resolution and full item fetch', async () => {
         const workspaceRoot = path.join(projectCwd, 'workspace');
         const targetRoot = path.join(workspaceRoot, 'apps/web');
         const registrySource = 'https://registry.example.com';
         const keyPair = generateEd25519KeyPair();
         const publicKey = { keyId: keyPair.keyId, publicKey: keyPair.publicKey };
-        const rootConfigPath = path.join(workspaceRoot, 'components.json');
-        await fs.writeFile(rootConfigPath, JSON.stringify({
+        const targetConfigPath = path.join(targetRoot, 'components.json');
+        await fs.writeFile(targetConfigPath, JSON.stringify({
             ...sampleConfig,
             registries: [registrySource],
             requireSignature: true,
             trustedPublicKeys: [publicKey],
         }));
 
-        const rootConfig = await readConfig(workspaceRoot, fs);
         const targetPackage = {
             name: 'web-app',
             rootDir: targetRoot,
             relativeDir: 'apps/web',
             isRoot: false,
             role: 'app' as const,
-            hasComponentsConfig: false,
+            hasComponentsConfig: true,
             packageJson: { name: 'web-app' },
         };
         const topology: WorkspaceTopology = {
@@ -137,12 +135,8 @@ describe('Services with ProjectContext (VFS)', () => {
             packageManager: 'pnpm',
             packages: new Map([['apps/web', targetPackage]]),
         };
-        const plan = TargetResolver.resolvePlan(workspaceRoot, 'apps/web', topology, rootConfig);
-
-        const context = await ProjectContext.loadUninitialized(targetRoot, {
-            fs,
-            configOverride: plan.effectiveConfig,
-        });
+        const target = TargetResolver.resolveTarget(workspaceRoot, 'apps/web', topology);
+        const context = await ProjectContext.load(target.packageRoot, { fs });
         const itemFiles = [{
             path: 'components/ui/button/Button.vue',
             content: '<template><button /></template>',
@@ -195,9 +189,9 @@ describe('Services with ProjectContext (VFS)', () => {
         const signedRegistry = context.getRegistryClient({ useCache: false, httpFetcher });
         await expect(signedRegistry.fetchItem('button')).resolves.toMatchObject({ name: 'button' });
 
-        expect(plan.effectiveConfig.registries).toEqual([registrySource]);
-        expect(plan.effectiveConfig.requireSignature).toBe(true);
-        expect(plan.effectiveConfig.trustedPublicKeys).toEqual([publicKey]);
+        expect(context.requireConfig().registries).toEqual([registrySource]);
+        expect(context.requireConfig().requireSignature).toBe(true);
+        expect(context.requireConfig().trustedPublicKeys).toEqual([publicKey]);
         expect(requestedUrls).toContain(`${registrySource}/registry-manifest.json`);
     });
 

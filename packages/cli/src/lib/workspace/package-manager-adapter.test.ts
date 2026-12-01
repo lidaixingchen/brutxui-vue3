@@ -29,9 +29,19 @@ describe('PackageManagerAdapter', () => {
     describe('Monorepo cross-package routing', () => {
         const targetPackage = '@myrepo/ui';
 
+        it('explicitly selects the pnpm workspace root for a root destination', () => {
+            const cmd = PackageManagerAdapter.getManualInstallCommand('pnpm', deps, undefined, true);
+            expect(cmd).toBe('pnpm add --workspace-root reka-ui clsx');
+        });
+
         it('builds pnpm filtered add command', () => {
             const cmd = PackageManagerAdapter.getManualInstallCommand('pnpm', deps, targetPackage, true);
             expect(cmd).toBe('pnpm --filter @myrepo/ui add reka-ui clsx');
+        });
+
+        it('treats standalone as an ordinary workspace package name', () => {
+            const cmd = PackageManagerAdapter.getManualInstallCommand('pnpm', deps, 'standalone', true);
+            expect(cmd).toBe('pnpm --filter standalone add reka-ui clsx');
         });
 
         it('builds yarn workspace add command', () => {
@@ -39,9 +49,14 @@ describe('PackageManagerAdapter', () => {
             expect(cmd).toBe('yarn workspace @myrepo/ui add reka-ui clsx');
         });
 
+        it('uses the root check flag for Yarn Classic root installs', () => {
+            const cmd = PackageManagerAdapter.getManualInstallCommand('yarn', deps, undefined, true, true);
+            expect(cmd).toBe('yarn add --ignore-workspace-root-check reka-ui clsx');
+        });
+
         it('builds bun filter add command', () => {
             const cmd = PackageManagerAdapter.getManualInstallCommand('bun', deps, targetPackage, true);
-            expect(cmd).toBe('bun --filter @myrepo/ui add reka-ui clsx');
+            expect(cmd).toBe('bun add --filter @myrepo/ui reka-ui clsx');
         });
 
         it('builds npm workspace install command', () => {

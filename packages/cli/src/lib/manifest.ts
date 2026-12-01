@@ -41,15 +41,20 @@ export interface InstalledManifestEntryInput {
 
 type InstalledRegistrySelection = Pick<InstalledManifestEntryInput, 'item' | 'registrySource' | 'registryBaseSource' | 'version'>;
 export type RegistrySelectionUpdate = InstalledRegistrySelection & Pick<InstalledComponentManifest, 'installedAt' | 'pendingNpmDependencies'>;
+export type PendingNpmInstallState = Pick<InstalledComponentManifest, 'pendingNpmDependencies' | 'pendingNpmDependencyTargets'>;
 
 export type InstalledComponentIdentity = Pick<
-    InstalledComponentManifest, 'installedAt' | 'version' | 'registrySource' | 'registryBaseSource' | 'pendingNpmDependencies'
->;
+    InstalledComponentManifest, 'installedAt' | 'version' | 'registrySource' | 'registryBaseSource'
+> & PendingNpmInstallState;
 
 export function getInstalledComponentIdentity(entry?: InstalledComponentManifest): InstalledComponentIdentity | null {
     if (!entry) return null;
-    const { installedAt, version, registrySource, registryBaseSource, pendingNpmDependencies } = entry;
-    return { installedAt, version, registrySource, registryBaseSource, ...(pendingNpmDependencies ? { pendingNpmDependencies } : {}) };
+    const { installedAt, version, registrySource, registryBaseSource, pendingNpmDependencies, pendingNpmDependencyTargets } = entry;
+    return {
+        installedAt, version, registrySource, registryBaseSource,
+        ...(pendingNpmDependencies ? { pendingNpmDependencies } : {}),
+        ...(pendingNpmDependencyTargets ? { pendingNpmDependencyTargets } : {}),
+    };
 }
 
 export function assertInstalledComponentIdentity(
@@ -64,6 +69,7 @@ export function assertInstalledComponentIdentity(
             && current.registrySource === expected.registrySource
             && current.registryBaseSource === expected.registryBaseSource
             && isDeepStrictEqual(current.pendingNpmDependencies, expected.pendingNpmDependencies)
+            && isDeepStrictEqual(current.pendingNpmDependencyTargets, expected.pendingNpmDependencyTargets)
         : current === undefined;
     if (!matches) {
         throw new Error(`Installed component "${componentName}" changed during merge planning. Run the merge again.`);
@@ -81,7 +87,7 @@ interface ManifestWriteOptions {
     transaction?: FileTransaction;
     registrySelections?: readonly RegistrySelectionUpdate[];
     baselineRecoveries?: readonly BaselineRecovery[];
-    completedNpmDependencies?: { componentNames: readonly string[]; packages: readonly string[] };
+    npmInstallStates?: ReadonlyMap<string, PendingNpmInstallState>;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -166,6 +172,15 @@ function validateManifestEntry(value: unknown, componentName: string): Installed
     if (pendingFiles !== undefined) assertStringArray(pendingFiles, `${componentName}.pendingFiles`);
     const pendingNpmDependencies = value.pendingNpmDependencies;
     if (pendingNpmDependencies !== undefined) assertStringArray(pendingNpmDependencies, `${componentName}.pendingNpmDependencies`);
+    const pendingNpmDependencyTargets = value.pendingNpmDependencyTargets;
+    if (pendingNpmDependencyTargets !== undefined) {
+        if (!isRecord(pendingNpmDependencyTargets)) {
+            throw new Error(`Invalid manifest entry for "${componentName}": "pendingNpmDependencyTargets" must be an object.`);
+        }
+        for (const targets of Object.values(pendingNpmDependencyTargets)) {
+            assertStringArray(targets, `${componentName}.pendingNpmDependencyTargets`);
+        }
+    }
     const baselineSources = value.baselineSources;
     if (baselineSources !== undefined && (!isRecord(baselineSources) || Object.values(baselineSources).some(source =>
         !isRecord(source) || typeof source.registrySource !== 'string' || typeof source.integrity !== 'string'
@@ -193,6 +208,7 @@ function validateManifestEntry(value: unknown, componentName: string): Installed
         baselines: baselines as Record<string, string> | undefined,
         ...(pendingFiles?.length ? { pendingFiles } : {}),
         ...(pendingNpmDependencies?.length ? { pendingNpmDependencies } : {}),
+        ...(pendingNpmDependencyTargets ? { pendingNpmDependencyTargets: pendingNpmDependencyTargets as Record<string, string[]> } : {}),
         ...(baselineSources ? { baselineSources: baselineSources as Record<string, BaselineRegistrySelection> } : {}),
     };
 }
@@ -316,7 +332,7 @@ export async function updateInstalledComponents(
     options: ManifestWriteOptions = {},
     fsAdapter: FileSystemAdapter = defaultDiskFs
 ): Promise<void> {
-    if (entries.length === 0 && !options.registrySelections?.length && !options.baselineRecoveries?.length && !options.completedNpmDependencies?.packages.length) {
+    if (entries.length === 0 && !options.registrySelections?.length && !options.baselineRecoveries?.length && !options.npmInstallStates?.size) {
         return;
     }
 
@@ -379,17 +395,17 @@ async function applyInstalledComponents(
         };
     }
 
-    const completed = new Set(options.completedNpmDependencies?.packages);
-    let clearedPending = false;
-    for (const name of options.completedNpmDependencies?.componentNames ?? []) {
+    let pendingChanged = false;
+    for (const [name, state] of options.npmInstallStates ?? []) {
         const entry = manifest.components[name];
-        if (!entry?.pendingNpmDependencies) continue;
-        const remaining = entry.pendingNpmDependencies.filter(dependency => !completed.has(dependency));
-        if (remaining.length === entry.pendingNpmDependencies.length) continue;
-        entry.pendingNpmDependencies = remaining.length ? remaining : undefined;
-        clearedPending = true;
+        if (!entry) continue;
+        if (isDeepStrictEqual(entry.pendingNpmDependencies, state.pendingNpmDependencies)
+            && isDeepStrictEqual(entry.pendingNpmDependencyTargets, state.pendingNpmDependencyTargets)) continue;
+        entry.pendingNpmDependencies = state.pendingNpmDependencies;
+        entry.pendingNpmDependencyTargets = state.pendingNpmDependencyTargets;
+        pendingChanged = true;
     }
-    if (entries.length > 0 || options.registrySelections?.length || options.baselineRecoveries?.length || clearedPending) {
+    if (entries.length > 0 || options.registrySelections?.length || options.baselineRecoveries?.length || pendingChanged) {
         await writeManifest(cwd, manifest, transaction);
     }
 }

@@ -744,7 +744,10 @@ describe('ComponentMutationEngine (VFS Zero-IO)', () => {
         { mode: 'update', strategy: 'theirs' },
     ] as const)('records $mode --$strategy correctly when the old baseline is unavailable', async ({ mode, strategy }) => {
         const context = await ProjectContext.loadUninitialized(projectCwd, { fs });
-        const original = makeComponentItem('button', buttonFiles);
+        const original = makeComponentItem('button', buttonFiles.map(file => ({
+            ...file,
+            content: `<script setup>import '@/lib/utils'</script>\n${file.content}`,
+        })));
         const items = [original];
         const registry = setupMockRegistry(context, items);
         const engine = new ComponentMutationEngine(context);
@@ -753,6 +756,8 @@ describe('ComponentMutationEngine (VFS Zero-IO)', () => {
 
         const previous = (await readManifest(projectCwd, fs))!.components.button;
         const [relativeFile] = previous.files;
+        const originalProjection = previous.baselineProjections?.[relativeFile];
+        expect(originalProjection?.imports?.['@/lib/utils']).toBe(sampleConfig.aliases.utils);
         const target = path.join(projectCwd, relativeFile);
         const baseline = path.join(projectCwd, previous.baselines![relativeFile]);
         const localContent = '<template>Local button</template>\n';
@@ -794,11 +799,13 @@ describe('ComponentMutationEngine (VFS Zero-IO)', () => {
             expect(await fs.readFile(baseline, 'utf-8')).toBe(remote.content);
             expect(current.pendingFiles).toBeUndefined();
             expect(current.baselineSources).toBeUndefined();
+            expect(current.baselineProjections?.[relativeFile]).toEqual({ registryPath: remote.path });
         } else {
             expect(await fs.readFile(target, 'utf-8')).toBe(localContent);
             expect(await fs.pathExists(baseline)).toBe(false);
             expect(current.pendingFiles).toEqual([relativeFile]);
             expect(current.baselineSources?.[relativeFile].integrity).toBe(original.integrity);
+            expect(current.baselineProjections?.[relativeFile]).toEqual(originalProjection);
         }
     });
 
@@ -1082,6 +1089,81 @@ describe('ComponentMutationEngine (VFS Zero-IO)', () => {
             expect(install).toHaveBeenCalledTimes(2);
         } finally {
             install.mockRestore();
+        }
+    });
+
+    it.each(['add', 'update'])('retries only the pending workspace destination through %s', async command => {
+        const workspaceRoot = path.resolve(projectCwd, '..');
+        const callerRoot = path.join(workspaceRoot, 'caller');
+        await fs.writeFile(path.join(workspaceRoot, 'pnpm-workspace.yaml'), 'packages:\n  - test-app\n  - caller\n');
+        await fs.writeJson(path.join(callerRoot, 'package.json'), { name: 'caller' });
+        const { WorkspaceTopologyEngine } = await import('../src/lib/workspace/topology-engine.js');
+        const { PackageManagerAdapter } = await import('../src/lib/workspace/package-manager-adapter.js');
+        WorkspaceTopologyEngine.clearCache();
+        const topology = await WorkspaceTopologyEngine.resolveTopology(projectCwd, fs);
+        const context = await ProjectContext.load(projectCwd, { fs });
+        setupMockRegistry(context);
+        const engine = new ComponentMutationEngine(context);
+        const installation = {
+            topology,
+            targets: [
+                { packageRoot: projectCwd, packageName: 'test-app' },
+                { packageRoot: callerRoot, packageName: 'caller' },
+            ],
+        };
+        const install = vi.spyOn(PackageManagerAdapter, 'executeInstall').mockReset()
+            .mockResolvedValueOnce(undefined)
+            .mockRejectedValueOnce(new Error('caller installation failed'))
+            .mockResolvedValueOnce(undefined);
+        try {
+            const components = [buttonItem.name];
+            const added = await engine.execute(await engine.planInstall({ components }), { dependencyInstallation: installation });
+            expect(added.dependencies.status).toBe('failed');
+            expect(added.dependencies.manualCommand).toContain('--filter ./caller');
+            expect((await readManifest(projectCwd, fs))?.components.button.pendingNpmDependencyTargets)
+                .toEqual(Object.fromEntries(buttonItem.dependencies.map(dependency => [dependency, ['caller']])));
+
+            const next = command === 'add'
+                ? await engine.execute(await engine.planInstall({ components }), { dependencyInstallation: installation })
+                : await engine.execute(await engine.planUpdate({ components }));
+            expect(next.dependencies.status).toBe('installed');
+            expect(install.mock.calls.map(call => call[3])).toEqual(['./test-app', './caller', './caller']);
+            const entry = (await readManifest(projectCwd, fs))?.components.button;
+            expect(entry?.pendingNpmDependencies).toBeUndefined();
+            expect(entry?.pendingNpmDependencyTargets).toBeUndefined();
+        } finally {
+            install.mockRestore();
+            WorkspaceTopologyEngine.clearCache();
+        }
+    });
+
+    it('keeps dependencies pending when update runs in a nonmember project', async () => {
+        const workspaceRoot = path.resolve(projectCwd, '..');
+        await fs.writeFile(path.join(workspaceRoot, 'pnpm-workspace.yaml'), 'packages: ["test-app", "!test-app"]\n');
+        const { WorkspaceTopologyEngine } = await import('../src/lib/workspace/topology-engine.js');
+        const { PackageManagerAdapter } = await import('../src/lib/workspace/package-manager-adapter.js');
+        WorkspaceTopologyEngine.clearCache();
+        const context = await ProjectContext.load(projectCwd, { fs });
+        const items = [buttonItem];
+        setupMockRegistry(context, items);
+        const engine = new ComponentMutationEngine(context);
+        const components = [buttonItem.name];
+        const install = vi.spyOn(PackageManagerAdapter, 'executeInstall').mockClear();
+        try {
+            await engine.execute(await engine.planInstall({ components }), { skipDependencies: true });
+            const newDependency = 'vue';
+            items[0] = { ...buttonItem, dependencies: [...buttonItem.dependencies, newDependency] };
+            const result = await engine.execute(await engine.planUpdate({ components }));
+            expect(result.dependencies).toMatchObject({
+                status: 'failed',
+                packages: [newDependency],
+                error: expect.stringContaining('does not belong to a workspace package'),
+            });
+            expect(install).not.toHaveBeenCalled();
+            expect((await readManifest(projectCwd, fs))?.components.button.pendingNpmDependencies).toEqual([newDependency]);
+        } finally {
+            install.mockRestore();
+            WorkspaceTopologyEngine.clearCache();
         }
     });
 

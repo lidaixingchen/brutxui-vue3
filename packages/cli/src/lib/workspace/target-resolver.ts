@@ -1,128 +1,81 @@
 import path from 'node:path';
-import type { WorkspaceTopology, WorkspacePackageInfo, BrutalistConfig } from '../types.js';
+import type { WorkspaceTopology, WorkspacePackageInfo, BrutalistWorkspaceConfig } from '../types.js';
 
-export interface ResolvedInstallationPlan {
-    readonly targetDir: string;                  // 组件写入的物理目标目录
-    readonly targetPackageRoot: string;          // 目标包 package.json 所在的根目录
-    readonly targetPackageName: string;          // 目标包名称
-    readonly effectiveConfig: BrutalistConfig;   // 针对该目标包计算出的有效别名与配置
-    readonly depInstallTarget: {
-        readonly packageRoot: string;
-        readonly packageName: string;
-    };
+export interface WorkspaceTarget {
+    readonly packageRoot: string;
+    readonly packageName?: string;
+}
+
+function findPackage(topology: WorkspaceTopology, selection: string, cwd: string): WorkspacePackageInfo | undefined {
+    const normalized = selection.replace(/\\/g, '/');
+    const explicitPath = path.isAbsolute(normalized) || /^\.\.?(\/|$)/.test(normalized);
+    if (!explicitPath) {
+        const name = normalized.replace(/\/$/, '');
+        const namedPackage = Array.from(topology.packages.values()).find(pkg => pkg.name === name);
+        if (namedPackage) return namedPackage;
+    }
+
+    return findWorkspaceMember(topology, path.resolve(cwd, normalized))
+        ?? findWorkspaceMember(topology, path.resolve(topology.workspaceRoot, normalized));
+}
+
+export function findWorkspaceMember(topology: WorkspaceTopology, cwd: string): WorkspacePackageInfo | undefined {
+    const directory = path.resolve(cwd);
+    return topology.packages.get(directory) ?? Array.from(topology.packages.values()).find(pkg => pkg.rootDir === directory);
 }
 
 export class TargetResolver {
-    /**
-     * 按优先级决策树计算组件安装目标与有效配置
-     */
-    static resolvePlan(
+    static resolveTarget(
         callerCwd: string,
-        filterArg: string | undefined,
+        filter: string | undefined,
         topology: WorkspaceTopology,
-        rootConfig?: BrutalistConfig,
-        sharedOnly?: boolean
-    ): ResolvedInstallationPlan {
-        const resolvedCaller = path.resolve(callerCwd);
+        callerConfig?: BrutalistWorkspaceConfig,
+        sharedOnly?: boolean,
+        selectionCwd = callerCwd,
+    ): WorkspaceTarget {
+        const cwd = path.resolve(callerCwd);
+        if (!topology.isMonorepo) return { packageRoot: cwd };
 
-        if (!topology.isMonorepo) {
-            const config = rootConfig ?? {
-                style: 'default',
-                tailwind: { config: 'tailwind.config.js', css: 'src/styles.css' },
-                aliases: { components: '@/components', utils: '@/lib/utils', composables: '@/composables' },
-            };
-            return {
-                targetDir: path.join(resolvedCaller, 'src/components/ui'),
-                targetPackageRoot: resolvedCaller,
-                targetPackageName: 'standalone',
-                effectiveConfig: config,
-                depInstallTarget: { packageRoot: resolvedCaller, packageName: '' },
-            };
-        }
-
-        // 0. P0: 命令行显式指定 --shared
         if (sharedOnly) {
-            if (topology.sharedUiPackage) {
-                return TargetResolver.buildPlanForPackage(topology.sharedUiPackage, rootConfig);
+            const shared = topology.sharedUiPackage;
+            if (!shared) throw new Error('No shared UI package detected in monorepo for --shared flag.');
+            return { packageRoot: shared.rootDir, packageName: shared.name };
+        }
+
+        const selection = filter ?? callerConfig?.targetPackage;
+        if (selection !== undefined) {
+            const selected = findPackage(topology, selection, filter ? selectionCwd : topology.workspaceRoot);
+            if (!selected) {
+                const option = filter ? '--filter' : 'workspace.targetPackage';
+                throw new Error(`Workspace package '${selection}' from ${option} was not found.`);
             }
-            throw new Error('No shared UI package detected in monorepo for --shared flag.');
+            return { packageRoot: selected.rootDir, packageName: selected.name };
         }
 
-        // 1. P1: 命令行显式指定 --filter
-        if (filterArg) {
-            const rawNormalized = filterArg.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/$/, '');
-            const targetPkg = topology.packages.get(filterArg) ??
-                topology.packages.get(rawNormalized) ??
-                Array.from(topology.packages.values()).find(p =>
-                    p.name === filterArg ||
-                    p.name === rawNormalized ||
-                    p.relativeDir === rawNormalized ||
-                    p.relativeDir === filterArg ||
-                    p.rootDir === path.resolve(callerCwd, filterArg) ||
-                    p.rootDir === path.resolve(topology.workspaceRoot, rawNormalized)
-                );
-            if (!targetPkg) {
-                throw new Error(`Workspace package '${filterArg}' not found in monorepo.`);
-            }
-            return TargetResolver.buildPlanForPackage(targetPkg, rootConfig);
-        }
+        const caller = findWorkspaceMember(topology, cwd);
+        const selected = caller ?? topology.sharedUiPackage;
+        if (selected) return { packageRoot: selected.rootDir, packageName: selected.name };
 
-        // 2. P2: 配置文件显式声明 workspace.targetPackage
-        if (rootConfig?.workspace?.targetPackage) {
-            const targetName = rootConfig.workspace.targetPackage;
-            const normTarget = targetName.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/$/, '');
-            const targetPkg = topology.packages.get(targetName) ??
-                topology.packages.get(normTarget) ??
-                Array.from(topology.packages.values()).find(p =>
-                    p.name === targetName ||
-                    p.name === normTarget ||
-                    p.relativeDir === normTarget ||
-                    p.rootDir === path.resolve(topology.workspaceRoot, normTarget)
-                );
-            if (targetPkg) {
-                return TargetResolver.buildPlanForPackage(targetPkg, rootConfig);
-            }
-        }
-
-        // 3. P3: 拓扑自动推断 sharedUiPackage (例如 packages/ui)
-        if (topology.sharedUiPackage) {
-            return TargetResolver.buildPlanForPackage(topology.sharedUiPackage, rootConfig);
-        }
-
-        // 4. P4 / P5: 回退到调用者当前目录
-        const callerRelative = path.relative(topology.workspaceRoot, resolvedCaller).replace(/\\/g, '/');
-        const callerPkg = topology.packages.get(callerRelative) ??
-            Array.from(topology.packages.values()).find(p => p.rootDir === resolvedCaller);
-
-        if (callerPkg) {
-            return TargetResolver.buildPlanForPackage(callerPkg, rootConfig);
-        }
-
-        throw new Error('Multiple packages found in monorepo. Please specify target with --filter <package-name>.');
+        throw new Error('Specify a workspace target with --filter <package-name>.');
     }
 
-    private static buildPlanForPackage(pkg: WorkspacePackageInfo, rootConfig?: BrutalistConfig): ResolvedInstallationPlan {
-        const effectiveConfig: BrutalistConfig = {
-            ...rootConfig,
-            style: rootConfig?.style ?? 'default',
-            tailwind: rootConfig?.tailwind ?? { config: 'tailwind.config.js', css: 'src/styles.css' },
-            aliases: {
-                ...rootConfig?.aliases,
-                components: rootConfig?.aliases.components ?? '@/components',
-                utils: rootConfig?.aliases.utils ?? '@/lib/utils',
-                composables: rootConfig?.aliases.composables ?? '@/composables',
-            },
-        };
+    static resolveDependencyTargets(
+        target: WorkspaceTarget,
+        callerCwd: string,
+        topology: WorkspaceTopology,
+        policy: NonNullable<BrutalistWorkspaceConfig['installDependenciesTo']> = 'targetPackage',
+    ): WorkspaceTarget[] {
+        if (!topology.isMonorepo || policy === 'targetPackage') return [target];
 
-        return {
-            targetDir: path.join(pkg.rootDir, 'src/components/ui'),
-            targetPackageRoot: pkg.rootDir,
-            targetPackageName: pkg.name,
-            effectiveConfig,
-            depInstallTarget: {
-                packageRoot: pkg.rootDir,
-                packageName: pkg.name,
-            },
-        };
+        const cwd = path.resolve(callerCwd);
+        const caller = findWorkspaceMember(topology, cwd);
+        if (!caller && cwd !== topology.workspaceRoot) {
+            throw new Error(`The calling directory "${cwd}" does not belong to a workspace package.`);
+        }
+        const callerTarget: WorkspaceTarget = caller
+            ? { packageRoot: caller.rootDir, packageName: caller.name }
+            : { packageRoot: topology.workspaceRoot };
+        if (policy === 'caller') return [callerTarget];
+        return callerTarget.packageRoot === target.packageRoot ? [target] : [target, callerTarget];
     }
 }

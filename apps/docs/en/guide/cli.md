@@ -154,6 +154,14 @@ By default, `add` keeps existing files whose contents differ from the registry. 
 | `--filter <package>` | **Monorepo**: Target workspace package in a monorepo | — |
 | `--shared` | **Monorepo**: Target the shared UI package in a monorepo | `false` |
 
+#### Workspace installation targets
+
+Initialize the target package with `npx brutx-vue@latest init --cwd apps/web`. You can then run `add button --filter apps/web` from the workspace root or `add button` from `apps/web`. Both use the target package's `components.json`, TypeScript aliases, and installation manifest. Run `list`, `info`, `update`, and `remove` from the target package or pass `--cwd apps/web` to those commands.
+
+Target selection checks `--shared`, `--filter`, and `workspace.targetPackage` from the caller's configuration in that order. Without one of these selections, a workspace member uses itself. An invocation from the workspace root can select a detected shared UI package.
+
+Component files always go into the target package. npm dependencies default to the target package (`targetPackage`). Set `workspace.installDependenciesTo` to `caller` to use the calling package or to `both` to install in both. The CLI checks the caller's installation policy first, then the target's. When invoked from the workspace root, `caller` means the root's `package.json`. If the caller and the target are the same package, the CLI installs dependencies once. If a dependency installation fails, rerun the original `add` or run `update` from the target package to install the remaining dependencies.
+
 #### Version Pinning with `@version` Syntax
 
 With a custom GitHub Raw registry configured, the following command installs from the `v1.2.0` tag and records the resolved source.
@@ -500,6 +508,7 @@ Running `init` generates `components.json` in your project root:
 | `aliases.directives` | `string` | *(Optional)* Vue custom directives import alias |
 | `workspace` | `object` | *(Optional)* Monorepo workspace configuration |
 | `workspace.mode` | `string` | Workspace mode: `standalone` / `shared-package` / `app-local` / `hybrid` |
+| `workspace.targetPackage` | `string` | Default workspace package name or package path relative to the workspace root |
 | `workspace.installDependenciesTo` | `string` | Dependency installation target: `targetPackage` / `caller` / `both` |
 | `registries` | `string[]` | *(Optional)* Multi-registry list with ordered fallback |
 | `requireSignature` | `boolean` | *(Optional)* Enforce strict Ed25519 signature verification |

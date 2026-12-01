@@ -75,6 +75,40 @@ describe('WorkspaceTopologyEngine', () => {
         expect(topology.packages.get('@acme/ui')?.role).toBe('shared-ui');
     });
 
+    it('expands recursive workspaces and excludes packages selected by negative patterns', async () => {
+        const root = path.resolve('/nested-repo');
+        const fs = new MemoryFileSystemAdapter({
+            '/nested-repo/pnpm-workspace.yaml': "packages: ['apps/**', '!apps/**/fixtures/**']\n",
+            '/nested-repo/package.json': JSON.stringify({ name: 'root' }),
+            '/nested-repo/apps/caller/package.json': JSON.stringify({ name: 'caller' }),
+            '/nested-repo/apps/caller/src/index.ts': '',
+            '/nested-repo/apps/caller/plugins/nested/package.json': JSON.stringify({ name: 'nested' }),
+            '/nested-repo/apps/caller/plugins/nested/src/index.ts': '',
+            '/nested-repo/apps/caller/fixtures/sample/package.json': JSON.stringify({ name: 'sample' }),
+            '/nested-repo/apps/caller/fixtures/sample/src/index.ts': '',
+            '/nested-repo/apps/caller/node_modules/fake/package.json': JSON.stringify({ name: 'fake' }),
+        });
+        const topology = await WorkspaceTopologyEngine.resolveTopology(root, fs);
+        expect([...new Set([...topology.packages.values()].map(pkg => pkg.name))]).toEqual(['caller', 'nested']);
+        await expect(WorkspaceTopologyEngine.findCallingDirectory(path.join(root, 'apps/caller/src'), topology, fs))
+            .resolves.toBe(path.join(root, 'apps/caller'));
+        await expect(WorkspaceTopologyEngine.findCallingDirectory(path.join(root, 'apps/caller/plugins/nested/src'), topology, fs))
+            .resolves.toBe(path.join(root, 'apps/caller/plugins/nested'));
+        await expect(WorkspaceTopologyEngine.findCallingDirectory(path.join(root, 'apps/caller/fixtures/sample/src'), topology, fs))
+            .resolves.toBe(path.join(root, 'apps/caller/fixtures/sample'));
+    });
+
+    it('honors the declared package manager before a lockfile exists', async () => {
+        const root = path.resolve('/declared-yarn-repo');
+        const fs = new MemoryFileSystemAdapter({
+            '/declared-yarn-repo/package.json': JSON.stringify({ packageManager: 'yarn@4.5.0', workspaces: ['apps/*'] }),
+            '/declared-yarn-repo/apps/web/package.json': JSON.stringify({ name: 'web' }),
+        });
+        const topology = await WorkspaceTopologyEngine.resolveTopology(path.join(root, 'apps/web'), fs);
+        expect(topology.packageManager).toBe('yarn');
+        expect(topology.packages.get('web')?.rootDir).toBe(path.join(root, 'apps/web'));
+    });
+
     it('reuses cached topology when workspace root mtime has not changed', async () => {
         const root = '/cache-repo';
         const fs = new MemoryFileSystemAdapter({

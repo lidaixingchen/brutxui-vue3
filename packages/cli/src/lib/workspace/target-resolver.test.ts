@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { WorkspaceTopology, BrutalistConfig } from '../types.js';
+import type { WorkspaceTopology } from '../types.js';
 import { TargetResolver } from './target-resolver.js';
 
 describe('TargetResolver', () => {
@@ -58,73 +58,91 @@ describe('TargetResolver', () => {
         },
     };
 
-    const rootConfig: BrutalistConfig = {
-        style: 'default',
-        tailwind: { config: 'tailwind.config.js', css: 'src/styles.css' },
-        aliases: { components: '@/components', utils: '@/lib/utils', composables: '@/composables' },
-        workspace: {
-            mode: 'shared-package',
-            targetPackage: '@myrepo/ui',
-            installDependenciesTo: 'targetPackage',
-        },
-    };
-
-    it('resolves to standalone directory in non-monorepo', () => {
+    it('resolves to the caller directory in a standalone project', () => {
+        const cwd = path.resolve('/my-app');
         const standaloneTopology: WorkspaceTopology = {
             isMonorepo: false,
-            workspaceRoot: path.resolve('/my-app'),
-            packageManager: 'npm',
+            workspaceRoot: cwd,
+            packageManager: 'pnpm',
             packages: new Map(),
         };
 
-        const plan = TargetResolver.resolvePlan('/my-app', undefined, standaloneTopology);
-        expect(plan.targetPackageName).toBe('standalone');
-        expect(plan.targetDir).toBe(path.join(path.resolve('/my-app'), 'src/components/ui'));
+        const target = TargetResolver.resolveTarget(cwd, undefined, standaloneTopology);
+        expect(target).toEqual({ packageRoot: cwd });
+        expect(TargetResolver.resolveDependencyTargets(target, cwd, standaloneTopology, 'both')).toEqual([target]);
     });
 
-    it('prioritizes P1 explicit --filter option over root config and topology', () => {
-        const plan = TargetResolver.resolvePlan('/repo', 'apps/web', mockTopology, rootConfig);
-        expect(plan.targetPackageName).toBe('web-app');
-        expect(plan.targetPackageRoot).toBe(path.resolve('/repo/apps/web'));
-        expect(plan.targetDir).toBe(path.join(path.resolve('/repo/apps/web'), 'src/components/ui'));
-        expect(plan.depInstallTarget.packageName).toBe('web-app');
+    it('uses --filter before workspace.targetPackage and topology', () => {
+        const target = TargetResolver.resolveTarget(rootDir, 'apps/web', mockTopology, { targetPackage: '@myrepo/ui' });
+        expect(target).toEqual({ packageRoot: path.resolve('/repo/apps/web'), packageName: 'web-app' });
     });
 
-    it('throws error when --filter package cannot be found', () => {
-        expect(() => {
-            TargetResolver.resolvePlan('/repo', 'non-existent-pkg', mockTopology, rootConfig);
-        }).toThrow(/not found in monorepo/);
-    });
-
-    it('prioritizes P2 explicit workspace.targetPackage from root config', () => {
-        const customConfig: BrutalistConfig = {
-            ...rootConfig,
-            workspace: { targetPackage: 'web-app' },
+    it.each([
+        ['.', 'target'],
+        ['apps/web', 'target'],
+        ['.', '@scope/target'],
+    ])('distinguishes names from explicit directories in %s with selector %s', (caller, selector) => {
+        const workspaceRoot = mockTopology.workspaceRoot;
+        const callerRoot = path.resolve(workspaceRoot, caller);
+        const namedPackage = {
+            ...mockTopology.packages.get('apps/web')!,
+            name: selector,
+            rootDir: path.join(workspaceRoot, 'apps/main'),
+            relativeDir: 'apps/main',
         };
-        const plan = TargetResolver.resolvePlan('/repo', undefined, mockTopology, customConfig);
-        expect(plan.targetPackageName).toBe('web-app');
+        const directoryPackage = {
+            ...namedPackage,
+            name: 'nested-ui',
+            rootDir: path.join(callerRoot, selector),
+            relativeDir: path.posix.join(caller, selector),
+        };
+        const packages = new Map(mockTopology.packages);
+        packages.set(namedPackage.name, namedPackage);
+        packages.set(namedPackage.relativeDir, namedPackage);
+        packages.set(namedPackage.rootDir, namedPackage);
+        packages.set(directoryPackage.name, directoryPackage);
+        packages.set(directoryPackage.relativeDir, directoryPackage);
+        packages.set(directoryPackage.rootDir, directoryPackage);
+        const topology = { ...mockTopology, packages };
+
+        expect(TargetResolver.resolveTarget(callerRoot, selector, topology).packageRoot).toBe(namedPackage.rootDir);
+        expect(TargetResolver.resolveTarget(callerRoot, `./${selector}`, topology).packageRoot).toBe(directoryPackage.rootDir);
+        expect(TargetResolver.resolveTarget(callerRoot, directoryPackage.rootDir, topology).packageRoot).toBe(directoryPackage.rootDir);
     });
 
-    it('falls back to P3 auto-inferred sharedUiPackage when no explicit filter/targetPackage', () => {
-        const topologyWithoutTargetConfig: BrutalistConfig = {
-            style: 'default',
-            tailwind: { config: 'tailwind.config.js', css: 'src/styles.css' },
-            aliases: { components: '@/components', utils: '@/lib/utils', composables: '@/composables' },
-        };
-
-        const plan = TargetResolver.resolvePlan('/repo', undefined, mockTopology, topologyWithoutTargetConfig);
-        expect(plan.targetPackageName).toBe('@myrepo/ui');
-        expect(plan.targetPackageRoot).toBe(path.resolve('/repo/packages/ui'));
+    it('reports an unknown package specified with --filter or workspace.targetPackage', () => {
+        const missing = 'non-existent-pkg';
+        expect(() => TargetResolver.resolveTarget(rootDir, missing, mockTopology)).toThrow(/--filter/);
+        expect(() => TargetResolver.resolveTarget(rootDir, undefined, mockTopology, { targetPackage: missing }))
+            .toThrow(/workspace\.targetPackage/);
     });
 
-    it('falls back to caller cwd if running inside a specific workspace package', () => {
-        const topologyNoSharedUi: WorkspaceTopology = {
-            ...mockTopology,
-            sharedUiPackage: undefined,
-        };
+    it('selects a configured workspace.targetPackage from the root', () => {
+        const target = TargetResolver.resolveTarget(rootDir, undefined, mockTopology, { targetPackage: 'web-app' });
+        expect(target.packageName).toBe('web-app');
+    });
 
-        const plan = TargetResolver.resolvePlan(path.resolve('/repo/apps/web'), undefined, topologyNoSharedUi);
-        expect(plan.targetPackageName).toBe('web-app');
-        expect(plan.targetPackageRoot).toBe(path.resolve('/repo/apps/web'));
+    it('selects the shared UI package from the root with no explicit route', () => {
+        const target = TargetResolver.resolveTarget(rootDir, undefined, mockTopology);
+        expect(target.packageName).toBe('@myrepo/ui');
+    });
+
+    it('selects the caller package when a workspace also has a shared UI package', () => {
+        const cwd = path.resolve('/repo/apps/web');
+        expect(TargetResolver.resolveTarget(cwd, undefined, mockTopology).packageName).toBe('web-app');
+        expect(TargetResolver.resolveTarget(cwd, undefined, mockTopology, undefined, true).packageName).toBe('@myrepo/ui');
+    });
+
+    it('routes dependencies to the caller, target, both packages, or the workspace root', () => {
+        const caller = TargetResolver.resolveTarget(rootDir, 'apps/web', mockTopology);
+        const target = TargetResolver.resolveTarget(rootDir, 'packages/ui', mockTopology);
+        expect(TargetResolver.resolveDependencyTargets(target, caller.packageRoot, mockTopology)).toEqual([target]);
+        expect(TargetResolver.resolveDependencyTargets(target, caller.packageRoot, mockTopology, 'caller')).toEqual([caller]);
+        expect(TargetResolver.resolveDependencyTargets(target, caller.packageRoot, mockTopology, 'both')).toEqual([target, caller]);
+        expect(TargetResolver.resolveDependencyTargets(target, target.packageRoot, mockTopology, 'both')).toEqual([target]);
+        expect(TargetResolver.resolveDependencyTargets(target, rootDir, mockTopology, 'caller'))
+            .toEqual([{ packageRoot: path.resolve(rootDir) }]);
+        expect(() => TargetResolver.resolveDependencyTargets(target, '/repo/tools/nonmember', mockTopology, 'caller'))
+            .toThrow('does not belong to a workspace package');
     });
 });
