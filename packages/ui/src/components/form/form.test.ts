@@ -427,6 +427,117 @@ describe('Form', () => {
         }
     })
 
+    it.each(['object rules', 'typed schema'] as const)('validates nested %s paths when a conditional parent field appears', async (schemaKind) => {
+        const parentPath = 'users'
+        const emailPath = 'users[0].email'
+        const namePath = 'users[0].name'
+        const validSibling = 'users[0].role'
+        const emailError = 'Invalid email'
+        const nameError = 'Name is required'
+        const expanded = ref(false)
+        const showGroup = () => expanded.value
+        const initialValues = { users: [{ email: 'invalid', name: '', role: 'Admin' }] }
+        const objectRules = {
+            [emailPath]: (value: unknown) => String(value).includes('@') || emailError,
+            [namePath]: (value: unknown) => !!value || nameError,
+            [validSibling]: (value: unknown) => !!value,
+            [parentPath]: () => true,
+        }
+        const typedSchema: TypedSchema<typeof initialValues> = {
+            __type: 'VVTypedSchema',
+            async parse({ users: [user] }) {
+                return {
+                    errors: [
+                        ...(!user?.email.includes('@') ? [{ path: emailPath, errors: [emailError] }] : []),
+                        ...(!user?.name ? [{ path: namePath, errors: [nameError] }] : []),
+                    ],
+                }
+            },
+        }
+        let context!: ReturnType<typeof useFormContext>
+        let validateInjected!: ReturnType<typeof useValidateField>
+        const Consumer = defineComponent({
+            setup() {
+                context = useFormContext()
+                validateInjected = useValidateField(emailPath)
+                return () => null
+            },
+        })
+        const wrapper = mount(Form, {
+            props: { initialValues, validationSchema: schemaKind === 'object rules' ? objectRules : typedSchema },
+            slots: {
+                default: () => [
+                    h(Consumer),
+                    h(FormConditional, { when: showGroup }, () =>
+                        h(FormField, { name: parentPath }, () => h(FormItem, null, () => h(FormMessage))),
+                    ),
+                ],
+            },
+        })
+
+        expect(await wrapper.vm.validate()).toBe(false)
+        expect(context.errors.value).toEqual({ [emailPath]: emailError, [namePath]: nameError })
+
+        expanded.value = true
+        await nextTick()
+        expect(await wrapper.vm.validateField('users.0.email')).toBe(false)
+        expect(await context.validateField(emailPath)).toEqual({ valid: false, errors: [emailError] })
+        expect(await validateInjected()).toEqual({ valid: false, errors: [emailError] })
+        expect(await wrapper.vm.validateField(validSibling)).toBe(true)
+        expect(await context.validateField(parentPath)).toEqual({ valid: false, errors: [emailError, nameError] })
+        expect(await wrapper.vm.validate()).toBe(false)
+        expect(context.errors.value).toEqual({ [parentPath]: emailError })
+        expect(wrapper.get('[role="alert"]').text()).toBe(emailError)
+
+        context.setFieldValue(parentPath, [{ email: 'valid@example.com', name: 'Alice', role: 'Admin' }], false)
+        expect(await wrapper.vm.validateField(emailPath)).toBe(true)
+        expect(context.errors.value).toEqual({})
+        expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+        wrapper.unmount()
+    })
+
+    it('returns a pending nested result without restoring a stale parent error', async () => {
+        const parentPath = 'users'
+        const path = 'users[0].email'
+        const pending = deferred<string>()
+        const started = deferred<void>()
+        const invalidEmail = 'invalid'
+        const validEmail = 'valid@example.com'
+        const error = 'Invalid email'
+        let context!: ReturnType<typeof useFormContext>
+        const Consumer = defineComponent({
+            setup() {
+                context = useFormContext()
+                return () => h(FormField, { name: parentPath })
+            },
+        })
+        const wrapper = mount(Form, {
+            props: {
+                initialValues: { users: [{ email: validEmail }] },
+                validationSchema: {
+                    [path](value: unknown) {
+                        if (value !== invalidEmail) return true
+                        started.resolve()
+                        return pending.promise
+                    },
+                },
+            },
+            slots: { default: () => h(Consumer) },
+        })
+        expect(await wrapper.vm.validate()).toBe(true)
+        context.setFieldValue(parentPath, [{ email: invalidEmail }], false)
+        const previous = context.validateField(path)
+        await started.promise
+
+        context.setFieldValue(parentPath, [{ email: validEmail }], false)
+        expect(await wrapper.vm.validateField(path)).toBe(true)
+        pending.resolve(error)
+
+        expect(await previous).toEqual({ valid: false, errors: [error] })
+        expect(context.errors.value).toEqual({})
+        wrapper.unmount()
+    })
+
     it('keeps a direct field error when the field changes immediately after schema removal', async () => {
         const wrapper = mountFormWithField({
             validationSchema: { name: () => 'Schema message' },

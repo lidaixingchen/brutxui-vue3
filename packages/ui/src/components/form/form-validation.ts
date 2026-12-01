@@ -130,7 +130,7 @@ export function useFormValidation(initialValues: Values | undefined, getSchema: 
         if (context.isValidating) context.isValidating.value = false
     }
 
-    async function runSchemaValidation(mode: SchemaValidationMode): Promise<{ result: Result; current: boolean }> {
+    async function runSchemaValidation(mode: SchemaValidationMode) {
         const currentSchema = schema.value
         const currentRevision = revision
         const attempt = ++latestAttempt
@@ -178,7 +178,8 @@ export function useFormValidation(initialValues: Values | undefined, getSchema: 
                     errors,
                     values: evaluated.values,
                     source: 'schema',
-                },
+                } satisfies Result,
+                pathResults: evaluated.results,
                 current,
             }
         } finally {
@@ -294,8 +295,9 @@ export function useFormValidation(initialValues: Values | undefined, getSchema: 
         const field = registeredFields().find(candidate => candidate.path === normalized)
         const mode = options?.mode ?? 'validated-only'
         if (field && mode !== 'silent') field.meta.validated = true
-        const { result } = await runSchemaValidation(mode)
-        return result.results[normalized] ?? validField()
+        const { result, pathResults } = await runSchemaValidation(mode)
+        const fieldResult = field ? result.results[normalized] : pathResults.get(normalized)
+        return fieldResult ?? validField()
     }
 
     form.validateField = validateField
