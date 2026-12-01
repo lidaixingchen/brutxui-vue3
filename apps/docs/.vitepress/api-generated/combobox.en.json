@@ -638,7 +638,7 @@
           },
           "origin": "declared",
           "nullable": false,
-          "readonly": false
+          "readonly": true
         },
         {
           "id": "api-component_3Acombobox_2FCombobox-exposes-focus",
@@ -664,7 +664,7 @@
           "name": "open",
           "kind": "exposes",
           "type": {
-            "text": "WritableComputedRef<boolean, boolean>",
+            "text": "boolean",
             "literals": [
               "false",
               "true"

@@ -229,7 +229,7 @@ const {
 
 ## Programmatic Control
 
-`ColorPicker` exposes an `open` reactive ref via `defineExpose`, allowing the parent component to programmatically open or close the color panel. `open` is a `Ref<boolean>` that is two-way bound to the internal Popover, and can be read or written directly.
+`ColorPicker` exposes a writable boolean property named `open`. Read it to check the panel state or assign a new value to open or close the panel.
 
 ```vue
 <script setup>
@@ -238,13 +238,17 @@ import { ColorPicker } from 'brutx-ui-vue'
 
 const pickerRef = ref()
 const color = ref(null)
+
+function setPickerOpen(open) {
+    if (pickerRef.value) pickerRef.value.open = open
+}
 </script>
 
 <template>
     <ColorPicker ref="pickerRef" v-model="color" />
 
-    <button @click="pickerRef?.open = true">Open Panel</button>
-    <button @click="pickerRef?.open = false">Close Panel</button>
+    <button @click="setPickerOpen(true)">Open Panel</button>
+    <button @click="setPickerOpen(false)">Close Panel</button>
 </template>
 ```
 

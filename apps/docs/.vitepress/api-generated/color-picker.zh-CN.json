@@ -781,14 +781,14 @@
           "name": "open",
           "kind": "exposes",
           "type": {
-            "text": "Ref<boolean, boolean>",
+            "text": "boolean",
             "literals": [
               "false",
               "true"
             ],
             "references": []
           },
-          "description": "面板开关状态的 `Ref`；通过组件实例读取或写入可程序化打开、关闭面板。",
+          "description": "公开实例上的面板开关状态。设为 true 打开面板，设为 false 关闭面板。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/color-picker/ColorPicker.vue"

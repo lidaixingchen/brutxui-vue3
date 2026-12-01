@@ -218,61 +218,80 @@ function ignoredProp(root: string, property: PropertyMeta): boolean {
     return !hasLocalDeclaration || IGNORED_PROP_NAMES.has(property.name)
 }
 
-function extractExposedFromProgram(
+function publicInstanceType(checker: ts.TypeChecker, sourceFile: ts.SourceFile, exportName: string): ts.Type | undefined {
+    const module = checker.getSymbolAtLocation(sourceFile)
+    const component = module && checker.getExportsOfModule(module).find(symbol => symbol.getName() === exportName)
+    if (!component) return undefined
+    const type = checker.getTypeOfSymbolAtLocation(component, sourceFile)
+    const constructor = type.getConstructSignatures()[0]
+    if (constructor) return constructor.getReturnType()
+
+    // 泛型 SFC 的公开实例由组件签名的 expose 回调参数声明。
+    const [, , expose] = type.getCallSignatures()[0]?.getParameters() ?? []
+    if (!expose) return undefined
+    const callback = checker.getNonNullableType(checker.getTypeOfSymbolAtLocation(expose, sourceFile))
+    const instance = callback.getCallSignatures()[0]?.getParameters()[0]
+    return instance && checker.getTypeOfSymbolAtLocation(instance, sourceFile)
+}
+
+export function extractExplicitExposes(
     componentId: string,
     componentSource: string,
     root: string,
     sourceFile: ts.SourceFile,
     checker: ts.TypeChecker,
-): ApiMember[] {
-    const members: ApiMember[] = []
+    metadata: ReadonlyMap<string, PropertyMeta>,
+): Map<string, ApiMember> {
+    const members = new Map<string, ApiMember>()
     const visit = (node: ts.Node): void => {
         if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'defineExpose') {
-            const argument = node.arguments[0]
-            if (!argument) throw new Error(`API_EXPOSE_EXTRACTION_FAILED ${componentSource}: defineExpose 缺少对象参数`)
-            const exposedType = checker.getTypeAtLocation(argument)
-            const properties = checker.getPropertiesOfType(exposedType)
-            if (properties.length === 0) {
-                const declaration = checker.getSymbolAtLocation(argument)?.valueDeclaration
-                const initializer = declaration && ts.isVariableDeclaration(declaration) ? declaration.initializer : undefined
-                if (ts.isObjectLiteralExpression(initializer) && initializer.properties.length === 0) return
-                if (ts.isObjectLiteralExpression(argument) && argument.properties.length === 0) return
+            const bindings = node.typeArguments?.[0] ?? node.arguments[0]
+            if (!bindings) return
+            const bindingsType = checker.getTypeAtLocation(bindings)
+            if (bindingsType.flags & ts.TypeFlags.Any) {
                 throw new Error(`API_EXPOSE_EXTRACTION_FAILED ${componentSource}: 无法解析 defineExpose 成员`)
             }
+            const properties = checker.getPropertiesOfType(bindingsType)
+            if (properties.length === 0) return
+            const instance = publicInstanceType(checker, sourceFile, 'default')
 
-            const addProperty = (symbol: ts.Symbol, name: string, type: ts.Type, rawType: string): void => {
-                const description = ts.displayPartsToString(symbol.getDocumentationComment(checker))
-                members.push(createMember(
+            const addProperty = (symbol: ts.Symbol, name: string, type: ts.Type, bindingType: ts.Type): void => {
+                const meta = metadata.get(name)
+                members.set(name, createMember(
                     componentId,
                     componentSource,
                     root,
                     checker,
                     'exposes',
                     name,
-                    rawType,
+                    meta?.getTypeObject() === type ? meta.type : typeToDisplayText(type, checker),
                     type,
-                    description,
-                    { file: componentSource },
-                    { nullable: typeIncludesNull(type, checker), readonly: isReadonlyApiType(type, symbol, checker) },
+                    meta?.description ?? ts.displayPartsToString(symbol.getDocumentationComment(checker)),
+                    meta ? sourceFromDeclarations(root, componentSource, meta.getDeclarations()) : { file: componentSource },
+                    { nullable: typeIncludesNull(type, checker), readonly: isReadonlyApiType(bindingType, symbol, checker) },
                     sourceFile,
                 ))
             }
 
             for (const property of properties) {
-                const propertyType = checker.getTypeOfSymbolAtLocation(property, argument)
                 const name = property.getName()
-                addProperty(property, name, propertyType, typeToDisplayText(propertyType, checker))
+                if (name.startsWith('__@')) continue
+                const publicProperty = instance && checker.getPropertyOfType(instance, name)
+                if (!publicProperty) throw new Error(`API_EXPOSE_EXTRACTION_FAILED ${componentSource}: 公开实例缺少 ${name}`)
+                const propertyType = checker.getTypeOfSymbolAtLocation(publicProperty, sourceFile)
+                const bindingType = checker.getTypeOfSymbolAtLocation(property, bindings)
+                addProperty(property, name, propertyType, bindingType)
 
                 if (propertyType.getCallSignatures().length > 0 || propertyType.getConstructSignatures().length > 0) continue
-                if (isVueRefType(propertyType, checker)) continue
+                if (isVueRefType(bindingType, checker)) continue
                 if (propertyType.flags & (ts.TypeFlags.StringLike | ts.TypeFlags.NumberLike | ts.TypeFlags.BooleanLike | ts.TypeFlags.Null | ts.TypeFlags.Undefined)) continue
                 const children = checker.getPropertiesOfType(propertyType)
                 if (children.length === 0) continue
                 for (const child of children) {
                     if (child.getName().startsWith('__@')) continue
-                    const childType = checker.getTypeOfSymbolAtLocation(child, argument)
+                    const childType = checker.getTypeOfSymbolAtLocation(child, bindings)
                     const childName = `${name}.${child.getName()}`
-                    addProperty(child, childName, childType, typeToDisplayText(childType, checker))
+                    addProperty(child, childName, childType, childType)
                 }
             }
         }
@@ -362,10 +381,19 @@ export function createApiExtractor(root: string): { extract(member: CatalogMembe
                 ))
             }
 
-            const exposeByName = new Map<string, ApiMember>()
-            for (const exposure of meta.exposed) {
+            const metadata = new Map(meta.exposed.map(exposure => [exposure.name, exposure]))
+            const explicit = member.sourceName === 'default'
+                ? extractExplicitExposes(member.id, member.source, absoluteRoot, sourceFile, checker, metadata)
+                : new Map<string, ApiMember>()
+            for (const exposure of metadata.values()) {
+                const declared = explicit.get(exposure.name)
+                if (declared) {
+                    members.push(declared)
+                    explicit.delete(exposure.name)
+                    continue
+                }
                 const type = exposure.getTypeObject()
-                const item = createMember(
+                members.push(createMember(
                     member.id,
                     member.source,
                     absoluteRoot,
@@ -378,13 +406,9 @@ export function createApiExtractor(root: string): { extract(member: CatalogMembe
                     sourceFromDeclarations(absoluteRoot, member.source, exposure.getDeclarations()),
                     { nullable: typeIncludesNull(type, checker), readonly: type ? isReadonlyApiType(type, type.getSymbol(), checker) : undefined },
                     sourceFile,
-                )
-                exposeByName.set(item.name, item)
+                ))
             }
-            for (const exposure of extractExposedFromProgram(member.id, member.source, absoluteRoot, sourceFile, checker)) {
-                if (!exposeByName.has(exposure.name)) exposeByName.set(exposure.name, exposure)
-            }
-            members.push(...exposeByName.values())
+            members.push(...explicit.values())
 
             return {
                 id: member.id,

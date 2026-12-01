@@ -617,7 +617,7 @@
           },
           "origin": "declared",
           "nullable": false,
-          "readonly": false
+          "readonly": true
         },
         {
           "id": "api-component_3Ahardcore_2Dinput_2FHardcoreInput-exposes-errorMessage",
@@ -636,7 +636,7 @@
           },
           "origin": "declared",
           "nullable": false,
-          "readonly": false
+          "readonly": true
         }
       ]
     }

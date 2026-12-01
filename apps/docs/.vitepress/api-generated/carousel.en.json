@@ -474,7 +474,7 @@
           },
           "origin": "declared",
           "nullable": false,
-          "readonly": false
+          "readonly": true
         },
         {
           "id": "api-component_3Acarousel_2FCarousel-exposes-canScrollPrev",
@@ -496,7 +496,7 @@
           },
           "origin": "declared",
           "nullable": false,
-          "readonly": false
+          "readonly": true
         },
         {
           "id": "api-component_3Acarousel_2FCarousel-exposes-canScrollNext",
@@ -518,7 +518,7 @@
           },
           "origin": "declared",
           "nullable": false,
-          "readonly": false
+          "readonly": true
         },
         {
           "id": "api-component_3Acarousel_2FCarousel-exposes-startAutoplay",

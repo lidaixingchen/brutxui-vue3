@@ -341,6 +341,12 @@ export function isVueRefType(type: ts.Type, checker: ts.TypeChecker): boolean {
 export function isReadonlyApiType(type: ts.Type, symbol: ts.Symbol | undefined, checker: ts.TypeChecker): boolean {
     if (symbol?.declarations?.some(declaration => ts.canHaveModifiers(declaration)
         && ts.getModifiers(declaration)?.some(modifier => modifier.kind === ts.SyntaxKind.ReadonlyKeyword))) return true
+    if (symbol && (symbol.flags & ts.SymbolFlags.GetAccessor) && !(symbol.flags & ts.SymbolFlags.SetAccessor)) return true
+
+    if (type.isUnion()) {
+        const members = type.types.filter(member => !(member.flags & (ts.TypeFlags.Null | ts.TypeFlags.Undefined)))
+        return members.length > 0 && members.every(member => isReadonlyApiType(member, undefined, checker))
+    }
 
     const name = type.aliasSymbol?.getName() ?? type.getSymbol()?.getName()
     return name === 'Readonly'

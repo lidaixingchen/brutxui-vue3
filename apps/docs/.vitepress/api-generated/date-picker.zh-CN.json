@@ -684,7 +684,7 @@
           "name": "open",
           "kind": "exposes",
           "type": {
-            "text": "Ref<boolean, boolean>",
+            "text": "boolean",
             "literals": [
               "false",
               "true"
@@ -2824,7 +2824,7 @@
           "name": "open",
           "kind": "exposes",
           "type": {
-            "text": "Ref<boolean, boolean>",
+            "text": "boolean",
             "literals": [
               "false",
               "true"
@@ -3789,7 +3789,7 @@
           "name": "open",
           "kind": "exposes",
           "type": {
-            "text": "Ref<boolean, boolean>",
+            "text": "boolean",
             "literals": [
               "false",
               "true"
@@ -4954,7 +4954,7 @@
           "name": "open",
           "kind": "exposes",
           "type": {
-            "text": "Ref<boolean, boolean>",
+            "text": "boolean",
             "literals": [
               "false",
               "true"
@@ -5886,7 +5886,7 @@
           "name": "open",
           "kind": "exposes",
           "type": {
-            "text": "Ref<boolean, boolean>",
+            "text": "boolean",
             "literals": [
               "false",
               "true"

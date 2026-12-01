@@ -34,7 +34,7 @@ const content = {
                 change: { zh: '用户确认或清除颜色时发出最终值；与拖动过程中的 `update:modelValue` 区分。', en: 'Emits the final value when the user confirms or clears a color, separate from intermediate `update:modelValue` changes.' },
             },
             exposes: {
-                open: { zh: '面板开关状态的 `Ref`；通过组件实例读取或写入可程序化打开、关闭面板。', en: 'A `Ref` for the panel open state. Read or write it through the component instance to open or close the panel programmatically.' },
+                open: { zh: '公开实例上的面板开关状态。设为 true 打开面板，设为 false 关闭面板。', en: 'The panel state on the public instance. Set it to true to open the panel or false to close it.' },
             },
         },
         ColorPickerHistory: {

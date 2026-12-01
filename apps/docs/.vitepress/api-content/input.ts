@@ -43,7 +43,7 @@ const content = {
                 focus: { zh: '将焦点移到原生输入控件。', en: 'Moves focus to the native input.' },
                 blur: { zh: '从原生输入控件移除焦点。', en: 'Removes focus from the native input.' },
                 select: { zh: '选中原生输入控件中的文本。', en: 'Selects the text in the native input.' },
-                ref: { zh: '暴露内部输入元素引用；Vue 在公开组件实例上解包顶层 Ref，因此读取实例的 ref 可取得原生 HTMLInputElement。', en: 'Exposes the internal input reference. Vue unwraps top-level refs on the public component instance, so reading its ref property returns the native HTMLInputElement.' },
+                ref: { zh: '公开实例上的原生输入元素。元素尚未挂载或已卸载时为 null。', en: 'The native input element on the public instance. It is null before mounting and after unmounting.' },
             },
         },
     },

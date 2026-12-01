@@ -505,7 +505,7 @@
           "name": "virtualizer",
           "kind": "exposes",
           "type": {
-            "text": "ShallowRef<VirtualizerInstance | null, VirtualizerInstance | null>",
+            "text": "VirtualizerInstance | null",
             "literals": [
               "null"
             ],
@@ -523,7 +523,7 @@
             "file": "packages/ui/src/components/virtual-scroll/VirtualScroll.vue"
           },
           "origin": "declared",
-          "nullable": false,
+          "nullable": true,
           "readonly": false
         }
       ]

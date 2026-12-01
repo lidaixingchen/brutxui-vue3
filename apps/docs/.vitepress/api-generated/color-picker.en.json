@@ -781,14 +781,14 @@
           "name": "open",
           "kind": "exposes",
           "type": {
-            "text": "Ref<boolean, boolean>",
+            "text": "boolean",
             "literals": [
               "false",
               "true"
             ],
             "references": []
           },
-          "description": "A `Ref` for the panel open state. Read or write it through the component instance to open or close the panel programmatically.",
+          "description": "The panel state on the public instance. Set it to true to open the panel or false to close it.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/color-picker/ColorPicker.vue"

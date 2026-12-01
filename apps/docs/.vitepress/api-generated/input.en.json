@@ -1004,19 +1004,19 @@
           "name": "ref",
           "kind": "exposes",
           "type": {
-            "text": "Ref<HTMLInputElement | null, HTMLInputElement | null>",
+            "text": "HTMLInputElement | null",
             "literals": [
               "null"
             ],
             "references": []
           },
-          "description": "Exposes the internal input reference. Vue unwraps top-level refs on the public component instance, so reading its ref property returns the native HTMLInputElement.",
+          "description": "The native input element on the public instance. It is null before mounting and after unmounting.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/input/Input.vue"
           },
           "origin": "declared",
-          "nullable": false,
+          "nullable": true,
           "readonly": false
         }
       ]

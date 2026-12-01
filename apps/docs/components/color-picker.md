@@ -228,7 +228,7 @@ const {
 
 ## 程序化控制
 
-`ColorPicker` 通过 `defineExpose` 暴露 `open` 响应式引用，允许父组件程序化打开或关闭颜色面板。`open` 是与内部 Popover 双向绑定的 `Ref<boolean>`，可直接读写。
+`ColorPicker` 实例的 `open` 属性是可读写的布尔值。读取它可以查询面板状态，赋值可以打开或关闭面板。
 
 ```vue
 <script setup>
@@ -237,13 +237,17 @@ import { ColorPicker } from 'brutx-ui-vue'
 
 const pickerRef = ref()
 const color = ref(null)
+
+function setPickerOpen(open) {
+    if (pickerRef.value) pickerRef.value.open = open
+}
 </script>
 
 <template>
     <ColorPicker ref="pickerRef" v-model="color" />
 
-    <button @click="pickerRef?.open = true">打开面板</button>
-    <button @click="pickerRef?.open = false">关闭面板</button>
+    <button @click="setPickerOpen(true)">打开面板</button>
+    <button @click="setPickerOpen(false)">关闭面板</button>
 </template>
 ```
 

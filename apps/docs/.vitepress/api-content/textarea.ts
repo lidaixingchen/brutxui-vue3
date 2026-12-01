@@ -31,7 +31,7 @@ const content = {
                 'update:modelValue': { zh: '用户输入时发出新的字符串值；输入法组合期间不发出中间值，组合结束时提交最终值。', en: 'Emits the new string value on user input. Intermediate IME composition values are suppressed, and the final value is committed when composition ends.' },
             },
             exposes: {
-                ref: { zh: '内部原生文本域引用；Vue 会在公开组件实例上解包顶层 Ref，可通过实例的 ref 读取 HTMLTextAreaElement。', en: 'The internal native textarea reference. Vue unwraps top-level refs on public component instances, so the instance ref property provides the HTMLTextAreaElement.' },
+                ref: { zh: '公开实例上的原生文本域元素。元素尚未挂载或已卸载时为 null。', en: 'The native textarea element on the public instance. It is null before mounting and after unmounting.' },
                 focus: { zh: '将焦点移到原生文本域。', en: 'Moves focus to the native textarea.' },
                 blur: { zh: '从原生文本域移除焦点。', en: 'Removes focus from the native textarea.' },
                 select: { zh: '选中原生文本域中的文本。', en: 'Selects the text in the native textarea.' },

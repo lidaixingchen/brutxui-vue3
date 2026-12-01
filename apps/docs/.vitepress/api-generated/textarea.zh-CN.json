@@ -697,19 +697,19 @@
           "name": "ref",
           "kind": "exposes",
           "type": {
-            "text": "Ref<HTMLTextAreaElement | null, HTMLTextAreaElement | null>",
+            "text": "HTMLTextAreaElement | null",
             "literals": [
               "null"
             ],
             "references": []
           },
-          "description": "内部原生文本域引用；Vue 会在公开组件实例上解包顶层 Ref，可通过实例的 ref 读取 HTMLTextAreaElement。",
+          "description": "公开实例上的原生文本域元素。元素尚未挂载或已卸载时为 null。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/textarea/Textarea.vue"
           },
           "origin": "declared",
-          "nullable": false,
+          "nullable": true,
           "readonly": false
         }
       ]

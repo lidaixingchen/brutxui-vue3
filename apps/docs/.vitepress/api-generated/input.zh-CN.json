@@ -1004,19 +1004,19 @@
           "name": "ref",
           "kind": "exposes",
           "type": {
-            "text": "Ref<HTMLInputElement | null, HTMLInputElement | null>",
+            "text": "HTMLInputElement | null",
             "literals": [
               "null"
             ],
             "references": []
           },
-          "description": "暴露内部输入元素引用；Vue 在公开组件实例上解包顶层 Ref，因此读取实例的 ref 可取得原生 HTMLInputElement。",
+          "description": "公开实例上的原生输入元素。元素尚未挂载或已卸载时为 null。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/input/Input.vue"
           },
           "origin": "declared",
-          "nullable": false,
+          "nullable": true,
           "readonly": false
         }
       ]

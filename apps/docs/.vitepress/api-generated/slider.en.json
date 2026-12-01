@@ -546,7 +546,7 @@
           },
           "origin": "declared",
           "nullable": false,
-          "readonly": false
+          "readonly": true
         },
         {
           "id": "api-component_3Aslider_2FSlider-exposes-setValue",

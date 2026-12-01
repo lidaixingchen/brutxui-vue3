@@ -291,7 +291,7 @@
           },
           "origin": "declared",
           "nullable": false,
-          "readonly": false
+          "readonly": true
         },
         {
           "id": "api-component_3Astepper_2FStepper-exposes-totalSteps",
@@ -310,7 +310,7 @@
           },
           "origin": "declared",
           "nullable": false,
-          "readonly": false
+          "readonly": true
         },
         {
           "id": "api-component_3Astepper_2FStepper-exposes-goToStep",
@@ -389,7 +389,7 @@
           },
           "origin": "declared",
           "nullable": false,
-          "readonly": false
+          "readonly": true
         },
         {
           "id": "api-component_3Astepper_2FStepper-exposes-isLastStep",
@@ -411,7 +411,7 @@
           },
           "origin": "declared",
           "nullable": false,
-          "readonly": false
+          "readonly": true
         }
       ]
     }

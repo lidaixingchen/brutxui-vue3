@@ -697,19 +697,19 @@
           "name": "ref",
           "kind": "exposes",
           "type": {
-            "text": "Ref<HTMLTextAreaElement | null, HTMLTextAreaElement | null>",
+            "text": "HTMLTextAreaElement | null",
             "literals": [
               "null"
             ],
             "references": []
           },
-          "description": "The internal native textarea reference. Vue unwraps top-level refs on public component instances, so the instance ref property provides the HTMLTextAreaElement.",
+          "description": "The native textarea element on the public instance. It is null before mounting and after unmounting.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/textarea/Textarea.vue"
           },
           "origin": "declared",
-          "nullable": false,
+          "nullable": true,
           "readonly": false
         }
       ]

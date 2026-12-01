@@ -807,7 +807,7 @@
           },
           "origin": "declared",
           "nullable": false,
-          "readonly": false
+          "readonly": true
         },
         {
           "id": "api-component_3Atree_2Dselect_2FTreeSelect-exposes-expandedIds",
@@ -852,7 +852,7 @@
           "name": "open",
           "kind": "exposes",
           "type": {
-            "text": "WritableComputedRef<boolean, boolean>",
+            "text": "boolean",
             "literals": [
               "false",
               "true"

@@ -1,9 +1,10 @@
 import path from 'node:path'
 import ts from 'typescript'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { createChecker } from 'vue-component-meta'
 import { apiAnchorPart, apiMemberId, type ApiComponent, type ApiKind, type ApiMember } from '../../../../apps/docs/.vitepress/api-types.js'
 import type { CatalogMember } from './catalog.js'
-import { collectDefaultExpressions, createApiExtractor } from './extract.js'
+import { collectDefaultExpressions, createApiExtractor, extractExplicitExposes } from './extract.js'
 import { createApiType, isVueRefType } from './type-shape.js'
 import { evaluateFactoryExpression, evaluateStaticExpression, isFactoryExpression } from './default-static-evaluator.js'
 
@@ -86,7 +87,65 @@ describe('Vue 组件 API 结构提取', () => {
         expect(update.type.text).toBe('[value: string]')
         expect(update.source.file).toBe(input.source.file)
         expect(input.members.some(item => item.name.includes('__@'))).toBe(false)
-        expect(input.members.some(item => item.kind === 'exposes' && item.name === 'ref.value')).toBe(false)
+        expect(member(input, 'exposes', 'ref')).toMatchObject({
+            type: { text: 'HTMLInputElement | null' },
+            nullable: true,
+            readonly: false,
+        })
+        expect(input.members.some(item => item.kind === 'exposes' && item.name.startsWith('ref.'))).toBe(false)
+    })
+
+    it('按公开实例类型提取与 prop 同名的开关及泛型组件的顶层 Ref', () => {
+        const picker = extract('ColorPicker', 'packages/ui/src/components/color-picker/ColorPicker.vue')
+        const combobox = extract('Combobox', 'packages/ui/src/components/combobox/Combobox.vue')
+        const virtualScroll = extract('VirtualScroll', 'packages/ui/src/components/virtual-scroll/VirtualScroll.vue')
+
+        for (const component of [picker, combobox]) {
+            expect(member(component, 'exposes', 'open')).toMatchObject({
+                type: { text: 'boolean' },
+                nullable: false,
+                readonly: false,
+            })
+        }
+        expect(member(combobox, 'exposes', 'selectedValue')).toMatchObject({
+            type: { text: 'string | string[] | undefined' },
+            readonly: true,
+        })
+        expect(member(virtualScroll, 'exposes', 'virtualizer')).toMatchObject({
+            type: { text: 'VirtualizerInstance | null' },
+            nullable: true,
+        })
+        expect(virtualScroll.members.some(item => item.kind === 'exposes' && item.name.startsWith('virtualizer.'))).toBe(false)
+    })
+
+    it('以显式 defineExpose 类型为准并保留嵌套 Ref', () => {
+        const source = 'packages/ui/scripts/api-docs/public-expose.fixture.vue'
+        const absolutePath = path.join(ROOT, source)
+        const componentChecker = createChecker(path.join(ROOT, 'packages/ui/tsconfig.json'))
+        componentChecker.updateFile(absolutePath, `
+<script setup lang="ts">
+import { ref, type Ref } from 'vue'
+interface Exposed {
+    readonly count: Ref<number | null>
+    namespace: { active: Ref<boolean> }
+}
+const bindings = { count: ref<number | null>(null), namespace: { active: ref(true) }, internal: 'internal' }
+defineExpose<Exposed>(bindings)
+</script>
+`)
+        try {
+            const meta = componentChecker.getComponentMeta(absolutePath)
+            const program = componentChecker.getProgram()!
+            const sourceFile = program.getSourceFile(absolutePath)!
+            const metadata = new Map(meta.exposed.map(exposure => [exposure.name, exposure]))
+            const exposed = extractExplicitExposes('fixture', source, ROOT, sourceFile, program.getTypeChecker(), metadata)
+
+            expect([...exposed.keys()]).toEqual(['count', 'namespace', 'namespace.active'])
+            expect(exposed.get('count')).toMatchObject({ type: { text: 'number | null' }, nullable: true, readonly: true })
+            expect(exposed.get('namespace.active')).toMatchObject({ type: { text: 'Ref<boolean, boolean>' }, readonly: false })
+        } finally {
+            componentChecker.clearCache()
+        }
     })
 
     it('NonNullable 类型显示保留外层 nullable 的 null 与 undefined', () => {
@@ -155,6 +214,8 @@ describe('Vue 组件 API 结构提取', () => {
 
         expect(validationState.type.text).toBe('ValidationState')
         expect(errorMessage.type.text).toBe('string')
+        expect(validationState.readonly).toBe(true)
+        expect(errorMessage.readonly).toBe(true)
         expect(input.members.some(item => item.kind === 'exposes' && item.name.endsWith('.value'))).toBe(false)
     })
 
@@ -342,9 +403,9 @@ defineModel({ default: 4 })
         for (const name of ['sort.toggleSort', 'sort.sortState', 'filter.setGlobalFilter', 'selection.clearSelection', 'pagination.setPageSize', 'expand.isRowExpanded']) {
             expect(table.members.some(item => item.kind === 'exposes' && item.name === name), name).toBe(true)
         }
-        for (const name of ['sort.sortState', 'filter.filterState', 'selection.selectedRows', 'pagination.pageIndex', 'pagination.pageCount']) {
+        for (const name of ['sort.sortState', 'filter.filterState', 'selection.selectedRows', 'pagination.pageIndex', 'pagination.pageCount', 'expand.expandedRowKeys']) {
             expect(member(table, 'exposes', name).readonly, name).toBe(true)
         }
-        expect(member(table, 'exposes', 'expand.expandedRowKeys').readonly).toBe(false)
+        expect(member(table, 'exposes', 'sort.sortState').type.text).toMatch(/^Readonly<Ref</u)
     })
 })

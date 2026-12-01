@@ -84,6 +84,22 @@ describe('生成的组件 API 分组数据', () => {
         expect(alert.members.some(member => member.kind === 'slots' && member.name === 'actions')).toBe(true)
     })
 
+    it.each(['zh-CN', 'en'] as const)('以公开实例类型生成 %s 暴露成员的完整类型', (locale) => {
+        const exposure = (slug: string, componentName: string, name: string) => {
+            const component = readGroup(slug, locale).components.find(item => item.name === componentName)
+            if (!component) throw new Error(`Missing ${componentName} in generated ${slug}.${locale}`)
+            return findMember(componentName, component.members, 'exposes', name)
+        }
+
+        expect(exposure('input', 'Input', 'ref')).toMatchObject({ type: { text: 'HTMLInputElement | null' }, nullable: true })
+        expect(exposure('color-picker', 'ColorPicker', 'open')).toMatchObject({ type: { text: 'boolean' }, readonly: false })
+        expect(exposure('combobox', 'Combobox', 'open').type.text).toBe('boolean')
+        expect(exposure('data-table', 'DataTable', 'sort.sortState')).toMatchObject({
+            type: { text: expect.stringMatching(/^Readonly<Ref</u) },
+            readonly: true,
+        })
+    })
+
     it('Dialog 分组以公开主组件 DialogContent 开始', () => {
         const catalog = readGeneratedJson<ApiCatalog>('catalog.json')
         const dialogCatalog = catalog.groups.find(group => group.slug === 'dialog')
