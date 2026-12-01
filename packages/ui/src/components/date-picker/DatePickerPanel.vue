@@ -25,6 +25,7 @@ import { datePickerPanelVariants, datePickerShortcutListVariants, datePickerShor
 import { type DatePickerShortcut } from './types'
 import { isDateWithinBounds, resolveShortcutValue } from './date-picker-utils'
 import DatePickerPanelFooter from './DatePickerPanelFooter.vue'
+import { useCalendarDayEvents } from './calendar-day-events'
 import './panel-styles.css'
 
 interface DatePickerPanelProps {
@@ -52,6 +53,8 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useLocale()
+const { dayListeners, fromDayEvent } = useCalendarDayEvents()
+const onCalendarUpdate = fromDayEvent(handleUpdate)
 
 const resolvedAriaLabel = computed(() => props.ariaLabel ?? t('datePicker.placeholder'))
 const resolvedClearLabel = computed(() => t('datePicker.clear'))
@@ -163,7 +166,7 @@ function getShortcutClasses(shortcut: DatePickerShortcut): string {
                     trim-weeks
                     :first-day-of-week="V_CALENDAR_FIRST_DAY_OF_WEEK"
                     :popover="false"
-                    @update:model-value="handleUpdate"
+                    @update:model-value="onCalendarUpdate"
                 >
                     <template #header-prev-button>
                         <ChevronLeft class="w-4 h-4" />
@@ -180,7 +183,7 @@ function getShortcutClasses(shortcut: DatePickerShortcut): string {
                         <div
                             v-bind="dayProps"
                             :class="getDayClasses(day, dayProps.class)"
-                            v-on="dayEvents"
+                            v-on="dayListeners(dayEvents)"
                         >
                             {{ day.label }}
                         </div>

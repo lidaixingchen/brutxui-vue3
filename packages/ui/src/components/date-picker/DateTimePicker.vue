@@ -17,6 +17,7 @@ import {
     datePickerMultilineTriggerVariants,
     datePickerTriggerVariants,
 } from './date-picker-variants'
+import { useDatePickerPanelEvents } from './date-picker-utils'
 import DateTimePickerPanel from './DateTimePickerPanel.vue'
 import { type DateTimePickerEmits, type DateTimePickerProps } from './types'
 
@@ -100,6 +101,8 @@ const {
     emitUpdateOpen: (val) => emit('update:open', val),
     emit,
 })
+
+const { onPanelClear, onPanelUpdate } = useDatePickerPanelEvents(handlePanelUpdate, handlePanelClear)
 
 const triggerClasses = computed(() =>
     cn(
@@ -205,9 +208,9 @@ defineExpose({ open })
                 :show-seconds="showSeconds"
                 :time-step="timeStep"
                 :aria-label="resolvedPanelAriaLabel"
-                @update:model-value="handlePanelUpdate"
+                @update:model-value="onPanelUpdate"
                 @confirm="handlePanelConfirm"
-                @clear="handlePanelClear"
+                @clear="onPanelClear"
             />
         </PopoverContent>
     </PopoverRoot>

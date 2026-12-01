@@ -13,6 +13,7 @@ import { useDatePicker } from '@/composables/useDatePicker'
 import PopoverContent from '../popover/PopoverContent.vue'
 import { datePickerControlTriggerVariants, datePickerControlVariants, datePickerTriggerVariants } from './date-picker-variants'
 import MonthPickerPanel from './MonthPickerPanel.vue'
+import { useDatePickerPanelEvents } from './date-picker-utils'
 import { type MonthPickerEmits, type MonthPickerProps } from './types'
 
 type TriggerVariantProps = VariantProps<typeof datePickerTriggerVariants>
@@ -76,6 +77,7 @@ const {
     emitUpdateOpen: (val) => emit('update:open', val),
     emit,
 })
+const { onPanelClear, onPanelUpdate } = useDatePickerPanelEvents(handlePanelUpdate, handlePanelClear)
 
 const triggerClasses = computed(() =>
     cn(
@@ -172,9 +174,9 @@ defineExpose({ open })
                 :max-date="maxDate"
                 :clearable="clearable"
                 :aria-label="resolvedAriaLabel"
-                @update:model-value="handlePanelUpdate"
+                @update:model-value="onPanelUpdate"
                 @confirm="handlePanelConfirm"
-                @clear="handlePanelClear"
+                @clear="onPanelClear"
             />
         </PopoverContent>
     </PopoverRoot>

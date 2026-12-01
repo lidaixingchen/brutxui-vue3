@@ -15,6 +15,7 @@ import {
     datePickerControlVariants,
     datePickerTriggerVariants,
 } from './date-picker-variants'
+import { useDatePickerPanelEvents } from './date-picker-utils'
 import DatePickerPanel from './DatePickerPanel.vue'
 import { type DatePickerEmits, type DatePickerProps } from './types'
 import { useDatePicker } from '@/composables/useDatePicker'
@@ -83,6 +84,7 @@ const {
     emitUpdateOpen: (val) => emit('update:open', val),
     emit,
 })
+const { onPanelClear, onPanelUpdate } = useDatePickerPanelEvents(handlePanelUpdate, handlePanelClear)
 
 const triggerClasses = computed(() =>
     cn(
@@ -200,9 +202,9 @@ defineExpose({ open })
                 :shortcuts="shortcuts"
                 :clearable="clearable"
                 :aria-label="resolvedPanelAriaLabel"
-                @update:model-value="handlePanelUpdate"
+                @update:model-value="onPanelUpdate"
                 @confirm="handlePanelConfirm"
-                @clear="handlePanelClear"
+                @clear="onPanelClear"
             />
             </div>
         </PopoverContent>

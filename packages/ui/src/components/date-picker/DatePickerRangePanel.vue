@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, h, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, h, ref, useTemplateRef, watch } from 'vue'
+import type { createDatePicker } from 'v-calendar'
 
 const DatePicker = defineAsyncComponent(async () => {
     try {
@@ -25,6 +26,8 @@ import { datePickerPanelVariants, datePickerShortcutListVariants, datePickerShor
 import { type DatePickerRangeShortcut, type DateRange } from './types'
 import { isDateWithinBounds, resolveRangeShortcutValue } from './date-picker-utils'
 import DatePickerPanelFooter from './DatePickerPanelFooter.vue'
+import { useCalendarDayEvents } from './calendar-day-events'
+import { type CalendarRange, useCalendarRangePreview } from './calendar-range-preview'
 import './panel-styles.css'
 
 interface DatePickerRangePanelProps {
@@ -52,6 +55,9 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useLocale()
+const { dayListeners, fromDayEvent } = useCalendarDayEvents()
+const onCalendarUpdate = fromDayEvent(handleUpdate)
+const onCalendarDrag = fromDayEvent(handleDrag)
 
 const resolvedAriaLabel = computed(() => props.ariaLabel ?? t('datePicker.rangeLabel'))
 const resolvedClearLabel = computed(() => t('datePicker.clear'))
@@ -63,17 +69,37 @@ const hasShortcuts = computed(() => props.shortcuts.length > 0)
 const panelClasses = computed(() => cn(datePickerPanelVariants()))
 const shortcutListClasses = computed(() => cn(datePickerShortcutListVariants()))
 
-interface DateRangeValue {
-    start: Date
-    end: Date
-}
-
-const vCalendarModelValue = computed<DateRangeValue | null>(() => {
+const vCalendarModelValue = computed<CalendarRange | null>(() => {
     if (!props.modelValue || props.modelValue.length !== 2) return null
     return { start: props.modelValue[0], end: props.modelValue[1] }
 })
 
-function emitRange(value: DateRangeValue | null) {
+type CalendarContext = ReturnType<typeof createDatePicker>
+type CalendarPicker = Pick<CalendarContext, 'updateValue'> & {
+    isDragging: boolean
+    dateParts: CalendarContext['dateParts']['value']
+}
+
+const calendar = useTemplateRef<CalendarPicker>('calendar')
+const { modelValue: calendarModelValue, hasPreview, finishPreview, cancelPreview, recordPreview } =
+    useCalendarRangePreview(() => vCalendarModelValue.value, (value) => {
+        if (calendar.value?.isDragging) {
+            void calendar.value.updateValue(value, { dragging: false })
+        }
+    })
+
+watch(() => calendar.value?.isDragging, (isDragging) => {
+    if (isDragging === false) finishPreview()
+})
+
+function completeCalendarRange(dayDisabled: boolean) {
+    if (dayDisabled || !hasPreview() || !calendar.value || calendar.value.isDragging) return
+    const [start, end] = calendar.value.dateParts
+    // v-calendar 仅在内部选区变化时通知，结束拖动时也可能选回原区间。
+    if (start && end) onCalendarUpdate({ start: start.date, end: end.date })
+}
+
+function emitRange(value: CalendarRange | null) {
     if (value && 'start' in value && 'end' in value) {
         emit('update:modelValue', [value.start, value.end])
     } else {
@@ -81,11 +107,13 @@ function emitRange(value: DateRangeValue | null) {
     }
 }
 
-function handleUpdate(value: DateRangeValue | null) {
+function handleUpdate(value: CalendarRange | null) {
+    finishPreview()
     emitRange(value)
 }
 
-function handleDrag(value: DateRangeValue) {
+function handleDrag(value: CalendarRange) {
+    recordPreview(value)
     emitRange(value)
 }
 
@@ -135,6 +163,7 @@ function handleShortcutSelect(shortcut: DatePickerRangeShortcut) {
     // 避免函数型快捷项两次解析跨午夜产生不同日期
     const value = resolveRangeShortcutValue(shortcut)
     if (!value.every(date => isDateWithinBounds(date, props.minDate, props.maxDate))) return
+    cancelPreview()
     refreshShortcutValue(shortcut, value)
     emit('update:modelValue', value)
 }
@@ -154,6 +183,7 @@ function handleConfirm() {
 }
 
 function handleClear() {
+    cancelPreview()
     emit('clear')
     emit('update:modelValue', null)
 }
@@ -224,7 +254,8 @@ function getShortcutClasses(shortcut: DatePickerRangeShortcut): string {
         <div class="flex flex-col">
             <div :class="rootClasses">
                 <DatePicker
-                    :model-value="vCalendarModelValue"
+                    ref="calendar"
+                    :model-value="calendarModelValue"
                     mode="date"
                     is-range
                     :min-date="minDate"
@@ -234,8 +265,8 @@ function getShortcutClasses(shortcut: DatePickerRangeShortcut): string {
                     trim-weeks
                     :first-day-of-week="2"
                     :popover="false"
-                    @update:model-value="handleUpdate"
-                    @drag="handleDrag"
+                    @update:model-value="onCalendarUpdate"
+                    @drag="onCalendarDrag"
                 >
                     <template #header-prev-button>
                         <ChevronLeft class="w-4 h-4" />
@@ -252,7 +283,7 @@ function getShortcutClasses(shortcut: DatePickerRangeShortcut): string {
                         <div
                             v-bind="dayProps"
                             :class="getDayClasses(day, dayProps.class)"
-                            v-on="dayEvents"
+                            v-on="dayListeners(dayEvents, () => completeCalendarRange(day.isDisabled))"
                         >
                             {{ day.label }}
                         </div>

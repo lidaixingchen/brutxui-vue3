@@ -245,6 +245,10 @@ Supports `YYYY`, `YY`, `MM`, `DD`, `HH`, `mm`, `ss`, `WW` (ISO week number) toke
 
 `displayFormat` only affects the string shown in the input. It does not change the types of `modelValue`, `minDate`, `maxDate`, `shortcuts`, or emitted payloads; those public APIs always use `Date`, `[Date, Date]`, or `null`. For cross-time-zone datetime consistency, normalize values in your application as `Date`, timestamps, or full ISO strings with explicit offsets before converting them to `Date`; do not rely on native parsing of arbitrary date strings.
 
+Setting `modelValue` synchronizes the display of the date pickers and their panels. User selection and clearing emit `update:modelValue`. The range panel also uses this event to publish a preview before the end date is selected. Confirming in a popup picker commits the current value and emits `change`.
+
+`TimePicker` and `DateTimePicker` edit times in the local time zone. When clocks fall back and the edited local time occurs twice, the picker keeps the previous instant's UTC offset when possible. When clocks spring forward, a local time within the skipped interval moves forward by the length of the gap, following JavaScript `Date` behavior.
+
 ## Sub-components
 
 | Component | Purpose |

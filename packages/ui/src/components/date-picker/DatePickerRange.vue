@@ -17,6 +17,7 @@ import {
     datePickerMultilineTriggerVariants,
     datePickerTriggerVariants,
 } from './date-picker-variants'
+import { useDatePickerPanelEvents } from './date-picker-utils'
 import DatePickerRangePanel from './DatePickerRangePanel.vue'
 import { type DatePickerRangeEmits, type DatePickerRangeProps, type DateRange } from './types'
 
@@ -76,6 +77,8 @@ const {
     },
     (a, b) => a?.[0]?.getTime() === b?.[0]?.getTime() && a?.[1]?.getTime() === b?.[1]?.getTime(),
 )
+
+const { onPanelClear, onPanelUpdate } = useDatePickerPanelEvents(handlePanelUpdate, handlePanelClear)
 
 const formattedStart = computed(() => {
     if (!props.modelValue || props.modelValue.length !== 2) return ''
@@ -183,9 +186,9 @@ const clearButtonClasses = computed(() =>
                 :shortcuts="shortcuts"
                 :clearable="clearable"
                 :aria-label="resolvedAriaLabel"
-                @update:model-value="handlePanelUpdate"
+                @update:model-value="onPanelUpdate"
                 @confirm="handlePanelConfirm"
-                @clear="handlePanelClear"
+                @clear="onPanelClear"
             />
         </PopoverContent>
     </PopoverRoot>

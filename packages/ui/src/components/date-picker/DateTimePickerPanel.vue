@@ -23,9 +23,10 @@ import { brutalPress } from '@/lib/brutal-interaction-variants'
 import { useLocale } from '@/composables/useLocale'
 import { dateTimePickerPanelVariants, datePickerShortcutListVariants, datePickerShortcutVariants, datePickerFooterVariants } from './date-picker-variants'
 import { type DatePickerShortcut } from './types'
-import { isDateWithinBounds, resolveShortcutValue } from './date-picker-utils'
+import { isDateWithinBounds, resolveShortcutValue, withLocalTime } from './date-picker-utils'
 import TimePicker from './TimePicker.vue'
 import Button from '../button/Button.vue'
+import { useCalendarDayEvents } from './calendar-day-events'
 import './panel-styles.css'
 
 interface DateTimePickerPanelProps {
@@ -57,6 +58,8 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useLocale()
+const { dayListeners, fromDayEvent } = useCalendarDayEvents()
+const onCalendarUpdate = fromDayEvent(handleCalendarUpdate)
 
 const resolvedAriaLabel = computed(() => props.ariaLabel ?? t('datePicker.dateTimePlaceholder'))
 const resolvedClearLabel = computed(() => t('datePicker.clear'))
@@ -100,11 +103,12 @@ function isSameCalendarDay(a: Date, b: Date): boolean {
 function handleCalendarUpdate(value: Date | null) {
     if (value instanceof Date) {
         if (props.modelValue) {
-            const merged = new Date(value)
-            merged.setHours(
+            const merged = withLocalTime(
+                value,
                 props.modelValue.getHours(),
                 props.modelValue.getMinutes(),
-                props.modelValue.getSeconds()
+                props.modelValue.getSeconds(),
+                props.modelValue.getTimezoneOffset(),
             )
             emit('update:modelValue', clampToBounds(merged))
         } else {
@@ -116,17 +120,7 @@ function handleCalendarUpdate(value: Date | null) {
 }
 
 function handleTimeUpdate(value: Date | null) {
-    if (value instanceof Date) {
-        if (props.modelValue) {
-            const merged = new Date(props.modelValue)
-            merged.setHours(value.getHours(), value.getMinutes(), value.getSeconds())
-            emit('update:modelValue', clampToBounds(merged))
-        } else {
-            emit('update:modelValue', clampToBounds(value))
-        }
-    } else {
-        emit('update:modelValue', null)
-    }
+    emit('update:modelValue', value === null ? null : clampToBounds(value))
 }
 
 function handleShortcutSelect(shortcut: DatePickerShortcut) {
@@ -218,7 +212,7 @@ function getShortcutClasses(shortcut: DatePickerShortcut): string {
                     trim-weeks
                     :first-day-of-week="2"
                     :popover="false"
-                    @update:model-value="handleCalendarUpdate"
+                    @update:model-value="onCalendarUpdate"
                 >
                     <template #header-prev-button>
                         <ChevronLeft class="w-4 h-4" />
@@ -235,7 +229,7 @@ function getShortcutClasses(shortcut: DatePickerShortcut): string {
                         <div
                             v-bind="dayProps"
                             :class="getDayClasses(day, dayProps.class)"
-                            v-on="dayEvents"
+                            v-on="dayListeners(dayEvents)"
                         >
                             {{ day.label }}
                         </div>

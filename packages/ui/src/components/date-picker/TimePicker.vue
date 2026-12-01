@@ -6,6 +6,7 @@ import SelectContent from '../select/SelectContent.vue'
 import SelectItem from '../select/SelectItem.vue'
 import { cn } from '@/lib/utils'
 import { useLocale } from '@/composables/useLocale'
+import { withLocalTime } from './date-picker-utils'
 import { timePickerPanelVariants, timePickerTriggerVariants } from './date-picker-variants'
 
 interface TimePickerProps {
@@ -75,7 +76,7 @@ function pad2(value: number): string {
 function ensureDate(): Date {
     // 复用 isValidDate：Invalid Date 的 instanceof 判断会通过，但后续 setHours 会继续产出 NaN 时间
     if (isValidDate(props.modelValue)) {
-        return new Date(props.modelValue.getTime())
+        return props.modelValue
     }
     const now = new Date()
     return new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0)
@@ -84,22 +85,19 @@ function ensureDate(): Date {
 function handleHourChange(value: string) {
     if (props.disabled) return
     const date = ensureDate()
-    date.setHours(parseInt(value, 10))
-    emit('update:modelValue', date)
+    emit('update:modelValue', withLocalTime(date, parseInt(value, 10)))
 }
 
 function handleMinuteChange(value: string) {
     if (props.disabled) return
     const date = ensureDate()
-    date.setMinutes(parseInt(value, 10))
-    emit('update:modelValue', date)
+    emit('update:modelValue', withLocalTime(date, date.getHours(), parseInt(value, 10)))
 }
 
 function handleSecondChange(value: string) {
     if (props.disabled) return
     const date = ensureDate()
-    date.setSeconds(parseInt(value, 10))
-    emit('update:modelValue', date)
+    emit('update:modelValue', withLocalTime(date, date.getHours(), date.getMinutes(), parseInt(value, 10)))
 }
 
 const hourValue = computed(() => String(currentHour.value))

@@ -244,6 +244,10 @@ const maxDate = new Date(2026, 11, 31)
 
 `displayFormat` 只影响输入框中的展示字符串，不改变 `modelValue`、`minDate`、`maxDate`、`shortcuts` 和事件参数的类型；这些公开 API 始终使用 `Date`、`[Date, Date]` 或 `null`。如需跨时区一致的日期时间语义，请在业务层传入已经标准化的 `Date`、时间戳或带时区偏移的完整 ISO 字符串后再转换为 `Date`，不要依赖浏览器对任意日期字符串的隐式解析。
 
+为日期选择器或其面板设置 `modelValue` 会同步回显。用户选择或清除时会触发 `update:modelValue`，范围面板在选取结束日期前也会通过此事件提供预览。弹出式选择器确认时会提交当前值并触发 `change`。
+
+`TimePicker` 和 `DateTimePicker` 按本地时区编辑时间。秋季拨回时钟时，如果编辑后的本地时间出现两次，组件会尽可能沿用编辑前时刻的 UTC 偏移。春季拨快时钟时，落入跳过时段的本地时间会按 JavaScript `Date` 的规则向后顺延。
+
 ## 子组件
 
 | 组件 | 用途 |
