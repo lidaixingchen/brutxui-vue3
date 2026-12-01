@@ -1,13 +1,17 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { SfcAstEngine } from 'brutx-shared-vue/ast';
 import type { ComponentMetadataEntry, RegistryManifest } from 'brutx-shared-vue';
 import type { ComponentExportProjection } from 'brutx-shared-vue/api-contract';
 import { buildRegistrySbom, runBuild } from '../../src/index.js';
+import { DiskFileSystemAdapter } from '../../src/fs/disk-fs.js';
 import { MemoryFileSystemAdapter } from '../../src/fs/memory-fs.js';
 import { RegistryCompiler } from '../../src/compiler/registry-compiler.js';
 import type { CompilerPaths } from '../../src/compiler/types.js';
 
-describe('RegistryCompiler (Zero-IO Tests)', () => {
+describe('RegistryCompiler', () => {
     const paths: CompilerPaths = {
         componentsDir: '/ui/src/components',
         composablesDir: '/ui/src/composables',
@@ -93,6 +97,67 @@ describe('RegistryCompiler (Zero-IO Tests)', () => {
             '/ui/src/lib/utils.ts': 'export function cn(...inputs: any[]) { return inputs.join(" "); }',
         });
     }
+
+    it('reuses validated disk text for shared sources and refreshes it on each full build', async () => {
+        const root = await mkdtemp(path.join(os.tmpdir(), 'brutx-registry-source-text-'));
+        const diskPaths = Object.fromEntries(Object.entries(paths).map(([key, value]) => [key, path.join(root, value)]));
+        const disk = new DiskFileSystemAdapter();
+        const localePath = path.join(root, paths.localesDir, 'zh-CN.ts');
+        const assetPath = path.join(root, 'ui/src/assets/shared.svg');
+        const asset = '<svg>\r\n<text>替换字符 �</text>\r\n</svg>';
+        const locale = (label: string) => `export default ${JSON.stringify(label)};`;
+        const read = vi.spyOn(DiskFileSystemAdapter.prototype, 'readFile');
+
+        try {
+            for (const [component, filename] of [['button', 'Button.vue'], ['dialog', 'Dialog.vue']]) {
+                await disk.writeFile(path.join(root, paths.componentsDir, component, filename), [
+                    '<script setup lang="ts">',
+                    'import messages from "../../locales/zh-CN";',
+                    '</script>',
+                    '<template><img src="../../assets/shared.svg" :alt="messages"></template>',
+                ].join('\n'));
+            }
+            await disk.writeFile(assetPath, asset);
+            await disk.writeFile(localePath, locale('初始'));
+            const dependencies = { composables: [], directives: [], lib: [] };
+            const compilerOptions = {
+                paths: diskPaths,
+                metadata: mockMetadata,
+                publicProjection: mockPublicProjection,
+                manifest: {
+                    button: { files: ['Button.vue'], ...dependencies },
+                    dialog: { files: ['Dialog.vue'], ...dependencies },
+                },
+                validateManifestFreshness: false,
+            };
+            const compiler = new RegistryCompiler({ ...compilerOptions, fs: disk });
+            const first = await compiler.compileAll({ forceRebuild: true });
+            expect(read.mock.calls.filter(([filename]) => filename === localePath)).toEqual([[localePath, 'utf-8']]);
+            expect(read.mock.calls.filter(([filename]) => filename === assetPath)).toEqual([
+                [assetPath, 'utf-8'], [assetPath, 'base64'],
+            ]);
+            for (const name of ['button', 'dialog']) {
+                expect(first.items.get(name)?.files.find(file => file.path === 'assets/shared.svg')?.content).toBe(asset);
+            }
+            expect(first.items.get('locale-zh-cn')?.files[0]?.content).toBe(locale('初始'));
+
+            await disk.writeFile(localePath, Uint8Array.of(0xFF));
+            await expect(compiler.compileAll({ forceRebuild: true })).rejects.toThrow(/button.*lossless UTF-8/u);
+            await disk.writeFile(localePath, locale('更新'));
+            const next = await compiler.compileAll({ forceRebuild: true });
+            expect(next.items.get('locale-zh-cn')?.files[0]?.content).toBe(locale('更新'));
+
+            const customRead = vi.fn(disk.readFile.bind(disk));
+            const customFs = Object.assign(new DiskFileSystemAdapter(), { readFile: customRead });
+            const customCompiler = new RegistryCompiler({ ...compilerOptions, fs: customFs });
+            const custom = await customCompiler.compileAll({ forceRebuild: true });
+            expect(customRead.mock.calls.filter(([filename]) => filename === localePath)).toHaveLength(3);
+            expect(custom.items).toEqual(next.items);
+        } finally {
+            read.mockRestore();
+            await rm(root, { recursive: true, force: true });
+        }
+    });
 
     it('loads merged registry cleanly from VFS', async () => {
         const fs = createMockVfs();
@@ -324,6 +389,27 @@ describe('RegistryCompiler (Zero-IO Tests)', () => {
         const localeResult = await compiler.compileLocaleZhCn();
         expect(localeResult.name).toBe('locale-zh-cn');
         expect(localeResult.item.files.map(f => f.path)).toContain('locales/zh-CN.ts');
+    });
+
+    it('publishes the locale result from a compiler override that calls super', async () => {
+        const title = '项目语言包';
+        class CustomLocaleCompiler extends RegistryCompiler {
+            public override async compileLocaleZhCn() {
+                const result = await super.compileLocaleZhCn();
+                return { ...result, item: { ...result.item, title } };
+            }
+        }
+
+        const compiler = new CustomLocaleCompiler({
+            fs: createMockVfs(),
+            paths,
+            metadata: mockMetadata,
+            publicProjection: mockPublicProjection,
+        });
+        const { items } = await compiler.compileAll();
+        const locale = items.get('locale-zh-cn');
+        expect(locale?.title).toBe(title);
+        expect(locale?.files.map(file => file.path)).toContain('locales/zh-CN.ts');
     });
 
     it('compiles entire registry and produces valid index, manifest and sbom', async () => {

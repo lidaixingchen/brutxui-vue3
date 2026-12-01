@@ -79,13 +79,30 @@ const JS_MODULE_EXTENSION = /\.(?:[cm]?js|jsx)$/u;
 
 export class DependencyAnalysisSession {
     private readonly analyses = new Map<string, Map<string, AnalyzedModuleSource>>();
+    private readonly sourceTexts?: Map<string, string>;
     private resolverPromise?: Promise<ModuleResolver>;
 
     constructor(
+        private readonly fs: FileSystemAdapter,
         private readonly moduleResolver?: ModuleResolver,
         private readonly createResolver?: () => Promise<ModuleResolver>,
         private readonly buildInputs?: Set<string>,
-    ) {}
+        reuseSourceText = false,
+    ) {
+        if (reuseSourceText) this.sourceTexts = new Map();
+    }
+
+    public async readSourceText(filename: string, owner: string): Promise<string> {
+        if (!this.sourceTexts) return readRegistryText(this.fs, filename, owner);
+
+        const absolutePath = path.resolve(filename);
+        const cached = this.sourceTexts.get(absolutePath);
+        if (cached !== undefined) return cached;
+
+        const source = await readRegistryText(this.fs, filename, owner);
+        this.sourceTexts.set(absolutePath, source);
+        return source;
+    }
 
     public addBuildInputs(paths: readonly string[]): void {
         if (!this.buildInputs) return;
@@ -134,8 +151,11 @@ export class DependencyResolver {
         private getPublicProjection?: (name: string) => PublicComponentProjection | undefined,
     ) {}
 
-    public createAnalysisSession(buildInputs?: Set<string>): DependencyAnalysisSession {
-        return new DependencyAnalysisSession(this.moduleResolver, async () => {
+    public createAnalysisSession(buildInputs?: Set<string>, reuseSourceText = false): DependencyAnalysisSession {
+        // 调用方可以重写读取方法并观察同一路径的每次读取。
+        const canReuseSourceText = reuseSourceText && this.fs instanceof DiskFileSystemAdapter
+            && this.fs.readFile === DiskFileSystemAdapter.prototype.readFile;
+        return new DependencyAnalysisSession(this.fs, this.moduleResolver, async () => {
             if (this.fs instanceof DiskFileSystemAdapter) {
                 return createComponentModuleResolver(this.paths, undefined, buildInputs && (filename => buildInputs.add(filename)));
             }
@@ -159,7 +179,7 @@ export class DependencyResolver {
                 .filter((directory): directory is string => Boolean(directory))
                 .map(scan));
             return createComponentModuleResolver(this.paths, filename => files.has(filename));
-        }, buildInputs);
+        }, buildInputs, canReuseSourceText);
     }
 
     private resolveSourcePath(
@@ -516,7 +536,7 @@ export class DependencyResolver {
                 throw new Error(`${label} file not found at ${filename}`);
             }
 
-            const raw = await readRegistryText(this.fs, filename, name);
+            const raw = await session.readSourceText(filename, name);
             const source = MODULE_SOURCE_PATTERN.test(filename) ? raw.replace(/\r\n/g, '\n') : raw;
             const rewritten = await this.rewriteSource(source, filename, group, name, groups, knownComponents, session);
             addDependencies(rewritten);
@@ -533,7 +553,7 @@ export class DependencyResolver {
             if (files.has(assetPath)) continue;
             files.set(assetPath, {
                 path: assetPath,
-                content: await readRegistryText(this.fs, filename, name),
+                content: await session.readSourceText(filename, name),
                 type: getFileType(assetPath),
             });
         }

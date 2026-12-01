@@ -436,7 +436,7 @@ export class RegistryCompiler {
         };
     }
 
-    public async compileLocaleZhCn(): Promise<CompiledItemResult> {
+    public async compileLocaleZhCn(analysisSession?: DependencyAnalysisSession): Promise<CompiledItemResult> {
         const startTime = Date.now();
         const localeFiles: RegistryFile[] = [];
         const localeHashParts: string[] = [];
@@ -449,9 +449,12 @@ export class RegistryCompiler {
                 .sort();
 
             const contents = await Promise.all(
-                tsFiles.map(localeFile =>
-                    readRegistryText(this.fs, path.join(this.paths.localesDir, localeFile), 'locale-zh-cn')
-                )
+                tsFiles.map(localeFile => {
+                    const filename = path.join(this.paths.localesDir, localeFile);
+                    return analysisSession
+                        ? analysisSession.readSourceText(filename, 'locale-zh-cn')
+                        : readRegistryText(this.fs, filename, 'locale-zh-cn');
+                })
             );
 
             tsFiles.forEach((localeFile, idx) => {
@@ -505,7 +508,7 @@ export class RegistryCompiler {
         const mergedRegistry = await this.loadMergedRegistry(options.buildInputs);
         const componentNames = Object.keys(mergedRegistry).sort();
         const previousCache = options.forceRebuild ? {} : await this.cacheManager.loadCache();
-        const analysisSession: DependencyAnalysisSession = this.dependencyResolver.createAnalysisSession(options.buildInputs);
+        const analysisSession = this.dependencyResolver.createAnalysisSession(options.buildInputs, true);
 
         const itemsMap = new Map<string, RegistryItem>();
         const itemResults: CompiledItemResult[] = [];
@@ -528,7 +531,7 @@ export class RegistryCompiler {
         }
 
         // 2. 编译 locale-zh-cn
-        const compiledLocale = await this.compileLocaleZhCn();
+        const compiledLocale = await this.compileLocaleZhCn(analysisSession);
         if (compiledLocale.item.files.length > 0) {
             const localeRes: CompiledItemResult = {
                 ...compiledLocale,
