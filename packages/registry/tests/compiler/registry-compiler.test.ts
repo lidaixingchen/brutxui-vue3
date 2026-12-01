@@ -426,11 +426,11 @@ describe('RegistryCompiler (Zero-IO Tests)', () => {
         const first = await compiler.compileAll({ forceRebuild: true });
         await fs.writeJson('/.registry-cache.json', first.cacheRecord);
         const replay = await compiler.compileAll();
-        expect(replay.itemResults.every(item => item.cached)).toBe(true);
+        expect(replay.itemResults.every(item => item.inputUnchanged)).toBe(true);
 
         await fs.writeFile('/ui/src/components/button/Button.vue', '<template><button class="changed" /></template>');
         const changed = await compiler.compileAll();
-        expect(changed.itemResults.find(item => item.name === 'button')?.cached).toBe(false);
+        expect(changed.itemResults.find(item => item.name === 'button')?.inputUnchanged).toBe(false);
     });
 
     it('rejects a manifest that omits a new component source file', async () => {

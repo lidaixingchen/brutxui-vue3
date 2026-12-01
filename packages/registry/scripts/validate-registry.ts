@@ -5,14 +5,9 @@ import {
     COMPONENT_METADATA,
     generateComponentsSidebar,
     generateBlocksSidebar,
-    validateRegistryIndex,
-    validateRegistryItem,
-    type RegistryItem,
 } from 'brutx-shared-vue';
 import { loadMergedRegistry } from './build-registry.js';
 import {
-    findRegistryDependencyCycles,
-    findUnknownRegistryReferences,
     formatRegistryDependencyGraph,
     formatDependencyGraphDot,
     formatDependencyGraphJson,
@@ -20,18 +15,20 @@ import {
     validateDocsComponentPageCoverage,
     validateDocsDemoCoverage,
     validateGeneratedItemMatchesMetadata,
-    validateRegistryItemDelivery,
-    validateRegistryManifestConsistency,
     validateRegistryPublicIndexProjection,
     validateSidebarCoverage,
-    type RegistryBuildManifestSnapshot,
     type RegistryReferenceItem,
-} from './validate-utils';
+} from './validate-utils.js';
+import { DiskFileSystemAdapter } from '../src/fs/disk-fs.js';
+import { readRegistrySnapshot } from '../src/emitters/read-registry-snapshot.js';
+import { DEPENDENCY_GRAPH_DOT_FILENAME, DEPENDENCY_GRAPH_JSON_FILENAME } from '../src/emitters/snapshot-contract.js';
+import { readPublishedRegistry, withRegistrySnapshot } from '../src/emitters/snapshot-publication.js';
+import { getDefaultPaths } from '../src/runner/build-paths.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const REGISTRY_DIR = path.resolve(__dirname, '../registry');
+const REGISTRY_DIR = getDefaultPaths().outputDir;
 const UI_COMPONENTS_DIR = path.resolve(__dirname, '../../ui/src/components');
 const UI_COMPOSABLES_DIR = path.resolve(__dirname, '../../ui/src/composables');
 const UI_DIRECTIVES_DIR = path.resolve(__dirname, '../../ui/src/directives');
@@ -48,16 +45,6 @@ const DOCS_PAGE_ALIASES: Record<string, string> = {
 const DOCS_PAGE_EXEMPTIONS = new Set([
     'input-adornment',
 ]);
-
-function isReactDependency(dep: string): boolean {
-    if (dep === 'react' || dep === 'react-dom' || dep === 'cmdk') return true;
-    if (dep.startsWith('react-')) return true;
-    if (dep.startsWith('next/')) return true;
-    if (dep.includes('@radix-ui')) return true;
-    if (dep.includes('lucide-react')) return true;
-    if (dep.includes('/react')) return true;
-    return false;
-}
 
 function readRelativeFiles(rootDir: string): Set<string> {
     const files = new Set<string>();
@@ -99,73 +86,6 @@ function readMarkdownPageSlugs(dirs: string[]): Set<string> {
     }
 
     return slugs;
-}
-
-function validateIndexConsistency(files: string[]): number {
-    const indexPath = path.join(REGISTRY_DIR, 'index.json');
-    const manifestPath = path.join(REGISTRY_DIR, 'registry-manifest.json');
-    if (!fs.existsSync(indexPath)) {
-        console.error('✗ index.json is missing. Run pnpm build first.');
-        return 1;
-    }
-
-    let consistencyErrors = 0;
-    let indexNames: Set<string>;
-    try {
-        const indexData = JSON.parse(fs.readFileSync(indexPath, 'utf-8'));
-        validateRegistryIndex(indexData);
-
-        if (indexData.$schema !== 'https://ui.shadcn.com/schema/registry.json') {
-            console.error(`✗ [index.json] Missing or invalid $schema. Expected "https://ui.shadcn.com/schema/registry.json", got "${indexData.$schema}".`);
-            consistencyErrors++;
-        }
-
-        const items = Array.isArray(indexData?.items) ? indexData.items : [];
-        const names = items.map((item: unknown) => (item as Record<string, unknown>)?.name).filter((n: unknown) => typeof n === 'string');
-        const seen = new Set<string>();
-        for (const n of names) {
-            if (seen.has(n as string)) {
-                console.error(`✗ [index.json] Duplicate item name "${n}".`);
-                consistencyErrors++;
-            }
-            seen.add(n as string);
-        }
-        indexNames = new Set(names);
-
-        if (fs.existsSync(manifestPath)) {
-            const manifestData = JSON.parse(fs.readFileSync(manifestPath, 'utf-8')) as RegistryBuildManifestSnapshot;
-            const manifestErrors = validateRegistryManifestConsistency(manifestData, indexData);
-
-            for (const error of manifestErrors) {
-                console.error(`✗ [registry-manifest.json] ${error}.`);
-                consistencyErrors++;
-            }
-        }
-    } catch (err: unknown) {
-        console.error('✗ Failed to parse registry index or manifest:', err instanceof Error ? err.message : err);
-        return 1;
-    }
-
-    const fileNames = new Set(files.map((f) => path.basename(f, '.json')));
-
-    for (const name of fileNames) {
-        if (!indexNames.has(name)) {
-            console.error(`✗ [${name}.json] Exists in registry directory but is missing from index.json. Register it in COMPONENT_METADATA and run pnpm build.`);
-            consistencyErrors++;
-        }
-    }
-    for (const name of indexNames) {
-        if (!fileNames.has(name)) {
-            console.error(`✗ [${name}] Listed in index.json but no corresponding ${name}.json file exists in registry directory.`);
-            consistencyErrors++;
-        }
-    }
-
-    if (consistencyErrors === 0) {
-        console.log(`✓ index.json is consistent with registry directory (${fileNames.size} items).`);
-    }
-
-    return consistencyErrors;
 }
 
 function validateSourceConsistency(): number {
@@ -331,9 +251,9 @@ function parseArgs(argv: string[]): { graph: boolean } {
     };
 }
 
-function writeGraphArtifacts(referenceItems: RegistryReferenceItem[]): void {
-    const dotPath = path.join(REGISTRY_DIR, 'deps.dot');
-    const jsonPath = path.join(REGISTRY_DIR, 'deps.json');
+function writeGraphArtifacts(directory: string, referenceItems: RegistryReferenceItem[]): void {
+    const dotPath = path.join(directory, DEPENDENCY_GRAPH_DOT_FILENAME);
+    const jsonPath = path.join(directory, DEPENDENCY_GRAPH_JSON_FILENAME);
 
     const dot = formatDependencyGraphDot(referenceItems);
     const json = JSON.stringify(formatDependencyGraphJson(referenceItems), null, 2);
@@ -346,113 +266,39 @@ function writeGraphArtifacts(referenceItems: RegistryReferenceItem[]): void {
     console.log(`✓ Wrote dependency graph: ${jsonPath} (JSON, ${edgeCount} edges)`);
 }
 
-function validate() {
-    const args = parseArgs(process.argv.slice(2));
+async function validate(fsAdapter: DiskFileSystemAdapter, directory: string, graph: boolean): Promise<void> {
+    const { items: registryItems } = await readRegistrySnapshot(fsAdapter, directory);
+    console.log(`✓ Registry snapshot is consistent (${registryItems.size} items).`);
 
-    console.log('🔍 Validating registry files...');
-
-    if (!fs.existsSync(REGISTRY_DIR)) {
-        console.error('✗ Registry directory does not exist! Run pnpm build first.');
-        process.exit(1);
-    }
-
-    const files = fs.readdirSync(REGISTRY_DIR).filter((file: string) =>
-        file.endsWith('.json')
-        && file !== 'index.json'
-        && file !== 'registry-manifest.json'
-        && file !== 'registry-sbom.json'
-    );
-    console.log(`📋 Found ${files.length} registry items to validate.`);
-
-    const knownNames = new Set(files.map((f: string) => path.basename(f, '.json')));
     const mergedRegistry = loadMergedRegistry();
 
     let errorCount = 0;
     let totalFiles = 0;
     const referenceItems: RegistryReferenceItem[] = [];
-    const registryItems = new Map<string, RegistryItem>();
-
-    for (const file of files) {
-        const filePath = path.join(REGISTRY_DIR, file);
-        const nameWithoutExtension = path.basename(file, '.json');
-
-        try {
-            const rawContent = fs.readFileSync(filePath, 'utf-8');
-            const data = JSON.parse(rawContent);
-            validateRegistryItem(data, { name: nameWithoutExtension, requireSchema: true });
-
-            if (data.name !== nameWithoutExtension) {
-                console.error(`✗ [${file}] Name field "${data.name}" does not match filename "${nameWithoutExtension}".`);
+    for (const [name, data] of registryItems) {
+        const file = `${name}.json`;
+        const mergedEntry = mergedRegistry[name];
+        if (mergedEntry) {
+            for (const error of validateGeneratedItemMatchesMetadata(data, mergedEntry)) {
+                console.error(`✗ [${file}] ${error}.`);
                 errorCount++;
             }
 
-            const mergedEntry = mergedRegistry[data.name];
-            if (mergedEntry) {
-                for (const error of validateGeneratedItemMatchesMetadata(data, mergedEntry)) {
+            const currentIndexPath = path.join(UI_COMPONENTS_DIR, name, 'index.ts');
+            if (!fs.existsSync(currentIndexPath)) {
+                console.error(`✗ [${file}] Current UI public index was not found: "${currentIndexPath}".`);
+                errorCount++;
+            } else {
+                const currentIndexSource = fs.readFileSync(currentIndexPath, 'utf-8');
+                for (const error of validateRegistryPublicIndexProjection(data, currentIndexSource)) {
                     console.error(`✗ [${file}] ${error}.`);
                     errorCount++;
                 }
-
-                const currentIndexPath = path.join(UI_COMPONENTS_DIR, data.name, 'index.ts');
-                if (!fs.existsSync(currentIndexPath)) {
-                    console.error(`✗ [${file}] Current UI public index was not found: "${currentIndexPath}".`);
-                    errorCount++;
-                } else {
-                    const currentIndexSource = fs.readFileSync(currentIndexPath, 'utf-8');
-                    for (const error of validateRegistryPublicIndexProjection(data, currentIndexSource)) {
-                        console.error(`✗ [${file}] ${error}.`);
-                        errorCount++;
-                    }
-                }
             }
-
-            registryItems.set(nameWithoutExtension, data);
-
-            referenceItems.push({
-                name: data.name,
-                registryDependencies: data.registryDependencies,
-            });
-
-            totalFiles += data.files.length;
-
-            const seenDeps = new Set<string>();
-            for (const dep of data.dependencies) {
-                if (seenDeps.has(dep)) {
-                    console.error(`✗ [${file}] Duplicate dependency "${dep}".`);
-                    errorCount++;
-                }
-                seenDeps.add(dep);
-                if (isReactDependency(dep)) {
-                    console.error(`✗ [${file}] Found React dependency "${dep}" — should be Vue equivalent.`);
-                    errorCount++;
-                }
-            }
-
-            if (data.replacement && !knownNames.has(data.replacement)) {
-                console.error(`✗ [${file}] replacement "${data.replacement}" does not reference an existing registry item.`);
-                errorCount++;
-            }
-        } catch (err: unknown) {
-            console.error(`✗ [${file}] Failed to validate JSON:`, err instanceof Error ? err.message : err);
-            errorCount++;
         }
-    }
 
-    for (const [name, item] of registryItems) {
-        for (const error of validateRegistryItemDelivery(item, registryItems)) {
-            console.error(`✗ [${name}.json] ${error}`);
-            errorCount++;
-        }
-    }
-
-    for (const reference of findUnknownRegistryReferences(referenceItems)) {
-        console.error(`✗ [${reference.component}.json] registryDependency "${reference.dependency}" does not reference an existing registry item.`);
-        errorCount++;
-    }
-
-    for (const cycle of findRegistryDependencyCycles(referenceItems)) {
-        console.error(`✗ Registry dependency cycle detected: ${cycle.join(' -> ')}.`);
-        errorCount++;
+        referenceItems.push({ name, registryDependencies: data.registryDependencies });
+        totalFiles += data.files.length;
     }
 
     if (process.env.BRUTX_REGISTRY_PRINT_GRAPH === '1') {
@@ -462,11 +308,10 @@ function validate() {
         }
     }
 
-    if (args.graph) {
-        writeGraphArtifacts(referenceItems);
+    if (graph) {
+        writeGraphArtifacts(directory, referenceItems);
     }
 
-    errorCount += validateIndexConsistency(files);
     errorCount += validateSourceConsistency();
     errorCount += validateComponentsSync();
     errorCount += validateDocsCoverage();
@@ -477,10 +322,22 @@ function validate() {
 
     if (errorCount > 0) {
         console.error(`\n❌ Validation failed with ${errorCount} errors.`);
-        process.exit(1);
+        process.exitCode = 1;
     } else {
         console.log('\n✅ All registry items passed validation successfully!');
     }
 }
 
-validate();
+const fsAdapter = new DiskFileSystemAdapter();
+try {
+    console.log('🔍 Validating registry files...');
+    const { graph } = parseArgs(process.argv.slice(2));
+    if (graph) {
+        await withRegistrySnapshot(fsAdapter, REGISTRY_DIR, (_, directory) => validate(fsAdapter, directory, graph));
+    } else {
+        await readPublishedRegistry(fsAdapter, REGISTRY_DIR, directory => validate(fsAdapter, directory, graph));
+    }
+} catch (error) {
+    console.error('✗ Registry snapshot validation failed:', error instanceof Error ? error.message : error);
+    process.exitCode = 1;
+}

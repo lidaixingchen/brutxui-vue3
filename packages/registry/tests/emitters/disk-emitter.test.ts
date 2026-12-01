@@ -1,82 +1,283 @@
-import { describe, expect, it } from 'vitest';
+import { mkdtemp, rm, symlink } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { computeRegistryIntegrity, computeRegistryManifestIntegrity, REGISTRY_ITEM_SCHEMA_URL, type RegistryItem } from 'brutx-shared-vue';
+import { describe, expect, it, vi } from 'vitest';
 import type { CompiledRegistryResult } from '../../src/compiler/types.js';
+import { DiskFileSystemAdapter } from '../../src/fs/disk-fs.js';
 import { MemoryFileSystemAdapter } from '../../src/fs/memory-fs.js';
 import { DiskEmitter } from '../../src/emitters/disk-emitter.js';
+import { buildRegistrySbom } from '../../src/emitters/sbom-generator.js';
+import { readRegistrySnapshot } from '../../src/emitters/read-registry-snapshot.js';
+import { readPublishedRegistry, registryPublicationDirectory } from '../../src/emitters/snapshot-publication.js';
+import {
+    INDEX_FILENAME,
+    MANIFEST_FILENAME,
+    REGISTRY_INDEX_SCHEMA_URL,
+    REGISTRY_MANIFEST_SCHEMA_URL,
+    SBOM_FILENAME,
+    projectRegistryIndexItem,
+} from '../../src/emitters/snapshot-contract.js';
+
+const output = '/dist/registry';
+const buttonFile = 'button.json';
+const transaction = registryPublicationDirectory(output);
+const candidate = path.join(transaction, 'candidate');
+const previous = path.join(transaction, 'previous');
+
+function makeResult(code: string, version: string, buildTimestamp: string | null = null): CompiledRegistryResult {
+    const itemFiles: RegistryItem['files'] = [
+        { path: 'components/ui/button/Button.vue', type: 'registry:ui', content: code },
+    ];
+    const button: RegistryItem = {
+        $schema: REGISTRY_ITEM_SCHEMA_URL,
+        name: 'button',
+        type: 'registry:ui',
+        title: 'Button',
+        description: 'Button component',
+        dependencies: [],
+        registryDependencies: [],
+        files: itemFiles,
+        tailwind: {},
+        cssVars: {},
+        integrity: computeRegistryIntegrity(itemFiles),
+    };
+    const index = {
+        $schema: REGISTRY_INDEX_SCHEMA_URL,
+        name: 'brutx-ui-vue',
+        schemaVersion: 1,
+        registryVersion: version,
+        homepage: 'https://github.com/lidaixingchen/brutxui-vue3',
+        items: [projectRegistryIndexItem(button)],
+    };
+    const manifestData = {
+        $schema: REGISTRY_MANIFEST_SCHEMA_URL,
+        name: index.name,
+        schemaVersion: index.schemaVersion,
+        registryVersion: index.registryVersion,
+        buildTimestamp,
+        gitCommit: null,
+        itemCount: index.items.length,
+        items: {
+            button: { integrity: button.integrity, fileCount: itemFiles.length, dependencies: [], registryDependencies: [] },
+        },
+    };
+    const manifest = { ...manifestData, integrity: computeRegistryManifestIntegrity(manifestData) };
+    return {
+        index,
+        manifest,
+        sbom: buildRegistrySbom(index, manifest.integrity, { timestamp: buildTimestamp }),
+        items: new Map([[button.name, button]]),
+        itemResults: [],
+        cacheRecord: {},
+        totalDurationMs: 0,
+    };
+}
+
+const first = makeResult('<template><button /></template>', '0.1.0');
+const next = makeResult('<template><button>New</button></template>', '0.2.0');
 
 describe('DiskEmitter', () => {
-    const mockResult: CompiledRegistryResult = {
-        index: {
-            $schema: 'https://ui.shadcn.com/schema/registry-index.json',
-            name: 'brutx-ui-vue',
-            schemaVersion: 1,
-            registryVersion: '0.1.0',
-            homepage: 'https://github.com/lidaixingchen/brutxui-vue3',
-            items: [],
-        },
-        manifest: {
-            $schema: 'https://lidaixingchen.github.io/brutxui-vue3/registry-manifest.schema.json',
-            name: 'brutx-ui-vue',
-            schemaVersion: 1,
-            registryVersion: '0.1.0',
-            buildTimestamp: null,
-            gitCommit: null,
-            integrity: 'abc123',
-            itemCount: 1,
-            items: {},
-        },
-        sbom: {
-            $schema: 'http://cyclonedx.org/schema/bom-1.5.schema.json',
-            bomFormat: 'CycloneDX',
-            specVersion: '1.5',
-            version: 1,
-            serialNumber: 'urn:uuid:123',
-            metadata: {
-                timestamp: null,
-                tools: [],
-                component: { 'bom-ref': 'brutx', type: 'application', name: 'brutx', version: '0.1.0' },
-            },
-            components: [],
-            integrity: 'sha256-123',
-            manifestIntegrity: 'abc123',
-        },
-        items: new Map([
-            [
-                'button',
-                {
-                    $schema: 'https://ui.shadcn.com/schema/registry-item.json',
-                    name: 'button',
-                    type: 'registry:ui',
-                    title: 'Button',
-                    description: 'Button component',
-                    dependencies: [],
-                    registryDependencies: [],
-                    files: [],
-                    tailwind: {},
-                    cssVars: {},
-                    integrity: 'sha256-xyz',
-                },
-            ],
-        ]),
-        itemResults: [],
-        cacheRecord: { button: 'hash1' },
-        totalDurationMs: 10,
-    };
-
-    it('emits all registry files and cleans stale json files', async () => {
-        const fs = new MemoryFileSystemAdapter({
-            '/dist/registry/stale-old.json': '{"stale": true}',
-        });
-
+    it('replaces a legacy directory with one validated snapshot', async () => {
+        const fs = new MemoryFileSystemAdapter({ [path.join(output, 'stale.json')]: '{}' });
         const emitter = new DiskEmitter(fs);
-        const { writtenCount, cleanedCount } = await emitter.emit(mockResult, '/dist/registry');
 
-        expect(writtenCount).toBe(4); // button.json, index.json, manifest.json, sbom.json
-        expect(cleanedCount).toBe(1); // stale-old.json cleaned
+        const { writtenCount, cleanedCount } = await emitter.emit(first, output);
+        expect(writtenCount).toBe(first.items.size + 3);
+        expect(cleanedCount).toBe(1);
+        expect(await fs.readdir(output)).toEqual([buttonFile, INDEX_FILENAME, MANIFEST_FILENAME, SBOM_FILENAME]);
+        expect((await readRegistrySnapshot(fs, output)).items.get('button')?.integrity).toBe(first.items.get('button')?.integrity);
+    });
 
-        expect(await fs.pathExists('/dist/registry/button.json')).toBe(true);
-        expect(await fs.pathExists('/dist/registry/index.json')).toBe(true);
-        expect(await fs.pathExists('/dist/registry/registry-manifest.json')).toBe(true);
-        expect(await fs.pathExists('/dist/registry/registry-sbom.json')).toBe(true);
-        expect(await fs.pathExists('/dist/registry/stale-old.json')).toBe(false);
+    it.each([true, false])('preserves caller entries and honors cleanStale=%s', async cleanStale => {
+        const fs = new MemoryFileSystemAdapter();
+        const emitter = new DiskEmitter(fs);
+        const callerEntries = {
+            'robots.txt': 'caller resource',
+            'deps.dot': 'digraph {}',
+            'nested.json/info.txt': 'caller directory',
+            'nested/info.txt': 'caller directory',
+        };
+        const staleEntries = { 'stale.json': '{}', 'deps.json': '{}' };
+        for (const [name, content] of Object.entries({ ...callerEntries, ...staleEntries })) {
+            await fs.writeFile(path.join(output, name), content);
+        }
+
+        const result = await emitter.emit(first, output, { cleanStale });
+        expect(result.cleanedCount).toBe(cleanStale ? Object.keys(staleEntries).length : 0);
+        for (const [name, content] of Object.entries(callerEntries)) {
+            expect(await fs.readFile(path.join(output, name))).toBe(content);
+        }
+        for (const name of Object.keys(staleEntries)) {
+            expect(await fs.pathExists(path.join(output, name))).toBe(!cleanStale);
+        }
+        expect([...(await readRegistrySnapshot(fs, output)).items.keys()]).toEqual(['button']);
+    });
+
+    it('preserves a caller directory that conflicts with a generated filename', async () => {
+        const callerFile = path.join(output, buttonFile, 'owned.txt');
+        const content = 'caller data inside a directory';
+        const fs = new MemoryFileSystemAdapter({ [callerFile]: content });
+        const emitter = new DiskEmitter(fs);
+
+        await expect(emitter.emit(first, output)).rejects.toThrow('Registry output file conflicts');
+        expect(await fs.readFile(callerFile)).toBe(content);
+        expect(await fs.pathExists(path.join(output, INDEX_FILENAME))).toBe(false);
+    });
+
+    it('serializes same-adapter publishers and keeps successful output after a queued failure', async () => {
+        const fs = new MemoryFileSystemAdapter();
+        const emitter = new DiskEmitter(fs);
+        await emitter.emit(first, output);
+        let arrived!: () => void;
+        let proceed!: () => void;
+        const entered = new Promise<void>(resolve => { arrived = resolve; });
+        const gate = new Promise<void>(resolve => { proceed = resolve; });
+
+        const successful = emitter.build(output, async () => {
+            arrived();
+            await gate;
+            return next;
+        });
+        await entered;
+        const compile = vi.fn(async () => {
+            throw new Error('queued build failed');
+        });
+        const failed = expect(new DiskEmitter(fs).build(path.join(output, '.'), compile)).rejects.toThrow('queued build failed');
+        await new Promise<void>(resolve => { setImmediate(resolve); });
+        expect(compile).not.toHaveBeenCalled();
+        proceed();
+        await successful;
+        await failed;
+        expect((await readRegistrySnapshot(fs, output)).items.get('button')?.integrity).toBe(next.items.get('button')?.integrity);
+    });
+
+    it('keeps the output symlink and restores its real target after an interrupted switch', async () => {
+        const folder = await mkdtemp(path.join(tmpdir(), 'brutx-registry-link-'));
+        const fs = new DiskFileSystemAdapter();
+        try {
+            const realParent = await fs.realpath(folder);
+            const target = path.join(realParent, 'target');
+            const alias = path.join(folder, 'alias');
+            const emitter = new DiskEmitter(fs);
+            await emitter.emit(first, target);
+            await symlink(target, alias, process.platform === 'win32' ? 'junction' : 'dir');
+            const recovery = path.join(registryPublicationDirectory(target), 'previous');
+            await fs.rename(target, recovery);
+
+            const restored = await readPublishedRegistry(fs, alias, dir => readRegistrySnapshot(fs, dir));
+            expect(restored.items.get('button')?.integrity).toBe(first.items.get('button')?.integrity);
+            await emitter.emit(next, alias);
+            expect((await fs.lstat(alias)).isSymbolicLink()).toBe(true);
+            expect((await readRegistrySnapshot(fs, target)).items.get('button')?.integrity).toBe(next.items.get('button')?.integrity);
+        } finally {
+            await rm(folder, { force: true, recursive: true });
+        }
+    });
+
+    it('reads a stable published directory without creating transaction files', async () => {
+        const fs = new MemoryFileSystemAdapter();
+        await new DiskEmitter(fs).emit(first, output);
+        const before = fs.dump();
+        const ensureDir = vi.spyOn(fs, 'ensureDir');
+        const snapshot = await readPublishedRegistry(fs, output, directory => readRegistrySnapshot(fs, directory));
+
+        expect(snapshot.items.size).toBe(first.items.size);
+        expect(ensureDir).not.toHaveBeenCalled();
+        expect(fs.dump()).toEqual(before);
+    });
+
+    it('preserves a snapshot through candidate write and switch failures, then publishes on retry', async () => {
+        const fs = new MemoryFileSystemAdapter();
+        const emitter = new DiskEmitter(fs);
+        await emitter.emit(first, output);
+        await fs.writeFile(path.join(output, 'nested.json/info.txt'), 'unchanged on failure');
+        const baseline = fs.dump();
+
+        const write = fs.writeJson.bind(fs);
+        const writeFailure = vi.spyOn(fs, 'writeJson').mockImplementation(async (filename, data, options) => {
+            if (filename === path.join(candidate, INDEX_FILENAME)) throw new Error('candidate write failed');
+            await write(filename, data, options);
+        });
+        await expect(emitter.emit(next, output)).rejects.toThrow('candidate write failed');
+        expect(fs.dump()).toEqual(baseline);
+        writeFailure.mockRestore();
+
+        const rename = fs.rename.bind(fs);
+        const switchFailure = vi.spyOn(fs, 'rename').mockImplementation(async (from, to) => {
+            if (from === candidate) throw new Error('candidate switch failed');
+            await rename(from, to);
+        });
+        await expect(emitter.emit(next, output)).rejects.toThrow('candidate switch failed');
+        expect(fs.dump()).toEqual(baseline);
+        switchFailure.mockRestore();
+
+        await emitter.emit(next, output);
+        expect((await readRegistrySnapshot(fs, output)).items.get('button')?.integrity).toBe(next.items.get('button')?.integrity);
+        expect(await fs.pathExists(previous)).toBe(false);
+        expect(await fs.pathExists(candidate)).toBe(false);
+    });
+
+    it('restores the previous directory before work starts after an interrupted switch', async () => {
+        const fs = new MemoryFileSystemAdapter();
+        const emitter = new DiskEmitter(fs);
+        await emitter.emit(first, output);
+        const baseline = fs.dump();
+
+        await fs.rename(output, previous);
+        await fs.writeJson(path.join(candidate, buttonFile), next.items.get('button'));
+        await expect(emitter.build(output, async () => {
+            expect(fs.dump()).toEqual(baseline);
+            throw new Error('compilation failed');
+        })).rejects.toThrow('compilation failed');
+        expect(fs.dump()).toEqual(baseline);
+        await emitter.emit(next, output);
+        expect((await readRegistrySnapshot(fs, output)).items.get('button')?.integrity).toBe(next.items.get('button')?.integrity);
+    });
+
+    it('refuses to publish a candidate containing a valid item from another snapshot', async () => {
+        const fs = new MemoryFileSystemAdapter();
+        const emitter = new DiskEmitter(fs);
+        await emitter.emit(first, output);
+        const baseline = fs.dump();
+        const mixed = { ...next, items: first.items };
+        await expect(emitter.emit(mixed, output)).rejects.toThrow(/\[button.json\].*does not match index.json/);
+        expect(fs.dump()).toEqual(baseline);
+    });
+
+    it('refuses to publish a candidate with an undelivered runtime module', async () => {
+        const fs = new MemoryFileSystemAdapter();
+        const emitter = new DiskEmitter(fs);
+        await emitter.emit(first, output);
+        const baseline = fs.dump();
+        const broken = makeResult(
+            '<script setup lang="ts">import "./Missing.vue";</script><template><button /></template>',
+            '0.2.0',
+        );
+        await expect(emitter.emit(broken, output)).rejects.toThrow('Missing.vue');
+        expect(fs.dump()).toEqual(baseline);
+    });
+
+    it.each([INDEX_FILENAME, MANIFEST_FILENAME, SBOM_FILENAME, buttonFile])(
+        'rejects published snapshots with %s missing',
+        async (filename) => {
+            const fs = new MemoryFileSystemAdapter();
+            await new DiskEmitter(fs).emit(first, output);
+            await fs.remove(path.join(output, filename));
+            await expect(readRegistrySnapshot(fs, output)).rejects.toThrow(`[${filename}]`);
+        },
+    );
+
+    it('rejects an old SBOM and a stale timestamp with otherwise identical inputs', async () => {
+        const fs = new MemoryFileSystemAdapter();
+        const emitter = new DiskEmitter(fs);
+        await emitter.emit(next, output);
+        await fs.writeJson(path.join(output, SBOM_FILENAME), first.sbom);
+        await expect(readRegistrySnapshot(fs, output)).rejects.toThrow('manifestIntegrity does not match');
+
+        const timestamped = makeResult('<template><button /></template>', '0.1.0', '2026-12-01T00:00:00.000Z');
+        await emitter.emit(timestamped, output);
+        await fs.writeJson(path.join(output, SBOM_FILENAME), first.sbom);
+        await expect(readRegistrySnapshot(fs, output)).rejects.toThrow('SBOM metadata or components do not match');
     });
 });

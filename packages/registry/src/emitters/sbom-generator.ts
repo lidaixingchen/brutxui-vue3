@@ -65,14 +65,7 @@ export function computeSbomSerialNumber(
     return `urn:uuid:${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
 }
 
-/**
- * 构建 CycloneDX 1.5 格式的 SBOM 数据对象。
- */
-export function buildRegistrySbom(
-    index: RegistryIndex,
-    manifestIntegrity: string,
-    options: SbomGeneratorOptions = {}
-): RegistrySbom {
+export function projectSbomComponents(index: RegistryIndex): SbomComponent[] {
     const components: SbomComponent[] = [];
     const seenNpmDeps = new Set<string>();
 
@@ -105,8 +98,18 @@ export function buildRegistrySbom(
         });
     }
 
-    components.sort((a, b) => a['bom-ref'].localeCompare(b['bom-ref']));
+    return components.sort((a, b) => a['bom-ref'].localeCompare(b['bom-ref']));
+}
 
+/**
+ * 构建 CycloneDX 1.5 格式的 SBOM 数据对象。
+ */
+export function buildRegistrySbom(
+    index: RegistryIndex,
+    manifestIntegrity: string,
+    options: SbomGeneratorOptions = {}
+): RegistrySbom {
+    const components = projectSbomComponents(index);
     const core = { bomFormat: SBOM_FORMAT, specVersion: SBOM_SPEC_VERSION, components };
     const integrity = computeSbomIntegrity(core);
     const sbomBase = {

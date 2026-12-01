@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { isComponentSourceDirectory, isComponentSourceFile } from 'brutx-shared-vue/scan';
+import { registryPublicationDirectory } from '../emitters/snapshot-publication.js';
 import type { CompilerPaths } from '../compiler/types.js';
 
 export const WATCH_DEBOUNCE_MS = 100;
@@ -156,6 +157,7 @@ export class RegistryWatcher {
         const outputDir = path.resolve(this.paths.outputDir);
         const parent = path.dirname(outputDir);
         return containsPath(outputDir, filename)
+            || containsPath(registryPublicationDirectory(outputDir), filename)
             || filename === path.join(parent, '.registry-cache.json')
             || filename === path.join(parent, 'bench.json');
     }

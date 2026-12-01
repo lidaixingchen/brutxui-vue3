@@ -119,7 +119,7 @@ export interface CompiledItemResult {
     name: string;
     item: RegistryItem;
     sourceHash: string;
-    cached: boolean;
+    inputUnchanged: boolean;
     durationMs: number;
 }
 

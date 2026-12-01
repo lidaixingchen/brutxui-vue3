@@ -1,44 +1,37 @@
 import type { FileSystemAdapter } from '../fs/file-system-adapter.js';
 import type { CompiledRegistryResult } from '../compiler/types.js';
+import type { EmitResult } from '../emitters/disk-emitter.js';
 
 export interface BenchmarkMetrics {
     timestamp: string;
-    totalDurationMs: number;
-    itemCount: number;
-    cachedCount: number;
-    builtCount: number;
-    items: Record<string, { durationMs: number; cached: boolean }>;
+    compilationDurationMs: number;
+    compiledItemCount: number;
+    writtenFileCount: number;
+    unchangedInputCount: number;
+    items: Record<string, { durationMs: number; inputUnchanged: boolean }>;
 }
 
 export class BenchmarkTracker {
     constructor(
         private fs: FileSystemAdapter,
-        private benchFilePath: string
+        private benchFilePath: string,
     ) {}
 
-    public createMetrics(result: CompiledRegistryResult): BenchmarkMetrics {
+    public createMetrics(result: CompiledRegistryResult, emitted: EmitResult): BenchmarkMetrics {
         const items: BenchmarkMetrics['items'] = {};
-        let cachedCount = 0;
-        let builtCount = 0;
+        let unchangedInputCount = 0;
 
-        for (const itemRes of result.itemResults) {
-            items[itemRes.name] = {
-                durationMs: itemRes.durationMs,
-                cached: itemRes.cached,
-            };
-            if (itemRes.cached) {
-                cachedCount++;
-            } else {
-                builtCount++;
-            }
+        for (const { name, durationMs, inputUnchanged } of result.itemResults) {
+            items[name] = { durationMs, inputUnchanged };
+            if (inputUnchanged) unchangedInputCount++;
         }
 
         return {
             timestamp: new Date().toISOString(),
-            totalDurationMs: result.totalDurationMs,
-            itemCount: result.itemResults.length,
-            cachedCount,
-            builtCount,
+            compilationDurationMs: result.totalDurationMs,
+            compiledItemCount: result.itemResults.length,
+            writtenFileCount: emitted.writtenCount,
+            unchangedInputCount,
             items,
         };
     }

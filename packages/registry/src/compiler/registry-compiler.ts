@@ -21,6 +21,7 @@ import { isComponentSourceDirectory, isComponentSourceFile, relativeModulePath, 
 import type { FileSystemAdapter } from '../fs/file-system-adapter.js';
 import { DiskFileSystemAdapter } from '../fs/disk-fs.js';
 import { buildRegistrySbom, resolveRegistryBuildTimestamp } from '../emitters/sbom-generator.js';
+import { projectRegistryIndexItem, REGISTRY_INDEX_SCHEMA_URL, REGISTRY_MANIFEST_SCHEMA_URL } from '../emitters/snapshot-contract.js';
 import { assertRegistryDependencyGraph } from './dependency-graph.js';
 import { findUndeliveredRegistryImports } from './delivery-imports.js';
 import { rewriteImports } from './ast-rewriter.js';
@@ -67,7 +68,6 @@ const DEFAULT_PATHS: CompilerPaths = {
     apiContractPath: path.resolve(__dirname, '../../../ui/api-contract.ts'),
 };
 
-const REGISTRY_MANIFEST_SCHEMA_URL = 'https://lidaixingchen.github.io/brutxui-vue3/registry-manifest.schema.json';
 const REGISTRY_SCHEMA_VERSION = 1;
 
 export class RegistryCompiler {
@@ -431,7 +431,7 @@ export class RegistryCompiler {
             name,
             item,
             sourceHash,
-            cached: false,
+            inputUnchanged: false,
             durationMs,
         };
     }
@@ -495,7 +495,7 @@ export class RegistryCompiler {
             name: 'locale-zh-cn',
             item,
             sourceHash: localeHash,
-            cached: false,
+            inputUnchanged: false,
             durationMs,
         };
     }
@@ -518,52 +518,27 @@ export class RegistryCompiler {
             const compiled = await this.compileItemWithSession(name, mergedRegistry, analysisSession);
             const res: CompiledItemResult = {
                 ...compiled,
-                cached: previousCache[name] === compiled.sourceHash,
+                inputUnchanged: previousCache[name] === compiled.sourceHash,
             };
             itemsMap.set(name, res.item);
             itemResults.push(res);
             cacheRecord[name] = res.sourceHash;
 
-            indexItems.push({
-                name: res.item.name,
-                type: res.item.type,
-                title: res.item.title,
-                description: res.item.description,
-                category: res.item.category,
-                examples: res.item.examples,
-                status: res.item.status,
-                replacement: res.item.replacement,
-                dependencies: res.item.dependencies,
-                registryDependencies: res.item.registryDependencies,
-                files: res.item.files.map(f => ({ path: f.path, type: f.type })),
-                tailwind: this.tailwindConfig,
-                cssVars: this.cssVars,
-                integrity: res.item.integrity,
-            });
+            indexItems.push(projectRegistryIndexItem(res.item));
         }
 
         // 2. 编译 locale-zh-cn
         const compiledLocale = await this.compileLocaleZhCn();
-        const localeRes: CompiledItemResult = {
-            ...compiledLocale,
-            cached: previousCache[compiledLocale.name] === compiledLocale.sourceHash,
-        };
-        itemsMap.set(localeRes.name, localeRes.item);
-        itemResults.push(localeRes);
-        cacheRecord[localeRes.name] = localeRes.sourceHash;
-
-        indexItems.push({
-            name: localeRes.item.name,
-            type: localeRes.item.type,
-            title: localeRes.item.title,
-            description: localeRes.item.description,
-            dependencies: localeRes.item.dependencies,
-            registryDependencies: localeRes.item.registryDependencies,
-            files: localeRes.item.files.map(f => ({ path: f.path, type: f.type })),
-            tailwind: this.tailwindConfig,
-            cssVars: this.cssVars,
-            integrity: localeRes.item.integrity,
-        });
+        if (compiledLocale.item.files.length > 0) {
+            const localeRes: CompiledItemResult = {
+                ...compiledLocale,
+                inputUnchanged: previousCache[compiledLocale.name] === compiledLocale.sourceHash,
+            };
+            itemsMap.set(localeRes.name, localeRes.item);
+            itemResults.push(localeRes);
+            cacheRecord[localeRes.name] = localeRes.sourceHash;
+            indexItems.push(projectRegistryIndexItem(localeRes.item));
+        }
 
         assertRegistryDependencyGraph(indexItems);
         const deliveryImportErrors = [...itemsMap.values()].flatMap(item => findUndeliveredRegistryImports(item, itemsMap));
@@ -576,7 +551,7 @@ export class RegistryCompiler {
 
         // 3. 构建 RegistryIndex
         const index: RegistryIndex = {
-            $schema: 'https://ui.shadcn.com/schema/registry.json',
+            $schema: REGISTRY_INDEX_SCHEMA_URL,
             name: 'brutx-ui-vue',
             schemaVersion: REGISTRY_SCHEMA_VERSION,
             registryVersion: resolvedVersion,

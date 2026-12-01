@@ -1,42 +1,20 @@
-import path from 'node:path'
-import { COMPONENT_METADATA, type ComponentMetadataEntry, type MergedRegistryEntry, type RegistryIndex, type RegistryIndexItem, type RegistryItem } from 'brutx-shared-vue'
-import { extractClassifiedModuleSpecifiers } from 'brutx-shared-vue/ast'
-import { createModuleResolver, getModuleSpecifierPath } from 'brutx-shared-vue/module-resolver'
-import { toPosixPath } from 'brutx-shared-vue/path'
+import type { ComponentMetadataEntry, MergedRegistryEntry, RegistryItem } from 'brutx-shared-vue'
 import { projectPublicIndexExports } from '../../shared/src/ast/public-index-projection.js'
 import type { RegistryReferenceItem } from '../src/compiler/dependency-graph.js'
-import { requiresRuntimeModule } from '../src/compiler/ast-rewriter.js'
-import { analyzeRegistryDeliveryImports, findUndeliveredRegistryImports, MODULE_SOURCE_PATTERN } from '../src/compiler/delivery-imports.js'
+import { compareStringArrays } from '../src/emitters/snapshot-contract.js'
 
+export { validateRegistryItemDelivery, validateRegistryItemInternalImports } from '../src/compiler/delivery-validation.js'
 export { findRegistryDependencyCycles, type RegistryReferenceItem } from '../src/compiler/dependency-graph.js'
 
-export const REGISTRY_MANIFEST_SCHEMA_URL = 'https://lidaixingchen.github.io/brutxui-vue3/registry-manifest.schema.json'
+export {
+    REGISTRY_MANIFEST_SCHEMA_URL,
+    validateRegistryManifestConsistency,
+    type RegistryBuildManifestSnapshot,
+} from '../src/emitters/snapshot-contract.js'
 
 export interface UnknownRegistryReference {
     component: string
     dependency: string
-}
-
-export interface RegistryBuildManifestItem {
-    integrity: string
-    fileCount: number
-    dependencies: string[]
-    registryDependencies: string[]
-    category?: RegistryIndexItem['category']
-    examples?: string[]
-    status?: RegistryIndexItem['status']
-    replacement?: string
-}
-
-export interface RegistryBuildManifestSnapshot {
-    $schema: string
-    name: string
-    schemaVersion: number
-    registryVersion: string
-    buildTimestamp: string | null
-    gitCommit: string | null
-    itemCount: number
-    items: Record<string, RegistryBuildManifestItem>
 }
 
 export interface ComponentSourceFileInventory {
@@ -53,10 +31,6 @@ export interface DocsComponentPageCoverageOptions {
     exemptions?: Set<string>
     checkMissingPages?: boolean
 }
-
-const REGISTRY_ITEM_IGNORED_IMPORTS = new Set([
-    'lib/utils.ts',
-])
 
 export function findUnknownRegistryReferences(items: RegistryReferenceItem[]): UnknownRegistryReference[] {
     const knownNames = new Set(items.map(item => item.name))
@@ -190,89 +164,6 @@ export function formatDependencyGraphDot(items: RegistryReferenceItem[]): string
  */
 export function formatDependencyGraphJson(items: RegistryReferenceItem[]): DependencyGraph {
     return buildDependencyGraph(items)
-}
-
-export function validateRegistryManifestConsistency(
-    manifest: RegistryBuildManifestSnapshot,
-    index: Pick<RegistryIndex, 'name' | 'schemaVersion' | 'registryVersion' | 'items'>
-): string[] {
-    const errors: string[] = []
-    const indexItems = index.items
-    const indexByName = new Map(indexItems.map(item => [item.name, item]))
-    const manifestItemNames = Object.keys(manifest.items)
-    const manifestNames = new Set(manifestItemNames)
-
-    if (manifest.$schema !== REGISTRY_MANIFEST_SCHEMA_URL) {
-        errors.push(`$schema "${manifest.$schema}" does not match expected "${REGISTRY_MANIFEST_SCHEMA_URL}"`)
-    }
-
-    if (manifest.name !== index.name) {
-        errors.push(`name "${manifest.name}" does not match index name "${index.name}"`)
-    }
-
-    if (manifest.schemaVersion !== index.schemaVersion) {
-        errors.push(`schemaVersion ${manifest.schemaVersion} does not match index schemaVersion ${index.schemaVersion}`)
-    }
-
-    if (manifest.registryVersion !== index.registryVersion) {
-        errors.push(`registryVersion "${manifest.registryVersion}" does not match index registryVersion "${index.registryVersion}"`)
-    }
-
-    if (manifest.itemCount !== indexItems.length) {
-        errors.push(`itemCount ${manifest.itemCount} does not match index item count ${indexItems.length}`)
-    }
-
-    if (manifest.buildTimestamp !== null && Number.isNaN(Date.parse(manifest.buildTimestamp))) {
-        errors.push(`buildTimestamp "${manifest.buildTimestamp}" is not a valid date-time`)
-    }
-
-    if (manifest.gitCommit !== null && manifest.gitCommit.length === 0) {
-        errors.push('gitCommit must be null or a non-empty string')
-    }
-
-    if (manifestItemNames.join('\0') !== [...manifestItemNames].sort((a, b) => a.localeCompare(b)).join('\0')) {
-        errors.push('manifest items must be sorted by name')
-    }
-
-    for (const item of indexItems) {
-        const manifestItem = manifest.items[item.name]
-        if (!manifestItem) {
-            errors.push(`missing item "${item.name}"`)
-            continue
-        }
-
-        if (manifestItem.integrity !== item.integrity) {
-            errors.push(`item "${item.name}" integrity mismatch`)
-        }
-
-        if (manifestItem.fileCount !== item.files.length) {
-            errors.push(`item "${item.name}" fileCount ${manifestItem.fileCount} does not match index file count ${item.files.length}`)
-        }
-
-        compareStringArrays(errors, item.name, 'dependencies', manifestItem.dependencies, item.dependencies)
-        compareStringArrays(errors, item.name, 'registryDependencies', manifestItem.registryDependencies, item.registryDependencies)
-        compareStringArrays(errors, item.name, 'examples', manifestItem.examples ?? [], item.examples ?? [])
-
-        if (manifestItem.category !== item.category) {
-            errors.push(`item "${item.name}" category mismatch`)
-        }
-
-        if (manifestItem.status !== item.status) {
-            errors.push(`item "${item.name}" status mismatch`)
-        }
-
-        if (manifestItem.replacement !== item.replacement) {
-            errors.push(`item "${item.name}" replacement mismatch`)
-        }
-    }
-
-    for (const name of manifestNames) {
-        if (!indexByName.has(name)) {
-            errors.push(`extra item "${name}"`)
-        }
-    }
-
-    return errors
 }
 
 export function validateComponentSourceFiles(
@@ -486,93 +377,6 @@ function extractSidebarSlug(link: string, linkPrefix: string): string | null {
     return link.slice(linkPrefix.length).replace(/\.html$/, '')
 }
 
-type RegistryDeliveryItem = Pick<RegistryItem, 'name' | 'files' | 'registryDependencies'>
-
-const SHARED_DELIVERY_PREFIXES = ['composables/', 'locales/', 'lib/', 'directives/', 'types/']
-const TEMPLATE_ASSET_DELIVERY_PATTERN = /^(?:assets\/|components\/ui\/[^/]+\/).+/u
-
-export function validateRegistryItemDelivery(
-    item: RegistryDeliveryItem,
-    items?: ReadonlyMap<string, RegistryDeliveryItem>,
-): string[] {
-    const { errors, templateAssets } = analyzeRegistryDeliveryImports(item, items)
-    const directPrefixes = [`components/ui/${item.name}/`, ...SHARED_DELIVERY_PREFIXES]
-    const hasDirectOwnership = (file: string) => directPrefixes.some(prefix => file.startsWith(prefix))
-    const referencedAssets = new Set(templateAssets
-        .filter(({ importer }) => hasDirectOwnership(importer))
-        .map(({ target }) => target))
-
-    for (const { path: file } of item.files) {
-        if (hasDirectOwnership(file) || (TEMPLATE_ASSET_DELIVERY_PATTERN.test(file) && referencedAssets.has(file))) continue
-        errors.push(`File path "${file}" must be within ${directPrefixes.map(prefix => `"${prefix}"`).join(', ')} or be a referenced template asset under "assets/" or "components/ui/".`)
-    }
-
-    return [...errors, ...validateRegistryRuntimeImports(item)]
-}
-
-export function validateRegistryItemInternalImports(
-    item: RegistryDeliveryItem,
-    items?: ReadonlyMap<string, RegistryDeliveryItem>,
-): string[] {
-    return [...findUndeliveredRegistryImports(item, items), ...validateRegistryRuntimeImports(item)]
-}
-
-function validateRegistryRuntimeImports(item: RegistryDeliveryItem): string[] {
-    const errors: string[] = []
-    const registryDependencies = new Set(item.registryDependencies)
-    const rootDir = path.resolve('registry-item')
-    const files = new Set(
-        [...item.files.map(file => file.path), ...REGISTRY_ITEM_IGNORED_IMPORTS]
-            .map(file => toPosixPath(path.resolve(rootDir, file))),
-    )
-    const moduleResolver = createModuleResolver({
-        rootDir,
-        aliases: [{ find: '@', replacement: rootDir }],
-        fileExists: filename => files.has(filename),
-    })
-
-    for (const file of item.files) {
-        if (!MODULE_SOURCE_PATTERN.test(file.path)) continue
-        const classifiedSpecifiers = extractClassifiedModuleSpecifiers(file.content, file.path)
-        const filename = path.resolve(rootDir, file.path)
-        for (const classified of classifiedSpecifiers) {
-            if (classified.isTypeOnly || classified.isTemplateAsset) continue
-            const modulePath = getModuleSpecifierPath(classified.specifier)
-            const directComponentAlias = /^@\/components\/([a-zA-Z0-9-]+)(?:\/|$)/.exec(
-                modulePath,
-            )
-            const directComponentName = directComponentAlias?.[1]
-            if (directComponentName && COMPONENT_METADATA[directComponentName]) {
-                errors.push(
-                    `file "${file.path}" imports "${classified.specifier}", but known component aliases must use "@/components/ui/${directComponentName}" in registry items`,
-                )
-            }
-
-            const expectedPath = /^(?:\.{1,2})(?:\/|$)/u.test(modulePath)
-                ? normalizeRegistryImportPath('', toPosixPath(path.relative(rootDir, path.resolve(path.dirname(filename), modulePath))))
-                : resolveRegistryAliasImport(item.name, modulePath)
-
-            if (!expectedPath) continue
-
-            if (moduleResolver.resolve(filename, classified.specifier, 'runtime').kind !== 'internal') {
-                if (expectedPath.startsWith('locales/') && registryDependencies.has('locale-zh-cn')) {
-                    continue
-                }
-
-                errors.push(`file "${file.path}" imports "${classified.specifier}", but generated registry item is missing "${expectedPath}"`)
-            }
-        }
-
-        for (const depName of extractCrossComponentImports(item.name, classifiedSpecifiers)) {
-            if (!registryDependencies.has(depName)) {
-                errors.push(`file "${file.path}" imports "@/components/ui/${depName}/...", but "${depName}" is not declared in registryDependencies`)
-            }
-        }
-    }
-
-    return errors
-}
-
 /**
  * Classify a module specifier into one of four registry-relevant categories.
  *
@@ -666,68 +470,6 @@ function isStyleAssetSpecifier(specifier: string): boolean {
     return /\.(?:css|scss|sass|less|styl|pcss|postcss)$/.test(specifier)
 }
 
-function extractCrossComponentImports(
-    itemName: string,
-    specifiers: ReturnType<typeof extractClassifiedModuleSpecifiers>,
-): string[] {
-    const deps = new Set<string>()
-
-    for (const classified of specifiers) {
-        if (!requiresRuntimeModule(classified) || classified.isTemplateAsset) continue
-
-        const cleanSpecifier = classified.specifier.split(/[?#]/)[0]
-        const match = /^@\/components\/ui\/([a-zA-Z0-9-]+)(?:\/|$)/.exec(cleanSpecifier)
-        if (!match) continue
-        const depName = match[1]
-        if (depName !== itemName) {
-            deps.add(depName)
-        }
-    }
-
-    return Array.from(deps)
-}
-
-function resolveRegistryAliasImport(itemName: string, cleanSpecifier: string): string | null {
-    if (cleanSpecifier.startsWith('@/types/')) {
-        return normalizeRegistryImportPath('types/', cleanSpecifier.slice('@/types/'.length))
-    }
-
-    if (cleanSpecifier.startsWith('@/lib/')) {
-        return normalizeRegistryImportPath('lib/', cleanSpecifier.slice('@/lib/'.length))
-    }
-
-    if (cleanSpecifier.startsWith('@/composables/')) {
-        return normalizeRegistryImportPath('composables/', cleanSpecifier.slice('@/composables/'.length))
-    }
-
-    if (cleanSpecifier.startsWith('@/directives/')) {
-        return normalizeRegistryImportPath('directives/', cleanSpecifier.slice('@/directives/'.length))
-    }
-
-    if (cleanSpecifier.startsWith('@/locales/')) {
-        return normalizeRegistryImportPath('locales/', cleanSpecifier.slice('@/locales/'.length))
-    }
-
-    const componentPrefix = `@/components/ui/${itemName}/`
-    if (cleanSpecifier === componentPrefix.slice(0, -1)) {
-        return `components/ui/${itemName}/index.ts`
-    }
-    if (cleanSpecifier.startsWith(componentPrefix)) {
-        return normalizeRegistryImportPath(`components/ui/${itemName}/`, cleanSpecifier.slice(componentPrefix.length))
-    }
-
-    return null
-}
-
-function normalizeRegistryImportPath(prefix: string, relativePath: string): string {
-    return prefix + (hasFileExtension(relativePath) ? relativePath : `${relativePath}.ts`)
-}
-
-function hasFileExtension(filePath: string): boolean {
-    const fileName = filePath.split('/').pop() ?? ''
-    return /\.[a-zA-Z0-9]+$/.test(fileName)
-}
-
 function validateDeclaredFiles(
     errors: string[],
     componentName: string,
@@ -760,27 +502,4 @@ function isSafeRelativeFile(file: string): boolean {
     }
 
     return file.split('/').every(segment => segment.length > 0 && segment !== '.' && segment !== '..')
-}
-
-function compareStringArrays(
-    errors: string[],
-    itemName: string,
-    fieldName: 'dependencies' | 'registryDependencies' | 'examples',
-    manifestValues: readonly string[],
-    indexValues: readonly string[]
-): void {
-    const sortedManifestValues = [...manifestValues].sort()
-    const sortedIndexValues = [...indexValues].sort()
-
-    if (sortedManifestValues.length !== sortedIndexValues.length) {
-        errors.push(`item "${itemName}" ${fieldName} mismatch`)
-        return
-    }
-
-    for (let index = 0; index < sortedIndexValues.length; index++) {
-        if (sortedManifestValues[index] !== sortedIndexValues[index]) {
-            errors.push(`item "${itemName}" ${fieldName} mismatch`)
-            return
-        }
-    }
 }

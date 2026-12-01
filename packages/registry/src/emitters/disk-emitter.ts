@@ -1,10 +1,18 @@
+import { existsSync, renameSync } from 'node:fs';
 import path from 'node:path';
+import { isMainThread } from 'node:worker_threads';
+import { DiskFileSystemAdapter } from '../fs/disk-fs.js';
 import type { FileSystemAdapter } from '../fs/file-system-adapter.js';
 import type { CompiledRegistryResult } from '../compiler/types.js';
+import { readRegistrySnapshot } from './read-registry-snapshot.js';
+import {
+    INDEX_FILENAME,
+    MANIFEST_FILENAME,
+    SBOM_FILENAME,
+} from './snapshot-contract.js';
+import { REGISTRY_PREVIOUS_DIRECTORY, withRegistrySnapshot } from './snapshot-publication.js';
 
-export const INDEX_FILENAME = 'index.json';
-export const MANIFEST_FILENAME = 'registry-manifest.json';
-export const SBOM_FILENAME = 'registry-sbom.json';
+export { INDEX_FILENAME, MANIFEST_FILENAME, SBOM_FILENAME } from './snapshot-contract.js';
 
 export interface EmitOptions {
     cleanStale?: boolean;
@@ -22,78 +30,135 @@ export class DiskEmitter {
     public async emit(
         result: CompiledRegistryResult,
         outputDir: string,
-        options: EmitOptions = {}
+        options: EmitOptions = {},
     ): Promise<EmitResult> {
-        const spaces = options.spaces ?? 2;
-        await this.fs.ensureDir(outputDir);
-        let writtenCount = 0;
-
-        // 1. 写入所有 item JSON
-        for (const [name, item] of result.items.entries()) {
-            const itemPath = path.join(outputDir, `${name}.json`);
-            await this.fs.writeJson(itemPath, item, { spaces });
-            writtenCount++;
-        }
-
-        // 2. 写入 index.json
-        const indexPath = path.join(outputDir, INDEX_FILENAME);
-        await this.fs.writeJson(indexPath, result.index, { spaces });
-        writtenCount++;
-
-        // 3. 写入 registry-manifest.json
-        const manifestPath = path.join(outputDir, MANIFEST_FILENAME);
-        await this.fs.writeJson(manifestPath, result.manifest, { spaces });
-        writtenCount++;
-
-        // 4. 写入 registry-sbom.json
-        const sbomPath = path.join(outputDir, SBOM_FILENAME);
-        await this.fs.writeJson(sbomPath, result.sbom, { spaces });
-        writtenCount++;
-
-        // 5. 扫描并清理过期文件
-        let cleanedCount = 0;
-        if (options.cleanStale !== false) {
-            const activeFileNames = new Set([
-                ...Array.from(result.items.keys()).map(name => `${name}.json`),
-                INDEX_FILENAME,
-                MANIFEST_FILENAME,
-                SBOM_FILENAME,
-            ]);
-            cleanedCount = await this.removeStaleFiles(outputDir, activeFileNames);
-        }
-
-        return {
-            writtenCount,
-            cleanedCount,
-        };
+        const { emitted } = await this.build(outputDir, async () => result, options);
+        return emitted;
     }
 
-    private async removeStaleFiles(outputDir: string, activeFileNames: Set<string>): Promise<number> {
-        try {
-            const entries = await this.fs.readdir(outputDir, { withFileTypes: true });
-            const staleFiles = entries
-                .filter(entry => entry.isFile() && entry.name.endsWith('.json') && !activeFileNames.has(entry.name))
-                .map(entry => path.join(outputDir, entry.name));
+    public async build(
+        outputDir: string,
+        compile: (directory: string) => Promise<CompiledRegistryResult>,
+        options: EmitOptions & {
+            onPublished?: (result: CompiledRegistryResult, emitted: EmitResult, directory: string) => Promise<void>;
+        } = {},
+    ): Promise<{ result: CompiledRegistryResult; emitted: EmitResult }> {
+        return withRegistrySnapshot(this.fs, outputDir, async (transactionDir, outputDir) => {
+            const candidateDir = path.join(transactionDir, 'candidate');
+            const previousDir = path.join(transactionDir, REGISTRY_PREVIOUS_DIRECTORY);
+            await this.fs.remove(candidateDir);
+            await this.fs.remove(previousDir);
 
-            const results = await Promise.allSettled(staleFiles.map(filePath => this.fs.remove(filePath)));
-            let removedCount = 0;
-            const failures: string[] = [];
+            const result = await compile(outputDir);
+            const spaces = options.spaces ?? 2;
+            const files = new Map<string, unknown>(
+                Array.from(result.items, ([name, item]) => [`${name}.json`, item]),
+            );
+            files.set(INDEX_FILENAME, result.index);
+            files.set(MANIFEST_FILENAME, result.manifest);
+            files.set(SBOM_FILENAME, result.sbom);
 
-            results.forEach((res, idx) => {
-                if (res.status === 'fulfilled') {
-                    removedCount++;
-                } else {
-                    failures.push(staleFiles[idx] ?? 'unknown');
+            try {
+                for (const [name, data] of files) {
+                    await this.fs.writeJson(path.join(candidateDir, name), data, { spaces });
                 }
-            });
+                await readRegistrySnapshot(this.fs, candidateDir, { requireExactFileSet: true });
 
-            if (failures.length > 0) {
-                console.warn(`[DiskEmitter] Failed to remove stale file(s): ${failures.join(', ')}`);
+                const hadPrevious = await this.fs.pathExists(outputDir);
+                let cleanedCount = 0;
+                if (hadPrevious) {
+                    const entries = await this.fs.readdir(outputDir, { withFileTypes: true });
+                    for (const entry of entries) {
+                        if (files.has(entry.name)) {
+                            if (!entry.isFile()) {
+                                throw new Error(`Registry output file conflicts with an existing entry: ${path.join(outputDir, entry.name)}`);
+                            }
+                            continue;
+                        }
+                        if (options.cleanStale !== false && entry.isFile() && entry.name.endsWith('.json')) {
+                            cleanedCount++;
+                            continue;
+                        }
+                        await this.fs.copy(path.join(outputDir, entry.name), path.join(candidateDir, entry.name));
+                    }
+                }
+                const currentDir = this.currentWorkingDirectoryInside(outputDir);
+                if (currentDir) {
+                    this.switchCurrentDirectory(outputDir, candidateDir, previousDir, currentDir);
+                } else {
+                    await this.switchDirectories(outputDir, candidateDir, previousDir, hadPrevious);
+                }
+                await this.cleanPrivateDirectory(previousDir);
+                const emitted = { writtenCount: files.size, cleanedCount };
+                await options.onPublished?.(result, emitted, outputDir);
+                return { result, emitted };
+            } finally {
+                await this.cleanPrivateDirectory(candidateDir);
             }
+        });
+    }
 
-            return removedCount;
-        } catch {
-            return 0;
+    private currentWorkingDirectoryInside(directory: string): string | undefined {
+        if (!(this.fs instanceof DiskFileSystemAdapter)) return undefined;
+        const current = process.cwd();
+        const relative = path.relative(directory, current);
+        if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) return undefined;
+        if (!isMainThread) throw new Error(`Publishing a Registry in the working directory requires the main thread: ${directory}`);
+        return current;
+    }
+
+    private async switchDirectories(
+        output: string,
+        candidate: string,
+        previous: string,
+        hadPrevious: boolean,
+    ): Promise<void> {
+        if (hadPrevious) await this.fs.rename(output, previous);
+        try {
+            await this.fs.rename(candidate, output);
+        } catch (error) {
+            if (hadPrevious) {
+                try {
+                    await this.fs.rename(previous, output);
+                } catch (rollbackError) {
+                    throw publicationRollbackError(output, error, rollbackError);
+                }
+            }
+            throw error;
         }
     }
+
+    private switchCurrentDirectory(output: string, candidate: string, previous: string, cwd: string): void {
+        // Windows 锁定进程的当前工作目录。同步切换可在同一轮事件循环内恢复当前路径。
+        process.chdir(path.dirname(output));
+        try {
+            renameSync(output, previous);
+            try {
+                renameSync(candidate, output);
+            } catch (error) {
+                try {
+                    renameSync(previous, output);
+                } catch (rollbackError) {
+                    throw publicationRollbackError(output, error, rollbackError);
+                }
+                throw error;
+            }
+        } finally {
+            if (existsSync(cwd)) process.chdir(cwd);
+        }
+    }
+
+    private async cleanPrivateDirectory(directory: string): Promise<void> {
+        try {
+            await this.fs.remove(directory);
+        } catch (error) {
+            console.warn(`[DiskEmitter] Could not clean ${directory}:`, error);
+        }
+    }
+}
+
+function publicationRollbackError(output: string, error: unknown, rollbackError: unknown): AggregateError {
+    return new AggregateError([error, rollbackError], `Registry publication and rollback failed: ${output}`, {
+        cause: rollbackError,
+    });
 }

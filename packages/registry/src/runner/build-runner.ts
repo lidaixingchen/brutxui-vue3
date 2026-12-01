@@ -116,31 +116,38 @@ export async function runBuild(options: RunnerOptions = {}, buildInputs?: Set<st
     }
 
     try {
-        const { fs, paths, compiler } = await createRegistryCompiler(options);
-        const result = await compiler.compileAll({ forceRebuild: options.forceRebuild, buildInputs });
-
-        // 签名 Manifest（若配置私钥）
-        result.manifest = signManifestFromEnv(result.manifest, { verbose });
-
-        // 发射产物落盘
+        const fs = options.fs ?? new DiskFileSystemAdapter();
+        const paths = { ...getDefaultPaths(), ...(options.paths ?? {}) };
         const emitter = new DiskEmitter(fs);
-        const { writtenCount, cleanedCount } = await emitter.emit(result, paths.outputDir);
+        const { result, emitted } = await emitter.build(paths.outputDir, async outputDir => {
+            const { compiler } = await createRegistryCompiler({ ...options, fs, paths: { ...paths, outputDir } });
+            const compiled = await compiler.compileAll({ forceRebuild: options.forceRebuild, buildInputs });
+            compiled.manifest = signManifestFromEnv(compiled.manifest, { verbose });
+            return compiled;
+        }, {
+            onPublished: async (compiled, output, outputDir) => {
+                const cacheFilePath = path.join(path.dirname(outputDir), '.registry-cache.json');
+                try {
+                    await fs.writeJson(cacheFilePath, compiled.cacheRecord, { spaces: 2 });
+                } catch (error) {
+                    console.warn('Registry published, but its input cache could not be saved:', error);
+                }
 
-        // 保存缓存
-        const cacheFilePath = path.join(path.dirname(paths.outputDir), '.registry-cache.json');
-        await fs.writeJson(cacheFilePath, result.cacheRecord, { spaces: 2 });
-
-        // 记录基准指标
-        if (isBench) {
-            const benchFilePath = path.join(path.dirname(paths.outputDir), 'bench.json');
-            const tracker = new BenchmarkTracker(fs, benchFilePath);
-            const metrics = tracker.createMetrics(result);
-            await tracker.saveMetrics(metrics);
-            console.log(`📊 Benchmark saved to ${path.relative(process.cwd(), benchFilePath)}`);
-        }
+                if (isBench) {
+                    const benchFilePath = path.join(path.dirname(outputDir), 'bench.json');
+                    const tracker = new BenchmarkTracker(fs, benchFilePath);
+                    try {
+                        await tracker.saveMetrics(tracker.createMetrics(compiled, output));
+                        console.log(`📊 Benchmark saved to ${path.relative(process.cwd(), benchFilePath)}`);
+                    } catch (error) {
+                        console.warn('Registry published, but its benchmark could not be saved:', error);
+                    }
+                }
+            },
+        });
 
         console.log(
-            `✓ Built ${result.items.size} registry items, written ${writtenCount} files (${cleanedCount} cleaned) in ${result.totalDurationMs}ms`
+            `✓ Compiled ${result.itemResults.length} registry items in ${result.totalDurationMs}ms, wrote ${emitted.writtenCount} files (${emitted.cleanedCount} stale items removed)`
         );
     } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
