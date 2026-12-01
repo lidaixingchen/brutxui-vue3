@@ -19,14 +19,12 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
     return proto === Object.prototype || proto === null
 }
 
-/**
- * 深拷贝：优先使用 structuredClone，缺失时（Node < 17、Chrome < 98 等）降级为 JSON 序列化。
- * Locale 为纯数据对象，可安全序列化。
- */
-function deepClone<T>(value: T): T {
-    return typeof structuredClone === 'function'
-        ? structuredClone(value)
-        : (JSON.parse(JSON.stringify(value)) as T)
+function cloneLocaleValue(value: unknown): unknown {
+    if (Array.isArray(value)) return value.map(cloneLocaleValue)
+    if (isPlainObject(value)) {
+        return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, cloneLocaleValue(entry)]))
+    }
+    return value
 }
 
 /** 递归合并：跳过 undefined 键、对未知键告警并忽略、子对象逐层合并。 */
@@ -49,7 +47,7 @@ function mergeObject(target: Record<string, unknown>, source: Record<string, unk
 }
 
 export function mergeLocale(base: Locale, override: DeepPartial<Locale>): Locale {
-    const result = deepClone(base) as unknown as Record<string, unknown>
+    const result = cloneLocaleValue(base) as Record<string, unknown>
     mergeObject(result, override as unknown as Record<string, unknown>)
     return result as unknown as Locale
 }

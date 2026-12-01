@@ -1,4 +1,5 @@
 import { describe, it, expectTypeOf } from 'vitest'
+import type { ComputedRef, DeepReadonly } from 'vue'
 import {
     Button,
     buttonVariants,
@@ -20,6 +21,7 @@ import {
 import type {
     DataTableColumn,
     DataTableProps,
+    Locale,
     SelectOption,
     SelectProps,
 } from 'brutx-ui-vue'
@@ -30,6 +32,7 @@ import { DataTable as SubDataTable, dataTableRootVariants as subDataTableVariant
 import { Form as SubForm } from 'brutx-ui-vue/form'
 import { Select as SubSelect } from 'brutx-ui-vue/select'
 import { useLocale as subUseLocale } from 'brutx-ui-vue/useLocale'
+import { useLocale as composablesUseLocale } from 'brutx-ui-vue/composables'
 
 interface TestItem {
     id: string
@@ -98,6 +101,17 @@ describe('isolated consumer contract - root exports', () => {
 
         // @ts-expect-error - invalid size should be rejected
         buttonVariants({ size: 'huge-size' })
+    })
+
+    it('exposes a deeply readonly locale through every import path', () => {
+        type ReadonlyLocaleRef = ComputedRef<DeepReadonly<Locale>>
+        expectTypeOf<ReturnType<typeof useLocale>['locale']>().toEqualTypeOf<ReadonlyLocaleRef>()
+        expectTypeOf<ReturnType<typeof subUseLocale>['locale']>().toEqualTypeOf<ReadonlyLocaleRef>()
+        expectTypeOf<ReturnType<typeof composablesUseLocale>['locale']>().toEqualTypeOf<ReadonlyLocaleRef>()
+
+        const { locale } = useLocale()
+        // @ts-expect-error 语言包字段由配置方更新。
+        locale.value.avatar.statusOnline = 'Available'
     })
 })
 

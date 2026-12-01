@@ -1,4 +1,4 @@
-import { type ComputedRef, type InjectionKey, type MaybeRef, computed, inject, provide, unref } from 'vue'
+import { type ComputedRef, type DeepReadonly, type InjectionKey, type MaybeRef, computed, inject, provide, readonly, unref } from 'vue'
 import { zhCN } from '../locales/zh-CN'
 import type { Locale } from '../locales/types'
 
@@ -62,14 +62,55 @@ function interpolate(template: string, params?: Record<string, string | number>)
     )
 }
 
-export function useLocale(): { locale: ComputedRef<Locale>; t: TranslateFunction } {
+const localeViews = new WeakMap<object, object>()
+
+function readonlyLocale<T extends object>(source: T): DeepReadonly<T> {
+    const cached = localeViews.get(source)
+    if (cached) return cached as DeepReadonly<T>
+
+    const array = Array.isArray(source)
+    const isLocaleKey = (key: PropertyKey) =>
+        (array && key === 'length') || Object.prototype.propertyIsEnumerable.call(source, key)
+    const read = (key: PropertyKey) => {
+        const value: unknown = Reflect.get(source, key)
+        return typeof value === 'object' && value !== null ? readonlyLocale(value) : value
+    }
+
+    // 独立的代理目标允许只读视图包住冻结对象和跳过 Vue 代理的子对象。
+    const view = readonly(new Proxy(array ? [] : {}, {
+        get(target, key, receiver) {
+            return Reflect.has(source, key) && isLocaleKey(key)
+                ? read(key)
+                : Reflect.get(target, key, receiver)
+        },
+        has(target, key) {
+            return (Reflect.has(source, key) && isLocaleKey(key)) || Reflect.has(target, key)
+        },
+        ownKeys() {
+            return Reflect.ownKeys(source).filter(isLocaleKey)
+        },
+        getOwnPropertyDescriptor(target, key) {
+            if (!isLocaleKey(key)) return undefined
+            if (array && key === 'length') {
+                return { ...Reflect.getOwnPropertyDescriptor(target, key), value: read(key) }
+            }
+            return { configurable: true, enumerable: true, writable: false, value: read(key) }
+        },
+        defineProperty: () => false,
+        setPrototypeOf: () => false,
+        preventExtensions: () => false,
+    }))
+
+    localeViews.set(source, view)
+    return view as DeepReadonly<T>
+}
+
+export function useLocale(): { locale: ComputedRef<DeepReadonly<Locale>>; t: TranslateFunction } {
     const injected = inject<MaybeRef<Locale> | undefined>(LOCALE_INJECTION_KEY, undefined)
     const injectedFallback = inject<MaybeRef<Partial<Locale>> | undefined>(FALLBACK_LOCALE_INJECTION_KEY, undefined)
 
-    const locale = computed<Locale>(() => {
-        const resolved = injected ? unref(injected) : undefined
-        return resolved ?? zhCN
-    })
+    const currentLocale = computed(() => unref(injected) ?? zhCN)
+    const locale = computed(() => readonlyLocale(currentLocale.value))
 
     const fallbackLocale = computed<Partial<Locale>>(() => {
         return injectedFallback ? unref(injectedFallback) : {}
@@ -77,7 +118,7 @@ export function useLocale(): { locale: ComputedRef<Locale>; t: TranslateFunction
 
     function t(path: string, params?: Record<string, string | number>): string {
         // 1. 尝试从用户 locale 查找
-        const currentVal = resolveByPath(locale.value, path)
+        const currentVal = resolveByPath(currentLocale.value, path)
         if (currentVal !== undefined) return interpolate(currentVal, params)
 
         // 2. 尝试从自定义 fallback locale 查找

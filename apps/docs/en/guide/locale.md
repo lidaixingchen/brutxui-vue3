@@ -145,7 +145,7 @@ Resolution chain: `Active locale` → `Custom fallbackLocale` → `Built-in zhCN
 Deep merge with existing locale packs to customize specific messages:
 
 ```ts
-import { zhCN, mergeLocale } from 'brutx-ui-vue'
+import { zhCN, mergeLocale } from 'brutx-ui-vue/locales'
 
 const customZh = mergeLocale(zhCN, {
     command: {
@@ -181,7 +181,7 @@ provideLocale(brutxLocale)
 
 ## useLocale Composable
 
-Read current locale settings or perform interpolated translation:
+Use `locale.value` to read the active locale reactively and `t()` to translate text. The locale pack and its nested fields are readonly. To switch languages, update the `ref` or the source of the `computed` provided by your app or subtree.
 
 ```vue
 <script setup lang="ts">

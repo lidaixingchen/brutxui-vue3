@@ -145,7 +145,7 @@ provideLocale({
 通过 `mergeLocale` 深合并现有语言包，定制特定组件提示文案：
 
 ```ts
-import { zhCN, mergeLocale } from 'brutx-ui-vue'
+import { zhCN, mergeLocale } from 'brutx-ui-vue/locales'
 
 const customZh = mergeLocale(zhCN, {
     command: {
@@ -181,7 +181,7 @@ provideLocale(brutxLocale)
 
 ## useLocale 组合式函数
 
-在自定义组件中读取当前语言包或调用插值翻译：
+在自定义组件中，可通过 `locale.value` 响应式读取当前语言包，通过 `t()` 翻译文本。语言包及其嵌套字段均为只读。切换语言时，更新应用或子树提供的 `ref`，或更新 `computed` 依赖的状态。
 
 ```vue
 <script setup lang="ts">
