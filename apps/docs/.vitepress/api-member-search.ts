@@ -15,6 +15,12 @@ export function getApiFactoryInstanceLabel(locale: ApiLocale): string {
     return locale === 'en' ? 'Factory evaluated per instance' : '按实例调用工厂函数'
 }
 
+export function getApiMemberDescriptionFields(member: ApiMember): string[] {
+    return [member.description, ...member.notes].map(description =>
+        parseApiDescription(description).map(part => part.text).join(''),
+    )
+}
+
 export function getApiMemberSearchFields(member: ApiMember, locale: ApiLocale): string[] {
     const fields = new Set([
         getApiMemberDisplayName(member),
@@ -22,9 +28,7 @@ export function getApiMemberSearchFields(member: ApiMember, locale: ApiLocale): 
         member.type.text,
         ...member.type.literals,
         ...member.type.references.flatMap(reference => [reference.name, reference.text]),
-        ...[member.description, ...member.notes].map(description =>
-            parseApiDescription(description).map(part => part.text).join(''),
-        ),
+        ...getApiMemberDescriptionFields(member),
     ])
 
     const defaultValue = member.kind === 'props' ? member.default : undefined

@@ -30,6 +30,24 @@ const apiPageOptions = {
     docsRoot: path.resolve(import.meta.dirname, '..'),
 }
 const apiSearch = createApiSearchDev(apiPageOptions)
+const apiSearchExcerptsPlugin = {
+    name: 'brutx:api-search-excerpts',
+    enforce: 'pre',
+    transform(source, id) {
+        if (!id.endsWith('/vitepress/dist/client/theme-default/components/VPLocalSearchBox.vue')) return
+
+        // VitePress 在独立的 Vue 应用中渲染搜索摘要，可在挂载前接入 API 成员摘要。
+        const script = '<script lang="ts" setup>'
+        const mount = 'app.mount(div)'
+        if (!source.includes(script) || !source.includes(mount)) {
+            this.error('VitePress 本地搜索组件缺少摘要应用的挂载入口')
+        }
+        const excerptModule = JSON.stringify(path.resolve(import.meta.dirname, 'theme/lib/api-search-excerpts.ts'))
+        return source
+            .replace(script, `${script}\nimport { installApiSearchExcerpts } from ${excerptModule}`)
+            .replace(mount, `installApiSearchExcerpts(app, map)\n        ${mount}`)
+    },
+} satisfies NonNullable<NonNullable<UserConfig['vite']>['plugins']>[number]
 
 /**
  * 扫描 apps/docs/changelog/ 目录，按 major 版本分组生成侧边栏。
@@ -359,7 +377,7 @@ export default defineConfig({
     },
     vite: {
         // @ts-expect-error VitePress 1.x PluginOption 类型与 Vite 8 不兼容 (TS2322)
-        plugins: [tailwindcss(), languageMenuPlugin, siteTranslations.plugin, apiSearch.plugin],
+        plugins: [tailwindcss(), languageMenuPlugin, siteTranslations.plugin, apiSearch.plugin, apiSearchExcerptsPlugin],
         resolve: {
             alias: {
                 '@': import.meta.dirname,

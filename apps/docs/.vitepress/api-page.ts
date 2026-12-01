@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { MarkdownEnv, MarkdownRenderer } from 'vitepress'
 import { getApiMemberAnchorId, getApiMemberSearchFields } from './api-member-search'
-import { renderApiSearchText } from './api-search-sections'
+import type { ApiSearchPage, ApiSearchPanel } from './api-search-sections'
 import type { ApiGroup } from './api-types'
 import {
     createApiPagePosition,
@@ -18,6 +18,7 @@ import {
 } from './api-page-parser'
 
 const SEARCH_RENDERING_KEY = '__brutxApiPageSearchRendering'
+const SEARCH_MARKER_PREFIX = '<!--__brutx-api-search-'
 const SEARCH_CATALOG_MISSING_KEY = '__brutxApiPageSearchCatalogMissing'
 const API_CALLS_KEY = '__brutxApiPageCalls'
 const MARKDOWN_TOKENS_KEY = '__brutxApiPageMarkdownTokens'
@@ -46,7 +47,7 @@ interface SfcScriptBlock {
 }
 
 type MarkdownEnvironment = MarkdownEnv & {
-    [SEARCH_RENDERING_KEY]?: boolean
+    [SEARCH_RENDERING_KEY]?: string
     [SEARCH_CATALOG_MISSING_KEY]?: boolean
     [API_CALLS_KEY]?: ApiPageInvocation[]
     [MARKDOWN_TOKENS_KEY]?: MarkdownToken[]
@@ -161,21 +162,27 @@ export function createApiPageSearchOptions(
             const catalogMissing = dev && !dev.isDataAvailable(options.catalogPath)
             const searchEnv: MarkdownEnvironment = catalogMissing ? { ...env, [SEARCH_CATALOG_MISSING_KEY]: true } : env
             const parsed = parseApiPageMarkdown(source, searchEnv, md)
-            let pageHtml = parsed.html
             const searchEnvironment = parsed.environment
             if (searchEnvironment.frontmatter?.search === false) {
                 if (env.path) dev?.onRender(env.path, [])
                 return ''
             }
 
+            const page: ApiSearchPage = { html: '', panels: [] }
+            let cursor = 0
             for (const call of parsed.calls) {
-                if (call.searchMarker) {
-                    const include = call.search && (dev?.isDataAvailable(call.generatedFile) ?? true)
-                    pageHtml = pageHtml.replace(call.searchMarker, include ? renderSearchProjection(call, options) : '')
+                if (!call.searchMarker) continue
+                const marker = parsed.html.indexOf(call.searchMarker, cursor)
+                if (marker < 0) continue
+                page.html += parsed.html.slice(cursor, marker)
+                cursor = marker + call.searchMarker.length
+                if (call.search && (dev?.isDataAvailable(call.generatedFile) ?? true)) {
+                    page.panels.push(createSearchPanel(call, page.html.length))
                 }
             }
+            page.html += parsed.html.slice(cursor)
             if (env.path) dev?.onRender(env.path, parsed.calls.filter(call => call.search).map(call => call.generatedFile))
-            return pageHtml
+            return JSON.stringify(page)
         },
     }
 }
@@ -185,7 +192,9 @@ export function parseApiPageMarkdown(
     env: MarkdownEnv,
     md: MarkdownRenderer,
 ): { html: string; environment: MarkdownEnvironment; calls: ApiPageInvocation[]; tokens: MarkdownToken[] } {
-    const environment = { ...env, [SEARCH_RENDERING_KEY]: true } as MarkdownEnvironment
+    let markerPrefix = SEARCH_MARKER_PREFIX
+    while (source.includes(markerPrefix)) markerPrefix += '_'
+    const environment = { ...env, [SEARCH_RENDERING_KEY]: markerPrefix } as MarkdownEnvironment
     const html = md.render(source, environment)
     return { html, environment, calls: getApiPageInvocations(environment), tokens: environment[MARKDOWN_TOKENS_KEY] ?? [] }
 }
@@ -217,21 +226,18 @@ export function validateApiPageCalls(
     }
 }
 
-export function renderSearchProjection(call: ApiPageInvocation, _options: ApiPagePluginOptions): string {
+function createSearchPanel(call: ApiPageInvocation, offset: number): ApiSearchPanel {
     const data = readApiGroup(call)
     const components = selectApiComponents(call.group, data, call.subcomponent, call.position)
-    const blocks: string[] = []
-
-    for (const component of components) {
-        for (const member of component.members) {
-            const id = getApiMemberAnchorId(member, call.instance)
-            const title = `${component.name} ${member.name}`
-            const text = getApiMemberSearchFields(member, data.locale).join(' ')
-            blocks.push(`<h3>${escapeHtml(title)} <a href="#${escapeAttribute(id)}">API</a></h3>${renderApiSearchText(escapeHtml(text), data.locale)}`)
-        }
+    return {
+        offset,
+        locale: data.locale,
+        members: components.flatMap(component => component.members.map(member => ({
+            anchor: getApiMemberAnchorId(member, call.instance),
+            title: escapeHtml(`${component.name} ${member.name}`),
+            text: getApiMemberSearchFields(member, data.locale).join(' '),
+        }))),
     }
-
-    return blocks.join('\n')
 }
 
 function rewriteMarkup(
@@ -265,7 +271,9 @@ function rewriteMarkup(
             imports.set(invocation.generatedFile, importName)
         }
         invocation.importName = importName
-        invocation.searchMarker = `<!--__brutx-api-search-${calls.length + tokenCalls.length}-->`
+        if (env[SEARCH_RENDERING_KEY]) {
+            invocation.searchMarker = `${env[SEARCH_RENDERING_KEY]}${calls.length + tokenCalls.length}-->`
+        }
         tokenCalls.push(invocation)
     }
 
@@ -435,10 +443,6 @@ function lineIndexAtOffset(source: string, offset: number): number {
 
 function escapeHtml(value: string): string {
     return value.replace(/[&<>"']/gu, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]!)
-}
-
-function escapeAttribute(value: string): string {
-    return escapeHtml(value)
 }
 
 function renderMissingLegacyAnchors(rendered: string): string {

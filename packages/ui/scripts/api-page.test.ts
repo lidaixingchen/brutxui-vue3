@@ -2,9 +2,12 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createApp, h, resolveComponent } from 'vue'
 import { createMarkdownRenderer, disposeMdItInstance } from '../../../apps/docs/node_modules/vitepress/dist/node/index.js'
 import { createApiPagePlugin, createApiPageSearchOptions, getApiPageInvocations, parseApiPageMarkdown } from '../../../apps/docs/.vitepress/api-page'
 import { splitApiSearchSections } from '../../../apps/docs/.vitepress/api-search-sections'
+import type { ApiGroup } from '../../../apps/docs/.vitepress/api-types'
+import { installApiSearchExcerpts } from '../../../apps/docs/.vitepress/theme/lib/api-search-excerpts'
 
 interface ApiPageTestEnvironment extends Record<string, unknown> {
     path: string
@@ -203,14 +206,13 @@ describe('VitePress 组件 API 页面编译与搜索', () => {
         const relativePath = 'en/components/button.md'
         const env = createEnvironment(relativePath)
         const pageHtml = md.render(source, env)
-        const searchHtml = search._render(source, createEnvironment(relativePath), md)
+        const sections = [...splitApiSearchSections(env.path, search._render(source, createEnvironment(relativePath), md))]
 
         expect(getApiPageInvocations(env)[0]?.subcomponent).toBe('ButtonGroup')
         expect(pageHtml).toMatch(/name="button"\s+subcomponent=(['"])ButtonGroup\1/u)
         expect(pageHtml).toContain('instance="group"')
         expect(env.sfcBlocks?.scriptSetup?.content).toContain('button.en.json')
-        expect(searchHtml).toContain('href="#group-api-component%3Abutton%2FButtonGroup-props-groupLabel"')
-        expect(searchHtml).not.toContain('modelValue')
+        expect(sections.map(section => section.anchor)).toEqual(['group-api-component%3Abutton%2FButtonGroup-props-groupLabel'])
     })
 
     it('不索引 search=false 的 API 调用，也遵循页面级 search:false', async () => {
@@ -238,11 +240,11 @@ describe('VitePress 组件 API 页面编译与搜索', () => {
             '',
             '## 页面结尾',
         ].join('\n')
-        const html = search._render(source, createEnvironment('components/button.md'), md)
+        const env = createEnvironment('components/button.md')
+        const sections = [...splitApiSearchSections(env.path, search._render(source, env, md))]
 
-        expect(html.indexOf('modelValue')).toBeLessThan(html.indexOf('页面结尾'))
-        expect(html).toContain('href="#api-component%3Abutton%2FButton-props-modelValue"')
-        expect(html).not.toMatch(/页面结尾[\s\S]*modelValue/u)
+        expect(sections.find(section => section.anchor === 'api-component%3Abutton%2FButton-props-modelValue')?.titles)
+            .toEqual(['页面', 'Button modelValue'])
 
         await disposeMdItInstance()
         const renderMd = await createRenderer()
@@ -294,14 +296,15 @@ describe('VitePress 组件 API 页面编译与搜索', () => {
             createEnvironment('components/button.md'),
             md,
         )
-        const zhMember = zhHtml.match(/<h3>Button modelValue [^\n]+<\/h3><p data-api-search="zh-CN">([^\n]+)<\/p>/u)?.[1]
-        for (const field of ['按钮标签', '备注', '运行时回退', '按实例调用工厂函数', 'Value summary', 'ButtonValue', 'export type', '&#39;literal&#39;', 'createValue()', 'resolvedValue']) {
+        const member = 'api-component%3Abutton%2FButton-props-modelValue'
+        const zhSections = [...splitApiSearchSections('components/button.md', zhHtml)]
+        const zhMember = zhSections.find(section => section.anchor === `first-${member}`)?.text
+        for (const field of ['按钮标签', '备注', '运行时回退', '按实例调用工厂函数', 'Value summary', 'ButtonValue', 'export type', "'literal'", 'createValue()', 'resolvedValue']) {
             expect(zhMember).toContain(field)
         }
         expect(zhMember).not.toContain('example.com')
         expect(zhMember).not.toContain('Runtime fallback')
-        expect(zhHtml).toContain('href="#first-api-component%3Abutton%2FButton-props-modelValue"')
-        expect(zhHtml).toContain('href="#second-api-component%3Abutton%2FButton-props-modelValue"')
+        expect(zhSections.map(section => section.anchor)).toContain(`second-${member}`)
 
         const enHtml = search._render(
             '<ComponentApi name="button" instance="first" />\n\n<ComponentApi name="button" instance="second" />',
@@ -315,8 +318,8 @@ describe('VitePress 组件 API 页面编译与搜索', () => {
         expect(enHtml).toContain('Runtime fallback')
         expect(enHtml).toContain('Factory evaluated per instance')
         expect(enHtml).not.toContain('运行时回退')
-        expect(enHtml).toContain('href="#first-api-component%3Abutton%2FButton-props-modelValue"')
-        expect(enHtml).toContain('href="#second-api-component%3Abutton%2FButton-props-modelValue"')
+        const enSections = [...splitApiSearchSections('en/components/button.md', enHtml)]
+        expect(enSections.map(section => section.anchor)).toEqual(expect.arrayContaining([`first-${member}`, `second-${member}`]))
         expect(enHtml.match(/<script setup/gu)).toBeNull()
 
         await disposeMdItInstance()
@@ -343,7 +346,7 @@ describe('VitePress 组件 API 页面编译与搜索', () => {
             .toThrow(/\[API_DATA_MEMBER_ID_DUPLICATE\]/u)
     })
 
-    it('保留安全的搜索 HTML，并按纯文本索引中文短语与泛型签名', async () => {
+    it('按纯文本索引中文短语与泛型签名', async () => {
         writeGroup('zh-CN', '接收当前表单的完整值对象，组件内部点击处理器会调用')
         const md = await createRenderer()
         const search = createApiPageSearchOptions(pluginOptions)
@@ -353,8 +356,6 @@ describe('VitePress 组件 API 页面编译与搜索', () => {
         const sections = [...splitApiSearchSections(env.path, html)]
         const member = sections.find(section => section.anchor === 'first-api-component%3Abutton%2FButton-props-modelValue')
 
-        expect(html).toContain('Record&lt;string, unknown&gt;')
-        expect(html).not.toContain('Record<string, unknown>')
         expect(member?.titles).toEqual(['页面', 'API', 'Button modelValue'])
         expect(member?.text).toContain('export type ButtonValue = Record<string, unknown>')
         expect(member?.text).not.toContain('Record&lt;string')
@@ -362,6 +363,179 @@ describe('VitePress 组件 API 页面编译与搜索', () => {
             expect(member?.text.split(/\s+/u).some(term => term.startsWith(phrase))).toBe(true)
         }
         expect(sections.find(section => section.titles.at(-1) === '其他')?.text.trim()).toBe('原有正文')
+    })
+
+    it('同章多个面板独立索引成员，前后正文和提示均归入实际 Markdown 章节', async () => {
+        const md = await createRenderer()
+        const source = [
+            '# 页面',
+            '',
+            '## API 参考',
+            '',
+            '面板前正文',
+            '',
+            '<ComponentApi name="button" subcomponent="Button" instance="first" />',
+            '',
+            '::: tip 复制失败反馈',
+            '面板之间正文',
+            ':::',
+            '',
+            '<ComponentApi name="button" subcomponent="ButtonGroup" instance="second" />',
+            '',
+            '面板后正文不沉底',
+            '',
+            '### 接续章节',
+            '',
+            '接续正文',
+            '',
+            '## 同级章节',
+            '',
+            '同级正文',
+            '',
+            '### 同级子章节',
+            '',
+            '同级子章节正文',
+        ].join('\n')
+        const env = createEnvironment('components/button.md')
+        const html = createApiPageSearchOptions(pluginOptions)._render(source, env, md)
+        const sections = [...splitApiSearchSections(env.path, html)]
+        const section = sections.find(item => item.anchor === 'api-参考')
+        const first = sections.find(item => item.anchor === 'first-api-component%3Abutton%2FButton-props-modelValue')
+        const second = sections.find(item => item.anchor === 'second-api-component%3Abutton%2FButtonGroup-props-groupLabel')
+
+        for (const prose of ['面板前正文', '复制失败反馈', '面板之间正文', '面板后正文不沉底']) {
+            expect(sections.filter(item => item.text.includes(prose))).toEqual([section])
+        }
+        expect(section?.text).not.toContain('按钮标签')
+        expect(first?.titles).toEqual(['页面', 'API 参考', 'Button modelValue'])
+        expect(second?.titles).toEqual(['页面', 'API 参考', 'ButtonGroup groupLabel'])
+        expect(sections.find(item => item.text.includes('接续正文'))?.titles).toEqual(['页面', 'API 参考', '接续章节'])
+        expect(sections.find(item => item.text.includes('同级子章节正文'))?.titles).toEqual(['页面', '同级章节', '同级子章节'])
+    })
+
+    it('仅有面板的页面建立成员索引和独立锚点', async () => {
+        const md = await createRenderer()
+        const env = createEnvironment('en/components/button.md')
+        const source = '<ComponentApi name="button" subcomponent="Button" instance="only" />'
+        const html = createApiPageSearchOptions(pluginOptions)._render(source, env, md)
+        const sections = [...splitApiSearchSections(env.path, html)]
+
+        expect(sections).toEqual([expect.objectContaining({
+            anchor: 'only-api-component%3Abutton%2FButton-props-modelValue',
+            titles: ['Button modelValue'],
+            text: expect.stringContaining('Button label'),
+        })])
+    })
+
+    it('保持面板锚点唯一并区分真实面板、注释及代码示例', async () => {
+        const md = await createRenderer()
+        const env = createEnvironment('components/button.md')
+        const source = [
+            '<!--__brutx-api-search-0-->',
+            '<!--__brutx-api-search-_0-->',
+            '',
+            '## 第一个面板',
+            '',
+            '<!-- <brutx-api-search-members index="0" /> -->',
+            '<!-- <brutx-api-search-members index="5" /> -->',
+            '<!-- <brutx-api-search-members><h3>注释标题 <a href="#fake">API</a></h3></brutx-api-search-members> -->',
+            '',
+            '```vue',
+            '<brutx-api-search-members index="0" />',
+            '<!--__brutx-api-search-__0-->',
+            '<ComponentApi name="button" instance="first" />',
+            '```',
+            '',
+            '<ComponentApi name="button" instance="first" subcomponent="Button" />',
+            '',
+            '## 第二个面板',
+            '',
+            '<brutx-api-search-members index="0" />',
+            '',
+            '<ComponentApi name="button" instance="second" subcomponent="Button" />',
+        ].join('\n')
+        const input = createApiPageSearchOptions(pluginOptions)._render(source, env, md)
+        const sections = [...splitApiSearchSections(env.path, input)]
+
+        expect(sections.map(section => section.anchor)).toEqual([
+            '第一个面板',
+            'first-api-component%3Abutton%2FButton-props-modelValue',
+            '第二个面板',
+            'second-api-component%3Abutton%2FButton-props-modelValue',
+        ])
+        expect(sections[1].titles).toEqual(['第一个面板', 'Button modelValue'])
+        expect(sections[3].titles).toEqual(['第二个面板', 'Button modelValue'])
+    })
+
+    it('跳过静态隐藏的面板，保留静态可见与运行时可见的面板', async () => {
+        const md = await createRenderer()
+        const env = createEnvironment('components/button.md')
+        const source = [
+            '## API',
+            '',
+            '<ComponentApi name="button" subcomponent="Button" instance="disabled" v-if=" false " />',
+            '<ComponentApi name="button" subcomponent="Button" instance="disabledElse" v-else-if="( ( false ) )" />',
+            '',
+            '<ComponentApi name="button" subcomponent="Button" instance="hidden" v-show="false" />',
+            '',
+            '<ComponentApi name="button" subcomponent="Button" instance="visible" v-if="true" />',
+            '',
+            '<ComponentApi name="button" subcomponent="Button" instance="dynamic" v-if="isVisible" />',
+            '',
+            '<ComponentApi name="button" subcomponent="Button" instance="truthy" v-if="\'false\'" />',
+        ].join('\n')
+        const inputs = vi.fn()
+        const search = createApiPageSearchOptions(pluginOptions, { onRender: inputs, isDataAvailable: () => true })
+        const sections = [...splitApiSearchSections(env.path, search._render(source, env, md))]
+
+        expect(sections.filter(section => section.anchor?.includes('api-component')).map(section => section.anchor)).toEqual(
+            ['visible', 'dynamic', 'truthy'].map(instance => `${instance}-api-component%3Abutton%2FButton-props-modelValue`),
+        )
+        expect(inputs.mock.calls[0][1]).toHaveLength(3)
+    })
+
+    it.each([
+        ['zh-CN', '按钮标签', '备注'],
+        ['en', 'Button label', 'Member note'],
+    ])('在 %s 摘要应用中读取成员说明和备注，保留普通章节内容', (locale, description, note) => {
+        const data: ApiGroup = JSON.parse(fs.readFileSync(path.join(generatedDir, `button.${locale}.json`), 'utf8'))
+        const app = createApp({
+            render: () => h('div', [
+                h('h2', 'API'),
+                h('p', '面板前正文'),
+                h(resolveComponent('ComponentApi'), { data, subcomponent: 'Button', instance: 'detail' }),
+                h('p', '面板后正文'),
+            ]),
+        })
+        const excerpts = new Map<string, string>()
+        const container = document.createElement('div')
+        installApiSearchExcerpts(app, excerpts)
+        app.mount(container)
+
+        expect([...excerpts]).toEqual([[
+            'detail-api-component%3Abutton%2FButton-props-modelValue',
+            `<p>${description}</p><ul><li>${note}</li></ul>`,
+        ]])
+        expect(container.textContent).toBe('API面板前正文面板后正文')
+        app.unmount()
+    })
+
+    it('成员摘要将泛型与 HTML 标签作为文字呈现', () => {
+        const data: ApiGroup = JSON.parse(fs.readFileSync(path.join(generatedDir, 'button.en.json'), 'utf8'))
+        const text = 'Uses Record<string, unknown> with <img src="example"> as text.'
+        data.components[0].members[0].description = text
+        const app = createApp({
+            render: () => h(resolveComponent('ComponentApi'), { data, subcomponent: 'Button' }),
+        })
+        const excerpts = new Map<string, string>()
+        installApiSearchExcerpts(app, excerpts)
+        app.mount(document.createElement('div'))
+
+        const summary = document.createElement('div')
+        summary.innerHTML = excerpts.get('api-component%3Abutton%2FButton-props-modelValue') ?? ''
+        expect(summary.querySelector('p')?.textContent).toBe(text)
+        expect(summary.querySelector('img')).toBeNull()
+        app.unmount()
     })
 })
 

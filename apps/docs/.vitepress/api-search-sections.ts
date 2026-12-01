@@ -1,18 +1,23 @@
 import type { ApiLocale } from './api-types'
 
-const SECTION_HEADING = /<h(\d*).*?>(.*?<a.*? href="#.*?".*?>.*?<\/a>)<\/h\1>/gi
+const SECTION_HEADING = /<!--[\s\S]*?-->|<h([1-6])\b[^>]*>(.*?<a.*? href="#.*?".*?>.*?<\/a>)<\/h\1>/giu
 const HEADING_ANCHOR = /(.*?)<a.*? href="#(.*?)".*?>.*?<\/a>/i
-const API_MEMBER_TEXT = /^<p data-api-search="(zh-CN|en)">([\s\S]*?)<\/p>/u
 const SEARCH_PHRASE_LIMIT = 12
 const chineseWords = new Intl.Segmenter('zh-CN', { granularity: 'word' })
-const htmlEntityText: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" }
 
-export function renderApiSearchText(escapedText: string, locale: ApiLocale): string {
-    return `<p data-api-search="${locale}">${escapedText}</p>`
+export interface ApiSearchPanel {
+    offset: number
+    locale: ApiLocale
+    members: { anchor: string; title: string; text: string }[]
+}
+
+export interface ApiSearchPage {
+    html: string
+    panels: ApiSearchPanel[]
 }
 
 function stripTags(html: string): string {
-    return html.replace(/<[^>]*>/gu, '')
+    return html.replace(/<!--[\s\S]*?-->|<[^>]*>/gu, '')
 }
 
 function chinesePhrases(text: string): string[] {
@@ -31,31 +36,52 @@ function chinesePhrases(text: string): string[] {
     return [...phrases]
 }
 
-function searchableText(html: string): string {
-    const apiMember = API_MEMBER_TEXT.exec(html)
-    if (!apiMember) return stripTags(html)
-
-    const [, locale, escapedText] = apiMember
-    const text = escapedText.replace(/&(amp|lt|gt|quot|#39);/gu, (_, entity: string) => htmlEntityText[entity])
-    const rest = stripTags(html.slice(apiMember[0].length))
-    const phrases = locale === 'zh-CN' ? chinesePhrases(text) : []
-    return [text, ...phrases, rest].join(' ')
+function headingDetails(heading: string) {
+    const anchor = HEADING_ANCHOR.exec(heading)
+    if (!anchor) return
+    const title = stripTags(anchor[1]).trim()
+    if (title) return { anchor: anchor[2], title }
 }
 
-export function* splitApiSearchSections(_file: string, html: string) {
-    const parts = html.split(SECTION_HEADING)
-    const parentTitles: string[] = []
-    for (let index = 1; index < parts.length; index += 3) {
-        const [level, heading, content] = parts.slice(index, index + 3)
-        const match = HEADING_ANCHOR.exec(heading)
-        if (!match || !content) continue
-
-        const title = stripTags(match[1]).trim()
-        if (!title) continue
-        const depth = Number(level) - 1
-        const titles = [...parentTitles.slice(0, depth).filter(Boolean), title]
-        yield { anchor: match[2], titles, text: searchableText(content) }
-        if (depth === 0) parentTitles.length = 0
-        parentTitles[depth] = title
+function* memberSections(panel: ApiSearchPanel, parents: string[]) {
+    for (const member of panel.members) {
+        const phrases = panel.locale === 'zh-CN' ? chinesePhrases(member.text) : []
+        yield { anchor: member.anchor, titles: [...parents, member.title], text: [member.text, ...phrases].join(' ') }
     }
+}
+
+export function* splitApiSearchSections(_file: string, input: string) {
+    if (!input) return
+    const { html, panels }: ApiSearchPage = JSON.parse(input)
+    const parentTitles: string[] = []
+    let anchor = ''
+    let contentStart = 0
+    let panelIndex = 0
+
+    function* section(end: number) {
+        const content = html.slice(contentStart, end)
+        const titles = parentTitles.filter(Boolean)
+        if (anchor && (content || panels[panelIndex]?.offset <= end)) {
+            yield { anchor, titles, text: stripTags(content) }
+        }
+        while (panels[panelIndex]?.offset <= end) {
+            yield* memberSections(panels[panelIndex], titles)
+            panelIndex += 1
+        }
+    }
+
+    for (const match of html.matchAll(SECTION_HEADING)) {
+        const [, level, heading] = match
+        if (!heading) continue
+        const details = headingDetails(heading)
+        if (!details) continue
+        yield* section(match.index)
+
+        const depth = Number(level) - 1
+        parentTitles.length = depth + 1
+        parentTitles[depth] = details.title
+        anchor = details.anchor
+        contentStart = match.index + match[0].length
+    }
+    yield* section(html.length)
 }

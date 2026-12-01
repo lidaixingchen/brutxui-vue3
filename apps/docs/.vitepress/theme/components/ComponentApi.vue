@@ -8,6 +8,7 @@ import { API_KINDS, type ApiGroup, type ApiKind } from '../../api-types'
 import { API_ANCHOR_NAVIGATION_EVENT } from '../lib/api-anchor-navigation'
 import ComponentApiMember from './ComponentApiMember.vue'
 import {
+    findApiComponent,
     getApiComponentAnchorId,
     getApiKindAnchorId,
     getApiTypeReferenceAnchorId,
@@ -71,14 +72,7 @@ let pageGeneration = 0
 let pendingHashTarget = ''
 
 const isNameResolved = computed(() => matchesApiName(props.name, props.data))
-const fixedComponent = computed(() => {
-    if (!props.subcomponent) return undefined
-    const requestedName = props.subcomponent.trim().toLocaleLowerCase()
-    return props.data.components.find(component =>
-        component.name.trim().toLocaleLowerCase() === requestedName ||
-        component.id.trim().toLocaleLowerCase() === requestedName,
-    )
-})
+const fixedComponent = computed(() => props.subcomponent ? findApiComponent(props.data.components, props.subcomponent) : undefined)
 
 const baseComponents = computed(() => {
     if (!isNameResolved.value) return []

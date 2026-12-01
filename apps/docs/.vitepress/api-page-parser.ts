@@ -1,6 +1,8 @@
 import path from 'node:path'
 import type { ApiComponent, ApiGroup, ApiLocale } from './api-types'
 
+const VISIBILITY_DIRECTIVES = new Set(['v-if', 'v-else-if', 'v-show'])
+
 export interface ApiPageCatalogMember {
     id: string
     name: string
@@ -240,6 +242,10 @@ export function resolveApiPageInvocation(
     if (instance && !/^[A-Za-z][A-Za-z0-9_-]*$/u.test(instance)) {
         throw diagnostic(position, 'API_CALL_INSTANCE_INVALID', 'instance 只能使用字母、数字、连字符和下划线，并以字母开头')
     }
+    const search = booleanParameter(attributes.get('search'), position)
+    const alwaysHidden = tag.attributes.some(attribute =>
+        VISIBILITY_DIRECTIVES.has(attribute.name) && isStaticFalse(attribute.value),
+    )
 
     const locale: ApiLocale = isEnglishPath(context.relativePath ?? path.relative(context.docsRoot, context.sourceFile)) ? 'en' : 'zh-CN'
     const generatedFile = path.resolve(context.generatedDir, `${group.slug}.${locale}.json`)
@@ -253,12 +259,20 @@ export function resolveApiPageInvocation(
         subcomponent: catalogMember?.name,
         defaultTab: defaultTabValue as ApiPageInvocation['defaultTab'],
         instance,
-        search: booleanParameter(attributes.get('search'), position),
+        search: search && !alwaysHidden,
         generatedFile,
         importPath,
         importName,
         position,
     }
+}
+
+function isStaticFalse(value: string | undefined): boolean {
+    let condition = value?.trim()
+    while (condition?.startsWith('(') && condition.endsWith(')')) {
+        condition = condition.slice(1, -1).trim()
+    }
+    return condition === 'false'
 }
 
 function collectParameters(tag: RawComponentApiTag, position: ApiPagePosition): Map<string, ParsedAttribute> {
