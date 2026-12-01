@@ -1,12 +1,11 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import fs from 'fs-extra';
 import path from 'path';
 import {
-    createTestProject,
     localRegistry,
     readInstallLog,
-    removeTestProject,
     runCli,
+    useTestProject,
     type TestProject,
 } from './helpers.js';
 import {
@@ -18,17 +17,6 @@ const runFullMatrix = process.env.BRUTX_RUN_FULL_INTEGRATION_MATRIX === '1';
 const describeFullMatrix = runFullMatrix ? describe : describe.skip;
 
 describeFullMatrix('brutx-vue full CLI integration matrix', { timeout: 120000 }, () => {
-    const projects: TestProject[] = [];
-
-    afterEach(async () => {
-        while (projects.length > 0) {
-            const project = projects.pop();
-            if (project) {
-                await removeTestProject(project);
-            }
-        }
-    });
-
     async function collectDiagnostics(project: TestProject): Promise<string> {
         const installLog = await readInstallLog(project).catch(() => []);
         let packageJsonContent = '(unable to read)';
@@ -45,14 +33,13 @@ describeFullMatrix('brutx-vue full CLI integration matrix', { timeout: 120000 },
         ].join('\n');
     }
 
-    it('runs every release matrix case against the local registry', async () => {
+    it('runs every release matrix case against the local registry', async test => {
         const allOutputs: string[] = [];
 
         for (const item of getIntegrationMatrixCases({ includeHeavy: true })) {
-            const project = await createTestProject({
+            const project = await useTestProject(test, {
                 template: item.template,
             });
-            projects.push(project);
 
             for (const command of getIntegrationMatrixCommands(item, {
                 cwd: project.root,

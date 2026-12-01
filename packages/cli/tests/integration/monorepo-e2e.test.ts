@@ -1,103 +1,91 @@
 import fs from 'fs-extra';
 import path from 'path';
-import { describe, expect, it } from 'vitest';
-import {
-    createTestProject,
-    localRegistry,
-    runCli,
-    shouldKeepTestProject,
-} from './helpers.js';
+import { describe, expect, it, type TestContext } from 'vitest';
+import { localRegistry, runCli, useTestProject } from './helpers.js';
 
-describe('Monorepo E2E Integration Suite', () => {
-    it('installs component into shared-ui package with --filter option in a pnpm monorepo', async () => {
-        const project = await createTestProject({ template: 'monorepo-subpackage' });
+describe('Monorepo E2E Integration Suite', { timeout: 30000 }, () => {
+    const uiPackage = 'packages/ui';
+    const installButton = ['add', 'button', '--filter', uiPackage, '--registry', localRegistry, '--yes'];
 
-        try {
-            // 构建 Monorepo: packages/ui (shared-ui) + apps/web (app)
-            const uiPkgDir = path.join(project.workspaceRoot, 'packages', 'ui');
-            await fs.ensureDir(path.join(uiPkgDir, 'src'));
-            await fs.writeJson(path.join(uiPkgDir, 'package.json'), {
-                name: '@myrepo/ui',
-                type: 'module',
-                dependencies: { vue: '^3.5.0' },
-            });
-            await fs.writeFile(path.join(uiPkgDir, 'src', 'index.css'), '@import "tailwindcss";\n');
+    async function setupWorkspace(test: TestContext) {
+        const project = await useTestProject(test, { template: 'monorepo-subpackage' });
+        const uiPkgDir = path.join(project.workspaceRoot, uiPackage);
+        await fs.outputJson(path.join(uiPkgDir, 'package.json'), {
+            name: '@myrepo/ui',
+            type: 'module',
+            dependencies: { vue: '^3.5.0' },
+        });
+        await fs.outputFile(path.join(uiPkgDir, 'src', 'index.css'), '@import "tailwindcss";\n');
+        await fs.writeFile(
+            path.join(project.workspaceRoot, 'pnpm-workspace.yaml'),
+            'packages:\n  - "packages/*"\n  - "apps/*"\n',
+        );
+        return { project, uiPkgDir, configPath: path.join(uiPkgDir, 'components.json') };
+    }
 
-            // 根目录 pnpm-workspace.yaml 包含 packages/* 和 apps/*
-            await fs.writeFile(
-                path.join(project.workspaceRoot, 'pnpm-workspace.yaml'),
-                'packages:\n  - "packages/*"\n  - "apps/*"\n'
-            );
+    it('installs component into shared-ui package with --filter option in a pnpm monorepo', async test => {
+        const { project, uiPkgDir, configPath } = await setupWorkspace(test);
+        const init = await runCli(project, ['init', '--yes', '--defaults', '--force'], { cwd: uiPkgDir });
+        expect(init.code, init.stderr || init.stdout).toBe(0);
+        const config = await fs.readJson(configPath);
+        config.aliases.components = '@/design';
+        await fs.writeJson(configPath, config);
 
-            const unconfigured = await runCli(
-                project,
-                ['add', 'button', '--filter', 'packages/ui', '--registry', localRegistry, '--yes'],
-                { cwd: project.workspaceRoot }
-            );
-            expect(unconfigured.code).toBe(1);
-            expect(unconfigured.stderr).toContain(path.join(uiPkgDir, 'components.json'));
-            expect(await fs.pathExists(path.join(uiPkgDir, '.brutx'))).toBe(false);
+        const add = await runCli(project, installButton, { cwd: project.workspaceRoot });
+        expect(add.code, add.stderr || add.stdout).toBe(0);
 
-            // 在目标包执行 init
-            const initResult = await runCli(
-                project,
-                ['init', '--yes', '--defaults', '--force'],
-                { cwd: uiPkgDir }
-            );
-            expect(initResult.code).toBe(0);
-            const targetConfigPath = path.join(uiPkgDir, 'components.json');
-            const targetConfig = await fs.readJson(targetConfigPath);
-            targetConfig.aliases.components = '@/design';
-            await fs.writeJson(targetConfigPath, targetConfig);
+        const buttonVuePath = path.join(uiPkgDir, 'src', 'design', 'ui', 'button', 'Button.vue');
+        expect(await fs.pathExists(buttonVuePath)).toBe(true);
+        const button = await fs.readFile(buttonVuePath, 'utf-8');
+        expect(button).toContain('<template>');
+        expect(button).toContain('buttonVariants');
 
-            // 在根目录执行 add button --filter packages/ui
-            const addResult = await runCli(
-                project,
-                ['add', 'button', '--filter', 'packages/ui', '--registry', localRegistry, '--yes'],
-                { cwd: project.workspaceRoot }
-            );
-            expect(addResult.code, addResult.stderr || addResult.stdout).toBe(0);
+        const listed = await runCli(project, ['list', '--json'], { cwd: uiPkgDir });
+        expect(listed.code).toBe(0);
+        expect(JSON.parse(listed.stdout)).toEqual(expect.arrayContaining([expect.objectContaining({ name: 'button' })]));
 
-            const buttonVuePath = path.join(uiPkgDir, 'src', 'design', 'ui', 'button', 'Button.vue');
-            const buttonExists = await fs.pathExists(buttonVuePath);
-            expect(buttonExists).toBe(true);
+        const info = await runCli(project, ['info', 'button', '--offline', '--json'], { cwd: uiPkgDir });
+        expect(info.code).toBe(0);
+        expect(JSON.parse(info.stdout)).toMatchObject({ name: 'button', status: 'installed' });
 
-            // 验证 AST 别名与保真转换
-            const buttonContent = await fs.readFile(buttonVuePath, 'utf-8');
-            expect(buttonContent).toContain('<template>');
-            expect(buttonContent).toContain('buttonVariants');
+        const removed = await runCli(project, ['remove', 'button', '--yes'], { cwd: uiPkgDir });
+        expect(removed.code, removed.stderr || removed.stdout).toBe(0);
+        expect(await fs.pathExists(buttonVuePath)).toBe(false);
+    });
 
-            const listed = await runCli(project, ['list', '--json'], { cwd: uiPkgDir });
-            expect(listed.code).toBe(0);
-            expect(JSON.parse(listed.stdout)).toEqual(expect.arrayContaining([expect.objectContaining({ name: 'button' })]));
+    it('reports the missing config of the filtered package', async test => {
+        const { project, uiPkgDir, configPath } = await setupWorkspace(test);
+        const result = await runCli(project, installButton, { cwd: project.workspaceRoot });
+        expect(result.code).toBe(1);
+        expect(result.stderr).toContain(configPath);
+        expect(await fs.pathExists(path.join(uiPkgDir, '.brutx'))).toBe(false);
+    });
 
-            const info = await runCli(project, ['info', 'button', '--offline', '--json'], { cwd: uiPkgDir });
-            expect(info.code).toBe(0);
-            expect(JSON.parse(info.stdout)).toMatchObject({ name: 'button', status: 'installed' });
+    it.for([
+        ['list', '--json'],
+        ['info', 'button', '--json', '--offline'],
+        ['add', 'button', '--yes', '--offline'],
+    ])('reports a malformed package config from %s', async (args, test) => {
+        const { project, uiPkgDir, configPath } = await setupWorkspace(test);
+        await fs.writeFile(configPath, '{');
 
-            const removed = await runCli(project, ['remove', 'button', '--yes'], { cwd: uiPkgDir });
-            expect(removed.code, removed.stderr || removed.stdout).toBe(0);
-            expect(await fs.pathExists(buttonVuePath)).toBe(false);
+        const result = await runCli(project, args, { cwd: uiPkgDir });
+        expect(result.code).toBe(1);
+        expect(result.stderr).toContain(configPath);
+        expect(result.stderr).toContain('invalid JSON');
+        expect(result.stdout).toBe('');
+    });
 
-            await fs.writeFile(targetConfigPath, '{');
-            for (const args of [['list', '--json'], ['info', 'button', '--json', '--offline'], ['add', 'button', '--yes', '--offline']]) {
-                const invalid = await runCli(project, args, { cwd: uiPkgDir });
-                expect(invalid.code).toBe(1);
-                expect(invalid.stderr).toContain(targetConfigPath);
-                expect(invalid.stderr).toContain('invalid JSON');
-                expect(invalid.stdout).toBe('');
-            }
-            const diagnosis = await runCli(project, ['doctor', '--rule', 'config.exists', '--json', '--offline'], { cwd: uiPkgDir });
-            expect(diagnosis.code).toBe(1);
-            expect(JSON.parse(diagnosis.stdout)).toEqual([expect.objectContaining({
-                ruleId: 'config.exists',
-                status: 'error',
-                message: expect.stringContaining(targetConfigPath),
-            })]);
-        } finally {
-            if (!shouldKeepTestProject()) {
-                await fs.remove(project.cleanupRoot);
-            }
-        }
-    }, 30000);
+    it('reports a malformed package config in doctor JSON', async test => {
+        const { project, uiPkgDir, configPath } = await setupWorkspace(test);
+        await fs.writeFile(configPath, '{');
+
+        const result = await runCli(project, ['doctor', '--rule', 'config.exists', '--json', '--offline'], { cwd: uiPkgDir });
+        expect(result.code).toBe(1);
+        expect(JSON.parse(result.stdout)).toEqual([expect.objectContaining({
+            ruleId: 'config.exists',
+            status: 'error',
+            message: expect.stringContaining(configPath),
+        })]);
+    });
 });

@@ -1,16 +1,22 @@
-import { execFile } from 'child_process';
+import { execFile, spawn } from 'child_process';
 import { fileURLToPath } from 'url';
 import fs from 'fs-extra';
 import os from 'os';
 import path from 'path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { promisify } from 'node:util';
+import type { TestContext } from 'vitest';
 import type { IntegrationTemplate } from './matrix.js';
 
-export interface TestProject {
+export interface CliProject {
     root: string;
-    workspaceRoot: string;
     cleanupRoot: string;
     fakeBin: string;
     installLog: string;
+}
+
+export interface TestProject extends CliProject {
+    workspaceRoot: string;
     template: IntegrationTemplate;
 }
 
@@ -22,12 +28,37 @@ export interface CliResult {
 
 const cliRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const repoRoot = path.resolve(cliRoot, '../..');
+const exec = promisify(execFile);
+const processExitPollMs = 20;
 
-export const cliEntry = path.join(cliRoot, 'dist', 'index.js');
+const cliEntry = path.join(cliRoot, 'dist', 'index.js');
 export const localRegistry = path.join(repoRoot, 'packages', 'registry', 'registry');
 
 export interface CreateTestProjectOptions {
     template?: IntegrationTemplate;
+    isolatedParent?: boolean;
+}
+
+interface ProjectProcesses {
+    cancellation: AbortController;
+    pending: Set<Promise<CliResult>>;
+}
+
+const projectProcesses = new WeakMap<CliProject, ProjectProcesses>();
+
+function getProjectProcesses(project: CliProject): ProjectProcesses {
+    let processes = projectProcesses.get(project);
+    if (!processes) {
+        processes = { cancellation: new AbortController(), pending: new Set() };
+        projectProcesses.set(project, processes);
+    }
+    return processes;
+}
+
+export function useTestProject(test: TestContext, options?: CreateTestProjectOptions): Promise<TestProject> {
+    const project = createTestProject(options);
+    test.onTestFinished(async () => removeTestProject(await project));
+    return project;
 }
 
 export function shouldKeepTestProject(): boolean {
@@ -41,15 +72,11 @@ export async function createTestProject(options: CreateTestProjectOptions = {}):
     const workspaceRoot = await fs.mkdtemp(path.join(tempDir, 'brutx-cli-'));
     const root = template === 'monorepo-subpackage'
         ? path.join(workspaceRoot, 'apps', 'web')
-        : workspaceRoot;
+        : options.isolatedParent ? path.join(workspaceRoot, 'project') : workspaceRoot;
     const fakeBin = path.join(workspaceRoot, '.fake-bin');
     const installLog = path.join(workspaceRoot, 'install-log.jsonl');
 
-    await fs.ensureDir(fakeBin);
-    await writeProjectTemplate(workspaceRoot, root, template);
-    await writeFakePackageManager(fakeBin);
-
-    return {
+    const project = {
         root,
         workspaceRoot,
         cleanupRoot: workspaceRoot,
@@ -57,6 +84,16 @@ export async function createTestProject(options: CreateTestProjectOptions = {}):
         installLog,
         template,
     };
+
+    try {
+        await fs.ensureDir(fakeBin);
+        await writeProjectTemplate(workspaceRoot, root, template);
+        await writeFakePackageManager(fakeBin);
+        return project;
+    } catch (error) {
+        await removeTestProject(project);
+        throw error;
+    }
 }
 
 async function writeProjectTemplate(
@@ -134,7 +171,11 @@ async function writeNuxtProject(root: string): Promise<void> {
     await fs.writeFile(path.join(root, 'assets', 'css', 'main.css'), '@import "tailwindcss";\n');
 }
 
-export async function removeTestProject(project: TestProject): Promise<void> {
+export async function removeTestProject(project: CliProject): Promise<void> {
+    const processes = getProjectProcesses(project);
+    processes.cancellation.abort();
+    await Promise.all(processes.pending);
+
     if (shouldKeepTestProject()) {
         console.warn(`Keeping integration test project at ${project.root}`);
         return;
@@ -143,46 +184,122 @@ export async function removeTestProject(project: TestProject): Promise<void> {
     await fs.remove(project.cleanupRoot);
 }
 
-export async function runCli(
-    project: TestProject,
-    args: string[],
-    options: { cwd?: string } = {}
-): Promise<CliResult> {
-    if (!(await fs.pathExists(cliEntry))) {
-        throw new Error(`CLI build output does not exist: ${cliEntry}. Run pnpm --filter brutx-vue build first.`);
+interface RunOptions {
+    cwd?: string;
+    env?: NodeJS.ProcessEnv;
+    signal?: AbortSignal;
+}
+
+async function stopProcessTree(pid: number): Promise<void> {
+    if (process.platform === 'win32') {
+        try {
+            await exec('taskkill.exe', ['/PID', String(pid), '/T', '/F'], { windowsHide: true });
+        } catch (error) {
+            try {
+                process.kill(pid, 0);
+            } catch (probeError) {
+                if ((probeError as NodeJS.ErrnoException).code === 'ESRCH') return;
+            }
+            throw error;
+        }
+        return;
     }
 
-    const resolvedTemp = path.join(os.homedir(), '.brutx-integration-tmp');
+    while (true) {
+        try {
+            process.kill(-pid, 'SIGKILL');
+        } catch (error) {
+            if ((error as NodeJS.ErrnoException).code === 'ESRCH') return;
+            throw error;
+        }
+
+        // 包管理器使用自己的管道。等进程组里只剩已退出、待回收的进程，再删除目录。
+        const { stdout } = await exec('ps', ['-A', '-o', 'pgid=,stat=']);
+        const running = stdout.trim().split('\n').some(line => {
+            const [group, status] = line.trim().split(/\s+/);
+            return group === String(pid) && !status.startsWith('Z');
+        });
+        if (!running) return;
+        await sleep(processExitPollMs, undefined, { ref: false });
+    }
+}
+
+export function runTestProcess(
+    project: CliProject,
+    executable: string,
+    args: string[],
+    options: RunOptions = {},
+): Promise<CliResult> {
     const pathKey = Object.keys(process.env).find(k => k.toLowerCase() === 'path') || 'PATH';
     const originalPath = process.env[pathKey] || '';
-
-    const env: Record<string, string> = {
+    const env: NodeJS.ProcessEnv = {
         ...process.env,
-        TEMP: resolvedTemp,
-        TMP: resolvedTemp,
+        TEMP: project.cleanupRoot,
+        TMP: project.cleanupRoot,
+        TMPDIR: project.cleanupRoot,
+        BRUTX_CACHE_DIR: path.join(project.cleanupRoot, '.cache'),
         BRUTX_FAKE_PM_LOG: project.installLog,
         CI: '1',
         NO_COLOR: '1',
+        PATH: `${project.fakeBin}${path.delimiter}${originalPath}`,
+        ...options.env,
     };
-    env['PATH'] = `${project.fakeBin}${path.delimiter}${originalPath}`;
-    env['Path'] = `${project.fakeBin}${path.delimiter}${originalPath}`;
+    if (pathKey !== 'PATH') env[pathKey] = env.PATH;
 
-    return new Promise((resolve) => {
-        execFile(
-            process.execPath,
-            [cliEntry, ...args],
-            {
-                cwd: options.cwd ?? project.root,
-                env,
-                windowsHide: true,
-            },
-            (error, stdout, stderr) => {
-                const rawCode = (error as NodeJS.ErrnoException | null)?.code;
-                const code = typeof rawCode === 'number' ? rawCode : (error ? 1 : 0);
-                resolve({ code, stdout, stderr });
-            }
-        );
+    const processes = getProjectProcesses(project);
+    const fixtureSignal = processes.cancellation.signal;
+    const signal = options.signal ? AbortSignal.any([fixtureSignal, options.signal]) : fixtureSignal;
+    if (signal.aborted) return Promise.resolve({ code: null, stdout: '', stderr: '' });
+
+    const completion = new Promise<CliResult>((resolve, reject) => {
+        let stdout = '';
+        let stderr = '';
+        let termination: Promise<void> | undefined;
+        let interrupted = false;
+        const child = spawn(executable, args, {
+            cwd: options.cwd ?? project.root,
+            env,
+            detached: process.platform !== 'win32',
+            windowsHide: true,
+            stdio: ['ignore', 'pipe', 'pipe'],
+        });
+        child.stdout.setEncoding('utf8').on('data', chunk => { stdout += chunk; });
+        child.stderr.setEncoding('utf8').on('data', chunk => { stderr += chunk; });
+        child.on('error', error => { stderr += error.message; });
+        const stop = () => {
+            if (!child.pid || termination) return;
+            termination = stopProcessTree(child.pid);
+            void termination.catch(reject);
+        };
+        const abort = () => {
+            if (child.exitCode !== null || child.signalCode !== null) return;
+            interrupted = true;
+            stop();
+        };
+        child.once('exit', () => {
+            // Unix 的独立进程组在命令退出后仍可能有成员，其中有的会持有输出管道。
+            if (process.platform !== 'win32') stop();
+        });
+        signal.addEventListener('abort', abort, { once: true });
+        child.once('close', (code, exitSignal) => {
+            signal.removeEventListener('abort', abort);
+            void Promise.resolve(termination).then(() => {
+                const exitCode = code ?? (exitSignal ? null : 1);
+                resolve({ code: interrupted && process.platform === 'win32' ? null : exitCode, stdout, stderr });
+            }, reject);
+        });
     });
+    processes.pending.add(completion);
+    // 取消失败时由清理钩子报告错误并保留工作目录。
+    void completion.then(() => processes.pending.delete(completion), () => {});
+    return completion;
+}
+
+export async function runCli(project: CliProject, args: string[], options?: RunOptions): Promise<CliResult> {
+    if (!(await fs.pathExists(cliEntry))) {
+        throw new Error(`CLI build output does not exist: ${cliEntry}. Run pnpm --filter brutx-vue build first.`);
+    }
+    return runTestProcess(project, process.execPath, [cliEntry, ...args], options);
 }
 
 export async function readInstallLog(project: TestProject): Promise<Array<{ command: string; args: string[]; cwd: string }>> {
@@ -195,10 +312,6 @@ export async function readInstallLog(project: TestProject): Promise<Array<{ comm
         .split(/\r?\n/)
         .filter(Boolean)
         .map((line) => JSON.parse(line));
-}
-
-export async function resetInstallLog(project: TestProject): Promise<void> {
-    await fs.remove(project.installLog);
 }
 
 async function writeFakePackageManager(fakeBin: string): Promise<void> {

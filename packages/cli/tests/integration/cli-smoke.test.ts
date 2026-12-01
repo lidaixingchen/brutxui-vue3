@@ -1,36 +1,23 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, type TestContext } from 'vitest';
 import fs from 'fs-extra';
 import path from 'path';
+import { initializeViteFixture, installFixtureComponent } from './configured-project.js';
 import {
-    createTestProject,
     localRegistry,
     readInstallLog,
-    removeTestProject,
-    resetInstallLog,
     runCli,
-    type TestProject,
+    useTestProject,
 } from './helpers.js';
 
 describe('brutx-vue CLI integration', { timeout: 10000 }, () => {
-    let project: TestProject | undefined;
-
-    afterEach(async () => {
-        if (project) {
-            await removeTestProject(project);
-            project = undefined;
-        }
-    });
-
-    async function setupInitializedProject(): Promise<TestProject> {
-        project = await createTestProject();
-        const result = await runCli(project, ['init', '--yes', '--force', '--cwd', project.root]);
-
-        expect(result.code, result.stderr || result.stdout).toBe(0);
+    async function setupInitializedProject(test: TestContext, isolatedParent = false) {
+        const project = await useTestProject(test, { isolatedParent });
+        await initializeViteFixture(project);
         return project;
     }
 
-    it('initializes a Vue project without duplicating Brutx styles', async () => {
-        project = await createTestProject();
+    it('initializes a Vue project with split Brutx styles', async test => {
+        const project = await useTestProject(test);
 
         const firstRun = await runCli(project, ['init', '--yes', '--force', '--cwd', project.root]);
         expect(firstRun.code, firstRun.stderr || firstRun.stdout).toBe(0);
@@ -56,28 +43,46 @@ describe('brutx-vue CLI integration', { timeout: 10000 }, () => {
         expect(firstTokensCss).toContain('.bg-brutal-primary');
         expect(firstTokensCss).toContain('.animate-in');
 
-        const secondRun = await runCli(project, ['init', '--yes', '--force', '--cwd', project.root]);
-        expect(secondRun.code, secondRun.stderr || secondRun.stdout).toBe(0);
-
-        const secondCss = await fs.readFile(cssPath, 'utf-8');
-        // 第二次 init 不应重复注入 @import
-        expect(secondCss.match(/@import "\.\/brutx-tokens\.css";/g)!.length).toBe(1);
-
-        const secondTokensCss = await fs.readFile(tokensPath, 'utf-8');
-        expect(secondTokensCss.match(/--color-brutal-bg/g)!.length).toBe(firstTokensCss.match(/--color-brutal-bg/g)!.length);
+        const fixture = await setupInitializedProject(test);
+        for (const file of ['components.json', 'src/index.css', 'src/brutx-tokens.css', 'src/components/brutx/shared/utils.ts']) {
+            expect(await fs.readFile(path.join(fixture.root, file), 'utf-8')).toBe(await fs.readFile(path.join(project.root, file), 'utf-8'));
+        }
 
         const installLog = await readInstallLog(project);
         if (installLog.length > 0) {
-            expect(installLog).toHaveLength(2);
-            expect(installLog.every((entry) => entry.cwd === project?.root)).toBe(true);
+            expect(installLog).toHaveLength(1);
+            expect(installLog[0].cwd).toBe(project.root);
+            expect(await fs.readJson(path.join(fixture.root, 'package.json'))).toEqual(await fs.readJson(path.join(project.root, 'package.json')));
         } else {
-            expect(`${firstRun.stdout}\n${secondRun.stdout}`).toContain('Run manually: npm install');
+            expect(firstRun.stdout).toContain('Run manually: npm install');
         }
     });
 
-    it('adds registry components, rewrites imports, and records dependency installation', async () => {
-        project = await setupInitializedProject();
-        await resetInstallLog(project);
+    it('reinitializes a Vue project without duplicating Brutx styles', async test => {
+        const project = await setupInitializedProject(test);
+        const cssPath = path.join(project.root, 'src', 'index.css');
+        const tokensPath = path.join(project.root, 'src', 'brutx-tokens.css');
+        const firstTokensCss = await fs.readFile(tokensPath, 'utf-8');
+
+        const result = await runCli(project, ['init', '--yes', '--force', '--cwd', project.root]);
+        expect(result.code, result.stderr || result.stdout).toBe(0);
+
+        const css = await fs.readFile(cssPath, 'utf-8');
+        expect(css.match(/@import "\.\/brutx-tokens\.css";/g)).toHaveLength(1);
+        const tokensCss = await fs.readFile(tokensPath, 'utf-8');
+        expect(tokensCss.match(/--color-brutal-bg/g)).toHaveLength(firstTokensCss.match(/--color-brutal-bg/g)!.length);
+
+        const installLog = await readInstallLog(project);
+        if (installLog.length > 0) {
+            expect(installLog).toHaveLength(1);
+            expect(installLog[0].cwd).toBe(project.root);
+        } else {
+            expect(result.stdout).toContain('Run manually: npm install');
+        }
+    });
+
+    it('adds registry components, rewrites imports, and records dependency installation', async test => {
+        const project = await setupInitializedProject(test);
 
         const result = await runCli(project, [
             'add',
@@ -113,50 +118,23 @@ describe('brutx-vue CLI integration', { timeout: 10000 }, () => {
         }
     });
 
-    it('skips existing files unless overwrite is enabled', async () => {
-        project = await setupInitializedProject();
+    it.for([
+        { mode: 'default', flags: [], fileContent: 'CUSTOM BUTTON' },
+        { mode: 'overwrite', flags: ['--overwrite'], fileContent: expect.stringContaining('<script setup lang="ts">') },
+    ])('skips existing files unless overwrite is enabled ($mode)', async ({ flags, fileContent }, test) => {
+        const project = await setupInitializedProject(test);
+        await installFixtureComponent(project, 'button');
+
         const buttonPath = path.join(project.root, 'src', 'components', 'ui', 'button', 'Button.vue');
-
-        const firstAdd = await runCli(project, [
-            'add',
-            'button',
-            '--cwd',
-            project.root,
-            '--registry',
-            localRegistry,
-            '--overwrite',
-        ]);
-        expect(firstAdd.code, firstAdd.stderr || firstAdd.stdout).toBe(0);
-
         await fs.writeFile(buttonPath, 'CUSTOM BUTTON');
 
-        const skippedAdd = await runCli(project, [
-            'add',
-            'button',
-            '--cwd',
-            project.root,
-            '--registry',
-            localRegistry,
-        ]);
-        expect(skippedAdd.code, skippedAdd.stderr || skippedAdd.stdout).toBe(0);
-        expect(await fs.readFile(buttonPath, 'utf-8')).toBe('CUSTOM BUTTON');
-
-        const overwriteAdd = await runCli(project, [
-            'add',
-            'button',
-            '--cwd',
-            project.root,
-            '--registry',
-            localRegistry,
-            '--overwrite',
-        ]);
-        expect(overwriteAdd.code, overwriteAdd.stderr || overwriteAdd.stdout).toBe(0);
-        expect(await fs.readFile(buttonPath, 'utf-8')).toContain('<script setup lang="ts">');
+        const result = await runCli(project, ['add', 'button', '--registry', localRegistry, ...flags]);
+        expect(result.code, result.stderr || result.stdout).toBe(0);
+        expect(await fs.readFile(buttonPath, 'utf-8')).toEqual(fileContent);
     });
 
-    it('dry-runs the full local registry without writing component files', async () => {
-        project = await setupInitializedProject();
-        await resetInstallLog(project);
+    it('dry-runs the full local registry without writing component files', async test => {
+        const project = await setupInitializedProject(test);
 
         const result = await runCli(project, [
             'add',
@@ -175,10 +153,9 @@ describe('brutx-vue CLI integration', { timeout: 10000 }, () => {
         expect(await readInstallLog(project)).toHaveLength(0);
     });
 
-    it('rejects add paths that escape the target project', async () => {
-        project = await setupInitializedProject();
+    it('rejects add paths that escape the target project', async test => {
+        const project = await setupInitializedProject(test, true);
         const outsideFile = path.join(path.dirname(project.root), 'outside-button.vue');
-        await fs.remove(outsideFile);
 
         const result = await runCli(project, [
             'add',
@@ -196,13 +173,12 @@ describe('brutx-vue CLI integration', { timeout: 10000 }, () => {
         expect(await fs.pathExists(outsideFile)).toBe(false);
     });
 
-    it('rejects registry files whose paths escape the target project', async () => {
-        project = await setupInitializedProject();
+    it('rejects registry files whose paths escape the target project', async test => {
+        const project = await setupInitializedProject(test, true);
         const maliciousRegistry = path.join(project.root, 'malicious-registry');
         const outsideFile = path.join(path.dirname(project.root), 'escape.vue');
 
         await fs.ensureDir(maliciousRegistry);
-        await fs.remove(outsideFile);
         await fs.writeJson(path.join(maliciousRegistry, 'button.json'), {
             name: 'button',
             type: 'registry:ui',
@@ -237,9 +213,8 @@ describe('brutx-vue CLI integration', { timeout: 10000 }, () => {
         expect(await fs.pathExists(outsideFile)).toBe(false);
     });
 
-    it('installs a large component with composables, locales, and transitive registry deps', async () => {
-        project = await setupInitializedProject();
-        await resetInstallLog(project);
+    it('installs a large component with composables, locales, and transitive registry deps', async test => {
+        const project = await setupInitializedProject(test);
 
         const result = await runCli(project, [
             'add',
@@ -289,8 +264,8 @@ describe('brutx-vue CLI integration', { timeout: 10000 }, () => {
         }
     });
 
-    it('installs files to a custom --path subdirectory', async () => {
-        project = await setupInitializedProject();
+    it('installs files to a custom --path subdirectory', async test => {
+        const project = await setupInitializedProject(test);
 
         const subDir = path.join(project.root, 'sub-app');
         await fs.ensureDir(subDir);
@@ -326,9 +301,8 @@ describe('brutx-vue CLI integration', { timeout: 10000 }, () => {
         expect(await fs.pathExists(badgeInRoot)).toBe(false);
     });
 
-    it('automatically installs registryDependencies when adding a component', async () => {
-        project = await setupInitializedProject();
-        await resetInstallLog(project);
+    it('automatically installs registryDependencies when adding a component', async test => {
+        const project = await setupInitializedProject(test);
 
         const result = await runCli(project, [
             'add',
@@ -365,8 +339,8 @@ describe('brutx-vue CLI integration', { timeout: 10000 }, () => {
         expect(actionContent).toContain("from '@/components/ui/button/button-variants'");
     });
 
-    it('rolls back newly written files when a subsequent write fails', async () => {
-        project = await setupInitializedProject();
+    it('rolls back newly written files when a subsequent write fails', async test => {
+        const project = await setupInitializedProject(test);
 
         const rollbackRegistry = path.join(project.root, 'rollback-registry');
         await fs.ensureDir(rollbackRegistry);
@@ -413,8 +387,8 @@ describe('brutx-vue CLI integration', { timeout: 10000 }, () => {
         expect(await fs.pathExists(firstVuePath)).toBe(false);
     });
 
-    it('accepts --no-cache and completes successfully with a local registry', async () => {
-        project = await setupInitializedProject();
+    it('accepts --no-cache and completes successfully with a local registry', async test => {
+        const project = await setupInitializedProject(test);
 
         const result = await runCli(project, [
             'add',

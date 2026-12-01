@@ -1,10 +1,8 @@
-import { execFile } from 'node:child_process';
 import { createServer } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import fs from 'fs-extra';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it, type TestContext } from 'vitest';
 import { computeRegistryIntegrity } from 'brutx-shared-vue';
 import { BRUTX_CSS_END_MARKER, BRUTX_CSS_START_MARKER, CURRENT_CONFIG_VERSION, SCHEMA_URL } from '../../src/lib/constants.js';
 import { projectRegistryFiles } from '../../src/lib/component-files.js';
@@ -13,9 +11,8 @@ import { hashInstalledContents } from '../../src/lib/manifest.js';
 import { ProjectContext } from '../../src/lib/project-context.js';
 import { CacheStorage } from '../../src/lib/storage/cache-storage.js';
 import { MANIFEST_VERSION, type BrutxManifest, type RegistryItem } from '../../src/lib/types.js';
-import { cliEntry, localRegistry } from './helpers.js';
+import { localRegistry, removeTestProject, runCli } from './helpers.js';
 
-const run = promisify(execFile);
 const diagnosticFailureExitCode = 1;
 const repairPreview = 'Dry-Run Repair Plan Preview';
 const warningThreshold = ['--fail-on', 'warn'];
@@ -56,36 +53,27 @@ async function snapshotTree(root: string, relativePath = '.'): Promise<unknown> 
 }
 
 describe('CLI doctor repair preview', { timeout: 20000 }, () => {
-    let fixtureDir: string | undefined;
-
-    afterEach(async () => {
-        if (fixtureDir) {
-            await fs.remove(fixtureDir);
-            fixtureDir = undefined;
-        }
-    });
-
-    async function createFixture() {
-        fixtureDir = await fs.mkdtemp(path.join(os.tmpdir(), 'brutx-doctor-cli-'));
+    async function createFixture(test: TestContext) {
+        const fixtureDir = await fs.mkdtemp(path.join(os.tmpdir(), 'brutx-doctor-cli-'));
         const cwd = path.join(fixtureDir, 'project');
         const cacheDir = path.join(fixtureDir, 'cache');
+        const project = {
+            root: cwd,
+            cleanupRoot: fixtureDir,
+            fakeBin: path.join(fixtureDir, '.fake-bin'),
+            installLog: path.join(fixtureDir, 'install-log.jsonl'),
+        };
+        test.onTestFinished(() => removeTestProject(project));
         await fs.outputJson(path.join(cwd, 'package.json'), { private: true, dependencies: { vue: '^3.5.0' } });
         await fs.outputFile(path.join(cwd, '.brutx', 'audit.log'), '');
         await fs.ensureDir(cacheDir);
-        const env = { ...process.env, BRUTX_CACHE_DIR: cacheDir, BRUTX_DRY_RUN: '', BRUTX_OFFLINE: '', NO_COLOR: '1' };
+        const env = { BRUTX_CACHE_DIR: cacheDir, BRUTX_DRY_RUN: '', BRUTX_OFFLINE: '' };
 
         return {
             cwd,
             cacheDir,
-            async cli(args: string[], overrides?: NodeJS.ProcessEnv) {
-                try {
-                    return { code: 0, ...await run(process.execPath, [cliEntry, ...args], { cwd, env: { ...env, ...overrides } }) };
-                } catch (error) {
-                    const result = error as { code?: number | string; stdout?: string; stderr?: string };
-                    if (typeof result.code !== 'number') throw error;
-                    return { code: result.code, stdout: result.stdout ?? '', stderr: result.stderr ?? '' };
-                }
-            },
+            fixtureDir,
+            cli: (args: string[], overrides?: NodeJS.ProcessEnv) => runCli(project, args, { env: { ...env, ...overrides } }),
         };
     }
 
@@ -95,8 +83,8 @@ describe('CLI doctor repair preview', { timeout: 20000 }, () => {
         { before: [], after: [], env: { BRUTX_DRY_RUN: '1' } },
     ];
 
-    it.each(['legacy config', 'split tokens'] as const)('previews %s through every dry-run entry before applying once', async (scenario) => {
-        const { cwd, cacheDir, cli } = await createFixture();
+    it.for(['legacy config', 'split tokens'] as const)('previews %s through every dry-run entry before applying once', async (scenario, test) => {
+        const { cwd, cacheDir, cli } = await createFixture(test);
         const configPath = path.join(cwd, 'components.json');
         const entry = 'src/index.css';
         const tokensFile = 'src/theme/project.css';
@@ -157,8 +145,8 @@ describe('CLI doctor repair preview', { timeout: 20000 }, () => {
         expect(await snapshotTree(cacheDir)).toEqual(cacheBefore);
     });
 
-    it('reuses existing CSS imports resolved through an explicit tsconfig alias', async () => {
-        const { cwd, cli } = await createFixture();
+    it('reuses existing CSS imports resolved through an explicit tsconfig alias', async test => {
+        const { cwd, cli } = await createFixture(test);
         const mainCss = 'src/index.css';
         const tokensCss = 'src/theme/tokens.css';
         const tokensAlias = '@styles/tokens.css';
@@ -200,8 +188,8 @@ describe('CLI doctor repair preview', { timeout: 20000 }, () => {
         expect(repeated.stdout).toContain('Applied 0/0 fixes.');
     });
 
-    it('previews the SBOM destination and writes it only on an actual invocation', async () => {
-        const { cwd, cacheDir, cli } = await createFixture();
+    it('previews the SBOM destination and writes it only on an actual invocation', async test => {
+        const { cwd, cacheDir, cli } = await createFixture(test);
         const item = await fs.readJson(path.join(localRegistry, 'button.json')) as RegistryItem;
         await writeManifest(cwd, item, localRegistry);
         const target = path.join('reports', 'side-effect.json');
@@ -227,9 +215,9 @@ describe('CLI doctor repair preview', { timeout: 20000 }, () => {
         });
     });
 
-    it.each(['add', 'merge', 'overwrite'])('restores changed and missing paths from the applied %s', async operation => {
-        const { cwd, cli } = await createFixture();
-        const registry = path.join(fixtureDir!, 'registry');
+    it.for(['add', 'merge', 'overwrite'])('restores changed and missing paths from the applied %s', async (operation, test) => {
+        const { cwd, cli, fixtureDir } = await createFixture(test);
+        const registry = path.join(fixtureDir, 'registry');
         const name = 'snapshot-probe';
         const registryPath = path.join(registry, `${name}.json`);
         const component = 'components/ui/snapshot-probe';
@@ -309,11 +297,11 @@ describe('CLI doctor repair preview', { timeout: 20000 }, () => {
         }
     });
 
-    it.each(['local deletion', 'legacy installation', 'legacy installation with unknown contents'])(
+    it.for(['local deletion', 'legacy installation', 'legacy installation with unknown contents'])(
         'preserves previously installed files across registry changes after a %s',
-        async scenario => {
-            const { cwd, cli } = await createFixture();
-            const registry = path.join(fixtureDir!, 'registry');
+        async (scenario, test) => {
+            const { cwd, cli, fixtureDir } = await createFixture(test);
+            const registry = path.join(fixtureDir, 'registry');
             const name = 'retained-probe';
             const mainRelative = `src/components/ui/${name}/Main.vue`;
             const subRelative = `src/components/ui/${name}/Sub.vue`;
@@ -384,10 +372,10 @@ describe('CLI doctor repair preview', { timeout: 20000 }, () => {
     );
 
     const baselineSources = ['installed baseline', 'registry projection', 'recorded file sources', 'unavailable installed version', 'unresolved alias'];
-    it.each(baselineSources)('repairs only missing paths when resolving the %s', async (source) => {
-        const { cwd, cacheDir, cli } = await createFixture();
+    it.for(baselineSources)('repairs only missing paths when resolving the %s', async (source, test) => {
+        const { cwd, cacheDir, cli, fixtureDir } = await createFixture(test);
         const name = 'repair-probe';
-        const registry = path.join(fixtureDir!, 'registry');
+        const registry = path.join(fixtureDir, 'registry');
         const config = {
             tailwind: { css: 'src/index.css' },
             aliases: { components: '@/kit', utils: '@/lib/utils', composables: '@/composables' },
@@ -438,7 +426,7 @@ describe('CLI doctor repair preview', { timeout: 20000 }, () => {
             const revised = files.map(file => ({ ...file, content: `${file.content}\n/* new version */` }));
             await fs.writeJson(registryPath, { ...item, files: revised, integrity: computeRegistryIntegrity(revised) });
             if (source === 'recorded file sources') {
-                const historicalRegistry = path.join(fixtureDir!, 'historical-registry');
+                const historicalRegistry = path.join(fixtureDir, 'historical-registry');
                 await fs.outputJson(path.join(historicalRegistry, `${name}.json`), item);
                 const manifestPath = path.join(cwd, '.brutx', 'manifest.json');
                 const manifest = await fs.readJson(manifestPath) as BrutxManifest;
@@ -501,9 +489,9 @@ describe('CLI doctor repair preview', { timeout: 20000 }, () => {
         expect(await fs.readFile(installed('desktop/index.ts'), 'utf8')).toBe(files[2].content);
     });
 
-    it.each(['utils alias', 'shared base', 'legacy manifest'])('recovers saved import projections after changing the %s', async (scenario) => {
-        const { cwd, cli } = await createFixture();
-        const registry = path.join(fixtureDir!, 'registry');
+    it.for(['utils alias', 'shared base', 'legacy manifest'])('recovers saved import projections after changing the %s', async (scenario, test) => {
+        const { cwd, cli, fixtureDir } = await createFixture(test);
+        const registry = path.join(fixtureDir, 'registry');
         const name = 'projection-probe';
         const relocated = scenario === 'shared base';
         const legacy = scenario === 'legacy manifest';
@@ -580,9 +568,9 @@ describe('CLI doctor repair preview', { timeout: 20000 }, () => {
         expect(drift.code, drift.stderr || drift.stdout).toBe(0);
     });
 
-    it.each([true, false])('preserves edited V1 files and requires proof for missing paths (hash recorded: %s)', async recorded => {
-        const { cwd, cli } = await createFixture();
-        const registry = path.join(fixtureDir!, 'registry');
+    it.for([true, false])('preserves edited V1 files and requires proof for missing paths (hash recorded: %s)', async (recorded, test) => {
+        const { cwd, cli, fixtureDir } = await createFixture(test);
+        const registry = path.join(fixtureDir, 'registry');
         const name = 'legacy-repair';
         const componentPath = `src/components/ui/${name}`;
         const mainPath = `${componentPath}/Main.vue`;
@@ -627,8 +615,8 @@ describe('CLI doctor repair preview', { timeout: 20000 }, () => {
         }
     });
 
-    it('reads a warm offline cache and revalidates it online without touching cache or project files', async () => {
-        const { cwd, cacheDir, cli } = await createFixture();
+    it('reads a warm offline cache and revalidates it online without touching cache or project files', async test => {
+        const { cwd, cacheDir, cli } = await createFixture(test);
         const item = await fs.readJson(path.join(localRegistry, 'button.json')) as RegistryItem;
         const etag = '"button-revision"';
         const conditionalRequests: Array<string | undefined> = [];

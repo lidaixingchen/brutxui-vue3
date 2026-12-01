@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { computeRegistryIntegrity } from 'brutx-shared-vue';
 import type { BrutxManifest, RegistryItem } from '../../src/lib/types.js';
-import { runCli, type TestProject } from './helpers.js';
+import { removeTestProject, runCli, type TestProject } from './helpers.js';
 
 describe('CLI component update plans', { timeout: 30000 }, () => {
     let project: TestProject;
@@ -74,7 +74,7 @@ describe('CLI component update plans', { timeout: 30000 }, () => {
 
     afterEach(async () => {
         vi.unstubAllEnvs();
-        await fs.remove(project.cleanupRoot);
+        await removeTestProject(project);
     });
 
     it('installs and records transitive dependencies, then converges', async () => {

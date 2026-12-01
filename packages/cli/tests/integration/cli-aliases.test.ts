@@ -1,28 +1,28 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, type TestContext } from 'vitest';
 import fs from 'fs-extra';
 import path from 'node:path';
 import ts from 'typescript';
-import { createTestProject, localRegistry, removeTestProject, runCli, type TestProject } from './helpers.js';
+import { initializeViteFixture, installFixtureComponent } from './configured-project.js';
+import { localRegistry, runCli, useTestProject, type TestProject } from './helpers.js';
 
 describe('CLI tsconfig aliases', { timeout: 20000 }, () => {
-    let project: TestProject | undefined;
+    function cli(project: TestProject, args: string[]) {
+        return runCli(project, args, { env: { BRUTX_OFFLINE: '1' } });
+    }
 
-    afterEach(async () => {
-        vi.unstubAllEnvs();
-        if (project) await removeTestProject(project);
-        project = undefined;
-    });
-
-    it('initializes and installs files that TypeScript resolves through #/', async () => {
-        vi.stubEnv('BRUTX_OFFLINE', '1');
-        project = await createTestProject();
-        const { root } = project;
-        const configPath = path.join(root, 'tsconfig.json');
+    async function setupHashAliasProject(test: TestContext) {
+        const project = await useTestProject(test);
+        const configPath = path.join(project.root, 'tsconfig.json');
         await fs.writeJson(configPath, {
             compilerOptions: { module: 'ESNext', moduleResolution: 'Bundler', paths: { '#/*': ['./src/*'] } },
         });
+        return { project, configPath };
+    }
 
-        const init = await runCli(project, ['init', '--yes']);
+    it('initializes and installs files that TypeScript resolves through #/', async test => {
+        const { project, configPath } = await setupHashAliasProject(test);
+        const { root } = project;
+        const init = await cli(project, ['init', '--yes']);
         expect(init.code, init.stderr || init.stdout).toBe(0);
         const config = await fs.readJson(path.join(root, 'components.json'));
         expect(config.aliases.components).toBe('#/components');
@@ -30,12 +30,7 @@ describe('CLI tsconfig aliases', { timeout: 20000 }, () => {
         expect(await fs.pathExists(utilsPath)).toBe(true);
         expect(await fs.pathExists(path.join(root, '#'))).toBe(false);
 
-        for (const rule of ['structure.aliases', 'structure.utils-file']) {
-            const doctor = await runCli(project, ['doctor', '--rule', rule, '--offline', '--fail-on', 'warn']);
-            expect(doctor.code, doctor.stderr || doctor.stdout).toBe(0);
-        }
-
-        const add = await runCli(project, ['add', 'button', '--registry', localRegistry, '--overwrite']);
+        const add = await cli(project, ['add', 'button', '--registry', localRegistry, '--overwrite']);
         expect(add.code, add.stderr || add.stdout).toBe(0);
         const buttonPath = path.join(root, 'src/components/ui/button/Button.vue');
         const source = await fs.readFile(buttonPath, 'utf8');
@@ -47,15 +42,34 @@ describe('CLI tsconfig aliases', { timeout: 20000 }, () => {
         const parsed = ts.parseJsonConfigFileContent(tsConfig.config, ts.sys, root);
         const resolved = ts.resolveModuleName(utilsSpecifier, buttonPath, parsed.options, ts.sys);
         expect(path.normalize(resolved.resolvedModule?.resolvedFileName ?? '')).toBe(utilsPath);
+    });
 
-        const diff = await runCli(project, ['diff', 'button', '--registry', localRegistry]);
+    it('reports configured directories and utilities with #/ in doctor', async test => {
+        const { project } = await setupHashAliasProject(test);
+        await initializeViteFixture(project);
+        const doctor = await cli(project, ['doctor', '--category', 'structure', '--offline', '--json', '--fail-on', 'warn']);
+        expect(doctor.code, doctor.stderr || doctor.stdout).toBe(0);
+        expect(JSON.parse(doctor.stdout)).toEqual(expect.arrayContaining([
+            expect.objectContaining({ ruleId: 'structure.aliases', status: 'pass' }),
+            expect.objectContaining({ ruleId: 'structure.utils-file', status: 'pass' }),
+        ]));
+    });
+
+    it('diffs and removes components installed through #/', async test => {
+        const { project } = await setupHashAliasProject(test);
+        await initializeViteFixture(project);
+        await installFixtureComponent(project, 'button');
+        const { root } = project;
+        const buttonPath = path.join(root, 'src/components/ui/button/Button.vue');
+
+        const diff = await cli(project, ['diff', 'button', '--registry', localRegistry]);
         expect(diff.code, diff.stderr || diff.stdout).toBe(0);
         expect(diff.stdout).toContain('1 up-to-date');
 
         const hooksDir = path.join(root, 'src/components/brutx/shared/hooks');
         const usedHook = 'useGlitchEffect';
         await fs.writeFile(path.join(root, 'src/main.ts'), `import '#/components/brutx/shared/hooks/${usedHook}';\n`);
-        const removal = await runCli(project, ['remove', 'button', '--yes']);
+        const removal = await cli(project, ['remove', 'button', '--yes']);
         expect(removal.code, removal.stderr || removal.stdout).toBe(0);
         expect(await fs.pathExists(path.join(hooksDir, `${usedHook}.ts`))).toBe(true);
         expect(await fs.pathExists(path.join(hooksDir, 'useReducedMotion.ts'))).toBe(true);
@@ -63,9 +77,8 @@ describe('CLI tsconfig aliases', { timeout: 20000 }, () => {
         expect(await fs.pathExists(buttonPath)).toBe(false);
     });
 
-    it('preserves shared files reached by bare imports through baseUrl in remove preview and execution', async () => {
-        vi.stubEnv('BRUTX_OFFLINE', '1');
-        project = await createTestProject();
+    it('preserves shared files reached by bare imports through baseUrl in remove preview and execution', async test => {
+        const project = await useTestProject(test);
         const { root } = project;
         const configPath = path.join(root, 'tsconfig.json');
         await fs.writeJson(configPath, {
@@ -73,10 +86,8 @@ describe('CLI tsconfig aliases', { timeout: 20000 }, () => {
                 module: 'ESNext', moduleResolution: 'Bundler', baseUrl: './src', paths: { '@/*': ['./*'] },
             },
         });
-        const init = await runCli(project, ['init', '--yes']);
-        expect(init.code, init.stderr || init.stdout).toBe(0);
-        const add = await runCli(project, ['add', 'button', '--registry', localRegistry, '--overwrite']);
-        expect(add.code, add.stderr || add.stdout).toBe(0);
+        await initializeViteFixture(project);
+        await installFixtureComponent(project, 'button');
 
         const importer = path.join(root, 'src/main.ts');
         const specifier = 'components/brutx/shared/hooks/useGlitchEffect';
@@ -88,11 +99,11 @@ describe('CLI tsconfig aliases', { timeout: 20000 }, () => {
         const resolved = ts.resolveModuleName(specifier, importer, parsed.options, ts.sys).resolvedModule;
         expect(path.normalize(resolved?.resolvedFileName ?? '')).toBe(shared);
 
-        const preview = await runCli(project, ['remove', 'button', '--dry-run']);
+        const preview = await cli(project, ['remove', 'button', '--dry-run']);
         expect(preview.code, preview.stderr || preview.stdout).toBe(0);
         expect(preview.stdout).toContain(path.basename(unused));
         expect(preview.stdout).not.toContain(path.basename(shared));
-        const removal = await runCli(project, ['remove', 'button', '--yes']);
+        const removal = await cli(project, ['remove', 'button', '--yes']);
         expect(removal.code, removal.stderr || removal.stdout).toBe(0);
         expect(await fs.pathExists(shared)).toBe(true);
         expect(await fs.pathExists(unused)).toBe(false);
