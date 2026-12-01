@@ -35,6 +35,7 @@ vi.mock('embla-carousel-vue', () => ({
 
 afterEach(() => {
     vi.useRealTimers()
+    vi.restoreAllMocks()
     mockCarouselState.canScrollNext = true
     mockCarouselState.selectedIndex = 0
     mockCarouselState.scrollNext.mockReset()
@@ -344,7 +345,7 @@ describe('Carousel autoplay interaction pause', () => {
     const PAUSE_OBSERVATION_WINDOW = AUTOPLAY_DELAY * 2
     const RESUME_OBSERVATION_WINDOW = AUTOPLAY_DELAY
 
-    const mountAutoplayCarousel = (autoplayIndicator?: { type: 'fraction'; pauseOnHover?: boolean }) => mount(Carousel, {
+    const mountAutoplayCarousel = (autoplayIndicator?: { type: 'fraction' | 'progress'; pauseOnHover?: boolean }) => mount(Carousel, {
         ...localeProvide,
         props: {
             autoplay: true,
@@ -355,6 +356,53 @@ describe('Carousel autoplay interaction pause', () => {
         slots: {
             default: '<button type="button" class="slide-control">Slide control</button>',
         },
+    })
+
+    it.each(['interaction first', 'visibility first'] as const)('resumes progress and autoplay after visibility and interaction pauses end (%s)', async (first) => {
+        vi.useFakeTimers()
+        const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+        const setVisibility = (state: DocumentVisibilityState) => {
+            visibility.mockReturnValue(state)
+            document.dispatchEvent(new Event('visibilitychange'))
+        }
+        const wrapper = mountAutoplayCarousel({ type: 'progress', pauseOnHover: true })
+        const frame = wrapper.element.firstElementChild as HTMLElement
+        const nextButton = wrapper.get('button[aria-label="Next slide"]')
+        const progress = wrapper.get('.h-full.bg-brutal-primary')
+        const progressStep = AUTOPLAY_DELAY / 2
+
+        try {
+            await vi.advanceTimersByTimeAsync(progressStep)
+            expect(progress.attributes('style')).toContain('width: 50%')
+
+            if (first === 'visibility first') setVisibility('hidden')
+            frame.dispatchEvent(new MouseEvent('mouseenter'))
+            await nextButton.trigger('focusin')
+            if (first === 'interaction first') setVisibility('hidden')
+
+            await wrapper.setProps({ autoplayDelay: PAUSE_OBSERVATION_WINDOW })
+            await vi.advanceTimersByTimeAsync(PAUSE_OBSERVATION_WINDOW)
+            expect(mockCarouselState.scrollNext).not.toHaveBeenCalled()
+            expect(progress.attributes('style')).toContain('width: 0%')
+
+            if (first === 'interaction first') setVisibility('visible')
+            frame.dispatchEvent(new MouseEvent('mouseleave'))
+            await nextButton.trigger('focusout', { relatedTarget: document.body })
+            if (first === 'visibility first') {
+                await vi.advanceTimersByTimeAsync(PAUSE_OBSERVATION_WINDOW)
+                expect(mockCarouselState.scrollNext).not.toHaveBeenCalled()
+                expect(progress.attributes('style')).toContain('width: 0%')
+                setVisibility('visible')
+            }
+
+            await vi.advanceTimersByTimeAsync(RESUME_OBSERVATION_WINDOW)
+            expect(mockCarouselState.scrollNext).not.toHaveBeenCalled()
+            expect(progress.attributes('style')).toContain('width: 50%')
+            await vi.advanceTimersByTimeAsync(RESUME_OBSERVATION_WINDOW)
+            expect(mockCarouselState.scrollNext).toHaveBeenCalledTimes(1)
+        } finally {
+            wrapper.unmount()
+        }
     })
 
     it('pauses for keyboard focus, keeps pausing across internal focus changes, then resumes after focus leaves', async () => {

@@ -93,6 +93,7 @@ const {
 | `loop` | `MaybeRefOrGetter<boolean \| undefined>` | `false` | Whether to enable loop scrolling |
 | `autoplay` | `MaybeRefOrGetter<boolean \| undefined>` | `false` | Whether to enable autoplay |
 | `autoplayDelay` | `MaybeRefOrGetter<number \| undefined>` | `3000` | Autoplay interval in milliseconds |
+| `autoplayPaused` | `MaybeRefOrGetter<boolean \| undefined>` | `false` | Temporarily pause autoplay for conditions such as hover or focus |
 
 ### Return Values
 
@@ -106,7 +107,7 @@ const {
 | `scrollPrev()` | `() => void` | Scroll to the previous slide |
 | `scrollNext()` | `() => void` | Scroll to the next slide |
 | `scrollTo(index)` | `(index: number) => void` | Scroll to the specified index |
-| `startAutoplay()` | `() => void` | Start autoplay (controlled by `autoplay` option and reduced motion preference) |
+| `startAutoplay()` | `() => boolean` | Request autoplay and return `true` if the viewport and Embla are ready and the timer starts |
 | `stopAutoplay()` | `() => void` | Stop autoplay |
 
 > Note: `useCarousel` registers Embla events internally in `onMounted` and cleans up listeners and timers in `onUnmounted`. It must be called at the top level of `setup`.
@@ -234,7 +235,7 @@ A: When `loop` is set to `true`, `canScrollPrev` and `canScrollNext` are always 
 
 **Q: Autoplay doesn't work on certain devices. What's the cause?**
 
-A: The component automatically respects the system's "reduce motion" preference. If the user has enabled "reduce motion" in their system settings, autoplay will be disabled. Additionally, autoplay pauses when the page is not visible and resumes when the page becomes active again.
+A: Autoplay pauses when the system's reduced motion preference is enabled. When the page is hidden, the carousel keeps the current slide and resets its progress. When the page is visible and other pause conditions have cleared, playback resumes from the current slide with a full interval. Switching tabs leaves autoplay stopped after a manual stop or after a non-looping carousel reaches its last slide. Call `startAutoplay()` or re-enable `autoplay` to resume when the carousel can scroll forward.
 
 **Q: How do I execute custom logic when the carousel transitions?**
 

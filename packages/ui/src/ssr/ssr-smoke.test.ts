@@ -642,7 +642,7 @@ describe('SSR smoke: wrapper components', () => {
         {
             name: 'Carousel',
             comp: BrutxUI.Carousel,
-            props: { slides: [{ src: '', alt: 'Slide 1' }] },
+            props: { autoplay: true, autoplayIndicator: { type: 'progress' }, slides: [{ src: '', alt: 'Slide 1' }] },
         },
         // TreeSelect
         {
@@ -799,8 +799,12 @@ describe('SSR smoke: composables', () => {
             }),
         },
         {
-            name: 'useCarousel',
-            fn: () => BrutxUI.useCarousel(),
+            name: 'useCarouselEnhanced',
+            fn: () => {
+                const carousel = BrutxUI.useCarouselEnhanced({ autoplay: true, trackProgress: true })
+                expect(carousel.startAutoplay()).toBe(false)
+                expect(carousel.autoplayProgress.value).toBe(0)
+            },
         },
         {
             name: 'useUpload',

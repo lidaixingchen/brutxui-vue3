@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onDeactivated, ref, watch, type ComputedRef } from 'vue';
+import { computed, onDeactivated, ref, type ComputedRef } from 'vue';
 import { ChevronLeft, ChevronRight } from '@lucide/vue';
 import { cn } from '@/lib/utils';
 import { carouselRootVariants } from './carousel-variants';
@@ -28,12 +28,8 @@ const props = withDefaults(defineProps<CarouselProps>(), {
 });
 
 const prefersReducedMotion = useReducedMotion();
-const isAutoplayRunning = ref(false);
 const isPointerInside = ref(false);
 const hasFocusWithin = ref(false);
-let interactionPauseActive = false;
-let shouldResumeAfterInteraction = false;
-let isManuallyPaused = false;
 
 const shouldPauseOnHover = computed(() =>
     props.autoplayIndicator ? !!props.autoplayIndicator.pauseOnHover : true
@@ -42,46 +38,14 @@ const shouldPauseForInteraction = computed(() =>
     hasFocusWithin.value || (isPointerInside.value && shouldPauseOnHover.value)
 );
 
-let pauseAutoplayForInteraction = () => {};
-
-function handleAutoplayChange(enabled: boolean) {
-    if (!enabled) {
-        isAutoplayRunning.value = false;
-        if (!props.autoplay) {
-            shouldResumeAfterInteraction = false;
-            isManuallyPaused = false;
-        }
-        return;
-    }
-
-    if (isManuallyPaused) {
-        pauseAutoplayForInteraction();
-        return;
-    }
-
-    if (shouldPauseForInteraction.value) {
-        interactionPauseActive = true;
-        shouldResumeAfterInteraction = true;
-        pauseAutoplayForInteraction();
-        return;
-    }
-
-    isAutoplayRunning.value = true;
-}
-
-const { emblaRef, selectedIndex, scrollSnaps, canScrollPrev, canScrollNext, scrollPrev, scrollNext, scrollTo, startAutoplay: startEnhancedAutoplay, stopAutoplay: stopEnhancedAutoplay, autoplayProgress } = useCarouselEnhanced({
+const { emblaRef, selectedIndex, scrollSnaps, canScrollPrev, canScrollNext, scrollPrev, scrollNext, scrollTo, startAutoplay: startCarouselAutoplay, stopAutoplay, autoplayProgress } = useCarouselEnhanced({
     loop: () => props.loop,
     autoplay: () => props.autoplay,
     autoplayDelay: () => props.autoplayDelay,
+    autoplayPaused: shouldPauseForInteraction,
     trackProgress: () => !!props.autoplayIndicator,
     prefersReducedMotion,
-    onAutoplayChange: handleAutoplayChange,
 });
-
-pauseAutoplayForInteraction = () => {
-    stopEnhancedAutoplay();
-    isAutoplayRunning.value = false;
-};
 
 const rootClass = computed(() =>
     cn(carouselRootVariants({ size: props.size }), props.class)
@@ -159,22 +123,7 @@ const dotsPositionClasses = computed(() =>
 )
 
 function startAutoplay() {
-    isManuallyPaused = false;
-    if (shouldPauseForInteraction.value) {
-        interactionPauseActive = true;
-        shouldResumeAfterInteraction = true;
-        pauseAutoplayForInteraction();
-        return;
-    }
-
-    isAutoplayRunning.value = startEnhancedAutoplay();
-}
-
-function stopAutoplay() {
-    isManuallyPaused = true;
-    shouldResumeAfterInteraction = false;
-    stopEnhancedAutoplay();
-    isAutoplayRunning.value = false;
+    startCarouselAutoplay();
 }
 
 function handleMouseEnter() {
@@ -191,38 +140,15 @@ function handleFocusIn() {
 
 function handleFocusOut(event: FocusEvent) {
     const root = event.currentTarget as HTMLElement;
-    if (event.relatedTarget instanceof Node && root.contains(event.relatedTarget)) return;
+    const ownerWindow = root.ownerDocument.defaultView;
+    if (ownerWindow && event.relatedTarget instanceof ownerWindow.Node && root.contains(event.relatedTarget)) return;
     hasFocusWithin.value = false;
 }
-
-watch(shouldPauseForInteraction, (paused) => {
-    if (paused) {
-        if (!interactionPauseActive) {
-            interactionPauseActive = true;
-            shouldResumeAfterInteraction = isAutoplayRunning.value;
-        }
-        if (isAutoplayRunning.value) pauseAutoplayForInteraction();
-        return;
-    }
-
-    if (!interactionPauseActive) return;
-    interactionPauseActive = false;
-    const shouldResume = shouldResumeAfterInteraction;
-    shouldResumeAfterInteraction = false;
-    if (shouldResume && !isManuallyPaused) startAutoplay();
-}, { flush: 'sync' });
 
 onDeactivated(() => {
     isPointerInside.value = false;
     hasFocusWithin.value = false;
 });
-
-watch(() => props.autoplay, (enabled) => {
-    if (!enabled) {
-        isManuallyPaused = false;
-        shouldResumeAfterInteraction = false;
-    }
-}, { flush: 'sync' });
 
 // 模板 ref="emblaRef" 消费该变量，vue-tsc 无法识别字符串模板 ref 的用法（TS6133 误报），
 // 显式引用消除报错，替代 @ts-expect-error（避免 vue-tsc/TS 升级后该注释自身成为编译错误）

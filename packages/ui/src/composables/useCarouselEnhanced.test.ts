@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { ref } from 'vue'
+import { mount } from '@vue/test-utils'
+import { defineComponent, h, ref } from 'vue'
 import { useCarouselEnhanced } from './useCarouselEnhanced'
 
 describe('useCarouselEnhanced', () => {
@@ -8,6 +9,7 @@ describe('useCarouselEnhanced', () => {
     })
 
     afterEach(() => {
+        vi.useRealTimers()
         vi.restoreAllMocks()
     })
 
@@ -37,10 +39,25 @@ describe('useCarouselEnhanced', () => {
         expect(autoplayProgress.value).toBe(0)
     })
 
-    it('returns whether autoplay actually started', () => {
-        const { startAutoplay } = useCarouselEnhanced({ autoplay: true })
+    it('keeps progress idle until an actual viewport and Embla instance are ready', () => {
+        const autoplayDelay = 150
+        const onAutoplayChange = vi.fn()
+        let carousel: ReturnType<typeof useCarouselEnhanced> | undefined
+        const wrapper = mount(defineComponent({
+            setup() {
+                carousel = useCarouselEnhanced({ autoplay: true, autoplayDelay, trackProgress: true, onAutoplayChange })
+                return () => h('div')
+            },
+        }))
 
-        expect(startAutoplay()).toBe(true)
+        try {
+            expect(carousel?.startAutoplay()).toBe(false)
+            vi.advanceTimersByTime(autoplayDelay)
+            expect(carousel?.autoplayProgress.value).toBe(0)
+            expect(onAutoplayChange).not.toHaveBeenCalled()
+        } finally {
+            wrapper.unmount()
+        }
     })
 
     it('should accept trackProgress option', () => {

@@ -92,6 +92,7 @@ const {
 | `loop` | `MaybeRefOrGetter<boolean \| undefined>` | `false` | 是否开启首尾循环滚动 |
 | `autoplay` | `MaybeRefOrGetter<boolean \| undefined>` | `false` | 是否自动播放 |
 | `autoplayDelay` | `MaybeRefOrGetter<number \| undefined>` | `3000` | 自动播放间隔（毫秒） |
+| `autoplayPaused` | `MaybeRefOrGetter<boolean \| undefined>` | `false` | 暂停自动播放并保留播放意图，可用于悬停、焦点等交互条件 |
 
 ### 返回值
 
@@ -105,7 +106,7 @@ const {
 | `scrollPrev()` | `() => void` | 滚动到上一张 |
 | `scrollNext()` | `() => void` | 滚动到下一张 |
 | `scrollTo(index)` | `(index: number) => void` | 滚动到指定索引 |
-| `startAutoplay()` | `() => void` | 启动自动播放（受 `autoplay` 选项与减少动效偏好控制） |
+| `startAutoplay()` | `() => boolean` | 请求启动自动播放，视口和 Embla 就绪且实际开始计时时返回 `true` |
 | `stopAutoplay()` | `() => void` | 停止自动播放 |
 
 > 提示：`useCarousel` 会在内部 `onMounted` 注册 Embla 事件、`onUnmounted` 清理监听与计时器，必须在 `setup` 顶层调用。
@@ -234,7 +235,7 @@ A: 当 `loop` 设为 `true` 时，`canScrollPrev` 和 `canScrollNext` 始终为 
 
 **Q: 自动播放在某些设备上不生效，是什么原因？**
 
-A: 组件会自动遵守系统的"减少动态效果"偏好设置。如果用户在系统设置中启用了"减少动态效果"，自动播放将被禁用。此外，在页面不可见时自动播放也会暂停，切换回页面后会恢复。
+A: 启用系统的「减少动态效果」时，轮播会暂停自动播放。页面隐藏时，轮播保留当前幻灯片并清零进度。页面重新可见且其他暂停条件解除后，从当前幻灯片按完整间隔继续播放。手动停播或非循环播放到达末张后，切换标签页会保持停止状态。需要重新播放时，可以调用 `startAutoplay()` 或重新开启 `autoplay`。非循环轮播需要先切换到可向后滚动的位置。
 
 **Q: 如何在轮播切换时执行自定义逻辑？**
 

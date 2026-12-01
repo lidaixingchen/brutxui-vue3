@@ -1,6 +1,7 @@
 import { ref, readonly, computed, onActivated, onDeactivated, onMounted, onUnmounted, watch, toValue, type ComputedRef, type DeepReadonly, type MaybeRefOrGetter, type Ref } from 'vue'
 import useEmblaCarousel from 'embla-carousel-vue'
 import { DEFAULT_AUTOPLAY_DELAY_MS } from '../lib/defaults'
+import { getWindow } from '../lib/env'
 import { useReducedMotion } from './useReducedMotion'
 
 export const DEFAULT_AUTOPLAY_DELAY = DEFAULT_AUTOPLAY_DELAY_MS
@@ -9,9 +10,11 @@ export interface UseCarouselOptions {
     loop?: MaybeRefOrGetter<boolean | undefined>
     autoplay?: MaybeRefOrGetter<boolean | undefined>
     autoplayDelay?: MaybeRefOrGetter<number | undefined>
-    /** autoplay 状态变化回调 */
+    /** 暂停自动播放并保留播放意图，例如鼠标悬停或焦点停留时 */
+    autoplayPaused?: MaybeRefOrGetter<boolean | undefined>
+    /** 自动播放的配置或生命周期变化通知 */
     onAutoplayChange?: (enabled: boolean) => void
-    /** autoplayDelay 变化后 autoplay 重启回调 */
+    /** autoplay 开启时，播放间隔变化后调用 */
     onAutoplayDelayChange?: () => void
     /** 复用的 reduced-motion 偏好引用：传入可避免同一组件重复实例化媒体查询与监听（useCarouselEnhanced 复用自身实例） */
     prefersReducedMotion?: Readonly<Ref<boolean>>
@@ -33,6 +36,13 @@ export interface UseCarouselReturn {
 }
 
 export function useCarousel(options: UseCarouselOptions = {}): UseCarouselReturn {
+    return useCarouselPlayback(options)
+}
+
+export function useCarouselPlayback(
+    options: UseCarouselOptions,
+    onPlaybackChange?: (running: boolean) => void,
+): UseCarouselReturn {
     const prefersReducedMotion = options.prefersReducedMotion ?? useReducedMotion()
 
     const [emblaRef, emblaApi] = useEmblaCarousel({ loop: toValue(options.loop) ?? false })
@@ -40,23 +50,30 @@ export function useCarousel(options: UseCarouselOptions = {}): UseCarouselReturn
     const selectedIndex = ref(0)
     const scrollSnaps = ref<number[]>([])
     let autoplayTimer: ReturnType<typeof setInterval> | null = null
-    // KeepAlive 停用标记：停用期间禁止启动定时器，避免隐藏轮播空转
-    const isDeactivated = ref(false)
-    // KeepAlive 停用前自动播放是否仍在运行：重新激活时据此决定是否恢复计时
-    let wasAutoplayRunningBeforeDeactivate = false
+    let isDeactivated = false
+    let isManuallyStopped = false
+    let hasCompletedAutoplay = false
 
     const canScrollPrev = computed(() => (toValue(options.loop) ?? false) || selectedIndex.value > 0)
     const canScrollNext = computed(() => (toValue(options.loop) ?? false) || selectedIndex.value < scrollSnaps.value.length - 1)
 
     function onInit() {
-        if (!emblaApi.value) return
-        scrollSnaps.value = emblaApi.value.scrollSnapList()
-        selectedIndex.value = emblaApi.value.selectedScrollSnap()
+        const api = emblaApi.value
+        if (!api) return
+        scrollSnaps.value = api.scrollSnapList()
+        onSelect()
     }
 
     function onSelect() {
-        if (!emblaApi.value) return
-        selectedIndex.value = emblaApi.value.selectedScrollSnap()
+        const api = emblaApi.value
+        if (!api) return
+        selectedIndex.value = api.selectedScrollSnap()
+        finishAutoplayAtEnd(api)
+    }
+
+    function onReInit() {
+        onInit()
+        syncAutoplay()
     }
 
     function scrollPrev() {
@@ -71,147 +88,171 @@ export function useCarousel(options: UseCarouselOptions = {}): UseCarouselReturn
         emblaApi.value?.scrollTo(index)
     }
 
-    function startAutoplay(): boolean {
-        stopAutoplay()
-        if (!toValue(options.autoplay) || prefersReducedMotion.value) return false
-        // KeepAlive 停用期间不启动定时器，避免隐藏轮播空转
-        if (isDeactivated.value) return false
-        const delay = toValue(options.autoplayDelay) ?? DEFAULT_AUTOPLAY_DELAY
-        // 非法延迟（<= 0）直接返回：setInterval 会退化为浏览器下限（约 4ms）疯狂滚动，与 useCarouselEnhanced 守卫一致
-        if (delay <= 0) return false
-        autoplayTimer = setInterval(() => {
-            if (emblaApi.value && scrollSnaps.value.length > 0) {
-                // 用 canScrollNext() 同步判断是否到达末尾：selectedIndex 由 'select' 事件异步更新，
-                // 动画时长大于 autoplayDelay 时定时器触发时索引可能尚未更新到末页，
-                // 会导致末页重复调用 scrollNext（空转）或无法及时停止
-                if (!(toValue(options.loop) ?? false) && !emblaApi.value.canScrollNext()) {
-                    stopAutoplay()
-                    // 内部自动停止同样上报，保证 onAutoplayChange 反映真实运行态
-                    // （useCarouselEnhanced 依赖该回调停止进度计时器）
-                    options.onAutoplayChange?.(false)
-                } else {
-                    emblaApi.value.scrollNext()
-                }
-            }
-        }, delay)
+    function isViewportHidden() {
+        return emblaRef.value?.ownerDocument.visibilityState === 'hidden'
+    }
+
+    function clearAutoplayTimer() {
+        if (autoplayTimer === null) return false
+        clearInterval(autoplayTimer)
+        autoplayTimer = null
         return true
     }
 
+    function stopAutoplayTimer() {
+        if (!clearAutoplayTimer()) return false
+        onPlaybackChange?.(false)
+        return true
+    }
+
+    function pauseAutoplay() {
+        if (stopAutoplayTimer()) options.onAutoplayChange?.(false)
+    }
+
+    function isAtEnd(api: NonNullable<typeof emblaApi.value>) {
+        return !toValue(options.loop) && scrollSnaps.value.length > 0 && !api.canScrollNext()
+    }
+
+    function finishAutoplayAtEnd(api: NonNullable<typeof emblaApi.value>) {
+        if (autoplayTimer === null || !isAtEnd(api)) return
+        hasCompletedAutoplay = true
+        pauseAutoplay()
+    }
+
+    function syncAutoplay({ restart = false, notify = true } = {}): boolean {
+        const api = emblaApi.value
+        const delay = toValue(options.autoplayDelay) ?? DEFAULT_AUTOPLAY_DELAY
+        const atEnd = api && emblaRef.value && !isDeactivated && isAtEnd(api)
+        if (atEnd && autoplayTimer !== null) hasCompletedAutoplay = true
+        if (
+            !getWindow() || !api || !emblaRef.value || !toValue(options.autoplay)
+            || !scrollSnaps.value.length || atEnd || hasCompletedAutoplay
+            || isManuallyStopped || isDeactivated || isViewportHidden()
+            || toValue(options.autoplayPaused) || prefersReducedMotion.value || !(delay > 0)
+        ) {
+            if (stopAutoplayTimer() && notify) options.onAutoplayChange?.(false)
+            return false
+        }
+
+        if (!restart && autoplayTimer !== null) return true
+        clearAutoplayTimer()
+        autoplayTimer = setInterval(() => {
+            const currentApi = emblaApi.value
+            if (!syncAutoplay() || !currentApi) return
+            currentApi.scrollNext()
+            // Embla 的滚动目标可能早于选中索引更新。
+            finishAutoplayAtEnd(currentApi)
+        }, delay)
+        onPlaybackChange?.(true)
+        if (notify) options.onAutoplayChange?.(true)
+        return autoplayTimer !== null
+    }
+
+    function startAutoplay(): boolean {
+        isManuallyStopped = false
+        hasCompletedAutoplay = false
+        return syncAutoplay({ restart: true, notify: false })
+    }
+
     function stopAutoplay() {
-        if (autoplayTimer) {
-            clearInterval(autoplayTimer)
-            autoplayTimer = null
-        }
+        isManuallyStopped = true
+        stopAutoplayTimer()
     }
 
-    let cachedApi: NonNullable<typeof emblaApi.value> | null = null
+    let cachedApi: typeof emblaApi.value
 
-    function initCarousel(api: NonNullable<typeof emblaApi.value>) {
+    function removeApiListeners() {
+        cachedApi?.off('init', onInit)
+        cachedApi?.off('select', onSelect)
+        cachedApi?.off('reInit', onReInit)
+        cachedApi = undefined
+    }
+
+    function initCarousel(api: typeof emblaApi.value) {
+        if (cachedApi === api) return
+        removeApiListeners()
+        if (!api) {
+            pauseAutoplay()
+            return
+        }
+
         cachedApi = api
-        cachedApi.on('init', onInit)
-        cachedApi.on('select', onSelect)
-        cachedApi.on('reInit', onInit)
+        api.on('init', onInit)
+        api.on('select', onSelect)
+        api.on('reInit', onReInit)
         if (prefersReducedMotion.value) {
-            cachedApi.reInit({ duration: 0 })
+            api.reInit({ duration: 0 })
         }
+        hasCompletedAutoplay = false
         onInit()
-        // 仅真正启动（autoplay 开启且非 reduced-motion、delay 合法）才上报启用，
-        // 与 startAutoplay 返回值对齐，避免静默失败路径误报
-        if (startAutoplay()) {
-            options.onAutoplayChange?.(true)
-        }
+        syncAutoplay({ restart: true })
     }
 
-    onMounted(() => {
-        // 挂载阶段 emblaApi 通常已由 ref 回调填充并触发 watch(emblaApi) 完成初始化，
-        // 增加 cachedApi 守卫避免同一实例上 init/select/reInit 监听器重复注册
-        if (!emblaApi.value || cachedApi === emblaApi.value) return
-        initCarousel(emblaApi.value)
-    })
+    onMounted(() => initCarousel(emblaApi.value))
+    watch(emblaApi, initCarousel)
 
-    watch(emblaApi, (api) => {
-        if (!api || cachedApi === api) return
-        // API 实例被替换时先解绑旧实例监听器，避免旧实例残留、卸载后仍收到回调
-        if (cachedApi) {
-            cachedApi.off('init', onInit)
-            cachedApi.off('select', onSelect)
-            cachedApi.off('reInit', onInit)
-        }
-        initCarousel(api)
-    })
+    watch(() => emblaRef.value?.ownerDocument, (ownerDocument, _previous, onCleanup) => {
+        const onVisibilityChange = () => syncAutoplay()
+        ownerDocument?.addEventListener('visibilitychange', onVisibilityChange)
+        onCleanup(() => ownerDocument?.removeEventListener('visibilitychange', onVisibilityChange))
+        if (cachedApi) syncAutoplay()
+    }, { immediate: true, flush: 'post' })
 
-    watch(() => toValue(options.autoplay), (val) => {
-        if (val) {
-            // prefersReducedMotion 或非法 delay 时 startAutoplay 返回 false（定时器并未启动），
-            // 不应上报启用，避免外部回调收到与实际启停状态不一致的通知
-            if (prefersReducedMotion.value) return
-            if (startAutoplay()) {
-                options.onAutoplayChange?.(true)
-            }
+    watch(() => toValue(options.autoplay), (enabled) => {
+        isManuallyStopped = false
+        hasCompletedAutoplay = false
+        if (enabled) {
+            syncAutoplay()
         } else {
-            stopAutoplay()
+            stopAutoplayTimer()
             options.onAutoplayChange?.(false)
         }
     })
 
-    watch(() => toValue(options.loop), () => {
-        if (emblaApi.value) emblaApi.value.reInit({ loop: toValue(options.loop) ?? false })
-        // loop 由 false 切 true 前，非 loop 模式自动播放可能已在末页 stopAutoplay()，
-        // 而 autoplay 值本身未变化、其 watcher 不会再次触发，需在此主动恢复
-        // 仅成功恢复时上报，令 useCarouselEnhanced 的进度计时同步启动
-        if (toValue(options.autoplay) && !prefersReducedMotion.value && startAutoplay()) {
-            options.onAutoplayChange?.(true)
-        }
+    watch(() => toValue(options.autoplayPaused), () => syncAutoplay(), { flush: 'sync' })
+
+    watch(() => toValue(options.loop), (loop) => {
+        const previousTimer = autoplayTimer
+        emblaApi.value?.reInit({ loop: loop ?? false })
+        hasCompletedAutoplay = false
+        syncAutoplay({ restart: autoplayTimer === previousTimer })
     })
 
     watch(() => toValue(options.autoplayDelay), () => {
-        if (toValue(options.autoplay)) {
-            const started = startAutoplay()
-            options.onAutoplayDelayChange?.()
-            if (started) options.onAutoplayChange?.(true)
-        }
+        if (!toValue(options.autoplay)) return
+        hasCompletedAutoplay = false
+        const started = syncAutoplay({ restart: true, notify: false })
+        options.onAutoplayDelayChange?.()
+        if (started && autoplayTimer !== null) options.onAutoplayChange?.(true)
     })
 
     watch(prefersReducedMotion, (reduced) => {
-        if (!emblaApi.value) return
+        const api = emblaApi.value
+        if (!api) return
         if (reduced) {
-            stopAutoplay()
-            emblaApi.value.reInit({ duration: 0 })
+            stopAutoplayTimer()
+            api.reInit({ duration: 0 })
             options.onAutoplayChange?.(false)
         } else {
-            emblaApi.value.reInit({})
-            if (toValue(options.autoplay)) {
-                if (startAutoplay()) {
-                    options.onAutoplayChange?.(true)
-                }
-            }
+            api.reInit({})
+            syncAutoplay()
         }
     })
 
     onDeactivated(() => {
-        // KeepAlive 缓存停用时停止自动播放定时器，避免隐藏轮播继续 scrollNext 空转
-        isDeactivated.value = true
-        wasAutoplayRunningBeforeDeactivate = autoplayTimer !== null
-        stopAutoplay()
-        if (wasAutoplayRunningBeforeDeactivate) options.onAutoplayChange?.(false)
+        isDeactivated = true
+        pauseAutoplay()
     })
 
     onActivated(() => {
-        // 重新激活时恢复：停用前在运行、或停用期间 autoplay 被外部开启（watcher 被 isDeactivated 拦截
-        // 未启动定时器）都重启——startAutoplay 内部复核 autoplay / reduced / delay 条件
-        isDeactivated.value = false
-        if (wasAutoplayRunningBeforeDeactivate || toValue(options.autoplay)) {
-            if (startAutoplay()) options.onAutoplayChange?.(true)
-        }
+        isDeactivated = false
+        syncAutoplay()
     })
 
     onUnmounted(() => {
-        stopAutoplay()
-        if (cachedApi) {
-            cachedApi.off('init', onInit)
-            cachedApi.off('select', onSelect)
-            cachedApi.off('reInit', onInit)
-        }
+        isDeactivated = true
+        stopAutoplayTimer()
+        removeApiListeners()
     })
 
     return {

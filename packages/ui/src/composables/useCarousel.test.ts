@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { ref, nextTick, defineComponent, h } from 'vue'
+import { ref, nextTick, defineComponent, h, KeepAlive } from 'vue'
 import { mount } from '@vue/test-utils'
 import type { EmblaCarouselType } from 'embla-carousel'
 
@@ -80,7 +80,7 @@ describe('useCarousel', () => {
     beforeEach(() => {
         vi.useFakeTimers()
         mockEmblaApi.value = undefined
-        mockEmblaRef.value = undefined
+        mockEmblaRef.value = document.createElement('div')
         mockPrefersReducedMotion.value = false
     })
 
@@ -383,6 +383,234 @@ describe('useCarousel', () => {
 
     /* ---- autoplay ---- */
     describe('autoplay', () => {
+        it.each([true, false])('waits for the viewport and Embla instance before starting (requested: %s)', async (requested) => {
+            const autoplayDelay = 100
+            const api = createMockEmblaApi({ scrollSnapList: vi.fn().mockReturnValue([0, 1]) })
+            const onAutoplayChange = vi.fn()
+            mockEmblaRef.value = undefined
+            const { wrapper, carousel } = mountWithCarousel({ autoplay: true, autoplayDelay, onAutoplayChange })
+
+            try {
+                expect(carousel.startAutoplay()).toBe(false)
+                if (!requested) carousel.stopAutoplay()
+
+                mockEmblaApi.value = api
+                await nextTick()
+                vi.advanceTimersByTime(autoplayDelay)
+                expect(onAutoplayChange).not.toHaveBeenCalled()
+                expect(api.scrollNext).not.toHaveBeenCalled()
+
+                mockEmblaRef.value = document.createElement('div')
+                await nextTick()
+                vi.advanceTimersByTime(autoplayDelay)
+                expect(api.scrollNext).toHaveBeenCalledTimes(requested ? 1 : 0)
+            } finally {
+                wrapper.unmount()
+            }
+
+            expect(carousel.startAutoplay()).toBe(false)
+        })
+
+        it.each(['select', 'reInit'])('keeps terminal playback stopped after %s and allows an explicit restart', async (event) => {
+            const autoplayDelay = 100
+            const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+            const setVisibility = (state: DocumentVisibilityState) => {
+                visibility.mockReturnValue(state)
+                document.dispatchEvent(new Event('visibilitychange'))
+            }
+            const canScrollNext = vi.fn().mockReturnValue(true)
+            const selectedScrollSnap = vi.fn().mockReturnValue(0)
+            const api = createMockEmblaApi({
+                scrollSnapList: vi.fn().mockReturnValue([0, 1]),
+                selectedScrollSnap,
+                canScrollNext,
+                scrollNext: vi.fn(() => {
+                    canScrollNext.mockReturnValue(false)
+                    selectedScrollSnap.mockReturnValue(1)
+                    api.__emit('select')
+                }),
+            })
+            mockEmblaApi.value = api
+            const onAutoplayChange = vi.fn()
+            const { wrapper, carousel } = mountWithCarousel({ autoplay: true, autoplayDelay, onAutoplayChange })
+
+            try {
+                vi.advanceTimersByTime(autoplayDelay)
+                expect(carousel.selectedIndex.value).toBe(1)
+                expect(onAutoplayChange.mock.calls).toEqual([[true], [false]])
+
+                setVisibility('hidden')
+                setVisibility('visible')
+                vi.advanceTimersByTime(autoplayDelay)
+                expect(onAutoplayChange.mock.calls).toEqual([[true], [false]])
+
+                canScrollNext.mockReturnValue(true)
+                if (event === 'select') selectedScrollSnap.mockReturnValue(0)
+                else vi.mocked(api.scrollSnapList).mockReturnValue([0, 0.5, 1])
+                api.__emit(event)
+                setVisibility('hidden')
+                setVisibility('visible')
+                vi.advanceTimersByTime(autoplayDelay)
+                expect(api.scrollNext).toHaveBeenCalledTimes(1)
+
+                expect(carousel.startAutoplay()).toBe(true)
+                vi.advanceTimersByTime(autoplayDelay)
+                expect(api.scrollNext).toHaveBeenCalledTimes(2)
+            } finally {
+                wrapper.unmount()
+            }
+        })
+
+        it('waits for the viewport document and honors manual stop while hidden', async () => {
+            const autoplayDelay = 100
+            const ownerDocument = document.implementation.createHTMLDocument()
+            const api = createMockEmblaApi({ scrollSnapList: vi.fn().mockReturnValue([0, 1]) })
+            const onAutoplayChange = vi.fn()
+            const visibility = vi.spyOn(ownerDocument, 'visibilityState', 'get').mockReturnValue('hidden')
+            const setVisibility = (state: DocumentVisibilityState) => {
+                visibility.mockReturnValue(state)
+                ownerDocument.dispatchEvent(new Event('visibilitychange'))
+            }
+            mockEmblaRef.value = ownerDocument.createElement('div')
+            mockEmblaApi.value = api
+            const { wrapper, carousel } = mountWithCarousel({ autoplay: true, autoplayDelay, onAutoplayChange })
+
+            try {
+                await nextTick()
+                vi.advanceTimersByTime(autoplayDelay)
+                expect(api.scrollNext).not.toHaveBeenCalled()
+                expect(onAutoplayChange).not.toHaveBeenCalled()
+
+                setVisibility('visible')
+                expect(onAutoplayChange).toHaveBeenLastCalledWith(true)
+                vi.advanceTimersByTime(autoplayDelay)
+                expect(api.scrollNext).toHaveBeenCalledTimes(1)
+
+                setVisibility('hidden')
+                expect(onAutoplayChange).toHaveBeenLastCalledWith(false)
+                carousel.stopAutoplay()
+                setVisibility('visible')
+                vi.advanceTimersByTime(autoplayDelay)
+                expect(api.scrollNext).toHaveBeenCalledTimes(1)
+            } finally {
+                wrapper.unmount()
+            }
+        })
+
+        it('moves visibility listeners to the next viewport document and removes them on unmount', async () => {
+            const autoplayDelay = 100
+            const firstDocument = document.implementation.createHTMLDocument()
+            const nextDocument = document.implementation.createHTMLDocument()
+            vi.spyOn(firstDocument, 'visibilityState', 'get').mockReturnValue('visible')
+            const visibility = vi.spyOn(nextDocument, 'visibilityState', 'get').mockReturnValue('hidden')
+            const removeFirstListener = vi.spyOn(firstDocument, 'removeEventListener')
+            const removeNextListener = vi.spyOn(nextDocument, 'removeEventListener')
+            const firstApi = createMockEmblaApi({ scrollSnapList: vi.fn().mockReturnValue([0, 1]) })
+            const nextApi = createMockEmblaApi({ scrollSnapList: vi.fn().mockReturnValue([0, 1]) })
+            mockEmblaRef.value = firstDocument.createElement('div')
+            mockEmblaApi.value = firstApi
+            const { wrapper } = mountWithCarousel({ autoplay: true, autoplayDelay })
+
+            try {
+                vi.advanceTimersByTime(autoplayDelay)
+                expect(firstApi.scrollNext).toHaveBeenCalledTimes(1)
+
+                mockEmblaRef.value = nextDocument.createElement('div')
+                mockEmblaApi.value = nextApi
+                await nextTick()
+
+                expect(removeFirstListener).toHaveBeenCalledWith('visibilitychange', expect.any(Function))
+                vi.advanceTimersByTime(autoplayDelay)
+                expect(nextApi.scrollNext).not.toHaveBeenCalled()
+
+                visibility.mockReturnValue('visible')
+                nextDocument.dispatchEvent(new Event('visibilitychange'))
+                vi.advanceTimersByTime(autoplayDelay)
+                expect(firstApi.scrollNext).toHaveBeenCalledTimes(1)
+                expect(nextApi.scrollNext).toHaveBeenCalledTimes(1)
+            } finally {
+                wrapper.unmount()
+            }
+            expect(removeNextListener).toHaveBeenCalledWith('visibilitychange', expect.any(Function))
+        })
+
+        it('uses the latest playback settings after returning to the page', async () => {
+            const initialDelay = 100
+            const autoplayDelay = ref(initialDelay)
+            const autoplay = ref(false)
+            const ownerDocument = document.implementation.createHTMLDocument()
+            const visibility = vi.spyOn(ownerDocument, 'visibilityState', 'get').mockReturnValue('hidden')
+            const api = createMockEmblaApi({ scrollSnapList: vi.fn().mockReturnValue([0, 1]) })
+            mockEmblaRef.value = ownerDocument.createElement('div')
+            mockEmblaApi.value = api
+            const { wrapper, carousel } = mountWithCarousel({ autoplay, autoplayDelay })
+
+            try {
+                autoplay.value = true
+                autoplayDelay.value = initialDelay * 2
+                mockPrefersReducedMotion.value = true
+                await nextTick()
+                expect(carousel.startAutoplay()).toBe(false)
+                vi.advanceTimersByTime(autoplayDelay.value)
+                expect(api.scrollNext).not.toHaveBeenCalled()
+
+                visibility.mockReturnValue('visible')
+                ownerDocument.dispatchEvent(new Event('visibilitychange'))
+                vi.advanceTimersByTime(autoplayDelay.value)
+                expect(api.scrollNext).not.toHaveBeenCalled()
+
+                mockPrefersReducedMotion.value = false
+                await nextTick()
+                vi.advanceTimersByTime(initialDelay)
+                expect(api.scrollNext).not.toHaveBeenCalled()
+                vi.advanceTimersByTime(initialDelay)
+                expect(api.scrollNext).toHaveBeenCalledTimes(1)
+            } finally {
+                wrapper.unmount()
+            }
+        })
+
+        it('waits for KeepAlive activation even after the page becomes visible', async () => {
+            const autoplayDelay = 100
+            const active = ref(true)
+            const ownerDocument = document.implementation.createHTMLDocument()
+            const visibility = vi.spyOn(ownerDocument, 'visibilityState', 'get').mockReturnValue('visible')
+            const api = createMockEmblaApi({ scrollSnapList: vi.fn().mockReturnValue([0, 1]) })
+            mockEmblaRef.value = ownerDocument.createElement('div')
+            mockEmblaApi.value = api
+            const TestHost = defineComponent({
+                setup() {
+                    useCarousel({ autoplay: true, autoplayDelay })
+                    return () => h('div')
+                },
+            })
+            const wrapper = mount(defineComponent(() => () => h(KeepAlive, null, {
+                default: () => active.value ? h(TestHost) : undefined,
+            })))
+
+            try {
+                vi.advanceTimersByTime(autoplayDelay)
+                expect(api.scrollNext).toHaveBeenCalledTimes(1)
+
+                visibility.mockReturnValue('hidden')
+                ownerDocument.dispatchEvent(new Event('visibilitychange'))
+                active.value = false
+                await nextTick()
+
+                visibility.mockReturnValue('visible')
+                ownerDocument.dispatchEvent(new Event('visibilitychange'))
+                vi.advanceTimersByTime(autoplayDelay)
+                expect(api.scrollNext).toHaveBeenCalledTimes(1)
+
+                active.value = true
+                await nextTick()
+                vi.advanceTimersByTime(autoplayDelay)
+                expect(api.scrollNext).toHaveBeenCalledTimes(2)
+            } finally {
+                wrapper.unmount()
+            }
+        })
+
         it('does not start autoplay when autoplay option is false', () => {
             const api = createMockEmblaApi({
                 scrollSnapList: vi.fn().mockReturnValue([0, 0.5, 1]),
@@ -684,10 +912,12 @@ describe('useCarousel', () => {
         it('reports autoplay resumed when loop is enabled after reaching the end', async () => {
             const autoplayDelay = 100
             const loop = ref(false)
+            const canScrollNext = vi.fn().mockReturnValue(true)
             const api = createMockEmblaApi({
                 scrollSnapList: vi.fn().mockReturnValue([0, 0.5, 1]),
                 selectedScrollSnap: vi.fn().mockReturnValue(2),
-                canScrollNext: vi.fn().mockReturnValue(false),
+                canScrollNext,
+                scrollNext: vi.fn(() => { canScrollNext.mockReturnValue(false) }),
             })
             mockEmblaApi.value = api
             const onAutoplayChange = vi.fn()
@@ -707,7 +937,7 @@ describe('useCarousel', () => {
                 expect(onAutoplayChange).toHaveBeenLastCalledWith(true)
 
                 vi.advanceTimersByTime(autoplayDelay)
-                expect(api.scrollNext).toHaveBeenCalledTimes(1)
+                expect(api.scrollNext).toHaveBeenCalledTimes(2)
             } finally {
                 wrapper.unmount()
             }
@@ -739,25 +969,38 @@ describe('useCarousel', () => {
 
     /* ---- watch: autoplayDelay option changes ---- */
     describe('watch: autoplayDelay option', () => {
-        it('restarts autoplay when autoplayDelay changes and autoplay is enabled', async () => {
+        it('reports delay changes before restarting and keeps configuration notifications after a manual stop', async () => {
+            const autoplay = ref(true)
             const autoplayDelay = ref(1000)
             const api = createMockEmblaApi({
                 scrollSnapList: vi.fn().mockReturnValue([0, 0.5, 1]),
                 selectedScrollSnap: vi.fn().mockReturnValue(0),
             })
             mockEmblaApi.value = api
-            const onAutoplayDelayChange = vi.fn()
-            const { wrapper } = mountWithCarousel({
-                autoplay: () => true,
+            const onChange = vi.fn()
+            const { wrapper, carousel } = mountWithCarousel({
+                autoplay,
                 autoplayDelay,
-                onAutoplayDelayChange,
+                onAutoplayChange: (enabled) => onChange(enabled),
+                onAutoplayDelayChange: () => onChange('delay'),
             })
 
-            autoplayDelay.value = 500
-            await nextTick()
+            try {
+                onChange.mockClear()
+                autoplayDelay.value /= 2
+                await nextTick()
+                expect(onChange.mock.calls).toEqual([['delay'], [true]])
 
-            expect(onAutoplayDelayChange).toHaveBeenCalled()
-            wrapper.unmount()
+                onChange.mockClear()
+                carousel.stopAutoplay()
+                expect(onChange).not.toHaveBeenCalled()
+
+                autoplay.value = false
+                await nextTick()
+                expect(onChange.mock.calls).toEqual([[false]])
+            } finally {
+                wrapper.unmount()
+            }
         })
 
         it('does not restart autoplay when autoplayDelay changes and autoplay is disabled', async () => {
