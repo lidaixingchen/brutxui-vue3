@@ -1,7 +1,7 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import path from 'node:path';
 import os from 'node:os';
-import { promises as fs } from 'node:fs';
+import { constants, promises as fs } from 'node:fs';
 import { DiskFileSystemAdapter } from '../../src/fs/disk-fs.js';
 
 describe('DiskFileSystemAdapter', () => {
@@ -12,6 +12,49 @@ describe('DiskFileSystemAdapter', () => {
         if (tempDir) {
             await fs.rm(tempDir, { recursive: true, force: true }).catch(() => {});
             tempDir = null;
+        }
+    });
+
+    it('在目标名已被占用时保留竞争写入的文件', async () => {
+        tempDir = await diskFs.mkdtemp(path.join(os.tmpdir(), 'brutx-disk-test-'));
+        const target = path.join(tempDir, 'component.vue');
+        const link = fs.link.bind(fs);
+        const publish = vi.spyOn(fs, 'link').mockImplementationOnce(async (source, destination) => {
+            expect(await fs.readFile(source, 'utf-8')).toBe('registry');
+            await fs.writeFile(target, 'user');
+            await link(source, destination);
+        });
+        try {
+            await expect(diskFs.createFileIfMissing(target, 'registry')).resolves.toBe(false);
+            expect(await fs.readFile(target, 'utf-8')).toBe('user');
+            expect(await fs.readdir(tempDir)).toEqual(['component.vue']);
+        } finally {
+            publish.mockRestore();
+        }
+    });
+
+    it('硬链接不可用时独占复制，并清理复制失败的暂存文件', async () => {
+        tempDir = await diskFs.mkdtemp(path.join(os.tmpdir(), 'brutx-disk-test-'));
+        const target = path.join(tempDir, 'component.vue');
+        const blocked = path.join(tempDir, 'blocked.vue');
+        const link = vi.spyOn(fs, 'link').mockRejectedValue(Object.assign(new Error('unsupported'), { code: 'ENOTSUP' }));
+        const copy = fs.copyFile.bind(fs);
+        const publish = vi.spyOn(fs, 'copyFile').mockImplementation(async (source, destination, mode) => {
+            expect(mode).toBe(constants.COPYFILE_EXCL);
+            expect(await fs.readFile(source, 'utf-8')).toBe('registry');
+            if (destination === blocked) throw Object.assign(new Error('injected copy failure'), { code: 'EIO' });
+            await copy(source, destination, mode);
+        });
+        try {
+            await expect(diskFs.createFileIfMissing(target, 'registry')).resolves.toBe(true);
+            await fs.writeFile(target, 'user');
+            await expect(diskFs.createFileIfMissing(target, 'registry')).resolves.toBe(false);
+            await expect(diskFs.createFileIfMissing(blocked, 'registry')).rejects.toMatchObject({ code: 'EIO' });
+            expect(await fs.readFile(target, 'utf-8')).toBe('user');
+            expect(await fs.readdir(tempDir)).toEqual(['component.vue']);
+        } finally {
+            publish.mockRestore();
+            link.mockRestore();
         }
     });
 

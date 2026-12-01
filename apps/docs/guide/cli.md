@@ -390,8 +390,10 @@ npx brutx-vue@latest doctor [options]
 | `create-components-dir` | 组件存放目录不存在 | 自动创建目标目录 |
 | `create-utils-file` | `src/lib/utils.ts` 工具文件缺失 | 创建包含 `cn()` 的工具文件 |
 | `add-cn-function` | 工具文件中未定义 `cn()` 函数 | 向 utils 文件追加 `cn()` 导出 |
-| `restore-integrity` | 已安装组件被外部异常修改/损坏 | 从注册表基线重新拉取恢复完整性 |
+| `restore-integrity` | 已安装组件缺件或内容偏离基线 | 缺件规则按清单补回文件，内容漂移规则按组件恢复 |
 | `remove-orphans` | 存在已无任何组件引用的孤儿共享文件 | 自动清理冗余的孤儿文件 |
+
+要保留现有文件中的定制，只补回缺件，可运行 `brutx-vue doctor --rule integrity.manifest-files --fix`。CLI 优先使用本地基线，再根据安装记录恢复原路径和文件中的导入。旧清单缺少足够依据时，诊断会指出需要手动恢复的文件。一次修复部分成功后，重跑会继续处理剩余缺件。
 
 #### 修复计划演练预览（`--fix --dry-run`）
 

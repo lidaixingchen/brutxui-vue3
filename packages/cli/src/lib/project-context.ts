@@ -30,6 +30,7 @@ import {
 } from './env-detector.js';
 import { ComponentScanner } from './component-scanner.js';
 import { missingConfigError, readConfigOptional } from './config.js';
+import { transformRegistryImports } from './project-imports.js';
 
 export interface ProjectEnvironmentInfo {
     projectType: ProjectType;
@@ -308,46 +309,9 @@ export class ProjectContext {
         return path.join(this.cwd, base, relativePath);
     }
 
-    transformImports(content: string, filename = 'component.vue'): string {
-        const config = this.requireConfig();
-        const sharedBase = config.sharedBase;
-        const composablesAlias = config.aliases.composables ?? config.aliases.utils.replace(/\/utils$/, '/composables');
-        const localesAlias = config.aliases.locales ?? `${path.posix.dirname(composablesAlias)}/locales`;
-        const directivesAlias = config.aliases.directives ?? `${path.posix.dirname(composablesAlias)}/directives`;
-        const libAlias = path.posix.dirname(config.aliases.utils);
-
-        return SfcAstEngine.transformImports(content, ctx => {
-            const spec = ctx.specifier;
-            if (!spec.startsWith('@/')) return spec;
-
-            if (spec === '@/lib/utils') {
-                return sharedBase ? `${sharedBase}/utils` : config.aliases.utils;
-            }
-            if (spec.startsWith('@/components/')) {
-                return spec.replace('@/components', config.aliases.components);
-            }
-            if (spec.startsWith('@/composables/')) {
-                return sharedBase
-                    ? spec.replace('@/composables', `${sharedBase}/hooks`)
-                    : spec.replace('@/composables', composablesAlias);
-            }
-            if (spec.startsWith('@/lib/')) {
-                return sharedBase
-                    ? spec.replace('@/lib', `${sharedBase}/lib`)
-                    : spec.replace('@/lib', libAlias);
-            }
-            if (spec.startsWith('@/types/')) {
-                const typesAlias = sharedBase ? `${sharedBase}/types` : `${path.posix.dirname(composablesAlias)}/types`;
-                return spec.replace('@/types', typesAlias);
-            }
-            if (spec.startsWith('@/locales/')) {
-                return spec.replace('@/locales', localesAlias);
-            }
-            if (spec.startsWith('@/directives/')) {
-                return spec.replace('@/directives', directivesAlias);
-            }
-            return spec;
-        }, filename);
+    transformImports(content: string, filename = 'component.vue', record?: (original: string, projected: string) => void): string {
+        const { aliases, sharedBase } = this.requireConfig();
+        return transformRegistryImports(content, filename, aliases, sharedBase, record);
     }
 
     resolveImportAlias(content: string, filename = 'component.vue'): string {

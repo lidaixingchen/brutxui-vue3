@@ -901,12 +901,14 @@ export class ComponentMutationEngine {
                 const projectedPaths = new Set(projectedFiles.map(file => file.relativePath));
                 const componentBaselines: Record<string, string> = {};
                 const baselineSources: Record<string, BaselineRegistrySelection> = {};
+                const baselineProjections: NonNullable<InstalledComponentManifest['baselineProjections']> = {};
                 const currentBaselinePaths = new Set<string>();
-                for (const { relativePath, content } of projectedFiles) {
+                for (const { relativePath, registryPath, content, imports } of projectedFiles) {
                     if (!acceptedPaths.has(relativePath)) continue;
                     const baselineRelPath = getBaselineRelativePath(item.name, relativePath);
                     await transaction.writeFile(path.resolve(this.context.cwd, baselineRelPath), content);
                     componentBaselines[relativePath] = baselineRelPath;
+                    baselineProjections[relativePath] = { registryPath, ...(Object.keys(imports).length ? { imports } : {}) };
                     currentBaselinePaths.add(baselineRelPath);
                 }
                 const recoveries = plan.baselineRecoveries?.find(recovery => recovery.componentName === item.name);
@@ -922,6 +924,8 @@ export class ComponentMutationEngine {
                     if (recovered) await transaction.writeFile(path.resolve(this.context.cwd, canonicalPath), recovered.content);
                     const recordedPath = recovered ? canonicalPath : oldPath;
                     if (recordedPath) componentBaselines[relativePath] = recordedPath;
+                    const previousProjection = previousEntry.baselineProjections?.[relativePath];
+                    if (previousProjection) baselineProjections[relativePath] = previousProjection;
                     for (const baselinePath of [canonicalPath, legacyPath, recordedPath]) {
                         if (baselinePath) currentBaselinePaths.add(baselinePath);
                     }
@@ -952,6 +956,7 @@ export class ComponentMutationEngine {
                         baselines: componentBaselines,
                         ...(pending.length ? { pendingFiles: pending } : {}),
                         ...(Object.keys(baselineSources).length ? { baselineSources } : {}),
+                        ...(Object.keys(baselineProjections).length ? { baselineProjections } : {}),
                     };
                     manifestEntries.push(manifestEntry);
                     if (!pending.length && !preservedLocalEdits && installedPaths.length > 0) {

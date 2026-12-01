@@ -10,21 +10,24 @@ export interface PlannedComponentSource {
 export async function projectRegistryFiles(context: ProjectContext, files: RegistryItem['files']) {
     return Promise.all(files.map(async file => {
         const absolutePath = await context.resolveTargetPath(file.path.replace(/\\/g, '/'));
+        const imports: Record<string, string> = {};
+        const content = context.transformImports(file.content, file.path, (original, projected) => { imports[original] = projected; });
         return {
             registryPath: file.path,
             absolutePath,
             relativePath: context.toRelativePosixPath(absolutePath),
-            content: context.resolveImportAlias(file.content, file.path),
+            content,
+            imports,
         };
     }));
 }
 
-export function resolveInstalledFile(context: ProjectContext, filePath: string): string {
+export function resolveInstalledFile(context: Pick<ProjectContext, 'cwd'>, filePath: string): string {
     return path.resolve(context.cwd, filePath.replace(/\\/g, '/'));
 }
 
 export function collectInstalledFilePaths(
-    context: ProjectContext,
+    context: Pick<ProjectContext, 'cwd'>,
     manifest: BrutxManifest | null,
     excludedComponents: ReadonlySet<string>,
 ): Set<string> {

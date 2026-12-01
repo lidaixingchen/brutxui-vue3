@@ -268,8 +268,25 @@ export class DiagnosticEngine {
             try {
                 const fixResult = await rule.planFix(ctx, check);
                 if (fixResult.status === 'planned') {
-                    plannedItems.push({ check, plan: fixResult.plan });
-                    plans.push(fixResult.plan);
+                    for (const reason of fixResult.failures ?? []) {
+                        failed.push({ ruleId: check.ruleId, checkName: check.name, fixId, reason });
+                    }
+                    let plan = fixResult.plan;
+                    if (!ctx.fs.createFileIfMissing) {
+                        const actions = plan.actions.filter(action => action.type !== 'write-file' || !action.createOnly);
+                        if (actions.length !== plan.actions.length) {
+                            skipped.push({
+                                ruleId: check.ruleId,
+                                checkName: check.name,
+                                fixId,
+                                reason: 'This file system adapter does not support exclusive file creation.',
+                            });
+                            if (!actions.length) continue;
+                            plan = { ...plan, actions };
+                        }
+                    }
+                    plannedItems.push({ check, plan });
+                    plans.push(plan);
                 } else if (fixResult.status === 'skipped') {
                     skipped.push({
                         ruleId: check.ruleId,
@@ -310,7 +327,7 @@ export class DiagnosticEngine {
         const { ctx: { cwd, projectContext, rawConfig }, plans, skipped, failed } = state;
 
         // 碰撞校验门禁（Pre-flight collision & path traversal gate）
-        const writeActionMap = new Map<string, { content: string; filePath: string }>();
+        const writeActionMap = new Map<string, Extract<RepairAction, { type: 'write-file' }>>();
         const removeActionMap = new Map<string, { targetPath: string }>();
 
         for (const plan of plans) {
@@ -328,15 +345,15 @@ export class DiagnosticEngine {
                         );
                     }
 
-                    if (writeActionMap.has(normalized)) {
-                        const existing = writeActionMap.get(normalized)!;
-                        if (existing.content !== action.content) {
+                    const existing = writeActionMap.get(normalized);
+                    if (existing) {
+                        if (existing.content !== action.content || Boolean(existing.createOnly) !== Boolean(action.createOnly)) {
                             throw new CliError(`Conflicting write actions detected for path "${absPath}".`, {
                                 code: 'ACTION_CONFLICT',
                             });
                         }
                     } else {
-                        writeActionMap.set(normalized, { content: action.content, filePath: absPath });
+                        writeActionMap.set(normalized, action);
                     }
                 } else if (action.type === 'remove-path') {
                     const normalized = normalizePathKey(action.targetPath, cwd);
@@ -408,6 +425,7 @@ export class DiagnosticEngine {
 
                     const relPath = path.relative(cwd, absPath).replace(/\\/g, '/');
                     const exists = await projectContext.fs.pathExists(absPath);
+                    if (exists && action.createOnly) continue;
                     const rawOldContent = exists ? await projectContext.fs.readFile(absPath, 'utf-8') : null;
                     const oldContent = rawOldContent !== null ? normalizeNewlines(rawOldContent) : null;
                     const newContent = normalizeNewlines(action.content);
@@ -488,7 +506,7 @@ export class DiagnosticEngine {
         const state = options.dryRun
             ? await withRegistryOperationCache(true, () => this.collectRepairPlans(options))
             : await this.collectRepairPlans(options);
-        const { initialReport, fixableChecks, ctx: { cwd, projectContext }, plannedItems, skipped, failed } = state;
+        const { initialReport, fixableChecks, ctx: { cwd, fs, projectContext }, plannedItems, skipped, failed } = state;
 
         const appliedReports: RepairItemReport[] = [];
         const skippedReports: RepairItemReport[] = skipped.map(s => ({
@@ -541,6 +559,7 @@ export class DiagnosticEngine {
         }
 
         const transaction = projectContext.createTransaction();
+        let configUpdated = false;
 
         try {
             // Phase 1: remove-path (全局先删)
@@ -566,7 +585,7 @@ export class DiagnosticEngine {
             // Phase 3: write-file (全局写文件)
             for (const { plan } of plannedItems) {
                 for (const action of plan.actions) {
-                    if (action.type === 'write-file') {
+                    if (action.type === 'write-file' && !action.createOnly) {
                         const filePath = path.resolve(cwd, action.filePath);
                         await transaction.writeFile(filePath, action.content);
                     }
@@ -574,7 +593,6 @@ export class DiagnosticEngine {
             }
 
             // Phase 4: patch-config (全局写配置)
-            let configUpdated = false;
             if (preview.configChanges) {
                 const configPath = path.join(cwd, CONFIG_FILE_NAME);
                 await transaction.writeJson(configPath, preview.configChanges.after, { spaces: JSON_INDENT_SPACES });
@@ -582,31 +600,6 @@ export class DiagnosticEngine {
             }
 
             await transaction.commit();
-            if (preview.configChanges) {
-                projectContext.bindConfig(await resolveConfig(preview.configChanges.after));
-            }
-
-            for (const { check, plan } of plannedItems) {
-                appliedReports.push({
-                    ruleId: check.ruleId,
-                    checkName: check.name,
-                    fixId: check.fixId ?? 'auto-fix',
-                    status: 'applied',
-                    message: plan.description,
-                });
-            }
-
-            const freshReport = await this.diagnose(options);
-
-            return {
-                applied: appliedReports,
-                skipped: skippedReports,
-                failed: failedReports,
-                totalAttempted: fixableChecks.length,
-                configUpdated,
-                preview,
-                freshReport,
-            };
         } catch (error) {
             await transaction.rollback();
             throw new CliError('Failed to execute self-healing transaction', {
@@ -614,5 +607,62 @@ export class DiagnosticEngine {
                 cause: error,
             });
         }
+
+        if (preview.configChanges) {
+            projectContext.bindConfig(await resolveConfig(preview.configChanges.after));
+        }
+
+        // 清单已跟踪这些文件。逐文件发布后保留结果，后续运行可以继续恢复缺件。
+        const createOutcomes = new Map<string, boolean | Error>();
+        for (const { check, plan } of plannedItems) {
+            const details = { ruleId: check.ruleId, checkName: check.name, fixId: check.fixId ?? 'auto-fix' };
+            const published: string[] = [];
+            let failedToPublish = false;
+            let ordinaryRepair = false;
+            for (const action of plan.actions) {
+                if (action.type !== 'write-file' || !action.createOnly) {
+                    ordinaryRepair = true;
+                    continue;
+                }
+                const filePath = path.resolve(cwd, action.filePath);
+                const relativePath = projectContext.toRelativePosixPath(filePath);
+                const key = normalizePathKey(filePath, cwd);
+                let outcome = createOutcomes.get(key);
+                if (outcome === undefined) {
+                    try {
+                        if (!fs.createFileIfMissing) throw new Error('This file system adapter does not support exclusive file creation.');
+                        await assertSafePath(filePath, cwd, fs);
+                        await fs.ensureDir(path.dirname(filePath));
+                        outcome = await fs.createFileIfMissing(filePath, action.content);
+                    } catch (error) {
+                        outcome = error instanceof Error ? error : new Error(String(error));
+                    }
+                    createOutcomes.set(key, outcome);
+                }
+                if (outcome instanceof Error) {
+                    failedToPublish = true;
+                    failedReports.push({ ...details, status: 'failed', message: `Could not restore ${relativePath}: ${outcome.message}` });
+                } else if (outcome) {
+                    published.push(relativePath);
+                }
+            }
+            if (published.length || ordinaryRepair || !plan.actions.length) {
+                const message = failedToPublish ? `Completed repairs. Restored files: ${published.join(', ') || 'none'}.` : plan.description;
+                appliedReports.push({ ...details, status: 'applied', message });
+            } else if (!failedToPublish) {
+                skippedReports.push({ ...details, status: 'skipped', message: 'The files to restore are already present.' });
+            }
+        }
+
+        const freshReport = await this.diagnose(options);
+        return {
+            applied: appliedReports,
+            skipped: skippedReports,
+            failed: failedReports,
+            totalAttempted: fixableChecks.length,
+            configUpdated,
+            preview,
+            freshReport,
+        };
     }
 }

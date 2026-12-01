@@ -1,4 +1,5 @@
 import path from 'path';
+import { SfcAstEngine } from 'brutx-shared-vue/ast';
 import type { FileSystemAdapter } from '../fs/index.js';
 import type { ProjectContext } from '../project-context.js';
 import type { BaselineRegistrySelection, BrutxManifest, InstalledComponentManifest, RegistryItem } from '../types.js';
@@ -9,6 +10,8 @@ import {
     type BaselineRecovery,
 } from '../manifest.js';
 import { projectRegistryFiles, resolveInstalledFile } from '../component-files.js';
+import { REGISTRY_PATH_PREFIXES } from '../constants.js';
+import { registryImportAlias } from '../project-imports.js';
 import { logger } from '../logger.js';
 
 export interface ComponentBaselineResult {
@@ -21,6 +24,7 @@ export interface ComponentBaselineResult {
     recovery?: BaselineRecovery;
     rawItem?: RegistryItem;
     message?: string;
+    fileErrors?: ReadonlyMap<string, string>;
 }
 
 export type RegistryItemFetcher = (
@@ -33,6 +37,87 @@ export type RegistryItemFetcher = (
 export interface BaselineProviderOptions {
     fs?: FileSystemAdapter;
     itemFetcher?: RegistryItemFetcher;
+}
+
+function findInstalledRegistryFile(
+    relativePath: string,
+    projectPaths: ReadonlySet<string>,
+    projected: Awaited<ReturnType<typeof projectRegistryFiles>>,
+    matchLegacyPath: boolean,
+) {
+    const exact = projected.filter(file => file.relativePath === relativePath);
+    if (exact.length || !matchLegacyPath) return exact.length === 1 ? exact[0] : undefined;
+
+    const legacy = projected.filter(file => {
+        if (projectPaths.has(file.relativePath)) return false;
+        const registryPath = path.posix.normalize(file.registryPath.replace(/\\/g, '/'));
+        if (relativePath === registryPath) return true;
+        if (!registryPath.includes('/') || projectPaths.has(registryPath)) return false;
+        const suffix = registryPath.slice(registryPath.indexOf('/') + 1);
+        const matches = (installedPath: string) => installedPath.endsWith(`/${registryPath}`)
+            || (suffix.includes('/') && installedPath.endsWith(`/${suffix}`));
+        return matches(relativePath) && [...projectPaths].filter(matches).length === 1;
+    });
+    return legacy.length === 1 ? legacy[0] : undefined;
+}
+
+function installedComponentsRoot(registryPath: string, installedPath: string): string | undefined {
+    const canonical = registryPath.replace(/\\/g, '/');
+    if (!canonical.startsWith(REGISTRY_PATH_PREFIXES.components)) return;
+    const suffix = `/${canonical.slice(REGISTRY_PATH_PREFIXES.components.length)}`;
+    if (installedPath.endsWith(suffix)) return installedPath.slice(0, -suffix.length);
+}
+
+async function restoreInstalledImports(
+    context: ProjectContext,
+    relativePath: string,
+    file: Awaited<ReturnType<typeof projectRegistryFiles>>[number],
+    rawContent: string,
+    componentsRoots: ReadonlySet<string>,
+): Promise<string> {
+    if (!rawContent.includes('@/')) return rawContent;
+    let importsComponents = false;
+    SfcAstEngine.transformImports(rawContent, ({ specifier }) => {
+        const alias = registryImportAlias(specifier);
+        if (alias && alias !== 'components') {
+            throw new Error(`Could not determine the installed alias for "${specifier}" in ${relativePath}.`);
+        }
+        if (alias === 'components') importsComponents = true;
+        return specifier;
+    }, file.registryPath);
+    if (!importsComponents) return rawContent;
+
+    const config = context.requireConfig();
+    const currentAlias = config.aliases.components;
+    const currentRoot = context.toRelativePosixPath(await context.resolveAliasPath(currentAlias));
+    const installedRoot = installedComponentsRoot(file.registryPath, relativePath)
+        ?? (componentsRoots.size === 1 ? [...componentsRoots][0] : undefined);
+    if (installedRoot === currentRoot) {
+        return file.content;
+    }
+    if (installedRoot !== undefined) {
+        const relative = path.posix.relative(currentRoot, installedRoot);
+        const components = path.posix.normalize(`${currentAlias}/${relative}`);
+        const namespace = currentAlias.split('/')[0];
+        if ((components === namespace || components.startsWith(`${namespace}/`))
+            && context.toRelativePosixPath(await context.resolveAliasPath(components)) === installedRoot) {
+            return SfcAstEngine.transformImports(rawContent, ({ specifier }) => registryImportAlias(specifier) === 'components'
+                ? `${components}${specifier.slice('@/components'.length)}` : specifier, file.registryPath);
+        }
+    }
+    throw new Error(`Could not determine the installed components alias for ${relativePath}.`);
+}
+
+function replayInstalledImports(
+    relativePath: string,
+    file: RegistryItem['files'][number],
+    imports: Readonly<Record<string, string>> | undefined,
+): string {
+    return SfcAstEngine.transformImports(file.content, ({ specifier }) => {
+        if (!registryImportAlias(specifier)) return specifier;
+        if (imports && Object.hasOwn(imports, specifier)) return imports[specifier];
+        throw new Error(`No installed import recorded for "${specifier}" in ${relativePath}.`);
+    }, file.path);
 }
 
 export class BaselineProvider {
@@ -88,7 +173,13 @@ export class BaselineProvider {
     async getComponentBaseline(
         context: ProjectContext,
         componentName: string,
-        options: { useCache?: boolean; registrySource?: string; installedManifest?: BrutxManifest | null } = {}
+        options: {
+            useCache?: boolean;
+            registrySource?: string;
+            installedManifest?: BrutxManifest | null;
+            repairPaths?: ReadonlySet<string>;
+            offline?: boolean;
+        } = {}
     ): Promise<ComponentBaselineResult> {
         const fsAdapter = this.fsAdapter ?? context.fs;
         const useCache = options.useCache !== false;
@@ -111,6 +202,7 @@ export class BaselineProvider {
             if (hasUniqueBasename(basename)) files.set(basename, content);
         };
         for (const relativePath of projectPaths) {
+            if (options.repairPaths && !options.repairPaths.has(relativePath)) continue;
             const content = await read(relativePath);
             if (content === undefined) missingPaths.add(relativePath);
             else remember(relativePath, content);
@@ -120,8 +212,14 @@ export class BaselineProvider {
 
         logger.warn(`Baseline for "${componentName}" missing in .brutx/baselines/, falling back to registry fetch...`);
         const recoveryGroups = new Map<string, { selection: BaselineRegistrySelection; paths: Set<string> }>();
+        const baselineSources = new Map(Object.entries(entry.baselineSources ?? {}).map(([filePath, source]) =>
+            [context.toRelativePosixPath(resolveInstalledFile(context, filePath)), source] as const,
+        ));
+        const baselineProjections = new Map(Object.entries(entry.baselineProjections ?? {}).map(([filePath, projection]) =>
+            [context.toRelativePosixPath(resolveInstalledFile(context, filePath)), projection] as const,
+        ));
         for (const relativePath of missingPaths) {
-            const selection = entry.baselineSources?.[relativePath] ?? entry;
+            const selection = baselineSources.get(relativePath) ?? entry;
             const key = JSON.stringify([selection.registrySource, selection.registryBaseSource, selection.version, selection.integrity]);
             const group = recoveryGroups.get(key) ?? { selection, paths: new Set<string>() };
             group.paths.add(relativePath);
@@ -131,6 +229,8 @@ export class BaselineProvider {
         let message: string | undefined;
         let rawItem: RegistryItem | undefined;
         const recovered: Array<{ relativePath: string; content: string }> = [];
+        const fileErrors = new Map<string, string>();
+        const client = options.offline === undefined ? context.registry : context.getRegistryClient({ offline: options.offline });
         for (const { selection, paths } of recoveryGroups.values()) {
             const fetchTargets = [componentName];
             if (!selection.registryBaseSource && selection.version && selection.version !== 'latest') {
@@ -140,17 +240,44 @@ export class BaselineProvider {
                 try {
                     const item = this.itemFetcher
                         ? await this.itemFetcher(fetchTarget, selection.registrySource, useCache, fsAdapter)
-                        : await context.registry.fetchItem(fetchTarget, { sourceOverride: selection.registrySource, useCache });
+                        : await client.fetchItem(fetchTarget, { sourceOverride: selection.registrySource, useCache });
                     if (selection.integrity !== item.integrity) {
                         message = `Component "${componentName}@${selection.version}" integrity mismatch. Expected ${selection.integrity}, got ${item.integrity}.`;
                         continue;
                     }
 
-                    for (const { relativePath, content } of await projectRegistryFiles(context, item.files)) {
-                        if (!paths.has(relativePath)) continue;
-                        remember(relativePath, content);
-                        missingPaths.delete(relativePath);
-                        recovered.push({ relativePath, content });
+                    const needsLegacyProjection = [...paths].some(relativePath => !baselineProjections.has(relativePath));
+                    const projected = needsLegacyProjection ? await projectRegistryFiles(context, item.files) : [];
+                    const componentsRoots = new Set<string>();
+                    if (options.repairPaths) {
+                        for (const installedPath of projectPaths) {
+                            const match = findInstalledRegistryFile(installedPath, projectPaths, projected, true);
+                            const root = match && installedComponentsRoot(match.registryPath, installedPath);
+                            if (root !== undefined) componentsRoots.add(root);
+                        }
+                    }
+                    const rawFiles = new Map(item.files.map(file => [file.path, file]));
+                    for (const relativePath of paths) {
+                        const recorded = baselineProjections.get(relativePath);
+                        try {
+                            let content: string;
+                            if (recorded) {
+                                const rawFile = rawFiles.get(recorded.registryPath);
+                                if (!rawFile) continue;
+                                content = replayInstalledImports(relativePath, rawFile, recorded.imports);
+                            } else {
+                                const file = findInstalledRegistryFile(relativePath, projectPaths, projected, Boolean(options.repairPaths));
+                                if (!file) continue;
+                                content = options.repairPaths
+                                    ? await restoreInstalledImports(context, relativePath, file, rawFiles.get(file.registryPath)!.content, componentsRoots)
+                                    : file.content;
+                            }
+                            remember(relativePath, content);
+                            missingPaths.delete(relativePath);
+                            recovered.push({ relativePath, content });
+                        } catch (error) {
+                            fileErrors.set(relativePath, error instanceof Error ? error.message : String(error));
+                        }
                     }
                     rawItem ??= item;
                     break;
@@ -164,6 +291,7 @@ export class BaselineProvider {
             ...result,
             status: missingPaths.size === 0 ? 'ready' : 'fallback-diff',
             ...(missingPaths.size > 0 && message ? { message } : {}),
+            ...(fileErrors.size ? { fileErrors } : {}),
             ...(recovered.length > 0 ? { recovery: {
                 componentName,
                 installedAt: entry.installedAt,

@@ -354,6 +354,11 @@ export interface BaselineRegistrySelection {
     integrity: string;
 }
 
+export interface BaselineFileProjection {
+    readonly registryPath: string;
+    readonly imports?: Readonly<Record<string, string>>;
+}
+
 export interface InstalledComponentManifest extends BaselineRegistrySelection {
     name: string;
     installedContentHash?: string;
@@ -373,6 +378,8 @@ export interface InstalledComponentManifest extends BaselineRegistrySelection {
     pendingNpmDependencyTargets?: Record<string, string[]>;
     /** 与组件当前注册表版本不同的逐文件基线来源。 */
     baselineSources?: Record<string, BaselineRegistrySelection>;
+    /** 安装基线的逐文件注册表路径与原始导入投影。 */
+    baselineProjections?: Record<string, BaselineFileProjection>;
 }
 
 export type CheckStatus = 'pass' | 'warn' | 'error';

@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import path from 'path';
 import { MemoryFileSystemAdapter } from '../src/lib/fs/memory-fs.js';
 import { DiagnosticEngine, previewRepair } from '../src/lib/services/diagnostic-service.js';
@@ -376,6 +376,130 @@ describe('Declarative Diagnostic Repair Plans & Unified Diff Preview', () => {
     });
 
     describe('Pre-flight Collision Detection & Mutex Gates', () => {
+        it('applies ordinary repairs when an older adapter lacks exclusive creation', async () => {
+            const fs = new MemoryFileSystemAdapter();
+            Object.defineProperty(fs, 'createFileIfMissing', { value: undefined });
+            const context = await ProjectContext.loadUninitialized('/app', { fs });
+            const ordinary = '/app/ordinary.ts';
+            const exclusive = '/app/exclusive.ts';
+            const rule: DiagnosticRule = {
+                id: 'custom.mixed',
+                category: 'custom',
+                name: 'Mixed writes',
+                async check() {
+                    return createDummyCheck({ ruleId: 'custom.mixed', fixId: 'repair' });
+                },
+                async planFix() {
+                    return {
+                        status: 'planned',
+                        plan: {
+                            ruleId: 'custom.mixed', fixId: 'repair', description: 'Repair',
+                            actions: [
+                                { type: 'write-file', filePath: ordinary, content: 'ordinary content' },
+                                { type: 'write-file', filePath: exclusive, content: 'registry content', createOnly: true },
+                            ],
+                        },
+                    };
+                },
+            };
+            const result = await new DiagnosticEngine([rule]).repair({ context });
+            expect(result.applied).toMatchObject([{ ruleId: rule.id, status: 'applied' }]);
+            expect(result.skipped).toMatchObject([{ ruleId: rule.id, status: 'skipped', message: expect.stringContaining('exclusive') }]);
+            expect(await fs.readFile(ordinary)).toBe('ordinary content');
+            expect(await fs.pathExists(exclusive)).toBe(false);
+        });
+
+        it('preserves a user file created after the repair preview', async () => {
+            const fs = new MemoryFileSystemAdapter();
+            const target = '/app/file.ts';
+            const context = await ProjectContext.loadUninitialized('/app', { fs });
+            const transaction = context.createTransaction();
+            const commit = transaction.commit.bind(transaction);
+            vi.spyOn(transaction, 'commit').mockImplementation(async () => {
+                await commit();
+                await fs.writeFile(target, 'user content');
+            });
+            vi.spyOn(context, 'createTransaction').mockReturnValue(transaction);
+            const rule: DiagnosticRule = {
+                id: 'custom.create',
+                category: 'custom',
+                name: 'Create missing file',
+                async check() {
+                    return createDummyCheck({
+                        ruleId: 'custom.create', fixId: 'create', status: await fs.pathExists(target) ? 'pass' : 'error',
+                    });
+                },
+                async planFix() {
+                    return {
+                        status: 'planned',
+                        plan: {
+                            ruleId: 'custom.create', fixId: 'create', description: 'Create',
+                            actions: [{ type: 'write-file', filePath: target, content: 'registry content', createOnly: true }],
+                        },
+                    };
+                },
+            };
+
+            const result = await new DiagnosticEngine([rule]).repair({ context });
+            expect(result.preview?.fileDiffs).toMatchObject([{ filePath: 'file.ts', changeType: 'create' }]);
+            expect(result.applied).toEqual([]);
+            expect(result.skipped).toMatchObject([{ ruleId: rule.id, status: 'skipped' }]);
+            expect(await fs.readFile(target, 'utf-8')).toBe('user content');
+        });
+
+        it('keeps committed repairs and lets a later run retry missing files after a publication fails', async () => {
+            const fs = new MemoryFileSystemAdapter();
+            const context = await ProjectContext.loadUninitialized('/app', { fs });
+            const ordinary = '/app/ordinary.ts';
+            const first = '/app/main.ts';
+            const second = '/app/helper.ts';
+            const failed = '/app/sub.ts';
+            const publish = fs.createFileIfMissing.bind(fs);
+            const replacements = vi.spyOn(fs, 'createFileIfMissing').mockImplementation(async (target, content) => {
+                expect(await fs.readFile(ordinary)).toBe('ordinary content');
+                if (target !== failed) return await publish(target, content);
+                await fs.writeFile('/app/editor.tmp', 'user content');
+                await fs.rename('/app/editor.tmp', first);
+                throw new Error('injected publication failure');
+            });
+            const rule: DiagnosticRule = {
+                id: 'custom.publish',
+                category: 'custom',
+                name: 'Publish missing files',
+                async check() {
+                    const healthy = await fs.pathExists(failed);
+                    return createDummyCheck({ ruleId: 'custom.publish', fixId: 'create', status: healthy ? 'pass' : 'error' });
+                },
+                async planFix() {
+                    return {
+                        status: 'planned',
+                        plan: {
+                            ruleId: 'custom.publish', fixId: 'create', description: 'Publish',
+                            actions: [
+                                { type: 'write-file', filePath: ordinary, content: 'ordinary content' },
+                                ...[first, second, failed].map(filePath => ({
+                                    type: 'write-file' as const, filePath, content: 'registry content', createOnly: true,
+                                })),
+                            ],
+                        },
+                    };
+                },
+            };
+
+            const engine = new DiagnosticEngine([rule]);
+            const result = await engine.repair({ context });
+            expect(result.applied).toMatchObject([{ status: 'applied', message: expect.stringContaining('main.ts, helper.ts') }]);
+            expect(result.failed).toMatchObject([{ status: 'failed', message: expect.stringContaining('sub.ts') }]);
+            expect(await fs.readFile(first)).toBe('user content');
+            expect(await fs.readFile(second)).toBe('registry content');
+            expect(await fs.pathExists(failed)).toBe(false);
+
+            replacements.mockRestore();
+            expect((await engine.repair({ context })).failed).toEqual([]);
+            expect(await fs.readFile(first)).toBe('user content');
+            expect(await fs.readFile(failed)).toBe('registry content');
+        });
+
         it('detects and throws CliError when two rules target the same file with conflicting contents', async () => {
             const conflictingRuleA: DiagnosticRule = {
                 id: 'custom.conflict-a',

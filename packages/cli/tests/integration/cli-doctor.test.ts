@@ -5,10 +5,13 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import fs from 'fs-extra';
 import { afterEach, describe, expect, it } from 'vitest';
+import { computeRegistryIntegrity } from 'brutx-shared-vue';
 import { BRUTX_CSS_END_MARKER, BRUTX_CSS_START_MARKER, CURRENT_CONFIG_VERSION, SCHEMA_URL } from '../../src/lib/constants.js';
+import { projectRegistryFiles } from '../../src/lib/component-files.js';
 import { DiskFileSystemAdapter } from '../../src/lib/fs/index.js';
+import { ProjectContext } from '../../src/lib/project-context.js';
 import { CacheStorage } from '../../src/lib/storage/cache-storage.js';
-import { MANIFEST_VERSION, type RegistryItem } from '../../src/lib/types.js';
+import { MANIFEST_VERSION, type BrutxManifest, type RegistryItem } from '../../src/lib/types.js';
 import { cliEntry, localRegistry } from './helpers.js';
 
 const run = promisify(execFile);
@@ -223,6 +226,234 @@ describe('CLI doctor repair preview', { timeout: 20000 }, () => {
         });
     });
 
+    const baselineSources = ['installed baseline', 'registry projection', 'recorded file sources', 'unavailable installed version', 'unresolved alias'];
+    it.each(baselineSources)('repairs only missing paths when resolving the %s', async (source) => {
+        const { cwd, cacheDir, cli } = await createFixture();
+        const name = 'repair-probe';
+        const registry = path.join(fixtureDir!, 'registry');
+        const config = {
+            tailwind: { css: 'src/index.css' },
+            aliases: { components: '@/kit', utils: '@/lib/utils', composables: '@/composables' },
+            registries: [registry],
+        };
+        const files = [
+            ['Main.vue', '<template>registry main</template>'],
+            ['Sub.vue', `<script setup>import Main from '@/components/ui/${name}/Main.vue'</script>\n<template><Main /></template>`],
+            ['desktop/index.ts', 'export const render = "desktop"'],
+            ['mobile/index.ts', 'export const render = "mobile"'],
+        ].map(([file, content]) => ({ path: `components/ui/${name}/${file}`, type: 'registry:ui' as const, content }));
+        await fs.writeJson(path.join(cwd, 'components.json'), config);
+        await fs.writeJson(path.join(cwd, 'tsconfig.json'), { compilerOptions: { paths: { '@/*': ['./src/*'] } } });
+        const registryPath = path.join(registry, `${name}.json`);
+        const item = {
+            name, type: 'registry:ui', title: name, description: name, files,
+            registryDependencies: [], dependencies: [], tailwind: {}, cssVars: {}, integrity: computeRegistryIntegrity(files),
+        };
+        await fs.outputJson(registryPath, item);
+        const added = await cli(['add', name, '--yes', '--registry', registry, '--no-cache']);
+        expect(added.code, added.stderr || added.stdout).toBe(0);
+
+        const relativeDir = `src/kit/ui/${name}`;
+        const installed = (file: string) => path.join(cwd, relativeDir, file);
+        const userMain = source === 'registry projection' ? files[0].content : '<template>customized main</template>';
+        const userDesktop = source === 'registry projection' ? files[2].content : 'export const render = "customized desktop"';
+        await fs.writeFile(installed('Main.vue'), userMain);
+        await fs.writeFile(installed('desktop/index.ts'), userDesktop);
+        await fs.remove(installed('Sub.vue'));
+        await fs.remove(installed('mobile/index.ts'));
+        if (source !== 'installed baseline') {
+            await fs.remove(path.join(cwd, '.brutx', 'baselines'));
+        }
+        if (source === 'registry projection' || source === 'unresolved alias') {
+            const manifestPath = path.join(cwd, '.brutx', 'manifest.json');
+            const manifest = await fs.readJson(manifestPath) as BrutxManifest;
+            delete manifest.components[name].baselineProjections;
+            await fs.writeJson(manifestPath, manifest);
+        }
+        if (source === 'registry projection') {
+            await fs.writeJson(path.join(cwd, 'components.json'), { ...config, aliases: { ...config.aliases, components: '@/new-kit' } });
+        }
+        if (source === 'unresolved alias') {
+            await fs.writeJson(path.join(cwd, 'components.json'), { ...config, aliases: { ...config.aliases, components: '#ui/components' } });
+            await fs.writeJson(path.join(cwd, 'tsconfig.json'), { compilerOptions: { paths: { '#ui/*': ['./src/new-kit/*'] } } });
+        }
+        if (source === 'recorded file sources' || source === 'unavailable installed version') {
+            const revised = files.map(file => ({ ...file, content: `${file.content}\n/* new version */` }));
+            await fs.writeJson(registryPath, { ...item, files: revised, integrity: computeRegistryIntegrity(revised) });
+            if (source === 'recorded file sources') {
+                const historicalRegistry = path.join(fixtureDir!, 'historical-registry');
+                await fs.outputJson(path.join(historicalRegistry, `${name}.json`), item);
+                const manifestPath = path.join(cwd, '.brutx', 'manifest.json');
+                const manifest = await fs.readJson(manifestPath) as BrutxManifest;
+                manifest.components[name].baselineSources = Object.fromEntries(['Sub.vue', 'mobile/index.ts'].map(file => [
+                    `${relativeDir}/${file}`.replace(/\//g, '\\'),
+                    { registrySource: historicalRegistry, integrity: item.integrity },
+                ]));
+                await fs.writeJson(manifestPath, manifest);
+            }
+        }
+
+        const args = ['doctor', '--rule', 'integrity.manifest-files', '--fix', '--yes', '--offline'];
+        const projectBefore = await snapshotTree(cwd);
+        const cacheBefore = await snapshotTree(cacheDir);
+        const preview = await cli([...args, '--dry-run']);
+        expect(preview.code, preview.stderr || preview.stdout).toBe(diagnosticFailureExitCode);
+        expect(preview.stdout).toContain(`${relativeDir}/Sub.vue`);
+        expect(preview.stdout).toContain(`${relativeDir}/mobile/index.ts`);
+        expect(preview.stdout).not.toContain(`${relativeDir}/Main.vue`);
+        expect(preview.stdout).not.toContain(`${relativeDir}/desktop/index.ts`);
+        expect(await snapshotTree(cwd)).toEqual(projectBefore);
+        expect(await snapshotTree(cacheDir)).toEqual(cacheBefore);
+
+        const repaired = await cli(args);
+        if (source === 'unresolved alias') {
+            expect(repaired.code, repaired.stderr || repaired.stdout).toBe(diagnosticFailureExitCode);
+            expect(`${repaired.stdout}\n${repaired.stderr}`).toContain('Could not determine the installed components alias');
+            expect(await fs.pathExists(installed('Sub.vue'))).toBe(false);
+            expect(await fs.readFile(installed('mobile/index.ts'), 'utf8')).toBe(files[3].content);
+            expect(await fs.readFile(installed('Main.vue'), 'utf8')).toBe(userMain);
+            return;
+        }
+        if (source === 'unavailable installed version') {
+            expect(repaired.code, repaired.stderr || repaired.stdout).toBe(diagnosticFailureExitCode);
+            expect(`${repaired.stdout}\n${repaired.stderr}`).toContain('Could not recover the installed baseline');
+            expect(await fs.readFile(installed('Main.vue'), 'utf8')).toBe(userMain);
+            expect(await fs.readFile(installed('desktop/index.ts'), 'utf8')).toBe(userDesktop);
+            expect(await fs.pathExists(installed('Sub.vue'))).toBe(false);
+            expect(await fs.pathExists(installed('mobile/index.ts'))).toBe(false);
+            return;
+        }
+        expect(repaired.code, repaired.stderr || repaired.stdout).toBe(0);
+        expect(await fs.readFile(installed('Main.vue'), 'utf8')).toBe(userMain);
+        expect(await fs.readFile(installed('desktop/index.ts'), 'utf8')).toBe(userDesktop);
+        expect(await fs.readFile(installed('Sub.vue'), 'utf8')).toBe(files[1].content.replace('@/components/', '@/kit/'));
+        expect(await fs.readFile(installed('mobile/index.ts'), 'utf8')).toBe(files[3].content);
+        if (source === 'registry projection') {
+            expect(await fs.pathExists(path.join(cwd, 'src/new-kit/ui', name))).toBe(false);
+            const driftCheck = await cli(['doctor', '--rule', 'integrity.hash-drift', '--offline', '--fail-on', 'warn']);
+            expect(driftCheck.code, driftCheck.stderr || driftCheck.stdout).toBe(0);
+            await fs.writeJson(path.join(cwd, 'components.json'), config);
+        }
+        if (source === 'recorded file sources') {
+            await fs.writeJson(registryPath, item);
+        }
+
+        const drift = await cli(['doctor', '--rule', 'integrity.hash-drift', '--fix', '--yes', '--offline']);
+        expect(drift.code, drift.stderr || drift.stdout).toBe(0);
+        expect(await fs.readFile(installed('Main.vue'), 'utf8')).toBe(files[0].content);
+        expect(await fs.readFile(installed('desktop/index.ts'), 'utf8')).toBe(files[2].content);
+    });
+
+    it.each(['utils alias', 'shared base', 'legacy manifest'])('recovers saved import projections after changing the %s', async (scenario) => {
+        const { cwd, cli } = await createFixture();
+        const registry = path.join(fixtureDir!, 'registry');
+        const name = 'projection-probe';
+        const relocated = scenario === 'shared base';
+        const legacy = scenario === 'legacy manifest';
+        const config = {
+            tailwind: { css: 'src/index.css' },
+            aliases: {
+                components: '@/kit', utils: '@/lib/utils', composables: '#app/old-hooks',
+                locales: 'virtual:translations', directives: '#app/old-directives',
+            },
+            ...(relocated ? { sharedBase: '#app/foundation' } : {}),
+            registries: [registry],
+        };
+        const imports = ['@/lib/utils', '@/lib/helper', '@/composables/useDemo', '@/types/demo', '@/locales/demo', '@/directives/demo'];
+        const componentPath = `components/ui/${name}/Projected.vue`;
+        const plainPath = `components/ui/${name}/Plain.vue`;
+        const helperPath = 'lib/projected-helper.ts';
+        const files = [
+            {
+                path: componentPath,
+                type: 'registry:ui',
+                content: `<script setup lang="ts">\n${imports.map(specifier => `import '${specifier}'`).join('\n')}\n</script>\n<template><div /></template>`,
+            },
+            { path: plainPath, type: 'registry:ui', content: '<template>plain</template>' },
+            { path: helperPath, type: 'registry:lib', content: 'export const helper = true;' },
+        ] satisfies RegistryItem['files'];
+        await fs.writeJson(path.join(cwd, 'components.json'), config);
+        await fs.writeJson(path.join(cwd, 'tsconfig.json'), { compilerOptions: { paths: { '@/*': ['./src/*'], '#app/*': ['./src/*'] } } });
+        await fs.outputJson(path.join(registry, `${name}.json`), {
+            name, type: 'registry:ui', title: name, description: name, files,
+            registryDependencies: [], dependencies: [], tailwind: {}, cssVars: {}, integrity: computeRegistryIntegrity(files),
+        });
+        const added = await cli(['add', name, '--yes', '--registry', registry, '--no-cache']);
+        expect(added.code, added.stderr || added.stdout).toBe(0);
+
+        const manifestPath = path.join(cwd, '.brutx', 'manifest.json');
+        const manifest = await fs.readJson(manifestPath) as BrutxManifest;
+        const projections = manifest.components[name].baselineProjections!;
+        const installed = (registryPath: string) => path.join(cwd, Object.keys(projections).find(file => projections[file].registryPath === registryPath)!);
+        const component = installed(componentPath);
+        const plain = installed(plainPath);
+        const helper = installed(helperPath);
+        const originalComponent = await fs.readFile(component, 'utf-8');
+        expect(originalComponent).toContain('virtual:translations/demo');
+        expect(originalComponent).toContain(relocated ? '#app/foundation/hooks/useDemo' : '#app/old-hooks/useDemo');
+        expect(originalComponent).toContain(relocated ? '#app/foundation/lib/helper' : '@/lib/helper');
+        if (legacy) {
+            delete manifest.components[name].baselineProjections;
+            await fs.writeJson(manifestPath, manifest);
+        }
+        await fs.remove(path.join(cwd, '.brutx', 'baselines'));
+        await fs.remove(component);
+        await fs.remove(plain);
+        if (relocated) await fs.remove(helper);
+        await fs.writeJson(path.join(cwd, 'components.json'), {
+            ...config,
+            ...(relocated ? {
+                sharedBase: '#app/new-foundation',
+                aliases: { ...config.aliases, composables: '#app/new-hooks', locales: 'virtual:new-translations', directives: '#app/new-directives' },
+            } : { aliases: { ...config.aliases, utils: '@/new-lib/utils' } }),
+        });
+
+        const repaired = await cli(['doctor', '--rule', 'integrity.manifest-files', '--fix', '--yes', '--offline']);
+        expect(await fs.readFile(plain, 'utf-8')).toBe(files[1].content);
+        if (legacy) {
+            expect(repaired.code).toBe(diagnosticFailureExitCode);
+            expect(`${repaired.stdout}\n${repaired.stderr}`).toContain('Could not determine the installed alias for "@/lib/utils"');
+            expect(await fs.pathExists(component)).toBe(false);
+            return;
+        }
+        expect(repaired.code, repaired.stderr || repaired.stdout).toBe(0);
+        expect(await fs.readFile(component, 'utf-8')).toBe(originalComponent);
+        expect(await fs.readFile(helper, 'utf-8')).toBe(files[2].content);
+        const drift = await cli(['doctor', '--rule', 'integrity.hash-drift', '--fail-on', 'warn', '--offline']);
+        expect(drift.code, drift.stderr || drift.stdout).toBe(0);
+    });
+
+    it('preserves existing V1 files with mixed path separators during a default repair', async () => {
+        const { cwd, cli } = await createFixture();
+        const registry = path.join(fixtureDir!, 'registry');
+        const name = 'legacy-repair';
+        const componentPath = `src/components/ui/${name}`;
+        const mainPath = `${componentPath}/Main.vue`;
+        const repairedPath = `${componentPath}/Sub.vue`;
+        const content = '<template>registry sub</template>';
+        const userContent = '<template>user main</template>';
+        const files = ['Main.vue', 'Sub.vue'].map(file => ({
+            path: `components/ui/${name}/${file}`, type: 'registry:ui' as const, content,
+        }));
+        const item = {
+            name, type: 'registry:ui' as const, title: name, description: name, files,
+            registryDependencies: [], dependencies: [], tailwind: {}, cssVars: {}, integrity: computeRegistryIntegrity(files),
+        };
+        await fs.outputJson(path.join(registry, `${name}.json`), item);
+        await fs.writeJson(path.join(cwd, 'components.json'), { tailwind: { css: 'src/index.css' }, registries: [registry] });
+        await fs.writeJson(path.join(cwd, 'tsconfig.json'), { compilerOptions: { paths: { '@/*': ['./src/*'] } } });
+        await writeManifest(cwd, item, registry);
+        const manifestPath = path.join(cwd, '.brutx', 'manifest.json');
+        const manifest = await fs.readJson(manifestPath) as BrutxManifest;
+        manifest.components[name].files = [mainPath.replace(/\//g, '\\'), repairedPath];
+        await fs.writeJson(manifestPath, manifest);
+        await fs.outputFile(path.join(cwd, mainPath), userContent);
+
+        await cli(['doctor', '--fix', '--yes', '--offline']);
+        expect(await fs.readFile(path.join(cwd, mainPath), 'utf-8')).toBe(userContent);
+        expect(await fs.readFile(path.join(cwd, repairedPath), 'utf-8')).toBe(content);
+    });
+
     it('reads a warm offline cache and revalidates it online without touching cache or project files', async () => {
         const { cwd, cacheDir, cli } = await createFixture();
         const item = await fs.readJson(path.join(localRegistry, 'button.json')) as RegistryItem;
@@ -246,6 +477,14 @@ describe('CLI doctor repair preview', { timeout: 20000 }, () => {
             const source = `http://127.0.0.1:${address.port}`;
             await fs.writeJson(path.join(cwd, 'components.json'), { registries: [source] });
             await writeManifest(cwd, item, source);
+            const manifestPath = path.join(cwd, '.brutx', 'manifest.json');
+            const manifest = await fs.readJson(manifestPath) as BrutxManifest;
+            const projectedFiles = await projectRegistryFiles(await ProjectContext.load(cwd), item.files);
+            manifest.components[item.name].files = projectedFiles.map(file => file.relativePath);
+            manifest.components[item.name].baselineProjections = Object.fromEntries(projectedFiles.map(file => [
+                file.relativePath, { registryPath: file.registryPath, imports: file.imports },
+            ]));
+            await fs.writeJson(manifestPath, manifest);
             const cache = new CacheStorage({ fs: new DiskFileSystemAdapter(), cacheDir });
             await cache.set(item.name, source, item, { etag });
             const [cacheEntry] = await fs.readdir(cacheDir);

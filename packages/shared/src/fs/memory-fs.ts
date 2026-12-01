@@ -169,7 +169,18 @@ export class MemoryFileSystemAdapter implements FileSystemAdapter {
     async writeFile(filePath: string, content: string | Uint8Array, encoding: BufferEncoding = 'utf-8'): Promise<void> {
         const normalized = this.normalizePath(filePath);
         this.ensureDirSync(this.getParentDir(normalized));
+        this.setFile(normalized, this.resolveRawPath(filePath), content, encoding);
+    }
 
+    async createFileIfMissing(filePath: string, content: string): Promise<boolean> {
+        const normalized = await this.resolvePathForLstat(filePath);
+        if (this.nodes.has(normalized)) return false;
+        this.ensureDirSync(this.getParentDir(normalized));
+        this.setFile(normalized, this.resolveRawPath(filePath), content, 'utf-8');
+        return true;
+    }
+
+    private setFile(normalized: string, rawPath: string, content: string | Uint8Array, encoding: BufferEncoding): void {
         const byteSize = typeof content === 'string'
             ? Buffer.byteLength(content, encoding)
             : content.byteLength;
@@ -179,7 +190,7 @@ export class MemoryFileSystemAdapter implements FileSystemAdapter {
 
         this.nodes.set(normalized, {
             type: 'file',
-            rawPath: this.resolveRawPath(filePath),
+            rawPath,
             content: storedContent,
             mtimeMs: Date.now(),
             size: byteSize,

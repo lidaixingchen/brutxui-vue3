@@ -37,6 +37,7 @@ export interface InstalledManifestEntryInput {
     pendingFiles?: string[];
     pendingNpmDependencies?: string[];
     baselineSources?: Record<string, BaselineRegistrySelection>;
+    baselineProjections?: InstalledComponentManifest['baselineProjections'];
 }
 
 type InstalledRegistrySelection = Pick<InstalledManifestEntryInput, 'item' | 'registrySource' | 'registryBaseSource' | 'version'>;
@@ -189,6 +190,14 @@ function validateManifestEntry(value: unknown, componentName: string): Installed
     ))) {
         throw new Error(`Invalid manifest entry for "${componentName}": "baselineSources" must record a registry selection for each path.`);
     }
+    const baselineProjections = value.baselineProjections;
+    if (baselineProjections !== undefined && (!isRecord(baselineProjections) || Object.values(baselineProjections).some(projection =>
+        !isRecord(projection) || typeof projection.registryPath !== 'string'
+        || (projection.imports !== undefined && (!isRecord(projection.imports)
+            || Object.values(projection.imports).some(specifier => typeof specifier !== 'string'))),
+    ))) {
+        throw new Error(`Invalid manifest entry for "${componentName}": "baselineProjections" must record registry paths and import mappings.`);
+    }
 
     return {
         name: value.name,
@@ -210,6 +219,7 @@ function validateManifestEntry(value: unknown, componentName: string): Installed
         ...(pendingNpmDependencies?.length ? { pendingNpmDependencies } : {}),
         ...(pendingNpmDependencyTargets ? { pendingNpmDependencyTargets: pendingNpmDependencyTargets as Record<string, string[]> } : {}),
         ...(baselineSources ? { baselineSources: baselineSources as Record<string, BaselineRegistrySelection> } : {}),
+        ...(baselineProjections ? { baselineProjections: baselineProjections as InstalledComponentManifest['baselineProjections'] } : {}),
     };
 }
 
@@ -392,6 +402,7 @@ async function applyInstalledComponents(
             pendingFiles: entry.pendingFiles,
             pendingNpmDependencies: entry.pendingNpmDependencies?.length ? entry.pendingNpmDependencies : undefined,
             baselineSources: entry.baselineSources,
+            baselineProjections: entry.baselineProjections,
         };
     }
 

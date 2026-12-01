@@ -391,8 +391,10 @@ Pass these IDs to `--fix-only <fixId>`:
 | `create-components-dir` | Components directory does not exist | Creates components target directory |
 | `create-utils-file` | `src/lib/utils.ts` missing | Generates utility file with `cn()` |
 | `add-cn-function` | Missing `cn()` export in utils file | Appends `cn()` export to utils file |
-| `restore-integrity` | Installed component corrupted or modified | Restores baseline code from registry |
+| `restore-integrity` | Installed files are missing or have drifted from their baseline | The missing-file rule restores individual files. The drift rule restores the component. |
 | `remove-orphans` | Orphaned shared files with zero references | Safely removes unused orphan files |
+
+To restore missing files and keep your edits to existing files, run `brutx-vue doctor --rule integrity.manifest-files --fix`. The CLI checks the local baseline first, then uses the installation record to recover the original paths and imports. If an older manifest lacks that information, the diagnostic identifies the file that needs manual recovery. After a partial repair, rerun the command to restore the remaining files.
 
 #### Dry-Run Repair Plan Preview (`--fix --dry-run`)
 

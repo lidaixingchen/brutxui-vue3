@@ -1,4 +1,4 @@
-import { promises as fs } from 'node:fs';
+import { constants, promises as fs } from 'node:fs';
 import path from 'node:path';
 import {
     FileEntry,
@@ -6,6 +6,8 @@ import {
     FileSystemAdapter,
     FsRemoveOptions,
 } from './types.js';
+
+const UNSUPPORTED_LINK = new Set(['ENOTSUP', 'EOPNOTSUPP', 'ENOSYS', 'EPERM', 'EXDEV']);
 
 export class DiskFileSystemAdapter implements FileSystemAdapter {
     async readFile(filePath: string, encoding: BufferEncoding = 'utf-8'): Promise<string> {
@@ -15,6 +17,28 @@ export class DiskFileSystemAdapter implements FileSystemAdapter {
     async writeFile(filePath: string, content: string | Uint8Array, encoding: BufferEncoding = 'utf-8'): Promise<void> {
         await fs.mkdir(path.dirname(filePath), { recursive: true });
         await fs.writeFile(filePath, content, encoding);
+    }
+
+    async createFileIfMissing(filePath: string, content: string): Promise<boolean> {
+        // 在目标目录所在的文件系统写完整内容，再通过硬链接竞争目标名。
+        const stagingDir = await fs.mkdtemp(path.join(path.dirname(filePath), '.brutx-create-'));
+        try {
+            const stagedFile = path.join(stagingDir, 'file');
+            await fs.writeFile(stagedFile, content, 'utf-8');
+            try {
+                await fs.link(stagedFile, filePath);
+            } catch (error) {
+                const code = (error as NodeJS.ErrnoException).code;
+                if (!code || !UNSUPPORTED_LINK.has(code)) throw error;
+                await fs.copyFile(stagedFile, filePath, constants.COPYFILE_EXCL);
+            }
+            return true;
+        } catch (error) {
+            if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false;
+            throw error;
+        } finally {
+            await fs.rm(stagingDir, { recursive: true, force: true }).catch(() => {});
+        }
     }
 
     async readJson<T = unknown>(filePath: string): Promise<T> {

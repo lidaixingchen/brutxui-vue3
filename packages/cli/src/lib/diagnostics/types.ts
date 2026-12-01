@@ -44,6 +44,8 @@ export interface CheckResult {
     readonly fixDescription?: string;
     /** 关联的组件名（若为组件级检查） */
     readonly componentName?: string;
+    /** 检查时缺失的清单文件路径 */
+    readonly missingFiles?: readonly string[];
     /** 领域分类 */
     readonly category?: DiagnosticCategory;
     /** 规则帮助文档 URL（在 CI / SARIF 中提供一键直达指引） */
@@ -75,6 +77,8 @@ export type RepairAction =
           readonly type: 'write-file';
           readonly filePath: string;
           readonly content: string;
+          /** 普通修复提交后，只在目标缺失时发布文件。 */
+          readonly createOnly?: boolean;
           readonly description?: string;
       }
     | {
@@ -107,6 +111,8 @@ export type PlanFixResult =
     | {
           readonly status: 'planned';
           readonly plan: RepairPlan;
+          /** 同一检查中无法规划的逐文件修复原因。 */
+          readonly failures?: readonly string[];
       }
     | {
           readonly status: 'skipped';
