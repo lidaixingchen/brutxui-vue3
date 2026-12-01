@@ -43,6 +43,7 @@ vi.mock('@tanstack/vue-virtual', () => {
         }
         getTotalSize() { return 96 }
         measure = vi.fn()
+        measureElement = vi.fn()
         scrollToIndex = scrollToIndexMock
         _didMount() { return vi.fn() }
         _willUpdate = vi.fn()

@@ -1,7 +1,14 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { nextTick } from 'vue'
+import { defineComponent, h, nextTick, ref, shallowRef } from 'vue'
 import VirtualScrollTestFixture from '@/test/fixtures/VirtualScrollTestFixture.vue'
 import { mount } from '@/test/browser-mount'
+import VirtualScroll from './VirtualScroll.vue'
+
+const PAGE_LENGTH = 8
+const PAGE_COUNT = 25
+const ESTIMATED_HEIGHT = 72
+const SHORT_HEIGHT = 56
+const TALL_HEIGHT = 96
 
 describe('VirtualScroll Browser Integration (Chromium)', () => {
     let host: HTMLDivElement | null = null
@@ -56,5 +63,56 @@ describe('VirtualScroll Browser Integration (Chromium)', () => {
         expect(middleItem).not.toBeNull()
 
         wrapper.unmount()
+    })
+
+    it('keeps measurements only for current keyed items across page replacements', async () => {
+        const buildPage = (page: number) => Array.from({ length: PAGE_LENGTH }, (_, index) => ({
+            id: page * PAGE_LENGTH + index,
+            height: index % 2 ? SHORT_HEIGHT : TALL_HEIGHT,
+        }))
+        type Item = ReturnType<typeof buildPage>[number]
+        interface ListState {
+            measure: () => void
+            virtualizer: { itemSizeCache: Map<number, number> } & (
+                { elementsCache: Map<number, Element> } | { measureElementCache: Map<number, Element> }
+            )
+        }
+        const items = ref(buildPage(0))
+        const list = shallowRef<ListState>()
+        const wrapper = mount(defineComponent({
+            setup: () => () => h(VirtualScroll<Item>, {
+                ref: (value: unknown) => { list.value = value as ListState },
+                items: items.value,
+                itemKey: (item: Item) => item.id,
+                itemHeight: ESTIMATED_HEIGHT,
+                dynamicHeight: true,
+                style: { height: `${PAGE_LENGTH * TALL_HEIGHT}px`, overflow: 'auto' },
+            }, {
+                default: ({ item }: { item: Item }) => h('div', { style: { height: `${item.height}px` } }, item.id),
+            }),
+        }), { attachTo: host! })
+        const cachedKeys = () => [...(list.value?.virtualizer?.itemSizeCache.keys() ?? [])].sort((a, b) => a - b)
+
+        try {
+            await expect.poll(cachedKeys).toEqual(items.value.map(item => item.id))
+            for (let page = 1; page <= PAGE_COUNT; page++) {
+                items.value = buildPage(page)
+                await nextTick()
+            }
+
+            const currentKeys = items.value.map(item => item.id)
+            await expect.poll(cachedKeys).toEqual(currentKeys)
+            const virtualizer = list.value!.virtualizer
+            const elements = 'elementsCache' in virtualizer ? virtualizer.elementsCache : virtualizer.measureElementCache
+            expect(new Set(elements.keys())).toEqual(new Set(currentKeys))
+            expect(Array.from(host!.querySelectorAll('[data-index]'), el => el.textContent)).toEqual(currentKeys.map(String))
+
+            const firstItem = host!.querySelector<HTMLElement>('[data-index="0"] > div')!
+            firstItem.style.height = `${SHORT_HEIGHT}px`
+            list.value!.measure()
+            expect(virtualizer.itemSizeCache.get(currentKeys[0])).toBe(SHORT_HEIGHT)
+        } finally {
+            wrapper.unmount()
+        }
     })
 })

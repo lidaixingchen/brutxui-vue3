@@ -392,7 +392,7 @@
             "literals": [],
             "references": []
           },
-          "description": "Provides a unique row-key field or accessor; row selection and expansion rely on the resolved string or number key.",
+          "description": "Provide a unique, stable row-key field or accessor. Rendering, virtual row measurement, selection, and expansion use the resolved string or number key.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/types/data-table.ts",
@@ -791,7 +791,7 @@
             "literals": [],
             "references": []
           },
-          "description": "The controlled set of expanded row keys. Keys must match rowKey resolution, and changes synchronize the internal expansion state.",
+          "description": "When provided, the table expands rows whose resolved rowKey appears in this set. Removing the prop resumes internal management with an empty set.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/types/data-table.ts",
@@ -953,7 +953,7 @@
             ],
             "references": []
           },
-          "description": "Emits the row data and its new expanded boolean when the row expansion state toggles.",
+          "description": "Emits the row and requested expansion state when the expansion button is clicked or expand.toggleRow is called. In controlled mode the parent confirms the change by updating expandRowKeys.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/data-table/DataTable.vue"
@@ -1498,7 +1498,7 @@
           "name": "expand",
           "kind": "exposes",
           "type": {
-            "text": "{ toggleRow: (row: T) => void; isRowExpanded: (row: T) => boolean; expandedRowKeys: ShallowRef<Set<string | number>, Set<string | number>>; }",
+            "text": "{ toggleRow: (row: T) => void; isRowExpanded: (row: T) => boolean; expandedRowKeys: Readonly<Ref<ReadonlySet<string | number>, ReadonlySet<string | number>>>; }",
             "literals": [],
             "references": []
           },
@@ -1520,7 +1520,7 @@
             "literals": [],
             "references": []
           },
-          "description": "Toggles expansion for the specified row and emits expand-change.",
+          "description": "Requests an expansion toggle for the row and emits expand-change. Updates the expansion state immediately when it is internally managed.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/data-table/DataTable.vue"
@@ -1552,18 +1552,18 @@
           "name": "expand.expandedRowKeys",
           "kind": "exposes",
           "type": {
-            "text": "ShallowRef<Set<string | number>, Set<string | number>>",
+            "text": "Readonly<Ref<ReadonlySet<string | number>, ReadonlySet<string | number>>>",
             "literals": [],
             "references": []
           },
-          "description": "The shallow-reactive set containing the currently expanded row keys.",
+          "description": "A read-only reactive set of currently expanded row keys.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/data-table/DataTable.vue"
           },
           "origin": "declared",
           "nullable": false,
-          "readonly": false
+          "readonly": true
         },
         {
           "id": "api-component_3Adata_2Dtable_2FDataTable-slots-cell_2D_7BcolumnId_7D",

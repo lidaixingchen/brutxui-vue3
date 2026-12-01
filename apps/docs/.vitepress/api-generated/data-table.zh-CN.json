@@ -392,7 +392,7 @@
             "literals": [],
             "references": []
           },
-          "description": "提供行的唯一标识字段或取值函数；选中和展开行状态依赖解析后的字符串或数字键。",
+          "description": "提供行的唯一稳定标识字段或取值函数；行渲染、虚拟行测量、选择与展开共用解析后的字符串或数字键。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/types/data-table.ts",
@@ -791,7 +791,7 @@
             "literals": [],
             "references": []
           },
-          "description": "受控展开行键集合；键须与 rowKey 的解析结果一致，变更会同步内部展开状态。",
+          "description": "提供集合后，表格根据其中与 rowKey 匹配的键显示展开行。移除此属性时，从空集合恢复内部管理。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/types/data-table.ts",
@@ -953,7 +953,7 @@
             ],
             "references": []
           },
-          "description": "行展开状态切换时发出对应行数据和新的展开布尔值。",
+          "description": "点击展开按钮或调用 expand.toggleRow 时发出行数据及请求的展开状态。受控时由父组件更新 expandRowKeys 确认。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/data-table/DataTable.vue"
@@ -1498,7 +1498,7 @@
           "name": "expand",
           "kind": "exposes",
           "type": {
-            "text": "{ toggleRow: (row: T) => void; isRowExpanded: (row: T) => boolean; expandedRowKeys: ShallowRef<Set<string | number>, Set<string | number>>; }",
+            "text": "{ toggleRow: (row: T) => void; isRowExpanded: (row: T) => boolean; expandedRowKeys: Readonly<Ref<ReadonlySet<string | number>, ReadonlySet<string | number>>>; }",
             "literals": [],
             "references": []
           },
@@ -1520,7 +1520,7 @@
             "literals": [],
             "references": []
           },
-          "description": "切换指定行的展开状态并发出 expand-change 事件。",
+          "description": "请求切换指定行并发出 expand-change。内部管理时同时更新展开状态。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/data-table/DataTable.vue"
@@ -1552,18 +1552,18 @@
           "name": "expand.expandedRowKeys",
           "kind": "exposes",
           "type": {
-            "text": "ShallowRef<Set<string | number>, Set<string | number>>",
+            "text": "Readonly<Ref<ReadonlySet<string | number>, ReadonlySet<string | number>>>",
             "literals": [],
             "references": []
           },
-          "description": "保存当前已展开行键的浅响应式集合。",
+          "description": "当前生效的展开行键组成的只读响应式集合。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/data-table/DataTable.vue"
           },
           "origin": "declared",
           "nullable": false,
-          "readonly": false
+          "readonly": true
         },
         {
           "id": "api-component_3Adata_2Dtable_2FDataTable-slots-cell_2D_7BcolumnId_7D",

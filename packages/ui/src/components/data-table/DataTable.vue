@@ -1,5 +1,5 @@
 <script setup lang="ts" generic="T extends object = Record<string, unknown>">
-import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, shallowRef, watch, watchEffect, markRaw, useSlots } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, readonly, ref, shallowRef, watch, watchEffect, markRaw, useSlots } from 'vue'
 import { cn } from '@/lib/utils'
 import { DEFAULT_PAGE_SIZE, DEFAULT_PAGE_SIZE_OPTIONS, DATA_TABLE_COLUMN_WIDTH_FALLBACK_PX, DATA_TABLE_EXPAND_COLUMN_WIDTH_PX, DATA_TABLE_SELECT_COLUMN_WIDTH_PX, DATA_TABLE_ROW_HEIGHT_FALLBACK_PX, DATA_TABLE_FIXED_COLUMN_Z_INDEX } from '@/lib/defaults'
 import { getResizeObserverCtor } from '@/lib/env'
@@ -88,56 +88,32 @@ const emit = defineEmits<{
     export: [format: 'csv' | 'json', selectedRows?: T[]]
 }>()
 
-// 展开行状态 - 使用 shallowRef 避免对 Set 进行深层响应式转换
-const expandedRowKeys = shallowRef<Set<string | number>>(new Set())
+const localExpandedRowKeys = shallowRef<Set<string | number>>(new Set())
+const expandedRowKeys = computed(() => props.expandRowKeys
+    ? new Set(props.expandRowKeys)
+    : localExpandedRowKeys.value)
 
-// 同步外部 expandRowKeys
-if (props.expandRowKeys) {
-    expandedRowKeys.value = new Set(props.expandRowKeys)
-}
+watch(() => props.expandRowKeys !== undefined, (controlled) => {
+    if (!controlled) localExpandedRowKeys.value = new Set()
+})
 
-watch(() => props.expandRowKeys, (newKeys) => {
-    expandedRowKeys.value = newKeys ? new Set(newKeys) : new Set()
-}, { deep: true })
-
-// 获取行的唯一 key（复用 selection.getRowKey 的兜底逻辑）
-function getRowKeyValue(row: T): string | number {
-    return selection.getRowKey(row)
-}
-
-// 切换展开行
 function toggleExpandRow(row: T) {
-    const key = getRowKeyValue(row)
-    const isExpanded = expandedRowKeys.value.has(key)
-    if (isExpanded) {
-        expandedRowKeys.value.delete(key)
-    } else {
-        expandedRowKeys.value.add(key)
+    const key = selection.getRowKey(row)
+    const expanded = !expandedRowKeys.value.has(key)
+    if (props.expandRowKeys === undefined) {
+        const keys = new Set(localExpandedRowKeys.value)
+        if (expanded) keys.add(key)
+        else keys.delete(key)
+        localExpandedRowKeys.value = keys
     }
-    // 触发响应式
-    expandedRowKeys.value = new Set(expandedRowKeys.value)
-    emit('expand-change', row, !isExpanded)
+    emit('expand-change', row, expanded)
 }
 
-// 检查行是否展开
 function isRowExpanded(row: T): boolean {
-    return expandedRowKeys.value.has(getRowKeyValue(row))
+    return expandedRowKeys.value.has(selection.getRowKey(row))
 }
 
-const virtualScrollRef = ref<{ measure: () => void; $el: HTMLElement } | null>(null)
-
-// 展开/收起会改变行高：虚拟滚动下固定 item-height 无法感知内容高度变化，
-// 展开状态变化后触发重测，避免后续行重叠或内容被裁切。
-// 监听引用而非 .size：受控 expandRowKeys 在同一次更新里"收一行展一行"时集合大小不变，
-// 但引用已替换（shallowRef 重新赋值），仍能触发重测
-watch(
-    () => expandedRowKeys.value,
-    async () => {
-        if (!props.virtualScroll?.enabled || !props.expandable) return
-        await nextTick()
-        virtualScrollRef.value?.measure()
-    },
-)
+const virtualScrollRef = ref<{ $el: HTMLElement } | null>(null)
 
 function resolveDeclaredWidth(column: DataTableColumn<T>): number {
     if (typeof column.width === 'number') return column.width
@@ -518,7 +494,7 @@ defineExpose({
     expand: {
         toggleRow: toggleExpandRow,
         isRowExpanded,
-        expandedRowKeys,
+        expandedRowKeys: readonly(expandedRowKeys),
     },
 })
 
@@ -689,6 +665,7 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                         v-if="displayData.length > 0"
                         ref="virtualScrollRef"
                         :items="displayData"
+                        :item-key="selection.getRowKey"
                         :item-height="props.virtualScroll.rowHeight === 'auto' ? DATA_TABLE_ROW_HEIGHT_FALLBACK_PX : props.virtualScroll.rowHeight"
                         :dynamic-height="props.virtualScroll.rowHeight === 'auto' || props.expandable"
                         role="rowgroup"

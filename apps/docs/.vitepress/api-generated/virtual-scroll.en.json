@@ -23,7 +23,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/virtual-scroll/types.ts",
-            "line": 22
+            "line": 24
           },
           "origin": "declared",
           "required": false,
@@ -67,6 +67,30 @@
           }
         },
         {
+          "id": "api-component_3Avirtual_2Dscroll_2FVirtualScroll-props-itemKey",
+          "name": "itemKey",
+          "kind": "props",
+          "type": {
+            "text": "((item: T, index: number) => string | number) | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Returns a unique, stable key from the item and its index so rendering and measurements follow the item when it moves. Defaults to the index.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/virtual-scroll/types.ts",
+            "line": 10
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
           "id": "api-component_3Avirtual_2Dscroll_2FVirtualScroll-props-itemHeight",
           "name": "itemHeight",
           "kind": "props",
@@ -79,7 +103,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/virtual-scroll/types.ts",
-            "line": 10
+            "line": 12
           },
           "origin": "declared",
           "required": false,
@@ -114,7 +138,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/virtual-scroll/types.ts",
-            "line": 12
+            "line": 14
           },
           "origin": "declared",
           "required": false,
@@ -152,7 +176,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/virtual-scroll/types.ts",
-            "line": 14
+            "line": 16
           },
           "origin": "declared",
           "required": false,
@@ -188,7 +212,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/virtual-scroll/types.ts",
-            "line": 16
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -220,7 +244,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/virtual-scroll/types.ts",
-            "line": 18
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -252,7 +276,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/virtual-scroll/types.ts",
-            "line": 20
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -284,7 +308,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/virtual-scroll/types.ts",
-            "line": 24
+            "line": 26
           },
           "origin": "declared",
           "required": false,
@@ -316,7 +340,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/virtual-scroll/types.ts",
-            "line": 26
+            "line": 28
           },
           "origin": "declared",
           "required": false,
@@ -488,7 +512,7 @@
             "references": [
               {
                 "name": "VirtualizerInstance",
-                "text": "export interface VirtualizerInstance {\n    getVirtualItems: () => VirtualizerVirtualItem[]\n    getTotalSize: () => number\n    scrollToIndex: (index: number) => void\n    measure: () => void\n    measureElement: (el: Element | null) => void\n}",
+                "text": "export interface VirtualizerInstance {\n    getVirtualItems: () => VirtualizerVirtualItem[]\n    getTotalSize: () => number\n    scrollToIndex: (index: number) => void\n    measure: () => void\n    measureElement: (el: Element | null) => void\n    resizeItem: (index: number, size: number) => void\n}",
                 "id": "type-packages%2Fui%2Fsrc%2Fcomponents%2Fvirtual-scroll%2Ftypes.ts%23VirtualizerInstance"
               }
             ]

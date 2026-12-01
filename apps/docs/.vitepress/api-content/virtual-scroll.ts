@@ -13,6 +13,10 @@ const content = {
                     "zh": "参与虚拟化的数据数组；其长度决定虚拟器中的条目总数。",
                     "en": "The data array to virtualize. Its length determines the item count in the virtualizer."
                 },
+                "itemKey": {
+                    "zh": "根据条目及其索引返回唯一稳定键，使渲染与测量能够在重排后匹配同一条目。默认使用索引。",
+                    "en": "Returns a unique, stable key from the item and its index so rendering and measurements follow the item when it moves. Defaults to the index."
+                },
                 "itemHeight": {
                     "zh": "固定高度模式下的每项估算高度，单位为像素；动态高度模式也使用它作为初始估算值。",
                     "en": "The estimated item height in pixels for fixed-height mode; dynamic-height mode also uses it as the initial estimate."

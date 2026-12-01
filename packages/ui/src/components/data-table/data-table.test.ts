@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { nextTick } from 'vue'
+import { nextTick, ref } from 'vue'
 import { vi, beforeEach, afterEach } from 'vitest'
 import { en } from '@/locales/en'
 import { LOCALE_INJECTION_KEY } from '@/composables/useLocale'
@@ -37,6 +37,42 @@ function mountDataTable(props: Partial<DataTableProps<TestRow>> & { data: TestRo
 }
 
 describe('DataTable', () => {
+    it('uses controlled expansion keys until control is released', async () => {
+        const wrapper = mountDataTable({ data: testData, columns: testColumns, rowKey: 'id', expandable: true })
+        const first = testData[0]
+        const second = testData[1]
+        const expand = wrapper.vm.expand as {
+            toggleRow: (row: TestRow) => void
+            isRowExpanded: (row: TestRow) => boolean
+            expandedRowKeys: Readonly<{ value: ReadonlySet<number> }>
+        }
+
+        await wrapper.get('button[aria-label="Expand row"]').trigger('click')
+        expect(expand.isRowExpanded(first)).toBe(true)
+
+        const controlled = ref(new Set([second.id]))
+        await wrapper.setProps({ expandRowKeys: controlled.value })
+        expect(expand.isRowExpanded(first)).toBe(false)
+        expect(expand.expandedRowKeys.value).toEqual(new Set([second.id]))
+        expand.toggleRow(second)
+        expect(wrapper.emitted('expand-change')).toEqual([[first, true], [second, false]])
+        expect(expand.isRowExpanded(second)).toBe(true)
+
+        controlled.value.delete(second.id)
+        controlled.value.add(first.id)
+        await nextTick()
+        expect(expand.expandedRowKeys.value).toEqual(new Set([first.id]))
+        expect(wrapper.get('tbody tr').attributes('aria-expanded')).toBe('true')
+
+        await wrapper.setProps({ expandRowKeys: undefined })
+        expect(expand.expandedRowKeys.value.size).toBe(0)
+        expect(wrapper.get('tbody tr').attributes('aria-expanded')).toBe('false')
+        expand.toggleRow(second)
+        expect(expand.isRowExpanded(second)).toBe(true)
+        expect(wrapper.emitted('expand-change')).toEqual([[first, true], [second, false], [second, true]])
+        wrapper.unmount()
+    })
+
     it('displays a custom page size before opening the selector', async () => {
         const wrapper = mountDataTable({
             data: testData,

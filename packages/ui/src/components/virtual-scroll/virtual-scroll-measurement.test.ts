@@ -14,6 +14,7 @@ interface Item {
 interface VirtualScrollTestOptions {
     itemHeight: number
     dynamicHeight: boolean
+    itemKey?: (item: Item) => number
 }
 
 interface VirtualScrollMeasurementInstance extends VirtualizerInstance {
@@ -25,7 +26,7 @@ interface VirtualScrollPublicInstance {
     virtualizer: VirtualScrollMeasurementInstance | null
 }
 
-type VirtualScrollWrapper = ReturnType<typeof mount<typeof VirtualScroll>>
+type VirtualScrollWrapper = ReturnType<typeof mount<typeof VirtualScroll<Item>>>
 
 const ITEM_COUNT: number = 3
 const MEASURED_ITEM_INDEX: number = 0
@@ -47,11 +48,12 @@ const testLocale: Locale = {
 } as Locale
 
 function mountVirtualScroll(options: VirtualScrollTestOptions): VirtualScrollWrapper {
-    return mount(VirtualScroll, {
+    return mount(VirtualScroll<Item>, {
         props: {
             items,
             itemHeight: options.itemHeight,
             dynamicHeight: options.dynamicHeight,
+            itemKey: options.itemKey,
             overscan: OVERSCAN,
         },
         global: {
@@ -98,6 +100,41 @@ async function settleUpdates(): Promise<void> {
 }
 
 describe('VirtualScroll measurement', (): void => {
+    it('uses stable keys to carry measured heights across reorder and same-length replacement', async () => {
+        const wrapper = mountVirtualScroll({
+            itemHeight: INITIAL_ITEM_HEIGHT,
+            dynamicHeight: true,
+            itemKey: item => item.id,
+        })
+        await settleUpdates()
+
+        const [first, second, third] = items
+        const virtualizer = getVirtualizer(wrapper)
+        const readKeyedSizes = () => {
+            const measurements = virtualizer.getMeasurements()
+            return Array.from({ length: measurements.length }, (_, index) => {
+                const item = measurements[index]!
+                return [item.key, item.size]
+            })
+        }
+        virtualizer.getMeasurements()
+        virtualizer.resizeItem(MEASURED_ITEM_INDEX, MEASURED_ITEM_HEIGHT)
+        virtualizer.resizeItem(items.indexOf(third), UPDATED_ITEM_HEIGHT)
+
+        await wrapper.setProps({ items: [second, first, third] })
+        expect(readKeyedSizes()).toEqual([
+            [second.id, INITIAL_ITEM_HEIGHT], [first.id, MEASURED_ITEM_HEIGHT], [third.id, UPDATED_ITEM_HEIGHT],
+        ])
+
+        const replacement = { id: ITEM_COUNT, label: 'Replacement' }
+        await wrapper.setProps({ items: [second, replacement, third] })
+        expect(readKeyedSizes()).toEqual([
+            [second.id, INITIAL_ITEM_HEIGHT], [replacement.id, INITIAL_ITEM_HEIGHT], [third.id, UPDATED_ITEM_HEIGHT],
+        ])
+        expect(getMeasurementStarts(wrapper)).toEqual([0, INITIAL_ITEM_HEIGHT, INITIAL_ITEM_HEIGHT * 2])
+        wrapper.unmount()
+    })
+
     it('recomputes cached row sizes and positions when itemHeight changes', async (): Promise<void> => {
         const wrapper: VirtualScrollWrapper = mountVirtualScroll({
             itemHeight: INITIAL_ITEM_HEIGHT,

@@ -6,6 +6,8 @@ export interface VirtualScrollItem {
 export interface VirtualScrollProps<T = unknown> {
     /** 数据列表 */
     items: T[]
+    /** 返回条目的唯一稳定键；默认使用索引 */
+    itemKey?: (item: T, index: number) => string | number
     /** 每项估算高度（像素） */
     itemHeight?: number
     /** 是否启用动态高度测量 */
@@ -46,5 +48,6 @@ export interface VirtualizerInstance {
     scrollToIndex: (index: number) => void
     measure: () => void
     measureElement: (el: Element | null) => void
+    resizeItem: (index: number, size: number) => void
 }
 

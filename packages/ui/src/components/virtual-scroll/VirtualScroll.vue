@@ -1,11 +1,11 @@
 <script setup lang="ts" generic="T">
-import { ref, computed, onBeforeUnmount, watch, useSlots, shallowRef, triggerRef } from 'vue'
+import { ref, computed, onBeforeUnmount, onUpdated, watch, useSlots, shallowRef, triggerRef } from 'vue'
 import { cn } from '@/lib/utils'
 import { useLocale } from '@/composables/useLocale'
 import { virtualScrollRootVariants, virtualScrollItemVariants } from './virtual-scroll-variants'
 import type { VirtualScrollProps, VirtualScrollEmits, VirtualizerInstance } from './types'
 
-type VirtualScrollOptionsSnapshot = readonly [count: number, itemHeight: number, overscan: number, dynamicHeight: boolean]
+type CompatibleVirtualizer = VirtualizerInstance & { measureElementCache?: ReadonlyMap<string | number, Element> }
 
 const slots = useSlots()
 
@@ -26,10 +26,19 @@ const emit = defineEmits<VirtualScrollEmits>()
 const { t } = useLocale()
 
 const parentRef = ref<HTMLElement | null>(null)
+const contentRef = ref<HTMLElement | null>(null)
 
 const isAvailable = ref<boolean | null>(null)
 
 const virtualizerRef = shallowRef<VirtualizerInstance | null>(null)
+
+const keyedItems = computed(() => {
+    const itemKey = props.itemKey
+    if (!itemKey) return undefined
+    const keys = props.items.map((item, index) => itemKey(item, index))
+    // 虚拟器通过取键函数的引用识别索引与键的对应关系变化。
+    return { keys, getItemKey: (index: number) => keys[index] ?? index }
+})
 
 let cleanup: (() => void) | null = null
 let stopWatchScrollElement: (() => void) | null = null
@@ -47,9 +56,12 @@ import('@tanstack/vue-virtual')
             observeElementOffset,
             scrollToFn: elementScroll,
             count: props.items.length,
+            getItemKey: keyedItems.value?.getItemKey,
             getScrollElement: () => parentRef.value,
             estimateSize: () => props.itemHeight,
             overscan: props.overscan,
+            // 动态条目可能撑开视口，在下一帧应用测量以结束当前观察器回调。
+            useAnimationFrameWithResizeObserver: props.dynamicHeight,
         })
 
         const virtualizer = new Virtualizer(getOptions())
@@ -69,18 +81,22 @@ import('@tanstack/vue-virtual')
         )
 
         stopWatchOptions = watch(
-            () => [props.items.length, props.itemHeight, props.overscan, props.dynamicHeight] as const,
-            (newVals: VirtualScrollOptionsSnapshot, oldVals: VirtualScrollOptionsSnapshot | undefined): void => {
+            [() => props.items.length, () => props.itemHeight, () => props.overscan, () => props.dynamicHeight, keyedItems],
+            ([, itemHeight, , dynamicHeight, keyed], [, previousItemHeight, , previousDynamicHeight, previousKeyed]) => {
                 virtualizer.setOptions({
                     ...getOptions(),
                     onChange: () => {
                         triggerRef(virtualizerRef)
                     }
                 })
-                const [, itemHeight, , dynamicHeight]: VirtualScrollOptionsSnapshot = newVals
-                const [, previousItemHeight, , previousDynamicHeight]: VirtualScrollOptionsSnapshot = oldVals ?? newVals
-                if (oldVals && (previousItemHeight !== itemHeight || previousDynamicHeight !== dynamicHeight)) {
+                if (previousItemHeight !== undefined && (previousItemHeight !== itemHeight
+                    || previousDynamicHeight !== dynamicHeight || Boolean(previousKeyed) !== Boolean(keyed))) {
                     virtualizer.measure()
+                } else if (keyed && keyed !== previousKeyed && virtualizer.itemSizeCache.size) {
+                    const activeKeys = new Set<number | string | bigint>(keyed.keys)
+                    for (const key of virtualizer.itemSizeCache.keys()) {
+                        if (!activeKeys.has(key)) virtualizer.itemSizeCache.delete(key)
+                    }
                 }
                 virtualizer._willUpdate()
                 triggerRef(virtualizerRef)
@@ -134,6 +150,19 @@ watch(
     { immediate: true }
 )
 
+onUpdated(() => {
+    const virtualizer: CompatibleVirtualizer | null = virtualizerRef.value
+    if (!virtualizer) return
+    if (virtualizer.measureElementCache) {
+        // 早期虚拟器通过传入已脱离 DOM 的节点解除观察。
+        for (const element of virtualizer.measureElementCache.values()) {
+            if (!element.isConnected) virtualizer.measureElement(element)
+        }
+    } else {
+        virtualizer.measureElement(null)
+    }
+})
+
 onBeforeUnmount(() => {
     isUnmounted = true
     if (parentRef.value) {
@@ -177,7 +206,17 @@ function onItemRef(el: unknown) {
 
 // 重新测量全部已挂载项：dynamic-height 模式下外部内容高度变化后调用
 function measure() {
-    virtualizerRef.value?.measure()
+    const virtualizer: CompatibleVirtualizer | null = virtualizerRef.value
+    if (!virtualizer) return
+    if (!props.dynamicHeight) {
+        virtualizer.measure()
+        return
+    }
+    for (const item of contentRef.value?.children ?? []) {
+        const el = item as HTMLElement
+        if (virtualizer.measureElementCache) virtualizer.measureElement(el)
+        else virtualizer.resizeItem(Number(el.dataset.index), el.offsetHeight)
+    }
 }
 
 function getItemClasses(index: number) {
@@ -227,6 +266,7 @@ defineExpose({ scrollToIndex, measureElement, measure, virtualizer: virtualizerR
         <!-- 虚拟列表 -->
         <div
             v-else
+            ref="contentRef"
             class="relative w-full"
             :style="{ height: `${totalSize}px` }"
         >
