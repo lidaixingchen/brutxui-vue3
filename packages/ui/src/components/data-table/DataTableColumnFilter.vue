@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, watch, type DeepReadonly } from 'vue'
+import { computed, nextTick, type DeepReadonly } from 'vue'
 import { useLocale } from '@/composables/useLocale'
 import type { DataTableColumn, DataTableFilterState, DataTableFilterValue } from '@/types/data-table'
 import Input from '../input/Input.vue'
@@ -27,24 +27,40 @@ const emit = defineEmits<{
 
 const { t } = useLocale()
 
-type MultiSelectValue = Array<string | number>
+type ColumnFilterUpdate = DataTableFilterValue | ((current: DeepReadonly<DataTableFilterValue>) => DataTableFilterValue)
 
-// 同 tick 内连续多选变更时 props 尚未回流（滞后一次更新），以最近一次
-// emit 的本列选区为基准合并；props 回流后经 watch 重置，外部程序化
-// 设置（setFilterState / setColumnFilter）仍以 props 为准
-let pendingMultiSelect: MultiSelectValue | null = null
+interface PendingFilterValue {
+    columns: DeepReadonly<DataTableFilterState['columns']>
+    columnId: string
+    sourceValue: DeepReadonly<DataTableFilterValue>
+    value: DataTableFilterValue
+}
 
-function updateFilterValue(val: DataTableFilterValue) {
-    // 只 emit 本列增量，父级（DataTable.vue）基于当前状态按列函数式合并；
-    // 避免基于滞后 props 重建全量快照，导致同一 tick 内多次更新互相覆盖
-    emit('update:filterState', {
-        columns: { [props.column.id]: val === undefined || val === null || val === '' ? null : val },
+const filterValue = computed(() => props.filterState.columns?.[props.column.id])
+let pending: PendingFilterValue | undefined
+
+function updateFilterValue(update: ColumnFilterUpdate) {
+    const { columns } = props.filterState
+    const columnId = props.column.id
+    const sourceValue = columns?.[columnId]
+    const previous = pending?.columns === columns && pending?.columnId === columnId && pending.sourceValue === sourceValue
+        ? pending.value
+        : sourceValue
+    const next = typeof update === 'function' ? update(previous) : update
+    const value = next === undefined || next === '' ? null : next
+
+    // 受控父组件在下一次渲染交回 props，同一批编辑使用最近发出的列值。
+    const change = { columns, columnId, sourceValue, value }
+    pending = change
+    emit('update:filterState', { columns: { [columnId]: value } })
+    void nextTick(() => {
+        if (pending === change) pending = undefined
     })
 }
 
 const textVal = computed<string>({
     get() {
-        const v = props.filterState.columns?.[props.column.id]
+        const v = filterValue.value
         // 仅对标量（string/number）归一化：数组/date-range 对象等非标量显示无意义，
         // 回退为空字符串避免输出 '[object Object]' 之类的占位
         return v === undefined || v === null || (typeof v !== 'string' && typeof v !== 'number') ? '' : String(v)
@@ -67,7 +83,7 @@ const selectOptions = computed(() => (props.column.filterOptions ?? []).map(opti
 })))
 
 const selectKey = computed(() => {
-    const value = props.filterState.columns?.[props.column.id]
+    const value = filterValue.value
     if (value === undefined || value === null || value === '' || (Array.isArray(value) && !value.length)) {
         return SELECT_ALL_KEY
     }
@@ -84,82 +100,37 @@ function handleSelectChange(key: string) {
 }
 
 function isMultiSelectChecked(value: string | number): boolean {
-    const vals = props.filterState.columns?.[props.column.id]
-    if (!Array.isArray(vals)) return false
-    return (vals as MultiSelectValue).includes(value)
+    const values = filterValue.value
+    return Array.isArray(values) && values.includes(value)
 }
 
-function readCurrentMultiSelect(): MultiSelectValue {
-    const val = props.filterState.columns?.[props.column.id]
-    return Array.isArray(val) ? [...(val as MultiSelectValue)] : []
-}
-
-function handleMultiSelectChange(value: string | number, checked: boolean | 'indeterminate') {
-    const base = pendingMultiSelect ?? readCurrentMultiSelect()
-    const vals = [...base]
-    if (checked === true || checked === 'indeterminate') {
-        if (!vals.includes(value)) {
-            vals.push(value)
-        }
-    } else {
-        const idx = vals.indexOf(value)
-        if (idx !== -1) {
-            vals.splice(idx, 1)
-        }
-    }
-    pendingMultiSelect = vals.length === 0 ? null : vals
-    // 只 emit 本列增量（空选清空时传 null，父级删除该列）；
-    // 用新数组快照而非 pendingMultiSelect 引用，避免父级共享同一数组引用
-    emit('update:filterState', {
-        columns: { [props.column.id]: vals.length === 0 ? null : [...vals] },
+function toggleMultiSelectOption(value: string | number) {
+    updateFilterValue((current) => {
+        const values: readonly (string | number)[] = Array.isArray(current) ? current : []
+        const next = values.includes(value)
+            ? values.filter((option) => !(option === value || Object.is(option, value)))
+            : [...values, value]
+        return next.length ? next : null
     })
 }
 
-function getDateRangeVal(bound: 'start' | 'end'): string {
-    const val = props.filterState.columns?.[props.column.id]
-    if (val && typeof val === 'object' && !Array.isArray(val)) {
-        const obj = val as { start: string | null; end: string | null }
-        return obj[bound] ?? ''
-    }
-    return ''
+type DateRange = Readonly<Extract<DataTableFilterValue, { start: unknown }>>
+
+function isDateRange(value: DeepReadonly<DataTableFilterValue>): value is DateRange {
+    return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
-// 同一 tick 内 start/end 连续触发时，props 尚未回流（滞后一次更新），
-// 以最近一次 emit 的本列范围为基准合并；props 回流后经 watch 重置，
-// 外部程序化设置（setFilterState / setColumnFilter）仍以 props 为准
-let pendingRange: { start: string | null; end: string | null } | null = null
-
-watch(
-    () => props.filterState.columns?.[props.column.id],
-    () => {
-        pendingRange = null
-        pendingMultiSelect = null
-    },
-)
-
-function readCurrentRange(): { start: string | null; end: string | null } {
-    const val = props.filterState.columns?.[props.column.id]
-    if (val && typeof val === 'object' && !Array.isArray(val)) {
-        return { ...(val as { start: string | null; end: string | null }) }
-    }
-    return { start: null, end: null }
-}
+const dateRange = computed(() => isDateRange(filterValue.value) ? filterValue.value : undefined)
 
 function handleDateRangeChange(bound: 'start' | 'end', val: string) {
-    const base = pendingRange ?? readCurrentRange()
-    const next = { ...base, [bound]: val || null }
-    pendingRange = next
-    // 只 emit 本列增量，父级按列函数式合并
-    emit('update:filterState', {
-        columns: { [props.column.id]: next },
+    updateFilterValue((current) => {
+        const range = isDateRange(current) ? current : undefined
+        return { start: range?.start ?? null, end: range?.end ?? null, [bound]: val || null }
     })
 }
 
 function resetColumnFilter() {
-    // 传 null 表示清除本列，父级按 delete 语义从状态中移除
-    emit('update:filterState', {
-        columns: { [props.column.id]: null },
-    })
+    updateFilterValue(null)
 }
 </script>
 
@@ -225,7 +196,7 @@ function resetColumnFilter() {
                         <Checkbox
                             :checked="isMultiSelectChecked(opt.value)"
                             size="sm"
-                            @update:checked="checked => handleMultiSelectChange(opt.value, checked)"
+                            @update:checked="toggleMultiSelectOption(opt.value)"
                         />
                         <span>{{ opt.label }}</span>
                     </label>
@@ -236,7 +207,7 @@ function resetColumnFilter() {
             <template v-else-if="column.filterType === 'date-range'">
                 <div class="flex flex-col gap-2">
                     <Input
-                        :model-value="getDateRangeVal('start')"
+                        :model-value="dateRange?.start ?? ''"
                         type="date"
                         size="sm"
                         :placeholder="t('dataTable.filterStartDate')"
@@ -244,7 +215,7 @@ function resetColumnFilter() {
                     />
                     <span class="text-xs text-center text-brutal-fg/50">{{ t('dataTable.filterTo') }}</span>
                     <Input
-                        :model-value="getDateRangeVal('end')"
+                        :model-value="dateRange?.end ?? ''"
                         type="date"
                         size="sm"
                         :placeholder="t('dataTable.filterEndDate')"

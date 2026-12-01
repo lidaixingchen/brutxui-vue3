@@ -1,5 +1,5 @@
 <script setup lang="ts" generic="T extends object = Record<string, unknown>">
-import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, readonly, ref, shallowRef, watch, watchEffect, markRaw, useSlots } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, readonly, ref, shallowRef, watch, watchEffect, markRaw, useSlots, type DeepReadonly } from 'vue'
 import { cn } from '@/lib/utils'
 import { DEFAULT_PAGE_SIZE, DEFAULT_PAGE_SIZE_OPTIONS, DATA_TABLE_COLUMN_WIDTH_FALLBACK_PX, DATA_TABLE_EXPAND_COLUMN_WIDTH_PX, DATA_TABLE_SELECT_COLUMN_WIDTH_PX, DATA_TABLE_ROW_HEIGHT_FALLBACK_PX, DATA_TABLE_FIXED_COLUMN_Z_INDEX } from '@/lib/defaults'
 import { getResizeObserverCtor } from '@/lib/env'
@@ -310,6 +310,12 @@ const {
     paginated: () => props.paginated,
     pageSize: () => props.pageSize,
 })
+
+// 表头的事件处理器在视图刷新前也能读取管道中当前生效的筛选状态。
+const columnFilterState: DeepReadonly<DataTableFilterState> = {
+    get global() { return filter.filterState.value.global },
+    get columns() { return filter.filterState.value.columns },
+}
 
 function getSortDirection(columnId: string) {
     const activeSort = sort.activeSort.value
@@ -641,7 +647,7 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                                     <!-- Column Filter UI -->
                                     <DataTableColumnFilter
                                         v-if="props.filterable && column.filterType"
-                                        :filter-state="filter.filterState.value"
+                                        :filter-state="columnFilterState"
                                         :column="column"
                                         :header-label="getHeaderLabel(column)"
                                         @update:filter-state="applyColumnFilterPatch"
@@ -829,7 +835,7 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                                             <span>{{ getHeaderLabel(column) }}</span>
                                             <DataTableColumnFilter
                                                 v-if="props.filterable && column.filterType"
-                                                :filter-state="filter.filterState.value"
+                                                :filter-state="columnFilterState"
                                                 :column="column"
                                                 :header-label="getHeaderLabel(column)"
                                                 @update:filter-state="applyColumnFilterPatch"
@@ -896,7 +902,7 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                                 <!-- Column Filter UI (Native Table) -->
                                 <DataTableColumnFilter
                                     v-if="props.filterable && column.filterType"
-                                    :filter-state="filter.filterState.value"
+                                    :filter-state="columnFilterState"
                                     :column="column"
                                     :header-label="getHeaderLabel(column)"
                                     @update:filter-state="applyColumnFilterPatch"

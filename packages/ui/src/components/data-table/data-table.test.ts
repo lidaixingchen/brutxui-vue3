@@ -1325,8 +1325,6 @@ describe('DataTable filter UI binding links', () => {
     })
 
     it('native table: date-range same-tick start/end triggers keep both bounds', async () => {
-        // start/end 在同一 tick 内同步连续触发（程序化/自动化驱动）时，
-        // 父级按列函数式合并 + 子组件 pending 缓冲保证两个边界都不丢失。
         // 数据设计：A 早于范围、B 在范围内、C 晚于范围——任一边界丢失都会导致行数偏差
         const dateData = [
             { id: 1, name: 'A', email: 'a@example.com', age: 20, date: '2026-01-01' },
