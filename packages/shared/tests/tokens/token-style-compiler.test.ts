@@ -99,19 +99,23 @@ describe('TokenStyleCompiler', () => {
         expect(result).toContain('&::before');
     });
 
-    it('compileCliUtilityRules 展开工具类为扁平直挂规则', () => {
+    it('compileCliUtilityRules 将静态阴影放在 Tailwind 工具类之前的基础层', () => {
         const result = compiler.compileCliUtilityRules();
-        expect(result).toContain('.shadow-brutal {');
-        expect(result).toContain(String.raw`.hover\:shadow-brutal:hover {`);
-        expect(result).toContain(String.raw`.focus\:shadow-brutal-lg:focus {`);
-        expect(result).toContain(String.raw`.data-\[state\=active\]\:shadow-brutal-sm[data-state="active"] {`);
+        const [shadowLayer, patternRules] = result.split(/\n}\n\n(?=\/\* =====)/);
+
+        expect(shadowLayer).toContain('\n@layer base {\n');
+        expect(shadowLayer).toContain('.shadow-brutal {');
+        expect(shadowLayer).toContain(String.raw`.hover\:shadow-brutal:hover {`);
+        expect(shadowLayer).toContain(String.raw`.focus\:shadow-brutal-lg:focus {`);
+        expect(shadowLayer).toContain(String.raw`.data-\[state\=active\]\:shadow-brutal-sm[data-state="active"] {`);
         for (const def of SHADOW_DEFINITIONS) {
-            expect(result).toContain(`box-shadow: ${def.build(BASE_THEME.light)};`);
+            expect(shadowLayer).toContain(`box-shadow: ${def.build(BASE_THEME.light)};`);
         }
-        expect(result).not.toContain('box-shadow: var(--shadow-brutal');
-        expect(result).toContain('.bg-pattern-dots {');
-        expect(result).toContain('.scrollbar-brutal::-webkit-scrollbar {');
-        expect(result).toContain('.hud-crosshairs::before {');
+        expect(shadowLayer).not.toContain('box-shadow: var(--shadow-brutal');
+        expect(patternRules).not.toContain('box-shadow:');
+        expect(patternRules).toContain('.bg-pattern-dots {');
+        expect(patternRules).toContain('.scrollbar-brutal::-webkit-scrollbar {');
+        expect(patternRules).toContain('.hud-crosshairs::before {');
     });
 
     it('compileColorNamesBlock 与 compileZIndexNamesBlock 导出合法数组', () => {

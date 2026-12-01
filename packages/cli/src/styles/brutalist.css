@@ -445,72 +445,74 @@
 
 /* @brutx:utility-rules:start */
 /* ===== brutal 阴影档位直挂（由 prebuild:tokens 从 SHADOW_DEFINITIONS 生成）===== */
-.shadow-brutal {
-    box-shadow: var(--brutal-shadow-offset-x, 4px) var(--brutal-shadow-offset-y, 4px) 0px 0px var(--brutal-shadow-color, #000000);
-}
+@layer base {
+    .shadow-brutal {
+        box-shadow: var(--brutal-shadow-offset-x, 4px) var(--brutal-shadow-offset-y, 4px) 0px 0px var(--brutal-shadow-color, #000000);
+    }
 
-.hover\:shadow-brutal:hover {
-    box-shadow: var(--brutal-shadow-offset-x, 4px) var(--brutal-shadow-offset-y, 4px) 0px 0px var(--brutal-shadow-color, #000000);
-}
+    .hover\:shadow-brutal:hover {
+        box-shadow: var(--brutal-shadow-offset-x, 4px) var(--brutal-shadow-offset-y, 4px) 0px 0px var(--brutal-shadow-color, #000000);
+    }
 
-.focus\:shadow-brutal:focus {
-    box-shadow: var(--brutal-shadow-offset-x, 4px) var(--brutal-shadow-offset-y, 4px) 0px 0px var(--brutal-shadow-color, #000000);
-}
+    .focus\:shadow-brutal:focus {
+        box-shadow: var(--brutal-shadow-offset-x, 4px) var(--brutal-shadow-offset-y, 4px) 0px 0px var(--brutal-shadow-color, #000000);
+    }
 
-.shadow-brutal-sm {
-    box-shadow: calc(var(--brutal-shadow-offset-x, 4px) / 2) calc(var(--brutal-shadow-offset-y, 4px) / 2) 0px 0px var(--brutal-shadow-color, #000000);
-}
+    .shadow-brutal-sm {
+        box-shadow: calc(var(--brutal-shadow-offset-x, 4px) / 2) calc(var(--brutal-shadow-offset-y, 4px) / 2) 0px 0px var(--brutal-shadow-color, #000000);
+    }
 
-.hover\:shadow-brutal-sm:hover {
-    box-shadow: calc(var(--brutal-shadow-offset-x, 4px) / 2) calc(var(--brutal-shadow-offset-y, 4px) / 2) 0px 0px var(--brutal-shadow-color, #000000);
-}
+    .hover\:shadow-brutal-sm:hover {
+        box-shadow: calc(var(--brutal-shadow-offset-x, 4px) / 2) calc(var(--brutal-shadow-offset-y, 4px) / 2) 0px 0px var(--brutal-shadow-color, #000000);
+    }
 
-.data-\[state\=active\]\:shadow-brutal-sm[data-state="active"] {
-    box-shadow: calc(var(--brutal-shadow-offset-x, 4px) / 2) calc(var(--brutal-shadow-offset-y, 4px) / 2) 0px 0px var(--brutal-shadow-color, #000000);
-}
+    .data-\[state\=active\]\:shadow-brutal-sm[data-state="active"] {
+        box-shadow: calc(var(--brutal-shadow-offset-x, 4px) / 2) calc(var(--brutal-shadow-offset-y, 4px) / 2) 0px 0px var(--brutal-shadow-color, #000000);
+    }
 
-.shadow-brutal-lg {
-    box-shadow: calc(var(--brutal-shadow-offset-x, 4px) * 1.5) calc(var(--brutal-shadow-offset-y, 4px) * 1.5) 0px 0px var(--brutal-shadow-color, #000000);
-}
+    .shadow-brutal-lg {
+        box-shadow: calc(var(--brutal-shadow-offset-x, 4px) * 1.5) calc(var(--brutal-shadow-offset-y, 4px) * 1.5) 0px 0px var(--brutal-shadow-color, #000000);
+    }
 
-.hover\:shadow-brutal-lg:hover {
-    box-shadow: calc(var(--brutal-shadow-offset-x, 4px) * 1.5) calc(var(--brutal-shadow-offset-y, 4px) * 1.5) 0px 0px var(--brutal-shadow-color, #000000);
-}
+    .hover\:shadow-brutal-lg:hover {
+        box-shadow: calc(var(--brutal-shadow-offset-x, 4px) * 1.5) calc(var(--brutal-shadow-offset-y, 4px) * 1.5) 0px 0px var(--brutal-shadow-color, #000000);
+    }
 
-.focus\:shadow-brutal-lg:focus {
-    box-shadow: calc(var(--brutal-shadow-offset-x, 4px) * 1.5) calc(var(--brutal-shadow-offset-y, 4px) * 1.5) 0px 0px var(--brutal-shadow-color, #000000);
-}
+    .focus\:shadow-brutal-lg:focus {
+        box-shadow: calc(var(--brutal-shadow-offset-x, 4px) * 1.5) calc(var(--brutal-shadow-offset-y, 4px) * 1.5) 0px 0px var(--brutal-shadow-color, #000000);
+    }
 
-.shadow-brutal-xl {
-    box-shadow: calc(var(--brutal-shadow-offset-x, 4px) * 2) calc(var(--brutal-shadow-offset-y, 4px) * 2) 0px 0px var(--brutal-shadow-color, #000000);
-}
+    .shadow-brutal-xl {
+        box-shadow: calc(var(--brutal-shadow-offset-x, 4px) * 2) calc(var(--brutal-shadow-offset-y, 4px) * 2) 0px 0px var(--brutal-shadow-color, #000000);
+    }
 
-.shadow-brutal-primary {
-    box-shadow: var(--brutal-shadow-offset-x, 4px) var(--brutal-shadow-offset-y, 4px) 0px 0px var(--brutal-primary, #FF6B6B);
-}
+    .shadow-brutal-primary {
+        box-shadow: var(--brutal-shadow-offset-x, 4px) var(--brutal-shadow-offset-y, 4px) 0px 0px var(--brutal-primary, #FF6B6B);
+    }
 
-.focus\:shadow-brutal-primary:focus {
-    box-shadow: var(--brutal-shadow-offset-x, 4px) var(--brutal-shadow-offset-y, 4px) 0px 0px var(--brutal-primary, #FF6B6B);
-}
+    .focus\:shadow-brutal-primary:focus {
+        box-shadow: var(--brutal-shadow-offset-x, 4px) var(--brutal-shadow-offset-y, 4px) 0px 0px var(--brutal-primary, #FF6B6B);
+    }
 
-.shadow-brutal-secondary {
-    box-shadow: var(--brutal-shadow-offset-x, 4px) var(--brutal-shadow-offset-y, 4px) 0px 0px var(--brutal-secondary, #4ECDC4);
-}
+    .shadow-brutal-secondary {
+        box-shadow: var(--brutal-shadow-offset-x, 4px) var(--brutal-shadow-offset-y, 4px) 0px 0px var(--brutal-secondary, #4ECDC4);
+    }
 
-.focus\:shadow-brutal-secondary:focus {
-    box-shadow: var(--brutal-shadow-offset-x, 4px) var(--brutal-shadow-offset-y, 4px) 0px 0px var(--brutal-secondary, #4ECDC4);
-}
+    .focus\:shadow-brutal-secondary:focus {
+        box-shadow: var(--brutal-shadow-offset-x, 4px) var(--brutal-shadow-offset-y, 4px) 0px 0px var(--brutal-secondary, #4ECDC4);
+    }
 
-.shadow-brutal-destructive {
-    box-shadow: var(--brutal-shadow-offset-x, 4px) var(--brutal-shadow-offset-y, 4px) 0px 0px color-mix(in srgb, var(--brutal-destructive, #EF476F) 30%, transparent);
-}
+    .shadow-brutal-destructive {
+        box-shadow: var(--brutal-shadow-offset-x, 4px) var(--brutal-shadow-offset-y, 4px) 0px 0px color-mix(in srgb, var(--brutal-destructive, #EF476F) 30%, transparent);
+    }
 
-.shadow-brutal-stacked {
-    box-shadow: calc(var(--brutal-shadow-offset-x, 4px) * 0.25) calc(var(--brutal-shadow-offset-y, 4px) * 0.25) 0px 0px var(--brutal-border-color, #000000), var(--brutal-shadow-offset-x, 4px) var(--brutal-shadow-offset-y, 4px) 0px 0px var(--brutal-primary, #FF6B6B), calc(var(--brutal-shadow-offset-x, 4px) * 1.5) calc(var(--brutal-shadow-offset-y, 4px) * 1.5) 0px 0px var(--brutal-border-color, #000000);
-}
+    .shadow-brutal-stacked {
+        box-shadow: calc(var(--brutal-shadow-offset-x, 4px) * 0.25) calc(var(--brutal-shadow-offset-y, 4px) * 0.25) 0px 0px var(--brutal-border-color, #000000), var(--brutal-shadow-offset-x, 4px) var(--brutal-shadow-offset-y, 4px) 0px 0px var(--brutal-primary, #FF6B6B), calc(var(--brutal-shadow-offset-x, 4px) * 1.5) calc(var(--brutal-shadow-offset-y, 4px) * 1.5) 0px 0px var(--brutal-border-color, #000000);
+    }
 
-.shadow-brutal-inset {
-    box-shadow: inset calc(var(--brutal-shadow-offset-x, 4px) * 0.5) calc(var(--brutal-shadow-offset-y, 4px) * 0.5) 0px 0px var(--brutal-border-color, #000000);
+    .shadow-brutal-inset {
+        box-shadow: inset calc(var(--brutal-shadow-offset-x, 4px) * 0.5) calc(var(--brutal-shadow-offset-y, 4px) * 0.5) 0px 0px var(--brutal-border-color, #000000);
+    }
 }
 
 /* ===== 纹理工具类直挂（由 prebuild:tokens 从 PATTERN_UTILITIES 生成）===== */

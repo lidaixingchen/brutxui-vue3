@@ -276,16 +276,16 @@ export class TokenStyleCompiler {
     }
 
     public compileCliUtilityRules(): string {
-        const shadowRules: string[] = [
-            '/* ===== brutal 阴影档位直挂（由 prebuild:tokens 从 SHADOW_DEFINITIONS 生成）===== */',
-        ];
+        const shadowRules: string[] = [];
         for (const def of SHADOW_DEFINITIONS) {
             const className: string = `.${def.themeVar.replace(CSS_VAR_PREFIX_PATTERN, '')}`;
+            const shadow: string = def.build(BASE_THEME.light);
             for (const selector of [className, ...(CLI_SHADOW_STATE_SELECTORS[def.themeVar] ?? [])]) {
-                shadowRules.push(`${selector} {`);
-                shadowRules.push(`    box-shadow: ${def.build(BASE_THEME.light)};`);
-                shadowRules.push('}');
-                shadowRules.push('');
+                shadowRules.push([
+                    `    ${selector} {`,
+                    `        box-shadow: ${shadow};`,
+                    '    }',
+                ].join('\n'));
             }
         }
 
@@ -309,7 +309,14 @@ export class TokenStyleCompiler {
             patternRules.push('');
         }
 
-        return [...shadowRules, ...patternRules].join('\n').trimEnd();
+        return [
+            '/* ===== brutal 阴影档位直挂（由 prebuild:tokens 从 SHADOW_DEFINITIONS 生成）===== */',
+            '@layer base {',
+            shadowRules.join('\n\n'),
+            '}',
+            '',
+            ...patternRules,
+        ].join('\n').trimEnd();
     }
 
     public compileColorNamesBlock(): string {
