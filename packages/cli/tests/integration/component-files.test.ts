@@ -212,9 +212,6 @@ it('installs Registry JavaScript specifiers for shared utils and ordinary lib fi
             expect(await fs.pathExists(path.join(cwd, 'src', `${utilsTarget}.ts`))).toBe(true);
             expect(await fs.pathExists(path.join(cwd, 'src', libTarget, 'utils-demo.ts'))).toBe(true);
 
-            const typecheck = await execFileAsync(process.execPath, [vueTscPath, '--noEmit'], { cwd })
-                .then(() => '', error => error.stdout || error.stderr || String(error));
-            expect(typecheck, cwd).toBe('');
             const vueSource = await fs.readFile(path.join(cwd, 'src/kit/ui/demo/Demo.vue'), 'utf8');
             expect(vueSource).toContain(`from '${exactUtils ? utilsAlias : `@/${utilsTarget}.js`}'`);
             expect(vueSource).toContain(`from '${exactUtils ? '../../..' : '@'}/${libTarget}/utils-demo.js'`);
@@ -228,6 +225,10 @@ it('installs Registry JavaScript specifiers for shared utils and ordinary lib fi
                 expect(libSource).toContain("from './demo-constants.js'");
             }
         }
+        const projects = consumers.map(({ cwd }) => path.relative(root, path.join(cwd, 'tsconfig.json')));
+        const typecheck = await execFileAsync(process.execPath, [vueTscPath, '--build', ...projects, '--noEmit'], { cwd: root })
+            .then(() => '', error => error.stdout || error.stderr || String(error));
+        expect(typecheck).toBe('');
     } finally {
         await fs.remove(root);
     }
