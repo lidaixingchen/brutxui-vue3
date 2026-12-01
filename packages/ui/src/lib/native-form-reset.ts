@@ -58,7 +58,7 @@ export function useNativeFormReset<T>(controlledValue: () => T | undefined, init
         return controlled === undefined ? localValue.value : controlled
     })
     const resetting = shallowRef(false)
-    const { schedule } = useAfterNativeFormReset(finishReset)
+    const { schedule, flush: flushFormReset } = useAfterNativeFormReset(finishReset)
     let anchor: HTMLElement | undefined
     let listenerRoot: Node | undefined
 
@@ -101,7 +101,7 @@ export function useNativeFormReset<T>(controlledValue: () => T | undefined, init
         if (controlledValue() === undefined) localValue.value = next
     }
 
-    return { value, resetValue, updateValue, bindFormReset, resetting: computed(() => resetting.value) }
+    return { value, resetValue, updateValue, bindFormReset, flushFormReset, resetting: computed(() => resetting.value) }
 }
 
 type FieldValue = {

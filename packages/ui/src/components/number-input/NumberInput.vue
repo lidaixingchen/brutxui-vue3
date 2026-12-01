@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, toRef, useId, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, toRef, useId, useTemplateRef, watch } from 'vue'
 import {
     NumberFieldRoot,
     type NumberFieldRootProps,
@@ -53,13 +53,15 @@ const emit = defineEmits<{
 }>()
 
 const initialNumber = props.defaultValue ?? null
-const { value: currentValue, resetValue, updateValue, bindFormReset, resetting } = useNativeFormReset(
+const { value: currentValue, resetValue, updateValue, bindFormReset, flushFormReset, resetting } = useNativeFormReset(
     () => props.modelValue,
     initialNumber,
     restoreCommittedText,
 )
 const restoreText = ref(false)
 const draftText = ref<string>()
+const draftResetValue = ref<number | null>()
+const submittedField = useTemplateRef('submittedField')
 let parsedDraft: number | undefined
 const locale = useRekaLocale(toRef(props, 'locale'))
 const numberFormatter = computed(() => new Intl.NumberFormat(locale.value, props.formatOptions))
@@ -85,9 +87,23 @@ const submittedResetField = computed(() => ({
 function restoreCommittedText() {
     restoreText.value = true
     draftText.value = undefined
+    draftResetValue.value = undefined
+}
+
+function isFormResetting() {
+    flushFormReset()
+    return resetting.value
+}
+
+function readResetValue() {
+    // Form 可同步修改默认属性，隐藏字段保留重置目标的完整数值。
+    const input = submittedField.value?.$el as HTMLInputElement | undefined
+    if (!input) return resetValue.value
+    return input.defaultValue === '' ? null : Number(input.defaultValue)
 }
 
 function onInput(event: Event) {
+    draftResetValue.value = isFormResetting() ? readResetValue() : undefined
     restoreText.value = false
     draftText.value = (event.target as HTMLInputElement).value
 }
@@ -100,12 +116,21 @@ function readDraft(apply: () => void) {
 }
 
 function onUserUpdate(value: number | null) {
-    if (Number.isNaN(value) || value === currentValue.value) return
+    const committedValue = draftResetValue.value === undefined ? currentValue.value : draftResetValue.value
+    if (Number.isNaN(value) || value === committedValue) return
     updateValue(value)
     emit('update:modelValue', value)
 }
 
-watch(currentValue, restoreCommittedText)
+watch(currentValue, (value) => {
+    if (resetting.value && value === draftResetValue.value) return
+    restoreCommittedText()
+})
+
+watch(numberFormatter, (formatter, previous) => {
+    if (draftResetValue.value !== undefined
+        && JSON.stringify(formatter.resolvedOptions()) !== JSON.stringify(previous.resolvedOptions())) restoreCommittedText()
+})
 watch(() => props.modelValue, (current, previous) => {
     if (current === undefined && previous !== undefined) updateValue(initialNumber)
 }, { flush: 'sync' })
@@ -203,6 +228,7 @@ const iconClasses = computed(() =>
                 :locale="locale"
                 :format-options="formatOptions"
                 :read-draft="readDraft"
+                :is-form-resetting="isFormResetting"
                 @commit="onUserUpdate"
                 @restore="restoreCommittedText"
                 @step-click="haptics.click()"
@@ -218,7 +244,7 @@ const iconClasses = computed(() =>
 
                     <NumberFieldInput
                         v-native-form-value="{ current: textValue, initial: resetText, preserveCurrent: true, resetField: textResetField }"
-                        v-bind="restoreText ? { ...$attrs, value: textValue } : $attrs"
+                        v-bind="restoreText || draftResetValue !== undefined ? { ...$attrs, value: draftText ?? textValue } : $attrs"
                         :placeholder="resolvedPlaceholder"
                         :aria-label="ariaLabelledby ? undefined : ariaLabel"
                         :aria-labelledby="ariaLabelledby"
@@ -243,7 +269,7 @@ const iconClasses = computed(() =>
                 <template v-else>
                     <NumberFieldInput
                         v-native-form-value="{ current: textValue, initial: resetText, preserveCurrent: true, resetField: textResetField }"
-                        v-bind="restoreText ? { ...$attrs, value: textValue } : $attrs"
+                        v-bind="restoreText || draftResetValue !== undefined ? { ...$attrs, value: draftText ?? textValue } : $attrs"
                         :placeholder="resolvedPlaceholder"
                         :aria-label="ariaLabelledby ? undefined : ariaLabel"
                         :aria-labelledby="ariaLabelledby"
@@ -276,6 +302,7 @@ const iconClasses = computed(() =>
             </NumberInputControls>
             <VisuallyHidden
                 v-if="name"
+                ref="submittedField"
                 v-native-form-value="{
                     current: String(currentValue ?? ''),
                     initial: String(resetValue ?? ''),

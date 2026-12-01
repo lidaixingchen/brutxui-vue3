@@ -2,6 +2,8 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { commands, page, userEvent } from 'vitest/browser'
 import { h, nextTick, ref } from 'vue'
 import { mount } from '@/test/browser-mount'
+import Form from '@/components/form/Form.vue'
+import FormField from '@/components/form/FormField.vue'
 import NumberInput from './NumberInput.vue'
 
 const name = 'quantity'
@@ -82,6 +84,178 @@ it('离开输入框时提交清空，后续输入仍按当前语言解析', asyn
     expect(update).toHaveBeenLastCalledWith(1234.5)
     await expect.element(field).toHaveValue('1.234,5')
     expect(formValue()).toBe('1234.5')
+})
+
+it.each([
+    { mode: '非受控', layout: 'split', value: 0.24, display: '0.2' },
+    { mode: '受控', layout: 'stacked', value: 0.86, display: '0.9' },
+    { mode: '无默认值', layout: 'split', value: null, display: '' },
+] as const)('重置后立即失焦并提交原有精度（$mode）', async ({ mode, layout, value, display }) => {
+    const update = vi.fn()
+    const { field, form, input, formValue, submitted } = mountField({
+        defaultValue: value === null ? undefined : 0.24,
+        modelValue: mode === '受控' ? value : undefined,
+        layout,
+        locale: 'en-US',
+        required: value !== null,
+        stepSnapping: false,
+        formatOptions: { maximumFractionDigits: 1 },
+        'onUpdate:modelValue': update,
+    })
+    if (mode !== '受控') {
+        await field.fill('0.8')
+        input.blur()
+        await expect.element(field).toHaveAttribute('aria-valuenow', '0.8')
+    }
+    update.mockClear()
+    await field.fill('0.7')
+
+    form.reset()
+    input.blur()
+    form.requestSubmit()
+
+    const submittedValue = String(value ?? '')
+    expect(input.value).toBe(display)
+    expect(submitted).toHaveBeenCalledExactlyOnceWith(submittedValue)
+    await expect.element(field).toHaveValue(display)
+    expect(input.getAttribute('aria-valuenow')).toBe(value === null ? null : submittedValue)
+    expect(formValue()).toBe(submittedValue)
+    expect(update).not.toHaveBeenCalled()
+})
+
+it.each([
+    { mode: '取消重置', edit: undefined, wait: false, expected: 0.7 },
+    { mode: '重置后继续编辑', edit: '0.6', wait: true, expected: 0.6 },
+    { mode: '重置后立即重新输入原值', edit: '0.8', wait: false, expected: 0.8 },
+])('$mode 后失焦提交当前草稿', async ({ mode, edit, wait, expected }) => {
+    const update = vi.fn()
+    const { field, form, input, formValue } = mountField({
+        defaultValue: 0.24,
+        locale: 'en-US',
+        stepSnapping: false,
+        formatOptions: { maximumFractionDigits: 1 },
+        'onUpdate:modelValue': update,
+    })
+    await field.fill('0.8')
+    input.blur()
+    await expect.element(field).toHaveAttribute('aria-valuenow', '0.8')
+    update.mockClear()
+    await field.fill('0.7')
+
+    if (mode === '取消重置') form.addEventListener('reset', event => event.preventDefault(), { once: true })
+    form.reset()
+    if (edit !== undefined) {
+        input.select()
+        expect(document.execCommand('insertText', false, edit)).toBe(true)
+        if (wait) await nextTick()
+        expect(input.value).toBe(edit)
+    }
+    input.blur()
+
+    expect(update).toHaveBeenCalledExactlyOnceWith(expected)
+    await expect.element(field).toHaveAttribute('aria-valuenow', String(expected))
+    await expect.poll(formValue).toBe(String(expected))
+})
+
+it.each([
+    { edit: '0.6', wait: true },
+    { edit: '0.8', wait: false },
+])('FormField 恢复初值时保留重置后输入的 $edit', async ({ edit, wait }) => {
+    const update = vi.fn()
+    type FieldSlot = { componentField: Record<string, unknown> & { 'onUpdate:modelValue': (value: number | null) => void } }
+    wrapper = mount({
+        render: () => h(Form, { initialValues: { [name]: 0.24 } }, () => [
+            h(FormField, { name }, {
+                default: ({ componentField }: FieldSlot) => h(NumberInput, {
+                    ...componentField,
+                    locale: 'en-US',
+                    stepSnapping: false,
+                    formatOptions: { maximumFractionDigits: 1 },
+                    'onUpdate:modelValue'(value: number | null) {
+                        update(value)
+                        componentField['onUpdate:modelValue'](value)
+                    },
+                }),
+            }),
+        ]),
+    })
+    const form = wrapper.element as HTMLFormElement
+    const field = page.getByRole('spinbutton')
+    const input = field.element() as HTMLInputElement
+    await field.fill('0.8')
+    input.blur()
+    await expect.element(field).toHaveAttribute('aria-valuenow', '0.8')
+    update.mockClear()
+    await field.fill('0.7')
+
+    form.reset()
+    expect(new FormData(form).get(name)).toBe('0.24')
+    input.select()
+    expect(document.execCommand('insertText', false, edit)).toBe(true)
+    if (wait) await nextTick()
+    expect(input.value).toBe(edit)
+    input.blur()
+
+    expect(update).toHaveBeenCalledExactlyOnceWith(Number(edit))
+    await expect.element(field).toHaveAttribute('aria-valuenow', edit)
+    await expect.poll(() => new FormData(form).get(name)).toBe(edit)
+})
+
+it.each([
+    { setting: '语言', afterReset: false, display: '1.234,2' },
+    { setting: '语言', afterReset: true, display: '1.234,2' },
+    { setting: '格式选项', afterReset: true, display: '1,234.24' },
+] as const)('切换$setting后按当前格式显示已提交值（重置后编辑 $afterReset）', async ({ setting, afterReset, display }) => {
+    const locale = ref('en-US')
+    const precision = ref(1)
+    const update = vi.fn()
+    const value = 1234.24
+    const { field, form, input, formValue } = mountField({
+        defaultValue: value,
+        get locale() { return locale.value },
+        get formatOptions() { return { maximumFractionDigits: precision.value } },
+        stepSnapping: false,
+        'onUpdate:modelValue': update,
+    })
+    if (afterReset) {
+        input.focus()
+        form.reset()
+        input.select()
+        expect(document.execCommand('insertText', false, '0.6')).toBe(true)
+    } else {
+        await field.fill('0.6')
+    }
+    if (setting === '语言') locale.value = 'de-DE'
+    else precision.value = 2
+    await nextTick()
+    input.blur()
+
+    expect(update).not.toHaveBeenCalled()
+    await expect.element(field).toHaveValue(display)
+    expect(formValue()).toBe(String(value))
+})
+
+it('重置后父级下发的新值优先于草稿，即使格式化文本相同', async () => {
+    const model = ref(0.24)
+    const update = vi.fn()
+    const { field, form, input, formValue } = mountField({
+        get modelValue() { return model.value },
+        locale: 'en-US',
+        formatOptions: { maximumFractionDigits: 1 },
+        stepSnapping: false,
+        'onUpdate:modelValue': update,
+    })
+    input.focus()
+    form.reset()
+    input.select()
+    expect(document.execCommand('insertText', false, '0.6')).toBe(true)
+    model.value = 0.21
+    await nextTick()
+    input.blur()
+
+    expect(update).not.toHaveBeenCalled()
+    await expect.element(field).toHaveValue('0.2')
+    expect(formValue()).toBe('0.21')
 })
 
 it.each(['readonly', 'disabled'] as const)('%s 禁止按键和步进按钮改值', async (lock) => {

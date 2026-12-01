@@ -11,6 +11,7 @@ const props = withDefaults(defineProps<{
     locale: string
     formatOptions?: Intl.NumberFormatOptions
     readDraft: (apply: () => void) => number | undefined
+    isFormResetting: () => boolean
 }>(), {
     step: 1,
     stepSnapping: true,
@@ -91,7 +92,10 @@ function stepOnClick(event: MouseEvent, direction: 1 | -1) {
 }
 
 context.applyInputValue = (text) => {
-    if (locked.value || text === context.textValue.value) return
+    if (locked.value) return
+    // 原生重置先恢复 DOM 默认文本，Reka 的数值由 Vue 随后同步。
+    const committedText = props.isFormResetting() ? context.inputEl.value?.defaultValue : context.textValue.value
+    if (text === committedText) return
     const value = text === '' ? null : parseDraft(text)
     if (value !== undefined) emit('commit', value)
     restoreText()
