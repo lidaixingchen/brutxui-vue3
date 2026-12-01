@@ -116,6 +116,8 @@ async function loadMore() {
 
 For more flexible usage, use the `useInfiniteScroll` composable:
 
+The target ref can change over time. The composable observes the current element and pauses observation while the target is `null`. Changing the target cancels pending loads queued by the previous element. Loads that have already started continue. If a load started for a previous target fails, the composable checks whether the current target intersects the viewport again.
+
 ```vue
 <script setup>
 import { ref } from 'vue'
@@ -159,8 +161,8 @@ const { isLoading, resetLoading } = useInfiniteScroll(containerRef, {
 
 | Property | Type | Description |
 | --- | --- | --- |
-| `isLoading` | `Ref<boolean>` | Whether currently loading |
-| `resetLoading` | `() => void` | Reset loading state |
+| `isLoading` | `Readonly<Ref<boolean>>` | Whether currently loading |
+| `resetLoading` | `() => void` | Reset loading state and check the current target again |
 
 ## Accessibility
 

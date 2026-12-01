@@ -118,6 +118,8 @@ async function loadMore() {
 
 更灵活的用法，使用 `useInfiniteScroll` 组合式函数：
 
+传入的目标 Ref 可以动态更新。组合式函数跟随当前元素，目标变为 `null` 时暂停观察。切换目标会取消由旧目标排队的加载，已开始的加载继续执行。如果旧目标的加载失败，组合式函数会重新检查当前目标的相交状态。
+
 ```vue
 <script setup>
 import { ref } from 'vue'
@@ -161,8 +163,8 @@ const { isLoading, resetLoading } = useInfiniteScroll(containerRef, {
 
 | 属性 | 类型 | 说明 |
 | --- | --- | --- |
-| `isLoading` | `Ref<boolean>` | 是否正在加载 |
-| `resetLoading` | `() => void` | 重置加载状态 |
+| `isLoading` | `Readonly<Ref<boolean>>` | 是否正在加载 |
+| `resetLoading` | `() => void` | 重置加载状态并重新检查当前目标 |
 
 ## 可访问性
 
