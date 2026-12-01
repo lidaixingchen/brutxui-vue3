@@ -40,6 +40,8 @@ GitHub Release、npm 包与渠道更新分别提交。重跑时协调器读取�
 2. **版本提升**：合并 PR 后运行 `pnpm release:prepare`（底层调用 `changeset version`），读取 `.changeset/*.md`，自动 bump 受影响包版本号并生成各包 CHANGELOG；由项目提交信息生成器自动提交 `chore(release): 更新工作区版本`，正文列出本次变更包与目标版本
 3. **门禁与发布**：本地运行 `pnpm release:check` 验证全部契约，打 tag 推送后由 CI 状态机协调器完成发布
 
+当 PR 修改 UI 或 CLI 的 `src/` 或 `package.json` 时，CI 比较合并基点与 PR 分支提交以识别新增声明，再以目标提交为基线，用 Changesets 在 GitHub 的合并结果上计算版本计划。至少一份新增声明须为可参与版本提升的工作区包指定 `major`、`minor` 或 `patch`。符合豁免条件时，可在 PR 标题使用 `[no-changeset]`。
+
 `release:prepare` 的 CHANGELOG 提交只包含根 `CHANGELOG.md`、本次新生成的版本归档文件、随归档更新的索引页，以及文档站版本历史页。归档目录中的其他本地文件保持未提交。
 
 ### Changeset Commit 与 CI 发布触发契约

@@ -8,7 +8,7 @@
 
 - [ ] **Changeset 已声明**（必需）
   - 若本 PR 涉及 `brutx-ui-vue`、`brutx-vue` 或任何可发布包的语义化变更，请在提交前运行 `pnpm changeset` 生成 `.changeset/*.md` 并随 PR 一起提交
-  - 纯文档/测试/CI 改动可跳过此项，但请在标题或描述中标注 `[no-changeset]`
+  - 纯文档、测试或 CI 改动需要豁免声明时，请在 PR 标题中标注 `[no-changeset]`
 - [ ] **Conventional Commits**：commit 信息符合 `<type>(<scope>): <subject>` 规范（见 [提交信息规范](docs/guides/COMMIT_CONVENTION.md)）
 - [ ] **场景匹配自检通过**（按触碰领域运行针对性检查，严禁无脑全局扫描）：
   - 业务逻辑/组件/函数：`pnpm --filter <pkg> test <路径>` 且无 Lint 违规
