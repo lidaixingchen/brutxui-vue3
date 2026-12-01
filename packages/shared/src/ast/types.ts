@@ -25,6 +25,7 @@ export interface SourceDiagnostic {
 
 export type ModuleReferenceKind =
     | 'import-declaration'
+    | 'import-type'
     | 'export-declaration'
     | 'dynamic-import'
     | 'import-equals'

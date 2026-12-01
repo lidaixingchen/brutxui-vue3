@@ -81,7 +81,15 @@ export function analyzeModuleReferences(session: ParseSession): ModuleAnalysisRe
 
                 recordLiteralReference('export-declaration', node.moduleSpecifier, isTypeOnly, false, hasVerbatimSideEffect);
             }
-            // 3. Dynamic import: import('...')
+            // 3. TypeScript import type: import('...').Type / typeof import('...')
+            else if (
+                ts.isImportTypeNode(node) &&
+                ts.isLiteralTypeNode(node.argument) &&
+                ts.isStringLiteral(node.argument.literal)
+            ) {
+                recordLiteralReference('import-type', node.argument.literal, true, false, false);
+            }
+            // 4. Dynamic import: import('...')
             else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
                 const arg = node.arguments[0];
                 if (arg && (ts.isStringLiteral(arg) || ts.isNoSubstitutionTemplateLiteral(arg))) {
@@ -99,15 +107,15 @@ export function analyzeModuleReferences(session: ParseSession): ModuleAnalysisRe
                     });
                 }
             }
-            // 4. TS import-equals: import x = require('...')
+            // 5. TS import-equals: import x = require('...')
             else if (
                 ts.isImportEqualsDeclaration(node) &&
                 ts.isExternalModuleReference(node.moduleReference) &&
                 ts.isStringLiteral(node.moduleReference.expression)
             ) {
-                recordLiteralReference('import-equals', node.moduleReference.expression, false, false, false);
+                recordLiteralReference('import-equals', node.moduleReference.expression, node.isTypeOnly, false, false);
             }
-            // 5. CommonJS require: require('...')
+            // 6. CommonJS require: require('...')
             else if (
                 ts.isCallExpression(node) &&
                 ts.isIdentifier(node.expression) &&

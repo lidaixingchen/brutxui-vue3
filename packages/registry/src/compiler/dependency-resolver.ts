@@ -15,7 +15,9 @@ import { toPosixPath } from 'brutx-shared-vue/path';
 import type { FileSystemAdapter } from '../fs/file-system-adapter.js';
 import { DiskFileSystemAdapter } from '../fs/disk-fs.js';
 import {
+    getModuleFileExtension,
     getModuleSpecifierPath,
+    isModuleDeclarationFile,
     isModuleExtensionSubstitution,
     type ModuleResolution,
     type ModuleResolver,
@@ -28,10 +30,12 @@ import {
     extractDeps,
     extractRegistryDeps,
     getFileType,
+    requiresRuntimeModule,
     rewriteAnalyzedImports,
     resolveRewrittenSpecifier,
 } from './ast-rewriter.js';
 import { buildRegistryComponentIndex } from './public-index.js';
+import { MODULE_SOURCE_PATTERN } from './delivery-imports.js';
 import type {
     ComponentIndexBuilder,
     CompilerPaths,
@@ -43,8 +47,6 @@ export interface ResolvedComponentClosure {
     files: RegistryFile[];
     registryDependencies: string[];
 }
-
-const MODULE_SOURCE_PATTERN = /\.(?:vue|[cm]?[jt]sx?)$/u;
 
 export async function readRegistryText(fs: FileSystemAdapter, filename: string, owner: string): Promise<string> {
     const source = await fs.readFile(filename, 'utf-8');
@@ -72,6 +74,8 @@ interface DeliveryTarget {
     group?: SourceGroup;
     componentIndex?: boolean;
 }
+
+const JS_MODULE_EXTENSION = /\.(?:[cm]?js|jsx)$/u;
 
 export class DependencyAnalysisSession {
     private readonly analyses = new Map<string, Map<string, AnalyzedModuleSource>>();
@@ -233,14 +237,14 @@ export class DependencyResolver {
     ): string {
         const sourcePath = getModuleSpecifierPath(specifier);
         const suffix = specifier.slice(sourcePath.length);
-        const sourceExtension = path.extname(sourcePath);
-        const resolvedExtension = path.posix.extname(target.path);
+        const sourceExtension = getModuleFileExtension(sourcePath);
+        const resolvedExtension = getModuleFileExtension(target.path);
         if (target.componentIndex && path.basename(sourcePath, sourceExtension) !== 'index') {
             return `@/${path.posix.dirname(target.path)}${suffix}`;
         }
 
         const stem = resolvedExtension ? target.path.slice(0, -resolvedExtension.length) : target.path;
-        const omitTypeScriptExtension = /^\.tsx?$/u.test(resolvedExtension)
+        const omitTypeScriptExtension = /^\.(?:d\.ts|tsx?)$/u.test(resolvedExtension)
             && (path.basename(sourcePath) === path.posix.basename(stem) || (!sourceExtension && !path.posix.extname(stem)));
         if (omitTypeScriptExtension) return `@/${stem}${suffix}`;
         if (isModuleExtensionSubstitution(sourceExtension, resolvedExtension)) {
@@ -308,17 +312,38 @@ export class DependencyResolver {
 
         const rewrittenSpecifiers = new Map<string, string>();
         const resolvedReferences: NonNullable<RewrittenModuleSource['resolvedReferences']>[number][] = [];
-        for (const { specifier } of analyzed.analysis.dependencies) {
-            const resolution = moduleResolver?.resolve(filename, specifier);
+        for (const dependency of analyzed.analysis.dependencies) {
+            const { specifier } = dependency;
+            const needsRuntime = requiresRuntimeModule(dependency);
+            const resolution = moduleResolver?.resolve(filename, specifier, needsRuntime ? 'runtime' : 'type');
             const resolvedPath = resolution?.kind === 'internal'
                 ? resolution.resolvedPath
                 : this.getGeneratedIndexPath(resolution, componentName, knownComponents);
+            const runtimeExtension = resolvedPath ? getModuleFileExtension(resolvedPath) : '';
+            const declarationPath = needsRuntime && (resolution?.kind === 'unresolved' || JS_MODULE_EXTENSION.test(runtimeExtension))
+                ? moduleResolver?.resolve(filename, specifier, 'type').resolvedPath
+                : undefined;
+            const declaration = declarationPath && isModuleDeclarationFile(declarationPath) ? declarationPath : undefined;
             if (resolvedPath) {
                 const target = this.getDeliveryTarget(resolvedPath, groups, knownComponents);
                 const rewrittenSpecifier = target ? this.toDeliverySpecifier(specifier, target) : specifier;
                 rewrittenSpecifiers.set(specifier, rewrittenSpecifier);
                 resolvedReferences.push({ specifier: rewrittenSpecifier, resolvedPath });
+                if (declaration) {
+                    const declarationExtension = getModuleFileExtension(declaration);
+                    const runtimeStem = resolvedPath.slice(0, -runtimeExtension.length);
+                    const declarationStem = declaration.slice(0, -declarationExtension.length);
+                    if (runtimeStem === declarationStem && isModuleExtensionSubstitution(runtimeExtension, declarationExtension)) {
+                        resolvedReferences.push({ specifier: rewrittenSpecifier, resolvedPath: declaration });
+                    }
+                }
                 continue;
+            }
+            if (declaration) {
+                throw new Error(`Unable to resolve runtime module "${specifier}" from "${filename}". Found only the TypeScript declaration "${declaration}".`);
+            }
+            if (dependency.hasVerbatimSideEffect && resolution && resolution.kind !== 'external') {
+                throw new Error(`Unable to resolve runtime module "${specifier}" from "${filename}". Inline type bindings retain module side effects with verbatimModuleSyntax.`);
             }
             if (strictResolution && resolution && resolution.kind !== 'external' && /^(?:\.|\/|@\/)/u.test(specifier)) {
                 const details = resolution.diagnostics.map(diagnostic => diagnostic.message).join('; ');

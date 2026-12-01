@@ -14,6 +14,7 @@ describe('RegistryCompiler (Zero-IO Tests)', () => {
         localesDir: '/ui/src/locales',
         libDir: '/ui/src/lib',
         directivesDir: '/ui/src/directives',
+        typesDir: '/ui/src/types',
         manifestPath: '/ui/registry-manifest.json',
         outputDir: '/registry',
     };
@@ -126,6 +127,109 @@ describe('RegistryCompiler (Zero-IO Tests)', () => {
 
         const dialogResult = await compiler.compileItem('dialog');
         expect(dialogResult.item.registryDependencies).toContain('button');
+    });
+
+    it('delivers shared types and permits references to components in the installation', async () => {
+        const fs = createMockVfs();
+        await fs.writeFile('/ui/src/components/button/types.ts', 'export type ButtonKind = string;');
+        await fs.writeFile('/ui/src/components/dialog/types.ts', [
+            'export type { ButtonKind } from "../button/types";',
+            'export type Shape = import("@/types/nested/shape").Shape;',
+        ].join('\n'));
+        await fs.writeFile('/ui/src/types/nested/shape.ts', 'export type { Shape } from "./detail.js";');
+        await fs.writeFile('/ui/src/types/nested/detail.ts', 'export type Shape = { name: string };');
+        const compiler = new RegistryCompiler({
+            fs,
+            paths,
+            metadata: mockMetadata,
+            manifest: {
+                button: { ...mockManifest.button, files: ['Button.vue', 'types.ts'] },
+                dialog: { ...mockManifest.dialog, files: ['Dialog.vue', 'types.ts'] },
+            },
+            publicProjection: mockPublicProjection,
+        });
+
+        const { item } = await compiler.compileItem('dialog');
+        const { items } = await compiler.compileAll();
+        expect(items.get('dialog')).toEqual(item);
+        expect(item.registryDependencies).toEqual(['button']);
+        expect(item.files).toEqual(expect.arrayContaining([
+            expect.objectContaining({ path: 'components/ui/dialog/types.ts', content: expect.stringContaining('import("@/types/nested/shape").Shape') }),
+            expect.objectContaining({ path: 'types/nested/shape.ts', content: 'export type { Shape } from "@/types/nested/detail.js";' }),
+            expect.objectContaining({ path: 'types/nested/detail.ts' }),
+        ]));
+
+        await fs.writeFile('/ui/src/components/dialog/Dialog.vue', '<template><div /></template>');
+        const missing = /components\/ui\/dialog\/types\.ts:1:\d+.*@\/components\/ui\/button\/types.*registryDependencies.*types\//u;
+        await expect(compiler.compileItem('dialog')).rejects.toThrow(missing);
+        await expect(compiler.compileAll()).rejects.toThrow(missing);
+    });
+
+    it('delivers declaration files referenced through JavaScript extensions', async () => {
+        const fs = createMockVfs();
+        const typePath = '/ui/src/components/button/shape.ts';
+        await fs.writeFile(typePath, [
+            'import type { Shape } from "../../types/shape.js";',
+            'export type Query = import("../../types/shape.js").Shape;',
+            'export type { Shape as ModuleShape } from "@/types/module-shape.mjs";',
+            'export type { Shape as CommonShape } from "@/types/common-shape.cjs";',
+            'export type Main = Shape;',
+        ].join('\n'));
+        for (const filename of ['shape.d.ts', 'module-shape.d.mts', 'common-shape.d.cts']) {
+            await fs.writeFile(`/ui/src/types/${filename}`, 'export interface Shape { label: string }');
+        }
+        const compiler = new RegistryCompiler({
+            fs,
+            paths,
+            metadata: mockMetadata,
+            manifest: { ...mockManifest, button: { ...mockManifest.button, files: ['Button.vue', 'shape.ts'] } },
+            publicProjection: mockPublicProjection,
+        });
+
+        const { item } = await compiler.compileItem('button');
+        const files = new Map(item.files.map(file => [file.path, file.content]));
+        expect(files.get('components/ui/button/shape.ts')).toContain('import("@/types/shape.js").Shape');
+        expect(files.get('components/ui/button/shape.ts')).toContain('from "@/types/shape.js"');
+        expect(files.get('components/ui/button/shape.ts')).toContain('from "@/types/module-shape.mjs"');
+        expect(files.get('components/ui/button/shape.ts')).toContain('from "@/types/common-shape.cjs"');
+        expect([...files.keys()]).toEqual(expect.arrayContaining([
+            'types/shape.d.ts', 'types/module-shape.d.mts', 'types/common-shape.d.cts',
+        ]));
+        expect(item.registryDependencies).toEqual([]);
+
+        const mixed = 'import { type Shape, description } from "../../types/shape.js";\nexport type Main = Shape;\nvoid description;';
+        await fs.writeFile(typePath, mixed);
+        await expect(compiler.compileItem('button')).rejects.toThrow(/runtime module.*shape\.js.*TypeScript declaration.*shape\.d\.ts/u);
+
+        await fs.writeFile('/ui/src/types/shape.js', 'export const description = "shape";');
+        const paired = await compiler.compileItem('button');
+        expect(paired.item.files.map(file => file.path)).toEqual(expect.arrayContaining(['types/shape.js', 'types/shape.d.ts']));
+    });
+
+    it.each(['import', 'export'])('delivers the runtime module retained by inline type %s bindings', async keyword => {
+        const fs = createMockVfs();
+        await fs.writeFile('/ui/src/components/dialog/Dialog.vue', '<template><div /></template>');
+        await fs.writeFile('/ui/src/components/dialog/entry.ts', `${keyword} { type Shape } from '../button/shape.js';`);
+        await fs.writeFile('/ui/src/components/button/shape.d.ts', 'export interface Shape { label: string }');
+        const compiler = new RegistryCompiler({
+            fs,
+            paths,
+            metadata: mockMetadata,
+            manifest: {
+                button: { ...mockManifest.button, files: ['Button.vue', 'shape.js', 'shape.d.ts'] },
+                dialog: { ...mockManifest.dialog, files: ['Dialog.vue', 'entry.ts'] },
+            },
+            publicProjection: mockPublicProjection,
+            validateManifestFreshness: false,
+        });
+
+        await expect(compiler.compileItem('dialog')).rejects.toThrow(/runtime module.*shape\.js.*TypeScript declaration.*shape\.d\.ts/u);
+
+        await fs.writeFile('/ui/src/components/button/shape.js', 'export const label = "shape";');
+        const { item } = await compiler.compileItem('dialog');
+        expect(item.registryDependencies).toEqual(['button']);
+        expect(item.files.find(file => file.path.endsWith('/entry.ts'))?.content)
+            .toBe(`${keyword} { type Shape } from '@/components/ui/button/shape.js';`);
     });
 
     it('builds a public index from the explicit projection', async () => {

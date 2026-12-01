@@ -97,6 +97,32 @@ describe('module resolver', () => {
         }
     });
 
+    it.each([
+        ['.js', '.d.ts'],
+        ['.jsx', '.d.ts'],
+        ['.mjs', '.d.mts'],
+        ['.cjs', '.d.cts'],
+    ])('使用 %s 的声明 %s 解析类型引用', (requested, declaration) => {
+        const rootDir = createFixture();
+        const importer = writeFixture(rootDir, 'src/entry.ts');
+        writeFixture(rootDir, `src/types/shared${declaration}`);
+        writeFixture(rootDir, `src/types/paired${declaration}`);
+        writeFixture(rootDir, `src/types/paired${requested}`);
+        const resolver = createModuleResolver({ rootDir, aliases: [{ find: '@', replacement: 'src' }] });
+
+        expect(resolver.resolve(importer, `@/types/shared${requested}`, 'type')).toMatchObject({
+            kind: 'internal', normalizedPath: `src/types/shared${declaration}`,
+        });
+        expect(resolver.resolve(importer, `@/types/shared${requested}`, 'runtime').kind).toBe('unresolved');
+        expect(resolver.resolve(importer, `@/types/shared${declaration}`, 'runtime').kind).toBe('unresolved');
+        expect(resolver.resolve(importer, `./types/paired${requested}`, 'runtime')).toMatchObject({
+            kind: 'internal', normalizedPath: `src/types/paired${requested}`,
+        });
+        expect(resolver.resolve(importer, `./types/paired${requested}`, 'type')).toMatchObject({
+            kind: 'internal', normalizedPath: `src/types/paired${declaration}`,
+        });
+    });
+
     it('在大小写不匹配时返回明确诊断', () => {
         const rootDir = createFixture();
         const importer = writeFixture(rootDir, 'src/entry.ts');

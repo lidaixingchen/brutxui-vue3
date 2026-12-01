@@ -7,6 +7,7 @@ import {
     generateBlocksSidebar,
     validateRegistryIndex,
     validateRegistryItem,
+    type RegistryItem,
 } from 'brutx-shared-vue';
 import { loadMergedRegistry } from './build-registry.js';
 import {
@@ -369,6 +370,7 @@ function validate() {
     let errorCount = 0;
     let totalFiles = 0;
     const referenceItems: RegistryReferenceItem[] = [];
+    const registryItems = new Map<string, RegistryItem>();
 
     for (const file of files) {
         const filePath = path.join(REGISTRY_DIR, file);
@@ -404,10 +406,7 @@ function validate() {
                 }
             }
 
-            for (const error of validateRegistryItemInternalImports(data)) {
-                console.error(`✗ [${file}] ${error}.`);
-                errorCount++;
-            }
+            registryItems.set(nameWithoutExtension, data);
 
             referenceItems.push({
                 name: data.name,
@@ -441,6 +440,13 @@ function validate() {
             }
         } catch (err: unknown) {
             console.error(`✗ [${file}] Failed to validate JSON:`, err instanceof Error ? err.message : err);
+            errorCount++;
+        }
+    }
+
+    for (const [name, item] of registryItems) {
+        for (const error of validateRegistryItemInternalImports(item, registryItems)) {
+            console.error(`✗ [${name}.json] ${error}`);
             errorCount++;
         }
     }

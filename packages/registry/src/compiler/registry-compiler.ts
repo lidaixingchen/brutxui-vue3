@@ -21,6 +21,7 @@ import type { FileSystemAdapter } from '../fs/file-system-adapter.js';
 import { DiskFileSystemAdapter } from '../fs/disk-fs.js';
 import { buildRegistrySbom, resolveRegistryBuildTimestamp } from '../emitters/sbom-generator.js';
 import { assertRegistryDependencyGraph } from './dependency-graph.js';
+import { findUndeliveredRegistryTypeImports } from './delivery-imports.js';
 import { rewriteImports } from './ast-rewriter.js';
 import { DependencyResolver, readRegistryText, type DependencyAnalysisSession } from './dependency-resolver.js';
 import { CACHE_VERSION, CacheManager, computeInputDigest } from './cache-manager.js';
@@ -339,7 +340,25 @@ export class RegistryCompiler {
         name: string,
         mergedRegistry?: Record<string, MergedRegistryEntry>
     ): Promise<CompiledItemResult> {
-        return this.compileItemWithSession(name, mergedRegistry, this.dependencyResolver.createAnalysisSession());
+        const registry = mergedRegistry ?? await this.loadMergedRegistry();
+        const session = this.dependencyResolver.createAnalysisSession();
+        const result = await this.compileItemWithSession(name, registry, session);
+        let errors = findUndeliveredRegistryTypeImports(result.item);
+        if (errors.length && result.item.registryDependencies.length) {
+            const items = new Map([[name, result.item]]);
+            const pending = new Set(result.item.registryDependencies);
+            for (const dependency of pending) {
+                if (items.has(dependency)) continue;
+                const compiled = dependency === 'locale-zh-cn'
+                    ? await this.compileLocaleZhCn()
+                    : await this.compileItemWithSession(dependency, registry, session);
+                items.set(dependency, compiled.item);
+                for (const next of compiled.item.registryDependencies) pending.add(next);
+            }
+            errors = findUndeliveredRegistryTypeImports(result.item, items);
+        }
+        if (errors.length) throw new Error(errors.join('\n'));
+        return result;
     }
 
     private async compileItemWithSession(
@@ -536,6 +555,8 @@ export class RegistryCompiler {
         });
 
         assertRegistryDependencyGraph(indexItems);
+        const typeImportErrors = [...itemsMap.values()].flatMap(item => findUndeliveredRegistryTypeImports(item, itemsMap));
+        if (typeImportErrors.length) throw new Error(typeImportErrors.join('\n'));
 
         const resolvedVersion = await this.resolveVersion();
         const resolvedReleaseTag = this.resolveReleaseTag(resolvedVersion);

@@ -438,15 +438,53 @@ describe('validate-registry helpers', () => {
 
     it('requires copied shared types for source typechecking', () => {
         const item = createRegistryItem('tree-select', { files: ['components/ui/tree-select/index.ts'] })
-        item.files[0].content = "export type { TreeNode } from '@/types/tree'\n"
+        item.files[0].content = "export type TreeNode = import('@/types/tree').TreeNode\n"
         expect(validateRegistryItemInternalImports(item)).toEqual([
-            'file "components/ui/tree-select/index.ts" imports "@/types/tree", but generated registry item is missing "types/tree.ts"',
+            expect.stringContaining('file "components/ui/tree-select/index.ts:1:31" references type module "@/types/tree"'),
         ])
         item.files.push({ path: 'types/tree.ts', content: 'export interface TreeNode { key: string }', type: 'registry:lib' })
         expect(validateRegistryItemInternalImports(item)).toEqual([])
     })
 
-    it('requires same-component alias imports but ignores shared locale registry imports', () => {
+    it.each([['.js', '.d.ts'], ['.mjs', '.d.mts'], ['.cjs', '.d.cts']])('checks declarations reached through %s specifiers', (requested, declaration) => {
+        const item = createRegistryItem('tree-select', {
+            description: 'Tree select',
+            files: ['components/ui/tree-select/index.ts', `types/tree${declaration}`],
+        })
+        item.files[0].content = `export type TreeNode = import('@/types/tree${requested}').TreeNode\n`
+        expect(validateRegistryItemInternalImports(item)).toEqual([])
+
+        item.files[0].content = `export { tree } from '@/types/tree${requested}'\n`
+        expect(validateRegistryItemInternalImports(item)).toEqual([expect.stringContaining(`is missing "types/tree${requested}"`)])
+
+        item.files[0].content = `export type { TreeNode } from '@/types/tree${requested}'\n`
+        item.files.pop()
+        expect(validateRegistryItemInternalImports(item)).toEqual([
+            expect.stringContaining(`references type module "@/types/tree${requested}"`),
+        ])
+    })
+
+    it.each(['import', 'export'])('requires an executable module for inline type %s bindings', keyword => {
+        const item = {
+            ...createRegistryItem('dialog', { description: 'Dialog', files: ['components/ui/dialog/index.ts'] }),
+            registryDependencies: ['button'],
+        }
+        item.files[0].content = `${keyword} { type Shape } from '@/components/ui/button/shape.js'`
+        const button = createRegistryItem('button', { description: 'Button', files: ['components/ui/button/shape.d.ts'] })
+        const items = new Map([[button.name, button]])
+
+        expect(validateRegistryItemInternalImports(item, items)).toEqual([
+            expect.stringMatching(/dialog\/index\.ts:1:\d+.*requires runtime module.*button\/shape\.js.*verbatimModuleSyntax/u),
+        ])
+
+        button.files.push({ path: 'components/ui/button/shape.js', type: 'registry:ui', content: 'export {}' })
+        expect(validateRegistryItemInternalImports(item, items)).toEqual([])
+        expect(validateRegistryItemInternalImports({ ...item, registryDependencies: [] }, items)).toEqual(expect.arrayContaining([
+            expect.stringContaining('"button" is not declared in registryDependencies'),
+        ]))
+    })
+
+    it('requires same-component alias imports and resolves types delivered by the locale entry', () => {
         const item = createRegistryItem('dialog', {
             description: 'Dialog component',
             files: [
@@ -460,8 +498,9 @@ describe('validate-registry helpers', () => {
             "import type { Locale } from '@/locales/types'",
         ].join('\n')
         item.registryDependencies = ['locale-zh-cn']
+        const locale = createRegistryItem('locale-zh-cn', { description: 'Locale', files: ['locales/zh-CN.ts', 'locales/types.ts'] })
 
-        expect(validateRegistryItemInternalImports(item)).toEqual([
+        expect(validateRegistryItemInternalImports(item, new Map([[locale.name, locale]]))).toEqual([
             'file "components/ui/dialog/DialogContent.vue" imports "@/components/ui/dialog/dialog-variants", but generated registry item is missing "components/ui/dialog/dialog-variants.ts"',
         ])
     })
@@ -519,19 +558,27 @@ describe('validate-registry helpers', () => {
         expect(errors.join('\n')).not.toContain('missing-widget')
     })
 
-    it('ignores type-only cross-component imports when checking registryDependencies', () => {
-        // `import type { Foo } from '@/components/ui/button/types'` does not
-        // create a runtime registry dependency; type-only imports do not require
-        // `button` in registryDependencies.
+    it('checks type-only cross-component imports against the transitive installation files', () => {
         const item = createRegistryItem('dialog', {
             description: 'Dialog component',
             files: [
                 'components/ui/dialog/DialogContent.vue',
             ],
         })
-        item.files[0].content = "import type { ButtonVariant } from '@/components/ui/button/types'\n"
+        item.files[0].content = "import type { ButtonVariant } from '../button/types'\n"
+        const button = createRegistryItem('button', { description: 'Button', files: ['components/ui/button/types.ts'] })
+        const card = {
+            ...createRegistryItem('card', { description: 'Card', files: ['components/ui/card/Card.vue'] }),
+            registryDependencies: ['button'],
+        }
+        const items = new Map([[button.name, button], [card.name, card]])
+        const expectedError = [expect.stringContaining('references type module "../button/types"')]
 
-        expect(validateRegistryItemInternalImports(item)).toEqual([])
+        expect(validateRegistryItemInternalImports(item, items)).toEqual(expectedError)
+        item.registryDependencies = ['card']
+        expect(validateRegistryItemInternalImports(item, items)).toEqual([])
+        button.files.length = 0
+        expect(validateRegistryItemInternalImports(item, items)).toEqual(expectedError)
     })
 
     it('still flags mixed type-and-value cross-component imports when only type-only is detected', () => {

@@ -108,7 +108,7 @@ describe('Registry component alias compilation', () => {
             expect(files.get('composables/sub/helper.ts')).toContain('export const helper');
             expect(item.registryDependencies).toContain('badge');
             expect(items.get('badge')?.files.map(file => file.path)).toContain('components/ui/badge/Badge.vue');
-            expect([...items.values()].flatMap(validateRegistryItemInternalImports)).toEqual([]);
+            expect([...items.values()].flatMap(entry => validateRegistryItemInternalImports(entry, items))).toEqual([]);
 
             const incomplete = { ...item, files: item.files.filter(file => file.path !== 'lib/sub/helper.ts') };
             expect(validateRegistryItemInternalImports(incomplete)).toEqual([
@@ -159,6 +159,8 @@ describe('Registry component alias compilation', () => {
     it('compiles Popconfirm dependencies and imports to registry distribution aliases', async () => {
         const { compiler } = await createRegistryCompiler({ validateManifestFreshness: false });
         const { item } = await compiler.compileItem('popconfirm');
+        const { item: locale } = await compiler.compileLocaleZhCn();
+        const items = new Map([[locale.name, locale]]);
         const componentFile = item.files.find(file => file.path === 'components/ui/popconfirm/Popconfirm.vue');
 
         expect(componentFile).toBeDefined();
@@ -167,7 +169,7 @@ describe('Registry component alias compilation', () => {
         expect(componentFile?.content).toContain("from '@/components/ui/button'");
         expect(componentFile?.content).not.toContain("from '@/components/popover'");
         expect(componentFile?.content).not.toContain("from '@/components/button'");
-        expect(validateRegistryItemInternalImports(item)).toEqual([]);
+        expect(validateRegistryItemInternalImports(item, items)).toEqual([]);
 
         const sourceAliasItem = {
             ...item,
@@ -182,7 +184,7 @@ describe('Registry component alias compilation', () => {
                 : file),
         };
 
-        expect(validateRegistryItemInternalImports(sourceAliasItem)).toEqual(
+        expect(validateRegistryItemInternalImports(sourceAliasItem, items)).toEqual(
             expect.arrayContaining([expect.stringContaining('"@/components/popover"')]),
         );
     });

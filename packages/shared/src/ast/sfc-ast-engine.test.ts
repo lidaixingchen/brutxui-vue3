@@ -145,6 +145,33 @@ const dynamic = import(\`@/lib/dynamic-helper\`);
             expect(specifiers).toContainEqual(expect.objectContaining({ specifier: '@/lib/dynamic-helper', isTypeOnly: false, isDynamic: true }));
         });
 
+        it('classifies and rewrites TypeScript import types without changing runtime import classification', () => {
+            const code = [
+                '<script setup lang="ts">',
+                'type Shape = import("./shape").Shape;',
+                "type Factory = typeof import('./factory').make;",
+                "type Mixed = typeof import('./mixed');",
+                "const mixed = import('./mixed');",
+                '</script>',
+            ].join('\n');
+            const analysis = SfcAstEngine.analyzeModules(code, 'types.vue');
+            const dependencies = new Map(analysis.dependencies.map(item => [item.specifier, item]));
+            expect(dependencies.get('./shape')).toMatchObject({ isTypeOnly: true, isDynamic: false });
+            expect(dependencies.get('./factory')).toMatchObject({ isTypeOnly: true, isDynamic: false });
+            expect(dependencies.get('./mixed')).toMatchObject({ isTypeOnly: false, isDynamic: true });
+            expect(analysis.references[0]).toMatchObject({ kind: 'import-type', range: { startLine: 2 } });
+
+            const rewritten = SfcAstEngine.transformImports(code, ref => ref.isTypeOnly ? ref.specifier.replace('./', '@/types/') : undefined, 'types.vue');
+            expect(rewritten).toContain('type Shape = import("@/types/shape").Shape;');
+            expect(rewritten).toContain("type Factory = typeof import('@/types/factory').make;");
+            expect(rewritten).toContain("const mixed = import('./mixed');");
+
+            const legacy = "import type Shape = require('./shape');";
+            expect(SfcAstEngine.extractModuleSpecifiers(legacy, 'types.ts')).toMatchObject([
+                { specifier: './shape', isTypeOnly: true, isDynamic: false },
+            ]);
+        });
+
         it('marks non-literal dynamic import as partial completeness', () => {
             const code = `const modName = 'pkg';\nconst mod = await import(modName);`;
             const analysis = SfcAstEngine.analyzeModules(code, 'dynamic.ts');

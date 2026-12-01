@@ -137,6 +137,10 @@ export function extractClassifiedModuleSpecifiers(
     return [...getClassifiedModuleSpecifiers(input, filename)];
 }
 
+export function requiresRuntimeModule(reference: Pick<ClassifiedModuleSpecifier, 'isTypeOnly' | 'hasVerbatimSideEffect'>): boolean {
+    return !reference.isTypeOnly || reference.hasVerbatimSideEffect === true;
+}
+
 /**
  * 提取 Vue SFC 中所有的 <script> 块及其在源码中的绝对字符起止偏移量（基于 SfcAstEngine 单一信源）。
  */
@@ -291,7 +295,7 @@ export function extractRegistryDeps(
     const deps = new Set<string>();
 
     for (const item of items) {
-        if (item.isTypeOnly) continue;
+        if (!requiresRuntimeModule(item)) continue;
         const spec = normalizeDirectComponentAlias(item.specifier, knownComponents) ?? item.specifier;
         if (spec.startsWith(prefix)) {
             const remainder = spec.slice(prefix.length).split(/[?#]/u)[0];

@@ -23,9 +23,13 @@ export const DEFAULT_MODULE_EXTENSIONS = Object.freeze([
 ] as const);
 
 const TS_EXTENSION_SUBSTITUTIONS: Readonly<Partial<Record<string, readonly string[]>>> = Object.freeze({
-    '.js': ['.ts', '.tsx'],
-    '.jsx': ['.tsx', '.ts'],
+    '.js': ['.ts', '.tsx', '.d.ts'],
+    '.jsx': ['.tsx', '.ts', '.d.ts'],
+    '.mjs': ['.mts', '.d.mts'],
+    '.cjs': ['.cts', '.d.cts'],
 } as const);
+
+const DECLARATION_EXTENSION_PATTERN = /\.d\.[cm]?ts$/u;
 
 export function getModuleSpecifierPath(specifier: string): string {
     const suffixOffset = specifier.slice(1).search(/[?#]/u);
@@ -34,6 +38,14 @@ export function getModuleSpecifierPath(specifier: string): string {
 
 export function isModuleExtensionSubstitution(requested: string, resolved: string): boolean {
     return TS_EXTENSION_SUBSTITUTIONS[requested]?.includes(resolved) ?? false;
+}
+
+export function getModuleFileExtension(filename: string): string {
+    return DECLARATION_EXTENSION_PATTERN.exec(filename)?.[0] ?? path.extname(filename);
+}
+
+export function isModuleDeclarationFile(filename: string): boolean {
+    return DECLARATION_EXTENSION_PATTERN.test(filename);
 }
 
 export interface ModuleAlias {
@@ -87,11 +99,13 @@ export interface ModuleSourceAnalysis {
     readonly analysis: ModuleAnalysisResult;
 }
 
+type ModuleResolutionMode = 'source' | 'type' | 'runtime';
+
 export interface ModuleResolver {
     readonly rootDir: string;
     readonly extensions: readonly string[];
     readonly aliases: readonly ModuleAlias[];
-    resolve(importer: string, specifier: string): ModuleResolution;
+    resolve(importer: string, specifier: string, mode?: ModuleResolutionMode): ModuleResolution;
     analyze(source: string, importer: string, language?: SourceLanguage): ModuleSourceAnalysis;
 }
 
@@ -257,19 +271,22 @@ function inspectExactPathUncached(
 function collectCandidates(
     basePath: string,
     extensions: readonly string[],
+    mode: ModuleResolutionMode,
 ): PathCandidate[] {
     const candidates: PathCandidate[] = [];
     const addCandidate = (candidatePath: string): void => {
+        if (mode === 'runtime' && isModuleDeclarationFile(candidatePath)) return;
         const absolutePath = path.resolve(candidatePath);
         if (candidates.some((item) => item.absolutePath === absolutePath)) return;
         candidates.push({ absolutePath });
     };
 
-    const extension = path.extname(basePath).toLowerCase();
-    if (extension && isKnownExtension(extension, extensions)) {
-        addCandidate(basePath);
-        const substitutions = TS_EXTENSION_SUBSTITUTIONS[extension];
-        substitutions?.forEach((replacement) => addCandidate(basePath.slice(0, -extension.length) + replacement));
+    const extension = getModuleFileExtension(basePath).toLowerCase();
+    const substitutions = TS_EXTENSION_SUBSTITUTIONS[extension];
+    if (extension && (substitutions || isKnownExtension(extension, extensions))) {
+        if (mode !== 'type') addCandidate(basePath);
+        substitutions?.forEach(replacement => addCandidate(basePath.slice(0, -extension.length) + replacement));
+        if (mode === 'type') addCandidate(basePath);
     } else if (extension) {
         addCandidate(basePath);
         extensions.forEach((item) => addCandidate(`${basePath}${item}`));
@@ -480,6 +497,10 @@ export function loadModuleAliases(tsconfigPath: string): readonly ModuleAlias[] 
 export function createModuleResolver(options: ModuleResolverOptions): ModuleResolver {
     const rootDir = normalizeAbsolute(options.rootDir);
     const extensions = Object.freeze([...(options.extensions ?? DEFAULT_MODULE_EXTENSIONS)]);
+    const typeExtensions = [...new Set([
+        ...(TS_EXTENSION_SUBSTITUTIONS['.js'] ?? []).filter(extension => extensions.includes(extension)),
+        ...extensions,
+    ])];
     const enforceCaseSensitive = options.enforceCaseSensitive ?? true;
     const aliases = Object.freeze(mergeAliases({ ...options, rootDir }));
     const cache = createResolverCache();
@@ -494,9 +515,9 @@ export function createModuleResolver(options: ModuleResolverOptions): ModuleReso
         rootDir,
         extensions,
         aliases,
-        resolve(importer: string, specifier: string): ModuleResolution {
+        resolve(importer: string, specifier: string, mode: ModuleResolutionMode = 'source'): ModuleResolution {
             const normalizedImporter: string = normalizeAbsolute(importer);
-            const cacheKey: string = `${normalizedImporter}\0${specifier}`;
+            const cacheKey: string = `${normalizedImporter}\0${specifier}\0${mode}`;
             const cached: ModuleResolution | undefined = cache.resolutions.get(cacheKey);
             if (cached) return cached;
 
@@ -505,6 +526,7 @@ export function createModuleResolver(options: ModuleResolverOptions): ModuleReso
             const isWinDrive: boolean = /^[a-zA-Z]:[/\\]/.test(modulePath);
             const isPosixAbs: boolean = modulePath.startsWith('/');
             const isAbsolute: boolean = isWinDrive || isPosixAbs || path.isAbsolute(modulePath);
+            const moduleExtensions = mode === 'type' ? typeExtensions : extensions;
 
             let result: ModuleResolution;
 
@@ -546,7 +568,7 @@ export function createModuleResolver(options: ModuleResolverOptions): ModuleReso
                             diagnostics,
                         };
                     } else {
-                        result = resolveInternal(rootDir, normalizedImporter, specifier, collectCandidates(uniqueAliasCandidates[0], extensions).map((item) => item.absolutePath), inspect);
+                        result = resolveInternal(rootDir, normalizedImporter, specifier, collectCandidates(uniqueAliasCandidates[0], moduleExtensions, mode).map((item) => item.absolutePath), inspect);
                     }
                 } else {
                     const identity = packageIdentity(specifier);
@@ -564,7 +586,7 @@ export function createModuleResolver(options: ModuleResolverOptions): ModuleReso
             } else {
                 const normalizedSpec: string = isRelative ? toPosixPath(modulePath) : modulePath;
                 const basePath: string = isAbsolute ? path.resolve(normalizedSpec) : path.resolve(path.dirname(normalizedImporter), normalizedSpec);
-                const candidatePaths: string[] = collectCandidates(basePath, extensions).map((item) => item.absolutePath);
+                const candidatePaths: string[] = collectCandidates(basePath, moduleExtensions, mode).map((item) => item.absolutePath);
                 result = resolveInternal(rootDir, normalizedImporter, specifier, candidatePaths, inspect);
             }
 
