@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, unlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, symlink, unlink, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -361,6 +361,64 @@ test('文档开发服务在翻译文件增删后刷新已经加载的页面', as
         await expectLink(archive, enHome)
         await write(enChangelogGuide, '# Changelog')
         await expectLink(archive, { path: '/en/guide/changelog.html', translated: false })
+    } finally {
+        await server.close()
+    }
+})
+
+test('归档站点数据收录启动期间和监听期间出现的版本文件', async (t) => {
+    const workspace = await mkdtemp(path.join(await realpath(tmpdir()), 'brutx-vitepress-changelog-'))
+    t.after(() => rm(workspace, { recursive: true, force: true }))
+    const root = path.join(workspace, 'docs')
+    const config = path.join(root, '.vitepress')
+    const archiveDir = path.join(root, 'changelog')
+    const archivedFile = (version: string) => path.join(archiveDir, `${version}.md`)
+
+    await mkdir(config, { recursive: true })
+    await mkdir(archiveDir)
+    await symlink(path.resolve(import.meta.dirname, '../node_modules'), path.join(root, 'node_modules'), 'junction')
+    await mkdir(archivedFile('v12.0.0'))
+    await writeFile(archivedFile('v11..1'), '# 无效版本名')
+    await writeFile(archivedFile('v3.9.10'), '# 测试归档')
+    await writeFile(archivedFile('v3.9.2'), '# 测试归档')
+    await writeFile(path.join(config, 'config.ts'), `
+        import { writeFileSync } from 'node:fs'
+        import { defineConfig } from 'vitepress'
+        import { CHANGELOG_ARCHIVE, createChangelogSidebar } from ${JSON.stringify(path.join(import.meta.dirname, 'changelog-sidebar.ts'))}
+        const sidebar = createChangelogSidebar(${JSON.stringify(archiveDir)})
+        writeFileSync(${JSON.stringify(archivedFile('v10.2.0'))}, '# 启动期间加入归档')
+        export default defineConfig({
+            themeConfig: { sidebar: { [CHANGELOG_ARCHIVE]: sidebar.items } },
+            vite: { plugins: [sidebar.plugin] },
+        })
+    `)
+
+    const server = await createServer(root, { watch: { usePolling: true, interval: pollIntervalMs } })
+    try {
+        async function expectVersions(expected: string[]) {
+            const deadline = Date.now() + watchTimeoutMs
+            while (true) {
+                const module = await server.transformRequest('/@siteData')
+                assert.ok(module)
+                const versions = [...module.code.matchAll(/\/changelog\/(v[\d.]+)(?=\\?")/gu)].map(match => match[1])
+                if (versions.join() === expected.join()) return
+                if (Date.now() >= deadline) assert.deepEqual(versions, expected)
+                await delay(pollIntervalMs)
+            }
+        }
+
+        await expectVersions(['v10.2.0', 'v3.9.10', 'v3.9.2'])
+        const deadline = Date.now() + watchTimeoutMs
+        while (!server.watcher.getWatched()[archiveDir]?.includes('v10.2.0.md')) {
+            assert.ok(Date.now() < deadline, '归档目录应已开始监听')
+            await delay(pollIntervalMs)
+        }
+
+        await rename(archiveDir, path.join(workspace, 'moved-changelog'))
+        await expectVersions([])
+        await mkdir(archiveDir)
+        await writeFile(archivedFile('v11.12.0'), '# 重建目录后加入归档')
+        await expectVersions(['v11.12.0'])
     } finally {
         await server.close()
     }

@@ -135,12 +135,12 @@ apps/docs/changelog/                          # 归档目录（VitePress srcDir 
 
 ### VitePress 集成
 
-归档目录通过 [apps/docs/.vitepress/config.ts](../../apps/docs/.vitepress/config.ts) 中的 `generateChangelogSidebar()` 函数自动生成侧边栏：
+VitePress 通过 `createChangelogSidebar()` 构建归档导航。[归档侧边栏实现](../../apps/docs/.vitepress/changelog-sidebar.ts)
 
-- 扫描 `apps/docs/changelog/` 下的 `v*.md` 文件
+- 扫描 `apps/docs/changelog/` 下以 `v主版本.次版本.补丁版本.md` 命名的归档文件
 - 按 major 版本分组（如 `v0.x`、`v1.x`）
 - 当前 major 默认展开，更早的 major 折叠
-- 归档版本增长时侧边栏自动更新，无需手动维护
+- 开发服务在归档文件新增或删除后同步侧边栏，生产构建读取当前归档目录
 
 访问入口：文档站点侧边栏的"归档版本"分组（路径 `/changelog/`）。
 

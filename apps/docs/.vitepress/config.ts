@@ -1,10 +1,10 @@
 import { spawnSync } from 'node:child_process'
-import fs from 'node:fs'
 import path from 'node:path'
 import { defineConfig, type UserConfig } from 'vitepress'
 import tailwindcss from '@tailwindcss/vite'
 import { createApiPagePlugin } from './api-page'
 import { createApiSearchDev } from './api-search-dev'
+import { CHANGELOG_ARCHIVE, createChangelogSidebar } from './changelog-sidebar'
 import { generateComponentsSidebar, generateBlocksSidebar } from './theme/lib/sidebar-generator'
 import { CHANGELOG_GUIDE, DOCS_CANONICAL_ROOT, createDocsSitePaths } from './site-paths'
 import { docsPageCanonical, docsPagePath } from './site-translations'
@@ -49,54 +49,7 @@ const apiSearchExcerptsPlugin = {
     },
 } satisfies NonNullable<NonNullable<UserConfig['vite']>['plugins']>[number]
 
-/**
- * 扫描 apps/docs/changelog/ 目录，按 major 版本分组生成侧边栏。
- * 归档版本增长时自动更新，无需手动维护。
- */
-function generateChangelogSidebar(): any[] {
-    const changelogDir = path.resolve(import.meta.dirname, '../changelog')
-    if (!fs.existsSync(changelogDir)) return []
-
-    const files = fs
-        .readdirSync(changelogDir)
-        .filter((f) => /^v[\d.]+\.md$/.test(f))
-        .map((f) => f.replace(/\.md$/, ''))
-        .sort((a, b) => {
-            const parse = (v: string) => v.slice(1).split('.').map(Number)
-            const [aM, aMin, aP] = parse(a)
-            const [bM, bMin, bP] = parse(b)
-            return bM - aM || bMin - aMin || bP - aP
-        })
-
-    const groups = new Map<number, string[]>()
-    for (const file of files) {
-        const major = Number(file.slice(1).split('.')[0])
-        if (!groups.has(major)) groups.set(major, [])
-        groups.get(major)!.push(file)
-    }
-
-    const result: any[] = [
-        {
-            text: '归档版本',
-            link: '/changelog/',
-        },
-    ]
-
-    // 当前 major（最大值）展开，更早的折叠
-    const currentMajor = Math.max(...groups.keys())
-    for (const [major, items] of [...groups.entries()].sort((a, b) => b[0] - a[0])) {
-        result.push({
-            text: `v${major}.x`,
-            collapsed: major !== currentMajor,
-            items: items.map((file) => ({
-                text: file,
-                link: `/changelog/${file}`,
-            })),
-        })
-    }
-
-    return result
-}
+const changelogSidebar = createChangelogSidebar(path.resolve(import.meta.dirname, '../changelog'))
 
 export default defineConfig({
     lang: 'zh-CN',
@@ -338,7 +291,7 @@ export default defineConfig({
             ],
             '/components/': generateComponentsSidebar('zh'),
             '/blocks/': generateBlocksSidebar('zh'),
-            '/changelog/': generateChangelogSidebar(),
+            [CHANGELOG_ARCHIVE]: changelogSidebar.items,
         },
         search: {
             provider: 'local',
@@ -377,7 +330,7 @@ export default defineConfig({
     },
     vite: {
         // @ts-expect-error VitePress 1.x PluginOption 类型与 Vite 8 不兼容 (TS2322)
-        plugins: [tailwindcss(), languageMenuPlugin, siteTranslations.plugin, apiSearch.plugin, apiSearchExcerptsPlugin],
+        plugins: [tailwindcss(), languageMenuPlugin, siteTranslations.plugin, changelogSidebar.plugin, apiSearch.plugin, apiSearchExcerptsPlugin],
         resolve: {
             alias: {
                 '@': import.meta.dirname,
