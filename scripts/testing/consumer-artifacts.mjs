@@ -145,10 +145,11 @@ export class ProcessTreeManager {
 }
 
 /**
- * 构建待测候选产物（UI 与 CLI tarball），生成 candidate-manifest.json
+ * 将 build:artifact 产物打包为 UI 和 CLI 候选包。
  */
 export function packCandidateArtifacts(destinationDir, rootDir = REPO_ROOT) {
-    fs.mkdirSync(destinationDir, { recursive: true });
+    const outputDirectory = path.resolve(destinationDir);
+    fs.mkdirSync(outputDirectory, { recursive: true });
 
     const packagesToPack = [
         { name: 'brutx-ui-vue', dir: path.join(rootDir, 'packages/ui') },
@@ -162,34 +163,37 @@ export function packCandidateArtifacts(destinationDir, rootDir = REPO_ROOT) {
         const pkgJson = JSON.parse(fs.readFileSync(pkgJsonPath, 'utf-8'));
         const version = pkgJson.version;
 
-        // 使用 pnpm pack 打包为标准 tgz
-        execSync(`pnpm --config.ignore-scripts=true pack --pack-destination "${destinationDir}"`, {
+        // UI 和 CLI 已在打包前构建，打包阶段只归档构建输出。
+        const packOptions = {
             cwd: pkg.dir,
             stdio: ['ignore', 'pipe', 'pipe'],
             env: {
                 ...process.env,
                 npm_config_ignore_scripts: 'true',
             },
-        });
-
-        // 精确匹配打包生成的对应 tgz 文件
-        const files = fs.readdirSync(destinationDir);
-        const sanitizedName = pkg.name.replace(/^@/, '').replace('/', '-');
-        const expectedTarballName = `${sanitizedName}-${version}.tgz`;
-        const matched = files.find(f => f === expectedTarballName) ||
-            files.find(f => f.startsWith(`${sanitizedName}-`) && f.endsWith('.tgz'));
-
-        if (!matched) {
-            throw new Error(`Failed to locate packed tarball for ${pkg.name} in ${destinationDir}`);
+        };
+        if (process.platform === 'win32') {
+            execSync('pnpm --config.ignore-scripts=true pack --pack-destination "%BRUTX_PACK_DESTINATION%"', {
+                ...packOptions,
+                env: { ...packOptions.env, BRUTX_PACK_DESTINATION: outputDirectory },
+            });
+        } else {
+            execFileSync('pnpm', ['--config.ignore-scripts=true', 'pack', '--pack-destination', outputDirectory], packOptions);
         }
 
-        const tarballPath = path.join(destinationDir, matched);
+        const sanitizedName = pkg.name.replace(/^@/, '').replace('/', '-');
+        const tarballFile = `${sanitizedName}-${version}.tgz`;
+        const tarballPath = path.join(outputDirectory, tarballFile);
+
+        if (!fs.existsSync(tarballPath)) {
+            throw new Error(`Failed to locate packed tarball for ${pkg.name} in ${outputDirectory}`);
+        }
         const stat = fs.statSync(tarballPath);
 
         packageRecords[pkg.name] = {
             name: pkg.name,
             version,
-            tarballFile: matched,
+            tarballFile,
             tarballPath,
             sizeBytes: stat.size,
         };
@@ -202,10 +206,10 @@ export function packCandidateArtifacts(destinationDir, rootDir = REPO_ROOT) {
         packages: packageRecords,
     };
 
-    const manifestPath = path.join(destinationDir, CANDIDATE_MANIFEST_NAME);
+    const manifestPath = path.join(outputDirectory, CANDIDATE_MANIFEST_NAME);
     fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2), 'utf-8');
 
-    return manifest;
+    return { ...manifest, manifestPath };
 }
 
 function resolveCandidateManifestPath(inputPath) {

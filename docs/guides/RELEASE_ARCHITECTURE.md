@@ -9,7 +9,7 @@
 
 ### 1. 发布门禁检验
 
-云端发布先确认 tag 提交可从 `main` 到达，并绑定 `main` push 事件中同一提交的成功 CI。CI 承担类型、样式、测试、浏览器、包契约与真实消费者检查；发布工作流使用该记录复用验收结果。
+云端发布先确认 tag 提交可从 `main` 到达，并绑定 `main` push 事件中同一提交的成功 CI。CI 承担类型、样式、测试、浏览器、包契约与真实消费者检查。发布协调器还会在首次写入 GitHub 或 npm 之前，使用冻结的消费者锁文件对本次待分发的两个 tarball 运行 U1、C1、C3。
 
 发布端继续执行只读生成检查、未消费 Changeset 检查，并构建 UI、CLI 和带官方签名的 Registry 产物。Registry 构建保持独立执行，签名私钥仅在发布环境注入。文档站构建由站点工作流承担。
 
@@ -19,8 +19,8 @@
 
 门禁通过后，云端统一启动状态机协调器执行密封打包与分阶段分发，严格遵循六大状态流转：
 
-1. **`PREPARED`**：先清理并重建 staging 目录，再密封打包各包 tarball 并收集 registry 产物，生成权威快照 `release-manifest.json` 与 `SHA256SUMS` 校验清单；
-2. **`DRAFT_ASSETS_READY`**：先查询两个 npm 精确版本并核对已存在的包，再准备 GitHub Release Draft。协调器清理当前候选未包含的草稿资产，并将 registry、tarball 和清单整组上传。恢复已公开的 Release 时，协调器批量下载资产，比对发布清单中的版本、提交和资产声明，并逐件比对其余资产内容。清单的运行环境字段只记录原发布环境。
+1. **`PREPARED`**：先清理并重建 staging 目录，再通过与 CI 消费者任务共用的归档入口打包 `build:artifact` 的输出。归档阶段禁用打包钩子。协调器收集 Registry 产物，生成 `release-manifest.json` 与 `SHA256SUMS`，核对已发布的精确版本和公开资产，再通过候选清单安装并验收同目录的两个 tarball。C1 和 C3 通过回环 HTTP 读取待分发的 Registry 文件，使用候选 CLI 的严格模式与内置公钥验签。C1 核对 Registry 版本、tag、提交和签名清单中的所有条目。任一验收失败即终止发布。
+2. **`DRAFT_ASSETS_READY`**：协调器清理当前候选未包含的草稿资产，并将通过验收的 Registry、tarball 和发布清单整组上传。恢复已公开的 Release 时，协调器在准备阶段批量下载资产，比对发布清单中的版本、提交和资产声明，并逐件比对其余资产内容。缺少两项签名凭证时，仅当已公开的 Registry 清单移除签名与密钥 ID 后与本次构建清单一致，才可采用已公开的签名清单继续核对和严格验收。发布清单的运行环境字段只记录原发布环境。
 3. **`NPM_PACKAGES_READY`**：使用 `brutx-staging` 标签上传密封 tarball，并确认 npm 可查询到两个包的精确版本。恢复时核对已上传版本的 shasum 和 integrity。上传报错后，精确版本及包身份核验通过才继续。
 4. **`RELEASE_PUBLISHED`**：两个精确版本可查询后，以 `make_latest: "false"` 公开 GitHub Release 的版本化资产。仓库首发时，GitHub 可能自动选取这份正式 Release 作为 `latest`。
 5. **`CHANNELS_ADVANCED`**：依次推进并核验两个 npm 包的渠道。正式版本使用 `latest`，随后更新 GitHub Release 的 `make_latest: "true"`。预发布版本使用 `beta`、`rc` 等对应的 npm 渠道，GitHub Release 保留预发布标记。协调器每次写入前按语义化版本比较目标与当前渠道，保留等于或高于目标的版本。
@@ -208,7 +208,7 @@ GitHub Actions 工作流使用 SHA pin 锁定第三方 Action，由 [.github/dep
 发布链路会对 `registry-manifest.json` 做 Ed25519 签名，并生成版本化快照元数据，CLI 零配置即可验签官方 Registry：
 
 - **Secret 配置**：仓库需配置 `BRUTX_REGISTRY_PRIVATE_KEY`（PKCS8 DER base64 单行）与 `BRUTX_REGISTRY_KEY_ID`（`official-v1`）。私钥对应公钥硬编码于 CLI 的 `OFFICIAL_PUBLIC_KEYS`（`packages/cli/src/lib/constants.ts`），**二者必须匹配**，否则 CLI 严格模式验签会失败
-- **快照与动态元数据**：`brutx-registry-vue build` 编译时动态注入 UI 发布版本号与 Git HEAD commit，并根据 Canonical JSON 规范严密计算覆盖 `name`、`version`、`items`、`keyId`、`releaseTag`、`gitCommit` 六大关键字段的 SHA-256 integrity 摘要，防止任何字段漂移或被单方篡改
-- **签名与双通道分发**：发布流程在 CI 注入私钥自动完成签名，签名后的 manifest 与组件 JSON 随同版本 tarball 一并上传为 GitHub Release 资产。资产同时支持最新端点（`releases/latest/download`）与版本化历史端点（`releases/download/v<version>/`），供 CLI 精确回溯与自愈重放
-- **未签名回退**：Fork / 本地 build 未注入私钥时保持未签名，CLI 默认模式向下兼容跳过签名验证，但仍通过 integrity 摘要保障内容完整
+- **快照与动态元数据**：`brutx-registry-vue build` 编译时动态注入 UI 发布版本号与 Git HEAD commit，按规范化 JSON 计算覆盖 `name`、`schemaVersion`、`registryVersion`、`items`、`releaseTag` 与 `gitCommit` 的 integrity 摘要。CLI 使用该摘要和 `keyId` 对应的信任公钥验证签名。
+- **签名与双通道分发**：发布流程在 CI 注入私钥自动完成签名。两个签名凭证须成对配置，候选必须通过内置公钥的严格验签才会上传。签名后的 manifest 与组件 JSON 随同版本 tarball 一并上传为 GitHub Release 资产，分别通过最新端点（`releases/latest/download`）与版本化历史端点（`releases/download/v<version>/`）分发。
+- **本地构建**：Fork 和本地构建可生成未签名 Registry，常规消费者矩阵可继续使用本地 Registry。正式发布验收按阶段门禁验证签名。
 - **双哈希不可变校验**：发布状态机针对 npm 已存在版本与发布清单生成 `SHA256SUMS`，并在发布中比对本地密封 tarball 与远程 npm 注册表的 `shasum` 与 `integrity`，彻底杜绝内容静默覆盖

@@ -2,10 +2,13 @@ import crypto from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
+import { packCandidateArtifacts } from '../testing/consumer-artifacts.mjs';
+import { serveConsumerRegistry } from '../testing/consumer-registry.mjs';
 
 const requireFromCli = createRequire(new URL('../../packages/cli/package.json', import.meta.url));
 const { compare, parse, validRange } = requireFromCli('semver');
@@ -13,6 +16,8 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../
 const isWin = process.platform === 'win32';
 const NPM_UPLOAD_TAG = 'brutx-staging';
 const LATEST_CHANNEL = 'latest';
+const REGISTRY_MANIFEST = 'registry-manifest.json';
+const REGISTRY_METADATA_FILES = new Set([REGISTRY_MANIFEST, 'index.json', 'registry-sbom.json']);
 
 function parseVersion(value, source) {
     const version = parse(value);
@@ -112,61 +117,13 @@ export class DefaultReleaseAdapter {
         return JSON.parse(readFileSync(pkgPath, 'utf-8')).version;
     }
 
-    getGitHeadCommit() {
-        const res = spawnSync('git', ['rev-parse', 'HEAD'], {
-            cwd: this.rootDir,
-            encoding: 'utf-8',
-        });
-        if (res.status !== 0) {
-            return 'unknown';
-        }
-        return res.stdout.trim();
-    }
-
     async packArtifacts(stagingDir) {
         if (existsSync(stagingDir)) {
             rmSync(stagingDir, { recursive: true, force: true });
         }
-        mkdirSync(stagingDir, { recursive: true });
-
-        // 1. Pack UI
-        const uiDir = path.join(this.rootDir, 'packages', 'ui');
-        const uiPackRes = spawnSync('pnpm', ['pack', '--pack-destination', stagingDir], {
-            cwd: uiDir,
-            encoding: 'utf-8',
-            shell: isWin,
-        });
-        if (uiPackRes.status !== 0) {
-            throw new Error(`Failed to pack brutx-ui-vue: ${uiPackRes.stderr}`);
-        }
-
-        // 2. Pack CLI
-        const cliDir = path.join(this.rootDir, 'packages', 'cli');
-        const cliPackRes = spawnSync('pnpm', ['pack', '--pack-destination', stagingDir], {
-            cwd: cliDir,
-            encoding: 'utf-8',
-            shell: isWin,
-        });
-        if (cliPackRes.status !== 0) {
-            throw new Error(`Failed to pack brutx-vue: ${cliPackRes.stderr}`);
-        }
-
-        const uiVersion = this.getUiVersion();
-        const cliVersion = this.getCliVersion();
-        const channel = resolveNpmChannel(parseVersion(uiVersion, 'brutx-ui-vue'));
-        const uiTarball = `brutx-ui-vue-${uiVersion}.tgz`;
-        const cliTarball = `brutx-vue-${cliVersion}.tgz`;
-        const uiTarballPath = path.join(stagingDir, uiTarball);
-        const cliTarballPath = path.join(stagingDir, cliTarball);
-
-        if (!existsSync(uiTarballPath) || !existsSync(cliTarballPath)) {
-            throw new Error('Could not find packaged candidate tarballs matching versions in staging directory');
-        }
-
-        // 3. 收集 Registry 资产
+        const candidate = packCandidateArtifacts(stagingDir, this.rootDir);
         const registryDir = path.join(this.rootDir, 'packages', 'registry', 'registry');
         const registryFiles = [];
-        let registryManifestDigest = '';
         if (existsSync(registryDir)) {
             const rFiles = readdirSync(registryDir).filter(f => f.endsWith('.json') && !f.endsWith('deps.json'));
             for (const rf of rFiles) {
@@ -175,18 +132,31 @@ export class DefaultReleaseAdapter {
                 const content = readFileSync(src);
                 writeFileSync(dest, content);
                 registryFiles.push(dest);
-                if (rf === 'registry-manifest.json') {
-                    try {
-                        const parsed = JSON.parse(content.toString('utf-8'));
-                        registryManifestDigest = parsed.digest || '';
-                    } catch {
-                        // ignore
-                    }
-                }
             }
         }
 
-        // 4. 计算生成 SHA256SUMS
+        const artifacts = {
+            candidateManifestPath: candidate.manifestPath,
+            uiTarball: candidate.packages['brutx-ui-vue'].tarballPath,
+            cliTarball: candidate.packages['brutx-vue'].tarballPath,
+            sha256SumsPath: path.join(stagingDir, 'SHA256SUMS'),
+            releaseManifestPath: path.join(stagingDir, 'release-manifest.json'),
+            registryFiles,
+        };
+        this.sealArtifacts(artifacts);
+        return artifacts;
+    }
+
+    sealArtifacts(artifacts) {
+        const { uiTarball: uiTarballPath, cliTarball: cliTarballPath, registryFiles, sha256SumsPath } = artifacts;
+        const candidate = JSON.parse(readFileSync(artifacts.candidateManifestPath, 'utf8'));
+        const uiVersion = candidate.packages['brutx-ui-vue'].version;
+        const cliVersion = candidate.packages['brutx-vue'].version;
+        const channel = resolveNpmChannel(parseVersion(uiVersion, 'brutx-ui-vue'));
+        const manifestPath = registryFiles.find(file => path.basename(file) === REGISTRY_MANIFEST);
+        const registryManifestDigest = manifestPath ? JSON.parse(readFileSync(manifestPath, 'utf8')).digest || '' : '';
+
+        // 生成 SHA256SUMS
         const sumsLines = [
             `${computeFileSha256(uiTarballPath)}  ${path.basename(uiTarballPath)}`,
             `${computeFileSha256(cliTarballPath)}  ${path.basename(cliTarballPath)}`,
@@ -196,16 +166,12 @@ export class DefaultReleaseAdapter {
         }
         sumsLines.sort();
 
-        const sha256SumsPath = path.join(stagingDir, 'SHA256SUMS');
         writeFileSync(sha256SumsPath, sumsLines.join('\n') + '\n');
-
-        // 5. 生成 release-manifest.json
-        const gitCommit = this.getGitHeadCommit();
 
         const releaseManifest = {
             schema: 'https://brutx.dev/schemas/release-manifest.v1.json',
             tag: `v${uiVersion}`,
-            gitCommit,
+            gitCommit: candidate.gitCommit,
             registryVersion: uiVersion,
             registryManifestDigest,
             packages: {
@@ -254,16 +220,82 @@ export class DefaultReleaseAdapter {
             },
         };
 
-        const releaseManifestPath = path.join(stagingDir, 'release-manifest.json');
-        writeFileSync(releaseManifestPath, JSON.stringify(releaseManifest, null, 2) + '\n');
+        writeFileSync(artifacts.releaseManifestPath, JSON.stringify(releaseManifest, null, 2) + '\n');
+    }
 
-        return {
-            uiTarball: uiTarballPath,
-            cliTarball: cliTarballPath,
-            sha256SumsPath,
-            releaseManifestPath,
-            registryFiles,
-        };
+    async restorePublishedRegistry(artifacts, directory) {
+        const file = artifacts.registryFiles.find(file => path.basename(file) === REGISTRY_MANIFEST);
+        if (!file) return;
+        const local = JSON.parse(readFileSync(file, 'utf8'));
+        if (Object.hasOwn(local, 'signature') || Object.hasOwn(local, 'keyId')) return;
+
+        const publishedBytes = readFileSync(path.join(directory, REGISTRY_MANIFEST));
+        const { signature, keyId, ...published } = JSON.parse(publishedBytes);
+        if (signature && keyId && isDeepStrictEqual(local, published)) {
+            writeFileSync(file, publishedBytes);
+            this.sealArtifacts(artifacts);
+        }
+    }
+
+    async verifyConsumerArtifacts(artifacts) {
+        const candidate = JSON.parse(readFileSync(artifacts.releaseManifestPath, 'utf8'));
+        const manifestPath = artifacts.registryFiles.find(file => path.basename(file) === REGISTRY_MANIFEST);
+        if (!manifestPath) throw new Error('Release Registry manifest is missing.');
+        const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+        if (!manifest.signature || !manifest.keyId) throw new Error('Release Registry manifest must have a signature and key ID.');
+        if (manifest.name !== 'brutx-ui-vue' || typeof manifest.schemaVersion !== 'number'
+            || !manifest.items || typeof manifest.items !== 'object' || Array.isArray(manifest.items)
+            || !manifest.integrity || manifest.digest !== manifest.integrity) {
+            throw new Error('Release Registry manifest is missing signed snapshot fields.');
+        }
+        if (manifest.registryVersion !== candidate.registryVersion || manifest.releaseTag !== candidate.tag
+            || manifest.gitCommit !== candidate.gitCommit) {
+            throw new Error(`Release Registry manifest does not match ${candidate.tag} at ${candidate.gitCommit}.`);
+        }
+        const entries = Object.keys(manifest.items);
+        const stagedItems = new Set(artifacts.registryFiles.map(file => path.basename(file))
+            .filter(name => !REGISTRY_METADATA_FILES.has(name)));
+        if (entries.length !== manifest.itemCount || stagedItems.size !== entries.length
+            || entries.some(name => !stagedItems.has(`${name}.json`))) {
+            throw new Error('Release Registry manifest does not match the staged item files.');
+        }
+
+        const env = { ...process.env };
+        for (const variable of [
+            'BRUTX_UPDATE_CONSUMER_LOCKS',
+            'GH_TOKEN',
+            'GITHUB_TOKEN',
+            'NODE_AUTH_TOKEN',
+            'NPM_CONFIG_USERCONFIG',
+            'TURBO_TOKEN',
+            'BRUTX_REGISTRY_PUBLIC_KEYS',
+            'BRUTX_REGISTRY_PRIVATE_KEY',
+            'BRUTX_REGISTRY_KEY_ID',
+            'BRUTX_REQUIRE_SIGNATURE',
+            'BRUTX_OFFLINE',
+            'ACTIONS_ID_TOKEN_REQUEST_TOKEN',
+            'ACTIONS_ID_TOKEN_REQUEST_URL',
+        ]) delete env[variable];
+
+        const registry = await serveConsumerRegistry(artifacts.registryFiles);
+        try {
+            const child = spawn(process.execPath, [
+                'packages/cli/scripts/test-consumers.mjs',
+                '--parallel', '--all', '--artifacts', artifacts.candidateManifestPath,
+            ], {
+                cwd: this.rootDir,
+                env: {
+                    ...env,
+                    BRUTX_CONSUMER_REGISTRY_URL: registry.url,
+                    BRUTX_CONSUMER_REGISTRY_DIRECTORY: path.dirname(manifestPath),
+                },
+                stdio: 'inherit',
+            });
+            const [status, signal] = await once(child, 'exit');
+            if (status !== 0) throw new Error(`Release consumer verification failed: ${signal ?? status}`);
+        } finally {
+            await registry.close();
+        }
     }
 
     async getGithubRelease(tag) {
@@ -475,7 +507,7 @@ export class ReleaseCoordinator {
     }
 
     async execute(options = {}) {
-        const stagingDir = options.stagingDir ?? path.join(repoRoot, 'tmp', 'release-staging');
+        const stagingDir = path.resolve(options.stagingDir ?? path.join(repoRoot, 'tmp', 'release-staging'));
         const uiVersion = this.adapter.getUiVersion();
         const cliVersion = this.adapter.getCliVersion();
         const releaseTag = options.tag ?? `v${uiVersion}`;
@@ -503,7 +535,6 @@ export class ReleaseCoordinator {
 
         // 阶段 1：打包密封资产 (PREPARED)
         const artifacts = await this.adapter.packArtifacts(stagingDir);
-        summary.stagesCompleted.push(ReleaseStage.PREPARED);
 
         const packagesToPublish = [
             { name: 'brutx-ui-vue', version: uiVersion, semver: uiSemver, tarball: artifacts.uiTarball },
@@ -520,7 +551,6 @@ export class ReleaseCoordinator {
             }
         }
 
-        // 阶段 2：按同一候选准备整份 GitHub 草稿 (DRAFT_ASSETS_READY)
         const allAssetPaths = [
             artifacts.uiTarball,
             artifacts.cliTarball,
@@ -535,12 +565,18 @@ export class ReleaseCoordinator {
         }
 
         const names = new Set(allAssetPaths.map(file => path.basename(file)));
-        if (ghRelease.exists && !ghRelease.isDraft) {
+        const isPublished = ghRelease.exists && !ghRelease.isDraft;
+        if (isPublished) {
             if (ghRelease.assets.length !== names.size || ghRelease.assets.some(asset => !names.has(asset.name))) {
                 throw new Error(`Release blocked: Published GitHub Release ${releaseTag} has a different candidate. Prepare a new version.`);
             }
-            await this.verifyPublishedAssets(releaseTag, artifacts.releaseManifestPath, allAssetPaths);
-        } else {
+            await this.verifyPublishedAssets(releaseTag, artifacts, allAssetPaths);
+        }
+        await this.adapter.verifyConsumerArtifacts(artifacts);
+        summary.stagesCompleted.push(ReleaseStage.PREPARED);
+
+        // 阶段 2：按已通过验收的候选准备整份 GitHub 草稿 (DRAFT_ASSETS_READY)
+        if (!isPublished) {
             if (!ghRelease.exists) {
                 await this.adapter.createDraftRelease(releaseTag, options.releaseNotes || `Release ${releaseTag}`, {
                     makeLatest: 'false',
@@ -623,10 +659,12 @@ export class ReleaseCoordinator {
         return summary;
     }
 
-    async verifyPublishedAssets(tag, manifestPath, assetPaths) {
+    async verifyPublishedAssets(tag, artifacts, assetPaths) {
         const directory = mkdtempSync(path.join(os.tmpdir(), 'brutx-published-assets-'));
         try {
             await this.adapter.downloadReleaseAssets(tag, directory);
+            await this.adapter.restorePublishedRegistry(artifacts, directory);
+            const manifestPath = artifacts.releaseManifestPath;
             const publishedManifest = path.join(directory, path.basename(manifestPath));
             if (!isDeepStrictEqual(readCandidateIdentity(publishedManifest), readCandidateIdentity(manifestPath))) {
                 throw new Error(`Release blocked: Published GitHub Release ${tag} has a different candidate. Prepare a new version.`);

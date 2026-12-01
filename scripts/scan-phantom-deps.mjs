@@ -210,6 +210,7 @@ for (const pkgInfo of workspacePackages) {
     ...Object.keys(manifest.peerDependencies ?? {}),
     ...Object.keys(manifest.optionalDependencies ?? {}),
   ])
+  if (manifest.name && manifest.exports != null) declaredDeps.add(manifest.name)
 
   const phantoms = scanDir(pkgInfo.dir, declaredDeps)
   scanResults.push({

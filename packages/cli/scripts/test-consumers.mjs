@@ -24,7 +24,10 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const cliPackageRoot = path.resolve(__dirname, '..');
 const repoRoot = path.resolve(cliPackageRoot, '../..');
-const localRegistryDir = path.join(repoRoot, 'packages/registry/registry');
+const registryDirectory = process.env.BRUTX_CONSUMER_REGISTRY_DIRECTORY
+    ?? path.join(repoRoot, 'packages/registry/registry');
+const releaseRegistryUrl = process.env.BRUTX_CONSUMER_REGISTRY_URL;
+const releaseRegistryFlag = releaseRegistryUrl ? ' --require-signature' : '';
 const consumerLockDirectory = path.join(__dirname, 'fixtures/consumers');
 
 const ALL_CONSUMER_IDS = Object.freeze(['U1', 'C1', 'C3']);
@@ -292,7 +295,7 @@ export function assertC1UpdateDifferences(differences) {
     }
 }
 
-function registryUrl(directory = localRegistryDir) {
+function registryUrl(directory = registryDirectory) {
     return `file://${directory.replace(/\\/g, '/')}`;
 }
 
@@ -953,7 +956,7 @@ function projectC1Components(tempConsumerDir) {
         'tsx',
         path.join(__dirname, 'fixtures/consumer-project-projection.ts'),
         tempConsumerDir,
-        localRegistryDir,
+        registryDirectory,
         JSON.stringify(C1_UPDATE_COMPONENT_NAMES),
         projectionPath,
     ], {
@@ -1052,7 +1055,7 @@ function assertC1PublicIndexes(tempConsumerDir) {
         const indexPath = path.join(tempConsumerDir, 'src/components/ui', componentName, PUBLIC_COMPONENT_INDEX_FILENAME);
         assertFile(indexPath, `Expected generated public index for ${componentName}: ${indexPath}`);
         const actual = projectPublicIndexExports(fs.readFileSync(indexPath, 'utf-8'));
-        const expected = projectPublicIndexExports(readRegistryPublicIndex(localRegistryDir, componentName));
+        const expected = projectPublicIndexExports(readRegistryPublicIndex(registryDirectory, componentName));
         if (JSON.stringify(actual) !== JSON.stringify(expected)) {
             throw new Error(
                 `Public index ${indexPath} does not match the current Registry projection. ` +
@@ -1102,11 +1105,22 @@ async function runC1(manifest, artifactSummary) {
             env: consumerEnv(),
         });
         assertNoWorktreePackageLinks(tempConsumerDir);
+        if (releaseRegistryUrl) {
+            console.log('[C1] Verifying the staged Registry with the packed strict client...');
+            const verifier = path.join(tempConsumerDir, 'verify-release-registry.mjs');
+            fs.copyFileSync(path.join(__dirname, 'fixtures', 'verify-release-registry.mjs'), verifier);
+            execFileSync(process.execPath, [
+                verifier,
+                releaseRegistryUrl,
+                manifest.packages[CONSUMER_ARTIFACT_NAMES.U1].version,
+                manifest.gitCommit,
+            ], { cwd: tempConsumerDir, env: consumerEnv(), stdio: 'inherit' });
+        }
         execFileSync('pnpm', [
             'exec',
             'tsx',
             path.join(__dirname, 'fixtures/consumer-registry.ts'),
-            localRegistryDir,
+            registryDirectory,
             baselineRegistry,
             JSON.stringify(C1_UPDATE_TARGET_FILES),
         ], {
@@ -1151,15 +1165,15 @@ async function runC1(manifest, artifactSummary) {
             throw new Error('C1 fixture marker unexpectedly existed before the update protection check.');
         }
         writeText(buttonPath, buttonBeforeUpdate.replace('</template>', `    ${localMarker}\n</template>`));
-        const candidateRegistryUrl = registryUrl();
+        const candidateRegistryUrl = releaseRegistryUrl ?? registryUrl();
         const updateComponents = C1_UPDATE_COMPONENT_NAMES.join(' ');
-        const diffOutput = execWithLogging(`pnpm exec brutx-vue diff ${updateComponents} --json --no-cache --registry "${candidateRegistryUrl}"`, {
+        const diffOutput = execWithLogging(`pnpm exec brutx-vue diff ${updateComponents} --json --no-cache --registry "${candidateRegistryUrl}"${releaseRegistryFlag}`, {
             cwd: tempConsumerDir,
             env: consumerEnv(),
         });
         const differences = JSON.parse(diffOutput);
         assertC1UpdateDifferences(differences);
-        execWithLogging(`pnpm exec brutx-vue update ${updateComponents} --yes --no-cache --registry "${candidateRegistryUrl}"`, {
+        execWithLogging(`pnpm exec brutx-vue update ${updateComponents} --yes --no-cache --registry "${candidateRegistryUrl}"${releaseRegistryFlag}`, {
             cwd: tempConsumerDir,
             env: consumerEnv(),
         });
@@ -1174,7 +1188,7 @@ async function runC1(manifest, artifactSummary) {
             ?? path.join(path.dirname(manifest.packages['brutx-ui-vue'].tarballPath), 'consumers'), 'C1');
         writeJson(path.join(replayEvidence, 'replay.json'), {
             baselineDigest: JSON.parse(fs.readFileSync(path.join(baselineRegistry, 'registry-manifest.json'), 'utf8')).digest,
-            candidateDigest: JSON.parse(fs.readFileSync(path.join(localRegistryDir, 'registry-manifest.json'), 'utf8')).digest,
+            candidateDigest: JSON.parse(fs.readFileSync(path.join(registryDirectory, 'registry-manifest.json'), 'utf8')).digest,
             differences,
             updateTargets: C1_UPDATE_COMPONENT_NAMES,
             updatedTargetFiles: updatedFiles.targetFiles,
@@ -1247,12 +1261,12 @@ async function runC3(manifest, artifactSummary) {
             env: consumerEnv(),
         });
         assertNoWorktreePackageLinks(tempMonorepoDir);
-        const localRegistryUrl = registryUrl();
+        const source = releaseRegistryUrl ?? registryUrl();
         execWithLogging('pnpm exec brutx-vue init -y', {
             cwd: appDir,
             env: consumerEnv(),
         });
-        execWithLogging(`pnpm exec brutx-vue add button --yes --no-cache --registry "${localRegistryUrl}"`, {
+        execWithLogging(`pnpm exec brutx-vue add button --yes --no-cache --registry "${source}"${releaseRegistryFlag}`, {
             cwd: appDir,
             env: consumerEnv(),
         });

@@ -4,9 +4,13 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { installFakePnpm } from './fake-pnpm.mjs';
+import { loadCandidateArtifacts, packCandidateArtifacts } from '../../testing/consumer-artifacts.mjs';
+import { serveConsumerRegistry } from '../../testing/consumer-registry.mjs';
+import { verifyReleaseRegistry } from '../../../packages/cli/scripts/fixtures/verify-release-registry.mjs';
 import {
     DefaultReleaseAdapter,
     ReleaseCoordinator,
@@ -62,10 +66,6 @@ class MockReleaseAdapter {
         return this.cliVersion;
     }
 
-    getGitHeadCommit() {
-        return this.gitHeadCommit;
-    }
-
     async packArtifacts(stagingDir) {
         fs.mkdirSync(stagingDir, { recursive: true });
 
@@ -118,6 +118,10 @@ class MockReleaseAdapter {
         return { ...this.githubRelease };
     }
 
+    async verifyConsumerArtifacts(artifacts) {
+        this.calls.push({ method: 'verifyConsumerArtifacts', artifacts });
+    }
+
     async createDraftRelease(tag, notes, options = {}) {
         this.calls.push({ method: 'createDraftRelease', tag, notes, options });
         this.githubRelease = {
@@ -156,6 +160,8 @@ class MockReleaseAdapter {
             fs.writeFileSync(path.join(directory, name), bytes);
         }
     }
+
+    async restorePublishedRegistry() {}
 
     async publishGithubRelease(tag, options = {}) {
         this.calls.push({ method: 'publishGithubRelease', tag, options });
@@ -250,6 +256,171 @@ writeFileSync(path.join(destination, pkg.name + '-' + pkg.version + '.tgz'), pkg
     }
 });
 
+it('打包帮助脚本变更后仍使用预构建导出，并验收两端上传的实际 tarball', async (context) => {
+    const fixture = new MockReleaseAdapter();
+    context.after(() => fixture.cleanup());
+    const rootDir = fixture.tmpDir;
+    const git = args => execFileSync('git', args, { cwd: rootDir, encoding: 'utf8' }).trim();
+    git(['init', '-q']);
+    fs.writeFileSync(path.join(rootDir, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
+    const packages = [
+        { name: 'brutx-ui-vue', dir: 'packages/ui', version: fixture.uiVersion },
+        { name: 'brutx-vue', dir: 'packages/cli', version: fixture.cliVersion },
+    ];
+    for (const pkg of packages) {
+        const directory = path.join(rootDir, pkg.dir);
+        fs.mkdirSync(directory, { recursive: true });
+        fs.writeFileSync(path.join(directory, 'package.json'), JSON.stringify({
+            name: pkg.name,
+            version: pkg.version,
+            type: 'module',
+            exports: './built.js',
+            files: ['built.js', 'hook.js'],
+            scripts: { prepack: 'node configure-pack.cjs' },
+        }));
+        fs.writeFileSync(path.join(directory, 'built.js'), 'export default "built";\n');
+        fs.writeFileSync(path.join(directory, 'hook.js'), 'export default "hook";\n');
+        fs.writeFileSync(path.join(directory, 'configure-pack.cjs'), '\n');
+    }
+    const commit = message => {
+        git(['add', 'packages', 'pnpm-workspace.yaml']);
+        git(['-c', 'user.name=Release Fixture', '-c', 'user.email=release@example.test', 'commit', '-qm', message]);
+        return git(['rev-parse', 'HEAD']);
+    };
+    const previousCommit = commit('构建包夹具');
+    const candidateDirectory = path.join(rootDir, 'candidate');
+    const previous = packCandidateArtifacts(candidateDirectory, rootDir);
+    assert.equal(previous.gitCommit, previousCommit);
+    const previouslyPacked = Object.values(previous.packages).map(pkg => fs.readFileSync(pkg.tarballPath));
+    for (const pkg of packages) {
+        fs.writeFileSync(path.join(rootDir, pkg.dir, 'configure-pack.cjs'), `
+const fs = require('node:fs');
+const manifest = JSON.parse(fs.readFileSync('package.json'));
+manifest.exports = './hook.js';
+fs.writeFileSync('package.json', JSON.stringify(manifest));
+`);
+    }
+    const candidateCommit = commit('调整打包帮助脚本');
+    assert.notEqual(candidateCommit, previousCommit);
+    const hookDirectory = path.join(rootDir, 'with-hooks');
+    fs.mkdirSync(hookDirectory);
+    for (const pkg of packages) {
+        const result = spawnSync('pnpm', ['pack', '--pack-destination', hookDirectory], {
+            cwd: path.join(rootDir, pkg.dir),
+            encoding: 'utf8',
+            shell: process.platform === 'win32',
+        });
+        assert.equal(result.status, 0, result.stderr);
+        const archive = path.join(hookDirectory, `${pkg.name}-${pkg.version}.tgz`);
+        assert.equal(JSON.parse(execFileSync('tar', ['-xOf', archive, 'package/package.json'])).exports, './hook.js');
+    }
+    git(['restore', 'packages/ui/package.json', 'packages/cli/package.json']);
+    const candidate = packCandidateArtifacts(candidateDirectory, rootDir);
+    assert.equal(candidate.gitCommit, candidateCommit);
+    assert.deepEqual(Object.values(candidate.packages).map(pkg => fs.readFileSync(pkg.tarballPath)), previouslyPacked);
+
+    const registryDirectory = path.join(rootDir, 'packages/registry/registry');
+    fs.mkdirSync(registryDirectory, { recursive: true });
+    const unsignedRegistry = {
+        name: 'brutx-ui-vue',
+        schemaVersion: 1,
+        registryVersion: fixture.uiVersion,
+        releaseTag: `v${fixture.uiVersion}`,
+        gitCommit: candidateCommit,
+        itemCount: 1,
+        items: { button: { integrity: 'fixture-digest' } },
+        integrity: 'fixture-digest',
+        digest: 'fixture-digest',
+    };
+    const signedRegistry = { ...unsignedRegistry, signature: 'fixture-signature', keyId: 'fixture-key' };
+    const workspaceManifest = path.join(registryDirectory, 'registry-manifest.json');
+    fs.writeFileSync(workspaceManifest, JSON.stringify(signedRegistry));
+    fs.writeFileSync(path.join(registryDirectory, 'button.json'), JSON.stringify({ name: 'button' }));
+    const scriptPath = path.join(rootDir, 'packages/cli/scripts/test-consumers.mjs');
+    fs.mkdirSync(path.dirname(scriptPath));
+    fs.writeFileSync(scriptPath, `
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { cpSync, mkdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { loadCandidateArtifacts } from ${JSON.stringify(new URL('../../testing/consumer-artifacts.mjs', import.meta.url).href)};
+
+assert.deepEqual(process.argv.slice(2, 5), ['--parallel', '--all', '--artifacts']);
+assert.equal(process.env.BRUTX_UPDATE_CONSUMER_LOCKS, undefined);
+assert.equal(process.env.NODE_AUTH_TOKEN, undefined);
+assert.equal(process.env.BRUTX_REGISTRY_PUBLIC_KEYS, undefined);
+const candidate = loadCandidateArtifacts(process.argv[5]);
+assert.equal(candidate.gitCommit, ${JSON.stringify(candidateCommit)});
+const registry = process.env.BRUTX_CONSUMER_REGISTRY_URL;
+const registryDirectory = process.env.BRUTX_CONSUMER_REGISTRY_DIRECTORY;
+assert.equal(registryDirectory, path.dirname(process.argv[5]));
+const manifestResponse = await fetch(registry + '/registry-manifest.json');
+assert.equal(await manifestResponse.text(), readFileSync(path.join(registryDirectory, 'registry-manifest.json'), 'utf8'));
+assert.equal((await fetch(registry + '/button.json')).status, 200);
+assert.equal((await fetch(registry + '/release-manifest.json')).status, 404);
+for (const { name, tarballPath, tarballFile } of Object.values(candidate.packages)) {
+    const installed = path.join('consumer', name);
+    mkdirSync(installed, { recursive: true });
+    execFileSync('tar', ['-xf', tarballPath, '-C', installed]);
+    const manifest = JSON.parse(readFileSync(path.join(installed, 'package/package.json')));
+    assert.equal(manifest.name, name);
+    const entry = pathToFileURL(path.resolve(installed, 'package', manifest.exports));
+    assert.equal((await import(entry)).default, 'built');
+    cpSync(tarballPath, path.join('consumer', tarballFile));
+}
+`);
+    const adapter = new DefaultReleaseAdapter({ rootDir });
+    context.mock.method(fixture, 'packArtifacts', adapter.packArtifacts.bind(adapter));
+    context.mock.method(fixture, 'restorePublishedRegistry', adapter.restorePublishedRegistry.bind(adapter));
+    context.mock.method(fixture, 'verifyConsumerArtifacts', async artifacts => {
+        const loaded = loadCandidateArtifacts(artifacts.candidateManifestPath);
+        assert.equal(loaded.packages[packages[0].name].tarballPath, artifacts.uiTarball);
+        assert.equal(loaded.packages[packages[1].name].tarballPath, artifacts.cliTarball);
+        await adapter.verifyConsumerArtifacts(artifacts);
+    });
+    const stagingDir = path.join(rootDir, 'release staging');
+    const environmentOverrides = {
+        BRUTX_UPDATE_CONSUMER_LOCKS: '1',
+        NODE_AUTH_TOKEN: 'test-auth-token',
+        BRUTX_REGISTRY_PUBLIC_KEYS: 'test-trust-override',
+    };
+    const previousEnvironment = Object.fromEntries(Object.keys(environmentOverrides).map(name => [name, process.env[name]]));
+    Object.assign(process.env, environmentOverrides);
+    try {
+        const coordinator = new ReleaseCoordinator(fixture);
+        for (const [manifest, error] of [
+            [unsignedRegistry, /must have a signature and key ID/],
+            [{ ...unsignedRegistry, signature: signedRegistry.signature }, /must have a signature and key ID/],
+            [{ ...signedRegistry, registryVersion: '0.1.0' }, /does not match v0.2.0/],
+        ]) {
+            fs.writeFileSync(workspaceManifest, JSON.stringify(manifest));
+            await assert.rejects(coordinator.execute({ stagingDir }), error);
+            assert.equal(fixture.githubRelease.exists, false);
+            assert.equal(fixture.publishedNpmPackages.length, 0);
+        }
+        fs.writeFileSync(workspaceManifest, JSON.stringify(signedRegistry));
+        await coordinator.execute({ stagingDir });
+        fs.writeFileSync(workspaceManifest, JSON.stringify(unsignedRegistry));
+        const published = fixture.githubRelease.assets;
+        const resumed = await coordinator.execute({ stagingDir });
+        assert.equal(resumed.recovered, true);
+        assert.equal(fixture.githubRelease.assets, published);
+        assert.equal(fs.readFileSync(path.join(stagingDir, 'registry-manifest.json'), 'utf8'), JSON.stringify(signedRegistry));
+    } finally {
+        for (const [name, value] of Object.entries(previousEnvironment)) {
+            if (value === undefined) delete process.env[name];
+            else process.env[name] = value;
+        }
+    }
+    for (const { name, tarballPath, tarballFile } of Object.values(candidate.packages)) {
+        const verified = fs.readFileSync(path.join(rootDir, 'consumer', tarballFile));
+        assert.deepEqual(verified, fs.readFileSync(tarballPath));
+        assert.deepEqual(fixture.githubRelease.assets.find(asset => asset.name === tarballFile).bytes, verified);
+        assert.equal(fixture.npmPackages[name].integrity, computeSri(verified));
+    }
+});
+
 it('DefaultReleaseAdapter 将 pnpm JSON 错误识别为未发布版本', async () => {
     const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'brutx-release-query-'));
     const binDir = path.join(fixtureRoot, 'bin');
@@ -271,6 +442,63 @@ console.log(JSON.stringify({
         process.env.PATH = previousPath;
         fs.rmSync(fixtureRoot, { recursive: true, force: true });
     }
+});
+
+it('严格客户端验收签名 Registry 的候选版本和实际条目', async context => {
+    const requireFromCli = createRequire(new URL('../../../packages/cli/package.json', import.meta.url));
+    const { tsImport } = requireFromCli('tsx/esm/api');
+    const { RegistryClient } = await tsImport('../../../packages/cli/src/lib/registry-client.ts', import.meta.url);
+    const { computeRegistryIntegrity, computeRegistryManifestIntegrity } =
+        await tsImport('../../../packages/shared/src/registry.ts', import.meta.url);
+    const { privateKey, publicKey } = crypto.generateKeyPairSync('ed25519');
+    const keyId = 'fixture-registry-key';
+    const trustedPublicKeys = [{ keyId, publicKey: publicKey.export({ format: 'der', type: 'spki' }).toString('base64') }];
+    const version = '0.2.0';
+    const commit = '8156823d0da83e07290d8d8e76fbc6c980cdfe8f';
+    const files = [{ path: 'components/ui/button/Button.vue', type: 'registry:ui', content: '<template>验收</template>' }];
+    const button = {
+        name: 'button', type: 'registry:ui', title: '按钮', description: '发布验收夹具',
+        category: 'action', status: 'stable', cssVars: {}, tailwind: {}, dependencies: [], registryDependencies: [],
+        files, integrity: computeRegistryIntegrity(files),
+    };
+    const base = {
+        name: 'brutx-ui-vue', schemaVersion: 1, registryVersion: version, releaseTag: `v${version}`,
+        gitCommit: commit, itemCount: 1, items: { button: { integrity: button.integrity } },
+    };
+    const integrity = computeRegistryManifestIntegrity(base);
+    const manifest = { ...base, integrity, digest: integrity };
+    const sign = key => crypto.sign(null, Buffer.from(integrity), key).toString('base64');
+    const valid = { ...manifest, keyId, signature: sign(privateKey) };
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'brutx-release-registry-'));
+    context.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+    const manifestPath = path.join(directory, 'registry-manifest.json');
+    const buttonPath = path.join(directory, 'button.json');
+    fs.writeFileSync(buttonPath, JSON.stringify(button));
+    const registry = await serveConsumerRegistry([manifestPath, buttonPath]);
+    context.after(() => registry.close());
+    const run = (candidate, expectedVersion = version, expectedCommit = commit) => {
+        fs.writeFileSync(manifestPath, JSON.stringify(candidate));
+        return verifyReleaseRegistry(new RegistryClient({
+            sources: [registry.url], trustedPublicKeys, requireSignature: true, offline: false, useCache: false,
+        }), expectedVersion, expectedCommit);
+    };
+    await run(valid);
+    for (const invalid of [
+        manifest,
+        { ...manifest, signature: valid.signature },
+        { ...valid, keyId: 'untrusted-key' },
+        { ...valid, signature: sign(crypto.generateKeyPairSync('ed25519').privateKey) },
+        { ...valid, registryVersion: '0.1.0' },
+    ]) {
+        await assert.rejects(run(invalid), { code: 'REGISTRY_SIGNATURE_INVALID' });
+    }
+    await assert.rejects(run(valid, '0.1.0'), /does not match release v0.1.0/);
+    await assert.rejects(run(valid, version, 'different-commit'), /does not match release/);
+    await assert.rejects(verifyReleaseRegistry(new RegistryClient({
+        sources: [registry.url], requireSignature: true, offline: false, useCache: false,
+    }), version, commit), { code: 'REGISTRY_SIGNATURE_INVALID' });
+    fs.writeFileSync(buttonPath, JSON.stringify({ ...button, files: [{ ...files[0], content: '<template>更换内容</template>' }] }));
+    await assert.rejects(run(valid), /integrity/);
 });
 
 describe('发布适配器远端查询', () => {
@@ -410,6 +638,34 @@ describe('ReleaseCoordinator 状态机与故障恢复测试', () => {
         const coordinator = new ReleaseCoordinator(adapter);
         const stagingDir = path.join(adapter.tmpDir, 'staging');
         return { adapter, release: () => coordinator.execute({ stagingDir, provenance: true }) };
+    }
+
+    for (const state of ['新发布', '草稿恢复', '公开恢复']) {
+        it(`${state}的真实消费者验收失败时保留远端状态`, async context => {
+            const { adapter, release } = setupRelease(context);
+            if (state !== '新发布') {
+                await release();
+                adapter.githubRelease.isDraft = state === '草稿恢复';
+                if (adapter.githubRelease.isDraft) adapter.githubRelease.assets.push({ name: 'obsolete.json' });
+                for (const name of packages) adapter.npmPackages[name].distTags.latest = '0.1.9';
+                adapter.githubLatestTag = 'v0.1.9';
+            }
+            const assets = adapter.githubRelease.assets;
+            adapter.calls.length = 0;
+            const verify = adapter.verifyConsumerArtifacts.bind(adapter);
+            context.mock.method(adapter, 'verifyConsumerArtifacts', async artifacts => {
+                await verify(artifacts);
+                throw new Error('C3 frozen consumer install failed');
+            });
+
+            await assert.rejects(release(), /C3 frozen consumer install failed/);
+            assert.equal(adapter.githubRelease.assets, assets);
+            assert.deepEqual(adapter.calls.map(call => call.method), [
+                'getNpmPackageInfo', 'getNpmPackageInfo', 'getGithubRelease',
+                ...(state === '公开恢复' ? ['downloadReleaseAssets'] : []),
+                'verifyConsumerArtifacts',
+            ]);
+        });
     }
 
     function currentChannels(adapter, tag = 'latest') {

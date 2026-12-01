@@ -17,10 +17,6 @@ jobs:
             # 配置步骤见 ci.yml 同名注释（TURBO_TOKEN 用 secrets，TURBO_TEAM 用 vars）
             TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
             TURBO_TEAM: ${{ vars.TURBO_TEAM }}
-            # 发布环境注入官方签名私钥，构建时自动签发 registry-manifest。
-            # 仅受信发布环境持有私钥；未配置时 build-registry.ts 保持产物未签名。
-            BRUTX_REGISTRY_PRIVATE_KEY: ${{ secrets.BRUTX_REGISTRY_PRIVATE_KEY }}
-            BRUTX_REGISTRY_KEY_ID: ${{ secrets.BRUTX_REGISTRY_KEY_ID }}
         permissions:
             contents: write
             id-token: write
@@ -61,7 +57,16 @@ jobs:
               run: pnpm check:generated
 
             - name: Build signed release artifacts
-              run: pnpm exec turbo run build:artifact --filter=brutx-ui-vue --filter=brutx-vue --filter=brutx-registry-vue
+              env:
+                  BRUTX_REGISTRY_PRIVATE_KEY: ${{ secrets.BRUTX_REGISTRY_PRIVATE_KEY }}
+                  BRUTX_REGISTRY_KEY_ID: ${{ secrets.BRUTX_REGISTRY_KEY_ID }}
+              run: |
+                  if { [ -n "$BRUTX_REGISTRY_PRIVATE_KEY" ] && [ -z "$BRUTX_REGISTRY_KEY_ID" ]; } ||
+                     { [ -z "$BRUTX_REGISTRY_PRIVATE_KEY" ] && [ -n "$BRUTX_REGISTRY_KEY_ID" ]; }; then
+                      echo "::error::Configure both Registry signing credentials together."
+                      exit 1
+                  fi
+                  pnpm exec turbo run build:artifact --filter=brutx-ui-vue --filter=brutx-vue --filter=brutx-registry-vue
 
             - name: Verify changesets consumed
               run: |
@@ -76,7 +81,6 @@ jobs:
                   TAG: ${{ github.ref_name }}
               run: node scripts/release/extract-release-notes.mjs --tag "$TAG" --out "${{ runner.temp }}/release-notes.md"
 
-            # 运行发布状态机协调器（实现密封产物打包、Release Draft/公开、npm 校验发布与 latest 推进）
             - name: Execute Unified Release Coordinator
               env:
                   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
