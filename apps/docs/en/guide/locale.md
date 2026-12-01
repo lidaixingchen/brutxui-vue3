@@ -113,6 +113,10 @@ provideLocale(en)
 </template>
 ```
 
+Create `useDialog()` or `useMessageBox()` in a descendant component's `setup()` to keep using its inherited `locale` and `fallbackLocale` when opening dialogs later. Direct calls to `showDialog()`, `showMessageBox()`, and their shortcuts also inherit the calling component's locale in `setup()` and lifecycle hooks. Open dialogs update when those reactive locales change.
+
+An explicit `appContext` takes precedence. Direct calls outside a Vue component context use the app-level locale provided by the plugin by default.
+
 ### Custom Fallback Locale
 
 If a custom locale only translates a subset of keys, provide a fallback locale:

@@ -1,6 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { nextTick, defineComponent, createApp } from 'vue'
+import { nextTick, defineComponent, createApp, h, onMounted, ref } from 'vue'
 import { useMessageBox } from './useMessageBox'
+import { LOCALE_INJECTION_KEY, provideLocale } from './useLocale'
+import { en } from '@/locales/en'
+import { showMessageBox, type MessageBoxInstance } from '@/components/message-box/functional'
+import { destroyAllOverlays } from '@/lib/render-imperative'
+import { setGlobalApp } from '@/lib/app-context'
 import * as envModule from '@/lib/env'
 
 describe('useMessageBox Composable', () => {
@@ -10,6 +15,7 @@ describe('useMessageBox Composable', () => {
     })
 
     afterEach(() => {
+        destroyAllOverlays()
         vi.restoreAllMocks()
         vi.useRealTimers()
         document.body.innerHTML = ''
@@ -76,24 +82,75 @@ describe('useMessageBox Composable', () => {
         expect(result).toEqual({ action: 'confirm', value: 'Default Name' })
     })
 
-    it('captures caller appContext when called inside component setup', async () => {
-        let instance: any
-        const ProviderParent = defineComponent({
+    it('keeps contextual and setup-captured message boxes in their own reactive locale scopes', async () => {
+        const localeFor = (confirm: string) => ({ ...en, messageBox: { ...en.messageBox, confirm } })
+        const firstLocale = ref(localeFor('First scope'))
+        const secondLocale = ref(localeFor('Second scope'))
+        const createScope = (locale: typeof firstLocale, content: ReturnType<typeof defineComponent>) =>
+            defineComponent({
+                setup() {
+                    provideLocale(locale)
+                    return () => h(content)
+                },
+            })
+        const createBody = () => document.body.appendChild(document.createElement('div'))
+        const messageBoxOptions = { title: 'Confirm choice', message: 'Confirm the action', transitionDuration: 0 }
+        let first!: ReturnType<typeof useMessageBox>
+        let second!: MessageBoxInstance
+        const First = defineComponent({
             setup() {
-                const mb = useMessageBox()
-                instance = mb.show({ message: 'Context MessageBox' })
+                first = useMessageBox()
                 return () => null
             },
         })
+        const Second = defineComponent({
+            setup() {
+                onMounted(() => {
+                    second = showMessageBox(messageBoxOptions)
+                })
+                return () => null
+            },
+        })
+        const FirstScope = createScope(firstLocale, First)
+        const SecondScope = createScope(secondLocale, Second)
+        const app = createApp({ render: () => h('div', [h(FirstScope), h(SecondScope)]) })
+        app.provide(LOCALE_INJECTION_KEY, localeFor('App fallback'))
+        setGlobalApp(app)
+        app.mount(createBody())
 
-        const app = createApp(ProviderParent)
-        const root = document.createElement('div')
-        app.mount(root)
-
+        const firstInstance = first.show(messageBoxOptions)
+        const labels = () => Array.from(document.body.querySelectorAll('[role="dialog"] button'), button =>
+            button.textContent?.trim(),
+        )
         await nextTick()
-        expect(document.body.textContent).toContain('Context MessageBox')
-        instance.close()
-        vi.advanceTimersByTime(300)
+        expect(labels()).toContain('First scope')
+        expect(labels()).toContain('Second scope')
+        expect(labels()).not.toContain('App fallback')
+
+        firstLocale.value = localeFor('Updated first scope')
+        await nextTick()
+        expect(labels()).toContain('Updated first scope')
+        expect(labels()).toContain('Second scope')
+        expect(labels()).not.toContain('First scope')
+
+        firstInstance.destroy()
+        second.destroy()
+        const external = showMessageBox(messageBoxOptions)
+        await nextTick()
+        expect(labels()).toContain('App fallback')
+        external.destroy()
+
+        const explicitApp = createApp({ render: () => null })
+        explicitApp.provide(LOCALE_INJECTION_KEY, localeFor('Explicit context'))
+        const result = first.confirm(messageBoxOptions, { appContext: explicitApp._context })
+        await nextTick()
+        expect(labels()).toContain('Explicit context')
+        expect(labels()).not.toContain('Updated first scope')
+        const confirm = Array.from(document.querySelectorAll('button')).find(button =>
+            button.textContent?.trim() === 'Explicit context',
+        )
+        confirm?.click()
+        await expect(result).resolves.toBe(true)
         app.unmount()
     })
 

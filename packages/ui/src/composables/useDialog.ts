@@ -1,4 +1,5 @@
 import { ref, readonly, onUnmounted, getCurrentInstance, type Ref } from 'vue'
+import { captureImperativeAppContext } from '@/lib/render-imperative'
 import {
     showDialog,
     type ShowDialogOptions,
@@ -20,7 +21,7 @@ export interface UseDialogReturn {
  * 组合式 Dialog 管理接口
  */
 export function useDialog(): UseDialogReturn {
-    const instanceContext = getCurrentInstance()?.appContext
+    const instanceContext = captureImperativeAppContext()
     const isOpen = ref(false)
     let currentInstance: DialogInstance<unknown> | null = null
 
@@ -31,8 +32,8 @@ export function useDialog(): UseDialogReturn {
         let instance: DialogInstance<T>
         try {
             instance = showDialog<T>({
-                appContext: options?.appContext ?? instanceContext,
                 ...options,
+                appContext: options?.appContext ?? instanceContext,
             })
         } catch (error) {
             // showDialog 同步抛错时恢复状态

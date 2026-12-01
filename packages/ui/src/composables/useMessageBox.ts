@@ -1,4 +1,4 @@
-import { getCurrentInstance } from 'vue'
+import { captureImperativeAppContext } from '@/lib/render-imperative'
 import {
     showMessageBox,
     showConfirm,
@@ -22,12 +22,13 @@ export interface UseMessageBoxReturn {
  * 组合式 MessageBox 接口
  */
 export function useMessageBox(): UseMessageBoxReturn {
-    const instanceContext = getCurrentInstance()?.appContext
+    const instanceContext = captureImperativeAppContext()
 
-    const mergeOptions = (opts?: MessageBoxOptions): MessageBoxOptions => {
+    const mergeOptions = (opts?: MessageBoxOptions, defaults?: MessageBoxOptions): MessageBoxOptions => {
         return {
+            ...defaults,
             ...opts,
-            appContext: opts?.appContext ?? instanceContext,
+            appContext: opts?.appContext ?? defaults?.appContext ?? instanceContext,
         }
     }
 
@@ -36,27 +37,21 @@ export function useMessageBox(): UseMessageBoxReturn {
     }
 
     const confirm = (optionsOrMessage: string | MessageBoxOptions, options?: MessageBoxOptions): Promise<boolean> => {
-        const resolvedOptions = mergeOptions(options)
-        if (typeof optionsOrMessage === 'string') {
-            return showConfirm(optionsOrMessage, resolvedOptions)
-        }
-        return showConfirm(mergeOptions(optionsOrMessage), resolvedOptions)
+        return typeof optionsOrMessage === 'string'
+            ? showConfirm(optionsOrMessage, mergeOptions(options))
+            : showConfirm(mergeOptions(optionsOrMessage, options))
     }
 
     const alert = (optionsOrMessage: string | MessageBoxOptions, options?: MessageBoxOptions): Promise<void> => {
-        const resolvedOptions = mergeOptions(options)
-        if (typeof optionsOrMessage === 'string') {
-            return showAlert(optionsOrMessage, resolvedOptions)
-        }
-        return showAlert(mergeOptions(optionsOrMessage), resolvedOptions)
+        return typeof optionsOrMessage === 'string'
+            ? showAlert(optionsOrMessage, mergeOptions(options))
+            : showAlert(mergeOptions(optionsOrMessage, options))
     }
 
     const prompt = (optionsOrMessage: string | MessageBoxOptions, options?: MessageBoxOptions): Promise<MessageBoxResult> => {
-        const resolvedOptions = mergeOptions(options)
-        if (typeof optionsOrMessage === 'string') {
-            return showPrompt(optionsOrMessage, resolvedOptions)
-        }
-        return showPrompt(mergeOptions(optionsOrMessage), resolvedOptions)
+        return typeof optionsOrMessage === 'string'
+            ? showPrompt(optionsOrMessage, mergeOptions(options))
+            : showPrompt(mergeOptions(optionsOrMessage, options))
     }
 
     return {

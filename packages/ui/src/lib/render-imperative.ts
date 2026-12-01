@@ -5,6 +5,7 @@ import {
     defineComponent,
     h,
     getCurrentInstance,
+    inject,
     type Component,
     type AppContext,
     type Ref,
@@ -16,6 +17,7 @@ import {
     OVERLAY_Z_INDEX_STEP,
 } from './defaults'
 import { getGlobalAppContext } from './app-context'
+import { FALLBACK_LOCALE_INJECTION_KEY, LOCALE_INJECTION_KEY } from '../composables/useLocale'
 
 export interface MountOverlayOptions {
     /** 注入的 AppContext，默认自动继承当前组件实例或全局 AppContext */
@@ -82,6 +84,25 @@ export function destroyAllOverlays(): void {
     }
 }
 
+export function captureImperativeAppContext(): AppContext | undefined {
+    const appContext = getCurrentInstance()?.appContext
+    if (!appContext) return
+
+    const locale = inject(LOCALE_INJECTION_KEY, undefined)
+    const fallbackLocale = inject(FALLBACK_LOCALE_INJECTION_KEY, undefined)
+    const appProvides = appContext.provides
+    if (locale === appProvides[LOCALE_INJECTION_KEY] &&
+        fallbackLocale === appProvides[FALLBACK_LOCALE_INJECTION_KEY]) {
+        return appContext
+    }
+
+    // 独立挂载的弹层以应用上下文作为注入起点，保留调用方继承的语言引用。
+    const provides: AppContext['provides'] = Object.create(appProvides)
+    provides[LOCALE_INJECTION_KEY] = locale
+    provides[FALLBACK_LOCALE_INJECTION_KEY] = fallbackLocale
+    return { ...appContext, provides }
+}
+
 /**
  * 全生命周期命令式弹层宿主控制器（Imperative Overlay Host）
  * 
@@ -89,7 +110,7 @@ export function destroyAllOverlays(): void {
  * 1. 两阶段受控关闭（Two-Phase Controlled Closing）：Phase A 置 open 为 false 驱动 Leave 动画，
  *    Phase B 在动画窗口结束后执行 render(null) 与 DOM 节点 GC 清理，杜绝离场动效被提前切断。
  * 2. 模态栈与 Z-Index 调度：独占模态弹层按入栈顺序递增 z-index，非模态（通知架等）可声明 modal: false 隔离。
- * 3. 自动 AppContext 继承：优先级为 options.appContext ?? getCurrentInstance()?.appContext ?? getGlobalAppContext()。
+ * 3. 自动继承应用上下文和调用组件祖先提供的语言配置，可通过显式 appContext 覆盖。
  * 4. 确定性非拒绝 Promise 契约与 SSR 安全守卫。
  */
 export function mountOverlay<P extends object = Record<string, unknown>, R = unknown>(
@@ -110,9 +131,7 @@ export function mountOverlay<P extends object = Record<string, unknown>, R = unk
     const stackId = ++overlayIdCounter
     const isOpen = ref(true)
 
-    // 上下文继承：如果在 setup 中调用优先获取实例 context，否则使用全局 context
-    const currentInst = getCurrentInstance()
-    const resolvedAppContext = options.appContext || currentInst?.appContext || getGlobalAppContext()
+    const resolvedAppContext = options.appContext ?? captureImperativeAppContext() ?? getGlobalAppContext()
 
     const isModal = options.modal ?? true
     const stackDepth = activeModalStack.length

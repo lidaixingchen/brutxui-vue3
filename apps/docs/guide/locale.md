@@ -113,6 +113,10 @@ provideLocale(en)
 </template>
 ```
 
+在子树内的后代组件 `setup()` 中创建 `useDialog()` 或 `useMessageBox()`，后续打开的弹窗会继续使用该组件继承的 `locale` 和 `fallbackLocale`。在 `setup()` 或生命周期钩子中直接调用 `showDialog()`、`showMessageBox()` 或其便捷方法时，也会继承调用组件的语言配置。语言引用变化时，已打开的弹窗会同步更新。
+
+显式传入的 `appContext` 优先。在 Vue 组件上下文之外直接调用函数时，默认使用插件提供的应用级语言配置。
+
 ### 自定义回退链（Fallback Locale）
 
 当自定义语言包仅翻译了部分键名时，支持设置 `fallbackLocale`：

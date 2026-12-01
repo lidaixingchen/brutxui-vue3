@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { nextTick, defineComponent, createApp } from 'vue'
+import { nextTick, defineComponent, createApp, h, ref } from 'vue'
 import { useDialog } from './useDialog'
+import { provideLocale } from './useLocale'
+import { en } from '@/locales/en'
 
 describe('useDialog Composable', () => {
     beforeEach(() => {
@@ -64,13 +66,21 @@ describe('useDialog Composable', () => {
         expect(outcome).toEqual({ action: 'confirm', data: { ok: true } })
     })
 
-    it('captures caller appContext when called inside component setup', async () => {
-        let instance: any
+    it('inherits the setup locale fallback and closes when the owning component unmounts', async () => {
+        const locale = { ...en }
+        Reflect.deleteProperty(locale, 'dialog')
+        const fallbackLocale = ref({ dialog: { ...en.dialog, close: 'Close from local fallback' } })
+        let dialog!: ReturnType<typeof useDialog>
+        const Consumer = defineComponent({
+            setup() {
+                dialog = useDialog()
+                return () => null
+            },
+        })
         const ProviderParent = defineComponent({
             setup() {
-                const dialog = useDialog()
-                instance = dialog.show({ title: 'Context Dialog' })
-                return () => null
+                provideLocale({ locale, fallbackLocale })
+                return () => h(Consumer)
             },
         })
 
@@ -78,10 +88,19 @@ describe('useDialog Composable', () => {
         const root = document.createElement('div')
         app.mount(root)
 
+        const instance = dialog.show({
+            title: 'Context Dialog',
+            description: 'Dialog locale fallback',
+            transitionDuration: 0,
+        })
         await nextTick()
-        expect(document.body.textContent).toContain('Context Dialog')
-        instance.close()
-        vi.advanceTimersByTime(300)
+        expect(document.body.textContent).toContain('Close from local fallback')
+        fallbackLocale.value = { dialog: { ...en.dialog, close: 'Updated fallback' } }
+        await nextTick()
+        expect(document.body.textContent).toContain('Updated fallback')
+
         app.unmount()
+        await expect(instance.promise).resolves.toEqual({ action: 'close' })
+        expect(document.body.textContent).not.toContain('Context Dialog')
     })
 })
