@@ -1,6 +1,8 @@
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { parse as parseJsonc } from 'jsonc-parser';
+import { isInsideDir, toPosixPath } from 'brutx-shared-vue/path';
+import { hasApplicationSources, isAuxiliaryProjectPath, type TsConfigSourceScope } from './tsconfig-source-scope.js';
 import { DiskFileSystemAdapter, type FileSystemAdapter } from './fs/index.js';
 import type { ProjectType, TsConfig, AliasConfig, PackageManager } from './types.js';
 import { CONFIG_FILES, CSS_LOCATIONS, DEFAULT_ALIASES, PNPM_WORKSPACE_MANIFEST } from './constants.js';
@@ -142,12 +144,32 @@ export async function detectPackageManager(
     return fallback;
 }
 
-interface RawTsConfig extends TsConfig {
+interface SourceCompilerOptions extends NonNullable<TsConfig['compilerOptions']> {
+    allowJs?: boolean;
+    checkJs?: boolean;
+    outDir?: string;
+    declarationDir?: string;
+}
+
+interface RawTsConfig extends TsConfig, TsConfigSourceScope {
+    compilerOptions?: SourceCompilerOptions;
     extends?: string | string[];
+    references?: { path: string }[];
 }
 
 export interface ResolvedTsConfig extends TsConfig {
     pathOrigins: { baseUrl?: string; paths?: string };
+}
+
+interface ParsedTsConfig extends ResolvedTsConfig, TsConfigSourceScope {
+    compilerOptions?: SourceCompilerOptions;
+    outputDirectories: Partial<Pick<SourceCompilerOptions, 'outDir' | 'declarationDir'>>;
+    references: string[];
+}
+
+function resolveTsConfigScope(configDir: string, scope: unknown): string[] | undefined {
+    if (!Array.isArray(scope)) return undefined;
+    return scope.flatMap(pattern => typeof pattern === 'string' ? [path.resolve(configDir, toPosixPath(pattern))] : []);
 }
 
 export async function resolveTsConfigExtendsPath(extend: string, baseDir: string, fsAdapter: FileSystemAdapter = defaultDiskFs): Promise<string | null> {
@@ -180,7 +202,7 @@ export async function resolveTsConfigExtendsPath(extend: string, baseDir: string
     return null;
 }
 
-export async function readTsConfigFile(configPath: string, visited: Set<string>, fsAdapter: FileSystemAdapter = defaultDiskFs): Promise<ResolvedTsConfig | null> {
+export async function readTsConfigFile(configPath: string, visited: Set<string>, fsAdapter: FileSystemAdapter = defaultDiskFs): Promise<ParsedTsConfig | null> {
     let realPath: string;
     try {
         realPath = await fsAdapter.realpath(configPath);
@@ -199,9 +221,13 @@ export async function readTsConfigFile(configPath: string, visited: Set<string>,
     const parsed = parseJsonc(content) as RawTsConfig | undefined;
     if (!parsed) return null;
 
-    const mergedOptions: NonNullable<TsConfig['compilerOptions']> = {};
+    const mergedOptions: SourceCompilerOptions = {};
     const pathOrigins: ResolvedTsConfig['pathOrigins'] = {};
+    const outputDirectories: ParsedTsConfig['outputDirectories'] = {};
     const configDir = path.dirname(path.resolve(configPath));
+    let files: string[] | undefined;
+    let include: string[] | undefined;
+    let exclude: string[] | undefined;
 
     const extendsValue = parsed.extends;
     let extendsList: string[] | undefined;
@@ -218,6 +244,10 @@ export async function readTsConfigFile(configPath: string, visited: Set<string>,
             if (base) {
                 Object.assign(mergedOptions, base.compilerOptions);
                 Object.assign(pathOrigins, base.pathOrigins);
+                Object.assign(outputDirectories, base.outputDirectories);
+                files = base.files ?? files;
+                include = base.include ?? include;
+                exclude = base.exclude ?? exclude;
             }
         }
     }
@@ -225,7 +255,55 @@ export async function readTsConfigFile(configPath: string, visited: Set<string>,
     Object.assign(mergedOptions, parsed.compilerOptions);
     if (parsed.compilerOptions?.baseUrl !== undefined) pathOrigins.baseUrl = configDir;
     if (parsed.compilerOptions?.paths !== undefined) pathOrigins.paths = configDir;
-    return { compilerOptions: mergedOptions, pathOrigins };
+    for (const option of ['outDir', 'declarationDir'] as const) {
+        const directory = parsed.compilerOptions?.[option];
+        if (typeof directory === 'string') outputDirectories[option] = path.resolve(configDir, toPosixPath(directory));
+    }
+    return {
+        compilerOptions: mergedOptions,
+        pathOrigins,
+        outputDirectories,
+        files: resolveTsConfigScope(configDir, parsed.files) ?? files,
+        include: resolveTsConfigScope(configDir, parsed.include) ?? include,
+        exclude: resolveTsConfigScope(configDir, parsed.exclude) ?? exclude,
+        // Project references belong to the declaring project and are not inherited through extends.
+        references: Array.isArray(parsed.references)
+            ? parsed.references.flatMap(ref => typeof ref?.path === 'string' ? [path.resolve(configDir, toPosixPath(ref.path))] : [])
+            : [],
+    };
+}
+
+async function findReferencedApplication(
+    cwd: string,
+    entryPath: string,
+    entry: ParsedTsConfig,
+    fsAdapter: FileSystemAdapter,
+): Promise<ResolvedTsConfig | undefined> {
+    const references = [...entry.references];
+    const visited = new Set([await fsAdapter.realpath(entryPath).catch(() => path.resolve(entryPath))]);
+    let application: ParsedTsConfig | undefined;
+
+    for (const reference of references) {
+        const configPath = path.extname(reference) === '.json' ? reference : path.join(reference, CONFIG_FILES.tsconfig[0]);
+        if (!isInsideDir(cwd, configPath) || isAuxiliaryProjectPath(path.relative(cwd, configPath))) continue;
+        const config = await readTsConfigFile(configPath, visited, fsAdapter);
+        if (!config) continue;
+
+        const hasOwnScope = !!config.files?.length || !!config.include?.length;
+        if (!hasOwnScope && config.references.length) {
+            references.push(...config.references);
+            continue;
+        }
+        const allowJs = config.compilerOptions?.allowJs ?? config.compilerOptions?.checkJs ?? path.basename(configPath) === 'jsconfig.json';
+        const scope = { ...config, exclude: config.exclude ?? Object.values(config.outputDirectories) };
+        if (await hasApplicationSources(cwd, path.dirname(configPath), scope, allowJs, fsAdapter)) {
+            // Two application scopes give the CLI no basis for choosing where to install.
+            if (application) return undefined;
+            application = config;
+        }
+    }
+
+    return application;
 }
 
 export async function readTsConfig(cwd: string, fsAdapter: FileSystemAdapter = defaultDiskFs): Promise<ResolvedTsConfig | null> {
@@ -235,7 +313,10 @@ export async function readTsConfig(cwd: string, fsAdapter: FileSystemAdapter = d
         if (!await fsAdapter.pathExists(configPath)) continue;
 
         const parsed = await readTsConfigFile(configPath, new Set<string>(), fsAdapter);
-        if (parsed) return parsed;
+        if (!parsed) continue;
+        if (parsed.compilerOptions?.paths !== undefined || parsed.references.length === 0) return parsed;
+
+        return await findReferencedApplication(cwd, configPath, parsed, fsAdapter) ?? parsed;
     }
 
     return null;

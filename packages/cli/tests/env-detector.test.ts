@@ -5,6 +5,8 @@ import {
     detectProjectType,
     detectPackageManager,
     detectWorkspaceRoot,
+    getDefaultAliases,
+    getTsConfigPathCandidates,
     readTsConfig,
     clearProjectTypeCache,
 } from '../src/lib/env-detector.js';
@@ -157,6 +159,138 @@ describe('env-detector', () => {
             expect(tsConfig?.compilerOptions?.target).toBe('ESNext');
             expect(tsConfig?.compilerOptions?.baseUrl).toBe('.');
             expect(tsConfig?.compilerOptions?.paths?.['@/*']).toEqual(['./src/*']);
+        });
+
+        it('uses the application project and keeps paths relative to their declaration', async () => {
+            await fs.writeJson(`${cwd}/tsconfig.json`, {
+                files: [],
+                references: [
+                    { path: './tsconfig.node.json' },
+                    { path: './configs/client' },
+                    { path: './tsconfig.tests.json' },
+                    { path: './tsconfig.build.json' },
+                ],
+            });
+            await fs.writeJson(`${cwd}/configs/base.json`, {
+                compilerOptions: { paths: { '@web/*': ['../src/client/*'] } },
+                include: ['../src/client/**/*'],
+            });
+            await fs.writeJson(`${cwd}/configs/client/tsconfig.json`, { extends: '../base.json' });
+            await fs.writeJson(`${cwd}/tsconfig.node.json`, {
+                compilerOptions: { paths: { '@node/*': ['./tools/*'] } },
+                include: ['vite.config.ts'],
+            });
+            await fs.writeJson(`${cwd}/tsconfig.tests.json`, {
+                compilerOptions: { paths: { '@spec/*': ['./src/*'] } },
+                include: ['src/**/*.vue'],
+            });
+            await fs.writeJson(`${cwd}/tsconfig.build.json`, {
+                compilerOptions: { paths: { '@build/*': ['./src/scripts/*'] } },
+                include: ['src/scripts/**/*'],
+            });
+            await fs.writeFile(`${cwd}/src/client/App.vue`, '<template />');
+            await fs.writeFile(`${cwd}/src/scripts/build.ts`, 'export {}');
+
+            expect((await getDefaultAliases(cwd, fs)).components).toBe('@web/components');
+            const config = await readTsConfig(cwd, fs);
+            expect(getTsConfigPathCandidates('@web/components', cwd, config)).toEqual([path.resolve(cwd, 'src/client/components')]);
+            expect(getTsConfigPathCandidates('@node/components', cwd, config)).toEqual([]);
+        });
+
+        it('keeps explicit entry paths when a referenced application has different paths', async () => {
+            await fs.writeJson(`${cwd}/tsconfig.json`, {
+                files: [],
+                references: [{ path: './tsconfig.app.json' }],
+                compilerOptions: { paths: { '@entry/*': ['./src/entry/*'] } },
+            });
+            await fs.writeJson(`${cwd}/tsconfig.app.json`, {
+                compilerOptions: { paths: { '@app/*': ['./src/client/*'] } },
+                include: ['src/client/**/*'],
+            });
+
+            expect((await getDefaultAliases(cwd, fs)).components).toBe('@entry/components');
+            const config = await readTsConfig(cwd, fs);
+            expect(getTsConfigPathCandidates('@entry/components', cwd, config)).toEqual([path.resolve(cwd, 'src/entry/components')]);
+        });
+
+        it('keeps the default aliases when application projects are ambiguous', async () => {
+            await fs.writeJson(`${cwd}/tsconfig.json`, {
+                files: [],
+                references: [{ path: './tsconfig.app.json' }, { path: './tsconfig.admin.json' }],
+            });
+            await fs.writeJson(`${cwd}/tsconfig.app.json`, {
+                compilerOptions: { paths: { '@web/*': ['./src/client/*'] } },
+                include: ['src/client/**/*'],
+            });
+            await fs.writeJson(`${cwd}/tsconfig.admin.json`, {
+                compilerOptions: { paths: { '@admin/*': ['./src/admin/*'] } },
+                include: ['src/admin/**/*'],
+            });
+            await fs.writeFile(`${cwd}/src/client/App.vue`, '<template />');
+            await fs.writeFile(`${cwd}/src/admin/App.vue`, '<template />');
+
+            expect((await getDefaultAliases(cwd, fs)).components).toBe('@/components');
+        });
+
+        it.each(['exclude', 'outDir'] as const)('uses the effective source scope when a base config sets %s', async option => {
+            await fs.writeJson(`${cwd}/tsconfig.json`, {
+                files: [],
+                references: [{ path: './tsconfig.checks.json' }, { path: './configs/client' }],
+            });
+            await fs.writeJson(`${cwd}/configs/checks.json`, {
+                compilerOptions: {
+                    paths: { '@spec/*': ['../src/checks/*'] },
+                    outDir: option === 'outDir' ? '../src/client' : undefined,
+                },
+                include: ['../src/**/*.ts'],
+                exclude: option === 'exclude' ? ['../src/client'] : undefined,
+            });
+            await fs.writeJson(`${cwd}/tsconfig.checks.json`, { extends: './configs/checks.json' });
+            await fs.writeJson(`${cwd}/configs/client/tsconfig.json`, {
+                compilerOptions: { paths: { '@web/*': ['../../src/client/*'] } },
+                include: ['../../src/client/**/*.ts'],
+            });
+            await fs.writeFile(`${cwd}/src/client/main.ts`, 'export {}');
+            await fs.writeFile(`${cwd}/src/checks/fixture.ts`, 'export {}');
+            await fs.writeFile(`${cwd}/src/checks/fixture.spec.ts`, 'export {}');
+
+            expect((await getDefaultAliases(cwd, fs)).components).toBe('@web/components');
+            const config = await readTsConfig(cwd, fs);
+            expect(getTsConfigPathCandidates('@web/components', cwd, config)).toEqual([path.resolve(cwd, 'src/client/components')]);
+        });
+
+        it('does not use mappings from a solution with only tooling projects', async () => {
+            await fs.writeJson(`${cwd}/tsconfig.json`, {
+                files: [],
+                references: [{ path: './tsconfig.tooling.json' }, { path: './tsconfig.checks.json' }],
+            });
+            await fs.writeJson(`${cwd}/tsconfig.tooling.json`, {
+                compilerOptions: { paths: { '@tools/*': ['./src/*'] } },
+                include: ['src/**/*'],
+            });
+            await fs.writeJson(`${cwd}/tsconfig.checks.json`, {
+                compilerOptions: { paths: { '@checks/*': ['./src/*'] } },
+                include: ['src/**/*.spec.ts'],
+            });
+
+            expect((await getDefaultAliases(cwd, fs)).components).toBe('@/components');
+        });
+
+        it('finds a nested application project through repeated references', async () => {
+            await fs.writeJson(`${cwd}/tsconfig.json`, {
+                files: [],
+                references: [{ path: './tsconfig.projects.json' }],
+            });
+            await fs.writeJson(`${cwd}/tsconfig.projects.json`, {
+                files: [],
+                references: [{ path: './tsconfig.app.json' }, { path: './tsconfig.app.json' }],
+            });
+            await fs.writeJson(`${cwd}/tsconfig.app.json`, {
+                compilerOptions: { paths: { '@web/*': ['./src/client/*'] } },
+            });
+            await fs.writeFile(`${cwd}/src/client/App.vue`, '<template />');
+
+            expect((await getDefaultAliases(cwd, fs)).components).toBe('@web/components');
         });
     });
 });
