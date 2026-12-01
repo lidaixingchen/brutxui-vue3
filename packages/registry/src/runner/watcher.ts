@@ -29,6 +29,22 @@ function containsPath(directory: string, candidate: string): boolean {
     return !path.isAbsolute(relative) && relative !== '..' && !relative.startsWith(`..${path.sep}`);
 }
 
+function realPath(filename: string): string | undefined {
+    try {
+        return fs.realpathSync.native(filename);
+    } catch {
+        return undefined;
+    }
+}
+
+function readLink(filename: string): string | undefined {
+    try {
+        return fs.readlinkSync(filename);
+    } catch {
+        return undefined;
+    }
+}
+
 function matchesComponentSource(directory: string, filename: string, renamed: boolean): boolean {
     const segments = path.relative(directory, filename).split(path.sep);
     const basename = segments.pop()!;
@@ -167,11 +183,50 @@ export class RegistryWatcher {
         return renamed && [...this.buildInputs].some(input => containsPath(filename, input));
     }
 
+    private collectSourceTargets(inputs: Set<string>): void {
+        const sourceRoot = path.dirname(path.resolve(this.paths.componentsDir));
+        const directories = [
+            sourceRoot,
+            path.resolve(sourceRoot, '../public'),
+            this.paths.composablesDir,
+            this.paths.directivesDir,
+            this.paths.libDir,
+            this.paths.localesDir,
+            this.paths.typesDir,
+        ];
+        const roots = directories.filter((directory): directory is string => Boolean(directory)).map(directory => {
+            const logical = path.resolve(directory);
+            return { logical, physical: realPath(logical) ?? logical };
+        });
+        const realDirectories = new Map<string, string | undefined>();
+        const realDirectory = (directory: string) => {
+            if (!realDirectories.has(directory)) realDirectories.set(directory, realPath(directory));
+            return realDirectories.get(directory);
+        };
+
+        for (const input of inputs) {
+            if (!roots.some(({ logical }) => containsPath(logical, input))) continue;
+            const parent = realDirectory(path.dirname(input));
+            if (!parent) continue;
+            // 读取链接自身可保留暂时不存在的目标路径。
+            const target = path.resolve(parent, readLink(input) ?? path.basename(input));
+            const canonicalParent = realDirectory(path.dirname(target));
+            const physical = canonicalParent ? path.join(canonicalParent, path.basename(target)) : target;
+            const root = roots.find(({ physical: directory }) => containsPath(directory, physical));
+            if (root) {
+                inputs.add(path.resolve(root.logical, path.relative(root.physical, physical)));
+            } else if (!canonicalParent && roots.some(({ logical }) => containsPath(logical, target))) {
+                inputs.add(target);
+            }
+        }
+    }
+
     private updateBuildInputs(inputs: Set<string>, succeeded: boolean): void {
         if (!this.started) return;
+        const buildInputs = new Set([...inputs].map(input => path.resolve(input)));
+        this.collectSourceTargets(buildInputs);
         if (succeeded) this.buildInputs.clear();
-        for (const input of inputs) {
-            const filename = path.resolve(input);
+        for (const filename of buildInputs) {
             if (!this.isBuildOutput(filename)) this.buildInputs.add(filename);
         }
 

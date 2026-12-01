@@ -1,9 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { getDefaultPaths } from '../src/runner/build-runner.js';
+import { COMPONENT_METADATA } from 'brutx-shared-vue';
+import { getDefaultPaths, runBuild } from '../src/runner/build-runner.js';
 import { RegistryWatcher } from '../src/runner/watcher.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -77,6 +79,33 @@ describe('watch mode integration (P2.3)', () => {
         expect(() => reloadRegistry()).not.toThrow();
     });
 });
+
+function getFixturePaths(root: string) {
+    const src = path.join(root, 'src');
+    return {
+        componentsDir: path.join(src, 'components'),
+        composablesDir: path.join(src, 'composables'),
+        directivesDir: path.join(src, 'directives'),
+        libDir: path.join(src, 'lib'),
+        localesDir: path.join(src, 'locales'),
+        typesDir: path.join(src, 'types'),
+        manifestPath: path.join(root, 'registry-manifest.json'),
+        outputDir: path.join(root, 'registry'),
+    };
+}
+
+function runFixtureBuild(paths: ReturnType<typeof getFixturePaths>, inputs: Set<string>) {
+    return runBuild({
+        paths,
+        metadata: { button: COMPONENT_METADATA.button },
+        publicProjection: {
+            button: { componentId: 'button', exports: [
+                { source: './Button.vue', sourceName: 'default', publicName: 'Button', kind: 'value' },
+            ] },
+        },
+        useLiveManifest: true,
+    }, inputs);
+}
 
 describe('RegistryWatcher', () => {
     const paths = getDefaultPaths();
@@ -202,6 +231,148 @@ describe('RegistryWatcher', () => {
         emit(missing, 'change');
         await vi.advanceTimersByTimeAsync(debounceMs);
         expect(onRebuild).toHaveBeenCalledTimes(6);
+    });
+
+    it.each(['initial build', 'rebuild'])('recovers from an invalid source directory removed after the %s', async phase => {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'brutx-watch-source-'));
+        const src = path.join(root, 'src');
+        const fixturePaths = getFixturePaths(root);
+        const source = path.join(fixturePaths.componentsDir, 'button', 'Button.vue');
+        const invalidDir = path.join(path.dirname(source), 'repair-probe');
+        const invalidVue = path.join(invalidDir, 'Invalid.vue');
+        const output = path.join(fixturePaths.outputDir, 'button.json');
+        const invalidTemplate = '<template><div></template>';
+        const originalTemplate = '<template><div>Original source</div></template>';
+        const savedTemplate = '<template><div>Updated source</div></template>';
+        const moveInInvalidSource = () => {
+            fs.mkdirSync(invalidDir);
+            fs.writeFileSync(invalidVue, invalidTemplate);
+        };
+        onRebuild.mockImplementation(inputs => runFixtureBuild(fixturePaths, inputs));
+        watcher = new RegistryWatcher(fixturePaths, { debounceMs, onRebuild });
+
+        try {
+            fs.mkdirSync(path.dirname(source), { recursive: true });
+            fs.writeFileSync(source, originalTemplate);
+            if (phase === 'initial build') moveInInvalidSource();
+            await watcher.start({ buildInitially: true });
+            const emit = emitRename.get(src)!;
+            const emitDirectoryRename = () => emit(path.relative(src, invalidDir));
+            const waitForBuild = async () => {
+                const previousBuilds = onRebuild.mock.calls.length;
+                await vi.advanceTimersByTimeAsync(debounceMs);
+                expect(onRebuild).toHaveBeenCalledTimes(previousBuilds + 1);
+                return onRebuild.mock.results.at(-1)!.value;
+            };
+
+            if (phase === 'rebuild') {
+                expect(fs.readFileSync(output, 'utf-8')).toContain(originalTemplate);
+                moveInInvalidSource();
+                emitDirectoryRename();
+                await expect(waitForBuild()).rejects.toThrow('Invalid.vue');
+            } else {
+                await expect(onRebuild.mock.results.at(-1)?.value).rejects.toThrow('Invalid.vue');
+            }
+
+            fs.writeFileSync(source, savedTemplate);
+            emit(path.relative(src, source), 'change');
+            await expect(waitForBuild()).rejects.toThrow('Invalid.vue');
+            if (phase === 'rebuild') {
+                expect(fs.readFileSync(output, 'utf-8')).toContain(originalTemplate);
+            } else {
+                expect(fs.existsSync(output)).toBe(false);
+            }
+
+            fs.renameSync(invalidDir, path.join(root, 'repair-probe'));
+            emitDirectoryRename();
+            await waitForBuild();
+            expect(fs.readFileSync(output, 'utf-8')).toContain(savedTemplate);
+            expect(onRebuild.mock.lastCall![0].has(invalidVue)).toBe(false);
+
+            const recoveredBuildCount = onRebuild.mock.calls.length;
+            emitDirectoryRename();
+            emit(path.relative(src, path.join(path.dirname(source), 'unrelated.svg')), 'change');
+            await vi.advanceTimersByTimeAsync(debounceMs);
+            expect(onRebuild).toHaveBeenCalledTimes(recoveredBuildCount);
+        } finally {
+            watcher.stop();
+            fs.rmSync(root, { recursive: true, force: true });
+        }
+    });
+
+    it('rebuilds after replacing an invalid initial resolver configuration', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'brutx-watch-config-'));
+        const fixturePaths = getFixturePaths(root);
+        const config = path.join(root, 'tsconfig.json');
+        const component = path.join(fixturePaths.componentsDir, 'button', 'Button.vue');
+        onRebuild.mockImplementation(inputs => runFixtureBuild(fixturePaths, inputs));
+        watcher = new RegistryWatcher(fixturePaths, { debounceMs, onRebuild });
+
+        try {
+            fs.mkdirSync(path.dirname(component), { recursive: true });
+            fs.writeFileSync(component, '<template><div /></template>');
+            fs.writeFileSync(path.join(root, 'src', 'env.d.ts'), 'export {};');
+            fs.writeFileSync(config, '{ "compilerOptions": {');
+            await watcher.start({ buildInitially: true });
+            await expect(onRebuild.mock.results[0]?.value).rejects.toThrow('tsconfig.json');
+            expect(onRebuild.mock.calls[0]?.[0]).toContain(config);
+
+            const replacement = path.join(root, 'tsconfig.tmp');
+            fs.writeFileSync(replacement, '{}');
+            fs.renameSync(replacement, config);
+            emitRename.get(root)!('tsconfig.json');
+            await vi.advanceTimersByTimeAsync(debounceMs);
+            expect(onRebuild).toHaveBeenCalledTimes(2);
+            await onRebuild.mock.results[1]?.value;
+            expect(fs.existsSync(path.join(fixturePaths.outputDir, 'button.json'))).toBe(true);
+        } finally {
+            watcher.stop();
+            fs.rmSync(root, { recursive: true, force: true });
+        }
+    });
+
+    it('observes source link targets and drops old targets after a successful retarget', async () => {
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'brutx-watch-link-'));
+        const src = path.join(root, 'src');
+        const fixturePaths = getFixturePaths(root);
+        const linked = path.join(fixturePaths.libDir, 'linked.ts');
+        const first = path.join(src, 'first.ts');
+        const second = path.join(src, 'second.ts');
+        onRebuild.mockImplementation(async inputs => {
+            inputs.add(linked);
+        });
+        watcher = new RegistryWatcher(fixturePaths, { debounceMs, onRebuild });
+
+        try {
+            fs.mkdirSync(fixturePaths.libDir, { recursive: true });
+            fs.writeFileSync(first, 'export const first = true;');
+            fs.symlinkSync(path.relative(fixturePaths.libDir, first), linked, 'file');
+            await watcher.start({ buildInitially: true });
+            const emit = emitRename.get(src)!;
+            emit(path.relative(src, first), 'change');
+            await vi.advanceTimersByTimeAsync(debounceMs);
+            expect(onRebuild).toHaveBeenCalledTimes(2);
+
+            fs.unlinkSync(linked);
+            fs.symlinkSync(second, linked, 'file');
+            emit(path.relative(src, linked));
+            await vi.advanceTimersByTimeAsync(debounceMs);
+            expect(onRebuild).toHaveBeenCalledTimes(3);
+
+            emit(path.relative(src, first), 'change');
+            await vi.advanceTimersByTimeAsync(debounceMs);
+            expect(onRebuild).toHaveBeenCalledTimes(3);
+
+            fs.writeFileSync(second, 'export const second = true;');
+            emit(path.relative(src, second));
+            await vi.advanceTimersByTimeAsync(debounceMs);
+            expect(onRebuild).toHaveBeenCalledTimes(4);
+        } finally {
+            watcher.stop();
+            fs.rmSync(root, { recursive: true, force: true });
+        }
     });
 
     it('defers changes during the initial build, retries after failure, and cancels pending work on stop', async () => {

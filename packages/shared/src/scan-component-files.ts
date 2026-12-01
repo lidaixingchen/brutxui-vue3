@@ -33,6 +33,8 @@ export interface ComponentSourceDirectories {
 }
 
 export interface ScanOptions extends ComponentSourceDirectories {
+    /** 在访问源码或解析器配置前报告其绝对路径。 */
+    onInput?: (filename: string) => void;
     /** 排除的 lib 文件集合，未指定时默认使用 DEFAULT_LIB_EXCLUDE */
     libExclude?: ReadonlySet<string>;
     /**
@@ -145,6 +147,7 @@ function scanComponent(
     for (const file of internalFiles) {
         if (file.endsWith('.css') || !isComponentSourceFile(file)) continue;
         const filename = path.resolve(componentDir, file);
+        options.onInput?.(filename);
         const content = fs.readFileSync(filename, 'utf-8');
         const { analysis } = moduleResolver.analyze(content, filename);
         if (analysis.completeness === 'invalid') {
@@ -210,7 +213,7 @@ export function scanComponentFiles(options: ScanOptions): Record<string, Compone
         .filter(isComponentSourceDirectory)
         .sort();
 
-    const moduleResolver = createComponentModuleResolver(options);
+    const moduleResolver = createComponentModuleResolver(options, undefined, options.onInput);
     for (const dir of componentDirs) {
         manifest[dir] = scanComponent(dir, options, moduleResolver);
     }

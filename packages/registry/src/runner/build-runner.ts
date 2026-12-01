@@ -79,6 +79,7 @@ export interface CreatedRegistryCompiler {
 
 export async function createRegistryCompiler(
     options: RunnerOptions = {},
+    buildInputs?: Set<string>,
 ): Promise<CreatedRegistryCompiler> {
     const fs = options.fs ?? new DiskFileSystemAdapter();
     const paths = { ...getDefaultPaths(), ...(options.paths ?? {}) };
@@ -89,7 +90,10 @@ export async function createRegistryCompiler(
             ? computeInputDigest(await fs.readFile(paths.apiContractPath, 'utf-8'))
             : undefined);
     const manifest = options.useLiveManifest && !options.moduleResolver && fs instanceof DiskFileSystemAdapter
-        ? options.manifest ?? scanComponentFiles(paths)
+        ? options.manifest ?? scanComponentFiles({
+            ...paths,
+            onInput: buildInputs && (filename => buildInputs.add(filename)),
+        })
         : options.manifest;
     const compiler = new RegistryCompiler({
         ...options,
@@ -120,7 +124,10 @@ export async function runBuild(options: RunnerOptions = {}, buildInputs?: Set<st
         const paths = { ...getDefaultPaths(), ...(options.paths ?? {}) };
         const emitter = new DiskEmitter(fs);
         const { result, emitted } = await emitter.build(paths.outputDir, async outputDir => {
-            const { compiler } = await createRegistryCompiler({ ...options, fs, paths: { ...paths, outputDir } });
+            const { compiler } = await createRegistryCompiler(
+                { ...options, fs, paths: { ...paths, outputDir } },
+                buildInputs,
+            );
             const compiled = await compiler.compileAll({ forceRebuild: options.forceRebuild, buildInputs });
             compiled.manifest = signManifestFromEnv(compiled.manifest, { verbose });
             return compiled;
