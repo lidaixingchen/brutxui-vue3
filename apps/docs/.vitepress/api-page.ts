@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import type { MarkdownEnv, MarkdownRenderer } from 'vitepress'
-import { getApiMemberAnchorId, getApiMemberSearchFields } from './api-member-search'
+import { getApiComponentAnchors, getApiMemberAnchorId, getApiMemberSearchFields } from './api-member-search'
 import type { ApiSearchPage, ApiSearchPanel } from './api-search-sections'
 import type { ApiGroup } from './api-types'
 import {
@@ -23,7 +23,7 @@ const SEARCH_CATALOG_MISSING_KEY = '__brutxApiPageSearchCatalogMissing'
 const API_CALLS_KEY = '__brutxApiPageCalls'
 const MARKDOWN_TOKENS_KEY = '__brutxApiPageMarkdownTokens'
 const LEGACY_ANCHOR_MARKER = '<!--__brutx-api-legacy-anchor-point-->'
-const LEGACY_ANCHOR_IDS = ['props', 'events', 'slots', 'exposes'] as const
+export const LEGACY_API_ANCHOR_IDS = ['props', 'events', 'slots', 'exposes'] as const
 
 export interface MarkdownToken {
     type: string
@@ -201,6 +201,12 @@ export function parseApiPageMarkdown(
 
 export function getApiPageInvocations(env: MarkdownEnv): ApiPageInvocation[] {
     return (env as MarkdownEnvironment)[API_CALLS_KEY] ?? []
+}
+
+export function getApiPageAnchors(call: ApiPageInvocation): string[] {
+    const data = readApiGroup(call)
+    return selectApiComponents(call.group, data, call.subcomponent, call.position)
+        .flatMap(component => getApiComponentAnchors(component, call.instance))
 }
 
 export function validateApiPageCalls(
@@ -447,7 +453,7 @@ function escapeHtml(value: string): string {
 
 function renderMissingLegacyAnchors(rendered: string): string {
     const existingIds = new Set(extractElementIds(rendered))
-    return LEGACY_ANCHOR_IDS
+    return LEGACY_API_ANCHOR_IDS
         .filter(id => !existingIds.has(id))
         .map(id => `<span id="${id}" aria-hidden="true"></span>`)
         .join('')

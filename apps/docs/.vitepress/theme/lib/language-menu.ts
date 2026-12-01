@@ -1,6 +1,19 @@
 import { computed, onMounted, ref } from 'vue'
-import { useData } from 'vitepress'
-import type { LanguageMenuTarget } from '../../site-translations'
+import { useData, type Router } from 'vitepress'
+import { languageMenuHref, type LanguageMenuTarget } from '../../site-translations'
+
+const query = ref('')
+
+export function installLanguageMenuNavigation(router: Router): void {
+    if (typeof window === 'undefined') return
+
+    query.value = window.location.search
+    const afterRouteChange = router.onAfterRouteChange ?? router.onAfterRouteChanged
+    router.onAfterRouteChange = async (target) => {
+        await afterRouteChange?.(target)
+        query.value = window.location.search
+    }
+}
 
 export function useLangs({ correspondingLink = false } = {}) {
     const { site, theme, localeIndex, page, frontmatter, hash } = useData<{
@@ -12,7 +25,7 @@ export function useLangs({ correspondingLink = false } = {}) {
         link: localeHome(localeIndex.value),
     }))
     const mounted = ref(false)
-    // URL 片段只在浏览器中可见，水合结束后再加入菜单链接。
+    // 水合完成后再使用浏览器中的查询参数和片段。
     onMounted(() => {
         mounted.value = true
     })
@@ -20,13 +33,14 @@ export function useLangs({ correspondingLink = false } = {}) {
     const localeLinks = computed(() => {
         const target = frontmatter.value.languageMenuTarget as LanguageMenuTarget | undefined
         const usePageLink = correspondingLink && theme.value.i18nRouting !== false
-        const anchor = mounted.value && target?.translated ? hash.value : ''
+        const search = mounted.value ? query.value : ''
+        const anchor = mounted.value ? hash.value : ''
 
         return Object.entries(site.value.locales).flatMap(([key, locale]) => {
             if (key === localeIndex.value) return []
             if (usePageLink && !target && !page.value.isNotFound) return []
 
-            const link = usePageLink && target ? target.path + anchor : localeHome(key)
+            const link = usePageLink && target ? languageMenuHref(target, search, anchor) : localeHome(key) + search
             return { text: locale.label, link }
         })
     })

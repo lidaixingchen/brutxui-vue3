@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } fro
 import { Search, X } from '@lucide/vue'
 import { Button, Input, Select, SelectContent, SelectItem, SelectTrigger } from 'brutx-ui-vue'
 import { SelectValue } from 'reka-ui'
-import { getApiFactoryInstanceLabel, getApiMemberAnchorId } from '../../api-member-search'
+import { getApiComponentAnchors, getApiFactoryInstanceLabel, getApiKindTableAnchorId, getApiMemberAnchorId, getApiMemberTypeAnchorId } from '../../api-member-search'
 import { API_KINDS, type ApiGroup, type ApiKind } from '../../api-types'
 import { API_ANCHOR_NAVIGATION_EVENT } from '../lib/api-anchor-navigation'
 import ComponentApiMember from './ComponentApiMember.vue'
@@ -11,7 +11,6 @@ import {
     findApiComponent,
     getApiComponentAnchorId,
     getApiKindAnchorId,
-    getApiTypeReferenceAnchorId,
     matchesApiMember,
     matchesApiName,
     type ComponentApiMemberLabels,
@@ -93,9 +92,7 @@ const allScopedMembers = computed(() => scopedComponents.value.flatMap(component
     component.members.map(member => ({ component, member, anchorId: getApiMemberAnchorId(member, props.instance) })),
 ))
 
-const anchorableMembers = computed(() => baseComponents.value.flatMap(component =>
-    component.members.map(member => ({ component, member, anchorId: getApiMemberAnchorId(member, props.instance) })),
-))
+const apiAnchors = computed(() => baseComponents.value.flatMap(component => getApiComponentAnchors(component, props.instance)))
 
 const searchMatchedMembers = computed(() => allScopedMembers.value.filter(({ member }) =>
     matchesApiMember(member, searchQuery.value, props.data.locale),
@@ -128,7 +125,7 @@ const componentSections = computed(() => scopedComponents.value.map(component =>
         return {
             kind,
             sectionId,
-            tableId: sectionId + '-members',
+            tableId: getApiKindTableAnchorId(sectionId),
             members,
         }
     }).filter(section => section.members.length > 0)
@@ -322,17 +319,7 @@ function matchesHash(anchor: string, hash: string): boolean {
 function revealHashTarget(): boolean {
     if (typeof window === 'undefined' || !window.location.hash) return false
     const hash = decodeHash(window.location.hash)
-    const member = anchorableMembers.value.find(item => matchesHash(item.anchorId, hash))
-    const typeReference = anchorableMembers.value.flatMap(item => item.member.type.references.map((_, index) => ({
-        member: item,
-        targetId: getApiTypeReferenceAnchorId(item.anchorId, index),
-    }))).find(reference => matchesHash(reference.targetId, hash))
-    const component = baseComponents.value.find(item =>
-        matchesHash(getApiComponentAnchorId(item, props.instance), hash) ||
-        API_KINDS.some(kind => matchesHash(getApiKindAnchorId(item, kind, props.instance), hash)),
-    )
-    const componentAnchors = component ? [getApiComponentAnchorId(component, props.instance), ...API_KINDS.map(kind => getApiKindAnchorId(component, kind, props.instance))] : []
-    const targetId = typeReference?.targetId ?? member?.anchorId ?? componentAnchors.find(anchor => matchesHash(anchor, hash))
+    const targetId = apiAnchors.value.find(anchor => matchesHash(anchor, hash))
     if (!targetId) return false
     if (pendingHashTarget === targetId) return true
     pendingHashTarget = targetId
@@ -528,7 +515,7 @@ const HASH_TARGET_SCROLL_THRESHOLD_PX = 4
                                     :member="item.member"
                                     :locale="props.data.locale"
                                     :anchor-id="item.anchorId"
-                                    :type-id="item.anchorId + '-type'"
+                                    :type-id="getApiMemberTypeAnchorId(item.anchorId)"
                                     :name-copy-state="copyStates[item.anchorId + '-name'] || 'idle'"
                                     :type-copy-state="copyStates[item.anchorId + '-type-copy'] || 'idle'"
                                     :labels="memberLabels"

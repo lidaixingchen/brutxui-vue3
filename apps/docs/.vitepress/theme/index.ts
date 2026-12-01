@@ -15,6 +15,7 @@ import ThemePlayground from './components/ThemePlayground.vue';
 import Logo from './components/Logo.vue';
 import TranslationBanner from './components/TranslationBanner.vue';
 import { installApiAnchorNavigation } from './lib/api-anchor-navigation';
+import { installLanguageMenuNavigation } from './lib/language-menu';
 import 'v-calendar/style.css';
 import './style.css';
 
@@ -44,6 +45,7 @@ export default {
     Layout,
     enhanceApp({ app, router }) {
         installApiAnchorNavigation(router);
+        installLanguageMenuNavigation(router);
         // 注册全局框架组件
         for (const [name, component] of Object.entries(GLOBAL_COMPONENTS)) {
             app.component(name, component);

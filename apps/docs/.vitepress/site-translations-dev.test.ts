@@ -10,6 +10,7 @@ import { createServer, disposeMdItInstance } from 'vitepress'
 import type { HeadConfig } from 'vitepress'
 import type { ApiGroup } from './api-types'
 import type { LanguageMenuTarget } from './site-translations'
+import { viteFileId } from './site-translations-dev'
 
 const zhArticle = 'guide/article.md'
 const enArticle = `en/${zhArticle}`
@@ -18,6 +19,19 @@ const enChangelogGuide = 'en/guide/changelog.md'
 const pollIntervalMs = 25
 const watchTimeoutMs = 5000
 const watcherWriteIntervalMs = 100
+
+test('Windows 文件依赖和 Vite 文件事件使用同一模块路径', () => {
+    const root = 'C:/docs'
+    const source = path.win32.resolve(root, enArticle)
+    const moduleId = `${root}/${enArticle}`
+    assert.equal(viteFileId(source, path.win32.sep), moduleId)
+    assert.equal(viteFileId(moduleId, path.win32.sep), moduleId)
+
+    const dataFile = '.vitepress/api-generated/example.en.json'
+    const input = viteFileId(path.win32.resolve(root, dataFile), path.win32.sep)
+    assert.equal(input, viteFileId(`${root}/${dataFile}`, path.win32.sep))
+    assert.equal(viteFileId(`/docs/${enArticle}`, path.posix.sep), `/docs/${enArticle}`)
+})
 
 test('开发服务同步刷新 API 页面和对应语言的本地搜索索引', async (t) => {
     const root = await mkdtemp(path.join(await realpath(tmpdir()), 'brutx-vitepress-api-search-'))
@@ -311,7 +325,7 @@ test('文档开发服务在翻译文件增删后刷新已经加载的页面', as
         async function expectLink(filename: string, target: LanguageMenuTarget) {
             const deadline = Date.now() + watchTimeoutMs
             let data = await readPageData(filename)
-            while (data.languageMenuTarget.path !== target.path && Date.now() < deadline) {
+            while (JSON.stringify(data.languageMenuTarget) !== JSON.stringify(target) && Date.now() < deadline) {
                 await delay(pollIntervalMs)
                 data = await readPageData(filename)
             }
@@ -327,6 +341,19 @@ test('文档开发服务在翻译文件增删后刷新已经加载的页面', as
         await write(enArticle, '# English article')
         await expectLink(zhArticle, { path: '/en/guide/article.html', translated: true })
         await expectLink(enArticle, { path: '/guide/article.html', translated: true })
+
+        const explicitAnchor = '<span id=\'example\'></span>\n\n<span data-id="unrelated" title=\'id="attribute-content"\'></span>'
+        const chinese = '# 测试文档\n\n## 加载状态\n\n## 共享标题 {#shared}\n\n## asChild\n\n' + explicitAnchor
+        const english = '# English article\n\n## Loading State\n\n## Shared title {#shared}\n\n## asChild\n\n' + explicitAnchor
+        await delay(watcherWriteIntervalMs)
+        await write(zhArticle, chinese)
+        await write(enArticle, english)
+        await expectLink(zhArticle, { path: '/en/guide/article.html', translated: true, anchors: ['shared', 'aschild', 'example'] })
+        await expectLink(enArticle, { path: '/guide/article.html', translated: true, anchors: ['shared', 'aschild', 'example'] })
+        await delay(watcherWriteIntervalMs)
+        await write(enArticle, english.replace('## asChild', '## Other section'))
+        await expectLink(zhArticle, { path: '/en/guide/article.html', translated: true, anchors: ['shared', 'example'] })
+
         await unlink(path.join(root, enArticle))
         await expectLink(zhArticle, enHome)
 

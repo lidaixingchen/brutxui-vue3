@@ -1,7 +1,8 @@
 import uiPackage from '../../../../../packages/ui/package.json'
 import type { ApiComponent, ApiDefault, ApiKind, ApiLocale, ApiMember, ApiSource } from '../../api-types'
-import { apiAnchorPart } from '../../api-types'
 import { getApiMemberSearchFields } from '../../api-member-search'
+
+export { getApiComponentAnchorId, getApiKindAnchorId, getApiTypeReferenceAnchorId } from '../../api-member-search'
 
 const SOURCE_BRANCH_REFERENCE = 'HEAD'
 
@@ -28,19 +29,6 @@ export interface ComponentApiMemberLabels {
     copied: string
     copyFailed: string
     typeLiterals: string
-}
-
-export function getApiComponentAnchorId(component: ApiComponent, instance?: string): string {
-    const componentId = 'api-' + apiAnchorPart(component.id)
-    return instance ? instance + '-' + componentId : componentId
-}
-
-export function getApiKindAnchorId(component: ApiComponent, kind: ApiKind, instance?: string): string {
-    return getApiComponentAnchorId(component, instance) + '-' + kind
-}
-
-export function getApiTypeReferenceAnchorId(memberAnchorId: string, referenceIndex: number): string {
-    return memberAnchorId + '-type-reference-' + referenceIndex
 }
 
 export function getApiSourceFileName(source: ApiSource): string {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { DOCS_CANONICAL_ROOT } from './site-paths'
-import { resolvePageTranslations } from './site-translations'
+import { languageMenuHref, resolvePageTranslations } from './site-translations'
 
 const site = {
     pages: [
@@ -80,4 +80,19 @@ test('使用 VitePress 重写后的页面路径配对', () => {
     assert.deepEqual(en.menu, { path: '/', translated: false })
     assert.deepEqual(getAlternates(zh), {})
     assert.deepEqual(getAlternates(en), {})
+})
+
+test('语言菜单保留查询参数和已确认的共用片段', () => {
+    const anchors = ['aschild', '共享标题', 'api-component_3Abutton_2FButton-props-loading']
+    const target = { path: '/en/components/button.html', translated: true, anchors }
+    const query = '?a=one%20two&x=%23'
+    for (const id of anchors) {
+        const hash = `#${encodeURIComponent(id)}`
+        assert.equal(languageMenuHref(target, query, hash), target.path + query + hash)
+    }
+    for (const hash of ['#加载状态', '#api-missing-member', '#%XX', '']) {
+        assert.equal(languageMenuHref(target, query, hash), target.path + query)
+    }
+    assert.equal(languageMenuHref({ path: '/en/', translated: false }, query, '#aschild'), '/en/' + query)
+    assert.equal(languageMenuHref(target, '', ''), target.path)
 })
