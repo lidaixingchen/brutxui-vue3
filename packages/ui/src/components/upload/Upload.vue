@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, reactive, ref, useModel, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, reactive, ref, toRaw, useModel, watch } from 'vue'
 import { cn } from '@/lib/utils'
 import { useUpload } from '@/composables/useUpload'
+import { removalsByFile, type PendingRemoval } from './upload-removal'
 import type { UploadFile, UploadError, UploadRequestOptions } from './upload-types'
 
 interface UploadProps {
@@ -77,13 +78,16 @@ interface UploadAttempt {
 
 type UploadAdmission = Promise<UploadAttempt | undefined>
 
-type UploadResult =
-    | { status: 'success' | 'canceled' }
+type UploadOutcome =
+    | { status: 'success' }
     | { status: 'error', error: UploadError }
+
+type UploadReport = UploadOutcome | { progress: number }
 
 const uploadAttempts = new Map<string, UploadAttempt>()
 let admissionQueue = Promise.resolve()
 let activeAdmission: { attempt: UploadAttempt, result: UploadAdmission } | undefined
+let pendingRemoval: PendingRemoval | undefined
 
 function isCurrentAttempt(attempt: UploadAttempt): boolean {
     return uploadAttempts.get(attempt.file.id) === attempt
@@ -108,7 +112,7 @@ function reportUploadError(file: UploadFile, error: UploadError): void {
     props.onError?.(error, file)
 }
 
-function finishUpload(attempt: UploadAttempt, result: UploadResult): boolean {
+function finishUpload(attempt: UploadAttempt, result: UploadOutcome | { status: 'canceled' }): boolean {
     if (!releaseUpload(attempt)) return false
 
     const { file } = attempt
@@ -122,6 +126,21 @@ function finishUpload(attempt: UploadAttempt, result: UploadResult): boolean {
         }
     }
     return true
+}
+
+function receiveUploadReport(attempt: UploadAttempt, report: UploadReport): void {
+    if (isUnmounted || !isCurrentAttempt(attempt)) return
+
+    const sharedRemoval = removalsByFile.get(toRaw(attempt.file))?.values().next().value
+    const removal = sharedRemoval ?? (pendingRemoval?.file.id === attempt.file.id ? pendingRemoval : undefined)
+    // 同一文件的请求回报等列表确认后交付，期间保留取消请求的所有权。
+    if (removal) {
+        removal.reports.push(() => receiveUploadReport(attempt, report))
+    } else if ('progress' in report) {
+        attempt.file.progress = report.progress
+    } else {
+        finishUpload(attempt, report)
+    }
 }
 
 function cancelUpload(file: UploadFile): void {
@@ -215,18 +234,12 @@ async function startUpload(attempt: UploadAttempt): Promise<void> {
         await httpRequest({
             file: raw,
             signal: controller.signal,
-            onProgress: (percent: number) => {
-                if (isCurrentAttempt(attempt)) file.progress = percent
-            },
-            onSuccess: () => {
-                finishUpload(attempt, { status: 'success' })
-            },
-            onError: (error: UploadError) => {
-                finishUpload(attempt, { status: 'error', error })
-            },
+            onProgress: (progress) => receiveUploadReport(attempt, { progress }),
+            onSuccess: () => receiveUploadReport(attempt, { status: 'success' }),
+            onError: (error) => receiveUploadReport(attempt, { status: 'error', error }),
         })
     } catch (error) {
-        finishUpload(attempt, {
+        receiveUploadReport(attempt, {
             status: 'error',
             error: { message: error instanceof Error ? error.message : 'Upload failed' },
         })
@@ -291,6 +304,7 @@ function reportFileLimitError(file: File): void {
 }
 
 async function admitFile(file: File, result: UploadAdmission): UploadAdmission {
+    while (pendingRemoval) await pendingRemoval.settled
     if (isUnmounted) return
     if (hasReachedFileLimit()) {
         reportFileLimitError(file)
@@ -353,6 +367,7 @@ async function handleFileSelect(files: FileList | File[]): Promise<void> {
 
         if (hasReachedFileLimit()) {
             await admissionQueue
+            while (pendingRemoval) await pendingRemoval.settled
             if (isUnmounted) return
             if (hasReachedFileLimit()) {
                 reportFileLimitError(file)
@@ -402,15 +417,40 @@ async function handleFileRemove(file: UploadFile): Promise<void> {
         }
         return
     }
-    const index = internalFileList.value.indexOf(listedFile)
-    if (index === -1) return
+    while (pendingRemoval) {
+        if (pendingRemoval.file === listedFile) return pendingRemoval.settled
+        await pendingRemoval.settled
+    }
+    if (isUnmounted || !internalFileList.value.includes(listedFile)) return
 
-    internalFileList.value.splice(index, 1)
-    cancelUpload(listedFile)
-    if (isUnmounted) return
-    fileListModel.value = [...internalFileList.value]
-    if (isUnmounted) return
-    emit('file-remove', listedFile)
+    let settleRemoval!: () => void
+    const settled = new Promise<void>(resolve => { settleRemoval = resolve })
+    const removal: PendingRemoval = { file: listedFile, settled, reports: [] }
+    pendingRemoval = removal
+    const rawFile = toRaw(listedFile)
+    const relatedRemovals = removalsByFile.get(rawFile) ?? new Set<PendingRemoval>()
+    relatedRemovals.add(removal)
+    removalsByFile.set(rawFile, relatedRemovals)
+    try {
+        const proposedList = internalFileList.value.filter(item => item !== listedFile)
+        fileListModel.value = proposedList
+
+        // 本地模型会立即保存提议，受控模型在父组件更新后提供确认结果。
+        if (fileListModel.value !== proposedList) await nextTick()
+        if (isUnmounted || fileListModel.value.some(item => item.id === listedFile.id)) return
+
+        const index = internalFileList.value.indexOf(listedFile)
+        if (index !== -1) {
+            internalFileList.value.splice(index, 1)
+            cancelUpload(listedFile)
+        }
+        if (!isUnmounted) emit('file-remove', listedFile)
+    } finally {
+        pendingRemoval = undefined
+        relatedRemovals.delete(removal)
+        settleRemoval()
+        for (const deliver of removal.reports) deliver()
+    }
 }
 
 // 卸载时取消本实例的上传任务。

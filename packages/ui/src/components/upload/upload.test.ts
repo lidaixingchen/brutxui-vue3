@@ -266,6 +266,31 @@ describe('Upload', () => {
         wrapper.unmount()
     })
 
+    it.each([true, false])('settles a controlled removal during file-change when accepted is %s', async (acceptRemoval) => {
+        const files = ref<UploadFile[]>([])
+        const httpRequest = vi.fn(async (options: UploadRequestOptions): Promise<void> => options.onSuccess({}))
+        const wrapper = mount({
+            setup: () => () => h(Upload, {
+                fileList: files.value,
+                httpRequest,
+                'onUpdate:fileList': (value: UploadFile[]) => {
+                    if (value.length || acceptRemoval) files.value = value
+                },
+                onFileChange: (file: UploadFile) => getExposed(wrapper.getComponent(Upload)).handleFileRemove(file),
+            }),
+        })
+        const upload = wrapper.getComponent(Upload)
+
+        await getExposed(upload).handleFileSelect([createFile('selected.txt', 'text/plain')])
+
+        const [file] = upload.emitted<UploadFile[]>('file-change')![0]
+        expect(files.value).toEqual(acceptRemoval ? [] : [file])
+        expect(file.status).toBe(acceptRemoval ? 'canceled' : 'success')
+        expect(httpRequest).toHaveBeenCalledTimes(acceptRemoval ? 0 : 1)
+        expect(upload.emitted('file-remove')).toEqual(acceptRemoval ? [[file]] : undefined)
+        wrapper.unmount()
+    })
+
     it('emits file-change only for ready files kept by the list update handler', async () => {
         const wrapper = mount(Upload, {
             props: {
@@ -579,7 +604,157 @@ describe('Upload', () => {
         expect(file.status).toBe('canceled')
         expect(wrapper.emitted('file-success')).toBeUndefined()
         expect(wrapper.emitted('file-error')).toBeUndefined()
+        expect(wrapper.emitted('file-remove')).toBeUndefined()
         expect(onError).not.toHaveBeenCalled()
+    })
+
+    it.each([true, false])('settles a removal against the parent list when accepted is %s', async (acceptRemoval) => {
+        const files = ref<UploadFile[]>([])
+        let finishRequest!: () => void
+        let resolveBeforeRemove!: (allowed: boolean) => void
+        const httpRequest = vi.fn((_options: UploadRequestOptions) => new Promise<void>(resolve => { finishRequest = resolve }))
+        const beforeRemove = (): Promise<boolean> => new Promise(resolve => { resolveBeforeRemove = resolve })
+        const wrapper = mount({
+            setup: () => () => h(Upload, {
+                fileList: files.value,
+                httpRequest,
+                beforeRemove,
+                'onUpdate:fileList': (value: UploadFile[]) => {
+                    if (value.length || acceptRemoval) files.value = value
+                },
+            }, createUploadSlots()),
+        })
+        const upload = wrapper.getComponent(Upload)
+        const selection = getExposed(upload).handleFileSelect([createFile('current.txt', 'text/plain')])
+        await flushPromises()
+        const [file] = files.value
+        const [options] = httpRequest.mock.calls[0]
+
+        await upload.get(`button[aria-label="${zhCN.upload.deleteFile}"]`).trigger('click')
+        expect(upload.emitted('update:fileList')).toHaveLength(1)
+        expect(options.signal.aborted).toBe(false)
+        resolveBeforeRemove(true)
+        await flushPromises()
+
+        expect(upload.emitted('update:fileList')!.at(-1)).toEqual([[]])
+        expect(upload.findComponent(UploadFileItem).exists()).toBe(!acceptRemoval)
+        expect(options.signal.aborted).toBe(acceptRemoval)
+        expect(file.status).toBe(acceptRemoval ? 'canceled' : 'uploading')
+        expect(upload.emitted('file-remove')).toEqual(acceptRemoval ? [[file]] : undefined)
+
+        options.onProgress(LATE_PROGRESS_PERCENT)
+        expect(file.progress).toBe(acceptRemoval ? 0 : LATE_PROGRESS_PERCENT)
+        options.onSuccess({})
+        finishRequest()
+        await selection
+        expect(upload.emitted('file-success')).toEqual(acceptRemoval ? undefined : [[file]])
+        wrapper.unmount()
+    })
+
+    it.each([
+        [true, 'success'],
+        [true, 'error'],
+        [false, 'success'],
+        [false, 'error'],
+    ] as const)('delivers queued upload reports after the removal decision (%s, %s)', async (acceptRemoval, outcome) => {
+        const files = ref<UploadFile[]>([])
+        const onError = vi.fn()
+        const finishRequests: Array<() => void> = []
+        const httpRequest = vi.fn((_options: UploadRequestOptions) => new Promise<void>(resolve => { finishRequests.push(resolve) }))
+        const wrapper = mount({
+            setup: () => () => h(Upload, {
+                fileList: files.value,
+                httpRequest,
+                onError,
+                'onUpdate:fileList': (value: UploadFile[]) => {
+                    if (value.length > files.value.length || acceptRemoval) files.value = value
+                },
+            }),
+        })
+        const upload = wrapper.getComponent(Upload)
+        const exposed = getExposed(upload)
+        const selection = exposed.handleFileSelect([
+            createFile('target.txt', 'text/plain'),
+            createFile('other.txt', 'text/plain'),
+        ])
+        await flushPromises()
+        const [target, other] = files.value
+        const [[targetRequest], [otherRequest]] = httpRequest.mock.calls
+        const error: UploadError = { message: 'Request failed' }
+
+        const report = Promise.resolve().then(() => {
+            targetRequest.onProgress(LATE_PROGRESS_PERCENT)
+            if (outcome === 'success') targetRequest.onSuccess({})
+            else targetRequest.onError(error)
+            targetRequest.onError(error)
+            otherRequest.onSuccess({})
+            expect(other.status).toBe('success')
+            expect(target.status).toBe('uploading')
+            expect(target.progress).toBe(0)
+        })
+        await Promise.all([exposed.handleFileRemove(target), report])
+        finishRequests.forEach(finish => finish())
+        await selection
+
+        expect(targetRequest.signal.aborted).toBe(acceptRemoval)
+        expect(otherRequest.signal.aborted).toBe(false)
+        expect(target.status).toBe(acceptRemoval ? 'canceled' : outcome)
+        expect(upload.emitted('file-remove')).toEqual(acceptRemoval ? [[target]] : undefined)
+        expect(upload.emitted('file-success')).toEqual(!acceptRemoval && outcome === 'success' ? [[other], [target]] : [[other]])
+        expect(upload.emitted('file-error')).toEqual(!acceptRemoval && outcome === 'error' ? [[target, error]] : undefined)
+        expect(onError).toHaveBeenCalledTimes(!acceptRemoval && outcome === 'error' ? 1 : 0)
+        if (outcome === 'error') expect(target.progress).toBe(acceptRemoval ? 0 : LATE_PROGRESS_PERCENT)
+        wrapper.unmount()
+    })
+
+    it('composes concurrent controlled removals with the confirmed list', async () => {
+        const files = ref<UploadFile[]>([])
+        const proposals: string[][] = []
+        const wrapper = mount({
+            setup: () => () => h(Upload, {
+                fileList: files.value,
+                autoUpload: false,
+                'onUpdate:fileList': (value: UploadFile[]) => {
+                    proposals.push(value.map(file => file.name))
+                    files.value = value
+                },
+            }),
+        })
+        const upload = wrapper.getComponent(Upload)
+        const { handleFileSelect, handleFileRemove } = getExposed(upload)
+        await handleFileSelect([createFile('first.txt', 'text/plain'), createFile('second.txt', 'text/plain')])
+        const [first, second] = files.value
+        proposals.length = 0
+
+        await Promise.all([handleFileRemove(first), handleFileRemove(second), handleFileRemove(second)])
+
+        expect(proposals).toEqual([[second.name], []])
+        expect(files.value).toEqual([])
+        expect(upload.emitted('file-remove')).toEqual([[first], [second]])
+        wrapper.unmount()
+    })
+
+    it('admits a new file when a concurrent removal frees the last slot', async () => {
+        const files = ref<UploadFile[]>([])
+        const wrapper = mount({
+            setup: () => () => h(Upload, {
+                fileList: files.value,
+                autoUpload: false,
+                limit: 1,
+                'onUpdate:fileList': (value: UploadFile[]) => { files.value = value },
+            }),
+        })
+        const upload = getExposed(wrapper.getComponent(Upload))
+        const replacement = createFile('replacement.txt', 'text/plain')
+        await upload.handleFileSelect([createFile('original.txt', 'text/plain')])
+
+        await Promise.all([
+            upload.handleFileRemove(files.value[0]),
+            upload.handleFileSelect([replacement]),
+        ])
+
+        expect(files.value.map(file => file.raw)).toEqual([replacement])
+        wrapper.unmount()
     })
 
     it('keeps a newer same-id request active when an older request settles late', async (): Promise<void> => {
@@ -843,6 +1018,42 @@ describe('Upload', () => {
             resolveRequest()
             wrapper.unmount()
         }
+    })
+
+    it.each([true, false])('uses the same upload decision when another view requests removal (%s)', async (acceptRemoval) => {
+        const files = ref<UploadFile[]>([])
+        let finishRequest!: () => void
+        const httpRequest = vi.fn((_options: UploadRequestOptions) => new Promise<void>(resolve => { finishRequest = resolve }))
+        const wrapper = mount({
+            setup: () => () => [
+                h(Upload, {
+                    fileList: files.value,
+                    'onUpdate:fileList': (value: UploadFile[]) => { files.value = value },
+                    httpRequest,
+                }),
+                h(Upload, {
+                    fileList: files.value,
+                    'onUpdate:fileList': (value: UploadFile[]) => {
+                        if (acceptRemoval) files.value = value
+                    },
+                }),
+            ],
+        })
+        const [owner, observer] = wrapper.findAllComponents(Upload)
+        const selection = getExposed(owner).handleFileSelect([createFile('shared.txt', 'text/plain')])
+        await flushPromises()
+        const [file] = files.value
+        const [[options]] = httpRequest.mock.calls
+
+        const report = Promise.resolve().then(() => options.onSuccess({}))
+        await Promise.all([getExposed(observer).handleFileRemove(file), report])
+        finishRequest()
+        await selection
+
+        expect(options.signal.aborted).toBe(acceptRemoval)
+        expect(owner.emitted('file-success')).toEqual(acceptRemoval ? undefined : [[file]])
+        expect(observer.emitted('file-remove')).toEqual(acceptRemoval ? [[file]] : undefined)
+        wrapper.unmount()
     })
 
     it('cancels a selected file when its owner unmounts before the request starts', async () => {

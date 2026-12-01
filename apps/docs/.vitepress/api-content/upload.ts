@@ -64,16 +64,16 @@ const content = {
             },
             "events": {
                 "update:fileList": {
-                    "zh": "文件加入或移除后发出新的文件列表副本，用于同步 v-model:fileList。",
-                    "en": "Emits a copy of the file list after a file is added or removed to update v-model:fileList."
+                    "zh": "选择或请求移除文件时，发出建议的文件列表副本，用于更新 v-model:fileList。",
+                    "en": "Emits a copy of the proposed file list for v-model:fileList when a file is selected or removal is requested."
                 },
                 "file-change": {
                     "zh": "文件通过校验、加入内部列表后发出；此时状态为 ready，即使 autoUpload 为 true 也早于上传完成。",
                     "en": "Emitted after a validated file is added to the internal list. Its status is ready, and this occurs before upload completion even when autoUpload is true."
                 },
                 "file-remove": {
-                    "zh": "beforeRemove 未拒绝且文件确实存在于列表中、移除完成后发出。",
-                    "en": "Emitted after removal completes, provided beforeRemove did not reject it and the file was present in the list."
+                    "zh": "组件请求的文件移除生效后发出。受控模式下，以父组件在本次更新后提供的文件列表为准。",
+                    "en": "Emitted when a removal requested by the component takes effect. In controlled mode, the list provided by the parent after the update determines the result."
                 },
                 "file-success": {
                     "zh": "自定义上传实现调用 onSuccess 后发出；已取消的上传不会产生此事件。",
@@ -104,8 +104,8 @@ const content = {
                     "en": "Programmatically submits a FileList or File array through the same validation, beforeUpload, list update, and optional auto-upload flow."
                 },
                 "handleFileRemove": {
-                    "zh": "以编程方式移除指定文件；仍会遵循 beforeRemove 并中止进行中的上传。",
-                    "en": "Programmatically removes a file. The operation still honors beforeRemove and aborts an in-progress upload."
+                    "zh": "以编程方式请求移除文件，遵循 beforeRemove。文件从列表移除后会中止其进行中的上传。",
+                    "en": "Programmatically requests removal of a file and honors beforeRemove. Removing the file from the list aborts its in-progress upload."
                 },
                 "retryUpload": {
                     "zh": "以编程方式重试指定文件。文件还在等待列表确认时，组件会在文件获准保留后发起请求。成功文件不重试，且受 maxRetries 限制。",

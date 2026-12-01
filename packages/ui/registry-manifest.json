@@ -1380,6 +1380,7 @@
       "UploadFileItem.vue",
       "UploadFileList.vue",
       "UploadTrigger.vue",
+      "upload-removal.ts",
       "upload-types.ts"
     ],
     "composables": [
