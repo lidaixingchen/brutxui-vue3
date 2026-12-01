@@ -444,37 +444,65 @@ console.log(JSON.stringify({
     }
 });
 
-it('严格客户端验收签名 Registry 的候选版本和实际条目', async context => {
+it('严格客户端验收 Registry 构建入口签发的候选版本和实际条目', async context => {
     const requireFromCli = createRequire(new URL('../../../packages/cli/package.json', import.meta.url));
     const { tsImport } = requireFromCli('tsx/esm/api');
     const { RegistryClient } = await tsImport('../../../packages/cli/src/lib/registry-client.ts', import.meta.url);
-    const { computeRegistryIntegrity, computeRegistryManifestIntegrity } =
-        await tsImport('../../../packages/shared/src/registry.ts', import.meta.url);
+    const { runBuild } = await tsImport('../../../packages/registry/src/runner/build-runner.ts', import.meta.url);
     const { privateKey, publicKey } = crypto.generateKeyPairSync('ed25519');
     const keyId = 'fixture-registry-key';
     const trustedPublicKeys = [{ keyId, publicKey: publicKey.export({ format: 'der', type: 'spki' }).toString('base64') }];
     const version = '0.2.0';
     const commit = '8156823d0da83e07290d8d8e76fbc6c980cdfe8f';
-    const files = [{ path: 'components/ui/button/Button.vue', type: 'registry:ui', content: '<template>验收</template>' }];
-    const button = {
-        name: 'button', type: 'registry:ui', title: '按钮', description: '发布验收夹具',
-        category: 'action', status: 'stable', cssVars: {}, tailwind: {}, dependencies: [], registryDependencies: [],
-        files, integrity: computeRegistryIntegrity(files),
-    };
-    const base = {
-        name: 'brutx-ui-vue', schemaVersion: 1, registryVersion: version, releaseTag: `v${version}`,
-        gitCommit: commit, itemCount: 1, items: { button: { integrity: button.integrity } },
-    };
-    const integrity = computeRegistryManifestIntegrity(base);
-    const manifest = { ...base, integrity, digest: integrity };
-    const sign = key => crypto.sign(null, Buffer.from(integrity), key).toString('base64');
-    const valid = { ...manifest, keyId, signature: sign(privateKey) };
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'brutx-release-registry-'));
     context.after(() => fs.rmSync(directory, { recursive: true, force: true }));
-    const manifestPath = path.join(directory, 'registry-manifest.json');
-    const buttonPath = path.join(directory, 'button.json');
-    fs.writeFileSync(buttonPath, JSON.stringify(button));
-    const registry = await serveConsumerRegistry([manifestPath, buttonPath]);
+    const componentsDir = path.join(directory, 'components');
+    const localesDir = path.join(directory, 'locales');
+    const outputDir = path.join(directory, 'registry');
+    const source = path.join(componentsDir, 'button', 'Button.vue');
+    fs.mkdirSync(path.dirname(source), { recursive: true });
+    fs.mkdirSync(localesDir);
+    fs.writeFileSync(source, '<template><button>验收</button></template>');
+    fs.writeFileSync(path.join(localesDir, 'zh-CN.ts'), 'export default { confirm: "确定" };');
+
+    const signingEnv = {
+        BRUTX_REGISTRY_KEY_ID: keyId,
+        BRUTX_REGISTRY_PRIVATE_KEY: privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64'),
+    };
+    const previousEnv = Object.keys(signingEnv).map(name => [name, process.env[name]]);
+    Object.assign(process.env, signingEnv);
+    try {
+        await runBuild({
+            paths: { componentsDir, localesDir, outputDir },
+            registryVersion: version,
+            releaseTag: `v${version}`,
+            gitCommit: commit,
+            manifest: { button: { files: ['Button.vue'], composables: [], directives: [], lib: [] } },
+            metadata: {
+                button: { title: 'Button', titleZh: '按钮', description: '发布验收夹具', category: 'action', kind: 'component' },
+            },
+            publicProjection: {
+                button: {
+                    componentId: 'button',
+                    exports: [{ source: './Button.vue', sourceName: 'default', publicName: 'Button', kind: 'value' }],
+                },
+            },
+        });
+    } finally {
+        for (const [name, value] of previousEnv) {
+            if (value === undefined) delete process.env[name];
+            else process.env[name] = value;
+        }
+    }
+
+    const manifestPath = path.join(outputDir, 'registry-manifest.json');
+    const buttonPath = path.join(outputDir, 'button.json');
+    const button = JSON.parse(fs.readFileSync(buttonPath, 'utf8'));
+    const valid = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    const { signature, keyId: actualKeyId, ...manifest } = valid;
+    assert.equal(actualKeyId, keyId);
+    assert.deepEqual(Object.keys(valid.items).sort(), ['button', 'locale-zh-cn']);
+    const registry = await serveConsumerRegistry([manifestPath, buttonPath, path.join(outputDir, 'locale-zh-cn.json')]);
     context.after(() => registry.close());
     const run = (candidate, expectedVersion = version, expectedCommit = commit) => {
         fs.writeFileSync(manifestPath, JSON.stringify(candidate));
@@ -485,9 +513,9 @@ it('严格客户端验收签名 Registry 的候选版本和实际条目', async 
     await run(valid);
     for (const invalid of [
         manifest,
-        { ...manifest, signature: valid.signature },
+        { ...manifest, signature },
         { ...valid, keyId: 'untrusted-key' },
-        { ...valid, signature: sign(crypto.generateKeyPairSync('ed25519').privateKey) },
+        { ...valid, signature: Buffer.alloc(Buffer.from(signature, 'base64').length).toString('base64') },
         { ...valid, registryVersion: '0.1.0' },
     ]) {
         await assert.rejects(run(invalid), { code: 'REGISTRY_SIGNATURE_INVALID' });
@@ -497,7 +525,10 @@ it('严格客户端验收签名 Registry 的候选版本和实际条目', async 
     await assert.rejects(verifyReleaseRegistry(new RegistryClient({
         sources: [registry.url], requireSignature: true, offline: false, useCache: false,
     }), version, commit), { code: 'REGISTRY_SIGNATURE_INVALID' });
-    fs.writeFileSync(buttonPath, JSON.stringify({ ...button, files: [{ ...files[0], content: '<template>更换内容</template>' }] }));
+    const tamperedFiles = button.files.map(file => file.path.endsWith('/Button.vue')
+        ? { ...file, content: '<template>更换内容</template>' }
+        : file);
+    fs.writeFileSync(buttonPath, JSON.stringify({ ...button, files: tamperedFiles }));
     await assert.rejects(run(valid), /integrity/);
 });
 

@@ -226,6 +226,36 @@ test('package documentation stays scoped while CLI distribution inputs select co
     }
 })
 
+test('release verification covers its fixtures and signing inputs while preserving the existing job matrix', () => {
+    for (const [file, expectedJobs] of [
+        ['scripts/testing/consumer-registry.mjs', ['tooling', 'quality', 'test', 'consumers']],
+        ['scripts/testing/consumer-artifacts.mjs', ['tooling', 'quality', 'test', 'consumers']],
+        ['scripts/shared/path.mjs', ['tooling', 'quality', 'test']],
+        ['packages/cli/scripts/fixtures/verify-release-registry.mjs', ['tooling', 'quality', 'test', 'integration']],
+        ['packages/cli/src/api.ts', ['tooling', 'quality', 'test', 'integration', 'consumers']],
+        ['packages/cli/src/lib/registry-client.ts', ['tooling', 'quality', 'test', 'integration', 'consumers']],
+        ['packages/cli/src/lib/signature.ts', ['tooling', 'quality', 'test', 'integration', 'consumers']],
+        ['packages/registry/src/emitters/disk-emitter.ts', ['tooling', 'quality', 'test', 'integration', 'consumers']],
+        ['packages/registry/src/emitters/manifest-signer.ts', ['tooling', 'quality', 'test', 'integration', 'consumers']],
+        ['packages/registry/src/runner/build-runner.ts', ['tooling', 'quality', 'test', 'integration', 'consumers']],
+        ['packages/shared/src/registry.ts', ['tooling', 'quality', 'test', 'coverage-shard', 'coverage', 'browser', 'integration', 'consumers', 'site']],
+    ]) {
+        const flags = classifyGitChangePaths([file])
+        assert.equal(flags.release, true, file)
+        assert.deepEqual(selectCiChecks(flags), expectedJobs, file)
+    }
+
+    for (const file of [
+        'scripts/testing/consumer-matrix.test.mjs',
+        'packages/cli/tests/signature.test.ts',
+        'packages/cli/src/commands/add.ts',
+        'packages/ui/src/components/button/Button.vue',
+        'docs/guides/RELEASE_ARCHITECTURE.md',
+    ]) {
+        assert.equal(classifyGitChangePaths([file]).release, false, file)
+    }
+})
+
 test('consumer and cost fixtures select their real execution checks', () => {
     assert.equal(classifyGitChangePaths(['packages/cli/scripts/fixtures/consumers/u1/pnpm-lock.yaml']).consumers, true)
     assert.equal(classifyGitChangePaths(['packages/cli/scripts/test-consumers.mjs']).consumers, true)

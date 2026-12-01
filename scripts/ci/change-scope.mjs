@@ -119,6 +119,25 @@ const GITHUB_WORKFLOW_SCOPES = new Map([
     ['.github/workflows/publish.yml', ['release', 'tooling']],
 ])
 
+const RELEASE_VERIFICATION_PATHS = new Set([
+    'commitlint.config.mjs',
+    'scripts/shared/path.mjs',
+    'scripts/testing/consumer-artifacts.mjs',
+    'scripts/testing/consumer-registry.mjs',
+    'packages/cli/scripts/fixtures/verify-release-registry.mjs',
+    'packages/cli/scripts/test-consumers.mjs',
+    'packages/cli/src/api.ts',
+    'packages/cli/src/lib/constants.ts',
+    'packages/cli/src/lib/registry-client.ts',
+    'packages/cli/src/lib/registry-source.ts',
+    'packages/cli/src/lib/signature.ts',
+    'packages/registry/src/compiler/registry-compiler.ts',
+    'packages/registry/src/emitters/disk-emitter.ts',
+    'packages/registry/src/emitters/manifest-signer.ts',
+    'packages/registry/src/runner/build-runner.ts',
+    'packages/shared/src/registry.ts',
+])
+
 function emptyFlags() {
     return Object.fromEntries(CHANGE_SCOPE_FIELDS.map(field => [field, false]))
 }
@@ -484,7 +503,10 @@ export function classifyGitChangePaths(paths) {
     const flags = emptyFlags()
 
     if (normalizedPaths.length === 0) markFull(flags)
-    for (const file of normalizedPaths) classifyPath(file, flags)
+    for (const file of normalizedPaths) {
+        classifyPath(file, flags)
+        if (RELEASE_VERIFICATION_PATHS.has(file)) mark(flags, 'release')
+    }
     if (flags.full) markFull(flags)
 
     return flags

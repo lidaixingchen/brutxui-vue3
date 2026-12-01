@@ -29,6 +29,9 @@ GitHub Release、npm 包与渠道更新分别提交。重跑时协调器读取�
 
 使用 `node scripts/release/release-coordinator.mjs --dry-run` 可预览版本和渠道。预览仅读取本地包版本并输出计划。
 本地通过 `pnpm release`（`pnpm release:check` 的同名别名）执行发布门禁核验；云端 CI 则在 Tag 触发后统一调用 `node scripts/release/release-coordinator.mjs` 执行六阶段发布。针对状态机逻辑的自动化演练与流程测试由 `pnpm test:release` 独立保障。
+
+主分支 push 运行发布测试。PR 按合并基点后的变更选取发布测试，范围包括发布脚本、候选归档与 Registry 服务、CLI 严格验签夹具，以及 Registry 构建、签名和校验入口。现有工具检查作业运行发布测试，由 Registry 构建入口签发测试产物，再由 CLI 严格验签。
+
 ## Changelog 自动生成（changeset）
 
 ### 工作原理
