@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, ref, useTemplateRef, watch } from 'vue'
+import { computed, ref, toRef, useTemplateRef, watch } from 'vue'
 import {
     DialogRoot,
     DialogPortal,
@@ -27,7 +27,7 @@ import {
 } from './message-box-variants'
 import { iconSizeVariants } from '@/lib/icon-size-variants'
 import { usePortalThemeInheritance } from '@/lib/portal-theme'
-import { messageBoxThemeAnchorKey } from './message-box-key'
+import { useModalOverlayLayer } from '@/lib/overlay-layer'
 
 defineOptions({ inheritAttrs: false })
 
@@ -80,8 +80,16 @@ const emit = defineEmits<{
 const { t } = useLocale()
 const themeAnchor = useTemplateRef<HTMLElement>('themeAnchor')
 const themeHost = useTemplateRef<HTMLElement>('themeHost')
-const invokingElement = inject(messageBoxThemeAnchorKey, undefined)
+const modalLayer = useModalOverlayLayer({
+    root: { open: toRef(() => props.open), modal: true },
+    zIndex: toRef(() => props.zIndex),
+})
+const invokingElement = modalLayer.invokingElement
 usePortalThemeInheritance(computed(() => invokingElement?.isConnected ? invokingElement : themeAnchor.value), themeHost, element => element)
+const deferredContentAttrs = computed(() => modalLayer.deferred.value
+    ? { inert: true, role: 'dialog', 'data-state': 'open' }
+    : {})
+const explicitLayerStyle = computed(() => props.zIndex === undefined ? undefined : { zIndex: props.zIndex })
 
 const currentInputValue = ref(props.inputValue ?? '')
 const hasValidationError = ref(false)
@@ -180,16 +188,22 @@ function handleCancel(): void {
         <DialogPortal>
             <div ref="themeHost" class="contents">
                 <DialogOverlay
-                    class="fixed inset-0 z-dialog bg-brutal-overlay backdrop-blur-xs transition-opacity data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0"
-                    :style="props.zIndex !== undefined ? { zIndex: props.zIndex } : undefined"
+                    class="fixed inset-0 z-dialog bg-brutal-overlay backdrop-blur-xs transition-opacity data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:pointer-events-none"
+                    :style="[modalLayer.overlayStyle.value, explicitLayerStyle]"
+                    :inert="modalLayer.deferred.value || !props.open"
                 />
-                <DialogContent
-                    v-bind="$attrs"
+                <component
+                    :is="modalLayer.deferred.value ? 'div' : DialogContent"
+                    v-if="!modalLayer.deferred.value || props.open"
+                    v-bind="{ ...$attrs, ...deferredContentAttrs }"
+                    :ref="modalLayer.ref"
                     data-brutx-portal="message-box"
                     :class="cardClasses"
-                    :style="props.zIndex !== undefined ? { zIndex: props.zIndex } : undefined"
+                    :style="[modalLayer.style.value, explicitLayerStyle]"
                     @escape-key-down="handleCancel"
                     @pointer-down-outside="handleCancel"
+                    @open-auto-focus="modalLayer.ref"
+                    @close-auto-focus="modalLayer.restoreFocus"
                 >
                     <!-- 顶部标题与关闭按钮 -->
                     <div class="flex items-start justify-between gap-3">
@@ -219,7 +233,7 @@ function handleCancel(): void {
                                 :placeholder="props.inputPlaceholder"
                                 :variant="hasValidationError ? 'error' : 'default'"
                                 :error-message="hasValidationError ? errorMessageText : undefined"
-                                autofocus
+                                :autofocus="!modalLayer.deferred.value"
                                 @keydown.enter.prevent="handleConfirm"
                             />
                         </div>
@@ -243,7 +257,7 @@ function handleCancel(): void {
                             {{ confirmText }}
                         </Button>
                     </div>
-                </DialogContent>
+                </component>
             </div>
         </DialogPortal>
     </DialogRoot>

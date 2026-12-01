@@ -199,9 +199,9 @@ export interface MessageBoxResult {
 
 ## 常见问题
 
-**Q: 多个命令式弹窗连续打开时层级会重叠错乱吗？**
+**Q: MessageBox 与其他模态浮层混用时，如何确定显示层级？**
 
-A: 不会。底层命令式宿主内建全局活动弹层栈（LIFO），每次挂载新弹层时会自动按步长（`OVERLAY_Z_INDEX_STEP = 10`）向上递增 `z-index`，并自动将 ESC 按键路由分发给顶层弹窗，确保弹层层级与关闭交互始终严格一致。
+A: 同一文档中的声明式 Dialog、AlertDialog、Sheet、MessageBox 和命令式弹窗共用活动层级。默认打开的 MessageBox 显示在已有模态面板之上。显式 `zIndex` 同时设置面板与遮罩。低于已有模态的 MessageBox 保持绘制，成为最上层模态后才接收指针、焦点和 Escape。命令式 MessageBox 关闭后，只要调用元素仍可聚焦且属于当前顶层模态（包括它的 Portal 浮层），或文档已无活动模态，焦点就会回到该元素。调用元素失效时，由顶层模态保留或接收焦点。
 
 **Q: 在 SSR / 服务端渲染环境下调用会报错吗？**
 

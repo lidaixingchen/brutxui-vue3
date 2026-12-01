@@ -1,9 +1,8 @@
-import { defineComponent, h, provide, type AppContext } from 'vue'
+import { type AppContext } from 'vue'
 import { mountOverlay, type OverlayInstanceHandle } from '@/lib/render-imperative'
 import MessageBox, { type MessageBoxProps } from './MessageBox.vue'
 import type { MessageBoxType } from './message-box-variants'
-import { canUseDocumentBody, getDocument } from '@/lib/env'
-import { messageBoxThemeAnchorKey } from './message-box-key'
+import { canUseDocumentBody } from '@/lib/env'
 
 export type { MessageBoxType }
 
@@ -24,15 +23,6 @@ export interface MessageBoxOptions extends Omit<MessageBoxProps, 'open'> {
 
 export type MessageBoxInstance = OverlayInstanceHandle<MessageBoxResult>
 
-const ImperativeMessageBox = defineComponent({
-    inheritAttrs: false,
-    setup(_, { attrs }) {
-        const invokingElement = getDocument()?.activeElement
-        if (invokingElement instanceof HTMLElement) provide(messageBoxThemeAnchorKey, invokingElement)
-        return () => h(MessageBox, attrs as MessageBoxProps)
-    },
-})
-
 /**
  * 命令式展示 MessageBox 弹层
  */
@@ -40,11 +30,10 @@ export function showMessageBox(options: MessageBoxOptions = {}): MessageBoxInsta
     const { appContext, transitionDuration, enableEsc, ...componentProps } = options
 
     return mountOverlay<MessageBoxProps, MessageBoxResult>(
-        ImperativeMessageBox,
+        MessageBox,
         (context) => ({
             ...componentProps,
             open: context.isOpen.value,
-            zIndex: options.zIndex ?? context.zIndex,
             'onUpdate:open': (val: boolean) => {
                 if (!val) {
                     context.close({ action: 'cancel' })
@@ -60,7 +49,7 @@ export function showMessageBox(options: MessageBoxOptions = {}): MessageBoxInsta
         {
             appContext,
             transitionDuration,
-            zIndex: options.zIndex,
+            modal: false,
             enableEsc,
         }
     )

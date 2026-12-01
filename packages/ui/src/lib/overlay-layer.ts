@@ -1,6 +1,7 @@
 import {
     computed,
     inject,
+    nextTick,
     onBeforeUnmount,
     onMounted,
     onUpdated,
@@ -17,7 +18,19 @@ import {
 } from 'vue'
 import { getComputedStyle, getDocument, getMutationObserverCtor } from './env'
 import { usePortalThemeInheritance } from './portal-theme'
-import { useForwardExpose } from 'reka-ui'
+import { injectDialogRootContext, useForwardExpose } from 'reka-ui'
+import { DEFAULT_OVERLAY_Z_INDEX, OVERLAY_Z_INDEX_STEP } from './defaults'
+import {
+    addActiveModalLayer,
+    associateModalSurface,
+    belongsToModalLayer,
+    getHighestModalLayer,
+    imperativeOverlayContextKey,
+    nextModalLayerOrder,
+    readHighestModalLayer,
+    releaseModalSurface,
+    type ActiveModalLayer,
+} from './modal-layer-stack'
 
 type ModalLayerToken = 'dialog'
 type FloatingLayerToken = 'dropdown' | 'popover' | 'tooltip'
@@ -30,15 +43,25 @@ interface ModalLayerContext {
     element: ShallowRef<HTMLElement | null>
     zIndex: ShallowRef<number | null>
     revision: ShallowRef<number>
+    activeLayer: ActiveModalLayer
     style: ComputedRef<StyleValue>
     overlayStyle: ComputedRef<StyleValue>
+    deferred: ComputedRef<boolean>
     attach: (value: unknown) => void
 }
 
 interface ModalOverlayLayer {
+    readonly invokingElement: HTMLElement | null
     style: ComputedRef<StyleValue>
     overlayStyle: ComputedRef<StyleValue>
+    deferred: ComputedRef<boolean>
     ref: (value: unknown) => void
+    restoreFocus: (event: Event) => void
+}
+
+interface ModalOverlayOptions {
+    root?: { open: Readonly<Ref<boolean>>; modal: boolean }
+    zIndex?: Readonly<Ref<number | undefined>>
 }
 
 interface FloatingOverlayOptions {
@@ -57,23 +80,31 @@ function resolveHTMLElement(value: unknown): HTMLElement | null {
     if (typeof Event !== 'undefined' && value instanceof Event) {
         return resolveHTMLElement(value.target)
     }
-    if (typeof HTMLElement !== 'undefined' && value instanceof HTMLElement) {
+    if (isHTMLElement(value)) {
         return value
     }
 
     if (value && typeof value === 'object' && '$el' in value) {
         const root = (value as { $el?: HTMLElement | CharacterData }).$el
         // Fragment 的文本锚点后可跟随根元素，Presence 注释只表示空内容。
-        const element = typeof HTMLElement !== 'undefined' && root instanceof HTMLElement
+        const element = isHTMLElement(root)
             ? root : root?.nodeName === '#text' ? root.nextElementSibling : null
-        return typeof HTMLElement !== 'undefined' && element instanceof HTMLElement ? element : null
+        return isHTMLElement(element) ? element : null
     }
 
     return null
 }
 
+function isHTMLElement(value: unknown): value is HTMLElement {
+    if (typeof HTMLElement !== 'undefined' && value instanceof HTMLElement) return true
+    if (!value || typeof value !== 'object' || !('ownerDocument' in value)) return false
+    const ElementCtor = (value.ownerDocument as Document | null)?.defaultView?.HTMLElement
+    return Boolean(ElementCtor && value instanceof ElementCtor)
+}
+
 function readZIndex(element: HTMLElement): number | null {
-    const value = Number(getComputedStyle(element)?.zIndex)
+    const computed = element.ownerDocument.defaultView?.getComputedStyle(element).zIndex
+    const value = computed ? Number(computed) : Number.NaN
     return Number.isFinite(value) ? value : null
 }
 
@@ -97,10 +128,10 @@ function readLayerToken(element: HTMLElement, token: ModalLayerToken | FloatingL
     probe.style.zIndex = `var(--z-index-${token})`
     element.appendChild(probe)
 
-    const value = Number(getComputedStyle(probe)?.zIndex)
+    const value = readZIndex(probe)
     probe.remove()
 
-    return Number.isFinite(value) ? value : null
+    return value
 }
 
 function readModalLayerIncrement(element: HTMLElement): number | null {
@@ -118,14 +149,41 @@ function readModalLayerIncrement(element: HTMLElement): number | null {
     return Math.max(MINIMUM_OVERLAY_LAYER_INCREMENT, dialogLayer - highestFloatingLayer)
 }
 
-function createModalLayerContext(parentLayer: ModalLayerContext | null): ModalLayerContext {
+function createModalLayerContext(
+    parentLayer: ModalLayerContext | null,
+    isOpen: () => boolean,
+    isActive: () => boolean,
+    imperativeOrder: number | undefined,
+    explicitZIndex?: Readonly<Ref<number | undefined>>,
+): ModalLayerContext {
     const element = shallowRef<HTMLElement | null>(null)
     const zIndex = shallowRef<number | null>(null)
+    const baseZIndex = shallowRef<number | null>(null)
     const revision = shallowRef(0)
     let observer: MutationObserver | null = null
     let stopViewportObservation: (() => void) | null = null
     let observedPath: Element[] = []
     let tokenValues: Array<number | null> = []
+    const activeDocument = shallowRef<Document>()
+    let releaseModalLayer: (() => void) | undefined
+    let order = imperativeOrder ?? nextModalLayerOrder()
+
+    const activeLayer: ActiveModalLayer = {
+        parent: parentLayer?.activeLayer,
+        readOrder: () => order,
+        readZIndex: () => zIndex.value,
+        readElement: () => element.value,
+    }
+
+    const syncRegistration = (): void => {
+        const currentElement = element.value
+        const owner = isActive() && currentElement?.isConnected ? currentElement.ownerDocument : undefined
+        if (activeDocument.value === owner) return
+
+        releaseModalLayer?.()
+        releaseModalLayer = owner && addActiveModalLayer(owner, activeLayer)
+        activeDocument.value = owner
+    }
 
     const refresh = (): void => {
         const currentElement = element.value
@@ -137,11 +195,14 @@ function createModalLayerContext(parentLayer: ModalLayerContext | null): ModalLa
         if (zIndex.value !== nextZIndex) {
             zIndex.value = nextZIndex
         }
+        const host = currentElement?.parentElement
+        baseZIndex.value = host?.isConnected ? readLayerToken(host, 'dialog') : null
         if (nextTokenValues.length !== tokenValues.length
             || nextTokenValues.some((value, index) => value !== tokenValues[index])) {
             tokenValues = nextTokenValues
             revision.value += 1
         }
+        syncRegistration()
     }
 
     const readPath = (currentElement: HTMLElement): Element[] => {
@@ -195,23 +256,25 @@ function createModalLayerContext(parentLayer: ModalLayerContext | null): ModalLa
         refresh()
     }
 
-    const style = computed<StyleValue>(() => {
-        if (!parentLayer) {
-            return EMPTY_STYLE
+    const style = computed<StyleValue>((previous) => {
+        if (!isOpen() && previous) return previous
+        const owner = activeDocument.value
+        const highest = owner ? readHighestModalLayer(owner, activeLayer) : null
+        let layer = highest === null ? null : highest + OVERLAY_Z_INDEX_STEP
+
+        if (parentLayer) {
+            void parentLayer.revision.value
+            const parentZIndex = parentLayer.zIndex.value
+            const parentElement = parentLayer.element.value
+            if (parentZIndex !== null && parentElement && (!owner || parentElement.ownerDocument === owner)) {
+                const increment = readModalLayerIncrement(parentElement)
+                if (increment !== null) layer = Math.max(layer ?? -Infinity, parentZIndex + increment)
+            }
         }
 
-        void parentLayer.revision.value
-        const parentZIndex = parentLayer.zIndex.value
-        const parentElement = parentLayer.element.value
+        if (layer === null && imperativeOrder === undefined) return EMPTY_STYLE
 
-        if (parentZIndex === null || !parentElement) {
-            return EMPTY_STYLE
-        }
-
-        const increment = readModalLayerIncrement(parentElement)
-        return increment === null
-            ? EMPTY_STYLE
-            : layerStyle('dialog', parentZIndex + increment)
+        return layerStyle('dialog', Math.max(layer ?? -Infinity, baseZIndex.value ?? DEFAULT_OVERLAY_Z_INDEX))
     })
 
     const overlayStyle = computed<StyleValue>(() => {
@@ -219,23 +282,57 @@ function createModalLayerContext(parentLayer: ModalLayerContext | null): ModalLa
         return modalZIndex === null ? EMPTY_STYLE : layerStyle('dialog', modalZIndex)
     })
 
+    // 位于较高模态之后的显式低层保留绘制，由栈顶空出交互时再挂载 Reka 焦点域。
+    const deferred = computed<boolean>((previous) => {
+        if (!isOpen()) return previous ?? false
+        const requestedZIndex = explicitZIndex?.value
+        const owner = activeDocument.value ?? getDocument()
+        if (!isActive() || !owner || requestedZIndex === undefined) return false
+
+        const highest = getHighestModalLayer(owner, previous ? undefined : activeLayer)
+        const highestValue = highest?.readZIndex()
+        const actualZIndex = zIndex.value ?? requestedZIndex
+        return highest !== activeLayer && highestValue != null
+            && (previous ? actualZIndex <= highestValue : actualZIndex < highestValue)
+    })
+
+    const attachElement = (nextElement: HTMLElement | null): void => {
+        if (element.value === nextElement) return
+        if (element.value) releaseModalSurface(element.value, activeLayer)
+        element.value = nextElement
+        if (nextElement) associateModalSurface(nextElement, activeLayer)
+        observeElement()
+    }
+
     const context: ModalLayerContext = {
         element,
         zIndex,
         revision,
+        activeLayer,
         style,
         overlayStyle,
+        deferred,
         attach: (value: unknown) => {
             const nextElement = resolveHTMLElement(value)
-            if (element.value !== nextElement) {
-                element.value = nextElement
-                observeElement()
+            if (nextElement) {
+                attachElement(nextElement)
+            } else if (value === null) {
+                const previous = element.value
+                void nextTick(() => {
+                    if (element.value === previous && !previous?.isConnected) attachElement(null)
+                })
             }
         },
     }
 
     onMounted(observeElement)
+    watch(isActive, (active) => {
+        if (active) order = nextModalLayerOrder()
+        syncRegistration()
+    }, { flush: 'sync' })
     onBeforeUnmount(() => {
+        releaseModalLayer?.()
+        if (element.value) releaseModalSurface(element.value, activeLayer)
         observer?.disconnect()
         stopViewportObservation?.()
     })
@@ -244,16 +341,38 @@ function createModalLayerContext(parentLayer: ModalLayerContext | null): ModalLa
 }
 
 /** 为模态内容记录实际绘制层级，使 Teleport 后代可依据所属内容派生相对层级。 */
-export function useModalOverlayLayer(): ModalOverlayLayer {
+export function useModalOverlayLayer({ root, zIndex }: ModalOverlayOptions = {}): ModalOverlayLayer {
+    const dialog = injectDialogRootContext(null)
     const parentLayer = inject(modalLayerKey, null)
-    const modalLayer = createModalLayerContext(parentLayer)
+    const imperative = parentLayer ? null : inject(imperativeOverlayContextKey, null)
+    const anchor = imperative?.anchor
+    const isOpen = () => root?.open.value ?? dialog?.open.value ?? true
+    const isActive = () => isOpen() && (root?.modal ?? dialog?.modal.value ?? true)
+    const modalLayer = createModalLayerContext(parentLayer, isOpen, isActive, imperative?.order, zIndex)
 
     provide(modalLayerKey, modalLayer)
 
     return {
+        invokingElement: anchor ?? null,
         style: modalLayer.style,
         overlayStyle: modalLayer.overlayStyle,
+        deferred: modalLayer.deferred,
         ref: modalLayer.attach,
+        restoreFocus: (event) => {
+            if (event.defaultPrevented || !anchor) return
+            event.preventDefault()
+            void nextTick(() => {
+                const document = anchor.ownerDocument
+                const top = getHighestModalLayer(document)
+                if (anchor.isConnected && (!top || belongsToModalLayer(anchor, top))) {
+                    anchor.focus({ preventScroll: true })
+                    if (document.activeElement === anchor) return
+                }
+                if (top && (!document.activeElement || !belongsToModalLayer(document.activeElement, top))) {
+                    top.readElement?.()?.focus({ preventScroll: true })
+                }
+            })
+        },
     }
 }
 
@@ -289,7 +408,13 @@ export function useFloatingOverlay(
         const nextElement = rootElement?.matches('[data-reka-popper-content-wrapper]')
             ? resolveHTMLElement(rootElement.firstElementChild)
             : rootElement
-        currentElement.value = nextElement
+        if (currentElement.value !== nextElement) {
+            if (modalLayer) {
+                if (currentElement.value) releaseModalSurface(currentElement.value, modalLayer.activeLayer)
+                if (nextElement) associateModalSurface(nextElement, modalLayer.activeLayer)
+            }
+            currentElement.value = nextElement
+        }
 
         const parents = new Set<Node>()
         if (isOpen !== false || nextElement?.isConnected) {
@@ -380,6 +505,7 @@ export function useFloatingOverlay(
     })
     onUpdated(syncPositionerLayer)
     onBeforeUnmount(() => {
+        if (modalLayer && currentElement.value) releaseModalSurface(currentElement.value, modalLayer.activeLayer)
         elementObserver?.disconnect()
         observer?.disconnect()
         stopViewportObservation?.()

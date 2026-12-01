@@ -6,6 +6,7 @@ import {
     h,
     getCurrentInstance,
     inject,
+    provide,
     type Component,
     type AppContext,
     type Ref,
@@ -17,6 +18,12 @@ import {
     OVERLAY_Z_INDEX_STEP,
 } from './defaults'
 import { getGlobalAppContext } from './app-context'
+import {
+    addActiveModalLayer,
+    imperativeOverlayContextKey,
+    nextModalLayerOrder,
+    readHighestModalLayer,
+} from './modal-layer-stack'
 import { FALLBACK_LOCALE_INJECTION_KEY, LOCALE_INJECTION_KEY } from '../composables/useLocale'
 
 export interface MountOverlayOptions {
@@ -53,20 +60,7 @@ export type OverlayPropsFactory<P extends object = Record<string, unknown>, R = 
     resolve: (result: R) => void
 }) => P
 
-let overlayIdCounter = 0
-const activeModalStack: number[] = []
 const activeOverlays = new Set<() => void>()
-
-function pushModalStack(id: number): void {
-    activeModalStack.push(id)
-}
-
-function popModalStack(id: number): void {
-    const idx = activeModalStack.indexOf(id)
-    if (idx !== -1) {
-        activeModalStack.splice(idx, 1)
-    }
-}
 
 /**
  * 销毁当前所有活跃的命令式弹层容器（供测试沙箱 afterEach 或全局清理使用）
@@ -74,7 +68,6 @@ function popModalStack(id: number): void {
 export function destroyAllOverlays(): void {
     const toDestroy = Array.from(activeOverlays)
     activeOverlays.clear()
-    activeModalStack.length = 0
     for (const destroyFn of toDestroy) {
         try {
             destroyFn()
@@ -128,14 +121,20 @@ export function mountOverlay<P extends object = Record<string, unknown>, R = unk
 
     const doc = getDocument()!
     const container = doc.createElement('div')
-    const stackId = ++overlayIdCounter
     const isOpen = ref(true)
+    const invokingElement = doc.activeElement
+    const order = nextModalLayerOrder()
 
     const resolvedAppContext = options.appContext ?? captureImperativeAppContext() ?? getGlobalAppContext()
 
     const isModal = options.modal ?? true
-    const stackDepth = activeModalStack.length
-    const calculatedZIndex = options.zIndex ?? (DEFAULT_OVERLAY_Z_INDEX + stackDepth * OVERLAY_Z_INDEX_STEP)
+    const previousLayer = readHighestModalLayer(doc)
+    const calculatedZIndex = options.zIndex ?? (previousLayer === null
+        ? DEFAULT_OVERLAY_Z_INDEX
+        : Math.max(DEFAULT_OVERLAY_Z_INDEX, previousLayer + OVERLAY_Z_INDEX_STEP))
+    const releaseModalLayer = isModal
+        ? addActiveModalLayer(doc, { readOrder: () => order, readZIndex: () => calculatedZIndex })
+        : undefined
 
     let isResolved = false
     let isClosed = false
@@ -165,9 +164,7 @@ export function mountOverlay<P extends object = Record<string, unknown>, R = unk
         isClosed = true
         isOpen.value = false
 
-        if (isModal) {
-            popModalStack(stackId)
-        }
+        releaseModalLayer?.()
 
         if (result !== undefined) {
             resolvePromise(result)
@@ -201,9 +198,7 @@ export function mountOverlay<P extends object = Record<string, unknown>, R = unk
             destroyTimer = undefined
         }
 
-        if (isModal) {
-            popModalStack(stackId)
-        }
+        releaseModalLayer?.()
         activeOverlays.delete(handleDestroy)
 
         if (fallbackResult !== undefined) {
@@ -225,15 +220,16 @@ export function mountOverlay<P extends object = Record<string, unknown>, R = unk
         }
     }
 
-    if (isModal) {
-        pushModalStack(stackId)
-    }
     activeOverlays.add(handleDestroy)
 
     // 构建包装组件，为 propsFactory 或普通 props 提供响应式与生命周期绑定
     const WrapperComponent = defineComponent({
         name: 'ImperativeOverlayWrapper',
         setup() {
+            provide(imperativeOverlayContextKey, {
+                anchor: invokingElement instanceof HTMLElement ? invokingElement : null,
+                order,
+            })
             return () => {
                 const context = {
                     isOpen,

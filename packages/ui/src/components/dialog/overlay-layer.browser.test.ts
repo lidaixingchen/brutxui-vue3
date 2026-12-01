@@ -1,10 +1,19 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { nextTick } from 'vue'
+import { defineComponent, h, nextTick, ref } from 'vue'
+import { DialogDescription, DialogRoot, DialogTitle, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { page, userEvent } from 'vitest/browser'
 import '../../../dist/styles.css'
 import OverlayLayerTestFixture from '@/test/fixtures/OverlayLayerTestFixture.vue'
 import NestedDialogTestFixture from '@/test/fixtures/NestedDialogTestFixture.vue'
 import { mount } from '@/test/browser-mount'
+import DialogContent from './DialogContent.vue'
+import MessageBox from '../message-box/MessageBox.vue'
+import PopoverContent from '../popover/PopoverContent.vue'
+import { showDialog } from './functional'
+import { showConfirm, showMessageBox } from '../message-box/functional'
+import { destroyAllOverlays } from '@/lib/render-imperative'
+import { useModalOverlayLayer } from '@/lib/overlay-layer'
+import { readHighestModalLayer } from '@/lib/modal-layer-stack'
 
 const OVERLAY_SETTLE_DURATION_MS = 100
 const RESPONSIVE_DIALOG_LAYER_BREAKPOINT_PX = 768
@@ -41,6 +50,7 @@ describe('Overlay Layer Browser Integration (Chromium)', () => {
     })
 
     afterEach(async () => {
+        destroyAllOverlays()
         activeWrapper?.unmount()
         activeWrapper = null
         if (host?.parentNode) {
@@ -141,6 +151,210 @@ describe('Overlay Layer Browser Integration (Chromium)', () => {
         const outerLayer = readZIndex(document.querySelector<HTMLElement>('#outer-content')!.parentElement!)
         const innerLayer = readZIndex(document.querySelector<HTMLElement>('#inner-content')!.parentElement!)
         expect(innerLayer).toBeGreaterThan(outerLayer)
+    })
+
+    it('accepts a pointer confirmation above an open two-level declarative dialog', async () => {
+        activeWrapper = mount(NestedDialogTestFixture, { attachTo: host! })
+        await userEvent.click(host!.querySelector<HTMLElement>('#outer-trigger')!)
+        await userEvent.click(document.getElementById('inner-trigger')!)
+        await settleOverlay()
+        const nestedDialog = document.getElementById('inner-content')!.closest<HTMLElement>('[role="dialog"]')!
+        const confirmInvoker = document.getElementById('inner-popover-trigger')!
+        confirmInvoker.focus()
+        const result = showConfirm({ title: '混合确认', confirmButtonText: '确认混合操作' })
+        await nextTick()
+        const message = document.querySelector<HTMLElement>('[data-brutx-portal="message-box"]')!
+        await expect.poll(() => readZIndex(message)).toBeGreaterThan(readZIndex(nestedDialog))
+        expect(readZIndex(message.previousElementSibling as HTMLElement)).toBe(readZIndex(message))
+        await expect.poll(() => message.contains(document.activeElement)).toBe(true)
+
+        await page.getByRole('button', { name: '确认混合操作' }).click()
+        await expect(result).resolves.toBe(true)
+        await expect.poll(() => document.activeElement).toBe(confirmInvoker)
+        await expect.poll(() => document.body.contains(message)).toBe(false)
+
+        const cancelResult = showConfirm({ title: '键盘确认' })
+        await expect.poll(() => document.querySelector('[data-brutx-portal="message-box"][data-state="open"]')
+            ?.contains(document.activeElement)).toBe(true)
+        await userEvent.keyboard('[Escape]')
+        await expect(cancelResult).resolves.toBe(false)
+        await expect.poll(() => document.activeElement).toBe(confirmInvoker)
+        expect(nestedDialog.getAttribute('data-state')).toBe('open')
+    })
+
+    it('orders a declaration opened from a second app after an explicit imperative layer', async () => {
+        const explicitLayer = 2400
+        const imperative = showDialog({
+            title: '命令式对话框',
+            description: '已有模态',
+            zIndex: explicitLayer,
+        })
+        await nextTick()
+        const imperativeContent = document.querySelector<HTMLElement>('[role="dialog"]')!
+        expect(readZIndex(imperativeContent)).toBe(explicitLayer)
+
+        activeWrapper = mount(defineComponent({
+            setup: () => () => h(DialogRoot, { defaultOpen: true }, () => h(DialogContent, {
+                'data-testid': 'other-app-dialog',
+            }, () => [
+                h(DialogTitle, () => '第二个应用'),
+                h(DialogDescription, () => '后打开的声明式模态'),
+            ])),
+        }), { attachTo: host! })
+        await nextTick()
+        const declaration = document.querySelector<HTMLElement>('[data-testid="other-app-dialog"]')!
+        await expect.poll(() => readZIndex(declaration)).toBeGreaterThan(explicitLayer)
+        expect(readZIndex(imperativeContent.previousElementSibling as HTMLElement)).toBe(explicitLayer)
+        await expect.poll(() => declaration.contains(document.activeElement)).toBe(true)
+        await userEvent.keyboard('[Escape]')
+        await expect.poll(() => document.body.contains(declaration)).toBe(false)
+        expect(imperativeContent.getAttribute('data-state')).toBe('open')
+        imperative.destroy()
+    })
+
+    it('keeps the higher explicit dialog interactive until its lower MessageBox can take over', async () => {
+        const highLayer = 2400
+        const highButtonAction = { count: 0 }
+        const imperative = showDialog({
+            title: '高层对话框',
+            description: '高层保持可交互',
+            zIndex: highLayer,
+            footer: h('button', { onClick: () => highButtonAction.count++ }, '继续高层操作'),
+        })
+        await expect.poll(() => document.activeElement?.textContent).toBe('继续高层操作')
+        const highContent = document.querySelector<HTMLElement>('[role="dialog"]')!
+        const lowLayer = 800
+        const next = showMessageBox({ title: '显式层级', zIndex: lowLayer })
+        await nextTick()
+        const message = document.querySelector<HTMLElement>('[data-brutx-portal="message-box"]')!
+        expect(readZIndex(message)).toBe(lowLayer)
+        expect(readZIndex(message.previousElementSibling as HTMLElement)).toBe(lowLayer)
+        expect(message.inert).toBe(true)
+        expect(readZIndex(highContent)).toBe(highLayer)
+        expect(highContent.contains(document.activeElement)).toBe(true)
+        await page.getByRole('button', { name: '继续高层操作' }).click()
+        expect(highButtonAction.count).toBe(1)
+
+        await userEvent.keyboard('[Escape]')
+        await expect(imperative.promise).resolves.toEqual({ action: 'cancel' })
+        await expect.poll(() => document.querySelector('[data-brutx-portal="message-box"]')
+            ?.contains(document.activeElement)).toBe(true)
+        await page.getByRole('button', { name: '确认', exact: true }).click()
+        await expect(next.promise).resolves.toEqual({ action: 'confirm', value: undefined })
+    })
+
+    it('leaves an explicit lower Dialog inert while another higher modal stays open', async () => {
+        const highLayer = 2400
+        const high = showMessageBox({ title: '较高的消息框', zIndex: highLayer })
+        const low = showDialog({
+            title: '等待交互的对话框',
+            description: '同一文档存在更高图层',
+            zIndex: 800,
+        })
+        await nextTick()
+        const pendingDialog = () => [...document.querySelectorAll<HTMLElement>('[role="dialog"]')]
+            .find(element => element.textContent?.includes('等待交互的对话框'))
+        await expect.poll(() => pendingDialog()?.inert).toBe(true)
+        await expect.poll(() => document.activeElement?.closest('[role="dialog"]')?.textContent)
+            .toContain('较高的消息框')
+        const top = showConfirm({ title: '更新的顶层消息框' })
+        await expect.poll(() => document.activeElement?.closest('[role="dialog"]')?.textContent)
+            .toContain('更新的顶层消息框')
+        high.destroy()
+        await nextTick()
+        expect(pendingDialog()?.inert).toBe(true)
+        await userEvent.keyboard('[Escape]')
+        await expect(top).resolves.toBe(false)
+        await expect.poll(() => pendingDialog()?.contains(document.activeElement)).toBe(true)
+        await userEvent.keyboard('[Escape]')
+        await expect(low.promise).resolves.toEqual({ action: 'cancel' })
+    })
+
+    it('registers the MessageBox root inside a nonmodal Dialog', async () => {
+        const declarationLayer = 2400
+        activeWrapper = mount(defineComponent({
+            setup: () => () => h(DialogRoot, { defaultOpen: true, modal: false }, () => h(DialogContent, {}, () => [
+                h(DialogTitle, () => '非模态容器'),
+                h(DialogDescription, () => '容器内有模态'),
+                h(MessageBox, { title: '声明式消息框', zIndex: declarationLayer }),
+            ])),
+        }), { attachTo: host! })
+        await expect.poll(() => document.querySelectorAll('[data-brutx-portal="message-box"]').length).toBe(1)
+        const result = showMessageBox({ title: '后开的消息框', confirmButtonText: '确认后开的模态' })
+        await nextTick()
+        const panels = document.querySelectorAll<HTMLElement>('[data-brutx-portal="message-box"]')
+        expect(readZIndex(panels[0]!)).toBe(declarationLayer)
+        await expect.poll(() => readZIndex(panels[1]!)).toBeGreaterThan(declarationLayer)
+        await page.getByRole('button', { name: '确认后开的模态' }).click()
+        await expect(result.promise).resolves.toEqual({ action: 'confirm', value: undefined })
+    })
+
+    it.each([
+        { label: 'the invoking Popover button', keepInvoker: true },
+        { label: 'the active dialog when the invoking button disappeared', keepInvoker: false },
+    ])('restores imperative focus to $label', async ({ keepInvoker }) => {
+        let result: Promise<boolean> | undefined
+        const showInvoker = ref(true)
+        activeWrapper = mount(defineComponent({
+            setup: () => () => h(DialogRoot, { defaultOpen: true }, () => h(DialogContent, {
+                'data-testid': 'popover-invoker-dialog',
+            }, () => [
+                h(DialogTitle, () => '模态中的气泡'),
+                h(DialogDescription, () => '从气泡调用确认'),
+                h(PopoverRoot, {}, () => [
+                    h(PopoverTrigger, () => '打开气泡'),
+                    h(PopoverContent, {}, () => showInvoker.value ? h('button', {
+                        'data-testid': 'popover-confirm-invoker',
+                        onClick: () => { result = showConfirm({ title: '气泡确认' }) },
+                    }, '打开气泡确认') : null),
+                ]),
+            ])),
+        }), { attachTo: host! })
+
+        await page.getByRole('button', { name: '打开气泡', exact: true }).click()
+        const popoverButton = page.getByRole('button', { name: '打开气泡确认' })
+        await popoverButton.click()
+        await expect.poll(() => document.querySelector('[data-brutx-portal="message-box"]')
+            ?.contains(document.activeElement)).toBe(true)
+        showInvoker.value = keepInvoker
+        await nextTick()
+        await userEvent.keyboard('[Escape]')
+        await expect(result).resolves.toBe(false)
+        const focusTestId = keepInvoker ? 'popover-confirm-invoker' : 'popover-invoker-dialog'
+        await expect.poll(() => document.activeElement?.getAttribute('data-testid')).toBe(focusTestId)
+    })
+
+    it('reads active layers from their owner document and releases them on unmount', async () => {
+        const frame = document.createElement('iframe')
+        host!.appendChild(frame)
+        const frameDocument = frame.contentDocument!
+        const frameMount = frameDocument.body.appendChild(frameDocument.createElement('div'))
+        const frameLayer = 12000
+        const frameWrapper = mount(defineComponent({
+            setup() {
+                const modalLayer = useModalOverlayLayer()
+                return () => h('div', { ref: modalLayer.ref, style: { position: 'fixed', zIndex: frameLayer } })
+            },
+        }), { attachTo: frameMount })
+        try {
+            expect(readHighestModalLayer(frameDocument)).toBe(frameLayer)
+            expect(readHighestModalLayer(document)).toBeNull()
+            const first = showDialog({ title: '主文档弹层', description: '主文档层级' })
+            const second = showMessageBox({ title: '同一轮打开' })
+            await nextTick()
+            const mainDialog = [...document.querySelectorAll<HTMLElement>('[role="dialog"]')]
+                .find(element => element.textContent?.includes('主文档弹层'))!
+            const message = document.querySelector<HTMLElement>('[data-brutx-portal="message-box"]')!
+            await expect.poll(() => readZIndex(message)).toBeGreaterThan(readZIndex(mainDialog))
+            expect(readZIndex(mainDialog)).toBeLessThan(frameLayer)
+            first.destroy()
+            second.destroy()
+            expect(readHighestModalLayer(document)).toBeNull()
+            expect(readHighestModalLayer(frameDocument)).toBe(frameLayer)
+        } finally {
+            frameWrapper.unmount()
+        }
+        expect(readHighestModalLayer(frameDocument)).toBeNull()
     })
 
     it('updates nested modal and popper layers when responsive tokens change', async () => {

@@ -1,12 +1,14 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { userEvent } from 'vitest/browser'
-import { defineComponent, h, nextTick } from 'vue'
+import { defineComponent, h, nextTick, ref, Teleport } from 'vue'
 import {
     AlertDialogCancel, AlertDialogRoot, AlertDialogTrigger,
     DialogDescription, DialogRoot, DialogTitle, DialogTrigger,
+    PopoverRoot, PopoverTrigger,
 } from 'reka-ui'
 import AlertDialogContent from '@/components/alert-dialog/AlertDialogContent.vue'
 import DialogContent from '@/components/dialog/DialogContent.vue'
+import PopoverContent from '@/components/popover/PopoverContent.vue'
 import SheetContent from '@/components/sheet/SheetContent.vue'
 import { mount } from '@/test/browser-mount'
 import '../../dist/styles.css'
@@ -87,6 +89,51 @@ describe('portal theme inheritance', () => {
         expect(getComputedStyle(content).backgroundColor).toBe('rgb(18, 52, 86)')
         expect(getComputedStyle(content).borderTopWidth).toBe('6px')
         expect(getComputedStyle(content).borderRadius).toBe('13px')
+    })
+
+    it('follows the same trigger through Teleport moves and observes its destination scope', async () => {
+        rootWasDark = document.documentElement.classList.contains('dark')
+        document.documentElement.classList.remove('dark')
+        const originColor = '#123456'
+        const destinationColor = '#abcdef'
+        const updatedDestinationColor = '#135724'
+        const scope = ref('#portal-origin')
+        wrapper = mount(defineComponent({
+            setup: () => () => h('div', [
+                h('div', { id: 'portal-origin', class: 'theme-pastel dark', style: { '--brutal-bg': originColor } }),
+                h('div', { id: 'portal-destination', class: 'theme-mono', style: { '--brutal-bg': destinationColor } }),
+                h(PopoverRoot, { open: true }, () => [
+                    h(Teleport, { to: scope.value, defer: true }, [
+                        h(PopoverTrigger, { 'data-testid': 'moving-trigger' }, () => '移动触发器'),
+                    ]),
+                    h(PopoverContent, { 'data-testid': 'moving-trigger-content' }, () => '弹层内容'),
+                ]),
+            ]),
+        }))
+
+        await nextTick()
+        const readTrigger = () => document.querySelector<HTMLElement>('[data-testid="moving-trigger"]')
+        const trigger = readTrigger()!
+        const content = document.querySelector<HTMLElement>('[data-testid="moving-trigger-content"]')!
+        const host = content.parentElement!
+        const token = () => getComputedStyle(content).getPropertyValue('--brutal-bg').trim()
+        await expect.poll(token).toBe(originColor)
+        expect(host.classList.contains('dark')).toBe(true)
+
+        scope.value = '#portal-destination'
+        await nextTick()
+        expect(readTrigger()).toBe(trigger)
+        expect(trigger.parentElement?.id).toBe('portal-destination')
+        await expect.poll(token).toBe(destinationColor)
+        expect(host.classList.contains('dark')).toBe(false)
+        expect(host.classList.contains('theme-mono')).toBe(true)
+        expect(host.classList.contains('theme-pastel')).toBe(false)
+
+        trigger.parentElement!.style.setProperty('--brutal-bg', updatedDestinationColor)
+        await expect.poll(token).toBe(updatedDestinationColor)
+        document.getElementById('portal-origin')!.style.setProperty('--brutal-bg', '#246813')
+        await settleThemeMutation()
+        expect(token()).toBe(updatedDestinationColor)
     })
 
     it('keeps content class and inline token overrides above inherited theme values', async () => {

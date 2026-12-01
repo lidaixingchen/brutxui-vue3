@@ -198,9 +198,9 @@ export interface MessageBoxResult {
 
 ## FAQ
 
-**Q: Do multiple stacked modals cause z-index collisions?**
+**Q: How does MessageBox stack with other modals?**
 
-A: No. The underlying host controller manages an active LIFO overlay stack. Each new layer automatically increments `z-index` by `OVERLAY_Z_INDEX_STEP = 10` and routes ESC events to the topmost active modal.
+A: Declarative Dialog, AlertDialog, Sheet, and MessageBox share an active stack with imperative modals in the same document. By default, a new MessageBox opens above the active modal panels. An explicit `zIndex` sets both the panel and backdrop layer. A MessageBox below an existing modal stays painted and receives pointer input, focus, and Escape once it becomes the top modal. When it closes, focus returns to the invoking element if it remains focusable and belongs to the top modal, including a portalled overlay, or if there are no active modals. If the target is unavailable, the top modal keeps or receives focus.
 
 **Q: Is it safe to call in SSR environments?**
 

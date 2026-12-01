@@ -201,6 +201,8 @@ const instance = showDialog({
 
 `showDialog()` returns a `DialogInstance<T>` with `close()`, `destroy()`, and a `promise` that resolves to `DialogResult<T>`. An approved built-in dismissal resolves the promise with `{ action: 'cancel' }`.
 
+Declarative Dialog, `showDialog()`, and `showMessageBox()` share an active modal stack in the same document. By default, a new panel opens above the active modal panels. An explicit `zIndex` sets both the panel and backdrop layer. A `showDialog()` panel below an existing modal receives pointer input, focus, and Escape once it becomes the top modal.
+
 ### useDialog (Composable)
 
 Use the `useDialog` composable within a component to gain reactive status and singleton instance management:

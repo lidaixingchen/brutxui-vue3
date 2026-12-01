@@ -823,7 +823,6 @@
     "files": [
       "MessageBox.vue",
       "functional.ts",
-      "message-box-key.ts",
       "message-box-variants.ts"
     ],
     "composables": [
@@ -833,6 +832,7 @@
     "lib": [
       "env.ts",
       "icon-size-variants.ts",
+      "overlay-layer.ts",
       "portal-theme.ts",
       "render-imperative.ts"
     ]

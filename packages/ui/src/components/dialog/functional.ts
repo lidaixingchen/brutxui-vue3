@@ -122,7 +122,6 @@ export function showDialog<T = unknown>(options: ShowDialogOptions<T> = {}): Dia
         name: 'DialogImperativeWrapper',
         props: {
             open: { type: Boolean, default: true },
-            zIndex: { type: Number, default: undefined },
         },
         emits: ['update:open'],
         setup(props, { emit }) {
@@ -153,7 +152,6 @@ export function showDialog<T = unknown>(options: ShowDialogOptions<T> = {}): Dia
                                 DialogEnhanced,
                                 {
                                     ...getDialogEnhancedProps(options),
-                                    zIndex: props.zIndex ?? options.zIndex,
                                 },
                                 {
                                     default: () => [
@@ -195,7 +193,6 @@ export function showDialog<T = unknown>(options: ShowDialogOptions<T> = {}): Dia
             overlayContext = context
             return {
                 open: context.isOpen.value,
-                zIndex: options.zIndex ?? context.zIndex,
                 'onUpdate:open': (val: boolean) => {
                     if (!val) {
                         options.onCancel?.()
@@ -207,7 +204,7 @@ export function showDialog<T = unknown>(options: ShowDialogOptions<T> = {}): Dia
         {
             appContext: options.appContext,
             transitionDuration: options.transitionDuration,
-            zIndex: options.zIndex,
+            modal: false,
         }
     )
 

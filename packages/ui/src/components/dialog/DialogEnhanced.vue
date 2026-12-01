@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch, onMounted, onBeforeUnmount, type ComponentPublicInstance } from 'vue'
+import { computed, nextTick, ref, toRef, watch, onMounted, onBeforeUnmount, type ComponentPublicInstance } from 'vue'
 import {
     DialogPortal as DialogPortalPrimitive,
     DialogContent as DialogContentPrimitive,
@@ -14,6 +14,7 @@ import { dialogContentVariants, dialogCloseVariants } from './dialog-variants'
 import { iconSizeVariants } from '@/lib/icon-size-variants'
 import { useLocale } from '@/composables/useLocale'
 import { useDialogGeometry, type ResizeCorner } from '@/composables/useDialogGeometry'
+import { useModalOverlayLayer } from '@/lib/overlay-layer'
 
 interface DialogEnhancedProps {
     draggable?: boolean
@@ -71,6 +72,10 @@ const emit = defineEmits<{
 const { t } = useLocale()
 
 const dialogContext = injectDialogRootContext(null)
+const modalLayer = useModalOverlayLayer({ zIndex: toRef(() => props.zIndex) })
+const deferredContentAttrs = computed(() => modalLayer.deferred.value
+    ? { inert: true, role: 'dialog', 'data-state': dialogContext?.open.value ? 'open' : 'closed' }
+    : {})
 
 const {
     contentRef,
@@ -92,6 +97,7 @@ const {
 
 function setContentElement(element: Element | ComponentPublicInstance | null): void {
     contentRef.value = element instanceof HTMLElement ? element : null
+    modalLayer.ref(element)
 }
 
 let pendingClose: symbol | undefined
@@ -144,6 +150,7 @@ const contentClasses = computed(() =>
 const closeClasses = cn(dialogCloseVariants())
 
 const closeIconClasses = cn(iconSizeVariants({ size: 'md' }), 'stroke-[3]')
+const explicitLayerStyle = computed(() => props.zIndex === undefined ? undefined : { zIndex: props.zIndex })
 
 const contentStyle = computed(() => {
     const style: Record<string, string> = {}
@@ -156,10 +163,6 @@ const contentStyle = computed(() => {
     } else {
         Object.assign(style, composableContentStyle.value)
         if (composableContentStyle.value.transform) style.translate = 'none'
-    }
-
-    if (props.zIndex !== undefined) {
-        style.zIndex = String(props.zIndex)
     }
 
     return style
@@ -224,15 +227,24 @@ onBeforeUnmount(() => {
 
 <template>
     <DialogPortalPrimitive>
-        <DialogOverlay :force-mount="props.forceMount" />
-        <DialogContentPrimitive
+        <DialogOverlay
+            :force-mount="props.forceMount"
+            :style="explicitLayerStyle"
+            :inert="modalLayer.deferred.value || dialogContext?.open.value === false"
+        />
+        <component
+            :is="modalLayer.deferred.value ? Primitive : DialogContentPrimitive"
+            v-if="!modalLayer.deferred.value || dialogContext?.open.value || props.forceMount"
+            v-bind="deferredContentAttrs"
             as-child
             :class="contentClasses"
-            :style="contentStyle"
-            :force-mount="props.forceMount"
+            :style="[modalLayer.style.value, contentStyle, explicitLayerStyle]"
+            :force-mount="modalLayer.deferred.value ? undefined : props.forceMount"
             @pointerdown="onDragStart"
             @escape-key-down="handleDismiss"
             @pointer-down-outside="handleDismiss"
+            @open-auto-focus="modalLayer.ref"
+            @close-auto-focus="modalLayer.restoreFocus"
         >
             <div :ref="setContentElement">
                 <slot v-if="!destroyOnClose || isSlotPresent" />
@@ -266,6 +278,6 @@ onBeforeUnmount(() => {
                     />
                 </template>
             </div>
-        </DialogContentPrimitive>
+        </component>
     </DialogPortalPrimitive>
 </template>

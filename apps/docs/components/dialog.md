@@ -202,6 +202,8 @@ const instance = showDialog({
 
 `showDialog()` 返回 `DialogInstance<T>`，包含 `close()`、`destroy()` 方法及返回 `DialogResult<T>` 的 `promise`。内置关闭操作获准后，`promise` 解析为 `{ action: 'cancel' }`。
 
+声明式 Dialog 与 `showDialog()`、`showMessageBox()` 共用当前文档的活动模态层级。默认打开的面板显示在已有模态面板之上。传入 `zIndex` 时，面板与遮罩使用该值。低于已有模态的 `showDialog()` 面板在成为最上层模态后接收指针、焦点和 Escape。
+
 ### useDialog（Composable）
 
 在组件中使用 `useDialog` 组合式函数，获得响应式的状态与单例实例管理：

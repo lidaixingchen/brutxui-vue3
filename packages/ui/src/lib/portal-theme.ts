@@ -146,11 +146,19 @@ export function usePortalThemeInheritance(
 
         const Observer = getMutationObserverCtor()
         if (nextPath.length > 0 && Observer) {
-            observer = new Observer(sync)
+            observer = new Observer((records) => {
+                const currentAnchor = anchorRef.value
+                if (!currentAnchor
+                    || records.some(record => record.type === 'attributes')
+                    || !samePath(observedPath, readAncestorPath(currentAnchor))) {
+                    sync()
+                }
+            })
             for (const element of nextPath) {
                 observer.observe(element, {
                     attributes: true,
                     attributeFilter: ['class', 'style'],
+                    childList: true,
                 })
             }
         }
