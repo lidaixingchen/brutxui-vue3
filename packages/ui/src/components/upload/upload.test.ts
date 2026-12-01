@@ -82,6 +82,7 @@ describe('Upload', () => {
     })
 
     it('marks an uploading file as canceled when removed', async () => {
+        const controller = new AbortController()
         const uploadingFile: UploadFile = {
             id: 'f1',
             name: 'photo.png',
@@ -89,6 +90,7 @@ describe('Upload', () => {
             type: 'image/png',
             status: 'uploading',
             progress: 42,
+            abortController: controller,
         }
         const wrapper = mount(Upload, {
             props: {
@@ -100,6 +102,7 @@ describe('Upload', () => {
         await getExposed(wrapper).handleFileRemove(uploadingFile)
 
         expect(uploadingFile.status).toBe('canceled')
+        expect(controller.signal.aborted).toBe(true)
 
         const files = wrapper.emitted('update:fileList')!.at(-1)![0] as UploadFile[]
         expect(files.some(f => f.id === 'f1')).toBe(false)
@@ -798,6 +801,73 @@ describe('Upload', () => {
         expect(wrapper.emitted('file-error')).toBeUndefined()
     })
 
+    it('preserves an upload when another view of the same file list unmounts', async () => {
+        const files = ref<UploadFile[]>([])
+        const showObserver = ref(true)
+        let resolveRequest!: () => void
+        const request = new Promise<void>(resolve => { resolveRequest = resolve })
+        const httpRequest = vi.fn((_options: UploadRequestOptions) => request)
+        const wrapper = mount({
+            setup: () => () => [
+                h(Upload, {
+                    fileList: files.value,
+                    'onUpdate:fileList': (value: UploadFile[]) => { files.value = value },
+                    httpRequest,
+                }),
+                showObserver.value ? h(Upload, { fileList: files.value, autoUpload: false }) : null,
+            ],
+        })
+
+        try {
+            const owner = wrapper.getComponent(Upload)
+            const selection = getExposed(owner).handleFileSelect([createFile('shared.txt', 'text/plain')])
+            await flushPromises()
+            expect(wrapper.findAllComponents(Upload)).toHaveLength(2)
+            expect(httpRequest).toHaveBeenCalledTimes(1)
+            const [options] = httpRequest.mock.calls[0]
+
+            showObserver.value = false
+            await flushPromises()
+
+            expect(wrapper.findAllComponents(Upload)).toHaveLength(1)
+            expect(options.signal.aborted).toBe(false)
+            expect(files.value[0].status).toBe('uploading')
+            options.onSuccess({ ok: true })
+            options.onSuccess({ ok: true })
+            resolveRequest()
+            await selection
+
+            expect(files.value[0].status).toBe('success')
+            expect(owner.emitted('file-success')).toEqual([[files.value[0]]])
+        } finally {
+            resolveRequest()
+            wrapper.unmount()
+        }
+    })
+
+    it('cancels a selected file when its owner unmounts before the request starts', async () => {
+        const showUpload = ref(true)
+        const files = ref<UploadFile[]>([])
+        const httpRequest = vi.fn<(options: UploadRequestOptions) => Promise<void>>()
+        const wrapper = mount({
+            setup: () => () => showUpload.value ? h(Upload, {
+                fileList: files.value,
+                'onUpdate:fileList': (value: UploadFile[]) => {
+                    files.value = value
+                    showUpload.value = false
+                },
+                httpRequest,
+            }) : null,
+        })
+
+        await getExposed(wrapper.getComponent(Upload)).handleFileSelect([createFile('admitted.txt', 'text/plain')])
+
+        expect(wrapper.findComponent(Upload).exists()).toBe(false)
+        expect(files.value[0].status).toBe('canceled')
+        expect(httpRequest).not.toHaveBeenCalled()
+        wrapper.unmount()
+    })
+
     it('does not remove a file when beforeRemove resolves after unmount', async () => {
         let resolveBeforeRemove!: (allowed: boolean) => void
         const beforeRemove = vi.fn((_file: UploadFile): Promise<boolean> => new Promise<boolean>((resolve) => {
@@ -827,9 +897,9 @@ describe('Upload', () => {
 
         expect(wrapper.emitted('update:fileList')).toBeUndefined()
         expect(wrapper.emitted('file-remove')).toBeUndefined()
-        expect(controller.signal.aborted).toBe(true)
-        expect(file.status).toBe('canceled')
-        expect(file.abortController).toBeUndefined()
+        expect(controller.signal.aborted).toBe(false)
+        expect(file.status).toBe('uploading')
+        expect(file.abortController).toBe(controller)
     })
 
     it('does not retry a file after unmount', async () => {

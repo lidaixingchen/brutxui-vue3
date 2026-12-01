@@ -413,13 +413,10 @@ async function handleFileRemove(file: UploadFile): Promise<void> {
     emit('file-remove', listedFile)
 }
 
-// 卸载时中止所有进行中的上传，避免 httpRequest 回调在组件销毁后触发
+// 卸载时取消本实例的上传任务。
 onBeforeUnmount(() => {
     isUnmounted = true
     for (const { file } of uploadAttempts.values()) {
-        cancelUpload(file)
-    }
-    for (const file of internalFileList.value) {
         cancelUpload(file)
     }
 })
