@@ -121,29 +121,34 @@ function onComplete(finalValues) {
 
 ### FormConditional 条件字段
 
-使用判断函数控制字段组是否挂载。此例通过闭包读取调用方管理的响应式值，并为 Form 提供初始字段值：
+判断函数接收当前表单的完整值对象。以下示例使用名为 `value` 的字段，输入 `company` 或 `personal` 时会显示对应字段组。
 
 ```vue
 <script setup>
-import { ref } from 'vue'
+import { Input } from 'brutx-ui-vue'
 import { Form, FormConditional, FormField } from 'brutx-ui-vue/form'
 
-const values = ref({ type: 'company' })
-const showCompany = () => values.value.type === 'company'
-const showPersonal = () => values.value.type === 'personal'
+const initialValues = { value: 'company' }
+const showCompany = (values) => values.value === 'company'
+const showPersonal = (values) => values.value === 'personal'
 </script>
 
 <template>
-    <Form :initial-values="values">
-        <FormField name="type" />
+    <Form :initial-values="initialValues">
+        <FormField name="value" v-slot="{ componentField }">
+            <Input v-bind="componentField" aria-label="账户类型" />
+        </FormField>
 
         <FormConditional :when="showCompany">
-            <FormField name="companyName" />
-            <FormField name="taxId" />
+            <FormField name="companyName" v-slot="{ componentField }">
+                <Input v-bind="componentField" aria-label="公司名称" />
+            </FormField>
         </FormConditional>
 
         <FormConditional :when="showPersonal">
-            <FormField name="idNumber" />
+            <FormField name="idNumber" v-slot="{ componentField }">
+                <Input v-bind="componentField" aria-label="证件号码" />
+            </FormField>
         </FormConditional>
     </Form>
 </template>
@@ -334,4 +339,4 @@ A: 设置 `optional: true` 后，线性跳转可以直接跨过该步骤。启�
 
 **Q: FormConditional 的条件函数为什么不生效？**
 
-A: `FormConditional` 的 `when` 函数接收当前表单的完整值对象。名为 `value` 的字段也可通过 `values.value` 读取。请检查字段名，并通过 `initialValues` 提供初值。如果字段尚未渲染或值为 `undefined`，请在条件中处理该情况。
+A: 请在 `when` 的参数中直接读取字段，例如 `values.type`。若字段名为 `value`，`values.value` 就是这个字段的值。请检查字段名，并通过 `initialValues` 提供初值。条件也可以显式处理字段值为 `undefined` 的情况。

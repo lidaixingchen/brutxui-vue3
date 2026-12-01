@@ -32,9 +32,12 @@ const content = {
         FormConditional: {
             props: {
                 when: {
-                    zh: '决定条件内容是否挂载的判断函数，需要在 Form 内使用；建议使用稳定的具名函数引用。',
-                    en: 'The predicate deciding whether conditional content is mounted. Use it inside Form and prefer a stable named function reference.',
-                    notes: { 'zh-CN': ['当前实现从表单上下文读取 values.value，缺失时传入空对象；普通的扁平字段记录不会作为完整 values 传入。'], en: ['The current implementation reads values.value from the form context and passes an empty object when it is absent; a normal flat field record is not passed as the complete values object.'] },
+                    zh: '接收当前表单的完整值对象，返回是否挂载条件内容。请在 Form 内使用，并优先传入稳定的具名函数。',
+                    en: 'Receives all current form values and returns whether to mount the conditional content. Use it inside Form and prefer a stable named function.',
+                    notes: {
+                        'zh-CN': ['直接从参数读取字段，例如 `values.type`。如果字段名为 `value`，通过 `values.value` 读取该字段。'],
+                        en: ['Read fields directly from the argument, for example `values.type`. If a field is named `value`, read it as `values.value`.'],
+                    },
                 },
                 class: { zh: '条件为真时合并到包裹内容的 div 元素上的 CSS 类。', en: 'CSS classes merged onto the content wrapper div when the condition is true.' },
             },

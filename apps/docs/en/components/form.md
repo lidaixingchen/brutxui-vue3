@@ -122,29 +122,34 @@ function onComplete(finalValues) {
 
 ### FormConditional Conditional Fields
 
-Use a predicate to control whether a group is mounted. This example closes over caller-managed reactive values and passes initial values to Form:
+The predicate receives the current form values. This example uses a field named `value`. Enter `company` or `personal` to display the corresponding field group.
 
 ```vue
 <script setup>
-import { ref } from 'vue'
+import { Input } from 'brutx-ui-vue'
 import { Form, FormConditional, FormField } from 'brutx-ui-vue/form'
 
-const values = ref({ type: 'company' })
-const showCompany = () => values.value.type === 'company'
-const showPersonal = () => values.value.type === 'personal'
+const initialValues = { value: 'company' }
+const showCompany = (values) => values.value === 'company'
+const showPersonal = (values) => values.value === 'personal'
 </script>
 
 <template>
-    <Form :initial-values="values">
-        <FormField name="type" />
+    <Form :initial-values="initialValues">
+        <FormField name="value" v-slot="{ componentField }">
+            <Input v-bind="componentField" aria-label="Account type" />
+        </FormField>
 
         <FormConditional :when="showCompany">
-            <FormField name="companyName" />
-            <FormField name="taxId" />
+            <FormField name="companyName" v-slot="{ componentField }">
+                <Input v-bind="componentField" aria-label="Company name" />
+            </FormField>
         </FormConditional>
 
         <FormConditional :when="showPersonal">
-            <FormField name="idNumber" />
+            <FormField name="idNumber" v-slot="{ componentField }">
+                <Input v-bind="componentField" aria-label="Identification number" />
+            </FormField>
         </FormConditional>
     </Form>
 </template>
@@ -334,4 +339,4 @@ A: Set `optional: true` to allow linear navigation to skip the step. With `valid
 
 **Q: Why isn't the FormConditional condition function working?**
 
-A: The `when` function of `FormConditional` receives the current form's complete value object. A field named `value` can be read as `values.value`. Check the field names and supply initial values via `initialValues`. If the field has yet to render or its value is `undefined`, handle that case in the condition.
+A: Read fields directly from the `when` argument, for example `values.type`. If the field is named `value`, `values.value` is that field's value. Check the field names and supply initial values via `initialValues`. The predicate can also handle an `undefined` field value explicitly.

@@ -427,9 +427,9 @@
             "literals": [],
             "references": []
           },
-          "description": "决定条件内容是否挂载的判断函数，需要在 Form 内使用；建议使用稳定的具名函数引用。",
+          "description": "接收当前表单的完整值对象，返回是否挂载条件内容。请在 Form 内使用，并优先传入稳定的具名函数。",
           "notes": [
-            "当前实现从表单上下文读取 values.value，缺失时传入空对象；普通的扁平字段记录不会作为完整 values 传入。"
+            "直接从参数读取字段，例如 `values.type`。如果字段名为 `value`，通过 `values.value` 读取该字段。"
           ],
           "source": {
             "file": "packages/ui/src/components/form/FormConditional.vue",
