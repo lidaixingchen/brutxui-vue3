@@ -31,8 +31,11 @@ type FormSchemaValidation = Pick<VeeFormContext, 'setFieldValue' | 'setFieldTouc
     hasSchema: ComputedRef<boolean>
 }
 
+export type FormControlTarget = { path: Readonly<Ref<string>>; id: string }
+
 export const formContextKey: InjectionKey<ComputedRef<VeeFormContext & FormLayoutContext>> = Symbol('formContext')
 export const formSchemaValidationKey: InjectionKey<FormSchemaValidation | undefined> = Symbol('formSchemaValidation')
+export const formControlTargetKey: InjectionKey<(target: FormControlTarget) => () => void> = Symbol('formControlTarget')
 export const formFieldKey: InjectionKey<FormFieldContext> = Symbol('formField')
 export const formItemKey: InjectionKey<FormItemContext> = Symbol('formItem')
 export const formWizardContextKey: InjectionKey<FormWizardContext> = Symbol('formWizardContext')

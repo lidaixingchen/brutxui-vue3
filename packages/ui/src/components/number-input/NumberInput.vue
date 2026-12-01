@@ -52,18 +52,35 @@ const emit = defineEmits<{
     'update:modelValue': [value: number | null]
 }>()
 
+const initialNumber = props.defaultValue ?? null
 const { value: currentValue, resetValue, updateValue, bindFormReset, resetting } = useNativeFormReset(
     () => props.modelValue,
-    props.defaultValue ?? null,
+    initialNumber,
     restoreCommittedText,
 )
 const restoreText = ref(false)
 const draftText = ref<string>()
 let parsedDraft: number | undefined
 const locale = useRekaLocale(toRef(props, 'locale'))
-const resetText = computed(() => resetValue.value === null || Number.isNaN(resetValue.value)
-    ? ''
-    : new Intl.NumberFormat(locale.value, props.formatOptions).format(resetValue.value))
+const numberFormatter = computed(() => new Intl.NumberFormat(locale.value, props.formatOptions))
+
+function formatInputValue(value: number | null) {
+    return value === null || Number.isNaN(value) ? '' : numberFormatter.value.format(value)
+}
+
+function resolveInitialNumber(value: unknown) {
+    return value === undefined ? initialNumber : typeof value === 'number' ? value : null
+}
+
+const resetText = computed(() => formatInputValue(resetValue.value))
+const textResetField = computed(() => ({
+    name: props.name,
+    format: (value: unknown) => formatInputValue(resolveInitialNumber(value)),
+}))
+const submittedResetField = computed(() => ({
+    name: props.name,
+    format: (value: unknown) => String(resolveInitialNumber(value) ?? ''),
+}))
 
 function restoreCommittedText() {
     restoreText.value = true
@@ -89,6 +106,9 @@ function onUserUpdate(value: number | null) {
 }
 
 watch(currentValue, restoreCommittedText)
+watch(() => props.modelValue, (current, previous) => {
+    if (current === undefined && previous !== undefined) updateValue(initialNumber)
+}, { flush: 'sync' })
 
 const { t } = useLocale()
 
@@ -197,7 +217,7 @@ const iconClasses = computed(() =>
                     </NumberFieldDecrement>
 
                     <NumberFieldInput
-                        v-native-form-value="{ current: textValue, initial: resetText, preserveCurrent: true }"
+                        v-native-form-value="{ current: textValue, initial: resetText, preserveCurrent: true, resetField: textResetField }"
                         v-bind="restoreText ? { ...$attrs, value: textValue } : $attrs"
                         :placeholder="resolvedPlaceholder"
                         :aria-label="ariaLabelledby ? undefined : ariaLabel"
@@ -222,7 +242,7 @@ const iconClasses = computed(() =>
 
                 <template v-else>
                     <NumberFieldInput
-                        v-native-form-value="{ current: textValue, initial: resetText, preserveCurrent: true }"
+                        v-native-form-value="{ current: textValue, initial: resetText, preserveCurrent: true, resetField: textResetField }"
                         v-bind="restoreText ? { ...$attrs, value: textValue } : $attrs"
                         :placeholder="resolvedPlaceholder"
                         :aria-label="ariaLabelledby ? undefined : ariaLabel"
@@ -260,6 +280,7 @@ const iconClasses = computed(() =>
                     current: String(currentValue ?? ''),
                     initial: String(resetValue ?? ''),
                     bubble: !resetting,
+                    resetField: submittedResetField,
                 }"
                 as="input"
                 feature="fully-hidden"

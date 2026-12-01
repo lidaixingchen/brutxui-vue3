@@ -19,7 +19,7 @@ export function normalizedPath(path: string) {
     return path.replace(arrayIndex, (_, quoted, dotted) => `[${quoted ?? dotted}]`)
 }
 
-function getFieldValue(values: Values, path: string): unknown {
+export function getFieldValue(values: Values, path: string): unknown {
     if (literalPath.test(path)) return values[path.slice(1, -1)]
     return path.split(/\.|\[(\d+)\]/).filter(Boolean).reduce<unknown>((value, key) => (
         value != null && typeof value === 'object' ? (value as Values)[key] : undefined

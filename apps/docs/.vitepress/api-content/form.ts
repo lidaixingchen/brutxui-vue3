@@ -8,7 +8,7 @@ const content = {
                 inline: { zh: '让表单项在可换行的横向布局中排列。', en: 'Arranges form items in a wrapping horizontal layout.' },
                 labelPosition: { zh: 'left 与 right 将标签放在控件左侧并分别左对齐或右对齐；top 将标签放在控件上方。', en: 'left and right place labels to the left of controls with the corresponding alignment; top places labels above controls.' },
                 labelWidth: { zh: '横向标签布局的标签列宽度；数值按像素处理，字符串按 CSS 宽度处理，top 布局不使用此值。', en: 'The label-column width in horizontal label layouts. Numbers are pixels and strings are CSS widths; top layouts do not use this value.' },
-                scrollToError: { zh: '调用实例 validate() 且验证失败时，平滑滚动到首个错误字段；原生提交处理不使用此选项。', en: 'Smoothly scrolls to the first invalid field when the instance validate() method fails. Native submission handling does not use this option.' },
+                scrollToError: { zh: '调用实例 validate() 且验证失败时，平滑滚动到首个可见的错误控件。', en: 'Smoothly scrolls to the first visible invalid control when the instance validate() method fails.' },
                 size: { zh: '为表单项间距、标签、说明和错误消息提供统一尺寸，并通过 FormControl 插槽向控件提供 size。', en: 'Provides a shared size for item spacing, labels, descriptions, and errors, and exposes size to controls through the FormControl slot.' },
                 class: { zh: '合并到原生 form 根元素的自定义 CSS 类。', en: 'Custom CSS classes merged onto the native form root.' },
                 initialValues: { zh: '传给 vee-validate 的表单初始字段值；属性引用改变且表单尚未被用户修改时，使用新值重置表单。', en: 'Initial field values passed to vee-validate. A changed prop reference resets the form with the new values while the form is pristine.' },
@@ -22,11 +22,11 @@ const content = {
             },
             slots: { default: { zh: '表单字段、说明与提交操作，子组件可读取 Form 提供的验证和布局上下文。', en: 'Form fields, descriptions, and submission controls. Descendants can access the validation and layout context provided by Form.' } },
             exposes: {
-                validate: { zh: '验证全部字段并异步返回是否有效；失败且 scrollToError 开启时滚动到第一个错误字段。', en: 'Validates all fields and asynchronously returns their validity. On failure, scrolls to the first invalid field when scrollToError is enabled.' },
+                validate: { zh: '验证全部字段并异步返回是否有效；失败且 scrollToError 开启时滚动到首个可见的错误控件。', en: 'Validates all fields and asynchronously returns their validity. On failure, scrolls to the first visible invalid control when scrollToError is enabled.' },
                 validateField: { zh: '按路径验证单个字段，支持仅在校验模式中定义的路径，并异步返回该字段是否有效。', en: 'Validates one field by path, including paths defined only in the schema, and asynchronously returns whether it is valid.' },
-                resetFields: { zh: '调用 vee-validate 的 resetForm，将字段和表单状态恢复到初始状态。', en: 'Calls vee-validate resetForm to restore fields and form state to their initial state.' },
+                resetFields: { zh: '将字段和校验状态恢复到初始状态。原生重置按钮和 HTMLFormElement.reset() 在 reset 事件未被取消时使用同一流程。', en: 'Restores field values and validation state to their initial state. Native reset buttons and HTMLFormElement.reset() use the same flow when the reset event is allowed.' },
                 clearValidate: { zh: '清除指定字段的验证错误；未传参数或传空数组时清除全部错误，保留当前字段值。', en: 'Clears validation errors for the specified fields. Omission or an empty array clears all errors while preserving current field values.' },
-                scrollToField: { zh: '通过表单控件的 name 查找字段并平滑滚动到其顶部；同名单选组取第一个控件，找不到时不执行滚动。', en: 'Finds a form control by name and smoothly scrolls to its top. Radio groups use the first control; no scrolling occurs when the field is absent.' },
+                scrollToField: { zh: '按字段路径定位 FormControl 关联的可见控件，或查找同名原生控件，并平滑滚动到其顶部。同名单选组取第一个可见控件。', en: 'Finds a visible control associated with the field path through FormControl or a native control with a matching name, then smoothly scrolls to its top. Radio groups use the first visible control.' },
             },
         },
         FormConditional: {

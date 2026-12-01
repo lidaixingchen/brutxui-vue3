@@ -26,7 +26,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/Form.vue",
-            "line": 9
+            "line": 11
           },
           "origin": "declared",
           "required": false,
@@ -62,7 +62,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/Form.vue",
-            "line": 11
+            "line": 13
           },
           "origin": "declared",
           "required": false,
@@ -94,7 +94,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/Form.vue",
-            "line": 13
+            "line": 15
           },
           "origin": "declared",
           "required": false,
@@ -125,11 +125,11 @@
             ],
             "references": []
           },
-          "description": "Smoothly scrolls to the first invalid field when the instance validate() method fails. Native submission handling does not use this option.",
+          "description": "Smoothly scrolls to the first visible invalid control when the instance validate() method fails.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/Form.vue",
-            "line": 15
+            "line": 17
           },
           "origin": "declared",
           "required": false,
@@ -165,7 +165,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/Form.vue",
-            "line": 17
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -197,7 +197,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/Form.vue",
-            "line": 18
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -229,7 +229,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/Form.vue",
-            "line": 19
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -261,7 +261,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/Form.vue",
-            "line": 20
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -323,11 +323,11 @@
             "literals": [],
             "references": []
           },
-          "description": "Validates all fields and asynchronously returns their validity. On failure, scrolls to the first invalid field when scrollToError is enabled.",
+          "description": "Validates all fields and asynchronously returns their validity. On failure, scrolls to the first visible invalid control when scrollToError is enabled.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/Form.vue",
-            "line": 177
+            "line": 222
           },
           "origin": "declared",
           "nullable": false,
@@ -346,7 +346,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/Form.vue",
-            "line": 178
+            "line": 223
           },
           "origin": "declared",
           "nullable": false,
@@ -361,11 +361,11 @@
             "literals": [],
             "references": []
           },
-          "description": "Calls vee-validate resetForm to restore fields and form state to their initial state.",
+          "description": "Restores field values and validation state to their initial state. Native reset buttons and HTMLFormElement.reset() use the same flow when the reset event is allowed.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/Form.vue",
-            "line": 179
+            "line": 224
           },
           "origin": "declared",
           "nullable": false,
@@ -384,7 +384,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/Form.vue",
-            "line": 180
+            "line": 225
           },
           "origin": "declared",
           "nullable": false,
@@ -399,11 +399,11 @@
             "literals": [],
             "references": []
           },
-          "description": "Finds a form control by name and smoothly scrolls to its top. Radio groups use the first control; no scrolling occurs when the field is absent.",
+          "description": "Finds a visible control associated with the field path through FormControl or a native control with a matching name, then smoothly scrolls to its top. Radio groups use the first visible control.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/Form.vue",
-            "line": 181
+            "line": 226
           },
           "origin": "declared",
           "nullable": false,

@@ -301,5 +301,5 @@ export function useFormValidation(initialValues: Values | undefined, getSchema: 
     form.validateField = validateField
     for (const target of contexts) target.validateField = validateField
 
-    return { form, schema, hasSchema, invalidateSchema }
+    return { form, schema, hasSchema, invalidateSchema, registeredFields }
 }

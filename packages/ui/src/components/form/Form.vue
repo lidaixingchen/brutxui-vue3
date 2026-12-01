@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { provide, computed, ref, watch, onBeforeUnmount } from 'vue'
+import { prepareNativeFormReset, useAfterNativeFormReset } from '@/lib/native-form-reset'
 import { cn } from '@/lib/utils'
-import { formContextKey, formSchemaValidationKey } from './form-context'
+import { formContextKey, formControlTargetKey, formSchemaValidationKey, type FormControlTarget } from './form-context'
+import { getFieldValue, normalizedPath } from './form-schema'
 import { useFormValidation } from './form-validation'
 
 interface FormProps {
@@ -11,7 +13,7 @@ interface FormProps {
     labelPosition?: 'left' | 'right' | 'top'
     /** 标签宽度 */
     labelWidth?: string | number
-    /** 验证失败时滚动到错误字段 */
+    /** 验证失败时滚动到首个可见的错误字段 */
     scrollToError?: boolean
     /** 统一尺寸 */
     size?: 'sm' | 'default' | 'lg'
@@ -36,7 +38,8 @@ const emit = defineEmits<{
 }>()
 
 const formRef = ref<HTMLFormElement | null>(null)
-const { form, schema, hasSchema, invalidateSchema } = useFormValidation(
+const controlTargets = new Set<FormControlTarget>()
+const { form, schema, hasSchema, invalidateSchema, registeredFields } = useFormValidation(
     props.initialValues,
     () => props.validationSchema,
 )
@@ -62,13 +65,17 @@ function beginValidation() {
     }
 }
 
+const nativeReset = useAfterNativeFormReset(resetFields)
+
 onBeforeUnmount(() => invalidateValidation?.())
 watch(schema, () => invalidateValidation?.(), { flush: 'sync' })
 
 async function onSubmit(event: Event) {
+    nativeReset.flush()
     const attempt = beginValidation()
     try {
         await form.handleSubmit((values) => {
+            nativeReset.flush()
             if (attempt.isCurrent()) emit('submit', values)
         })(event)
     } finally {
@@ -100,6 +107,18 @@ function resetFields() {
     form.resetForm()
 }
 
+function onReset(event: Event) {
+    const root = formRef.value
+    if (!root || event.target !== root || event.defaultPrevented) return
+    const paths = new Set(registeredFields().map(field => normalizedPath(field.path)))
+    const initialValues = form.meta.value.initialValues ?? {}
+    nativeReset.schedule(event)
+    prepareNativeFormReset(root, name => {
+        const path = normalizedPath(name)
+        return paths.has(path) ? { value: getFieldValue(initialValues, path) } : undefined
+    }, event)
+}
+
 // 清除验证状态
 function clearValidate(fields?: string[]) {
     for (const field of fields?.length ? fields : Object.keys(form.errors.value)) {
@@ -113,24 +132,40 @@ async function validateField(field: string): Promise<boolean> {
     return valid
 }
 
-// 滚动到指定字段
-function scrollToField(field: string) {
-    if (!formRef.value) return
+function isVisibleControl(element: Element | null): element is Element {
+    if (!element || element.matches('input[type="hidden"], [data-hidden]') || !element.getClientRects().length) return false
+    return element.checkVisibility?.({ opacityProperty: true, visibilityProperty: true })
+        ?? element.ownerDocument.defaultView?.getComputedStyle(element).visibility === 'visible'
+}
 
-    // 用 namedItem 按 name 精确获取控件，避免字段名拼入 CSS 选择器时注入/解析失败；
-    // 同名单选组等场景返回 RadioNodeList，需取第一个元素；
-    // typeof 防御非浏览器环境（单测）中 RadioNodeList 全局不存在时 instanceof 抛错
-    const namedItem = formRef.value.elements.namedItem(field)
-    const fieldElement =
-        typeof RadioNodeList !== 'undefined' && namedItem instanceof RadioNodeList
-            ? (namedItem[0] as Element | undefined) ?? null
-            : (namedItem as Element | null)
-    if (!fieldElement) return
+function findFieldTarget(field: string) {
+    const root = formRef.value
+    if (!root) return
+    const path = normalizedPath(field)
+    const ids = new Set([...controlTargets]
+        .filter(target => normalizedPath(target.path.value) === path)
+        .map(target => target.id))
+    for (const control of root.querySelectorAll('[id], [data-form-field]')) {
+        const controlPath = control.getAttribute('data-form-field')
+        if ((ids.has(control.id) || (controlPath !== null && normalizedPath(controlPath) === path))
+            && isVisibleControl(control)) return control
+    }
 
-    fieldElement.scrollIntoView({
+    // 同名原生控件可返回 RadioNodeList，按 DOM 顺序找到第一个可见控件。
+    const namedItem = root.elements.namedItem(field)
+    if (namedItem instanceof Element) return isVisibleControl(namedItem) ? namedItem : undefined
+    return Array.from(namedItem ?? []).find(isVisibleControl)
+}
+
+function scrollToControl(control: Element | undefined) {
+    control?.scrollIntoView({
         behavior: 'smooth',
         block: 'start',
     })
+}
+
+function scrollToField(field: string) {
+    scrollToControl(findFieldTarget(field))
 }
 
 // 验证整个表单
@@ -140,8 +175,14 @@ async function validate(): Promise<boolean> {
         const result = await form.validate()
         const { valid, errors } = typeof result === 'boolean' ? { valid: result, errors: form.errors.value } : result
         if (attempt.isCurrent() && !valid && props.scrollToError) {
-            const firstErrorField = Object.keys(errors).find(field => form.errors.value[field])
-            if (firstErrorField) scrollToField(firstErrorField)
+            for (const field of Object.keys(errors)) {
+                if (!form.errors.value[field]) continue
+                const control = findFieldTarget(field)
+                if (control) {
+                    scrollToControl(control)
+                    break
+                }
+            }
         }
         return valid
     } finally {
@@ -163,6 +204,10 @@ watch(
 )
 
 provide(formContextKey, formContext)
+provide(formControlTargetKey, target => {
+    controlTargets.add(target)
+    return () => { controlTargets.delete(target) }
+})
 provide(formSchemaValidationKey, {
     hasSchema,
     setFieldValue: (field, value, shouldValidate = true) => {
@@ -187,6 +232,7 @@ defineExpose({
         ref="formRef"
         :class="rootClasses"
         @submit="onSubmit"
+        @reset.capture="onReset"
     >
         <slot />
     </form>

@@ -763,10 +763,6 @@ describe('Form', () => {
         })
 
         it('validate scrolls to first error when scrollToError is true', async () => {
-            const scrollIntoViewMock = vi.fn()
-            const originalScrollIntoView = Element.prototype.scrollIntoView
-            Element.prototype.scrollIntoView = scrollIntoViewMock
-
             const schema = {
                 name: (value: unknown) => {
                     if (!value) return 'Name is required'
@@ -780,19 +776,16 @@ describe('Form', () => {
                 scrollToError: true,
             })
 
-            // Mock the formRef's querySelector to return a mock element
-            const formEl = wrapper.find('form').element
-            const mockElement = { scrollIntoView: scrollIntoViewMock }
-            vi.spyOn(formEl, 'querySelector').mockReturnValue(mockElement as unknown as Element)
+            const input = wrapper.get('input').element
+            Object.defineProperty(input, 'checkVisibility', { value: () => true })
+            vi.spyOn(input, 'getClientRects').mockReturnValue([new DOMRect()] as unknown as DOMRectList)
+            const scrollIntoView = vi.spyOn(input, 'scrollIntoView')
 
             const result = await ((wrapper.vm as unknown) as Record<string, Function>).validate()
             await flushPromises()
 
-            // With scrollToError=true and validation failing, scrollToField should be called
-            expect(scrollIntoViewMock).toHaveBeenCalled()
+            expect(scrollIntoView).toHaveBeenCalled()
             expect(result).toBe(false)
-
-            Element.prototype.scrollIntoView = originalScrollIntoView
         })
 
         it('validate does not scroll when scrollToError is false', async () => {
@@ -934,17 +927,15 @@ describe('Form', () => {
         })
 
         it('scrollToField scrolls to the specified field', () => {
-            const scrollIntoViewMock = vi.fn()
-
-            const wrapper = mount(Form)
-            const formEl = wrapper.find('form').element
-            const mockElement = { scrollIntoView: scrollIntoViewMock }
-            vi.spyOn(formEl.elements, 'namedItem').mockReturnValue(mockElement as unknown as Element)
+            const wrapper = mount(Form, { slots: { default: '<input name="username" />' } })
+            const input = wrapper.get('input').element
+            Object.defineProperty(input, 'checkVisibility', { value: () => true })
+            vi.spyOn(input, 'getClientRects').mockReturnValue([new DOMRect()] as unknown as DOMRectList)
+            const scrollIntoView = vi.spyOn(input, 'scrollIntoView')
 
             ;((wrapper.vm as unknown) as Record<string, Function>).scrollToField('username')
 
-            expect(formEl.elements.namedItem).toHaveBeenCalledWith('username')
-            expect(scrollIntoViewMock).toHaveBeenCalledWith({
+            expect(scrollIntoView).toHaveBeenCalledWith({
                 behavior: 'smooth',
                 block: 'start',
             })

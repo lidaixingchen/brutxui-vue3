@@ -628,6 +628,7 @@
     ],
     "directives": [],
     "lib": [
+      "native-form-reset.ts",
       "semantic-text-variants.ts"
     ]
   },

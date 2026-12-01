@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { inject, ref, computed } from 'vue'
+import { inject, ref, computed, onBeforeUnmount } from 'vue'
 import { Primitive } from 'reka-ui'
 import { cn } from '@/lib/utils'
-import { formContextKey, formFieldKey, formItemKey } from './form-context'
+import { formContextKey, formControlTargetKey, formFieldKey, formItemKey } from './form-context'
 import { formControlVariants, type FormLayoutPosition, type FormLayoutSize } from './form-variants'
 
 interface FormControlProps {
@@ -23,6 +23,7 @@ const defaultItemContext = { formItemId: '', formDescriptionId: '', formMessageI
 const fieldContext = inject(formFieldKey, defaultFieldContext)
 const itemContext = inject(formItemKey, defaultItemContext)
 const form = inject(formContextKey, null)
+const registerTarget = inject(formControlTargetKey, null)
 
 const layout = computed(() => form?.value)
 const labelPosition = computed<FormLayoutPosition>(() => layout.value?.labelPosition ?? 'top')
@@ -33,6 +34,8 @@ const rootClasses = computed(() =>
 
 if (fieldContext === defaultFieldContext || itemContext === defaultItemContext) {
     console.warn('[BrutxUI FormControl] Must be used inside FormItem/FormField components.')
+} else if (registerTarget) {
+    onBeforeUnmount(registerTarget({ path: fieldContext.name, id: itemContext.formItemId }))
 }
 
 // 组装 aria-describedby，过滤空 id；error 判空与 FormMessage 的 trim 一致，
@@ -54,6 +57,7 @@ const describedBy = computed(() => {
         :aria-describedby="describedBy"
         :aria-invalid="!!fieldContext.error.value || undefined"
         :data-form-size="formSize"
+        :data-form-field="fieldContext.name.value || undefined"
     >
         <slot
             :id="itemContext.formItemId || undefined"

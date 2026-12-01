@@ -290,6 +290,12 @@ function handleReset() {
 
 `clearValidate()` 或 `clearValidate([])` 清除全部字段错误。`clearValidate(['email'])` 仅清除指定字段的错误，字段值保持原样。
 
+`scrollToField('email')` 按 `FormField` 的字段路径定位可见控件。`scrollToError` 开启时，`validate()` 失败会滚动到首个仍可见的错误控件。
+
+原生重置按钮和 `HTMLFormElement.reset()` 在 `reset` 事件未被取消时复用 `resetFields()`，恢复字段初值并清除校验状态。依赖 Vue 更新后的原生控件值时，可在重置后等待界面更新再读取 `FormData`。
+
+`Form` 的提交值由 `initialValues` 和字段更新决定。若 `NumberInput` 所在字段没有表单初值，重置后字段模型恢复为 `undefined`，控件恢复为自身的 `defaultValue`。需要表单模型、控件和原生提交值使用同一初值时，在 `initialValues` 中设置该字段。
+
 ## API 参考
 
 <span id="form"></span>
