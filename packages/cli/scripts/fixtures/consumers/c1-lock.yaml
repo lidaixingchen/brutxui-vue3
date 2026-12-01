@@ -1,4 +1,4 @@
-# 候选包依赖声明 {"dependencies":{"@inquirer/prompts":"^8.5.2","@vue/compiler-sfc":"^3.5.42","chalk":"^5.3.0","commander":"^15.0.0","diff":"^8.0.4","jiti":"^2.7.0","jsonc-parser":"^3.3.1","magic-string":"^0.30.21","minimatch":"^10.2.5","ora":"^9.4.0","semver":"^7.8.5","typescript":"^6.0.3","yaml":"^2.9.0"},"optionalDependencies":{},"peerDependencies":{},"peerDependenciesMeta":{},"bundleDependencies":[]}
+# 候选包依赖声明 {"dependencies":{"@inquirer/prompts":"^8.5.2","@vue/compiler-sfc":"^3.5.42","chalk":"^5.3.0","commander":"^15.0.0","diff":"^8.0.4","jiti":"^2.7.0","jsonc-parser":"^3.3.1","magic-string":"^0.30.21","minimatch":"^10.2.5","ora":"^9.4.0","parse5":"^8.0.1","semver":"^7.8.5","typescript":"^6.0.3","yaml":"^2.9.0"},"optionalDependencies":{},"peerDependencies":{},"peerDependenciesMeta":{},"bundleDependencies":[]}
 lockfileVersion: '9.0'
 
 settings:
@@ -641,6 +641,10 @@ packages:
     resolution: {integrity: sha512-TWrgLOFUQTH994YUyl1yT4uyavY5nNB5muff+RtWaqNVCAK408b5ZnnbNAUEWLTCpum9w6arT70i1XdQ4UeOPA==}
     engines: {node: '>=0.12'}
 
+  entities@9.0.0:
+    resolution: {integrity: sha512-oJFNDJg3kTPwAD1cNn2+WmUq4wFoo09npc3Ydf1D7ED4smRiWrsKnaLxykrTWgyGEcusc87P5dxlAleol9kpkg==}
+    engines: {node: '>=20.19.0'}
+
   estree-walker@2.0.2:
     resolution: {integrity: sha512-Rfkk/Mp/DL7JVje3u18FxFujQlTNR2q6QfMSMB7AvCBx91NGj/ba3kCfza0f6dVDbw7YlRf/nDrn7pQrCCyQ/w==}
 
@@ -878,6 +882,9 @@ packages:
   ora@9.4.1:
     resolution: {integrity: sha512-6VlU9MLXbjVQD04AZCMX28hVtA5bUoadvUqO76MUCVA0ilwJbMiHsITRPfyVm6p/BC0Av/BXMujx39WCe1LEqw==}
     engines: {node: '>=20'}
+
+  parse5@8.1.1:
+    resolution: {integrity: sha512-EcR/6WDcU7b2N3vQSxKALCk9lXGtUMQxXio008OEMBE0kavu/7JLfBEeFPzi43nMqVDSbEn3QCK+BMCc9zO//w==}
 
   path-browserify@1.0.1:
     resolution: {integrity: sha512-b7uo2UCUOYZcnF/3ID0lulOJi/bafxa1xPe7ZPsammBSpjSWQkjNxlt635YGS2MiR9GjvuXCtz2emr3jbsz98g==}
@@ -1518,6 +1525,7 @@ snapshots:
       magic-string: 0.30.21
       minimatch: 10.2.6
       ora: 9.4.1
+      parse5: 8.1.1
       semver: 7.8.6
       typescript: 6.0.3
       yaml: 2.9.1
@@ -1558,6 +1566,8 @@ snapshots:
       tapable: 2.3.3
 
   entities@7.0.1: {}
+
+  entities@9.0.0: {}
 
   estree-walker@2.0.2: {}
 
@@ -1729,6 +1739,10 @@ snapshots:
       log-symbols: 7.0.1
       stdin-discarder: 0.3.2
       string-width: 8.3.0
+
+  parse5@8.1.1:
+    dependencies:
+      entities: 9.0.0
 
   path-browserify@1.0.1: {}
 
