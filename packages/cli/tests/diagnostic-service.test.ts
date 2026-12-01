@@ -475,7 +475,7 @@ describe('DiagnosticEngine & Env Rules', () => {
             expect(check.fixId).toBe('restore-integrity');
         });
 
-        it('detects and cleans orphan files not recorded in manifest', async () => {
+        it('cleans previously managed orphans and preserves handwritten neighbors', async () => {
             const fs = new MemoryFileSystemAdapter();
             await fs.ensureDir('/app/src/components/ui/button');
             await fs.writeJson('/app/components.json', {
@@ -494,14 +494,19 @@ describe('DiagnosticEngine & Env Rules', () => {
                         integrity: 'sha256-abc',
                         installedAt: new Date().toISOString(),
                         files: ['src/components/ui/button/Button.vue'],
+                        baselines: {
+                            'src/components/ui/button/orphan-temp.ts': '.brutx/baselines/button/src/components/ui/button/orphan-temp.ts',
+                        },
                         dependencies: [],
                         registryDependencies: [],
                     },
                 },
             });
             await fs.writeFile('/app/src/components/ui/button/Button.vue', '<template><button /></template>');
-            // 孤儿文件
             await fs.writeFile('/app/src/components/ui/button/orphan-temp.ts', 'export const x = 1;');
+            await fs.writeFile('/app/src/components/ui/button/custom.ts', 'export const custom = 1;');
+            await fs.writeFile('/app/src/components/ui/button/unused.ts', 'export const unused = 2;');
+            await fs.writeFile('/app/src/App.vue', '<script setup>import "./components/ui/button/custom";</script>');
 
             const report = await diagnose({
                 cwd: '/app',
@@ -512,10 +517,9 @@ describe('DiagnosticEngine & Env Rules', () => {
             expect(report.summary.total).toBe(1);
             const check = report.getByRuleId('integrity.orphans')[0];
             expect(check.status).toBe('warn');
-            expect(check.message).toContain('Found 1 orphan file(s)');
+            expect(check.message).toContain('Found 1 previously managed orphan file(s)');
             expect(check.fixId).toBe('remove-orphans');
 
-            // 执行自愈清理孤儿文件
             const repairReport = await repair({
                 cwd: '/app',
                 fs,
@@ -524,6 +528,8 @@ describe('DiagnosticEngine & Env Rules', () => {
 
             expect(repairReport.applied).toHaveLength(1);
             expect(await fs.pathExists('/app/src/components/ui/button/orphan-temp.ts')).toBe(false);
+            expect(await fs.pathExists('/app/src/components/ui/button/custom.ts')).toBe(true);
+            expect(await fs.pathExists('/app/src/components/ui/button/unused.ts')).toBe(true);
             expect(repairReport.freshReport.getByRuleId('integrity.orphans')[0].status).toBe('pass');
         });
 

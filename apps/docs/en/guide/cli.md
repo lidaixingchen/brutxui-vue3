@@ -237,7 +237,7 @@ Queries use the registry recorded during installation when available and the pro
 
 ### brutx-vue diff
 
-Compare local component implementations against registry files. Queries use the registry recorded during installation when available and the project registry otherwise. Use `button@1.2.0` to compare against a specific version.
+Compare local component implementations against registry files. Queries use the registry recorded during installation when available and the project registry otherwise. Use `button@1.2.0` to compare against a specific version. When an installation manifest exists, `removed` applies only to registered files absent from the registry version being compared. Project-owned neighbors are preserved.
 
 ```bash
 npx brutx-vue@latest diff [components...]
@@ -332,7 +332,7 @@ Remove selected components and check for shared files that can be cleaned up.
 npx brutx-vue@latest remove <components...>
 ```
 
-For a component recorded in the installation manifest, `remove` deletes its registered files and keeps project-owned files in the same directory. It also checks references to shared composables, locales, and utilities before offering to clean up unused files. For legacy components without a manifest entry, it scans the component directory.
+When an installation manifest exists, `remove` acts on registered components and files and preserves project-owned files and other components' pending merge paths. When removing the last registered owner of a shared file, the CLI checks project imports before offering to clean it up. Legacy projects without an installation manifest use component directory scanning and shared-helper discovery.
 
 #### Options
 
@@ -398,7 +398,9 @@ Pass these IDs to `--fix-only <fixId>`:
 | `create-utils-file` | `src/lib/utils.ts` missing | Generates utility file with `cn()` |
 | `add-cn-function` | Missing `cn()` export in utils file | Appends `cn()` export to utils file |
 | `restore-integrity` | Installed files are missing or have drifted from their baseline | The missing-file rule restores individual files. The drift rule restores the component. |
-| `remove-orphans` | Orphaned shared files with zero references | Safely removes unused orphan files |
+| `remove-orphans` | Baseline records identify formerly managed files with no remaining owner or source imports | Removes confirmed orphan files and preserves project-owned files |
+
+`integrity.registry-deps` checks registry dependencies against the installation manifest. Bare names and `@latest` check whether the component is installed. An explicit version also checks the recorded version.
 
 To restore missing files and keep your edits to existing files, run `brutx-vue doctor --rule integrity.manifest-files --fix`. The CLI checks the local baseline first, then uses the installation record to recover the original paths and imports. If an older manifest lacks that information, the diagnostic identifies the file that needs manual recovery. After a partial repair, rerun the command to restore the remaining files.
 

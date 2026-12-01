@@ -236,7 +236,7 @@ npx brutx-vue@latest info <component>
 
 ### brutx-vue diff
 
-对比本地组件与注册表文件的差异。已登记组件默认查询安装来源，其他组件使用项目配置的注册表。可用 `button@1.2.0` 指定对比版本。
+对比本地组件与注册表文件的差异。已登记组件默认查询安装来源，其他组件使用项目配置的注册表。可用 `button@1.2.0` 指定对比版本。存在安装清单时，只有组件已登记且上游移除的文件会标为 `removed`，同目录的项目自有文件会保留。
 
 ```bash
 npx brutx-vue@latest diff [components...]
@@ -331,7 +331,7 @@ npx brutx-vue@latest update --dry-run
 npx brutx-vue@latest remove <components...>
 ```
 
-对于已登记的组件，`remove` 按安装清单删除文件，同目录中的项目自有文件会保留。CLI 也会检查共享 composables、locales 和工具函数的引用，提示是否清理已无引用的文件。旧项目中未登记的组件沿用目录扫描。
+存在安装清单时，`remove` 只移除已登记的组件和文件，同时保留项目自有文件及其他组件仍待合并的路径。卸载最后一个登记所有者时，CLI 会检查项目源码的导入，提示是否清理已无引用的共享文件。没有安装清单的旧项目沿用目录扫描和共享辅助文件探测。
 
 #### 选项
 
@@ -397,7 +397,9 @@ npx brutx-vue@latest doctor [options]
 | `create-utils-file` | `src/lib/utils.ts` 工具文件缺失 | 创建包含 `cn()` 的工具文件 |
 | `add-cn-function` | 工具文件中未定义 `cn()` 函数 | 向 utils 文件追加 `cn()` 导出 |
 | `restore-integrity` | 已安装组件缺件或内容偏离基线 | 缺件规则按清单补回文件，内容漂移规则按组件恢复 |
-| `remove-orphans` | 存在已无任何组件引用的孤儿共享文件 | 自动清理冗余的孤儿文件 |
+| `remove-orphans` | 基线记录能定位曾受 CLI 管理、现已无所有者和源码引用的文件 | 清理确认的孤立文件，保留项目自有文件 |
+
+`integrity.registry-deps` 使用安装清单检查注册表依赖。裸组件名和 `@latest` 检查组件是否已安装，显式版本同时核对已登记的版本。
 
 要保留现有文件中的定制，只补回缺件，可运行 `brutx-vue doctor --rule integrity.manifest-files --fix`。CLI 优先使用本地基线，再根据安装记录恢复原路径和文件中的导入。旧清单缺少足够依据时，诊断会指出需要手动恢复的文件。一次修复部分成功后，重跑会继续处理剩余缺件。
 

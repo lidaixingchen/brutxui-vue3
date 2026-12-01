@@ -187,7 +187,9 @@ describe('diff service', () => {
         const content = 'export const button = {};\n';
         const oldPath = 'src/components/ui/button/index.ts';
         await fs.outputFile(path.join(tmpDir, oldPath), content);
-        await fs.outputFile(path.join(tmpDir, 'src/components/ui/button/custom.ts'), content);
+        await fs.outputFile(path.join(tmpDir, 'src/components/ui/button/custom.ts'), 'export const custom = true;\n');
+        await fs.outputFile(path.join(tmpDir, 'src/components/ui/button/unused.ts'), 'export const unused = true;\n');
+        await fs.outputFile(path.join(tmpDir, 'src/App.vue'), '<script setup>import "./components/ui/button/custom";</script>');
         const manifestEntry: InstalledComponentManifest = {
             name: 'button',
             registrySource: 'https://registry.example.test',
@@ -204,11 +206,10 @@ describe('diff service', () => {
         const result = await diffComponent(context, 'button', undefined, manifestEntry);
 
         expect(result.status).toBe('modified');
-        expect(result.files).toEqual(expect.arrayContaining([
+        expect(result.files).toEqual([
             { path: 'index.ts', status: 'added' },
             { path: oldPath, status: 'removed' },
-            { path: 'custom.ts', status: 'removed' },
-        ]));
+        ]);
     });
 
     it('rejects component names that traverse outside the components directory', async () => {

@@ -278,8 +278,11 @@ describe('remove command', () => {
             const localContent = 'export const custom = true;\n';
             const customPath = `src/${custom.path}`;
             const helperPath = `src/${helper.path}`;
+            const unusedPath = path.join(tmpDir, 'src', componentPath, 'unused.ts');
             const projectHelper = path.join(tmpDir, 'src/composables/project-helper.ts');
             await fs.outputFile(path.join(tmpDir, customPath), localContent);
+            await fs.outputFile(unusedPath, 'export const unused = true;\n');
+            await fs.outputFile(path.join(tmpDir, 'src/App.vue'), '<script setup>import "./components/ui/button/custom";</script>');
             await fs.outputFile(projectHelper, 'export const projectHelper = true;\n');
             await fs.writeJson(path.join(tmpDir, 'tsconfig.json'), { compilerOptions: { paths: { '@/*': ['./src/*'] } } });
             const options = { cwd: tmpDir, yes: true, silent: true, cache: false };
@@ -302,6 +305,11 @@ describe('remove command', () => {
             expect(await fs.readFile(path.join(tmpDir, customPath), 'utf-8')).toBe(localContent);
             expect(await fs.pathExists(projectHelper)).toBe(true);
             expect((await readManifest(tmpDir))?.components.button).toBeUndefined();
+
+            await remove(['button'], { ...options, dryRun: true });
+            await remove(['button'], options);
+            expect(await fs.readFile(path.join(tmpDir, customPath), 'utf-8')).toBe(localContent);
+            expect(await fs.pathExists(unusedPath)).toBe(true);
         });
 
         it('should remove component directory and show success message', async () => {

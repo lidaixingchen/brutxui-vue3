@@ -6,6 +6,7 @@ import type { BrutalistConfig, RegistryItem } from '../src/lib/types.js';
 import { RegistryClient } from '../src/lib/registry-client.js';
 import { readManifest, updateInstalledComponents } from '../src/lib/manifest.js';
 import {
+    countComponentFiles,
     findFilesReferencedByInstalledComponents,
     prepareRemoveComponents,
     removeComponents,
@@ -342,6 +343,7 @@ describe('remove service', () => {
         const context = await ProjectContext.loadUninitialized(tmpDir, { configOverride: defaultConfig });
         const preview = await prepareRemoveComponents(context, ['button']);
         expect(new Set(preview.orphanedFiles)).toEqual(new Set([orphanFile, ...candidates.slice(3)]));
+        expect(preview.dependents.get('button')).toEqual(['card']);
 
         const result = await removeComponents(context, preview.toRemove, preview.orphanedFiles, {
             confirmation: preview.confirmation, removeOrphaned: true,
@@ -481,6 +483,42 @@ describe('remove service', () => {
         expect(result).toEqual({ totalRemoved: 2, orphanedRemoved: 0 });
         expect(await fs.pathExists(sharedFile)).toBe(true);
     });
+
+    it.each(['pending paths before preview', 'conflict paths after preview'] as const)(
+        'preserves another component’s %s when removing the last installed owner',
+        async scenario => {
+            const { buttonFiles: [main, variants], cardFiles, orphanFile: shared } = await seedProject(tmpDir);
+            const context = await ProjectContext.loadUninitialized(tmpDir, { configOverride: defaultConfig });
+            const pending = [main, shared].map(file => context.toRelativePosixPath(file));
+            const recordConflict = () => updateInstalledComponents(tmpDir, [{
+                item: makeRegistryItem('card'),
+                registrySource: 'https://example.test/registry',
+                files: cardFiles,
+                ...(scenario === 'pending paths before preview' ? { pendingFiles: pending } : {
+                    mergeConflicts: Object.fromEntries(pending.map(file => [file, { kind: 'markers' as const }])),
+                }),
+            }]);
+            if (scenario === 'pending paths before preview') await recordConflict();
+
+            const original = 'user edits and unresolved changes';
+            await fs.writeFile(main, original);
+            await fs.writeFile(shared, original);
+            const preview = await prepareRemoveComponents(context, ['button']);
+            const alreadyPending = scenario === 'pending paths before preview';
+            expect(await countComponentFiles(context, 'button')).toBe(alreadyPending ? 1 : 2);
+            expect(preview.orphanedFiles).toEqual(alreadyPending ? [] : [shared]);
+            if (!alreadyPending) await recordConflict();
+
+            const result = await removeComponents(context, preview.toRemove, preview.orphanedFiles, {
+                confirmation: preview.confirmation, removeOrphaned: true,
+            });
+            expect(result).toEqual({ totalRemoved: 1, orphanedRemoved: 0 });
+            expect(await fs.readFile(main, 'utf-8')).toBe(original);
+            expect(await fs.readFile(shared, 'utf-8')).toBe(original);
+            expect(await fs.pathExists(variants)).toBe(false);
+            expect((await readManifest(tmpDir))?.components.button).toBeUndefined();
+        },
+    );
 
     it('honors the existing files in a legacy component directory when another file appears after preview', async () => {
         const [installedFile] = await writeComponent(tmpDir, 'button', { 'Button.vue': '<template>btn</template>' });

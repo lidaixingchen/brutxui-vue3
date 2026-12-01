@@ -1,15 +1,14 @@
 import { describe, it, expect, vi } from 'vitest';
-import path from 'path';
 import { MemoryFileSystemAdapter } from '../src/lib/fs/memory-fs.js';
 import { DiagnosticEngine, previewRepair } from '../src/lib/services/diagnostic-service.js';
 import { configSchemaRule, configVersionRule, configStyleRule } from '../src/lib/diagnostics/rules/config-rules.js';
 import { structureAliasesRule, structureUtilsFileRule, structureUtilsCnRule, resolveUtilsBasePath } from '../src/lib/diagnostics/rules/structure-rules.js';
 import { tailwindTokensRule } from '../src/lib/diagnostics/rules/tailwind-rules.js';
-import { integrityOrphansRule, findOrphanFilesInVfs } from '../src/lib/diagnostics/rules/integrity-rules.js';
+import { integrityOrphansRule } from '../src/lib/diagnostics/rules/integrity-rules.js';
 import { ProjectContext } from '../src/lib/project-context.js';
 import type { CheckResult, DiagnosticContext, DiagnosticRule } from '../src/lib/diagnostics/types.js';
 import { CURRENT_CONFIG_VERSION, SCHEMA_URL, UTILS_TEMPLATE } from '../src/lib/constants.js';
-import type { BrutalistConfig, InstalledComponentManifest } from '../src/lib/types.js';
+import { MANIFEST_VERSION, type BrutalistConfig, type BrutxManifest } from '../src/lib/types.js';
 
 function createDummyCheck(overrides?: Partial<CheckResult>): CheckResult {
     return {
@@ -231,7 +230,7 @@ describe('Declarative Diagnostic Repair Plans & Unified Diff Preview', () => {
             expect(diskCss).not.toContain('/* brutx-ui:start */');
         });
 
-        it('integrityOrphansRule emits remove-path actions for orphan files without touching others', async () => {
+        it('cleans former files with recorded paths after checking owners and imports', async () => {
             const fs = new MemoryFileSystemAdapter();
             const projectContext = await ProjectContext.loadUninitialized('/app', {
                 fs,
@@ -246,16 +245,40 @@ describe('Declarative Diagnostic Repair Plans & Unified Diff Preview', () => {
 
             await fs.ensureDir('/app/src/components/ui/button');
             await fs.writeFile('/app/src/components/ui/button/Button.vue', '<template><button/></template>');
-            await fs.writeFile('/app/src/components/ui/button/orphan.ts', 'export const stray = true;');
+            const formerFiles = ['orphan', 'shared', 'referenced', 'pending', 'conflict'].map(name =>
+                `src/components/ui/button/${name}.ts`,
+            );
+            for (const file of formerFiles) await fs.writeFile(`/app/${file}`, 'export {};');
+            await fs.writeFile('/app/src/App.vue', '<script setup>import "./components/ui/button/referenced";</script>');
+            await fs.writeFile('/app/legacy.ts', 'export const local = true;');
 
-            const manifest: InstalledComponentManifest = {
+            const manifest: BrutxManifest = {
+                version: MANIFEST_VERSION,
                 components: {
                     button: {
                         name: 'button',
-                        version: '1.0.0',
+                        registrySource: 'https://example.test',
+                        integrity: 'sha256-button',
+                        installedAt: '2026-11-01T00:00:00.000Z',
                         files: ['src/components/ui/button/Button.vue'],
+                        pendingFiles: [formerFiles[3]],
+                        mergeConflicts: { [formerFiles[4]]: { kind: 'markers' } },
+                        baselineProjections: Object.fromEntries(formerFiles.map(file => [file, {
+                            registryPath: file.replace(/^src\//, ''),
+                        }])),
+                        baselines: { 'legacy.ts': '.brutx/baselines/button/legacy.ts' },
+                        examples: [],
                         dependencies: [],
-                        devDependencies: [],
+                        registryDependencies: [],
+                    },
+                    card: {
+                        name: 'card',
+                        registrySource: 'https://example.test',
+                        integrity: 'sha256-card',
+                        installedAt: '2026-11-01T00:00:00.000Z',
+                        files: [formerFiles[1]],
+                        examples: [],
+                        dependencies: [],
                         registryDependencies: [],
                     },
                 },
@@ -287,34 +310,6 @@ describe('Declarative Diagnostic Repair Plans & Unified Diff Preview', () => {
             }
         });
 
-        it('findOrphanFilesInVfs does not treat root project files or other components as orphans', async () => {
-            const fs = new MemoryFileSystemAdapter();
-            await fs.ensureDir('/app/src/components/ui/button');
-            await fs.writeFile('/app/src/main.ts', 'console.log("entry");');
-            await fs.writeFile('/app/src/App.vue', '<template><div/></template>');
-            await fs.writeFile('/app/src/components/index.ts', 'export * from "./ui";');
-            await fs.writeFile('/app/src/components/ui/button/Button.vue', '<template><button/></template>');
-            await fs.writeFile('/app/src/components/ui/button/orphan.ts', 'export const orphan = 1;');
-
-            const buttonEntry = {
-                name: 'button',
-                version: '1.0.0',
-                files: ['src/components/ui/button/Button.vue'],
-                dependencies: [],
-                devDependencies: [],
-                registryDependencies: [],
-            };
-
-            const allManifestFiles = new Set([
-                path.resolve('/app/src/components/ui/button/Button.vue'),
-            ]);
-
-            const orphans = await findOrphanFilesInVfs('/app', buttonEntry, fs, allManifestFiles);
-            expect(orphans).toEqual(['src/components/ui/button/orphan.ts']);
-            expect(orphans).not.toContain('src/main.ts');
-            expect(orphans).not.toContain('src/App.vue');
-            expect(orphans).not.toContain('src/components/index.ts');
-        });
     });
 
     describe('DiagnosticEngine.previewRepair()', () => {

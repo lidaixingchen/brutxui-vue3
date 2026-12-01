@@ -605,7 +605,13 @@ fs.writeFileSync(packagePath, JSON.stringify(pkg));
         const own = installedFile('card', 'project-helper.ts');
         const ownContent = "import './used';\n";
         await fs.writeFile(own, ownContent);
-        expect(await cli('diff', 'card', '--json')).toContain('project-helper.ts');
+        const diff = await runCli(project, ['diff', 'card', '--json']);
+        expect(diff.code, diff.stderr).toBe(0);
+        const [record] = JSON.parse(diff.stdout);
+        expect(record.status).toBe('up-to-date');
+        expect(record.files.map((entry: { path: string }) => entry.path).sort()).toEqual(
+            [card.path, unused.path, used.path].sort(),
+        );
         expect(await cli('update', 'card', '--dry-run', '--yes', ...flags)).toContain('All components are up-to-date.');
 
         await writeItem('card', [card]);

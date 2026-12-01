@@ -12,8 +12,9 @@ import type {
 } from '../types.js';
 import { getUpdateRegistrySource, hasDependencyDeclarationChanges, resolveRegistrySources } from '../registry-source.js';
 import { REGISTRY_PATH_PREFIXES } from '../constants.js';
+import { readManifest } from '../manifest.js';
 import { ProjectContext } from '../project-context.js';
-import { projectRegistryFiles, resolveInstalledFile } from '../component-files.js';
+import { collectComponentFilePaths, projectRegistryFiles } from '../component-files.js';
 
 function normalizeLineEndings(content: string): string {
     return content.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
@@ -66,9 +67,18 @@ export async function getInstalledComponents(
 async function getLocalComponentFiles(
     context: ProjectContext,
     componentPath: string,
-    manifestEntry?: InstalledComponentManifest,
+    recordedPaths?: ReadonlySet<string>,
 ): Promise<Map<string, string>> {
     const files = new Map<string, string>();
+
+    if (recordedPaths) {
+        for (const absolutePath of recordedPaths) {
+            if (await context.isSafePath(absolutePath) && await context.fs.pathExists(absolutePath)) {
+                files.set(absolutePath, context.toRelativePosixPath(absolutePath));
+            }
+        }
+        return files;
+    }
 
     async function walkDir(dir: string, relativeBase: string): Promise<void> {
         const entries = await context.fs.readdir(dir, { withFileTypes: true });
@@ -86,12 +96,6 @@ async function getLocalComponentFiles(
 
     if (await context.fs.pathExists(componentPath)) {
         await walkDir(componentPath, '');
-    }
-    for (const recordedPath of manifestEntry?.files ?? []) {
-        const absolutePath = resolveInstalledFile(context, recordedPath);
-        if (await context.isSafePath(absolutePath) && await context.fs.pathExists(absolutePath)) {
-            files.set(absolutePath, context.toRelativePosixPath(absolutePath));
-        }
     }
     return files;
 }
@@ -130,10 +134,14 @@ export async function diffComponent(
 ): Promise<DiffResult> {
     const { name: componentName, version } = parseComponentSpecifier(componentSpecifier);
     const config = context.requireConfig();
+    const manifest = manifestEntry ? null : await readManifest(context.cwd, context.fs);
+    const entry = manifest && Object.hasOwn(manifest.components, componentName)
+        ? manifest.components[componentName]
+        : manifestEntry;
     let registryItem: RegistryItem | null;
     let registryError: Error | null = null;
 
-    const source = getUpdateRegistrySource(manifestEntry, registryOverride, version !== undefined);
+    const source = getUpdateRegistrySource(entry, registryOverride, version !== undefined);
     const client = source !== undefined
         ? context.getRegistryClient({ sources: resolveRegistrySources(config, source) })
         : context.getRegistryClient();
@@ -149,13 +157,14 @@ export async function diffComponent(
     if (snapshot) onRegistryItem?.(snapshot);
 
     const componentPath = await context.resolveComponentDir(componentName);
-    const localFiles = await getLocalComponentFiles(context, componentPath, manifestEntry);
+    const recordedPaths = entry ? collectComponentFilePaths(context, entry) : manifest ? new Set<string>() : undefined;
+    const localFiles = await getLocalComponentFiles(context, componentPath, recordedPaths);
 
     if (!registryItem) {
         let status: DiffComponentStatus;
         if (registryError) {
             status = 'registry-unreachable';
-        } else if (localFiles.size > 0) {
+        } else if (entry || localFiles.size > 0) {
             status = 'local-only';
         } else {
             status = 'not-installed';
@@ -165,22 +174,20 @@ export async function diffComponent(
             status,
             files: [],
             registryError: registryError?.message,
-            ...getIntegrityMetadata(snapshot, manifestEntry),
+            ...getIntegrityMetadata(snapshot, entry),
         };
     }
 
     const fileDiffs: FileDiff[] = [];
 
     const matchedPaths = new Set<string>();
-    const recordedPaths = manifestEntry && new Set(manifestEntry.files.map(file => resolveInstalledFile(context, file)));
     for (const { registryPath, absolutePath, relativePath, content } of await projectRegistryFiles(context, registryItem.files)) {
         const addedPath = recordedPaths ? relativePath : registryPath;
         let localPath = absolutePath;
         if (!await context.fs.pathExists(absolutePath)) {
             const legacyPath = legacyComponentFilePath(registryPath, componentName, recordedPaths !== undefined);
             const legacyAbsolutePath = legacyPath && path.resolve(componentPath, legacyPath);
-            if (legacyAbsolutePath && localFiles.has(legacyAbsolutePath)
-                && (!recordedPaths || recordedPaths.has(legacyAbsolutePath))) {
+            if (legacyAbsolutePath && localFiles.has(legacyAbsolutePath)) {
                 localPath = legacyAbsolutePath;
             } else {
                 fileDiffs.push({ path: addedPath, status: 'added' });
@@ -229,8 +236,8 @@ export async function diffComponent(
         }
     }
 
-    const dependencyDeclarationsChanged = manifestEntry
-        ? hasDependencyDeclarationChanges(manifestEntry, registryItem)
+    const dependencyDeclarationsChanged = entry
+        ? hasDependencyDeclarationChanges(entry, registryItem)
         : undefined;
     const hasFileChanges = fileDiffs.some((f) => f.status !== 'unchanged');
 
@@ -239,7 +246,7 @@ export async function diffComponent(
         status: hasFileChanges || dependencyDeclarationsChanged ? 'modified' : 'up-to-date',
         files: fileDiffs,
         ...(dependencyDeclarationsChanged === undefined ? {} : { dependencyDeclarationsChanged }),
-        ...getIntegrityMetadata(snapshot, manifestEntry),
+        ...getIntegrityMetadata(snapshot, entry),
     };
 }
 

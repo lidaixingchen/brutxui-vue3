@@ -7,55 +7,41 @@ import { auditLogExists, countAuditEntries, getRecentFailures } from '../../audi
 import { computeInstalledContentHash } from '../../manifest.js';
 import { getCacheStats } from '../../storage/cache-storage.js';
 import { resolveRegistrySources } from '../../registry-source.js';
-import { collectInstalledFilePaths, projectRegistryFiles, resolveInstalledFile } from '../../component-files.js';
+import { collectFormerComponentFilePaths, collectInstalledFilePaths, collectPendingComponentFilePaths, projectRegistryFiles, resolveInstalledFile } from '../../component-files.js';
+import { isRegistryVersionAlias, parseComponentSpecifier } from '../../registry-client.js';
+import { findFilesReferencedByInstalledComponents } from '../../services/remove-service.js';
 import { BaselineProvider } from '../../merge/baseline-provider.js';
 
-const ORPHAN_EXTENSIONS = new Set(['.vue', '.ts', '.tsx', '.js', '.jsx']);
 const AUDIT_FAILURE_REPORT_LIMIT = 5;
 const REGISTRY_PROBE_TIMEOUT_MS = 10000;
 const BYTES_PER_KB = 1024;
 const BYTES_PER_MB = 1024 * 1024;
 
-export async function findOrphanFilesInVfs(
-    cwd: string,
+async function findComponentOrphanFiles(
+    ctx: DiagnosticContext,
     entry: InstalledComponentManifest,
-    fsAdapter: FileSystemAdapter,
-    allManifestFiles?: ReadonlySet<string>
+    protectedPaths: ReadonlySet<string>,
 ): Promise<string[]> {
-    const orphans: string[] = [];
-    if (entry.files.length === 0) return orphans;
-
-    const manifestAbsSet = new Set(entry.files.map(file => resolveInstalledFile({ cwd }, file)));
-    const directories = new Set<string>();
-    for (const absFile of manifestAbsSet) {
-        const dir = path.dirname(absFile);
-        if (dir !== cwd) {
-            directories.add(dir);
+    const { projectContext, manifest, fs } = ctx;
+    const candidates: string[] = [];
+    for (const file of collectFormerComponentFilePaths(ctx, entry)) {
+        if (protectedPaths.has(file)) continue;
+        if (await projectContext.isSafePath(file) && (await fs.lstat(file).catch(() => null))?.isFile()) {
+            candidates.push(file);
         }
     }
-
-    const dirResults = await Promise.all(
-        Array.from(directories).map(async (dir) => {
-            const dirOrphans: string[] = [];
-            if (!(await fsAdapter.pathExists(dir))) return dirOrphans;
-            const entries = await fsAdapter.readdir(dir, { withFileTypes: true });
-            for (const e of entries) {
-                if (!e.isFile()) continue;
-                const ext = path.extname(e.name).toLowerCase();
-                if (!ORPHAN_EXTENSIONS.has(ext)) continue;
-                const absPath = path.join(dir, e.name);
-                if (!manifestAbsSet.has(absPath)) {
-                    if (allManifestFiles && allManifestFiles.has(absPath)) {
-                        continue;
-                    }
-                    dirOrphans.push(path.relative(cwd, absPath).split(path.sep).join('/'));
-                }
-            }
-            return dirOrphans;
-        })
+    const referenced = await findFilesReferencedByInstalledComponents(
+        projectContext, manifest, candidates, new Set(),
     );
+    return candidates.filter(file => !referenced.has(file)).map(file => projectContext.toRelativePosixPath(file));
+}
 
-    return dirResults.flat();
+function collectOrphanProtectedPaths(ctx: DiagnosticContext): Set<string> {
+    const protectedPaths = collectInstalledFilePaths(ctx, ctx.manifest, new Set());
+    for (const entry of Object.values(ctx.manifest?.components ?? {})) {
+        for (const file of collectPendingComponentFilePaths(ctx, entry)) protectedPaths.add(file);
+    }
+    return protectedPaths;
 }
 
 export async function planRestoreComponentFromRegistry(
@@ -296,18 +282,18 @@ export const integrityOrphansRule: DiagnosticRule = {
         }
 
         const results: CheckResult[] = [];
-        const allManifestFiles = collectInstalledFilePaths(ctx, ctx.manifest, new Set());
+        const protectedPaths = collectOrphanProtectedPaths(ctx);
         for (const [componentName, entry] of Object.entries(ctx.manifest.components)) {
-            const orphans = await findOrphanFilesInVfs(ctx.cwd, entry, ctx.fs, allManifestFiles);
+            const orphans = await findComponentOrphanFiles(ctx, entry, protectedPaths);
             if (orphans.length > 0) {
                 results.push({
                     ruleId: 'integrity.orphans',
                     category: 'integrity',
                     name: `component ${componentName} no orphans`,
                     status: 'warn',
-                    message: `Found ${orphans.length} orphan file(s) not recorded in manifest: ${orphans.join(', ')}`,
+                    message: `Found ${orphans.length} previously managed orphan file(s): ${orphans.join(', ')}`,
                     fixId: FixId.RemoveOrphans,
-                    fixDescription: 'Remove orphan files or add them to manifest via reinstall',
+                    fixDescription: 'Remove unowned and unreferenced former component files',
                     componentName,
                 });
             } else if (entry.files.length > 0) {
@@ -316,7 +302,7 @@ export const integrityOrphansRule: DiagnosticRule = {
                     category: 'integrity',
                     name: `component ${componentName} no orphans`,
                     status: 'pass',
-                    message: 'No orphan files detected in component directory.',
+                    message: 'No previously managed orphan files detected.',
                     componentName,
                 });
             }
@@ -333,8 +319,7 @@ export const integrityOrphansRule: DiagnosticRule = {
             return { status: 'failed', reason: `Component "${result.componentName}" not found in manifest.` };
         }
 
-        const allManifestFiles = collectInstalledFilePaths(ctx, ctx.manifest, new Set());
-        const orphans = await findOrphanFilesInVfs(ctx.cwd, entry, ctx.fs, allManifestFiles);
+        const orphans = await findComponentOrphanFiles(ctx, entry, collectOrphanProtectedPaths(ctx));
         if (orphans.length === 0) {
             return { status: 'skipped', reason: `No orphan files found for ${result.componentName}.` };
         }
@@ -437,12 +422,21 @@ export const integrityRegistryDepsRule: DiagnosticRule = {
         }
 
         const results: CheckResult[] = [];
-        const manifestComponentNames = new Set(Object.keys(ctx.manifest.components));
+        const { components } = ctx.manifest;
 
-        for (const [componentName, entry] of Object.entries(ctx.manifest.components)) {
+        for (const [componentName, entry] of Object.entries(components)) {
             if (entry.registryDependencies.length === 0) continue;
 
-            const missingDeps = entry.registryDependencies.filter(dep => !manifestComponentNames.has(dep));
+            const missingDeps = entry.registryDependencies.filter(specifier => {
+                if (!specifier.trim()) return true;
+                const { name, version } = parseComponentSpecifier(specifier);
+                const installed = Object.hasOwn(components, name) ? components[name] : undefined;
+                if (!installed) return true;
+                if (!version || version === 'latest' || version === installed.version) return false;
+                return !(installed.version && isRegistryVersionAlias(
+                    version, installed.version, installed.registryBaseSource ?? installed.registrySource, installed.registrySource,
+                ));
+            });
             if (missingDeps.length > 0) {
                 results.push({
                     ruleId: 'integrity.registry-deps',

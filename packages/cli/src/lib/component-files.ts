@@ -3,7 +3,7 @@ import { SfcAstEngine } from 'brutx-shared-vue/ast';
 import { getModuleSpecifierPath } from 'brutx-shared-vue/module-resolver';
 import { registryImportAlias } from './project-imports.js';
 import type { ProjectContext } from './project-context.js';
-import type { BrutxManifest, RegistryItem } from './types.js';
+import type { BrutxManifest, InstalledComponentManifest, RegistryItem } from './types.js';
 
 export interface PlannedComponentSource {
     componentName: string;
@@ -51,6 +51,35 @@ export async function projectRegistryFiles(context: ProjectContext, files: Regis
 
 export function resolveInstalledFile(context: Pick<ProjectContext, 'cwd'>, filePath: string): string {
     return path.resolve(context.cwd, filePath.replace(/\\/g, '/'));
+}
+
+export function collectComponentFilePaths(
+    context: Pick<ProjectContext, 'cwd'>,
+    entry: InstalledComponentManifest,
+): Set<string> {
+    return new Set(entry.files.map(file => resolveInstalledFile(context, file)));
+}
+
+export function collectPendingComponentFilePaths(
+    context: Pick<ProjectContext, 'cwd'>,
+    entry: InstalledComponentManifest,
+): Set<string> {
+    return new Set([
+        ...(entry.pendingFiles ?? []),
+        ...Object.keys(entry.mergeConflicts ?? {}),
+    ].map(file => resolveInstalledFile(context, file)));
+}
+
+export function collectFormerComponentFilePaths(
+    context: Pick<ProjectContext, 'cwd'>,
+    entry: InstalledComponentManifest,
+): Set<string> {
+    // 旧基线的文件名键无法定位原安装路径，完整的项目路径键和导入投影可以。
+    const recorded = [
+        ...Object.keys(entry.baselineProjections ?? {}),
+        ...Object.keys(entry.baselines ?? {}).filter(file => /[/\\]/.test(file)),
+    ];
+    return new Set(recorded.map(file => resolveInstalledFile(context, file)));
 }
 
 export function collectInstalledFilePaths(

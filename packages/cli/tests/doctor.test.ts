@@ -863,7 +863,12 @@ async function writeManifest(cwd: string, manifest: BrutxManifest): Promise<void
 
 async function setupManifestProject(
     cwd: string,
-    components: Record<string, { files: Array<{ relPath: string; content: string }>; registryDeps?: string[] }>,
+    components: Record<string, {
+        files: Array<{ relPath: string; content: string }>;
+        registryDeps?: string[];
+        version?: string;
+        baselines?: Record<string, string>;
+    }>,
 ): Promise<BrutxManifest> {
     const manifestComponents: Record<string, InstalledComponentManifest> = {};
     for (const [name, spec] of Object.entries(components)) {
@@ -879,7 +884,7 @@ async function setupManifestProject(
             name,
             absPaths.map(p => path.relative(cwd, p).split(path.sep).join('/')),
             installedContentHash,
-            { registryDependencies: spec.registryDeps ?? [] },
+            { registryDependencies: spec.registryDeps ?? [], version: spec.version, baselines: spec.baselines },
         );
     }
     const manifest: BrutxManifest = { version: 1, components: manifestComponents };
@@ -973,7 +978,7 @@ describe('manifest-driven integrity checks', () => {
         }
     });
 
-    it('warns with RemoveOrphans fixId when orphan file exists', async () => {
+    it('warns with RemoveOrphans fixId for a former baseline path', async () => {
         const cwd = await createTempProject();
         try {
             await setupHealthyProject(cwd);
@@ -982,9 +987,11 @@ describe('manifest-driven integrity checks', () => {
                     files: [
                         { relPath: 'src/components/ui/button/Button.vue', content: '<template><button /></template>' },
                     ],
+                    baselines: {
+                        'src/components/ui/button/old-Button.vue': '.brutx/baselines/button/src/components/ui/button/old-Button.vue',
+                    },
                 },
             });
-            // 添加孤儿文件
             await fs.writeFile(
                 path.join(cwd, 'src/components/ui/button/old-Button.vue'),
                 '<template><old-button /></template>',
@@ -1002,29 +1009,42 @@ describe('manifest-driven integrity checks', () => {
         }
     });
 
-    it('warns when registryDependency is not installed (closure check)', async () => {
-        const cwd = await createTempProject();
-        try {
-            await setupHealthyProject(cwd);
-            await setupManifestProject(cwd, {
-                button: {
-                    files: [
-                        { relPath: 'src/components/ui/button/Button.vue', content: '<template><button /></template>' },
-                    ],
-                    registryDeps: ['primitive'],
-                },
-            });
+    it.each(['saved base source', 'legacy versioned source'] as const)(
+        'recognizes installed registry dependencies from the %s and retains unresolved version specifiers',
+        async scenario => {
+            const cwd = await createTempProject();
+            try {
+                await setupHealthyProject(cwd);
+                const manifest = await setupManifestProject(cwd, {
+                    button: {
+                        files: [
+                            { relPath: 'src/components/ui/button/Button.vue', content: '<template><button /></template>' },
+                        ],
+                        registryDeps: [
+                            'primitive', 'primitive@latest', 'primitive@1.2.0', 'primitive@v1.2.0',
+                            'primitive@2.0.0', 'unselected@v1.2.0', 'missing@latest',
+                        ],
+                    },
+                    primitive: { files: [], version: '1.2.0' },
+                    unselected: { files: [], version: '1.2.0' },
+                });
+                const installed = manifest.components.primitive;
+                if (scenario === 'saved base source') installed.registryBaseSource = installed.registrySource;
+                installed.registrySource += '/v1.2.0';
+                await writeManifest(cwd, manifest);
 
-            const results = await runDoctor(cwd, { silent: true });
-            const depsCheck = results.find((r) => r.name === 'component button registry deps closed');
+                const results = await runDoctor(cwd, { silent: true, offline: true });
+                const depsCheck = results.find((r) => r.name === 'component button registry deps closed');
 
-            expect(depsCheck?.status).toBe('warn');
-            expect(depsCheck?.message).toContain('primitive');
-            expect(depsCheck?.message).toContain('not installed');
-        } finally {
-            await fs.remove(cwd);
-        }
-    });
+                expect(depsCheck?.status).toBe('warn');
+                expect(depsCheck?.message).toBe(
+                    "Registry dependency 'primitive@2.0.0', 'unselected@v1.2.0', 'missing@latest' not installed. Run `brutx-vue add primitive@2.0.0` to install.",
+                );
+            } finally {
+                await fs.remove(cwd);
+            }
+        },
+    );
 
     it('falls back to legacy scan when no manifest exists', async () => {
         const cwd = await createTempProject();
@@ -1071,7 +1091,7 @@ describe('manifest-driven integrity checks', () => {
         }
     });
 
-    it('RemoveOrphans fix deletes orphan files', async () => {
+    it('RemoveOrphans fix deletes former component files with a recorded baseline path', async () => {
         const cwd = await createTempProject();
         try {
             await setupHealthyProject(cwd);
@@ -1080,6 +1100,9 @@ describe('manifest-driven integrity checks', () => {
                     files: [
                         { relPath: 'src/components/ui/button/Button.vue', content: '<template><button /></template>' },
                     ],
+                    baselines: {
+                        'src/components/ui/button/old-Button.vue': '.brutx/baselines/button/src/components/ui/button/old-Button.vue',
+                    },
                 },
             });
             const orphanPath = path.join(cwd, 'src/components/ui/button/old-Button.vue');
