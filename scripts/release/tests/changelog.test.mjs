@@ -1,0 +1,141 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { changelogSections } from '../changelog-markdown.mjs';
+import { extractReleaseNotes, parseReleaseSection } from '../extract-release-notes.mjs';
+
+test('按文档标题提取缩进版本并跳过代码示例中的标题', () => {
+    const content = [
+        '~~~md', '## [1.2.3](https://example.test/fake)', '~~~', '',
+        '  ## [1.2.3](https://example.test/new)', '', '新版本', '',
+        '```markdown', '## [1.2.2](https://example.test/fake-old)', '## 归档版本', '```', '',
+        '    ## [1.2.2](https://example.test/fake-code)', '',
+        '当前版本末尾', '',
+        '   ## [1.2.2](https://example.test/old)', '', '旧版本', '',
+    ].join('\r\n');
+    const current = parseReleaseSection(content, 'v1.2.3');
+    assert.equal(current.compareUrl, 'https://example.test/new');
+    assert.match(current.body, /fake-code/);
+    assert.match(current.body, /当前版本末尾$/);
+    assert.equal(parseReleaseSection(content, '1.2.2').body, '旧版本');
+});
+
+test('破坏性变更的迁移正文在根日志、文档、归档和发行说明中保持完整', () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), 'brutx-migration-changelog-'));
+    const scripts = path.join(root, 'scripts', 'release');
+    const guide = path.join(root, 'apps', 'docs', 'guide', 'changelog.md');
+    const read = name => readFileSync(path.join(root, name), 'utf-8');
+    const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf-8' }).trim();
+    const runChangelog = (version, base) => execFileSync(process.execPath, [
+        path.join(scripts, 'generate-changelog.mjs'), '--version', version, '--from', base,
+    ], { cwd: root, encoding: 'utf-8' });
+
+    try {
+        mkdirSync(scripts, { recursive: true });
+        mkdirSync(path.dirname(guide), { recursive: true });
+        mkdirSync(path.join(root, 'apps', 'docs', 'changelog'), { recursive: true });
+        for (const file of ['generate-changelog.mjs', 'changelog-sections.mjs', 'changelog-markdown.mjs']) {
+            copyFileSync(new URL(`../${file}`, import.meta.url), path.join(scripts, file));
+        }
+        writeFileSync(guide, '~~~md\n## 最新版本\n## 历史归档版本\n~~~\n\n## 最新版本\n\n初始正文\n\n## 历史归档版本\n');
+        writeFileSync(path.join(root, 'apps', 'docs', 'changelog', 'index.md'),
+            '~~~md\n## 归档列表\n\n索引示例\n~~~\n\n## 归档列表\n\n');
+        const priorVersions = ['0.1.2', '0.1.1', '0.1.0'].map(version =>
+            `## [${version}](https://example.test/${version}) - 2026-01-01\n\n${version} 正文\n\n`).join('');
+        writeFileSync(path.join(root, 'CHANGELOG.md'), [
+            '# 更新日志', '', '## [Unreleased]', '',
+            '~~~md', '## [6.0.0](https://example.test/unreleased)', '~~~', '',
+            priorVersions + '## 归档版本', '',
+            '> 以下版本已归档，点击版本号查看完整变更记录：', '',
+        ].join('\n'));
+        git('init', '--quiet');
+        git('config', 'user.name', 'Release Fixture');
+        git('config', 'user.email', 'release@example.test');
+        git('config', 'commit.gpgsign', 'false');
+        git('config', 'core.hooksPath', path.join(root, '.git', 'hooks'));
+        git('commit', '--quiet', '--allow-empty', '-m', 'fixture baseline');
+        const base = git('rev-parse', 'HEAD');
+
+        git('commit', '--quiet', '--allow-empty', '-m', 'fix(ui)!: 更新公开成员', '-m', '普通的破坏性提交正文');
+        git('commit', '--quiet', '--allow-empty', '-m', 'fix(ui): 恢复公开接口', '-m',
+            'BREAKING-CHANGE: 调用方需要确认参数。\n\n旧版本的实现细节');
+        git('commit', '--quiet', '--allow-empty', '-m', 'fix(ui): 完善交互行为', '-m', [
+            '    BREAKING CHANGE: 缩进示例', '',
+            '普通提交正文', '', '~~~md', 'BREAKING CHANGE: 代码里的标记', '~~~', '', 'Migration:', '', '普通提交中的迁移标记',
+        ].join('\n'));
+
+        const migration = [
+            '    const indented = <Widget>', '',
+            '#### 迁移组件', '',
+            '升级前使用 <OldWidget>。', '',
+            '```ts',
+            'const before: Promise<string> = oldWidget()',
+            'const literal = `$& $1 <Widget>`',
+            'Refs: 围栏中的文本',
+            '```', '',
+            '升级后使用新接口。', '',
+            '~~~md',
+            '## [7.0.0](https://example.test/version) - 2026-01-01',
+            '## 归档版本',
+            '点击版本号查看完整变更记录：',
+            '## 历史归档版本',
+            'BREAKING CHANGE: 围栏示例',
+            '~~~', '',
+            '  ## [8.0.0](https://example.test/example) - 2026-01-01', '',
+            '**自动迁移可行性**：公开参数需要确认。',
+        ];
+        const message = [
+            'BREAKING CHANGE: 组件入口迁移。', '适用于公开入口。', '',
+            '实现过程详情', '', 'Migration:', '', ...migration, '',
+            'Refs:#12', 'Co-authored-by: Contributor <dev@example.test>', '    尾注续行',
+        ];
+        git('commit', '--quiet', '--allow-empty', '-m', 'fix(release): 交付公开入口迁移说明', '-m', message.join('\n'));
+        git('commit', '--quiet', '--allow-empty', '-m', 'fix(ui)!: 交付设置迁移', '-m', [
+            'Migration:', '', 'Use the following settings.', 'Before: old', 'After: new',
+        ].join('\n'));
+        git('commit', '--quiet', '--allow-empty', '-m', 'fix(ui)!: 交付升级步骤', '-m', [
+            'Migration:', '', 'Use the new option.', 'Refs: #13',
+        ].join('\n'));
+        runChangelog('0.2.0', base);
+
+        const rootLog = read('CHANGELOG.md');
+        const latestGuide = read(path.relative(root, guide));
+        const releaseNotes = extractReleaseNotes('0.2.0', root);
+        const expectedMigration = migration.map(line => line && `  ${line.replace('<OldWidget>', '&lt;OldWidget&gt;')}`).join('\n');
+        for (const content of [rootLog, latestGuide, releaseNotes]) {
+            assert.ok(content.includes(expectedMigration), content);
+            assert.match(content, /  组件入口迁移。\n  适用于公开入口。/);
+            assert.match(content, /  调用方需要确认参数。/);
+            assert.match(content, /Use the following settings\.\n  Before: old\n  After: new/);
+            assert.match(content, /Use the new option\.\n  Refs: #13/);
+            assert.doesNotMatch(content, /普通的破坏性提交正文|旧版本的实现细节|普通提交正文|普通提交中的迁移标记|缩进示例|实现过程详情|Refs:#12|Co-authored-by:|尾注续行/);
+        }
+        assert.match(releaseNotes, /### 🐛 Bug Fixes\n\n\* \*\*ui:\*\* 完善交互行为/);
+        assert.match(releaseNotes, /\*\*Full Changelog\*\*/);
+        assert.deepEqual(changelogSections(rootLog).flatMap(({ version }) => version ?? []), ['Unreleased', '0.2.0', '0.1.2', '0.1.1']);
+        assert.deepEqual(changelogSections(latestGuide).flatMap(({ version }) => version ?? []), ['0.2.0', '0.1.2', '0.1.1']);
+        assert.match(read('apps/docs/changelog/v0.1.0.md'), /0\.1\.0 正文/);
+        assert.match(read('apps/docs/changelog/index.md'), /索引示例\n~~~\n\n## 归档列表\n\n\* \*\*\[v0\.1\.0\]/);
+
+        for (const version of ['0.3.0', '0.4.0', '0.5.0']) {
+            const previous = git('rev-parse', 'HEAD');
+            git('commit', '--quiet', '--allow-empty', '-m', 'fix(ui): 发布后续版本');
+            runChangelog(version, previous);
+        }
+
+        const archived = read('apps/docs/changelog/v0.2.0.md');
+        assert.ok(archived.includes(expectedMigration));
+        const finalRootLog = read('CHANGELOG.md');
+        assert.doesNotMatch(finalRootLog, /#### 迁移组件/);
+        assert.deepEqual(changelogSections(finalRootLog).flatMap(({ version }) => version ?? []), ['Unreleased', '0.5.0', '0.4.0', '0.3.0']);
+        assert.match(finalRootLog, /\* \*\*\[0\.2\.0\]\(apps\/docs\/changelog\/v0\.2\.0\.md\)/);
+        assert.match(read('apps/docs/changelog/index.md'), /\* \*\*\[v0\.2\.0\]\(\.\/v0\.2\.0\.md\)/);
+        assert.deepEqual(changelogSections(read(path.relative(root, guide))).flatMap(({ version }) => version ?? []), ['0.5.0', '0.4.0', '0.3.0']);
+        assert.equal(extractReleaseNotes('0.2.0', root), releaseNotes);
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});

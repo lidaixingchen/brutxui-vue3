@@ -2,6 +2,9 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+    ARCHIVE_TITLE, UNRELEASED_TITLE, changelogSections, levelTwoSections, markdownLines, trimBlankLines,
+} from './changelog-markdown.mjs';
 import { BREAKING_SECTION_LABEL, SECTION_ORDER } from './changelog-sections.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -33,6 +36,50 @@ for (const label of Object.values(TYPE_LABELS)) {
 const EXCLUDED_TYPES = ['release', 'RELEASING'];
 
 const COMMIT_PATTERN = /^(\w+)(?:\(([^)]+)\))?\s*(!)?\s*:\s*(.+)$/;
+const BREAKING_CHANGE_PATTERN = /^BREAKING[ -]CHANGE:[ \t]*(.*)$/;
+const MIGRATION_MARKER = 'Migration:';
+const COMMIT_DETAIL_INDENT = '  ';
+const MAX_LIVE_VERSIONS = 3;
+const STABLE_VERSION = /^\d+\.\d+\.\d+$/;
+const TRAILER_LINE = /^[\w-]+[ \t]*:/;
+const TRAILER_CONTINUATION = /^[ \t]+\S/;
+
+function migrationText(lines, migrationIndex, commitMessage) {
+    if (migrationIndex === -1) return '';
+
+    const migration = lines.slice(migrationIndex + 1);
+    const lastSeparator = migration.findLastIndex(({ line, code }) => !code && !line.trim());
+    const footer = migration.slice(lastSeparator + 1);
+    // Git 可在混合段落中识别尾注。先确认末段全部是尾注或续行，再由 Git 核验。
+    if (footer.length && TRAILER_LINE.test(footer[0].line) &&
+        footer.every(({ line, fenced }) => !fenced && (TRAILER_LINE.test(line) || TRAILER_CONTINUATION.test(line))) &&
+        git(['interpret-trailers', '--parse', '--no-divider'], commitMessage)) {
+        return trimBlankLines(migration.slice(0, lastSeparator).map(({ line }) => line).join('\n'));
+    }
+
+    return trimBlankLines(migration.map(({ line }) => line).join('\n'));
+}
+
+function parseBreakingDetails(subject, body) {
+    const lines = [...markdownLines(body)];
+    const breakingIndex = lines.findIndex(({ line, code }) => !code && BREAKING_CHANGE_PATTERN.test(line));
+    const migrationIndex = lines.findIndex(({ line, code }) => !code && line === MIGRATION_MARKER);
+    const summary = [];
+    if (breakingIndex !== -1) {
+        const [first, ...rest] = lines.slice(breakingIndex);
+        summary.push(first.line.match(BREAKING_CHANGE_PATTERN)[1]);
+        for (const { line, code } of rest) {
+            if (code || !line.trim() || line === MIGRATION_MARKER) break;
+            summary.push(line);
+        }
+    }
+
+    const migration = migrationText(lines, migrationIndex, `${subject}\n\n${body}\n`);
+    return {
+        hasBreakingMarker: breakingIndex !== -1,
+        details: [summary.join('\n').trim(), migration].filter(Boolean).join('\n\n'),
+    };
+}
 
 function getArgValue(flag) {
     const index = process.argv.indexOf(flag);
@@ -40,8 +87,8 @@ function getArgValue(flag) {
     return process.argv[index + 1];
 }
 
-function git(args) {
-    const result = spawnSync('git', args, { cwd: repoRoot, encoding: 'utf-8' });
+function git(args, input) {
+    const result = spawnSync('git', args, { cwd: repoRoot, encoding: 'utf-8', input });
     if (result.error || result.status !== 0) return null;
     return result.stdout.trim();
 }
@@ -77,12 +124,12 @@ function getCommitsBetween(fromRef, toRef) {
 }
 
 function parseCommit(line) {
-    const parts = line.split('\x1f').map((s) => s ? s.trim() : '');
-    const hash = parts[0] || '';
-    const subject = parts[1] || '';
-    const body = parts[2] || '';
-    const author = parts[3] || '';
-    const email = parts[4] || '';
+    const [rawHash = '', rawSubject = '', rawBody = '', rawAuthor = '', rawEmail = ''] = line.split('\x1f');
+    const hash = rawHash.trim();
+    const subject = rawSubject.trim();
+    const body = rawBody.trimEnd();
+    const author = rawAuthor.trim();
+    const email = rawEmail.trim();
 
     const match = subject ? subject.match(COMMIT_PATTERN) : null;
 
@@ -101,7 +148,8 @@ function parseCommit(line) {
     }
 
     const [, type, scope, breakingMark, description] = match;
-    const isBreaking = breakingMark === '!' || (body && /BREAKING[ -]CHANGE:/.test(body));
+    const { hasBreakingMarker, details } = parseBreakingDetails(subject, body);
+    const isBreaking = breakingMark === '!' || hasBreakingMarker;
 
     return {
         hash,
@@ -112,6 +160,7 @@ function parseCommit(line) {
         author,
         email,
         isBreaking,
+        breakingDetails: isBreaking ? details : '',
         isChore: type === 'chore',
     };
 }
@@ -141,6 +190,12 @@ function categorize(commits) {
 // 转义裸尖括号为 HTML 实体，避免 markdown-it 的 html:true 把 `Promise<boolean>` 之类
 // 当作未闭合 HTML 标签（会破坏 VitePress/Vue 模板构建）。反引号代码内的尖括号保持原样。
 function escapeBareAngles(text) {
+    return [...markdownLines(text)]
+        .map(({ line, code }) => code ? line : escapeInlineAngles(line))
+        .join('\n');
+}
+
+function escapeInlineAngles(text) {
     return text
         .split('`')
         .map((part, index) => (index % 2 === 0 ? part.replace(/</g, '&lt;').replace(/>/g, '&gt;') : part))
@@ -155,8 +210,12 @@ function renderMarkdown(version, date, categories, compareBase) {
 
     function renderCommit(commit) {
         const scope = commit.scope ? `**${commit.scope}:** ` : '';
-        const header = `* ${scope}${escapeBareAngles(commit.subject)} ([${commit.hash.slice(0, 7)}](${REPO_URL}/commit/${commit.hash}))`;
-        return [header];
+        const header = `* ${scope}${escapeInlineAngles(commit.subject)} ([${commit.hash.slice(0, 7)}](${REPO_URL}/commit/${commit.hash}))`;
+        if (!commit.breakingDetails) return [header];
+
+        const details = escapeBareAngles(commit.breakingDetails).split('\n')
+            .map(line => line.trim() ? COMMIT_DETAIL_INDENT + line : '');
+        return [header, '', ...details, ''];
     }
 
     for (const label of SECTION_ORDER) {
@@ -187,134 +246,87 @@ function renderMarkdown(version, date, categories, compareBase) {
 }
 
 function stripUnreleasedSection(content) {
-    // 移除已有的 ## [Unreleased] 段（含其后到下一个 ## 之间的空行）
-    // 匹配：## [Unreleased](...) 或 ## [Unreleased] 任意形式
-    const unreleasedPattern = /\n## \[Unreleased\][^\n]*\n(?:\n|(?!##).)*?(?=\n## |\n*$)/;
-    return content.replace(unreleasedPattern, '');
+    const section = changelogSections(content).find(({ unreleased }) => unreleased);
+    return section ? content.slice(0, section.start) + content.slice(section.end) : content;
 }
 
-function archiveOldestVersion(fullContent, newVersion) {
+function insertArchiveLink(content, section, link, descriptionEnd = '') {
+    if (!section) return content;
+
+    const body = content.slice(section.bodyStart, section.end);
+    const lines = [...markdownLines(body)];
+    if (lines.some(({ line, code }) => !code && line === link)) return content;
+
+    const description = descriptionEnd && lines.find(({ line, code }) => !code && line.endsWith(descriptionEnd));
+    const offset = description?.end ?? 0;
+    const remaining = body.slice(offset).replace(/^(?:[ \t]*\r?\n)+/, '');
+    return content.slice(0, section.bodyStart + offset) + `\n${link}\n${remaining}` + content.slice(section.end);
+}
+
+function archiveOldestVersion(fullContent) {
+    const sections = changelogSections(fullContent);
+    const versions = sections.filter(({ version, date }) => STABLE_VERSION.test(version) && date);
+    if (versions.length <= MAX_LIVE_VERSIONS) return fullContent;
+
+    const oldest = versions[MAX_LIVE_VERSIONS];
+    const { version, date } = oldest;
     const docsChangelogDir = path.join(repoRoot, 'apps/docs/changelog');
-    const docsIndexImg = path.join(docsChangelogDir, 'index.md');
+    const docsIndexPath = path.join(docsChangelogDir, 'index.md');
+    const archivePath = path.join(docsChangelogDir, `v${version}.md`);
 
-    // 1. 使用正则匹配所有的版本标题 (包括刚刚 prepended 的新版本)
-    // 匹配版本标题：`## [x.y.z](compare-url) - date`。
-    const versionHeaderRegex = /## \[(\d+\.\d+\.\d+)\]\([^\)]+\)\s+-\s+(\d{4}-\d{2}-\d{2})/g;
-    const matches = [...fullContent.matchAll(versionHeaderRegex)];
+    mkdirSync(docsChangelogDir, { recursive: true });
+    const archiveText = escapeBareAngles(trimBlankLines(fullContent.slice(oldest.start, oldest.end)));
+    writeFileSync(archivePath, `# v${version}\n\n> [← 返回主 CHANGELOG](../guide/changelog.md)\n\n${archiveText}\n`, 'utf-8');
+    console.log(`[Archive] 自动归档旧版本至: apps/docs/changelog/v${version}.md`);
 
-    // 2. 如果版本号数量没有超过 3 个，则不需要裁剪归档，直接返回原内容
-    if (matches.length <= 3) {
-        return fullContent;
+    const cleanedBody = fullContent.slice(0, oldest.start) + fullContent.slice(oldest.end);
+    const rootLink = `* **[${version}](apps/docs/changelog/v${version}.md)** - ${date}`;
+    const archiveSection = changelogSections(cleanedBody).find(({ title }) => title === ARCHIVE_TITLE);
+    const descriptionEnd = '点击版本号查看完整变更记录：';
+    const archiveDescription = `> 以下版本已归档至 [apps/docs/changelog/](apps/docs/changelog/)，${descriptionEnd}`;
+    const updatedContent = archiveSection
+        ? insertArchiveLink(cleanedBody, archiveSection, rootLink, descriptionEnd)
+        : `${cleanedBody.trimEnd()}\n\n## ${ARCHIVE_TITLE}\n\n${archiveDescription}\n\n${rootLink}\n`;
+
+    const docsListTitle = '归档列表';
+    const indexContent = existsSync(docsIndexPath)
+        ? readFileSync(docsIndexPath, 'utf-8')
+        : `# ${ARCHIVE_TITLE}\n\n> 本页面汇总了所有已归档的历史版本日志。\n\n## ${docsListTitle}\n\n`;
+    const docsList = levelTwoSections(indexContent).find(({ title }) => title === docsListTitle);
+    const docsLink = `* **[v${version}](./v${version}.md)** - ${date}`;
+    const updatedIndex = insertArchiveLink(indexContent, docsList, docsLink);
+    if (updatedIndex !== indexContent) {
+        writeFileSync(docsIndexPath, updatedIndex, 'utf-8');
+        console.log('[Archive] 自动更新文档站归档索引: apps/docs/changelog/index.md');
     }
 
-    // 3. 超过 3 个，第 4 个版本即为需要被归档的最老活跃版本 (索引为 3)
-    const oldestActive = matches[3];
-    const oldestVersion = oldestActive[1];
-    const oldestDate = oldestActive[2];
-    const oldestStartIndex = oldestActive.index;
-
-    // 确定第 4 个版本的结束边界，施加安全下限保护，防止冲突和乱序导致 slice 顺序错乱引发死循环爆栈
-    let oldestEndIndex = fullContent.indexOf('\n## 归档版本');
-    if (oldestEndIndex === -1 || oldestEndIndex <= oldestStartIndex) {
-        oldestEndIndex = fullContent.length;
-    }
-    if (matches[4] && matches[4].index < oldestEndIndex && matches[4].index > oldestStartIndex) {
-        oldestEndIndex = matches[4].index;
-    }
-
-    // 4. 提取该段归档内容并清洗格式
-    //    转义裸尖括号，防止 commit subject 里的 `Promise<boolean>` 之类被 markdown-it
-    //    当作未闭合 HTML 标签导致 VitePress/Vue 模板构建失败。
-    const rawArchiveText = fullContent.slice(oldestStartIndex, oldestEndIndex).trim();
-    const archiveFileContent = `# v${oldestVersion}\n\n> [← 返回主 CHANGELOG](../guide/changelog.md)\n\n${escapeBareAngles(rawArchiveText)}\n`;
-
-    // 5. 自动写入或更新 `apps/docs/changelog/v${oldestVersion}.md`
-    if (!existsSync(docsChangelogDir)) {
-        mkdirSync(docsChangelogDir, { recursive: true });
-    }
-    const archiveFilePath = path.join(docsChangelogDir, `v${oldestVersion}.md`);
-    writeFileSync(archiveFilePath, archiveFileContent, 'utf-8');
-    console.log(`[Archive] 自动归档旧版本至: apps/docs/changelog/v${oldestVersion}.md`);
-
-    // 6. 从主 CHANGELOG 内容中裁剪掉该版本段
-    const cleanedBody = fullContent.slice(0, oldestStartIndex) + fullContent.slice(oldestEndIndex);
-
-    // 7. 同步在主 CHANGELOG 的“## 归档版本”列表顶部插入新归档链接
-    const changelogArchiveLink = `* **[${oldestVersion}](apps/docs/changelog/v${oldestVersion}.md)** - ${oldestDate}`;
-    let updatedContent = cleanedBody;
-
-    const archiveHeader = '## 归档版本';
-    const archiveDescription = '> 以下版本已归档至 [apps/docs/changelog/](apps/docs/changelog/)，点击版本号查看完整变更记录：';
-
-    if (!cleanedBody.includes('## 归档版本')) {
-        // 退路机制：章节缺失时自动拼装补全在 CHANGELOG 末尾
-        updatedContent = cleanedBody.trim() + `\n\n${archiveHeader}\n\n${archiveDescription}\n\n${changelogArchiveLink}\n`;
-    } else if (!cleanedBody.includes(changelogArchiveLink)) {
-        // 高容错性正则：支持多变空行与微调
-        const archiveTitleRegex = /## 归档版本[\s\S]*?点击版本号查看完整变更记录：\s*/;
-        if (cleanedBody.match(archiveTitleRegex)) {
-            updatedContent = cleanedBody.replace(
-                archiveTitleRegex,
-                `## 归档版本\n\n${archiveDescription}\n\n${changelogArchiveLink}\n`
-            );
-        }
-    }
-
-    // 8. 同步更新文档站 `changelog/index.md` 列表顶部插入新归档链接，使用 .md 后缀保持 GitHub 可跳转
-    if (!existsSync(docsIndexImg)) {
-        // 兜底机制：文档索引页不存在时自动初始化
-        const defaultIndexContent = `# 归档版本\n\n> 本页面汇总了所有已归档的历史版本日志。\n\n## 归档列表\n\n`;
-        writeFileSync(docsIndexImg, defaultIndexContent, 'utf-8');
-        console.log(`[Archive] 自动初始化文档站归档索引: apps/docs/changelog/index.md`);
-    }
-
-    let indexContent = readFileSync(docsIndexImg, 'utf-8');
-    const docsArchiveLink = `* **[v${oldestVersion}](./v${oldestVersion}.md)** - ${oldestDate}`;
-    if (!indexContent.includes(docsArchiveLink)) {
-        // 使用支持 CRLF 的高容错正则，确保在 Windows 换行符环境下匹配成功并插入
-        indexContent = indexContent.replace(
-            /(## 归档列表\r?\n\r?\n)/,
-            `$1${docsArchiveLink}\n`
-        );
-        writeFileSync(docsIndexImg, indexContent, 'utf-8');
-        console.log(`[Archive] 自动更新文档站归档索引: apps/docs/changelog/index.md`);
-    }
-
-    // 9. 递归：如果裁剪后版本数量依然大于 3，则继续裁剪直到剩下 3 个最新版
-    return archiveOldestVersion(updatedContent, newVersion);
+    return archiveOldestVersion(updatedContent);
 }
 
-// 同步文档站「版本历史」页面（apps/docs/guide/changelog.md）的最新版本段。
-// 与根 CHANGELOG.md 的保留策略一致：提取 Unreleased 之后、归档段之前的全部版本全文
-// （archiveOldestVersion 保证 ≤3 个版本），区间替换「## 最新版本」段，锚点缺失时跳过
-// （保留手工模板），避免漂移。
 function syncDocsChangelogGuide(changelogContent) {
     const guidePath = path.join(repoRoot, 'apps/docs/guide/changelog.md');
-
-    const versionHeaderRe = /\n## \[\d+\.\d+\.\d+\]/;
-    const startMatch = changelogContent.search(versionHeaderRe);
-    if (startMatch === -1) {
+    const sections = changelogSections(changelogContent);
+    const firstVersion = sections.find(({ version }) => STABLE_VERSION.test(version));
+    if (!firstVersion) {
         console.warn('[Docs] 根 CHANGELOG 无版本段落，跳过 guide 同步');
         return;
     }
-    const archiveStart = changelogContent.indexOf('\n## 归档版本');
-    const endIndex = archiveStart !== -1 ? archiveStart : changelogContent.length;
-    // 与归档路径一致：版本段可能混入裸尖括号，复用 escapeBareAngles 转义；
-    // 函数保留反引号代码内原文，对已转义的 &lt; 幂等
-    const latestVersions = escapeBareAngles(changelogContent.slice(startMatch + 1, endIndex).trim());
+    const archive = sections.find(({ title }) => title === ARCHIVE_TITLE);
+    const latestVersions = escapeBareAngles(trimBlankLines(changelogContent.slice(firstVersion.start, archive?.start)));
 
     if (!existsSync(guidePath)) {
         console.warn('[Docs] apps/docs/guide/changelog.md 不存在，跳过同步');
         return;
     }
     const guide = readFileSync(guidePath, 'utf-8');
-    // 区间替换：`## 最新版本` 段 → 下一个 `## 历史归档版本`（支持 CRLF）
-    const sectionRe = /## 最新版本\r?\n\r?\n[\s\S]*?(?=\r?\n## 历史归档版本)/;
-    if (!sectionRe.test(guide)) {
+    const guideSections = levelTwoSections(guide);
+    const latest = guideSections.find(({ title }) => title === '最新版本');
+    const history = guideSections.find(({ title, start }) => title === '历史归档版本' && start > latest?.start);
+    if (!latest || !history) {
         console.warn('[Docs] guide/changelog.md 缺少「## 最新版本 / ## 历史归档版本」锚点，跳过同步（需先按模板迁移）');
         return;
     }
-    writeFileSync(guidePath, guide.replace(sectionRe, `## 最新版本\n\n${latestVersions}`), 'utf-8');
+    writeFileSync(guidePath, `${guide.slice(0, latest.bodyStart)}\n${latestVersions}\n\n${guide.slice(history.start)}`, 'utf-8');
     console.log('[Docs] 已同步 apps/docs/guide/changelog.md 最新版本段');
 }
 
@@ -325,24 +337,23 @@ function prependToChangelog(newEntry, version) {
         '根 `CHANGELOG.md` 仅保留**最近 3 个版本**的完整变更记录，历史版本详见[归档版本](#归档版本)。\n\n';
 
     const unreleasedEntry =
-        `## [Unreleased](${REPO_URL}/compare/v${version}...HEAD)\n\n`;
+        `## [${UNRELEASED_TITLE}](${REPO_URL}/compare/v${version}...HEAD)\n\n`;
 
     try {
         let finalChangelogContent = '';
         if (existsSync(changelogPath)) {
-            let existing = readFileSync(changelogPath, 'utf-8');
-            existing = stripUnreleasedSection(existing);
-            const firstEntryIndex = existing.indexOf('\n## [');
-            const header = firstEntryIndex !== -1 ? existing.slice(0, firstEntryIndex + 1) : defaultHeader;
-            const contentWithoutHeader = firstEntryIndex !== -1 ? existing.slice(firstEntryIndex + 1) : existing;
+            const existing = stripUnreleasedSection(readFileSync(changelogPath, 'utf-8'));
+            const [firstSection] = changelogSections(existing);
+            const header = firstSection ? existing.slice(0, firstSection.start) : defaultHeader;
+            const contentWithoutHeader = firstSection ? existing.slice(firstSection.start) : existing;
             
             // 拼出带有新 Entry 的完整内容
             const fullContent = header + unreleasedEntry + newEntry + '\n' + contentWithoutHeader;
             // 触发自动归档裁剪
-            finalChangelogContent = archiveOldestVersion(fullContent, version);
+            finalChangelogContent = archiveOldestVersion(fullContent);
         } else {
             const fullContent = defaultHeader + unreleasedEntry + newEntry;
-            finalChangelogContent = archiveOldestVersion(fullContent, version);
+            finalChangelogContent = archiveOldestVersion(fullContent);
         }
         
         writeFileSync(changelogPath, finalChangelogContent, 'utf-8');

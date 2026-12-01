@@ -70,20 +70,19 @@ Breaking Change 标记方式：
 
 ## 根 CHANGELOG.md 生成
 
-根仓库的 [CHANGELOG.md](../../CHANGELOG.md) 由 [scripts/release/generate-changelog.mjs](../../scripts/release/generate-changelog.mjs) 维护，与 changeset 各包独立 CHANGELOG 互补：脚本汇总两个 tag 之间的 conventional commits，按类型分组生成单行条目。
+根仓库的 [CHANGELOG.md](../../CHANGELOG.md) 由 [scripts/release/generate-changelog.mjs](../../scripts/release/generate-changelog.mjs) 维护，与 Changesets 各包独立 CHANGELOG 互补。脚本汇总发布范围内的 Conventional Commits，按类型分组生成条目，并附上显式标记的破坏性变更简述和迁移正文。
 
 ### 脚本工作原理
 
 1. **解析范围**：默认从 `packages/ui/package.json` 读取版本号，组装 `v<version>` tag。若该 tag 已存在 → 起点取上一个 tag、终点取该 tag；否则起点取最新 tag、终点取 `HEAD`（发布前未打 tag 场景）
 2. **收集 commits**：`git log <from>..<to>` 按 `%H%x1f%s%x1f%b%x1f%an%x1f%ae` 分隔提取
 3. **解析与过滤**：按 [Conventional Commits](https://www.conventionalcommits.org/zh-hans/v1.0.0/) 正则拆解 type/scope/subject；`release`/`RELEASING` 类型一律剔除；`chore` 类型仅在标记为 breaking 时保留
-4. **分类与渲染**：按 [scripts/release/changelog-sections.mjs](../../scripts/release/changelog-sections.mjs) 的 `SECTION_ORDER` 固定顺序渲染（破坏性变更 → 新功能 → 重构 → 修复 → 文档 → 测试 → 其余兜底），不依赖提交在 git log 中的出现顺序，保证跨版本稳定一致。条目格式 `* **scope:** subject ([sha7](../../../../commit-url))`，body 默认不展开
+4. **分类与渲染**：按 [scripts/release/changelog-sections.mjs](../../scripts/release/changelog-sections.mjs) 的 `SECTION_ORDER` 固定顺序渲染（破坏性变更 → 新功能 → 重构 → 修复 → 文档 → 测试 → 其余兜底）。条目包含作用域、标题及提交链接，破坏性变更的迁移正文随条目缩进，并保留 Markdown 结构。
 5. **写入**：`stripUnreleasedSection` 移除旧的 `## [Unreleased]` 段，再在文件头之后插入 `## [Unreleased](../../../../.../compare/v<version>...HEAD)` 与新版本段
 
 ### 注意事项
 
 - 该脚本仅维护根 `CHANGELOG.md`；各包 CHANGELOG 仍由 changeset 在 `pnpm version-packages` 时生成
-- dependabot 等 bot 的 PR body 默认会被忽略（脚本只取 subject + body，不展开多行表格）
 - `pnpm changelog:dry` 可干跑预览（不写文件）；`--from` / `--version` / `--date` / `--scope` 可显式指定参数
 
 ## GitHub 发行版描述（Release Notes）同步
@@ -162,13 +161,15 @@ VitePress 通过 `createChangelogSidebar()` 构建归档导航。[归档侧边�
 ### Commit 标记
 
 - 标题行使用 `!` 标记 breaking：`feat(ui)!: 重命名 Button 的 variant 属性`
-- 或在 commit body 中显式写 `BREAKING CHANGE: <描述>`
+- 或在提交正文以 `BREAKING CHANGE: <描述>` 起始的段落标记，生成器将该段附在条目下。
+- 需要发布多段迁移正文时，在普通提交正文之后另起一行写 `Migration:`，随后留一空行并填写 Markdown 迁移指南。迁移指南写在提交正文末尾，`Refs:`、`Co-authored-by:` 等 Git 尾注另起一段并紧跟其后。
+- 根更新日志、文档站版本历史、归档和 GitHub 发行说明均保留该迁移正文。普通提交正文和 Git 尾注仅保留在提交记录中。
 
 ### 迁移指南模板
 
 每个 breaking change 必须在 CHANGELOG 与 release notes 中按以下结构记录：
 
-```markdown
+~~~~markdown
 #### ⚠️ Breaking Change: <组件名> — <变更概述>
 
 **影响范围**
@@ -180,22 +181,22 @@ VitePress 通过 `createChangelogSidebar()` 构建归档导航。[归档侧边�
 **迁移步骤**
 
 Before（旧 API）：
-\`\`\`vue
+```vue
 <template>
   <Button variant="primary" />
 </template>
-\`\`\`
+```
 
 After（新 API）：
-\`\`\`vue
+```vue
 <template>
   <Button variant="default" />
 </template>
-\`\`\`
+```
 
 **自动迁移可行性**
 - <评估是否需要 codemod：例如"全局替换 `variant="primary"` 为 `variant="default"` 即可"，或"涉及类型推断，需手动检查">
-```
+~~~~
 
 ### 落地要求
 

@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { changelogSections, trimBlankLines } from './changelog-markdown.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const UI_PKG_PATH = path.join('packages', 'ui', 'package.json');
@@ -45,36 +46,13 @@ function getVersionFromPackageJson(rootDir = repoRoot) {
  */
 export function parseReleaseSection(content, rawVersion) {
     const version = rawVersion.replace(/^v/, '').trim();
-    // 转义所有正则表达式特殊字符（包括 SemVer 可能包含的 `+`、`-` 等）
-    const escapedVersion = version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const section = changelogSections(content).find(item => item.version === version && item.compareUrl);
+    if (!section) return null;
 
-    // 匹配版本标题行：锚定行首，完整消费整行内容及行尾换行符
-    const headerRegex = new RegExp(
-        `^[ \\t]*##[ \\t]*\\[${escapedVersion}\\]\\(([^)]+)\\)[^\\r\\n]*(?:\\r?\\n|$)`,
-        'm'
-    );
-    const headerMatch = content.match(headerRegex);
-    if (!headerMatch || headerMatch.index === undefined) {
-        return null;
-    }
-
-    const compareUrl = headerMatch[1].trim();
-    const startIndex = headerMatch.index + headerMatch[0].length;
-
-    // 截取到下一个 ## [ 或 ## 归档版本 或文件结尾
-    const afterHeader = content.slice(startIndex);
-    const nextSectionRegex = /\r?\n[ \t]*##\s+(?:\[|归档版本)/;
-    const nextMatch = afterHeader.match(nextSectionRegex);
-
-    const bodyRaw = nextMatch && nextMatch.index !== undefined
-        ? afterHeader.slice(0, nextMatch.index)
-        : afterHeader;
-
-    const body = bodyRaw.trim();
     return {
         version,
-        compareUrl,
-        body,
+        compareUrl: section.compareUrl.trim(),
+        body: trimBlankLines(content.slice(section.bodyStart, section.end)),
     };
 }
 

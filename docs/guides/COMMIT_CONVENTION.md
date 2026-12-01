@@ -90,7 +90,7 @@
 1. **标题行 `!`**（推荐）：`feat(ui)!: 移除 xxx prop`
 2. **正文首行**：`BREAKING CHANGE: <影响与迁移说明>`
 
-`generate-changelog.mjs` 识别 `!` 与 `/BREAKING[ -]CHANGE:/`，归入根 CHANGELOG 的 `⚠️ Breaking Changes` 段置顶；两种标注等价。
+`generate-changelog.mjs` 识别标题里的 `!` 或独立行起始的 `BREAKING CHANGE:`（兼容 `BREAKING-CHANGE:`），将变更归入根 CHANGELOG 置顶的 `⚠️ Breaking Changes` 段。简述写在 `BREAKING CHANGE:` 所在段落，需要发布的多段迁移说明写在普通正文之后，以单独一行 `Migration:` 开始。位置及格式见[迁移文档规范](RELEASE_ARCHITECTURE.md#breaking-change-迁移文档规范)。
 
 ## 兜底验证
 
