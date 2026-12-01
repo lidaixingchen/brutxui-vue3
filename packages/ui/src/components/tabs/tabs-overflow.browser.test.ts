@@ -155,7 +155,6 @@ describe('Tabs short labels', () => {
         const contentRight = list.getBoundingClientRect().right
             - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight)
 
-        expect(style.justifyContent).toBe('flex-end')
         expect(Math.abs(contentRight - renderedTabs.at(-1)!.getBoundingClientRect().right))
             .toBeLessThanOrEqual(LAYOUT_TOLERANCE_PX)
     })

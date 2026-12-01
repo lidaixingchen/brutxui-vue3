@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { computed, nextTick, reactive, ref } from 'vue'
 import Tabs from './Tabs.vue'
 import TabsList from './TabsList.vue'
@@ -441,6 +441,74 @@ describe('Tabs (tabs prop array mode)', () => {
         tabs.push(beta)
         await nextTick()
         expect(root().props('modelValue')).toBe('beta')
+    })
+
+    it('keeps the visible fallback when the removed default tab returns', async () => {
+        const tabs = reactive([...mockTabs])
+        const wrapper = mount(Tabs, { props: { tabs, defaultValue: 'features' } })
+        const selected = () => wrapper.get('[role="tab"][aria-selected="true"]').text()
+        const panel = () => wrapper.get('[role="tabpanel"]:not([hidden])').text()
+
+        expect(selected()).toBe('Features')
+        expect(panel()).toBe('Features')
+
+        const removed = tabs.splice(1, 1)
+        await flushPromises()
+        expect(selected()).toBe('Overview')
+        expect(panel()).toBe('Overview')
+
+        tabs.splice(1, 0, ...removed)
+        await flushPromises()
+        expect(selected()).toBe('Overview')
+        expect(panel()).toBe('Overview')
+        expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+    })
+
+    it('falls back to an existing default and resolves selection again after the list is cleared', async () => {
+        const wrapper = mount(Tabs, {
+            props: { tabs: mockTabs, defaultValue: 'features' },
+            global: { stubs: tabsGlobalStubs },
+        })
+        const root = () => wrapper.findComponent({ name: 'TabsRoot' })
+
+        root().vm.$emit('update:modelValue', 'pricing')
+        await nextTick()
+        await wrapper.setProps({ tabs: mockTabs.filter(tab => tab.value !== 'pricing') })
+        expect(root().props('modelValue')).toBe('features')
+
+        await wrapper.setProps({ tabs: [] })
+        expect(root().exists()).toBe(false)
+        await wrapper.setProps({ tabs: mockTabs.filter(tab => tab.value !== 'features') })
+        expect(root().props('modelValue')).toBe('overview')
+        await wrapper.setProps({ tabs: mockTabs })
+        expect(root().props('modelValue')).toBe('overview')
+        expect(wrapper.emitted('update:modelValue')).toEqual([['pricing']])
+    })
+
+    it('retains an empty-string selection when the data order changes', async () => {
+        const emptyValueTab = { label: 'Empty value', value: '' }
+        const wrapper = mount(Tabs, {
+            props: { tabs: [...mockTabs, emptyValueTab], defaultValue: 'features' },
+        })
+        const emptyTrigger = wrapper.get('[role="tab"]:last-child')
+
+        await emptyTrigger.trigger('mousedown', { button: 0 })
+        expect(emptyTrigger.attributes('aria-selected')).toBe('true')
+        await wrapper.setProps({ tabs: [mockTabs[1], emptyValueTab, mockTabs[0]] })
+        expect(emptyTrigger.attributes('aria-selected')).toBe('true')
+        expect(wrapper.emitted('update:modelValue')).toEqual([['']])
+    })
+
+    it('keeps the initial fallback for an absent default when that default is later added', async () => {
+        const wrapper = mount(Tabs, {
+            props: { tabs: mockTabs.slice(0, 2), defaultValue: 'pricing' },
+            global: { stubs: tabsGlobalStubs },
+        })
+        const root = wrapper.findComponent({ name: 'TabsRoot' })
+
+        expect(root.props('modelValue')).toBe('overview')
+        await wrapper.setProps({ tabs: mockTabs })
+        expect(root.props('modelValue')).toBe('overview')
     })
 })
 

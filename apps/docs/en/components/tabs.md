@@ -160,7 +160,8 @@ In data-driven mode, the `header` and `footer` slots add content above and below
 
 - Providing `modelValue` or using `v-model` makes the parent control the active value.
 - Omitting `modelValue` lets the component maintain its active value internally.
-- The initial selection uses `defaultValue`, then the first item value. If the selected item is removed, the same fallback order applies.
+- In uncontrolled mode, the initial selection uses `defaultValue` if it matches an item, then falls back to the first item. When the selected item is removed and items remain, the same rule applies and the fallback selection persists. Refilling an empty list applies the initial selection rule again.
+- Fallbacks caused by list changes update internal state only. User selection emits `update:modelValue`.
 
 ## Variants
 

@@ -35,32 +35,30 @@ const { t } = useLocale()
 const orientation = computed(() => props.orientation)
 provide(TABS_ORIENTATION_KEY, orientation)
 
-const internalValue = ref<string>(props.defaultValue ?? props.tabs?.[0]?.value ?? '')
+const internalValue = ref(props.defaultValue)
+const tabValues = computed(() => props.tabs?.map(tab => tab.value))
 
-const activeValue = computed<string | undefined>(() => {
-    if (props.modelValue !== undefined) return props.modelValue
-    if (props.tabs && props.tabs.length > 0) {
-        // 非受控模式下校验 internalValue 是否仍存在于最新 tabs 中，
-        // 若父组件已删除/替换当前选中项，则回退到 defaultValue 或首项，避免激活不存在的 tab
-        const current = internalValue.value
-        const exists = current !== '' && props.tabs.some(tab => tab.value === current)
-        return exists ? current : (props.defaultValue ?? props.tabs[0].value)
-    }
-    return internalValue.value || props.defaultValue || undefined
-})
-
-// 只跟踪 tab value，选项身份变化时同步非受控值，文案更新不会影响当前选择。
 watch(
-    () => props.tabs?.map(tab => tab.value),
-    (values) => {
-        if (props.modelValue !== undefined) return
-        const current = internalValue.value
-        const exists = current !== '' && !!values?.includes(current)
-        if (!exists) {
-            internalValue.value = props.defaultValue ?? props.tabs?.[0]?.value ?? ''
+    [tabValues, () => props.modelValue, internalValue],
+    ([values, modelValue, current], [previousValues]) => {
+        if (modelValue !== undefined) return
+        if (values === undefined) {
+            if (previousValues !== undefined) internalValue.value = props.defaultValue
+            return
         }
+        if (current !== undefined && values.includes(current)) return
+
+        const defaultValue = props.defaultValue
+        internalValue.value = defaultValue !== undefined && values.includes(defaultValue)
+            ? defaultValue
+            : values[0]
     },
+    { immediate: true },
 )
+
+const activeValue = computed(() => props.modelValue !== undefined
+    ? props.modelValue
+    : internalValue.value ?? props.defaultValue)
 
 function handleUpdateModelValue(value: string) {
     if (props.modelValue === undefined) {
