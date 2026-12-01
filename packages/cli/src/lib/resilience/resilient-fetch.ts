@@ -13,6 +13,37 @@ export interface ResilientFetchOptions {
     readonly singleAttemptTimeoutMs?: number;
 }
 
+const HTTP_REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+const MAX_HTTP_REDIRECTS = 20;
+
+export async function fetchWithOriginScopedHeaders(
+    url: string,
+    { headers, ...request }: { headers?: Record<string, string>; method?: 'HEAD'; signal?: AbortSignal },
+): Promise<Response> {
+    if (!headers || Object.keys(headers).length === 0) return fetch(url, request);
+
+    let currentUrl = url;
+    let requestHeaders: Record<string, string> | undefined = headers;
+    for (let redirects = 0; ; redirects++) {
+        request.signal?.throwIfAborted();
+        const response = await fetch(currentUrl, { ...request, headers: requestHeaders, redirect: 'manual' });
+        const location = HTTP_REDIRECT_STATUSES.has(response.status) && response.headers.get('location');
+        if (!location) return response;
+
+        await response.body?.cancel();
+        if (redirects === MAX_HTTP_REDIRECTS) throw new Error('Too many registry redirects.');
+
+        const current = new URL(currentUrl);
+        const next = new URL(location, current);
+        if (next.protocol !== 'http:' && next.protocol !== 'https:') {
+            throw new Error('Registry redirects must use HTTP or HTTPS.');
+        }
+        // 重定向一旦离开原始来源，后续请求始终使用匿名访问。
+        if (next.origin !== current.origin) requestHeaders = undefined;
+        currentUrl = next.href;
+    }
+}
+
 function createAbortReason(): Error {
     const error = new Error('Request aborted.');
     error.name = 'AbortError';
@@ -80,7 +111,7 @@ export async function resilientFetch(
         let terminalStatus: number | undefined;
 
         try {
-            const res: Response = await fetch(url, {
+            const res: Response = await fetchWithOriginScopedHeaders(url, {
                 headers,
                 signal: attemptController.signal,
             });

@@ -2,6 +2,10 @@ import { DiskFileSystemAdapter } from '../lib/fs/index.js';
 const defaultDiskFs = new DiskFileSystemAdapter();
 import path from 'path';
 import { resolveRegistrySources, readConfigSafe, isOfflineRequested, CliError, logger } from '../lib/index.js';
+import { probeRegistrySource } from '../lib/registry-source.js';
+import type { RegistrySourceStatus } from '../lib/types.js';
+
+export type { RegistrySourceStatus } from '../lib/types.js';
 
 /**
  * registry 源管理子命令：
@@ -9,46 +13,6 @@ import { resolveRegistrySources, readConfigSafe, isOfflineRequested, CliError, l
  *   - `brutx registry add`    —— 向 components.json 的 registries 列表添加源
  *   - `brutx registry remove` —— 移除指定源
  */
-
-export interface RegistrySourceStatus {
-    url: string;
-    reachable: boolean;
-    /** 离线模式下未执行网络探测时为 true（reachable 固定为 false，但不代表不可达） */
-    skipped?: boolean;
-    latencyMs?: number;
-    error?: string;
-}
-
-async function probeSource(source: string): Promise<RegistrySourceStatus> {
-    if (!source.startsWith('http://') && !source.startsWith('https://')) {
-        const exists = await defaultDiskFs.pathExists(source);
-        return {
-            url: source,
-            reachable: exists,
-            error: exists ? undefined : 'Local registry path does not exist',
-        };
-    }
-    const probeUrl = `${source}/registry-manifest.json`;
-    const start = Date.now();
-    try {
-        const res = await fetch(probeUrl, { method: 'HEAD', signal: AbortSignal.timeout(10000) });
-        const latencyMs = Date.now() - start;
-        return {
-            url: source,
-            reachable: res.ok,
-            latencyMs,
-            error: res.ok ? undefined : `HTTP ${res.status} ${res.statusText}`,
-        };
-    } catch (error) {
-        const latencyMs = Date.now() - start;
-        return {
-            url: source,
-            reachable: false,
-            latencyMs,
-            error: error instanceof Error ? error.message : String(error),
-        };
-    }
-}
 
 async function readConfigRaw(cwd: string): Promise<Record<string, unknown>> {
     const configPath = path.join(cwd, 'components.json');
@@ -77,7 +41,7 @@ export async function registryList(options: { cwd?: string; json?: boolean; offl
     const offline = isOfflineRequested(options.offline);
     const results: RegistrySourceStatus[] = offline
         ? sources.map(url => ({ url, reachable: false, skipped: true, error: 'Offline mode, reachability check skipped.' }))
-        : await Promise.all(sources.map(probeSource));
+        : await Promise.all(sources.map(source => probeRegistrySource(source, config, defaultDiskFs)));
 
     if (options.json) {
         console.log(JSON.stringify(results, null, 2));

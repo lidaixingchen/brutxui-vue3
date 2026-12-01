@@ -57,7 +57,7 @@ npx brutx-vue@latest create my-nuxt-app --template nuxt --package-manager bun
 | Flag | Description | Default |
 | :--- | :--- | :--- |
 | `-t, --template <template>` | Project template (`default`, `nuxt`) | `default` |
-| `--package-manager <pm>` | Package manager (`pnpm`, `npm`, `yarn`, `bun`) | `pnpm` |
+| `--package-manager <pm>` | Package manager for installing project dependencies and initializing BrutxUI (`pnpm`, `npm`, `yarn`, `bun`) | `pnpm` |
 | `-c, --cwd <path>` | Target working directory | Current directory |
 | `-y, --yes` | Skip confirmation prompts and use defaults | `false` |
 
@@ -80,6 +80,8 @@ The init command executes the following setup steps automatically:
 5. Injects Neo-Brutalist design tokens and utility markers into your stylesheet
 6. Creates the `components.json` configuration file and components directory
 7. Detects Monorepo workspaces (pnpm / lerna / turbo) with support for root-level shared dependencies
+
+`init` looks for the package manager starting from each dependency installation directory and walking up. In each directory it checks `packageManager` in `package.json` first, then lockfiles and `pnpm-workspace.yaml`. It recognizes `bun.lock` and `bun.lockb` for Bun and `package-lock.json` and `npm-shrinkwrap.json` for npm. It falls back to npm when it finds no package manager.
 
 #### Options
 
@@ -449,6 +451,8 @@ Manage registry sources in `components.json` (`registries` array) with automated
 ```bash
 npx brutx-vue@latest registry list
 ```
+
+`registry list` and `doctor` use `BRUTX_REGISTRY_TOKEN` or `BRUTX_REGISTRY_HEADERS` when probing HTTP(S) sources explicitly configured in `components.json`. A valid JSON headers object takes precedence over the Bearer token. Same-origin redirects keep credentials. Once a redirect crosses origins, the rest of the chain is anonymous. Probes for default sources are also anonymous. Use `--offline` to skip network probes.
 
 #### Add a registry source
 

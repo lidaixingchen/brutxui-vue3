@@ -1,19 +1,18 @@
 import path from 'path';
-import type { InstalledComponentManifest, RegistrySourceStatus } from '../../types.js';
+import type { InstalledComponentManifest } from '../../types.js';
 import type { CheckResult, DiagnosticContext, DiagnosticRule, PlanFixResult, RepairAction } from '../types.js';
 import { FixId } from '../types.js';
 import type { FileSystemAdapter } from '../../fs/file-system-adapter.js';
 import { auditLogExists, countAuditEntries, getRecentFailures } from '../../audit.js';
 import { hashInstalledContents } from '../../manifest.js';
 import { getCacheStats } from '../../storage/cache-storage.js';
-import { resolveRegistrySources } from '../../registry-source.js';
+import { isHttpUrl, probeRegistrySource, resolveRegistrySources } from '../../registry-source.js';
 import { collectFormerComponentFilePaths, collectInstalledFilePaths, collectPendingComponentFilePaths, resolveInstalledFile } from '../../component-files.js';
 import { isRegistryVersionAlias, parseComponentSpecifier } from '../../registry-client.js';
 import { findFilesReferencedByInstalledComponents } from '../../services/remove-service.js';
 import { getInstalledFileOwnerState, InstalledFileRecovery } from '../installed-file-recovery.js';
 
 const AUDIT_FAILURE_REPORT_LIMIT = 5;
-const REGISTRY_PROBE_TIMEOUT_MS = 10000;
 const BYTES_PER_KB = 1024;
 const BYTES_PER_MB = 1024 * 1024;
 
@@ -393,32 +392,6 @@ export const integrityRegistryDepsRule: DiagnosticRule = {
     },
 };
 
-async function probeHttpSource(source: string): Promise<RegistrySourceStatus> {
-    const probeUrl = `${source}/registry-manifest.json`;
-    const start = Date.now();
-    try {
-        const res = await fetch(probeUrl, {
-            method: 'HEAD',
-            signal: AbortSignal.timeout(REGISTRY_PROBE_TIMEOUT_MS),
-        });
-        const latencyMs = Date.now() - start;
-        return {
-            url: source,
-            reachable: res.ok,
-            latencyMs,
-            error: res.ok ? undefined : `HTTP ${res.status} ${res.statusText}`,
-        };
-    } catch (error) {
-        const latencyMs = Date.now() - start;
-        return {
-            url: source,
-            reachable: false,
-            latencyMs,
-            error: error instanceof Error ? error.message : String(error),
-        };
-    }
-}
-
 export const integrityRegistryReachabilityRule: DiagnosticRule = {
     id: 'integrity.registry-reachability',
     category: 'integrity',
@@ -426,7 +399,8 @@ export const integrityRegistryReachabilityRule: DiagnosticRule = {
     requiresConfig: true,
     network: true,
     async check(ctx: DiagnosticContext): Promise<CheckResult[]> {
-        const sources = resolveRegistrySources(ctx.config!);
+        const config = ctx.config!;
+        const sources = resolveRegistrySources(config);
         const results: CheckResult[] = [];
 
         if (ctx.offline) {
@@ -443,21 +417,20 @@ export const integrityRegistryReachabilityRule: DiagnosticRule = {
         }
 
         for (const source of sources) {
-            if (!source.startsWith('http://') && !source.startsWith('https://')) {
-                const exists = await ctx.fs.pathExists(source);
+            const status = await probeRegistrySource(source, config, ctx.fs);
+            if (!isHttpUrl(source)) {
                 results.push({
                     ruleId: 'integrity.registry-reachability',
                     category: 'integrity',
                     name: `registry source ${source}`,
-                    status: exists ? 'pass' : 'error',
-                    message: exists
+                    status: status.reachable ? 'pass' : 'error',
+                    message: status.reachable
                         ? 'Local registry directory exists.'
                         : `Local registry path does not exist: ${source}`,
                 });
                 continue;
             }
 
-            const status = await probeHttpSource(source);
             results.push({
                 ruleId: 'integrity.registry-reachability',
                 category: 'integrity',

@@ -56,7 +56,7 @@ npx brutx-vue@latest create my-nuxt-app --template nuxt --package-manager bun
 | 标志 | 描述 | 默认值 |
 | :--- | :--- | :--- |
 | `-t, --template <template>` | 项目模板（`default`、`nuxt`） | `default` |
-| `--package-manager <pm>` | 包管理器（`pnpm`、`npm`、`yarn`、`bun`） | `pnpm` |
+| `--package-manager <pm>` | 用于安装项目依赖和初始化 BrutxUI 的包管理器（`pnpm`、`npm`、`yarn`、`bun`） | `pnpm` |
 | `-c, --cwd <path>` | 设置目标工作目录 | 当前目录 |
 | `-y, --yes` | 跳过交互提示，使用默认配置 | `false` |
 
@@ -79,6 +79,8 @@ init 命令将自动完成以下初始化步骤：
 5. 在全局样式中注入 Neo-Brutalist 设计令牌与工具类标记块
 6. 生成 `components.json` 配置文件并创建组件目录结构
 7. 自动识别 Monorepo 工作区（pnpm / lerna / turbo），支持根目录依赖沉降
+
+`init` 从依赖安装目录向上查找包管理器。每级目录优先读取 `package.json` 的 `packageManager`，再检查锁文件和 `pnpm-workspace.yaml`。Bun 支持 `bun.lock` 和 `bun.lockb`，npm 支持 `package-lock.json` 和 `npm-shrinkwrap.json`。无可用线索时使用 npm。
 
 #### 选项
 
@@ -448,6 +450,8 @@ npx brutx-vue@latest cache clear --max-age 7
 ```bash
 npx brutx-vue@latest registry list
 ```
+
+`registry list` 和 `doctor` 使用 `BRUTX_REGISTRY_TOKEN` 或 `BRUTX_REGISTRY_HEADERS` 探测 `components.json` 中显式配置的 HTTP(S) 源。有效的 JSON 请求头对象优先于 Bearer token。同源重定向保留凭据。一旦跨源，重定向链的其余请求都采用匿名探测。默认源也采用匿名探测。使用 `--offline` 可跳过网络探测。
 
 #### 添加新的镜像源或私有源
 

@@ -3,8 +3,10 @@ import { isOfflineMode } from './storage/cache-storage.js';
 import { CliError } from './error.js';
 import { logger } from './logger.js';
 import { hedgedRace } from './resilience/hedged-race.js';
+import { fetchWithOriginScopedHeaders } from './resilience/resilient-fetch.js';
 import { RegistrySourceTracker } from './resilience/source-tracker.js';
-import type { BrutalistConfig, InstalledComponentManifest, RegistryItemSnapshot } from './types.js';
+import type { FileSystemAdapter } from './fs/index.js';
+import type { BrutalistConfig, InstalledComponentManifest, RegistryItemSnapshot, RegistrySourceStatus } from './types.js';
 
 /**
  * 多 registry 源与离线韧性
@@ -28,6 +30,7 @@ import type { BrutalistConfig, InstalledComponentManifest, RegistryItemSnapshot 
 const TOKEN_ENV = 'BRUTX_REGISTRY_TOKEN';
 const HEADERS_ENV = 'BRUTX_REGISTRY_HEADERS';
 const OFFLINE_ENV = 'BRUTX_OFFLINE';
+const REGISTRY_PROBE_TIMEOUT_MS = 10000;
 
 export const defaultRegistrySourceTracker = new RegistrySourceTracker();
 
@@ -140,8 +143,47 @@ export function buildAuthHeaders(registryUrl: string): Record<string, string> {
     return {};
 }
 
-function isHttpUrl(str: string): boolean {
+export function isHttpUrl(str: string): boolean {
     return str.startsWith('http://') || str.startsWith('https://');
+}
+
+export function getRegistryManifestRequest(source: string, authenticate = true) {
+    return {
+        url: `${source}/registry-manifest.json`,
+        headers: authenticate ? buildAuthHeaders(source) : {},
+    };
+}
+
+export async function probeRegistrySource(
+    source: string,
+    config: BrutalistConfig | null,
+    fs: FileSystemAdapter,
+): Promise<RegistrySourceStatus> {
+    if (!isHttpUrl(source)) {
+        const reachable = await fs.pathExists(source);
+        return { url: source, reachable, error: reachable ? undefined : 'Local registry path does not exist' };
+    }
+
+    const start = Date.now();
+    try {
+        const { url, headers } = getRegistryManifestRequest(source, config?.registries?.includes(source) ?? false);
+        const response = await fetchWithOriginScopedHeaders(url, {
+            method: 'HEAD', headers, signal: AbortSignal.timeout(REGISTRY_PROBE_TIMEOUT_MS),
+        });
+        return {
+            url: source,
+            reachable: response.ok,
+            latencyMs: Date.now() - start,
+            error: response.ok ? undefined : `HTTP ${response.status} ${response.statusText}`,
+        };
+    } catch (error) {
+        return {
+            url: source,
+            reachable: false,
+            latencyMs: Date.now() - start,
+            error: error instanceof Error ? error.message : String(error),
+        };
+    }
 }
 
 export interface FetchWithSourcesOptions {

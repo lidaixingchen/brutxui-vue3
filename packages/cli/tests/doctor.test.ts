@@ -1121,6 +1121,33 @@ describe('manifest-driven integrity checks', () => {
 // checkRegistryReachability
 // ---------------------------------------------------------------------------
 describe('checkRegistryReachability', () => {
+    it.each([
+        ['fixture-token', 200, 'pass'],
+        ['incorrect-token', 401, 'warn'],
+    ] as const)('checks a registry with %s credentials that returns HTTP %i', async (token, status, result) => {
+        const cwd = await createTempProject();
+        try {
+            await setupHealthyProject(cwd);
+            const source = 'https://private.example.com/registry';
+            await fs.writeJson(path.join(cwd, 'components.json'), makeConfig({ registries: [source] }));
+            vi.stubEnv('BRUTX_REGISTRY_HEADERS', undefined);
+            vi.stubEnv('BRUTX_REGISTRY_TOKEN', token);
+            const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+                const authorized = new Headers(init?.headers).get('Authorization') === 'Bearer fixture-token';
+                return new Response(null, { status: authorized ? 200 : 401 });
+            });
+
+            const results = await runDoctor(cwd, { silent: true });
+
+            expect(results.find(check => check.name === `registry source ${source}`)?.status).toBe(result);
+            expect((await fetchSpy.mock.results[0].value).status).toBe(status);
+            expect(fetchSpy).toHaveBeenCalledOnce();
+        } finally {
+            vi.unstubAllEnvs();
+            await fs.remove(cwd);
+        }
+    });
+
     it('reports pass for default registry when fetch returns 200', async () => {
         const cwd = await createTempProject();
         try {

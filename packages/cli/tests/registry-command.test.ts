@@ -16,6 +16,7 @@ describe('registry command (源管理)', () => {
 
     afterEach(async () => {
         vi.restoreAllMocks();
+        vi.unstubAllEnvs();
         await fs.remove(tmpDir);
     });
 
@@ -89,6 +90,7 @@ describe('registry command (源管理)', () => {
 
     describe('registryList', () => {
         it('lists default sources without a config', async () => {
+            vi.stubEnv('BRUTX_REGISTRY_TOKEN', 'fixture-token');
             // stub fetch 避免真实网络探测
             const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
                 ok: true,
@@ -99,7 +101,66 @@ describe('registry command (源管理)', () => {
             expect(console.log).toHaveBeenCalledWith(
                 expect.stringContaining('releases/latest/download'),
             );
+            expect(fetchSpy).toHaveBeenCalledWith(expect.any(String), { method: 'HEAD', signal: expect.any(AbortSignal) });
             fetchSpy.mockRestore();
+        });
+
+        it('keeps credentials until the redirect chain leaves the configured origin', async () => {
+            const url = 'https://private.example.com/registry';
+            const manifest = 'https://private.example.com/v1/manifest.json';
+            const target = 'https://assets.example.com/manifest.json';
+            const returning = 'https://private.example.com/public/manifest.json';
+            await writeConfig({ registries: [url] });
+            vi.stubEnv('BRUTX_REGISTRY_TOKEN', 'fixture-token');
+            const headers = { 'X-Registry-Token': 'fixture-custom-token' };
+            vi.stubEnv('BRUTX_REGISTRY_HEADERS', JSON.stringify(headers));
+            const fetchSpy = vi.spyOn(globalThis, 'fetch')
+                .mockResolvedValueOnce(new Response(null, { status: 302, headers: { Location: '/v1/manifest.json' } }))
+                .mockResolvedValueOnce(Response.redirect(target))
+                .mockResolvedValueOnce(Response.redirect(returning))
+                .mockResolvedValueOnce(new Response(null, { status: 200 }));
+
+            await registryList({ cwd: tmpDir, json: true });
+
+            const signal = fetchSpy.mock.calls[0][1]?.signal;
+            const head = { method: 'HEAD', redirect: 'manual', signal, headers };
+            expect(signal).toBeInstanceOf(AbortSignal);
+            expect(fetchSpy).toHaveBeenNthCalledWith(1, `${url}/registry-manifest.json`, head);
+            expect(fetchSpy).toHaveBeenNthCalledWith(2, manifest, head);
+            expect(fetchSpy).toHaveBeenNthCalledWith(3, target, { ...head, headers: undefined });
+            expect(fetchSpy).toHaveBeenNthCalledWith(4, returning, { ...head, headers: undefined });
+            expect(console.log).toHaveBeenCalledWith(expect.stringContaining('"reachable": true'));
+        });
+
+        it('stops authenticated redirect loops', async () => {
+            const url = 'https://private.example.com/registry';
+            await writeConfig({ registries: [url] });
+            vi.stubEnv('BRUTX_REGISTRY_TOKEN', 'fixture-token');
+            const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(
+                async () => Response.redirect(`${url}/registry-manifest.json`),
+            );
+
+            await registryList({ cwd: tmpDir, json: true });
+
+            expect(console.log).toHaveBeenCalledWith(expect.stringContaining('Too many registry redirects'));
+            expect(fetchSpy).toHaveBeenCalledTimes(21);
+        });
+
+        it('stops following redirects when the original probe signal aborts', async () => {
+            const url = 'https://private.example.com/registry';
+            await writeConfig({ registries: [url] });
+            vi.stubEnv('BRUTX_REGISTRY_TOKEN', 'fixture-token');
+            const controller = new AbortController();
+            vi.spyOn(AbortSignal, 'timeout').mockReturnValue(controller.signal);
+            const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+                controller.abort(new Error('Probe deadline exceeded'));
+                return Response.redirect(`${url}/manifest.json`);
+            });
+
+            await registryList({ cwd: tmpDir, json: true });
+
+            expect(console.log).toHaveBeenCalledWith(expect.stringContaining('Probe deadline exceeded'));
+            expect(fetchSpy).toHaveBeenCalledOnce();
         });
 
         it('does not probe network in offline mode (reports skipped)', async () => {

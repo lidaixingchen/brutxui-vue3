@@ -21,7 +21,7 @@ import {
 import { resilientFetch } from './resilience/resilient-fetch.js';
 import { RegistrySourceTracker } from './resilience/source-tracker.js';
 import { hedgedRace, HedgedRaceWinnerAbort } from './resilience/hedged-race.js';
-import { buildAuthHeaders } from './registry-source.js';
+import { buildAuthHeaders, getRegistryManifestRequest, isHttpUrl } from './registry-source.js';
 import { verifyManifestIntegrityAndSignature, loadTrustedPublicKeys } from './signature.js';
 import type {
     RegistryClientOptions,
@@ -161,10 +161,6 @@ interface ManifestSummaryInternal extends RegistryManifestSummary {
     itemCount?: number;
     itemIntegrities?: Record<string, string>;
     trusted?: boolean;
-}
-
-function isHttpUrl(str: string): boolean {
-    return str.startsWith('http://') || str.startsWith('https://');
 }
 
 function selectRegistrySource(baseSource: string, version?: string): RegistrySourceSelection {
@@ -627,12 +623,9 @@ export class RegistryClient {
     }
 
     private async doFetchManifestSummary(source: string, signal?: AbortSignal): Promise<ManifestSummaryInternal | null> {
-        const manifestUrl = `${source}/registry-manifest.json`;
         try {
-            const res = await this.fetcher(manifestUrl, {
-                headers: buildAuthHeaders(source),
-                signal,
-            });
+            const { url, headers } = getRegistryManifestRequest(source);
+            const res = await this.fetcher(url, { headers, signal });
             if (!res.ok) {
                 if (this.requireSignature) {
                     throw new CliError(
@@ -1009,12 +1002,9 @@ export class RegistryClient {
                 return Object.keys(summary.itemIntegrities).sort();
             }
 
-            const manifestUrl = `${targetSource}/registry-manifest.json`;
             try {
-                const res = await this.fetcher(manifestUrl, {
-                    headers: buildAuthHeaders(targetSource),
-                    signal: options?.signal,
-                });
+                const { url, headers } = getRegistryManifestRequest(targetSource);
+                const res = await this.fetcher(url, { headers, signal: options?.signal });
                 if (res.ok) {
                     const manifest = await res.json() as { items?: Record<string, unknown> };
                     if (manifest.items && typeof manifest.items === 'object') {
