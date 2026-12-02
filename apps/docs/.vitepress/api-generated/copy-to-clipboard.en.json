@@ -43,7 +43,7 @@
             "literals": [],
             "references": []
           },
-          "description": "How long success or failure feedback remains visible, in milliseconds.",
+          "description": "How long success or failure feedback remains visible, in milliseconds, with a minimum of 100 ms.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/copy-to-clipboard/CopyToClipboard.vue",
@@ -226,7 +226,7 @@
             "literals": [],
             "references": []
           },
-          "description": "Customizes the copy button content; its scope exposes the copied success state and failed state of the most recent copy.",
+          "description": "Customizes the copy button content. copied and failed reflect the mutually exclusive outcomes of the most recently started copy.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/copy-to-clipboard/CopyToClipboard.vue"

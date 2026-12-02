@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, computed, onBeforeUnmount } from 'vue'
+import { computed } from 'vue'
+import { useClipboard } from 'brutx-ui-vue'
 import { Check, Copy } from '@lucide/vue'
 import { cn } from '../lib/utils'
 
@@ -14,29 +15,11 @@ const props = withDefaults(defineProps<Props>(), {
     class: '',
 })
 
-const copied = ref(false)
-let copyTimer: ReturnType<typeof setTimeout> | null = null
+const { copy, copied } = useClipboard()
 
-async function handleCopy() {
-    try {
-        if (!navigator.clipboard) {
-            throw new Error('Clipboard API unavailable')
-        }
-        await navigator.clipboard.writeText(props.text)
-        copied.value = true
-        if (copyTimer) clearTimeout(copyTimer)
-        copyTimer = setTimeout(() => {
-            copied.value = false
-            copyTimer = null
-        }, 2000)
-    } catch {
-        copied.value = false
-    }
+function handleCopy() {
+    return copy(props.text)
 }
-
-onBeforeUnmount(() => {
-    if (copyTimer) clearTimeout(copyTimer)
-})
 
 const buttonClass = computed(() =>
     cn(

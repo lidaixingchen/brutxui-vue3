@@ -164,8 +164,9 @@ function escapeHtml(str: string): string {
                 :text="code"
                 :class="copyButtonClasses"
             >
-                <template #default="{ copied }">
-                    <span>{{ copied ? t('codeBlock.copied') : t('codeBlock.copy') }}</span>
+                <template #default="{ copied, failed }">
+                    <span v-if="failed">{{ t('copyToClipboard.copyFailed') }}</span>
+                    <span v-else>{{ copied ? t('codeBlock.copied') : t('codeBlock.copy') }}</span>
                 </template>
             </CopyToClipboard>
         </div>

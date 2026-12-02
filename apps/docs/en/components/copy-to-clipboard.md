@@ -32,7 +32,7 @@ import { CopyToClipboard } from 'brutx-ui-vue'
 
 ### Custom Display Slot
 
-The component provides a default slot that exposes the `copied` state (whether a copy was just successful), allowing you to customize various display formats of the button.
+The default slot exposes `copied` and `failed` so you can customize the button content for either outcome.
 
 ```vue
 <script setup>
@@ -41,8 +41,8 @@ import { CopyToClipboard } from 'brutx-ui-vue'
 
 <template>
     <CopyToClipboard text="Custom Text">
-        <template #default="{ copied }">
-            <span>{{ copied ? 'Copied!' : 'Click to copy' }}</span>
+        <template #default="{ copied, failed }">
+            <span>{{ failed ? 'Copy failed' : copied ? 'Copied!' : 'Click to copy' }}</span>
         </template>
     </CopyToClipboard>
 </template>
@@ -92,12 +92,16 @@ import { CopyToClipboard } from 'brutx-ui-vue'
 </template>
 ```
 
+## Composable
+
+For a custom copy control, import `useClipboard()` from `brutx-ui-vue` or `brutx-ui-vue/useClipboard`. Its readonly `state` is `idle`, `copied`, or `failed`, and the `copied` boolean reflects the success state. Each `copy(text)` call returns a Promise reporting whether that write succeeded.
+
 ## API Reference
 
 <ComponentApi name="copy-to-clipboard" />
 
 ::: tip Copy failure feedback
-On a failed copy the default label switches to "Copy failed" (customizable by overriding the locale `copyToClipboard.copyFailed`) and enters a red destructive state; a visually-hidden `role="status"` live region announces success/failure to screen readers. The failure feedback lasts as long as the success feedback, both controlled by `duration`; if a copy succeeds again while the failure feedback is showing, the failed state is cleared immediately and the button switches back to the success feedback.
+On a failed copy the default label switches to "Copy failed" (customizable by overriding the locale `copyToClipboard.copyFailed`) and enters a red destructive state; a visually-hidden `role="status"` live region announces success/failure to screen readers. Starting a copy clears the previous feedback. The button displays the outcome of the most recently started copy and returns to its default content after `duration` for either outcome.
 :::
 
 ```vue
@@ -107,8 +111,8 @@ import { CopyToClipboard } from 'brutx-ui-vue'
 
 <template>
     <CopyToClipboard text="Custom Text">
-        <template #default="{ copied }">
-            <span>{{ copied ? 'Copied!' : 'Click to copy' }}</span>
+        <template #default="{ copied, failed }">
+            <span>{{ failed ? 'Copy failed' : copied ? 'Copied!' : 'Click to copy' }}</span>
         </template>
     </CopyToClipboard>
 </template>

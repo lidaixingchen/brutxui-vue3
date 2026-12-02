@@ -31,7 +31,7 @@ import { CopyToClipboard } from 'brutx-ui-vue'
 
 ### 自定义展示插槽
 
-组件提供了默认插槽，它暴露了 `copied` 状态（是否刚复制成功），支持您自定义按钮的各种显示形式。
+默认插槽提供 `copied` 和 `failed`，可用于自定义成功和失败时的按钮内容。
 
 ```vue
 <script setup>
@@ -40,8 +40,8 @@ import { CopyToClipboard } from 'brutx-ui-vue'
 
 <template>
     <CopyToClipboard text="Custom Text">
-        <template #default="{ copied }">
-            <span>{{ copied ? '成功啦！' : '点此复制' }}</span>
+        <template #default="{ copied, failed }">
+            <span>{{ failed ? '复制失败' : copied ? '成功啦！' : '点此复制' }}</span>
         </template>
     </CopyToClipboard>
 </template>
@@ -91,6 +91,10 @@ import { CopyToClipboard } from 'brutx-ui-vue'
 </template>
 ```
 
+## 组合式函数
+
+在自定义复制入口中，可从 `brutx-ui-vue` 或 `brutx-ui-vue/useClipboard` 导入 `useClipboard()`。返回的只读 `state` 在 `idle`、`copied` 和 `failed` 之间切换，`copied` 布尔值随成功状态同步更新。每次 `copy(text)` 返回的 Promise 都独立报告该次写入是否成功。
+
 ## API 参考
 
 <span id="插槽"></span>
@@ -98,7 +102,7 @@ import { CopyToClipboard } from 'brutx-ui-vue'
 <ComponentApi name="copy-to-clipboard" />
 
 ::: tip 复制失败反馈
-组件默认文案会在复制失败时切换为「复制失败」（可通过覆盖 locale `copyToClipboard.copyFailed` 自定义），并进入红色破坏态；屏幕阅读器经隐藏的 `role="status"` live region 播报成功/失败状态。失败反馈时长与成功反馈一致，由 `duration` 控制；若失败反馈期间再次复制成功，界面会立即清除失败状态并切回成功反馈。
+组件默认文案会在复制失败时切换为「复制失败」（可通过覆盖 locale `copyToClipboard.copyFailed` 自定义），并进入红色破坏态；屏幕阅读器经隐藏的 `role="status"` live region 播报成功/失败状态。每次发起复制时清空上一条反馈，界面只展示最近发起的尝试结果。成功和失败反馈的时长均由 `duration` 控制，到期后恢复默认内容。
 :::
 
 ```vue
@@ -108,8 +112,8 @@ import { CopyToClipboard } from 'brutx-ui-vue'
 
 <template>
     <CopyToClipboard text="Custom Text">
-        <template #default="{ copied }">
-            <span>{{ copied ? '成功啦！' : '点此复制' }}</span>
+        <template #default="{ copied, failed }">
+            <span>{{ failed ? '复制失败' : copied ? '成功啦！' : '点此复制' }}</span>
         </template>
     </CopyToClipboard>
 </template>

@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { compile } from 'tailwindcss'
 import theme from 'tailwindcss/theme.css?raw'
@@ -28,7 +28,8 @@ beforeAll(async () => {
 
 afterEach(() => {
     unmount?.()
-    host.remove()
+    unmount = undefined
+    host?.remove()
 })
 
 afterAll(() => stylesheet.remove())
@@ -73,4 +74,34 @@ describe.each(viewports)('安装方式页签：$name', viewport => {
         expect(cli.getAttribute('aria-selected')).toBe('true')
         expect(document.activeElement).toBe(cli)
     })
+})
+
+it('安装命令的复制按钮保留最近一次尝试的可访问名称', async () => {
+    const writeText = vi.fn<(text: string) => Promise<void>>()
+    let rejectOlder!: (error: Error) => void
+    writeText.mockImplementationOnce(() => new Promise<void>((_resolve, reject) => {
+        rejectOlder = reject
+    })).mockResolvedValueOnce(undefined)
+    const clipboard = vi.spyOn(navigator.clipboard, 'writeText').mockImplementation(writeText)
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    try {
+        host = document.createElement('main')
+        document.body.append(host)
+        const wrapper = mount(InstallationTabs, { attachTo: host, props: { componentName: 'countdown' } })
+        unmount = wrapper.unmount
+        const command = host.querySelector('pre code')?.textContent
+        const button = page.getByRole('button', { name: 'Copy to clipboard' })
+        await button.click()
+        await button.click()
+        const copied = page.getByRole('button', { name: 'Copied' })
+        await expect.element(copied).toBeInTheDocument()
+        rejectOlder(new Error('Permission denied'))
+        await expect.poll(() => consoleError.mock.calls.length).toBe(1)
+        await expect.element(copied).toBeInTheDocument()
+        expect(writeText.mock.calls).toEqual([[command], [command]])
+    } finally {
+        clipboard.mockRestore()
+        consoleError.mockRestore()
+    }
 })

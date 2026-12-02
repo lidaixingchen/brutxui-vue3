@@ -43,7 +43,7 @@
             "literals": [],
             "references": []
           },
-          "description": "成功或失败状态反馈在界面上保持的时长，单位为毫秒。",
+          "description": "成功或失败反馈的显示时长，单位为毫秒，最短为 100 毫秒。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/copy-to-clipboard/CopyToClipboard.vue",
@@ -226,7 +226,7 @@
             "literals": [],
             "references": []
           },
-          "description": "自定义复制按钮内容；作用域提供 copied 成功状态和 failed 最近一次复制失败状态。",
+          "description": "自定义复制按钮内容。copied 和 failed 分别表示最近一次发起的复制成功或失败，二者互斥。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/copy-to-clipboard/CopyToClipboard.vue"
