@@ -143,6 +143,63 @@ describe('env-detector', () => {
     });
 
     describe('readTsConfig', () => {
+        it.each([
+            { specifier: '@workspace/config', manifest: { tsconfig: 'config/base.json' } },
+            { specifier: '@workspace/config/config/base', manifest: {} },
+            { specifier: '@workspace/config/config/base.json', manifest: {} },
+            { specifier: '@workspace/config/config', manifest: {} },
+            { specifier: '@workspace/config/presets/base', manifest: { exports: { './presets/*': './config/*.json' } } },
+            {
+                specifier: '@workspace/config',
+                manifest: { exports: { require: './config/base.json', default: './tsconfig.json' } },
+            },
+        ])('uses the declaring directory for $specifier from an ancestor package', async ({ specifier, manifest }) => {
+            const app = `${cwd}/apps/web`;
+            const packageDir = `${cwd}/node_modules/@workspace/config`;
+            await fs.writeJson(`${app}/tsconfig.json`, { extends: specifier });
+            await fs.writeJson(`${packageDir}/package.json`, manifest);
+            await fs.writeJson(`${packageDir}/tsconfig.json`, { compilerOptions: { target: 'ES2020' } });
+            const inherited = { compilerOptions: { paths: { '@web/*': ['../../../../apps/web/client/src/*'] } } };
+            await fs.writeJson(`${packageDir}/config/base.json`, inherited);
+            await fs.writeJson(`${packageDir}/config/tsconfig.json`, inherited);
+
+            const config = await readTsConfig(app, fs);
+            expect(config?.pathOrigins.paths).toBe(path.resolve(packageDir, 'config'));
+            expect(getTsConfigPathCandidates('@web/components', app, config)).toEqual([path.resolve(app, 'client/src/components')]);
+        });
+
+        it('continues searching ancestors when the nearest package does not provide a config', async () => {
+            const app = `${cwd}/apps/web`;
+            await fs.writeJson(`${app}/tsconfig.json`, { extends: 'shared-config' });
+            await fs.writeJson(`${app}/node_modules/shared-config/package.json`, { main: './index.js' });
+            await fs.writeJson(`${app}/node_modules/shared-config/index.js`, { compilerOptions: { target: 'ES2020' } });
+            await fs.writeJson(`${cwd}/node_modules/shared-config/tsconfig.json`, { compilerOptions: { target: 'ESNext' } });
+
+            expect((await readTsConfig(app, fs))?.compilerOptions?.target).toBe('ESNext');
+        });
+
+        it('chooses a relative config file when a directory has the extensionless name', async () => {
+            await fs.writeJson(`${cwd}/tsconfig.json`, { extends: './configs/tsconfig.base' });
+            await fs.writeJson(`${cwd}/configs/tsconfig.base.json`, { compilerOptions: { target: 'ESNext' } });
+            await fs.writeJson(`${cwd}/configs/tsconfig.base/tsconfig.json`, { compilerOptions: { target: 'ES2020' } });
+
+            expect((await readTsConfig(cwd, fs))?.compilerOptions?.target).toBe('ESNext');
+        });
+
+        it('keeps inherited path origins at the resolved directory of a linked config package', async () => {
+            const sourceConfig = `${cwd}/packages/config/base.json`;
+            await fs.writeJson(sourceConfig, { compilerOptions: { paths: { '@web/*': ['../../apps/web/client/src/*'] } } });
+            await fs.writeJson(`${cwd}/packages/config/package.json`, { tsconfig: './base.json' });
+            await fs.ensureDir(`${cwd}/node_modules`);
+            await fs.symlink(`${cwd}/packages/config`, `${cwd}/node_modules/shared-config`);
+            const app = `${cwd}/apps/web`;
+            await fs.writeJson(`${app}/tsconfig.json`, { extends: 'shared-config' });
+
+            const config = await readTsConfig(app, fs);
+            expect(config?.pathOrigins.paths).toBe(path.dirname(path.resolve(sourceConfig)));
+            expect(getTsConfigPathCandidates('@web/components', app, config)).toEqual([path.resolve(app, 'client/src/components')]);
+        });
+
         it('reads and merges extends chain', async () => {
             await fs.ensureDir(cwd);
             await fs.writeJson(`${cwd}/tsconfig.base.json`, {

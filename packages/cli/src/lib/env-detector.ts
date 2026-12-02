@@ -1,13 +1,12 @@
 import path from 'node:path';
-import { createRequire } from 'node:module';
 import { parse as parseJsonc } from 'jsonc-parser';
 import { VUE_RUNTIME_PACKAGE } from 'brutx-shared-vue';
 import { isInsideDir, toPosixPath } from 'brutx-shared-vue/path';
+import { resolveConfigExtends } from './tsconfig-extends.js';
 import { hasApplicationSources, isAuxiliaryProjectPath, type TsConfigSourceScope } from './tsconfig-source-scope.js';
 import { DiskFileSystemAdapter, type FileSystemAdapter } from './fs/index.js';
 import type { ProjectType, TsConfig, AliasConfig, PackageManager } from './types.js';
 import { CONFIG_FILES, CSS_LOCATIONS, DEFAULT_ALIASES, PNPM_WORKSPACE_MANIFEST } from './constants.js';
-import { logger } from './logger.js';
 
 const defaultDiskFs = new DiskFileSystemAdapter();
 
@@ -174,33 +173,7 @@ function resolveTsConfigScope(configDir: string, scope: unknown): string[] | und
 }
 
 export async function resolveTsConfigExtendsPath(extend: string, baseDir: string, fsAdapter: FileSystemAdapter = defaultDiskFs): Promise<string | null> {
-    const candidates: string[] = [];
-
-    if (path.isAbsolute(extend)) {
-        candidates.push(extend);
-    } else if (extend.startsWith('.')) {
-        candidates.push(path.resolve(baseDir, extend));
-    } else {
-        candidates.push(path.resolve(baseDir, 'node_modules', extend));
-        candidates.push(path.resolve(baseDir, 'node_modules', `${extend}.json`));
-        try {
-            const requireFromBase = createRequire(path.join(baseDir, 'package.json'));
-            candidates.push(requireFromBase.resolve(extend));
-        } catch {
-            logger.warn(`Unable to resolve tsconfig extends package "${extend}" from "${baseDir}", falling back to relative path resolution.`);
-            candidates.push(path.resolve(baseDir, extend));
-        }
-    }
-
-    for (const candidate of candidates) {
-        if (await fsAdapter.pathExists(candidate)) return candidate;
-        if (!path.extname(candidate)) {
-            const withJson = `${candidate}.json`;
-            if (await fsAdapter.pathExists(withJson)) return withJson;
-        }
-    }
-
-    return null;
+    return resolveConfigExtends(extend, path.resolve(baseDir), fsAdapter);
 }
 
 export async function readTsConfigFile(configPath: string, visited: Set<string>, fsAdapter: FileSystemAdapter = defaultDiskFs): Promise<ParsedTsConfig | null> {
