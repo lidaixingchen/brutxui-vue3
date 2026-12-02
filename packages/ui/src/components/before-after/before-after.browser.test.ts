@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { page, userEvent } from 'vitest/browser'
+import { commands, page, userEvent } from 'vitest/browser'
 import { h, ref } from 'vue'
 import '../../../dist/styles.css'
 import { mount } from '@/test/browser-mount'
@@ -64,6 +64,42 @@ it.each([
         expectPosition(comparison, second)
     } finally {
         comparison.unmount()
+    }
+})
+
+it('emits each accepted integer once while dragging across nearby pointer positions', async () => {
+    const originalViewport = { width: window.innerWidth, height: window.innerHeight }
+    await page.viewport(1024, 640)
+
+    const model = ref(40.5)
+    const proposeValue = vi.fn((value: number) => { model.value = value })
+    const comparison = mount({
+        setup: () => () => h(BeforeAfter, { ...images, modelValue: model.value, 'onUpdate:modelValue': proposeValue }),
+    })
+
+    try {
+        const comparisonWidth = 806
+        const root = comparison.element as HTMLElement
+        root.style.width = `${comparisonWidth}px`
+        const slider = page.getByRole('slider')
+        const { width, height } = slider.element().getBoundingClientRect()
+        const movePointer = (offset: number) => userEvent.hover(slider, {
+            position: { x: width / 2 + offset, y: height / 2 },
+        })
+
+        await movePointer(0)
+        await commands.pressPrimaryPointer()
+        try {
+            for (const offset of [1, 2, 3, 4, 5, 6]) await movePointer(offset)
+        } finally {
+            await commands.releasePrimaryPointer()
+        }
+
+        expect(proposeValue.mock.calls).toEqual([[50], [51]])
+        expectPosition(comparison, 51)
+    } finally {
+        comparison.unmount()
+        await page.viewport(originalViewport.width, originalViewport.height)
     }
 })
 

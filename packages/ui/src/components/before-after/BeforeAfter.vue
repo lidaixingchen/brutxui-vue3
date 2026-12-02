@@ -78,8 +78,10 @@ watch(controlledSliderValue, (value, previousValue) => {
 async function handleSliderInput(event: Event) {
     const input = event.currentTarget as HTMLInputElement
     const value = Math.round(input.valueAsNumber)
-    if (controlledSliderValue.value === undefined) localSliderValue.value = value
-    emit('update:modelValue', value)
+    if (value !== sliderValue.value) {
+        if (controlledSliderValue.value === undefined) localSliderValue.value = value
+        emit('update:modelValue', value)
+    }
 
     // 浏览器先写入 range 的 value。父级保留原值时，Vue 不会重新写入同一个绑定值。
     await nextTick()
