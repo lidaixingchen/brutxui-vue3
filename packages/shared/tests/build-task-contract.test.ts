@@ -296,6 +296,39 @@ describe('Turbo Build Task Graph Contract', () => {
         }
     }, TURBO_DRY_RUN_TEST_TIMEOUT_MS)
 
+    it('tracks the repository inputs exercised by shared tests', () => {
+        const graph = runTurboDryRun(['test', '--filter=brutx-shared-vue'])
+        const sharedTest = findTask(graph, 'brutx-shared-vue#test')
+
+        expect(sharedTest.dependencies).toEqual([])
+        for (const relativePath of [
+            'src/generation.ts',
+            'tests/build-task-contract.test.ts',
+            '../../scripts/docs/lib/archive-engine.mjs',
+            '../../scripts/docs/lib/doc-link-engine.mjs',
+            '../../scripts/docs/lib/doc-link-fs.mjs',
+            '../../scripts/shared/fs-native.mjs',
+            '../../scripts/shared/markdown-lexer.mjs',
+            '../../scripts/shared/path.mjs',
+            '../../scripts/shared/workspace.mjs',
+            '../../scripts/release/extract-release-notes.mjs',
+            '../../scripts/release/changelog-markdown.mjs',
+            '../../CHANGELOG.md',
+            '../../apps/docs/changelog/v0.10.2.md',
+            '../../package.json',
+            '../../pnpm-workspace.yaml',
+            '../../turbo.json',
+            '../../apps/docs/package.json',
+            '../cli/src/styles/brutalist.css',
+            '../registry/package.json',
+            '../ui/api-contract.ts',
+        ]) {
+            expectInput(sharedTest, relativePath)
+        }
+
+        expect(Object.keys(sharedTest.inputs ?? {})).not.toContain('../../README.md')
+    }, TURBO_DRY_RUN_TEST_TIMEOUT_MS)
+
     it('generator graph retains uncached writers and includes mixed inputs', () => {
         const args = ['generate', '--filter=brutx-ui-vue', '--filter=brutx-vue']
         const graph = runTurboDryRun(args)

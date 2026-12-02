@@ -284,7 +284,22 @@
             ]
         },
         "brutx-shared-vue#test": {
-            "dependsOn": []
+            "dependsOn": [],
+            "inputs": [
+                "$TURBO_DEFAULT$",
+                "$TURBO_ROOT$/scripts/docs/lib/**",
+                "$TURBO_ROOT$/scripts/shared/**",
+                "$TURBO_ROOT$/scripts/release/{extract-release-notes,changelog-markdown}.mjs",
+                "$TURBO_ROOT$/CHANGELOG.md",
+                "$TURBO_ROOT$/apps/docs/changelog/v*.md",
+                "$TURBO_ROOT$/package.json",
+                "$TURBO_ROOT$/pnpm-workspace.yaml",
+                "$TURBO_ROOT$/turbo.json",
+                "$TURBO_ROOT$/packages/*/{package,turbo}.json",
+                "$TURBO_ROOT$/apps/*/{package,turbo}.json",
+                "$TURBO_ROOT$/packages/ui/{api-contract.ts,vite.config.ts,scripts/generate.ts,src/styles.css,src/preflight.css,src/lib/utils.ts}",
+                "$TURBO_ROOT$/packages/cli/{tsup.config.ts,scripts/generate.ts,src/styles/brutalist.css,src/lib/constants.ts}"
+            ]
         }
     },
     "globalEnv": [

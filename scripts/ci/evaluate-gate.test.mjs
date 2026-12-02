@@ -132,6 +132,11 @@ test('the gate requires success from every selected check', () => {
     }
 })
 
+test('the workflow cancels older runs for the same event and ref', () => {
+    const workflow = readFileSync(CI_WORKFLOW, 'utf8')
+    assert.match(workflow, /^concurrency:\n    group: ci-\$\{\{ github\.event_name \}\}-\$\{\{ github\.ref \}\}\n    cancel-in-progress: true$/mu)
+})
+
 test('the workflow schedules each managed job from the shared selection and reports each result to the gate', () => {
     const jobs = workflowJobs()
     assert.match(jobs.get('changes'), /^ {12}selected: \$\{\{ steps\.scope\.outputs\.selected \}\}$/mu)
