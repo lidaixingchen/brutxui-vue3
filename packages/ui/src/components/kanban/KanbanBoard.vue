@@ -8,7 +8,7 @@ import { useKanban } from '@/composables/useKanban'
 import { iconSizeVariants } from '@/lib/icon-size-variants'
 import { kanbanColumnVariants, kanbanCardVariants, kanbanColumnHeaderVariants } from './kanban-variants'
 import Button from '../button/Button.vue'
-import type { KanbanCard, KanbanColumn } from './types'
+import type { KanbanCard, KanbanCardMoveChange, KanbanColumn } from './types'
 
 export type { KanbanCard, KanbanColumn }
 
@@ -85,12 +85,85 @@ function onCardClick(card: KanbanCard, columnId: string) {
 function getCardPosition(cardId: string) {
     for (const column of columns.value) {
         const index = column.cards.findIndex(card => card.id === cardId)
-        if (index !== -1) return { columnId: column.id, title: column.title, index }
+        if (index !== -1) {
+            return { columnId: column.id, title: column.title, index, cardIds: column.cards.map(card => card.id) }
+        }
     }
     return null
 }
 
-let pendingKeyboardMove: { announce: boolean } | null = null
+type CardPosition = NonNullable<ReturnType<typeof getCardPosition>>
+
+function hasChangedOrder(start: CardPosition, current: CardPosition) {
+    if (start.index === current.index) return false
+    // 卡片的进出也会改变下标。只有与仍在同列的卡片交换先后顺序才算同列换位。
+    const currentCards = new Set(current.cardIds)
+    const startEarlierCards = new Set(start.cardIds.slice(0, start.index))
+    const currentEarlierCards = new Set(current.cardIds.slice(0, current.index))
+    return start.cardIds.some(cardId => currentCards.has(cardId)
+        && startEarlierCards.has(cardId) !== currentEarlierCards.has(cardId))
+}
+
+interface KeyboardMove {
+    cardId: string
+    start: CardPosition
+    request?: KanbanCardMoveChange
+    announce: boolean
+}
+
+let pendingKeyboardMoves: KeyboardMove[] = []
+let keyboardFeedbackScheduled = false
+let latestKeyboardAttemptId: string | null = null
+
+function settleKeyboardMoves(moves: KeyboardMove[], latestAttemptId: string | null) {
+    const board = boardRef.value
+    const latest = moves.at(-1)
+    if (!board || !latest) return
+
+    const positions = new Map<string, CardPosition | null>()
+    // 同一张卡片的较早请求可能与实际位置吻合，随后提交的提案可能被父级拒绝。
+    const committedMoves = new Map<string, { move: KeyboardMove; matchesRequest: boolean; message: string }>()
+    for (const move of moves) {
+        const { cardId, start, request } = move
+        if (!positions.has(cardId)) positions.set(cardId, getCardPosition(cardId))
+        const current = positions.get(cardId)
+        if (!current) continue
+
+        const changedColumn = current.columnId !== start.columnId
+        if (!changedColumn && !hasChangedOrder(start, current)) continue
+        const matchesRequest = current.columnId === request?.toColumn
+            && (request.fromColumn !== request.toColumn || current.index === request.toIndex)
+        if (!matchesRequest && committedMoves.get(cardId)?.matchesRequest) continue
+
+        const message = changedColumn
+            ? t('kanban.cardMovedToColumn', { column: current.title })
+            : t('kanban.cardMoved')
+        committedMoves.set(cardId, { move, matchesRequest, message })
+    }
+
+    for (const move of moves.reverse()) {
+        const committed = committedMoves.get(move.cardId)
+        if (committed?.move !== move || !move.announce) continue
+        const message = committed.message
+        ariaLiveMessage.value = ariaLiveMessage.value === message ? `${message}\u200B` : message
+        break
+    }
+
+    // 越界请求仍可能来自当前聚焦的卡片。维持该卡片焦点，其余情况由最新有效请求恢复焦点。
+    const activeElement = getDocument()?.activeElement
+    if (latestAttemptId !== latest.cardId && activeElement instanceof HTMLElement
+        && board.contains(activeElement) && activeElement.dataset.cardId === latestAttemptId) return
+
+    if (!positions.get(latest.cardId)) {
+        Array.from(board.querySelectorAll<HTMLElement>('[data-column-id]'))
+            .find(element => element.dataset.columnId === latest.start.columnId)?.focus()
+        return
+    }
+
+    const cardElement = Array.from(board.querySelectorAll<HTMLElement>('[data-card-id]'))
+        .find(element => element.dataset.cardId === latest.cardId)
+    if (cardElement && cardElement !== activeElement) cardElement.focus()
+}
 
 async function handleKeyboardCardMove(
     cardId: string,
@@ -98,50 +171,41 @@ async function handleKeyboardCardMove(
     mode: 'in-column' | 'adjacent',
     direction: -1 | 1,
 ) {
+    latestKeyboardAttemptId = cardId
     const start = getCardPosition(cardId)
-    const previousMove = pendingKeyboardMove
-    const move = { announce: true }
-    pendingKeyboardMove = move
+    const move: KeyboardMove | null = start && { cardId, start, announce: true }
+    if (move) pendingKeyboardMoves.push(move)
 
     const result = mode === 'in-column'
         ? kanban.moveCardInColumn(cardId, columnId, direction)
         : kanban.moveCardToAdjacentColumn(cardId, columnId, direction)
 
-    if (result.status !== 'moved' || !start) {
-        if (pendingKeyboardMove === move) pendingKeyboardMove = previousMove
+    if (!move) return
+    if (result.status !== 'moved' || result.change.kind !== 'card-move') {
+        pendingKeyboardMoves.splice(pendingKeyboardMoves.indexOf(move), 1)
         return
     }
 
-    // 父级更新渲染后，同一批请求只反馈最后一次有效请求的实际位置。
+    move.request = result.change
+    if (keyboardFeedbackScheduled) return
+    keyboardFeedbackScheduled = true
     await nextTick()
-    if (pendingKeyboardMove !== move) return
-    pendingKeyboardMove = null
-    const board = boardRef.value
-    if (!board) return
+    const moves = pendingKeyboardMoves
+    const latestAttemptId = latestKeyboardAttemptId
+    pendingKeyboardMoves = []
+    latestKeyboardAttemptId = null
+    keyboardFeedbackScheduled = false
+    settleKeyboardMoves(moves, latestAttemptId)
+}
 
-    const current = getCardPosition(cardId)
-    if (!current) {
-        Array.from(board.querySelectorAll<HTMLElement>('[data-column-id]'))
-            .find(element => element.dataset.columnId === start.columnId)?.focus()
-        return
-    }
-
-    const changedColumn = current.columnId !== start.columnId
-    if (move.announce && (changedColumn || current.index !== start.index)) {
-        const message = changedColumn
-            ? t('kanban.cardMovedToColumn', { column: current.title })
-            : t('kanban.cardMoved')
-        ariaLiveMessage.value = ariaLiveMessage.value === message ? `${message}\u200B` : message
-    }
-    const cardElement = Array.from(board.querySelectorAll<HTMLElement>('[data-card-id]'))
-        .find(element => element.dataset.cardId === cardId)
-    if (cardElement && cardElement !== getDocument()?.activeElement) cardElement.focus()
+function silencePendingMoves() {
+    for (const move of pendingKeyboardMoves) move.announce = false
 }
 
 function onCardKeydown(e: KeyboardEvent, card: KanbanCard, columnId: string) {
     if (e.key === ' ') {
         e.preventDefault()
-        if (pendingKeyboardMove) pendingKeyboardMove.announce = false
+        silencePendingMoves()
         if (kanban.grabbedCard.value) {
             kanban.releaseCard()
             ariaLiveMessage.value = t('kanban.cardReleased')
@@ -160,7 +224,7 @@ function onCardKeydown(e: KeyboardEvent, card: KanbanCard, columnId: string) {
     if (!kanban.grabbedCard.value) return
 
     if (e.key === 'Escape') {
-        if (pendingKeyboardMove) pendingKeyboardMove.announce = false
+        silencePendingMoves()
         kanban.releaseCard()
         ariaLiveMessage.value = t('kanban.cardReleased')
         return

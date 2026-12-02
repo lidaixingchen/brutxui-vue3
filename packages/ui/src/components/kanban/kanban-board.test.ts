@@ -1140,9 +1140,11 @@ describe('KanbanBoard 键盘移动反馈', () => {
 
     function mountBoard(resolveUpdate: (requested: KanbanColumn[]) => KanbanColumn[] | void) {
         const columns = ref(initialColumns)
+        const instance = ref<InstanceType<typeof KanbanBoard> | null>(null)
         const events: unknown[][] = []
         const host = mount(defineComponent({
             setup: () => () => h(KanbanBoard, {
+                ref: instance,
                 modelValue: columns.value,
                 'onUpdate:modelValue': requested => {
                     events.push(['update:modelValue', requested])
@@ -1167,7 +1169,7 @@ describe('KanbanBoard 键盘移动反馈', () => {
             card().element.focus()
             await key(' ')
         }
-        return { board, events, status, card, cardOrder, key, grab }
+        return { board, events, status, card, cardOrder, key, grab, move: instance.value!.moveCard }
     }
 
     it.each(['ArrowRight', 'ArrowDown'])('父级保留原位置时保留焦点和抓取提示（%s）', async (key) => {
@@ -1292,5 +1294,75 @@ describe('KanbanBoard 键盘移动反馈', () => {
         expect(fixture.card().attributes('aria-grabbed')).toBeUndefined()
         expect(document.activeElement).toBe(fixture.card().element)
         expect(fixture.status()).toBe(en.kanban.cardReleased)
+    })
+
+    it('同卡的后续请求被拒绝时，按另一张卡片最后落实的移动播报', async () => {
+        let requestCount = 0
+        const fixture = mountBoard(requested => ++requestCount <= 2 ? requested : undefined)
+
+        fixture.move('c1', 'todo', 1)
+        fixture.move('c3', 'done', 1)
+        fixture.move('c1', 'done', 1)
+        await nextTick()
+        await nextTick()
+
+        expect(fixture.events.filter(event => event[0] === 'card-move')).toEqual([
+            ['card-move', 'c1', 'todo', 'done'],
+            ['card-move', 'c3', 'done', 'review'],
+            ['card-move', 'c1', 'done', 'review'],
+        ])
+        expect(fixture.cardOrder('done')?.[0]).toBe(fixture.card().element)
+        expect(fixture.cardOrder('review')?.[0]).toBe(fixture.board.get('[data-card-id="c3"]').element)
+        expect(document.activeElement).toBe(fixture.card().element)
+        expect(fixture.status()).toBe('Card moved to Review')
+    })
+
+    it('后续卡片删除时聚焦其原列，并播报较早卡片的实际移动', async () => {
+        const fixture = mountBoard(requested => requested.map(column => ({
+            ...column, cards: column.cards.filter(card => card.id !== 'c3'),
+        })))
+
+        fixture.move('c1', 'todo', 1)
+        fixture.move('c3', 'done', 1)
+        await nextTick()
+        await nextTick()
+
+        expect(fixture.board.find('[data-card-id="c3"]').exists()).toBe(false)
+        expect(document.activeElement).toBe(fixture.board.get('[data-column-id="done"]').element)
+        expect(fixture.status()).toBe('Card moved to Done')
+    })
+
+    it.each([false, true])('后续越界保留实际播报和已有焦点（预先聚焦后续卡片 %s）', async (focusLaterCard) => {
+        const fixture = mountBoard(requested => requested)
+        const other = fixture.board.get<HTMLElement>('[data-card-id="c2"]').element
+        if (focusLaterCard) other.focus()
+
+        fixture.move('c1', 'todo', 1)
+        fixture.move('c2', 'todo', -1)
+        await nextTick()
+        await nextTick()
+
+        expect(fixture.events).toHaveLength(2)
+        expect(document.activeElement).toBe(focusLaterCard ? other : fixture.card().element)
+        expect(fixture.status()).toBe('Card moved to Done')
+    })
+
+    it('同列卡片移出后，后续被拒绝的卡片下标变化不会盖过实际移动', async () => {
+        let accept = true
+        const fixture = mountBoard(requested => {
+            if (!accept) return
+            accept = false
+            return requested
+        })
+
+        fixture.move('c1', 'todo', 1)
+        fixture.move('c2', 'todo', 1)
+        await nextTick()
+        await nextTick()
+
+        const other = fixture.board.get('[data-card-id="c2"]').element
+        expect(fixture.cardOrder('todo')?.[0]).toBe(other)
+        expect(document.activeElement).toBe(other)
+        expect(fixture.status()).toBe('Card moved to Done')
     })
 })
