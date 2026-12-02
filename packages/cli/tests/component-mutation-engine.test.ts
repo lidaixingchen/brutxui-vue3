@@ -126,6 +126,55 @@ describe('ComponentMutationEngine (VFS Zero-IO)', () => {
         });
     });
 
+    it('uses the installed relative imports for diff, baseline recovery and update', async () => {
+        await fs.writeJson(path.join(projectCwd, 'tsconfig.json'), {});
+        const context = await ProjectContext.loadUninitialized(projectCwd, {
+            fs,
+            configOverride: {
+                ...sampleConfig,
+                aliases: { components: 'src/kit', utils: 'src/lib/utils', composables: 'src/hooks' },
+            },
+        });
+        const registryPath = 'components/ui/button/index.ts';
+        const source = {
+            path: registryPath, type: 'registry:ui' as const,
+            content: "export { helper } from '@/lib/utils/helper.js';\n",
+        };
+        const helper = {
+            path: 'lib/utils/helper.ts', type: 'registry:lib' as const,
+            content: 'export const helper = true;\n',
+        };
+        const original = makeComponentItem('button', [source, helper]);
+        const items = [original];
+        setupMockRegistry(context, items);
+        const engine = new ComponentMutationEngine(context);
+        const options = { skipDependencies: true };
+        const installedPath = 'src/kit/ui/button/index.ts';
+        const installedSource = "export { helper } from '../../../lib/utils/helper.js';\n";
+
+        const plan = await engine.planInstall({ components: ['button'] });
+        expect((await engine.execute(plan, options)).succeeded).toEqual(['button']);
+        expect(await fs.readFile(path.join(projectCwd, installedPath), 'utf-8')).toBe(installedSource);
+        expect(await fs.readFile(path.join(projectCwd, 'src/lib/utils/helper.ts'), 'utf-8')).toBe(helper.content);
+        expect((await diffComponent(context, 'button')).status).toBe('up-to-date');
+
+        const entry = (await readManifest(projectCwd, fs))!.components.button;
+        expect(entry.baselineProjections?.[installedPath]).toEqual({
+            registryPath, imports: { '@/lib/utils/helper.js': '../../../lib/utils/helper.js' },
+        });
+        await fs.remove(path.join(projectCwd, entry.baselines![installedPath]));
+        const provider = new BaselineProvider({ fs });
+        const recovered = await provider.getComponentBaseline(context, 'button');
+        expect(recovered.status).toBe('ready');
+        expect(recovered.files.get(installedPath)).toBe(installedSource);
+
+        items[0] = makeComponentItem('button', [{ ...source, content: `${source.content}export const current = true;\n` }, helper]);
+        const update = await engine.planUpdate({ components: ['button'], overwrite: true });
+        expect((await engine.execute(update, options)).succeeded).toEqual(['button']);
+        expect(await fs.readFile(path.join(projectCwd, installedPath), 'utf-8'))
+            .toBe(`${installedSource}export const current = true;\n`);
+    });
+
     it('releases shared files on update and deletes only the unmodified file of the last owner', async () => {
         const card = { ...buttonFiles[0], path: 'components/ui/card/Card.vue' };
         const badge = { ...buttonFiles[0], path: 'components/ui/badge/Badge.vue' };

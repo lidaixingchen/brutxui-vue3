@@ -1,22 +1,21 @@
 import path from 'node:path';
 import { isStyleReference, SfcAstEngine, type ImportRewriteContext } from 'brutx-shared-vue/ast';
 import { getModuleFileExtension, getModuleSpecifierPath, isModuleExtensionSubstitution } from 'brutx-shared-vue/module-resolver';
-import { REGISTRY_PATH_PREFIXES } from './constants.js';
+import { REGISTRY_IMPORT_ROOT, REGISTRY_PATH_PREFIXES, REGISTRY_UTILS_EXTENSION, REGISTRY_UTILS_MODULE } from './constants.js';
 import type { AliasConfig } from './types.js';
 
 const importPrefixes = {
-    assets: `@/${REGISTRY_PATH_PREFIXES.assets}`,
-    components: `@/${REGISTRY_PATH_PREFIXES.components}`,
-    composables: `@/${REGISTRY_PATH_PREFIXES.composables}`,
-    lib: `@/${REGISTRY_PATH_PREFIXES.lib}`,
-    types: `@/${REGISTRY_PATH_PREFIXES.types}`,
-    locales: `@/${REGISTRY_PATH_PREFIXES.locales}`,
-    directives: `@/${REGISTRY_PATH_PREFIXES.directives}`,
+    assets: `${REGISTRY_IMPORT_ROOT}${REGISTRY_PATH_PREFIXES.assets}`,
+    components: `${REGISTRY_IMPORT_ROOT}${REGISTRY_PATH_PREFIXES.components}`,
+    composables: `${REGISTRY_IMPORT_ROOT}${REGISTRY_PATH_PREFIXES.composables}`,
+    lib: `${REGISTRY_IMPORT_ROOT}${REGISTRY_PATH_PREFIXES.lib}`,
+    types: `${REGISTRY_IMPORT_ROOT}${REGISTRY_PATH_PREFIXES.types}`,
+    locales: `${REGISTRY_IMPORT_ROOT}${REGISTRY_PATH_PREFIXES.locales}`,
+    directives: `${REGISTRY_IMPORT_ROOT}${REGISTRY_PATH_PREFIXES.directives}`,
 } as const;
 type ImportPrefix = keyof typeof importPrefixes;
 const importPrefixKeys = Object.keys(importPrefixes) as ImportPrefix[];
-const UTILS_IMPORT = `${importPrefixes.lib}utils`;
-const UTILS_FILE_EXTENSION = '.ts';
+const UTILS_IMPORT = `${REGISTRY_IMPORT_ROOT}${REGISTRY_UTILS_MODULE}`;
 
 export interface RegistryImportProjectionOptions {
     assetPaths?: ReadonlyMap<string, string>;
@@ -24,15 +23,17 @@ export interface RegistryImportProjectionOptions {
     libImportDirectory?: string;
 }
 
+export function isRegistryUtilsModule(registryPath: string): boolean {
+    if (registryPath === REGISTRY_UTILS_MODULE) return true;
+    const extension = getModuleFileExtension(registryPath);
+    return registryPath === REGISTRY_UTILS_MODULE + extension
+        && (extension === REGISTRY_UTILS_EXTENSION || isModuleExtensionSubstitution(extension, REGISTRY_UTILS_EXTENSION));
+}
+
 export function registryImportAlias(specifier: string): ImportPrefix | 'utils' | undefined {
-    if (specifier.startsWith(UTILS_IMPORT)) {
-        const modulePath = getModuleSpecifierPath(specifier);
-        if (modulePath === UTILS_IMPORT) return 'utils';
-        const extension = getModuleFileExtension(modulePath);
-        if (modulePath === UTILS_IMPORT + extension
-            && (extension === UTILS_FILE_EXTENSION || isModuleExtensionSubstitution(extension, UTILS_FILE_EXTENSION))) {
-            return 'utils';
-        }
+    if (specifier.startsWith(UTILS_IMPORT)
+        && isRegistryUtilsModule(getModuleSpecifierPath(specifier).slice(REGISTRY_IMPORT_ROOT.length))) {
+        return 'utils';
     }
     return importPrefixKeys.find(key => specifier.startsWith(importPrefixes[key]));
 }
@@ -40,8 +41,8 @@ export function registryImportAlias(specifier: string): ImportPrefix | 'utils' |
 function projectUtilsImport(specifier: string, alias: string, exact: boolean): string {
     if (exact) return alias + specifier.slice(getModuleSpecifierPath(specifier).length);
     const suffix = specifier.slice(UTILS_IMPORT.length);
-    const target = suffix.startsWith('.') && alias.endsWith(UTILS_FILE_EXTENSION)
-        ? alias.slice(0, -UTILS_FILE_EXTENSION.length)
+    const target = suffix.startsWith('.') && alias.endsWith(REGISTRY_UTILS_EXTENSION)
+        ? alias.slice(0, -REGISTRY_UTILS_EXTENSION.length)
         : alias;
     return target + suffix;
 }
@@ -51,15 +52,12 @@ export function registryImportProjectionKey({ specifier, kind }: Pick<ImportRewr
     return kind === 'template-asset' ? `template:${specifier}` : specifier;
 }
 
-export function transformRegistryImports(
-    content: string,
-    filename: string,
+export function createRegistryImportAliasProjection(
     aliases: AliasConfig,
     sharedBase: string | undefined,
-    record?: (original: string, projected: string) => void,
     parentAlias = path.posix.dirname,
-    { assetPaths, exactUtilsAlias = false, libImportDirectory }: RegistryImportProjectionOptions = {},
-): string {
+    { exactUtilsAlias = false, libImportDirectory }: RegistryImportProjectionOptions = {},
+): (specifier: string, alias: NonNullable<ReturnType<typeof registryImportAlias>>) => string {
     const composables = aliases.composables ?? aliases.utils.replace(/\/utils$/, '/composables');
     const composablesParent = parentAlias(composables);
     const targets = {
@@ -72,16 +70,29 @@ export function transformRegistryImports(
         locales: aliases.locales ?? `${composablesParent}/locales`,
         directives: aliases.directives ?? `${composablesParent}/directives`,
     };
+    return (specifier, alias) => alias === 'utils'
+        ? projectUtilsImport(specifier, targets.utils, exactUtilsAlias)
+        : `${targets[alias]}/${specifier.slice(importPrefixes[alias].length)}`;
+}
+
+export function transformRegistryImports(
+    content: string,
+    filename: string,
+    aliases: AliasConfig,
+    sharedBase: string | undefined,
+    record?: (original: string, projected: string) => void,
+    parentAlias = path.posix.dirname,
+    options: RegistryImportProjectionOptions = {},
+): string {
+    const projectAlias = createRegistryImportAliasProjection(aliases, sharedBase, parentAlias, options);
     return SfcAstEngine.transformImports(content, reference => {
         const { specifier, kind } = reference;
         const alias = registryImportAlias(specifier);
         if (!alias) return specifier;
         const key = registryImportProjectionKey(reference);
-        const projectedAsset = assetPaths?.get(key);
+        const projectedAsset = options.assetPaths?.get(key);
         if (isStyleReference(kind) && projectedAsset === undefined) return specifier;
-        const projected = projectedAsset ?? (alias === 'utils'
-            ? projectUtilsImport(specifier, targets.utils, exactUtilsAlias)
-            : `${targets[alias]}/${specifier.slice(importPrefixes[alias].length)}`);
+        const projected = projectedAsset ?? projectAlias(specifier, alias);
         record?.(key, projected);
         return projected;
     }, filename);

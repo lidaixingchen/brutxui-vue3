@@ -538,6 +538,8 @@ Running `init` generates `components.json` in your project root. When writing it
 
 The CLI resolves aliases using explicit mappings in TypeScript's `compilerOptions.paths` first. Declare custom import prefixes in the project's `tsconfig.json` or in a configuration it extends.
 
+You can also use paths relative to the project root. For example, set `aliases.components` to `src/components` or `./src/components`. For these paths, the CLI generates module imports relative to the importing file.
+
 ---
 
 ## Global Options & Environment Variables

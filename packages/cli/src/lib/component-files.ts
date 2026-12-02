@@ -1,8 +1,8 @@
 import path from 'path';
-import { isCssStylesheet, isStyleReference, SfcAstEngine } from 'brutx-shared-vue/ast';
-import { decodeStyleAssetPath, encodeStyleAssetPath, getModuleSpecifierPath } from 'brutx-shared-vue/module-resolver';
-import { REGISTRY_PATH_PREFIXES } from './constants.js';
-import { registryImportAlias, registryImportProjectionKey } from './project-imports.js';
+import { isStyleReference, SfcAstEngine, transformImportsInternal, type ModuleReference } from 'brutx-shared-vue/ast';
+import { decodeStyleAssetPath, encodeStyleAssetPath, getModuleFileExtension, getModuleSpecifierPath } from 'brutx-shared-vue/module-resolver';
+import { REGISTRY_IMPORT_ROOT, REGISTRY_UTILS_EXTENSION } from './constants.js';
+import { createRegistryImportAliasProjection, registryImportAlias, registryImportProjectionKey } from './project-imports.js';
 import type { ProjectContext } from './project-context.js';
 import type { BrutxManifest, InstalledComponentManifest, RegistryItem } from './types.js';
 
@@ -17,50 +17,60 @@ function relativeImportPath(importer: string, target: string): string {
     return relative === '..' || relative.startsWith('../') ? relative : `./${relative}`;
 }
 
-async function projectAssetPaths(
+async function projectImportPaths(
     context: ProjectContext,
-    file: RegistryItem['files'][number],
+    references: readonly ModuleReference[],
     absolutePath: string,
 ): Promise<ReadonlyMap<string, string>> {
     const projected = new Map<string, string>();
-    if (!file.path.endsWith('.vue') && !isCssStylesheet(file.path)) return projected;
-    const analysis = SfcAstEngine.analyzeModules(file.content, file.path);
-    if (analysis.completeness === 'invalid') return projected;
-    const assets = new Map(analysis.references
-        .filter(reference => (reference.kind === 'template-asset' || isStyleReference(reference.kind))
-            && registryImportAlias(reference.specifier))
+    const unique = new Map(references.filter(reference => reference.kind !== 'require')
         .map(reference => [registryImportProjectionKey(reference), reference]));
-    await Promise.all([...assets].map(async ([key, { kind, specifier }]) => {
+    const { aliases, sharedBase } = context.requireConfig();
+    const exactUtilsAlias = context.hasExactUtilsAlias();
+    const projectAlias = createRegistryImportAliasProjection(aliases, sharedBase, undefined, { exactUtilsAlias });
+    await Promise.all([...unique].map(async ([key, { kind, specifier }]) => {
+        const alias = registryImportAlias(specifier);
+        if (!alias) return;
         const canonical = getModuleSpecifierPath(specifier);
-        const registryPath = canonical.slice('@/'.length);
+        const suffix = specifier.slice(canonical.length);
+        const registryPath = canonical.slice(REGISTRY_IMPORT_ROOT.length);
         const isCssUrl = kind === 'style-asset';
-        const target = await context.resolveTargetPath(isCssUrl ? decodeStyleAssetPath(registryPath) : registryPath);
+        const installedFile = await context.resolveTargetPath(isCssUrl ? decodeStyleAssetPath(registryPath) : registryPath);
+        const isAsset = kind === 'template-asset' || isStyleReference(kind);
+        const target = alias === 'utils' && !isAsset
+            ? installedFile.slice(0, -REGISTRY_UTILS_EXTENSION.length) + getModuleFileExtension(canonical)
+            : installedFile;
+        if (!isAsset) {
+            const candidate = projectAlias(specifier, alias);
+            if ((alias === 'utils' && exactUtilsAlias)
+                || await context.resolvesModuleAlias(getModuleSpecifierPath(candidate), target, installedFile)) {
+                projected.set(key, candidate);
+                return;
+            }
+        }
         const relative = relativeImportPath(absolutePath, target);
-        projected.set(key, (isCssUrl ? encodeStyleAssetPath(relative) : relative) + specifier.slice(canonical.length));
+        projected.set(key, (isCssUrl ? encodeStyleAssetPath(relative) : relative) + suffix);
     }));
     return projected;
-}
-
-async function resolveLibDirectory(context: ProjectContext): Promise<string | null> {
-    return context.hasExactUtilsAlias()
-        ? context.resolveTargetPath(REGISTRY_PATH_PREFIXES.lib)
-        : null;
 }
 
 export async function projectRegistryFile(
     context: ProjectContext,
     file: RegistryItem['files'][number],
     absolutePath: string,
-    libDirectory: string | null | Promise<string | null> = resolveLibDirectory(context),
 ) {
-    const [assetPaths, libPath] = await Promise.all([projectAssetPaths(context, file, absolutePath), libDirectory]);
+    const analysis = SfcAstEngine.analyzeModules(file.content, file.path);
     const imports: Record<string, string> = {};
-    const content = context.transformImports(file.content, file.path, (original, projected) => {
-        imports[original] = projected;
-    }, {
-        assetPaths,
-        libImportDirectory: libPath ? relativeImportPath(absolutePath, libPath) : undefined,
-    });
+    let content = file.content;
+    if (analysis.completeness !== 'invalid' && analysis.references.length > 0) {
+        const projectedPaths = await projectImportPaths(context, analysis.references, absolutePath);
+        content = transformImportsInternal({ source: file.content, filename: file.path }, analysis.references, reference => {
+            const key = registryImportProjectionKey(reference);
+            const projected = projectedPaths.get(key);
+            if (projected !== undefined) imports[key] = projected;
+            return projected;
+        }).code;
+    }
     return {
         registryPath: file.path,
         absolutePath,
@@ -71,10 +81,9 @@ export async function projectRegistryFile(
 }
 
 export async function projectRegistryFiles(context: ProjectContext, files: RegistryItem['files']) {
-    const libDirectory = await resolveLibDirectory(context);
     return Promise.all(files.map(async file => {
         const absolutePath = await context.resolveTargetPath(file.path.replace(/\\/g, '/'));
-        return projectRegistryFile(context, file, absolutePath, libDirectory);
+        return projectRegistryFile(context, file, absolutePath);
     }));
 }
 

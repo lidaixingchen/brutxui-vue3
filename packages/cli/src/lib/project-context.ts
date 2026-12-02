@@ -13,6 +13,7 @@ import { AuditLogStorage } from './storage/audit-storage.js';
 import {
     CSS_LOCATIONS,
     REGISTRY_PATH_PREFIXES,
+    REGISTRY_UTILS_EXTENSION,
 } from './constants.js';
 import { CliError } from './error.js';
 import { isSafePath } from './security.js';
@@ -25,12 +26,15 @@ import {
     detectWorkspaceRoot,
     readTsConfig,
     clearProjectTypeCache,
+    getTsConfigBaseUrlCandidate,
     getTsConfigPathCandidates,
     type ResolvedTsConfig,
 } from './env-detector.js';
 import { ComponentScanner } from './component-scanner.js';
 import { missingConfigError, readConfigOptional, validateBrutalistConfig } from './config.js';
-import { transformRegistryImports, type RegistryImportProjectionOptions } from './project-imports.js';
+import { isRegistryUtilsModule, transformRegistryImports, type RegistryImportProjectionOptions } from './project-imports.js';
+
+const CONVENTIONAL_ALIAS = /^(@[^/]*|~)\//;
 
 export interface ProjectEnvironmentInfo {
     projectType: ProjectType;
@@ -215,8 +219,7 @@ export class ProjectContext {
                 ? await this.resolveAliasPath(sharedBase)
                 : path.dirname(await this.resolveAliasPath(config.aliases.composables));
             resolved = path.join(aliasPath, 'types', relative);
-        } else if (/^lib\/utils(?:\.[cm]?[jt]sx?)?$/u.test(registryPath)
-            || registryPath.startsWith(REGISTRY_PATH_PREFIXES.libUtils)) {
+        } else if (isRegistryUtilsModule(registryPath)) {
             resolved = await this.resolveUtilsFilePath();
         } else if (registryPath.startsWith(REGISTRY_PATH_PREFIXES.lib)) {
             const relative = registryPath.slice(REGISTRY_PATH_PREFIXES.lib.length);
@@ -269,10 +272,10 @@ export class ProjectContext {
         const config = this.requireConfig();
         let resolved: string;
         if (config.sharedBase) {
-            resolved = path.join(await this.resolveAliasPath(config.sharedBase), 'utils.ts');
+            resolved = path.join(await this.resolveAliasPath(config.sharedBase), `utils${REGISTRY_UTILS_EXTENSION}`);
         } else {
             const resolvedAlias = await this.resolveAliasPath(config.aliases.utils);
-            resolved = resolvedAlias.endsWith('.ts') ? resolvedAlias : `${resolvedAlias}.ts`;
+            resolved = resolvedAlias.endsWith(REGISTRY_UTILS_EXTENSION) ? resolvedAlias : `${resolvedAlias}${REGISTRY_UTILS_EXTENSION}`;
         }
         await this.assertSafePath(resolved);
         this._utilsFilePathCache = resolved;
@@ -306,7 +309,7 @@ export class ProjectContext {
         }
 
         if (resolvedPath === undefined) {
-            const relativePath = alias.replace(/^(@[^/]*|~)\//, '');
+            const relativePath = alias.replace(CONVENTIONAL_ALIAS, '');
             resolvedPath = relativePath === alias
                 ? path.resolve(this.cwd, alias)
                 : await this.resolveByProjectType(relativePath);
@@ -330,7 +333,24 @@ export class ProjectContext {
         const { aliases, sharedBase } = this.requireConfig();
         const paths = this.tsConfig?.compilerOptions?.paths;
         return !sharedBase && paths !== undefined && Object.hasOwn(paths, aliases.utils)
-            && Boolean(paths[aliases.utils]?.length);
+            && getTsConfigPathCandidates(aliases.utils, this.cwd, this.tsConfig).length > 0;
+    }
+
+    async resolvesModuleAlias(specifier: string, target: string, installedFile = target): Promise<boolean> {
+        const [mapped] = getTsConfigPathCandidates(specifier, this.cwd, this.tsConfig);
+        if (mapped) return mapped === target || mapped === installedFile;
+
+        const conventional = CONVENTIONAL_ALIAS.exec(specifier);
+        if (conventional) {
+            const prefix = conventional[0];
+            // A declared alias can restrict the paths available under a conventional prefix.
+            if (Object.keys(this.tsConfig?.compilerOptions?.paths ?? {}).some(key => key.startsWith(prefix))) return false;
+            const implicit = await this.resolveByProjectType(specifier.slice(prefix.length));
+            return implicit === target || implicit === installedFile;
+        }
+
+        const baseUrl = getTsConfigBaseUrlCandidate(specifier, this.cwd, this.tsConfig);
+        return baseUrl === target || baseUrl === installedFile;
     }
 
     transformImports(

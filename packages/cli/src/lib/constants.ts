@@ -100,11 +100,14 @@ export const REGISTRY_PATH_PREFIXES = {
     components: 'components/',
     composables: 'composables/',
     locales: 'locales/',
-    libUtils: 'lib/utils/',
     lib: 'lib/',
     directives: 'directives/',
     types: 'types/',
 } as const;
+
+export const REGISTRY_IMPORT_ROOT = '@/';
+export const REGISTRY_UTILS_MODULE = `${REGISTRY_PATH_PREFIXES.lib}utils`;
+export const REGISTRY_UTILS_EXTENSION = '.ts';
 
 export const SCHEMA_URL = 'https://lidaixingchen.github.io/brutxui-vue3/schema.json';
 

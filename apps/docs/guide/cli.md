@@ -537,6 +537,8 @@ npx brutx-vue@latest registry remove https://mirror.example.com/registry
 
 CLI 优先使用 TypeScript 配置中 `compilerOptions.paths` 的显式映射解析别名。自定义导入前缀时，将映射声明在项目的 `tsconfig.json` 或它继承的配置中。
 
+也可以直接填写相对于项目根目录的路径，例如将 `aliases.components` 设为 `src/components` 或 `./src/components`。CLI 会为这些路径生成相对于导入文件的模块引用。
+
 ---
 
 ## 全局选项与环境变量

@@ -240,6 +240,113 @@ describe('ProjectContext', () => {
             .toContain("from '#/components/brutx/shared/utils'");
     });
 
+    it.each(['src', './src', path.join(projectCwd, 'src')])(
+        'projects filesystem aliases from each installed importer with %s paths',
+        async root => {
+            await fs.writeJson(path.join(projectCwd, 'tsconfig.json'), {});
+            const context = await ProjectContext.load(projectCwd, {
+                fs,
+                configOverride: {
+                    ...sampleConfig,
+                    aliases: {
+                        components: `${root}/kit`, utils: `${root}/lib/utils`, composables: `${root}/hooks`,
+                    },
+                },
+            });
+            const content = [
+                "export { cn } from '@/lib/utils'",
+                "export { helper } from '@/lib/helper.js?mode=test#entry'",
+                "export { default as Card } from '@/components/ui/card/Card.vue'",
+            ].join('\n');
+            const [button, entry, helper] = await projectRegistryFiles(context, [
+                { path: 'components/ui/button/index.ts', type: 'registry:ui', content },
+                { path: 'composables/useButton.ts', type: 'registry:lib', content },
+                { path: 'lib/helper.ts', type: 'registry:lib', content: 'export const helper = true;' },
+            ]);
+
+            expect(button.relativePath).toBe('src/kit/ui/button/index.ts');
+            expect(entry.relativePath).toBe('src/hooks/useButton.ts');
+            expect(helper.relativePath).toBe('src/lib/helper.ts');
+            expect(button.content).toBe([
+                "export { cn } from '../../../lib/utils'",
+                "export { helper } from '../../../lib/helper.js?mode=test#entry'",
+                "export { default as Card } from '../card/Card.vue'",
+            ].join('\n'));
+            expect(entry.imports).toEqual({
+                '@/lib/utils': '../lib/utils',
+                '@/lib/helper.js?mode=test#entry': '../lib/helper.js?mode=test#entry',
+                '@/components/ui/card/Card.vue': '../kit/ui/card/Card.vue',
+            });
+        },
+    );
+
+    it.each([
+        { utils: '@/lib/utils', sharedBase: undefined, utilsPath: 'lib/utils', nestedPath: 'lib/utils' },
+        { utils: '@/tools/classnames.ts', sharedBase: undefined, utilsPath: 'tools/classnames', nestedPath: 'tools/utils' },
+        { utils: '@/lib/utils', sharedBase: '@/foundation', utilsPath: 'foundation/utils', nestedPath: 'foundation/lib/utils' },
+    ])('keeps nested utils files alongside the shared module with $utils and $sharedBase', async ({ utils, sharedBase, utilsPath, nestedPath }) => {
+        const context = await ProjectContext.load(projectCwd, {
+            fs,
+            configOverride: { ...sampleConfig, aliases: { ...sampleConfig.aliases, utils }, sharedBase },
+        });
+        const [source, main, helper, theme] = await projectRegistryFiles(context, [
+            {
+                path: 'components/ui/demo/index.ts', type: 'registry:ui',
+                content: "export { cn } from '@/lib/utils.js';\nexport { helper } from '@/lib/utils/helper.js?test#entry';",
+            },
+            { path: 'lib/utils.ts', type: 'registry:lib', content: 'export const cn = true;' },
+            { path: 'lib/utils/helper.ts', type: 'registry:lib', content: 'export const helper = true;' },
+            { path: 'lib/utils/nested/theme.css', type: 'registry:lib', content: '' },
+        ]);
+
+        expect(main.relativePath).toBe(`src/${utilsPath}.ts`);
+        expect(helper.relativePath).toBe(`src/${nestedPath}/helper.ts`);
+        expect(theme.relativePath).toBe(`src/${nestedPath}/nested/theme.css`);
+        expect(source.imports).toEqual({
+            '@/lib/utils.js': `@/${utilsPath}.js`,
+            '@/lib/utils/helper.js?test#entry': `@/${nestedPath}/helper.js?test#entry`,
+        });
+    });
+
+    it('keeps module aliases that address installed targets and projects shadowed aliases relatively', async () => {
+        await fs.writeJson(path.join(projectCwd, 'tsconfig.json'), {
+            compilerOptions: { paths: {
+                'app/*': ['./src/*'],
+                'app/kit/*': ['./src/shadow/*'],
+                'tools/classnames': ['./src/shared/cn.ts'],
+            } },
+        });
+        const context = await ProjectContext.load(projectCwd, {
+            fs,
+            configOverride: {
+                ...sampleConfig,
+                aliases: { components: 'app/kit', utils: 'tools/classnames', composables: 'app/hooks' },
+            },
+        });
+        const [source, utils, helper] = await projectRegistryFiles(context, [
+            {
+                path: 'components/ui/demo/index.ts', type: 'registry:ui',
+                content: [
+                    "export { default as Card } from '@/components/ui/card/Card.vue'",
+                    "export { cn } from '@/lib/utils.js?test#entry'",
+                    "export { helper } from '@/lib/utils/helper.js'",
+                    "export { useDemo } from '@/composables/useDemo'",
+                ].join('\n'),
+            },
+            { path: 'lib/utils.ts', type: 'registry:lib', content: 'export const cn = true;' },
+            { path: 'lib/utils/helper.ts', type: 'registry:lib', content: 'export const helper = true;' },
+        ]);
+        expect(source.relativePath).toBe('src/kit/ui/demo/index.ts');
+        expect(utils.relativePath).toBe('src/shared/cn.ts');
+        expect(helper.relativePath).toBe('src/shared/utils/helper.ts');
+        expect(source.imports).toEqual({
+            '@/components/ui/card/Card.vue': '../card/Card.vue',
+            '@/lib/utils.js?test#entry': 'tools/classnames?test#entry',
+            '@/lib/utils/helper.js': '../../../shared/utils/helper.js',
+            '@/composables/useDemo': 'app/hooks/useDemo',
+        });
+    });
+
     it('prioritizes exact paths, then the longest matching wildcard prefix', async () => {
         await fs.writeJson(path.join(projectCwd, 'tsconfig.json'), {
             compilerOptions: {
