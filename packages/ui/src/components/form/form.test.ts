@@ -1,7 +1,7 @@
 import { mount, flushPromises } from '@vue/test-utils'
 import { computed, nextTick, provide, ref, defineComponent, inject, h } from 'vue'
 import type { PropType } from 'vue'
-import { useField, useFieldArray, useForm, useFormContext, useValidateField } from 'vee-validate'
+import { useField, useFieldArray, useForm, useFormContext, useResetForm, useValidateField } from 'vee-validate'
 import type { GenericValidateFunction, TypedSchema } from 'vee-validate'
 import Form from './Form.vue'
 import FormField from './FormField.vue'
@@ -349,6 +349,139 @@ describe('Form', () => {
             wrapper.vm.validateField('missing'),
             wrapper.vm.validateField('missing'),
         ])).resolves.toEqual([false, false])
+    })
+
+    it.each(['form', 'field'] as const)('publishes explicit %s errors when silent reset validation finishes first', async (entry) => {
+        const pending = deferred<string>()
+        let hold = false
+        const error = 'Invalid initial name'
+        const wrapper = mountFormWithField({
+            initialValues: { name: 'initial' },
+            validationSchema: {
+                name() {
+                    if (!hold) return error
+                    hold = false
+                    return pending.promise
+                },
+            },
+        })
+        await flushPromises()
+        wrapper.vm.resetFields()
+        hold = true
+        const validating = entry === 'form' ? wrapper.vm.validate() : wrapper.vm.validateField('name')
+        await flushPromises()
+        const field = wrapper.getComponent(RegisteredField)
+        expect(field.vm.meta.valid).toBe(false)
+        expect(field.vm.errorMessage).toBeUndefined()
+        pending.resolve(error)
+        await expect(validating).resolves.toBe(false)
+        expect(field.vm.errorMessage).toBe(error)
+        wrapper.unmount()
+    })
+
+    it('keeps a completed explicit result when reset validation finishes later', async () => {
+        const pending = deferred<true>()
+        const started = deferred<void>()
+        const error = 'Invalid initial name'
+        const resetResults: (string | Promise<true>)[] = []
+        const wrapper = mountFormWithField({
+            initialValues: { name: 'initial' },
+            validationSchema: {
+                name() {
+                    const result = resetResults.shift() ?? error
+                    if (result === pending.promise) started.resolve()
+                    return result
+                },
+            },
+        })
+        await flushPromises()
+        resetResults.push(error, pending.promise)
+        wrapper.vm.resetFields()
+        await expect(wrapper.vm.validate()).resolves.toBe(false)
+        await started.promise
+        pending.resolve(true)
+        await flushPromises()
+        const field = wrapper.getComponent(RegisteredField)
+        expect(field.vm.errorMessage).toBe(error)
+        expect(field.vm.meta.valid).toBe(false)
+        wrapper.unmount()
+    })
+
+    it('keeps typed schema errors silent after an injected reset and publishes them on validation', async () => {
+        const error = 'Invalid initial name'
+        let context!: ReturnType<typeof useFormContext>
+        const Consumer = defineComponent({
+            setup() {
+                context = useFormContext()
+                return () => h(RegisteredField, { name: 'name' })
+            },
+        })
+        const validationSchema: TypedSchema<{ name: string }> = {
+            __type: 'VVTypedSchema',
+            async parse({ name }) {
+                return name === 'edited'
+                    ? { errors: [] }
+                    : { errors: [{ path: 'name', errors: [error] }, { path: 'unmounted', errors: [error] }] }
+            },
+        }
+        const wrapper = mount(Form, {
+            props: { initialValues: { name: 'initial' }, validationSchema },
+            slots: { default: () => h(Consumer) },
+        })
+        await wrapper.get('input').setValue('edited')
+        await expect(wrapper.vm.validate()).resolves.toBe(true)
+        context.resetForm()
+        await flushPromises()
+        const field = wrapper.getComponent(RegisteredField)
+        expect(field.vm.value).toBe('initial')
+        expect(field.vm.meta.valid).toBe(false)
+        expect(context.errors.value).toEqual({})
+        await expect(context.validate()).resolves.toMatchObject({ valid: false })
+        expect(context.errors.value).toEqual({ name: error, unmounted: error })
+        wrapper.unmount()
+    })
+
+    it.each(['instance', 'context', 'composable'] as const)('keeps reset state when a previous local rule settles after %s reset', async (entry) => {
+        const prior = deferred<string>()
+        const reset = deferred<true>()
+        let hold = false
+        const rule = (value: unknown) => {
+            if (!hold) return true
+            return value === 'edited' ? prior.promise : reset.promise
+        }
+        let context!: ReturnType<typeof useFormContext>
+        let resetForm!: ReturnType<typeof useResetForm>
+        const Consumer = defineComponent({
+            setup() {
+                context = useFormContext()
+                resetForm = useResetForm()
+                return () => h(RegisteredField, { name: 'name', rule })
+            },
+        })
+        const wrapper = mount(Form, {
+            props: { initialValues: { name: 'initial' } },
+            slots: { default: () => h(Consumer) },
+        })
+        await flushPromises()
+        context.setFieldValue('name', 'edited', false)
+        hold = true
+        const validating = wrapper.vm.validate()
+        if (entry === 'instance') wrapper.vm.resetFields()
+        else if (entry === 'context') context.handleReset()
+        else resetForm({ errors: { name: 'Reset message' } })
+        await flushPromises()
+        expect(context.isValidating.value).toBe(true)
+        prior.resolve('Stale message')
+        await expect(validating).resolves.toBe(false)
+        const expectedError = entry === 'composable' ? 'Reset message' : undefined
+        expect(context.errors.value.name).toBe(expectedError)
+        expect(context.isValidating.value).toBe(true)
+        reset.resolve(true)
+        await flushPromises()
+        expect(context.errors.value.name).toBe(expectedError)
+        expect(context.isValidating.value).toBe(false)
+        expect(context.meta.value.touched).toBe(false)
+        wrapper.unmount()
     })
 
     it.each([

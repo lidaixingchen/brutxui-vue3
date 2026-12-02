@@ -295,6 +295,8 @@ function handleReset() {
 
 Native reset buttons and `HTMLFormElement.reset()` use the `resetFields()` flow when the `reset` event is allowed. The reset restores initial field values and clears validation state. Wait for the view to update before reading `FormData` if you need the updated native control values.
 
+Call `validate()`, `validateField()`, or submit the form as soon as `reset()` returns. Submission handlers created with the injected `handleSubmit` also use the restored field values. Silent validation after a reset updates field validity, and explicit validation displays errors. Match each custom native control's `name` to its registered field path so the native form and field model use the same initial value.
+
 `Form` submissions reflect `initialValues` and field updates. If a `NumberInput` field has no form-level initial value, resetting restores the field model to `undefined` and the control to its own `defaultValue`. Set the field in `initialValues` to share the same initial value across the form model, control, and native submission.
 
 ## API Reference

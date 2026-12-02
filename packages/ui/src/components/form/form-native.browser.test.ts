@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
-import { h, nextTick, reactive, type Component } from 'vue'
+import { defineComponent, h, nextTick, reactive, type Component } from 'vue'
+import { useField, useFormContext } from 'vee-validate'
 import { mount } from '@/test/browser-mount'
 import DatePicker from '../date-picker/DatePicker.vue'
 import Input from '../input/Input.vue'
@@ -336,6 +337,175 @@ describe('Form 的原生表单交互', () => {
             await expect(instance!.validate()).resolves.toBe(true)
             expect(form.querySelector('[role="alert"]')).toBeNull()
             expect(onSubmit).not.toHaveBeenCalled()
+        } finally {
+            fixture.unmount()
+        }
+    })
+
+    it.each([
+        ['form', 'accepted'],
+        ['form', 'rejected'],
+        ['field', 'accepted'],
+        ['field', 'rejected'],
+        ['context', 'accepted'],
+        ['context field', 'rejected'],
+    ] as const)('原生重置后立即通过 %s 校验初值 %s', async (entry, initial) => {
+        let instance!: InstanceType<typeof Form>
+        let context!: ReturnType<typeof useFormContext>
+        const Consumer = defineComponent({
+            setup() {
+                context = useFormContext()
+                return () => field('caption', Input, { 'data-testid': 'reset-validation-caption' })
+            },
+        })
+        const error = '标题不可用'
+        const fixture = mount({
+            render: () => h(Form, {
+                ref: (vm) => { instance = vm as InstanceType<typeof Form> },
+                initialValues: { caption: initial },
+                validationSchema: { caption: (value: unknown) => value === 'accepted' || error },
+            }, () => h(Consumer)),
+        })
+        try {
+            const form = fixture.element as HTMLFormElement
+            await page.getByTestId('reset-validation-caption').fill(initial === 'accepted' ? 'rejected' : 'accepted')
+            form.reset()
+            expect(readFormData(form)).toEqual({ caption: initial })
+            const validate = {
+                form: () => instance.validate(),
+                field: () => instance.validateField('caption'),
+                context: async () => (await context.validate()).valid,
+                'context field': async () => (await context.validateField('caption')).valid,
+            }
+            await expect(validate[entry]()).resolves.toBe(initial === 'accepted')
+            expect(context.values.caption).toBe(initial)
+            expect(context.errors.value.caption).toBe(initial === 'accepted' ? undefined : error)
+        } finally {
+            fixture.unmount()
+        }
+    })
+
+    it.each(['edit', 'reset', 'submit', 'cancel reset'] as const)('显式校验等待期间处理后续 %s', async (action) => {
+        let instance!: InstanceType<typeof Form>
+        let context!: ReturnType<typeof useFormContext>
+        let release!: (value: string) => void
+        const earlierError = '旧校验结果'
+        const editError = '编辑值不可用'
+        const onSubmit = vi.fn()
+        const initialValues = { caption: 'initial' }
+        let hold = false
+        const Consumer = defineComponent({
+            setup() {
+                context = useFormContext()
+                return () => field('caption', Input, { 'data-testid': 'pending-validation-caption' })
+            },
+        })
+        const fixture = mount({
+            render: () => h(Form, {
+                ref: (vm) => { instance = vm as InstanceType<typeof Form> },
+                initialValues,
+                onSubmit,
+                validationSchema: {
+                    caption(value: unknown) {
+                        if (hold) {
+                            hold = false
+                            return new Promise<string>(resolve => { release = resolve })
+                        }
+                        return value !== 'edit' || editError
+                    },
+                },
+            }, () => h(Consumer)),
+        })
+        try {
+            const form = fixture.element as HTMLFormElement
+            const caption = page.getByTestId('pending-validation-caption')
+            await caption.fill('previous')
+            instance.resetFields()
+            hold = true
+            const validating = instance.validate()
+            await expect.poll(() => release).toBeTypeOf('function')
+            await nextTick()
+            expect(context.isValidating.value).toBe(true)
+            if (action === 'edit') {
+                await caption.fill('edit')
+                await expect.element(page.getByRole('alert')).toHaveTextContent(editError)
+            } else if (action === 'submit') {
+                form.requestSubmit()
+                await expect.poll(() => onSubmit.mock.calls).toEqual([[initialValues]])
+            } else {
+                if (action === 'cancel reset') {
+                    form.addEventListener('reset', event => event.preventDefault(), { once: true })
+                }
+                form.reset()
+                await nextTick()
+            }
+            release(earlierError)
+            await expect(validating).resolves.toBe(false)
+            await nextTick()
+            if (action === 'edit') {
+                await expect.element(page.getByRole('alert')).toHaveTextContent(editError)
+            } else if (action === 'cancel reset') {
+                await expect.element(page.getByRole('alert')).toHaveTextContent(earlierError)
+            } else {
+                expect(form.querySelector('[role="alert"]')).toBeNull()
+            }
+            expect(onSubmit).toHaveBeenCalledTimes(action === 'submit' ? 1 : 0)
+            expect(context.isValidating.value).toBe(false)
+        } finally {
+            fixture.unmount()
+        }
+    })
+
+    it.each([
+        { schema: false, controlled: false, initial: 'accepted' },
+        { schema: false, controlled: true, initial: 'rejected' },
+        { schema: true, controlled: false, initial: 'rejected' },
+        { schema: true, controlled: true, initial: 'accepted' },
+    ])('注入的提交处理器使用原生重置后的值（%j）', async ({ schema, controlled, initial }) => {
+        const error = '标题不可用'
+        const rule = (value: unknown) => value === 'accepted' || error
+        let context!: ReturnType<typeof useFormContext>
+        const Consumer = defineComponent({
+            setup() {
+                context = useFormContext()
+                const { value, handleChange } = useField<string>('caption', rule)
+                return () => h(Input, {
+                    name: 'caption',
+                    modelValue: value.value,
+                    'onUpdate:modelValue': handleChange,
+                    'data-testid': 'reset-submit-caption',
+                })
+            },
+        })
+        const fixture = mount({
+            render: () => h(Form, {
+                initialValues: { caption: initial, extra: 'form data' },
+                validationSchema: schema ? { caption: rule } : undefined,
+            }, () => h(Consumer)),
+        })
+        try {
+            const form = fixture.element as HTMLFormElement
+            const onValid = vi.fn((values: Record<string, unknown>) => values.caption)
+            const onInvalid = vi.fn()
+            const submit = controlled
+                ? context.handleSubmit.withControlled(onValid, onInvalid)
+                : context.handleSubmit(onValid, onInvalid)
+            await page.getByTestId('reset-submit-caption').fill(initial === 'accepted' ? 'rejected' : 'accepted')
+            form.reset()
+            const submitted = submit()
+            expect(context.values.caption).toBe(initial)
+            expect(context.submitCount.value).toBe(1)
+            await expect(submitted).resolves.toBe(initial === 'accepted' ? initial : undefined)
+            expect(context.meta.value.touched).toBe(true)
+            expect(context.submitCount.value).toBe(1)
+            if (initial === 'accepted') {
+                const values = controlled ? { caption: initial } : { caption: initial, extra: 'form data' }
+                expect(onValid).toHaveBeenCalledWith(values, expect.anything())
+                expect(onInvalid).not.toHaveBeenCalled()
+            } else {
+                expect(onValid).not.toHaveBeenCalled()
+                expect(onInvalid).toHaveBeenCalledWith(expect.objectContaining({ errors: { caption: error } }))
+            }
         } finally {
             fixture.unmount()
         }

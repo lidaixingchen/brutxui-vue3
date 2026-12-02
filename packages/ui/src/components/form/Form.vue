@@ -39,14 +39,17 @@ const emit = defineEmits<{
 
 const formRef = ref<HTMLFormElement | null>(null)
 const controlTargets = new Set<FormControlTarget>()
-const { form, schema, hasSchema, invalidateSchema, registeredFields } = useFormValidation(
+let invalidateValidation: (() => void) | undefined
+const nativeReset = useAfterNativeFormReset(resetFields)
+const { form, schema, hasSchema, registeredFields } = useFormValidation(
     props.initialValues,
     () => props.validationSchema,
+    nativeReset.flush,
+    () => invalidateValidation?.(),
 )
 
-let invalidateValidation: (() => void) | undefined
-
 function beginValidation() {
+    nativeReset.flush()
     invalidateValidation?.()
 
     function finish() {
@@ -65,13 +68,10 @@ function beginValidation() {
     }
 }
 
-const nativeReset = useAfterNativeFormReset(resetFields)
-
 onBeforeUnmount(() => invalidateValidation?.())
 watch(schema, () => invalidateValidation?.(), { flush: 'sync' })
 
 async function onSubmit(event: Event) {
-    nativeReset.flush()
     const attempt = beginValidation()
     try {
         await form.handleSubmit((values) => {
@@ -102,8 +102,6 @@ const formContext = computed(() => ({
 
 // 重置表单字段
 function resetFields() {
-    invalidateValidation?.()
-    invalidateSchema()
     form.resetForm()
 }
 
@@ -196,8 +194,6 @@ watch(
     () => props.initialValues,
     (newValues) => {
         if (newValues && !form.meta.value.dirty) {
-            invalidateValidation?.()
-            invalidateSchema()
             form.resetForm({ values: newValues })
         }
     },

@@ -1,4 +1,4 @@
-import { computed, getCurrentInstance, isRef, nextTick, onBeforeUnmount, toRaw, toValue, unref, watch } from 'vue'
+import { computed, getCurrentInstance, isRef, nextTick, onBeforeUnmount, ref, toRaw, toValue, unref, watch } from 'vue'
 import type { ComponentInternalInstance, Ref } from 'vue'
 import { useForm } from 'vee-validate'
 import { evaluateSchema, isTypedSchema, normalizedPath } from './form-schema'
@@ -21,13 +21,20 @@ type FieldRules = {
     validate?: (options?: ValidationOptions) => Promise<Pick<FieldResult, 'errors'> & Partial<FieldResult>>
 }
 type PathState = FieldRules & FieldMeta & { path: string }
-type PathRegistration = (path: string | Ref<string>, options?: { schema?: unknown }) => PathState
+type PathRegistration = (path: string | Ref<string>, options?: { schema?: unknown; validate?: FieldRules['validate'] }) => PathState
 type RegisteredField = FieldRules & { path: string; meta: FieldMeta }
 type LegacyField = Omit<RegisteredField, 'path' | 'label'> & { label?: string | Ref<string> }
 type FieldIndex = Ref<Record<string, LegacyField | LegacyField[]>>
+type VeeForm = ReturnType<typeof useForm>
+type SubmitFactory = VeeForm['handleSubmit']['withControlled']
 type ValidationContext = {
-    setFieldValue: ReturnType<typeof useForm>['setFieldValue']
-    validateField?: ReturnType<typeof useForm>['validateField']
+    setFieldValue: VeeForm['setFieldValue']
+    validate: VeeForm['validate']
+    validateField?: VeeForm['validateField']
+    resetForm: VeeForm['resetForm']
+    handleReset?: VeeForm['handleReset']
+    handleSubmit?: VeeForm['handleSubmit']
+    submitForm?: VeeForm['submitForm']
     validateSchema?: (mode?: SchemaValidationMode | boolean) => Promise<Result | Result['results']>
     getAllPathStates?: () => PathState[]
     createPathState?: PathRegistration
@@ -76,7 +83,12 @@ function protectLegacyFieldSettlement(errors: Readonly<Ref<string[]>>, meta: Fie
     }
 }
 
-export function useFormValidation(initialValues: Values | undefined, getSchema: () => unknown) {
+export function useFormValidation(
+    initialValues: Values | undefined,
+    getSchema: () => unknown,
+    beforeValidation: () => void,
+    beforeReset: () => void,
+) {
     const schema = computed(getSchema)
     const hasSchema = computed(() => Boolean(schema.value))
     const initialSchema = schema.value
@@ -84,7 +96,10 @@ export function useFormValidation(initialValues: Values | undefined, getSchema: 
         ? initialSchema.cast({ ...initialValues })
         : initialValues
     const form = useForm({ initialValues: values })
+    const validateVeeForm = form.validate
     const validateVeeField = form.validateField
+    const resetVeeForm = form.resetForm
+    const submitVeeForm = form.submitForm
     const instance = getCurrentInstance() as ComponentInternalInstance & { provides: Record<symbol, unknown> }
 
     // vee-validate 4 的注入键随版本而异，内部和公开上下文均使用当前表单的 setFieldValue。
@@ -94,17 +109,35 @@ export function useFormValidation(initialValues: Values | undefined, getSchema: 
     const context = contexts[0]!
     const legacyIndex = context.fieldsByPath ?? context.fields
     const legacySchemaMode = !!context.fields
+    const veeIsValidating = context.isValidating
+    const localResetPending = ref(0)
+    const isValidating = computed(() => Boolean(veeIsValidating?.value) || localResetPending.value > 0)
+    let resetRevision = 0
+    let localResetScheduled = false
+    let localResetResults: Record<string, FieldResult> | undefined
 
     const createPathState = context.createPathState
     if (createPathState) {
-        context.createPathState = (path, options) => createPathState(path, {
-            ...options,
-            schema: computed(() => {
-                const active = schema.value
-                if (!isTypedSchema(active)) return toValue(options?.schema)
-                return { ...active, parse: active.parse, describe: () => active.describe?.(unref(path)) ?? {} }
-            }),
-        })
+        context.createPathState = (path, options) => {
+            const validateField = options?.validate
+            return createPathState(path, {
+                ...options,
+                validate: validateField && ((validationOptions) => {
+                    const pending = validateField(validationOptions)
+                    if (!localResetScheduled || validationOptions?.mode !== 'silent') return pending
+                    const reset = resetRevision
+                    localResetPending.value++
+                    return pending.finally(() => {
+                        if (reset === resetRevision) localResetPending.value--
+                    })
+                }),
+                schema: computed(() => {
+                    const active = schema.value
+                    if (!isTypedSchema(active)) return toValue(options?.schema)
+                    return { ...active, parse: active.parse, describe: () => active.describe?.(unref(path)) ?? {} }
+                }),
+            })
+        }
     }
 
     function registeredFields() {
@@ -119,7 +152,10 @@ export function useFormValidation(initialValues: Values | undefined, getSchema: 
 
     let revision = 0
     let latestAttempt = 0
-    let appliedAttempt = 0
+    let pendingVisibleAttempt = 0
+    let pendingSilentAttempt: { id: number; visiblePriority: number } | undefined
+    let appliedVisibleAttempt = 0
+    let appliedSilentAttempt = 0
     const displayedSchemaErrors = new Map<string, string>()
     const schemaValidity = new Map<string, boolean>()
     const pendingLegacyFields = new Map<string, { result?: FieldResult }>()
@@ -127,14 +163,23 @@ export function useFormValidation(initialValues: Values | undefined, getSchema: 
 
     function invalidateSchema() {
         revision++
-        if (context.isValidating) context.isValidating.value = false
+        pendingVisibleAttempt = 0
+        pendingSilentAttempt = undefined
+        appliedVisibleAttempt = 0
+        appliedSilentAttempt = 0
+        if (veeIsValidating) veeIsValidating.value = false
     }
 
     async function runSchemaValidation(mode: SchemaValidationMode) {
         const currentSchema = schema.value
         const currentRevision = revision
         const attempt = ++latestAttempt
-        if (context.isValidating) context.isValidating.value = true
+        const silent = mode === 'silent'
+        // 静默校验与显式校验重叠时，显式结果负责最终的错误和有效性。
+        const visiblePriority = pendingVisibleAttempt || attempt
+        if (silent) pendingSilentAttempt = { id: attempt, visiblePriority }
+        else pendingVisibleAttempt = attempt
+        if (veeIsValidating) veeIsValidating.value = true
         try {
             const fields = new Map(registeredFields().map(field => [field.path, field]))
             const evaluated = await evaluateSchema(currentSchema, form.values, fields)
@@ -150,20 +195,24 @@ export function useFormValidation(initialValues: Values | undefined, getSchema: 
             const errors = Object.fromEntries([...fieldResults].flatMap(([path, field]) =>
                 field.errors.length ? [[path, field.errors[0]!]] : [],
             ))
-            const current = currentRevision === revision && attempt >= appliedAttempt
+            const current = currentRevision === revision && (silent
+                ? appliedVisibleAttempt < visiblePriority && attempt >= appliedSilentAttempt
+                : attempt >= appliedVisibleAttempt)
             if (current) {
-                appliedAttempt = attempt
+                if (silent) appliedSilentAttempt = attempt
+                else appliedVisibleAttempt = attempt
                 const currentFields = new Map(registeredFields().map(field => [field.path, field]))
                 for (const [path, result] of fieldResults) {
                     const field = currentFields.get(path)
                     if (field) {
                         schemaValidity.set(path, result.valid)
                         if (mode === 'force') field.meta.validated = true
-                        if (mode === 'silent' || (mode === 'validated-only' && !field.meta.validated)) {
+                        if (silent || (mode === 'validated-only' && !field.meta.validated)) {
                             field.meta.valid = result.valid
                             continue
                         }
                     }
+                    if (silent) continue
                     const pendingLegacyField = pendingLegacyFields.get(path)
                     if (pendingLegacyField) pendingLegacyField.result = result
                     form.setFieldError(path, legacySchemaMode ? result.errors[0] : result.errors)
@@ -183,13 +232,19 @@ export function useFormValidation(initialValues: Values | undefined, getSchema: 
                 current,
             }
         } finally {
-            if (attempt === latestAttempt && currentRevision === revision && context.isValidating) {
-                context.isValidating.value = false
+            if (currentRevision === revision) {
+                if (pendingVisibleAttempt === attempt) pendingVisibleAttempt = 0
+                if (pendingSilentAttempt?.id === attempt) pendingSilentAttempt = undefined
+                if (veeIsValidating) {
+                    veeIsValidating.value = Boolean(pendingVisibleAttempt)
+                        || (pendingSilentAttempt !== undefined && appliedVisibleAttempt < pendingSilentAttempt.visiblePriority)
+                }
             }
         }
     }
 
     async function validateForFields(mode?: SchemaValidationMode | boolean) {
+        beforeValidation()
         const { result, current } = await (takeover ?? runSchemaValidation(
             typeof mode === 'string' ? mode : mode ? 'force' : 'validated-only',
         ))
@@ -204,7 +259,11 @@ export function useFormValidation(initialValues: Values | undefined, getSchema: 
     }
 
     Object.defineProperty(context, 'validateSchema', {
-        get: () => hasSchema.value ? validateForFields : undefined,
+        get: () => {
+            if (hasSchema.value) return validateForFields
+            const results = localResetResults
+            return results ? async () => ({ results }) : undefined
+        },
     })
 
     function clearSchemaValidation() {
@@ -278,9 +337,15 @@ export function useFormValidation(initialValues: Values | undefined, getSchema: 
     watch(() => hasSchema.value ? form.values : undefined, (values, previous) => {
         if (values && values === previous) invalidateSchema()
     }, { deep: true, flush: 'sync' })
-    onBeforeUnmount(invalidateSchema)
+    onBeforeUnmount(() => {
+        resetRevision++
+        localResetScheduled = false
+        localResetPending.value = 0
+        invalidateSchema()
+    })
 
     const validateField = async (path: string, options?: ValidationOptions): Promise<FieldResult> => {
+        beforeValidation()
         const normalized = normalizedPath(path)
         if (!hasSchema.value) {
             if (validateVeeField) {
@@ -300,8 +365,81 @@ export function useFormValidation(initialValues: Values | undefined, getSchema: 
         return fieldResult ?? validField()
     }
 
-    form.validateField = validateField
-    for (const target of contexts) target.validateField = validateField
+    const validate: VeeForm['validate'] = options => {
+        beforeValidation()
+        return validateVeeForm(options)
+    }
+    const resetForm: VeeForm['resetForm'] = (...args) => {
+        beforeValidation()
+        beforeReset()
+        const reset = ++resetRevision
+        localResetScheduled = false
+        localResetPending.value = 0
+        if (hasSchema.value) invalidateSchema()
+        resetVeeForm(...args)
+        if (!hasSchema.value && createPathState) {
+            // vee-validate 会在 nextTick 重新检查字段有效性，单独追踪这批规则的完成状态。
+            localResetScheduled = true
+            void nextTick(() => {
+                if (reset === resetRevision) localResetScheduled = false
+            })
+            displacePendingFieldRules()
+        }
+    }
 
-    return { form, schema, hasSchema, invalidateSchema, registeredFields }
+    function displacePendingFieldRules() {
+        const pending = context.getAllPathStates?.().filter(field => field.pending && field.validate)
+        if (!pending?.length) return
+        // 用当前字段状态替换 vee-validate 的在途可见校验。重置安排的静默校验仍执行实际规则。
+        localResetResults = Object.fromEntries(pending.map(field => {
+            let valid: boolean | undefined
+            return [field.path, {
+                get errors() {
+                    valid = field.valid
+                    return unref(field.errors) ?? []
+                },
+                get valid() { return valid ?? field.valid },
+            }]
+        }))
+        try {
+            for (const field of pending) {
+                const validated = field.validated
+                void field.validate?.()
+                field.validated = validated
+                field.pending = false
+            }
+        } finally {
+            localResetResults = undefined
+        }
+    }
+
+    function synchronizeSubmit(factory: SubmitFactory): SubmitFactory {
+        return (onValid, onInvalid) => event => {
+            beforeValidation()
+            const reset = resetRevision
+            return factory((values, actions) => {
+                beforeValidation()
+                return reset === resetRevision ? onValid(values, { ...actions, resetForm }) : undefined
+            }, onInvalid && (result => {
+                beforeValidation()
+                if (reset === resetRevision) onInvalid(result)
+            }))(event)
+        }
+    }
+
+    const handleSubmit = synchronizeSubmit(form.handleSubmit)
+    const withControlled = form.handleSubmit.withControlled
+    if (withControlled) Object.assign(handleSubmit, { withControlled: synchronizeSubmit(withControlled) })
+    const submitForm: VeeForm['submitForm'] = event => {
+        beforeValidation()
+        return submitVeeForm(event)
+    }
+    Object.assign(form, { validate, validateField, resetForm, handleSubmit, submitForm })
+    for (const target of contexts) {
+        Object.assign(target, { validate, validateField, resetForm, handleSubmit, submitForm })
+        if (veeIsValidating) target.isValidating = isValidating
+        if (target.handleReset) target.handleReset = () => resetForm()
+    }
+
+    return { form, schema, hasSchema, registeredFields }
 }
