@@ -43,23 +43,44 @@ const emit = defineEmits<{
     (e: 'switch', index: number): void
 }>()
 
-// 图像加载状态
-const isLoaded = ref(false)
-const hasError = ref(false)
+type ImageSourceKind = 'primary' | 'fallback'
+
+interface ImageSource {
+    src: string
+    url: string
+}
+
+interface ImageRequest {
+    source: ImageSource
+    kind: ImageSourceKind
+    key: symbol
+    status: 'loading' | 'loaded' | 'error'
+    reportLoad: boolean
+}
+
+const request = ref<ImageRequest>({
+    source: { src: props.src, url: props.src },
+    kind: 'primary',
+    key: Symbol(),
+    status: 'loading',
+    reportLoad: true,
+})
+let primaryUrl: string | undefined
 const isInView = ref(props.loading !== 'lazy')
-const isFallbackActive = ref(false)
 
 // 懒加载 observer
 const containerRef = ref<HTMLElement | null>(null)
 const imageRef = ref<HTMLImageElement | null>(null)
+let attachedRequest: { image: HTMLImageElement; key: symbol } | undefined
 let observer: IntersectionObserver | null = null
 
 // 大图预览状态
 const showViewer = ref(false)
 const viewerRef = ref<HTMLElement | null>(null)
-// 初始化即钳制到合法范围，避免越界 initialIndex 导致切换取模与展示不一致
-const getMaxIndex = () => Math.max((props.previewSrcList?.length ?? 1) - 1, 0)
-const currentIndex = ref(Math.min(Math.max(props.initialIndex, 0), getMaxIndex()))
+const previewCount = computed(() => props.previewSrcList.length)
+const boundPreviewIndex = (index: number) =>
+    Math.min(Math.max(Number.isNaN(index) ? 0 : Math.trunc(index), 0), Math.max(previewCount.value - 1, 0))
+const currentIndex = ref(boundPreviewIndex(props.initialIndex))
 
 // 变换状态
 const scale = ref(1)
@@ -76,20 +97,9 @@ let isDragging = false
 // 触发预览的元素：关闭时归还焦点（键盘/读屏用户不丢失浏览位置）
 let lastFocusedElement: HTMLElement | null = null
 
-const srcToShow = computed(() => {
-    if (isFallbackActive.value && props.fallback) {
-        return props.fallback
-    }
-    if (props.loading === 'lazy') {
-        return isInView.value ? props.src : ''
-    }
-    return props.src
-})
-
-const isLoading = computed(() => {
-    if (props.loading === 'lazy' && !isInView.value) return true
-    return !isLoaded.value && !hasError.value
-})
+const canLoad = computed(() => props.loading !== 'lazy' || isInView.value)
+const hasError = computed(() => request.value.status === 'error')
+const isLoading = computed(() => !hasError.value && (!canLoad.value || request.value.status === 'loading'))
 
 const imageStyle = computed(() => {
     return {
@@ -105,14 +115,7 @@ const previewImageStyle = computed(() => {
     }
 })
 
-const currentPreviewSrc = computed(() => {
-    if (props.previewSrcList && props.previewSrcList.length > 0) {
-        const len = props.previewSrcList.length
-        const index = Math.min(Math.max(currentIndex.value, 0), len - 1)
-        return props.previewSrcList[index] ?? props.src
-    }
-    return props.src
-})
+const currentPreviewSrc = computed(() => props.previewSrcList[currentIndex.value] ?? props.src)
 
 // 重置变换状态
 const resetTransform = () => {
@@ -122,71 +125,104 @@ const resetTransform = () => {
     offset.value = { x: 0, y: 0 }
 }
 
-// 观察 src/fallback 的变化，重置状态：
-// fallback 变更（主图失败后更换可用 fallback）同样需要复位，否则 v-if="!hasError" 会
-// 隐藏 img 导致新 fallback 永不加载、错误插槽永久显示
-watch(
-    () => [props.src, props.fallback],
-    () => {
-        isLoaded.value = false
-        hasError.value = false
-        isFallbackActive.value = false
+const resolveSource = (src: string, owner = imageRef.value?.ownerDocument ?? containerRef.value?.ownerDocument): ImageSource => {
+    if (!owner || !src) return { src, url: src }
+    try {
+        return { src, url: new URL(src, owner.baseURI).href }
+    } catch {
+        return { src, url: src }
     }
-)
+}
 
-watch(
-    () => props.initialIndex,
-    (val) => {
-        const len = props.previewSrcList?.length ?? 0
-        const maxIndex = len > 0 ? len - 1 : 0
-        currentIndex.value = Math.min(Math.max(val, 0), maxIndex)
+const selectSource = (source: ImageSource, kind: ImageSourceKind, remount = false) => {
+    const current = request.value
+    const sameSource = current.source.url === source.url
+    if (sameSource && !remount) {
+        current.kind = kind
+        return
     }
-)
+    request.value = {
+        source,
+        kind,
+        key: Symbol(),
+        status: 'loading',
+        // 原地址重新挂载时继续处理新元素的结果，同一资源成功时沿用已发出的 load。
+        reportLoad: !sameSource || current.status !== 'loaded',
+    }
+}
 
-watch(
-    () => props.previewSrcList,
-    (list) => {
-        if (list && list.length > 0) {
-            if (currentIndex.value >= list.length) {
-                currentIndex.value = list.length - 1
-            } else if (currentIndex.value < 0) {
-                currentIndex.value = 0
-            }
+const getFallbackSource = (): ImageSource | undefined => {
+    if (!props.fallback) return
+    const fallback = resolveSource(props.fallback)
+    return fallback.url !== primaryUrl ? fallback : undefined
+}
+
+const updateSource = (srcChanged: boolean, remount = false) => {
+    if (srcChanged || remount) {
+        const primary = resolveSource(props.src)
+        if (primary.url !== primaryUrl || (remount && request.value.kind === 'primary')) {
+            primaryUrl = primary.url
+            selectSource(primary, 'primary', remount)
         }
-    },
-    { deep: true, immediate: true }
+    }
+
+    if (request.value.kind === 'fallback' || hasError.value) {
+        const fallback = getFallbackSource()
+        if (fallback) {
+            selectSource(fallback, 'fallback', remount)
+        } else if (request.value.kind === 'fallback') {
+            const primary = resolveSource(props.src)
+            primaryUrl = primary.url
+            selectSource(primary, 'primary', remount)
+        }
+    }
+}
+
+watch(
+    [() => props.src, () => props.fallback],
+    ([src], [previousSrc]) => updateSource(src !== previousSrc)
 )
+
+watch(canLoad, (available) => {
+    if (available && !hasError.value) updateSource(false, true)
+})
+
+watch(
+    [() => props.initialIndex, previewCount],
+    ([index], [previousIndex]) => {
+        currentIndex.value = boundPreviewIndex(Object.is(index, previousIndex) ? currentIndex.value : index)
+    }
+)
+
+const isPendingRequestEvent = (event: Event) =>
+    attachedRequest?.key === request.value.key && event.currentTarget === attachedRequest.image
+    && request.value.status === 'loading'
 
 const handleLoad = (e: Event) => {
-    if (isLoaded.value && !hasError.value) return
-    isLoaded.value = true
-    hasError.value = false
-    emit('load', e)
+    if (!isPendingRequestEvent(e)) return
+    request.value.status = 'loaded'
+    if (request.value.reportLoad) emit('load', e)
 }
 
 const handleError = (e: Event) => {
-    if (props.fallback && !isFallbackActive.value) {
-        isFallbackActive.value = true
-        hasError.value = false
-    } else {
-        hasError.value = true
-        isLoaded.value = false
-        emit('error', e)
+    if (!isPendingRequestEvent(e)) return
+
+    if (request.value.kind === 'primary') {
+        const fallback = getFallbackSource()
+        if (fallback) {
+            selectSource(fallback, 'fallback')
+            return
+        }
     }
+
+    request.value.status = 'error'
+    emit('error', e)
 }
 
 const handlePreview = () => {
     if (!props.preview) return
-    if (props.previewSrcList && props.previewSrcList.length > 0) {
-        const index = props.previewSrcList.indexOf(props.src)
-        if (index !== -1) {
-            currentIndex.value = index
-        } else {
-            currentIndex.value = props.initialIndex
-        }
-    } else {
-        currentIndex.value = 0
-    }
+    const matchingIndex = props.previewSrcList.indexOf(props.src)
+    currentIndex.value = boundPreviewIndex(matchingIndex === -1 ? props.initialIndex : matchingIndex)
     resetTransform()
     // 记录触发元素，关闭预览时归还焦点，避免键盘/读屏用户丢失浏览位置
     const activeEl = getDocument()?.activeElement
@@ -222,25 +258,17 @@ const handleMaskClick = () => {
 }
 
 // 切换图片（切换前清理拖拽监听，避免基于过期基线继续更新 offset）
-const prevImage = () => {
-    const list = props.previewSrcList.length > 0 ? props.previewSrcList : [props.src]
-    if (list.length <= 1) return
+const switchImage = (step: -1 | 1) => {
+    const count = previewCount.value
+    if (count <= 1) return
     endDrag()
-    const len = list.length
-    currentIndex.value = (currentIndex.value - 1 + len) % len
+    currentIndex.value = (currentIndex.value + step + count) % count
     resetTransform()
     emit('switch', currentIndex.value)
 }
 
-const nextImage = () => {
-    const list = props.previewSrcList.length > 0 ? props.previewSrcList : [props.src]
-    if (list.length <= 1) return
-    endDrag()
-    const len = list.length
-    currentIndex.value = (currentIndex.value + 1) % len
-    resetTransform()
-    emit('switch', currentIndex.value)
-}
+const prevImage = () => switchImage(-1)
+const nextImage = () => switchImage(1)
 
 // 变换操作
 const zoomIn = () => {
@@ -285,7 +313,7 @@ const handleDragMove = (e: MouseEvent) => {
     }
 }
 
-// 统一清理拖拽监听：closeViewer/prevImage/nextImage 中断拖拽时也须调用，
+// 统一清理拖拽监听：关闭预览或切换图片中断拖拽时也须调用，
 // 否则 document 级监听残留会基于过期基线继续更新 offset
 const endDrag = () => {
     isDragging = false
@@ -345,22 +373,34 @@ const initObserver = () => {
     observer.observe(containerRef.value)
 }
 
-const syncImageLoadState = () => {
-    const image = imageRef.value
-    if (!image?.complete || isLoaded.value || hasError.value) return
-
-    image.dispatchEvent(new Event(image.naturalWidth > 0 ? 'load' : 'error'))
+// <base> 可以在请求发出后变化，保留该元素开始加载时的地址用于后续比较。
+const recordRequestSource = (image: HTMLImageElement) => {
+    const current = request.value
+    if (attachedRequest?.image === image || image.getAttribute('src') !== current.source.src) return
+    attachedRequest = { image, key: current.key }
+    current.source.url = image.currentSrc || resolveSource(current.source.src, image.ownerDocument).url
+    if (current.kind === 'primary') primaryUrl = current.source.url
 }
 
+watch(imageRef, (image) => {
+    if (image) recordRequestSource(image)
+    else attachedRequest = undefined
+}, { flush: 'post' })
+
 onMounted(() => {
-    syncImageLoadState()
+    const image = imageRef.value
+    if (image) {
+        recordRequestSource(image)
+        if (image.complete && request.value.status === 'loading') {
+            image.dispatchEvent(new Event(image.naturalWidth > 0 ? 'load' : 'error'))
+        }
+    }
     if (props.loading === 'lazy') {
         initObserver()
     }
 })
 
-// loading 运行时变化（eager ↔ lazy）时同步重建/销毁 observer：
-// eager→lazy 不初始化的话，srcToShow 会因 isInView=false 返回空串，图片永久停在占位符
+// loading 运行时变化（eager ↔ lazy）时同步重建/销毁 observer
 watch(
     () => props.loading,
     (val) => {
@@ -405,9 +445,10 @@ const imageClasses = computed(() =>
         :class="rootClasses"
     >
         <img
-            v-if="!hasError && srcToShow"
+            v-if="canLoad && !hasError && request.source.src"
+            :key="request.key"
             ref="imageRef"
-            :src="srcToShow"
+            :src="request.source.src"
             :alt="alt"
             :class="imageClasses"
             :style="imageStyle"
@@ -461,7 +502,7 @@ const imageClasses = computed(() =>
 
                 <!-- 切换上一张 -->
                 <Button
-                    v-if="previewSrcList && previewSrcList.length > 1"
+                    v-if="previewCount > 1"
                     variant="default"
                     size="icon"
                     class="absolute left-6 w-12 h-12"
@@ -475,7 +516,7 @@ const imageClasses = computed(() =>
 
                 <!-- 切换下一张 -->
                 <Button
-                    v-if="previewSrcList && previewSrcList.length > 1"
+                    v-if="previewCount > 1"
                     variant="default"
                     size="icon"
                     class="absolute right-6 w-12 h-12"

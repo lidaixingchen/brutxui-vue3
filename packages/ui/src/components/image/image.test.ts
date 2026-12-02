@@ -25,6 +25,15 @@ const CACHED_IMAGE_WIDTH = 1
 describe('Image Component', () => {
     let wrapper: any = null
     let imageComplete: MockInstance<() => boolean>
+    let base: HTMLBaseElement | undefined
+
+    const setBase = (href: string) => {
+        if (!base) {
+            base = document.createElement('base')
+            document.head.append(base)
+        }
+        base.href = href
+    }
 
     beforeEach(() => {
         wrapper = null
@@ -39,6 +48,8 @@ describe('Image Component', () => {
             wrapper.unmount()
         }
         document.body.innerHTML = ''
+        base?.remove()
+        base = undefined
         vi.restoreAllMocks()
     })
 
@@ -87,6 +98,118 @@ describe('Image Component', () => {
 
         // 触发后，placeholder 应该消失
         expect(wrapper.find('.test-placeholder').exists()).toBe(false)
+    })
+
+    it('keeps an already loaded request when only the unused fallback or URL spelling changes', async () => {
+        const src = '/images/primary.jpg'
+        wrapper = mount(Image, { props: { src, fallback: '/images/backup.jpg' } })
+
+        const image = wrapper.get('img')
+        await image.trigger('load')
+        await wrapper.setProps({ src: new URL(src, document.baseURI).href, fallback: '/images/new-backup.jpg' })
+
+        expect(wrapper.get('img').element).toBe(image.element)
+        expect(wrapper.text()).not.toContain('加载中')
+        expect(wrapper.emitted('load')).toHaveLength(1)
+    })
+
+    it('keeps a loaded fallback when it becomes the primary image', async () => {
+        const fallback = '/images/backup.jpg'
+        wrapper = mount(Image, { props: { src: '/images/failed.jpg', fallback } })
+
+        await wrapper.get('img').trigger('error')
+        const image = wrapper.get('img')
+        await image.trigger('load')
+        await wrapper.setProps({ src: fallback })
+
+        expect(wrapper.get('img').element).toBe(image.element)
+        expect(wrapper.text()).not.toContain('加载中')
+        expect(wrapper.emitted('load')).toHaveLength(1)
+    })
+
+    it('settles a shared failed URL once and loads a new fallback when supplied', async () => {
+        const src = '/images/failed.jpg'
+        const replacement = '/images/backup.jpg'
+        wrapper = mount(Image, { props: { src, fallback: new URL(src, document.baseURI).href } })
+
+        const image = wrapper.get('img').element as HTMLImageElement
+        const failure = new Event('error')
+        image.dispatchEvent(failure)
+        await nextTick()
+        expect(wrapper.find('img').exists()).toBe(false)
+        expect(wrapper.emitted('error')).toEqual([[failure]])
+
+        await wrapper.setProps({ fallback: replacement })
+        expect(wrapper.get('img').attributes('src')).toBe(replacement)
+        image.dispatchEvent(new Event('load'))
+        image.dispatchEvent(new Event('error'))
+        await nextTick()
+        expect(wrapper.emitted('load')).toBeUndefined()
+        expect(wrapper.emitted('error')).toEqual([[failure]])
+
+        await wrapper.get('img').trigger('load')
+        expect(wrapper.emitted('load')).toHaveLength(1)
+        expect(wrapper.text()).not.toContain('加载中')
+    })
+
+    it('keeps a recovered primary when a new fallback is configured', async () => {
+        const src = '/images/primary.jpg'
+        wrapper = mount(Image, { props: { src, fallback: '/images/backup.jpg' } })
+
+        await wrapper.get('img').trigger('error')
+        await wrapper.get('img').trigger('load')
+        await wrapper.setProps({ fallback: undefined })
+        await wrapper.get('img').trigger('load')
+        await wrapper.setProps({ fallback: '/images/unused.jpg' })
+
+        expect(wrapper.get('img').attributes('src')).toBe(src)
+        expect(wrapper.emitted('load')).toHaveLength(2)
+        expect(wrapper.text()).not.toContain('加载中')
+    })
+
+    it('resolves relative image sources against the owning document', async () => {
+        setBase('https://example.com/parent/')
+        const iframe = document.createElement('iframe')
+        iframe.srcdoc = '<base href="https://example.com/frame/">'
+        document.body.append(iframe)
+        const owner = iframe.contentDocument!
+        const fallback = 'https://example.com/parent/image.jpg'
+        wrapper = mount(Image, { attachTo: owner.body, props: { src: 'image.jpg', fallback } })
+
+        expect(wrapper.get('img').element.ownerDocument).toBe(owner)
+        await wrapper.get('img').trigger('error')
+        expect(wrapper.get('img').attributes('src')).toBe(fallback)
+        expect(wrapper.emitted('error')).toBeUndefined()
+    })
+
+    it('compares a new source to the URL requested before the base changed', async () => {
+        setBase('https://example.com/old/')
+        wrapper = mount(Image, { props: { src: 'image.jpg' } })
+        const image = wrapper.get('img').element
+        await wrapper.get('img').trigger('load')
+
+        setBase('https://example.com/new/')
+        const src = 'https://example.com/new/image.jpg'
+        await wrapper.setProps({ src })
+        expect(wrapper.get('img').element).not.toBe(image)
+        expect(wrapper.get('img').attributes('src')).toBe(src)
+        await wrapper.get('img').trigger('load')
+        expect(wrapper.emitted('load')).toHaveLength(2)
+    })
+
+    it('settles an error from a new resource requested after leaving lazy mode', async () => {
+        setBase('https://example.com/old/')
+        wrapper = mount(Image, { props: { src: 'image.jpg' } })
+        await wrapper.get('img').trigger('load')
+        await wrapper.setProps({ loading: 'lazy' })
+        expect(wrapper.find('img').exists()).toBe(false)
+
+        setBase('https://example.com/new/')
+        await wrapper.setProps({ loading: 'eager' })
+        expect(wrapper.text()).toContain('加载中')
+        await wrapper.get('img').trigger('error')
+        expect(wrapper.find('img').exists()).toBe(false)
+        expect(wrapper.emitted('error')).toHaveLength(1)
     })
 
     it('settles loading state when the image completed before mount listeners attach', async () => {
@@ -150,12 +273,14 @@ describe('Image Component', () => {
         await img.trigger('error')
 
         // 此时 src 应该切换为 fallback 并没有显示错误插槽（因为正在加载 fallback）
-        expect(img.attributes('src')).toBe('https://example.com/fallback.jpg')
+        const fallback = wrapper.get('img')
+        expect(fallback.attributes('src')).toBe('https://example.com/fallback.jpg')
         expect(wrapper.find('.test-error').exists()).toBe(false)
 
         // 触发 fallback 的 load 成功
-        await img.trigger('load')
+        await fallback.trigger('load')
         expect(wrapper.find('.test-error').exists()).toBe(false)
+        expect(wrapper.emitted('load')).toHaveLength(1)
     })
 
     it('uses fallback image and shows error slot if fallback also fails', async () => {
@@ -173,7 +298,7 @@ describe('Image Component', () => {
         // 第一次主图错误，切为 fallback
         await img.trigger('error')
         // 第二次 fallback 错误，最终显示 error 插槽
-        await img.trigger('error')
+        await wrapper.get('img').trigger('error')
 
         expect(wrapper.find('.test-error').exists()).toBe(true)
     })
@@ -379,6 +504,50 @@ describe('Image Component', () => {
         expect(document.body.querySelector('[data-testid="image-viewer-canvas"]')).toBeNull()
     })
 
+    it.each([[-7, 'ArrowLeft', 0, 2], [4, 'ArrowRight', 2, 0]] as const)(
+        'opens and reopens at the bounded index for initialIndex %i',
+        async (initialIndex, key, openedIndex, switchedIndex) => {
+            const previewSrcList = ['/images/first.jpg', '/images/second.jpg', '/images/third.jpg']
+            wrapper = mount(Image, { props: { src: '/images/main.jpg', preview: true, previewSrcList, initialIndex } })
+
+            await wrapper.get('img').trigger('click')
+            const overlay = document.body.querySelector('[role="dialog"]')!
+            const preview = overlay.querySelector('img')!
+            expect(preview.getAttribute('src')).toBe(previewSrcList[openedIndex])
+
+            overlay.dispatchEvent(new KeyboardEvent('keydown', { key }))
+            await nextTick()
+            expect(preview.getAttribute('src')).toBe(previewSrcList[switchedIndex])
+            expect(wrapper.emitted('switch')).toEqual([[switchedIndex]])
+
+            overlay.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+            await nextTick()
+            await wrapper.get('img').trigger('click')
+            expect(document.body.querySelector('[role="dialog"] img')?.getAttribute('src')).toBe(previewSrcList[openedIndex])
+        },
+    )
+
+    it('returns to the first position when an empty preview list is refilled', async () => {
+        const src = '/images/main.jpg'
+        const previewSrcList = ['/images/first.jpg', '/images/second.jpg', '/images/third.jpg']
+        wrapper = mount(Image, { props: { src, preview: true, previewSrcList, initialIndex: 2 } })
+
+        await wrapper.get('img').trigger('click')
+        const preview = document.body.querySelector('[role="dialog"] img')!
+        expect(preview.getAttribute('src')).toBe(previewSrcList[2])
+
+        await wrapper.setProps({ previewSrcList: [] })
+        expect(preview.getAttribute('src')).toBe(src)
+        await wrapper.setProps({ previewSrcList })
+        expect(preview.getAttribute('src')).toBe(previewSrcList[0])
+
+        const next = document.body.querySelector<HTMLButtonElement>('[data-testid="image-viewer-next"]')!
+        next.click()
+        await nextTick()
+        expect(preview.getAttribute('src')).toBe(previewSrcList[1])
+        expect(wrapper.emitted('switch')).toEqual([[1]])
+    })
+
     it('resets error state and reloads when fallback changes', async () => {
         wrapper = mount(Image, {
             props: {
@@ -395,13 +564,12 @@ describe('Image Component', () => {
         await wrapper.find('img').trigger('error')
         expect(wrapper.find('img').exists()).toBe(false)
 
-        // 更换为可用 fallback → 状态复位，主图重新加载；主图再次失败后使用新 fallback
+        // 更换备用地址后加载新的备用图片。
         await wrapper.setProps({ fallback: 'https://example.com/fb2.jpg' })
-        expect(wrapper.find('img').exists()).toBe(true)
-        expect(wrapper.find('img').attributes('src')).toBe('https://example.com/fail1.jpg')
-
-        await wrapper.find('img').trigger('error')
-        expect(wrapper.find('img').attributes('src')).toBe('https://example.com/fb2.jpg')
+        expect(wrapper.get('img').attributes('src')).toBe('https://example.com/fb2.jpg')
+        await wrapper.get('img').trigger('load')
+        expect(wrapper.emitted('error')).toHaveLength(1)
+        expect(wrapper.emitted('load')).toHaveLength(1)
     })
 
     it('closes viewer when preview prop becomes false', async () => {

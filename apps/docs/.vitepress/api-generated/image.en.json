@@ -113,7 +113,7 @@
             "literals": [],
             "references": []
           },
-          "description": "Provides the image URLs navigable in the preview viewer. Previous and next controls appear when the list has multiple entries.",
+          "description": "Provides the image URLs for preview navigation. A shorter list keeps the current position if it still exists, or moves to the last item. An empty list shows src and resets the position to the first item.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
@@ -145,7 +145,7 @@
             "literals": [],
             "references": []
           },
-          "description": "Sets the list index selected when the preview viewer opens.",
+          "description": "Sets the zero-based preview index, clamped to the list bounds. When opening, the viewer selects the matching src entry first if present.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
@@ -279,7 +279,7 @@
             "literals": [],
             "references": []
           },
-          "description": "A fallback image URL tried after the primary image fails. The component enters its error state and emits error only if the fallback also fails.",
+          "description": "A fallback image URL used after the primary image fails. The primary and fallback share a load result when both resolve to the same URL. Changing the fallback URL after the primary fails loads the new fallback.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
@@ -363,7 +363,7 @@
             "literals": [],
             "references": []
           },
-          "description": "Emitted with the final native image error event when both the primary and fallback images fail to load.",
+          "description": "Emitted with the current image’s error event when loading fails and there is no other fallback URL to try.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue"
@@ -414,7 +414,7 @@
             "literals": [],
             "references": []
           },
-          "description": "Emitted with the new image-list index after the preview viewer switches images.",
+          "description": "Emitted with the new valid list index when preview buttons or arrow keys switch images.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue"

@@ -147,8 +147,8 @@ A: Lazy loading relies on IntersectionObserver, which requires the component con
 
 **Q: How do I navigate between images in the preview?**
 
-A: You need to pass a `previewSrcList` array. Inside the preview modal, you can navigate using the arrow buttons or keyboard arrow keys. If the list contains one or zero items, the navigation buttons are hidden.
+A: Pass a `previewSrcList` array and use the arrow buttons or arrow keys to cycle through it. On open, the viewer selects the entry matching `src`, or starts at `initialIndex` clamped to the first or last entry when needed. An empty list shows `src` and resets the position to the first entry.
 
 **Q: What happens if the `fallback` image also fails to load?**
 
-A: When the fallback image also fails, the component enters its error state, displays the `error` slot content (or the default error placeholder), and emits the `error` event.
+A: The component displays the `error` slot or the default error placeholder and emits `error`. If the primary and fallback resolve to the same URL, one failure is enough to enter the error state. Set a different `fallback` to load another image.

@@ -113,7 +113,7 @@
             "literals": [],
             "references": []
           },
-          "description": "设置预览器可切换的图片 URL 列表；包含多个地址时会显示上一张和下一张操作。",
+          "description": "设置预览器可切换的图片 URL 列表。列表缩短时保留仍有效的位置，超出范围时显示末项。列表为空时显示 src，并将位置重置为首项。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
@@ -145,7 +145,7 @@
             "literals": [],
             "references": []
           },
-          "description": "设置打开预览器时选中的列表索引。",
+          "description": "设置从 0 开始的预览索引，并限制在列表范围内。打开时优先选择列表中与 src 匹配的图片。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
@@ -279,7 +279,7 @@
             "literals": [],
             "references": []
           },
-          "description": "主图片加载失败后尝试加载的备用图片 URL；备用图片也失败时才进入错误状态并发出 error。",
+          "description": "主图加载失败后尝试的备用图片 URL。主图与备用图指向同一 URL 时共用加载结果。主图失败后更换备用 URL 会加载新的备用图。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
@@ -363,7 +363,7 @@
             "literals": [],
             "references": []
           },
-          "description": "主图片加载失败且备用图片也未能加载时，携带最后一次原生图片错误事件发出。",
+          "description": "当前图片加载失败且已无其他备用地址可尝试时，携带该图片的错误事件发出。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue"
@@ -414,7 +414,7 @@
             "literals": [],
             "references": []
           },
-          "description": "预览器切换到另一张图片后，携带新的图片列表索引发出。",
+          "description": "使用预览按钮或方向键切换图片时，携带新的有效列表索引发出。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue"
