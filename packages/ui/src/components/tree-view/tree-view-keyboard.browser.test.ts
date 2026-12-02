@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { userEvent } from 'vitest/browser'
-import { defineComponent, h, nextTick, ref } from 'vue'
+import { defineComponent, h, nextTick, onUpdated, ref } from 'vue'
 import { mount } from '@/test/browser-mount'
 import TreeView from './TreeView.vue'
 import type { SelectionMode, TreeNode } from './types'
@@ -242,5 +242,260 @@ describe('TreeView keyboard navigation in nested trees', () => {
 
         await userEvent.keyboard('{ArrowDown}')
         expect(document.activeElement).toBe(treeItem('Next'))
+    })
+})
+
+const alpha = { id: 'alpha', label: 'Alpha' }
+const beta = { id: 'beta', label: 'Beta' }
+const gamma = { id: 'gamma', label: 'Gamma' }
+
+function branches(left: TreeNode[], right: TreeNode[]): TreeNode[] {
+    return [
+        { id: 'left', label: 'Left', children: left },
+        { id: 'right', label: 'Right', children: right },
+        { id: 'tail', label: 'Tail' },
+    ]
+}
+
+function mountUpdatingTree({ expandRight = true, moveFocusOnUpdate = false, scrollable = false } = {}) {
+    const nodes = ref(branches([alpha, beta], [gamma]))
+    const before = ref<HTMLButtonElement | null>(null)
+    const after = ref<HTMLButtonElement | null>(null)
+    const viewport = ref<HTMLDivElement | null>(null)
+    const events: unknown[] = []
+    let pendingNodes: TreeNode[] | undefined
+    wrapper = mount(defineComponent({
+        setup() {
+            onUpdated(() => {
+                if (moveFocusOnUpdate) after.value?.focus()
+                if (pendingNodes) {
+                    nodes.value = pendingNodes
+                    pendingNodes = undefined
+                }
+            })
+            return () => h('div', [
+                h('button', { ref: before }, 'Before'),
+                h('div', {
+                    ref: viewport,
+                    style: scrollable ? { height: '4rem', overflowY: 'auto', overflowAnchor: 'none' } : undefined,
+                }, [h(TreeView, {
+                    nodes: nodes.value,
+                    modelValue: 'alpha',
+                    defaultExpanded: expandRight ? ['left', 'right'] : ['left'],
+                    'onUpdate:modelValue': id => events.push(id),
+                    'onUpdate:expanded': ids => events.push(ids),
+                    onSelect: node => events.push(node),
+                    onExpand: (id, expanded) => events.push([id, expanded]),
+                })]),
+                h('button', { ref: after }, 'After'),
+            ])
+        },
+    }))
+    function replaceInSameFlush(first: TreeNode[], last: TreeNode[]) {
+        pendingNodes = last
+        nodes.value = first
+    }
+    return { nodes, before, after, viewport, events, replaceInSameFlush }
+}
+
+async function focusBeta(before: HTMLButtonElement) {
+    before.focus()
+    await userEvent.tab()
+    expect(document.activeElement).toBe(treeItem('Alpha'))
+    await userEvent.keyboard('{ArrowDown}')
+    expect(document.activeElement).toBe(treeItem('Beta'))
+}
+
+describe('TreeView focus continuity after a parent updates nodes', () => {
+    it.each([
+        { name: 'reorders', updated: branches([beta, alpha], [gamma]), sameItem: true, focus: 'Beta', next: 'Alpha' },
+        { name: 'moves', updated: branches([alpha], [gamma, beta]), sameItem: false, focus: 'Beta', next: 'Tail' },
+        { name: 'removes', updated: branches([alpha], [gamma]), sameItem: false, focus: 'Left', next: 'Alpha' },
+        { name: 'removes the ancestor of', updated: branches([], [gamma, alpha]).slice(1), sameItem: false, focus: 'Right', next: 'Gamma' },
+        { name: 'renames', updated: branches([alpha, { ...beta, label: 'Renamed' }], [gamma]), sameItem: true, focus: 'Renamed', next: 'Right' },
+        { name: 'moves and disables', updated: branches([alpha], [gamma, { ...beta, disabled: true }]), sameItem: false, focus: 'Left', next: 'Alpha' },
+    ])('$name the focused item', async ({ updated, sameItem, focus, next }) => {
+        const { nodes, before, events } = mountUpdatingTree()
+        await focusBeta(before.value!)
+        const original = document.activeElement
+
+        nodes.value = updated
+        await nextTick()
+        await expect.poll(() => document.activeElement).toBe(treeItem(focus))
+        expect(document.activeElement === original).toBe(sameItem)
+
+        await userEvent.keyboard('{ArrowDown}')
+        expect(document.activeElement).toBe(treeItem(next))
+        const entries = wrapper!.element.querySelectorAll('[role="treeitem"][tabindex="0"]')
+        expect(entries).toHaveLength(1)
+        expect(entries[0]).toBe(treeItem('Alpha'))
+        expect(treeItem('Alpha').getAttribute('aria-selected')).toBe('true')
+        expect(events).toEqual([])
+    })
+
+    it('focuses the old ancestor when a child moves below a collapsed branch', async () => {
+        const { nodes, before } = mountUpdatingTree({ expandRight: false })
+        await focusBeta(before.value!)
+        nodes.value = branches([alpha], [gamma, beta])
+        await expect.poll(() => document.activeElement).toBe(treeItem('Left'))
+        await userEvent.keyboard('{ArrowDown}')
+        expect(document.activeElement).toBe(treeItem('Alpha'))
+        expect(treeItem('Right').getAttribute('aria-expanded')).toBe('false')
+    })
+
+    it('keeps focus on the control chosen by the parent during its update', async () => {
+        const { nodes, before, after } = mountUpdatingTree({ moveFocusOnUpdate: true })
+        await focusBeta(before.value!)
+        nodes.value = branches([alpha], [gamma, beta])
+        await nextTick()
+        await nextTick()
+        expect(document.activeElement).toBe(after.value)
+    })
+
+    it('restores focus using the last data when the parent updates again in the same flush', async () => {
+        const { before, replaceInSameFlush } = mountUpdatingTree()
+        await focusBeta(before.value!)
+        replaceInSameFlush(branches([alpha], [gamma]), branches([alpha], [gamma, beta]))
+        await nextTick()
+        await expect.poll(() => document.activeElement).toBe(treeItem('Beta'))
+        await userEvent.keyboard('{ArrowDown}')
+        expect(document.activeElement).toBe(treeItem('Tail'))
+    })
+
+    it.each(['outside', 'inside'])('keeps closed node payloads unread when toggling another branch with focus %s', async (focus) => {
+        let reads = 0
+        const before = ref<HTMLButtonElement | null>(null)
+        const hiddenNodeCount = 64
+        const nodes: TreeNode[] = [
+            { id: 'toggle', label: 'Toggle', children: [alpha] },
+            {
+                id: 'hidden', label: 'Closed',
+                children: Array.from({ length: hiddenNodeCount }, (_, index) => ({
+                    id: `closed-${index}`,
+                    label: `Closed ${index}`,
+                    data: { get metric() { reads++; return index } },
+                })),
+            },
+        ]
+        wrapper = mount(defineComponent({
+            setup: () => () => h('div', [
+                h('button', { ref: before }, 'Before'),
+                h(TreeView, { nodes }),
+            ]),
+        }))
+        before.value!.focus()
+        if (focus === 'inside') await userEvent.tab()
+        const active = document.activeElement
+        const toggle = treeItem('Toggle')
+        const row = toggle.firstElementChild as HTMLElement
+        reads = 0
+        row.click()
+        await nextTick()
+        expect(toggle.getAttribute('aria-expanded')).toBe('true')
+        row.click()
+        await nextTick()
+        expect(toggle.getAttribute('aria-expanded')).toBe('false')
+        expect(document.activeElement).toBe(active)
+        expect(reads).toBe(0)
+    })
+
+    it('keeps the viewport scroll offset when restoring focus below the viewport', async () => {
+        const { nodes, before, viewport } = mountUpdatingTree({ scrollable: true })
+        await focusBeta(before.value!)
+        const list = viewport.value!
+        list.scrollTop = 0
+        nodes.value = branches([alpha], [
+            ...Array.from({ length: 20 }, (_, index) => ({ id: `extra-${index}`, label: `Extra ${index}` })),
+            beta,
+        ])
+        await nextTick()
+        await expect.poll(() => document.activeElement).toBe(treeItem('Beta'))
+        expect(treeItem('Beta').getBoundingClientRect().top).toBeGreaterThan(list.getBoundingClientRect().bottom)
+        expect(list.scrollTop).toBe(0)
+        await userEvent.keyboard('{ArrowDown}')
+        expect(document.activeElement).toBe(treeItem('Tail'))
+        expect(list.scrollTop).toBeGreaterThan(0)
+    })
+
+    it('leaves Tab on the next control when the focused tree becomes empty', async () => {
+        const { nodes, before, after } = mountUpdatingTree()
+        await focusBeta(before.value!)
+        nodes.value = []
+        await nextTick()
+        await nextTick()
+        expect(document.activeElement).toBe(document.body)
+        before.value!.focus()
+        await userEvent.tab()
+        expect(document.activeElement).toBe(after.value)
+    })
+
+    it('limits focus recovery to the nearest tree', async () => {
+        const { nodes } = mountUpdatingTree()
+        const innerHost = document.createElement('div')
+        treeItem('Beta').append(innerHost)
+        const inner = mount(TreeView, { attachTo: innerHost, props: { nodes: [beta] } })
+        try {
+            treeItem('Beta').focus()
+            await userEvent.tab()
+            expect(document.activeElement).toBe(inner.element.querySelector('[role="treeitem"]'))
+
+            nodes.value = branches([alpha], [gamma, beta])
+            await nextTick()
+            await nextTick()
+            expect(document.activeElement).toBe(document.body)
+        } finally {
+            inner.unmount()
+        }
+    })
+})
+
+async function mountLoadingTree(echoNodes: boolean) {
+    const nodes = ref<TreeNode[]>(branches([alpha, beta], [gamma]))
+    const before = ref<HTMLButtonElement | null>(null)
+    let finishLoad!: (loadedNodes: TreeNode[]) => void
+    const load = () => new Promise<TreeNode[]>(resolve => { finishLoad = resolve })
+    wrapper = mount(defineComponent({
+        setup: () => () => h('div', [
+            h('button', { ref: before }, 'Before'),
+            h(TreeView, {
+                nodes: nodes.value,
+                modelValue: 'alpha',
+                lazy: true,
+                load,
+                'onUpdate:nodes': next => {
+                    if (echoNodes) nodes.value = next
+                },
+            }),
+        ]),
+    }))
+    before.value!.focus()
+    await userEvent.tab()
+    expect(document.activeElement).toBe(treeItem('Left'))
+    await userEvent.keyboard('{ArrowRight}{ArrowDown}{ArrowDown}')
+    expect(document.activeElement).toBe(treeItem('Beta'))
+    return { nodes, finishLoad }
+}
+
+describe('TreeView focus continuity after in-place node updates', () => {
+    it('hands focus back to the branch when an asynchronous load removes a focused child', async () => {
+        const { finishLoad } = await mountLoadingTree(false)
+        finishLoad([alpha])
+        await expect.poll(() => document.activeElement).toBe(treeItem('Left'))
+        await userEvent.keyboard('{ArrowDown}')
+        expect(document.activeElement).toBe(treeItem('Alpha'))
+    })
+
+    it('restores the keyed row after its parent reverses the echoed child array in place', async () => {
+        const { nodes, finishLoad } = await mountLoadingTree(true)
+        finishLoad([alpha, beta])
+        await expect.poll(() => nodes.value[0]?.loaded).toBe(true)
+        const row = treeItem('Beta')
+        expect(document.activeElement).toBe(row)
+
+        nodes.value[0]!.children!.reverse()
+        await nextTick()
+        await expect.poll(() => document.activeElement).toBe(row)
+        await userEvent.keyboard('{ArrowDown}')
+        expect(document.activeElement).toBe(treeItem('Alpha'))
     })
 })

@@ -197,6 +197,7 @@ interface TreeSelectLocale {
 - **ARIA 属性**：触发器使用 `role="combobox"` 和 `aria-expanded`；下拉列表使用 `role="tree"` 和 `role="treeitem"`；多选模式下添加 `aria-multiselectable`；禁用状态下使用 `aria-disabled`
 - **名称关联**：原生触发按钮支持通过 `id` 与 `Label` 的 `for` 关联。名称优先级为 `ariaLabelledby`、`ariaLabel`、关联的可见 `Label`、当前占位文案。占位文案通过原生 `title` 提供名称回退，也会显示浏览器悬停提示；面板内搜索框使用独立名称。
 - **焦点管理**：使用 roving tabindex 管理焦点；禁用节点设置 `tabindex="-1"`
+- **数据更新后的导航**：树项有焦点时，重新排序或移动后可通过方向键从同一节点继续。若该节点已移除或移到折叠分支，焦点由仍可用的原祖先或附近树项接替。树内没有可用项时，焦点回到搜索框或触发器。
 
 ## 通过 ref 使用组件状态
 

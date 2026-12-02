@@ -197,6 +197,7 @@ interface TreeSelectLocale {
 - **ARIA Attributes**: The trigger uses `role="combobox"` and `aria-expanded`; the dropdown list uses `role="tree"` and `role="treeitem"`; multi-select mode adds `aria-multiselectable`; disabled state uses `aria-disabled`
 - **Name association**: The native trigger button supports a visible `Label` associated through `id` and `for`. Name priority is `ariaLabelledby`, `ariaLabel`, associated visible `Label`, then the current placeholder. The placeholder is exposed through the native `title` fallback, which also shows the browser hover tooltip. The search field inside the panel keeps its own accessible name.
 - **Focus Management**: Uses roving tabindex for focus management; disabled nodes have `tabindex="-1"`
+- **Navigation after data updates** continues from the focused node when it is reordered or moved. If the node is removed or moves into a collapsed branch, focus returns to its nearest available former ancestor or a nearby available item. When the tree has no available items, focus returns to the search field or trigger.
 
 ## FAQ
 

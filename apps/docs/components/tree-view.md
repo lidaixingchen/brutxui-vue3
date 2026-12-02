@@ -146,6 +146,7 @@ type CheckState = 'checked' | 'unchecked' | 'indeterminate'
 
 - **ARIA 属性**：使用 `role="tree"` 和 `role="treeitem"` 语义化标记；复选模式下使用 `aria-checked` 属性（`true` / `false` / `mixed`）
 - **焦点管理**：Tab 优先进入可见且可用的选中节点。选中节点被折叠、隐藏、禁用或移除时，Tab 进入首个可用树项，选中值保持原样。
+- **数据更新后的导航**：树项有焦点时，重新排序或移动后可通过方向键从同一节点继续。若该节点已移除或移到折叠分支，焦点优先回到仍可用的原祖先，否则由附近可用的树项接替。
 
 ## 拖拽排序
 

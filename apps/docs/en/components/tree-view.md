@@ -145,6 +145,7 @@ type CheckState = 'checked' | 'unchecked' | 'indeterminate'
 
 - **ARIA Attributes**: Uses `role="tree"` and `role="treeitem"` semantic markup; checkbox mode uses `aria-checked` attribute (`true` / `false` / `mixed`)
 - **Focus management** uses a single tab stop. Tab enters the selected node when it is visible and enabled. If the selection is collapsed, hidden, disabled, or removed, Tab enters the first available tree item and preserves the selection.
+- **Navigation after data updates** continues from the focused node when it is reordered or moved. If the node is removed or moves into a collapsed branch, focus returns to its nearest available former ancestor or a nearby available tree item.
 
 ## Drag and Drop Sorting
 

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, provide, ref, shallowRef, useId, watch } from 'vue'
 import { ChevronsUpDown, X } from '@lucide/vue'
-import { getDocument } from '@/lib/env'
 import { cn } from '@/lib/utils'
+import { useTreeFocusContinuity } from '@/lib/tree-focus'
 import { PopoverRoot } from 'reka-ui'
 import PopoverTrigger from '../popover/PopoverTrigger.vue'
 import PopoverContent from '../popover/PopoverContent.vue'
@@ -234,19 +234,14 @@ function getVisibleFocusableNodes(nodes: TreeNode[]): TreeNode[] {
 const visibleFocusableNodes = computed(() => getVisibleFocusableNodes(filteredNodes.value))
 
 const contentRef = ref<HTMLElement | null>(null)
+const treeRef = ref<HTMLElement | null>(null)
 
-watch([open, visibleFocusableNodes], ([isOpen, nodes]) => {
-    if (!isOpen || nodes.length > 0) return
-    const doc = getDocument()
-    const content = contentRef.value
-    const activeItem = doc?.activeElement?.closest('[role="treeitem"]')
-    if (!activeItem || !content?.contains(activeItem)) return
-
-    const focusTarget = props.searchable
-        ? content.querySelector<HTMLInputElement>('input[type="text"]') ?? triggerRef.value
-        : triggerRef.value
-    focusTarget?.focus()
-}, { flush: 'pre' })
+useTreeFocusContinuity(treeRef, () => open.value ? visibleFocusableNodes.value : undefined, {
+    enabled: () => open.value,
+    getEmptyTarget: () => (props.searchable
+        ? contentRef.value?.querySelector<HTMLInputElement>('input[type="text"]')
+        : null) ?? triggerRef.value,
+})
 
 // 保持焦点落在当前实际展示的可用节点中，避免搜索或折叠后焦点留在已隐藏项上。
 watch([open, visibleFocusableNodes], ([isOpen, nodes]) => {
@@ -438,6 +433,7 @@ const contentId = `tree-select-content-${useId()}`
                 </div>
                 <!-- 树形列表 - 使用递归组件 -->
                 <div
+                    ref="treeRef"
                     class="overflow-y-auto p-1"
                     :class="dropdownClass"
                     :style="{ maxHeight }"

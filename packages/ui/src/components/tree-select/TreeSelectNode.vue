@@ -3,6 +3,7 @@ import { computed, inject, ref, useId } from 'vue'
 import { getDocument } from '@/lib/env'
 import { Check, ChevronRight, Folder, FolderOpen } from '@lucide/vue'
 import { cn } from '@/lib/utils'
+import { getOwnedTreeItem, getVisibleTreeItems, isEnabledTreeItem } from '@/lib/tree-focus'
 import { treeSelectNodeVariants } from './tree-select-variants'
 import { treeSelectVisibleChildrenKey } from './tree-select-search'
 import { INDENT_PER_DEPTH, BASE_INDENT_TREE_SELECT, treeChevronBaseClass, treeChevronExpandedClass } from '@/lib/tree-variants'
@@ -90,11 +91,11 @@ function getTreeItems(): HTMLElement[] {
     if (!doc) return []
     const tree = doc.activeElement?.closest('[role="tree"]')
     if (!tree) return []
-    return Array.from(tree.querySelectorAll<HTMLElement>('[role="treeitem"]'))
+    return getVisibleTreeItems(tree)
 }
 
 function getNavigableTreeItems(allItems = getTreeItems()): HTMLElement[] {
-    return allItems.filter((item) => item.getAttribute('aria-disabled') !== 'true')
+    return allItems.filter(isEnabledTreeItem)
 }
 
 function focusAdjacent(direction: -1 | 1) {
@@ -115,21 +116,16 @@ function focusAdjacent(direction: -1 | 1) {
 }
 
 function focusParent() {
-    const doc = getDocument()
-    if (!doc) return
-    const activeEl = doc.activeElement as HTMLElement | null
-    if (!activeEl) return
-    let currentItem = activeEl.closest('[role="treeitem"]')
-    if (!(currentItem instanceof HTMLElement)) return
-    let parentGroup = currentItem.parentElement?.closest('[role="treeitem"]')
-    while (
-        parentGroup instanceof HTMLElement &&
-        parentGroup.getAttribute('aria-disabled') === 'true'
-    ) {
-        currentItem = parentGroup
-        parentGroup = currentItem.parentElement?.closest('[role="treeitem"]')
+    const active = getDocument()?.activeElement
+    const tree = active?.closest('[role="tree"]')
+    if (!tree) return
+    const currentItem = getOwnedTreeItem(tree, active ?? null)
+    for (let parent = getOwnedTreeItem(tree, currentItem?.parentElement ?? null); parent; parent = getOwnedTreeItem(tree, parent.parentElement)) {
+        if (isEnabledTreeItem(parent)) {
+            parent.focus()
+            return
+        }
     }
-    if (parentGroup instanceof HTMLElement) parentGroup.focus()
 }
 
 function focusFirstChild() {
@@ -214,6 +210,7 @@ function handleBlur() {
 <template>
     <div
         role="treeitem"
+        :data-tree-node-id="node.id"
         class="focus:outline-hidden"
         :tabindex="!node.disabled && focusedId === node.id ? 0 : -1"
         :aria-expanded="!isLeaf ? isExpanded : undefined"

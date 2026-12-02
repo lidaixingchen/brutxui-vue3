@@ -296,6 +296,7 @@ defineExpose({ focus, nodeId: props.node.id });
         ref="treeItemRef"
         class="focus:outline-hidden"
         role="treeitem"
+        :data-tree-node-id="node.id"
         :data-hidden="isHidden ? 'true' : undefined"
         :tabindex="tabIndex"
         :aria-expanded="!isLeaf ? isExpanded : undefined"

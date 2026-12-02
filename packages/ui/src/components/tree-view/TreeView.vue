@@ -2,6 +2,7 @@
 import { ref, shallowRef, computed, watch, provide, onBeforeUnmount, type ComputedRef } from 'vue';
 import { getDocument } from '@/lib/env';
 import { cn } from '@/lib/utils';
+import { getOwnedTreeItem, getVisibleTreeItems, isEnabledTreeItem, useTreeFocusContinuity } from '@/lib/tree-focus';
 import TreeViewNode from './TreeViewNode.vue';
 import { getCheckStateMap, getCheckableDescendantIds, isTreeViewLeaf, moveNode, cloneTree, TREE_CHECK_STATES_KEY, TREE_FILTER_VISIBLE_IDS_KEY, TREE_TAB_STOP_ID_KEY } from './tree-view-utils';
 import { useLocale } from '@/composables/useLocale';
@@ -71,25 +72,27 @@ const { t } = useLocale();
 const treeRootRef = ref<HTMLDivElement | null>(null);
 
 const localNodes = ref<TreeNode[]>([]);
+// 复用数据更新信号处理原地变更，展开和折叠只依赖可见结构。
+const localNodeUpdates = ref(0);
 // 父级原样回写时保留本地节点引用，使懒加载与拖拽流程共用同一份节点状态。
 let lastEmittedNodes: TreeNode[] | null = null;
 
 watch(
     () => props.nodes,
     (newVal) => {
-        if (lastEmittedNodes !== null && newVal === lastEmittedNodes) {
-            lastEmittedNodes = null;
+        const keepsLocalNodes = newVal === lastEmittedNodes || newVal === localNodes.value;
+        lastEmittedNodes = null;
+        if (keepsLocalNodes) {
+            localNodeUpdates.value++;
             return;
         }
-        lastEmittedNodes = null;
-        // 父级持有 localNodes 同一引用时，深层变更已直接反映到本地树。
-        if (newVal === localNodes.value) return;
         localNodes.value = cloneTree(newVal);
     },
     { immediate: true, deep: true }
 );
 
 function emitNodesUpdate() {
+    localNodeUpdates.value++;
     emit('update:nodes', localNodes.value);
     lastEmittedNodes = localNodes.value;
 }
@@ -155,6 +158,11 @@ function reportExpandedChange(ids: ReadonlySet<string>) {
 }
 
 watch(expandedIds, reportExpandedChange);
+
+useTreeFocusContinuity(
+    treeRootRef,
+    () => [localNodes.value, localNodeUpdates.value, expandedIds.value, filterVisibleIds.value, props.lazy],
+);
 
 const checkedSet = computed(() => new Set(props.checkedIds));
 const checkStates: ComputedRef<ReadonlyMap<string, CheckState>> = computed((): ReadonlyMap<string, CheckState> => {
@@ -241,21 +249,19 @@ function toggleCheck(node: TreeNode) {
     emit('check', node, state === 'unchecked')
 }
 
-function getVisibleTreeItems(): HTMLElement[] {
+function getTreeItems(): HTMLElement[] {
     const root = treeRootRef.value
-    if (!root) return []
-    return Array.from(root.querySelectorAll<HTMLElement>('[role="treeitem"]'))
-        .filter((item) => !item.closest('[data-hidden="true"], [inert]'))
+    return root ? getVisibleTreeItems(root) : []
 }
 
 function getNavigableTreeItems(): HTMLElement[] {
-    return getVisibleTreeItems().filter((item) => item.getAttribute('aria-disabled') !== 'true')
+    return getTreeItems().filter(isEnabledTreeItem)
 }
 
 function focusAdjacent(direction: -1 | 1) {
     const doc = getDocument()
     if (!doc) return
-    const items = getVisibleTreeItems()
+    const items = getTreeItems()
     if (items.length === 0) return
     const activeEl = doc.activeElement
     const currentItem = activeEl instanceof HTMLElement
@@ -268,7 +274,7 @@ function focusAdjacent(direction: -1 | 1) {
     while (
         nextIndex >= 0 &&
         nextIndex < items.length &&
-        items[nextIndex]?.getAttribute('aria-disabled') === 'true'
+        !isEnabledTreeItem(items[nextIndex])
     ) {
         nextIndex += direction
     }
@@ -301,17 +307,13 @@ function handleFocusParent() {
 }
 
 function handleFocusFirstChild() {
+    const root = treeRootRef.value
     const doc = getDocument()
-    if (!doc) return
-    const activeEl = doc.activeElement
-    if (!(activeEl instanceof HTMLElement)) return
-    const currentItem = activeEl.closest('[role="treeitem"]')
-    if (!(currentItem instanceof HTMLElement)) return
-    const childGroup = currentItem.querySelector('[role="group"]')
-    if (childGroup) {
-        const firstChild = getNavigableTreeItems().find((item) => item.parentElement === childGroup)
-        firstChild?.focus()
-    }
+    if (!root || !doc) return
+    const currentItem = getOwnedTreeItem(root, doc.activeElement)
+    if (!currentItem) return
+    const firstChild = getNavigableTreeItems().find(item => getOwnedTreeItem(root, item.parentElement) === currentItem)
+    firstChild?.focus()
 }
 
 function handleFocusFirst() {

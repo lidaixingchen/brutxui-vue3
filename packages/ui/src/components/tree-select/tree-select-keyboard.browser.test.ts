@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { defineComponent, h, nextTick, ref } from 'vue'
+import { defineComponent, h, nextTick, onUpdated, ref } from 'vue'
 import { userEvent } from 'vitest/browser'
 import { mount } from '@/test/browser-mount'
 import TreeSelect from './TreeSelect.vue'
@@ -307,6 +307,120 @@ describe('TreeSelect keyboard browser integration', () => {
 
         await pressKey(getTreeItem('First Sibling'), 'Escape')
         expect(trigger.getAttribute('aria-expanded')).toBe('false')
+        await expect.poll(() => document.activeElement).toBe(trigger)
+        await expect.poll(() => document.querySelector('[role="tree"]')).toBeNull()
+    })
+})
+
+const alpha = { id: 'alpha', label: 'Alpha' }
+const beta = { id: 'beta', label: 'Beta' }
+const gamma = { id: 'gamma', label: 'Gamma' }
+
+function branches(left: TreeNode[], right: TreeNode[]): TreeNode[] {
+    return [
+        { id: 'left', label: 'Left', children: left },
+        { id: 'right', label: 'Right', children: right },
+        { id: 'tail', label: 'Tail' },
+    ]
+}
+
+async function mountUpdatingSelect({ expandRight = true, focusSearchOnUpdate = false } = {}) {
+    const nodes = ref(branches([alpha, beta], [gamma]))
+    const open = ref(false)
+    const before = ref<HTMLButtonElement | null>(null)
+    const modelValue = ref(['alpha'])
+    const events: unknown[] = []
+    const focusSearch = () => document.querySelector<HTMLInputElement>('input[type="text"]')?.focus()
+    wrapper = mount(defineComponent({
+        setup() {
+            onUpdated(() => {
+                if (focusSearchOnUpdate) focusSearch()
+            })
+            return () => h('div', [
+                h('button', { ref: before }, 'Before'),
+                h(TreeSelect, {
+                    nodes: nodes.value,
+                    open: open.value,
+                    modelValue: modelValue.value,
+                    multiple: true,
+                    'onUpdate:open': value => { open.value = value },
+                    'onUpdate:modelValue': value => events.push(value),
+                    onSelect: value => events.push(value),
+                }),
+            ])
+        },
+    }), { attachTo: host! })
+    before.value!.focus()
+    await userEvent.tab()
+    const trigger = host!.querySelector('[role="combobox"]')
+    expect(document.activeElement).toBe(trigger)
+    await userEvent.keyboard('{Enter}')
+    await expect.poll(() => document.querySelector('input[type="text"]')).not.toBeNull()
+    const search = document.querySelector('input[type="text"]')
+    await expect.poll(() => document.activeElement).toBe(search)
+    const tree = document.querySelector('[role="tree"]')!
+    expect(host!.contains(tree)).toBe(false)
+    await userEvent.tab()
+    await pressKey(getTreeItem('Left'), 'ArrowRight')
+    await pressKey(getTreeItem('Left'), 'ArrowRight')
+    await pressKey(getTreeItem('Alpha'), 'ArrowDown')
+    expect(document.activeElement).toBe(getTreeItem('Beta'))
+    if (expandRight) {
+        await pressKey(getTreeItem('Beta'), 'ArrowDown')
+        await pressKey(getTreeItem('Right'), 'ArrowRight')
+        await pressKey(getTreeItem('Right'), 'ArrowUp')
+    }
+    expect(document.activeElement).toBe(getTreeItem('Beta'))
+    return { nodes, modelValue, open, trigger, search, events }
+}
+
+describe('TreeSelect focus continuity after a parent updates nodes', () => {
+    it.each([
+        { name: 'reorders', updated: branches([beta, alpha], [gamma]), sameItem: true, focus: 'Beta', next: 'Alpha' },
+        { name: 'moves', updated: branches([alpha], [gamma, beta]), sameItem: false, focus: 'Beta', next: 'Tail' },
+        { name: 'removes', updated: branches([alpha], [gamma]), sameItem: false, focus: 'Left', next: 'Alpha' },
+        { name: 'renames', updated: branches([alpha, { ...beta, label: 'Renamed' }], [gamma]), sameItem: true, focus: 'Renamed', next: 'Right' },
+        { name: 'moves and disables', updated: branches([alpha], [gamma, { ...beta, disabled: true }]), sameItem: false, focus: 'Left', next: 'Alpha' },
+    ])('$name the focused item', async ({ updated, sameItem, focus, next }) => {
+        const { nodes, modelValue, open, events } = await mountUpdatingSelect()
+        const original = document.activeElement
+
+        nodes.value = updated
+        await nextTick()
+        await expect.poll(() => document.activeElement).toBe(getTreeItem(focus))
+        expect(document.activeElement === original).toBe(sameItem)
+
+        await pressKey(getTreeItem(focus), 'ArrowDown')
+        expect(document.activeElement).toBe(getTreeItem(next))
+        expect(getTreeItem('Left').getAttribute('aria-expanded')).toBe('true')
+        expect(getTreeItem('Right').getAttribute('aria-expanded')).toBe('true')
+        expect(modelValue.value).toEqual(['alpha'])
+        expect(getTreeItem('Alpha').getAttribute('aria-selected')).toBe('true')
+        expect(open.value).toBe(true)
+        expect(events).toEqual([])
+    })
+
+    it('focuses the old ancestor when a child moves below a collapsed branch', async () => {
+        const { nodes } = await mountUpdatingSelect({ expandRight: false })
+        nodes.value = branches([alpha], [gamma, beta])
+        await expect.poll(() => document.activeElement).toBe(getTreeItem('Left'))
+        await pressKey(getTreeItem('Left'), 'ArrowDown')
+        expect(document.activeElement).toBe(getTreeItem('Alpha'))
+        expect(getTreeItem('Right').getAttribute('aria-expanded')).toBe('false')
+    })
+
+    it('keeps focus on the search input chosen by the parent during its update', async () => {
+        const { nodes, search } = await mountUpdatingSelect({ focusSearchOnUpdate: true })
+        nodes.value = branches([alpha], [gamma, beta])
+        await nextTick()
+        await nextTick()
+        expect(document.activeElement).toBe(search)
+    })
+
+    it('returns focus to the trigger when the parent closes while removing the focused item', async () => {
+        const { nodes, open, trigger } = await mountUpdatingSelect()
+        nodes.value = branches([alpha], [gamma])
+        open.value = false
         await expect.poll(() => document.activeElement).toBe(trigger)
         await expect.poll(() => document.querySelector('[role="tree"]')).toBeNull()
     })
