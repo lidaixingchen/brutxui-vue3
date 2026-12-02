@@ -1,10 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { MemoryFileSystemAdapter } from 'brutx-shared-vue/fs';
-import { computeRegistryIntegrity, computeRegistryManifestIntegrity } from 'brutx-shared-vue';
+import { DEPENDENCY_GRAPH_JSON_FILENAME, INDEX_FILENAME, MANIFEST_FILENAME, computeRegistryIntegrity, computeRegistryManifestIntegrity } from 'brutx-shared-vue';
 import {
     RegistryClient,
     isComponentNotFoundError,
     isRegistrySecurityError,
+    parseComponentSpecifier,
 } from '../src/lib/registry-client.js';
 import { CacheStorage } from '../src/lib/storage/cache-storage.js';
 import { CliError } from '../src/lib/error.js';
@@ -35,6 +36,18 @@ function createMockItem(name: string, overrides: Record<string, unknown> = {}) {
         integrity: (overrides.integrity as string) ?? computeRegistryIntegrity(item.files),
     };
 }
+
+describe('registry component specifiers', () => {
+    it.each(['button@', 'button@1.2.0@2.0.0', '@scope', '@scope/button@@2.0.0'])('rejects %s', specifier => {
+        expect(() => parseComponentSpecifier(specifier)).toThrow('Invalid component specifier');
+    });
+
+    it('preserves private and scoped names when selecting a version', () => {
+        expect(parseComponentSpecifier('@private/Custom_Button@v1.2.0')).toEqual({
+            name: '@private/Custom_Button', version: 'v1.2.0',
+        });
+    });
+});
 
 describe('RegistryClient Base Pipeline', () => {
     let memoryFs: MemoryFileSystemAdapter;
@@ -378,34 +391,60 @@ describe('RegistryClient Dependencies & Listing', () => {
         });
     });
 
-    it('lists components from local file system directory', async () => {
-        await memoryFs.ensureDir('/custom-local-registry');
-        await memoryFs.writeFile('/custom-local-registry/button.json', '{}');
-        await memoryFs.writeFile('/custom-local-registry/dialog.json', '{}');
-        await memoryFs.writeFile('/custom-local-registry/registry-manifest.json', '{}');
-        await memoryFs.writeFile('/custom-local-registry/index.json', '{}');
+    it.each([INDEX_FILENAME, MANIFEST_FILENAME, undefined])('discovers local registry items through %s', async metadata => {
+        const source = '/custom-local-registry';
+        await memoryFs.ensureDir(source);
+        for (const name of ['button', 'dialog', 'registry-custom']) {
+            await memoryFs.writeJson(`${source}/${name}.json`, createMockItem(name));
+        }
+        await memoryFs.writeJson(`${source}/${DEPENDENCY_GRAPH_JSON_FILENAME}`, { nodes: [], edges: [] });
+        await memoryFs.writeJson(`${source}/settings.json`, { name: 'settings' });
+        if (metadata === INDEX_FILENAME) {
+            await memoryFs.writeJson(`${source}/${metadata}`, { items: [{ name: 'button' }] });
+        } else if (metadata === MANIFEST_FILENAME) {
+            await memoryFs.writeJson(`${source}/${metadata}`, { itemCount: 1, items: { button: { integrity: createMockItem('button').integrity } } });
+        }
 
         const client = new RegistryClient({
-            sources: ['/custom-local-registry'],
+            sources: [`file://${source}`],
             fsAdapter: memoryFs,
             cacheStorage,
         });
 
         const components = await client.listComponents();
-        expect(components).toEqual(['button', 'dialog']);
+        expect(components).toEqual(metadata ? ['button'] : ['button', 'dialog', 'registry-custom']);
+    });
+
+    it.each([true, false])('reports an invalid component payload with an index (%s)', async hasIndex => {
+        const source = '/custom-local-registry';
+        await memoryFs.ensureDir(source);
+        if (hasIndex) await memoryFs.writeJson(`${source}/${INDEX_FILENAME}`, { items: [{ name: 'button' }] });
+        await memoryFs.writeJson(`${source}/button.json`, { type: 'registry:ui' });
+        const client = new RegistryClient({ sources: [source], fsAdapter: memoryFs, cacheStorage });
+
+        const names = await client.listComponents();
+        expect(names).toEqual(['button']);
+        await expect(client.resolve(names)).rejects.toThrow('Component "button" schema validation failed');
     });
 
     it('lists components from remote registry manifest when available', async () => {
-        const manifest = {
+        const items = ['table', 'select', 'badge'].map(name => createMockItem(name));
+        const manifestBase = {
+            $schema: 'https://lidaixingchen.github.io/brutxui-vue3/registry-manifest.schema.json',
             name: 'brutx-registry',
             schemaVersion: 1,
             registryVersion: '1.0.0',
-            items: {
-                table: {},
-                select: {},
-                badge: {},
-            },
+            buildTimestamp: null,
+            gitCommit: null,
+            itemCount: items.length,
+            items: Object.fromEntries(items.map(item => [item.name, {
+                integrity: item.integrity,
+                fileCount: item.files.length,
+                dependencies: item.dependencies,
+                registryDependencies: item.registryDependencies,
+            }])),
         };
+        const manifest = { ...manifestBase, integrity: computeRegistryManifestIntegrity(manifestBase) };
 
         const mockFetcher = vi.fn(async (url: string) => {
             if (url.endsWith('registry-manifest.json')) {
@@ -423,6 +462,28 @@ describe('RegistryClient Dependencies & Listing', () => {
 
         const components = await client.listComponents();
         expect(components).toEqual(['badge', 'select', 'table']);
+        const snapshot = await client.getSnapshot();
+        expect(snapshot).toMatchObject({
+            name: manifest.name,
+            schemaVersion: manifest.schemaVersion,
+            gitCommit: null,
+            digest: manifest.integrity,
+            itemCount: items.length,
+        });
+        expect(snapshot).not.toHaveProperty('releaseTag');
+        expect(mockFetcher).toHaveBeenCalledTimes(1);
+    });
+
+    it('requires build metadata to produce a registry snapshot', async () => {
+        const client = new RegistryClient({
+            sources: ['https://registry.example.com'],
+            fsAdapter: memoryFs,
+            cacheStorage,
+            httpFetcher: async () => Response.json({ registryVersion: '1.0.0', integrity: 'manifest-digest' }),
+        });
+
+        await expect(client.getSnapshot()).resolves.toBeNull();
+        await expect(client.listComponents()).rejects.toMatchObject({ code: 'REGISTRY_LIST_UNSUPPORTED' });
     });
 
     it('provides type guards for component not found and security errors', () => {

@@ -2,9 +2,11 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import fs from 'fs-extra';
 import os from 'os';
 import path from 'path';
+import { computeRegistryIntegrity } from 'brutx-shared-vue';
 import type { BrutalistConfig, CheckResult, DoctorOptions, BrutxManifest, InstalledComponentManifest } from '../src/lib/types.js';
-import { FixId } from '../src/lib/types.js';
-import { computeInstalledContentHash } from '../src/lib/manifest.js';
+import { FixId, MANIFEST_VERSION } from '../src/lib/types.js';
+import { getInstalledSnapshotPath } from '../src/lib/manifest.js';
+import type { ProjectSbomResult } from '../src/lib/services/sbom-service.js';
 
 vi.mock('../src/lib/constants.js', async (importOriginal) => {
     const actual = await importOriginal<typeof import('../src/lib/constants.js')>();
@@ -191,71 +193,6 @@ describe('checkConfigExists', () => {
 });
 
 // ---------------------------------------------------------------------------
-// checkSchema
-// ---------------------------------------------------------------------------
-describe('checkSchema', () => {
-    it('should pass when $schema is present', async () => {
-        const cwd = await createTempProject();
-        try {
-            await setupHealthyProject(cwd);
-            const results = await runDoctor(cwd, { silent: true });
-            const check = results.find((r) => r.name === '$schema field present');
-            expect(check?.status).toBe('pass');
-        } finally {
-            await fs.remove(cwd);
-        }
-    });
-
-    it('should warn when $schema is missing', async () => {
-        const cwd = await createTempProject();
-        try {
-            await setupHealthyProject(cwd);
-            const config = makeConfig();
-            delete config.$schema;
-            await fs.writeJson(path.join(cwd, 'components.json'), config);
-            const results = await runDoctor(cwd, { silent: true });
-            const check = results.find((r) => r.name === '$schema field present');
-            expect(check?.status).toBe('warn');
-            expect(check?.fixId).toBe(FixId.AddSchema);
-        } finally {
-            await fs.remove(cwd);
-        }
-    });
-});
-
-// ---------------------------------------------------------------------------
-// checkStyle
-// ---------------------------------------------------------------------------
-describe('checkStyle', () => {
-    it('should pass when style field is present', async () => {
-        const cwd = await createTempProject();
-        try {
-            await setupHealthyProject(cwd);
-            const results = await runDoctor(cwd, { silent: true });
-            const check = results.find((r) => r.name === 'style field present');
-            expect(check?.status).toBe('pass');
-            expect(check?.message).toContain('brutalism');
-        } finally {
-            await fs.remove(cwd);
-        }
-    });
-
-    it('should warn when style field is missing', async () => {
-        const cwd = await createTempProject();
-        try {
-            await setupHealthyProject(cwd);
-            await fs.writeJson(path.join(cwd, 'components.json'), makeConfig({ style: '' }));
-            const results = await runDoctor(cwd, { silent: true });
-            const check = results.find((r) => r.name === 'style field present');
-            expect(check?.status).toBe('warn');
-            expect(check?.fixId).toBe(FixId.SetStyle);
-        } finally {
-            await fs.remove(cwd);
-        }
-    });
-});
-
-// ---------------------------------------------------------------------------
 // checkTailwindCss
 // ---------------------------------------------------------------------------
 describe('checkTailwindCss', () => {
@@ -319,24 +256,6 @@ describe('checkTailwindCss', () => {
         }
     });
 
-    it('should warn when tailwind config imports deprecated brutalism plugin', async () => {
-        const cwd = await createTempProject();
-        try {
-            await setupHealthyProject(cwd);
-            await fs.writeFile(
-                path.join(cwd, 'tailwind.config.js'),
-                `const brutalism = require('brutx-ui-vue/brutalism-plugin');
-export default { plugins: [brutalism] };`,
-            );
-            const results = await runDoctor(cwd, { silent: true });
-
-            const check = results.find((r) => r.name === 'deprecated brutalism plugin');
-            expect(check?.status).toBe('warn');
-            expect(check?.message).toContain('styles.css');
-        } finally {
-            await fs.remove(cwd);
-        }
-    });
 });
 
 // ---------------------------------------------------------------------------
@@ -549,93 +468,10 @@ describe('checkUtilsFunction', () => {
 });
 
 // ---------------------------------------------------------------------------
-// checkConfigVersion
-// ---------------------------------------------------------------------------
-describe('checkConfigVersion', () => {
-    it('should pass when $version matches current version', async () => {
-        const cwd = await createTempProject();
-        try {
-            await setupHealthyProject(cwd);
-            const results = await runDoctor(cwd, { silent: true });
-            const check = results.find((r) => r.name === 'config version');
-            expect(check?.status).toBe('pass');
-            expect(check?.message).toContain('1');
-        } finally {
-            await fs.remove(cwd);
-        }
-    });
-
-    it('should warn when $version is missing', async () => {
-        const cwd = await createTempProject();
-        try {
-            await setupHealthyProject(cwd);
-            const config = makeConfig();
-            delete config.$version;
-            await fs.writeJson(path.join(cwd, 'components.json'), config);
-            const results = await runDoctor(cwd, { silent: true });
-            const check = results.find((r) => r.name === 'config version');
-            expect(check?.status).toBe('warn');
-            expect(check?.message).toContain('missing');
-            expect(check?.fixId).toBe(FixId.AddConfigVersion);
-        } finally {
-            await fs.remove(cwd);
-        }
-    });
-
-    it('should warn when $version is outdated', async () => {
-        const cwd = await createTempProject();
-        try {
-            await setupHealthyProject(cwd);
-            await fs.writeJson(path.join(cwd, 'components.json'), makeConfig({ $version: 0 }));
-            const results = await runDoctor(cwd, { silent: true });
-            const check = results.find((r) => r.name === 'config version');
-            expect(check?.status).toBe('warn');
-            expect(check?.message).toContain('outdated');
-            expect(check?.fixId).toBe(FixId.AddConfigVersion);
-        } finally {
-            await fs.remove(cwd);
-        }
-    });
-});
-
-// ---------------------------------------------------------------------------
 // Fixes
 // ---------------------------------------------------------------------------
 describe('fixes', () => {
-    it('AddSchema: should add $schema to components.json', async () => {
-        const cwd = await createTempProject();
-        try {
-            suppressConsole();
-            await setupHealthyProject(cwd);
-            const config = makeConfig();
-            delete config.$schema;
-            await fs.writeJson(path.join(cwd, 'components.json'), config);
 
-            await runDoctor(cwd, { fix: true, yes: true, fixOnly: FixId.AddSchema });
-
-            const written = await fs.readJson(path.join(cwd, 'components.json'));
-            expect(written.$schema).toBe('https://lidaixingchen.github.io/brutxui-vue3/schema.json');
-        } finally {
-            await fs.remove(cwd);
-        }
-    });
-
-    it('SetStyle: should set style to "brutalism"', async () => {
-        const cwd = await createTempProject();
-        try {
-            suppressConsole();
-            await setupHealthyProject(cwd);
-            const config = makeConfig({ style: '' });
-            await fs.writeJson(path.join(cwd, 'components.json'), config);
-
-            await runDoctor(cwd, { fix: true, yes: true, fixOnly: FixId.SetStyle });
-
-            const written = await fs.readJson(path.join(cwd, 'components.json'));
-            expect(written.style).toBe('brutalism');
-        } finally {
-            await fs.remove(cwd);
-        }
-    });
 
     it('InjectCssTokens: should inject CSS tokens into existing CSS file', async () => {
         const cwd = await createTempProject();
@@ -714,23 +550,6 @@ describe('fixes', () => {
         }
     });
 
-    it('AddConfigVersion: should add $version to components.json', async () => {
-        const cwd = await createTempProject();
-        try {
-            suppressConsole();
-            await setupHealthyProject(cwd);
-            const config = makeConfig();
-            delete config.$version;
-            await fs.writeJson(path.join(cwd, 'components.json'), config);
-
-            await runDoctor(cwd, { fix: true, yes: true, fixOnly: FixId.AddConfigVersion });
-
-            const written = await fs.readJson(path.join(cwd, 'components.json'));
-            expect(written.$version).toBe(1);
-        } finally {
-            await fs.remove(cwd);
-        }
-    });
 });
 
 // ---------------------------------------------------------------------------
@@ -838,14 +657,12 @@ describe('edge cases', () => {
 function makeManifestEntry(
     componentName: string,
     files: string[],
-    installedContentHash: string,
     overrides: Partial<InstalledComponentManifest> = {},
 ): InstalledComponentManifest {
     return {
         name: componentName,
         registrySource: 'https://example.test/registry',
         integrity: `sha256-${componentName}-integrity`,
-        installedContentHash,
         installedAt: '2026-07-16T00:00:00.000Z',
         files,
         dependencies: ['vue'],
@@ -873,20 +690,16 @@ async function setupManifestProject(
 ): Promise<BrutxManifest> {
     const manifestComponents: Record<string, InstalledComponentManifest> = {};
     for (const [name, spec] of Object.entries(components)) {
-        const absPaths: string[] = [];
-        for (const f of spec.files) {
-            const absPath = path.join(cwd, f.relPath);
-            await fs.ensureDir(path.dirname(absPath));
-            await fs.writeFile(absPath, f.content, 'utf-8');
-            absPaths.push(absPath);
+        for (const { relPath, content } of spec.files) {
+            await fs.outputFile(path.join(cwd, relPath), content, 'utf-8');
+            await fs.outputFile(getInstalledSnapshotPath(cwd, relPath), content, 'utf-8');
         }
-        const installedContentHash = await computeInstalledContentHash(absPaths);
-        manifestComponents[name] = makeManifestEntry(
-            name,
-            absPaths.map(p => path.relative(cwd, p).split(path.sep).join('/')),
-            installedContentHash,
-            { registryDependencies: spec.registryDeps ?? [], version: spec.version, baselines: spec.baselines },
-        );
+        manifestComponents[name] = makeManifestEntry(name, spec.files.map(file => file.relPath), {
+            installedFiles: Object.fromEntries(spec.files.map(file => [file.relPath, 'snapshot'])),
+            registryDependencies: spec.registryDeps ?? [],
+            version: spec.version,
+            baselines: spec.baselines,
+        });
     }
     const manifest: BrutxManifest = { version: 1, components: manifestComponents };
     await writeManifest(cwd, manifest);
@@ -1010,9 +823,13 @@ describe('manifest-driven integrity checks', () => {
         }
     });
 
-    it.each(['saved base source', 'legacy versioned source'] as const)(
-        'recognizes installed registry dependencies from the %s and retains unresolved version specifiers',
-        async scenario => {
+    it.each([
+        { scenario: 'a recorded base', registeredBase: true, fixedSource: true, aliasMatches: true },
+        { scenario: 'a matching fixed tag', registeredBase: false, fixedSource: true, aliasMatches: true },
+        { scenario: 'a source with no version information', registeredBase: false, fixedSource: false, aliasMatches: false },
+    ])(
+        'checks registry dependency version aliases with $scenario',
+        async ({ registeredBase, fixedSource, aliasMatches }) => {
             const cwd = await createTempProject();
             try {
                 await setupHealthyProject(cwd);
@@ -1030,16 +847,22 @@ describe('manifest-driven integrity checks', () => {
                     unselected: { files: [], version: '1.2.0' },
                 });
                 const installed = manifest.components.primitive;
-                if (scenario === 'saved base source') installed.registryBaseSource = installed.registrySource;
-                installed.registrySource += '/v1.2.0';
+                if (registeredBase) installed.registryBaseSource = installed.registrySource;
+                if (fixedSource) installed.registrySource += '/v1.2.0';
                 await writeManifest(cwd, manifest);
 
                 const results = await runDoctor(cwd, { silent: true, offline: true });
                 const depsCheck = results.find((r) => r.name === 'component button registry deps closed');
 
                 expect(depsCheck?.status).toBe('warn');
+                const unresolved = [
+                    ...(aliasMatches ? [] : ['primitive@v1.2.0']),
+                    'primitive@2.0.0',
+                    'unselected@v1.2.0',
+                    'missing@latest',
+                ];
                 expect(depsCheck?.message).toBe(
-                    "Registry dependency 'primitive@2.0.0', 'unselected@v1.2.0', 'missing@latest' not installed. Run `brutx-vue add primitive@2.0.0` to install.",
+                    `Registry dependency ${unresolved.map(specifier => `'${specifier}'`).join(', ')} not installed. Run \`brutx-vue add ${unresolved[0]}\` to install.`,
                 );
             } finally {
                 await fs.remove(cwd);
@@ -1047,23 +870,17 @@ describe('manifest-driven integrity checks', () => {
         },
     );
 
-    it('falls back to legacy scan when no manifest exists', async () => {
+    it.each([false, true])('reports unavailable file integrity checks when the manifest is empty or missing: %s', async (hasManifest) => {
         const cwd = await createTempProject();
         try {
             await setupHealthyProject(cwd);
-            // 不写 manifest，直接放组件文件
-            await fs.ensureDir(path.join(cwd, 'src/components/ui/button'));
-            await fs.writeFile(
-                path.join(cwd, 'src/components/ui/button/Button.vue'),
-                '<template><button /></template>',
-                'utf-8',
-            );
+            await fs.outputFile(path.join(cwd, 'src/components/ui/button/Button.vue'), '<template><button /></template>');
+            if (hasManifest) await writeManifest(cwd, { version: 1, components: {} });
 
             const results = await runDoctor(cwd, { silent: true });
-            // legacy scan 输出应包含 "legacy scan"
-            const componentChecks = results.filter((r) => r.name.startsWith('component'));
-            expect(componentChecks.length).toBeGreaterThan(0);
-            expect(componentChecks.some((c) => c.message.includes('legacy scan'))).toBe(true);
+            expect(results.filter(result => result.ruleId === 'integrity.manifest-files')).toEqual([
+                expect.objectContaining({ status: 'warn', message: expect.stringContaining('No component installation records') }),
+            ]);
         } finally {
             await fs.remove(cwd);
         }
@@ -1073,7 +890,6 @@ describe('manifest-driven integrity checks', () => {
         const cwd = await createTempProject();
         try {
             await setupHealthyProject(cwd);
-            // manifest.files 顺序与磁盘写入顺序天然一致（installedContentHash 按此序算）
             await setupManifestProject(cwd, {
                 button: {
                     files: [
@@ -1290,16 +1106,19 @@ describe('doctor --sbom', () => {
         vi.clearAllMocks();
     });
 
-    async function writeManifestWithComponents(cwd: string): Promise<void> {
+    async function writeManifestWithComponents(cwd: string): Promise<BrutxManifest> {
+        const button = { path: 'src/components/ui/button/Button.vue', type: 'registry:ui', content: '<template><button /></template>' } as const;
+        const dialog = { path: 'src/components/ui/dialog/Dialog.vue', type: 'registry:ui', content: '<template><dialog /></template>' } as const;
+        for (const file of [button, dialog]) await fs.outputFile(path.join(cwd, file.path), file.content);
         const manifest: BrutxManifest = {
-            version: 1,
+            version: MANIFEST_VERSION,
             components: {
                 button: {
                     name: 'button',
                     registrySource: 'https://example.test',
-                    integrity: 'sha256-abc123',
+                    integrity: computeRegistryIntegrity([button]),
                     installedAt: '2026-07-16T00:00:00.000Z',
-                    files: ['src/components/ui/button/Button.vue'],
+                    files: [button.path],
                     dependencies: ['reka-ui', '@lucide/vue'],
                     registryDependencies: [],
                     examples: [],
@@ -1307,9 +1126,9 @@ describe('doctor --sbom', () => {
                 dialog: {
                     name: 'dialog',
                     registrySource: 'https://example.test',
-                    integrity: 'sha256-def456',
+                    integrity: computeRegistryIntegrity([dialog]),
                     installedAt: '2026-07-16T00:00:00.000Z',
-                    files: ['src/components/ui/dialog/Dialog.vue'],
+                    files: [dialog.path],
                     dependencies: ['reka-ui'],
                     registryDependencies: ['button'],
                     examples: [],
@@ -1317,37 +1136,38 @@ describe('doctor --sbom', () => {
                 },
             },
         };
-        await fs.ensureDir(path.join(cwd, '.brutx'));
-        await fs.writeJson(path.join(cwd, '.brutx', 'manifest.json'), manifest);
+        await fs.outputJson(path.join(cwd, '.brutx', 'manifest.json'), manifest);
+        return manifest;
     }
 
     it('generates CycloneDX SBOM from installed manifest', async () => {
         const cwd = await createTempProject();
         try {
-            await writeManifestWithComponents(cwd);
+            const manifest = await writeManifestWithComponents(cwd);
+            const projectPackage = { name: 'doctor-fixture', version: '1.0.0' };
+            const npmPackage = { name: 'reka-ui', version: '2.9.1' };
+            await fs.writeJson(path.join(cwd, 'package.json'), projectPackage);
+            await fs.outputJson(path.join(cwd, 'node_modules', npmPackage.name, 'package.json'), npmPackage);
 
             const output = path.join(cwd, 'brutx-sbom.json');
             await doctor({ cwd, sbom: true, sbomOutput: output });
 
-            const sbom = await fs.readJson(output);
+            const sbom: ProjectSbomResult['sbom'] = await fs.readJson(output);
             expect(sbom.bomFormat).toBe('CycloneDX');
             expect(sbom.specVersion).toBe('1.5');
-            expect(sbom.metadata.component.name).toBe('user-project');
-
-            const refs = sbom.components.map((c: { 'bom-ref': string }) => c['bom-ref']);
-            // 字典序：brutx:button, brutx:dialog, npm:@lucide/vue, npm:reka-ui
-            expect(refs).toEqual([
-                'brutx:button',
-                'brutx:dialog',
-                'npm:@lucide/vue',
-                'npm:reka-ui',
+            const rootRef = `project:${projectPackage.name}@${projectPackage.version}`;
+            const npmRef = `npm:${npmPackage.name}@${npmPackage.version}`;
+            expect(sbom.metadata.component).toMatchObject({ 'bom-ref': rootRef, ...projectPackage });
+            expect(sbom.components.map(component => component['bom-ref'])).toEqual(['brutx:button', 'brutx:dialog', npmRef]);
+            expect(sbom.components.find(component => component['bom-ref'] === 'brutx:dialog')).toMatchObject({
+                version: manifest.components.dialog.version,
+                hashes: [{ alg: 'SHA-256', content: manifest.components.dialog.integrity.replace(/^sha256-/, '') }],
+            });
+            expect(sbom.dependencies).toEqual([
+                { ref: 'brutx:button', dependsOn: [npmRef] },
+                { ref: 'brutx:dialog', dependsOn: ['brutx:button', npmRef] },
+                { ref: rootRef, dependsOn: ['brutx:button', 'brutx:dialog'] },
             ]);
-
-            const dialog = sbom.components.find((c: { 'bom-ref': string }) => c['bom-ref'] === 'brutx:dialog');
-            expect(dialog.version).toBe('v1.2.0');
-            expect(dialog.dependencies).toContain('brutx:button');
-            // CycloneDX 1.5 要求 hashes[].content 为 hex；'def456' 按 base64 解码后转 hex
-            expect(dialog.hashes[0].content).toBe('75e7f8e7');
         } finally {
             await fs.remove(cwd);
         }

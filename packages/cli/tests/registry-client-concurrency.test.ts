@@ -91,15 +91,14 @@ function createRegistryItem(name: string): RegistryItem {
 }
 
 function createManifestResponse(registryVersion: string = INITIAL_REGISTRY_VERSION): Response {
-    const manifest: {
-        name: string;
-        schemaVersion: number;
-        registryVersion: string;
-        items: Record<string, { integrity?: string }>;
-    } = {
+    const manifest = {
+        $schema: 'https://lidaixingchen.github.io/brutxui-vue3/registry-manifest.schema.json',
         name: 'brutx-registry',
         schemaVersion: REGISTRY_SCHEMA_VERSION,
         registryVersion,
+        buildTimestamp: null,
+        gitCommit: null,
+        itemCount: 0,
         items: {},
     };
     const integrity: string = computeRegistryManifestIntegrity(manifest);

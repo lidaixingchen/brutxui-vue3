@@ -1,5 +1,6 @@
 import path from 'path';
-import { parseComponentSpecifier } from '../registry-client.js';
+import { SfcAstEngine } from 'brutx-shared-vue/ast';
+import { getInstalledRegistryRequest, parseComponentSpecifier } from '../registry-client.js';
 import { diffLines } from 'diff';
 import type {
     DiffComponentStatus,
@@ -10,23 +11,23 @@ import type {
     RegistryItem,
     RegistryItemSnapshot,
 } from '../types.js';
-import { getUpdateRegistrySource, hasDependencyDeclarationChanges, resolveRegistrySources } from '../registry-source.js';
+import { hasDependencyDeclarationChanges, resolveRegistrySources } from '../registry-source.js';
 import { REGISTRY_PATH_PREFIXES } from '../constants.js';
 import { readManifest } from '../manifest.js';
 import { ProjectContext } from '../project-context.js';
-import { collectComponentFilePaths, projectRegistryFiles } from '../component-files.js';
+import { collectComponentFilePaths, projectRegistryFile, projectRegistryFiles, resolveInstalledFile } from '../component-files.js';
+import { registryImportProjectionKey } from '../project-imports.js';
 
 function normalizeLineEndings(content: string): string {
     return content.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
 }
 
-function legacyComponentFilePath(registryPath: string, componentName: string, managed: boolean): string | undefined {
+function discoveredComponentFilePath(registryPath: string, componentName: string): string {
     const normalizedRegistry = registryPath.replace(/\\/g, '/');
     const prefix = `${REGISTRY_PATH_PREFIXES.components}ui/${componentName}`;
     if (normalizedRegistry.startsWith(`${prefix}/`)) return normalizedRegistry.slice(prefix.length + 1);
-    if (normalizedRegistry.startsWith(`${prefix}.`)) return path.posix.basename(normalizedRegistry);
-    if (!managed) return normalizedRegistry;
-    return undefined;
+    if (normalizedRegistry.startsWith(`${prefix}.`)) return normalizedRegistry.slice(prefix.lastIndexOf('/') + 1);
+    return normalizedRegistry;
 }
 
 function generateUnifiedDiff(
@@ -66,14 +67,15 @@ export async function getInstalledComponents(
 
 async function getLocalComponentFiles(
     context: ProjectContext,
-    componentPath: string,
+    componentPath: string | undefined,
     recordedPaths?: ReadonlySet<string>,
 ): Promise<Map<string, string>> {
     const files = new Map<string, string>();
 
+    const isFile = (file: string) => context.fs.stat(file).then(stat => stat.isFile()).catch(() => false);
     if (recordedPaths) {
         for (const absolutePath of recordedPaths) {
-            if (await context.isSafePath(absolutePath) && await context.fs.pathExists(absolutePath)) {
+            if (await context.isSafePath(absolutePath) && await isFile(absolutePath)) {
                 files.set(absolutePath, context.toRelativePosixPath(absolutePath));
             }
         }
@@ -88,13 +90,13 @@ async function getLocalComponentFiles(
 
             if (entry.isDirectory()) {
                 await walkDir(fullPath, relativePath);
-            } else {
+            } else if (await context.isSafePath(fullPath) && await isFile(fullPath)) {
                 files.set(fullPath, relativePath.split(path.sep).join('/'));
             }
         }
     }
 
-    if (await context.fs.pathExists(componentPath)) {
+    if (componentPath && (await context.fs.stat(componentPath).catch(() => null))?.isDirectory()) {
         await walkDir(componentPath, '');
     }
     return files;
@@ -132,7 +134,7 @@ export async function diffComponent(
     shouldCache = true,
     onRegistryItem?: (snapshot: RegistryItemSnapshot) => void,
 ): Promise<DiffResult> {
-    const { name: componentName, version } = parseComponentSpecifier(componentSpecifier);
+    const { name: componentName } = parseComponentSpecifier(componentSpecifier);
     const config = context.requireConfig();
     const manifest = manifestEntry ? null : await readManifest(context.cwd, context.fs);
     const entry = manifest && Object.hasOwn(manifest.components, componentName)
@@ -141,13 +143,14 @@ export async function diffComponent(
     let registryItem: RegistryItem | null;
     let registryError: Error | null = null;
 
-    const source = getUpdateRegistrySource(entry, registryOverride, version !== undefined);
+    const request = getInstalledRegistryRequest(componentSpecifier, entry, registryOverride);
+    const source = request.sourceOverride;
     const client = source !== undefined
         ? context.getRegistryClient({ sources: resolveRegistrySources(config, source) })
         : context.getRegistryClient();
     let snapshot: RegistryItemSnapshot | undefined;
     try {
-        snapshot = await client.fetchItemWithMeta(componentSpecifier, { useCache: shouldCache });
+        snapshot = await client.fetchItemWithMeta(request.specifier, { useCache: shouldCache });
         registryItem = snapshot.item;
     } catch (error) {
         registryItem = null;
@@ -156,9 +159,19 @@ export async function diffComponent(
 
     if (snapshot) onRegistryItem?.(snapshot);
 
-    const componentPath = await context.resolveComponentDir(componentName);
-    const recordedPaths = entry ? collectComponentFilePaths(context, entry) : manifest ? new Set<string>() : undefined;
+    const recordedPaths = entry && collectComponentFilePaths(context, entry);
+    const componentPath = entry ? undefined : await context.resolveComponentDir(componentName);
     const localFiles = await getLocalComponentFiles(context, componentPath, recordedPaths);
+    let discoveryPath = componentPath;
+    if (componentPath && localFiles.size === 0) {
+        const directPath = path.resolve(await context.resolveComponentsDir(), componentName);
+        if (directPath !== componentPath) {
+            discoveryPath = directPath;
+            for (const [file, relativePath] of await getLocalComponentFiles(context, directPath)) {
+                localFiles.set(file, relativePath);
+            }
+        }
+    }
 
     if (!registryItem) {
         let status: DiffComponentStatus;
@@ -180,20 +193,50 @@ export async function diffComponent(
 
     const fileDiffs: FileDiff[] = [];
 
+    const installedProjections = new Map<string, Array<{
+        absolutePath: string;
+        imports: Readonly<Record<string, string>> | undefined;
+    }>>();
+    for (const [file, projection] of Object.entries(entry?.baselineProjections ?? {})) {
+        const absolutePath = resolveInstalledFile(context, file);
+        if (!recordedPaths?.has(absolutePath)) continue;
+        const registryPath = projection.registryPath.replace(/\\/g, '/');
+        const placements = installedProjections.get(registryPath) ?? [];
+        placements.push({ absolutePath, imports: projection.imports });
+        installedProjections.set(registryPath, placements);
+    }
     const matchedPaths = new Set<string>();
-    for (const { registryPath, absolutePath, relativePath, content } of await projectRegistryFiles(context, registryItem.files)) {
-        const addedPath = recordedPaths ? relativePath : registryPath;
-        let localPath = absolutePath;
-        if (!await context.fs.pathExists(absolutePath)) {
-            const legacyPath = legacyComponentFilePath(registryPath, componentName, recordedPaths !== undefined);
-            const legacyAbsolutePath = legacyPath && path.resolve(componentPath, legacyPath);
-            if (legacyAbsolutePath && localFiles.has(legacyAbsolutePath)) {
-                localPath = legacyAbsolutePath;
-            } else {
-                fileDiffs.push({ path: addedPath, status: 'added' });
-                continue;
-            }
+    const projectedFiles = await projectRegistryFiles(context, registryItem.files);
+    for (const [index, projected] of projectedFiles.entries()) {
+        const { registryPath, absolutePath } = projected;
+        const placements = installedProjections.get(registryPath.replace(/\\/g, '/')) ?? [];
+        const installed = placements.find(placement => placement.absolutePath === absolutePath)
+            ?? (placements.length === 1 ? placements[0] : undefined);
+        const targetPath = installed?.absolutePath ?? absolutePath;
+        const addedPath = entry ? context.toRelativePosixPath(targetPath) : registryPath;
+        let localPath: string | undefined;
+        if (entry) {
+            if (localFiles.has(targetPath)) localPath = targetPath;
+        } else if ((await context.fs.stat(targetPath).catch(() => null))?.isFile()) {
+            localPath = targetPath;
+        } else if (discoveryPath) {
+            const discoveredPath = path.resolve(discoveryPath, discoveredComponentFilePath(registryPath, componentName));
+            if (localFiles.has(discoveredPath)) localPath = discoveredPath;
         }
+        if (!localPath) {
+            fileDiffs.push({ path: addedPath, status: 'added' });
+            continue;
+        }
+        const registryFile = registryItem.files[index];
+        const { content, imports } = localPath === absolutePath
+            ? projected
+            : await projectRegistryFile(context, registryFile, localPath);
+        const upstreamContent = installed?.imports
+            ? SfcAstEngine.transformImports(registryFile.content, reference => {
+                const key = registryImportProjectionKey(reference);
+                return installed.imports?.[key] ?? imports[key] ?? reference.specifier;
+            }, registryPath)
+            : content;
         matchedPaths.add(localPath);
 
         let localContent: string;
@@ -209,7 +252,7 @@ export async function diffComponent(
             }
             throw error;
         }
-        if (normalizeLineEndings(localContent) === normalizeLineEndings(content)) {
+        if (normalizeLineEndings(localContent) === normalizeLineEndings(upstreamContent)) {
             fileDiffs.push({
                 path: registryPath,
                 status: 'unchanged',
@@ -220,7 +263,7 @@ export async function diffComponent(
                 status: 'modified',
                 patch: generateUnifiedDiff(
                     registryPath,
-                    content,
+                    upstreamContent,
                     localContent
                 ),
             });

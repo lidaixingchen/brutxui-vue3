@@ -29,7 +29,7 @@ import {
     type ResolvedTsConfig,
 } from './env-detector.js';
 import { ComponentScanner } from './component-scanner.js';
-import { missingConfigError, readConfigOptional } from './config.js';
+import { missingConfigError, readConfigOptional, validateBrutalistConfig } from './config.js';
 import { transformRegistryImports, type RegistryImportProjectionOptions } from './project-imports.js';
 
 export interface ProjectEnvironmentInfo {
@@ -45,6 +45,17 @@ export interface ProjectContextOptions {
     configOverride?: BrutalistConfig | null;
     optionalConfig?: boolean;
     registryClient?: RegistryClient;
+}
+
+function validateProjectConfigOverride(config: BrutalistConfig): void {
+    try {
+        validateBrutalistConfig(config);
+    } catch (error) {
+        throw new CliError(`Invalid project configuration: ${error instanceof Error ? error.message : String(error)}`, {
+            code: 'CONFIG_INVALID',
+            cause: error,
+        });
+    }
 }
 
 export class ProjectContext {
@@ -150,10 +161,12 @@ export class ProjectContext {
             }
         }
 
+        if (options.configOverride != null) validateProjectConfigOverride(options.configOverride);
         return new ProjectContext(resolvedCwd, fsAdapter, env, tsConfig, config, options.registryClient);
     }
 
     bindConfig(config: BrutalistConfig): void {
+        validateProjectConfigOverride(config);
         this._config = config;
         this.clearDerivedCaches();
     }

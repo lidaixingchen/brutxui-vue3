@@ -1,3 +1,4 @@
+import { CURRENT_CONFIG_VERSION } from '../src/lib/constants.js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import fs from 'fs-extra';
 import os from 'os';
@@ -16,6 +17,7 @@ import { MemoryFileSystemAdapter } from '../src/lib/fs/memory-fs.js';
 
 const defaultConfig: BrutalistConfig = {
     $schema: 'https://example.com/schema.json',
+    $version: CURRENT_CONFIG_VERSION,
     style: 'brutalism',
     tailwind: { config: 'tailwind.config.js', css: 'src/index.css' },
     aliases: {
@@ -520,8 +522,11 @@ describe('remove service', () => {
         },
     );
 
-    it('honors the existing files in a legacy component directory when another file appears after preview', async () => {
+    it('keeps files when the registered component directory gains a file during confirmation', async () => {
         const [installedFile] = await writeComponent(tmpDir, 'button', { 'Button.vue': '<template>btn</template>' });
+        await updateInstalledComponents(tmpDir, [{
+            item: makeRegistryItem('button'), registrySource: 'https://example.test/registry', files: [installedFile],
+        }]);
         const context = await ProjectContext.loadUninitialized(tmpDir, { configOverride: defaultConfig });
         const preview = await prepareRemoveComponents(context, ['button']);
         const [newFile] = await writeComponent(tmpDir, 'button', { 'local.ts': 'export {};' });
@@ -533,6 +538,19 @@ describe('remove service', () => {
 
         expect(await fs.pathExists(installedFile)).toBe(true);
         expect(await fs.pathExists(newFile)).toBe(true);
+    });
+
+    it('cannot remove unregistered component and helper paths when called directly', async () => {
+        const [file] = await writeComponent(tmpDir, 'button', { 'Button.vue': '<template>keep</template>' });
+        const helper = path.join(tmpDir, 'src/composables/useButton.ts');
+        await fs.outputFile(helper, 'export const keep = true;');
+        const context = await ProjectContext.loadUninitialized(tmpDir, { configOverride: defaultConfig });
+
+        await expect(removeComponents(context, ['button'], [helper])).resolves.toEqual({
+            totalRemoved: 0, orphanedRemoved: 0,
+        });
+        expect(await fs.readFile(file, 'utf-8')).toBe('<template>keep</template>');
+        expect(await fs.readFile(helper, 'utf-8')).toBe('export const keep = true;');
     });
 
     it('waits for concurrent component removals to settle before rolling back', async () => {

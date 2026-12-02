@@ -5,11 +5,12 @@ import type { AliasConfig, BrutalistConfig, ProjectType, TailwindConfig } from '
 import {
     CONFIG_FILES,
     CURRENT_CONFIG_VERSION,
+    DEFAULT_CONFIG_STYLE,
     SCHEMA_URL,
     UTILS_TEMPLATE,
     hasBrutxCssBlock,
 } from '../constants.js';
-import { CONFIG_FILE_NAME, DEFAULT_CONFIG_STYLE } from '../config.js';
+import { CONFIG_FILE_NAME, findConfigSnapshot, validateBrutalistConfig } from '../config.js';
 import { CliError } from '../error.js';
 import type { FileTransaction } from '../file-transaction.js';
 import { ProjectContext } from '../project-context.js';
@@ -71,7 +72,7 @@ export interface ProjectInitializationOptions {
     cwd: string;
     projectType: ProjectType;
     settings: ProjectInitializationSettings;
-    existingConfig?: Partial<BrutalistConfig>;
+    existingConfig?: BrutalistConfig;
     callbacks?: ProjectInitializationCallbacks;
     context?: ProjectContext;
     fs?: FileSystemAdapter;
@@ -81,7 +82,7 @@ export interface ProjectInitializationOptions {
 function buildConfig(
     settings: ProjectInitializationSettings,
     isSplitMode: boolean,
-    existingConfig?: Partial<BrutalistConfig>,
+    existingConfig?: BrutalistConfig,
 ): BrutalistConfig {
     const tailwind: TailwindConfig = {
         ...existingConfig?.tailwind,
@@ -95,7 +96,7 @@ function buildConfig(
         delete tailwind.tokensFile;
     }
 
-    const config = {
+    const config: BrutalistConfig = {
         ...existingConfig,
         $schema: SCHEMA_URL,
         $version: CURRENT_CONFIG_VERSION,
@@ -278,9 +279,12 @@ export async function planProjectInitializationFiles(
     const { cwd, projectType, settings, existingConfig, preserveExisting = false } = options;
     const context = options.context ?? await ProjectContext.loadUninitialized(cwd, {
         fs: options.fs,
-        optionalConfig: true,
+        configOverride: null,
     });
     const fs = context.fs;
+    const configPath = path.join(cwd, CONFIG_FILE_NAME);
+    await assertSafePath(configPath, cwd, fs);
+    const configBefore = (await findConfigSnapshot(cwd, fs))?.raw ?? null;
     const styles = await planStyles({
         cwd,
         tailwind: settings.tailwind,
@@ -297,9 +301,7 @@ export async function planProjectInitializationFiles(
             aliases: { ...proposedConfig.aliases, ...existingConfig.aliases },
         }
         : proposedConfig;
-    const configPath = path.join(cwd, CONFIG_FILE_NAME);
-    await assertSafePath(configPath, cwd, fs);
-    const configBefore = await fs.pathExists(configPath) ? await fs.readJson(configPath).catch(() => null) : null;
+    validateBrutalistConfig(config);
     const configStep: InitFileStep = {
         label: 'Project configuration',
         path: configPath,
@@ -422,7 +424,7 @@ export async function applyProjectInitializationFiles(
 export async function initializeProjectFiles(options: ProjectInitializationOptions): Promise<ProjectInitializationResult> {
     const context = options.context ?? await ProjectContext.loadUninitialized(options.cwd, {
         fs: options.fs,
-        optionalConfig: true,
+        configOverride: null,
     });
     const transaction = options.transaction ?? context.createTransaction();
 

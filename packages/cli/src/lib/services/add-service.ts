@@ -114,35 +114,17 @@ export async function ensureUtilsFile(
 }
 
 export async function writeComponentFiles(
-    contextOrItems: ProjectContext | RegistryItem[],
-    itemsOrConfig: RegistryItem[] | BrutalistConfig,
-    optionsOrCwd?: ComponentFileWriteOptions | string,
-    legacyOptions?: ComponentFileWriteOptions
+    context: ProjectContext,
+    items: RegistryItem[],
+    options: ComponentFileWriteOptions = {},
 ): Promise<ComponentFileWriteResult> {
-    let context: ProjectContext;
-    let items: RegistryItem[];
-    let options: ComponentFileWriteOptions;
-
-    if (contextOrItems instanceof ProjectContext) {
-        context = contextOrItems;
-        items = itemsOrConfig as RegistryItem[];
-        options = (optionsOrCwd as ComponentFileWriteOptions) ?? {};
-    } else {
-        items = contextOrItems;
-        const config = itemsOrConfig as BrutalistConfig;
-        const cwd = typeof optionsOrCwd === 'string' ? optionsOrCwd : process.cwd();
-        context = await ProjectContext.loadUninitialized(cwd, { configOverride: config });
-        options = typeof optionsOrCwd === 'object' && optionsOrCwd !== null
-            ? (optionsOrCwd as ComponentFileWriteOptions)
-            : (legacyOptions ?? {});
-    }
-
     const transaction = options.transaction ?? context.createTransaction();
     const added: string[] = [];
     const skippedSet = new Set<string>();
     const filesWritten: string[] = [];
     const filesByComponent = new Map<string, string[]>();
     let actualWritesCount = 0;
+    const mergeExecutor = options.merge ? new MergeExecutor({ fs: context.fs }) : undefined;
 
     try {
         for (let i = 0; i < items.length; i++) {
@@ -152,8 +134,7 @@ export async function writeComponentFiles(
             let itemAdded = false;
             let itemSkipped = false;
 
-            if (options.merge) {
-                const mergeExecutor = new MergeExecutor({ fs: context.fs });
+            if (mergeExecutor) {
                 const { plan, filesWritten: written } = await mergeExecutor.planAndExecute(
                     context,
                     item.name,
@@ -164,6 +145,7 @@ export async function writeComponentFiles(
                     }
                 );
 
+                if (!options.dryRun) actualWritesCount += written.length;
                 for (const fw of written) {
                     filesWritten.push(fw);
                 }

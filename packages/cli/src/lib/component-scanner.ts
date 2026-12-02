@@ -111,18 +111,25 @@ export async function extractDependencies(componentDir: string, fsAdapter: FileS
     return [...deps].sort();
 }
 
-async function getScannedComponentNames(componentsPath: string, fsAdapter: FileSystemAdapter): Promise<string[]> {
-    const exists = await fsAdapter.pathExists(componentsPath);
-    if (!exists) {
-        return [];
+async function discoverComponentDirectories(componentsPath: string, fs: FileSystemAdapter): Promise<Map<string, string>> {
+    const directories = new Map<string, string>();
+    async function collect(root: string, scope = ''): Promise<void> {
+        const stat = root === componentsPath ? fs.stat(root) : fs.lstat(root);
+        if (!(await stat.catch(() => null))?.isDirectory()) return;
+        for (const dir of await fs.readdir(root, { withFileTypes: true })) {
+            if (!dir.isDirectory()) continue;
+            const directory = path.join(root, dir.name);
+            if (!scope && dir.name.startsWith('@')) {
+                await collect(directory, dir.name);
+            } else if (root !== componentsPath || dir.name !== 'ui') {
+                const name = scope ? `${scope}/${dir.name}` : dir.name;
+                directories.set(name, directory);
+            }
+        }
     }
-
-    const dirs = await fsAdapter.readdir(componentsPath, { withFileTypes: true });
-
-    return dirs
-        .filter((dir) => dir.isDirectory())
-        .map((dir) => dir.name)
-        .sort();
+    await collect(path.join(componentsPath, 'ui'));
+    await collect(componentsPath);
+    return directories;
 }
 
 function withManifestDefaults(
@@ -172,43 +179,41 @@ export class ComponentScanner {
         this.concurrency = options?.concurrency ?? DEFAULT_SCAN_CONCURRENCY;
     }
 
+    private async getDiscoveredDirectories(manifest: BrutxManifest | null, componentsPath: string): Promise<Map<string, string>> {
+        const directories = await discoverComponentDirectories(componentsPath, this.ctx.fs);
+        for (const name of Object.keys(manifest?.components ?? {})) directories.delete(name);
+        const managedPaths = collectInstalledFilePaths(this.ctx, manifest, new Set());
+        const paths = [...managedPaths];
+        await mapWithConcurrency([...directories], this.concurrency, async ([name, directory]) => {
+            if (managedPaths.has(directory)) {
+                directories.delete(name);
+            } else if (paths.some(file => file.startsWith(directory + path.sep))) {
+                const files = await scanComponentFiles(directory, this.ctx.fs);
+                if (!files.some(file => !managedPaths.has(path.join(directory, file)))) directories.delete(name);
+            }
+        });
+        return directories;
+    }
+
     async getInstalledNames(cachedManifest?: BrutxManifest | null, cachedComponentsPath?: string): Promise<string[]> {
         const manifest = cachedManifest !== undefined
             ? cachedManifest
             : await readManifest(this.ctx.cwd, this.ctx.fs).catch(() => null);
-        const manifestNames = new Set(Object.keys(manifest?.components ?? {}));
         const componentsPath = cachedComponentsPath ?? await this.ctx.resolveComponentsDir();
-        const scannedNames = await getScannedComponentNames(componentsPath, this.ctx.fs);
-        const managedPaths = collectInstalledFilePaths(this.ctx, manifest, new Set());
-        const managedDirectories = new Set<string>();
-        for (const file of managedPaths) {
-            const relative = path.relative(componentsPath, file);
-            const [directory] = relative.split(path.sep);
-            if (directory && directory !== '..' && !path.isAbsolute(relative)) {
-                managedDirectories.add(directory);
-            }
-        }
-        const manualNames = await mapWithConcurrency(scannedNames, this.concurrency, async (name) => {
-            if (manifestNames.has(name)) return null;
-            if (!managedDirectories.has(name)) return name;
-
-            const directory = path.join(componentsPath, name);
-            if (managedPaths.has(directory)) return null;
-            const files = await scanComponentFiles(directory, this.ctx.fs);
-            return files.some(file => !managedPaths.has(path.join(directory, file))) ? name : null;
-        });
-
-        return [...manifestNames, ...manualNames.filter(name => name !== null)].sort();
+        const directories = await this.getDiscoveredDirectories(manifest, componentsPath);
+        return [...Object.keys(manifest?.components ?? {}), ...directories.keys()].sort();
     }
 
     async getInstalledInfos(): Promise<InstalledComponentInfo[]> {
         const manifest = await readManifest(this.ctx.cwd, this.ctx.fs).catch(() => null);
         const componentsPath = await this.ctx.resolveComponentsDir();
-        const componentNames = await this.getInstalledNames(manifest, componentsPath);
+        const directories = await this.getDiscoveredDirectories(manifest, componentsPath);
+        const componentNames = [...Object.keys(manifest?.components ?? {}), ...directories.keys()].sort();
 
         const infos = await mapWithConcurrency(componentNames, this.concurrency, async (name) => {
-            const componentDir = path.join(componentsPath, name);
-            const manifestEntry = manifest?.components[name];
+            const componentDir = directories.get(name) ?? path.join(componentsPath, name);
+            const manifestEntry = manifest && Object.hasOwn(manifest.components, name)
+                ? manifest.components[name] : undefined;
 
             try {
                 const exists = await this.ctx.fs.pathExists(componentDir);

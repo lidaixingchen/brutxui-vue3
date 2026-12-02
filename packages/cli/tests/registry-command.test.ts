@@ -1,3 +1,4 @@
+import { CURRENT_CONFIG_VERSION, SCHEMA_URL } from '../src/lib/constants.js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import fs from 'fs-extra';
 import os from 'os';
@@ -21,7 +22,14 @@ describe('registry command (源管理)', () => {
     });
 
     async function writeConfig(raw: Record<string, unknown>): Promise<void> {
-        await fs.writeJson(path.join(tmpDir, 'components.json'), raw);
+        await fs.writeJson(path.join(tmpDir, 'components.json'), {
+            $schema: SCHEMA_URL,
+            $version: CURRENT_CONFIG_VERSION,
+            style: 'brutalism',
+            tailwind: { config: '', css: 'src/index.css' },
+            aliases: { components: '@/components', utils: '@/lib/utils', composables: '@/composables' },
+            ...raw,
+        });
     }
 
     async function readConfig(): Promise<Record<string, unknown>> {
@@ -29,35 +37,35 @@ describe('registry command (源管理)', () => {
     }
 
     it('adds a registry source to components.json registries', async () => {
-        await writeConfig({ $version: 1, style: 'brutalism', tailwind: {}, aliases: {} });
+        await writeConfig({});
         await registryAdd('https://mirror.example.com', { cwd: tmpDir });
         const raw = await readConfig();
         expect(raw.registries).toEqual(['https://mirror.example.com']);
     });
 
     it('does not duplicate an existing registry source', async () => {
-        await writeConfig({ $version: 1, registries: ['https://mirror.example.com'] });
+        await writeConfig({ registries: ['https://mirror.example.com'] });
         await registryAdd('https://mirror.example.com', { cwd: tmpDir });
         const raw = await readConfig();
         expect(raw.registries).toEqual(['https://mirror.example.com']);
     });
 
     it('appends additional sources without losing existing ones', async () => {
-        await writeConfig({ $version: 1, registries: ['https://primary.example.com'] });
+        await writeConfig({ registries: ['https://primary.example.com'] });
         await registryAdd('https://mirror.example.com', { cwd: tmpDir });
         const raw = await readConfig();
         expect(raw.registries).toEqual(['https://primary.example.com', 'https://mirror.example.com']);
     });
 
     it('removes a registry source from components.json', async () => {
-        await writeConfig({ $version: 1, registries: ['https://a.example.com', 'https://b.example.com'] });
+        await writeConfig({ registries: ['https://a.example.com', 'https://b.example.com'] });
         await registryRemove('https://a.example.com', { cwd: tmpDir });
         const raw = await readConfig();
         expect(raw.registries).toEqual(['https://b.example.com']);
     });
 
     it('deletes registries field when removing the last custom source (restore default)', async () => {
-        await writeConfig({ $version: 1, registries: ['https://a.example.com'] });
+        await writeConfig({ registries: ['https://a.example.com'] });
         await registryRemove('https://a.example.com', { cwd: tmpDir });
         const raw = await readConfig();
         expect(raw.registries).toBeUndefined();
@@ -79,12 +87,12 @@ describe('registry command (源管理)', () => {
     it('throws when components.json is not an object', async () => {
         await fs.writeFile(path.join(tmpDir, 'components.json'), '["not", "an", "object"]');
         await expect(registryAdd('https://x.example.com', { cwd: tmpDir })).rejects.toThrow(
-            'Invalid components.json: expected an object.',
+            '"components.json" must be an object.',
         );
     });
 
     it('throws on empty URL for add', async () => {
-        await writeConfig({ $version: 1 });
+        await writeConfig({});
         await expect(registryAdd('   ', { cwd: tmpDir })).rejects.toThrow();
     });
 

@@ -11,7 +11,7 @@ import type {
     ThreeWayMergeOptions,
 } from './types.js';
 import { detectEol, normalizeEol, restoreEol } from './whitespace-normalizer.js';
-import { inspectConflictMarkers, LOCAL_MARKER_START } from './conflict-markers.js';
+import { inspectConflictMarkers } from './conflict-markers.js';
 
 export interface DirectoryMergePlannerOptions {
     fs?: FileSystemAdapter;
@@ -32,52 +32,32 @@ export class DirectoryMergePlanner {
         options: ThreeWayMergeOptions = {},
         {
             retainedPaths = new Set(),
+            sharedOwnedPaths = new Set(),
             sharedBaselines = new Map(),
             projectedFiles,
             getAppliedSharedBaseline,
+            getRecordedSharedContent,
             pendingConflicts,
+            acceptedDeletions,
         }: {
             retainedPaths?: ReadonlySet<string>;
+            sharedOwnedPaths?: ReadonlySet<string>;
             sharedBaselines?: ReadonlyMap<string, string>;
             projectedFiles?: Awaited<ReturnType<typeof projectRegistryFiles>>;
             getAppliedSharedBaseline?: (relativePath: string, normalizedLocalContent: string) => Promise<string | undefined>;
+            getRecordedSharedContent?: (relativePath: string) => Promise<string | undefined>;
             pendingConflicts?: ReadonlyMap<string, PendingMergeConflict>;
+            acceptedDeletions?: ReadonlyMap<string, string>;
         } = {},
     ): Promise<ComponentMergePlan> {
         const fs = this.fsAdapter ?? context.fs;
         const remoteFiles = projectedFiles ?? await projectRegistryFiles(context, remoteItem.files ?? []);
         const remoteFilesMap = new Map(remoteFiles.map(file => [file.relativePath, file]));
-        const baseNameToRelPath = new Map<string, string>();
-        for (const { relativePath } of remoteFiles) {
-            const baseName = path.posix.basename(relativePath);
-            if (!baseNameToRelPath.has(baseName)) baseNameToRelPath.set(baseName, relativePath);
-        }
-
-        // 收集所有相关文件的 POSIX 相对路径
-        const allRelPaths = new Set([...remoteFilesMap.keys(), ...(pendingConflicts?.keys() ?? [])]);
-
-        for (const key of baseline.projectPaths ?? baseline.files.keys()) {
-            const relPath = baseline.projectPaths || key.includes('/') ? key : baseNameToRelPath.get(key);
-            if (relPath) allRelPaths.add(relPath);
-        }
-
-        // 检查磁盘上现有组件目录
-        try {
-            const componentDir = await context.resolveComponentDir(componentName);
-            if (await fs.pathExists(componentDir)) {
-                const entries = await fs.readdir(componentDir);
-                for (const entry of entries) {
-                    const entryAbs = path.join(componentDir, typeof entry === 'string' ? entry : (entry as { name: string }).name);
-                    const isFile = (await fs.stat(entryAbs)).isFile();
-                    if (isFile) {
-                        const rel = path.relative(context.cwd, entryAbs).split(path.sep).join('/');
-                        allRelPaths.add(rel);
-                    }
-                }
-            }
-        } catch {
-            // 目录不存在则继续
-        }
+        const allRelPaths = new Set([
+            ...remoteFilesMap.keys(),
+            ...(baseline.projectPaths ?? []),
+            ...(pendingConflicts?.keys() ?? []),
+        ]);
 
         const fileResults: SingleFileMergeResult[] = [];
         const observedFiles = new Map<string, string | undefined>();
@@ -87,35 +67,33 @@ export class DirectoryMergePlanner {
         for (const relPath of Array.from(allRelPaths).sort()) {
             const absPath = path.resolve(context.cwd, relPath);
             const pending = pendingConflicts?.get(relPath);
-            if (pending && !remoteFilesMap.has(relPath)) await context.assertSafePath(absPath);
+            if (!remoteFilesMap.has(relPath)) await context.assertSafePath(absPath);
             const localExists = await fs.pathExists(absPath);
             const observedLocal = localExists ? await fs.readFile(absPath) : undefined;
             let localContent = observedLocal;
             const remoteInfo = remoteFilesMap.get(relPath);
-            const baseName = path.posix.basename(relPath);
-            const installedBase = baseline.projectPaths
-                ? baseline.projectPaths.has(relPath) ? baseline.files.get(relPath) : undefined
-                : baseline.files.get(relPath) ?? baseline.files.get(baseName);
+            const installedPath = baseline.projectPaths?.has(relPath) === true;
+            const sharedPath = sharedOwnedPaths.has(relPath);
+            const installedBase = installedPath ? baseline.files.get(relPath) : undefined;
             const recordedBase = installedBase ?? sharedBaselines.get(relPath);
+            const acceptedDeletion = acceptedDeletions?.get(relPath);
+            const normalizedLocal = localContent === undefined ? undefined : normalizeEol(localContent);
+            const restoredDeletionBase = !pending && remoteInfo && acceptedDeletion === normalizedLocal ? acceptedDeletion : undefined;
             let appliedSharedBase: string | undefined;
-            if (!pending && getAppliedSharedBaseline && remoteInfo && localContent !== undefined) {
-                const normalizedLocal = normalizeEol(localContent);
+            if (!pending && restoredDeletionBase === undefined && getAppliedSharedBaseline && remoteInfo && normalizedLocal !== undefined) {
                 if ((recordedBase === undefined || normalizeEol(recordedBase) !== normalizedLocal)
                     && normalizeEol(remoteInfo.content) !== normalizedLocal) {
                     appliedSharedBase = await getAppliedSharedBaseline(relPath, normalizedLocal);
                 }
             }
-            let baseContent = (pending?.kind === 'markers' ? pending.upstream : undefined) ?? appliedSharedBase ?? recordedBase;
-            if (remoteInfo || pending || baseContent !== undefined || baseline.projectPaths?.has(relPath)) {
-                observedFiles.set(absPath, observedLocal);
-            }
+            let baseContent = (pending?.kind === 'markers' ? pending.upstream : undefined)
+                ?? restoredDeletionBase ?? appliedSharedBase ?? recordedBase;
+            observedFiles.set(absPath, observedLocal);
             const detectedEol = localContent ? detectEol(localContent) : '\n';
 
-            const hasRecordedMarkers = pending?.kind === 'markers';
-            const canHaveLegacyMarkers = !pending && baseline.projectPaths?.has(relPath);
-            if (localContent !== undefined && (hasRecordedMarkers || (canHaveLegacyMarkers && localContent.includes(LOCAL_MARKER_START)))) {
-                const markerUpstream = pending?.upstream ?? installedBase;
-                const markers = inspectConflictMarkers(localContent, relPath, markerUpstream, !hasRecordedMarkers);
+            if (localContent !== undefined && pending?.kind === 'markers') {
+                const markerUpstream = pending.upstream ?? installedBase;
+                const markers = inspectConflictMarkers(localContent, markerUpstream);
                 if (markers.incomplete || (markers.count && (strategy === 'markers' || markerUpstream === undefined))) {
                     fileResults.push({
                         filePath: relPath,
@@ -125,7 +103,7 @@ export class DirectoryMergePlanner {
                         hasConflicts: true,
                         conflictCount: markers.count || 1,
                         detectedEol,
-                        pendingConflict: pending ?? { kind: 'markers', upstream: markerUpstream },
+                        pendingConflict: pending,
                     });
                     continue;
                 }
@@ -141,8 +119,8 @@ export class DirectoryMergePlanner {
                     baseContent = markerUpstream;
                 }
             }
-            const lacksInstalledBaseline = baseContent === undefined && isFallback
-                && (baseline.projectPaths?.has(relPath) ?? true);
+            const lacksInstalledBaseline = baseContent === undefined
+                && (sharedPath || (isFallback && (baseline.projectPaths === undefined || installedPath)));
             if (lacksInstalledBaseline && localContent !== undefined) {
                 const sameContent = remoteInfo && normalizeEol(localContent) === normalizeEol(remoteInfo.content);
                 const overwrite = remoteInfo && !sameContent && options.conflictStrategy === 'theirs';
@@ -178,7 +156,7 @@ export class DirectoryMergePlanner {
                 if (mergeRes.hasConflicts) mergeRes.pendingConflict = { kind: 'markers', upstream: remoteInfo.content };
                 if (localContent !== observedLocal) mergeRes.action = 'write';
                 fileResults.push(mergeRes);
-            } else if (!hasBase && !hasLocal && hasRemote && pending?.kind !== 'deleted') {
+            } else if (!hasBase && !hasLocal && hasRemote && !installedPath && !sharedPath && !pending) {
                 // Case 2: 官方新增文件 -> 安全写入
                 fileResults.push({
                     filePath: relPath,
@@ -217,8 +195,25 @@ export class DirectoryMergePlanner {
                 }
             } else if (!hasLocal && hasRemote) {
                 // Case 4: 用户在本地删除了该文件
-                const isRemoteUpdated = hasBase && normalizeEol(remoteInfo.content) !== normalizeEol(mergeBase);
-                if (pending?.kind === 'deleted' || isRemoteUpdated) {
+                const upstream = normalizeEol(remoteInfo.content);
+                if (sharedPath && !pending && strategy !== 'theirs' && getRecordedSharedContent) {
+                    const content = await getRecordedSharedContent(relPath);
+                    if (content === undefined || hasBase || normalizeEol(content) === upstream) {
+                        fileResults.push({
+                            filePath: relPath,
+                            status: content === undefined ? 'fallback-diff' : 'deleted',
+                            action: 'skip',
+                            hasConflicts: false,
+                            conflictCount: 0,
+                            detectedEol,
+                            ...(content !== undefined ? { recordedInstalledContent: content } : {}),
+                        });
+                        continue;
+                    }
+                }
+                const reference = acceptedDeletion ?? mergeBase;
+                if (pending || reference === undefined || upstream !== normalizeEol(reference)
+                    || ((sharedPath || acceptedDeletion !== undefined) && strategy === 'theirs')) {
                     const restore = strategy === 'theirs';
                     const unresolved = strategy === 'markers';
                     fileResults.push({
@@ -230,6 +225,7 @@ export class DirectoryMergePlanner {
                         conflictCount: Number(unresolved),
                         detectedEol,
                         ...(unresolved ? { pendingConflict: { kind: 'deleted' } } : {}),
+                        ...(installedPath && strategy === 'ours' ? { acceptedDeletion: upstream } : {}),
                     });
                 } else {
                     // 远端无更新，保持删除
@@ -241,6 +237,7 @@ export class DirectoryMergePlanner {
                         hasConflicts: false,
                         conflictCount: 0,
                         detectedEol,
+                        ...(acceptedDeletion !== undefined ? { acceptedDeletion } : {}),
                     });
                 }
             }

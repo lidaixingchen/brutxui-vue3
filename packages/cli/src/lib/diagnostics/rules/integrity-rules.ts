@@ -2,9 +2,7 @@ import path from 'path';
 import type { InstalledComponentManifest } from '../../types.js';
 import type { CheckResult, DiagnosticContext, DiagnosticRule, PlanFixResult, RepairAction } from '../types.js';
 import { FixId } from '../types.js';
-import type { FileSystemAdapter } from '../../fs/file-system-adapter.js';
 import { auditLogExists, countAuditEntries, getRecentFailures } from '../../audit.js';
-import { hashInstalledContents } from '../../manifest.js';
 import { getCacheStats } from '../../storage/cache-storage.js';
 import { isHttpUrl, probeRegistrySource, resolveRegistrySources } from '../../registry-source.js';
 import { collectFormerComponentFilePaths, collectInstalledFilePaths, collectPendingComponentFilePaths, resolveInstalledFile } from '../../component-files.js';
@@ -91,52 +89,6 @@ async function planInstalledFileRepair(
     };
 }
 
-async function collectComponentDirs(componentsPath: string, fsAdapter: FileSystemAdapter): Promise<string[]> {
-    if (!(await fsAdapter.pathExists(componentsPath))) return [];
-    const entries = await fsAdapter.readdir(componentsPath, { withFileTypes: true });
-    const dirs: string[] = [];
-    for (const e of entries) {
-        if (e.isDirectory()) {
-            dirs.push(path.join(componentsPath, e.name));
-        }
-    }
-    return dirs;
-}
-
-async function checkComponentIntegrityLegacy(ctx: DiagnosticContext): Promise<CheckResult[]> {
-    const results: CheckResult[] = [];
-    if (!ctx.config) return results;
-    const componentsPath = await ctx.projectContext.resolveComponentsDir();
-
-    if (!(await ctx.fs.pathExists(componentsPath))) {
-        return results;
-    }
-
-    try {
-        const componentDirs = await collectComponentDirs(componentsPath, ctx.fs);
-        for (const componentPath of componentDirs) {
-            const entries = await ctx.fs.readdir(componentPath, { withFileTypes: true });
-            const fileCount = entries.filter(e => e.isFile()).length;
-            const hasFiles = fileCount > 0;
-            const componentName = path.relative(componentsPath, componentPath).split(path.sep).join('/');
-
-            results.push({
-                ruleId: 'integrity.manifest-files',
-                category: 'integrity',
-                name: `component ${componentName}`,
-                status: hasFiles ? 'pass' : 'warn',
-                message: hasFiles
-                    ? `${fileCount} files found. (legacy scan)`
-                    : 'Component directory is empty. (legacy scan)',
-            });
-        }
-    } catch {
-        // Ignore read errors
-    }
-
-    return results;
-}
-
 export const integrityManifestFilesRule: DiagnosticRule = {
     id: 'integrity.manifest-files',
     category: 'integrity',
@@ -144,7 +96,13 @@ export const integrityManifestFilesRule: DiagnosticRule = {
     requiresConfig: true,
     async check(ctx: DiagnosticContext): Promise<CheckResult[]> {
         if (!ctx.manifest || Object.keys(ctx.manifest.components).length === 0) {
-            return await checkComponentIntegrityLegacy(ctx);
+            return [{
+                ruleId: 'integrity.manifest-files',
+                category: 'integrity',
+                name: 'component manifest files present',
+                status: 'warn',
+                message: 'No component installation records. Use `brutx-vue list` to inspect local components.',
+            }];
         }
 
         const results: CheckResult[] = [];
@@ -288,14 +246,8 @@ export const integrityHashDriftRule: DiagnosticRule = {
                 componentName,
             } as const;
             const paths = entry.files.map(file => recovery.relative(file));
-            if (!entry.installedContentHash && !entry.installedFiles) {
-                results.push({ ...check, status: 'warn', message: `Installed contents are unavailable for drift detection: ${paths.join(', ')}.` });
-                continue;
-            }
             const observed = await Promise.all(paths.map(file => recovery.observe(file).catch(() => null)));
             const allPresent = observed.every(content => typeof content === 'string');
-            const originalHashMatches = paths.some(file => entry.installedFiles?.[file] === undefined)
-                && entry.installedContentHash && allPresent && hashInstalledContents(observed) === entry.installedContentHash;
             const driftFiles: string[] = [];
             const unavailableFiles: string[] = [];
             for (const [index, file] of paths.entries()) {
@@ -304,8 +256,6 @@ export const integrityHashDriftRule: DiagnosticRule = {
                     unavailableFiles.push(file);
                     continue;
                 }
-                const recorded = entry.installedFiles?.[file];
-                if (!recorded && (originalHashMatches || entry.pendingFiles?.includes(file))) continue;
                 const { content } = await recovery.expected(file);
                 if (content === undefined) unavailableFiles.push(file);
                 else if (content !== observed[index]) driftFiles.push(file);
@@ -313,9 +263,7 @@ export const integrityHashDriftRule: DiagnosticRule = {
 
             const restorePaths = [...driftFiles, ...unavailableFiles];
             if (restorePaths.length) {
-                const drift = driftFiles.length ? `Integrity drift detected: ${driftFiles.join(', ')}.`
-                    : !entry.installedFiles && entry.installedContentHash && allPresent && !originalHashMatches
-                        ? 'Integrity drift detected.' : '';
+                const drift = driftFiles.length ? `Integrity drift detected: ${driftFiles.join(', ')}.` : '';
                 const unavailable = unavailableFiles.length ? ` Installed contents could not be established for: ${unavailableFiles.join(', ')}.` : '';
                 results.push({
                     ...check,
@@ -364,7 +312,7 @@ export const integrityRegistryDepsRule: DiagnosticRule = {
                 if (!installed) return true;
                 if (!version || version === 'latest' || version === installed.version) return false;
                 return !(installed.version && isRegistryVersionAlias(
-                    version, installed.version, installed.registryBaseSource ?? installed.registrySource, installed.registrySource,
+                    version, installed.version, installed.registryBaseSource, installed.registrySource,
                 ));
             });
             if (missingDeps.length > 0) {

@@ -253,9 +253,9 @@ describe('detectPackageManager', () => {
         expect(pm).toBe('yarn');
     });
 
-    it('should detect bun if bun.lockb exists', async () => {
+    it('should detect bun if bun.lock exists', async () => {
         const memFs = new MemoryFileSystemAdapter();
-        await memFs.writeFile('/dummy/path/bun.lockb', '');
+        await memFs.writeFile('/dummy/path/bun.lock', '');
         const pm = await detectPackageManager('/dummy/path', memFs);
         expect(pm).toBe('bun');
     });

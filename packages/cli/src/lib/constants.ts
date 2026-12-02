@@ -47,7 +47,7 @@ export const CONFIG_FILES = {
     packageManagerMarkers: {
         pnpm: ['pnpm-lock.yaml', PNPM_WORKSPACE_MANIFEST],
         yarn: ['yarn.lock'],
-        bun: ['bun.lock', 'bun.lockb'],
+        bun: ['bun.lock'],
         npm: ['package-lock.json', 'npm-shrinkwrap.json'],
     },
 } as const;
@@ -83,7 +83,6 @@ export const DEFAULT_ALIASES = {
     composables: '@/composables',
 } as const;
 
-export const DEFAULT_TAILWIND_CONFIG = 'tailwind.config.js';
 
 export const DEFAULT_TOKENS_FILENAME = 'brutx-tokens.css';
 
@@ -198,6 +197,7 @@ export async function getBrutalistCssStyles(): Promise<string> {
 }
 
 export const CURRENT_CONFIG_VERSION = 1;
+export const DEFAULT_CONFIG_STYLE = 'brutalism';
 
 /* @brutx:cli-utils-template:start */
 export const UTILS_TEMPLATE = `import { type ClassValue, clsx } from "clsx";

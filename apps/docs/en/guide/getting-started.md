@@ -67,7 +67,7 @@ BrutxUI also provides a `useTheme` composable for switching themes and dark mode
 
 ```vue
 <script setup>
-import { useTheme } from 'brutx-ui-vue'
+import { useTheme } from 'brutx-ui-vue/useTheme'
 
 const { theme, colorMode, setTheme, toggleColorMode, initTheme } = useTheme()
 

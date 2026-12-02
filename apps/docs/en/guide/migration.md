@@ -81,7 +81,7 @@ For motion-sensitive environments, pair this with the `useReducedMotion` composa
 
 For projects using the CLI (`brutx-vue add <component>`) to copy source code:
 - Shared tree and option types are installed by default under `types/` at the same level as composables (e.g. `src/types/tree.ts`).
-- If `sharedBase` is configured in `brutx.json`, types are placed under that configured directory's `types/`.
+- If `sharedBase` is configured in `components.json`, types are placed under that configured directory's `types/`.
 - When updating source components, use the CLI's diff/update workflow to review upstream updates while preserving your local custom modifications.
 
 ---

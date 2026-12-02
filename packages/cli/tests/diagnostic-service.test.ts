@@ -119,99 +119,22 @@ describe('DiagnosticEngine & Env Rules', () => {
             expect(existsCheck.status).toBe('error');
         });
 
-        it('detects and fixes missing schema, version and style', async () => {
+        it('reports unsupported configuration and leaves it intact during repair', async () => {
             const fs = new MemoryFileSystemAdapter();
-            await fs.ensureDir('/app');
             const configPath = '/app/components.json';
-            const initialConfig = {
-                tailwind: { css: 'src/index.css', extra: 'keep-nested' },
-                extension: { enabled: true },
-            };
-            await fs.writeJson(configPath, initialConfig);
-            const options = { cwd: '/app', fs, ruleIds: ['config.exists', 'config.schema', 'config.version', 'config.style'] };
-            const expectedConfig = { ...initialConfig, $schema: SCHEMA_URL, $version: CURRENT_CONFIG_VERSION, style: 'brutalism' };
-
-            const initialReport = await diagnose(options);
-
-            expect(initialReport.getByRuleId('config.exists')[0].status).toBe('pass');
-            expect(initialReport.getByRuleId('config.schema')[0].status).toBe('warn');
-            expect(initialReport.getByRuleId('config.version')[0].status).toBe('warn');
-            expect(initialReport.getByRuleId('config.style')[0].status).toBe('warn');
-            expect(initialReport.fixableCount).toBe(3);
-
-            const preview = await repair({ ...options, dryRun: true });
-            expect(preview.preview?.configChanges).toEqual({ before: initialConfig, after: expectedConfig });
-            expect(await fs.readJson(configPath)).toEqual(initialConfig);
-
-            const repairReport = await repair(options);
-
-            expect(repairReport.applied).toHaveLength(3);
-            expect(repairReport.failed).toHaveLength(0);
-            expect(repairReport.configUpdated).toBe(true);
-
-            expect(await fs.readJson(configPath)).toEqual(expectedConfig);
-
-            // 验证最新报告中已全部 pass
-            expect(repairReport.freshReport.getByRuleId('config.schema')[0].status).toBe('pass');
-            expect(repairReport.freshReport.getByRuleId('config.version')[0].status).toBe('pass');
-            expect(repairReport.freshReport.getByRuleId('config.style')[0].status).toBe('pass');
-            expect(repairReport.freshReport.hasErrors).toBe(false);
-            expect(repairReport.freshReport.hasWarnings).toBe(false);
-            expect((await repair(options)).totalAttempted).toBe(0);
+            const original = '{ "$version": 0, "extension": true }';
+            await fs.writeFile(configPath, original);
+            for (const dryRun of [true, false]) {
+                const result = await repair({ cwd: '/app', fs, categories: ['config'], dryRun });
+                const check = result.freshReport.getByRuleId('config.exists')[0];
+                expect(check.status).toBe('error');
+                expect(check.message).toContain('"$version"');
+                expect(check.message).toContain(SCHEMA_URL);
+                expect(result.totalAttempted).toBe(0);
+                expect(await fs.readFile(configPath, 'utf-8')).toBe(original);
+            }
         });
 
-        it('respects dryRun option and rolls back changes', async () => {
-            const fs = new MemoryFileSystemAdapter();
-            await fs.ensureDir('/app');
-            const initialConfig = {
-                tailwind: { config: 'tailwind.config.js', css: '@/styles.css' },
-                aliases: { components: '@/components', utils: '@/lib/utils', composables: '@/composables' },
-            };
-            await fs.writeJson('/app/components.json', initialConfig);
-
-            const repairReport = await repair({
-                cwd: '/app',
-                fs,
-                categories: ['config'],
-                dryRun: true,
-            });
-
-            expect(repairReport.applied).toHaveLength(3);
-            expect(repairReport.configUpdated).toBe(false);
-
-            // 文件应保持未修改
-            const persistedConfig = await fs.readJson<any>('/app/components.json');
-            expect(persistedConfig.$schema).toBeUndefined();
-            expect(persistedConfig.$version).toBeUndefined();
-        });
-
-        it('detects deprecated brutalism plugin in tailwind config', async () => {
-            const fs = new MemoryFileSystemAdapter();
-            await fs.ensureDir('/app');
-            await fs.writeJson('/app/components.json', {
-                $schema: 'https://example.com/schema.json',
-                $version: 1,
-                style: 'brutalism',
-                tailwind: { config: 'tailwind.config.js', css: '@/styles.css' },
-                aliases: { components: '@/components', utils: '@/lib/utils', composables: '@/composables' },
-            });
-            await fs.writeFile('/app/tailwind.config.js', `
-                module.exports = {
-                    plugins: [require('brutx-ui-vue/brutalism-plugin')],
-                };
-            `);
-
-            const report = await diagnose({
-                cwd: '/app',
-                fs,
-                ruleIds: ['config.deprecated-plugin'],
-            });
-
-            expect(report.summary.total).toBe(1);
-            const pluginCheck = report.getByRuleId('config.deprecated-plugin')[0];
-            expect(pluginCheck.status).toBe('warn');
-            expect(pluginCheck.message).toContain('deprecated empty brutalism plugin');
-        });
     });
 
     describe('Tailwind & Structure Rules with Topological Repair', () => {
@@ -227,7 +150,13 @@ describe('DiagnosticEngine & Env Rules', () => {
             const initialCss = `@import "tailwindcss";\n${scenario === 'deleted' ? `${tokensImport}\n` : ''}${userCss}\n${markers}\n`;
             const initialTokens = scenario === 'detached' ? `${customTokensCss}\n${markers}` : customTokensCss;
             await fs.ensureDir('/app/src/theme');
-            await fs.writeJson('/app/components.json', { tailwind: { css: 'src/index.css', tokensFile: 'src/theme/custom.css' } });
+            await fs.writeJson('/app/components.json', {
+                $schema: SCHEMA_URL,
+                $version: CURRENT_CONFIG_VERSION,
+                style: 'brutalism',
+                tailwind: { config: '', css: 'src/index.css', tokensFile: 'src/theme/custom.css' },
+                aliases: { components: '@/components', utils: '@/lib/utils', composables: '@/composables' },
+            });
             await fs.writeFile(mainPath, initialCss);
             if (scenario !== 'deleted') {
                 await fs.writeFile(tokensPath, initialTokens);

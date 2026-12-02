@@ -1,14 +1,20 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import path from 'node:path';
 import { MemoryFileSystemAdapter } from 'brutx-shared-vue/fs';
 import {
     validateBrutalistConfig,
-    migrateConfig,
     readConfig,
     readConfigOptional,
-    readConfigSafe,
 } from '../src/lib/config.js';
 import { CURRENT_CONFIG_VERSION, SCHEMA_URL } from '../src/lib/constants.js';
+
+const currentConfig = {
+    $schema: SCHEMA_URL,
+    $version: CURRENT_CONFIG_VERSION,
+    style: 'brutalism',
+    tailwind: { config: '', css: 'src/app.css' },
+    aliases: { components: '@/components', utils: '@/lib/utils', composables: '@/composables' },
+};
 
 describe('Config Domain Module', () => {
     let memoryFs: MemoryFileSystemAdapter;
@@ -17,65 +23,33 @@ describe('Config Domain Module', () => {
         memoryFs = new MemoryFileSystemAdapter();
     });
 
-    afterEach(() => {
-    });
-
-    describe('migrateConfig', () => {
-        it('should return config unchanged when version is current', async () => {
-            const raw = { $version: CURRENT_CONFIG_VERSION, $schema: 'https://example.com', style: 'brutalism' };
-            const result = await migrateConfig(raw);
-            expect(result).toEqual(raw);
-        });
-
-        it('should migrate v0 config by adding $schema and $version', async () => {
-            const raw = { style: 'brutalism', tailwind: { config: '', css: 'src/index.css' } };
-            const result = await migrateConfig(raw);
-            expect(result.$version).toBe(1);
-            expect(result.$schema).toBe(SCHEMA_URL);
-        });
-
-        it('should not overwrite existing $schema during migration', async () => {
-            const raw = { $version: 0, $schema: 'https://custom.schema', style: 'brutalism' };
-            const result = await migrateConfig(raw);
-            expect(result.$schema).toBe('https://custom.schema');
-            expect(result.$version).toBe(1);
-        });
-
-        it('should handle missing $version as v0', async () => {
-            const raw = { style: 'brutalism' };
-            const result = await migrateConfig(raw);
-            expect(result.$version).toBe(1);
-        });
-    });
-
     describe('validateBrutalistConfig', () => {
         it('throws when config is not an object or is null/array', () => {
-            expect(() => validateBrutalistConfig(null)).toThrow('Invalid components.json: expected an object.');
-            expect(() => validateBrutalistConfig([])).toThrow('Invalid components.json: expected an object.');
-            expect(() => validateBrutalistConfig('string')).toThrow('Invalid components.json: expected an object.');
+            expect(() => validateBrutalistConfig(null)).toThrow(`"components.json" must be an object.`);
+            expect(() => validateBrutalistConfig([])).toThrow(`"components.json" must be an object.`);
+            expect(() => validateBrutalistConfig('string')).toThrow(`"components.json" must be an object.`);
         });
 
         it('validates schema, style, tailwind and aliases fields', () => {
-            expect(() => validateBrutalistConfig({ $schema: 123 })).toThrow('"$schema" must be a string');
-            expect(() => validateBrutalistConfig({ style: 123 })).toThrow('"style" must be a string');
-            expect(() => validateBrutalistConfig({ tailwind: 'not-obj' })).toThrow('"tailwind" must be an object');
-            expect(() => validateBrutalistConfig({ aliases: 'not-obj' })).toThrow('"aliases" must be an object');
-            expect(() => validateBrutalistConfig({ aliases: { locales: 123 } })).toThrow('"aliases.locales" must be a string');
-            expect(() => validateBrutalistConfig({ aliases: { directives: 123 } })).toThrow('"aliases.directives" must be a string');
+            expect(() => validateBrutalistConfig({ ...currentConfig, $schema: 123 })).toThrow('"$schema" must be a non-empty string');
+            expect(() => validateBrutalistConfig({ ...currentConfig, style: 123 })).toThrow('"style" must be "brutalism"');
+            expect(() => validateBrutalistConfig({ ...currentConfig, tailwind: 'not-obj' })).toThrow('"tailwind" must be an object');
+            expect(() => validateBrutalistConfig({ ...currentConfig, aliases: 'not-obj' })).toThrow('"aliases" must be an object');
+            expect(() => validateBrutalistConfig({ ...currentConfig, aliases: { ...currentConfig.aliases, locales: 123 } })).toThrow('"aliases.locales" must be a string');
+            expect(() => validateBrutalistConfig({ ...currentConfig, aliases: { ...currentConfig.aliases, directives: 123 } })).toThrow('"aliases.directives" must be a string');
         });
 
         it('validates trustedPublicKeys array and elements', () => {
-            expect(() => validateBrutalistConfig({ trustedPublicKeys: 'not-array' })).toThrow('"trustedPublicKeys" must be an array');
-            expect(() => validateBrutalistConfig({ trustedPublicKeys: [{ keyId: '' }] })).toThrow('requires a non-empty "keyId"');
-            expect(() => validateBrutalistConfig({ trustedPublicKeys: [{ keyId: 'k1', publicKey: '' }] })).toThrow('requires a non-empty "publicKey"');
+            expect(() => validateBrutalistConfig({ ...currentConfig, trustedPublicKeys: 'not-array' })).toThrow('"trustedPublicKeys" must be an array');
+            expect(() => validateBrutalistConfig({ ...currentConfig, trustedPublicKeys: [{ keyId: '' }] })).toThrow('requires a non-empty "keyId"');
+            expect(() => validateBrutalistConfig({ ...currentConfig, trustedPublicKeys: [{ keyId: 'k1', publicKey: '' }] })).toThrow('requires a non-empty "publicKey"');
         });
     });
 
-    describe('readConfig and readConfigSafe (Side-effect free)', () => {
+    describe('readConfig and readConfigOptional', () => {
         it('throws when components.json is missing', async () => {
             await expect(readConfig('/workspace', memoryFs)).rejects.toMatchObject({ code: 'CONFIG_NOT_FOUND' });
             expect(await readConfigOptional('/workspace', memoryFs)).toBeNull();
-            expect(await readConfigSafe('/workspace', memoryFs)).toBeNull();
         });
 
         it('throws on malformed JSON', async () => {
@@ -85,18 +59,17 @@ describe('Config Domain Module', () => {
                 message: expect.stringContaining(`Failed to parse components.json: invalid JSON in "${path.resolve('/workspace/components.json')}"`),
                 cause: expect.any(SyntaxError),
             });
-            expect(await readConfigSafe('/workspace', memoryFs)).toBeNull();
         });
 
         it.each(['targetPackage', 'caller', 'both'])('keeps the workspace %s dependency policy after config resolution', async installDependenciesTo => {
             const workspace = { mode: 'hybrid', targetPackage: 'apps/web', sharedUtilsPackage: 'packages/shared', installDependenciesTo };
-            await memoryFs.writeJson('/workspace/components.json', { workspace });
+            await memoryFs.writeJson('/workspace/components.json', { ...currentConfig, workspace });
 
             expect(await readConfig('/workspace', memoryFs)).toMatchObject({ workspace });
         });
 
         it('reports an invalid workspace install policy with its filename', async () => {
-            await memoryFs.writeJson('/workspace/components.json', { workspace: { installDependenciesTo: 'other' } });
+            await memoryFs.writeJson('/workspace/components.json', { ...currentConfig, workspace: { installDependenciesTo: 'other' } });
 
             await expect(readConfig('/workspace', memoryFs)).rejects.toMatchObject({
                 code: 'CONFIG_INVALID',
@@ -104,10 +77,30 @@ describe('Config Domain Module', () => {
             });
         });
 
+        it.each([
+            [{ ...currentConfig, $version: 0 }, '$version'],
+            [{ ...currentConfig, $version: undefined }, '$version'],
+            [{ ...currentConfig, $version: CURRENT_CONFIG_VERSION + 1 }, '$version'],
+            [{ ...currentConfig, tailwind: { config: '' } }, 'tailwind.css'],
+            [{ ...currentConfig, tailwind: { css: 'src/app.css' } }, 'tailwind.config'],
+            [{ ...currentConfig, aliases: {} }, 'aliases.components'],
+            [{ ...currentConfig, sharedBase: 5 }, 'sharedBase'],
+            [{ ...currentConfig, workspace: { targetPackage: ' ' } }, 'workspace.targetPackage'],
+        ])('rejects incomplete or unsupported settings without editing the file', async (config, field) => {
+            const configPath = '/workspace/components.json';
+            await memoryFs.writeJson(configPath, config);
+            const original = await memoryFs.readFile(configPath, 'utf-8');
+
+            await expect(readConfig('/workspace', memoryFs)).rejects.toMatchObject({
+                code: 'CONFIG_INVALID',
+                message: expect.stringContaining(`"${field}"`),
+            });
+            expect(await memoryFs.readFile(configPath, 'utf-8')).toBe(original);
+        });
+
         it('reads valid config and does NOT pollute global signature mode or public keys', async () => {
             const configJson = {
-                $schema: SCHEMA_URL,
-                $version: 1,
+                ...currentConfig,
                 style: 'brutalism',
                 tailwind: { config: 'tailwind.config.js', css: 'src/app.css' },
                 aliases: { components: '@/components', utils: '@/lib/utils', composables: '@/composables' },
@@ -130,7 +123,7 @@ describe('Config Domain Module', () => {
 
         it('reads locale and directive aliases from components.json', async () => {
             await memoryFs.writeJson('/workspace/components.json', {
-                $version: 1,
+                ...currentConfig,
                 style: 'brutalism',
                 tailwind: { config: 'tailwind.config.js', css: 'src/app.css' },
                 aliases: {

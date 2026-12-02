@@ -37,8 +37,6 @@ export {
 
 export {
     validateBrutalistConfig,
-    migrateConfig,
-    readConfigSafe,
     readConfig,
 } from './config.js';
 
@@ -92,7 +90,6 @@ export {
     readManifest,
     updateInstalledComponents,
     removeInstalledComponents,
-    computeInstalledContentHash,
 } from './manifest.js';
 
 export {

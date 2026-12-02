@@ -1,6 +1,6 @@
 import path from 'path';
 import { resolveInstalledFile } from '../component-files.js';
-import { getInstalledComponentIdentity, getInstalledSnapshotPath, hashInstalledContents } from '../manifest.js';
+import { getInstalledComponentIdentity, getInstalledSnapshotPath, type BaselineRecovery } from '../manifest.js';
 import { BaselineProvider } from '../merge/baseline-provider.js';
 import { withRegistryOperationCache } from '../storage/cache-storage.js';
 import type { BrutxManifest, InstalledComponentManifest } from '../types.js';
@@ -18,7 +18,6 @@ export function getInstalledFileOwnerState(manifest: BrutxManifest | null, cwd: 
         baseline: entry.baselines?.[relativePath],
         registryBaseline: entry.baselineSources?.[relativePath],
         projection: entry.baselineProjections?.[relativePath],
-        installedContentHash: entry.installedFiles?.[relativePath] ? undefined : entry.installedContentHash,
     })).sort((left, right) => left.name.localeCompare(right.name));
 }
 
@@ -27,7 +26,6 @@ export class InstalledFileRecovery {
     private readonly owners = new Map<string, InstalledComponentManifest[]>();
     private readonly observations = new Map<string, Promise<string | undefined>>();
     private readonly baselineReads = new Map<string, Promise<Awaited<ReturnType<BaselineProvider['getComponentBaseline']>>>>();
-    private readonly legacyReads = new Map<string, Promise<Map<string, string>>>();
 
     constructor(private readonly ctx: Pick<DiagnosticContext, 'cwd' | 'fs' | 'projectContext' | 'manifest' | 'offline'>) {
         for (const entry of Object.values(ctx.manifest?.components ?? {})) {
@@ -63,37 +61,10 @@ export class InstalledFileRecovery {
         const baseline = withRegistryOperationCache(true, () => this.baselines.getComponentBaseline(this.ctx.projectContext, entry.name, {
             installedManifest: this.ctx.manifest,
             offline: this.ctx.offline,
-            repairPaths: new Set(paths.filter(file => entry.installedFiles?.[file] !== 'snapshot')),
+            repairPaths: new Set(paths.filter(file => entry.installedFiles?.[file] === 'baseline')),
         }));
         this.baselineReads.set(entry.name, baseline);
         return baseline;
-    }
-
-    private readLegacy(entry: InstalledComponentManifest): Promise<Map<string, string>> {
-        const cached = this.legacyReads.get(entry.name);
-        if (cached) return cached;
-        const read = this.proveLegacyContents(entry);
-        this.legacyReads.set(entry.name, read);
-        return read;
-    }
-
-    private async proveLegacyContents(entry: InstalledComponentManifest): Promise<Map<string, string>> {
-        const files = new Map<string, string>();
-        if (!entry.installedContentHash || entry.pendingFiles?.length || entry.mergeConflicts) return files;
-        const paths = entry.files.map(file => this.relative(file));
-        const baseline = await this.getBaseline(entry);
-        const observed = await Promise.all(paths.map(file => this.observe(file).catch(() => undefined)));
-        const stored = await Promise.all(paths.map(file => entry.installedFiles?.[file] === 'snapshot'
-            ? this.readFile(getInstalledSnapshotPath(this.ctx.cwd, file)).catch(() => undefined)
-            : baseline.files.get(file)));
-        const baselineFirst = stored.map((content, index) => content ?? observed[index]);
-        const diskFirst = observed.map((content, index) => content ?? stored[index]);
-        for (const candidate of [baselineFirst, diskFirst]) {
-            if (candidate.every(content => content !== undefined) && hashInstalledContents(candidate) === entry.installedContentHash) {
-                return new Map(paths.map((file, index) => [file, candidate[index]]));
-            }
-        }
-        return files;
     }
 
     async expected(file: string): Promise<{ content?: string; reason?: string }> {
@@ -103,24 +74,27 @@ export class InstalledFileRecovery {
         return await this.readRecordedContents(file);
     }
 
-    async readRecordedContents(file: string): Promise<{ content?: string; reason?: string }> {
+    async readRecordedContents(file: string, plannedBaselines?: readonly BaselineRecovery[]): Promise<{ content?: string; reason?: string }> {
         const owners = this.owners.get(file) ?? [];
-        const sources = owners.filter(entry => entry.installedFiles?.[file] !== undefined);
         const candidates = new Set<string>();
         let detail: string | undefined;
-        for (const entry of sources.length ? sources : owners) {
+        for (const entry of owners) {
+            const source = entry.installedFiles?.[file];
             try {
-                if (!sources.length) {
-                    const content = (await this.readLegacy(entry)).get(file);
-                    if (content !== undefined) candidates.add(content);
-                } else if (entry.installedFiles?.[file] === 'snapshot') {
+                if (source === 'snapshot') {
                     const content = await this.readFile(getInstalledSnapshotPath(this.ctx.cwd, file));
                     if (content !== undefined) candidates.add(content);
-                } else {
-                    const baseline = await this.getBaseline(entry);
-                    const content = baseline.files.get(file);
-                    if (content !== undefined) candidates.add(content);
-                    else detail ??= baseline.fileErrors?.get(file) ?? baseline.message;
+                } else if (source === 'baseline') {
+                    const recovered = plannedBaselines?.find(baseline => baseline.componentName === entry.name)
+                        ?.files.find(baseline => baseline.relativePath === file);
+                    if (recovered) {
+                        candidates.add(recovered.content);
+                    } else {
+                        const baseline = await this.getBaseline(entry);
+                        const content = baseline.files.get(file);
+                        if (content !== undefined) candidates.add(content);
+                        else detail ??= baseline.fileErrors?.get(file) ?? baseline.message;
+                    }
                 }
             } catch (error) {
                 detail ??= error instanceof Error ? error.message : String(error);

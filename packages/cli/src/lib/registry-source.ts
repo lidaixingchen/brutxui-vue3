@@ -1,3 +1,4 @@
+import { MANIFEST_FILENAME } from 'brutx-shared-vue';
 import { DEFAULT_REGISTRY_SOURCES } from './constants.js';
 import { isOfflineMode } from './storage/cache-storage.js';
 import { CliError } from './error.js';
@@ -63,12 +64,11 @@ export function resolveRegistrySources(
     return [...DEFAULT_REGISTRY_SOURCES];
 }
 
-export function getUpdateRegistrySource(
-    entry: InstalledComponentManifest | undefined,
-    registryOverride?: string,
-    useBaseSource?: boolean,
-): string | undefined {
-    return registryOverride ?? (useBaseSource ? entry?.registryBaseSource : undefined) ?? entry?.registrySource;
+export function missingRegistryBaseSource(name: string, source: string): CliError {
+    return new CliError(
+        `Component "${name}" uses registry source ${source} without a recorded base registry. Pass --registry <base-registry> to select a different version.`,
+        { code: 'INVALID_REGISTRY' },
+    );
 }
 
 export function hasDependencyDeclarationChanges(
@@ -92,7 +92,8 @@ export function isRegistrySelectionOnlyUpdate(
     const installedVersion = entry.version ?? 'latest';
     const selectedVersion = snapshot.version ?? 'latest';
     return (installedVersion !== 'latest' || selectedVersion !== 'latest')
-        && (installedVersion !== selectedVersion || entry.registrySource !== snapshot.source);
+        && (installedVersion !== selectedVersion || entry.registrySource !== snapshot.source
+            || entry.registryBaseSource !== snapshot.baseSource);
 }
 
 /**
@@ -149,7 +150,7 @@ export function isHttpUrl(str: string): boolean {
 
 export function getRegistryManifestRequest(source: string, authenticate = true) {
     return {
-        url: `${source}/registry-manifest.json`,
+        url: `${source}/${MANIFEST_FILENAME}`,
         headers: authenticate ? buildAuthHeaders(source) : {},
     };
 }

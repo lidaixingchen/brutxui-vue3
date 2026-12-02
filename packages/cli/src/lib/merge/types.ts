@@ -37,6 +37,8 @@ export interface SingleFileMergeResult {
     conflictCount: number;
     detectedEol: '\n' | '\r\n';
     pendingConflict?: PendingMergeConflict;
+    acceptedDeletion?: string;
+    recordedInstalledContent?: string;
 }
 
 export interface ComponentMergePlan {

@@ -2,6 +2,10 @@ import os from 'node:os';
 import path from 'node:path';
 import fs from 'fs-extra';
 import { describe, expect, it, type TestContext } from 'vitest';
+import { computeRegistryIntegrity } from 'brutx-shared-vue';
+import { writeComponentFiles } from '../../src/api.js';
+import { ProjectContext } from '../../src/lib/project-context.js';
+import type { RegistryItem } from '../../src/lib/types.js';
 import { CURRENT_CONFIG_VERSION, DEFAULT_REGISTRY_SOURCES, SCHEMA_URL } from '../../src/lib/constants.js';
 import { removeTestProject, runCli } from './helpers.js';
 
@@ -40,8 +44,8 @@ describe('CLI management preview', { timeout: 60_000 }, () => {
             $schema: SCHEMA_URL,
             $version: CURRENT_CONFIG_VERSION,
             style: 'brutalism',
-            tailwind: { css: 'src/style.css', tokensFile: 'src/tokens.css' },
-            aliases: {},
+            tailwind: { config: '', css: 'src/style.css', tokensFile: 'src/tokens.css' },
+            aliases: { components: '@/components', utils: '@/lib/utils', composables: '@/composables' },
             registries: [source],
         };
         await fs.writeJson(configPath, config, { spaces: 4 });
@@ -104,11 +108,99 @@ describe('CLI management preview', { timeout: 60_000 }, () => {
 
         const optionValue = '--';
         const nestedProject = path.join(cwd, optionValue);
-        await fs.outputJson(path.join(nestedProject, 'components.json'), { style: 'brutalism' });
+        await fs.outputJson(path.join(nestedProject, 'components.json'), {
+            $schema: SCHEMA_URL,
+            $version: CURRENT_CONFIG_VERSION,
+            style: 'brutalism',
+            tailwind: { config: '', css: 'src/index.css' },
+            aliases: { components: '@/components', utils: '@/lib/utils', composables: '@/composables' },
+        });
         const localFlag = await cli(['remove', 'button', '--cwd', optionValue, '--dry-run']);
         expect(localFlag.code, localFlag.stderr).toBe(0);
         expect(localFlag.stdout).toContain('No components to remove.');
         expect(await fs.readdir(nestedProject)).toEqual(['components.json']);
+    });
+
+    it('discovers unregistered source files and removes only recorded components', async (test) => {
+        const { cleanupRoot, cwd, cli } = await createFixture(test);
+        const registry = path.join(cleanupRoot, 'registry');
+        await fs.outputJson(path.join(cwd, 'components.json'), {
+            $schema: SCHEMA_URL,
+            $version: CURRENT_CONFIG_VERSION,
+            style: 'brutalism',
+            tailwind: { config: '', css: 'src/index.css' },
+            aliases: { components: '@/components', utils: '@/lib/utils', composables: '@/composables' },
+            registries: [registry],
+        });
+        await fs.outputJson(path.join(cwd, 'tsconfig.json'), { compilerOptions: { paths: { '@/*': ['./src/*'] } } });
+        await fs.outputJson(path.join(cwd, 'package.json'), { dependencies: { vue: '^3.5.0' } });
+        const registeredFiles: RegistryItem['files'] = [{
+            path: 'components/ui/registered/Registered.vue', type: 'registry:ui', content: '<template>registered</template>',
+        }];
+        const privateFiles: RegistryItem['files'] = [
+            { path: 'components/direct/Direct.vue', type: 'registry:ui', content: '<template>direct</template>' },
+            { path: 'composables/useDirect.ts', type: 'registry:lib', content: 'export const useDirect = () => 0;' },
+        ];
+        const apiFiles: RegistryItem['files'] = [{
+            path: 'components/ui/local/Local.vue', type: 'registry:ui', content: '<template>local</template>',
+        }];
+        function item(name: string, files: RegistryItem['files']): RegistryItem {
+            return {
+                name, type: 'registry:ui', title: name, description: name, files, dependencies: [], registryDependencies: [],
+                tailwind: {}, cssVars: {}, integrity: computeRegistryIntegrity(files),
+            };
+        }
+        const registered = item('registered', registeredFiles);
+        const direct = item('direct', privateFiles);
+        const local = item('local', apiFiles);
+        for (const entry of [registered, direct, local]) await fs.outputJson(path.join(registry, `${entry.name}.json`), entry);
+        const context = await ProjectContext.load(cwd);
+        expect((await writeComponentFiles(context, [local])).added).toEqual(['local']);
+        for (const file of privateFiles) await fs.outputFile(path.join(cwd, 'src', file.path), file.content);
+        const manifestPath = path.join(cwd, '.brutx/manifest.json');
+        expect(await fs.pathExists(manifestPath)).toBe(false);
+
+        const doctor = await cli(['doctor', '--rule', 'integrity.manifest-files', '--json', '--offline']);
+        expect(doctor.code, doctor.stderr).toBe(0);
+        expect(JSON.parse(doctor.stdout)).toEqual([
+            expect.objectContaining({ status: 'warn', message: expect.stringContaining('No component installation records') }),
+        ]);
+
+        const unmanaged = await cli(['remove', 'direct', 'local', '--yes']);
+        expect(unmanaged.code, unmanaged.stderr).toBe(0);
+        expect(unmanaged.stderr).toContain('No installation records for: direct, local');
+        expect(await fs.pathExists(manifestPath)).toBe(false);
+
+        const add = await cli(['add', 'registered', '--yes', '--offline']);
+        expect(add.code, add.stderr || add.stdout).toBe(0);
+        for (const name of ['direct', 'local']) {
+            const info = await cli(['info', name, '--json', '--offline']);
+            expect(info.code, info.stderr).toBe(0);
+            expect(JSON.parse(info.stdout)).toMatchObject({ status: 'installed' });
+        }
+        const list = await cli(['list', '--json', '--offline']);
+        expect(list.code, list.stderr).toBe(0);
+        expect(JSON.parse(list.stdout)).toMatchObject([
+            { name: 'direct', managed: false },
+            { name: 'local', managed: false },
+            { name: 'registered', managed: true },
+        ]);
+        const diff = await cli(['diff', 'direct', 'local', '--json', '--offline']);
+        expect(diff.code, diff.stderr).toBe(0);
+        expect(JSON.parse(diff.stdout)).toMatchObject([
+            { component: 'direct', status: 'up-to-date' },
+            { component: 'local', status: 'up-to-date' },
+        ]);
+
+        const mixed = await cli(['remove', 'registered', 'direct', 'local', '--yes']);
+        expect(mixed.code, mixed.stderr).toBe(0);
+        expect(mixed.stderr).toContain('No installation records for: direct, local');
+        expect(mixed.stdout).toContain('Removed 1 file(s)');
+        expect(await fs.pathExists(path.join(cwd, 'src', registeredFiles[0].path))).toBe(false);
+        expect((await fs.readJson(manifestPath)).components).toEqual({});
+        for (const file of [...apiFiles, ...privateFiles]) {
+            expect(await fs.readFile(path.join(cwd, 'src', file.path), 'utf8')).toBe(file.content);
+        }
     });
 
     it('reports age-filtered and full cache cleanup while preserving cached files', async (test) => {

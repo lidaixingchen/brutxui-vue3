@@ -102,7 +102,7 @@ init 命令将自动完成以下初始化步骤：
 brutx-vue --dry-run init --yes --vscode
 ```
 
-在工作区子包中初始化时，共享依赖安装到工作区根目录，组件依赖安装到当前子包。 依赖安装失败时，`init` 会返回非零退出码。用相同参数重跑即可补齐未完成的步骤，已有配置、别名和样式会保留。需要重新配置项目并刷新受管设计令牌和选中的代码片段时，使用 `--force`。
+在工作区子包中初始化时，共享依赖安装到工作区根目录，组件依赖安装到当前子包。 依赖安装失败时，`init` 会返回非零退出码。用相同参数重跑即可补齐未完成的步骤，已有配置、别名和样式会保留。需要重新配置项目并刷新受管设计令牌和选中的代码片段时，使用 `--force`。已有配置必须通过校验。若 `init` 报告配置无效，先手动修正 `components.json`，再重新运行命令。
 
 ---
 
@@ -167,9 +167,9 @@ npx brutx-vue@latest add --all
 
 每个组件的安装清单记录各次显式 `add` 选中的依赖目标。不同调用包通过 `caller` 添加同一个共享组件时，本次安装按当前调用包执行，并把它加入该组件的已有目标。以后在目标包执行 `update` 时，新增依赖写入所有已登记的位置。`update --dry-run` 可预览安装命令。旧清单若没有目标记录，新增依赖沿用默认目标包。
 
-对 pnpm 项目，预览和失败后的补装命令会指明工作区根和成员目录，每条命令均可单独执行。成员本身也是工作区根时，从该成员运行 `update` 会复用安装时登记的外层工作区。整体移动工作区后，相对位置仍然有效。旧记录只含成员路径和包名时，CLI 在能唯一确定工作区后补录根位置。
+对 pnpm 项目，预览和失败后的补装命令会指明工作区根和成员目录，每条命令均可单独执行。成员本身也是工作区根时，从该成员运行 `update` 会复用安装时登记的外层工作区。整体移动工作区后，相对位置仍然有效。清单登记了依赖目标（`npmDependencyTargets`）时，必须记录安装时的工作区根（`npmDependencyWorkspace`）。工作区依赖安装失败时，清单也记录可识别的根和目标包身份。
 
-依赖安装失败后，重跑原来的 `add` 或在目标包中执行 `update` 可继续安装待完成的依赖。记录的成员移除、迁移或更名时，CLI 会指出原位置并保留待办。恢复对应成员后可重新执行 `update`。
+依赖安装失败后，重跑原来的 `add` 或在目标包中执行 `update` 可继续安装待完成的依赖。记录的成员移除、迁移或更名时，CLI 会指出原位置并保留待办。恢复对应成员后可重新执行 `update`。仅含工作区成员路径的待办需要明确选择原工作区和目标包重新登记。
 
 #### 版本锁定与 `@version` 语法
 
@@ -179,10 +179,11 @@ npx brutx-vue@latest add --all
 npx brutx-vue@latest add button@1.2.0
 ```
 
-- **与自定义 Registry 配合**：`@version` 支持 GitHub raw URL 结构的注册表（形如 `https://raw.githubusercontent.com/{owner}/{repo}/{ref}/...`），CLI 会将 `{ref}` 段动态替换为请求版本，便于从个人 fork 或指定 tag 拉取。
+- **与自定义 Registry 配合**：GitHub Raw 基础地址需包含产物目录，例如 `https://raw.githubusercontent.com/{owner}/{repo}/main/registry`。指定 `button@1.2.0` 后，CLI 将从 `v1.2.0` 标签的 `registry/button.json` 读取条目。
 - **默认源行为**：官方默认源为 Release 资产构建产物，默认始终拉取最新构建（latest）。
+- 使用已经指向具体发行标签的注册表地址（例如以 `/releases/download/v1.2.0` 结尾的地址）时，`add button` 会登记该标签。要跟随最新版本，请在 `update button --across-versions` 时通过 `--registry` 指定基础地址。
 - **版本冲突提示**：当本地已安装组件版本与请求版本不符时，CLI 会输出告警提示（不阻断操作）。
-- **补齐锁定版本**：锁定版本的组件若只完成部分安装，普通 `update button` 会按锁定版本继续合并。跨版本更新需要 `--across-versions`。
+- **补齐锁定版本**：锁定版本的组件若只完成部分安装，普通 `update button` 会按锁定版本继续合并。跨版本更新需要 `--across-versions`。如果锁定到自定义 HTTP(S) 注册表且清单没有记录注册表基地址（`registryBaseSource`），还需通过 `--registry <url>` 提供基础地址。
 
 ---
 
@@ -307,9 +308,9 @@ npx brutx-vue@latest update --dry-run
 
 #### 冲突处理策略选项
 
-同一文件的本地修改与上游更新发生冲突时，默认写入冲突标记。本地已删除且上游已修改的文件保持删除。CLI 会记录未决路径，并继续更新其他可合并的文件。未决路径在重跑时仍会报告，包括上游再次更新的情况。使用 `--dry-run` 可预览这些结果。搭配 `--ci` 时，只要有未决冲突，预览和执行都会退出 1。
+同一文件的本地修改与上游更新发生冲突时，默认写入冲突标记。已经登记的文件在本地删除后保持缺失。上游有改动或缺少该文件的基线时，CLI 将其列为待解决冲突。尚未合并的文件保留各自的基线及来源。CLI 会记录未决路径，并继续更新其他可合并的文件。未决路径在重跑时仍会报告，包括上游再次更新的情况。使用 `--dry-run` 可预览这些结果。搭配 `--ci` 时，只要有未决冲突，预览和执行都会退出 1。
 
-手动解决标记或恢复缺失文件后，重新运行 `update` 以确认结果和合并后续上游变更。也可以在重跑时用 `--ours` 选择标记中的本地内容或保留删除，用 `--theirs` 选择上游内容或恢复文件。两种策略都会保留可独立合并的编辑。旧项目的合并基线无法恢复时，需手动处理已有标记。
+手动解决标记或恢复缺失文件后，重新运行 `update` 以确认结果和合并后续上游变更。也可以在重跑时用 `--ours` 选择冲突中的本地内容或保留删除，用 `--theirs` 选择上游内容或恢复冲突中的文件。两种策略都会保留可独立合并的编辑。缺少冲突标记对应的上游内容时，需手动处理已有标记。
 
 | 标志 | 描述 | 默认值 |
 | :--- | :--- | :--- |
@@ -337,7 +338,7 @@ npx brutx-vue@latest update --dry-run
 npx brutx-vue@latest remove <components...>
 ```
 
-存在安装清单时，`remove` 只移除已登记的组件和文件，同时保留项目自有文件及其他组件仍待合并的路径。卸载最后一个登记所有者时，CLI 会检查项目源码的导入，提示是否清理已无引用的共享文件。没有安装清单的旧项目沿用目录扫描和共享辅助文件探测。
+`remove` 依据安装清单中的归属移除文件，保留项目自有文件、未登记文件和其他组件仍待合并的路径。卸载最后一个登记所有者时，CLI 会检查项目源码的导入，提示是否清理已无引用的共享文件。手动安装的组件仍可通过 `list`、`info` 和 `diff` 查看，项目自行管理这些文件。
 
 #### 选项
 
@@ -362,7 +363,7 @@ npx brutx-vue@latest doctor [options]
 
 #### 检查分类涵盖
 - **env**：运行环境与包管理器检测
-- **config**：`components.json` 架构、版本号与路径别名有效性
+- **config**：检查 `components.json` 是否存在且符合 v1 配置格式
 - **tailwind**：Tailwind CSS 版本、全局 CSS 入口及 `--brutal-*` 令牌注入状态
 - **structure**：组件目录结构、`cn()` 工具函数存在性
 - **integrity**：已安装组件文件比对、文件完整性与审计日志健康度
@@ -397,9 +398,6 @@ npx brutx-vue@latest doctor [options]
 
 | Fix ID | 问题场景 | 自动修复操作 |
 | :--- | :--- | :--- |
-| `add-schema` | `components.json` 缺少 `$schema` | 写入官方 Schema 校验 URL |
-| `add-config-version` | 配置文件版本过期或缺失 | 升级为当前最新配置版本 `$version` |
-| `set-style` | `style` 字段缺失 | 自动设置为 `brutalism` |
 | `inject-css-tokens` | BrutxUI 设计令牌缺失或独立令牌文件未接入全局 CSS | 按 `tailwind.tokensFile` 设置注入令牌并更新全局 CSS 入口 |
 | `create-components-dir` | 组件存放目录不存在 | 自动创建目标目录 |
 | `create-utils-file` | `src/lib/utils.ts` 工具文件缺失 | 创建包含 `cn()` 的工具文件 |
@@ -411,11 +409,11 @@ npx brutx-vue@latest doctor [options]
 
 只补回缺件时，运行 `brutx-vue doctor --rule integrity.manifest-files --fix`。用 `brutx-vue doctor --rule integrity.hash-drift --fix --dry-run` 查看已有文件的修复差异，确认后移除 `--dry-run` 执行。
 
-CLI 在原安装路径逐文件恢复已确认安装的内容，包括更新时接纳的本地定制，以及原有导入和资源路径。两种内容一致时，安装记录复用本地合并基线。历史安装记录缺少恢复依据时，诊断会列出需要手动处理的路径。部分修复成功后，重跑可继续处理剩余文件。
+CLI 按清单中每个文件登记的安装内容来源（`installedFiles`）恢复原路径、原有导入和资源路径，以及更新时接纳的本地定制。安装内容与上游基线一致时使用该基线，有差异时使用独立快照。缺少逐文件记录或内容时，诊断会列出需要手动处理的路径。部分修复成功后，重跑可继续处理剩余文件。
 
 #### 修复计划演练预览（`--fix --dry-run`）
 
-演练会预览将被修改的文件与统一差异补丁，保留磁盘上的原文件。`$schema`、`$version` 和 `style` 的修复依据磁盘上的 `components.json`，并合并到同一份配置补丁。
+演练会预览将被修改的文件与统一差异补丁，保留磁盘上的原文件。`doctor` 会报告配置错误，配置文件需手动修正。
 
 ```bash
 npx brutx-vue@latest doctor --fix --dry-run
@@ -475,7 +473,7 @@ npx brutx-vue@latest registry remove https://mirror.example.com/registry
 
 ## 配置文件：`components.json`
 
-运行 `init` 后，项目根目录下将生成 `components.json`。这是 CLI 工作流的核心配置契约：
+运行 `init` 后，项目根目录下将生成 `components.json`。手动配置时，填写 `$schema`、`$version`、`style`、`tailwind.config`、`tailwind.css` 和 `aliases.components`、`aliases.utils`、`aliases.composables`。根据项目实际使用的 CSS 路径和别名调整下列示例。
 
 ```json
 {
@@ -506,7 +504,7 @@ npx brutx-vue@latest registry remove https://mirror.example.com/registry
   "requireSignature": false,
   "rules": {
     "tailwind.tokens": "error",
-    "integrity.drift": "warn"
+    "integrity.hash-drift": "warn"
   },
   "plugins": []
 }
@@ -517,7 +515,7 @@ npx brutx-vue@latest registry remove https://mirror.example.com/registry
 | 字段 | 类型 | 说明 |
 | :--- | :--- | :--- |
 | `$schema` | `string` | JSON Schema 规范链接，在 VS Code / WebStorm 中提供强类型补全 |
-| `$version` | `number` | 配置文件结构版本（CLI 读取时自动无损迁移） |
+| `$version` | `number` | 配置文件结构版本，必须为数字 `1` |
 | `style` | `string` | 预设视觉风格，当前固定为 `brutalism` |
 | `tailwind.config` | `string` | Tailwind 配置文件路径（Tailwind v4 项目中保持为空字符串） |
 | `tailwind.css` | `string` | 全局 CSS 入口文件路径 |

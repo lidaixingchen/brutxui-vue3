@@ -2,10 +2,14 @@ import path from 'path';
 import { fileURLToPath } from 'node:url';
 import { DiskFileSystemAdapter, type FileSystemAdapter } from './fs/index.js';
 import {
+    INDEX_FILENAME,
+    MANIFEST_FILENAME,
+    REGISTRY_ITEM_SCHEMA_URL,
     RegistryIntegrityMismatchError,
+    isRegistryItemFile,
     validateRegistryItem,
 } from 'brutx-shared-vue';
-import type { RegistryItem, RegistryItemSnapshot, RegistryManifestSummary, RegistrySnapshot, TrustedPublicKey } from './types.js';
+import type { BaselineRegistrySelection, RegistryItem, RegistryItemSnapshot, RegistryManifestSummary, RegistrySnapshot, TrustedPublicKey } from './types.js';
 import {
     DEFAULT_REGISTRY_SOURCES,
 } from './constants.js';
@@ -21,7 +25,7 @@ import {
 import { resilientFetch } from './resilience/resilient-fetch.js';
 import { RegistrySourceTracker } from './resilience/source-tracker.js';
 import { hedgedRace, HedgedRaceWinnerAbort } from './resilience/hedged-race.js';
-import { buildAuthHeaders, getRegistryManifestRequest, isHttpUrl } from './registry-source.js';
+import { buildAuthHeaders, getRegistryManifestRequest, isHttpUrl, missingRegistryBaseSource, resolveRegistrySources } from './registry-source.js';
 import { verifyManifestIntegrityAndSignature, loadTrustedPublicKeys } from './signature.js';
 import type {
     RegistryClientOptions,
@@ -33,7 +37,10 @@ import type {
 } from './registry-types.js';
 
 const GITHUB_RAW_URL_PATTERN = /^https:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/([^/]+)\/(.*)$/;
-const SPECIFIER_PATTERN = /^(@[a-z0-9-]+\/[a-z0-9-]+|[a-z0-9-]+)(?:@([a-zA-Z0-9._-]+))?$/;
+const LATEST_RELEASE_PATH = /\/releases\/latest\/download(?=\/|$)/;
+const FIXED_RELEASE_PATH = /\/releases\/download\/([^/]+)(?=\/|$)/;
+const VERSION_PATH = /\/(v?\d+\.\d+(?:\.\d+)?(?:-[a-zA-Z0-9._-]+)?)$/;
+const RAW_COMMIT_REF = /^[a-f0-9]{40}$/i;
 
 interface RegistrySourceSelection {
     source: string;
@@ -57,6 +64,29 @@ function sameRegistrySource(left: string, right: string): boolean {
     return left.replace(/[/\\]+$/, '') === right.replace(/[/\\]+$/, '');
 }
 
+function resolveLocalRegistryDirectory(source: string): string {
+    if (source.startsWith('file://')) {
+        try {
+            return fileURLToPath(source);
+        } catch {
+            return path.resolve(source.replace(/^file:\/\//, ''));
+        }
+    }
+    return path.resolve(source);
+}
+
+function registeredLocalItemNames(names: unknown[], metadata: string): string[] {
+    const components = new Set<string>();
+    for (const name of names) {
+        if (typeof name !== 'string' || !name.trim() || !isRegistryItemFile(`${name}.json`) || components.has(name)) {
+            throw new CliError(`Invalid registry component name in ${metadata}: ${String(name)}.`, { code: 'INVALID_REGISTRY' });
+        }
+        assertSafeComponentName(name);
+        components.add(name);
+    }
+    return [...components].sort();
+}
+
 function getItemRequestKey(name: string, sources: readonly RegistrySourceSelection[]): string {
     return JSON.stringify([name, sources.map(({ source, version, baseSource }) => [source, version, baseSource])]);
 }
@@ -70,24 +100,16 @@ export function parseComponentSpecifier(specifier: string): RegistryComponentSpe
         throw new CliError('Component specifier cannot be empty.', { code: 'INVALID_REGISTRY' });
     }
 
-    const match = trimmed.match(SPECIFIER_PATTERN);
-    if (match) {
-        return {
-            name: match[1],
-            version: match[2],
-        };
+    const separator = trimmed.indexOf('@', 1);
+    const name = separator < 0 ? trimmed : trimmed.slice(0, separator);
+    const version = separator < 0 ? undefined : trimmed.slice(separator + 1);
+    if (version === '' || version?.includes('@') || (name.startsWith('@') && !/^@[^/]+\/.+/.test(name))) {
+        throw new CliError(`Invalid component specifier "${specifier}". Use name[@version] or @scope/name[@version].`, {
+            code: 'INVALID_REGISTRY',
+        });
     }
 
-    // 兜底拆分处理
-    if (trimmed.includes('@') && !trimmed.startsWith('@')) {
-        const parts = trimmed.split('@');
-        return {
-            name: parts[0],
-            version: parts[1],
-        };
-    }
-
-    return { name: trimmed };
+    return { name, version };
 }
 
 export function assertSafeComponentName(name: string): void {
@@ -95,6 +117,7 @@ export function assertSafeComponentName(name: string): void {
         name.length === 0 ||
         name === '.' ||
         name === '..' ||
+        path.isAbsolute(name) ||
         name.includes('\\') ||
         name.includes('/../') ||
         name.startsWith('../') ||
@@ -118,14 +141,54 @@ function requestedRegistryTag(version?: string): string | undefined {
 export function isRegistryVersionAlias(
     version: string,
     installedVersion: string,
-    baseSource: string,
+    baseSource: string | undefined,
     installedSource: string,
 ): boolean {
     const tag = requestedRegistryTag(version);
     if (!tag || tag !== requestedRegistryTag(installedVersion)) return false;
+    if (fixedRegistryReference(installedSource)?.tag === tag) return true;
+    if (!baseSource) return false;
 
     const selection = selectRegistrySource(baseSource.trim(), version);
-    return selection.version !== undefined && selection.source === installedSource;
+    return selection?.baseSource !== undefined && sameRegistrySource(selection.source, installedSource);
+}
+
+function recordedBaseSource({ registryBaseSource, registrySource, version }: BaselineRegistrySelection): string | undefined {
+    if (!registryBaseSource) return undefined;
+    const selected = selectRegistrySource(registryBaseSource, version);
+    return selected?.baseSource && sameRegistrySource(selected.source, registrySource) ? selected.baseSource : undefined;
+}
+
+export function getInstalledRegistryRequest(
+    specifier: string,
+    entry: BaselineRegistrySelection | undefined,
+    registryOverride?: string,
+    acrossVersions = false,
+): { specifier: string; sourceOverride?: string; retainedSelection?: BaselineRegistrySelection } {
+    if (!entry || registryOverride !== undefined) return { specifier, sourceOverride: registryOverride };
+
+    const { name, version } = parseComponentSpecifier(specifier);
+    const installedTag = requestedRegistryTag(entry.version);
+    const baseSource = recordedBaseSource(entry);
+    const fixedTag = fixedRegistryReference(entry.registrySource)?.tag;
+    const requestedTag = requestedRegistryTag(version);
+    if (version !== undefined && baseSource) return { specifier, sourceOverride: baseSource };
+    if (fixedTag && !baseSource && (version !== undefined || acrossVersions) && requestedTag !== fixedTag) {
+        throw missingRegistryBaseSource(name, entry.registrySource);
+    }
+    const samePin = installedTag !== undefined && (version === entry.version || (requestedTag === installedTag && fixedTag === installedTag));
+    if ((!acrossVersions && version === undefined) || samePin) {
+        return {
+            specifier: name,
+            sourceOverride: entry.registrySource,
+            retainedSelection: { ...entry, registryBaseSource: baseSource },
+        };
+    }
+    if (fixedTag && requestedTag === fixedTag) return { specifier, sourceOverride: entry.registrySource };
+    if (installedTag && supportsVersionSelection(entry.registrySource) && !baseSource) {
+        throw missingRegistryBaseSource(name, entry.registrySource);
+    }
+    return { specifier, sourceOverride: baseSource ?? entry.registrySource };
 }
 
 function assertMatchingRegistryTags(name: string, firstTag?: string, secondTag?: string): void {
@@ -135,6 +198,33 @@ function assertMatchingRegistryTags(name: string, firstTag?: string, secondTag?:
             { code: 'INVALID_REGISTRY' },
         );
     }
+}
+
+function conflictingRegistrySources(name: string, first: string, second: string): CliError {
+    return new CliError(
+        `Component "${name}" was resolved from conflicting registries ${first} and ${second}.`,
+        { code: 'INVALID_REGISTRY' },
+    );
+}
+
+function mergeRegistrySnapshots(previous: RegistryItemSnapshot | undefined, next: RegistryItemSnapshot): RegistryItemSnapshot {
+    if (!previous) return next;
+
+    const { name } = next.item;
+    assertMatchingRegistryTags(name, requestedRegistryTag(previous.version), requestedRegistryTag(next.version));
+    if (!sameRegistrySource(previous.source, next.source)) {
+        throw conflictingRegistrySources(name, previous.source, next.source);
+    }
+    if (previous.baseSource && next.baseSource && !sameRegistrySource(previous.baseSource, next.baseSource)) {
+        throw new CliError(
+            `Component "${name}" was resolved with conflicting base registries ${previous.baseSource} and ${next.baseSource}.`,
+            { code: 'INVALID_REGISTRY' },
+        );
+    }
+
+    if (Boolean(previous.baseSource) !== Boolean(next.baseSource)) return next.baseSource ? next : previous;
+    if (Boolean(previous.version) !== Boolean(next.version)) return next.version ? next : previous;
+    return getItemRequestKey(name, [next]) < getItemRequestKey(name, [previous]) ? next : previous;
 }
 
 export function collectRegistryComponentRequests(
@@ -147,7 +237,9 @@ export function collectRegistryComponentRequests(
         const previousTag = requestedRegistryTag(previous?.version);
         const tag = requestedRegistryTag(version);
         assertMatchingRegistryTags(name, previousTag, tag);
-        if (!previous || (!previousTag && tag)) requests.set(name, { name, version, specifier });
+        if (!previous || (!previousTag && tag) || (tag && version && previous.version && version < previous.version)) {
+            requests.set(name, { name, version, specifier });
+        }
     }
     return requests;
 }
@@ -160,31 +252,60 @@ interface ManifestSummaryInternal extends RegistryManifestSummary {
     digest?: string;
     itemCount?: number;
     itemIntegrities?: Record<string, string>;
-    trusted?: boolean;
+    trusted: boolean;
 }
 
-function selectRegistrySource(baseSource: string, version?: string): RegistrySourceSelection {
-    if (!version || version === 'latest' || !isHttpUrl(baseSource)
-        || DEFAULT_REGISTRY_SOURCES.some(source => source === baseSource.replace(/\/+$/, ''))) {
+function fixedRegistryReference(source: string): { tag: string; version?: string } | undefined {
+    if (!isHttpUrl(source)) return undefined;
+    const releaseVersion = source.match(FIXED_RELEASE_PATH)?.[1];
+    if (releaseVersion) {
+        return {
+            tag: normalizeRegistryTag(releaseVersion),
+            version: releaseVersion === 'latest' ? undefined : releaseVersion,
+        };
+    }
+    const rawRef = source.match(GITHUB_RAW_URL_PATTERN)?.[3];
+    if (rawRef) {
+        if (VERSION_PATH.test(`/${rawRef}`)) return { tag: normalizeRegistryTag(rawRef), version: rawRef };
+        return RAW_COMMIT_REF.test(rawRef) ? { tag: normalizeRegistryTag(rawRef) } : undefined;
+    }
+    const version = source.replace(/\/+$/, '').match(VERSION_PATH)?.[1];
+    return version === undefined ? undefined : { tag: normalizeRegistryTag(version), version };
+}
+
+function supportsVersionSelection(source: string): boolean {
+    return isHttpUrl(source) && !DEFAULT_REGISTRY_SOURCES.some(defaultSource => sameRegistrySource(defaultSource, source));
+}
+
+function selectRegistrySource(baseSource: string, version?: string): RegistrySourceSelection | undefined {
+    const tag = requestedRegistryTag(version);
+    if (!supportsVersionSelection(baseSource)) {
         return { source: baseSource };
     }
 
-    const tag = normalizeRegistryTag(version);
-    const releasePath = /\/releases\/(?:latest\/download|download\/[^/]+)(?=\/|$)/;
+    const fixed = fixedRegistryReference(baseSource);
+    if (fixed) {
+        if (tag && fixed.tag !== tag) return undefined;
+        return { source: baseSource, version: tag ? version : fixed.version };
+    }
+    if (!tag) return { source: baseSource };
+
     const rawPath = baseSource.match(GITHUB_RAW_URL_PATTERN);
     let source: string;
-    if (releasePath.test(baseSource)) {
-        source = baseSource.replace(releasePath, `/releases/download/${tag}`);
+    if (LATEST_RELEASE_PATH.test(baseSource)) {
+        source = baseSource.replace(LATEST_RELEASE_PATH, `/releases/download/${tag}`);
     } else if (rawPath) {
         const [, owner, repo, , rest] = rawPath;
         source = `https://raw.githubusercontent.com/${owner}/${repo}/${tag}/${rest}`;
     } else {
-        const versionPath = /\/v?\d+\.\d+(\.\d+)?(-[a-zA-Z0-9._-]+)?$/;
-        const trimmed = baseSource.replace(/\/+$/, '');
-        source = versionPath.test(trimmed) ? trimmed.replace(versionPath, `/${tag}`) : `${trimmed}/${tag}`;
+        source = `${baseSource.replace(/\/+$/, '')}/${tag}`;
     }
 
-    return { source, version, baseSource };
+    return {
+        source,
+        version,
+        ...(!sameRegistrySource(source, baseSource) ? { baseSource } : {}),
+    };
 }
 
 function isSignalCancellation(error: unknown, signal?: AbortSignal): boolean {
@@ -267,16 +388,25 @@ export class RegistryClient {
         parent?: RegistrySourceSelection,
     ): RegistryItemRequest {
         assertSafeComponentName(name);
-        const sources = parent
-            ? [version ? selectRegistrySource(parent.baseSource ?? parent.source, version) : parent]
-            : (options?.sourceOverride ? [options.sourceOverride] : this.sources)
-                .map(source => selectRegistrySource(source, version));
+        const requestedTag = requestedRegistryTag(version);
+        if (parent?.version && !parent.baseSource && requestedTag
+            && requestedTag !== requestedRegistryTag(parent.version)) {
+            throw missingRegistryBaseSource(name, parent.source);
+        }
+        const baseSources = options?.sourceOverride === undefined ? this.sources : resolveRegistrySources(null, options.sourceOverride);
+        const selections = parent
+            ? [requestedTag && (!parent.version || parent.baseSource)
+                ? selectRegistrySource(parent.baseSource ?? parent.source, version)
+                : parent]
+            : baseSources.map(source => selectRegistrySource(source, version));
+        const sources = selections.filter(source => source !== undefined);
+        if (!sources.length) throw missingRegistryBaseSource(name, parent?.source ?? baseSources[0]!);
 
         return {
             key: getItemRequestKey(name, sources),
             name,
             sources,
-            requestedTag: requestedRegistryTag(version),
+            requestedTag,
         };
     }
 
@@ -404,16 +534,13 @@ export class RegistryClient {
      * 本地文件源读取。
      */
     private async fetchLocalDisk(name: string, source: string): Promise<RegistryItem> {
-        let localDir = source;
-        if (localDir.startsWith('file://')) {
-            try {
-                localDir = fileURLToPath(localDir);
-            } catch {
-                localDir = localDir.replace(/^file:\/\//, '');
-            }
-        }
-        const sourceResolved = path.resolve(localDir);
-        const filePath = path.resolve(localDir, `${name}.json`);
+        const data = await this.readLocalDisk<RegistryItem>(name, resolveLocalRegistryDirectory(source));
+        this.validateItemIntegrity(data, name);
+        return data;
+    }
+
+    private async readLocalDisk<T>(name: string, sourceResolved: string): Promise<T> {
+        const filePath = path.resolve(sourceResolved, `${name}.json`);
 
         if (!filePath.startsWith(sourceResolved + path.sep)) {
             throw new CliError(
@@ -454,9 +581,7 @@ export class RegistryClient {
             );
         }
 
-        const data = await this.fs.readJson<RegistryItem>(realFilePath);
-        this.validateItemIntegrity(data, name);
-        return data;
+        return this.fs.readJson<T>(realFilePath);
     }
 
     /**
@@ -570,19 +695,20 @@ export class RegistryClient {
         const targetSource = source ?? this.sources[0];
         if (!targetSource) return null;
         const summary = await this.fetchManifestSummary(targetSource, signal);
-        if (!summary) return null;
+        if (!summary || !summary.name || summary.schemaVersion === undefined || summary.gitCommit === undefined
+            || summary.itemCount === undefined || !summary.itemIntegrities) return null;
         return {
             source: targetSource,
             resolvedUrl: targetSource,
-            name: summary.name ?? 'brutx-ui-vue',
-            schemaVersion: summary.schemaVersion ?? 1,
+            name: summary.name,
+            schemaVersion: summary.schemaVersion,
             registryVersion: summary.registryVersion,
-            releaseTag: summary.releaseTag ?? `v${summary.registryVersion}`,
-            gitCommit: summary.gitCommit ?? null,
+            ...(summary.releaseTag === undefined ? {} : { releaseTag: summary.releaseTag }),
+            gitCommit: summary.gitCommit,
             digest: summary.digest ?? summary.integrity,
-            itemCount: summary.itemCount ?? (summary.itemIntegrities ? Object.keys(summary.itemIntegrities).length : 0),
-            itemIntegrities: new Map(Object.entries(summary.itemIntegrities ?? {})),
-            trusted: summary.trusted ?? false,
+            itemCount: summary.itemCount,
+            itemIntegrities: new Map(Object.entries(summary.itemIntegrities)),
+            trusted: summary.trusted,
         };
     }
 
@@ -678,25 +804,24 @@ export class RegistryClient {
                 );
             }
 
-            const itemIntegrities: Record<string, string> = {};
-            if (manifest.items && typeof manifest.items === 'object') {
-                for (const [itemName, entry] of Object.entries(manifest.items)) {
-                    if (typeof entry?.integrity === 'string' && entry.integrity.length > 0) {
-                        itemIntegrities[itemName] = entry.integrity;
-                    }
-                }
-            }
+            const items = manifest.items && typeof manifest.items === 'object' && !Array.isArray(manifest.items)
+                ? Object.entries(manifest.items) : undefined;
+            const itemIntegrities = items?.flatMap(([name, item]) =>
+                typeof item?.integrity === 'string' && item.integrity.length ? [[name, item.integrity] as const] : []);
 
             const summary: ManifestSummaryInternal = {
-                name: manifest.name,
-                schemaVersion: manifest.schemaVersion,
+                name: typeof manifest.name === 'string' ? manifest.name : undefined,
+                schemaVersion: typeof manifest.schemaVersion === 'number' && Number.isInteger(manifest.schemaVersion)
+                    && manifest.schemaVersion > 0 ? manifest.schemaVersion : undefined,
                 registryVersion: manifest.registryVersion,
-                releaseTag: manifest.releaseTag ?? (manifest.registryVersion ? `v${manifest.registryVersion}` : undefined),
-                gitCommit: manifest.gitCommit ?? null,
-                digest: manifest.digest ?? manifest.integrity,
+                releaseTag: typeof manifest.releaseTag === 'string' && manifest.releaseTag ? manifest.releaseTag : undefined,
+                gitCommit: manifest.gitCommit === null || (typeof manifest.gitCommit === 'string' && manifest.gitCommit)
+                    ? manifest.gitCommit : undefined,
+                digest: typeof manifest.digest === 'string' && manifest.digest ? manifest.digest : undefined,
                 integrity: manifest.integrity,
-                itemCount: manifest.itemCount,
-                itemIntegrities: Object.keys(itemIntegrities).length > 0 ? itemIntegrities : undefined,
+                itemCount: manifest.itemCount === items?.length && manifest.itemCount === itemIntegrities?.length
+                    ? manifest.itemCount : undefined,
+                itemIntegrities: itemIntegrities && Object.fromEntries(itemIntegrities),
                 trusted: signatureValid,
             };
             return summary;
@@ -743,8 +868,9 @@ export class RegistryClient {
         itemName: string,
         manifestSummary: ManifestSummaryInternal | null,
     ): void {
-        const declaredIntegrity = manifestSummary?.itemIntegrities?.[itemName];
-        if (!declaredIntegrity) return;
+        const itemIntegrities = manifestSummary?.itemIntegrities;
+        if (!itemIntegrities || !Object.hasOwn(itemIntegrities, itemName)) return;
+        const declaredIntegrity = itemIntegrities[itemName];
 
         if (item.integrity !== declaredIntegrity) {
             throw new CliError(
@@ -786,8 +912,6 @@ export class RegistryClient {
         specifiers: readonly string[],
         options?: ResolveComponentOptions,
     ): Promise<ResolvedComponentPlan> {
-        const resolved: RegistryItem[] = [];
-        const hitSources = new Map<string, string>();
         const dependencies = new Set<string>();
         const devDependencies = new Set<string>();
         const registryDependencies = new Set<string>();
@@ -810,7 +934,7 @@ export class RegistryClient {
             assertMatchingRegistryTags(request.name, previous?.requestedTag, request.requestedTag);
             if (!previous) pins.set(request.name, request);
         };
-        const selectRequest = (request: RegistryItemRequest) => pins.get(request.name) ?? request;
+        const selectRequest = (request: RegistryItemRequest) => request.requestedTag ? request : pins.get(request.name) ?? request;
         const snapshotsByKey = new Map<string, RegistryItemSnapshot>();
         const requestForSource = (name: string, selection: RegistrySourceSelection, version?: string): RegistryItemRequest => ({
             name,
@@ -833,6 +957,7 @@ export class RegistryClient {
         const loadErrors = new Map<string, unknown>();
         const loadNode = async (request: RegistryItemRequest): Promise<ResolvedNode> => {
             const snapshot = snapshotsByKey.get(request.key) ?? await this.fetchRequest(request, options);
+            snapshotsByKey.set(request.key, snapshot);
             const { item, ...parent } = snapshot;
             const dependencies = item.registryDependencies.map(specifier => {
                 const dependency = parseComponentSpecifier(specifier);
@@ -841,16 +966,20 @@ export class RegistryClient {
                 if (!installed) return request;
 
                 const target = request.sources[0]!;
+                const pin = requestedRegistryTag(installed.version);
+                const recordedBase = recordedBaseSource(installed);
+                const installedBase = recordedBase ?? (pin ? undefined : installed.registrySource);
+                const targetBase = target.baseSource ?? (target.version ? undefined : target.source);
                 const sameSource = sameRegistrySource(installed.registrySource, target.source)
-                    || sameRegistrySource(installed.registryBaseSource ?? installed.registrySource, target.baseSource ?? target.source);
+                    || (installedBase !== undefined && targetBase !== undefined && sameRegistrySource(installedBase, targetBase));
                 if (!sameSource && options?.sourceOverride === undefined) {
+                    if (pin && !installedBase) throw missingRegistryBaseSource(dependency.name, installed.registrySource);
                     throw new CliError(
                         `Component "${dependency.name}" was resolved from conflicting registries ${installed.registrySource} and ${target.source}. Select the desired registry with --registry.`,
                         { code: 'INVALID_REGISTRY' },
                     );
                 }
 
-                const pin = requestedRegistryTag(installed.version);
                 if (!pin || options?.acrossVersions) return request;
                 assertMatchingRegistryTags(dependency.name, pin, requestedRegistryTag(dependency.version));
                 if (!sameSource) {
@@ -858,7 +987,7 @@ export class RegistryClient {
                 }
                 return requestForSource(dependency.name, {
                     source: installed.registrySource,
-                    baseSource: installed.registryBaseSource,
+                    baseSource: recordedBase,
                     version: installed.version,
                 });
             });
@@ -898,6 +1027,19 @@ export class RegistryClient {
         const activePathIndices: Map<string, number> = new Map();
         const itemSnapshots = new Map<string, RegistryItemSnapshot>();
 
+        const selectDependencyKey = (request: RegistryItemRequest): string => {
+            const selected = selectRequest(request);
+            if (selected.key === request.key) return selected.key;
+
+            const bound = request.sources[0]!;
+            const resolved = snapshotsByKey.get(selected.key);
+            if (resolved && !sameRegistrySource(bound.source, resolved.source)
+                && !sameRegistrySource(bound.baseSource ?? bound.source, resolved.baseSource ?? resolved.source)) {
+                throw conflictingRegistrySources(request.name, bound.source, resolved.source);
+            }
+            return selected.key;
+        };
+
         for (const root of rootRequests) {
             const rootKey = selectRequest(root).key;
             if (visited.has(rootKey)) {
@@ -914,7 +1056,7 @@ export class RegistryClient {
                 const node = nodes.get(frame.key)!;
 
                 if (frame.dependencyIndex < node.dependencies.length) {
-                    const dependencyKey = selectRequest(node.dependencies[frame.dependencyIndex]!).key;
+                    const dependencyKey = selectDependencyKey(node.dependencies[frame.dependencyIndex]!);
                     frame.dependencyIndex += 1;
 
                     const cycleStartIndex: number | undefined = activePathIndices.get(dependencyKey);
@@ -941,18 +1083,7 @@ export class RegistryClient {
 
                 const { snapshot } = node;
                 const { item } = snapshot;
-                const selected = itemSnapshots.get(item.name);
-                if (selected && !sameRegistrySource(selected.source, snapshot.source)) {
-                    throw new CliError(
-                        `Component "${item.name}" was resolved from conflicting registries ${selected.source} and ${snapshot.source}.`,
-                        { code: 'INVALID_REGISTRY' },
-                    );
-                }
-                if (!itemSnapshots.has(item.name)) {
-                    resolved.push(item);
-                    hitSources.set(item.name, snapshot.source);
-                    itemSnapshots.set(item.name, snapshot);
-                }
+                itemSnapshots.set(item.name, mergeRegistrySnapshots(itemSnapshots.get(item.name), snapshot));
 
                 item.registryDependencies.forEach(dependency => registryDependencies.add(dependency));
                 (item.dependencies ?? []).forEach((dependency: string): void => {
@@ -970,8 +1101,8 @@ export class RegistryClient {
         }
 
         return {
-            items: resolved,
-            hitSources,
+            items: Array.from(itemSnapshots.values(), snapshot => snapshot.item),
+            hitSources: new Map(Array.from(itemSnapshots, ([name, snapshot]) => [name, snapshot.source])),
             itemSnapshots,
             npmDependencies: Array.from(dependencies).sort(),
             npmDevDependencies: Array.from(devDependencies).sort(),
@@ -981,7 +1112,7 @@ export class RegistryClient {
 
     /**
      * 枚举组件名称。
-     * 本地源遍历目标目录中的 *.json 文件；
+     * 本地源优先使用组件索引或构建清单。
      * 远程 HTTP 源拉取 registry-manifest.json 提取 items 字段。
      */
     public async listComponents(options?: ListComponentsOptions): Promise<readonly string[]> {
@@ -998,21 +1129,8 @@ export class RegistryClient {
             }
 
             const summary = await this.fetchManifestSummary(targetSource, options?.signal);
-            if (summary && summary.itemIntegrities) {
+            if (summary?.itemIntegrities && summary.itemCount !== undefined) {
                 return Object.keys(summary.itemIntegrities).sort();
-            }
-
-            try {
-                const { url, headers } = getRegistryManifestRequest(targetSource);
-                const res = await this.fetcher(url, { headers, signal: options?.signal });
-                if (res.ok) {
-                    const manifest = await res.json() as { items?: Record<string, unknown> };
-                    if (manifest.items && typeof manifest.items === 'object') {
-                        return Object.keys(manifest.items).sort();
-                    }
-                }
-            } catch {
-                // fallthrough to throw CliError
             }
 
             throw new CliError('Remote registry does not support listing components.', {
@@ -1020,18 +1138,40 @@ export class RegistryClient {
             });
         }
 
-        const sourceResolved = path.resolve(targetSource);
+        const sourceResolved = resolveLocalRegistryDirectory(targetSource);
         if (!(await this.fs.pathExists(sourceResolved))) {
             throw new CliError(`Registry directory not found: ${sourceResolved}`, {
                 code: 'INVALID_REGISTRY',
             });
         }
 
-        const entries = await this.fs.readdir(sourceResolved);
-        return entries
-            .filter(f => f.endsWith('.json') && !f.startsWith('registry-') && f !== 'index.json')
-            .map(f => f.replace(/\.json$/, ''))
-            .sort();
+        if (await this.fs.pathExists(path.join(sourceResolved, INDEX_FILENAME))) {
+            const index = await this.readLocalDisk<{ items?: { name?: unknown }[] }>(path.basename(INDEX_FILENAME, '.json'), sourceResolved);
+            if (!Array.isArray(index?.items)) {
+                throw new CliError(`Invalid registry index in ${sourceResolved}: "items" must be an array.`, { code: 'INVALID_REGISTRY' });
+            }
+            return registeredLocalItemNames(index.items.map(item => item?.name), INDEX_FILENAME);
+        }
+        if (await this.fs.pathExists(path.join(sourceResolved, MANIFEST_FILENAME))) {
+            const manifest = await this.readLocalDisk<{ items?: Record<string, unknown>; itemCount?: number }>(
+                path.basename(MANIFEST_FILENAME, '.json'), sourceResolved,
+            );
+            if (!manifest?.items || typeof manifest.items !== 'object' || Array.isArray(manifest.items)
+                || Object.keys(manifest.items).length !== manifest.itemCount) {
+                throw new CliError(`Invalid registry manifest in ${sourceResolved}: "items" must match "itemCount".`, { code: 'INVALID_REGISTRY' });
+            }
+            return registeredLocalItemNames(Object.keys(manifest.items), MANIFEST_FILENAME);
+        }
+
+        const entries = await this.fs.readdir(sourceResolved, { withFileTypes: true });
+        const candidates = entries.filter(entry => (entry.isFile() || entry.isSymbolicLink()) && isRegistryItemFile(entry.name));
+        const names = await Promise.all(candidates.map(async entry => {
+            const name = path.basename(entry.name, '.json');
+            const item = await this.readLocalDisk<Partial<RegistryItem>>(name, sourceResolved);
+            if (item?.$schema === REGISTRY_ITEM_SCHEMA_URL || (typeof item?.type === 'string' && item.type.startsWith('registry:'))) return name;
+            return undefined;
+        }));
+        return names.filter(name => name !== undefined).sort();
     }
 }
 

@@ -326,7 +326,7 @@ export class DiagnosticEngine {
     }
 
     private async buildPreview(state: PlannedRepairState): Promise<RepairPreviewReport> {
-        const { ctx: { cwd, projectContext, rawConfig }, plans, skipped, failed } = state;
+        const { ctx: { cwd, projectContext, rawConfig, configError }, plans, skipped, failed } = state;
 
         // 碰撞校验门禁（Pre-flight collision & path traversal gate）
         const writeActionMap = new Map<string, Extract<RepairAction, { type: 'write-file' }>>();
@@ -385,12 +385,14 @@ export class DiagnosticEngine {
         );
 
         if (configActions.length > 0) {
+            if (configError) throw configError;
             patchedConfig = originalConfig ?? {};
 
             for (const action of configActions) {
                 patchedConfig = deepMerge(patchedConfig, action.patch) as Record<string, unknown>;
             }
 
+            resolveConfig(patchedConfig);
             const configPath = path.join(cwd, CONFIG_FILE_NAME);
             const relConfigPath = path.relative(cwd, configPath).replace(/\\/g, '/');
             const oldConfigText = originalConfig
@@ -614,7 +616,7 @@ export class DiagnosticEngine {
         }
 
         if (preview.configChanges) {
-            projectContext.bindConfig(await resolveConfig(preview.configChanges.after));
+            projectContext.bindConfig(resolveConfig(preview.configChanges.after));
         }
 
         // 各安装文件独立提交。重新执行时只需处理尚有缺件或漂移的路径。

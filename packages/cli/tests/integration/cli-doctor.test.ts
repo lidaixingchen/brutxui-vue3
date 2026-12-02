@@ -7,7 +7,7 @@ import { computeRegistryIntegrity } from 'brutx-shared-vue';
 import { BRUTX_CSS_END_MARKER, BRUTX_CSS_START_MARKER, CURRENT_CONFIG_VERSION, SCHEMA_URL } from '../../src/lib/constants.js';
 import { projectRegistryFiles } from '../../src/lib/component-files.js';
 import { DiskFileSystemAdapter } from '../../src/lib/fs/index.js';
-import { hashInstalledContents } from '../../src/lib/manifest.js';
+import { getBaselineRelativePath } from '../../src/lib/manifest.js';
 import { ProjectContext } from '../../src/lib/project-context.js';
 import { CacheStorage } from '../../src/lib/storage/cache-storage.js';
 import { MANIFEST_VERSION, type BrutxManifest, type RegistryItem } from '../../src/lib/types.js';
@@ -67,6 +67,8 @@ describe('CLI doctor repair preview', { timeout: 20000 }, () => {
         await fs.outputJson(path.join(cwd, 'package.json'), { private: true, dependencies: { vue: '^3.5.0' } });
         await fs.outputFile(path.join(cwd, '.brutx', 'audit.log'), '');
         await fs.ensureDir(cacheDir);
+        await fs.outputFile(path.join(cwd, repairProjectConfig.tailwind.css), '@import "tailwindcss";\n');
+        await fs.writeJson(path.join(cwd, 'components.json'), reporterProjectConfig);
         const env = { BRUTX_CACHE_DIR: cacheDir, BRUTX_DRY_RUN: '', BRUTX_OFFLINE: '' };
 
         return {
@@ -76,6 +78,16 @@ describe('CLI doctor repair preview', { timeout: 20000 }, () => {
             cli: (args: string[], overrides?: NodeJS.ProcessEnv) => runCli(project, args, { env: { ...env, ...overrides } }),
         };
     }
+
+    const repairProjectConfig = {
+        $schema: SCHEMA_URL,
+        $version: CURRENT_CONFIG_VERSION,
+        style: 'brutalism',
+        tailwind: { config: '', css: 'src/index.css' },
+        aliases: { components: '@/components', utils: '@/lib/utils', composables: '@/composables' },
+    };
+
+    const reporterProjectConfig = { ...repairProjectConfig, rules: { 'tailwind.tokens': 'warn' } };
 
     const previews = [
         { before: ['--dry-run'], after: [], env: {} },
@@ -92,11 +104,8 @@ describe('CLI doctor repair preview', { timeout: 20000 }, () => {
 
     it.for(machineReporters)('emits one $name report during repair preview and execution', { timeout: 45000 }, async ({ options, format }, test) => {
         const { cwd, cacheDir, cli } = await createFixture(test);
-        const configPath = path.join(cwd, 'components.json');
         const reportPath = path.join('reports', `doctor.${format}`);
-        const config = { $version: CURRENT_CONFIG_VERSION, style: 'brutalism' };
-        await fs.writeJson(configPath, config);
-        const args = ['doctor', '--offline', '--rule', 'config.schema', ...warningThreshold, ...options];
+        const args = ['doctor', '--offline', '--rule', 'tailwind.tokens', ...warningThreshold, ...options];
         const fixArgs = [...args, '--fix', '--yes', '--output-file', reportPath];
         const projectBefore = await snapshotTree(cwd);
         const cacheBefore = await snapshotTree(cacheDir);
@@ -104,9 +113,9 @@ describe('CLI doctor repair preview', { timeout: 20000 }, () => {
         const diagnosis = await cli(args);
         expect(diagnosis.code).toBe(diagnosticFailureExitCode);
         if (format === 'json') {
-            expect(JSON.parse(diagnosis.stdout)).toEqual([expect.objectContaining({ ruleId: 'config.schema', status: 'warn' })]);
+            expect(JSON.parse(diagnosis.stdout)).toEqual([expect.objectContaining({ ruleId: 'tailwind.tokens', status: 'warn' })]);
         } else if (format === 'sarif') {
-            expect(JSON.parse(diagnosis.stdout).runs[0].results).toEqual([expect.objectContaining({ ruleId: 'config.schema', level: 'warning' })]);
+            expect(JSON.parse(diagnosis.stdout).runs[0].results).toEqual([expect.objectContaining({ ruleId: 'tailwind.tokens', level: 'warning' })]);
         } else {
             expect(diagnosis.stdout.match(/<\?xml/g)).toHaveLength(1);
             expect(diagnosis.stdout).toMatch(/^<\?xml[^>]*>\n<testsuites [\s\S]*warnings="1"[\s\S]*<\/testsuites>\s*$/);
@@ -125,7 +134,7 @@ describe('CLI doctor repair preview', { timeout: 20000 }, () => {
         const applied = await cli(fixArgs);
         expect(applied.code, applied.stderr || applied.stdout).toBe(0);
         expect(applied.stderr).toContain('Applied 1/1 fixes.');
-        expect(await fs.readJson(configPath)).toEqual({ ...config, $schema: SCHEMA_URL });
+        expect(await fs.readFile(path.join(cwd, repairProjectConfig.tailwind.css), 'utf8')).toContain(BRUTX_CSS_START_MARKER);
         const freshDiagnosis = await cli(args);
         expect(freshDiagnosis.code).toBe(0);
         expect(applied.stdout).toBe(freshDiagnosis.stdout);
@@ -134,10 +143,7 @@ describe('CLI doctor repair preview', { timeout: 20000 }, () => {
 
     it.for(machineReporters)('sends $name failures and advice to stderr', { timeout: 45000 }, async ({ options, format }, test) => {
         const { cwd, cli } = await createFixture(test);
-        const configPath = path.join(cwd, 'components.json');
-        const config = { $version: CURRENT_CONFIG_VERSION, style: 'brutalism' };
-        await fs.writeJson(configPath, config);
-        const args = ['doctor', '--offline', '--rule', 'config.schema', ...options, '--fix', '--yes'];
+        const args = ['doctor', '--offline', '--rule', 'tailwind.tokens', ...options, '--fix', '--yes'];
         const hint = 'Try running brutx-vue doctor to diagnose project issues.';
         const projectBefore = await snapshotTree(cwd);
 
@@ -156,7 +162,7 @@ describe('CLI doctor repair preview', { timeout: 20000 }, () => {
         expect(unwritable.stdout).toBe('');
         expect(unwritable.stderr).toContain(outputParent);
         expect(unwritable.stderr).toContain(hint);
-        expect(await fs.readJson(configPath)).toEqual({ ...config, $schema: SCHEMA_URL });
+        expect(await fs.readFile(path.join(cwd, repairProjectConfig.tailwind.css), 'utf8')).toContain(BRUTX_CSS_START_MARKER);
         expect(await fs.readFile(path.join(cwd, outputParent), 'utf8')).toBe('existing file');
 
         const silent = await cli([...args, '--silent', '--output-file', outputFile]);
@@ -172,45 +178,60 @@ describe('CLI doctor repair preview', { timeout: 20000 }, () => {
         const configPath = path.join(cwd, 'components.json');
         const summaryPath = path.join(fixtureDir, 'step-summary.md');
         const originalSummary = 'Existing step summary\n';
-        const config = { $version: CURRENT_CONFIG_VERSION, style: 'brutalism' };
-        await fs.writeJson(configPath, config);
         await fs.writeFile(summaryPath, originalSummary);
 
-        const args = ['doctor', '--offline', '--ci', '--rule', 'config.schema', ...warningThreshold, '--fix-only', 'add-schema', '--yes'];
+        const args = ['doctor', '--offline', '--ci', '--rule', 'tailwind.tokens', ...warningThreshold, '--fix-only', 'inject-css-tokens', '--yes'];
         const env = { GITHUB_STEP_SUMMARY: summaryPath };
         const preview = await cli(['--dry-run', ...args], env);
         expect(preview.code).toBe(diagnosticFailureExitCode);
         expect(preview.stdout).toContain('::warning');
-        expect(await fs.readJson(configPath)).toEqual(config);
+        expect(await fs.readJson(configPath)).toEqual(reporterProjectConfig);
         expect(await fs.readFile(summaryPath, 'utf8')).toBe(originalSummary);
 
         const applied = await cli(args, env);
         expect(applied.code).toBe(0);
         expect(applied.stdout).toContain('Applied 1/1 fixes.');
-        expect(await fs.readJson(configPath)).toEqual({ ...config, $schema: SCHEMA_URL });
+        expect(await fs.readFile(path.join(cwd, repairProjectConfig.tailwind.css), 'utf8')).toContain(BRUTX_CSS_START_MARKER);
         expect(await fs.readFile(summaryPath, 'utf8')).toMatch(/^Existing step summary\n[\s\S]*Brutx-Vue Doctor Report/);
     });
 
     it('keeps the machine report and suppresses repair progress in silent mode', async test => {
         const { cwd, cli } = await createFixture(test);
         const configPath = path.join(cwd, 'components.json');
-        await fs.writeJson(configPath, {});
-        const args = ['doctor', '--offline', '--rule', 'config.schema', ...warningThreshold, '--fix-only', 'add-schema', '--json', '--silent'];
+        const args = ['doctor', '--offline', '--rule', 'tailwind.tokens', ...warningThreshold, '--fix-only', 'inject-css-tokens', '--json', '--silent'];
 
         const preview = await cli([...args, '--dry-run']);
         expect(preview.code).toBe(diagnosticFailureExitCode);
         expect(JSON.parse(preview.stdout)).toEqual([expect.objectContaining({ status: 'warn' })]);
         expect(preview.stderr).not.toContain(repairPreview);
-        expect(await fs.readJson(configPath)).toEqual({});
+        expect(await fs.readJson(configPath)).toEqual(reporterProjectConfig);
 
         const applied = await cli(args);
         expect(applied.code).toBe(0);
         expect(JSON.parse(applied.stdout)).toEqual([expect.objectContaining({ status: 'pass' })]);
         expect(applied.stderr).toBe('');
-        expect(await fs.readJson(configPath)).toEqual({ $schema: SCHEMA_URL });
+        expect(await fs.readFile(path.join(cwd, repairProjectConfig.tailwind.css), 'utf8')).toContain(BRUTX_CSS_START_MARKER);
     });
 
-    it.for(['legacy config', 'split tokens'] as const)('previews %s through every dry-run entry before applying once', async (scenario, test) => {
+    it('reports unsupported configuration without changing project files during repair', async test => {
+        const { cwd, cli } = await createFixture(test);
+        const configPath = path.join(cwd, 'components.json');
+        const original = '{ "$version": 0, "extension": true }';
+        await fs.writeFile(configPath, original);
+        const projectBefore = await snapshotTree(cwd);
+        for (const dryRun of [[], ['--dry-run']]) {
+            const { code, stdout } = await cli(['doctor', '--offline', '--category', 'config', '--fix', '--yes', '--json', ...dryRun]);
+            expect(code).toBe(diagnosticFailureExitCode);
+            expect(JSON.parse(stdout)).toEqual([expect.objectContaining({
+                ruleId: 'config.exists',
+                status: 'error',
+                message: expect.stringContaining(SCHEMA_URL),
+            })]);
+            expect(await snapshotTree(cwd)).toEqual(projectBefore);
+        }
+    });
+
+    it('previews split tokens through every dry-run entry before applying once', async test => {
         const { cwd, cacheDir, cli } = await createFixture(test);
         const configPath = path.join(cwd, 'components.json');
         const entry = 'src/index.css';
@@ -219,17 +240,16 @@ describe('CLI doctor repair preview', { timeout: 20000 }, () => {
         const userTokens = ':root { --project-accent: red; }';
         const markedCss = `${BRUTX_CSS_START_MARKER}\n:root { --color-brutal-bg: white; }\n${BRUTX_CSS_END_MARKER}`;
         const projectExtension = { enabled: true };
-        const isLegacy = scenario === 'legacy config';
         const config = {
-            ...(isLegacy ? {} : { $schema: SCHEMA_URL, $version: CURRENT_CONFIG_VERSION, style: 'brutalism' }),
-            tailwind: { css: entry, ...(isLegacy ? {} : { tokensFile }) },
+            ...repairProjectConfig,
+            tailwind: { ...repairProjectConfig.tailwind, css: entry, tokensFile },
             projectExtension,
         };
         await fs.writeJson(configPath, config);
         await fs.outputFile(path.join(cwd, entry), `@import "tailwindcss";\n${userCss}\n${markedCss}\n`);
         await fs.outputFile(path.join(cwd, tokensFile), userTokens);
 
-        const filter = isLegacy ? ['--category', 'config'] : ['--rule', 'tailwind.tokens'];
+        const filter = ['--rule', 'tailwind.tokens'];
         const args = ['doctor', '--offline', '--fix', '--yes', ...warningThreshold, ...filter];
         const projectBefore = await snapshotTree(cwd);
         const cacheBefore = await snapshotTree(cacheDir);
@@ -238,31 +258,21 @@ describe('CLI doctor repair preview', { timeout: 20000 }, () => {
             const result = await cli([...before, ...args, ...after], env);
             expect(result.code, result.stderr || result.stdout).toBe(diagnosticFailureExitCode);
             expect(result.stdout).toContain(repairPreview);
-            expect(result.stdout).toContain(isLegacy ? '[config.version]' : '[tailwind.tokens]');
+            expect(result.stdout).toContain('[tailwind.tokens]');
             expect(await snapshotTree(cwd)).toEqual(projectBefore);
             expect(await snapshotTree(cacheDir)).toEqual(cacheBefore);
         }
 
         const applied = await cli(args);
         expect(applied.code, applied.stderr || applied.stdout).toBe(0);
-        if (isLegacy) {
-            expect(applied.stdout).toContain('Applied 3/3 fixes.');
-            expect(await fs.readJson(configPath)).toEqual({
-                ...config,
-                $schema: SCHEMA_URL,
-                $version: CURRENT_CONFIG_VERSION,
-                style: 'brutalism',
-            });
-        } else {
-            expect(applied.stdout).toContain('Applied 1/1 fixes.');
-            const mainCss = await fs.readFile(path.join(cwd, entry), 'utf8');
-            expect(mainCss).toContain('@import "./theme/project.css";');
-            expect(mainCss).toContain(userCss);
-            expect(mainCss).not.toContain(BRUTX_CSS_START_MARKER);
-            const tokens = await fs.readFile(path.join(cwd, tokensFile), 'utf8');
-            expect(tokens).toContain(userTokens);
-            expect(tokens).toContain(BRUTX_CSS_START_MARKER);
-        }
+        expect(applied.stdout).toContain('Applied 1/1 fixes.');
+        const mainCss = await fs.readFile(path.join(cwd, entry), 'utf8');
+        expect(mainCss).toContain('@import "./theme/project.css";');
+        expect(mainCss).toContain(userCss);
+        expect(mainCss).not.toContain(BRUTX_CSS_START_MARKER);
+        const tokens = await fs.readFile(path.join(cwd, tokensFile), 'utf8');
+        expect(tokens).toContain(userTokens);
+        expect(tokens).toContain(BRUTX_CSS_START_MARKER);
 
         const projectAfter = await snapshotTree(cwd);
         const repeated = await cli(args);
@@ -287,7 +297,7 @@ describe('CLI doctor repair preview', { timeout: 20000 }, () => {
             import { fileURLToPath } from 'node:url';
             export default { resolve: { alias: { '@styles': fileURLToPath(new URL('./src/theme', import.meta.url)) } } };
         `);
-        await fs.writeJson(path.join(cwd, 'components.json'), { tailwind: { css: mainCss, tokensFile: tokensAlias } });
+        await fs.writeJson(path.join(cwd, 'components.json'), { ...repairProjectConfig, tailwind: { ...repairProjectConfig.tailwind, css: mainCss, tokensFile: tokensAlias } });
         await fs.outputFile(path.join(cwd, mainCss), cleanMain);
         await fs.outputFile(path.join(cwd, tokensCss), markedCss);
         const args = ['doctor', '--rule', 'tailwind.tokens', '--offline', '--fix', '--yes', ...warningThreshold];
@@ -369,7 +379,7 @@ describe('CLI doctor repair preview', { timeout: 20000 }, () => {
             });
         };
         await fs.writeJson(path.join(cwd, 'components.json'), {
-            tailwind: { css: 'src/index.css' }, aliases: { components: '@/kit', utils: '@/lib/utils' }, registries: [registry],
+            ...repairProjectConfig, aliases: { ...repairProjectConfig.aliases, components: '@/kit' }, registries: [registry],
         });
         await fs.writeJson(path.join(cwd, 'tsconfig.json'), { compilerOptions: { paths: { '@/*': ['./src/*'] } } });
         await putRegistry(mainUpstream, subOriginal);
@@ -424,87 +434,103 @@ describe('CLI doctor repair preview', { timeout: 20000 }, () => {
         }
     });
 
-    it.for(['local deletion', 'legacy installation', 'legacy installation with unknown contents'])(
-        'preserves previously installed files across registry changes after a %s',
-        async (scenario, test) => {
-            const { cwd, cli, fixtureDir } = await createFixture(test);
-            const registry = path.join(fixtureDir, 'registry');
-            const name = 'retained-probe';
-            const mainRelative = `src/components/ui/${name}/Main.vue`;
-            const subRelative = `src/components/ui/${name}/Sub.vue`;
-            const main = path.join(cwd, mainRelative);
-            const sub = path.join(cwd, subRelative);
-            const manifestPath = path.join(cwd, '.brutx', 'manifest.json');
-            const original = '<template>first installed main</template>\n';
-            const upstream = '<template>new upstream main</template>\n';
-            const newSub = '<template>new upstream sub</template>\n';
-            const putRegistry = async (mainContent: string, subContent?: string) => {
-                const registryFile = (file: string, content: string) => ({
-                    path: `components/ui/${name}/${file}`, type: 'registry:ui' as const, content,
-                });
-                const files = [registryFile('Main.vue', mainContent)];
-                if (subContent) files.push(registryFile('Sub.vue', subContent));
-                await fs.outputJson(path.join(registry, `${name}.json`), {
-                    name, type: 'registry:ui', title: name, description: name, files,
-                    dependencies: [], registryDependencies: [], tailwind: {}, cssVars: {}, integrity: computeRegistryIntegrity(files),
-                });
+    it.for(['same', 'changed', 'unavailable'])('restores the installed file after update --ours with %s registry contents', { timeout: 45000 }, async (scenario, test) => {
+        const { cwd, cli } = await createFixture(test);
+        const name = 'retained-probe';
+        const componentsDir = `src/components/ui/${name}`;
+        const mainRelative = `${componentsDir}/Main.vue`;
+        const subRelative = `${componentsDir}/Sub.vue`;
+        const original = '<template>first installed main</template>\n';
+        const upstream = scenario === 'same' ? original : '<template>new upstream main</template>\n';
+        const subContent = '<template>new upstream sub</template>\n';
+        const item = (contents: Record<string, string>): RegistryItem => {
+            const files = Object.entries(contents).map(([file, content]) => ({
+                path: `components/ui/${name}/${file}`, type: 'registry:ui' as const, content,
+            }));
+            return {
+                name, type: 'registry:ui', title: name, description: name, files,
+                dependencies: [], registryDependencies: [], tailwind: {}, cssVars: {}, integrity: computeRegistryIntegrity(files),
             };
-            await fs.writeJson(path.join(cwd, 'components.json'), { tailwind: { css: 'src/index.css' }, registries: [registry] });
+        };
+        const oldItem = item({ 'Main.vue': original });
+        const newItem = item({ 'Main.vue': upstream, 'Sub.vue': subContent });
+        let oldAvailable = true;
+        const requests: string[] = [];
+        const server = createServer((request, response) => {
+            if (request.url) requests.push(request.url);
+            const registryItem = request.url === `/new/${name}.json` ? newItem
+                : request.url === `/old/${name}.json` && oldAvailable ? oldItem : undefined;
+            if (registryItem) response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(registryItem));
+            else response.writeHead(404).end();
+        });
+        await new Promise<void>((resolve, reject) => {
+            server.once('error', reject);
+            server.listen(0, '127.0.0.1', resolve);
+        });
+        try {
+            const address = server.address();
+            if (!address || typeof address === 'string') throw new Error('HTTP registry fixture has no port');
+            const origin = `http://127.0.0.1:${address.port}`;
+            const source = `${origin}/old`;
+            const manifestPath = path.join(cwd, '.brutx', 'manifest.json');
+            const readEntry = async () => ((await fs.readJson(manifestPath)) as BrutxManifest).components[name];
+            await fs.writeJson(path.join(cwd, 'components.json'), { ...repairProjectConfig, registries: [source] });
             await fs.writeJson(path.join(cwd, 'tsconfig.json'), { compilerOptions: { paths: { '@/*': ['./src/*'] } } });
-            await putRegistry(original);
-            const add = ['add', name, '--yes', '--no-cache'];
-            const doctor = ['doctor', '--rule', 'integrity.manifest-files', '--fix', '--yes', '--offline'];
-            expect((await cli(add)).code).toBe(0);
-            const legacy = scenario !== 'local deletion';
-            const unknown = scenario === 'legacy installation with unknown contents';
-            if (legacy) {
-                const manifest = await fs.readJson(manifestPath) as BrutxManifest;
-                const entry = manifest.components[name];
-                delete entry.installedFiles;
-                if (unknown) entry.installedContentHash = hashInstalledContents(['<template>prior customization</template>']);
-                await fs.writeJson(manifestPath, manifest);
-                if (!unknown) {
-                    await fs.remove(main);
-                    const restoreBefore = await cli(doctor);
-                    expect(restoreBefore.code, restoreBefore.stderr || restoreBefore.stdout).toBe(0);
-                    expect(await fs.readFile(main, 'utf-8')).toBe(original);
-                }
+
+            const added = await cli(['add', name, '--yes', '--no-cache']);
+            expect(added.code, added.stderr || added.stdout).toBe(0);
+            const before = await readEntry();
+            expect(before.installedFiles).toEqual({ [mainRelative]: 'baseline' });
+            expect(before).not.toHaveProperty('installedContentHash');
+            const main = path.join(cwd, mainRelative);
+            await fs.remove(main);
+            await fs.remove(path.join(cwd, before.baselines![mainRelative]));
+            oldAvailable = scenario !== 'unavailable';
+            requests.length = 0;
+
+            const updated = await cli(['update', name, '--ours', '--registry', `${origin}/new`, '--yes', '--no-cache']);
+            expect(updated.code, updated.stderr || updated.stdout).toBe(0);
+            expect(requests).toContain(`/old/${name}.json`);
+            expect(await fs.pathExists(main)).toBe(false);
+            expect(await fs.readFile(path.join(cwd, subRelative), 'utf-8')).toBe(subContent);
+            const after = await readEntry();
+            expect(after.files).toEqual([mainRelative, subRelative]);
+            expect(after.pendingFiles).toBeUndefined();
+            expect(after.installedFiles).toEqual({
+                [mainRelative]: scenario === 'changed' ? 'snapshot' : 'baseline',
+                [subRelative]: 'baseline',
+            });
+            if (scenario === 'unavailable') {
+                expect(after.acceptedDeletions).toEqual({ [mainRelative]: upstream });
             } else {
-                await fs.remove(main);
+                expect(await fs.readFile(path.join(cwd, after.baselines![mainRelative]), 'utf-8')).toBe(upstream);
+                oldAvailable = false;
             }
 
-            await putRegistry(upstream, newSub);
-            const update = await cli(legacy ? add : ['update', name, '--ours', '--yes', '--no-cache']);
-            expect(update.code, update.stderr || update.stdout).toBe(0);
-            expect(await fs.readFile(sub, 'utf-8')).toBe(newSub);
-            const installed = (await fs.readJson(manifestPath) as BrutxManifest).components[name];
-            expect(await fs.readFile(path.join(cwd, installed.baselines![mainRelative]), 'utf-8')).toBe(legacy ? original : upstream);
-            if (legacy) {
-                expect(await fs.readFile(main, 'utf-8')).toBe(original);
-                await fs.remove(main);
-            } else {
+            const doctor = ['doctor', '--rule', 'integrity.manifest-files', '--fix', '--yes', '--offline'];
+            const repaired = await cli(doctor);
+            if (scenario === 'unavailable') {
+                expect(repaired.code).toBe(diagnosticFailureExitCode);
+                expect(`${repaired.stdout}\n${repaired.stderr}`).toContain(`Could not recover installed contents for ${mainRelative}`);
                 expect(await fs.pathExists(main)).toBe(false);
-            }
-            const restore = await cli(doctor);
-            if (unknown) {
-                expect(restore.code).toBe(diagnosticFailureExitCode);
-                expect(`${restore.stdout}\n${restore.stderr}`).toContain(`Could not recover installed contents for ${mainRelative}`);
-                expect(await fs.pathExists(main)).toBe(false);
+                expect(after.baselineSources?.[mainRelative]?.registrySource).toBe(source);
             } else {
-                expect(restore.code, restore.stderr || restore.stdout).toBe(0);
+                expect(repaired.code, repaired.stderr || repaired.stdout).toBe(0);
                 expect(await fs.readFile(main, 'utf-8')).toBe(original);
                 expect((await cli(doctor)).stdout).toContain('Applied 0/0 fixes.');
             }
-        },
-    );
+        } finally {
+            await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+        }
+    });
 
-    const baselineSources = ['installed baseline', 'registry projection', 'recorded file sources', 'unavailable installed version', 'unresolved alias'];
+    const baselineSources = ['installed baseline', 'registry projection', 'recorded file sources', 'unavailable installed version'];
     it.for(baselineSources)('repairs only missing paths when resolving the %s', async (source, test) => {
         const { cwd, cacheDir, cli, fixtureDir } = await createFixture(test);
         const name = 'repair-probe';
         const registry = path.join(fixtureDir, 'registry');
         const config = {
-            tailwind: { css: 'src/index.css' },
+            ...repairProjectConfig,
             aliases: { components: '@/kit', utils: '@/lib/utils', composables: '@/composables' },
             registries: [registry],
         };
@@ -536,18 +562,8 @@ describe('CLI doctor repair preview', { timeout: 20000 }, () => {
         if (source !== 'installed baseline') {
             await fs.remove(path.join(cwd, '.brutx', 'baselines'));
         }
-        if (source === 'registry projection' || source === 'unresolved alias') {
-            const manifestPath = path.join(cwd, '.brutx', 'manifest.json');
-            const manifest = await fs.readJson(manifestPath) as BrutxManifest;
-            delete manifest.components[name].baselineProjections;
-            await fs.writeJson(manifestPath, manifest);
-        }
         if (source === 'registry projection') {
             await fs.writeJson(path.join(cwd, 'components.json'), { ...config, aliases: { ...config.aliases, components: '@/new-kit' } });
-        }
-        if (source === 'unresolved alias') {
-            await fs.writeJson(path.join(cwd, 'components.json'), { ...config, aliases: { ...config.aliases, components: '#ui/components' } });
-            await fs.writeJson(path.join(cwd, 'tsconfig.json'), { compilerOptions: { paths: { '#ui/*': ['./src/new-kit/*'] } } });
         }
         if (source === 'recorded file sources' || source === 'unavailable installed version') {
             const revised = files.map(file => ({ ...file, content: `${file.content}\n/* new version */` }));
@@ -578,14 +594,6 @@ describe('CLI doctor repair preview', { timeout: 20000 }, () => {
         expect(await snapshotTree(cacheDir)).toEqual(cacheBefore);
 
         const repaired = await cli(args);
-        if (source === 'unresolved alias') {
-            expect(repaired.code, repaired.stderr || repaired.stdout).toBe(diagnosticFailureExitCode);
-            expect(`${repaired.stdout}\n${repaired.stderr}`).toContain('Could not determine the installed components alias');
-            expect(await fs.pathExists(installed('Sub.vue'))).toBe(false);
-            expect(await fs.readFile(installed('mobile/index.ts'), 'utf8')).toBe(files[3].content);
-            expect(await fs.readFile(installed('Main.vue'), 'utf8')).toBe(userMain);
-            return;
-        }
         if (source === 'unavailable installed version') {
             expect(repaired.code, repaired.stderr || repaired.stdout).toBe(diagnosticFailureExitCode);
             expect(`${repaired.stdout}\n${repaired.stderr}`).toContain('Could not recover installed contents');
@@ -623,7 +631,7 @@ describe('CLI doctor repair preview', { timeout: 20000 }, () => {
         const relocated = scenario === 'shared base';
         const legacy = scenario === 'legacy manifest';
         const config = {
-            tailwind: { css: 'src/index.css' },
+            ...repairProjectConfig,
             aliases: {
                 components: '@/kit', utils: '@/lib/utils', composables: '#app/old-hooks',
                 locales: 'virtual:translations', directives: '#app/old-directives',
@@ -681,21 +689,22 @@ describe('CLI doctor repair preview', { timeout: 20000 }, () => {
         });
 
         const repaired = await cli(['doctor', '--rule', 'integrity.manifest-files', '--fix', '--yes', '--offline']);
-        expect(await fs.readFile(plain, 'utf-8')).toBe(files[1].content);
         if (legacy) {
             expect(repaired.code).toBe(diagnosticFailureExitCode);
-            expect(`${repaired.stdout}\n${repaired.stderr}`).toContain('Could not determine the installed alias for "@/lib/utils"');
+            expect(`${repaired.stdout}\n${repaired.stderr}`).toContain('No installed registry projection recorded');
+            expect(await fs.pathExists(plain)).toBe(false);
             expect(await fs.pathExists(component)).toBe(false);
             return;
         }
         expect(repaired.code, repaired.stderr || repaired.stdout).toBe(0);
+        expect(await fs.readFile(plain, 'utf-8')).toBe(files[1].content);
         expect(await fs.readFile(component, 'utf-8')).toBe(originalComponent);
         expect(await fs.readFile(helper, 'utf-8')).toBe(files[2].content);
         const drift = await cli(['doctor', '--rule', 'integrity.hash-drift', '--fail-on', 'warn', '--offline']);
         expect(drift.code, drift.stderr || drift.stdout).toBe(0);
     });
 
-    it.for([true, false])('preserves edited V1 files and requires proof for missing paths (hash recorded: %s)', async (recorded, test) => {
+    it.for(['with', 'without'])('preserves unproven V1 files %s legacy content metadata', async (legacyMetadata, test) => {
         const { cwd, cli, fixtureDir } = await createFixture(test);
         const registry = path.join(fixtureDir, 'registry');
         const name = 'legacy-repair';
@@ -712,34 +721,32 @@ describe('CLI doctor repair preview', { timeout: 20000 }, () => {
             registryDependencies: [], dependencies: [], tailwind: {}, cssVars: {}, integrity: computeRegistryIntegrity(files),
         };
         await fs.outputJson(path.join(registry, `${name}.json`), item);
-        await fs.writeJson(path.join(cwd, 'components.json'), { tailwind: { css: 'src/index.css' }, registries: [registry] });
+        await fs.writeJson(path.join(cwd, 'components.json'), { ...repairProjectConfig, registries: [registry] });
         await fs.writeJson(path.join(cwd, 'tsconfig.json'), { compilerOptions: { paths: { '@/*': ['./src/*'] } } });
         await writeManifest(cwd, item, registry);
         const manifestPath = path.join(cwd, '.brutx', 'manifest.json');
         const manifest = await fs.readJson(manifestPath) as BrutxManifest;
         manifest.components[name].files = [mainPath.replace(/\//g, '\\'), repairedPath];
-        if (recorded) manifest.components[name].installedContentHash = hashInstalledContents([content, content]);
+        if (legacyMetadata === 'with') {
+            const baselines = Object.fromEntries([mainPath, repairedPath].map(file => [file, getBaselineRelativePath(name, file)]));
+            for (const baseline of Object.values(baselines)) await fs.outputFile(path.join(cwd, baseline), content);
+            Object.assign(manifest.components[name], {
+                baselines,
+                installedContentHash: 'sha256-e47ee78aace2eeb395ef5f70143913c8e947e8efabc891c0a9046a2fa0175aa2',
+            });
+        }
         await fs.writeJson(manifestPath, manifest);
         await fs.outputFile(path.join(cwd, mainPath), userContent);
 
         const result = await cli(['doctor', '--rule', 'integrity.manifest-files', '--fix', '--yes', '--offline']);
         expect(await fs.readFile(path.join(cwd, mainPath), 'utf-8')).toBe(userContent);
-        expect(await fs.pathExists(path.join(cwd, repairedPath))).toBe(recorded);
-        if (recorded) {
-            expect(await fs.readFile(path.join(cwd, repairedPath), 'utf-8')).toBe(content);
-            const latestFiles = files.map(file => ({ ...file, content: '<template>new registry content</template>' }));
-            await fs.outputJson(path.join(registry, `${name}.json`), {
-                ...item, files: latestFiles, integrity: computeRegistryIntegrity(latestFiles),
-            });
-            const drift = await cli(['doctor', '--rule', 'integrity.hash-drift', '--fix', '--yes', '--offline', ...warningThreshold]);
-            expect(drift.code).toBe(diagnosticFailureExitCode);
-            expect(`${drift.stdout}\n${drift.stderr}`).toContain(`Could not recover installed contents for ${mainPath}`);
-            expect(await fs.readFile(path.join(cwd, mainPath), 'utf-8')).toBe(userContent);
-            expect(await fs.readFile(path.join(cwd, repairedPath), 'utf-8')).toBe(content);
-        } else {
-            expect(result.code).toBe(diagnosticFailureExitCode);
-            expect(`${result.stdout}\n${result.stderr}`).toContain(`Could not recover installed contents for ${repairedPath}`);
-        }
+        expect(await fs.pathExists(path.join(cwd, repairedPath))).toBe(false);
+        expect(result.code).toBe(diagnosticFailureExitCode);
+        expect(`${result.stdout}\n${result.stderr}`).toContain(`Could not recover installed contents for ${repairedPath}`);
+        const drift = await cli(['doctor', '--rule', 'integrity.hash-drift', '--fix', '--yes', '--offline', ...warningThreshold]);
+        expect(drift.code).toBe(diagnosticFailureExitCode);
+        expect(`${drift.stdout}\n${drift.stderr}`).toContain(`Could not recover installed contents for ${mainPath}`);
+        expect(await fs.readFile(path.join(cwd, mainPath), 'utf-8')).toBe(userContent);
     });
 
     it('reads a warm offline cache and revalidates it online without touching cache or project files', async test => {
@@ -763,7 +770,7 @@ describe('CLI doctor repair preview', { timeout: 20000 }, () => {
             const address = server.address();
             if (!address || typeof address === 'string') throw new Error('HTTP registry fixture has no port');
             const source = `http://127.0.0.1:${address.port}`;
-            await fs.writeJson(path.join(cwd, 'components.json'), { registries: [source] });
+            await fs.writeJson(path.join(cwd, 'components.json'), { ...repairProjectConfig, registries: [source] });
             await writeManifest(cwd, item, source);
             const manifestPath = path.join(cwd, '.brutx', 'manifest.json');
             const manifest = await fs.readJson(manifestPath) as BrutxManifest;

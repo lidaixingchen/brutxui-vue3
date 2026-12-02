@@ -1,9 +1,10 @@
 import { DiskFileSystemAdapter } from '../lib/fs/index.js';
 const defaultDiskFs = new DiskFileSystemAdapter();
 import path from 'path';
-import { resolveRegistrySources, readConfigSafe, isOfflineRequested, CliError, logger } from '../lib/index.js';
+import { resolveRegistrySources, isOfflineRequested, CliError, logger } from '../lib/index.js';
 import { isGlobalDryRun, printDryRunAction } from '../lib/global-dry-run.js';
 import { probeRegistrySource } from '../lib/registry-source.js';
+import { CONFIG_FILE_NAME, findConfigSnapshot, missingConfigError, readConfigOptional } from '../lib/config.js';
 import type { RegistrySourceStatus } from '../lib/types.js';
 
 export type { RegistrySourceStatus } from '../lib/types.js';
@@ -15,27 +16,15 @@ export type { RegistrySourceStatus } from '../lib/types.js';
  *   - `brutx registry remove` —— 移除指定源
  */
 
-async function readConfigRaw(configPath: string): Promise<Record<string, unknown>> {
-    if (!(await defaultDiskFs.pathExists(configPath))) {
-        throw new CliError('components.json not found. Run `brutx-vue init` first.', {
-            code: 'CONFIG_NOT_FOUND',
-        });
-    }
-    let raw: unknown;
-    try {
-        raw = await defaultDiskFs.readJson(configPath);
-    } catch (error) {
-        throw new CliError(`Failed to parse components.json: ${error instanceof Error ? error.message : String(error)}`);
-    }
-    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
-        throw new CliError('Invalid components.json: expected an object.');
-    }
-    return raw as Record<string, unknown>;
+async function readConfigRaw(cwd: string): Promise<Record<string, unknown>> {
+    const snapshot = await findConfigSnapshot(cwd, defaultDiskFs);
+    if (!snapshot) throw missingConfigError(cwd);
+    return snapshot.raw;
 }
 
 export async function registryList(options: { cwd?: string; json?: boolean; offline?: boolean }): Promise<void> {
     const cwd = options.cwd ?? process.cwd();
-    const config = await readConfigSafe(cwd);
+    const config = await readConfigOptional(cwd);
     const sources = resolveRegistrySources(config);
     // 离线模式下跳过网络探测（与 doctor 一致），仅报告已配置源列表。
     const offline = isOfflineRequested(options.offline);
@@ -69,8 +58,8 @@ export async function registryAdd(url: string, options: { cwd?: string }): Promi
         throw new CliError('Registry source URL must not be empty.');
     }
 
-    const configPath = path.resolve(cwd, 'components.json');
-    const raw = await readConfigRaw(configPath);
+    const configPath = path.resolve(cwd, CONFIG_FILE_NAME);
+    const raw = await readConfigRaw(cwd);
     const registries = Array.isArray(raw.registries)
         ? raw.registries.filter((u): u is string => typeof u === 'string' && u.length > 0)
         : [];
@@ -93,8 +82,8 @@ export async function registryRemove(url: string, options: { cwd?: string }): Pr
     const cwd = options.cwd ?? process.cwd();
     const normalized = url.trim();
 
-    const configPath = path.resolve(cwd, 'components.json');
-    const raw = await readConfigRaw(configPath);
+    const configPath = path.resolve(cwd, CONFIG_FILE_NAME);
+    const raw = await readConfigRaw(cwd);
     const registries = Array.isArray(raw.registries)
         ? raw.registries.filter((u): u is string => typeof u === 'string' && u.length > 0)
         : [];

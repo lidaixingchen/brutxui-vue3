@@ -1,3 +1,4 @@
+import type { CURRENT_CONFIG_VERSION, DEFAULT_CONFIG_STYLE } from './constants.js';
 
 export type RegistryFileType =
     | 'registry:ui'
@@ -138,9 +139,9 @@ export interface BrutalistWorkspaceConfig {
 }
 
 export interface BrutalistConfig {
-    $schema?: string;
-    $version?: number;
-    style: string;
+    $schema: string;
+    $version: typeof CURRENT_CONFIG_VERSION;
+    style: typeof DEFAULT_CONFIG_STYLE;
     tailwind: TailwindConfig;
     aliases: AliasConfig;
     sharedBase?: string;
@@ -341,7 +342,7 @@ export interface RegistrySnapshot {
     readonly name: string;
     readonly schemaVersion: number;
     readonly registryVersion: string;
-    readonly releaseTag: string;
+    readonly releaseTag?: string;
     readonly gitCommit: string | null;
     readonly digest: string;
     readonly itemCount: number;
@@ -373,11 +374,17 @@ export interface NpmDependencyTarget {
     packageName?: string;
 }
 
+export interface NpmDependencyWorkspace extends NpmDependencyTarget {
+    /** 默认安装的目标身份保存至待安装依赖全部处理完成。 */
+    pendingOnly?: true;
+}
+
+export type InstalledFileSource = 'baseline' | 'snapshot' | 'unavailable';
+
 export interface InstalledComponentManifest extends BaselineRegistrySelection {
     name: string;
-    installedContentHash?: string;
-    /** 项目相对路径对应的实际安装内容来源。 */
-    installedFiles?: Record<string, 'baseline' | 'snapshot'>;
+    /** 项目相对路径对应的实际安装内容来源。早期记录可缺省，无法确证的旧归属标为 unavailable。 */
+    installedFiles?: Record<string, InstalledFileSource>;
     installedAt: string;
     files: string[];
     dependencies: string[];
@@ -390,8 +397,10 @@ export interface InstalledComponentManifest extends BaselineRegistrySelection {
     /** 仍待应用所选注册表版本的项目相对路径。 */
     pendingFiles?: string[];
     mergeConflicts?: Record<string, PendingMergeConflict>;
+    /** 上次明确保留本地删除时，对应文件的上游投影内容。 */
+    acceptedDeletions?: Record<string, string>;
     /** 工作区根相对于组件清单所属项目的路径及根包名称。 */
-    npmDependencyWorkspace?: NpmDependencyTarget;
+    npmDependencyWorkspace?: NpmDependencyWorkspace;
     /** 组件的 npm 依赖安装目标，路径相对于工作区根目录。 */
     npmDependencyTargets?: NpmDependencyTarget[];
     pendingNpmDependencies?: string[];
@@ -406,13 +415,10 @@ export interface InstalledComponentManifest extends BaselineRegistrySelection {
 export type CheckStatus = 'pass' | 'warn' | 'error';
 
 export enum FixId {
-    AddSchema = 'add-schema',
-    SetStyle = 'set-style',
     InjectCssTokens = 'inject-css-tokens',
     CreateComponentsDir = 'create-components-dir',
     CreateUtilsFile = 'create-utils-file',
     AddCnFunction = 'add-cn-function',
-    AddConfigVersion = 'add-config-version',
     RestoreIntegrity = 'restore-integrity',
     RemoveOrphans = 'remove-orphans',
 }

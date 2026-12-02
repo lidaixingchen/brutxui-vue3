@@ -1,3 +1,4 @@
+import { CURRENT_CONFIG_VERSION, SCHEMA_URL } from '../../src/lib/constants.js';
 import { execFile } from 'node:child_process';
 import { createRequire } from 'node:module';
 import os from 'node:os';
@@ -45,8 +46,11 @@ it('installs a Registry component with JSX and TSX under custom aliases', async 
                 "export { Box } from './render-box'\n"),
             fs.outputFile(path.join(paths.libDir, 'render-box.ts'), 'export const Box = () => null\n'),
             fs.outputJson(path.join(consumer, 'components.json'), {
+                $schema: SCHEMA_URL,
+                $version: CURRENT_CONFIG_VERSION,
+                tailwind: { config: '', css: 'src/index.css' },
                 style: 'brutalism',
-                aliases: { components: '@/kit', utils: '@/lib/utils' },
+                aliases: { components: '@/kit', utils: '@/lib/utils', composables: '@/composables' },
                 sharedBase: '@/foundation',
             }),
             fs.outputJson(path.join(consumer, 'tsconfig.json'), {
@@ -192,7 +196,10 @@ it('installs Registry JavaScript specifiers for shared utils and ordinary lib fi
             await Promise.all([
                 fs.ensureDir(path.join(cwd, 'src')),
                 fs.outputJson(path.join(cwd, 'components.json'), {
-                    style: 'brutalism', aliases: { components: '@/kit', utils: utilsAlias }, sharedBase,
+                    $schema: SCHEMA_URL,
+                    $version: CURRENT_CONFIG_VERSION,
+                    tailwind: { config: '', css: 'src/index.css' },
+                    style: 'brutalism', aliases: { components: '@/kit', utils: utilsAlias ?? '@/lib/utils', composables: '@/composables' }, sharedBase,
                 }),
                 fs.outputJson(path.join(cwd, 'tsconfig.json'), {
                     ...tsconfig, compilerOptions: { ...tsconfig.compilerOptions, paths: aliases },

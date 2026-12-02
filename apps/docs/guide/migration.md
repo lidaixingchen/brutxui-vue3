@@ -81,7 +81,7 @@ BrutxUI 采用统一的公开契约（API Contract）进行模块声明与导出
 
 通过 CLI（`brutx-vue add <component>`）采用源码引入模式的项目：
 - 共享树型、选项等基础类型默认安装于项目 Composable 同级的 `types/` 目录下（如 `src/types/tree.ts`）。
-- 若在 `brutx.json` 中配置了 `sharedBase`，则统一定位到该目录的 `types/` 下。
+- 若在 `components.json` 中配置了 `sharedBase`，则统一定位到该目录的 `types/` 下。
 - 升级源码组件时，请使用 CLI 提供的 diff/update 流程进行版本审查，以保护你在本地对组件源码所做的个性化修改。
 
 ---

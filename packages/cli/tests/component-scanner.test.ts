@@ -1,3 +1,4 @@
+import { CURRENT_CONFIG_VERSION } from '../src/lib/constants.js';
 import { describe, it, expect } from 'vitest';
 import { MemoryFileSystemAdapter } from 'brutx-shared-vue/fs';
 import { ProjectContext } from '../src/lib/project-context.js';
@@ -7,6 +8,7 @@ import type { BrutalistConfig } from '../src/lib/types.js';
 function createMockConfig(): BrutalistConfig {
     return {
         $schema: 'https://example.com/schema.json',
+        $version: CURRENT_CONFIG_VERSION,
         style: 'brutalism',
         tailwind: { config: 'tailwind.config.js', css: 'src/index.css' },
         aliases: {

@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { MemoryFileSystemAdapter } from '../src/lib/fs/memory-fs.js';
 import { diagnose } from '../src/lib/services/diagnostic-service.js';
-import { ProjectContext } from '../src/lib/project-context.js';
 import type { BrutalistConfig } from '../src/lib/types.js';
 
 describe('Diagnostic Rules Override & Severity Tuning', () => {
@@ -16,7 +15,7 @@ describe('Diagnostic Rules Override & Severity Tuning', () => {
             tailwind: { config: '', css: 'src/main.css' },
             aliases: { components: '@/components', utils: '@/lib/utils', composables: '@/composables' },
             rules: {
-                'config.version': 'off',
+                'structure.aliases': 'off',
             },
         };
 
@@ -25,25 +24,25 @@ describe('Diagnostic Rules Override & Severity Tuning', () => {
         const report = await diagnose({
             cwd: '/project',
             fs,
-            categories: ['config'],
+            categories: ['config', 'structure'],
         });
 
-        expect(report.getByRuleId('config.version')).toHaveLength(0);
-        expect(report.getByRuleId('config.schema').length).toBeGreaterThanOrEqual(1);
+        expect(report.getByRuleId('structure.aliases')).toHaveLength(0);
+        expect(report.getByRuleId('config.exists').length).toBeGreaterThanOrEqual(1);
     });
 
     it('overrides warning severity to error when rule is configured with "error"', async () => {
         const fs = new MemoryFileSystemAdapter();
         await fs.ensureDir('/project');
 
-        // $version 缺失默认产生 warn，设置 rules: { "config.version": "error" } 后应提升为 error
-        const config: Partial<BrutalistConfig> = {
+        const config: BrutalistConfig = {
+            $version: 1,
             $schema: 'https://lidaixingchen.github.io/brutxui-vue3/schema.json',
             style: 'brutalism',
             tailwind: { config: '', css: 'src/main.css' },
             aliases: { components: '@/components', utils: '@/lib/utils', composables: '@/composables' },
             rules: {
-                'config.version': 'error',
+                'structure.aliases': 'error',
             },
         };
 
@@ -52,11 +51,11 @@ describe('Diagnostic Rules Override & Severity Tuning', () => {
         const report = await diagnose({
             cwd: '/project',
             fs,
-            ruleIds: ['config.version'],
+            ruleIds: ['structure.aliases'],
         });
 
-        expect(report.getByRuleId('config.version')).toHaveLength(1);
-        const check = report.getByRuleId('config.version')[0];
+        expect(report.getByRuleId('structure.aliases')).toHaveLength(1);
+        const check = report.getByRuleId('structure.aliases')[0];
         expect(check.status).toBe('error');
         expect(report.hasErrors).toBe(true);
         expect(report.summary.errors).toBe(1);
@@ -104,7 +103,7 @@ describe('Diagnostic Rules Override & Severity Tuning', () => {
             tailwind: { config: '', css: 'src/main.css' },
             aliases: { components: '@/components', utils: '@/lib/utils', composables: '@/composables' },
             rules: {
-                'config.schema': 'error',
+                'config.exists': 'error',
             },
         };
 
@@ -113,11 +112,11 @@ describe('Diagnostic Rules Override & Severity Tuning', () => {
         const report = await diagnose({
             cwd: '/project',
             fs,
-            ruleIds: ['config.schema'],
+            ruleIds: ['config.exists'],
         });
 
-        expect(report.getByRuleId('config.schema')).toHaveLength(1);
-        const check = report.getByRuleId('config.schema')[0];
+        expect(report.getByRuleId('config.exists')).toHaveLength(1);
+        const check = report.getByRuleId('config.exists')[0];
         expect(check.status).toBe('pass');
         expect(report.hasErrors).toBe(false);
     });

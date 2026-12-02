@@ -21,13 +21,12 @@ describe('getCliErrorAdvice', () => {
         expect(advice.join('\n')).toContain('--no-cache');
     });
 
-    it('suggests correcting or regenerating an invalid config', () => {
+    it('suggests correcting an invalid config before retrying', () => {
         const advice = getCliErrorAdvice(new CliError('Invalid config', {
             code: 'CONFIG_INVALID',
         }));
 
         expect(advice.join('\n')).toContain('Correct the reported problem in components.json');
-        expect(advice.join('\n')).toContain('brutx-vue init --force');
     });
 
     it('suggests cache bypass and registry validation for integrity failures', () => {

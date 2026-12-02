@@ -5,6 +5,7 @@ import {
     REGISTRY_ERROR_CODES,
 } from 'brutx-vue';
 import type {
+    ProjectContextOptions,
     RegistryClientOptions,
     ResolvedComponentPlan,
     FileSystemAdapter,
@@ -119,8 +120,27 @@ const item: RegistryItem = {
 const plan: ResolvedComponentPlan = {
     items: [item],
     hitSources: new Map(),
+    itemSnapshots: new Map(),
     npmDependencies: [],
     npmDevDependencies: [],
     registryDependencies: [],
 };
 void plan;
+
+const configOverride: NonNullable<ProjectContextOptions['configOverride']> = {
+    $schema: 'https://lidaixingchen.github.io/brutxui-vue3/schema.json',
+    $version: 1,
+    style: 'brutalism',
+    tailwind: { config: '', css: 'src/index.css' },
+    aliases: { components: '@/components', utils: '@/lib/utils', composables: '@/composables' },
+    sharedBase: '@/foundation',
+    workspace: { mode: 'hybrid', installDependenciesTo: 'both' },
+};
+const { $schema, $version, ...settings } = configOverride;
+// @ts-expect-error 程序化配置使用当前配置的元数据契约。
+const missingMetadata: ProjectContextOptions = { configOverride: settings };
+// @ts-expect-error 当前配置只接受当前版本。
+const invalidVersion: ProjectContextOptions = { configOverride: { ...configOverride, $version: 2 } };
+// @ts-expect-error 共享基础目录需要字符串路径。
+const invalidSharedBase: ProjectContextOptions = { configOverride: { ...configOverride, sharedBase: 5 } };
+void [$schema, $version, missingMetadata, invalidVersion, invalidSharedBase];

@@ -3,6 +3,7 @@ import chalk from 'chalk';
 import { checkbox } from '@inquirer/prompts';
 import path from 'path';
 import { resolvePortablePath } from 'brutx-shared-vue/path';
+import { isHttpUrl } from '../lib/registry-source.js';
 
 import {
     type AddOptions,
@@ -64,7 +65,8 @@ async function selectComponents(inputComponents: string[], options: AddOptions, 
                 if (list && list.length > 0) {
                     return [...list];
                 }
-            } catch {
+            } catch (error) {
+                if (!isHttpUrl(options.registry)) throw error;
                 throw new CliError('--all is not supported with a remote --registry (component listing unavailable). Specify component names explicitly.', {
                     code: 'REGISTRY_LIST_UNSUPPORTED',
                     exitCode: 1,
@@ -223,7 +225,7 @@ async function addInner(
 
         logger.bold('\n📦 Brutx-Vue CLI - Installation Plan:');
         logger.info(`   Target package: ${target.packageName ?? 'standalone'} (${target.packageRoot})`);
-        const registrySources = [...new Set(Object.values(mutationPlan.registrySources))];
+        const registrySources = [...new Set(Array.from(mutationPlan.itemSnapshots.values(), snapshot => snapshot.source))];
         logger.info(`   Registry source: ${registrySources.join(', ')}`);
         logger.newLine();
 
@@ -268,7 +270,11 @@ async function addInner(
 
         const mutationResult = await engine.execute(mutationPlan, {
             dryRun: options.dryRun,
-            dependencyInstallation: { topology, targets: dependencyTargets },
+            dependencyInstallation: {
+                topology,
+                targets: dependencyTargets,
+                allowPendingRegistration: Boolean(options.filter || options.shared),
+            },
             callbacks: {
                 onProgress: info => {
                     if (spinner) {

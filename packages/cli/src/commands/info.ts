@@ -1,12 +1,11 @@
 import path from 'path';
 import chalk from 'chalk';
 import type { InfoOptions, InstalledComponentManifest, RegistryItem } from '../lib/types.js';
-import { assertSafeComponentName, isComponentNotFoundError, parseComponentSpecifier } from '../lib/registry-client.js';
+import { assertSafeComponentName, getInstalledRegistryRequest, isComponentNotFoundError, parseComponentSpecifier } from '../lib/registry-client.js';
 import { CliError, resolveRegistrySources, withOfflineScope } from '../lib/index.js';
 import { resolveInstalledFile } from '../lib/component-files.js';
 import { readManifest } from '../lib/manifest.js';
 import { ProjectContext } from '../lib/project-context.js';
-import { getUpdateRegistrySource } from '../lib/registry-source.js';
 import { logger } from '../lib/logger.js';
 
 interface ComponentInfoResult {
@@ -21,16 +20,29 @@ async function getLocalFiles(
     context: ProjectContext,
     componentName: string,
     manifestEntry: InstalledComponentManifest | undefined,
+    registryItem: RegistryItem | null,
 ): Promise<string[]> {
     try {
         const { fs } = context;
         const componentsDir = await context.resolveComponentsDir();
-        const legacyPath = path.resolve(componentsDir, componentName);
-        await context.assertSafePath(legacyPath, componentsDir);
-        let componentPath = legacyPath;
+        const directPath = path.resolve(componentsDir, componentName);
+        const uiPath = path.resolve(componentsDir, 'ui', componentName);
         const files = new Set<string>();
         const stat = (filePath: string) => fs.stat(filePath).catch(() => undefined);
 
+        if (manifestEntry) {
+            const recorded = manifestEntry.files.map(file => resolveInstalledFile(context, file));
+            const componentPath = recorded.some(file => file.startsWith(uiPath + path.sep)) ? uiPath : directPath;
+            for (const file of recorded) {
+                if (!await context.isSafePath(file) || !(await stat(file))?.isFile()) continue;
+                files.add(file.startsWith(componentPath + path.sep)
+                    ? path.relative(componentPath, file).split(path.sep).join('/')
+                    : context.toRelativePosixPath(file));
+            }
+            return [...files];
+        }
+
+        await context.assertSafePath(directPath, componentsDir);
         async function walk(dir: string, base: string): Promise<void> {
             const entries = await fs.readdir(dir, { withFileTypes: true });
             for (const entry of entries) {
@@ -45,21 +57,20 @@ async function getLocalFiles(
             }
         }
 
-        if ((await stat(legacyPath))?.isDirectory()) {
-            await walk(legacyPath, '');
+        if ((await stat(directPath))?.isDirectory()) {
+            await walk(directPath, '');
         }
         if (files.size === 0) {
-            componentPath = await context.resolveComponentDir(componentName);
-            if (componentPath !== legacyPath && (await stat(componentPath))?.isDirectory()) {
+            const componentPath = await context.resolveComponentDir(componentName);
+            if (componentPath !== directPath && (await stat(componentPath))?.isDirectory()) {
                 await walk(componentPath, '');
             }
         }
-        for (const recordedPath of manifestEntry?.files ?? []) {
-            const absolutePath = resolveInstalledFile(context, recordedPath);
-            if (absolutePath.startsWith(componentPath + path.sep)) continue;
-            if (await context.isSafePath(absolutePath) && (await stat(absolutePath))?.isFile()) {
-                files.add(context.toRelativePosixPath(absolutePath));
-            }
+        for (const file of registryItem?.files ?? []) {
+            const target = await context.resolveTargetPath(file.path.replace(/\\/g, '/'));
+            if (!(await stat(target))?.isFile()) continue;
+            if ([directPath, uiPath].some(directory => target.startsWith(directory + path.sep))) continue;
+            files.add(context.toRelativePosixPath(target));
         }
         return [...files];
     } catch (error) {
@@ -80,16 +91,14 @@ async function getComponentInfo(
     componentSpecifier: string,
     registryOverride?: string
 ): Promise<ComponentInfoResult> {
-    const { name: componentName, version } = parseComponentSpecifier(componentSpecifier);
+    const { name: componentName } = parseComponentSpecifier(componentSpecifier);
     assertSafeComponentName(componentName);
 
-    const manifest = await readManifest(context.cwd, context.fs).catch(error => {
-        logger.warn(error instanceof Error ? error.message : String(error));
-        return null;
-    });
-    const manifestEntry = manifest?.components[componentName];
-    const registry = getUpdateRegistrySource(manifestEntry, registryOverride, version !== undefined);
-    const sources = resolveRegistrySources(context.requireConfig(), registry);
+    const manifest = await readManifest(context.cwd, context.fs);
+    const manifestEntry = manifest && Object.hasOwn(manifest.components, componentName)
+        ? manifest.components[componentName] : undefined;
+    const request = getInstalledRegistryRequest(componentSpecifier, manifestEntry, registryOverride);
+    const sources = resolveRegistrySources(context.requireConfig(), request.sourceOverride);
     let source = sources[0];
     let registryItem: RegistryItem | null;
     let registryFetchError: Error | null = null;
@@ -97,7 +106,7 @@ async function getComponentInfo(
     const client = context.getRegistryClient({ sources });
 
     try {
-        const snapshot = await client.fetchItemWithMeta(componentSpecifier);
+        const snapshot = await client.fetchItemWithMeta(request.specifier);
         registryItem = snapshot.item;
         source = snapshot.source;
     } catch (error) {
@@ -105,7 +114,7 @@ async function getComponentInfo(
         registryFetchError = error instanceof Error ? error : new Error(String(error));
     }
 
-    const localFiles = await getLocalFiles(context, componentName, manifestEntry);
+    const localFiles = await getLocalFiles(context, componentName, manifestEntry, registryItem);
 
     let status: ComponentInfoResult['status'];
     if (registryItem && localFiles.length > 0) {

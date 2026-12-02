@@ -24,15 +24,6 @@ export async function resolveAliasPath(alias: string, cwd: string, fsAdapter: Fi
     return ctx.resolveAliasPath(alias);
 }
 
-export async function resolveUtilsFilePath(
-    config: { sharedBase?: string; aliases: { utils: string } },
-    cwd: string,
-    fsAdapter: FileSystemAdapter = defaultDiskFs
-): Promise<string> {
-    const ctx = await ProjectContext.loadUninitialized(cwd, { configOverride: config as BrutalistConfig, fs: fsAdapter });
-    return ctx.resolveUtilsFilePath();
-}
-
 export function extractScriptBlocks(content: string): Array<{ start: number; end: number; code: string }> {
     return ProjectContext.extractScriptBlocks(content);
 }

@@ -5,6 +5,8 @@
     "description": "brutx-vue init 生成的 components.json 配置文件 JSON Schema，提供 IDE 校验与补全。",
     "type": "object",
     "required": [
+        "$schema",
+        "$version",
         "style",
         "tailwind",
         "aliases"
@@ -12,11 +14,11 @@
     "properties": {
         "$schema": {
             "type": "string",
-            "const": "https://lidaixingchen.github.io/brutxui-vue3/schema.json"
+            "pattern": "\\S"
         },
         "$version": {
             "type": "integer",
-            "minimum": 1
+            "const": 1
         },
         "style": {
             "type": "string",
@@ -26,7 +28,27 @@
         },
         "sharedBase": {
             "type": "string",
+            "pattern": "\\S",
             "description": "monorepo 共享基础目录（可选），配置后 composables/lib 等共享文件落位到该目录。"
+        },
+        "workspace": {
+            "type": "object",
+            "properties": {
+                "mode": {
+                    "enum": ["standalone", "shared-package", "app-local", "hybrid"]
+                },
+                "targetPackage": {
+                    "type": "string",
+                    "pattern": "\\S"
+                },
+                "sharedUtilsPackage": {
+                    "type": "string",
+                    "pattern": "\\S"
+                },
+                "installDependenciesTo": {
+                    "enum": ["targetPackage", "caller", "both"]
+                }
+            }
         },
         "tailwind": {
             "type": "object",
@@ -41,6 +63,7 @@
                 },
                 "css": {
                     "type": "string",
+                    "pattern": "\\S",
                     "description": "全局 CSS 文件路径（注入 BrutxUI 设计 token）。"
                 },
                 "tokensFile": {
@@ -58,12 +81,21 @@
             ],
             "properties": {
                 "components": {
-                    "type": "string"
+                    "type": "string",
+                    "pattern": "\\S"
                 },
                 "utils": {
-                    "type": "string"
+                    "type": "string",
+                    "pattern": "\\S"
                 },
                 "composables": {
+                    "type": "string",
+                    "pattern": "\\S"
+                },
+                "locales": {
+                    "type": "string"
+                },
+                "directives": {
                     "type": "string"
                 }
             }

@@ -290,16 +290,4 @@ export default defineNuxtConfig({
         expect(result.status).toBe('manual-required');
         expect(result.changed).toBe(false);
     });
-
-    it('supports legacy positional arguments signature', () => {
-        const result = injectNuxtConfig(
-            'export default defineNuxtConfig({\n})\n',
-            'assets/css/main.css',
-            'components'
-        );
-
-        expect(typeof result).toBe('string');
-        expect(result).toContain("components: ['~/components']");
-        expect(result).toContain("css: ['assets/css/main.css']");
-    });
 });

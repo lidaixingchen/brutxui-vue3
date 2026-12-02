@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import path from 'path';
 import { MemoryFileSystemAdapter } from '../../src/lib/fs/memory-fs.js';
 import { ProjectContext } from '../../src/lib/project-context.js';
+import { CURRENT_CONFIG_VERSION, SCHEMA_URL } from '../../src/lib/constants.js';
 import { DirectoryMergePlanner } from '../../src/lib/merge/directory-merge-planner.js';
 import type { ComponentBaselineResult } from '../../src/lib/merge/baseline-provider.js';
 import type { BrutalistConfig, RegistryItem } from '../../src/lib/types.js';
@@ -10,12 +11,12 @@ describe('DirectoryMergePlanner', () => {
     const projectCwd = process.platform === 'win32' ? 'C:/workspace/test-app' : '/workspace/test-app';
 
     const sampleConfig: BrutalistConfig = {
+        $schema: SCHEMA_URL,
+        $version: CURRENT_CONFIG_VERSION,
         style: 'brutalism',
         tailwind: {
             config: 'tailwind.config.js',
             css: 'src/assets/main.css',
-            baseColor: 'slate',
-            cssVariables: true,
         },
         aliases: {
             components: '@/components',
@@ -71,15 +72,15 @@ describe('DirectoryMergePlanner', () => {
             ],
         };
 
+        const projectPaths = new Set([buttonPath, variantsPath].map(file => ctx.toRelativePosixPath(file)));
         const baseline: ComponentBaselineResult = {
             componentName: 'button',
             version: '0.10.0',
             status: 'ready',
+            projectPaths,
             files: new Map([
-                ['components/ui/button/Button.vue', baseButton],
-                ['Button.vue', baseButton],
-                ['components/ui/button/button-variants.ts', 'export const buttonVariants = () => "btn";'],
-                ['button-variants.ts', 'export const buttonVariants = () => "btn";'],
+                [ctx.toRelativePosixPath(buttonPath), baseButton],
+                [ctx.toRelativePosixPath(variantsPath), localVariants],
             ]),
         };
 
@@ -126,10 +127,8 @@ describe('DirectoryMergePlanner', () => {
             componentName: 'button',
             version: '0.10.0',
             status: 'ready',
-            files: new Map([
-                ['src/components/ui/button/old-helper.ts', 'export const oldHelper = 1;'],
-                ['old-helper.ts', 'export const oldHelper = 1;'],
-            ]),
+            projectPaths: new Set([ctx.toRelativePosixPath(deprecatedPath)]),
+            files: new Map([[ctx.toRelativePosixPath(deprecatedPath), 'export const oldHelper = 1;']]),
         };
 
         const planner = new DirectoryMergePlanner({ fs });
@@ -167,10 +166,8 @@ describe('DirectoryMergePlanner', () => {
             componentName: 'button',
             version: '0.10.0',
             status: 'ready',
-            files: new Map([
-                ['src/components/ui/button/old-helper.ts', 'export const oldHelper = 1;'],
-                ['old-helper.ts', 'export const oldHelper = 1;'],
-            ]),
+            projectPaths: new Set([ctx.toRelativePosixPath(deprecatedPath)]),
+            files: new Map([[ctx.toRelativePosixPath(deprecatedPath), 'export const oldHelper = 1;']]),
         };
 
         const planner = new DirectoryMergePlanner({ fs });
@@ -229,5 +226,44 @@ describe('DirectoryMergePlanner', () => {
         });
         expect(theirs.files[0].action).toBe('write');
         expect(theirs.files[0].content).toBe(remoteItem.files[0].content);
+    });
+
+    it.each([
+        ['ours', 'skip', 'deleted', false],
+        ['theirs', 'write', 'added', false],
+        ['markers', 'skip', 'restore-prompt', true],
+    ] as const)('uses %s for a missing owned file and writes an upstream addition', async (conflictStrategy, action, status, hasConflicts) => {
+        const originalPath = 'src/components/ui/button/Button.vue';
+        const addedPath = 'src/components/ui/button/extras/Button.vue';
+        const fs = new MemoryFileSystemAdapter({
+            [path.join(projectCwd, 'src', 'entry.ts')]: '',
+        });
+        const context = await ProjectContext.loadUninitialized(projectCwd, { fs, configOverride: sampleConfig });
+        const remoteItem: RegistryItem = {
+            name: 'button',
+            type: 'registry:ui',
+            title: 'Button',
+            description: 'Button component',
+            dependencies: [],
+            registryDependencies: [],
+            tailwind: {},
+            cssVars: {},
+            integrity: 'sha256-mock',
+            files: [originalPath, addedPath].map(file => ({
+                path: file.slice('src/'.length),
+                type: 'registry:ui',
+                content: '<template><button>Upstream</button></template>',
+            })),
+        };
+        const plan = await new DirectoryMergePlanner({ fs }).planComponentMerge(context, 'button', remoteItem, {
+            componentName: 'button',
+            status: 'fallback-diff',
+            projectPaths: new Set([originalPath]),
+            files: new Map(),
+        }, { conflictStrategy });
+
+        expect(plan.files.find(file => file.filePath === originalPath)).toMatchObject({ action, status, hasConflicts });
+        expect(plan.files.find(file => file.filePath === addedPath))
+            .toMatchObject({ action: 'write', status: 'added', hasConflicts: false });
     });
 });

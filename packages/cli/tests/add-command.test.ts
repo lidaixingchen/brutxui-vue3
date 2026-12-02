@@ -1,3 +1,4 @@
+import { CURRENT_CONFIG_VERSION, SCHEMA_URL } from '../src/lib/constants.js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import fs from 'fs-extra';
 import os from 'os';
@@ -7,7 +8,7 @@ import { update } from '../src/commands/update.js';
 import { computeRegistryIntegrity } from 'brutx-shared-vue';
 import type { RegistryItem } from '../src/lib/types.js';
 import { RegistryClient } from '../src/lib/registry-client.js';
-import { readManifest } from '../src/lib/manifest.js';
+import { getManifestPath, readManifest } from '../src/lib/manifest.js';
 import { ProjectContext } from '../src/lib/project-context.js';
 import { MergeExecutor } from '../src/lib/merge/merge-executor.js';
 import { ComponentMutationEngine } from '../src/lib/services/component-mutation-engine.js';
@@ -37,6 +38,17 @@ describe('add command (CLI Adapter)', () => {
         integrity: computeRegistryIntegrity(buttonFiles),
     };
 
+    function createCardItem(dependency: string): RegistryItem {
+        const files = [{ ...buttonFiles[0], path: 'components/ui/card/Card.vue' }];
+        return {
+            ...buttonItem,
+            name: 'card',
+            files,
+            integrity: computeRegistryIntegrity(files),
+            registryDependencies: [dependency],
+        };
+    }
+
     beforeEach(async () => {
         tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'brutx-add-cmd-'));
         await fs.writeJson(path.join(tmpDir, 'package.json'), {
@@ -44,9 +56,10 @@ describe('add command (CLI Adapter)', () => {
             dependencies: { vue: '^3.5.0' },
         });
         await fs.writeJson(path.join(tmpDir, 'components.json'), {
-            $version: 1,
+            $schema: SCHEMA_URL,
+            $version: CURRENT_CONFIG_VERSION,
             style: 'brutalism',
-            tailwind: { css: 'src/assets/main.css' },
+            tailwind: { config: '', css: 'src/assets/main.css' },
             aliases: {
                 components: '@/components',
                 utils: '@/lib/utils',
@@ -66,6 +79,7 @@ describe('add command (CLI Adapter)', () => {
             registryDependencies: [],
             missingComponents: [],
             hitSources: new Map([['button', 'https://registry.example.com']]),
+            itemSnapshots: new Map([['button', { item: buttonItem, source: 'https://registry.example.com' }]]),
         });
     });
 
@@ -90,6 +104,51 @@ describe('add command (CLI Adapter)', () => {
         expect(await fs.pathExists(manifestFile)).toBe(true);
         const manifest = await fs.readJson(manifestFile);
         expect(manifest.components.button).toBeDefined();
+    });
+
+    it.each(['button', 'button@latest', 'button@1.2.0'])('installs %s from the parent fixed registry', async dependency => {
+        vi.mocked(RegistryClient.prototype.resolve).mockRestore();
+        const fixedSource = 'https://example.test/private/releases/download/v1.2.0';
+        const items = new Map([
+            [`${fixedSource}/card.json`, createCardItem(dependency)],
+            [`${fixedSource}/button.json`, buttonItem],
+        ]);
+        vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+            const item = items.get(url);
+            return item ? Response.json(item) : new Response(null, { status: 404 });
+        }));
+
+        await add(['card'], { cwd: tmpDir, registry: fixedSource, yes: true, silent: true, cache: false });
+
+        const manifest = await readManifest(tmpDir);
+        expect(manifest?.components.card).toMatchObject({ registrySource: fixedSource, version: 'v1.2.0' });
+        expect(manifest?.components.button).toMatchObject({ registrySource: fixedSource, version: 'v1.2.0' });
+        expect(await fs.readFile(path.join(tmpDir, 'src/components/ui/button/Button.vue'), 'utf8')).toBe(buttonFiles[0].content);
+    });
+
+    it('reports conflicting component registries before writing source files', async () => {
+        vi.mocked(RegistryClient.prototype.resolve).mockRestore();
+        const left = 'https://example.test/left/releases/download/v1.2.0';
+        const right = 'https://example.test/right/releases/latest/download';
+        const rightPinned = 'https://example.test/right/releases/download/v2.0.0';
+        const configPath = path.join(tmpDir, 'components.json');
+        await fs.writeJson(configPath, { ...await fs.readJson(configPath), registries: [left, right] });
+        const items = new Map([
+            [`${left}/card.json`, createCardItem('button')],
+            [`${left}/button.json`, buttonItem],
+            [`${rightPinned}/button.json`, buttonItem],
+        ]);
+        vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+            const item = items.get(url);
+            return item ? Response.json(item) : new Response(null, { status: 404 });
+        }));
+
+        await expect(add(['card', 'button@2.0.0'], { cwd: tmpDir, yes: true, silent: true, cache: false })).rejects.toMatchObject({
+            code: 'INVALID_REGISTRY',
+            message: `Component "button" was resolved from conflicting registries ${left} and ${rightPinned}.`,
+        });
+        expect(await readManifest(tmpDir)).toBeNull();
+        expect(await fs.pathExists(path.join(tmpDir, 'src/components/ui'))).toBe(false);
     });
 
     it('leaves the project unchanged during add --merge --dry-run and restores the baseline on a real run', async () => {
@@ -371,6 +430,91 @@ describe('add command (CLI Adapter)', () => {
         expect(completed.baselineSources).toBeUndefined();
         expect(completed.files).toEqual(entry.files);
         if (dropBaseline) expect(fetcher).toHaveBeenCalledWith(`${sourceFor('1.2.0')}/button.json`, expect.anything());
+    });
+
+    it.each([false, true])('requires a base override to change a fixed release installation recorded as latest (%s)', async recordedAsLatest => {
+        vi.mocked(RegistryClient.prototype.resolve).mockRestore();
+        const releases = 'https://example.test/private/releases';
+        const fixedSource = `${releases}/download/v1.2.0`;
+        const nextSource = `${releases}/download/v2.0.0`;
+        const fetcher = vi.fn(async (url: string) => [fixedSource, nextSource].some(source => url === `${source}/button.json`)
+            ? Response.json(buttonItem) : new Response(null, { status: 404 }));
+        vi.stubGlobal('fetch', fetcher);
+        const options = { cwd: tmpDir, yes: true, silent: true, cache: false };
+        await add(['button'], { ...options, registry: fixedSource });
+        const manifest = (await readManifest(tmpDir))!;
+        expect(manifest.components.button).toMatchObject({
+            registrySource: fixedSource, version: 'v1.2.0',
+        });
+        expect(manifest.components.button.registryBaseSource).toBeUndefined();
+        if (recordedAsLatest) {
+            manifest.components.button.version = 'latest';
+            await fs.writeJson(getManifestPath(tmpDir), manifest);
+        }
+
+        fetcher.mockClear();
+        const across = { ...options, acrossVersions: true };
+        await expect(update(['button'], across)).rejects.toThrow('Pass --registry <base-registry>');
+        await expect(update(['button@2.0.0'], across)).rejects.toThrow('Pass --registry <base-registry>');
+        expect(fetcher).not.toHaveBeenCalled();
+        await update(['button@latest'], { ...across, registry: fixedSource });
+        expect(fetcher.mock.calls.map(([url]) => url).filter(url => url.endsWith('/button.json')))
+            .toEqual([`${fixedSource}/button.json`]);
+        expect((await readManifest(tmpDir))?.components.button.version).toBe('v1.2.0');
+        await update(['button@2.0.0'], { ...across, registry: `${releases}/latest/download` });
+        expect((await readManifest(tmpDir))?.components.button).toMatchObject({
+            registrySource: nextSource, registryBaseSource: `${releases}/latest/download`, version: '2.0.0',
+        });
+    });
+
+    it.each(['button', 'button@1.2.0'])('retries a partial install at a fixed release URL with %s', async specifier => {
+        vi.mocked(RegistryClient.prototype.resolve).mockRestore();
+        const releases = 'https://example.test/private/releases/download';
+        const initialSource = `${releases}/v1.0.0`;
+        const fixedSource = `${releases}/v1.2.0`;
+        const updatedFiles = [
+            { ...buttonFiles[0], content: '<template>UpdatedButton</template>\n' },
+            { ...buttonFiles[0], path: 'components/ui/button/helper.ts', content: 'export const helper = true;\n' },
+        ];
+        const fetcher = vi.fn(async (url: string) => {
+            if (url === `${initialSource}/button.json`) return Response.json(buttonItem);
+            if (url === `${fixedSource}/button.json`) {
+                return Response.json({ ...buttonItem, files: updatedFiles, integrity: computeRegistryIntegrity(updatedFiles) });
+            }
+            return new Response(null, { status: 404 });
+        });
+        vi.stubGlobal('fetch', fetcher);
+        const options = { cwd: tmpDir, yes: true, silent: true, cache: false };
+        await add(['button@1.0.0'], { ...options, registry: initialSource });
+        await add(['button'], { ...options, registry: fixedSource });
+        const pending = (await readManifest(tmpDir))!.components.button;
+        expect(pending).toMatchObject({ registrySource: fixedSource, version: 'v1.2.0', pendingFiles: [pending.files[0]] });
+        expect(pending.registryBaseSource).toBeUndefined();
+
+        fetcher.mockClear();
+        await update([specifier], options);
+        expect(fetcher.mock.calls.map(([url]) => url).filter(url => url.endsWith('/button.json')))
+            .toEqual([`${fixedSource}/button.json`]);
+        const complete = (await readManifest(tmpDir))!.components.button;
+        expect(complete).toMatchObject({ registrySource: fixedSource, version: 'v1.2.0' });
+        expect(complete.pendingFiles).toBeUndefined();
+        expect(await fs.readFile(path.join(tmpDir, pending.files[0]), 'utf8')).toBe(updatedFiles[0].content);
+    });
+
+    it('uses the recorded source for an unversioned private registry', async () => {
+        vi.mocked(RegistryClient.prototype.resolve).mockRestore();
+        const source = 'https://example.test/private/static';
+        const fetcher = vi.fn(async (url: string) => url === `${source}/button.json`
+            ? Response.json(buttonItem) : new Response(null, { status: 404 }));
+        vi.stubGlobal('fetch', fetcher);
+        const options = { cwd: tmpDir, yes: true, silent: true, cache: false };
+        await add(['button'], { ...options, registry: source });
+
+        fetcher.mockClear();
+        await update(['button'], { ...options, acrossVersions: true });
+        expect(fetcher.mock.calls.map(([url]) => url).filter(url => url.endsWith('/button.json')))
+            .toEqual([`${source}/button.json`]);
+        expect((await readManifest(tmpDir))?.components.button).toMatchObject({ registrySource: source, version: 'latest' });
     });
 
     it('supports dry-run without writing files', async () => {

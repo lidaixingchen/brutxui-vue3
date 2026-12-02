@@ -1,3 +1,4 @@
+import { CURRENT_CONFIG_VERSION, SCHEMA_URL } from '../../src/lib/constants.js';
 import { describe, expect, it } from 'vitest';
 import path from 'path';
 import { MemoryFileSystemAdapter } from '../../src/lib/fs/memory-fs.js';
@@ -9,6 +10,8 @@ describe('integrityNoConflictMarkersRule', () => {
     const projectCwd = process.platform === 'win32' ? 'C:/workspace/test-app' : '/workspace/test-app';
 
     const sampleConfig: BrutalistConfig = {
+        $schema: SCHEMA_URL,
+        $version: CURRENT_CONFIG_VERSION,
         style: 'brutalism',
         tailwind: {
             config: 'tailwind.config.js',

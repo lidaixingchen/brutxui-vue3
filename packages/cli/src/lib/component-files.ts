@@ -41,27 +41,40 @@ async function projectAssetPaths(
     return projected;
 }
 
+async function resolveLibDirectory(context: ProjectContext): Promise<string | null> {
+    return context.hasExactUtilsAlias()
+        ? context.resolveTargetPath(REGISTRY_PATH_PREFIXES.lib)
+        : null;
+}
+
+export async function projectRegistryFile(
+    context: ProjectContext,
+    file: RegistryItem['files'][number],
+    absolutePath: string,
+    libDirectory: string | null | Promise<string | null> = resolveLibDirectory(context),
+) {
+    const [assetPaths, libPath] = await Promise.all([projectAssetPaths(context, file, absolutePath), libDirectory]);
+    const imports: Record<string, string> = {};
+    const content = context.transformImports(file.content, file.path, (original, projected) => {
+        imports[original] = projected;
+    }, {
+        assetPaths,
+        libImportDirectory: libPath ? relativeImportPath(absolutePath, libPath) : undefined,
+    });
+    return {
+        registryPath: file.path,
+        absolutePath,
+        relativePath: context.toRelativePosixPath(absolutePath),
+        content,
+        imports,
+    };
+}
+
 export async function projectRegistryFiles(context: ProjectContext, files: RegistryItem['files']) {
-    const libDirectory = context.hasExactUtilsAlias()
-        ? await context.resolveTargetPath(REGISTRY_PATH_PREFIXES.lib)
-        : undefined;
+    const libDirectory = await resolveLibDirectory(context);
     return Promise.all(files.map(async file => {
         const absolutePath = await context.resolveTargetPath(file.path.replace(/\\/g, '/'));
-        const assetPaths = await projectAssetPaths(context, file, absolutePath);
-        const imports: Record<string, string> = {};
-        const content = context.transformImports(file.content, file.path, (original, projected) => {
-            imports[original] = projected;
-        }, {
-            assetPaths,
-            libImportDirectory: libDirectory && relativeImportPath(absolutePath, libDirectory),
-        });
-        return {
-            registryPath: file.path,
-            absolutePath,
-            relativePath: context.toRelativePosixPath(absolutePath),
-            content,
-            imports,
-        };
+        return projectRegistryFile(context, file, absolutePath, libDirectory);
     }));
 }
 

@@ -485,7 +485,7 @@ describe('update command', () => {
 
         it('should update version-pinned components when --across-versions is passed', async () => {
             const tmpDir = await createProjectWithManifest({
-                button: { registrySource: 'https://example.test/registry', version: 'v1.2.0' },
+                button: { registrySource: pinnedSource, registryBaseSource: baseSource, version: 'v2.0.0' },
             });
             mockedGetInstalledComponents.mockResolvedValue(['button']);
             setChanges({ button: 'overwrite' });
@@ -493,12 +493,28 @@ describe('update command', () => {
             await update([], { cwd: tmpDir, silent: true, yes: true, all: true, acrossVersions: true, force: true });
 
             expect(fetchItemWithMeta()).toHaveBeenCalledOnce();
+            expect(fetchItemWithMeta()).toHaveBeenCalledWith('button', { sourceOverride: baseSource, useCache: true });
             expect(mockPlanUpdate).toHaveBeenCalledWith(
                 expect.objectContaining({
                     components: ['button'],
                     overwrite: true,
                 })
             );
+        });
+
+        it.each([undefined, pinnedSource])('requires a registry override to change a pin with recorded base %s', async registryBaseSource => {
+            const tmpDir = await createProjectWithManifest({
+                button: { registrySource: pinnedSource, registryBaseSource, version: 'v2.0.0' },
+            });
+            const options = { cwd: tmpDir, silent: true, yes: true, acrossVersions: true };
+            setChanges({ button: 'overwrite' });
+
+            await expect(update(['button@latest'], options)).rejects.toThrow('Pass --registry <base-registry>');
+            expect(fetchItemWithMeta()).not.toHaveBeenCalled();
+            expect(mockPlanUpdate).not.toHaveBeenCalled();
+
+            await update(['button@latest'], { ...options, registry: baseSource });
+            expect(fetchItemWithMeta()).toHaveBeenCalledWith('button@latest', { sourceOverride: baseSource, useCache: true });
         });
 
         it('should treat version="latest" as not pinned and update normally', async () => {
@@ -575,7 +591,7 @@ describe('update command', () => {
 
         it('should respect --across-versions for mixed install and update all components', async () => {
             const tmpDir = await createProjectWithManifest({
-                button: { registrySource: 'https://example.test/registry', version: 'v1.2.0' },
+                button: { registrySource: pinnedSource, registryBaseSource: baseSource, version: 'v2.0.0' },
                 badge: { registrySource: 'https://example.test/registry' },
             });
             mockedGetInstalledComponents.mockResolvedValue(['button', 'badge']);

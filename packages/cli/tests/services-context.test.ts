@@ -1,3 +1,4 @@
+import { CURRENT_CONFIG_VERSION } from '../src/lib/constants.js';
 import { describe, it, expect, beforeEach } from 'vitest';
 import path from 'path';
 import { MemoryFileSystemAdapter } from '../src/lib/fs/memory-fs.js';
@@ -17,7 +18,7 @@ describe('Services with ProjectContext (VFS)', () => {
 
     const sampleConfig: BrutalistConfig = {
         $schema: 'https://brutx.dev/schema.json',
-        $version: '1.0.0',
+        $version: CURRENT_CONFIG_VERSION,
         style: 'brutalism',
         tailwind: {
             config: 'tailwind.config.js',

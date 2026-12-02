@@ -1,9 +1,8 @@
-import crypto from 'node:crypto';
 import path from 'path';
 import { isDeepStrictEqual } from 'node:util';
 import { DiskFileSystemAdapter, type FileSystemAdapter } from './fs/index.js';
 import { MANIFEST_VERSION } from './types.js';
-import type { BaselineRegistrySelection, BrutxManifest, InstalledComponentManifest, NpmDependencyTarget, RegistryItem } from './types.js';
+import type { BaselineRegistrySelection, BrutxManifest, InstalledComponentManifest, InstalledFileSource, NpmDependencyTarget, NpmDependencyWorkspace, RegistryItem } from './types.js';
 import { FileTransaction } from './file-transaction.js';
 import { resolveInstalledFile } from './component-files.js';
 
@@ -33,11 +32,11 @@ export interface InstalledManifestEntryInput {
     registrySource: string;
     registryBaseSource?: string;
     files: string[];
-    installedContentHash?: string;
     version?: string;
     baselines?: Record<string, string>;
     pendingFiles?: string[];
     mergeConflicts?: InstalledComponentManifest['mergeConflicts'];
+    acceptedDeletions?: InstalledComponentManifest['acceptedDeletions'];
     pendingNpmDependencies?: string[];
     baselineSources?: Record<string, BaselineRegistrySelection>;
     baselineProjections?: InstalledComponentManifest['baselineProjections'];
@@ -48,21 +47,22 @@ type InstalledRegistrySelection = Pick<InstalledManifestEntryInput, 'item' | 're
 export type RegistrySelectionUpdate = InstalledRegistrySelection & Pick<InstalledComponentManifest, 'installedAt' | 'pendingNpmDependencies'>;
 export interface NpmDependencyRegistration {
     targets: NpmDependencyTarget[];
-    workspace: NpmDependencyTarget;
+    workspace: NpmDependencyWorkspace;
 }
 
 export type PendingNpmInstallState = Pick<InstalledComponentManifest, 'pendingNpmDependencies' | 'pendingNpmDependencyTargets'>;
 
 export type InstalledComponentIdentity = Pick<
-    InstalledComponentManifest, 'installedAt' | 'version' | 'registrySource' | 'registryBaseSource' | 'mergeConflicts' | 'npmDependencyTargets' | 'npmDependencyWorkspace'
+    InstalledComponentManifest, 'installedAt' | 'version' | 'registrySource' | 'registryBaseSource' | 'mergeConflicts' | 'acceptedDeletions' | 'npmDependencyTargets' | 'npmDependencyWorkspace'
 > & PendingNpmInstallState;
 
 export function getInstalledComponentIdentity(entry?: InstalledComponentManifest): InstalledComponentIdentity | null {
     if (!entry) return null;
-    const { installedAt, version, registrySource, registryBaseSource, mergeConflicts, npmDependencyTargets, npmDependencyWorkspace, pendingNpmDependencies, pendingNpmDependencyTargets } = entry;
+    const { installedAt, version, registrySource, registryBaseSource, mergeConflicts, acceptedDeletions, npmDependencyTargets, npmDependencyWorkspace, pendingNpmDependencies, pendingNpmDependencyTargets } = entry;
     return {
         installedAt, version, registrySource, registryBaseSource,
         ...(mergeConflicts ? { mergeConflicts } : {}),
+        ...(acceptedDeletions ? { acceptedDeletions } : {}),
         ...(npmDependencyTargets ? { npmDependencyTargets } : {}),
         ...(npmDependencyWorkspace ? { npmDependencyWorkspace } : {}),
         ...(pendingNpmDependencies ? { pendingNpmDependencies } : {}),
@@ -82,6 +82,7 @@ export function assertInstalledComponentIdentity(
             && current.registrySource === expected.registrySource
             && current.registryBaseSource === expected.registryBaseSource
             && isDeepStrictEqual(current.mergeConflicts, expected.mergeConflicts)
+            && isDeepStrictEqual(current.acceptedDeletions, expected.acceptedDeletions)
             && isDeepStrictEqual(current.npmDependencyTargets, expected.npmDependencyTargets)
             && isDeepStrictEqual(current.npmDependencyWorkspace, expected.npmDependencyWorkspace)
             && isDeepStrictEqual(current.pendingNpmDependencies, expected.pendingNpmDependencies)
@@ -110,6 +111,12 @@ interface ManifestWriteOptions {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function normalizeFileKeys<T>(record: Readonly<Record<string, T>>): Record<string, T> {
+    const normalized: Record<string, T> = Object.create(null);
+    for (const [file, value] of Object.entries(record)) normalized[file.replace(/\\/g, '/')] = value;
+    return normalized;
 }
 
 function assertStringArray(value: unknown, field: string): asserts value is string[] {
@@ -155,7 +162,7 @@ function validateManifestEntry(value: unknown, componentName: string): Installed
 
     assertStringArray(value.files, `${componentName}.files`);
     assertStringArray(value.dependencies, `${componentName}.dependencies`);
-    const registryDependencies = value.registryDependencies === undefined ? [] : value.registryDependencies;
+    const registryDependencies = value.registryDependencies;
     assertStringArray(registryDependencies, `${componentName}.registryDependencies`);
     assertCategory(value.category, componentName);
     const examples = value.examples ?? [];
@@ -171,16 +178,21 @@ function validateManifestEntry(value: unknown, componentName: string): Installed
         throw new Error(`Invalid manifest entry for "${componentName}": "replacement" must be a non-empty string when provided.`);
     }
 
-    const installedContentHash = value.installedContentHash;
-    if (installedContentHash !== undefined && (typeof installedContentHash !== 'string' || installedContentHash.length === 0)) {
-        throw new Error(`Invalid manifest entry for "${componentName}": "installedContentHash" must be a non-empty string when provided.`);
-    }
-
-    const installedFiles = value.installedFiles;
-    if (installedFiles !== undefined && (!isRecord(installedFiles) || Object.values(installedFiles).some(source =>
-        source !== 'baseline' && source !== 'snapshot',
+    const installedFileSources = value.installedFiles;
+    if (installedFileSources !== undefined && (!isRecord(installedFileSources) || Object.values(installedFileSources).some(source =>
+        source !== 'baseline' && source !== 'snapshot' && source !== 'unavailable',
     ))) {
         throw new Error(`Invalid manifest entry for "${componentName}": "installedFiles" must record an installed content source for each path.`);
+    }
+
+    let installedFiles: InstalledComponentManifest['installedFiles'];
+    if (installedFileSources) {
+        const recorded = normalizeFileKeys(installedFileSources as Record<string, InstalledFileSource>);
+        installedFiles = Object.create(null) as Record<string, InstalledFileSource>;
+        for (const file of value.files) {
+            const key = file.replace(/\\/g, '/');
+            installedFiles[key] = recorded[key] ?? 'unavailable';
+        }
     }
 
     const version = value.version;
@@ -195,6 +207,11 @@ function validateManifestEntry(value: unknown, componentName: string): Installed
 
     const pendingFiles = value.pendingFiles;
     if (pendingFiles !== undefined) assertStringArray(pendingFiles, `${componentName}.pendingFiles`);
+    const acceptedDeletions = value.acceptedDeletions;
+    if (acceptedDeletions !== undefined && (!isRecord(acceptedDeletions)
+        || Object.values(acceptedDeletions).some(content => typeof content !== 'string'))) {
+        throw new Error(`Invalid manifest entry for "${componentName}": "acceptedDeletions" must record upstream contents for each path.`);
+    }
     const mergeConflicts = value.mergeConflicts;
     if (mergeConflicts !== undefined && (!isRecord(mergeConflicts) || Object.values(mergeConflicts).some(conflict =>
         !isRecord(conflict) || (conflict.kind !== 'markers' && conflict.kind !== 'deleted')
@@ -208,15 +225,28 @@ function validateManifestEntry(value: unknown, componentName: string): Installed
             || (target.packageName !== undefined && (typeof target.packageName !== 'string' || !target.packageName))))) {
         throw new Error(`Invalid manifest entry for "${componentName}": "npmDependencyTargets" must record workspace package paths.`);
     }
-    let npmDependencyWorkspace: NpmDependencyTarget | undefined;
+    let npmDependencyWorkspace: NpmDependencyWorkspace | undefined;
     const workspace = value.npmDependencyWorkspace;
+    if (npmDependencyTargets && workspace === undefined) {
+        throw new Error(`Invalid manifest entry for "${componentName}": restore "npmDependencyWorkspace" with the original workspace root path relative to the project and its package name, if named, before retrying the registered dependency targets.`);
+    }
     if (workspace !== undefined) {
         if (!npmDependencyTargets || !isRecord(workspace) || typeof workspace.path !== 'string'
             || !/^(?:\.|\.\.(?:\/\.\.)*)$/.test(workspace.path)
             || (workspace.packageName !== undefined && (typeof workspace.packageName !== 'string' || !workspace.packageName))) {
             throw new Error(`Invalid manifest entry for "${componentName}": "npmDependencyWorkspace" must identify the workspace root relative to the project.`);
         }
-        npmDependencyWorkspace = { path: workspace.path, ...(workspace.packageName ? { packageName: workspace.packageName } : {}) };
+        if (npmDependencyTargets.some(target => target.path === '.' && target.packageName !== workspace.packageName)) {
+            throw new Error(`Invalid manifest entry for "${componentName}": set the root target's "packageName" in "npmDependencyTargets" to match "npmDependencyWorkspace" before retrying.`);
+        }
+        if (workspace.pendingOnly !== undefined && workspace.pendingOnly !== true) {
+            throw new Error(`Invalid manifest entry for "${componentName}": "npmDependencyWorkspace.pendingOnly" must be true when provided.`);
+        }
+        npmDependencyWorkspace = {
+            path: workspace.path,
+            ...(workspace.packageName ? { packageName: workspace.packageName } : {}),
+            ...(workspace.pendingOnly ? { pendingOnly: true } : {}),
+        };
     }
     const pendingNpmDependencies = value.pendingNpmDependencies;
     if (pendingNpmDependencies !== undefined) assertStringArray(pendingNpmDependencies, `${componentName}.pendingNpmDependencies`);
@@ -251,8 +281,7 @@ function validateManifestEntry(value: unknown, componentName: string): Installed
         registrySource,
         registryBaseSource,
         integrity,
-        installedContentHash,
-        ...(installedFiles ? { installedFiles: installedFiles as InstalledComponentManifest['installedFiles'] } : {}),
+        ...(installedFiles ? { installedFiles } : {}),
         version,
         installedAt,
         files: value.files,
@@ -262,15 +291,16 @@ function validateManifestEntry(value: unknown, componentName: string): Installed
         examples,
         status,
         replacement,
-        baselines: baselines as Record<string, string> | undefined,
+        baselines: baselines ? normalizeFileKeys(baselines as Record<string, string>) : undefined,
         ...(pendingFiles?.length ? { pendingFiles } : {}),
         ...(mergeConflicts ? { mergeConflicts: mergeConflicts as InstalledComponentManifest['mergeConflicts'] } : {}),
+        ...(acceptedDeletions ? { acceptedDeletions: normalizeFileKeys(acceptedDeletions as Record<string, string>) } : {}),
         ...(npmDependencyTargets ? { npmDependencyTargets: npmDependencyTargets as InstalledComponentManifest['npmDependencyTargets'] } : {}),
         ...(npmDependencyWorkspace ? { npmDependencyWorkspace } : {}),
         ...(pendingNpmDependencies?.length ? { pendingNpmDependencies } : {}),
         ...(pendingNpmDependencyTargets ? { pendingNpmDependencyTargets: pendingNpmDependencyTargets as Record<string, string[]> } : {}),
-        ...(baselineSources ? { baselineSources: baselineSources as Record<string, BaselineRegistrySelection> } : {}),
-        ...(baselineProjections ? { baselineProjections: baselineProjections as InstalledComponentManifest['baselineProjections'] } : {}),
+        ...(baselineSources ? { baselineSources: normalizeFileKeys(baselineSources as Record<string, BaselineRegistrySelection>) } : {}),
+        ...(baselineProjections ? { baselineProjections: normalizeFileKeys(baselineProjections as NonNullable<InstalledComponentManifest['baselineProjections']>) } : {}),
     };
 }
 
@@ -287,21 +317,17 @@ function validateManifest(value: unknown): BrutxManifest {
         throw new Error('Invalid manifest: "components" must be an object.');
     }
 
-    const components: Record<string, InstalledComponentManifest> = Object.create(null);
+    const manifest = createEmptyManifest();
     for (const [componentName, entry] of Object.entries(value.components)) {
-        components[componentName] = validateManifestEntry(entry, componentName);
+        manifest.components[componentName] = validateManifestEntry(entry, componentName);
     }
-
-    return {
-        version: MANIFEST_VERSION,
-        components,
-    };
+    return manifest;
 }
 
 function createEmptyManifest(): BrutxManifest {
     return {
         version: MANIFEST_VERSION,
-        components: {},
+        components: Object.create(null),
     };
 }
 
@@ -316,35 +342,6 @@ function toPortableRelativePath(cwd: string, filePath: string): string {
 
 export function getManifestPath(cwd: string): string {
     return path.join(cwd, MANIFEST_RELATIVE_PATH);
-}
-
-/**
- * 按给定绝对路径顺序读取磁盘文件内容，计算已安装内容的漂移检测哈希。
- * 顺序敏感：files 数组顺序必须与安装时写入磁盘的顺序一致（即 registry item.files 顺序）。
- * 此 hash 用于 doctor 漂移检测——规避 resolveImportAlias 改写磁盘内容导致
- * 磁盘 hash ≠ registry integrity 的问题。
- *
- * 注意：这是与 registry item 完整性哈希（computeRegistryIntegrity，覆盖 path/type/content）
- * 相互独立的契约——漂移检测只需按内容哈希即可发现文件被修改，path/type 由 manifest
- * 的 files 列表锁定。独立实现也保证 registry item 哈希算法演进时不会破坏既有安装项目。
- *
- * 采用长度前缀自描述拼接（`${len}:${content}`），消除内容含特殊字节时的边界歧义。
- */
-export async function computeInstalledContentHash(files: string[], fsAdapter: FileSystemAdapter = defaultDiskFs): Promise<string> {
-    const contents = await Promise.all(files.map(async (filePath: string) => {
-        try {
-            return await fsAdapter.readFile(filePath, 'utf-8');
-        } catch (error) {
-            const detail = error instanceof Error ? error.message : String(error);
-            throw new Error(`Failed to read file for integrity check: ${filePath} (${detail})`, { cause: error });
-        }
-    }));
-    return hashInstalledContents(contents);
-}
-
-export function hashInstalledContents(contents: readonly string[]): string {
-    const allContent = contents.map(content => `${content.length}:${content}`).join('');
-    return 'sha256-' + crypto.createHash('sha256').update(allContent).digest('hex');
 }
 
 export async function readManifest(cwd: string, fsAdapter: FileSystemAdapter = defaultDiskFs): Promise<BrutxManifest | null> {
@@ -422,7 +419,7 @@ async function applyInstalledComponents(
         if (entry?.installedAt !== recovery.installedAt) {
             throw new Error(`Installed component "${recovery.componentName}" changed during merge planning. Run the merge again.`);
         }
-        const baselines = { ...entry.baselines };
+        const baselines = normalizeFileKeys(entry.baselines ?? {});
         for (const { relativePath, content } of recovery.files) {
             const baselinePath = getBaselineRelativePath(recovery.componentName, relativePath);
             await transaction.writeFile(path.resolve(cwd, baselinePath), content);
@@ -440,6 +437,7 @@ async function applyInstalledComponents(
             entry.pendingNpmDependencies = selection.pendingNpmDependencies.length ? selection.pendingNpmDependencies : undefined;
         }
     }
+    const appliedPathsByComponent = new Map<string, string[]>();
     // 同一事务共享安装时间，后续事务用它确定共享文件的安装顺序。
     let installationTime = Date.now();
     for (const installed of Object.values(manifest.components)) {
@@ -449,23 +447,33 @@ async function applyInstalledComponents(
     const installedAt = new Date(installationTime).toISOString();
     for (const entry of entries) {
         const files = entry.files.map(file => toPortableRelativePath(cwd, file));
-        const installedFiles = manifest.components[entry.item.name]?.installedFiles;
-        const retained = files.filter(file =>
-            installedFiles?.[file] !== undefined
-            && !options.installedFileContents?.has(file)
-            && (installedFiles[file] !== 'baseline' || !entry.refreshedBaselinePaths?.has(file)),
-        );
+        const previous = manifest.components[entry.item.name];
+        const previousPaths = new Set(previous?.files.map(file =>
+            toPortableRelativePath(cwd, resolveInstalledFile({ cwd }, file)),
+        ));
+        const installedFiles: Record<string, InstalledFileSource> = Object.create(null);
+        if (options.installedFileContents) {
+            const applied = files.filter(file => !previousPaths.has(file) || entry.refreshedBaselinePaths?.has(file));
+            if (applied.length) appliedPathsByComponent.set(entry.item.name, applied);
+        }
+        for (const file of files) {
+            if (options.installedFileContents?.has(file)) continue;
+            const previousSource = previousPaths.has(file) ? previous?.installedFiles?.[file] : undefined;
+            installedFiles[file] = previousSource === 'baseline' && entry.refreshedBaselinePaths?.has(file)
+                ? 'unavailable'
+                : previousSource ?? 'unavailable';
+        }
         manifest.components[entry.item.name] = {
             name: entry.item.name,
             ...registryManifestFields(entry),
             integrity: entry.item.integrity,
-            installedContentHash: entry.installedContentHash,
             installedAt,
             files,
-            ...(retained.length ? { installedFiles: Object.fromEntries(retained.map(file => [file, installedFiles![file]])) } : {}),
+            ...(files.length ? { installedFiles } : {}),
             baselines: entry.baselines,
             pendingFiles: entry.pendingFiles,
             mergeConflicts: entry.mergeConflicts,
+            acceptedDeletions: entry.acceptedDeletions,
             npmDependencyTargets: manifest.components[entry.item.name]?.npmDependencyTargets,
             npmDependencyWorkspace: manifest.components[entry.item.name]?.npmDependencyWorkspace,
             pendingNpmDependencies: entry.pendingNpmDependencies?.length ? entry.pendingNpmDependencies : undefined,
@@ -476,6 +484,14 @@ async function applyInstalledComponents(
 
     if (entries.length > 0) {
         await recordInstalledFiles(cwd, manifest, options.installedFileContents ?? new Map(), fsAdapter, transaction);
+        for (const [name, files] of appliedPathsByComponent) {
+            const sources = manifest.components[name].installedFiles;
+            for (const file of files) {
+                if (sources?.[file] !== 'baseline' && sources?.[file] !== 'snapshot') {
+                    throw new Error(`No installed contents recorded for ${file}.`);
+                }
+            }
+        }
         await pruneInstalledSnapshots(cwd, previousSnapshots, manifest, transaction);
     }
 
@@ -491,11 +507,17 @@ async function applyInstalledComponents(
     for (const [name, state] of options.npmInstallStates ?? []) {
         const entry = manifest.components[name];
         if (!entry) continue;
-        if (isDeepStrictEqual(entry.pendingNpmDependencies, state.pendingNpmDependencies)
-            && isDeepStrictEqual(entry.pendingNpmDependencyTargets, state.pendingNpmDependencyTargets)) continue;
-        entry.pendingNpmDependencies = state.pendingNpmDependencies;
-        entry.pendingNpmDependencyTargets = state.pendingNpmDependencyTargets;
-        dependenciesChanged = true;
+        if (!isDeepStrictEqual(entry.pendingNpmDependencies, state.pendingNpmDependencies)
+            || !isDeepStrictEqual(entry.pendingNpmDependencyTargets, state.pendingNpmDependencyTargets)) {
+            entry.pendingNpmDependencies = state.pendingNpmDependencies;
+            entry.pendingNpmDependencyTargets = state.pendingNpmDependencyTargets;
+            dependenciesChanged = true;
+        }
+        if (entry.npmDependencyWorkspace?.pendingOnly && !state.pendingNpmDependencies?.length) {
+            delete entry.npmDependencyTargets;
+            delete entry.npmDependencyWorkspace;
+            dependenciesChanged = true;
+        }
     }
     if (entries.length > 0 || options.registrySelections?.length || options.baselineRecoveries?.length || dependenciesChanged) {
         await writeManifest(cwd, manifest, transaction);

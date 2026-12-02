@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import path from 'path';
+import { CURRENT_CONFIG_VERSION, SCHEMA_URL } from '../../src/lib/constants.js';
 import { MemoryFileSystemAdapter } from '../../src/lib/fs/memory-fs.js';
 import { ProjectContext } from '../../src/lib/project-context.js';
 import { BaselineProvider } from '../../src/lib/merge/baseline-provider.js';
@@ -13,12 +14,12 @@ describe('Registry Replay & Deterministic 3-Way Merge', () => {
     const projectCwd = process.platform === 'win32' ? 'C:/workspace/test-app' : '/workspace/test-app';
 
     const sampleConfig: BrutalistConfig = {
+        $schema: SCHEMA_URL,
+        $version: CURRENT_CONFIG_VERSION,
         style: 'brutalism',
         tailwind: {
             config: 'tailwind.config.js',
             css: 'src/assets/main.css',
-            baseColor: 'slate',
-            cssVariables: true,
         },
         aliases: {
             components: '@/components',
@@ -78,7 +79,7 @@ describe('Registry Replay & Deterministic 3-Way Merge', () => {
                     installedAt: '2026-08-20T00:00:00.000Z',
                     files: ['src/components/ui/button/Button.vue'],
                     baselines: {
-                        'Button.vue': '.brutx/baselines/button/Button.vue',
+                        'src/components/ui/button/Button.vue': '.brutx/baselines/button/Button.vue',
                     },
                     dependencies: [],
                     registryDependencies: [],
@@ -101,7 +102,7 @@ describe('Registry Replay & Deterministic 3-Way Merge', () => {
 
         const result = await provider.getComponentBaseline(ctx, 'button');
         expect(result.status).toBe('ready');
-        expect(result.files.get('Button.vue')).toBe(localBaselineContent);
+        expect(result.files.get('src/components/ui/button/Button.vue')).toBe(localBaselineContent);
     });
 
     it('recovers an unchanged baseline during direct merge execution and replays it locally', async () => {
@@ -115,6 +116,9 @@ describe('Registry Replay & Deterministic 3-Way Merge', () => {
                     integrity: 'sha256-v1-hash',
                     installedAt: '2026-08-20T00:00:00.000Z',
                     files: ['components/ui/button/Button.vue'],
+                    baselineProjections: {
+                        'components/ui/button/Button.vue': { registryPath: v1ButtonRegistryItem.files[0].path },
+                    },
                     dependencies: [],
                     registryDependencies: [],
                 },
@@ -311,8 +315,11 @@ describe('Registry Replay & Deterministic 3-Way Merge', () => {
             npmDependencies: [],
             ensureUtils: false,
             updateSnippets: false,
-            registrySources: { button: 'https://example.com' },
-            versionByName: new Map([['button', '0.11.2']]),
+            itemSnapshots: new Map([['button', {
+                item: v1ButtonRegistryItem,
+                source: 'https://example.com',
+                version: '0.11.2',
+            }]]),
             warnings: [],
         };
 

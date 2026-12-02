@@ -83,6 +83,54 @@ describe('install manifest helpers', () => {
         expect(await fs.pathExists(getManifestPath(tmpDir))).toBe(true);
     });
 
+    it('distinguishes recorded installed contents from unavailable owned paths', async () => {
+        const item = makeRegistryItem('card');
+        const installed = 'src/components/card/main.vue';
+        const missing = 'src/components/card/companion.vue';
+        const unowned = 'src/custom.vue';
+        const manifestPath = getManifestPath(tmpDir);
+        await fs.outputJson(manifestPath, {
+            version: 1,
+            components: {
+                card: {
+                    name: item.name,
+                    registrySource: 'https://example.test/registry',
+                    integrity: item.integrity,
+                    installedAt: new Date().toISOString(),
+                    files: [installed, missing],
+                    dependencies: [],
+                    registryDependencies: [],
+                    installedFiles: { [installed]: 'snapshot', [unowned]: 'snapshot' },
+                },
+            },
+        });
+
+        const entry = (await readManifest(tmpDir))!.components.card;
+        expect(entry.installedFiles).toEqual({ [installed]: 'snapshot', [missing]: 'unavailable' });
+        expect(Object.hasOwn(entry.installedFiles!, unowned)).toBe(false);
+    });
+
+    it('requires a content source for a newly applied file', async () => {
+        const relativePath = 'src/components/card/main.vue';
+        const entry = {
+            item: makeRegistryItem('card'),
+            registrySource: 'https://example.test/registry',
+            files: [path.join(tmpDir, relativePath)],
+        };
+        await expect(updateInstalledComponents(tmpDir, [entry], { installedFileContents: new Map() }))
+            .rejects.toThrow(`No installed contents recorded for ${relativePath}`);
+        expect(await readManifest(tmpDir)).toBeNull();
+
+        await updateInstalledComponents(tmpDir, [entry]);
+        const before = await readManifest(tmpDir);
+        expect(before?.components.card.installedFiles).toEqual({ [relativePath]: 'unavailable' });
+        await expect(updateInstalledComponents(tmpDir, [{
+            ...entry,
+            refreshedBaselinePaths: new Set([relativePath]),
+        }], { installedFileContents: new Map() })).rejects.toThrow(`No installed contents recorded for ${relativePath}`);
+        expect(await readManifest(tmpDir)).toEqual(before);
+    });
+
     it('removes component entries without deleting the manifest file', async () => {
         await updateInstalledComponents(tmpDir, [
             {
@@ -202,8 +250,6 @@ describe('install manifest helpers', () => {
     });
 
     it('rejects an empty-string version field when reading manifest from disk', async () => {
-        // updateInstalledComponents 写入时不校验（与 installedContentHash 一致），
-        // 校验在 readManifest 时触发——模拟磁盘上存在非法 manifest 的场景。
         const manifestPath = getManifestPath(tmpDir);
         await fs.ensureDir(path.dirname(manifestPath));
         await fs.writeJson(manifestPath, {

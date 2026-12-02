@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import path from 'path';
+import { CURRENT_CONFIG_VERSION, SCHEMA_URL } from '../../src/lib/constants.js';
 import { MemoryFileSystemAdapter } from '../../src/lib/fs/memory-fs.js';
 import { ProjectContext } from '../../src/lib/project-context.js';
 import { BaselineProvider } from '../../src/lib/merge/baseline-provider.js';
@@ -9,12 +10,12 @@ describe('BaselineProvider', () => {
     const projectCwd = process.platform === 'win32' ? 'C:/workspace/test-app' : '/workspace/test-app';
 
     const sampleConfig: BrutalistConfig = {
+        $schema: SCHEMA_URL,
+        $version: CURRENT_CONFIG_VERSION,
         style: 'brutalism',
         tailwind: {
             config: 'tailwind.config.js',
             css: 'src/assets/main.css',
-            baseColor: 'slate',
-            cssVariables: true,
         },
         aliases: {
             components: '~/custom-components',
@@ -62,7 +63,7 @@ describe('BaselineProvider', () => {
 
     it.each([
         {
-            name: 'reconstructs Base in memory and applies dynamic Alias re-projection',
+            name: 'replays the recorded import mappings in memory',
             integrity: mockButtonRegistryItem.integrity,
             expectedStatus: 'ready',
         },
@@ -95,7 +96,19 @@ describe('BaselineProvider', () => {
         manifestContent.components.button.files = await Promise.all(mockButtonRegistryItem.files.map(async file =>
             ctx.toRelativePosixPath(await ctx.resolveTargetPath(file.path))
         ));
-        await fs.writeJson(path.join(projectCwd, '.brutx/manifest.json'), manifestContent);
+        const [button, index] = manifestContent.components.button.files;
+        await fs.writeJson(path.join(projectCwd, '.brutx/manifest.json'), {
+            ...manifestContent,
+            components: {
+                button: {
+                    ...manifestContent.components.button,
+                    baselineProjections: {
+                        [button]: { registryPath: mockButtonRegistryItem.files[0].path, imports: { '@/lib/utils': '#previous/utils' } },
+                        [index]: { registryPath: mockButtonRegistryItem.files[1].path, imports: { '@/components/Button.vue': '#previous/Button.vue' } },
+                    },
+                },
+            },
+        });
         const mockFetcher = async () => mockButtonRegistryItem;
         const provider = new BaselineProvider({ fs, itemFetcher: mockFetcher });
 
@@ -110,12 +123,48 @@ describe('BaselineProvider', () => {
             return;
         }
 
-        expect(result.files.has('Button.vue')).toBe(true);
+        expect([...result.files.keys()]).toEqual([button, index]);
 
-        const projectedButton = result.files.get('Button.vue')!;
-        // 验证别名已动态重投影为当前 components.json 中的 ~/shared/utils
-        expect(projectedButton).toContain('import { cn } from "~/shared/utils";');
+        const projectedButton = result.files.get(button)!;
+        expect(projectedButton).toContain('import { cn } from "#previous/utils";');
         expect(projectedButton).not.toContain('@/lib/utils');
+    });
+
+    it('requires a template projection when the same import appears in a script', async () => {
+        const registryPath = mockButtonRegistryItem.files[0].path;
+        const specifier = '@/assets/icon.svg';
+        const content = `<script setup>import icon from '${specifier}'</script>\n<template><img src="${specifier}" /></template>`;
+        const item = { ...mockButtonRegistryItem, files: [{ path: registryPath, type: 'registry:ui' as const, content }] };
+        const fs = new MemoryFileSystemAdapter();
+        const ctx = await ProjectContext.loadUninitialized(projectCwd, { fs, configOverride: sampleConfig });
+        const relativePath = ctx.toRelativePosixPath(await ctx.resolveTargetPath(registryPath));
+        const entry = {
+            name: item.name,
+            registrySource: 'official',
+            integrity: item.integrity,
+            installedAt: '2026-08-20T00:00:00.000Z',
+            files: [relativePath],
+            dependencies: [],
+            registryDependencies: [],
+            examples: [],
+            baselineProjections: {
+                [relativePath]: { registryPath, imports: { [specifier]: '#icons/icon.svg' } },
+            },
+        };
+        const provider = new BaselineProvider({ fs, itemFetcher: async () => item });
+        const getBaseline = () => provider.getComponentBaseline(ctx, item.name, {
+            installedManifest: { version: 1, components: { [item.name]: entry } },
+        });
+
+        const missingTemplate = await getBaseline();
+        expect(missingTemplate.status).toBe('fallback-diff');
+        expect(missingTemplate.fileErrors?.get(relativePath)).toContain(`No installed import recorded for "${specifier}"`);
+
+        entry.baselineProjections[relativePath].imports[`template:${specifier}`] = './icon.svg';
+        const complete = await getBaseline();
+        expect(complete.status).toBe('ready');
+        expect(complete.files.get(relativePath)).toContain("import icon from '#icons/icon.svg'");
+        expect(complete.files.get(relativePath)).toContain('src="./icon.svg"');
     });
 
     it('gracefully degrades to fallback-diff if fetcher throws', async () => {
@@ -129,6 +178,7 @@ describe('BaselineProvider', () => {
                     integrity: 'sha256-mock-integrity',
                     installedAt: '2026-08-20T00:00:00.000Z',
                     files: ['Button.vue'],
+                    baselineProjections: { 'Button.vue': { registryPath: mockButtonRegistryItem.files[0].path } },
                     dependencies: [],
                     registryDependencies: [],
                 },
@@ -141,17 +191,19 @@ describe('BaselineProvider', () => {
         });
 
         const ctx = await ProjectContext.load(projectCwd, { fs });
-        const throwingFetcher = async () => {
+        const throwingFetcher = vi.fn(async () => {
             throw new Error('Network unreachable');
-        };
+        });
         const provider = new BaselineProvider({ fs, itemFetcher: throwingFetcher });
 
         const result = await provider.getComponentBaseline(ctx, 'button');
         expect(result.status).toBe('fallback-diff');
         expect(result.files.size).toBe(0);
+        expect(throwingFetcher).toHaveBeenCalledExactlyOnceWith('button', 'offline-source', true, fs);
     });
 
-    it('rebuilds an ambiguous legacy basename baseline from the installed registry version', async () => {
+    it('restores duplicate basenames by their recorded registry paths', async () => {
+        const installedSource = 'https://example.test/registry/v1.0.0';
         const oldItem: RegistryItem = {
             ...mockButtonRegistryItem,
             name: 'widget',
@@ -174,26 +226,26 @@ describe('BaselineProvider', () => {
                 widget: {
                     name: 'widget',
                     version: '1.0.0',
-                    registrySource: 'official',
+                    registrySource: installedSource,
                     integrity: oldItem.integrity,
                     installedAt: '2026-08-20T00:00:00.000Z',
                     files: [fileA, fileB],
                     dependencies: [],
                     registryDependencies: [],
                     baselines: { 'index.ts': '.brutx/baselines/widget/index.ts' },
+                    baselineProjections: {
+                        [fileA]: { registryPath: oldItem.files[0].path },
+                        [fileB]: { registryPath: oldItem.files[1].path },
+                    },
                 },
             },
         });
-        const fetcher = vi.fn(async (name: string) => {
-            if (name === 'widget') return { ...oldItem, integrity: 'sha256-widget-latest' };
-            return oldItem;
-        });
+        const fetcher = vi.fn(async () => oldItem);
         const provider = new BaselineProvider({ fs, itemFetcher: fetcher });
 
         const result = await provider.getComponentBaseline(ctx, 'widget', { registrySource: 'new-source' });
 
-        expect(fetcher).toHaveBeenNthCalledWith(1, 'widget', 'official', true, fs);
-        expect(fetcher).toHaveBeenNthCalledWith(2, 'widget@1.0.0', 'official', true, fs);
+        expect(fetcher).toHaveBeenCalledExactlyOnceWith('widget', installedSource, true, fs);
         expect(result.status).toBe('ready');
         expect(result.files.get(fileA)).toBe('export const a = "v1-a";\n');
         expect(result.files.get(fileB)).toBe('export const b = "v1-b";\n');
@@ -205,5 +257,15 @@ describe('BaselineProvider', () => {
         const manifest = await fs.readJson(path.join(projectCwd, '.brutx/manifest.json'));
         expect(manifest.components.widget.baselines).toEqual({ 'index.ts': '.brutx/baselines/widget/index.ts' });
         expect(await fs.pathExists(path.join(projectCwd, '.brutx/baselines/widget', fileA))).toBe(false);
+        manifest.components.widget.files = [fileA];
+        delete manifest.components.widget.baselineProjections;
+        await fs.writeJson(path.join(projectCwd, '.brutx/manifest.json'), manifest);
+        fetcher.mockClear();
+        const unproven = await provider.getComponentBaseline(ctx, 'widget');
+        expect(unproven.status).toBe('fallback-diff');
+        expect(unproven.projectPaths).toEqual(new Set([fileA]));
+        expect(unproven.files.size).toBe(0);
+        expect(unproven.fileErrors?.get(fileA)).toContain('No installed registry projection');
+        expect(fetcher).not.toHaveBeenCalled();
     });
 });

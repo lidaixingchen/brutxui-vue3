@@ -1,7 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { MemoryFileSystemAdapter } from '../src/lib/fs/memory-fs.js';
 import { DiagnosticEngine, previewRepair } from '../src/lib/services/diagnostic-service.js';
-import { configSchemaRule, configVersionRule, configStyleRule } from '../src/lib/diagnostics/rules/config-rules.js';
 import { structureAliasesRule, structureUtilsFileRule, structureUtilsCnRule, resolveUtilsBasePath } from '../src/lib/diagnostics/rules/structure-rules.js';
 import { tailwindTokensRule } from '../src/lib/diagnostics/rules/tailwind-rules.js';
 import { integrityOrphansRule } from '../src/lib/diagnostics/rules/integrity-rules.js';
@@ -23,76 +22,6 @@ function createDummyCheck(overrides?: Partial<CheckResult>): CheckResult {
 
 describe('Declarative Diagnostic Repair Plans & Unified Diff Preview', () => {
     describe('Pure Data Assertions on Rule.planFix()', () => {
-        it('configSchemaRule emits a pure patch-config action', async () => {
-            expect(configSchemaRule.planFix).toBeDefined();
-            const dummyContext: DiagnosticContext = {
-                cwd: '/app',
-                projectContext: {} as unknown as ProjectContext,
-                fs: new MemoryFileSystemAdapter(),
-                config: null,
-                manifest: null,
-                offline: true,
-            };
-            const result = await configSchemaRule.planFix!(dummyContext, createDummyCheck({ ruleId: 'config.schema' }));
-            expect(result.status).toBe('planned');
-            if (result.status === 'planned') {
-                expect(result.plan.ruleId).toBe('config.schema');
-                expect(result.plan.actions).toEqual([
-                    {
-                        type: 'patch-config',
-                        patch: { $schema: SCHEMA_URL },
-                        description: 'Add $schema field',
-                    },
-                ]);
-            }
-        });
-
-        it('configVersionRule emits a pure patch-config action', async () => {
-            const dummyContext: DiagnosticContext = {
-                cwd: '/app',
-                projectContext: {} as unknown as ProjectContext,
-                fs: new MemoryFileSystemAdapter(),
-                config: null,
-                manifest: null,
-                offline: true,
-            };
-            const result = await configVersionRule.planFix!(dummyContext, createDummyCheck({ ruleId: 'config.version' }));
-            expect(result.status).toBe('planned');
-            if (result.status === 'planned') {
-                expect(result.plan.ruleId).toBe('config.version');
-                expect(result.plan.actions).toEqual([
-                    {
-                        type: 'patch-config',
-                        patch: { $version: CURRENT_CONFIG_VERSION },
-                        description: `Set $version to ${CURRENT_CONFIG_VERSION}`,
-                    },
-                ]);
-            }
-        });
-
-        it('configStyleRule emits a pure patch-config action', async () => {
-            const dummyContext: DiagnosticContext = {
-                cwd: '/app',
-                projectContext: {} as unknown as ProjectContext,
-                fs: new MemoryFileSystemAdapter(),
-                config: null,
-                manifest: null,
-                offline: true,
-            };
-            const result = await configStyleRule.planFix!(dummyContext, createDummyCheck({ ruleId: 'config.style' }));
-            expect(result.status).toBe('planned');
-            if (result.status === 'planned') {
-                expect(result.plan.ruleId).toBe('config.style');
-                expect(result.plan.actions).toEqual([
-                    {
-                        type: 'patch-config',
-                        patch: { style: 'brutalism' },
-                        description: 'Set style to "brutalism"',
-                    },
-                ]);
-            }
-        });
-
         it('structureAliasesRule emits an ensure-dir action', async () => {
             const fs = new MemoryFileSystemAdapter();
             const projectContext = await ProjectContext.loadUninitialized('/app', {
@@ -313,31 +242,49 @@ describe('Declarative Diagnostic Repair Plans & Unified Diff Preview', () => {
     });
 
     describe('DiagnosticEngine.previewRepair()', () => {
-        it('generates unified diff for components.json without modifying disk', async () => {
+        it('previews configuration patches from custom rules without modifying disk', async () => {
             const fs = new MemoryFileSystemAdapter();
-            await fs.ensureDir('/app');
-            await fs.writeJson('/app/components.json', {
+            const original = {
+                $schema: SCHEMA_URL,
+                $version: CURRENT_CONFIG_VERSION,
                 style: 'brutalism',
-                tailwind: { config: 'tailwind.config.js', css: '@/styles.css' },
+                tailwind: { config: '', css: 'src/styles.css' },
                 aliases: { components: '@/components', utils: '@/lib/utils', composables: '@/composables' },
+                extension: { enabled: true },
+            };
+            const configPath = '/app/components.json';
+            await fs.writeJson(configPath, original);
+            const ruleId = 'config.project-alias';
+            const fixId = 'set-project-alias';
+            const utils = '@/project/utils';
+            const engine = new DiagnosticEngine([{
+                id: ruleId,
+                name: 'Project utility alias',
+                category: 'config',
+                requiresConfig: true,
+                async check() {
+                    return createDummyCheck({ ruleId, status: 'warn', fixId });
+                },
+                async planFix() {
+                    return {
+                        status: 'planned',
+                        plan: {
+                            fixId,
+                            ruleId,
+                            description: 'Set the project utility alias',
+                            actions: [{ type: 'patch-config', patch: { aliases: { utils } } }],
+                        },
+                    };
+                },
+            }]);
+            const preview = await engine.previewRepair({ cwd: '/app', fs });
+            expect(preview.plans).toHaveLength(1);
+            expect(preview.configChanges).toEqual({
+                before: original,
+                after: { ...original, aliases: { ...original.aliases, utils } },
             });
-
-            const preview = await previewRepair({
-                cwd: '/app',
-                fs,
-                categories: ['config'],
-            });
-
-            expect(preview.plans.length).toBeGreaterThanOrEqual(2);
-            expect(preview.fileDiffs).toHaveLength(1);
-            expect(preview.fileDiffs[0].filePath).toBe('components.json');
-            expect(preview.fileDiffs[0].unifiedDiff).toContain('"$schema"');
-            expect(preview.fileDiffs[0].unifiedDiff).toContain('"$version"');
-
-            // 验证磁盘上的 components.json 没有任何修改
-            const diskConfig = await fs.readJson<BrutalistConfig>('/app/components.json');
-            expect(diskConfig.$schema).toBeUndefined();
-            expect(diskConfig.$version).toBeUndefined();
+            expect(preview.fileDiffs[0]).toMatchObject({ filePath: 'components.json', unifiedDiff: expect.stringContaining(utils) });
+            expect(await fs.readJson(configPath)).toEqual(original);
         });
 
         it('generates unified diff for code files during repair preview', async () => {
@@ -754,6 +701,8 @@ describe('Declarative Diagnostic Repair Plans & Unified Diff Preview', () => {
                                         $schema: SCHEMA_URL,
                                         $version: CURRENT_CONFIG_VERSION,
                                         style: 'brutalism',
+                                        tailwind: { config: '', css: 'src/styles.css' },
+                                        aliases: { components: '@/components', utils: '@/lib/utils', composables: '@/composables' },
                                     },
                                 },
                             ],

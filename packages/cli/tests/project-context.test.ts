@@ -200,6 +200,19 @@ describe('ProjectContext', () => {
             .toContain("from '@/shared/types/tree'");
     });
 
+    it('validates programmatic configuration when loading and rebinding a project', async () => {
+        const configured = { ...sampleConfig, sharedBase: '@/foundation' };
+        const invalid = JSON.parse(JSON.stringify({ ...configured, sharedBase: 5 })) as BrutalistConfig;
+        await expect(ProjectContext.load(projectCwd, { fs, configOverride: invalid })).rejects.toMatchObject({
+            code: 'CONFIG_INVALID',
+            message: expect.stringContaining('"sharedBase"'),
+        });
+
+        const context = await ProjectContext.load(projectCwd, { fs, configOverride: configured });
+        expect(() => context.bindConfig(invalid)).toThrow('"sharedBase"');
+        expect(context.toRelativePosixPath(await context.resolveUtilsFilePath())).toBe('src/foundation/utils.ts');
+    });
+
     it('projects registry files and imports under a custom tsconfig alias', async () => {
         await fs.writeJson(path.join(projectCwd, 'tsconfig.json'), {
             compilerOptions: { paths: { '#/*': ['./src/*'] } },

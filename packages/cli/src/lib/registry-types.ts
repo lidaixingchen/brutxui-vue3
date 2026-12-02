@@ -30,7 +30,7 @@ export interface RegistryClientOptions {
 export interface ResolvedComponentPlan {
     readonly items: readonly RegistryItem[];
     readonly hitSources: ReadonlyMap<string, string>;
-    readonly itemSnapshots?: ReadonlyMap<string, RegistryItemSnapshot>;
+    readonly itemSnapshots: ReadonlyMap<string, RegistryItemSnapshot>;
     readonly npmDependencies: readonly string[];
     readonly npmDevDependencies: readonly string[];
     readonly registryDependencies: readonly string[];

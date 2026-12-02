@@ -179,6 +179,7 @@ describe('RegistryClient dependency graph resolution', (): void => {
 
     it.each([
         { roots: ['button@1.2.0', 'alert'], dependency: 'button' },
+        { roots: ['button@1.2.0', 'alert'], dependency: 'button@latest' },
         { roots: ['alert', 'button@1.2.0'], dependency: 'button' },
         { roots: ['button', 'alert'], dependency: 'button@1.2.0' },
         { roots: ['alert', 'button'], dependency: 'button@1.2.0' },
@@ -213,11 +214,11 @@ describe('RegistryClient dependency graph resolution', (): void => {
         expect(result.items).toEqual([icon, pinnedButton, bridge, alert]);
         expect(result.registryDependencies).toEqual(['bridge', dependency, 'pinned-icon']);
         expect(result.npmDependencies).toEqual(['pinned-package']);
-        if (dependency === 'button') {
+        if (dependency === 'button' || dependency === 'button@latest') {
             expect(requestedItems.filter(url => url.endsWith('/button.json'))).toEqual([`${pinnedSource}/button.json`]);
         }
         expect(result.hitSources.get('button')).toBe(pinnedSource);
-        expect(result.itemSnapshots?.get('button')).toEqual({
+        expect(result.itemSnapshots.get('button')).toEqual({
             item: pinnedButton,
             source: pinnedSource,
             baseSource,
@@ -234,6 +235,105 @@ describe('RegistryClient dependency graph resolution', (): void => {
         await expect(client.resolve(['button@1.0.0', 'button@v2.0.0'])).rejects.toMatchObject({
             code: 'INVALID_REGISTRY',
             message: 'Component "button" was requested at conflicting versions v1.0.0 and v2.0.0.',
+        });
+    });
+
+    it.each([['button', 'card@v1.2.0'], ['card@v1.2.0', 'button']])(
+        'preserves the inherited fixed registry version for roots %s and %s',
+        async (first, second) => {
+            const source = 'https://example.test/private/releases/download/v1.2.0';
+            const button = createRegistryItem('button');
+            const card = createRegistryItem('card', ['button']);
+            const items = new Map([
+                [`${source}/button.json`, button],
+                [`${source}/card.json`, card],
+            ]);
+            const client = createClient(async url => {
+                const item = items.get(url);
+                return item ? createJsonResponse(item) : new Response(null, { status: HTTP_NOT_FOUND_STATUS });
+            }, [source]);
+            const result = await client.resolve([first, second]);
+
+            expect(result.items.map(item => item.name)).toEqual(['button', 'card']);
+            expect(result.itemSnapshots.get('button')).toEqual({ item: button, source, version: 'v1.2.0' });
+        },
+    );
+
+    it('requires a base registry for a dependency pinned to a different version than its parent', async () => {
+        const source = 'https://example.test/private/releases/download/v1.2.0';
+        const card = createRegistryItem('card', ['button@2.0.0']);
+        const client = createClient(async url => url === `${source}/card.json`
+            ? createJsonResponse(card) : new Response(null, { status: HTTP_NOT_FOUND_STATUS }), [source]);
+
+        await expect(client.resolve(['card'])).rejects.toMatchObject({
+            code: 'INVALID_REGISTRY',
+            message: `Component "button" uses registry source ${source} without a recorded base registry. Pass --registry <base-registry> to select a different version.`,
+        });
+    });
+
+    it('inherits the parent snapshot for @latest with a recorded registry base', async () => {
+        const baseSource = 'https://example.test/private/releases/latest/download';
+        const pinnedSource = 'https://example.test/private/releases/download/v1.2.0';
+        const card = createRegistryItem('card', ['button@latest']);
+        const button = createRegistryItem('button');
+        const items = new Map([
+            [`${pinnedSource}/card.json`, card],
+            [`${pinnedSource}/button.json`, button],
+        ]);
+        const client = createClient(async url => {
+            const item = items.get(url);
+            return item ? createJsonResponse(item) : new Response(null, { status: HTTP_NOT_FOUND_STATUS });
+        }, [baseSource]);
+
+        const result = await client.resolve(['card@1.2.0']);
+
+        expect(result.items).toEqual([button, card]);
+        expect(result.itemSnapshots.get('button')).toEqual({ item: button, source: pinnedSource, baseSource, version: '1.2.0' });
+    });
+
+    it.each([['card', 'button@2.0.0'], ['button@2.0.0', 'card']])(
+        'rejects an explicit root from another registry for %s and %s',
+        async (first, second) => {
+            const left = 'https://example.test/left/releases/latest/download';
+            const leftPinned = 'https://example.test/left/releases/download/v2.0.0';
+            const right = 'https://example.test/right/releases/latest/download';
+            const rightPinned = 'https://example.test/right/releases/download/v2.0.0';
+            const items = new Map([
+                [`${left}/card.json`, createRegistryItem('card', ['bridge'])],
+                [`${left}/bridge.json`, createRegistryItem('bridge', ['button'])],
+                [`${left}/button.json`, createRegistryItem('button')],
+                [`${rightPinned}/button.json`, createRegistryItem('button')],
+            ]);
+            const requestedUrls: string[] = [];
+            const client = createClient(async url => {
+                requestedUrls.push(url);
+                const item = items.get(url);
+                return item ? createJsonResponse(item) : new Response(null, { status: HTTP_NOT_FOUND_STATUS });
+            }, [left, right]);
+
+            await expect(client.resolve([first, second])).rejects.toMatchObject({
+                code: 'INVALID_REGISTRY',
+                message: `Component "button" was resolved from conflicting registries ${left} and ${rightPinned}.`,
+            });
+            expect(requestedUrls).toContain(`${leftPinned}/button.json`);
+            expect(requestedUrls).toContain(`${rightPinned}/button.json`);
+        },
+    );
+
+    it('rejects the same explicit dependency version when it resolves from distinct registries', async () => {
+        const left = 'https://example.test/left/releases/download/v1.2.0';
+        const right = 'https://example.test/right/releases/download/v1.2.0';
+        const dependency = createRegistryItem('button');
+        const client = createClient(async url => [left, right].some(source => url === `${source}/button.json`)
+            ? createJsonResponse(dependency) : new Response(null, { status: HTTP_NOT_FOUND_STATUS }));
+        const rootSnapshots = new Map([
+            ['left', { item: createRegistryItem('left', ['button@1.2.0']), source: left }],
+            ['right', { item: createRegistryItem('right', ['button@v1.2.0']), source: right }],
+        ]);
+
+        await expect(client.resolve(['left', 'right'], { rootSnapshots })).rejects.toMatchObject({
+            code: 'INVALID_REGISTRY',
+            message: `Component "button" was resolved from conflicting registries ${left} and ${right}.`,
         });
     });
 

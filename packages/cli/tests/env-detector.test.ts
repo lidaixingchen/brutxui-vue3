@@ -64,11 +64,17 @@ describe('env-detector', () => {
             expect(pm).toBe('pnpm');
         });
 
-        it.each(['bun.lock', 'bun.lockb'])('detects bun when %s is present', async lockfile => {
+        it('detects bun when bun.lock is present', async () => {
             await fs.ensureDir(cwd);
-            await fs.writeFile(`${cwd}/${lockfile}`, '');
+            await fs.writeFile(`${cwd}/bun.lock`, '');
             const pm = await detectPackageManager(cwd, fs);
             expect(pm).toBe('bun');
+        });
+
+        it('falls back when the only lockfile is the retired Bun binary lockfile', async () => {
+            await fs.ensureDir(cwd);
+            await fs.writeFile(`${cwd}/bun.lockb`, '');
+            expect(await detectPackageManager(cwd, fs)).toBe('npm');
         });
 
         it.each(['pnpm', 'yarn', 'npm', 'bun'])('uses a declared %s before a lockfile in the same directory', async manager => {

@@ -383,7 +383,7 @@ describe('diff command', () => {
         it.each([
             {
                 title: 'npm declaration change with identical files',
-                installed: { dependencies: ['vue@^3.4'] },
+                installed: { dependencies: ['vue@^3.4'], registryDependencies: [] },
                 upstream: { dependencies: ['vue@^3.5'], registryDependencies: [] },
                 local: 'upstream content',
                 status: 'modified',
@@ -412,7 +412,7 @@ describe('diff command', () => {
                 text: 'UP-TO-DATE (1)',
             },
             {
-                title: 'legacy installation without a manifest',
+                title: 'unregistered local component',
                 installed: undefined,
                 upstream: { dependencies: ['vue'], registryDependencies: ['primitive'] },
                 local: 'upstream content',
@@ -436,6 +436,10 @@ describe('diff command', () => {
                             integrity,
                             installedAt: '2026-07-07T00:00:00.000Z',
                             files: ['src/components/card/Card.vue'],
+                            registryDependencies: [],
+                            baselineProjections: {
+                                'src/components/card/Card.vue': { registryPath: 'components/ui/card/Card.vue' },
+                            },
                             ...installed,
                         },
                     },
@@ -502,7 +506,7 @@ describe('diff command', () => {
 
         it('should compare manifest integrity with latest registry integrity', async () => {
             mockedReadConfigOptional.mockResolvedValue(createConfig());
-            await writeLocalFile(tmpDir, 'button', 'Button.vue', '<template>button</template>');
+            await writeLocalFile(tmpDir, 'ui/button', 'Button.vue', '<template>button</template>');
             const manifestPath = path.join(tmpDir, '.brutx', 'manifest.json');
             await fs.ensureDir(path.dirname(manifestPath));
             await fs.writeJson(manifestPath, {
@@ -513,7 +517,7 @@ describe('diff command', () => {
                         registrySource: 'https://example.test/registry',
                         integrity: 'sha256-installed',
                         installedAt: '2026-07-07T00:00:00.000Z',
-                        files: ['src/components/button/Button.vue'],
+                        files: ['src/components/ui/button/Button.vue'],
                         dependencies: [],
                         registryDependencies: [],
                     },

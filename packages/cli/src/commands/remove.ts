@@ -56,6 +56,10 @@ async function removeInner(components: string[], options: RemoveOptions, cwd: st
         logger.warn(`Component(s) not installed: ${removal.notFound.join(', ')}`);
     }
 
+    if (removal.unmanaged.length > 0) {
+        logger.warn(`No installation records for: ${removal.unmanaged.join(', ')}. Files were kept. Review them with \`brutx-vue info <component>\` before removing them manually.`);
+    }
+
     if (removal.toRemove.length === 0) {
         logger.info('No components to remove.');
         return;

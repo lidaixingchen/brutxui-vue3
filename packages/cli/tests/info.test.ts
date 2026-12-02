@@ -1,3 +1,4 @@
+import { CURRENT_CONFIG_VERSION } from '../src/lib/constants.js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import fs from 'fs-extra';
 import os from 'os';
@@ -26,6 +27,7 @@ function stubRegistryItem(item: RegistryItem, source = DEFAULT_REGISTRY_URL) {
 
 const defaultConfig: BrutalistConfig = {
     $schema: 'https://example.com/schema.json',
+    $version: CURRENT_CONFIG_VERSION,
     style: 'brutalism',
     tailwind: { config: 'tailwind.config.js', css: 'src/index.css' },
     aliases: {
@@ -96,7 +98,7 @@ describe('info command', () => {
     });
 
     describe('installed component with registry', () => {
-        it.each([false, true])('prefers files from the historical component directory (ui has files: %s)', async (uiHasFiles) => {
+        it.each([false, true])('discovers a direct component without a manifest (ui has files: %s)', async (uiHasFiles) => {
             tmpDir = await createTempDir();
             mockedReadConfigOptional.mockResolvedValue(defaultConfig);
             const legacyDir = path.join(tmpDir, 'src', 'components', 'card');
@@ -109,6 +111,35 @@ describe('info command', () => {
             const result = await runInfoJson('card', { cwd: tmpDir });
 
             expect(result).toMatchObject({ status: 'installed', localFiles: ['Card.vue'] });
+        });
+
+        it.each(['', 'ui/'])('reports only owned files for a registered %s component', async (layout) => {
+            tmpDir = await createTempDir();
+            const name = 'button';
+            const registrySource = 'https://example.test/installed';
+            const componentPath = `src/components/${layout}${name}`;
+            const file = `${componentPath}/Button.vue`;
+            await fs.outputFile(path.join(tmpDir, file), '<template>button</template>');
+            await fs.outputFile(path.join(tmpDir, componentPath, 'Local.vue'), '<template>local</template>');
+            await fs.outputFile(path.join(tmpDir, 'src/components/card/Card.vue'), '<template>card</template>');
+            await fs.outputJson(path.join(tmpDir, '.brutx', 'manifest.json'), {
+                version: 1,
+                components: {
+                    [name]: {
+                        name, registrySource, integrity: 'sha256-installed', installedAt: '2026-07-07T00:00:00.000Z',
+                        files: [file], dependencies: [], registryDependencies: [],
+                    },
+                },
+            });
+            mockedReadConfigOptional.mockResolvedValue(defaultConfig);
+            stubRegistryItem({ name, type: 'registry:ui', files: [] }, registrySource);
+            expect(await runInfoJson(name, { cwd: tmpDir })).toMatchObject({
+                status: 'installed', localFiles: ['Button.vue'],
+            });
+            stubRegistryItem({ name: 'card', type: 'registry:ui', files: [] }, registrySource);
+            expect(await runInfoJson('card', { cwd: tmpDir })).toMatchObject({
+                status: 'installed', localFiles: ['Card.vue'],
+            });
         });
 
         it.each(['directory', 'symlink to directory', 'symlink to file'])(

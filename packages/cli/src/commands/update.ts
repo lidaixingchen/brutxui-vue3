@@ -13,10 +13,9 @@ import {
     ComponentMutationEngine,
 } from '../lib/index.js';
 import { getInstalledComponents } from '../lib/services/diff-service.js';
-import { collectRegistryComponentRequests, isRegistryVersionAlias, parseComponentSpecifier } from '../lib/registry-client.js';
+import { collectRegistryComponentRequests, getInstalledRegistryRequest, isRegistryVersionAlias, parseComponentSpecifier } from '../lib/registry-client.js';
 import { withRegistryOperationCache } from '../lib/storage/cache-storage.js';
-import { getUpdateRegistrySource, resolveRegistrySources } from '../lib/registry-source.js';
-import { MergeExecutor } from '../lib/merge/merge-executor.js';
+import { resolveRegistrySources } from '../lib/registry-source.js';
 
 function reportConflicts(conflicts: ReadonlyArray<{ component: string; conflictFiles: string[] }>, ci?: boolean): void {
     if (conflicts.length === 0) return;
@@ -95,17 +94,16 @@ async function updateInner(components: string[], options: UpdateOptions, cwd: st
     const acrossVersions = options.acrossVersions === true;
     const versionPinnedNames: string[] = [];
     if (!acrossVersions && manifest) {
-        const mergeExecutor = new MergeExecutor({ fs: context.fs });
         for (const { name, version } of requests.values()) {
             const entry = manifest.components[name];
             if (!entry?.version || entry.version === 'latest') continue;
 
             const sameSelection = version === undefined || version === entry.version
                 || isRegistryVersionAlias(
-                    version, entry.version, registryOverride ?? entry.registryBaseSource ?? entry.registrySource, entry.registrySource,
+                    version, entry.version, registryOverride ?? entry.registryBaseSource, entry.registrySource,
                 );
             const retryingPartialSelection = sameSelection && (entry.pendingFiles?.length || entry.pendingNpmDependencies?.length
-                || await mergeExecutor.hasLegacyConflicts(context, entry));
+                || Object.keys(entry.mergeConflicts ?? {}).length);
             if (!retryingPartialSelection) {
                 versionPinnedNames.push(name);
             }
@@ -132,10 +130,10 @@ async function updateInner(components: string[], options: UpdateOptions, cwd: st
 
     const registrySnapshots = new Map<string, RegistryItemSnapshot>();
     const settled = await Promise.allSettled(
-        updatableComponents.map(({ name, version, specifier }) => context.registry.fetchItemWithMeta(specifier, {
-            sourceOverride: getUpdateRegistrySource(manifest?.components[name], registryOverride, acrossVersions || version !== undefined),
-            useCache,
-        })),
+        updatableComponents.map(async ({ name, specifier }) => {
+            const request = getInstalledRegistryRequest(specifier, manifest?.components[name], registryOverride, acrossVersions);
+            return context.registry.fetchItemWithMeta(request.specifier, { sourceOverride: request.sourceOverride, useCache });
+        }),
     );
     const checkFailures: Array<{ name: string; message: string }> = [];
     for (const [index, result] of settled.entries()) {
@@ -196,6 +194,9 @@ async function updateInner(components: string[], options: UpdateOptions, cwd: st
         const preview = await engine.execute(plan, { dryRun: true });
         const names = [...preview.succeeded, ...(preview.partial ?? []).map(item => item.component)];
         logger.info(`[Dry Run] Would update ${names.length} component(s): ${names.join(', ')}`);
+        for (const { component, pendingFiles } of preview.partial ?? []) {
+            logger.warn(`[Dry Run] Would partially update ${component}. Pending files: ${pendingFiles.join(', ')}.`);
+        }
         if (preview.dependencies.packages.length > 0) {
             logger.info(`[Dry Run] Would install npm dependencies: ${preview.dependencies.packages.join(', ')}`);
             for (const command of preview.dependencies.plannedCommands ?? []) logger.info(`  ${command}`);

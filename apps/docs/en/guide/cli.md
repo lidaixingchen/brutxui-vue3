@@ -103,7 +103,7 @@ Preview the initialization plan with the global flag or `BRUTX_DRY_RUN=1`. The p
 brutx-vue --dry-run init --yes --vscode
 ```
 
-When initializing a workspace subpackage, the shared dependencies go to the workspace root and the component dependencies go to the subpackage. If dependency installation fails, `init` exits with an error. Re-run the same command to finish the outstanding steps and keep your configuration, aliases, and existing styles. Use `--force` to reconfigure an existing project and refresh the managed design tokens and requested snippets.
+When initializing a workspace subpackage, the shared dependencies go to the workspace root and the component dependencies go to the subpackage. If dependency installation fails, `init` exits with an error. Re-run the same command to finish the outstanding steps and keep your configuration, aliases, and existing styles. Use `--force` to reconfigure an existing project and refresh the managed design tokens and requested snippets. Any existing configuration must pass validation. If `init` reports an invalid configuration, correct `components.json` manually before rerunning the command.
 
 ---
 
@@ -168,9 +168,9 @@ Component files always go into the target package. npm dependencies default to t
 
 The manifest records the dependency destinations selected by explicit `add` commands for each component. When another calling package adds the same shared component with the `caller` policy, the CLI installs its dependencies for that caller and adds it to the existing destinations. Later, `update` from the target package installs new dependencies in all recorded destinations. Use `update --dry-run` to preview the installation commands. Older manifest entries without a recorded destination continue to use the target package for new dependencies.
 
-For pnpm projects, each preview or retry command identifies the workspace root and member directory and can be run on its own. If the member is also a workspace root, running `update` there reuses the outer workspace recorded at installation. Relative locations remain valid when the whole workspace moves. For older records containing only a member path and package name, the CLI records the root once it can identify a single matching workspace.
+For pnpm projects, each preview or retry command identifies the workspace root and member directory and can be run on its own. If the member is also a workspace root, running `update` there reuses the outer workspace recorded at installation. Relative locations remain valid when the whole workspace moves. Manifest entries with registered dependency targets (`npmDependencyTargets`) must also record the workspace root used for installation (`npmDependencyWorkspace`). When workspace dependency installation fails, the manifest also records the workspace root and target package identities it can establish.
 
-If a dependency installation fails, rerun the original `add` or run `update` from the target package to install the remaining dependencies. If a recorded workspace member is removed, moved, or renamed, the CLI reports the original location and keeps that installation pending. Restore the member at the recorded location, then rerun `update`.
+If a dependency installation fails, rerun the original `add` or run `update` from the target package to install the remaining dependencies. If a recorded workspace member is removed, moved, or renamed, the CLI reports the original location and keeps that installation pending. Restore the member at the recorded location, then rerun `update`. If a pending entry contains only workspace member paths, explicitly select the original workspace and target package to register them before retrying.
 
 #### Version Pinning with `@version` Syntax
 
@@ -180,10 +180,11 @@ With a custom GitHub Raw registry configured, the following command installs fro
 npx brutx-vue@latest add button@1.2.0
 ```
 
-- **Custom Registries**: `@version` works with GitHub raw URL registries (e.g., `https://raw.githubusercontent.com/{owner}/{repo}/{ref}/...`). The CLI dynamically replaces `{ref}` with the requested version.
+- **Custom Registries**. Include the artifact directory in the GitHub Raw base URL, such as `https://raw.githubusercontent.com/{owner}/{repo}/main/registry`. For `button@1.2.0`, the CLI reads `registry/button.json` from the `v1.2.0` tag.
 - **Default Source Behavior**: The official default source uses GitHub Release assets, which always fetch the latest stable release.
+- When the registry URL already points to a release tag, such as a URL ending in `/releases/download/v1.2.0`, `add button` records that tag. To follow the latest version, pass the base URL with `--registry` when running `update button --across-versions`.
 - **Version Mismatch Warning**: If an already-installed component's version differs from the requested version, the CLI emits a non-blocking warning.
-- **Completing a Pinned Installation**: If the pinned component is partially installed, `update button` resumes the merge at the pinned version. Pass `--across-versions` to update it to a different version.
+- **Completing a Pinned Installation**: If the pinned component is partially installed, `update button` resumes the merge at the pinned version. Pass `--across-versions` to update it to a different version. For a component pinned to a custom HTTP(S) registry without a recorded base URL (`registryBaseSource`), also pass the base URL with `--registry <url>`.
 
 ---
 
@@ -308,9 +309,9 @@ npx brutx-vue@latest update --dry-run
 
 #### Conflict Strategy Options
 
-By default, `update` writes conflict markers when local edits overlap upstream changes. If you deleted a file that upstream changed, it stays absent. The CLI records unresolved paths and continues applying changes to other files. It reports unresolved paths again on subsequent runs, including when a newer upstream version is available. Use `--dry-run` to preview the results. With `--ci`, both preview and execution exit with code 1 while conflicts remain.
+By default, `update` writes conflict markers when local edits overlap upstream changes. A tracked file deleted locally stays absent. If upstream changed the file or its baseline is unavailable, the CLI reports an unresolved conflict. Files awaiting a merge retain their individual baselines and sources. The CLI records unresolved paths and continues applying changes to other files. It reports unresolved paths again on subsequent runs, including when a newer upstream version is available. Use `--dry-run` to preview the results. With `--ci`, both preview and execution exit with code 1 while conflicts remain.
 
-After resolving the markers or restoring a missing file manually, run `update` again to record the resolution and merge any subsequent upstream changes. You can also rerun with `--ours` to keep the local side of the conflict or preserve a deletion, or `--theirs` to accept the upstream side or restore the file. Both strategies preserve edits that can be merged independently. Resolve existing markers manually if the merge baseline for a legacy installation cannot be recovered.
+After resolving the markers or restoring a missing file manually, run `update` again to record the resolution and merge any subsequent upstream changes. You can also rerun with `--ours` to keep the local side of a conflict or preserve a deletion, or `--theirs` to accept the upstream side or restore a file in conflict. Both strategies preserve edits that can be merged independently. Resolve existing markers manually if the upstream content corresponding to those markers is unavailable.
 
 | Flag | Description | Default |
 | :--- | :--- | :--- |
@@ -338,7 +339,7 @@ Remove selected components and check for shared files that can be cleaned up.
 npx brutx-vue@latest remove <components...>
 ```
 
-When an installation manifest exists, `remove` acts on registered components and files and preserves project-owned files and other components' pending merge paths. When removing the last registered owner of a shared file, the CLI checks project imports before offering to clean it up. Legacy projects without an installation manifest use component directory scanning and shared-helper discovery.
+`remove` uses ownership in the installation manifest. It preserves project-owned and unregistered files, along with other components' pending merge paths. When removing the last registered owner of a shared file, the CLI checks project imports before offering to clean it up. Use `list`, `info`, or `diff` to inspect manually installed components. The project manages those files itself.
 
 #### Options
 
@@ -363,7 +364,7 @@ npx brutx-vue@latest doctor [options]
 
 #### Diagnostic Categories
 - **env**: Runtime environment and package manager detection
-- **config**: `components.json` schema, version, and alias validity
+- **config**: checks that `components.json` exists and meets the v1 configuration format
 - **tailwind**: Tailwind CSS version and `--brutal-*` token injection status
 - **structure**: Component directory layout and `cn()` utility integrity
 - **integrity**: Component content hashes, file integrity, and audit log health
@@ -398,9 +399,6 @@ Pass these IDs to `--fix-only <fixId>`:
 
 | Fix ID | Scenario | Self-Healing Action |
 | :--- | :--- | :--- |
-| `add-schema` | Missing `$schema` in `components.json` | Writes official Schema validation URL |
-| `add-config-version` | Missing or outdated `$version` in configuration | Updates to current configuration version |
-| `set-style` | Missing `style` field | Sets style to `brutalism` |
 | `inject-css-tokens` | BrutxUI design tokens are missing or the separate token file is outside the global CSS import graph | Injects tokens according to `tailwind.tokensFile` and updates the global CSS entry |
 | `create-components-dir` | Components directory does not exist | Creates components target directory |
 | `create-utils-file` | `src/lib/utils.ts` missing | Generates utility file with `cn()` |
@@ -412,11 +410,11 @@ Pass these IDs to `--fix-only <fixId>`:
 
 Run `brutx-vue doctor --rule integrity.manifest-files --fix` to restore missing files. Preview repairs to existing files with `brutx-vue doctor --rule integrity.hash-drift --fix --dry-run` and remove `--dry-run` to apply them.
 
-The CLI restores each file to its original installed path with the contents last accepted at installation or update. This includes local customizations accepted by an update and the original imports and asset paths. The install record reuses the local merge baseline when the contents are identical. If an older manifest cannot establish the installed contents, the diagnostic lists the paths that require manual recovery. Rerun the command after a partial repair to handle the remaining files.
+The CLI uses each file’s recorded content source (`installedFiles`) to restore its original path, imports, asset paths, and any local edits accepted at update time. It uses the merge baseline when the installed contents match it and a separate snapshot when they differ. When a file has no content record or its contents are unavailable, the diagnostic lists the paths for manual recovery. Rerun the command after a partial repair to handle the remaining files.
 
 #### Dry-Run Repair Plan Preview (`--fix --dry-run`)
 
-A dry run previews the affected files and their unified diffs while preserving the files on disk. Repairs for `$schema`, `$version`, and `style` use the `components.json` on disk and are combined into a single patch.
+A dry run previews the affected files and their unified diffs while preserving the files on disk. `doctor` reports configuration errors so you can correct the file manually.
 
 ```bash
 npx brutx-vue@latest doctor --fix --dry-run
@@ -476,7 +474,7 @@ npx brutx-vue@latest registry remove https://mirror.example.com/registry
 
 ## Configuration File: `components.json`
 
-Running `init` generates `components.json` in your project root:
+Running `init` generates `components.json` in your project root. When writing it by hand, set `$schema`, `$version`, `style`, `tailwind.config`, `tailwind.css`, `aliases.components`, `aliases.utils`, and `aliases.composables`. Use your project’s actual CSS path and aliases when adapting this example.
 
 ```json
 {
@@ -507,7 +505,7 @@ Running `init` generates `components.json` in your project root:
   "requireSignature": false,
   "rules": {
     "tailwind.tokens": "error",
-    "integrity.drift": "warn"
+    "integrity.hash-drift": "warn"
   },
   "plugins": []
 }
@@ -518,7 +516,7 @@ Running `init` generates `components.json` in your project root:
 | Field | Type | Description |
 | :--- | :--- | :--- |
 | `$schema` | `string` | JSON Schema URL for IDE validation and autocompletion |
-| `$version` | `number` | Configuration version number (migrated automatically by CLI) |
+| `$version` | `number` | Must be the number `1` |
 | `style` | `string` | Theme style, currently locked to `brutalism` |
 | `tailwind.config` | `string` | Tailwind configuration file path (empty string for Tailwind v4) |
 | `tailwind.css` | `string` | Global CSS entry file path |

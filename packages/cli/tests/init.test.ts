@@ -4,7 +4,7 @@ import os from 'os';
 import path from 'path';
 import type { CliError } from '../src/lib/error.js';
 import type { BrutalistConfig } from '../src/lib/types.js';
-import { SHARED_DEPENDENCIES, COMPONENT_DEPENDENCIES, BRUTX_CSS_START_MARKER, BRUTX_CSS_END_MARKER } from '../src/lib/constants.js';
+import { CURRENT_CONFIG_VERSION, SCHEMA_URL, SHARED_DEPENDENCIES, COMPONENT_DEPENDENCIES, BRUTX_CSS_START_MARKER, BRUTX_CSS_END_MARKER } from '../src/lib/constants.js';
 import { installPackages } from '../src/lib/package-manager.js';
 import { resetGlobalDryRun, setGlobalDryRun } from '../src/lib/global-dry-run.js';
 import { logger } from '../src/lib/logger.js';
@@ -86,6 +86,9 @@ describe('init', { timeout: 25000 }, () => {
             'package.json': { dependencies: { nuxt: '^4.0.0', vue: '^3.5.0' } },
             'nuxt.config.ts': nuxtConfig,
             'components.json': {
+                $schema: SCHEMA_URL,
+                $version: CURRENT_CONFIG_VERSION,
+                style: 'brutalism',
                 tailwind: { config: '', css: '~/assets/css/main.css' },
                 aliases: { components: '@/components', utils: '@/lib/utils', composables: '@/composables' },
             },
@@ -548,17 +551,15 @@ describe('init', { timeout: 25000 }, () => {
         }
     });
 
-    it('should reject invalid existing components.json with CONFIG_INVALID error before writing', async () => {
-        const cwd = await setupProject({
-            'components.json': '{ invalid json }',
-            'src/index.css': '@import "tailwindcss";\n',
-        });
+    it.each(['{ invalid json }', '{ "$version": 0, "extension": true }'])('rejects invalid existing components.json before writing', async original => {
+        const cwd = await setupProject({ 'components.json': original });
 
         try {
             const { init } = await import('../src/commands/init.js');
             await expect(init({ cwd, force: true, silent: true })).rejects.toMatchObject({
                 code: 'CONFIG_INVALID',
             } satisfies Partial<CliError>);
+            expect(await fs.readFile(path.join(cwd, 'components.json'), 'utf8')).toBe(original);
         } finally {
             await fs.remove(cwd);
         }

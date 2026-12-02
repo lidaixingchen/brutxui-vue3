@@ -4,6 +4,7 @@ import * as api from '../src/api.js';
 describe('programmatic API entry point', () => {
     const expectedFunctions = [
         'ComponentMutationEngine',
+        'ProjectContext',
         'ensureUtilsFile',
         'resolveComponents',
         'writeComponentFiles',

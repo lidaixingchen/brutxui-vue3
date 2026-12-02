@@ -3,17 +3,20 @@ import fs from 'fs-extra';
 import os from 'os';
 import path from 'path';
 import { computeRegistryIntegrity } from 'brutx-shared-vue';
+import { CURRENT_CONFIG_VERSION, SCHEMA_URL } from '../src/lib/constants.js';
 import type { BrutalistConfig, RegistryItem } from '../src/lib/types.js';
 import { RegistryClient } from '../src/lib/registry-client.js';
 import { FileTransaction } from '../src/lib/file-transaction.js';
-import { ProjectContext } from '../src/lib/project-context.js';
+import { ProjectContext, writeComponentFiles } from '../src/api.js';
+import { getBaselineRelativePath, readManifest, updateInstalledComponents } from '../src/lib/manifest.js';
 import {
     ensureUtilsFile,
     resolveComponents,
-    writeComponentFiles,
 } from '../src/lib/services/add-service.js';
 
 const config: BrutalistConfig = {
+    $schema: SCHEMA_URL,
+    $version: CURRENT_CONFIG_VERSION,
     style: 'brutalism',
     tailwind: {
         config: '',
@@ -62,9 +65,11 @@ async function createTmpProject(): Promise<string> {
 
 describe('add service', () => {
     let tmpDir: string;
+    let context: ProjectContext;
 
     beforeEach(async () => {
         tmpDir = await createTmpProject();
+        context = await ProjectContext.loadUninitialized(tmpDir, { configOverride: config });
     });
 
     afterEach(async () => {
@@ -137,7 +142,7 @@ describe('add service', () => {
     it('writes component files and rewrites internal aliases', async () => {
         const onProgress = vi.fn();
 
-        const result = await writeComponentFiles([badgeItem], config, tmpDir, {
+        const result = await writeComponentFiles(context, [badgeItem], {
             callbacks: { onProgress },
         });
 
@@ -155,7 +160,7 @@ describe('add service', () => {
         await fs.writeFile(targetPath, 'existing', 'utf-8');
         const onSkipFile = vi.fn();
 
-        const result = await writeComponentFiles([badgeItem], config, tmpDir, {
+        const result = await writeComponentFiles(context, [badgeItem], {
             callbacks: { onSkipFile },
         });
 
@@ -168,7 +173,7 @@ describe('add service', () => {
     it('reports dry-run writes without touching the filesystem', async () => {
         const onDryRunFile = vi.fn();
 
-        const result = await writeComponentFiles([badgeItem], config, tmpDir, {
+        const result = await writeComponentFiles(context, [badgeItem], {
             dryRun: true,
             callbacks: { onDryRunFile },
         });
@@ -209,7 +214,7 @@ describe('add service', () => {
             return originalWriteFile(file, content);
         });
 
-        await expect(writeComponentFiles([itemWithFailingHelper], config, tmpDir, { overwrite: true, transaction: tx }))
+        await expect(writeComponentFiles(context, [itemWithFailingHelper], { overwrite: true, transaction: tx }))
             .rejects
             .toMatchObject({
                 message: 'simulated write failure',
@@ -223,7 +228,7 @@ describe('add service', () => {
     });
 
     it('manually rolls back newly written files via rollback() after success', async () => {
-        const result = await writeComponentFiles([badgeItem], config, tmpDir, {});
+        const result = await writeComponentFiles(context, [badgeItem]);
 
         const targetPath = path.join(tmpDir, 'src', 'widgets', 'ui', 'badge', 'Badge.vue');
         expect(await fs.pathExists(targetPath)).toBe(true);
@@ -240,7 +245,7 @@ describe('add service', () => {
         await fs.ensureDir(path.dirname(targetPath));
         await fs.writeFile(targetPath, 'original content', 'utf-8');
 
-        const result = await writeComponentFiles([badgeItem], config, tmpDir, { overwrite: true });
+        const result = await writeComponentFiles(context, [badgeItem], { overwrite: true });
         expect(await fs.readFile(targetPath, 'utf-8')).not.toBe('original content');
 
         const { rollbackFailures } = await result.rollback();
@@ -248,10 +253,112 @@ describe('add service', () => {
         expect(await fs.readFile(targetPath, 'utf-8')).toBe('original content');
 
         // 空快照（全 skip，未写任何文件）：rollback 为安全 no-op
-        const skipped = await writeComponentFiles([badgeItem], config, tmpDir, {});
+        const skipped = await writeComponentFiles(context, [badgeItem]);
         expect(skipped.added).toEqual([]);
         const noop = await skipped.rollback();
         expect(noop.rollbackFailures).toBe(0);
+    });
+
+    it('keeps conflict markers and their manifest records in the same write transaction', async () => {
+        const registryPath = badgeItem.files[0].path;
+        const filePath = await context.resolveTargetPath(registryPath);
+        const relativePath = context.toRelativePosixPath(filePath);
+        const baselinePath = getBaselineRelativePath(badgeItem.name, relativePath);
+        const example = [
+            '<!--',
+            '<<<<<<< LOCAL',
+            'Example local text',
+            '=======',
+            'Example upstream text',
+            '>>>>>>> REMOTE',
+            '-->',
+        ].join('\n');
+        const base = `<template><span>Base</span></template>\n\n${example}\n`;
+        const local = base.replace('Base', 'Local');
+        const upstream = base.replace('Base', 'Upstream');
+        const baseFiles = [{ ...badgeItem.files[0], content: base }];
+        const remoteFiles = [{ ...badgeItem.files[0], content: upstream }];
+        const remote = { ...badgeItem, files: remoteFiles, integrity: computeRegistryIntegrity(remoteFiles) };
+        const secondaryRegistryPath = 'components/ui/secondary-badge/Badge.vue';
+        const secondaryPath = await context.resolveTargetPath(secondaryRegistryPath);
+        const secondaryRelativePath = context.toRelativePosixPath(secondaryPath);
+        const secondary = { ...remote, name: 'secondary-badge', files: [{ ...remoteFiles[0], path: secondaryRegistryPath }] };
+        const secondaryBaselinePath = getBaselineRelativePath(secondary.name, secondaryRelativePath);
+        const entries = await Promise.all([
+            { item: remote, files: baseFiles, filePath, relativePath, baselinePath },
+            {
+                item: secondary,
+                files: [{ ...baseFiles[0], path: secondaryRegistryPath }],
+                filePath: secondaryPath,
+                relativePath: secondaryRelativePath,
+                baselinePath: secondaryBaselinePath,
+            },
+        ].map(async (entry) => {
+            await fs.outputFile(entry.filePath, local);
+            await fs.outputFile(path.join(tmpDir, entry.baselinePath), base);
+            return {
+                item: { ...entry.item, files: entry.files, integrity: computeRegistryIntegrity(entry.files) },
+                registrySource: 'official',
+                version: '0.11.4',
+                files: [entry.filePath],
+                baselines: { [entry.relativePath]: entry.baselinePath },
+            };
+        }));
+        await updateInstalledComponents(tmpDir, entries, {}, context.fs);
+        const manifestBefore = await readManifest(tmpDir, context.fs);
+        const tty = Object.getOwnPropertyDescriptor(process.stdout, 'isTTY');
+        Object.defineProperty(process.stdout, 'isTTY', { configurable: true, value: true });
+        vi.stubEnv('CI', 'false');
+        try {
+            const dryRun = await writeComponentFiles(context, [remote], { merge: true, dryRun: true });
+            expect(dryRun.filesWritten).toEqual([filePath]);
+            expect(await fs.readFile(filePath, 'utf8')).toBe(local);
+            expect(await readManifest(tmpDir, context.fs)).toEqual(manifestBefore);
+
+            await expect(writeComponentFiles(context, [remote, secondary], {
+                merge: true,
+                callbacks: { onProgress: ({ index }) => { if (index > 0) throw new Error('batch failed'); } },
+            })).rejects.toMatchObject({ message: 'batch failed', rollbackCount: 1, rollbackFailures: 0 });
+            expect(await fs.readFile(filePath, 'utf8')).toBe(local);
+            expect(await readManifest(tmpDir, context.fs)).toEqual(manifestBefore);
+
+            const result = await writeComponentFiles(context, [remote, secondary, remote], { merge: true });
+            const marked = await fs.readFile(filePath, 'utf8');
+            expect(result.filesWritten).toEqual([filePath, secondaryPath]);
+            expect(marked).toContain('<<<<<<< LOCAL');
+            expect(await fs.readFile(secondaryPath, 'utf8')).toBe(marked);
+            const manifestAfter = await readManifest(tmpDir, context.fs);
+            expect(manifestAfter?.components.badge.mergeConflicts?.[relativePath]).toEqual({ kind: 'markers', upstream });
+            expect(manifestAfter?.components[secondary.name].mergeConflicts?.[secondaryRelativePath]).toEqual({ kind: 'markers', upstream });
+            await result.transaction?.commit();
+
+            vi.stubEnv('CI', 'true');
+            await expect(writeComponentFiles(context, [remote], { merge: true }))
+                .rejects.toMatchObject({ code: 'MERGE_CONFLICT_CI_BLOCKED' });
+            expect(await fs.readFile(filePath, 'utf8')).toBe(marked);
+            expect((await readManifest(tmpDir, context.fs))?.components.badge.mergeConflicts?.[relativePath])
+                .toEqual({ kind: 'markers', upstream });
+
+            const incomplete = marked.replace('>>>>>>> REMOTE\n', '');
+            await fs.writeFile(filePath, incomplete);
+            await expect(writeComponentFiles(context, [remote], { merge: true }))
+                .rejects.toMatchObject({ code: 'MERGE_CONFLICT_CI_BLOCKED' });
+            expect(await fs.readFile(filePath, 'utf8')).toBe(incomplete);
+
+            const resolved = upstream.replace('Upstream', 'Resolved');
+            await fs.writeFile(filePath, resolved);
+            const retry = await writeComponentFiles(context, [remote], { merge: true });
+            await retry.transaction?.commit();
+            expect(await fs.readFile(filePath, 'utf8')).toBe(resolved);
+            const manifestAfterRetry = await readManifest(tmpDir, context.fs);
+            expect(manifestAfterRetry?.components.badge.mergeConflicts).toBeUndefined();
+            expect(manifestAfterRetry?.components[secondary.name].mergeConflicts?.[secondaryRelativePath])
+                .toEqual({ kind: 'markers', upstream });
+        } finally {
+            vi.unstubAllEnvs();
+            if (tty) Object.defineProperty(process.stdout, 'isTTY', tty);
+            else Reflect.deleteProperty(process.stdout, 'isTTY');
+        }
     });
 
     describe('sharedBase', () => {

@@ -66,7 +66,7 @@ BrutxUI 还提供了 `useTheme` 组合式函数，用于在运行时切换主题
 
 ```vue
 <script setup>
-import { useTheme } from 'brutx-ui-vue'
+import { useTheme } from 'brutx-ui-vue/useTheme'
 
 const { theme, colorMode, setTheme, toggleColorMode, initTheme } = useTheme()
 

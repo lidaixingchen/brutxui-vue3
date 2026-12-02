@@ -1,3 +1,4 @@
+import { CURRENT_CONFIG_VERSION } from '../src/lib/constants.js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import fs from 'fs-extra';
 import os from 'os';
@@ -20,6 +21,7 @@ function stubRegistryItem(item: RegistryItem): void {
 
 const defaultConfig: BrutalistConfig = {
     $schema: 'https://example.com/schema.json',
+    $version: CURRENT_CONFIG_VERSION,
     style: 'brutalism',
     tailwind: { config: 'tailwind.config.js', css: 'src/index.css' },
     aliases: {
@@ -209,6 +211,75 @@ describe('diff service', () => {
         expect(result.files).toEqual([
             { path: 'index.ts', status: 'added' },
             { path: oldPath, status: 'removed' },
+        ]);
+    });
+
+    it('compares a recorded projection after the configured aliases change', async () => {
+        const registryPath = 'components/ui/button/Button.vue';
+        const installedFile = 'src/old-kit/button/Button.vue';
+        const oldImport = '@/old-lib/utils';
+        const source = '<script setup>import { cn } from "@/lib/utils";</script>';
+        const installedPath = path.join(tmpDir, installedFile);
+        await fs.outputFile(installedPath, source.replace('@/lib/utils', oldImport));
+        await fs.outputFile(path.join(tmpDir, 'src/components/ui/button/Button.vue'), '<template>unmanaged</template>');
+        const item = makeRegistryItem('button', [{ path: registryPath, content: source, type: 'registry:ui' }]);
+        await updateInstalledComponents(tmpDir, [{
+            item, registrySource: 'https://registry.example.test', files: [installedPath],
+            baselineProjections: { [installedFile]: { registryPath, imports: { '@/lib/utils': oldImport } } },
+        }]);
+        stubRegistryItem(item);
+        const context = await ProjectContext.loadUninitialized(tmpDir, { configOverride: defaultConfig });
+
+        const result = await diffComponent(context, 'button');
+        expect(result.files).toEqual([{ path: registryPath, status: 'unchanged' }]);
+        await fs.remove(installedPath);
+        expect((await diffComponent(context, 'button')).files).toEqual([{ path: installedFile, status: 'added' }]);
+    });
+
+    it('projects new resource references from the installed file location', async () => {
+        const registryPath = 'components/ui/button/Button.vue';
+        const installedFile = 'src/some/deep/kit/ui/button/Button.vue';
+        const installedPath = path.join(tmpDir, installedFile);
+        const oldReference = '@/lib/original.svg';
+        const installedReference = './original.svg';
+        const source = `<template>
+    <img src="${oldReference}">
+</template>
+`;
+        await fs.outputFile(installedPath, source.replace(oldReference, installedReference));
+        const installed = makeRegistryItem('button', [{ path: registryPath, content: source, type: 'registry:ui' }]);
+        await updateInstalledComponents(tmpDir, [{
+            item: installed, registrySource: 'https://registry.example.test', files: [installedPath],
+            baselineProjections: { [installedFile]: { registryPath, imports: { [`template:${oldReference}`]: installedReference } } },
+        }]);
+        const upstream = source.replace('</template>', '    <img src="@/lib/probe.svg?raw#icon">\n</template>');
+        stubRegistryItem(makeRegistryItem('button', [{ path: registryPath, content: upstream, type: 'registry:ui' }]));
+        const context = await ProjectContext.loadUninitialized(tmpDir, { configOverride: defaultConfig });
+
+        const result = await diffComponent(context, 'button');
+        expect(result.files).toEqual([{
+            path: registryPath,
+            status: 'modified',
+            patch: expect.stringContaining('\n-    <img src="../../../../../lib/probe.svg?raw#icon">\n'),
+        }]);
+        expect(result.files[0].patch).toContain('\n     <img src="./original.svg">\n');
+    });
+
+    it('does not use a nearby file with the same basename in a recorded installation', async () => {
+        const content = '<template>button</template>';
+        const registryPath = 'components/ui/button/Button.vue';
+        const item = makeRegistryItem('button', [{ path: registryPath, content, type: 'registry:ui' }]);
+        const recordedFile = await writeComponentFile(tmpDir, 'button', 'Button.vue', content);
+        await updateInstalledComponents(tmpDir, [{
+            item, registrySource: 'https://registry.example.test', files: [recordedFile],
+        }]);
+        await fs.outputFile(path.join(tmpDir, 'src/components/ui/button/Button.vue'), content);
+        stubRegistryItem(item);
+        const context = await ProjectContext.loadUninitialized(tmpDir, { configOverride: defaultConfig });
+
+        expect((await diffComponent(context, 'button')).files).toEqual([
+            { path: 'src/components/ui/button/Button.vue', status: 'added' },
+            { path: 'src/components/button/Button.vue', status: 'removed' },
         ]);
     });
 

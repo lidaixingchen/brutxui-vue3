@@ -23,6 +23,7 @@ export interface RemovePreparation {
     installed: string[];
     toRemove: string[];
     notFound: string[];
+    unmanaged: string[];
     remaining: string[];
     dependents: Map<string, string[]>;
     dependencyCheckFailures: string[];
@@ -33,7 +34,7 @@ export interface RemovePreparation {
 interface RemoveConfirmation {
     readonly components: ReadonlyMap<string, {
         readonly identity: ReturnType<typeof getInstalledComponentIdentity>;
-        readonly directory: string;
+        readonly directory: string | undefined;
         readonly entries: ReadonlySet<string> | null;
     }>;
     readonly retainedPaths: ReadonlySet<string>;
@@ -60,32 +61,6 @@ export interface RemoveExecutionOptions {
 function isInsideDirectory(filePath: string, directoryPath: string): boolean {
     const relative = path.relative(directoryPath, filePath);
     return relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
-}
-
-/**
- * 剥离 alias 前缀（如 `@/composables/` 或 legacy 的 `composables/`），
- * 返回相对 alias 根目录的路径；相对导入或无法识别的 specifier（如 ~/...）返回 null，
- * 避免按文件名猜测解析到无关的同名文件。
- */
-function stripAliasPrefix(specifier: string, aliasDir: string): string | null {
-    const strip = (rel: string): string | null => {
-        const clean = getModuleSpecifierPath(rel);
-        // 规范化后判断：只拦截会解析到基础目录本身或目录之外的路径
-        // （''、'.'、'./' 会落到目录本身；'..' 前缀会逃逸出目录），
-        // 放行 path.join 会安全规范化的中间 . 段（如 @/hooks/foo/./bar）。
-        const normalized = path.posix.normalize(clean);
-        if (normalized === '' || normalized === '.' || normalized === '..' || normalized.startsWith('../')) return null;
-        return clean;
-    };
-    const prefix = `@/${aliasDir}/`;
-    if (specifier.startsWith(prefix)) {
-        return strip(specifier.slice(prefix.length));
-    }
-    const legacyPrefix = `${aliasDir}/`;
-    if (specifier.startsWith(legacyPrefix)) {
-        return strip(specifier.slice(legacyPrefix.length));
-    }
-    return null;
 }
 
 interface ImportGraph {
@@ -242,112 +217,6 @@ export async function findFilesReferencedByInstalledComponents(
     return referenced;
 }
 
-async function scanComponentImports(context: ProjectContext, names: ReadonlySet<string>): Promise<ImportGraph> {
-    const graph: ImportGraph = { byComponent: new Map(), byImporterFile: new Map() };
-    for (const name of names) {
-        const directory = await context.resolveComponentDir(name);
-        if (!await context.fs.pathExists(directory)) continue;
-        for (const file of await scanComponentFiles(directory, context.fs)) {
-            if (!COMPONENT_FILE_EXTENSIONS.some(ext => ext === path.extname(file))) continue;
-            const fullPath = path.join(directory, file);
-            const content = await context.fs.readFile(fullPath, 'utf-8');
-            indexImports(graph, name, fullPath, extractModuleSpecifiers(content, fullPath));
-        }
-    }
-    return graph;
-}
-
-async function resolveScriptFile(baseDir: string, fileName: string, fsAdapter: FileSystemAdapter): Promise<string | null> {
-    for (const ext of SCRIPT_EXTENSIONS) {
-        const candidate = path.join(baseDir, fileName + ext);
-        if (await fsAdapter.pathExists(candidate)) {
-            return candidate;
-        }
-    }
-    const noExtCandidate = path.join(baseDir, fileName);
-    if (await fsAdapter.pathExists(noExtCandidate)) {
-        return noExtCandidate;
-    }
-    return null;
-}
-
-async function findOrphanedFiles(
-    context: ProjectContext,
-    legacyComponents: ReadonlySet<string>,
-    importMap: Map<string, Set<string>>
-): Promise<string[]> {
-    const config = context.requireConfig();
-    const composablesPath = await context.resolveAliasPath(config.aliases.composables);
-    const utilsAlias = config.aliases.utils;
-    const utilsDir = path.dirname(utilsAlias);
-    const utilsPath = await context.resolveAliasPath(utilsDir);
-    const localesPath = path.join(path.dirname(composablesPath), 'locales');
-    const directivesPath = path.join(path.dirname(composablesPath), 'directives');
-
-    const sharedBasePath = config.sharedBase
-        ? await context.resolveAliasPath(config.sharedBase)
-        : null;
-    const sharedHooksPath = sharedBasePath ? path.join(sharedBasePath, 'hooks') : null;
-    const sharedLibPath = sharedBasePath ? path.join(sharedBasePath, 'lib') : null;
-
-    const orphaned: string[] = [];
-
-    const tryResolve = async (basePath: string | null, specifier: string, aliasDir: string): Promise<string | null> => {
-        if (!basePath || !await context.fs.pathExists(basePath)) return null;
-        const relativePath = stripAliasPrefix(specifier, aliasDir);
-        if (relativePath === null) return null;
-        return resolveScriptFile(basePath, relativePath, context.fs);
-    };
-
-    for (const [importPath, importers] of importMap) {
-        const wasOnlyUsedByRemoved = [...importers].every(c => legacyComponents.has(c));
-        if (!wasOnlyUsedByRemoved) continue;
-
-        if (importPath.startsWith('.')) continue;
-
-        const isComposable = importPath.includes('/composables/')
-            || (sharedHooksPath !== null && importPath.includes('/hooks/'));
-        const isLocale = importPath.includes('/locales/');
-        const isDirective = importPath.includes('/directives/');
-        const isUtils = importPath.includes('/lib/') && !importPath.endsWith('/utils');
-
-        if (!isComposable && !isLocale && !isDirective && !isUtils) continue;
-
-        let resolvedPath: string | null = null;
-
-        if (isComposable) {
-            if (sharedHooksPath && importPath.includes('/hooks/')) {
-                resolvedPath = await tryResolve(sharedHooksPath, importPath, 'hooks');
-            }
-            if (!resolvedPath) {
-                resolvedPath = await tryResolve(composablesPath, importPath, 'composables');
-            }
-        }
-
-        if (!resolvedPath && isLocale) {
-            resolvedPath = await tryResolve(localesPath, importPath, 'locales');
-        }
-
-        if (!resolvedPath && isDirective) {
-            resolvedPath = await tryResolve(directivesPath, importPath, 'directives');
-        }
-
-        if (!resolvedPath && isUtils) {
-            resolvedPath = await tryResolve(sharedLibPath, importPath, 'lib');
-            if (!resolvedPath) {
-                resolvedPath = await tryResolve(utilsPath, importPath, 'lib');
-            }
-        }
-
-        if (resolvedPath) {
-            if (!await context.isSafePath(resolvedPath)) continue;
-            orphaned.push(resolvedPath);
-        }
-    }
-
-    return [...new Set(orphaned)];
-}
-
 async function getDependents(
     context: ProjectContext,
     remaining: readonly string[],
@@ -421,21 +290,17 @@ export async function countComponentFiles(
     componentName: string,
     retainedPaths?: ReadonlySet<string>,
 ): Promise<number | null> {
-    const componentPath = await context.resolveComponentDir(componentName);
-
-    if (!await context.fs.pathExists(componentPath)) {
-        return null;
-    }
-
     const manifest = await readManifest(context.cwd, context.fs);
-    if (manifest && !Object.hasOwn(manifest.components, componentName)) return null;
+    if (!manifest || !Object.hasOwn(manifest.components, componentName)) return null;
+    const entry = manifest.components[componentName];
+    const componentPath = await resolveRecordedComponentDir(context, entry);
     const protectedPaths = retainedPaths ?? collectRemovalPaths(context, manifest, new Set([componentName])).retainedPaths;
-    return (await planComponentDirectoryRemoval(context, componentPath, protectedPaths, manifest?.components[componentName])).fileCount;
+    return (await planComponentDirectoryRemoval(context, componentPath, protectedPaths, entry)).fileCount;
 }
 
-async function getDirectoryEntries(directory: string, fs: FileSystemAdapter): Promise<Set<string>> {
+async function getDirectoryEntries(directory: string | undefined, fs: FileSystemAdapter): Promise<Set<string>> {
     const entries = new Set<string>();
-    if (!await fs.pathExists(directory)) return entries;
+    if (!directory || !(await fs.lstat(directory).catch(() => null))?.isDirectory()) return entries;
 
     async function collect(current: string): Promise<void> {
         entries.add(current);
@@ -482,15 +347,9 @@ async function findRemovalOrphanCandidates(
     ownedPaths: ReadonlySet<string>,
     retainedPaths: ReadonlySet<string>,
     removedPaths: readonly string[],
-    legacyNames: ReadonlySet<string>,
 ): Promise<string[]> {
-    const files = new Set(ownedPaths);
-    if (legacyNames.size > 0) {
-        const imports = await scanComponentImports(context, legacyNames);
-        for (const file of await findOrphanedFiles(context, legacyNames, imports.byComponent)) files.add(file);
-    }
     const candidates: string[] = [];
-    for (const file of files) {
+    for (const file of ownedPaths) {
         if (retainedPaths.has(file) || removedPaths.some(target => isInsideDirectory(file, target))) continue;
         if (await context.isSafePath(file) && (await context.fs.lstat(file).catch(() => null))?.isFile()) candidates.push(file);
     }
@@ -505,26 +364,27 @@ export async function prepareRemoveComponents(
 ): Promise<RemovePreparation> {
     manifest ??= await readManifest(context.cwd, context.fs);
     const installed = await context.getInstalledComponentNames();
-    const removable = manifest ? new Set(Object.keys(manifest.components)) : new Set(installed);
-    const toRemove = [...new Set(components.filter(name => removable.has(name)))];
-    const notFound = components.filter(name => !removable.has(name));
+    const registered = manifest?.components ?? {};
+    const toRemove = [...new Set(components.filter(name => Object.hasOwn(registered, name)))];
+    const discovered = new Set(installed);
+    const unmanaged = components.filter(name => !Object.hasOwn(registered, name) && discovered.has(name));
+    const notFound = components.filter(name => !Object.hasOwn(registered, name) && !discovered.has(name));
     const remaining = installed.filter(name => !toRemove.includes(name));
     const removedNames = new Set(toRemove);
     const { ownedPaths, retainedPaths } = collectRemovalPaths(context, manifest, removedNames);
 
     const confirmedComponents = await Promise.all(toRemove.map(async (name) => {
-        const directory = await context.resolveComponentDir(name);
+        const entry = registered[name];
+        const directory = await resolveRecordedComponentDir(context, entry);
         const entries = await getDirectoryEntries(directory, context.fs).catch(() => null);
-        const identity = getInstalledComponentIdentity(manifest?.components[name]);
+        const identity = getInstalledComponentIdentity(entry);
         return [name, { identity, directory, entries }] as const;
     }));
     const confirmedPlans = await Promise.all(confirmedComponents.map(([name, { directory }]) =>
-        planComponentDirectoryRemoval(context, directory, retainedPaths, manifest?.components[name]).catch(() => null),
+        planComponentDirectoryRemoval(context, directory, retainedPaths, registered[name]).catch(() => null),
     ));
     const removedPaths = confirmedPlans.flatMap(plan => plan?.targets.map(target => target.path) ?? []);
-    const legacyNames = new Set(manifest ? [] : toRemove);
-
-    const candidates = await findRemovalOrphanCandidates(context, ownedPaths, retainedPaths, removedPaths, legacyNames);
+    const candidates = await findRemovalOrphanCandidates(context, ownedPaths, retainedPaths, removedPaths);
     const confirmedOrphans = await getOrphansWithoutCurrentReferences(context, manifest, candidates, removedPaths);
     const removedFiles = new Map<string, Set<string>>();
     const recordRemoval = (file: string, name: string) => {
@@ -551,6 +411,7 @@ export async function prepareRemoveComponents(
         installed,
         toRemove,
         notFound,
+        unmanaged,
         remaining,
         dependents,
         dependencyCheckFailures,
@@ -574,23 +435,25 @@ export async function removeComponents(
     try {
         await transaction.lockProjectWrites();
         const manifest = await readManifest(context.cwd, context.fs);
-        const removedNames = new Set(componentsToRemove.filter(name =>
-            options.confirmation || !manifest || Object.hasOwn(manifest.components, name),
-        ));
+        const registered = manifest?.components ?? {};
+        const removedNames = new Set(componentsToRemove.filter(name => {
+            if (Object.hasOwn(registered, name)) return true;
+            if (options.confirmation) throw removalConflict(name);
+            return false;
+        }));
         const { ownedPaths, retainedPaths } = collectRemovalPaths(context, manifest, removedNames);
         for (const file of options.confirmation?.retainedPaths ?? []) retainedPaths.add(file);
         const componentPlans = await Promise.all([...removedNames].map(async name => {
-            const directory = await context.resolveComponentDir(name);
-            const entry = manifest?.components[name];
+            const entry = registered[name];
+            const directory = await resolveRecordedComponentDir(context, entry);
             if (options.confirmation) {
                 const confirmed = options.confirmation.components.get(name);
                 const confirmedEntries = confirmed?.entries;
                 const identity = getInstalledComponentIdentity(entry);
-                if ((manifest && !Object.hasOwn(manifest.components, name))
-                    || !confirmed || !confirmedEntries || !isDeepStrictEqual(confirmed.identity, identity)
+                if (!confirmed || !confirmedEntries || !isDeepStrictEqual(confirmed.identity, identity)
                     || confirmed.directory !== directory
                     || [...await getDirectoryEntries(directory, context.fs)].some(entry => !confirmedEntries.has(entry))) {
-                    throw new CliError(`Component "${name}" changed while removal was pending. Run remove again.`, { code: 'ACTION_CONFLICT' });
+                    throw removalConflict(name);
                 }
             }
             const plan = await planComponentDirectoryRemoval(context, directory, retainedPaths, entry);
@@ -598,9 +461,8 @@ export async function removeComponents(
         }));
         const removedPaths = componentPlans.flatMap(({ plan }) => plan.targets.map(target => target.path));
         const requestedOrphans = new Set(orphanedFiles.map(file => path.resolve(file)));
-        const legacyNames = manifest ? new Set<string>() : removedNames;
         const orphanCandidates = options.removeOrphaned && requestedOrphans.size > 0
-            ? await findRemovalOrphanCandidates(context, ownedPaths, retainedPaths, removedPaths, legacyNames)
+            ? await findRemovalOrphanCandidates(context, ownedPaths, retainedPaths, removedPaths)
             : [];
         const candidates = orphanCandidates.filter(file => requestedOrphans.has(file)
             && (!options.confirmation || options.confirmation.orphanedFiles.has(file)));
@@ -632,16 +494,35 @@ export async function removeComponents(
     }
 }
 
+function removalConflict(name: string): CliError {
+    return new CliError(`Component "${name}" changed while removal was pending. Run remove again.`, { code: 'ACTION_CONFLICT' });
+}
+
+async function resolveRecordedComponentDir(context: ProjectContext, entry: InstalledComponentManifest): Promise<string | undefined> {
+    const root = await context.resolveComponentsDir();
+    const direct = path.resolve(root, entry.name);
+    const ui = path.resolve(root, 'ui', entry.name);
+    const recorded = collectComponentFilePaths(context, entry);
+    for (const directory of [ui, direct]) {
+        if ([...recorded].some(file => file !== directory && isInsideDirectory(file, directory))) {
+            await context.assertSafePath(directory, root);
+            return directory;
+        }
+    }
+    return undefined;
+}
+
 async function planComponentDirectoryRemoval(
     context: ProjectContext,
-    directory: string,
+    directory: string | undefined,
     retainedPaths: ReadonlySet<string>,
-    entry: InstalledComponentManifest | undefined,
+    entry: InstalledComponentManifest,
 ): Promise<ComponentRemovalPlan> {
     const { fs } = context;
-    const ownedFiles = entry && collectComponentFilePaths(context, entry);
+    if (!directory) return { targets: [], fileCount: 0 };
+    const ownedFiles = collectComponentFilePaths(context, entry);
     const ownedDirectories = new Set<string>();
-    for (const file of ownedFiles ?? []) {
+    for (const file of ownedFiles) {
         for (let dir = path.dirname(file); isInsideDirectory(dir, directory); dir = path.dirname(dir)) {
             ownedDirectories.add(dir);
             if (dir === directory) break;
@@ -651,7 +532,7 @@ async function planComponentDirectoryRemoval(
     async function collect(dir: string): Promise<ComponentRemovalPlan> {
         const targets: ComponentRemovalPlan['targets'] = [];
         let fileCount = 0;
-        if (retainedPaths.has(dir) || (ownedFiles && !ownedDirectories.has(dir))) return { targets, fileCount };
+        if (retainedPaths.has(dir) || !ownedDirectories.has(dir)) return { targets, fileCount };
         let wholeDirectory = ![...retainedPaths].some(file => isInsideDirectory(file, dir));
         for (const item of await fs.readdir(dir, { withFileTypes: true })) {
             const target = path.join(dir, item.name);
@@ -662,20 +543,20 @@ async function planComponentDirectoryRemoval(
                 if (child.targets[0]?.path !== target) wholeDirectory = false;
                 targets.push(...child.targets);
                 fileCount += child.fileCount;
-            } else if (!ownedFiles || ownedFiles.has(target)) {
+            } else if (ownedFiles.has(target)) {
                 targets.push({ path: target, recursive: false });
                 if (item.isFile()) fileCount++;
             } else {
                 wholeDirectory = false;
             }
         }
-        if (wholeDirectory && (!ownedFiles || targets.length > 0)) {
+        if (wholeDirectory && targets.length > 0) {
             return { targets: [{ path: dir, recursive: true }], fileCount };
         }
         return { targets, fileCount };
     }
 
-    if (!await fs.pathExists(directory) || (ownedFiles && !(await fs.lstat(directory)).isDirectory())) {
+    if (!ownedDirectories.has(directory) || !(await fs.lstat(directory).catch(() => null))?.isDirectory()) {
         return { targets: [], fileCount: 0 };
     }
     return collect(directory);

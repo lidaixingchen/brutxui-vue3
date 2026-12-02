@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import path from 'path';
+import { CURRENT_CONFIG_VERSION, SCHEMA_URL } from '../../src/lib/constants.js';
 import { MemoryFileSystemAdapter } from '../../src/lib/fs/memory-fs.js';
 import { ProjectContext } from '../../src/lib/project-context.js';
 import { MergeExecutor } from '../../src/lib/merge/merge-executor.js';
-import { updateInstalledComponents, readManifest, computeInstalledContentHash } from '../../src/lib/manifest.js';
+import { updateInstalledComponents, readManifest } from '../../src/lib/manifest.js';
 import { integrityNoConflictMarkersRule } from '../../src/lib/diagnostics/rules/integrity-rules.js';
 import type { BrutalistConfig, RegistryItem } from '../../src/lib/types.js';
 
@@ -11,12 +12,12 @@ describe('3-Way Merge E2E Lifecycle', () => {
     const projectCwd = process.platform === 'win32' ? 'C:/workspace/lifecycle-app' : '/workspace/lifecycle-app';
 
     const sampleConfig: BrutalistConfig = {
+        $schema: SCHEMA_URL,
+        $version: CURRENT_CONFIG_VERSION,
         style: 'brutalism',
         tailwind: {
             config: 'tailwind.config.js',
             css: 'src/assets/main.css',
-            baseColor: 'slate',
-            cssVariables: true,
         },
         aliases: {
             components: '@/components',
@@ -73,10 +74,11 @@ describe('3-Way Merge E2E Lifecycle', () => {
         const ctx = await ProjectContext.load(projectCwd, { fs });
         const buttonPath = path.join(projectCwd, 'src/components/ui/button/Button.vue');
 
+        const buttonRelativePath = ctx.toRelativePosixPath(buttonPath);
+
         // Step 1: 初次安装组件 (v0.10.0)
         await fs.ensureDir(path.dirname(buttonPath));
         await fs.writeFile(buttonPath, buttonV010.files[0].content);
-        const initialHash = await computeInstalledContentHash([buttonPath], fs);
 
         await updateInstalledComponents(
             projectCwd,
@@ -85,8 +87,8 @@ describe('3-Way Merge E2E Lifecycle', () => {
                     item: buttonV010,
                     registrySource: 'official',
                     files: [buttonPath],
-                    installedContentHash: initialHash,
                     version: '0.10.0',
+                    baselineProjections: { [buttonRelativePath]: { registryPath: buttonV010.files[0].path } },
                 },
             ],
             {},
@@ -115,7 +117,6 @@ describe('3-Way Merge E2E Lifecycle', () => {
         expect(plan.hasConflicts).toBe(false);
         expect(plan.mergedFiles).toBe(1);
 
-        const updatedHash = await computeInstalledContentHash(filesWritten, fs);
         await updateInstalledComponents(
             projectCwd,
             [
@@ -123,8 +124,8 @@ describe('3-Way Merge E2E Lifecycle', () => {
                     item: buttonV011,
                     registrySource: 'official',
                     files: filesWritten,
-                    installedContentHash: updatedHash,
                     version: '0.11.0',
+                    baselineProjections: { [buttonRelativePath]: { registryPath: buttonV011.files[0].path } },
                 },
             ],
             { transaction },
@@ -195,7 +196,7 @@ describe('3-Way Merge E2E Lifecycle', () => {
             cwd: projectCwd,
             config: ctx.config,
             env: ctx.env,
-            manifest: manifest2!,
+            manifest: (await readManifest(projectCwd, fs))!,
             offline: false,
             fs,
         };

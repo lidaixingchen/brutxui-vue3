@@ -463,14 +463,6 @@ export async function planNuxtConfigInjection(
     return { ...result, componentsSpecifier, cssSpecifier };
 }
 
-export function injectNuxtConfig(content: string, options: NuxtConfigInjectionOptions): ConfigInjectionResult;
-export function injectNuxtConfig(content: string, cssPath: string, componentsRelDir: string): string | null;
-export function injectNuxtConfig(
-    content: string,
-    optionsOrCssPath: NuxtConfigInjectionOptions | string,
-    componentsRelDir?: string,
-): ConfigInjectionResult | string | null {
-    if (typeof optionsOrCssPath !== 'string') return injectStaticConfig(content, optionsOrCssPath);
-    const result = injectStaticConfig(content, { cssPath: optionsOrCssPath, componentsRelDir: componentsRelDir ?? '' });
-    return result.status === 'manual-required' ? null : result.content;
+export function injectNuxtConfig(content: string, options: NuxtConfigInjectionOptions): ConfigInjectionResult {
+    return injectStaticConfig(content, options);
 }

@@ -130,7 +130,7 @@ export type PlanFixResult =
       };
 
 export interface DiagnosticRule {
-    /** 规则唯一标识，如 'config.schema', 'tailwind.tokens', 'integrity.hash-drift' */
+    /** 规则唯一标识，如 'config.exists', 'tailwind.tokens', 'integrity.hash-drift' */
     readonly id: string;
     /** 规则所属领域分类 */
     readonly category: DiagnosticCategory;

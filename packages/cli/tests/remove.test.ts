@@ -1,3 +1,4 @@
+import { CURRENT_CONFIG_VERSION } from '../src/lib/constants.js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import fs from 'fs-extra';
 import os from 'os';
@@ -33,6 +34,7 @@ const mockedConfirm = vi.mocked(prompts.confirm);
 
 const defaultConfig: BrutalistConfig = {
     $schema: 'https://example.com/schema.json',
+    $version: CURRENT_CONFIG_VERSION,
     style: 'brutalism',
     tailwind: { config: 'tailwind.config.js', css: 'src/index.css' },
     aliases: {
@@ -53,6 +55,7 @@ describe('remove command', () => {
 
     beforeEach(async () => {
         vi.clearAllMocks();
+        mockedConfirm.mockReset().mockResolvedValue(true);
         tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'brutx-remove-'));
         await fs.writeJson(path.join(tmpDir, 'components.json'), defaultConfig);
         savedEnv = process.env.BRUTX_NO_CACHE;
@@ -116,6 +119,16 @@ describe('remove command', () => {
         return dir;
     }
 
+    async function registerComponent(name: string, directory: string, extraFiles: string[] = []): Promise<void> {
+        const item = await new RegistryClient().fetchItem(name);
+        const files = (await fs.readdir(directory)).map(file => path.join(directory, file));
+        await updateInstalledComponents(tmpDir, [{
+            item: { ...item, integrity: `sha256-${name}` },
+            registrySource: 'https://example.test/registry',
+            files: [...files, ...extraFiles],
+        }]);
+    }
+
     function getLoggedMessages(spy: ReturnType<typeof vi.spyOn>): string[] {
         return spy.mock.calls.map(call => String(call[0]));
     }
@@ -170,6 +183,7 @@ describe('remove command', () => {
                 'Button.vue': '<template><button>Click</button></template>',
             });
 
+            await registerComponent('button', buttonDir);
             await remove(['button'], { cwd: tmpDir, silent: true, dryRun: true, yes: true });
 
             expect(await fs.pathExists(buttonDir)).toBe(true);
@@ -181,11 +195,12 @@ describe('remove command', () => {
 
         it('should display file count for each component in dry-run output', async () => {
             mockedReadConfigSafe.mockResolvedValue(defaultConfig);
-            await createComponent('button', {
+            const buttonDir = await createComponent('button', {
                 'Button.vue': '<template>btn</template>',
                 'button-variants.ts': 'export const variants = {};',
             });
 
+            await registerComponent('button', buttonDir);
             await remove(['button'], { cwd: tmpDir, silent: true, dryRun: true, yes: true });
 
             const logMessages = getLoggedMessages(logSpy);
@@ -232,7 +247,7 @@ describe('remove command', () => {
 
         it('should list orphaned files in dry-run output', async () => {
             mockedReadConfigSafe.mockResolvedValue(defaultConfig);
-            await createComponent('button', {
+            const buttonDir = await createComponent('button', {
                 'Button.vue': `<script setup>import { useButton } from '@/composables/useButton.ts';</script>\n<template>btn</template>`,
             });
             const composablesDir = path.join(tmpDir, 'src', 'composables');
@@ -243,6 +258,7 @@ describe('remove command', () => {
                 'utf-8',
             );
 
+            await registerComponent('button', buttonDir, [path.join(composablesDir, 'useButton.ts')]);
             await remove(['button'], { cwd: tmpDir, silent: true, dryRun: true, yes: true });
 
             const logMessages = getLoggedMessages(logSpy);
@@ -321,6 +337,7 @@ describe('remove command', () => {
 
             expect(await fs.pathExists(buttonDir)).toBe(true);
 
+            await registerComponent('button', buttonDir);
             await remove(['button'], { cwd: tmpDir, silent: true, yes: true });
 
             expect(await fs.pathExists(buttonDir)).toBe(false);
@@ -332,10 +349,11 @@ describe('remove command', () => {
 
         it('should not prompt for confirmation when --yes is set', async () => {
             mockedReadConfigSafe.mockResolvedValue(defaultConfig);
-            await createComponent('button', {
+            const buttonDir = await createComponent('button', {
                 'Button.vue': '<template>btn</template>',
             });
 
+            await registerComponent('button', buttonDir);
             await remove(['button'], { cwd: tmpDir, silent: true, yes: true });
 
             expect(mockedConfirm).not.toHaveBeenCalled();
@@ -452,6 +470,7 @@ describe('remove command', () => {
                 'Button.vue': '<template><button>Click</button></template>',
             });
 
+            await registerComponent('button', buttonDir);
             await remove(['button'], { cwd: tmpDir, silent: true });
 
             expect(await fs.pathExists(buttonDir)).toBe(true);
@@ -488,10 +507,11 @@ describe('remove command', () => {
             mockedReadConfigSafe.mockResolvedValue(defaultConfig);
             mockedConfirm.mockResolvedValueOnce(true);
 
-            await createComponent('button', {
+            const buttonDir = await createComponent('button', {
                 'Button.vue': '<template>btn</template>',
             });
 
+            await registerComponent('button', buttonDir);
             await remove(['button'], { cwd: tmpDir, silent: true });
 
             expect(mockedConfirm).toHaveBeenCalledTimes(1);
@@ -507,13 +527,15 @@ describe('remove command', () => {
         it('should warn when the removed component has no own registry dependencies but other components depend on it', async () => {
             mockedReadConfigSafe.mockResolvedValue(defaultConfig);
 
-            await createComponent('button', {
+            const buttonDir = await createComponent('button', {
                 'Button.vue': '<template>btn</template>',
             });
-            await createComponent('card', {
+            const cardDir = await createComponent('card', {
                 'Card.vue': '<template>card</template>',
             });
 
+            await registerComponent('button', buttonDir);
+            await registerComponent('card', cardDir);
             await remove(['button'], { cwd: tmpDir, silent: true, yes: true });
 
             const warnMessages = getLoggedMessages(warnSpy);
@@ -549,13 +571,15 @@ describe('remove command', () => {
                 throw new Error(`Unknown component: ${name}`);
             });
 
-            await createComponent('button', {
+            const buttonDir = await createComponent('button', {
                 'Button.vue': '<template>btn</template>',
             });
-            await createComponent('card', {
+            const cardDir = await createComponent('card', {
                 'Card.vue': '<template>card</template>',
             });
 
+            await registerComponent('button', buttonDir);
+            await registerComponent('card', cardDir);
             await remove(['button'], { cwd: tmpDir, silent: true, yes: true });
 
             const warnMessages = getLoggedMessages(warnSpy);
@@ -624,10 +648,11 @@ describe('remove command', () => {
                 throw new Error(`Unknown component: ${name}`);
             });
 
-            await createComponent('button', {
+            const buttonDir = await createComponent('button', {
                 'Button.vue': '<template>btn</template>',
             });
 
+            await registerComponent('button', buttonDir);
             await remove(['button'], { cwd: tmpDir, silent: true, yes: true });
 
             const warnMessages = getLoggedMessages(warnSpy);
@@ -636,29 +661,26 @@ describe('remove command', () => {
     });
 
     describe('orphan file cleanup', () => {
-        it('should detect and remove orphaned composable files with --yes', async () => {
-            mockedReadConfigSafe.mockResolvedValue(defaultConfig);
+        it.each([false, true])('keeps manually placed sources when a manifest exists: %s', async (hasManifest) => {
+            const component = '<script setup>import { useButton } from "@/composables/useButton";</script>';
+            const dir = await createComponent('ui/button', { 'Button.vue': component });
+            const helper = path.join(tmpDir, 'src/composables/useButton.ts');
+            const content = 'export function useButton() {}';
+            await fs.outputFile(helper, content);
+            if (hasManifest) {
+                const card = await createComponent('card', { 'Card.vue': '<template>card</template>' });
+                await registerComponent('card', card);
+            }
 
-            await createComponent('button', {
-                'Button.vue': [
-                    `<script setup>import { useButton } from '@/composables/useButton.ts';</script>`,
-                    `<template><button>Click</button></template>`,
-                ].join('\n'),
-            });
+            for (const dryRun of [true, false]) {
+                await remove(['button'], { cwd: tmpDir, silent: true, yes: true, dryRun });
+            }
 
-            const composablesDir = path.join(tmpDir, 'src', 'composables');
-            await fs.mkdirp(composablesDir);
-            const composablePath = path.join(composablesDir, 'useButton.ts');
-            await fs.writeFile(composablePath, 'export function useButton() {}', 'utf-8');
-
-            expect(await fs.pathExists(composablePath)).toBe(true);
-
-            await remove(['button'], { cwd: tmpDir, silent: true, yes: true });
-
-            expect(await fs.pathExists(composablePath)).toBe(false);
-
-            const successMessages = getLoggedMessages(successSpy);
-            expect(successMessages.some(m => m.includes('1 orphaned file(s)'))).toBe(true);
+            expect(await fs.readFile(path.join(dir, 'Button.vue'), 'utf-8')).toBe(component);
+            expect(await fs.readFile(helper, 'utf-8')).toBe(content);
+            expect(getLoggedMessages(warnSpy)).toContainEqual(expect.stringContaining('No installation records for: button'));
+            expect(mockedConfirm).not.toHaveBeenCalled();
+            expect(successSpy).not.toHaveBeenCalled();
         });
 
         it('should prompt for orphan removal when --yes is not set and user accepts', async () => {
@@ -667,7 +689,7 @@ describe('remove command', () => {
                 .mockResolvedValueOnce(true)
                 .mockResolvedValueOnce(true);
 
-            await createComponent('button', {
+            const buttonDir = await createComponent('button', {
                 'Button.vue': [
                     `<script setup>import { useButton } from '@/composables/useButton.ts';</script>`,
                     `<template><button>Click</button></template>`,
@@ -679,6 +701,7 @@ describe('remove command', () => {
             const composablePath = path.join(composablesDir, 'useButton.ts');
             await fs.writeFile(composablePath, 'export function useButton() {}', 'utf-8');
 
+            await registerComponent('button', buttonDir, [composablePath]);
             await remove(['button'], { cwd: tmpDir, silent: true });
 
             expect(mockedConfirm).toHaveBeenCalledTimes(2);
@@ -691,7 +714,7 @@ describe('remove command', () => {
                 .mockResolvedValueOnce(true)
                 .mockResolvedValueOnce(false);
 
-            await createComponent('button', {
+            const buttonDir = await createComponent('button', {
                 'Button.vue': [
                     `<script setup>import { useButton } from '@/composables/useButton.ts';</script>`,
                     `<template><button>Click</button></template>`,
@@ -703,6 +726,7 @@ describe('remove command', () => {
             const composablePath = path.join(composablesDir, 'useButton.ts');
             await fs.writeFile(composablePath, 'export function useButton() {}', 'utf-8');
 
+            await registerComponent('button', buttonDir, [composablePath]);
             await remove(['button'], { cwd: tmpDir, silent: true });
 
             expect(await fs.pathExists(composablePath)).toBe(true);
@@ -716,7 +740,7 @@ describe('remove command', () => {
 
             const sharedImport = `<script setup>import { useShared } from '@/composables/useShared.ts';</script>`;
 
-            await createComponent('button', {
+            const buttonDir = await createComponent('button', {
                 'Button.vue': [
                     sharedImport,
                     `<template>btn</template>`,
@@ -734,6 +758,7 @@ describe('remove command', () => {
             const composablePath = path.join(composablesDir, 'useShared.ts');
             await fs.writeFile(composablePath, 'export function useShared() {}', 'utf-8');
 
+            await registerComponent('button', buttonDir, [composablePath]);
             await remove(['button'], { cwd: tmpDir, silent: true, yes: true });
 
             expect(await fs.pathExists(composablePath)).toBe(true);
@@ -751,6 +776,8 @@ describe('remove command', () => {
                 'Card.vue': '<template>card</template>',
             });
 
+            await registerComponent('button', buttonDir);
+            await registerComponent('card', cardDir);
             await remove(['button', 'card'], { cwd: tmpDir, silent: true, yes: true });
 
             expect(await fs.pathExists(buttonDir)).toBe(false);
@@ -764,13 +791,15 @@ describe('remove command', () => {
             mockedReadConfigSafe.mockResolvedValue(defaultConfig);
             mockedConfirm.mockResolvedValueOnce(true);
 
-            await createComponent('button', {
+            const buttonDir = await createComponent('button', {
                 'Button.vue': '<template>btn</template>',
             });
-            await createComponent('card', {
+            const cardDir = await createComponent('card', {
                 'Card.vue': '<template>card</template>',
             });
 
+            await registerComponent('button', buttonDir);
+            await registerComponent('card', cardDir);
             await remove(['button', 'card'], { cwd: tmpDir, silent: true });
 
             expect(mockedConfirm).toHaveBeenCalledWith(
@@ -789,6 +818,7 @@ describe('remove command', () => {
                 'Button.vue': '<template>btn</template>',
             });
 
+            await registerComponent('button', buttonDir);
             await remove(['button', 'nonexistent'], { cwd: tmpDir, silent: true, yes: true });
 
             const warnMessages = getLoggedMessages(warnSpy);

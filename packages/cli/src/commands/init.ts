@@ -8,13 +8,12 @@ import {
     applyProjectInitializationFiles,
     type ProjectInitializationResult,
 } from '../lib/services/init-service.js';
-import { CONFIG_FILE_NAME, readConfigFile } from '../lib/config.js';
+import { findConfigSnapshot } from '../lib/config.js';
 
 import {
     type InitOptions,
     type ProjectType,
     type BrutalistConfig,
-    type AliasConfig,
     DOCS_URL,
     CliError,
     detectProjectType,
@@ -36,7 +35,7 @@ interface LoadSettingsResult {
     settings: ProjectInitializationSettings;
     isExistingProject: boolean;
     existingHasTokensFile: boolean;
-    existingConfig?: Partial<BrutalistConfig>;
+    existingConfig?: BrutalistConfig;
 }
 
 async function detectSettings(cwd: string, projectType?: ProjectType): Promise<DetectedSettings> {
@@ -63,122 +62,26 @@ async function detectSettings(cwd: string, projectType?: ProjectType): Promise<D
 }
 
 async function loadOrDetectSettings(configTarget: string, projectType: ProjectType): Promise<LoadSettingsResult> {
-    const configPath = path.join(configTarget, CONFIG_FILE_NAME);
-    const configExists = await defaultDiskFs.pathExists(configPath);
-
-    let existingConfig: Partial<BrutalistConfig> | null = null;
-    let existingHasTokensFile = false;
-
-    if (configExists) {
-        try {
-            existingConfig = await readConfigFile(configTarget, defaultDiskFs) as Partial<BrutalistConfig>;
-        } catch (error) {
-            throw new CliError(
-                `Failed to parse existing components.json in "${configTarget}": ${error instanceof Error ? error.message : String(error)}`,
-                {
-                    code: 'CONFIG_INVALID',
-                    exitCode: 1,
-                    cause: error,
-                }
-            );
-        }
-
-        if (!existingConfig || typeof existingConfig !== 'object' || Array.isArray(existingConfig)) {
-            throw new CliError(
-                `Invalid components.json in "${configTarget}": configuration root must be an object.`,
-                {
-                    code: 'CONFIG_INVALID',
-                    exitCode: 1,
-                }
-            );
-        }
-
-        if (existingConfig.tailwind !== undefined) {
-            if (typeof existingConfig.tailwind !== 'object' || existingConfig.tailwind === null || Array.isArray(existingConfig.tailwind)) {
-                throw new CliError(
-                    `Invalid components.json in "${configTarget}": "tailwind" must be an object.`,
-                    {
-                        code: 'CONFIG_INVALID',
-                        exitCode: 1,
-                    }
-                );
-            }
-            if (existingConfig.tailwind.css !== undefined) {
-                if (typeof existingConfig.tailwind.css !== 'string' || !existingConfig.tailwind.css.trim()) {
-                    throw new CliError(
-                        `Invalid components.json in "${configTarget}": "tailwind.css" must be a non-empty string.`,
-                        {
-                            code: 'CONFIG_INVALID',
-                            exitCode: 1,
-                        }
-                    );
-                }
-            }
-            if (existingConfig.tailwind.tokensFile !== undefined && typeof existingConfig.tailwind.tokensFile !== 'string') {
-                throw new CliError(
-                    `Invalid components.json in "${configTarget}": "tailwind.tokensFile" must be a string if defined.`,
-                    {
-                        code: 'CONFIG_INVALID',
-                        exitCode: 1,
-                    }
-                );
-            }
-        }
-
-        if (existingConfig.aliases !== undefined) {
-            if (typeof existingConfig.aliases !== 'object' || existingConfig.aliases === null || Array.isArray(existingConfig.aliases)) {
-                throw new CliError(
-                    `Invalid components.json in "${configTarget}": "aliases" must be an object.`,
-                    {
-                        code: 'CONFIG_INVALID',
-                        exitCode: 1,
-                    }
-                );
-            }
-        }
-
-        existingHasTokensFile = Boolean(existingConfig.tailwind?.tokensFile?.trim());
-    }
-
-    const detected = await detectSettings(configTarget, projectType);
-
-    if (!existingConfig) {
+    const snapshot = await findConfigSnapshot(configTarget, defaultDiskFs);
+    if (!snapshot) {
         return {
-            settings: detected,
+            settings: await detectSettings(configTarget, projectType),
             isExistingProject: false,
             existingHasTokensFile: false,
         };
     }
 
-    const css = existingConfig.tailwind?.css?.trim() || detected.tailwind.css;
-    const config = existingConfig.tailwind?.config ?? detected.tailwind.config;
-    const aliases: AliasConfig = {
-        components: existingConfig.aliases?.components || detected.aliases.components,
-        utils: existingConfig.aliases?.utils || detected.aliases.utils,
-        composables: existingConfig.aliases?.composables || detected.aliases.composables,
-    };
-    const sharedBase = existingConfig.sharedBase;
-
-    let tokensFile: string | undefined;
-    if (existingHasTokensFile) {
-        tokensFile = existingConfig.tailwind!.tokensFile!.trim();
-    } else {
-        tokensFile = undefined;
-    }
-
+    const { tailwind, aliases, sharedBase } = snapshot.config;
+    const tokensFile = tailwind.tokensFile?.trim();
     return {
         settings: {
-            tailwind: {
-                config,
-                css,
-                ...(tokensFile ? { tokensFile } : {}),
-            },
+            tailwind: { config: tailwind.config, css: tailwind.css.trim(), ...(tokensFile ? { tokensFile } : {}) },
             aliases,
             sharedBase,
         },
         isExistingProject: true,
-        existingHasTokensFile,
-        existingConfig,
+        existingHasTokensFile: Boolean(tokensFile),
+        existingConfig: snapshot.raw,
     };
 }
 

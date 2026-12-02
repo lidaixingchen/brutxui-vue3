@@ -58,12 +58,26 @@ describe('init service', () => {
     it('injects missing Nuxt components and css entries', () => {
         const result = injectNuxtConfig(
             'export default defineNuxtConfig({\n})\n',
-            'assets/css/main.css',
-            'components'
+            { cssPath: 'assets/css/main.css', componentsRelDir: 'components' },
         );
 
-        expect(result).toContain("components: ['~/components']");
-        expect(result).toContain("css: ['assets/css/main.css']");
+        expect(result.content).toContain("components: ['~/components']");
+        expect(result.content).toContain("css: ['assets/css/main.css']");
+    });
+
+    it('leaves unsupported project configuration intact before applying initialization files', async () => {
+        const configPath = path.join(tmpDir, 'components.json');
+        const original = '{ "$version": 0, "extension": true }';
+        await fs.writeFile(configPath, original);
+
+        await expect(initializeProjectFiles({
+            cwd: tmpDir,
+            projectType: 'vite-vue-src',
+            settings: defaultSettings,
+        })).rejects.toMatchObject({ code: 'CONFIG_INVALID', message: expect.stringContaining('"$version"') });
+
+        expect(await fs.readFile(configPath, 'utf-8')).toBe(original);
+        expect(await fs.pathExists(path.join(tmpDir, defaultSettings.tailwind.css))).toBe(false);
     });
 
     it('creates config, utility helper, components directory, and Tailwind v4 styles', async () => {
@@ -281,10 +295,10 @@ describe('injectNuxtConfig root-key detection', () => {
     vite: { css: { preprocessorOptions: {} } },
 })
 `;
-        const result = injectNuxtConfig(content, 'assets/css/main.css', 'components');
+        const result = injectNuxtConfig(content, { cssPath: 'assets/css/main.css', componentsRelDir: 'components' });
         // 嵌套对象 vite: { css } 不应被算作根级 css，根级缺少 components/css 时应注入
-        expect(result).toContain("components: ['~/components']");
-        expect(result).toContain("css: ['assets/css/main.css']");
+        expect(result.content).toContain("components: ['~/components']");
+        expect(result.content).toContain("css: ['assets/css/main.css']");
     });
 
     it('ignores key literals inside comments and strings', () => {
@@ -293,10 +307,10 @@ describe('injectNuxtConfig root-key detection', () => {
     note: "css: []",
 })
 `;
-        const result = injectNuxtConfig(content, 'assets/css/main.css', 'components');
+        const result = injectNuxtConfig(content, { cssPath: 'assets/css/main.css', componentsRelDir: 'components' });
         // 注释与字符串里的字面量不应命中根级键，应注入
-        expect(result).toContain("components: ['~/components']");
-        expect(result).toContain("css: ['assets/css/main.css']");
+        expect(result.content).toContain("components: ['~/components']");
+        expect(result.content).toContain("css: ['assets/css/main.css']");
     });
 
     it('does not re-inject when top-level keys already exist', () => {
@@ -305,8 +319,8 @@ describe('injectNuxtConfig root-key detection', () => {
     css: ['assets/css/main.css'],
 })
 `;
-        const result = injectNuxtConfig(content, 'assets/css/main.css', 'components');
-        expect(result).toBe(content);
+        const result = injectNuxtConfig(content, { cssPath: 'assets/css/main.css', componentsRelDir: 'components' });
+        expect(result).toMatchObject({ content, status: 'unchanged' });
     });
 
     it('recognizes top-level key with block comment before colon', () => {
@@ -315,8 +329,8 @@ describe('injectNuxtConfig root-key detection', () => {
     css: ['assets/css/main.css'],
 })
 `;
-        const result = injectNuxtConfig(content, 'assets/css/main.css', 'components');
-        expect(result).toBe(content);
+        const result = injectNuxtConfig(content, { cssPath: 'assets/css/main.css', componentsRelDir: 'components' });
+        expect(result).toMatchObject({ content, status: 'unchanged' });
     });
 
     it('handles comments before colon without ReDoS vulnerability', () => {
@@ -325,16 +339,16 @@ describe('injectNuxtConfig root-key detection', () => {
 })
 `;
         const start = Date.now();
-        const result = injectNuxtConfig(pathological, 'assets/css/main.css', 'components');
+        const result = injectNuxtConfig(pathological, { cssPath: 'assets/css/main.css', componentsRelDir: 'components' });
         const duration = Date.now() - start;
         expect(duration).toBeLessThan(100);
-        expect(result?.match(/^\s*components\b/gm)).toHaveLength(1);
-        expect(result).toContain("css: ['assets/css/main.css']");
+        expect(result.content.match(/^\s*components\b/gm)).toHaveLength(1);
+        expect(result.content).toContain("css: ['assets/css/main.css']");
     });
 
-    it('returns null when defineNuxtConfig is absent', () => {
-        const result = injectNuxtConfig('export default {}', 'assets/css/main.css', 'components');
-        expect(result).toBeNull();
+    it('returns manual-required when defineNuxtConfig is absent', () => {
+        const result = injectNuxtConfig('export default {}', { cssPath: 'assets/css/main.css', componentsRelDir: 'components' });
+        expect(result.status).toBe('manual-required');
     });
 
     it('skips braces inside strings when locating the root block', () => {
@@ -346,9 +360,9 @@ describe('injectNuxtConfig root-key detection', () => {
             '})',
             '',
         ].join('\n');
-        const result = injectNuxtConfig(content, 'assets/css/main.css', 'components');
-        expect(result).toContain("components: ['~/components']");
-        expect(result).toContain("css: ['assets/css/main.css']");
+        const result = injectNuxtConfig(content, { cssPath: 'assets/css/main.css', componentsRelDir: 'components' });
+        expect(result.content).toContain("components: ['~/components']");
+        expect(result.content).toContain("css: ['assets/css/main.css']");
     });
 
     it('does not treat generic type braces as the root block', () => {
@@ -359,11 +373,11 @@ describe('injectNuxtConfig root-key detection', () => {
             '})',
             '',
         ].join('\n');
-        const result = injectNuxtConfig(content, 'assets/css/main.css', 'components');
-        expect(result).toContain("components: ['~/components']");
-        expect(result).toContain("css: ['assets/css/main.css']");
+        const result = injectNuxtConfig(content, { cssPath: 'assets/css/main.css', componentsRelDir: 'components' });
+        expect(result.content).toContain("components: ['~/components']");
+        expect(result.content).toContain("css: ['assets/css/main.css']");
         // 注入位置必须在泛型 }> 之后的参数对象内（首行括号后），而非泛型段内
-        const firstLine = result?.split('\n')[0] ?? '';
+        const firstLine = result.content.split('\n')[0];
         expect(firstLine.endsWith('<{ modules: string[] }>({')).toBe(true);
     });
 });

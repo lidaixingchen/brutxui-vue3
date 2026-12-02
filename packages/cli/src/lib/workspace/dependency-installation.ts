@@ -2,7 +2,7 @@ import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import type { NpmDependencyRegistration, PendingNpmInstallState } from '../manifest.js';
 import type { ProjectContext } from '../project-context.js';
-import type { BrutxManifest, InstalledComponentManifest, NpmDependencyTarget, RegistryItem, WorkspaceTopology } from '../types.js';
+import type { BrutxManifest, NpmDependencyTarget, NpmDependencyWorkspace, RegistryItem, WorkspaceTopology } from '../types.js';
 import { PackageManagerAdapter, type CommandExecutionSpec } from './package-manager-adapter.js';
 import { findWorkspaceMember, type WorkspaceTarget } from './target-resolver.js';
 import { WorkspaceTopologyEngine } from './topology-engine.js';
@@ -10,6 +10,7 @@ import { WorkspaceTopologyEngine } from './topology-engine.js';
 export interface WorkspaceDependencyInstallation {
     readonly topology: WorkspaceTopology;
     readonly targets: readonly WorkspaceTarget[];
+    readonly allowPendingRegistration?: boolean;
 }
 
 interface WorkspaceScope {
@@ -27,6 +28,7 @@ interface DependencyRoute {
     path: string;
     workspace: boolean;
     destination?: DependencyDestination;
+    registration?: { scope: WorkspaceScope; target: NpmDependencyTarget };
     error?: string;
 }
 
@@ -80,13 +82,19 @@ function getWorkspaceTarget(scope: WorkspaceScope, label: string): WorkspaceTarg
 }
 
 function matchesTarget(recorded: NpmDependencyTarget, target: WorkspaceTarget | undefined): target is WorkspaceTarget {
-    return target !== undefined && (target.packageName === recorded.packageName || (recorded.path === '.' && recorded.packageName === undefined));
+    return target !== undefined && target.packageName === recorded.packageName;
 }
 
 function recordedRoute(label: string, scope?: WorkspaceScope, recorded?: NpmDependencyTarget, rootError?: string): DependencyRoute {
     const target = scope && getWorkspaceTarget(scope, label);
+    const packageName = target?.packageName;
     if (!rootError && scope && target && (!recorded || matchesTarget(recorded, target))) {
-        return { path: label, workspace: true, destination: destination(scope, target) };
+        return {
+            path: label,
+            workspace: true,
+            destination: destination(scope, target),
+            registration: { scope, target: { path: label, ...(packageName ? { packageName } : {}) } },
+        };
     }
     const name = recorded?.packageName ? ` for "${recorded.packageName}"` : '';
     const location = scope ? ` in "${scope.topology.workspaceRoot}"` : '';
@@ -107,10 +115,12 @@ async function resolveDefaultRoutes(
     const selected = installation?.targets;
     if (selected) {
         const targets = new Map(selected.map(target => [relativePath(root.packageRoot, target.packageRoot), target]));
-        return [...targets].map(([label, target]) => recordedRoute(label, scope, {
-            path: label,
-            packageName: target.packageName,
-        }));
+        return [...targets].map(([label, { packageName }]) => {
+            const selectedTarget = label === '.' && packageName === undefined ? undefined : { path: label, packageName };
+            const route = recordedRoute(label, scope, selectedTarget);
+            if (selectedTarget?.packageName) route.registration = { scope, target: selectedTarget };
+            return route;
+        });
     }
     if (targetPackageName) {
         const member = [...topology.packages.values()].find(item => item.name === targetPackageName);
@@ -169,7 +179,6 @@ export async function planDependencyInstallation(
     const unavailable = new Map<string, Set<string>>();
     const scopes = new Map<string, Promise<WorkspaceScope>>();
     const unassigned = new Set(packages);
-    const hasRecordedTargets = items.some(item => manifest?.components[item.name]?.npmDependencyTargets);
 
     const scopeAt = (root: string) => {
         let scope = scopes.get(root);
@@ -183,9 +192,9 @@ export async function planDependencyInstallation(
     const getDefault = (): Promise<{ scope?: WorkspaceScope; routes: DependencyRoute[] }> => defaultSelection ??= (async () => {
         try {
             const selected = installation?.topology;
-            const scope = selected && hasRecordedTargets
+            const scope = selected
                 ? await scopeAt(selected.workspaceRoot)
-                : await readScope(context, selected ?? await WorkspaceTopologyEngine.resolveTopology(context.cwd, context.fs));
+                : await readScope(context, await WorkspaceTopologyEngine.resolveTopology(context.cwd, context.fs, { fresh: true }));
             if (selected?.isMonorepo && (!scope.topology.isMonorepo || scope.topology.workspaceRoot !== selected.workspaceRoot)) {
                 throw new Error(`Workspace "${selected.workspaceRoot}" is unavailable. Restore the selected workspace to retry.`);
             }
@@ -197,53 +206,17 @@ export async function planDependencyInstallation(
         }
     })();
 
-    let legacyRoots: Promise<string[]> | undefined;
-    const findLegacyRoots = async (): Promise<string[]> => {
-        const roots: string[] = [];
-        let directory = context.cwd;
-        for (;;) {
-            const root = await WorkspaceTopologyEngine.findWorkspaceRoot(directory, context.fs);
-            if (!root) return roots;
-            roots.push(root);
-            const parent = path.dirname(root);
-            if (parent === root) return roots;
-            directory = parent;
-        }
-    };
-    const resolveRecordedScope = async (previous: InstalledComponentManifest, recorded: NpmDependencyTarget[]) => {
-        const identity = previous.npmDependencyWorkspace;
-        if (identity) {
-            const root = path.resolve(context.cwd, identity.path);
-            if (await WorkspaceTopologyEngine.findWorkspaceRoot(root, context.fs) === root) {
-                const candidate = await scopeAt(root);
-                if (candidate.topology.isMonorepo && candidate.topology.workspaceRoot === root
-                    && candidate.rootPackage?.packageName === identity.packageName) {
-                    return { scope: candidate, verified: true };
-                }
+    const resolveRecordedScope = async (identity: NpmDependencyTarget) => {
+        const root = path.resolve(context.cwd, identity.path);
+        if (await WorkspaceTopologyEngine.findWorkspaceRoot(root, context.fs) === root) {
+            const candidate = await scopeAt(root);
+            if (candidate.topology.isMonorepo && candidate.topology.workspaceRoot === root
+                && candidate.rootPackage?.packageName === identity.packageName) {
+                return { scope: candidate };
             }
-            const name = identity.packageName ? ` for "${identity.packageName}"` : '';
-            return { error: `Recorded dependency workspace "${root}"${name} is unavailable or has changed identity. Restore the recorded workspace to retry.` };
         }
-
-        const roots = await (legacyRoots ??= findLegacyRoots());
-        // 在加载拓扑前，先用旧记录中的路径和名称排除无关的祖先工作区。
-        const probable = roots.length < 2 ? roots : (await Promise.all(roots.map(async root => {
-            for (const target of recorded) {
-                if (target.path !== '.' && (path.posix.normalize(target.path) !== target.path
-                    || target.path.startsWith('../') || target.path === '..' || path.isAbsolute(target.path) || target.path.includes('\\'))) continue;
-                const pkg = await context.fs.readJson<{ name?: unknown }>(path.join(root, target.path, 'package.json')).catch(() => undefined);
-                if (!pkg) continue;
-                const name = typeof pkg.name === 'string' ? pkg.name : target.path === '.' ? undefined : path.basename(target.path);
-                if (name === target.packageName || (target.path === '.' && target.packageName === undefined)) return root;
-            }
-            return undefined;
-        }))).filter((root): root is string => root !== undefined);
-        const candidates = await Promise.all(probable.map(scopeAt));
-        const matching = candidates.filter(scope => recorded.some(target => matchesTarget(target, getWorkspaceTarget(scope, target.path))));
-        if (matching.length === 1) return { scope: matching[0], verified: true };
-        if (!matching.length && roots.length === 1) return { scope: candidates[0], verified: false };
-        const reason = matching.length > 1 ? 'match more than one ancestor workspace' : 'could not be matched to an ancestor workspace';
-        return { error: `The recorded dependency destinations for "${previous.name}" ${reason}. Restore a uniquely identifiable workspace to retry.` };
+        const name = identity.packageName ? ` for "${identity.packageName}"` : '';
+        return { error: `Recorded dependency workspace "${root}"${name} is unavailable or has changed identity. Restore the recorded workspace to retry.` };
     };
 
     const schedule = (dependency: string, routes: readonly DependencyRoute[]) => {
@@ -266,9 +239,10 @@ export async function planDependencyInstallation(
         const recordedByPath = new Map(recordedTargets?.map(target => [target.path, target]));
         const selected = packagesByComponent?.get(item.name);
         const attempts = item.dependencies.some(dependency => packages.has(dependency) && (!packagesByComponent || selected?.has(dependency)));
-        const recordedScope = previous && recordedTargets && (attempts || installation?.topology.isMonorepo)
-            ? await resolveRecordedScope(previous, recordedTargets).catch((error: unknown) => ({
-                scope: undefined, verified: false, error: error instanceof Error ? error.message : String(error),
+        const identity = previous?.npmDependencyWorkspace;
+        const recordedScope = identity && (attempts || installation?.topology.isMonorepo)
+            ? await resolveRecordedScope(identity).catch((error: unknown) => ({
+                scope: undefined, error: error instanceof Error ? error.message : String(error),
             }))
             : undefined;
         const selectedDefault = (installation && (attempts || installation.topology.isMonorepo)) || (!recordedTargets && attempts)
@@ -283,34 +257,33 @@ export async function planDependencyInstallation(
         const rootError = recordedScope?.error ?? rootConflict ?? (installation && recordedTargets && !selectedRoot ? defaultRoutes[0]?.error : undefined);
         const useRecorded = recordedTargets && (!installation || rootError);
         const routeFor = (label: string) => recordedRoute(label, recordedScope?.scope ?? (!recordedTargets ? selectedDefault?.scope : undefined), recordedByPath.get(label), rootError);
-        const componentRoutes = useRecorded
+        const previousRoutes = new Map(Object.entries(previous?.pendingNpmDependencyTargets ?? {}));
+        const recoveryError = `Component "${item.name}" has pending workspace dependency paths without registered package identities. Select the intended workspace and package explicitly to retry. Use ` +
+            '`brutx-vue add <component> --filter <package>` from that workspace.';
+        const selectedRoutes = useRecorded
             ? recordedTargets.map(target => routeFor(target.path))
             : defaultRoutes.map(route => recordedByPath.has(route.path) ? routeFor(route.path) : route);
+        const explicitSelection = installation ? installation.allowPendingRegistration !== false : !recordedTargets && targetPackageName !== undefined;
+        const canRegisterPending = !rootError && explicitSelection
+            && selectedRoutes.some(route => route.workspace && route.destination);
+        const unregisteredPendingPaths = new Set([...previousRoutes.values()].flat().filter(label => !recordedByPath.has(label)));
+        const componentRoutes = !recordedTargets && unregisteredPendingPaths.size && !canRegisterPending
+            ? [{ path: '.', workspace: false, error: recoveryError }]
+            : selectedRoutes;
         const newRoutes = componentRoutes.filter(route => !recordedByPath.has(route.path));
-        const explicitRoutes = installation && !rootError ? componentRoutes.filter(route => route.workspace && route.destination) : [];
-        const registrationScope = explicitRoutes[0]?.destination?.scope ?? (recordedScope?.verified ? recordedScope.scope : undefined);
-        if (registrationScope) {
-            const registered = new Map(recordedByPath);
-            for (const route of explicitRoutes) {
-                const packageName = route.destination?.target.packageName;
-                if (!registered.get(route.path)?.packageName) registered.set(route.path, { path: route.path, ...(packageName ? { packageName } : {}) });
-            }
-            const targets = [...registered.values()];
-            const workspace = workspaceIdentity(context, registrationScope);
-            if (!isDeepStrictEqual(recordedTargets, targets) || !isDeepStrictEqual(previous?.npmDependencyWorkspace, workspace)) {
-                registrations.set(item.name, { targets, workspace });
-            }
-        }
-        const previousRoutes = new Map(Object.entries(previous?.pendingNpmDependencyTargets ?? {}));
         const dependencies: PendingDependencies = new Map();
         for (const dependency of item.dependencies) {
             const attempted = packages.has(dependency) && (!packagesByComponent || selected?.has(dependency));
             const pendingPaths = previousRoutes.get(dependency);
             if (attempted) {
-                const pendingRoutes = pendingPaths?.map(routeFor);
+                const pendingRoutes = pendingPaths?.flatMap(label => {
+                    if (recordedByPath.has(label)) return [routeFor(label)];
+                    if (canRegisterPending) return [];
+                    return [recordedRoute(label, undefined, undefined, rootError ?? recoveryError)];
+                });
                 const routes = pendingRoutes?.length
-                    ? installation && !rootError
-                        ? [...pendingRoutes, ...newRoutes.filter(route => !pendingPaths?.includes(route.path))]
+                    ? (installation && !rootError) || canRegisterPending
+                        ? [...pendingRoutes, ...newRoutes.filter(route => !pendingRoutes.some(pendingRoute => pendingRoute.path === route.path))]
                         : pendingRoutes
                     : componentRoutes;
                 schedule(dependency, routes);
@@ -318,6 +291,26 @@ export async function planDependencyInstallation(
                 dependencies.set(dependency, routes);
             } else if (previous?.pendingNpmDependencies?.includes(dependency)) {
                 dependencies.set(dependency, pendingPaths?.map(label => ({ path: label, workspace: true })) ?? []);
+            }
+        }
+        const registrationRoutes = [
+            ...(installation ? componentRoutes.filter(route => canRegisterPending || !unregisteredPendingPaths.has(route.path)) : []),
+            ...[...dependencies.values()].flat(),
+        ];
+        const targetRegistrations = registrationRoutes.flatMap(route => route.registration ? [route.registration] : []);
+        const registrationScope = targetRegistrations[0]?.scope;
+        if (registrationScope) {
+            const registered = new Map(recordedByPath);
+            for (const { target } of targetRegistrations) {
+                registered.set(target.path, target);
+            }
+            const targets = [...registered.values()];
+            const workspace: NpmDependencyWorkspace = {
+                ...workspaceIdentity(context, registrationScope),
+                ...(!installation && (!identity || identity.pendingOnly) ? { pendingOnly: true } : {}),
+            };
+            if (!isDeepStrictEqual(recordedTargets, targets) || !isDeepStrictEqual(identity, workspace)) {
+                registrations.set(item.name, { targets, workspace });
             }
         }
         if (dependencies.size || previous?.pendingNpmDependencies?.length) pending.set(item.name, dependencies);

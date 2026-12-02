@@ -1,13 +1,16 @@
 import path from 'path';
+import { isDeepStrictEqual } from 'node:util';
 import type { FileSystemAdapter } from '../fs/index.js';
 import { CliError } from '../error.js';
 import type { ProjectContext } from '../project-context.js';
 import type { FileTransaction } from '../file-transaction.js';
 import type { BrutxManifest, InstalledComponentManifest, RegistryItem } from '../types.js';
 import { collectInstalledFilePaths, projectRegistryFiles, resolveInstalledFile } from '../component-files.js';
+import { InstalledFileRecovery } from '../diagnostics/installed-file-recovery.js';
 import {
     assertInstalledComponentIdentity,
     getInstalledComponentIdentity,
+    getManifestPath,
     readManifest,
     updateInstalledComponents,
 } from '../manifest.js';
@@ -17,7 +20,6 @@ import type { ComponentMergePlan, MergeExecutionOptions } from './types.js';
 import { normalizeEol } from './whitespace-normalizer.js';
 import { withRegistryOperationCache, withRegistryPlanningCache } from '../storage/cache-storage.js';
 import { assertMergeFilesUnchanged } from './file-observations.js';
-import { inspectConflictMarkers, LOCAL_MARKER_START } from './conflict-markers.js';
 
 export interface ExecuteComponentMergeOptions extends MergeExecutionOptions {
     transaction?: FileTransaction;
@@ -79,6 +81,9 @@ export class MergeExecutor {
         const pendingConflicts = new Map(Object.entries(installedEntry?.mergeConflicts ?? {}).map(([file, conflict]) =>
             [this.installedPath(context, file), conflict],
         ));
+        const acceptedDeletions = new Map(Object.entries(installedEntry?.acceptedDeletions ?? {}).map(([file, upstream]) =>
+            [this.installedPath(context, file), upstream],
+        ));
         const pendingPaths = new Set(installedEntry?.pendingFiles?.map(file => this.installedPath(context, file)));
         const installedAt = Date.parse(installedEntry?.installedAt ?? '');
         const ownersByPath = new Map<string, string[]>();
@@ -113,12 +118,17 @@ export class MergeExecutor {
                 owners.push(owner);
                 ownersByPath.set(relativePath, owners);
                 sharedOwners.add(owner);
+                installedIdentities.set(owner, getInstalledComponentIdentity(entry));
             }
         }
 
         const ownerBaselines = new Map(await Promise.all([...sharedOwners].map(async owner =>
             [owner, await this.baselineProvider.getComponentBaseline(context, owner, baselineOptions)] as const
         )));
+        const sharedRecoveries = [...ownerBaselines.values()].flatMap(baseline => baseline.recovery ? [baseline.recovery] : []);
+        const installedFiles = ownersByPath.size > 0 ? new InstalledFileRecovery({
+            cwd: context.cwd, fs: context.fs, projectContext: context, manifest: installedManifest, offline: true,
+        }) : undefined;
         const sharedBaselines = new Map<string, string>();
         for (const [relativePath, owners] of ownersByPath) {
             const remoteContent = normalizeEol(remoteContents.get(relativePath)!);
@@ -128,18 +138,19 @@ export class MergeExecutor {
                 continue;
             }
             sharedBaselines.set(relativePath, sharedBase);
-            for (const owner of owners) {
-                installedIdentities.set(owner, getInstalledComponentIdentity(installedManifest?.components[owner]));
-            }
         }
 
         const plan = await this.planner.planComponentMerge(context, componentName, remoteItem, baseline, {
             conflictStrategy: options.conflictStrategy,
         }, {
             retainedPaths: ownedFiles,
+            sharedOwnedPaths: new Set(ownersByPath.keys()),
             sharedBaselines,
             projectedFiles,
             pendingConflicts,
+            acceptedDeletions,
+            getRecordedSharedContent: installedFiles && (async relativePath =>
+                (await installedFiles.readRecordedContents(relativePath, sharedRecoveries)).content),
             getAppliedSharedBaseline: appliedOwnersByPath.size === 0 ? undefined : async (relativePath, normalizedLocalContent) => {
                 for (const { entry, readBaseline } of appliedOwnersByPath.get(relativePath) ?? []) {
                     const content = await readBaseline(relativePath);
@@ -156,17 +167,51 @@ export class MergeExecutor {
         return context.toRelativePosixPath(resolveInstalledFile(context, file));
     }
 
-    async hasLegacyConflicts(context: ProjectContext, entry: InstalledComponentManifest): Promise<boolean> {
-        const { projectPaths, read } = this.baselineProvider.localBaselines(context, entry);
-        for (const file of projectPaths) {
-            const absolutePath = resolveInstalledFile(context, file);
-            if (!await context.isSafePath(absolutePath) || !await context.fs.pathExists(absolutePath)) continue;
-            const local = await context.fs.readFile(absolutePath, 'utf-8');
-            if (!local.includes(LOCAL_MARKER_START)) continue;
-            const upstream = await read(file);
-            if (inspectConflictMarkers(local, file, upstream, true).count > 0) return true;
+    private updateMergeConflicts(context: ProjectContext, manifest: BrutxManifest | null, plan: ComponentMergePlan): boolean {
+        const entries = Object.values(manifest?.components ?? {});
+        const remaining = new Set(plan.files.filter(file => file.pendingConflict).map(file => file.filePath));
+        const ownEntry = manifest?.components[plan.componentName];
+        let changed = false;
+        if (ownEntry) {
+            const previous = new Map(Object.entries(ownEntry.acceptedDeletions ?? {}).map(([file, content]) =>
+                [this.installedPath(context, file), content] as const,
+            ));
+            const deletions = new Map(previous);
+            for (const { filePath, acceptedDeletion } of plan.files) {
+                if (acceptedDeletion !== undefined) deletions.set(filePath, acceptedDeletion);
+                else deletions.delete(filePath);
+            }
+            if (!isDeepStrictEqual(previous, deletions)) {
+                ownEntry.acceptedDeletions = deletions.size ? Object.fromEntries(deletions) : undefined;
+                changed = true;
+            }
         }
-        return false;
+        for (const entry of entries) {
+            const ownerPaths = new Set(ownEntry ? [] : entry.files.map(file => this.installedPath(context, file)));
+            const conflicts = new Map(Object.entries(entry.mergeConflicts ?? {}));
+            const recordedPaths = new Map([...conflicts.keys()].map(file =>
+                [this.installedPath(context, file), file] as const,
+            ));
+            for (const { filePath, pendingConflict } of plan.files) {
+                const recordedPath = recordedPaths.get(filePath);
+                if (recordedPath !== undefined) conflicts.delete(recordedPath);
+                if (pendingConflict && (recordedPath !== undefined || entry === ownEntry || ownerPaths.has(filePath))) {
+                    conflicts.set(filePath, pendingConflict);
+                    remaining.delete(filePath);
+                }
+            }
+            const next = conflicts.size ? Object.fromEntries(conflicts) : undefined;
+            if (isDeepStrictEqual(entry.mergeConflicts, next)) continue;
+            entry.mergeConflicts = next;
+            changed = true;
+        }
+        if (remaining.size) {
+            throw new CliError(
+                `Cannot record merge conflicts without an installed component for: ${[...remaining].join(', ')}.`,
+                { code: 'ACTION_CONFLICT' },
+            );
+        }
+        return changed;
     }
 
     async planAndExecute(
@@ -214,6 +259,10 @@ export class MergeExecutor {
                     transaction,
                     baselineRecoveries: [plan.baselineRecovery],
                 }, context.fs);
+            }
+            const manifest = plan.baselineRecovery ? await readManifest(context.cwd, context.fs) : currentManifest;
+            if (this.updateMergeConflicts(context, manifest, plan)) {
+                await transaction.writeJson(getManifestPath(context.cwd), manifest, { spaces: 4 });
             }
             for (const fileResult of plan.files) {
                 const absPath = path.resolve(context.cwd, fileResult.filePath);

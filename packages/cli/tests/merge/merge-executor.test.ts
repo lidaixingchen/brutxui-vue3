@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import path from 'path';
 import { MemoryFileSystemAdapter } from '../../src/lib/fs/memory-fs.js';
 import { ProjectContext } from '../../src/lib/project-context.js';
+import { CURRENT_CONFIG_VERSION, SCHEMA_URL } from '../../src/lib/constants.js';
 import { MergeExecutor } from '../../src/lib/merge/merge-executor.js';
 import { getBaselineRelativePath, getManifestPath, readManifest, updateInstalledComponents } from '../../src/lib/manifest.js';
 import { ComponentMutationEngine } from '../../src/lib/services/component-mutation-engine.js';
@@ -11,12 +12,12 @@ describe('MergeExecutor', () => {
     const projectCwd = process.platform === 'win32' ? 'C:/workspace/test-app' : '/workspace/test-app';
 
     const sampleConfig: BrutalistConfig = {
+        $schema: SCHEMA_URL,
+        $version: CURRENT_CONFIG_VERSION,
         style: 'brutalism',
         tailwind: {
             config: 'tailwind.config.js',
             css: 'src/assets/main.css',
-            baseColor: 'slate',
-            cssVariables: true,
         },
         aliases: {
             components: '@/components',
@@ -79,6 +80,9 @@ describe('MergeExecutor', () => {
                     files: ['src/components/ui/button/Button.vue'],
                     dependencies: [],
                     registryDependencies: [],
+                    baselineProjections: {
+                        'src/components/ui/button/Button.vue': { registryPath: mockBaseButton.files[0].path },
+                    },
                 },
             },
         };
@@ -138,6 +142,7 @@ describe('MergeExecutor', () => {
                     files: [relativePath],
                     dependencies: [],
                     registryDependencies: [],
+                    baselineProjections: { [relativePath]: { registryPath: mockBaseButton.files[0].path } },
                 },
             },
         });
@@ -186,6 +191,7 @@ describe('MergeExecutor', () => {
             registrySource: 'historical-registry',
             files: [buttonPath, optionsPath].map(relativePath => path.join(projectCwd, relativePath)),
             version: '0.10.0',
+            baselineProjections: { [optionsPath]: { registryPath: options.path } },
         }], {}, fs);
         const ctx = await ProjectContext.load(projectCwd, { fs });
         const fetcher = vi.fn(async () => { throw new Error('Historical registry unavailable'); });
@@ -220,6 +226,7 @@ describe('MergeExecutor', () => {
             registrySource: 'historical-registry',
             files: [path.join(projectCwd, buttonPath)],
             version: '0.10.0',
+            baselineProjections: { [buttonPath]: { registryPath: mockBaseButton.files[0].path } },
         }], {}, fs);
         const ctx = await ProjectContext.load(projectCwd, { fs });
         const fetcher = vi.fn(async (_name, source) => source === 'historical-registry' ? old : mockRemoteButton);
@@ -233,7 +240,7 @@ describe('MergeExecutor', () => {
         expect(fetcher).toHaveBeenCalledExactlyOnceWith('button', 'historical-registry', true, fs);
     });
 
-    it.each(['applied', 'legacy baseline', 'local edit', 'pending owner', 'older owner', 'missing baseline'] as const)(
+    it.each(['applied', 'unmapped baseline', 'local edit', 'pending owner', 'older owner', 'missing baseline'] as const)(
         'plans a shared-file update across transactions in the same millisecond with %s', async scenario => {
             const shared = (value: string): RegistryItem['files'][number] => ({
                 path: 'lib/shared.ts',
@@ -269,7 +276,9 @@ describe('MergeExecutor', () => {
             const context = await ProjectContext.load(projectCwd, { fs });
             const sharedPath = await context.resolveTargetPath(v1.path);
             const relativePath = context.toRelativePosixPath(sharedPath);
-            const snapshot = (item: RegistryItem): RegistryItemSnapshot => ({ item, source, version });
+            const snapshot = (item: RegistryItem): RegistryItemSnapshot => ({
+                item, source: `${source}/v${version}`, baseSource: source, version,
+            });
             vi.spyOn(context.registry, 'resolve').mockImplementation(async components => {
                 const selected = components.map(name => items.get(name)!);
                 return {
@@ -300,9 +309,7 @@ describe('MergeExecutor', () => {
 
                 const manifest = (await readManifest(projectCwd, fs))!;
                 const card = manifest.components.card;
-                if (scenario === 'legacy baseline') {
-                    await fs.remove(path.join(projectCwd, card.baselines![relativePath]));
-                    await fs.writeFile(path.join(projectCwd, getBaselineRelativePath('card', path.posix.basename(relativePath))), v2.content);
+                if (scenario === 'unmapped baseline') {
                     delete card.baselines;
                 } else if (scenario === 'local edit') {
                     await fs.writeFile(sharedPath, shared('custom').content);
@@ -321,7 +328,7 @@ describe('MergeExecutor', () => {
                 items.set('button', button(latestVersion, v3, helper));
                 const plan = await engine.planUpdate({ components: ['button'], acrossVersions: true });
                 const sharedUpdate = plan.files.find(file => file.filePath === sharedPath);
-                const mayAdvance = scenario === 'applied' || scenario === 'legacy baseline';
+                const mayAdvance = scenario === 'applied' || scenario === 'unmapped baseline';
                 expect(sharedUpdate?.hasConflicts).toBe(!mayAdvance);
                 expect(plan.installedIdentities?.has('card')).toBe(mayAdvance);
                 expect(plan.installedIdentities?.has('badge')).toBe(false);
@@ -443,6 +450,9 @@ describe('MergeExecutor', () => {
                     files: ['src/components/ui/button/Button.vue'],
                     dependencies: [],
                     registryDependencies: [],
+                    baselineProjections: {
+                        'src/components/ui/button/Button.vue': { registryPath: mockBaseButton.files[0].path },
+                    },
                 },
             },
         };

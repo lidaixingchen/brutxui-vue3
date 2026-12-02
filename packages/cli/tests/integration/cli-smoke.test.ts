@@ -1,6 +1,8 @@
 import { describe, it, expect, type TestContext } from 'vitest';
 import fs from 'fs-extra';
 import path from 'path';
+import { DEPENDENCY_GRAPH_JSON_FILENAME, INDEX_FILENAME, type RegistryIndex } from 'brutx-shared-vue';
+import { formatDependencyGraphJson } from '../../../registry/scripts/validate-utils.js';
 import { initializeViteFixture, installFixtureComponent } from './configured-project.js';
 import {
     localRegistry,
@@ -135,6 +137,10 @@ describe('brutx-vue CLI integration', { timeout: 10000 }, () => {
 
     it('dry-runs the full local registry without writing component files', async test => {
         const project = await setupInitializedProject(test);
+        const registry = path.join(project.workspaceRoot, 'registry');
+        await fs.copy(localRegistry, registry);
+        const index: RegistryIndex = await fs.readJson(path.join(registry, INDEX_FILENAME));
+        await fs.writeJson(path.join(registry, DEPENDENCY_GRAPH_JSON_FILENAME), formatDependencyGraphJson(index.items));
 
         const result = await runCli(project, [
             'add',
@@ -142,12 +148,13 @@ describe('brutx-vue CLI integration', { timeout: 10000 }, () => {
             '--cwd',
             project.root,
             '--registry',
-            localRegistry,
+            registry,
             '--dry-run',
         ]);
 
         expect(result.code, result.stderr || result.stdout).toBe(0);
         expect(result.stdout).toContain('[Dry Run]');
+        expect(result.stdout).toContain(`Installing ${index.items.length} components`);
         expect(await fs.pathExists(path.join(project.root, 'src', 'components', 'ui', 'button'))).toBe(false);
         expect(await fs.pathExists(path.join(project.root, 'src', 'composables'))).toBe(false);
         expect(await readInstallLog(project)).toHaveLength(0);
