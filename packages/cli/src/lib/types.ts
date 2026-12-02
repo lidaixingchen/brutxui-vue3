@@ -390,6 +390,8 @@ export interface InstalledComponentManifest extends BaselineRegistrySelection {
     /** 仍待应用所选注册表版本的项目相对路径。 */
     pendingFiles?: string[];
     mergeConflicts?: Record<string, PendingMergeConflict>;
+    /** 工作区根相对于组件清单所属项目的路径及根包名称。 */
+    npmDependencyWorkspace?: NpmDependencyTarget;
     /** 组件的 npm 依赖安装目标，路径相对于工作区根目录。 */
     npmDependencyTargets?: NpmDependencyTarget[];
     pendingNpmDependencies?: string[];

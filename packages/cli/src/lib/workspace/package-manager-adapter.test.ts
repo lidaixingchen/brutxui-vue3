@@ -3,65 +3,54 @@ import { PackageManagerAdapter } from './package-manager-adapter.js';
 
 describe('PackageManagerAdapter', () => {
     const deps = ['reka-ui', 'clsx'];
+    const workspaceRoot = '/repo root';
+    const packageRoot = '/repo root/apps/my app';
+    const member = { workspaceRoot, packageRoot, packageName: '@myrepo/ui' };
 
-    describe('Standalone projects', () => {
-        it('builds pnpm add command', () => {
-            const cmd = PackageManagerAdapter.getManualInstallCommand('pnpm', deps);
-            expect(cmd).toBe('pnpm add reka-ui clsx');
-        });
-
-        it('builds yarn add command', () => {
-            const cmd = PackageManagerAdapter.getManualInstallCommand('yarn', deps);
-            expect(cmd).toBe('yarn add reka-ui clsx');
-        });
-
-        it('builds bun add command', () => {
-            const cmd = PackageManagerAdapter.getManualInstallCommand('bun', deps);
-            expect(cmd).toBe('bun add reka-ui clsx');
-        });
-
-        it('builds npm install command', () => {
-            const cmd = PackageManagerAdapter.getManualInstallCommand('npm', deps);
-            expect(cmd).toBe('npm install reka-ui clsx');
+    it.each([
+        ['pnpm', ['add', '--', ...deps]],
+        ['yarn', ['add', ...deps]],
+        ['bun', ['add', ...deps]],
+        ['npm', ['install', ...deps]],
+    ] as const)('builds a standalone %s command', (pm, args) => {
+        expect(PackageManagerAdapter.buildInstallCommand(pm, deps, { packageRoot })).toMatchObject({
+            command: pm, cwd: packageRoot, args,
         });
     });
 
-    describe('Monorepo cross-package routing', () => {
-        const targetPackage = '@myrepo/ui';
-
-        it('explicitly selects the pnpm workspace root for a root destination', () => {
-            const cmd = PackageManagerAdapter.getManualInstallCommand('pnpm', deps, undefined, true);
-            expect(cmd).toBe('pnpm add --workspace-root reka-ui clsx');
+    it('selects the exact pnpm workspace member and quotes its manual command', () => {
+        const spec = PackageManagerAdapter.buildInstallCommand('pnpm', ['@myrepo/dep@workspace:*'], member);
+        expect(spec).toEqual({
+            command: 'pnpm',
+            cwd: packageRoot,
+            pnpmWorkspaceRoot: workspaceRoot,
+            args: ['add', '--', '@myrepo/dep@workspace:*'],
         });
+        const command = PackageManagerAdapter.getManualInstallCommand(spec);
+        expect(command).toContain("pnpm --dir '/repo root/apps/my app' add -- '@myrepo/dep@workspace:*'");
+        expect(command).toContain(process.platform === 'win32'
+            ? "$env:NPM_CONFIG_WORKSPACE_DIR = '/repo root'"
+            : "NPM_CONFIG_WORKSPACE_DIR='/repo root'");
+    });
 
-        it('builds pnpm filtered add command', () => {
-            const cmd = PackageManagerAdapter.getManualInstallCommand('pnpm', deps, targetPackage, true);
-            expect(cmd).toBe('pnpm --filter @myrepo/ui add reka-ui clsx');
-        });
+    it('explicitly selects the pnpm workspace root for a root destination', () => {
+        expect(PackageManagerAdapter.buildInstallCommand('pnpm', deps, { workspaceRoot, packageRoot: workspaceRoot }))
+            .toMatchObject({ cwd: workspaceRoot, pnpmWorkspaceRoot: workspaceRoot, args: ['add', '--workspace-root', '--', ...deps] });
+    });
 
-        it('treats standalone as an ordinary workspace package name', () => {
-            const cmd = PackageManagerAdapter.getManualInstallCommand('pnpm', deps, 'standalone', true);
-            expect(cmd).toBe('pnpm --filter standalone add reka-ui clsx');
+    it.each([
+        ['yarn', ['workspace', member.packageName, 'add', ...deps]],
+        ['bun', ['add', '--filter', member.packageName, ...deps]],
+        ['npm', ['--workspace', member.packageName, 'install', ...deps]],
+    ] as const)('selects the workspace member by package name with %s', (pm, args) => {
+        expect(PackageManagerAdapter.buildInstallCommand(pm, deps, member)).toEqual({
+            command: pm, cwd: workspaceRoot, args,
         });
+    });
 
-        it('builds yarn workspace add command', () => {
-            const cmd = PackageManagerAdapter.getManualInstallCommand('yarn', deps, targetPackage, true);
-            expect(cmd).toBe('yarn workspace @myrepo/ui add reka-ui clsx');
-        });
-
-        it('uses the root check flag for Yarn Classic root installs', () => {
-            const cmd = PackageManagerAdapter.getManualInstallCommand('yarn', deps, undefined, true, true);
-            expect(cmd).toBe('yarn add --ignore-workspace-root-check reka-ui clsx');
-        });
-
-        it('builds bun filter add command', () => {
-            const cmd = PackageManagerAdapter.getManualInstallCommand('bun', deps, targetPackage, true);
-            expect(cmd).toBe('bun add --filter @myrepo/ui reka-ui clsx');
-        });
-
-        it('builds npm workspace install command', () => {
-            const cmd = PackageManagerAdapter.getManualInstallCommand('npm', deps, targetPackage, true);
-            expect(cmd).toBe('npm --workspace @myrepo/ui install reka-ui clsx');
-        });
+    it('uses the root check flag for Yarn Classic root installs', () => {
+        expect(PackageManagerAdapter.buildInstallCommand('yarn', deps, {
+            workspaceRoot, packageRoot: workspaceRoot, classicYarnRoot: true,
+        })).toEqual({ command: 'yarn', cwd: workspaceRoot, args: ['add', '--ignore-workspace-root-check', ...deps] });
     });
 });

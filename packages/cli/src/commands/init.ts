@@ -376,7 +376,7 @@ export async function init(options: InitOptions & { dryRun?: boolean }): Promise
         } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
             failures.push(`${step.cwd} (${message})`);
-            logger.warn(`In ${step.cwd}, run ${command} or retry init.`);
+            logger.warn(`Retry init or run this command in ${step.cwd}:\n${command}`);
         }
     }
     if (failures.length > 0) {

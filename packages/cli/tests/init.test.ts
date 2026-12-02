@@ -128,6 +128,42 @@ describe('init', { timeout: 25000 }, () => {
         }
     });
 
+    it('pins the explicitly selected pnpm workspace when the app has its own workspace', async () => {
+        const cwd = await setupProject({
+            'package.json': { name: 'workspace' },
+            'pnpm-workspace.yaml': 'packages: ["apps/*"]\n',
+            'apps/web app/package.json': { name: 'web', dependencies: { vue: '^3.5.0' } },
+            'apps/web app/pnpm-workspace.yaml': 'packages: []\n',
+            'apps/web app/src/index.css': '@import "tailwindcss";\n',
+        });
+        const app = path.join(cwd, 'apps/web app');
+        const warn = vi.spyOn(logger, 'warn');
+        const info = vi.spyOn(logger, 'info');
+        try {
+            const { init } = await import('../src/commands/init.js');
+            const options = { cwd: app, workspaceRoot: cwd, yes: true, silent: true };
+            await init({ ...options, dryRun: true });
+            const command = info.mock.calls.flat().find(line => line.includes('pnpm --dir') && line.includes(app));
+            expect(command).toContain('NPM_CONFIG_WORKSPACE_DIR');
+            expect(command).toContain(`'${app}'`);
+            expect(runProcess).not.toHaveBeenCalled();
+
+            vi.mocked(runProcess).mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('install failed'));
+            await expect(init(options)).rejects.toThrow('install failed');
+            const expectedOptions = (directory: string) => expect.objectContaining({
+                cwd: directory, env: expect.objectContaining({ NPM_CONFIG_WORKSPACE_DIR: cwd }),
+            });
+            expect(runProcess).toHaveBeenCalledTimes(2);
+            expect(runProcess).toHaveBeenNthCalledWith(1, 'pnpm', ['add', '--workspace-root', '--', ...SHARED_DEPENDENCIES], expectedOptions(cwd));
+            expect(runProcess).toHaveBeenNthCalledWith(2, 'pnpm', ['add', '--', ...COMPONENT_DEPENDENCIES], expectedOptions(app));
+            expect(warn).toHaveBeenCalledWith(expect.stringContaining(command!.split(' (')[1].slice(0, -1)));
+        } finally {
+            info.mockRestore();
+            warn.mockRestore();
+            await fs.remove(cwd);
+        }
+    });
+
     it('retries only the missing dependencies and keeps existing project files', async () => {
         const cwd = await setupProject({
             'src/index.css': '@import "tailwindcss";\n',

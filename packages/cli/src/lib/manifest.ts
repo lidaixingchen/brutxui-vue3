@@ -46,19 +46,25 @@ export interface InstalledManifestEntryInput {
 
 type InstalledRegistrySelection = Pick<InstalledManifestEntryInput, 'item' | 'registrySource' | 'registryBaseSource' | 'version'>;
 export type RegistrySelectionUpdate = InstalledRegistrySelection & Pick<InstalledComponentManifest, 'installedAt' | 'pendingNpmDependencies'>;
+export interface NpmDependencyRegistration {
+    targets: NpmDependencyTarget[];
+    workspace: NpmDependencyTarget;
+}
+
 export type PendingNpmInstallState = Pick<InstalledComponentManifest, 'pendingNpmDependencies' | 'pendingNpmDependencyTargets'>;
 
 export type InstalledComponentIdentity = Pick<
-    InstalledComponentManifest, 'installedAt' | 'version' | 'registrySource' | 'registryBaseSource' | 'mergeConflicts' | 'npmDependencyTargets'
+    InstalledComponentManifest, 'installedAt' | 'version' | 'registrySource' | 'registryBaseSource' | 'mergeConflicts' | 'npmDependencyTargets' | 'npmDependencyWorkspace'
 > & PendingNpmInstallState;
 
 export function getInstalledComponentIdentity(entry?: InstalledComponentManifest): InstalledComponentIdentity | null {
     if (!entry) return null;
-    const { installedAt, version, registrySource, registryBaseSource, mergeConflicts, npmDependencyTargets, pendingNpmDependencies, pendingNpmDependencyTargets } = entry;
+    const { installedAt, version, registrySource, registryBaseSource, mergeConflicts, npmDependencyTargets, npmDependencyWorkspace, pendingNpmDependencies, pendingNpmDependencyTargets } = entry;
     return {
         installedAt, version, registrySource, registryBaseSource,
         ...(mergeConflicts ? { mergeConflicts } : {}),
         ...(npmDependencyTargets ? { npmDependencyTargets } : {}),
+        ...(npmDependencyWorkspace ? { npmDependencyWorkspace } : {}),
         ...(pendingNpmDependencies ? { pendingNpmDependencies } : {}),
         ...(pendingNpmDependencyTargets ? { pendingNpmDependencyTargets } : {}),
     };
@@ -77,6 +83,7 @@ export function assertInstalledComponentIdentity(
             && current.registryBaseSource === expected.registryBaseSource
             && isDeepStrictEqual(current.mergeConflicts, expected.mergeConflicts)
             && isDeepStrictEqual(current.npmDependencyTargets, expected.npmDependencyTargets)
+            && isDeepStrictEqual(current.npmDependencyWorkspace, expected.npmDependencyWorkspace)
             && isDeepStrictEqual(current.pendingNpmDependencies, expected.pendingNpmDependencies)
             && isDeepStrictEqual(current.pendingNpmDependencyTargets, expected.pendingNpmDependencyTargets)
         : current === undefined;
@@ -97,7 +104,7 @@ interface ManifestWriteOptions {
     registrySelections?: readonly RegistrySelectionUpdate[];
     baselineRecoveries?: readonly BaselineRecovery[];
     npmInstallStates?: ReadonlyMap<string, PendingNpmInstallState>;
-    npmDependencyTargets?: ReadonlyMap<string, NpmDependencyTarget[]>;
+    npmDependencyRegistrations?: ReadonlyMap<string, NpmDependencyRegistration>;
     installedFileContents?: ReadonlyMap<string, string>;
 }
 
@@ -201,6 +208,16 @@ function validateManifestEntry(value: unknown, componentName: string): Installed
             || (target.packageName !== undefined && (typeof target.packageName !== 'string' || !target.packageName))))) {
         throw new Error(`Invalid manifest entry for "${componentName}": "npmDependencyTargets" must record workspace package paths.`);
     }
+    let npmDependencyWorkspace: NpmDependencyTarget | undefined;
+    const workspace = value.npmDependencyWorkspace;
+    if (workspace !== undefined) {
+        if (!npmDependencyTargets || !isRecord(workspace) || typeof workspace.path !== 'string'
+            || !/^(?:\.|\.\.(?:\/\.\.)*)$/.test(workspace.path)
+            || (workspace.packageName !== undefined && (typeof workspace.packageName !== 'string' || !workspace.packageName))) {
+            throw new Error(`Invalid manifest entry for "${componentName}": "npmDependencyWorkspace" must identify the workspace root relative to the project.`);
+        }
+        npmDependencyWorkspace = { path: workspace.path, ...(workspace.packageName ? { packageName: workspace.packageName } : {}) };
+    }
     const pendingNpmDependencies = value.pendingNpmDependencies;
     if (pendingNpmDependencies !== undefined) assertStringArray(pendingNpmDependencies, `${componentName}.pendingNpmDependencies`);
     const pendingNpmDependencyTargets = value.pendingNpmDependencyTargets;
@@ -249,6 +266,7 @@ function validateManifestEntry(value: unknown, componentName: string): Installed
         ...(pendingFiles?.length ? { pendingFiles } : {}),
         ...(mergeConflicts ? { mergeConflicts: mergeConflicts as InstalledComponentManifest['mergeConflicts'] } : {}),
         ...(npmDependencyTargets ? { npmDependencyTargets: npmDependencyTargets as InstalledComponentManifest['npmDependencyTargets'] } : {}),
+        ...(npmDependencyWorkspace ? { npmDependencyWorkspace } : {}),
         ...(pendingNpmDependencies?.length ? { pendingNpmDependencies } : {}),
         ...(pendingNpmDependencyTargets ? { pendingNpmDependencyTargets: pendingNpmDependencyTargets as Record<string, string[]> } : {}),
         ...(baselineSources ? { baselineSources: baselineSources as Record<string, BaselineRegistrySelection> } : {}),
@@ -380,7 +398,7 @@ export async function updateInstalledComponents(
     fsAdapter: FileSystemAdapter = defaultDiskFs
 ): Promise<void> {
     if (entries.length === 0 && !options.registrySelections?.length && !options.baselineRecoveries?.length
-        && !options.npmInstallStates?.size && !options.npmDependencyTargets?.size) {
+        && !options.npmInstallStates?.size && !options.npmDependencyRegistrations?.size) {
         return;
     }
 
@@ -449,6 +467,7 @@ async function applyInstalledComponents(
             pendingFiles: entry.pendingFiles,
             mergeConflicts: entry.mergeConflicts,
             npmDependencyTargets: manifest.components[entry.item.name]?.npmDependencyTargets,
+            npmDependencyWorkspace: manifest.components[entry.item.name]?.npmDependencyWorkspace,
             pendingNpmDependencies: entry.pendingNpmDependencies?.length ? entry.pendingNpmDependencies : undefined,
             baselineSources: entry.baselineSources,
             baselineProjections: entry.baselineProjections,
@@ -461,10 +480,12 @@ async function applyInstalledComponents(
     }
 
     let dependenciesChanged = false;
-    for (const [name, targets] of options.npmDependencyTargets ?? []) {
+    for (const [name, { targets, workspace }] of options.npmDependencyRegistrations ?? []) {
         const entry = manifest.components[name];
-        if (!entry || isDeepStrictEqual(entry.npmDependencyTargets, targets)) continue;
+        if (!entry || (isDeepStrictEqual(entry.npmDependencyTargets, targets)
+            && isDeepStrictEqual(entry.npmDependencyWorkspace, workspace))) continue;
         entry.npmDependencyTargets = targets;
+        entry.npmDependencyWorkspace = workspace;
         dependenciesChanged = true;
     }
     for (const [name, state] of options.npmInstallStates ?? []) {

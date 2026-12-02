@@ -280,7 +280,7 @@ async function updateInner(components: string[], options: UpdateOptions, cwd: st
 
     if (result.dependencies.status === 'failed') {
         reportConflicts(result.conflicts);
-        const manual = result.dependencies.manualCommand ? ` Run manually: ${result.dependencies.manualCommand}.` : '';
+        const manual = result.dependencies.manualCommand ? `\nRun manually:\n${result.dependencies.manualCommand}` : '';
         throw new CliError(`Component files were applied, but npm dependencies are pending: ${result.dependencies.packages.join(', ')}. ${result.dependencies.error ?? ''}${manual}`.trim());
     }
 

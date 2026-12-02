@@ -3,6 +3,7 @@ import { StringDecoder } from 'string_decoder';
 
 export interface RunProcessOptions {
     cwd?: string;
+    env?: NodeJS.ProcessEnv;
     /** 子进程 stdio 策略：'inherit' 直接透传；'pipe' 时通过 onStdout/onStderr 转发（stdin 仍继承） */
     stdio?: 'inherit' | 'pipe';
     onStdout?: (line: string) => void;
@@ -62,7 +63,7 @@ const SHELL_METACHARS_PATTERN = /[&|<>^%\r\n]/;
 
 export function runProcess(command: string, args: string[], options: RunProcessOptions = {}): Promise<void> {
     const isWindows = process.platform === 'win32';
-    const { cwd, stdio = 'inherit', onStdout, onStderr } = options;
+    const { cwd, env = process.env, stdio = 'inherit', onStdout, onStderr } = options;
 
     if (SHELL_METACHARS_PATTERN.test(command) || args.some((arg) => SHELL_METACHARS_PATTERN.test(arg))) {
         const offending = SHELL_METACHARS_PATTERN.test(command)
@@ -75,7 +76,7 @@ export function runProcess(command: string, args: string[], options: RunProcessO
         const child = spawn(command, args, {
             cwd,
             shell: isWindows,
-            env: process.env,
+            env,
             stdio: stdio === 'pipe' ? ['inherit', 'pipe', 'pipe'] : 'inherit',
         });
 

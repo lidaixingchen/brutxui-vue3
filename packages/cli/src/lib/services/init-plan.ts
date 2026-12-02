@@ -12,6 +12,7 @@ import { logger } from '../logger.js';
 import { getInstallCommand, installPackages } from '../package-manager.js';
 import { runProcess } from '../run-process.js';
 import type { PackageManager } from '../types.js';
+import { PackageManagerAdapter, type CommandExecutionSpec } from '../workspace/package-manager-adapter.js';
 import { planProjectInitializationFiles } from './init-service.js';
 
 const PACKAGE_MANIFEST = 'package.json';
@@ -25,7 +26,7 @@ interface DependencyStep extends DependencyTarget {
     packageManager: PackageManager;
     missing: string[];
     action: 'add' | 'install' | 'keep';
-    pnpmWorkspaceRoot: boolean;
+    pnpmWorkspaceRoot?: string;
 }
 
 interface PackageManifest {
@@ -85,7 +86,7 @@ async function planDependencies(
     const packageManager = override ?? await detectPackageManager(cwd, fs, {
         fallback: inPnpmWorkspace ? 'pnpm' : 'npm',
     });
-    const step = { ...target, packageManager, missing, pnpmWorkspaceRoot: inPnpmWorkspace && workspaceRoot === cwd };
+    const step = { ...target, packageManager, missing, pnpmWorkspaceRoot: inPnpmWorkspace ? workspaceRoot : undefined };
 
     if (missing.length > 0) return { ...step, action: 'add' };
 
@@ -119,24 +120,35 @@ export async function planInitialization(
     return { files, dependencies };
 }
 
+function pnpmWorkspaceCommand(step: DependencyStep): CommandExecutionSpec | undefined {
+    const { action, cwd, missing, packageManager, pnpmWorkspaceRoot } = step;
+    if (packageManager !== 'pnpm' || !pnpmWorkspaceRoot) return;
+    if (action === 'install') return { command: packageManager, cwd, pnpmWorkspaceRoot, args: ['install'] };
+    return PackageManagerAdapter.buildInstallCommand(packageManager, missing, { packageRoot: cwd, workspaceRoot: pnpmWorkspaceRoot });
+}
+
 export function describeDependencyStep(step: DependencyStep): string {
-    const { packageManager, missing, pnpmWorkspaceRoot, action } = step;
-    if (action === 'install') return `${packageManager} install`;
-    if (action === 'keep') return step.packages.join(', ');
-    if (packageManager === 'pnpm' && pnpmWorkspaceRoot) return `pnpm add -w -- ${missing.join(' ')}`;
-    return getInstallCommand(packageManager, missing);
+    if (step.action === 'keep') return step.packages.join(', ');
+    const workspaceCommand = pnpmWorkspaceCommand(step);
+    if (workspaceCommand) return PackageManagerAdapter.getManualInstallCommand(workspaceCommand);
+    if (step.action === 'install') return `${step.packageManager} install`;
+    return getInstallCommand(step.packageManager, step.missing);
 }
 
 export async function applyDependencyStep(step: DependencyStep): Promise<void> {
-    const { packageManager, missing, pnpmWorkspaceRoot, action, cwd } = step;
+    const { packageManager, missing, action, cwd } = step;
     if (action === 'keep') return;
-    if (action === 'add' && !(packageManager === 'pnpm' && pnpmWorkspaceRoot)) {
+    const workspaceCommand = pnpmWorkspaceCommand(step);
+    if (workspaceCommand) {
+        await PackageManagerAdapter.executeInstall(workspaceCommand);
+        return;
+    }
+    if (action === 'add') {
         await installPackages(packageManager, missing, cwd);
         return;
     }
 
-    const args = action === 'install' ? ['install'] : ['add', '-w', '--', ...missing];
-    await runProcess(packageManager, args, {
+    await runProcess(packageManager, ['install'], {
         cwd,
         stdio: 'pipe',
         onStdout: line => logger.log(line),

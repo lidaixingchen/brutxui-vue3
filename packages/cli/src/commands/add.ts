@@ -342,7 +342,7 @@ async function addInner(
             } else if (mutationResult.dependencies.status === 'installed') {
                 logger.success('✓ Dependencies installed');
             } else if (mutationResult.dependencies.status === 'failed') {
-                const manual = mutationResult.dependencies.manualCommand ? ` Run manually: ${mutationResult.dependencies.manualCommand}.` : '';
+                const manual = mutationResult.dependencies.manualCommand ? `\nRun manually:\n${mutationResult.dependencies.manualCommand}` : '';
                 throw new CliError(`Component files were applied, but npm dependencies are pending: ${mutationResult.dependencies.packages.join(', ')}. ${mutationResult.dependencies.error ?? ''}${manual}`.trim());
             }
         }

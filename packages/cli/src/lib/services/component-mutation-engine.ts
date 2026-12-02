@@ -1046,7 +1046,7 @@ export class ComponentMutationEngine {
             for (const name of npmInstallStates.keys()) {
                 if (!isRegistered(name)) npmInstallStates.delete(name);
             }
-            const npmDependencyTargets = new Map([...dependencyPlan.registrations].filter(([name]) => isRegistered(name)));
+            const npmDependencyRegistrations = new Map([...dependencyPlan.registrations].filter(([name]) => isRegistered(name)));
             const previousNpmStates = new Map(Object.entries(previousManifest?.components ?? {}));
             for (const name of registeredNames) previousNpmStates.delete(name);
             const changedNpmStates = changedDependencyStates(npmInstallStates, previousNpmStates);
@@ -1057,7 +1057,7 @@ export class ComponentMutationEngine {
             const baselineRecoveries = plan.installMode === 'copy' ? undefined
                 : plan.baselineRecoveries?.filter(recovery => !registeredNames.has(recovery.componentName));
             if (manifestEntries.length > 0 || registrySelections.length > 0 || baselineRecoveries?.length
-                || changedNpmStates.size || npmDependencyTargets.size) {
+                || changedNpmStates.size || npmDependencyRegistrations.size) {
                 if (manifestEntries.length > 0) {
                     await ensureGitattributes(this.context.cwd, this.context.fs, transaction);
                 }
@@ -1080,7 +1080,7 @@ export class ComponentMutationEngine {
                     registrySelections,
                     baselineRecoveries,
                     npmInstallStates: changedNpmStates,
-                    npmDependencyTargets,
+                    npmDependencyRegistrations,
                 }, this.context.fs);
                 manifestUpdated = true;
             }

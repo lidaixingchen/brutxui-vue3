@@ -48,7 +48,7 @@ describe('CLI component update plans', { timeout: 30000 }, () => {
     beforeEach(async () => {
         vi.stubEnv('BRUTX_NO_CACHE', '1');
         vi.stubEnv('BRUTX_OFFLINE', '1');
-        const workspaceRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'brutx-cli-update-'));
+        const workspaceRoot = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'brutx-cli-update-')));
         const root = path.join(workspaceRoot, 'project');
         project = {
             root,
@@ -218,16 +218,18 @@ describe('CLI component update plans', { timeout: 30000 }, () => {
         await fs.outputJson(path.join(caller, 'components.json'), { ...targetConfig, workspace: { installDependenciesTo: policy } });
 
         const shim = path.join(project.fakeBin, 'install.cjs');
-        await fs.outputFile(shim, `require('node:fs').appendFileSync(process.env.BRUTX_FAKE_PM_LOG, JSON.stringify(process.argv.slice(2)) + '\\n');`);
+        await fs.outputFile(shim, `require('node:fs').appendFileSync(process.env.BRUTX_FAKE_PM_LOG, JSON.stringify({ args: process.argv.slice(2), cwd: process.cwd(), workspaceRoot: process.env.NPM_CONFIG_WORKSPACE_DIR }) + '\\n');`);
         await fs.outputFile(path.join(project.fakeBin, 'pnpm'), `#!${process.execPath}\nrequire(${JSON.stringify(shim)});\n`, { mode: 0o755 });
         await fs.outputFile(path.join(project.fakeBin, 'pnpm.cmd'), `@echo off\r\n"${process.execPath}" "${shim}" %*\r\n`);
         await fs.outputFile(path.join(project.fakeBin, 'pnpm.ps1'), `& "${process.execPath}" "${shim}" $args\r\n`);
         const attempts = async () => await fs.pathExists(project.installLog)
             ? (await fs.readFile(project.installLog, 'utf-8')).trim().split('\n').map(line => JSON.parse(line))
             : [];
-        const argsFor = (member: string, dependency: string) => member === '.'
-            ? ['add', '--workspace-root', dependency]
-            : ['--filter', `./${member}`, 'add', dependency];
+        const attemptFor = (member: string, dependency: string) => ({
+            cwd: path.join(project.workspaceRoot, member),
+            workspaceRoot: project.workspaceRoot,
+            args: ['add', ...(member === '.' ? ['--workspace-root'] : []), '--', dependency],
+        });
 
         const oldDependency = 'example-old';
         const newDependency = 'example-new';
@@ -236,7 +238,7 @@ describe('CLI component update plans', { timeout: 30000 }, () => {
         await writeItem('card', [card], [], { dependencies: initialDependencies });
         const added = await runCli(project, ['add', 'card', '--filter', '@fixture/ui', '--yes'], { cwd: caller });
         expect(added.code, added.stderr || added.stdout).toBe(0);
-        const addAttempts = firstDependencyOnUpdate ? [] : selection.map(member => argsFor(member, oldDependency));
+        const addAttempts = firstDependencyOnUpdate ? [] : selection.map(member => attemptFor(member, oldDependency));
         expect(await attempts()).toEqual(addAttempts);
         const installedEntry = (await readManifest()).components.card;
         expect(installedEntry.npmDependencyTargets).toEqual(selection.map(member => ({
@@ -248,10 +250,11 @@ describe('CLI component update plans', { timeout: 30000 }, () => {
         await writeItem('card', [card], [], { dependencies: [...initialDependencies, newDependency] });
         const before = await fs.readFile(manifestPath, 'utf-8');
         const preview = await cli('update', 'card', '--dry-run', '--yes');
-        for (const member of ['project', 'caller', '.']) {
-            const command = `pnpm ${argsFor(member, newDependency).join(' ')}`;
-            if (selection.includes(member)) expect(preview).toContain(command);
-            else expect(preview).not.toContain(command);
+        const previewLines = preview.split('\n').filter(line => line.includes('pnpm --dir'));
+        expect(previewLines).toHaveLength(selection.length);
+        for (const member of selection) {
+            const { cwd, args } = attemptFor(member, newDependency);
+            expect(previewLines.some(line => line.includes(cwd) && line.includes(args.join(' ')))).toBe(true);
         }
         expect(await attempts()).toEqual(addAttempts);
         expect(await fs.readFile(manifestPath, 'utf-8')).toBe(before);
@@ -259,7 +262,7 @@ describe('CLI component update plans', { timeout: 30000 }, () => {
         await cli('update', 'card', '--yes');
         expect(await attempts()).toEqual([
             ...addAttempts,
-            ...selection.map(member => argsFor(member, newDependency)),
+            ...selection.map(member => attemptFor(member, newDependency)),
         ]);
         const updatedEntry = (await readManifest()).components.card;
         expect(updatedEntry.npmDependencyTargets).toEqual(installedEntry.npmDependencyTargets);
@@ -296,14 +299,18 @@ fs.writeFileSync(packagePath, JSON.stringify(pkg));
         expect((await readManifest()).components.card.pendingNpmDependencies).toEqual([dependency]);
 
         const beforeRetry = await fs.readFile(manifestPath, 'utf-8');
-        expect(await cli('update', 'card', '--dry-run', '--yes')).toContain('Would update 1 component(s): card');
+        const preview = await cli('update', 'card', '--dry-run', '--yes');
+        const manualCommand = first.stderr.split('Run manually:\n')[1]?.trim();
+        expect(manualCommand).toContain(`add -- ${dependency}`);
+        expect(preview).toContain('Would update 1 component(s): card');
+        expect(preview.split('\n').map(line => line.trim())).toContain(manualCommand);
         expect(await fs.readFile(manifestPath, 'utf-8')).toBe(beforeRetry);
         await fs.outputFile(retryMarker, '');
         expect(await cli('update', 'card', '--yes')).toContain('Update completed for 1 component(s) (0 files merged, 0 added)');
         expect((await readManifest()).components.card.pendingNpmDependencies).toBeUndefined();
         expect((await fs.readJson(projectPackage)).dependencies[dependency]).toBe('1.0.0');
         const attempts = (await fs.readFile(project.installLog, 'utf-8')).trim().split('\n');
-        expect(attempts).toEqual([JSON.stringify(['add', dependency]), JSON.stringify(['add', dependency])]);
+        expect(attempts).toEqual([JSON.stringify(['add', '--', dependency]), JSON.stringify(['add', '--', dependency])]);
         expect(await cli('update', 'card', '--yes')).toContain('All components are up-to-date.');
     });
 
@@ -546,7 +553,7 @@ fs.writeFileSync(packagePath, JSON.stringify(pkg));
         expect(preview.stdout).toContain(`Would install npm dependencies: ${dependency}`);
         expect(await fs.pathExists(project.installLog)).toBe(false);
         expect((await runCli(project, args)).code).toBe(1);
-        expect(await fs.readJson(project.installLog)).toEqual(['add', dependency]);
+        expect(await fs.readJson(project.installLog)).toEqual(['add', '--', dependency]);
         expect((await readManifest()).components[name].dependencies).toEqual([dependency]);
         expect(await fs.readFile(cardPath, 'utf-8')).toBe(markers);
     });
