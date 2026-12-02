@@ -101,7 +101,7 @@
           "default": {
             "declaration": {
               "kind": "expression",
-              "text": "DEFAULT_AUTOPLAY_DELAY",
+              "text": "DEFAULT_AUTOPLAY_INTERVAL_MS",
               "source": {
                 "file": "packages/ui/src/components/carousel/Carousel.vue"
               }

@@ -21,7 +21,7 @@ description: 颜色模式切换组件，支持 icon、button、select 三种显�
 
 ### 图标模式（默认）
 
-点击图标在 light / dark / system 之间循环切换。
+点击图标在 light / dark / system 之间循环切换。下例从 npm 包导入组件。CLI 源码安装时，从项目内的组件入口导入。
 
 ```vue
 <script setup>
@@ -75,7 +75,28 @@ import { ColorModeSwitcher } from 'brutx-ui-vue'
 
 ## 组合式函数
 
-`ColorModeSwitcher` 内部使用 `useTheme()` 组合式函数获取当前颜色模式并切换。生产应用推荐在上层通过 `provideTheme()` 提供主题上下文；内置共享单例仅作为兼容兜底。测试、多应用同页或热更新场景可调用 `destroyBrutxFallbacks()` 集中清理 theme/toast/message 的 fallback 状态。
+`ColorModeSwitcher` 通过 `useTheme()` 读取并切换颜色模式。
+
+- **npm 包安装**可使用 `app.use(BrutxUIPlugin, { theme: { defaultColorMode: 'dark' } })`，也可在祖先组件的 setup 中调用 npm 包提供的 `provideTheme()`。
+- **CLI 源码安装**在祖先组件的 setup 中调用本地 `useTheme.ts` 导出的 `provideTheme()`。源码和 npm 包各自提供主题实例，组件从同一安装来源读取配置。
+
+```vue
+<!-- App.vue（CLI 默认别名） -->
+<script setup lang="ts">
+import { ColorModeSwitcher } from '@/components/ui/color-mode-switcher'
+import { provideTheme } from '@/composables/useTheme'
+
+provideTheme({ defaultColorMode: 'dark' })
+</script>
+
+<template>
+    <ColorModeSwitcher />
+</template>
+```
+
+按 `components.json` 中的别名调整示例中的导入。配置 `sharedBase` 时，本地主题模块位于其 `hooks/useTheme.ts`。
+
+未提供主题时，同一应用内的组件共用后备实例，浏览器中脱离 Vue 组件上下文的调用共用浏览器后备实例。测试隔离或热更新时，npm 包的 `destroyBrutxUI()` 清理该包的后备状态、共享音频运行时和命令式浮层。源码安装的主题后备实例由本地 `useTheme.ts` 的 `destroyFallback()` 清理。由插件或 `provideTheme()` 创建的主题随应用或提供者卸载销毁。
 
 颜色模式会持久化到 `localStorage`（键名 `brutx-color-mode`）。当选择 `system` 时，将跟随系统偏好设置，并监听 `prefers-color-scheme` 媒体查询的变化。
 

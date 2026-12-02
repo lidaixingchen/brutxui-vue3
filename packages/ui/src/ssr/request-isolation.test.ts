@@ -1,10 +1,12 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, expectTypeOf } from 'vitest'
 import { createSSRApp, defineComponent, h } from 'vue'
 import { renderToString } from '@vue/server-renderer'
 import { useToast, provideToast, createToast } from '../composables/useToast'
 import { useTheme, provideTheme, createTheme } from '../composables/useTheme'
 import { useMessage } from '../composables/useMessage'
-import { mountOverlay } from '../lib/render-imperative'
+import { showDialog, type DialogResult } from '../components/dialog/functional'
+import { showMessageBox, type MessageBoxResult } from '../components/message-box/functional'
+import { mountOverlay, type MountOverlayOptions } from '../lib/render-imperative'
 import { BrutxUIPlugin, getGlobalAppContext } from '../plugin'
 import { renderToStringChecked, withSsrDiagnostics } from '../test/ssr-render'
 
@@ -260,5 +262,28 @@ describe('SSR Request Isolation & Context Guards', () => {
         const app = createSSRApp(App)
         const html = await renderToStringChecked(app)
         expect(html).toContain('rendered')
+    })
+
+    it('resolves the overlay, Dialog and MessageBox SSR results', async () => {
+        const Modal = defineComponent({ render: () => h('div', 'overlay') })
+        const props = { title: 'SSR Modal' }
+        const sharedOptions: MountOverlayOptions = { modal: false }
+        const typedOptions: MountOverlayOptions<string> = {
+            ...sharedOptions,
+            defaultResults: { close: 'closed', destroy: 'destroyed' },
+        }
+        const overlay = mountOverlay<typeof props, string>(Modal, props, sharedOptions)
+        const typedOverlay = mountOverlay(Modal, props, typedOptions)
+        const dialog = showDialog()
+        const messageBox = showMessageBox()
+
+        expectTypeOf(overlay.promise).toEqualTypeOf<Promise<string | undefined>>()
+        expectTypeOf(typedOverlay.promise).toEqualTypeOf<Promise<string>>()
+        expectTypeOf(dialog.promise).toEqualTypeOf<Promise<DialogResult | undefined>>()
+        expectTypeOf(messageBox.promise).toEqualTypeOf<Promise<MessageBoxResult>>()
+        await expect(overlay.promise).resolves.toBeUndefined()
+        await expect(typedOverlay.promise).resolves.toBe('closed')
+        await expect(dialog.promise).resolves.toBeUndefined()
+        await expect(messageBox.promise).resolves.toEqual({ action: 'cancel' })
     })
 })

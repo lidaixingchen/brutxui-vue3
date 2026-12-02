@@ -463,20 +463,19 @@ describe('ToastContainer', () => {
             components: { ToastContainer, Toast },
             setup() {
                 toastStore = provideToast({ grouping: true })
-                const { toasts, removeToast } = toastStore
-                return { mode, toasts, removeToast }
+                return { mode }
             },
             template: `
                 <div>
                     <ToastContainer v-if="mode !== 'custom'" />
-                    <ToastContainer v-if="mode !== 'default'" class="custom-toast-container">
+                    <ToastContainer v-if="mode !== 'default'" v-slot="{ toasts }" class="custom-toast-container">
                         <Toast
-                            v-for="toast in toasts"
-                            :key="toast.id"
+                            v-for="{ toast, key, close } in toasts"
+                            :key="key"
                             :title="toast.title"
                             :duration="toast.duration"
                             :count="toast.count"
-                            @close="removeToast(toast.id)"
+                            @close="close"
                         />
                     </ToastContainer>
                 </div>
@@ -554,7 +553,8 @@ describe('ToastContainer', () => {
         original.close()
         await nextTick()
 
-        expect(displayed[0].key).not.toBe(original.key)
+        expect(displayed[0].key).toBe(original.key)
+        expect(displayed[0].close).not.toBe(original.close)
         expect(displayed[0].toast).toMatchObject({ id, count: 2 })
         displayed[0].close()
         await nextTick()
@@ -585,15 +585,6 @@ describe('ToastContainer', () => {
                 })
                 return () => h('div', [
                     h(ToastContainer, { class: 'stock' }),
-                    h(ToastContainer, { class: 'legacy' }, {
-                        default: () => queue.value.map((toast) => h(Toast, {
-                            key: toast.id,
-                            title: toast.title,
-                            duration: toast.duration,
-                            count: toast.count,
-                            onClose: () => removeToast(toast.id),
-                        })),
-                    }),
                     scoped('scoped-first'),
                     scoped('scoped-second'),
                 ])
@@ -601,15 +592,15 @@ describe('ToastContainer', () => {
         }, { global: globalProvide })
 
         const initial = scopedEntries.get('scoped-first')!
-        const closeLegacy = () => wrapper.get('.legacy button[aria-label="Close"]').trigger('click')
-        await closeLegacy()
+        const closeFirst = () => wrapper.get('.scoped-first button[aria-label="Close"]').trigger('click')
+        await closeFirst()
         expect(wrapper.findAll('.animate-out')).toHaveLength(1)
 
         queue.value[0].count = 2
         initial.close()
         await nextTick()
         const updated = scopedEntries.get('scoped-first')!
-        expect(updated.key).not.toBe(initial.key)
+        expect(updated.key).toBe(initial.key)
         expect(updated.key).toBe(scopedEntries.get('scoped-second')!.key)
         expect(removeToast).not.toHaveBeenCalled()
         expect(wrapper.findAll('.animate-out')).toHaveLength(0)
@@ -619,21 +610,22 @@ describe('ToastContainer', () => {
         expect(wrapper.findAll('.animate-out')).toHaveLength(0)
         for (const toast of wrapper.findAllComponents(Toast)) expect(toast.text()).toContain('(2)')
 
-        await closeLegacy()
+        await closeFirst()
         queue.value[0].count = 3
         queue.value[0].count = 2
         updated.close()
         await nextTick()
         const renewed = scopedEntries.get('scoped-first')!
-        expect(renewed.key).not.toBe(updated.key)
+        expect(renewed.key).toBe(updated.key)
         expect(renewed.key).toBe(scopedEntries.get('scoped-second')!.key)
         expect(removeToast).not.toHaveBeenCalled()
         expect(wrapper.findAll('.animate-out')).toHaveLength(0)
 
-        await closeLegacy()
+        await closeFirst()
         queue.value[0].count = 1
         await nextTick()
         expect(scopedEntries.get('scoped-first')!.key).toBe(renewed.key)
+        expect(scopedEntries.get('scoped-first')!.close).toBe(renewed.close)
         queue.value = [{ ...queue.value[0] }]
         await nextTick()
         expect(scopedEntries.get('scoped-second')!.key).toBe(renewed.key)
@@ -724,14 +716,14 @@ describe('ToastContainer', () => {
             components: { ToastContainer, Toast },
             setup() {
                 toastStore = provideToast()
-                return { toasts: toastStore.toasts }
             },
             template: `
-                <ToastContainer :stack="{ maxVisible: 3 }">
+                <ToastContainer v-slot="{ toasts }" :stack="{ maxVisible: 3 }">
                     <Toast
-                        v-for="toast in toasts"
-                        :key="toast.id"
+                        v-for="{ toast, key, close } in toasts"
+                        :key="key"
                         :title="toast.title"
+                        @close="close"
                     />
                 </ToastContainer>
             `
@@ -767,14 +759,14 @@ describe('ToastContainer', () => {
             components: { ToastContainer, Toast },
             setup() {
                 toastStore = provideToast()
-                return { toasts: toastStore.toasts }
             },
             template: `
-                <ToastContainer :stack="{ maxVisible: 0 }">
+                <ToastContainer v-slot="{ toasts }" :stack="{ maxVisible: 0 }">
                     <Toast
-                        v-for="toast in toasts"
-                        :key="toast.id"
+                        v-for="{ toast, key, close } in toasts"
+                        :key="key"
                         :title="toast.title"
+                        @close="close"
                     />
                 </ToastContainer>
             `

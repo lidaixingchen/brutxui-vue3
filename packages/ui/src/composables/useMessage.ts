@@ -73,6 +73,7 @@ function ensureMounted(): void {
     if (instance) return
     instance = mountOverlay(MessageContainer, {}, {
         modal: false,
+        scope: 'global',
     })
     registerBeforeUnload()
 }
@@ -161,8 +162,5 @@ export function destroyFallback(): void {
         instance = null
     }
 }
-
-/** @deprecated 请使用 {@link destroyFallback} */
-export const destroyMessageSystem = destroyFallback
 
 setMessageStoreChangeListener(scheduleGC)

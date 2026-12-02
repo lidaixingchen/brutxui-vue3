@@ -235,12 +235,3 @@ export const HARDCORE_INPUT_SHAKE_DELAY_MS = 10
 
 /** Shake animation duration (ms)，与 HardcoreInput.vue 样式中的 input-shake 0.35s 对齐 */
 export const HARDCORE_INPUT_SHAKE_ANIMATION_MS = 350
-
-// ── Carousel ──────────────────────────────────────────────────
-
-/**
- * 默认自动播放延迟（毫秒）。
- * 与 DEFAULT_AUTOPLAY_INTERVAL_MS 同语义（自动播放间隔），保留别名以兼容 Carousel 消费方，
- * 避免双数据源漂移。
- */
-export const DEFAULT_AUTOPLAY_DELAY_MS = DEFAULT_AUTOPLAY_INTERVAL_MS

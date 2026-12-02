@@ -94,7 +94,7 @@ import { CopyToClipboard } from 'brutx-ui-vue'
 
 ## Composable
 
-For a custom copy control, import `useClipboard()` from `brutx-ui-vue` or `brutx-ui-vue/useClipboard`. Its readonly `state` is `idle`, `copied`, or `failed`, and the `copied` boolean reflects the success state. Each `copy(text)` call returns a Promise reporting whether that write succeeded.
+For a custom copy control, import `useClipboard()` from `brutx-ui-vue` or `brutx-ui-vue/useClipboard`. The `UseClipboardReturn` type includes a readonly `state` of `idle`, `copied`, or `failed`. The readonly boolean `copied` indicates whether `state` is `copied`. Each `copy(text)` call returns a Promise reporting whether that write succeeded.
 
 ## API Reference
 

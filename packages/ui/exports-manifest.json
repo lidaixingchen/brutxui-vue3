@@ -793,13 +793,6 @@
       "public": true
     },
     {
-      "id": "composable:useDialogEnhanced",
-      "source": "src/composables/useDialogEnhanced.ts",
-      "owner": "composable:useDialogEnhanced",
-      "layer": "runtime/helper",
-      "public": true
-    },
-    {
       "id": "composable:useDialogGeometry",
       "source": "src/composables/useDialogGeometry.ts",
       "owner": "composable:useDialogGeometry",
@@ -1416,8 +1409,8 @@
         },
         {
           "source": "./composables/useMessage",
-          "sourceName": "destroyMessageSystem",
-          "publicName": "destroyMessageSystem",
+          "sourceName": "destroyFallback",
+          "publicName": "destroyMessageFallback",
           "kind": "value"
         },
         {
@@ -1448,12 +1441,6 @@
           "source": "./composables/destroyFallbacks",
           "sourceName": "destroyBrutxUI",
           "publicName": "destroyBrutxUI",
-          "kind": "value"
-        },
-        {
-          "source": "./composables/destroyFallbacks",
-          "sourceName": "destroyBrutxFallbacks",
-          "publicName": "destroyBrutxFallbacks",
           "kind": "value"
         },
         {
@@ -2718,12 +2705,6 @@
         },
         {
           "source": "./composables/useCarousel",
-          "sourceName": "DEFAULT_AUTOPLAY_DELAY",
-          "publicName": "DEFAULT_AUTOPLAY_DELAY",
-          "kind": "value"
-        },
-        {
-          "source": "./composables/useCarousel",
           "sourceName": "UseCarouselOptions",
           "publicName": "UseCarouselOptions",
           "kind": "type"
@@ -2762,24 +2743,6 @@
           "source": "./composables/useCarouselEnhanced",
           "sourceName": "UseCarouselEnhancedOptions",
           "publicName": "UseCarouselEnhancedOptions",
-          "kind": "type"
-        },
-        {
-          "source": "./composables/useDialogEnhanced",
-          "sourceName": "useDialogEnhanced",
-          "publicName": "useDialogEnhanced",
-          "kind": "value"
-        },
-        {
-          "source": "./composables/useDialogEnhanced",
-          "sourceName": "UseDialogEnhancedOptions",
-          "publicName": "UseDialogEnhancedOptions",
-          "kind": "type"
-        },
-        {
-          "source": "./composables/useDialogEnhanced",
-          "sourceName": "UseDialogEnhancedReturn",
-          "publicName": "UseDialogEnhancedReturn",
           "kind": "type"
         },
         {
@@ -3708,27 +3671,9 @@
         },
         {
           "source": "./lib/render-imperative",
-          "sourceName": "renderImperative",
-          "publicName": "renderImperative",
-          "kind": "value"
-        },
-        {
-          "source": "./lib/render-imperative",
           "sourceName": "mountOverlay",
           "publicName": "mountOverlay",
           "kind": "value"
-        },
-        {
-          "source": "./lib/render-imperative",
-          "sourceName": "RenderImperativeOptions",
-          "publicName": "RenderImperativeOptions",
-          "kind": "type"
-        },
-        {
-          "source": "./lib/render-imperative",
-          "sourceName": "RenderImperativeReturn",
-          "publicName": "RenderImperativeReturn",
-          "kind": "type"
         },
         {
           "source": "./lib/render-imperative",
@@ -5151,7 +5096,6 @@
         "composable:useClearable",
         "composable:useDialog",
         "composable:useDialogGeometry",
-        "composable:useDialogEnhanced",
         "composable:useMessageBox",
         "composable:useStepper",
         "composable:useFormFieldValidation",
@@ -5246,12 +5190,6 @@
           "source": "./useMessage",
           "sourceName": "destroyFallback",
           "publicName": "destroyMessageFallback",
-          "kind": "value"
-        },
-        {
-          "source": "./useMessage",
-          "sourceName": "destroyMessageSystem",
-          "publicName": "destroyMessageSystem",
           "kind": "value"
         },
         {
@@ -5351,12 +5289,6 @@
           "kind": "value"
         },
         {
-          "source": "./destroyFallbacks",
-          "sourceName": "destroyBrutxFallbacks",
-          "publicName": "destroyBrutxFallbacks",
-          "kind": "value"
-        },
-        {
           "source": "./useLocale",
           "sourceName": "useLocale",
           "publicName": "useLocale",
@@ -5438,24 +5370,6 @@
           "source": "./useDialogGeometry",
           "sourceName": "ResizeCorner",
           "publicName": "ResizeCorner",
-          "kind": "type"
-        },
-        {
-          "source": "./useDialogEnhanced",
-          "sourceName": "useDialogEnhanced",
-          "publicName": "useDialogEnhanced",
-          "kind": "value"
-        },
-        {
-          "source": "./useDialogEnhanced",
-          "sourceName": "UseDialogEnhancedOptions",
-          "publicName": "UseDialogEnhancedOptions",
-          "kind": "type"
-        },
-        {
-          "source": "./useDialogEnhanced",
-          "sourceName": "UseDialogEnhancedReturn",
-          "publicName": "UseDialogEnhancedReturn",
           "kind": "type"
         },
         {
@@ -11092,12 +11006,6 @@
           "sourceName": "destroyBrutxUI",
           "publicName": "destroyBrutxUI",
           "kind": "value"
-        },
-        {
-          "source": "../composables/destroyFallbacks",
-          "sourceName": "destroyBrutxFallbacks",
-          "publicName": "destroyBrutxFallbacks",
-          "kind": "value"
         }
       ],
       "source": "src/entries/destroyFallbacks.ts",
@@ -11207,12 +11115,6 @@
         "composable:useCarousel"
       ],
       "exports": [
-        {
-          "source": "../composables/useCarousel",
-          "sourceName": "DEFAULT_AUTOPLAY_DELAY",
-          "publicName": "DEFAULT_AUTOPLAY_DELAY",
-          "kind": "value"
-        },
         {
           "source": "../composables/useCarousel",
           "sourceName": "UseCarouselOptions",
@@ -11659,63 +11561,6 @@
       }
     },
     {
-      "id": "composable:useDialogEnhanced",
-      "subpath": "./useDialogEnhanced",
-      "kind": "composable",
-      "moduleIds": [
-        "composable:useDialogEnhanced"
-      ],
-      "exports": [
-        {
-          "source": "../composables/useDialogEnhanced",
-          "sourceName": "UseDialogEnhancedOptions",
-          "publicName": "UseDialogEnhancedOptions",
-          "kind": "type"
-        },
-        {
-          "source": "../composables/useDialogEnhanced",
-          "sourceName": "UseDialogEnhancedReturn",
-          "publicName": "UseDialogEnhancedReturn",
-          "kind": "type"
-        },
-        {
-          "source": "../composables/useDialogEnhanced",
-          "sourceName": "DraggableDialogOptions",
-          "publicName": "DraggableDialogOptions",
-          "kind": "type"
-        },
-        {
-          "source": "../composables/useDialogEnhanced",
-          "sourceName": "ResizableDialogOptions",
-          "publicName": "ResizableDialogOptions",
-          "kind": "type"
-        },
-        {
-          "source": "../composables/useDialogEnhanced",
-          "sourceName": "ResizeCorner",
-          "publicName": "ResizeCorner",
-          "kind": "type"
-        },
-        {
-          "source": "../composables/useDialogEnhanced",
-          "sourceName": "isInteractiveElement",
-          "publicName": "isInteractiveElement",
-          "kind": "value"
-        },
-        {
-          "source": "../composables/useDialogEnhanced",
-          "sourceName": "useDialogEnhanced",
-          "publicName": "useDialogEnhanced",
-          "kind": "value"
-        }
-      ],
-      "source": "src/entries/useDialogEnhanced.ts",
-      "output": {
-        "import": "./dist/composables/useDialogEnhanced.js",
-        "types": "./dist/entries/useDialogEnhanced.d.ts"
-      }
-    },
-    {
       "id": "composable:useDialogGeometry",
       "subpath": "./useDialogGeometry",
       "kind": "composable",
@@ -12006,12 +11851,6 @@
           "source": "../composables/useMessage",
           "sourceName": "destroyFallback",
           "publicName": "destroyFallback",
-          "kind": "value"
-        },
-        {
-          "source": "../composables/useMessage",
-          "sourceName": "destroyMessageSystem",
-          "publicName": "destroyMessageSystem",
           "kind": "value"
         }
       ],

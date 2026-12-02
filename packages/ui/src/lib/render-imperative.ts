@@ -7,6 +7,7 @@ import {
     getCurrentInstance,
     inject,
     provide,
+    type App,
     type Component,
     type AppContext,
     type Ref,
@@ -26,24 +27,34 @@ import {
 } from './modal-layer-stack'
 import { FALLBACK_LOCALE_INJECTION_KEY, LOCALE_INJECTION_KEY } from '../composables/useLocale'
 
-export interface MountOverlayOptions<R = never> {
+interface OverlayHostOptions {
     /** 注入的 AppContext，默认自动继承当前组件实例或全局 AppContext */
     appContext?: AppContext
+    /** 共享宿主可独立于提供注入上下文的应用存活。 */
+    scope?: 'app' | 'global'
     /** 过渡离场动画持续时间（毫秒），用于守护自动物理 GC */
     transitionDuration?: number
     /** 自定义基准或指定 z-index（若不指定则按栈层级自动步进） */
     zIndex?: number
     /** 是否作为独占模态浮层参与全局层级栈调度（默认 true；通知架等常驻宿主可设为 false） */
     modal?: boolean
-    /** @deprecated 无头原语自带 ESC 路由，保留仅供兼容 */
-    enableEsc?: boolean
     /** 关闭时的回调（触发关闭动效时调用） */
     onClose?: () => void
     /** 完全销毁/GC 移除时的回调 */
     onDestroy?: () => void
-    /** 无参关闭（含 SSR）及销毁的终态。配置后，关闭和销毁请求在通知同步监听器前结算。 */
-    defaultResults?: { close: R; destroy: R }
 }
+
+interface OverlayOptionsWithDefaults<R> extends OverlayHostOptions {
+    /** 无参关闭（含 SSR）及销毁的终态。 */
+    defaultResults: { close: R; destroy: R }
+    /** 客户端首次结算时调用。 */
+    onSettle?: (result: R | undefined) => void
+}
+
+/** 使用结果类型参数时须同时提供关闭和销毁的默认值。 */
+export type MountOverlayOptions<R = never> = [R] extends [never]
+    ? OverlayHostOptions & { defaultResults?: undefined }
+    : OverlayOptionsWithDefaults<R>
 
 export interface OverlayInstanceHandle<R = unknown> {
     /** 触发受控关闭：置 open 为 false 播放离场动效并在动画结束后自动 GC */
@@ -63,13 +74,31 @@ export type OverlayPropsFactory<P extends object = Record<string, unknown>, R = 
 }) => P
 
 const activeOverlays = new Set<() => void>()
+const overlayOwners = new WeakMap<App, { unmounted: boolean; overlays: Set<() => void> }>()
+
+export function trackOverlayOwner(app: App) {
+    const existing = overlayOwners.get(app)
+    if (existing) return existing
+
+    const lifetime = { unmounted: false, overlays: new Set<() => void>() }
+    overlayOwners.set(app, lifetime)
+    app.onUnmount(() => {
+        lifetime.unmounted = true
+        destroyOverlays(lifetime.overlays)
+    })
+    return lifetime
+}
 
 /**
  * 销毁当前所有活跃的命令式弹层容器（供测试沙箱 afterEach 或全局清理使用）
  */
 export function destroyAllOverlays(): void {
-    const toDestroy = Array.from(activeOverlays)
-    activeOverlays.clear()
+    destroyOverlays(activeOverlays)
+}
+
+function destroyOverlays(overlays: Set<() => void>): void {
+    const toDestroy = Array.from(overlays)
+    overlays.clear()
     for (const destroyFn of toDestroy) {
         try {
             destroyFn()
@@ -110,21 +139,21 @@ export function captureImperativeAppContext(): AppContext | undefined {
  */
 export function mountOverlay<P extends object = Record<string, unknown>, R = unknown>(
     component: Component,
-    propsOrFactory?: P | OverlayPropsFactory<P, R>,
-    options?: MountOverlayOptions,
+    propsOrFactory: P | OverlayPropsFactory<P, R> | undefined,
+    options: OverlayOptionsWithDefaults<R>,
 ): OverlayInstanceHandle<R>
 export function mountOverlay<P extends object = Record<string, unknown>, R = unknown>(
     component: Component,
     propsOrFactory?: P | OverlayPropsFactory<P, R>,
-    options?: MountOverlayOptions<R>,
-): OverlayInstanceHandle<R>
+    options?: MountOverlayOptions | OverlayOptionsWithDefaults<R>,
+): OverlayInstanceHandle<R | undefined>
 export function mountOverlay<P extends object = Record<string, unknown>, R = unknown>(
     component: Component,
-    propsOrFactory: P | OverlayPropsFactory<P, R> = {} as P,
-    options: MountOverlayOptions<R> = {},
-): OverlayInstanceHandle<R> {
+    propsOrFactory?: P | OverlayPropsFactory<P, R>,
+    options: MountOverlayOptions | OverlayOptionsWithDefaults<R> = {},
+): OverlayInstanceHandle<R | undefined> {
     const { defaultResults } = options
-    const defaultCloseResult = defaultResults?.close as R
+    const defaultCloseResult = defaultResults?.close
     if (!canUseDocumentBody()) {
         return {
             close: () => {},
@@ -133,13 +162,22 @@ export function mountOverlay<P extends object = Record<string, unknown>, R = unk
         }
     }
 
+    const resolvedAppContext = options.appContext ?? captureImperativeAppContext() ?? getGlobalAppContext()
+    const app = resolvedAppContext?.app
+    const owner = app && options.scope !== 'global' ? trackOverlayOwner(app) : undefined
+    if (owner?.unmounted) {
+        return {
+            close: () => {},
+            destroy: () => {},
+            promise: Promise.resolve(defaultResults?.destroy),
+        }
+    }
+
     const doc = getDocument()!
     const container = doc.createElement('div')
     const isOpen = ref(true)
     const invokingElement = doc.activeElement
     const order = nextModalLayerOrder()
-
-    const resolvedAppContext = options.appContext ?? captureImperativeAppContext() ?? getGlobalAppContext()
 
     const isModal = options.modal ?? true
     const previousLayer = readHighestModalLayer(doc)
@@ -153,16 +191,24 @@ export function mountOverlay<P extends object = Record<string, unknown>, R = unk
     let isResolved = false
     let isClosed = false
     let isDestroyed = false
+    let isMounting = false
     let destroyTimer: ReturnType<typeof setTimeout> | undefined
 
-    let resolvePromise!: (val: R) => void
+    let resolvePromise!: (val: R | undefined) => void
     let rejectPromise!: (err: unknown) => void
 
-    const promise = new Promise<R>((resolve, reject) => {
+    const promise = new Promise<R | undefined>((resolve, reject) => {
         resolvePromise = (val) => {
             if (!isResolved) {
                 isResolved = true
                 resolve(val)
+                if ('onSettle' in options) {
+                    try {
+                        options.onSettle?.(val)
+                    } catch {
+                        // 外部回调抛错时仍完成浮层的离场和清理。
+                    }
+                }
             }
         }
         rejectPromise = (err) => {
@@ -176,11 +222,10 @@ export function mountOverlay<P extends object = Record<string, unknown>, R = unk
     const handleClose = (result = defaultCloseResult): void => {
         if (isClosed || isDestroyed) return
         isClosed = true
-        if (defaultResults) resolvePromise(result)
+        resolvePromise(result)
         isOpen.value = false
 
         releaseModalLayer?.()
-        if (!defaultResults) resolvePromise(result)
 
         try {
             options.onClose?.()
@@ -198,11 +243,11 @@ export function mountOverlay<P extends object = Record<string, unknown>, R = unk
         }
     }
 
-    const handleDestroy = (result = defaultResults?.destroy as R): void => {
+    const handleDestroy = (result = defaultResults?.destroy): void => {
         if (isDestroyed) return
         isDestroyed = true
         isClosed = true
-        if (defaultResults) resolvePromise(result)
+        resolvePromise(result)
 
         if (destroyTimer) {
             clearTimeout(destroyTimer)
@@ -211,7 +256,7 @@ export function mountOverlay<P extends object = Record<string, unknown>, R = unk
 
         releaseModalLayer?.()
         activeOverlays.delete(handleDestroy)
-        if (!defaultResults) resolvePromise(result)
+        owner?.overlays.delete(handleDestroy)
 
         try {
             options.onDestroy?.()
@@ -219,6 +264,10 @@ export function mountOverlay<P extends object = Record<string, unknown>, R = unk
             // 防御外部 onDestroy 抛错
         }
 
+        if (!isMounting) unmount()
+    }
+
+    function unmount() {
         try {
             render(null, container)
         } finally {
@@ -227,6 +276,7 @@ export function mountOverlay<P extends object = Record<string, unknown>, R = unk
     }
 
     activeOverlays.add(handleDestroy)
+    owner?.overlays.add(handleDestroy)
 
     // 构建包装组件，为 propsFactory 或普通 props 提供响应式与生命周期绑定
     const WrapperComponent = defineComponent({
@@ -269,12 +319,16 @@ export function mountOverlay<P extends object = Record<string, unknown>, R = unk
     }
 
     try {
+        isMounting = true
         doc.body!.appendChild(container)
         render(vnode, container)
     } catch (err) {
         rejectPromise(err)
         handleDestroy()
         throw err
+    } finally {
+        isMounting = false
+        if (isDestroyed) unmount()
     }
 
     return {
@@ -283,28 +337,3 @@ export function mountOverlay<P extends object = Record<string, unknown>, R = unk
         promise,
     }
 }
-
-export type RenderImperativeOptions = MountOverlayOptions
-
-export interface RenderImperativeReturn {
-    destroy: () => void
-}
-
-/**
- * @deprecated 请使用 {@link mountOverlay}。
- * 命令式渲染挂载组件的兼容包装工具。
- */
-export function renderImperative(
-    component: Component,
-    props: Record<string, unknown> = {},
-    options: RenderImperativeOptions = {}
-): RenderImperativeReturn {
-    const handle = mountOverlay(component, props, {
-        modal: false,
-        ...options,
-    })
-    return {
-        destroy: handle.destroy,
-    }
-}
-

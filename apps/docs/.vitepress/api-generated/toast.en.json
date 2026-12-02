@@ -395,7 +395,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toast/ToastContainer.vue",
-            "line": 46
+            "line": 49
           },
           "origin": "declared",
           "required": false,
@@ -433,7 +433,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toast/ToastContainer.vue",
-            "line": 47
+            "line": 50
           },
           "origin": "declared",
           "required": false,
@@ -465,7 +465,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toast/ToastContainer.vue",
-            "line": 48
+            "line": 51
           },
           "origin": "declared",
           "required": false,

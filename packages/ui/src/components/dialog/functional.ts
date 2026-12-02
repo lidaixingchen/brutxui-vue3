@@ -54,7 +54,7 @@ export interface ShowDialogOptions<T = unknown> {
     onCancel?: () => void
 }
 
-export type DialogInstance<T = unknown> = OverlayInstanceHandle<DialogResult<T>>
+export type DialogInstance<T = unknown> = OverlayInstanceHandle<DialogResult<T> | undefined>
 
 function renderSlot(slotVal: RenderableContent | undefined): VNode | null {
     if (!slotVal) return null
@@ -115,7 +115,6 @@ function getDialogEnhancedProps<T>(options: ShowDialogOptions<T>): Record<string
 export function showDialog<T = unknown>(options: ShowDialogOptions<T> = {}): DialogInstance<T> {
     let overlayContext: {
         close: (result?: DialogResult<T>) => void
-        destroy: (result?: DialogResult<T>) => void
     } | null = null
 
     const DialogImperativeWrapper = defineComponent({
@@ -187,17 +186,14 @@ export function showDialog<T = unknown>(options: ShowDialogOptions<T> = {}): Dia
         },
     })
 
-    const handle = mountOverlay<Record<string, unknown>, DialogResult<T>>(
+    const handle = mountOverlay<Record<string, unknown>, DialogResult<T> | undefined>(
         DialogImperativeWrapper,
         (context) => {
             overlayContext = context
             return {
                 open: context.isOpen.value,
                 'onUpdate:open': (val: boolean) => {
-                    if (!val) {
-                        options.onCancel?.()
-                        context.close({ action: 'cancel' })
-                    }
+                    if (!val) context.close({ action: 'cancel' })
                 },
             }
         },
@@ -205,22 +201,15 @@ export function showDialog<T = unknown>(options: ShowDialogOptions<T> = {}): Dia
             appContext: options.appContext,
             transitionDuration: options.transitionDuration,
             modal: false,
+            defaultResults: { close: undefined, destroy: { action: 'destroy' } },
+            onSettle: (result) => {
+                if (result?.action === 'cancel') options.onCancel?.()
+            },
         }
     )
 
     return {
         ...handle,
-        close: (result = { action: 'close' }) => {
-            if (result.action === 'cancel') {
-                options.onCancel?.()
-            }
-            handle.close(result)
-        },
-        destroy: (result = { action: 'destroy' }) => {
-            if (result.action === 'cancel') {
-                options.onCancel?.()
-            }
-            handle.destroy(result)
-        },
+        close: (result = { action: 'close' }) => handle.close(result),
     }
 }

@@ -454,10 +454,6 @@
             "types": "./dist/entries/useDialog.d.ts",
             "import": "./dist/composables/useDialog.js"
         },
-        "./useDialogEnhanced": {
-            "types": "./dist/entries/useDialogEnhanced.d.ts",
-            "import": "./dist/composables/useDialogEnhanced.js"
-        },
         "./useDialogGeometry": {
             "types": "./dist/entries/useDialogGeometry.d.ts",
             "import": "./dist/composables/useDialogGeometry.js"
@@ -588,7 +584,7 @@
         "reka-ui": "^2.9.0",
         "tailwindcss": "^4.0.0",
         "v-calendar": "^3.0.0",
-        "vee-validate": "^4.0.0",
+        "vee-validate": "^4.15.1",
         "vue": "^3.5.0"
     },
     "peerDependenciesMeta": {

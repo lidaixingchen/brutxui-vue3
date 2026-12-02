@@ -17,7 +17,6 @@ export interface MessageBoxResult {
 export interface MessageBoxOptions extends Omit<MessageBoxProps, 'open'> {
     appContext?: AppContext
     transitionDuration?: number
-    enableEsc?: boolean
 }
 
 export type MessageBoxInstance = OverlayInstanceHandle<MessageBoxResult>
@@ -26,7 +25,7 @@ export type MessageBoxInstance = OverlayInstanceHandle<MessageBoxResult>
  * 命令式展示 MessageBox 弹层
  */
 export function showMessageBox(options: MessageBoxOptions = {}): MessageBoxInstance {
-    const { appContext, transitionDuration, enableEsc, ...componentProps } = options
+    const { appContext, transitionDuration, ...componentProps } = options
 
     return mountOverlay<MessageBoxProps, MessageBoxResult>(
         MessageBox,
@@ -49,7 +48,6 @@ export function showMessageBox(options: MessageBoxOptions = {}): MessageBoxInsta
             appContext,
             transitionDuration,
             modal: false,
-            enableEsc,
             defaultResults: { close: { action: 'cancel' }, destroy: { action: 'destroy' } },
         }
     )

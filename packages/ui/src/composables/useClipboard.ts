@@ -8,13 +8,14 @@ type ClipboardFeedback = 'idle' | 'copied' | 'failed'
 
 export interface UseClipboardReturn {
     copy: (text: string) => Promise<boolean>
+    state: Readonly<Ref<ClipboardFeedback>>
     copied: Readonly<Ref<boolean>>
     isSupported: Readonly<Ref<boolean>>
 }
 
 export function useClipboard(
     options: { duration?: MaybeRefOrGetter<number> } = {},
-): UseClipboardReturn & { state: Readonly<Ref<ClipboardFeedback>> } {
+): UseClipboardReturn {
     const state = ref<ClipboardFeedback>('idle')
     const isSupported = ref(!!getNavigator()?.clipboard?.writeText)
 

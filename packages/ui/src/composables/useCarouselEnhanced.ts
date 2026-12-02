@@ -1,5 +1,6 @@
 import { readonly, ref, toValue, type MaybeRefOrGetter } from 'vue'
-import { DEFAULT_AUTOPLAY_DELAY, useCarouselPlayback, type UseCarouselOptions } from './useCarousel'
+import { DEFAULT_AUTOPLAY_INTERVAL_MS } from '../lib/defaults'
+import { useCarouselPlayback, type UseCarouselOptions } from './useCarousel'
 
 const DEFAULT_PROGRESS_INTERVAL = 50
 
@@ -18,7 +19,7 @@ export function useCarouselEnhanced(options: UseCarouselEnhancedOptions = {}) {
         stopProgressTimer()
         if (!toValue(options.trackProgress)) return
 
-        const delay = toValue(options.autoplayDelay) ?? DEFAULT_AUTOPLAY_DELAY
+        const delay = toValue(options.autoplayDelay) ?? DEFAULT_AUTOPLAY_INTERVAL_MS
         const interval = toValue(options.progressInterval) ?? DEFAULT_PROGRESS_INTERVAL
         // delay/interval 非法（<= 0）时提前返回，避免除零与 Infinity/NaN
         if (interval <= 0 || delay <= 0) return

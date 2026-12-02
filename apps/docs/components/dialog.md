@@ -200,7 +200,7 @@ const instance = showDialog({
 | `beforeClose` | `() => boolean \| Promise<boolean>` | — | 返回 `false` 可阻止内置关闭操作 |
 | `onCancel` | `() => void` | — | 内置关闭操作获准后调用一次 |
 
-`showDialog()` 返回 `DialogInstance<T>`，包含 `close()`、`destroy()` 方法及返回 `DialogResult<T>` 的 `promise`。内置关闭操作获准后，`promise` 解析为 `{ action: 'cancel' }`。
+`showDialog()` 返回 `DialogInstance<T>`，包含 `close()`、`destroy()` 方法和 `Promise<DialogResult<T> | undefined>` 类型的 `promise`。内置关闭操作获准后，结果为 `{ action: 'cancel' }`。在服务端调用或由全局清理结束仍未结算的对话框时，结果为 `undefined`。
 
 声明式 Dialog 与 `showDialog()`、`showMessageBox()` 共用当前文档的活动模态层级。默认打开的面板显示在已有模态面板之上。传入 `zIndex` 时，面板与遮罩使用该值。低于已有模态的 `showDialog()` 面板在成为最上层模态后接收指针、焦点和 Escape。
 

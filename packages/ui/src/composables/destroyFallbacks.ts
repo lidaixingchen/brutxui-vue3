@@ -20,6 +20,3 @@ export function destroyBrutxUI(): void {
         }
     }
 }
-
-/** @deprecated 请使用 {@link destroyBrutxUI}（同一实现的更清晰命名） */
-export const destroyBrutxFallbacks = destroyBrutxUI

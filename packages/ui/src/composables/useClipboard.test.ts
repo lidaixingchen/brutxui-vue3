@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { effectScope, ref } from 'vue'
 import { useClipboard, DEFAULT_COPIED_DURATION } from './useClipboard'
+import type { UseClipboardReturn } from './useClipboard'
 
 function deferredWrite() {
     let resolve!: () => void
@@ -122,7 +123,7 @@ describe('useClipboard', () => {
         vi.spyOn(console, 'error').mockImplementation(() => {})
 
         const duration = ref(DEFAULT_COPIED_DURATION)
-        const { copy, copied, state } = useClipboard({ duration })
+        const { copy, copied, state }: UseClipboardReturn = useClipboard({ duration })
         await expect(copy('first')).resolves.toBe(true)
         expect(copied.value).toBe(true)
 

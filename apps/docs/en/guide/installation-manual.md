@@ -32,11 +32,21 @@ pnpm add reka-ui class-variance-authority clsx tailwind-merge @lucide/vue
 
 ### Optional Dependencies (Install on Demand)
 
-If using specific advanced components, install their corresponding dependencies:
+`vee-validate@^4.15.1` and `embla-carousel-vue@^8.6.0` are optional peers for Form and Carousel, respectively. Install both when Node.js loads the npm package’s ESM root entry directly. The root statically loads both dependency chains even when you import only `useTheme`. A standalone subpath such as `brutx-ui-vue/useTheme` bypasses both chains. With a bundler, you can omit each peer if the build eliminates its dependency chain.
 
 ```bash
-# Form validation (Form)
-pnpm add vee-validate @vee-validate/zod zod
+# Direct loading of the npm root entry in Node.js
+pnpm add 'vee-validate@^4.15.1' 'embla-carousel-vue@^8.6.0'
+```
+
+Install the dependencies for the components or validation schemas you use.
+
+```bash
+# Form
+pnpm add 'vee-validate@^4.15.1'
+
+# Zod validation schemas
+pnpm add '@vee-validate/zod@^4.15.1' 'zod@^3.24.0'
 
 # Calendar components (Calendar, YearPicker)
 pnpm add v-calendar
@@ -45,7 +55,7 @@ pnpm add v-calendar
 pnpm add @tanstack/vue-virtual
 
 # Carousel slider (Carousel)
-pnpm add embla-carousel-vue
+pnpm add 'embla-carousel-vue@^8.6.0'
 
 # Syntax highlighted code blocks (CodeBlock)
 pnpm add prismjs @types/prismjs

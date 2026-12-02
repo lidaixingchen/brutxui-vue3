@@ -1,10 +1,8 @@
 import { ref, readonly, computed, onActivated, onDeactivated, onMounted, onUnmounted, watch, toValue, type ComputedRef, type DeepReadonly, type MaybeRefOrGetter, type Ref } from 'vue'
 import useEmblaCarousel from 'embla-carousel-vue'
-import { DEFAULT_AUTOPLAY_DELAY_MS } from '../lib/defaults'
+import { DEFAULT_AUTOPLAY_INTERVAL_MS } from '../lib/defaults'
 import { getWindow } from '../lib/env'
 import { useReducedMotion } from './useReducedMotion'
-
-export const DEFAULT_AUTOPLAY_DELAY = DEFAULT_AUTOPLAY_DELAY_MS
 
 export interface UseCarouselOptions {
     loop?: MaybeRefOrGetter<boolean | undefined>
@@ -121,7 +119,7 @@ export function useCarouselPlayback(
 
     function syncAutoplay({ restart = false, notify = true } = {}): boolean {
         const api = emblaApi.value
-        const delay = toValue(options.autoplayDelay) ?? DEFAULT_AUTOPLAY_DELAY
+        const delay = toValue(options.autoplayDelay) ?? DEFAULT_AUTOPLAY_INTERVAL_MS
         const atEnd = api && emblaRef.value && !isDeactivated && isAtEnd(api)
         if (atEnd && autoplayTimer !== null) hasCompletedAutoplay = true
         if (

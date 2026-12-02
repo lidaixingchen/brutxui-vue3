@@ -2,7 +2,7 @@
 import { computed, provide, shallowRef, watch } from 'vue'
 import { cn } from '@/lib/utils'
 import { DEFAULT_TOAST_MAX_VISIBLE, DEFAULT_TOAST_GAP_PX } from '@/lib/defaults'
-import { getToastPresentations, TOAST_PRESENTATION_KEY, useToast, type ToastItem, type ToastPosition, type ToastStackOptions } from '@/composables/useToast'
+import { getToastPresentations, TOAST_PRESENTATION_REVISION, useToast, type ToastItem, type ToastPosition, type ToastStackOptions } from '@/composables/useToast'
 import { useLocale } from '@/composables/useLocale'
 import Toast from './Toast.vue'
 
@@ -22,23 +22,26 @@ defineSlots<{
 
 const presentations = getToastPresentations(toasts)
 const renderedToasts = shallowRef<readonly RenderedToast[]>([])
+let closeByRevision = new Map<symbol, () => void>()
 
-function presentationKeyForId(id: string) {
-    return presentations.value.find((entry) => entry.id === id)?.key
+function readRevision(key: symbol) {
+    return presentations.value.find((entry) => entry.key === key)?.revision
 }
+provide(TOAST_PRESENTATION_REVISION, readRevision)
 
 // 同步记录外部队列在同一批渲染期间发出的每次计数变化。
 watch(presentations, (items) => {
-    renderedToasts.value = items.map(({ id, toast, key }) => ({
-        toast,
-        key,
-        close: () => {
-            if (presentationKeyForId(id) === key) removeToast(id)
-        },
-    }))
+    const nextClosers = new Map<symbol, () => void>()
+    const entries = items.map(({ id, toast, key, revision }) => {
+        const close = closeByRevision.get(revision) ?? (() => {
+            if (readRevision(key) === revision) removeToast(id)
+        })
+        nextClosers.set(revision, close)
+        return { toast, key, close }
+    })
+    closeByRevision = nextClosers
+    renderedToasts.value = entries
 }, { immediate: true, flush: 'sync' })
-
-provide(TOAST_PRESENTATION_KEY, presentationKeyForId)
 
 const DEFAULT_EXPAND_DIRECTION: ToastStackOptions['expandDirection'] = 'down'
 

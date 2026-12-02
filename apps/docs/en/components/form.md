@@ -18,10 +18,10 @@ A neo-brutalist style form system built on vee-validate, providing composable su
 
 <InstallationTabs componentName="form" />
 
-**Additional dependencies required:**
+Form requires `vee-validate@^4.15.1`. The examples below also use the Zod adapter.
 
 ```bash
-pnpm add vee-validate @vee-validate/zod zod
+pnpm add 'vee-validate@^4.15.1' '@vee-validate/zod@^4.15.1' 'zod@^3.24.0'
 ```
 
 ## Usage

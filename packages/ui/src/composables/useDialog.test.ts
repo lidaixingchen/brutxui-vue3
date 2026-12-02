@@ -70,6 +70,7 @@ describe('useDialog Composable', () => {
         const locale = { ...en }
         Reflect.deleteProperty(locale, 'dialog')
         const fallbackLocale = ref({ dialog: { ...en.dialog, close: 'Close from local fallback' } })
+        const showConsumer = ref(true)
         let dialog!: ReturnType<typeof useDialog>
         const Consumer = defineComponent({
             setup() {
@@ -80,7 +81,7 @@ describe('useDialog Composable', () => {
         const ProviderParent = defineComponent({
             setup() {
                 provideLocale({ locale, fallbackLocale })
-                return () => h(Consumer)
+                return () => showConsumer.value ? h(Consumer) : null
             },
         })
 
@@ -99,8 +100,10 @@ describe('useDialog Composable', () => {
         await nextTick()
         expect(document.body.textContent).toContain('Updated fallback')
 
-        app.unmount()
+        showConsumer.value = false
+        await nextTick()
         await expect(instance.promise).resolves.toEqual({ action: 'close' })
         expect(document.body.textContent).not.toContain('Context Dialog')
+        app.unmount()
     })
 })

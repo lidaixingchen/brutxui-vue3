@@ -268,7 +268,7 @@ const {
 - **自动关闭**：默认 3 秒后自动关闭，可通过 `duration` 自定义，设为 `0` 禁用
 - **手动关闭**：每个方法返回 `close` 函数，调用即可立即关闭该条消息
 - **活跃消息守卫与惰性 GC**：具备组件引用计数与活跃消息双重守卫，组件销毁时展示中消息不被误杀；全部消息消费完毕且无活跃组件后 3000ms 触发惰性 GC 卸载容器
-- **显式主动销毁**：导出 `destroyFallback()`（或经 `destroyBrutxUI()` 一并清理），支持测试隔离与热更新重置
+- **显式清理**。从 `brutx-ui-vue` 导入 `destroyMessageFallback`，或从 `brutx-ui-vue/useMessage` 导入 `destroyFallback`。要统一清理 BrutxUI 的后备实例和命令式浮层，可调用 `destroyBrutxUI()`。
 - **SSR 安全**：内部使用 `isClient` 守卫，服务端渲染环境不会报错
 
 ### useDialog
@@ -277,20 +277,20 @@ const {
 import { useDialog } from 'brutx-ui-vue'
 
 const {
-    show,      // (options?: ShowDialogOptions) => { close: () => void; promise: Promise<void> }
+    show,      // (options?: ShowDialogOptions) => DialogInstance
 } = useDialog()
 ```
 
 | 方法 | 参数 | 返回值 | 说明 |
 |------|------|--------|------|
-| `show` | `(options?: ShowDialogOptions)` | `{ close, promise }` | 打开对话框 |
+| `show` | `(options?: ShowDialogOptions)` | `DialogInstance` | 打开对话框 |
 
 返回值说明：
 
 | 属性 | 类型 | 说明 |
 |------|------|------|
 | `close` | `() => void` | 手动关闭对话框 |
-| `promise` | `Promise<void>` | 对话框关闭时 resolve |
+| `promise` | `Promise<DialogResult \| undefined>` | 兑现对话框的终态。SSR 或全局清理仍未结算的对话框时，结果为 `undefined`。 |
 
 ### useMessageBox
 
@@ -298,13 +298,13 @@ const {
 import { useMessageBox } from 'brutx-ui-vue'
 
 const {
-    show,      // (options?: MessageBoxOptions) => { close: () => void; promise: Promise<{ value: string } | undefined> }
+    show,      // (options?: MessageBoxOptions) => MessageBoxInstance
 } = useMessageBox()
 ```
 
 | 方法 | 参数 | 返回值 | 说明 |
 |------|------|--------|------|
-| `show` | `(options?: MessageBoxOptions)` | `{ close, promise }` | 打开确认/输入框 |
+| `show` | `(options?: MessageBoxOptions)` | `MessageBoxInstance` | 打开确认/输入框 |
 
 返回值说明：
 

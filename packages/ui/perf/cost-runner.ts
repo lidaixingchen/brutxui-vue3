@@ -151,7 +151,7 @@ const FIXED_FIXTURE_LOCK_PATH = join(PERF_DIR, 'fixtures', 'consumer-lock.yaml')
 const FIXTURE_PACKAGE_NAME = 'brutx-cost-consumer'
 const FIXTURE_SRC_DIR = 'src'
 const FIXTURE_DIST_DIR = 'dist'
-const MANIFEST_CANDIDATE_PATHS = ['.vite/manifest.json', 'manifest.json']
+const FIXTURE_MANIFEST_FILE = 'manifest.json'
 const HTTP_FILE_TYPES: Record<string, string> = {
     '.css': 'text/css; charset=utf-8',
     '.html': 'text/html; charset=utf-8',
@@ -625,7 +625,7 @@ export default defineConfig({
     build: {
         outDir: ${escapedOutDir},
         emptyOutDir: true,
-        manifest: 'manifest.json',
+        manifest: ${JSON.stringify(FIXTURE_MANIFEST_FILE)},
         sourcemap: false,
         cssCodeSplit: true,
     },
@@ -645,7 +645,7 @@ async function buildScenario(fixtureRoot: string, scenario: CostScenario, output
     await writeFile(join(outputDir, 'build-logs', `${scenario.id}.log`), buildOutput, 'utf8')
     await cp(fixtureOutDir, scenarioOutDir, { recursive: true })
 
-    const manifestPath = await findManifest(scenarioOutDir)
+    const manifestPath = join(scenarioOutDir, FIXTURE_MANIFEST_FILE)
     const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as Record<string, ManifestEntry>
     const files = await collectFileMetrics(scenarioOutDir)
     const fileMap = new Map(files.map(file => [file.file, file]))
@@ -674,19 +674,6 @@ interface ManifestEntry {
     imports?: string[]
     dynamicImports?: string[]
     css?: string[]
-}
-
-async function findManifest(outDir: string): Promise<string> {
-    for (const candidate of MANIFEST_CANDIDATE_PATHS) {
-        const path = join(outDir, candidate)
-        try {
-            await stat(path)
-            return path
-        } catch {
-            continue
-        }
-    }
-    throw new Error(`构建目录缺少 Vite manifest：${outDir}`)
 }
 
 function findManifestEntryKey(manifest: Record<string, ManifestEntry>, sourceName: string): string | undefined {

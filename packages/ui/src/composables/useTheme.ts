@@ -279,7 +279,7 @@ export function useTheme(): UseThemeReturn {
     const currentInstance = getCurrentInstance()
 
     if (!theme && isClient && typeof console !== 'undefined') {
-        console.warn('[BrutxUI] useTheme() called without provideTheme(). Falling back to shared singleton. Call provideTheme() in your root component.')
+        console.warn('[BrutxUI] useTheme() called without provideTheme(). Using an app-scoped or browser-scoped fallback. Call provideTheme() in your root component.')
     }
 
     const resolved = theme ?? fallbackManager.acquire()

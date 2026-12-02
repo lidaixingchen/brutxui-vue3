@@ -17,10 +17,10 @@ description: 完整的表单字段包装器，集成了 Vee-Validate 与 Zod 模
 
 <InstallationTabs componentName="form" />
 
-**需要额外安装依赖：**
+Form 依赖 `vee-validate@^4.15.1`。下方示例同时使用 Zod 适配器。
 
 ```bash
-pnpm add vee-validate @vee-validate/zod zod
+pnpm add 'vee-validate@^4.15.1' '@vee-validate/zod@^4.15.1' 'zod@^3.24.0'
 ```
 
 ## 用法

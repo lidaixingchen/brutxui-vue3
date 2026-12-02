@@ -269,7 +269,7 @@ Key features:
 - **Auto-close**: Closes automatically after 3 seconds by default; customize with `duration`, set to `0` to disable
 - **Manual close**: Each method returns a `close` function — call it to dismiss the message immediately
 - **Active message guard & Lazy GC**: Equipped with dual component refCount and active message guards; active messages are never killed abruptly on unmount. Triggers a 3000ms lazy GC once all messages clear and refCount reaches 0
-- **Explicit destruction**: Exported `destroyFallback()` (or batch cleanup via `destroyBrutxUI()`) for test isolation and HMR resets
+- **Explicit cleanup**. Import `destroyMessageFallback` from `brutx-ui-vue` or `destroyFallback` from `brutx-ui-vue/useMessage`. To clean up all BrutxUI fallbacks and imperative overlays, call `destroyBrutxUI()`.
 - **SSR safe**: Uses an internal `isClient` guard; no side effects or errors in server-side rendering
 
 ### useDialog
@@ -278,20 +278,20 @@ Key features:
 import { useDialog } from 'brutx-ui-vue'
 
 const {
-    show,      // (options?: ShowDialogOptions) => { close: () => void; promise: Promise<void> }
+    show,      // (options?: ShowDialogOptions) => DialogInstance
 } = useDialog()
 ```
 
 | Method | Parameters | Return | Description |
 |--------|------------|--------|-------------|
-| `show` | `(options?: ShowDialogOptions)` | `{ close, promise }` | Open a dialog |
+| `show` | `(options?: ShowDialogOptions)` | `DialogInstance` | Open a dialog |
 
 Return values:
 
 | Property | Type | Description |
 |----------|------|-------------|
 | `close` | `() => void` | Manually close the dialog |
-| `promise` | `Promise<void>` | Resolves when the dialog is closed |
+| `promise` | `Promise<DialogResult \| undefined>` | Resolves with the dialog result. SSR and global cleanup of a pending dialog resolve with `undefined`. |
 
 ### useMessageBox
 
@@ -299,13 +299,13 @@ Return values:
 import { useMessageBox } from 'brutx-ui-vue'
 
 const {
-    show,      // (options?: MessageBoxOptions) => { close: () => void; promise: Promise<{ value: string } | undefined> }
+    show,      // (options?: MessageBoxOptions) => MessageBoxInstance
 } = useMessageBox()
 ```
 
 | Method | Parameters | Return | Description |
 |--------|------------|--------|-------------|
-| `show` | `(options?: MessageBoxOptions)` | `{ close, promise }` | Open a confirm/input prompt |
+| `show` | `(options?: MessageBoxOptions)` | `MessageBoxInstance` | Open a confirm/input prompt |
 
 Return values:
 

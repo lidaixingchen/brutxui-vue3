@@ -31,11 +31,21 @@ pnpm add reka-ui class-variance-authority clsx tailwind-merge @lucide/vue
 
 ### 可选组件依赖（按需安装）
 
-如果使用特定高级组件，请按需安装对应依赖：
+`vee-validate@^4.15.1` 和 `embla-carousel-vue@^8.6.0` 分别是 Form 和 Carousel 的可选 peer。Node.js 直接加载 npm 的 ESM 根入口时需要同时安装这两个包，即使只从根入口导入 `useTheme`，也会静态加载两条导入链。独立子路径（如 `brutx-ui-vue/useTheme`）可避开这两条依赖链。打包时，每个可选 peer 能否省略取决于构建能否去掉对应的导入链。
 
 ```bash
-# 表单验证组件（Form）
-pnpm add vee-validate @vee-validate/zod zod
+# 由 Node.js 直接加载 npm 根入口
+pnpm add 'vee-validate@^4.15.1' 'embla-carousel-vue@^8.6.0'
+```
+
+按使用的组件或校验方案安装对应依赖：
+
+```bash
+# Form
+pnpm add 'vee-validate@^4.15.1'
+
+# 使用 Zod 编写校验规则
+pnpm add '@vee-validate/zod@^4.15.1' 'zod@^3.24.0'
 
 # 日历组件（Calendar、YearPicker）
 pnpm add v-calendar
@@ -44,7 +54,7 @@ pnpm add v-calendar
 pnpm add @tanstack/vue-virtual
 
 # 走马灯轮播（Carousel）
-pnpm add embla-carousel-vue
+pnpm add 'embla-carousel-vue@^8.6.0'
 
 # 代码高亮块（CodeBlock）
 pnpm add prismjs @types/prismjs

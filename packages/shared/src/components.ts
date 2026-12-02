@@ -241,7 +241,7 @@ export const COMPONENTS: Record<string, RegistryComponentMeta> = {
     form: {
         titleZh: '表单',
         category: 'form',
-        dependencies: ['vee-validate', 'reka-ui'],
+        dependencies: ['vee-validate@^4.15.1', 'reka-ui'],
         description: 'Form validation and field management powered by vee-validate with wizard support.',
     },
     'glitch-text': {

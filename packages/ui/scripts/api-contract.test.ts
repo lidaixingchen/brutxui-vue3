@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { describe, expect, it, vi } from 'vitest'
 import {
     assertApiExportsManifestShape,
     buildApiExportsManifest,
@@ -7,6 +10,7 @@ import {
 import { collectExportsOutput } from './generate-exports.js'
 import { API_CONTRACT, API_CONTRACT_COUNTS, getApiEntry, projectComponentExports } from '../api-contract.js'
 import { collectApiContractOutputs } from './generate-api-contract.js'
+import { syncGeneratedOutputs } from './generate.js'
 
 const INTERNAL_SELECTION_HELPERS = [
     'useClearableSelection',
@@ -19,14 +23,14 @@ describe('UI API contract', () => {
     it('keeps the explicit entry inventory and symbol counts stable', () => {
         expect(API_CONTRACT_COUNTS).toEqual({
             components: 92,
-            composables: 31,
-            rootExports: 686,
-            composableExports: 114,
+            composables: 30,
+            rootExports: 678,
+            composableExports: 109,
             localeExports: 59,
         })
         expect(API_CONTRACT.entries.filter((entry) => entry.kind === 'component')).toHaveLength(92)
-        expect(API_CONTRACT.entries.filter((entry) => entry.kind === 'composable')).toHaveLength(31)
-        expect(API_CONTRACT.entries).toHaveLength(128)
+        expect(API_CONTRACT.entries.filter((entry) => entry.kind === 'composable')).toHaveLength(30)
+        expect(API_CONTRACT.entries).toHaveLength(127)
         expect(API_CONTRACT.entries.filter((entry) => entry.kind === 'style').map((entry) => entry.subpath)).toEqual([
             './style.css',
             './preflight.css',
@@ -80,6 +84,49 @@ describe('UI API contract', () => {
         expect(outputs.find((output) => output.relativePath === 'src/composables/index.ts')?.allowMissing).toBeFalsy()
     })
 
+    it('reports retired entries in check mode and removes them in write mode', () => {
+        const packageRoot = mkdtempSync(path.join(tmpdir(), 'brutx-api-entries-'))
+        const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+        try {
+            const entriesDir = path.join(packageRoot, 'src', 'entries')
+            mkdirSync(entriesDir, { recursive: true })
+            mkdirSync(path.join(entriesDir, 'nested.ts'))
+            const retiredEntry = buildPublicEntryContent([
+                { source: '../composables/useDialogEnhanced', sourceName: 'useDialogEnhanced', publicName: 'useDialogEnhanced', kind: 'value' },
+            ])
+            const activeEntry = buildPublicEntryContent(getApiEntry('composable:useDialogGeometry').exports)
+            const outputs = [{ relativePath: 'src/entries/useDialogGeometry.ts', content: activeEntry }]
+            const retiredPath = path.join(entriesDir, 'useDialogEnhanced.ts')
+            const preservedFiles = [
+                ['useDialogGeometry.ts', activeEntry],
+                ['handwritten.ts', 'export {}\n'],
+                ['example.txt', retiredEntry],
+                ['nested.ts/index.ts', retiredEntry],
+            ] as const
+            writeFileSync(retiredPath, retiredEntry)
+            for (const [name, content] of preservedFiles) writeFileSync(path.join(entriesDir, name), content)
+
+            expect(() => syncGeneratedOutputs(packageRoot, outputs, { check: true, verbose: false })).toThrow('UI 生成检查失败')
+            expect(error).toHaveBeenCalledWith('  - src/entries/useDialogEnhanced.ts (stale)')
+            expect(readFileSync(retiredPath, 'utf8')).toBe(retiredEntry)
+
+            syncGeneratedOutputs(packageRoot, outputs, { check: false, verbose: false })
+            expect(existsSync(retiredPath)).toBe(false)
+            for (const [name, content] of preservedFiles) {
+                expect(readFileSync(path.join(entriesDir, name), 'utf8')).toBe(content)
+            }
+
+            log.mockClear()
+            syncGeneratedOutputs(packageRoot, outputs, { check: false, verbose: false })
+            expect(log).not.toHaveBeenCalled()
+        } finally {
+            log.mockRestore()
+            error.mockRestore()
+            rmSync(packageRoot, { recursive: true })
+        }
+    })
+
     it('derives package exports and rejects a conflicting subpath in the manifest', () => {
         const manifest = buildApiExportsManifest(API_CONTRACT)
         const packageJson = JSON.parse(collectExportsOutput(manifest).content) as {
@@ -97,6 +144,7 @@ describe('UI API contract', () => {
         expect(packageJson.exports['./style.css']).toBe('./dist/styles.css')
         expect(packageJson.exports['./preflight.css']).toBe('./dist/preflight.css')
         expect(packageJson.exports['./useClearableSelection']).toBeUndefined()
+        expect(packageJson.exports['./useDialogEnhanced']).toBeUndefined()
 
         const duplicate = {
             ...manifest,

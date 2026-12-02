@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { createApp, defineComponent, effectScope, h, ref, nextTick } from 'vue'
 import { createToast, getToastPresentations, provideToast, useToast, destroyFallback, DEFAULT_TOAST_DURATION } from './useToast'
 import { MAX_TOASTS } from '../lib/defaults'
+import { BrutxUIPlugin } from '../plugin'
 
 function deferred<T>() {
     let resolve!: (value: T) => void
@@ -188,22 +189,6 @@ describe('useToast', () => {
         // 状态层不启动定时器；DEFAULT_TOAST_DURATION 仅作为 ToastItem.duration 元数据
         // 传递给渲染层，由 Toast.vue 决定何时 emit('close')
         expect(toasts.value.length).toBe(1)
-    })
-
-    // ── clearAllTimers（已废弃为 no-op，保留 API 兼容性）──────
-
-    it('clearAllTimers is a no-op (timers migrated to Toast.vue render layer)', () => {
-        const { toasts, addToast, clearAllTimers } = createToast()
-        addToast({ title: 'Toast 1', duration: 3000 })
-        addToast({ title: 'Toast 2', duration: 5000 })
-        expect(toasts.value.length).toBe(2)
-
-        // clearAllTimers 不再做任何事，但调用应安全
-        expect(() => clearAllTimers()).not.toThrow()
-
-        vi.advanceTimersByTime(10_000)
-        // 状态层本就没有定时器，toast 仍存在
-        expect(toasts.value.length).toBe(2)
     })
 
     // ── removeToast 仅移除状态 ─────────────────────────────────
@@ -403,7 +388,7 @@ describe('useToast', () => {
         })
 
         it.each([true, false])('releases each loading toast independently with grouping %s', async (grouping) => {
-            const { toasts, addToast, promise } = createToast(false, { grouping })
+            const { toasts, addToast, promise } = createToast({ grouping })
             const loading = 'Loading'
             const first = deferred<string>()
             const second = deferred<string>()
@@ -436,7 +421,7 @@ describe('useToast', () => {
         })
 
         it('keeps a new presentation when enqueue and settlement leave the count unchanged', async () => {
-            const { toasts, promise } = createToast(false, { grouping: true })
+            const { toasts, promise } = createToast({ grouping: true })
             const presentations = getToastPresentations(toasts)
             const options = { loading: 'Loading', success: 'Done', error: 'Failed' }
             const first = deferred<string>()
@@ -454,7 +439,8 @@ describe('useToast', () => {
             const after = presentations.value[0]
             expect(after.id).toBe(before.id)
             expect(after.count).toBe(before.count)
-            expect(after.key).not.toBe(before.key)
+            expect(after.key).toBe(before.key)
+            expect(after.revision).not.toBe(before.revision)
 
             second.resolve('second')
             third.resolve('third')
@@ -462,7 +448,7 @@ describe('useToast', () => {
         })
 
         it.each(['clear', 'remove'] as const)('shows the result after manual %s', async (dismiss) => {
-            const { toasts, clearToasts, removeToast, promise } = createToast(false, { grouping: true })
+            const { toasts, clearToasts, removeToast, promise } = createToast({ grouping: true })
             const options = { loading: 'Loading', success: 'Done', error: 'Failed' }
             const first = deferred<string>()
             const second = deferred<string>()
@@ -483,7 +469,7 @@ describe('useToast', () => {
 
         it('settles pending operations after scope disposal without formatting or showing their results', async () => {
             const scope = effectScope()
-            const { toasts, promise } = scope.run(() => createToast(false, { grouping: true }))!
+            const { toasts, promise } = scope.run(() => createToast({ grouping: true }))!
             const first = deferred<string>()
             const failure = new Error('failure')
             const options = { loading: 'Loading', success: vi.fn(() => 'Done'), error: vi.fn(() => 'Failed') }
@@ -498,6 +484,33 @@ describe('useToast', () => {
             expect(toasts.value).toHaveLength(0)
             expect(options.success).not.toHaveBeenCalled()
             expect(options.error).not.toHaveBeenCalled()
+        })
+
+        it('settles operations from an unmounted plugin queue and keeps the queue closed', async () => {
+            const app = createApp({ render: () => null }).use(BrutxUIPlugin)
+            app.mount(document.createElement('div'))
+            const toast = app.runWithContext(useToast)
+            const successful = deferred<number>()
+            const unsuccessful = deferred<number>()
+            const success = vi.fn(() => 'Done')
+            const error = vi.fn(() => 'Failed')
+            const options = { loading: 'Loading', success, error }
+            const completion = toast.promise(successful.promise, options)
+            const failure = toast.promise(unsuccessful.promise, options)
+            const reason = new Error('Operation failed')
+            const rejection = expect(failure).rejects.toBe(reason)
+            expect(toast.toasts.value).toHaveLength(2)
+
+            app.unmount()
+            expect(toast.toasts.value).toHaveLength(0)
+            successful.resolve(1)
+            unsuccessful.reject(reason)
+            await expect(completion).resolves.toBe(1)
+            await rejection
+            expect(success).not.toHaveBeenCalled()
+            expect(error).not.toHaveBeenCalled()
+            expect(toast.addToast({ title: 'New notification' })).toBe('')
+            expect(toast.toasts.value).toHaveLength(0)
         })
 
         it('releases the loading toast and shows the original error when the operation throws synchronously', async () => {
@@ -515,7 +528,7 @@ describe('useToast', () => {
         it('preserves the original results and releases loading when result formatters throw', async () => {
             const report = vi.spyOn(console, 'error').mockImplementation(() => {})
             try {
-                const { toasts, promise } = createToast(false, { grouping: true })
+                const { toasts, promise } = createToast({ grouping: true })
                 const value = { saved: true }
                 const failure = new Error('operation failed')
                 const formattingFailure = new Error('formatter failed')
@@ -846,7 +859,7 @@ describe('useToast', () => {
         })
 
         it('groups when global grouping is enabled', () => {
-            const { toasts, addToast } = createToast(false, { grouping: true })
+            const { toasts, addToast } = createToast({ grouping: true })
             const id1 = addToast({ title: 'Test', variant: 'success' })
             const id2 = addToast({ title: 'Test', variant: 'success' })
             
@@ -867,7 +880,7 @@ describe('useToast', () => {
         })
 
         it('does not group if variant is different', () => {
-            const { toasts, addToast } = createToast(false, { grouping: true })
+            const { toasts, addToast } = createToast({ grouping: true })
             addToast({ title: 'Test', variant: 'success' })
             addToast({ title: 'Test', variant: 'error' })
             
@@ -875,7 +888,7 @@ describe('useToast', () => {
         })
 
         it('does not group if title is different', () => {
-            const { toasts, addToast } = createToast(false, { grouping: true })
+            const { toasts, addToast } = createToast({ grouping: true })
             addToast({ title: 'Test 1', variant: 'success' })
             addToast({ title: 'Test 2', variant: 'success' })
             
@@ -885,7 +898,7 @@ describe('useToast', () => {
         it('grouping updates count and duration metadata (timers live in Toast.vue)', () => {
             // 状态层不再有 timer 重置语义；grouping 仅更新 count 与 duration 元数据，
             // 离场倒计时由渲染层 Toast.vue 在收到新 duration 时重新启动
-            const { toasts, addToast } = createToast(false, { grouping: true })
+            const { toasts, addToast } = createToast({ grouping: true })
             addToast({ title: 'Test', variant: 'success', duration: 5000 })
 
             vi.advanceTimersByTime(3000)

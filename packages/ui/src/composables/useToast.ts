@@ -1,4 +1,4 @@
-import { computed, ref, inject, provide, readonly, toRaw, getCurrentScope, onScopeDispose, type ComputedRef, type InjectionKey, type DeepReadonly, type Ref } from 'vue'
+import { computed, ref, inject, provide, readonly, toRaw, getCurrentScope, onScopeDispose, type App, type ComputedRef, type InjectionKey, type DeepReadonly, type Ref } from 'vue'
 import { MAX_TOASTS, DEFAULT_TOAST_DURATION } from '../lib/defaults'
 import type { VariantProps } from 'class-variance-authority'
 import { toastVariants } from '../components/toast/toast-variants'
@@ -52,7 +52,6 @@ export interface UseToastReturn {
     addToast: (toast: Omit<ToastItem, 'id'>) => string
     removeToast: (id: string) => void
     clearToasts: () => void
-    clearAllTimers: () => void
     success: (title: string, description?: string) => string
     error: (title: string, description?: string) => string
     warning: (title: string, description?: string) => string
@@ -62,23 +61,24 @@ export interface UseToastReturn {
 
 export const TOAST_KEY: InjectionKey<UseToastReturn> = Symbol('brutx-toast')
 
-const toastPresentationKeys = new WeakMap<Readonly<ToastItem>, symbol>()
+const toastPresentationRevisions = new WeakMap<Readonly<ToastItem>, symbol>()
 
 interface ToastPresentation {
     readonly id: string
     readonly toast: Readonly<ToastItem>
     readonly count: number
     readonly key: symbol
+    readonly revision: symbol
 }
+
+export const TOAST_PRESENTATION_REVISION: InjectionKey<(key: symbol) => symbol | undefined> = Symbol('brutx-toast-presentation')
 
 type ToastQueue = UseToastReturn['toasts']
 
 const presentationsByQueue = new WeakMap<ToastQueue, ComputedRef<readonly ToastPresentation[]>>()
 
-export const TOAST_PRESENTATION_KEY: InjectionKey<(id: string) => symbol | undefined> = Symbol('brutx-toast-presentation')
-
-function getToastPresentationKey(toast: Readonly<ToastItem>): symbol | undefined {
-    return toastPresentationKeys.get(toRaw(toast))
+function getToastPresentationRevision(toast: Readonly<ToastItem>): symbol | undefined {
+    return toastPresentationRevisions.get(toRaw(toast))
 }
 
 export function getToastPresentations(toasts: ToastQueue): ComputedRef<readonly ToastPresentation[]> {
@@ -92,8 +92,9 @@ export function getToastPresentations(toasts: ToastQueue): ComputedRef<readonly 
             const count = toast.count ?? 1
             const prior = previousById.get(id)
             // 自定义 TOAST_KEY 队列以计数增加表示开始新一轮展示。
-            const key = getToastPresentationKey(toast) ?? (!prior || count > prior.count ? Symbol(id) : prior.key)
-            return { id, toast, count, key }
+            const key = prior?.key ?? Symbol(id)
+            const revision = getToastPresentationRevision(toast) ?? (!prior || count > prior.count ? Symbol(id) : prior.revision)
+            return { id, toast, count, key, revision }
         })
     })
     presentationsByQueue.set(toasts, presentations)
@@ -110,8 +111,8 @@ function createToastInstance(globalOptions?: { grouping?: boolean }) {
         return enqueueToast(toast)
     }
 
-    function replaceToast(index: number, toast: ToastItem, key = getToastPresentationKey(toasts.value[index])) {
-        if (key !== undefined) toastPresentationKeys.set(toast, key)
+    function replaceToast(index: number, toast: ToastItem, revision = getToastPresentationRevision(toasts.value[index])) {
+        if (revision !== undefined) toastPresentationRevisions.set(toast, revision)
         const nextToasts = [...toasts.value]
         nextToasts[index] = toast
         toasts.value = nextToasts
@@ -166,7 +167,7 @@ function createToastInstance(globalOptions?: { grouping?: boolean }) {
         }
         if (isLoading) loadingToastIds.add(id)
         const item = { ...toast, id, count: toast.count ?? 1 }
-        toastPresentationKeys.set(item, Symbol(id))
+        toastPresentationRevisions.set(item, Symbol(id))
         toasts.value = [...nextToasts, item]
 
         return id
@@ -185,8 +186,6 @@ function createToastInstance(globalOptions?: { grouping?: boolean }) {
         if (count === 1) removeToast(id)
         else replaceToast(index, { ...toast, count: count - 1 })
     }
-
-    function clearAllTimers() {}
 
     function clearToasts() {
         loadingToastIds.clear()
@@ -275,7 +274,6 @@ function createToastInstance(globalOptions?: { grouping?: boolean }) {
         addToast,
         removeToast,
         clearToasts,
-        clearAllTimers,
         success,
         error,
         warning,
@@ -285,10 +283,16 @@ function createToastInstance(globalOptions?: { grouping?: boolean }) {
     return { toast, destroy }
 }
 
-export function createToast(isFallback = false, globalOptions?: { grouping?: boolean }): UseToastReturn {
-    const { toast, destroy } = createToastInstance(globalOptions)
-    if (!isFallback && getCurrentScope()) onScopeDispose(destroy)
+export function createToast(options?: { grouping?: boolean }): UseToastReturn {
+    const { toast, destroy } = createToastInstance(options)
+    if (getCurrentScope()) onScopeDispose(destroy)
     return toast
+}
+
+export function installToast(app: App, options?: { grouping?: boolean }): void {
+    const { toast, destroy } = createToastInstance(options)
+    app.provide(TOAST_KEY, toast)
+    if (isClient) app.onUnmount(destroy)
 }
 
 const fallbackManager = createFallbackManager({
@@ -303,7 +307,7 @@ export function destroyFallback() {
 }
 
 export function provideToast(globalOptions?: { grouping?: boolean }): UseToastReturn {
-    const toast = createToast(false, globalOptions)
+    const toast = createToast(globalOptions)
     provide(TOAST_KEY, toast)
     return toast
 }
@@ -312,7 +316,7 @@ export function useToast(): UseToastReturn {
     const toast = inject(TOAST_KEY, null)
     if (toast) return toast
     if (isClient && typeof console !== 'undefined') {
-        console.warn('[BrutxUI] useToast() called without provideToast(). Falling back to shared singleton. Call provideToast() in your root component.')
+        console.warn('[BrutxUI] useToast() called without provideToast(). Using an app-scoped or browser-scoped fallback. Call provideToast() in your root component.')
     }
     return fallbackManager.acquire().toast
 }

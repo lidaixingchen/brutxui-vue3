@@ -79,7 +79,7 @@ function showCustomToast() {
 
 > Note: `pauseOnHover` is a prop on the `<Toast>` component itself, not passed through `useToast`'s `addToast` / `ToastItem`. When rendering `<Toast>` inside a custom `ToastContainer`, bind it directly.
 
-The default slot provides the `toasts` to render. Each entry contains the `toast` data, the current display `key`, and its `close` callback. Grouping keeps `toast.id` stable and starts a new display with a new `key`. Bind `close` to the exit completion event so it only removes its own display while that display is current.
+The default slot provides the `toasts` to render. Each entry contains the `toast` data, its render `key`, and the current display’s `close` callback. Grouping preserves `toast.id` and `key`, so `Toast` keeps focus on the close button while restarting the countdown. Bind the current `close` to the exit completion event. The callback stays stable for its display and expires when a grouped update starts a new one.
 
 ```vue
 <script setup>
@@ -165,11 +165,10 @@ interface PromiseToastOptions<T> {
 import { useToast } from 'brutx-ui-vue'
 
 const {
-    toasts,          // Ref<ToastItem[]> - reactive toast list
+    toasts,          // DeepReadonly<Ref<readonly ToastItem[]>> - reactive toast list
     addToast,        // (toast: Omit<ToastItem, 'id'>) => string
     removeToast,     // (id: string) => void
     clearToasts,     // () => void
-    clearAllTimers,  // () => void
     success,         // (title: string, description?: string) => string
     error,           // (title: string, description?: string) => string
     warning,         // (title: string, description?: string) => string
@@ -182,11 +181,10 @@ const {
 
 | Prop | Type | Description |
 |------|------|-------------|
-| `toasts` | `Ref<ToastItem[]>` | Reactive toast list |
+| `toasts` | `DeepReadonly<Ref<readonly ToastItem[]>>` | Reactive toast list |
 | `addToast` | `(toast: Omit<ToastItem, 'id'>) => string` | Add a custom toast, returns the toast ID |
 | `removeToast` | `(id: string) => void` | Remove a specific toast directly by its queue ID |
 | `clearToasts` | `() => void` | Clear all toasts |
-| `clearAllTimers` | `() => void` | Clear all timers |
 | `success` | `(title: string, description?: string) => string` | Show a success toast |
 | `error` | `(title: string, description?: string) => string` | Show an error toast |
 | `warning` | `(title: string, description?: string) => string` | Show a warning toast |
@@ -206,7 +204,11 @@ provideToast()
 </script>
 ```
 
-> Note: If `provideToast()` is not called, `useToast()` will fall back to a shared singleton and output a warning. Production apps should call `provideToast()` explicitly in the root component; the shared singleton is a compatibility fallback. Tests, multi-app pages, and hot-reload boundaries can call `destroyBrutxFallbacks()` to clear toast/theme/message fallback state together.
+> When no instance is provided, `useToast()` warns on the client and shares a fallback within the current app. Calls outside a Vue component context share a browser-scoped instance. Install `BrutxUIPlugin` or call `provideToast()` to supply your own instance. For test isolation or hot reload, call `destroyBrutxUI()` to clear shared fallbacks and imperative overlays.
+
+### createToast
+
+Use `createToast(options?)` to create an independent queue for an explicit provider or for use outside a Vue component. Pass `{ grouping: true }` to enable grouping for the queue. When called within an active Vue effect scope, the queue clears when that scope stops.
 
 ### Promise Toast
 

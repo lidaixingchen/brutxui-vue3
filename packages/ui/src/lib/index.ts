@@ -70,7 +70,6 @@ export {
     DATA_TABLE_ROW_HEIGHT_FALLBACK_PX,
     DATA_TABLE_FIXED_COLUMN_Z_INDEX,
     DEFAULT_PAGE_SIZE,
-    DEFAULT_AUTOPLAY_DELAY_MS,
 } from './defaults'
 
 // 主题名称常量与类型

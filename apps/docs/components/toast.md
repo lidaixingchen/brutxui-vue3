@@ -78,7 +78,7 @@ function showCustomToast() {
 
 > 注意：`pauseOnHover` 是 `<Toast>` 组件自身的 prop，不通过 `useToast` 的 `addToast` / `ToastItem` 传递。在自定义 `ToastContainer` 渲染 `<Toast>` 时直接绑定即可。
 
-默认插槽提供可渲染的 `toasts`。每项包含 `toast` 数据、当前展示的 `key` 和对应的 `close`。同类提示合并时保留 `toast.id`，并用新的 `key` 重新开始展示。将 `close` 绑定到离场完成事件，回调只会移除对应的当前展示。
+默认插槽提供可渲染的 `toasts`。每项包含 `toast` 数据、渲染用的 `key` 和当前展示的 `close`。同类提示合并时保留 `toast.id` 与 `key`，`Toast` 保留关闭按钮的焦点并重新开始倒计时。将当前的 `close` 绑定到离场完成事件。每轮展示使用稳定的回调，合并后上一轮回调失效。
 
 ```vue
 <script setup>
@@ -164,11 +164,10 @@ interface PromiseToastOptions<T> {
 import { useToast } from 'brutx-ui-vue'
 
 const {
-    toasts,          // Ref<ToastItem[]> - 响应式提示列表
+    toasts,          // DeepReadonly<Ref<readonly ToastItem[]>> - 响应式提示列表
     addToast,        // (toast: Omit<ToastItem, 'id'>) => string
     removeToast,     // (id: string) => void
     clearToasts,     // () => void
-    clearAllTimers,  // () => void
     success,         // (title: string, description?: string) => string
     error,           // (title: string, description?: string) => string
     warning,         // (title: string, description?: string) => string
@@ -181,11 +180,10 @@ const {
 
 | 属性 | 类型 | 说明 |
 |------|------|------|
-| `toasts` | `Ref<ToastItem[]>` | 响应式提示列表 |
+| `toasts` | `DeepReadonly<Ref<readonly ToastItem[]>>` | 响应式提示列表 |
 | `addToast` | `(toast: Omit<ToastItem, 'id'>) => string` | 添加自定义提示，返回提示 ID |
 | `removeToast` | `(id: string) => void` | 按队列 ID 直接移除指定提示 |
 | `clearToasts` | `() => void` | 清除所有提示 |
-| `clearAllTimers` | `() => void` | 清除所有定时器 |
 | `success` | `(title: string, description?: string) => string` | 显示成功提示 |
 | `error` | `(title: string, description?: string) => string` | 显示错误提示 |
 | `warning` | `(title: string, description?: string) => string` | 显示警告提示 |
@@ -205,7 +203,11 @@ provideToast()
 </script>
 ```
 
-> 注意：若未调用 `provideToast()`，`useToast()` 会回退到共享单例并输出警告。生产应用推荐在根组件显式调用 `provideToast()`；共享单例仅作为兼容兜底。测试、多应用同页或热更新场景可调用 `destroyBrutxFallbacks()` 集中清理 toast/theme/message 的 fallback 状态。
+> 未提供实例时，`useToast()` 在客户端输出提示，并在当前应用内共享后备实例。浏览器中脱离 Vue 组件上下文调用时，共用浏览器后备实例。可以安装 `BrutxUIPlugin` 或调用 `provideToast()` 提供实例。测试隔离或热更新时，可调用 `destroyBrutxUI()` 清理后备实例和命令式浮层。
+
+### createToast
+
+使用 `createToast(options?)` 创建独立队列，适用于显式提供实例或脱离 Vue 组件使用的场景。传入 `{ grouping: true }` 为队列启用分组。若在 Vue 响应式作用域内创建，作用域停止时会清空队列。
 
 ### Promise Toast
 

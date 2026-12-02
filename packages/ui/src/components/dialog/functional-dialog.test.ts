@@ -84,7 +84,7 @@ describe('Functional Dialog APIs (showDialog)', () => {
 
     it('handles onCancel callback only when action is cancel', async () => {
         const onCancel = vi.fn()
-        const { close } = showDialog({
+        const { close, destroy, promise } = showDialog({
             title: 'Cancel Callback Test',
             content: 'Testing cancel hook',
             onCancel,
@@ -92,8 +92,11 @@ describe('Functional Dialog APIs (showDialog)', () => {
 
         await nextTick()
         close({ action: 'cancel' })
+        close({ action: 'cancel' })
+        destroy({ action: 'cancel' })
         await nextTick()
 
+        await expect(promise).resolves.toEqual({ action: 'cancel' })
         expect(onCancel).toHaveBeenCalledTimes(1)
     })
 

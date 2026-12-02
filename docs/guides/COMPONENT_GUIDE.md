@@ -54,7 +54,7 @@
 - **模块级单例状态**：模块级状态须拆分为「内部可变 ref + 导出的 readonly 视图」，避免内部写入也被拦截。
 - **公开可配置状态与豁免**：
   - 属于公开配置或组件双向绑定的状态（如 `v-model` 绑定、`defineExpose` 供编程控制的属性如 `Combobox.searchQuery`）豁免只读约束。
-  - `useDialogEnhanced` 的 `setPosition` 与 `setSize` 属于外部几何直接设定，不强制 clamp（clamp 仅在用户鼠标/触摸交互路径强制生效）。
+  - `useDialogGeometry` 的 `setPosition` 与 `setSize` 属于外部几何直接设定，不强制 clamp（clamp 仅在用户鼠标/触摸交互路径强制生效）。
 
 ### 6. 处理 AI 审查报告 (AI Code Review Handling)
 

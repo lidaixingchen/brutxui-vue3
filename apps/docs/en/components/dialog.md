@@ -199,7 +199,7 @@ const instance = showDialog({
 | `beforeClose` | `() => boolean \| Promise<boolean>` | — | Return `false` to prevent a built-in dismissal |
 | `onCancel` | `() => void` | — | Runs once for an approved built-in dismissal |
 
-`showDialog()` returns a `DialogInstance<T>` with `close()`, `destroy()`, and a `promise` that resolves to `DialogResult<T>`. An approved built-in dismissal resolves the promise with `{ action: 'cancel' }`.
+`showDialog()` returns a `DialogInstance<T>` with `close()`, `destroy()`, and a `promise` of type `Promise<DialogResult<T> | undefined>`. An approved built-in dismissal resolves with `{ action: 'cancel' }`. Calls on the server and pending dialogs ended by global cleanup resolve with `undefined`.
 
 Declarative Dialog, `showDialog()`, and `showMessageBox()` share an active modal stack in the same document. By default, a new panel opens above the active modal panels. An explicit `zIndex` sets both the panel and backdrop layer. A `showDialog()` panel below an existing modal receives pointer input, focus, and Escape once it becomes the top modal.
 

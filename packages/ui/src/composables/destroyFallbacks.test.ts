@@ -4,7 +4,7 @@ import { defineComponent, h, nextTick, ref } from 'vue'
 import { provideToast, useToast } from './useToast'
 import { provideTheme, useTheme } from './useTheme'
 import { useMessage, messageStore } from './useMessage'
-import { destroyBrutxFallbacks, destroyBrutxUI } from './destroyFallbacks'
+import { destroyBrutxUI } from './destroyFallbacks'
 import { getSharedAudioRuntime } from '../lib/shared-audio-runtime'
 
 const mockMatchMedia = vi.fn()
@@ -13,7 +13,7 @@ const mockRemoveEventListener = vi.fn()
 
 enableAutoUnmount(afterEach)
 
-describe('destroyBrutxFallbacks', () => {
+describe('destroyBrutxUI', () => {
     let warnSpy: ReturnType<typeof vi.spyOn>
 
     beforeEach(() => {
@@ -29,11 +29,11 @@ describe('destroyBrutxFallbacks', () => {
             writable: true,
             value: mockMatchMedia,
         })
-        destroyBrutxFallbacks()
+        destroyBrutxUI()
     })
 
     afterEach(() => {
-        destroyBrutxFallbacks()
+        destroyBrutxUI()
         warnSpy.mockRestore()
         vi.useRealTimers()
     })
@@ -51,7 +51,7 @@ describe('destroyBrutxFallbacks', () => {
         expect(toast.toasts.value).toHaveLength(1)
         expect(messageStore.value).toHaveLength(1)
 
-        destroyBrutxFallbacks()
+        destroyBrutxUI()
 
         expect(themeDestroySpy).toHaveBeenCalledOnce()
         expect(toast.toasts.value).toHaveLength(0)
@@ -246,7 +246,7 @@ describe('destroyBrutxFallbacks', () => {
         runtime1.acquireLease('test-lease')
         expect(runtime1.activeLeaseCount).toBe(1)
 
-        destroyBrutxFallbacks()
+        destroyBrutxUI()
 
         const runtime2 = getSharedAudioRuntime()
         expect(runtime2).not.toBe(runtime1)

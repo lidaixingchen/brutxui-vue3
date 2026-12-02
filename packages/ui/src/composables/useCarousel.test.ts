@@ -60,7 +60,8 @@ vi.mock('./useReducedMotion', () => ({
 }))
 
 /* ---------- imports after mock ---------- */
-import { useCarousel, DEFAULT_AUTOPLAY_DELAY } from './useCarousel'
+import { DEFAULT_AUTOPLAY_INTERVAL_MS } from '../lib/defaults'
+import { useCarousel } from './useCarousel'
 
 /* ---------- helpers ---------- */
 function mountWithCarousel(options: Parameters<typeof useCarousel>[0] = {}) {
@@ -116,11 +117,6 @@ describe('useCarousel', () => {
         const { wrapper, carousel } = mountWithCarousel()
         expect(carousel.scrollSnaps.value).toEqual([])
         wrapper.unmount()
-    })
-
-    /* ---- DEFAULT_AUTOPLAY_DELAY ---- */
-    it('exports DEFAULT_AUTOPLAY_DELAY as 3000', () => {
-        expect(DEFAULT_AUTOPLAY_DELAY).toBe(3000)
     })
 
     /* ---- canScrollPrev / canScrollNext ---- */
@@ -662,7 +658,7 @@ describe('useCarousel', () => {
             wrapper.unmount()
         })
 
-        it('uses DEFAULT_AUTOPLAY_DELAY when autoplayDelay is not specified', () => {
+        it('uses the default interval when autoplayDelay is omitted', () => {
             const api = createMockEmblaApi({
                 scrollSnapList: vi.fn().mockReturnValue([0, 0.5, 1]),
                 selectedScrollSnap: vi.fn().mockReturnValue(0),
@@ -673,7 +669,7 @@ describe('useCarousel', () => {
             carousel.startAutoplay()
 
             // should not fire before default delay
-            vi.advanceTimersByTime(DEFAULT_AUTOPLAY_DELAY - 1)
+            vi.advanceTimersByTime(DEFAULT_AUTOPLAY_INTERVAL_MS - 1)
             expect(api.scrollNext).not.toHaveBeenCalled()
 
             vi.advanceTimersByTime(1)
@@ -1161,13 +1157,6 @@ describe('useCarousel', () => {
             expect(api.off).toHaveBeenCalledWith('init', expect.any(Function))
             expect(api.off).toHaveBeenCalledWith('select', expect.any(Function))
             expect(api.off).toHaveBeenCalledWith('reInit', expect.any(Function))
-        })
-    })
-
-    /* ---- DEFAULT_AUTOPLAY_DELAY ---- */
-    describe('DEFAULT_AUTOPLAY_DELAY', () => {
-        it('is 3000', () => {
-            expect(DEFAULT_AUTOPLAY_DELAY).toBe(3000)
         })
     })
 })

@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useMessage, messageStore, removeMessage, destroyFallback, destroyMessageSystem } from './useMessage'
+import { useMessage, messageStore, removeMessage, destroyFallback } from './useMessage'
 import MessageContainer from '../components/message/MessageContainer.vue'
 
 const TEST_CUSTOM_DURATION_MS = 1500
@@ -9,11 +9,11 @@ const ADVANCE_STEP_MS = 100
 describe('useMessage', () => {
     beforeEach(() => {
         vi.useFakeTimers()
-        destroyMessageSystem()
+        destroyFallback()
     })
 
     afterEach(() => {
-        destroyMessageSystem()
+        destroyFallback()
         vi.useRealTimers()
     })
 
@@ -84,7 +84,7 @@ describe('useMessage', () => {
         expect(messageStore.value[0].title).toBe('消息 2')
     })
 
-    it('destroyFallback 与 destroyMessageSystem 清空所有消息与定时器', () => {
+    it('destroyFallback 清空所有消息与定时器', () => {
         const msg = useMessage()
         msg.info('消息 1')
         msg.info('消息 2')
@@ -122,11 +122,11 @@ describe('useMessage', () => {
 
 describe('MessageContainer', () => {
     beforeEach(() => {
-        destroyMessageSystem()
+        destroyFallback()
     })
 
     afterEach(() => {
-        destroyMessageSystem()
+        destroyFallback()
     })
 
     it('正确为 error 消息设置 alert/assertive，为普通消息设置 status/polite', async () => {

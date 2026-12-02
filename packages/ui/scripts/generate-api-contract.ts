@@ -9,6 +9,8 @@ import type { GeneratedOutput } from 'brutx-shared-vue/generation'
 import { API_CONTRACT } from '../api-contract.js'
 
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const ENTRY_DIRECTORY = 'src/entries'
+const ENTRY_HEADER = buildPublicEntryContent([])
 
 function getEntry(id: string) {
     const entry = API_CONTRACT.entries.find((candidate) => candidate.id === id)
@@ -21,7 +23,7 @@ function buildOutput(relativePath: string, entryId: string): GeneratedOutput {
     return {
         relativePath,
         content: buildPublicEntryContent(entry.exports, entry.sideEffects ?? []),
-        allowMissing: relativePath.startsWith('src/entries/'),
+        allowMissing: relativePath.startsWith(`${ENTRY_DIRECTORY}/`),
     }
 }
 
@@ -38,7 +40,7 @@ export function collectApiContractOutputs(packageRoot: string = PACKAGE_ROOT): G
     for (const entry of API_CONTRACT.entries) {
         if (entry.kind !== 'composable') continue
         const name = entry.subpath.slice(2)
-        outputs.push(buildOutput(path.posix.join('src', 'entries', `${name}.ts`), entry.id))
+        outputs.push(buildOutput(path.posix.join(ENTRY_DIRECTORY, `${name}.ts`), entry.id))
     }
 
     for (const output of outputs) {
@@ -51,4 +53,24 @@ export function collectApiContractOutputs(packageRoot: string = PACKAGE_ROOT): G
         }
     }
     return outputs
+}
+
+export function collectStaleApiContractEntries(packageRoot: string, outputs: readonly GeneratedOutput[]): string[] {
+    const directory = path.resolve(packageRoot, ENTRY_DIRECTORY)
+    if (!fs.lstatSync(directory, { throwIfNoEntry: false })?.isDirectory()) return []
+
+    const expectedPaths = new Set(outputs.map(({ relativePath }) => relativePath))
+    const stalePaths: string[] = []
+
+    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+        if (!entry.isFile() || !entry.name.endsWith('.ts')) continue
+        const relativePath = path.posix.join(ENTRY_DIRECTORY, entry.name)
+        if (expectedPaths.has(relativePath)) continue
+
+        if (fs.readFileSync(path.join(directory, entry.name), 'utf8').startsWith(ENTRY_HEADER)) {
+            stalePaths.push(relativePath)
+        }
+    }
+
+    return stalePaths.sort()
 }

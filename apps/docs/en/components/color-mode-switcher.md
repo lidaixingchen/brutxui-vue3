@@ -22,7 +22,7 @@ A Neo-Brutalism style color mode switcher component, built on the `useTheme()` c
 
 ### Icon Mode (default)
 
-Click the icon to cycle through light / dark / system modes.
+Click the icon to cycle through light / dark / system modes. This example imports the npm component. For a CLI source installation, import the component from your project.
 
 ```vue
 <script setup>
@@ -76,7 +76,28 @@ Control whether the "system" option is displayed via the `showSystem` prop. When
 
 ## Composables
 
-`ColorModeSwitcher` internally uses the `useTheme()` composable to retrieve and switch the current color mode. Production apps should provide a parent theme context via `provideTheme()`; the built-in shared singleton is only a compatibility fallback. Tests, multi-app pages, and hot-reload boundaries can call `destroyBrutxFallbacks()` to clear theme/toast/message fallback state together.
+`ColorModeSwitcher` uses `useTheme()` to read and change the color mode.
+
+- **npm package**. Use `app.use(BrutxUIPlugin, { theme: { defaultColorMode: 'dark' } })` or call the package’s `provideTheme()` in an ancestor component’s setup.
+- **CLI source installation**. Call `provideTheme()` from the installed `useTheme.ts` in an ancestor component’s setup. The installed source and the npm package each provide their own theme instance. Components read settings from the same installation source.
+
+```vue
+<!-- App.vue with the default CLI aliases -->
+<script setup lang="ts">
+import { ColorModeSwitcher } from '@/components/ui/color-mode-switcher'
+import { provideTheme } from '@/composables/useTheme'
+
+provideTheme({ defaultColorMode: 'dark' })
+</script>
+
+<template>
+    <ColorModeSwitcher />
+</template>
+```
+
+Adjust the imports to match the aliases in `components.json`. With `sharedBase` configured, the installed theme module is under `hooks/useTheme.ts` in that directory.
+
+Without a provided theme, components share a fallback within their app, and browser calls outside a Vue component context share a browser-scoped fallback. For test isolation or hot reload, the npm package’s `destroyBrutxUI()` clears that package’s fallback state, shared audio runtime, and imperative overlays. For a CLI-installed theme fallback, use `destroyFallback()` from the installed `useTheme.ts`. Themes created by the plugin or `provideTheme()` are destroyed when the app or provider unmounts.
 
 The color mode is persisted to `localStorage` (key: `brutx-color-mode`). When `system` is selected, it follows the system preference and listens for changes to the `prefers-color-scheme` media query.
 

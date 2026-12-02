@@ -1,9 +1,9 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, expectTypeOf, vi, beforeEach, afterEach } from 'vitest'
 import { defineComponent, h, nextTick, watch } from 'vue'
 import {
     mountOverlay,
-    renderImperative,
     destroyAllOverlays,
+    type MountOverlayOptions,
 } from './render-imperative'
 import {
     DEFAULT_OVERLAY_Z_INDEX,
@@ -125,9 +125,38 @@ describe('Imperative Overlay Host Controller (mountOverlay)', () => {
         expect(result).toEqual({ action: 'destroy' })
     })
 
+    it('settles the default destroy result before notifying cleanup callbacks', async () => {
+        let resolveDuringCleanup: (() => void) | undefined
+        const onDestroy = vi.fn(() => resolveDuringCleanup?.())
+        const handle = mountOverlay(SimpleModal, ({ resolve }) => {
+            resolveDuringCleanup = () => resolve('cleanup result')
+            return { title: 'Destroy Test' }
+        }, {
+            defaultResults: { close: 'closed', destroy: 'destroyed' },
+            onDestroy,
+        })
+
+        expectTypeOf(handle.promise).toEqualTypeOf<Promise<string>>()
+        handle.destroy()
+
+        await expect(handle.promise).resolves.toBe('destroyed')
+        expect(onDestroy).toHaveBeenCalledTimes(1)
+    })
+
+    it.each(['close', 'destroy'] as const)('settles a result-less %s without defaults', async (action) => {
+        const title = 'Result-less Modal'
+        const options: MountOverlayOptions = { modal: false, transitionDuration: 0 }
+        const handle = mountOverlay<{ title: string }, string>(SimpleModal, { title }, options)
+
+        expectTypeOf(handle.promise).toEqualTypeOf<Promise<string | undefined>>()
+        handle[action]()
+
+        await expect(handle.promise).resolves.toBeUndefined()
+    })
+
     it.each([
-        { callback: 'resolve', close: undefined, result: 'observed result', defaults: undefined },
-        { callback: 'destroy', close: 'accepted', result: 'observed result', defaults: undefined },
+        { callback: 'resolve', close: undefined, result: undefined, defaults: undefined },
+        { callback: 'destroy', close: 'accepted', result: 'accepted', defaults: undefined },
         { callback: 'none', close: undefined, result: undefined, defaults: undefined },
         { callback: 'none', close: 'accepted', result: 'accepted', defaults: undefined },
         { callback: 'resolve', close: undefined, result: 'closed', defaults: { close: 'closed', destroy: 'destroyed' } },
@@ -141,6 +170,7 @@ describe('Imperative Overlay Host Controller (mountOverlay)', () => {
                 return () => null
             },
         })
+        const options = { onDestroy, transitionDuration: 0 }
         const handle = mountOverlay<{ onOpen: () => void }, string>(
             ObservedModal,
             context => ({
@@ -150,7 +180,7 @@ describe('Imperative Overlay Host Controller (mountOverlay)', () => {
                     if (callback === 'destroy') context.destroy('observed result')
                 }, { flush: 'sync' }),
             }),
-            { defaultResults: defaults, onDestroy, transitionDuration: 0 },
+            defaults ? { ...options, defaultResults: defaults } : options,
         )
 
         handle.close(close)
@@ -246,25 +276,21 @@ describe('Imperative Overlay Host Controller (mountOverlay)', () => {
         handle.destroy()
     })
 
-    it('should safely fallback and resolve promise when canUseDocumentBody is false (SSR guard)', async () => {
+    it('settles with the close default without mounting during SSR', async () => {
         vi.spyOn(envModule, 'canUseDocumentBody').mockReturnValue(false)
 
-        const handle = mountOverlay(SimpleModal, { title: 'SSR Modal' })
+        const options: MountOverlayOptions = { modal: false }
+        const handle = mountOverlay(SimpleModal, { title: 'SSR Modal' }, options)
+        const configured = mountOverlay(SimpleModal, {}, {
+            defaultResults: { close: 'closed', destroy: 'destroyed' },
+        })
 
         expect(document.body.querySelector('.simple-modal')).toBeNull()
-        expect(typeof handle.close).toBe('function')
-        expect(typeof handle.destroy).toBe('function')
+        expectTypeOf(handle.promise).toEqualTypeOf<Promise<unknown>>()
 
-        // promise 应立即处于 resolved 状态
-        const result = await handle.promise
-        expect(result).toBeUndefined()
-    })
-
-    it('should maintain backward compatibility via renderImperative()', async () => {
-        const res = renderImperative(SimpleModal, { title: 'Legacy Imperative' })
-        expect(document.body.textContent).toContain('Legacy Imperative')
-
-        res.destroy()
-        expect(document.body.querySelector('.simple-modal')).toBeNull()
+        handle.close('client result')
+        configured.destroy('client result')
+        await expect(handle.promise).resolves.toBeUndefined()
+        await expect(configured.promise).resolves.toBe('closed')
     })
 })

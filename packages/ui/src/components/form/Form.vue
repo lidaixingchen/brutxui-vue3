@@ -170,8 +170,7 @@ function scrollToField(field: string) {
 async function validate(): Promise<boolean> {
     const attempt = beginValidation()
     try {
-        const result = await form.validate()
-        const { valid, errors } = typeof result === 'boolean' ? { valid: result, errors: form.errors.value } : result
+        const { valid, errors } = await form.validate()
         if (attempt.isCurrent() && !valid && props.scrollToError) {
             for (const field of Object.keys(errors)) {
                 if (!form.errors.value[field]) continue

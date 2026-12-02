@@ -93,7 +93,7 @@ import { CopyToClipboard } from 'brutx-ui-vue'
 
 ## 组合式函数
 
-在自定义复制入口中，可从 `brutx-ui-vue` 或 `brutx-ui-vue/useClipboard` 导入 `useClipboard()`。返回的只读 `state` 在 `idle`、`copied` 和 `failed` 之间切换，`copied` 布尔值随成功状态同步更新。每次 `copy(text)` 返回的 Promise 都独立报告该次写入是否成功。
+在自定义复制入口中，可从 `brutx-ui-vue` 或 `brutx-ui-vue/useClipboard` 导入 `useClipboard()`。返回类型 `UseClipboardReturn` 的只读 `state` 在 `idle`、`copied` 和 `failed` 之间切换，只读布尔值 `copied` 表示 `state` 是否为 `copied`。每次 `copy(text)` 返回的 Promise 都独立报告该次写入是否成功。
 
 ## API 参考
 

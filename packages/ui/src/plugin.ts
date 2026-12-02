@@ -5,8 +5,9 @@ import { zhCN } from './locales/zh-CN'
 import { vLoading } from './directives/loading'
 import { isClient } from './lib/env'
 import { setGlobalApp } from './lib/app-context'
+import { trackOverlayOwner } from './lib/render-imperative'
 export { getGlobalAppContext } from './lib/app-context'
-import { createToast, TOAST_KEY } from './composables/useToast'
+import { installToast } from './composables/useToast'
 import { createTheme, THEME_KEY, type ThemeOptions } from './composables/useTheme'
 
 export interface BrutxUIPluginOptions {
@@ -22,17 +23,14 @@ export const BrutxUIPlugin = {
         const locale = options.locale ?? zhCN
         app.provide(LOCALE_INJECTION_KEY, locale)
 
-        const toast = createToast(false, options.toast)
-        app.provide(TOAST_KEY, toast)
+        installToast(app, options.toast)
 
         const theme = createTheme(options.theme)
         app.provide(THEME_KEY, theme)
 
-        if (isClient && typeof app.onUnmount === 'function') {
-            app.onUnmount(() => {
-                theme.destroy()
-                toast.clearToasts()
-            })
+        if (isClient) {
+            trackOverlayOwner(app)
+            app.onUnmount(theme.destroy)
         }
 
         app.directive('loading', vLoading)

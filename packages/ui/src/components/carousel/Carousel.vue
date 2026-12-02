@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils';
 import { carouselRootVariants } from './carousel-variants';
 import { dotActiveClasses, dotInactiveClasses, prevButtonClasses, nextButtonClasses } from './carousel-shared';
 import { useLocale } from '@/composables/useLocale';
-import { DEFAULT_AUTOPLAY_DELAY } from '@/composables/useCarousel';
+import { DEFAULT_AUTOPLAY_INTERVAL_MS } from '@/lib/defaults';
 import { useCarouselEnhanced } from '@/composables/useCarouselEnhanced';
 import { useReducedMotion } from '@/composables/useReducedMotion';
 import { brutalHoverLiftSmNoX, brutalPress } from '@/lib/brutal-interaction-variants';
@@ -17,7 +17,7 @@ const { t } = useLocale();
 const props = withDefaults(defineProps<CarouselProps>(), {
     loop: false,
     autoplay: false,
-    autoplayDelay: DEFAULT_AUTOPLAY_DELAY,
+    autoplayDelay: DEFAULT_AUTOPLAY_INTERVAL_MS,
     showArrows: true,
     showDots: true,
     size: 'default',
