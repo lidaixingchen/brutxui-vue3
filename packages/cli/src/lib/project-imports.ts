@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { SfcAstEngine, type ImportRewriteContext } from 'brutx-shared-vue/ast';
+import { isStyleReference, SfcAstEngine, type ImportRewriteContext } from 'brutx-shared-vue/ast';
 import { getModuleFileExtension, getModuleSpecifierPath, isModuleExtensionSubstitution } from 'brutx-shared-vue/module-resolver';
 import { REGISTRY_PATH_PREFIXES } from './constants.js';
 import type { AliasConfig } from './types.js';
@@ -19,7 +19,7 @@ const UTILS_IMPORT = `${importPrefixes.lib}utils`;
 const UTILS_FILE_EXTENSION = '.ts';
 
 export interface RegistryImportProjectionOptions {
-    templateAssets?: ReadonlyMap<string, string>;
+    assetPaths?: ReadonlyMap<string, string>;
     exactUtilsAlias?: boolean;
     libImportDirectory?: string;
 }
@@ -47,6 +47,7 @@ function projectUtilsImport(specifier: string, alias: string, exact: boolean): s
 }
 
 export function registryImportProjectionKey({ specifier, kind }: Pick<ImportRewriteContext, 'specifier' | 'kind'>): string {
+    if (isStyleReference(kind)) return `${kind}:${specifier}`;
     return kind === 'template-asset' ? `template:${specifier}` : specifier;
 }
 
@@ -57,7 +58,7 @@ export function transformRegistryImports(
     sharedBase: string | undefined,
     record?: (original: string, projected: string) => void,
     parentAlias = path.posix.dirname,
-    { templateAssets, exactUtilsAlias = false, libImportDirectory }: RegistryImportProjectionOptions = {},
+    { assetPaths, exactUtilsAlias = false, libImportDirectory }: RegistryImportProjectionOptions = {},
 ): string {
     const composables = aliases.composables ?? aliases.utils.replace(/\/utils$/, '/composables');
     const composablesParent = parentAlias(composables);
@@ -75,11 +76,13 @@ export function transformRegistryImports(
         const { specifier, kind } = reference;
         const alias = registryImportAlias(specifier);
         if (!alias) return specifier;
-        const projectedAsset = kind === 'template-asset' ? templateAssets?.get(specifier) : undefined;
+        const key = registryImportProjectionKey(reference);
+        const projectedAsset = assetPaths?.get(key);
+        if (isStyleReference(kind) && projectedAsset === undefined) return specifier;
         const projected = projectedAsset ?? (alias === 'utils'
             ? projectUtilsImport(specifier, targets.utils, exactUtilsAlias)
             : `${targets[alias]}/${specifier.slice(importPrefixes[alias].length)}`);
-        record?.(registryImportProjectionKey(reference), projected);
+        record?.(key, projected);
         return projected;
     }, filename);
 }

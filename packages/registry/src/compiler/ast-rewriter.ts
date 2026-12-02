@@ -11,6 +11,8 @@ import {
     type ModuleAnalysisResult,
     type SourceInput,
     type TransformResult,
+    isCssStylesheet,
+    isStyleReference,
     transformImportsInternal,
 } from 'brutx-shared-vue/ast';
 import type { RewriteContext } from './types.js';
@@ -98,6 +100,7 @@ export function rewriteAnalyzedImports(
     context: RewriteContext = 'component',
     knownComponents?: Set<string>,
     resolvedSpecifiers?: ReadonlyMap<string, string>,
+    resolvedStyles?: ReadonlyMap<string, string>,
 ): RewrittenModuleSource {
     const known: Set<string> = knownComponents ?? new Set(AVAILABLE_COMPONENTS);
     const rewriteSpecifier: (specifier: string) => string = (specifier: string): string => resolvedSpecifiers?.get(specifier) ?? resolveRewrittenSpecifier(
@@ -106,7 +109,9 @@ export function rewriteAnalyzedImports(
         context,
         known,
     );
-    const rewriter: ImportRewriterFn = (module: ImportRewriteContext): string => rewriteSpecifier(module.specifier);
+    const rewriter: ImportRewriterFn = (module: ImportRewriteContext): string => isStyleReference(module.kind)
+        ? resolvedStyles?.get(`${module.kind}:${module.specifier}`) ?? module.specifier
+        : rewriteSpecifier(module.specifier);
     const dependencies: readonly ClassifiedModuleSpecifier[] = analyzed.analysis.dependencies;
 
     if (analyzed.analysis.completeness === 'invalid') {
@@ -389,6 +394,6 @@ export function getFileType(filePath: string): RegistryFileType {
     if (posix.startsWith('composables/') || posix.includes('/composables/')) return 'registry:hook';
     if (posix.startsWith('directives/') || posix.includes('/directives/')) return 'registry:directive';
     if (posix.startsWith('lib/') || posix.includes('/lib/')) return 'registry:lib';
-    if (posix.endsWith('.vue') || posix.endsWith('.css')) return 'registry:ui';
+    if (posix.endsWith('.vue') || isCssStylesheet(posix)) return 'registry:ui';
     return 'registry:lib';
 }

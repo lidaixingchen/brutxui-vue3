@@ -15,6 +15,7 @@ import { toPosixPath } from 'brutx-shared-vue/path';
 import type { FileSystemAdapter } from '../fs/file-system-adapter.js';
 import { DiskFileSystemAdapter } from '../fs/disk-fs.js';
 import {
+    encodeStyleAssetPath,
     getModuleFileExtension,
     getModuleSpecifierPath,
     isModuleDeclarationFile,
@@ -22,6 +23,7 @@ import {
     type ModuleResolution,
     type ModuleResolver,
 } from 'brutx-shared-vue/module-resolver';
+import { isCssStylesheet, isStyleReference } from 'brutx-shared-vue/ast';
 import type { AnalyzedModuleSource, RewrittenModuleSource } from './ast-rewriter.js';
 import {
     analyzeModuleSource,
@@ -35,7 +37,8 @@ import {
     resolveRewrittenSpecifier,
 } from './ast-rewriter.js';
 import { buildRegistryComponentIndex } from './public-index.js';
-import { MODULE_SOURCE_PATTERN } from './delivery-imports.js';
+import { isDeliverySource, MODULE_SOURCE_PATTERN } from './delivery-imports.js';
+import { probeStylePackage } from './style-package-resolver.js';
 import type {
     ComponentIndexBuilder,
     CompilerPaths,
@@ -76,6 +79,7 @@ interface DeliveryTarget {
 }
 
 const JS_MODULE_EXTENSION = /\.(?:[cm]?js|jsx)$/u;
+const COMPONENT_DELIVERY_PREFIX = 'components/ui/';
 
 export class DependencyAnalysisSession {
     private readonly analyses = new Map<string, Map<string, AnalyzedModuleSource>>();
@@ -157,7 +161,7 @@ export class DependencyResolver {
             && this.fs.readFile === DiskFileSystemAdapter.prototype.readFile;
         return new DependencyAnalysisSession(this.fs, this.moduleResolver, async () => {
             if (this.fs instanceof DiskFileSystemAdapter) {
-                return createComponentModuleResolver(this.paths, undefined, buildInputs && (filename => buildInputs.add(filename)));
+                return createComponentModuleResolver(this.paths, undefined, buildInputs && (filename => buildInputs.add(filename)), probeStylePackage);
             }
 
             const files = new Set<string>();
@@ -256,7 +260,7 @@ export class DependencyResolver {
     private getGroups(componentName: string): SourceGroup[] {
         const paths = this.paths;
         const groups: SourceGroup[] = [
-            { context: 'component', directory: path.join(paths.componentsDir, componentName), deliveryPath: `components/ui/${componentName}`, files: [] },
+            { context: 'component', directory: path.join(paths.componentsDir, componentName), deliveryPath: COMPONENT_DELIVERY_PREFIX + componentName, files: [] },
             { context: 'composable', directory: paths.composablesDir, deliveryPath: 'composables', files: [] },
         ];
         if (paths.typesDir) {
@@ -305,7 +309,7 @@ export class DependencyResolver {
         const isKnown = componentName && (knownComponents?.has(componentName) ?? Boolean(COMPONENT_METADATA[componentName]));
         if (componentPath?.includes('/') && (!group || group.context === 'component' || isKnown)) {
             return {
-                path: `components/ui/${componentPath}`,
+                path: COMPONENT_DELIVERY_PREFIX + componentPath,
                 group: group?.context === 'component' ? group : undefined,
                 componentIndex: /^[^/]+\/index\.ts$/u.test(componentPath),
             };
@@ -331,16 +335,28 @@ export class DependencyResolver {
         });
     }
 
+    private getAssetDeliveryTarget(
+        filename: string,
+        groups: readonly SourceGroup[],
+        knownComponents: Set<string> | undefined,
+    ): DeliveryTarget | undefined {
+        const target = this.getDeliveryTarget(filename, groups, knownComponents);
+        if (target) return target;
+        const assetsDir = path.join(path.dirname(path.resolve(this.paths.componentsDir)), 'assets');
+        const assetPath = relativeModulePath(assetsDir, filename);
+        return assetPath ? { path: `assets/${assetPath}` } : undefined;
+    }
+
     private async rewriteSource(
         source: string,
         filename: string,
-        group: SourceGroup,
+        group: SourceGroup | undefined,
         componentName: string,
         groups: readonly SourceGroup[],
         knownComponents: Set<string> | undefined,
         session: DependencyAnalysisSession,
     ): Promise<RewrittenModuleSource> {
-        if (!MODULE_SOURCE_PATTERN.test(filename)) {
+        if (!isDeliverySource(filename)) {
             return { code: source, filename, dependencies: [] };
         }
         const analyzed = session.analyze(source, filename);
@@ -352,7 +368,39 @@ export class DependencyResolver {
         }
 
         const rewrittenSpecifiers = new Map<string, string>();
+        const rewrittenStyles = new Map<string, string>();
         const resolvedReferences: NonNullable<RewrittenModuleSource['resolvedReferences']>[number][] = [];
+        const importerPath = this.getDeliveryTarget(filename, groups, knownComponents)?.path;
+        for (const { kind, specifier } of analyzed.analysis.references) {
+            if (!isStyleReference(kind)) continue;
+            const key = `${kind}:${specifier}`;
+            if (rewrittenStyles.has(key)) continue;
+            const resolution = moduleResolver?.resolve(filename, specifier, kind);
+            session.recordResolution(resolution);
+            if (!resolution || resolution.kind === 'external') continue;
+            const resolvedPath = resolution.resolvedPath;
+            if (resolution.kind !== 'internal' || !resolvedPath) {
+                const details = resolution.diagnostics.map(diagnostic => diagnostic.message).join('; ');
+                throw new Error(`Unable to resolve style reference "${specifier}" from "${filename}": ${details}`);
+            }
+            const target = this.getAssetDeliveryTarget(resolvedPath, groups, knownComponents);
+            if (!target) {
+                throw new Error(`Unable to deliver style reference "${specifier}" from "${filename}": source "${resolvedPath}" is outside the Registry component, shared and assets directories.`);
+            }
+            const suffix = specifier.slice(getModuleSpecifierPath(specifier).length);
+            let deliveryPrefix = '@/';
+            let deliveredPath = target.path;
+            if (importerPath?.startsWith(COMPONENT_DELIVERY_PREFIX) && target.path.startsWith(COMPONENT_DELIVERY_PREFIX)) {
+                // 两端共用组件安装根，项目的组件别名不影响相对位置。
+                deliveredPath = path.posix.relative(path.posix.dirname(importerPath), target.path);
+                deliveryPrefix = deliveredPath.startsWith('../') ? '' : './';
+            }
+            const rewrittenSpecifier = deliveryPrefix
+                + (kind === 'style-asset' ? encodeStyleAssetPath(deliveredPath) : deliveredPath) + suffix;
+            const assetDeliveryPath = !target.group || target.group.context === 'locale' ? target.path : undefined;
+            rewrittenStyles.set(key, rewrittenSpecifier);
+            resolvedReferences.push({ specifier: rewrittenSpecifier, resolvedPath, assetDeliveryPath });
+        }
         for (const dependency of analyzed.analysis.dependencies) {
             const { specifier, isTemplateAsset } = dependency;
             const needsRuntime = requiresRuntimeModule(dependency);
@@ -369,12 +417,9 @@ export class DependencyResolver {
             const declarationPath = typeResolution?.resolvedPath;
             const declaration = declarationPath && isModuleDeclarationFile(declarationPath) ? declarationPath : undefined;
             if (resolvedPath) {
-                let target = this.getDeliveryTarget(resolvedPath, groups, knownComponents);
-                if (isTemplateAsset && !target) {
-                    const assetsDir = path.join(path.dirname(path.resolve(this.paths.componentsDir)), 'assets');
-                    const assetPath = relativeModulePath(assetsDir, resolvedPath);
-                    if (assetPath) target = { path: `assets/${assetPath}` };
-                }
+                const target = isTemplateAsset
+                    ? this.getAssetDeliveryTarget(resolvedPath, groups, knownComponents)
+                    : this.getDeliveryTarget(resolvedPath, groups, knownComponents);
                 if (isTemplateAsset && !target) {
                     throw new Error(`Unable to deliver template asset "${specifier}" from "${filename}": source "${resolvedPath}" is outside the Registry component, shared and assets directories.`);
                 }
@@ -410,13 +455,13 @@ export class DependencyResolver {
                 const details = resolution.diagnostics.map(diagnostic => diagnostic.message).join('; ');
                 throw new Error(`Unable to resolve module "${specifier}" from "${filename}": ${details}`);
             }
-            const rewrittenSpecifier = resolveRewrittenSpecifier(specifier, componentName, group.context, knownComponents);
+            const rewrittenSpecifier = resolveRewrittenSpecifier(specifier, componentName, group?.context, knownComponents);
             rewrittenSpecifiers.set(specifier, rewrittenSpecifier);
             resolvedReferences.push({ specifier: rewrittenSpecifier });
         }
 
         return {
-            ...rewriteAnalyzedImports(analyzed, componentName, group.context, knownComponents, rewrittenSpecifiers),
+            ...rewriteAnalyzedImports(analyzed, componentName, group?.context, knownComponents, rewrittenSpecifiers, rewrittenStyles),
             resolvedReferences,
         };
     }
@@ -438,8 +483,9 @@ export class DependencyResolver {
         const componentGroup = groups[0];
         const registryDependencies = new Set<string>();
         const referencedAssets = new Map<string, string>();
+        const rewrittenAssets = new Map<string, string>();
         const queuedFiles = new Set<string>();
-        const pending: { group: SourceGroup; filename: string }[] = [];
+        const pending: ({ group: SourceGroup; filename: string } | { assetPath: string; filename: string })[] = [];
 
         const enqueue = (group: SourceGroup, filename: string): void => {
             if (queuedFiles.has(filename)) return;
@@ -464,6 +510,9 @@ export class DependencyResolver {
                 const filename = reference.resolvedPath;
                 if (!filename) continue;
                 if (reference.assetDeliveryPath) {
+                    if (!referencedAssets.has(reference.assetDeliveryPath) && isCssStylesheet(filename)) {
+                        pending.push({ assetPath: reference.assetDeliveryPath, filename });
+                    }
                     referencedAssets.set(reference.assetDeliveryPath, filename);
                     continue;
                 }
@@ -518,7 +567,16 @@ export class DependencyResolver {
         );
         addDependencies(index);
 
-        for (const { group, filename } of pending) {
+        for (const entry of pending) {
+            const { filename } = entry;
+            if ('assetPath' in entry) {
+                const source = await session.readSourceText(filename, name);
+                const rewritten = await this.rewriteSource(source, filename, undefined, name, groups, knownComponents, session);
+                addDependencies(rewritten);
+                rewrittenAssets.set(entry.assetPath, rewritten.code);
+                continue;
+            }
+            const { group } = entry;
             const relativePath = relativeModulePath(group.directory, filename);
             if (!relativePath) throw new Error(`Source file is outside of its directory: ${filename}`);
             if (group.context === 'locale') registryDependencies.add('locale-zh-cn');
@@ -553,7 +611,7 @@ export class DependencyResolver {
             if (files.has(assetPath)) continue;
             files.set(assetPath, {
                 path: assetPath,
-                content: await session.readSourceText(filename, name),
+                content: rewrittenAssets.get(assetPath) ?? await session.readSourceText(filename, name),
                 type: getFileType(assetPath),
             });
         }

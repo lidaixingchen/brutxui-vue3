@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { defineConfig } from 'tsup';
 
 const sharedPackagePattern = /^brutx-shared-vue(?:\/.*)?$/;
+const bundledDependencies = [sharedPackagePattern, '@csstools/css-tokenizer', '@vue/compiler-dom'];
 
 export default defineConfig([
     {
@@ -14,7 +15,7 @@ export default defineConfig([
         target: 'node22',
         platform: 'node',
         shims: true,
-        noExternal: [sharedPackagePattern],
+        noExternal: bundledDependencies,
         banner: {
             js: '#!/usr/bin/env node',
         },
@@ -35,6 +36,6 @@ export default defineConfig([
         target: 'node22',
         platform: 'node',
         shims: true,
-        noExternal: [sharedPackagePattern],
+        noExternal: bundledDependencies,
     },
 ]);

@@ -1,5 +1,6 @@
 import { parse as parseSfcCompiler, type SFCTemplateBlock } from '@vue/compiler-sfc';
 import ts from 'typescript';
+import { isCssStylesheet } from './style-syntax.js';
 import type {
     ParsedSfcDescriptor,
     SfcScriptBlock,
@@ -156,6 +157,15 @@ export function parseSource(input: SourceInput): ParseSession {
     const isVueFile = filename.endsWith('.vue');
     const diagnostics: SourceDiagnostic[] = [];
 
+    if (isCssStylesheet(filename)) {
+        return {
+            input,
+            descriptor: { filename, rawSource: source, isSfc: false, styles: [], customBlocks: [], diagnostics },
+            scriptBlocks: [],
+            diagnostics,
+        };
+    }
+
     if (!isVueFile) {
         const { scriptKind, diagnostic } = resolveScriptKind(filename, language, undefined, true);
         if (diagnostic) diagnostics.push(diagnostic);
@@ -292,6 +302,7 @@ export function parseSource(input: SourceInput): ParseSession {
         styles: sfcDescriptor.styles.map(style => ({
             content: style.content,
             lang: style.lang,
+            ...(style.src && { src: style.src }),
             scoped: style.scoped ?? false,
             module: style.module ?? false,
             startOffset: style.loc.start.offset,

@@ -8,6 +8,7 @@ import type {
 } from './types.js';
 import { createSourceRange, type ParseSession } from './source-parser.js';
 import { findTemplateAssetReferences } from './template-assets.js';
+import { findStyleAssetReferences, isStyleReference } from './style-assets.js';
 
 function isEntirelyTypeOnlyBindings(
     bindings: ts.NamedImportBindings | ts.NamedExportBindings | undefined,
@@ -196,6 +197,7 @@ export function analyzeModuleReferences(session: ParseSession): ModuleAnalysisRe
     }
 
     references.push(...findTemplateAssetReferences(session));
+    references.push(...findStyleAssetReferences(session));
 
     // 聚合依赖事实
     const seen = new Map<string, {
@@ -207,7 +209,8 @@ export function analyzeModuleReferences(session: ParseSession): ModuleAnalysisRe
     }>();
 
     for (const ref of references) {
-        if (ref.kind === 'require') continue; // require 为候选，不计入标准 ESM dependencies
+        // 样式引用有独立的解析语义，不参与脚本和模板的依赖聚合。
+        if (ref.kind === 'require' || isStyleReference(ref.kind)) continue;
         const existing = seen.get(ref.specifier);
         if (!existing) {
             seen.set(ref.specifier, {

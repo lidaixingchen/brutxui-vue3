@@ -6,6 +6,8 @@ export * from './source-parser.js';
 export * from './module-references.js';
 export * from './import-transformer.js';
 export * from './sfc-ast-engine.js';
+export { isStyleReference } from './style-assets.js';
+export { isCssStylesheet } from './style-syntax.js';
 
 export function extractModuleSpecifiers(code: string, filename = DEFAULT_SFC_FILENAME): string[] {
     return SfcAstEngine.extractModuleSpecifiers(code, filename).map(item => item.specifier);

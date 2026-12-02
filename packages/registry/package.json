@@ -21,7 +21,8 @@
         "typecheck:source": "tsc --noEmit"
     },
     "dependencies": {
-        "brutx-shared-vue": "workspace:*"
+        "brutx-shared-vue": "workspace:*",
+        "enhanced-resolve": "5.22.1"
     },
     "devDependencies": {
         "@eslint/js": "^10.0.1",

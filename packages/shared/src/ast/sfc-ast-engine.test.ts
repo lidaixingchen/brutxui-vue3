@@ -2,6 +2,57 @@ import { describe, expect, it } from 'vitest';
 import { SfcAstEngine } from './sfc-ast-engine.js';
 
 describe('SfcAstEngine', () => {
+    it('finds and rewrites CSS URL tokens at their authored offsets', () => {
+        const css = String.raw`
+/* url(./comment.svg) */
+.badge {
+    content: "url(./string.svg)";
+    background: uRL(  art/badge\(large\).svg?mode=print#mark  );
+    mask: url("./badge\22 small.svg" /* url(fake.svg) */);
+    cursor: url(#mark), url(data:image/svg+xml,raw), url(//cdn.test/p.svg), url(https://cdn.test/p.svg), auto;
+}`;
+        const source = '<template><div /></template>\n<style scoped lang="postcss" src="./print.pcss?theme=dark&amp;mode=print"></style>\n'
+            + '<style lang="scss">.other { background: url(./preprocessed.svg); }</style>\n'
+            + `<style scoped lang="postcss">${css}</style>`;
+        const analysis = SfcAstEngine.analyzeModules(source, 'Badge.vue');
+        expect(analysis.completeness).toBe('complete');
+        expect(analysis.dependencies).toEqual([]);
+        expect(analysis.references.map(({ kind, specifier }) => [kind, specifier])).toEqual([
+            ['style-asset', 'art/badge(large).svg?mode=print#mark'],
+            ['style-asset', './badge"small.svg'],
+            ['style-src', './print.pcss?theme=dark&mode=print'],
+        ]);
+        const code = SfcAstEngine.transformImports(source, ref => {
+            if (ref.kind === 'style-src') return '../styles/print.css?theme=dark&mode=print';
+            if (ref.specifier.startsWith('art/')) return './new badge.svg?mode=print#mark';
+            return './new"badge.svg';
+        }, 'Badge.vue');
+        expect(code).toContain(String.raw`uRL(  ./new\20 badge.svg?mode=print#mark  )`);
+        expect(code).toContain(String.raw`url("./new\22 badge.svg" /* url(fake.svg) */)`);
+        expect(code).toContain('src="../styles/print.css?theme=dark&amp;mode=print"');
+        expect(code).toContain('url(./preprocessed.svg)');
+        expect(code).toContain('content: "url(./string.svg)";');
+        expect(SfcAstEngine.analyzeModules(css, 'badge.css').references).toHaveLength(2);
+    });
+
+    it('preserves supplementary characters and exact CSS token ranges before and after rewriting', () => {
+        const literals = [
+            './emoji😀.svg?theme=😀#mark',
+            '"./emoji😀.svg"',
+            String.raw`'./emoji\1F600 .svg'`,
+            './following.svg',
+        ];
+        const css = '/* 😀 */\n.badge { background: ' + literals.map(literal => `url(${literal})`).join(', ') + '; }';
+        const references = SfcAstEngine.analyzeModules(css, 'badge.pcss').references;
+        expect(references.map(ref => ref.specifier)).toEqual([
+            './emoji😀.svg?theme=😀#mark', './emoji😀.svg', './emoji😀.svg', './following.svg',
+        ]);
+        expect(references.map(ref => css.slice(ref.range.startOffset, ref.range.endOffset))).toEqual(literals);
+        const transformed = SfcAstEngine.transformImports(css, ref => ref.specifier.replace('./', '../'), 'badge.pcss');
+        expect(transformed).toBe('/* 😀 */\n.badge { background: url(../emoji😀.svg?theme=😀#mark), '
+            + 'url("../emoji😀.svg"), url(\'../emoji😀.svg\'), url(../following.svg); }');
+    });
+
     describe('parse', () => {
         it('identifies plain TS/JS source code based on filename', () => {
             const code = 'export const a: number = 1;\nimport { ref } from "vue";';

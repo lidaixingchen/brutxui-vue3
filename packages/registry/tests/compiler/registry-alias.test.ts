@@ -4,7 +4,9 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { COMPONENT_METADATA } from 'brutx-shared-vue';
 import { scanComponentFiles } from 'brutx-shared-vue/scan';
-import { validateRegistryItemInternalImports } from '../../scripts/validate-utils.js';
+import { validateRegistryItemDelivery, validateRegistryItemInternalImports } from '../../scripts/validate-utils.js';
+import { readRegistrySnapshot } from '../../src/emitters/read-registry-snapshot.js';
+import { DiskFileSystemAdapter } from '../../src/fs/disk-fs.js';
 import { MemoryFileSystemAdapter } from '../../src/fs/memory-fs.js';
 import { createRegistryCompiler, runBuild } from '../../src/runner/build-runner.js';
 
@@ -176,6 +178,147 @@ describe('Registry component alias compilation', () => {
 
             write(button, '<template><img src="runtimeAlias/icon.svg"></template>');
             await expect(compiler.compileAll()).rejects.toThrow(/runtimeAlias\/icon\.svg.*configure its local alias in tsconfig paths/u);
+        } finally {
+            fs.rmSync(root, { recursive: true, force: true });
+        }
+    });
+
+    it('publishes CSS sidecars and follows style resource paths from each source file', async () => {
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'brutx-style-assets-'));
+        const paths = {
+            componentsDir: path.join(root, 'src/components'),
+            composablesDir: path.join(root, 'src/composables'),
+            directivesDir: path.join(root, 'src/directives'),
+            localesDir: path.join(root, 'src/locales'),
+            libDir: path.join(root, 'src/lib'),
+            typesDir: path.join(root, 'src/types'),
+            manifestPath: path.join(root, 'registry-manifest.json'),
+            outputDir: path.join(root, 'registry'),
+        };
+        const component = 'src/components/button/Button.vue';
+        const sidecar = 'src/assets/print/print style.postcss';
+        const scriptCss = 'src/components/button/sidecar/palette.pcss';
+        const nestedCss = 'src/components/button/sidecar/nested/ink.css';
+        const printIcon = 'src/assets/print/icon.svg';
+        const scriptIcon = 'src/components/button/sidecar/icon.svg';
+        const inlineIcon = 'src/assets/icon with (space).svg';
+        const emojiIcon = 'src/assets/emoji😀.svg';
+        const npmManifest = 'node_modules/fixture-style/package.json';
+        const npmStyle = 'node_modules/fixture-style/print.css';
+        const localStyle = 'src/components/button/fixture-style/main.css';
+        const localIcon = 'src/components/button/fixture-style/icon.svg';
+        const npmExports = { './main.css': { browser: './print.css' }, './icon.svg': './icon.svg' };
+        const write = (filename: string, content: string) => {
+            const target = path.join(root, filename);
+            fs.mkdirSync(path.dirname(target), { recursive: true });
+            fs.writeFileSync(target, content);
+        };
+        try {
+            write(component, [
+                '<script setup>import "./sidecar/palette.pcss"; import Card from "../card/Card.vue";</script>',
+                '<template><div /></template>',
+                '<style scoped lang="postcss" src="../../assets/print/print style.postcss"></style>',
+                '<style lang="pcss" src="theme/palette.pcss"></style>',
+                '<style src="fixture-style/main.css"></style>',
+                String.raw`<style lang="postcss">.badge { background: url('../../assets/icon\ with\ \(space\).svg?url#mark'), url(@fixture/icons/icon.svg?url), url(fixture-style/icon.svg); }</style>`,
+                '<style>.emoji { background: url(../../assets/emoji😀.svg), url("../../assets/emoji😀.svg?url#mark"), url(/src/components/card/icon.svg?url#mark); }</style>',
+            ].join('\n'));
+            write('tsconfig.json', JSON.stringify({ compilerOptions: { paths: { 'theme/*': ['./src/components/button/sidecar/*'] } } }));
+            write('src/env.d.ts', 'export {};');
+            write('src/components/card/Card.vue', '<template><img src="./icon.svg" /></template>');
+            write('src/components/card/icon.svg', '<svg id="card" />');
+            write(sidecar, '.badge { background: url(icon.svg?url#mark), url(/common.svg); }');
+            write(scriptCss, '@import url(theme/nested/ink.css); .badge { background: url(icon.svg?url#mark); }');
+            write(nestedCss, '.ink { background: url(theme/icon.svg?url#mark); }');
+            write(printIcon, '<svg id="print" />');
+            write(scriptIcon, '<svg id="script" />');
+            write(inlineIcon, '<svg id="inline" />');
+            write(emojiIcon, '<svg id="emoji" />');
+            write(localStyle, '.badge { color: blue; }');
+            write(localIcon, '<svg id="local" />');
+            write(npmManifest, JSON.stringify({ name: 'fixture-style', exports: npmExports }));
+            write(npmStyle, '.badge { color: red; }');
+            write('node_modules/fixture-style/icon.svg', '<svg id="npm" />');
+            write('public/common.svg', '<svg id="public" />');
+            const options = {
+                paths,
+                useLiveManifest: true,
+                metadata: {
+                    button: { ...COMPONENT_METADATA.button, dependencies: ['fixture-style'] },
+                    card: { ...COMPONENT_METADATA.card, dependencies: ['@fixture/icons@1.0.0'] },
+                },
+                publicProjection: {
+                    button: { componentId: 'button', exports: [
+                        { source: './Button.vue', sourceName: 'default', publicName: 'Button', kind: 'value' as const },
+                    ] },
+                    card: { componentId: 'card', exports: [
+                        { source: './Card.vue', sourceName: 'default', publicName: 'Card', kind: 'value' as const },
+                    ] },
+                },
+            };
+            const buildInputs = new Set<string>();
+            await runBuild(options, buildInputs);
+            const { items } = await readRegistrySnapshot(new DiskFileSystemAdapter(), paths.outputDir);
+            const item = items.get('button')!;
+            const files = new Map(item.files.map(file => [file.path, file.content]));
+            expect(files.get('components/ui/button/Button.vue')).toContain('src="@/assets/print/print style.postcss"');
+            expect(files.get('components/ui/button/Button.vue')).toContain('src="./sidecar/palette.pcss"');
+            expect(files.get('components/ui/button/Button.vue')).toContain('src="fixture-style/main.css"');
+            expect(files.get('components/ui/button/Button.vue')).toContain('url(./fixture-style/icon.svg)');
+            expect(files.get('components/ui/button/Button.vue')).toContain("url('@/assets/icon%20with%20%28space%29.svg?url#mark')");
+            expect(files.get('components/ui/button/Button.vue')).toContain('url(@fixture/icons/icon.svg?url)');
+            expect(files.get('components/ui/button/Button.vue')).toContain('url(../card/icon.svg?url#mark)');
+            expect(files.get('components/ui/button/Button.vue')).toContain(
+                'url(@/assets/emoji%F0%9F%98%80.svg), url("@/assets/emoji%F0%9F%98%80.svg?url#mark")',
+            );
+            expect(files.get('assets/print/print style.postcss')).toContain('url(@/assets/print/icon.svg?url#mark), url(/common.svg)');
+            expect(files.get('components/ui/button/sidecar/palette.pcss')).toBe(
+                '@import url(./nested/ink.css); .badge { background: url(./icon.svg?url#mark); }',
+            );
+            expect(files.get('components/ui/button/sidecar/nested/ink.css')).toBe('.ink { background: url(../icon.svg?url#mark); }');
+            expect(files.get('assets/print/icon.svg')).toBe('<svg id="print" />');
+            expect(files.get('components/ui/button/sidecar/icon.svg')).toBe('<svg id="script" />');
+            expect(files.get('assets/icon with (space).svg')).toBe('<svg id="inline" />');
+            expect(files.get('assets/emoji😀.svg')).toBe('<svg id="emoji" />');
+            expect(files.get('components/ui/button/fixture-style/main.css')).toBe('.badge { color: blue; }');
+            expect(files.get('components/ui/button/fixture-style/icon.svg')).toBe('<svg id="local" />');
+            expect(buildInputs).toContain(path.join(root, npmManifest));
+            expect(buildInputs).toContain(path.join(root, npmStyle));
+            expect(files.has('assets/common.svg')).toBe(false);
+            expect(item.registryDependencies).toContain('card');
+            expect(validateRegistryItemDelivery({ ...item, dependencies: [] }, items))
+                .toEqual([expect.stringContaining('references style asset "fixture-style/main.css"')]);
+            const card = items.get('card')!;
+            const missingNpmDeclaration = new Map(items).set('card', { ...card, dependencies: [] });
+            expect(validateRegistryItemDelivery(item, missingNpmDeclaration))
+                .toEqual([expect.stringContaining('references style asset "@fixture/icons/icon.svg?url"')]);
+            await expect(runBuild({
+                ...options,
+                metadata: { ...options.metadata, card: COMPONENT_METADATA.card },
+            })).rejects.toThrow('references style asset "@fixture/icons/icon.svg?url"');
+            write(npmManifest, JSON.stringify({ name: 'fixture-style', exports: { './icon.svg': './icon.svg' } }));
+            await expect(runBuild(options)).rejects.toThrow(/Unable to resolve style reference "fixture-style\/main\.css"/u);
+            write(npmManifest, JSON.stringify({ name: 'fixture-style', exports: { './main.css': './missing.css' } }));
+            await expect(runBuild(options)).rejects.toThrow(/Unable to resolve style reference "fixture-style\/main\.css"/u);
+            write(npmManifest, JSON.stringify({ name: 'fixture-style', exports: npmExports }));
+            for (const input of [sidecar, scriptCss, nestedCss, printIcon, scriptIcon, inlineIcon, emojiIcon]) {
+                expect(buildInputs).toContain(path.join(root, input));
+            }
+
+            expect(validateRegistryItemDelivery({
+                ...item,
+                files: item.files.filter(file => file.path !== 'assets/print/icon.svg'),
+            }, items)).toEqual([expect.stringContaining('references style asset "@/assets/print/icon.svg?url#mark"')]);
+            expect(validateRegistryItemDelivery({
+                ...item,
+                files: [...item.files, { path: 'assets/unreachable.css', content: '', type: 'registry:ui' }],
+            }, items)).toEqual([expect.stringContaining('File path "assets/unreachable.css"')]);
+
+            fs.unlinkSync(path.join(root, printIcon));
+            const failedInputs = new Set<string>();
+            await expect(runBuild(options, failedInputs)).rejects.toThrow(/print style\.postcss.*references style asset "icon.svg\?url#mark"/u);
+            expect(failedInputs).toContain(path.join(root, printIcon));
+            await expect(readRegistrySnapshot(new DiskFileSystemAdapter(), paths.outputDir)).resolves.toBeDefined();
         } finally {
             fs.rmSync(root, { recursive: true, force: true });
         }

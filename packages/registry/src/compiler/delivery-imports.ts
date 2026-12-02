@@ -1,12 +1,16 @@
 import path from 'node:path';
 import { DEFAULT_LIB_EXCLUDE, SHARED_DEPENDENCIES, VUE_RUNTIME_PACKAGE, type RegistryItem } from 'brutx-shared-vue';
-import { SfcAstEngine } from 'brutx-shared-vue/ast';
+import { isCssStylesheet, isStyleReference, SfcAstEngine } from 'brutx-shared-vue/ast';
 import { createModuleResolver, isModuleDeclarationFile } from 'brutx-shared-vue/module-resolver';
 import { toPosixPath } from 'brutx-shared-vue/path';
 import { requiresRuntimeModule } from './ast-rewriter.js';
 
 export const MODULE_SOURCE_PATTERN = /\.(?:vue|[cm]?[jt]sx?)$/u;
 const NPM_PACKAGE_NAME_PATTERN = /^(?:@[a-z\d._-]+\/[a-z\d._-]+|[a-z\d-][a-z\d._-]*)$/iu;
+
+export function isDeliverySource(filename: string): boolean {
+    return isCssStylesheet(filename) || MODULE_SOURCE_PATTERN.test(filename);
+}
 
 export type DeliveryItem = Pick<RegistryItem, 'name' | 'files' | 'dependencies' | 'registryDependencies'>;
 
@@ -50,16 +54,18 @@ export function analyzeRegistryDeliveryImports(
     });
 
     const errors: string[] = [];
-    const templateAssets: { importer: string; target: string }[] = [];
+    const assets: { importer: string; target: string }[] = [];
     for (const file of item.files) {
-        if (!MODULE_SOURCE_PATTERN.test(file.path)) continue;
+        if (!isDeliverySource(file.path)) continue;
         const filename = path.resolve(rootDir, file.path);
         const isDeclaration = isModuleDeclarationFile(filename);
         const checkedReferences = new Set<string>();
         for (const reference of SfcAstEngine.analyzeModules(file.content, file.path).references) {
             const isTemplateAsset = reference.kind === 'template-asset';
-            const mode = isTemplateAsset ? 'asset' : requiresRuntimeModule(reference) ? 'runtime' : 'type';
-            const checksLocalDelivery = isTemplateAsset || reference.isTypeOnly;
+            const isStyle = isStyleReference(reference.kind);
+            const isAsset = isTemplateAsset || isStyle;
+            const mode = isStyle ? reference.kind : isTemplateAsset ? 'asset' : requiresRuntimeModule(reference) ? 'runtime' : 'type';
+            const checksLocalDelivery = isAsset || reference.isTypeOnly;
             const checksNpmDependency = mode === 'runtime' && !isDeclaration;
             if (!checksLocalDelivery && !checksNpmDependency) continue;
             const key = `${mode}\0${checksLocalDelivery}\0${reference.specifier}`;
@@ -67,8 +73,8 @@ export function analyzeRegistryDeliveryImports(
             checkedReferences.add(key);
             const resolution = resolver.resolve(filename, reference.specifier, mode);
             if (resolution.kind === 'internal') {
-                if (isTemplateAsset && resolution.resolvedPath) {
-                    templateAssets.push({
+                if (isAsset && resolution.resolvedPath) {
+                    assets.push({
                         importer: file.path,
                         target: toPosixPath(path.relative(rootDir, resolution.resolvedPath)),
                     });
@@ -77,7 +83,9 @@ export function analyzeRegistryDeliveryImports(
             }
             const { startLine, startColumn } = reference.range;
             const location = `file "${file.path}:${startLine}:${startColumn}"`;
-            if (resolution.kind === 'external' && (mode !== 'asset' || reference.specifier.startsWith('/'))) {
+            if (isStyle && resolution.kind === 'external' && resolution.packageName
+                && NPM_PACKAGE_NAME_PATTERN.test(resolution.packageName) && packages.has(resolution.packageName)) continue;
+            if (resolution.kind === 'external' && (!isAsset || reference.specifier.startsWith('/'))) {
                 const { packageName, isNodeBuiltin } = resolution;
                 if (checksNpmDependency && packageName && !isNodeBuiltin && NPM_PACKAGE_NAME_PATTERN.test(packageName)
                     && !packages.has(packageName)) {
@@ -90,9 +98,10 @@ export function analyzeRegistryDeliveryImports(
                 continue;
             }
             if (!checksLocalDelivery) continue;
-            if (mode === 'asset') {
+            if (isAsset) {
+                const description = isStyle ? 'style asset' : 'template asset';
                 errors.push(
-                    `${location} references template asset "${reference.specifier}", ` +
+                    `${location} references ${description} "${reference.specifier}", ` +
                     `but it does not resolve within the Registry installation for "${item.name}".`,
                 );
                 continue;
@@ -112,5 +121,5 @@ export function analyzeRegistryDeliveryImports(
             );
         }
     }
-    return { errors, templateAssets };
+    return { errors, assets };
 }

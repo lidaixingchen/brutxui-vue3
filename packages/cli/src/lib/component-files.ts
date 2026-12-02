@@ -1,8 +1,8 @@
 import path from 'path';
-import { SfcAstEngine } from 'brutx-shared-vue/ast';
-import { getModuleSpecifierPath } from 'brutx-shared-vue/module-resolver';
+import { isCssStylesheet, isStyleReference, SfcAstEngine } from 'brutx-shared-vue/ast';
+import { decodeStyleAssetPath, encodeStyleAssetPath, getModuleSpecifierPath } from 'brutx-shared-vue/module-resolver';
 import { REGISTRY_PATH_PREFIXES } from './constants.js';
-import { registryImportAlias } from './project-imports.js';
+import { registryImportAlias, registryImportProjectionKey } from './project-imports.js';
 import type { ProjectContext } from './project-context.js';
 import type { BrutxManifest, InstalledComponentManifest, RegistryItem } from './types.js';
 
@@ -17,21 +17,26 @@ function relativeImportPath(importer: string, target: string): string {
     return relative === '..' || relative.startsWith('../') ? relative : `./${relative}`;
 }
 
-async function projectTemplateAssets(
+async function projectAssetPaths(
     context: ProjectContext,
     file: RegistryItem['files'][number],
     absolutePath: string,
 ): Promise<ReadonlyMap<string, string>> {
     const projected = new Map<string, string>();
-    if (!file.path.endsWith('.vue')) return projected;
+    if (!file.path.endsWith('.vue') && !isCssStylesheet(file.path)) return projected;
     const analysis = SfcAstEngine.analyzeModules(file.content, file.path);
     if (analysis.completeness === 'invalid') return projected;
-    const assets = analysis.dependencies
-        .filter(reference => reference.isTemplateAsset && registryImportAlias(reference.specifier));
-    await Promise.all(assets.map(async ({ specifier }) => {
+    const assets = new Map(analysis.references
+        .filter(reference => (reference.kind === 'template-asset' || isStyleReference(reference.kind))
+            && registryImportAlias(reference.specifier))
+        .map(reference => [registryImportProjectionKey(reference), reference]));
+    await Promise.all([...assets].map(async ([key, { kind, specifier }]) => {
         const canonical = getModuleSpecifierPath(specifier);
-        const target = await context.resolveTargetPath(canonical.slice('@/'.length));
-        projected.set(specifier, relativeImportPath(absolutePath, target) + specifier.slice(canonical.length));
+        const registryPath = canonical.slice('@/'.length);
+        const isCssUrl = kind === 'style-asset';
+        const target = await context.resolveTargetPath(isCssUrl ? decodeStyleAssetPath(registryPath) : registryPath);
+        const relative = relativeImportPath(absolutePath, target);
+        projected.set(key, (isCssUrl ? encodeStyleAssetPath(relative) : relative) + specifier.slice(canonical.length));
     }));
     return projected;
 }
@@ -42,12 +47,12 @@ export async function projectRegistryFiles(context: ProjectContext, files: Regis
         : undefined;
     return Promise.all(files.map(async file => {
         const absolutePath = await context.resolveTargetPath(file.path.replace(/\\/g, '/'));
-        const templateAssets = await projectTemplateAssets(context, file, absolutePath);
+        const assetPaths = await projectAssetPaths(context, file, absolutePath);
         const imports: Record<string, string> = {};
         const content = context.transformImports(file.content, file.path, (original, projected) => {
             imports[original] = projected;
         }, {
-            templateAssets,
+            assetPaths,
             libImportDirectory: libDirectory && relativeImportPath(absolutePath, libDirectory),
         });
         return {

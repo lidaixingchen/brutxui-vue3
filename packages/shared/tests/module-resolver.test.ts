@@ -31,6 +31,46 @@ afterEach(() => {
 });
 
 describe('module resolver', () => {
+    it('uses local-first CSS URLs and package-style bare src with explicit local paths', () => {
+        const rootDir = createFixture();
+        const importer = writeFixture(rootDir, 'src/theme/entry.postcss');
+        const local = writeFixture(rootDir, 'src/theme/fixture-style/local.svg').split(path.sep).join('/');
+        const alias = writeFixture(rootDir, 'src/assets/theme.svg').split(path.sep).join('/');
+        const resolver = createModuleResolver({ rootDir, aliases: [
+            { find: 'fixture-style/themed.svg', replacement: alias },
+            { find: 'art', replacement: 'src/assets' },
+        ] });
+
+        expect(resolver.resolve(importer, 'fixture-style/local.svg', 'style-asset')).toMatchObject({
+            kind: 'internal', resolvedPath: local, lookupPaths: [local],
+        });
+        expect(resolver.resolve(importer, 'fixture-style/local.svg', 'style-src')).toMatchObject({
+            kind: 'external', packageName: 'fixture-style',
+        });
+        expect(resolver.resolve(importer, './fixture-style/local.svg', 'style-src')).toMatchObject({
+            kind: 'internal', resolvedPath: local,
+        });
+        expect(resolver.resolve(importer, 'fixture-style/themed.svg?url', 'style-asset')).toMatchObject({
+            kind: 'internal', resolvedPath: alias,
+        });
+        expect(resolver.resolve(importer, 'fixture-style/themed.svg?url', 'style-src')).toMatchObject({
+            kind: 'internal', resolvedPath: alias,
+        });
+        const candidate = path.join(rootDir, 'src/theme/@fixture/styles/icon.svg').split(path.sep).join('/');
+        expect(resolver.resolve(importer, '@fixture/styles/icon.svg?url#mark', 'style-asset')).toMatchObject({
+            kind: 'external', packageName: '@fixture/styles', packageSubpath: 'icon.svg',
+            lookupPaths: [candidate],
+        });
+        expect(resolver.resolve(importer, 'fixture-style/main.css', 'style-src')).toMatchObject({
+            kind: 'external', packageName: 'fixture-style',
+        });
+        expect(resolver.resolve(importer, './fixture-style/missing.svg', 'style-asset').kind).toBe('unresolved');
+        expect(resolver.resolve(importer, 'art/missing.svg', 'style-asset').kind).toBe('unresolved');
+        const publicUrl = resolver.resolve(importer, '/public.svg', 'style-asset');
+        expect(publicUrl.kind).toBe('external');
+        expect(publicUrl.packageName).toBeUndefined();
+    });
+
     it('解析扩展名优先级、目录 index 和 Vue SFC', () => {
         const rootDir = createFixture();
         const importer = writeFixture(rootDir, 'src/entry.ts');

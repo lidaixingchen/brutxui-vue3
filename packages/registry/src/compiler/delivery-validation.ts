@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { COMPONENT_METADATA } from 'brutx-shared-vue'
-import { extractClassifiedModuleSpecifiers } from 'brutx-shared-vue/ast'
+import { extractClassifiedModuleSpecifiers, isCssStylesheet } from 'brutx-shared-vue/ast'
 import { createModuleResolver, getModuleSpecifierPath } from 'brutx-shared-vue/module-resolver'
 import { toPosixPath } from 'brutx-shared-vue/path'
 import { requiresRuntimeModule } from './ast-rewriter.js'
@@ -11,22 +11,32 @@ const REGISTRY_ITEM_IGNORED_IMPORTS = new Set([
 ])
 
 const SHARED_DELIVERY_PREFIXES = ['composables/', 'locales/', 'lib/', 'directives/', 'types/']
-const TEMPLATE_ASSET_DELIVERY_PATTERN = /^(?:assets\/|components\/ui\/[^/]+\/).+/u
+const ASSET_DELIVERY_PATTERN = /^(?:assets\/|components\/ui\/[^/]+\/).+/u
 
 export function validateRegistryItemDelivery(
     item: DeliveryItem,
     items?: ReadonlyMap<string, DeliveryItem>,
 ): string[] {
-    const { errors, templateAssets } = analyzeRegistryDeliveryImports(item, items)
+    const { errors, assets } = analyzeRegistryDeliveryImports(item, items)
     const directPrefixes = [`components/ui/${item.name}/`, ...SHARED_DELIVERY_PREFIXES]
     const hasDirectOwnership = (file: string) => directPrefixes.some(prefix => file.startsWith(prefix))
-    const referencedAssets = new Set(templateAssets
-        .filter(({ importer }) => hasDirectOwnership(importer))
-        .map(({ target }) => target))
+    const targetsByImporter = new Map<string, string[]>()
+    for (const { importer, target } of assets) {
+        const targets = targetsByImporter.get(importer) ?? []
+        targets.push(target)
+        targetsByImporter.set(importer, targets)
+    }
+    const ownedFiles = new Set(item.files.map(file => file.path).filter(hasDirectOwnership))
+    for (const importer of ownedFiles) {
+        if (!hasDirectOwnership(importer) && !isCssStylesheet(importer)) continue
+        for (const target of targetsByImporter.get(importer) ?? []) {
+            if (ASSET_DELIVERY_PATTERN.test(target)) ownedFiles.add(target)
+        }
+    }
 
     for (const { path: file } of item.files) {
-        if (hasDirectOwnership(file) || (TEMPLATE_ASSET_DELIVERY_PATTERN.test(file) && referencedAssets.has(file))) continue
-        errors.push(`File path "${file}" must be within ${directPrefixes.map(prefix => `"${prefix}"`).join(', ')} or be a referenced template asset under "assets/" or "components/ui/".`)
+        if (ownedFiles.has(file)) continue
+        errors.push(`File path "${file}" must be within ${directPrefixes.map(prefix => `"${prefix}"`).join(', ')} or be a referenced asset under "assets/" or "components/ui/".`)
     }
 
     return [...errors, ...validateRegistryRuntimeImports(item)]

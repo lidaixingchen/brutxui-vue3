@@ -10,6 +10,7 @@ import type {
 import { parseSource } from './source-parser.js';
 import { analyzeModuleReferences } from './module-references.js';
 import { formatTemplateAssetSpecifier } from './template-assets.js';
+import { escapeStyleAsset } from './style-assets.js';
 
 export function escapeSpecifier(value: string, quoteChar: '\'' | '"' | '`'): string {
     // 统一处理反斜杠转义
@@ -84,9 +85,11 @@ export function transformImportsInternal(
     for (const ref of rewritableRefs) {
         const replacement = rewrite(ref);
         if (replacement !== undefined && replacement !== null && replacement !== ref.specifier) {
-            const quoteChar = ref.quoteChar ?? '\'';
-            const escaped = escapeSpecifier(replacement, quoteChar);
-            s.overwrite(ref.range.startOffset, ref.range.endOffset, `${quoteChar}${escaped}${quoteChar}`);
+            const quote = ref.quoteChar ?? (ref.kind === 'style-asset' ? '' : ref.kind === 'style-src' ? '"' : "'");
+            const escaped = ref.kind === 'style-asset' ? escapeStyleAsset(replacement, ref.quoteChar)
+                : ref.kind === 'style-src' ? escapeTemplateAttribute(replacement, quote)
+                    : escapeSpecifier(replacement, quote || "'");
+            s.overwrite(ref.range.startOffset, ref.range.endOffset, `${quote}${escaped}${quote}`);
             changed = true;
         }
     }

@@ -37,6 +37,8 @@
         "vitest": "^4.1.11"
     },
     "dependencies": {
+        "@csstools/css-tokenizer": "4.0.2",
+        "@vue/compiler-dom": "3.5.42",
         "@vue/compiler-sfc": "^3.5.42",
         "magic-string": "^0.30.21"
     }

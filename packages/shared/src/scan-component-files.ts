@@ -7,6 +7,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { isCssStylesheet } from './ast/style-syntax.js';
 import {
     createModuleResolver,
     type ModuleAlias,
@@ -50,6 +51,7 @@ export function createComponentModuleResolver(
     directories: ComponentSourceDirectories,
     fileExists?: ModuleResolverOptions['fileExists'],
     onConfigInput?: ModuleResolverOptions['onConfigInput'],
+    probeStylePackage?: ModuleResolverOptions['probeStylePackage'],
 ): ModuleResolver {
     const sourceRoot = path.resolve(directories.componentsDir, '..');
     const sourceDirectories = {
@@ -82,6 +84,7 @@ export function createComponentModuleResolver(
         onConfigInput,
         viteAliases: aliases,
         fileExists,
+        probeStylePackage,
     });
 }
 
@@ -104,7 +107,7 @@ const DERIVED_BARREL_FILE = 'index.ts';
 
 export function isComponentSourceFile(name: string): boolean {
     return name !== DERIVED_BARREL_FILE && !TEST_FILE_PATTERN.test(name)
-        && /\.(?:vue|[cm]?tsx?|[cm]?jsx?|css)$/u.test(name);
+        && (isCssStylesheet(name) || /\.(?:vue|[cm]?tsx?|[cm]?jsx?)$/u.test(name));
 }
 
 function listComponentFiles(componentDir: string): string[] {
@@ -145,7 +148,7 @@ function scanComponent(
 
     const libExclude = options.libExclude ?? DEFAULT_LIB_EXCLUDE;
     for (const file of internalFiles) {
-        if (file.endsWith('.css') || !isComponentSourceFile(file)) continue;
+        if (isCssStylesheet(file) || !isComponentSourceFile(file)) continue;
         const filename = path.resolve(componentDir, file);
         options.onInput?.(filename);
         const content = fs.readFileSync(filename, 'utf-8');

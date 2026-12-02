@@ -29,6 +29,8 @@ export type ModuleReferenceKind =
     | 'export-declaration'
     | 'dynamic-import'
     | 'template-asset'
+    | 'style-asset'
+    | 'style-src'
     | 'import-equals'
     | 'require';
 
@@ -86,6 +88,7 @@ export interface SfcScriptBlock {
 export interface SfcStyleBlock {
     readonly content: string;
     readonly lang?: string;
+    readonly src?: string;
     readonly scoped: boolean;
     readonly module: boolean | string;
     readonly startOffset: number;

@@ -1,5 +1,5 @@
 import path from 'path';
-import { SfcAstEngine } from 'brutx-shared-vue/ast';
+import { isStyleReference, SfcAstEngine } from 'brutx-shared-vue/ast';
 import type { FileSystemAdapter } from '../fs/index.js';
 import type { ProjectContext } from '../project-context.js';
 import type { BaselineRegistrySelection, BrutxManifest, InstalledComponentManifest, RegistryItem } from '../types.js';
@@ -77,7 +77,8 @@ async function restoreInstalledImports(
 ): Promise<string> {
     if (!rawContent.includes('@/')) return rawContent;
     let importsComponents = false;
-    SfcAstEngine.transformImports(rawContent, ({ specifier }) => {
+    SfcAstEngine.transformImports(rawContent, ({ kind, specifier }) => {
+        if (isStyleReference(kind)) return specifier;
         const alias = registryImportAlias(specifier);
         if (alias && alias !== 'components') {
             throw new Error(`Could not determine the installed alias for "${specifier}" in ${relativePath}.`);
@@ -93,7 +94,9 @@ async function restoreInstalledImports(
     const installedRoot = installedComponentsRoot(file.registryPath, relativePath)
         ?? (componentsRoots.size === 1 ? [...componentsRoots][0] : undefined);
     if (installedRoot === currentRoot) {
-        return file.content;
+        return SfcAstEngine.transformImports(rawContent, reference => isStyleReference(reference.kind)
+            ? reference.specifier
+            : file.imports[registryImportProjectionKey(reference)] ?? reference.specifier, file.registryPath);
     }
     if (installedRoot !== undefined) {
         const relative = path.posix.relative(currentRoot, installedRoot);
@@ -101,7 +104,7 @@ async function restoreInstalledImports(
         const namespace = currentAlias.split('/')[0];
         if ((components === namespace || components.startsWith(`${namespace}/`))
             && context.toRelativePosixPath(await context.resolveAliasPath(components)) === installedRoot) {
-            return SfcAstEngine.transformImports(rawContent, ({ specifier }) => registryImportAlias(specifier) === 'components'
+            return SfcAstEngine.transformImports(rawContent, ({ kind, specifier }) => !isStyleReference(kind) && registryImportAlias(specifier) === 'components'
                 ? `${components}${specifier.slice('@/components'.length)}` : specifier, file.registryPath);
         }
     }
@@ -118,6 +121,7 @@ function replayInstalledImports(
         if (!registryImportAlias(specifier)) return specifier;
         const key = registryImportProjectionKey(reference);
         if (imports && Object.hasOwn(imports, key)) return imports[key];
+        if (isStyleReference(reference.kind)) return specifier;
         if (imports && Object.hasOwn(imports, specifier)) return imports[specifier];
         throw new Error(`No installed import recorded for "${specifier}" in ${relativePath}.`);
     }, file.path);

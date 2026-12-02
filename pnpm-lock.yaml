@@ -187,6 +187,9 @@ importers:
       brutx-shared-vue:
         specifier: workspace:*
         version: link:../shared
+      enhanced-resolve:
+        specifier: 5.22.1
+        version: 5.22.1
     devDependencies:
       '@eslint/js':
         specifier: ^10.0.1
@@ -215,6 +218,12 @@ importers:
 
   packages/shared:
     dependencies:
+      '@csstools/css-tokenizer':
+        specifier: 4.0.2
+        version: 4.0.2
+      '@vue/compiler-dom':
+        specifier: 3.5.42
+        version: 3.5.42
       '@vue/compiler-sfc':
         specifier: ^3.5.42
         version: 3.5.42
@@ -685,6 +694,10 @@ packages:
 
   '@csstools/css-tokenizer@4.0.0':
     resolution: {integrity: sha512-QxULHAm7cNu72w97JUNCBFODFaXpbDg+dP8b/oWFAZ2MTRppA3U00Y2L1HqaS4J6yBqxwa/Y3nMBaxVKbB/NsA==}
+    engines: {node: '>=20.19.0'}
+
+  '@csstools/css-tokenizer@4.0.2':
+    resolution: {integrity: sha512-OoKoR0f76dCY666JlcbhmVTs2drYj1GUXZTYTcbUgJjh9Nv41aFfZ21bPQTERm5+L5cBDo466NltB2lplS5GBw==}
     engines: {node: '>=20.19.0'}
 
   '@docsearch/css@3.8.2':
@@ -4888,6 +4901,8 @@ snapshots:
 
   '@csstools/css-tokenizer@4.0.0':
     optional: true
+
+  '@csstools/css-tokenizer@4.0.2': {}
 
   '@docsearch/css@3.8.2': {}
 

@@ -40,6 +40,19 @@ export function getModuleSpecifierPath(specifier: string): string {
     return suffixOffset < 0 ? specifier : specifier.slice(0, suffixOffset + 1);
 }
 
+export function decodeStyleAssetPath(filename: string): string {
+    try {
+        return decodeURIComponent(filename);
+    } catch {
+        return filename;
+    }
+}
+
+export function encodeStyleAssetPath(filename: string): string {
+    return filename.split('/').map(segment => encodeURIComponent(segment)
+        .replace(/[!'()*]/gu, character => `%${character.charCodeAt(0).toString(16).toUpperCase()}`)).join('/');
+}
+
 export function isModuleExtensionSubstitution(requested: string, resolved: string): boolean {
     return TS_EXTENSION_SUBSTITUTIONS[requested]?.includes(resolved) ?? false;
 }
@@ -68,6 +81,12 @@ export interface ModuleResolverOptions {
     readonly extensions?: readonly string[];
     readonly enforceCaseSensitive?: boolean;
     readonly fileExists?: (absolutePath: string) => boolean;
+    readonly probeStylePackage?: (
+        importer: string,
+        specifier: string,
+        packageName: string,
+        kind: StyleModuleResolutionMode,
+    ) => { readonly error?: string; readonly lookupPaths: readonly string[] } | undefined;
 }
 
 export type ModuleResolutionKind = 'internal' | 'external' | 'unresolved' | 'ambiguous';
@@ -106,7 +125,12 @@ export interface ModuleSourceAnalysis {
     readonly analysis: ModuleAnalysisResult;
 }
 
-type ModuleResolutionMode = 'source' | 'type' | 'runtime' | 'asset';
+type StyleModuleResolutionMode = 'style-asset' | 'style-src';
+type ModuleResolutionMode = 'source' | 'type' | 'runtime' | 'asset' | StyleModuleResolutionMode;
+
+function isAssetMode(mode: ModuleResolutionMode): boolean {
+    return mode === 'asset' || mode === 'style-asset' || mode === 'style-src';
+}
 
 export interface ModuleResolver {
     readonly rootDir: string;
@@ -284,7 +308,7 @@ function collectCandidates(
     extensions: readonly string[],
     mode: ModuleResolutionMode,
 ): PathCandidate[] {
-    if (mode === 'asset') return [{ absolutePath: path.resolve(basePath) }];
+    if (isAssetMode(mode)) return [{ absolutePath: path.resolve(basePath) }];
     const candidates: PathCandidate[] = [];
     const addCandidate = (candidatePath: string): void => {
         if (mode === 'runtime' && isModuleDeclarationFile(candidatePath)) return;
@@ -546,7 +570,9 @@ export function createModuleResolver(options: ModuleResolverOptions): ModuleReso
             const cached: ModuleResolution | undefined = cache.resolutions.get(cacheKey);
             if (cached) return cached;
 
-            const modulePath = getModuleSpecifierPath(specifier);
+            const specifierPath = getModuleSpecifierPath(specifier);
+            const modulePath = mode === 'style-asset' ? decodeStyleAssetPath(specifierPath) : specifierPath;
+            const isAsset = isAssetMode(mode);
             const isRelative: boolean = /^(?:\.{1,2})(?:[\\/]|$)/u.test(modulePath);
             const isWinDrive: boolean = /^[a-zA-Z]:[/\\]/.test(modulePath);
             const isPosixAbs: boolean = modulePath.startsWith('/');
@@ -576,10 +602,24 @@ export function createModuleResolver(options: ModuleResolverOptions): ModuleReso
                     : candidates;
                 return { ...resolution, lookupPaths: lookupPaths.map(normalizeAbsolute) };
             };
+            const resolveStylePackage = (kind: StyleModuleResolutionMode, localLookupPaths: readonly string[] = []): ModuleResolution => {
+                const { packageName } = packageIdentity(modulePath);
+                const probe = options.probeStylePackage?.(normalizedImporter, modulePath, packageName, kind);
+                const lookupPaths = [...localLookupPaths, ...(probe?.lookupPaths.map(normalizeAbsolute) ?? [])];
+                if (!probe?.error) return external(lookupPaths);
+                return {
+                    importer: normalizedImporter,
+                    specifier,
+                    kind: 'unresolved',
+                    lookupPaths,
+                    candidates: lookupPaths,
+                    diagnostics: [createDiagnostic('MODULE_NOT_FOUND', normalizedImporter, specifier, probe.error, lookupPaths)],
+                };
+            };
 
             let result: ModuleResolution;
 
-            if (mode === 'asset' && isPosixAbs) {
+            if (isAsset && isPosixAbs) {
                 const sourceRoot = options.assetSourceRoot;
                 const projectRoot = sourceRoot && path.dirname(sourceRoot);
                 const projectPath = projectRoot && path.resolve(projectRoot, modulePath.slice(1));
@@ -640,11 +680,19 @@ export function createModuleResolver(options: ModuleResolverOptions): ModuleReso
                         };
                     } else {
                         result = resolveFrom(uniqueAliasCandidates, uniqueAliasCandidates.length > 1);
-                        if (firstTsconfigMatch && mode !== 'asset' && result.diagnostics.some(({ code }) => code === 'MODULE_NOT_FOUND')
+                        if (firstTsconfigMatch && !isAsset && result.diagnostics.some(({ code }) => code === 'MODULE_NOT_FOUND')
                             && (isBuiltin(modulePath) || ts.resolveModuleName(modulePath, normalizedImporter, PACKAGE_RESOLUTION_OPTIONS, ts.sys,
                                 packageCache).resolvedModule?.isExternalLibraryImport)) {
                             result = external(result.lookupPaths);
                         }
+                    }
+                } else if (mode === 'style-src') {
+                    result = resolveStylePackage(mode);
+                } else if (mode === 'style-asset') {
+                    result = resolveFrom([path.resolve(path.dirname(normalizedImporter), modulePath)]);
+                    if (result.diagnostics.some(({ code }) => code === 'MODULE_NOT_FOUND')) {
+                        // 裸路径的 npm 声明由交付闭包校验，保留本地候选用于监听。
+                        result = resolveStylePackage(mode, result.lookupPaths);
                     }
                 } else {
                     result = external();
