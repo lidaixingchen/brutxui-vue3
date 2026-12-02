@@ -8,7 +8,7 @@ export function installApiAnchorNavigation(router: Router): void {
     const notify = () => {
         if (window.location.hash) window.dispatchEvent(new Event(API_ANCHOR_NAVIGATION_EVENT))
     }
-    const afterRouteChange = router.onAfterRouteChange ?? router.onAfterRouteChanged
+    const afterRouteChange = router.onAfterRouteChange
     router.onAfterRouteChange = async (target) => {
         await afterRouteChange?.(target)
         notify()

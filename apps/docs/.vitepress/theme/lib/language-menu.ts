@@ -8,7 +8,7 @@ export function installLanguageMenuNavigation(router: Router): void {
     if (typeof window === 'undefined') return
 
     query.value = window.location.search
-    const afterRouteChange = router.onAfterRouteChange ?? router.onAfterRouteChanged
+    const afterRouteChange = router.onAfterRouteChange
     router.onAfterRouteChange = async (target) => {
         await afterRouteChange?.(target)
         query.value = window.location.search

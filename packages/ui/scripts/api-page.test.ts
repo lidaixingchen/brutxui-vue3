@@ -230,7 +230,7 @@ describe('VitePress 组件 API 页面编译与搜索', () => {
         expect(pageHtml).toBe('')
     })
 
-    it('在调用位置替换搜索投影，并只补页面缺少的旧分类锚点', async () => {
+    it('在调用位置替换搜索投影并保留 API 实例', async () => {
         const md = await createRenderer()
         const search = createApiPageSearchOptions(pluginOptions)
         const source = [
@@ -257,22 +257,9 @@ describe('VitePress 组件 API 页面编译与搜索', () => {
             '',
             '<ComponentApi name="button" instance="second" />',
         ].join('\n'), createEnvironment('components/button.md'))
-        expect(pageHtml.match(/id="props"/gu)).toHaveLength(1)
-        expect(pageHtml.match(/id="events"/gu)).toHaveLength(1)
-        expect(pageHtml.match(/id="slots"/gu)).toHaveLength(1)
-        expect(pageHtml.match(/id="exposes"/gu)).toHaveLength(1)
+        expect(pageHtml).not.toMatch(/id="(?:props|events|slots|exposes)"/u)
         expect(pageHtml).toContain('instance="first"')
         expect(pageHtml).toContain('instance="second"')
-
-        await disposeMdItInstance()
-        const enMd = await createRenderer()
-        const enHtml = enMd.render(
-            '## API Reference\n\n<ComponentApi name="button" instance="first" />\n\n<ComponentApi name="button" instance="second" />',
-            createEnvironment('en/components/button.md'),
-        )
-        for (const id of ['props', 'events', 'slots', 'exposes']) {
-            expect(enHtml.match(new RegExp(`id="${id}"`, 'gu'))).toHaveLength(1)
-        }
     })
 
     it('保留正文已有分类锚点且拒绝冲突的成员锚点', async () => {

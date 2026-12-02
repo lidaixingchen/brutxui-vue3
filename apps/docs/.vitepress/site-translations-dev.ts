@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { createMarkdownRenderer, resolvePages, type createServer, type SiteConfig, type UserConfig } from 'vitepress'
-import { getApiPageAnchors, LEGACY_API_ANCHOR_IDS, parseApiPageMarkdown } from './api-page'
+import { getApiPageAnchors, parseApiPageMarkdown } from './api-page'
 import { ApiPageError } from './api-page-parser'
 import { resolvePageTranslations } from './site-translations'
 
@@ -42,7 +42,6 @@ async function readPageAnchors(site: SiteConfig, source: string, page: string): 
     for (const [, doubleQuoted, singleQuoted, unquoted] of anchors) {
         ids.add(md.utils.unescapeAll(doubleQuoted ?? singleQuoted ?? unquoted))
     }
-    if (calls.length) for (const id of LEGACY_API_ANCHOR_IDS) ids.add(id)
     for (const call of calls) {
         inputs.add(viteFileId(call.generatedFile))
         try {

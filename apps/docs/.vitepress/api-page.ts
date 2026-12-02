@@ -22,8 +22,6 @@ const SEARCH_MARKER_PREFIX = '<!--__brutx-api-search-'
 const SEARCH_CATALOG_MISSING_KEY = '__brutxApiPageSearchCatalogMissing'
 const API_CALLS_KEY = '__brutxApiPageCalls'
 const MARKDOWN_TOKENS_KEY = '__brutxApiPageMarkdownTokens'
-const LEGACY_ANCHOR_MARKER = '<!--__brutx-api-legacy-anchor-point-->'
-export const LEGACY_API_ANCHOR_IDS = ['props', 'events', 'slots', 'exposes'] as const
 
 export interface MarkdownToken {
     type: string
@@ -128,11 +126,8 @@ export function createApiPagePlugin(options: ApiPagePluginOptions): (md: Markdow
 
         md.render = (source, rawEnvironment) => {
             const env = rawEnvironment as MarkdownEnvironment | undefined
-            let rendered = originalRender(source, env)
+            const rendered = originalRender(source, env)
             const calls = env?.[API_CALLS_KEY] ?? []
-            if (!env?.[SEARCH_RENDERING_KEY] && calls.length > 0) {
-                rendered = rendered.replace(LEGACY_ANCHOR_MARKER, renderMissingLegacyAnchors(rendered))
-            }
             if (!env?.[SEARCH_RENDERING_KEY] && env?.sfcBlocks && calls.length > 0) {
                 const dataByFile = new Map<string, ApiGroup>()
                 for (const call of calls) {
@@ -287,7 +282,7 @@ function rewriteMarkup(
         const invocation = tokenCalls[index]
         const rewritten = env[SEARCH_RENDERING_KEY]
             ? invocation.searchMarker!
-            : `${calls.length === 0 && index === 0 ? LEGACY_ANCHOR_MARKER : ''}${injectApiDataBinding(tag, invocation)}`
+            : injectApiDataBinding(tag, invocation)
         result = `${result.slice(0, tag.start)}${rewritten}${result.slice(tag.end)}`
     }
 
@@ -449,14 +444,6 @@ function lineIndexAtOffset(source: string, offset: number): number {
 
 function escapeHtml(value: string): string {
     return value.replace(/[&<>"']/gu, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]!)
-}
-
-function renderMissingLegacyAnchors(rendered: string): string {
-    const existingIds = new Set(extractElementIds(rendered))
-    return LEGACY_API_ANCHOR_IDS
-        .filter(id => !existingIds.has(id))
-        .map(id => `<span id="${id}" aria-hidden="true"></span>`)
-        .join('')
 }
 
 function extractElementIds(html: string): string[] {

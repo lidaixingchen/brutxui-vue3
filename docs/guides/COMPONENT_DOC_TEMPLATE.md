@@ -39,7 +39,7 @@ description: {一句话描述组件功能和特点，20-50 字}
 **需要额外安装依赖：**
 
 ```bash
-pnpm add vee-validate @vee-validate/zod zod
+pnpm add 'vee-validate@^4.15.1' '@vee-validate/zod@^4.15.1' 'zod@^3.24.0'
 ```
 -->
 
@@ -236,7 +236,7 @@ A: 使用 `v-model` 绑定值，或通过 `@change` 事件手动更新表单状�
 
 服务端输出完整成员与原生折叠详情；搜索、组件选择与分类筛选在页面挂载后显示。禁用 JavaScript 时仍可阅读全部成员并展开详情。
 
-中文与英文镜像必须使用相同的组件组和成员范围；成员说明分别写入中文、英文语义资源。完成迁移的页面应只保留生成的 API 清单，不重复维护同一成员的手写属性、事件或插槽表格。API 成员锚点由生成数据提供；旧的 `#props`、`#events`、`#slots`、`#exposes` 链接在页面缺少对应锚点时由编译器补齐。
+中文与英文镜像必须使用相同的组件组和成员范围；成员说明分别写入中文、英文语义资源。完成迁移的页面应只保留生成的 API 清单，不重复维护同一成员的手写属性、事件或插槽表格。链接到成员时，从生成数据中取该成员的 `id`，例如 [Pagination 的 modelValue](../../apps/docs/components/pagination.md#api-component_3Apagination_2FPagination-props-modelValue)。若 `<ComponentApi>` 设置了 `instance`，链接片段使用 `#${instance}-${id}`。
 
 ### 单体组件
 

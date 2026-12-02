@@ -57,6 +57,9 @@ test('双语页面的服务端渲染使用真实译本和对应语言包', async
             for (const alternate of ['zh-CN', 'en', 'x-default']) {
                 assert.ok(head.includes(`hreflang="${alternate}"`))
             }
+            if (page === 'pagination') {
+                assert.doesNotMatch(html, /id="(?:props|events|slots|exposes)"/u)
+            }
         }
     }
 
@@ -130,6 +133,11 @@ test('桌面、窄屏和移动端的换语言菜单在水合后可用', { timeou
             await page.waitForFunction(() => document.documentElement.lang === 'en')
 
             if (selector === '.VPNavBarTranslations') {
+                const query = '?from=docs'
+                await visit(`${component('', 'pagination')}${query}#props`)
+                await switchLanguage('English', `${component('en/', 'pagination')}${query}`)
+                await page.waitForFunction(() => document.documentElement.lang === 'en')
+
                 for (const [name, zh, en] of [
                     ['carousel', '上一张幻灯片', 'Previous slide'],
                     ['sketchy-chart', '查看数据表', 'View data table'],

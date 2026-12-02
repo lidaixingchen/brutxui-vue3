@@ -148,6 +148,168 @@ Calendar 升级前，页面可能直接依赖默认语言：
 
 仓库开发和构建要求 Node.js `^22.13.0 || ^24.0.0 || >=26.0.0`。维护本仓库的开发与发布流水线时，按该范围选择运行时并重新安装依赖。
 
+## CLI 项目配置与安装清单
+
+### 手动补齐项目配置
+
+**影响范围**  缺少 v1 必填字段的项目，以及调用旧配置修复项的脚本。
+
+**变更原因**  CLI 使用项目明确声明的配置版本、路径和导入别名。
+
+过去可用 `brutx-vue doctor --fix` 补写部分字段。升级后从自动化移除 `add-schema`、`add-config-version` 和 `set-style`。已有配置无效时，`init --force` 与 `doctor --fix` 都保留原文件。按项目实际情况补齐字段，并用 `brutx-vue doctor --category config` 检查。
+
+```json
+{
+  "$schema": "https://lidaixingchen.github.io/brutxui-vue3/schema.json",
+  "$version": 1,
+  "style": "brutalism",
+  "tailwind": { "config": "", "css": "src/index.css" },
+  "aliases": {
+    "components": "@/components",
+    "utils": "@/lib/utils",
+    "composables": "@/composables"
+  }
+}
+```
+
+**自动迁移可行性**  可统一补齐 `$schema`、`$version` 和 `style`。保留项目原有选项，核对 `tailwind.css` 与别名。Tailwind v4 项目无配置文件时，`tailwind.config` 填空字符串。
+
+### 按已登记来源维护已安装组件
+
+**影响范围**  用 CLI 修复文件、重试工作区依赖、跨版本更新或卸载源码组件的项目。
+
+**变更原因**  恢复所依据的内容和卸载可以处理的路径都来自逐文件记录。依赖安装使用原工作区根。
+
+- 只有组件级 `installedContentHash` 或仅用文件名记录基线的项目需手动核对原安装内容。用版本控制或原安装副本恢复缺失文件，保留本地定制。CLI 依据 `installedFiles` 中项目相对路径对应的 `baseline` 或 `snapshot` 来源修复。普通 `update` 保留本地删除。缺少基线或上游修改该文件造成冲突时，用 `update <组件> --ours` 保留删除，或用 `update <组件> --theirs` 接受上游内容。
+- 对含 `npmDependencyTargets` 的条目，将安装时的工作区根补到同一条目的 `npmDependencyWorkspace`。例如目标包位于根目录下的 `packages/ui`，根包名为 `my-workspace` 时，添加 `"npmDependencyWorkspace": { "path": "../..", "packageName": "my-workspace" }`。根未命名时省略 `packageName`。成员路径为 `.` 时其包名须与根一致。仅有待安装状态的条目仍可读取。如果待办只记录了工作区成员路径，需明确选择原工作区和目标包重新登记后再重试。
+- 自定义 HTTP(S) 注册表锁定到某一版本且清单缺少 `registryBaseSource` 时，跨版本需显式提供基础地址。若自定义仓库在各版本标签的 `registry/` 目录发布产物，基础地址应包含该目录。下例需替换 GitHub 组织名和仓库名，并确认目标标签的 `registry/` 下包含条目 JSON。
+
+```bash
+# 升级前
+brutx-vue update button@1.2.0 --across-versions
+```
+
+```bash
+# 升级后
+brutx-vue update button@1.2.0 --across-versions --registry https://raw.githubusercontent.com/my-org/ui-registry/main/registry
+```
+
+CLI 会把 `main` 替换为 `v1.2.0`，从 `https://raw.githubusercontent.com/my-org/ui-registry/v1.2.0/registry/button.json` 读取条目。使用官方发布产物时，可直接指定目标版本的 Release 资产目录，例如 `--registry https://github.com/lidaixingchen/brutxui-vue3/releases/download/v0.11.4`，并使用匹配的 `button@0.11.4`。
+
+- `remove` 依据清单归属删除文件。未登记的手动组件仍可用 `list`、`info` 和 `diff` 查看。确认引用关系后，由项目自行移除这些文件。编程调用可读取 `prepareRemoveComponents` 的 `unmanaged` 字段识别这些组件。
+
+**自动迁移可行性**  需核实逐文件内容、原工作区根和注册表基地址。按清单归属预览卸载可使用 `brutx-vue remove button --dry-run`。
+
+### 统一编程写入的项目上下文
+
+**影响范围**  集成 `brutx-vue` 或 `brutx-vue/api` 的工具。
+
+**变更原因**  写入服务通过上下文使用同一套配置、文件系统和路径解析。
+
+```ts
+// 升级前
+await writeComponentFiles(items, config, cwd, options)
+```
+
+```ts
+// 升级后
+import { ProjectContext, writeComponentFiles } from 'brutx-vue/api'
+
+const context = await ProjectContext.load(cwd, { configOverride: config })
+await writeComponentFiles(context, items, options)
+```
+
+配置已落盘时直接用 `ProjectContext.load(cwd)`。集成自定义文件系统时向 `ProjectContext.load` 传入 `fs`。
+
+### Nuxt 配置注入与注册表计划
+
+将 `injectNuxtConfig(content, cssPath, componentsRelDir)` 改为传入选项对象，并按返回结果决定是否写回。
+
+```ts
+import { injectNuxtConfig } from 'brutx-vue/api'
+
+const result = injectNuxtConfig(content, { cssPath, componentsRelDir })
+```
+
+返回的 `ConfigInjectionResult` 包含 `status`、`changed` 和 `content`。当 `status` 为 `injected` 时，`changed` 为 `true`，可写回 `result.content`。当状态为 `unchanged` 时，配置已覆盖所需路径。当状态为 `manual-required` 时，提示用户手动配置。后两种状态的 `changed` 为 `false`，`content` 为原文。
+
+`ComponentMutationPlan` 用必填的 `itemSnapshots` 取代 `registrySources`、`registryBaseSources` 和 `versionByName`。`ResolvedComponentPlan.itemSnapshots` 也改为必填，保留用于读取命中来源的 `hitSources`。构造计划时优先复用注册表解析出的 `itemSnapshots`。自建计划时按组件名提供每个已解析组件（含传递依赖）的快照。每个值包含条目 `item` 和实际命中地址 `source`，以及有记录时的基础地址 `baseSource` 和选定版本 `version`。
+
+**自动迁移可行性**  可按调用点重写参数和导入。核对 Nuxt 的手动配置分支，以及自建计划的来源和版本是否对应同一快照。
+
+## UI 运行时入口与 Form 依赖
+
+**影响范围**  自建 Toast 队列或自定义展示、共享运行时销毁、Dialog 几何、Carousel 自动播放、命令式浮层，以及 Form 使用者。
+
+**变更原因**  使用明确的作用域和语义更直接的运行时入口。Form 字段校验以 vee-validate 4.15.1 的表单上下文为基础。
+
+| 升级前 | 升级后 |
+| --- | --- |
+| `createToast(false, { grouping: true })` | `createToast({ grouping: true })`，在 Vue 作用域中创建时随作用域释放 |
+| `createToast(true, options)` 用作应用级队列 | `app.use(BrutxUIPlugin, { toast: options })`，组件使用 `useToast()` |
+| `toast.clearAllTimers()` | 删除调用。要清空队列时调用 `toast.clearToasts()` |
+| `destroyBrutxFallbacks` | `destroyBrutxUI`，从根入口、`brutx-ui-vue/composables` 或 `brutx-ui-vue/destroyFallbacks` 导入 |
+| `destroyMessageSystem` | 根入口或 `brutx-ui-vue/composables` 的 `destroyMessageFallback`。从 `brutx-ui-vue/useMessage` 导入时使用 `destroyFallback` |
+| `brutx-ui-vue/useDialogEnhanced` 的 `useDialogEnhanced`、`UseDialogEnhancedOptions`、`UseDialogEnhancedReturn` | `brutx-ui-vue/useDialogGeometry` 的 `useDialogGeometry`、`UseDialogGeometryOptions`、`UseDialogGeometryReturn`。几何辅助函数 `isInteractiveElement` 也由此子路径导入 |
+| `useCarousel({ autoplay: true, autoplayDelay: DEFAULT_AUTOPLAY_DELAY })` | `useCarousel({ autoplay: true })` 使用内置默认值。业务自定义时长可传给 `Carousel` 的 `autoplay-delay`，或 `useCarousel`、`useCarouselEnhanced` 的 `autoplayDelay` |
+| `renderImperative(Notice, props)` | 从根入口导入 `mountOverlay`，调用 `mountOverlay(Notice, props, { modal: false })` 延续原本的非模态行为 |
+| `RenderImperativeOptions`、`RenderImperativeReturn`、`enableEsc` | 使用 `MountOverlayOptions` 描述普通选项。通过 `overlay.promise` 读取结果，句柄类型由调用推导。移除 `enableEsc`，Escape 由无头原语处理 |
+| Form 依赖 `vee-validate@^4.0.0` | 运行 `pnpm add 'vee-validate@^4.15.1'` 更新依赖和锁文件 |
+
+Message 清理函数的名称取决于导入入口，按现有入口替换：
+
+```ts
+import { destroyMessageFallback } from 'brutx-ui-vue'
+```
+
+```ts
+import { destroyFallback } from 'brutx-ui-vue/useMessage'
+```
+
+自定义 `ToastContainer` 原来若使用 `:key="toast.id"` 与 `@close="removeToast(toast.id)"`，现从默认作用域插槽取稳定的渲染 `key` 和当前展示的 `close`。分组合并时，`Toast` 保留关闭按钮焦点并重启倒计时。每轮展示的 `close` 保持稳定，合并后上一轮回调失效。
+
+```vue
+<ToastContainer v-slot="{ toasts }">
+  <Toast
+    v-for="{ toast, key, close } in toasts"
+    :key="key"
+    :title="toast.title"
+    :duration="toast.duration"
+    :count="toast.count"
+    @close="close"
+  />
+</ToastContainer>
+```
+
+`mountOverlay` 的 `close(result)` 播放离场动画，`destroy(result)` 立即卸载。普通选项使用 `MountOverlayOptions`。未提供默认结果时，无参关闭或销毁以 `undefined` 结算。显式指定 `mountOverlay<Props, R>` 时，此分支的结果类型为 `Promise<R | undefined>`。
+
+```ts
+import { mountOverlay, type MountOverlayOptions } from 'brutx-ui-vue'
+
+const options: MountOverlayOptions = { modal: false }
+const overlay = mountOverlay(Notice, { title: '保存成功' }, options)
+overlay.destroy()
+```
+
+使用 `MountOverlayOptions<R>` 时同时设置关闭与销毁的默认值，此时句柄为 `OverlayInstanceHandle<R>`。
+
+```ts
+import { mountOverlay, type MountOverlayOptions } from 'brutx-ui-vue'
+
+type Result = 'dismissed' | 'destroyed'
+const options: MountOverlayOptions<Result> = {
+  modal: false,
+  defaultResults: { close: 'dismissed', destroy: 'destroyed' },
+}
+const overlay = mountOverlay(Notice, { title: '保存成功' }, options)
+overlay.close()
+const result: Result = await overlay.promise
+```
+
+Node.js 直接加载 npm ESM 根入口时，还需安装 `vee-validate@^4.15.1` 和 `embla-carousel-vue@^8.6.0`。根入口会静态加载 Form 和 Carousel 相关模块，单独从根入口导入 `useTheme` 时也会加载。使用独立子路径（如 `brutx-ui-vue/useTheme`）可避开这两条依赖链。打包时，每个可选 peer 能否省略取决于构建能否去掉对应的导入链。
+
+**自动迁移可行性**  可批量替换已知导入、类型和参数。核对应用级 Toast 队列、自定义插槽、模态配置及业务结果类型。使用 Zod 适配器的应用同时更新 `@vee-validate/zod` 到 `^4.15.1`。
+
 ## 公开入口与类型
 
 BrutxUI 的 npm 根入口、组件子路径与组合式函数子路径均由 [API 契约](../../packages/ui/api-contract.ts) 显式登记。组件 Props 通过组件类型推导；业务输入类型使用公开具名类型。
