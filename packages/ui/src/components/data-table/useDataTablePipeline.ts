@@ -34,8 +34,9 @@ interface RowKeySnapshot {
     keys: ReadonlySet<string | number>
 }
 
-function isFilterValueEmpty(value: DataTableFilterValue): boolean {
-    if (value === null || value === undefined || value === '') return true
+function isFilterValueEmpty(value: DataTableFilterValue, filterType: DataTableColumn['filterType']): boolean {
+    if (value === null || value === undefined) return true
+    if (value === '') return filterType !== 'select'
     if (Array.isArray(value)) return value.length === 0
     if (typeof value === 'object') {
         const range = value as { start?: string | null; end?: string | null }
@@ -86,7 +87,8 @@ export function useDataTablePipeline<T extends object>(
         const nextColumns = { ...filter.filterState.value.columns } as Record<string, DataTableFilterValue>
         if (patch.columns) {
             for (const [columnId, value] of Object.entries(patch.columns)) {
-                if (isFilterValueEmpty(value)) {
+                const column = toValue(options.columns).find(({ id }) => id === columnId)
+                if (isFilterValueEmpty(value, column?.filterType)) {
                     delete nextColumns[columnId]
                 } else {
                     nextColumns[columnId] = value

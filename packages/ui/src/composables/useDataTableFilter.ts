@@ -119,11 +119,11 @@ export function useDataTableFilter<T extends object>(
         }
 
         Object.entries(filterState.value.columns).forEach(([columnId, filterValue]) => {
-            if (filterValue === undefined || filterValue === null || filterValue === '') return
+            if (filterValue === undefined || filterValue === null) return
             if (Array.isArray(filterValue) && filterValue.length === 0) return
 
             const col = visibleColumns.value.find((c) => c.id === columnId)
-            if (!col) return
+            if (!col || (filterValue === '' && col.filterType !== 'select')) return
 
             if (col.filterType === 'select' || col.filterType === 'multi-select') {
                 let options: (string | number)[]
@@ -136,7 +136,7 @@ export function useDataTableFilter<T extends object>(
                 }
 
                 result = result.filter((row) => {
-                    const value = getCellValue(row, col)
+                    const value = getCellValue(row, col, null)
                     const cellValues = Array.isArray(value) ? value : [value]
                     return cellValues.some((cell) =>
                         options.some((option) => isSameDataTableFilterOption(cell, option)),

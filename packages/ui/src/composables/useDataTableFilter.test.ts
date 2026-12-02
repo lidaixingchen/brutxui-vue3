@@ -117,6 +117,26 @@ describe('useDataTableFilter', () => {
         expect(filteredData(optionRows).map((row) => row.id)).toEqual(['number', 'string', 'number-list', 'string-list'])
     })
 
+    it.each(['select', 'multi-select'] as const)('matches explicit empty values with %s', (filterType) => {
+        const rows = [
+            { id: 'empty', status: '' },
+            { id: 'empty-list', status: [''] },
+            { id: 'missing' },
+            { id: 'null', status: null },
+            { id: 'other', status: '0' },
+        ]
+        const { setFilterState, filteredData } = useDataTableFilter<(typeof rows)[number]>({
+            columns: [{ id: 'status', header: 'Status', accessorKey: 'status', filterType }],
+            filterable: true,
+        })
+
+        setFilterState({ columns: { status: filterType === 'select' ? '' : [''] } })
+        expect(filteredData(rows).map((row) => row.id)).toEqual(['empty', 'empty-list'])
+
+        setFilterState({ columns: { status: filterType === 'select' ? null : [] } })
+        expect(filteredData(rows)).toEqual(rows)
+    })
+
     it('projects visible filters without modifying state during a read', async () => {
         const columnDefs = ref(columns.map((column) => ({ ...column })))
         const { setColumnFilter, filterState, filteredData } = useDataTableFilter({

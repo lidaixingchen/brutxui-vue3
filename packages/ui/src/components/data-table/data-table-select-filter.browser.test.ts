@@ -8,6 +8,7 @@ const allOption = '全部'
 const numericZeroOption = { label: '数字零', value: 0 }
 const stringZeroOption = { label: '字符串零', value: '0' }
 const allStringOption = { label: '字符串 all', value: 'all' }
+const emptyStringOption = { label: '空字符串', value: '' }
 const rows = [
     { id: 1, label: '数字零记录', status: numericZeroOption.value },
     { id: 2, label: '字符串零记录', status: stringZeroOption.value },
@@ -32,6 +33,57 @@ afterEach(() => {
 })
 
 describe('DataTable 列选项筛选', () => {
+    it.each(['select', 'multi-select'] as const)('通过表头和公开方法筛选空字符串（%s）', async (filterType) => {
+        const data = [
+            { id: 1, label: '空字符串记录', status: emptyStringOption.value },
+            { id: 2, label: '其他记录', status: allStringOption.value },
+        ]
+        const columns: DataTableColumn<(typeof data)[number]>[] = [
+            { id: 'label', header: '记录', accessorKey: 'label' },
+            { id: 'status', header: '状态', accessorKey: 'status', filterType, filterOptions: [emptyStringOption, allStringOption] },
+        ]
+        const filters: DataTableFilterState[] = []
+        table = mount(DataTable, {
+            props: { data, columns, rowKey: 'id', filterable: true, onFilter: (state: DataTableFilterState) => filters.push(state) },
+        })
+        const filter = table.vm?.filter as { setFilterState: (state: DataTableFilterState) => void }
+        const dialog = page.getByRole('dialog')
+        const trigger = dialog.getByRole('combobox')
+        const checkbox = dialog.getByRole('checkbox', { name: emptyStringOption.label, exact: true })
+        const emptyRow = page.getByText(data[0].label, { exact: true })
+        const otherRow = page.getByText(data[1].label, { exact: true })
+        const value = filterType === 'select' ? emptyStringOption.value : [emptyStringOption.value]
+
+        await page.getByRole('button', { name: 'Filter status' }).click()
+        if (filterType === 'select') {
+            await trigger.click()
+            await page.getByRole('option', { name: emptyStringOption.label, exact: true }).click()
+            await expect.element(trigger).toHaveTextContent(emptyStringOption.label)
+        } else {
+            await checkbox.click()
+            await expect.element(checkbox).toBeChecked()
+        }
+        await expect.element(emptyRow).toBeVisible()
+        await expect.element(otherRow).not.toBeInTheDocument()
+        expect(filters.at(-1)).toEqual({ global: '', columns: { status: value } })
+
+        await dialog.getByRole('button', { name: '重置' }).click()
+        await expect.element(otherRow).toBeVisible()
+        expect(filters.at(-1)).toEqual({ global: '', columns: {} })
+
+        filter.setFilterState({ columns: { status: value } })
+        await expect.element(emptyRow).toBeVisible()
+        await expect.element(otherRow).not.toBeInTheDocument()
+        if (filterType === 'select') {
+            await expect.element(trigger).toHaveTextContent(emptyStringOption.label)
+        } else {
+            await expect.element(checkbox).toBeChecked()
+        }
+        filter.setFilterState({ columns: {} })
+        await expect.element(emptyRow).toBeVisible()
+        await expect.element(otherRow).toBeVisible()
+    })
+
     it('保留选项值类型并通过全部选项清除列筛选', async () => {
         const filters: DataTableFilterState[] = []
         table = mount(DataTable, {

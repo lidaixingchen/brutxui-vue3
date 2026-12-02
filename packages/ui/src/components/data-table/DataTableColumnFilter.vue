@@ -48,7 +48,7 @@ function updateFilterValue(update: ColumnFilterUpdate) {
         ? pending.value
         : sourceValue
     const next = typeof update === 'function' ? update(previous) : update
-    const value = next === undefined || next === '' ? null : next
+    const value = next ?? null
 
     // 受控父组件在下一次渲染交回 props，同一批编辑使用最近发出的列值。
     const change = { columns, columnId, sourceValue, value }
@@ -67,7 +67,7 @@ const textVal = computed<string>({
         return v === undefined || v === null || (typeof v !== 'string' && typeof v !== 'number') ? '' : String(v)
     },
     set(val) {
-        updateFilterValue(val)
+        updateFilterValue(val === '' ? null : val)
     }
 })
 
@@ -85,7 +85,7 @@ const selectOptions = computed(() => (props.column.filterOptions ?? []).map(opti
 
 const selectKey = computed(() => {
     const value = filterValue.value
-    if (value === undefined || value === null || value === '' || (Array.isArray(value) && !value.length)) {
+    if (value === undefined || value === null || (Array.isArray(value) && !value.length)) {
         return SELECT_ALL_KEY
     }
     return typeof value === 'number' || typeof value === 'string' ? getSelectOptionKey(value) : ''
