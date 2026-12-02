@@ -47,12 +47,16 @@ function normalizeRelativePath(relativePath) {
     return path.posix.normalize(String(relativePath).replaceAll('\\', '/')).replace(/^\.\//u, '')
 }
 
+export function isDocsApiGeneratorHelperFile(relativePath) {
+    return GENERATOR_HELPER_FILES.has(relativePath)
+}
+
 export function isDocsApiGenerationInput(relativePath) {
     const normalized = normalizeRelativePath(relativePath)
     if (!normalized || normalized === '.' || TEST_FILE_PATTERN.test(normalized)) return false
     if (ROOT_PACKAGE_FILES.has(normalized) || ROOT_TYPESCRIPT_CONFIGURATION.test(normalized)) return true
     if (DOCS_PACKAGE_FILES.has(normalized) || UI_PACKAGE_FILES.has(normalized) || SHARED_PACKAGE_FILES.has(normalized)) return true
-    if (GENERATOR_HELPER_FILES.has(normalized)) return true
+    if (isDocsApiGeneratorHelperFile(normalized)) return true
     if (normalized === API_TYPES_FILE || normalized === VITEPRESS_CONFIG_FILE) return true
     if (normalized.startsWith(`${API_CONTENT_DIRECTORY}/`)) return true
     if (COMPONENT_PAGE_DIRECTORIES.some(directory => normalized.startsWith(directory))) return true

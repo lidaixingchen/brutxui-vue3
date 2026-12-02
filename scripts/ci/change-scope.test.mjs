@@ -76,11 +76,46 @@ test('browser configuration, fixtures and cross-package imports select the brows
     )
 })
 
+test('component API browser imports select the browser suite and site build', () => {
+    for (const file of [
+        'apps/docs/.vitepress/api-description.ts',
+        'apps/docs/.vitepress/api-member-search.ts',
+        'apps/docs/.vitepress/theme/lib/api-anchor-navigation.ts',
+    ]) {
+        const flags = classifyGitChangePaths([file])
+        assert.deepEqual(flags, expectedFlags('docs', 'site', 'browser'), file)
+        assert.deepEqual(selectCiChecks(flags), ['tooling', 'browser', 'site'], file)
+    }
+})
+
+test('API manifest implementation and catalog dependencies select read-only generation checks', () => {
+    for (const file of [
+        'packages/ui/scripts/generate-api-catalog.ts',
+        'packages/ui/scripts/generate-component-api.ts',
+        'packages/ui/scripts/api-docs/type-shape.ts',
+        'packages/ui/scripts/api-docs/default-static-evaluator.ts',
+    ]) {
+        assert.deepEqual(classifyGitChangePaths([file]), expectedFlags('ui', 'docs', 'site', 'generated', 'tooling'), file)
+    }
+    for (const file of ['scripts/docs/component-doc-coverage.ts', 'scripts/shared/fs-native.mjs', 'scripts/shared/path.mjs']) {
+        const flags = classifyGitChangePaths([file])
+        assert.equal(flags.generated, true, file)
+        assert.equal(flags.site, true, file)
+        assert.ok(selectCiChecks(flags).includes('quality'), file)
+    }
+    assert.deepEqual(
+        classifyGitChangePaths(['packages/ui/scripts/api-docs/extract.test.ts']),
+        expectedFlags('ui', 'docs', 'site', 'tooling'),
+    )
+})
+
 test('site routing and artifact regressions select the site job', () => {
     for (const file of [
         'apps/docs/.vitepress/site-translations.ts',
         'apps/docs/.vitepress/site-translations.test.ts',
         'apps/docs/.vitepress/site-translations-dev.test.ts',
+        'apps/docs/.vitepress/api-page-parser.ts',
+        'apps/docs/.vitepress/theme/lib/api-search-excerpts.ts',
         'scripts/docs/site-languages.test.mjs',
     ]) {
         const flags = classifyGitChangePaths([file])
@@ -107,7 +142,7 @@ test('registry page and demo inputs select registry validation while other site 
     }
 })
 
-test('deleted registry demos and renamed browser fixtures select their checks in pull requests', () => {
+test('deleted registry demos and renamed browser dependencies select their checks in pull requests', () => {
     const repository = mkdtempSync(path.join(os.tmpdir(), 'brutx-docs-change-scope-'))
     try {
         function git(...args) {
@@ -119,11 +154,11 @@ test('deleted registry demos and renamed browser fixtures select their checks in
         git('config', 'user.email', 'scope@example.test')
 
         const demo = 'apps/docs/.vitepress/theme/components/demos/ButtonDemo.vue'
-        const fixture = 'apps/docs/.vitepress/theme/components/InstallationTabs.vue'
+        const browserDependency = 'apps/docs/.vitepress/api-member-search.ts'
         const guide = 'apps/docs/guide/installation.md'
-        for (const file of [demo, fixture, guide]) mkdirSync(path.dirname(path.join(repository, file)), { recursive: true })
+        for (const file of [demo, browserDependency, guide]) mkdirSync(path.dirname(path.join(repository, file)), { recursive: true })
         writeFileSync(path.join(repository, demo), '<template>Button</template>\n')
-        writeFileSync(path.join(repository, fixture), '<template>Installation</template>\n')
+        writeFileSync(path.join(repository, browserDependency), 'export const member = "button"\n')
         git('add', '.')
         git('commit', '--quiet', '-m', 'base')
         const base = git('rev-parse', 'HEAD')
@@ -136,8 +171,8 @@ test('deleted registry demos and renamed browser fixtures select their checks in
             ['tooling', 'quality', 'test', 'site'],
         )
 
-        git('mv', fixture, guide)
-        git('commit', '--quiet', '-m', 'rename browser fixture')
+        git('mv', browserDependency, guide)
+        git('commit', '--quiet', '-m', 'rename browser dependency')
         const renamed = git('rev-parse', 'HEAD')
         assert.deepEqual(
             selectCiChecks(classifyCiChangeScope({ eventName: 'pull_request', base: deleted, head: renamed, cwd: repository })),
@@ -230,7 +265,7 @@ test('release verification covers its fixtures and signing inputs while preservi
     for (const [file, expectedJobs] of [
         ['scripts/testing/consumer-registry.mjs', ['tooling', 'quality', 'test', 'consumers']],
         ['scripts/testing/consumer-artifacts.mjs', ['tooling', 'quality', 'test', 'consumers']],
-        ['scripts/shared/path.mjs', ['tooling', 'quality', 'test']],
+        ['scripts/shared/path.mjs', ['tooling', 'quality', 'test', 'site']],
         ['packages/cli/scripts/fixtures/consumer-registry.ts', ['tooling', 'quality', 'test', 'integration', 'consumers']],
         ['packages/cli/scripts/fixtures/verify-release-registry.mjs', ['tooling', 'quality', 'test', 'integration']],
         ['packages/cli/src/api.ts', ['tooling', 'quality', 'test', 'integration', 'consumers']],

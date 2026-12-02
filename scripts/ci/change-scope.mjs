@@ -2,6 +2,7 @@ import { appendFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { isDocsApiGeneratorHelperFile } from '../generation/watch-docs-api.mjs'
 import { selectCiChecks } from './evaluate-gate.mjs'
 
 export const CHANGE_SCOPE_FIELDS = Object.freeze([
@@ -84,13 +85,8 @@ const GENERATED_OUTPUT_PATHS = new Set([
 ])
 
 const GENERATED_ENTRY_PATTERN = /^packages\/ui\/src\/components\/[^/]+\/index\.ts$/u
-const UI_API_GENERATOR_PATHS = new Set([
-    'packages/ui/scripts/generate-api-catalog.ts',
-    'packages/ui/scripts/generate-component-api.ts',
-    'packages/ui/scripts/api-docs/catalog.ts',
-    'packages/ui/scripts/api-docs/extract.ts',
-    'packages/ui/scripts/api-docs/merge.ts',
-])
+const UI_API_GENERATOR_DIRECTORY = 'packages/ui/scripts/api-docs'
+const UI_API_GENERATOR_ENTRY_PATTERN = /^packages\/ui\/scripts\/generate-(?:api-catalog|component-api)\.ts$/u
 
 const SITE_COMPONENT_SECTION_PATTERN = /^apps\/docs\/(?:en\/)?(?:components|blocks)(?:\/|$)/u
 const SITE_REGISTRY_PAGE_PATTERN = /^apps\/docs\/(?:en\/)?(?:components|blocks)\/[^/]+\.md$/u
@@ -103,7 +99,10 @@ const SITE_PACKAGE_PATH = 'apps/docs/package.json'
 const SITE_BROWSER_PATHS = new Set([
     SITE_API_TYPES_PATH,
     SITE_PACKAGE_PATH,
+    'apps/docs/.vitepress/api-description.ts',
+    'apps/docs/.vitepress/api-member-search.ts',
     'apps/docs/.vitepress/theme/components/component-api-view.ts',
+    'apps/docs/.vitepress/theme/lib/api-anchor-navigation.ts',
     'apps/docs/.vitepress/theme/lib/i18n.ts',
     'apps/docs/.vitepress/theme/lib/utils.ts',
     'apps/docs/.vitepress/theme/style.css',
@@ -258,12 +257,12 @@ function classifyUiPath(file, flags) {
         ].includes(file)) {
             mark(flags, 'browser', 'consumers')
         }
-        if (UI_API_GENERATOR_PATHS.has(file) && !isTestPath(file)) {
-            mark(flags, 'generated', 'docs', 'site')
+        if (isWithin(file, UI_API_GENERATOR_DIRECTORY) || UI_API_GENERATOR_ENTRY_PATTERN.test(file)) {
+            mark(flags, 'docs', 'site')
+            if (!isTestPath(file)) mark(flags, 'generated')
         }
         if (
-            isWithin(file, 'packages/ui/scripts/api-docs')
-            || file === 'packages/ui/scripts/api-manifest.test.ts'
+            file === 'packages/ui/scripts/api-manifest.test.ts'
             || file === 'packages/ui/scripts/api-page.test.ts'
         ) {
             mark(flags, 'docs', 'site')
@@ -355,6 +354,11 @@ function classifyScriptPath(file, flags) {
     }
 
     mark(flags, 'tooling')
+
+    if (isDocsApiGeneratorHelperFile(file)) {
+        mark(flags, 'docs', 'site', 'generated')
+        return
+    }
 
     if (isWithin(file, 'scripts/release')) {
         mark(flags, 'release')
