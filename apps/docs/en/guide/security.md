@@ -131,7 +131,7 @@ When rotating keys due to scheduled expiration or personnel changes:
 A Software Bill of Materials (SBOM) is a cornerstone of modern cybersecurity compliance (SOC 2, ISO 27001, Executive Order 14028). BrutxUI adheres strictly to the OWASP [CycloneDX 1.5](https://cyclonedx.org/) industry standard.
 
 ### 1. Project-Level SBOM Generation (`doctor --sbom`)
-Generate a comprehensive bill of materials for all installed BrutxUI components at any time:
+Export the BrutxUI components recorded in the project's `.brutx/manifest.json`:
 
 ```bash
 # Outputs to ./brutx-sbom.json by default
@@ -139,17 +139,28 @@ npx brutx-vue@latest doctor --sbom
 
 # Specify custom output path
 npx brutx-vue@latest doctor --sbom --sbom-output ./reports/brutx-sbom.json
+
+# Preview the destination without writing a file
+npx brutx-vue@latest doctor --sbom --dry-run
 ```
 
-The generated SBOM includes:
-- Standard format: `specVersion: "1.5"`, `bomFormat: "CycloneDX"`
-- Component inventory: All installed UI components (typed as `application`, identified by `bom-ref: "brutx:<component>"`)
-- External dependencies: Installed npm packages and versions (typed as `library`, identified by `bom-ref: "npm:<package>"`)
-- Complete dependency graph: Explicit `dependencies` array linking components to libraries and peer components
-- Content digests: Canonical SHA-256 hash for every component to enable automated baseline drift detection
+`metadata.component` identifies the project by name and any version available in `package.json`. `metadata.tools.components` identifies the CLI that generated the document. Top-level `components` lists registered BrutxUI components and the direct npm dependencies found in their installation targets. npm versions come from installed package metadata, and package scopes appear in `group`. The export skips npm targets that are still pending and includes a component version's content digest in `hashes` when available. The inventory covers BrutxUI components and their direct dependencies.
+
+The CLI resolves dependencies from the workspace and member recorded at installation. It supports `node_modules` and pnpm PnP layouts with packages on disk. Dependencies installed through a local path or an alias appear under their installed package name and version.
+
+The top-level `dependencies` array links entries through `ref` and `dependsOn`. In this example, `project:storefront@1.0.0` is the `bom-ref` of `metadata.component`, and the other references identify entries in `components`:
+
+```json
+{
+  "dependencies": [
+    { "ref": "brutx:dialog", "dependsOn": ["npm:reka-ui@2.3.0"] },
+    { "ref": "project:storefront@1.0.0", "dependsOn": ["brutx:dialog"] }
+  ]
+}
+```
 
 ### 2. Registry-Level SBOM (Release Asset)
-During registry builds, the build engine automatically compiles `registry-sbom.json`. This artifact links directly to the corresponding `registry-manifest.json` via the `manifestIntegrity` field.
+Registry builds produce `registry-sbom.json` using the [CycloneDX 1.5 JSON Schema](https://cyclonedx.org/schema/bom-1.5.schema.json). It lists registry components, declared npm dependencies, and their relationships. The top-level `properties` entry with `name` set to `brutx:registry:manifestIntegrity` gives the digest of the corresponding `registry-manifest.json`. The `value` of `brutx:registry:sbomIntegrity` holds the SBOM digest. Release verification checks both properties.
 
 ### 3. Enterprise Pipeline Integration
 The resulting CycloneDX 1.5 SBOM integrates directly into enterprise vulnerability and governance platforms:

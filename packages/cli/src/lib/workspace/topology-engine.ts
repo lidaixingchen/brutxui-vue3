@@ -5,6 +5,7 @@ import type { FileSystemAdapter } from '../fs/index.js';
 import type { WorkspaceTopology, WorkspacePackageInfo, PackageManager } from '../types.js';
 import { PNPM_WORKSPACE_MANIFEST } from '../constants.js';
 import { detectPackageManager, detectWorkspaceRoot } from '../env-detector.js';
+import { workspaceMemberName } from './member-name.js';
 
 interface TopologyCacheEntry {
     topology: WorkspaceTopology;
@@ -175,7 +176,7 @@ export class WorkspaceTopologyEngine {
                     const packageJson = await fsAdapter.readJson<Record<string, unknown>>(pkgJsonPath).catch(() => undefined);
                     if (packageJson) {
                         results.push({
-                            name: typeof packageJson.name === 'string' ? packageJson.name : path.basename(directory),
+                            name: workspaceMemberName(packageJson, directory),
                             rootDir: directory,
                             relativeDir,
                             isRoot: false,

@@ -130,7 +130,7 @@ export BRUTX_REGISTRY_PUBLIC_KEYS='[{"keyId":"corp-registry-2026","publicKey":"M
 软件物料清单（Software Bill of Materials, SBOM）是现代企业安全合规（如 SOC 2、ISO 27001、Executive Order 14028）的核心要求。BrutxUI 全面拥抱 OWASP [CycloneDX 1.5](https://cyclonedx.org/) 行业标准规范。
 
 ### 1. 项目级 SBOM 导出（`doctor --sbom`）
-在项目中随时可以一键生成当前项目已安装 BrutxUI 组件的完整物料清单：
+在项目中可以根据 `.brutx/manifest.json` 导出已登记的 BrutxUI 组件：
 
 ```bash
 # 默认生成至当前目录下的 ./brutx-sbom.json
@@ -138,17 +138,28 @@ npx brutx-vue@latest doctor --sbom
 
 # 指定自定义输出路径
 npx brutx-vue@latest doctor --sbom --sbom-output ./reports/brutx-sbom.json
+
+# 预览目标路径，不写入文件
+npx brutx-vue@latest doctor --sbom --dry-run
 ```
 
-导出的 SBOM 包含以下核心元数据：
-- 规范版本：`specVersion: "1.5"`，格式 `bomFormat: "CycloneDX"`
-- 组件集合：已安装的所有 UI 组件（声明为 `type: application`，唯一标识 `bom-ref: "brutx:<component>"`）
-- 外部依赖：引入的 npm 依赖包及版本（声明为 `type: library`，唯一标识 `bom-ref: "npm:<package>"`）
-- 完整依赖拓扑：`dependencies` 数组严格描述组件与 npm 包、组件与组件之间的引用关系
-- 内容指纹：每个已安装组件的规范化内容哈希，供外部审计系统做基线比对
+`metadata.component` 记录项目名称以及 `package.json` 提供的版本，`metadata.tools.components` 记录生成清单的 CLI。顶层 `components` 包含已登记的 BrutxUI 组件和实际找到的直接 npm 依赖。npm 版本来自安装目标中的包元数据，包作用域记录在 `group`。安装尚未完成的 npm 目标会被跳过，组件所用版本的有效内容摘要以 `hashes` 记录。该清单覆盖 BrutxUI 组件及其直接依赖。
+
+CLI 按安装时登记的工作区和成员查找依赖，支持 `node_modules` 与包存储在磁盘上的 pnpm PnP 布局。通过本地路径或别名安装的包，在清单中使用实际包名和版本。
+
+依赖关系通过顶层 `dependencies` 的 `ref` 和 `dependsOn` 引用物料。例如 `project:storefront@1.0.0` 是 `metadata.component` 的 `bom-ref`，其余引用对应 `components` 中的物料：
+
+```json
+{
+  "dependencies": [
+    { "ref": "brutx:dialog", "dependsOn": ["npm:reka-ui@2.3.0"] },
+    { "ref": "project:storefront@1.0.0", "dependsOn": ["brutx:dialog"] }
+  ]
+}
+```
 
 ### 2. 注册表级 SBOM（发布资产）
-在 Registry 构建阶段，构建引擎会自动编译输出 `registry-sbom.json`。该文件不仅涵盖注册表中的全部组件物料，还通过 `manifestIntegrity` 字段与对应的 `registry-manifest.json` 进行双向绑定锁定。
+Registry 构建会生成遵循 [CycloneDX 1.5 JSON Schema](https://cyclonedx.org/schema/bom-1.5.schema.json) 的 `registry-sbom.json`，列出注册表组件、声明的 npm 依赖及其关系。顶层 `properties` 中，查找 `name` 为 `brutx:registry:manifestIntegrity` 的条目即可取得 `registry-manifest.json` 的摘要，`brutx:registry:sbomIntegrity` 条目的 `value` 则记录这份 SBOM 的摘要。发布校验会核对这两个属性。
 
 ### 3. 企业级安全审计流水线集成
 导出的 CycloneDX 1.5 SBOM 可无缝导入企业漏洞与资产分析平台：
