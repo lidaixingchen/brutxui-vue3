@@ -231,12 +231,17 @@ test('release verification covers its fixtures and signing inputs while preservi
         ['scripts/testing/consumer-registry.mjs', ['tooling', 'quality', 'test', 'consumers']],
         ['scripts/testing/consumer-artifacts.mjs', ['tooling', 'quality', 'test', 'consumers']],
         ['scripts/shared/path.mjs', ['tooling', 'quality', 'test']],
+        ['packages/cli/scripts/fixtures/consumer-registry.ts', ['tooling', 'quality', 'test', 'integration', 'consumers']],
         ['packages/cli/scripts/fixtures/verify-release-registry.mjs', ['tooling', 'quality', 'test', 'integration']],
         ['packages/cli/src/api.ts', ['tooling', 'quality', 'test', 'integration', 'consumers']],
         ['packages/cli/src/lib/registry-client.ts', ['tooling', 'quality', 'test', 'integration', 'consumers']],
         ['packages/cli/src/lib/signature.ts', ['tooling', 'quality', 'test', 'integration', 'consumers']],
+        ['packages/registry/src/emitters/build-timestamp.ts', ['tooling', 'quality', 'test', 'integration', 'consumers']],
         ['packages/registry/src/emitters/disk-emitter.ts', ['tooling', 'quality', 'test', 'integration', 'consumers']],
         ['packages/registry/src/emitters/manifest-signer.ts', ['tooling', 'quality', 'test', 'integration', 'consumers']],
+        ['packages/registry/src/emitters/read-registry-snapshot.ts', ['tooling', 'quality', 'test', 'integration', 'consumers']],
+        ['packages/registry/src/emitters/sbom-generator.ts', ['tooling', 'quality', 'test', 'integration', 'consumers']],
+        ['packages/registry/src/emitters/snapshot-contract.ts', ['tooling', 'quality', 'test', 'integration', 'consumers']],
         ['packages/registry/src/runner/build-runner.ts', ['tooling', 'quality', 'test', 'integration', 'consumers']],
         ['packages/shared/src/registry.ts', ['tooling', 'quality', 'test', 'coverage-shard', 'coverage', 'browser', 'integration', 'consumers', 'site']],
     ]) {
@@ -257,7 +262,14 @@ test('release verification covers its fixtures and signing inputs while preservi
 })
 
 test('consumer and cost fixtures select their real execution checks', () => {
-    assert.equal(classifyGitChangePaths(['packages/cli/scripts/fixtures/consumers/u1/pnpm-lock.yaml']).consumers, true)
+    for (const file of [
+        'packages/cli/scripts/fixtures/consumer-project-projection.ts',
+        'packages/cli/scripts/fixtures/consumers/u1-lock.yaml',
+        'packages/cli/scripts/fixtures/consumers/c1-lock.yaml',
+        'packages/cli/scripts/fixtures/consumers/c3-lock.yaml',
+    ]) {
+        assert.deepEqual(classifyGitChangePaths([file]), expectedFlags('cli', 'tooling', 'consumers'), file)
+    }
     assert.equal(classifyGitChangePaths(['packages/cli/scripts/test-consumers.mjs']).consumers, true)
     assert.equal(classifyGitChangePaths(['packages/ui/perf/fixtures/consumer-lock.yaml']).cost, true)
     assert.equal(classifyGitChangePaths(['packages/shared/src/api-contract.ts']).cost, true)
@@ -336,12 +348,19 @@ test('the CLI includes deleted and renamed paths in its Git-derived scope and wr
             const separator = line.indexOf('=')
             return [line.slice(0, separator), line.slice(separator + 1)]
         }))
-        assert.equal(output.get('cli'), 'true')
-        assert.equal(output.get('docs'), 'true')
-        assert.equal(output.get('registry'), 'true')
-        assert.equal(output.get('full'), 'false')
-        assert.deepEqual(JSON.parse(output.get('json')), flags)
         assert.deepEqual(JSON.parse(output.get('selected')), ['tooling', 'quality', 'test', 'integration', 'consumers'])
+        output.delete('selected')
+        assert.deepEqual(Object.fromEntries(output), {
+            ui: 'false',
+            cli: 'true',
+            registry: 'true',
+            docs: 'true',
+            generated: 'true',
+            tooling: 'false',
+            release: 'false',
+            browser: 'false',
+            cost: 'false',
+        })
     } finally {
         rmSync(repository, { recursive: true, force: true })
     }

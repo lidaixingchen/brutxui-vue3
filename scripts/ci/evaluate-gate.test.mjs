@@ -84,6 +84,13 @@ test('missing results and unfinished job states block the gate', () => {
     const unfinished = evaluateGate(gateInput({ needs: { ...gateInput().needs, coverage: { result: 'in_progress' } } }))
     assert.equal(unfinished.passed, false)
     assert.ok(unfinished.failures.some(failure => failure.job === 'coverage' && failure.result === 'in_progress'))
+
+    const malformed = evaluateGate(gateInput({ needs: { ...gateInput().needs, changes: 'success', test: 'success' } }))
+    assert.equal(malformed.passed, false)
+    assert.deepEqual(malformed.failures.map(({ job, result }) => [job, result]), [
+        ['classification', 'missing'],
+        ['test', 'missing'],
+    ])
 })
 
 test('missing, empty and invalid check selections block the gate', () => {

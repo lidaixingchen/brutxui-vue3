@@ -19,6 +19,8 @@ export const CHANGE_SCOPE_FIELDS = Object.freeze([
     'cost',
 ])
 
+const GITHUB_OUTPUT_FLAGS = ['ui', 'cli', 'registry', 'docs', 'generated', 'tooling', 'release', 'browser', 'cost']
+
 const ROOT_FULL_PATHS = new Set([
     '.browserslistrc',
     '.gitattributes',
@@ -119,11 +121,18 @@ const GITHUB_WORKFLOW_SCOPES = new Map([
     ['.github/workflows/publish.yml', ['release', 'tooling']],
 ])
 
+const CLI_CONSUMER_SCRIPT_PATHS = new Set([
+    'packages/cli/scripts/test-consumers.mjs',
+    'packages/cli/scripts/fixtures/consumer-project-projection.ts',
+    'packages/cli/scripts/fixtures/consumer-registry.ts',
+])
+
 const RELEASE_VERIFICATION_PATHS = new Set([
     'commitlint.config.mjs',
     'scripts/shared/path.mjs',
     'scripts/testing/consumer-artifacts.mjs',
     'scripts/testing/consumer-registry.mjs',
+    'packages/cli/scripts/fixtures/consumer-registry.ts',
     'packages/cli/scripts/fixtures/verify-release-registry.mjs',
     'packages/cli/scripts/test-consumers.mjs',
     'packages/cli/src/api.ts',
@@ -132,8 +141,12 @@ const RELEASE_VERIFICATION_PATHS = new Set([
     'packages/cli/src/lib/registry-source.ts',
     'packages/cli/src/lib/signature.ts',
     'packages/registry/src/compiler/registry-compiler.ts',
+    'packages/registry/src/emitters/build-timestamp.ts',
     'packages/registry/src/emitters/disk-emitter.ts',
     'packages/registry/src/emitters/manifest-signer.ts',
+    'packages/registry/src/emitters/read-registry-snapshot.ts',
+    'packages/registry/src/emitters/sbom-generator.ts',
+    'packages/registry/src/emitters/snapshot-contract.ts',
     'packages/registry/src/runner/build-runner.ts',
     'packages/shared/src/registry.ts',
 ])
@@ -299,7 +312,7 @@ function classifyCliPath(file, flags) {
     mark(flags, 'cli')
     if (file === 'packages/cli/package.json' || /^packages\/cli\/(?:tsconfig[^/]*|tsup\.config)\.[cm]?[jt]s(?:on)?$/u.test(file)) mark(flags, 'consumers')
     if (isTestPath(file) || isWithin(file, 'packages/cli/scripts')) mark(flags, 'tooling')
-    if (isWithin(file, 'packages/cli/scripts/fixtures/consumers') || file === 'packages/cli/scripts/test-consumers.mjs') mark(flags, 'consumers')
+    if (CLI_CONSUMER_SCRIPT_PATHS.has(file) || isWithin(file, 'packages/cli/scripts/fixtures/consumers')) mark(flags, 'consumers')
     if (isWithin(file, 'packages/cli/src') && !isTestPath(file)) mark(flags, 'consumers')
     if (GENERATED_OUTPUT_PATHS.has(file) || file === 'packages/cli/scripts/generate-tokens.ts') {
         mark(flags, 'generated', 'consumers')
@@ -579,8 +592,8 @@ function parseArguments(argv) {
 function writeGitHubOutputs(flags) {
     const outputFile = process.env.GITHUB_OUTPUT
     if (!outputFile) return
-    const lines = CHANGE_SCOPE_FIELDS.map(field => `${field}=${String(flags[field])}`)
-    lines.push(`json=${JSON.stringify(flags)}`, `selected=${JSON.stringify(selectCiChecks(flags))}`)
+    const lines = GITHUB_OUTPUT_FLAGS.map(field => `${field}=${String(flags[field])}`)
+    lines.push(`selected=${JSON.stringify(selectCiChecks(flags))}`)
     appendFileSync(outputFile, `${lines.join('\n')}\n`)
 }
 

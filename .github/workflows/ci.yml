@@ -35,17 +35,14 @@ jobs:
         name: Change scope
         runs-on: ubuntu-latest
         outputs:
-            full: ${{ steps.scope.outputs.full }}
             ui: ${{ steps.scope.outputs.ui }}
             cli: ${{ steps.scope.outputs.cli }}
             registry: ${{ steps.scope.outputs.registry }}
             docs: ${{ steps.scope.outputs.docs }}
-            site: ${{ steps.scope.outputs.site }}
             generated: ${{ steps.scope.outputs.generated }}
             tooling: ${{ steps.scope.outputs.tooling }}
             release: ${{ steps.scope.outputs.release }}
             browser: ${{ steps.scope.outputs.browser }}
-            consumers: ${{ steps.scope.outputs.consumers }}
             cost: ${{ steps.scope.outputs.cost }}
             selected: ${{ steps.scope.outputs.selected }}
         steps:

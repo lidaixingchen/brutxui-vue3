@@ -16,7 +16,6 @@ function isRecord(value) {
 }
 
 function resultOf(entry) {
-    if (typeof entry === 'string') return entry
     if (isRecord(entry) && typeof entry.result === 'string') return entry.result
     return undefined
 }
