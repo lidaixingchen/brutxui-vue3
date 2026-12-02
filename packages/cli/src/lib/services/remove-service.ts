@@ -1,7 +1,7 @@
 import path from 'path';
 import { isDeepStrictEqual } from 'node:util';
-import { extractModuleSpecifiers } from 'brutx-shared-vue/ast';
-import { getModuleSpecifierPath } from 'brutx-shared-vue/module-resolver';
+import { isCssStylesheet, isStyleReference, SfcAstEngine, type ModuleReferenceKind } from 'brutx-shared-vue/ast';
+import { decodeStyleAssetPath, getModuleSpecifierPath } from 'brutx-shared-vue/module-resolver';
 import { getTsConfigBaseUrlCandidate, getTsConfigPathCandidates, readTsConfig, type ResolvedTsConfig } from '../env-detector.js';
 import type { BrutxManifest, InstalledComponentManifest } from '../types.js';
 import { parseComponentSpecifier } from '../registry-client.js';
@@ -14,10 +14,11 @@ import type { FileSystemAdapter } from '../fs/file-system-adapter.js';
 import type { ProjectContext } from '../project-context.js';
 
 const SCRIPT_EXTENSIONS = ['.ts', '.js', '.mts', '.mjs', '.cts', '.cjs'] as const;
-const COMPONENT_FILE_EXTENSIONS = [...SCRIPT_EXTENSIONS, '.vue', '.tsx', '.jsx'] as const;
+const MODULE_FILE_EXTENSIONS = [...SCRIPT_EXTENSIONS, '.vue', '.tsx', '.jsx'] as const;
 /** 声明文件后缀需整体剥离：`foo.d.ts` 不能被常规 `.ts` 剥离成 `foo.d`。 */
 const DECLARATION_FILE_SUFFIXES = ['.d.ts', '.d.mts', '.d.cts'] as const;
 const RELATIVE_IMPORT = /^(?:\.{1,2})(?:[/\\]|$)/;
+const REMOTE_REFERENCE = /^(?:[a-z][a-z\d+.-]*:|\/\/)/iu;
 
 export interface RemovePreparation {
     installed: string[];
@@ -63,20 +64,45 @@ function isInsideDirectory(filePath: string, directoryPath: string): boolean {
     return relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
 }
 
-interface ImportGraph {
-    byComponent: Map<string, Set<string>>;
-    byImporterFile: Map<string, Map<string, string>>;
+type Reference = { readonly kind: ModuleReferenceKind; readonly specifier: string };
+type SourceReferences = { readonly owners: Iterable<string>; readonly references: readonly Reference[] };
+type ReferenceGraph = Map<string, SourceReferences>;
+
+function isModuleSource(file: string): boolean {
+    return MODULE_FILE_EXTENSIONS.some(extension => extension === path.extname(file));
 }
 
-function indexImports(graph: ImportGraph, componentName: string, importerFile: string, specifiers: Iterable<string>): void {
-    for (const specifier of specifiers) {
-        const importers = graph.byComponent.get(specifier) ?? new Set<string>();
-        importers.add(componentName);
-        graph.byComponent.set(specifier, importers);
-        const files = graph.byImporterFile.get(specifier) ?? new Map<string, string>();
-        files.set(importerFile, componentName);
-        graph.byImporterFile.set(specifier, files);
-    }
+function isReferenceSource(file: string): boolean {
+    return isModuleSource(file) || isCssStylesheet(file);
+}
+
+async function findProjectSourcePaths(context: ProjectContext): Promise<string[]> {
+    const files = await scanComponentFiles(context.cwd, context.fs);
+    return [
+        await context.resolveStyleFilePath(),
+        ...files.filter(isReferenceSource).map(file => path.join(context.cwd, file)),
+    ];
+}
+
+function isAssetReference(kind: ModuleReferenceKind): boolean {
+    return kind === 'template-asset' || isStyleReference(kind);
+}
+
+function indexSource(graph: ReferenceGraph, file: string, content: string, owners: Iterable<string>): void {
+    const { references } = SfcAstEngine.analyzeModules(content, file);
+    const unique = new Map(references.map(reference => [`${reference.kind}\0${reference.specifier}`, reference]));
+    if (unique.size > 0) graph.set(file, { owners, references: [...unique.values()] });
+}
+
+async function indexProjectSource(
+    graph: ReferenceGraph,
+    context: ProjectContext,
+    file: string,
+    owners: Iterable<string>,
+): Promise<void> {
+    if (!isReferenceSource(file) || !await context.isSafePath(file)
+        || !(await context.fs.stat(file).catch(() => null))?.isFile()) return;
+    indexSource(graph, file, await context.fs.readFile(file, 'utf-8'), owners);
 }
 
 const SOURCE_EXTENSIONS_BY_IMPORT_EXTENSION: Readonly<Record<string, readonly string[]>> = {
@@ -90,16 +116,17 @@ async function resolveImportFile(
     candidate: string,
     fs: FileSystemAdapter,
     plannedSources: ReadonlyMap<string, PlannedComponentSource>,
+    exact: boolean,
 ): Promise<string | null> {
     const extension = path.extname(candidate);
     const alternatives = SOURCE_EXTENSIONS_BY_IMPORT_EXTENSION[extension] ?? [];
     const base = candidate.slice(0, candidate.length - extension.length);
-    const lookups = [
+    const lookups = exact ? [candidate] : [
         candidate,
         ...alternatives.map(ext => `${base}${ext}`),
-        ...COMPONENT_FILE_EXTENSIONS.map(ext => `${candidate}${ext}`),
+        ...MODULE_FILE_EXTENSIONS.map(ext => `${candidate}${ext}`),
         ...DECLARATION_FILE_SUFFIXES.map(ext => `${candidate}${ext}`),
-        ...COMPONENT_FILE_EXTENSIONS.map(ext => path.join(candidate, `index${ext}`)),
+        ...MODULE_FILE_EXTENSIONS.map(ext => path.join(candidate, `index${ext}`)),
     ];
     for (const file of lookups) {
         if (plannedSources.has(file) || (await fs.stat(file).catch(() => null))?.isFile()) return file;
@@ -110,53 +137,73 @@ async function resolveImportFile(
 async function findReferencedPaths(
     context: ProjectContext,
     tsConfig: ResolvedTsConfig | null,
-    importGraph: ImportGraph,
+    graph: ReferenceGraph,
     paths: ReadonlySet<string>,
     plannedSources: ReadonlyMap<string, PlannedComponentSource>,
-    onReference?: (target: string, importers: Iterable<string>) => void,
-): Promise<Set<string>> {
-    const referenced = new Set<string>();
+    recordReference: (file: string, kind: ModuleReferenceKind, owners: Iterable<string>) => void,
+): Promise<void> {
     const config = context.requireConfig();
     const importRoots = [
         ...Object.values(config.aliases),
         path.posix.dirname(config.aliases.utils),
         config.sharedBase,
     ].filter((root): root is string => Boolean(root && root !== '.'));
-
-    const resolvePaths = async (candidates: string[], importers: Iterable<string>): Promise<boolean> => {
+    const resolvedCandidates = new Map<string, Promise<string | null>>();
+    const resolvePaths = async (candidates: string[], exact: boolean): Promise<string | null> => {
         for (const candidate of candidates) {
-            if (!await context.isSafePath(candidate)) continue;
-            const file = await resolveImportFile(candidate, context.fs, plannedSources);
-            if (!file) continue;
-            if (paths.has(file) && await context.isSafePath(file)) {
-                referenced.add(file);
-                onReference?.(file, importers);
+            const key = `${exact}\0${candidate}`;
+            let lookup = resolvedCandidates.get(key);
+            if (!lookup) {
+                lookup = context.isSafePath(candidate).then(safe =>
+                    safe ? resolveImportFile(candidate, context.fs, plannedSources, exact) : null,
+                );
+                resolvedCandidates.set(key, lookup);
             }
-            return true;
+            const file = await lookup;
+            if (file) return file;
         }
-        return false;
+        return null;
     };
 
-    for (const [specifier, importers] of importGraph.byComponent) {
-        const cleanSpecifier = getModuleSpecifierPath(specifier);
-        if (RELATIVE_IMPORT.test(cleanSpecifier)) {
-            for (const [importer, owner] of importGraph.byImporterFile.get(specifier) ?? []) {
-                await resolvePaths([path.resolve(path.dirname(importer), cleanSpecifier)], [owner]);
-            }
-            continue;
+    const resolve = async (importer: string, { kind, specifier }: Reference): Promise<string | null> => {
+        if (REMOTE_REFERENCE.test(specifier)) return null;
+        const modulePath = getModuleSpecifierPath(specifier);
+        const sourcePath = kind === 'style-asset' ? decodeStyleAssetPath(modulePath) : modulePath;
+        const isAsset = isAssetReference(kind);
+        if (RELATIVE_IMPORT.test(sourcePath)) {
+            return resolvePaths([path.resolve(path.dirname(importer), sourcePath)], isAsset);
         }
-        const mappedPaths = getTsConfigPathCandidates(cleanSpecifier, context.cwd, tsConfig);
-        if (await resolvePaths(mappedPaths, importers)) continue;
-        const baseUrlPath = getTsConfigBaseUrlCandidate(cleanSpecifier, context.cwd, tsConfig);
-        if (baseUrlPath && await resolvePaths([baseUrlPath], importers)) continue;
+        if (isAsset && sourcePath.startsWith('/')) {
+            return resolvePaths([path.join(context.cwd, 'public', sourcePath), path.join(context.cwd, sourcePath)], true);
+        }
 
-        if (mappedPaths.length === 0 && (cleanSpecifier.startsWith('@/') || cleanSpecifier.startsWith('~/')
-            || importRoots.some(root => cleanSpecifier === root || cleanSpecifier.startsWith(`${root}/`)))) {
-            const candidate = await context.resolveAliasPath(cleanSpecifier, tsConfig).catch(() => null);
-            if (candidate) await resolvePaths([candidate], importers);
+        const mappedPaths = getTsConfigPathCandidates(sourcePath, context.cwd, tsConfig);
+        const mapped = await resolvePaths(mappedPaths, isAsset);
+        if (mapped) return mapped;
+        if (!isAsset) {
+            const baseUrl = getTsConfigBaseUrlCandidate(sourcePath, context.cwd, tsConfig);
+            const based = baseUrl && await resolvePaths([baseUrl], false);
+            if (based) return based;
+        }
+        if (mappedPaths.length === 0 && (sourcePath.startsWith('@/') || sourcePath.startsWith('~/')
+            || importRoots.some(root => sourcePath === root || sourcePath.startsWith(`${root}/`)))) {
+            const alias = await context.resolveAliasPath(sourcePath, tsConfig).catch(() => null);
+            return alias ? resolvePaths([alias], isAsset) : null;
+        }
+        if (kind === 'style-asset') {
+            return resolvePaths([path.resolve(path.dirname(importer), sourcePath)], true);
+        }
+        return null;
+    };
+
+    for (const [importer, { owners, references }] of graph) {
+        for (const reference of references) {
+            const file = await resolve(importer, reference);
+            if (file && paths.has(file) && await context.isSafePath(file)) {
+                recordReference(file, reference.kind, owners);
+            }
         }
     }
-    return referenced;
 }
 
 export async function findFilesReferencedByInstalledComponents(
@@ -165,53 +212,37 @@ export async function findFilesReferencedByInstalledComponents(
     paths: readonly string[],
     excludedComponents: ReadonlySet<string>,
     plannedSources: ReadonlyMap<string, PlannedComponentSource> = new Map(),
-    excludedPaths: readonly string[] = [],
+    canRetain: (file: string, kind: ModuleReferenceKind) => boolean = () => true,
 ): Promise<Set<string>> {
     if (paths.length === 0) return new Set();
 
     const tsConfig = await readTsConfig(context.cwd, context.fs);
     const candidates = new Set(paths);
-    const importGraph: ImportGraph = { byComponent: new Map(), byImporterFile: new Map() };
+    const graph: ReferenceGraph = new Map();
     const seen = new Set([...paths, ...plannedSources.keys()]);
-    const isSource = (file: string) => COMPONENT_FILE_EXTENSIONS.some(ext => ext === path.extname(file));
-    const indexSource = async (importer: string): Promise<void> => {
-        if (excludedPaths.some(target => isInsideDirectory(importer, target))) return;
-        if (!isSource(importer) || !await context.isSafePath(importer) || !await context.fs.pathExists(importer)) return;
-        const content = await context.fs.readFile(importer, 'utf-8');
-        indexImports(importGraph, importer, importer, extractModuleSpecifiers(content, importer));
-    };
-
-    for (const [name, entry] of Object.entries(manifest?.components ?? {})) {
-        for (const file of entry.files) {
-            const importer = resolveInstalledFile(context, file);
-            if (!seen.has(importer) && !excludedComponents.has(name)) await indexSource(importer);
-            // 清单覆盖已安装文件的归属，扫描手写源码时跳过待移除或替换的旧内容。
-            if (excludedComponents.has(name)) continue;
-            seen.add(importer);
-        }
-    }
-    for (const [name, entry] of Object.entries(manifest?.components ?? {})) {
-        if (!excludedComponents.has(name)) continue;
-        for (const file of entry.files) seen.add(resolveInstalledFile(context, file));
+    const recorded = collectInstalledFilePaths(context, manifest, new Set());
+    const retained = collectInstalledFilePaths(context, manifest, excludedComponents);
+    const sources = new Set([...retained, ...await findProjectSourcePaths(context)]);
+    for (const importer of sources) {
+        // 已替换的文件使用计划内容，候选文件只在被保留的源码引用后参与扫描。
+        if (seen.has(importer) || (recorded.has(importer) && !retained.has(importer))) continue;
+        await indexProjectSource(graph, context, importer, [importer]);
     }
     for (const [importer, { componentName, content }] of plannedSources) {
-        if (isSource(importer)) indexImports(importGraph, componentName, importer, extractModuleSpecifiers(content, importer));
+        if (isReferenceSource(importer)) indexSource(graph, importer, content, [componentName]);
     }
-    for (const file of await scanComponentFiles(context.cwd, context.fs)) {
-        const importer = path.join(context.cwd, file);
-        if (seen.has(importer)) continue;
-        await indexSource(importer);
-    }
+
     const referenced = new Set<string>();
-    while (candidates.size > 0 && importGraph.byComponent.size > 0) {
-        const resolved = await findReferencedPaths(context, tsConfig, importGraph, candidates, plannedSources);
-        importGraph.byComponent.clear();
-        importGraph.byImporterFile.clear();
-        // 被保留的共享文件也可能导入其他候选文件。
-        for (const file of resolved) {
+    while (candidates.size > 0 && graph.size > 0) {
+        const next = new Set<string>();
+        await findReferencedPaths(context, tsConfig, graph, candidates, plannedSources, (file, kind) => {
+            if (canRetain(file, kind)) next.add(file);
+        });
+        graph.clear();
+        for (const file of next) {
             referenced.add(file);
             candidates.delete(file);
-            await indexSource(file);
+            if (!plannedSources.has(file)) await indexProjectSource(graph, context, file, [file]);
         }
     }
     return referenced;
@@ -247,7 +278,7 @@ async function getDependents(
     }));
 
     if (removedFiles.size > 0) {
-        const graph: ImportGraph = { byComponent: new Map(), byImporterFile: new Map() };
+        const graph: ReferenceGraph = new Map();
         const directories = await Promise.all(remaining.map(async name => [name, await context.resolveComponentDir(name)] as const));
         const owners = new Map<string, Set<string>>();
         for (const name of remaining) {
@@ -258,21 +289,15 @@ async function getDependents(
                 owners.set(file, names);
             }
         }
-        const files = new Set([
-            ...owners.keys(),
-            ...(await scanComponentFiles(context.cwd, context.fs)).map(file => path.join(context.cwd, file)),
-        ]);
+        const files = new Set([...owners.keys(), ...await findProjectSourcePaths(context)]);
         for (const file of files) {
-            if (removedFiles.has(file) || !COMPONENT_FILE_EXTENSIONS.some(ext => ext === path.extname(file))
-                || !await context.isSafePath(file) || !await context.fs.pathExists(file)) continue;
-            const content = await context.fs.readFile(file, 'utf-8');
-            const specifiers = extractModuleSpecifiers(content, file);
+            if (removedFiles.has(file)) continue;
             const importerNames = owners.get(file) ?? [directories.find(([, dir]) => isInsideDirectory(file, dir))?.[0]
                 ?? context.toRelativePosixPath(file)];
-            for (const name of importerNames) indexImports(graph, name, file, specifiers);
+            await indexProjectSource(graph, context, file, importerNames);
         }
         const tsConfig = await readTsConfig(context.cwd, context.fs);
-        await findReferencedPaths(context, tsConfig, graph, new Set(removedFiles.keys()), new Map(), (file, importers) => {
+        await findReferencedPaths(context, tsConfig, graph, new Set(removedFiles.keys()), new Map(), (file, _kind, importers) => {
             for (const target of removedFiles.get(file) ?? []) {
                 for (const importer of importers) addDependent(target, importer);
             }
@@ -315,19 +340,6 @@ async function getDirectoryEntries(directory: string | undefined, fs: FileSystem
     return entries;
 }
 
-async function getOrphansWithoutCurrentReferences(
-    context: ProjectContext,
-    manifest: BrutxManifest | null,
-    paths: readonly string[],
-    removedPaths: readonly string[],
-): Promise<string[]> {
-    // 组件目录中保留的项目文件仍可能引用外部辅助文件。
-    const referenced = await findFilesReferencedByInstalledComponents(
-        context, manifest, paths, new Set(), undefined, removedPaths,
-    );
-    return paths.filter(file => !referenced.has(file));
-}
-
 function collectRemovalPaths(context: ProjectContext, manifest: BrutxManifest | null, removedNames: ReadonlySet<string>) {
     const retainedPaths = collectInstalledFilePaths(context, manifest, removedNames);
     const entries = Object.entries(manifest?.components ?? {});
@@ -342,18 +354,37 @@ function collectRemovalPaths(context: ProjectContext, manifest: BrutxManifest | 
     return { ownedPaths, retainedPaths };
 }
 
-async function findRemovalOrphanCandidates(
+async function findRemovalReferences(
     context: ProjectContext,
+    manifest: BrutxManifest | null,
     ownedPaths: ReadonlySet<string>,
-    retainedPaths: ReadonlySet<string>,
-    removedPaths: readonly string[],
+    retainedPaths: Set<string>,
+    directoryTargets: readonly string[],
+    requestedOrphans?: ReadonlySet<string>,
 ): Promise<string[]> {
-    const candidates: string[] = [];
+    const directoryFiles = new Set<string>();
+    const orphans: string[] = [];
     for (const file of ownedPaths) {
-        if (retainedPaths.has(file) || removedPaths.some(target => isInsideDirectory(file, target))) continue;
-        if (await context.isSafePath(file) && (await context.fs.lstat(file).catch(() => null))?.isFile()) candidates.push(file);
+        if (retainedPaths.has(file)) continue;
+        if (directoryTargets.some(target => isInsideDirectory(file, target))) {
+            directoryFiles.add(file);
+        } else if ((!requestedOrphans || requestedOrphans.has(file)) && await context.isSafePath(file)
+            && (await context.fs.lstat(file).catch(() => null))?.isFile()) {
+            orphans.push(file);
+        }
     }
-    return candidates;
+
+    const referenced = await findFilesReferencedByInstalledComponents(
+        context,
+        manifest,
+        [...directoryFiles, ...orphans],
+        new Set(),
+        undefined,
+        // 目录内的组件模块依赖由卸载告警处理，资源引用则参与文件保留。
+        (file, kind) => !directoryFiles.has(file) || !isModuleSource(file) || isAssetReference(kind),
+    );
+    for (const file of referenced) retainedPaths.add(file);
+    return orphans.filter(file => !referenced.has(file));
 }
 
 export async function prepareRemoveComponents(
@@ -384,8 +415,7 @@ export async function prepareRemoveComponents(
         planComponentDirectoryRemoval(context, directory, retainedPaths, registered[name]).catch(() => null),
     ));
     const removedPaths = confirmedPlans.flatMap(plan => plan?.targets.map(target => target.path) ?? []);
-    const candidates = await findRemovalOrphanCandidates(context, ownedPaths, retainedPaths, removedPaths);
-    const confirmedOrphans = await getOrphansWithoutCurrentReferences(context, manifest, candidates, removedPaths);
+    const confirmedOrphans = await findRemovalReferences(context, manifest, ownedPaths, retainedPaths, removedPaths);
     const removedFiles = new Map<string, Set<string>>();
     const recordRemoval = (file: string, name: string) => {
         const names = removedFiles.get(file) ?? new Set<string>();
@@ -396,7 +426,7 @@ export async function prepareRemoveComponents(
     for (const [index, [name, { entries }]] of confirmedComponents.entries()) {
         for (const target of confirmedPlans[index]?.targets ?? []) {
             for (const file of target.recursive ? entries ?? [] : [target.path]) {
-                if (isInsideDirectory(file, target.path)) recordRemoval(file, name);
+                if (isInsideDirectory(file, target.path) && !retainedPaths.has(file)) recordRemoval(file, name);
             }
         }
         for (const recorded of manifest?.components[name]?.files ?? []) {
@@ -443,7 +473,7 @@ export async function removeComponents(
         }));
         const { ownedPaths, retainedPaths } = collectRemovalPaths(context, manifest, removedNames);
         for (const file of options.confirmation?.retainedPaths ?? []) retainedPaths.add(file);
-        const componentPlans = await Promise.all([...removedNames].map(async name => {
+        const componentDirectories = await Promise.all([...removedNames].map(async name => {
             const entry = registered[name];
             const directory = await resolveRecordedComponentDir(context, entry);
             if (options.confirmation) {
@@ -456,17 +486,19 @@ export async function removeComponents(
                     throw removalConflict(name);
                 }
             }
-            const plan = await planComponentDirectoryRemoval(context, directory, retainedPaths, entry);
-            return { name, plan };
+            return { name, directory, entry };
         }));
+        const planDirectories = () => Promise.all(componentDirectories.map(async ({ name, directory, entry }) => ({
+            name,
+            plan: await planComponentDirectoryRemoval(context, directory, retainedPaths, entry),
+        })));
+        let componentPlans = await planDirectories();
         const removedPaths = componentPlans.flatMap(({ plan }) => plan.targets.map(target => target.path));
-        const requestedOrphans = new Set(orphanedFiles.map(file => path.resolve(file)));
-        const orphanCandidates = options.removeOrphaned && requestedOrphans.size > 0
-            ? await findRemovalOrphanCandidates(context, ownedPaths, retainedPaths, removedPaths)
-            : [];
-        const candidates = orphanCandidates.filter(file => requestedOrphans.has(file)
-            && (!options.confirmation || options.confirmation.orphanedFiles.has(file)));
-        const removableOrphans = await getOrphansWithoutCurrentReferences(context, manifest, candidates, removedPaths);
+        const requestedOrphans = new Set(options.removeOrphaned ? orphanedFiles.map(file => path.resolve(file))
+            .filter(file => !options.confirmation || options.confirmation.orphanedFiles.has(file)) : []);
+        const previousRetentions = retainedPaths.size;
+        const removableOrphans = await findRemovalReferences(context, manifest, ownedPaths, retainedPaths, removedPaths, requestedOrphans);
+        if (retainedPaths.size !== previousRetentions) componentPlans = await planDirectories();
         const componentRemovalCounts = await awaitConcurrentResults(
             componentPlans.map(async ({ name, plan }) => {
                 for (const target of plan.targets) {

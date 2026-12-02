@@ -183,14 +183,10 @@ export class ComponentScanner {
         const directories = await discoverComponentDirectories(componentsPath, this.ctx.fs);
         for (const name of Object.keys(manifest?.components ?? {})) directories.delete(name);
         const managedPaths = collectInstalledFilePaths(this.ctx, manifest, new Set());
-        const paths = [...managedPaths];
         await mapWithConcurrency([...directories], this.concurrency, async ([name, directory]) => {
-            if (managedPaths.has(directory)) {
-                directories.delete(name);
-            } else if (paths.some(file => file.startsWith(directory + path.sep))) {
-                const files = await scanComponentFiles(directory, this.ctx.fs);
-                if (!files.some(file => !managedPaths.has(path.join(directory, file)))) directories.delete(name);
-            }
+            const hasLocalVue = !managedPaths.has(directory) && (await scanComponentFiles(directory, this.ctx.fs))
+                .some(file => file.endsWith('.vue') && !managedPaths.has(path.join(directory, file)));
+            if (!hasLocalVue) directories.delete(name);
         });
         return directories;
     }

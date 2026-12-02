@@ -827,6 +827,73 @@ fs.writeFileSync(packagePath, JSON.stringify(pkg));
         expect((await readManifest()).components[name].mergeConflicts).toBeUndefined();
     });
 
+    it.each(['remove', 'update'] as const)('keeps assets used by project styles during %s', async command => {
+        const name = 'card';
+        const svg = '<svg xmlns="http://www.w3.org/2000/svg"><path id="mark" d="M0 0h1v1z"/></svg>\n';
+        const cssAsset = 'shared icon.svg';
+        const badgeAsset = 'badge.svg';
+        const unusedAsset = 'unused.svg';
+        const assets = [cssAsset, badgeAsset, unusedAsset];
+        const assetPath = (asset: string) => path.join(project.root, 'src', 'assets', asset);
+        const cssPath = path.join(project.root, 'src', 'main.css');
+        const css = ".project-icon { mask-image: url('./assets/shared%20icon.svg?url#mark'); }\n";
+        const badge = vue('badge', 'Badge.vue', 'badge');
+        const localBadge = [
+            badge.content,
+            '<style scoped>',
+            `.badge { mask-image: url('../../../assets/${badgeAsset}?url#mark'); }`,
+            '</style>',
+            '',
+        ].join('\n');
+        const card = vue(name, 'Card.vue', 'card');
+        const publishedCard = file(name, 'Card.vue', [
+            card.content,
+            '<style scoped>',
+            `.card { background-image: ${assets.map(asset => `url('@/assets/${encodeURIComponent(asset)}?url#mark')`).join(', ')}; }`,
+            '</style>',
+            '',
+        ].join('\n'));
+        const publishedAssets = assets.map((asset): RegistryItem['files'][number] => ({
+            path: `assets/${asset}`,
+            type: 'registry:lib',
+            content: svg,
+        }));
+        await writeItem(name, [publishedCard, ...publishedAssets]);
+        await writeItem('badge', [badge]);
+        await cli('add', name, 'badge', '--yes');
+        await fs.writeFile(cssPath, css);
+        await fs.writeFile(installedFile('badge', 'Badge.vue'), localBadge);
+
+        if (command === 'update') await writeItem(name, [card]);
+        const originalManifest = await fs.readFile(manifestPath, 'utf-8');
+        const preview = await cli(command, name, '--yes', '--dry-run');
+        if (command === 'remove') {
+            expect(preview).toContain('Would remove:');
+            expect(preview).toContain(assetPath(unusedAsset));
+            expect.soft(preview).not.toContain(assetPath(cssAsset));
+            expect.soft(preview).not.toContain(assetPath(badgeAsset));
+        } else {
+            expect(preview).toContain(`Would update 1 component(s): ${name}`);
+        }
+        expect(await fs.readFile(manifestPath, 'utf-8')).toBe(originalManifest);
+        for (const asset of assets) expect(await fs.readFile(assetPath(asset), 'utf-8')).toBe(svg);
+
+        const result = await cli(command, name, '--yes');
+        if (command === 'remove') {
+            expect.soft(result).toContain('Removed 1 file(s) and 1 orphaned file(s).');
+            expect(await fs.pathExists(installedFile(name, 'Card.vue'))).toBe(false);
+        } else {
+            expect.soft(result).toContain('1 deleted');
+            expect(await fs.readFile(installedFile(name, 'Card.vue'), 'utf-8')).toBe(card.content);
+        }
+        expect(await fs.pathExists(assetPath(unusedAsset))).toBe(false);
+        for (const asset of [cssAsset, badgeAsset]) {
+            await expect.soft(fs.readFile(assetPath(asset), 'utf-8')).resolves.toBe(svg);
+        }
+        expect(await fs.readFile(cssPath, 'utf-8')).toBe(css);
+        expect(await fs.readFile(installedFile('badge', 'Badge.vue'), 'utf-8')).toBe(localBadge);
+    });
+
     it.each([{ flags: [] }, { flags: ['--force'] }])('retires only unused registered files with options $flags', async ({ flags }) => {
         const card = vue('card', 'Card.vue', 'card');
         const unused = file('card', 'unused.ts', 'export const unused = true;\n');

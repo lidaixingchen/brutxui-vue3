@@ -184,6 +184,39 @@ describe('ComponentMutationEngine (VFS Zero-IO)', () => {
         expect(afterLast.components.badge.files).not.toContain(hookRelative);
     });
 
+    it('keeps retired resources referenced by project CSS and by styles written in the same update', async () => {
+        const [button] = buttonFiles;
+        const icon = { ...button, path: 'assets/shared icon.svg', content: '<svg/>' };
+        const otherIcon = { ...icon, path: 'assets/theme.svg' };
+        const plannedIcon = { ...icon, path: 'assets/planned.svg' };
+        const lateIcon = { ...icon, path: 'assets/late.svg' };
+        const unused = { ...icon, path: 'assets/unused.svg' };
+        const theme = { ...button, path: 'assets/theme.css', content: '.theme { background: url(theme.svg#icon) }' };
+        const items = [makeComponentItem('button', [button, icon, otherIcon, plannedIcon, lateIcon, unused, theme])];
+        const context = await ProjectContext.loadUninitialized(projectCwd, { fs });
+        setupMockRegistry(context, items);
+        const engine = new ComponentMutationEngine(context);
+        const options = { skipDependencies: true };
+        await engine.execute(await engine.planInstall({ components: ['button'] }), options);
+        const [iconPath, otherIconPath, plannedIconPath, lateIconPath, unusedPath, themePath] = await Promise.all(
+            [icon, otherIcon, plannedIcon, lateIcon, unused, theme].map(file => context.resolveTargetPath(file.path)),
+        );
+        await fs.writeFile(path.join(path.dirname(iconPath), 'project.css'), '.page { background: url("./shared%20icon.svg?raw#icon") }');
+        items[0] = makeComponentItem('button', [{
+            ...button,
+            content: `${button.content}<style src="@/assets/theme.css"></style>`,
+        }, {
+            ...theme, path: 'assets/planned.pcss', content: '.new { background: url(planned.svg) }',
+        }]);
+
+        const update = await engine.planUpdate({ components: ['button'] });
+        expect(new Set(update.files.filter(file => file.action === 'delete').map(file => file.filePath))).toEqual(new Set([unusedPath, lateIconPath]));
+        await fs.writeFile(path.join(path.dirname(iconPath), 'late.css'), '.page { background: url(late.svg) }');
+        expect((await engine.execute(update, options)).filesDeleted).toEqual([unusedPath]);
+        for (const file of [iconPath, themePath, otherIconPath, plannedIconPath, lateIconPath]) expect(await fs.pathExists(file)).toBe(true);
+        expect(await fs.pathExists(unusedPath)).toBe(false);
+    });
+
     it.each([['card', 'badge'], ['badge', 'card']])('resolves ownership for the whole update batch (%s then %s)', async (first, second) => {
         const card = { ...buttonFiles[0], path: 'components/ui/card/Card.vue' };
         const badge = { ...buttonFiles[0], path: 'components/ui/badge/Badge.vue' };

@@ -107,6 +107,18 @@ describe('ComponentScanner', () => {
         expect(infos[0].dependencies).toEqual(expect.arrayContaining(['vue', '@radix-vue/avatar']));
     });
 
+    it('discovers local Vue components alongside directories containing retained resources', async () => {
+        const fs = new MemoryFileSystemAdapter();
+        const cwd = '/test-project';
+        await fs.writeFile(`${cwd}/src/components/manual/Manual.vue`, '<template><span /></template>');
+        await fs.writeFile(`${cwd}/src/components/retired/styles/theme.css`, '.icon {}');
+        await fs.writeFile(`${cwd}/src/components/retired/icons/shared.svg`, '<svg/>');
+        const ctx = await ProjectContext.loadUninitialized(cwd, { fs, configOverride: createMockConfig() });
+
+        expect(await ctx.getInstalledComponentNames()).toEqual(['manual']);
+        expect((await ctx.getInstalledComponentInfos()).map(info => info.name)).toEqual(['manual']);
+    });
+
     it('safely handles mapWithConcurrency when limit is zero or negative', async () => {
         const items = [1, 2, 3];
         const mapped = await mapWithConcurrency(items, 0, async (x) => x * 2);

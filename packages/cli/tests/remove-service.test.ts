@@ -370,6 +370,79 @@ describe('remove service', () => {
         expect(await fs.pathExists(orphanFile)).toBe(true);
     });
 
+    it('keeps resources reached from project CSS and a retained Vue file across component directories', async () => {
+        const [button, unusedInside] = await writeComponent(tmpDir, 'button', {
+            'Button.vue': '<template><div /></template><style>div { background: url(./unused.svg) }</style>',
+            'unused.svg': '<svg/>',
+        });
+        const [card] = await writeComponent(tmpDir, 'card', {
+            'Card.vue': '<template><div /></template><style src="../button/theme.css?inline"></style>',
+        });
+        const theme = path.join(path.dirname(button), 'theme.css');
+        const styledIcon = path.join(path.dirname(button), 'icons/theme.svg');
+        const sharedIcon = path.join(tmpDir, 'src/assets/shared icon.svg');
+        const unused = path.join(tmpDir, 'src/assets/unused.svg');
+        await fs.outputFile(theme, '.theme { background: url(icons/theme.svg#symbol) }');
+        for (const icon of [styledIcon, sharedIcon, unused]) await fs.outputFile(icon, '<svg/>');
+        await fs.outputFile(path.join(tmpDir, 'src/index.css'), '.page { background: url("./assets/shared%20icon.svg?raw#symbol") }');
+        await updateInstalledComponents(tmpDir, [
+            { item: makeRegistryItem('button'), registrySource: 'https://example.test/registry', files: [button, theme, styledIcon, sharedIcon, unusedInside, unused] },
+            { item: makeRegistryItem('card'), registrySource: 'https://example.test/registry', files: [card] },
+        ]);
+        const context = await ProjectContext.loadUninitialized(tmpDir, { configOverride: defaultConfig });
+
+        const preview = await prepareRemoveComponents(context, ['button']);
+        expect(preview.orphanedFiles).toEqual([unused]);
+        expect(await countComponentFiles(context, 'button', preview.confirmation.retainedPaths)).toBe(2);
+        expect(await removeComponents(context, preview.toRemove, preview.orphanedFiles, {
+            confirmation: preview.confirmation, removeOrphaned: true,
+        })).toEqual({ totalRemoved: 2, orphanedRemoved: 1 });
+        for (const file of [theme, styledIcon, sharedIcon, card]) expect(await fs.pathExists(file)).toBe(true);
+        for (const file of [button, unusedInside, unused]) expect(await fs.pathExists(file)).toBe(false);
+        expect(await context.getInstalledComponentNames()).toEqual(['card']);
+    });
+
+    it('resolves assets by reference kind and importer path', async () => {
+        await fs.writeJson(path.join(tmpDir, 'tsconfig.json'), {
+            compilerOptions: { baseUrl: './src', paths: { '@/*': ['./*'] } },
+        });
+        const paths = [
+            'src/one/theme.css', 'src/one/theme.css.ts', 'src/two/theme.css',
+            'src/one/kit/icon.svg', 'src/two/kit/icon.svg', 'src/kit/icon.svg', 'src/one/bare.css',
+            'src/one/already%20escaped.svg', 'src/one/already escaped.svg', 'src/one/missing.css.ts',
+        ].map(file => path.join(tmpDir, file));
+        for (const file of paths) await fs.outputFile(file, '');
+        await fs.outputFile(path.join(tmpDir, 'src/one/One.vue'), [
+            '<script setup>import "./theme.css"; import "kit/icon.svg";</script>',
+            '<template><img src="./already%2520escaped.svg" /></template>',
+            '<style src="./theme.css"></style>',
+            '<style src="./missing.css"></style>',
+            '<style src="bare.css"></style>',
+            '<style>.icon { background: url(kit/icon.svg) }</style>',
+        ].join('\n'));
+        await fs.outputFile(path.join(tmpDir, 'src/two/Two.vue'), '<style>.icon { background: url(kit/icon.svg) }</style>');
+        const context = await ProjectContext.loadUninitialized(tmpDir, { configOverride: defaultConfig });
+
+        const referenced = await findFilesReferencedByInstalledComponents(context, null, paths, new Set());
+        expect(referenced).toEqual(new Set([paths[0], paths[3], paths[4], paths[5], paths[7]]));
+    });
+
+    it('reports every owning component of a shared relative importer', async () => {
+        const [button] = await writeComponent(tmpDir, 'button', { 'Button.vue': '<template><div /></template>' });
+        const importer = path.join(tmpDir, 'src/components/shared.ts');
+        await fs.outputFile(importer, 'export { default } from "./button/Button.vue";');
+        await updateInstalledComponents(tmpDir, [
+            { item: makeRegistryItem('button'), registrySource: 'https://example.test/registry', files: [button] },
+            { item: makeRegistryItem('card'), registrySource: 'https://example.test/registry', files: [importer] },
+            { item: makeRegistryItem('badge'), registrySource: 'https://example.test/registry', files: [importer] },
+        ]);
+        const context = await ProjectContext.loadUninitialized(tmpDir, { configOverride: defaultConfig });
+
+        const preview = await prepareRemoveComponents(context, ['button']);
+        expect(preview.dependents.get('button')).toEqual(['badge', 'card']);
+        expect(await countComponentFiles(context, 'button', preview.confirmation.retainedPaths)).toBe(1);
+    });
+
     it('resolves bare imports under an inherited baseUrl after trying paths targets', async () => {
         const { buttonFiles, cardFiles, orphanFile } = await seedProject(tmpDir);
         const shadowedFile = path.join(path.dirname(orphanFile), 'shadowed.ts');
