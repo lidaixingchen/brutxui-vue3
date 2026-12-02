@@ -83,6 +83,133 @@ describe('CLI doctor repair preview', { timeout: 20000 }, () => {
         { before: [], after: [], env: { BRUTX_DRY_RUN: '1' } },
     ];
 
+    const machineReporters = [
+        { name: 'JSON alias', options: ['--json'], format: 'json' },
+        { name: 'JSON reporter', options: ['--reporter', 'json'], format: 'json' },
+        { name: 'SARIF', options: ['--reporter', 'sarif'], format: 'sarif' },
+        { name: 'JUnit', options: ['--reporter', 'junit'], format: 'junit' },
+    ];
+
+    it.for(machineReporters)('emits one $name report during repair preview and execution', { timeout: 45000 }, async ({ options, format }, test) => {
+        const { cwd, cacheDir, cli } = await createFixture(test);
+        const configPath = path.join(cwd, 'components.json');
+        const reportPath = path.join('reports', `doctor.${format}`);
+        const config = { $version: CURRENT_CONFIG_VERSION, style: 'brutalism' };
+        await fs.writeJson(configPath, config);
+        const args = ['doctor', '--offline', '--rule', 'config.schema', ...warningThreshold, ...options];
+        const fixArgs = [...args, '--fix', '--yes', '--output-file', reportPath];
+        const projectBefore = await snapshotTree(cwd);
+        const cacheBefore = await snapshotTree(cacheDir);
+
+        const diagnosis = await cli(args);
+        expect(diagnosis.code).toBe(diagnosticFailureExitCode);
+        if (format === 'json') {
+            expect(JSON.parse(diagnosis.stdout)).toEqual([expect.objectContaining({ ruleId: 'config.schema', status: 'warn' })]);
+        } else if (format === 'sarif') {
+            expect(JSON.parse(diagnosis.stdout).runs[0].results).toEqual([expect.objectContaining({ ruleId: 'config.schema', level: 'warning' })]);
+        } else {
+            expect(diagnosis.stdout.match(/<\?xml/g)).toHaveLength(1);
+            expect(diagnosis.stdout).toMatch(/^<\?xml[^>]*>\n<testsuites [\s\S]*warnings="1"[\s\S]*<\/testsuites>\s*$/);
+        }
+
+        for (const { before, after, env } of previews) {
+            const result = await cli([...before, ...fixArgs, ...after], env);
+            expect(result.code, result.stderr || result.stdout).toBe(diagnosticFailureExitCode);
+            expect(result.stdout).toBe(diagnosis.stdout);
+            expect(result.stderr).toContain(repairPreview);
+            expect(result.stderr).toContain('--- File Diffs ---');
+            expect(await snapshotTree(cwd)).toEqual(projectBefore);
+            expect(await snapshotTree(cacheDir)).toEqual(cacheBefore);
+        }
+
+        const applied = await cli(fixArgs);
+        expect(applied.code, applied.stderr || applied.stdout).toBe(0);
+        expect(applied.stderr).toContain('Applied 1/1 fixes.');
+        expect(await fs.readJson(configPath)).toEqual({ ...config, $schema: SCHEMA_URL });
+        const freshDiagnosis = await cli(args);
+        expect(freshDiagnosis.code).toBe(0);
+        expect(applied.stdout).toBe(freshDiagnosis.stdout);
+        expect(applied.stdout.trimEnd()).toBe((await fs.readFile(path.join(cwd, reportPath), 'utf8')).trimEnd());
+    });
+
+    it.for(machineReporters)('sends $name failures and advice to stderr', { timeout: 45000 }, async ({ options, format }, test) => {
+        const { cwd, cli } = await createFixture(test);
+        const configPath = path.join(cwd, 'components.json');
+        const config = { $version: CURRENT_CONFIG_VERSION, style: 'brutalism' };
+        await fs.writeJson(configPath, config);
+        const args = ['doctor', '--offline', '--rule', 'config.schema', ...options, '--fix', '--yes'];
+        const hint = 'Try running brutx-vue doctor to diagnose project issues.';
+        const projectBefore = await snapshotTree(cwd);
+
+        const invalid = await cli(['--verbose', ...args, '--fail-on', 'invalid', '--output-file', `doctor.${format}`]);
+        expect(invalid.code).toBe(diagnosticFailureExitCode);
+        expect(invalid.stdout).toBe('');
+        expect(invalid.stderr).toContain('Invalid --fail-on "invalid"');
+        expect(invalid.stderr).toContain(hint);
+        expect(await snapshotTree(cwd)).toEqual(projectBefore);
+
+        const outputParent = 'blocked-output';
+        await fs.writeFile(path.join(cwd, outputParent), 'existing file');
+        const outputFile = path.join(outputParent, `doctor.${format}`);
+        const unwritable = await cli(['--verbose', ...args, ...warningThreshold, '--output-file', outputFile]);
+        expect(unwritable.code).toBe(diagnosticFailureExitCode);
+        expect(unwritable.stdout).toBe('');
+        expect(unwritable.stderr).toContain(outputParent);
+        expect(unwritable.stderr).toContain(hint);
+        expect(await fs.readJson(configPath)).toEqual({ ...config, $schema: SCHEMA_URL });
+        expect(await fs.readFile(path.join(cwd, outputParent), 'utf8')).toBe('existing file');
+
+        const silent = await cli([...args, '--silent', '--output-file', outputFile]);
+        expect(silent.code).toBe(diagnosticFailureExitCode);
+        expect(silent.stdout).toBe('');
+        expect(silent.stderr).toContain(outputParent);
+        expect(silent.stderr).not.toContain(hint);
+        expect(silent.stderr).not.toContain('Applied');
+    });
+
+    it('skips the GitHub step summary during preview and appends it on execution', async test => {
+        const { cwd, cli, fixtureDir } = await createFixture(test);
+        const configPath = path.join(cwd, 'components.json');
+        const summaryPath = path.join(fixtureDir, 'step-summary.md');
+        const originalSummary = 'Existing step summary\n';
+        const config = { $version: CURRENT_CONFIG_VERSION, style: 'brutalism' };
+        await fs.writeJson(configPath, config);
+        await fs.writeFile(summaryPath, originalSummary);
+
+        const args = ['doctor', '--offline', '--ci', '--rule', 'config.schema', ...warningThreshold, '--fix-only', 'add-schema', '--yes'];
+        const env = { GITHUB_STEP_SUMMARY: summaryPath };
+        const preview = await cli(['--dry-run', ...args], env);
+        expect(preview.code).toBe(diagnosticFailureExitCode);
+        expect(preview.stdout).toContain('::warning');
+        expect(await fs.readJson(configPath)).toEqual(config);
+        expect(await fs.readFile(summaryPath, 'utf8')).toBe(originalSummary);
+
+        const applied = await cli(args, env);
+        expect(applied.code).toBe(0);
+        expect(applied.stdout).toContain('Applied 1/1 fixes.');
+        expect(await fs.readJson(configPath)).toEqual({ ...config, $schema: SCHEMA_URL });
+        expect(await fs.readFile(summaryPath, 'utf8')).toMatch(/^Existing step summary\n[\s\S]*Brutx-Vue Doctor Report/);
+    });
+
+    it('keeps the machine report and suppresses repair progress in silent mode', async test => {
+        const { cwd, cli } = await createFixture(test);
+        const configPath = path.join(cwd, 'components.json');
+        await fs.writeJson(configPath, {});
+        const args = ['doctor', '--offline', '--rule', 'config.schema', ...warningThreshold, '--fix-only', 'add-schema', '--json', '--silent'];
+
+        const preview = await cli([...args, '--dry-run']);
+        expect(preview.code).toBe(diagnosticFailureExitCode);
+        expect(JSON.parse(preview.stdout)).toEqual([expect.objectContaining({ status: 'warn' })]);
+        expect(preview.stderr).not.toContain(repairPreview);
+        expect(await fs.readJson(configPath)).toEqual({});
+
+        const applied = await cli(args);
+        expect(applied.code).toBe(0);
+        expect(JSON.parse(applied.stdout)).toEqual([expect.objectContaining({ status: 'pass' })]);
+        expect(applied.stderr).toBe('');
+        expect(await fs.readJson(configPath)).toEqual({ $schema: SCHEMA_URL });
+    });
+
     it.for(['legacy config', 'split tokens'] as const)('previews %s through every dry-run entry before applying once', async (scenario, test) => {
         const { cwd, cacheDir, cli } = await createFixture(test);
         const configPath = path.join(cwd, 'components.json');
@@ -667,7 +794,8 @@ describe('CLI doctor repair preview', { timeout: 20000 }, () => {
             const reportPath = path.join('reports', 'doctor.json');
             const online = await cli([...args, '--dry-run', '--reporter', 'json', '--output-file', reportPath]);
             expect(online.code, online.stderr || online.stdout).toBe(diagnosticFailureExitCode);
-            expect(online.stdout).toContain('[integrity.manifest-files] Restore installed files for button.');
+            expect(JSON.parse(online.stdout)).toEqual([expect.objectContaining({ ruleId: 'integrity.manifest-files', status: 'error' })]);
+            expect(online.stderr).toContain('[integrity.manifest-files] Restore installed files for button.');
             expect(conditionalRequests).toEqual([etag]);
             expect(await snapshotTree(cwd)).toEqual(projectBefore);
             expect(await snapshotTree(cacheDir)).toEqual(cacheBefore);

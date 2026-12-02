@@ -24,11 +24,19 @@ import {
 
 const VALID_REPORTERS: readonly ReporterType[] = ['pretty', 'github', 'json', 'sarif', 'junit'];
 const VALID_FAIL_ON: readonly FailOnLevel[] = ['error', 'warn', 'drift'];
+const stderrRepairOutput: Pick<typeof logger, 'log' | 'info' | 'success' | 'warn'> = {
+    log: message => console.error(message),
+    info: message => console.error(chalk.gray(message)),
+    success: message => console.error(chalk.green(message)),
+    warn: message => console.error(chalk.yellow(message)),
+};
 
 export function resolveDoctorReporter(options: DoctorOptions): ReporterType {
     if (options.reporter) {
         if (!VALID_REPORTERS.includes(options.reporter)) {
-            throw new CliError(`Invalid --reporter "${options.reporter}". Valid options: ${VALID_REPORTERS.join(', ')}`);
+            throw new CliError(`Invalid --reporter "${options.reporter}". Valid options: ${VALID_REPORTERS.join(', ')}`, {
+                adviceToStderr: true,
+            });
         }
         return options.reporter;
     }
@@ -41,10 +49,14 @@ export function resolveDoctorReporter(options: DoctorOptions): ReporterType {
     return 'pretty';
 }
 
-export function determineExitCode(report: DiagnosticReport, failOn: FailOnLevel = 'error'): number {
-    if (failOn && !VALID_FAIL_ON.includes(failOn)) {
+function validateFailOn(failOn: FailOnLevel | undefined): void {
+    if (failOn !== undefined && !VALID_FAIL_ON.includes(failOn)) {
         throw new CliError(`Invalid --fail-on "${failOn}". Valid options: ${VALID_FAIL_ON.join(', ')}`);
     }
+}
+
+export function determineExitCode(report: DiagnosticReport, failOn: FailOnLevel = 'error'): number {
+    validateFailOn(failOn);
     if (failOn === 'warn') {
         return report.hasErrors || report.hasWarnings ? 1 : 0;
     }
@@ -73,61 +85,61 @@ function createReporterInstance(reporterType: ReporterType): DiagnosticReporter 
     }
 }
 
-function renderRepairSummary(repairReport: RepairReport): void {
+function renderRepairSummary(repairReport: RepairReport, output: typeof stderrRepairOutput): void {
     for (const item of repairReport.applied) {
-        logger.success(`Applied fix: ${item.checkName}`);
+        output.success(`Applied fix: ${item.checkName}`);
     }
     for (const item of repairReport.failed) {
-        logger.warn(`Could not apply fix: ${item.checkName}. ${item.message ?? ''}`);
+        output.warn(`Could not apply fix: ${item.checkName}. ${item.message ?? ''}`);
     }
     for (const item of repairReport.skipped) {
-        logger.info(`Skipped fix: ${item.checkName}. ${item.message ?? ''}`);
+        output.info(`Skipped fix: ${item.checkName}. ${item.message ?? ''}`);
     }
 
     if (repairReport.configUpdated) {
-        logger.success('Updated components.json.');
+        output.success('Updated components.json.');
     }
-    logger.log(`Applied ${repairReport.applied.length}/${repairReport.totalAttempted} fixes.`);
+    output.log(`Applied ${repairReport.applied.length}/${repairReport.totalAttempted} fixes.`);
 }
 
-function renderDryRunPreview(preview: RepairPreviewReport): void {
-    logger.log(chalk.bold('\n--- Dry-Run Repair Plan Preview ---'));
+function renderDryRunPreview(preview: RepairPreviewReport, output: typeof stderrRepairOutput): void {
+    output.log(chalk.bold('\n--- Dry-Run Repair Plan Preview ---'));
     if (preview.plans.length === 0) {
-        logger.info('No repair plans generated.');
+        output.info('No repair plans generated.');
         return;
     }
 
-    logger.log(`Generated ${preview.plans.length} repair plan(s):`);
+    output.log(`Generated ${preview.plans.length} repair plan(s):`);
     for (const plan of preview.plans) {
-        logger.log(`  ${chalk.cyan('•')} [${plan.ruleId}] ${plan.description}`);
+        output.log(`  ${chalk.cyan('•')} [${plan.ruleId}] ${plan.description}`);
         for (const action of plan.actions) {
             if (action.type === 'write-file') {
-                logger.log(`    ${chalk.green('+')} Write: ${action.filePath}`);
+                output.log(`    ${chalk.green('+')} Write: ${action.filePath}`);
             } else if (action.type === 'ensure-dir') {
-                logger.log(`    ${chalk.blue('~')} Ensure dir: ${action.dirPath}`);
+                output.log(`    ${chalk.blue('~')} Ensure dir: ${action.dirPath}`);
             } else if (action.type === 'remove-path') {
-                logger.log(`    ${chalk.red('-')} Remove: ${action.targetPath}`);
+                output.log(`    ${chalk.red('-')} Remove: ${action.targetPath}`);
             } else if (action.type === 'patch-config') {
-                logger.log(`    ${chalk.yellow('⚙')} Patch config: ${JSON.stringify(action.patch)}`);
+                output.log(`    ${chalk.yellow('⚙')} Patch config: ${JSON.stringify(action.patch)}`);
             }
         }
     }
 
     if (preview.fileDiffs.length > 0) {
-        logger.log(chalk.bold('\n--- File Diffs ---'));
+        output.log(chalk.bold('\n--- File Diffs ---'));
         for (const fileDiff of preview.fileDiffs) {
-            logger.log(`\n${chalk.bold.underline(fileDiff.filePath)} (${fileDiff.changeType}):`);
+            output.log(`\n${chalk.bold.underline(fileDiff.filePath)} (${fileDiff.changeType}):`);
             if (fileDiff.unifiedDiff) {
                 const lines = fileDiff.unifiedDiff.split('\n');
                 for (const line of lines) {
                     if (line.startsWith('+') && !line.startsWith('+++')) {
-                        logger.log(chalk.green(line));
+                        output.log(chalk.green(line));
                     } else if (line.startsWith('-') && !line.startsWith('---')) {
-                        logger.log(chalk.red(line));
+                        output.log(chalk.red(line));
                     } else if (line.startsWith('@@')) {
-                        logger.log(chalk.cyan(line));
+                        output.log(chalk.cyan(line));
                     } else {
-                        logger.log(line);
+                        output.log(line);
                     }
                 }
             }
@@ -135,19 +147,19 @@ function renderDryRunPreview(preview: RepairPreviewReport): void {
     }
 
     if (preview.skipped.length > 0) {
-        logger.log(chalk.bold('\n--- Skipped ---'));
+        output.log(chalk.bold('\n--- Skipped ---'));
         for (const item of preview.skipped) {
-            logger.info(`Skipped [${item.ruleId}]: ${item.reason}`);
+            output.info(`Skipped [${item.ruleId}]: ${item.reason}`);
         }
     }
 
     if (preview.failed.length > 0) {
-        logger.log(chalk.bold('\n--- Failed ---'));
+        output.log(chalk.bold('\n--- Failed ---'));
         for (const item of preview.failed) {
-            logger.warn(`Failed [${item.ruleId}]: ${item.reason}`);
+            output.warn(`Failed [${item.ruleId}]: ${item.reason}`);
         }
     }
-    logger.log('');
+    output.log('');
 }
 
 export async function doctor(options: DoctorOptions): Promise<void> {
@@ -170,10 +182,20 @@ export async function doctor(options: DoctorOptions): Promise<void> {
         return;
     }
 
+    const reporterType = resolveDoctorReporter(options);
+    const machineReport = reporterType === 'json' || reporterType === 'sarif' || reporterType === 'junit';
+    const repairOutput = machineReport ? stderrRepairOutput : logger;
+
     const offline = isOfflineRequested(options.offline);
     const restoreOffline = withOfflineScope(offline);
 
+    // 诊断和修复依赖项也会记录日志，机器报告独占 stdout。
+    if (machineReport) {
+        logger.setSilent(true);
+    }
+
     try {
+        validateFailOn(options.failOn);
         const categories = options.category ? [options.category as DiagnosticCategory] : undefined;
         const ruleIds = options.rule ? [options.rule] : undefined;
 
@@ -194,13 +216,15 @@ export async function doctor(options: DoctorOptions): Promise<void> {
                     categories,
                     ruleIds,
                 });
-                renderDryRunPreview(previewReport);
+                if (!options.silent) {
+                    renderDryRunPreview(previewReport, repairOutput);
+                }
             } else {
                 const isInteractive = !options.yes && !options.silent && !!process.stdin.isTTY;
                 const autoApply = options.yes || options.silent;
 
                 if (!isInteractive && !autoApply) {
-                    logger.warn('Non-interactive mode: pass --yes to apply fixes without confirmation.');
+                    repairOutput.warn('Non-interactive mode: pass --yes to apply fixes without confirmation.');
                 } else {
                     const repairReport = await repair({
                         cwd,
@@ -209,29 +233,60 @@ export async function doctor(options: DoctorOptions): Promise<void> {
                         categories,
                         ruleIds,
                     });
-                    renderRepairSummary(repairReport);
+                    if (!options.silent) {
+                        renderRepairSummary(repairReport, repairOutput);
+                    }
                     report = repairReport.freshReport;
                 }
             }
         }
 
         // 3. 多态 Reporter 渲染分发
-        const reporterType = resolveDoctorReporter(options);
         const reporter = createReporterInstance(reporterType);
+        let document: string | undefined;
 
         await reporter.render(report, {
             cwd,
             failOn: options.failOn,
             silent: options.silent,
             outputFile: dryRun ? undefined : options.outputFile,
+            stepSummaryPath: dryRun ? false : undefined,
+            write: machineReport ? message => { document = message; } : undefined,
         });
+
+        if (document !== undefined) {
+            // stdout 通过管道重定向时，等待报告写完再判定退出码。
+            await new Promise<void>((resolve, reject) => {
+                process.stdout.write(document + '\n', error => {
+                    if (error) reject(error);
+                    else resolve();
+                });
+            });
+        }
 
         // 4. 细粒度退出码判定
         const exitCode = determineExitCode(report, options.failOn);
         if (exitCode !== 0) {
             throw new CliError('Doctor check failed with issues', { exitCode, code: 'DOCTOR_FAILED' });
         }
+    } catch (error) {
+        if (!machineReport) throw error;
+
+        const businessError = error instanceof CliError ? error : undefined;
+        const message = businessError?.message
+            ?? `An unexpected error occurred: ${error instanceof Error ? error.message : String(error)}`;
+        const reportedError = new CliError(message, {
+            code: businessError?.code,
+            exitCode: businessError?.exitCode,
+            cause: error,
+            adviceToStderr: true,
+        });
+        if (error instanceof Error) reportedError.stack = error.stack;
+        throw reportedError;
     } finally {
         restoreOffline();
+        if (machineReport && !options.silent) {
+            logger.setSilent(false);
+        }
     }
 }

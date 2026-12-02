@@ -49,6 +49,7 @@ export interface CliErrorOptions {
     code?: CliErrorCode;
     exitCode?: number;
     cause?: unknown;
+    adviceToStderr?: boolean;
 }
 
 /**
@@ -63,6 +64,7 @@ export interface CliErrorOptions {
 export class CliError extends Error {
     public readonly code: CliErrorCode;
     public readonly exitCode: number;
+    public readonly adviceToStderr: boolean;
 
     constructor(message: string, options: CliErrorOptions | number = {}) {
         const normalizedOptions = typeof options === 'number'
@@ -77,6 +79,7 @@ export class CliError extends Error {
         }
 
         this.name = 'CliError';
+        this.adviceToStderr = normalizedOptions.adviceToStderr ?? false;
         this.code = typeof normalizedOptions.code === 'string'
             && VALID_ERROR_CODES.includes(normalizedOptions.code as CliErrorCode)
             ? normalizedOptions.code

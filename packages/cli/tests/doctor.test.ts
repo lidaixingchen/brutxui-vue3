@@ -80,8 +80,9 @@ async function setupHealthyProject(cwd: string): Promise<void> {
 
 async function runDoctor(cwd: string, options: Partial<DoctorOptions> = {}): Promise<CheckResult[]> {
     let output = '';
-    const writeSpy = vi.spyOn(process.stdout, 'write').mockImplementation(((chunk: unknown) => {
+    const writeSpy = vi.spyOn(process.stdout, 'write').mockImplementation(((chunk: unknown, callback?: () => void) => {
         output += String(chunk);
+        callback?.();
         return true;
     }) as typeof process.stdout.write);
 

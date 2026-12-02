@@ -250,14 +250,14 @@ async function main(): Promise<void> {
 
         if (error instanceof CliError) {
             logger.error(error.message);
-            const reportFailure = error.code === 'DOCTOR_FAILED' || error.code === 'CONFIG_NOT_FOUND' || error.code === 'CONFIG_INVALID';
+            const adviceToStderr = error.adviceToStderr || error.code === 'DOCTOR_FAILED' || error.code === 'CONFIG_NOT_FOUND' || error.code === 'CONFIG_INVALID';
             for (const line of getCliErrorAdvice(error)) {
-                if (reportFailure) logger.warn(line);
+                if (adviceToStderr) logger.warn(line);
                 else logger.info(line);
             }
 
             if (verbose && error.stack) {
-                if (reportFailure) logger.warn(error.stack);
+                if (adviceToStderr) logger.warn(error.stack);
                 else {
                     logger.newLine();
                     logger.dim(error.stack);
