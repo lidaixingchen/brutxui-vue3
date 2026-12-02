@@ -77,7 +77,7 @@ export function rewriteAnalyzedImports(
         if (resolvedSpecifiers) return resolvedSpecifiers.get(getModuleDependencyKey(kind, specifier)) ?? specifier;
         return isStyleReference(kind) ? specifier : resolveRewrittenSpecifier(specifier, componentName, context, known);
     };
-    const rewriter: ImportRewriterFn = module => rewriteSpecifier(getModuleDependencyKind(module.kind), module.specifier);
+    const rewriter: ImportRewriterFn = module => rewriteSpecifier(getModuleDependencyKind(module), module.specifier);
     const { dependencies } = analyzed.analysis;
 
     if (analyzed.analysis.completeness === 'invalid') {

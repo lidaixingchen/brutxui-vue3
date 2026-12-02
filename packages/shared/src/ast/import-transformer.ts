@@ -74,6 +74,7 @@ export function transformImportsInternal(
             specifier: ref.specifier,
             isTypeOnly: ref.isTypeOnly,
             isDynamic: ref.isDynamic,
+            hasVerbatimSideEffect: ref.hasVerbatimSideEffect,
             quoteChar,
             startOffset: ref.range.startOffset,
             endOffset: ref.range.endOffset,

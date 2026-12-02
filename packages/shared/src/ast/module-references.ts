@@ -6,7 +6,6 @@ import type {
     ModuleDependency,
     ModuleDependencyKind,
     ModuleReference,
-    ModuleReferenceKind,
     SourceDiagnostic,
 } from './types.js';
 import { createSourceRange, type ParseSession } from './source-parser.js';
@@ -48,8 +47,12 @@ function declaresRuntimeBinding(declaration: ts.Declaration): boolean {
     return true;
 }
 
-export function getModuleDependencyKind(kind: ModuleReferenceKind): ModuleDependencyKind {
-    return kind === 'template-asset' || isStyleReference(kind) ? kind : 'script';
+export function getModuleDependencyKind(
+    reference: Pick<ModuleReference, 'kind' | 'isTypeOnly' | 'hasVerbatimSideEffect'>,
+): ModuleDependencyKind {
+    const { kind } = reference;
+    if (kind === 'template-asset' || isStyleReference(kind)) return kind;
+    return requiresRuntimeModule(reference) ? 'script-runtime' : 'script-type';
 }
 
 export function getModuleDependencyKey(kind: ModuleDependencyKind, specifier: string): string {
@@ -60,14 +63,16 @@ export function requiresRuntimeModule(reference: Pick<ClassifiedModuleSpecifier,
     return !reference.isTypeOnly || reference.hasVerbatimSideEffect === true;
 }
 
-export function getModuleDependencyResolutionMode(dependency: ModuleDependency) {
-    switch (dependency.kind) {
-        case 'script':
-            return requiresRuntimeModule(dependency) ? 'runtime' : 'type';
+export function getModuleDependencyResolutionMode(kind: ModuleDependencyKind) {
+    switch (kind) {
+        case 'script-runtime':
+            return 'runtime';
+        case 'script-type':
+            return 'type';
         case 'template-asset':
             return 'asset';
         default:
-            return dependency.kind;
+            return kind;
     }
 }
 
@@ -134,6 +139,8 @@ export function analyzeModuleReferences(session: ParseSession): ModuleAnalysisRe
     for (const block of scriptBlocks) {
         const sourceFile = block.sourceFile;
         const baseOffset = block.baseOffset;
+        // TypeScript 不为声明文件发射运行时代码。
+        const isDeclaration = sourceFile.isDeclarationFile;
 
         const recordLiteralReference = (
             kind: ModuleReference['kind'],
@@ -157,9 +164,9 @@ export function analyzeModuleReferences(session: ParseSession): ModuleAnalysisRe
             references.push({
                 kind,
                 specifier,
-                isTypeOnly,
+                isTypeOnly: isDeclaration || isTypeOnly,
                 isDynamic,
-                hasVerbatimSideEffect,
+                hasVerbatimSideEffect: !isDeclaration && hasVerbatimSideEffect,
                 range,
                 quoteChar,
             });
@@ -236,9 +243,9 @@ export function analyzeModuleReferences(session: ParseSession): ModuleAnalysisRe
                     references.push({
                         kind: 'require',
                         specifier: arg.text,
-                        isTypeOnly: false,
+                        isTypeOnly: isDeclaration,
                         isDynamic: false,
-                        hasVerbatimSideEffect: true,
+                        hasVerbatimSideEffect: !isDeclaration,
                         range: createSourceRange(rawSource, baseOffset + nodeStart, baseOffset + nodeEnd),
                         quoteChar: '\'',
                     });
@@ -265,7 +272,7 @@ export function analyzeModuleReferences(session: ParseSession): ModuleAnalysisRe
 
     const dependencies = mergeModuleDependencies(references
         .filter(ref => ref.kind !== 'require')
-        .map(ref => ({ ...ref, kind: getModuleDependencyKind(ref.kind) })));
+        .map(ref => ({ ...ref, kind: getModuleDependencyKind(ref) })));
 
     // 完整性评估
     let completeness: ModuleCompleteness = 'complete';

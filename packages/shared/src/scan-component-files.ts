@@ -159,7 +159,7 @@ function scanComponent(
         }
 
         for (const dependency of analysis.dependencies) {
-            const resolved = moduleResolver.resolve(filename, dependency.specifier, getModuleDependencyResolutionMode(dependency));
+            const resolved = moduleResolver.resolve(filename, dependency.specifier, getModuleDependencyResolutionMode(dependency.kind));
             if (resolved.kind !== 'internal' || !resolved.resolvedPath) continue;
             const target = resolved.resolvedPath;
             const localFile = relativeModulePath(componentDir, target);

@@ -107,6 +107,152 @@ describe('Registry component alias compilation', () => {
         }
     });
 
+    it.each([false, true])('delivers distinct type and runtime alias targets with type import first: %s', async typeFirst => {
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'brutx-type-runtime-alias-'));
+        const source = path.join(root, 'src');
+        const paths = {
+            componentsDir: path.join(source, 'components'),
+            composablesDir: path.join(source, 'composables'),
+            directivesDir: path.join(source, 'directives'),
+            localesDir: path.join(source, 'locales'),
+            libDir: path.join(source, 'lib'),
+            typesDir: path.join(source, 'types'),
+            manifestPath: path.join(root, 'registry-manifest.json'),
+            outputDir: path.join(root, 'registry'),
+        };
+        const adapter = new DiskFileSystemAdapter();
+        try {
+            await adapter.writeFile(path.join(root, 'tsconfig.json'), JSON.stringify({ compilerOptions: { paths: {
+                '@label': ['./src/types/signature.d.ts', './src/lib/label.js'],
+                '@side-effect': ['./src/lib/side-effect.js'],
+                '@visual/badge': ['./src/assets/badge.svg'],
+            } } }));
+            await adapter.writeFile(path.join(paths.typesDir, 'signature.d.ts'), 'export type Label = string;');
+            await adapter.writeFile(path.join(paths.libDir, 'label.js'), 'export const label = "Label";');
+            await adapter.writeFile(path.join(paths.libDir, 'side-effect.d.ts'), 'export type SideEffect = number;');
+            await adapter.writeFile(path.join(paths.libDir, 'side-effect.js'), 'globalThis.effectExecuted = true;');
+            const asset = path.join(source, 'assets/badge.svg');
+            const svg = '<svg xmlns="http://www.w3.org/2000/svg" />';
+            await adapter.writeFile(asset, svg);
+            const typeImport = 'import type { Label } from "@label";';
+            const runtimeImport = 'import "@label";';
+            const button = path.join(paths.componentsDir, 'button/Button.vue');
+            await adapter.writeFile(button, [
+                '<script setup lang="ts">',
+                ...(typeFirst ? [typeImport, runtimeImport] : [runtimeImport, typeImport]),
+                'import { type SideEffect } from "@side-effect";',
+                'import badge from "@visual/badge?url";',
+                'const value: Label = "Works";',
+                'const count: SideEffect = 1;',
+                '</script>',
+                '<template><img :src="badge" :alt="value + count" /></template>',
+            ].join('\n'));
+            const options = {
+                fs: adapter,
+                paths,
+                metadata: { button: { ...COMPONENT_METADATA.button, dependencies: [] } },
+                publicProjection: { button: { componentId: 'button', exports: [
+                    { source: './Button.vue', sourceName: 'default', publicName: 'Button', kind: 'value' as const },
+                ] } },
+                useLiveManifest: true,
+            };
+            await runBuild(options);
+            const { items } = await readRegistrySnapshot(adapter, paths.outputDir);
+            const item = items.get('button')!;
+            const files = new Map(item.files.map(file => [file.path, file.content]));
+            expect(files.get('components/ui/button/Button.vue')).toContain('import type { Label } from "@/types/signature";');
+            expect(files.get('components/ui/button/Button.vue')).toContain('import "@/lib/label.js";');
+            expect(files.get('components/ui/button/Button.vue')).toContain('import { type SideEffect } from "@/lib/side-effect.js";');
+            expect(files.get('components/ui/button/Button.vue')).toContain('import badge from "@/assets/badge.svg?url";');
+            expect(files.get('types/signature.d.ts')).toContain('export type Label');
+            expect(files.get('lib/label.js')).toContain('export const label');
+            expect(files.get('lib/side-effect.d.ts')).toContain('export type SideEffect');
+            expect(files.get('lib/side-effect.js')).toContain('effectExecuted');
+            expect(files.get('assets/badge.svg')).toBe(svg);
+            expect(item.files.filter(file => file.path === 'assets/badge.svg')).toHaveLength(1);
+            expect(validateRegistryItemDelivery(item, items)).toEqual([]);
+            const missingAsset = { ...item, files: item.files.filter(file => file.path !== 'assets/badge.svg') };
+            expect(validateRegistryItemDelivery(missingAsset, items)).toEqual([
+                expect.stringContaining('imports runtime module "@/assets/badge.svg?url"'),
+            ]);
+
+            fs.writeFileSync(asset, Buffer.from([0xff]));
+            await expect(runBuild(options)).rejects.toThrow(/badge\.svg.*lossless UTF-8/u);
+            fs.unlinkSync(asset);
+            await expect(runBuild(options)).rejects.toThrow(/Unable to resolve module "@visual\/badge\?url"/u);
+        } finally {
+            fs.rmSync(root, { recursive: true, force: true });
+        }
+    });
+
+    it('publishes declaration imports and re-exports with their type targets', async () => {
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'brutx-declaration-context-'));
+        const source = path.join(root, 'src');
+        const paths = {
+            componentsDir: path.join(source, 'components'),
+            composablesDir: path.join(source, 'composables'),
+            directivesDir: path.join(source, 'directives'),
+            localesDir: path.join(source, 'locales'),
+            libDir: path.join(source, 'lib'),
+            typesDir: path.join(source, 'types'),
+            manifestPath: path.join(root, 'registry-manifest.json'),
+            outputDir: path.join(root, 'registry'),
+        };
+        const adapter = new DiskFileSystemAdapter();
+        const options = {
+            fs: adapter,
+            paths,
+            metadata: { button: { ...COMPONENT_METADATA.button, dependencies: [] } },
+            publicProjection: { button: { componentId: 'button', exports: [
+                { source: './Button.vue', sourceName: 'default', publicName: 'Button', kind: 'value' as const },
+            ] } },
+            useLiveManifest: true,
+        };
+        const importer = (filename: string) => path.join(paths.componentsDir, 'button', filename);
+        const formats = [['.d.ts', '.js'], ['.d.mts', '.mjs'], ['.d.cts', '.cjs']];
+        try {
+            await adapter.writeFile(importer('Button.vue'), '<template><button /></template>');
+            for (const [declaration, module] of formats) {
+                await adapter.writeFile(path.join(paths.typesDir, `internal${declaration}`), 'export interface T { value: string }');
+                await adapter.writeFile(path.join(paths.typesDir, `augmentation${declaration}`), 'export {};');
+                await adapter.writeFile(importer(`consumer${declaration}`), [
+                    `import "../../types/augmentation${module}";`,
+                    `export { T } from "../../types/internal${module}";`,
+                ].join('\n'));
+            }
+            await runBuild(options);
+            const { items } = await readRegistrySnapshot(adapter, paths.outputDir);
+            const item = items.get('button')!;
+            const files = new Map(item.files.map(file => [file.path, file.content]));
+            expect(item.registryDependencies).toEqual([]);
+            for (const [declaration, module] of formats) {
+                expect(files.get(`components/ui/button/consumer${declaration}`)).toBe([
+                    `import "@/types/augmentation${module}";`,
+                    `export { T } from "@/types/internal${module}";`,
+                ].join('\n'));
+                expect(files.has(`types/internal${declaration}`)).toBe(true);
+                expect(files.has(`types/augmentation${declaration}`)).toBe(true);
+            }
+            const incomplete = {
+                ...item,
+                files: item.files.filter(file => file.path !== 'types/internal.d.mts'),
+            };
+            expect(validateRegistryItemDelivery(incomplete, items)).toEqual([
+                expect.stringContaining('references type module "@/types/internal.mjs"'),
+            ]);
+            const missing = path.join(paths.typesDir, 'internal.d.mts');
+            fs.unlinkSync(missing);
+            await expect(runBuild(options)).rejects.toThrow(/Unable to resolve module "\.\.\/\.\.\/types\/internal\.mjs".*consumer\.d\.mts/u);
+            await adapter.writeFile(missing, 'export interface T { value: string }');
+            for (const runtimeSource of ['import "../../types/internal.mjs";', 'export { type T } from "../../types/internal.mjs";']) {
+                await adapter.writeFile(importer('runtime.mts'), runtimeSource);
+                await expect(runBuild(options)).rejects.toThrow(/Unable to resolve runtime module "\.\.\/\.\.\/types\/internal\.mjs".*runtime\.mts.*Found only the TypeScript declaration/u);
+            }
+        } finally {
+            fs.rmSync(root, { recursive: true, force: true });
+        }
+    });
+
     it('delivers configured template asset aliases, source-root and cross-component references', async () => {
         const root = fs.mkdtempSync(path.join(os.tmpdir(), 'brutx-template-assets-'));
         const sourceRoot = path.join(root, 'src');
@@ -179,9 +325,17 @@ describe('Registry component alias compilation', () => {
 
             const scriptAsset = '<script setup>import image from "../card/card.svg?url"; void image;</script>';
             write(button, scriptAsset);
-            await expect(runBuild(options)).rejects.toThrow(
-                /Button\.vue:.*imports runtime module "@\/components\/ui\/card\/card\.svg\?url"/u,
-            );
+            fs.unlinkSync(path.join(root, 'src/components/card/card.svg'));
+            await expect(runBuild(options)).rejects.toThrow(/Unable to resolve module "\.\.\/card\/card\.svg\?url"/u);
+            write('src/components/card/card.svg', svg);
+            await runBuild(options);
+            const consumerOnly = await readRegistrySnapshot(new DiskFileSystemAdapter(), paths.outputDir);
+            const itemWithScriptAsset = consumerOnly.items.get('button')!;
+            expect(itemWithScriptAsset.registryDependencies).toContain('card');
+            expect(itemWithScriptAsset.files.filter(file => file.path === 'components/ui/card/card.svg')).toEqual([
+                expect.objectContaining({ content: svg }),
+            ]);
+            expect(validateRegistryItemDelivery(itemWithScriptAsset, consumerOnly.items)).toEqual([]);
             write('src/components/card/Card.vue', '<template><img src="./card.svg"></template>');
             await runBuild(options);
             const snapshot = await readRegistrySnapshot(new DiskFileSystemAdapter(), paths.outputDir);

@@ -1,9 +1,14 @@
 import path from 'node:path';
 import { COMPONENT_METADATA, DEFAULT_LIB_EXCLUDE, SHARED_DEPENDENCIES, VUE_RUNTIME_PACKAGE, type RegistryItem } from 'brutx-shared-vue';
-import { isCssStylesheet, isStyleReference, SfcAstEngine } from 'brutx-shared-vue/ast';
-import { createModuleResolver, getModuleSpecifierPath, isModuleDeclarationFile } from 'brutx-shared-vue/module-resolver';
+import {
+    getModuleDependencyKind,
+    getModuleDependencyResolutionMode,
+    isCssStylesheet,
+    isStyleReference,
+    SfcAstEngine,
+} from 'brutx-shared-vue/ast';
+import { createModuleResolver, getModuleSpecifierPath } from 'brutx-shared-vue/module-resolver';
 import { toPosixPath } from 'brutx-shared-vue/path';
-import { requiresRuntimeModule } from './ast-rewriter.js';
 
 export const MODULE_SOURCE_PATTERN = /\.(?:vue|[cm]?[jt]sx?)$/u;
 const NPM_PACKAGE_NAME_PATTERN = /^(?:@[a-z\d._-]+\/[a-z\d._-]+|[a-z\d-][a-z\d._-]*)$/iu;
@@ -61,15 +66,13 @@ export function analyzeRegistryDeliveryImports(
     for (const file of item.files) {
         if (!isDeliverySource(file.path)) continue;
         const filename = path.resolve(rootDir, file.path);
-        const isDeclaration = isModuleDeclarationFile(filename);
         const checkedReferences = new Set<string>();
         const checkedComponents = new Set<string>();
         for (const reference of SfcAstEngine.analyzeModules(file.content, file.path).references) {
             const isTemplateAsset = reference.kind === 'template-asset';
             const isStyle = isStyleReference(reference.kind);
             const isAsset = isTemplateAsset || isStyle;
-            const mode = isStyle ? reference.kind : isTemplateAsset ? 'asset' : requiresRuntimeModule(reference) ? 'runtime' : 'type';
-            const checksNpmDependency = mode === 'runtime' && !isDeclaration;
+            const mode = getModuleDependencyResolutionMode(getModuleDependencyKind(reference));
             const key = `${mode}\0${reference.specifier}`;
             if (checkedReferences.has(key)) continue;
             checkedReferences.add(key);
@@ -97,16 +100,16 @@ export function analyzeRegistryDeliveryImports(
                 }
             }
             if (resolution.kind === 'internal') {
-                if (isAsset && resolution.normalizedPath) {
-                    assets.push({ importer: file.path, target: resolution.normalizedPath });
-                }
+                const target = resolution.normalizedPath;
+                const isRuntimeAsset = mode === 'runtime' && reference.kind !== 'require' && target && !MODULE_SOURCE_PATTERN.test(target);
+                if (target && (isAsset || isRuntimeAsset)) assets.push({ importer: file.path, target });
                 continue;
             }
             if (isStyle && resolution.kind === 'external' && resolution.packageName
                 && NPM_PACKAGE_NAME_PATTERN.test(resolution.packageName) && packages.has(resolution.packageName)) continue;
             if (resolution.kind === 'external' && (!isAsset || specifier.startsWith('/'))) {
                 const { packageName, isNodeBuiltin } = resolution;
-                if (checksNpmDependency && packageName && !isNodeBuiltin && NPM_PACKAGE_NAME_PATTERN.test(packageName)
+                if (mode === 'runtime' && packageName && !isNodeBuiltin && NPM_PACKAGE_NAME_PATTERN.test(packageName)
                     && !packages.has(packageName)) {
                     errors.push(
                         `${location} imports runtime module "${specifier}", ` +

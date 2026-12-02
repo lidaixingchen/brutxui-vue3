@@ -51,7 +51,7 @@ export interface ModuleReference {
 
 export type ModuleCompleteness = 'complete' | 'partial' | 'invalid';
 
-export type ModuleDependencyKind = 'script' | 'template-asset' | 'style-asset' | 'style-src';
+export type ModuleDependencyKind = 'script-type' | 'script-runtime' | 'template-asset' | 'style-asset' | 'style-src';
 
 export interface ModuleDependency {
     readonly kind: ModuleDependencyKind;
@@ -116,6 +116,7 @@ export interface ImportRewriteContext {
     readonly specifier: string;
     readonly isTypeOnly: boolean;
     readonly isDynamic: boolean;
+    readonly hasVerbatimSideEffect?: boolean;
     readonly quoteChar: '\'' | '"' | '`';
     readonly startOffset: number;
     readonly endOffset: number;

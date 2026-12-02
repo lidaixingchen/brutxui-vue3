@@ -200,7 +200,7 @@ const count = ref(0);
 
             const { dependencies } = SfcAstEngine.analyzeModules(source);
             expect(dependencies).toMatchObject([
-                { kind: 'script', specifier, isTypeOnly: true },
+                { kind: 'script-type', specifier, isTypeOnly: true },
                 { kind: 'template-asset', specifier, isTypeOnly: false },
                 { kind: 'style-asset', specifier, isTypeOnly: false },
                 { kind: 'style-src', specifier, isTypeOnly: false },
@@ -224,13 +224,35 @@ export type { Theme } from '@/lib/theme';
             expect(map.get('./button-types')).toMatchObject({ specifier: './button-types', isTypeOnly: true, isDynamic: false });
             expect(map.get('./all-types')).toMatchObject({ specifier: './all-types', isTypeOnly: true, isDynamic: false, hasVerbatimSideEffect: true });
             expect(map.get('@/lib/utils')).toMatchObject({ specifier: '@/lib/utils', isTypeOnly: false, isDynamic: false });
-            expect(map.get('@/lib/theme')).toMatchObject({ specifier: '@/lib/theme', isTypeOnly: false, isDynamic: false });
+            expect(analysis.dependencies.filter(item => item.specifier === '@/lib/theme')).toMatchObject([
+                { kind: 'script-runtime', isTypeOnly: false, isDynamic: false },
+                { kind: 'script-type', isTypeOnly: true, isDynamic: false },
+            ]);
 
             // 验证 verbatimModuleSyntax 边界
             const allTypesRef = analysis.references.find(r => r.specifier === './all-types');
             expect(allTypesRef?.hasVerbatimSideEffect).toBe(true);
             const buttonTypesRef = analysis.references.find(r => r.specifier === './button-types');
             expect(buttonTypesRef?.hasVerbatimSideEffect).toBe(false);
+        });
+
+        it.each(['.d.ts', '.d.mts', '.d.cts'])('uses type resolution for references in %s files', extension => {
+            const source = [
+                'import { Value } from "./types.js";',
+                'import "./augment.js";',
+                'export { Value } from "./types.js";',
+                'export { type Label } from "./label.js";',
+                'import Namespace = require("./namespace.cjs");',
+                'export declare const value: typeof Namespace;',
+            ].join('\n');
+            const analysis = SfcAstEngine.analyzeModules(source, `consumer${extension}`);
+            expect(analysis.dependencies).toMatchObject([
+                { kind: 'script-type', specifier: './types.js', isTypeOnly: true, hasVerbatimSideEffect: false },
+                { kind: 'script-type', specifier: './augment.js', isTypeOnly: true, hasVerbatimSideEffect: false },
+                { kind: 'script-type', specifier: './label.js', isTypeOnly: true, hasVerbatimSideEffect: false },
+                { kind: 'script-type', specifier: './namespace.cjs', isTypeOnly: true, hasVerbatimSideEffect: false },
+            ]);
+            expect(analysis.references).toHaveLength(5);
         });
 
         it('identifies dynamic imports', () => {
@@ -257,7 +279,10 @@ const dynamic = import(\`@/lib/dynamic-helper\`);
             const dependencies = new Map(analysis.dependencies.map(item => [item.specifier, item]));
             expect(dependencies.get('./shape')).toMatchObject({ isTypeOnly: true, isDynamic: false });
             expect(dependencies.get('./factory')).toMatchObject({ isTypeOnly: true, isDynamic: false });
-            expect(dependencies.get('./mixed')).toMatchObject({ isTypeOnly: false, isDynamic: true });
+            expect(analysis.dependencies.filter(item => item.specifier === './mixed')).toMatchObject([
+                { kind: 'script-type', isTypeOnly: true, isDynamic: false },
+                { kind: 'script-runtime', isTypeOnly: false, isDynamic: true },
+            ]);
             expect(analysis.references[0]).toMatchObject({ kind: 'import-type', range: { startLine: 2 } });
 
             const rewritten = SfcAstEngine.transformImports(code, ref => ref.isTypeOnly ? ref.specifier.replace('./', '@/types/') : undefined, 'types.vue');

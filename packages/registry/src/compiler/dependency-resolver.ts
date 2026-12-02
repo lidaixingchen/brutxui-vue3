@@ -348,7 +348,7 @@ export class DependencyResolver {
         for (const dependency of analyzed.analysis.dependencies) {
             const { kind, specifier } = dependency;
             const key = getModuleDependencyKey(kind, specifier);
-            const mode = getModuleDependencyResolutionMode(dependency);
+            const mode = getModuleDependencyResolutionMode(kind);
             const resolution = await moduleResolver.resolve(filename, specifier, mode);
             session.recordResolution(resolution);
             if (isStyleReference(kind)) {
@@ -383,19 +383,20 @@ export class DependencyResolver {
             const declarationPath = typeResolution?.resolvedPath;
             const declaration = declarationPath && isModuleDeclarationFile(declarationPath) ? declarationPath : undefined;
             if (resolvedPath) {
-                const isRuntimeAsset = mode === 'runtime' && !isDeliverySource(resolvedPath);
+                const isRuntimeAsset = mode === 'runtime' && !MODULE_SOURCE_PATTERN.test(resolvedPath);
                 const target = isTemplateAsset || isRuntimeAsset
                     ? this.getAssetDeliveryTarget(resolvedPath, groups, knownComponents)
                     : this.getDeliveryTarget(resolvedPath, groups, knownComponents);
-                if (isTemplateAsset && !target) {
-                    throw new Error(`Unable to deliver template asset "${specifier}" from "${filename}": source "${resolvedPath}" is outside the Registry component, shared and assets directories.`);
+                if ((isTemplateAsset || isRuntimeAsset) && !target) {
+                    const kindLabel = isTemplateAsset ? 'template asset' : 'runtime asset';
+                    throw new Error(`Unable to deliver ${kindLabel} "${specifier}" from "${filename}": source "${resolvedPath}" is outside the Registry component, shared and assets directories.`);
                 }
                 const retainRelative = isTemplateAsset && target?.group === group && /^\.{1,2}\//u.test(specifier);
                 const rewrittenSpecifier = target && !retainRelative
                     ? this.toDeliverySpecifier(specifier, target, isTemplateAsset)
                     : specifier;
                 rewrittenSpecifiers.set(key, rewrittenSpecifier);
-                const assetDeliveryPath = isTemplateAsset && target && (!target.group || target.group.context === 'locale')
+                const assetDeliveryPath = (isTemplateAsset || isRuntimeAsset) && target && (!target.group || target.group.context === 'locale')
                     ? target.path
                     : undefined;
                 resolvedReferences.push({ kind, specifier: rewrittenSpecifier, resolvedPath, assetDeliveryPath });

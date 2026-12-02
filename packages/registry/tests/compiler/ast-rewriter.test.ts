@@ -118,8 +118,8 @@ describe('AstRewriter', () => {
             'component',
             undefined,
             new Map([
-                [getModuleDependencyKey('script', '@visual/badge'), target],
-                [getModuleDependencyKey('script', './badge'), target],
+                [getModuleDependencyKey('script-type', '@visual/badge'), target],
+                [getModuleDependencyKey('script-runtime', './badge'), target],
                 [getModuleDependencyKey('template-asset', '@visual/badge'), target],
                 [getModuleDependencyKey('style-asset', '@visual/badge'), target],
             ]),
@@ -127,7 +127,8 @@ describe('AstRewriter', () => {
 
         expect(rewritten.code).toBe(source.replaceAll('@visual/badge', target).replace('./badge', target));
         expect(rewritten.dependencies).toMatchObject([
-            { kind: 'script', specifier: target, isTypeOnly: false },
+            { kind: 'script-type', specifier: target, isTypeOnly: true },
+            { kind: 'script-runtime', specifier: target, isTypeOnly: false },
             { kind: 'template-asset', specifier: target, isTypeOnly: false },
             { kind: 'style-asset', specifier: target, isTypeOnly: false },
         ]);
