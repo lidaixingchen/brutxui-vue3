@@ -63,6 +63,23 @@ const resolvedButtonTexts = computed(() => {
 // 左右查询关键词
 const leftQuery = ref('')
 const rightQuery = ref('')
+const composingSearchInputs = new WeakSet<HTMLInputElement>()
+const IME_PROCESS_KEY_CODE = 229
+
+function startSearchComposition(event: CompositionEvent) {
+    composingSearchInputs.add(event.currentTarget as HTMLInputElement)
+}
+
+function endSearchComposition(event: CompositionEvent) {
+    composingSearchInputs.delete(event.currentTarget as HTMLInputElement)
+}
+
+function handleSearchEnter(event: KeyboardEvent) {
+    // 输入法在 keydown 阶段处理确认，浏览器仍可能在后续 keypress 阶段提交表单。
+    if (event.type === 'keydown' && (event.isComposing || event.keyCode === IME_PROCESS_KEY_CODE
+        || composingSearchInputs.has(event.currentTarget as HTMLInputElement))) return
+    event.preventDefault()
+}
 
 const panelStyle = computed(() => ({
     width: `${props.panelWidth}px`,
@@ -293,6 +310,11 @@ function handleRightFocusOut(item: TransferDataItem, event: FocusEvent) {
                         class="w-full"
                         :prefix-icon="Search"
                         clearable
+                        @compositionstart="startSearchComposition"
+                        @compositionend="endSearchComposition"
+                        @compositioncancel="endSearchComposition"
+                        @keydown.enter.exact="handleSearchEnter"
+                        @keypress.enter.exact="handleSearchEnter"
                     />
                 </div>
 
@@ -333,6 +355,7 @@ function handleRightFocusOut(item: TransferDataItem, event: FocusEvent) {
             <!-- 中间操作按钮 -->
             <div class="flex shrink-0 flex-wrap justify-center items-center gap-3 px-2 py-1 @xl/transfer:max-w-1/3 @xl/transfer:flex-col @xl/transfer:py-0">
                 <Button
+                    type="button"
                     variant="default"
                     size="sm"
                     :disabled="leftToRightDisabled"
@@ -344,6 +367,7 @@ function handleRightFocusOut(item: TransferDataItem, event: FocusEvent) {
                     <ChevronRight class="h-4 w-4 shrink-0 rotate-90 @xl/transfer:rotate-0" />
                 </Button>
                 <Button
+                    type="button"
                     variant="default"
                     size="sm"
                     :disabled="rightToLeftDisabled"
@@ -387,6 +411,11 @@ function handleRightFocusOut(item: TransferDataItem, event: FocusEvent) {
                         class="w-full"
                         :prefix-icon="Search"
                         clearable
+                        @compositionstart="startSearchComposition"
+                        @compositionend="endSearchComposition"
+                        @compositioncancel="endSearchComposition"
+                        @keydown.enter.exact="handleSearchEnter"
+                        @keypress.enter.exact="handleSearchEnter"
                     />
                 </div>
 

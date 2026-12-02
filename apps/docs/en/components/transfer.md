@@ -51,6 +51,8 @@ Enable search and filtering functionality by setting the `filterable` property t
 
 Each panel header shows the number of items checked for transfer out of the panel total, including disabled items in the total. Search filters the visible rows, and the header checkbox acts on visible, enabled items. Checked items hidden by the search still count toward the pending total and move when you press the transfer button.
 
+Inside a native form, pressing plain `Enter` in either search field keeps the query and checked items in place. Input methods can still use `Enter` to confirm a candidate. The transfer buttons move checked items, and the form's own submit button handles submission.
+
 ```vue
 <template>
     <Transfer v-model="value" :data="data" filterable />
