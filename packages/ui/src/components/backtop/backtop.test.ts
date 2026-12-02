@@ -149,6 +149,32 @@ describe('Backtop.vue', () => {
         wrapper.unmount()
     })
 
+    it('updates visibility when the threshold changes at the current scroll offset', async () => {
+        const scrollOffset = 80
+        const lowThreshold = 20
+        const container = document.createElement('div')
+        container.scrollTop = scrollOffset
+        const addListener = vi.spyOn(container, 'addEventListener')
+        const removeListener = vi.spyOn(container, 'removeEventListener')
+        const wrapper = mount(Backtop, {
+            props: { target: container, visibilityHeight: lowThreshold },
+        })
+
+        try {
+            await nextTick()
+            expect(wrapper.find('button').exists()).toBe(true)
+            await wrapper.setProps({ visibilityHeight: TEST_VISIBILITY_HEIGHT })
+            expect(wrapper.find('button').exists()).toBe(false)
+            await wrapper.setProps({ visibilityHeight: lowThreshold })
+            expect(wrapper.find('button').exists()).toBe(true)
+            expect(container.scrollTop).toBe(scrollOffset)
+            expect(addListener).toHaveBeenCalledTimes(1)
+            expect(removeListener).not.toHaveBeenCalled()
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
     it('shows button when selector target scrolls beyond visibilityHeight', async () => {
         const container = document.createElement('div')
         container.id = 'scroll-box'

@@ -164,6 +164,8 @@ watch(() => props.target, () => {
     observeDynamicTarget()
 })
 
+watch(() => props.visibilityHeight, handleScroll)
+
 onBeforeUnmount(() => {
     unbindContainer()
     stopObserving()
