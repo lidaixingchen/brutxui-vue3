@@ -69,12 +69,9 @@ jobs:
                   pnpm exec turbo run build:artifact --filter=brutx-ui-vue --filter=brutx-vue --filter=brutx-registry-vue
 
             - name: Verify changesets consumed
-              run: |
-                  if [ -d .changeset ] && [ -n "$(ls -A .changeset 2>/dev/null | grep -v config.json | grep -v README.md)" ]; then
-                    echo "::error::Unconsumed changesets found — run 'pnpm version-packages' before tagging"
-                    ls -A .changeset
-                    exit 1
-                  fi
+              env:
+                  TAG: ${{ github.ref_name }}
+              run: node scripts/release/verify-changesets-consumed.mjs
 
             - name: Extract Release Notes from CHANGELOG
               env:

@@ -19,8 +19,8 @@
 
 门禁通过后，云端统一启动状态机协调器执行密封打包与分阶段分发，严格遵循六大状态流转：
 
-1. **`PREPARED`**：先清理并重建 staging 目录，再通过与 CI 消费者任务共用的归档入口打包 `build:artifact` 的输出。归档阶段禁用打包钩子。协调器收集 Registry 产物，生成 `release-manifest.json` 与 `SHA256SUMS`，核对已发布的精确版本和公开资产，再通过候选清单安装并验收同目录的两个 tarball。C1 和 C3 通过回环 HTTP 读取待分发的 Registry 文件，使用候选 CLI 的严格模式与内置公钥验签。C1 核对 Registry 版本、tag、提交和签名清单中的所有条目。任一验收失败即终止发布。
-2. **`DRAFT_ASSETS_READY`**：协调器清理当前候选未包含的草稿资产，并将通过验收的 Registry、tarball 和发布清单整组上传。恢复已公开的 Release 时，协调器在准备阶段批量下载资产，比对发布清单中的版本、提交和资产声明，并逐件比对其余资产内容。缺少两项签名凭证时，仅当已公开的 Registry 清单移除签名与密钥 ID 后与本次构建清单一致，才可采用已公开的签名清单继续核对和严格验收。发布清单的运行环境字段只记录原发布环境。
+1. **`PREPARED`**：先清理并重建 staging 目录，再通过与 CI 消费者任务共用的归档入口打包 `build:artifact` 的输出。归档阶段禁用打包钩子。协调器收集 Registry 产物，生成 `release-manifest.json` 与 `SHA256SUMS`，将候选复制到发布协调器专用的临时目录，再核对已发布的精确版本和公开资产。候选 Registry 复用构建时的快照校验，核对条目、索引、清单与 CycloneDX 1.5 SBOM 的来源绑定。U1、C1 和 C3 从这批候选派生的独立副本安装 tarball。场景证据和矩阵生成的 `consumer-results.json` 保存在 staging 的 `consumers/` 下，也可用 `BRUTX_CONSUMER_EVIDENCE_DIR` 指定保存目录。C1 和 C3 通过回环 HTTP 读取发布协调器保留的 Registry 文件，使用候选 CLI 的严格模式与内置公钥验签。C1 核对 Registry 版本、tag、提交和签名清单中的所有条目。任一验收失败即终止发布。
+2. **`DRAFT_ASSETS_READY`**：协调器清理当前候选未包含的草稿资产，并将通过验收的 Registry、tarball 和发布清单整组上传。恢复已公开的 Release 时，协调器在准备阶段批量下载资产，比对发布清单中的版本、提交和资产声明，并逐件比对其余资产内容。缺少两项签名凭证时，仅当已公开的 Registry 清单移除签名与密钥 ID 后与本次构建清单一致，才可采用已公开的签名清单继续核对和严格验收。公开资产与消费者验收均通过后，协调器将已验收的签名 Registry 清单、原发布清单与 `SHA256SUMS` 保存至 staging。发布清单保留原发布环境。
 3. **`NPM_PACKAGES_READY`**：使用 `brutx-staging` 标签上传密封 tarball，并确认 npm 可查询到两个包的精确版本。恢复时核对已上传版本的 shasum 和 integrity。上传报错后，精确版本及包身份核验通过才继续。
 4. **`RELEASE_PUBLISHED`**：两个精确版本可查询后，以 `make_latest: "false"` 公开 GitHub Release 的版本化资产，同时同步当前候选的发行说明。仓库首发时，GitHub 可能自动选取这份正式 Release 作为 `latest`。
 5. **`CHANNELS_ADVANCED`**：依次推进并核验两个 npm 包的渠道。正式版本使用 `latest`，随后更新 GitHub Release 的 `make_latest: "true"`。预发布版本使用 `beta`、`rc` 等对应的 npm 渠道，GitHub Release 保留预发布标记。协调器每次写入前按语义化版本比较目标与当前渠道，保留等于或高于目标的版本。
@@ -30,7 +30,7 @@ GitHub Release、npm 包与渠道更新分别提交。重跑时协调器读取�
 使用 `node scripts/release/release-coordinator.mjs --dry-run` 可预览版本和渠道。预览仅读取本地包版本并输出计划。
 本地通过 `pnpm release`（`pnpm release:check` 的同名别名）执行发布门禁核验；云端 CI 则在 Tag 触发后统一调用 `node scripts/release/release-coordinator.mjs` 执行六阶段发布。针对状态机逻辑的自动化演练与流程测试由 `pnpm test:release` 独立保障。
 
-主分支 push 运行发布测试。PR 按合并基点后的变更选取发布测试，范围包括发布脚本、候选归档与 Registry 服务、CLI 严格验签夹具，以及 Registry 构建、签名和校验入口。现有工具检查作业运行发布测试，由 Registry 构建入口签发测试产物，再由 CLI 严格验签。
+主分支 push 运行发布测试。PR 按合并基点后的变更选取发布测试，范围包括发布脚本、候选归档与 Registry 服务、CLI 严格验签夹具，以及 Registry 构建、签名和校验入口。现有工具检查作业运行发布测试，由 Registry 构建入口签发测试产物，使用发布协调器验证 SBOM，再由 CLI 严格验签。
 
 ## Changelog 自动生成（changeset）
 
@@ -41,6 +41,8 @@ GitHub Release、npm 包与渠道更新分别提交。重跑时协调器读取�
 3. **门禁与发布**：本地运行 `pnpm release:check` 验证全部契约，打 tag 推送后由 CI 状态机协调器完成发布
 
 当 PR 修改 UI 或 CLI 的 `src/` 或 `package.json` 时，CI 比较合并基点与 PR 分支提交以识别新增声明，再以目标提交为基线，用 Changesets 在 GitHub 的合并结果上计算版本计划。至少一份新增声明须为可参与版本提升的工作区包指定 `major`、`minor` 或 `patch`。符合豁免条件时，可在 PR 标题使用 `[no-changeset]`。
+
+发布准备读取 `.changeset/pre.json` 的 `mode` 和 `tag`，以及 `.changeset/pre/` 内已进入预发布的声明。Changesets 在预发布期间只消费待发布声明，退出预发布时将这些已处理声明纳入正式版本计划。
 
 `release:prepare` 的 CHANGELOG 提交只包含根 `CHANGELOG.md`、本次新生成的版本归档文件、随归档更新的索引页，以及文档站版本历史页。归档目录中的其他本地文件保持未提交。
 
@@ -74,11 +76,11 @@ Breaking Change 标记方式：
 
 ### 脚本工作原理
 
-1. **解析范围**：默认从 `packages/ui/package.json` 读取版本号，组装 `v<version>` tag。若该 tag 已存在 → 起点取上一个 tag、终点取该 tag；否则起点取最新 tag、终点取 `HEAD`（发布前未打 tag 场景）
+1. **确定发行范围**。默认使用 `packages/ui/package.json` 的版本。终点为对应的 `v<version>` tag，尚未打 tag 时使用 `HEAD`。从该提交的历史中查找起点。正式版取上一份正式版，预发布可取上一份预发布或正式版。用 `--from` 可以显式指定起点。
 2. **收集 commits**：`git log <from>..<to>` 按 `%H%x1f%s%x1f%b%x1f%an%x1f%ae` 分隔提取
 3. **解析与过滤**：按 [Conventional Commits](https://www.conventionalcommits.org/zh-hans/v1.0.0/) 正则拆解 type/scope/subject；`release`/`RELEASING` 类型一律剔除；`chore` 类型仅在标记为 breaking 时保留
 4. **分类与渲染**：按 [scripts/release/changelog-sections.mjs](../../scripts/release/changelog-sections.mjs) 的 `SECTION_ORDER` 固定顺序渲染（破坏性变更 → 新功能 → 重构 → 修复 → 文档 → 测试 → 其余兜底）。条目包含作用域、标题及提交链接，破坏性变更的迁移正文随条目缩进，并保留 Markdown 结构。
-5. **写入**：`stripUnreleasedSection` 移除旧的 `## [Unreleased]` 段，再在文件头之后插入 `## [Unreleased](../../../../.../compare/v<version>...HEAD)` 与新版本段
+5. **写入版本段**。生成新版本时，更新 `Unreleased` 标题中的比较链接，保留该段手写内容，再插入版本段。目标版本段已存在时，显式指定 `--date`、`--from` 或 `--scope` 会重新生成该段，其他版本段原样保留。
 
 ### 注意事项
 
@@ -87,7 +89,7 @@ Breaking Change 标记方式：
 
 ## GitHub 发行版描述（Release Notes）同步
 
-发布时通过 [scripts/release/extract-release-notes.mjs](../../scripts/release/extract-release-notes.mjs) 将 `CHANGELOG.md`（若已归档则回退至 `apps/docs/changelog/`）中对应版本的结构化变更日志提取为独立 Markdown 文件，并在末尾追加 `**Full Changelog**: https://github.com/.../compare/...`。CI（`publish.yml`）将说明交给发布协调器。协调器在新建草稿时写入说明，并在公开新建或已有的草稿时，通过同一次 `gh release edit` 提交当前候选说明和公开状态。已公开的 Release 重跑时沿用已公开的说明。
+发布时通过 [scripts/release/extract-release-notes.mjs](../../scripts/release/extract-release-notes.mjs) 从 `CHANGELOG.md` 或对应归档中按 `## [版本](对比链接)` 标题提取变更日志，并在独立 Markdown 文件末尾追加 `**Full Changelog**: https://github.com/.../compare/...`。CI（`publish.yml`）将说明交给发布协调器。协调器在新建草稿时写入说明，并在公开新建或已有的草稿时，通过同一次 `gh release edit` 提交当前候选说明和公开状态。已公开的 Release 重跑时沿用已公开的说明。
 
 ## CHANGELOG 归档机制
 

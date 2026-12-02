@@ -1,9 +1,10 @@
 import { spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, lstatSync, existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-    ARCHIVE_TITLE, UNRELEASED_TITLE, changelogSections, levelTwoSections, markdownLines, trimBlankLines,
+    ARCHIVE_TITLE, RELEASE_VERSION, STABLE_VERSION, UNRELEASED_TITLE,
+    changelogSections, levelTwoSections, markdownLines, trimBlankLines,
 } from './changelog-markdown.mjs';
 import { BREAKING_SECTION_LABEL, SECTION_ORDER } from './changelog-sections.mjs';
 
@@ -40,9 +41,13 @@ const BREAKING_CHANGE_PATTERN = /^BREAKING[ -]CHANGE:[ \t]*(.*)$/;
 const MIGRATION_MARKER = 'Migration:';
 const COMMIT_DETAIL_INDENT = '  ';
 const MAX_LIVE_VERSIONS = 3;
-const STABLE_VERSION = /^\d+\.\d+\.\d+$/;
 const TRAILER_LINE = /^[\w-]+[ \t]*:/;
 const TRAILER_CONTINUATION = /^[ \t]+\S/;
+const ROOT_CHANGELOG = 'CHANGELOG.md';
+const GUIDE_CHANGELOG = 'apps/docs/guide/changelog.md';
+const ARCHIVE_DIR = 'apps/docs/changelog';
+const ARCHIVE_INDEX = `${ARCHIVE_DIR}/index.md`;
+export const CHANGELOG_COMMIT_DESCRIPTION = '更新根 CHANGELOG 至 ';
 
 function migrationText(lines, migrationIndex, commitMessage) {
     if (migrationIndex === -1) return '';
@@ -93,21 +98,9 @@ function git(args, input) {
     return result.stdout.trim();
 }
 
-function getLatestTag() {
-    return git(['describe', '--tags', '--abbrev=0']);
-}
-
-function getPreviousTag(currentTag) {
-    return git(['describe', '--tags', '--abbrev=0', `${currentTag}^`]);
-}
-
-function resolveHeadSha() {
-    return git(['rev-parse', 'HEAD']);
-}
-
 function resolveTagSha(tag) {
     // annotated tag 需要解引用到 commit；^{commit} 对轻量级 tag 也安全
-    return git(['rev-parse', `${tag}^{commit}`]);
+    return git(['rev-parse', '--verify', `refs/tags/${tag}^{commit}`]);
 }
 
 function getVersionFromPackageJson() {
@@ -118,7 +111,8 @@ function getVersionFromPackageJson() {
 
 function getCommitsBetween(fromRef, toRef) {
     const range = `${fromRef}..${toRef}`;
-    const raw = git(['log', range, '--format=%H%x1f%s%x1f%b%x1f%an%x1f%ae%x1e']);
+    const raw = git(['log', '--format=%H%x1f%s%x1f%b%x1f%an%x1f%ae%x1e', '--end-of-options', range, '--']);
+    if (raw === null) throw new Error(`无法读取发行说明的提交范围：${range}`);
     if (!raw) return [];
     return raw.split('\x1e').filter(Boolean);
 }
@@ -245,11 +239,6 @@ function renderMarkdown(version, date, categories, compareBase) {
     return lines.join('\n');
 }
 
-function stripUnreleasedSection(content) {
-    const section = changelogSections(content).find(({ unreleased }) => unreleased);
-    return section ? content.slice(0, section.start) + content.slice(section.end) : content;
-}
-
 function insertArchiveLink(content, section, link, descriptionEnd = '') {
     if (!section) return content;
 
@@ -263,21 +252,34 @@ function insertArchiveLink(content, section, link, descriptionEnd = '') {
     return content.slice(0, section.bodyStart + offset) + `\n${link}\n${remaining}` + content.slice(section.end);
 }
 
-function archiveOldestVersion(fullContent) {
+export function readOutput(file) {
+    const target = path.join(repoRoot, file);
+    const stat = lstatSync(target, { throwIfNoEntry: false });
+    if (!stat) return undefined;
+    if (!stat.isFile()) throw new Error(`更新日志输出路径须为普通文件：${file}`);
+    return readFileSync(target, 'utf-8');
+}
+
+function addOutput(outputs, file, before, content) {
+    if (before !== content) outputs.push({ file, before, content });
+}
+
+function archiveOldestVersion(fullContent, outputs, archivedVersions) {
     const sections = changelogSections(fullContent);
     const versions = sections.filter(({ version, date }) => STABLE_VERSION.test(version) && date);
     if (versions.length <= MAX_LIVE_VERSIONS) return fullContent;
 
     const oldest = versions[MAX_LIVE_VERSIONS];
     const { version, date } = oldest;
-    const docsChangelogDir = path.join(repoRoot, 'apps/docs/changelog');
-    const docsIndexPath = path.join(docsChangelogDir, 'index.md');
-    const archivePath = path.join(docsChangelogDir, `v${version}.md`);
-
-    mkdirSync(docsChangelogDir, { recursive: true });
+    const archivePath = `${ARCHIVE_DIR}/v${version}.md`;
+    const before = readOutput(archivePath);
+    if (before !== undefined && (!git(['ls-files', '--', archivePath]) ||
+        git(['--no-optional-locks', 'status', '--porcelain', '--', archivePath]) !== '')) {
+        throw new Error(`归档文件包含本地内容：${archivePath}。请先核对并提交需要保留的内容，或移开此文件，再重试。`);
+    }
     const archiveText = escapeBareAngles(trimBlankLines(fullContent.slice(oldest.start, oldest.end)));
-    writeFileSync(archivePath, `# v${version}\n\n> [← 返回主 CHANGELOG](../guide/changelog.md)\n\n${archiveText}\n`, 'utf-8');
-    console.log(`[Archive] 自动归档旧版本至: apps/docs/changelog/v${version}.md`);
+    addOutput(outputs, archivePath, before, `# v${version}\n\n> [← 返回主 CHANGELOG](../guide/changelog.md)\n\n${archiveText}\n`);
+    archivedVersions.push({ version, date });
 
     const cleanedBody = fullContent.slice(0, oldest.start) + fullContent.slice(oldest.end);
     const rootLink = `* **[${version}](apps/docs/changelog/v${version}.md)** - ${date}`;
@@ -288,23 +290,22 @@ function archiveOldestVersion(fullContent) {
         ? insertArchiveLink(cleanedBody, archiveSection, rootLink, descriptionEnd)
         : `${cleanedBody.trimEnd()}\n\n## ${ARCHIVE_TITLE}\n\n${archiveDescription}\n\n${rootLink}\n`;
 
-    const docsListTitle = '归档列表';
-    const indexContent = existsSync(docsIndexPath)
-        ? readFileSync(docsIndexPath, 'utf-8')
-        : `# ${ARCHIVE_TITLE}\n\n> 本页面汇总了所有已归档的历史版本日志。\n\n## ${docsListTitle}\n\n`;
-    const docsList = levelTwoSections(indexContent).find(({ title }) => title === docsListTitle);
-    const docsLink = `* **[v${version}](./v${version}.md)** - ${date}`;
-    const updatedIndex = insertArchiveLink(indexContent, docsList, docsLink);
-    if (updatedIndex !== indexContent) {
-        writeFileSync(docsIndexPath, updatedIndex, 'utf-8');
-        console.log('[Archive] 自动更新文档站归档索引: apps/docs/changelog/index.md');
-    }
-
-    return archiveOldestVersion(updatedContent);
+    return archiveOldestVersion(updatedContent, outputs, archivedVersions);
 }
 
-function syncDocsChangelogGuide(changelogContent) {
-    const guidePath = path.join(repoRoot, 'apps/docs/guide/changelog.md');
+function planArchiveIndex(outputs, archivedVersions) {
+    if (archivedVersions.length === 0) return;
+    const docsListTitle = '归档列表';
+    const before = readOutput(ARCHIVE_INDEX);
+    let index = before ?? `# ${ARCHIVE_TITLE}\n\n> 本页面汇总了所有已归档的历史版本日志。\n\n## ${docsListTitle}\n\n`;
+    for (const { version, date } of archivedVersions) {
+        const docsList = levelTwoSections(index).find(({ title }) => title === docsListTitle);
+        index = insertArchiveLink(index, docsList, `* **[v${version}](./v${version}.md)** - ${date}`);
+    }
+    addOutput(outputs, ARCHIVE_INDEX, before, index);
+}
+
+function planGuide(changelogContent, outputs) {
     const sections = changelogSections(changelogContent);
     const firstVersion = sections.find(({ version }) => STABLE_VERSION.test(version));
     if (!firstVersion) {
@@ -312,13 +313,17 @@ function syncDocsChangelogGuide(changelogContent) {
         return;
     }
     const archive = sections.find(({ title }) => title === ARCHIVE_TITLE);
-    const latestVersions = escapeBareAngles(trimBlankLines(changelogContent.slice(firstVersion.start, archive?.start)));
+    const latestVersions = sections
+        .filter(({ version, start }) => RELEASE_VERSION.test(version) && start >= firstVersion.start &&
+            (!archive || start < archive.start))
+        .map(({ start, end }) => escapeBareAngles(trimBlankLines(changelogContent.slice(start, end))))
+        .join('\n\n');
 
-    if (!existsSync(guidePath)) {
+    const guide = readOutput(GUIDE_CHANGELOG);
+    if (guide === undefined) {
         console.warn('[Docs] apps/docs/guide/changelog.md 不存在，跳过同步');
         return;
     }
-    const guide = readFileSync(guidePath, 'utf-8');
     const guideSections = levelTwoSections(guide);
     const latest = guideSections.find(({ title }) => title === '最新版本');
     const history = guideSections.find(({ title, start }) => title === '历史归档版本' && start > latest?.start);
@@ -326,116 +331,143 @@ function syncDocsChangelogGuide(changelogContent) {
         console.warn('[Docs] guide/changelog.md 缺少「## 最新版本 / ## 历史归档版本」锚点，跳过同步（需先按模板迁移）');
         return;
     }
-    writeFileSync(guidePath, `${guide.slice(0, latest.bodyStart)}\n${latestVersions}\n\n${guide.slice(history.start)}`, 'utf-8');
-    console.log('[Docs] 已同步 apps/docs/guide/changelog.md 最新版本段');
+    const versionStarts = new Set(changelogSections(guide).filter(({ version }) => RELEASE_VERSION.test(version))
+        .map(({ start }) => start));
+    const manualSections = guideSections
+        .filter(({ start }) => start >= latest.end && start < history.start && !versionStarts.has(start))
+        .map(({ start, end }) => guide.slice(start, end)).join('');
+    addOutput(outputs, GUIDE_CHANGELOG, guide,
+        `${guide.slice(0, latest.bodyStart)}\n${latestVersions}\n\n${manualSections}${guide.slice(history.start)}`);
 }
 
-function prependToChangelog(newEntry, version) {
-    const changelogPath = path.join(repoRoot, 'CHANGELOG.md');
+function planOutput(newEntry, version, replace = false) {
     const defaultHeader =
         '# 更新日志\n\n' +
         '根 `CHANGELOG.md` 仅保留**最近 3 个版本**的完整变更记录，历史版本详见[归档版本](#归档版本)。\n\n';
 
-    const unreleasedEntry =
-        `## [${UNRELEASED_TITLE}](${REPO_URL}/compare/v${version}...HEAD)\n\n`;
+    const before = readOutput(ROOT_CHANGELOG);
+    let fullContent = before ?? defaultHeader;
+    const sections = changelogSections(fullContent);
+    const target = sections.find(section => section.version === version);
+    if (target && replace) {
+        const after = fullContent.slice(target.end);
+        fullContent = fullContent.slice(0, target.start) + newEntry + (after ? '\n' + after : '');
+    } else if (!target) {
+        const first = sections.find(({ unreleased }) => !unreleased);
+        const start = first?.start ?? fullContent.length;
+        const header = fullContent.slice(0, start);
+        const body = fullContent.slice(start);
+        const unreleased = sections.find(section => section.unreleased);
+        const unreleasedHeading = `## [${UNRELEASED_TITLE}](${REPO_URL}/compare/v${version}...HEAD)\n`;
+        const updatedHeader = unreleased && unreleased.start < start
+            ? header.slice(0, unreleased.start) + unreleasedHeading + header.slice(unreleased.bodyStart)
+            : `${trimBlankLines(header)}\n\n${unreleasedHeading}\n`;
+        fullContent = updatedHeader + newEntry + (body ? '\n' + body : '');
+    }
 
-    try {
-        let finalChangelogContent = '';
-        if (existsSync(changelogPath)) {
-            const existing = stripUnreleasedSection(readFileSync(changelogPath, 'utf-8'));
-            const [firstSection] = changelogSections(existing);
-            const header = firstSection ? existing.slice(0, firstSection.start) : defaultHeader;
-            const contentWithoutHeader = firstSection ? existing.slice(firstSection.start) : existing;
-            
-            // 拼出带有新 Entry 的完整内容
-            const fullContent = header + unreleasedEntry + newEntry + '\n' + contentWithoutHeader;
-            // 触发自动归档裁剪
-            finalChangelogContent = archiveOldestVersion(fullContent);
-        } else {
-            const fullContent = defaultHeader + unreleasedEntry + newEntry;
-            finalChangelogContent = archiveOldestVersion(fullContent);
-        }
-        
-        writeFileSync(changelogPath, finalChangelogContent, 'utf-8');
-        // 同步文档站版本历史页（与根 CHANGELOG 保留的版本段保持一致）
-        syncDocsChangelogGuide(finalChangelogContent);
-    } catch (error) {
-        console.error('Error updating CHANGELOG.md:', error instanceof Error ? error.message : String(error));
-        process.exit(1);
+    const outputs = [];
+    const archivedVersions = [];
+    const finalContent = archiveOldestVersion(fullContent, outputs, archivedVersions);
+    planArchiveIndex(outputs, archivedVersions);
+    planGuide(finalContent, outputs);
+    addOutput(outputs, ROOT_CHANGELOG, before, finalContent);
+    return { outputs, archivedVersions: archivedVersions.map(({ version }) => version) };
+}
+
+export function writeChangelogOutputs(outputs) {
+    for (const { file, before } of outputs) {
+        if (readOutput(file) !== before) throw new Error(`生成期间更新日志文件发生改变：${file}`);
+    }
+    for (const { file, before, content } of outputs) {
+        const target = path.join(repoRoot, file);
+        mkdirSync(path.dirname(target), { recursive: true });
+        writeFileSync(target, content, { encoding: 'utf-8', flag: before === undefined ? 'wx' : 'w' });
+        console.log(`[CHANGELOG] 已更新 ${file}`);
     }
 }
 
-function resolveFromTag(currentTag) {
-    // 优先级：当前版本对应的 tag 存在 → 取上一个 tag；否则用最新 tag
-    const currentTagSha = resolveTagSha(currentTag);
-    if (currentTagSha) {
-        return getPreviousTag(currentTag);
-    }
-    return getLatestTag();
+function resolveFromTag(version, rangeEnd) {
+    const isStable = STABLE_VERSION.test(version);
+    const eligibleVersion = isStable ? STABLE_VERSION : RELEASE_VERSION;
+    const tags = git(['tag', '--list', 'v*'])?.split('\n')
+        .filter(tag => eligibleVersion.test(tag.slice(1)));
+    if (!tags?.length) return undefined;
+
+    const revision = rangeEnd === 'HEAD' ? rangeEnd : `${rangeEnd}^`;
+    return git(['describe', '--tags', '--abbrev=0', `--candidates=${tags.length}`,
+        ...tags.map(tag => `--match=${tag}`), revision]);
 }
 
-function main() {
-    const isDryRun = process.argv.includes('--dry-run');
-    // 仅同步文档站版本历史页（不生成新条目）：迁移/修复 apps/docs/guide/changelog.md 用
-    if (process.argv.includes('--sync-guide-only')) {
-        // dry-run 语义：只打印不写盘，与正常预检流程一致
-        if (isDryRun) {
-            console.log('[Dry-run] 跳过 guide 同步（--sync-guide-only 与 --dry-run 组合以只读为准）');
-            process.exit(0);
-        }
-        const changelogPath = path.join(repoRoot, 'CHANGELOG.md');
-        if (!existsSync(changelogPath)) {
-            console.error(`Error: ${changelogPath} 不存在`);
-            process.exit(1);
-        }
-        syncDocsChangelogGuide(readFileSync(changelogPath, 'utf-8'));
-        process.exit(0);
-    }
-    const explicitFrom = getArgValue('--from');
-    const explicitVersion = getArgValue('--version');
-    const explicitDate = getArgValue('--date');
-    const scopeFilter = getArgValue('--scope');
-
-    const version = explicitVersion || getVersionFromPackageJson();
+function releaseEntry({ version, from, date, scope, allowEmpty = false }) {
     const currentTag = `v${version}`;
-    const fromTag = explicitFrom || resolveFromTag(currentTag);
+    const rangeEnd = resolveTagSha(currentTag) ? `refs/tags/${currentTag}` : 'HEAD';
+    const fromTag = from || resolveFromTag(version, rangeEnd);
 
     if (!fromTag) {
-        console.error('Error: 无法确定起始 tag，请用 --from <tag> 显式指定（例如 --from v0.9.4）');
-        process.exit(1);
+        throw new Error('无法确定起始 tag，请用 --from <tag> 显式指定（例如 --from v0.9.4）');
     }
 
     const now = new Date();
-    const date = explicitDate || `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-
-    // 终点：当前版本 tag 存在则用 tag，否则用 HEAD（开发中未打 tag）
-    const currentTagSha = resolveTagSha(currentTag);
-    const rangeEnd = currentTagSha ? currentTag : 'HEAD';
+    const releaseDate = date || `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
     const commits = getCommitsBetween(fromTag, rangeEnd);
-    if (commits.length === 0) {
+    if (commits.length === 0 && !allowEmpty) {
         console.log(`No commits between ${fromTag}..${rangeEnd}. Skipping changelog update.`);
-        return;
+        return undefined;
     }
 
     const parsed = commits
         .map(parseCommit)
         .filter((c) => !EXCLUDED_TYPES.includes(c.type))
-        .filter((c) => !c.isChore || c.isBreaking);
+        .filter((c) => !c.isChore || c.isBreaking)
+        .filter(({ type, scope, subject }) => !(type === 'docs' && !scope && subject.startsWith(CHANGELOG_COMMIT_DESCRIPTION)));
 
-    const filtered = scopeFilter
-        ? parsed.filter((c) => !c.scope || c.scope === scopeFilter)
+    const filtered = scope
+        ? parsed.filter((c) => !c.scope || c.scope === scope)
         : parsed;
 
     const categorized = categorize(filtered);
-    const entry = renderMarkdown(version, date, categorized, fromTag);
+    return renderMarkdown(version, releaseDate, categorized, fromTag);
+}
+
+export function planChangelog(version) {
+    return planOutput(releaseEntry({ version, allowEmpty: true }), version);
+}
+
+function main() {
+    const isDryRun = process.argv.includes('--dry-run');
+    if (process.argv.includes('--sync-guide-only')) {
+        if (isDryRun) return;
+        const content = readOutput(ROOT_CHANGELOG);
+        if (content === undefined) throw new Error(`${ROOT_CHANGELOG} 不存在`);
+        const outputs = [];
+        planGuide(content, outputs);
+        writeChangelogOutputs(outputs);
+        return;
+    }
+
+    const version = getArgValue('--version') || getVersionFromPackageJson();
+    const from = getArgValue('--from');
+    const date = getArgValue('--date');
+    const scope = getArgValue('--scope');
+    const replace = Boolean(from || date || scope);
+    const existing = changelogSections(readOutput(ROOT_CHANGELOG) ?? '').find(section => section.version === version);
+    const entry = releaseEntry({ version, from, date: date ?? existing?.date, scope, allowEmpty: replace });
+    if (!entry) return;
 
     if (isDryRun) {
         console.log(entry);
     } else {
-        prependToChangelog(entry, version);
-        console.log(`CHANGELOG.md updated with ${parsed.length} commits from ${fromTag}..${rangeEnd}.`);
+        writeChangelogOutputs(planOutput(entry, version, replace).outputs);
     }
 }
 
-main();
+const entryPoint = process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]);
+if (entryPoint === fileURLToPath(import.meta.url)) {
+    try {
+        main();
+    } catch (error) {
+        console.error(`[CHANGELOG] ${error.message}`);
+        process.exitCode = 1;
+    }
+}

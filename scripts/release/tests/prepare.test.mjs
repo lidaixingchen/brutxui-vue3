@@ -5,18 +5,22 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { extractReleaseNotes } from '../extract-release-notes.mjs';
 import { installFakePnpm } from './fake-pnpm.mjs';
 
-const PREPARE_SOURCE = fileURLToPath(new URL('../prepare.mjs', import.meta.url));
 const REPO_ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 const CHANGESETS_CLI = fileURLToPath(import.meta.resolve('@changesets/cli/bin.js'));
+const publishWorkflow = fs.readFileSync(path.join(REPO_ROOT, '.github', 'workflows', 'publish.yml'), 'utf-8');
+const publishGate = /- name: Verify changesets consumed\r?\n\s+env:\r?\n\s+TAG: \$\{\{ github\.ref_name \}\}\r?\n\s+run: (node [^\r\n]+)/.exec(publishWorkflow)?.[1];
 
-test('发布分支检查发行计划并精确提交生成的更新日志', () => {
+test('发布准备核对发行计划、预发布状态和更新日志提交范围', () => {
     const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'brutx-release-prepare-'));
     const binDir = fs.mkdtempSync(path.join(os.tmpdir(), 'brutx-release-pnpm-'));
     const archiveDir = path.join(fixtureRoot, 'apps', 'docs', 'changelog');
     const preparePath = path.join(fixtureRoot, 'scripts', 'release', 'prepare.mjs');
     try {
+        assert.ok(publishGate, '发布工作流须在 Changesets 门禁中传入 tag');
+        const [gateCommand, gateScript] = publishGate.split(' ');
         fs.mkdirSync(path.join(fixtureRoot, 'packages', 'ui'), { recursive: true });
         fs.mkdirSync(path.join(fixtureRoot, 'packages', 'cli'), { recursive: true });
         fs.mkdirSync(path.join(fixtureRoot, '.changeset'), { recursive: true });
@@ -24,9 +28,11 @@ test('发布分支检查发行计划并精确提交生成的更新日志', () =>
         fs.mkdirSync(archiveDir, { recursive: true });
         fs.mkdirSync(path.dirname(preparePath), { recursive: true });
         fs.mkdirSync(binDir, { recursive: true });
-        fs.writeFileSync(preparePath, fs.readFileSync(PREPARE_SOURCE, 'utf-8'));
-        fs.copyFileSync(new URL('../check-record.mjs', import.meta.url), path.join(path.dirname(preparePath), 'check-record.mjs'));
-        fs.copyFileSync(new URL('../changeset-commit.mjs', import.meta.url), path.join(path.dirname(preparePath), 'changeset-commit.mjs'));
+        for (const script of ['prepare', 'check-record', 'changeset-commit', 'generate-changelog', 'changelog-sections', 'changelog-markdown']) {
+            const file = `${script}.mjs`;
+            fs.copyFileSync(new URL(`../${file}`, import.meta.url), path.join(path.dirname(preparePath), file));
+        }
+        fs.copyFileSync(path.join(REPO_ROOT, gateScript), path.join(fixtureRoot, gateScript));
         fs.copyFileSync(path.join(REPO_ROOT, '.changeset', 'config.json'), path.join(fixtureRoot, '.changeset', 'config.json'));
         fs.symlinkSync(path.join(REPO_ROOT, 'node_modules'), path.join(fixtureRoot, 'node_modules'),
             process.platform === 'win32' ? 'junction' : 'dir');
@@ -41,10 +47,15 @@ test('发布分支检查发行计划并精确提交生成的更新日志', () =>
         fs.writeFileSync(path.join(fixtureRoot, 'packages', 'cli', 'package.json'), JSON.stringify({ name: 'brutx-vue', version: '0.2.0' }, null, 2));
         const cliChangeset = path.join(fixtureRoot, '.changeset', 'cli-fix.md');
         fs.writeFileSync(cliChangeset, '---\n"brutx-vue": patch\n---\n更新 CLI。\n');
-        fs.writeFileSync(path.join(fixtureRoot, 'CHANGELOG.md'), '# 更新日志\n');
+        for (const file of ['README.md', 'AGENTS.md', 'CLAUDE.md', 'GEMINI.md']) {
+            fs.writeFileSync(path.join(path.dirname(cliChangeset), file), '# 变更声明指南\n');
+        }
+        const priorVersions = ['0.2.0', '0.1.0', '0.0.5', '0.0.4'].map(version =>
+            `## [${version}](https://example.test/${version}) - 2026-01-01\n\n${version} 正文\n\n`).join('');
+        fs.writeFileSync(path.join(fixtureRoot, 'CHANGELOG.md'), `# 更新日志\n\n${priorVersions}`);
         fs.writeFileSync(path.join(fixtureRoot, 'apps', 'docs', 'guide', 'changelog.md'), '## 最新版本\n\nold\n\n## 历史归档版本\n');
         fs.writeFileSync(path.join(archiveDir, 'index.md'), '# 归档版本\n\n## 归档列表\n');
-        for (const version of ['0.0.1', '0.0.2', '0.0.3']) {
+        for (const version of ['0.0.1', '0.0.2', '0.0.3', '0.0.4']) {
             fs.writeFileSync(path.join(archiveDir, `v${version}.md`), `# v${version}\n`);
         }
         const git = args => execFileSync('git', args, { cwd: fixtureRoot, encoding: 'utf-8' }).trim();
@@ -60,26 +71,37 @@ test('发布分支检查发行计划并精确提交生成的更新日志', () =>
 
         installFakePnpm(binDir, `
 const { execFileSync } = require('node:child_process');
-const { writeFileSync } = require('node:fs');
-const path = require('node:path');
 const root = process.cwd();
 if (process.argv[2] === 'version-packages') {
     execFileSync(process.execPath, [${JSON.stringify(CHANGESETS_CLI)}, 'version'], { cwd: root, stdio: 'inherit' });
-} else if (process.argv[2] === 'changelog') {
-    writeFileSync(path.join(root, 'CHANGELOG.md'), '# 更新日志\\n\\n## [0.2.1]\\n');
-    writeFileSync(path.join(root, 'apps', 'docs', 'changelog', 'v0.0.4.md'), '# v0.0.4\\n');
-    writeFileSync(path.join(root, 'apps', 'docs', 'changelog', 'index.md'), '# 归档版本\\n\\n## 归档列表\\n\\n* [v0.0.4](./v0.0.4.md)\\n');
-    writeFileSync(path.join(root, 'apps', 'docs', 'guide', 'changelog.md'), '## 最新版本\\n\\n0.2.1\\n\\n## 历史归档版本\\n');
+    if (process.env.STAGE_FIXTURE_NOTE) {
+        execFileSync('git', ['add', '--', 'apps/docs/changelog/research-note.md'], { cwd: root });
+    }
 } else {
     throw new Error('Unexpected pnpm command: ' + process.argv[2]);
 }
 `);
 
-        const prepare = (...args) => spawnSync(process.execPath, [preparePath, ...args], {
+        const runPrepare = (args, env) => spawnSync(process.execPath, [preparePath, ...args], {
             cwd: fixtureRoot,
             encoding: 'utf-8',
-            env: { ...process.env, PATH: `${binDir}${path.delimiter}${process.env.PATH ?? ''}` },
+            env: { ...process.env, PATH: `${binDir}${path.delimiter}${process.env.PATH ?? ''}`, ...env },
         });
+        const prepare = (...args) => runPrepare(args);
+        const changelog = (...args) => spawnSync(process.execPath, [path.join(path.dirname(preparePath), 'generate-changelog.mjs'), ...args], {
+            cwd: fixtureRoot,
+            encoding: 'utf-8',
+        });
+        const verifyPublish = tag => spawnSync(gateCommand, [gateScript], {
+            cwd: fixtureRoot,
+            encoding: 'utf-8',
+            env: { ...process.env, TAG: `v${tag}` },
+        });
+        const assertPublishGate = (version, pending = []) => {
+            const result = verifyPublish(version);
+            assert.equal(result.status, pending.length ? 1 : 0, `${result.stdout}\n${result.stderr}`);
+            assert.deepEqual(result.stderr.split(/\r?\n/).filter(line => line.startsWith('.changeset/')).sort(), pending.sort());
+        };
 
         const cliOnlyHead = git(['rev-parse', 'HEAD']);
         const cliOnly = prepare();
@@ -92,8 +114,9 @@ if (process.argv[2] === 'version-packages') {
         const uiChangeset = path.join(fixtureRoot, '.changeset', 'ui-fix.md');
         fs.writeFileSync(uiChangeset, `---\n"${uiPackageName}": patch\n---\n更新 UI。\n`);
         git(['add', '--', '.changeset/ui-fix.md']);
-        git(['commit', '--quiet', '-m', 'declare UI release']);
+        git(['commit', '--quiet', '-m', 'fix(ui): 更新 UI']);
         const combinedHead = git(['rev-parse', 'HEAD']);
+        assertPublishGate('0.2.1', ['.changeset/cli-fix.md', '.changeset/ui-fix.md']);
         git(['tag', 'v0.2.1', cliOnlyHead]);
         const existingTag = prepare();
         assert.equal(existingTag.status, 1, `${existingTag.stdout}\n${existingTag.stderr}`);
@@ -104,18 +127,100 @@ if (process.argv[2] === 'version-packages') {
         assert.equal(git(['status', '--short']), '');
         git(['tag', '-d', 'v0.2.1']);
 
+        const gitIndex = path.join(fixtureRoot, '.git', 'index');
+        const earlier = new Date(0);
+        fs.utimesSync(uiChangeset, earlier, earlier);
+        const indexBeforeDryRun = fs.readFileSync(gitIndex);
         const dryRun = prepare('--dry-run');
         assert.equal(dryRun.status, 0, `${dryRun.stdout}\n${dryRun.stderr}`);
         assert.match(dryRun.stdout, /计划发行 tag v0.2.1/);
+        assert.deepEqual(fs.readFileSync(gitIndex), indexBeforeDryRun);
         assert.equal(git(['rev-parse', 'HEAD']), combinedHead);
         assert.equal(git(['status', '--short']), '');
 
         const unrelatedPath = path.join(archiveDir, 'research-note.md');
         fs.writeFileSync(unrelatedPath, 'Keep this local note out of the release commit.\n');
+        const existingArchive = path.join(archiveDir, 'v0.0.4.md');
+        const newArchive = path.join(archiveDir, 'v0.0.5.md');
+        const editedArchive = '本地补充的归档说明。\n';
+        const archiveBefore = fs.readFileSync(existingArchive, 'utf-8');
+        const rootLog = path.join(fixtureRoot, 'CHANGELOG.md');
+        const rootBefore = fs.readFileSync(rootLog, 'utf-8');
+        fs.appendFileSync(existingArchive, editedArchive);
+        const edited = changelog('--version', '0.2.1');
+        assert.equal(edited.status, 1, `${edited.stdout}\n${edited.stderr}`);
+        assert.match(edited.stderr, /归档文件包含本地内容.*v0\.0\.4\.md/);
+        assert.equal(fs.readFileSync(existingArchive, 'utf-8'), archiveBefore + editedArchive);
+        assert.equal(fs.existsSync(newArchive), false);
+        assert.equal(fs.readFileSync(rootLog, 'utf-8'), rootBefore);
+        fs.writeFileSync(existingArchive, archiveBefore);
+
+        fs.writeFileSync(newArchive, editedArchive);
+        const collision = prepare();
+        assert.equal(collision.status, 1, `${collision.stdout}\n${collision.stderr}`);
+        assert.match(collision.stderr, /归档文件包含本地内容.*v0\.0\.5\.md/);
+        assert.equal(fs.readFileSync(newArchive, 'utf-8'), editedArchive);
+        assert.equal(fs.readFileSync(rootLog, 'utf-8'), rootBefore);
+        assert.equal(git(['rev-parse', 'HEAD']), combinedHead);
+        assert.equal(readPackage('ui').version, '0.2.0');
+        fs.unlinkSync(newArchive);
+
+        const hook = path.join(fixtureRoot, '.git', 'hooks', 'commit-msg');
+        const rejectCommit = prefix => fs.writeFileSync(hook,
+            `#!/bin/sh\nif grep -q '^${prefix}' "$1"; then\n  exit 1\nfi\n`, { mode: 0o755 });
+
+        rejectCommit('chore(release):');
+        const versionRejected = prepare();
+        assert.equal(versionRejected.status, 1, `${versionRejected.stdout}\n${versionRejected.stderr}`);
+        assert.match(versionRejected.stdout + versionRejected.stderr, /Changesets ran into trouble committing your files/);
+        assert.match(versionRejected.stderr, /Changesets 版本提交未完成/);
+        assert.equal(git(['rev-parse', 'HEAD']), combinedHead);
+        assert.equal(readPackage('ui').version, '0.2.1');
+        assert.equal(fs.readFileSync(rootLog, 'utf-8'), rootBefore);
+        assert.match(git(['diff', '--cached', '--name-only']), /\.changeset\/ui-fix\.md/);
+        git(['restore', '--staged', '--worktree', '--', '.changeset', 'packages']);
+
+        rejectCommit('docs: 更新根 CHANGELOG');
+        const changelogRejected = runPrepare([], { STAGE_FIXTURE_NOTE: '1' });
+        assert.equal(changelogRejected.status, 1, `${changelogRejected.stdout}\n${changelogRejected.stderr}`);
+        assert.match(changelogRejected.stderr, /提交根 CHANGELOG 失败/);
+        const versionHead = git(['rev-parse', 'HEAD']);
+        const pendingPath = path.join(fixtureRoot, git(['rev-parse', '--git-path', 'brutx-release-changelog.json']));
+        const pending = fs.readFileSync(pendingPath);
+        assert.match(git(['log', '-1', '--format=%s']), /^chore\(release\):/);
+        assert.notEqual(versionHead, combinedHead);
+        assert.equal(git(['show', 'HEAD:CHANGELOG.md']), rootBefore.trim());
+
+        const generatedRoot = fs.readFileSync(rootLog, 'utf-8');
+        const handwritten = `${generatedRoot}\n## 手工补充说明\n`;
+        fs.writeFileSync(rootLog, handwritten);
+        git(['add', '--', 'CHANGELOG.md']);
+        fs.writeFileSync(rootLog, generatedRoot);
+        const stageRejected = prepare();
+        assert.equal(stageRejected.status, 1, `${stageRejected.stdout}\n${stageRejected.stderr}`);
+        assert.match(stageRejected.stderr, /更新日志包含本地改动：CHANGELOG.md/);
+        assert.equal(git(['show', ':CHANGELOG.md']), handwritten.trim());
+        git(['restore', '--staged', '--worktree', '--', 'CHANGELOG.md']);
+
+        git(['commit', '--quiet', '--only', '--allow-empty', '-m', 'docs: 独立说明']);
+        const wrongHead = prepare();
+        assert.equal(wrongHead.status, 1, `${wrongHead.stdout}\n${wrongHead.stderr}`);
+        assert.match(wrongHead.stderr, /当前 HEAD 已离开发行版本提交/);
+        assert.equal(fs.readFileSync(rootLog, 'utf-8'), rootBefore);
+        git(['reset', '--soft', versionHead]);
+        fs.unlinkSync(hook);
+
+        const resumePreview = prepare('--dry-run');
+        assert.equal(resumePreview.status, 0, `${resumePreview.stdout}\n${resumePreview.stderr}`);
+        assert.match(resumePreview.stdout, /将继续提交 v0\.2\.1/);
+        assert.equal(fs.readFileSync(rootLog, 'utf-8'), rootBefore);
+
         const result = prepare();
         assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
+        assert.equal(fs.existsSync(pendingPath), false);
         assert.equal(fs.existsSync(cliChangeset), false);
         assert.equal(fs.existsSync(uiChangeset), false);
+        assertPublishGate('0.2.1');
         for (const name of ['ui', 'cli']) {
             assert.equal(readPackage(name).version, '0.2.1');
         }
@@ -124,37 +229,128 @@ if (process.argv[2] === 'version-packages') {
             cwd: fixtureRoot,
             encoding: 'utf-8',
         }).trim().split('\n');
-        assert.ok(committedPaths.includes('apps/docs/changelog/v0.0.4.md'));
-        assert.ok(committedPaths.includes('apps/docs/changelog/index.md'));
-        assert.ok(committedPaths.includes('CHANGELOG.md'));
-        assert.ok(committedPaths.includes('apps/docs/guide/changelog.md'));
-        assert.equal(committedPaths.includes('apps/docs/changelog/research-note.md'), false);
-        assert.equal(fs.readFileSync(path.join(archiveDir, 'v0.0.4.md'), 'utf-8'), '# v0.0.4\n');
-        assert.equal(execFileSync('git', ['status', '--short'], { cwd: fixtureRoot, encoding: 'utf-8' }).trim(), '?? apps/docs/changelog/research-note.md');
+        assert.deepEqual(committedPaths, ['CHANGELOG.md', 'apps/docs/changelog/index.md', 'apps/docs/changelog/v0.0.4.md',
+            'apps/docs/changelog/v0.0.5.md', 'apps/docs/guide/changelog.md']);
+        assert.match(fs.readFileSync(existingArchive, 'utf-8'), /0\.0\.4 正文/);
+        assert.match(fs.readFileSync(newArchive, 'utf-8'), /0\.0\.5 正文/);
+        assert.equal(git(['status', '--short']), 'A  apps/docs/changelog/research-note.md');
 
-        fs.writeFileSync(uiManifest, JSON.stringify({ ...readPackage('ui'), dependencies: { 'brutx-vue': 'workspace:^' } }, null, 2));
-        fs.writeFileSync(cliChangeset, '---\n"brutx-vue": minor\n---\n更新 CLI。\n');
+        const changelogHead = git(['rev-parse', 'HEAD']);
+        fs.writeFileSync(pendingPath, pending);
+        fs.writeFileSync(rootLog, handwritten);
+        const completedPreview = prepare('--dry-run');
+        assert.equal(completedPreview.status, 0, `${completedPreview.stdout}\n${completedPreview.stderr}`);
+        assert.deepEqual(fs.readFileSync(pendingPath), pending);
+        const completed = prepare();
+        assert.equal(completed.status, 0, `${completed.stdout}\n${completed.stderr}`);
+        assert.match(completed.stdout, /根 CHANGELOG 已提交/);
+        assert.equal(fs.existsSync(pendingPath), false);
+        assert.equal(git(['rev-parse', 'HEAD']), changelogHead);
+        assert.equal(fs.readFileSync(rootLog, 'utf-8'), handwritten);
+        assert.equal(git(['status', '--short']), 'M CHANGELOG.md\nA  apps/docs/changelog/research-note.md');
+        git(['restore', '--worktree', '--', 'CHANGELOG.md']);
+        git(['restore', '--staged', '--', 'apps/docs/changelog/research-note.md']);
+
+        const repeat = changelog();
+        assert.equal(repeat.status, 0, `${repeat.stdout}\n${repeat.stderr}`);
+        assert.equal(git(['status', '--short']), '?? apps/docs/changelog/research-note.md');
+        git(['tag', 'v0.2.1']);
+
         const changesetDir = path.dirname(cliChangeset);
         const prereleaseState = path.join(changesetDir, 'pre.json');
-        const previouslyReleased = path.join(changesetDir, 'previous-ui.md');
-        fs.writeFileSync(previouslyReleased, `---\n"${uiPackageName}": minor\n---\n已处理的 UI 声明。\n`);
-        fs.writeFileSync(prereleaseState, JSON.stringify({ mode: 'pre', tag: 'beta', changesets: ['previous-ui'] }));
-        git(['add', '--', '.changeset', 'packages/ui/package.json']);
-        git(['commit', '--quiet', '-m', 'declare prerelease']);
-        const prereleaseHead = git(['rev-parse', 'HEAD']);
-        const prereleasePreview = prepare('--dry-run');
-        assert.equal(prereleasePreview.status, 0, `${prereleasePreview.stdout}\n${prereleasePreview.stderr}`);
-        assert.match(prereleasePreview.stdout, /计划发行 tag v0\.2\.2-beta\.0/);
-        assert.equal(git(['rev-parse', 'HEAD']), prereleaseHead);
-        assert.equal(git(['status', '--short', '--untracked-files=no']), '');
+        const preDir = path.join(changesetDir, 'pre');
+        const legacyState = JSON.stringify({ mode: 'pre', tag: 'beta', changesets: ['ui-fix'], initialVersions: { [uiPackageName]: '0.2.0' } });
+        fs.writeFileSync(uiChangeset, `---\n"${uiPackageName}": minor\n---\n预发布 UI。\n`);
+        fs.writeFileSync(prereleaseState, legacyState);
+        for (const args of [['--dry-run'], []]) {
+            const unsupportedState = prepare(...args);
+            assert.equal(unsupportedState.status, 1, `${unsupportedState.stdout}\n${unsupportedState.stderr}`);
+            assert.match(unsupportedState.stderr, /mode\/tag.*pnpm changeset status/);
+            assert.equal(fs.readFileSync(prereleaseState, 'utf-8'), legacyState);
+            assert.ok(fs.existsSync(uiChangeset));
+            assert.equal(fs.existsSync(preDir), false);
+            assert.equal(git(['status', '--short']), '?? .changeset/pre.json\n?? .changeset/ui-fix.md\n?? apps/docs/changelog/research-note.md');
+        }
+        fs.unlinkSync(prereleaseState);
 
-        const prereleaseResult = prepare();
-        assert.equal(prereleaseResult.status, 0, `${prereleaseResult.stdout}\n${prereleaseResult.stderr}`);
-        assert.equal(readPackage('ui').version, '0.2.2-beta.0');
-        assert.equal(readPackage('cli').version, '0.3.0-beta.0');
-        assert.ok(fs.existsSync(path.join(changesetDir, 'pre', 'previous-ui.md')));
-        assert.ok(fs.existsSync(path.join(changesetDir, 'pre', 'cli-fix.md')));
-        assert.equal(git(['status', '--short', '--untracked-files=no']), '');
+        const changesets = (...args) => execFileSync(process.execPath, [CHANGESETS_CLI, ...args], { cwd: fixtureRoot });
+        const checkPreview = (version, count, mode) => {
+            const head = git(['rev-parse', 'HEAD']);
+            const state = fs.readFileSync(prereleaseState, 'utf-8');
+            const pending = fs.readdirSync(changesetDir);
+            const processed = fs.existsSync(preDir) ? fs.readdirSync(preDir) : [];
+            assert.deepEqual(JSON.parse(state), { mode, tag: 'beta' });
+            const preview = prepare('--dry-run');
+            assert.equal(preview.status, 0, `${preview.stdout}\n${preview.stderr}`);
+            assert.ok(preview.stdout.includes(`计划发行 tag v${version}`));
+            assert.ok(preview.stdout.includes(`检测到 ${count} 个待发布 changeset`));
+            assert.equal(git(['rev-parse', 'HEAD']), head);
+            assert.equal(fs.readFileSync(prereleaseState, 'utf-8'), state);
+            assert.deepEqual(fs.readdirSync(changesetDir), pending);
+            assert.deepEqual(fs.existsSync(preDir) ? fs.readdirSync(preDir) : [], processed);
+            assert.equal(git(['status', '--short', '--untracked-files=no']), '');
+        };
+        const applyRelease = (uiVersion, cliVersion) => {
+            const release = prepare();
+            assert.equal(release.status, 0, `${release.stdout}\n${release.stderr}`);
+            assert.equal(readPackage('ui').version, uiVersion);
+            assert.equal(readPackage('cli').version, cliVersion);
+            assert.equal(git(['status', '--short']), '?? apps/docs/changelog/research-note.md');
+        };
+
+        changesets('pre', 'enter', 'beta');
+        fs.writeFileSync(uiManifest, JSON.stringify({ ...readPackage('ui'), dependencies: { 'brutx-vue': 'workspace:^' } }, null, 2));
+        fs.writeFileSync(cliChangeset, '---\n"brutx-vue": minor\n---\n预发布 CLI。\n');
+        git(['add', '--', '.changeset/ui-fix.md', '.changeset/cli-fix.md', 'packages/ui/package.json']);
+        git(['commit', '--quiet', '-m', 'feat(ui)!: 更换组件入口', '-m', 'Migration:\n\n从新的组件入口导入。']);
+        const preStateHead = git(['rev-parse', 'HEAD']);
+        const preStateBefore = fs.readFileSync(prereleaseState, 'utf-8');
+        for (const args of [['--dry-run'], []]) {
+            const untrackedPreState = prepare(...args);
+            assert.equal(untrackedPreState.status, 1, `${untrackedPreState.stdout}\n${untrackedPreState.stderr}`);
+            assert.match(untrackedPreState.stderr, /请先提交预发布状态：\.changeset\/pre\.json/);
+            assert.equal(git(['rev-parse', 'HEAD']), preStateHead);
+            assert.equal(fs.readFileSync(prereleaseState, 'utf-8'), preStateBefore);
+            assert.equal(readPackage('ui').version, '0.2.1');
+            assert.ok(fs.existsSync(uiChangeset));
+        }
+        git(['add', '--', '.changeset/pre.json']);
+        git(['commit', '--quiet', '-m', 'chore: 进入预发布']);
+        checkPreview('0.3.0-beta.0', 2, 'pre');
+        applyRelease('0.3.0-beta.0', '0.3.0-beta.0');
+        git(['tag', '-a', 'v0.3.0-beta.0', '-m', 'Release v0.3.0-beta.0']);
+        assert.match(extractReleaseNotes('0.3.0-beta.0', fixtureRoot), /从新的组件入口导入。/);
+        assert.deepEqual(fs.readdirSync(preDir).sort(), ['cli-fix.md', 'ui-fix.md']);
+        assertPublishGate('0.3.0-beta.0');
+        assertPublishGate('0.3.0-rc.0', ['.changeset/pre/cli-fix.md', '.changeset/pre/ui-fix.md']);
+
+        fs.writeFileSync(path.join(changesetDir, 'next-cli.md'), '---\n"brutx-vue": major\n---\n修订 CLI 预发布。\n');
+        git(['add', '--', '.changeset/next-cli.md']);
+        git(['commit', '--quiet', '-m', 'fix(cli): 修正预发布命令参数']);
+        assertPublishGate('0.3.0-beta.0', ['.changeset/next-cli.md']);
+        checkPreview('0.3.0-beta.1', 1, 'pre');
+        applyRelease('0.3.0-beta.1', '1.0.0-beta.1');
+        git(['tag', 'v0.3.0-beta.1']);
+        const betaNotes = extractReleaseNotes('0.3.0-beta.1', fixtureRoot);
+        assert.match(betaNotes, /v0\.3\.0-beta\.0\.\.\.v0\.3\.0-beta\.1/);
+        assert.match(betaNotes, /修正预发布命令参数/);
+        assert.doesNotMatch(betaNotes, /从新的组件入口导入。/);
+        assert.deepEqual(fs.readdirSync(preDir).sort(), ['cli-fix.md', 'next-cli.md', 'ui-fix.md']);
+        assertPublishGate('0.3.0-beta.1');
+
+        changesets('pre', 'exit');
+        git(['add', '--', '.changeset/pre.json']);
+        git(['commit', '--quiet', '-m', 'exit prerelease']);
+        assertPublishGate('0.3.0', ['.changeset/pre/cli-fix.md', '.changeset/pre/next-cli.md', '.changeset/pre/ui-fix.md']);
+        checkPreview('0.3.0', 3, 'exit');
+        applyRelease('0.3.0', '1.0.0');
+        assert.equal(fs.existsSync(prereleaseState), false);
+        assert.deepEqual(fs.readdirSync(preDir), []);
+        assertPublishGate('0.3.0');
+        const stableNotes = extractReleaseNotes('0.3.0', fixtureRoot);
+        assert.match(stableNotes, /v0\.2\.1\.\.\.v0\.3\.0/);
+        assert.match(stableNotes, /从新的组件入口导入。/);
+        assert.match(stableNotes, /修正预发布命令参数/);
     } finally {
         fs.rmSync(fixtureRoot, { recursive: true, force: true });
         fs.rmSync(binDir, { recursive: true, force: true });

@@ -36,16 +36,20 @@ git push origin v<version>         # ⑥ 推送 tag 后自动发布
 
 1. **前置检查**
    - 工作区必须干净（`release:prepare` 会自动拦截已跟踪文件的未提交改动，未跟踪文件仅警告）——严禁在留有未提交组件代码时发布，否则产物不完整
-   - 有未声明的变更先 `pnpm changeset`
+   - 有未声明的变更先运行 `pnpm changeset`，并提交本次发布的声明。
    - 检查 `pnpm-lock.yaml`：若只改包自身 `version` 且 lockfile 无变化，可不提交 lockfile；若改了 `dependencies` / `devDependencies` / `peerDependencies` 或 lockfile 自动变化，必须提交同步后的 lockfile
    - **四处一致**：任何影响组件安装、注册表生成或发布产物的改动，都要同步检查 `packages/ui/`、`packages/shared/`、`packages/registry/`、`packages/cli/`（源码、组件元数据、registry 构建脚本、CLI 安装复制逻辑）
 
 2. **`pnpm release:prepare`**：一条命令完成版本准备
    - 守卫检查工作区与 Changesets 版本计划。本批计划必须提升 UI 版本，且目标 `v<version>` tag 尚未存在。CLI 可以独立提交变更声明。若整批仅含 CLI 变化，补充 UI patch 声明并写明该批交付的 CLI 修复。守卫失败时，版本、声明和当前提交都保留。
+   - 使用 `pnpm release:prepare --dry-run` 预览本批计划的发行 tag。预演仅读取版本、声明和 Git 状态。
+   - 预发布状态由 Changesets 管理。进入或退出预发布后，先提交 `.changeset/pre.json`，再运行发布准备。若脚本提示状态格式过旧，先单独运行 `pnpm changeset status`，核对 `.changeset/pre.json` 和 `.changeset/pre/` 的变更并提交，再重试发布准备。
    - `pnpm version-packages`（changeset）→ bump 版本、生成各包 CHANGELOG、自动提交 `chore(release): 更新工作区版本`，正文列出本次变更包与目标版本
+   - 根日志阶段开始前，脚本核对版本提交中的计划版本与声明的消费结果。版本提交失败时保留暂存区与工作区，供检查提交钩子和版本改动。
    - Changesets 的变更声明与版本提交均由[项目提交信息生成器](../../scripts/release/changeset-commit.mjs)生成，遵循中文 Conventional Commits 格式并通过同一套 commitlint 校验；生成器不追加 `[skip ci]`
    - `pnpm changelog` → 更新根 CHANGELOG + 自动归档旧版本
    - 自动提交根 CHANGELOG（`docs: 更新根 CHANGELOG 至 <version>[并归档 ...]`）
+   - 如果版本提交成功而根日志提交失败，修复失败原因后，在当前工作区且 HEAD 仍指向该版本提交时重跑 `pnpm release:prepare`。脚本继续提交已计划的日志输出。日志路径如有手写的暂存或工作区改动，先保留并移开这些改动。
 
 3. **`pnpm release:check`（或 `pnpm release`）**：本地全量发布门禁检验
    - 执行 `turbo run build test typecheck lint`
@@ -62,7 +66,7 @@ git push origin v<version>         # ⑥ 推送 tag 后自动发布
 
 ### 发布后修复
 
-- 发布中断时，在 GitHub Actions 重跑对应的 Publish run。发布协调器重新对待分发的两个 tarball 执行 U1、C1、C3，并使用候选 CLI 严格校验待分发 Registry 的签名、版本和条目。草稿资产在验收通过后按当前候选整组重新上传。已公开的资产先与本次候选逐件核对。两个 npm 精确版本均可查询后，协调器才继续公开 Release 和推进渠道。公开草稿时同时写入当前候选的发行说明，已公开的发行说明在重跑时保留。渠道保留等于或高于目标的版本。
+- 发布中断时，在 GitHub Actions 重跑对应的 Publish run。发布协调器校验待分发 Registry 快照及其 CycloneDX 1.5 SBOM，再对两个候选 tarball 执行 U1、C1、C3。候选 CLI 严格校验 Registry 的签名、版本和条目。草稿资产在验收通过后按当前候选整组重新上传。已公开的资产先与本次候选逐件核对。两个 npm 精确版本均可查询后，协调器才继续公开 Release 和推进渠道。公开草稿时同时写入当前候选的发行说明，已公开的发行说明在重跑时保留。渠道保留等于或高于目标的版本。
 - 重跑使用历史 tag 当时的工作流和协调器。渠道版本保护适用于采用当前协调器的 Publish run。更早的协调器可能将渠道回拨到旧版本。
 - 重打 tag 前，先停止该 tag 正在运行或排队的 Publish run，再确认 GitHub Release 尚未公开，且本次候选的 npm 包尚未发布。使用 `brutx-staging` 上传的精确版本已可访问，同样属于发布。满足条件时，可用 `pnpm release:tag --force` 将 tag 重打到已通过 CI 的修复提交。已分发的产物需要补修时，提交修复并准备新版本与 tag。
 
@@ -93,7 +97,8 @@ pnpm --filter brutx-ui-vue size
 ## Changelog 体系概览
 
 - **各包 CHANGELOG**（`packages/ui/CHANGELOG.md` 等）：由 changeset 在 `version-packages` 时生成
-- **根 CHANGELOG.md**：由脚本 `scripts/release/generate-changelog.mjs` 汇总两 tag 间 conventional commits；根文件仅保留最近 3 个版本，更早自动归档至 `apps/docs/changelog/`
+- **根 CHANGELOG.md** 由 `scripts/release/generate-changelog.mjs` 汇总 Conventional Commits。正式版本从上一个正式 tag 开始汇总，预发布版本从最近的发行 tag 开始汇总。根文件保留最近 3 个正式版本，更早的正式版本自动归档至 `apps/docs/changelog/`。
+- 对同一版本执行 `pnpm changelog --date <日期>`、`--from <起始引用>` 或 `--scope <提交作用域>` 时，会重新生成该版本段落。
 - 工作原理与注意事项见 [发布架构与原理](RELEASE_ARCHITECTURE.md#根-changelogmd-生成)
 
 ## Breaking Change 迁移文档规范

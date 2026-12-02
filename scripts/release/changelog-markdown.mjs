@@ -1,9 +1,15 @@
 // 版本日志使用二级标题分段，条目正文可以包含列表、围栏和缩进代码。
 const FENCE_PATTERN = /^[ \t]*(`{3,}|~{3,})(.*)$/;
 const LIST_ITEM_PATTERN = /^( {0,3})(?:[*+-]|\d+[.)])[ \t]+/;
-const SECTION_PATTERN = /^ {0,3}##(?:[ \t]+|(?=\[))(.+?)[ \t]*$/;
+const SECTION_PATTERN = /^ {0,3}##[ \t]+(.+?)[ \t]*$/;
 const VERSION_PATTERN = /^\[([^\]]+)\]\(([^)]+)\)(?:[ \t]+-[ \t]+(\d{4}-\d{2}-\d{2}))?/;
 const INDENTED_CODE_WIDTH = 4;
+
+const VERSION_CORE = /\d+\.\d+\.\d+/.source;
+const VERSION_IDENTIFIERS = /[\da-zA-Z-]+(?:\.[\da-zA-Z-]+)*/.source;
+const VERSION_BUILD = `(?:\\+${VERSION_IDENTIFIERS})?`;
+export const STABLE_VERSION = new RegExp(`^${VERSION_CORE}${VERSION_BUILD}$`);
+export const RELEASE_VERSION = new RegExp(`^${VERSION_CORE}(?:-${VERSION_IDENTIFIERS})?${VERSION_BUILD}$`);
 
 export function* markdownLines(markdown) {
     let fence;
@@ -57,18 +63,12 @@ export const UNRELEASED_TITLE = 'Unreleased';
 
 export function changelogSections(markdown) {
     return levelTwoSections(markdown)
-        .filter(({ title }) => title.startsWith('[') || title === ARCHIVE_TITLE)
-        .map((section, index, sections) => {
+        .map(section => {
             const [, version, compareUrl, date] = section.title.match(VERSION_PATTERN) ?? [];
-            return {
-                ...section,
-                end: sections[index + 1]?.start ?? markdown.length,
-                version,
-                compareUrl,
-                date,
-                unreleased: section.title.startsWith(`[${UNRELEASED_TITLE}]`),
-            };
-        });
+            const unreleased = section.title === `[${UNRELEASED_TITLE}]` || version === UNRELEASED_TITLE;
+            return { ...section, version, compareUrl, date, unreleased };
+        })
+        .filter(({ title, version, unreleased }) => unreleased || RELEASE_VERSION.test(version) || title === ARCHIVE_TITLE);
 }
 
 export function trimBlankLines(markdown) {
