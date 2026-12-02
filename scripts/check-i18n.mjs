@@ -5,11 +5,18 @@
 
 import { readdirSync, statSync } from 'node:fs'
 import path from 'node:path'
-import { getRepoRoot, toPosixPath } from './shared/path.mjs'
+import { pathToFileURL } from 'node:url'
+import { formatPosixPath, getRepoRoot } from './shared/path.mjs'
 
-const ROOT = getRepoRoot()
-const DOCS_ROOT = path.join(ROOT, 'apps', 'docs')
-const EN_ROOT = path.join(DOCS_ROOT, 'en')
+const ZH_DOCS_PATH = 'apps/docs'
+const EN_DOCS_PATH = `${ZH_DOCS_PATH}/en`
+
+const RULES = {
+  collision: 'i18n/casing-collision',
+  mismatch: 'i18n/casing-mismatch',
+  missingEn: 'i18n/missing-en-mirror',
+  missingZh: 'i18n/missing-zh-source',
+}
 
 const SKIP_DIRS = new Set([
   '.vitepress',
@@ -21,10 +28,6 @@ const SKIP_DIRS = new Set([
   '.temp',
   'changelog',
 ])
-
-const isJson = process.argv.includes('--json')
-const isStrict = !process.argv.includes('--report')
-const isVerbose = process.argv.includes('--verbose') || process.argv.includes('-v')
 
 function walkMd(dir, base = dir) {
   const out = []
@@ -46,128 +49,123 @@ function walkMd(dir, base = dir) {
     if (s.isDirectory()) {
       out.push(...walkMd(p, base))
     } else if (name.endsWith('.md')) {
-      const rel = toPosixPath(path.relative(base, p))
+      const rel = formatPosixPath(path.relative(base, p), { hostSepOnly: true })
       out.push(rel)
     }
   }
   return out
 }
 
-const zhFiles = new Set(walkMd(DOCS_ROOT))
-const enFiles = new Set(walkMd(EN_ROOT))
-
-// 1. 初步找出单侧缺失
-const rawMissingInEn = [...zhFiles].filter((f) => !enFiles.has(f))
-const rawMissingInZh = [...enFiles].filter((f) => !zhFiles.has(f))
-
-// 2. 细化检测大小写冲突 (Case Mismatch)
-const zhLowerMap = new Map([...zhFiles].map((f) => [f.toLowerCase(), f]))
-const enLowerMap = new Map([...enFiles].map((f) => [f.toLowerCase(), f]))
-
-const casingMismatches = []
-const missingInEn = []
-const missingInZh = []
-
-for (const f of rawMissingInEn) {
-  const lower = f.toLowerCase()
-  if (enLowerMap.has(lower)) {
-    casingMismatches.push({ zh: f, en: enLowerMap.get(lower) })
-  } else {
-    missingInEn.push(f)
+function groupByCasing(files) {
+  const groups = new Map()
+  for (const file of files) {
+    const key = file.toLowerCase()
+    const group = groups.get(key) ?? []
+    group.push(file)
+    groups.set(key, group)
   }
+  return groups
 }
 
-for (const f of rawMissingInZh) {
-  const lower = f.toLowerCase()
-  if (!zhLowerMap.has(lower)) {
-    missingInZh.push(f)
+function diagnostic(ruleId, file, message) {
+  return { file, line: 1, ruleId, message, severity: 'error' }
+}
+
+function casingCollision(root, files) {
+  const paths = files.toSorted().map(file => `${root}/${file}`)
+  return diagnostic(RULES.collision, paths[0], `同一语言目录存在大小写冲突：${paths.join('、')}`)
+}
+
+export function collectMirrorDiagnostics(zhFiles, enFiles) {
+  const zhGroups = groupByCasing(zhFiles)
+  const enGroups = groupByCasing(enFiles)
+  const keys = new Set([...zhGroups.keys(), ...enGroups.keys()])
+  const diagnostics = []
+
+  for (const key of [...keys].sort()) {
+    const zh = zhGroups.get(key) ?? []
+    const en = enGroups.get(key) ?? []
+    if (zh.length > 1) diagnostics.push(casingCollision(ZH_DOCS_PATH, zh))
+    if (en.length > 1) diagnostics.push(casingCollision(EN_DOCS_PATH, en))
+
+    // 碰撞组需先确定唯一文件名，才能判断镜像缺失或大小写错位。
+    if (zh.length > 1 || en.length > 1) continue
+
+    const [zhFile] = zh
+    const [enFile] = en
+    if (zhFile === enFile) continue
+
+    if (!enFile) {
+      diagnostics.push(diagnostic(
+        RULES.missingEn, `${ZH_DOCS_PATH}/${zhFile}`, `缺少英文镜像文档：应补充 ${EN_DOCS_PATH}/${zhFile}`,
+      ))
+    } else if (!zhFile) {
+      diagnostics.push(diagnostic(
+        RULES.missingZh, `${EN_DOCS_PATH}/${enFile}`, `缺少中文源文档：应补充 ${ZH_DOCS_PATH}/${enFile}`,
+      ))
+    } else {
+      diagnostics.push(diagnostic(
+        RULES.mismatch, `${ZH_DOCS_PATH}/${zhFile}`,
+        `双语文档大小写错位：中文为 ${ZH_DOCS_PATH}/${zhFile}，英文为 ${EN_DOCS_PATH}/${enFile}`,
+      ))
+    }
   }
+
+  return diagnostics
 }
 
-const diagnostics = []
+function main(args) {
+  const isJson = args.includes('--json')
+  const isStrict = !args.includes('--report')
+  const isVerbose = args.includes('--verbose') || args.includes('-v')
+  const root = getRepoRoot()
+  const zhFiles = new Set(walkMd(path.join(root, ZH_DOCS_PATH)))
+  const enFiles = new Set(walkMd(path.join(root, EN_DOCS_PATH)))
+  const diagnostics = collectMirrorDiagnostics(zhFiles, enFiles)
+  const isClean = diagnostics.length === 0
+  const summary = isClean
+    ? `i18n: 中英双语文件名完全镜像 (${zhFiles.size} 个文档)`
+    : `i18n: 发现 ${diagnostics.length} 处双语文档镜像异常`
 
-for (const m of casingMismatches) {
-  diagnostics.push({
-    file: `apps/docs/${m.zh}`,
-    line: 1,
-    ruleId: 'i18n/casing-mismatch',
-    message: `双语文档大小写错位：中文为 ${m.zh}，英文为 en/${m.en}`,
-    severity: 'error',
-  })
-}
-
-for (const f of missingInEn) {
-  diagnostics.push({
-    file: `apps/docs/${f}`,
-    line: 1,
-    ruleId: 'i18n/missing-en-mirror',
-    message: `缺少英文镜像文档：应补充 apps/docs/en/${f}`,
-    severity: 'error',
-  })
-}
-
-for (const f of missingInZh) {
-  diagnostics.push({
-    file: `apps/docs/en/${f}`,
-    line: 1,
-    ruleId: 'i18n/missing-zh-source',
-    message: `缺少中文源文档：应补充 apps/docs/${f}`,
-    severity: 'error',
-  })
-}
-
-const totalIssues = casingMismatches.length + missingInEn.length + missingInZh.length
-const isClean = totalIssues === 0
-
-if (isJson) {
-  const envelope = {
-    status: isClean ? 'success' : 'error',
-    summary: isClean
-      ? `i18n: 中英双语文件名完全镜像 (${zhFiles.size} 个文档)`
-      : `i18n: 发现 ${totalIssues} 处双语文档镜像异常`,
-    diagnostics,
+  if (isJson) {
+    console.log(JSON.stringify({ status: isClean ? 'success' : 'error', summary, diagnostics }, null, 2))
+    return isClean || !isStrict ? 0 : 1
   }
-  console.log(JSON.stringify(envelope, null, 2))
-  process.exit(isClean || !isStrict ? 0 : 1)
-}
 
-if (isClean && !isVerbose) {
-  console.log(`✓ i18n: 中英双语文件名完全镜像 (${zhFiles.size} 个文档)`)
-  process.exit(0)
-}
-
-console.log('=== i18n 文件镜像校验 ===\n')
-console.log(`中文目录 (apps/docs/): ${zhFiles.size} 个 .md 文件`)
-console.log(`英文目录 (apps/docs/en/): ${enFiles.size} 个 .md 文件\n`)
-
-if (casingMismatches.length > 0) {
-  console.log(`✗ 大小写冲突 ${casingMismatches.length} 个文件：`)
-  for (const m of casingMismatches) {
-    console.log(`  - 中文: apps/docs/${m.zh}  <-->  英文: apps/docs/en/${m.en}`)
+  if (isClean && !isVerbose) {
+    console.log(`✓ ${summary}`)
+    return 0
   }
-  console.log()
-}
 
-if (missingInEn.length > 0) {
-  console.log(`⚠ 英文缺失 ${missingInEn.length} 个文件（中文有但英文没有）：`)
-  for (const f of missingInEn) {
-    console.log(`  - apps/docs/${f}  →  应补 apps/docs/en/${f}`)
+  console.log('=== i18n 文件镜像校验 ===\n')
+  console.log(`中文目录 (${ZH_DOCS_PATH}/): ${zhFiles.size} 个 .md 文件`)
+  console.log(`英文目录 (${EN_DOCS_PATH}/): ${enFiles.size} 个 .md 文件\n`)
+
+  const sections = [
+    [RULES.collision, '✗ 同语言大小写冲突'],
+    [RULES.mismatch, '✗ 双语大小写错位'],
+    [RULES.missingEn, '⚠ 英文缺失'],
+    [RULES.missingZh, '⚠ 中文缺失'],
+  ]
+  for (const [rule, label] of sections) {
+    const issues = diagnostics.filter(issue => issue.ruleId === rule)
+    if (issues.length === 0) continue
+
+    console.log(`${label} ${issues.length} 处：`)
+    for (const issue of issues) {
+      console.log(`  - ${issue.file} · ${issue.message}`)
+    }
+    console.log()
   }
-  console.log()
-}
 
-if (missingInZh.length > 0) {
-  console.log(`⚠ 中文缺失 ${missingInZh.length} 个文件（英文有但中文没有）：`)
-  for (const f of missingInZh) {
-    console.log(`  - apps/docs/en/${f}  →  应补 apps/docs/${f}`)
+  console.log(`合计问题：${diagnostics.length} 处`)
+  if (isStrict && !isClean) {
+    console.log('\n严格模式发现镜像异常。使用 --report 可仅打印报告。')
+    return 1
   }
-  console.log()
+  return 0
 }
 
-console.log(`合计问题：${totalIssues} 处`)
-
-if (isStrict && !isClean) {
-  console.log('\n严格模式：存在缺失，exit 1。如需仅打印报告，使用 --report 标志。')
-  process.exit(1)
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  process.exitCode = main(process.argv.slice(2))
 }
-process.exit(0)
