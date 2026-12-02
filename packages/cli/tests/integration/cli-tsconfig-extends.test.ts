@@ -5,7 +5,10 @@ import fs from 'fs-extra';
 import { expect, it } from 'vitest';
 import { localRegistry, runCli, runTestProcess, useTestProject } from './helpers.js';
 
-it('installs through an ancestor config package and compiles the installed imports with TypeScript', { timeout: 20000 }, async test => {
+it.for([
+    { name: 'relative paths', consumer: 'tsconfig.json', template: false },
+    { name: 'configDir paths in a referenced app', consumer: 'client/tsconfig.json', template: true },
+])('installs through an ancestor config package with $name and compiles the installed imports', { timeout: 20000 }, async ({ consumer, template }, test) => {
     const project = await useTestProject(test, { template: 'monorepo-subpackage' });
     const { root, workspaceRoot } = project;
     const configDir = path.join(workspaceRoot, 'node_modules/@workspace/config');
@@ -14,16 +17,23 @@ it('installs through an ancestor config package and compiles the installed impor
     const presetPath = path.join(configDir, preset);
     const relativeSource = path.relative(path.dirname(presetPath), sourceDir).split(path.sep).join('/');
     const alias = '@web';
-    const paths = { [`${alias}/*`]: [`${relativeSource}/*`] };
+    const paths = { [`${alias}/*`]: [template ? '${configDir}/src/*' : `${relativeSource}/*`] };
     const variantsModule = 'components/ui/button/button-variants';
     const tsc = createRequire(import.meta.url).resolve('typescript/lib/tsc.js');
     await fs.outputJson(path.join(configDir, 'package.json'), { name: '@workspace/config', tsconfig: preset });
-    await fs.outputJson(presetPath, {
+    await fs.outputJson(presetPath, template ? { extends: './runtime.json' } : {
         compilerOptions: { module: 'ESNext', moduleResolution: 'Bundler', paths, types: [] },
     });
-    await fs.writeJson(path.join(root, 'tsconfig.json'), {
+    if (template) {
+        await fs.outputJson(path.join(configDir, 'config/runtime.json'), {
+            compilerOptions: { module: 'ESNext', moduleResolution: 'Bundler', paths, types: [] },
+            files: ['${configDir}/src/main.ts'],
+        });
+        await fs.writeJson(path.join(root, 'tsconfig.json'), { files: [], references: [{ path: './client' }] });
+    }
+    await fs.outputJson(path.join(root, consumer), {
         extends: '@workspace/config',
-        files: ['client/src/main.ts'],
+        files: template ? undefined : ['client/src/main.ts'],
     });
     await fs.outputFile(path.join(sourceDir, 'main.ts'), `import { buttonVariants } from '${alias}/${variantsModule}';\nbuttonVariants();\n`);
     for (const dependency of ['class-variance-authority', 'clsx', 'tailwind-merge']) {
@@ -31,9 +41,10 @@ it('installs through an ancestor config package and compiles the installed impor
         await fs.ensureSymlink(await fs.realpath(installed), path.join(root, 'node_modules', dependency), 'junction');
     }
 
-    const showConfig = await runTestProcess(project, process.execPath, [tsc, '--showConfig']);
+    const showConfig = await runTestProcess(project, process.execPath, [tsc, '-p', consumer, '--showConfig']);
     expect(showConfig.code, showConfig.stderr || showConfig.stdout).toBe(0);
-    expect(JSON.parse(showConfig.stdout).compilerOptions.paths).toEqual(paths);
+    const expectedTarget = template ? `${sourceDir.split(path.sep).join('/')}/*` : `${relativeSource}/*`;
+    expect(JSON.parse(showConfig.stdout).compilerOptions.paths).toEqual({ [`${alias}/*`]: [expectedTarget] });
 
     const settings = { env: { BRUTX_OFFLINE: '1' } };
     const init = await runCli(project, ['init', '--yes'], settings);
@@ -46,6 +57,6 @@ it('installs through an ancestor config package and compiles the installed impor
     expect(await fs.readFile(path.join(sourceDir, `${variantsModule}.ts`), 'utf8'))
         .toContain(`from '${alias}/components/ui/button/shared-button-variants'`);
 
-    const typecheck = await runTestProcess(project, process.execPath, [tsc, '--noEmit']);
+    const typecheck = await runTestProcess(project, process.execPath, [tsc, '-p', consumer, '--noEmit']);
     expect(typecheck.code, typecheck.stderr || typecheck.stdout).toBe(0);
 });

@@ -167,9 +167,21 @@ interface ParsedTsConfig extends ResolvedTsConfig, TsConfigSourceScope {
     references: string[];
 }
 
-function resolveTsConfigScope(configDir: string, scope: unknown): string[] | undefined {
+const CONFIG_DIR_TEMPLATE = '${configDir}';
+
+function expandConfigDir(value: string, consumerDir: string): string {
+    // TypeScript 识别路径开头的模板，替换其中拼写匹配的标记。
+    if (!value.toLowerCase().startsWith(CONFIG_DIR_TEMPLATE.toLowerCase())) return value;
+    return path.resolve(consumerDir, toPosixPath(value.replace(CONFIG_DIR_TEMPLATE, './')));
+}
+
+function resolveDeclaredConfigPath(value: string, configDir: string, consumerDir: string): string {
+    return path.resolve(configDir, toPosixPath(expandConfigDir(value, consumerDir)));
+}
+
+function resolveTsConfigScope(configDir: string, consumerDir: string, scope: unknown): string[] | undefined {
     if (!Array.isArray(scope)) return undefined;
-    return scope.flatMap(pattern => typeof pattern === 'string' ? [path.resolve(configDir, toPosixPath(pattern))] : []);
+    return scope.flatMap(pattern => typeof pattern === 'string' ? [resolveDeclaredConfigPath(pattern, configDir, consumerDir)] : []);
 }
 
 export async function resolveTsConfigExtendsPath(extend: string, baseDir: string, fsAdapter: FileSystemAdapter = defaultDiskFs): Promise<string | null> {
@@ -177,6 +189,11 @@ export async function resolveTsConfigExtendsPath(extend: string, baseDir: string
 }
 
 export async function readTsConfigFile(configPath: string, visited: Set<string>, fsAdapter: FileSystemAdapter = defaultDiskFs): Promise<ParsedTsConfig | null> {
+    const consumerDir = path.dirname(path.resolve(configPath));
+    return readTsConfigLayer(configPath, visited, fsAdapter, consumerDir);
+}
+
+async function readTsConfigLayer(configPath: string, visited: Set<string>, fsAdapter: FileSystemAdapter, consumerDir: string): Promise<ParsedTsConfig | null> {
     let realPath: string;
     try {
         realPath = await fsAdapter.realpath(configPath);
@@ -214,7 +231,7 @@ export async function readTsConfigFile(configPath: string, visited: Set<string>,
         for (const extend of extendsList) {
             const extendPath = await resolveTsConfigExtendsPath(extend, configDir, fsAdapter);
             if (!extendPath) continue;
-            const base = await readTsConfigFile(extendPath, new Set(visited), fsAdapter);
+            const base = await readTsConfigLayer(extendPath, new Set(visited), fsAdapter, consumerDir);
             if (base) {
                 Object.assign(mergedOptions, base.compilerOptions);
                 Object.assign(pathOrigins, base.pathOrigins);
@@ -227,19 +244,33 @@ export async function readTsConfigFile(configPath: string, visited: Set<string>,
     }
 
     Object.assign(mergedOptions, parsed.compilerOptions);
-    if (parsed.compilerOptions?.baseUrl !== undefined) pathOrigins.baseUrl = configDir;
-    if (parsed.compilerOptions?.paths !== undefined) pathOrigins.paths = configDir;
+    const { baseUrl, paths } = parsed.compilerOptions ?? {};
+    if (typeof baseUrl === 'string') {
+        mergedOptions.baseUrl = expandConfigDir(baseUrl, consumerDir);
+        pathOrigins.baseUrl = configDir;
+    }
+    if (paths) {
+        mergedOptions.paths = Object.fromEntries(Object.entries(paths).map(([alias, targets]) => [
+            alias,
+            Array.isArray(targets) ? targets.map(target => typeof target === 'string' ? expandConfigDir(target, consumerDir) : target) : targets,
+        ]));
+        pathOrigins.paths = configDir;
+    }
     for (const option of ['outDir', 'declarationDir'] as const) {
         const directory = parsed.compilerOptions?.[option];
-        if (typeof directory === 'string') outputDirectories[option] = path.resolve(configDir, toPosixPath(directory));
+        if (typeof directory === 'string') {
+            const expanded = expandConfigDir(directory, consumerDir);
+            mergedOptions[option] = expanded;
+            outputDirectories[option] = path.resolve(configDir, toPosixPath(expanded));
+        }
     }
     return {
         compilerOptions: mergedOptions,
         pathOrigins,
         outputDirectories,
-        files: resolveTsConfigScope(configDir, parsed.files) ?? files,
-        include: resolveTsConfigScope(configDir, parsed.include) ?? include,
-        exclude: resolveTsConfigScope(configDir, parsed.exclude) ?? exclude,
+        files: resolveTsConfigScope(configDir, consumerDir, parsed.files) ?? files,
+        include: resolveTsConfigScope(configDir, consumerDir, parsed.include) ?? include,
+        exclude: resolveTsConfigScope(configDir, consumerDir, parsed.exclude) ?? exclude,
         // Project references belong to the declaring project and are not inherited through extends.
         references: Array.isArray(parsed.references)
             ? parsed.references.flatMap(ref => typeof ref?.path === 'string' ? [path.resolve(configDir, toPosixPath(ref.path))] : [])
@@ -318,7 +349,7 @@ function isBareSpecifier(specifier: string): boolean {
 
 function getTsConfigBaseDirectory(cwd: string, tsConfig: ResolvedTsConfig | null): string | undefined {
     const baseUrl = tsConfig?.compilerOptions?.baseUrl;
-    return baseUrl === undefined ? undefined : path.resolve(tsConfig?.pathOrigins.baseUrl ?? cwd, baseUrl);
+    return baseUrl === undefined ? undefined : path.resolve(tsConfig?.pathOrigins.baseUrl ?? cwd, toPosixPath(baseUrl));
 }
 
 export function getTsConfigBaseUrlCandidate(specifier: string, cwd: string, tsConfig: ResolvedTsConfig | null): string | undefined {
@@ -350,7 +381,7 @@ export function getTsConfigPathCandidates(specifier: string, cwd: string, tsConf
 
     if (!targets?.length) return [];
     const baseDir = getTsConfigBaseDirectory(cwd, tsConfig) ?? tsConfig?.pathOrigins.paths ?? cwd;
-    return targets.map(target => path.resolve(baseDir, wildcard ? target.replace('*', () => wildcard) : target));
+    return targets.map(target => path.resolve(baseDir, toPosixPath(wildcard ? target.replace('*', () => wildcard) : target)));
 }
 
 export async function getAliasFromTsConfig(cwd: string, fsAdapter: FileSystemAdapter = defaultDiskFs): Promise<AliasConfig | null> {

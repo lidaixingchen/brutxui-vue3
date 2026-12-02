@@ -6,6 +6,7 @@ import {
     detectPackageManager,
     detectWorkspaceRoot,
     getDefaultAliases,
+    getTsConfigBaseUrlCandidate,
     getTsConfigPathCandidates,
     readTsConfig,
     clearProjectTypeCache,
@@ -198,6 +199,67 @@ describe('env-detector', () => {
             const config = await readTsConfig(app, fs);
             expect(config?.pathOrigins.paths).toBe(path.dirname(path.resolve(sourceConfig)));
             expect(getTsConfigPathCandidates('@web/components', app, config)).toEqual([path.resolve(app, 'client/src/components')]);
+        });
+
+        it('expands only the leading configDir template in inherited paths', async () => {
+            const app = `${cwd}/apps/web`;
+            const packageDir = `${cwd}/node_modules/shared-config`;
+            await fs.writeJson(`${app}/tsconfig.json`, { extends: 'shared-config' });
+            await fs.writeJson(`${packageDir}/tsconfig.json`, { extends: './config/runtime.json' });
+            await fs.writeJson(`${packageDir}/config/runtime.json`, {
+                compilerOptions: {
+                    paths: { '@web/*': ['${configDir}/client/src/*', './fallback/*', './literal/${configDir}/*'] },
+                },
+            });
+
+            const config = await readTsConfig(app, fs);
+            expect(getTsConfigPathCandidates('@web/components', app, config)).toEqual([
+                path.resolve(app, 'client/src/components'),
+                path.resolve(packageDir, 'config/fallback/components'),
+                path.resolve(packageDir, 'config/literal/${configDir}/components'),
+            ]);
+        });
+
+        it('uses a templated baseUrl for relative targets alongside configDir paths', async () => {
+            const app = `${cwd}/apps/web`;
+            await fs.writeJson(`${app}/tsconfig.json`, { extends: '../../configs/base.json' });
+            await fs.writeJson(`${cwd}/configs/base.json`, {
+                compilerOptions: {
+                    baseUrl: '${configDir}/client',
+                    paths: { '@web/*': ['./src/*', '${configDir}/fallback/*'] },
+                },
+            });
+
+            const config = await readTsConfig(app, fs);
+            expect(getTsConfigBaseUrlCandidate('bare/module', app, config)).toBe(path.resolve(app, 'client/bare/module'));
+            expect(getTsConfigPathCandidates('@web/components', app, config)).toEqual([
+                path.resolve(app, 'client/src/components'),
+                path.resolve(app, 'fallback/components'),
+            ]);
+        });
+
+        it.each(['exclude', 'outDir', 'declarationDir'] as const)('selects the referenced app with inherited configDir scope and %s', async option => {
+            await fs.writeJson(`${cwd}/tsconfig.json`, { files: [], references: [{ path: './configs' }, { path: './apps/client' }] });
+            await fs.writeJson(`${cwd}/configs/tsconfig.json`, { extends: './presets/checks.json' });
+            await fs.writeJson(`${cwd}/configs/presets/checks.json`, {
+                compilerOptions: {
+                    paths: { '@other/*': ['${configDir}/generated/*'] },
+                    ...(option === 'exclude' ? {} : { [option]: '${configDir}/generated' }),
+                },
+                include: ['${configDir}/**/*.ts'],
+                exclude: option === 'exclude' ? ['${configDir}/generated'] : undefined,
+            });
+            await fs.writeJson(`${cwd}/apps/client/tsconfig.json`, { extends: '../../configs/presets/app.json' });
+            await fs.writeJson(`${cwd}/configs/presets/app.json`, {
+                compilerOptions: { paths: { '@web/*': ['${configDir}/src/*'] } },
+                files: ['${configDir}/src/main.ts'],
+            });
+            await fs.writeFile(`${cwd}/configs/generated/main.ts`, 'export {}');
+            await fs.writeFile(`${cwd}/apps/client/src/main.ts`, 'export {}');
+
+            const config = await readTsConfig(cwd, fs);
+            expect(getTsConfigPathCandidates('@web/components', cwd, config)).toEqual([path.resolve(cwd, 'apps/client/src/components')]);
+            expect(getTsConfigPathCandidates('@other/components', cwd, config)).toEqual([]);
         });
 
         it('reads and merges extends chain', async () => {
