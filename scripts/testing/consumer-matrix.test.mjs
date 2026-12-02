@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import { ProcessTreeManager } from './consumer-artifacts.mjs';
 import {
     MAX_CONSUMER_CONCURRENCY,
@@ -13,6 +14,7 @@ import {
 } from './consumer-matrix.mjs';
 
 const SLOW_WORKER_DELAY_MS = 5000;
+const WORKER_READY_TIMEOUT_MS = 30_000;
 const WORKER_DELAY_MS = 400;
 const FAILURE_DELAY_MS = 80;
 const FAILURE_EXIT_CODE = 7;
@@ -44,7 +46,7 @@ if (process.env.FAIL_ID === id) {
 
 await wait(Number(process.env.WORKER_DELAY_MS));
 const artifactContents = fs.readFileSync(artifactsPath, 'utf-8');
-const evidencePath = path.join(process.env.BRUTX_CONSUMER_EVIDENCE_DIR, id, 'evidence.json');
+const evidencePath = path.join(process.env.BRUTX_CONSUMER_EVIDENCE_DIR, 'evidence.json');
 fs.mkdirSync(path.dirname(evidencePath), { recursive: true });
 fs.writeFileSync(evidencePath, JSON.stringify({ id, artifactContents }));
 const result = {
@@ -96,6 +98,9 @@ async function waitForWorkerReady(child) {
             once(child, 'message', options),
             once(child, 'close', options).then(([code, signal]) => {
                 throw new Error(`Fixture exited before becoming ready (${signal ?? code}).`);
+            }),
+            delay(WORKER_READY_TIMEOUT_MS, undefined, options).then(() => {
+                throw new Error(`Fixture ${child.pid} did not send ready within ${WORKER_READY_TIMEOUT_MS} ms.`);
             }),
         ]);
         assert.equal(message, 'ready');
@@ -150,11 +155,14 @@ test('consumer matrix uses one shared artifact with isolated per-consumer eviden
         assert.equal(activeWorkerMaximum(events), MAX_CONSUMER_CONCURRENCY);
         assert.deepEqual(fs.readFileSync(artifactsPath, 'utf-8'), artifactContents);
 
-        const results = outcomes.map(outcome => JSON.parse(fs.readFileSync(outcome.resultsPath, 'utf-8')).results[0]);
-        assert.ok(results.every(result => result.artifactsPath === artifactsPath));
-        assert.ok(results.every(result => result.artifactContents === artifactContents));
-        assert.equal(new Set(results.map(result => result.evidencePath)).size, tests.length);
-        assert.ok(results.every(result => fs.existsSync(result.evidencePath)));
+        for (const outcome of outcomes) {
+            const [result] = JSON.parse(fs.readFileSync(outcome.resultsPath, 'utf-8')).results;
+            assert.equal(result.id, outcome.id);
+            assert.equal(result.artifactsPath, artifactsPath);
+            assert.equal(result.artifactContents, artifactContents);
+            assert.equal(result.evidencePath, path.join(evidenceDirectory, outcome.id, 'evidence.json'));
+            assert.deepEqual(JSON.parse(fs.readFileSync(result.evidencePath, 'utf-8')), { id: outcome.id, artifactContents });
+        }
     } finally {
         await processManager.cleanupAll();
         fs.rmSync(directory, { recursive: true, force: true });
@@ -167,6 +175,7 @@ test('consumer matrix starts only the configured number of child processes at on
         const artifactsPath = path.join(directory, 'candidate-manifest.json');
         const artifactContents = 'shared candidate';
         fs.writeFileSync(artifactsPath, artifactContents);
+        const evidenceDirectory = path.join(directory, 'evidence');
         const events = [];
         const children = new Map();
         let nextPid = 1;
@@ -200,7 +209,7 @@ test('consumer matrix starts only the configured number of child processes at on
             setTimeout(() => {
                 if (child.closed) return;
                 const contents = fs.readFileSync(artifactsArgument, 'utf-8');
-                const evidencePath = path.join(options.env.BRUTX_CONSUMER_EVIDENCE_DIR, id, 'evidence.json');
+                const evidencePath = path.join(options.env.BRUTX_CONSUMER_EVIDENCE_DIR, 'evidence.json');
                 fs.mkdirSync(path.dirname(evidencePath), { recursive: true });
                 fs.writeFileSync(evidencePath, contents);
                 const resultsPath = options.env.BRUTX_CONSUMER_RESULTS_PATH;
@@ -217,7 +226,7 @@ test('consumer matrix starts only the configured number of child processes at on
             tests: ['U1', 'C1', 'C3'],
             scriptPath: path.join(directory, 'unused-worker.mjs'),
             artifactsPath,
-            evidenceDirectory: path.join(directory, 'evidence'),
+            evidenceDirectory,
             resultsDirectory: path.join(directory, 'results'),
             processManager,
             spawnProcess,
@@ -231,6 +240,7 @@ test('consumer matrix starts only the configured number of child processes at on
             const result = JSON.parse(fs.readFileSync(outcome.resultsPath, 'utf-8')).results[0];
             return result.artifactsArgument === artifactsPath
                 && result.resultsPath === outcome.resultsPath
+                && result.evidencePath === path.join(evidenceDirectory, outcome.id, 'evidence.json')
                 && fs.existsSync(result.evidencePath)
                 && fs.readFileSync(result.evidencePath, 'utf-8') === artifactContents;
         }));
