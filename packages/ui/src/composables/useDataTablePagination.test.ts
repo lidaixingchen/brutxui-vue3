@@ -1,4 +1,5 @@
-import { useDataTablePagination } from './useDataTablePagination'
+import { nextTick, readonly, ref, watch } from 'vue'
+import { DEFAULT_PAGE_SIZE, useDataTablePagination } from './useDataTablePagination'
 
 const data = Array.from({ length: 25 }, (_, i) => ({ id: i + 1 }))
 
@@ -50,14 +51,15 @@ describe('useDataTablePagination', () => {
         expect(currentPage.value).toBe(2)
     })
 
-    it('goToPage clamps below 1', () => {
+    it('goToPage rejects page numbers below the first page', () => {
         const { currentPage, goToPage } = useDataTablePagination({
             paginated: () => true,
             pageSize: () => 10,
             totalItems: () => 25,
         })
-        goToPage(-5)
-        expect(currentPage.value).toBe(1)
+        goToPage(2)
+        expect(goToPage(-5)).toBe(false)
+        expect(currentPage.value).toBe(2)
     })
 
     it('goToPage clamps above totalPages', () => {
@@ -91,14 +93,80 @@ describe('useDataTablePagination', () => {
         expect(currentPage.value).toBe(1)
     })
 
-    it('clamps currentPage when totalItems shrinks', () => {
-        const { currentPage, goToPage } = useDataTablePagination({
-            paginated: () => true,
-            pageSize: () => 10,
-            totalItems: () => 25,
+    it('synchronously clamps the page and keeps it when the row count recovers', async () => {
+        const totalItems = ref(data.length)
+        const pageUpdates: number[] = []
+        const stop = watch(totalItems, () => {
+            pageUpdates.push(currentPage.value)
+        }, { flush: 'sync' })
+        const { currentPage, totalPages, goToPage, paginatedData } = useDataTablePagination({
+            paginated: true,
+            pageSize: DEFAULT_PAGE_SIZE,
+            totalItems,
+        })
+        expect(goToPage(3)).toBe(true)
+        expect(currentPage.value).toBe(3)
+
+        totalItems.value = DEFAULT_PAGE_SIZE + 1
+        expect(totalPages.value).toBe(2)
+        expect(currentPage.value).toBe(2)
+        expect(paginatedData(data.slice(0, totalItems.value))).toEqual([data[DEFAULT_PAGE_SIZE]])
+        expect(goToPage(3)).toBe(false)
+
+        totalItems.value = data.length
+        expect(currentPage.value).toBe(2)
+        totalItems.value = 0
+        expect(totalPages.value).toBe(1)
+        expect(currentPage.value).toBe(1)
+        expect(paginatedData([])).toEqual([])
+        expect(goToPage(1)).toBe(false)
+        totalItems.value = data.length
+        stop()
+        expect(pageUpdates).toEqual([2, 2, 1, 1])
+        await nextTick()
+        expect(currentPage.value).toBe(1)
+    })
+
+    it('applies external page-size updates synchronously and writes the command to a writable ref', () => {
+        const pageSize = ref(DEFAULT_PAGE_SIZE)
+        const { currentPage, currentPageSize, totalPages, goToPage, paginatedData, setPageSize } = useDataTablePagination({
+            paginated: true,
+            pageSize,
+            totalItems: data.length,
         })
         goToPage(3)
+        pageSize.value = data.length - 1
+        expect(currentPageSize.value).toBe(pageSize.value)
+        expect(totalPages.value).toBe(2)
+        expect(currentPage.value).toBe(2)
+        expect(paginatedData(data)).toEqual(data.slice(-1))
+
+        setPageSize(DEFAULT_PAGE_SIZE)
+        expect(pageSize.value).toBe(DEFAULT_PAGE_SIZE)
+        expect(currentPage.value).toBe(1)
+        expect(paginatedData(data)).toEqual(data.slice(0, DEFAULT_PAGE_SIZE))
+        goToPage(3)
+        setPageSize(DEFAULT_PAGE_SIZE)
+        expect(currentPage.value).toBe(1)
+    })
+
+    it('uses local size commands and tracks a readonly size source', () => {
+        const pageSize = ref(DEFAULT_PAGE_SIZE)
+        const { currentPage, currentPageSize, goToPage, setPageSize } = useDataTablePagination({
+            paginated: true,
+            pageSize: readonly(pageSize),
+            totalItems: data.length,
+        })
+        goToPage(3)
+        setPageSize(0)
         expect(currentPage.value).toBe(3)
+        setPageSize(data.length)
+        expect(pageSize.value).toBe(DEFAULT_PAGE_SIZE)
+        expect(currentPageSize.value).toBe(data.length)
+        expect(currentPage.value).toBe(1)
+
+        pageSize.value = NaN
+        expect(currentPageSize.value).toBe(DEFAULT_PAGE_SIZE)
     })
 
     it('defaults pageSize to 10 when undefined', () => {
@@ -121,6 +189,8 @@ describe('useDataTablePagination', () => {
         currentPage.value = 99
         // @ts-expect-error - testing runtime readonly guard
         currentPageSize.value = 50
+        expect(currentPage.value).toBe(1)
+        expect(currentPageSize.value).toBe(DEFAULT_PAGE_SIZE)
         expect(warnSpy).toHaveBeenCalled()
         warnSpy.mockRestore()
     })

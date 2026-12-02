@@ -78,6 +78,45 @@ describe('useDataTableFilter', () => {
         expect(filteredData(data).map((r) => r.id)).toEqual([2])
     })
 
+    const optionRows = [
+        { id: 'number', status: 0 },
+        { id: 'string', status: '0' },
+        { id: 'number-list', status: [0, 1] },
+        { id: 'string-list', status: ['0', '1'] },
+        { id: 'other', status: 2 },
+    ]
+
+    it.each(['select', 'multi-select'] as const)('matches typed values in scalar and array cells with %s', (filterType) => {
+        const { setColumnFilter, filteredData, clearFilters } = useDataTableFilter<(typeof optionRows)[number]>({
+            columns: [{ id: 'status', header: 'Status', accessorKey: 'status', filterType }],
+            filterable: true,
+        })
+
+        setColumnFilter('status', filterType === 'select' ? 0 : [0])
+        expect(filteredData(optionRows).map((row) => row.id)).toEqual(['number', 'number-list'])
+
+        setColumnFilter('status', filterType === 'select' ? '0' : ['0'])
+        expect(filteredData(optionRows).map((row) => row.id)).toEqual(['string', 'string-list'])
+
+        if (filterType === 'multi-select') {
+            setColumnFilter('status', [0, '0'])
+            expect(filteredData(optionRows).map((row) => row.id)).toEqual(['number', 'string', 'number-list', 'string-list'])
+        }
+
+        clearFilters()
+        expect(filteredData(optionRows)).toEqual(optionRows)
+    })
+
+    it('still searches option columns as text through the global filter', () => {
+        const { setGlobalFilter, filteredData } = useDataTableFilter<(typeof optionRows)[number]>({
+            columns: [{ id: 'status', header: 'Status', accessorKey: 'status', filterType: 'select' }],
+            filterable: true,
+        })
+
+        setGlobalFilter('0')
+        expect(filteredData(optionRows).map((row) => row.id)).toEqual(['number', 'string', 'number-list', 'string-list'])
+    })
+
     it('projects visible filters without modifying state during a read', async () => {
         const columnDefs = ref(columns.map((column) => ({ ...column })))
         const { setColumnFilter, filterState, filteredData } = useDataTableFilter({

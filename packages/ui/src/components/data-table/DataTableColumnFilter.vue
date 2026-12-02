@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, type DeepReadonly } from 'vue'
 import { useLocale } from '@/composables/useLocale'
+import { isSameDataTableFilterOption } from '@/lib/data-table-utils'
 import type { DataTableColumn, DataTableFilterState, DataTableFilterValue } from '@/types/data-table'
 import Input from '../input/Input.vue'
 import Button from '../button/Button.vue'
@@ -101,14 +102,14 @@ function handleSelectChange(key: string) {
 
 function isMultiSelectChecked(value: string | number): boolean {
     const values = filterValue.value
-    return Array.isArray(values) && values.includes(value)
+    return Array.isArray(values) && values.some((option) => isSameDataTableFilterOption(option, value))
 }
 
 function toggleMultiSelectOption(value: string | number) {
     updateFilterValue((current) => {
         const values: readonly (string | number)[] = Array.isArray(current) ? current : []
-        const next = values.includes(value)
-            ? values.filter((option) => !(option === value || Object.is(option, value)))
+        const next = values.some((option) => isSameDataTableFilterOption(option, value))
+            ? values.filter((option) => !isSameDataTableFilterOption(option, value))
             : [...values, value]
         return next.length ? next : null
     })
@@ -189,8 +190,8 @@ function resetColumnFilter() {
             <template v-else-if="column.filterType === 'multi-select'">
                 <div class="flex flex-col gap-1.5 max-h-40 overflow-y-auto border border-brutal p-1.5 bg-brutal-muted/20">
                     <label
-                        v-for="opt in column.filterOptions"
-                        :key="opt.value"
+                        v-for="opt in selectOptions"
+                        :key="opt.key"
                         class="flex items-center gap-2 cursor-pointer text-xs"
                     >
                         <Checkbox

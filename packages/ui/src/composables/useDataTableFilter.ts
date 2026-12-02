@@ -1,6 +1,6 @@
 import { ref, readonly, computed, toValue, watch, type DeepReadonly, type MaybeRefOrGetter, type Ref } from 'vue'
 import type { DataTableColumn, DataTableFilterState, DataTableFilterValue } from '@/types/data-table'
-import { getCellValue } from '@/lib/data-table-utils'
+import { getCellValue, isSameDataTableFilterOption } from '@/lib/data-table-utils'
 import { parseFormattedDate } from '@/lib/date'
 
 export interface UseDataTableFilterOptions<T extends object> {
@@ -125,22 +125,21 @@ export function useDataTableFilter<T extends object>(
             const col = visibleColumns.value.find((c) => c.id === columnId)
             if (!col) return
 
-            if (col.filterType === 'select') {
+            if (col.filterType === 'select' || col.filterType === 'multi-select') {
+                let options: (string | number)[]
+                if (col.filterType === 'select') {
+                    if (typeof filterValue !== 'string' && typeof filterValue !== 'number') return
+                    options = [filterValue]
+                } else {
+                    if (!Array.isArray(filterValue)) return
+                    options = filterValue
+                }
+
                 result = result.filter((row) => {
-                    const val = getCellValue(row, col)
-                    // 单元格值可能是数组（如标签列表），统一归一化为数组做交集判断
-                    const cellArr = Array.isArray(val) ? val : [val]
-                    return cellArr.some((cell) => String(cell) === String(filterValue))
-                })
-            } else if (col.filterType === 'multi-select') {
-                result = result.filter((row) => {
-                    const val = getCellValue(row, col)
-                    // filterValue 非数组（异常输入）时视为空过滤条件，直接放行，避免误滤整表
-                    const filterArr = Array.isArray(filterValue) ? filterValue : []
-                    if (filterArr.length === 0) return true
-                    const cellArr = Array.isArray(val) ? val : [val]
-                    return filterArr.some((item) =>
-                        cellArr.some((cell) => String(cell) === String(item)),
+                    const value = getCellValue(row, col)
+                    const cellValues = Array.isArray(value) ? value : [value]
+                    return cellValues.some((cell) =>
+                        options.some((option) => isSameDataTableFilterOption(cell, option)),
                     )
                 })
             } else if (col.filterType === 'date-range') {

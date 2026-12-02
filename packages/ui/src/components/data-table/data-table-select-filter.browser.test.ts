@@ -9,8 +9,9 @@ const numericZeroOption = { label: '数字零', value: 0 }
 const stringZeroOption = { label: '字符串零', value: '0' }
 const allStringOption = { label: '字符串 all', value: 'all' }
 const rows = [
-    { id: 1, label: '零结果', status: 0 },
-    { id: 2, label: '其他结果', status: 'all' },
+    { id: 1, label: '数字零记录', status: numericZeroOption.value },
+    { id: 2, label: '字符串零记录', status: stringZeroOption.value },
+    { id: 3, label: '其他记录', status: allStringOption.value },
 ]
 const columns: DataTableColumn<(typeof rows)[number]>[] = [
     { id: 'label', header: '记录', accessorKey: 'label' },
@@ -30,7 +31,7 @@ afterEach(() => {
     table = undefined
 })
 
-describe('DataTable 单选列筛选', () => {
+describe('DataTable 列选项筛选', () => {
     it('保留选项值类型并通过全部选项清除列筛选', async () => {
         const filters: DataTableFilterState[] = []
         table = mount(DataTable, {
@@ -39,8 +40,9 @@ describe('DataTable 单选列筛选', () => {
         const filter = table.vm?.filter as { setFilterState: (state: DataTableFilterState) => void }
         const trigger = page.getByRole('combobox')
         const listbox = page.getByRole('listbox')
-        const firstRow = page.getByText(rows[0].label, { exact: true })
-        const secondRow = page.getByText(rows[1].label, { exact: true })
+        const numberRow = page.getByText(rows[0].label, { exact: true })
+        const stringRow = page.getByText(rows[1].label, { exact: true })
+        const otherRow = page.getByText(rows[2].label, { exact: true })
         const option = (label: string) => listbox.getByRole('option', { name: label, exact: true })
 
         await page.getByRole('button', { name: 'Filter status' }).click()
@@ -49,13 +51,17 @@ describe('DataTable 单选列筛选', () => {
         await expect.element(option(allOption)).toHaveAttribute('aria-selected', 'true')
         await option(numericZeroOption.label).click()
         await expect.element(trigger).toHaveTextContent(numericZeroOption.label)
-        await expect.element(firstRow).toBeVisible()
-        await expect.element(secondRow).not.toBeInTheDocument()
+        await expect.element(numberRow).toBeVisible()
+        await expect.element(stringRow).not.toBeInTheDocument()
+        await expect.element(otherRow).not.toBeInTheDocument()
         expect(filters.at(-1)?.columns).toEqual({ status: 0 })
 
         await trigger.click()
         await option(stringZeroOption.label).click()
         await expect.element(trigger).toHaveTextContent(stringZeroOption.label)
+        await expect.element(stringRow).toBeVisible()
+        await expect.element(numberRow).not.toBeInTheDocument()
+        await expect.element(otherRow).not.toBeInTheDocument()
         expect(filters.at(-1)?.columns).toEqual({ status: '0' })
 
         filter.setFilterState({ columns: { status: numericZeroOption.value } })
@@ -64,17 +70,63 @@ describe('DataTable 单选列筛选', () => {
         await expect.element(option(numericZeroOption.label)).toHaveAttribute('aria-selected', 'true')
         await option(allStringOption.label).click()
         await expect.element(trigger).toHaveTextContent(allStringOption.label)
-        await expect.element(firstRow).not.toBeInTheDocument()
-        await expect.element(secondRow).toBeVisible()
+        await expect.element(numberRow).not.toBeInTheDocument()
+        await expect.element(stringRow).not.toBeInTheDocument()
+        await expect.element(otherRow).toBeVisible()
         expect(filters.at(-1)?.columns).toEqual({ status: 'all' })
 
         await trigger.click()
         await option(allOption).click()
         await expect.element(trigger).toHaveTextContent(allOption)
-        await expect.element(firstRow).toBeVisible()
-        await expect.element(secondRow).toBeVisible()
+        await expect.element(numberRow).toBeVisible()
+        await expect.element(stringRow).toBeVisible()
+        await expect.element(otherRow).toBeVisible()
         expect(filters.at(-1)?.columns).toEqual({})
         await trigger.click()
         await expect.element(option(allOption)).toHaveAttribute('aria-selected', 'true')
+    })
+
+    it('多选分别勾选两种零并清除表头筛选', async () => {
+        const multiColumns = columns.map((column): DataTableColumn<(typeof rows)[number]> =>
+            column.id === 'status' ? { ...column, filterType: 'multi-select' } : column,
+        )
+        table = mount(DataTable, {
+            props: { data: rows, columns: multiColumns, rowKey: 'id', filterable: true },
+        })
+        const numberRow = page.getByText(rows[0].label, { exact: true })
+        const stringRow = page.getByText(rows[1].label, { exact: true })
+        const otherRow = page.getByText(rows[2].label, { exact: true })
+
+        await page.getByRole('button', { name: 'Filter status' }).click()
+        const dialog = page.getByRole('dialog')
+        const numericZero = dialog.getByRole('checkbox', { name: numericZeroOption.label, exact: true })
+        const stringZero = dialog.getByRole('checkbox', { name: stringZeroOption.label, exact: true })
+
+        await numericZero.click()
+        await expect.element(numericZero).toBeChecked()
+        await expect.element(stringZero).not.toBeChecked()
+        await expect.element(numberRow).toBeVisible()
+        await expect.element(stringRow).not.toBeInTheDocument()
+        await expect.element(otherRow).not.toBeInTheDocument()
+
+        await stringZero.click()
+        await expect.element(numericZero).toBeChecked()
+        await expect.element(stringZero).toBeChecked()
+        await expect.element(numberRow).toBeVisible()
+        await expect.element(stringRow).toBeVisible()
+        await expect.element(otherRow).not.toBeInTheDocument()
+
+        await numericZero.click()
+        await expect.element(numericZero).not.toBeChecked()
+        await expect.element(stringZero).toBeChecked()
+        await expect.element(numberRow).not.toBeInTheDocument()
+        await expect.element(stringRow).toBeVisible()
+
+        await dialog.getByRole('button', { name: '重置' }).click()
+        await expect.element(numericZero).not.toBeChecked()
+        await expect.element(stringZero).not.toBeChecked()
+        await expect.element(numberRow).toBeVisible()
+        await expect.element(stringRow).toBeVisible()
+        await expect.element(otherRow).toBeVisible()
     })
 })

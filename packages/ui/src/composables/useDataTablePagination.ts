@@ -24,7 +24,8 @@ function isValidPageSize(size: number | undefined): size is number {
 }
 
 export function useDataTablePagination(options: UseDataTablePaginationOptions): UseDataTablePaginationReturn {
-    const currentPage = ref(1)
+    const firstPage = 1
+    const storedPage = ref(firstPage)
     const initialPageSize = toValue(options.pageSize)
     const currentPageSize = ref(
         isValidPageSize(initialPageSize)
@@ -36,35 +37,33 @@ export function useDataTablePagination(options: UseDataTablePaginationOptions): 
         const total = toValue(options.totalItems)
         // NaN/Infinity 会使 totalPages 为 NaN，进而无法钳制当前页，统一拦截为非有限值
         const safeTotal = Number.isFinite(total) && total > 0 ? total : 0
-        return Math.max(1, Math.ceil(safeTotal / Math.max(1, currentPageSize.value)))
+        return Math.max(firstPage, Math.ceil(safeTotal / currentPageSize.value))
     })
+    const currentPage = computed(() => Math.min(storedPage.value, totalPages.value))
 
     watch(() => toValue(options.pageSize), (newSize) => {
         currentPageSize.value = isValidPageSize(newSize)
             ? newSize
             : DEFAULT_PAGE_SIZE
-    })
+    }, { flush: 'sync' })
 
-    watch(totalPages, (newTotal) => {
-        if (currentPage.value > newTotal) {
-            currentPage.value = Math.max(1, newTotal)
-        }
-    })
+    // 保存夹取后的页码，避免筛选范围恢复时跳回已离开的页。
+    watch(totalPages, () => {
+        storedPage.value = currentPage.value
+    }, { flush: 'sync' })
 
     function paginatedData<T>(data: T[]): T[] {
         if (toValue(options.paginated) !== true) return data
-        const start = (currentPage.value - 1) * currentPageSize.value
+        const start = (currentPage.value - firstPage) * currentPageSize.value
         return data.slice(start, start + currentPageSize.value)
     }
 
-    function goToPage(page: number): boolean {
-        if (!Number.isInteger(page) || page < 1) return false
-        const newPage = Math.max(1, Math.min(page, totalPages.value))
-        if (newPage !== currentPage.value) {
-            currentPage.value = newPage
-            return true
-        }
-        return false
+    function goToPage(requestedPage: number): boolean {
+        if (!Number.isInteger(requestedPage) || requestedPage < firstPage) return false
+        const newPage = Math.min(requestedPage, totalPages.value)
+        if (newPage === currentPage.value) return false
+        storedPage.value = newPage
+        return true
     }
 
     function setPageSize(size: number) {
@@ -85,7 +84,7 @@ export function useDataTablePagination(options: UseDataTablePaginationOptions): 
             }
         }
         currentPageSize.value = size
-        currentPage.value = 1
+        storedPage.value = firstPage
     }
 
     return {
