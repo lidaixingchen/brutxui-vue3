@@ -61,7 +61,11 @@ it('publishes nested locale modules with resolved imports and path-sensitive cac
             'export const label = prefix + phrase;',
         ].join('\r\n'));
         await fs.writeFile(path.join(paths.localesDir, 'deep', 'prefix.ts'), 'export const prefix = "你好";');
-        await fs.writeFile(path.join(paths.localesDir, 'deep', 'label.test.ts'), 'export {};');
+        await fs.writeFile(path.join(paths.localesDir, 'deep', 'index.ts'), 'export { label } from "./label";');
+        const testFiles = ['deep/label.spec.ts', 'deep/label.test.ts', 'deep/__tests__/fixture.ts', 'deep/__snapshots__/fixture.ts'];
+        for (const filename of testFiles) {
+            await fs.writeFile(path.join(paths.localesDir, filename), 'import { it } from "vitest"; it("locale", () => {});');
+        }
         await fs.writeFile(path.join(paths.localesDir, 'deep', 'label.json'), '{}');
         await fs.writeFile(path.join(paths.localesDir, 'shared', 'phrase.ts'), 'export const phrase = "世界";');
         await fs.writeFile(path.join(paths.localesDir, 'shared', 'suffix.ts'), 'export const suffix = "!";');
@@ -71,16 +75,18 @@ it('publishes nested locale modules with resolved imports and path-sensitive cac
         expect(reads.mock.calls.filter(([filename]) => filename === nestedLabel)).toEqual([[nestedLabel, 'utf-8']]);
         expect(inputs).toContain(nestedLabel);
         expect(inputs).toContain(path.join(paths.localesDir, 'label.ts'));
+        for (const filename of testFiles) expect(inputs).not.toContain(path.join(paths.localesDir, filename));
         expect((await readItem('button')).registryDependencies).toContain(localeName);
         const locale = await readItem(localeName);
         expect(locale.files.map(file => file.path)).toEqual([
+            'locales/deep/index.ts',
             'locales/deep/label.ts',
             'locales/deep/prefix.ts',
             'locales/label.ts',
             'locales/shared/phrase.ts',
             'locales/shared/suffix.ts',
         ]);
-        expect(locale.files[0]?.content).toBe([
+        expect(locale.files.find(file => file.path === 'locales/deep/label.ts')?.content).toBe([
             'import { prefix } from "@/locales/deep/prefix";',
             'export { suffix } from "@/locales/shared/suffix";',
             'import { phrase } from "@/locales/shared/phrase";',
@@ -126,10 +132,13 @@ it('watches new nested locale inputs and directory renames', async () => {
         const emit = emitters.get(watchedRoot)!;
 
         emit('change', 'locales/group/untracked.test.ts');
+        emit('change', 'locales/group/untracked.spec.ts');
+        emit('rename', 'locales/group/__tests__/fixture.ts');
+        emit('rename', 'locales/group/__snapshots__/fixture.ts');
         await vi.advanceTimersByTimeAsync(WATCH_DEBOUNCE_MS);
         expect(onRebuild).not.toHaveBeenCalled();
 
-        emit('rename', 'locales/group/new.ts');
+        emit('rename', 'locales/group/index.ts');
         await vi.advanceTimersByTimeAsync(WATCH_DEBOUNCE_MS);
         expect(onRebuild).toHaveBeenCalledTimes(1);
 

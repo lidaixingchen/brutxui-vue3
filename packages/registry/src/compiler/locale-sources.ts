@@ -1,9 +1,10 @@
 import path from 'node:path';
-import { isComponentSourceDirectory } from 'brutx-shared-vue/scan';
+import { isComponentSourceDirectory, isComponentSourceFile } from 'brutx-shared-vue/scan';
 import type { FileSystemAdapter } from '../fs/file-system-adapter.js';
 
 export function isLocaleSourceFile(name: string): boolean {
-    return name.endsWith('.ts') && !name.endsWith('.test.ts');
+    // Locale 的 index.ts 是手写入口，随其他 TypeScript 文件一起发布。
+    return name.endsWith('.ts') && (name === 'index.ts' || isComponentSourceFile(name));
 }
 
 export async function listLocaleSourceFiles(fs: FileSystemAdapter, directory: string): Promise<string[]> {
