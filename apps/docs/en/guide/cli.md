@@ -168,6 +168,8 @@ Component files always go into the target package. npm dependencies default to t
 
 The manifest records the dependency destinations selected by explicit `add` commands for each component. When another calling package adds the same shared component with the `caller` policy, the CLI installs its dependencies for that caller and adds it to the existing destinations. Later, `update` from the target package installs new dependencies in all recorded destinations. Use `update --dry-run` to preview the installation commands. Older manifest entries without a recorded destination continue to use the target package for new dependencies.
 
+For pnpm projects, each preview or retry command identifies the workspace root and member directory and can be run on its own. If the member is also a workspace root, running `update` there reuses the outer workspace recorded at installation. Relative locations remain valid when the whole workspace moves. For older records containing only a member path and package name, the CLI records the root once it can identify a single matching workspace.
+
 If a dependency installation fails, rerun the original `add` or run `update` from the target package to install the remaining dependencies. If a recorded workspace member is removed, moved, or renamed, the CLI reports the original location and keeps that installation pending. Restore the member at the recorded location, then rerun `update`.
 
 #### Version Pinning with `@version` Syntax
@@ -388,6 +390,8 @@ npx brutx-vue@latest doctor [options]
 | `-y, --yes` | Skip confirmation prompts for fixes | `false` |
 | `-s, --silent` | Silent output | `false` |
 
+With the JSON, SARIF, or JUnit reporter, stdout contains one complete report. Repair plans, file diffs, and execution summaries from `--fix` go to stderr. `--silent` suppresses those messages. A dry run displays the report. An actual run also writes the requested `--output-file`.
+
 #### Fix ID Reference Table
 
 Pass these IDs to `--fix-only <fixId>`:
@@ -541,13 +545,13 @@ The CLI resolves aliases using explicit mappings in TypeScript's `compilerOption
 ## Global Options & Environment Variables
 
 ### Global Flags
-Global options must be placed before subcommands:
+Place global options before the subcommand as shown below. You can also pass `--dry-run` after the subcommand.
 
 ```bash
 npx brutx-vue@latest [global-options] <command> [command-options]
 ```
 
-- `--dry-run`: Global dry-run mode simulating write operations without disk mutation
+- `--dry-run`: Preview planned writes. `create` shows the template, directory, and initialization steps. `registry add`, `registry remove`, and `cache clear` show the sources or cache entries they would change.
 - `--require-signature`: Strict signature verification mode, failing immediately on invalid signatures
 - `--verbose-level <1|2|3>`: Verbose level (`1`=steps, `2`=details/network, `3`=trace/stacks)
 - `-v` / `-vv` / `-vvv`: Equivalent to `--verbose-level 1 / 2 / 3`

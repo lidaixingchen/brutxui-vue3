@@ -167,6 +167,8 @@ npx brutx-vue@latest add --all
 
 每个组件的安装清单记录各次显式 `add` 选中的依赖目标。不同调用包通过 `caller` 添加同一个共享组件时，本次安装按当前调用包执行，并把它加入该组件的已有目标。以后在目标包执行 `update` 时，新增依赖写入所有已登记的位置。`update --dry-run` 可预览安装命令。旧清单若没有目标记录，新增依赖沿用默认目标包。
 
+对 pnpm 项目，预览和失败后的补装命令会指明工作区根和成员目录，每条命令均可单独执行。成员本身也是工作区根时，从该成员运行 `update` 会复用安装时登记的外层工作区。整体移动工作区后，相对位置仍然有效。旧记录只含成员路径和包名时，CLI 在能唯一确定工作区后补录根位置。
+
 依赖安装失败后，重跑原来的 `add` 或在目标包中执行 `update` 可继续安装待完成的依赖。记录的成员移除、迁移或更名时，CLI 会指出原位置并保留待办。恢复对应成员后可重新执行 `update`。
 
 #### 版本锁定与 `@version` 语法
@@ -387,6 +389,8 @@ npx brutx-vue@latest doctor [options]
 | `-y, --yes` | 自动确认修复操作 | `false` |
 | `-s, --silent` | 静默输出 | `false` |
 
+使用 JSON、SARIF 或 JUnit 报告器时，标准输出是一份完整的报告。`--fix` 的修复计划、文件差异和执行摘要写入标准错误，`--silent` 可隐藏这些过程信息。演练模式会显示报告，正式执行时才写入 `--output-file`。
+
 #### 可自动修复项（Fix ID 对照表）
 
 使用 `--fix-only <fixId>` 时可传入以下标准 Fix ID：
@@ -540,13 +544,13 @@ CLI 优先使用 TypeScript 配置中 `compilerOptions.paths` 的显式映射解
 ## 全局选项与环境变量
 
 ### 全局命令行参数
-以下全局选项必须置于子命令之前：
+全局选项可按以下格式置于子命令之前。`--dry-run` 也支持放在子命令之后。
 
 ```bash
 npx brutx-vue@latest [global-options] <command> [command-options]
 ```
 
-- `--dry-run`：全局演练模式，模拟执行所有写操作而不修改磁盘
+- `--dry-run`：预览写入计划。`create` 显示模板、目录和初始化步骤。`registry add`、`registry remove` 和 `cache clear` 显示拟变更的来源或缓存范围。
 - `--require-signature`：严格签名模式，Manifest 签名验证不通过直接抛错退出
 - `--verbose-level <1|2|3>`：详细日志等级（`1`=步骤，`2`=网络/缓存细节，`3`=堆栈追踪）
 - `-v` / `-vv` / `-vvv`：等价于 `--verbose-level 1 / 2 / 3`
