@@ -47,7 +47,12 @@ export function useAfterNativeFormReset(onReset: () => void) {
     return { schedule, flush }
 }
 
-export function useNativeFormReset<T>(controlledValue: () => T | undefined, initialValue: T, afterReset?: () => void) {
+export function useNativeFormReset<T>(
+    controlledValue: () => T | undefined,
+    initialValue: T,
+    afterReset?: () => void,
+    findNativeSelect?: () => HTMLSelectElement | undefined,
+) {
     const localValue = shallowRef(initialValue)
     const resetValue = computed(() => {
         const controlled = controlledValue()
@@ -62,38 +67,61 @@ export function useNativeFormReset<T>(controlledValue: () => T | undefined, init
     let anchor: HTMLElement | undefined
     let listenerRoot: Node | undefined
 
-    function getOwner() {
-        if (!anchor) return null
-        if (anchor instanceof HTMLButtonElement || anchor instanceof HTMLInputElement) return anchor.form
-        const formId = anchor.getAttribute('form')
-        if (formId === null) return anchor.closest('form')
+    function getOwner(control: HTMLElement | undefined) {
+        if (!control) return null
+        if (control instanceof HTMLButtonElement || control instanceof HTMLInputElement || control instanceof HTMLSelectElement) {
+            return control.form
+        }
+        const formId = control.getAttribute('form')
+        if (formId === null) return control.closest('form')
         const owner = (listenerRoot as Document | ShadowRoot | undefined)?.getElementById?.(formId)
         return owner instanceof HTMLFormElement ? owner : null
     }
 
     function onReset(event: Event) {
-        if (event.target === getOwner()) schedule(event)
+        const control = findNativeSelect?.() ?? anchor
+        if (event.target !== getOwner(control)) return
+        if (!event.defaultPrevented && control instanceof HTMLSelectElement) {
+            rekaSelects.add(control)
+            prepareSelectReset(control, resetValue.value, event)
+        }
+        schedule(event)
     }
 
     function finishReset() {
-        if (!anchor) return
+        if (!listenerRoot) return
         resetting.value = true
         if (controlledValue() === undefined) localValue.value = initialValue
         afterReset?.()
         void nextTick(() => { resetting.value = false })
     }
 
+    function onSelectChange(event: Event) {
+        // 重置期间，Reka 同步代理值时会派发合成 change。
+        if (resetting.value && !event.isTrusted && event.target === findNativeSelect?.()) {
+            event.stopImmediatePropagation()
+        }
+    }
+
     function bindFormReset(vnode: VNode) {
         anchor = vnode.el instanceof HTMLElement ? vnode.el : undefined
-        const root = anchor?.getRootNode()
+        bindResetRoot(anchor)
+    }
+
+    function bindResetRoot(node: Node | null | undefined) {
+        const root = node?.getRootNode()
         if (root === listenerRoot) return
         listenerRoot?.removeEventListener('reset', onReset, true)
         root?.addEventListener('reset', onReset, true)
+        if (findNativeSelect) {
+            listenerRoot?.removeEventListener('change', onSelectChange, true)
+            root?.addEventListener('change', onSelectChange, true)
+        }
         listenerRoot = root
     }
 
     onBeforeUnmount(() => {
-        listenerRoot?.removeEventListener('reset', onReset, true)
+        bindResetRoot(undefined)
         anchor = undefined
     })
 
@@ -101,7 +129,7 @@ export function useNativeFormReset<T>(controlledValue: () => T | undefined, init
         if (controlledValue() === undefined) localValue.value = next
     }
 
-    return { value, resetValue, updateValue, bindFormReset, flushFormReset, resetting: computed(() => resetting.value) }
+    return { value, resetValue, updateValue, bindFormReset, bindResetRoot, flushFormReset, resetting: computed(() => resetting.value) }
 }
 
 type FieldValue = {
@@ -114,20 +142,41 @@ type FieldValue = {
 }
 
 const resetBindings = new WeakMap<HTMLInputElement, NonNullable<FieldValue['resetField']>>()
+const rekaSelects = new WeakSet<HTMLSelectElement>()
+const temporaryOptions = new WeakSet<HTMLOptionElement>()
 
 function prepareSelectReset(select: HTMLSelectElement, value: unknown, event: Event) {
     if (select.multiple) return
     const initial = String(value ?? '')
+    const rekaSelect = rekaSelects.has(select)
     const selected = select.selectedOptions[0]
-    let option = Array.from(select.options).find(candidate => candidate.value === initial)
+    let option = Array.from(select.options).find(candidate => candidate.value === initial
+        && !temporaryOptions.has(candidate)
+        && (!rekaSelect || initial !== '' || value == null))
     if (!option) {
-        if (initial !== '') return
+        if (!rekaSelect && initial !== '') return
         // 单选框没有默认选项时，浏览器会选择首项。空选项表达未选择状态。
         const placeholder = select.ownerDocument.createElement('option')
         placeholder.value = ''
+        // 未定义值可提交空字符串，显式空串和已移除的选项均不进入 FormData。
+        placeholder.disabled = rekaSelect && value != null
+        if (rekaSelect) temporaryOptions.add(placeholder)
+        // 插入新占位项会移动当前占位项，重置监听器仍应读到原有的无效状态。
+        const validationMessage = placeholder.disabled && selected?.value === ''
+            && select.validity.valueMissing && !select.validity.customError ? select.validationMessage : ''
+        if (validationMessage) select.setCustomValidity(validationMessage)
         select.add(placeholder, 0)
         option = placeholder
-        afterResetDispatch(event, () => { void nextTick(() => placeholder.remove()) })
+        afterResetDispatch(event, () => {
+            void nextTick(() => {
+                const selected = select.selectedOptions[0]
+                placeholder.remove()
+                if (!rekaSelect) return
+                if (validationMessage && select.validationMessage === validationMessage) select.setCustomValidity('')
+                if (selected === placeholder && !placeholder.disabled) select.value = ''
+                else if (!selected || selected === placeholder) select.selectedIndex = -1
+            })
+        })
     }
     for (const candidate of select.options) candidate.defaultSelected = candidate === option
     const selectedIndex = selected?.index ?? -1

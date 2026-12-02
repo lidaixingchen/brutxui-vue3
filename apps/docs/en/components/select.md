@@ -75,6 +75,14 @@ const isDisabled = ref(false)
 </template>
 ```
 
+### Native Form Submission and Reset
+
+Set `name` on Select inside a native `<form>` to include the selected value in `FormData`. Use `required` to validate the selection. Disabled selects are skipped during submission and validation. These behaviors apply to both `options` and custom slots.
+
+Calling `form.reset()` or clicking a reset button preserves the parent's current `v-model` for controlled selects and restores the value at mount for uncontrolled selects. When its `name` matches a field path registered with the BrutxUI `Form`, native reset uses the form's recorded initial value. If the initial option has been removed, required validation fails and `FormData` omits the field.
+
+An `undefined` selection produces an empty string in `FormData`. An explicitly bound `''` omits the field. Both fail required validation. Submission data and validity are available as soon as `form.reset()` returns, and the display updates with Vue. Canceling the reset preserves the current selection.
+
 ### Unified Usage
 
 In addition to using individual atomic components, you can use the pre-packaged unified `Select` component, which supports passing an `options` array and automatically grouping items.

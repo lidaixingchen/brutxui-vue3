@@ -74,6 +74,14 @@ const isDisabled = ref(false)
 </template>
 ```
 
+### 原生表单提交与重置
+
+在原生 `<form>` 中，为 Select 设置 `name` 后，`FormData` 会读取选中值，`required` 会校验是否已选择，禁用的 Select 会跳过提交与校验。这些行为同时适用于 `options` 和自定义插槽。
+
+执行 `form.reset()` 或点击表单重置按钮时，受控 Select 保留父组件 `v-model` 的当前值，非受控 Select 恢复挂载时的值。Select 的 `name` 与 BrutxUI `Form` 已登记的字段路径匹配时，原生重置使用表单记录的初始值。初始选项已经移除时，必填校验失败，且 `FormData` 省略该字段。
+
+空值 `undefined` 在 `FormData` 中表示为空字符串，显式绑定的 `''` 则省略该字段，两者均无法通过必填校验。调用 `form.reset()` 返回时即可读取重置后的提交值和校验结果，界面随 Vue 更新同步。取消重置会保留当前选择。
+
 ### 自定义触发器（trigger 插槽）
 
 如果你只想替换触发器的样式，同时保留一体化的 `options` 数据驱动渲染，可以使用具名插槽 `trigger`。内容下拉区域（`<SelectContent>`）仍由 `options` prop 驱动，无需重新实现：

@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, useSlots } from 'vue'
+import { computed, createCommentVNode, getCurrentInstance, nextTick, useSlots, useTemplateRef, watch } from 'vue'
 import { SelectRoot, SelectGroup, SelectValue } from 'reka-ui'
 import SelectTrigger from './SelectTrigger.vue'
 import SelectContent from './SelectContent.vue'
 import SelectItem from './SelectItem.vue'
 import SelectLabel from './SelectLabel.vue'
 import { cn } from '@/lib/utils'
+import { useNativeFormReset } from '@/lib/native-form-reset'
 import { useLocale } from '@/composables/useLocale'
 import type { SelectProps, SelectOption } from './types'
 
@@ -29,12 +30,67 @@ const {
     triggerClass = undefined,
     contentClass = undefined,
     itemVariant = 'default',
-} = defineProps<SelectProps>()
+    modelValue: parentValue = undefined,
+} = defineProps<SelectProps & { modelValue?: string }>()
 
 const { t } = useLocale()
 const computedPlaceholder = computed(() => placeholder ?? t('select.placeholder'))
 
-const modelValue = defineModel<string>()
+defineOptions({ inheritAttrs: false })
+
+const emit = defineEmits<{
+    'update:modelValue': [value: string | undefined]
+}>()
+
+const instance = getCurrentInstance()
+function readControlledValue() {
+    const value = parentValue
+    const bindings = instance?.vnode.props
+    // 显式空值的 v-model 仍由父组件控制，只有监听器的用法仍使用本地状态。
+    const bound = bindings && ('modelValue' in bindings || 'model-value' in bindings)
+        && ('onUpdate:modelValue' in bindings || 'onUpdate:model-value' in bindings)
+    return bound ? value ?? null : undefined
+}
+
+const NativeFieldBoundary = () => createCommentVNode()
+const nativeFieldStart = useTemplateRef<Comment>('nativeFieldStart')
+const nativeFieldEnd = useTemplateRef<Comment>('nativeFieldEnd')
+
+function findNativeSelect(): HTMLSelectElement | undefined {
+    const start = nativeFieldStart.value
+    const end = nativeFieldEnd.value
+    if (!start || !end || start.parentNode !== end.parentNode) return undefined
+    // Reka 在默认插槽后渲染原生代理。插槽末尾与实例末尾限定了代理的查找范围。
+    for (let node = start.nextSibling; node && node !== end; node = node.nextSibling) {
+        if (node instanceof HTMLSelectElement) return node
+    }
+    return undefined
+}
+
+const { value: currentValue, updateValue, bindResetRoot, flushFormReset } = useNativeFormReset(
+    readControlledValue,
+    parentValue ?? null,
+    () => {
+        void nextTick(() => {
+            const select = findNativeSelect()
+            if (!select) return
+            if (currentValue.value === '') select.selectedIndex = -1
+            else select.value = currentValue.value ?? ''
+        })
+    },
+    findNativeSelect,
+)
+const selectedValue = computed(() => currentValue.value ?? undefined)
+
+watch(() => parentValue, value => updateValue(value ?? null), { flush: 'sync' })
+watch(nativeFieldStart, start => bindResetRoot(start), { flush: 'post' })
+
+function setModelValue(value: string | null) {
+    flushFormReset()
+    if (value === currentValue.value) return
+    updateValue(value)
+    emit('update:modelValue', value ?? undefined)
+}
 
 const slots = useSlots()
 const hasDefaultSlot = computed(() => !!slots.default)
@@ -103,10 +159,12 @@ const triggerClasses = computed(() => cn(className, triggerClass))
 
 <template>
     <SelectRoot
-        v-model="modelValue"
+        v-bind="$attrs"
+        :model-value="currentValue"
         :name="name"
         :disabled="disabled"
         :required="required"
+        @update:model-value="setModelValue"
     >
         <!-- 完全自定义模式：使用默认插槽接管全部内容 -->
         <slot v-if="hasDefaultSlot" />
@@ -124,9 +182,9 @@ const triggerClasses = computed(() => cn(className, triggerClass))
                 :error-message="errorMessage"
                 :disabled="disabled"
                 :clearable="required ? false : clearable"
-                :model-value="modelValue"
+                :model-value="selectedValue"
                 :class="triggerClasses"
-                @clear="modelValue = undefined"
+                @clear="setModelValue(null)"
             >
                 <SelectValue :placeholder="computedPlaceholder" />
             </SelectTrigger>
@@ -163,5 +221,7 @@ const triggerClasses = computed(() => cn(className, triggerClass))
                 </template>
             </SelectContent>
         </template>
+        <NativeFieldBoundary ref="nativeFieldStart" />
     </SelectRoot>
+    <NativeFieldBoundary ref="nativeFieldEnd" />
 </template>

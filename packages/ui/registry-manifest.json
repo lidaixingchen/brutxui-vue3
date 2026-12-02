@@ -1015,6 +1015,7 @@
       "floating-animation-classes.ts",
       "floating-content-variants.ts",
       "icon-size-variants.ts",
+      "native-form-reset.ts",
       "overlay-layer.ts",
       "semantic-text-variants.ts"
     ]

@@ -652,7 +652,8 @@
           "description": "当前选中的字符串值，通过 v-model 受控绑定；未选择时可为 undefined。",
           "notes": [],
           "source": {
-            "file": "packages/ui/src/components/select/Select.vue"
+            "file": "packages/ui/src/components/select/Select.vue",
+            "line": 34
           },
           "origin": "declared",
           "required": false,
