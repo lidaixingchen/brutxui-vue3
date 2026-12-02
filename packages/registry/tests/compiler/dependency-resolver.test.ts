@@ -179,6 +179,69 @@ describe('DependencyResolver', () => {
         expect(files.has('lib/utils.js.ts')).toBe(false);
     });
 
+    it.each([
+        { templateFirst: false, sharedAsset: false },
+        { templateFirst: true, sharedAsset: false },
+        { templateFirst: true, sharedAsset: true },
+    ])('resolves a shared alias with template first: $templateFirst and shared asset: $sharedAsset', async ({ templateFirst, sharedAsset }) => {
+        const specifier = '@visual/badge';
+        const script = [
+            '<script setup lang="ts">',
+            ...(sharedAsset
+                ? [`import text from '${specifier}';`]
+                : [`import type { Label } from '${specifier}';`, `import { label } from '${specifier}';`, 'const text: Label = label;']),
+            '</script>',
+        ].join('\n');
+        const template = `<template><img src="${specifier}" :alt="text" /></template>`;
+        const style = `<style>img { background-image: url('${specifier}'); }</style>`;
+        const source = (templateFirst ? [template, style, script] : [script, style, template]).join('\n');
+        const fs = new MemoryFileSystemAdapter({
+            '/tsconfig.json': JSON.stringify({
+                compilerOptions: {
+                    paths: { [specifier]: sharedAsset ? ['./src/assets/badge.svg'] : ['./src/lib/label', './src/assets/badge.svg'] },
+                },
+            }),
+            '/src/components/button/Button.vue': source,
+            '/src/lib/label.ts': 'export type Label = string; export const label = "badge";',
+            '/src/assets/badge.svg': '<svg xmlns="http://www.w3.org/2000/svg" />',
+        });
+        const resolver = new DependencyResolver(fs, paths);
+        const meta: MergedRegistryEntry = {
+            name: 'button',
+            title: 'Button',
+            titleZh: '按钮',
+            description: 'Button component',
+            category: 'action',
+            kind: 'component',
+            files: ['Button.vue'],
+            composables: [],
+            directives: [],
+            lib: [],
+            dependencies: [],
+            examples: [],
+        };
+        const projection: ComponentExportProjection = {
+            componentId: 'button',
+            exports: [{ source: './Button.vue', sourceName: 'default', publicName: 'Button', kind: 'value' }],
+        };
+
+        const result = await resolver.resolveComponentClosure('button', meta, undefined, projection);
+        const files = new Map(result.files.map(file => [file.path, file.content]));
+        const expectedScript = script.replaceAll(specifier, sharedAsset ? '@/assets/badge.svg' : '@/lib/label');
+        const expectedTemplate = template.replace(specifier, '@/assets/badge.svg');
+        const expectedStyle = style.replace(specifier, '@/assets/badge.svg');
+        expect(files.get('components/ui/button/Button.vue')).toBe(
+            (templateFirst ? [expectedTemplate, expectedStyle, expectedScript] : [expectedScript, expectedStyle, expectedTemplate]).join('\n'),
+        );
+        if (sharedAsset) {
+            expect(files.has('lib/label.ts')).toBe(false);
+        } else {
+            expect(files.get('lib/label.ts')).toContain('export const label');
+        }
+        expect(files.get('assets/badge.svg')).toContain('<svg');
+        expect(result.files.filter(file => file.path === 'assets/badge.svg')).toHaveLength(1);
+    });
+
     it('throws descriptive error if source file is missing', async () => {
         const fs = new MemoryFileSystemAdapter({
             '/src/components/missing/Existing.vue': '<template><span /></template>',

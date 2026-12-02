@@ -1,9 +1,11 @@
+import { getModuleDependencyKey } from 'brutx-shared-vue/ast';
 import { describe, expect, it } from 'vitest';
 import {
     analyzeModuleSource,
     assertKnownRegistryDeps,
     extractComponentFileDeps,
     extractDeps,
+    extractModuleSpecifiers,
     extractRegistryDeps,
     extractUnknownRegistryDeps,
     getFileType,
@@ -98,6 +100,38 @@ describe('AstRewriter', () => {
         expect(extractRegistryDeps(rewritten, 'dialog', knownComponents)).toEqual(['popover']);
         expect(extractDeps(rewritten, 'composables')).toEqual(['useLocale.ts']);
         expect(() => assertKnownRegistryDeps(rewritten, 'dialog', 'Content.ts')).not.toThrow();
+    });
+
+    it('keeps dependency kinds when several references rewrite to the same specifier', () => {
+        const source = [
+            '<template><img src="@visual/badge" srcset="@visual/badge 1x, @visual/badge 2x" /></template>',
+            '<script setup lang="ts">',
+            'import type { Badge } from "@visual/badge";',
+            'import { badge } from "./badge";',
+            '</script>',
+            '<style>img { background: url(@visual/badge); }</style>',
+        ].join('\n');
+        const target = '@/lib/badge.svg';
+        const rewritten = rewriteAnalyzedImports(
+            analyzeModuleSource(source),
+            'button',
+            'component',
+            undefined,
+            new Map([
+                [getModuleDependencyKey('script', '@visual/badge'), target],
+                [getModuleDependencyKey('script', './badge'), target],
+                [getModuleDependencyKey('template-asset', '@visual/badge'), target],
+                [getModuleDependencyKey('style-asset', '@visual/badge'), target],
+            ]),
+        );
+
+        expect(rewritten.code).toBe(source.replaceAll('@visual/badge', target).replace('./badge', target));
+        expect(rewritten.dependencies).toMatchObject([
+            { kind: 'script', specifier: target, isTypeOnly: false },
+            { kind: 'template-asset', specifier: target, isTypeOnly: false },
+            { kind: 'style-asset', specifier: target, isTypeOnly: false },
+        ]);
+        expect(extractModuleSpecifiers(rewritten)).toEqual([target]);
     });
 
     it('normalizes known direct component aliases and extracts their dependencies', () => {

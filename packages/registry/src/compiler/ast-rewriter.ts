@@ -7,18 +7,25 @@ import {
     SfcAstEngine,
     type ClassifiedModuleSpecifier,
     type ImportRewriterFn,
-    type ImportRewriteContext,
     type ModuleAnalysisResult,
+    type ModuleDependency,
+    type ModuleDependencyKind,
     type SourceInput,
     type TransformResult,
+    getModuleDependencyKey,
+    getModuleDependencyKind,
     isCssStylesheet,
     isStyleReference,
+    mergeModuleDependencies,
+    projectModuleSpecifiers,
+    requiresRuntimeModule,
     transformImportsInternal,
 } from 'brutx-shared-vue/ast';
 import type { RewriteContext } from './types.js';
 
 export {
     type ClassifiedModuleSpecifier,
+    requiresRuntimeModule,
 };
 
 export interface AnalyzedModuleSource {
@@ -30,8 +37,9 @@ export interface AnalyzedModuleSource {
 export interface RewrittenModuleSource {
     readonly code: string;
     readonly filename: string;
-    readonly dependencies: readonly ClassifiedModuleSpecifier[];
+    readonly dependencies: readonly ModuleDependency[];
     readonly resolvedReferences?: readonly {
+        readonly kind: ModuleDependencyKind;
         readonly specifier: string;
         readonly resolvedPath: string;
         readonly assetDeliveryPath?: string;
@@ -39,14 +47,6 @@ export interface RewrittenModuleSource {
 }
 
 type ModuleSpecifierSource = string | AnalyzedModuleSource | RewrittenModuleSource;
-
-interface MutableModuleSpecifier {
-    specifier: string;
-    isTypeOnly: boolean;
-    isDynamic: boolean;
-    hasVerbatimSideEffect: boolean;
-    isTemplateAsset?: true;
-}
 
 export function analyzeModuleSource(source: string, filename: string = 'component.vue'): AnalyzedModuleSource {
     return {
@@ -61,37 +61,8 @@ function getClassifiedModuleSpecifiers(
     filename: string = 'component.vue',
 ): readonly ClassifiedModuleSpecifier[] {
     if (typeof input === 'string') return SfcAstEngine.extractModuleSpecifiers(input, filename);
-    if ('dependencies' in input) return input.dependencies;
-    return input.analysis.dependencies;
-}
-
-function rewriteClassifiedModuleSpecifiers(
-    dependencies: readonly ClassifiedModuleSpecifier[],
-    rewriteSpecifier: (specifier: string) => string,
-): ClassifiedModuleSpecifier[] {
-    const rewritten: Map<string, MutableModuleSpecifier> = new Map();
-
-    for (const dependency of dependencies) {
-        const specifier: string = rewriteSpecifier(dependency.specifier);
-        const existing: MutableModuleSpecifier | undefined = rewritten.get(specifier);
-        if (!existing) {
-            rewritten.set(specifier, {
-                specifier,
-                isTypeOnly: dependency.isTypeOnly,
-                isDynamic: dependency.isDynamic,
-                hasVerbatimSideEffect: Boolean(dependency.hasVerbatimSideEffect),
-                ...(dependency.isTemplateAsset && { isTemplateAsset: true }),
-            });
-            continue;
-        }
-
-        if (!dependency.isTypeOnly || dependency.isDynamic) existing.isTypeOnly = false;
-        if (dependency.isDynamic) existing.isDynamic = true;
-        if (dependency.hasVerbatimSideEffect) existing.hasVerbatimSideEffect = true;
-        if (dependency.isTemplateAsset) existing.isTemplateAsset = true;
-    }
-
-    return Array.from(rewritten.values());
+    const dependencies = 'dependencies' in input ? input.dependencies : input.analysis.dependencies;
+    return projectModuleSpecifiers(dependencies);
 }
 
 export function rewriteAnalyzedImports(
@@ -100,16 +71,14 @@ export function rewriteAnalyzedImports(
     context: RewriteContext = 'component',
     knownComponents?: Set<string>,
     resolvedSpecifiers?: ReadonlyMap<string, string>,
-    resolvedStyles?: ReadonlyMap<string, string>,
 ): RewrittenModuleSource {
     const known: Set<string> = knownComponents ?? new Set(AVAILABLE_COMPONENTS);
-    const rewriteSpecifier: (specifier: string) => string = resolvedSpecifiers
-        ? specifier => resolvedSpecifiers.get(specifier) ?? specifier
-        : specifier => resolveRewrittenSpecifier(specifier, componentName, context, known);
-    const rewriter: ImportRewriterFn = (module: ImportRewriteContext): string => isStyleReference(module.kind)
-        ? resolvedStyles?.get(`${module.kind}:${module.specifier}`) ?? module.specifier
-        : rewriteSpecifier(module.specifier);
-    const dependencies: readonly ClassifiedModuleSpecifier[] = analyzed.analysis.dependencies;
+    const rewriteSpecifier = (kind: ModuleDependencyKind, specifier: string): string => {
+        if (resolvedSpecifiers) return resolvedSpecifiers.get(getModuleDependencyKey(kind, specifier)) ?? specifier;
+        return isStyleReference(kind) ? specifier : resolveRewrittenSpecifier(specifier, componentName, context, known);
+    };
+    const rewriter: ImportRewriterFn = module => rewriteSpecifier(getModuleDependencyKind(module.kind), module.specifier);
+    const { dependencies } = analyzed.analysis;
 
     if (analyzed.analysis.completeness === 'invalid') {
         return { code: analyzed.source, filename: analyzed.filename, dependencies };
@@ -121,7 +90,10 @@ export function rewriteAnalyzedImports(
         code: result.code,
         filename: analyzed.filename,
         dependencies: result.changed
-            ? rewriteClassifiedModuleSpecifiers(dependencies, rewriteSpecifier)
+            ? mergeModuleDependencies(dependencies.map(dependency => ({
+                ...dependency,
+                specifier: rewriteSpecifier(dependency.kind, dependency.specifier),
+            })))
             : dependencies,
     };
 }
@@ -130,7 +102,7 @@ export function rewriteAnalyzedImports(
  * 提取代码中所有模块导入（纯字符串数组）
  */
 export function extractModuleSpecifiers(input: ModuleSpecifierSource, filename: string = 'component.vue'): string[] {
-    return getClassifiedModuleSpecifiers(input, filename).map((item: ClassifiedModuleSpecifier): string => item.specifier);
+    return getClassifiedModuleSpecifiers(input, filename).map(item => item.specifier);
 }
 
 /**
@@ -141,10 +113,6 @@ export function extractClassifiedModuleSpecifiers(
     filename: string = 'component.vue',
 ): ClassifiedModuleSpecifier[] {
     return [...getClassifiedModuleSpecifiers(input, filename)];
-}
-
-export function requiresRuntimeModule(reference: Pick<ClassifiedModuleSpecifier, 'isTypeOnly' | 'hasVerbatimSideEffect'>): boolean {
-    return !reference.isTypeOnly || reference.hasVerbatimSideEffect === true;
 }
 
 /**

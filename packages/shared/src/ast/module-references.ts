@@ -3,7 +3,10 @@ import type {
     ClassifiedModuleSpecifier,
     ModuleAnalysisResult,
     ModuleCompleteness,
+    ModuleDependency,
+    ModuleDependencyKind,
     ModuleReference,
+    ModuleReferenceKind,
     SourceDiagnostic,
 } from './types.js';
 import { createSourceRange, type ParseSession } from './source-parser.js';
@@ -43,6 +46,67 @@ function declaresRuntimeBinding(declaration: ts.Declaration): boolean {
     if (ts.isNamespaceImport(declaration)) return !declaration.parent.isTypeOnly;
     if (ts.isImportSpecifier(declaration)) return !declaration.isTypeOnly && !declaration.parent.parent.isTypeOnly;
     return true;
+}
+
+export function getModuleDependencyKind(kind: ModuleReferenceKind): ModuleDependencyKind {
+    return kind === 'template-asset' || isStyleReference(kind) ? kind : 'script';
+}
+
+export function getModuleDependencyKey(kind: ModuleDependencyKind, specifier: string): string {
+    return `${kind}:${specifier}`;
+}
+
+export function requiresRuntimeModule(reference: Pick<ClassifiedModuleSpecifier, 'isTypeOnly' | 'hasVerbatimSideEffect'>): boolean {
+    return !reference.isTypeOnly || reference.hasVerbatimSideEffect === true;
+}
+
+export function getModuleDependencyResolutionMode(dependency: ModuleDependency) {
+    switch (dependency.kind) {
+        case 'script':
+            return requiresRuntimeModule(dependency) ? 'runtime' : 'type';
+        case 'template-asset':
+            return 'asset';
+        default:
+            return dependency.kind;
+    }
+}
+
+type DependencyFlags = Omit<ClassifiedModuleSpecifier, 'specifier' | 'isTemplateAsset'>;
+
+function mergeDependencyFlags(
+    { isTypeOnly, isDynamic, hasVerbatimSideEffect }: DependencyFlags,
+    existing: DependencyFlags | undefined,
+): DependencyFlags {
+    return {
+        isTypeOnly: isTypeOnly && !isDynamic && (existing?.isTypeOnly ?? true),
+        isDynamic: isDynamic || (existing?.isDynamic ?? false),
+        hasVerbatimSideEffect: Boolean(hasVerbatimSideEffect || existing?.hasVerbatimSideEffect),
+    };
+}
+
+export function mergeModuleDependencies(dependencies: Iterable<ModuleDependency>): ModuleDependency[] {
+    const merged = new Map<string, ModuleDependency>();
+    for (const dependency of dependencies) {
+        const { kind, specifier } = dependency;
+        const key = getModuleDependencyKey(kind, specifier);
+        merged.set(key, { kind, specifier, ...mergeDependencyFlags(dependency, merged.get(key)) });
+    }
+    return [...merged.values()];
+}
+
+export function projectModuleSpecifiers(dependencies: readonly ModuleDependency[]): ClassifiedModuleSpecifier[] {
+    const specifiers = new Map<string, ClassifiedModuleSpecifier>();
+    for (const dependency of dependencies) {
+        const { kind, specifier } = dependency;
+        if (isStyleReference(kind)) continue;
+        const existing = specifiers.get(specifier);
+        specifiers.set(specifier, {
+            specifier,
+            ...mergeDependencyFlags(dependency, existing),
+            ...((kind === 'template-asset' || existing?.isTemplateAsset) && { isTemplateAsset: true }),
+        });
+    }
+    return [...specifiers.values()];
 }
 
 export function analyzeModuleReferences(session: ParseSession): ModuleAnalysisResult {
@@ -199,43 +263,9 @@ export function analyzeModuleReferences(session: ParseSession): ModuleAnalysisRe
     references.push(...findTemplateAssetReferences(session));
     references.push(...findStyleAssetReferences(session));
 
-    // 聚合依赖事实
-    const seen = new Map<string, {
-        specifier: string;
-        isTypeOnly: boolean;
-        isDynamic: boolean;
-        hasVerbatimSideEffect: boolean;
-        isTemplateAsset?: true;
-    }>();
-
-    for (const ref of references) {
-        // 样式引用有独立的解析语义，不参与脚本和模板的依赖聚合。
-        if (ref.kind === 'require' || isStyleReference(ref.kind)) continue;
-        const existing = seen.get(ref.specifier);
-        if (!existing) {
-            seen.set(ref.specifier, {
-                specifier: ref.specifier,
-                isTypeOnly: ref.isTypeOnly,
-                isDynamic: ref.isDynamic,
-                hasVerbatimSideEffect: Boolean(ref.hasVerbatimSideEffect),
-                ...(ref.kind === 'template-asset' && { isTemplateAsset: true }),
-            });
-        } else {
-            // 只要存在任一非 type 引用，或存在动态引用，该模块即为运行时依赖
-            if (!ref.isTypeOnly || ref.isDynamic) {
-                existing.isTypeOnly = false;
-            }
-            if (ref.isDynamic) {
-                existing.isDynamic = true;
-            }
-            if (ref.hasVerbatimSideEffect) {
-                existing.hasVerbatimSideEffect = true;
-            }
-            if (ref.kind === 'template-asset') existing.isTemplateAsset = true;
-        }
-    }
-
-    const dependencies: ClassifiedModuleSpecifier[] = Array.from(seen.values());
+    const dependencies = mergeModuleDependencies(references
+        .filter(ref => ref.kind !== 'require')
+        .map(ref => ({ ...ref, kind: getModuleDependencyKind(ref.kind) })));
 
     // 完整性评估
     let completeness: ModuleCompleteness = 'complete';

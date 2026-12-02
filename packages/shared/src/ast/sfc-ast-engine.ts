@@ -8,7 +8,7 @@ import type {
     TransformResult,
 } from './types.js';
 import { parseSource } from './source-parser.js';
-import { analyzeModuleReferences } from './module-references.js';
+import { analyzeModuleReferences, projectModuleSpecifiers } from './module-references.js';
 import { transformImportsInternal } from './import-transformer.js';
 
 export const DEFAULT_SFC_FILENAME = 'component.vue';
@@ -39,7 +39,7 @@ export class SfcAstEngine {
         language?: SourceLanguage
     ): ClassifiedModuleSpecifier[] {
         const result = SfcAstEngine.analyzeModules(rawSource, filename, language);
-        return [...result.dependencies];
+        return projectModuleSpecifiers(result.dependencies);
     }
 
     /**

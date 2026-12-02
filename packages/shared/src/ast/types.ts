@@ -51,17 +51,21 @@ export interface ModuleReference {
 
 export type ModuleCompleteness = 'complete' | 'partial' | 'invalid';
 
-export interface ClassifiedModuleSpecifier {
+export type ModuleDependencyKind = 'script' | 'template-asset' | 'style-asset' | 'style-src';
+
+export interface ModuleDependency {
+    readonly kind: ModuleDependencyKind;
     readonly specifier: string;
     readonly isTypeOnly: boolean;
     readonly isDynamic: boolean;
     readonly hasVerbatimSideEffect?: boolean;
-    readonly isTemplateAsset?: true;
 }
+
+export type ClassifiedModuleSpecifier = Omit<ModuleDependency, 'kind'> & { readonly isTemplateAsset?: true };
 
 export interface ModuleAnalysisResult {
     readonly references: readonly ModuleReference[];
-    readonly dependencies: readonly ClassifiedModuleSpecifier[];
+    readonly dependencies: readonly ModuleDependency[];
     readonly diagnostics: readonly SourceDiagnostic[];
     readonly completeness: ModuleCompleteness;
 }

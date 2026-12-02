@@ -171,6 +171,35 @@ describe('scan-manifest & scanComponentFiles 覆盖规则与排除清单', () =>
             expect(manifest.loading.directives).toEqual(['custom-loading.ts']);
         });
 
+        it('为同名脚本、模板和样式引用收集对应的源码文件', () => {
+            const src = path.join(tempDir, 'src');
+            const componentDir = path.join(src, 'components', 'loading');
+            const lib = path.join(src, 'lib');
+            fs.mkdirSync(componentDir, { recursive: true });
+            fs.mkdirSync(lib, { recursive: true });
+            fs.writeFileSync(path.join(lib, 'label.ts'), 'export const label = "label";');
+            fs.writeFileSync(path.join(lib, 'badge.svg'), '<svg />');
+            fs.writeFileSync(path.join(lib, 'background.svg'), '<svg />');
+            fs.writeFileSync(path.join(tempDir, 'tsconfig.json'), JSON.stringify({
+                compilerOptions: { paths: { '@visual/badge': ['./src/lib/label', './src/lib/badge.svg'] } },
+            }));
+            fs.writeFileSync(path.join(componentDir, 'Loading.vue'), [
+                '<template><img src="@visual/badge" /></template>',
+                '<script setup lang="ts">import { label } from "@visual/badge"; void label;</script>',
+                '<style>img { background: url("@visual/badge"), url("@/lib/background.svg"); }</style>',
+            ].join('\n'));
+
+            const manifest = scanComponentFiles({
+                componentsDir: path.dirname(componentDir),
+                composablesDir: path.join(src, 'composables'),
+                libDir: lib,
+                directivesDir: path.join(src, 'directives'),
+                manifestOverrides: false,
+            });
+
+            expect(manifest.loading.lib).toEqual(['background.svg', 'badge.svg', 'label.ts']);
+        });
+
         it('支持自定义 libExclude 覆盖默认排除清单', () => {
             const manifest = scanComponentFiles({
                 componentsDir,

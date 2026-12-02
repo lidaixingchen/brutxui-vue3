@@ -7,6 +7,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { getModuleDependencyResolutionMode } from './ast/module-references.js';
 import { isCssStylesheet } from './ast/style-syntax.js';
 import {
     createModuleResolver,
@@ -147,7 +148,7 @@ function scanComponent(
 
     const libExclude = options.libExclude ?? DEFAULT_LIB_EXCLUDE;
     for (const file of internalFiles) {
-        if (isCssStylesheet(file) || !isComponentSourceFile(file)) continue;
+        if (!isComponentSourceFile(file)) continue;
         const filename = path.resolve(componentDir, file);
         options.onInput?.(filename);
         const content = fs.readFileSync(filename, 'utf-8');
@@ -157,8 +158,8 @@ function scanComponent(
             throw new Error(`Failed to parse file "${file}" in component "${componentName}": ${errMsgs}`);
         }
 
-        for (const { specifier, isTemplateAsset } of analysis.dependencies) {
-            const resolved = moduleResolver.resolve(filename, specifier, isTemplateAsset ? 'asset' : 'source');
+        for (const dependency of analysis.dependencies) {
+            const resolved = moduleResolver.resolve(filename, dependency.specifier, getModuleDependencyResolutionMode(dependency));
             if (resolved.kind !== 'internal' || !resolved.resolvedPath) continue;
             const target = resolved.resolvedPath;
             const localFile = relativeModulePath(componentDir, target);

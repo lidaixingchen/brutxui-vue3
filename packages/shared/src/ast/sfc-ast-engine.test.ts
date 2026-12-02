@@ -16,12 +16,14 @@ describe('SfcAstEngine', () => {
             + `<style scoped lang="postcss">${css}</style>`;
         const analysis = SfcAstEngine.analyzeModules(source, 'Badge.vue');
         expect(analysis.completeness).toBe('complete');
-        expect(analysis.dependencies).toEqual([]);
-        expect(analysis.references.map(({ kind, specifier }) => [kind, specifier])).toEqual([
+        const expected = [
             ['style-asset', 'art/badge(large).svg?mode=print#mark'],
             ['style-asset', './badge"small.svg'],
             ['style-src', './print.pcss?theme=dark&mode=print'],
-        ]);
+        ];
+        expect(analysis.dependencies.map(({ kind, specifier }) => [kind, specifier])).toEqual(expected);
+        expect(analysis.references.map(({ kind, specifier }) => [kind, specifier])).toEqual(expected);
+        expect(SfcAstEngine.extractModuleSpecifiers(source, 'Badge.vue')).toEqual([]);
         const code = SfcAstEngine.transformImports(source, ref => {
             if (ref.kind === 'style-src') return '../styles/print.css?theme=dark&mode=print';
             if (ref.specifier.startsWith('art/')) return './new badge.svg?mode=print#mark';
@@ -187,6 +189,22 @@ const count = ref(0);
             expect(rewritten).toContain('href="@/assets/symbols.svg?raw#mark"');
             expect(rewritten).toContain('<use href="#local" />');
             expect(rewritten).toContain("'./bound.svg'");
+        });
+
+        it.each([false, true])('keeps type-only script dependencies independent of assets with style first: %s', styleFirst => {
+            const specifier = '@visual/badge';
+            const script = `<script setup lang="ts">import type { Badge } from '${specifier}';</script>`;
+            const template = `<template><img src="${specifier}" /></template>`;
+            const style = `<style>img { background: url(${specifier}); }</style><style src="${specifier}"></style>`;
+            const source = (styleFirst ? [style, script, template] : [template, script, style]).join('\n');
+
+            const { dependencies } = SfcAstEngine.analyzeModules(source);
+            expect(dependencies).toMatchObject([
+                { kind: 'script', specifier, isTypeOnly: true },
+                { kind: 'template-asset', specifier, isTypeOnly: false },
+                { kind: 'style-asset', specifier, isTypeOnly: false },
+                { kind: 'style-src', specifier, isTypeOnly: false },
+            ]);
         });
 
         it('classifies static value and type-only imports', () => {

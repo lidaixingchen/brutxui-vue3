@@ -9,7 +9,7 @@ import {
 import { NodeTypes, parse } from '@vue/compiler-dom';
 import { createSourceRange, type ParseSession } from './source-parser.js';
 import { isCssLanguage, isCssStylesheet } from './style-syntax.js';
-import type { ModuleReference, ModuleReferenceKind } from './types.js';
+import type { ModuleDependencyKind, ModuleReference, ModuleReferenceKind } from './types.js';
 
 type StyleReferenceKind = 'style-asset' | 'style-src';
 const ASCII_CONTROL_END = 0x1F;
@@ -17,7 +17,7 @@ const ASCII_DELETE = 0x7F;
 const CSS_LEADING_WHITESPACE = /^[\t\n\f\r ]*/u;
 const CSS_TRAILING_WHITESPACE = /[\t\n\f\r ]*$/u;
 
-export function isStyleReference(kind: ModuleReferenceKind): kind is StyleReferenceKind {
+export function isStyleReference(kind: ModuleReferenceKind | ModuleDependencyKind): kind is StyleReferenceKind {
     return kind === 'style-asset' || kind === 'style-src';
 }
 

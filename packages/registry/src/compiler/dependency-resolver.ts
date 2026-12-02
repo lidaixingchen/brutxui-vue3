@@ -22,14 +22,18 @@ import {
     type ModuleResolution,
     type ModuleResolver,
 } from 'brutx-shared-vue/module-resolver';
-import { isCssStylesheet, isStyleReference } from 'brutx-shared-vue/ast';
+import {
+    getModuleDependencyKey,
+    getModuleDependencyResolutionMode,
+    isCssStylesheet,
+    isStyleReference,
+} from 'brutx-shared-vue/ast';
 import type { AnalyzedModuleSource, RewrittenModuleSource } from './ast-rewriter.js';
 import {
     analyzeModuleSource,
     assertKnownRegistryDeps,
     extractRegistryDeps,
     getFileType,
-    requiresRuntimeModule,
     rewriteAnalyzedImports,
 } from './ast-rewriter.js';
 import { buildRegistryComponentIndex } from './public-index.js';
@@ -250,7 +254,7 @@ export class DependencyResolver {
     private toDeliverySpecifier(
         specifier: string,
         target: DeliveryTarget,
-        isTemplateAsset?: true,
+        isTemplateAsset: boolean,
     ): string {
         const sourcePath = getModuleSpecifierPath(specifier);
         const suffix = specifier.slice(sourcePath.length);
@@ -340,48 +344,47 @@ export class DependencyResolver {
         }
 
         const rewrittenSpecifiers = new Map<string, string>();
-        const rewrittenStyles = new Map<string, string>();
         const resolvedReferences: NonNullable<RewrittenModuleSource['resolvedReferences']>[number][] = [];
-        for (const { kind, specifier } of analyzed.analysis.references) {
-            if (!isStyleReference(kind)) continue;
-            const key = `${kind}:${specifier}`;
-            if (rewrittenStyles.has(key)) continue;
-            const resolution = await moduleResolver.resolve(filename, specifier, kind);
-            session.recordResolution(resolution);
-            if (resolution.kind === 'external') continue;
-            const resolvedPath = resolution.resolvedPath;
-            if (resolution.kind !== 'internal' || !resolvedPath) {
-                const details = resolution.diagnostics.map(diagnostic => diagnostic.message).join('; ');
-                throw new Error(`Unable to resolve style reference "${specifier}" from "${filename}": ${details}`);
-            }
-            const target = this.getAssetDeliveryTarget(resolvedPath, groups, knownComponents);
-            if (!target) {
-                throw new Error(`Unable to deliver style reference "${specifier}" from "${filename}": source "${resolvedPath}" is outside the Registry component, shared and assets directories.`);
-            }
-            const suffix = specifier.slice(getModuleSpecifierPath(specifier).length);
-            const deliveryPath = kind === 'style-asset' ? encodeStyleAssetPath(target.path) : target.path;
-            const rewrittenSpecifier = `@/${deliveryPath}${suffix}`;
-            const assetDeliveryPath = !target.group || target.group.context === 'locale' ? target.path : undefined;
-            rewrittenStyles.set(key, rewrittenSpecifier);
-            resolvedReferences.push({ specifier: rewrittenSpecifier, resolvedPath, assetDeliveryPath });
-        }
         for (const dependency of analyzed.analysis.dependencies) {
-            const { specifier, isTemplateAsset } = dependency;
-            const needsRuntime = requiresRuntimeModule(dependency);
-            const resolution = await moduleResolver.resolve(filename, specifier, isTemplateAsset ? 'asset' : needsRuntime ? 'runtime' : 'type');
+            const { kind, specifier } = dependency;
+            const key = getModuleDependencyKey(kind, specifier);
+            const mode = getModuleDependencyResolutionMode(dependency);
+            const resolution = await moduleResolver.resolve(filename, specifier, mode);
             session.recordResolution(resolution);
+            if (isStyleReference(kind)) {
+                if (resolution.kind === 'external') continue;
+                const resolvedPath = resolution.resolvedPath;
+                if (resolution.kind !== 'internal' || !resolvedPath) {
+                    const details = resolution.diagnostics.map(diagnostic => diagnostic.message).join('; ');
+                    throw new Error(`Unable to resolve style reference "${specifier}" from "${filename}": ${details}`);
+                }
+                const target = this.getAssetDeliveryTarget(resolvedPath, groups, knownComponents);
+                if (!target) {
+                    throw new Error(`Unable to deliver style reference "${specifier}" from "${filename}": source "${resolvedPath}" is outside the Registry component, shared and assets directories.`);
+                }
+                const suffix = specifier.slice(getModuleSpecifierPath(specifier).length);
+                const deliveryPath = kind === 'style-asset' ? encodeStyleAssetPath(target.path) : target.path;
+                const rewrittenSpecifier = `@/${deliveryPath}${suffix}`;
+                const assetDeliveryPath = !target.group || target.group.context === 'locale' ? target.path : undefined;
+                rewrittenSpecifiers.set(key, rewrittenSpecifier);
+                resolvedReferences.push({ kind, specifier: rewrittenSpecifier, resolvedPath, assetDeliveryPath });
+                continue;
+            }
+
+            const isTemplateAsset = kind === 'template-asset';
             const resolvedPath = resolution.kind === 'internal'
                 ? resolution.resolvedPath
                 : isTemplateAsset ? undefined : this.getGeneratedIndexPath(resolution, componentName, knownComponents);
             const runtimeExtension = resolvedPath ? getModuleFileExtension(resolvedPath) : '';
-            const typeResolution = !isTemplateAsset && needsRuntime && (resolution.kind === 'unresolved' || JS_MODULE_EXTENSION.test(runtimeExtension))
+            const typeResolution = mode === 'runtime' && (resolution.kind === 'unresolved' || JS_MODULE_EXTENSION.test(runtimeExtension))
                 ? await moduleResolver.resolve(filename, specifier, 'type')
                 : undefined;
             session.recordResolution(typeResolution);
             const declarationPath = typeResolution?.resolvedPath;
             const declaration = declarationPath && isModuleDeclarationFile(declarationPath) ? declarationPath : undefined;
             if (resolvedPath) {
-                const target = isTemplateAsset
+                const isRuntimeAsset = mode === 'runtime' && !isDeliverySource(resolvedPath);
+                const target = isTemplateAsset || isRuntimeAsset
                     ? this.getAssetDeliveryTarget(resolvedPath, groups, knownComponents)
                     : this.getDeliveryTarget(resolvedPath, groups, knownComponents);
                 if (isTemplateAsset && !target) {
@@ -391,17 +394,17 @@ export class DependencyResolver {
                 const rewrittenSpecifier = target && !retainRelative
                     ? this.toDeliverySpecifier(specifier, target, isTemplateAsset)
                     : specifier;
-                rewrittenSpecifiers.set(specifier, rewrittenSpecifier);
+                rewrittenSpecifiers.set(key, rewrittenSpecifier);
                 const assetDeliveryPath = isTemplateAsset && target && (!target.group || target.group.context === 'locale')
                     ? target.path
                     : undefined;
-                resolvedReferences.push({ specifier: rewrittenSpecifier, resolvedPath, assetDeliveryPath });
+                resolvedReferences.push({ kind, specifier: rewrittenSpecifier, resolvedPath, assetDeliveryPath });
                 if (declaration) {
                     const declarationExtension = getModuleFileExtension(declaration);
                     const runtimeStem = resolvedPath.slice(0, -runtimeExtension.length);
                     const declarationStem = declaration.slice(0, -declarationExtension.length);
                     if (runtimeStem === declarationStem && isModuleExtensionSubstitution(runtimeExtension, declarationExtension)) {
-                        resolvedReferences.push({ specifier: rewrittenSpecifier, resolvedPath: declaration });
+                        resolvedReferences.push({ kind, specifier: rewrittenSpecifier, resolvedPath: declaration });
                     }
                 }
                 continue;
@@ -423,7 +426,7 @@ export class DependencyResolver {
         }
 
         return {
-            ...rewriteAnalyzedImports(analyzed, componentName, group?.context, knownComponents, rewrittenSpecifiers, rewrittenStyles),
+            ...rewriteAnalyzedImports(analyzed, componentName, group?.context, knownComponents, rewrittenSpecifiers),
             resolvedReferences,
         };
     }
@@ -469,11 +472,11 @@ export class DependencyResolver {
         const addDependencies = (rewritten: RewrittenModuleSource): void => {
             assertKnownRegistryDeps(rewritten, name, path.basename(rewritten.filename), knownComponents);
             const templateAssetPaths = new Set(rewritten.resolvedReferences
-                ?.filter(reference => reference.assetDeliveryPath)
+                ?.filter(reference => reference.kind === 'template-asset' && reference.assetDeliveryPath)
                 .map(reference => reference.specifier));
             for (const dependency of extractRegistryDeps({
                 ...rewritten,
-                dependencies: rewritten.dependencies.filter(entry => !entry.isTemplateAsset || !templateAssetPaths.has(entry.specifier)),
+                dependencies: rewritten.dependencies.filter(entry => entry.kind !== 'template-asset' || !templateAssetPaths.has(entry.specifier)),
             }, name, knownComponents)) {
                 registryDependencies.add(dependency);
             }
