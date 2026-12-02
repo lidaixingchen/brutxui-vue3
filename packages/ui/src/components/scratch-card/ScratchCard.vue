@@ -217,8 +217,8 @@ onUnmounted(() => {
         role="region"
         :aria-label="t('scratchCard.ariaLabel')"
         tabindex="0"
-        @keydown.enter="revealAll"
-        @keydown.space.prevent="revealAll"
+        @keydown.enter.self="revealAll"
+        @keydown.space.self.prevent="revealAll"
     >
         <div class="scratch-card-content w-full h-full">
             <slot />
