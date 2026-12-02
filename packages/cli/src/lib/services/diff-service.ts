@@ -15,8 +15,8 @@ import { hasDependencyDeclarationChanges, resolveRegistrySources } from '../regi
 import { REGISTRY_PATH_PREFIXES } from '../constants.js';
 import { readManifest } from '../manifest.js';
 import { ProjectContext } from '../project-context.js';
-import { collectComponentFilePaths, projectRegistryFile, projectRegistryFiles, resolveInstalledFile } from '../component-files.js';
-import { registryImportProjectionKey } from '../project-imports.js';
+import { collectComponentFilePaths, createRegistryDeliveryProjection, projectRegistryFile, projectRegistryFiles, resolveInstalledFile } from '../component-files.js';
+import { isRegistryRelativeReference, registryImportProjectionKey } from '../project-imports.js';
 
 function normalizeLineEndings(content: string): string {
     return content.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
@@ -206,7 +206,50 @@ export async function diffComponent(
         installedProjections.set(registryPath, placements);
     }
     const matchedPaths = new Set<string>();
-    const projectedFiles = await projectRegistryFiles(context, registryItem.files);
+    const historicalTargets = new Map<string, Set<string>>();
+    for (const [registryPath, placements] of installedProjections) {
+        const paths = placements.map(placement => placement.absolutePath).filter(absolutePath => localFiles.has(absolutePath));
+        if (paths.length > 0) historicalTargets.set(registryPath, new Set(paths));
+    }
+    let deliveryProjection = createRegistryDeliveryProjection(context, [registryItem])(registryItem);
+    const needsDependencyFiles = snapshot && registryItem.registryDependencies?.length && registryItem.files.some(file =>
+        SfcAstEngine.analyzeModules(file.content, file.path).references.some(reference =>
+            isRegistryRelativeReference(reference) && !deliveryProjection.resolveRelativeImport(file.path, reference)));
+    if (snapshot && needsDependencyFiles) {
+        let deliveryItems: readonly RegistryItem[] = [registryItem];
+        const deliveryManifest = manifest ?? await readManifest(context.cwd, context.fs).catch(() => null);
+        const installedSelections = new Map(Object.entries(deliveryManifest?.components ?? {}));
+        try {
+            const resolved = await client.resolve([request.specifier], {
+                rootSnapshots: new Map([[componentName, snapshot]]),
+                sourceOverride: request.sourceOverride,
+                useCache: shouldCache,
+                installedSelections,
+            });
+            deliveryItems = resolved.items;
+            deliveryProjection = createRegistryDeliveryProjection(context, deliveryItems)(registryItem);
+        } catch {
+            // 已记录的投影仍可用于比较当前条目。
+        }
+        for (const dependency of deliveryItems) {
+            if (dependency.name === componentName) continue;
+            const installedDependency = installedSelections.get(dependency.name);
+            if (!installedDependency) continue;
+            const dependencyPaths = collectComponentFilePaths(context, installedDependency);
+            for (const [file, { registryPath }] of Object.entries(installedDependency.baselineProjections ?? {})) {
+                const absolutePath = resolveInstalledFile(context, file);
+                if (!dependencyPaths.has(absolutePath) || !await context.isSafePath(absolutePath)) continue;
+                const normalized = registryPath.replace(/\\/g, '/');
+                const paths = historicalTargets.get(normalized) ?? new Set<string>();
+                paths.add(absolutePath);
+                historicalTargets.set(normalized, paths);
+            }
+        }
+    }
+    const installedRelativeTargets = new Map([...historicalTargets].flatMap(([registryPath, paths]) =>
+        paths.size === 1 ? [[registryPath, [...paths][0]] as const] : []));
+    const reproject = { ...deliveryProjection, installedRelativeTargets };
+    const projectedFiles = await projectRegistryFiles(context, registryItem.files, reproject);
     for (const [index, projected] of projectedFiles.entries()) {
         const { registryPath, absolutePath } = projected;
         const placements = installedProjections.get(registryPath.replace(/\\/g, '/')) ?? [];
@@ -230,11 +273,14 @@ export async function diffComponent(
         const registryFile = registryItem.files[index];
         const { content, imports } = localPath === absolutePath
             ? projected
-            : await projectRegistryFile(context, registryFile, localPath);
-        const upstreamContent = installed?.imports
+            : await projectRegistryFile(context, registryFile, localPath, reproject);
+        const recordedImports = installed?.imports;
+        const upstreamContent = recordedImports
             ? SfcAstEngine.transformImports(registryFile.content, reference => {
                 const key = registryImportProjectionKey(reference);
-                return installed.imports?.[key] ?? imports[key] ?? reference.specifier;
+                if (Object.hasOwn(recordedImports, key)) return recordedImports[key];
+                if (Object.hasOwn(imports, key)) return imports[key];
+                return reference.specifier;
             }, registryPath)
             : content;
         matchedPaths.add(localPath);

@@ -16,7 +16,7 @@ import {
     type InstalledManifestEntryInput,
     type RegistrySelectionUpdate,
 } from '../manifest.js';
-import { collectInstalledFilePaths, projectRegistryFiles, resolveInstalledFile, type PlannedComponentSource } from '../component-files.js';
+import { collectInstalledFilePaths, createRegistryDeliveryProjection, projectRegistryFiles, resolveInstalledFile, type PlannedComponentSource } from '../component-files.js';
 import { normalizeEol } from '../merge/whitespace-normalizer.js';
 import { MergeExecutor } from '../merge/merge-executor.js';
 import { BaselineProvider } from '../merge/baseline-provider.js';
@@ -292,17 +292,19 @@ export class ComponentMutationEngine {
         const installedBaselines = new Map<string, ReadonlyMap<string, string>>();
 
         const requiredNames = requiredComponentNames(resolution.items);
+        const deliveryProjection = createRegistryDeliveryProjection(this.context, resolution.items);
         for (const item of resolution.items) {
             const { source } = requireRegistrySnapshot(resolution.itemSnapshots, item.name);
+            const projected = await projectRegistryFiles(this.context, item.files, deliveryProjection(item));
             if (options.merge && mergeExecutor) {
-                const sources = new Map((await projectRegistryFiles(this.context, item.files)).map(file => [file.absolutePath, file.content]));
+                const sources = new Map(projected.map(file => [file.absolutePath, file.content]));
                 const mergePlan = await mergeExecutor.plan(this.context, item.name, item, {
                     conflictStrategy: requiredNames.has(item.name) && options.conflictStrategy === 'ours'
                         ? 'markers' : options.conflictStrategy,
                     registrySource: source,
                     useCache: options.useCache,
                     installedManifest: existingManifest,
-                });
+                }, undefined, projected);
                 for (const [name, identity] of mergePlan.installedIdentities ?? []) installedIdentities.set(name, identity);
                 if (mergePlan.baselineRecovery) baselineRecoveries.push(mergePlan.baselineRecovery);
                 recordMergeFileObservations(this.context, observedFiles, mergePlan.observedFiles);
@@ -331,7 +333,7 @@ export class ComponentMutationEngine {
                     });
                 }
             } else {
-                for (const { absolutePath, content } of await projectRegistryFiles(this.context, item.files)) {
+                for (const { absolutePath, content } of projected) {
                     const alreadyPlanned = plannedContent.has(absolutePath);
                     if (!observedFiles.has(absolutePath)) {
                         observedFiles.set(absolutePath, await this.context.fs.pathExists(absolutePath)
@@ -468,8 +470,9 @@ export class ComponentMutationEngine {
         const updatingNames = new Set(updatingItems.map(item => item.name));
         const installedIdentities = new Map(remoteItems.map(item => [item.name, getInstalledComponentIdentity(manifest?.components[item.name])]));
         const retainedPaths = collectInstalledFilePaths(this.context, manifest, updatingNames);
+        const deliveryProjection = createRegistryDeliveryProjection(this.context, remoteItems);
         const projectedByComponent = new Map(await Promise.all(updatingItems.map(async item =>
-            [item.name, await projectRegistryFiles(this.context, item.files)] as const
+            [item.name, await projectRegistryFiles(this.context, item.files, deliveryProjection(item))] as const
         )));
         const protectedRetirements = new Set<string>();
         const targetContents = new Map<string, string>();
@@ -522,7 +525,7 @@ export class ComponentMutationEngine {
                 registrySource: requireRegistrySnapshot(resolution.itemSnapshots, item.name).source,
                 useCache: options.useCache,
                 installedManifest: manifest,
-            }, retainedPaths);
+            }, retainedPaths, projected);
             for (const [name, identity] of mergePlan.installedIdentities ?? []) installedIdentities.set(name, identity);
             if (mergePlan.baselineRecovery) baselineRecoveries.push(mergePlan.baselineRecovery);
             recordMergeFileObservations(this.context, observedFiles, mergePlan.observedFiles);
@@ -675,7 +678,8 @@ export class ComponentMutationEngine {
     ) {
         const previousEntry = manifest?.components[item.name];
         const itemFiles = plan.files.filter(file => file.componentName === item.name);
-        const projectedFiles = await projectRegistryFiles(this.context, item.files);
+        const deliveryProjection = createRegistryDeliveryProjection(this.context, plan.items);
+        const projectedFiles = await projectRegistryFiles(this.context, item.files, deliveryProjection(item));
         const selection = registrySelectionFor(plan, item);
         const ownership = resolveFileOwnership(this.context, plan, item, projectedFiles, itemFiles, previousEntry, writesByPath);
         if (previousEntry && !plan.acceptUpstreamWithoutBaseline) {

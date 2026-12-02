@@ -243,7 +243,7 @@ describe('ProjectContext', () => {
     it.each(['src', './src', path.join(projectCwd, 'src')])(
         'projects filesystem aliases from each installed importer with %s paths',
         async root => {
-            await fs.writeJson(path.join(projectCwd, 'tsconfig.json'), {});
+            await fs.writeJson(path.join(projectCwd, 'tsconfig.json'), { compilerOptions: { baseUrl: '.' } });
             const context = await ProjectContext.load(projectCwd, {
                 fs,
                 configOverride: {
@@ -279,6 +279,51 @@ describe('ProjectContext', () => {
             });
         },
     );
+
+    it('retargets Registry-relative references that cross installation directories', async () => {
+        const context = await ProjectContext.load(projectCwd, {
+            fs,
+            configOverride: {
+                ...sampleConfig,
+                aliases: { components: '@/design/components', utils: '@/tools/classnames.ts', composables: '@/hooks' },
+                sharedBase: undefined,
+            },
+        });
+        const prefix = '../../../';
+        const source = [
+            '<script setup lang="ts">',
+            `import { cn } from '${prefix}lib/utils.js';`,
+            `import type { Label } from '${prefix}types/label';`,
+            `import { label } from '${prefix}lib/label.js?fixture#label';`,
+            "import { local } from './local.js';",
+            "import { undeclared } from '../../../lib/undeclared';",
+            '</script>',
+            `<template><img src="${prefix}assets/badge.svg?url#icon" /></template>`,
+            `<style src="${prefix}assets/theme.css"></style>`,
+        ].join('\n');
+        const [view, css] = await projectRegistryFiles(context, [
+            { path: 'components/ui/demo/Demo.vue', type: 'registry:ui', content: source },
+            { path: 'components/ui/demo/local.css', type: 'registry:ui', content: `.badge { background: url(${prefix}assets/badge%20art.svg?raw#icon); }` },
+            { path: 'components/ui/demo/local.ts', type: 'registry:ui', content: 'export const local = true;' },
+            { path: 'lib/label.ts', type: 'registry:lib', content: 'export const label = true;' },
+            { path: 'types/label.d.ts', type: 'registry:lib', content: 'export type Label = string;' },
+            { path: 'assets/badge.svg', type: 'registry:lib', content: '<svg />' },
+            { path: 'assets/badge art.svg', type: 'registry:lib', content: '<svg />' },
+            { path: 'assets/theme.css', type: 'registry:lib', content: '' },
+        ]);
+
+        expect(view.imports).toEqual({
+            '../../../lib/utils.js': '../../../../tools/classnames.js',
+            '../../../types/label': '../../../../types/label',
+            '../../../lib/label.js?fixture#label': '../../../../tools/label.js?fixture#label',
+            'template:../../../assets/badge.svg?url#icon': '../../../../assets/badge.svg?url#icon',
+            'style-src:../../../assets/theme.css': '../../../../assets/theme.css',
+        });
+        expect(view.content).toContain("from './local.js'");
+        expect(view.content).toContain("from '../../../lib/undeclared'");
+        expect(view.content).toContain("import type { Label } from '../../../../types/label'");
+        expect(css.content).toContain('url(../../../../assets/badge%20art.svg?raw#icon)');
+    });
 
     it.each([
         { utils: '@/lib/utils', sharedBase: undefined, utilsPath: 'lib/utils', nestedPath: 'lib/utils' },

@@ -1,7 +1,7 @@
 import path from 'path';
 import type { AddOptions, BrutalistConfig, RegistryItem } from '../types.js';
 import { UTILS_TEMPLATE } from '../constants.js';
-import { projectRegistryFiles } from '../component-files.js';
+import { createRegistryDeliveryProjection, projectRegistryFiles } from '../component-files.js';
 import { ProjectContext } from '../project-context.js';
 import { FileTransaction } from '../file-transaction.js';
 import type { FileSystemAdapter } from '../fs/file-system-adapter.js';
@@ -125,6 +125,7 @@ export async function writeComponentFiles(
     const filesByComponent = new Map<string, string[]>();
     let actualWritesCount = 0;
     const mergeExecutor = options.merge ? new MergeExecutor({ fs: context.fs }) : undefined;
+    const deliveryProjection = createRegistryDeliveryProjection(context, items);
 
     try {
         for (let i = 0; i < items.length; i++) {
@@ -133,6 +134,7 @@ export async function writeComponentFiles(
 
             let itemAdded = false;
             let itemSkipped = false;
+            const projected = await projectRegistryFiles(context, item.files, deliveryProjection(item));
 
             if (mergeExecutor) {
                 const { plan, filesWritten: written } = await mergeExecutor.planAndExecute(
@@ -142,7 +144,8 @@ export async function writeComponentFiles(
                     {
                         dryRun: options.dryRun,
                         transaction,
-                    }
+                    },
+                    projected,
                 );
 
                 if (!options.dryRun) actualWritesCount += written.length;
@@ -154,7 +157,7 @@ export async function writeComponentFiles(
                     itemAdded = true;
                 }
             } else {
-                for (const { absolutePath: targetPath, registryPath, content } of await projectRegistryFiles(context, item.files)) {
+                for (const { absolutePath: targetPath, registryPath, content } of projected) {
                     if (await context.fs.pathExists(targetPath) && !options.overwrite) {
                         options.callbacks?.onSkipFile?.({ item, filePath: registryPath });
                         itemSkipped = true;

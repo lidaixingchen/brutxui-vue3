@@ -26,7 +26,6 @@ import {
     detectWorkspaceRoot,
     readTsConfig,
     clearProjectTypeCache,
-    getTsConfigBaseUrlCandidate,
     getTsConfigPathCandidates,
     type ResolvedTsConfig,
 } from './env-detector.js';
@@ -349,8 +348,7 @@ export class ProjectContext {
             return implicit === target || implicit === installedFile;
         }
 
-        const baseUrl = getTsConfigBaseUrlCandidate(specifier, this.cwd, this.tsConfig);
-        return baseUrl === target || baseUrl === installedFile;
+        return false;
     }
 
     transformImports(

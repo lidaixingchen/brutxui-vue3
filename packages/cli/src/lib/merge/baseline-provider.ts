@@ -44,10 +44,9 @@ function replayInstalledImports(
 ): string {
     return SfcAstEngine.transformImports(file.content, reference => {
         const { specifier } = reference;
-        if (!registryImportAlias(specifier)) return specifier;
         const key = registryImportProjectionKey(reference);
         if (imports && Object.hasOwn(imports, key)) return imports[key];
-        if (isStyleReference(reference.kind)) return specifier;
+        if (!registryImportAlias(specifier) || isStyleReference(reference.kind)) return specifier;
         throw new Error(`No installed import recorded for "${specifier}" in ${relativePath}.`);
     }, file.path);
 }

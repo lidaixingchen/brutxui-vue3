@@ -28,6 +28,8 @@ export interface ExecuteComponentMergeOptions extends MergeExecutionOptions {
     installedManifest?: BrutxManifest | null;
 }
 
+type ProjectedRegistryFiles = Awaited<ReturnType<typeof projectRegistryFiles>>;
+
 export interface ComponentMergeExecutionResult {
     plan: ComponentMergePlan;
     filesWritten: string[];
@@ -54,8 +56,9 @@ export class MergeExecutor {
         remoteItem: RegistryItem,
         options: ExecuteComponentMergeOptions = {},
         retainedPaths?: ReadonlySet<string>,
+        projectedFiles?: ProjectedRegistryFiles,
     ): Promise<ComponentMergePlan> {
-        return withRegistryPlanningCache(() => this.planComponent(context, componentName, remoteItem, options, retainedPaths));
+        return withRegistryPlanningCache(() => this.planComponent(context, componentName, remoteItem, options, retainedPaths, projectedFiles));
     }
 
     private async planComponent(
@@ -64,6 +67,7 @@ export class MergeExecutor {
         remoteItem: RegistryItem,
         options: ExecuteComponentMergeOptions,
         retainedPaths?: ReadonlySet<string>,
+        projection?: ProjectedRegistryFiles,
     ): Promise<ComponentMergePlan> {
         const installedManifest = options.installedManifest === undefined
             ? await readManifest(context.cwd, context.fs).catch(() => null)
@@ -75,7 +79,7 @@ export class MergeExecutor {
         };
         const baseline = await this.baselineProvider.getComponentBaseline(context, componentName, baselineOptions);
         const ownedFiles = retainedPaths ?? collectInstalledFilePaths(context, installedManifest, new Set([componentName]));
-        const projectedFiles = await projectRegistryFiles(context, remoteItem.files ?? []);
+        const projectedFiles = projection ?? await projectRegistryFiles(context, remoteItem.files ?? []);
         const remoteContents = new Map(projectedFiles.map(file => [file.relativePath, file.content]));
         const installedEntry = installedManifest?.components[componentName];
         const pendingConflicts = new Map(Object.entries(installedEntry?.mergeConflicts ?? {}).map(([file, conflict]) =>
@@ -218,10 +222,11 @@ export class MergeExecutor {
         context: ProjectContext,
         componentName: string,
         remoteItem: RegistryItem,
-        options: ExecuteComponentMergeOptions = {}
+        options: ExecuteComponentMergeOptions = {},
+        projectedFiles?: ProjectedRegistryFiles,
     ): Promise<ComponentMergeExecutionResult> {
         const plan = await withRegistryOperationCache(options.dryRun === true, () =>
-            this.plan(context, componentName, remoteItem, options),
+            this.plan(context, componentName, remoteItem, options, undefined, projectedFiles),
         );
 
         const isCi = options.isCi ?? (process.env.CI === 'true' || !process.stdout.isTTY);

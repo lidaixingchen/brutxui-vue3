@@ -373,10 +373,11 @@ describe('add service', () => {
             expect(resolved).toBe(path.join(tmpDir, 'src', 'widgets', 'brutx', 'shared', 'hooks', 'useLocale.ts'));
         });
 
-        it('resolves lib/utils/* to sharedBase/utils.ts', async () => {
+        it('installs the shared utility entry and its sibling directory at distinct paths', async () => {
             const context = await ProjectContext.loadUninitialized(tmpDir, { configOverride: sharedBaseConfig });
-            const resolved = await context.resolveTargetPath('lib/utils/utils.ts');
-            expect(resolved).toBe(path.join(tmpDir, 'src', 'widgets', 'brutx', 'shared', 'utils.ts'));
+            const shared = path.join(tmpDir, 'src', 'widgets', 'brutx', 'shared');
+            expect(await context.resolveTargetPath('lib/utils.ts')).toBe(path.join(shared, 'utils.ts'));
+            expect(await context.resolveTargetPath('lib/utils/utils.ts')).toBe(path.join(shared, 'lib', 'utils', 'utils.ts'));
         });
 
         it('resolves lib/{name} to sharedBase/lib/{name}', async () => {

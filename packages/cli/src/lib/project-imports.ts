@@ -1,6 +1,8 @@
 import path from 'node:path';
-import { isStyleReference, SfcAstEngine, type ImportRewriteContext } from 'brutx-shared-vue/ast';
-import { getModuleFileExtension, getModuleSpecifierPath, isModuleExtensionSubstitution } from 'brutx-shared-vue/module-resolver';
+import { DEFAULT_LIB_EXCLUDE } from 'brutx-shared-vue';
+import { getModuleDependencyKind, getModuleDependencyResolutionMode, isStyleReference, SfcAstEngine, type ImportRewriteContext, type ModuleReference } from 'brutx-shared-vue/ast';
+import { createModuleResolver, decodeStyleAssetPath, getModuleFileExtension, getModuleSpecifierPath, isModuleExtensionSubstitution } from 'brutx-shared-vue/module-resolver';
+import { toPosixPath } from 'brutx-shared-vue/path';
 import { REGISTRY_IMPORT_ROOT, REGISTRY_PATH_PREFIXES, REGISTRY_UTILS_EXTENSION, REGISTRY_UTILS_MODULE } from './constants.js';
 import type { AliasConfig } from './types.js';
 
@@ -50,6 +52,45 @@ function projectUtilsImport(specifier: string, alias: string, exact: boolean): s
 export function registryImportProjectionKey({ specifier, kind }: Pick<ImportRewriteContext, 'specifier' | 'kind'>): string {
     if (isStyleReference(kind)) return `${kind}:${specifier}`;
     return kind === 'template-asset' ? `template:${specifier}` : specifier;
+}
+
+interface RegistryRelativeImport {
+    authoredPath: string;
+    requestedPath: string;
+    registryPath: string;
+}
+
+export type RegistryRelativeImportResolver = (importer: string, reference: ModuleReference) => RegistryRelativeImport | undefined;
+
+export function isRegistryRelativeReference({ kind, specifier }: Pick<ModuleReference, 'kind' | 'specifier'>): boolean {
+    if (kind === 'require' || specifier.startsWith(REGISTRY_IMPORT_ROOT)) return false;
+    const specifierPath = getModuleSpecifierPath(specifier);
+    if (kind === 'style-asset') return !path.posix.isAbsolute(toPosixPath(decodeStyleAssetPath(specifierPath)));
+    return /^\.{1,2}(?:\/|$)/u.test(toPosixPath(specifierPath));
+}
+
+export function createRegistryRelativeImportResolver(rootDir: string, filePaths: Iterable<string>): RegistryRelativeImportResolver {
+    const paths = [...filePaths, ...[...DEFAULT_LIB_EXCLUDE].map(file => `${REGISTRY_PATH_PREFIXES.lib}${file}`)];
+    const files = new Set(paths.map(file => toPosixPath(path.resolve(rootDir, toPosixPath(file)))));
+    const resolver = createModuleResolver({ rootDir, fileExists: file => files.has(file) });
+    return (importer, reference) => {
+        const source = toPosixPath(importer);
+        if (!registryImportAlias(REGISTRY_IMPORT_ROOT + source) || !isRegistryRelativeReference(reference)) return undefined;
+
+        const { kind, specifier } = reference;
+        const specifierPath = getModuleSpecifierPath(specifier);
+        const authoredPath = toPosixPath(kind === 'style-asset' ? decodeStyleAssetPath(specifierPath) : specifierPath);
+        const mode = getModuleDependencyResolutionMode(getModuleDependencyKind(reference));
+        const resolved = resolver.resolve(path.resolve(rootDir, source), specifier, mode);
+        if (resolved.kind !== 'internal' || !resolved.normalizedPath
+            || !registryImportAlias(REGISTRY_IMPORT_ROOT + resolved.normalizedPath)) return undefined;
+
+        return {
+            authoredPath,
+            requestedPath: path.posix.join(path.posix.dirname(source), authoredPath).replace(/\/$/u, ''),
+            registryPath: resolved.normalizedPath,
+        };
+    };
 }
 
 export function createRegistryImportAliasProjection(
