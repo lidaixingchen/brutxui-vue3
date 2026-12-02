@@ -370,7 +370,6 @@ export class DependencyResolver {
         const rewrittenSpecifiers = new Map<string, string>();
         const rewrittenStyles = new Map<string, string>();
         const resolvedReferences: NonNullable<RewrittenModuleSource['resolvedReferences']>[number][] = [];
-        const importerPath = this.getDeliveryTarget(filename, groups, knownComponents)?.path;
         for (const { kind, specifier } of analyzed.analysis.references) {
             if (!isStyleReference(kind)) continue;
             const key = `${kind}:${specifier}`;
@@ -388,15 +387,8 @@ export class DependencyResolver {
                 throw new Error(`Unable to deliver style reference "${specifier}" from "${filename}": source "${resolvedPath}" is outside the Registry component, shared and assets directories.`);
             }
             const suffix = specifier.slice(getModuleSpecifierPath(specifier).length);
-            let deliveryPrefix = '@/';
-            let deliveredPath = target.path;
-            if (importerPath?.startsWith(COMPONENT_DELIVERY_PREFIX) && target.path.startsWith(COMPONENT_DELIVERY_PREFIX)) {
-                // 两端共用组件安装根，项目的组件别名不影响相对位置。
-                deliveredPath = path.posix.relative(path.posix.dirname(importerPath), target.path);
-                deliveryPrefix = deliveredPath.startsWith('../') ? '' : './';
-            }
-            const rewrittenSpecifier = deliveryPrefix
-                + (kind === 'style-asset' ? encodeStyleAssetPath(deliveredPath) : deliveredPath) + suffix;
+            const deliveryPath = kind === 'style-asset' ? encodeStyleAssetPath(target.path) : target.path;
+            const rewrittenSpecifier = `@/${deliveryPath}${suffix}`;
             const assetDeliveryPath = !target.group || target.group.context === 'locale' ? target.path : undefined;
             rewrittenStyles.set(key, rewrittenSpecifier);
             resolvedReferences.push({ specifier: rewrittenSpecifier, resolvedPath, assetDeliveryPath });

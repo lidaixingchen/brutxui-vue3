@@ -94,17 +94,23 @@ describe('ProjectContext', () => {
             ...sampleConfig, aliases, sharedBase,
         }), 'utf-8');
         const context = await ProjectContext.load(projectCwd, { fs });
-        const [vue, css, image] = await projectRegistryFiles(context, [
+        const [vue, css, image, theme, cardIcon] = await projectRegistryFiles(context, [
             {
                 path: 'components/ui/badge/Badge.vue', type: 'registry:ui',
                 content: '<template><div /></template>\n<style scoped lang="postcss" src="@/assets/skins/print style.postcss"></style>\n'
-                    + '<style>.badge { background: url("@/assets/icon%20art.svg?url#mark"); }</style>',
+                    + '<style>.badge { background: url("@/assets/icon%20art.svg?url#mark"); }</style>\n'
+                    + '<style src="@/components/ui/badge/theme.css"></style>',
             },
             {
                 path: 'assets/skins/print style.postcss', type: 'registry:ui',
                 content: '.badge { background: url(@/assets/icon%20art.svg?url#mark), url(/public.svg); }',
             },
             { path: 'assets/icon art.svg', type: 'registry:lib', content: '<svg />' },
+            {
+                path: 'components/ui/badge/theme.css', type: 'registry:ui',
+                content: '.badge { background: url("@/components/ui/card/icon%20art.svg?url#mark"); }',
+            },
+            { path: 'components/ui/card/icon art.svg', type: 'registry:ui', content: '<svg />' },
         ]);
         const sharedPath = sharedBase ? 'foundation/assets' : 'assets';
         expect(css.relativePath).toBe(`src/${sharedPath}/skins/print style.postcss`);
@@ -112,7 +118,11 @@ describe('ProjectContext', () => {
         expect(vue.content).toContain(`src="../../../${sharedPath}/skins/print style.postcss"`);
         expect(vue.content).toContain(`url("../../../${sharedPath}/icon%20art.svg?url#mark")`);
         expect(css.content).toContain('url(../icon%20art.svg?url#mark), url(/public.svg)');
+        expect(vue.content).toContain('src="./theme.css"');
+        expect(theme.content).toContain('url("../card/icon%20art.svg?url#mark")');
+        expect(cardIcon.relativePath).toBe('src/kit/ui/card/icon art.svg');
         expect(vue.imports).toEqual({
+            'style-src:@/components/ui/badge/theme.css': './theme.css',
             'style-src:@/assets/skins/print style.postcss': `../../../${sharedPath}/skins/print style.postcss`,
             'style-asset:@/assets/icon%20art.svg?url#mark': `../../../${sharedPath}/icon%20art.svg?url#mark`,
         });

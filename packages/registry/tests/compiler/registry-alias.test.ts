@@ -262,20 +262,20 @@ describe('Registry component alias compilation', () => {
             const item = items.get('button')!;
             const files = new Map(item.files.map(file => [file.path, file.content]));
             expect(files.get('components/ui/button/Button.vue')).toContain('src="@/assets/print/print style.postcss"');
-            expect(files.get('components/ui/button/Button.vue')).toContain('src="./sidecar/palette.pcss"');
+            expect(files.get('components/ui/button/Button.vue')).toContain('src="@/components/ui/button/sidecar/palette.pcss"');
             expect(files.get('components/ui/button/Button.vue')).toContain('src="fixture-style/main.css"');
-            expect(files.get('components/ui/button/Button.vue')).toContain('url(./fixture-style/icon.svg)');
+            expect(files.get('components/ui/button/Button.vue')).toContain('url(@/components/ui/button/fixture-style/icon.svg)');
             expect(files.get('components/ui/button/Button.vue')).toContain("url('@/assets/icon%20with%20%28space%29.svg?url#mark')");
             expect(files.get('components/ui/button/Button.vue')).toContain('url(@fixture/icons/icon.svg?url)');
-            expect(files.get('components/ui/button/Button.vue')).toContain('url(../card/icon.svg?url#mark)');
+            expect(files.get('components/ui/button/Button.vue')).toContain('url(@/components/ui/card/icon.svg?url#mark)');
             expect(files.get('components/ui/button/Button.vue')).toContain(
                 'url(@/assets/emoji%F0%9F%98%80.svg), url("@/assets/emoji%F0%9F%98%80.svg?url#mark")',
             );
             expect(files.get('assets/print/print style.postcss')).toContain('url(@/assets/print/icon.svg?url#mark), url(/common.svg)');
             expect(files.get('components/ui/button/sidecar/palette.pcss')).toBe(
-                '@import url(./nested/ink.css); .badge { background: url(./icon.svg?url#mark); }',
+                '@import url(@/components/ui/button/sidecar/nested/ink.css); .badge { background: url(@/components/ui/button/sidecar/icon.svg?url#mark); }',
             );
-            expect(files.get('components/ui/button/sidecar/nested/ink.css')).toBe('.ink { background: url(../icon.svg?url#mark); }');
+            expect(files.get('components/ui/button/sidecar/nested/ink.css')).toBe('.ink { background: url(@/components/ui/button/sidecar/icon.svg?url#mark); }');
             expect(files.get('assets/print/icon.svg')).toBe('<svg id="print" />');
             expect(files.get('components/ui/button/sidecar/icon.svg')).toBe('<svg id="script" />');
             expect(files.get('assets/icon with (space).svg')).toBe('<svg id="inline" />');
