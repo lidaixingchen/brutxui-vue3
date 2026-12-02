@@ -23,7 +23,6 @@ import { useDatePicker } from '@/composables/useDatePicker'
 type TriggerVariantProps = VariantProps<typeof datePickerTriggerVariants>
 
 interface DatePickerRootProps extends DatePickerProps {
-    open?: boolean
     size?: NonNullable<TriggerVariantProps['size']>
     variant?: NonNullable<TriggerVariantProps['variant']>
 }
@@ -48,9 +47,7 @@ const props = withDefaults(defineProps<DatePickerRootProps>(), {
     class: undefined,
 })
 
-const emit = defineEmits<DatePickerEmits & {
-    'update:open': [value: boolean]
-}>()
+const emit = defineEmits<DatePickerEmits>()
 
 const { t } = useLocale()
 

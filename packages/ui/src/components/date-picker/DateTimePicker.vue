@@ -24,7 +24,6 @@ import { type DateTimePickerEmits, type DateTimePickerProps } from './types'
 type TriggerVariantProps = VariantProps<typeof datePickerTriggerVariants>
 
 interface Props extends DateTimePickerProps {
-    open?: boolean
     size?: NonNullable<TriggerVariantProps['size']>
     variant?: NonNullable<TriggerVariantProps['variant']>
 }
@@ -51,9 +50,7 @@ const props = withDefaults(defineProps<Props>(), {
     class: undefined,
 })
 
-const emit = defineEmits<DateTimePickerEmits & {
-    'update:open': [value: boolean]
-}>()
+const emit = defineEmits<DateTimePickerEmits>()
 
 const { t } = useLocale()
 

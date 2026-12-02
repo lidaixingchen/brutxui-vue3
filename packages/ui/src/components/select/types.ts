@@ -27,4 +27,5 @@ export interface SelectProps {
     triggerClass?: string
     contentClass?: string
     itemVariant?: 'default' | 'primary' | 'secondary'
+    modelValue?: string
 }

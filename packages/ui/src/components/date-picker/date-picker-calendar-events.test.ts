@@ -48,6 +48,38 @@ async function click(element: HTMLElement) {
     await flushPromises()
 }
 
+describe('date picker panel binding', () => {
+    const pickers = { DatePicker, DateTimePicker, WeekPicker, MonthPicker, YearPicker }
+
+    it.each(Object.entries(pickers))('%s opens locally when open is omitted', async (_name, component) => {
+        const wrapper = mount(component, options)
+        const trigger = wrapper.get('[role="combobox"]')
+
+        expect(trigger.attributes('aria-expanded')).toBe('false')
+        await trigger.trigger('click')
+        expect(trigger.attributes('aria-expanded')).toBe('true')
+        expect(wrapper.emitted('update:open')).toEqual([[true]])
+    })
+
+    it.each(Object.entries(pickers))('%s applies the parent open state after emitting the request', async (_name, component) => {
+        const wrapper = mount(component, { ...options, props: { open: false } })
+        const trigger = wrapper.get('[role="combobox"]')
+
+        await trigger.trigger('click')
+        expect(trigger.attributes('aria-expanded')).toBe('false')
+        expect(wrapper.emitted('update:open')).toEqual([[true]])
+
+        await wrapper.setProps({ open: true })
+        expect(trigger.attributes('aria-expanded')).toBe('true')
+        await trigger.trigger('click')
+        expect(trigger.attributes('aria-expanded')).toBe('true')
+        expect(wrapper.emitted('update:open')).toContainEqual([false])
+
+        await wrapper.setProps({ open: false })
+        expect(trigger.attributes('aria-expanded')).toBe('false')
+    })
+})
+
 describe('real v-calendar selection events', () => {
     it.each([DatePickerPanel, DateTimePickerPanel])(
         'synchronizes the day highlight and emits only for day activation (%#)',

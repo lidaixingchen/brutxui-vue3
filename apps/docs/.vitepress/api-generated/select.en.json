@@ -652,8 +652,8 @@
           "description": "The currently selected string value, controlled with v-model; it may be undefined when nothing is selected.",
           "notes": [],
           "source": {
-            "file": "packages/ui/src/components/select/Select.vue",
-            "line": 34
+            "file": "packages/ui/src/components/select/types.ts",
+            "line": 30
           },
           "origin": "declared",
           "required": false,

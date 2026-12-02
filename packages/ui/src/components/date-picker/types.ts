@@ -22,14 +22,22 @@ export interface DatePickerShortcut {
     value: Date | (() => Date)
 }
 
-export interface DatePickerProps extends DatePickerBaseProps {
+interface DatePickerOpenProps extends DatePickerBaseProps {
+    open?: boolean
+}
+
+interface DatePickerOpenEmits {
+    'update:open': [value: boolean]
+}
+
+export interface DatePickerProps extends DatePickerOpenProps {
     modelValue?: Date | null
     placeholder?: string
     shortcuts?: DatePickerShortcut[]
     ariaLabelledby?: string
 }
 
-export interface DatePickerEmits {
+export interface DatePickerEmits extends DatePickerOpenEmits {
     'update:modelValue': [value: Date | null]
     change: [value: Date | null]
     open: []
@@ -62,7 +70,7 @@ export interface DatePickerRangeEmits {
 
 // ---- DateTimePicker ----
 
-export interface DateTimePickerProps extends DatePickerBaseProps {
+export interface DateTimePickerProps extends DatePickerOpenProps {
     modelValue?: Date | null
     showSeconds?: boolean
     timeStep?: { hour?: number; minute?: number; second?: number }
@@ -71,7 +79,7 @@ export interface DateTimePickerProps extends DatePickerBaseProps {
     ariaLabelledby?: string
 }
 
-export interface DateTimePickerEmits {
+export interface DateTimePickerEmits extends DatePickerOpenEmits {
     'update:modelValue': [value: Date | null]
     change: [value: Date | null]
     open: []
@@ -80,14 +88,14 @@ export interface DateTimePickerEmits {
 
 // ---- WeekPicker ----
 
-export interface WeekPickerProps extends DatePickerBaseProps {
+export interface WeekPickerProps extends DatePickerOpenProps {
     modelValue?: Date | null
     weekStartsOn?: 0 | 1
     placeholder?: string
     shortcuts?: DatePickerShortcut[]
 }
 
-export interface WeekPickerEmits {
+export interface WeekPickerEmits extends DatePickerOpenEmits {
     'update:modelValue': [value: Date | null]
     change: [value: Date | null]
     open: []
@@ -96,12 +104,12 @@ export interface WeekPickerEmits {
 
 // ---- MonthPicker ----
 
-export interface MonthPickerProps extends DatePickerBaseProps {
+export interface MonthPickerProps extends DatePickerOpenProps {
     modelValue?: Date | null
     placeholder?: string
 }
 
-export interface MonthPickerEmits {
+export interface MonthPickerEmits extends DatePickerOpenEmits {
     'update:modelValue': [value: Date | null]
     change: [value: Date | null]
     open: []
@@ -110,12 +118,12 @@ export interface MonthPickerEmits {
 
 // ---- YearPicker ----
 
-export interface YearPickerProps extends DatePickerBaseProps {
+export interface YearPickerProps extends DatePickerOpenProps {
     modelValue?: Date | null
     placeholder?: string
 }
 
-export interface YearPickerEmits {
+export interface YearPickerEmits extends DatePickerOpenEmits {
     'update:modelValue': [value: Date | null]
     change: [value: Date | null]
     open: []

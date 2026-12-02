@@ -19,7 +19,6 @@ import { type YearPickerEmits, type YearPickerProps } from './types'
 type TriggerVariantProps = VariantProps<typeof datePickerTriggerVariants>
 
 interface Props extends YearPickerProps {
-    open?: boolean
     size?: NonNullable<TriggerVariantProps['size']>
     variant?: NonNullable<TriggerVariantProps['variant']>
 }
@@ -42,9 +41,7 @@ const props = withDefaults(defineProps<Props>(), {
     class: undefined,
 })
 
-const emit = defineEmits<YearPickerEmits & {
-    'update:open': [value: boolean]
-}>()
+const emit = defineEmits<YearPickerEmits>()
 
 const { t } = useLocale()
 

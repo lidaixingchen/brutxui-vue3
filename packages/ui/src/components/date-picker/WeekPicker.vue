@@ -19,7 +19,6 @@ import { type WeekPickerEmits, type WeekPickerProps } from './types'
 type TriggerVariantProps = VariantProps<typeof datePickerTriggerVariants>
 
 interface Props extends WeekPickerProps {
-    open?: boolean
     size?: NonNullable<TriggerVariantProps['size']>
     variant?: NonNullable<TriggerVariantProps['variant']>
 }
@@ -44,9 +43,7 @@ const props = withDefaults(defineProps<Props>(), {
     class: undefined,
 })
 
-const emit = defineEmits<WeekPickerEmits & {
-    'update:open': [value: boolean]
-}>()
+const emit = defineEmits<WeekPickerEmits>()
 
 const { t } = useLocale()
 

@@ -31,7 +31,7 @@ const {
     contentClass = undefined,
     itemVariant = 'default',
     modelValue: parentValue = undefined,
-} = defineProps<SelectProps & { modelValue?: string }>()
+} = defineProps<SelectProps>()
 
 const { t } = useLocale()
 const computedPlaceholder = computed(() => placeholder ?? t('select.placeholder'))

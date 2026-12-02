@@ -11,42 +11,6 @@
       },
       "members": [
         {
-          "id": "api-component_3Adate_2Dpicker_2FDatePicker-props-open",
-          "name": "open",
-          "kind": "props",
-          "type": {
-            "text": "boolean | undefined",
-            "literals": [
-              "false",
-              "true"
-            ],
-            "references": []
-          },
-          "description": "受控的面板开关状态，通过 v-model:open 接收组件发出的开关请求。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/DatePicker.vue",
-            "line": 26
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "value",
-              "text": "undefined",
-              "source": {
-                "file": "packages/ui/src/components/date-picker/DatePicker.vue"
-              }
-            },
-            "resolution": {
-              "kind": "resolved",
-              "text": "undefined"
-            },
-            "fallback": "为 undefined 时使用组件内部开关状态，初始为关闭。"
-          }
-        },
-        {
           "id": "api-component_3Adate_2Dpicker_2FDatePicker-props-size",
           "name": "size",
           "kind": "props",
@@ -64,7 +28,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DatePicker.vue",
-            "line": 27
+            "line": 26
           },
           "origin": "declared",
           "required": false,
@@ -101,7 +65,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DatePicker.vue",
-            "line": 28
+            "line": 27
           },
           "origin": "declared",
           "required": false,
@@ -135,7 +99,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 26
+            "line": 34
           },
           "origin": "declared",
           "required": false,
@@ -167,7 +131,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 27
+            "line": 35
           },
           "origin": "declared",
           "required": false,
@@ -206,7 +170,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 28
+            "line": 36
           },
           "origin": "declared",
           "required": false,
@@ -238,7 +202,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 29
+            "line": 37
           },
           "origin": "declared",
           "required": false,
@@ -255,6 +219,42 @@
               "kind": "resolved",
               "text": "undefined"
             }
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FDatePicker-props-open",
+          "name": "open",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "受控的面板开关状态，通过 v-model:open 接收组件发出的开关请求。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/types.ts",
+            "line": 26
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/date-picker/DatePicker.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            },
+            "fallback": "为 undefined 时使用组件内部开关状态，初始为关闭。"
           }
         },
         {
@@ -1216,7 +1216,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 49
+            "line": 57
           },
           "origin": "declared",
           "required": false,
@@ -1248,7 +1248,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 50
+            "line": 58
           },
           "origin": "declared",
           "required": false,
@@ -1281,7 +1281,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 51
+            "line": 59
           },
           "origin": "declared",
           "required": false,
@@ -1314,7 +1314,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 52
+            "line": 60
           },
           "origin": "declared",
           "required": false,
@@ -1353,7 +1353,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 53
+            "line": 61
           },
           "origin": "declared",
           "required": false,
@@ -2082,42 +2082,6 @@
       },
       "members": [
         {
-          "id": "api-component_3Adate_2Dpicker_2FDateTimePicker-props-open",
-          "name": "open",
-          "kind": "props",
-          "type": {
-            "text": "boolean | undefined",
-            "literals": [
-              "false",
-              "true"
-            ],
-            "references": []
-          },
-          "description": "受控的面板开关状态，通过 v-model:open 接收组件发出的开关请求。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/DateTimePicker.vue",
-            "line": 27
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "value",
-              "text": "undefined",
-              "source": {
-                "file": "packages/ui/src/components/date-picker/DateTimePicker.vue"
-              }
-            },
-            "resolution": {
-              "kind": "resolved",
-              "text": "undefined"
-            },
-            "fallback": "为 undefined 时使用组件内部开关状态，初始为关闭。"
-          }
-        },
-        {
           "id": "api-component_3Adate_2Dpicker_2FDateTimePicker-props-size",
           "name": "size",
           "kind": "props",
@@ -2135,7 +2099,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DateTimePicker.vue",
-            "line": 28
+            "line": 27
           },
           "origin": "declared",
           "required": false,
@@ -2172,7 +2136,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DateTimePicker.vue",
-            "line": 29
+            "line": 28
           },
           "origin": "declared",
           "required": false,
@@ -2206,7 +2170,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 66
+            "line": 74
           },
           "origin": "declared",
           "required": false,
@@ -2241,7 +2205,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 67
+            "line": 75
           },
           "origin": "declared",
           "required": false,
@@ -2273,7 +2237,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 68
+            "line": 76
           },
           "origin": "declared",
           "required": false,
@@ -2306,7 +2270,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 69
+            "line": 77
           },
           "origin": "declared",
           "required": false,
@@ -2345,7 +2309,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 70
+            "line": 78
           },
           "origin": "declared",
           "required": false,
@@ -2377,7 +2341,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 71
+            "line": 79
           },
           "origin": "declared",
           "required": false,
@@ -2394,6 +2358,42 @@
               "kind": "resolved",
               "text": "undefined"
             }
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FDateTimePicker-props-open",
+          "name": "open",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "受控的面板开关状态，通过 v-model:open 接收组件发出的开关请求。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/types.ts",
+            "line": 26
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/date-picker/DateTimePicker.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            },
+            "fallback": "为 undefined 时使用组件内部开关状态，初始为关闭。"
           }
         },
         {
@@ -3186,42 +3186,6 @@
       },
       "members": [
         {
-          "id": "api-component_3Adate_2Dpicker_2FMonthPicker-props-open",
-          "name": "open",
-          "kind": "props",
-          "type": {
-            "text": "boolean | undefined",
-            "literals": [
-              "false",
-              "true"
-            ],
-            "references": []
-          },
-          "description": "受控的面板开关状态，通过 v-model:open 接收组件发出的开关请求。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/MonthPicker.vue",
-            "line": 22
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "value",
-              "text": "undefined",
-              "source": {
-                "file": "packages/ui/src/components/date-picker/MonthPicker.vue"
-              }
-            },
-            "resolution": {
-              "kind": "resolved",
-              "text": "undefined"
-            },
-            "fallback": "为 undefined 时使用组件内部开关状态，初始为关闭。"
-          }
-        },
-        {
           "id": "api-component_3Adate_2Dpicker_2FMonthPicker-props-size",
           "name": "size",
           "kind": "props",
@@ -3239,7 +3203,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/MonthPicker.vue",
-            "line": 23
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -3276,7 +3240,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/MonthPicker.vue",
-            "line": 24
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -3310,7 +3274,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 100
+            "line": 108
           },
           "origin": "declared",
           "required": false,
@@ -3342,7 +3306,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 101
+            "line": 109
           },
           "origin": "declared",
           "required": false,
@@ -3360,6 +3324,42 @@
               "text": "undefined"
             },
             "fallback": "为 undefined 或 null 时读取 datePicker.monthPlaceholder，简体中文文案为“选择月份”。"
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FMonthPicker-props-open",
+          "name": "open",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "受控的面板开关状态，通过 v-model:open 接收组件发出的开关请求。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/types.ts",
+            "line": 26
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/date-picker/MonthPicker.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            },
+            "fallback": "为 undefined 时使用组件内部开关状态，初始为关闭。"
           }
         },
         {
@@ -4278,42 +4278,6 @@
       },
       "members": [
         {
-          "id": "api-component_3Adate_2Dpicker_2FWeekPicker-props-open",
-          "name": "open",
-          "kind": "props",
-          "type": {
-            "text": "boolean | undefined",
-            "literals": [
-              "false",
-              "true"
-            ],
-            "references": []
-          },
-          "description": "受控的面板开关状态，通过 v-model:open 接收组件发出的开关请求。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/WeekPicker.vue",
-            "line": 22
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "value",
-              "text": "undefined",
-              "source": {
-                "file": "packages/ui/src/components/date-picker/WeekPicker.vue"
-              }
-            },
-            "resolution": {
-              "kind": "resolved",
-              "text": "undefined"
-            },
-            "fallback": "为 undefined 时使用组件内部开关状态，初始为关闭。"
-          }
-        },
-        {
           "id": "api-component_3Adate_2Dpicker_2FWeekPicker-props-size",
           "name": "size",
           "kind": "props",
@@ -4331,7 +4295,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/WeekPicker.vue",
-            "line": 23
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -4368,7 +4332,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/WeekPicker.vue",
-            "line": 24
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -4402,7 +4366,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 84
+            "line": 92
           },
           "origin": "declared",
           "required": false,
@@ -4437,7 +4401,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 85
+            "line": 93
           },
           "origin": "declared",
           "required": false,
@@ -4469,7 +4433,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 86
+            "line": 94
           },
           "origin": "declared",
           "required": false,
@@ -4508,7 +4472,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 87
+            "line": 95
           },
           "origin": "declared",
           "required": false,
@@ -4525,6 +4489,42 @@
               "kind": "resolved",
               "text": "[]"
             }
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FWeekPicker-props-open",
+          "name": "open",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "受控的面板开关状态，通过 v-model:open 接收组件发出的开关请求。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/types.ts",
+            "line": 26
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/date-picker/WeekPicker.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            },
+            "fallback": "为 undefined 时使用组件内部开关状态，初始为关闭。"
           }
         },
         {
@@ -5283,42 +5283,6 @@
       },
       "members": [
         {
-          "id": "api-component_3Adate_2Dpicker_2FYearPicker-props-open",
-          "name": "open",
-          "kind": "props",
-          "type": {
-            "text": "boolean | undefined",
-            "literals": [
-              "false",
-              "true"
-            ],
-            "references": []
-          },
-          "description": "受控的面板开关状态，通过 v-model:open 接收组件发出的开关请求。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/YearPicker.vue",
-            "line": 22
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "value",
-              "text": "undefined",
-              "source": {
-                "file": "packages/ui/src/components/date-picker/YearPicker.vue"
-              }
-            },
-            "resolution": {
-              "kind": "resolved",
-              "text": "undefined"
-            },
-            "fallback": "为 undefined 时使用组件内部开关状态，初始为关闭。"
-          }
-        },
-        {
           "id": "api-component_3Adate_2Dpicker_2FYearPicker-props-size",
           "name": "size",
           "kind": "props",
@@ -5336,7 +5300,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/YearPicker.vue",
-            "line": 23
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -5373,7 +5337,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/YearPicker.vue",
-            "line": 24
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -5407,7 +5371,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 114
+            "line": 122
           },
           "origin": "declared",
           "required": false,
@@ -5439,7 +5403,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 115
+            "line": 123
           },
           "origin": "declared",
           "required": false,
@@ -5457,6 +5421,42 @@
               "text": "undefined"
             },
             "fallback": "为 undefined 或 null 时读取 datePicker.yearPlaceholder，简体中文文案为“选择年”。"
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FYearPicker-props-open",
+          "name": "open",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "受控的面板开关状态，通过 v-model:open 接收组件发出的开关请求。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/types.ts",
+            "line": 26
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/date-picker/YearPicker.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            },
+            "fallback": "为 undefined 时使用组件内部开关状态，初始为关闭。"
           }
         },
         {

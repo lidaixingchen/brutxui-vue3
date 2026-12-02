@@ -19,7 +19,6 @@ import { type MonthPickerEmits, type MonthPickerProps } from './types'
 type TriggerVariantProps = VariantProps<typeof datePickerTriggerVariants>
 
 interface Props extends MonthPickerProps {
-    open?: boolean
     size?: NonNullable<TriggerVariantProps['size']>
     variant?: NonNullable<TriggerVariantProps['variant']>
 }
@@ -42,9 +41,7 @@ const props = withDefaults(defineProps<Props>(), {
     class: undefined,
 })
 
-const emit = defineEmits<MonthPickerEmits & {
-    'update:open': [value: boolean]
-}>()
+const emit = defineEmits<MonthPickerEmits>()
 
 const { t } = useLocale()
 
