@@ -2,7 +2,7 @@ import { Command } from 'commander';
 import { createRequire } from 'module';
 import { CliError } from './lib/error.js';
 import { getCliErrorAdvice } from './lib/error-advice.js';
-import { setGlobalDryRun } from './lib/global-dry-run.js';
+import { printDryRunAction, setGlobalDryRun } from './lib/global-dry-run.js';
 import { logger, VERBOSE_LEVEL_NONE, VERBOSE_LEVEL_STEP, VERBOSE_LEVEL_TRACE } from './lib/logger.js';
 
 const require = createRequire(import.meta.url);
@@ -17,7 +17,15 @@ program
     .option('--verbose', 'Show detailed error output', false)
     .option('--dry-run', 'Global dry-run: simulate all write operations without touching disk', false)
     .option('--verbose-level <level>', 'Verbose output level (1=steps, 2=details, 3=trace)', '0')
-    .option('--require-signature', 'Strict mode: fail when manifest signature is invalid (default: warn)', false);
+    .option('--require-signature', 'Strict mode: fail when manifest signature is invalid (default: warn)', false)
+    .hook('preAction', (_root, action) => {
+        // 各级命令独立解析选项，任一级的 true 都应生效。
+        let command: Command | null = action;
+        while (command && command.getOptionValue('dryRun') !== true) {
+            command = command.parent;
+        }
+        setGlobalDryRun(command !== null);
+    });
 
 program
     .command('init')
@@ -229,7 +237,21 @@ program
             process.exit(1);
         }
         const { clearCache } = await import('./lib/storage/cache-storage.js');
-        await clearCache(maxAgeDays);
+        const preview = await clearCache(maxAgeDays);
+        if (preview) {
+            const { dir, exists, matchingEntries } = preview;
+            if (!exists) {
+                logger.info(`Cache directory does not exist: ${dir}`);
+            } else if (matchingEntries === undefined) {
+                printDryRunAction('clear cache directory', dir);
+            } else if (matchingEntries === 0) {
+                logger.info(`No cache entries older than ${maxAgeDays} day(s) in: ${dir}`);
+            } else {
+                const entries = matchingEntries === 1 ? 'entry' : 'entries';
+                printDryRunAction(`clear ${matchingEntries} cache ${entries} older than ${maxAgeDays} day(s) in`, dir);
+            }
+            return;
+        }
         if (maxAgeDays !== undefined) {
             logger.success(`Cleared cache entries older than ${maxAgeDays} day(s).`);
         } else {
@@ -238,8 +260,7 @@ program
     });
 
 async function main(): Promise<void> {
-    // 在 commander 解析前应用全局 dry-run 和 verbose level。
-    // 命令 action 在 parseAsync 期间执行，全局选项必须先于 action 生效。
+    // 在 Commander 解析前应用日志和签名选项。
     const preprocessedArgv = preprocessArgv(process.argv);
     applyGlobalOptionsFromArgv(preprocessedArgv);
 
@@ -316,25 +337,16 @@ function preprocessArgv(argv: string[]): string[] {
 }
 
 /**
- * 在 commander 解析前从预处理后的 argv 应用全局 dry-run 和 verbose level。
+ * 在 Commander 解析前从预处理后的 argv 应用日志和签名选项。
  * 调用方应先经过 preprocessArgv 处理，使 -v/-vv/-vvv 统一为 --verbose-level。
  * 命令 action 在 parseAsync 期间执行，全局选项必须先于 action 生效。
- * 环境变量 BRUTX_DRY_RUN=1 / BRUTX_VERBOSE 由各自模块自动检测，这里只处理 CLI flag。
+ * 环境变量 BRUTX_VERBOSE 由日志模块自动检测，这里只处理 CLI flag。
  * 与 preprocessArgv 一致：`--` 分隔符之后的参数视为位置参数，不参与全局选项扫描。
  */
 function applyGlobalOptionsFromArgv(argv: string[]): void {
     // 只扫描 `--` 分隔符之前的参数（分隔符之后的内容会原样传给位置参数）
     const separatorIdx = argv.indexOf('--');
     const optionsArgv = separatorIdx === -1 ? argv : argv.slice(0, separatorIdx);
-
-    // 全局与各子命令（add/update/remove 等）均注册了同名 `--dry-run` option。
-    // commander 解析子命令参数时，同名 flag 会被全局 option 捕获，子命令自身的
-    // options.dryRun 保持默认 false；因此这里对任意位置的 `--dry-run` 统一激活
-    // 全局 dry-run，再由各命令入口的 mergeDryRun() 合并生效。
-    // 进程内单命令执行，全局 dry-run 只作用于当前命令的写操作，不会波及其他命令。
-    if (optionsArgv.includes('--dry-run')) {
-        setGlobalDryRun(true);
-    }
 
     // --require-signature 全局 flag 激活严格签名模式（优先级最高，
     // 高于 BRUTX_REQUIRE_SIGNATURE 环境变量与 config.requireSignature）。

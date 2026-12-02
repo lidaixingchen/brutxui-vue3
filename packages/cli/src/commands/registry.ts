@@ -2,6 +2,7 @@ import { DiskFileSystemAdapter } from '../lib/fs/index.js';
 const defaultDiskFs = new DiskFileSystemAdapter();
 import path from 'path';
 import { resolveRegistrySources, readConfigSafe, isOfflineRequested, CliError, logger } from '../lib/index.js';
+import { isGlobalDryRun, printDryRunAction } from '../lib/global-dry-run.js';
 import { probeRegistrySource } from '../lib/registry-source.js';
 import type { RegistrySourceStatus } from '../lib/types.js';
 
@@ -14,8 +15,7 @@ export type { RegistrySourceStatus } from '../lib/types.js';
  *   - `brutx registry remove` —— 移除指定源
  */
 
-async function readConfigRaw(cwd: string): Promise<Record<string, unknown>> {
-    const configPath = path.join(cwd, 'components.json');
+async function readConfigRaw(configPath: string): Promise<Record<string, unknown>> {
     if (!(await defaultDiskFs.pathExists(configPath))) {
         throw new CliError('components.json not found. Run `brutx-vue init` first.', {
             code: 'CONFIG_NOT_FOUND',
@@ -69,7 +69,8 @@ export async function registryAdd(url: string, options: { cwd?: string }): Promi
         throw new CliError('Registry source URL must not be empty.');
     }
 
-    const raw = await readConfigRaw(cwd);
+    const configPath = path.resolve(cwd, 'components.json');
+    const raw = await readConfigRaw(configPath);
     const registries = Array.isArray(raw.registries)
         ? raw.registries.filter((u): u is string => typeof u === 'string' && u.length > 0)
         : [];
@@ -78,9 +79,13 @@ export async function registryAdd(url: string, options: { cwd?: string }): Promi
         logger.info(`Registry source already present: ${normalized}`);
         return;
     }
+    if (isGlobalDryRun()) {
+        printDryRunAction(`add registry source ${normalized} to`, configPath);
+        return;
+    }
 
     raw.registries = [...registries, normalized];
-    await defaultDiskFs.writeJson(path.join(cwd, 'components.json'), raw, { spaces: 2 });
+    await defaultDiskFs.writeJson(configPath, raw, { spaces: 2 });
     logger.success(`Added registry source: ${normalized}`);
 }
 
@@ -88,13 +93,18 @@ export async function registryRemove(url: string, options: { cwd?: string }): Pr
     const cwd = options.cwd ?? process.cwd();
     const normalized = url.trim();
 
-    const raw = await readConfigRaw(cwd);
+    const configPath = path.resolve(cwd, 'components.json');
+    const raw = await readConfigRaw(configPath);
     const registries = Array.isArray(raw.registries)
         ? raw.registries.filter((u): u is string => typeof u === 'string' && u.length > 0)
         : [];
 
     if (!registries.includes(normalized)) {
         logger.warn(`Registry source not found: ${normalized}`);
+        return;
+    }
+    if (isGlobalDryRun()) {
+        printDryRunAction(`remove registry source ${normalized} from`, configPath);
         return;
     }
 
@@ -106,6 +116,6 @@ export async function registryRemove(url: string, options: { cwd?: string }): Pr
         raw.registries = remaining;
     }
 
-    await defaultDiskFs.writeJson(path.join(cwd, 'components.json'), raw, { spaces: 2 });
+    await defaultDiskFs.writeJson(configPath, raw, { spaces: 2 });
     logger.success(`Removed registry source: ${normalized}`);
 }

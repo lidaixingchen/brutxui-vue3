@@ -9,6 +9,7 @@ import {
     CliError,
     logger,
 } from '../lib/index.js';
+import { isGlobalDryRun, printDryRunAction } from '../lib/global-dry-run.js';
 import { runProcess } from '../lib/run-process.js';
 import { init } from './init.js';
 
@@ -48,6 +49,11 @@ async function scaffoldProject(
     }
 }
 
+function scaffoldError(error: unknown): CliError {
+    const message = error instanceof Error ? error.message : String(error);
+    return new CliError(`Failed to scaffold project: ${message}`);
+}
+
 const VALID_PACKAGE_MANAGERS: readonly PackageManager[] = ['pnpm', 'yarn', 'bun', 'npm'];
 const VALID_TEMPLATES = Object.keys(TEMPLATES) as CreateTemplate[];
 // 首字符必须为字母/数字，且整体不允许为 "." 或 ".."（防止路径穿越把项目建到父目录；
@@ -77,10 +83,26 @@ export async function create(projectName: string, options: CreateOptions): Promi
     }
 
     const baseCwd = options.cwd ?? process.cwd();
+    try {
+        const baseDirectory = await defaultDiskFs.stat(baseCwd);
+        if (!baseDirectory.isDirectory()) {
+            throw new Error(`Working directory is not a directory: ${baseCwd}`);
+        }
+    } catch (error) {
+        throw scaffoldError(error);
+    }
+
     const projectDir = path.resolve(baseCwd, projectName);
 
     if (await defaultDiskFs.pathExists(projectDir)) {
         throw new CliError(`Directory "${projectName}" already exists.`);
+    }
+    if (isGlobalDryRun()) {
+        const { command, args } = getInstallCommand(packageManager);
+        printDryRunAction(`scaffold a project using ${TEMPLATES[template]}`, projectDir);
+        printDryRunAction('install dependencies', `${projectDir} (${[command, ...args].join(' ')})`);
+        printDryRunAction('configure BrutxUI', projectDir);
+        return;
     }
 
     logger.bold(`\nCreating project "${projectName}" with template "${TEMPLATES[template]}"...\n`);
@@ -91,8 +113,7 @@ export async function create(projectName: string, options: CreateOptions): Promi
         // 脚手架可能留下半成品目录；清理后重新抛出，保证失败后可以直接重试
         // （否则重试会命中上面的 pathExists 检查报 "Directory already exists"）
         await defaultDiskFs.remove(projectDir).catch(() => {});
-        const message = error instanceof Error ? error.message : String(error);
-        throw new CliError(`Failed to scaffold project: ${message}`);
+        throw scaffoldError(error);
     }
 
     logger.newLine();

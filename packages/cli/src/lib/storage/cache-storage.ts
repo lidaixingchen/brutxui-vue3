@@ -9,6 +9,7 @@ const DEFAULT_CACHE_DIR = path.join(os.homedir(), '.brutx-vue', 'cache');
 const DEFAULT_TTL = 3600000;
 const DEFAULT_MAX_ENTRIES = 200;
 const DEFAULT_MAX_BYTES = 50 * 1024 * 1024;
+const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
 
 const registryCacheScope = new AsyncLocalStorage<'read-only' | 'read-write'>();
 
@@ -62,6 +63,12 @@ export interface CacheStats {
     dir: string;
     entryCount: number;
     totalBytes: number;
+}
+
+export interface CacheClearPreview {
+    dir: string;
+    exists: boolean;
+    matchingEntries?: number;
 }
 
 export interface CacheStorageOptions {
@@ -245,15 +252,19 @@ export class CacheStorage {
         }
     }
 
-    public async clear(maxAgeDays?: number): Promise<void> {
-        if (!(await this.fs.pathExists(this.cacheDir))) return;
+    public async clear(maxAgeDays?: number): Promise<CacheClearPreview | undefined> {
+        const dryRun = isGlobalDryRun();
+        const exists = await this.fs.pathExists(this.cacheDir);
+        const preview = { dir: path.resolve(this.cacheDir), exists };
+        if (!exists) return dryRun ? preview : undefined;
 
         if (maxAgeDays === undefined || maxAgeDays <= 0) {
+            if (dryRun) return preview;
             await this.fs.remove(this.cacheDir);
             return;
         }
 
-        const maxAgeMs = maxAgeDays * 24 * 60 * 60 * 1000;
+        const maxAgeMs = maxAgeDays * MILLISECONDS_PER_DAY;
         const now = Date.now();
         const entries = await this.fs.readdir(this.cacheDir, { withFileTypes: true });
 
@@ -270,11 +281,10 @@ export class CacheStorage {
                     }
                 }),
         );
-        await Promise.all(
-            staleFiles
-                .filter((p: string | null): p is string => p !== null)
-                .map((fullPath: string) => this.fs.remove(fullPath).catch(() => {})),
-        );
+        const targets = staleFiles.filter((filePath): filePath is string => filePath !== null);
+        if (dryRun) return { ...preview, matchingEntries: targets.length };
+
+        await Promise.all(targets.map(filePath => this.fs.remove(filePath).catch(() => {})));
     }
 
     public async getStats(): Promise<CacheStats> {
@@ -339,7 +349,7 @@ export function createDefaultCacheStorage(fsAdapter: FileSystemAdapter = default
     });
 }
 
-export async function clearCache(maxAgeDays?: number): Promise<void> {
+export async function clearCache(maxAgeDays?: number): Promise<CacheClearPreview | undefined> {
     return createDefaultCacheStorage().clear(maxAgeDays);
 }
 
