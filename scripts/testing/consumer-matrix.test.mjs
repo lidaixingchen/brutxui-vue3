@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { EventEmitter } from 'node:events';
+import { EventEmitter, once } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -12,13 +12,13 @@ import {
     runConsumerMatrix,
 } from './consumer-matrix.mjs';
 
-const POLL_INTERVAL_MS = 20;
-const PROCESS_WAIT_TIMEOUT_MS = 5000;
+const SLOW_WORKER_DELAY_MS = 5000;
 const WORKER_DELAY_MS = 400;
 const FAILURE_DELAY_MS = 80;
 const FAILURE_EXIT_CODE = 7;
 
 const workerSource = String.raw`
+import { once } from 'node:events';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -30,11 +30,12 @@ const appendEvent = (event) => fs.appendFileSync(process.env.EVENTS_PATH, JSON.s
 const wait = (duration) => new Promise(resolve => setTimeout(resolve, duration));
 
 appendEvent('start');
-if (process.env.BARRIER_DIRECTORY) {
-    fs.writeFileSync(path.join(process.env.BARRIER_DIRECTORY, id), 'ready');
-    while (!fs.existsSync(path.join(process.env.BARRIER_DIRECTORY, 'release'))) {
-        await wait(Number(process.env.POLL_INTERVAL_MS));
-    }
+if (process.send) {
+    const release = once(process, 'message');
+    process.send('ready');
+    const [message] = await release;
+    if (message !== 'release') throw new Error('Expected the parent to release the worker.');
+    process.disconnect();
 }
 if (process.env.FAIL_ID === id) {
     await wait(Number(process.env.FAILURE_DELAY_MS));
@@ -87,13 +88,20 @@ function activeWorkerMaximum(events) {
     return maximum;
 }
 
-async function waitForFile(filePath) {
-    const startedAt = Date.now();
-    while (Date.now() - startedAt < PROCESS_WAIT_TIMEOUT_MS) {
-        if (fs.existsSync(filePath)) return;
-        await new Promise(resolve => setTimeout(resolve, POLL_INTERVAL_MS));
+async function waitForWorkerReady(child) {
+    const controller = new AbortController();
+    const options = { signal: controller.signal };
+    try {
+        const [message] = await Promise.race([
+            once(child, 'message', options),
+            once(child, 'close', options).then(([code, signal]) => {
+                throw new Error(`Fixture exited before becoming ready (${signal ?? code}).`);
+            }),
+        ]);
+        assert.equal(message, 'ready');
+    } finally {
+        controller.abort();
     }
-    throw new Error(`Timed out waiting for ${filePath}`);
 }
 
 test('consumer matrix uses one shared artifact with isolated per-consumer evidence and results', async () => {
@@ -109,8 +117,7 @@ test('consumer matrix uses one shared artifact with isolated per-consumer eviden
         const resultsDirectory = path.join(directory, 'results');
         const tests = ['U1', 'C1', 'C3'];
 
-        const barrierDirectory = path.join(directory, 'barrier');
-        fs.mkdirSync(barrierDirectory);
+        const firstWave = [];
         const execution = runConsumerMatrix({
             tests,
             scriptPath,
@@ -119,14 +126,19 @@ test('consumer matrix uses one shared artifact with isolated per-consumer eviden
             resultsDirectory,
             env: createWorkerEnvironment({
                 EVENTS_PATH: eventsPath,
-                BARRIER_DIRECTORY: barrierDirectory,
-                POLL_INTERVAL_MS: String(POLL_INTERVAL_MS),
                 WORKER_DELAY_MS: String(WORKER_DELAY_MS),
             }),
             processManager,
+            spawnProcess(command, args, options) {
+                if (firstWave.length === MAX_CONSUMER_CONCURRENCY) return spawn(command, args, options);
+                const child = spawn(command, args, { ...options, stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
+                firstWave.push(child);
+                return child;
+            },
         });
-        await Promise.all(tests.slice(0, MAX_CONSUMER_CONCURRENCY).map(id => waitForFile(path.join(barrierDirectory, id))));
-        fs.writeFileSync(path.join(barrierDirectory, 'release'), 'release');
+        assert.equal(firstWave.length, MAX_CONSUMER_CONCURRENCY);
+        await Promise.all(firstWave.map(waitForWorkerReady));
+        for (const child of firstWave) child.send('release');
         const outcomes = await execution;
 
         assert.equal(outcomes.length, tests.length);
@@ -244,7 +256,7 @@ test('consumer matrix propagates failures, stops active siblings, and records un
                 FAIL_ID: 'U1',
                 FAILURE_DELAY_MS: String(FAILURE_DELAY_MS),
                 FAILURE_EXIT_CODE: String(FAILURE_EXIT_CODE),
-                WORKER_DELAY_MS: String(PROCESS_WAIT_TIMEOUT_MS),
+                WORKER_DELAY_MS: String(SLOW_WORKER_DELAY_MS),
             }),
             processManager: new ProcessTreeManager(),
         });
@@ -269,7 +281,6 @@ const signalCases = [
 for (const [signal, expectedExitCode] of signalCases) {
     test(`${signal} cleans up tracked consumer children and exits with its conventional code`, async () => {
         const directory = createTempDirectory('brutx-consumer-matrix-signal-test-');
-        const readyPath = path.join(directory, 'worker.ready');
         const stoppedPath = path.join(directory, 'worker.stopped');
         const workerPath = path.join(directory, 'signal-worker.mjs');
         fs.writeFileSync(workerPath, [
@@ -278,16 +289,15 @@ for (const [signal, expectedExitCode] of signalCases) {
             "  fs.writeFileSync(process.env.STOPPED_PATH, 'stopped')",
             '  process.exit(0)',
             '})',
-            "fs.writeFileSync(process.env.READY_PATH, 'ready')",
-            'setInterval(() => {}, 1000)',
+            "process.on('disconnect', () => process.exit(0))",
+            "process.send('ready')",
         ].join('\n'));
 
         const processManager = new ProcessTreeManager();
         const worker = spawn(process.execPath, [workerPath], {
             detached: process.platform !== 'win32',
-            stdio: 'ignore',
+            stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
             env: createWorkerEnvironment({
-                READY_PATH: readyPath,
                 STOPPED_PATH: stoppedPath,
             }),
         });
@@ -295,7 +305,7 @@ for (const [signal, expectedExitCode] of signalCases) {
         processManager.track(worker, 'signal cleanup fixture');
 
         try {
-            await waitForFile(readyPath);
+            await waitForWorkerReady(worker);
             const signalTarget = new EventEmitter();
             let complete;
             const exitPromise = new Promise(resolve => {
