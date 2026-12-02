@@ -300,6 +300,22 @@ describe('BeforeAfter value normalization', () => {
         expect((input.element as HTMLInputElement).value).toBe('75')
     })
 
+    it('retains the exact controlled percentage when control is released', async () => {
+        const wrapper = mount(BeforeAfter, {
+            props: { ...baseProps, modelValue: 40.5, defaultValue: 75 },
+            ...localeProvide,
+        })
+        const input = wrapper.get<HTMLInputElement>('input[type="range"]')
+        const divider = wrapper.get<HTMLElement>('.bg-brutal-fg')
+        expect(input.element.valueAsNumber).toBe(40.5)
+        expect(divider.element.style.left).toBe('40.5%')
+
+        await wrapper.setProps({ modelValue: undefined })
+        expect(input.element.valueAsNumber).toBe(40.5)
+        await input.setValue('42')
+        expect(divider.element.style.left).toBe('42%')
+    })
+
     it('applies has-focus-visible ring on root', () => {
         const wrapper = mount(BeforeAfter, {
             props: baseProps,

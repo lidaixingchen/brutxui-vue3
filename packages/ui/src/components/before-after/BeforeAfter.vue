@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, nextTick, watch } from 'vue'
 import { MoveHorizontal } from '@lucide/vue'
 import { cn } from '@/lib/utils'
 import { useLocale } from '@/composables/useLocale'
@@ -8,6 +8,8 @@ import { beforeAfterHandleVariants } from './before-after-variants'
 import { iconSizeVariants, type IconSize } from '@/lib/icon-size-variants'
 
 const DEFAULT_SLIDER_POSITION = 50
+const SLIDER_MIN = 0
+const SLIDER_MAX = 100
 
 interface BeforeAfterProps {
     before: string
@@ -59,28 +61,30 @@ const aspectRatio = computed(() => {
 const resolvedBeforeAlt = computed(() => props.beforeAlt ?? t('beforeAfter.before'))
 const resolvedAfterAlt = computed(() => props.afterAlt ?? t('beforeAfter.after'))
 
-function clampSliderValue(val: number): number {
-    // type=range 的 v-model 运行时传字符串，先 Number() 归一化再夹取到 0-100，
-    // 避免越界值产生 inset 负值 / left-top 越界定位，也防止 internalSliderVal 漂移成 string
-    return Math.min(100, Math.max(0, Number(val) || 0))
+function normalizeSliderValue(value: number): number {
+    return Math.min(SLIDER_MAX, Math.max(SLIDER_MIN, Number(value) || SLIDER_MIN))
 }
 
-const internalSliderVal = ref(clampSliderValue(props.modelValue ?? props.defaultValue))
+const localSliderValue = ref(normalizeSliderValue(props.defaultValue))
+const controlledSliderValue = computed(() => props.modelValue === undefined
+    ? undefined
+    : normalizeSliderValue(props.modelValue))
+const sliderValue = computed(() => controlledSliderValue.value ?? localSliderValue.value)
 
-// 非受控模式（未传 modelValue）下不同步外部 defaultValue 的变化：
-// defaultValue 仅作初始值，父组件更新它不应重置用户已拖动的位置
-watch(() => props.modelValue, (val) => {
-    if (val !== undefined) internalSliderVal.value = clampSliderValue(val)
+watch(controlledSliderValue, (value, previousValue) => {
+    if (value === undefined && previousValue !== undefined) localSliderValue.value = previousValue
 })
 
-const sliderVal = computed<number>({
-    get: () => internalSliderVal.value,
-    set: (val) => {
-        const clamped = clampSliderValue(val)
-        internalSliderVal.value = clamped
-        emit('update:modelValue', clamped)
-    },
-})
+async function handleSliderInput(event: Event) {
+    const input = event.currentTarget as HTMLInputElement
+    const value = Math.round(input.valueAsNumber)
+    if (controlledSliderValue.value === undefined) localSliderValue.value = value
+    emit('update:modelValue', value)
+
+    // 浏览器先写入 range 的 value。父级保留原值时，Vue 不会重新写入同一个绑定值。
+    await nextTick()
+    if (input.valueAsNumber !== sliderValue.value) input.valueAsNumber = sliderValue.value
+}
 
 const motionTransition = computed(() =>
     prefersReducedMotion.value ? '' : 'transition-[left,top,clip-path] duration-100 ease-out'
@@ -92,20 +96,20 @@ const motionTransition = computed(() =>
 // 且 orient 在部分浏览器不被支持。此为已知跨浏览器差异，调整方向映射前须在目标浏览器实测。
 const clipStyle = computed(() => {
     if (props.orientation === 'vertical') {
-        return { clipPath: `inset(0 0 ${100 - sliderVal.value}% 0)` }
+        return { clipPath: `inset(0 0 ${SLIDER_MAX - sliderValue.value}% 0)` }
     }
-    return { clipPath: `inset(0 ${100 - sliderVal.value}% 0 0)` }
+    return { clipPath: `inset(0 ${SLIDER_MAX - sliderValue.value}% 0 0)` }
 })
 
 const sliderLineStyle = computed(() => {
     if (props.orientation === 'vertical') {
-        return { top: `${sliderVal.value}%` }
+        return { top: `${sliderValue.value}%` }
     }
-    return { left: `${sliderVal.value}%` }
+    return { left: `${sliderValue.value}%` }
 })
 
 const handleStyle = computed(() => ({
-    '--before-after-handle-position': `${sliderVal.value}%`,
+    '--before-after-handle-position': `${sliderValue.value}%`,
 }))
 
 const sliderLineClasses = computed(() =>
@@ -196,15 +200,17 @@ const inputStyle = computed(() => {
         </div>
 
         <input
-            v-model="sliderVal"
             type="range"
-            min="0"
-            max="100"
+            step="any"
+            :min="SLIDER_MIN"
+            :max="SLIDER_MAX"
+            :value="sliderValue"
             :disabled="disabled"
             :aria-label="t('beforeAfter.comparisonSlider')"
             :class="inputClasses"
             :style="inputStyle"
             :orient="orientation === 'vertical' ? 'vertical' : undefined"
+            @input="handleSliderInput"
         >
     </div>
 </template>
