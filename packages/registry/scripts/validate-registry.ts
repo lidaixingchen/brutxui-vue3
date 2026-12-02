@@ -16,13 +16,14 @@ import {
     validateDocsComponentPageCoverage,
     validateDocsDemoCoverage,
     validateGeneratedItemMatchesMetadata,
+    validateRegistryItemNames,
     validateRegistryPublicIndexProjection,
     validateSidebarCoverage,
     type RegistryReferenceItem,
 } from './validate-utils.js';
 import { DiskFileSystemAdapter } from '../src/fs/disk-fs.js';
 import { readRegistrySnapshot } from '../src/emitters/read-registry-snapshot.js';
-import { DEPENDENCY_GRAPH_DOT_FILENAME, DEPENDENCY_GRAPH_JSON_FILENAME } from '../src/emitters/snapshot-contract.js';
+import { DEPENDENCY_GRAPH_DOT_FILENAME, DEPENDENCY_GRAPH_JSON_FILENAME, INDEX_FILENAME } from '../src/emitters/snapshot-contract.js';
 import { readPublishedRegistry, withRegistrySnapshot } from '../src/emitters/snapshot-publication.js';
 import { getDefaultPaths } from '../src/runner/build-paths.js';
 
@@ -273,8 +274,17 @@ async function validate(fsAdapter: DiskFileSystemAdapter, directory: string, gra
 
     const compiler = new RegistryCompiler({ fs: fsAdapter, paths: REGISTRY_PATHS, validateManifestFreshness: false });
     const mergedRegistry = await compiler.loadMergedRegistry();
+    const expectedNames = Object.keys(mergedRegistry);
+    const locale = await compiler.compileLocaleZhCn();
+    if (locale.item.files.length > 0) expectedNames.push(locale.name);
 
-    let errorCount = 0;
+    const inventoryErrors = validateRegistryItemNames(expectedNames, registryItems.keys());
+    for (const error of inventoryErrors) console.error(`✗ [${INDEX_FILENAME}] ${error}.`);
+    if (inventoryErrors.length > 0) {
+        console.error('Rebuild the official snapshot with pnpm --filter brutx-registry-vue build.');
+    }
+
+    let errorCount = inventoryErrors.length;
     let totalFiles = 0;
     const referenceItems: RegistryReferenceItem[] = [];
     for (const [name, data] of registryItems) {

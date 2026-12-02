@@ -15,6 +15,7 @@ import {
     validateGeneratedItemMatchesMetadata,
     validateRegistryItemDelivery,
     validateRegistryItemInternalImports,
+    validateRegistryItemNames,
     validateRegistryManifestConsistency,
     validateRegistryPublicIndexProjection,
     type RegistryBuildManifestSnapshot,
@@ -22,6 +23,16 @@ import {
 import type { RegistryIndexItem } from 'brutx-shared-vue'
 
 describe('validate-registry helpers', () => {
+    it.each([
+        [['button', 'dialog'], ['dialog'], ['Missing registry items: button']],
+        [['dialog', 'button'], [], ['Missing registry items: button, dialog']],
+        [['button', 'dialog'], ['button', 'dialog', 'custom'], ['Unexpected registry items: custom']],
+        [['button', 'dialog'], ['dialog', 'button'], []],
+        [['button'], ['custom'], ['Missing registry items: button', 'Unexpected registry items: custom']],
+    ])('compares expected registry items %j with snapshot items %j', (expected, actual, errors) => {
+        expect(validateRegistryItemNames(expected, actual)).toEqual(errors)
+    })
+
     it('projects namespaces, star exports and declaration bindings', () => {
         const source = [
             "export * from './values'",

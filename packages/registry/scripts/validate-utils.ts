@@ -32,6 +32,19 @@ export interface DocsComponentPageCoverageOptions {
     checkMissingPages?: boolean
 }
 
+export function validateRegistryItemNames(expected: Iterable<string>, actual: Iterable<string>): string[] {
+    const expectedNames = new Set(expected)
+    const actualNames = new Set(actual)
+    const missing = [...expectedNames].filter(name => !actualNames.has(name)).sort()
+    const unexpected = [...actualNames].filter(name => !expectedNames.has(name)).sort()
+    const errors: string[] = []
+
+    if (missing.length > 0) errors.push(`Missing registry items: ${missing.join(', ')}`)
+    if (unexpected.length > 0) errors.push(`Unexpected registry items: ${unexpected.join(', ')}`)
+
+    return errors
+}
+
 export function findUnknownRegistryReferences(items: RegistryReferenceItem[]): UnknownRegistryReference[] {
     const knownNames = new Set(items.map(item => item.name))
     const unknown: UnknownRegistryReference[] = []
