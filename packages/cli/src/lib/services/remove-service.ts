@@ -149,32 +149,34 @@ async function findReferencedPaths(
         config.sharedBase,
     ].filter((root): root is string => Boolean(root && root !== '.'));
     const resolvedCandidates = new Map<string, Promise<string | null>>();
+    const resolvePath = (candidate: string, exact: boolean): Promise<string | null> => {
+        const key = `${exact}\0${candidate}`;
+        let lookup = resolvedCandidates.get(key);
+        if (!lookup) {
+            lookup = context.isSafePath(candidate).then(safe =>
+                safe ? resolveImportFile(candidate, context.fs, plannedSources, exact) : null,
+            );
+            resolvedCandidates.set(key, lookup);
+        }
+        return lookup;
+    };
     const resolvePaths = async (candidates: string[], exact: boolean): Promise<string | null> => {
         for (const candidate of candidates) {
-            const key = `${exact}\0${candidate}`;
-            let lookup = resolvedCandidates.get(key);
-            if (!lookup) {
-                lookup = context.isSafePath(candidate).then(safe =>
-                    safe ? resolveImportFile(candidate, context.fs, plannedSources, exact) : null,
-                );
-                resolvedCandidates.set(key, lookup);
-            }
-            const file = await lookup;
+            const file = await resolvePath(candidate, exact);
             if (file) return file;
         }
         return null;
     };
 
-    const resolve = async (importer: string, { kind, specifier }: Reference): Promise<string | null> => {
-        if (REMOTE_REFERENCE.test(specifier)) return null;
-        const modulePath = getModuleSpecifierPath(specifier);
-        const sourcePath = kind === 'style-asset' ? decodeStyleAssetPath(modulePath) : modulePath;
+    const resolve = async (importer: string, sourcePath: string, kind: ModuleReferenceKind): Promise<string | null> => {
         const isAsset = isAssetReference(kind);
+        const localPath = path.resolve(path.dirname(importer), sourcePath);
         if (RELATIVE_IMPORT.test(sourcePath)) {
-            return resolvePaths([path.resolve(path.dirname(importer), sourcePath)], isAsset);
+            return resolvePath(localPath, isAsset);
         }
-        if (isAsset && sourcePath.startsWith('/')) {
-            return resolvePaths([path.join(context.cwd, 'public', sourcePath), path.join(context.cwd, sourcePath)], true);
+        if (kind === 'style-asset') {
+            const local = await resolvePath(localPath, true);
+            if (local) return local;
         }
 
         const mappedPaths = getTsConfigPathCandidates(sourcePath, context.cwd, tsConfig);
@@ -182,25 +184,52 @@ async function findReferencedPaths(
         if (mapped) return mapped;
         if (!isAsset) {
             const baseUrl = getTsConfigBaseUrlCandidate(sourcePath, context.cwd, tsConfig);
-            const based = baseUrl && await resolvePaths([baseUrl], false);
+            const based = baseUrl && await resolvePath(baseUrl, false);
             if (based) return based;
         }
         if (mappedPaths.length === 0 && (sourcePath.startsWith('@/') || sourcePath.startsWith('~/')
             || importRoots.some(root => sourcePath === root || sourcePath.startsWith(`${root}/`)))) {
             const alias = await context.resolveAliasPath(sourcePath, tsConfig).catch(() => null);
-            return alias ? resolvePaths([alias], isAsset) : null;
-        }
-        if (kind === 'style-asset') {
-            return resolvePaths([path.resolve(path.dirname(importer), sourcePath)], true);
+            return alias ? resolvePath(alias, isAsset) : null;
         }
         return null;
     };
 
+    const identities = new Map<string, Promise<string | null>>();
+    const fileIdentity = (file: string): Promise<string | null> => {
+        let identity = identities.get(file);
+        if (!identity) {
+            identity = context.isSafePath(file).then(safe => safe ? context.fs.realpath(file).catch(() => file) : null);
+            identities.set(file, identity);
+        }
+        return identity;
+    };
+    const pathsByIdentity = new Map<string, string[]>();
+    for (const file of paths) {
+        const identity = await fileIdentity(file);
+        if (!identity) continue;
+        const candidates = pathsByIdentity.get(identity) ?? [];
+        candidates.push(file);
+        pathsByIdentity.set(identity, candidates);
+    }
+
     for (const [importer, { owners, references }] of graph) {
-        for (const reference of references) {
-            const file = await resolve(importer, reference);
-            if (file && paths.has(file) && await context.isSafePath(file)) {
-                recordReference(file, reference.kind, owners);
+        for (const { kind, specifier } of references) {
+            if (REMOTE_REFERENCE.test(specifier)) continue;
+            const modulePath = getModuleSpecifierPath(specifier);
+            const sourcePath = kind === 'style-asset' ? decodeStyleAssetPath(modulePath) : modulePath;
+            // 项目可调整 publicDir，根 URL 的两类候选均可能由构建器使用。
+            const resolved = isAssetReference(kind) && sourcePath.startsWith('/')
+                ? await Promise.all([
+                    resolvePath(path.join(context.cwd, 'public', sourcePath), true),
+                    resolvePath(path.join(context.cwd, sourcePath), true),
+                ])
+                : [await resolve(importer, sourcePath, kind)];
+            for (const file of resolved) {
+                if (!file) continue;
+                const identity = await fileIdentity(file);
+                if (!identity) continue;
+                for (const target of pathsByIdentity.get(identity) ?? []) recordReference(target, kind, owners);
             }
         }
     }

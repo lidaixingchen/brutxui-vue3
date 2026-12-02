@@ -427,6 +427,36 @@ describe('remove service', () => {
         expect(referenced).toEqual(new Set([paths[0], paths[3], paths[4], paths[5], paths[7]]));
     });
 
+    it.each([
+        { name: 'bare CSS URL with a competing tsconfig mapping', url: 'assets/icon.svg', kept: ['src/assets/icon.svg'], orphaned: ['shadow/assets/icon.svg'] },
+        { name: 'bare CSS URL with only a tsconfig match', url: 'theme/icon.svg', kept: ['shadow/theme/icon.svg'], orphaned: ['src/other/icon.svg'] },
+        { name: 'root URL with a possible public copy', url: '/src/assets/icon.svg', kept: ['src/assets/icon.svg', 'public/src/assets/icon.svg'], orphaned: ['src/other/icon.svg'] },
+        { name: 'root URL with only a public copy', url: '/icons/icon.svg', kept: ['public/icons/icon.svg'], orphaned: ['src/other/icon.svg'] },
+        { name: 'CSS URL through a project symlink', url: './current/icon.svg', kept: ['src/assets/icon.svg'], orphaned: ['src/other/icon.svg'], linked: true },
+    ])('keeps the files used by a $name', async ({ url, kept, orphaned, linked }) => {
+        await fs.writeJson(path.join(tmpDir, 'tsconfig.json'), { compilerOptions: { paths: { '@/*': ['./src/*'], '*': ['./shadow/*'] } } });
+        const [button] = await writeComponent(tmpDir, 'button', { 'Button.vue': '<template><div /></template>' });
+        const keptPaths = kept.map(file => path.join(tmpDir, file));
+        const orphanedPaths = orphaned.map(file => path.join(tmpDir, file));
+        for (const asset of [...keptPaths, ...orphanedPaths]) await fs.outputFile(asset, '<svg/>');
+        if (linked) {
+            await fs.symlink(path.join(tmpDir, 'src/assets'), path.join(tmpDir, 'src/current'), process.platform === 'win32' ? 'junction' : 'dir');
+        }
+        await fs.outputFile(path.join(tmpDir, 'src/index.css'), `.page { background: url("${url}?raw#mark") }`);
+        await updateInstalledComponents(tmpDir, [{
+            item: makeRegistryItem('button'), registrySource: 'https://example.test/registry', files: [button, ...keptPaths, ...orphanedPaths],
+        }]);
+        const context = await ProjectContext.loadUninitialized(tmpDir, { configOverride: defaultConfig });
+
+        const preview = await prepareRemoveComponents(context, ['button']);
+        expect(preview.orphanedFiles).toEqual(orphanedPaths);
+        expect(await removeComponents(context, preview.toRemove, preview.orphanedFiles, {
+            confirmation: preview.confirmation, removeOrphaned: true,
+        })).toEqual({ totalRemoved: 1, orphanedRemoved: 1 });
+        for (const asset of keptPaths) expect(await fs.pathExists(asset)).toBe(true);
+        for (const asset of orphanedPaths) expect(await fs.pathExists(asset)).toBe(false);
+    });
+
     it('reports every owning component of a shared relative importer', async () => {
         const [button] = await writeComponent(tmpDir, 'button', { 'Button.vue': '<template><div /></template>' });
         const importer = path.join(tmpDir, 'src/components/shared.ts');
