@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch, type CSSProperties } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useLocale } from '@/composables/useLocale'
 import { useThrottle } from '@/composables/useThrottle'
-import { getCanvas2DContext, getDevicePixelRatio, getResizeObserverCtor, getViewportSize, hasDocument, getWindow, getDocument, getComputedStyle } from '@/lib/env'
+import { getCanvas2DContext, getDevicePixelRatio, getMutationObserverCtor, getResizeObserverCtor, getViewportSize, hasDocument, getWindow, getDocument, getComputedStyle } from '@/lib/env'
 import { Z_INDEX } from '@/lib/z-index'
 import { cn } from '@/lib/utils'
 import { brutalFloatingSurfaceClasses } from '@/lib/floating-content-variants'
@@ -34,10 +34,8 @@ const canvasRef = ref<HTMLCanvasElement | null>(null)
 const popoverRef = ref<HTMLElement | null>(null)
 const highlightRect = ref<{ left: number; top: number; width: number; height: number } | null>(null)
 
-const popoverStyle = ref<CSSProperties>({
-    transform: 'translate3d(0px, 0px, 0)',
-    visibility: 'hidden',
-})
+// 定位前用透明度保留可测量尺寸，用 inert 暂停面板交互。
+const popoverTransform = ref<string>()
 
 const { t } = useLocale()
 
@@ -163,10 +161,7 @@ const updatePopoverPosition = (): void => {
         top: (viewportHeight - popoverH) / 2,
     }
 
-    popoverStyle.value = {
-        transform: `translate3d(${Math.round(popoverLeft)}px, ${Math.round(popoverTop)}px, 0)`,
-        visibility: 'visible',
-    }
+    popoverTransform.value = `translate3d(${Math.round(popoverLeft)}px, ${Math.round(popoverTop)}px, 0)`
 }
 
 const recalculatePosition = (target: HTMLElement | null): void => {
@@ -233,6 +228,7 @@ onMounted(() => {
     const doc = getDocument()
     if (!win || !doc) return
 
+    // 在移除面板 DOM 前判断当前焦点是否属于本次导览。
     watch(isActive, (active, _, onSessionCleanup) => {
         if (!active) return
 
@@ -242,7 +238,10 @@ onMounted(() => {
         onSessionCleanup(() => {
             stopPositioning()
             win.removeEventListener('keydown', handleKeyDown)
-            if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
+            if (popoverRef.value?.contains(doc.activeElement) && opener instanceof HTMLElement && opener.isConnected) {
+                opener.focus()
+            }
+            popoverTransform.value = undefined
         })
 
         const stopPositioning = watch(
@@ -256,16 +255,39 @@ onMounted(() => {
                 if (!step) return
 
                 let running = true
-                const refresh = () => {
-                    if (running) recalculatePosition(getTargetElement(targetSource))
-                }
-                const { throttled: handleScrollOrResize, cancel } = useThrottle(refresh, SCROLL_THROTTLE_MS)
+                let target: HTMLElement | null = null
+                const body = doc.body
                 const ResizeObserverCtor = getResizeObserverCtor()
-                const observer = ResizeObserverCtor ? new ResizeObserverCtor(refresh) : null
+                const resizeObserver = ResizeObserverCtor ? new ResizeObserverCtor(refresh) : null
+                const MutationObserverCtor = getMutationObserverCtor()
+                const selectorObserver = typeof targetSource === 'string' && MutationObserverCtor
+                    ? new MutationObserverCtor(() => {
+                        if (running && syncTarget()) recalculatePosition(target)
+                    })
+                    : null
+
+                function syncTarget(): boolean {
+                    const nextTarget = getTargetElement(targetSource)
+                    if (nextTarget === target) return false
+
+                    if (target && target !== body) resizeObserver?.unobserve(target)
+                    target = nextTarget
+                    if (target && target !== body) resizeObserver?.observe(target)
+                    return true
+                }
+
+                function refresh(): void {
+                    if (!running) return
+                    syncTarget()
+                    recalculatePosition(target)
+                }
+
+                const { throttled: handleScrollOrResize, cancel } = useThrottle(refresh, SCROLL_THROTTLE_MS)
                 onStepCleanup(() => {
                     running = false
                     cancel()
-                    observer?.disconnect()
+                    resizeObserver?.disconnect()
+                    selectorObserver?.disconnect()
                     win.removeEventListener('resize', handleScrollOrResize)
                     win.removeEventListener('scroll', handleScrollOrResize, true)
                 })
@@ -273,25 +295,25 @@ onMounted(() => {
                 // 元素 scroll 不冒泡，捕获阶段可接收嵌套容器的滚动。
                 win.addEventListener('scroll', handleScrollOrResize, { capture: true, passive: true })
                 win.addEventListener('resize', handleScrollOrResize, { passive: true })
-                const target = getTargetElement(targetSource)
-                if (target) observer?.observe(target)
-                if (doc.body) observer?.observe(doc.body)
+                selectorObserver?.observe(doc.documentElement, { childList: true, subtree: true, attributes: true })
+                if (body) resizeObserver?.observe(body)
 
                 void nextTick(async () => {
                     if (!running) return
+                    syncTarget()
                     target?.scrollIntoView(props.scrollIntoViewOptions || { block: 'center', inline: 'nearest' })
                     refresh()
 
-                    // 等面板可见后再聚焦，切换步骤时保留现有焦点。
                     await nextTick()
-                    if (!running || !isActive.value || (!needsInitialFocus && doc.activeElement !== doc.body)) return
-                    popoverRef.value?.querySelector('button')?.focus({ preventScroll: true })
-                    needsInitialFocus = false
+                    if (!running || !isActive.value || (!needsInitialFocus && doc.activeElement !== body)) return
+                    const button = popoverRef.value?.querySelector('button')
+                    button?.focus({ preventScroll: true })
+                    needsInitialFocus = doc.activeElement !== button
                 })
             },
             { immediate: true, flush: 'post' }
         )
-    }, { immediate: true, flush: 'post' })
+    }, { immediate: true, flush: 'pre' })
 })
 </script>
 
@@ -308,8 +330,10 @@ onMounted(() => {
             role="dialog"
             :aria-modal="showMask ? 'true' : undefined"
             :aria-label="currentStepVal?.title || t('tour.dialog')"
-            :style="[popoverStyle, { zIndex: Z_INDEX.TOUR_POPOVER }]"
+            :inert="!popoverTransform"
+            :style="{ transform: popoverTransform, opacity: popoverTransform ? undefined : 0, zIndex: Z_INDEX.TOUR_POPOVER }"
             :class="[popoverClasses, 'hud-crosshairs']"
+            @keydown="handleKeyDown"
         >
             <!-- 取景瞄准框顶栏：等宽步骤指示（纯装饰，读屏语义由 role=dialog + aria-label 承担） -->
             <div

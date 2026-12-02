@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
+import '../../../dist/styles.css'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import { mount } from '@/test/browser-mount'
 import { LOCALE_INJECTION_KEY } from '@/composables/useLocale'
@@ -39,7 +40,6 @@ function mountTour() {
     mounted = mount(defineComponent({
         provide: { [LOCALE_INJECTION_KEY]: en },
         setup: () => () => h('div', {}, [
-            h('style', '.brutx-tour > canvas, .brutx-tour > [role=dialog] { position: fixed; top: 0; left: 0; }'),
             h('button', { id: 'tour-trigger' }, 'Open tour'),
             h('input', { id: 'tour-input', value: 'abcdef' }),
             h('div', { id: 'tour-outer', style: 'height: 300px; overflow: auto' }, [
@@ -79,6 +79,7 @@ describe('Tour 会话', () => {
         tour.open.value = true
 
         await expect.poll(() => tour.element('[role="dialog"] button') === document.activeElement).toBe(true)
+        expect(getComputedStyle(tour.element('[role="dialog"] button')).transitionProperty).toBe('all')
         await userEvent.keyboard('{Escape}')
         expect(tour.onOpenUpdate.mock.calls).toEqual([[false]])
         expect(tour.onSkip).toHaveBeenCalledTimes(1)
@@ -86,6 +87,121 @@ describe('Tour 会话', () => {
         await expect.poll(() => document.activeElement).toBe(trigger)
         await userEvent.keyboard('{Escape}')
         expect(tour.onSkip).toHaveBeenCalledTimes(1)
+    })
+
+    it('关闭另一个导览时保留焦点，并由拥有焦点的导览处理 Escape', async () => {
+        const openA = ref(false)
+        const openB = ref(false)
+        const skipA = vi.fn()
+        const skipB = vi.fn()
+        const stepsA = [{ title: 'Tour A', target: '#opener-a' }]
+        const stepsB = [{ title: 'Tour B', target: '#opener-b' }]
+        mounted = mount(defineComponent({
+            setup: () => () => h('div', [
+                h('button', { id: 'opener-a' }, 'Open A'),
+                h('button', { id: 'opener-b' }, 'Open B'),
+                h(Tour, { open: openA.value, steps: stepsA, 'onUpdate:open': value => { openA.value = value }, onSkip: skipA }),
+                h(Tour, { open: openB.value, steps: stepsB, 'onUpdate:open': value => { openB.value = value }, onSkip: skipB }),
+            ]),
+        }))
+        const root = mounted.element
+        const openerA = root.querySelector<HTMLButtonElement>('#opener-a')!
+        const openerB = root.querySelector<HTMLButtonElement>('#opener-b')!
+        const panelButton = (title: string) => root.querySelector<HTMLButtonElement>(`[aria-label="${title}"] button`)
+        const focusPanel = async (title: string) => {
+            await expect.poll(() => panelButton(title)?.checkVisibility({ visibilityProperty: true })).toBe(true)
+            panelButton(title)?.focus()
+            expect(document.activeElement).toBe(panelButton(title))
+        }
+
+        openerA.focus()
+        openA.value = true
+        await focusPanel('Tour A')
+        openerB.focus()
+        openB.value = true
+        await focusPanel('Tour B')
+
+        openA.value = false
+        await nextTick()
+        expect(document.activeElement).toBe(panelButton('Tour B'))
+        await userEvent.keyboard('{Escape}')
+        expect(skipA).not.toHaveBeenCalled()
+        expect(skipB).toHaveBeenCalledTimes(1)
+        expect(document.activeElement).toBe(openerB)
+
+        openerA.focus()
+        openA.value = true
+        await focusPanel('Tour A')
+        openerB.focus()
+        openB.value = true
+        await focusPanel('Tour B')
+
+        const panelB = root.querySelector<HTMLElement>('[aria-label="Tour B"]')!
+        panelB.tabIndex = -1
+        panelB.focus()
+        await userEvent.keyboard('{Escape}')
+        expect(skipB).toHaveBeenCalledTimes(2)
+        expect(skipA).not.toHaveBeenCalled()
+        expect(openA.value).toBe(true)
+        expect(document.activeElement).toBe(openerB)
+    })
+
+    it('在同一选择器指向新节点后跟踪该节点的尺寸和遮罩', async () => {
+        const initialHeight = 24
+        const replacementHeight = 96
+        const size = ref(initialHeight)
+        const targetVersion = ref('initial')
+        const isMatching = ref(true)
+        const steps = [{ title: 'Dynamic tour', target: '#dynamic-target', placement: 'bottom' }] satisfies TourStep[]
+        mounted = mount(defineComponent({
+            setup: () => () => h('div', [
+                h('div', {
+                    key: targetVersion.value,
+                    id: isMatching.value ? 'dynamic-target' : undefined,
+                    style: { position: 'fixed', left: '200px', top: '100px', width: `${TARGET_SIZE}px`, height: `${size.value}px` },
+                }),
+                h(Tour, { steps }),
+            ]),
+        }))
+        const root = mounted.element
+        const target = () => root.querySelector<HTMLElement>('#dynamic-target')!
+        const canvas = root.querySelector<HTMLCanvasElement>('canvas')!
+        const panel = root.querySelector<HTMLElement>('[role=dialog]')!
+        const rect = target().getBoundingClientRect()
+        const sampleX = Math.round((rect.left + rect.width / 2) * window.devicePixelRatio)
+        const holeAlphaAt = (y: number) => canvas.getContext('2d')!
+            .getImageData(sampleX, Math.round(y * window.devicePixelRatio), 1, 1).data[3]
+        const assertPosition = async () => {
+            await expect.poll(() => panel.getBoundingClientRect().top)
+                .toBe(Math.round(target().getBoundingClientRect().bottom + POPOVER_GAP_PX))
+        }
+
+        await assertPosition()
+        const initialTarget = target()
+        const bodyHeight = document.body.offsetHeight
+        targetVersion.value = 'replacement'
+        size.value = replacementHeight
+        await nextTick()
+        expect(target()).not.toBe(initialTarget)
+        await assertPosition()
+
+        const replacement = target()
+        const oldBottom = replacement.getBoundingClientRect().bottom
+        const exposedY = oldBottom + SCROLL_DELTA / 2
+        expect(holeAlphaAt(exposedY)).toBeGreaterThan(0)
+        size.value += SCROLL_DELTA
+        await nextTick()
+        expect(target()).toBe(replacement)
+        expect(document.body.offsetHeight).toBe(bodyHeight)
+        await assertPosition()
+        expect(holeAlphaAt(exposedY)).toBe(0)
+
+        isMatching.value = false
+        await expect.poll(() => holeAlphaAt(exposedY)).toBeGreaterThan(0)
+        isMatching.value = true
+        await expect.poll(() => holeAlphaAt(exposedY)).toBe(0)
+        expect(target()).toBe(replacement)
+        await assertPosition()
     })
 
     it('保留面板按钮和页面表单的原生键盘交互', async () => {
