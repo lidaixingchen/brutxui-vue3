@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils'
-import { nextTick } from 'vue'
+import { onTestFinished } from 'vitest'
+import { defineComponent, h, nextTick, ref } from 'vue'
 import { en } from '@/locales/en'
 import { LOCALE_INJECTION_KEY } from '@/composables/useLocale'
 import KanbanBoard from './KanbanBoard.vue'
@@ -601,9 +602,6 @@ describe('KanbanBoard', () => {
             const todoCol = newCols.find(c => c.id === 'todo')!
             expect(todoCol.cards[0].id).toBe('c2')
             expect(todoCol.cards[1].id).toBe('c1')
-
-            const liveRegion = wrapper.find('[aria-live="polite"]')
-            expect(liveRegion.text()).toContain('moved')
         })
 
         it('moves card up within column on ArrowUp when grabbed', async () => {
@@ -667,9 +665,6 @@ describe('KanbanBoard', () => {
 
             expect(todoCol.cards.find(c => c.id === 'c1')).toBeUndefined()
             expect(doneCol.cards.find(c => c.id === 'c1')).toBeTruthy()
-
-            const liveRegion = wrapper.find('[aria-live="polite"]')
-            expect(liveRegion.text()).toContain('Done')
         })
 
         it('moves card to adjacent column on ArrowLeft when grabbed', async () => {
@@ -1139,3 +1134,163 @@ describe('KanbanBoard 键盘操作补发 card-move', () => {
     })
 })
 
+describe('KanbanBoard 键盘移动反馈', () => {
+    const initialColumns = [...sampleColumns, { id: 'review', title: 'Review', cards: [] }]
+    const cardSelector = '[data-card-id="c1"]'
+
+    function mountBoard(resolveUpdate: (requested: KanbanColumn[]) => KanbanColumn[] | void) {
+        const columns = ref(initialColumns)
+        const events: unknown[][] = []
+        const host = mount(defineComponent({
+            setup: () => () => h(KanbanBoard, {
+                modelValue: columns.value,
+                'onUpdate:modelValue': requested => {
+                    events.push(['update:modelValue', requested])
+                    const accepted = resolveUpdate(requested)
+                    if (accepted) columns.value = accepted
+                },
+                onCardMove: (cardId: string, fromColumn: string, toColumn: string) => {
+                    events.push(['card-move', cardId, fromColumn, toColumn])
+                },
+            }),
+        }), { attachTo: document.body, ...localeProvide })
+        onTestFinished(() => host.unmount())
+        const board = host.getComponent(KanbanBoard)
+        const status = () => board.get('[role="status"]').text()
+        const card = () => board.get<HTMLElement>(cardSelector)
+        const cardOrder = (columnId: string) => board.get(`[data-column-id="${columnId}"]`)
+            .element.parentElement?.querySelectorAll('[data-card-id]')
+        function key(value: string) {
+            return card().trigger('keydown', { key: value })
+        }
+        async function grab() {
+            card().element.focus()
+            await key(' ')
+        }
+        return { board, events, status, card, cardOrder, key, grab }
+    }
+
+    it.each(['ArrowRight', 'ArrowDown'])('父级保留原位置时保留焦点和抓取提示（%s）', async (key) => {
+        const fixture = mountBoard(() => {})
+        await fixture.grab()
+        await fixture.key(key)
+        await nextTick()
+
+        expect(fixture.events[0]?.[0]).toBe('update:modelValue')
+        expect(fixture.events[1]).toEqual(['card-move', 'c1', 'todo', key === 'ArrowRight' ? 'done' : 'todo'])
+        expect(fixture.cardOrder('todo')?.[0]).toBe(fixture.card().element)
+        expect(document.activeElement).toBe(fixture.card().element)
+        expect(fixture.status()).toBe(en.kanban.cardGrabbed)
+    })
+
+    it('用父级改写后的列及标题恢复焦点和播报，并从该列处理下一次请求', async () => {
+        let redirect = true
+        const fixture = mountBoard(requested => {
+            if (!redirect) return requested
+            redirect = false
+            return requested.map(column => {
+                if (column.id === 'done') return { ...column, cards: column.cards.filter(card => card.id !== 'c1') }
+                if (column.id === 'review') return { ...column, title: 'Peer Review', cards: [sampleColumns[0]!.cards[0]!] }
+                return column
+            })
+        })
+        await fixture.grab()
+        await fixture.key('ArrowRight')
+        await nextTick()
+
+        expect(fixture.events[1]).toEqual(['card-move', 'c1', 'todo', 'done'])
+        expect(fixture.cardOrder('review')?.[0]).toBe(fixture.card().element)
+        expect(document.activeElement).toBe(fixture.card().element)
+        expect(fixture.status()).toBe('Card moved to Peer Review')
+
+        await fixture.key('ArrowLeft')
+        await nextTick()
+        expect(fixture.events[3]).toEqual(['card-move', 'c1', 'review', 'done'])
+        expect(fixture.status()).toBe('Card moved to Done')
+    })
+
+    it('卡片被删除时聚焦原列，保留抓取提示', async () => {
+        const fixture = mountBoard(requested => requested.map(column => ({
+            ...column, cards: column.cards.filter(card => card.id !== 'c1'),
+        })))
+        await fixture.grab()
+        await fixture.key('ArrowRight')
+        await nextTick()
+
+        expect(fixture.board.find(cardSelector).exists()).toBe(false)
+        expect(document.activeElement).toBe(fixture.board.get('[data-column-id="todo"]').element)
+        expect(fixture.status()).toBe(en.kanban.cardGrabbed)
+    })
+
+    it('同列实际换位后保留卡片焦点，并分别更新连续的相同播报', async () => {
+        const fixture = mountBoard(requested => requested)
+        await fixture.grab()
+        await fixture.key('ArrowDown')
+        await nextTick()
+        const firstMessage = fixture.status()
+        expect(firstMessage.replace('\u200B', '')).toBe(en.kanban.cardMoved)
+        expect(fixture.cardOrder('todo')?.[1]).toBe(fixture.card().element)
+        expect(document.activeElement).toBe(fixture.card().element)
+
+        await fixture.key('ArrowUp')
+        await nextTick()
+        const secondMessage = fixture.status()
+        expect(secondMessage.replace('\u200B', '')).toBe(en.kanban.cardMoved)
+        expect(secondMessage).not.toBe(firstMessage)
+        expect(fixture.cardOrder('todo')?.[0]).toBe(fixture.card().element)
+        expect(document.activeElement).toBe(fixture.card().element)
+    })
+
+    it('同批请求按最终呈现位置反馈，越界请求保留同批有效结果', async () => {
+        const fixture = mountBoard(requested => requested)
+        await fixture.grab()
+        await Promise.all([fixture.key('ArrowRight'), fixture.key('ArrowRight'), fixture.key('ArrowRight')])
+        await nextTick()
+
+        expect(fixture.events.map(event => event[0])).toEqual([
+            'update:modelValue', 'card-move', 'update:modelValue', 'card-move',
+        ])
+        expect(fixture.events[1]).toEqual(['card-move', 'c1', 'todo', 'done'])
+        expect(fixture.events[3]).toEqual(['card-move', 'c1', 'done', 'review'])
+        expect(fixture.cardOrder('review')?.[0]).toBe(fixture.card().element)
+        expect(document.activeElement).toBe(fixture.card().element)
+        expect(fixture.status()).toBe('Card moved to Review')
+    })
+
+    it('同批往返落回原列的新位置时播报同列移动', async () => {
+        const fixture = mountBoard(requested => requested)
+        await fixture.grab()
+        await Promise.all([fixture.key('ArrowRight'), fixture.key('ArrowLeft')])
+        await nextTick()
+
+        expect(fixture.events[1]).toEqual(['card-move', 'c1', 'todo', 'done'])
+        expect(fixture.events[3]).toEqual(['card-move', 'c1', 'done', 'todo'])
+        expect(fixture.cardOrder('todo')?.[1]).toBe(fixture.card().element)
+        expect(document.activeElement).toBe(fixture.card().element)
+        expect(fixture.status().replace('\u200B', '')).toBe(en.kanban.cardMoved)
+    })
+
+    it('同批往返保留原顺序时维持抓取提示', async () => {
+        const fixture = mountBoard(requested => requested)
+        await fixture.grab()
+        await Promise.all([fixture.key('ArrowDown'), fixture.key('ArrowUp')])
+        await nextTick()
+
+        expect(fixture.events).toHaveLength(4)
+        expect(fixture.cardOrder('todo')?.[0]).toBe(fixture.card().element)
+        expect(document.activeElement).toBe(fixture.card().element)
+        expect(fixture.status()).toBe(en.kanban.cardGrabbed)
+    })
+
+    it('同批释放后保留释放提示，焦点仍跟随已移动的卡片', async () => {
+        const fixture = mountBoard(requested => requested)
+        await fixture.grab()
+        await Promise.all([fixture.key('ArrowRight'), fixture.key('Escape')])
+        await nextTick()
+
+        expect(fixture.cardOrder('done')?.[1]).toBe(fixture.card().element)
+        expect(fixture.card().attributes('aria-grabbed')).toBeUndefined()
+        expect(document.activeElement).toBe(fixture.card().element)
+        expect(fixture.status()).toBe(en.kanban.cardReleased)
+    })
+})

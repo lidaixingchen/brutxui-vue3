@@ -8,7 +8,7 @@ import { useKanban } from '@/composables/useKanban'
 import { iconSizeVariants } from '@/lib/icon-size-variants'
 import { kanbanColumnVariants, kanbanCardVariants, kanbanColumnHeaderVariants } from './kanban-variants'
 import Button from '../button/Button.vue'
-import type { KanbanCard, KanbanColumn, KanbanMoveResult } from './types'
+import type { KanbanCard, KanbanColumn } from './types'
 
 export type { KanbanCard, KanbanColumn }
 
@@ -45,7 +45,6 @@ const boardRef = ref<HTMLElement | null>(null)
 const columns = computed(() => props.modelValue)
 const dragOverColumnHeader = ref<string | null>(null)
 const ariaLiveMessage = ref('')
-const toggleAria = ref(false)
 
 const grabbedCard = computed(() => kanban.grabbedCard.value)
 
@@ -83,7 +82,15 @@ function onCardClick(card: KanbanCard, columnId: string) {
     emit('card-click', card, columnId)
 }
 
-let activeKeyboardCardId: string | null = null
+function getCardPosition(cardId: string) {
+    for (const column of columns.value) {
+        const index = column.cards.findIndex(card => card.id === cardId)
+        if (index !== -1) return { columnId: column.id, title: column.title, index }
+    }
+    return null
+}
+
+let pendingKeyboardMove: { announce: boolean } | null = null
 
 async function handleKeyboardCardMove(
     cardId: string,
@@ -91,66 +98,50 @@ async function handleKeyboardCardMove(
     mode: 'in-column' | 'adjacent',
     direction: -1 | 1,
 ) {
-    activeKeyboardCardId = cardId
+    const start = getCardPosition(cardId)
+    const previousMove = pendingKeyboardMove
+    const move = { announce: true }
+    pendingKeyboardMove = move
 
-    let result: KanbanMoveResult
-    if (mode === 'in-column') {
-        result = kanban.moveCardInColumn(cardId, columnId, direction)
-    } else {
-        result = kanban.moveCardToAdjacentColumn(cardId, columnId, direction)
-    }
+    const result = mode === 'in-column'
+        ? kanban.moveCardInColumn(cardId, columnId, direction)
+        : kanban.moveCardToAdjacentColumn(cardId, columnId, direction)
 
-    if (result.status !== 'moved') {
+    if (result.status !== 'moved' || !start) {
+        if (pendingKeyboardMove === move) pendingKeyboardMove = previousMove
         return
     }
 
-    const change = result.change
-    if (change.kind === 'card-move') {
-        const toColId = change.toColumn
-        if (change.fromColumn === toColId) {
-            ariaLiveMessage.value = `${t('kanban.cardMoved')}${toggleAria.value ? '' : '\u200B'}`
-            toggleAria.value = !toggleAria.value
-        } else {
-            const targetCol = result.nextColumns.find((c) => c.id === toColId)
-            if (targetCol) {
-                ariaLiveMessage.value = t('kanban.cardMovedToColumn', { column: targetCol.title })
-            }
-        }
-    }
-
+    // 父级更新渲染后，同一批请求只反馈最后一次有效请求的实际位置。
     await nextTick()
-    if (activeKeyboardCardId !== cardId) return
+    if (pendingKeyboardMove !== move) return
+    pendingKeyboardMove = null
+    const board = boardRef.value
+    if (!board) return
 
-    let currentColumn: KanbanColumn | undefined
-    let currentIndex = -1
-    for (const col of props.modelValue) {
-        const idx = col.cards.findIndex((c) => c.id === cardId)
-        if (idx !== -1) {
-            currentColumn = col
-            currentIndex = idx
-            break
-        }
+    const current = getCardPosition(cardId)
+    if (!current) {
+        Array.from(board.querySelectorAll<HTMLElement>('[data-column-id]'))
+            .find(element => element.dataset.columnId === start.columnId)?.focus()
+        return
     }
 
-    const root = boardRef.value ?? getDocument()
-    if (currentColumn && currentIndex !== -1) {
-        const safeCardId = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(cardId) : cardId
-        const cardEl = root?.querySelector(`[data-card-id="${safeCardId}"]`)
-        if (cardEl instanceof HTMLElement) {
-            cardEl.focus()
-        }
-    } else {
-        const safeColId = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(columnId) : columnId
-        const colEl = root?.querySelector(`[data-column-id="${safeColId}"]`)
-        if (colEl instanceof HTMLElement) {
-            colEl.focus()
-        }
+    const changedColumn = current.columnId !== start.columnId
+    if (move.announce && (changedColumn || current.index !== start.index)) {
+        const message = changedColumn
+            ? t('kanban.cardMovedToColumn', { column: current.title })
+            : t('kanban.cardMoved')
+        ariaLiveMessage.value = ariaLiveMessage.value === message ? `${message}\u200B` : message
     }
+    const cardElement = Array.from(board.querySelectorAll<HTMLElement>('[data-card-id]'))
+        .find(element => element.dataset.cardId === cardId)
+    if (cardElement && cardElement !== getDocument()?.activeElement) cardElement.focus()
 }
 
 function onCardKeydown(e: KeyboardEvent, card: KanbanCard, columnId: string) {
     if (e.key === ' ') {
         e.preventDefault()
+        if (pendingKeyboardMove) pendingKeyboardMove.announce = false
         if (kanban.grabbedCard.value) {
             kanban.releaseCard()
             ariaLiveMessage.value = t('kanban.cardReleased')
@@ -169,6 +160,7 @@ function onCardKeydown(e: KeyboardEvent, card: KanbanCard, columnId: string) {
     if (!kanban.grabbedCard.value) return
 
     if (e.key === 'Escape') {
+        if (pendingKeyboardMove) pendingKeyboardMove.announce = false
         kanban.releaseCard()
         ariaLiveMessage.value = t('kanban.cardReleased')
         return
