@@ -49,9 +49,7 @@ export interface ScanOptions extends ComponentSourceDirectories {
 
 export function createComponentModuleResolver(
     directories: ComponentSourceDirectories,
-    fileExists?: ModuleResolverOptions['fileExists'],
-    onConfigInput?: ModuleResolverOptions['onConfigInput'],
-    probeStylePackage?: ModuleResolverOptions['probeStylePackage'],
+    options: Pick<ModuleResolverOptions, 'configHost' | 'fileExists' | 'onConfigInput' | 'probeStylePackage'> = {},
 ): ModuleResolver {
     const sourceRoot = path.resolve(directories.componentsDir, '..');
     const sourceDirectories = {
@@ -76,15 +74,16 @@ export function createComponentModuleResolver(
         while (!isInsideDir(rootDir, absoluteDir)) rootDir = path.dirname(rootDir);
     }
     const tsconfigPath = path.resolve(sourceRoot, '../tsconfig.json');
-    if (!fileExists) onConfigInput?.(tsconfigPath);
+    options.onConfigInput?.(tsconfigPath);
+    const hasTsconfig = options.configHost
+        ? options.configHost.fileExists(tsconfigPath)
+        : !options.fileExists && fs.existsSync(tsconfigPath);
     return createModuleResolver({
+        ...options,
         rootDir,
         assetSourceRoot: sourceRoot,
-        tsconfigPath: !fileExists && fs.existsSync(tsconfigPath) ? tsconfigPath : undefined,
-        onConfigInput,
+        tsconfigPath: hasTsconfig ? tsconfigPath : undefined,
         viteAliases: aliases,
-        fileExists,
-        probeStylePackage,
     });
 }
 
@@ -216,7 +215,7 @@ export function scanComponentFiles(options: ScanOptions): Record<string, Compone
         .filter(isComponentSourceDirectory)
         .sort();
 
-    const moduleResolver = createComponentModuleResolver(options, undefined, options.onInput);
+    const moduleResolver = createComponentModuleResolver(options, { onConfigInput: options.onInput });
     for (const dir of componentDirs) {
         manifest[dir] = scanComponent(dir, options, moduleResolver);
     }

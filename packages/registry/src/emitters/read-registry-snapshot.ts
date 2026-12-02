@@ -3,15 +3,15 @@ import { isDeepStrictEqual } from 'node:util';
 import { validateRegistryIndex, validateRegistryItem, type RegistryItem } from 'brutx-shared-vue';
 import { assertRegistryDependencyGraph } from '../compiler/dependency-graph.js';
 import { validateRegistryItemDelivery } from '../compiler/delivery-validation.js';
-import type { RegistryBuildManifest, RegistrySbom } from '../compiler/types.js';
+import type { RegistryBuildManifest } from '../compiler/types.js';
 import type { FileSystemAdapter } from '../fs/file-system-adapter.js';
-import { projectSbomComponents, SBOM_FORMAT, SBOM_SPEC_VERSION } from './sbom-generator.js';
+import { buildRegistrySbom } from './sbom-generator.js';
 import {
     INDEX_FILENAME,
     MANIFEST_FILENAME,
     REGISTRY_INDEX_SCHEMA_URL,
     SBOM_FILENAME,
-    isRegistryItemFile,
+    isRegistryItemEntry,
     projectRegistryIndexItem,
     validateRegistryManifestConsistency,
 } from './snapshot-contract.js';
@@ -29,7 +29,6 @@ function isReactDependency(dep: string): boolean {
 export async function readRegistrySnapshot(
     fs: FileSystemAdapter,
     directory: string,
-    { requireExactFileSet = false } = {},
 ) {
     async function readJson<T>(name: string): Promise<T> {
         try {
@@ -58,16 +57,10 @@ export async function readRegistrySnapshot(
         throw new Error(manifestErrors.map(error => `[${MANIFEST_FILENAME}] ${error}`).join('\n'));
     }
 
-    const sbom = await readJson<RegistrySbom>(SBOM_FILENAME);
-    if (sbom.manifestIntegrity !== manifest.integrity) {
-        throw new Error(`[${SBOM_FILENAME}] manifestIntegrity does not match ${MANIFEST_FILENAME}.`);
-    }
-    if (sbom.bomFormat !== SBOM_FORMAT || sbom.specVersion !== SBOM_SPEC_VERSION
-        || sbom.metadata.timestamp !== manifest.buildTimestamp
-        || sbom.metadata.component.name !== index.name
-        || sbom.metadata.component.version !== index.registryVersion
-        || !isDeepStrictEqual(sbom.components, projectSbomComponents(index))) {
-        throw new Error(`[${SBOM_FILENAME}] SBOM metadata or components do not match the Registry snapshot.`);
+    const sbom = await readJson<unknown>(SBOM_FILENAME);
+    const expectedSbom = buildRegistrySbom(index, manifest.integrity, { timestamp: manifest.buildTimestamp });
+    if (!isDeepStrictEqual(sbom, expectedSbom)) {
+        throw new Error(`[${SBOM_FILENAME}] CycloneDX SBOM does not match the Registry snapshot.`);
     }
 
     const items = new Map<string, RegistryItem>();
@@ -91,12 +84,10 @@ export async function readRegistrySnapshot(
         }
         items.set(entry.name, item);
     }
-    if (requireExactFileSet) {
-        const extraFiles = (await fs.readdir(directory, { withFileTypes: true }))
-            .filter(entry => entry.isFile() && isRegistryItemFile(entry.name) && !items.has(path.basename(entry.name, '.json')));
-        if (extraFiles.length > 0) {
-            throw new Error(`[${INDEX_FILENAME}] Missing entries for ${extraFiles.map(entry => entry.name).join(', ')}.`);
-        }
+    const extraFiles = (await fs.readdir(directory, { withFileTypes: true }))
+        .filter(entry => isRegistryItemEntry(entry) && !items.has(path.basename(entry.name, '.json')));
+    if (extraFiles.length > 0) {
+        throw new Error(`[${INDEX_FILENAME}] Missing entries for ${extraFiles.map(entry => entry.name).join(', ')}.`);
     }
 
     for (const [name, item] of items) {

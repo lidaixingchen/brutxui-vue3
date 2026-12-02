@@ -9,13 +9,13 @@ import {
     INDEX_FILENAME,
     MANIFEST_FILENAME,
     SBOM_FILENAME,
+    isRegistryItemEntry,
 } from './snapshot-contract.js';
 import { REGISTRY_PREVIOUS_DIRECTORY, withRegistrySnapshot } from './snapshot-publication.js';
 
 export { INDEX_FILENAME, MANIFEST_FILENAME, SBOM_FILENAME } from './snapshot-contract.js';
 
 export interface EmitOptions {
-    cleanStale?: boolean;
     spaces?: number;
 }
 
@@ -62,7 +62,7 @@ export class DiskEmitter {
                 for (const [name, data] of files) {
                     await this.fs.writeJson(path.join(candidateDir, name), data, { spaces });
                 }
-                await readRegistrySnapshot(this.fs, candidateDir, { requireExactFileSet: true });
+                await readRegistrySnapshot(this.fs, candidateDir);
 
                 const hadPrevious = await this.fs.pathExists(outputDir);
                 let cleanedCount = 0;
@@ -75,7 +75,7 @@ export class DiskEmitter {
                             }
                             continue;
                         }
-                        if (options.cleanStale !== false && entry.isFile() && entry.name.endsWith('.json')) {
+                        if (isRegistryItemEntry(entry)) {
                             cleanedCount++;
                             continue;
                         }

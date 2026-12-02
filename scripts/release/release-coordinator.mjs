@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
@@ -7,7 +7,9 @@ import { once } from 'node:events';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
+import { tsImport } from 'tsx/esm/api';
 import { packCandidateArtifacts } from '../testing/consumer-artifacts.mjs';
+import { CONSUMER_RESULTS_PATH_ENV } from '../testing/consumer-matrix.mjs';
 import { serveConsumerRegistry } from '../testing/consumer-registry.mjs';
 
 const requireFromCli = createRequire(new URL('../../packages/cli/package.json', import.meta.url));
@@ -17,7 +19,26 @@ const isWin = process.platform === 'win32';
 const NPM_UPLOAD_TAG = 'brutx-staging';
 const LATEST_CHANNEL = 'latest';
 const REGISTRY_MANIFEST = 'registry-manifest.json';
-const REGISTRY_METADATA_FILES = new Set([REGISTRY_MANIFEST, 'index.json', 'registry-sbom.json']);
+
+function copyReleaseArtifacts(artifacts, directory) {
+    function copy(file, target = directory) {
+        const destination = path.join(target, path.basename(file));
+        copyFileSync(file, destination);
+        return destination;
+    }
+
+    const registryDirectory = path.join(directory, 'registry');
+    mkdirSync(registryDirectory);
+    return {
+        ...artifacts,
+        uiTarball: copy(artifacts.uiTarball),
+        cliTarball: copy(artifacts.cliTarball),
+        sha256SumsPath: copy(artifacts.sha256SumsPath),
+        releaseManifestPath: copy(artifacts.releaseManifestPath),
+        registryFiles: artifacts.registryFiles.map(file => copy(file, registryDirectory)),
+        ...(artifacts.candidateManifestPath ? { candidateManifestPath: copy(artifacts.candidateManifestPath) } : {}),
+    };
+}
 
 function parseVersion(value, source) {
     const version = parse(value);
@@ -125,12 +146,17 @@ export class DefaultReleaseAdapter {
         const registryDir = path.join(this.rootDir, 'packages', 'registry', 'registry');
         const registryFiles = [];
         if (existsSync(registryDir)) {
-            const rFiles = readdirSync(registryDir).filter(f => f.endsWith('.json') && !f.endsWith('deps.json'));
-            for (const rf of rFiles) {
-                const src = path.join(registryDir, rf);
-                const dest = path.join(stagingDir, rf);
-                const content = readFileSync(src);
-                writeFileSync(dest, content);
+            const { INDEX_FILENAME, MANIFEST_FILENAME, SBOM_FILENAME, isRegistryItemFile } = await tsImport(
+                '../../packages/registry/src/emitters/snapshot-contract.ts', import.meta.url,
+            );
+            const snapshotMetadata = new Set([INDEX_FILENAME, MANIFEST_FILENAME, SBOM_FILENAME]);
+            const stagedRegistryDir = path.join(stagingDir, 'registry');
+            mkdirSync(stagedRegistryDir);
+            for (const entry of readdirSync(registryDir, { withFileTypes: true })) {
+                if (!entry.isFile() || (!snapshotMetadata.has(entry.name) && !isRegistryItemFile(entry.name))) continue;
+                const src = path.join(registryDir, entry.name);
+                const dest = path.join(stagedRegistryDir, entry.name);
+                copyFileSync(src, dest);
                 registryFiles.push(dest);
             }
         }
@@ -237,28 +263,25 @@ export class DefaultReleaseAdapter {
         }
     }
 
-    async verifyConsumerArtifacts(artifacts) {
+    async verifyConsumerArtifacts(artifacts, { evidenceDirectory } = {}) {
         const candidate = JSON.parse(readFileSync(artifacts.releaseManifestPath, 'utf8'));
         const manifestPath = artifacts.registryFiles.find(file => path.basename(file) === REGISTRY_MANIFEST);
         if (!manifestPath) throw new Error('Release Registry manifest is missing.');
         const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
         if (!manifest.signature || !manifest.keyId) throw new Error('Release Registry manifest must have a signature and key ID.');
-        if (manifest.name !== 'brutx-ui-vue' || typeof manifest.schemaVersion !== 'number'
-            || !manifest.items || typeof manifest.items !== 'object' || Array.isArray(manifest.items)
-            || !manifest.integrity || manifest.digest !== manifest.integrity) {
+        if (manifest.name !== 'brutx-ui-vue' || !manifest.integrity || manifest.digest !== manifest.integrity) {
             throw new Error('Release Registry manifest is missing signed snapshot fields.');
         }
         if (manifest.registryVersion !== candidate.registryVersion || manifest.releaseTag !== candidate.tag
             || manifest.gitCommit !== candidate.gitCommit) {
             throw new Error(`Release Registry manifest does not match ${candidate.tag} at ${candidate.gitCommit}.`);
         }
-        const entries = Object.keys(manifest.items);
-        const stagedItems = new Set(artifacts.registryFiles.map(file => path.basename(file))
-            .filter(name => !REGISTRY_METADATA_FILES.has(name)));
-        if (entries.length !== manifest.itemCount || stagedItems.size !== entries.length
-            || entries.some(name => !stagedItems.has(`${name}.json`))) {
-            throw new Error('Release Registry manifest does not match the staged item files.');
-        }
+        const registryDirectory = path.dirname(manifestPath);
+        const [{ readRegistrySnapshot }, { DiskFileSystemAdapter }] = await Promise.all([
+            tsImport('../../packages/registry/src/emitters/read-registry-snapshot.ts', import.meta.url),
+            tsImport('../../packages/registry/src/fs/disk-fs.ts', import.meta.url),
+        ]);
+        await readRegistrySnapshot(new DiskFileSystemAdapter(), registryDirectory);
 
         const env = { ...process.env };
         for (const variable of [
@@ -277,24 +300,35 @@ export class DefaultReleaseAdapter {
             'ACTIONS_ID_TOKEN_REQUEST_URL',
         ]) delete env[variable];
 
-        const registry = await serveConsumerRegistry(artifacts.registryFiles);
+        const consumerEvidenceDirectory = env.BRUTX_CONSUMER_EVIDENCE_DIR
+            ?? evidenceDirectory ?? path.join(path.dirname(artifacts.candidateManifestPath), 'consumers');
+        // 本地安装和 C1 基线生成使用单独的副本，HTTP 从封存的候选副本提供原始内容。
+        const consumerDirectory = mkdtempSync(path.join(os.tmpdir(), 'brutx-release-consumers-'));
         try {
-            const child = spawn(process.execPath, [
-                'packages/cli/scripts/test-consumers.mjs',
-                '--parallel', '--all', '--artifacts', artifacts.candidateManifestPath,
-            ], {
-                cwd: this.rootDir,
-                env: {
-                    ...env,
-                    BRUTX_CONSUMER_REGISTRY_URL: registry.url,
-                    BRUTX_CONSUMER_REGISTRY_DIRECTORY: path.dirname(manifestPath),
-                },
-                stdio: 'inherit',
-            });
-            const [status, signal] = await once(child, 'exit');
-            if (status !== 0) throw new Error(`Release consumer verification failed: ${signal ?? status}`);
+            const consumer = copyReleaseArtifacts(artifacts, consumerDirectory);
+            const registry = await serveConsumerRegistry(artifacts.registryFiles);
+            try {
+                const child = spawn(process.execPath, [
+                    'packages/cli/scripts/test-consumers.mjs',
+                    '--parallel', '--all', '--artifacts', consumer.candidateManifestPath,
+                ], {
+                    cwd: this.rootDir,
+                    env: {
+                        ...env,
+                        BRUTX_CONSUMER_REGISTRY_URL: registry.url,
+                        BRUTX_CONSUMER_REGISTRY_DIRECTORY: path.join(consumerDirectory, 'registry'),
+                        BRUTX_CONSUMER_EVIDENCE_DIR: consumerEvidenceDirectory,
+                        [CONSUMER_RESULTS_PATH_ENV]: path.join(consumerEvidenceDirectory, 'consumer-results.json'),
+                    },
+                    stdio: 'inherit',
+                });
+                const [status, signal] = await once(child, 'exit');
+                if (status !== 0) throw new Error(`Release consumer verification failed: ${signal ?? status}`);
+            } finally {
+                await registry.close();
+            }
         } finally {
-            await registry.close();
+            rmSync(consumerDirectory, { recursive: true, force: true });
         }
     }
 
@@ -538,7 +572,26 @@ export class ReleaseCoordinator {
         if (options.dryRun) return { ...summary, dryRun: true };
 
         // 阶段 1：打包密封资产 (PREPARED)
-        const artifacts = await this.adapter.packArtifacts(stagingDir);
+        const staged = await this.adapter.packArtifacts(stagingDir);
+        const candidateDirectory = mkdtempSync(path.join(os.tmpdir(), 'brutx-release-candidate-'));
+        try {
+            const artifacts = copyReleaseArtifacts(staged, candidateDirectory);
+            return await this.#publishCandidate(artifacts, summary, {
+                ...options,
+                uiSemver,
+                cliSemver,
+                staged,
+                evidenceDirectory: path.join(stagingDir, 'consumers'),
+            });
+        } finally {
+            rmSync(candidateDirectory, { recursive: true, force: true });
+        }
+    }
+
+    async #publishCandidate(artifacts, summary, options) {
+        const { uiVersion, cliVersion, tag: releaseTag, channel, isStable } = summary;
+        const { uiSemver, cliSemver, evidenceDirectory, staged } = options;
+        const isPrerelease = !isStable;
 
         const packagesToPublish = [
             { name: 'brutx-ui-vue', version: uiVersion, semver: uiSemver, tarball: artifacts.uiTarball },
@@ -576,7 +629,15 @@ export class ReleaseCoordinator {
             }
             await this.verifyPublishedAssets(releaseTag, artifacts, allAssetPaths);
         }
-        await this.adapter.verifyConsumerArtifacts(artifacts);
+        await this.adapter.verifyConsumerArtifacts(artifacts, { evidenceDirectory });
+        if (isPublished) {
+            const manifestIndex = artifacts.registryFiles.findIndex(file => path.basename(file) === REGISTRY_MANIFEST);
+            if (manifestIndex >= 0) {
+                copyFileSync(artifacts.registryFiles[manifestIndex], staged.registryFiles[manifestIndex]);
+            }
+            copyFileSync(artifacts.releaseManifestPath, staged.releaseManifestPath);
+            copyFileSync(artifacts.sha256SumsPath, staged.sha256SumsPath);
+        }
         summary.stagesCompleted.push(ReleaseStage.PREPARED);
 
         // 阶段 2：按已通过验收的候选准备整份 GitHub 草稿 (DRAFT_ASSETS_READY)
@@ -684,6 +745,7 @@ export class ReleaseCoordinator {
                     throw new Error(`Release blocked: Published GitHub Release ${tag} has different contents for "${name}". Prepare a new version.`);
                 }
             }
+            copyFileSync(publishedManifest, manifestPath);
         } finally {
             for (const name of readdirSync(directory)) rmSync(path.join(directory, name));
             rmdirSync(directory);

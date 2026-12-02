@@ -1,34 +1,38 @@
-import { describe, expect, it, afterEach } from 'vitest';
+import { describe, expect, it, afterEach, beforeAll } from 'vitest';
 import crypto from 'crypto';
 import {
     AVAILABLE_COMPONENTS,
     COMPONENTS_BY_CATEGORY,
+    type MergedRegistryEntry,
     computeRegistryIntegrity,
     validateRegistryIndex,
     validateRegistryItem,
 } from 'brutx-shared-vue';
 import { extractModuleSpecifiers, extractClassifiedModuleSpecifiers } from 'brutx-shared-vue/ast';
 import {
-    assertRegistryDependencyGraph,
     assertKnownRegistryDeps,
-    buildRegistryItem,
-    buildRegistryManifest,
-    buildRegistrySbom,
-    computeSbomIntegrity,
-    computeSourceHash,
     extractComponentFileDeps,
     extractDeps,
     extractRegistryDeps,
     extractUnknownRegistryDeps,
     getFileType,
-    loadMergedRegistry,
     rewriteImports,
-    signManifestFromEnv,
-} from '../scripts/build-registry';
+} from '../src/compiler/ast-rewriter.js';
+import { assertRegistryDependencyGraph } from '../src/compiler/dependency-graph.js';
+import type { RegistryCompiler } from '../src/compiler/registry-compiler.js';
+import { signManifestFromEnv } from '../src/emitters/manifest-signer.js';
+import { createRegistryCompiler } from '../src/runner/build-runner.js';
 
-describe('build-registry helpers', () => {
+let compiler: RegistryCompiler;
+let registry: Record<string, MergedRegistryEntry>;
+
+beforeAll(async () => {
+    ({ compiler } = await createRegistryCompiler());
+    registry = await compiler.loadMergedRegistry();
+});
+
+describe('registry source and dependency analysis', () => {
     it('loads merged registry from manifest and metadata', () => {
-        const registry = loadMergedRegistry();
         expect(AVAILABLE_COMPONENTS).toEqual(Object.keys(registry));
         expect(registry.button.files).toContain('Button.vue');
         expect(registry.button.title).toBe('Button');
@@ -36,6 +40,7 @@ describe('build-registry helpers', () => {
         expect(registry.button.category).toBe('action');
         expect(registry.button.examples).toEqual([]);
         expect(COMPONENTS_BY_CATEGORY.action).toContain('button');
+        expect(registry.loading.directives).toContain('loading.ts');
     });
 
     it('rewrites component imports to registry aliases', () => {
@@ -247,85 +252,6 @@ describe('build-registry helpers', () => {
         })).toThrow('"registryVersion" must be a non-empty string');
     });
 
-    it('builds a deterministic registry manifest from an index', () => {
-        const manifest = buildRegistryManifest({
-            name: 'brutx-vue',
-            homepage: 'https://example.test',
-            schemaVersion: 1,
-            registryVersion: '0.1.0',
-            items: [
-                {
-                    name: 'dialog',
-                    type: 'registry:ui',
-                    title: 'Dialog',
-                    description: 'Dialog component',
-                    category: 'overlay',
-                    examples: ['dialog-demo', 'dialog-nested'],
-                    dependencies: ['z', 'a'],
-                    registryDependencies: ['button'],
-                    files: [
-                        { path: 'components/ui/dialog/Dialog.vue', type: 'registry:ui' },
-                        { path: 'components/ui/dialog/DialogContent.vue', type: 'registry:ui' },
-                    ],
-                    tailwind: {},
-                    cssVars: {},
-                    integrity: 'sha256-dialog',
-                },
-                {
-                    name: 'button',
-                    type: 'registry:ui',
-                    title: 'Button',
-                    description: 'Button component',
-                    category: 'action',
-                    examples: [],
-                    status: 'legacy',
-                    replacement: 'button-next',
-                    dependencies: [],
-                    registryDependencies: [],
-                    files: [
-                        { path: 'components/ui/button/Button.vue', type: 'registry:ui' },
-                    ],
-                    tailwind: {},
-                    cssVars: {},
-                    integrity: 'sha256-button',
-                },
-            ],
-        }, {
-            registryVersion: '0.1.0',
-            buildTimestamp: '2026-07-07T00:00:00.000Z',
-            gitCommit: 'abc123',
-        });
-
-        expect(Object.keys(manifest.items)).toEqual(['button', 'dialog']);
-        expect(manifest).toMatchObject({
-            $schema: 'https://lidaixingchen.github.io/brutxui-vue3/registry-manifest.schema.json',
-            name: 'brutx-vue',
-            schemaVersion: 1,
-            registryVersion: '0.1.0',
-            buildTimestamp: '2026-07-07T00:00:00.000Z',
-            gitCommit: 'abc123',
-            itemCount: 2,
-            items: {
-                button: {
-                    integrity: 'sha256-button',
-                    fileCount: 1,
-                    category: 'action',
-                    examples: [],
-                    status: 'legacy',
-                    replacement: 'button-next',
-                },
-                dialog: {
-                    integrity: 'sha256-dialog',
-                    fileCount: 2,
-                    dependencies: ['a', 'z'],
-                    registryDependencies: ['button'],
-                    category: 'overlay',
-                    examples: ['dialog-demo', 'dialog-nested'],
-                },
-            },
-        });
-    });
-
     it('rejects registry dependency cycles before writing the build index', () => {
         expect(() => assertRegistryDependencyGraph([
             { name: 'button', registryDependencies: ['dialog'] },
@@ -337,7 +263,7 @@ describe('build-registry helpers', () => {
 // 结构断言：校验构建产物的关键字段与依赖关系，integrity 校验格式
 describe('registry build items', () => {
     it('builds button with expected structure', async () => {
-        const item = await buildRegistryItem('button');
+        const { item } = await compiler.compileItem('button');
         expect(item.name).toBe('button');
         expect(item.type).toBe('registry:ui');
         expect(item.title).toBe('Button');
@@ -349,7 +275,7 @@ describe('registry build items', () => {
     });
 
     it('builds data-table with expected structure', async () => {
-        const item = await buildRegistryItem('data-table');
+        const { item } = await compiler.compileItem('data-table');
         expect(item.name).toBe('data-table');
         expect(item.type).toBe('registry:ui');
         expect(item.title).toBe('Data Table');
@@ -380,7 +306,7 @@ describe('registry build items', () => {
         };
 
         for (const [name, helperPaths] of Object.entries(expectedHelpers)) {
-            const item = await buildRegistryItem(name);
+            const { item } = await compiler.compileItem(name);
             const filePaths = new Set(item.files.map(file => file.path));
             const index = item.files.find(file => file.path.endsWith('/index.ts'));
             for (const helperPath of helperPaths) expect(filePaths.has(helperPath)).toBe(true);
@@ -394,7 +320,7 @@ describe('registry build items', () => {
         ['select', 'Select.vue', ['SelectTestFixture.vue']],
         ['virtual-scroll', 'VirtualScroll.vue', ['VirtualScrollTestFixture.vue']],
     ] as const)('ships the %s runtime entry and keeps its fixture sources local', async (name, runtimeFile, fixtureFiles) => {
-        const item = await buildRegistryItem(name);
+        const { item } = await compiler.compileItem(name);
         const paths = item.files.map(file => file.path);
         expect(paths).toContain(`components/ui/${name}/${runtimeFile}`);
         for (const fixtureFile of fixtureFiles) {
@@ -404,19 +330,17 @@ describe('registry build items', () => {
 });
 
 describe('computeSourceHash cache key', () => {
-    const registry = loadMergedRegistry();
-
     it('returns a stable hash for the same component and file mapping', async () => {
         const button = registry.button;
-        const hash1 = await computeSourceHash('button', button);
-        const hash2 = await computeSourceHash('button', button);
+        const hash1 = await compiler.computeSourceHash('button', button);
+        const hash2 = await compiler.computeSourceHash('button', button);
         expect(hash1).toBe(hash2);
         expect(hash1).toMatch(/^[0-9a-f]{64}$/);
     });
 
     it('returns different hashes for different components', async () => {
-        const buttonHash = await computeSourceHash('button', registry.button);
-        const dialogHash = await computeSourceHash('dialog', registry.dialog);
+        const buttonHash = await compiler.computeSourceHash('button', registry.button);
+        const dialogHash = await compiler.computeSourceHash('dialog', registry.dialog);
         expect(buttonHash).not.toBe(dialogHash);
     });
 
@@ -429,31 +353,19 @@ describe('computeSourceHash cache key', () => {
         // 即使 NonExistentExtra.vue 不存在（会在真实 build 中报错），
         // sourceHash 仍然会因为 fileMapping 变化而不同——证明 file mapping
         // 是缓存键的一部分，新增/删除文件会触发缓存失效
-        await expect(computeSourceHash('button', modifiedMapping)).rejects.toThrow();
+        await expect(compiler.computeSourceHash('button', modifiedMapping)).rejects.toThrow();
     });
 
     it('changes when file mapping order differs (order-sensitive)', async () => {
         const button = registry.button;
-        const originalHash = await computeSourceHash('button', button);
+        const originalHash = await compiler.computeSourceHash('button', button);
         // files 顺序变化应触发 hash 变化——这是有意的，因为 integrity 对顺序敏感
         const reorderedMapping = {
             ...button,
             files: [...button.files].reverse(),
         };
-        const reorderedHash = await computeSourceHash('button', reorderedMapping);
+        const reorderedHash = await compiler.computeSourceHash('button', reorderedMapping);
         expect(reorderedHash).not.toBe(originalHash);
-    });
-
-    it('includes transitive closure source content (changing a dependency file changes the hash)', async () => {
-        // dialog 依赖 button（通过 registryDependencies），
-        // 但 computeSourceHash 只扫描 fileMapping.files 里的文件 + 它们的 import 闭包。
-        // 如果 dialog 的 files 列表包含的文件 import 了 button 的 Button.vue，
-        // 则改 button 的源码会让 dialog 的 sourceHash 也变化。
-        // 这里只验证 dialog 的 hash 稳定（不实际改源码），真正的失效由 build:verify 覆盖
-        const dialog = registry.dialog;
-        const hash1 = await computeSourceHash('dialog', dialog);
-        const hash2 = await computeSourceHash('dialog', dialog);
-        expect(hash1).toBe(hash2);
     });
 });
 
@@ -594,102 +506,6 @@ describe('extractRegistryDeps type-only handling', () => {
     it('extractUnknownRegistryDeps still surfaces type-only unknown imports (typo detection)', () => {
         const code = "import type { Foo } from '@/components/ui/buton/types'";
         expect(extractUnknownRegistryDeps(code)).toEqual(['buton']);
-    });
-});
-
-describe('buildRegistrySbom', () => {
-    const sampleIndex = {
-        $schema: 'https://ui.shadcn.com/schema/registry.json',
-        name: 'brutx-vue',
-        homepage: 'https://example.test',
-        schemaVersion: 1,
-        registryVersion: '0.1.0',
-        items: [
-            {
-                name: 'dialog',
-                type: 'registry:ui' as const,
-                title: 'Dialog',
-                description: 'Dialog component',
-                dependencies: ['reka-ui', '@lucide/vue'],
-                registryDependencies: ['button'],
-                files: [
-                    { path: 'components/ui/dialog/Dialog.vue', type: 'registry:ui' as const },
-                ],
-                tailwind: {},
-                cssVars: {},
-                integrity: 'sha256-abc',
-            },
-            {
-                name: 'button',
-                type: 'registry:ui' as const,
-                title: 'Button',
-                description: 'Button component',
-                dependencies: ['reka-ui'],
-                registryDependencies: [],
-                files: [
-                    { path: 'components/ui/button/Button.vue', type: 'registry:ui' as const },
-                ],
-                tailwind: {},
-                cssVars: {},
-                integrity: 'sha256-def',
-            },
-        ],
-    };
-
-    it('generates CycloneDX 1.5 SBOM with components and npm dependencies', () => {
-        const sbom = buildRegistrySbom(sampleIndex, 'manifest-hash');
-
-        expect(sbom.bomFormat).toBe('CycloneDX');
-        expect(sbom.specVersion).toBe('1.5');
-        expect(sbom.manifestIntegrity).toBe('manifest-hash');
-
-        // 组件按 bom-ref 字典序：brutx:button, brutx:dialog, npm:@lucide/vue, npm:reka-ui
-        const refs = sbom.components.map(c => c['bom-ref']);
-        expect(refs).toEqual([
-            'brutx:button',
-            'brutx:dialog',
-            'npm:@lucide/vue',
-            'npm:reka-ui',
-        ]);
-
-        const dialog = sbom.components.find(c => c['bom-ref'] === 'brutx:dialog')!;
-        expect(dialog.type).toBe('application');
-        expect(dialog.dependencies).toContain('npm:reka-ui');
-        expect(dialog.dependencies).toContain('npm:@lucide/vue');
-        expect(dialog.dependencies).toContain('brutx:button');
-        expect(dialog.hashes).toEqual([{ alg: 'SHA-256', content: 'abc' }]);
-
-        const rekaUi = sbom.components.find(c => c['bom-ref'] === 'npm:reka-ui')!;
-        expect(rekaUi.type).toBe('library');
-    });
-
-    it('computes SBOM integrity and serialNumber deterministically', () => {
-        const sbom1 = buildRegistrySbom(sampleIndex, 'hash-1');
-        const sbom2 = buildRegistrySbom(sampleIndex, 'hash-1');
-
-        // 完整性对同一内容一致（排除 serialNumber/metadata.timestamp 自身）
-        expect(sbom1.integrity).toBe(sbom2.integrity);
-        // serialNumber 由内容哈希确定性派生：同一内容两次构建必须一致（可复现构建）
-        expect(sbom1.serialNumber).toBe(sbom2.serialNumber);
-        expect(sbom1.serialNumber).toMatch(/^urn:uuid:[0-9a-f-]{36}$/);
-    });
-
-    it('produces different integrity when components change', () => {
-        const sbomA = buildRegistrySbom(sampleIndex, 'hash');
-        const modifiedIndex = {
-            ...sampleIndex,
-            items: sampleIndex.items.map(i =>
-                i.name === 'button' ? { ...i, integrity: 'sha256-changed' } : i
-            ),
-        };
-        const sbomB = buildRegistrySbom(modifiedIndex, 'hash');
-        expect(sbomA.integrity).not.toBe(sbomB.integrity);
-    });
-
-    it('exposes computeSbomIntegrity for direct verification', () => {
-        const sbom = buildRegistrySbom(sampleIndex, 'hash');
-        const recomputed = computeSbomIntegrity(sbom);
-        expect(recomputed).toBe(sbom.integrity);
     });
 });
 

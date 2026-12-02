@@ -59,10 +59,6 @@ export class CacheManager {
         return {};
     }
 
-    public async saveCache(cache: Record<string, string>): Promise<void> {
-        await this.fs.writeJson(this.cacheFilePath, cache, { spaces: 2 });
-    }
-
     public async computeSourceHash(
         name: string,
         fileMapping: { files: string[]; composables?: string[]; directives?: string[] },

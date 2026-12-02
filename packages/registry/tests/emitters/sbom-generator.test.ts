@@ -1,105 +1,148 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { RegistryIndex } from 'brutx-shared-vue';
+import type { RegistryIndex, RegistryIndexItem } from 'brutx-shared-vue';
 import registryPackage from '../../package.json' with { type: 'json' };
 import {
     buildRegistrySbom,
     computeSbomIntegrity,
     computeSbomSerialNumber,
+    SBOM_CONTENT_INTEGRITY_PROPERTY,
+    SBOM_MANIFEST_INTEGRITY_PROPERTY,
 } from '../../src/emitters/sbom-generator.js';
 
-describe('SbomGenerator', () => {
+const MANIFEST_INTEGRITY = 'a'.repeat(64);
+const COMPONENT_INTEGRITY = 'b'.repeat(64);
+
+function makeItem(name: string, dependencies: string[], registryDependencies: string[]): RegistryIndexItem {
+    return {
+        name,
+        type: 'registry:ui',
+        title: name,
+        description: 'Fixture component',
+        dependencies,
+        registryDependencies,
+        files: [],
+        tailwind: {},
+        cssVars: {},
+        integrity: `sha256-${COMPONENT_INTEGRITY}`,
+    };
+}
+
+const index: RegistryIndex = {
+    name: 'button',
+    schemaVersion: 1,
+    registryVersion: '0.1.0',
+    homepage: 'https://github.com/lidaixingchen/brutxui-vue3',
+    items: [
+        makeItem('dialog', ['button', '@example/button', '@example/button@^1.0.0'], ['button']),
+        makeItem('button', ['button'], []),
+    ],
+};
+
+describe('Registry CycloneDX SBOM', () => {
     afterEach(() => vi.unstubAllEnvs());
 
-    const mockIndex: RegistryIndex = {
-        name: 'brutx-ui-vue',
-        schemaVersion: 1,
-        registryVersion: '0.1.0',
-        homepage: 'https://github.com/lidaixingchen/brutxui-vue3',
-        items: [
+    it('projects unique refs for the Registry, items and npm declarations into a standard dependency graph', () => {
+        const sbom = buildRegistrySbom(index, MANIFEST_INTEGRITY);
+        expect(sbom).toMatchObject({ bomFormat: 'CycloneDX', specVersion: '1.5', version: 1 });
+        expect(sbom.metadata.component['bom-ref']).toBe('brutx:registry:button');
+        expect(sbom.components.map(component => component['bom-ref'])).toEqual([
+            'brutx:item:button',
+            'brutx:item:dialog',
+            'npm:@example/button',
+            'npm:@example/button@^1.0.0',
+            'npm:button',
+        ]);
+        expect(sbom.components[0].hashes).toEqual([{ alg: 'SHA-256', content: COMPONENT_INTEGRITY }]);
+        expect(sbom.components[0]).not.toHaveProperty('dependencies');
+        expect(sbom.components[3]).toMatchObject({
+            type: 'library',
+            name: '@example/button',
+            properties: [{ name: 'brutx:registry:npmSpecifier', value: '@example/button@^1.0.0' }],
+        });
+        expect(sbom.dependencies).toEqual([
+            { ref: 'brutx:item:button', dependsOn: ['npm:button'] },
             {
-                name: 'button',
-                type: 'registry:ui',
-                title: 'Button',
-                description: 'Button component',
-                dependencies: ['reka-ui'],
-                registryDependencies: [],
-                files: [{ path: 'components/ui/button/Button.vue', type: 'registry:ui' }],
-                tailwind: {},
-                cssVars: {},
-                integrity: 'sha256-abc12345',
+                ref: 'brutx:item:dialog',
+                dependsOn: ['brutx:item:button', 'npm:@example/button', 'npm:@example/button@^1.0.0', 'npm:button'],
             },
-        ],
-    };
-
-    it('generates valid CycloneDX 1.5 SBOM with deterministic serial number and integrity', () => {
-        const manifestIntegrity = 'deadbeef1234567890';
-        const sbom1 = buildRegistrySbom(mockIndex, manifestIntegrity, { timestamp: '2026-08-19T00:00:00Z' });
-        const sbom2 = buildRegistrySbom(mockIndex, manifestIntegrity, { timestamp: '2026-08-19T00:00:00Z' });
-
-        expect(sbom1.bomFormat).toBe('CycloneDX');
-        expect(sbom1.specVersion).toBe('1.5');
-        expect(sbom1.serialNumber).toBe('urn:uuid:17ca697f-937c-42a6-a3cd-6eb0350cd8af');
-        expect(sbom1.serialNumber).toBe(sbom2.serialNumber);
-        expect(computeSbomSerialNumber(sbom1)).toBe(sbom1.serialNumber);
-        expect(sbom1.integrity).toBe(sbom2.integrity);
-        expect(sbom1.manifestIntegrity).toBe(manifestIntegrity);
-
-        // 组件与 npm 依赖
-        const refs = sbom1.components.map(c => c['bom-ref']);
-        expect(refs).toContain('brutx:button');
-        expect(refs).toContain('npm:reka-ui');
+            { ref: 'brutx:registry:button', dependsOn: ['brutx:item:button', 'brutx:item:dialog'] },
+        ]);
     });
 
-    it('binds the serial number to the manifest while keeping timestamps out of integrity', () => {
-        const original = buildRegistrySbom(mockIndex, 'manifest-a', { timestamp: null });
-        const differentManifest = buildRegistrySbom(mockIndex, 'manifest-b', { timestamp: null });
-        const differentTime = buildRegistrySbom(mockIndex, 'manifest-a', { timestamp: '2001-02-03T04:05:06.000Z' });
+    it('stores both digests as properties and derives a stable UUIDv5 from them', () => {
+        const sbom = buildRegistrySbom(index, MANIFEST_INTEGRITY, { timestamp: null });
+        const reordered = buildRegistrySbom({
+            ...index,
+            items: [...index.items].reverse().map(item => ({ ...item, dependencies: [...item.dependencies].reverse() })),
+        }, MANIFEST_INTEGRITY, { timestamp: null });
 
-        expect(differentManifest.serialNumber).not.toBe(original.serialNumber);
-        expect(differentManifest.integrity).toBe(original.integrity);
-        expect(differentTime.serialNumber).toBe(original.serialNumber);
-        expect(differentTime.integrity).toBe(original.integrity);
+        expect(sbom).toEqual(reordered);
+        expect(sbom).not.toHaveProperty('manifestIntegrity');
+        expect(sbom).not.toHaveProperty('integrity');
+        expect(sbom.properties).toEqual([
+            { name: SBOM_MANIFEST_INTEGRITY_PROPERTY, value: MANIFEST_INTEGRITY },
+            { name: SBOM_CONTENT_INTEGRITY_PROPERTY, value: computeSbomIntegrity(sbom) },
+        ]);
+        expect(sbom.serialNumber).toMatch(/^urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u);
+        expect(computeSbomSerialNumber(sbom)).toBe(sbom.serialNumber);
+
+        const rebound = buildRegistrySbom(index, 'c'.repeat(64));
+        const changed = buildRegistrySbom({
+            ...index,
+            items: [makeItem('dialog', index.items[0].dependencies, []), index.items[1]],
+        }, MANIFEST_INTEGRITY);
+        expect(computeSbomIntegrity(rebound)).toBe(computeSbomIntegrity(sbom));
+        expect(rebound.serialNumber).not.toBe(sbom.serialNumber);
+        expect(changed.components).toEqual(sbom.components);
+        expect(computeSbomIntegrity(changed)).not.toBe(computeSbomIntegrity(sbom));
+        expect(changed.serialNumber).not.toBe(sbom.serialNumber);
+        expect(changed.dependencies).toContainEqual({ ref: 'brutx:item:dialog', dependsOn: [
+            'npm:@example/button', 'npm:@example/button@^1.0.0', 'npm:button',
+        ] });
     });
 
-    it('resolves explicit, environment and disabled timestamps and supports tool overrides', () => {
-        const manifestIntegrity = 'manifest';
-        const environmentTime = '2001-02-03T04:05:06.000Z';
-        const explicitTime = '2026-08-19T00:00:00.000Z';
+    it('preserves explicit timestamps and omits disabled timestamps without changing the serial number', () => {
+        const explicitTime = '2024-02-29T12:34:56.123456+08:00';
+        const environmentTime = '2001-02-03T04:05:06Z';
         vi.stubEnv('BRUTX_REGISTRY_BUILD_TIMESTAMP', undefined);
-        expect(buildRegistrySbom(mockIndex, manifestIntegrity).metadata.timestamp).toBeNull();
+        expect(buildRegistrySbom(index, MANIFEST_INTEGRITY).metadata).not.toHaveProperty('timestamp');
 
         vi.stubEnv('BRUTX_REGISTRY_BUILD_TIMESTAMP', environmentTime);
-        const defaults = buildRegistrySbom(mockIndex, manifestIntegrity).metadata;
-        expect(defaults.timestamp).toBe(environmentTime);
-        expect(defaults.tools).toEqual([{
-            vendor: 'BrutxUI',
-            name: 'brutx-registry-compiler',
-            version: registryPackage.version,
-        }]);
-        expect(buildRegistrySbom(mockIndex, manifestIntegrity, { timestamp: null }).metadata.timestamp).toBeNull();
+        const defaults = buildRegistrySbom(index, MANIFEST_INTEGRITY);
+        expect(defaults.metadata.timestamp).toBe(environmentTime);
+        expect(defaults.metadata.tools).toEqual({
+            components: [{
+                type: 'application',
+                name: 'brutx-registry-compiler',
+                version: registryPackage.version,
+                supplier: { name: 'BrutxUI' },
+            }],
+        });
 
-        const custom = buildRegistrySbom(mockIndex, manifestIntegrity, {
-            timestamp: explicitTime,
-            toolVendor: 'Example',
-            toolName: 'generator',
-            toolVersion: '1.0.0',
-        }).metadata;
-        expect(custom.timestamp).toBe(explicitTime);
-        expect(custom.tools).toEqual([{ vendor: 'Example', name: 'generator', version: '1.0.0' }]);
+        const explicit = buildRegistrySbom(index, MANIFEST_INTEGRITY, { timestamp: explicitTime });
+        const disabled = buildRegistrySbom(index, MANIFEST_INTEGRITY, { timestamp: null });
+        expect(explicit.metadata.timestamp).toBe(explicitTime);
+        expect(disabled.metadata).not.toHaveProperty('timestamp');
+        expect(explicit.serialNumber).toBe(defaults.serialNumber);
+        expect(explicit.properties).toEqual(defaults.properties);
     });
 
-    it('computes consistent serialNumber and integrity helpers', () => {
-        const payload = {
-            bomFormat: 'CycloneDX',
-            specVersion: '1.5',
-            components: [],
-        };
+    it.each(['2026-12-01', '2026-12-01 00:00:00Z', '2026-12-01T00:00:00', '2026-02-29T00:00:00Z',
+        '2026-12-01T24:00:00Z', '2026-12-01T00:00:00+01:60', '2026-12-01T00:00:60Z', '2026-12-01T00:00:00Z\n'])(
+        'rejects an invalid build timestamp %s',
+        timestamp => {
+            expect(() => buildRegistrySbom(index, MANIFEST_INTEGRITY, { timestamp }))
+                .toThrow('must be an RFC 3339 date-time');
+        },
+    );
 
-        expect(computeSbomSerialNumber(payload)).toBe('urn:uuid:556a2835-e9fe-4f8d-9b89-9871f9e24aa5');
+    it('preserves an RFC 3339 leap second with a numeric offset', () => {
+        const timestamp = '1990-12-31T15:59:60-08:00';
+        expect(buildRegistrySbom(index, MANIFEST_INTEGRITY, { timestamp }).metadata.timestamp).toBe(timestamp);
+    });
 
-        const int1 = computeSbomIntegrity(payload);
-        const int2 = computeSbomIntegrity(payload);
-        expect(int1).toBe(int2);
-        expect(int1.startsWith('sha256-')).toBe(true);
+    it('rejects a Registry dependency without a corresponding component', () => {
+        expect(() => buildRegistrySbom({ ...index, items: [index.items[0]] }, MANIFEST_INTEGRITY))
+            .toThrow('references unknown Registry dependency "button"');
     });
 });

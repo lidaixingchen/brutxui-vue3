@@ -1411,9 +1411,7 @@ async function main() {
 
         const totalDuration = Date.now() - startTime;
         const canonicalResultsPath = path.join(path.dirname(manifest.packages['brutx-ui-vue'].tarballPath), 'consumer-results.json');
-        const resultsPath = options.parallel
-            ? canonicalResultsPath
-            : process.env[CONSUMER_RESULTS_PATH_ENV] ?? canonicalResultsPath;
+        const resultsPath = process.env[CONSUMER_RESULTS_PATH_ENV] ?? canonicalResultsPath;
         writeJson(resultsPath, {
             artifactSummary,
             results,

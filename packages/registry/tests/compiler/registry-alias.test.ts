@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { COMPONENT_METADATA } from 'brutx-shared-vue';
 import { scanComponentFiles } from 'brutx-shared-vue/scan';
 import { validateRegistryItemDelivery, validateRegistryItemInternalImports } from '../../scripts/validate-utils.js';
@@ -324,6 +324,189 @@ describe('Registry component alias compilation', () => {
         }
     });
 
+    it.each(['disk', 'VFS'])('reads %s tsconfig paths and package exports from the injected filesystem', async backend => {
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'brutx-resolver-metadata-'));
+        const sourceRoot = path.join(root, 'src');
+        const paths = {
+            componentsDir: path.join(sourceRoot, 'components'),
+            composablesDir: path.join(sourceRoot, 'composables'),
+            directivesDir: path.join(sourceRoot, 'directives'),
+            localesDir: path.join(sourceRoot, 'locales'),
+            libDir: path.join(sourceRoot, 'lib'),
+            typesDir: path.join(sourceRoot, 'types'),
+            manifestPath: path.join(root, 'registry-manifest.json'),
+            outputDir: path.join(root, 'registry'),
+        };
+        const adapter = backend === 'disk' ? new DiskFileSystemAdapter() : new MemoryFileSystemAdapter();
+        const component = 'src/components/button/Button.vue';
+        const packageDir = 'node_modules/fixture-style';
+        const config = 'tsconfig.json';
+        const baseConfig = 'configs/paths.json';
+        const vue = (style: string, icon = 'art/icon.svg') =>
+            `<template><img src="${icon}" /></template><style>.button { background: url(${style}); }</style>`;
+        try {
+            if (backend === 'VFS') {
+                fs.writeFileSync(path.join(root, config), JSON.stringify({ compilerOptions: { paths: { 'art/*': ['./missing/*'] } } }));
+                fs.mkdirSync(path.join(root, packageDir), { recursive: true });
+                fs.writeFileSync(path.join(root, packageDir, 'package.json'), JSON.stringify({ name: 'fixture-style', exports: {} }));
+            }
+            const sources = {
+                [config]: JSON.stringify({ extends: './configs/paths' }),
+                [baseConfig]: JSON.stringify({ compilerOptions: { paths: { 'art/*': ['../src/assets/*'] } } }),
+                [component]: vue('fixture-style/icon.svg'),
+                'src/assets/icon.svg': '<svg id="alias" />',
+                [`${packageDir}/package.json`]: JSON.stringify({
+                    name: 'fixture-style',
+                    exports: { './icon.svg': { browser: './browser.svg' }, './broken.svg': './absent.svg' },
+                }),
+                [`${packageDir}/browser.svg`]: '<svg id="browser" />',
+                [`${packageDir}/private.svg`]: '<svg id="private" />',
+            };
+            await Promise.all(Object.entries(sources).map(([filename, content]) => adapter.writeFile(path.join(root, filename), content)));
+            const { compiler } = await createRegistryCompiler({
+                fs: adapter,
+                paths,
+                manifest: { button: { files: ['Button.vue'], composables: [], directives: [], lib: [] } },
+                metadata: { button: { ...COMPONENT_METADATA.button, dependencies: ['fixture-style'] } },
+                publicProjection: {
+                    componentId: 'button',
+                    exports: [{ source: './Button.vue', sourceName: 'default', publicName: 'Button', kind: 'value' }],
+                },
+            });
+            const buildInputs = new Set<string>();
+            const { items } = await compiler.compileAll({ buildInputs });
+            const files = new Map(items.get('button')?.files.map(file => [file.path, file.content]));
+            expect(files.get('assets/icon.svg')).toBe(sources['src/assets/icon.svg']);
+            expect(files.get('components/ui/button/Button.vue')).toContain('src="@/assets/icon.svg"');
+            expect(files.get('components/ui/button/Button.vue')).toContain('url(fixture-style/icon.svg)');
+            for (const filename of [config, baseConfig, `${packageDir}/package.json`, `${packageDir}/browser.svg`]) {
+                expect(buildInputs).toContain(path.join(root, filename));
+            }
+
+            for (const specifier of ['fixture-style/private.svg', 'fixture-style/broken.svg']) {
+                await adapter.writeFile(path.join(root, component), vue(specifier));
+                await expect(compiler.compileItem('button')).rejects.toThrow(`Unable to resolve style reference "${specifier}"`);
+            }
+            await adapter.writeFile(path.join(root, component), vue('fixture-style/icon.svg', 'art/absent.svg'));
+            await expect(compiler.compileItem('button')).rejects.toThrow('Unable to resolve module "art/absent.svg"');
+
+            await adapter.remove(path.join(root, packageDir), { recursive: true });
+            await adapter.writeFile(path.join(root, component), vue('fixture-style/icon.svg'));
+            const offlineInputs = new Set<string>();
+            await expect(compiler.compileAll({ buildInputs: offlineInputs })).resolves.toMatchObject({ items });
+            expect(offlineInputs).toContain(path.join(root, packageDir, 'package.json'));
+        } finally {
+            fs.rmSync(root, { recursive: true, force: true });
+        }
+    });
+
+    it.each([true, false])('resolves exact source and symbolic link paths with caseSensitive=%s', async caseSensitive => {
+        const root = path.resolve('registry-alias-fixture');
+        const source = path.join(root, 'src');
+        const paths = {
+            componentsDir: path.join(source, 'components'),
+            composablesDir: path.join(source, 'composables'),
+            directivesDir: path.join(source, 'directives'),
+            localesDir: path.join(source, 'locales'),
+            libDir: path.join(source, 'lib'),
+            typesDir: path.join(source, 'types'),
+            manifestPath: path.join(root, 'registry-manifest.json'),
+            outputDir: path.join(root, 'registry'),
+        };
+        const adapter = new MemoryFileSystemAdapter({}, { caseSensitive });
+        const component = path.join(paths.componentsDir, 'button/Button.vue');
+        const file = 'export const label = "linked";';
+        await adapter.writeFile(path.join(paths.libDir, 'Nested/label.ts'), file);
+        await adapter.writeFile(path.join(paths.libDir, 'target/label.ts'), file);
+        await adapter.symlink('target', path.join(paths.libDir, 'DirectoryLink'));
+        await adapter.symlink('target/label.ts', path.join(paths.libDir, 'FileLink.ts'));
+        const modules = ['Nested/label', 'DirectoryLink/label', 'FileLink'];
+        if (caseSensitive) {
+            await adapter.symlink('../target/label.ts', path.join(paths.libDir, 'Target/label.ts'));
+            modules.push('Target/label');
+        }
+        const { compiler } = await createRegistryCompiler({
+            fs: adapter,
+            paths,
+            manifest: { button: { files: ['Button.vue'], composables: [], directives: [], lib: [] } },
+            metadata: { button: COMPONENT_METADATA.button },
+            publicProjection: {
+                componentId: 'button',
+                exports: [{ source: './Button.vue', sourceName: 'default', publicName: 'Button', kind: 'value' }],
+            },
+        });
+        const writeComponent = (specifier: string) => adapter.writeFile(component,
+            `<script setup>import { label } from "${specifier}";</script><template>{{ label }}</template>`);
+
+        for (const module of modules) {
+            await writeComponent(`@/lib/${module}`);
+            const { item } = await compiler.compileItem('button');
+            expect(item.files).toContainEqual(expect.objectContaining({ path: `lib/${module}.ts`, content: file }));
+        }
+        for (const module of ['nested/label', 'Nested/Label', 'directoryLink/label', 'fileLink']) {
+            const specifier = `@/lib/${module}`;
+            await writeComponent(specifier);
+            await expect(compiler.compileItem('button')).rejects.toThrow(`Unable to resolve module "${specifier}"`);
+        }
+    });
+
+    it.each(['disk', 'VFS'])('resolves workspace tsconfig inheritance and shared sources on %s', async backend => {
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'brutx-resolver-workspace-'));
+        const sourceRoot = path.join(root, 'packages/ui/src');
+        const libDir = path.join(root, 'packages/shared/src/lib');
+        const component = path.join(sourceRoot, 'components/button/Button.vue');
+        const config = path.join(root, 'packages/ui/tsconfig.json');
+        const baseConfig = path.join(root, 'configs/tsconfig.base.json');
+        const sharedModule = path.join(libDir, 'format-label.ts');
+        const unusedManifest = path.join(root, 'node_modules/unused/package.json');
+        const adapter = backend === 'disk' ? new DiskFileSystemAdapter() : new MemoryFileSystemAdapter();
+        const reads = vi.spyOn(adapter, 'readFile');
+        const directories = vi.spyOn(adapter, 'readdir');
+        try {
+            await Promise.all([
+                adapter.writeFile(config, JSON.stringify({ extends: '../../configs/tsconfig.base.json' })),
+                adapter.writeFile(baseConfig, JSON.stringify({ compilerOptions: { paths: { 'workspace/*': ['../packages/shared/src/lib/*'] } } })),
+                adapter.writeFile(sharedModule, 'export const label = "shared";'),
+                adapter.writeFile(unusedManifest, JSON.stringify({ name: 'unused' })),
+                adapter.writeFile(component, '<script setup>import { label } from "workspace/format-label";</script><template>{{ label }}</template>'),
+            ]);
+            const { compiler } = await createRegistryCompiler({
+                fs: adapter,
+                paths: {
+                    componentsDir: path.join(sourceRoot, 'components'),
+                    composablesDir: path.join(sourceRoot, 'composables'),
+                    directivesDir: path.join(sourceRoot, 'directives'),
+                    localesDir: path.join(sourceRoot, 'locales'),
+                    libDir,
+                    typesDir: path.join(sourceRoot, 'types'),
+                    manifestPath: path.join(sourceRoot, '../registry-manifest.json'),
+                    outputDir: path.join(root, 'registry'),
+                },
+                manifest: { button: { files: ['Button.vue'], composables: [], directives: [], lib: [] } },
+                metadata: { button: COMPONENT_METADATA.button },
+                publicProjection: {
+                    componentId: 'button',
+                    exports: [{ source: './Button.vue', sourceName: 'default', publicName: 'Button', kind: 'value' }],
+                },
+            });
+            const buildInputs = new Set<string>();
+            const { items } = await compiler.compileAll({ buildInputs });
+            const files = new Map(items.get('button')?.files.map(file => [file.path, file.content]));
+            expect(files.get('components/ui/button/Button.vue')).toContain('from "@/lib/format-label"');
+            expect(files.get('lib/format-label.ts')).toBe('export const label = "shared";');
+            for (const filename of [config, baseConfig, sharedModule]) expect(buildInputs).toContain(filename);
+            expect(reads.mock.calls.some(([filename]) => filename === unusedManifest)).toBe(false);
+            expect(directories.mock.calls.some(([directory]) => directory.startsWith(path.join(root, 'node_modules')))).toBe(false);
+
+            await adapter.remove(baseConfig);
+            const missingInputs = new Set<string>();
+            await expect(compiler.compileAll({ buildInputs: missingInputs })).rejects.toThrow('tsconfig.base.json');
+            expect(missingInputs).toContain(baseConfig);
+        } finally {
+            fs.rmSync(root, { recursive: true, force: true });
+        }
+    });
+
     it.each(['disk', 'VFS'])('uses the same source paths for manifest generation and %s registry delivery', async backend => {
         const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), 'brutx-registry-imports-'));
         try {
@@ -408,6 +591,7 @@ describe('Registry component alias compilation', () => {
                 },
             });
             const { items } = await compiler.compileAll();
+            const merged = await compiler.loadMergedRegistry();
             const item = items.get('button')!;
             const files = new Map(item.files.map(file => [file.path, file.content]));
 
@@ -484,6 +668,16 @@ describe('Registry component alias compilation', () => {
                 fs.writeFileSync(scopedSource, importBinary);
                 await vfs?.writeFile(scopedSource, importBinary);
                 await expect(scopedCompiler.compileItem('button')).rejects.toThrow(/icon\.png.*UTF-8/u);
+            }
+
+            for (const [source, specifier] of [
+                ['<script setup>import { adapter } from "../lib/adapter"; void adapter;</script>', '../lib/adapter'],
+                ['<script setup>import { helper } from "@/composables/missing"; void helper;</script>', '@/composables/missing'],
+                ['<template><img src="./missing.svg"></template>', './missing.svg'],
+            ]) {
+                fs.writeFileSync(scopedSource, source);
+                await vfs?.writeFile(scopedSource, source);
+                await expect(compiler.compileItem('button', merged)).rejects.toThrow(`Unable to resolve module "${specifier}"`);
             }
         } finally {
             fs.rmSync(rootDir, { recursive: true, force: true });

@@ -31,6 +31,12 @@ export type {
 export {
     REGISTRY_FILE_TYPES,
     REGISTRY_ITEM_SCHEMA_URL,
+    INDEX_FILENAME,
+    MANIFEST_FILENAME,
+    SBOM_FILENAME,
+    DEPENDENCY_GRAPH_JSON_FILENAME,
+    DEPENDENCY_GRAPH_DOT_FILENAME,
+    isRegistryItemFile,
     VUE_RUNTIME_PACKAGE,
     SHARED_DEPENDENCIES,
     RegistryIntegrityMismatchError,
@@ -90,7 +96,6 @@ export {
 } from './color-contrast.js';
 export type {
     GenerateLockOptions,
-    GenerateLockResult,
 } from './lock.js';
 export {
     acquireGenerateLock,

@@ -151,7 +151,7 @@ describe('RegistryCompiler', () => {
             const customFs = Object.assign(new DiskFileSystemAdapter(), { readFile: customRead });
             const customCompiler = new RegistryCompiler({ ...compilerOptions, fs: customFs });
             const custom = await customCompiler.compileAll({ forceRebuild: true });
-            expect(customRead.mock.calls.filter(([filename]) => filename === localePath)).toHaveLength(3);
+            expect(customRead.mock.calls.filter(([filename]) => filename === localePath)).toEqual([[localePath, 'utf-8']]);
             expect(custom.items).toEqual(next.items);
         } finally {
             read.mockRestore();
@@ -391,25 +391,42 @@ describe('RegistryCompiler', () => {
         expect(localeResult.item.files.map(f => f.path)).toContain('locales/zh-CN.ts');
     });
 
-    it('publishes the locale result from a compiler override that calls super', async () => {
-        const title = '项目语言包';
-        class CustomLocaleCompiler extends RegistryCompiler {
-            public override async compileLocaleZhCn() {
-                const result = await super.compileLocaleZhCn();
-                return { ...result, item: { ...result.item, title } };
-            }
-        }
-
-        const compiler = new CustomLocaleCompiler({
-            fs: createMockVfs(),
+    it('shares source reads while compiling the dependencies of an individual item', async () => {
+        const fs = createMockVfs();
+        const dialogTypes = '/ui/src/components/dialog/types.ts';
+        const buttonTypes = '/ui/src/components/button/types.ts';
+        const sharedSource = '/ui/src/composables/useLocale.ts';
+        const localeSource = '/ui/src/locales/zh-CN.ts';
+        await fs.writeFile(dialogTypes, 'export type { ButtonKind } from "../button/types";');
+        await fs.writeFile(buttonTypes, 'export type ButtonKind = string;');
+        await fs.writeFile(sharedSource, [
+            'export type Messages = typeof import("../locales/zh-CN").default;',
+            'export function useLocale() { return {}; }',
+        ].join('\n'));
+        const read = vi.spyOn(fs, 'readFile');
+        const compiler = new RegistryCompiler({
+            fs,
             paths,
             metadata: mockMetadata,
             publicProjection: mockPublicProjection,
+            manifest: {
+                button: { ...mockManifest.button, files: ['Button.vue', 'types.ts'] },
+                dialog: { ...mockManifest.dialog, files: ['Dialog.vue', 'types.ts'] },
+            },
         });
+
+        const { item } = await compiler.compileItem('dialog');
+        expect(item.registryDependencies).toEqual(['button', 'locale-zh-cn']);
+        for (const filename of [buttonTypes, sharedSource, localeSource]) {
+            expect(read.mock.calls.filter(([source]) => source === filename)).toEqual([[filename, 'utf-8']]);
+        }
+        expect(item.files.find(file => file.path === 'composables/useLocale.ts')?.content)
+            .toContain('import("@/locales/zh-CN")');
+
+        const { item: standaloneLocale } = await compiler.compileLocaleZhCn();
         const { items } = await compiler.compileAll();
-        const locale = items.get('locale-zh-cn');
-        expect(locale?.title).toBe(title);
-        expect(locale?.files.map(file => file.path)).toContain('locales/zh-CN.ts');
+        expect(items.get('dialog')).toEqual(item);
+        expect(items.get('locale-zh-cn')).toEqual(standaloneLocale);
     });
 
     it('compiles entire registry and produces valid index, manifest and sbom', async () => {
@@ -509,8 +526,7 @@ describe('RegistryCompiler', () => {
             publicProjection: mockPublicProjection,
         });
 
-        const first = await compiler.compileAll({ forceRebuild: true });
-        await fs.writeJson('/.registry-cache.json', first.cacheRecord);
+        await runBuild({ fs, paths, metadata: mockMetadata, publicProjection: mockPublicProjection });
         const replay = await compiler.compileAll();
         expect(replay.itemResults.every(item => item.inputUnchanged)).toBe(true);
 

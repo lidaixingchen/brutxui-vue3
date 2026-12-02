@@ -5,8 +5,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { tsImport } from 'tsx/esm/api';
 import { installFakePnpm } from './fake-pnpm.mjs';
 import { loadCandidateArtifacts, packCandidateArtifacts } from '../../testing/consumer-artifacts.mjs';
 import { serveConsumerRegistry } from '../../testing/consumer-registry.mjs';
@@ -217,6 +217,51 @@ class MockReleaseAdapter {
     }
 }
 
+async function buildSignedRegistryFixture({ directory, outputDir, version, commit }) {
+    const { runBuild } = await tsImport('../../../packages/registry/src/runner/build-runner.ts', import.meta.url);
+    const { privateKey, publicKey } = crypto.generateKeyPairSync('ed25519');
+    const keyId = 'fixture-registry-key';
+    const trustedPublicKeys = [{ keyId, publicKey: publicKey.export({ format: 'der', type: 'spki' }).toString('base64') }];
+    const componentsDir = path.join(directory, 'components');
+    const localesDir = path.join(directory, 'locales');
+    const source = path.join(componentsDir, 'button', 'Button.vue');
+    fs.mkdirSync(path.dirname(source), { recursive: true });
+    fs.mkdirSync(localesDir);
+    fs.writeFileSync(source, '<template><button>验收</button></template>');
+    fs.writeFileSync(path.join(localesDir, 'zh-CN.ts'), 'export default { confirm: "确定" };');
+
+    const signingEnv = {
+        BRUTX_REGISTRY_KEY_ID: keyId,
+        BRUTX_REGISTRY_PRIVATE_KEY: privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64'),
+    };
+    const previousEnv = Object.keys(signingEnv).map(name => [name, process.env[name]]);
+    Object.assign(process.env, signingEnv);
+    try {
+        await runBuild({
+            paths: { componentsDir, localesDir, outputDir },
+            registryVersion: version,
+            releaseTag: `v${version}`,
+            gitCommit: commit,
+            manifest: { button: { files: ['Button.vue'], composables: [], directives: [], lib: [] } },
+            metadata: {
+                button: { title: 'Button', titleZh: '按钮', description: '发布验收夹具', category: 'action', kind: 'component' },
+            },
+            publicProjection: {
+                button: {
+                    componentId: 'button',
+                    exports: [{ source: './Button.vue', sourceName: 'default', publicName: 'Button', kind: 'value' }],
+                },
+            },
+        });
+    } finally {
+        for (const [name, value] of previousEnv) {
+            if (value === undefined) delete process.env[name];
+            else process.env[name] = value;
+        }
+    }
+    return { keyId, trustedPublicKeys };
+}
+
 it('DefaultReleaseAdapter clears an existing staging directory before packing real adapter outputs', async () => {
     const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'brutx-release-adapter-'));
     const binDir = path.join(fixtureRoot, 'bin');
@@ -232,6 +277,8 @@ it('DefaultReleaseAdapter clears an existing staging directory before packing re
         fs.writeFileSync(path.join(fixtureRoot, 'packages', 'cli', 'package.json'), JSON.stringify({ name: 'brutx-vue', version: '0.2.1' }));
         fs.writeFileSync(path.join(fixtureRoot, 'packages', 'registry', 'registry', 'registry-manifest.json'), JSON.stringify({ digest: 'fixture-digest' }));
         fs.writeFileSync(path.join(fixtureRoot, 'packages', 'registry', 'registry', 'button.json'), JSON.stringify({ name: 'button' }));
+        fs.writeFileSync(path.join(fixtureRoot, 'packages', 'registry', 'registry', 'deps.json'), '{}');
+        fs.mkdirSync(path.join(fixtureRoot, 'packages', 'registry', 'registry', 'nested.json'));
         fs.writeFileSync(path.join(fixtureRoot, 'pnpm-lock.yaml'), 'lockfileVersion: 9\n');
         fs.writeFileSync(path.join(stagingDir, 'stale.txt'), 'stale');
         installFakePnpm(binDir, `
@@ -322,28 +369,28 @@ fs.writeFileSync('package.json', JSON.stringify(manifest));
     assert.deepEqual(Object.values(candidate.packages).map(pkg => fs.readFileSync(pkg.tarballPath)), previouslyPacked);
 
     const registryDirectory = path.join(rootDir, 'packages/registry/registry');
-    fs.mkdirSync(registryDirectory, { recursive: true });
-    const unsignedRegistry = {
-        name: 'brutx-ui-vue',
-        schemaVersion: 1,
-        registryVersion: fixture.uiVersion,
-        releaseTag: `v${fixture.uiVersion}`,
-        gitCommit: candidateCommit,
-        itemCount: 1,
-        items: { button: { integrity: 'fixture-digest' } },
-        integrity: 'fixture-digest',
-        digest: 'fixture-digest',
-    };
-    const signedRegistry = { ...unsignedRegistry, signature: 'fixture-signature', keyId: 'fixture-key' };
+    await buildSignedRegistryFixture({
+        directory: rootDir, outputDir: registryDirectory, version: fixture.uiVersion, commit: candidateCommit,
+    });
     const workspaceManifest = path.join(registryDirectory, 'registry-manifest.json');
-    fs.writeFileSync(workspaceManifest, JSON.stringify(signedRegistry));
-    fs.writeFileSync(path.join(registryDirectory, 'button.json'), JSON.stringify({ name: 'button' }));
+    const signedRegistryBytes = fs.readFileSync(workspaceManifest, 'utf8');
+    const signedRegistry = JSON.parse(signedRegistryBytes);
+    const { signature, keyId, ...unsignedRegistry } = signedRegistry;
+    assert.ok(keyId);
+    const sbomFile = 'registry-sbom.json';
+    const workspaceSbom = path.join(registryDirectory, sbomFile);
+    const sbomBytes = fs.readFileSync(workspaceSbom, 'utf8');
+    const { properties, ...sbom } = JSON.parse(sbomBytes);
+    const manifestBindingName = 'brutx:registry:manifestIntegrity';
+    const manifestBinding = properties.find(property => property.name === manifestBindingName);
+    assert.equal(manifestBinding?.value, signedRegistry.integrity);
+    const stagingDir = path.join(rootDir, 'release staging');
     const scriptPath = path.join(rootDir, 'packages/cli/scripts/test-consumers.mjs');
     fs.mkdirSync(path.dirname(scriptPath));
     fs.writeFileSync(scriptPath, `
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, readFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { loadCandidateArtifacts } from ${JSON.stringify(new URL('../../testing/consumer-artifacts.mjs', import.meta.url).href)};
@@ -356,12 +403,34 @@ const candidate = loadCandidateArtifacts(process.argv[5]);
 assert.equal(candidate.gitCommit, ${JSON.stringify(candidateCommit)});
 const registry = process.env.BRUTX_CONSUMER_REGISTRY_URL;
 const registryDirectory = process.env.BRUTX_CONSUMER_REGISTRY_DIRECTORY;
-assert.equal(registryDirectory, path.dirname(process.argv[5]));
+const stagingDirectory = ${JSON.stringify(stagingDir)};
+assert.equal(path.dirname(registryDirectory), path.dirname(process.argv[5]));
+assert.notEqual(path.dirname(registryDirectory), stagingDirectory);
+const evidenceDirectory = process.env.BRUTX_CONSUMER_EVIDENCE_DIR;
+assert.equal(process.env.BRUTX_CONSUMER_RESULTS_PATH, path.join(evidenceDirectory, 'consumer-results.json'));
+mkdirSync(evidenceDirectory, { recursive: true });
+const success = process.env.RELEASE_TEST_CONSUMER_FAILURE !== '1';
+writeFileSync(process.env.BRUTX_CONSUMER_RESULTS_PATH, JSON.stringify({ success, consumerDirectory: path.dirname(process.argv[5]) }));
+if (!success) process.exit(1);
+function replaceFile(filename) {
+    const replacement = filename + '.replacement';
+    writeFileSync(replacement, 'replacement');
+    renameSync(replacement, filename);
+}
+replaceFile(path.join(stagingDirectory, 'registry', 'registry-sbom.json'));
 const manifestResponse = await fetch(registry + '/registry-manifest.json');
-assert.equal(await manifestResponse.text(), readFileSync(path.join(registryDirectory, 'registry-manifest.json'), 'utf8'));
+const manifestBytes = await manifestResponse.text();
+assert.equal(manifestBytes, readFileSync(path.join(registryDirectory, 'registry-manifest.json'), 'utf8'));
+writeFileSync('consumer-registry-manifest.json', manifestBytes);
+const consumerSbom = path.join(registryDirectory, 'registry-sbom.json');
+const expectedSbom = readFileSync(consumerSbom, 'utf8');
+replaceFile(consumerSbom);
+const sbomResponse = await fetch(registry + '/registry-sbom.json');
+assert.equal(await sbomResponse.text(), expectedSbom);
 assert.equal((await fetch(registry + '/button.json')).status, 200);
 assert.equal((await fetch(registry + '/release-manifest.json')).status, 404);
 for (const { name, tarballPath, tarballFile } of Object.values(candidate.packages)) {
+    replaceFile(path.join(stagingDirectory, tarballFile));
     const installed = path.join('consumer', name);
     mkdirSync(installed, { recursive: true });
     execFileSync('tar', ['-xf', tarballPath, '-C', installed]);
@@ -370,45 +439,102 @@ for (const { name, tarballPath, tarballFile } of Object.values(candidate.package
     const entry = pathToFileURL(path.resolve(installed, 'package', manifest.exports));
     assert.equal((await import(entry)).default, 'built');
     cpSync(tarballPath, path.join('consumer', tarballFile));
+    replaceFile(tarballPath);
 }
 `);
     const adapter = new DefaultReleaseAdapter({ rootDir });
     context.mock.method(fixture, 'packArtifacts', adapter.packArtifacts.bind(adapter));
     context.mock.method(fixture, 'restorePublishedRegistry', adapter.restorePublishedRegistry.bind(adapter));
-    context.mock.method(fixture, 'verifyConsumerArtifacts', async artifacts => {
+    context.mock.method(fixture, 'verifyConsumerArtifacts', async (artifacts, options) => {
         const loaded = loadCandidateArtifacts(artifacts.candidateManifestPath);
         assert.equal(loaded.packages[packages[0].name].tarballPath, artifacts.uiTarball);
         assert.equal(loaded.packages[packages[1].name].tarballPath, artifacts.cliTarball);
-        await adapter.verifyConsumerArtifacts(artifacts);
+        await adapter.verifyConsumerArtifacts(artifacts, options);
     });
-    const stagingDir = path.join(rootDir, 'release staging');
     const environmentOverrides = {
         BRUTX_UPDATE_CONSUMER_LOCKS: '1',
         NODE_AUTH_TOKEN: 'test-auth-token',
         BRUTX_REGISTRY_PUBLIC_KEYS: 'test-trust-override',
     };
-    const previousEnvironment = Object.fromEntries(Object.keys(environmentOverrides).map(name => [name, process.env[name]]));
+    const environmentNames = [...Object.keys(environmentOverrides), 'BRUTX_CONSUMER_EVIDENCE_DIR', 'RELEASE_TEST_CONSUMER_FAILURE'];
+    const previousEnvironment = Object.fromEntries(environmentNames.map(name => [name, process.env[name]]));
     Object.assign(process.env, environmentOverrides);
+    delete process.env.BRUTX_CONSUMER_EVIDENCE_DIR;
+    delete process.env.RELEASE_TEST_CONSUMER_FAILURE;
     try {
         const coordinator = new ReleaseCoordinator(fixture);
+        const staged = await adapter.packArtifacts(stagingDir);
+        const stagedManifest = staged.registryFiles.find(file => path.basename(file) === 'registry-manifest.json');
+        const stagedSbom = staged.registryFiles.find(file => path.basename(file) === sbomFile);
         for (const [manifest, error] of [
             [unsignedRegistry, /must have a signature and key ID/],
-            [{ ...unsignedRegistry, signature: signedRegistry.signature }, /must have a signature and key ID/],
+            [{ ...unsignedRegistry, signature }, /must have a signature and key ID/],
             [{ ...signedRegistry, registryVersion: '0.1.0' }, /does not match v0.2.0/],
         ]) {
-            fs.writeFileSync(workspaceManifest, JSON.stringify(manifest));
-            await assert.rejects(coordinator.execute({ stagingDir }), error);
-            assert.equal(fixture.githubRelease.exists, false);
-            assert.equal(fixture.publishedNpmPackages.length, 0);
+            fs.writeFileSync(stagedManifest, JSON.stringify(manifest));
+            await assert.rejects(adapter.verifyConsumerArtifacts(staged), error);
         }
-        fs.writeFileSync(workspaceManifest, JSON.stringify(signedRegistry));
+        fs.writeFileSync(stagedManifest, signedRegistryBytes);
+        for (const invalidSbom of [
+            { ...sbom, properties, manifestIntegrity: manifestBinding.value },
+            { ...sbom, properties: properties.filter(property => property.name !== manifestBindingName) },
+            { ...sbom, properties: properties.map(property => property.name === manifestBindingName
+                ? { ...property, value: 'different-manifest' }
+                : property) },
+            { ...sbom, properties, specVersion: '1.4' },
+        ]) {
+            fs.writeFileSync(stagedSbom, JSON.stringify(invalidSbom));
+            await assert.rejects(adapter.verifyConsumerArtifacts(staged), /\[registry-sbom\.json\]/);
+        }
+        const legacySbom = { ...sbom, manifestIntegrity: manifestBinding.value };
+        fs.writeFileSync(workspaceSbom, JSON.stringify(legacySbom));
+        await assert.rejects(coordinator.execute({ stagingDir }), /\[registry-sbom\.json\]/);
+        assert.equal(fixture.githubRelease.exists, false);
+        assert.equal(fixture.publishedNpmPackages.length, 0);
+        fs.writeFileSync(workspaceSbom, sbomBytes);
         await coordinator.execute({ stagingDir });
+        const resultsPath = path.join(stagingDir, 'consumers', 'consumer-results.json');
+        const results = JSON.parse(fs.readFileSync(resultsPath, 'utf8'));
+        assert.equal(results.success, true);
+        assert.equal(fs.existsSync(results.consumerDirectory), false);
         fs.writeFileSync(workspaceManifest, JSON.stringify(unsignedRegistry));
         const published = fixture.githubRelease.assets;
+        const publishedReleaseManifest = published.find(asset => asset.name === 'release-manifest.json');
+        const releaseManifest = JSON.parse(publishedReleaseManifest.bytes);
+        releaseManifest.environment.node = 'original-release-runtime';
+        publishedReleaseManifest.bytes = Buffer.from(JSON.stringify(releaseManifest));
+        const sums = published.find(asset => asset.name === 'SHA256SUMS');
+        const externalEvidenceDirectory = path.join(rootDir, 'consumer evidence');
+        const externalResultsPath = path.join(externalEvidenceDirectory, 'consumer-results.json');
+        process.env.BRUTX_CONSUMER_EVIDENCE_DIR = externalEvidenceDirectory;
+        process.env.RELEASE_TEST_CONSUMER_FAILURE = '1';
+        await assert.rejects(coordinator.execute({ stagingDir }), /Release consumer verification failed: 1/);
+        const failedResults = JSON.parse(fs.readFileSync(externalResultsPath, 'utf8'));
+        assert.equal(failedResults.success, false);
+        assert.equal(fs.existsSync(failedResults.consumerDirectory), false);
+        assert.deepEqual(JSON.parse(fs.readFileSync(stagedManifest)), unsignedRegistry);
+        delete process.env.BRUTX_CONSUMER_EVIDENCE_DIR;
+        delete process.env.RELEASE_TEST_CONSUMER_FAILURE;
         const resumed = await coordinator.execute({ stagingDir });
         assert.equal(resumed.recovered, true);
         assert.equal(fixture.githubRelease.assets, published);
-        assert.equal(fs.readFileSync(path.join(stagingDir, 'registry-manifest.json'), 'utf8'), JSON.stringify(signedRegistry));
+        assert.equal(fs.readFileSync(path.join(rootDir, 'consumer-registry-manifest.json'), 'utf8'), signedRegistryBytes);
+        assert.equal(fs.readFileSync(stagedManifest, 'utf8'), signedRegistryBytes);
+        assert.deepEqual(fs.readFileSync(staged.releaseManifestPath), publishedReleaseManifest.bytes);
+        assert.deepEqual(fs.readFileSync(staged.sha256SumsPath), sums.bytes);
+        const publishedSbom = published.find(asset => asset.name === sbomFile);
+        assert.equal(publishedSbom.bytes.toString('utf8'), sbomBytes);
+        const { bytes: originalSbom } = publishedSbom;
+        publishedSbom.bytes = Buffer.from(sbomBytes.replace('"specVersion": "1.5"', '"specVersion": "1.4"'));
+        assert.notDeepEqual(publishedSbom.bytes, originalSbom);
+        try {
+            await assert.rejects(coordinator.execute({ stagingDir }), /has different contents for "registry-sbom\.json"/);
+            assert.equal(fixture.githubRelease.assets, published);
+            assert.deepEqual(JSON.parse(fs.readFileSync(stagedManifest)), unsignedRegistry);
+            assert.equal(fs.existsSync(resultsPath), false);
+        } finally {
+            publishedSbom.bytes = originalSbom;
+        }
     } finally {
         for (const [name, value] of Object.entries(previousEnvironment)) {
             if (value === undefined) delete process.env[name];
@@ -447,55 +573,13 @@ console.log(JSON.stringify({
 });
 
 it('严格客户端验收 Registry 构建入口签发的候选版本和实际条目', async context => {
-    const requireFromCli = createRequire(new URL('../../../packages/cli/package.json', import.meta.url));
-    const { tsImport } = requireFromCli('tsx/esm/api');
     const { RegistryClient } = await tsImport('../../../packages/cli/src/lib/registry-client.ts', import.meta.url);
-    const { runBuild } = await tsImport('../../../packages/registry/src/runner/build-runner.ts', import.meta.url);
-    const { privateKey, publicKey } = crypto.generateKeyPairSync('ed25519');
-    const keyId = 'fixture-registry-key';
-    const trustedPublicKeys = [{ keyId, publicKey: publicKey.export({ format: 'der', type: 'spki' }).toString('base64') }];
     const version = '0.2.0';
     const commit = '8156823d0da83e07290d8d8e76fbc6c980cdfe8f';
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'brutx-release-registry-'));
     context.after(() => fs.rmSync(directory, { recursive: true, force: true }));
-    const componentsDir = path.join(directory, 'components');
-    const localesDir = path.join(directory, 'locales');
     const outputDir = path.join(directory, 'registry');
-    const source = path.join(componentsDir, 'button', 'Button.vue');
-    fs.mkdirSync(path.dirname(source), { recursive: true });
-    fs.mkdirSync(localesDir);
-    fs.writeFileSync(source, '<template><button>验收</button></template>');
-    fs.writeFileSync(path.join(localesDir, 'zh-CN.ts'), 'export default { confirm: "确定" };');
-
-    const signingEnv = {
-        BRUTX_REGISTRY_KEY_ID: keyId,
-        BRUTX_REGISTRY_PRIVATE_KEY: privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64'),
-    };
-    const previousEnv = Object.keys(signingEnv).map(name => [name, process.env[name]]);
-    Object.assign(process.env, signingEnv);
-    try {
-        await runBuild({
-            paths: { componentsDir, localesDir, outputDir },
-            registryVersion: version,
-            releaseTag: `v${version}`,
-            gitCommit: commit,
-            manifest: { button: { files: ['Button.vue'], composables: [], directives: [], lib: [] } },
-            metadata: {
-                button: { title: 'Button', titleZh: '按钮', description: '发布验收夹具', category: 'action', kind: 'component' },
-            },
-            publicProjection: {
-                button: {
-                    componentId: 'button',
-                    exports: [{ source: './Button.vue', sourceName: 'default', publicName: 'Button', kind: 'value' }],
-                },
-            },
-        });
-    } finally {
-        for (const [name, value] of previousEnv) {
-            if (value === undefined) delete process.env[name];
-            else process.env[name] = value;
-        }
-    }
+    const { keyId, trustedPublicKeys } = await buildSignedRegistryFixture({ directory, outputDir, version, commit });
 
     const manifestPath = path.join(outputDir, 'registry-manifest.json');
     const buttonPath = path.join(outputDir, 'button.json');

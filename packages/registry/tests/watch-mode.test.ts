@@ -11,75 +11,6 @@ import { RegistryWatcher } from '../src/runner/watcher.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// 导入待测模块（延迟导入以便 mock）
-const buildRegistry = await import('../scripts/build-registry.js');
-const { runPrebuildScan, reloadRegistry } = buildRegistry;
-
-describe('build-registry watch mode (P2.3)', () => {
-    describe('reloadRegistry', () => {
-        it('reloads REGISTRY from registry-manifest.json without throwing', () => {
-            // 当前项目有 registry-manifest.json，reload 应该成功
-            expect(() => reloadRegistry()).not.toThrow();
-        });
-
-        it('preserves REGISTRY content after reload', () => {
-            // reload 后 REGISTRY 应该和之前一样（因为 manifest 没变）
-            reloadRegistry();
-            // 如果 reload 成功且不抛错，说明 REGISTRY 已重新加载
-            // 这里只验证不抛错，内容验证由集成测试覆盖
-        });
-    });
-
-    describe('runPrebuildScan', () => {
-        // registry-manifest.json 位于 packages/ui/（见 build-registry.ts MANIFEST_PATH）
-        const manifestPath = path.resolve(__dirname, '../../ui/registry-manifest.json');
-        let originalContent: string;
-
-        beforeEach(() => {
-            // 备份原始 manifest
-            originalContent = fs.readFileSync(manifestPath, 'utf-8');
-        });
-
-        afterEach(() => {
-            // 恢复原始 manifest
-            fs.writeFileSync(manifestPath, originalContent, 'utf-8');
-        });
-
-        it('validates a fresh registry-manifest.json without throwing', () => {
-            expect(() => runPrebuildScan()).not.toThrow();
-        });
-
-        it('leaves the manifest content unchanged while validating', () => {
-            const before = fs.readFileSync(manifestPath, 'utf-8');
-            runPrebuildScan();
-            expect(fs.readFileSync(manifestPath, 'utf-8')).toBe(before);
-        });
-
-        it('accepts repeated validation of a stable manifest', () => {
-            runPrebuildScan();
-            const firstRun = fs.readFileSync(manifestPath, 'utf-8');
-            runPrebuildScan();
-            const secondRun = fs.readFileSync(manifestPath, 'utf-8');
-            expect(firstRun).toBe(secondRun);
-        });
-
-        it('includes loading directive override', () => {
-            runPrebuildScan();
-            const content = fs.readFileSync(manifestPath, 'utf-8');
-            const manifest = JSON.parse(content);
-            expect(manifest.loading).toBeDefined();
-            expect(manifest.loading.directives).toContain('loading.ts');
-        });
-    });
-});
-
-describe('watch mode integration (P2.3)', () => {
-    it('runPrebuildScan followed by reloadRegistry produces consistent state', () => {
-        runPrebuildScan();
-        expect(() => reloadRegistry()).not.toThrow();
-    });
-});
-
 function getFixturePaths(root: string) {
     const src = path.join(root, 'src');
     return {
@@ -327,6 +258,58 @@ describe('RegistryWatcher', () => {
             expect(onRebuild).toHaveBeenCalledTimes(2);
             await onRebuild.mock.results[1]?.value;
             expect(fs.existsSync(path.join(fixturePaths.outputDir, 'button.json'))).toBe(true);
+        } finally {
+            watcher.stop();
+            fs.rmSync(root, { recursive: true, force: true });
+        }
+    });
+
+    it('rebuilds when a missing stylesheet package is installed at the workspace root', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'brutx-watch-style-'));
+        const workspace = path.join(root, 'workspace');
+        const project = path.join(workspace, 'packages', 'ui');
+        const fixturePaths = getFixturePaths(project);
+        const packageName = '@fixture/style';
+        const npmManifest = path.join(workspace, 'node_modules', packageName, 'package.json');
+        const component = path.join(fixturePaths.componentsDir, 'button', 'Button.vue');
+        onRebuild.mockImplementation(inputs => runBuild({
+            paths: fixturePaths,
+            manifest: { button: { files: ['Button.vue'], composables: [], directives: [], lib: [] } },
+            metadata: { button: { ...COMPONENT_METADATA.button, dependencies: [packageName] } },
+            publicProjection: {
+                componentId: 'button',
+                exports: [{ source: './Button.vue', sourceName: 'default', publicName: 'Button', kind: 'value' }],
+            },
+        }, inputs));
+        watcher = new RegistryWatcher(fixturePaths, { debounceMs, onRebuild });
+
+        try {
+            fs.mkdirSync(path.dirname(component), { recursive: true });
+            fs.writeFileSync(path.join(workspace, 'pnpm-workspace.yaml'), 'packages:\n  - packages/*\n');
+            fs.writeFileSync(component, '<template><div /></template><style>div { background: url(@fixture/style/icon.svg); }</style>');
+            await watcher.start({ buildInitially: true });
+            await onRebuild.mock.results[0]?.value;
+            const initialInputs = onRebuild.mock.lastCall![0];
+            expect(initialInputs).toContain(npmManifest);
+            expect(initialInputs).toContain(path.join(project, 'node_modules', packageName, 'package.json'));
+            expect(initialInputs).not.toContain(path.join(root, 'node_modules', packageName, 'package.json'));
+            expect(emitRename.has(root)).toBe(false);
+
+            fs.mkdirSync(path.dirname(npmManifest), { recursive: true });
+            const writePackage = (exports: Record<string, string>) => fs.writeFileSync(npmManifest, JSON.stringify({ name: packageName, exports }));
+            writePackage({});
+            emitRename.get(workspace)!('node_modules');
+            await vi.advanceTimersByTimeAsync(debounceMs);
+            expect(onRebuild).toHaveBeenCalledTimes(2);
+            await expect(onRebuild.mock.results[1]?.value).rejects.toThrow('Unable to resolve style reference');
+
+            fs.writeFileSync(path.join(path.dirname(npmManifest), 'icon.svg'), '<svg />');
+            writePackage({ './icon.svg': './icon.svg' });
+            emitRename.get(path.dirname(npmManifest))!('package.json', 'change');
+            await vi.advanceTimersByTimeAsync(debounceMs);
+            expect(onRebuild).toHaveBeenCalledTimes(3);
+            await onRebuild.mock.results[2]?.value;
         } finally {
             watcher.stop();
             fs.rmSync(root, { recursive: true, force: true });

@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { assertConsumerLocks, installLockedConsumer } from '../../../scripts/testing/consumer-lock.mjs';
 import {
     loadCandidateArtifacts,
     summarizeCandidateArtifacts,
 } from '../../../scripts/testing/consumer-artifacts.mjs';
+import { CONSUMER_RESULTS_PATH_ENV } from '../../../scripts/testing/consumer-matrix.mjs';
 import {
     C1_COMPONENT_NAMES,
     COLLECTION_COMPONENT_NAMES,
@@ -320,6 +322,42 @@ test('candidate artifact loader reports a missing tarball', () => {
         );
     } finally {
         fs.rmSync(candidateDir, { recursive: true, force: true });
+    }
+});
+
+test('parallel consumer run writes the aggregate failure to the requested output path', t => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'brutx-consumer-results-test-'));
+    t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+    const candidate = path.join(directory, 'candidate');
+    const evidence = path.join(directory, 'evidence');
+    fs.mkdirSync(candidate);
+    const version = '0.1.0';
+    const packages = Object.fromEntries(['brutx-ui-vue', 'brutx-vue'].map(name => {
+        const tarballFile = `${name}-${version}.tgz`;
+        fs.writeFileSync(path.join(candidate, tarballFile), 'Invalid tarball fixture');
+        return [name, { name, version, tarballFile }];
+    }));
+    const gitCommit = 'candidate-commit';
+    fs.writeFileSync(path.join(candidate, 'candidate-manifest.json'), JSON.stringify({ isTestArtifact: true, gitCommit, packages }));
+    const script = fileURLToPath(new URL('./test-consumers.mjs', import.meta.url));
+    const defaultResultsPath = path.join(candidate, 'consumer-results.json');
+    const requestedResultsPath = path.join(evidence, 'aggregate.json');
+    const env = { ...process.env, BRUTX_CONSUMER_EVIDENCE_DIR: evidence, BRUTX_UPDATE_CONSUMER_LOCKS: '0' };
+    delete env[CONSUMER_RESULTS_PATH_ENV];
+    for (const resultsPath of [requestedResultsPath, defaultResultsPath]) {
+        const outputOverride = resultsPath === requestedResultsPath ? { [CONSUMER_RESULTS_PATH_ENV]: resultsPath } : {};
+        const result = spawnSync(process.execPath, [script, '--parallel', '--filter', 'U1', '--artifacts', candidate], {
+            env: { ...env, ...outputOverride },
+            encoding: 'utf8',
+        });
+        assert.equal(result.status, 1, result.stderr);
+        assert.match(result.stdout, /Verification Summary/);
+        if (resultsPath === requestedResultsPath) assert.equal(fs.existsSync(defaultResultsPath), false);
+        const report = JSON.parse(fs.readFileSync(resultsPath, 'utf8'));
+        assert.equal(report.artifactSummary.gitCommit, gitCommit);
+        assert.deepEqual(report.results.map(({ id, success, started }) => ({ id, success, started })), [
+            { id: 'U1', success: false, started: true },
+        ]);
     }
 });
 

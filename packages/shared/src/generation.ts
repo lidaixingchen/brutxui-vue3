@@ -2,7 +2,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
-export type { GenerateLockOptions, GenerateLockResult } from './lock.js'
+export type { GenerateLockOptions } from './lock.js'
 export { acquireGenerateLock, withGenerateLock } from './lock.js'
 
 export interface GeneratedOutput {

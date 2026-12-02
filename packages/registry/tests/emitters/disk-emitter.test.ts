@@ -89,29 +89,63 @@ describe('DiskEmitter', () => {
         expect((await readRegistrySnapshot(fs, output)).items.get('button')?.integrity).toBe(first.items.get('button')?.integrity);
     });
 
-    it.each([true, false])('preserves caller entries and honors cleanStale=%s', async cleanStale => {
+    it('preserves dependency graphs, caller files and directories when removing stale items', async () => {
         const fs = new MemoryFileSystemAdapter();
         const emitter = new DiskEmitter(fs);
         const callerEntries = {
             'robots.txt': 'caller resource',
             'deps.dot': 'digraph {}',
+            'deps.json': '{}',
             'nested.json/info.txt': 'caller directory',
             'nested/info.txt': 'caller directory',
         };
-        const staleEntries = { 'stale.json': '{}', 'deps.json': '{}' };
-        for (const [name, content] of Object.entries({ ...callerEntries, ...staleEntries })) {
+        const staleItem = 'stale.json';
+        for (const [name, content] of Object.entries({ ...callerEntries, [staleItem]: '{}' })) {
             await fs.writeFile(path.join(output, name), content);
         }
 
-        const result = await emitter.emit(first, output, { cleanStale });
-        expect(result.cleanedCount).toBe(cleanStale ? Object.keys(staleEntries).length : 0);
+        const result = await emitter.emit(first, output);
+        expect(result.cleanedCount).toBe(1);
         for (const [name, content] of Object.entries(callerEntries)) {
             expect(await fs.readFile(path.join(output, name))).toBe(content);
         }
-        for (const name of Object.keys(staleEntries)) {
-            expect(await fs.pathExists(path.join(output, name))).toBe(!cleanStale);
-        }
+        expect(await fs.pathExists(path.join(output, staleItem))).toBe(false);
         expect([...(await readRegistrySnapshot(fs, output)).items.keys()]).toEqual(['button']);
+    });
+
+    it('rejects an item file missing from the published index', async () => {
+        const fs = new MemoryFileSystemAdapter();
+        await new DiskEmitter(fs).emit(first, output);
+        await fs.writeFile(path.join(output, 'unindexed.json'), '{}');
+
+        await expect(readRegistrySnapshot(fs, output)).rejects.toThrow(
+            '[index.json] Missing entries for unindexed.json.',
+        );
+    });
+
+    it('rejects unindexed JSON links and removes them on rebuild', async () => {
+        const folder = await mkdtemp(path.join(tmpdir(), 'brutx-registry-extra-links-'));
+        const directory = path.join(folder, 'registry');
+        const target = path.join(folder, 'external.json');
+        const fs = new DiskFileSystemAdapter();
+        const emitter = new DiskEmitter(fs);
+        try {
+            await emitter.emit(first, directory);
+            await fs.writeFile(target, '{}');
+            await symlink(target, path.join(directory, 'stale.json'), 'file');
+            await symlink('missing.json', path.join(directory, 'dangling.json'), 'file');
+            await fs.writeFile(path.join(directory, 'caller.json', 'data.txt'), 'caller data');
+
+            await expect(readRegistrySnapshot(fs, directory)).rejects.toThrow(/Missing entries for (?=.*dangling\.json)(?=.*stale\.json)/u);
+            expect((await emitter.emit(next, directory)).cleanedCount).toBe(2);
+            expect(await fs.readdir(directory)).not.toContain('dangling.json');
+            expect(await fs.readdir(directory)).not.toContain('stale.json');
+            expect(await fs.readFile(target)).toBe('{}');
+            expect(await fs.readFile(path.join(directory, 'caller.json', 'data.txt'))).toBe('caller data');
+            expect((await readRegistrySnapshot(fs, directory)).items.get('button')?.integrity).toBe(next.items.get('button')?.integrity);
+        } finally {
+            await rm(folder, { recursive: true, force: true });
+        }
     });
 
     it('preserves a caller directory that conflicts with a generated filename', async () => {
@@ -276,11 +310,25 @@ describe('DiskEmitter', () => {
         const emitter = new DiskEmitter(fs);
         await emitter.emit(next, output);
         await fs.writeJson(path.join(output, SBOM_FILENAME), first.sbom);
-        await expect(readRegistrySnapshot(fs, output)).rejects.toThrow('manifestIntegrity does not match');
+        await expect(readRegistrySnapshot(fs, output)).rejects.toThrow('[registry-sbom.json]');
 
         const timestamped = makeResult('<template><button /></template>', '0.1.0', '2026-12-01T00:00:00.000Z');
         await emitter.emit(timestamped, output);
         await fs.writeJson(path.join(output, SBOM_FILENAME), first.sbom);
-        await expect(readRegistrySnapshot(fs, output)).rejects.toThrow('SBOM metadata or components do not match');
+        await expect(readRegistrySnapshot(fs, output)).rejects.toThrow('[registry-sbom.json]');
+    });
+
+    it.each([
+        ['legacy fields', { properties: undefined, manifestIntegrity: first.manifest.integrity, integrity: 'old' }],
+        ['extra fields', { integrity: 'old' }],
+        ['forged graph', { dependencies: [{ ref: 'brutx:item:button', dependsOn: ['npm:unknown'] }] }],
+        ['valid but unrelated serial number', { serialNumber: 'urn:uuid:00000000-0000-5000-8000-000000000000' }],
+        ['unrelated build tool', { metadata: { ...first.sbom.metadata, tools: { components: [] } } }],
+    ])('rejects a published SBOM with %s', async (_label, change) => {
+        const fs = new MemoryFileSystemAdapter();
+        await new DiskEmitter(fs).emit(first, output);
+        await fs.writeJson(path.join(output, SBOM_FILENAME), { ...first.sbom, ...change });
+
+        await expect(readRegistrySnapshot(fs, output)).rejects.toThrow('[registry-sbom.json]');
     });
 });

@@ -30,6 +30,7 @@ const TS_EXTENSION_SUBSTITUTIONS: Readonly<Partial<Record<string, readonly strin
 } as const);
 
 const DECLARATION_EXTENSION_PATTERN = /\.d\.[cm]?ts$/u;
+const TSCONFIG_NO_INPUTS_DIAGNOSTIC = 18003;
 const PACKAGE_RESOLUTION_OPTIONS: ts.CompilerOptions = {
     module: ts.ModuleKind.ESNext,
     moduleResolution: ts.ModuleResolutionKind.Bundler,
@@ -81,6 +82,7 @@ export interface ModuleResolverOptions {
     readonly extensions?: readonly string[];
     readonly enforceCaseSensitive?: boolean;
     readonly fileExists?: (absolutePath: string) => boolean;
+    readonly configHost?: ts.ModuleResolutionHost & { readonly useCaseSensitiveFileNames: boolean };
     readonly probeStylePackage?: (
         importer: string,
         specifier: string,
@@ -385,28 +387,33 @@ function getAliasBaseDir(alias: ModuleAlias, rootDir: string): string {
     return alias.baseDir ? path.resolve(alias.baseDir) : path.resolve(rootDir);
 }
 
-function parseTsconfigAliases(tsconfigPath: string, onConfigInput?: ModuleResolverOptions['onConfigInput']): ResolverAlias[] {
-    const host = onConfigInput
-        ? {
-            ...ts.sys,
-            readFile(filename: string) {
-                onConfigInput(filename);
-                return ts.sys.readFile(filename);
-            },
-            fileExists(filename: string) {
-                onConfigInput(filename);
-                return ts.sys.fileExists(filename);
-            },
-        }
-        : ts.sys;
+function parseTsconfigAliases(
+    tsconfigPath: string,
+    onConfigInput?: ModuleResolverOptions['onConfigInput'],
+    fs: NonNullable<ModuleResolverOptions['configHost']> = ts.sys,
+): ResolverAlias[] {
+    const host: ts.ParseConfigHost = {
+        ...fs,
+        // 别名解析只读取配置及其继承链，源码由调用方扫描。
+        readDirectory: () => [],
+        readFile(filename: string) {
+            onConfigInput?.(filename);
+            return fs.readFile(filename);
+        },
+        fileExists(filename: string) {
+            onConfigInput?.(filename);
+            return fs.fileExists(filename);
+        },
+    };
     const configFile = ts.readConfigFile(tsconfigPath, host.readFile);
     if (configFile.error) {
         const message = ts.flattenDiagnosticMessageText(configFile.error.messageText, '\n');
         throw new Error(`无法读取 tsconfig：${tsconfigPath}：${message}`);
     }
     const parsed = ts.parseJsonConfigFileContent(configFile.config, host, path.dirname(tsconfigPath));
-    if (parsed.errors.length > 0) {
-        const message = parsed.errors
+    const errors = parsed.errors.filter(error => error.code !== TSCONFIG_NO_INPUTS_DIAGNOSTIC);
+    if (errors.length > 0) {
+        const message = errors
             .map((error) => ts.flattenDiagnosticMessageText(error.messageText, '\n'))
             .join('\n');
         throw new Error(`tsconfig 解析失败：${tsconfigPath}：${message}`);
@@ -424,7 +431,7 @@ function mergeAliases(options: ModuleResolverOptions): ResolverAlias[] {
     const aliases = [
         ...(options.aliases ?? []),
         ...(options.viteAliases ?? []),
-        ...(options.tsconfigPath ? parseTsconfigAliases(options.tsconfigPath, options.onConfigInput) : []),
+        ...(options.tsconfigPath ? parseTsconfigAliases(options.tsconfigPath, options.onConfigInput, options.configHost) : []),
     ];
     const seen = new Set<string>();
     return aliases.filter((alias) => {
@@ -552,7 +559,8 @@ export function createModuleResolver(options: ModuleResolverOptions): ModuleReso
     const enforceCaseSensitive = options.enforceCaseSensitive ?? true;
     const aliases = Object.freeze(mergeAliases({ ...options, rootDir }));
     const cache = createResolverCache();
-    const packageCache = ts.createModuleResolutionCache(rootDir, ts.sys.useCaseSensitiveFileNames ? value => value : value => value.toLowerCase());
+    const packageHost = options.configHost ?? ts.sys;
+    const packageCache = ts.createModuleResolutionCache(rootDir, packageHost.useCaseSensitiveFileNames ? value => value : value => value.toLowerCase());
     const fileExists = options.fileExists;
     const inspect = fileExists
         ? (candidate: string): ExactPathResult => fileExists(normalizeAbsolute(candidate))
@@ -681,7 +689,7 @@ export function createModuleResolver(options: ModuleResolverOptions): ModuleReso
                     } else {
                         result = resolveFrom(uniqueAliasCandidates, uniqueAliasCandidates.length > 1);
                         if (firstTsconfigMatch && !isAsset && result.diagnostics.some(({ code }) => code === 'MODULE_NOT_FOUND')
-                            && (isBuiltin(modulePath) || ts.resolveModuleName(modulePath, normalizedImporter, PACKAGE_RESOLUTION_OPTIONS, ts.sys,
+                            && (isBuiltin(modulePath) || ts.resolveModuleName(modulePath, normalizedImporter, PACKAGE_RESOLUTION_OPTIONS, packageHost,
                                 packageCache).resolvedModule?.isExternalLibraryImport)) {
                             result = external(result.lookupPaths);
                         }

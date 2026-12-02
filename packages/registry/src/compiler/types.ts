@@ -76,7 +76,17 @@ export interface SbomComponent {
     version?: string;
     description?: string;
     hashes?: Array<{ alg: 'SHA-256'; content: string }>;
-    dependencies?: string[];
+    properties?: SbomProperty[];
+}
+
+export interface SbomProperty {
+    name: string;
+    value: string;
+}
+
+export interface SbomDependency {
+    ref: string;
+    dependsOn: string[];
 }
 
 export interface RegistrySbom {
@@ -86,13 +96,15 @@ export interface RegistrySbom {
     version: number;
     serialNumber: string;
     metadata: {
-        timestamp: string | null;
-        tools: Array<{ vendor: string; name: string; version: string }>;
+        timestamp?: string;
+        tools: {
+            components: Array<{ type: 'application'; name: string; version: string; supplier: { name: string } }>;
+        };
         component: { 'bom-ref': string; type: 'application'; name: string; version: string };
     };
     components: SbomComponent[];
-    integrity: string;
-    manifestIntegrity: string;
+    dependencies: SbomDependency[];
+    properties: SbomProperty[];
 }
 
 export interface CompilerOptions {

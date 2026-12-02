@@ -20,12 +20,13 @@ import {
 import { isComponentSourceDirectory, isComponentSourceFile, relativeModulePath, scanComponentFiles } from 'brutx-shared-vue/scan';
 import type { FileSystemAdapter } from '../fs/file-system-adapter.js';
 import { DiskFileSystemAdapter } from '../fs/disk-fs.js';
-import { buildRegistrySbom, resolveRegistryBuildTimestamp } from '../emitters/sbom-generator.js';
+import { resolveRegistryBuildTimestamp } from '../emitters/build-timestamp.js';
+import { buildRegistrySbom } from '../emitters/sbom-generator.js';
 import { projectRegistryIndexItem, REGISTRY_INDEX_SCHEMA_URL, REGISTRY_MANIFEST_SCHEMA_URL } from '../emitters/snapshot-contract.js';
 import { assertRegistryDependencyGraph } from './dependency-graph.js';
 import { findUndeliveredRegistryImports } from './delivery-imports.js';
 import { rewriteImports } from './ast-rewriter.js';
-import { DependencyResolver, readRegistryText, type DependencyAnalysisSession } from './dependency-resolver.js';
+import { DependencyResolver, type DependencyAnalysisSession } from './dependency-resolver.js';
 import { CACHE_VERSION, CacheManager, computeInputDigest } from './cache-manager.js';
 import type {
     CompiledItemResult,
@@ -361,7 +362,7 @@ export class RegistryCompiler {
             for (const dependency of pending) {
                 if (items.has(dependency)) continue;
                 const compiled = dependency === 'locale-zh-cn'
-                    ? await this.compileLocaleZhCn()
+                    ? await this.compileLocaleWithSession(session)
                     : await this.compileItemWithSession(dependency, registry, session);
                 items.set(dependency, compiled.item);
                 for (const next of compiled.item.registryDependencies) pending.add(next);
@@ -374,11 +375,10 @@ export class RegistryCompiler {
 
     private async compileItemWithSession(
         name: string,
-        mergedRegistry: Record<string, MergedRegistryEntry> | undefined,
+        registry: Record<string, MergedRegistryEntry>,
         analysisSession: DependencyAnalysisSession,
     ): Promise<CompiledItemResult> {
         const startTime = Date.now();
-        const registry = mergedRegistry ?? (await this.loadMergedRegistry());
         const componentInfo = registry[name];
         if (!componentInfo) {
             throw new Error(`No file mapping found for component "${name}"`);
@@ -436,7 +436,11 @@ export class RegistryCompiler {
         };
     }
 
-    public async compileLocaleZhCn(analysisSession?: DependencyAnalysisSession): Promise<CompiledItemResult> {
+    public compileLocaleZhCn(): Promise<CompiledItemResult> {
+        return this.compileLocaleWithSession(this.dependencyResolver.createAnalysisSession());
+    }
+
+    private async compileLocaleWithSession(analysisSession: DependencyAnalysisSession): Promise<CompiledItemResult> {
         const startTime = Date.now();
         const localeFiles: RegistryFile[] = [];
         const localeHashParts: string[] = [];
@@ -449,12 +453,9 @@ export class RegistryCompiler {
                 .sort();
 
             const contents = await Promise.all(
-                tsFiles.map(localeFile => {
-                    const filename = path.join(this.paths.localesDir, localeFile);
-                    return analysisSession
-                        ? analysisSession.readSourceText(filename, 'locale-zh-cn')
-                        : readRegistryText(this.fs, filename, 'locale-zh-cn');
-                })
+                tsFiles.map(localeFile =>
+                    analysisSession.readSourceText(path.join(this.paths.localesDir, localeFile), 'locale-zh-cn')
+                )
             );
 
             tsFiles.forEach((localeFile, idx) => {
@@ -508,7 +509,7 @@ export class RegistryCompiler {
         const mergedRegistry = await this.loadMergedRegistry(options.buildInputs);
         const componentNames = Object.keys(mergedRegistry).sort();
         const previousCache = options.forceRebuild ? {} : await this.cacheManager.loadCache();
-        const analysisSession = this.dependencyResolver.createAnalysisSession(options.buildInputs, true);
+        const analysisSession = this.dependencyResolver.createAnalysisSession(options.buildInputs);
 
         const itemsMap = new Map<string, RegistryItem>();
         const itemResults: CompiledItemResult[] = [];
@@ -531,7 +532,7 @@ export class RegistryCompiler {
         }
 
         // 2. 编译 locale-zh-cn
-        const compiledLocale = await this.compileLocaleZhCn(analysisSession);
+        const compiledLocale = await this.compileLocaleWithSession(analysisSession);
         if (compiledLocale.item.files.length > 0) {
             const localeRes: CompiledItemResult = {
                 ...compiledLocale,

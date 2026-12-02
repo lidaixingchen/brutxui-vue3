@@ -23,8 +23,6 @@ export interface FileLockResult {
     release: () => void
 }
 
-export type GenerateLockResult = FileLockResult
-
 interface LockObservation {
     raw: string
     pid: number | null
@@ -252,7 +250,7 @@ export function acquireFileLock(lockPath: string, packageName: string): Promise<
     return waitForLock(options, '文件锁')
 }
 
-export async function acquireGenerateLock(options: GenerateLockOptions): Promise<GenerateLockResult> {
+export async function acquireGenerateLock(options: GenerateLockOptions): Promise<FileLockResult> {
     const normalized = normalizeOptions(options)
     fs.mkdirSync(normalized.cacheDir, { recursive: true })
     return waitForLock(normalized, '生成锁')

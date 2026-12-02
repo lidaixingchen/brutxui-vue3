@@ -5,8 +5,9 @@ import {
     COMPONENT_METADATA,
     generateComponentsSidebar,
     generateBlocksSidebar,
+    type MergedRegistryEntry,
 } from 'brutx-shared-vue';
-import { loadMergedRegistry } from './build-registry.js';
+import { RegistryCompiler } from '../src/compiler/registry-compiler.js';
 import {
     formatRegistryDependencyGraph,
     formatDependencyGraphDot,
@@ -28,10 +29,11 @@ import { getDefaultPaths } from '../src/runner/build-paths.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const REGISTRY_DIR = getDefaultPaths().outputDir;
-const UI_COMPONENTS_DIR = path.resolve(__dirname, '../../ui/src/components');
-const UI_COMPOSABLES_DIR = path.resolve(__dirname, '../../ui/src/composables');
-const UI_DIRECTIVES_DIR = path.resolve(__dirname, '../../ui/src/directives');
+const REGISTRY_PATHS = getDefaultPaths();
+const REGISTRY_DIR = REGISTRY_PATHS.outputDir;
+const UI_COMPONENTS_DIR = REGISTRY_PATHS.componentsDir;
+const UI_COMPOSABLES_DIR = REGISTRY_PATHS.composablesDir;
+const UI_DIRECTIVES_DIR = REGISTRY_PATHS.directivesDir;
 const DOCS_COMPONENTS_DIR = path.resolve(__dirname, '../../../apps/docs/components');
 const DOCS_BLOCKS_DIR = path.resolve(__dirname, '../../../apps/docs/blocks');
 const DOCS_EN_COMPONENTS_DIR = path.resolve(__dirname, '../../../apps/docs/en/components');
@@ -123,8 +125,7 @@ function validateSourceConsistency(): number {
     return sourceErrors;
 }
 
-function validateComponentsSync(): number {
-    const mergedRegistry = loadMergedRegistry();
+function validateComponentsSync(mergedRegistry: Record<string, MergedRegistryEntry>): number {
     const registryKeys = new Set(Object.keys(mergedRegistry));
     const composables = readRelativeFiles(UI_COMPOSABLES_DIR);
     const directives = readRelativeFiles(UI_DIRECTIVES_DIR);
@@ -270,7 +271,8 @@ async function validate(fsAdapter: DiskFileSystemAdapter, directory: string, gra
     const { items: registryItems } = await readRegistrySnapshot(fsAdapter, directory);
     console.log(`✓ Registry snapshot is consistent (${registryItems.size} items).`);
 
-    const mergedRegistry = loadMergedRegistry();
+    const compiler = new RegistryCompiler({ fs: fsAdapter, paths: REGISTRY_PATHS, validateManifestFreshness: false });
+    const mergedRegistry = await compiler.loadMergedRegistry();
 
     let errorCount = 0;
     let totalFiles = 0;
@@ -313,7 +315,7 @@ async function validate(fsAdapter: DiskFileSystemAdapter, directory: string, gra
     }
 
     errorCount += validateSourceConsistency();
-    errorCount += validateComponentsSync();
+    errorCount += validateComponentsSync(mergedRegistry);
     errorCount += validateDocsCoverage();
     errorCount += validateSidebar();
     errorCount += validateDemos();

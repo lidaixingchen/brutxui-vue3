@@ -2,6 +2,19 @@ import crypto from 'node:crypto';
 import { CATEGORIES, ComponentCategory } from './types.js';
 
 export const REGISTRY_ITEM_SCHEMA_URL = 'https://ui.shadcn.com/schema/registry-item.json';
+export const INDEX_FILENAME = 'index.json';
+export const MANIFEST_FILENAME = 'registry-manifest.json';
+export const SBOM_FILENAME = 'registry-sbom.json';
+export const DEPENDENCY_GRAPH_JSON_FILENAME = 'deps.json';
+export const DEPENDENCY_GRAPH_DOT_FILENAME = 'deps.dot';
+
+const REGISTRY_METADATA_FILES = new Set([
+    INDEX_FILENAME, MANIFEST_FILENAME, SBOM_FILENAME, DEPENDENCY_GRAPH_JSON_FILENAME,
+]);
+
+export function isRegistryItemFile(fileName: string): boolean {
+    return fileName.endsWith('.json') && !REGISTRY_METADATA_FILES.has(fileName);
+}
 
 export const VUE_RUNTIME_PACKAGE = 'vue';
 
@@ -185,7 +198,7 @@ export function validateRegistryItem(
         throw new Error(`Invalid registry data for "${context}": missing or invalid $schema.`);
     }
 
-    assertNonEmptyString(data.name, `"name"`, context);
+    assertRegistryItemName(data.name, context);
     assertRegistryType(data.type, `"type"`, context);
     assertNonEmptyString(data.title, `"title"`, context);
     assertNonEmptyString(data.description, `"description"`, context);
@@ -279,7 +292,7 @@ function validateRegistryIndexItem(data: unknown): asserts data is RegistryIndex
 
     const context = typeof data.name === 'string' && data.name.length > 0 ? data.name : 'index item';
 
-    assertNonEmptyString(data.name, `"name"`, context, 'Invalid registry index item');
+    assertRegistryItemName(data.name, context, 'Invalid registry index item');
     assertRegistryType(data.type, `"type"`, context, 'Invalid registry index item');
     assertNonEmptyString(data.title, `"title"`, context, 'Invalid registry index item');
     assertNonEmptyString(data.description, `"description"`, context, 'Invalid registry index item');
@@ -310,6 +323,17 @@ function validateRegistryIndexFile(file: unknown, context: string): asserts file
 
     assertSafeRegistryPath(file.path, `"path"`, context, 'Invalid registry index file');
     assertRegistryType(file.type, `"type"`, context, 'Invalid registry index file');
+}
+
+function assertRegistryItemName(
+    name: unknown,
+    context: string,
+    prefix = 'Invalid registry data',
+): asserts name is string {
+    assertNonEmptyString(name, '"name"', context, prefix);
+    if (!isRegistryItemFile(`${name}.json`)) {
+        throw new Error(`${prefix} for "${context}": "${name}.json" is reserved for registry metadata.`);
+    }
 }
 
 function assertNonEmptyString(

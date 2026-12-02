@@ -33,7 +33,7 @@ export interface RewrittenModuleSource {
     readonly dependencies: readonly ClassifiedModuleSpecifier[];
     readonly resolvedReferences?: readonly {
         readonly specifier: string;
-        readonly resolvedPath?: string;
+        readonly resolvedPath: string;
         readonly assetDeliveryPath?: string;
     }[];
 }
@@ -103,12 +103,9 @@ export function rewriteAnalyzedImports(
     resolvedStyles?: ReadonlyMap<string, string>,
 ): RewrittenModuleSource {
     const known: Set<string> = knownComponents ?? new Set(AVAILABLE_COMPONENTS);
-    const rewriteSpecifier: (specifier: string) => string = (specifier: string): string => resolvedSpecifiers?.get(specifier) ?? resolveRewrittenSpecifier(
-        specifier,
-        componentName,
-        context,
-        known,
-    );
+    const rewriteSpecifier: (specifier: string) => string = resolvedSpecifiers
+        ? specifier => resolvedSpecifiers.get(specifier) ?? specifier
+        : specifier => resolveRewrittenSpecifier(specifier, componentName, context, known);
     const rewriter: ImportRewriterFn = (module: ImportRewriteContext): string => isStyleReference(module.kind)
         ? resolvedStyles?.get(`${module.kind}:${module.specifier}`) ?? module.specifier
         : rewriteSpecifier(module.specifier);

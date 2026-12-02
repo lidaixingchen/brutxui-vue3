@@ -69,6 +69,15 @@ describe('registry schema and integrity validation', () => {
             expect(() => validateRegistryIndex(validIndex)).not.toThrow();
         });
 
+        it('reserves dependency graph metadata names for the registry', () => {
+            const item = { ...validItem, name: 'deps' };
+            const index = { ...validIndex, items: [{ ...validIndex.items[0], name: item.name }] };
+
+            expect(() => validateRegistryItem(item)).toThrow('"deps.json" is reserved for registry metadata');
+            expect(() => validateRegistryIndex(index)).toThrow('"deps.json" is reserved for registry metadata');
+            expect(() => validateRegistryItem({ ...item, name: '@private/deps' })).not.toThrow();
+        });
+
         it('throws for non-object data', () => {
             expect(() => validateRegistryIndex(null)).toThrow('expected an object');
             expect(() => validateRegistryIndex(undefined)).toThrow('expected an object');

@@ -85,13 +85,13 @@ describe('CacheManager', () => {
         expect(hash3).not.toBe(hash1);
     });
 
-    it('loads and saves cache records correctly', async () => {
+    it('loads cache records and treats an absent record as empty', async () => {
         const fs = new MemoryFileSystemAdapter();
         const cacheManager = new CacheManager(fs, '/.cache.json');
 
         expect(await cacheManager.loadCache()).toEqual({});
 
-        await cacheManager.saveCache({ button: 'hash123', dialog: 'hash456' });
+        await fs.writeJson('/.cache.json', { button: 'hash123', dialog: 'hash456' });
         expect(await cacheManager.loadCache()).toEqual({ button: 'hash123', dialog: 'hash456' });
     });
 });

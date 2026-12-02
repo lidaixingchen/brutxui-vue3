@@ -1,22 +1,23 @@
-import type { RegistryIndex, RegistryIndexItem, RegistryItem } from 'brutx-shared-vue'
+import { isRegistryItemFile, type RegistryIndex, type RegistryIndexItem, type RegistryItem } from 'brutx-shared-vue'
 import type { RegistryBuildManifest } from '../compiler/types.js'
+import { isRegistryBuildTimestamp } from './build-timestamp.js'
+import type { FileEntry } from '../fs/file-system-adapter.js'
 
 export const REGISTRY_MANIFEST_SCHEMA_URL = 'https://lidaixingchen.github.io/brutxui-vue3/registry-manifest.schema.json'
 
 export const REGISTRY_INDEX_SCHEMA_URL = 'https://ui.shadcn.com/schema/registry.json'
 
-export const INDEX_FILENAME = 'index.json'
-export const MANIFEST_FILENAME = 'registry-manifest.json'
-export const SBOM_FILENAME = 'registry-sbom.json'
-export const DEPENDENCY_GRAPH_JSON_FILENAME = 'deps.json'
-export const DEPENDENCY_GRAPH_DOT_FILENAME = 'deps.dot'
+export {
+    INDEX_FILENAME,
+    MANIFEST_FILENAME,
+    SBOM_FILENAME,
+    DEPENDENCY_GRAPH_JSON_FILENAME,
+    DEPENDENCY_GRAPH_DOT_FILENAME,
+} from 'brutx-shared-vue'
+export { isRegistryItemFile }
 
-const NON_ITEM_FILES = new Set([
-    INDEX_FILENAME, MANIFEST_FILENAME, SBOM_FILENAME, DEPENDENCY_GRAPH_JSON_FILENAME,
-])
-
-export function isRegistryItemFile(name: string): boolean {
-    return name.endsWith('.json') && !NON_ITEM_FILES.has(name)
+export function isRegistryItemEntry(entry: FileEntry): boolean {
+    return isRegistryItemFile(entry.name) && (entry.isFile() || entry.isSymbolicLink())
 }
 
 export type RegistryBuildManifestSnapshot = Omit<RegistryBuildManifest, 'integrity'>
@@ -70,7 +71,7 @@ export function validateRegistryManifestConsistency(
         errors.push(`itemCount ${manifest.itemCount} does not match index item count ${indexItems.length}`)
     }
 
-    if (manifest.buildTimestamp !== null && Number.isNaN(Date.parse(manifest.buildTimestamp))) {
+    if (manifest.buildTimestamp !== null && !isRegistryBuildTimestamp(manifest.buildTimestamp)) {
         errors.push(`buildTimestamp "${manifest.buildTimestamp}" is not a valid date-time`)
     }
 

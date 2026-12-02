@@ -14,6 +14,8 @@ export type {
     RegistryBuildManifest,
     RegistryBuildManifestOptions,
     SbomComponent,
+    SbomDependency,
+    SbomProperty,
     RegistrySbom,
     CompilerOptions,
     CompiledItemResult,
@@ -53,6 +55,9 @@ export { RegistryCompiler } from './compiler/registry-compiler.js';
 export {
     SBOM_SPEC_VERSION,
     SBOM_FORMAT,
+    SBOM_SCHEMA_URL,
+    SBOM_MANIFEST_INTEGRITY_PROPERTY,
+    SBOM_CONTENT_INTEGRITY_PROPERTY,
     type SbomGeneratorOptions,
     buildRegistrySbom,
     computeSbomIntegrity,

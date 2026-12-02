@@ -1,16 +1,25 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { computeRegistryIntegrity, computeRegistryManifestIntegrity, type RegistryItem } from 'brutx-shared-vue'
+import {
+    computeRegistryIntegrity,
+    computeRegistryManifestIntegrity,
+    INDEX_FILENAME,
+    MANIFEST_FILENAME,
+    SBOM_FILENAME,
+    type RegistryItem,
+} from 'brutx-shared-vue'
 
 const [source, destination, targetFilesJson] = process.argv.slice(2)
 if (!source || !destination || !targetFilesJson) throw new Error('需要 Registry 源目录、快照目标目录和 C1 更新目标文件')
 const targetFiles = JSON.parse(targetFilesJson) as Record<string, string>
 fs.mkdirSync(destination, { recursive: true })
 for (const file of fs.readdirSync(source)) {
-    if (file.endsWith('.json')) fs.copyFileSync(path.join(source, file), path.join(destination, file))
+    if (file.endsWith('.json') && file !== SBOM_FILENAME) {
+        fs.copyFileSync(path.join(source, file), path.join(destination, file))
+    }
 }
-const indexPath = path.join(destination, 'index.json')
-const manifestPath = path.join(destination, 'registry-manifest.json')
+const indexPath = path.join(destination, INDEX_FILENAME)
+const manifestPath = path.join(destination, MANIFEST_FILENAME)
 const index = JSON.parse(fs.readFileSync(indexPath, 'utf8'))
 const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
 const additions: Record<string, string> = {

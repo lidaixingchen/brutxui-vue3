@@ -14,7 +14,7 @@ export function isDeliverySource(filename: string): boolean {
 
 export type DeliveryItem = Pick<RegistryItem, 'name' | 'files' | 'dependencies' | 'registryDependencies'>;
 
-function getDeclaredPackageName(specifier: string): string {
+export function getDeclaredPackageName(specifier: string): string {
     const versionSeparator = specifier.indexOf('@', 1);
     return versionSeparator < 0 ? specifier : specifier.slice(0, versionSeparator);
 }
