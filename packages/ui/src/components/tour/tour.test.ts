@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { nextTick } from 'vue'
 import { LOCALE_INJECTION_KEY } from '@/composables/useLocale'
@@ -9,6 +9,9 @@ import type { TourStep } from './types'
 const localeProvide = { [LOCALE_INJECTION_KEY]: en }
 const TARGET_ID_1 = 'test-target-1'
 const TARGET_ID_2 = 'test-target-2'
+const THROTTLE_ELAPSED_MS = 200
+
+enableAutoUnmount(afterEach)
 
 interface MockCanvasContext {
     scale: any
@@ -68,7 +71,7 @@ describe('Tour.vue', () => {
         HTMLCanvasElement.prototype.getContext = originalGetContext
         HTMLElement.prototype.getBoundingClientRect = originalGetBoundingClientRect
         HTMLElement.prototype.scrollIntoView = originalScrollIntoView
-        
+
         const el1 = document.getElementById(TARGET_ID_1)
         if (el1) {
             document.body.removeChild(el1)
@@ -218,9 +221,43 @@ describe('Tour.vue', () => {
             expect(mockContextInstance.strokeRect).toHaveBeenCalled()
             mockContextInstance.strokeRect.mockClear()
 
-            vi.advanceTimersByTime(200)
+            vi.advanceTimersByTime(THROTTLE_ELAPSED_MS)
             window.dispatchEvent(new Event('scroll'))
             expect(mockContextInstance.strokeRect).toHaveBeenCalled()
+        } finally {
+            vi.useRealTimers()
+        }
+    })
+
+    it('切换步骤和关闭时取消上一段滚动留下的定位', async () => {
+        vi.useFakeTimers()
+        try {
+            const wrapper = mount(Tour, {
+                props: {
+                    steps: [{ target: `#${TARGET_ID_1}` }, { target: `#${TARGET_ID_2}` }],
+                    current: 0,
+                    open: true,
+                },
+            })
+            await nextTick()
+            await nextTick()
+
+            const queueScrollUpdate = () => {
+                window.dispatchEvent(new Event('scroll'))
+                window.dispatchEvent(new Event('scroll'))
+            }
+
+            for (const nextProps of [{ current: 1 }, { open: false }]) {
+                mockContextInstance.strokeRect.mockClear()
+                queueScrollUpdate()
+                expect(mockContextInstance.strokeRect).toHaveBeenCalledTimes(1)
+
+                await wrapper.setProps(nextProps)
+                await nextTick()
+                mockContextInstance.strokeRect.mockClear()
+                vi.advanceTimersByTime(THROTTLE_ELAPSED_MS)
+                expect(mockContextInstance.strokeRect).not.toHaveBeenCalled()
+            }
         } finally {
             vi.useRealTimers()
         }

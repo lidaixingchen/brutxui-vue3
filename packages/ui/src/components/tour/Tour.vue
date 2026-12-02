@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type CSSProperties } from 'vue'
+import { computed, nextTick, onMounted, ref, watch, type CSSProperties } from 'vue'
 import { useLocale } from '@/composables/useLocale'
 import { useThrottle } from '@/composables/useThrottle'
 import { getCanvas2DContext, getDevicePixelRatio, getResizeObserverCtor, getViewportSize, hasDocument, getWindow, getDocument, getComputedStyle } from '@/lib/env'
@@ -23,6 +23,7 @@ const emit = defineEmits<{
 
 const currentStep = defineModel<number>('current', { default: 0 })
 const isOpen = defineModel<boolean>('open', { default: true })
+const isActive = computed(() => isOpen.value && props.steps.length > 0)
 
 const BORDER_WIDTH = 2
 const BORDER_FALLBACK_COLOR = '#000000'
@@ -146,7 +147,7 @@ const updatePopoverPosition = (): void => {
         return
     }
 
-    const step = props.steps[currentStep.value]
+    const step = currentStepVal.value
 
     const popoverW = popover.offsetWidth
     const popoverH = popover.offsetHeight
@@ -168,127 +169,13 @@ const updatePopoverPosition = (): void => {
     }
 }
 
-const recalculatePosition = (): void => {
-    const step = props.steps[currentStep.value]
-    if (!step) {
-        return
-    }
-    const el = getTargetElement(step.target)
-    if (!el) {
-        highlightRect.value = null
-        drawCanvas()
-        updatePopoverPosition()
-        return
-    }
-    const rect = el.getBoundingClientRect()
-    highlightRect.value = {
-        left: rect.left,
-        top: rect.top,
-        width: rect.width,
-        height: rect.height,
-    }
+const recalculatePosition = (target: HTMLElement | null): void => {
+    const rect = target?.getBoundingClientRect()
+    highlightRect.value = rect
+        ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
+        : null
     drawCanvas()
     updatePopoverPosition()
-}
-
-let positionRequestId = 0
-let isUnmounted = false
-let previousActiveElement: HTMLElement | null = null
-let focusSessionActive = false
-
-const focusTour = (): void => {
-    if (!isOpen.value) return
-    popoverRef.value?.querySelector<HTMLElement>('button')?.focus()
-}
-
-const enterFocusSession = (): void => {
-    if (focusSessionActive) return
-    const documentRef = getDocument()
-    const activeElement = documentRef?.activeElement
-    previousActiveElement = activeElement instanceof HTMLElement ? activeElement : null
-    focusSessionActive = true
-    void nextTick().then(focusTour)
-}
-
-const restoreFocus = (): void => {
-    if (!focusSessionActive) return
-    const target = previousActiveElement
-    previousActiveElement = null
-    focusSessionActive = false
-    if (target?.isConnected) {
-        target.focus()
-    }
-}
-
-const updatePosition = async (): Promise<void> => {
-    const requestId = ++positionRequestId
-    const step = props.steps[currentStep.value]
-    if (!step) {
-        return
-    }
-
-    const el = getTargetElement(step.target)
-    if (!el) {
-        highlightRect.value = null
-        drawCanvas()
-        updatePopoverPosition()
-        return
-    }
-
-    el.scrollIntoView(props.scrollIntoViewOptions || { block: 'center', inline: 'nearest' })
-
-    await nextTick()
-
-    if (requestId !== positionRequestId || isUnmounted || !isOpen.value) return
-
-    const rect = el.getBoundingClientRect()
-    highlightRect.value = {
-        left: rect.left,
-        top: rect.top,
-        width: rect.width,
-        height: rect.height,
-    }
-
-    drawCanvas()
-    updatePopoverPosition()
-}
-
-let resizeObserver: ResizeObserver | null = null
-
-const initResizeObserver = (): void => {
-    const ResizeObserverCtor = getResizeObserverCtor()
-    if (!ResizeObserverCtor) {
-        return
-    }
-    resizeObserver = new ResizeObserverCtor((): void => {
-        recalculatePosition()
-    })
-}
-
-const cleanupResizeObserver = (): void => {
-    if (resizeObserver) {
-        resizeObserver.disconnect()
-    }
-}
-
-const setupResizeObserver = (): void => {
-    cleanupResizeObserver()
-    if (!resizeObserver) {
-        initResizeObserver()
-    }
-    const step = props.steps[currentStep.value]
-    if (step) {
-        const el = getTargetElement(step.target)
-        if (el && resizeObserver) {
-            resizeObserver.observe(el)
-        }
-    }
-    if (resizeObserver && hasDocument) {
-        const body = getDocument()?.body
-        if (body) {
-            resizeObserver.observe(body)
-        }
-    }
 }
 
 const handleSkip = (): void => {
@@ -323,90 +210,93 @@ const handleNextOrFinish = (): void => {
     }
 }
 
-const handleKeyDown = (e: KeyboardEvent): void => {
-    if (!isOpen.value) {
-        return
-    }
-    const target = e.target as HTMLElement
-    if (target) {
-        const tag = target.tagName
-        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON' || tag === 'A' || tag === 'SELECT' || target.isContentEditable) {
-            return
-        }
-    }
-    if (e.key === 'Escape') {
-        e.preventDefault()
+const handleKeyDown = (event: KeyboardEvent): void => {
+    if (!isActive.value || event.defaultPrevented || event.isComposing) return
+    if (event.key !== 'Escape' && event.key !== 'Enter') return
+
+    const target = event.target
+    const isInteractive = target instanceof Element
+        && (target.closest('input, textarea, button, a, select') || (target instanceof HTMLElement && target.isContentEditable))
+
+    if (event.key === 'Escape') {
+        if (event.repeat || (isInteractive && !popoverRef.value?.contains(target))) return
+        event.preventDefault()
         handleSkip()
-    } else if (e.key === 'Enter') {
-        e.preventDefault()
+    } else if (!isInteractive) {
+        event.preventDefault()
         handleNextOrFinish()
     }
 }
 
-const onScrollOrResize = (): void => {
-    if (!isOpen.value) {
-        return
-    }
-    recalculatePosition()
-}
-
-const { throttled: handleScrollOrResize } = useThrottle(onScrollOrResize, SCROLL_THROTTLE_MS)
-
-watch(isOpen, (open, previousOpen) => {
-    if (open && !previousOpen) {
-        enterFocusSession()
-    } else if (!open && previousOpen) {
-        restoreFocus()
-    }
-})
-
-watch(
-    [isOpen, currentStep, () => props.steps],
-    async ([newOpen]): Promise<void> => {
-        if (!newOpen) {
-            cleanupResizeObserver()
-            return
-        }
-        // steps 缩短时钳制 currentStep，避免越界后既不能前进也不能完成（卡死）
-        if (props.steps.length > 0 && currentStep.value > props.steps.length - 1) {
-            currentStep.value = props.steps.length - 1
-            return
-        }
-        await nextTick()
-        if (isUnmounted) return
-        await updatePosition()
-        if (isUnmounted) return
-        setupResizeObserver()
-        void focusTour()
-    },
-    { immediate: true }
-)
-
-onMounted((): void => {
+onMounted(() => {
     const win = getWindow()
-    win?.addEventListener('resize', handleScrollOrResize, { passive: true })
-    win?.addEventListener('scroll', handleScrollOrResize, { passive: true })
-    win?.addEventListener('keydown', handleKeyDown)
-    if (isOpen.value) {
-        enterFocusSession()
-    }
-})
+    const doc = getDocument()
+    if (!win || !doc) return
 
-onBeforeUnmount((): void => {
-    isUnmounted = true
-    const win = getWindow()
-    win?.removeEventListener('resize', handleScrollOrResize)
-    win?.removeEventListener('scroll', handleScrollOrResize)
-    win?.removeEventListener('keydown', handleKeyDown)
-    cleanupResizeObserver()
-    if (isOpen.value) {
-        restoreFocus()
-    }
+    watch(isActive, (active, _, onSessionCleanup) => {
+        if (!active) return
+
+        const opener = doc.activeElement
+        let needsInitialFocus = true
+        win.addEventListener('keydown', handleKeyDown)
+        onSessionCleanup(() => {
+            stopPositioning()
+            win.removeEventListener('keydown', handleKeyDown)
+            if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
+        })
+
+        const stopPositioning = watch(
+            [currentStep, currentStepVal, () => props.steps.length, () => currentStepVal.value?.target],
+            ([index, step, length, targetSource], _, onStepCleanup) => {
+                // 步骤缩短时同步受控索引。
+                if (index >= length) {
+                    if (length > 0) currentStep.value = length - 1
+                    return
+                }
+                if (!step) return
+
+                let running = true
+                const refresh = () => {
+                    if (running) recalculatePosition(getTargetElement(targetSource))
+                }
+                const { throttled: handleScrollOrResize, cancel } = useThrottle(refresh, SCROLL_THROTTLE_MS)
+                const ResizeObserverCtor = getResizeObserverCtor()
+                const observer = ResizeObserverCtor ? new ResizeObserverCtor(refresh) : null
+                onStepCleanup(() => {
+                    running = false
+                    cancel()
+                    observer?.disconnect()
+                    win.removeEventListener('resize', handleScrollOrResize)
+                    win.removeEventListener('scroll', handleScrollOrResize, true)
+                })
+
+                // 元素 scroll 不冒泡，捕获阶段可接收嵌套容器的滚动。
+                win.addEventListener('scroll', handleScrollOrResize, { capture: true, passive: true })
+                win.addEventListener('resize', handleScrollOrResize, { passive: true })
+                const target = getTargetElement(targetSource)
+                if (target) observer?.observe(target)
+                if (doc.body) observer?.observe(doc.body)
+
+                void nextTick(async () => {
+                    if (!running) return
+                    target?.scrollIntoView(props.scrollIntoViewOptions || { block: 'center', inline: 'nearest' })
+                    refresh()
+
+                    // 等面板可见后再聚焦，切换步骤时保留现有焦点。
+                    await nextTick()
+                    if (!running || !isActive.value || (!needsInitialFocus && doc.activeElement !== doc.body)) return
+                    popoverRef.value?.querySelector('button')?.focus({ preventScroll: true })
+                    needsInitialFocus = false
+                })
+            },
+            { immediate: true, flush: 'post' }
+        )
+    }, { immediate: true, flush: 'post' })
 })
 </script>
 
 <template>
-    <div v-if="isOpen && steps.length > 0" class="brutx-tour">
+    <div v-if="isActive" class="brutx-tour">
         <canvas
             ref="canvasRef"
             class="fixed inset-0"
