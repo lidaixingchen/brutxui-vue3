@@ -25,8 +25,8 @@ import { buildRegistrySbom } from '../emitters/sbom-generator.js';
 import { projectRegistryIndexItem, REGISTRY_INDEX_SCHEMA_URL, REGISTRY_MANIFEST_SCHEMA_URL } from '../emitters/snapshot-contract.js';
 import { assertRegistryDependencyGraph } from './dependency-graph.js';
 import { findUndeliveredRegistryImports } from './delivery-imports.js';
-import { rewriteImports } from './ast-rewriter.js';
 import { DependencyResolver, type DependencyAnalysisSession } from './dependency-resolver.js';
+import { listLocaleSourceFiles } from './locale-sources.js';
 import { CACHE_VERSION, CacheManager, computeInputDigest } from './cache-manager.js';
 import type {
     CompiledItemResult,
@@ -443,30 +443,13 @@ export class RegistryCompiler {
     private async compileLocaleWithSession(analysisSession: DependencyAnalysisSession): Promise<CompiledItemResult> {
         const startTime = Date.now();
         const localeFiles: RegistryFile[] = [];
-        const localeHashParts: string[] = [];
-
-        if (await this.fs.pathExists(this.paths.localesDir)) {
-            const dirents = await this.fs.readdir(this.paths.localesDir, { withFileTypes: true });
-            const tsFiles = dirents
-                .filter(d => d.isFile() && d.name.endsWith('.ts') && !d.name.endsWith('.test.ts'))
-                .map(d => d.name)
-                .sort();
-
-            const contents = await Promise.all(
-                tsFiles.map(localeFile =>
-                    analysisSession.readSourceText(path.join(this.paths.localesDir, localeFile), 'locale-zh-cn')
-                )
-            );
-
-            tsFiles.forEach((localeFile, idx) => {
-                const raw = contents[idx] ?? '';
-                const code = rewriteImports(raw.replace(/\r\n/g, '\n'), 'locale-zh-cn', 'locale');
-                localeFiles.push({
-                    path: `locales/${localeFile}`,
-                    content: code,
-                    type: 'registry:lib',
-                });
-                localeHashParts.push(code);
+        const filenames = await listLocaleSourceFiles(this.fs, this.paths.localesDir);
+        for (const filename of filenames) {
+            const absolutePath = path.join(this.paths.localesDir, filename);
+            localeFiles.push({
+                path: `locales/${filename}`,
+                content: await this.dependencyResolver.rewriteLocaleSource(absolutePath, analysisSession),
+                type: 'registry:lib',
             });
         }
 
@@ -475,7 +458,7 @@ export class RegistryCompiler {
                 tailwind: this.tailwindConfig,
                 cssVars: this.cssVars,
                 manifestDigest: this.manifestDigest,
-                files: localeHashParts,
+                files: localeFiles,
             })).digest('hex');
 
         const localeIntegrity = computeRegistryIntegrity(localeFiles);

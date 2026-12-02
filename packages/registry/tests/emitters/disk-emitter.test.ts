@@ -25,7 +25,12 @@ const transaction = registryPublicationDirectory(output);
 const candidate = path.join(transaction, 'candidate');
 const previous = path.join(transaction, 'previous');
 
-function makeResult(code: string, version: string, buildTimestamp: string | null = null): CompiledRegistryResult {
+function makeResult(
+    code: string,
+    version: string,
+    buildTimestamp: string | null = null,
+    registryDependencies: RegistryItem[] = [],
+): CompiledRegistryResult {
     const itemFiles: RegistryItem['files'] = [
         { path: 'components/ui/button/Button.vue', type: 'registry:ui', content: code },
     ];
@@ -36,19 +41,20 @@ function makeResult(code: string, version: string, buildTimestamp: string | null
         title: 'Button',
         description: 'Button component',
         dependencies: [],
-        registryDependencies: [],
+        registryDependencies: registryDependencies.map(item => item.name),
         files: itemFiles,
         tailwind: {},
         cssVars: {},
         integrity: computeRegistryIntegrity(itemFiles),
     };
+    const items = [button, ...registryDependencies];
     const index = {
         $schema: REGISTRY_INDEX_SCHEMA_URL,
         name: 'brutx-ui-vue',
         schemaVersion: 1,
         registryVersion: version,
         homepage: 'https://github.com/lidaixingchen/brutxui-vue3',
-        items: [projectRegistryIndexItem(button)],
+        items: items.map(projectRegistryIndexItem),
     };
     const manifestData = {
         $schema: REGISTRY_MANIFEST_SCHEMA_URL,
@@ -58,16 +64,19 @@ function makeResult(code: string, version: string, buildTimestamp: string | null
         buildTimestamp,
         gitCommit: null,
         itemCount: index.items.length,
-        items: {
-            button: { integrity: button.integrity, fileCount: itemFiles.length, dependencies: [], registryDependencies: [] },
-        },
+        items: Object.fromEntries(items.map(item => [item.name, {
+            integrity: item.integrity,
+            fileCount: item.files.length,
+            dependencies: item.dependencies,
+            registryDependencies: item.registryDependencies,
+        }])),
     };
     const manifest = { ...manifestData, integrity: computeRegistryManifestIntegrity(manifestData) };
     return {
         index,
         manifest,
         sbom: buildRegistrySbom(index, manifest.integrity, { timestamp: buildTimestamp }),
-        items: new Map([[button.name, button]]),
+        items: new Map(items.map(item => [item.name, item])),
         itemResults: [],
         cacheRecord: {},
         totalDurationMs: 0,
@@ -293,6 +302,35 @@ describe('DiskEmitter', () => {
         );
         await expect(emitter.emit(broken, output)).rejects.toThrow(message);
         expect(fs.dump()).toEqual(baseline);
+    });
+
+    it('rejects a snapshot whose declared component dependency omits a script asset', async () => {
+        const fs = new MemoryFileSystemAdapter();
+        const cardFiles: RegistryItem['files'] = [
+            { path: 'components/ui/card/Card.vue', type: 'registry:ui', content: '<template><div /></template>' },
+        ];
+        const card: RegistryItem = {
+            ...first.items.get('button')!,
+            name: 'card',
+            title: 'Card',
+            description: 'Card component',
+            files: cardFiles,
+            integrity: computeRegistryIntegrity(cardFiles),
+        };
+        const broken = makeResult(
+            '<script setup>import icon from "@/components/ui/card/badge.svg?url"; void icon;</script>',
+            '0.2.0',
+            null,
+            [card],
+        );
+        await fs.writeJson(path.join(output, INDEX_FILENAME), broken.index);
+        await fs.writeJson(path.join(output, MANIFEST_FILENAME), broken.manifest);
+        await fs.writeJson(path.join(output, SBOM_FILENAME), broken.sbom);
+        for (const [name, item] of broken.items) await fs.writeJson(path.join(output, `${name}.json`), item);
+
+        await expect(readRegistrySnapshot(fs, output)).rejects.toThrow(
+            /\[button\.json\].*Button\.vue:.*imports runtime module "@\/components\/ui\/card\/badge\.svg\?url"/u,
+        );
     });
 
     it.each([INDEX_FILENAME, MANIFEST_FILENAME, SBOM_FILENAME, buttonFile])(

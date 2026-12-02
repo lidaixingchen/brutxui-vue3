@@ -428,6 +428,16 @@ export class DependencyResolver {
         };
     }
 
+    public async rewriteLocaleSource(filename: string, session: DependencyAnalysisSession): Promise<string> {
+        const owner = 'locale-zh-cn';
+        const groups = this.getGroups(owner);
+        const group = groups.find(entry => entry.context === 'locale');
+        session.addBuildInputs([filename]);
+        const source = await session.readSourceText(filename, owner);
+        const rewritten = await this.rewriteSource(source.replace(/\r\n/g, '\n'), filename, group, owner, groups, undefined, session);
+        return rewritten.code;
+    }
+
     public async resolveComponentClosure(
         name: string,
         componentInfo: MergedRegistryEntry,

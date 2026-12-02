@@ -432,8 +432,8 @@ describe('validate-registry helpers', () => {
         item.files[3].content = "import { useLocale } from '@/composables/useLocale'\n"
 
         expect(validateRegistryItemInternalImports(item)).toEqual([
-            'file "lib/modal-variants.ts" imports "@/lib/brutal-interaction-variants", but generated registry item is missing "lib/brutal-interaction-variants.ts"',
-            'file "composables/useDialog.ts" imports "@/composables/useLocale", but generated registry item is missing "composables/useLocale.ts"',
+            expect.stringMatching(/modal-variants\.ts:1:\d+.*imports runtime module "@\/lib\/brutal-interaction-variants"/u),
+            expect.stringMatching(/useDialog\.ts:1:\d+.*imports runtime module "@\/composables\/useLocale"/u),
         ])
     })
 
@@ -556,7 +556,9 @@ describe('validate-registry helpers', () => {
         expect(validateRegistryItemInternalImports(item)).toEqual([])
 
         item.files[0].content = `export { tree } from '@/types/tree${requested}'\n`
-        expect(validateRegistryItemInternalImports(item)).toEqual([expect.stringContaining(`is missing "types/tree${requested}"`)])
+        expect(validateRegistryItemInternalImports(item)).toEqual([
+            expect.stringContaining(`imports runtime module "@/types/tree${requested}"`),
+        ])
 
         item.files[0].content = `export type { TreeNode } from '@/types/tree${requested}'\n`
         item.files.pop()
@@ -602,7 +604,7 @@ describe('validate-registry helpers', () => {
         const locale = createRegistryItem('locale-zh-cn', { description: 'Locale', files: ['locales/zh-CN.ts', 'locales/types.ts'] })
 
         expect(validateRegistryItemInternalImports(item, new Map([[locale.name, locale]]))).toEqual([
-            'file "components/ui/dialog/DialogContent.vue" imports "@/components/ui/dialog/dialog-variants", but generated registry item is missing "components/ui/dialog/dialog-variants.ts"',
+            expect.stringMatching(/DialogContent\.vue:1:\d+.*imports runtime module "@\/components\/ui\/dialog\/dialog-variants"/u),
         ])
     })
 
@@ -619,7 +621,8 @@ describe('validate-registry helpers', () => {
         ].join('\n')
 
         expect(validateRegistryItemInternalImports(item)).toEqual([
-            'file "components/ui/dialog/DialogContent.vue" imports "@/components/ui/button/...", but "button" is not declared in registryDependencies',
+            expect.stringContaining('imports "@/components/ui/button/Button.vue", but "button" is not declared in registryDependencies'),
+            expect.stringContaining('imports runtime module "@/components/ui/button/Button.vue"'),
         ])
     })
 
@@ -633,7 +636,8 @@ describe('validate-registry helpers', () => {
         item.files[0].content = "import Button from '@/components/ui/button/Button.vue'\n"
         item.registryDependencies = ['button']
 
-        expect(validateRegistryItemInternalImports(item)).toEqual([])
+        const button = createRegistryItem('button', { files: ['components/ui/button/Button.vue'] })
+        expect(validateRegistryItemInternalImports(item, new Map([[button.name, button]]))).toEqual([])
     })
 
     it('reports known direct component aliases left in generated registry files', () => {
@@ -651,12 +655,11 @@ describe('validate-registry helpers', () => {
         item.registryDependencies = ['button', 'popover']
 
         const errors = validateRegistryItemInternalImports(item)
-        expect(errors).toHaveLength(2)
-        expect(errors).toEqual(expect.arrayContaining([
-            expect.stringContaining('"@/components/popover"'),
-            expect.stringContaining('"@/components/button/types"'),
-        ]))
-        expect(errors.join('\n')).not.toContain('missing-widget')
+        expect(errors).toEqual([
+            expect.stringContaining('imports "@/components/popover", but known component aliases'),
+            expect.stringContaining('imports "@/components/button/types", but known component aliases'),
+            expect.stringContaining('imports runtime module "@/components/missing-widget"'),
+        ])
     })
 
     it('checks type-only cross-component imports against the transitive installation files', () => {
@@ -682,19 +685,47 @@ describe('validate-registry helpers', () => {
         expect(validateRegistryItemInternalImports(item, items)).toEqual(expectedError)
     })
 
-    it('still flags mixed type-and-value cross-component imports when only type-only is detected', () => {
-        // Mixed `import { type Foo, useBar }` is NOT type-only — it's a runtime
-        // import. The validator should still flag missing registryDependencies.
+    it.each(['@/components/ui/card/badge.svg?url', '../card/badge.svg?url'])('requires %s in the declared installation closure', (asset) => {
+        const item = createRegistryItem('dialog', { files: ['components/ui/dialog/Dialog.vue'] })
+        const card = createRegistryItem('card', { files: ['components/ui/card/Card.vue'] })
+        const button = createRegistryItem('button', { files: ['lib/formatter.ts'] })
+        const items = new Map([[card.name, card], [button.name, button]])
+        item.registryDependencies = ['card']
+        card.registryDependencies = ['button']
+        item.files[0].content = `<script setup>
+            import Card from '@/components/ui/card/Card.vue'
+            import { format } from '@/lib/formatter.js'
+            import icon from '${asset}'
+        </script>`
+
+        expect(validateRegistryItemDelivery(item, items)).toEqual([
+            expect.stringContaining(`imports runtime module "${asset}"`),
+        ])
+
+        card.files.push({ path: 'components/ui/card/badge.svg', type: 'registry:ui', content: '<svg />' })
+        expect(validateRegistryItemDelivery(item, items)).toEqual([])
+        button.files.length = 0
+        expect(validateRegistryItemDelivery(item, items)).toEqual([
+            expect.stringMatching(/Dialog\.vue:\d+:\d+.*@\/lib\/formatter\.js/u),
+        ])
+    })
+
+    it.each(['@/components/ui/button/use-button', '../button/use-button'])('requires a direct component dependency for mixed imports from %s', (specifier) => {
         const item = createRegistryItem('dialog', {
             description: 'Dialog component',
             files: [
                 'components/ui/dialog/DialogContent.vue',
             ],
         })
-        item.files[0].content = "import { type ButtonVariant, useButton } from '@/components/ui/button/use-button'\n"
+        item.files[0].content = `import { type ButtonVariant, useButton } from '${specifier}'\n`
+        item.registryDependencies = ['card']
+        const card = createRegistryItem('card', { files: ['components/ui/card/Card.vue'] })
+        card.registryDependencies = ['button']
+        const button = createRegistryItem('button', { files: ['components/ui/button/use-button.ts'] })
+        const items = new Map([[card.name, card], [button.name, button]])
 
-        expect(validateRegistryItemInternalImports(item)).toEqual([
-            'file "components/ui/dialog/DialogContent.vue" imports "@/components/ui/button/...", but "button" is not declared in registryDependencies',
+        expect(validateRegistryItemInternalImports(item, items)).toEqual([
+            expect.stringContaining(`imports "${specifier}", but "button" is not declared in registryDependencies`),
         ])
     })
 })

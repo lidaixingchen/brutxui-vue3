@@ -140,20 +140,21 @@ describe('Registry component alias compilation', () => {
             write('public/public.svg', svg);
             const manifest = scanComponentFiles(paths);
             expect(manifest.button.lib).toEqual(['icon.svg']);
-            const { compiler } = await createRegistryCompiler({
+            const options = {
                 paths,
                 manifest,
                 metadata: { button: COMPONENT_METADATA.button, card: COMPONENT_METADATA.card },
                 publicProjection: {
                     button: { componentId: 'button', exports: [
-                        { source: './Button.vue', sourceName: 'default', publicName: 'Button', kind: 'value' },
-                        { source: '../../types/new-type', sourceName: 'NewType', publicName: 'NewType', kind: 'type' },
+                        { source: './Button.vue', sourceName: 'default', publicName: 'Button', kind: 'value' as const },
+                        { source: '../../types/new-type', sourceName: 'NewType', publicName: 'NewType', kind: 'type' as const },
                     ] },
                     card: { componentId: 'card', exports: [
-                        { source: './Card.vue', sourceName: 'default', publicName: 'Card', kind: 'value' },
+                        { source: './Card.vue', sourceName: 'default', publicName: 'Card', kind: 'value' as const },
                     ] },
                 },
-            });
+            };
+            const { compiler } = await createRegistryCompiler(options);
 
             const buildInputs = new Set<string>();
             const typeFile = 'src/types/new-type.ts';
@@ -175,6 +176,20 @@ describe('Registry component alias compilation', () => {
                 ...item,
                 files: item.files.filter(file => !file.path.endsWith('card.svg')),
             }, items)).toEqual([expect.stringContaining('references template asset "@/components/ui/card/card.svg"')]);
+
+            const scriptAsset = '<script setup>import image from "../card/card.svg?url"; void image;</script>';
+            write(button, scriptAsset);
+            await expect(runBuild(options)).rejects.toThrow(
+                /Button\.vue:.*imports runtime module "@\/components\/ui\/card\/card\.svg\?url"/u,
+            );
+            write('src/components/card/Card.vue', '<template><img src="./card.svg"></template>');
+            await runBuild(options);
+            const snapshot = await readRegistrySnapshot(new DiskFileSystemAdapter(), paths.outputDir);
+            expect(snapshot.items.get('button')?.registryDependencies).toContain('card');
+            expect(snapshot.items.get('card')?.files).toContainEqual(expect.objectContaining({
+                path: 'components/ui/card/card.svg',
+                content: svg,
+            }));
 
             write(button, '<template><img src="runtimeAlias/icon.svg"></template>');
             await expect(compiler.compileAll()).rejects.toThrow(/runtimeAlias\/icon\.svg.*configure its local alias in tsconfig paths/u);
@@ -575,20 +590,21 @@ describe('Registry component alias compilation', () => {
                 )),
                 [paths.manifestPath]: JSON.stringify(manifest),
             }) : undefined;
+            const publicProjection = {
+                button: {
+                    componentId: 'button',
+                    exports: [{ source: './Button.vue', sourceName: 'default', publicName: 'Button', kind: 'value' as const }],
+                },
+                badge: {
+                    componentId: 'badge',
+                    exports: [{ source: './Badge.vue', sourceName: 'default', publicName: 'Badge', kind: 'value' as const }],
+                },
+            };
             const { compiler } = await createRegistryCompiler({
                 fs: vfs,
                 paths,
                 metadata: { button: COMPONENT_METADATA.button, badge: COMPONENT_METADATA.badge },
-                publicProjection: {
-                    button: {
-                        componentId: 'button',
-                        exports: [{ source: './Button.vue', sourceName: 'default', publicName: 'Button', kind: 'value' }],
-                    },
-                    badge: {
-                        componentId: 'badge',
-                        exports: [{ source: './Badge.vue', sourceName: 'default', publicName: 'Badge', kind: 'value' }],
-                    },
-                },
+                publicProjection,
             });
             const { items } = await compiler.compileAll();
             const merged = await compiler.loadMergedRegistry();
@@ -618,8 +634,8 @@ describe('Registry component alias compilation', () => {
             expect([...items.values()].flatMap(entry => validateRegistryItemInternalImports(entry, items))).toEqual([]);
 
             const incomplete = { ...item, files: item.files.filter(file => file.path !== 'lib/sub/helper.ts') };
-            expect(validateRegistryItemInternalImports(incomplete)).toEqual([
-                expect.stringContaining('imports "@/lib/sub/helper.js"'),
+            expect(validateRegistryItemInternalImports(incomplete, items)).toEqual([
+                expect.stringContaining('imports runtime module "@/lib/sub/helper.js"'),
             ]);
             const missingAsset = {
                 ...item,
@@ -644,17 +660,14 @@ describe('Registry component alias compilation', () => {
                 paths: scopedPaths,
                 manifest: scanComponentFiles(scopedPaths),
                 metadata: { button: COMPONENT_METADATA.button, badge: COMPONENT_METADATA.badge },
-                publicProjection: {
-                    componentId: 'button',
-                    exports: [{ source: './Button.vue', sourceName: 'default', publicName: 'Button', kind: 'value' }],
-                },
+                publicProjection,
             });
             const { item: scopedItem } = await scopedCompiler.compileItem('button');
             const scopedFiles = new Map(scopedItem.files.map(file => [file.path, file.content]));
 
             expect(scopedFiles.get('components/ui/button/Button.vue')).toContain('from "@/components/ui/button/lib/helper"');
             expect(scopedFiles.get('components/ui/button/lib/helper.ts')).toBe(helper);
-            expect(validateRegistryItemInternalImports(scopedItem)).toEqual([]);
+            expect(validateRegistryItemInternalImports(scopedItem, items)).toEqual([]);
 
             const binaryPath = path.join(paths.componentsDir, 'button/icon.png');
             const invalidUtf8 = Uint8Array.of(0x89, 0x50, 0x4e, 0x47);
@@ -687,8 +700,7 @@ describe('Registry component alias compilation', () => {
     it('compiles Popconfirm dependencies and imports to registry distribution aliases', async () => {
         const { compiler } = await createRegistryCompiler({ validateManifestFreshness: false });
         const { item } = await compiler.compileItem('popconfirm');
-        const { item: locale } = await compiler.compileLocaleZhCn();
-        const items = new Map([[locale.name, locale]]);
+        const { items } = await compiler.compileAll();
         const componentFile = item.files.find(file => file.path === 'components/ui/popconfirm/Popconfirm.vue');
 
         expect(componentFile).toBeDefined();

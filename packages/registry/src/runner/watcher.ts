@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { isComponentSourceDirectory, isComponentSourceFile } from 'brutx-shared-vue/scan';
 import { registryPublicationDirectory } from '../emitters/snapshot-publication.js';
+import { isLocaleSourceFile } from '../compiler/locale-sources.js';
 import type { CompilerPaths } from '../compiler/types.js';
 
 export const WATCH_DEBOUNCE_MS = 100;
@@ -53,6 +54,19 @@ function matchesComponentSource(directory: string, filename: string, renamed: bo
     if (!renamed || !isComponentSourceDirectory(basename)) return false;
     try {
         return fs.statSync(filename, { throwIfNoEntry: false })?.isDirectory() === true;
+    } catch {
+        return false;
+    }
+}
+
+function matchesLocaleSource(directory: string, filename: string, renamed: boolean): boolean {
+    const segments = path.relative(directory, filename).split(path.sep);
+    const basename = segments.pop()!;
+    if (!segments.every(isComponentSourceDirectory)) return false;
+    if (isLocaleSourceFile(basename)) return true;
+    if (!renamed || !isComponentSourceDirectory(basename)) return false;
+    try {
+        return fs.lstatSync(filename, { throwIfNoEntry: false })?.isDirectory() === true;
     } catch {
         return false;
     }
@@ -133,8 +147,7 @@ export class RegistryWatcher {
                     if (renamed && containsPath(changed, directory)) return true;
                     if (!containsPath(directory, changed)) return false;
                     if (directory === componentsDir && matchesComponentSource(directory, changed, renamed)) return true;
-                    if (directory === localesDir && path.dirname(changed) === directory
-                        && changed.endsWith('.ts') && !changed.endsWith('.test.ts')) return true;
+                    if (directory === localesDir && matchesLocaleSource(directory, changed, renamed)) return true;
                     return toolDirectories.has(directory) && !/\.(test|spec)\.[^.]+$/u.test(changed)
                         && (WATCHED_EXTENSIONS.has(path.extname(changed)) || (renamed && !path.extname(changed)));
                 })) return true;
