@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, getCurrentInstance, nextTick, shallowRef, watch, type ComponentPublicInstance } from 'vue'
+import { computed, getCurrentInstance, nextTick, onBeforeUnmount, shallowRef, watch, type ComponentPublicInstance } from 'vue'
 import { DialogContent as DialogContentPrimitive, Primitive, injectDialogRootContext, type DialogContentEmits, type PrimitiveProps } from 'reka-ui'
 import { getDocument, getMutationObserverCtor } from '@/lib/env'
+import { captureDialogAria } from './dialog-aria-lease'
 import { useDialogModalOwner } from './dialog-modal-owner'
 
 defineOptions({ inheritAttrs: false })
@@ -21,7 +22,22 @@ const instance = getCurrentInstance()!
 const scope = shallowRef<HTMLElement | null>(null)
 const panel = shallowRef<HTMLElement | null>(null)
 const owner = computed(() => panel.value?.ownerDocument ?? getDocument())
-const ownsModal = useDialogModalOwner(owner, () => !!context && props.active && !props.deferred, () => context?.modal.value ?? true)
+const ownsModal = useDialogModalOwner(
+    owner,
+    () => !!context && props.active && !props.deferred,
+    () => context?.modal.value ?? true,
+    () => context?.open.value ?? props.open,
+)
+
+let ariaLease: ReturnType<typeof captureDialogAria> | undefined
+
+watch(ownsModal, active => {
+    ariaLease?.release()
+    const document = owner.value
+    ariaLease = active && context?.modal.value && document ? captureDialogAria(document) : undefined
+}, { flush: 'sync' })
+onBeforeUnmount(() => ariaLease?.release())
+
 function getElement(value: Element | ComponentPublicInstance | null): HTMLElement | null {
     const root = value && '$el' in value ? value.$el : value
     return root instanceof HTMLElement ? root : null
@@ -29,6 +45,7 @@ function getElement(value: Element | ComponentPublicInstance | null): HTMLElemen
 
 function setScope(value: Element | ComponentPublicInstance | null) {
     scope.value = getElement(value)
+    if (scope.value && ariaLease) void nextTick(ariaLease.acquire)
 }
 
 function updatePanel(element: HTMLElement) {
@@ -80,6 +97,7 @@ function focusPanel(element: HTMLElement) {
 }
 
 function openAutoFocus(event: Event) {
+    ariaLease?.acquire()
     const element = findPanel(scope.value) ?? panel.value
     if (element) panel.value = element
     if (element && dispatchOpenAutoFocus(element)) {

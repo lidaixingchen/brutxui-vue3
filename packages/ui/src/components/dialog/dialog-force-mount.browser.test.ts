@@ -250,6 +250,14 @@ it('applies DialogContent asChild semantics to the preserved proxy element', asy
 it.each(variants)('$name transfers modal isolation between retained dialogs and their backdrops', async ({ Component }) => {
     const open = [ref(false), ref(false)]
     const outsideClicks = vi.fn()
+    const declared = document.createElement('div')
+    const changed = document.createElement('div')
+    declared.setAttribute('aria-hidden', 'false')
+    document.body.append(declared, changed)
+    onTestFinished(() => {
+        declared.remove()
+        changed.remove()
+    })
     const wrapper = mount(defineComponent({
         setup: () => () => h('main', [
             h(Button, { id: 'stack-outside', onClick: outsideClicks }, () => '外部操作'),
@@ -269,6 +277,7 @@ it.each(variants)('$name transfers modal isolation between retained dialogs and 
     open[0]!.value = true
     await expect.poll(() => document.activeElement === getInput(0)).toBe(true)
     const lowerInput = getInput(0)!
+    changed.setAttribute('aria-hidden', 'true')
 
     open[1]!.value = true
     await expect.poll(() => document.activeElement === getInput(1)).toBe(true)
@@ -293,4 +302,64 @@ it.each(variants)('$name transfers modal isolation between retained dialogs and 
     expect(outsideClicks).not.toHaveBeenCalled()
     await userEvent.click(outside)
     expect(outsideClicks).toHaveBeenCalledTimes(1)
+    expect(declared.getAttribute('aria-hidden')).toBe('false')
+    expect(changed.getAttribute('aria-hidden')).toBe('true')
+})
+
+it.each([
+    { initial: 'none', update: undefined },
+    { initial: 'all', update: 'auto' },
+])('restores owned pointer isolation after the body declares $initial', async ({ initial, update }) => {
+    const style = document.body.style
+    const value = style.getPropertyValue('pointer-events')
+    const priority = style.getPropertyPriority('pointer-events')
+    onTestFinished(() => style.setProperty('pointer-events', value, priority))
+    style.setProperty('pointer-events', initial)
+
+    const { open, input } = mountDialog(DialogContent)
+    open.value = true
+    await expect.poll(() => document.activeElement === input()).toBe(true)
+    expect(pointerEvents()).toBe('none')
+    if (update) style.setProperty('pointer-events', update, 'important')
+
+    open.value = false
+    await expect.poll(() => input()?.checkVisibility()).toBe(false)
+    await expect.poll(() => style.getPropertyValue('pointer-events')).toBe(update ?? initial)
+    expect(style.getPropertyPriority('pointer-events')).toBe(update ? 'important' : '')
+})
+
+it.each(variants)('$name retains application ARIA declarations during modal acquire and release', async ({ Component }) => {
+    function createSentinel(value?: string) {
+        const node = document.createElement('div')
+        if (value !== undefined) node.setAttribute('aria-hidden', value)
+        document.body.append(node)
+        onTestFinished(() => node.remove())
+        return node
+    }
+
+    const declaredFalse = createSentinel('false')
+    const declaredTrue = createSentinel('true')
+    const changedFalse = createSentinel()
+    const changedTrue = createSentinel()
+    const removed = createSentinel('false')
+    const untouched = createSentinel()
+    const { open, input } = mountDialog(Component)
+    open.value = true
+    await expect.poll(() => document.activeElement === input()).toBe(true)
+    if (import.meta.env.MODE !== 'test') {
+        expect(declaredFalse.getAttribute('aria-hidden')).toBe('true')
+        expect(changedTrue.getAttribute('aria-hidden')).toBe('true')
+    }
+    changedFalse.setAttribute('aria-hidden', 'false')
+    changedTrue.setAttribute('aria-hidden', 'true')
+    removed.removeAttribute('aria-hidden')
+
+    open.value = false
+    await expect.poll(pointerEvents).toBe('auto')
+    expect(declaredFalse.getAttribute('aria-hidden')).toBe('false')
+    expect(declaredTrue.getAttribute('aria-hidden')).toBe('true')
+    expect(changedFalse.getAttribute('aria-hidden')).toBe('false')
+    expect(changedTrue.getAttribute('aria-hidden')).toBe('true')
+    expect(removed.getAttribute('aria-hidden')).toBeNull()
+    expect(untouched.getAttribute('aria-hidden')).toBeNull()
 })

@@ -545,6 +545,7 @@
       "DialogOverlay.vue",
       "DialogPanelSurface.vue",
       "DialogTitle.vue",
+      "dialog-aria-lease.ts",
       "dialog-modal-owner.ts",
       "dialog-variants.ts",
       "functional.ts"

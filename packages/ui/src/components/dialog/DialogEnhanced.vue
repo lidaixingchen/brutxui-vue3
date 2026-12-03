@@ -9,6 +9,7 @@ import { X } from '@lucide/vue'
 import { cn } from '@/lib/utils'
 import { DIALOG_MIN_WIDTH_PX, DIALOG_MIN_HEIGHT_PX, DEFAULT_DIALOG_TRANSITION_MS } from '@/lib/defaults'
 import DialogOverlay from './DialogOverlay.vue'
+import { releaseDialogBackdrop } from './dialog-modal-owner'
 import DialogContentSurface from './DialogContentSurface.vue'
 import { dialogContentVariants, dialogCloseVariants } from './dialog-variants'
 import { iconSizeVariants } from '@/lib/icon-size-variants'
@@ -225,8 +226,10 @@ onBeforeUnmount(() => {
 <template>
     <DialogPortalPrimitive>
         <DialogOverlay
+            data-dialog-backdrop
             :style="explicitLayerStyle"
             :inert="modalLayer.deferred.value || dialogContext?.open.value === false"
+            @after-leave="releaseDialogBackdrop"
         />
         <DialogContentSurface
             :deferred="modalLayer.deferred.value"
