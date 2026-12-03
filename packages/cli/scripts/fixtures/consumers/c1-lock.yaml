@@ -585,7 +585,7 @@ packages:
 
   brutx-vue@file:artifacts/brutx-vue.tgz:
     resolution: {integrity: __BRUTX_ARTIFACT_INTEGRITY__, tarball: file:artifacts/brutx-vue.tgz}
-    version: 0.11.4
+    version: __BRUTX_ARTIFACT_VERSION__
     engines: {node: '>=22.0.0', pnpm: '>=9.0.0'}
     hasBin: true
 

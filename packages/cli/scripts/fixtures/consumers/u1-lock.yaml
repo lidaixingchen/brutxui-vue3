@@ -464,7 +464,7 @@ packages:
 
   brutx-ui-vue@file:artifacts/brutx-ui-vue.tgz:
     resolution: {integrity: __BRUTX_ARTIFACT_INTEGRITY__, tarball: file:artifacts/brutx-ui-vue.tgz}
-    version: 0.11.4
+    version: __BRUTX_ARTIFACT_VERSION__
     peerDependencies:
       '@lucide/vue': ^1.0.0
       '@tanstack/vue-virtual': ^3.0.0

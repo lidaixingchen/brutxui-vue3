@@ -1194,6 +1194,9 @@ async function runC1(manifest, artifactSummary) {
     const startTime = Date.now();
     const tempConsumerDir = fs.mkdtempSync(path.join(os.tmpdir(), 'brutx-c1-consumer-'));
     const baselineRegistry = path.join(tempConsumerDir, 'registry-baseline');
+    const env = consumerEnv({
+        PNPM_CONFIG_ALLOW_BUILDS: JSON.stringify({ 'vue-demi': false }),
+    });
 
     try {
         console.log(`[C1] Setting up isolated Vite source consumer in ${tempConsumerDir}...`);
@@ -1227,7 +1230,7 @@ async function runC1(manifest, artifactSummary) {
             artifact: manifest.packages[CONSUMER_ARTIFACT_NAMES.C1],
             lockDirectory: consumerLockDirectory,
             evidenceDirectory: process.env.BRUTX_CONSUMER_EVIDENCE_DIR ?? path.join(path.dirname(manifest.packages['brutx-ui-vue'].tarballPath), 'consumers'),
-            env: consumerEnv(),
+            env,
         });
         assertNoWorktreePackageLinks(tempConsumerDir);
         if (releaseRegistryUrl) {
@@ -1239,7 +1242,7 @@ async function runC1(manifest, artifactSummary) {
                 releaseRegistryUrl,
                 manifest.packages[CONSUMER_ARTIFACT_NAMES.U1].version,
                 manifest.gitCommit,
-            ], { cwd: tempConsumerDir, env: consumerEnv(), stdio: 'inherit' });
+            ], { cwd: tempConsumerDir, env, stdio: 'inherit' });
         }
         execFileSync('pnpm', [
             'exec',
@@ -1259,16 +1262,17 @@ async function runC1(manifest, artifactSummary) {
         console.log('[C1] Running brutx-vue init...');
         execWithLogging('pnpm exec brutx-vue init -y', {
             cwd: tempConsumerDir,
-            env: consumerEnv(),
+            env,
         });
 
         const localRegistryUrl = registryUrl(baselineRegistry);
         for (const componentName of C1_COMPONENT_NAMES) {
             console.log(`[C1] Adding ${componentName} from the local registry snapshot...`);
-            execWithLogging(`pnpm exec brutx-vue add ${componentName} --yes --no-cache --registry "${localRegistryUrl}"`, {
+            const output = execWithLogging(`pnpm exec brutx-vue add ${componentName} --yes --no-cache --registry "${localRegistryUrl}"`, {
                 cwd: tempConsumerDir,
-                env: consumerEnv(),
+                env,
             });
+            assertContains(output, 'Target package: standalone (', 'C1 CLI did not use a standalone target.');
         }
 
         const { dependencies } = JSON.parse(fs.readFileSync(path.join(tempConsumerDir, 'package.json'), 'utf8'));
@@ -1294,13 +1298,13 @@ async function runC1(manifest, artifactSummary) {
         const updateComponents = C1_UPDATE_COMPONENT_NAMES.join(' ');
         const diffOutput = execWithLogging(`pnpm exec brutx-vue diff ${updateComponents} --json --no-cache --registry "${candidateRegistryUrl}"${releaseRegistryFlag}`, {
             cwd: tempConsumerDir,
-            env: consumerEnv(),
+            env,
         });
         const differences = JSON.parse(diffOutput);
         assertC1UpdateDifferences(differences);
         execWithLogging(`pnpm exec brutx-vue update ${updateComponents} --yes --no-cache --registry "${candidateRegistryUrl}"${releaseRegistryFlag}`, {
             cwd: tempConsumerDir,
-            env: consumerEnv(),
+            env,
         });
         const buttonAfterUpdate = fs.readFileSync(buttonPath, 'utf-8');
         assertContains(buttonAfterUpdate, localMarker, 'CLI update did not preserve the local Button modification.');
@@ -1325,12 +1329,12 @@ async function runC1(manifest, artifactSummary) {
         console.log('[C1] Running source typecheck with skipLibCheck=false...');
         execWithLogging('pnpm exec vue-tsc --noEmit --skipLibCheck false', {
             cwd: tempConsumerDir,
-            env: consumerEnv(),
+            env,
         });
         console.log('[C1] Running Vite production build with copied source components...');
         execWithLogging('pnpm exec vite build', {
             cwd: tempConsumerDir,
-            env: consumerEnv(),
+            env,
         });
         assertNonEmptyFile(path.join(tempConsumerDir, 'dist', 'index.html'));
 

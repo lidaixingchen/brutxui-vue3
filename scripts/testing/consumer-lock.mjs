@@ -3,13 +3,16 @@ import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
-const INTEGRITY_TOKEN = '__BRUTX_ARTIFACT_INTEGRITY__'
+const ARTIFACT_PLACEHOLDERS = {
+    integrity: '__BRUTX_ARTIFACT_INTEGRITY__',
+    version: '__BRUTX_ARTIFACT_VERSION__',
+}
 // pnpm 的包快照保存解析结果，候选包依赖声明保留原始范围。
 const DECLARATIONS_PREFIX = '# 候选包依赖声明 '
 const ARTIFACT_DIRECTORY = 'artifacts'
 const DEPENDENCY_FIELDS = ['dependencies', 'optionalDependencies', 'peerDependencies']
 const REFRESH_HINT = '使用 BRUTX_UPDATE_CONSUMER_LOCKS=1 刷新对应场景并审查锁文件'
-const CONSUMER_LOCK_SETTING_ENV = /^(?:pnpm|npm)_config_(?:auto[-_]install[-_]peers|exclude[-_]links[-_]from[-_]lockfile)$/i
+const CONSUMER_LOCK_SETTING_ENV = /^(?:pnpm|npm)_config_(?:auto[-_]install[-_]peers|exclude[-_]links[-_]from[-_]lockfile|strict[-_]store[-_]pkg[-_]content[-_]check)$/i
 export const FROZEN_CONSUMER_INSTALL_ARGS = Object.freeze(['install', '--frozen-lockfile', '--ignore-scripts'])
 
 export function consumerLockEnv(env) {
@@ -17,6 +20,7 @@ export function consumerLockEnv(env) {
         ...Object.fromEntries(Object.entries(env).filter(([key]) => !CONSUMER_LOCK_SETTING_ENV.test(key))),
         pnpm_config_auto_install_peers: 'true',
         pnpm_config_exclude_links_from_lockfile: 'false',
+        pnpm_config_strict_store_pkg_content_check: 'true',
     }
 }
 
@@ -24,7 +28,7 @@ function sortedEntries(entries) {
     return Object.fromEntries(Object.keys(entries).sort().map(name => [name, entries[name]]))
 }
 
-function readCandidateDeclarations(tarballPath, env) {
+function readCandidateManifest(tarballPath, env) {
     const manifest = JSON.parse(execFileSync('tar', ['-xOf', tarballPath, 'package/package.json'], {
         env,
         encoding: 'utf8',
@@ -40,7 +44,7 @@ function readCandidateDeclarations(tarballPath, env) {
     )
     const bundled = manifest.bundleDependencies ?? manifest.bundledDependencies ?? []
     declarations.bundleDependencies = Array.isArray(bundled) ? [...new Set(bundled)].sort() : bundled
-    return { name: manifest.name, declarations }
+    return { name: manifest.name, version: manifest.version, declarations }
 }
 
 function assertCandidateDeclarations(template, { name, declarations }, id, expectedName) {
@@ -80,7 +84,7 @@ export function assertConsumerLocks(scenarios, lockDirectory, env = process.env)
     for (const { id, artifact } of scenarios) {
         try {
             if (!candidates.has(artifact.tarballPath)) {
-                candidates.set(artifact.tarballPath, readCandidateDeclarations(artifact.tarballPath, env))
+                candidates.set(artifact.tarballPath, readCandidateManifest(artifact.tarballPath, env))
             }
             assertCandidateDeclarations(
                 readTemplate(consumerTemplatePath(lockDirectory, id)),
@@ -95,22 +99,35 @@ export function assertConsumerLocks(scenarios, lockDirectory, env = process.env)
     if (errors.length > 0) throw new Error(errors.join('\n'))
 }
 
-function refreshTemplate({ template, lockPath, artifactTarget, artifactRelativePath, setArtifactSpecifier, run, integrity, declarations, id }) {
-    const refreshPath = artifactRelativePath.replace(/\.tgz$/, '.refresh.tgz')
+function replaceArtifactMetadata(lock, artifactRelativePath, from, to, id) {
+    const metadata = ({ integrity, version }) =>
+        `\n    resolution: {integrity: ${integrity}, tarball: file:${artifactRelativePath}}\n    version: ${version}\n`
+    const sections = lock.split(metadata(from))
+    if (sections.length !== 2) throw new Error(`${id} 锁文件必须包含唯一的候选产物摘要及版本`)
+    return sections.join(metadata(to))
+}
+
+function refreshTemplate({ template, lockPath, artifactTarget, artifactRelativePath, setArtifactSpecifier, run, metadata, declarations, id }) {
+    const header = `${DECLARATIONS_PREFIX}${JSON.stringify(declarations)}\n`
+    const declarationsChanged = template !== undefined && !template.startsWith(header)
+    const refreshPath = declarationsChanged ? artifactRelativePath.replace(/\.tgz$/, '.refresh.tgz') : artifactRelativePath
     const refreshTarget = path.join(path.dirname(artifactTarget), path.basename(refreshPath))
-    // 新的文件引用会使 pnpm 重新解析候选包，原场景的锁仍为其他依赖提供版本选择。
-    fs.copyFileSync(artifactTarget, refreshTarget)
-    if (template !== undefined) fs.writeFileSync(lockPath, template)
+    if (template !== undefined) {
+        fs.writeFileSync(lockPath, replaceArtifactMetadata(template, artifactRelativePath, ARTIFACT_PLACEHOLDERS, metadata, id))
+    }
+    // 依赖声明变化时使用新的文件引用，原锁继续提供其他依赖的解析结果。
+    if (declarationsChanged) fs.copyFileSync(artifactTarget, refreshTarget)
     try {
         setArtifactSpecifier(refreshPath)
         run(['install', '--lockfile-only', '--no-frozen-lockfile', '--ignore-scripts'])
         const resolvedLock = fs.readFileSync(lockPath, 'utf8')
-        if (!resolvedLock.includes(integrity)) throw new Error(`${id} 锁文件缺少候选产物摘要`)
-        return `${DECLARATIONS_PREFIX}${JSON.stringify(declarations)}\n${resolvedLock
-            .replaceAll(refreshPath, artifactRelativePath).replace(integrity, INTEGRITY_TOKEN)}`
+        const templateLock = replaceArtifactMetadata(resolvedLock, refreshPath, metadata, ARTIFACT_PLACEHOLDERS, id)
+        return header + templateLock.replaceAll(refreshPath, artifactRelativePath)
     } finally {
-        fs.unlinkSync(refreshTarget)
-        setArtifactSpecifier(artifactRelativePath)
+        if (declarationsChanged) {
+            fs.unlinkSync(refreshTarget)
+            setArtifactSpecifier(artifactRelativePath)
+        }
     }
 }
 
@@ -135,8 +152,8 @@ export function installLockedConsumer({
     fs.mkdirSync(path.dirname(artifactTarget), { recursive: true })
     fs.copyFileSync(artifact.tarballPath, artifactTarget)
 
-    const candidate = readCandidateDeclarations(artifactTarget, env)
-    const { name, declarations } = candidate
+    const candidate = readCandidateManifest(artifactTarget, env)
+    const { name, version, declarations } = candidate
     if (!update) assertCandidateDeclarations(template, candidate, id, artifact.name)
     else if (name !== artifact.name) throw new Error(`${id} 期望候选包 ${artifact.name}，实际为 ${name}`)
 
@@ -148,19 +165,17 @@ export function installLockedConsumer({
         fs.writeFileSync(packagePath, `${JSON.stringify(packageJson, null, 2)}\n`)
     }
     const integrity = `sha512-${createHash('sha512').update(fs.readFileSync(artifactTarget)).digest('base64')}`
+    const metadata = { integrity, version }
     const lockPath = path.join(directory, 'pnpm-lock.yaml')
     if (update) {
         template = refreshTemplate({
-            template, lockPath, artifactTarget, artifactRelativePath, setArtifactSpecifier, run, integrity, declarations, id,
+            template, lockPath, artifactTarget, artifactRelativePath, setArtifactSpecifier, run, metadata, declarations, id,
         })
     } else {
         setArtifactSpecifier(artifactRelativePath)
     }
 
-    if (template.split(INTEGRITY_TOKEN).length !== 2) {
-        throw new Error(`${id} 锁文件必须包含唯一候选产物摘要`)
-    }
-    fs.writeFileSync(lockPath, template.replace(INTEGRITY_TOKEN, integrity))
+    fs.writeFileSync(lockPath, replaceArtifactMetadata(template, artifactRelativePath, ARTIFACT_PLACEHOLDERS, metadata, id))
     const installOutput = run(FROZEN_CONSUMER_INSTALL_ARGS)
     if (update) {
         fs.mkdirSync(path.dirname(templatePath), { recursive: true })

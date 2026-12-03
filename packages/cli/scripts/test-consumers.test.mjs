@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { assertConsumerLocks, installLockedConsumer } from '../../../scripts/testing/consumer-lock.mjs';
+import { assertConsumerLocks, consumerLockEnv, installLockedConsumer } from '../../../scripts/testing/consumer-lock.mjs';
 import {
     loadCandidateArtifacts,
     summarizeCandidateArtifacts,
@@ -361,7 +361,7 @@ test('parallel consumer run writes the aggregate failure to the requested output
     }
 });
 
-test('consumer locks refresh a same-version candidate and retain per-matrix resolutions offline', (t) => {
+test('consumer locks support version and declaration changes while keeping per-matrix resolutions offline', (t) => {
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'brutx-consumer-lock-test-'));
     t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
 
@@ -369,6 +369,7 @@ test('consumer locks refresh a same-version candidate and retain per-matrix reso
     const dependencyName = 'brutx-test-dependency';
     const consumerPin = 'brutx-test-consumer-pin';
     const optionalPeer = 'brutx-test-optional-peer';
+    const addedDependency = 'brutx-test-added-dependency';
     const lockDirectory = path.join(directory, 'locks');
     const store = path.join(directory, 'store');
     const env = {
@@ -398,15 +399,17 @@ test('consumer locks refresh a same-version candidate and retain per-matrix reso
     };
     const firstVersion = '1.0.0';
     const secondVersion = '2.0.0';
+    const candidatePrerelease = '2.0.0-beta.1';
     const firstRange = '^1.0.0';
     const secondRange = '^2.0.0';
     const firstTarball = pack('dep-old', { name: dependencyName, version: firstVersion });
     const secondTarball = pack('dep-new', { name: dependencyName, version: secondVersion });
     const c1Pin = pack('pin-c1', { name: consumerPin, version: firstVersion });
     const c3Pin = pack('pin-c3', { name: consumerPin, version: secondVersion });
-    const packCandidate = (label, range) => pack(label, {
+    const addedDependencyTarball = pack('add-after-install', { name: addedDependency, version: firstVersion });
+    const packCandidate = (label, range, version = firstVersion) => pack(label, {
         name: artifactName,
-        version: firstVersion,
+        version,
         dependencies: range === undefined ? {} : { [dependencyName]: range },
         peerDependencies: { [optionalPeer]: firstRange },
         peerDependenciesMeta: { [optionalPeer]: { optional: true } },
@@ -414,12 +417,13 @@ test('consumer locks refresh a same-version candidate and retain per-matrix reso
 
     const baseline = packCandidate('candidate-baseline');
     const added = packCandidate('candidate-added', firstRange);
+    const versionBump = packCandidate('candidate-version-bump', firstRange, candidatePrerelease);
     const changed = packCandidate('candidate-changed', secondRange);
     const matrices = [
         { id: 'C1', pin: c1Pin, expectedPinVersion: firstVersion },
         { id: 'C3', pin: c3Pin, expectedPinVersion: secondVersion },
     ];
-    const exercise = (matrix, tarballPath, update = false, templateOptions = { lockDirectory }) => {
+    const exercise = (matrix, tarballPath, update = false, templateOptions = { lockDirectory }, afterInstall) => {
         const { id, pin } = matrix;
         const root = fs.mkdtempSync(path.join(directory, `${id}-`));
         const importer = id === 'C3' ? path.join(root, 'apps/web') : root;
@@ -434,13 +438,14 @@ test('consumer locks refresh a same-version candidate and retain per-matrix reso
             },
         };
         fs.writeFileSync(path.join(root, 'pnpm-workspace.yaml'), JSON.stringify(workspace));
-        installLockedConsumer({
+        const lockPath = installLockedConsumer({
             directory: root,
             id,
             artifact: { name: artifactName, tarballPath },
             ...templateOptions,
             env: { ...env, BRUTX_UPDATE_CONSUMER_LOCKS: update ? '1' : '0' },
         });
+        afterInstall?.(root, lockPath);
         const fromCandidate = `
             const load = require('node:module').createRequire(require.resolve(process.argv[1]));
             try { console.log(load(process.argv[2])); }
@@ -488,6 +493,19 @@ test('consumer locks refresh a same-version candidate and retain per-matrix reso
         assert.match(refreshedTemplate, /^ {2}autoInstallPeers: true$/m);
         assert.match(refreshedTemplate, /^ {2}excludeLinksFromLockfile: false$/m);
         assert.equal(exercise(matrix, added), firstVersion);
+        assert.equal(exercise(matrix, versionBump, false, { lockDirectory }, (root, lockPath) => {
+            const assertCandidateVersion = () => assert.ok(
+                fs.readFileSync(lockPath, 'utf8').includes(`    version: ${candidatePrerelease}\n`)
+            );
+            assertCandidateVersion();
+            execFileSync('pnpm', ['add', '--workspace-root', '--ignore-scripts', `file:${addedDependencyTarball}`], {
+                cwd: root, env: consumerLockEnv(env), stdio: 'pipe',
+            });
+            assertCandidateVersion();
+        }), firstVersion);
+        assert.equal(fs.readFileSync(templatePath, 'utf8'), refreshedTemplate);
+        assert.equal(exercise(matrix, versionBump, true), firstVersion);
+        assert.equal(fs.readFileSync(templatePath, 'utf8'), refreshedTemplate);
         if (matrix.id === 'C1') {
             const explicitTemplatePath = path.join(directory, 'consumer-lock.yaml');
             fs.copyFileSync(templatePath, explicitTemplatePath);
