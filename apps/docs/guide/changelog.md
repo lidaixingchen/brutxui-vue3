@@ -909,6 +909,7 @@ description: BrutxUI 版本更新记录入口。
 
 ### 🐛 Bug Fixes
 
+* **release:** 统一加载注册表验收所需的 TypeScript 模块 ([fc3374e](https://github.com/lidaixingchen/brutxui-vue3/commit/fc3374e1388cf311f3fde4b5c9ccd65950940e54))
 * **tokens:** 让浮层继承文档根元素的层级令牌 ([85d18ab](https://github.com/lidaixingchen/brutxui-vue3/commit/85d18aba70a4551a340a4aa112e370ebdad71a93))
 * **cli:** 完整输出诊断预览和告警 ([6c4b2eb](https://github.com/lidaixingchen/brutxui-vue3/commit/6c4b2eb2d9c97ec822fda3575193dbd0ad8911c8))
 * **registry:** 在独立线程加载 TypeScript 构建入口 ([0d80e16](https://github.com/lidaixingchen/brutxui-vue3/commit/0d80e16937b4e1e4e6af6bf4128a4a38c0d1bab6))
@@ -1130,6 +1131,7 @@ description: BrutxUI 版本更新记录入口。
 
 ### 📝 Documentation
 
+* **release:** 同步浮层与命令行修复的发行说明 ([51ab0ff](https://github.com/lidaixingchen/brutxui-vue3/commit/51ab0ffab2e155635f009aa3e14e2c675b939a02))
 * **theme:** 对齐层级默认值与浮层覆盖用法 ([87da642](https://github.com/lidaixingchen/brutxui-vue3/commit/87da64260e59ee0c142e9a612e723b5d53d687cf))
 * **release:** 同步候选包验收的发行记录 ([29f3976](https://github.com/lidaixingchen/brutxui-vue3/commit/29f3976e7104b21af29caacb1aaf7920eba096f1))
 * 对齐分发、组件开发与发布操作手册 ([cd94104](https://github.com/lidaixingchen/brutxui-vue3/commit/cd94104fdf571586cc1a156ecd96f2e481d8717d))
