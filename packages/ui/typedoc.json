@@ -1,9 +1,5 @@
 {
     "$schema": "https://typedoc.org/schema.json",
-    "entryPoints": [
-        "src/composables/index.ts",
-        "src/lib/index.ts"
-    ],
     "out": "docs/api",
     "tsconfig": "tsconfig.typedoc.json",
     "exclude": [
@@ -21,7 +17,6 @@
     "excludePrivate": true,
     "excludeInternal": true,
     "excludeExternals": true,
-    "skipErrorChecking": true,
     "plugin": ["typedoc-plugin-markdown"],
     "theme": "default",
     "readme": "none",

@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -25,16 +24,11 @@ function collectTypeDocOutput(root: string, directory = root): GeneratedOutput[]
     })
 }
 
-function runTypeDoc(): GeneratedOutput[] {
+async function runTypeDoc(): Promise<GeneratedOutput[]> {
     const staging = fs.mkdtempSync(path.join(os.tmpdir(), 'brutx-typedoc-'))
-    const options = { cwd: PACKAGE_ROOT, stdio: 'inherit' } as const
-    const args = ['exec', 'typedoc', '--out', staging]
     try {
-        if (process.platform === 'win32') {
-            execFileSync('cmd', ['/c', 'pnpm', ...args], options)
-        } else {
-            execFileSync('pnpm', args, options)
-        }
+        const { generateTypeDoc } = await import('./api-docs/typedoc.js')
+        await generateTypeDoc(PACKAGE_ROOT, API_CONTRACT, staging)
         const outputs = collectTypeDocOutput(staging)
         if (outputs.length === 0) throw new Error('API_TYPEDOC_OUTPUT_EMPTY，未生成 Markdown 文件')
         return outputs
@@ -51,7 +45,8 @@ async function collectVueOutput(): Promise<GeneratedOutput[]> {
             root: REPOSITORY_ROOT,
             entry: entries.get(group.id),
         })))
-    return collectApiMarkdown(components, collectComposableDocs(PACKAGE_ROOT, API_CONTRACT))
+    const { composables, references, publicTypeImports } = collectComposableDocs(PACKAGE_ROOT, REPOSITORY_ROOT, API_CONTRACT)
+    return collectApiMarkdown(components, composables, references, publicTypeImports)
 }
 
 async function main(): Promise<void> {
@@ -60,7 +55,7 @@ async function main(): Promise<void> {
         throw new Error('API_MARKDOWN_ARGUMENT_INVALID')
     }
     const vue = mode === TYPEDOC_ONLY ? undefined : await collectVueOutput()
-    const typedoc = mode === VUE_ONLY ? undefined : runTypeDoc()
+    const typedoc = mode === VUE_ONLY ? undefined : await runTypeDoc()
     await withGenerateLock({ packageName: 'brutx-ui-api-docs', cacheDir: path.join(PACKAGE_ROOT, 'node_modules/.cache') }, () => {
         publishApiDocuments(OUTPUT_DIRECTORY, { vue, typedoc })
     })

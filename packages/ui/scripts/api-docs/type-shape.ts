@@ -13,7 +13,7 @@ const BUILT_IN_TYPE_ALIASES = new Set([
 ])
 const REACTIVE_REFERENCE_TYPES = new Set(['Ref', 'ShallowRef', 'ComputedRef', 'WritableComputedRef'])
 
-function unalias(symbol: ts.Symbol, checker: ts.TypeChecker): ts.Symbol {
+export function unalias(symbol: ts.Symbol, checker: ts.TypeChecker): ts.Symbol {
     return symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol
 }
 
@@ -27,7 +27,7 @@ function isTypeReference(type: ts.Type): type is ts.TypeReference {
         && ((type as ts.ObjectType).objectFlags & ts.ObjectFlags.Reference) !== 0
 }
 
-function typeSymbols(type: ts.Type, checker: ts.TypeChecker): ts.Symbol[] {
+export function typeSymbols(type: ts.Type, checker: ts.TypeChecker): ts.Symbol[] {
     const output: ts.Symbol[] = []
     const seenSymbols = new Set<ts.Symbol>()
     const seenTypes = new Set<ts.Type>()
@@ -109,19 +109,21 @@ function definitionText(symbol: ts.Symbol, root: string, source: string): string
     return text
 }
 
-function addReference(references: Map<string, ApiType['references'][number]>, symbol: ts.Symbol, checker: ts.TypeChecker, root: string): void {
-    const resolved = unalias(symbol, checker)
-    if (resolved.flags & ts.SymbolFlags.TypeParameter) return
-    if (isBuiltInTypeAlias(resolved)) return
-    const source = declarationPath(resolved, root)
-    if (!source || source.startsWith('../')) return
-    const name = resolved.getName()
-    const id = referenceId(resolved, source)
-    const text = definitionText(resolved, root, source)
+export function typeDefinition(symbol: ts.Symbol, root: string): ApiType['references'][number] | undefined {
+    if (symbol.flags & ts.SymbolFlags.TypeParameter || isBuiltInTypeAlias(symbol)) return
+    const source = declarationPath(symbol, root)
+    if (!source) return
+    const text = definitionText(symbol, root, source)
     if (!text) return
-    references.set(id, { name, text, id })
+    return { name: symbol.getName(), text, id: referenceId(symbol, source) }
+}
+
+function addReference(references: Map<string, ApiType['references'][number]>, symbol: ts.Symbol, checker: ts.TypeChecker, root: string): void {
+    const definition = typeDefinition(unalias(symbol, checker), root)
+    if (!definition) return
+    references.set(definition.id, definition)
     if (references.size > MAX_TYPE_REFERENCES) {
-        throw new Error(`API_TYPE_REFERENCE_LIMIT ${source}: 超过 ${MAX_TYPE_REFERENCES} 个类型定义`)
+        throw new Error(`API_TYPE_REFERENCE_LIMIT ${definition.id}: 超过 ${MAX_TYPE_REFERENCES} 个类型定义`)
     }
 }
 

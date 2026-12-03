@@ -1,12 +1,13 @@
 /**
- * @module lib
- * @description BrutxUI 工具函数库
+ * BrutxUI 工具函数库
  *
  * 提供通用工具函数，包括：
  * - 样式工具（cn - className 合并）
  * - 颜色工具（HSV/RGB/HSL 转换、颜色解析）
  * - 日期工具（ISO 周数、日期格式化）
  * - 默认配置（颜色预设、图标尺寸）
+ *
+ * @module lib
  */
 
 // 样式工具

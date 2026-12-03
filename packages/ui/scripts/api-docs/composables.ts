@@ -1,6 +1,8 @@
 import path from 'node:path'
 import ts from 'typescript'
-import { getApiEntrySource, type ApiContract, type PublicExport } from 'brutx-shared-vue/api-contract'
+import { type ApiContract, type PublicExport } from 'brutx-shared-vue/api-contract'
+import { collectPublicBindings, createDocsChecker, getDocsProgram, groupPublicBindings, isComposableEntry, packageImportPath } from './public-symbols.js'
+import { collectPublicTypeImports, collectTypeReferenceDocs, type TypeReferenceDoc } from './type-references.js'
 
 export interface ComposableExportDoc {
     name: string
@@ -9,6 +11,7 @@ export interface ComposableExportDoc {
     declarations: string[]
     importPaths: string[]
     callable?: boolean
+    references?: string[]
 }
 
 export interface ComposableDoc {
@@ -44,42 +47,30 @@ function renderDeclarations(
     return [`const ${exported.publicName}: ${checker.typeToString(type, source, FORMAT_FLAGS)}`]
 }
 
-export function collectComposableDocs(packageRoot: string, contract: ApiContract): ComposableDoc[] {
-    const tsconfig = path.join(packageRoot, 'tsconfig.typedoc.json')
-    const config = ts.getParsedCommandLineOfConfigFile(tsconfig, {}, {
-        ...ts.sys,
-        onUnRecoverableConfigFileDiagnostic: diagnostic => {
-            throw new Error(ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'))
-        },
-    })
-    if (!config) throw new Error(`API_COMPOSABLE_CONFIG_MISSING ${tsconfig}`)
-
-    const entries = contract.entries.filter(entry => entry.kind === 'composable' || entry.id === 'composables')
-    const exportSources = entries.flatMap(entry => {
-        const importer = path.join(packageRoot, getApiEntrySource(entry))
-        return entry.exports.map(exported => {
-            const resolution = ts.resolveModuleName(exported.source, importer, config.options, ts.sys).resolvedModule
-            if (!resolution) throw new Error(`API_COMPOSABLE_SOURCE_MISSING ${entry.id}/${exported.publicName}`)
-            return { entry, exported, sourcePath: resolution.resolvedFileName }
-        })
-    })
-    const rootFiles = [...new Set(exportSources.map(item => item.sourcePath))]
-    const program = ts.createProgram(rootFiles, config.options)
+export function collectComposableDocs(packageRoot: string, repositoryRoot: string, contract: ApiContract): {
+    composables: ComposableDoc[]
+    references: Map<string, TypeReferenceDoc>
+    publicTypeImports: Map<string, string[]>
+} {
+    const program = getDocsProgram(createDocsChecker(packageRoot, contract))
     const checker = program.getTypeChecker()
+    const bindings = collectPublicBindings(packageRoot, contract, program)
+    const bySymbol = groupPublicBindings(bindings)
+    const { getReferences, definitions } = collectTypeReferenceDocs(repositoryRoot, checker, bySymbol)
     const groups = new Map<string, ComposableDoc>()
-    for (const { entry, exported, sourcePath } of exportSources) {
-        const source = program.getSourceFile(sourcePath)
-        const module = source && checker.getSymbolAtLocation(source)
-        const binding = module && checker.getExportsOfModule(module).find(symbol => symbol.getName() === exported.sourceName)
-        if (!source || !binding) throw new Error(`API_COMPOSABLE_EXPORT_MISSING ${entry.id}/${exported.publicName}`)
-        const symbol = binding.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(binding) : binding
+    for (const { entry, entryFile, exported, symbol } of bindings.filter(item => isComposableEntry(item.entry))) {
+        const importer = path.join(packageRoot, entryFile)
+        const resolution = ts.resolveModuleName(exported.source, importer, program.getCompilerOptions(), ts.sys).resolvedModule
+        const source = resolution && program.getSourceFile(resolution.resolvedFileName)
+        if (!source) throw new Error(`API_COMPOSABLE_SOURCE_MISSING ${entry.id}/${exported.publicName}`)
+        const sourcePath = source.fileName
         const filePath = path.relative(packageRoot, sourcePath).split(path.sep).join('/')
         let group = groups.get(filePath)
         if (!group) {
             group = { name: path.basename(sourcePath, path.extname(sourcePath)), filePath, exports: [] }
             groups.set(filePath, group)
         }
-        const importPath = entry.subpath.replace(/^\./u, 'brutx-ui-vue')
+        const importPath = packageImportPath(entry)
         const existing = group.exports.find(item => item.name === exported.publicName && item.kind === exported.kind)
         if (existing) {
             existing.importPaths.push(importPath)
@@ -91,6 +82,7 @@ export function collectComposableDocs(packageRoot: string, contract: ApiContract
             description: ts.displayPartsToString(symbol.getDocumentationComment(checker)),
             declarations: renderDeclarations(symbol, exported, checker, source),
             importPaths: [importPath],
+            references: getReferences(symbol),
             callable: exported.kind === 'value' && checker.getTypeOfSymbolAtLocation(symbol, symbol.valueDeclaration ?? source).getCallSignatures().length > 0,
         })
     }
@@ -112,5 +104,9 @@ export function collectComposableDocs(packageRoot: string, contract: ApiContract
             exports: [item],
         })
     }
-    return pages.sort((left, right) => (left.slug ?? left.name).localeCompare(right.slug ?? right.name, 'en'))
+    return {
+        composables: pages.sort((left, right) => (left.slug ?? left.name).localeCompare(right.slug ?? right.name, 'en')),
+        references: definitions,
+        publicTypeImports: collectPublicTypeImports(repositoryRoot, bySymbol),
+    }
 }

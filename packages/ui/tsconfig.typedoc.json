@@ -1,7 +1,7 @@
 {
     "extends": "./tsconfig.json",
     "compilerOptions": {
-        "types": ["vitest/globals", "node"],
+        "types": ["vitest/globals", "node", "vite/client"],
         "skipLibCheck": true,
         "noUnusedLocals": false,
         "noUnusedParameters": false

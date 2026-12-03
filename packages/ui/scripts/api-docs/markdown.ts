@@ -8,6 +8,8 @@ import { parse } from 'vue/compiler-sfc'
 // eslint-disable-next-line no-restricted-imports
 import { API_KINDS, type ApiComponent, type ApiDefault, type ApiKind } from '../../../../apps/docs/.vitepress/api-types.js'
 import type { ComposableDoc } from './composables.js'
+import { importStatement } from './public-symbols.js'
+import type { TypeReferenceDoc } from './type-references.js'
 
 const COMPONENT_DIRECTORY = 'components'
 const COMPOSABLE_DIRECTORY = 'composables'
@@ -96,7 +98,39 @@ function codeBlock(declarations: readonly string[]): string[] {
     return ['```typescript', ...declarations, '```', '']
 }
 
-export function renderComponentMarkdown({ component, category, description }: ComponentDoc): string {
+function typeAnchor(id: string): string {
+    return id.replaceAll('_', '_5F').replaceAll('%', '_')
+}
+
+function typeLink(name: string, id: string, file = ''): string {
+    return `[${code(name)}](${file}#${typeAnchor(id)})`
+}
+
+function referenceLinks(ids: readonly string[], definitions: ReadonlyMap<string, TypeReferenceDoc>, file = ''): string[] {
+    const links = ids.map(id => {
+        const reference = definitions.get(id)
+        if (!reference) throw new Error(`API_MARKDOWN_TYPE_LINK_MISSING ${id}`)
+        return typeLink(reference.name, id, file)
+    })
+    return links.length ? [`引用类型 ${links.join('、')}`, ''] : []
+}
+
+function renderImports(imports: readonly string[]): string[] {
+    return ['导入路径', '', ...imports.flatMap(statement => codeBlock([statement]))]
+}
+
+function renderTypeDefinition(reference: { name: string; id: string; text: string }, imports: readonly string[]): string[] {
+    return [
+        `<a id="${typeAnchor(reference.id)}"></a>`, '', `### ${reference.name}`, '',
+        ...(imports.length ? renderImports(imports) : ['可通过引用该类型的参数或返回值推导此结构。', '']),
+        ...codeBlock([reference.text]),
+    ]
+}
+
+export function renderComponentMarkdown(
+    { component, category, description }: ComponentDoc,
+    publicTypeImports: ReadonlyMap<string, string[]> = new Map(),
+): string {
     const file = component.source.file.replace(PACKAGE_PREFIX, '')
     const lines = [
         `# ${component.name}`, '', GENERATOR_MARK, '', `> ${description}`, '', '## 基本信息', '',
@@ -106,7 +140,9 @@ export function renderComponentMarkdown({ component, category, description }: Co
         const members = component.members.filter(member => member.kind === kind)
         if (members.length === 0) continue
         const rows = members.map(member => {
-            const fields = [code(member.name), code(member.type.text)]
+            const references = member.type.references.map(reference => typeLink(reference.name, reference.id))
+            const type = [code(member.type.text), ...references].join(' ')
+            const fields = [code(member.name), type]
             if (kind === 'props') fields.push(member.required ? '是' : '否', formatDefault(member.default))
             fields.push([member.description, ...member.notes, member.default?.fallback].filter(Boolean).join(' ') || '—')
             return fields
@@ -117,20 +153,20 @@ export function renderComponentMarkdown({ component, category, description }: Co
     if (references.size > 0) {
         lines.push('## 类型定义', '')
         for (const reference of references.values()) {
-            lines.push(`### ${reference.name}`, '', ...codeBlock([reference.text]))
+            lines.push(...renderTypeDefinition(reference, publicTypeImports.get(reference.id) ?? []))
         }
     }
     return lines.join('\n')
 }
 
-function renderComposableMarkdown(doc: ComposableDoc): string {
+function renderComposableMarkdown(doc: ComposableDoc, definitions: ReadonlyMap<string, TypeReferenceDoc>): string {
     const lines = [`# ${doc.name}`, '', GENERATOR_MARK, '', `**文件路径** ${code(doc.filePath)}`, '']
     for (const item of doc.exports) {
         lines.push(`## ${item.name}`, '')
-        const keyword = item.kind === 'type' ? 'import type' : 'import'
-        lines.push(...codeBlock(item.importPaths.map(importPath => `${keyword} { ${item.name} } from '${importPath}'`)))
+        lines.push(...renderImports(item.importPaths.map(importPath => importStatement(item.name, item.kind, importPath))))
         if (item.description) lines.push(item.description, '')
         if (item.declarations.length > 0) lines.push(...codeBlock(item.declarations))
+        lines.push(...referenceLinks(item.references ?? [], definitions, '../types.md'))
     }
     return lines.join('\n')
 }
@@ -188,7 +224,11 @@ function typeImports(declarations: readonly string[], entry: ApiEntryContract | 
     return [`import type { ${[...names].join(', ')} } from 'brutx-ui-vue${entry.subpath.slice(1)}'`, '']
 }
 
-function renderTypes(components: readonly ComponentDoc[], composables: readonly ComposableDoc[]): string {
+function renderTypes(
+    components: readonly ComponentDoc[],
+    composables: readonly ComposableDoc[],
+    definitions: ReadonlyMap<string, TypeReferenceDoc>,
+): string {
     const lines = ['# 类型定义汇总', '', '## 组件属性', '']
     for (const { component, entry, generic } of components) {
         const props = component.members.filter(member => member.kind === 'props')
@@ -203,24 +243,36 @@ function renderTypes(components: readonly ComponentDoc[], composables: readonly 
     }
     lines.push('## 组合式函数类型', '')
     for (const { name, exports } of composables) {
-        const declarations = exports.filter(item => item.kind === 'type').flatMap(item => item.declarations)
-        if (declarations.length) lines.push(`### ${name}`, '', ...codeBlock(declarations))
+        const types = exports.filter(item => item.kind === 'type')
+        if (types.length) {
+            lines.push(`### ${name}`, '', ...codeBlock(types.flatMap(item => item.declarations)))
+            lines.push(...referenceLinks([...new Set(types.flatMap(item => item.references ?? []))], definitions))
+        }
+    }
+    if (definitions.size) lines.push('## 签名引用的类型', '')
+    for (const reference of [...definitions.values()].sort((left, right) => left.name.localeCompare(right.name, 'en') || left.id.localeCompare(right.id, 'en'))) {
+        lines.push(...renderTypeDefinition(reference, reference.imports), ...referenceLinks(reference.dependencies, definitions))
     }
     return lines.join('\n')
 }
 
-export function collectApiMarkdown(components: readonly ComponentDoc[], composables: readonly ComposableDoc[]): GeneratedOutput[] {
+export function collectApiMarkdown(
+    components: readonly ComponentDoc[],
+    composables: readonly ComposableDoc[],
+    definitions: ReadonlyMap<string, TypeReferenceDoc> = new Map(),
+    publicTypeImports: ReadonlyMap<string, string[]> = new Map(),
+): GeneratedOutput[] {
     return [
         ...components.map(doc => ({
             relativePath: `${COMPONENT_DIRECTORY}/${doc.component.name}.md`,
-            content: renderComponentMarkdown(doc),
+            content: renderComponentMarkdown(doc, publicTypeImports),
         })),
         ...composables.map(doc => ({
             relativePath: `${COMPOSABLE_DIRECTORY}/${doc.slug ?? doc.name}.md`,
-            content: renderComposableMarkdown(doc),
+            content: renderComposableMarkdown(doc, definitions),
         })),
         { relativePath: 'index.md', content: renderIndex(components, composables) },
-        { relativePath: 'types.md', content: renderTypes(components, composables) },
+        { relativePath: 'types.md', content: renderTypes(components, composables, definitions) },
         { relativePath: '.vitepress/sidebar.ts', content: renderSidebar(components, composables) },
     ]
 }
