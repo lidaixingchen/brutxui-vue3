@@ -71,5 +71,17 @@ export function createDiskStylePackageProbe(
     paths: Pick<CompilerPaths, 'componentsDir'>,
     inputs?: StylePackageInputs,
 ): StylePackageProbe {
-    return createStylePackageProbe(paths, filename => fs.existsSync(filename) && fs.statSync(filename).isFile(), fs, inputs);
+    const fileSystem = inputs ? {
+        ...fs,
+        statSync(filename: fs.PathLike, options?: fs.StatOptions) {
+            // 覆盖解析器检查到资源缺失后、监听订阅建立前的保存。
+            if (typeof filename === 'string') inputs.observeFile(filename);
+            return fs.statSync(filename, options);
+        },
+    } : fs;
+
+    return createStylePackageProbe(paths, filename => {
+        inputs?.observeFile(filename);
+        return fs.existsSync(filename) && fs.statSync(filename).isFile();
+    }, fileSystem, inputs);
 }

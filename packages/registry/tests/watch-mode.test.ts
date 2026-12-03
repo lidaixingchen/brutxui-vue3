@@ -469,6 +469,67 @@ describe('RegistryWatcher', () => {
 });
 
 it.each([
+    { runner: 'main', build: runBuild },
+    { runner: 'worker', build: runBuildInWorker },
+])('replays an npm asset saved before the first subscription in the $runner process', async ({ build }) => {
+    const debounceMs = 20;
+    const quietPeriodMs = 350;
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'brutx-watch-missing-asset-'));
+    const paths = getFixturePaths(path.join(root, 'packages/ui'));
+    const component = path.join(paths.componentsDir, 'button', 'Button.vue');
+    const packageName = '@fixture/style';
+    const packageDir = path.join(root, 'node_modules', packageName);
+    const asset = 'icon.svg';
+    const absoluteAsset = path.join(packageDir, asset);
+    const artifact = path.join(paths.outputDir, 'button.json');
+    const options: RunnerOptions = {
+        paths,
+        manifest: { button: { files: ['Button.vue'], composables: [], directives: [], lib: [] } },
+        metadata: { button: { ...COMPONENT_METADATA.button, dependencies: [packageName] } },
+        publicProjection: {
+            button: { componentId: 'button', exports: [
+                { source: './Button.vue', sourceName: 'default', publicName: 'Button', kind: 'value' },
+            ] },
+        },
+    };
+    let attempts = 0;
+    const onRebuild = vi.fn(async (inputs: Set<string>) => {
+        const attempt = ++attempts;
+        try {
+            await build(options, inputs);
+        } catch (error) {
+            if (attempt === 1) {
+                expect(inputs.has(absoluteAsset)).toBe(true);
+                fs.writeFileSync(absoluteAsset, '<svg />');
+            }
+            throw error;
+        }
+    });
+    const watcher = new RegistryWatcher(paths, { debounceMs, onRebuild });
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+        fs.mkdirSync(path.dirname(component), { recursive: true });
+        fs.mkdirSync(packageDir, { recursive: true });
+        fs.writeFileSync(path.join(root, 'pnpm-workspace.yaml'), 'packages: [packages/*]');
+        fs.writeFileSync(path.join(packageDir, 'package.json'), JSON.stringify({
+            name: packageName, exports: { [`./${asset}`]: `./${asset}` },
+        }));
+        fs.writeFileSync(component, `<template><div /></template><style>div { background: url(${packageName}/${asset}); }</style>`);
+
+        await watcher.start({ buildInitially: true });
+        await expect(onRebuild.mock.results[0]?.value).rejects.toThrow('Unable to resolve style reference');
+        await vi.waitFor(() => expect(fs.existsSync(artifact)).toBe(true), { timeout: 5000 });
+        await expect(onRebuild.mock.results[1]?.value).resolves.toBeUndefined();
+        await delay(quietPeriodMs);
+        expect(onRebuild).toHaveBeenCalledTimes(2);
+    } finally {
+        watcher.stop();
+        consoleError.mockRestore();
+        fs.rmSync(root, { recursive: true, force: true });
+    }
+});
+
+it.each([
     { timing: 'after initial build', build: runBuild },
     { timing: 'before initial build callback returns', build: runBuildInWorker },
 ])('publishes after a stylesheet package link is replaced $timing', async ({ build }) => {

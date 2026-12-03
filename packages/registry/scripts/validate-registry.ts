@@ -21,9 +21,10 @@ import {
 } from './validate-utils.js';
 import { DiskFileSystemAdapter } from '../src/fs/disk-fs.js';
 import { readRegistrySnapshot } from '../src/emitters/read-registry-snapshot.js';
-import { DEPENDENCY_GRAPH_FILES, writeDependencyGraphArtifact } from '../src/emitters/dependency-graph-artifacts.js';
-import { INDEX_FILENAME } from '../src/emitters/snapshot-contract.js';
-import { readPublishedRegistry, withRegistrySnapshot } from '../src/emitters/snapshot-publication.js';
+import { DEPENDENCY_GRAPH_FILES } from '../src/emitters/dependency-graph-artifacts.js';
+import { DiskEmitter } from '../src/emitters/disk-emitter.js';
+import { INDEX_FILENAME, MANIFEST_FILENAME } from '../src/emitters/snapshot-contract.js';
+import { readPublishedRegistry } from '../src/emitters/snapshot-publication.js';
 import { getDefaultPaths } from '../src/runner/build-paths.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -256,8 +257,11 @@ function matchesCompiledJson(published: unknown, compiled: unknown): boolean {
     return isDeepStrictEqual(published, JSON.parse(JSON.stringify(compiled)));
 }
 
-async function validate(fsAdapter: DiskFileSystemAdapter, directory: string, graph: boolean): Promise<void> {
-    const { index, items: registryItems } = await readRegistrySnapshot(fsAdapter, directory);
+async function validate(
+    fsAdapter: DiskFileSystemAdapter,
+    directory: string,
+): Promise<RegistryReferenceItem[] | undefined> {
+    const { index, manifest, items: registryItems } = await readRegistrySnapshot(fsAdapter, directory);
     console.log(`✓ Registry snapshot is consistent (${registryItems.size} items).`);
 
     const { compiler } = await createRegistryCompiler({ fs: fsAdapter, paths: REGISTRY_PATHS });
@@ -268,6 +272,11 @@ async function validate(fsAdapter: DiskFileSystemAdapter, directory: string, gra
     let snapshotErrors = inventoryErrors.length;
     if (!matchesCompiledJson(index, compiled.index)) {
         console.error(`✗ [${INDEX_FILENAME}] Published index differs from the current compilation.`);
+        snapshotErrors++;
+    }
+
+    if (manifest.releaseTag !== compiled.manifest.releaseTag) {
+        console.error(`✗ [${MANIFEST_FILENAME}] Published releaseTag "${manifest.releaseTag}" differs from the current compilation ("${compiled.manifest.releaseTag}").`);
         snapshotErrors++;
     }
 
@@ -323,25 +332,26 @@ async function validate(fsAdapter: DiskFileSystemAdapter, directory: string, gra
     if (errorCount > 0) {
         console.error(`\n❌ Validation failed with ${errorCount} errors.`);
         process.exitCode = 1;
-    } else {
-        if (graph) {
-            for (const filename of DEPENDENCY_GRAPH_FILES) {
-                await writeDependencyGraphArtifact(fsAdapter, directory, filename, referenceItems);
-                console.log(`✓ Wrote dependency graph: ${path.join(directory, filename)}`);
-            }
-        }
-        console.log('\n✅ All registry items passed validation successfully!');
+        return undefined;
     }
+    return referenceItems;
 }
 
 const fsAdapter = new DiskFileSystemAdapter();
 try {
     console.log('🔍 Validating registry files...');
     const { graph } = parseArgs(process.argv.slice(2));
+    const validatePublished = (directory: string) => validate(fsAdapter, directory);
     if (graph) {
-        await withRegistrySnapshot(fsAdapter, REGISTRY_DIR, (_, directory) => validate(fsAdapter, directory, graph));
-    } else {
-        await readPublishedRegistry(fsAdapter, REGISTRY_DIR, directory => validate(fsAdapter, directory, graph));
+        const directory = await new DiskEmitter(fsAdapter).publishDependencyGraphs(REGISTRY_DIR, validatePublished);
+        if (directory) {
+            for (const filename of DEPENDENCY_GRAPH_FILES) {
+                console.log(`✓ Wrote dependency graph: ${path.join(directory, filename)}`);
+            }
+            console.log('\n✅ All registry items passed validation successfully!');
+        }
+    } else if (await readPublishedRegistry(fsAdapter, REGISTRY_DIR, validatePublished)) {
+        console.log('\n✅ All registry items passed validation successfully!');
     }
 } catch (error) {
     console.error('✗ Registry snapshot validation failed:', error instanceof Error ? error.message : error);

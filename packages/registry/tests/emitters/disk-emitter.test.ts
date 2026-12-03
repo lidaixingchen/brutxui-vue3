@@ -159,6 +159,59 @@ describe('DiskEmitter', () => {
         expect(await fs.readFile(path.join(output, buttonFile))).toBe(publishedButton);
     });
 
+    it.each(['directory', 'symlink'])('keeps both graph paths intact when the JSON path is a %s', async entryType => {
+        const fs = new MemoryFileSystemAdapter();
+        const emitter = new DiskEmitter(fs);
+        const dot = path.join(output, DEPENDENCY_GRAPH_DOT_FILENAME);
+        const json = path.join(output, DEPENDENCY_GRAPH_JSON_FILENAME);
+        const userFile = entryType === 'directory' ? path.join(json, 'notes.txt') : path.join(output, 'notes.txt');
+        await emitter.emit(first, output);
+        await fs.writeFile(dot, 'previous DOT');
+        await fs.writeFile(userFile, 'user-owned notes');
+        if (entryType === 'symlink') await fs.symlink(userFile, json);
+
+        await expect(emitter.publishDependencyGraphs(output, async () => first.index.items))
+            .rejects.toThrow('Dependency graph file conflicts with an existing entry');
+        expect(await fs.readFile(dot)).toBe('previous DOT');
+        expect(await fs.readFile(userFile)).toBe('user-owned notes');
+        expect((await fs.lstat(json)).isSymbolicLink()).toBe(entryType === 'symlink');
+    });
+
+    it('publishes both graphs in one snapshot after successful candidate writes', async () => {
+        const fs = new MemoryFileSystemAdapter();
+        const emitter = new DiskEmitter(fs);
+        const dot = path.join(output, DEPENDENCY_GRAPH_DOT_FILENAME);
+        const json = path.join(output, DEPENDENCY_GRAPH_JSON_FILENAME);
+        const userFile = path.join(output, 'notes.txt');
+        const userLink = path.join(output, 'notes-link.txt');
+        await emitter.emit(first, output);
+        await fs.writeFile(dot, 'previous DOT');
+        await fs.writeFile(json, 'previous JSON');
+        await fs.writeFile(userFile, 'user-owned notes');
+        await fs.symlink('notes.txt', userLink);
+        const publishedButton = await fs.readFile(path.join(output, buttonFile));
+        const realWrite = fs.writeFile.bind(fs);
+        const writes = vi.spyOn(fs, 'writeFile').mockImplementation(async (filename, data, encoding) => {
+            if (filename === path.join(candidate, DEPENDENCY_GRAPH_JSON_FILENAME)) throw new Error('Second graph write failed');
+            await realWrite(filename, data, encoding);
+        });
+
+        await expect(emitter.publishDependencyGraphs(output, async () => first.index.items))
+            .rejects.toThrow('Second graph write failed');
+        expect(writes.mock.calls.some(([name]) => name === path.join(candidate, DEPENDENCY_GRAPH_DOT_FILENAME))).toBe(true);
+        expect(await fs.readFile(dot)).toBe('previous DOT');
+        expect(await fs.readFile(json)).toBe('previous JSON');
+        expect(await fs.pathExists(candidate)).toBe(false);
+
+        writes.mockRestore();
+        await expect(emitter.publishDependencyGraphs(output, async () => first.index.items)).resolves.toBe(output);
+        expect(await fs.readFile(dot)).toContain('"button";');
+        expect(await fs.readJson(json)).toEqual({ nodes: [{ name: 'button', inDegree: 0, outDegree: 0 }], edges: [] });
+        expect(await fs.readFile(path.join(output, buttonFile))).toBe(publishedButton);
+        expect((await fs.lstat(userLink)).isSymbolicLink()).toBe(true);
+        expect(await fs.readFile(userLink)).toBe('user-owned notes');
+    });
+
     it('rejects an item file missing from the published index', async () => {
         const fs = new MemoryFileSystemAdapter();
         await new DiskEmitter(fs).emit(first, output);

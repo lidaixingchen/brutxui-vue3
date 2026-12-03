@@ -3,8 +3,9 @@ import path from 'node:path';
 import { isMainThread } from 'node:worker_threads';
 import { DiskFileSystemAdapter } from '../fs/disk-fs.js';
 import type { FileSystemAdapter } from '../fs/file-system-adapter.js';
+import type { RegistryReferenceItem } from '../compiler/dependency-graph.js';
 import type { CompiledRegistryResult } from '../compiler/types.js';
-import { isDependencyGraphArtifact, writeDependencyGraphArtifact } from './dependency-graph-artifacts.js';
+import { DEPENDENCY_GRAPH_FILES, isDependencyGraphArtifact, writeDependencyGraphArtifact } from './dependency-graph-artifacts.js';
 import { readRegistrySnapshot } from './read-registry-snapshot.js';
 import {
     INDEX_FILENAME,
@@ -45,27 +46,21 @@ export class DiskEmitter {
         } = {},
     ): Promise<{ result: CompiledRegistryResult; emitted: EmitResult }> {
         return withRegistrySnapshot(this.fs, outputDir, async (transactionDir, outputDir) => {
-            const candidateDir = path.join(transactionDir, 'candidate');
-            const previousDir = path.join(transactionDir, REGISTRY_PREVIOUS_DIRECTORY);
-            await this.fs.remove(candidateDir);
-            await this.fs.remove(previousDir);
+            const { result, emitted } = await this.publishCandidate(transactionDir, outputDir, async (candidateDir, hadPrevious) => {
+                const result = await compile(outputDir);
+                const spaces = options.spaces ?? 2;
+                const files = new Map<string, unknown>(
+                    Array.from(result.items, ([name, item]) => [`${name}.json`, item]),
+                );
+                files.set(INDEX_FILENAME, result.index);
+                files.set(MANIFEST_FILENAME, result.manifest);
+                files.set(SBOM_FILENAME, result.sbom);
 
-            const result = await compile(outputDir);
-            const spaces = options.spaces ?? 2;
-            const files = new Map<string, unknown>(
-                Array.from(result.items, ([name, item]) => [`${name}.json`, item]),
-            );
-            files.set(INDEX_FILENAME, result.index);
-            files.set(MANIFEST_FILENAME, result.manifest);
-            files.set(SBOM_FILENAME, result.sbom);
-
-            try {
                 for (const [name, data] of files) {
                     await this.fs.writeJson(path.join(candidateDir, name), data, { spaces });
                 }
                 await readRegistrySnapshot(this.fs, candidateDir);
 
-                const hadPrevious = await this.fs.pathExists(outputDir);
                 let cleanedCount = 0;
                 let writtenCount = files.size;
                 if (hadPrevious) {
@@ -86,25 +81,72 @@ export class DiskEmitter {
                             writtenCount++;
                             continue;
                         }
-                        await this.fs.copy(path.join(outputDir, entry.name), path.join(candidateDir, entry.name), {
-                            verbatimSymlinks: true,
-                        });
+                        await this.copyEntry(outputDir, candidateDir, entry.name);
                     }
                 }
-                const currentDir = this.currentWorkingDirectoryInside(outputDir);
-                if (currentDir) {
-                    this.switchCurrentDirectory(outputDir, candidateDir, previousDir, currentDir);
-                } else {
-                    await this.switchDirectories(outputDir, candidateDir, previousDir, hadPrevious);
-                }
-                await this.cleanPrivateDirectory(previousDir);
-                const emitted = { writtenCount, cleanedCount };
-                await options.onPublished?.(result, emitted, outputDir);
-                return { result, emitted };
-            } finally {
-                await this.cleanPrivateDirectory(candidateDir);
-            }
+                return { result, emitted: { writtenCount, cleanedCount } };
+            });
+            await options.onPublished?.(result, emitted, outputDir);
+            return { result, emitted };
         });
+    }
+
+    public async publishDependencyGraphs(
+        outputDir: string,
+        validate: (directory: string) => Promise<RegistryReferenceItem[] | undefined>,
+    ): Promise<string | undefined> {
+        return withRegistrySnapshot(this.fs, outputDir, async (transactionDir, directory) => {
+            const items = await validate(directory);
+            if (!items) return undefined;
+            const entries = await this.fs.readdir(directory, { withFileTypes: true });
+            for (const entry of entries) {
+                if (isDependencyGraphArtifact(entry.name) && !entry.isFile()) {
+                    throw new Error(`Dependency graph file conflicts with an existing entry: ${path.join(directory, entry.name)}`);
+                }
+            }
+
+            return this.publishCandidate(transactionDir, directory, async candidateDir => {
+                for (const entry of entries) {
+                    if (!isDependencyGraphArtifact(entry.name)) {
+                        await this.copyEntry(directory, candidateDir, entry.name);
+                    }
+                }
+                for (const name of DEPENDENCY_GRAPH_FILES) {
+                    await writeDependencyGraphArtifact(this.fs, candidateDir, name, items);
+                }
+                return directory;
+            });
+        });
+    }
+
+    private async copyEntry(sourceDir: string, targetDir: string, name: string): Promise<void> {
+        await this.fs.copy(path.join(sourceDir, name), path.join(targetDir, name), { verbatimSymlinks: true });
+    }
+
+    private async publishCandidate<T>(
+        transactionDir: string,
+        outputDir: string,
+        stage: (candidateDir: string, hadPrevious: boolean) => Promise<T>,
+    ): Promise<T> {
+        const candidateDir = path.join(transactionDir, 'candidate');
+        const previousDir = path.join(transactionDir, REGISTRY_PREVIOUS_DIRECTORY);
+        await this.fs.remove(candidateDir);
+        await this.fs.remove(previousDir);
+
+        try {
+            const hadPrevious = await this.fs.pathExists(outputDir);
+            const result = await stage(candidateDir, hadPrevious);
+            const currentDir = this.currentWorkingDirectoryInside(outputDir);
+            if (currentDir) {
+                this.switchCurrentDirectory(outputDir, candidateDir, previousDir, currentDir);
+            } else {
+                await this.switchDirectories(outputDir, candidateDir, previousDir, hadPrevious);
+            }
+            await this.cleanPrivateDirectory(previousDir);
+            return result;
+        } finally {
+            await this.cleanPrivateDirectory(candidateDir);
+        }
     }
 
     private currentWorkingDirectoryInside(directory: string): string | undefined {

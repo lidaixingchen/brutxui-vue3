@@ -35,6 +35,7 @@ export function samePackageLinkTarget(left: PackageLinkTarget | undefined, right
 function readFileVersion(filename: string): string | undefined {
     try {
         const stats = fs.statSync(filename, { bigint: true, throwIfNoEntry: false });
+        if (stats?.isDirectory()) return 'directory';
         return stats?.isFile() ? `${stats.dev}:${stats.ino}:${stats.mtimeNs}:${stats.ctimeNs}:${stats.size}` : undefined;
     } catch {
         return undefined;

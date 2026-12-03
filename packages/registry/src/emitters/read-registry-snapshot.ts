@@ -103,5 +103,5 @@ export async function readRegistrySnapshot(
         }
     }
 
-    return { index, items };
+    return { index, manifest, items };
 }
