@@ -465,6 +465,43 @@ describe('TreeSelect', () => {
         expect(document.body.textContent).not.toContain('Grandchild 2-1-1')
     })
 
+    it('restores the options and manual expansion when search is disabled with the panel held open', async () => {
+        wrapper = mount(TreeSelect, {
+            ...localeProvide,
+            props: { nodes, searchable: true, open: true },
+            attachTo: document.body,
+        })
+        await nextTick()
+        const [manualRoot] = document.body.querySelectorAll<HTMLElement>('[role="treeitem"]')
+        manualRoot.firstElementChild!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+        await nextTick()
+
+        const input = document.body.querySelector<HTMLInputElement>('input[type="text"]')!
+        input.value = 'Grandchild'
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+        await nextTick()
+        expect(document.body.textContent).toContain('Grandchild 2-1-1')
+
+        await wrapper.setProps({ searchable: false })
+        expect(document.body.querySelector('input[type="text"]')).toBeNull()
+        expect(wrapper.get('[role="combobox"]').attributes('aria-expanded')).toBe('true')
+        expect(wrapper.emitted('update:open')).toBeUndefined()
+        const roots = document.body.querySelectorAll('[role="tree"] > [role="treeitem"]')
+        expect(Array.from(roots, root => [
+            root.firstElementChild?.textContent,
+            root.getAttribute('aria-expanded'),
+        ])).toEqual([
+            ['Root 1', 'true'],
+            ['Root 2', 'false'],
+            ['Leaf Node', null],
+        ])
+        expect(document.body.textContent).toContain('Child 1-1')
+        expect(document.body.textContent).not.toContain('Grandchild 2-1-1')
+
+        await wrapper.setProps({ searchable: true })
+        expect(document.body.querySelector<HTMLInputElement>('input[type="text"]')?.value).toBe('')
+    })
+
     it('skips disabled first node when setting initial focus', async () => {
         const nodesWithDisabledFirst: TreeNode[] = [
             { id: '1', label: 'Disabled Root', disabled: true, children: [{ id: '1-1', label: 'Child' }] },

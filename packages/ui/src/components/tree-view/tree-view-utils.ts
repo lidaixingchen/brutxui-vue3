@@ -195,25 +195,7 @@ export function moveNode(
     dropId: string,
     dropType: 'before' | 'after' | 'inner'
 ): TreeNode[] {
-    if (dragId === dropId) {
-        return cloneTree(nodes)
-    }
-
     const [treeWithoutDrag, dragNode] = cloneTreeAndExtract(nodes, dragId)
-
-    if (!dragNode) {
-        return treeWithoutDrag
-    }
-
-    const descendantIds = getAllDescendantIds(dragNode)
-    if (descendantIds.includes(dropId)) {
-        return cloneTree(nodes)
-    }
-
-    const inserted = insertNode(treeWithoutDrag, dropId, dragNode, dropType)
-    if (!inserted) {
-        return cloneTree(nodes)
-    }
-
+    if (!dragNode || !insertNode(treeWithoutDrag, dropId, dragNode, dropType)) return nodes
     return treeWithoutDrag
 }

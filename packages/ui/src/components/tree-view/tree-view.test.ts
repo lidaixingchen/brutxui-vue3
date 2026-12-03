@@ -1579,7 +1579,7 @@ describe('tree-view-utils', () => {
         it('refuses to move if target is same as source', () => {
             const tree: TreeNode[] = [{ id: '1', label: '1' }]
             const result = moveNode(tree, '1', '1', 'inner')
-            expect(result).toEqual(tree)
+            expect(result).toBe(tree)
         })
 
         it('refuses to move to a descendant of itself', () => {
@@ -1591,7 +1591,7 @@ describe('tree-view-utils', () => {
                 },
             ]
             const result = moveNode(tree, '1', '2', 'inner')
-            expect(result).toEqual(tree)
+            expect(result).toBe(tree)
         })
 
         it('extracts and moves a nested child node', () => {
@@ -1639,6 +1639,55 @@ describe('tree-view-utils', () => {
 })
 
 describe('TreeView - Drag and Drop', () => {
+    it('shows placement feedback and commits only for a target outside the dragged subtree', async () => {
+        const child = { id: 'child', label: 'Child' }
+        const folder = { id: 'folder', label: 'Folder', children: [child] }
+        const peer = { id: 'peer', label: 'Peer' }
+        const wrapper = mount(TreeView, {
+            props: { nodes: [folder, peer], defaultExpanded: ['folder'], draggable: true },
+            global: { provide: localeProvide },
+        })
+        const [source, descendant, target] = wrapper.findAll('[draggable="true"]')
+
+        await source.trigger('dragstart')
+        await target.trigger('dragover')
+        expect(target.classes()).toContain('bg-brutal-overlay-subtle')
+        await descendant.trigger('dragover')
+        expect(descendant.classes()).not.toContain('bg-brutal-overlay-subtle')
+        expect(target.classes()).not.toContain('bg-brutal-overlay-subtle')
+        await descendant.trigger('drop')
+        expect(wrapper.emitted('node-drag-over')).toHaveLength(1)
+        expect(wrapper.emitted('node-drop')).toBeUndefined()
+        expect(wrapper.emitted('update:nodes')).toBeUndefined()
+
+        await target.trigger('dragover')
+        await target.trigger('drop')
+        expect(wrapper.emitted('node-drop')).toEqual([[expect.any(Event), expect.objectContaining(peer), 'inner']])
+        expect(wrapper.emitted('update:nodes')).toEqual([[[{ ...peer, children: [folder], isLeaf: false }]]])
+    })
+
+    it('checks the current allowDrop policy before committing a placement', async () => {
+        let allowed = true
+        const wrapper = mount(TreeView, {
+            props: {
+                nodes: [{ id: 'source', label: 'Source' }, { id: 'target', label: 'Target' }],
+                draggable: true,
+                allowDrop: () => allowed,
+            },
+            global: { provide: localeProvide },
+        })
+        const [source, target] = wrapper.findAll('[draggable="true"]')
+
+        await source.trigger('dragstart')
+        await target.trigger('dragover')
+        expect(target.classes()).toContain('bg-brutal-overlay-subtle')
+        allowed = false
+        await target.trigger('drop')
+        expect(target.classes()).not.toContain('bg-brutal-overlay-subtle')
+        expect(wrapper.emitted('node-drop')).toBeUndefined()
+        expect(wrapper.emitted('update:nodes')).toBeUndefined()
+    })
+
     it('supports draggable props and triggers drag events', async () => {
         const tree: TreeNode[] = [
             { id: 'drag-node', label: 'Drag' },

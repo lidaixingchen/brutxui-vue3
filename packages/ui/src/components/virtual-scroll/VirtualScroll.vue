@@ -1,5 +1,6 @@
 <script setup lang="ts" generic="T">
 import { ref, computed, onBeforeUnmount, onUpdated, watch, useSlots, shallowRef, triggerRef } from 'vue'
+import { getResizeObserverCtor } from '@/lib/env'
 import { cn } from '@/lib/utils'
 import { useLocale } from '@/composables/useLocale'
 import { virtualScrollRootVariants, virtualScrollItemVariants } from './virtual-scroll-variants'
@@ -50,11 +51,18 @@ import('@tanstack/vue-virtual')
     .then((mod) => {
         if (isUnmounted) return
         const { Virtualizer, observeElementRect, observeElementOffset, elementScroll } = mod
+        const scrollToOffset: typeof elementScroll = (offset, options, instance) => {
+            elementScroll(offset, options, instance)
+            if (options.adjustments && instance.scrollElement) {
+                // 条目测量只修正视口的位置，仍由 scroll 事件报告实际偏移。
+                previousScrollTop = instance.scrollElement.scrollTop
+            }
+        }
 
         const getOptions = () => ({
             observeElementRect,
             observeElementOffset,
-            scrollToFn: elementScroll,
+            scrollToFn: scrollToOffset,
             count: props.items.length,
             getItemKey: keyedItems.value?.getItemKey,
             getScrollElement: () => parentRef.value,
@@ -100,7 +108,6 @@ import('@tanstack/vue-virtual')
                 }
                 virtualizer._willUpdate()
                 triggerRef(virtualizerRef)
-                isScrollEndEmitting.value = false
             },
             { immediate: true }
         )
@@ -119,29 +126,55 @@ const totalSize = computed(() => virtualizerRef.value?.getTotalSize() ?? 0)
 
 const isEmpty = computed(() => props.items.length === 0)
 
-const isScrollEndEmitting = ref(false)
+let hasEmittedScrollEnd = false
 let previousScrollTop = 0
 
-function handleScroll() {
-    if (!parentRef.value) return
+function isNearScrollEnd(maxOffset: number, scrollTop: number) {
+    const remaining = maxOffset - scrollTop
+    return maxOffset > 0 && (props.scrollEndThreshold === 0
+        ? remaining <= 0
+        : remaining < props.scrollEndThreshold)
+}
 
+function refreshScrollEnd() {
+    if (!parentRef.value) return
     const { scrollTop, scrollHeight, clientHeight } = parentRef.value
+    if (!isNearScrollEnd(scrollHeight - clientHeight, scrollTop)) hasEmittedScrollEnd = false
+}
+
+function handleScroll() {
+    const viewport = parentRef.value
+    if (!viewport) return
+    const { scrollTop, scrollHeight, clientHeight } = viewport
+    const maxOffset = scrollHeight - clientHeight
     const scrolledVertically = scrollTop !== previousScrollTop
+    const clampedByResize = previousScrollTop > maxOffset && scrollTop === maxOffset
+    const isNearEnd = isNearScrollEnd(maxOffset, scrollTop)
+    // 用当前布局判断上一个滚动位置，覆盖布局与滚动在同一帧发生的情况。
+    if (!isNearEnd || !isNearScrollEnd(maxOffset, previousScrollTop)) {
+        hasEmittedScrollEnd = false
+    }
     previousScrollTop = scrollTop
 
     emit('scroll', scrollTop)
 
-    const remaining = scrollHeight - clientHeight - scrollTop
-    const isNearEnd = scrollHeight > clientHeight && (props.scrollEndThreshold === 0
-        ? remaining <= 0
-        : remaining < props.scrollEndThreshold)
-    if (isNearEnd && scrolledVertically && !isScrollEndEmitting.value) {
-        isScrollEndEmitting.value = true
+    if (isNearEnd && scrolledVertically && !clampedByResize && !hasEmittedScrollEnd) {
+        hasEmittedScrollEnd = true
         emit('scroll-end')
-    } else if (!isNearEnd) {
-        isScrollEndEmitting.value = false
     }
 }
+
+watch([parentRef, contentRef], ([viewport, content], _, onCleanup) => {
+    const ResizeObserver = getResizeObserverCtor()
+    if (!viewport || !ResizeObserver) return
+
+    const observer = new ResizeObserver(refreshScrollEnd)
+    observer.observe(viewport)
+    if (content) observer.observe(content)
+    onCleanup(() => observer.disconnect())
+}, { flush: 'post' })
+
+watch(() => props.scrollEndThreshold, refreshScrollEnd, { flush: 'post' })
 
 watch(
     parentRef,
@@ -151,7 +184,7 @@ watch(
         }
         if (newEl) {
             previousScrollTop = newEl.scrollTop
-            isScrollEndEmitting.value = false
+            hasEmittedScrollEnd = false
             newEl.addEventListener('scroll', handleScroll)
         }
     },

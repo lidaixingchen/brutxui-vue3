@@ -173,6 +173,94 @@ describe('TreeSelect keyboard browser integration', () => {
         expect(updatedItems.every((item) => item.getAttribute('aria-disabled') === 'true')).toBe(true)
     })
 
+    it('hands off search focus to the current option and continues keyboard navigation in the restored tree', async () => {
+        const searchable = ref(true)
+        const openUpdates: boolean[] = []
+        wrapper = mount(defineComponent({
+            setup: () => () => h(TreeSelect, {
+                nodes,
+                modelValue: 'outside',
+                searchable: searchable.value,
+                open: true,
+                'onUpdate:open': value => openUpdates.push(value),
+            }),
+        }), { attachTo: host! })
+        const trigger = host!.querySelector<HTMLElement>('[role="combobox"]')!
+        await expect.poll(() => document.querySelector('input[type="text"]')).not.toBeNull()
+        const input = document.querySelector<HTMLInputElement>('input[type="text"]')!
+        const root = getTreeItem('Root')
+        await userEvent.click(root.querySelector('span.min-w-0')!)
+        expect(root.getAttribute('aria-expanded')).toBe('true')
+
+        await userEvent.type(input, 'Grandchild')
+        expect(getTreeItem('Branch').getAttribute('aria-expanded')).toBe('true')
+        await userEvent.clear(input)
+        await userEvent.type(input, 'Outside')
+        expect(document.querySelectorAll('[role="treeitem"]')).toHaveLength(1)
+        expect(document.activeElement).toBe(input)
+
+        searchable.value = false
+        await expect.poll(() => document.activeElement).toBe(getTreeItem('Outside'))
+        expect(input.isConnected).toBe(false)
+        expect(trigger.getAttribute('aria-expanded')).toBe('true')
+        expect(openUpdates).toEqual([])
+        expect(getTreeItem('Outside').getAttribute('aria-selected')).toBe('true')
+        expect(getTreeItem('Root').getAttribute('aria-expanded')).toBe('true')
+        expect(getTreeItem('Branch').getAttribute('aria-expanded')).toBe('false')
+
+        await userEvent.keyboard('[ArrowUp]')
+        expect(document.activeElement).toBe(getTreeItem('Second Sibling'))
+    })
+
+    it.each(['trigger', 'external control'])('keeps focus on the %s when search is hidden in an empty tree', async (destination) => {
+        const searchable = ref(true)
+        wrapper = mount(defineComponent({
+            setup: () => () => h('div', [
+                h('button', { type: 'button' }, 'Outside control'),
+                h(TreeSelect, { nodes: [], searchable: searchable.value, open: true }),
+            ]),
+        }), { attachTo: host! })
+        await expect.poll(() => document.querySelector('input[type="text"]')).not.toBeNull()
+        const input = document.querySelector<HTMLInputElement>('input[type="text"]')!
+        const trigger = host!.querySelector<HTMLElement>('[role="combobox"]')!
+        const outsideControl = host!.querySelector<HTMLElement>('button:not([role])')!
+
+        const focusIsOutside = destination === 'external control'
+        await expect.poll(() => document.activeElement).toBe(input)
+        if (focusIsOutside) outsideControl.focus()
+        searchable.value = false
+        await expect.poll(() => input.isConnected).toBe(false)
+        await expect.poll(() => document.activeElement).toBe(focusIsOutside ? outsideControl : trigger)
+        expect(trigger.getAttribute('aria-expanded')).toBe('true')
+    })
+
+    it('ignores exposed search writes while search is disabled and accepts them again when enabled', async () => {
+        const searchable = ref(true)
+        const selector = ref<InstanceType<typeof TreeSelect> | null>(null)
+        wrapper = mount(defineComponent({
+            setup: () => () => h(TreeSelect, { ref: selector, nodes, searchable: searchable.value, open: true }),
+        }), { attachTo: host! })
+        await expect.poll(() => document.querySelector('input[type="text"]')).not.toBeNull()
+        const input = document.querySelector<HTMLInputElement>('input[type="text"]')!
+        await userEvent.type(input, 'Outside')
+        expect(document.querySelectorAll('[role="treeitem"]')).toHaveLength(1)
+
+        searchable.value = false
+        await nextTick()
+        selector.value!.searchQuery = 'Outside'
+        await nextTick()
+        expect(selector.value!.searchQuery).toBe('')
+        expect(document.querySelectorAll('[role="treeitem"]')).toHaveLength(nodes.length)
+
+        searchable.value = true
+        await nextTick()
+        expect(document.querySelector<HTMLInputElement>('input[type="text"]')?.value).toBe('')
+        selector.value!.searchQuery = 'Outside'
+        await nextTick()
+        expect(document.querySelectorAll('[role="treeitem"]')).toHaveLength(1)
+        expect(getTreeItem('Outside')).toBeTruthy()
+    })
+
     it('tabs to and selects a matching child below a disabled ancestor', async () => {
         const disabledRootNodes: TreeNode[] = [
             {

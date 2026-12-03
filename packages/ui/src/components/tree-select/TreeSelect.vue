@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, provide, ref, shallowRef, useId, watch } from 'vue'
+import { computed, nextTick, provide, ref, shallowRef, useId, watch } from 'vue'
 import { ChevronsUpDown, X } from '@lucide/vue'
 import { cn } from '@/lib/utils'
-import { useTreeFocusContinuity } from '@/lib/tree-focus'
+import { getVisibleTreeItems, isEnabledTreeItem, useTreeFocusContinuity } from '@/lib/tree-focus'
 import { PopoverRoot } from 'reka-ui'
 import PopoverTrigger from '../popover/PopoverTrigger.vue'
 import PopoverContent from '../popover/PopoverContent.vue'
@@ -115,7 +115,13 @@ const open = computed<boolean>({
         emit('update:open', val)
     },
 })
-const searchQuery = ref('')
+const query = ref('')
+const searchQuery = computed({
+    get: () => props.searchable ? query.value : '',
+    set: (value: string) => {
+        if (props.searchable) query.value = value
+    },
+})
 // 使用 shallowRef 避免对 Set 进行深层响应式转换
 const expandedIds = shallowRef<Set<string>>(new Set())
 const focusedId = ref<string | undefined>(undefined)
@@ -236,11 +242,33 @@ const visibleFocusableNodes = computed(() => getVisibleFocusableNodes(filteredNo
 const contentRef = ref<HTMLElement | null>(null)
 const treeRef = ref<HTMLElement | null>(null)
 
+function getSearchInput() {
+    return contentRef.value?.querySelector<HTMLInputElement>('input[type="text"]') ?? null
+}
+
+watch(() => props.searchable, async (searchable) => {
+    if (searchable) return
+    query.value = ''
+
+    const input = getSearchInput()
+    if (!input || input.ownerDocument.activeElement !== input) return
+
+    // 等待搜索框卸载并恢复展开状态，再确认焦点仍需交接。
+    await nextTick()
+    const tree = treeRef.value
+    if (!open.value || props.searchable || !tree) return
+    const { activeElement, body } = input.ownerDocument
+    if (activeElement !== input && activeElement !== body) return
+
+    const items = getVisibleTreeItems(tree).filter(isEnabledTreeItem)
+    const current = items.find(item => item.dataset.treeNodeId === focusedId.value)
+    const target = current ?? items[0] ?? triggerRef.value
+    target?.focus({ preventScroll: true })
+})
+
 useTreeFocusContinuity(treeRef, () => open.value ? visibleFocusableNodes.value : undefined, {
     enabled: () => open.value,
-    getEmptyTarget: () => (props.searchable
-        ? contentRef.value?.querySelector<HTMLInputElement>('input[type="text"]')
-        : null) ?? triggerRef.value,
+    getEmptyTarget: () => (props.searchable ? getSearchInput() : null) ?? triggerRef.value,
 })
 
 // 保持焦点落在当前实际展示的可用节点中，避免搜索或折叠后焦点留在已隐藏项上。

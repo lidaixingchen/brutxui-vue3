@@ -105,6 +105,173 @@ describe('VirtualScroll Browser Integration (Chromium)', () => {
         }
     })
 
+    it.each(['row', 'viewport', 'list'])('emits again after %s geometry moves the bottom range away from the viewport', async (geometry) => {
+        const initialHeight = SHORT_HEIGHT * 3
+        const sizeChange = SHORT_HEIGHT * 2
+        const viewportHeight = ref(initialHeight)
+        const lastRowHeight = ref(SHORT_HEIGHT)
+        const items = ref(Array.from({ length: PAGE_LENGTH }, (_, index) => index))
+        const lastItem = items.value.at(-1)
+        let endCount = 0
+        const wrapper = mount(defineComponent({
+            setup: () => () => h(VirtualScroll<number>, {
+                items: items.value,
+                itemHeight: SHORT_HEIGHT,
+                dynamicHeight: geometry === 'row',
+                scrollEndThreshold: SHORT_HEIGHT,
+                overscan: 0,
+                style: { height: `${viewportHeight.value}px`, overflow: 'auto' },
+                onScrollEnd: () => { endCount += 1 },
+            }, {
+                default: ({ item }: { item: number }) => h('div', {
+                    style: { height: `${item === lastItem ? lastRowHeight.value : SHORT_HEIGHT}px` },
+                }, item),
+            }),
+        }), { attachTo: host! })
+
+        try {
+            const viewport = wrapper.element as HTMLElement
+            const remaining = () => viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop
+            const scrollToEnd = () => { viewport.scrollTop = viewport.scrollHeight }
+            await expect.poll(() => viewport.scrollHeight).toBe(PAGE_LENGTH * SHORT_HEIGHT)
+            scrollToEnd()
+            await expect.poll(() => endCount).toBe(1)
+            await expect.poll(() => viewport.querySelector('[data-index]:last-child')?.textContent).toBe(String(lastItem))
+
+            if (geometry === 'row') lastRowHeight.value += sizeChange
+            if (geometry === 'viewport') viewportHeight.value -= sizeChange
+            if (geometry === 'list') items.value.push(PAGE_LENGTH, PAGE_LENGTH + 1)
+            await expect.poll(remaining).toBe(sizeChange)
+            expect(endCount).toBe(1)
+
+            scrollToEnd()
+            await expect.poll(() => endCount).toBe(2)
+            expect(remaining()).toBe(0)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it('rearms across layout changes that move the bottom range away and back without scrolling', async () => {
+        const initialHeight = SHORT_HEIGHT * 3
+        const viewportHeight = ref(initialHeight)
+        const items = Array.from({ length: PAGE_LENGTH }, (_, index) => index)
+        let endCount = 0
+        const wrapper = mount(defineComponent({
+            setup: () => () => h(VirtualScroll<number>, {
+                items,
+                itemHeight: SHORT_HEIGHT,
+                scrollEndThreshold: SHORT_HEIGHT,
+                style: { height: `${viewportHeight.value}px`, overflow: 'auto' },
+                onScrollEnd: () => { endCount += 1 },
+            }, {
+                default: ({ item }: { item: number }) => item,
+            }),
+        }), { attachTo: host! })
+
+        try {
+            const viewport = wrapper.element as HTMLElement
+            const remaining = () => viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop
+            await expect.poll(() => viewport.scrollHeight).toBe(PAGE_LENGTH * SHORT_HEIGHT)
+            viewport.scrollTop = viewport.scrollHeight
+            await expect.poll(() => endCount).toBe(1)
+
+            viewportHeight.value -= SHORT_HEIGHT * 2
+            await nextTick()
+            await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+            expect(remaining()).toBeGreaterThan(SHORT_HEIGHT)
+            viewportHeight.value = initialHeight - SHORT_HEIGHT / 2
+            await expect.poll(remaining).toBe(SHORT_HEIGHT / 2)
+            expect(endCount).toBe(1)
+
+            viewport.scrollTop = viewport.scrollHeight
+            await expect.poll(() => endCount).toBe(2)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it('keeps a layout clamp out of scroll-end detection', async () => {
+        const viewportHeight = ref(SHORT_HEIGHT * 2)
+        const items = Array.from({ length: PAGE_LENGTH }, (_, index) => index)
+        const scrollEvents: number[] = []
+        let endCount = 0
+        const wrapper = mount(defineComponent({
+            setup: () => () => h(VirtualScroll<number>, {
+                items,
+                itemHeight: SHORT_HEIGHT,
+                scrollEndThreshold: 0,
+                style: { height: `${viewportHeight.value}px`, overflow: 'auto' },
+                onScroll: offset => scrollEvents.push(offset),
+                onScrollEnd: () => { endCount += 1 },
+            }, {
+                default: ({ item }: { item: number }) => item,
+            }),
+        }), { attachTo: host! })
+
+        try {
+            const viewport = wrapper.element as HTMLElement
+            await expect.poll(() => viewport.scrollHeight).toBe(PAGE_LENGTH * SHORT_HEIGHT)
+            const offset = viewport.scrollHeight - viewport.clientHeight - SHORT_HEIGHT
+            viewport.scrollTop = offset
+            await expect.poll(() => scrollEvents.at(-1)).toBe(offset)
+            expect(endCount).toBe(0)
+
+            viewportHeight.value += SHORT_HEIGHT * 2
+            await expect.poll(() => scrollEvents.at(-1)).toBe(offset - SHORT_HEIGHT)
+            expect(endCount).toBe(0)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it('keeps virtualizer offset corrections out of scroll-end detection', async () => {
+        const viewportHeight = ref(SHORT_HEIGHT * 2)
+        const rowHeight = ref(SHORT_HEIGHT)
+        const adjustment = SHORT_HEIGHT / 4
+        const items = Array.from({ length: PAGE_LENGTH }, (_, index) => index)
+        const resizedItem = PAGE_LENGTH / 2
+        const scrollEvents: number[] = []
+        let endCount = 0
+        const wrapper = mount(defineComponent({
+            setup: () => () => h(VirtualScroll<number>, {
+                items,
+                itemHeight: SHORT_HEIGHT,
+                dynamicHeight: true,
+                scrollEndThreshold: SHORT_HEIGHT,
+                style: { height: `${viewportHeight.value}px`, overflow: 'auto', overflowAnchor: 'none' },
+                onScroll: offset => scrollEvents.push(offset),
+                onScrollEnd: () => { endCount += 1 },
+            }, {
+                default: ({ item }: { item: number }) => h('div', {
+                    style: { height: `${item === resizedItem ? rowHeight.value : SHORT_HEIGHT}px` },
+                }, item),
+            }),
+        }), { attachTo: host! })
+
+        try {
+            const viewport = wrapper.element as HTMLElement
+            const remaining = () => viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop
+            await expect.poll(() => viewport.scrollHeight).toBe(PAGE_LENGTH * SHORT_HEIGHT)
+            const offset = viewport.scrollHeight - viewport.clientHeight - SHORT_HEIGHT - 1
+            viewport.scrollTop = offset
+            await expect.poll(() => scrollEvents.at(-1)).toBe(offset)
+
+            viewportHeight.value += adjustment
+            await expect.poll(remaining).toBe(SHORT_HEIGHT + 1 - adjustment)
+            expect(endCount).toBe(0)
+
+            rowHeight.value += adjustment
+            await expect.poll(() => scrollEvents.at(-1)).toBe(offset + adjustment)
+            expect(endCount).toBe(0)
+
+            viewport.scrollTop = viewport.scrollHeight
+            await expect.poll(() => endCount).toBe(1)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
     it('renders bounded DOM nodes for 500 items and recycles invisible items on scroll', async () => {
         const wrapper = mount(VirtualScrollTestFixture, { attachTo: host! })
 

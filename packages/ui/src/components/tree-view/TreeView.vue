@@ -4,7 +4,7 @@ import { getDocument } from '@/lib/env';
 import { cn } from '@/lib/utils';
 import { getOwnedTreeItem, getVisibleTreeItems, isEnabledTreeItem, useTreeFocusContinuity } from '@/lib/tree-focus';
 import TreeViewNode from './TreeViewNode.vue';
-import { getCheckStateMap, getCheckableDescendantIds, isTreeViewLeaf, moveNode, cloneTree, TREE_CHECK_STATES_KEY, TREE_FILTER_VISIBLE_IDS_KEY, TREE_TAB_STOP_ID_KEY } from './tree-view-utils';
+import { getAllDescendantIds, getCheckStateMap, getCheckableDescendantIds, isTreeViewLeaf, moveNode, cloneTree, TREE_CHECK_STATES_KEY, TREE_FILTER_VISIBLE_IDS_KEY, TREE_TAB_STOP_ID_KEY } from './tree-view-utils';
 import { useLocale } from '@/composables/useLocale';
 import type { CheckState, SelectionMode, TreeNode, TreeViewContext } from './types';
 
@@ -353,6 +353,19 @@ const nodesById = computed(() => {
     return index;
 });
 
+const currentDragSource = computed(() => draggedNode.value ? nodesById.value.get(draggedNode.value.id) : undefined);
+const draggedSubtreeIds = computed(() => currentDragSource.value
+    ? new Set(getAllDescendantIds(currentDragSource.value))
+    : undefined);
+
+function getDropTarget(node: TreeNode, type: NonNullable<typeof dropType.value>) {
+    const source = currentDragSource.value;
+    const target = nodesById.value.get(node.id);
+    if (!source || !target || draggedSubtreeIds.value?.has(target.id)) return;
+    if (props.allowDrop && !props.allowDrop(source, target, type)) return;
+    return target;
+}
+
 watch(
     () => loadingKeys.value.size || failedKeys.value.size ? nodesById.value : undefined,
     (index) => {
@@ -417,12 +430,6 @@ function onNodeDragStart(event: DragEvent, node: TreeNode) {
 function onNodeDragOver(event: DragEvent, node: TreeNode, rect: DOMRect, clientY: number) {
     if (!props.draggable || !draggedNode.value) return;
     
-    if (draggedNode.value.id === node.id) {
-        dragOverNode.value = null;
-        dropType.value = null;
-        return;
-    }
-    
     const relativeY = clientY - rect.top;
     let type: 'before' | 'after' | 'inner';
     if (relativeY < rect.height * 0.25) {
@@ -433,16 +440,17 @@ function onNodeDragOver(event: DragEvent, node: TreeNode, rect: DOMRect, clientY
         type = 'inner';
     }
     
-    if (props.allowDrop && !props.allowDrop(draggedNode.value, node, type)) {
+    const target = getDropTarget(node, type);
+    if (!target) {
         dragOverNode.value = null;
         dropType.value = null;
         return;
     }
     
     event.preventDefault();
-    dragOverNode.value = node;
+    dragOverNode.value = target;
     dropType.value = type;
-    emit('node-drag-over', event, node);
+    emit('node-drag-over', event, target);
 }
 
 function onNodeDragEnter(event: DragEvent, node: TreeNode) {
@@ -465,22 +473,24 @@ function onNodeDragEnd(event: DragEvent, node: TreeNode) {
 }
 
 function onNodeDrop(event: DragEvent, node: TreeNode) {
-    if (!props.draggable || !draggedNode.value || !dragOverNode.value || !dropType.value) return;
-    event.preventDefault();
-    
-    const dragId = draggedNode.value.id;
-    const dropId = node.id;
+    const source = currentDragSource.value;
     const type = dropType.value;
-    
-    emit('node-drop', event, node, type);
-    
-    const nextNodes = moveNode(localNodes.value, dragId, dropId, type);
-    localNodes.value = nextNodes;
-    emitNodesUpdate();
-    
+    if (!props.draggable || !source || dragOverNode.value?.id !== node.id || !type) return;
+
+    const target = getDropTarget(node, type);
     draggedNode.value = null;
     dragOverNode.value = null;
     dropType.value = null;
+    if (!target) return;
+
+    const nodes = localNodes.value;
+    const nextNodes = moveNode(nodes, source.id, target.id, type);
+    if (nextNodes === nodes) return;
+
+    event.preventDefault();
+    emit('node-drop', event, target, type);
+    localNodes.value = nextNodes;
+    emitNodesUpdate();
 }
 
 function filter(query: string) {
