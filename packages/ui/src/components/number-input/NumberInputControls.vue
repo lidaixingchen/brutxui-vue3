@@ -81,7 +81,8 @@ function stepValue(direction: 1 | -1, multiplier = 1) {
     const hasDraft = input && input.value !== context.textValue.value
     // 缩写等显示标记沿用当前格式的解析规则。
     const value = hasDraft ? readRawDraft(input.value) ?? parseDraft(input.value) : context.modelValue.value
-    emit('commit', getSteppedNumber(value, direction * multiplier, range.value))
+    const next = getSteppedNumber(value, direction * multiplier, range.value)
+    if (next !== undefined) emit('commit', next)
     if (hasDraft) restoreText()
 }
 
@@ -111,9 +112,9 @@ context.handleMinMaxValue = (boundary) => {
     restoreText()
 }
 context.isIncreaseDisabled = computed(() => !props.editing
-    && getSteppedNumber(context.modelValue.value, 1, range.value) === context.modelValue.value)
+    && getSteppedNumber(context.modelValue.value, 1, range.value) === undefined)
 context.isDecreaseDisabled = computed(() => !props.editing
-    && getSteppedNumber(context.modelValue.value, -1, range.value) === context.modelValue.value)
+    && getSteppedNumber(context.modelValue.value, -1, range.value) === undefined)
 </script>
 
 <template>

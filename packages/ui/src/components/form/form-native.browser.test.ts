@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
-import { defineComponent, h, nextTick, reactive, type Component } from 'vue'
+import { defineComponent, h, nextTick, reactive, ref, type Component } from 'vue'
 import { useField, useFormContext } from 'vee-validate'
 import { mount } from '@/test/browser-mount'
 import DatePicker from '../date-picker/DatePicker.vue'
@@ -29,6 +29,52 @@ function readFormData(form: HTMLFormElement) {
 }
 
 describe('Form 的原生表单交互', () => {
+    it('已编辑表单的原生重置立即使用父组件提供的新初值', async () => {
+        const initialValues = ref<Record<string, unknown>>({ quantity: 1, removed: '旧字段' })
+        const submitted = vi.fn()
+        let context!: ReturnType<typeof useFormContext>
+        const Consumer = defineComponent({
+            setup() {
+                context = useFormContext()
+                return () => field('quantity', NumberInput)
+            },
+        })
+        const fixture = mount({
+            render: () => h(Form, { initialValues: initialValues.value, onSubmit: submitted }, () => [
+                h(Consumer),
+            ]),
+        })
+        try {
+            const form = fixture.element as HTMLFormElement
+            const quantity = page.getByRole('spinbutton')
+            await quantity.fill('2')
+            await userEvent.keyboard('{Tab}')
+            expect(readFormData(form)).toEqual({ quantity: '2' })
+            initialValues.value = { quantity: 3 }
+            await nextTick()
+            expect(readFormData(form)).toEqual({ quantity: '2' })
+
+            form.reset()
+            expect(readFormData(form)).toEqual({ quantity: '3' })
+            form.requestSubmit()
+            await expect.poll(() => submitted.mock.calls).toEqual([[{ quantity: 3 }]])
+            await expect.element(quantity).toHaveAttribute('aria-valuenow', '3')
+
+            const fieldDefault = 4
+            context.resetField('quantity', { value: fieldDefault })
+            await quantity.fill('5')
+            await userEvent.keyboard('{Tab}')
+            expect(readFormData(form)).toEqual({ quantity: '5' })
+            form.reset()
+            expect(readFormData(form)).toEqual({ quantity: String(fieldDefault) })
+            form.requestSubmit()
+            await expect.poll(() => submitted.mock.calls).toEqual([[{ quantity: 3 }], [{ quantity: fieldDefault }]])
+            await expect.element(quantity).toHaveAttribute('aria-valuenow', String(fieldDefault))
+        } finally {
+            fixture.unmount()
+        }
+    })
+
     it('按字段路径定位可见控件，并随字段名称与挂载状态变化', async () => {
         const state = reactive({ name: 'users[0].alias', show: true })
         const validationSchema = { missing: () => '字段未挂载', visit: () => '请选择日期' }

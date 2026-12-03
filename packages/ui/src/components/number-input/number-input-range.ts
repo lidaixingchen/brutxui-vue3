@@ -37,5 +37,6 @@ export function getBoundedNumber(value: number, range: NumberInputRange) {
 export function getSteppedNumber(value: number | null | undefined, multiplier: number, range: NumberInputRange) {
     if (value == null || Number.isNaN(value)) return clampNumber(range.min ?? 0, range)
     const offset = range.step * multiplier
-    return getBoundedNumber(roundArithmetic(value + offset, value, range.step), range)
+    const next = getBoundedNumber(roundArithmetic(value + offset, value, range.step), range)
+    return multiplier !== 0 && Math.sign(next - value) === Math.sign(multiplier) ? next : undefined
 }

@@ -2,7 +2,7 @@ import { computed, getCurrentInstance, nextTick, onBeforeUnmount, ref, toValue, 
 import type { ComponentInternalInstance } from 'vue'
 import { FormContextKey, useForm } from 'vee-validate'
 import type { FormContext, FormValidationResult, PathState, PrivateFormContext, SchemaValidationMode, ValidationOptions } from 'vee-validate'
-import { evaluateSchema, isTypedSchema, normalizedPath } from './form-schema'
+import { copyValues, evaluateSchema, isTypedSchema, normalizedPath } from './form-schema'
 import type { FieldResult, Values } from './form-schema'
 
 type VeeForm = FormContext<Values>
@@ -10,6 +10,19 @@ type SubmitFactory = VeeForm['handleSubmit']['withControlled']
 
 function validField(): FieldResult {
     return { valid: true, errors: [] }
+}
+
+function currentFieldResults(fields: PathState[]): Record<string, FieldResult> {
+    return Object.fromEntries(fields.map(field => {
+        let valid: boolean | undefined
+        return [field.path, {
+            get errors() {
+                valid = field.valid
+                return field.errors
+            },
+            get valid() { return valid ?? field.valid },
+        }]
+    }))
 }
 
 function closestRegisteredPath(path: string, fields: Map<string, PathState>) {
@@ -23,18 +36,20 @@ function closestRegisteredPath(path: string, fields: Map<string, PathState>) {
 }
 
 export function useFormValidation(
-    initialValues: Values | undefined,
+    getInitialValues: () => Values | undefined,
     getSchema: () => unknown,
     beforeValidation: () => void,
     beforeReset: () => void,
 ) {
     const schema = computed(getSchema)
     const hasSchema = computed(() => Boolean(schema.value))
-    const initialSchema = schema.value
-    const values = isTypedSchema(initialSchema) && initialSchema.cast
-        ? initialSchema.cast({ ...initialValues })
-        : initialValues
-    const form = useForm({ initialValues: values })
+    function castInitialValues(values: Values | undefined) {
+        const currentSchema = schema.value
+        return isTypedSchema(currentSchema) && currentSchema.cast
+            ? currentSchema.cast(copyValues({ ...values }))
+            : copyValues(values)
+    }
+    const form = useForm({ initialValues: castInitialValues(getInitialValues()) })
     const validateVeeForm = form.validate
     const validateVeeField = form.validateField
     const resetVeeForm = form.resetForm
@@ -47,10 +62,12 @@ export function useFormValidation(
     const localResetPending = ref(0)
     const isValidating = computed(() => veeIsValidating.value || localResetPending.value > 0)
     let resetRevision = 0
+    let replacementInitialValues: Values | undefined
     let localResetScheduled = false
     let localResetResults: Record<string, FieldResult> | undefined
 
     const { createPathState, getAllPathStates: registeredFields } = context
+    const fieldsByPath = () => new Map(registeredFields().map(field => [normalizedPath(field.path), field]))
     context.createPathState = (path, options) => {
         const validateField = options?.validate
         return createPathState(path, {
@@ -74,6 +91,7 @@ export function useFormValidation(
 
     let revision = 0
     let latestAttempt = 0
+    let latestVisibleAttempt = 0
     let pendingVisibleAttempt = 0
     let pendingSilentAttempt: { id: number; visiblePriority: number } | undefined
     let appliedVisibleAttempt = 0
@@ -99,11 +117,14 @@ export function useFormValidation(
         // 静默校验与显式校验重叠时，显式结果负责最终的错误和有效性。
         const visiblePriority = pendingVisibleAttempt || attempt
         if (silent) pendingSilentAttempt = { id: attempt, visiblePriority }
-        else pendingVisibleAttempt = attempt
+        else {
+            latestVisibleAttempt = attempt
+            pendingVisibleAttempt = attempt
+        }
         veeIsValidating.value = true
         try {
-            const fields = new Map(registeredFields().map(field => [field.path, field]))
-            const evaluated = await evaluateSchema(currentSchema, form.values, fields)
+            const evaluated = await evaluateSchema(currentSchema, form.values, fieldsByPath())
+            const fields = fieldsByPath()
             const fieldResults = new Map<string, FieldResult>()
             for (const [path, result] of evaluated.results) {
                 const fieldPath = closestRegisteredPath(path, fields)
@@ -118,13 +139,12 @@ export function useFormValidation(
             ))
             const current = currentRevision === revision && (silent
                 ? appliedVisibleAttempt < visiblePriority && attempt >= appliedSilentAttempt
-                : attempt >= appliedVisibleAttempt)
+                : attempt === latestVisibleAttempt)
             if (current) {
                 if (silent) appliedSilentAttempt = attempt
                 else appliedVisibleAttempt = attempt
-                const currentFields = new Map(registeredFields().map(field => [field.path, field]))
                 for (const [path, result] of fieldResults) {
-                    const field = currentFields.get(path)
+                    const field = fields.get(path)
                     if (field) {
                         schemaValidity.set(path, result.valid)
                         if (mode === 'force') field.validated = true
@@ -164,8 +184,8 @@ export function useFormValidation(
         beforeValidation()
         const { result, current } = await (takeover ?? runSchemaValidation(mode))
         if (!current && mode !== 'force') {
-            const results = Object.fromEntries(registeredFields().map(({ path, valid, errors }) => [path, { valid, errors }]))
-            return { ...result, results }
+            // vee-validate 会稍后读取结果并写回字段，届时保留字段的最新状态。
+            return { ...result, results: currentFieldResults(registeredFields()) }
         }
         return result
     }
@@ -237,14 +257,20 @@ export function useFormValidation(
         beforeValidation()
         return validateVeeForm(options)
     }
-    const resetForm: VeeForm['resetForm'] = (...args) => {
+    const resetForm: VeeForm['resetForm'] = (state, options) => {
         beforeValidation()
         beforeReset()
         const reset = ++resetRevision
         localResetScheduled = false
         localResetPending.value = 0
         if (hasSchema.value) invalidateSchema()
-        resetVeeForm(...args)
+        const replacement = replacementInitialValues
+        replacementInitialValues = undefined
+        if (replacement && !state?.values) {
+            replaceInitialValues(replacement, state)
+        } else {
+            resetVeeForm(state, options)
+        }
         if (!hasSchema.value) {
             // vee-validate 会在 nextTick 重新检查字段有效性，单独追踪这批规则的完成状态。
             localResetScheduled = true
@@ -255,20 +281,41 @@ export function useFormValidation(
         }
     }
 
+    function replaceInitialValues(values: Values, state: Parameters<VeeForm['resetForm']>[0]) {
+        const fields = new Set(registeredFields())
+        const entries = Object.entries(values)
+        const hasLiteralPaths = entries.some(([key]) => !key || /\.|\[(\d+)\]|^\[.+\]$/.test(key))
+        // 强制重置按路径写入，较长路径先于其父路径，随后恢复初值的字面量键。
+        const resetValues = hasLiteralPaths
+            ? Object.fromEntries(entries.sort(([left], [right]) => right.length - left.length))
+            : values
+        resetVeeForm({ ...state, values: resetValues }, { force: true })
+        // 初值中没有挂载字段的键仍属于值，不能进入受控字段集合。
+        for (const field of registeredFields().filter(field => !fields.has(field))) {
+            context.removePathState(field.path, field.id as number)
+        }
+        context.initialValues.value = copyValues(values)
+        if (hasLiteralPaths) {
+            for (const key of Object.keys(context.values)) delete context.values[key]
+            form.setValues(copyValues(values), false)
+        }
+    }
+
+    watch(getInitialValues, (values) => {
+        if (values === undefined) return
+        replacementInitialValues = castInitialValues(values)
+        if (!form.meta.value.dirty) resetForm()
+    })
+
+    function getResetValues() {
+        return replacementInitialValues ?? form.meta.value.initialValues ?? {}
+    }
+
     function displacePendingFieldRules() {
         const pending = registeredFields().filter(field => field.pending && field.validate)
         if (!pending.length) return
         // 用当前字段状态替换 vee-validate 的在途可见校验。重置安排的静默校验仍执行实际规则。
-        localResetResults = Object.fromEntries(pending.map(field => {
-            let valid: boolean | undefined
-            return [field.path, {
-                get errors() {
-                    valid = field.valid
-                    return field.errors
-                },
-                get valid() { return valid ?? field.valid },
-            }]
-        }))
+        localResetResults = currentFieldResults(pending)
         try {
             for (const field of pending) {
                 const validated = field.validated
@@ -306,5 +353,5 @@ export function useFormValidation(
     Object.assign(context, validation)
     Object.assign(form, validation, { submitForm, handleReset: () => resetForm() })
 
-    return { form, schema, hasSchema, registeredFields }
+    return { form, schema, hasSchema, registeredFields, getResetValues }
 }

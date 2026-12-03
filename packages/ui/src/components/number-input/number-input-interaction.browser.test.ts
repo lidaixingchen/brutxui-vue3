@@ -322,6 +322,73 @@ it('允许最后一个对齐步距并在其后禁用增加按钮', async () => {
     expect(formValue()).toBe('9')
 })
 
+it.each([
+    { entry: '按钮', layout: 'split' },
+    { entry: '方向键', layout: 'stacked' },
+    { entry: '滚轮', layout: 'split' },
+] as const)('未对齐的受控上界通过$entry步进时保持方向', async ({ entry, layout }) => {
+    const max = 0.3
+    const step = 0.2
+    const model = ref(max)
+    const update = vi.fn((value: number | null) => {
+        if (value !== null) model.value = value
+    })
+    const { field, input, increment, decrement, formValue } = mountField({
+        get modelValue() { return model.value },
+        min: 0, max, step, layout, locale: 'en-US',
+        'onUpdate:modelValue': update,
+    })
+    const wheel = (deltaY: number) => input.dispatchEvent(new WheelEvent('wheel', { deltaY, cancelable: true }))
+
+    await expect.element(increment).toBeDisabled()
+    await expect.element(decrement).toBeEnabled()
+    input.focus()
+    if (entry === '按钮') (increment.element() as HTMLButtonElement).click()
+    if (entry === '方向键') await userEvent.keyboard('{ArrowUp}')
+    if (entry === '滚轮') wheel(1)
+    await expect.element(field).toHaveAttribute('aria-valuenow', String(max))
+    await expect.element(field).toHaveAttribute('aria-valuemax', String(max))
+    await expect.element(field).toHaveValue(String(max))
+    expect(formValue()).toBe(String(max))
+    expect(update).not.toHaveBeenCalled()
+
+    if (entry === '按钮') await decrement.click()
+    if (entry === '方向键') await userEvent.keyboard('{ArrowDown}')
+    if (entry === '滚轮') wheel(-1)
+    await expect.element(field).toHaveAttribute('aria-valuenow', String(step))
+    expect(formValue()).toBe(String(step))
+    expect(update).toHaveBeenCalledExactlyOnceWith(step)
+})
+
+it.each([
+    { draft: '0.4', direction: 1, entry: '方向键', min: 0, initial: 0.2, next: undefined },
+    { draft: '0.4', direction: 1, entry: '按钮', min: 0, initial: 0.2, next: undefined },
+    { draft: '0.05', direction: -1, entry: '滚轮', min: 0.1, initial: 0.2, next: undefined },
+    { draft: '0.4', direction: -1, entry: '方向键', min: 0, initial: 0.1, next: 0.2 },
+    { draft: '0.05', direction: 1, entry: '滚轮', min: 0.1, initial: 0.2, next: 0.3 },
+] as const)('越界草稿 $draft 通过$entry按 $direction 步进后提交 $next', async ({ draft, direction, entry, min, initial, next }) => {
+    const model = ref<number>(initial)
+    const update = vi.fn((value: number | null) => {
+        if (value !== null) model.value = value
+    })
+    const { field, input, increment, decrement, formValue } = mountField({
+        get modelValue() { return model.value },
+        min, max: 0.3, step: 0.2, locale: 'en-US',
+        'onUpdate:modelValue': update,
+    })
+    await field.fill(draft)
+    await expect.element(field).toHaveValue(draft)
+    if (entry === '方向键') await userEvent.keyboard(direction > 0 ? '{ArrowUp}' : '{ArrowDown}')
+    if (entry === '按钮') await (direction > 0 ? increment : decrement).click()
+    if (entry === '滚轮') input.dispatchEvent(new WheelEvent('wheel', { deltaY: direction, cancelable: true }))
+
+    const expected = String(next ?? initial)
+    await expect.element(field).toHaveValue(expected)
+    await expect.element(field).toHaveAttribute('aria-valuenow', expected)
+    expect(formValue()).toBe(expected)
+    expect(update.mock.calls).toEqual(next === undefined ? [] : [[next]])
+})
+
 it('边界和步进保留实际小数值，即使本地化显示会四舍五入', async () => {
     const update = vi.fn()
     const min = 0.21

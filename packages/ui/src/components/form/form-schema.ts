@@ -31,7 +31,7 @@ export function isTypedSchema(schema: unknown): schema is TypedSchema {
     return typed?.__type === 'VVTypedSchema' && typeof typed.parse === 'function'
 }
 
-function copyValues<T>(value: T): T {
+export function copyValues<T>(value: T): T {
     if (value === null || typeof value !== 'object') return value
     const original = toRaw(value)
     if (Array.isArray(original)) return original.map(copyValues) as T
@@ -74,13 +74,14 @@ export async function evaluateSchema(
             errors = failure.inner?.length ? failure.inner : [failure]
         }
     } else {
+        const snapshot = copyValues(values)
         errors = await Promise.all(Object.entries(schema as Record<string, Parameters<typeof validateRule>[1]>).map(
             async ([path, rule]) => {
                 const field = fields.get(normalizedPath(path))
-                const result = await validateRule(getFieldValue(values, normalizedPath(path)), rule, {
+                const result = await validateRule(getFieldValue(snapshot, normalizedPath(path)), rule, {
                     name: path,
                     label: field?.label,
-                    values,
+                    values: snapshot,
                     bails: field?.bails ?? true,
                 })
                 return { path, errors: result.errors }

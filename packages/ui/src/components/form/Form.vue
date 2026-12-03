@@ -41,8 +41,8 @@ const formRef = ref<HTMLFormElement | null>(null)
 const controlTargets = new Set<FormControlTarget>()
 let invalidateValidation: (() => void) | undefined
 const nativeReset = useAfterNativeFormReset(resetFields)
-const { form, schema, hasSchema, registeredFields } = useFormValidation(
-    props.initialValues,
+const { form, schema, hasSchema, registeredFields, getResetValues } = useFormValidation(
+    () => props.initialValues,
     () => props.validationSchema,
     nativeReset.flush,
     () => invalidateValidation?.(),
@@ -109,7 +109,7 @@ function onReset(event: Event) {
     const root = formRef.value
     if (!root || event.target !== root || event.defaultPrevented) return
     const paths = new Set(registeredFields().map(field => normalizedPath(field.path)))
-    const initialValues = form.meta.value.initialValues ?? {}
+    const initialValues = getResetValues()
     nativeReset.schedule(event)
     prepareNativeFormReset(root, name => {
         const path = normalizedPath(name)
@@ -186,17 +186,6 @@ async function validate(): Promise<boolean> {
         attempt.finish()
     }
 }
-
-// 引用级监听 initialValues：deep 监听会在父组件传入同值新对象或大对象逐字段变化时
-// 无谓地重置表单并清空错误状态；引用不变（或表单已 dirty）时不重置
-watch(
-    () => props.initialValues,
-    (newValues) => {
-        if (newValues && !form.meta.value.dirty) {
-            form.resetForm({ values: newValues })
-        }
-    },
-)
 
 provide(formContextKey, formContext)
 provide(formControlTargetKey, target => {

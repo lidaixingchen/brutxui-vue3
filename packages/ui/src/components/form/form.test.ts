@@ -671,6 +671,103 @@ describe('Form', () => {
         wrapper.unmount()
     })
 
+    it.each(['挂载', '重挂载'])('整表校验完成时将子路径错误交给当前%s的父字段', async (operation) => {
+        const parentPath = 'users'
+        const childPath = 'users[0].email'
+        const initialValues = { users: [{ email: 'invalid' }] }
+        const parentKey = ref(operation === '挂载' ? undefined : 'old')
+        const pending = deferred<string>()
+        const started = deferred<void>()
+        let isPending = false
+        let context!: ReturnType<typeof useFormContext>
+        const ParentField = defineComponent({
+            setup() {
+                const { errorMessage } = useField(parentPath, undefined, { keepValueOnUnmount: true })
+                return () => h('span', { role: 'alert' }, errorMessage.value)
+            },
+        })
+        const Consumer = defineComponent({
+            setup() {
+                context = useFormContext()
+                return () => parentKey.value === undefined ? null : h(ParentField, { key: parentKey.value })
+            },
+        })
+        const wrapper = mount(Form, {
+            props: {
+                initialValues,
+                validationSchema: {
+                    [childPath]: () => {
+                        if (!isPending) return true
+                        started.resolve()
+                        return pending.promise
+                    },
+                },
+            },
+            slots: { default: () => h(Consumer) },
+        })
+        await flushPromises()
+        isPending = true
+        const result = wrapper.vm.validate()
+        await started.promise
+        parentKey.value = 'current'
+        await flushPromises()
+        expect(context.values).toEqual(initialValues)
+
+        const error = '请输入有效邮箱'
+        pending.resolve(error)
+        await expect(result).resolves.toBe(false)
+        expect(context.errors.value).toEqual({ [parentPath]: error })
+        expect(wrapper.get('[role="alert"]').text()).toBe(error)
+        wrapper.unmount()
+    })
+
+    it('异步规则读取各自的表单值且旧整表校验不会发布错误', async () => {
+        const previous = deferred<void>()
+        const current = deferred<void>()
+        const reads: unknown[] = []
+        const wrapper = mountFormWithField({
+            initialValues: { name: '旧值' },
+            validationSchema: {
+                async name(value: unknown, { form }: Parameters<GenericValidateFunction>[1]) {
+                    await (value === '旧值' ? previous.promise : current.promise)
+                    reads.push(form.name)
+                    return form.name === '旧值' ? '旧值错误' : true
+                },
+            },
+        })
+        const outdated = wrapper.vm.validate()
+        await wrapper.get('input').setValue('新值')
+        const latest = wrapper.vm.validate()
+        previous.resolve()
+        await expect(outdated).resolves.toBe(false)
+        expect(wrapper.get('[data-testid="error"]').text()).toBe('')
+        current.resolve()
+        await expect(latest).resolves.toBe(true)
+        expect(reads).toContain('旧值')
+        expect(reads).toContain('新值')
+        expect(wrapper.get('[data-testid="error"]').text()).toBe('')
+        wrapper.unmount()
+    })
+
+    it('较新的整表校验开始后不发布同一值的旧结果', async () => {
+        const previous = deferred<string>()
+        const current = deferred<true>()
+        const rule = vi.fn<GenericValidateFunction>().mockReturnValue(true)
+        const wrapper = mountFormWithField({ initialValues: { name: '值' }, validationSchema: { name: rule } })
+        await flushPromises()
+        rule.mockReturnValueOnce(previous.promise).mockReturnValueOnce(current.promise)
+        const outdated = wrapper.vm.validate()
+        const latest = wrapper.vm.validate()
+
+        previous.resolve('旧错误')
+        await expect(outdated).resolves.toBe(false)
+        expect(wrapper.get('[data-testid="error"]').text()).toBe('')
+        current.resolve(true)
+        await expect(latest).resolves.toBe(true)
+        expect(wrapper.get('[data-testid="error"]').text()).toBe('')
+        wrapper.unmount()
+    })
+
     it('keeps a direct field error when the field changes immediately after schema removal', async () => {
         const wrapper = mountFormWithField({
             validationSchema: { name: () => 'Schema message' },
@@ -1197,18 +1294,91 @@ describe('Form', () => {
     })
 
     describe('watch initialValues', () => {
-        it('resets form when initialValues change and form is not dirty', async () => {
+        it.each(['干净', '已编辑'])('%s表单更新初值后按新基线重置及提交', async (status) => {
             const wrapper = mount(Form, {
                 props: {
-                    initialValues: { name: 'initial' },
+                    initialValues: { name: '旧值', removed: '旧字段', nested: { retained: '旧嵌套值', removed: '旧嵌套字段' } },
+                },
+                slots: {
+                    default: () => [h(RegisteredField, { name: 'name' }), h(RegisteredField, { name: 'removed' })],
                 },
             })
+            const input = wrapper.get<HTMLInputElement>('input[name="name"]')
+            const removedInput = wrapper.get<HTMLInputElement>('input[name="removed"]')
+            const initialValues = { name: '新值', nested: { retained: '新嵌套值' } }
+            if (status === '已编辑') {
+                await input.setValue('用户编辑')
+                await wrapper.setProps({ initialValues: { name: '中间值' } })
+            }
+            await wrapper.setProps({ initialValues })
+            expect(input.element.value).toBe(status === '已编辑' ? '用户编辑' : initialValues.name)
+            if (status === '已编辑') {
+                wrapper.vm.resetFields()
+                await nextTick()
+            }
+            expect(input.element.value).toBe(initialValues.name)
+            expect(removedInput.element.value).toBe('')
+            await wrapper.get('form').trigger('submit')
+            await flushPromises()
+            expect(wrapper.emitted('submit')).toStrictEqual([[initialValues]])
+            wrapper.unmount()
+        })
 
-            await wrapper.setProps({ initialValues: { name: 'updated' } } as any)
+        it('采用替换初值后由 resetField 设置的字段默认值', async () => {
+            let context!: ReturnType<typeof useFormContext>
+            const Consumer = defineComponent({
+                setup() {
+                    context = useFormContext()
+                    return () => h(RegisteredField, { name: 'name' })
+                },
+            })
+            const wrapper = mount(Form, {
+                props: { initialValues: { name: '原始值' } },
+                slots: { default: () => h(Consumer) },
+            })
+            await wrapper.setProps({ initialValues: { name: '替换值' } })
+            const input = wrapper.get('input')
+            expect(input.element.value).toBe('替换值')
+            const fieldDefault = '字段默认值'
+            context.resetField('name', { value: fieldDefault })
+            await input.setValue('用户编辑')
+
+            wrapper.vm.resetFields()
             await nextTick()
+            expect(input.element.value).toBe(fieldDefault)
+            await wrapper.get('form').trigger('submit')
+            await flushPromises()
+            expect(wrapper.emitted('submit')).toStrictEqual([[{ name: fieldDefault }]])
+            wrapper.unmount()
+        })
 
-            // The watch should have triggered resetForm
-            expect(wrapper.find('form').exists()).toBe(true)
+        it('替换初值时保留字面量路径及真实的受控字段集合', async () => {
+            const name = 'account.name'
+            const initialValues = { account: '账号', [name]: '新名称', metadata: { source: '父组件' } }
+            const submit = vi.fn()
+            const Consumer = defineComponent({
+                setup() {
+                    const { value } = useField(`[${name}]`)
+                    const context = useFormContext()
+                    return () => h('button', {
+                        type: 'button',
+                        onClick: context.handleSubmit.withControlled(submit),
+                    }, String(value.value))
+                },
+            })
+            const wrapper = mount(Form, {
+                props: { initialValues: { [name]: '旧名称', removed: true } },
+                slots: { default: () => h(Consumer) },
+            })
+            await wrapper.setProps({ initialValues })
+            const button = wrapper.get('button')
+            expect(button.text()).toBe(initialValues[name])
+            await button.trigger('click')
+            await wrapper.get('form').trigger('submit')
+            await flushPromises()
+            expect(submit.mock.calls[0]?.[0]).toEqual({ [name]: initialValues[name] })
+            expect(wrapper.emitted('submit')).toEqual([[initialValues]])
+            wrapper.unmount()
         })
 
         it('does not reset form when newValues is undefined', async () => {
