@@ -49,7 +49,7 @@ BrutxUI 针对不同使用场景提供两种互补的分发与交付形态：
 
 生产构建以 TypeScript 和 Vue 的源文件诊断为准，发现类型错误时报告源码位置并停止。产出的声明以 ESM 说明符链接包内模块，支持 TypeScript 的 `Bundler` 和 `NodeNext` 模块解析。
 
-声明映射指向 `dist/sources/` 中对应的 TypeScript 和 Vue 生产源码。安装 npm 包后，支持声明映射的编辑器可从使用位置跳转到这些文件。该目录仅收录声明映射实际引用的生产源码，公开导入路径由 `package.json` 的 `exports` 定义。
+声明映射指向 `dist/sources/` 中对应的 TypeScript 和 Vue 生产源码。安装 npm 包后，支持声明映射的编辑器可从使用位置跳转到这些文件。该目录仅收录声明映射实际引用的生产源码，公开导入路径由 `package.json` 的 `exports` 定义。U1 在独立项目中安装候选 tarball，检查映射对应的源码是否随包交付、坐标能否定位代表性公开符号，并验证 `Bundler` 和 `NodeNext` 类型解析。
 
 ### 4. CLI 编程入口
 
@@ -85,7 +85,9 @@ BrutxUI 针对不同使用场景提供两种互补的分发与交付形态：
 
 项目配置使用 `components.json` v1，必填字段见 [CLI 配置说明](../../apps/docs/guide/cli.md#配置文件-components-json)。配置无效时，`init --force` 停止并报告错误，`doctor` 报告待修正的字段。按项目实际路径和别名手动修正配置后再执行命令。
 
-1. **部分安装 (`brutx-vue add`)**：默认保留内容与注册表不同的已有文件。若只完成部分安装，命令会列出待处理文件，`brutx-vue list` 会显示 `partial`。
+CLI 在项目的 `.brutx/manifest.json` 中登记组件管理状态，包括项目相对文件路径、逐文件内容来源、注册表来源及版本，以及 npm 安装目标与待处理项。旧记录缺少可确认的逐文件来源时，恢复流程会保留该限制并提示手工处理。
+
+1. **部分安装 (`brutx-vue add`)**：默认保留内容与注册表不同的已有文件。存在 `pendingFiles` 或 `pendingNpmDependencies` 时，`brutx-vue list` 的状态列会显示 `partial`，机器调用可使用 `list --json` 读取相应字段。
 2. **差异对比 (`brutx-vue diff`)**：
    - `brutx-vue diff <component>` 按项目配置的安装路径比较上游与本地内容，覆盖组件目录和放在共享目录中的辅助文件。
    - 对有安装清单的组件，命令也比较其中登记的 npm 运行时依赖和注册表组件依赖。任一声明变化都会使组件显示为 `modified`，即使所有文件内容相同。JSON 的 `dependencyDeclarationsChanged` 表示声明是否变化，`integrityStatus` 继续表示已安装与所选注册表版本的文件交付状态。缺少安装清单或无法获取上游条目时，JSON 省略声明比较结果。
@@ -103,6 +105,7 @@ BrutxUI 针对不同使用场景提供两种互补的分发与交付形态：
    `doctor --fix-only inject-css-tokens` 与初始化共用 CSS 规划器。入口缺失时，预览和执行按配置生成入口及相应的内联令牌或独立令牌文件导入。
 
    初始化和诊断通过同一规则定位项目工具文件。解析后的别名带 `.ts`、`.js`、`.mts`、`.mjs` 或 `.cjs` 后缀时使用指定文件，省略后缀时按上述顺序查找已有文件。没有现有文件时，使用 `jsconfig.json` 的 JavaScript 项目创建 `.js` 文件，其余项目创建 `.ts` 文件。`doctor --fix-only add-cn-function` 补齐已有工具文件缺失的 `cn` 与 `FOCUS_RING_CLASSES` 导出，保留现有实现、导入以及项目模块解析得到的转导出。生成的 JavaScript 工具函数遵循项目的 ESM 或 CommonJS 格式，并提供严格类型检查所需的 JSDoc。
+6. **项目物料清单 (`brutx-vue doctor --sbom`)** 从安装清单导出 CycloneDX 1.5。CLI 按已登记的工作区与安装目标读取实际可用的直接 npm 依赖，默认安装使用项目目录。待安装目标留在安装清单中。消费端从 `metadata.tools.components` 读取 CLI 身份，并通过 `bom-ref` 关联顶层 `dependencies`。命令参数见 [供应链安全与合规](../../apps/docs/guide/security.md)。
 
 ---
 

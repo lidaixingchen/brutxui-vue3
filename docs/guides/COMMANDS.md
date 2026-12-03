@@ -40,8 +40,8 @@ git push --no-follow-tags origin main → 等待同一提交 CI 成功 → git p
 | --- | --- | --- |
 | `pnpm changeset` | 交互式生成变更说明文档（放入 `.changeset/*.md`，PR 阶段执行） | 根目录 |
 | `pnpm release:prepare` | 发布准备一体化：工作区守卫 + 消费 changeset 升级版本 + 生成包与根 CHANGELOG 并自动提交 | 根目录 |
-| `pnpm release:check` | 本地发布门禁全量检查（构建/契约/消费者/发布状态机，`pnpm release` 是其同名别名） | 根目录 |
-| `pnpm release:tag` | 基于当前 UI 包版本打本地 Git Tag `v<version>`（`--force` 支持覆盖重打） | 根目录 |
+| `pnpm release:check` | 本地发布门禁（构建、单测、类型、lint、静态契约、U1/C1 消费者场景、发布测试，也可用 `pnpm release`） | 根目录 |
+| `pnpm release:tag` | 基于当前 UI 包版本打本地 Git Tag `v<version>`（`--dry-run` 预演，`--force` 重打） | 根目录 |
 | `pnpm version-packages` | 底层调用 `changeset version`（`release:prepare` 已内置，无需手动前置运行） | 根目录 |
 | `pnpm changelog` | 单独生成根 `CHANGELOG.md` 最新版本段（`release:prepare` 已内置，通常无需手动） | 根目录 |
 | `pnpm changelog:dry` | 预览即将生成的 changelog 内容，不写入文件 | 根目录 |
@@ -102,7 +102,8 @@ Bench 要求两份结果包含同一组有效测量；缺失、损坏或测试�
 | `pnpm --filter brutx-ui-vue size` | 输出完整 ESM、Button 按需入口与 CSS 体积，仅按需入口检查硬预算 | 根目录 |
 | `pnpm --filter brutx-ui-vue size:why` | 打开可视化打包分析器，定位体积增长的具体模块与依赖 | 根目录 |
 | `pnpm --filter brutx-ui-vue check:isolation` | 检查产物依赖隔离性，防止未外部化的重型库被打包进 dist | 根目录 |
-| `pnpm --filter brutx-ui-vue test:package` | 冒烟测试：模拟纯 ESM 消费端环境，测试 120+ 子路径解析 | 根目录 |
+| `pnpm --filter brutx-ui-vue test:package` | 检查工作区生产产物的公开入口解析与加载 | 根目录 |
+| `pnpm test:consumers --filter U1` | 安装候选 UI tarball，核对公开入口、声明映射所指源码与坐标，并运行消费端类型检查和构建 | 根目录 |
 
 ---
 

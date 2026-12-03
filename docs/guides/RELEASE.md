@@ -5,16 +5,16 @@
 ## 速查清单（TL;DR）
 
 在 main 分支用 `git status` 审视工作区，确保本次发布改动全部已提交，然后执行以下命令。
+若本批仍缺 Changeset，先运行 `pnpm changeset` 声明并确认变更已提交。
 
 ```bash
-pnpm changeset             # ① 声明变更（PR 时已声明则跳过）
-pnpm release:prepare       # ② 守卫 + bump 版本 + 生成包/根 CHANGELOG + 自动提交（一条命令）
-pnpm release:check         # ③ 本地全量门禁检验（构建/契约/消费者/发布状态机）（或 pnpm release）
-pnpm release:tag           # ④ 自动读 ui 版本打 annotated tag v<version>
-git push --no-follow-tags origin main       # ⑤ 推送待发布提交
+pnpm release:prepare       # 守卫、提升版本、生成包和根 CHANGELOG，并自动提交
+pnpm release:check         # 本地门禁检验，也可用 pnpm release
+pnpm release:tag           # 读取 UI 版本并创建附注标签 v<version>
+git push --no-follow-tags origin main       # 推送待发布提交
 gh run list --workflow ci.yml --branch main --event push --commit "$(git rev-parse 'refs/tags/v<version>^{commit}')"
-gh run watch <run-id> --exit-status  # ⑥ 等待该提交的 CI 成功
-git push --no-follow-tags origin refs/tags/v<version>:refs/tags/v<version>  # ⑦ 推送本次发行 tag
+gh run watch <run-id> --exit-status  # 等待该提交的 CI 成功
+git push --no-follow-tags origin refs/tags/v<version>:refs/tags/v<version>  # 推送本次发行 tag
 ```
 
 > [!NOTE]
@@ -29,8 +29,8 @@ git push --no-follow-tags origin refs/tags/v<version>:refs/tags/v<version>  # �
 |---|---|
 |`pnpm changeset`|交互式声明变更（PR 时使用）|
 |`pnpm release:prepare`|版本准备：守卫 + `version-packages` + 根 CHANGELOG + 自动提交|
-|`pnpm release:check`|发布前全量门禁检查：构建 + 单测 + 静态契约 + 消费者构建 + 发布状态机演练（`pnpm release` 同名别名）|
-|`pnpm release:tag`|校验版本与提交一致后，打 annotated tag `v<version>`；`--force` 覆盖重打|
+|`pnpm release:check`|运行构建、单测、类型与 lint 检查、静态契约、U1/C1 消费者场景和发布测试（也可用 `pnpm release`）|
+|`pnpm release:tag`|读取当前 UI 包版本，在当前提交创建附注标签 `v<version>`，支持 `--dry-run` 预演和 `--force` 重打|
 |`pnpm test:release`|发布协调状态机与工具链 provenance 单独演练测试|
 |`pnpm changelog[:dry]`|单独生成/预览根 CHANGELOG（`release:prepare` 已内置，一般无需手动）|
 
@@ -49,18 +49,18 @@ git push --no-follow-tags origin refs/tags/v<version>:refs/tags/v<version>  # �
    - 进入预发布时，使用单段 SemVer 渠道名，例如 `pnpm changeset pre enter preview-next`。渠道名可包含英文字母、数字和连字符，纯数字标识遵循 SemVer 的前导零规则。Changesets 使用预发布后缀中第一个点号后的字段递增序号，活跃的预发布状态须在实际版本提升前通过渠道名检查。
    - Changesets 在当前提交的隔离副本中生成版本号、各包 CHANGELOG 和声明消费结果。脚本在 Git 公共目录保存版本与根日志文件的原始内容及目标内容，然后逐项写入并提交。版本提交为 `chore(release): 更新工作区版本`，正文列出本次变更包与目标版本。
    - Changesets 的变更声明与版本提交均由[项目提交信息生成器](../../scripts/release/changeset-commit.mjs)生成，遵循中文 Conventional Commits 格式并通过同一套 commitlint 校验；生成器不追加 `[skip ci]`
-   - `pnpm changelog` → 更新根 CHANGELOG + 自动归档旧版本
+   - 使用内置 Changelog 生成器更新根 CHANGELOG 并归档旧版本。
    - 自动提交根 CHANGELOG（`docs: 更新根 CHANGELOG 至 <version>[并归档 ...]`）
-   - 版本或根日志阶段中断时，修复失败原因后，在原工作区重跑 `pnpm release:prepare`。脚本核对版本与日志提交，继续完成待提交的输出。两阶段都使用独立索引，并以原提交为条件推进发起发布的分支。Git 在同一次索引合并中检查并更新本次提交涉及的暂存项，保留无关暂存和未暂存改动。若发起分支已推进，先核对并发提交与本次计划。发布路径或 Changesets 输入如有本地冲突，先保留并移开这些改动。该仓库的所有 Git 工作树均须等发布准备完成后才可打 tag。
+   - 版本或根日志阶段中断时，修复失败原因后，在原工作树切回发起发布时的 Git 引用，重跑 `pnpm release:prepare`。脚本根据已记录的计划继续完成提交或原暂存区同步，保留无关的暂存和未暂存改动。若暂存区同步失败，当前引用可能已经指向本阶段的发布提交。若发起分支存在并发提交，先核对提交与本次计划。发布路径或 Changesets 输入如有本地冲突，先保留并移开这些改动。该仓库的所有 Git 工作树均须等发布准备完成后才可打 tag。
 
-3. **`pnpm release:check`（或 `pnpm release`）**：本地全量发布门禁检验
-   - 执行 `turbo run build test typecheck lint`
+3. **`pnpm release:check`（或 `pnpm release`）**：本地发布门禁检验
+   - 执行 `pnpm exec turbo run build:artifact test typecheck:source lint:source`
    - 运行静态契约检查（`check:contracts`）
-   - 运行真实消费者安装构建矩阵（`test-consumers`）
+   - 运行默认消费者安装构建场景 U1/C1（`pnpm test:consumers`）。main push CI 和云端发布协调器均验收 U1/C1/C3。
    - 运行发布状态机与 provenance 演练（`test:release`）
    - 每轮检查启动时都会更新 `tmp/release-check.json`。打 tag 或预演时，仅在最近开始的一轮已通过且对应当前提交时显示通过提示。
 
-4. **`pnpm release:tag`**：自动读取 UI 包版本打 `v<version>` tag。tag 命名以 UI 包版本为主（如 `v0.10.0`），CLI 版本不单独打 tag。若 tag 已存在且指向当前提交，自动视为已完成。
+4. **`pnpm release:tag`**：检查发布准备已完成及已跟踪文件干净，再为当前提交创建 UI 版本对应的 `v<version>` tag。UI 与 CLI 共用发行 tag。若 tag 已存在且指向当前提交，自动视为已完成。
 
 5. **推送**：先执行 `git push --no-follow-tags origin main` 并等待同一提交的 CI 成功，再执行 `git push --no-follow-tags origin refs/tags/v<version>:refs/tags/v<version>`。发布工作流绑定该 CI 记录，随后构建签名产物并调用云端发布状态机协调器（`publish.yml`）。若对应 CI 正在运行，发布工作流等待其结果。
 

@@ -166,6 +166,8 @@
 - `.theme-pastel`（柔和风格，8px 圆角）
 - `.theme-mono`（黑白灰度风格，4px 边框）
 
+组件子树使用 `provideTheme({ target })`，嵌入式应用可通过插件传入各自的主题容器。变化中的目标用模板 ref 传递，组件内通过 `useTheme()` 读取当前作用域。目标释放后恢复宿主最近声明的预设、颜色模式和自定义变量，保留内联变量的优先级。应用挂载和水合初始化见 [主题定制](../../apps/docs/guide/theme.md)。
+
 ### 文档主题实验室
 
 `apps/docs/guide/theme-playground.md` 和 `apps/docs/.vitepress/theme/components/ThemePlayground.vue` 是 docs-only 的主题调试工具，用于生成 `.theme-custom` CSS、预览 token 效果、检查对比度和 token 覆盖率。除非用户明确要求沉淀为可安装组件，否则不要把它加入 `packages/ui`、registry 或 `useTheme()` 的公开 API。

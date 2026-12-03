@@ -46,6 +46,7 @@
 
 - **文本默认值与优先级**：文本 props 默认值设为 `undefined`，通过 `useLocale()` 的 `t()` 函数提供默认文本；优先级链为 `props > t() > zh-CN 回退`。
 - **翻译函数调用**：可翻译文本使用 `t('componentName.key')` 访问，含插值的使用 `t('key', { param: value })`。
+- **表单向导的受控值**：`FormWizard` 用父组件回传的 `modelValue` 校验步骤、决定导航，并将该值用于 `complete` 事件。同一轮的多个字段增量依次合并到已回传的值。测试应覆盖父组件接受、改写或拒绝更新，以及步骤按稳定 `id` 重排的情况。
 - **复合过滤条件数据流**：多输入构成一个过滤条件（DataTable 模式）时，子组件 emit 增量（空值传 null）、父级按列函数式合并；严禁使用本地 draft 常驻（违反单向数据流，外部程序化设置会与 draft 冲突）。
 
 ### 5. 组合式函数状态契约 (Composable State Contract)
@@ -81,7 +82,7 @@
 注册表是**生成式**的：`packages/ui/scripts/prebuild-scan.ts` 通过 AST 扫描 `packages/ui/src/components/` 自动生成 `packages/ui/registry-manifest.json`（组件文件清单）；`packages/registry/scripts/build-registry.ts` 读取该清单与 `packages/shared/src/component-metadata.ts` 中的人工元数据，合并后从源码读取、重写导入路径、提取依赖，自动生成 `packages/registry/registry/*.json` 和 `index.json`（**这些产物不入库**，git 不跟踪，发布时由 CI 基于最新源码构建并上传为 GitHub Release 资产）。**不要手动编写 registry JSON**——未在 `COMPONENTS` 中登记的组件不会进入 `index.json`，CLI 也无法安装。
 
 - 新增组件时运行根目录脚手架，同时登记元数据与 `packages/ui/api-contract.ts`，再由统一 `generate` 生成投影。Registry 使用同一公开契约构造 index，内部 helper、共享类型与运行时依赖随源码闭包交付；构建后运行 `pnpm --filter brutx-registry-vue validate`。
-- `pnpm --filter brutx-registry-vue validate` 会执行三道一致性校验：① 源码目录 ↔ `registry-manifest.json`（防止清单与源码不同步）；② `{name}.json` ↔ `index.json`（防止手写孤儿 JSON）；③ 字段完整性。
+- `pnpm --filter brutx-registry-vue validate` 先校验落盘条目、索引、发布清单及 SBOM，再从当前源码编译并比较条目和索引的完整 JSON。它同时检查公开入口、组件元数据和双语文档站资源。快照细节见 [生成与构建机制](../architecture/生成与构建机制.md#registry-产物)。
 
 > [!IMPORTANT]
 > **CI 强制检查**
