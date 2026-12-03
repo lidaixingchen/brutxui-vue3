@@ -74,6 +74,46 @@ it('keeps the focused day and arrow navigation when a controlled range replaces 
     await expect.poll(() => updates).toEqual([range(14, 14), range(15, 15)])
 })
 
+it.each([18, 19])('applies an external range ending on day %i during a newer preview', async (end) => {
+    const { value, updates } = mountRange(DatePickerRangePanel)
+    await userEvent.click(await calendarDay(14))
+    await userEvent.hover(await calendarDay(18))
+    await expect.poll(() => value.value).toEqual(range(14, 18))
+    await userEvent.hover(await calendarDay(20))
+    await expect.poll(() => value.value).toEqual(range(14, 20))
+
+    value.value = range(14, end)
+    const expectedDays = Array.from({ length: end - 13 }, (_, index) => index + 14)
+    await expect.poll(highlightedDays).toEqual(expectedDays)
+    expect(updates).toEqual([range(14, 14), range(14, 18), range(14, 20)])
+
+    const nextDay = await calendarDay(22)
+    nextDay.focus()
+    await userEvent.keyboard('[Enter]')
+    await expect.poll(() => updates.at(-1)).toEqual(range(22, 22))
+})
+
+it('moves to an external cross-year range during a preview and starts a new draft', async () => {
+    const { value, updates } = mountRange(DatePickerRangePanel)
+    await userEvent.click(await calendarDay(14))
+    await userEvent.hover(await calendarDay(18))
+    await expect.poll(() => value.value).toEqual(range(14, 18))
+
+    const navigation = document.querySelector<HTMLElement>('.vc-next')!
+    navigation.focus()
+    value.value = [new Date(2031, 7, 18), new Date(2031, 7, 20)]
+    await expect.poll(() => document.querySelector('.vc-title')?.textContent?.trim()).toBe('August 2031')
+    await expect.poll(highlightedDays).toEqual([18, 19, 20])
+    expect(updates).toEqual([range(14, 14), range(14, 18)])
+    expect(document.activeElement).toBe(navigation)
+
+    const day = await calendarDay(22)
+    day.focus()
+    await userEvent.keyboard('[Enter]')
+    const newStart = new Date(2031, 7, 22)
+    await expect.poll(() => updates.at(-1)).toEqual([newStart, newStart])
+})
+
 it('restores the latest accepted range when a controlled parent rejects clear during a second preview', async () => {
     const { value, updates, ignoreUpdates } = mountRange(DatePickerRangePanel)
     await userEvent.click(await calendarDay(14))
@@ -135,4 +175,35 @@ it('selects a bounded range across years 0099 and 0100 using the calendar grid',
         .find(button => button.textContent?.trim() === 'Confirm')!
     await userEvent.click(confirm)
     expect(updates.at(-1)).toEqual([start, end])
+})
+
+it('continues the latest batched preview across months and keeps the endpoint month on completion', async () => {
+    const { value, updates } = mountRange(DatePickerRangePanel)
+    const start = new Date(2026, 5, 28)
+    const end = new Date(2026, 6, 2)
+    const title = () => document.querySelector('.vc-title')?.textContent?.trim()
+
+    await calendarDay(10)
+    await userEvent.click(document.querySelector<HTMLElement>('.vc-next')!)
+    await expect.poll(title).toBe('June 2026')
+    await userEvent.click(await calendarDay(28))
+    await expect.poll(() => value.value).toEqual([start, start])
+    await expect.poll(() => findDay(30)).toBeDefined()
+    findDay(29)!.dispatchEvent(new MouseEvent('mouseenter'))
+    findDay(30)!.dispatchEvent(new MouseEvent('mouseenter'))
+    await expect.poll(() => value.value).toEqual([start, new Date(2026, 5, 30)])
+
+    const juneEnd = await calendarDay(30)
+    juneEnd.focus()
+    await userEvent.keyboard('[ArrowRight]')
+    await expect.poll(title).toBe('July 2026')
+    await userEvent.hover(await calendarDay(2))
+    await expect.poll(() => value.value).toEqual([start, end])
+    const endOfRange = await calendarDay(2)
+    endOfRange.focus()
+    await userEvent.keyboard('[Enter]')
+    await expect.poll(() => updates.slice(-2)).toEqual([[start, end], [start, end]])
+    expect(title()).toBe('July 2026')
+    expect(document.activeElement).toBe(endOfRange)
+    await expect.poll(highlightedDays).toEqual([1, 2])
 })

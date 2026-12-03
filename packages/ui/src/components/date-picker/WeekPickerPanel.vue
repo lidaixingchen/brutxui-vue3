@@ -21,6 +21,7 @@ import { ChevronLeft, ChevronRight } from '@lucide/vue'
 import { cn } from '@/lib/utils'
 import { brutalPress } from '@/lib/brutal-interaction-variants'
 import { useLocale } from '@/composables/useLocale'
+import { zhCN } from '@/locales/zh-CN'
 import { getWeekStartDate } from '@/lib/date'
 import { datePickerPanelVariants, datePickerShortcutListVariants, datePickerShortcutVariants } from './date-picker-variants'
 import { type DatePickerShortcut } from './types'
@@ -55,7 +56,8 @@ const emit = defineEmits<{
     clear: []
 }>()
 
-const { t } = useLocale()
+const { locale, t } = useLocale()
+const datePickerLocale = computed(() => locale.value.code ?? zhCN.code)
 const { dayListeners, fromDayEvent } = useCalendarDayEvents()
 const onCalendarUpdate = fromDayEvent(handleUpdate)
 
@@ -179,6 +181,7 @@ function getShortcutClasses(shortcut: DatePickerShortcut): string {
             <div :class="rootClasses">
                 <DatePicker
                     :model-value="modelValue"
+                    :locale="datePickerLocale"
                     mode="date"
                     :min-date="minDate"
                     :max-date="maxDate"

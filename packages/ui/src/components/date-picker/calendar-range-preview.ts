@@ -5,19 +5,23 @@ export interface CalendarRange {
     end: Date
 }
 
+export function isSameCalendarRange(a: CalendarRange, b: CalendarRange) {
+    return a.start.getTime() === b.start.getTime() && a.end.getTime() === b.end.getTime()
+}
+
 export function useCalendarRangePreview(
     getModelValue: () => CalendarRange | null,
     cancelCalendarDrag: (value: CalendarRange | null) => void,
 ) {
     const modelValue = shallowRef(getModelValue())
-    const previews: CalendarRange[] = []
+    let preview: CalendarRange | undefined
 
     function hasPreview() {
-        return previews.length > 0
+        return preview !== undefined
     }
 
     function finishPreview() {
-        previews.length = 0
+        preview = undefined
     }
 
     function cancelPreview(value = getModelValue()) {
@@ -28,14 +32,12 @@ export function useCalendarRangePreview(
     }
 
     function recordPreview(value: CalendarRange) {
-        previews.push(value)
+        preview = value
     }
 
     watch(getModelValue, (value) => {
         // 接受拖动预览时保留日历的原选区，拖动状态继续由日历维护。
-        if (value && previews.some(({ start, end }) =>
-            start.getTime() === value.start.getTime() && end.getTime() === value.end.getTime(),
-        )) return
+        if (value && preview && isSameCalendarRange(value, preview)) return
 
         cancelPreview(value)
     })

@@ -165,14 +165,14 @@ describe('real v-calendar selection events', () => {
         expect(wrapper.emitted('update:modelValue')).toEqual([[range(14, 18)], [range(14, 18)]])
     })
 
-    it('keeps the drag anchor on delayed preview acceptance and replaces it for an external update', async () => {
+    it('keeps the drag anchor when the current preview is accepted and replaces it for an external update', async () => {
         const wrapper = mount(DatePickerRangePanel, { ...options, props: { modelValue: range(10, 11) } })
         await waitForCalendar()
         await click(day(14))
         day(18).dispatchEvent(new MouseEvent('mouseenter'))
         await flushPromises()
 
-        await wrapper.setProps({ modelValue: range(14, 14) })
+        await wrapper.setProps({ modelValue: range(14, 18) })
         await flushPromises()
         day(19).dispatchEvent(new MouseEvent('mouseenter'))
         await flushPromises()

@@ -249,7 +249,11 @@ Supports `YYYY`, `YY`, `MM`, `DD`, `HH`, `mm`, `ss`, `WW` (ISO week number) toke
 
 `YYYY` pads shorter years with leading zeros, as in `0099` and `0999`. The calendar displays and selects dates in their actual calendar year. Ranges can cross year boundaries within `minDate` and `maxDate`. The native form fields of `DatePicker` and `DateTimePicker` use the same year format. With `YYYY-WW`, the year is the ISO week year, and parsing returns the Monday of that week.
 
-Setting `modelValue` synchronizes the display of the date pickers and their panels. User selection and clearing emit `update:modelValue`. The range panel also uses this event to publish a preview before the end date is selected. Confirming in a popup picker commits the current value and emits `change`.
+Setting `modelValue` synchronizes the display of the date pickers and their panels. Open date, date range, and date-time panels follow external changes to a different month, using the start date for a range. Changes within the same month preserve the month the user is browsing.
+
+User selection and clearing emit `update:modelValue`. The range panel also uses this event to publish a preview before the end date is selected. Returning the current preview from the parent keeps the selection in progress, while supplying another range ends the preview. Confirming in a popup picker commits the current value and emits `change`.
+
+Month and weekday labels and accessible date names in the date, date range, date-time, and week panels follow the `useLocale()` language pack. The first day of the week follows the component settings.
 
 `TimePicker` and `DateTimePicker` edit times in the local time zone. When clocks fall back and the edited local time occurs twice, the picker keeps the previous instant's UTC offset when possible. When clocks spring forward, a local time within the skipped interval moves forward by the length of the gap, following JavaScript `Date` behavior.
 

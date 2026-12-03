@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed, defineComponent, h, useTemplateRef } from 'vue'
+import { computed, defineComponent, h, nextTick, useTemplateRef, watch } from 'vue'
 import { DatePicker, useCalendar, type createDatePicker } from 'v-calendar'
 import 'v-calendar/style.css'
+import { useLocale } from '@/composables/useLocale'
+import { zhCN } from '@/locales/zh-CN'
 import CalendarNavigation from './CalendarNavigation.vue'
-import type { CalendarRange } from './calendar-range-preview'
+import { isSameCalendarRange, type CalendarRange } from './calendar-range-preview'
 import { fromCalendarDate, mapCalendarValue, toCalendarDate } from './calendar-year'
 
 const props = defineProps<{
@@ -18,16 +20,40 @@ const emit = defineEmits<{
 }>()
 
 type CalendarContext = ReturnType<typeof createDatePicker>
-type CalendarInstance = Pick<CalendarContext, 'updateValue'> & {
+type CalendarInstance = Pick<CalendarContext, 'move' | 'updateValue'> & {
     isDragging: boolean
     dateParts: CalendarContext['dateParts']['value']
     locale: CalendarContext['locale']['value']
 }
 const calendar = useTemplateRef<CalendarInstance>('calendar')
-const anchor = props.modelValue instanceof Date ? props.modelValue : props.modelValue?.start
-const initialDate = toCalendarDate(anchor && Number.isFinite(anchor.getTime()) ? anchor : new Date())
-const initialPage = { year: initialDate.getFullYear(), month: initialDate.getMonth() + 1 }
 const selection = computed(() => mapCalendarValue(props.modelValue, toCalendarDate))
+
+function selectionPage(value: Date | CalendarRange | null) {
+    const date = value instanceof Date ? value : value?.start
+    if (!date || !Number.isFinite(date.getTime())) return undefined
+    return { year: date.getFullYear(), month: date.getMonth() + 1 }
+}
+
+const initialPage = computed(() => selectionPage(selection.value) ?? selectionPage(toCalendarDate(new Date())))
+let completedRange: CalendarRange | undefined
+
+watch(selection, async (value, previous) => {
+    const echoedRange = value && !(value instanceof Date) && completedRange
+        && isSameCalendarRange(value, completedRange)
+    completedRange = undefined
+    const page = selectionPage(value)
+    const previousPage = selectionPage(previous)
+    // 范围完成时保留结束日期所在的页面，外部跨月更新定位到范围起点。
+    if (echoedRange || !page || (page.year === previousPage?.year && page.month === previousPage.month)) return
+    await nextTick()
+    const currentPage = selectionPage(selection.value)
+    if (page.year === currentPage?.year && page.month === currentPage.month) {
+        void calendar.value?.move(page, { transition: 'none' })
+    }
+})
+
+const { locale } = useLocale()
+const datePickerLocale = computed(() => locale.value.code ?? zhCN.code)
 const minDate = computed(() => props.minDate && toCalendarDate(props.minDate))
 const maxDate = computed(() => props.maxDate && toCalendarDate(props.maxDate))
 
@@ -63,10 +89,12 @@ const CalendarTitle = defineComponent({
 })
 
 function handleUpdate(value: Date | CalendarRange | null) {
+    completedRange = value && !(value instanceof Date) ? value : undefined
     emit('update:modelValue', mapCalendarValue(value, fromCalendarDate))
 }
 
 function handleDrag(value: CalendarRange | null) {
+    completedRange = undefined
     if (value) emit('drag', { start: fromCalendarDate(value.start), end: fromCalendarDate(value.end) })
 }
 
@@ -78,6 +106,7 @@ const selectedRange = computed(() => {
 
 function finishDrag(value: CalendarRange | null) {
     void calendar.value?.updateValue(mapCalendarValue(value, toCalendarDate), { dragging: false })
+    completedRange = undefined
 }
 
 defineExpose({ isDragging, selectedRange, finishDrag })
@@ -87,6 +116,7 @@ defineExpose({ isDragging, selectedRange, finishDrag })
     <DatePicker
         ref="calendar"
         :model-value="selection"
+        :locale="datePickerLocale"
         :min-date="minDate"
         :max-date="maxDate"
         :initial-page="initialPage"
