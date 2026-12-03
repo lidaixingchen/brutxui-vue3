@@ -13,7 +13,7 @@ export function registryPublicationDirectory(outputDir: string): string {
     return path.join(path.dirname(absolute), '.cache', 'brutx-registry', path.basename(absolute));
 }
 
-function isMissingPath(error: unknown): boolean {
+export function isMissingPath(error: unknown): boolean {
     return error instanceof Error && (
         (error as NodeJS.ErrnoException).code === 'ENOENT' || error.message.startsWith('ENOENT:')
     );

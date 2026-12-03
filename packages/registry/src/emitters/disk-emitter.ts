@@ -13,7 +13,7 @@ import {
     SBOM_FILENAME,
     isRegistryItemEntry,
 } from './snapshot-contract.js';
-import { REGISTRY_PREVIOUS_DIRECTORY, withRegistrySnapshot } from './snapshot-publication.js';
+import { REGISTRY_PREVIOUS_DIRECTORY, isMissingPath, withRegistrySnapshot } from './snapshot-publication.js';
 
 export { INDEX_FILENAME, MANIFEST_FILENAME, SBOM_FILENAME } from './snapshot-contract.js';
 
@@ -57,7 +57,8 @@ export class DiskEmitter {
                 files.set(SBOM_FILENAME, result.sbom);
 
                 for (const [name, data] of files) {
-                    await this.fs.writeJson(path.join(candidateDir, name), data, { spaces });
+                    const filename = await this.unoccupiedCandidatePath(candidateDir, name);
+                    await this.fs.writeJson(filename, data, { spaces });
                 }
                 await readRegistrySnapshot(this.fs, candidateDir);
 
@@ -72,7 +73,8 @@ export class DiskEmitter {
                             }
                             continue;
                         }
-                        if (isRegistryItemEntry(entry)) {
+                        const candidatePath = await this.unoccupiedCandidatePath(candidateDir, entry.name);
+                        if (isRegistryItemEntry(entry, files.keys())) {
                             cleanedCount++;
                             continue;
                         }
@@ -81,7 +83,7 @@ export class DiskEmitter {
                             writtenCount++;
                             continue;
                         }
-                        await this.copyEntry(outputDir, candidateDir, entry.name);
+                        await this.copyEntry(outputDir, entry.name, candidatePath);
                     }
                 }
                 return { result, emitted: { writtenCount, cleanedCount } };
@@ -108,8 +110,12 @@ export class DiskEmitter {
             return this.publishCandidate(transactionDir, directory, async candidateDir => {
                 for (const entry of entries) {
                     if (!isDependencyGraphArtifact(entry.name)) {
-                        await this.copyEntry(directory, candidateDir, entry.name);
+                        const candidatePath = await this.unoccupiedCandidatePath(candidateDir, entry.name);
+                        await this.copyEntry(directory, entry.name, candidatePath);
                     }
+                }
+                for (const name of DEPENDENCY_GRAPH_FILES) {
+                    await this.unoccupiedCandidatePath(candidateDir, name);
                 }
                 for (const name of DEPENDENCY_GRAPH_FILES) {
                     await writeDependencyGraphArtifact(this.fs, candidateDir, name, items);
@@ -119,8 +125,19 @@ export class DiskEmitter {
         });
     }
 
-    private async copyEntry(sourceDir: string, targetDir: string, name: string): Promise<void> {
-        await this.fs.copy(path.join(sourceDir, name), path.join(targetDir, name), { verbatimSymlinks: true });
+    private async unoccupiedCandidatePath(directory: string, name: string): Promise<string> {
+        const filename = path.join(directory, name);
+        try {
+            await this.fs.lstat(filename);
+        } catch (error) {
+            if (isMissingPath(error)) return filename;
+            throw error;
+        }
+        throw new Error(`Registry candidate path conflicts with an existing entry: ${filename}`);
+    }
+
+    private async copyEntry(sourceDir: string, name: string, target: string): Promise<void> {
+        await this.fs.copy(path.join(sourceDir, name), target, { verbatimSymlinks: true });
     }
 
     private async publishCandidate<T>(

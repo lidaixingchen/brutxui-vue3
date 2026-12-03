@@ -87,6 +87,15 @@ function makeResult(
 
 const first = makeResult('<template><button /></template>', '0.1.0');
 const next = makeResult('<template><button>New</button></template>', '0.2.0');
+const badgeFiles: RegistryItem['files'] = [
+    { path: 'components/ui/badge/Badge.vue', type: 'registry:ui', content: '<template><span /></template>' },
+];
+const badge: RegistryItem = {
+    ...first.items.get('button')!,
+    name: 'badge',
+    files: badgeFiles,
+    integrity: computeRegistryIntegrity(badgeFiles),
+};
 
 describe('DiskEmitter', () => {
     it('replaces a legacy directory with one validated snapshot', async () => {
@@ -117,13 +126,7 @@ describe('DiskEmitter', () => {
             await fs.writeFile(path.join(output, name), content);
         }
 
-        const dependency: RegistryItem = {
-            ...first.items.get('button')!,
-            name: 'badge',
-            files: [{ path: 'components/ui/badge/Badge.vue', type: 'registry:ui', content: '<template><span /></template>' }],
-        };
-        dependency.integrity = computeRegistryIntegrity(dependency.files);
-        const withDependency = makeResult('<template><button /></template>', '0.1.0', null, [dependency]);
+        const withDependency = makeResult('<template><button /></template>', '0.1.0', null, [badge]);
         const result = await emitter.emit(withDependency, output);
         expect(result.cleanedCount).toBe(1);
         expect(result.writtenCount).toBe(withDependency.items.size + 5);
@@ -175,6 +178,86 @@ describe('DiskEmitter', () => {
         expect(await fs.readFile(dot)).toBe('previous DOT');
         expect(await fs.readFile(userFile)).toBe('user-owned notes');
         expect((await fs.lstat(json)).isSymbolicLink()).toBe(entryType === 'symlink');
+    });
+
+    it('preserves a regular graph alias and a dangling graph alias on a case-insensitive filesystem', async () => {
+        const fs = new MemoryFileSystemAdapter({}, { caseSensitive: false });
+        const emitter = new DiskEmitter(fs);
+        const alias = path.join(output, 'Deps.Dot');
+        const json = path.join(output, DEPENDENCY_GRAPH_JSON_FILENAME);
+        const target = path.join(path.dirname(output), 'unwritten.txt');
+        await emitter.emit(first, output);
+        await fs.writeFile(alias, 'user graph');
+        await fs.writeFile(json, 'previous JSON');
+
+        const validate = async () => (await readRegistrySnapshot(fs, output)).index.items;
+        await expect(emitter.publishDependencyGraphs(output, validate)).rejects.toThrow('Registry candidate path conflicts');
+        expect(await fs.readFile(alias)).toBe('user graph');
+        expect(await fs.readFile(json)).toBe('previous JSON');
+        expect(await fs.readdir(output)).toContain('Deps.Dot');
+        expect(await fs.pathExists(candidate)).toBe(false);
+
+        await fs.remove(alias);
+        await fs.symlink(target, alias);
+        await expect(emitter.publishDependencyGraphs(output, validate)).rejects.toThrow('Registry candidate path conflicts');
+        expect((await fs.lstat(alias)).isSymbolicLink()).toBe(true);
+        expect(await fs.pathExists(target)).toBe(false);
+        expect(await fs.readFile(json)).toBe('previous JSON');
+    });
+
+    it('keeps caller names that can coexist with graph, metadata and item files', async () => {
+        const fs = new MemoryFileSystemAdapter({}, { caseSensitive: true });
+        const emitter = new DiskEmitter(fs);
+        const callerEntries = ['Deps.Dot', 'Deps.json', 'Index.json', 'Button.json'];
+        await emitter.emit(first, output);
+        for (const name of callerEntries) {
+            await fs.writeFile(path.join(output, name), name);
+        }
+
+        await emitter.publishDependencyGraphs(output, async directory => (await readRegistrySnapshot(fs, directory)).index.items);
+        await emitter.emit(next, output);
+
+        for (const name of callerEntries) {
+            expect(await fs.readFile(path.join(output, name))).toBe(name);
+        }
+        expect(await fs.readFile(path.join(output, DEPENDENCY_GRAPH_DOT_FILENAME))).toContain('digraph registry');
+        expect(await fs.readJson(path.join(output, DEPENDENCY_GRAPH_JSON_FILENAME))).toMatchObject({ edges: [] });
+        expect((await readRegistrySnapshot(fs, output)).index.registryVersion).toBe(next.index.registryVersion);
+    });
+
+    it('retains the published snapshot when new item and metadata names collide with caller names', async () => {
+        const fs = new MemoryFileSystemAdapter({}, { caseSensitive: false });
+        const emitter = new DiskEmitter(fs);
+        const userItemFile = path.join(output, 'Badge.json');
+        const userIndexFile = path.join(output, 'Index.json');
+        const existingIndex = path.join(output, INDEX_FILENAME);
+        const nextWithBadge = makeResult('<template><button /></template>', next.index.registryVersion, null, [badge]);
+        await emitter.emit(first, output);
+        await fs.writeFile(userItemFile, 'user item name');
+
+        await expect(emitter.emit(nextWithBadge, output)).rejects.toThrow('Registry candidate path conflicts');
+        expect(await fs.readFile(userItemFile)).toBe('user item name');
+        expect((await fs.readJson<CompiledRegistryResult['index']>(existingIndex)).registryVersion).toBe(first.index.registryVersion);
+        expect(await fs.pathExists(candidate)).toBe(false);
+
+        await fs.remove(existingIndex);
+        await fs.writeFile(userIndexFile, 'user metadata name');
+        await expect(emitter.emit(next, output)).rejects.toThrow('Registry candidate path conflicts');
+        expect(await fs.readFile(userIndexFile)).toBe('user metadata name');
+        expect(await fs.readdir(output)).toContain('Index.json');
+    });
+
+    it('rejects generated item names that resolve to the same candidate path', async () => {
+        const fs = new MemoryFileSystemAdapter({}, { caseSensitive: false });
+        const emitter = new DiskEmitter(fs);
+        const upperBadgeFiles = badgeFiles.map(file => ({ ...file, path: 'components/ui/Badge/Badge.vue' }));
+        const upperBadge = { ...badge, name: 'Badge', files: upperBadgeFiles, integrity: computeRegistryIntegrity(upperBadgeFiles) };
+        const conflicting = makeResult('<template><button /></template>', next.index.registryVersion, null, [badge, upperBadge]);
+        await emitter.emit(first, output);
+
+        await expect(emitter.emit(conflicting, output)).rejects.toThrow('Registry candidate path conflicts');
+        expect((await readRegistrySnapshot(fs, output)).index.registryVersion).toBe(first.index.registryVersion);
+        expect(await fs.pathExists(candidate)).toBe(false);
     });
 
     it('publishes both graphs in one snapshot after successful candidate writes', async () => {

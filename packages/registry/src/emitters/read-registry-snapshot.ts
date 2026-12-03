@@ -84,8 +84,9 @@ export async function readRegistrySnapshot(
         }
         items.set(entry.name, item);
     }
+    const itemFiles = new Set([...items.keys()].map(name => `${name}.json`));
     const extraFiles = (await fs.readdir(directory, { withFileTypes: true }))
-        .filter(entry => isRegistryItemEntry(entry) && !items.has(path.basename(entry.name, '.json')));
+        .filter(entry => !itemFiles.has(entry.name) && isRegistryItemEntry(entry, itemFiles));
     if (extraFiles.length > 0) {
         throw new Error(`[${INDEX_FILENAME}] Missing entries for ${extraFiles.map(entry => entry.name).join(', ')}.`);
     }

@@ -1,4 +1,13 @@
-import { isRegistryItemFile, type RegistryIndex, type RegistryIndexItem, type RegistryItem } from 'brutx-shared-vue'
+import {
+    DEPENDENCY_GRAPH_JSON_FILENAME,
+    INDEX_FILENAME,
+    MANIFEST_FILENAME,
+    SBOM_FILENAME,
+    isRegistryItemFile,
+    type RegistryIndex,
+    type RegistryIndexItem,
+    type RegistryItem,
+} from 'brutx-shared-vue'
 import type { RegistryBuildManifest } from '../compiler/types.js'
 import { isRegistryBuildTimestamp } from './build-timestamp.js'
 import type { FileEntry } from '../fs/file-system-adapter.js'
@@ -16,8 +25,13 @@ export {
 } from 'brutx-shared-vue'
 export { isRegistryItemFile }
 
-export function isRegistryItemEntry(entry: FileEntry): boolean {
-    return isRegistryItemFile(entry.name) && (entry.isFile() || entry.isSymbolicLink())
+const REGISTRY_METADATA_FILES = [INDEX_FILENAME, MANIFEST_FILENAME, SBOM_FILENAME, DEPENDENCY_GRAPH_JSON_FILENAME]
+
+export function isRegistryItemEntry(entry: FileEntry, itemFiles: Iterable<string>): boolean {
+    if (!isRegistryItemFile(entry.name) || !(entry.isFile() || entry.isSymbolicLink())) return false
+    // 只识别产物名称的书写变体，实际路径能否共存由候选目录的文件系统判定。
+    const foldedName = entry.name.toLowerCase()
+    return ![...REGISTRY_METADATA_FILES, ...itemFiles].some(name => name !== entry.name && name.toLowerCase() === foldedName)
 }
 
 export type RegistryBuildManifestSnapshot = Omit<RegistryBuildManifest, 'integrity'>
