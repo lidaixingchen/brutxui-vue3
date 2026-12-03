@@ -97,7 +97,7 @@ export const structureUtilsFileRule: DiagnosticRule = {
                     {
                         type: 'write-file',
                         filePath: targetPath,
-                        content: renderUtilityTemplate(targetPath),
+                        content: await renderUtilityTemplate(ctx.projectContext, targetPath),
                         description: 'Create utilities file with template',
                     },
                 ],
@@ -126,7 +126,7 @@ export const structureUtilsCnRule: DiagnosticRule = {
         }
 
         const content = await ctx.fs.readFile(utilsPath, 'utf-8');
-        const { hasCn, hasFocusRing } = analyzeUtilitySource(utilsPath, content);
+        const { hasCn, hasFocusRing } = await analyzeUtilitySource(ctx.projectContext, utilsPath, content);
         const hasBrutalMerge = /extendTailwindMerge|BRUTAL_COLOR_NAMES|brutal-primary/.test(content);
 
         if (!hasCn) {
@@ -181,8 +181,10 @@ export const structureUtilsCnRule: DiagnosticRule = {
         }
 
         const existing = await ctx.fs.readFile(utilsPath, 'utf-8');
-        const modified = analyzeUtilitySource(utilsPath, existing).complete();
+        const utility = await analyzeUtilitySource(ctx.projectContext, utilsPath, existing);
+        const { content: modified, failures } = utility.planCompletion();
         if (existing === modified) {
+            if (failures.length) return { status: 'failed', reason: failures.join(' ') };
             return {
                 status: 'skipped',
                 reason: 'All required utilities are already exported.',
@@ -191,6 +193,7 @@ export const structureUtilsCnRule: DiagnosticRule = {
 
         return {
             status: 'planned',
+            failures,
             plan: {
                 fixId: FixId.AddCnFunction,
                 ruleId: 'structure.utils-cn',

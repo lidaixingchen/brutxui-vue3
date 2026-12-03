@@ -317,7 +317,7 @@ export async function planProjectInitializationFiles(
         path: utilsPath,
         action: utilsExist
             ? undefined
-            : { type: 'write-file', path: utilsPath, content: renderUtilityTemplate(utilsPath) },
+            : { type: 'write-file', path: utilsPath, content: await renderUtilityTemplate(context, utilsPath) },
     };
     const componentsDir = path.join(await context.resolveComponentsDir(), 'ui');
     await assertSafePath(componentsDir, cwd, fs);

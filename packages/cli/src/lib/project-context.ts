@@ -11,6 +11,7 @@ import type {
 } from './types.js';
 import { AuditLogStorage } from './storage/audit-storage.js';
 import {
+    CONFIG_FILES,
     CSS_LOCATIONS,
     REGISTRY_PATH_PREFIXES,
     REGISTRY_UTILS_EXTENSION,
@@ -33,7 +34,7 @@ import { ComponentScanner } from './component-scanner.js';
 import { missingConfigError, readConfigOptional, validateBrutalistConfig } from './config.js';
 import { isRegistryUtilsModule, transformRegistryImports, type RegistryImportProjectionOptions } from './project-imports.js';
 
-const UTILS_FILE_EXTENSIONS: readonly string[] = [REGISTRY_UTILS_EXTENSION, '.js', '.mts', '.mjs'];
+const UTILS_FILE_EXTENSIONS: readonly string[] = [REGISTRY_UTILS_EXTENSION, '.js', '.mts', '.mjs', '.cjs'];
 const CONVENTIONAL_ALIAS = /^(@[^/]*|~)\//;
 
 export interface ProjectEnvironmentInfo {
@@ -294,8 +295,12 @@ export class ProjectContext {
                 return { path: candidate, exists: true };
             }
         }
-        await this.assertSafePath(candidates[0]);
-        return { path: candidates[0], exists: false };
+        const isJavaScriptProject = !UTILS_FILE_EXTENSIONS.includes(path.extname(basePath))
+            && await this.fs.pathExists(path.join(this.cwd, CONFIG_FILES.tsconfig[1]))
+            && !await this.fs.pathExists(path.join(this.cwd, CONFIG_FILES.tsconfig[0]));
+        const target = isJavaScriptProject ? basePath + '.js' : candidates[0];
+        await this.assertSafePath(target);
+        return { path: target, exists: false };
     }
 
     async resolveStyleFilePath(): Promise<string> {

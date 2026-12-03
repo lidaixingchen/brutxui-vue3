@@ -94,7 +94,7 @@ BrutxUI 针对不同使用场景提供两种互补的分发与交付形态：
 
    `doctor --fix-only inject-css-tokens` 与初始化共用 CSS 规划器。入口缺失时，预览和执行按配置生成入口及相应的内联令牌或独立令牌文件导入。
 
-   初始化和诊断通过同一规则定位项目工具文件。解析后的别名带 `.ts`、`.js`、`.mts` 或 `.mjs` 后缀时使用指定文件，省略后缀时按上述顺序查找已有文件，缺失时创建 `.ts` 文件。`doctor --fix-only add-cn-function` 补齐已有工具文件缺失的 `cn` 与 `FOCUS_RING_CLASSES` 导出，保留现有实现和导入。
+   初始化和诊断通过同一规则定位项目工具文件。解析后的别名带 `.ts`、`.js`、`.mts`、`.mjs` 或 `.cjs` 后缀时使用指定文件，省略后缀时按上述顺序查找已有文件。没有现有文件时，使用 `jsconfig.json` 的 JavaScript 项目创建 `.js` 文件，其余项目创建 `.ts` 文件。`doctor --fix-only add-cn-function` 补齐已有工具文件缺失的 `cn` 与 `FOCUS_RING_CLASSES` 导出，保留现有实现、导入以及项目模块解析得到的转导出。生成的 JavaScript 工具函数遵循项目的 ESM 或 CommonJS 格式，并提供严格类型检查所需的 JSDoc。
 
 ---
 
