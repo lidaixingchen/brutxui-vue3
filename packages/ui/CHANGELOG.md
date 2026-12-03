@@ -1,5 +1,537 @@
 # brutx-ui-vue
 
+## 0.12.0
+
+### Minor Changes
+
+- 202e174: DataTable 由父组件确认受控的每页条数。筛选状态支持等值回写，只在内容变化时发出 `filter`。
+  
+  #### 破坏性变更 · DataTable 每页条数与行键
+  
+  **影响范围**  传入 DataTable 的 `pageSize`、用可写 ref 或 computed 调用 `useDataTablePagination()`，以及用 getter 为 `useDataTableSelection()` 提供响应式行键配置的调用方。
+  
+  **变更原因**  用父组件或可写来源确认的条数统一行切片、总页数和页尺寸选择器。选择组合式函数按明确的类型区分配置来源和逐行取键函数。
+  
+  **迁移步骤**
+  
+  升级前，组件可以把 `page-size` 当作初始条数，并在之后自行切换：
+  
+  ```vue
+  <DataTable :data="rows" :columns="columns" row-key="id" paginated :page-size="20" />
+  ```
+  
+  升级后，使用 `default-page-size` 设置非受控分页的初始条数：
+  
+  ```vue
+  <DataTable :data="rows" :columns="columns" row-key="id" paginated :default-page-size="20" />
+  ```
+  
+  需要由父组件控制时使用 `v-model:page-size`。自定义接受逻辑时，可改为绑定 `:page-size` 并在 `@update:pageSize` 中确认请求。
+  
+  ```vue
+  <script setup lang="ts">
+  import { ref } from 'vue'
+  import { DataTable, type DataTableColumn } from 'brutx-ui-vue'
+  
+  const rows = [{ id: 'u1', name: '张三' }]
+  const columns: DataTableColumn<(typeof rows)[number]>[] = [
+    { id: 'name', header: '姓名', accessorKey: 'name' },
+  ]
+  const pageSize = ref(20)
+  </script>
+  
+  <template>
+    <DataTable :data="rows" :columns="columns" row-key="id" paginated v-model:page-size="pageSize" />
+  </template>
+  ```
+  
+  `page-size-change` 仍承载用户在选择器中请求的值。程序化调用 `pagination.setPageSize()` 通过 `update:pageSize` 请求更新；`useDataTablePagination()` 收到可写 ref 或 computed 时，以 setter 写完后读到的值为准。若父组件不接受请求，受控条数保持原值。
+  
+  升级前，直接使用选择组合式函数时可传入无参 getter：
+  
+  ```ts
+  import { ref } from 'vue'
+  import { useDataTableSelection } from 'brutx-ui-vue'
+  
+  type Row = { id: string; code: string }
+  const rows = ref<Row[]>([{ id: 'u1', code: 'A01' }])
+  const keyField = ref<keyof Row>('id')
+  
+  const selection = useDataTableSelection({
+    selectable: true,
+    rowKey: () => keyField.value,
+    displayData: rows,
+    data: rows,
+  })
+  ```
+  
+  升级后，若配置由响应式状态推导，使用 computed。已有单独的字段 ref 时也可用它直接传入：
+  
+  ```ts
+  import { computed, ref } from 'vue'
+  import { useDataTableSelection } from 'brutx-ui-vue'
+  
+  type Row = { id: string; code: string }
+  const rows = ref<Row[]>([{ id: 'u1', code: 'A01' }])
+  const keyField = ref<keyof Row>('id')
+  
+  const selection = useDataTableSelection({
+    selectable: true,
+    rowKey: computed(() => keyField.value),
+    displayData: rows,
+    data: rows,
+  })
+  ```
+  
+  直接传入的函数按行取键，例如 `rowKey: (row) => row.id`。DataTable 组件仍支持字段名和逐行取键函数。
+  
+  **自动迁移可行性**  可搜索 `page-size` 和 `rowKey`。需判断页尺寸由谁管理，以及函数是配置 getter 还是取键函数。明确只用初始条数的调用可批量改名。
+- 2b54f22: 无限滚动会随目标元素变化重新观察，旧请求的回报只影响对应的加载。组合式函数的 `isLoading` 现在是只读状态。原先直接写入 `isLoading.value = false` 的调用方请使用 `resetLoading()`，它会结束加载并复查当前目标。暂停自动加载时使用 `disabled` 选项。
+- 2758e6b: `useLocale().locale` 提供深只读视图，保护默认语言包和上层组件提供的文案。此前直接修改 `locale.value` 嵌套字段的调用方，应在上层组件的 `setup` 中通过从 `brutx-ui-vue` 导入的 `provideLocale` 提供语言包，并使用 `brutx-ui-vue/locales` 的 `mergeLocale` 合并覆盖内容。动态更新时替换提供方持有的语言包 ref 的值。
+- 47d9497: 完善 Switch 的实心滑钮、状态标签和原生表单交互。外框与硬阴影保持固定，支持自定义状态标签、可见 Label 命名、表单提交、必填校验与重置。
+  
+  #### 破坏性变更 · Switch 初始状态和变体
+  
+  **影响范围**  传入 `defaultChecked` 或 `shape` 的组件调用方，以及直接使用 `switchRootVariants` 或 `switchThumbVariants` 的组合与样式。
+  
+  **变更原因**  Switch 统一使用 `defaultValue` 表达非受控初值，并由轨道的尺寸、边框和间距令牌推导滑钮尺寸与行程。
+  
+  **迁移步骤**
+  
+  升级前：
+  
+  ```vue
+  <script setup>
+  import { Switch } from 'brutx-ui-vue'
+  </script>
+  
+  <template>
+    <Switch default-checked shape="rocker" aria-label="接收通知" />
+  </template>
+  ```
+  
+  升级后：
+  
+  ```vue
+  <script setup>
+  import { Label, Switch } from 'brutx-ui-vue'
+  </script>
+  
+  <template>
+    <Label for="notifications">接收通知</Label>
+    <Switch id="notifications" :default-value="true" />
+  </template>
+  ```
+  
+  原有 `v-model` 继续用于受控状态。若要参加原生表单提交，可在表单内给 Switch 设置 `name="notifications"`。开启时默认提交 `on`，可通过 `value` 自定义；设置 `required` 可参与必填校验。非受控开关重置到挂载时的初值。受控开关由应用在表单的 `reset` 处理器中更新绑定值。
+  
+  自定义组合原来给两套变体分别选形态和尺寸：
+  
+  ```ts
+  import { switchRootVariants, switchThumbVariants } from 'brutx-ui-vue/switch'
+  
+  const rootClass = switchRootVariants({ variant: 'primary', shape: 'rocker', size: 'sm' })
+  const thumbClass = switchThumbVariants({ shape: 'rocker', size: 'sm' })
+  ```
+  
+  升级后在根节点设置变体和尺寸，滑钮沿用根节点令牌：
+  
+  ```ts
+  import { switchRootVariants, switchThumbVariants } from 'brutx-ui-vue/switch'
+  
+  const rootClass = switchRootVariants({ variant: 'primary', size: 'sm' })
+  const thumbClass = switchThumbVariants()
+  ```
+  
+  **自动迁移可行性**  可批量将 `default-checked` 改为 `default-value`，移除组件及根节点变体的 `shape`、滑钮函数的变体参数。可见标签、表单提交值和受控重置按业务确认。
+- 65b50fb: 修复 Toast 的离场结算和同类提示合并，统一队列的资源释放方式。
+  
+  #### 破坏性变更 · Toast 工厂与自定义展示
+  
+  **影响范围**  手动调用 `createToast(isFallback, options)`、调用 `clearAllTimers()`，以及自行渲染 `ToastContainer` 列表的调用方。
+  
+  **变更原因**  队列随所属 Vue 作用域释放。合并同类提示时沿用同一个展示节点并重启倒计时，由当前展示轮次负责结算离场。关闭动效停用时直接结算。
+  
+  **迁移步骤**
+  
+  升级前，在组件 setup 中创建队列时传入前置布尔参数：
+  
+  ```ts
+  import { createToast } from 'brutx-ui-vue'
+  
+  const toast = createToast(false, { grouping: true })
+  toast.clearAllTimers()
+  ```
+  
+  升级后，在组件 setup 或 Vue effect scope 中只传选项：
+  
+  ```ts
+  import { createToast } from 'brutx-ui-vue'
+  
+  const toast = createToast({ grouping: true })
+  ```
+  
+  移除空操作 `clearAllTimers()`。要主动清空队列时使用 `toast.clearToasts()`。过去传 `true` 来让队列跨组件存活的应用，在入口用 `app.use(BrutxUIPlugin, { toast: { grouping: true } })` 建立应用级队列，组件内用 `useToast()` 访问；应用卸载时队列随之释放。如果要在组件子树内共享队列，在祖先 setup 使用 `provideToast({ grouping: true })`。
+  
+  升级前，自定义容器从 `useToast()` 读取队列并按队列 ID 删除：
+  
+  ```vue
+  <script setup>
+  import { Toast, ToastContainer, useToast } from 'brutx-ui-vue'
+  
+  const { toasts, removeToast } = useToast()
+  </script>
+  
+  <template>
+    <ToastContainer>
+      <Toast
+        v-for="toast in toasts"
+        :key="toast.id"
+        :title="toast.title"
+        :description="toast.description"
+        :variant="toast.variant"
+        :size="toast.size"
+        :duration="toast.duration"
+        :count="toast.count"
+        @close="removeToast(toast.id)"
+      />
+    </ToastContainer>
+  </template>
+  ```
+  
+  升级后，从默认作用域插槽读取渲染列表：
+  
+  ```vue
+  <script setup>
+  import { Toast, ToastContainer } from 'brutx-ui-vue'
+  </script>
+  
+  <template>
+    <ToastContainer v-slot="{ toasts }">
+      <Toast
+        v-for="{ toast, key, revision, close } in toasts"
+        :key="key"
+        :title="toast.title"
+        :description="toast.description"
+        :variant="toast.variant"
+        :size="toast.size"
+        :duration="toast.duration"
+        :count="toast.count"
+        :presentation-revision="revision"
+        @close="close"
+      />
+    </ToastContainer>
+  </template>
+  ```
+  
+  有包装节点时，把 `key` 放在每项的最外层节点。合并时保留 `key` 并重启展示，上一轮的 `close` 随轮次更新失效。离场时焦点让给其他提示，满足焦点恢复条件时合并后的提示会恢复原焦点。关闭分组的提示独立展示。
+  
+  **自动迁移可行性**  可批量移除工厂的前置布尔参数和 `clearAllTimers()` 调用。队列的共享范围、外层键和自定义关闭回调需按调用处检查。
+- 34f17b1: 修复多应用的命令式浮层归属，并校正表单重置、数值步进、树交互及虚拟滚动事件。
+  
+  #### 破坏性变更 · 应用运行上下文中的浮层挂载时机
+  
+  **影响范围**  已安装 `BrutxUIPlugin` 的应用中，通过 `app.runWithContext()` 创建浮层并在同一回调中读取其 DOM 的调用方。
+  
+  **变更原因**  浮层在最外层应用回调结束后、该次 `app.runWithContext()` 返回前挂载，使浮层及其后代能读取所属应用和浮层内部的注入值。
+  
+  **迁移步骤**
+  
+  升级前，可以在回调内查询同步挂载的元素。以下代码用于已安装插件的应用入口：
+  
+  ```ts
+  import { h, type App } from 'vue'
+  import { mountOverlay } from 'brutx-ui-vue'
+  
+  const Notice = () => h('output', { id: 'save-status' }, '保存成功')
+  
+  function openStatus(app: App) {
+    return app.runWithContext(() => {
+      const overlay = mountOverlay(Notice, {}, { modal: false })
+      const status = document.getElementById('save-status')
+      status?.scrollIntoView()
+      return overlay
+    })
+  }
+  ```
+  
+  升级后，在最外层调用返回后操作 DOM：
+  
+  ```ts
+  import { h, type App } from 'vue'
+  import { mountOverlay } from 'brutx-ui-vue'
+  
+  const Notice = () => h('output', { id: 'save-status' }, '保存成功')
+  
+  function openStatus(app: App) {
+    const overlay = app.runWithContext(() => mountOverlay(Notice, {}, { modal: false }))
+    const status = document.getElementById('save-status')
+    status?.scrollIntoView()
+    return overlay
+  }
+  ```
+  
+  回调内仍可用返回的句柄调用 `close()` 或 `destroy()`。嵌套调用时，DOM 操作要等到最外层 `app.runWithContext()` 返回。
+  
+  **自动迁移可行性**  需按调用处移动 DOM 操作并检查嵌套上下文。
+- 573f21e: 统一命令式浮层和运行时清理的公开入口，并将 Form 的 vee-validate 最低版本提高到 4.15.1。
+  
+  #### 破坏性变更 · 运行时销毁
+  
+  **影响范围**  导入 `destroyBrutxFallbacks` 或 `destroyMessageSystem` 的代码。
+  
+  **变更原因**  统一共享运行时清理入口，覆盖 fallback 实例、命令式浮层和共享音频运行时。Message 的专用清理只处理 Message fallback。
+  
+  **迁移步骤**
+  
+  ```ts
+  // 升级前
+  import { destroyBrutxFallbacks, destroyMessageSystem } from 'brutx-ui-vue'
+  
+  destroyBrutxFallbacks()
+  // 如果只需清理 Message，单独调用 destroyMessageSystem()。
+  ```
+  
+  ```ts
+  // 升级后
+  import { destroyBrutxUI, destroyMessageFallback } from 'brutx-ui-vue'
+  
+  destroyBrutxUI()
+  // 如果只需清理 Message，单独调用 destroyMessageFallback()。
+  ```
+  
+  `brutx-ui-vue/composables` 同样提供上述两个新名字。继续使用子路径的项目按下例替换：
+  
+  ```ts
+  import { destroyBrutxUI } from 'brutx-ui-vue/destroyFallbacks'
+  import { destroyFallback } from 'brutx-ui-vue/useMessage'
+  ```
+  
+  **自动迁移可行性**  可批量替换导入及对应调用。
+  
+  #### 破坏性变更 · Dialog 几何
+  
+  **影响范围**  导入 `useDialogEnhanced`、`UseDialogEnhancedOptions`、`UseDialogEnhancedReturn` 或从旧子路径导入拖拽、缩放相关类型和辅助函数的代码。
+  
+  **变更原因**  用同一公开入口管理拖拽、缩放和几何状态。
+  
+  **迁移步骤**
+  
+  ```ts
+  // 升级前
+  import { useDialogEnhanced, type UseDialogEnhancedOptions } from 'brutx-ui-vue/useDialogEnhanced'
+  
+  const options: UseDialogEnhancedOptions = { draggable: true }
+  const geometry = useDialogEnhanced(options)
+  ```
+  
+  ```ts
+  // 升级后
+  import { useDialogGeometry, type UseDialogGeometryOptions } from 'brutx-ui-vue/useDialogGeometry'
+  
+  const options: UseDialogGeometryOptions = { draggable: true }
+  const geometry = useDialogGeometry(options)
+  ```
+  
+  返回类型改为 `UseDialogGeometryReturn`。`DraggableDialogOptions`、`ResizableDialogOptions`、`ResizeCorner` 和 `isInteractiveElement` 均可从新子路径导入。
+  
+  **自动迁移可行性**  可批量替换函数名、类型名和子路径。
+  
+  #### 破坏性变更 · Carousel 播放间隔
+  
+  **影响范围**  导入 `DEFAULT_AUTOPLAY_DELAY` 的代码。
+  
+  **变更原因**  Carousel 和组合式函数统一使用内置默认间隔。
+  
+  **迁移步骤**
+  
+  ```ts
+  // 升级前
+  import { DEFAULT_AUTOPLAY_DELAY, useCarousel } from 'brutx-ui-vue/useCarousel'
+  
+  const carousel = useCarousel({ autoplay: true, autoplayDelay: DEFAULT_AUTOPLAY_DELAY })
+  ```
+  
+  ```ts
+  // 升级后
+  import { useCarousel } from 'brutx-ui-vue/useCarousel'
+  
+  const carousel = useCarousel({ autoplay: true })
+  ```
+  
+  如需按业务固定间隔，用应用自己的毫秒值配置 `Carousel` 的 `autoplay-delay`、`useCarousel` 或 `useCarouselEnhanced` 的 `autoplayDelay`。
+  
+  **自动迁移可行性**  可批量去掉只为使用组件默认值而传入的间隔。其他用法由应用设置具体时长。
+  
+  #### 破坏性变更 · 命令式浮层
+  
+  **影响范围**  使用 `renderImperative`、`RenderImperativeOptions`、`RenderImperativeReturn` 或 `MountOverlayOptions.enableEsc` 的代码。
+  
+  **变更原因**  浮层统一通过可关闭、可销毁且带完成结果的句柄管理生命周期，Escape 交给浮层使用的无头原语。
+  
+  **迁移步骤**
+  
+  ```ts
+  // 升级前
+  import { h } from 'vue'
+  import { renderImperative, type RenderImperativeOptions } from 'brutx-ui-vue'
+  
+  const Notice = () => h('output', '保存成功')
+  const options: RenderImperativeOptions = { enableEsc: false }
+  const overlay = renderImperative(Notice, {}, options)
+  overlay.destroy()
+  ```
+  
+  ```ts
+  // 升级后
+  import { h } from 'vue'
+  import { mountOverlay, type MountOverlayOptions } from 'brutx-ui-vue'
+  
+  const Notice = () => h('output', '保存成功')
+  const options: MountOverlayOptions = { modal: false }
+  const overlay = mountOverlay(Notice, {}, options)
+  overlay.destroy()
+  ```
+  
+  旧包装器默认以非模态方式挂载。迁移时显式设置 `modal: false` 来保留这一行为，并移除旧的 `enableEsc` 选项。使用 `close(result)` 播放离场动画，使用 `destroy(result)` 立即卸载。未提供默认结果时，无参关闭或销毁以 `undefined` 结算。句柄类型可由调用推导；如需具名类型，将 `RenderImperativeReturn` 迁移为 `OverlayInstanceHandle<R>`，其中 `R` 是 `overlay.promise` 的值类型。使用 `MountOverlayOptions<R>` 时须提供两种默认结果。
+  
+  ```ts
+  import { h } from 'vue'
+  import { mountOverlay, type MountOverlayOptions } from 'brutx-ui-vue'
+  
+  type Result = 'dismissed' | 'destroyed'
+  const options: MountOverlayOptions<Result> = {
+    modal: false,
+    defaultResults: { close: 'dismissed', destroy: 'destroyed' },
+  }
+  
+  const Notice = () => h('output', '保存成功')
+  const overlay = mountOverlay(Notice, {}, options)
+  overlay.close()
+  const result: Result = await overlay.promise
+  ```
+  
+  **自动迁移可行性**  可批量替换函数和类型。需确认原先的模态设置、Escape 处理和终态类型。
+  
+  #### 破坏性变更 · 表单依赖
+  
+  **影响范围**  使用 Form 或由 Node.js 直接加载 npm ESM 根入口的项目。根入口会静态加载 Form 和 Carousel 相关模块，即使只从根入口导入 `useTheme`。
+  
+  **变更原因**  Form 的字段校验依赖新版 vee-validate 的表单上下文能力。
+  
+  **迁移步骤**  升级前项目可能使用较低的依赖范围：
+  
+  ```json
+  { "vee-validate": "^4.0.0" }
+  ```
+  
+  升级后运行以下命令，更新依赖范围并刷新锁文件：
+  
+  ```bash
+  pnpm add 'vee-validate@^4.15.1'
+  ```
+  
+  Node.js 直接加载 npm ESM 根入口还需要 `embla-carousel-vue@^8.6.0`。独立子路径（例如 `brutx-ui-vue/useTheme`）可以绕开这两条依赖链。打包时，每个可选 peer 能否省略取决于构建能否去掉对应的导入链。
+  
+  **自动迁移可行性**  可批量调整依赖范围。使用 Zod 适配器时一并更新到 `@vee-validate/zod@^4.15.1`。
+
+### Patch Changes
+
+- a422f9f: 修复 Alert 长标题、连续字符和链接描述的断行，保留完整文本及关闭按钮的独立操作区域，并使带图标布局中的关闭按钮保持自身尺寸和定位。
+- fe34705: 轮播会随所属页面的可见性暂停与恢复自动播放，进度、手动停播和末页状态保持一致。
+- 4327a86: 修复复制按钮和代码块的反馈竞态。界面只展示最近发起的复制结果，成功和失败反馈分别到期后均恢复默认状态。
+- 3696d15: 提升代码块文件名在亮色、暗色及自定义主题中的对比度。
+- aa18bb5: 统一受控绑定的组件声明与公开类型。SelectProps 包含字符串 modelValue，DatePicker、DateTimePicker、WeekPicker、MonthPicker 和 YearPicker 的 Props 与 Emits 包含布尔型 open 和 update:open。
+- 293a0ec: 统一 Checkbox、Select、Combobox、Cascader、TreeSelect、ColorPicker、DatePicker 和 DateTimePicker 的无障碍名称优先级，支持可见 Label 与显式名称关联，并同步 Popover 触发器标识及弹层引用。
+- ab860de: 修复倒计时结束前提前显示零秒的问题，毫秒读数与完成事件继续使用实际剩余时间。
+- 8d57df3: DataTable 标题和描述支持长文案换行，保持窄视口下的布局稳定。
+- b106642: 修复日期系列选择器清除后的键盘焦点恢复、触发器与清除按钮的位移对齐，以及只读范围选择器的 Tab 导航。
+- bd956d7: 修复 DatePicker 与 DateTimePicker 清除按钮在悬停和按压时的相对位置偏移，使清除动作与触发器共享外壳位移，并保留焦点与禁用反馈。
+- 00a467c: 日期范围面板仅在父组件写回当前预览时继续选择。单日期、日期范围和日期时间面板跟随外部日期跨月更新，四种日历面板的月份、星期及日期的可访问名称跟随语言切换。
+- 0b1a538: 修复 Select 长选项在窄屏下撑大弹层，以及长 Tooltip 超出可用视口的问题。浮层按原语提供的可用空间限制尺寸，保留文本名称、选择交互与内部滚动。
+- c58aa49: 修复原生表单重置后立即校验或提交时读取旧字段值的问题。显式校验会显示重置后初值的错误，重置前启动的校验保留调用结果并停止更新表单状态。
+- 14ebdc5: 修复父级表单字段挂载后，单独校验嵌套路径误报通过的问题。
+- c7b1917: 修复表单滚动到可见错误字段和原生重置时的值同步。树视图在替换节点或懒加载后会重新应用当前查询，表格列筛选会按顺序应用同一轮交互中的多选和日期修改。
+- ff018dc: 修复 Image 切换等价图片地址或恢复备用图时的加载状态，并统一预览显示与导航使用的列表索引。
+- 5e79bca: 修复 Input、Textarea、HardcoreInput 的原生表单属性透传，使字段名、必填校验和标签关联作用于实际输入控件；修复 NumberInput 的无障碍名称透传，并补齐类型、回归测试与使用文档。
+- a4199fc: 修复垂直 Menu 长标签横向溢出，使长文本在菜单项宽度内换行并保留完整无障碍名称。
+- 574ca9b: 修复 Tooltip、DropdownMenu 主菜单及子菜单的局部主题继承，支持主题实时更新与面板令牌覆盖，并保持浮层重开时各作用域独立。
+- 5b5e583: MessageBox 的无参关闭与服务端渲染返回 `{ action: 'cancel' }`，强制销毁与全局清理返回 `{ action: 'destroy' }`。已确认的结果在离场清理期间保留。
+- a293e67: 修复全局 Message 长标题和描述的换行布局，保留完整内容与关闭操作。
+- f4b2ca4: 修复嵌套模态弹窗的点击与焦点顺序，以及浮层跨容器时的主题同步。日期选择面板会立即遵守只读设置，并在日历和表单中保留早年份。表格按钮内的图标点击与行点击独立，虚拟滚动支持在零阈值时触发到底事件。
+- 1ac72a6: 修复数值输入框在原生表单重置后立即失焦时回写错误数值的问题。
+  
+  #### 破坏性变更 · NumberInput 的空值
+  
+  **影响范围**  绑定 NumberInput 的 `v-model`、处理 `update:modelValue`，或为清空值编写校验与序列化的调用方。
+  
+  **变更原因**  清空后按 Enter 或失焦提交时使用明确的 `null` 表达空值，使显示值和原生提交值一致。非受控字段在表单重置时恢复到初始值，受控字段回到当前父组件值。
+  
+  **迁移步骤**
+  
+  升级前，公开更新事件的参数类型为 `number`，使用数值绑定的页面可能这样写：
+  
+  ```vue
+  <script setup lang="ts">
+  import { ref } from 'vue'
+  import { NumberInput } from 'brutx-ui-vue'
+  
+  const quantity = ref(1)
+  
+  function updateQuantity(value: number) {
+    quantity.value = value
+  }
+  </script>
+  
+  <template>
+    <NumberInput :model-value="quantity" @update:modelValue="updateQuantity" />
+  </template>
+  ```
+  
+  升级后，让绑定与事件处理器接收 `number | null`。表单中需要保留空值时按下例保存 `null`，提交给业务接口时按接口约定映射：
+  
+  ```vue
+  <script setup lang="ts">
+  import { ref } from 'vue'
+  import { NumberInput } from 'brutx-ui-vue'
+  
+  const quantity = ref<number | null>(1)
+  
+  function updateQuantity(value: number | null) {
+    quantity.value = value
+  }
+  </script>
+  
+  <template>
+    <NumberInput :model-value="quantity" @update:modelValue="updateQuantity" />
+  </template>
+  ```
+  
+  空值的原生表单字段值为空字符串，设置 `required` 时清空会导致必填校验失败。
+  
+  **自动迁移可行性**  可以批量扩大组件绑定与事件参数的类型。数值运算、必填判断和提交序列化需确认业务对空值的处理。
+- 11afc67: 饼图按实际显示的本地化百分比合计判断舍入提示，扇区仍使用原始占比。
+- 9255ec6: 修复 Result 空状态图标的强调色前景配对，使明暗预设和局部自定义主题正确控制图标颜色。
+- 01df4d9: 修复局部主题和组件级覆盖中的边框宽度与圆角解析，并使 CLI 静态阴影工具类在当前元素上读取运行时令牌。
+- 4ecf1f0: 修复 Popover、Select 及 ColorPicker 弹层的局部主题继承，同步作用域内的主题预设、暗色模式与运行时令牌。
+- 67d4203: 修复局部暗色与主题预设中的颜色工具类解析，使背景、前景和微妙背景随当前作用域的运行时令牌变化。同步 UI 与 CLI 的令牌生成管线，并补齐生成幂等及浏览器回归测试。
+- aacc07f: 支持 Vue 子树和独立应用在指定容器中切换主题预设、亮暗模式与自定义变量，打开的弹层同步继承触发器主题。修复主题初始化忽略默认颜色模式及两种局部语言提供方式回退结果不一致的问题。
+- 2b7c41a: 修复 Select 的原生表单重置，使提交值与选择状态同步。受控字段保留父级当前值，非受控字段恢复挂载初值，空的必填 Select 恢复原生必填校验。
+- 0bec5ee: 嵌套步骤条的方向键、Home 和 End 只导航当前实例的步骤。
+- 5aa31b6: 修复数字和数字字符串混合时，表格排序与分页结果随输入行顺序变化的问题。
+- 62b308f: 修复数据模式标签页删除当前默认项时面板消失，以及重新插入时意外切换的问题。
+- 55c0725: 修复窄屏下标签列表横向溢出时首尾标签无法完整显示的问题，同时保留空间充足时的居中布局。
+- 854f912: 分组 Toast 在离场时收到新提示会重新计时。默认容器和自定义插槽会保留新提示，自定义插槽将 `key` 绑定到每项的最外层节点，将 `revision` 通过 `presentation-revision` 传给 `Toast`，并绑定当前展示的 `close` 回调。
+- efcefc0: Toggle 在未传初始值时默认未按下，并提供明确的 aria-pressed 状态。
+- 2f927ac: 修复 Toggle 的开启状态与原生表单提交值同步，确保 Toggle 和 ToggleGroup 禁用时不参与提交或必填校验，并补齐单选、多选和初始值的回归测试及使用文档。
+- 2fa4910: 修复 Transfer 搜索框按回车误触发转移以及原生表单普通输入框回车提交失效的问题。
+- 958b8ba: 修复 TreeView 和 TreeSelect 在重排、移动或移除聚焦树项后丢失键盘焦点的问题。
+- 50339a7: 按 npm 公开契约生成 API 文档，补齐组合式函数引用的类型定义与导入路径，并收录 `mountOverlay` 等公开工具。
+  语言子入口契约收录已公开的 `SelectLocale`、`BacktopLocale` 和 `ImageLocale` 类型，生成时核对实际导出。
+- 302567a: 修复 npm 包在 TypeScript `NodeNext` 项目中的类型解析。组件和组合式函数可通过原有公开入口获得完整类型，安装后可通过声明映射跳转到包内对应的 TypeScript 和 Vue 源码。
+- cbd902f: 上传列表根据父组件确认的结果取消请求并触发移除事件，保留文件时继续处理进度与成功回报。
+- af44c15: Upload 在受控列表替换文件时同步预览和上传载荷，重试仅作用于列表已接纳的条目，同一条目的并发移除请求共用一次确认。
+
 ## 0.11.4
 
 ### Patch Changes
