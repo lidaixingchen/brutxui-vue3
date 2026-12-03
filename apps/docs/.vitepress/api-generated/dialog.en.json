@@ -132,7 +132,7 @@
             ],
             "references": []
           },
-          "description": "Passes the mount-preservation setting to the overlay and content primitives so they can remain mounted while closed.",
+          "description": "Keeps the hidden content and its state mounted after closing, including unsaved input. Interaction and accessibility outside the dialog resume after the exit animation.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/dialog/DialogContent.vue",
@@ -639,7 +639,7 @@
             ],
             "references": []
           },
-          "description": "Keeps the overlay and content mounted while closed; this takes precedence over destroyOnClose.",
+          "description": "Keeps the hidden content and its state mounted after closing and takes precedence over destroyOnClose. Interaction and accessibility outside the dialog resume after the exit animation.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/dialog/DialogEnhanced.vue",

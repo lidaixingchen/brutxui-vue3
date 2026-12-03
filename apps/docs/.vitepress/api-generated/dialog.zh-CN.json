@@ -132,7 +132,7 @@
             ],
             "references": []
           },
-          "description": "将挂载保持策略传递给遮罩层和内容原语，以便在关闭状态下仍保持挂载。",
+          "description": "关闭后保留隐藏内容及其状态，例如尚未提交的输入。退出动画结束后恢复对话框外部的交互和无障碍访问。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/dialog/DialogContent.vue",
@@ -639,7 +639,7 @@
             ],
             "references": []
           },
-          "description": "要求遮罩层及内容在关闭状态仍保持挂载；此策略优先于 destroyOnClose。",
+          "description": "关闭后保留隐藏内容及其状态，优先于 destroyOnClose。退出动画结束后恢复对话框外部的交互和无障碍访问。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/dialog/DialogEnhanced.vue",

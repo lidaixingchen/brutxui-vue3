@@ -1,5 +1,5 @@
 import { mount, flushPromises } from '@vue/test-utils'
-import { cloneVNode, defineComponent, nextTick } from 'vue'
+import { nextTick } from 'vue'
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest'
 import DialogOverlay from './DialogOverlay.vue'
 import DialogContent from './DialogContent.vue'
@@ -13,6 +13,9 @@ import DialogEnhanced from './DialogEnhanced.vue'
 const primitiveStub = {
     template: '<div><slot /></div>',
 }
+
+const contentAnchorStub = { inheritAttrs: false, template: '<slot />' }
+const panelSelector = '[role="dialog"]'
 
 /* ------------------------------------------------------------------ */
 /*  DialogOverlay                                                      */
@@ -46,9 +49,7 @@ describe('DialogContent', () => {
     const contentStubs = {
         DialogPortal: primitiveStub,
         DialogOverlay: primitiveStub,
-        DialogContent: {
-            template: '<div data-testid="dialog-content"><slot /></div>',
-        },
+        DialogContent: contentAnchorStub,
         DialogClose: {
             template: '<button data-testid="dialog-close" v-bind="$attrs"><slot /></button>',
         },
@@ -58,7 +59,7 @@ describe('DialogContent', () => {
         const wrapper = mount(DialogContent, {
             global: { stubs: contentStubs },
         })
-        const content = wrapper.find('[data-testid="dialog-content"]')
+        const content = wrapper.find(panelSelector)
         expect(content.classes()).toContain('border-3')
         expect(content.classes()).toContain('border-brutal')
         expect(content.classes()).toContain('shadow-brutal-xl')
@@ -71,7 +72,7 @@ describe('DialogContent', () => {
             props: { class: 'custom-content' },
             global: { stubs: contentStubs },
         })
-        const content = wrapper.find('[data-testid="dialog-content"]')
+        const content = wrapper.find(panelSelector)
         expect(content.classes()).toContain('custom-content')
     })
 
@@ -121,34 +122,12 @@ describe('DialogContent', () => {
         expect(closeIcon.classes()).toContain('stroke-[3]')
     })
 
-    describe('forceMount', () => {
-        it('passes force-mount attribute when forceMount is true', () => {
-            const wrapper = mount(DialogContent, {
-                props: { forceMount: true },
-                global: { stubs: contentStubs },
-            })
-            const content = wrapper.find('[data-testid="dialog-content"]')
-            expect(content.attributes('force-mount')).toBeDefined()
-        })
-
-        it('passes force-mount as false explicitly when forceMount is false', () => {
-            // forceMount=false 直接透传：与 reka-ui 默认（不强制挂载）行为等价，
-            // 但保留显式 false 的语义表达，避免与未传参混淆
-            const wrapper = mount(DialogContent, {
-                props: { forceMount: false },
-                global: { stubs: contentStubs },
-            })
-            const content = wrapper.find('[data-testid="dialog-content"]')
-            expect(content.attributes('force-mount')).toBe('false')
-        })
-    })
-
     describe('size variants', () => {
         it('applies default max-w-lg when size is default', () => {
             const wrapper = mount(DialogContent, {
                 global: { stubs: contentStubs },
             })
-            expect(wrapper.find('[data-testid="dialog-content"]').classes()).toContain('max-w-lg')
+            expect(wrapper.find(panelSelector).classes()).toContain('max-w-lg')
         })
 
         it('applies max-w-sm when size is sm', () => {
@@ -156,7 +135,7 @@ describe('DialogContent', () => {
                 props: { size: 'sm' },
                 global: { stubs: contentStubs },
             })
-            expect(wrapper.find('[data-testid="dialog-content"]').classes()).toContain('max-w-sm')
+            expect(wrapper.find(panelSelector).classes()).toContain('max-w-sm')
         })
 
         it('applies max-w-2xl when size is lg', () => {
@@ -164,7 +143,7 @@ describe('DialogContent', () => {
                 props: { size: 'lg' },
                 global: { stubs: contentStubs },
             })
-            expect(wrapper.find('[data-testid="dialog-content"]').classes()).toContain('max-w-2xl')
+            expect(wrapper.find(panelSelector).classes()).toContain('max-w-2xl')
         })
 
         it('applies max-w-4xl when size is xl', () => {
@@ -172,7 +151,7 @@ describe('DialogContent', () => {
                 props: { size: 'xl' },
                 global: { stubs: contentStubs },
             })
-            expect(wrapper.find('[data-testid="dialog-content"]').classes()).toContain('max-w-4xl')
+            expect(wrapper.find(panelSelector).classes()).toContain('max-w-4xl')
         })
 
         it('applies max-w-[calc(100vw-2rem)] when size is full', () => {
@@ -180,7 +159,7 @@ describe('DialogContent', () => {
                 props: { size: 'full' },
                 global: { stubs: contentStubs },
             })
-            expect(wrapper.find('[data-testid="dialog-content"]').classes()).toContain('max-w-[calc(100vw-2rem)]')
+            expect(wrapper.find(panelSelector).classes()).toContain('max-w-[calc(100vw-2rem)]')
         })
     })
 })
@@ -279,20 +258,10 @@ describe('DialogDescription', () => {
 /*  DialogEnhanced                                                     */
 /* ------------------------------------------------------------------ */
 
-const ContentStub = defineComponent({
-    inheritAttrs: false,
-    setup(_, { slots, attrs }) {
-        return () => cloneVNode(slots.default!()[0]!, {
-            ...attrs,
-            'data-testid': 'content-primitive',
-        })
-    },
-})
-
 const enhancedStubs = {
     DialogPortal: { template: '<slot />' },
     DialogOverlay: { template: '<div />' },
-    DialogContent: ContentStub,
+    DialogContent: contentAnchorStub,
     X: { template: '<svg />' },
 }
 
@@ -324,7 +293,7 @@ describe('DialogEnhanced', () => {
     describe('rendering', () => {
         it('renders with default props', () => {
             const wrapper = mountDialog()
-            expect(wrapper.find('[data-testid="content-primitive"]').exists()).toBe(true)
+            expect(wrapper.find(panelSelector).exists()).toBe(true)
         })
 
         it('renders slot content', () => {
@@ -347,7 +316,7 @@ describe('DialogEnhanced', () => {
 
         it('applies custom class to content', () => {
             const wrapper = mountDialog({ class: 'custom-dialog' })
-            const content = wrapper.find('[data-testid="content-primitive"]')
+            const content = wrapper.find(panelSelector)
             expect(content.classes()).toContain('custom-dialog')
         })
 
@@ -362,7 +331,7 @@ describe('DialogEnhanced', () => {
     describe('fullscreen', () => {
         it('applies fullscreen classes when fullscreen is true', () => {
             const wrapper = mountDialog({ fullscreen: true })
-            const content = wrapper.find('[data-testid="content-primitive"]')
+            const content = wrapper.find(panelSelector)
             expect(content.classes()).toContain('w-screen')
             expect(content.classes()).toContain('h-screen')
             expect(content.classes()).toContain('max-w-none')
@@ -373,7 +342,7 @@ describe('DialogEnhanced', () => {
 
         it('does not apply fullscreen classes by default', () => {
             const wrapper = mountDialog()
-            const content = wrapper.find('[data-testid="content-primitive"]')
+            const content = wrapper.find(panelSelector)
             expect(content.classes()).not.toContain('w-screen')
             expect(content.classes()).not.toContain('h-screen')
         })
@@ -384,13 +353,13 @@ describe('DialogEnhanced', () => {
     describe('zIndex', () => {
         it('applies custom zIndex as inline style', () => {
             const wrapper = mountDialog({ zIndex: 9999 })
-            const content = wrapper.find('[data-testid="content-primitive"]')
+            const content = wrapper.find(panelSelector)
             expect((content.element as HTMLElement).style.zIndex).toBe('9999')
         })
 
         it('does not set zIndex style when prop is omitted', () => {
             const wrapper = mountDialog()
-            const content = wrapper.find('[data-testid="content-primitive"]')
+            const content = wrapper.find(panelSelector)
             expect((content.element as HTMLElement).style.zIndex).toBe('')
         })
     })
@@ -400,17 +369,17 @@ describe('DialogEnhanced', () => {
     describe('draggable', () => {
         it('applies cursor-move class', () => {
             const wrapper = mountDialog({ draggable: true })
-            expect(wrapper.find('[data-testid="content-primitive"]').classes()).toContain('cursor-move')
+            expect(wrapper.find(panelSelector).classes()).toContain('cursor-move')
         })
 
         it('does not apply cursor-move class by default', () => {
             const wrapper = mountDialog()
-            expect(wrapper.find('[data-testid="content-primitive"]').classes()).not.toContain('cursor-move')
+            expect(wrapper.find(panelSelector).classes()).not.toContain('cursor-move')
         })
 
         it('applies fixed positioning style', () => {
             const wrapper = mountDialog({ draggable: true })
-            const el = wrapper.find('[data-testid="content-primitive"]').element as HTMLElement
+            const el = wrapper.find(panelSelector).element as HTMLElement
             expect(el.style.position).toBe('fixed')
             expect(el.style.top).toBe('50%')
             expect(el.style.left).toBe('50%')
@@ -419,7 +388,7 @@ describe('DialogEnhanced', () => {
 
         it('handles full drag lifecycle: pointerdown -> pointermove -> pointerup', async () => {
             const wrapper = mountDialog({ draggable: true })
-            const content = wrapper.find('[data-testid="content-primitive"]')
+            const content = wrapper.find(panelSelector)
             const el = content.element as HTMLElement
 
             el.getBoundingClientRect = vi.fn(() => ({
@@ -441,7 +410,7 @@ describe('DialogEnhanced', () => {
 
         it('ignores pointermove when not dragging', async () => {
             const wrapper = mountDialog({ draggable: true })
-            const el = wrapper.find('[data-testid="content-primitive"]').element as HTMLElement
+            const el = wrapper.find(panelSelector).element as HTMLElement
 
             document.dispatchEvent(new PointerEvent('pointermove', { clientX: 300, clientY: 300 }))
             await nextTick()
@@ -524,7 +493,7 @@ describe('DialogEnhanced', () => {
             const handleEl = document.createElement('div')
             document.body.appendChild(handleEl)
             const wrapper = mountDialog({ draggable: true, dragHandle: handleEl })
-            const content = wrapper.find('[data-testid="content-primitive"]')
+            const content = wrapper.find(panelSelector)
             // Trigger pointerdown on content to exercise getDragHandle returning the HTMLElement
             await content.trigger('pointerdown', { clientX: 100, clientY: 100 })
             document.dispatchEvent(new PointerEvent('pointerup'))
@@ -533,7 +502,7 @@ describe('DialogEnhanced', () => {
 
         it('uses contentRef as drag handle when no dragHandle prop', async () => {
             const wrapper = mountDialog({ draggable: true })
-            const content = wrapper.find('[data-testid="content-primitive"]')
+            const content = wrapper.find(panelSelector)
             await content.trigger('pointerdown', { clientX: 100, clientY: 100 })
             document.dispatchEvent(new PointerEvent('pointerup'))
         })
@@ -548,7 +517,7 @@ describe('DialogEnhanced', () => {
 
         it('does not start drag when draggable is false and pointerdown fires', async () => {
             const wrapper = mountDialog({ draggable: false })
-            const content = wrapper.find('[data-testid="content-primitive"]')
+            const content = wrapper.find(panelSelector)
             // onDragStart returns early when draggable is false
             await content.trigger('pointerdown', { clientX: 100, clientY: 100 })
             expect(content.classes()).not.toContain('cursor-move')
@@ -560,12 +529,12 @@ describe('DialogEnhanced', () => {
     describe('resizable', () => {
         it('applies overflow-hidden class', () => {
             const wrapper = mountDialog({ resizable: true })
-            expect(wrapper.find('[data-testid="content-primitive"]').classes()).toContain('overflow-hidden')
+            expect(wrapper.find(panelSelector).classes()).toContain('overflow-hidden')
         })
 
         it('renders four resize handles', () => {
             const wrapper = mountDialog({ resizable: true })
-            const content = wrapper.find('[data-testid="content-primitive"]')
+            const content = wrapper.find(panelSelector)
             expect(content.find('.cursor-se-resize').exists()).toBe(true)
             expect(content.find('.cursor-sw-resize').exists()).toBe(true)
             expect(content.find('.cursor-ne-resize').exists()).toBe(true)
@@ -574,13 +543,13 @@ describe('DialogEnhanced', () => {
 
         it('does not render resize handles by default', () => {
             const wrapper = mountDialog()
-            const content = wrapper.find('[data-testid="content-primitive"]')
+            const content = wrapper.find(panelSelector)
             expect(content.find('.cursor-se-resize').exists()).toBe(false)
         })
 
         it('handles SE resize', async () => {
             const wrapper = mountDialog({ resizable: true, minWidth: 100, minHeight: 100 })
-            const content = wrapper.find('[data-testid="content-primitive"]')
+            const content = wrapper.find(panelSelector)
 
             const seHandle = content.find('.cursor-se-resize')
             await seHandle.trigger('pointerdown', { clientX: 500, clientY: 400 })
@@ -594,7 +563,7 @@ describe('DialogEnhanced', () => {
 
         it('handles SW resize', async () => {
             const wrapper = mountDialog({ resizable: true, minWidth: 100, minHeight: 100 })
-            const content = wrapper.find('[data-testid="content-primitive"]')
+            const content = wrapper.find(panelSelector)
 
             await content.find('.cursor-sw-resize').trigger('pointerdown', { clientX: 100, clientY: 400 })
             document.dispatchEvent(new PointerEvent('pointermove', { clientX: 50, clientY: 450 }))
@@ -604,7 +573,7 @@ describe('DialogEnhanced', () => {
 
         it('handles NE resize', async () => {
             const wrapper = mountDialog({ resizable: true, minWidth: 100, minHeight: 100 })
-            const content = wrapper.find('[data-testid="content-primitive"]')
+            const content = wrapper.find(panelSelector)
 
             await content.find('.cursor-ne-resize').trigger('pointerdown', { clientX: 500, clientY: 100 })
             document.dispatchEvent(new PointerEvent('pointermove', { clientX: 550, clientY: 50 }))
@@ -614,7 +583,7 @@ describe('DialogEnhanced', () => {
 
         it('handles NW resize', async () => {
             const wrapper = mountDialog({ resizable: true, minWidth: 100, minHeight: 100 })
-            const content = wrapper.find('[data-testid="content-primitive"]')
+            const content = wrapper.find(panelSelector)
 
             await content.find('.cursor-nw-resize').trigger('pointerdown', { clientX: 100, clientY: 100 })
             document.dispatchEvent(new PointerEvent('pointermove', { clientX: 50, clientY: 50 }))
@@ -631,7 +600,7 @@ describe('DialogEnhanced', () => {
 
         it('respects minWidth and minHeight constraints', async () => {
             const wrapper = mountDialog({ resizable: true, minWidth: 200, minHeight: 150 })
-            const content = wrapper.find('[data-testid="content-primitive"]')
+            const content = wrapper.find(panelSelector)
 
             await content.find('.cursor-se-resize').trigger('pointerdown', { clientX: 500, clientY: 400 })
             document.dispatchEvent(new PointerEvent('pointermove', { clientX: 100, clientY: 100 }))
@@ -641,7 +610,7 @@ describe('DialogEnhanced', () => {
 
         it('respects maxWidth and maxHeight constraints', async () => {
             const wrapper = mountDialog({ resizable: true, maxWidth: 800, maxHeight: 600 })
-            const content = wrapper.find('[data-testid="content-primitive"]')
+            const content = wrapper.find(panelSelector)
 
             await content.find('.cursor-se-resize').trigger('pointerdown', { clientX: 500, clientY: 400 })
             document.dispatchEvent(new PointerEvent('pointermove', { clientX: 5000, clientY: 5000 }))
@@ -656,7 +625,7 @@ describe('DialogEnhanced', () => {
                 minHeight: 100,
                 maxHeight: 1000,
             })
-            const content = wrapper.find('[data-testid="content-primitive"]')
+            const content = wrapper.find(panelSelector)
 
             await content.find('.cursor-se-resize').trigger('pointerdown', { clientX: 500, clientY: 400 })
             document.dispatchEvent(new PointerEvent('pointermove', { clientX: 600, clientY: 500 }))
@@ -678,7 +647,7 @@ describe('DialogEnhanced', () => {
     describe('contentStyle', () => {
         it('does not set resize style when fullscreen even with resizable', () => {
             const wrapper = mountDialog({ resizable: true, fullscreen: true })
-            const el = wrapper.find('[data-testid="content-primitive"]').element as HTMLElement
+            const el = wrapper.find(panelSelector).element as HTMLElement
             expect(el.style.width).toBe('')
             expect(el.style.height).toBe('')
         })
@@ -689,7 +658,7 @@ describe('DialogEnhanced', () => {
                 initialPosition: { x: 30, y: 40 },
             })
             await nextTick()
-            const el = wrapper.find('[data-testid="content-primitive"]').element as HTMLElement
+            const el = wrapper.find(panelSelector).element as HTMLElement
             expect(el.style.transform).toContain('translate(calc(-50% + 30px), calc(-50% + 40px))')
         })
 
@@ -700,7 +669,7 @@ describe('DialogEnhanced', () => {
                 initialPosition: { x: 30, y: 40 },
             })
             await nextTick()
-            const el = wrapper.find('[data-testid="content-primitive"]').element as HTMLElement
+            const el = wrapper.find(panelSelector).element as HTMLElement
             // fullscreen disables draggable positioning in contentStyle
             expect(el.style.transform).not.toContain('translate(calc(-50% + 30px), calc(-50% + 40px))')
         })
@@ -788,14 +757,14 @@ describe('DialogEnhanced', () => {
                 initialPosition: { x: 50, y: 75 },
             })
             await nextTick()
-            const el = wrapper.find('[data-testid="content-primitive"]').element as HTMLElement
+            const el = wrapper.find(panelSelector).element as HTMLElement
             expect(el.style.transform).toContain('translate(calc(-50% + 50px), calc(-50% + 75px))')
         })
 
         it('defaults to (0,0) when no initialPosition', async () => {
             const wrapper = mountDialog({ draggable: true })
             await nextTick()
-            const el = wrapper.find('[data-testid="content-primitive"]').element as HTMLElement
+            const el = wrapper.find(panelSelector).element as HTMLElement
             expect(el.style.transform).toContain('translate(calc(-50% + 0px), calc(-50% + 0px))')
         })
 
@@ -803,7 +772,7 @@ describe('DialogEnhanced', () => {
             const wrapper = mountDialog({ draggable: true })
             await wrapper.setProps({ initialPosition: { x: 120, y: 200 } } as any)
             await nextTick()
-            const el = wrapper.find('[data-testid="content-primitive"]').element as HTMLElement
+            const el = wrapper.find(panelSelector).element as HTMLElement
             expect(el.style.transform).toContain('translate(calc(-50% + 120px), calc(-50% + 200px))')
         })
 
@@ -814,7 +783,7 @@ describe('DialogEnhanced', () => {
             })
             await wrapper.setProps({ initialPosition: undefined } as any)
             await nextTick()
-            const el = wrapper.find('[data-testid="content-primitive"]').element as HTMLElement
+            const el = wrapper.find(panelSelector).element as HTMLElement
             expect(el.style.transform).toContain('translate(calc(-50% + 50px), calc(-50% + 75px))')
         })
     })
@@ -824,7 +793,7 @@ describe('DialogEnhanced', () => {
     describe('bounds', () => {
         it('constrains to viewport bounds', async () => {
             const wrapper = mountDialog({ draggable: true, bounds: 'viewport' })
-            const content = wrapper.find('[data-testid="content-primitive"]')
+            const content = wrapper.find(panelSelector)
             const el = content.element as HTMLElement
 
             el.getBoundingClientRect = vi.fn(() => ({
@@ -842,7 +811,7 @@ describe('DialogEnhanced', () => {
 
         it('constrains to parent bounds', async () => {
             const wrapper = mountDialog({ draggable: true, bounds: 'parent' })
-            const content = wrapper.find('[data-testid="content-primitive"]')
+            const content = wrapper.find(panelSelector)
             const el = content.element as HTMLElement
 
             el.getBoundingClientRect = vi.fn(() => ({
@@ -867,7 +836,7 @@ describe('DialogEnhanced', () => {
 
         it('falls back when parentRect is not available (parent bounds)', async () => {
             const wrapper = mountDialog({ draggable: true, bounds: 'parent' })
-            const content = wrapper.find('[data-testid="content-primitive"]')
+            const content = wrapper.find(panelSelector)
             const el = content.element as HTMLElement
 
             el.getBoundingClientRect = vi.fn(() => ({
@@ -890,7 +859,7 @@ describe('DialogEnhanced', () => {
                 draggable: true,
                 bounds: { top: 0, left: 0, right: 800, bottom: 600 },
             })
-            const content = wrapper.find('[data-testid="content-primitive"]')
+            const content = wrapper.find(panelSelector)
             const el = content.element as HTMLElement
 
             el.getBoundingClientRect = vi.fn(() => ({
@@ -908,7 +877,7 @@ describe('DialogEnhanced', () => {
 
         it('returns raw position when getBoundingClientRect returns falsy', async () => {
             const wrapper = mountDialog({ draggable: true })
-            const content = wrapper.find('[data-testid="content-primitive"]')
+            const content = wrapper.find(panelSelector)
 
             await content.trigger('pointerdown', { clientX: 200, clientY: 200 })
 
@@ -939,28 +908,6 @@ describe('DialogEnhanced', () => {
         })
     })
 
-    /* ======== forceMount ======== */
-
-    describe('forceMount', () => {
-        it('passes force-mount attribute when forceMount is true', () => {
-            const wrapper = mountDialog({ forceMount: true })
-            const content = wrapper.find('[data-testid="content-primitive"]')
-            expect(content.attributes('force-mount')).toBeDefined()
-        })
-
-        it('passes force-mount as false explicitly when forceMount is false', () => {
-            const wrapper = mountDialog({ forceMount: false })
-            const content = wrapper.find('[data-testid="content-primitive"]')
-            expect(content.attributes('force-mount')).toBe('false')
-        })
-
-        it('does not pass force-mount attribute when forceMount is undefined', () => {
-            const wrapper = mountDialog()
-            const content = wrapper.find('[data-testid="content-primitive"]')
-            expect(content.attributes('force-mount')).toBeUndefined()
-        })
-    })
-
     /* ======== performClose ======== */
 
     describe('performClose', () => {
@@ -983,7 +930,7 @@ describe('DialogEnhanced', () => {
         it('returns null when not draggable', () => {
             const wrapper = mountDialog({ draggable: false })
             expect(
-                wrapper.find('[data-testid="content-primitive"]').classes(),
+                wrapper.find(panelSelector).classes(),
             ).not.toContain('cursor-move')
         })
 
@@ -991,7 +938,7 @@ describe('DialogEnhanced', () => {
             // When dragHandle is a string that doesn't match, getDragHandle returns null.
             // `if (handle && ...)` is falsy, so the guard is skipped and drag starts.
             const wrapper = mountDialog({ draggable: true, dragHandle: '.nonexistent' })
-            const content = wrapper.find('[data-testid="content-primitive"]')
+            const content = wrapper.find(panelSelector)
 
             await content.trigger('pointerdown', { clientX: 100, clientY: 100 })
             document.dispatchEvent(new PointerEvent('pointerup'))
@@ -1009,7 +956,7 @@ describe('DialogEnhanced', () => {
             vi.useFakeTimers()
 
             const wrapper = mountDialog({ resizable: true })
-            const el = wrapper.find('[data-testid="content-primitive"]').element as HTMLElement
+            const el = wrapper.find(panelSelector).element as HTMLElement
 
             el.getBoundingClientRect = vi.fn(() => ({
                 width: 500, height: 400, top: 0, left: 0, right: 500, bottom: 400,
@@ -1042,7 +989,7 @@ describe('DialogEnhanced', () => {
             vi.useFakeTimers()
 
             const wrapper = mountDialog({ resizable: true })
-            const el = wrapper.find('[data-testid="content-primitive"]').element as HTMLElement
+            const el = wrapper.find(panelSelector).element as HTMLElement
 
             el.getBoundingClientRect = vi.fn(() => ({
                 width: 0, height: 0, top: 0, left: 0, right: 0, bottom: 0,

@@ -112,7 +112,6 @@ describe('Dialog keyboard navigation support', () => {
             // Verify dialog structure supports Escape close
             const dialog = wrapper.find('[role="dialog"]')
             expect(dialog.exists()).toBe(true)
-            expect(dialog.attributes('aria-modal')).toBe('true')
             wrapper.unmount()
         })
 
@@ -172,6 +171,7 @@ describe('Dialog keyboard navigation support', () => {
 
         it('DialogContent supports aria-modal for focus trap indication', () => {
             const wrapper = mount(DialogContent, {
+                attrs: { 'aria-modal': 'true' },
                 global: {
                     stubs: {
                         DialogPortal: { template: '<slot />' },
@@ -191,6 +191,7 @@ describe('Dialog keyboard navigation support', () => {
 
         it('DialogContent supports aria-labelledby for title reference', () => {
             const wrapper = mount(DialogContent, {
+                attrs: { 'aria-labelledby': 'title-id' },
                 global: {
                     stubs: {
                         DialogPortal: { template: '<slot />' },

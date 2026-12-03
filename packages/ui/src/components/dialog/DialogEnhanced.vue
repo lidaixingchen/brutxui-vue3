@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, toRef, watch, onMounted, onBeforeUnmount, type ComponentPublicInstance } from 'vue'
+import { computed, nextTick, ref, toRef, watch, onMounted, onBeforeUnmount } from 'vue'
 import {
     DialogPortal as DialogPortalPrimitive,
-    DialogContent as DialogContentPrimitive,
     Primitive,
     injectDialogRootContext,
 } from 'reka-ui'
@@ -10,6 +9,7 @@ import { X } from '@lucide/vue'
 import { cn } from '@/lib/utils'
 import { DIALOG_MIN_WIDTH_PX, DIALOG_MIN_HEIGHT_PX, DEFAULT_DIALOG_TRANSITION_MS } from '@/lib/defaults'
 import DialogOverlay from './DialogOverlay.vue'
+import DialogContentSurface from './DialogContentSurface.vue'
 import { dialogContentVariants, dialogCloseVariants } from './dialog-variants'
 import { iconSizeVariants } from '@/lib/icon-size-variants'
 import { useLocale } from '@/composables/useLocale'
@@ -73,9 +73,6 @@ const { t } = useLocale()
 
 const dialogContext = injectDialogRootContext(null)
 const modalLayer = useModalOverlayLayer({ zIndex: toRef(() => props.zIndex) })
-const deferredContentAttrs = computed(() => modalLayer.deferred.value
-    ? { inert: true, role: 'dialog', 'data-state': dialogContext?.open.value ? 'open' : 'closed' }
-    : {})
 
 const {
     contentRef,
@@ -95,8 +92,8 @@ const {
     aspectRatio: props.aspectRatio,
 }))
 
-function setContentElement(element: Element | ComponentPublicInstance | null): void {
-    contentRef.value = element instanceof HTMLElement ? element : null
+function setContentElement(element: HTMLElement | null): void {
+    contentRef.value = element
     modalLayer.ref(element)
 }
 
@@ -228,56 +225,51 @@ onBeforeUnmount(() => {
 <template>
     <DialogPortalPrimitive>
         <DialogOverlay
-            :force-mount="props.forceMount"
             :style="explicitLayerStyle"
             :inert="modalLayer.deferred.value || dialogContext?.open.value === false"
         />
-        <component
-            :is="modalLayer.deferred.value ? Primitive : DialogContentPrimitive"
-            v-if="!modalLayer.deferred.value || dialogContext?.open.value || props.forceMount"
-            v-bind="deferredContentAttrs"
-            as-child
+        <DialogContentSurface
+            :deferred="modalLayer.deferred.value"
+            :on-panel-change="setContentElement"
             :class="contentClasses"
             :style="[modalLayer.style.value, contentStyle, explicitLayerStyle]"
-            :force-mount="modalLayer.deferred.value ? undefined : props.forceMount"
+            :force-mount="props.forceMount"
             @pointerdown="onDragStart"
             @escape-key-down="handleDismiss"
             @pointer-down-outside="handleDismiss"
             @open-auto-focus="modalLayer.ref"
             @close-auto-focus="modalLayer.restoreFocus"
         >
-            <div :ref="setContentElement">
-                <slot v-if="!destroyOnClose || isSlotPresent" />
-                <Primitive
-                    v-if="showCloseButton"
-                    as="button"
-                    type="button"
-                    :class="closeClasses"
-                    @click="handleClose"
-                >
-                    <X :class="closeIconClasses" aria-hidden="true" />
-                    <span class="sr-only">{{ t('dialog.close') }}</span>
-                </Primitive>
+            <slot v-if="forceMount || !destroyOnClose || isSlotPresent" />
+            <Primitive
+                v-if="showCloseButton"
+                as="button"
+                type="button"
+                :class="closeClasses"
+                @click="handleClose"
+            >
+                <X :class="closeIconClasses" aria-hidden="true" />
+                <span class="sr-only">{{ t('dialog.close') }}</span>
+            </Primitive>
 
-                <template v-if="resizable && !fullscreen">
-                    <div
-                        class="absolute bottom-0 right-0 w-4 h-4 cursor-se-resize"
-                        @pointerdown="(e: PointerEvent) => onResizeStart(e, 'se' as ResizeCorner)"
-                    />
-                    <div
-                        class="absolute bottom-0 left-0 w-4 h-4 cursor-sw-resize"
-                        @pointerdown="(e: PointerEvent) => onResizeStart(e, 'sw' as ResizeCorner)"
-                    />
-                    <div
-                        class="absolute top-0 right-0 w-4 h-4 cursor-ne-resize"
-                        @pointerdown="(e: PointerEvent) => onResizeStart(e, 'ne' as ResizeCorner)"
-                    />
-                    <div
-                        class="absolute top-0 left-0 w-4 h-4 cursor-nw-resize"
-                        @pointerdown="(e: PointerEvent) => onResizeStart(e, 'nw' as ResizeCorner)"
-                    />
-                </template>
-            </div>
-        </component>
+            <template v-if="resizable && !fullscreen">
+                <div
+                    class="absolute bottom-0 right-0 w-4 h-4 cursor-se-resize"
+                    @pointerdown="(e: PointerEvent) => onResizeStart(e, 'se' as ResizeCorner)"
+                />
+                <div
+                    class="absolute bottom-0 left-0 w-4 h-4 cursor-sw-resize"
+                    @pointerdown="(e: PointerEvent) => onResizeStart(e, 'sw' as ResizeCorner)"
+                />
+                <div
+                    class="absolute top-0 right-0 w-4 h-4 cursor-ne-resize"
+                    @pointerdown="(e: PointerEvent) => onResizeStart(e, 'ne' as ResizeCorner)"
+                />
+                <div
+                    class="absolute top-0 left-0 w-4 h-4 cursor-nw-resize"
+                    @pointerdown="(e: PointerEvent) => onResizeStart(e, 'nw' as ResizeCorner)"
+                />
+            </template>
+        </DialogContentSurface>
     </DialogPortalPrimitive>
 </template>

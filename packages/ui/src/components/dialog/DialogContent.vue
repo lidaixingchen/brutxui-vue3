@@ -2,13 +2,13 @@
 import { computed } from 'vue'
 import {
     DialogPortal as DialogPortalPrimitive,
-    DialogContent as DialogContentPrimitive,
     DialogClose as DialogClosePrimitive,
 } from 'reka-ui'
 import { type VariantProps } from 'class-variance-authority'
 import { X } from '@lucide/vue'
 import { cn } from '@/lib/utils'
 import DialogOverlay from './DialogOverlay.vue'
+import DialogContentSurface from './DialogContentSurface.vue'
 import { dialogContentVariants, dialogCloseVariants, dialogViewportClasses } from './dialog-variants'
 import { iconSizeVariants } from '@/lib/icon-size-variants'
 import { useLocale } from '@/composables/useLocale'
@@ -53,10 +53,10 @@ const closeIconClasses = cn(iconSizeVariants({ size: 'md' }), 'stroke-[3]')
 <template>
     <DialogPortalPrimitive>
         <div ref="themeHost" class="contents">
-            <DialogOverlay :force-mount="props.forceMount" />
-            <DialogContentPrimitive
+            <DialogOverlay />
+            <DialogContentSurface
                 v-bind="$attrs"
-                :ref="modalLayer.ref"
+                :on-panel-change="modalLayer.ref"
                 :class="contentClasses"
                 :force-mount="props.forceMount"
                 :style="[modalLayer.style.value, $attrs.style]"
@@ -67,7 +67,7 @@ const closeIconClasses = cn(iconSizeVariants({ size: 'md' }), 'stroke-[3]')
                     <X :class="closeIconClasses" aria-hidden="true" />
                     <span class="sr-only">{{ t('dialog.close') }}</span>
                 </DialogClosePrimitive>
-            </DialogContentPrimitive>
+            </DialogContentSurface>
         </div>
     </DialogPortalPrimitive>
 </template>

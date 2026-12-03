@@ -537,12 +537,15 @@
   "dialog": {
     "files": [
       "DialogContent.vue",
+      "DialogContentSurface.vue",
       "DialogDescription.vue",
       "DialogEnhanced.vue",
       "DialogFooter.vue",
       "DialogHeader.vue",
       "DialogOverlay.vue",
+      "DialogPanelSurface.vue",
       "DialogTitle.vue",
+      "dialog-modal-owner.ts",
       "dialog-variants.ts",
       "functional.ts"
     ],
@@ -553,8 +556,10 @@
     "directives": [],
     "lib": [
       "defaults.ts",
+      "env.ts",
       "floating-animation-classes.ts",
       "icon-size-variants.ts",
+      "modal-layer-stack.ts",
       "modal-variants.ts",
       "overlay-layer.ts",
       "portal-theme.ts",
