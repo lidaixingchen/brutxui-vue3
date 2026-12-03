@@ -25,7 +25,7 @@
               }
             ]
           },
-          "description": "当前文件列表，支持 v-model:fileList。组件会以 id 同步外部列表，并保留进行中的上传状态。",
+          "description": "当前文件列表，支持 v-model:fileList。同一条目的列表快照保留进行中的上传状态。同一 id 提供不同的 raw 时，预览和后续上传使用新文件。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/upload/Upload.vue",
@@ -258,7 +258,7 @@
               }
             ]
           },
-          "description": "删除文件前运行的同步或异步确认；返回 false 时保留该文件。",
+          "description": "删除文件前运行的同步或异步确认。同一条目等待确认时，共用一次调用。返回 false 时保留文件，之后可重新请求移除。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/upload/Upload.vue",
@@ -584,7 +584,7 @@
               }
             ]
           },
-          "description": "自定义上传实现调用 onSuccess 后发出；已取消的上传不会产生此事件。",
+          "description": "当前列表条目的有效上传请求调用 onSuccess 后发出。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/upload/Upload.vue"
@@ -612,7 +612,7 @@
               }
             ]
           },
-          "description": "上传实现报告失败、上传 Promise 拒绝或重试次数超限时发出；仅校验失败会调用 onError，不会发出此事件。",
+          "description": "当前列表条目的上传实现报告失败、上传 Promise 拒绝或重试次数超限时发出。文件校验失败通过 onError 报告。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/upload/Upload.vue"
@@ -690,7 +690,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/upload/Upload.vue",
-            "line": 468
+            "line": 500
           },
           "origin": "declared",
           "nullable": false,
@@ -715,7 +715,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/upload/Upload.vue",
-            "line": 469
+            "line": 501
           },
           "origin": "declared",
           "nullable": false,
@@ -736,11 +736,11 @@
               }
             ]
           },
-          "description": "以编程方式重试指定文件。文件还在等待列表确认时，组件会在文件获准保留后发起请求。成功文件不重试，且受 maxRetries 限制。",
+          "description": "以编程方式上传或重试当前列表中尚未成功的文件，受 maxRetries 限制。文件还在等待列表确认时，组件会在文件获准保留后发起请求。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/upload/Upload.vue",
-            "line": 470
+            "line": 502
           },
           "origin": "declared",
           "nullable": false,

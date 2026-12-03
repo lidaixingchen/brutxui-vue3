@@ -1,7 +1,6 @@
 import type { UploadFile } from './upload-types'
 
 export interface PendingRemoval {
-    file: UploadFile
     settled: Promise<void>
     reports: Array<() => void>
 }

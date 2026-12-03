@@ -1,6 +1,6 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import { h, ref, watch } from 'vue'
+import { h, nextTick, ref, watch } from 'vue'
 import { zhCN } from '@/locales'
 import Upload from './Upload.vue'
 import UploadFileItem from './UploadFileItem.vue'
@@ -54,6 +54,20 @@ function createUploadSlots() {
 
 function createFile(name: string, type: string): File {
     return new File(['content'], name, { type })
+}
+
+function createListEntry(id: string, raw: File): UploadFile {
+    return { id, name: raw.name, size: raw.size, type: raw.type, status: 'ready', progress: 0, raw }
+}
+
+function defer<T>() {
+    let resolve!: (value: T) => void
+    let reject!: (reason: Error) => void
+    const promise = new Promise<T>((onResolve, onReject) => {
+        resolve = onResolve
+        reject = onReject
+    })
+    return { promise, resolve, reject }
 }
 
 describe('Upload', () => {
@@ -446,14 +460,6 @@ describe('Upload', () => {
 
     it('provides feedback when retry exceeds maxRetries', async () => {
         const onError = vi.fn<(error: UploadError, file: UploadFile) => void>()
-        const wrapper = mount(Upload, {
-            props: {
-                maxRetries: 2,
-                autoUpload: false,
-                onError,
-            },
-        })
-
         const failedFile: UploadFile = {
             id: 'failed-1',
             name: 'f.txt',
@@ -463,11 +469,140 @@ describe('Upload', () => {
             progress: 0,
             retryCount: 2,
         }
+        const wrapper = mount(Upload, {
+            props: { fileList: [failedFile], maxRetries: 2, autoUpload: false, onError },
+        })
 
         await getExposed(wrapper).retryUpload(failedFile)
         expect(onError).toHaveBeenCalledTimes(1)
         expect(onError.mock.calls[0][0].message).toContain('已达到最大重试次数')
         expect(wrapper.emitted('file-error')).toBeTruthy()
+    })
+
+    it.each(['removed', 'vetoed', 'replaced'] as const)('ignores retry for a %s file', async (outcome) => {
+        const fileList = ref<UploadFile[]>([])
+        const onError = vi.fn()
+        const httpRequest = vi.fn(async (options: UploadRequestOptions) => options.onSuccess({}))
+        const wrapper = mount({
+            setup: () => () => h(Upload, {
+                fileList: fileList.value,
+                autoUpload: false,
+                onError,
+                httpRequest,
+                'onUpdate:fileList': (value: UploadFile[]) => {
+                    if (outcome !== 'vetoed') fileList.value = value
+                },
+            }),
+        })
+        const upload = wrapper.getComponent(Upload)
+        const exposed = getExposed(upload)
+        await exposed.handleFileSelect([createFile('original.txt', 'text/plain')])
+        const [file] = upload.emitted<UploadFile[]>('file-change')![0]
+        if (outcome === 'removed') {
+            await exposed.handleFileRemove(file)
+        } else if (outcome === 'replaced') {
+            fileList.value = [createListEntry(file.id, createFile('different.txt', 'text/plain'))]
+            await nextTick()
+        }
+
+        await exposed.retryUpload(file)
+
+        expect(file.retryCount).toBeUndefined()
+        expect(httpRequest).not.toHaveBeenCalled()
+        expect(onError).not.toHaveBeenCalled()
+        expect(upload.emitted('file-error')).toBeUndefined()
+        expect(upload.emitted('file-success')).toBeUndefined()
+        wrapper.unmount()
+    })
+
+    it('refreshes the preview and uploads the replacement when the parent changes the raw file under the same id', async () => {
+        const oldRaw = createFile('original.png', 'image/png')
+        const newRaw = createFile('replacement.png', 'image/png')
+        const fileList = ref([createListEntry('image', oldRaw)])
+        const objectUrl = (file: File): string => `blob:${file.name}`
+        const createUrl = vi.spyOn(URL, 'createObjectURL').mockImplementation(file => objectUrl(file as File))
+        const revokeUrl = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+        const httpRequest = vi.fn(async (options: UploadRequestOptions) => options.onSuccess({}))
+        const wrapper = mount({
+            setup: () => () => h(Upload, {
+                fileList: fileList.value,
+                'onUpdate:fileList': (value: UploadFile[]) => { fileList.value = value },
+                autoUpload: false,
+                httpRequest,
+                listType: 'picture',
+            }, createUploadSlots()),
+        })
+        const upload = wrapper.getComponent(Upload)
+
+        try {
+            expect(upload.get('img').attributes('src')).toBe(objectUrl(oldRaw))
+
+            fileList.value = [createListEntry('image', newRaw)]
+            await nextTick()
+
+            expect(upload.get('img').attributes()).toMatchObject({ alt: newRaw.name, src: objectUrl(newRaw) })
+            expect(revokeUrl).toHaveBeenCalledExactlyOnceWith(objectUrl(oldRaw))
+            expect(createUrl.mock.calls.map(([file]) => file)).toEqual([oldRaw, newRaw])
+            await getExposed(upload).retryUpload(fileList.value[0])
+
+            expect(httpRequest.mock.calls.map(([request]) => request.file)).toEqual([newRaw])
+            expect(upload.emitted('file-success')).toEqual([[fileList.value[0]]])
+        } finally {
+            wrapper.unmount()
+            createUrl.mockRestore()
+            revokeUrl.mockRestore()
+        }
+    })
+
+    it.each(['success', 'error'] as const)('keeps a replacement independent of the previous file request ending in %s', async (outcome) => {
+        const oldRaw = createFile('original.txt', 'text/plain')
+        const newRaw = createFile('replacement.txt', 'text/plain')
+        const oldFile = createListEntry('shared-id', oldRaw)
+        const newFile = createListEntry('shared-id', newRaw)
+        const fileList = ref([oldFile])
+        const oldRequest = defer<void>()
+        const newRequest = defer<void>()
+        const onError = vi.fn()
+        const httpRequest = vi.fn((options: UploadRequestOptions) => options.file === oldRaw ? oldRequest.promise : newRequest.promise)
+        const wrapper = mount({
+            setup: () => () => h(Upload, {
+                fileList: fileList.value,
+                'onUpdate:fileList': (value: UploadFile[]) => { fileList.value = value },
+                httpRequest,
+                onError,
+                autoUpload: false,
+            }, createUploadSlots()),
+        })
+        const upload = wrapper.getComponent(Upload)
+        const exposed = getExposed(upload)
+        const first = exposed.retryUpload(oldFile)
+
+        fileList.value = [newFile]
+        await nextTick()
+        const second = exposed.retryUpload(newFile)
+        const [[previous], [replacement]] = httpRequest.mock.calls
+
+        expect(previous.file).toBe(oldRaw)
+        expect(previous.signal.aborted).toBe(false)
+        expect(replacement.file).toBe(newRaw)
+
+        previous.onProgress(LATE_PROGRESS_PERCENT)
+        if (outcome === 'success') previous.onSuccess({})
+        else previous.onError({ message: 'Previous request failed' })
+        oldRequest.resolve()
+        await first
+
+        expect(fileList.value[0]).toMatchObject({ status: 'uploading', progress: 0, raw: newRaw })
+        expect(fileList.value[0].abortController?.signal).toBe(replacement.signal)
+        expect(fileList.value[0].error).toBeUndefined()
+        expect(upload.emitted('file-success')).toBeUndefined()
+        expect(upload.emitted('file-error')).toBeUndefined()
+        expect(onError).not.toHaveBeenCalled()
+        replacement.onSuccess({})
+        newRequest.resolve()
+        await second
+        expect(upload.emitted('file-success')).toEqual([[fileList.value[0]]])
+        wrapper.unmount()
     })
 
     it('cleans up abortController when upload completes or errors', async () => {
@@ -495,7 +630,7 @@ describe('Upload', () => {
         expect(file.abortController).toBeUndefined()
     })
 
-    it('preserves uploading status when external fileList updates', async () => {
+    it.each([true, false])('preserves uploading status when a parent snapshot includes raw: %s', async (includesRaw) => {
         let savedOptions: Pick<UploadRequestOptions, 'onSuccess' | 'signal'> | null = null
         const httpRequest = vi.fn(async (options: UploadRequestOptions): Promise<void> => {
             savedOptions = options
@@ -513,11 +648,12 @@ describe('Upload', () => {
         const file = files[0]
         expect(file.status).toBe('uploading')
 
-        // 外部父组件传入旧状态数组
+        const { raw, ...snapshot } = file
         await wrapper.setProps({
-            fileList: [{ ...file, status: 'ready' }],
+            fileList: [{ ...snapshot, status: 'ready', ...(includesRaw && { raw }) }],
         })
 
+        expect(file.raw).toBe(raw)
         expect(file.status).toBe('uploading')
         expect(file.abortController).toBeDefined()
         expect(savedOptions!.signal.aborted).toBe(false)
@@ -704,6 +840,78 @@ describe('Upload', () => {
         expect(upload.emitted('file-error')).toEqual(!acceptRemoval && outcome === 'error' ? [[target, error]] : undefined)
         expect(onError).toHaveBeenCalledTimes(!acceptRemoval && outcome === 'error' ? 1 : 0)
         if (outcome === 'error') expect(target.progress).toBe(acceptRemoval ? 0 : LATE_PROGRESS_PERCENT)
+        wrapper.unmount()
+    })
+
+    it.each(['allowed', 'denied', 'rejected'] as const)('coalesces removal confirmation when %s and allows a new attempt after denial', async (decision) => {
+        const confirmation = defer<boolean>()
+        const beforeRemove = vi.fn<(file: UploadFile) => boolean | Promise<boolean>>()
+            .mockReturnValueOnce(confirmation.promise)
+            .mockReturnValue(true)
+        const file = createListEntry('target', createFile('target.txt', 'text/plain'))
+        const wrapper = mount(Upload, { props: { fileList: [file], beforeRemove, autoUpload: false }, slots: createUploadSlots() })
+        const { handleFileRemove } = getExposed(wrapper)
+
+        const first = handleFileRemove(file)
+        const second = handleFileRemove({ ...file })
+        expect(beforeRemove).toHaveBeenCalledExactlyOnceWith(file)
+        expect(wrapper.emitted('update:fileList')).toBeUndefined()
+
+        const outcomes = Promise.allSettled([first, second])
+        const failure = new Error('Confirmation failed')
+        if (decision === 'rejected') confirmation.reject(failure)
+        else confirmation.resolve(decision === 'allowed')
+        expect(await outcomes).toEqual(decision === 'rejected'
+            ? [{ status: 'rejected', reason: failure }, { status: 'rejected', reason: failure }]
+            : [{ status: 'fulfilled', value: undefined }, { status: 'fulfilled', value: undefined }])
+
+        if (decision !== 'allowed') {
+            expect(wrapper.emitted('file-remove')).toBeUndefined()
+            await handleFileRemove(file)
+            expect(beforeRemove).toHaveBeenCalledTimes(2)
+        }
+        expect(wrapper.emitted('update:fileList')).toEqual([[[]]])
+        expect(wrapper.emitted('file-remove')).toEqual([[file]])
+        wrapper.unmount()
+    })
+
+    it.each(['replacement', 'reinserted'] as const)('leaves a %s entry intact after a stale removal confirmation', async (outcome) => {
+        const file = createListEntry('shared-id', createFile('original.txt', 'text/plain'))
+        const nextFile = outcome === 'replacement' ? createListEntry(file.id, createFile('replacement.txt', 'text/plain')) : file
+        const fileList = ref([file])
+        const confirmation = defer<boolean>()
+        const beforeRemove = vi.fn<(file: UploadFile) => boolean | Promise<boolean>>()
+            .mockReturnValueOnce(confirmation.promise)
+            .mockReturnValue(true)
+        const wrapper = mount({
+            setup: () => () => h(Upload, {
+                fileList: fileList.value,
+                autoUpload: false,
+                beforeRemove,
+                'onUpdate:fileList': (value: UploadFile[]) => { fileList.value = value },
+            }, createUploadSlots()),
+        })
+        const upload = wrapper.getComponent(Upload)
+        const { handleFileRemove } = getExposed(upload)
+        const removal = handleFileRemove(file)
+
+        if (outcome === 'reinserted') {
+            fileList.value = []
+            await nextTick()
+        }
+        fileList.value = [nextFile]
+        await nextTick()
+        confirmation.resolve(true)
+        await removal
+
+        expect(fileList.value).toEqual([nextFile])
+        expect(upload.text()).toContain(nextFile.name)
+        expect(upload.emitted('update:fileList')).toBeUndefined()
+        expect(upload.emitted('file-remove')).toBeUndefined()
+
+        await handleFileRemove(nextFile)
+        expect(beforeRemove).toHaveBeenCalledTimes(2)
+        expect(upload.emitted('file-remove')).toEqual([[nextFile]])
         wrapper.unmount()
     })
 

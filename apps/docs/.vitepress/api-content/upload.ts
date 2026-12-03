@@ -6,8 +6,8 @@ const content = {
         "Upload": {
             "props": {
                 "fileList": {
-                    "zh": "当前文件列表，支持 v-model:fileList。组件会以 id 同步外部列表，并保留进行中的上传状态。",
-                    "en": "The current file list, available through v-model:fileList. The component syncs external entries by id and preserves in-progress upload state."
+                    "zh": "当前文件列表，支持 v-model:fileList。同一条目的列表快照保留进行中的上传状态。同一 id 提供不同的 raw 时，预览和后续上传使用新文件。",
+                    "en": "The current file list, available through v-model:fileList. Snapshots of the same entry preserve in-progress upload state. Supplying a different raw file for the same id updates the preview and subsequent uploads."
                 },
                 "limit": {
                     "zh": "可保留的最大文件数；达到上限时跳过后续文件，并通过 onError 报告限制错误。",
@@ -34,8 +34,8 @@ const content = {
                     "en": "Validates each file in selection order. Returning false skips the current file. Throwing or rejecting reports a validation failure through onError, then processing continues with the next file."
                 },
                 "beforeRemove": {
-                    "zh": "删除文件前运行的同步或异步确认；返回 false 时保留该文件。",
-                    "en": "A synchronous or asynchronous confirmation run before removal. Returning false keeps the file in the list."
+                    "zh": "删除文件前运行的同步或异步确认。同一条目等待确认时，共用一次调用。返回 false 时保留文件，之后可重新请求移除。",
+                    "en": "A synchronous or asynchronous confirmation run before removal. Calls for the same entry share the pending confirmation. Returning false keeps the file in the list and permits another removal request."
                 },
                 "httpRequest": {
                     "zh": "负责实际上传的异步实现；接收文件、取消信号、进度回调和完成/错误回调。未提供时文件仍可加入列表，但不会启动网络上传。",
@@ -76,12 +76,12 @@ const content = {
                     "en": "Emitted when a removal requested by the component takes effect. In controlled mode, the list provided by the parent after the update determines the result."
                 },
                 "file-success": {
-                    "zh": "自定义上传实现调用 onSuccess 后发出；已取消的上传不会产生此事件。",
-                    "en": "Emitted when the custom upload implementation calls onSuccess. Canceled uploads do not emit this event."
+                    "zh": "当前列表条目的有效上传请求调用 onSuccess 后发出。",
+                    "en": "Emitted when an active request for a current list entry calls onSuccess."
                 },
                 "file-error": {
-                    "zh": "上传实现报告失败、上传 Promise 拒绝或重试次数超限时发出；仅校验失败会调用 onError，不会发出此事件。",
-                    "en": "Emitted when the upload callback reports an error, the upload Promise rejects, or retries are exhausted. Validation failures call onError without emitting this event."
+                    "zh": "当前列表条目的上传实现报告失败、上传 Promise 拒绝或重试次数超限时发出。文件校验失败通过 onError 报告。",
+                    "en": "Emitted when a request for a current list entry reports an error, its upload Promise rejects, or its retries are exhausted. File validation failures are reported through onError."
                 }
             },
             "slots": {
@@ -108,8 +108,8 @@ const content = {
                     "en": "Programmatically requests removal of a file and honors beforeRemove. Removing the file from the list aborts its in-progress upload."
                 },
                 "retryUpload": {
-                    "zh": "以编程方式重试指定文件。文件还在等待列表确认时，组件会在文件获准保留后发起请求。成功文件不重试，且受 maxRetries 限制。",
-                    "en": "Programmatically retries a file. If the file is awaiting list confirmation, the request starts once the file is retained. Successful files are not retried, and the attempt is limited by maxRetries."
+                    "zh": "以编程方式上传或重试当前列表中尚未成功的文件，受 maxRetries 限制。文件还在等待列表确认时，组件会在文件获准保留后发起请求。",
+                    "en": "Programmatically starts or retries an upload for a current list entry that has yet to succeed, subject to maxRetries. If the file is awaiting list confirmation, the request starts once the file is retained."
                 }
             }
         },

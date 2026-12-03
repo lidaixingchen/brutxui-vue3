@@ -90,6 +90,8 @@ For a batch selection, the component calls `beforeUpload` in selection order. Wi
 
 Concurrent selections validate independently. The component checks the remaining quota and updates the list in the order files reach admission after validation. When you call `retryUpload` from `file-change`, the request starts once the file is retained in the list.
 
+When a controlled list supplies a new `raw` file for the same `id`, the preview and subsequent uploads use the new file. An in-flight request continues with its original file, and its reports affect only the original entry.
+
 ```vue
 <script setup>
 import { ref } from 'vue'

@@ -90,6 +90,8 @@ const fileList = ref<UploadFile[]>([])
 
 并发选择各自执行校验。通过校验的文件按进入准入队列的顺序检查剩余额度并更新列表。在 `file-change` 中调用 `retryUpload` 时，组件会在文件获准保留后启动请求。
 
+受控列表为同一 `id` 提供新的 `raw` 文件时，预览和后续上传使用新文件。进行中的请求继续使用原文件，其回报只影响原条目。
+
 ```vue
 <script setup>
 import { ref } from 'vue'

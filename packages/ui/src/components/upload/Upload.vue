@@ -84,20 +84,21 @@ type UploadOutcome =
 
 type UploadReport = UploadOutcome | { progress: number }
 
-const uploadAttempts = new Map<string, UploadAttempt>()
+const uploadAttempts = new Map<UploadFile, UploadAttempt>()
+const removalConfirmations = new Map<UploadFile, Promise<void>>()
 let admissionQueue = Promise.resolve()
 let activeAdmission: { attempt: UploadAttempt, result: UploadAdmission } | undefined
 let pendingRemoval: PendingRemoval | undefined
 
 function isCurrentAttempt(attempt: UploadAttempt): boolean {
-    return uploadAttempts.get(attempt.file.id) === attempt
+    return uploadAttempts.get(attempt.file) === attempt
 }
 
 function releaseUpload(attempt: UploadAttempt): boolean {
     const { file, request } = attempt
     if (!isCurrentAttempt(attempt)) return false
 
-    uploadAttempts.delete(file.id)
+    uploadAttempts.delete(file)
     if (request) {
         request.controller.signal.removeEventListener('abort', request.onAbort)
         file.abortController = undefined
@@ -108,8 +109,10 @@ function releaseUpload(attempt: UploadAttempt): boolean {
 function reportUploadError(file: UploadFile, error: UploadError): void {
     file.status = 'error'
     file.error = error
-    emit('file-error', file, error)
-    props.onError?.(error, file)
+    if (internalFileList.value.includes(file)) {
+        emit('file-error', file, error)
+        props.onError?.(error, file)
+    }
 }
 
 function finishUpload(attempt: UploadAttempt, result: UploadOutcome | { status: 'canceled' }): boolean {
@@ -122,7 +125,7 @@ function finishUpload(attempt: UploadAttempt, result: UploadOutcome | { status: 
         file.status = result.status
         if (result.status === 'success') {
             file.progress = 100
-            emit('file-success', file)
+            if (internalFileList.value.includes(file)) emit('file-success', file)
         }
     }
     return true
@@ -131,8 +134,7 @@ function finishUpload(attempt: UploadAttempt, result: UploadOutcome | { status: 
 function receiveUploadReport(attempt: UploadAttempt, report: UploadReport): void {
     if (isUnmounted || !isCurrentAttempt(attempt)) return
 
-    const sharedRemoval = removalsByFile.get(toRaw(attempt.file))?.values().next().value
-    const removal = sharedRemoval ?? (pendingRemoval?.file.id === attempt.file.id ? pendingRemoval : undefined)
+    const removal = removalsByFile.get(toRaw(attempt.file))?.values().next().value
     // 同一文件的请求回报等列表确认后交付，期间保留取消请求的所有权。
     if (removal) {
         removal.reports.push(() => receiveUploadReport(attempt, report))
@@ -144,7 +146,7 @@ function receiveUploadReport(attempt: UploadAttempt, report: UploadReport): void
 }
 
 function cancelUpload(file: UploadFile): void {
-    const attempt = uploadAttempts.get(file.id)
+    const attempt = uploadAttempts.get(file)
     if (attempt) {
         if (finishUpload(attempt, { status: 'canceled' })) {
             attempt.request?.controller.abort()
@@ -163,25 +165,45 @@ function generateId(): string {
     return `file-${Date.now()}-${++fileIdCounter}-${Math.random().toString(36).slice(2, 9)}`
 }
 
-// 同步外部 fileList，按 id 保留已有对象引用，避免覆盖进行中的上传状态
+function findListedFile(file: UploadFile): UploadFile | undefined {
+    return internalFileList.value.find((item) => {
+        if (item.id !== file.id) return false
+        return file.raw ? toRaw(file.raw) === toRaw(item.raw) : file.name === item.name
+    })
+}
+
+// 同一条目的快照共享上传状态，替换的载荷则拥有独立的状态和请求。
 watch(() => props.fileList?.slice() ?? [], (newList): void => {
     const previousList = internalFileList.value
     const nextFileIds = new Set(newList.map(file => file.id))
     const currentMap = new Map(previousList.map(file => [file.id, file]))
     internalFileList.value = newList.map((newFile) => {
         const existing = currentMap.get(newFile.id)
-        if (existing) {
-            return Object.assign(existing, newFile, {
-                status: existing.status === 'uploading' ? existing.status : newFile.status,
-                progress: existing.status === 'uploading' ? existing.progress : (newFile.progress ?? existing.progress),
-                abortController: existing.abortController,
-                raw: existing.raw ?? newFile.raw,
-            })
+        if (!existing) return newFile
+
+        const replacesRaw = Object.hasOwn(newFile, 'raw') && toRaw(newFile.raw) !== toRaw(existing.raw)
+        const changesNameWithoutRaw = !newFile.raw && !existing.raw && newFile.name !== existing.name
+        if (replacesRaw || changesNameWithoutRaw) {
+            if (newFile.abortController && toRaw(newFile.abortController) === toRaw(existing.abortController)) {
+                newFile.abortController = undefined
+            }
+            return newFile
         }
-        return newFile
+
+        return Object.assign(existing, {
+            ...newFile,
+            status: existing.status === 'uploading' ? existing.status : newFile.status,
+            progress: existing.status === 'uploading' ? existing.progress : (newFile.progress ?? existing.progress),
+            abortController: existing.abortController,
+            raw: existing.raw,
+        })
     })
+    const nextFiles = new Set(internalFileList.value)
     for (const file of previousList) {
-        if (!nextFileIds.has(file.id)) cancelUpload(file)
+        if (nextFiles.has(file)) continue
+        removalConfirmations.delete(file)
+        const attempt = uploadAttempts.get(file)
+        if (!nextFileIds.has(file.id) || (attempt && !attempt.request)) cancelUpload(file)
     }
 })
 
@@ -208,7 +230,7 @@ function createUploadFile(file: File): UploadFile {
 async function startUpload(attempt: UploadAttempt): Promise<void> {
     const { file } = attempt
     const httpRequest = props.httpRequest
-    const raw = file.raw
+    const raw = toRaw(file.raw)
     if (!isCurrentAttempt(attempt)) return
     if (!httpRequest || !raw) {
         releaseUpload(attempt)
@@ -248,25 +270,26 @@ async function startUpload(attempt: UploadAttempt): Promise<void> {
 
 // 重试上传
 async function retryUpload(uploadFile: UploadFile): Promise<void> {
+    if (isUnmounted) return
+    const file = findListedFile(uploadFile)
+    if (!file) return
+
     const admission = activeAdmission
-    if (admission?.attempt.file.id === uploadFile.id) {
+    if (admission?.attempt.file === file) {
         const { attempt } = admission
         attempt.retryRequested = true
         if (await admission.result !== attempt || !isCurrentAttempt(attempt)) return
     }
 
-    const listedFile = internalFileList.value.find(file => file.id === uploadFile.id)
-    const file = listedFile ?? uploadAttempts.get(uploadFile.id)?.file ?? uploadFile
-    if (isUnmounted || file.status === 'success') return
+    if (isUnmounted || file.status === 'success' || !internalFileList.value.includes(file)) return
 
-    const previousAttempt = uploadAttempts.get(file.id)
+    const previousAttempt = uploadAttempts.get(file)
     if (previousAttempt && !previousAttempt.request) {
         releaseUpload(previousAttempt)
     } else {
         cancelUpload(file)
     }
-    if (isUnmounted || uploadAttempts.has(file.id)
-        || (listedFile && !internalFileList.value.includes(listedFile))) return
+    if (isUnmounted || uploadAttempts.has(file) || !internalFileList.value.includes(file)) return
 
     if (props.maxRetries !== undefined && (file.retryCount ?? 0) >= props.maxRetries) {
         reportUploadError(file, {
@@ -275,7 +298,7 @@ async function retryUpload(uploadFile: UploadFile): Promise<void> {
         return
     }
     const attempt = { file }
-    uploadAttempts.set(file.id, attempt)
+    uploadAttempts.set(file, attempt)
     file.retryCount = (file.retryCount ?? 0) + 1
     if (!isCurrentAttempt(attempt)) return
     file.error = undefined
@@ -314,7 +337,7 @@ async function admitFile(file: File, result: UploadAdmission): UploadAdmission {
     const uploadFile = reactive(createUploadFile(file))
     const attempt: UploadAttempt = { file: uploadFile }
     activeAdmission = { attempt, result }
-    uploadAttempts.set(uploadFile.id, attempt)
+    uploadAttempts.set(uploadFile, attempt)
     let admitted = false
     try {
         internalFileList.value.push(uploadFile)
@@ -400,32 +423,40 @@ async function handleFileSelect(files: FileList | File[]): Promise<void> {
     await Promise.all(requests)
 }
 
-// 删除文件
 async function handleFileRemove(file: UploadFile): Promise<void> {
     if (isUnmounted) return
-    const listedFile = internalFileList.value.find(item => item.id === file.id)
-    const detachedAttempt = listedFile ? undefined : uploadAttempts.get(file.id)
-    if (props.beforeRemove) {
-        const result = await props.beforeRemove(file)
-        if (isUnmounted) return
-        if (result === false) return
-    }
+    const listedFile = findListedFile(file)
+    if (!listedFile) return
+    const pendingConfirmation = removalConfirmations.get(listedFile)
+    if (pendingConfirmation) return pendingConfirmation
 
-    if (!listedFile) {
-        if (detachedAttempt && isCurrentAttempt(detachedAttempt)) {
-            cancelUpload(detachedAttempt.file)
+    let resolveConfirmation!: () => void
+    let rejectConfirmation!: (reason: unknown) => void
+    const confirmation = new Promise<void>((resolve, reject) => {
+        resolveConfirmation = resolve
+        rejectConfirmation = reject
+    })
+    removalConfirmations.set(listedFile, confirmation)
+
+    const confirmRemoval = async (): Promise<void> => {
+        try {
+            if (props.beforeRemove && await props.beforeRemove(file) === false) return
+            while (pendingRemoval) await pendingRemoval.settled
+            if (isUnmounted || removalConfirmations.get(listedFile) !== confirmation) return
+            await commitRemoval(listedFile)
+        } finally {
+            if (removalConfirmations.get(listedFile) === confirmation) removalConfirmations.delete(listedFile)
         }
-        return
     }
-    while (pendingRemoval) {
-        if (pendingRemoval.file === listedFile) return pendingRemoval.settled
-        await pendingRemoval.settled
-    }
-    if (isUnmounted || !internalFileList.value.includes(listedFile)) return
 
+    void confirmRemoval().then(resolveConfirmation, rejectConfirmation)
+    return confirmation
+}
+
+async function commitRemoval(listedFile: UploadFile): Promise<void> {
     let settleRemoval!: () => void
     const settled = new Promise<void>(resolve => { settleRemoval = resolve })
-    const removal: PendingRemoval = { file: listedFile, settled, reports: [] }
+    const removal: PendingRemoval = { settled, reports: [] }
     pendingRemoval = removal
     const rawFile = toRaw(listedFile)
     const relatedRemovals = removalsByFile.get(rawFile) ?? new Set<PendingRemoval>()
@@ -456,6 +487,7 @@ async function handleFileRemove(file: UploadFile): Promise<void> {
 // 卸载时取消本实例的上传任务。
 onBeforeUnmount(() => {
     isUnmounted = true
+    removalConfirmations.clear()
     for (const { file } of uploadAttempts.values()) {
         cancelUpload(file)
     }

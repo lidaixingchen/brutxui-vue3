@@ -25,7 +25,7 @@
               }
             ]
           },
-          "description": "The current file list, available through v-model:fileList. The component syncs external entries by id and preserves in-progress upload state.",
+          "description": "The current file list, available through v-model:fileList. Snapshots of the same entry preserve in-progress upload state. Supplying a different raw file for the same id updates the preview and subsequent uploads.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/upload/Upload.vue",
@@ -258,7 +258,7 @@
               }
             ]
           },
-          "description": "A synchronous or asynchronous confirmation run before removal. Returning false keeps the file in the list.",
+          "description": "A synchronous or asynchronous confirmation run before removal. Calls for the same entry share the pending confirmation. Returning false keeps the file in the list and permits another removal request.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/upload/Upload.vue",
@@ -584,7 +584,7 @@
               }
             ]
           },
-          "description": "Emitted when the custom upload implementation calls onSuccess. Canceled uploads do not emit this event.",
+          "description": "Emitted when an active request for a current list entry calls onSuccess.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/upload/Upload.vue"
@@ -612,7 +612,7 @@
               }
             ]
           },
-          "description": "Emitted when the upload callback reports an error, the upload Promise rejects, or retries are exhausted. Validation failures call onError without emitting this event.",
+          "description": "Emitted when a request for a current list entry reports an error, its upload Promise rejects, or its retries are exhausted. File validation failures are reported through onError.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/upload/Upload.vue"
@@ -690,7 +690,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/upload/Upload.vue",
-            "line": 468
+            "line": 500
           },
           "origin": "declared",
           "nullable": false,
@@ -715,7 +715,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/upload/Upload.vue",
-            "line": 469
+            "line": 501
           },
           "origin": "declared",
           "nullable": false,
@@ -736,11 +736,11 @@
               }
             ]
           },
-          "description": "Programmatically retries a file. If the file is awaiting list confirmation, the request starts once the file is retained. Successful files are not retried, and the attempt is limited by maxRetries.",
+          "description": "Programmatically starts or retries an upload for a current list entry that has yet to succeed, subject to maxRetries. If the file is awaiting list confirmation, the request starts once the file is retained.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/upload/Upload.vue",
-            "line": 470
+            "line": 502
           },
           "origin": "declared",
           "nullable": false,
