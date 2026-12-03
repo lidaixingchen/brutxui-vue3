@@ -289,7 +289,7 @@ Earthy warm palette with organic retro tactility. Espresso borders, burnt orange
 
 `PopoverContent`, `SelectContent`, `TooltipContent`, `DropdownMenuContent`, `DropdownMenuSubContent`, `DialogContent`, `AlertDialogContent`, and `SheetContent` inherit the trigger scope's preset, resolved light or dark mode, and `--brutal-*` runtime tokens. Open content updates when its current ancestors' theme classes, mode, or inline tokens change. If Teleport moves the same trigger node to another scope, the open overlay follows its new ancestors. Nested portals inherit through their own triggers, and multiple theme scopes can coexist. Components built on Popover, including ColorPicker, inherit this behavior. Tooltip retains its inverse foreground and background token pairing.
 
-Use the content panel's own `class` or inline `style` to override inherited tokens. Theme inheritance preserves Portal positioning, stacking, and keyboard focus behavior.
+Use the content panel's own `class` or inline `style` to override inherited tokens. To adjust overlay stacking throughout the app, override `--z-index-dialog` or `--z-index-popover` on `:root` after loading the library styles. Overlays mounted under `body` inherit these values and respond to media queries.
 
 Declarative `MessageBox` inherits its surrounding theme scope. The imperative `showMessageBox` function and its convenience methods inherit from the focused element at the time of the call.
 

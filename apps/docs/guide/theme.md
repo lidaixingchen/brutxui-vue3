@@ -289,7 +289,7 @@ BrutxUI 提供 4 套开箱即用的预设主题。通过在根节点或局部容
 
 `PopoverContent`、`SelectContent`、`TooltipContent`、`DropdownMenuContent`、`DropdownMenuSubContent`、`DialogContent`、`AlertDialogContent` 和 `SheetContent` 自动继承触发器所在作用域的主题预设、解析后的亮暗模式和 `--brutal-*` 运行时令牌。弹层打开期间会同步当前祖先的主题类名、颜色模式与内联令牌。同一触发器经 Teleport 移入另一作用域时，弹层随新的祖先更新。嵌套弹层沿各自触发器继承，多组主题可以并存。ColorPicker 等复用 Popover 的组件也会继承这套行为。Tooltip 保持前景与背景令牌互换的反色样式。
 
-可通过内容面板自身的 `class` 或内联 `style` 继续覆盖令牌。主题继承保留原有 Portal 定位、层级和键盘焦点行为。
+可通过内容面板自身的 `class` 或内联 `style` 继续覆盖令牌。要统一调整浮层层级，在库样式之后覆盖 `:root` 上的 `--z-index-dialog` 或 `--z-index-popover`。挂载到 `body` 的浮层也会继承根令牌，并跟随媒体查询更新。
 
 声明式 `MessageBox` 继承组件所在的主题作用域。函数式 `showMessageBox` 及其便捷方法在调用时从当前焦点元素继承主题。
 
