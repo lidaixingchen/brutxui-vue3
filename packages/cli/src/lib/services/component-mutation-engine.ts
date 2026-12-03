@@ -58,7 +58,7 @@ export interface ComponentMutationPlan {
     items: RegistryItem[];
     /** 计划写入、更新或跳过的文件详情清单 */
     files: MutationPlanFile[];
-    /** 需要安装的 npm 依赖包 */
+    /** 注册表解析出的候选 npm 依赖包 */
     npmDependencies: string[];
     /** 是否需要生成/更新 cn.ts 工具辅助文件 */
     ensureUtils: boolean;
@@ -254,6 +254,42 @@ function registrySelectionFor(plan: ComponentMutationPlan, item: RegistryItem) {
     };
 }
 
+function recordDeliveryContents(
+    context: ProjectContext,
+    targets: Map<string, string>,
+    projected: ProjectedFiles,
+    operation: 'add' | 'update',
+): void {
+    for (const { absolutePath, content } of projected) {
+        const previous = targets.get(absolutePath);
+        if (previous !== undefined && normalizeEol(previous) !== normalizeEol(content)) {
+            throw new CliError(`Components in this ${operation} deliver different contents to "${context.toRelativePosixPath(absolutePath)}".`, {
+                code: 'ACTION_CONFLICT',
+            });
+        }
+        targets.set(absolutePath, content);
+    }
+}
+
+function coalesceFileWrites(context: ProjectContext, files: MutationPlanFile[], operation: 'add' | 'update') {
+    const writes = new Map<string, MutationPlanFile>();
+    for (const file of files) {
+        if (file.action === 'skip' || file.action === 'delete') continue;
+        const previous = writes.get(file.filePath);
+        if (previous) {
+            if (normalizeEol(previous.mergedContent ?? previous.sourceContent) !== normalizeEol(file.mergedContent ?? file.sourceContent)) {
+                throw new CliError(`Components in this ${operation} have incompatible changes to "${context.toRelativePosixPath(file.filePath)}".`, {
+                    code: 'ACTION_CONFLICT',
+                });
+            }
+            file.action = 'skip';
+        } else {
+            writes.set(file.filePath, file);
+        }
+    }
+    return writes;
+}
+
 export class ComponentMutationEngine {
     constructor(private readonly context: ProjectContext) {}
 
@@ -293,9 +329,17 @@ export class ComponentMutationEngine {
 
         const requiredNames = requiredComponentNames(resolution.items);
         const deliveryProjection = createRegistryDeliveryProjection(this.context, resolution.items);
+        const projectedByComponent = new Map<string, ProjectedFiles>();
+        const targetContents = new Map<string, string>();
+        for (const item of resolution.items) {
+            const projected = await projectRegistryFiles(this.context, item.files, deliveryProjection(item));
+            if (mergeExecutor || options.overwrite) recordDeliveryContents(this.context, targetContents, projected, 'add');
+            projectedByComponent.set(item.name, projected);
+        }
+
         for (const item of resolution.items) {
             const { source } = requireRegistrySnapshot(resolution.itemSnapshots, item.name);
-            const projected = await projectRegistryFiles(this.context, item.files, deliveryProjection(item));
+            const projected = projectedByComponent.get(item.name)!;
             if (options.merge && mergeExecutor) {
                 const sources = new Map(projected.map(file => [file.absolutePath, file.content]));
                 const mergePlan = await mergeExecutor.plan(this.context, item.name, item, {
@@ -334,15 +378,15 @@ export class ComponentMutationEngine {
                 }
             } else {
                 for (const { absolutePath, content } of projected) {
-                    const alreadyPlanned = plannedContent.has(absolutePath);
+                    const previousContent = plannedContent.get(absolutePath);
                     if (!observedFiles.has(absolutePath)) {
                         observedFiles.set(absolutePath, await this.context.fs.pathExists(absolutePath)
                             ? await this.context.fs.readFile(absolutePath, 'utf-8')
                             : undefined);
                     }
-                    const exists = alreadyPlanned || observedFiles.get(absolutePath) !== undefined;
+                    const exists = previousContent !== undefined || observedFiles.get(absolutePath) !== undefined;
                     let action: PlanFileAction;
-                    if (alreadyPlanned && plannedContent.get(absolutePath) === content) {
+                    if (previousContent !== undefined && normalizeEol(previousContent) === normalizeEol(content)) {
                         action = 'skip';
                     } else if (exists) {
                         action = options.overwrite ? 'overwrite' : 'skip';
@@ -361,6 +405,7 @@ export class ComponentMutationEngine {
                 }
             }
         }
+        if (mergeExecutor) coalesceFileWrites(this.context, files, 'add');
 
         if (!mergeExecutor && !options.overwrite) {
             const baselineProvider = new BaselineProvider({ fs: this.context.fs });
@@ -394,9 +439,10 @@ export class ComponentMutationEngine {
             items: [...resolution.items],
             files,
             npmDependencies: [...resolution.npmDependencies],
-            npmRetryNames: new Set(resolution.items.filter(item =>
-                existingManifest?.components[item.name]?.pendingNpmDependencies?.some(dependency => item.dependencies.includes(dependency))
-            ).map(item => item.name)),
+            npmRetryNames: new Set(resolution.items.filter(item => {
+                const previous = existingManifest?.components[item.name];
+                return previous?.pendingNpmDependencies?.some(dependency => previous.dependencies.includes(dependency));
+            }).map(item => item.name)),
             ensureUtils,
             updateSnippets,
             itemSnapshots: resolution.itemSnapshots,
@@ -477,15 +523,7 @@ export class ComponentMutationEngine {
         const protectedRetirements = new Set<string>();
         const targetContents = new Map<string, string>();
         for (const [name, projected] of projectedByComponent) {
-            for (const { absolutePath, content } of projected) {
-                const previous = targetContents.get(absolutePath);
-                if (previous !== undefined && normalizeEol(previous) !== normalizeEol(content)) {
-                    throw new CliError(`Components in this update deliver different contents to "${this.context.toRelativePosixPath(absolutePath)}".`, {
-                        code: 'ACTION_CONFLICT',
-                    });
-                }
-                targetContents.set(absolutePath, content);
-            }
+            recordDeliveryContents(this.context, targetContents, projected, 'update');
             const projectedPaths = new Set(projected.map(file => file.absolutePath));
             for (const absolutePath of projectedPaths) retainedPaths.add(absolutePath);
             const previous = manifest?.components[name];
@@ -565,21 +603,7 @@ export class ComponentMutationEngine {
                 });
             }
         }
-        const writes = new Map<string, MutationPlanFile>();
-        for (const file of files) {
-            if (file.action === 'skip' || file.action === 'delete') continue;
-            const previous = writes.get(file.filePath);
-            if (previous) {
-                if (normalizeEol(previous.mergedContent ?? previous.sourceContent) !== normalizeEol(file.mergedContent ?? file.sourceContent)) {
-                    throw new CliError(`Components in this update have incompatible changes to "${this.context.toRelativePosixPath(file.filePath)}".`, {
-                        code: 'ACTION_CONFLICT',
-                    });
-                }
-                file.action = 'skip';
-            } else {
-                writes.set(file.filePath, file);
-            }
-        }
+        const writes = coalesceFileWrites(this.context, files, 'update');
         const deletions = new Map(files.filter(file => file.action === 'delete').map(file => [file.filePath, file.componentName]));
         if (deletions.size > 0) {
             const finalSources = new Map<string, PlannedComponentSource>();
@@ -778,6 +802,31 @@ export class ComponentMutationEngine {
         return manifest;
     }
 
+    private resolveDependencyInputs(
+        plan: ComponentMutationPlan,
+        manifest: BrutxManifest | null,
+        mutations: ReadonlyMap<string, Awaited<ReturnType<ComponentMutationEngine['resolveItemMutation']>>>,
+    ) {
+        if (!plan.installMode) {
+            return { items: plan.items, packages: plan.npmDependencies, packagesByComponent: plan.npmDependenciesByComponent };
+        }
+
+        const items: RegistryItem[] = [];
+        const packages = new Set<string>();
+        for (const item of plan.items) {
+            const previous = manifest?.components[item.name];
+            const mutation = mutations.get(item.name);
+            const willRegister = mutation?.shouldApply && (
+                previous || mutation.ownership.acceptedPaths.size || mutation.ownership.retainedPaths.size || mutation.mergeConflicts
+            );
+            if (!willRegister && !previous) continue;
+            const eligible = !willRegister && previous ? { ...item, dependencies: previous.dependencies } : item;
+            items.push(eligible);
+            for (const dependency of eligible.dependencies) packages.add(dependency);
+        }
+        return { items, packages: [...packages].sort(), packagesByComponent: undefined };
+    }
+
     /**
      * 阶段二：原子事务执行与外部副作用调度
      */
@@ -890,9 +939,10 @@ export class ComponentMutationEngine {
                 recordOutcome(item.name, shouldApply || Boolean(mergeConflicts) || plan.npmRetryNames?.has(item.name) === true, [...ownership.pendingFiles]);
             }
 
-            const dependencyPlan = plan.npmDependencies.length && !options.skipDependencies
+            const { items, packages, packagesByComponent } = this.resolveDependencyInputs(plan, manifest, mutations);
+            const dependencyPlan = packages.length && !options.skipDependencies
                 ? await planDependencyInstallation(
-                    this.context, plan.items, manifest, new Set(plan.npmDependencies), plan.npmDependenciesByComponent,
+                    this.context, items, manifest, new Set(packages), packagesByComponent,
                     options.dependencyInstallation, options.targetPackageName,
                 )
                 : undefined;
@@ -907,7 +957,7 @@ export class ComponentMutationEngine {
                 conflicts,
                 dependencies: {
                     status: 'skipped',
-                    packages: plan.npmDependencies,
+                    packages,
                     ...(dependencyCommands?.length ? { plannedCommands: dependencyCommands } : {}),
                     ...(dependencyError ? { error: dependencyError } : {}),
                 },
@@ -927,17 +977,19 @@ export class ComponentMutationEngine {
         const manifestEntries: InstalledManifestEntryInput[] = [];
         const registrySelections: RegistrySelectionUpdate[] = [];
         let manifestUpdated = false;
-        let dependenciesResult: DependencyInstallResult = { status: 'skipped', packages: plan.npmDependencies };
-        const attemptedNpm = new Set(options.skipDependencies ? [] : plan.npmDependencies);
+        let dependenciesResult: DependencyInstallResult;
         try {
             await transaction.lockProjectWrites();
             const previousManifest = await this.readMutationManifest(plan);
+            const { mutations, installedFileContents } = await resolveMutations(previousManifest);
+            const { items, packages, packagesByComponent } = this.resolveDependencyInputs(plan, previousManifest, mutations);
+            dependenciesResult = { status: 'skipped', packages };
+            const attemptedNpm = new Set(options.skipDependencies ? [] : packages);
             const dependencyPlan = await planDependencyInstallation(
-                this.context, plan.items, previousManifest, attemptedNpm, plan.npmDependenciesByComponent,
+                this.context, items, previousManifest, attemptedNpm, packagesByComponent,
                 options.dependencyInstallation, options.targetPackageName,
             );
             const npmInstallStates = pendingDependencyStates(dependencyPlan);
-            const { mutations, installedFileContents } = await resolveMutations(previousManifest);
             const updatedNames = new Set(plan.items.filter(item => !plan.registrySelectionOnly?.has(item.name)).map(item => item.name));
             const retainedPaths = collectInstalledFilePaths(this.context, previousManifest, updatedNames);
             if (deletedFiles > 0) {
@@ -1120,14 +1172,14 @@ export class ComponentMutationEngine {
             if (attemptedNpm.size > 0) {
                 let outcome: Awaited<ReturnType<typeof installPlannedDependencies>>;
                 try {
-                    options.callbacks?.onDependencyStart?.(plan.npmDependencies);
+                    options.callbacks?.onDependencyStart?.(packages);
                     outcome = await installPlannedDependencies(dependencyPlan);
                 } catch (error) {
                     outcome = { completed: false, error: error instanceof Error ? error.message : String(error) };
                 }
                 dependenciesResult = {
                     status: outcome.error === undefined ? 'installed' : 'failed',
-                    packages: outcome.pendingPackages ?? plan.npmDependencies,
+                    packages: outcome.pendingPackages ?? packages,
                     ...(outcome.error !== undefined ? { error: outcome.error } : {}),
                     ...(outcome.manualCommand ? { manualCommand: outcome.manualCommand } : {}),
                 };

@@ -258,12 +258,6 @@ async function addInner(
             logger.newLine();
         }
 
-        if (mutationPlan.npmDependencies.length > 0) {
-            logger.bold('📚 Required npm packages:');
-            logger.info(`   ${mutationPlan.npmDependencies.join(', ')}`);
-            logger.newLine();
-        }
-
         if (spinner) {
             spinner.start(`[1/${mutationPlan.items.length}] Adding ${mutationPlan.items[0].name}...`);
         }
@@ -276,6 +270,11 @@ async function addInner(
                 allowPendingRegistration: Boolean(options.filter || options.shared),
             },
             callbacks: {
+                onDependencyStart: packages => {
+                    logger.bold('📚 Required npm packages:');
+                    logger.info(`   ${packages.join(', ')}`);
+                    logger.newLine();
+                },
                 onProgress: info => {
                     if (spinner) {
                         spinner.text = `[${info.current}/${info.total}] Adding ${info.component}...`;
@@ -337,7 +336,7 @@ async function addInner(
             logger.success(`✓ VS Code snippets updated at ${snippetRelPath}`);
         }
 
-        if (mutationPlan.npmDependencies.length > 0) {
+        if (mutationResult.dependencies.packages.length > 0) {
             logger.newLine();
             if (options.dryRun) {
                 logger.bold(`[Dry Run] Would install dependencies using ${topology.packageManager}:`);
