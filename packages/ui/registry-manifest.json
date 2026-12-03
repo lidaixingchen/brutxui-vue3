@@ -1253,6 +1253,7 @@
     "directives": [],
     "lib": [
       "defaults.ts",
+      "env.ts",
       "icon-size-variants.ts"
     ]
   },

@@ -40,12 +40,12 @@ const toast = createToast({ grouping: true })
 </ToastContainer>
 ```
 
-升级后将默认作用域插槽提供的 `key` 用作渲染标识，并绑定当前展示的 `close`。分组合并时保留 `key`，上一轮展示的关闭回调失效。
+升级后使用默认作用域插槽提供的 `key` 标识每项的最外层节点，通过 `presentation-revision` 向 `Toast` 传递当前的 `revision`，并绑定同一轮展示的 `close`。分组合并时保留 `key`，上一轮展示的关闭回调失效。
 
 ```vue
 <ToastContainer v-slot="{ toasts }">
   <Toast
-    v-for="{ toast, key, close } in toasts"
+    v-for="{ toast, key, revision, close } in toasts"
     :key="key"
     :title="toast.title"
     :description="toast.description"
@@ -53,6 +53,7 @@ const toast = createToast({ grouping: true })
     :size="toast.size"
     :duration="toast.duration"
     :count="toast.count"
+    :presentation-revision="revision"
     @close="close"
   />
 </ToastContainer>

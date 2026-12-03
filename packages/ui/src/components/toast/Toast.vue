@@ -8,6 +8,7 @@ import { toastVariants } from './toast-variants'
 import { iconSizeVariants, type IconSize } from '@/lib/icon-size-variants'
 import { useLocale } from '@/composables/useLocale'
 import { DEFAULT_TOAST_DURATION } from '@/lib/defaults'
+import { cancelAnimationFrame, requestAnimationFrame } from '@/lib/env'
 
 type ToastVariantProps = VariantProps<typeof toastVariants>
 
@@ -45,6 +46,9 @@ const root = ref<HTMLElement | null>(null)
 const presentationRevision = computed(() => props.presentationRevision ?? props.count)
 const state = ref<'visible' | 'leaving' | 'closed'>('visible')
 let leaveAttempt: symbol | undefined
+let leaveFrame: number | undefined
+let previousPageFocus: HTMLElement | undefined
+let focusHandoff: { from: HTMLElement; to: Element | null } | undefined
 const isPaused = ref(false)
 const isHovering = ref(false)
 const timer = ref<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -59,29 +63,103 @@ function clearTimer() {
     }
 }
 
+function rememberPageFocus(element: EventTarget | null) {
+    if (element instanceof HTMLElement && element !== element.ownerDocument.body && !element.closest('.brutx-toast')) {
+        previousPageFocus = element
+    }
+}
+
+function focusElement(element: HTMLElement | null | undefined) {
+    if (!element?.isConnected || element.closest('[inert]') || !element.getClientRects().length) return false
+    element.focus({ preventScroll: true })
+    return element.ownerDocument.activeElement === element
+}
+
+function focusNextToast(element: HTMLElement) {
+    const stack = element.closest('[data-brutx-toast-stack]')
+    if (!stack) return false
+    const items = Array.from(stack.querySelectorAll<HTMLElement>('.brutx-toast'))
+        .filter((item) => item.closest('[data-brutx-toast-stack]') === stack)
+    const index = items.indexOf(element)
+    const candidates = [...items.slice(index + 1), ...items.slice(0, index).reverse()]
+    return candidates.some((item) => item.dataset.state === 'visible'
+        && focusElement(item.querySelector<HTMLButtonElement>('[data-brutx-toast-close]')))
+}
+
+function moveFocusOnLeave(element: HTMLElement) {
+    const { ownerDocument } = element
+    const active = ownerDocument.activeElement
+    if (!(active instanceof HTMLElement) || !element.contains(active)) return
+
+    if (!focusNextToast(element) && !focusElement(previousPageFocus)) {
+        const main = ownerDocument.querySelector<HTMLElement>('main, [role="main"]')
+        if (main && !main.hasAttribute('tabindex')) {
+            main.setAttribute('tabindex', '-1')
+            if (focusElement(main)) main.addEventListener('blur', () => main.removeAttribute('tabindex'), { once: true })
+            else main.removeAttribute('tabindex')
+        } else {
+            focusElement(main)
+        }
+    }
+    focusHandoff = { from: active, to: element.contains(ownerDocument.activeElement) ? ownerDocument.body : ownerDocument.activeElement }
+}
+
+function cancelLeave() {
+    leaveAttempt = undefined
+    if (leaveFrame !== undefined) cancelAnimationFrame(leaveFrame)
+    leaveFrame = undefined
+}
+
+function isAdvancing(motion: Animation) {
+    return motion.playState === 'running'
+        && motion.playbackRate !== 0
+        && Number.isFinite(motion.effect?.getComputedTiming().endTime)
+}
+
 async function startLeave() {
     const element = root.value
     if (!element || state.value !== 'visible') return
     clearTimer()
 
-    const runningBeforeLeave = new Set(element.getAnimations?.())
+    const timingBeforeLeave = new Map(element.getAnimations?.().map((motion) => [
+        motion,
+        JSON.stringify(motion.effect?.getTiming()),
+    ]))
     const attempt = Symbol()
     leaveAttempt = attempt
     state.value = 'leaving'
+    moveFocusOnLeave(element)
 
     await nextTick()
     if (leaveAttempt !== attempt) return
-    // 只等待本次离场在根节点上实际产生的有限动效，包括自定义 CSS 动画。
-    const motions = element.getAnimations?.().filter((motion) =>
-        !runningBeforeLeave.has(motion)
-        && motion.playState === 'running'
-        && Number.isFinite(motion.effect?.getComputedTiming().endTime)
+    // CSS 可以复用原动画并改变时序。与离场无关的既有动画不参与结算。
+    const motions = element.getAnimations?.().filter((motion) => isAdvancing(motion)
+        && (!timingBeforeLeave.has(motion) || timingBeforeLeave.get(motion) !== JSON.stringify(motion.effect?.getTiming()))
     ) ?? []
-    if (motions.length) await Promise.allSettled(motions.map((motion) => motion.finished))
 
-    if (leaveAttempt !== attempt) return
-    state.value = 'closed'
-    emit('close')
+    const settle = () => {
+        if (leaveAttempt !== attempt) return
+        cancelLeave()
+        focusHandoff = undefined
+        state.value = 'closed'
+        emit('close')
+    }
+    if (!motions.length) {
+        settle()
+        return
+    }
+
+    // 已暂停或停止推进的动画不会兑现 finished。
+    const pending = new Set(motions)
+    const observe = () => {
+        for (const motion of pending) {
+            if (!isAdvancing(motion)) pending.delete(motion)
+        }
+        if (pending.size) leaveFrame = requestAnimationFrame(observe)
+        else settle()
+    }
+    leaveFrame = requestAnimationFrame(observe)
+    void Promise.allSettled(motions.map((motion) => motion.finished)).then(settle)
 }
 
 function startTimer() {
@@ -111,6 +189,7 @@ function resumeTimer() {
 }
 
 onMounted(() => {
+    rememberPageFocus(root.value?.ownerDocument.activeElement ?? null)
     if (props.duration) {
         remainingTime.value = props.duration
         startTimer()
@@ -123,8 +202,18 @@ watch([presentationRevision, () => props.duration], ([revision, duration], [prev
         : revision !== previousRevision
     if (!renewed && duration === previousDuration) return
     if (renewed) {
-        leaveAttempt = undefined
+        cancelLeave()
         state.value = 'visible'
+        const handoff = focusHandoff
+        focusHandoff = undefined
+        if (handoff) {
+            void nextTick(() => {
+                if (state.value === 'visible' && presentationRevision.value === revision
+                    && handoff.from.ownerDocument.activeElement === handoff.to) {
+                    focusElement(handoff.from)
+                }
+            })
+        }
     }
     if (state.value !== 'visible') return
     clearTimer()
@@ -145,7 +234,7 @@ watch(() => props.pauseOnHover, (pauseOnHover: boolean): void => {
 
 onBeforeUnmount(() => {
     clearTimer()
-    leaveAttempt = undefined
+    cancelLeave()
 })
 
 function onMouseEnter() {
@@ -199,7 +288,7 @@ const progressBarStyle = computed(() => ({
 </script>
 
 <template>
-    <div v-show="state !== 'closed'" ref="root" class="brutx-toast" :class="classes" :data-state="state" :role="ariaRole" :aria-live="ariaLive" tabindex="0" @mouseenter="onMouseEnter" @mouseleave="onMouseLeave" @keydown="onKeydown">
+    <div v-show="state !== 'closed'" ref="root" class="brutx-toast" :class="classes" :data-state="state" :inert="state !== 'visible'" :role="ariaRole" :aria-live="ariaLive" tabindex="0" @focusin="rememberPageFocus($event.relatedTarget)" @mouseenter="onMouseEnter" @mouseleave="onMouseLeave" @keydown="onKeydown">
         <div v-if="duration" class="absolute top-0 left-0 right-0 h-1 overflow-hidden" aria-hidden="true">
             <div
                 :key="progressKey"
@@ -227,6 +316,7 @@ const progressBarStyle = computed(() => ({
             </div>
 
             <Button
+                data-brutx-toast-close
                 variant="default"
                 size="icon"
                 class="h-8 w-8 shrink-0"

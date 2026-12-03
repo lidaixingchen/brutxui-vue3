@@ -96,3 +96,87 @@ it('reverses the entrance from its current frame and settles the exit once', asy
         wrapper.unmount()
     }
 })
+
+it('waits for a reused CSS animation and settles when CSS pauses it during exit', async () => {
+    const rule = document.head.appendChild(document.createElement('style'))
+    rule.textContent = `
+        @keyframes test-toast-fade { from { opacity: 0; } to { opacity: 1; } }
+        .test-toast-motion { transition: none !important; animation: test-toast-fade 4s linear both; }
+        .test-toast-motion[data-state="leaving"] { animation-direction: reverse; }
+    `
+    const onClose = vi.fn()
+    const wrapper = mount(Toast, { props: { duration: 0, class: 'test-toast-motion', onClose } })
+    try {
+        const root = wrapper.element as HTMLElement
+        const animation = root.getAnimations().find((motion) => motion instanceof CSSAnimation)!
+        expect(animation).toBeDefined()
+        animation.currentTime = 2000
+
+        root.querySelector('button')!.click()
+        await nextTick()
+        expect(root.dataset.state).toBe('leaving')
+        expect(root.getAnimations()).toContain(animation)
+        expect(animation.effect?.getTiming().direction).toBe('reverse')
+        expect(onClose).not.toHaveBeenCalled()
+
+        root.style.animationPlayState = 'paused'
+        await expect.poll(() => onClose.mock.calls.length).toBe(1)
+        expect(getComputedStyle(root).display).toBe('none')
+    } finally {
+        wrapper.unmount()
+        rule.remove()
+    }
+})
+
+it('hands focus to the next toast, skips leaving items, and restores page focus', async () => {
+    let store!: ReturnType<typeof provideToast>
+    const wrapper = mount({
+        setup() {
+            store = provideToast({ grouping: true })
+            return () => h('main', [
+                h('button', { id: 'toast-origin' }, 'Origin'),
+                h('button', { id: 'toast-other-action' }, 'Another action'),
+                h(ToastContainer, { style: { '--brutal-toast-exit-duration': '2s' } }),
+            ])
+        },
+    })
+
+    try {
+        const origin = wrapper.element.querySelector<HTMLElement>('#toast-origin')!
+        const other = wrapper.element.querySelector<HTMLElement>('#toast-other-action')!
+        origin.focus()
+        const item = { title: 'First', duration: 0 }
+        store.addToast(item)
+        store.addToast({ title: 'Second', duration: 0 })
+        await nextTick()
+        expect(document.activeElement).toBe(origin)
+
+        const [first, second] = wrapper.element.querySelectorAll<HTMLElement>('.brutx-toast')
+        await Promise.all([...first.getAnimations(), ...second.getAnimations()].map((motion) => motion.finished))
+        const firstClose = first.querySelector('button')!
+        const secondClose = second.querySelector('button')!
+        firstClose.focus()
+        await userEvent.keyboard('{Enter}')
+        expect(first.inert).toBe(true)
+        expect(document.activeElement).toBe(secondClose)
+
+        store.addToast(item)
+        await nextTick()
+        expect(first.inert).toBe(false)
+        await expect.poll(() => document.activeElement).toBe(firstClose)
+
+        await userEvent.keyboard('{Escape}')
+        expect(document.activeElement).toBe(secondClose)
+        await userEvent.keyboard('{Escape}')
+        expect(second.inert).toBe(true)
+        expect(document.activeElement).toBe(origin)
+
+        other.focus()
+        store.addToast(item)
+        await nextTick()
+        expect(first.inert).toBe(false)
+        expect(document.activeElement).toBe(other)
+    } finally {
+        wrapper.unmount()
+    }
+})

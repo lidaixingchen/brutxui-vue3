@@ -78,7 +78,7 @@ function showCustomToast() {
 
 > 注意：`pauseOnHover` 是 `<Toast>` 组件自身的 prop，不通过 `useToast` 的 `addToast` / `ToastItem` 传递。在自定义 `ToastContainer` 渲染 `<Toast>` 时直接绑定即可。
 
-默认插槽提供可渲染的提示列表。每项包含 `toast` 数据、稳定的渲染 `key`、当前展示的 `revision` 与 `close` 回调。把 `key` 放在每项的最外层节点上，并将 `revision` 绑定到 `Toast` 的 `presentation-revision`。同类提示合并时保留 DOM 和焦点，取消正在进行的离场，并重新开始倒计时。将 `close` 绑定到离场完成事件。新一轮展示开始后，上一轮回调失效。
+默认插槽提供可渲染的提示列表。每项包含 `toast` 数据、稳定的渲染 `key`、当前展示的 `revision` 与 `close` 回调。把 `key` 放在每项的最外层节点上，并将 `revision` 绑定到 `Toast` 的 `presentation-revision`。同类提示合并时保留 DOM，取消正在进行的离场并重启倒计时。如果焦点仍停留在离场时转移到的位置，合并后的提示会恢复原焦点。将 `close` 绑定到离场完成事件。新一轮展示开始后，上一轮回调失效。
 
 ```vue
 <script setup>
@@ -243,8 +243,9 @@ async function handleSave() {
 
 - **键盘操作**：支持 `Escape` 关闭当前提示
 - **ARIA 属性**：Toast 容器使用 `role="status"` 和 `aria-live="polite"` 通知屏幕阅读器
+- **焦点管理**：若焦点位于离场提示内，依次尝试聚焦后续提示的关闭按钮、在前提示的关闭按钮、原页面焦点及主内容区域。离场提示退出 Tab 顺序和指针命中。
 - **动效降级**：尊重 `prefers-reduced-motion` 系统设置，自动禁用或简化动画
 
 ## 样式定制
 
-通过 `--brutal-toast-enter-duration` 与 `--brutal-toast-exit-duration` 调整进出场时长，默认均为 `150ms`。离场动效结算后触发 `close`，禁用动效时直接结算。
+通过 `--brutal-toast-enter-duration` 与 `--brutal-toast-exit-duration` 调整进出场时长，默认均为 `150ms`。提示根节点上有限的离场动效结算后触发 `close`，包括切换到离场状态时改变时序的 CSS 动画。动效结束、取消或暂停时视为结算，禁用动效时直接关闭。

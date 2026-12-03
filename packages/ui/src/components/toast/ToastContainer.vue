@@ -158,7 +158,7 @@ watch(
 </script>
 
 <template>
-    <div :class="classes" :style="{ ...positionStyle, ...gapStyle }" aria-live="polite" :aria-label="t('toast.container')">
+    <div data-brutx-toast-stack :class="classes" :style="{ ...positionStyle, ...gapStyle }" aria-live="polite" :aria-label="t('toast.container')">
         <slot :toasts="renderedToasts">
             <Toast
                 v-for="{ toast, key, revision, close } in renderedToasts"

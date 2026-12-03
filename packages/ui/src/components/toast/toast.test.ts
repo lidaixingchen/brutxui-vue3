@@ -648,7 +648,7 @@ describe('ToastContainer', () => {
         wrapper.unmount()
     })
 
-    it('cancels local timers when a container unmounts during leave', async () => {
+    it('cancels the countdown and motion observer when a container unmounts during leave', async () => {
         vi.useFakeTimers()
         let store!: ReturnType<typeof provideToast>
         const visible = ref(true)
@@ -666,7 +666,7 @@ describe('ToastContainer', () => {
         await nextTick()
         const finish = holdLeave(wrapper.getComponent(Toast).element)
         await wrapper.get('button[aria-label="Close"]').trigger('click')
-        expect(vi.getTimerCount()).toBe(1)
+        expect(vi.getTimerCount()).toBe(2)
         visible.value = false
         await nextTick()
         expect(vi.getTimerCount()).toBe(0)

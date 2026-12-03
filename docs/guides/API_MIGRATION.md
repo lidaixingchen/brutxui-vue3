@@ -266,18 +266,19 @@ import { destroyMessageFallback } from 'brutx-ui-vue'
 import { destroyFallback } from 'brutx-ui-vue/useMessage'
 ```
 
-自定义 `ToastContainer` 原来若使用 `:key="toast.id"` 与 `@close="removeToast(toast.id)"`，现从默认作用域插槽取稳定的渲染 `key` 和当前展示的 `close`。分组合并时，`Toast` 保留关闭按钮焦点并重启倒计时。每轮展示的 `close` 保持稳定，合并后上一轮回调失效。
+自定义 `ToastContainer` 原来若使用 `:key="toast.id"` 与 `@close="removeToast(toast.id)"`，现从默认作用域插槽取稳定的渲染 `key`，绑定当前展示的 `revision` 与 `close`。外层有包装节点时，把 `key` 绑定到包装节点，把 `revision` 通过 `presentation-revision` 传给 `Toast`。分组合并时沿用现有节点，取消上一轮离场并重启倒计时，上一轮关闭回调失效。
 
 ```vue
 <ToastContainer v-slot="{ toasts }">
-  <Toast
-    v-for="{ toast, key, close } in toasts"
-    :key="key"
-    :title="toast.title"
-    :duration="toast.duration"
-    :count="toast.count"
-    @close="close"
-  />
+  <div v-for="{ toast, key, revision, close } in toasts" :key="key">
+    <Toast
+      :title="toast.title"
+      :duration="toast.duration"
+      :count="toast.count"
+      :presentation-revision="revision"
+      @close="close"
+    />
+  </div>
 </ToastContainer>
 ```
 
