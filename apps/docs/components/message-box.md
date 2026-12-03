@@ -1,6 +1,6 @@
 ---
 title: MessageBox 消息对话框
-description: 结构化反馈对话框，支持确认提示、状态图标、输入验证与确定性非拒绝 Promise 交互契约。
+description: 结构化反馈对话框，支持确认提示、状态图标、输入验证与Promise 结果。
 ---
 
 # MessageBox 消息对话框
@@ -182,9 +182,11 @@ const result: MessageBoxResult = await promise
 // result.action 取值：'confirm' | 'cancel' | 'destroy'
 ```
 
-### 确定性非拒绝 Promise 契约
+安装 `BrutxUIPlugin` 后，在最外层 `app.runWithContext()` 返回后读取新对话框的 DOM。详见[应用上下文与挂载时机](./message.md#命令式浮层的应用上下文)。
 
-`MessageBoxInstance.promise` 在关闭或销毁时兑现为 `MessageBoxResult`。
+### Promise 结果
+
+`MessageBoxInstance.promise` 在关闭或销毁时兑现为 `MessageBoxResult`。首次挂载失败时，仍待结算的 Promise 会拒绝。
 
 ```ts
 export type MessageBoxAction = 'confirm' | 'cancel' | 'destroy'

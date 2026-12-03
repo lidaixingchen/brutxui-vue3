@@ -304,7 +304,7 @@ npx brutx-vue@latest update --all
 Simulate updates without writing to disk:
 
 ```bash
-npx brutx-vue@latest update --dry-run
+npx brutx-vue@latest update --all --dry-run
 ```
 
 #### Conflict Strategy Options
@@ -328,6 +328,8 @@ After resolving the markers or restoring a missing file manually, run `update` a
 | `--no-cache` | Skip cache and download latest assets | `false` |
 | `--offline` | Use only cached data | `false` |
 | `-s, --silent` | Silent output | `false` |
+
+When upgrading an existing CLI project, repair invalid v1 configuration by hand using the [configuration reference](#configuration-file-components-json), then verify it with `brutx-vue doctor --category config`. Missing per-file install records or unavailable baselines require checking the original install or version control before recovering a file. See [file recovery](#fix-id-reference-table) for the records used by the CLI.
 
 ---
 
@@ -539,6 +541,16 @@ Running `init` generates `components.json` in your project root. When writing it
 The CLI resolves aliases using explicit mappings in TypeScript's `compilerOptions.paths` first. Declare custom import prefixes in the project's `tsconfig.json` or in a configuration it extends.
 
 You can also use paths relative to the project root. For example, set `aliases.components` to `src/components` or `./src/components`. For these paths, the CLI generates module imports relative to the importing file.
+
+---
+
+## Programmatic API
+
+Use `brutx-vue/api` to integrate the CLI into a tool. Load the project's v1 configuration and file paths with `ProjectContext.load(cwd)`, then pass the context to `writeComponentFiles(context, items, options)`.
+
+For Nuxt, call `injectNuxtConfig(content, { cssPath, componentsRelDir })`. It returns `status`, `changed`, and `content`. Write the returned content when the status is `injected`, and ask for manual configuration when it is `manual-required`.
+
+When building a `ComponentMutationPlan`, use the resolved `itemSnapshots` to keep each item and its registry source together, including transitive dependencies.
 
 ---
 

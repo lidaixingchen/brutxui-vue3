@@ -121,7 +121,7 @@ The target ref can change over time. The composable observes the current element
 ```vue
 <script setup>
 import { ref } from 'vue'
-import { useInfiniteScroll } from 'brutx-ui-vue'
+import { useInfiniteScroll } from 'brutx-ui-vue/infinite-scroll'
 
 const containerRef = ref(null)
 const items = ref([])
@@ -147,6 +147,8 @@ const { isLoading, resetLoading } = useInfiniteScroll(containerRef, {
 </template>
 ```
 
+`isLoading` is read-only. After a successful load, call `resetLoading()` to release the current load and check the target again. To pause loading, set `disabled`, for example by updating it in a reactive options object based on whether more data is available.
+
 ### useInfiniteScroll Options
 
 | Option | Type | Default | Description |
@@ -155,7 +157,7 @@ const { isLoading, resetLoading } = useInfiniteScroll(containerRef, {
 | `delay` | `number` | `200` | Debounce delay in milliseconds |
 | `disabled` | `boolean` | `false` | Whether disabled |
 | `immediate` | `boolean` | `true` | Whether to check immediately on mount |
-| `onLoad` | `() => void` | — (required) | Load callback |
+| `onLoad` | `() => void \| Promise<void>` | — (required) | Load callback |
 
 ### useInfiniteScroll Returns
 

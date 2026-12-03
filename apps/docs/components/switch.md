@@ -41,6 +41,8 @@ const enabled = ref(false)
 <Switch :default-value="true" aria-label="接收通知" />
 ```
 
+升级时，将 `defaultChecked` 改为 `defaultValue`，并移除 `shape`。自定义开关时，轨道使用 `switchRootVariants({ variant, size })`，滑钮调用 `switchThumbVariants()`，尺寸由轨道决定。两个函数均从 `brutx-ui-vue/switch` 导出。
+
 ### 状态标签
 
 开启 `showLabels` 可在滑钮内显示当前状态，内置标签为开启 `I`、关闭 `O`。通过 `checkedLabel` 和 `uncheckedLabel` 可自定义文字或符号；未提供时使用 locale 的 `switch.checkedLabel` 和 `switch.uncheckedLabel` 文案。

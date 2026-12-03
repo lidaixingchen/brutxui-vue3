@@ -75,11 +75,12 @@ npx brutx-vue@latest add button card badge
 # Install all components at once
 npx brutx-vue@latest add --all
 
-# Upgrade installed components (use --overwrite to overwrite local files)
-npx brutx-vue@latest add --all --overwrite
+# Preview updates and merge upstream changes
+npx brutx-vue@latest update --all --dry-run
+npx brutx-vue@latest update --all
 ```
 
-> **Upgrade Tip:** Always use `npx brutx-vue@latest` to ensure you're running the latest CLI version. When upgrading components, adding `--overwrite` will overwrite local modifications — make sure to back up or use version control beforehand.
+> Updates use the install manifest to perform a three-way merge for each file. Review the result in version control and resolve any conflicts. See the [CLI guide](../apps/docs/en/guide/cli.md) for configuration, workspaces, and update options.
 >
 > **Supply Chain Security:** The official Registry manifest is signed with Ed25519, and the CLI includes built-in official public keys for zero-config verification out of the box; use `--require-signature` to enforce verification. The default source uses GitHub Release assets (built and uploaded during release), and `--offline` allows complete offline usage with local cache.
 
@@ -112,10 +113,13 @@ If you want to tune a theme visually first, open the [Theme Playground](https://
 BrutxUI ships with Chinese (`zh-CN`, default) and English (`en`) language packs, supporting runtime switching, partial overrides, and custom translations without a `vue-i18n` dependency:
 
 ```ts
-import { BrutxUIPlugin, en } from 'brutx-ui-vue'
+import { BrutxUIPlugin } from 'brutx-ui-vue'
+import { en } from 'brutx-ui-vue/locales'
 
 app.use(BrutxUIPlugin, { locale: en })
 ```
+
+See the [internationalization guide](../apps/docs/en/guide/locale.md) for locale imports and subtree configuration.
 
 ---
 

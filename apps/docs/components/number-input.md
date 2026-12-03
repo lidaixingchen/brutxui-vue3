@@ -20,11 +20,11 @@ description: 数字微调输入框组件，带有一对粗野主义的加减控�
 ## 用法
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { NumberInput } from 'brutx-ui-vue'
 
-const count = ref(5)
+const count = ref<number | null>(5)
 </script>
 
 <template>
@@ -77,7 +77,7 @@ NumberInput 提供两种按钮排版形态，通过 `layout` 属性配置：
 
 ## 提交与步进
 
-- 清空后按 Enter 或离开输入框会提交 `null`。该字段的表单值为空，必填时校验失败。受控模式下由父组件决定最终值。表单重置会恢复非受控字段的初始值或受控字段当前的父组件值。
+- 清空后按 Enter 或离开输入框会提交 `null`。绑定值及 `update:modelValue` 处理器的参数类型使用 `number | null`。该字段的表单值为空，必填时校验失败。受控模式下由父组件决定最终值。表单重置会恢复非受控字段的初始值或受控字段当前的父组件值。
 - 步进按钮、方向键和滚轮按同一规则调整数值。关闭步长对齐时，最后一步可停在 `min` 或 `max`。显示精度可以通过 `formatOptions` 设置，步进和原生表单提交保留范围内的实际数值。
 
 ## 可访问性

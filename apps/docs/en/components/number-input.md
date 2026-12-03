@@ -21,11 +21,11 @@ A text input for numeric values, with built-in long-press continuous scrolling l
 ## Usage
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { NumberInput } from 'brutx-ui-vue'
 
-const count = ref(5)
+const count = ref<number | null>(5)
 </script>
 
 <template>
@@ -76,7 +76,7 @@ Set different border styles via the `variant` prop for form validation state fee
 
 ## Committing and stepping
 
-- Clearing the field and pressing Enter or leaving the field commits `null`. Its form value is empty, and a required field fails validation. The parent decides the final value in controlled mode. A form reset restores the initial uncontrolled value or the current controlled value.
+- Clearing the field and pressing Enter or leaving the field commits `null`. Type the bound value and any `update:modelValue` handler parameter as `number | null`. Its form value is empty, and a required field fails validation. The parent decides the final value in controlled mode. A form reset restores the initial uncontrolled value or the current controlled value.
 - Step buttons, arrow keys, and the wheel follow the same stepping rules. With step snapping disabled, the last step can land on `min` or `max`. The `formatOptions` control display precision, while stepping and native form submission keep the actual numeric value within the range.
 
 ## Accessibility

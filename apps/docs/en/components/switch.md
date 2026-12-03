@@ -42,6 +42,8 @@ Use `defaultValue` to set the initial uncontrolled state at mount:
 <Switch :default-value="true" aria-label="Receive notifications" />
 ```
 
+When upgrading, rename `defaultChecked` to `defaultValue` and remove `shape`. For a custom switch, use `switchRootVariants({ variant, size })` for the track and call `switchThumbVariants()` for the thumb. The thumb inherits its dimensions from the track. Both functions are exported from `brutx-ui-vue/switch`.
+
 ### Status Labels
 
 Enable `showLabels` to display the current state inside the thumb. The built-in labels are `I` for on and `O` for off. Customize the text or symbols with `checkedLabel` and `uncheckedLabel`; omitted values use the locale's `switch.checkedLabel` and `switch.uncheckedLabel` text.

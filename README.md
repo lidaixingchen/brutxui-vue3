@@ -75,11 +75,12 @@ npx brutx-vue@latest add button card badge
 # 一次性安装全部组件
 npx brutx-vue@latest add --all
 
-# 升级已安装的组件（使用 --overwrite 覆盖本地文件）
-npx brutx-vue@latest add --all --overwrite
+# 预览更新并合并上游改动
+npx brutx-vue@latest update --all --dry-run
+npx brutx-vue@latest update --all
 ```
 
-> **升级提示：** 始终使用 `npx brutx-vue@latest` 确保运行最新版 CLI。升级组件时加 `--overwrite` 会覆盖本地修改，请提前备份或使用版本控制。
+> 升级时，CLI 根据安装清单按文件执行三方合并。请在版本控制中审查结果并处理冲突。配置、工作区及升级选项见 [CLI 指南](apps/docs/guide/cli.md)。
 >
 > **供应链安全：** 官方 Registry 的 manifest 使用 Ed25519 签名，CLI 内置官方公钥，零配置开箱即验；强制校验用 `--require-signature`。默认源为 GitHub Release 资产（发布时构建上传），`--offline` 完全离线使用本地缓存。
 
@@ -112,10 +113,13 @@ BrutxUI 在样式表中暴露 CSS 自定义属性，你可以全局柔化或强�
 BrutxUI 内置中文（`zh-CN`，默认）和英文（`en`）语言包，支持运行时切换、局部覆盖和自定义翻译，无需 `vue-i18n` 依赖：
 
 ```ts
-import { BrutxUIPlugin, en } from 'brutx-ui-vue'
+import { BrutxUIPlugin } from 'brutx-ui-vue'
+import { en } from 'brutx-ui-vue/locales'
 
 app.use(BrutxUIPlugin, { locale: en })
 ```
+
+语言包导入和子树配置见 [国际化指南](apps/docs/guide/locale.md)。
 
 ---
 

@@ -1,6 +1,6 @@
 ---
 title: MessageBox
-description: Structured feedback modal with support for confirmations, status icons, input prompt validation, and deterministic non-rejecting Promise contracts.
+description: Structured feedback modal with support for confirmations, status icons, input prompt validation, and Promise-based results.
 ---
 
 # MessageBox
@@ -181,9 +181,11 @@ const result: MessageBoxResult = await promise
 // result.action: 'confirm' | 'cancel' | 'destroy'
 ```
 
-### Deterministic Non-Rejecting Promise Contract
+For apps using `BrutxUIPlugin`, read the dialog DOM after the outermost `app.runWithContext()` returns. See [application context and mounting](./message.md#application-context-for-imperative-overlays).
 
-`MessageBoxInstance.promise` resolves to a `MessageBoxResult` when the instance closes or is destroyed.
+### Promise Results
+
+`MessageBoxInstance.promise` resolves to a `MessageBoxResult` when the instance closes or is destroyed. It rejects if the initial mount fails while the promise is pending.
 
 ```ts
 export type MessageBoxAction = 'confirm' | 'cancel' | 'destroy'

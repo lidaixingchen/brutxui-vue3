@@ -154,57 +154,11 @@ interface MessageItem {
 
 ### ShowDialogOptions
 
-```ts
-type RenderableContent = string | Component | VNode | (() => string | Component | VNode | null)
-
-interface ShowDialogOptions {
-    title?: string
-    content?: RenderableContent
-    footer?: RenderableContent
-    draggable?: boolean
-    dragHandle?: string | HTMLElement
-    bounds?: 'parent' | 'viewport' | { top: number; left: number; right: number; bottom: number }
-    initialPosition?: { x: number; y: number }
-    resizable?: boolean
-    minWidth?: number
-    minHeight?: number
-    maxWidth?: number
-    maxHeight?: number
-    aspectRatio?: number
-    showCloseButton?: boolean
-    forceMount?: boolean
-    fullscreen?: boolean
-    beforeClose?: ((done: () => void) => void) | (() => boolean | Promise<boolean>)
-    destroyOnClose?: boolean
-    zIndex?: number
-    class?: string
-}
-```
-
-| 字段 | 类型 | 默认值 | 说明 |
-|------|------|--------|------|
-| `title` | `string` | — | 对话框标题 |
-| `content` | `RenderableContent` | — | 对话框内容，支持字符串、组件、VNode 或渲染函数 |
-| `footer` | `RenderableContent` | — | 底部内容 |
-| `draggable` | `boolean` | `false` | 是否可拖拽 |
-| `dragHandle` | `string \| HTMLElement` | — | 拖拽手柄（CSS 选择器或元素） |
-| `bounds` | `'parent' \| 'viewport' \| object` | `'viewport'` | 拖拽边界 |
-| `initialPosition` | `{ x: number; y: number }` | — | 初始位置 |
-| `resizable` | `boolean` | `false` | 是否可调整大小 |
-| `minWidth` | `number` | — | 最小宽度 |
-| `minHeight` | `number` | — | 最小高度 |
-| `maxWidth` | `number` | — | 最大宽度 |
-| `maxHeight` | `number` | — | 最大高度 |
-| `aspectRatio` | `number` | — | 宽高比锁定 |
-| `showCloseButton` | `boolean` | `true` | 是否显示关闭按钮 |
-| `forceMount` | `boolean` | — | 强制渲染 |
-| `fullscreen` | `boolean` | `false` | 全屏模式 |
-| `beforeClose` | `((done) => void) \| (() => boolean \| Promise<boolean>)` | — | 关闭前钩子 |
-| `destroyOnClose` | `boolean` | `false` | 关闭后销毁内容 |
-| `zIndex` | `number` | — | 自定义层级 |
-| `class` | `string` | — | 自定义样式类 |
+`ShowDialogOptions<T>` 从 `brutx-ui-vue/dialog` 导出。参数与示例见 [showDialog](./dialog.md#showdialog)。
 
 ### 命令式浮层的应用上下文
+
+自定义非模态浮层时，从 `brutx-ui-vue` 导入 `mountOverlay`，调用 `mountOverlay(Notice, props, { modal: false })`。
 
 `mountOverlay()`、`showDialog()` 和 `showMessageBox()` 优先使用显式传入的 `appContext`，其次使用安装了 `BrutxUIPlugin` 的最内层 `app.runWithContext()` 的应用。组件调用可继承所在应用与祖先提供的语言配置。`useDialog()` 和 `useMessageBox()` 保留创建时的上下文，供离开该上下文后调用。没有调用方上下文时，使用最近安装插件且仍存活的应用。应用卸载会清理归属该应用的应用级浮层。
 
@@ -216,37 +170,7 @@ interface ShowDialogOptions {
 
 ### MessageBoxOptions
 
-```ts
-interface MessageBoxOptions extends ShowDialogOptions {
-    message?: string
-    type?: 'info' | 'success' | 'warning' | 'error'
-    showCancelButton?: boolean
-    cancelButtonText?: string
-    confirmButtonText?: string
-    confirmButtonClass?: string
-    cancelButtonClass?: string
-    showInput?: boolean
-    inputPlaceholder?: string
-    inputValue?: string
-    inputPattern?: RegExp
-    inputErrorMessage?: string
-}
-```
-
-| 字段 | 类型 | 默认值 | 说明 |
-|------|------|--------|------|
-| `message` | `string` | — | 提示消息文本 |
-| `type` | `'info' \| 'success' \| 'warning' \| 'error'` | — | 消息类型 |
-| `showCancelButton` | `boolean` | `false` | 是否显示取消按钮 |
-| `cancelButtonText` | `string` | `'取消'` / `'Cancel'` | 取消按钮文本（根据语言自动切换） |
-| `confirmButtonText` | `string` | `'确定'` / `'Confirm'` | 确认按钮文本（根据语言自动切换） |
-| `confirmButtonClass` | `string` | — | 确认按钮自定义样式类 |
-| `cancelButtonClass` | `string` | — | 取消按钮自定义样式类 |
-| `showInput` | `boolean` | `false` | 是否显示输入框 |
-| `inputPlaceholder` | `string` | — | 输入框占位文本 |
-| `inputValue` | `string` | `''` | 输入框初始值 |
-| `inputPattern` | `RegExp` | — | 输入验证正则 |
-| `inputErrorMessage` | `string` | `'输入格式不正确'` | 验证失败提示文本 |
+`MessageBoxOptions` 从 `brutx-ui-vue/message-box` 导出。[MessageBox 页面](./message-box.md)说明了组件属性和命令式方法。
 
 ## 组合式函数
 
@@ -365,4 +289,4 @@ function openWithValidation() {
 
 **Q: 如何读取 useMessageBox 的关闭结果？**
 
-A: 等待 `useMessageBox().show(options).promise`，通过 `result.action === 'confirm'` 判断是否确认。无参 `close()` 和 SSR 得到 `cancel`，无参 `destroy()` 和全局清理得到 `destroy`。详见 [MessageBox 的 Promise 契约](./message-box.md#确定性非拒绝-promise-契约)。
+A: 等待 `useMessageBox().show(options).promise`，通过 `result.action === 'confirm'` 判断是否确认。无参 `close()` 和 SSR 得到 `cancel`，无参 `destroy()` 和全局清理得到 `destroy`。详见 [MessageBox 的 Promise 契约](./message-box.md#promise-结果)。

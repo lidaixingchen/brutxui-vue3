@@ -155,57 +155,11 @@ interface MessageItem {
 
 ### ShowDialogOptions
 
-```ts
-type RenderableContent = string | Component | VNode | (() => string | Component | VNode | null)
-
-interface ShowDialogOptions {
-    title?: string
-    content?: RenderableContent
-    footer?: RenderableContent
-    draggable?: boolean
-    dragHandle?: string | HTMLElement
-    bounds?: 'parent' | 'viewport' | { top: number; left: number; right: number; bottom: number }
-    initialPosition?: { x: number; y: number }
-    resizable?: boolean
-    minWidth?: number
-    minHeight?: number
-    maxWidth?: number
-    maxHeight?: number
-    aspectRatio?: number
-    showCloseButton?: boolean
-    forceMount?: boolean
-    fullscreen?: boolean
-    beforeClose?: ((done: () => void) => void) | (() => boolean | Promise<boolean>)
-    destroyOnClose?: boolean
-    zIndex?: number
-    class?: string
-}
-```
-
-| Field | Type | Default | Description |
-|-------|------|---------|-------------|
-| `title` | `string` | — | Dialog title |
-| `content` | `RenderableContent` | — | Dialog content; supports string, component, VNode, or render function |
-| `footer` | `RenderableContent` | — | Footer content |
-| `draggable` | `boolean` | `false` | Whether the dialog is draggable |
-| `dragHandle` | `string \| HTMLElement` | — | Drag handle (CSS selector or element) |
-| `bounds` | `'parent' \| 'viewport' \| object` | `'viewport'` | Drag boundaries |
-| `initialPosition` | `{ x: number; y: number }` | — | Initial position |
-| `resizable` | `boolean` | `false` | Whether the dialog is resizable |
-| `minWidth` | `number` | — | Minimum width |
-| `minHeight` | `number` | — | Minimum height |
-| `maxWidth` | `number` | — | Maximum width |
-| `maxHeight` | `number` | — | Maximum height |
-| `aspectRatio` | `number` | — | Lock aspect ratio |
-| `showCloseButton` | `boolean` | `true` | Whether to show the close button |
-| `forceMount` | `boolean` | — | Force mount |
-| `fullscreen` | `boolean` | `false` | Fullscreen mode |
-| `beforeClose` | `((done) => void) \| (() => boolean \| Promise<boolean>)` | — | Close hook (supports callback and Promise mode) |
-| `destroyOnClose` | `boolean` | `false` | Destroy content after closing |
-| `zIndex` | `number` | — | Custom z-index |
-| `class` | `string` | — | Custom CSS class |
+The `ShowDialogOptions<T>` type is exported from `brutx-ui-vue/dialog`. See [showDialog](./dialog.md#showdialog) for the options and examples.
 
 ### Application context for imperative overlays
+
+For a custom non-modal overlay, import `mountOverlay` from `brutx-ui-vue` and call `mountOverlay(Notice, props, { modal: false })`.
 
 `mountOverlay()`, `showDialog()`, and `showMessageBox()` use an explicit `appContext` first, followed by the innermost `app.runWithContext()` for an app that has installed `BrutxUIPlugin`. Calls from components can inherit their app and the locale provided by their ancestors. `useDialog()` and `useMessageBox()` capture their creation context for use after leaving it. Calls without a caller context use the most recently installed app that is still live. Unmounting an app cleans up overlays scoped to that app.
 
@@ -217,37 +171,7 @@ These context and mounting guarantees apply to `runWithContext()` call stacks on
 
 ### MessageBoxOptions
 
-```ts
-interface MessageBoxOptions extends ShowDialogOptions {
-    message?: string
-    type?: 'info' | 'success' | 'warning' | 'error'
-    showCancelButton?: boolean
-    cancelButtonText?: string
-    confirmButtonText?: string
-    confirmButtonClass?: string
-    cancelButtonClass?: string
-    showInput?: boolean
-    inputPlaceholder?: string
-    inputValue?: string
-    inputPattern?: RegExp
-    inputErrorMessage?: string
-}
-```
-
-| Field | Type | Default | Description |
-|-------|------|---------|-------------|
-| `message` | `string` | — | Prompt message text |
-| `type` | `'info' \| 'success' \| 'warning' \| 'error'` | — | Message type |
-| `showCancelButton` | `boolean` | `false` | Whether to show the cancel button |
-| `cancelButtonText` | `string` | `'Cancel'` / `'取消'` | Cancel button text (auto-switches by locale) |
-| `confirmButtonText` | `string` | `'Confirm'` / `'确定'` | Confirm button text (auto-switches by locale) |
-| `confirmButtonClass` | `string` | — | Custom CSS class for the confirm button |
-| `cancelButtonClass` | `string` | — | Custom CSS class for the cancel button |
-| `showInput` | `boolean` | `false` | Whether to show an input field |
-| `inputPlaceholder` | `string` | — | Input placeholder text |
-| `inputValue` | `string` | `''` | Initial input value |
-| `inputPattern` | `RegExp` | — | Input validation regex |
-| `inputErrorMessage` | `string` | `'Invalid format'` | Validation error message |
+The `MessageBoxOptions` type is exported from `brutx-ui-vue/message-box`. The [MessageBox page](./message-box.md) documents component props and imperative helpers.
 
 ## Composables
 
@@ -366,4 +290,4 @@ function openWithValidation() {
 
 **Q: How do I read the result from useMessageBox?**
 
-A: Await `useMessageBox().show(options).promise` and check `result.action === 'confirm'`. Calling `close()` without a result and rendering in SSR both yield `cancel`. Calling `destroy()` without a result and running global cleanup both yield `destroy`. See the [MessageBox Promise contract](./message-box.md#deterministic-non-rejecting-promise-contract).
+A: Await `useMessageBox().show(options).promise` and check `result.action === 'confirm'`. Calling `close()` without a result and rendering in SSR both yield `cancel`. Calling `destroy()` without a result and running global cleanup both yield `destroy`. See the [MessageBox Promise contract](./message-box.md#promise-results).

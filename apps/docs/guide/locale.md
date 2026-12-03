@@ -49,12 +49,15 @@ BrutxUI 内置轻量多语言系统，**默认语言为中文（zh-CN）**，同
 // main.ts
 import { createApp } from 'vue'
 import App from './App.vue'
-import { BrutxUIPlugin, en } from 'brutx-ui-vue'
+import { BrutxUIPlugin } from 'brutx-ui-vue'
+import { en } from 'brutx-ui-vue/locales'
 
 const app = createApp(App)
 app.use(BrutxUIPlugin, { locale: en })
 app.mount('#app')
 ```
+
+`brutx-ui-vue/locales` 子路径公开语言包 `en`、`zhCN` 和合并函数 `mergeLocale`，也公开 `Locale` 及 `SwitchLocale` 等组件语言类型。
 
 ---
 

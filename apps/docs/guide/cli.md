@@ -303,7 +303,7 @@ npx brutx-vue@latest update --all
 演练预览更新结果而不写入磁盘：
 
 ```bash
-npx brutx-vue@latest update --dry-run
+npx brutx-vue@latest update --all --dry-run
 ```
 
 #### 冲突处理策略选项
@@ -327,6 +327,8 @@ npx brutx-vue@latest update --dry-run
 | `--no-cache` | 跳过缓存强制下载最新内容 | `false` |
 | `--offline` | 离线模式更新 | `false` |
 | `-s, --silent` | 静默输出 | `false` |
+
+升级已有 CLI 项目时，按[配置文件说明](#配置文件-components-json)手动补齐无效的 v1 配置，再用 `brutx-vue doctor --category config` 验证。缺少逐文件安装记录或无法读取基线时，先通过原安装副本或版本控制核对文件，再手动恢复。CLI 可用的记录见[可自动修复项](#可自动修复项-fix-id-对照表)。
 
 ---
 
@@ -538,6 +540,16 @@ npx brutx-vue@latest registry remove https://mirror.example.com/registry
 CLI 优先使用 TypeScript 配置中 `compilerOptions.paths` 的显式映射解析别名。自定义导入前缀时，将映射声明在项目的 `tsconfig.json` 或它继承的配置中。
 
 也可以直接填写相对于项目根目录的路径，例如将 `aliases.components` 设为 `src/components` 或 `./src/components`。CLI 会为这些路径生成相对于导入文件的模块引用。
+
+---
+
+## 编程接口
+
+通过 `brutx-vue/api` 在工具中集成 CLI。用 `ProjectContext.load(cwd)` 读取项目的 v1 配置并解析文件路径，再将上下文传入 `writeComponentFiles(context, items, options)`。
+
+Nuxt 配置使用 `injectNuxtConfig(content, { cssPath, componentsRelDir })`。返回值包含 `status`、`changed` 和 `content`。状态为 `injected` 时可写回返回的内容，为 `manual-required` 时提示手动配置。
+
+构建 `ComponentMutationPlan` 时使用解析结果的 `itemSnapshots`，保留每个条目及其注册表来源，包括传递依赖。
 
 ---
 

@@ -413,7 +413,7 @@ const {
 
 整页由一个应用管理时，省略 `target`。主题应用到 `<html>`，并使用 `brutx-theme` 和 `brutx-color-mode` 保存用户偏好。偏好优先级依次是显式选择、初始快照、有效的存储值、配置的默认值。省略 `defaultColorMode` 时，在没有有效存储或初始快照的情况下，客户端初始化后跟随系统。
 
-独立组件子树在 `provideTheme()` 中传入 `target`。同一文档内嵌入多个独立应用时，给每个应用配置 `app.use(BrutxUIPlugin, { theme: { target } })`，目标使用各自的挂载元素或包裹相关后代的容器。目标可以是 DOM 元素或模板 ref。ref 获得元素后应用主题，更换或清空 ref 时恢复原元素的主题类、颜色模式和被覆盖的内联变量。提供者或应用卸载时释放目标。局部偏好保存在各自实例的内存中。
+独立组件子树在 `provideTheme()` 中传入 `target`。同一文档内嵌入多个独立应用时，给每个应用配置 `app.use(BrutxUIPlugin, { theme: { target } })`，目标使用各自的挂载元素或包裹相关后代的容器。目标可以是 DOM 元素或模板 ref。ref 获得元素后应用主题。更换或清空 ref、销毁主题实例或卸载提供者时，旧目标会恢复宿主最近声明的主题类、颜色模式和被主题覆盖的内联变量。局部偏好保存在各自实例的内存中。
 
 ```vue
 <script setup lang="ts">
@@ -438,16 +438,17 @@ CLI 源码安装请从本地组合式函数导入 `provideTheme`，并使用同�
 
 | 属性/方法 | 类型 | 说明 |
 |-----------|------|------|
-| `theme` | `Ref<'classic' \| 'pastel' \| 'mono' \| 'warm'>` | 当前主题名称（响应式） |
-| `colorMode` | `Ref<'light' \| 'dark' \| 'system'>` | 当前颜色模式（响应式） |
+| `theme` | `Readonly<Ref<ThemeName>>` | 当前主题名称（响应式） |
+| `colorMode` | `Readonly<Ref<ColorMode>>` | 当前颜色模式（响应式） |
 | `resolvedColorMode` | `ComputedRef<'light' \| 'dark'>` | 实际应用的颜色模式（system 模式下解析后的值） |
-| `isSystemDark` | `Ref<boolean>` | 系统当前是否为暗色模式 |
+| `isSystemDark` | `Readonly<Ref<boolean>>` | 系统当前是否为暗色模式 |
 | `setTheme(name)` | `(name: ThemeName) => void` | 更新目标的主题预设。文档级主题同时保存用户偏好 |
 | `setCustomVariable(name, value)` | `(name: \`--${string}\`, value: string) => void` | 在主题目标上设置自定义 CSS 变量 |
 | `removeCustomVariable(name)` | `(name: \`--${string}\`) => void` | 移除自定义 CSS 变量 |
 | `toggleColorMode()` | `() => void` | 在解析后的亮、暗两种模式间切换 |
 | `applyColorMode(mode)` | `(mode: ColorMode) => void` | 设置指定的颜色模式 |
 | `initTheme()` | `() => void` | 应用主题状态并开始监听系统颜色模式。文档级主题可从 `localStorage` 恢复用户偏好 |
+| `getSnapshot()` | `() => ThemeSnapshot` | 读取当前主题、配置的颜色模式和解析后的实际模式 |
 | `destroy()` | `() => void` | 释放主题目标并停止监听系统颜色模式 |
 
 ### SSR 手动初始化
@@ -487,10 +488,11 @@ const themes = [
     { value: 'pastel', label: 'Pastel' },
     { value: 'mono', label: 'Mono' },
     { value: 'warm', label: 'Warm' },
-]
+] as const
 
 function handleThemeChange(value: AcceptableValue) {
-    if (typeof value === 'string') setTheme(value)
+    const selectedTheme = themes.find(({ value: name }) => name === value)
+    if (selectedTheme) setTheme(selectedTheme.value)
 }
 </script>
 

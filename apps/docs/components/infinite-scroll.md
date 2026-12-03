@@ -123,7 +123,7 @@ async function loadMore() {
 ```vue
 <script setup>
 import { ref } from 'vue'
-import { useInfiniteScroll } from 'brutx-ui-vue'
+import { useInfiniteScroll } from 'brutx-ui-vue/infinite-scroll'
 
 const containerRef = ref(null)
 const items = ref([])
@@ -149,6 +149,8 @@ const { isLoading, resetLoading } = useInfiniteScroll(containerRef, {
 </template>
 ```
 
+`isLoading` 是只读状态。加载成功后调用 `resetLoading()` 释放当前加载并重新检查目标。需要暂停时设置 `disabled`，例如在传入的响应式选项对象中根据是否还有数据更新此值。
+
 ### useInfiniteScroll 选项
 
 | 选项 | 类型 | 默认值 | 说明 |
@@ -157,7 +159,7 @@ const { isLoading, resetLoading } = useInfiniteScroll(containerRef, {
 | `delay` | `number` | `200` | 防抖延迟（毫秒） |
 | `disabled` | `boolean` | `false` | 是否禁用 |
 | `immediate` | `boolean` | `true` | 挂载时是否立即检查 |
-| `onLoad` | `() => void` | —（必填） | 加载回调 |
+| `onLoad` | `() => void \| Promise<void>` | —（必填） | 加载回调 |
 
 ### useInfiniteScroll 返回值
 

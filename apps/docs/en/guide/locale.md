@@ -49,12 +49,15 @@ Configure the locale in your application entry point:
 // main.ts
 import { createApp } from 'vue'
 import App from './App.vue'
-import { BrutxUIPlugin, en } from 'brutx-ui-vue'
+import { BrutxUIPlugin } from 'brutx-ui-vue'
+import { en } from 'brutx-ui-vue/locales'
 
 const app = createApp(App)
 app.use(BrutxUIPlugin, { locale: en })
 app.mount('#app')
 ```
+
+The `brutx-ui-vue/locales` entry exports `en`, `zhCN`, and `mergeLocale`, along with the `Locale` type and component locale types such as `SwitchLocale`.
 
 ---
 

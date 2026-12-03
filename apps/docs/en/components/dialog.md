@@ -203,6 +203,8 @@ const instance = showDialog({
 
 Declarative Dialog, `showDialog()`, and `showMessageBox()` share an active modal stack in the same document. By default, a new panel opens above the active modal panels. An explicit `zIndex` sets both the panel and backdrop layer. A `showDialog()` panel below an existing modal receives pointer input, focus, and Escape once it becomes the top modal.
 
+For apps using `BrutxUIPlugin`, read the dialog DOM after the outermost `app.runWithContext()` returns. See [application context and mounting](./message.md#application-context-for-imperative-overlays).
+
 ### useDialog (Composable)
 
 Use the `useDialog` composable within a component to gain reactive status and singleton instance management:

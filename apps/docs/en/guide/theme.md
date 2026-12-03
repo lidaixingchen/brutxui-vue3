@@ -413,7 +413,7 @@ const {
 
 Omit `target` when one app owns the whole page. The theme applies to `<html>` and uses the `brutx-theme` and `brutx-color-mode` storage keys. Explicit selections take precedence over the initial snapshot, valid stored preferences, and configured defaults, in that order. When `defaultColorMode` is omitted, client initialization follows the system if there is no valid stored preference or initial snapshot.
 
-Pass `target` to `provideTheme()` for a component subtree, or to `app.use(BrutxUIPlugin, { theme: { target } })` for an independent app embedded in the same document. Use the app's mount element or a container that wraps the relevant descendants. The target can be an element or a reactive template ref. A ref starts applying the theme when it receives an element. Changing or clearing the ref restores the previous element's theme classes, mode, and overridden inline variables. Unmounting the provider or app releases its target. Each local instance uses its own in-memory preferences.
+Pass `target` to `provideTheme()` for a component subtree, or to `app.use(BrutxUIPlugin, { theme: { target } })` for an independent app embedded in the same document. Use the app's mount element or a container that wraps the relevant descendants. The target can be an element or a reactive template ref. The theme applies when the ref receives an element. Changing or clearing the ref, destroying the theme, or unmounting its provider releases the previous element and restores the latest theme classes, color mode, and overridden inline variables declared by the host. Each local instance uses its own in-memory preferences.
 
 ```vue
 <script setup lang="ts">
@@ -438,16 +438,17 @@ For CLI source installations, import `provideTheme` from the installed composabl
 
 | Property/Method | Type | Description |
 |---|---|---|
-| `theme` | `Ref<'classic' \| 'pastel' \| 'mono' \| 'warm'>` | Active theme name (reactive) |
-| `colorMode` | `Ref<'light' \| 'dark' \| 'system'>` | Active color mode setting (reactive) |
+| `theme` | `Readonly<Ref<ThemeName>>` | Active theme name (reactive) |
+| `colorMode` | `Readonly<Ref<ColorMode>>` | Active color mode setting (reactive) |
 | `resolvedColorMode` | `ComputedRef<'light' \| 'dark'>` | Actual resolved mode (resolves system preference) |
-| `isSystemDark` | `Ref<boolean>` | Whether system prefers dark mode |
+| `isSystemDark` | `Readonly<Ref<boolean>>` | Whether system prefers dark mode |
 | `setTheme(name)` | `(name: ThemeName) => void` | Changes the preset on the theme target and saves it for document themes |
 | `setCustomVariable(name, value)` | `(name: \`--${string}\`, value: string) => void` | Sets a custom CSS variable on the theme target |
 | `removeCustomVariable(name)` | `(name: \`--${string}\`) => void` | Removes custom inline CSS variable |
 | `toggleColorMode()` | `() => void` | Switches between resolved light and dark modes |
 | `applyColorMode(mode)` | `(mode: ColorMode) => void` | Explicitly applies specified color mode |
 | `initTheme()` | `() => void` | Applies the theme state and starts watching the system color mode. Restores preferences from `localStorage` for document themes when no initial snapshot or explicit selection supplies them |
+| `getSnapshot()` | `() => ThemeSnapshot` | Reads the current theme, configured color mode, and resolved mode |
 | `destroy()` | `() => void` | Releases the theme target and stops observing system appearance |
 
 ### Manual initialization for SSR
@@ -487,10 +488,11 @@ const themes = [
     { value: 'pastel', label: 'Pastel' },
     { value: 'mono', label: 'Mono' },
     { value: 'warm', label: 'Warm' },
-]
+] as const
 
 function handleThemeChange(value: AcceptableValue) {
-    if (typeof value === 'string') setTheme(value)
+    const selectedTheme = themes.find(({ value: name }) => name === value)
+    if (selectedTheme) setTheme(selectedTheme.value)
 }
 </script>
 
