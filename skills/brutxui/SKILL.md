@@ -13,8 +13,9 @@ BrutxUI 是面向 Vue 3 + Tailwind CSS 的新粗野主义（Neo-Brutalist）组�
 
 为了保持极简的上下文大小，组件及 API 的详细定义已拆分至以下文件，请根据开发场景按需读取：
 - **完整组件 API 及功能词典**：参见 [组件词典](./references/components-dictionary.md)（含表单、数据、反馈、布局等组件清单）
-- **系统组合式函数词典**：参见 [组合式函数词典](./references/composables.md)（含 `useTheme`、`useLocale` 等的用法说明）
-- **设计令牌与定制化**：参见 [设计令牌参考](./references/design-tokens.md)（CSS 变量映射、Tailwind v4 绑定方法）
+- **组合式函数与应用上下文**：参见 [组合式函数词典](./references/composables.md)（命令式浮层、动态表格行键、无限滚动）
+- **主题、语言与 SSR**：参见 [设计令牌参考](./references/design-tokens.md)（CSS 变量、Tailwind v4、主题作用域与水合）
+- **表单验证与自定义提示**：参见 [表单组件](./references/components/form.md)和[反馈组件](./references/components/feedback.md)
 - **常用区块模板用法**：
   - 页头/页脚/外壳：参见 [layout-nav.md](./references/blocks/layout-nav.md)
   - 英雄区/定价/FAQ 等：参见 [marketing.md](./references/blocks/marketing.md)
@@ -31,7 +32,7 @@ BrutxUI 是面向 Vue 3 + Tailwind CSS 的新粗野主义（Neo-Brutalist）组�
 2. **样式一致性**：如果需要编写自定义 HTML 结构，必须遵循新粗野主义样式规范（使用 `border-3 border-brutal`、`rounded-brutal`、`shadow-brutal` 及其大小变体），保证与 BrutxUI 组件风格统一。
 3. **主题切换支持**：在页面中若需要支持多主题，应配合 CSS 变量或使用 `useTheme` 提供的 API（如 `theme.value`、`colorMode.value`、`setTheme`）进行主题与暗色模式的切换，避免直接在代码中硬编码颜色值。
 4. **国际化语言切换**：若需要让 BrutxUI 的组件切换语言，使用库提供的 `BrutxUIPlugin` 插件配置全局 `locale`，或者使用 `provideLocale(en)` 注入局部子树，无需在业务层强行使用库内部的 `useLocale()` 来管理您自身的业务翻译。
-5. **TypeScript 类型标注**：项目开启 TS 严格模式下，对于复杂组件（如看板 `KanbanBoard`、树形选择 `TreeSelect`、定价组件等）的数据结构，必须从 `brutx-ui-vue` 导入对应的 TypeScript 类型进行类型标注，严禁使用 `any`。
+5. **TypeScript 类型标注**：为看板、树形选择等组件的复杂数据使用其公开类型。npm 模式从包入口导入，CLI 模式按项目别名从已安装源码导入。
 6. **类名合并最佳实践**：合并动态类名时使用 `cn(...)`。为了性能与代码可读性，**禁止在 template 内直接写 `cn(...)`**，必须使用 `computed(...)` 派生类名。
 7. **SSR 服务端渲染安全**：若在 Nuxt / VitePress 等 SSR 框架下使用包含 Canvas、音效或宿主 API 的特色组件（如 `ScratchCard`、`Tour`、`SketchyChart`），需在模板中使用 `<ClientOnly>`（或框架对应客户端组件）包裹，避免 Hydration 报错。
 8. **动效降级**：注意尊重系统 `prefers-reduced-motion` 设置，编写过渡动画时提供对应的 `@media (prefers-reduced-motion: reduce)` 条件，支持平稳降级。
@@ -45,7 +46,7 @@ BrutxUI 是面向 Vue 3 + Tailwind CSS 的新粗野主义（Neo-Brutalist）组�
 ### 1. npm 包模式（标准化依赖分发）
 适用于通过 `package.json` 集中管理依赖、享受平滑版本升级与确定性锁定、零源码维护成本的项目：
 ```bash
-pnpm add brutx-ui-vue
+pnpm add brutx-ui-vue @lucide/vue
 ```
 
 ```typescript
@@ -54,25 +55,33 @@ import { Button, Card, Badge } from 'brutx-ui-vue'
 // 复合组件与专属类型推荐从对应子路径导入
 import { DatePicker } from 'brutx-ui-vue/date-picker'
 import { TreeSelect, type TreeNode } from 'brutx-ui-vue/tree-select'
-// 组合式函数支持独立子路径或聚合子路径导入
+// 组合式函数支持独立子路径或聚合入口 /composables
 import { useDatePicker } from 'brutx-ui-vue/useDatePicker'
-import { useCarousel } from 'brutx-ui-vue/useCarousel'
+import { en } from 'brutx-ui-vue/locales'
 // 全局引入样式表（一次性引入）
 import 'brutx-ui-vue/style.css'
 ```
 
+Node.js 直接加载 ESM 根入口时，再安装 `vee-validate@^4.15.1`、`embla-carousel-vue@^8.6.0`、`@tanstack/vue-virtual` 和 `v-calendar`。仅使用单个功能时，可选用对应独立子路径，例如 `brutx-ui-vue/useTheme`。
+
 ### 2. CLI 源码交付模式（深度定制与完全掌控）
 适用于需要深度修改组件模板、扩展自定义变体、消除三方库锁定或由 AI 助手直接读写组件源码的项目：
 ```bash
-npx brutx-vue init
-npx brutx-vue add button card
+pnpm dlx brutx-vue@latest init
+pnpm dlx brutx-vue@latest add button card
 ```
+
+根据目标项目的 `components.json`、TypeScript 别名和实际安装文件编写导入。以下示例采用标准 Vite 项目初始化生成的路径。
 
 ```typescript
 import Button from '@/components/ui/button/Button.vue'
 import Card from '@/components/ui/card/Card.vue'
-import { cn } from '@/lib/utils'
+import { cn } from '@/components/brutx/shared/utils'
 ```
+
+工作区可用 `init --cwd apps/web` 初始化目标包，再从工作区根运行 `add button --filter apps/web`。后续在目标包运行 `update button --dry-run` 预览更新。跨版本更新固定来源的组件时，用 `update button --across-versions --registry <基础地址>` 选择可切换发行标签的注册表。
+
+用 `doctor --sbom --sbom-output ./brutx-sbom.json` 导出 CycloneDX 1.5 项目物料清单。通过 `bom-ref` 关联 `components` 与 `dependencies`，通过 `metadata.tools.components` 读取 CLI 信息。完整命令与 `components.json` 字段见 [CLI 指南](https://lidaixingchen.github.io/brutxui-vue3/guide/cli.html)。
 
 ---
 
@@ -95,54 +104,7 @@ import { cn } from '@/lib/utils'
 
 ## 典型代码模板
 
-### 1. 表单验证（Vee-Validate + Zod）
-```vue
-<script setup lang="ts">
-import { toTypedSchema } from '@vee-validate/zod'
-import { z } from 'zod'
-import { Form, FormField, FormItem, FormLabel, FormControl, FormDescription, FormMessage, Input, Button } from 'brutx-ui-vue'
-
-const formSchema = z.object({
-  username: z.string().min(2).max(50),
-  email: z.string().email(),
-})
-
-const schema = toTypedSchema(formSchema)
-
-function onSubmit(values: z.infer<typeof formSchema>) {
-  console.log('Form submitted:', values)
-}
-</script>
-
-<template>
-  <Form :validation-schema="schema" @submit="onSubmit">
-    <FormField name="username" v-slot="{ componentField }">
-      <FormItem>
-        <FormLabel>用户名</FormLabel>
-        <FormControl>
-          <Input v-bind="componentField" placeholder="请输入用户名" />
-        </FormControl>
-        <FormDescription>这是您的公开显示名称。</FormDescription>
-        <FormMessage />
-      </FormItem>
-    </FormField>
-
-    <FormField name="email" v-slot="{ componentField }">
-      <FormItem>
-        <FormLabel>邮箱</FormLabel>
-        <FormControl>
-          <Input v-bind="componentField" type="email" placeholder="you@example.com" />
-        </FormControl>
-        <FormMessage />
-      </FormItem>
-    </FormField>
-
-    <Button type="submit" variant="primary">提交</Button>
-  </Form>
-</template>
-```
-
-### 2. 时间线 (Timeline)
+### 时间线（Timeline）
 ```vue
 <script setup lang="ts">
 import { Timeline, TimelineItem, TimelineSeparator, TimelineDot, TimelineConnector, TimelineContent } from 'brutx-ui-vue'

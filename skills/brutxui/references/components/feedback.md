@@ -146,58 +146,44 @@
 
 ## Toast
 
-全局通知气泡系统，提供 `useToast` 组合式函数。
+在应用中安装 `BrutxUIPlugin`，或在共同祖先组件中调用 `provideToast()`，让触发通知的组件和 `ToastContainer` 使用同一队列。
 
 ```vue
 <script setup lang="ts">
-import { useToast, ToastContainer } from 'brutx-ui-vue'
-const { success, error, warning, info, addToast, promise } = useToast()
+import { Button, Toast, ToastContainer, useToast } from 'brutx-ui-vue'
 
-success('成功', '已保存。')
-error('错误', '操作失败。')
+const { addToast } = useToast()
 
-// 模拟 Promise 函数
-const saveData = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 1000))
-
-await promise(saveData(), {
-  loading: '保存中...',
-  success: '保存成功！',
-  error: '保存失败',
-})
+function notify() {
+  addToast({ title: '已保存', variant: 'success', grouping: true })
+}
 </script>
 
 <template>
-  <ToastContainer />
+  <Button @click="notify">显示通知</Button>
+  <ToastContainer v-slot="{ toasts }">
+    <div v-for="{ toast, key, revision, close } in toasts" :key="key">
+      <Toast v-bind="toast" :presentation-revision="revision" @close="close" />
+    </div>
+  </ToastContainer>
 </template>
 ```
 
-### ToastItem 类型
-
-```typescript
-interface ToastItem {
-  id: string
-  variant?: 'default' | 'success' | 'error' | 'warning' | 'info'
-  size?: 'sm' | 'default' | 'lg'
-  title?: string
-  description?: string
-  duration?: number
-  count?: number // 在开启 grouping 合并计数时，表示该 Toast 的重复计数
-}
-```
+采用默认卡片时直接渲染 `<ToastContainer />`。自定义插槽中，`toast` 是只读数据，`key` 标识 Vue 列表项，`revision` 标识当前展示轮次。把 `close` 接到 `Toast` 的关闭事件，让离场完成后只结算该轮展示。示例用 `grouping: true` 合并重复通知，应用默认开启分组时可用 `grouping: false` 让单条通知独立展示。
 
 ### useToast 返回值
 
 | 属性 | 类型 | 说明 |
 |------|------|------|
-| `toasts` | `Ref<ToastItem[]>` | 响应式提示列表 |
-| `addToast` | `(toast: Omit<ToastItem, 'id'>) => string` | 添加自定义提示 |
-| `removeToast` | `(id: string) => void` | 移除指定提示 |
+| `toasts` | `DeepReadonly<Ref<readonly ToastItem[]>>` | 响应式只读队列，包含只读的条目 |
+| `addToast` | `(toast: Omit<ToastItem, 'id'>) => string` | 添加提示并返回队列 ID |
+| `removeToast` | `(id: string) => void` | 按队列 ID 直接移除提示 |
 | `clearToasts` | `() => void` | 清除所有提示 |
 | `success` | `(title: string, description?: string) => string` | 显示成功提示 |
 | `error` | `(title: string, description?: string) => string` | 显示错误提示 |
 | `warning` | `(title: string, description?: string) => string` | 显示警告提示 |
 | `info` | `(title: string, description?: string) => string` | 显示信息提示 |
-| `promise` | `<T>(promise: Promise<T>, options: PromiseToastOptions<T>) => Promise<T>` | 自动追踪 Promise 状态 |
+| `promise` | `<T>(task: Promise<T> \| (() => Promise<T>), options: PromiseToastOptions<T>) => Promise<T>` | 追踪异步任务的加载、成功与失败状态 |
 
 ### Toast Props
 
@@ -214,8 +200,8 @@ interface ToastItem {
 
 | 属性 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
-| `position` | `'top-left' \| 'top-center' \| 'top-right' \| 'bottom-left' \| 'bottom-center' \| 'bottom-right'` | `'bottom-right'` | 显示位置 |
-| `stack` | `{ maxVisible?: number; gap?: number; expandDirection?: 'up' \| 'down' }` | `{ maxVisible: 5, gap: 12 }` | 堆叠配置 |
+| `position` | `ToastPosition` | `'bottom-right'` | 六个预设方位，或使用 `{ x, y, anchor? }` 定位 |
+| `stack` | `ToastStackOptions` | `{ maxVisible: 5, gap: 12, expandDirection: 'down' }` | 堆叠配置 |
 
 ## Popover
 
@@ -467,11 +453,11 @@ interface ToastItem {
 
 ## InfiniteScroll
 
-无限滚动组件，滚动到底部自动加载更多数据。
+无限滚动组件，哨兵进入触发范围时请求下一页。组件通过 `load` 通知父组件，父组件在处理完成后调用实例的 `resetLoading()`。
 
 ```vue
 <script setup lang="ts">
-import { ref } from 'vue'
+import { nextTick, ref, useTemplateRef } from 'vue'
 import { InfiniteScroll } from 'brutx-ui-vue'
 
 interface Item {
@@ -480,18 +466,37 @@ interface Item {
 }
 
 const items = ref<Item[]>([])
+const scroll = useTemplateRef<InstanceType<typeof InfiniteScroll>>('scroll')
+const cursor = ref<string | null>(null)
+const hasMore = ref(true)
+const loadError = ref(false)
 
 async function loadMore(): Promise<void> {
-    // 加载数据
+  try {
+    const query = new URLSearchParams()
+    if (cursor.value !== null) query.set('cursor', cursor.value)
+    const response = await fetch(`/api/items?${query}`)
+    if (!response.ok) throw new Error('加载失败')
+    const page: { items: Item[]; nextCursor: string | null } = await response.json()
+    items.value.push(...page.items)
+    cursor.value = page.nextCursor
+    hasMore.value = page.nextCursor !== null
+  } catch {
+    loadError.value = true
+  } finally {
+    await nextTick()
+    scroll.value?.resetLoading()
+  }
 }
 </script>
 
 <template>
-    <InfiniteScroll @load="loadMore">
+    <InfiniteScroll ref="scroll" :disabled="!hasMore || loadError" @load="loadMore">
         <div v-for="item in items" :key="item.id">
             {{ item.name }}
         </div>
     </InfiniteScroll>
+    <p v-if="loadError">加载失败。</p>
 </template>
 ```
 
@@ -510,20 +515,7 @@ async function loadMore(): Promise<void> {
 | --- | --- | --- |
 | `load` | — | 需要加载更多数据时触发 |
 
-### useInfiniteScroll composable
-
-```typescript
-import { useInfiniteScroll } from 'brutx-ui-vue'
-
-const { isLoading, resetLoading } = useInfiniteScroll(targetRef, {
-    distance: 100,
-    delay: 200,
-    onLoad: async () => {
-        // 加载数据
-        resetLoading()
-    },
-})
-```
+处理完一页后先更新 `disabled` 及列表，再复位加载状态。复位会复查当前哨兵位置，仍在触发范围内时可以继续请求。自行渲染哨兵时，参见 [`useInfiniteScroll`](../composables.md#自定义滚动哨兵)。
 
 ## Loading
 
@@ -639,21 +631,19 @@ import { Result, Button } from 'brutx-ui-vue'
 
 ```vue
 <script setup lang="ts">
-import { MessageBox, showConfirm, showAlert, showPrompt, useMessageBox } from 'brutx-ui-vue'
+import { ref } from 'vue'
+import { Button, MessageBox, useMessageBox } from 'brutx-ui-vue'
 
-// 1. 声明式用法
 const isOpen = ref(false)
+const { confirm, alert, prompt } = useMessageBox()
 
-// 2. 命令式便捷方法
 async function handleAction() {
-    const isConfirmed = await showConfirm('确认删除选中的项目吗？')
+    const isConfirmed = await confirm('确认执行该操作吗？')
     if (isConfirmed) {
-        await showAlert('删除成功！')
+        await alert('已确认。')
     }
 }
 
-// 3. 组合式用法
-const { prompt } = useMessageBox()
 async function rename() {
     const res = await prompt('请输入新名称', {
         inputPattern: /^[a-zA-Z0-9_-]+$/,
@@ -666,6 +656,8 @@ async function rename() {
 </script>
 
 <template>
+  <Button @click="isOpen = true">打开对话框</Button>
+  <Button @click="rename">重命名</Button>
   <MessageBox
     v-model:open="isOpen"
     title="操作确认"
@@ -675,6 +667,8 @@ async function rename() {
   />
 </template>
 ```
+
+在应用入口、全局事件或测试中使用命令式方法时，参见[命令式浮层与应用上下文](../composables.md#命令式浮层与应用上下文)。
 
 ### MessageBox Props
 

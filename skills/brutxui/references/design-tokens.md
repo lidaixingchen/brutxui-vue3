@@ -384,64 +384,86 @@ const { theme, colorMode, setTheme, toggleColorMode, applyColorMode, initTheme, 
 
 | 属性/方法 | 类型 | 说明 |
 | --- | --- | --- |
-| `theme` | `Ref<'classic' \| 'pastel' \| 'mono'>` | 当前主题名称（响应式） |
-| `colorMode` | `Ref<'light' \| 'dark'>` | 当前颜色模式（响应式） |
-| `setTheme(name)` | `(name: ThemeName) => void` | 切换主题，同时更新 DOM class 和 localStorage |
+| `theme` | `Readonly<Ref<ThemeName>>` | 当前主题（`classic`、`pastel`、`mono`、`warm`） |
+| `colorMode` | `Readonly<Ref<ColorMode>>` | 颜色偏好（`light`、`dark`、`system`） |
+| `resolvedColorMode` | `ComputedRef<ResolvedColorMode>` | 实际生效的亮色或暗色模式 |
+| `setTheme(name)` | `(name: ThemeName) => void` | 切换目标容器的主题，全页主题同时保存偏好 |
 | `toggleColorMode()` | `() => void` | 在亮色/暗色模式之间切换 |
 | `applyColorMode(mode)` | `(mode: ColorMode) => void` | 设置指定的颜色模式 |
-| `initTheme()` | `() => void` | 从 localStorage 恢复用户偏好，或跟随系统偏好 |
-| `setCustomVariable(name, value)` | `(name: \`--${string}\`, value: string) => void` | 运行时设置自定义 CSS 变量到 document.documentElement |
-| `removeCustomVariable(name)` | `(name: \`--${string}\`) => void` | 移除自定义 CSS 变量 |
+| `initTheme()` | `() => void` | 将主题状态应用到目标并开始监听系统配色 |
+| `setCustomVariable(name, value)` | `(name: \`--${string}\`, value: string) => void` | 在当前目标运行时覆盖 CSS 变量 |
+| `removeCustomVariable(name)` | `(name: \`--${string}\`) => void` | 释放对应 CSS 变量并恢复宿主声明 |
 
-### 使用示例
+### 主题目标
 
-在应用入口调用 `initTheme` 恢复用户上次的选择：
+单应用管理整页主题时，安装 `BrutxUIPlugin`，省略主题配置的 `target`，使用 `<html>` 和浏览器存储。页面嵌入多个应用时，为每个实例传入自己的挂载容器，例如 `app.use(BrutxUIPlugin, { theme: { target: container } })`。局部主题的偏好保存在对应实例的内存中。
+
+组件子树用 `provideTheme({ target })` 和模板 ref 绑定容器。更换或清空 ref 时释放原目标，恢复宿主的主题类、颜色模式和内联变量。子树卸载时也会释放目标。
+
+```vue
+<script setup lang="ts">
+import { useTemplateRef } from 'vue'
+import { ColorModeSwitcher, provideTheme } from 'brutx-ui-vue'
+
+const target = useTemplateRef<HTMLElement>('theme-scope')
+provideTheme({ target, defaultTheme: 'classic', defaultColorMode: 'light' })
+</script>
+
+<template>
+  <section ref="theme-scope">
+    <ColorModeSwitcher />
+    <slot />
+  </section>
+</template>
+```
+
+### SSR 主题初始化
+
+用 `createSSRApp()` 创建应用，服务端和客户端安装同一配置的插件。
 
 ```typescript
-// main.ts
-import { createApp } from 'vue'
-import App from './App.vue'
-import { useTheme } from 'brutx-ui-vue'
+import { createSSRApp, type Component } from 'vue'
+import { BrutxUIPlugin, useTheme, type ThemeSnapshot } from 'brutx-ui-vue'
 
-const { initTheme } = useTheme()
-initTheme()
-
-createApp(App).mount('#app')
+export function createThemedApp(root: Component, initialState: ThemeSnapshot) {
+  const app = createSSRApp(root)
+  app.use(BrutxUIPlugin, { theme: { initialization: 'manual', initialState } })
+  return {
+    app,
+    initHydratedTheme: () => app.runWithContext(() => useTheme().initTheme()),
+  }
+}
 ```
+
+服务端把同一份快照传给客户端。需要首帧主题时，在目标容器输出 `theme-${initialState.theme}` 类和 `data-brutx-color-mode` 属性，属性值取 `initialState.resolvedColorMode`。在客户端等使用该实例的水合边界全部完成后调用 `initHydratedTheme()`。局部 SSR 主题给 `provideTheme()` 传入相同的手动初始化配置和模板 ref，水合后在返回的主题实例上调用 `initTheme()`。
+
+### 切换主题
 
 在组件中切换主题和暗色模式：
 
 ```vue
 <script setup lang="ts">
-import { useTheme, Select, SelectTrigger, SelectContent, SelectItem, SelectValue, Button } from 'brutx-ui-vue'
-import type { AcceptableValue } from 'reka-ui'
+import { useTheme, Select, Button, type ThemeName } from 'brutx-ui-vue'
 
-const { theme, colorMode, setTheme, toggleColorMode } = useTheme()
+const { theme, resolvedColorMode, setTheme, toggleColorMode } = useTheme()
 
 const themes = [
     { value: 'classic', label: '经典' },
     { value: 'pastel', label: '柔和' },
     { value: 'mono', label: '单色' },
-]
+    { value: 'warm', label: '暖色' },
+] satisfies { value: ThemeName; label: string }[]
 
-function handleThemeChange(value: AcceptableValue) {
-    if (typeof value === 'string') setTheme(value)
+function handleThemeChange(value: string | undefined) {
+    const selected = themes.find(preset => preset.value === value)
+    if (selected) setTheme(selected.value)
 }
 </script>
 
 <template>
-  <Select :model-value="theme" @update:model-value="handleThemeChange">
-    <SelectTrigger size="sm" class="w-auto min-w-[8rem]">
-      <SelectValue />
-    </SelectTrigger>
-    <SelectContent>
-      <SelectItem v-for="t in themes" :key="t.value" :value="t.value">
-        {{ t.label }}
-      </SelectItem>
-    </SelectContent>
-  </Select>
+  <Select :model-value="theme" :options="themes" aria-label="主题" @update:model-value="handleThemeChange" />
   <Button variant="default" size="sm" @click="toggleColorMode">
-    {{ colorMode === 'dark' ? '亮色模式' : '暗色模式' }}
+    {{ resolvedColorMode === 'dark' ? '亮色模式' : '暗色模式' }}
   </Button>
 </template>
 ```
@@ -455,7 +477,7 @@ BrutxUI 内置轻量多语言支持，**默认语言为中文（zh-CN）**，同
 ### 优先级链
 
 ```
-组件 props > 全局 locale 配置 > 默认中文（zh-CN）
+组件 props > 最近提供的 locale > 该提供者的 fallbackLocale > 默认中文（zh-CN）
 ```
 
 ### 全局切换语言
@@ -484,7 +506,7 @@ app.use(BrutxUIPlugin, { locale })
 
 ### 局部子树覆盖
 
-使用 `provideLocale` 在某个组件子树内使用不同语言，不影响全局：
+在祖先组件调用 `provideLocale` 为子树设置语言。需要指定缺失文案的后备语言时，传入 `{ locale, fallbackLocale }`。
 
 ```vue
 <script setup>
@@ -520,25 +542,6 @@ const customLocale = mergeLocale(zhCN, {
     command: { placeholder: '请输入...' },
 })
 app.use(BrutxUIPlugin, { locale: customLocale })
-```
-
-创建全新语言包：
-
-```typescript
-import type { Locale } from 'brutx-ui-vue'
-import { zhCN } from 'brutx-ui-vue/locales'
-
-const jaJP: Locale = {
-    command: {
-        placeholder: 'コマンドを入力...',
-        emptyText: '結果が見つかりません。',
-        dialogTitle: 'コマンドパレット',
-        dialogDescription: '実行するコマンドを検索...',
-    },
-    // ... 其他组件的翻译
-}
-
-app.use(BrutxUIPlugin, { locale: jaJP })
 ```
 
 ### API 参考

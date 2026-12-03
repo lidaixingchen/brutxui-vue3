@@ -11,10 +11,10 @@
 | `Button` | 按钮 | 9 种变体、5 种尺寸、加载状态、`type="submit"` 时支持 `pendingText` 等待文本 |
 | `Input` | 输入框 | 支持变体/尺寸/ARIA 无障碍属性、readonly 只读、errorMessage 错误消息、clearable 清除按钮、showPassword 密码切换、showWordLimit 字数统计、prefixIcon/suffixIcon 前后缀图标、prepend/append 插槽、defineExpose 暴露 ref/focus/blur/select 方法 |
 | `Textarea` | 文本域 | 多行文本输入，支持 ARIA 无障碍属性、readonly 只读、errorMessage 错误消息、defineExpose 暴露 ref/focus/blur/select 方法 |
-| `NumberInput` | 数字输入框 | 带 +/- 按钮，支持 split/stacked 布局、variant 边框样式变体、errorMessage 错误消息 |
+| `NumberInput` | 数字输入框 | 支持步进、split/stacked 布局，清空并提交后发出 `null` |
 | `HardcoreInput` | 硬核输入框 | 8-bit 音效 + 表情反馈 + 物理震动 |
 | `Checkbox` | 复选框 | 通过 v-model:checked 绑定、ariaLabel 无障碍标签、indeterminate 状态使用 Minus 图标 |
-| `Switch` | 开关 | 通过 v-model:checked 绑定、ariaLabel 无障碍标签 |
+| `Switch` | 开关 | 用 `v-model` 绑定状态，或用 `defaultValue` 设置内部初值，支持原生表单提交 |
 | `RadioGroup` | 单选组 | 支持 v-model、ariaLabel 无障碍标签 |
 | `Select` | 选择器 | 支持子组件组合，SelectTrigger 支持 variant 边框样式变体、errorMessage 错误消息、clearable 清除按钮 |
 | `Combobox` | 搜索选择器 | 可搜索的单选/多选，支持加载状态与创建选项，defineExpose 暴露 open/searchQuery/selectedValue/focus |

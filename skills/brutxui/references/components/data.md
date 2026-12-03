@@ -56,6 +56,7 @@
 
 ```vue
 <script setup lang="ts">
+import { ref } from 'vue'
 import { DataTable } from 'brutx-ui-vue'
 import type { DataTableColumn } from 'brutx-ui-vue'
 
@@ -73,6 +74,7 @@ const columns: DataTableColumn<User>[] = [
 const data: User[] = [
   { id: 1, name: '张三', email: 'zhang@example.com' },
 ]
+const pageSize = ref(10)
 </script>
 
 <template>
@@ -81,7 +83,7 @@ const data: User[] = [
     :columns="columns"
     row-key="id"
     :paginated="true"
-    :default-page-size="10"
+    v-model:page-size="pageSize"
     sortable
     filterable
     selectable
@@ -116,6 +118,28 @@ const data: User[] = [
 | `class` | `string` | — | 自定义样式类 |
 
 用 `default-page-size` 初始化表格内部分页。父组件管理每页行数时，使用 `v-model:page-size`，或绑定 `:page-size` 并通过 `@update:page-size` 确认请求。选择器、总页数和行切片使用父组件确认的条数。
+
+### 动态行键
+
+`DataTable` 的 `row-key` 接受字段名或按行取键的函数。直接调用 `useDataTableSelection` 时，用 `ref` 或 `computed` 包装动态配置。直接传入的函数会接收行对象，用于计算该行的键。
+
+```typescript
+import { computed, ref } from 'vue'
+import { useDataTableSelection } from 'brutx-ui-vue'
+
+type Row = { id: number; code: string }
+const data = ref<Row[]>([])
+const useCode = ref(false)
+const rowKey = computed<keyof Row>(() => useCode.value ? 'code' : 'id')
+const { getRowKey, selectedRows, clearSelection } = useDataTableSelection({
+  selectable: true,
+  rowKey,
+  data,
+  displayData: data,
+})
+```
+
+选中集合保存行键。切换到另一套键空间时，可调用 `clearSelection()` 清空原先的选择。
 
 ### DataTableColumn 类型
 

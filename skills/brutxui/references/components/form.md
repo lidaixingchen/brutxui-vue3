@@ -118,13 +118,19 @@ function handleFocus() {
 
 ## NumberInput
 
-数字输入框，带 +/- 按钮。
+数字输入框，支持步进操作。将 `v-model` 和 `update:modelValue` 的接收值声明为 `number | null`。清空并提交输入后，组件发出 `null`。
 
 ```vue
-<NumberInput v-model="quantity" :min="0" :max="100" layout="split" />
+<script setup lang="ts">
+import { ref } from 'vue'
+import { NumberInput } from 'brutx-ui-vue'
 
-<!-- 边框样式变体 -->
-<NumberInput v-model="count" variant="error" error-message="请输入有效数字" />
+const quantity = ref<number | null>(null)
+</script>
+
+<template>
+  <NumberInput v-model="quantity" :min="0" :max="100" layout="split" />
+</template>
 ```
 
 继承 reka-ui `NumberFieldRootProps`，额外：
@@ -229,11 +235,23 @@ function handleFocus() {
 ## Switch
 
 ```vue
-<Switch v-model:checked="enabled" />
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Label, Switch } from 'brutx-ui-vue'
+
+const enabled = ref(false)
+</script>
+
+<template>
+  <Label for="notifications">接收通知</Label>
+  <Switch id="notifications" v-model="enabled" name="notifications" value="enabled" />
+</template>
 ```
 
-- `checked`: `boolean`（`v-model:checked`）
-- `disabled`: `boolean`
+- `modelValue` 支持 `boolean | null`，`null` 表示关闭。用 `v-model` 接收布尔值更新。
+- 使用内部状态时，通过 `defaultValue` 设置初值和原生表单重置值。
+- 通过 `name` 登记表单字段，开启且可用时提交 `value`，其默认值为 `on`。设置 `required` 要求开关在表单提交时开启。
+- `Label` 的 `for` 对应 `Switch` 的 `id`。`showLabels` 控制滑钮中的状态标记。
 
 ## RadioGroup
 
@@ -274,7 +292,7 @@ function handleFocus() {
 </Select>
 ```
 
-子组件：Select, SelectTrigger, SelectContent, SelectItem, SelectValue, SelectLabel, SelectSeparator, SelectGroup, SelectScrollUpButton, SelectScrollDownButton
+从 `brutx-ui-vue` 导入 `Select`、`SelectTrigger`、`SelectContent`、`SelectItem`、`SelectLabel`、`SelectSeparator`、`SelectScrollUpButton` 和 `SelectScrollDownButton`。从 `reka-ui` 导入 `SelectValue` 和 `SelectGroup`。
 
 ### SelectTrigger Props
 
@@ -561,7 +579,11 @@ TreeNode: `{ id: string; label: string; children?: TreeNode[]; disabled?: boolea
 
 ## Form
 
-完整的表单系统，集成 vee-validate 和 Zod 校验。
+表单集成 `vee-validate@^4.15.1`。下面的 Zod 示例另外使用 `@vee-validate/zod@^4.15.1` 和 `zod@^3.24.0`。
+
+```bash
+pnpm add 'vee-validate@^4.15.1' '@vee-validate/zod@^4.15.1' 'zod@^3.24.0'
+```
 
 ### 基本用法
 
@@ -576,6 +598,10 @@ const schema = toTypedSchema(z.object({
   email: z.string().email(),
 }))
 
+function toInputValue(value: unknown) {
+  return typeof value === 'string' ? value : ''
+}
+
 function onSubmit(values: Record<string, unknown>) {
   console.log('Form submitted:', values)
 }
@@ -587,7 +613,7 @@ function onSubmit(values: Record<string, unknown>) {
       <FormItem>
         <FormLabel>用户名</FormLabel>
         <FormControl>
-          <Input v-bind="componentField" placeholder="请输入用户名" />
+          <Input v-bind="{ ...componentField, modelValue: toInputValue(componentField.modelValue) }" placeholder="请输入用户名" />
         </FormControl>
         <FormDescription>这是您的公开显示名称。</FormDescription>
         <FormMessage />
@@ -598,7 +624,7 @@ function onSubmit(values: Record<string, unknown>) {
       <FormItem>
         <FormLabel>邮箱</FormLabel>
         <FormControl>
-          <Input v-bind="componentField" type="email" placeholder="you@example.com" />
+          <Input v-bind="{ ...componentField, modelValue: toInputValue(componentField.modelValue) }" type="email" placeholder="you@example.com" />
         </FormControl>
         <FormMessage />
       </FormItem>
@@ -674,6 +700,8 @@ interface FormItemContext {
 | `resetFields()` | `void` | 重置所有字段为初始值 |
 | `clearValidate(fields?)` | `void` | 清除指定或所有字段的验证错误 |
 | `scrollToField(field)` | `void` | 滚动到指定字段 |
+
+`resetFields()` 与原生表单重置都恢复初始值。字段值或验证 schema 在异步校验期间变化时，表单以当前规则与值为准。
 
 ### FormField Props
 
