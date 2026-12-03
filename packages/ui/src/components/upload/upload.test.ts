@@ -605,6 +605,123 @@ describe('Upload', () => {
         wrapper.unmount()
     })
 
+    it('isolates the active request when the controlled parent changes a file in place', async () => {
+        const firstRaw = createFile('original.txt', 'text/plain')
+        const nextRaw = createFile('replacement.txt', 'text/plain')
+        const files = ref([createListEntry('shared-id', firstRaw)])
+        const firstRequest = defer<void>()
+        const nextRequest = defer<void>()
+        const httpRequest = vi.fn((options: UploadRequestOptions) => options.file === firstRaw ? firstRequest.promise : nextRequest.promise)
+        const wrapper = mount({
+            setup: () => () => h(Upload, {
+                fileList: files.value,
+                'onUpdate:fileList': (value: UploadFile[]) => { files.value = value },
+                httpRequest,
+            }, createUploadSlots()),
+        })
+        const upload = wrapper.getComponent(Upload)
+        const { retryUpload } = getExposed(upload)
+        const item = files.value[0]
+        const first = retryUpload(item)
+        const [[original]] = httpRequest.mock.calls
+
+        Object.assign(item, createListEntry(item.id, nextRaw))
+        original.onProgress(LATE_PROGRESS_PERCENT)
+        await nextTick()
+        expect(item).toMatchObject({ name: nextRaw.name, raw: nextRaw, status: 'ready', progress: 0 })
+        expect(item.abortController).toBeUndefined()
+
+        const second = retryUpload(item)
+        const [, [replacement]] = httpRequest.mock.calls
+        expect(httpRequest.mock.calls.map(([options]) => options.file)).toEqual([firstRaw, nextRaw])
+        expect(original.signal.aborted).toBe(false)
+
+        original.onSuccess({})
+        firstRequest.resolve()
+        await first
+        expect(item.status).toBe('uploading')
+        expect(item.progress).toBe(0)
+        expect(item.abortController?.signal).toBe(replacement.signal)
+        expect(upload.emitted('file-success')).toBeUndefined()
+
+        replacement.onSuccess({})
+        nextRequest.resolve()
+        await second
+        expect(upload.emitted('file-success')).toEqual([[item]])
+        wrapper.unmount()
+    })
+
+    it('targets the current controlled entry after a same-name raw-less entry is removed', async () => {
+        const replacement = createListEntry('shared-id', createFile('shared.txt', 'text/plain'))
+        const { raw: _raw, ...oldFile } = replacement
+        const files = ref<UploadFile[]>([oldFile])
+        const httpRequest = vi.fn(async (options: UploadRequestOptions) => options.onSuccess({}))
+        const wrapper = mount({
+            setup: () => () => h(Upload, {
+                fileList: files.value,
+                'onUpdate:fileList': (value: UploadFile[]) => { files.value = value },
+                httpRequest,
+            }, createUploadSlots()),
+        })
+        const upload = wrapper.getComponent(Upload)
+        const { retryUpload, handleFileRemove } = getExposed(upload)
+        const currentRawless = { ...oldFile }
+        files.value = [currentRawless]
+        await nextTick()
+        await handleFileRemove(currentRawless)
+        expect(upload.emitted('file-remove')).toEqual([[oldFile]])
+
+        files.value = [replacement]
+        await nextTick()
+        await retryUpload(oldFile)
+        await handleFileRemove(currentRawless)
+
+        expect(files.value).toEqual([replacement])
+        expect(httpRequest).not.toHaveBeenCalled()
+        expect(upload.emitted('file-remove')).toEqual([[oldFile]])
+        expect(upload.emitted('file-success')).toBeUndefined()
+
+        await retryUpload(replacement)
+        expect(upload.emitted('file-success')).toEqual([[replacement]])
+        await handleFileRemove(replacement)
+        expect(files.value).toEqual([])
+        expect(upload.emitted('file-remove')).toEqual([[oldFile], [replacement]])
+        wrapper.unmount()
+    })
+
+    it('settles removal when the parent accepts it and inserts a different file under the same id', async () => {
+        const original = createListEntry('shared-id', createFile('original.txt', 'text/plain'))
+        const replacement = createListEntry('shared-id', createFile('replacement.txt', 'text/plain'))
+        const files = ref([original])
+        const request = defer<void>()
+        const httpRequest = vi.fn((_options: UploadRequestOptions) => request.promise)
+        const wrapper = mount({
+            setup: () => () => h(Upload, {
+                fileList: files.value,
+                'onUpdate:fileList': (value: UploadFile[]) => { files.value = [...value, replacement] },
+                httpRequest,
+            }, createUploadSlots()),
+        })
+        const upload = wrapper.getComponent(Upload)
+        const { retryUpload, handleFileRemove } = getExposed(upload)
+        const uploading = retryUpload(original)
+        const [[options]] = httpRequest.mock.calls
+
+        await Promise.all([handleFileRemove(original), handleFileRemove(original)])
+
+        expect(options.signal.aborted).toBe(true)
+        expect(original.status).toBe('canceled')
+        expect(files.value).toEqual([replacement])
+        expect(upload.text()).toContain(replacement.name)
+        expect(upload.emitted('file-remove')).toEqual([[original]])
+        options.onSuccess({})
+        request.resolve()
+        await uploading
+        expect(replacement.status).toBe('ready')
+        expect(upload.emitted('file-success')).toBeUndefined()
+        wrapper.unmount()
+    })
+
     it('cleans up abortController when upload completes or errors', async () => {
         let savedOptions: Pick<UploadRequestOptions, 'onSuccess'> | null = null
         const httpRequest = vi.fn(async (options: UploadRequestOptions): Promise<void> => {
