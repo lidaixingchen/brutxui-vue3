@@ -1,18 +1,10 @@
+import { randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, linkSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { readPassedReleaseCheck } from './check-record.mjs';
-
-// 发布准备一体化脚本：
-//   prepare 模式：守卫（工作区/待发布 changeset）→ pnpm version-packages（bump + 包 CHANGELOG + 版本提交）
-//                 → 更新根 CHANGELOG + 自动归档 → 自动提交更新日志
-//   --tag 模式：  读取 ui 版本自动打 annotated tag `v<version>`；--force 覆盖已存在 tag（发布后补修重打场景）
-//
-// 打 tag 独立成命令而非并入 prepare：tag 必须在 `pnpm release`（门禁）通过之后打，
-// 否则门禁失败修复后再提交会让 tag 指向过期 commit。用户手动流程：
-//   pnpm release:prepare → pnpm release → pnpm release:tag → git pushp origin main --tags
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const argv = process.argv.slice(2);
@@ -27,9 +19,9 @@ const PRERELEASE_TAG_PATTERN = /^(?!0\d+$)[0-9A-Za-z-]+$/;
 
 // ---------- helpers ----------
 
-function git(args) {
+function git(args, env = process.env) {
     const gitArgs = dryRun ? ['--no-optional-locks', '-c', 'core.fsmonitor=false', ...args] : args;
-    const result = spawnSync('git', gitArgs, { cwd: repoRoot, encoding: 'utf-8' });
+    const result = spawnSync('git', gitArgs, { cwd: repoRoot, encoding: 'utf-8', env });
     if (result.error) {
         fail(`执行 git 失败: git ${args.join(' ')}（${result.error.message}）`);
     }
@@ -41,10 +33,11 @@ function gitOk(args) {
 }
 
 /** 执行 pnpm 子命令，输出透传，非零退出码直接中止脚本 */
-function pnpm(args) {
+function pnpm(args, env = process.env) {
     const result = spawnSync('pnpm', args, {
         cwd: repoRoot,
         stdio: 'inherit',
+        env,
         // Windows 下 pnpm 是 pnpm.cmd，需经 shell 解析
         shell: isWin,
     });
@@ -144,25 +137,53 @@ function isDirectChild(head, parent) {
     return git(['rev-list', '--parents', '-n', '1', head]).stdout.trim() === `${head} ${parent}`;
 }
 
-function checkVersionCommit(base, head, { manifests, declarations, preState }) {
-    if (!isDirectChild(head, base)) {
-        fail('Changesets 版本提交未完成。请检查提交钩子与暂存的版本、包日志和变更声明。');
-    }
+function checkVersionOutputs(base, { manifests, declarations, preState }, read) {
     for (const { file, version } of manifests) {
-        const content = gitFile(head, file);
+        const content = read(file);
         if (!content || JSON.parse(content).version !== version) {
-            fail(`Changesets 版本提交未包含计划版本：${file} @ ${version}。`);
+            throw new Error(`Changesets 版本输出未包含计划版本：${file} @ ${version}。`);
         }
     }
     for (const { file, destination } of declarations) {
-        if (gitFile(head, file) !== undefined ||
-            (destination && gitFile(head, destination) !== gitFile(base, file))) {
-            fail(`Changesets 版本提交未按计划消费声明：${file}。`);
+        if (read(file) !== undefined || (destination && read(destination) !== gitFile(base, file))) {
+            throw new Error(`Changesets 版本输出未按计划消费声明：${file}。`);
         }
     }
-    if (preState?.mode === 'exit' && gitFile(head, PRE_STATE_PATH) !== undefined) {
-        fail('Changesets 版本提交仍保留预发布状态。');
+    if (preState?.mode === 'exit' && read(PRE_STATE_PATH) !== undefined) {
+        throw new Error('Changesets 版本输出仍保留预发布状态。');
     }
+}
+
+function releaseStatePath() {
+    const statePath = git(['rev-parse', '--git-path', CHANGELOG_PLAN_FILE]);
+    if (statePath.status !== 0) fail('无法定位 Git 工作区的发布准备记录。');
+    return path.resolve(repoRoot, statePath.stdout.trim());
+}
+
+function saveReleasePlan(stateFile, pending) {
+    const stagingFile = `${stateFile}.${randomUUID()}`;
+    writeFileSync(stagingFile, JSON.stringify(pending), { encoding: 'utf-8', flag: 'wx' });
+    try {
+        linkSync(stagingFile, stateFile);
+    } finally {
+        unlinkSync(stagingFile);
+    }
+}
+
+function changedCommitFiles(head) {
+    const diff = git(['diff-tree', '--no-commit-id', '--name-only', '--no-renames', '-r', '-z', head]);
+    if (diff.status !== 0) fail(`无法核对提交的文件范围：${head}。`);
+    return diff.stdout.split('\0').filter(Boolean);
+}
+
+function checkVersionCommit(head, pending) {
+    const { base, versionFiles, versionMessage } = pending;
+    if (!isDirectChild(head, base) ||
+        git(['show', '-s', '--format=%B', head]).stdout.trimEnd() !== versionMessage ||
+        changedCommitFiles(head).some(file => !versionFiles.includes(file))) {
+        fail('Changesets 版本提交未完成。请检查提交钩子与暂存的版本、包日志和变更声明。');
+    }
+    checkVersionOutputs(base, pending, file => gitFile(head, file));
 }
 
 function fail(message) {
@@ -184,14 +205,19 @@ function hasCommittedChangelog(head, versionCommit, commitMsg, outputs) {
     if (!isDirectChild(head, versionCommit) || git(['show', '-s', '--format=%s', head]).stdout.trimEnd() !== commitMsg) {
         return false;
     }
-    const diff = git(['diff-tree', '--no-commit-id', '--name-only', '--no-renames', '-r', '-z', head]);
-    const files = new Set(diff.stdout.split('\0').filter(Boolean));
-    return diff.status === 0 && files.size === outputs.length &&
+    const files = new Set(changedCommitFiles(head));
+    return files.size === outputs.length &&
         outputs.every(({ file, content }) => files.has(file) && gitFile(head, file) === content);
 }
 
-async function finishChangelog(pending, stateFile, head, dryRun) {
-    const { version, versionCommit, outputs, archivedVersions } = pending;
+async function finishChangelog(pending, stateFile, head, versionCommit) {
+    const { version, outputs, archivedVersions } = pending;
+    if (!outputs.length) {
+        if (head !== versionCommit) fail(`当前 HEAD 已离开发行版本提交。请核对发布准备记录：${stateFile}`);
+        if (!dryRun) unlinkSync(stateFile);
+        step('根 CHANGELOG 无变化，跳过提交');
+        return head;
+    }
     const { CHANGELOG_COMMIT_DESCRIPTION, readOutput, writeChangelogOutputs } = await import('./generate-changelog.mjs');
     const suffix = archivedVersions.length ? `并归档 ${archivedVersions.join(', ')}` : '';
     const commitMsg = `docs: ${CHANGELOG_COMMIT_DESCRIPTION}${version}${suffix}`;
@@ -202,7 +228,7 @@ async function finishChangelog(pending, stateFile, head, dryRun) {
         }
         if (!dryRun) unlinkSync(stateFile);
         step(`根 CHANGELOG 已提交：${commitMsg}`);
-        return;
+        return head;
     }
     if (tagExists(`v${version}`)) {
         fail(`发行 tag v${version} 已存在。请核对发布准备记录：${stateFile}`);
@@ -239,20 +265,132 @@ async function finishChangelog(pending, stateFile, head, dryRun) {
 
     const commit = git(['commit', '--only', '-m', commitMsg, '--', ...addPaths]);
     if (commit.status !== 0) fail(`提交根 CHANGELOG 失败，请修复原因并重跑 release:prepare：${commit.stderr}`);
+    const changelogHead = resolveHead();
+    if (!hasCommittedChangelog(changelogHead, versionCommit, commitMsg, outputs)) {
+        fail(`根 CHANGELOG 提交与发布准备记录不一致：${stateFile}`);
+    }
     unlinkSync(stateFile);
     step(`已提交：${commitMsg}`);
+    return changelogHead;
 }
 
-async function prepare(dryRun) {
+async function finishVersion(pending, stateFile) {
+    const { base, version, versionFiles, versionMessage } = pending;
+    const { readOutput } = await import('./generate-changelog.mjs');
+    const staged = git(['diff', '--cached', '--name-only', '--no-renames', '-z']);
+    const tracked = git(['diff', '--name-only', '--no-renames', '-z', base, '--', ...versionFiles]);
+    const untracked = git(['ls-files', '--others', '-z', '--', ...versionFiles]);
+    const conflicts = git(['ls-files', '--unmerged', '--', ...versionFiles]);
+    if (staged.status !== 0 || tracked.status !== 0 || untracked.status !== 0 ||
+        conflicts.status !== 0 || conflicts.stdout) {
+        fail('无法核对版本输出。请检查暂存区和合并冲突。');
+    }
+    const workingChanges = new Set((tracked.stdout + untracked.stdout).split('\0'));
+    const stagedChanges = new Set(staged.stdout.split('\0').filter(Boolean));
+    const changed = [];
+    for (const file of versionFiles) {
+        if (!workingChanges.has(file) && !stagedChanges.has(file)) continue;
+        const before = gitFile(base, file);
+        const indexed = gitFile('', file);
+        const working = readOutput(file);
+        if (indexed !== before && indexed !== working) {
+            fail(`版本输出包含本地暂存改动：${file}。请先保留并移开改动，再重试。`);
+        }
+        if (working !== before) changed.push(file);
+    }
+    if (changed.length) {
+        checkVersionOutputs(base, pending, readOutput);
+        if (dryRun) {
+            step(`[dry-run] 将继续提交 v${version} 的版本改动和根 CHANGELOG`);
+            return;
+        }
+        const newFiles = untracked.stdout.split('\0').filter(Boolean);
+        if (newFiles.length) {
+            const add = git(['add', '--', ...newFiles]);
+            if (add.status !== 0) fail(`暂存新建的版本输出失败：${add.stderr}`);
+        }
+        const commit = git(['commit', '--only', '-m', versionMessage, '--', ...changed]);
+        if (commit.status !== 0) fail(`提交版本失败，请修复原因并重跑 release:prepare：${commit.stderr}`);
+        return resolveHead();
+    }
+
+    if (dryRun) {
+        step(`[dry-run] 将继续执行 v${version} 的版本提升和根 CHANGELOG`);
+        return;
+    }
+
+    const current = await readReleasePlan(base);
+    if (JSON.stringify(current.manifests) !== JSON.stringify(pending.manifests) ||
+        JSON.stringify(current.declarations) !== JSON.stringify(pending.declarations) ||
+        JSON.stringify(current.preState) !== JSON.stringify(pending.preState)) {
+        fail(`当前 Changesets 输入与发布准备记录不一致。请核对变更声明和预发布状态：${stateFile}`);
+    }
+
+    step('执行 pnpm version-packages（bump 版本 + 生成包 CHANGELOG + 版本提交）');
+    if (!stagedChanges.size) {
+        pnpm(['version-packages']);
+    } else {
+        // Changesets 会提交整个暂存区。重试时用独立索引保留用户暂存。
+        const indexFile = `${stateFile}.index`;
+        const env = { ...process.env, GIT_INDEX_FILE: indexFile };
+        const index = git(['read-tree', base], env);
+        if (index.status !== 0) fail(`初始化版本暂存区失败：${index.stderr}`);
+        pnpm(['version-packages'], env);
+    }
+    return resolveHead();
+}
+
+async function resumePrepare(pending, stateFile, head) {
+    const { base, version } = pending;
+    const nextTag = `v${version}`;
+    let versionCommit;
+    if (head === base) {
+        if (tagExists(nextTag)) fail(`发行 tag ${nextTag} 已存在。请核对发布准备记录：${stateFile}`);
+        head = await finishVersion(pending, stateFile);
+        if (!head) {
+            nextReleaseSteps(nextTag);
+            return;
+        }
+        versionCommit = head;
+    } else {
+        versionCommit = isDirectChild(head, base) ? head : git(['rev-parse', `${head}^`]).stdout.trim();
+        if (!isDirectChild(versionCommit, base)) {
+            fail(`当前 HEAD 已离开发行版本提交。请核对发布准备记录：${stateFile}`);
+        }
+    }
+
+    checkVersionCommit(versionCommit, pending);
+    const indexFile = `${stateFile}.index`;
+    if (existsSync(indexFile)) {
+        const files = changedCommitFiles(versionCommit);
+        const toSync = [];
+        for (const file of files) {
+            const indexed = gitFile('', file);
+            if (indexed === gitFile(versionCommit, file)) continue;
+            if (indexed !== gitFile(base, file)) fail(`版本输出包含本地暂存改动：${file}。`);
+            toSync.push(file);
+        }
+        if (!dryRun) {
+            if (toSync.length) {
+                const reset = git(['reset', '--quiet', versionCommit, '--', ...toSync]);
+                if (reset.status !== 0) fail(`同步已提交版本至暂存区失败：${reset.stderr}`);
+            }
+            unlinkSync(indexFile);
+        }
+    }
+
+    step(`ui 版本已提升至 ${version}`);
+    const releaseHead = await finishChangelog(pending, stateFile, head, versionCommit);
+    nextReleaseSteps(nextTag, releaseHead);
+}
+
+async function prepare() {
     step('守卫检查');
 
     const head = resolveHead();
-    const statePath = git(['rev-parse', '--git-path', CHANGELOG_PLAN_FILE]);
-    if (statePath.status !== 0) fail('无法定位 Git 工作区的发布准备记录。');
-    const stateFile = path.resolve(repoRoot, statePath.stdout.trim());
+    const stateFile = releaseStatePath();
     if (existsSync(stateFile)) {
-        await finishChangelog(JSON.parse(readFileSync(stateFile, 'utf-8')), stateFile, head, dryRun);
-        nextReleaseSteps();
+        await resumePrepare(JSON.parse(readFileSync(stateFile, 'utf-8')), stateFile, head);
         return;
     }
 
@@ -286,50 +424,61 @@ async function prepare(dryRun) {
     }
     step(`计划发行 tag ${nextTag}`);
 
-    if (dryRun) {
-        step('[dry-run] 将执行: pnpm version-packages（bump 版本 + 生成包 CHANGELOG + 版本提交）');
-        step('[dry-run] 将更新根 CHANGELOG 并自动归档');
-        step('[dry-run] 将自动提交根 CHANGELOG（docs: 更新根 CHANGELOG 至 <新版本>[并归档 ...]）');
-        logNext('门禁与发布', 'pnpm release');
-        return;
-    }
+    const { planChangelog, readOutput } = await import('./generate-changelog.mjs');
+    const version = uiRelease.newVersion;
+    const { outputs, archivedVersions } = planChangelog(version);
+    const { manifests, preState } = plan;
+    const versionFiles = [...new Set([
+        'package.json',
+        ...manifests.flatMap(({ file }) => [file, path.posix.join(path.posix.dirname(file), 'CHANGELOG.md')]),
+        ...declarations.flatMap(({ file, destination }) => destination ? [file, destination] : [file]),
+        ...(preState?.mode === 'exit' ? [PRE_STATE_PATH] : []),
+    ])];
 
-    const { planChangelog } = await import('./generate-changelog.mjs');
-    const { outputs, archivedVersions } = planChangelog(uiRelease.newVersion);
-    for (const { file, before } of outputs) {
-        if (before !== undefined && !gitOk(['ls-files', '--error-unmatch', '--', file])) {
-            fail(`更新日志输出路径包含未跟踪文件：${file}。请先移开或提交该文件，再重试。`);
+    for (const file of [...versionFiles, ...outputs.map(({ file }) => file)]) {
+        if (readOutput(file) !== undefined && !gitOk(['ls-files', '--error-unmatch', '--', file])) {
+            fail(`发布输出路径包含未跟踪文件：${file}。请先移开或提交该文件，再重试。`);
         }
     }
 
-    step('执行 pnpm version-packages（bump 版本 + 生成包 CHANGELOG + 版本提交）');
-    pnpm(['version-packages']);
-
-    const version = uiRelease.newVersion;
-    const versionCommit = resolveHead();
-    checkVersionCommit(head, versionCommit, plan);
-    step(`ui 版本已提升至 ${version}`);
-
-    if (outputs.length === 0) {
-        step('根 CHANGELOG 无变化，跳过提交');
-    } else {
-        const pending = { version, versionCommit, outputs, archivedVersions };
-        writeFileSync(stateFile, JSON.stringify(pending), { encoding: 'utf-8', flag: 'wx' });
-        await finishChangelog(pending, stateFile, versionCommit, dryRun);
+    if (dryRun) {
+        step('[dry-run] 将执行 pnpm version-packages（bump 版本 + 生成包 CHANGELOG + 版本提交）');
+        step('[dry-run] 将更新并提交根 CHANGELOG 及归档文件');
+        nextReleaseSteps(nextTag);
+        return;
     }
 
-    nextReleaseSteps();
+    const { default: commitMessages } = await import('./changeset-commit.mjs');
+    const pending = {
+        base: head, version, manifests, declarations, preState, versionFiles,
+        versionMessage: commitMessages.getVersionMessage(plan), outputs, archivedVersions,
+    };
+    saveReleasePlan(stateFile, pending);
+    await resumePrepare(pending, stateFile, head);
 }
 
-function nextReleaseSteps() {
-    logNext(`发布前门禁检查`, `pnpm release:check`);
-    logNext(`打 tag（自动读版本）`, `pnpm release:tag`);
-    logNext(`推送并触发 CI 发布`, `git pushp origin main --tags`);
+function nextReleaseSteps(tagName, head) {
+    logNext('发布前门禁检查', 'pnpm release:check');
+    logNext('打 tag（自动读版本）', 'pnpm release:tag');
+    pushSteps(tagName, head);
+}
+
+function pushSteps(tagName, head, force = false) {
+    const ref = `refs/tags/${tagName}`;
+    const sha = head ?? `"$(git rev-parse '${ref}^{commit}')"`;
+    logNext('推送主分支', 'git push --no-follow-tags origin main');
+    logNext('等待该提交在 main 上的 push CI 成功',
+        `gh run list --workflow ci.yml --branch main --event push --commit ${sha}`);
+    logNext('查看该 CI 运行结果', 'gh run watch <run-id> --exit-status');
+    logNext('CI 通过后推送发行 tag', `git push --no-follow-tags origin ${force ? '+' : ''}${ref}:${ref}`);
 }
 
 // ---------- --tag 模式 ----------
 
 function tag(force, dryRun) {
+    const stateFile = releaseStatePath();
+    if (existsSync(stateFile)) fail('发布准备尚未完成。请先重跑 pnpm release:prepare。');
+
     const { version } = uiPackage();
     const tagName = `v${version}`;
 
@@ -338,17 +487,16 @@ function tag(force, dryRun) {
         fail('工作区有未提交改动，请先提交（含发布后补修）再打 tag。');
     }
 
-    const headCommit = git(['rev-parse', 'HEAD']).stdout.trim();
+    const headCommit = resolveHead();
     const exists = tagExists(tagName);
-    if (exists && !force) {
+    if (exists) {
         const tagCommit = git(['rev-list', '-n', '1', `refs/tags/${tagName}`]).stdout.trim();
         if (tagCommit === headCommit) {
             step(`tag ${tagName} 已存在且指向当前提交 (${headCommit.slice(0, 7)})，视为已完成。`);
-            const pushHint = 'git pushp origin main --tags';
-            logNext('推送并触发 CI 发布', pushHint);
+            pushSteps(tagName, headCommit, force);
             return;
         }
-        fail(`tag ${tagName} 已存在且指向不同提交 (${tagCommit.slice(0, 7)} vs ${headCommit.slice(0, 7)})。若需重打（如发布后补修、门禁修复后再提交），用 --force 覆盖。`);
+        if (!force) fail(`tag ${tagName} 已存在且指向不同提交 (${tagCommit.slice(0, 7)} vs ${headCommit.slice(0, 7)})。若需重打（如发布后补修、门禁修复后再提交），用 --force 覆盖。`);
     }
 
     const checkData = readPassedReleaseCheck(repoRoot, headCommit);
@@ -356,13 +504,9 @@ function tag(force, dryRun) {
         step(`验证本地发布门禁: 已在提交 ${headCommit.slice(0, 7)} 通过 release:check (${checkData.timestamp})`);
     }
 
-    // 重打 tag 后远程已有同名 tag，普通 push 会因 non-fast-forward 被拒（publish.yml 由 push v* 触发，
-    // tag 推不上去则补修不生效，故 --force 重打场景的推送提示必须带 --force）
-    const pushHint = force ? 'git pushp origin main --tags --force' : 'git pushp origin main --tags';
-
     if (dryRun) {
         step(`[dry-run] 将打 annotated tag: git tag -a ${tagName} -m "Release ${tagName}"${force && exists ? ' --force' : ''}`);
-        logNext('推送并触发 CI 发布', pushHint);
+        pushSteps(tagName, headCommit, force);
         return;
     }
 
@@ -373,7 +517,7 @@ function tag(force, dryRun) {
 
     const head = git(['rev-parse', '--short', 'HEAD']).stdout.trim();
     step(`已打 annotated tag ${tagName} -> ${head}`);
-    logNext('推送并触发 CI 发布', pushHint);
+    pushSteps(tagName, headCommit, force);
 }
 
 // ---------- entry ----------
@@ -382,7 +526,7 @@ try {
     if (argv.includes('--tag')) {
         tag(force, dryRun);
     } else {
-        await prepare(dryRun);
+        await prepare();
     }
 } catch (error) {
     fail(error.message);

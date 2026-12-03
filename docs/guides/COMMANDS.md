@@ -31,7 +31,7 @@
 
 ```text
 pnpm changeset → pnpm release:prepare → pnpm release:check → pnpm release:tag
-git push origin main → 等待同一提交 CI 成功 → git push origin v<version> → 云端发布
+git push --no-follow-tags origin main → 等待同一提交 CI 成功 → git push --no-follow-tags origin refs/tags/v<version>:refs/tags/v<version> → 云端发布
 ```
 
 ### 2. 发布相关命令

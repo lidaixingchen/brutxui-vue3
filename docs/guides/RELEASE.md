@@ -4,15 +4,17 @@
 
 ## 速查清单（TL;DR）
 
-发布前先 `git status` 审视工作区，确保本次发布改动全部已提交，然后：
+在 main 分支用 `git status` 审视工作区，确保本次发布改动全部已提交，然后执行以下命令。
 
 ```bash
 pnpm changeset             # ① 声明变更（PR 时已声明则跳过）
 pnpm release:prepare       # ② 守卫 + bump 版本 + 生成包/根 CHANGELOG + 自动提交（一条命令）
 pnpm release:check         # ③ 本地全量门禁检验（构建/契约/消费者/发布状态机）（或 pnpm release）
 pnpm release:tag           # ④ 自动读 ui 版本打 annotated tag v<version>
-git push origin main          # ⑤ 推送待发布提交并等待 main CI 成功
-git push origin v<version>         # ⑥ 推送 tag 后自动发布
+git push --no-follow-tags origin main       # ⑤ 推送待发布提交
+gh run list --workflow ci.yml --branch main --event push --commit "$(git rev-parse 'refs/tags/v<version>^{commit}')"
+gh run watch <run-id> --exit-status  # ⑥ 等待该提交的 CI 成功
+git push --no-follow-tags origin refs/tags/v<version>:refs/tags/v<version>  # ⑦ 推送本次发行 tag
 ```
 
 > [!NOTE]
@@ -46,11 +48,11 @@ git push origin v<version>         # ⑥ 推送 tag 后自动发布
    - 预发布状态由 Changesets 管理。进入或退出预发布后，先提交 `.changeset/pre.json`，再运行发布准备。若脚本提示状态格式过旧，先单独运行 `pnpm changeset status`，核对 `.changeset/pre.json` 和 `.changeset/pre/` 的变更并提交，再重试发布准备。
    - 进入预发布时，使用单段 SemVer 渠道名，例如 `pnpm changeset pre enter preview-next`。渠道名可包含英文字母、数字和连字符，纯数字标识遵循 SemVer 的前导零规则。Changesets 使用预发布后缀中第一个点号后的字段递增序号，活跃的预发布状态须在实际版本提升前通过渠道名检查。
    - `pnpm version-packages`（changeset）→ bump 版本、生成各包 CHANGELOG、自动提交 `chore(release): 更新工作区版本`，正文列出本次变更包与目标版本
-   - 根日志阶段开始前，脚本核对版本提交中的计划版本与声明的消费结果。版本提交失败时保留暂存区与工作区，供检查提交钩子和版本改动。
+   - 版本提升前，脚本在当前 Git 工作区记录版本与根日志计划。根日志阶段开始前，脚本核对版本提交的内容范围、计划版本和声明的消费结果。
    - Changesets 的变更声明与版本提交均由[项目提交信息生成器](../../scripts/release/changeset-commit.mjs)生成，遵循中文 Conventional Commits 格式并通过同一套 commitlint 校验；生成器不追加 `[skip ci]`
    - `pnpm changelog` → 更新根 CHANGELOG + 自动归档旧版本
    - 自动提交根 CHANGELOG（`docs: 更新根 CHANGELOG 至 <version>[并归档 ...]`）
-   - 如果版本提交成功而根日志提交失败，修复失败原因后，在当前工作区且 HEAD 仍指向该版本提交时重跑 `pnpm release:prepare`。脚本继续提交已计划的日志输出。日志路径如有手写的暂存或工作区改动，先保留并移开这些改动。
+   - 版本或根日志阶段中断时，修复失败原因后，在原工作区重跑 `pnpm release:prepare`。脚本根据版本与日志提交识别已完成的步骤，并继续完成待提交的输出。发布路径如有冲突的本地改动，先保留并移开这些改动。发布准备完成后即可打 tag。
 
 3. **`pnpm release:check`（或 `pnpm release`）**：本地全量发布门禁检验
    - 执行 `turbo run build test typecheck lint`
@@ -61,7 +63,7 @@ git push origin v<version>         # ⑥ 推送 tag 后自动发布
 
 4. **`pnpm release:tag`**：自动读取 UI 包版本打 `v<version>` tag。tag 命名以 UI 包版本为主（如 `v0.10.0`），CLI 版本不单独打 tag。若 tag 已存在且指向当前提交，自动视为已完成。
 
-5. **推送**：先执行 `git push origin main` 并等待同一提交的 CI 成功，再执行 `git push origin v<version>`。发布工作流绑定该 CI 记录，随后构建签名产物并调用云端发布状态机协调器（`publish.yml`）。若对应 CI 正在运行，发布工作流等待其结果。
+5. **推送**：先执行 `git push --no-follow-tags origin main` 并等待同一提交的 CI 成功，再执行 `git push --no-follow-tags origin refs/tags/v<version>:refs/tags/v<version>`。发布工作流绑定该 CI 记录，随后构建签名产物并调用云端发布状态机协调器（`publish.yml`）。若对应 CI 正在运行，发布工作流等待其结果。
 
 6. **发布后核对**：确认 GitHub Actions 的 Publish run 成功，npm 上 `brutx-ui-vue` / `brutx-vue` 出新版本
 
@@ -69,7 +71,7 @@ git push origin v<version>         # ⑥ 推送 tag 后自动发布
 
 - 发布中断时，在 GitHub Actions 重跑对应的 Publish run。发布协调器校验待分发 Registry 快照及其 CycloneDX 1.5 SBOM，再对两个候选 tarball 执行 U1、C1、C3。候选 CLI 严格校验 Registry 的签名、版本和条目。草稿资产在验收通过后按当前候选整组重新上传。已公开的资产先与本次候选逐件核对。两个 npm 精确版本均可查询后，协调器才继续公开 Release 和推进渠道。公开草稿时同时写入当前候选的发行说明，已公开的发行说明在重跑时保留。渠道保留等于或高于目标的版本。
 - 重跑使用历史 tag 当时的工作流和协调器。渠道版本保护适用于采用当前协调器的 Publish run。更早的协调器可能将渠道回拨到旧版本。
-- 重打 tag 前，先停止该 tag 正在运行或排队的 Publish run，再确认 GitHub Release 尚未公开，且本次候选的 npm 包尚未发布。使用 `brutx-staging` 上传的精确版本已可访问，同样属于发布。满足条件时，可用 `pnpm release:tag --force` 将 tag 重打到已通过 CI 的修复提交。已分发的产物需要补修时，提交修复并准备新版本与 tag。
+- 重打 tag 前，先停止该 tag 正在运行或排队的 Publish run，再确认 GitHub Release 尚未公开，且本次候选的 npm 包尚未发布。使用 `brutx-staging` 上传的精确版本已可访问，同样属于发布。满足条件时，可用 `pnpm release:tag --force` 将 tag 重打到已通过 CI 的修复提交。重打后执行 `git push --no-follow-tags origin +refs/tags/v<version>:refs/tags/v<version>`，仅更新本次发行 tag。已分发的产物需要补修时，提交修复并准备新版本与 tag。
 
 ## 体积报告与按需导入预算
 

@@ -73,9 +73,11 @@ test('发布准备核对发行计划、预发布状态和更新日志提交范�
 const { execFileSync } = require('node:child_process');
 const root = process.cwd();
 if (process.argv[2] === 'version-packages') {
+    if (process.env.SKIP_VERSION_COMMAND) process.exit(73);
     execFileSync(process.execPath, [${JSON.stringify(CHANGESETS_CLI)}, 'version'], { cwd: root, stdio: 'inherit' });
-    if (process.env.STAGE_FIXTURE_NOTE) {
-        execFileSync('git', ['add', '--', 'apps/docs/changelog/research-note.md'], { cwd: root });
+    if (process.env.INTERRUPT_AFTER_VERSION) {
+        if (process.platform === 'win32') process.exit(73);
+        process.kill(process.ppid, 'SIGKILL');
     }
 } else {
     throw new Error('Unexpected pnpm command: ' + process.argv[2]);
@@ -178,14 +180,29 @@ if (process.argv[2] === 'version-packages') {
         assert.equal(readPackage('ui').version, '0.2.1');
         assert.equal(fs.readFileSync(rootLog, 'utf-8'), rootBefore);
         assert.match(git(['diff', '--cached', '--name-only']), /\.changeset\/ui-fix\.md/);
-        git(['restore', '--staged', '--worktree', '--', '.changeset', 'packages']);
+        const pendingPath = path.resolve(fixtureRoot, git(['rev-parse', '--git-path', 'brutx-release-changelog.json']));
+        assert.ok(fs.existsSync(pendingPath));
+        const blockedTag = prepare('--tag', '--dry-run', '--force');
+        assert.equal(blockedTag.status, 1);
+        assert.match(blockedTag.stderr, /发布准备尚未完成/);
+
+        const notePath = path.relative(fixtureRoot, unrelatedPath).split(path.sep).join('/');
+        git(['add', '--', notePath]);
+        const stagedNote = git(['show', `:${notePath}`]);
+        fs.appendFileSync(unrelatedPath, 'Unstaged note.\n');
+        const retryVersionPreview = prepare('--dry-run');
+        assert.equal(retryVersionPreview.status, 0, retryVersionPreview.stderr);
+        assert.match(retryVersionPreview.stdout, /将继续提交 v0\.2\.1 的版本改动/);
+        assert.equal(git(['rev-parse', 'HEAD']), combinedHead);
 
         rejectCommit('docs: 更新根 CHANGELOG');
-        const changelogRejected = runPrepare([], { STAGE_FIXTURE_NOTE: '1' });
+        const changelogRejected = prepare();
         assert.equal(changelogRejected.status, 1, `${changelogRejected.stdout}\n${changelogRejected.stderr}`);
         assert.match(changelogRejected.stderr, /提交根 CHANGELOG 失败/);
         const versionHead = git(['rev-parse', 'HEAD']);
-        const pendingPath = path.join(fixtureRoot, git(['rev-parse', '--git-path', 'brutx-release-changelog.json']));
+        assert.equal(git(['rev-list', '--count', `${combinedHead}..HEAD`]), '1');
+        assert.equal(git(['show', `:${notePath}`]), stagedNote);
+        assert.match(prepare('--tag', '--dry-run').stderr, /发布准备尚未完成/);
         const pending = fs.readFileSync(pendingPath);
         assert.match(git(['log', '-1', '--format=%s']), /^chore\(release\):/);
         assert.notEqual(versionHead, combinedHead);
@@ -233,7 +250,7 @@ if (process.argv[2] === 'version-packages') {
             'apps/docs/changelog/v0.0.5.md', 'apps/docs/guide/changelog.md']);
         assert.match(fs.readFileSync(existingArchive, 'utf-8'), /0\.0\.4 正文/);
         assert.match(fs.readFileSync(newArchive, 'utf-8'), /0\.0\.5 正文/);
-        assert.equal(git(['status', '--short']), 'A  apps/docs/changelog/research-note.md');
+        assert.equal(git(['status', '--short']), 'AM apps/docs/changelog/research-note.md');
 
         const changelogHead = git(['rev-parse', 'HEAD']);
         fs.writeFileSync(pendingPath, pending);
@@ -247,7 +264,7 @@ if (process.argv[2] === 'version-packages') {
         assert.equal(fs.existsSync(pendingPath), false);
         assert.equal(git(['rev-parse', 'HEAD']), changelogHead);
         assert.equal(fs.readFileSync(rootLog, 'utf-8'), handwritten);
-        assert.equal(git(['status', '--short']), 'M CHANGELOG.md\nA  apps/docs/changelog/research-note.md');
+        assert.equal(git(['status', '--short']), 'M CHANGELOG.md\nAM apps/docs/changelog/research-note.md');
         git(['restore', '--worktree', '--', 'CHANGELOG.md']);
         git(['restore', '--staged', '--', 'apps/docs/changelog/research-note.md']);
 
@@ -370,6 +387,85 @@ if (process.argv[2] === 'version-packages') {
         assert.match(stableNotes, /v0\.2\.1\.\.\.v0\.3\.0/);
         assert.match(stableNotes, /从新的组件入口导入。/);
         assert.match(stableNotes, /修正预发布命令参数/);
+
+        git(['tag', 'v0.3.0']);
+        fs.writeFileSync(uiChangeset, `---\n"${uiPackageName}": patch\n---\n恢复版本准备。\n`);
+        git(['add', '--', '.changeset/ui-fix.md']);
+        git(['commit', '--quiet', '-m', 'fix(ui): 恢复版本准备']);
+        const beforeInterruptedRelease = git(['rev-parse', 'HEAD']);
+        const earlyExit = runPrepare([], { SKIP_VERSION_COMMAND: '1' });
+        assert.equal(earlyExit.status, 73, earlyExit.stderr);
+        const savedPlan = fs.readFileSync(pendingPath);
+        assert.ok(fs.existsSync(uiChangeset));
+        assert.equal(git(['rev-parse', 'HEAD']), beforeInterruptedRelease);
+        const earlyPreview = prepare('--dry-run');
+        assert.equal(earlyPreview.status, 0, earlyPreview.stderr);
+        assert.match(earlyPreview.stdout, /将继续执行 v0\.3\.1 的版本提升/);
+        assert.deepEqual(fs.readFileSync(pendingPath), savedPlan);
+        git(['add', '--', notePath]);
+        const interrupted = runPrepare([], { INTERRUPT_AFTER_VERSION: '1' });
+        if (process.platform === 'win32') assert.equal(interrupted.status, 73);
+        else assert.equal(interrupted.signal, 'SIGKILL');
+        assert.equal(readPackage('ui').version, '0.3.1');
+        assert.equal(fs.existsSync(uiChangeset), false);
+        const completedVersion = git(['rev-parse', 'HEAD']);
+        assert.equal(git(['rev-list', '--count', `${beforeInterruptedRelease}..HEAD`]), '1');
+        assert.deepEqual(fs.readFileSync(pendingPath), savedPlan);
+        assert.doesNotMatch(fs.readFileSync(rootLog, 'utf-8'), /\[0\.3\.1\]/);
+        assert.match(prepare('--tag', '--dry-run').stderr, /发布准备尚未完成/);
+        const recovered = prepare();
+        assert.equal(recovered.status, 0, recovered.stderr);
+        assert.ok(recovered.stdout.includes('git push --no-follow-tags origin refs/tags/v0.3.1:refs/tags/v0.3.1'));
+        assert.equal(git(['rev-parse', 'HEAD^']), completedVersion);
+        assert.equal(git(['rev-list', '--count', `${beforeInterruptedRelease}..HEAD`]), '2');
+        assert.match(fs.readFileSync(rootLog, 'utf-8'), /\[0\.3\.1\]/);
+        assert.equal(git(['status', '--short']), `A  ${notePath}`);
+        assert.equal(fs.existsSync(pendingPath), false);
+        git(['restore', '--staged', '--', notePath]);
+
+        const remote = path.join(fixtureRoot, '.git', 'origin.git');
+        execFileSync('git', ['init', '--quiet', '--bare', remote]);
+        git(['remote', 'add', 'origin', remote]);
+        git(['branch', '-M', 'main']);
+        git(['push', '--quiet', 'origin', 'refs/tags/v0.2.0']);
+        git(['config', 'push.followTags', 'true']);
+        git(['tag', '-a', 'fixture-unrelated', '-m', 'Unrelated annotated tag']);
+        const unrelatedRemoteTag = git(['ls-remote', '--tags', 'origin', 'refs/tags/v0.2.0']);
+        git(['tag', '--force', 'v0.2.0', 'HEAD']);
+        const assertPushHint = (result, commit, refspec) => {
+            assert.equal(result.status, 0, result.stderr);
+            const commands = ['git push --no-follow-tags origin main', `--branch main --event push --commit ${commit}`, `git push --no-follow-tags origin ${refspec}`];
+            const positions = commands.map(command => result.stdout.indexOf(command));
+            assert.ok(positions.every(position => position >= 0), result.stdout);
+            assert.deepEqual(positions, positions.toSorted((a, b) => a - b));
+            assert.doesNotMatch(result.stdout, /pushp|--tags/);
+        };
+        const current = git(['rev-parse', 'HEAD']);
+        const ref = 'refs/tags/v0.3.1';
+        assertPushHint(prepare('--tag', '--dry-run'), current, `${ref}:${ref}`);
+        assert.equal(git(['tag', '--list', 'v0.3.1']), '');
+        assertPushHint(prepare('--tag'), current, `${ref}:${ref}`);
+        assertPushHint(prepare('--tag'), current, `${ref}:${ref}`);
+        git(['push', '--no-follow-tags', 'origin', 'main']);
+        assert.equal(git(['ls-remote', 'origin', ref]), '');
+        git(['push', '--no-follow-tags', 'origin', `${ref}:${ref}`]);
+        const firstTagObject = git(['rev-parse', ref]);
+        assert.match(git(['ls-remote', 'origin', ref]), new RegExp(firstTagObject));
+
+        git(['commit', '--quiet', '--allow-empty', '-m', 'fix(ui): 修正发布候选']);
+        const fixed = git(['rev-parse', 'HEAD']);
+        assertPushHint(prepare('--tag', '--force', '--dry-run'), fixed, `+${ref}:${ref}`);
+        assert.equal(git(['rev-parse', ref]), firstTagObject);
+        assertPushHint(prepare('--tag', '--force'), fixed, `+${ref}:${ref}`);
+        const fixedTagObject = git(['rev-parse', ref]);
+        assert.notEqual(fixedTagObject, firstTagObject);
+        assertPushHint(prepare('--tag', '--force'), fixed, `+${ref}:${ref}`);
+        assert.equal(git(['rev-parse', ref]), fixedTagObject);
+        git(['push', '--no-follow-tags', 'origin', 'main']);
+        git(['push', '--no-follow-tags', 'origin', `+${ref}:${ref}`]);
+        assert.match(git(['ls-remote', 'origin', ref]), new RegExp(fixedTagObject));
+        assert.equal(git(['ls-remote', '--tags', 'origin', 'refs/tags/v0.2.0']), unrelatedRemoteTag);
+        assert.equal(git(['ls-remote', 'origin', 'refs/tags/fixture-unrelated']), '');
     } finally {
         fs.rmSync(fixtureRoot, { recursive: true, force: true });
         fs.rmSync(binDir, { recursive: true, force: true });
