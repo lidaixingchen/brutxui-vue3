@@ -121,6 +121,70 @@ function sameInlineVariable(left: InlineVariable, right: InlineVariable): boolea
     return left.value === right.value && left.priority === right.priority
 }
 
+type HostDeclaration = 'class' | 'style'
+
+function findPropertyDescriptor(target: object, name: string): PropertyDescriptor | undefined {
+    for (let current: object | null = target; current; current = Object.getPrototypeOf(current)) {
+        const descriptor = Object.getOwnPropertyDescriptor(current, name)
+        if (descriptor) return descriptor
+    }
+    return undefined
+}
+
+function observeHostDeclarations(root: HTMLElement, readDeclaration: (name: HostDeclaration) => void): () => void {
+    const restore: (() => void)[] = []
+    let active = true
+
+    function notify(name: string) {
+        if (!active || typeof name !== 'string') return
+        const attribute = name.toLowerCase()
+        if (attribute === 'class' || attribute === 'style') readDeclaration(attribute)
+    }
+
+    function install(target: object, name: string, descriptor: PropertyDescriptor) {
+        const previous = Object.getOwnPropertyDescriptor(target, name)
+        if (!Reflect.defineProperty(target, name, { configurable: true, ...descriptor })) return
+        restore.push(() => {
+            const current = Object.getOwnPropertyDescriptor(target, name)
+            if (current && (current.get !== descriptor.get || current.set !== descriptor.set || current.value !== descriptor.value)) return
+            if (!previous) Reflect.deleteProperty(target, name)
+            else if (current) Reflect.defineProperty(target, name, previous)
+        })
+    }
+
+    function observeSetter(target: object, property: string, attribute: HostDeclaration) {
+        const descriptor = findPropertyDescriptor(target, property)
+        if (!descriptor?.set) return
+        const set = descriptor.set
+        install(target, property, {
+            enumerable: descriptor.enumerable,
+            get: descriptor.get,
+            set(this: object, value: unknown) {
+                set.call(this, value)
+                notify(attribute)
+            },
+        })
+    }
+
+    // 整体属性赋值和 classList、单项 CSSOM 更新走不同的 DOM 入口。
+    observeSetter(root, 'className', 'class')
+    observeSetter(root.style, 'cssText', 'style')
+
+    const { removeAttribute } = root
+    install(root, 'removeAttribute', {
+        writable: true,
+        value(this: HTMLElement, name: string) {
+            removeAttribute.call(this, name)
+            if (this === root) notify(name)
+        },
+    })
+
+    return () => {
+        active = false
+        for (const cleanup of restore) cleanup()
+    }
+}
+
 interface ThemeOwner {
     apply: (element: HTMLElement) => void
     release: (element: HTMLElement) => void
@@ -168,6 +232,8 @@ function createThemeInstance(options?: ThemeOptions, fallbackScope?: EffectScope
     let element: HTMLElement | null = null
     let stopWatchingTarget: WatchHandle | undefined
     let observer: MutationObserver | undefined
+    let stopObservingDeclarations: (() => void) | undefined
+    let writingInlineVariable = false
     let hostAttributes: ThemeAttributes | undefined
     let appliedAttributes: ThemeAttributes | undefined
     const customVariables = new Map<`--${string}`, string | null>()
@@ -207,9 +273,19 @@ function createThemeInstance(options?: ThemeOptions, fallbackScope?: EffectScope
         }
     }
 
+    function writeInlineVariable(root: HTMLElement, name: string, value: string | null, priority?: string) {
+        writingInlineVariable = true
+        try {
+            if (value === null) root.style.removeProperty(name)
+            else if (priority) root.style.setProperty(name, value, priority)
+            else root.style.setProperty(name, value)
+        } finally {
+            writingInlineVariable = false
+        }
+    }
+
     function restoreVariable(root: HTMLElement, name: `--${string}`, previous: InlineVariable) {
-        if (previous.value) root.style.setProperty(name, previous.value, previous.priority)
-        else root.style.removeProperty(name)
+        writeInlineVariable(root, name, previous.value || null, previous.priority)
         ownedVariables.delete(name)
     }
 
@@ -217,7 +293,19 @@ function createThemeInstance(options?: ThemeOptions, fallbackScope?: EffectScope
         apply(root) {
             const current = readThemeAttributes(root)
             if (!hostAttributes) {
-                hostAttributes = { ...current }
+                const declarations = { ...current }
+                hostAttributes = declarations
+                stopObservingDeclarations = observeHostDeclarations(root, name => {
+                    if (name === 'class') {
+                        const { presets, dark } = readThemeAttributes(root)
+                        declarations.presets = presets
+                        declarations.dark = dark
+                    } else if (!writingInlineVariable) {
+                        for (const [property, variable] of ownedVariables) {
+                            variable.host = readInlineVariable(root, property)
+                        }
+                    }
+                })
                 const Observer = getMutationObserverCtor()
                 if (Observer) {
                     observer = new Observer(() => owner.apply(root))
@@ -240,8 +328,7 @@ function createThemeInstance(options?: ThemeOptions, fallbackScope?: EffectScope
                 const inline = readInlineVariable(root, name)
                 const previous = ownedVariables.get(name)
                 if (!previous || previous.requested !== value || !sameInlineVariable(inline, previous.applied)) {
-                    if (value === null) root.style.removeProperty(name)
-                    else root.style.setProperty(name, value)
+                    writeInlineVariable(root, name, value)
                     ownedVariables.set(name, {
                         host: previous?.host ?? inline,
                         applied: readInlineVariable(root, name),
@@ -259,6 +346,8 @@ function createThemeInstance(options?: ThemeOptions, fallbackScope?: EffectScope
             captureHostUpdates(root, current)
             observer?.disconnect()
             observer = undefined
+            stopObservingDeclarations?.()
+            stopObservingDeclarations = undefined
             applyAttributes(root, hostAttributes, current)
             for (const [name, previous] of ownedVariables) restoreVariable(root, name, previous.host)
             hostAttributes = undefined

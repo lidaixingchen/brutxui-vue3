@@ -320,11 +320,18 @@ describe('theme instance targets', () => {
         const firstHost = document.body.appendChild(document.createElement('div'))
         const secondHost = document.body.appendChild(document.createElement('div'))
         const showInner = ref(true)
-        const updateHost = ref(false)
+        const hostStage = ref<'initial' | 'different' | 'matching'>('initial')
         const radius = '--brutal-radius'
         const hostRadius = '11px'
         const themeRadius = '19px'
         const siteWidth = '200px'
+        const matchingWidth = '230px'
+        const hostClasses = { initial: 'layout', different: 'layout-changed theme-warm', matching: 'layout-matches theme-pastel' }
+        const hostStyles = {
+            initial: '',
+            different: `width: ${siteWidth}; ${radius}: ${hostRadius} !important;`,
+            matching: `width: ${matchingWidth}; ${radius}: ${themeRadius};`,
+        }
         const portalAnchorSelector = '[data-theme-surface="inner-trigger"]'
         const portalSelector = '[data-theme-surface="inner-portal"]'
         let innerTheme!: UseThemeReturn
@@ -334,8 +341,8 @@ describe('theme instance targets', () => {
                 innerTheme = provideTheme({ target, defaultTheme: 'classic', defaultColorMode: 'light' })
                 return () => h('section', {
                     ref: target,
-                    class: updateHost.value ? 'layout-changed theme-warm' : 'layout',
-                    style: updateHost.value ? `width: ${siteWidth}; ${radius}: ${hostRadius} !important;` : '',
+                    class: hostClasses[hostStage.value],
+                    style: hostStyles[hostStage.value],
                     'data-theme-surface': 'inner-scope',
                 }, [
                     h('div', { class: 'bg-brutal-bg text-brutal-fg', 'data-theme-surface': 'inner-colors' }),
@@ -411,7 +418,7 @@ describe('theme instance targets', () => {
             expect(getComputedStyle(bareWarm).backgroundColor).toBe(cssColor(THEME_PRESETS.warm.dark.bg))
             await expect.poll(() => portal()!.closest('[data-brutx-color-mode]')?.getAttribute('data-brutx-color-mode')).toBe('dark')
             innerTheme.setCustomVariable(radius, themeRadius)
-            updateHost.value = true
+            hostStage.value = 'different'
             await nextTick()
             await expect.poll(() => innerScope.className).toBe('layout-changed theme-pastel dark')
             expect(innerScope.style.width).toBe(siteWidth)
@@ -428,13 +435,21 @@ describe('theme instance targets', () => {
             expect(localStorage.getItem('brutx-theme')).toBe('pastel')
             expect(localStorage.getItem('brutx-color-mode')).toBe('dark')
 
+            hostStage.value = 'matching'
+            await nextTick()
+            await expect.poll(() => innerScope.className).toBe('layout-matches theme-pastel dark')
+            expect(innerScope.style.width).toBe(matchingWidth)
+            expect(getComputedStyle(portal()!).borderTopLeftRadius).toBe(themeRadius)
+
             showInner.value = false
             await nextTick()
             expect(portal()).toBeNull()
-            expect(innerScope.className).toBe('layout-changed theme-warm')
-            expect(innerScope.style.getPropertyValue(radius)).toBe(hostRadius)
-            expect(innerScope.style.getPropertyPriority(radius)).toBe('important')
-            expect(innerScope.style.width).toBe(siteWidth)
+            expect(innerScope.className).toBe(hostClasses.matching)
+            expect(innerScope.style.getPropertyValue(radius)).toBe(themeRadius)
+            expect(innerScope.style.getPropertyPriority(radius)).toBe('')
+            expect(innerScope.style.width).toBe(matchingWidth)
+            expect(Object.hasOwn(innerScope, 'className')).toBe(false)
+            expect(Object.hasOwn(innerScope.style, 'cssText')).toBe(false)
             expect(readBackground(outer)).toBe(cssColor(THEME_PRESETS.pastel.dark.bg))
         } finally {
             second.unmount()

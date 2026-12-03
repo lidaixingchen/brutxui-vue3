@@ -477,6 +477,71 @@ describe('useTheme', () => {
                 expect(target.style.width).toBe('37px')
             })
 
+            it('preserves host declarations across unrelated classList and CSSOM writes', async () => {
+                const target = document.createElement('section')
+                const variable = '--brutal-radius'
+                target.className = 'layout theme-mono'
+                target.style.setProperty(variable, '12px', 'important')
+                const theme = scope.run(() => createTheme({ target, defaultTheme: 'warm' }))!
+                theme.initTheme()
+                theme.setCustomVariable(variable, '13px')
+
+                target.classList.add('additional')
+                target.style.width = '230px'
+                await Promise.resolve()
+                expect(target.classList.contains('theme-warm')).toBe(true)
+                expect(target.style.getPropertyValue(variable)).toBe('13px')
+
+                theme.destroy()
+                expect([...target.classList]).toEqual(['layout', 'additional', 'theme-mono'])
+                expect(target.style.getPropertyValue(variable)).toBe('12px')
+                expect(target.style.getPropertyPriority(variable)).toBe('important')
+                expect(target.style.width).toBe('230px')
+            })
+
+            it('retains equal whole-attribute assignments across owner handoff and release', () => {
+                const target = document.createElement('section')
+                const variable = '--brutal-radius'
+                target.className = 'layout theme-mono'
+                target.style.setProperty(variable, '19px', 'important')
+                const first = scope.run(() => createTheme({ target, defaultTheme: 'pastel' }))!
+                const second = scope.run(() => createTheme({ target, defaultTheme: 'warm' }))!
+                first.initTheme()
+                second.initTheme()
+                second.setCustomVariable(variable, '13px')
+
+                target.className = 'layout-matches theme-warm'
+                target.style.cssText = `width: 230px; ${variable}: 13px;`
+                first.destroy()
+                second.destroy()
+
+                expect(target.className).toBe('layout-matches theme-warm')
+                expect(target.style.getPropertyValue(variable)).toBe('13px')
+                expect(target.style.getPropertyPriority(variable)).toBe('')
+                expect(target.style.width).toBe('230px')
+                expect(Object.hasOwn(target, 'className')).toBe(false)
+                expect(Object.hasOwn(target, 'removeAttribute')).toBe(false)
+            })
+
+            it('restores host removal of an entire theme attribute', async () => {
+                const target = document.createElement('section')
+                const variable = '--brutal-radius'
+                target.className = 'theme-mono'
+                target.style.setProperty(variable, '19px', 'important')
+                const theme = scope.run(() => createTheme({ target, defaultTheme: 'warm' }))!
+                theme.initTheme()
+                theme.setCustomVariable(variable, '13px')
+                target.removeAttribute('class')
+                target.removeAttribute('style')
+                await Promise.resolve()
+
+                expect(target.className).toBe('theme-warm')
+                expect(target.style.getPropertyValue(variable)).toBe('13px')
+                theme.destroy()
+                expect(target.className).toBe('')
+                expect(target.style.getPropertyValue(variable)).toBe('')
+            })
+
             it('should handle destroy without init (no mediaQuery)', () => {
                 const theme = scope.run(() => createTheme())!
                 // Should not throw - mediaQuery is null
