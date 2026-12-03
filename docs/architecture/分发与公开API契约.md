@@ -10,7 +10,7 @@ BrutxUI 针对不同使用场景提供两种互补的分发与交付形态：
 
 | 维度 | 通道 A：npm 预构建依赖包 (`brutx-ui-vue`) | 通道 B：CLI 源码交付模式 (`brutx-vue`) |
 | --- | --- | --- |
-| **交付形态** | 编译后的 ESM Bundle (`dist/index.js`)、120+ 独立子路径模块、TypeScript 声明文件 (`dist/**/*.d.ts`)、全局聚合样式表 (`dist/style.css`) | 原始 Vue 单文件组件 (`*.vue`)、TypeScript 变体文件 (`*-variants.ts`)、本地共享类型 (`types/*.ts`)、本地样式令牌与工具函数 |
+| **交付形态** | 编译后的 ESM Bundle (`dist/index.js`)、120+ 独立子路径模块、TypeScript 声明文件 (`dist/**/*.d.ts`)、声明映射与导航源码、全局聚合样式表 (`dist/styles.css`) | 原始 Vue 单文件组件 (`*.vue`)、TypeScript 变体文件 (`*-variants.ts`)、本地共享类型 (`types/*.ts`)、本地样式令牌与工具函数 |
 | **安装方式** | `pnpm add brutx-ui-vue` | `npx brutx-vue add <component>` |
 | **代码归属** | 位于 `node_modules`，属于外部第三方依赖 | 位于用户项目 `src/components/ui/`，属于项目自有源码 |
 | **定制自由度** | 通过 Props、Slots、CSS 变量及变体 Class 进行配置 | 可直接修改组件模板结构、内部状态逻辑与 CVA 变体配置 |
@@ -45,7 +45,13 @@ BrutxUI 针对不同使用场景提供两种互补的分发与交付形态：
 - **公共 Composable**（如 `useReducedMotion`、`useTheme`、`useDialogGeometry`）：在 `api-contract.ts` 中显式登记，享有长期的语义化版本兼容性承诺。
 - **内部专用 Helper**（如 `useClearableSelection`、`useSelectableTrigger`、`useSelectionDisplayText`、`useTransferPanelSelection`）：从 npm 公共导出中彻底隔离，不作为公共 API 暴露，避免库内部实现演进导致下游破坏性断裂。
 
-### 3. CLI 编程入口
+### 3. npm 声明与源码导航
+
+生产构建以 TypeScript 和 Vue 的源文件诊断为准，发现类型错误时报告源码位置并停止。产出的声明以 ESM 说明符链接包内模块，支持 TypeScript 的 `Bundler` 和 `NodeNext` 模块解析。
+
+声明映射指向 `dist/sources/` 中对应的 TypeScript 和 Vue 生产源码。安装 npm 包后，支持声明映射的编辑器可从使用位置跳转到这些文件。该目录仅收录声明映射实际引用的生产源码，公开导入路径由 `package.json` 的 `exports` 定义。
+
+### 4. CLI 编程入口
 
 `brutx-vue` 和 `brutx-vue/api` 公开相同的 [CLI API](../../packages/cli/src/api.ts)。`writeComponentFiles(context, items, options)` 接收 `ProjectContext`、注册表条目和可选写入选项。用 `ProjectContext.load(cwd)` 读取项目配置并解析文件系统与别名，也可用 `ProjectContext.load(cwd, { configOverride, fs })` 注入配置和文件系统。
 

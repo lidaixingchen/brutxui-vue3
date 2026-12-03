@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, relative, resolve, sep } from 'node:path'
 import { decode, encode, type SourceMapMappings } from '@jridgewell/sourcemap-codec'
 import { proxyCreateProgram } from '@volar/typescript'
@@ -10,6 +10,7 @@ import type { Plugin } from 'vite'
 const declarationExtension = /\.d\.(ts|mts|cts)$/u
 const relativeSpecifier = /^\.\.?\//u
 const sourceAlias = '@/'
+const navigationSourceDirectory = 'sources'
 const runtimeExtensions = { ts: '.js', mts: '.mjs', cts: '.cjs' } as const
 
 function absolutePath(...parts: string[]): string {
@@ -89,20 +90,16 @@ function vueSourcePosition(language: Language<string>, program: ts.Program, path
 }
 
 function updateDeclarationMap(
-    content: string,
-    path: string,
+    map: DeclarationMap,
+    sourcePaths: readonly string[],
     source: ts.SourceFile,
     edited: ts.SourceFile,
     edits: readonly Edit[],
     language: Language<string>,
     program: ts.Program,
-): string {
-    const map = JSON.parse(content) as DeclarationMap
-    const vuePositions = map.sources.map(sourcePath => {
-        const absolute = absolutePath(dirname(path), map.sourceRoot, sourcePath)
-        return absolute.endsWith('.vue') ? vueSourcePosition(language, program, absolute) : undefined
-    })
-    if (edits.length === 0 && !vuePositions.some(Boolean)) return content
+): void {
+    const vuePositions = sourcePaths.map(path => path.endsWith('.vue') ? vueSourcePosition(language, program, path) : undefined)
+    if (edits.length === 0 && !vuePositions.some(Boolean)) return
 
     const mappings: SourceMapMappings = []
     let editIndex = 0
@@ -137,10 +134,17 @@ function updateDeclarationMap(
         }
     }
     map.mappings = encode(Array.from(mappings, line => line ?? []))
-    return JSON.stringify(map)
 }
 
-function normalizeDeclarations(files: Map<string, string>, outDir: string, language: Language<string>, program: ts.Program) {
+function normalizeDeclarations(
+    files: Map<string, string>,
+    sourceRoot: string,
+    outDir: string,
+    language: Language<string>,
+    program: ts.Program,
+): Map<string, string> {
+    const productionSources = new Set(program.getRootFileNames())
+    const navigationSources = new Map<string, string>()
     const bundlerOptions = {
         module: ts.ModuleKind.ESNext,
         moduleResolution: ts.ModuleResolutionKind.Bundler,
@@ -170,12 +174,25 @@ function normalizeDeclarations(files: Map<string, string>, outDir: string, langu
         )
         files.set(path, normalized)
         const mapPath = `${path}.map`
-        const map = files.get(mapPath)
-        if (map) {
+        const mapContent = files.get(mapPath)
+        if (mapContent) {
+            const map = JSON.parse(mapContent) as DeclarationMap
+            const sourcePaths = map.sources.map(sourcePath => absolutePath(dirname(mapPath), map.sourceRoot, sourcePath))
             const edited = edits.length ? ts.createSourceFile(path, normalized, ts.ScriptTarget.Latest) : source
-            files.set(mapPath, updateDeclarationMap(map, mapPath, source, edited, edits, language, program))
+            updateDeclarationMap(map, sourcePaths, source, edited, edits, language, program)
+            map.sourceRoot = ''
+            map.sources = sourcePaths.map(original => {
+                if (!productionSources.has(original)) {
+                    throw new Error(`声明映射引用了生产编译范围之外的文件：${original}`)
+                }
+                const destination = absolutePath(outDir, navigationSourceDirectory, relative(sourceRoot, original))
+                navigationSources.set(destination, original)
+                return relative(dirname(mapPath), destination).split(sep).join('/')
+            })
+            files.set(mapPath, JSON.stringify(map))
         }
     }
+    return navigationSources
 }
 
 function emitDeclarations(root: string, outDir: string, manifest: ApiExportsManifest) {
@@ -202,21 +219,27 @@ function emitDeclarations(root: string, outDir: string, manifest: ApiExportsMani
         options,
         host: ts.createCompilerHost(options),
     })
+    report(ts.getPreEmitDiagnostics(program))
     const files = new Map<string, string>()
     const result = program.emit(undefined, (path, content) => files.set(path, content))
     report(result.diagnostics)
     if (result.emitSkipped || !vueLanguage) throw new Error('UI 类型声明生成失败')
-    normalizeDeclarations(files, outDir, vueLanguage, program)
+    const sourceRoot = absolutePath(root, 'src')
+    const navigationSources = normalizeDeclarations(files, sourceRoot, outDir, vueLanguage, program)
 
     for (const entry of manifest.entries) {
         if (!entry.output.types) continue
         const output = absolutePath(outDir, relative(resolve(root, 'dist'), resolve(root, entry.output.types)))
         if (files.has(output)) continue
-        const source = absolutePath(outDir, relative(resolve(root, 'src'), resolve(root, entry.source)).replace(/\.ts$/u, '.d.ts'))
+        const source = absolutePath(outDir, relative(sourceRoot, resolve(root, entry.source)).replace(/\.ts$/u, '.d.ts'))
         if (!files.has(source)) throw new Error(`找不到公开入口 ${entry.subpath} 的声明文件`)
         files.set(output, `export * from '${moduleSpecifier(output, source)}'\n`)
     }
 
+    for (const [path, original] of navigationSources) {
+        mkdirSync(dirname(path), { recursive: true })
+        copyFileSync(original, path)
+    }
     for (const [path, content] of files) {
         mkdirSync(dirname(path), { recursive: true })
         writeFileSync(path, content)

@@ -720,33 +720,76 @@ function writeU1PackedTypeChecks(directory) {
 
 function assertPackedDeclarationMaps(packageRoot) {
     const dist = path.join(packageRoot, 'dist');
-    const files = fs.readdirSync(dist, { recursive: true });
-    for (const file of files.filter(file => file.endsWith('.d.ts'))) {
-        const declaration = fs.readFileSync(path.join(dist, file), 'utf8');
-        const sourceMapLink = declaration.match(/^\/\/# sourceMappingURL=(.+)$/mu)?.[1];
-        if (sourceMapLink) assertNonEmptyFile(path.join(dist, path.dirname(file), sourceMapLink));
-    }
+    const sources = path.join(dist, 'sources');
+    const sourceLines = new Map();
+    const locations = new Map([
+        ['index.d.ts', ['index.ts', 'Button']],
+        ['entries/useCanvasInteraction.d.ts', ['entries/useCanvasInteraction.ts', 'useCanvasInteraction']],
+        ['composables/useCanvasInteraction.d.ts', ['composables/useCanvasInteraction.ts', 'UseCanvasInteractionOptions']],
+        ['components/button/Button.vue.d.ts', ['components/button/Button.vue', 'ButtonProps']],
+    ]);
 
-    const locations = [
-        ['index.d.ts', 'index.ts', 'Button'],
-        ['components/button/Button.vue.d.ts', 'components/button/Button.vue', 'ButtonProps'],
-    ];
-    for (const [declarationPath, sourcePath, symbol] of locations) {
-        const distPath = path.join(dist, declarationPath);
-        const content = fs.readFileSync(distPath, 'utf8');
-        const map = JSON.parse(fs.readFileSync(`${distPath}.map`, 'utf8'));
-        const generated = ts.createSourceFile(distPath, content, ts.ScriptTarget.Latest);
-        const position = content.indexOf(symbol);
-        if (position === -1) throw new Error(`U1 声明缺少 ${symbol}：${declarationPath}`);
-        const { line, character } = generated.getLineAndCharacterOfPosition(position);
-        const entry = new SourceMap(map).findEntry(line, character);
-        const original = path.join(uiPackageRoot, 'src', sourcePath);
-        const mapped = entry.originalSource && path.resolve(uiPackageRoot, 'dist', path.dirname(declarationPath), entry.originalSource);
-        const lines = fs.readFileSync(original, 'utf8').split('\n');
-        if (mapped !== original || !lines[entry.originalLine]?.slice(entry.originalColumn).startsWith(symbol)) {
-            throw new Error(`U1 声明映射无法定位 ${declarationPath} 中的 ${symbol}`);
+    const files = fs.readdirSync(dist, { recursive: true });
+    const unlinkedMaps = new Set(files.filter(file => file.endsWith('.d.ts.map')));
+    for (const file of files.filter(file => file.endsWith('.d.ts'))) {
+        const declarationPath = path.join(dist, file);
+        const declaration = fs.readFileSync(declarationPath, 'utf8');
+        const mapName = declaration.match(/^\/\/# sourceMappingURL=(.+)$/mu)?.[1];
+        if (!mapName) continue;
+        const mapPath = path.join(path.dirname(declarationPath), mapName);
+        unlinkedMaps.delete(path.relative(dist, mapPath));
+        const map = JSON.parse(fs.readFileSync(mapPath, 'utf8'));
+        const sourcePath = original => path.resolve(path.dirname(mapPath), map.sourceRoot, original);
+        for (const original of map.sources) {
+            const resolved = sourcePath(original);
+            const relative = path.relative(sources, resolved);
+            if (path.isAbsolute(relative) || relative === '..' || relative.startsWith(`..${path.sep}`)) {
+                throw new Error(`U1 声明映射引用了导航目录之外的文件：${file} → ${original}`);
+            }
+            if (!sourceLines.has(resolved)) {
+                sourceLines.set(resolved, fs.readFileSync(resolved, 'utf8').split(/\r?\n/u));
+            }
         }
+
+        const mapping = new SourceMap(map);
+        const declarationLines = declaration.split(/\r?\n/u);
+        for (const [line, mappings] of map.mappings.split(';').entries()) {
+            if (!mappings) continue;
+            let column = Infinity;
+            while (column >= 0) {
+                const entry = mapping.findEntry(line, column);
+                if (entry.generatedLine !== line) break;
+                const original = entry.originalSource && sourceLines.get(sourcePath(entry.originalSource));
+                if (entry.generatedColumn > (declarationLines[line]?.length ?? -1)
+                    || (entry.originalSource && entry.originalColumn > (original?.[entry.originalLine]?.length ?? -1))) {
+                    throw new Error(`U1 声明映射坐标超出文本范围：${file}:${line + 1}`);
+                }
+                column = entry.generatedColumn - 1;
+            }
+        }
+
+        const declarationName = file.split(path.sep).join('/');
+        const location = locations.get(declarationName);
+        if (!location) continue;
+        const [target, symbol] = location;
+        const generated = ts.createSourceFile(declarationPath, declaration, ts.ScriptTarget.Latest);
+        function findIdentifier(node) {
+            return ts.isIdentifier(node) && node.text === symbol ? node : ts.forEachChild(node, findIdentifier);
+        }
+        const identifier = findIdentifier(generated);
+        if (!identifier) throw new Error(`U1 声明缺少 ${symbol}：${file}`);
+        const { line, character } = generated.getLineAndCharacterOfPosition(identifier.getStart(generated));
+        const entry = mapping.findEntry(line, character);
+        const original = path.join(sources, target);
+        if (!entry.originalSource || sourcePath(entry.originalSource) !== original
+            || !sourceLines.get(original)?.[entry.originalLine]?.slice(entry.originalColumn).startsWith(symbol)) {
+            throw new Error(`U1 声明映射无法定位 ${file} 中的 ${symbol}`);
+        }
+        locations.delete(declarationName);
     }
+    if (locations.size) throw new Error(`U1 缺少声明映射：${[...locations.keys()].join(', ')}`);
+    if (unlinkedMaps.size) throw new Error(`U1 声明文件未链接对应映射：${[...unlinkedMaps].join(', ')}`);
+    console.log(`[U1] Verified declaration map coordinates and ${sourceLines.size} installed source files`);
 }
 
 async function runU1(manifest, artifactSummary) {

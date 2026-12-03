@@ -5,5 +5,13 @@
         "emitDeclarationOnly": true,
         "noEmitOnError": true
     },
-    "exclude": ["node_modules", "dist", "src/test", "src/**/*.test.ts", "src/**/*.spec.ts"]
+    "exclude": [
+        "node_modules",
+        "dist",
+        "src/test",
+        "src/test-utils",
+        "src/vitest*.setup.ts",
+        "src/**/*.test.ts",
+        "src/**/*.spec.ts"
+    ]
 }
