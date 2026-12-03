@@ -1,16 +1,10 @@
-import {
-    BASE_THEME,
-    calculateContrastRatio,
-    CONTRAST_RATIO_THRESHOLDS,
-    isContrastCompliant,
-    THEME_PRESETS,
-    TOKEN_TO_CSS_VAR,
-} from 'brutx-shared-vue'
+import { calculateContrastRatio, CONTRAST_RATIO_THRESHOLDS, isContrastCompliant } from 'brutx-shared-vue/color-contrast'
+import { BASE_THEME, THEME_PRESETS, TOKEN_TO_CSS_VAR } from 'brutx-shared-vue/design-tokens'
 import type {
     ThemeMode,
     ThemePresetOverrides,
     ThemeTokens as SharedThemeTokens,
-} from 'brutx-shared-vue'
+} from 'brutx-shared-vue/design-tokens'
 
 export type ThemeName = 'classic' | 'pastel' | 'mono' | 'warm'
 export type ColorMode = ThemeMode

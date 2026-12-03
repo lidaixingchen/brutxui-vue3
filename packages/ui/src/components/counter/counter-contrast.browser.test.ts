@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { defineComponent, h } from 'vue'
-import { BASE_THEME, THEME_PRESETS, calculateContrastRatio, isContrastCompliant } from 'brutx-shared-vue'
+import { calculateContrastRatio, isContrastCompliant } from 'brutx-shared-vue/color-contrast'
+import { BASE_THEME, THEME_PRESETS } from 'brutx-shared-vue/design-tokens'
 import { mount } from '@/test/browser-mount'
 import '../../../dist/styles.css'
 import Counter from './Counter.vue'

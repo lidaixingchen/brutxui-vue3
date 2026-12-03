@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { defineComponent, h, nextTick, provide } from 'vue'
 import {
-    THEME_PRESETS,
     blendAlpha,
     calculateContrastRatio,
     isContrastCompliant,
     parseColorChannels,
-} from 'brutx-shared-vue'
+} from 'brutx-shared-vue/color-contrast'
+import { THEME_PRESETS } from 'brutx-shared-vue/design-tokens'
 import { mount } from '@/test/browser-mount'
 import { LOCALE_INJECTION_KEY } from '@/composables/useLocale'
 import { en } from '@/locales/en'

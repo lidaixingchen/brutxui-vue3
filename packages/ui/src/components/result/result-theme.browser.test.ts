@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { defineComponent, h } from 'vue'
-import { calculateContrastRatio } from 'brutx-shared-vue'
+import { calculateContrastRatio } from 'brutx-shared-vue/color-contrast'
 import { mount } from '@/test/browser-mount'
 import Result from './Result.vue'
 import '../../../dist/styles.css'
