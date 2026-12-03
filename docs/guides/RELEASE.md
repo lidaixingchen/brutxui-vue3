@@ -44,6 +44,7 @@ git push origin v<version>         # ⑥ 推送 tag 后自动发布
    - 守卫检查工作区与 Changesets 版本计划。本批计划必须提升 UI 版本，且目标 `v<version>` tag 尚未存在。CLI 可以独立提交变更声明。若整批仅含 CLI 变化，补充 UI patch 声明并写明该批交付的 CLI 修复。守卫失败时，版本、声明和当前提交都保留。
    - 使用 `pnpm release:prepare --dry-run` 预览本批计划的发行 tag。预演仅读取版本、声明和 Git 状态。
    - 预发布状态由 Changesets 管理。进入或退出预发布后，先提交 `.changeset/pre.json`，再运行发布准备。若脚本提示状态格式过旧，先单独运行 `pnpm changeset status`，核对 `.changeset/pre.json` 和 `.changeset/pre/` 的变更并提交，再重试发布准备。
+   - 进入预发布时，使用单段 SemVer 渠道名，例如 `pnpm changeset pre enter preview-next`。渠道名可包含英文字母、数字和连字符，纯数字标识遵循 SemVer 的前导零规则。Changesets 使用预发布后缀中第一个点号后的字段递增序号，活跃的预发布状态须在实际版本提升前通过渠道名检查。
    - `pnpm version-packages`（changeset）→ bump 版本、生成各包 CHANGELOG、自动提交 `chore(release): 更新工作区版本`，正文列出本次变更包与目标版本
    - 根日志阶段开始前，脚本核对版本提交中的计划版本与声明的消费结果。版本提交失败时保留暂存区与工作区，供检查提交钩子和版本改动。
    - Changesets 的变更声明与版本提交均由[项目提交信息生成器](../../scripts/release/changeset-commit.mjs)生成，遵循中文 Conventional Commits 格式并通过同一套 commitlint 校验；生成器不追加 `[skip ci]`

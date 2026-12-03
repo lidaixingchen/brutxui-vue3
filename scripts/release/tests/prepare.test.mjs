@@ -274,12 +274,14 @@ if (process.argv[2] === 'version-packages') {
         fs.unlinkSync(prereleaseState);
 
         const changesets = (...args) => execFileSync(process.execPath, [CHANGESETS_CLI, ...args], { cwd: fixtureRoot });
-        const checkPreview = (version, count, mode) => {
+        const channel = 'beta-next';
+        const dottedChannel = 'preview.next';
+        const checkPreview = (version, count, mode, tag = channel) => {
             const head = git(['rev-parse', 'HEAD']);
             const state = fs.readFileSync(prereleaseState, 'utf-8');
             const pending = fs.readdirSync(changesetDir);
             const processed = fs.existsSync(preDir) ? fs.readdirSync(preDir) : [];
-            assert.deepEqual(JSON.parse(state), { mode, tag: 'beta' });
+            assert.deepEqual(JSON.parse(state), { mode, tag });
             const preview = prepare('--dry-run');
             assert.equal(preview.status, 0, `${preview.stdout}\n${preview.stderr}`);
             assert.ok(preview.stdout.includes(`计划发行 tag v${version}`));
@@ -298,7 +300,7 @@ if (process.argv[2] === 'version-packages') {
             assert.equal(git(['status', '--short']), '?? apps/docs/changelog/research-note.md');
         };
 
-        changesets('pre', 'enter', 'beta');
+        changesets('pre', 'enter', dottedChannel);
         fs.writeFileSync(uiManifest, JSON.stringify({ ...readPackage('ui'), dependencies: { 'brutx-vue': 'workspace:^' } }, null, 2));
         fs.writeFileSync(cliChangeset, '---\n"brutx-vue": minor\n---\n预发布 CLI。\n');
         git(['add', '--', '.changeset/ui-fix.md', '.changeset/cli-fix.md', 'packages/ui/package.json']);
@@ -316,33 +318,50 @@ if (process.argv[2] === 'version-packages') {
         }
         git(['add', '--', '.changeset/pre.json']);
         git(['commit', '--quiet', '-m', 'chore: 进入预发布']);
-        checkPreview('0.3.0-beta.0', 2, 'pre');
-        applyRelease('0.3.0-beta.0', '0.3.0-beta.0');
-        git(['tag', '-a', 'v0.3.0-beta.0', '-m', 'Release v0.3.0-beta.0']);
-        assert.match(extractReleaseNotes('0.3.0-beta.0', fixtureRoot), /从新的组件入口导入。/);
+        const invalidChannelHead = git(['rev-parse', 'HEAD']);
+        for (const args of [['--dry-run'], []]) {
+            const invalidChannel = prepare(...args);
+            assert.equal(invalidChannel.status, 1, `${invalidChannel.stdout}\n${invalidChannel.stderr}`);
+            assert.match(invalidChannel.stderr, /preview\.next.*单段.*preview-next/);
+            assert.equal(git(['rev-parse', 'HEAD']), invalidChannelHead);
+            assert.equal(git(['status', '--porcelain', '--untracked-files=no']), '');
+            assert.equal(fs.existsSync(preDir), false);
+        }
+        fs.writeFileSync(prereleaseState, JSON.stringify({ mode: 'pre', tag: channel }));
+        git(['add', '--', '.changeset/pre.json']);
+        git(['commit', '--quiet', '-m', 'chore: 设置预发布渠道']);
+
+        const firstPrerelease = `0.3.0-${channel}.0`;
+        checkPreview(firstPrerelease, 2, 'pre');
+        applyRelease(firstPrerelease, firstPrerelease);
+        git(['tag', '-a', `v${firstPrerelease}`, '-m', `Release v${firstPrerelease}`]);
+        assert.match(extractReleaseNotes(firstPrerelease, fixtureRoot), /从新的组件入口导入。/);
         assert.deepEqual(fs.readdirSync(preDir).sort(), ['cli-fix.md', 'ui-fix.md']);
-        assertPublishGate('0.3.0-beta.0');
+        assertPublishGate(firstPrerelease);
         assertPublishGate('0.3.0-rc.0', ['.changeset/pre/cli-fix.md', '.changeset/pre/ui-fix.md']);
 
         fs.writeFileSync(path.join(changesetDir, 'next-cli.md'), '---\n"brutx-vue": major\n---\n修订 CLI 预发布。\n');
         git(['add', '--', '.changeset/next-cli.md']);
         git(['commit', '--quiet', '-m', 'fix(cli): 修正预发布命令参数']);
-        assertPublishGate('0.3.0-beta.0', ['.changeset/next-cli.md']);
-        checkPreview('0.3.0-beta.1', 1, 'pre');
-        applyRelease('0.3.0-beta.1', '1.0.0-beta.1');
-        git(['tag', 'v0.3.0-beta.1']);
-        const betaNotes = extractReleaseNotes('0.3.0-beta.1', fixtureRoot);
-        assert.match(betaNotes, /v0\.3\.0-beta\.0\.\.\.v0\.3\.0-beta\.1/);
+        assertPublishGate(firstPrerelease, ['.changeset/next-cli.md']);
+        const secondPrerelease = `0.3.0-${channel}.1`;
+        checkPreview(secondPrerelease, 1, 'pre');
+        applyRelease(secondPrerelease, `1.0.0-${channel}.1`);
+        git(['tag', `v${secondPrerelease}`]);
+        const betaNotes = extractReleaseNotes(secondPrerelease, fixtureRoot);
+        assert.ok(betaNotes.includes(`v${firstPrerelease}...v${secondPrerelease}`));
         assert.match(betaNotes, /修正预发布命令参数/);
         assert.doesNotMatch(betaNotes, /从新的组件入口导入。/);
         assert.deepEqual(fs.readdirSync(preDir).sort(), ['cli-fix.md', 'next-cli.md', 'ui-fix.md']);
-        assertPublishGate('0.3.0-beta.1');
+        assertPublishGate(secondPrerelease);
 
+        fs.writeFileSync(prereleaseState, JSON.stringify({ mode: 'pre', tag: dottedChannel }));
+        assertPublishGate(`0.3.0-${dottedChannel}.0`);
         changesets('pre', 'exit');
         git(['add', '--', '.changeset/pre.json']);
         git(['commit', '--quiet', '-m', 'exit prerelease']);
         assertPublishGate('0.3.0', ['.changeset/pre/cli-fix.md', '.changeset/pre/next-cli.md', '.changeset/pre/ui-fix.md']);
-        checkPreview('0.3.0', 3, 'exit');
+        checkPreview('0.3.0', 3, 'exit', dottedChannel);
         applyRelease('0.3.0', '1.0.0');
         assert.equal(fs.existsSync(prereleaseState), false);
         assert.deepEqual(fs.readdirSync(preDir), []);

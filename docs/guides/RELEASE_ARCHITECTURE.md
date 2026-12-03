@@ -23,9 +23,11 @@
 2. **`DRAFT_ASSETS_READY`**：协调器清理当前候选未包含的草稿资产，并将通过验收的 Registry、tarball 和发布清单整组上传。恢复已公开的 Release 时，协调器在准备阶段批量下载资产，比对发布清单中的版本、提交和资产声明，并逐件比对其余资产内容。缺少两项签名凭证时，仅当已公开的 Registry 清单移除签名与密钥 ID 后与本次构建清单一致，才可采用已公开的签名清单继续核对和严格验收。公开资产与消费者验收均通过后，协调器将已验收的签名 Registry 清单、原发布清单与 `SHA256SUMS` 保存至 staging。发布清单保留原发布环境。
 3. **`NPM_PACKAGES_READY`**：使用 `brutx-staging` 标签上传密封 tarball，并确认 npm 可查询到两个包的精确版本。恢复时核对已上传版本的 shasum 和 integrity。上传报错后，精确版本及包身份核验通过才继续。
 4. **`RELEASE_PUBLISHED`**：两个精确版本可查询后，以 `make_latest: "false"` 公开 GitHub Release 的版本化资产，同时同步当前候选的发行说明。仓库首发时，GitHub 可能自动选取这份正式 Release 作为 `latest`。
-5. **`CHANNELS_ADVANCED`**：依次推进并核验两个 npm 包的渠道。正式版本使用 `latest`，随后更新 GitHub Release 的 `make_latest: "true"`。预发布版本使用 `beta`、`rc` 等对应的 npm 渠道，GitHub Release 保留预发布标记。协调器每次写入前按语义化版本比较目标与当前渠道，保留等于或高于目标的版本。
+5. **`CHANNELS_ADVANCED`**：依次推进并核验两个 npm 包的渠道。正式版本使用 `latest`，随后更新 GitHub Release 的 `make_latest: "true"`。预发布版本使用去掉末尾序号后的完整渠道名，例如 `beta.2` 和 `beta-next.1` 分别推进 `beta` 和 `beta-next`。若预发布渠道名等于 `latest`、`brutx-staging`，或可解析为语义化版本范围，则使用 `next`。发布清单记录实际采用的 npm 渠道，GitHub Release 保留预发布标记。协调器每次写入前按语义化版本比较目标与当前渠道，保留等于或高于目标的版本。
 6. **`COMPLETED`**：输出已完成阶段、新发布包和恢复时核验的包。
 GitHub Release、npm 包与渠道更新分别提交。重跑时协调器读取各渠道的实际状态，继续尚未完成的更新。公开渠道查询均成功后才开始写入，并在每次推进前重新读取对应渠道。所有写入者共同使用 `publish-global` 并发组时，渠道的读取与写入由发布工作流串行协调。
+
+`candidate-manifest.json` 使用 `tarballFile` 记录与清单同目录的包文件名。候选目录可以整体搬迁，两个包都必须在清单所在目录下可用，缺失任一个即终止消费者验收。
 
 使用 `node scripts/release/release-coordinator.mjs --dry-run` 可预览版本和渠道。预览仅读取本地包版本并输出计划。
 本地通过 `pnpm release`（`pnpm release:check` 的同名别名）执行发布门禁核验；云端 CI 则在 Tag 触发后统一调用 `node scripts/release/release-coordinator.mjs` 执行六阶段发布。针对状态机逻辑的自动化演练与流程测试由 `pnpm test:release` 独立保障。
@@ -42,7 +44,7 @@ GitHub Release、npm 包与渠道更新分别提交。重跑时协调器读取�
 
 当 PR 修改 UI 或 CLI 的 `src/` 或 `package.json` 时，CI 比较合并基点与 PR 分支提交以识别新增声明，再以目标提交为基线，用 Changesets 在 GitHub 的合并结果上计算版本计划。至少一份新增声明须为可参与版本提升的工作区包指定 `major`、`minor` 或 `patch`。符合豁免条件时，可在 PR 标题使用 `[no-changeset]`。
 
-发布准备读取 `.changeset/pre.json` 的 `mode` 和 `tag`，以及 `.changeset/pre/` 内已进入预发布的声明。Changesets 在预发布期间只消费待发布声明，退出预发布时将这些已处理声明纳入正式版本计划。
+发布准备读取 `.changeset/pre.json` 的 `mode` 和 `tag`，以及 `.changeset/pre/` 内已进入预发布的声明。活跃的预发布渠道使用单段 SemVer 标识，Changesets 将序号追加在渠道后的第一个点号之后，并在下轮从该位置递增。预发布期间只消费待发布声明，退出预发布时将这些已处理声明纳入正式版本计划。
 
 `release:prepare` 的 CHANGELOG 提交只包含根 `CHANGELOG.md`、本次新生成的版本归档文件、随归档更新的索引页，以及文档站版本历史页。归档目录中的其他本地文件保持未提交。
 

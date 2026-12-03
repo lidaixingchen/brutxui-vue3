@@ -194,7 +194,6 @@ export function packCandidateArtifacts(destinationDir, rootDir = REPO_ROOT) {
             name: pkg.name,
             version,
             tarballFile,
-            tarballPath,
             sizeBytes: stat.size,
         };
     }
@@ -209,7 +208,7 @@ export function packCandidateArtifacts(destinationDir, rootDir = REPO_ROOT) {
     const manifestPath = path.join(outputDirectory, CANDIDATE_MANIFEST_NAME);
     fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2), 'utf-8');
 
-    return { ...manifest, manifestPath };
+    return loadCandidateArtifacts(manifestPath);
 }
 
 function resolveCandidateManifestPath(inputPath) {
@@ -218,24 +217,6 @@ function resolveCandidateManifestPath(inputPath) {
         return path.join(resolvedInput, CANDIDATE_MANIFEST_NAME);
     }
     return resolvedInput;
-}
-
-function resolveCandidateTarballPath(record, manifestDir) {
-    const candidates = [];
-    if (typeof record.tarballFile === 'string' && record.tarballFile.length > 0) {
-        candidates.push(resolvePortablePath(manifestDir, record.tarballFile, { allowAbsolute: true }));
-    }
-    if (typeof record.tarballPath === 'string' && record.tarballPath.length > 0) {
-        candidates.push(resolvePortablePath(manifestDir, record.tarballPath, { allowAbsolute: true }));
-    }
-
-    for (const candidate of candidates) {
-        if (!fs.existsSync(candidate)) continue;
-        const stat = fs.lstatSync(candidate);
-        if (!stat.isSymbolicLink() && stat.isFile()) return candidate;
-    }
-
-    return candidates[0];
 }
 
 /**
@@ -278,8 +259,12 @@ export function loadCandidateArtifacts(inputPath) {
         if (typeof record.version !== 'string' || record.version.length === 0) {
             throw new Error(`Candidate artifact package ${packageName} has no version.`);
         }
-        const tarballPath = resolveCandidateTarballPath(record, manifestDir);
-        if (!tarballPath || !fs.existsSync(tarballPath)) {
+        const { tarballFile } = record;
+        if (typeof tarballFile !== 'string' || !tarballFile.trim() || /[/\\:]/.test(tarballFile)) {
+            throw new Error(`Candidate artifact tarballFile must be a file name for ${packageName}.`);
+        }
+        const tarballPath = path.join(manifestDir, tarballFile);
+        if (!fs.existsSync(tarballPath)) {
             throw new Error(`Candidate artifact tarball missing for ${packageName}.`);
         }
         const stat = fs.lstatSync(tarballPath);
@@ -289,7 +274,6 @@ export function loadCandidateArtifacts(inputPath) {
         normalizedPackages[packageName] = {
             ...record,
             tarballPath,
-            tarballFile: path.basename(tarballPath),
             sizeBytes: stat.size,
         };
     }

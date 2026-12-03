@@ -273,7 +273,7 @@ it('DefaultReleaseAdapter clears an existing staging directory before packing re
         fs.mkdirSync(path.join(fixtureRoot, 'packages', 'registry', 'registry'), { recursive: true });
         fs.mkdirSync(binDir, { recursive: true });
         fs.mkdirSync(stagingDir, { recursive: true });
-        fs.writeFileSync(path.join(fixtureRoot, 'packages', 'ui', 'package.json'), JSON.stringify({ name: 'brutx-ui-vue', version: '0.2.1' }));
+        fs.writeFileSync(path.join(fixtureRoot, 'packages', 'ui', 'package.json'), JSON.stringify({ name: 'brutx-ui-vue', version: '0.2.1-beta-next.0' }));
         fs.writeFileSync(path.join(fixtureRoot, 'packages', 'cli', 'package.json'), JSON.stringify({ name: 'brutx-vue', version: '0.2.1' }));
         fs.writeFileSync(path.join(fixtureRoot, 'packages', 'registry', 'registry', 'registry-manifest.json'), JSON.stringify({ digest: 'fixture-digest' }));
         fs.writeFileSync(path.join(fixtureRoot, 'packages', 'registry', 'registry', 'button.json'), JSON.stringify({ name: 'button' }));
@@ -298,10 +298,51 @@ writeFileSync(path.join(destination, pkg.name + '-' + pkg.version + '.tgz'), pkg
         assert.equal(fs.readFileSync(artifacts.cliTarball, 'utf-8'), 'brutx-vue');
         assert.deepEqual(artifacts.registryFiles.map(file => path.basename(file)).sort(), ['button.json', 'registry-manifest.json']);
         assert.equal(fs.existsSync(artifacts.sha256SumsPath), true);
-        assert.equal(fs.existsSync(artifacts.releaseManifestPath), true);
+        const manifest = JSON.parse(fs.readFileSync(artifacts.releaseManifestPath, 'utf8'));
+        const preview = await new ReleaseCoordinator(adapter).execute({ dryRun: true });
+        assert.equal(preview.channel, 'beta-next');
+        assert.deepEqual(Object.values(manifest.packages).map(pkg => pkg.channel), ['beta-next', 'beta-next']);
     } finally {
         process.env.PATH = previousPath;
         fs.rmSync(fixtureRoot, { recursive: true, force: true });
+    }
+});
+
+it('候选归档搬迁后从同一目录加载两个实际打包产物', context => {
+    const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), 'brutx-candidate-relocation-'));
+    context.after(() => fs.rmSync(rootDir, { recursive: true, force: true }));
+    const version = '0.2.0';
+    for (const [folder, name] of [['ui', 'brutx-ui-vue'], ['cli', 'brutx-vue']]) {
+        const packageDir = path.join(rootDir, 'packages', folder);
+        fs.mkdirSync(packageDir, { recursive: true });
+        fs.writeFileSync(path.join(packageDir, 'package.json'), JSON.stringify({ name, version }));
+    }
+
+    const sourceDir = path.join(rootDir, 'source');
+    const candidateDir = path.join(rootDir, 'relocated');
+    const source = packCandidateArtifacts(sourceDir, rootDir);
+    const serialized = JSON.parse(fs.readFileSync(source.manifestPath, 'utf8'));
+    fs.cpSync(sourceDir, candidateDir, { recursive: true });
+    const relocated = loadCandidateArtifacts(candidateDir);
+    for (const [name, record] of Object.entries(serialized.packages)) {
+        assert.equal(Object.hasOwn(record, 'tarballPath'), false);
+        assert.equal(relocated.packages[name].tarballPath, path.join(candidateDir, record.tarballFile));
+        const { name: packedName } = JSON.parse(execFileSync('tar', [
+            '-xOf', relocated.packages[name].tarballPath, 'package/package.json',
+        ], { encoding: 'utf8' }));
+        assert.equal(packedName, name);
+    }
+
+    const ui = 'brutx-ui-vue';
+    fs.unlinkSync(relocated.packages[ui].tarballPath);
+    serialized.packages[ui].tarballPath = source.packages[ui].tarballPath;
+    fs.writeFileSync(relocated.manifestPath, JSON.stringify(serialized));
+    assert.throws(() => loadCandidateArtifacts(relocated.manifestPath), /Candidate artifact tarball missing for brutx-ui-vue/);
+
+    for (const file of [undefined, source.packages[ui].tarballPath, path.relative(candidateDir, source.packages[ui].tarballPath)]) {
+        serialized.packages[ui].tarballFile = file;
+        fs.writeFileSync(relocated.manifestPath, JSON.stringify(serialized));
+        assert.throws(() => loadCandidateArtifacts(relocated.manifestPath), /Candidate artifact tarballFile must be a file name/);
     }
 });
 
@@ -913,12 +954,54 @@ describe('ReleaseCoordinator 状态机与故障恢复测试', () => {
         assert.equal(adapter.calls.some(call => call.method === 'getGithubLatestTag'), false);
     });
 
-    it('保留预发布名称 latest 的稳定渠道隔离', async (context) => {
-        const { adapter, release } = setupRelease(context, { uiVersion: '0.2.0-latest.1', cliVersion: '0.2.0-latest.1' });
+    it('独立推进 beta 和 beta-next 预发布渠道', async context => {
+        const distTags = { latest: '0.1.0' };
+        for (const [version, channel] of [
+            ['0.2.0-beta.1', 'beta'],
+            ['0.2.0-beta-next.1', 'beta-next'],
+            ['0.2.0-beta.2', 'beta'],
+        ]) {
+            const { adapter, release } = setupRelease(context, { uiVersion: version, cliVersion: version });
+            for (const name of packages) Object.assign(adapter.npmPackages[name].distTags, distTags);
 
-        assert.equal((await release()).channel, 'next');
-        assert.deepEqual(currentChannels(adapter), [undefined, undefined, undefined]);
-        assert.deepEqual(currentChannels(adapter, 'next'), ['0.2.0-latest.1', '0.2.0-latest.1', undefined]);
+            const summary = await release();
+            assert.equal(summary.channel, channel);
+            assert.equal(summary.stagesCompleted.at(-1), ReleaseStage.COMPLETED);
+            assert.deepEqual(adapter.advancedDistTags.map(tag => tag.distTag), [channel, channel]);
+            distTags[channel] = version;
+            for (const [tag, expected] of Object.entries(distTags)) {
+                assert.deepEqual(currentChannels(adapter, tag), [expected, expected, undefined]);
+            }
+        }
+    });
+
+    for (const tag of ['latest', 'LATEST', 'brutx-staging', 'v1', '1']) {
+        it(`预发布名称 ${tag} 使用 next 渠道`, async context => {
+            const version = `0.2.0-${tag}.1`;
+            const { adapter, release } = setupRelease(context, { uiVersion: version, cliVersion: version });
+
+            assert.equal((await release()).channel, 'next');
+            assert.deepEqual(currentChannels(adapter), [undefined, undefined, undefined]);
+            assert.deepEqual(currentChannels(adapter, 'next'), [version, version, undefined]);
+        });
+    }
+
+    for (const tag of ['latest-next', 'beta2']) {
+        it(`保留预发布完整渠道 ${tag}`, async context => {
+            const version = `0.2.0-${tag}.1`;
+            const { release } = setupRelease(context, { uiVersion: version, cliVersion: version });
+            assert.equal((await release({ dryRun: true })).channel, tag);
+        });
+    }
+
+    it('推进已有点分标识版本对应的完整渠道', async context => {
+        const tag = 'preview.next';
+        const version = `0.2.0-${tag}.0`;
+        const { adapter, release } = setupRelease(context, { uiVersion: version, cliVersion: version });
+        const summary = await release();
+        assert.equal(summary.channel, tag);
+        assert.equal(summary.stagesCompleted.at(-1), ReleaseStage.COMPLETED);
+        assert.deepEqual(currentChannels(adapter, tag), [version, version, undefined]);
     });
 
     it('预发布渠道可使用 constructor 作为标签', async (context) => {

@@ -49,11 +49,17 @@ function parseVersion(value, source) {
 }
 
 function resolveNpmChannel(version) {
-    if (!version.prerelease.length) return LATEST_CHANNEL;
+    const { prerelease } = version;
+    if (!prerelease.length) return LATEST_CHANNEL;
 
-    const prefix = String(version.prerelease[0]).match(/^[a-zA-Z]+/)?.[0];
-    if (!prefix || prefix.toLowerCase() === LATEST_CHANNEL || validRange(prefix)) return 'next';
-    return prefix;
+    // Changesets 在渠道名末尾追加以点号分隔的递增序号。
+    const identifiers = prerelease.length > 1 && /^\d+$/.test(prerelease.at(-1))
+        ? prerelease.slice(0, -1)
+        : prerelease;
+    const channel = identifiers.join('.');
+    const canonicalChannel = channel.toLowerCase();
+    if (canonicalChannel === LATEST_CHANNEL || canonicalChannel === NPM_UPLOAD_TAG || validRange(channel)) return 'next';
+    return channel;
 }
 
 function channelHasReached(current, target, source) {
@@ -524,7 +530,7 @@ export class DefaultReleaseAdapter {
     }
 
     async advanceNpmDistTag(pkgName, version, distTag) {
-        const res = spawnSync('pnpm', ['dist-tag', 'add', `${pkgName}@${version}`, distTag], {
+        const res = spawnSync('pnpm', ['dist-tag', 'add', '--', `${pkgName}@${version}`, distTag], {
             cwd: this.rootDir,
             encoding: 'utf-8',
             shell: isWin,

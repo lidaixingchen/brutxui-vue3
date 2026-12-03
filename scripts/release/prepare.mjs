@@ -23,6 +23,7 @@ const isWin = process.platform === 'win32';
 const UI_PKG_PATH = path.join(repoRoot, 'packages', 'ui', 'package.json');
 const CHANGELOG_PLAN_FILE = 'brutx-release-changelog.json';
 const PRE_STATE_PATH = '.changeset/pre.json';
+const PRERELEASE_TAG_PATTERN = /^(?!0\d+$)[0-9A-Za-z-]+$/;
 
 // ---------- helpers ----------
 
@@ -92,6 +93,9 @@ function readPreState(head) {
     }
     if (gitFile(head, PRE_STATE_PATH) !== content) {
         fail(`请先提交预发布状态：${PRE_STATE_PATH}。`);
+    }
+    if (state.mode === 'pre' && !PRERELEASE_TAG_PATTERN.test(state.tag)) {
+        throw new Error(`预发布渠道 ${JSON.stringify(state.tag)} 须使用单段 SemVer 预发布标识，如 preview-next。请调整 ${PRE_STATE_PATH} 的 tag 并提交后重试。`);
     }
     return state;
 }
