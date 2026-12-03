@@ -1,6 +1,7 @@
 import { spawn } from 'child_process';
 import { StringDecoder } from 'string_decoder';
-import { type OperationCancelled, withOperationCancellation } from './operation-cancellation.js';
+import { OperationCancelled, withOperationCancellation } from './operation-cancellation.js';
+import { hasForegroundTerminal, spawnTerminalProcess } from './terminal-process.js';
 
 export interface RunProcessOptions {
     cwd?: string;
@@ -64,17 +65,40 @@ export function runProcess(command: string, args: string[], options: RunProcessO
         return Promise.reject(new Error(`Command or arguments contain invalid shell metacharacters (${offending})`));
     }
 
-    // POSIX 子进程继承终端文件描述符，同时使用独立进程组接收取消信号。
-    const useProcessGroup = !isWindows;
-    return withOperationCancellation(start => new Promise<void>((resolve, reject) => {
+    const useTerminalJob = !isWindows && hasForegroundTerminal();
+    const useDetachedGroup = !isWindows && !useTerminalJob;
+    return withOperationCancellation((start, cancel) => new Promise<void>((resolve, reject) => {
         const cancellation = start();
         cancellation.throwIfAborted();
-        const child = spawn(command, args, {
+        let processError: Error | undefined;
+        let interruption: OperationCancelled | undefined;
+        let forceKillTimer: ReturnType<typeof setTimeout> | undefined;
+        let terminalGroup: number | undefined;
+        let terminalInterrupted = false;
+        let terminalResult: { code: number | null; signal: NodeJS.Signals | null } | undefined;
+        const spawnOptions = {
             cwd,
             shell: isWindows,
-            detached: useProcessGroup,
+            detached: useDetachedGroup,
             env,
-            stdio: stdio === 'pipe' ? ['inherit', 'pipe', 'pipe'] : 'inherit',
+        };
+        const terminal = useTerminalJob ? spawnTerminalProcess(command, args, {
+            ...spawnOptions, stdio,
+        }, ({ group, interrupt, error, result }) => {
+            if (error) processError ??= Object.assign(new Error(error.message), { code: error.code });
+            if (result) terminalResult = result;
+            if (interrupt && !cancellation.aborted) {
+                terminalInterrupted = true;
+                cancel('SIGINT');
+            }
+            if (group) {
+                terminalGroup = group;
+                if (cancellation.aborted) stopChild(cancellation.reason as OperationCancelled, !terminalInterrupted);
+                terminal?.start(!cancellation.aborted);
+            }
+        }) : undefined;
+        const child = terminal?.child ?? spawn(command, args, {
+            ...spawnOptions, stdio: stdio === 'pipe' ? ['inherit', 'pipe', 'pipe'] : 'inherit',
         });
 
         // 按行缓冲后回调：chunk 边界不一定在行尾，逐块 trimEnd 会在长行被截断时
@@ -88,27 +112,29 @@ export function runProcess(command: string, args: string[], options: RunProcessO
             child.stderr?.on('data', stderrEmitter);
         }
 
-        let processError: Error | undefined;
-        let interruption: OperationCancelled | undefined;
-        let forceKillTimer: ReturnType<typeof setTimeout> | undefined;
         const signalChild = (signal: NodeJS.Signals) => {
             try {
-                if (useProcessGroup && child.pid) process.kill(-child.pid, signal);
-                else child.kill(signal);
+                const group = terminalGroup ?? (useDetachedGroup ? child.pid : undefined);
+                if (group) process.kill(-group, signal);
+                else if (isWindows) child.kill(signal);
             } catch { /* 子进程可能已随终端信号退出 */ }
         };
-        const onCancel = () => {
-            // 已退出的子进程仍需排空输出，其退出结果由 close 结算。
-            const childRunning = child.exitCode === null && child.signalCode === null && !processError;
-            if (!childRunning && !useProcessGroup) return;
-            const reason = cancellation.reason as OperationCancelled;
-            if (childRunning) interruption = reason;
-            signalChild(reason.signal);
+        const stopChild = (reason: OperationCancelled, forward: boolean) => {
+            if (useTerminalJob && !terminalGroup) return;
+            if (forward) signalChild(reason.signal);
             forceKillTimer = setTimeout(() => {
                 forceKillTimer = undefined;
                 signalChild('SIGKILL');
             }, CHILD_TERMINATION_GRACE_MS);
             forceKillTimer.unref?.();
+        };
+        const onCancel = () => {
+            // 已退出的子进程仍需排空输出，其退出结果由 close 结算。
+            const childRunning = child.exitCode === null && child.signalCode === null && !processError && !terminalResult;
+            if (!childRunning && isWindows) return;
+            const reason = cancellation.reason as OperationCancelled;
+            if (childRunning) interruption = reason;
+            stopChild(reason, !terminalInterrupted);
         };
         cancellation.addEventListener('abort', onCancel, { once: true });
 
@@ -116,16 +142,25 @@ export function runProcess(command: string, args: string[], options: RunProcessO
             processError ??= err;
         });
 
-        child.on('close', (code, signal) => {
+        child.on('close', (wrapperCode, wrapperSignal) => {
             cancellation.removeEventListener('abort', onCancel);
             if (forceKillTimer) clearTimeout(forceKillTimer);
-            if (forceKillTimer && useProcessGroup) signalChild('SIGKILL');
+            if (forceKillTimer && !isWindows) signalChild('SIGKILL');
+            const { code, signal } = terminalResult ?? { code: wrapperCode, signal: wrapperSignal };
             // 输出末尾无换行的残行在流结束时补发
             stdoutEmitter?.flush();
             stderrEmitter?.flush();
             if (interruption || processError) {
                 reject(interruption ?? processError);
                 return;
+            }
+            // 作业成为前台后，代理初始化期间也可能收到终端 SIGINT。
+            if (useTerminalJob && !terminalGroup) {
+                const startupInterrupt = new OperationCancelled('SIGINT');
+                if (signal === startupInterrupt.signal || code === startupInterrupt.exitCode) {
+                    reject(startupInterrupt);
+                    return;
+                }
             }
             if (signal === 'SIGINT') {
                 reject(new Error('Process interrupted by user'));
