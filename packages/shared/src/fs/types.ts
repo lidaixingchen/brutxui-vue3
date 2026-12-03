@@ -18,6 +18,11 @@ export interface FsRemoveOptions {
     force?: boolean;
 }
 
+export interface FsCopyOptions {
+    /** 保留符号链接及其原始目标路径文本。 */
+    verbatimSymlinks?: boolean;
+}
+
 export interface FileSystemAdapter {
     readFile(filePath: string, encoding?: BufferEncoding): Promise<string>;
     writeFile(filePath: string, content: string | Uint8Array, encoding?: BufferEncoding): Promise<void>;
@@ -28,7 +33,7 @@ export interface FileSystemAdapter {
     pathExists(filePath: string): Promise<boolean>;
     ensureDir(dirPath: string): Promise<void>;
     remove(targetPath: string, options?: FsRemoveOptions): Promise<void>;
-    copy(src: string, dest: string): Promise<void>;
+    copy(src: string, dest: string, options?: FsCopyOptions): Promise<void>;
     stat(filePath: string): Promise<FileStat>;
     lstat(filePath: string): Promise<FileStat>;
 

@@ -94,4 +94,19 @@ describe('CacheManager', () => {
         await fs.writeJson('/.cache.json', { button: 'hash123', dialog: 'hash456' });
         expect(await cacheManager.loadCache()).toEqual({ button: 'hash123', dialog: 'hash456' });
     });
+
+    it('loads string records from the input cache and treats unreadable records as empty', async () => {
+        const fs = new MemoryFileSystemAdapter();
+        const cachePath = '/.cache.json';
+        const cacheManager = new CacheManager(fs, cachePath);
+
+        await fs.writeFile(cachePath, '{');
+        expect(await cacheManager.loadCache()).toEqual({});
+
+        await fs.writeJson(cachePath, ['hash123']);
+        expect(await cacheManager.loadCache()).toEqual({});
+
+        await fs.writeJson(cachePath, { button: 'hash123', dialog: null });
+        expect(await cacheManager.loadCache()).toEqual({ button: 'hash123' });
+    });
 });

@@ -4,6 +4,7 @@ import {
     FileEntry,
     FileStat,
     FileSystemAdapter,
+    FsCopyOptions,
     FsRemoveOptions,
 } from './types.js';
 
@@ -73,9 +74,9 @@ export class DiskFileSystemAdapter implements FileSystemAdapter {
         });
     }
 
-    async copy(src: string, dest: string): Promise<void> {
+    async copy(src: string, dest: string, options: FsCopyOptions = {}): Promise<void> {
         await fs.mkdir(path.dirname(dest), { recursive: true });
-        await fs.cp(src, dest, { recursive: true });
+        await fs.cp(src, dest, { recursive: true, verbatimSymlinks: options.verbatimSymlinks ?? false });
     }
 
     async stat(filePath: string): Promise<FileStat> {

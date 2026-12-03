@@ -3,6 +3,7 @@ import {
     FileEntry,
     FileStat,
     FileSystemAdapter,
+    FsCopyOptions,
     FsRemoveOptions,
 } from './types.js';
 
@@ -253,11 +254,13 @@ export class MemoryFileSystemAdapter implements FileSystemAdapter {
         }
     }
 
-    async copy(src: string, dest: string): Promise<void> {
+    async copy(src: string, dest: string, options: FsCopyOptions = {}): Promise<void> {
         const normalizedSrc = this.normalizePath(src);
         const normalizedDest = this.normalizePath(dest);
 
-        const resolvedSrc = await this.resolveSymlinkTarget(normalizedSrc);
+        const resolvedSrc = options.verbatimSymlinks
+            ? await this.resolvePathForLstat(src)
+            : await this.resolveSymlinkTarget(normalizedSrc);
         const node = this.nodes.get(resolvedSrc);
         if (!node) {
             throw new Error(`ENOENT: no such file or directory, cp '${src}' -> '${dest}'`);
@@ -272,10 +275,12 @@ export class MemoryFileSystemAdapter implements FileSystemAdapter {
                 mtimeMs: Date.now(),
                 size: node.size,
             });
+        } else if (node.type === 'symlink') {
+            await this.symlink(node.target, dest);
         } else if (node.type === 'dir') {
             this.ensureDirSync(normalizedDest);
             const prefix: string = `${resolvedSrc}/`;
-            for (const [key, n] of this.nodes.entries()) {
+            for (const [key, n] of Array.from(this.nodes.entries())) {
                 if (key.startsWith(prefix)) {
                     const relative: string = key.slice(prefix.length);
                     const destPath: string = `${normalizedDest}/${relative}`;
@@ -290,6 +295,9 @@ export class MemoryFileSystemAdapter implements FileSystemAdapter {
                             mtimeMs: Date.now(),
                             size: n.size,
                         });
+                    } else if (options.verbatimSymlinks) {
+                        const link = path.posix.join(path.posix.dirname(destPath), path.posix.basename(n.rawPath));
+                        await this.symlink(n.target, link);
                     }
                 }
             }

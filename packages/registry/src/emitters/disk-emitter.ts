@@ -79,7 +79,9 @@ export class DiskEmitter {
                             cleanedCount++;
                             continue;
                         }
-                        await this.fs.copy(path.join(outputDir, entry.name), path.join(candidateDir, entry.name));
+                        await this.fs.copy(path.join(outputDir, entry.name), path.join(candidateDir, entry.name), {
+                            verbatimSymlinks: true,
+                        });
                     }
                 }
                 const currentDir = this.currentWorkingDirectoryInside(outputDir);

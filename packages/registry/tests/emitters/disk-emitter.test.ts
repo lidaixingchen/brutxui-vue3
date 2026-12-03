@@ -1,4 +1,4 @@
-import { mkdtemp, rm, symlink } from 'node:fs/promises';
+import { mkdtemp, readlink, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { computeRegistryIntegrity, computeRegistryManifestIntegrity, REGISTRY_ITEM_SCHEMA_URL, type RegistryItem } from 'brutx-shared-vue';
@@ -132,6 +132,58 @@ describe('DiskEmitter', () => {
         );
     });
 
+    it.each([
+        ['disk', DiskFileSystemAdapter],
+        ['memory', MemoryFileSystemAdapter],
+    ] as const)('preserves relocatable caller symlinks on %s', async (_backend, Adapter) => {
+        const fs = new Adapter();
+        const folder = await fs.mkdtemp(path.join(tmpdir(), 'brutx-registry-caller-links-'));
+        const directory = path.join(folder, 'registry');
+        const moved = path.join(folder, 'moved');
+        const emitter = new DiskEmitter(fs);
+        const target = 'assets/icon.svg';
+        const nestedLink = 'nested/shortcut.svg';
+        const rootLink = 'shortcut.svg';
+        const danglingLink = 'nested/future.svg';
+        const danglingTarget = 'assets/future.svg';
+        const links = {
+            [nestedLink]: `../${target}`,
+            [rootLink]: `./${target}`,
+            [danglingLink]: `../${danglingTarget}`,
+        };
+        const svg = '<svg />';
+        const makeLink = (target: string, name: string) => {
+            const link = path.join(directory, name);
+            return fs instanceof MemoryFileSystemAdapter ? fs.symlink(target, link) : symlink(target, link, 'file');
+        };
+        try {
+            await emitter.emit(first, directory);
+            await fs.writeFile(path.join(directory, target), svg);
+            await fs.ensureDir(path.join(directory, 'nested'));
+            for (const [name, target] of Object.entries(links)) await makeLink(target, name);
+            const diskTargets = fs instanceof DiskFileSystemAdapter
+                ? await Promise.all(Object.keys(links).map(name => readlink(path.join(directory, name))))
+                : undefined;
+
+            await emitter.emit(next, directory);
+            await fs.rename(directory, moved);
+
+            for (const name of Object.keys(links)) {
+                expect((await fs.lstat(path.join(moved, name))).isSymbolicLink()).toBe(true);
+            }
+            if (diskTargets) {
+                expect(await Promise.all(Object.keys(links).map(name => readlink(path.join(moved, name))))).toEqual(diskTargets);
+            }
+            expect(await fs.readFile(path.join(moved, nestedLink))).toBe(svg);
+            expect(await fs.readFile(path.join(moved, rootLink))).toBe(svg);
+            expect(await fs.pathExists(path.join(moved, danglingLink))).toBe(false);
+            await fs.writeFile(path.join(moved, danglingTarget), svg);
+            expect(await fs.readFile(path.join(moved, danglingLink))).toBe(svg);
+        } finally {
+            await fs.remove(folder);
+        }
+    });
+
     it('rejects unindexed JSON links and removes them on rebuild', async () => {
         const folder = await mkdtemp(path.join(tmpdir(), 'brutx-registry-extra-links-'));
         const directory = path.join(folder, 'registry');
@@ -235,6 +287,8 @@ describe('DiskEmitter', () => {
         const emitter = new DiskEmitter(fs);
         await emitter.emit(first, output);
         await fs.writeFile(path.join(output, 'nested.json/info.txt'), 'unchanged on failure');
+        const callerLink = path.join(output, 'nested.json/info-link.txt');
+        await fs.symlink('./info.txt', callerLink);
         const baseline = fs.dump();
 
         const write = fs.writeJson.bind(fs);
@@ -253,6 +307,8 @@ describe('DiskEmitter', () => {
         });
         await expect(emitter.emit(next, output)).rejects.toThrow('candidate switch failed');
         expect(fs.dump()).toEqual(baseline);
+        expect((await fs.lstat(callerLink)).isSymbolicLink()).toBe(true);
+        expect(await fs.readFile(callerLink)).toBe('unchanged on failure');
         switchFailure.mockRestore();
 
         await emitter.emit(next, output);

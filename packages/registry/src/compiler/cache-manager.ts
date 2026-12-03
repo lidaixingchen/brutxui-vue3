@@ -51,7 +51,12 @@ export class CacheManager {
     public async loadCache(): Promise<Record<string, string>> {
         try {
             if (await this.fs.pathExists(this.cacheFilePath)) {
-                return await this.fs.readJson<Record<string, string>>(this.cacheFilePath);
+                const cache = await this.fs.readJson(this.cacheFilePath);
+                if (cache && typeof cache === 'object' && !Array.isArray(cache)) {
+                    return Object.fromEntries(Object.entries(cache).filter((entry): entry is [string, string] =>
+                        typeof entry[1] === 'string',
+                    ));
+                }
             }
         } catch {
             // 缓存读取失败时平滑回退为空缓存

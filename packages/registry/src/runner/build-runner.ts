@@ -36,17 +36,26 @@ export async function loadPublicProjection(
     paths: CompilerPaths,
 ): Promise<PublicComponentProjectionSet> {
     const apiContractPath = paths.apiContractPath;
-    const adapter = fs ?? new DiskFileSystemAdapter();
     if (!apiContractPath) {
         throw new Error('API contract path is required to build the Registry component index');
     }
-    if (!(await adapter.pathExists(apiContractPath))) {
+    return (await loadDiskPublicProjection(fs ?? new DiskFileSystemAdapter(), apiContractPath)).projection;
+}
+
+async function loadDiskPublicProjection(
+    fs: NonNullable<CompilerOptions['fs']>,
+    apiContractPath: string,
+): Promise<{ projection: PublicComponentProjectionSet; digest: string }> {
+    if (!(fs instanceof DiskFileSystemAdapter)) {
+        throw new Error(`API contract at ${apiContractPath} requires a disk filesystem. Pass publicProjection for a custom filesystem.`);
+    }
+    if (!(await fs.pathExists(apiContractPath))) {
         throw new Error(`API contract not found at ${apiContractPath}`);
     }
 
-    const source = await adapter.readFile(apiContractPath, 'utf-8');
-    const cacheKey = computeInputDigest(source);
-    const moduleUrl = `${pathToFileURL(apiContractPath).href}?digest=${cacheKey}`;
+    const source = await fs.readFile(apiContractPath, 'utf-8');
+    const digest = computeInputDigest(source);
+    const moduleUrl = `${pathToFileURL(apiContractPath).href}?digest=${digest}`;
     let loaded: UiApiContractModule;
     try {
         loaded = await import(moduleUrl) as UiApiContractModule;
@@ -68,7 +77,7 @@ export async function loadPublicProjection(
     for (const name of componentNames) {
         projection[name] = projectComponentExports(name);
     }
-    return projection;
+    return { projection, digest };
 }
 
 export interface CreatedRegistryCompiler {
@@ -83,12 +92,9 @@ export async function createRegistryCompiler(
 ): Promise<CreatedRegistryCompiler> {
     const fs = options.fs ?? new DiskFileSystemAdapter();
     const paths = { ...getDefaultPaths(), ...(options.paths ?? {}) };
-    const publicProjection = options.publicProjection
-        ?? await loadPublicProjection(fs, paths);
-    const publicProjectionDigest = options.publicProjectionDigest
-        ?? (options.publicProjection === undefined && paths.apiContractPath
-            ? computeInputDigest(await fs.readFile(paths.apiContractPath, 'utf-8'))
-            : undefined);
+    const contract = options.publicProjection === undefined && paths.apiContractPath
+        ? await loadDiskPublicProjection(fs, paths.apiContractPath)
+        : undefined;
     const manifest = options.useLiveManifest && !options.moduleResolver && fs instanceof DiskFileSystemAdapter
         ? options.manifest ?? scanComponentFiles({
             ...paths,
@@ -100,8 +106,8 @@ export async function createRegistryCompiler(
         fs,
         paths,
         manifest,
-        publicProjection,
-        publicProjectionDigest,
+        publicProjection: options.publicProjection ?? contract?.projection,
+        publicProjectionDigest: options.publicProjectionDigest ?? contract?.digest,
     });
     return { fs, paths, compiler };
 }

@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { SfcAstEngine } from 'brutx-shared-vue/ast';
 import type { ComponentMetadataEntry, RegistryManifest } from 'brutx-shared-vue';
 import type { ComponentExportProjection } from 'brutx-shared-vue/api-contract';
-import { buildRegistrySbom, runBuild } from '../../src/index.js';
+import { buildRegistryComponentIndex, buildRegistrySbom, compileRegistry, loadPublicProjection, runBuild } from '../../src/index.js';
 import { DiskFileSystemAdapter } from '../../src/fs/disk-fs.js';
 import { MemoryFileSystemAdapter } from '../../src/fs/memory-fs.js';
 import { RegistryCompiler } from '../../src/compiler/registry-compiler.js';
@@ -97,6 +97,57 @@ describe('RegistryCompiler', () => {
             '/ui/src/lib/utils.ts': 'export function cn(...inputs: any[]) { return inputs.join(" "); }',
         });
     }
+
+    it('loads disk contracts and accepts an explicit projection for the same path in a virtual filesystem', async () => {
+        const root = await mkdtemp(path.join(os.tmpdir(), 'brutx-registry-contract-'));
+        const apiContractPath = path.join(root, 'api-contract.mjs');
+        const contractPaths = { ...paths, apiContractPath };
+        const disk = new DiskFileSystemAdapter();
+        const memory = createMockVfs();
+        const projectionFor = (publicName: string): ComponentExportProjection => ({
+            componentId: 'button',
+            exports: [{ ...mockPublicProjection.button.exports[0], publicName }],
+        });
+        const writeContract = (fs: DiskFileSystemAdapter | MemoryFileSystemAdapter, publicName: string) => fs.writeFile(
+            apiContractPath,
+            [
+                'export const API_CONTRACT = { entries: [{ id: "component:button", kind: "component" }] };',
+                `export const projectComponentExports = () => (${JSON.stringify(projectionFor(publicName))});`,
+            ].join('\n'),
+        );
+        try {
+            await writeContract(disk, 'DiskButton');
+            await writeContract(memory, 'MemoryButton');
+            expect(await loadPublicProjection(disk, contractPaths)).toEqual({ button: projectionFor('DiskButton') });
+            await expect(loadPublicProjection(memory, contractPaths)).rejects.toThrow(/publicProjection/u);
+
+            const options = { fs: memory, paths: contractPaths, metadata: mockMetadata };
+            await expect(compileRegistry(options)).rejects.toThrow(/publicProjection/u);
+            const componentIndexBuilder = vi.fn(buildRegistryComponentIndex);
+            const { items } = await compileRegistry({
+                ...options,
+                publicProjection: { ...mockPublicProjection, button: projectionFor('MemoryButton') },
+                componentIndexBuilder,
+            });
+            const index = items.get('button')?.files.find(file => file.path === 'components/ui/button/index.ts');
+            expect(index?.content).toContain('default as MemoryButton');
+            expect(componentIndexBuilder).toHaveBeenCalledWith(projectionFor('MemoryButton'));
+        } finally {
+            await rm(root, { recursive: true, force: true });
+        }
+    });
+
+    it('compiles a locale-only registry with no component contract', async () => {
+        const fs = new MemoryFileSystemAdapter({ '/ui/src/locales/zh-CN.ts': 'export default { hello: "你好" };' });
+        await fs.ensureDir(paths.componentsDir);
+        const { items } = await compileRegistry({
+            fs,
+            paths: { ...paths, apiContractPath: undefined },
+            manifest: {},
+            metadata: {},
+        });
+        expect([...items.keys()]).toEqual(['locale-zh-cn']);
+    });
 
     it('reuses validated disk text for shared sources and refreshes it on each full build', async () => {
         const root = await mkdtemp(path.join(os.tmpdir(), 'brutx-registry-source-text-'));
@@ -533,6 +584,37 @@ describe('RegistryCompiler', () => {
         await fs.writeFile('/ui/src/components/button/Button.vue', '<template><button class="changed" /></template>');
         const changed = await compiler.compileAll();
         expect(changed.itemResults.find(item => item.name === 'button')?.inputUnchanged).toBe(false);
+    });
+
+    it('publishes a fresh snapshot when the previous input cache is null', async () => {
+        const fs = createMockVfs();
+        const options = { fs, paths, metadata: mockMetadata, publicProjection: mockPublicProjection };
+        const cache = path.join(path.dirname(paths.outputDir), '.registry-cache.json');
+        await fs.writeJson(cache, null);
+
+        await runBuild({ ...options, bench: true });
+
+        const bench = path.join(path.dirname(paths.outputDir), 'bench.json');
+        expect(await fs.readJson(bench)).toMatchObject({ compiledItemCount: 3, writtenFileCount: 6, unchangedInputCount: 0 });
+        expect((await compileRegistry(options)).itemResults.every(item => item.inputUnchanged)).toBe(true);
+    });
+
+    it('compiles and writes every file when a sibling output has matching input records', async () => {
+        const fs = createMockVfs();
+        const options = { fs, paths, metadata: mockMetadata, publicProjection: mockPublicProjection };
+        const outputParent = path.dirname(paths.outputDir);
+        const siblingOutput = path.join(outputParent, 'sibling-registry');
+        await runBuild(options);
+        expect(await fs.pathExists(siblingOutput)).toBe(false);
+
+        await runBuild({ ...options, paths: { ...paths, outputDir: siblingOutput }, bench: true });
+
+        expect(await fs.readJson(path.join(outputParent, 'bench.json'))).toMatchObject({
+            compiledItemCount: 3,
+            writtenFileCount: 6,
+            unchangedInputCount: 3,
+        });
+        expect(await fs.readdir(siblingOutput)).toEqual(await fs.readdir(paths.outputDir));
     });
 
     it('rejects a manifest that omits a new component source file', async () => {
