@@ -155,6 +155,8 @@
     --z-index-loading: 9200;
     --z-index-toast: 10010;
     --z-index-message: 10010;
+    --brutx-light-preset-value: initial;
+    --brutx-dark-preset-value: ;
     --brutal-loading-mask-bg: #ffffff;
     --brutal-kbd-backlight-glow: var(--brutal-bg, #ffffff);
 }
@@ -218,6 +220,8 @@
     --z-index-loading: 9200;
     --z-index-toast: 10010;
     --z-index-message: 10010;
+    --brutx-light-preset-value: ;
+    --brutx-dark-preset-value: initial;
     --brutal-loading-mask-bg: #000000;
     --brutal-kbd-backlight-glow: var(--brutal-fg, #000000);
 }
@@ -228,228 +232,117 @@
 
 .theme-pastel {
     --brutal-border-width: 2px;
-    --brutal-border-color: #1e1e24;
+    --brutal-border-color: var(--brutx-light-preset-value, #1e1e24)var(--brutx-dark-preset-value, #66667c);
     --brutal-shadow-offset-x: 3px;
     --brutal-shadow-offset-y: 3px;
-    --brutal-shadow-color: #1e1e24;
+    --brutal-shadow-color: var(--brutx-light-preset-value, #1e1e24)var(--brutx-dark-preset-value, #66667c);
     --brutal-radius: 8px;
-    --brutal-bg: #faf9f6;
-    --brutal-fg: #1e1e24;
-    --brutal-primary: #d6c6e1;
-    --brutal-primary-foreground: #1e1e24;
-    --brutal-secondary: #c5ded9;
-    --brutal-secondary-foreground: #1e1e24;
-    --brutal-accent: #fbe3b5;
-    --brutal-accent-foreground: #1e1e24;
-    --brutal-item-highlight: #fbe3b5;
-    --brutal-item-highlight-foreground: #1e1e24;
-    --brutal-destructive: #f3b0b0;
-    --brutal-destructive-foreground: #1e1e24;
-    --brutal-success: #cce2cb;
-    --brutal-success-foreground: #1e1e24;
-    --brutal-muted: #eae8e1;
-    --brutal-muted-foreground: #5e5e6b;
-    --brutal-ring: #1e1e24;
-    --brutal-info: #a8c8e8;
-    --brutal-info-foreground: #1e1e24;
-    --brutal-overlay: rgba(0, 0, 0, 0.4);
-    --brutal-placeholder: #74717c;
-    --brutal-primary-subtle: color-mix(in srgb, var(--brutal-primary, #FF6B6B) 12%, var(--brutal-bg, #ffffff));
-    --brutal-secondary-subtle: color-mix(in srgb, var(--brutal-secondary, #4ECDC4) 12%, var(--brutal-bg, #ffffff));
-    --brutal-accent-subtle: color-mix(in srgb, var(--brutal-accent, #FFE66D) 20%, var(--brutal-bg, #ffffff));
-    --brutal-destructive-subtle: color-mix(in srgb, var(--brutal-destructive, #EF476F) 12%, var(--brutal-bg, #ffffff));
-    --brutal-success-subtle: color-mix(in srgb, var(--brutal-success, #7FB069) 12%, var(--brutal-bg, #ffffff));
-    --brutal-info-subtle: color-mix(in srgb, var(--brutal-info, #4A90D9) 12%, var(--brutal-bg, #ffffff));
-    --brutal-kbd-backlight-glow: var(--brutal-bg, #ffffff);
-}
-
-.theme-pastel[data-brutx-color-mode="dark"], .dark .theme-pastel:where(:not([data-brutx-color-mode])), .theme-pastel.dark:where(:not([data-brutx-color-mode])) {
-    --brutal-border-width: 2px;
-    --brutal-border-color: #66667c;
-    --brutal-shadow-offset-x: 3px;
-    --brutal-shadow-offset-y: 3px;
-    --brutal-shadow-color: #66667c;
-    --brutal-radius: 8px;
-    --brutal-bg: #16161e;
-    --brutal-fg: #f0f0f5;
-    --brutal-primary: #e8988a;
-    --brutal-primary-foreground: #16161e;
-    --brutal-secondary: #e0b8b0;
-    --brutal-secondary-foreground: #16161e;
-    --brutal-accent: #9ac4b6;
-    --brutal-accent-foreground: #16161e;
-    --brutal-item-highlight: #9ac4b6;
-    --brutal-item-highlight-foreground: #16161e;
-    --brutal-destructive: #db6e60;
-    --brutal-destructive-foreground: #16161e;
-    --brutal-success: #7cbfa0;
-    --brutal-success-foreground: #16161e;
-    --brutal-muted: #20202c;
-    --brutal-muted-foreground: #9898b0;
-    --brutal-ring: #9ac4b6;
-    --brutal-info: #88b8e6;
-    --brutal-info-foreground: #16161e;
-    --brutal-overlay: rgba(0, 0, 0, 0.6);
-    --brutal-placeholder: #7e7e90;
-    --brutal-primary-subtle: color-mix(in srgb, var(--brutal-primary, #FF6B6B) 20%, var(--brutal-bg, #141414));
-    --brutal-secondary-subtle: color-mix(in srgb, var(--brutal-secondary, #4ECDC4) 20%, var(--brutal-bg, #141414));
-    --brutal-accent-subtle: color-mix(in srgb, var(--brutal-accent, #FFE66D) 20%, var(--brutal-bg, #141414));
-    --brutal-destructive-subtle: color-mix(in srgb, var(--brutal-destructive, #EF476F) 20%, var(--brutal-bg, #141414));
-    --brutal-success-subtle: color-mix(in srgb, var(--brutal-success, #7FB069) 20%, var(--brutal-bg, #141414));
-    --brutal-info-subtle: color-mix(in srgb, var(--brutal-info, #3B82F6) 20%, var(--brutal-bg, #141414));
-    --brutal-kbd-backlight-glow: var(--brutal-fg, #000000);
+    --brutal-bg: var(--brutx-light-preset-value, #faf9f6)var(--brutx-dark-preset-value, #16161e);
+    --brutal-fg: var(--brutx-light-preset-value, #1e1e24)var(--brutx-dark-preset-value, #f0f0f5);
+    --brutal-primary: var(--brutx-light-preset-value, #d6c6e1)var(--brutx-dark-preset-value, #e8988a);
+    --brutal-primary-foreground: var(--brutx-light-preset-value, #1e1e24)var(--brutx-dark-preset-value, #16161e);
+    --brutal-secondary: var(--brutx-light-preset-value, #c5ded9)var(--brutx-dark-preset-value, #e0b8b0);
+    --brutal-secondary-foreground: var(--brutx-light-preset-value, #1e1e24)var(--brutx-dark-preset-value, #16161e);
+    --brutal-accent: var(--brutx-light-preset-value, #fbe3b5)var(--brutx-dark-preset-value, #9ac4b6);
+    --brutal-accent-foreground: var(--brutx-light-preset-value, #1e1e24)var(--brutx-dark-preset-value, #16161e);
+    --brutal-item-highlight: var(--brutx-light-preset-value, #fbe3b5)var(--brutx-dark-preset-value, #9ac4b6);
+    --brutal-item-highlight-foreground: var(--brutx-light-preset-value, #1e1e24)var(--brutx-dark-preset-value, #16161e);
+    --brutal-destructive: var(--brutx-light-preset-value, #f3b0b0)var(--brutx-dark-preset-value, #db6e60);
+    --brutal-destructive-foreground: var(--brutx-light-preset-value, #1e1e24)var(--brutx-dark-preset-value, #16161e);
+    --brutal-success: var(--brutx-light-preset-value, #cce2cb)var(--brutx-dark-preset-value, #7cbfa0);
+    --brutal-success-foreground: var(--brutx-light-preset-value, #1e1e24)var(--brutx-dark-preset-value, #16161e);
+    --brutal-muted: var(--brutx-light-preset-value, #eae8e1)var(--brutx-dark-preset-value, #20202c);
+    --brutal-muted-foreground: var(--brutx-light-preset-value, #5e5e6b)var(--brutx-dark-preset-value, #9898b0);
+    --brutal-ring: var(--brutx-light-preset-value, #1e1e24)var(--brutx-dark-preset-value, #9ac4b6);
+    --brutal-info: var(--brutx-light-preset-value, #a8c8e8)var(--brutx-dark-preset-value, #88b8e6);
+    --brutal-info-foreground: var(--brutx-light-preset-value, #1e1e24)var(--brutx-dark-preset-value, #16161e);
+    --brutal-overlay: var(--brutx-light-preset-value, rgba(0, 0, 0, 0.4))var(--brutx-dark-preset-value, rgba(0, 0, 0, 0.6));
+    --brutal-placeholder: var(--brutx-light-preset-value, #74717c)var(--brutx-dark-preset-value, #7e7e90);
+    --brutal-primary-subtle: var(--brutx-light-preset-value, color-mix(in srgb, var(--brutal-primary, #FF6B6B) 12%, var(--brutal-bg, #ffffff)))var(--brutx-dark-preset-value, color-mix(in srgb, var(--brutal-primary, #FF6B6B) 20%, var(--brutal-bg, #141414)));
+    --brutal-secondary-subtle: var(--brutx-light-preset-value, color-mix(in srgb, var(--brutal-secondary, #4ECDC4) 12%, var(--brutal-bg, #ffffff)))var(--brutx-dark-preset-value, color-mix(in srgb, var(--brutal-secondary, #4ECDC4) 20%, var(--brutal-bg, #141414)));
+    --brutal-accent-subtle: var(--brutx-light-preset-value, color-mix(in srgb, var(--brutal-accent, #FFE66D) 20%, var(--brutal-bg, #ffffff)))var(--brutx-dark-preset-value, color-mix(in srgb, var(--brutal-accent, #FFE66D) 20%, var(--brutal-bg, #141414)));
+    --brutal-destructive-subtle: var(--brutx-light-preset-value, color-mix(in srgb, var(--brutal-destructive, #EF476F) 12%, var(--brutal-bg, #ffffff)))var(--brutx-dark-preset-value, color-mix(in srgb, var(--brutal-destructive, #EF476F) 20%, var(--brutal-bg, #141414)));
+    --brutal-success-subtle: var(--brutx-light-preset-value, color-mix(in srgb, var(--brutal-success, #7FB069) 12%, var(--brutal-bg, #ffffff)))var(--brutx-dark-preset-value, color-mix(in srgb, var(--brutal-success, #7FB069) 20%, var(--brutal-bg, #141414)));
+    --brutal-info-subtle: var(--brutx-light-preset-value, color-mix(in srgb, var(--brutal-info, #4A90D9) 12%, var(--brutal-bg, #ffffff)))var(--brutx-dark-preset-value, color-mix(in srgb, var(--brutal-info, #3B82F6) 20%, var(--brutal-bg, #141414)));
+    --brutal-kbd-backlight-glow: var(--brutx-light-preset-value, var(--brutal-bg, #ffffff))var(--brutx-dark-preset-value, var(--brutal-fg, #000000));
 }
 
 /* Mono theme: 纯粹黑白、4px 粗边框与 5px 大阴影 */
 
 .theme-mono {
     --brutal-border-width: 4px;
-    --brutal-border-color: #000000;
+    --brutal-border-color: var(--brutx-light-preset-value, #000000)var(--brutx-dark-preset-value, #ffffff);
     --brutal-shadow-offset-x: 5px;
     --brutal-shadow-offset-y: 5px;
-    --brutal-shadow-color: #000000;
+    --brutal-shadow-color: var(--brutx-light-preset-value, #000000)var(--brutx-dark-preset-value, #ffffff);
     --brutal-radius: 0px;
-    --brutal-bg: #ffffff;
-    --brutal-fg: #000000;
-    --brutal-primary: #000000;
-    --brutal-primary-foreground: #ffffff;
-    --brutal-secondary: #ffffff;
-    --brutal-secondary-foreground: #000000;
-    --brutal-accent: #707070;
-    --brutal-accent-foreground: #ffffff;
-    --brutal-item-highlight: #707070;
-    --brutal-item-highlight-foreground: #ffffff;
-    --brutal-destructive: #333333;
-    --brutal-destructive-foreground: #ffffff;
-    --brutal-success: #dddddd;
-    --brutal-success-foreground: #000000;
-    --brutal-muted: #f0f0f0;
-    --brutal-muted-foreground: #555555;
-    --brutal-ring: #000000;
-    --brutal-info: #666666;
-    --brutal-info-foreground: #ffffff;
-    --brutal-overlay: rgba(0, 0, 0, 0.5);
-    --brutal-placeholder: #767676;
-    --brutal-primary-subtle: color-mix(in srgb, var(--brutal-primary, #FF6B6B) 12%, var(--brutal-bg, #ffffff));
-    --brutal-secondary-subtle: color-mix(in srgb, var(--brutal-secondary, #4ECDC4) 12%, var(--brutal-bg, #ffffff));
-    --brutal-accent-subtle: color-mix(in srgb, var(--brutal-accent, #FFE66D) 20%, var(--brutal-bg, #ffffff));
-    --brutal-destructive-subtle: color-mix(in srgb, var(--brutal-destructive, #EF476F) 12%, var(--brutal-bg, #ffffff));
-    --brutal-success-subtle: color-mix(in srgb, var(--brutal-success, #7FB069) 12%, var(--brutal-bg, #ffffff));
-    --brutal-info-subtle: color-mix(in srgb, var(--brutal-info, #4A90D9) 12%, var(--brutal-bg, #ffffff));
-    --brutal-kbd-backlight-glow: var(--brutal-bg, #ffffff);
-}
-
-.theme-mono[data-brutx-color-mode="dark"], .dark .theme-mono:where(:not([data-brutx-color-mode])), .theme-mono.dark:where(:not([data-brutx-color-mode])) {
-    --brutal-border-width: 4px;
-    --brutal-border-color: #ffffff;
-    --brutal-shadow-offset-x: 5px;
-    --brutal-shadow-offset-y: 5px;
-    --brutal-shadow-color: #ffffff;
-    --brutal-radius: 0px;
-    --brutal-bg: #000000;
-    --brutal-fg: #ffffff;
-    --brutal-primary: #ffffff;
-    --brutal-primary-foreground: #000000;
-    --brutal-secondary: #000000;
-    --brutal-secondary-foreground: #ffffff;
-    --brutal-accent: #888888;
-    --brutal-accent-foreground: #000000;
-    --brutal-item-highlight: #888888;
-    --brutal-item-highlight-foreground: #000000;
-    --brutal-destructive: #cccccc;
-    --brutal-destructive-foreground: #000000;
-    --brutal-success: #222222;
-    --brutal-success-foreground: #ffffff;
-    --brutal-muted: #1a1a1a;
-    --brutal-muted-foreground: #aaaaaa;
-    --brutal-ring: #ffffff;
-    --brutal-info: #999999;
-    --brutal-info-foreground: #000000;
-    --brutal-overlay: rgba(0, 0, 0, 0.7);
-    --brutal-placeholder: #777777;
-    --brutal-primary-subtle: color-mix(in srgb, var(--brutal-primary, #FF6B6B) 20%, var(--brutal-bg, #141414));
-    --brutal-secondary-subtle: color-mix(in srgb, var(--brutal-secondary, #4ECDC4) 20%, var(--brutal-bg, #141414));
-    --brutal-accent-subtle: color-mix(in srgb, var(--brutal-accent, #FFE66D) 20%, var(--brutal-bg, #141414));
-    --brutal-destructive-subtle: color-mix(in srgb, var(--brutal-destructive, #EF476F) 20%, var(--brutal-bg, #141414));
-    --brutal-success-subtle: color-mix(in srgb, var(--brutal-success, #7FB069) 20%, var(--brutal-bg, #141414));
-    --brutal-info-subtle: color-mix(in srgb, var(--brutal-info, #3B82F6) 20%, var(--brutal-bg, #141414));
-    --brutal-kbd-backlight-glow: var(--brutal-fg, #000000);
+    --brutal-bg: var(--brutx-light-preset-value, #ffffff)var(--brutx-dark-preset-value, #000000);
+    --brutal-fg: var(--brutx-light-preset-value, #000000)var(--brutx-dark-preset-value, #ffffff);
+    --brutal-primary: var(--brutx-light-preset-value, #000000)var(--brutx-dark-preset-value, #ffffff);
+    --brutal-primary-foreground: var(--brutx-light-preset-value, #ffffff)var(--brutx-dark-preset-value, #000000);
+    --brutal-secondary: var(--brutx-light-preset-value, #ffffff)var(--brutx-dark-preset-value, #000000);
+    --brutal-secondary-foreground: var(--brutx-light-preset-value, #000000)var(--brutx-dark-preset-value, #ffffff);
+    --brutal-accent: var(--brutx-light-preset-value, #707070)var(--brutx-dark-preset-value, #888888);
+    --brutal-accent-foreground: var(--brutx-light-preset-value, #ffffff)var(--brutx-dark-preset-value, #000000);
+    --brutal-item-highlight: var(--brutx-light-preset-value, #707070)var(--brutx-dark-preset-value, #888888);
+    --brutal-item-highlight-foreground: var(--brutx-light-preset-value, #ffffff)var(--brutx-dark-preset-value, #000000);
+    --brutal-destructive: var(--brutx-light-preset-value, #333333)var(--brutx-dark-preset-value, #cccccc);
+    --brutal-destructive-foreground: var(--brutx-light-preset-value, #ffffff)var(--brutx-dark-preset-value, #000000);
+    --brutal-success: var(--brutx-light-preset-value, #dddddd)var(--brutx-dark-preset-value, #222222);
+    --brutal-success-foreground: var(--brutx-light-preset-value, #000000)var(--brutx-dark-preset-value, #ffffff);
+    --brutal-muted: var(--brutx-light-preset-value, #f0f0f0)var(--brutx-dark-preset-value, #1a1a1a);
+    --brutal-muted-foreground: var(--brutx-light-preset-value, #555555)var(--brutx-dark-preset-value, #aaaaaa);
+    --brutal-ring: var(--brutx-light-preset-value, #000000)var(--brutx-dark-preset-value, #ffffff);
+    --brutal-info: var(--brutx-light-preset-value, #666666)var(--brutx-dark-preset-value, #999999);
+    --brutal-info-foreground: var(--brutx-light-preset-value, #ffffff)var(--brutx-dark-preset-value, #000000);
+    --brutal-overlay: var(--brutx-light-preset-value, rgba(0, 0, 0, 0.5))var(--brutx-dark-preset-value, rgba(0, 0, 0, 0.7));
+    --brutal-placeholder: var(--brutx-light-preset-value, #767676)var(--brutx-dark-preset-value, #777777);
+    --brutal-primary-subtle: var(--brutx-light-preset-value, color-mix(in srgb, var(--brutal-primary, #FF6B6B) 12%, var(--brutal-bg, #ffffff)))var(--brutx-dark-preset-value, color-mix(in srgb, var(--brutal-primary, #FF6B6B) 20%, var(--brutal-bg, #141414)));
+    --brutal-secondary-subtle: var(--brutx-light-preset-value, color-mix(in srgb, var(--brutal-secondary, #4ECDC4) 12%, var(--brutal-bg, #ffffff)))var(--brutx-dark-preset-value, color-mix(in srgb, var(--brutal-secondary, #4ECDC4) 20%, var(--brutal-bg, #141414)));
+    --brutal-accent-subtle: var(--brutx-light-preset-value, color-mix(in srgb, var(--brutal-accent, #FFE66D) 20%, var(--brutal-bg, #ffffff)))var(--brutx-dark-preset-value, color-mix(in srgb, var(--brutal-accent, #FFE66D) 20%, var(--brutal-bg, #141414)));
+    --brutal-destructive-subtle: var(--brutx-light-preset-value, color-mix(in srgb, var(--brutal-destructive, #EF476F) 12%, var(--brutal-bg, #ffffff)))var(--brutx-dark-preset-value, color-mix(in srgb, var(--brutal-destructive, #EF476F) 20%, var(--brutal-bg, #141414)));
+    --brutal-success-subtle: var(--brutx-light-preset-value, color-mix(in srgb, var(--brutal-success, #7FB069) 12%, var(--brutal-bg, #ffffff)))var(--brutx-dark-preset-value, color-mix(in srgb, var(--brutal-success, #7FB069) 20%, var(--brutal-bg, #141414)));
+    --brutal-info-subtle: var(--brutx-light-preset-value, color-mix(in srgb, var(--brutal-info, #4A90D9) 12%, var(--brutal-bg, #ffffff)))var(--brutx-dark-preset-value, color-mix(in srgb, var(--brutal-info, #3B82F6) 20%, var(--brutal-bg, #141414)));
+    --brutal-kbd-backlight-glow: var(--brutx-light-preset-value, var(--brutal-bg, #ffffff))var(--brutx-dark-preset-value, var(--brutal-fg, #000000));
 }
 
 /* Warm Brutalism theme: raw/原始感与温暖的视觉体验 */
 
 .theme-warm {
     --brutal-border-width: 3px;
-    --brutal-border-color: #5c3d2e;
+    --brutal-border-color: var(--brutx-light-preset-value, #5c3d2e)var(--brutx-dark-preset-value, #c4a882);
     --brutal-shadow-offset-x: 4px;
     --brutal-shadow-offset-y: 4px;
-    --brutal-shadow-color: #5c3d2e;
+    --brutal-shadow-color: var(--brutx-light-preset-value, #5c3d2e)var(--brutx-dark-preset-value, #c4a882);
     --brutal-radius: 4px;
-    --brutal-bg: #fff8f0;
-    --brutal-fg: #2d1810;
-    --brutal-primary: #e8722a;
-    --brutal-primary-foreground: #2d1810;
-    --brutal-secondary: #856a44;
-    --brutal-secondary-foreground: #fff8f0;
-    --brutal-accent: #f2c078;
-    --brutal-accent-foreground: #2d1810;
-    --brutal-item-highlight: #f2c078;
-    --brutal-item-highlight-foreground: #2d1810;
-    --brutal-destructive: #c0392b;
-    --brutal-destructive-foreground: #fff8f0;
-    --brutal-success: #82943e;
-    --brutal-success-foreground: #2d1810;
-    --brutal-muted: #f5ede3;
-    --brutal-muted-foreground: #6b5b4f;
-    --brutal-ring: #e8722a;
-    --brutal-info: #d4956a;
-    --brutal-info-foreground: #2d1810;
-    --brutal-overlay: rgba(45, 24, 16, 0.5);
-    --brutal-placeholder: #846f5b;
-    --brutal-primary-subtle: color-mix(in srgb, var(--brutal-primary, #FF6B6B) 12%, var(--brutal-bg, #ffffff));
-    --brutal-secondary-subtle: color-mix(in srgb, var(--brutal-secondary, #4ECDC4) 12%, var(--brutal-bg, #ffffff));
-    --brutal-accent-subtle: color-mix(in srgb, var(--brutal-accent, #FFE66D) 20%, var(--brutal-bg, #ffffff));
-    --brutal-destructive-subtle: color-mix(in srgb, var(--brutal-destructive, #EF476F) 12%, var(--brutal-bg, #ffffff));
-    --brutal-success-subtle: color-mix(in srgb, var(--brutal-success, #7FB069) 12%, var(--brutal-bg, #ffffff));
-    --brutal-info-subtle: color-mix(in srgb, var(--brutal-info, #4A90D9) 12%, var(--brutal-bg, #ffffff));
-    --brutal-kbd-backlight-glow: var(--brutal-bg, #ffffff);
-}
-
-.theme-warm[data-brutx-color-mode="dark"], .dark .theme-warm:where(:not([data-brutx-color-mode])), .theme-warm.dark:where(:not([data-brutx-color-mode])) {
-    --brutal-border-width: 3px;
-    --brutal-border-color: #c4a882;
-    --brutal-shadow-offset-x: 4px;
-    --brutal-shadow-offset-y: 4px;
-    --brutal-shadow-color: #c4a882;
-    --brutal-radius: 4px;
-    --brutal-bg: #1a1410;
-    --brutal-fg: #f5e6d3;
-    --brutal-primary: #f59e4c;
-    --brutal-primary-foreground: #1a1410;
-    --brutal-secondary: #b8956a;
-    --brutal-secondary-foreground: #1a1410;
-    --brutal-accent: #ffd89b;
-    --brutal-accent-foreground: #1a1410;
-    --brutal-item-highlight: #ffd89b;
-    --brutal-item-highlight-foreground: #1a1410;
-    --brutal-destructive: #e74c3c;
-    --brutal-destructive-foreground: #1a1410;
-    --brutal-success: #a3b556;
-    --brutal-success-foreground: #1a1410;
-    --brutal-muted: #2a2018;
-    --brutal-muted-foreground: #b8a898;
-    --brutal-ring: #f59e4c;
-    --brutal-info: #e0a97e;
-    --brutal-info-foreground: #1a1410;
-    --brutal-overlay: rgba(0, 0, 0, 0.7);
-    --brutal-placeholder: #8e7c6d;
-    --brutal-primary-subtle: color-mix(in srgb, var(--brutal-primary, #FF6B6B) 20%, var(--brutal-bg, #141414));
-    --brutal-secondary-subtle: color-mix(in srgb, var(--brutal-secondary, #4ECDC4) 20%, var(--brutal-bg, #141414));
-    --brutal-accent-subtle: color-mix(in srgb, var(--brutal-accent, #FFE66D) 20%, var(--brutal-bg, #141414));
-    --brutal-destructive-subtle: color-mix(in srgb, var(--brutal-destructive, #EF476F) 20%, var(--brutal-bg, #141414));
-    --brutal-success-subtle: color-mix(in srgb, var(--brutal-success, #7FB069) 20%, var(--brutal-bg, #141414));
-    --brutal-info-subtle: color-mix(in srgb, var(--brutal-info, #3B82F6) 20%, var(--brutal-bg, #141414));
-    --brutal-kbd-backlight-glow: var(--brutal-fg, #000000);
+    --brutal-bg: var(--brutx-light-preset-value, #fff8f0)var(--brutx-dark-preset-value, #1a1410);
+    --brutal-fg: var(--brutx-light-preset-value, #2d1810)var(--brutx-dark-preset-value, #f5e6d3);
+    --brutal-primary: var(--brutx-light-preset-value, #e8722a)var(--brutx-dark-preset-value, #f59e4c);
+    --brutal-primary-foreground: var(--brutx-light-preset-value, #2d1810)var(--brutx-dark-preset-value, #1a1410);
+    --brutal-secondary: var(--brutx-light-preset-value, #856a44)var(--brutx-dark-preset-value, #b8956a);
+    --brutal-secondary-foreground: var(--brutx-light-preset-value, #fff8f0)var(--brutx-dark-preset-value, #1a1410);
+    --brutal-accent: var(--brutx-light-preset-value, #f2c078)var(--brutx-dark-preset-value, #ffd89b);
+    --brutal-accent-foreground: var(--brutx-light-preset-value, #2d1810)var(--brutx-dark-preset-value, #1a1410);
+    --brutal-item-highlight: var(--brutx-light-preset-value, #f2c078)var(--brutx-dark-preset-value, #ffd89b);
+    --brutal-item-highlight-foreground: var(--brutx-light-preset-value, #2d1810)var(--brutx-dark-preset-value, #1a1410);
+    --brutal-destructive: var(--brutx-light-preset-value, #c0392b)var(--brutx-dark-preset-value, #e74c3c);
+    --brutal-destructive-foreground: var(--brutx-light-preset-value, #fff8f0)var(--brutx-dark-preset-value, #1a1410);
+    --brutal-success: var(--brutx-light-preset-value, #82943e)var(--brutx-dark-preset-value, #a3b556);
+    --brutal-success-foreground: var(--brutx-light-preset-value, #2d1810)var(--brutx-dark-preset-value, #1a1410);
+    --brutal-muted: var(--brutx-light-preset-value, #f5ede3)var(--brutx-dark-preset-value, #2a2018);
+    --brutal-muted-foreground: var(--brutx-light-preset-value, #6b5b4f)var(--brutx-dark-preset-value, #b8a898);
+    --brutal-ring: var(--brutx-light-preset-value, #e8722a)var(--brutx-dark-preset-value, #f59e4c);
+    --brutal-info: var(--brutx-light-preset-value, #d4956a)var(--brutx-dark-preset-value, #e0a97e);
+    --brutal-info-foreground: var(--brutx-light-preset-value, #2d1810)var(--brutx-dark-preset-value, #1a1410);
+    --brutal-overlay: var(--brutx-light-preset-value, rgba(45, 24, 16, 0.5))var(--brutx-dark-preset-value, rgba(0, 0, 0, 0.7));
+    --brutal-placeholder: var(--brutx-light-preset-value, #846f5b)var(--brutx-dark-preset-value, #8e7c6d);
+    --brutal-primary-subtle: var(--brutx-light-preset-value, color-mix(in srgb, var(--brutal-primary, #FF6B6B) 12%, var(--brutal-bg, #ffffff)))var(--brutx-dark-preset-value, color-mix(in srgb, var(--brutal-primary, #FF6B6B) 20%, var(--brutal-bg, #141414)));
+    --brutal-secondary-subtle: var(--brutx-light-preset-value, color-mix(in srgb, var(--brutal-secondary, #4ECDC4) 12%, var(--brutal-bg, #ffffff)))var(--brutx-dark-preset-value, color-mix(in srgb, var(--brutal-secondary, #4ECDC4) 20%, var(--brutal-bg, #141414)));
+    --brutal-accent-subtle: var(--brutx-light-preset-value, color-mix(in srgb, var(--brutal-accent, #FFE66D) 20%, var(--brutal-bg, #ffffff)))var(--brutx-dark-preset-value, color-mix(in srgb, var(--brutal-accent, #FFE66D) 20%, var(--brutal-bg, #141414)));
+    --brutal-destructive-subtle: var(--brutx-light-preset-value, color-mix(in srgb, var(--brutal-destructive, #EF476F) 12%, var(--brutal-bg, #ffffff)))var(--brutx-dark-preset-value, color-mix(in srgb, var(--brutal-destructive, #EF476F) 20%, var(--brutal-bg, #141414)));
+    --brutal-success-subtle: var(--brutx-light-preset-value, color-mix(in srgb, var(--brutal-success, #7FB069) 12%, var(--brutal-bg, #ffffff)))var(--brutx-dark-preset-value, color-mix(in srgb, var(--brutal-success, #7FB069) 20%, var(--brutal-bg, #141414)));
+    --brutal-info-subtle: var(--brutx-light-preset-value, color-mix(in srgb, var(--brutal-info, #4A90D9) 12%, var(--brutal-bg, #ffffff)))var(--brutx-dark-preset-value, color-mix(in srgb, var(--brutal-info, #3B82F6) 20%, var(--brutal-bg, #141414)));
+    --brutal-kbd-backlight-glow: var(--brutx-light-preset-value, var(--brutal-bg, #ffffff))var(--brutx-dark-preset-value, var(--brutal-fg, #000000));
 }
 /* @brutx:theme-presets:end */
 
@@ -650,80 +543,80 @@
 }
 
 .border-t-brutal-fg {
-    border-top-color: var(--color-brutal-fg);
+    border-top-color: var(--brutal-fg, var(--color-brutal-fg));
 }
 
 .border-r-brutal-fg {
-    border-right-color: var(--color-brutal-fg);
+    border-right-color: var(--brutal-fg, var(--color-brutal-fg));
 }
 
 .border-brutal-primary {
-    border-color: var(--color-brutal-primary);
+    border-color: var(--brutal-primary, var(--color-brutal-primary));
 }
 
 .border-brutal-secondary {
-    border-color: var(--color-brutal-secondary);
+    border-color: var(--brutal-secondary, var(--color-brutal-secondary));
 }
 
 .border-brutal-accent {
-    border-color: var(--color-brutal-accent);
+    border-color: var(--brutal-accent, var(--color-brutal-accent));
 }
 
 /* 单方向边框颜色变体：spinner 等组件通过 border-{t,r,b,l}-*-{primary,secondary,accent} 指定单侧颜色 */
 .border-t-brutal-primary {
-    border-top-color: var(--color-brutal-primary);
+    border-top-color: var(--brutal-primary, var(--color-brutal-primary));
 }
 
 .border-r-brutal-primary {
-    border-right-color: var(--color-brutal-primary);
+    border-right-color: var(--brutal-primary, var(--color-brutal-primary));
 }
 
 .border-b-brutal-primary {
-    border-bottom-color: var(--color-brutal-primary);
+    border-bottom-color: var(--brutal-primary, var(--color-brutal-primary));
 }
 
 .border-l-brutal-primary {
-    border-left-color: var(--color-brutal-primary);
+    border-left-color: var(--brutal-primary, var(--color-brutal-primary));
 }
 
 .border-t-brutal-secondary {
-    border-top-color: var(--color-brutal-secondary);
+    border-top-color: var(--brutal-secondary, var(--color-brutal-secondary));
 }
 
 .border-r-brutal-secondary {
-    border-right-color: var(--color-brutal-secondary);
+    border-right-color: var(--brutal-secondary, var(--color-brutal-secondary));
 }
 
 .border-b-brutal-secondary {
-    border-bottom-color: var(--color-brutal-secondary);
+    border-bottom-color: var(--brutal-secondary, var(--color-brutal-secondary));
 }
 
 .border-l-brutal-secondary {
-    border-left-color: var(--color-brutal-secondary);
+    border-left-color: var(--brutal-secondary, var(--color-brutal-secondary));
 }
 
 .border-t-brutal-accent {
-    border-top-color: var(--color-brutal-accent);
+    border-top-color: var(--brutal-accent, var(--color-brutal-accent));
 }
 
 .border-r-brutal-accent {
-    border-right-color: var(--color-brutal-accent);
+    border-right-color: var(--brutal-accent, var(--color-brutal-accent));
 }
 
 .border-b-brutal-accent {
-    border-bottom-color: var(--color-brutal-accent);
+    border-bottom-color: var(--brutal-accent, var(--color-brutal-accent));
 }
 
 .border-l-brutal-accent {
-    border-left-color: var(--color-brutal-accent);
+    border-left-color: var(--brutal-accent, var(--color-brutal-accent));
 }
 
 .border-brutal-destructive {
-    border-color: var(--color-brutal-destructive);
+    border-color: var(--brutal-destructive, var(--color-brutal-destructive));
 }
 
 .border-brutal-success {
-    border-color: var(--color-brutal-success);
+    border-color: var(--brutal-success, var(--color-brutal-success));
 }
 
 .rounded-brutal {
@@ -731,222 +624,222 @@
 }
 
 .bg-brutal-bg {
-    background-color: var(--color-brutal-bg);
+    background-color: var(--brutal-bg, var(--color-brutal-bg));
 }
 
 .bg-brutal-fg {
-    background-color: var(--color-brutal-fg);
+    background-color: var(--brutal-fg, var(--color-brutal-fg));
 }
 
 .bg-brutal-primary {
-    background-color: var(--color-brutal-primary);
+    background-color: var(--brutal-primary, var(--color-brutal-primary));
 }
 
 .bg-brutal-secondary {
-    background-color: var(--color-brutal-secondary);
+    background-color: var(--brutal-secondary, var(--color-brutal-secondary));
 }
 
 .bg-brutal-accent {
-    background-color: var(--color-brutal-accent);
+    background-color: var(--brutal-accent, var(--color-brutal-accent));
 }
 
 .bg-brutal-destructive {
-    background-color: var(--color-brutal-destructive);
+    background-color: var(--brutal-destructive, var(--color-brutal-destructive));
 }
 
 .bg-brutal-success {
-    background-color: var(--color-brutal-success);
+    background-color: var(--brutal-success, var(--color-brutal-success));
 }
 
 .bg-brutal-info {
-    background-color: var(--color-brutal-info);
+    background-color: var(--brutal-info, var(--color-brutal-info));
 }
 
 .bg-brutal-muted {
-    background-color: var(--color-brutal-muted);
+    background-color: var(--brutal-muted, var(--color-brutal-muted));
 }
 
 .bg-brutal-overlay {
-    background-color: var(--color-brutal-overlay);
+    background-color: var(--brutal-overlay, var(--color-brutal-overlay));
 }
 
 .bg-brutal-overlay-subtle {
-    background-color: var(--color-brutal-overlay-subtle);
+    background-color: var(--brutal-overlay-subtle, var(--color-brutal-overlay-subtle));
 }
 
 .bg-brutal-fg\/10 {
-    background-color: color-mix(in srgb, var(--color-brutal-fg) 10%, transparent);
+    background-color: color-mix(in srgb, var(--brutal-fg, var(--color-brutal-fg)) 10%, transparent);
 }
 
 .bg-brutal-fg\/20 {
-    background-color: color-mix(in srgb, var(--color-brutal-fg) 20%, transparent);
+    background-color: color-mix(in srgb, var(--brutal-fg, var(--color-brutal-fg)) 20%, transparent);
 }
 
 .bg-brutal-fg\/30 {
-    background-color: color-mix(in srgb, var(--color-brutal-fg) 30%, transparent);
+    background-color: color-mix(in srgb, var(--brutal-fg, var(--color-brutal-fg)) 30%, transparent);
 }
 
 .bg-brutal-primary\/30 {
-    background-color: color-mix(in srgb, var(--color-brutal-primary) 30%, transparent);
+    background-color: color-mix(in srgb, var(--brutal-primary, var(--color-brutal-primary)) 30%, transparent);
 }
 
 .bg-brutal-secondary\/30 {
-    background-color: color-mix(in srgb, var(--color-brutal-secondary) 30%, transparent);
+    background-color: color-mix(in srgb, var(--brutal-secondary, var(--color-brutal-secondary)) 30%, transparent);
 }
 
 .bg-brutal-accent\/20 {
-    background-color: color-mix(in srgb, var(--color-brutal-accent) 20%, transparent);
+    background-color: color-mix(in srgb, var(--brutal-accent, var(--color-brutal-accent)) 20%, transparent);
 }
 
 .bg-brutal-accent\/30 {
-    background-color: color-mix(in srgb, var(--color-brutal-accent) 30%, transparent);
+    background-color: color-mix(in srgb, var(--brutal-accent, var(--color-brutal-accent)) 30%, transparent);
 }
 
 .text-brutal-bg {
-    color: var(--color-brutal-bg);
+    color: var(--brutal-bg, var(--color-brutal-bg));
 }
 
 .text-brutal-fg {
-    color: var(--color-brutal-fg);
+    color: var(--brutal-fg, var(--color-brutal-fg));
 }
 
 .text-brutal-primary {
-    color: var(--color-brutal-primary);
+    color: var(--brutal-primary, var(--color-brutal-primary));
 }
 
 .text-brutal-accent {
-    color: var(--color-brutal-accent);
+    color: var(--brutal-accent, var(--color-brutal-accent));
 }
 
 .text-brutal-destructive {
-    color: var(--color-brutal-destructive);
+    color: var(--brutal-destructive, var(--color-brutal-destructive));
 }
 
 .text-brutal-success {
-    color: var(--color-brutal-success);
+    color: var(--brutal-success, var(--color-brutal-success));
 }
 
 .text-brutal-muted-foreground {
-    color: var(--color-brutal-muted-foreground);
+    color: var(--brutal-muted-foreground, var(--color-brutal-muted-foreground));
 }
 
 .text-brutal-fg\/40 {
-    color: color-mix(in srgb, var(--color-brutal-fg) 40%, transparent);
+    color: color-mix(in srgb, var(--brutal-fg, var(--color-brutal-fg)) 40%, transparent);
 }
 
 .text-brutal-fg\/60 {
-    color: color-mix(in srgb, var(--color-brutal-fg) 60%, transparent);
+    color: color-mix(in srgb, var(--brutal-fg, var(--color-brutal-fg)) 60%, transparent);
 }
 
 .text-brutal-fg\/80 {
-    color: color-mix(in srgb, var(--color-brutal-fg) 80%, transparent);
+    color: color-mix(in srgb, var(--brutal-fg, var(--color-brutal-fg)) 80%, transparent);
 }
 
 .fill-brutal-accent {
-    fill: var(--color-brutal-accent);
+    fill: var(--brutal-accent, var(--color-brutal-accent));
 }
 
 .ring-brutal-ring {
-    --tw-ring-color: var(--color-brutal-ring);
+    --tw-ring-color: var(--brutal-ring, var(--color-brutal-ring));
 }
 
 .outline-brutal-ring {
-    outline-color: var(--color-brutal-ring);
+    outline-color: var(--brutal-ring, var(--color-brutal-ring));
 }
 
 .placeholder\:text-brutal-placeholder::placeholder {
-    color: var(--color-brutal-placeholder);
+    color: var(--brutal-placeholder, var(--color-brutal-placeholder));
 }
 
 .hover\:bg-brutal-muted:hover {
-    background-color: var(--color-brutal-muted);
+    background-color: var(--brutal-muted, var(--color-brutal-muted));
 }
 
 .hover\:bg-brutal-secondary:hover {
-    background-color: var(--color-brutal-secondary);
+    background-color: var(--brutal-secondary, var(--color-brutal-secondary));
 }
 
 .hover\:bg-brutal-destructive:hover {
-    background-color: var(--color-brutal-destructive);
+    background-color: var(--brutal-destructive, var(--color-brutal-destructive));
 }
 
 .hover\:bg-brutal-fg:hover {
-    background-color: var(--color-brutal-fg);
+    background-color: var(--brutal-fg, var(--color-brutal-fg));
 }
 
 .hover\:bg-brutal-accent\/30:hover {
-    background-color: color-mix(in srgb, var(--color-brutal-accent) 30%, transparent);
+    background-color: color-mix(in srgb, var(--brutal-accent, var(--color-brutal-accent)) 30%, transparent);
 }
 
 .hover\:text-brutal-bg:hover {
-    color: var(--color-brutal-bg);
+    color: var(--brutal-bg, var(--color-brutal-bg));
 }
 
 .hover\:text-brutal-fg:hover {
-    color: var(--color-brutal-fg);
+    color: var(--brutal-fg, var(--color-brutal-fg));
 }
 
 .hover\:text-brutal-primary:hover {
-    color: var(--color-brutal-primary);
+    color: var(--brutal-primary, var(--color-brutal-primary));
 }
 
 .focus\:ring-brutal-ring:focus,
 .focus-visible\:ring-brutal-ring:focus-visible,
 .focus-within\:ring-brutal-ring:focus-within {
-    --tw-ring-color: var(--color-brutal-ring);
+    --tw-ring-color: var(--brutal-ring, var(--color-brutal-ring));
 }
 
 .focus\:outline-brutal-ring:focus {
-    outline-color: var(--color-brutal-ring);
+    outline-color: var(--brutal-ring, var(--color-brutal-ring));
 }
 
 .focus\:bg-brutal-accent:focus {
-    background-color: var(--color-brutal-accent);
+    background-color: var(--brutal-accent, var(--color-brutal-accent));
 }
 
 .focus\:text-brutal-fg:focus {
-    color: var(--color-brutal-fg);
+    color: var(--brutal-fg, var(--color-brutal-fg));
 }
 
 .disabled\:bg-brutal-muted:disabled {
-    background-color: var(--color-brutal-muted);
+    background-color: var(--brutal-muted, var(--color-brutal-muted));
 }
 
 .data-\[state\=checked\]\:bg-brutal-primary[data-state="checked"],
 .data-\[state\=active\]\:bg-brutal-primary[data-state="active"],
 .data-\[state\=on\]\:bg-brutal-primary[data-state="on"] {
-    background-color: var(--color-brutal-primary);
+    background-color: var(--brutal-primary, var(--color-brutal-primary));
 }
 
 .data-\[state\=checked\]\:bg-brutal-secondary[data-state="checked"],
 .data-\[state\=active\]\:bg-brutal-secondary[data-state="active"],
 .data-\[state\=on\]\:bg-brutal-secondary[data-state="on"] {
-    background-color: var(--color-brutal-secondary);
+    background-color: var(--brutal-secondary, var(--color-brutal-secondary));
 }
 
 .data-\[state\=checked\]\:bg-brutal-accent[data-state="checked"],
 .data-\[state\=active\]\:bg-brutal-accent[data-state="active"],
 .data-\[state\=open\]\:bg-brutal-accent[data-state="open"] {
-    background-color: var(--color-brutal-accent);
+    background-color: var(--brutal-accent, var(--color-brutal-accent));
 }
 
 .data-\[state\=checked\]\:bg-brutal-success[data-state="checked"],
 .data-\[state\=active\]\:bg-brutal-success[data-state="active"] {
-    background-color: var(--color-brutal-success);
+    background-color: var(--brutal-success, var(--color-brutal-success));
 }
 
 .data-\[state\=checked\]\:bg-brutal-destructive[data-state="checked"] {
-    background-color: var(--color-brutal-destructive);
+    background-color: var(--brutal-destructive, var(--color-brutal-destructive));
 }
 
 .data-\[state\=unchecked\]\:bg-brutal-bg[data-state="unchecked"] {
-    background-color: var(--color-brutal-bg);
+    background-color: var(--brutal-bg, var(--color-brutal-bg));
 }
 
 .data-\[state\=active\]\:text-brutal-fg[data-state="active"],
 .data-\[state\=on\]\:text-brutal-fg[data-state="on"],
 .data-\[state\=open\]\:text-brutal-fg[data-state="open"] {
-    color: var(--color-brutal-fg);
+    color: var(--brutal-fg, var(--color-brutal-fg));
 }
 
 .data-\[state\=active\]\:border-brutal[data-state="active"],
@@ -955,11 +848,11 @@
 }
 
 .data-\[state\=active\]\:ring-brutal-ring[data-state="active"] {
-    --tw-ring-color: var(--color-brutal-ring);
+    --tw-ring-color: var(--brutal-ring, var(--color-brutal-ring));
 }
 
 .data-\[state\=inactive\]\:hover\:bg-brutal-muted[data-state="inactive"]:hover {
-    background-color: var(--color-brutal-muted);
+    background-color: var(--brutal-muted, var(--color-brutal-muted));
 }
 
 @keyframes nb-shrink {

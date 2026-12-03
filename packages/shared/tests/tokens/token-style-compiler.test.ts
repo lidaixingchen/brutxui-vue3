@@ -58,32 +58,31 @@ describe('TokenStyleCompiler', () => {
         expect(standardTheme).not.toContain('--color-brutal-');
     });
 
-    it('compileThemePresetsBlock 生成主题预设区块', () => {
+    it('compileThemePresetsBlock 生成按继承模式选择令牌的预设', () => {
         const result = compiler.compileThemePresetsBlock(4);
         expect(result).toContain('.theme-pastel {');
-        expect(result).toContain('.theme-pastel[data-brutx-color-mode="dark"]');
-        expect(result).toContain('.dark .theme-pastel:where(:not([data-brutx-color-mode]))');
         expect(result).toContain('.theme-mono {');
         expect(result).toContain('.theme-warm {');
         for (const preset of Object.values(THEME_PRESETS)) {
-            expect(result).toContain(`--brutal-item-highlight: ${preset.light.itemHighlight};`);
-            expect(result).toContain(`--brutal-item-highlight-foreground: ${preset.light.itemHighlightForeground};`);
-            expect(result).toContain(`--brutal-item-highlight: ${preset.dark.itemHighlight};`);
-            expect(result).toContain(`--brutal-item-highlight-foreground: ${preset.dark.itemHighlightForeground};`);
+            expect(result).toContain(
+                `--brutal-item-highlight: var(--brutx-light-preset-value, ${preset.light.itemHighlight})var(--brutx-dark-preset-value, ${preset.dark.itemHighlight});`,
+            );
+            expect(result).toContain(
+                `--brutal-item-highlight-foreground: var(--brutx-light-preset-value, ${preset.light.itemHighlightForeground})var(--brutx-dark-preset-value, ${preset.dark.itemHighlightForeground});`,
+            );
         }
-        expect(result.match(/--brutal-primary-subtle: color-mix/g) ?? []).toHaveLength(Object.values(THEME_PRESETS).length * 2);
     });
 
-    it('预设派生色读取运行时变量并保留基础主题 fallback', () => {
+    it('预设派生色读取运行时变量并保留两种模式的基础主题 fallback', () => {
         const result = compiler.compileThemePresetsBlock();
-        const warmLight = result.slice(result.indexOf('.theme-warm {'), result.indexOf('.theme-warm[data-brutx-color-mode="dark"]'));
-        const warmDark = result.slice(result.indexOf('.theme-warm[data-brutx-color-mode="dark"]'));
-        expect(warmLight).toContain(`--brutal-primary: ${THEME_PRESETS.warm.light.primary};`);
-        expect(warmLight).toContain(`var(--brutal-primary, ${BASE_THEME.light.primary})`);
-        expect(warmLight).toContain(`var(--brutal-bg, ${BASE_THEME.light.bg})`);
-        expect(warmDark).toContain(`--brutal-primary: ${THEME_PRESETS.warm.dark.primary};`);
-        expect(warmDark).toContain(`var(--brutal-primary, ${BASE_THEME.dark.primary})`);
-        expect(warmDark).toContain(`var(--brutal-bg, ${BASE_THEME.dark.bg})`);
+        const warm = result.slice(result.indexOf('.theme-warm {'));
+        expect(warm).toContain(
+            `--brutal-primary: var(--brutx-light-preset-value, ${THEME_PRESETS.warm.light.primary})var(--brutx-dark-preset-value, ${THEME_PRESETS.warm.dark.primary});`,
+        );
+        expect(warm).toContain(`var(--brutal-primary, ${BASE_THEME.light.primary})`);
+        expect(warm).toContain(`var(--brutal-bg, ${BASE_THEME.light.bg})`);
+        expect(warm).toContain(`var(--brutal-primary, ${BASE_THEME.dark.primary})`);
+        expect(warm).toContain(`var(--brutal-bg, ${BASE_THEME.dark.bg})`);
     });
 
     it('compileFontStackBlock 生成规范字体栈声明', () => {

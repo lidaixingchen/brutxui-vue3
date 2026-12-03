@@ -37,7 +37,8 @@ const CSS_VAR_PREFIX_PATTERN: RegExp = /^--/;
 const COLOR_MODE_ATTRIBUTE = 'data-brutx-color-mode';
 const LIGHT_SCOPE = `[${COLOR_MODE_ATTRIBUTE}="light"]`;
 const DARK_SCOPE = `[${COLOR_MODE_ATTRIBUTE}="dark"]`;
-const LEGACY_PRESET_MODE = `:where(:not([${COLOR_MODE_ATTRIBUTE}]))`;
+const LIGHT_PRESET_VALUE = 'brutx-light-preset-value';
+const DARK_PRESET_VALUE = 'brutx-dark-preset-value';
 const LIGHT_BACKLIGHT_GLOW = `var(--brutal-bg, ${BASE_THEME.light.bg})`;
 const DARK_BACKLIGHT_GLOW = `var(--brutal-fg, ${BASE_THEME.light.fg})`;
 
@@ -171,6 +172,11 @@ export class TokenStyleCompiler {
             darkVars[`z-index-${entry.name}`] = String(entry.value);
         }
 
+        // initial 启用 var() 的 fallback，空白值跳过另一套令牌。模式开关沿 DOM 继承。
+        lightVars[LIGHT_PRESET_VALUE] = 'initial';
+        lightVars[DARK_PRESET_VALUE] = '';
+        darkVars[LIGHT_PRESET_VALUE] = '';
+        darkVars[DARK_PRESET_VALUE] = 'initial';
         lightVars['brutal-loading-mask-bg'] = BASE_THEME.light.bg;
         darkVars['brutal-loading-mask-bg'] = BASE_THEME.dark.black;
         lightVars['brutal-kbd-backlight-glow'] = LIGHT_BACKLIGHT_GLOW;
@@ -231,22 +237,25 @@ export class TokenStyleCompiler {
             if (preset.description) {
                 blocks.push(`${baseIndent}/* ${preset.description} */`);
             }
-            const selector: string = `.theme-${preset.name}`;
-            const darkSelector: string = `${selector}${DARK_SCOPE}, .dark ${selector}${LEGACY_PRESET_MODE}, ${selector}.dark${LEGACY_PRESET_MODE}`;
-
-            const lightVars: Record<string, string> = this.collectPresetVars(preset.light, preset.name);
+            const lightVars = this.collectPresetVars(preset.light, preset.name);
+            const darkVars = this.collectPresetVars(preset.dark, preset.name);
             for (const entry of SUBTLE_ENTRIES) {
                 lightVars[entry.varName] = entry.buildLight(BASE_THEME.light);
-            }
-            lightVars['brutal-kbd-backlight-glow'] = LIGHT_BACKLIGHT_GLOW;
-            blocks.push(this.formatVarsBlock(selector, lightVars, indentSpaces));
-
-            const darkVars: Record<string, string> = this.collectPresetVars(preset.dark, preset.name);
-            for (const entry of SUBTLE_ENTRIES) {
                 darkVars[entry.varName] = entry.buildDark(BASE_THEME.dark);
             }
+            lightVars['brutal-kbd-backlight-glow'] = LIGHT_BACKLIGHT_GLOW;
             darkVars['brutal-kbd-backlight-glow'] = DARK_BACKLIGHT_GLOW;
-            blocks.push(this.formatVarsBlock(darkSelector, darkVars, indentSpaces));
+
+            const variables = new Set([...Object.keys(lightVars), ...Object.keys(darkVars)]);
+            const presetVars = Object.fromEntries([...variables].map(name => {
+                const light = lightVars[name] ?? CSS_VARS.light[name];
+                const dark = darkVars[name] ?? CSS_VARS.dark[name];
+                const value = light === dark
+                    ? light
+                    : `var(--${LIGHT_PRESET_VALUE}, ${light})var(--${DARK_PRESET_VALUE}, ${dark})`;
+                return [name, value];
+            }));
+            blocks.push(this.formatVarsBlock(`.theme-${preset.name}`, presetVars, indentSpaces));
         }
         return blocks.join('\n\n');
     }

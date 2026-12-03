@@ -11,6 +11,7 @@ vi.mock('../lib/env', () => ({
     safeGetStorageItem: vi.fn(() => null),
     safeSetStorageItem: vi.fn(),
     getDocument: () => document,
+    getMutationObserverCtor: () => MutationObserver,
     getWindow: () => window,
     matchMedia: (q: string) => window.matchMedia(q),
 }))
@@ -450,6 +451,32 @@ describe('useTheme', () => {
                 expect(target.style.getPropertyValue('--brutal-radius')).toBe('')
             })
 
+            it('keeps host updates when the owners release out of creation order', async () => {
+                const target = document.createElement('section')
+                const variable = '--brutal-radius'
+                target.className = 'host theme-warm'
+                target.style.setProperty(variable, '12px', 'important')
+                const first = scope.run(() => createTheme({ target, defaultTheme: 'pastel' }))!
+                const second = scope.run(() => createTheme({ target, defaultTheme: 'classic', defaultColorMode: 'dark' }))!
+                first.initTheme()
+                second.initTheme()
+                second.setCustomVariable(variable, '19px')
+
+                target.classList.add('extra')
+                await Promise.resolve()
+                expect(target.classList.contains('theme-classic')).toBe(true)
+                first.destroy()
+                expect(target.classList.contains('theme-classic')).toBe(true)
+
+                target.className = 'host-updated theme-mono'
+                target.style.cssText = `${variable}: 11px !important; width: 37px;`
+                second.destroy()
+                expect(target.className).toBe('host-updated theme-mono')
+                expect(target.style.getPropertyValue(variable)).toBe('11px')
+                expect(target.style.getPropertyPriority(variable)).toBe('important')
+                expect(target.style.width).toBe('37px')
+            })
+
             it('should handle destroy without init (no mediaQuery)', () => {
                 const theme = scope.run(() => createTheme())!
                 // Should not throw - mediaQuery is null
@@ -778,6 +805,7 @@ describe('useTheme', () => {
                 safeGetStorageItem: vi.fn(() => null),
                 safeSetStorageItem: vi.fn(),
                 getDocument: () => document,
+                getMutationObserverCtor: () => MutationObserver,
                 getWindow: () => window,
                 matchMedia: (q: string) => window.matchMedia(q),
             }))

@@ -26,6 +26,12 @@ afterEach(() => {
     document.documentElement.classList.toggle('dark', rootWasDark)
 })
 
+function cssColor(value: string | undefined): string {
+    const style = document.createElement('span').style
+    style.color = value ?? ''
+    return style.color
+}
+
 function findSurface(root: HTMLElement, id: string): HTMLElement {
     const surface = root.querySelector<HTMLElement>(`[data-theme-surface="${id}"]`)
     if (!surface) throw new Error(`Missing theme surface: ${id}`)
@@ -273,6 +279,31 @@ describe('scoped theme geometry utilities', () => {
 
         scope.setAttribute('data-brutx-color-mode', 'light')
         expect(getComputedStyle(surface).getPropertyValue(background).trim()).toBe(THEME_PRESETS.pastel.light.bg)
+
+        darkParent.classList.add('theme-pastel')
+        const classic = document.createElement('section')
+        classic.className = 'theme-classic bg-brutal-bg text-brutal-fg'
+        classic.setAttribute('data-brutx-color-mode', 'light')
+        darkParent.append(classic)
+        classic.append(scope)
+        scope.removeAttribute('data-brutx-color-mode')
+        surface.classList.add('bg-brutal-bg', 'text-brutal-fg')
+        expect(getComputedStyle(classic).backgroundColor).toBe(cssColor(BASE_THEME.light.bg))
+        expect(getComputedStyle(classic).color).toBe(cssColor(BASE_THEME.light.fg))
+        expect(getComputedStyle(surface).backgroundColor).toBe(cssColor(THEME_PRESETS.pastel.light.bg))
+        expect(getComputedStyle(surface).color).toBe(cssColor(THEME_PRESETS.pastel.light.fg))
+
+        classic.setAttribute('data-brutx-color-mode', 'dark')
+        expect(getComputedStyle(classic).backgroundColor).toBe(cssColor(BASE_THEME.dark.bg))
+        expect(getComputedStyle(surface).backgroundColor).toBe(cssColor(THEME_PRESETS.pastel.dark.bg))
+        expect(getComputedStyle(surface).color).toBe(cssColor(THEME_PRESETS.pastel.dark.fg))
+
+        scope.className = 'theme-warm'
+        expect(getComputedStyle(surface).backgroundColor).toBe(cssColor(THEME_PRESETS.warm.dark.bg))
+        classic.setAttribute('data-brutx-color-mode', 'light')
+        expect(getComputedStyle(surface).backgroundColor).toBe(cssColor(THEME_PRESETS.warm.light.bg))
+        surface.style.setProperty(background, CUSTOM_BACKGROUND)
+        expect(getComputedStyle(surface).backgroundColor).toBe(cssColor(CUSTOM_BACKGROUND))
     })
 })
 
@@ -289,6 +320,11 @@ describe('theme instance targets', () => {
         const firstHost = document.body.appendChild(document.createElement('div'))
         const secondHost = document.body.appendChild(document.createElement('div'))
         const showInner = ref(true)
+        const updateHost = ref(false)
+        const radius = '--brutal-radius'
+        const hostRadius = '11px'
+        const themeRadius = '19px'
+        const siteWidth = '200px'
         const portalAnchorSelector = '[data-theme-surface="inner-trigger"]'
         const portalSelector = '[data-theme-surface="inner-portal"]'
         let innerTheme!: UseThemeReturn
@@ -296,7 +332,15 @@ describe('theme instance targets', () => {
             setup() {
                 const target = shallowRef<HTMLElement | null>(null)
                 innerTheme = provideTheme({ target, defaultTheme: 'classic', defaultColorMode: 'light' })
-                return () => h('section', { ref: target }, [
+                return () => h('section', {
+                    ref: target,
+                    class: updateHost.value ? 'layout-changed theme-warm' : 'layout',
+                    style: updateHost.value ? `width: ${siteWidth}; ${radius}: ${hostRadius} !important;` : '',
+                    'data-theme-surface': 'inner-scope',
+                }, [
+                    h('div', { class: 'bg-brutal-bg text-brutal-fg', 'data-theme-surface': 'inner-colors' }),
+                    h('div', { class: 'theme-pastel bg-brutal-bg text-brutal-fg', 'data-theme-surface': 'bare-pastel' }),
+                    h('div', { class: 'theme-warm bg-brutal-bg text-brutal-fg', 'data-theme-surface': 'bare-warm' }),
                     h(Button, { 'data-theme-surface': 'inner', style: { transition: 'none' } }, () => 'Inner'),
                     h('code', { class: 'language-ts' }, [
                         h('span', { class: 'token comment', 'data-theme-surface': 'inner-comment' }, '// snippet'),
@@ -327,12 +371,7 @@ describe('theme instance targets', () => {
         first.mount(firstHost)
         second.mount(secondHost)
         const readToken = (element: Element, name: string) => getComputedStyle(element).getPropertyValue(name).trim()
-        const color = (value: string | undefined) => {
-            const style = document.createElement('span').style
-            style.color = value ?? ''
-            return style.color
-        }
-        const readBackground = (element: Element) => color(readToken(element, '--brutal-bg'))
+        const readBackground = (element: Element) => cssColor(readToken(element, '--brutal-bg'))
         const rootClasses = root.className
         const outer = findSurface(firstHost, 'outer')
         const inner = findSurface(firstHost, 'inner')
@@ -340,34 +379,51 @@ describe('theme instance targets', () => {
         const secondTheme = second.runWithContext(useTheme)
         try {
             const anchor = firstHost.querySelector(portalAnchorSelector)!
-            const radius = '--brutal-radius'
+            const innerScope = findSurface(firstHost, 'inner-scope')
+            const colors = findSurface(firstHost, 'inner-colors')
+            const barePastel = findSurface(firstHost, 'bare-pastel')
+            const bareWarm = findSurface(firstHost, 'bare-warm')
             const portal = () => document.querySelector<HTMLElement>(portalSelector)
-            expect(readBackground(outer)).toBe(color(THEME_PRESETS.pastel.dark.bg))
-            expect(readBackground(inner)).toBe(color(BASE_THEME.light.bg))
+            expect(readBackground(outer)).toBe(cssColor(THEME_PRESETS.pastel.dark.bg))
+            expect(readBackground(inner)).toBe(cssColor(BASE_THEME.light.bg))
+            expect(getComputedStyle(colors).backgroundColor).toBe(cssColor(BASE_THEME.light.bg))
+            expect(getComputedStyle(colors).color).toBe(cssColor(BASE_THEME.light.fg))
+            expect(getComputedStyle(barePastel).backgroundColor).toBe(cssColor(THEME_PRESETS.pastel.light.bg))
+            expect(getComputedStyle(barePastel).color).toBe(cssColor(THEME_PRESETS.pastel.light.fg))
+            expect(getComputedStyle(bareWarm).backgroundColor).toBe(cssColor(THEME_PRESETS.warm.light.bg))
             const comment = findSurface(firstHost, 'inner-comment')
             const lightCommentColor = getComputedStyle(comment).color
             expect(lightCommentColor).toBe('rgb(107, 114, 128)')
             expect(readToken(inner, radius)).toBe(BASE_THEME.light.radius)
-            expect(readBackground(secondButton)).toBe(color(THEME_PRESETS.warm.dark.bg))
-            await expect.poll(() => portal() && readBackground(portal()!)).toBe(color(BASE_THEME.light.bg))
+            expect(readBackground(secondButton)).toBe(cssColor(THEME_PRESETS.warm.dark.bg))
+            await expect.poll(() => portal() && readBackground(portal()!)).toBe(cssColor(BASE_THEME.light.bg))
             expect(portal()!.closest('[data-brutx-color-mode]')?.getAttribute('data-brutx-color-mode')).toBe('light')
             expect(portal()!.closest('.theme-classic')).not.toBeNull()
             expect(anchor.parentElement?.contains(portal())).toBe(false)
 
             innerTheme.setTheme('pastel')
-            expect(readBackground(inner)).toBe(color(THEME_PRESETS.pastel.light.bg))
+            expect(readBackground(inner)).toBe(cssColor(THEME_PRESETS.pastel.light.bg))
             await expect.poll(() => getComputedStyle(portal()!).backgroundColor).toBe('rgb(250, 249, 246)')
             innerTheme.applyColorMode('dark')
-            expect(readBackground(inner)).toBe(color(THEME_PRESETS.pastel.dark.bg))
+            expect(readBackground(inner)).toBe(cssColor(THEME_PRESETS.pastel.dark.bg))
             expect(getComputedStyle(comment).color).toBe('rgb(156, 163, 175)')
+            expect(getComputedStyle(barePastel).backgroundColor).toBe(cssColor(THEME_PRESETS.pastel.dark.bg))
+            expect(getComputedStyle(bareWarm).backgroundColor).toBe(cssColor(THEME_PRESETS.warm.dark.bg))
             await expect.poll(() => portal()!.closest('[data-brutx-color-mode]')?.getAttribute('data-brutx-color-mode')).toBe('dark')
-            innerTheme.setCustomVariable(radius, '19px')
+            innerTheme.setCustomVariable(radius, themeRadius)
+            updateHost.value = true
+            await nextTick()
+            await expect.poll(() => innerScope.className).toBe('layout-changed theme-pastel dark')
+            expect(innerScope.style.width).toBe(siteWidth)
             secondTheme.applyColorMode('light')
             secondTheme.setTheme('mono')
-            expect(getComputedStyle(inner).borderTopLeftRadius).toBe('19px')
-            await expect.poll(() => getComputedStyle(portal()!).borderTopLeftRadius).toBe('19px')
+            expect(getComputedStyle(inner).borderTopLeftRadius).toBe(themeRadius)
+            await expect.poll(() => getComputedStyle(portal()!).borderTopLeftRadius).toBe(themeRadius)
+            expect(getComputedStyle(portal()!).backgroundColor).toBe(cssColor(THEME_PRESETS.pastel.dark.bg))
+            expect(getComputedStyle(portal()!).color).toBe(cssColor(THEME_PRESETS.pastel.dark.fg))
+            expect(portal()!.closest('.theme-pastel')).not.toBeNull()
             expect(getComputedStyle(outer).borderTopLeftRadius).toBe(THEME_PRESETS.pastel.dark.radius)
-            expect(readBackground(secondButton)).toBe(color(THEME_PRESETS.mono.light.bg))
+            expect(readBackground(secondButton)).toBe(cssColor(THEME_PRESETS.mono.light.bg))
             expect(root.className).toBe(rootClasses)
             expect(localStorage.getItem('brutx-theme')).toBe('pastel')
             expect(localStorage.getItem('brutx-color-mode')).toBe('dark')
@@ -375,7 +431,11 @@ describe('theme instance targets', () => {
             showInner.value = false
             await nextTick()
             expect(portal()).toBeNull()
-            expect(readBackground(outer)).toBe(color(THEME_PRESETS.pastel.dark.bg))
+            expect(innerScope.className).toBe('layout-changed theme-warm')
+            expect(innerScope.style.getPropertyValue(radius)).toBe(hostRadius)
+            expect(innerScope.style.getPropertyPriority(radius)).toBe('important')
+            expect(innerScope.style.width).toBe(siteWidth)
+            expect(readBackground(outer)).toBe(cssColor(THEME_PRESETS.pastel.dark.bg))
         } finally {
             second.unmount()
             first.unmount()
