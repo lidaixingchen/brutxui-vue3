@@ -140,7 +140,7 @@ describe('real v-calendar selection events', () => {
         await click(day(14))
         const previews = [[range(14, 14)]]
         if (hover) {
-            day(18).dispatchEvent(new MouseEvent('mouseenter'))
+            day(18).dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse' }))
             await flushPromises()
             previews.push([range(14, 18)])
         }
@@ -169,12 +169,12 @@ describe('real v-calendar selection events', () => {
         const wrapper = mount(DatePickerRangePanel, { ...options, props: { modelValue: range(10, 11) } })
         await waitForCalendar()
         await click(day(14))
-        day(18).dispatchEvent(new MouseEvent('mouseenter'))
+        day(18).dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse' }))
         await flushPromises()
 
         await wrapper.setProps({ modelValue: range(14, 18) })
         await flushPromises()
-        day(19).dispatchEvent(new MouseEvent('mouseenter'))
+        day(19).dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse' }))
         await flushPromises()
         expect(wrapper.emitted('update:modelValue')).toEqual([[range(14, 14)], [range(14, 18)], [range(14, 19)]])
 

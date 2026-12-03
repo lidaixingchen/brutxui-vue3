@@ -1,11 +1,11 @@
 import { nextTick } from 'vue'
 
-type CalendarDayEvents = Record<string, (event: Event) => void>
+export type CalendarDayEvents = Record<string, (event: Event) => void>
 
 export function useCalendarDayEvents() {
     let dayUpdates: Array<() => void> | undefined
 
-    function dayListeners(listeners: CalendarDayEvents, completeDayEvent?: () => void): CalendarDayEvents {
+    function dayListeners(listeners: CalendarDayEvents, completeDayEvent?: (event: Event) => void): CalendarDayEvents {
         return Object.fromEntries(Object.entries(listeners).map(([name, listener]) => [
             name,
             (event: Event) => {
@@ -14,7 +14,7 @@ export function useCalendarDayEvents() {
                 dayUpdates = updates
                 try {
                     listener(event)
-                    if (!updates.length) completeDayEvent?.()
+                    if (!updates.length) completeDayEvent?.(event)
                 } finally {
                     dayUpdates = previous
                 }

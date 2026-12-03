@@ -112,6 +112,13 @@ it('moves to an external cross-year range during a preview and starts a new draf
     await userEvent.keyboard('[Enter]')
     const newStart = new Date(2031, 7, 22)
     await expect.poll(() => updates.at(-1)).toEqual([newStart, newStart])
+
+    const hoveredDay = await calendarDay(24)
+    hoveredDay.dispatchEvent(new MouseEvent('mouseenter'))
+    await nextTick()
+    expect(updates).toEqual([range(14, 14), range(14, 18), [newStart, newStart]])
+    await userEvent.hover(hoveredDay)
+    await expect.poll(() => updates.at(-1)).toEqual([newStart, new Date(2031, 7, 24)])
 })
 
 it('restores the latest accepted range when a controlled parent rejects clear during a second preview', async () => {
@@ -189,8 +196,8 @@ it('continues the latest batched preview across months and keeps the endpoint mo
     await userEvent.click(await calendarDay(28))
     await expect.poll(() => value.value).toEqual([start, start])
     await expect.poll(() => findDay(30)).toBeDefined()
-    findDay(29)!.dispatchEvent(new MouseEvent('mouseenter'))
-    findDay(30)!.dispatchEvent(new MouseEvent('mouseenter'))
+    findDay(29)!.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse' }))
+    findDay(30)!.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse' }))
     await expect.poll(() => value.value).toEqual([start, new Date(2026, 5, 30)])
 
     const juneEnd = await calendarDay(30)

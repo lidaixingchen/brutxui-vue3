@@ -22,33 +22,75 @@ const emit = defineEmits<{
 type CalendarContext = ReturnType<typeof createDatePicker>
 type CalendarInstance = Pick<CalendarContext, 'move' | 'updateValue'> & {
     isDragging: boolean
+    calendarRef: CalendarContext['calendarRef']['value']
     dateParts: CalendarContext['dateParts']['value']
     locale: CalendarContext['locale']['value']
 }
 const calendar = useTemplateRef<CalendarInstance>('calendar')
 const selection = computed(() => mapCalendarValue(props.modelValue, toCalendarDate))
 
-function selectionPage(value: Date | CalendarRange | null) {
+function selectionDate(value: Date | CalendarRange | null) {
     const date = value instanceof Date ? value : value?.start
-    if (!date || !Number.isFinite(date.getTime())) return undefined
+    return date && Number.isFinite(date.getTime()) ? date : undefined
+}
+
+function pageForDate(date: Date) {
     return { year: date.getFullYear(), month: date.getMonth() + 1 }
 }
 
-const initialPage = computed(() => selectionPage(selection.value) ?? selectionPage(toCalendarDate(new Date())))
+function isSameMonth(a: Date, b: Date | undefined) {
+    return a.getFullYear() === b?.getFullYear() && a.getMonth() === b.getMonth()
+}
+
+const initialPage = computed(() => pageForDate(selectionDate(selection.value) ?? toCalendarDate(new Date())))
 let completedRange: CalendarRange | undefined
+let pendingDayFocus: HTMLElement | undefined
+
+function focusSelectionDay(container: HTMLElement, date: Date, locale: CalendarInstance['locale']) {
+    const firstDay = new Date(date)
+    firstDay.setDate(1)
+    const pane = container.querySelector(
+        `.vc-pane-layout:not([class*="-leave-active"]) .vc-day.in-month.id-${locale.getDayId(firstDay)}`,
+    )?.closest('.vc-pane-layout')
+    const enabledDay = '.vc-day-content[aria-disabled="false"]'
+    const selected = pane?.querySelector<HTMLElement>(`.vc-day.in-month.id-${locale.getDayId(date)} ${enabledDay}`)
+    const fallback = pane?.querySelector<HTMLElement>(`.vc-day.in-month ${enabledDay}`)
+    const target = selected ?? fallback
+    target?.focus({ preventScroll: true })
+}
 
 watch(selection, async (value, previous) => {
     const echoedRange = value && !(value instanceof Date) && completedRange
         && isSameCalendarRange(value, completedRange)
     completedRange = undefined
-    const page = selectionPage(value)
-    const previousPage = selectionPage(previous)
+    const date = selectionDate(value)
     // 范围完成时保留结束日期所在的页面，外部跨月更新定位到范围起点。
-    if (echoedRange || !page || (page.year === previousPage?.year && page.month === previousPage.month)) return
+    if (echoedRange || !date || isSameMonth(date, selectionDate(previous))) return
     await nextTick()
-    const currentPage = selectionPage(selection.value)
-    if (page.year === currentPage?.year && page.month === currentPage.month) {
-        void calendar.value?.move(page, { transition: 'none' })
+    const instance = calendar.value
+    if (!instance || !isSameMonth(date, selectionDate(selection.value))) return
+
+    const calendarElement = instance.calendarRef?.containerRef
+    const container = calendarElement instanceof HTMLElement ? calendarElement : undefined
+    const active = container?.ownerDocument.activeElement
+    if (active instanceof HTMLElement && container?.contains(active) && active.matches('.vc-day-content')) {
+        pendingDayFocus = active
+    } else if (active !== container?.ownerDocument.body) {
+        pendingDayFocus = undefined
+    }
+
+    const moved = await instance.move(pageForDate(date), { transition: 'none' })
+    await nextTick()
+    const currentDate = selectionDate(selection.value)
+    if (currentDate && !isSameMonth(date, currentDate)) return
+
+    const previousDay = pendingDayFocus
+    pendingDayFocus = undefined
+    if (!moved || !currentDate || !previousDay || !container?.isConnected) return
+    const { activeElement, body } = container.ownerDocument
+    // 网格替换时只延续当前实例原本持有的日期焦点。
+    if (activeElement === previousDay || (activeElement === body && !previousDay.isConnected)) {
+        focusSelectionDay(container, currentDate, instance.locale)
     }
 })
 

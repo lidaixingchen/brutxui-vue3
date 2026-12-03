@@ -8,7 +8,7 @@ import { datePickerPanelVariants, datePickerShortcutListVariants, datePickerShor
 import { type DatePickerRangeShortcut, type DateRange } from './types'
 import { isDateWithinBounds, resolveRangeShortcutValue } from './date-picker-utils'
 import DatePickerPanelFooter from './DatePickerPanelFooter.vue'
-import { useCalendarDayEvents } from './calendar-day-events'
+import { useCalendarDayEvents, type CalendarDayEvents } from './calendar-day-events'
 import { CalendarComponent } from './calendar-component'
 import { type CalendarRange, useCalendarRangePreview } from './calendar-range-preview'
 import './panel-styles.css'
@@ -72,6 +72,20 @@ const { modelValue: calendarModelValue, hasPreview, finishPreview, cancelPreview
 watch(() => calendar.value?.isDragging, (isDragging) => {
     if (isDragging === false) finishPreview()
 })
+
+function rangeDayListeners({ mouseenter, ...listeners }: CalendarDayEvents, dayDisabled: boolean) {
+    return dayListeners({
+        ...listeners,
+        pointermove(event) {
+            // 网格移动会触发静止指针的 mouseenter，范围预览只响应指针移动。
+            if (event instanceof PointerEvent && event.pointerType !== 'touch') mouseenter?.(event)
+        },
+    }, event => {
+        if (event.type === 'click' || (event instanceof KeyboardEvent && (event.key === 'Enter' || event.key === ' '))) {
+            completeCalendarRange(dayDisabled)
+        }
+    })
+}
 
 function completeCalendarRange(dayDisabled: boolean) {
     if (dayDisabled || !hasPreview() || !calendar.value || calendar.value.isDragging) return
@@ -259,7 +273,7 @@ function getShortcutClasses(shortcut: DatePickerRangeShortcut): string {
                         <div
                             v-bind="dayProps"
                             :class="getDayClasses(day, dayProps.class)"
-                            v-on="dayListeners(dayEvents, () => completeCalendarRange(day.isDisabled))"
+                            v-on="rangeDayListeners(dayEvents, day.isDisabled)"
                         >
                             {{ day.label }}
                         </div>

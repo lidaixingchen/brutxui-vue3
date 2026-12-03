@@ -42,7 +42,10 @@ function mountCalendar(component: Component, initial: Date | DateRange, props = 
 }
 
 const title = () => document.querySelector('.vc-title')?.textContent?.trim()
-const dayContent = '.vc-day:not(.is-not-in-month) [role="button"]'
+const dayContent = '.vc-pane-layout:not([class*="-leave-active"]) .vc-day.in-month [role="button"]'
+const dateButton = (day: number, container: ParentNode = document) =>
+    Array.from(container.querySelectorAll<HTMLElement>(dayContent))
+        .find(button => button.textContent?.trim() === String(day))
 const selectedDays = () => Array.from(document.querySelectorAll(`${dayContent}.brutal-selected-content`))
     .map(element => Number(element.textContent?.trim()))
 
@@ -74,8 +77,44 @@ it.each([
     await expect.poll(title).toBe('August 2031')
     await expect.poll(selectedDays).toEqual(range ? [18, 19, 20] : [18])
     expect(document.activeElement).toBe(navigation)
+
+    dateButton(18)!.focus()
+    value.value = selection(2032, 8, 15, 16)
+    await nextTick()
+    value.value = selection(2032, 9, 21, 22)
+    await expect.poll(title).toBe('October 2032')
+    await expect.poll(() => document.activeElement).toBe(dateButton(21))
+    await userEvent.keyboard('[ArrowRight]')
+    await expect.poll(() => document.activeElement).toBe(dateButton(22))
     expect(updates).toEqual([])
     expect(changes).toEqual([])
+})
+
+it('leaves focus in a different calendar or an outside control during replacement', async () => {
+    const value = ref(new Date(2026, 4, 10))
+    wrapper = mount(defineComponent({
+        setup() {
+            provideLocale(en)
+            return () => h('div', [
+                h('div', { id: 'updated-calendar' }, [h(DatePickerPanel, { modelValue: value.value })]),
+                h('div', { id: 'other-calendar' }, [h(DatePickerPanel, { modelValue: new Date(2026, 7, 10) })]),
+                h('button', { type: 'button' }, 'Outside'),
+            ])
+        },
+    }))
+    const otherCalendar = wrapper.element.querySelector('#other-calendar')!
+    await expect.poll(() => dateButton(10, otherCalendar)).toBeDefined()
+    const otherDay = dateButton(10, otherCalendar)!
+    otherDay.focus()
+    value.value = new Date(2031, 7, 18)
+    await expect.poll(title).toBe('August 2031')
+    expect(document.activeElement).toBe(otherDay)
+
+    const outside = wrapper.element.lastElementChild as HTMLButtonElement
+    outside.focus()
+    value.value = new Date(2031, 8, 19)
+    await expect.poll(title).toBe('September 2031')
+    expect(document.activeElement).toBe(outside)
 })
 
 it.each([
