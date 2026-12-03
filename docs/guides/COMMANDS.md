@@ -160,7 +160,9 @@ Bench 要求两份结果包含同一组有效测量；缺失、损坏或测试�
 | `pnpm --filter docs test` | 运行文档站双语路由单元测试 | 根目录 |
 | `pnpm test:docs:site` | 在临时本地端口预览已有产物，检查服务端渲染和 Chrome 换语言交互 | 根目录 |
 
-`docs:api`、`docs:api:full` 与 `docs:api:vue` 输出供包内阅读的 Markdown 文档。VitePress 使用的结构化双语 API 数据由 `docs:manifest` 经共享 API collector 独立生成，不由上述 Markdown 命令生成。文档开发参数会传给 VitePress，例如：
+`docs:api`、`docs:api:full` 与 `docs:api:vue` 输出供包内阅读的 Markdown 文档。生成器在 `packages/ui/docs/api/.api-docs-ownership.json` 分别登记 Vue 与 TypeDoc 产物。只运行一类生成器时，另一类产物保留。若目标路径已有未登记文件，命令会列出冲突路径并停止。迁移旧输出时，先将整个 `packages/ui/docs/api` 移到其他位置，再运行生成命令，最后将手写文件迁回可用路径。
+
+VitePress 使用的结构化双语 API 数据由 `docs:manifest` 经共享 API collector 独立生成，不由上述 Markdown 命令生成。文档开发参数会传给 VitePress，例如：
 
 ```bash
 pnpm --filter docs dev -- --host 127.0.0.1 --port 5180

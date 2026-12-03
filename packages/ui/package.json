@@ -551,7 +551,7 @@
         "size": "size-limit",
         "size:why": "size-limit --why",
         "check:isolation": "tsx scripts/check-bundle-isolation.ts",
-        "docs:api": "typedoc",
+        "docs:api": "tsx scripts/generate-api-docs.ts --typedoc-only",
         "docs:api:full": "tsx scripts/generate-api-docs.ts",
         "docs:api:vue": "tsx scripts/generate-api-docs.ts --skip-typedoc",
         "docs:manifest": "tsx scripts/generate-component-api.ts",

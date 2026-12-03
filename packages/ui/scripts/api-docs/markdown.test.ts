@@ -3,7 +3,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { expect, it } from 'vitest'
 import type { ApiComponent } from '../../../../apps/docs/.vitepress/api-types.js'
-import { createComponentDoc, renderComponentMarkdown, writeApiMarkdown } from './markdown.js'
+import { collectApiMarkdown, createComponentDoc, renderComponentMarkdown } from './markdown.js'
+import { publishApiDocuments } from './publication.js'
 
 const source = { file: 'packages/ui/src/components/input/Input.vue' }
 const component: ApiComponent = {
@@ -59,7 +60,7 @@ it('索引、侧栏和类型汇总与公开页面同步，并清理失效页面'
     fs.writeFileSync(path.join(composableDirectory, 'README.md'), '# TypeDoc')
     fs.writeFileSync(path.join(composableDirectory, 'functions', 'useLocale.md'), '# useLocale')
     try {
-        writeApiMarkdown(output, [createComponentDoc(component, 'component:input')], [{
+        const vue = collectApiMarkdown([createComponentDoc(component, 'component:input')], [{
             name: 'useLocale',
             filePath: 'src/composables/useLocale.ts',
             exports: [{
@@ -70,16 +71,17 @@ it('索引、侧栏和类型汇总与公开页面同步，并清理失效页面'
                 importPaths: ['brutx-ui-vue/composables'],
             }],
         }])
+        publishApiDocuments(output, { vue })
 
-        expect(fs.readdirSync(componentDirectory).sort()).toEqual(['Editions.md', 'Input.md'])
-        expect(fs.readdirSync(composableDirectory).sort()).toEqual(['Patterns.md', 'README.md', 'functions', 'useLocale.md'])
+        expect(fs.readdirSync(componentDirectory).sort()).toEqual(['CalendarComponent.md', 'Editions.md', 'Input.md'])
+        expect(fs.readdirSync(composableDirectory).sort()).toEqual(['Patterns.md', 'README.md', 'functions', 'useClearableSelection.md', 'useLocale.md'])
         expect(fs.readFileSync(path.join(composableDirectory, 'functions', 'useLocale.md'), 'utf8')).toBe('# useLocale')
         expect(fs.readFileSync(path.join(output, 'index.md'), 'utf8')).toContain('./composables/useLocale.md')
         expect(fs.readFileSync(path.join(output, '.vitepress', 'sidebar.ts'), 'utf8')).toContain('/api/components/Input')
         expect(fs.readFileSync(path.join(output, 'types.md'), 'utf8')).toContain('"modelValue"?: string | null | undefined')
-        writeApiMarkdown(output, [], [])
-        expect(fs.readdirSync(componentDirectory)).toEqual(['Editions.md'])
-        expect(fs.readdirSync(composableDirectory).sort()).toEqual(['Patterns.md', 'README.md', 'functions'])
+        publishApiDocuments(output, { vue: collectApiMarkdown([], []) })
+        expect(fs.readdirSync(componentDirectory).sort()).toEqual(['CalendarComponent.md', 'Editions.md'])
+        expect(fs.readdirSync(composableDirectory).sort()).toEqual(['Patterns.md', 'README.md', 'functions', 'useClearableSelection.md'])
     } finally {
         fs.rmSync(output, { recursive: true, force: true })
     }

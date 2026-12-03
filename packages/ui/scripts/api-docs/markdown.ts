@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { CATEGORY_LABELS_ZH, COMPONENT_METADATA } from 'brutx-shared-vue'
 import type { ApiEntryContract } from 'brutx-shared-vue/api-contract'
+import type { GeneratedOutput } from 'brutx-shared-vue/generation'
 import ts from 'typescript'
 import { parse } from 'vue/compiler-sfc'
 // eslint-disable-next-line no-restricted-imports
@@ -208,47 +209,18 @@ function renderTypes(components: readonly ComponentDoc[], composables: readonly 
     return lines.join('\n')
 }
 
-function generatedPage(contents: string, name: string, kind: typeof COMPONENT_DIRECTORY | typeof COMPOSABLE_DIRECTORY): boolean {
-    const [heading, spacer, marker] = contents.split(/\r?\n/u)
-    if (heading.startsWith('# ') && spacer === '' && marker === GENERATOR_MARK) return true
-    // 识别旧版输出的标题和源码元数据，保留其他文档。
-    if (heading !== `# ${path.basename(name, '.md')}`) return false
-    if (kind === COMPONENT_DIRECTORY) {
-        return /^## 基本信息\r?\n\r?\n\| 属性 \| 值 \|\r?\n[^\r\n]+\r?\n\| 文件路径 \| `src\/components\/.+\.vue` \|$/mu.test(contents)
-    }
-    return /^\*\*文件路径\*\*:? `src\/composables\/.+\.ts`$/mu.test(contents)
-        && (/^## 函数签名$/mu.test(contents) || /^## \w+\r?\n\r?\n```typescript\r?\nimport /mu.test(contents))
-}
-
-function writePages(output: string, kind: typeof COMPONENT_DIRECTORY | typeof COMPOSABLE_DIRECTORY, pages: ReadonlyMap<string, string>): void {
-    const directory = path.join(output, kind)
-    fs.mkdirSync(directory, { recursive: true })
-    for (const [name, contents] of pages) {
-        const file = path.join(directory, name)
-        const existing = fs.lstatSync(file, { throwIfNoEntry: false })
-        if (existing && (!existing.isFile() || !generatedPage(fs.readFileSync(file, 'utf8'), name, kind))) {
-            throw new Error(`API_MARKDOWN_PATH_CONFLICT ${file}`)
-        }
-        fs.writeFileSync(file, contents)
-    }
-    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
-        if (entry.isFile() && entry.name.endsWith('.md') && !pages.has(entry.name)) {
-            const file = path.join(directory, entry.name)
-            if (generatedPage(fs.readFileSync(file, 'utf8'), entry.name, kind)) fs.unlinkSync(file)
-        }
-    }
-}
-
-export function writeApiMarkdown(output: string, components: readonly ComponentDoc[], composables: readonly ComposableDoc[]): void {
-    writePages(output, COMPONENT_DIRECTORY, new Map(components.map(doc => [
-        `${doc.component.name}.md`, renderComponentMarkdown(doc),
-    ])))
-    writePages(output, COMPOSABLE_DIRECTORY, new Map(composables.map(doc => [
-        `${doc.slug ?? doc.name}.md`, renderComposableMarkdown(doc),
-    ])))
-    const configDirectory = path.join(output, '.vitepress')
-    fs.mkdirSync(configDirectory, { recursive: true })
-    fs.writeFileSync(path.join(output, 'index.md'), renderIndex(components, composables))
-    fs.writeFileSync(path.join(output, 'types.md'), renderTypes(components, composables))
-    fs.writeFileSync(path.join(configDirectory, 'sidebar.ts'), renderSidebar(components, composables))
+export function collectApiMarkdown(components: readonly ComponentDoc[], composables: readonly ComposableDoc[]): GeneratedOutput[] {
+    return [
+        ...components.map(doc => ({
+            relativePath: `${COMPONENT_DIRECTORY}/${doc.component.name}.md`,
+            content: renderComponentMarkdown(doc),
+        })),
+        ...composables.map(doc => ({
+            relativePath: `${COMPOSABLE_DIRECTORY}/${doc.slug ?? doc.name}.md`,
+            content: renderComposableMarkdown(doc),
+        })),
+        { relativePath: 'index.md', content: renderIndex(components, composables) },
+        { relativePath: 'types.md', content: renderTypes(components, composables) },
+        { relativePath: '.vitepress/sidebar.ts', content: renderSidebar(components, composables) },
+    ]
 }
