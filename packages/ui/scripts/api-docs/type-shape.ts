@@ -22,6 +22,11 @@ function isBuiltInTypeAlias(symbol: ts.Symbol): boolean {
         && Boolean(symbol.declarations?.some(declaration => path.dirname(declaration.getSourceFile().fileName) === TYPESCRIPT_LIBRARY_DIRECTORY))
 }
 
+function isTypeReference(type: ts.Type): type is ts.TypeReference {
+    return (type.flags & ts.TypeFlags.Object) !== 0
+        && ((type as ts.ObjectType).objectFlags & ts.ObjectFlags.Reference) !== 0
+}
+
 function typeSymbols(type: ts.Type, checker: ts.TypeChecker): ts.Symbol[] {
     const output: ts.Symbol[] = []
     const seenSymbols = new Set<ts.Symbol>()
@@ -45,8 +50,8 @@ function typeSymbols(type: ts.Type, checker: ts.TypeChecker): ts.Symbol[] {
             return
         }
 
-        if (current.objectFlags & ts.ObjectFlags.Reference) {
-            for (const argument of checker.getTypeArguments(current as ts.TypeReference)) visit(argument, depth + 1)
+        if (isTypeReference(current)) {
+            for (const argument of checker.getTypeArguments(current)) visit(argument, depth + 1)
         }
 
         if (current.aliasSymbol) {
@@ -154,16 +159,16 @@ function collectLiterals(type: ts.Type, checker: ts.TypeChecker): string[] {
         if (depth > MAX_TYPE_WALK_DEPTH || seen.has(current)) return
         seen.add(current)
 
-        if (current.flags & ts.TypeFlags.StringLiteral) {
-            values.add(JSON.stringify((current as ts.StringLiteralType).value))
+        if (current.isStringLiteral()) {
+            values.add(JSON.stringify(current.value))
             return
         }
-        if (current.flags & ts.TypeFlags.NumberLiteral) {
-            values.add(String((current as ts.NumberLiteralType).value))
+        if (current.isNumberLiteral()) {
+            values.add(String(current.value))
             return
         }
         if (current.flags & ts.TypeFlags.BooleanLiteral) {
-            values.add((current as ts.IntrinsicType).intrinsicName)
+            values.add(checker.typeToString(current))
             return
         }
         if (current.flags & ts.TypeFlags.Null) {
@@ -180,8 +185,9 @@ function collectLiterals(type: ts.Type, checker: ts.TypeChecker): string[] {
             return
         }
         if (current.flags & ts.TypeFlags.EnumLike) {
-            for (const member of checker.getPropertiesOfType(current)) {
-                const value = checker.getConstantValue(member as ts.EnumMember)
+            for (const declaration of current.getSymbol()?.getDeclarations() ?? []) {
+                if (!ts.isEnumMember(declaration)) continue
+                const value = checker.getConstantValue(declaration)
                 if (typeof value === 'string') values.add(JSON.stringify(value))
                 else if (typeof value === 'number') values.add(String(value))
             }
@@ -190,8 +196,8 @@ function collectLiterals(type: ts.Type, checker: ts.TypeChecker): string[] {
             const declaration = current.aliasSymbol.declarations?.find(ts.isTypeAliasDeclaration)
             if (declaration) visit(checker.getDeclaredTypeOfSymbol(current.aliasSymbol), depth + 1)
         }
-        if (current.objectFlags & ts.ObjectFlags.Reference) {
-            for (const argument of checker.getTypeArguments(current as ts.TypeReference)) visit(argument, depth + 1)
+        if (isTypeReference(current)) {
+            for (const argument of checker.getTypeArguments(current)) visit(argument, depth + 1)
         }
     }
 
@@ -257,11 +263,12 @@ function isPrimitiveDisplayTypeNode(node: ts.TypeNode, context: ts.Node | undefi
     }
 
     if (!ts.isTypeReferenceNode(node) || !ts.isIdentifier(node.typeName)) return false
-    if (node.typeName.text === 'undefined') return true
-    if (node.typeName.text !== 'NonNullable' || !BUILT_IN_TYPE_ALIASES.has(node.typeName.text) || node.typeArguments?.length !== 1 || !context) return false
+    const name = node.typeName.text
+    if (name === 'undefined') return true
+    if (name !== 'NonNullable' || node.typeArguments?.length !== 1 || !context) return false
 
     const nonNullable = checker.getSymbolsInScope(context, ts.SymbolFlags.Type | ts.SymbolFlags.Alias)
-        .find(symbol => symbol.getName() === node.typeName.text)
+        .find(symbol => symbol.getName() === name)
     return nonNullable !== undefined
         && isBuiltInTypeAlias(unalias(nonNullable, checker))
         && isPrimitiveDisplayTypeNode(node.typeArguments[0], context, checker)
@@ -286,13 +293,21 @@ function containsNonNullableTypeNode(node: ts.Node): boolean {
     return ts.forEachChild(node, containsNonNullableTypeNode) ?? false
 }
 
+function hasSyntacticDiagnostics(sourceFile: ts.SourceFile): boolean {
+    const options: ts.CompilerOptions = { noLib: true, noResolve: true, types: [] }
+    const host = ts.createCompilerHost(options)
+    host.getSourceFile = fileName => fileName === sourceFile.fileName ? sourceFile : undefined
+    const program = ts.createProgram([sourceFile.fileName], options, host)
+    return program.getSyntacticDiagnostics(sourceFile).length > 0
+}
+
 function primitiveTypeDisplayText(text: string, type: ts.Type, checker: ts.TypeChecker, context?: ts.Node): string | undefined {
     const sourceFile = ts.createSourceFile('api-type-display.ts', `type __ApiType = ${text};`, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
     const declaration = sourceFile.statements.find(ts.isTypeAliasDeclaration)
     if (!declaration
-        || sourceFile.parseDiagnostics.length > 0
         || !containsNonNullableTypeNode(declaration.type)
-        || !isPrimitiveDisplayTypeNode(declaration.type, context, checker)) return undefined
+        || !isPrimitiveDisplayTypeNode(declaration.type, context, checker)
+        || hasSyntacticDiagnostics(sourceFile)) return undefined
 
     const semanticType = type.aliasSymbol?.getName() === 'NonNullable' && isBuiltInTypeAlias(type.aliasSymbol)
         ? checker.getNonNullableType(type)
