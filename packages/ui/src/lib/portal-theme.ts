@@ -1,6 +1,7 @@
 import { injectDialogRootContext } from 'reka-ui'
 import { onBeforeUnmount, useTemplateRef, watchPostEffect, type Ref } from 'vue'
 import { getComputedStyle, getMutationObserverCtor } from './env'
+import { THEME_MODE_ATTRIBUTE } from './theme-names'
 
 type ThemeAnchorRef = Readonly<Ref<HTMLElement | null | undefined>>
 type PortalElementRef = Readonly<Ref<HTMLElement | null>>
@@ -10,10 +11,17 @@ interface InlinePropertyValue {
     priority: string
 }
 
-function readThemeClasses(anchor: HTMLElement): Set<string> {
+function readThemeMode(anchor: HTMLElement): 'light' | 'dark' {
+    const scope = anchor.closest(`[${THEME_MODE_ATTRIBUTE}], .dark`)
+    const explicitMode = scope?.getAttribute(THEME_MODE_ATTRIBUTE)
+    if (explicitMode === 'light' || explicitMode === 'dark') return explicitMode
+    return scope?.classList.contains('dark') ? 'dark' : 'light'
+}
+
+function readThemeClasses(anchor: HTMLElement, mode: 'light' | 'dark'): Set<string> {
     const classes = new Set<string>()
 
-    if (anchor.closest('.dark')) classes.add('dark')
+    if (mode === 'dark') classes.add('dark')
 
     let current: Element | null = anchor
     while (current) {
@@ -76,6 +84,7 @@ export function usePortalThemeInheritance(
     let host: HTMLElement | null = null
     let observer: MutationObserver | null = null
     let observedPath: Element[] = []
+    let originalMode: string | null = null
     let appliedClasses = new Set<string>()
     let originalClasses = new Map<string, boolean>()
     let appliedVariables = new Set<string>()
@@ -83,6 +92,9 @@ export function usePortalThemeInheritance(
 
     const restoreHost = (): void => {
         if (!host) return
+
+        if (originalMode === null) host.removeAttribute(THEME_MODE_ATTRIBUTE)
+        else host.setAttribute(THEME_MODE_ATTRIBUTE, originalMode)
 
         for (const className of appliedClasses) {
             if (!originalClasses.get(className)) host.classList.remove(className)
@@ -99,11 +111,14 @@ export function usePortalThemeInheritance(
         host = null
     }
 
-    const applyTheme = (nextHost: HTMLElement, classes: Set<string>, variables: Map<string, string>): void => {
+    const applyTheme = (nextHost: HTMLElement, mode: 'light' | 'dark', classes: Set<string>, variables: Map<string, string>): void => {
         if (host !== nextHost) {
             restoreHost()
             host = nextHost
+            originalMode = host.getAttribute(THEME_MODE_ATTRIBUTE)
         }
+
+        if (host.getAttribute(THEME_MODE_ATTRIBUTE) !== mode) host.setAttribute(THEME_MODE_ATTRIBUTE, mode)
 
         for (const className of appliedClasses) {
             if (classes.has(className)) continue
@@ -157,7 +172,7 @@ export function usePortalThemeInheritance(
             for (const element of nextPath) {
                 observer.observe(element, {
                     attributes: true,
-                    attributeFilter: ['class', 'style'],
+                    attributeFilter: ['class', 'style', THEME_MODE_ATTRIBUTE],
                     childList: true,
                 })
             }
@@ -174,7 +189,8 @@ export function usePortalThemeInheritance(
             return
         }
 
-        applyTheme(resolveHost(content), readThemeClasses(anchor), readThemeVariables(anchor))
+        const mode = readThemeMode(anchor)
+        applyTheme(resolveHost(content), mode, readThemeClasses(anchor, mode), readThemeVariables(anchor))
     }
 
     watchPostEffect(sync)

@@ -76,12 +76,21 @@ pre[class*="language-"] {
     color: var(--brutal-code-variable, #9c27b0);
 }
 
-/* --- 暗色模式覆盖 --- */
-/* `.dark` 是全库暗色模式的唯一权威选择器：与 styles.css 的 :root/.dark token 覆盖及
-   useTheme（增删 html.dark 类）保持一致。消费方若用其他方式切换暗色（data-theme /
-   prefers-color-scheme 等），需自行把 .dark 类应用到根元素，或覆盖 --brutal-code-* 变量。 */
+/* --- 颜色模式覆盖 --- */
 
-.dark {
+[data-brutx-color-mode="light"] {
+    --brutal-code-foreground: initial;
+    --brutal-code-comment: initial;
+    --brutal-code-punctuation: initial;
+    --brutal-code-number: initial;
+    --brutal-code-string: initial;
+    --brutal-code-operator: initial;
+    --brutal-code-keyword: initial;
+    --brutal-code-function: initial;
+    --brutal-code-variable: initial;
+}
+
+[data-brutx-color-mode="dark"], .dark:not(:where([data-brutx-color-mode="light"])) {
     --brutal-code-foreground: #f3f4f6;
     --brutal-code-comment: #9ca3af;
     --brutal-code-punctuation: #d1d5db;

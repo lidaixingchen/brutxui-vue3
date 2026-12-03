@@ -27,8 +27,7 @@ export const kbdVariants = cva(
                 accent: chipColorVariants.accent,
                 backlit: [
                     'bg-brutal-black border-brutal-black',
-                    '[--kbd-backlight-glow:var(--brutal-bg)] dark:[--kbd-backlight-glow:var(--brutal-fg)]',
-                    'text-[color-mix(in_srgb,var(--brutal-accent),var(--kbd-backlight-glow)_20%)]',
+                    'text-[color-mix(in_srgb,var(--brutal-accent),var(--brutal-kbd-backlight-glow,var(--brutal-bg))_20%)]',
                 ],
             },
             size: {

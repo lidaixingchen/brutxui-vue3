@@ -8,3 +8,5 @@ export type ThemeName = 'classic' | 'pastel' | 'mono' | 'warm'
 
 export const VALID_THEMES: readonly ThemeName[] = ['classic', 'pastel', 'mono', 'warm'] as const
 
+
+export const THEME_MODE_ATTRIBUTE = 'data-brutx-color-mode'

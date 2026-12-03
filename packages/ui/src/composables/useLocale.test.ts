@@ -197,4 +197,47 @@ describe('useLocale', () => {
         const child = wrapper.findComponent(Child)
         expect(child.vm.t('combobox.placeholder')).toBe('Custom Confirm')
     })
+
+    it('resolves the same fallback for both local provider forms and updates reactive locales', async () => {
+        const activeLocale = ref({} as Locale)
+        const parentFallback = ref<Partial<Locale>>({ combobox: en.combobox })
+        const localFallback = ref<Partial<Locale>>({})
+        const Reader = defineComponent({
+            setup() {
+                const { t } = useLocale()
+                return () => h('p', t('combobox.placeholder'))
+            },
+        })
+        const children = [
+            () => provideLocale(activeLocale),
+            () => provideLocale({ locale: activeLocale }),
+            () => provideLocale({ locale: activeLocale, fallbackLocale: localFallback }),
+        ].map(provide => defineComponent({
+            setup() {
+                provide()
+                return () => h(Reader)
+            },
+        }))
+        const wrapper = mount(defineComponent({
+            setup() {
+                provideLocale({ locale: {} as Locale, fallbackLocale: parentFallback })
+                return () => h('div', [h(Reader), ...children.map(child => h(child))])
+            },
+        }))
+        const read = () => wrapper.findAll('p').map(node => node.text())
+        const builtin = zhCN.combobox.placeholder
+        try {
+            expect(read()).toEqual([en.combobox.placeholder, builtin, builtin, builtin])
+            parentFallback.value = { combobox: { ...en.combobox, placeholder: 'Parent update' } }
+            localFallback.value = { combobox: { ...en.combobox, placeholder: 'Local update' } }
+            await nextTick()
+            expect(read()).toEqual(['Parent update', builtin, builtin, 'Local update'])
+            activeLocale.value = en
+            await nextTick()
+            expect(read()).toEqual(['Parent update', ...Array<string>(3).fill(en.combobox.placeholder)])
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
 })

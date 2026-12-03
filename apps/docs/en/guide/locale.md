@@ -134,6 +134,8 @@ provideLocale({
 </script>
 ```
 
+Both `provideLocale(locale)` and `provideLocale({ locale })` start a new locale scope. To use a custom fallback in that scope, pass `fallbackLocale` explicitly. Both `locale` and `fallbackLocale` accept reactive refs.
+
 Resolution chain: `Active locale` → `Custom fallbackLocale` → `Built-in zhCN` → `Raw path string`.
 
 ---

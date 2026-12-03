@@ -24,21 +24,12 @@ export interface LocaleOptions {
  * 运行时以对象是否含顶层 `locale` 键区分两种形态。
  */
 export function provideLocale(localeOrOptions: MaybeRef<Locale> | LocaleOptions): void {
-    // 检查是否是 LocaleOptions 格式（包含 locale 属性）
-    if (
-        typeof localeOrOptions === 'object' &&
-        localeOrOptions !== null &&
-        'locale' in localeOrOptions
-    ) {
-        const options = localeOrOptions as LocaleOptions
-        provide(LOCALE_INJECTION_KEY, options.locale)
-        // 未提供 fallbackLocale 时显式注入空对象：
-        // 避免后代组件静默继承祖先作用域注入的 fallback，与「只使用新 locale + 内置 zhCN」的预期一致
-        provide(FALLBACK_LOCALE_INJECTION_KEY, options.fallbackLocale ?? {})
-    } else {
-        // 直接传入 MaybeRef<Locale> 格式
-        provide(LOCALE_INJECTION_KEY, localeOrOptions as MaybeRef<Locale>)
-    }
+    const options: LocaleOptions = 'locale' in localeOrOptions
+        ? localeOrOptions
+        : { locale: localeOrOptions }
+
+    provide(LOCALE_INJECTION_KEY, options.locale)
+    provide(FALLBACK_LOCALE_INJECTION_KEY, options.fallbackLocale ?? {})
 }
 
 function resolveByPath(obj: unknown, path: string): string | undefined {

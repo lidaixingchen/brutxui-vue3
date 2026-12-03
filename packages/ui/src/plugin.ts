@@ -32,6 +32,14 @@ export const BrutxUIPlugin = {
             trackAppContextRuns(app)
             trackOverlayOwner(app)
             app.onUnmount(theme.destroy)
+            if (options.theme && options.theme.initialization !== 'manual') {
+                const mount = app.mount.bind(app)
+                app.mount = (...args) => {
+                    const instance = mount(...args)
+                    if (instance) theme.initTheme()
+                    return instance
+                }
+            }
         }
 
         app.directive('loading', vLoading)

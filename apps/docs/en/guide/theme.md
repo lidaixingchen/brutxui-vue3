@@ -287,7 +287,7 @@ Earthy warm palette with organic retro tactility. Espresso borders, burnt orange
 
 ## Scoped Themes for Portals
 
-`PopoverContent`, `SelectContent`, `TooltipContent`, `DropdownMenuContent`, `DropdownMenuSubContent`, `DialogContent`, `AlertDialogContent`, and `SheetContent` inherit the trigger scope's theme preset classes, `.dark`, and `--brutal-*` runtime tokens. Open content updates when its current ancestors' theme classes or inline tokens change. If Teleport moves the same trigger node to another scope, the open overlay follows its new ancestors. Nested portals inherit through their own triggers, and multiple theme scopes can coexist. Components built on Popover, including ColorPicker, inherit this behavior. Tooltip retains its inverse foreground and background token pairing.
+`PopoverContent`, `SelectContent`, `TooltipContent`, `DropdownMenuContent`, `DropdownMenuSubContent`, `DialogContent`, `AlertDialogContent`, and `SheetContent` inherit the trigger scope's preset, resolved light or dark mode, and `--brutal-*` runtime tokens. Open content updates when its current ancestors' theme classes, mode, or inline tokens change. If Teleport moves the same trigger node to another scope, the open overlay follows its new ancestors. Nested portals inherit through their own triggers, and multiple theme scopes can coexist. Components built on Popover, including ColorPicker, inherit this behavior. Tooltip retains its inverse foreground and background token pairing.
 
 Use the content panel's own `class` or inline `style` to override inherited tokens. Theme inheritance preserves Portal positioning, stacking, and keyboard focus behavior.
 
@@ -409,6 +409,31 @@ const {
 } = useTheme()
 ```
 
+### Document and local themes
+
+Omit `target` when one app owns the whole page. The theme applies to `<html>` and uses the `brutx-theme` and `brutx-color-mode` storage keys. Explicit selections take precedence over the initial snapshot, valid stored preferences, and configured defaults, in that order. When `defaultColorMode` is omitted, client initialization follows the system if there is no valid stored preference or initial snapshot.
+
+Pass `target` to `provideTheme()` for a component subtree, or to `app.use(BrutxUIPlugin, { theme: { target } })` for an independent app embedded in the same document. Use the app's mount element or a container that wraps the relevant descendants. The target can be an element or a reactive template ref. A ref starts applying the theme when it receives an element. Changing or clearing the ref restores the previous element's theme classes, mode, and overridden inline variables. Unmounting the provider or app releases its target. Each local instance uses its own in-memory preferences.
+
+```vue
+<script setup lang="ts">
+import { useTemplateRef } from 'vue'
+import { ColorModeSwitcher, provideTheme } from 'brutx-ui-vue'
+
+const target = useTemplateRef<HTMLElement>('theme-scope')
+provideTheme({ target, defaultTheme: 'classic', defaultColorMode: 'light' })
+</script>
+
+<template>
+    <section ref="theme-scope">
+        <ColorModeSwitcher />
+        <slot />
+    </section>
+</template>
+```
+
+For CLI source installations, import `provideTheme` from the installed composable and use the matching CLI stylesheet.
+
 ### API
 
 | Property/Method | Type | Description |
@@ -417,19 +442,19 @@ const {
 | `colorMode` | `Ref<'light' \| 'dark' \| 'system'>` | Active color mode setting (reactive) |
 | `resolvedColorMode` | `ComputedRef<'light' \| 'dark'>` | Actual resolved mode (resolves system preference) |
 | `isSystemDark` | `Ref<boolean>` | Whether system prefers dark mode |
-| `setTheme(name)` | `(name: ThemeName) => void` | Changes theme preset, updates DOM class & persists to localStorage |
-| `setCustomVariable(name, value)` | `(name: \`--${string}\`, value: string) => void` | Sets custom CSS variable via `document.documentElement.style.setProperty` |
+| `setTheme(name)` | `(name: ThemeName) => void` | Changes the preset on the theme target and saves it for document themes |
+| `setCustomVariable(name, value)` | `(name: \`--${string}\`, value: string) => void` | Sets a custom CSS variable on the theme target |
 | `removeCustomVariable(name)` | `(name: \`--${string}\`) => void` | Removes custom inline CSS variable |
-| `toggleColorMode()` | `() => void` | Cycles through light → dark → system |
+| `toggleColorMode()` | `() => void` | Switches between resolved light and dark modes |
 | `applyColorMode(mode)` | `(mode: ColorMode) => void` | Explicitly applies specified color mode |
-| `initTheme()` | `() => void` | Applies the theme state and starts watching the system color mode. Restores preferences from `localStorage` when no initial snapshot or explicit selection supplies them |
-| `destroy()` | `() => void` | Disposes matchMedia event listeners |
+| `initTheme()` | `() => void` | Applies the theme state and starts watching the system color mode. Restores preferences from `localStorage` for document themes when no initial snapshot or explicit selection supplies them |
+| `destroy()` | `() => void` | Releases the theme target and stops observing system appearance |
 
 ### Manual initialization for SSR
 
-For SSR, create the app with `createSSRApp()` and install `BrutxUIPlugin` on both the server and the client. Pass `initialization: 'manual'` and the same `initialState` in the plugin's `theme` option. On the client, call `app.runWithContext(() => useTheme().initTheme())` after every hydration boundary using that theme instance has finished. If you use `provideTheme()` to give a component subtree its own theme, pass the same initialization options and call `initTheme()` on the returned instance after the subtree has hydrated.
+For SSR, create the app with `createSSRApp()` and install `BrutxUIPlugin` on both the server and the client. Pass `initialization: 'manual'` and the same `initialState` in the plugin's `theme` option. On the client, call `app.runWithContext(() => useTheme().initTheme())` after every hydration boundary using that theme instance has finished. For a local subtree, also pass its template ref as `target` and call `initTheme()` on the returned instance after hydration. To style the server-rendered first frame, render `class="theme-<name>"` and `data-brutx-color-mode` (`light` or `dark`) on the target from the same snapshot.
 
-Before initialization, `setTheme()`, `applyColorMode()`, and `toggleColorMode()` update the theme instance only. The instance also holds pending custom CSS variable changes. Calling `initTheme()` applies the theme, color mode, and pending CSS variables to the document root, saves explicit preferences, and starts watching the system color mode.
+Before initialization, `setTheme()`, `applyColorMode()`, and `toggleColorMode()` update the theme instance only. The instance also holds pending custom CSS variable changes. Calling `initTheme()` applies the theme, color mode, and pending CSS variables to the theme target and starts watching the system color mode. Document themes also save explicit preferences.
 
 ### Example
 

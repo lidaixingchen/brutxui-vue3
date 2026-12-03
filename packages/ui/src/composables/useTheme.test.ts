@@ -279,7 +279,7 @@ describe('useTheme', () => {
                     return null
                 })
 
-                const theme = scope.run(() => createTheme())!
+                const theme = scope.run(() => createTheme({ defaultColorMode: 'light' }))!
                 theme.initTheme()
                 expect(theme.colorMode.value).toBe('dark')
             })
@@ -294,6 +294,17 @@ describe('useTheme', () => {
                 theme.initTheme()
                 // 无有效保存值：按 system 语义处理（跟随系统，不持久化）
                 expect(theme.colorMode.value).toBe('system')
+            })
+
+            it.each([null, 'invalid-mode'])('uses the configured mode without a valid stored preference (%s)', (stored) => {
+                mockSafeGetStorageItem.mockReturnValue(stored)
+                const theme = scope.run(() => createTheme({ defaultColorMode: 'dark' }))!
+
+                theme.initTheme()
+
+                expect(theme.colorMode.value).toBe('dark')
+                expect(document.documentElement.classList.contains('dark')).toBe(true)
+                expect(mockSafeSetStorageItem).not.toHaveBeenCalled()
             })
 
             it('should apply system mode if system is dark and no saved mode', () => {
@@ -415,6 +426,28 @@ describe('useTheme', () => {
                     'change',
                     expect.any(Function),
                 )
+            })
+
+            it('restores the previous owner when two instances use the same element', () => {
+                const target = document.createElement('section')
+                target.className = 'theme-warm'
+                const first = scope.run(() => createTheme({ target, defaultTheme: 'pastel' }))!
+                const second = scope.run(() => createTheme({ target, defaultTheme: 'classic' }))!
+                first.initTheme()
+                first.setCustomVariable('--brutal-radius', '12px')
+                second.initTheme()
+
+                first.setTheme('mono')
+                expect(target.className).toBe('theme-classic')
+                expect(target.style.getPropertyValue('--brutal-radius')).toBe('')
+
+                second.destroy()
+                expect(target.className).toBe('theme-mono')
+                expect(target.style.getPropertyValue('--brutal-radius')).toBe('12px')
+
+                first.destroy()
+                expect(target.className).toBe('theme-warm')
+                expect(target.style.getPropertyValue('--brutal-radius')).toBe('')
             })
 
             it('should handle destroy without init (no mediaQuery)', () => {

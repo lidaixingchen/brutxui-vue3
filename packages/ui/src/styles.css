@@ -108,7 +108,7 @@
     }
 
     /* @brutx:root-tokens:start */
-    :root {
+    [data-brutx-color-mode="light"], :root {
         --brutal-border-width: 3px;
         --brutal-border-color: #000000;
         --brutal-shadow-offset-x: 4px;
@@ -176,9 +176,11 @@
         --z-index-loading: 9200;
         --z-index-toast: 10010;
         --z-index-message: 10010;
+        --brutal-loading-mask-bg: #ffffff;
+        --brutal-kbd-backlight-glow: var(--brutal-bg, #ffffff);
     }
 
-    .dark {
+    [data-brutx-color-mode="dark"], .dark:not(:where([data-brutx-color-mode="light"])) {
         --brutal-border-width: 3px;
         --brutal-border-color: #ffffff;
         --brutal-shadow-offset-x: 4px;
@@ -237,6 +239,8 @@
         --z-index-loading: 9200;
         --z-index-toast: 10010;
         --z-index-message: 10010;
+        --brutal-loading-mask-bg: #000000;
+        --brutal-kbd-backlight-glow: var(--brutal-fg, #000000);
     }
     /* @brutx:root-tokens:end */
 
@@ -277,9 +281,10 @@
         --brutal-destructive-subtle: color-mix(in srgb, var(--brutal-destructive, #EF476F) 12%, var(--brutal-bg, #ffffff));
         --brutal-success-subtle: color-mix(in srgb, var(--brutal-success, #7FB069) 12%, var(--brutal-bg, #ffffff));
         --brutal-info-subtle: color-mix(in srgb, var(--brutal-info, #4A90D9) 12%, var(--brutal-bg, #ffffff));
+        --brutal-kbd-backlight-glow: var(--brutal-bg, #ffffff);
     }
 
-    .dark .theme-pastel, .theme-pastel.dark {
+    .theme-pastel[data-brutx-color-mode="dark"], .dark .theme-pastel:where(:not([data-brutx-color-mode])), .theme-pastel.dark:where(:not([data-brutx-color-mode])) {
         --brutal-border-width: 2px;
         --brutal-border-color: #66667c;
         --brutal-shadow-offset-x: 3px;
@@ -313,6 +318,7 @@
         --brutal-destructive-subtle: color-mix(in srgb, var(--brutal-destructive, #EF476F) 20%, var(--brutal-bg, #141414));
         --brutal-success-subtle: color-mix(in srgb, var(--brutal-success, #7FB069) 20%, var(--brutal-bg, #141414));
         --brutal-info-subtle: color-mix(in srgb, var(--brutal-info, #3B82F6) 20%, var(--brutal-bg, #141414));
+        --brutal-kbd-backlight-glow: var(--brutal-fg, #000000);
     }
 
     /* Mono theme: 纯粹黑白、4px 粗边框与 5px 大阴影 */
@@ -351,9 +357,10 @@
         --brutal-destructive-subtle: color-mix(in srgb, var(--brutal-destructive, #EF476F) 12%, var(--brutal-bg, #ffffff));
         --brutal-success-subtle: color-mix(in srgb, var(--brutal-success, #7FB069) 12%, var(--brutal-bg, #ffffff));
         --brutal-info-subtle: color-mix(in srgb, var(--brutal-info, #4A90D9) 12%, var(--brutal-bg, #ffffff));
+        --brutal-kbd-backlight-glow: var(--brutal-bg, #ffffff);
     }
 
-    .dark .theme-mono, .theme-mono.dark {
+    .theme-mono[data-brutx-color-mode="dark"], .dark .theme-mono:where(:not([data-brutx-color-mode])), .theme-mono.dark:where(:not([data-brutx-color-mode])) {
         --brutal-border-width: 4px;
         --brutal-border-color: #ffffff;
         --brutal-shadow-offset-x: 5px;
@@ -387,6 +394,7 @@
         --brutal-destructive-subtle: color-mix(in srgb, var(--brutal-destructive, #EF476F) 20%, var(--brutal-bg, #141414));
         --brutal-success-subtle: color-mix(in srgb, var(--brutal-success, #7FB069) 20%, var(--brutal-bg, #141414));
         --brutal-info-subtle: color-mix(in srgb, var(--brutal-info, #3B82F6) 20%, var(--brutal-bg, #141414));
+        --brutal-kbd-backlight-glow: var(--brutal-fg, #000000);
     }
 
     /* Warm Brutalism theme: raw/原始感与温暖的视觉体验 */
@@ -425,9 +433,10 @@
         --brutal-destructive-subtle: color-mix(in srgb, var(--brutal-destructive, #EF476F) 12%, var(--brutal-bg, #ffffff));
         --brutal-success-subtle: color-mix(in srgb, var(--brutal-success, #7FB069) 12%, var(--brutal-bg, #ffffff));
         --brutal-info-subtle: color-mix(in srgb, var(--brutal-info, #4A90D9) 12%, var(--brutal-bg, #ffffff));
+        --brutal-kbd-backlight-glow: var(--brutal-bg, #ffffff);
     }
 
-    .dark .theme-warm, .theme-warm.dark {
+    .theme-warm[data-brutx-color-mode="dark"], .dark .theme-warm:where(:not([data-brutx-color-mode])), .theme-warm.dark:where(:not([data-brutx-color-mode])) {
         --brutal-border-width: 3px;
         --brutal-border-color: #c4a882;
         --brutal-shadow-offset-x: 4px;
@@ -461,6 +470,7 @@
         --brutal-destructive-subtle: color-mix(in srgb, var(--brutal-destructive, #EF476F) 20%, var(--brutal-bg, #141414));
         --brutal-success-subtle: color-mix(in srgb, var(--brutal-success, #7FB069) 20%, var(--brutal-bg, #141414));
         --brutal-info-subtle: color-mix(in srgb, var(--brutal-info, #3B82F6) 20%, var(--brutal-bg, #141414));
+        --brutal-kbd-backlight-glow: var(--brutal-fg, #000000);
     }
     /* @brutx:theme-presets:end */
 }
@@ -1005,7 +1015,8 @@
    提升所有组件在高对比度模式下的可读性。
    ============================================ */
 @media (prefers-contrast: high) {
-    :root {
+    [data-brutx-color-mode="light"], :root {
+        --brutal-high-contrast-outline: #000;
         --brutal-border-color: #000;
         --brutal-border-width: 4px;
         --brutal-fg: #000;
@@ -1026,7 +1037,8 @@
         --brutal-placeholder: #333;
     }
 
-    .dark {
+    [data-brutx-color-mode="dark"], .dark:not(:where([data-brutx-color-mode="light"])) {
+        --brutal-high-contrast-outline: #fff;
         --brutal-border-color: #fff;
         --brutal-border-width: 4px;
         --brutal-fg: #fff;
@@ -1054,12 +1066,8 @@
 
     /* 增强焦点指示器 */
     *:focus-visible {
-        outline: 3px solid #000;
+        outline: 3px solid var(--brutal-high-contrast-outline, #000);
         outline-offset: 2px;
-    }
-
-    .dark *:focus-visible {
-        outline-color: #fff;
     }
 }
 

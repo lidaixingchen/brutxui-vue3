@@ -22,7 +22,8 @@ describe('TokenStyleCompiler', () => {
     it('compileRootBlock 生成符合规范的 :root 与 .dark 变量块', () => {
         const result = compiler.compileRootBlock(4);
         expect(result).toContain(':root {');
-        expect(result).toContain('.dark {');
+        expect(result).toContain('[data-brutx-color-mode="light"], :root {');
+        expect(result).toContain('[data-brutx-color-mode="dark"], .dark:not(:where([data-brutx-color-mode="light"])) {');
         expect(result).toContain(`--brutal-primary: ${BASE_THEME.light.primary};`);
         expect(result).toContain(`--brutal-primary: ${BASE_THEME.dark.primary};`);
         expect(result).toContain(`--brutal-item-highlight: ${BASE_THEME.light.itemHighlight};`);
@@ -60,7 +61,8 @@ describe('TokenStyleCompiler', () => {
     it('compileThemePresetsBlock 生成主题预设区块', () => {
         const result = compiler.compileThemePresetsBlock(4);
         expect(result).toContain('.theme-pastel {');
-        expect(result).toContain('.dark .theme-pastel, .theme-pastel.dark {');
+        expect(result).toContain('.theme-pastel[data-brutx-color-mode="dark"]');
+        expect(result).toContain('.dark .theme-pastel:where(:not([data-brutx-color-mode]))');
         expect(result).toContain('.theme-mono {');
         expect(result).toContain('.theme-warm {');
         for (const preset of Object.values(THEME_PRESETS)) {
@@ -74,8 +76,8 @@ describe('TokenStyleCompiler', () => {
 
     it('预设派生色读取运行时变量并保留基础主题 fallback', () => {
         const result = compiler.compileThemePresetsBlock();
-        const warmLight = result.slice(result.indexOf('.theme-warm {'), result.indexOf('.dark .theme-warm'));
-        const warmDark = result.slice(result.indexOf('.dark .theme-warm'));
+        const warmLight = result.slice(result.indexOf('.theme-warm {'), result.indexOf('.theme-warm[data-brutx-color-mode="dark"]'));
+        const warmDark = result.slice(result.indexOf('.theme-warm[data-brutx-color-mode="dark"]'));
         expect(warmLight).toContain(`--brutal-primary: ${THEME_PRESETS.warm.light.primary};`);
         expect(warmLight).toContain(`var(--brutal-primary, ${BASE_THEME.light.primary})`);
         expect(warmLight).toContain(`var(--brutal-bg, ${BASE_THEME.light.bg})`);

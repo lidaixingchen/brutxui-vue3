@@ -287,7 +287,7 @@ BrutxUI 提供 4 套开箱即用的预设主题。通过在根节点或局部容
 
 ## 弹层的局部主题
 
-`PopoverContent`、`SelectContent`、`TooltipContent`、`DropdownMenuContent`、`DropdownMenuSubContent`、`DialogContent`、`AlertDialogContent` 和 `SheetContent` 自动继承触发器所在作用域的主题预设类、`.dark` 和 `--brutal-*` 运行时令牌。弹层打开期间会同步当前祖先的主题类名与内联令牌。同一触发器经 Teleport 移入另一作用域时，弹层随新的祖先更新。嵌套弹层沿各自触发器继承，多组主题可以并存。ColorPicker 等复用 Popover 的组件也会继承这套行为。Tooltip 保持前景与背景令牌互换的反色样式。
+`PopoverContent`、`SelectContent`、`TooltipContent`、`DropdownMenuContent`、`DropdownMenuSubContent`、`DialogContent`、`AlertDialogContent` 和 `SheetContent` 自动继承触发器所在作用域的主题预设、解析后的亮暗模式和 `--brutal-*` 运行时令牌。弹层打开期间会同步当前祖先的主题类名、颜色模式与内联令牌。同一触发器经 Teleport 移入另一作用域时，弹层随新的祖先更新。嵌套弹层沿各自触发器继承，多组主题可以并存。ColorPicker 等复用 Popover 的组件也会继承这套行为。Tooltip 保持前景与背景令牌互换的反色样式。
 
 可通过内容面板自身的 `class` 或内联 `style` 继续覆盖令牌。主题继承保留原有 Portal 定位、层级和键盘焦点行为。
 
@@ -409,6 +409,31 @@ const {
 } = useTheme()
 ```
 
+### 文档级主题与局部主题
+
+整页由一个应用管理时，省略 `target`。主题应用到 `<html>`，并使用 `brutx-theme` 和 `brutx-color-mode` 保存用户偏好。偏好优先级依次是显式选择、初始快照、有效的存储值、配置的默认值。省略 `defaultColorMode` 时，在没有有效存储或初始快照的情况下，客户端初始化后跟随系统。
+
+独立组件子树在 `provideTheme()` 中传入 `target`。同一文档内嵌入多个独立应用时，给每个应用配置 `app.use(BrutxUIPlugin, { theme: { target } })`，目标使用各自的挂载元素或包裹相关后代的容器。目标可以是 DOM 元素或模板 ref。ref 获得元素后应用主题，更换或清空 ref 时恢复原元素的主题类、颜色模式和被覆盖的内联变量。提供者或应用卸载时释放目标。局部偏好保存在各自实例的内存中。
+
+```vue
+<script setup lang="ts">
+import { useTemplateRef } from 'vue'
+import { ColorModeSwitcher, provideTheme } from 'brutx-ui-vue'
+
+const target = useTemplateRef<HTMLElement>('theme-scope')
+provideTheme({ target, defaultTheme: 'classic', defaultColorMode: 'light' })
+</script>
+
+<template>
+    <section ref="theme-scope">
+        <ColorModeSwitcher />
+        <slot />
+    </section>
+</template>
+```
+
+CLI 源码安装请从本地组合式函数导入 `provideTheme`，并使用同版本的 CLI 样式表。
+
 ### API
 
 | 属性/方法 | 类型 | 说明 |
@@ -417,19 +442,19 @@ const {
 | `colorMode` | `Ref<'light' \| 'dark' \| 'system'>` | 当前颜色模式（响应式） |
 | `resolvedColorMode` | `ComputedRef<'light' \| 'dark'>` | 实际应用的颜色模式（system 模式下解析后的值） |
 | `isSystemDark` | `Ref<boolean>` | 系统当前是否为暗色模式 |
-| `setTheme(name)` | `(name: ThemeName) => void` | 切换主题，同时更新 DOM class 和 localStorage |
-| `setCustomVariable(name, value)` | `(name: \`--${string}\`, value: string) => void` | 通过 `document.documentElement.style.setProperty` 设置自定义 CSS 变量 |
+| `setTheme(name)` | `(name: ThemeName) => void` | 更新目标的主题预设。文档级主题同时保存用户偏好 |
+| `setCustomVariable(name, value)` | `(name: \`--${string}\`, value: string) => void` | 在主题目标上设置自定义 CSS 变量 |
 | `removeCustomVariable(name)` | `(name: \`--${string}\`) => void` | 移除自定义 CSS 变量 |
-| `toggleColorMode()` | `() => void` | 在 light → dark → system 之间循环切换 |
+| `toggleColorMode()` | `() => void` | 在解析后的亮、暗两种模式间切换 |
 | `applyColorMode(mode)` | `(mode: ColorMode) => void` | 设置指定的颜色模式 |
-| `initTheme()` | `() => void` | 应用主题状态并开始监听系统颜色模式。未提供初始快照或显式设置时，从 `localStorage` 恢复用户偏好 |
-| `destroy()` | `() => void` | 清理 matchMedia 监听器（组件卸载时自动调用） |
+| `initTheme()` | `() => void` | 应用主题状态并开始监听系统颜色模式。文档级主题可从 `localStorage` 恢复用户偏好 |
+| `destroy()` | `() => void` | 释放主题目标并停止监听系统颜色模式 |
 
 ### SSR 手动初始化
 
-服务端渲染时，通过 `createSSRApp()` 创建应用，在服务端和客户端安装 `BrutxUIPlugin`，并为 `theme` 传入 `initialization: 'manual'` 和相同的 `initialState`。等客户端所有使用该主题实例的水合边界完成后，再调用 `app.runWithContext(() => useTheme().initTheme())`。如果通过 `provideTheme()` 为组件子树提供独立主题，请给它传入相同的初始化选项，并在子树水合后对其返回的实例调用 `initTheme()`。
+服务端渲染时，通过 `createSSRApp()` 创建应用，在服务端和客户端安装 `BrutxUIPlugin`，并为 `theme` 传入 `initialization: 'manual'` 和相同的 `initialState`。等客户端所有使用该主题实例的水合边界完成后，再调用 `app.runWithContext(() => useTheme().initTheme())`。局部子树同时传入模板 ref 作为 `target`，在子树水合后对返回的实例调用 `initTheme()`。服务端首帧需要局部主题样式时，根据同一份快照在目标元素上输出 `class="theme-<name>"` 和 `data-brutx-color-mode`（`light` 或 `dark`）。
 
-显式初始化之前，`setTheme()`、`applyColorMode()` 和 `toggleColorMode()` 仅更新当前主题实例，自定义 CSS 变量变更也暂存在实例中。调用 `initTheme()` 后，实例将主题、颜色模式及待应用的 CSS 变量同步到文档根元素，保存显式选择，并开始监听系统颜色模式。
+显式初始化之前，`setTheme()`、`applyColorMode()` 和 `toggleColorMode()` 仅更新当前主题实例，自定义 CSS 变量变更也暂存在实例中。调用 `initTheme()` 后，实例将主题、颜色模式及待应用的 CSS 变量同步到主题目标，并开始监听系统颜色模式。文档级主题还会保存显式选择。
 
 ### 使用示例
 

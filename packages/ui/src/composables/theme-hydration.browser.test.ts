@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { createApp, createSSRApp, defineComponent, h, nextTick } from 'vue'
+import { createApp, createSSRApp, defineComponent, h, nextTick, shallowRef } from 'vue'
 import { renderToString } from '@vue/server-renderer'
 import { BrutxUIPlugin } from '../plugin'
 import { createTheme, provideTheme, useTheme, destroyFallback, THEME_KEY, type ThemeOptions, type ThemeSnapshot, type UseThemeReturn } from './useTheme'
@@ -275,4 +275,57 @@ describe('Theme App Initialization and Hydration', () => {
 
         clientApp.unmount()
     })
+
+    it('hydrates a targeted subtree and attaches its theme after manual initialization', async () => {
+        const snapshot: ThemeSnapshot = { theme: 'classic', colorMode: 'light', resolvedColorMode: 'light' }
+        const root = document.documentElement
+        root.classList.add('theme-pastel', 'dark')
+        localStorage.setItem('brutx-theme', 'warm')
+        localStorage.setItem('brutx-color-mode', 'dark')
+        const buildApp = () => {
+            let localTheme!: UseThemeReturn
+            const app = createSSRApp(defineComponent({
+                setup() {
+                    const target = shallowRef<HTMLElement | null>(null)
+                    localTheme = provideTheme({ target, initialState: snapshot, initialization: 'manual' })
+                    return () => h('section', {
+                        ref: target,
+                        class: `theme-${snapshot.theme}`,
+                        'data-brutx-color-mode': snapshot.resolvedColorMode,
+                    }, `${localTheme.theme.value}/${localTheme.resolvedColorMode.value}`)
+                },
+            }))
+            return { app, getTheme: () => localTheme }
+        }
+
+        const server = buildApp()
+        const ssr = await renderToString(server.app)
+        expect(ssr).toContain('data-brutx-color-mode="light"')
+        expect(ssr).toContain('classic/light')
+        host = document.body.appendChild(document.createElement('div'))
+        host.innerHTML = ssr
+        const serverSection = host.firstElementChild!
+        const client = buildApp()
+        client.app.mount(host)
+        try {
+            expect(host.firstElementChild).toBe(serverSection)
+            const theme = client.getTheme()
+            expect(theme.getSnapshot()).toEqual(snapshot)
+            theme.setTheme('mono')
+            expect(serverSection.classList.contains('theme-classic')).toBe(true)
+            theme.initTheme()
+            expect(serverSection.classList.contains('theme-mono')).toBe(true)
+            expect(serverSection.getAttribute('data-brutx-color-mode')).toBe('light')
+            expect(theme.colorMode.value).toBe('light')
+            expect(root.classList.contains('theme-pastel')).toBe(true)
+            expect(root.classList.contains('dark')).toBe(true)
+            expect(localStorage.getItem('brutx-theme')).toBe('warm')
+            expect(localStorage.getItem('brutx-color-mode')).toBe('dark')
+        } finally {
+            client.app.unmount()
+        }
+        expect(serverSection.classList.contains('theme-classic')).toBe(true)
+        expect(serverSection.classList.contains('theme-mono')).toBe(false)
+    })
+
 })

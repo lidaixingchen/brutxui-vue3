@@ -1,9 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { userEvent } from 'vitest/browser'
-import { h, type CSSProperties } from 'vue'
+import { createApp, defineComponent, h, nextTick, ref, shallowRef, type CSSProperties } from 'vue'
+import { PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { mount } from '@/test/browser-mount'
 import { BASE_THEME, THEME_PRESETS } from '../../../shared/src/design-tokens'
 import Button from '../components/button/Button.vue'
+import PopoverContent from '../components/popover/PopoverContent.vue'
+import { provideTheme, useTheme, type UseThemeReturn } from '../composables/useTheme'
+import { BrutxUIPlugin } from '../plugin'
 import '../../dist/styles.css'
 import cliStyles from '../../../cli/src/styles/brutalist.css?raw'
 
@@ -259,5 +263,182 @@ describe('scoped theme geometry utilities', () => {
         surface.classList.add('data-[state=active]:shadow-brutal-sm')
         surface.dataset.state = 'active'
         expect(getComputedStyle(surface).boxShadow).toContain('6px 3px 0px 0px')
+
+        const darkParent = document.createElement('div')
+        darkParent.className = 'dark'
+        shadowRoot.append(darkParent)
+        darkParent.append(scope)
+        const background = '--brutal-bg'
+        expect(getComputedStyle(surface).getPropertyValue(background).trim()).toBe(THEME_PRESETS.pastel.dark.bg)
+
+        scope.setAttribute('data-brutx-color-mode', 'light')
+        expect(getComputedStyle(surface).getPropertyValue(background).trim()).toBe(THEME_PRESETS.pastel.light.bg)
+    })
+})
+
+
+describe('theme instance targets', () => {
+    it('isolates a nested provider and a second app, including open portals under a dark document', async () => {
+        const root = document.documentElement
+        const stored = {
+            theme: localStorage.getItem('brutx-theme'),
+            mode: localStorage.getItem('brutx-color-mode'),
+        }
+        localStorage.setItem('brutx-theme', 'pastel')
+        localStorage.setItem('brutx-color-mode', 'dark')
+        const firstHost = document.body.appendChild(document.createElement('div'))
+        const secondHost = document.body.appendChild(document.createElement('div'))
+        const showInner = ref(true)
+        const portalAnchorSelector = '[data-theme-surface="inner-trigger"]'
+        const portalSelector = '[data-theme-surface="inner-portal"]'
+        let innerTheme!: UseThemeReturn
+        const Inner = defineComponent({
+            setup() {
+                const target = shallowRef<HTMLElement | null>(null)
+                innerTheme = provideTheme({ target, defaultTheme: 'classic', defaultColorMode: 'light' })
+                return () => h('section', { ref: target }, [
+                    h(Button, { 'data-theme-surface': 'inner', style: { transition: 'none' } }, () => 'Inner'),
+                    h('code', { class: 'language-ts' }, [
+                        h('span', { class: 'token comment', 'data-theme-surface': 'inner-comment' }, '// snippet'),
+                    ]),
+                    h(PopoverRoot, { open: true, modal: false }, () => [
+                        h(PopoverTrigger, { 'data-theme-surface': 'inner-trigger' }, () => 'Trigger'),
+                        h(PopoverContent, { 'data-theme-surface': 'inner-portal' }, () => 'Portal'),
+                    ]),
+                ])
+            },
+        })
+        const First = defineComponent({
+            setup() {
+                useTheme()
+                return () => h('main', [
+                    h(Button, { 'data-theme-surface': 'outer' }, () => 'Outer'),
+                    showInner.value && h(Inner),
+                ])
+            },
+        })
+        const Second = defineComponent({
+            render: () => h(Button, { 'data-theme-surface': 'second' }, () => 'Second app'),
+        })
+        const first = createApp(First).use(BrutxUIPlugin)
+        const second = createApp(Second).use(BrutxUIPlugin, {
+            theme: { target: secondHost, defaultTheme: 'warm', defaultColorMode: 'dark' },
+        })
+        first.mount(firstHost)
+        second.mount(secondHost)
+        const readToken = (element: Element, name: string) => getComputedStyle(element).getPropertyValue(name).trim()
+        const color = (value: string | undefined) => {
+            const style = document.createElement('span').style
+            style.color = value ?? ''
+            return style.color
+        }
+        const readBackground = (element: Element) => color(readToken(element, '--brutal-bg'))
+        const rootClasses = root.className
+        const outer = findSurface(firstHost, 'outer')
+        const inner = findSurface(firstHost, 'inner')
+        const secondButton = findSurface(secondHost, 'second')
+        const secondTheme = second.runWithContext(useTheme)
+        try {
+            const anchor = firstHost.querySelector(portalAnchorSelector)!
+            const radius = '--brutal-radius'
+            const portal = () => document.querySelector<HTMLElement>(portalSelector)
+            expect(readBackground(outer)).toBe(color(THEME_PRESETS.pastel.dark.bg))
+            expect(readBackground(inner)).toBe(color(BASE_THEME.light.bg))
+            const comment = findSurface(firstHost, 'inner-comment')
+            const lightCommentColor = getComputedStyle(comment).color
+            expect(lightCommentColor).toBe('rgb(107, 114, 128)')
+            expect(readToken(inner, radius)).toBe(BASE_THEME.light.radius)
+            expect(readBackground(secondButton)).toBe(color(THEME_PRESETS.warm.dark.bg))
+            await expect.poll(() => portal() && readBackground(portal()!)).toBe(color(BASE_THEME.light.bg))
+            expect(portal()!.closest('[data-brutx-color-mode]')?.getAttribute('data-brutx-color-mode')).toBe('light')
+            expect(portal()!.closest('.theme-classic')).not.toBeNull()
+            expect(anchor.parentElement?.contains(portal())).toBe(false)
+
+            innerTheme.setTheme('pastel')
+            expect(readBackground(inner)).toBe(color(THEME_PRESETS.pastel.light.bg))
+            await expect.poll(() => getComputedStyle(portal()!).backgroundColor).toBe('rgb(250, 249, 246)')
+            innerTheme.applyColorMode('dark')
+            expect(readBackground(inner)).toBe(color(THEME_PRESETS.pastel.dark.bg))
+            expect(getComputedStyle(comment).color).toBe('rgb(156, 163, 175)')
+            await expect.poll(() => portal()!.closest('[data-brutx-color-mode]')?.getAttribute('data-brutx-color-mode')).toBe('dark')
+            innerTheme.setCustomVariable(radius, '19px')
+            secondTheme.applyColorMode('light')
+            secondTheme.setTheme('mono')
+            expect(getComputedStyle(inner).borderTopLeftRadius).toBe('19px')
+            await expect.poll(() => getComputedStyle(portal()!).borderTopLeftRadius).toBe('19px')
+            expect(getComputedStyle(outer).borderTopLeftRadius).toBe(THEME_PRESETS.pastel.dark.radius)
+            expect(readBackground(secondButton)).toBe(color(THEME_PRESETS.mono.light.bg))
+            expect(root.className).toBe(rootClasses)
+            expect(localStorage.getItem('brutx-theme')).toBe('pastel')
+            expect(localStorage.getItem('brutx-color-mode')).toBe('dark')
+
+            showInner.value = false
+            await nextTick()
+            expect(portal()).toBeNull()
+            expect(readBackground(outer)).toBe(color(THEME_PRESETS.pastel.dark.bg))
+        } finally {
+            second.unmount()
+            first.unmount()
+            firstHost.remove()
+            secondHost.remove()
+            for (const [key, value] of [['brutx-theme', stored.theme], ['brutx-color-mode', stored.mode]] as const) {
+                if (value === null) localStorage.removeItem(key)
+                else localStorage.setItem(key, value)
+            }
+        }
+        expect(secondHost.hasAttribute('data-brutx-color-mode')).toBe(false)
+        expect(secondHost.classList.contains('theme-mono')).toBe(false)
+    })
+
+    it('reapplies overrides when a target ref changes and restores each target’s original styles', async () => {
+        const first = document.body.appendChild(document.createElement('section'))
+        const second = document.body.appendChild(document.createElement('section'))
+        const radius = '--brutal-radius'
+        first.className = 'theme-warm dark'
+        first.style.setProperty(radius, '12px', 'important')
+        second.className = 'theme-mono'
+        const target = shallowRef<HTMLElement | null>(null)
+        let theme!: UseThemeReturn
+        wrapper = mount(defineComponent({
+            setup() {
+                theme = provideTheme({ target, defaultTheme: 'classic', defaultColorMode: 'light' })
+                return () => h('div')
+            },
+        }))
+        try {
+            theme.setCustomVariable(radius, '18px')
+            target.value = first
+            await nextTick()
+            expect(first.className).toBe('theme-classic')
+            expect(getComputedStyle(first).getPropertyValue(radius).trim()).toBe('18px')
+
+            target.value = second
+            await nextTick()
+            expect(first.className).toBe('theme-warm dark')
+            expect(first.hasAttribute('data-brutx-color-mode')).toBe(false)
+            expect(first.style.getPropertyValue(radius)).toBe('12px')
+            expect(first.style.getPropertyPriority(radius)).toBe('important')
+            expect(second.className).toBe('theme-classic')
+            expect(getComputedStyle(second).getPropertyValue(radius).trim()).toBe('18px')
+
+            theme.removeCustomVariable(radius)
+            expect(getComputedStyle(second).getPropertyValue(radius).trim()).toBe(BASE_THEME.light.radius)
+
+            target.value = null
+            await nextTick()
+            expect(second.className).toBe('theme-mono')
+            target.value = second
+            await nextTick()
+            expect(second.className).toBe('theme-classic')
+
+            wrapper.unmount()
+            wrapper = undefined
+            expect(second.className).toBe('theme-mono')
+            expect(second.hasAttribute('data-brutx-color-mode')).toBe(false)
+            expect(second.style.getPropertyValue(radius)).toBe('')
+        } finally {
+            first.remove()
+            second.remove()
+        }
     })
 })

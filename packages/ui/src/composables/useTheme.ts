@@ -4,14 +4,18 @@ import {
     getCurrentScope,
     inject,
     onMounted,
-    onUnmounted,
+    onScopeDispose,
     provide,
     readonly,
     ref,
+    unref,
+    watch,
     type ComputedRef,
     type EffectScope,
     type InjectionKey,
+    type MaybeRef,
     type Ref,
+    type WatchHandle,
 } from 'vue'
 import {
     hasDocument,
@@ -22,7 +26,7 @@ import {
     matchMedia,
 } from '../lib/env'
 import { createFallbackManager } from '../lib/fallback-manager'
-import { VALID_THEMES, type ThemeName } from '../lib/theme-names'
+import { THEME_MODE_ATTRIBUTE, VALID_THEMES, type ThemeName } from '../lib/theme-names'
 
 export { VALID_THEMES } from '../lib/theme-names'
 export type { ThemeName } from '../lib/theme-names'
@@ -37,6 +41,8 @@ export interface ThemeSnapshot {
 }
 
 export interface ThemeOptions {
+    /** 局部主题容器或模板 ref。省略时使用文档根元素及全页偏好存储。 */
+    target?: MaybeRef<HTMLElement | null | undefined>
     initialState?: ThemeSnapshot
     initialization?: 'mounted' | 'manual'
     defaultTheme?: ThemeName
@@ -60,6 +66,8 @@ export interface UseThemeReturn {
 
 export const THEME_KEY: InjectionKey<UseThemeReturn> = Symbol('brutx-theme')
 
+const THEME_STORAGE_KEY = 'brutx-theme'
+const MODE_STORAGE_KEY = 'brutx-color-mode'
 const VALID_MODES: readonly ColorMode[] = ['light', 'dark', 'system'] as const
 
 function isValidTheme(value: string | null): value is ThemeName {
@@ -74,47 +82,130 @@ function getThemeClass(name: ThemeName): string {
     return `theme-${name}`
 }
 
+interface InlineVariable {
+    value: string
+    priority: string
+}
+
+interface ThemeOwner {
+    apply: (element: HTMLElement) => void
+    release: (element: HTMLElement) => void
+}
+
+const targetOwners = new WeakMap<HTMLElement, ThemeOwner[]>()
+
+function takeTarget(element: HTMLElement, owner: ThemeOwner) {
+    const owners = targetOwners.get(element) ?? []
+    owners.at(-1)?.release(element)
+    owners.push(owner)
+    targetOwners.set(element, owners)
+}
+
+function releaseTarget(element: HTMLElement, owner: ThemeOwner) {
+    const owners = targetOwners.get(element)
+    if (!owners) return
+
+    const wasActive = owners.at(-1) === owner
+    owners.splice(owners.indexOf(owner), 1)
+    if (wasActive) {
+        owner.release(element)
+        owners.at(-1)?.apply(element)
+    }
+    if (owners.length === 0) targetOwners.delete(element)
+}
+
 export function createTheme(options?: ThemeOptions): UseThemeReturn {
-    return createThemeInstance(options)
+    const instance = createThemeInstance(options)
+    if (isClient && getCurrentScope()) onScopeDispose(instance.destroy)
+    return instance
 }
 
 function createThemeInstance(options?: ThemeOptions, fallbackScope?: EffectScope): UseThemeReturn {
-    const initialization = options?.initialization ?? 'mounted'
-    const defaultTheme: ThemeName = options?.initialState?.theme ?? options?.defaultTheme ?? 'classic'
-    const defaultColorMode: ColorMode = options?.initialState?.colorMode ?? options?.defaultColorMode ?? 'light'
-    const defaultIsSystemDark = options?.initialState
-        ? options.initialState.resolvedColorMode === 'dark'
-        : false
-
-    const theme = ref<ThemeName>(defaultTheme)
-    const colorMode = ref<ColorMode>(defaultColorMode)
-    const isSystemDark = ref<boolean>(defaultIsSystemDark)
+    const { initialization = 'mounted', initialState, target } = options ?? {}
+    const usesDocument = target === undefined
+    const theme = ref<ThemeName>(initialState?.theme ?? options?.defaultTheme ?? 'classic')
+    const colorMode = ref<ColorMode>(initialState?.colorMode ?? options?.defaultColorMode ?? 'light')
+    const isSystemDark = ref(initialState?.resolvedColorMode === 'dark')
     let mediaQuery: MediaQueryList | undefined
     let initialized = false
 
     let explicitThemeSet = false
     let explicitColorModeSet = false
-    const pendingCustomVariables = new Map<`--${string}`, string | null>()
+    let element: HTMLElement | null = null
+    let stopWatchingTarget: WatchHandle | undefined
+    let originalClasses: string[] | undefined
+    let originalMode: string | null = null
+    const customVariables = new Map<`--${string}`, string | null>()
+    const originalVariables = new Map<`--${string}`, InlineVariable>()
 
-    const resolvedColorMode = computed<ResolvedColorMode>(() => {
-        if (colorMode.value === 'system') {
-            return isSystemDark.value ? 'dark' : 'light'
-        }
-        return colorMode.value as ResolvedColorMode
-    })
+    const resolvedColorMode = computed<ResolvedColorMode>(() =>
+        colorMode.value === 'system' ? (isSystemDark.value ? 'dark' : 'light') : colorMode.value,
+    )
 
-    function applyThemeToDom(name: ThemeName) {
-        if (!hasDocument || !isClient) return
-        const root = getDocument()?.documentElement
-        if (!root) return
-        for (const themeName of VALID_THEMES) {
-            root.classList.remove(getThemeClass(themeName))
+    const controlledClasses = [...VALID_THEMES.map(getThemeClass), 'dark']
+
+    function restoreVariable(root: HTMLElement, name: `--${string}`, previous: InlineVariable) {
+        if (previous.value) root.style.setProperty(name, previous.value, previous.priority)
+        else root.style.removeProperty(name)
+        originalVariables.delete(name)
+    }
+
+    const owner: ThemeOwner = {
+        apply(root) {
+            if (!originalClasses) {
+                originalClasses = controlledClasses.filter(name => root.classList.contains(name))
+                originalMode = root.getAttribute(THEME_MODE_ATTRIBUTE)
+            }
+            const selected = getThemeClass(theme.value)
+            for (const name of controlledClasses) {
+                const shouldApply = name === selected || (name === 'dark' && resolvedColorMode.value === 'dark')
+                if (shouldApply === root.classList.contains(name)) continue
+                if (shouldApply) root.classList.add(name)
+                else root.classList.remove(name)
+            }
+            if (root.getAttribute(THEME_MODE_ATTRIBUTE) !== resolvedColorMode.value) {
+                root.setAttribute(THEME_MODE_ATTRIBUTE, resolvedColorMode.value)
+            }
+            for (const [name, previous] of originalVariables) {
+                if (!customVariables.has(name)) restoreVariable(root, name, previous)
+            }
+            for (const [name, value] of customVariables) {
+                if (!originalVariables.has(name)) {
+                    originalVariables.set(name, {
+                        value: root.style.getPropertyValue(name),
+                        priority: root.style.getPropertyPriority(name),
+                    })
+                }
+                if (value === null) root.style.removeProperty(name)
+                else root.style.setProperty(name, value)
+            }
+        },
+        release(root) {
+            if (!originalClasses) return
+            for (const name of controlledClasses) root.classList.toggle(name, originalClasses.includes(name))
+            if (originalMode === null) root.removeAttribute(THEME_MODE_ATTRIBUTE)
+            else root.setAttribute(THEME_MODE_ATTRIBUTE, originalMode)
+            for (const [name, previous] of originalVariables) restoreVariable(root, name, previous)
+            originalClasses = undefined
+        },
+    }
+
+    function readTarget() {
+        return (usesDocument ? getDocument()?.documentElement : unref(target)) ?? null
+    }
+
+    function syncTarget(next = readTarget()) {
+        if (element !== next) {
+            if (element) releaseTarget(element, owner)
+            element = next
+            if (element) takeTarget(element, owner)
         }
-        root.classList.add(getThemeClass(name))
+        if (element && targetOwners.get(element)?.at(-1) === owner) owner.apply(element)
     }
 
     function canApplyPreferences() {
-        return hasDocument && isClient && fallbackScope?.active !== false && (initialized || initialization !== 'manual')
+        return hasDocument && isClient && fallbackScope?.active !== false &&
+            (initialized || (usesDocument && initialization !== 'manual'))
     }
 
     function setTheme(name: ThemeName) {
@@ -122,19 +213,8 @@ function createThemeInstance(options?: ThemeOptions, fallbackScope?: EffectScope
         theme.value = name
         explicitThemeSet = true
         if (canApplyPreferences()) {
-            applyThemeToDom(name)
-            safeSetStorageItem('brutx-theme', name)
-        }
-    }
-
-    function applyResolvedMode(mode: ResolvedColorMode) {
-        if (!hasDocument || !isClient) return
-        const root = getDocument()?.documentElement
-        if (!root) return
-        if (mode === 'dark') {
-            root.classList.add('dark')
-        } else {
-            root.classList.remove('dark')
+            syncTarget()
+            if (usesDocument) safeSetStorageItem(THEME_STORAGE_KEY, name)
         }
     }
 
@@ -143,44 +223,36 @@ function createThemeInstance(options?: ThemeOptions, fallbackScope?: EffectScope
         colorMode.value = mode
         explicitColorModeSet = true
         if (canApplyPreferences()) {
-            safeSetStorageItem('brutx-color-mode', mode)
-            applyResolvedMode(resolvedColorMode.value)
+            if (usesDocument) safeSetStorageItem(MODE_STORAGE_KEY, mode)
+            syncTarget()
         }
     }
 
     function toggleColorMode() {
-        const newMode: ResolvedColorMode = resolvedColorMode.value === 'light' ? 'dark' : 'light'
-        applyColorMode(newMode)
+        applyColorMode(resolvedColorMode.value === 'light' ? 'dark' : 'light')
     }
 
     function setCustomVariable(name: `--${string}`, value: string) {
         if (!hasDocument || !isClient || fallbackScope?.active === false) return
-        if (!canApplyPreferences()) {
-            pendingCustomVariables.set(name, value)
-            return
-        }
-        getDocument()?.documentElement.style.setProperty(name, value)
+        customVariables.set(name, value)
+        if (canApplyPreferences()) syncTarget()
     }
 
     function removeCustomVariable(name: `--${string}`) {
         if (!hasDocument || !isClient || fallbackScope?.active === false) return
-        if (!canApplyPreferences()) {
-            pendingCustomVariables.set(name, null)
-            return
-        }
-        getDocument()?.documentElement.style.removeProperty(name)
+        if (usesDocument) customVariables.set(name, null)
+        else customVariables.delete(name)
+        if (canApplyPreferences()) syncTarget()
     }
 
-    function onSystemDarkChange(e: MediaQueryListEvent) {
-        if (fallbackScope?.active === false) return
-        isSystemDark.value = e.matches
-        if (colorMode.value === 'system') {
-            applyResolvedMode(e.matches ? 'dark' : 'light')
-        }
+    function onSystemDarkChange(event: MediaQueryListEvent) {
+        if (!initialized) return
+        isSystemDark.value = event.matches
+        if (colorMode.value === 'system') syncTarget()
     }
 
     function initTheme() {
-        if (!isClient || initialized || fallbackScope?.active === false) return
+        if (!isClient || !hasDocument || initialized || fallbackScope?.active === false) return
         initialized = true
 
         mediaQuery = matchMedia('(prefers-color-scheme: dark)')
@@ -189,32 +261,23 @@ function createThemeInstance(options?: ThemeOptions, fallbackScope?: EffectScope
             mediaQuery.addEventListener('change', onSystemDarkChange)
         }
 
-        if (!explicitThemeSet && !options?.initialState?.theme) {
-            const savedTheme = safeGetStorageItem('brutx-theme')
+        if (!explicitThemeSet && !initialState && usesDocument) {
+            const savedTheme = safeGetStorageItem(THEME_STORAGE_KEY)
             if (isValidTheme(savedTheme)) theme.value = savedTheme
         }
 
-        if (!explicitColorModeSet && !options?.initialState?.colorMode) {
-            const savedMode = safeGetStorageItem('brutx-color-mode')
-            colorMode.value = isValidColorMode(savedMode) ? savedMode : 'system'
+        if (!explicitColorModeSet && !initialState) {
+            const savedMode = usesDocument ? safeGetStorageItem(MODE_STORAGE_KEY) : null
+            colorMode.value = isValidColorMode(savedMode) ? savedMode : options?.defaultColorMode ?? 'system'
         }
 
-        applyThemeToDom(theme.value)
-        applyResolvedMode(resolvedColorMode.value)
-
-        if (initialization === 'manual' && hasDocument) {
-            if (explicitThemeSet) safeSetStorageItem('brutx-theme', theme.value)
-            if (explicitColorModeSet) safeSetStorageItem('brutx-color-mode', colorMode.value)
+        if (initialization === 'manual' && usesDocument) {
+            if (explicitThemeSet) safeSetStorageItem(THEME_STORAGE_KEY, theme.value)
+            if (explicitColorModeSet) safeSetStorageItem(MODE_STORAGE_KEY, colorMode.value)
         }
 
-        for (const [name, value] of pendingCustomVariables) {
-            if (value === null) {
-                removeCustomVariable(name)
-            } else {
-                setCustomVariable(name, value)
-            }
-        }
-        pendingCustomVariables.clear()
+        syncTarget()
+        if (!usesDocument) stopWatchingTarget = watch(readTarget, next => syncTarget(next), { flush: 'post' })
     }
 
     function getSnapshot(): ThemeSnapshot {
@@ -228,6 +291,10 @@ function createThemeInstance(options?: ThemeOptions, fallbackScope?: EffectScope
     function destroy() {
         mediaQuery?.removeEventListener('change', onSystemDarkChange)
         mediaQuery = undefined
+        stopWatchingTarget?.()
+        stopWatchingTarget = undefined
+        if (element) releaseTarget(element, owner)
+        element = null
         initialized = false
     }
 
@@ -266,9 +333,8 @@ export function provideTheme(options?: ThemeOptions): UseThemeReturn {
     const theme = createTheme(options)
     provide(THEME_KEY, theme)
 
-    if (isClient && getCurrentInstance()) {
-        if (options?.initialization !== 'manual') onMounted(() => theme.initTheme())
-        onUnmounted(() => theme.destroy())
+    if (isClient && getCurrentInstance() && options?.initialization !== 'manual') {
+        onMounted(() => theme.initTheme())
     }
 
     return theme

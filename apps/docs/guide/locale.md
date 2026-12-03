@@ -134,6 +134,8 @@ provideLocale({
 </script>
 ```
 
+`provideLocale(locale)` 和 `provideLocale({ locale })` 都会开启新的语言作用域。当前作用域通过显式传入 `fallbackLocale` 使用自定义回退。`locale` 和 `fallbackLocale` 都接受响应式 ref。
+
 回退顺序：`当前 locale` → `自定义 fallbackLocale` → `内置 zhCN` → `返回 path 原文`。
 
 ---

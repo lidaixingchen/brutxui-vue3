@@ -232,17 +232,22 @@ describe('SSR Request Isolation & Context Guards', () => {
 
         const App = defineComponent({
             setup() {
-                provideTheme({
+                const local = provideTheme({
+                    target: null,
                     initialState: snapshot,
                     initialization: 'manual',
                 })
-                return () => h(Child)
+                local.initTheme()
+                return () => h('section', {
+                    class: `theme-${local.theme.value}`,
+                    'data-brutx-color-mode': local.resolvedColorMode.value,
+                }, [h(Child)])
             },
         })
 
         const app = createSSRApp(App)
         const html = await renderToStringChecked(app)
-        expect(html).toContain('pastel:dark')
+        expect(html).toContain('<section class="theme-pastel" data-brutx-color-mode="dark"><div>pastel:dark</div></section>')
     })
 
     it('useMessage and mountOverlay are inert in SSR without side effects', async () => {

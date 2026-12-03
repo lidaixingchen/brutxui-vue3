@@ -247,10 +247,13 @@ describe('portal theme inheritance', () => {
         await userEvent.click(opener)
 
         const panel = document.querySelector<HTMLElement>(`[data-theme-content="${name}"]`)!
-        const overlay = panel.previousElementSibling!
+        const overlay = name === 'dialog'
+            ? panel.closest('[data-brutx-color-mode]')?.querySelector('[data-dialog-backdrop]')
+            : panel.previousElementSibling
+        expect(overlay).toBeInstanceOf(HTMLElement)
         await expect.poll(() => panel.contains(document.activeElement)).toBe(true)
         expectOverlayMatchesTrigger(name)
-        expect(getComputedStyle(overlay).getPropertyValue('--brutal-overlay')).toBe(
+        expect(getComputedStyle(overlay!).getPropertyValue('--brutal-overlay')).toBe(
             getComputedStyle(opener).getPropertyValue('--brutal-overlay'),
         )
 
@@ -259,7 +262,7 @@ describe('portal theme inheritance', () => {
         scope.style.setProperty('--brutal-overlay', '#345678')
         await settleThemeMutation()
         expectOverlayMatchesTrigger(name)
-        expect(getComputedStyle(overlay).backgroundColor).toBe('rgb(52, 86, 120)')
+        expect(getComputedStyle(overlay!).backgroundColor).toBe('rgb(52, 86, 120)')
 
         await userEvent.keyboard('{Escape}')
         await expect.poll(() => document.activeElement).toBe(opener)
