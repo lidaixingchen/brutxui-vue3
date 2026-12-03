@@ -1,10 +1,10 @@
 import { defineConfig, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
-import dts from 'vite-plugin-dts'
 import tailwindcss from '@tailwindcss/vite'
 import { resolve } from 'path'
 import { readFileSync, writeFileSync, readdirSync, existsSync, unlinkSync } from 'node:fs'
 import type { ApiExportsManifest } from 'brutx-shared-vue/api-contract'
+import { buildDeclarations } from './scripts/build-declarations.ts'
 
 /**
  * Build multi-entry inputs from the derived API exports manifest.
@@ -24,10 +24,10 @@ function readApiExportsManifest(): ApiExportsManifest {
     return manifest
 }
 
-function buildInputs(): Record<string, string> {
+function buildInputs(manifest: ApiExportsManifest): Record<string, string> {
     const inputs: Record<string, string> = {}
     const outputNames = new Set<string>()
-    for (const entry of readApiExportsManifest().entries) {
+    for (const entry of manifest.entries) {
         if (entry.kind === 'style' || !entry.output.import) continue
         const outputName = entry.output.import
             .replace(/^\.\/dist\//u, '')
@@ -94,25 +94,18 @@ function copyStylesPlugin(): Plugin {
     }
 }
 
+const manifest = readApiExportsManifest()
+
 export default defineConfig({
     plugins: [
         vue(),
         tailwindcss(),
-        dts({
-            insertTypesEntry: true,
-            include: ['src/**/*.ts', 'src/**/*.vue'],
-            exclude: [
-                'src/**/*.test.ts',
-                'src/**/*.spec.ts',
-                'src/**/*.browser.test.ts',
-            ],
-            outDir: 'dist',
-        }),
+        buildDeclarations(manifest),
         copyStylesPlugin(),
     ],
     build: {
         lib: {
-            entry: buildInputs(),
+            entry: buildInputs(manifest),
             formats: ['es'],
         },
         cssCodeSplit: false,

@@ -1,6 +1,7 @@
 import { assertConsumerLocks, consumerLockEnv, installLockedConsumer } from '../../../scripts/testing/consumer-lock.mjs';
 import { execFileSync, execSync } from 'node:child_process';
 import fs from 'node:fs';
+import { SourceMap } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,6 +25,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const cliPackageRoot = path.resolve(__dirname, '..');
 const repoRoot = path.resolve(cliPackageRoot, '../..');
+const uiPackageRoot = path.join(repoRoot, 'packages/ui');
 const registryDirectory = process.env.BRUTX_CONSUMER_REGISTRY_DIRECTORY
     ?? path.join(repoRoot, 'packages/registry/registry');
 const releaseRegistryUrl = process.env.BRUTX_CONSUMER_REGISTRY_URL;
@@ -426,7 +428,7 @@ export function writeU1Consumer(tempConsumerDir) {
             noEmit: true,
             types: ['vite/client', 'web-bluetooth'],
         },
-        include: ['src/**/*.ts', 'src/**/*.vue'],
+        include: ['src/**/*.ts', 'src/**/*.mts', 'src/**/*.vue'],
     });
 
     writeText(
@@ -674,6 +676,79 @@ const selectedTransfer = ref<(string | number)[]>(['one']);
     );
 }
 
+function writeU1PackedTypeChecks(directory) {
+    const packageName = CONSUMER_ARTIFACT_NAMES.U1;
+    const packageRoot = path.join(directory, 'node_modules', packageName);
+    const packed = JSON.parse(fs.readFileSync(path.join(packageRoot, 'package.json'), 'utf8'));
+    const manifest = JSON.parse(fs.readFileSync(path.join(uiPackageRoot, 'exports-manifest.json'), 'utf8'));
+    if (Object.keys(packed.exports).length !== manifest.entries.length) {
+        throw new Error('U1 归档的公开入口数量与 API 清单不一致');
+    }
+    const imports = [];
+    for (const { subpath, output } of manifest.entries) {
+        const entry = packed.exports[subpath];
+        if (output.types) {
+            if (entry?.types !== output.types) throw new Error(`U1 声明入口不匹配 ${subpath}`);
+            assertNonEmptyFile(path.join(packageRoot, entry.types));
+            const specifier = subpath === '.' ? packageName : `${packageName}/${subpath.slice(2)}`;
+            imports.push(`type Entry${imports.length} = typeof import(${JSON.stringify(specifier)});`);
+        } else {
+            if (entry !== output.import) throw new Error(`U1 样式入口不匹配 ${subpath}`);
+            assertNonEmptyFile(path.join(packageRoot, entry));
+        }
+    }
+    writeText(path.join(directory, 'src', 'all-entries.mts'), `${imports.join('\n')}\n`);
+    fs.copyFileSync(
+        path.join(consumerLockDirectory, 'u1-published-types.mts'),
+        path.join(directory, 'src', 'published-types.mts'),
+    );
+    writeJson(path.join(directory, 'tsconfig.nodenext.json'), {
+        compilerOptions: {
+            target: 'ES2022',
+            module: 'NodeNext',
+            moduleResolution: 'NodeNext',
+            strict: true,
+            skipLibCheck: false,
+            noEmit: true,
+            types: ['web-bluetooth'],
+        },
+        include: ['src/**/*.mts', 'src/consumer-types.ts'],
+    });
+    console.log(`[U1] Checking ${imports.length} packed type entries and all style exports`);
+    return packageRoot;
+}
+
+function assertPackedDeclarationMaps(packageRoot) {
+    const dist = path.join(packageRoot, 'dist');
+    const files = fs.readdirSync(dist, { recursive: true });
+    for (const file of files.filter(file => file.endsWith('.d.ts'))) {
+        const declaration = fs.readFileSync(path.join(dist, file), 'utf8');
+        const sourceMapLink = declaration.match(/^\/\/# sourceMappingURL=(.+)$/mu)?.[1];
+        if (sourceMapLink) assertNonEmptyFile(path.join(dist, path.dirname(file), sourceMapLink));
+    }
+
+    const locations = [
+        ['index.d.ts', 'index.ts', 'Button'],
+        ['components/button/Button.vue.d.ts', 'components/button/Button.vue', 'ButtonProps'],
+    ];
+    for (const [declarationPath, sourcePath, symbol] of locations) {
+        const distPath = path.join(dist, declarationPath);
+        const content = fs.readFileSync(distPath, 'utf8');
+        const map = JSON.parse(fs.readFileSync(`${distPath}.map`, 'utf8'));
+        const generated = ts.createSourceFile(distPath, content, ts.ScriptTarget.Latest);
+        const position = content.indexOf(symbol);
+        if (position === -1) throw new Error(`U1 声明缺少 ${symbol}：${declarationPath}`);
+        const { line, character } = generated.getLineAndCharacterOfPosition(position);
+        const entry = new SourceMap(map).findEntry(line, character);
+        const original = path.join(uiPackageRoot, 'src', sourcePath);
+        const mapped = entry.originalSource && path.resolve(uiPackageRoot, 'dist', path.dirname(declarationPath), entry.originalSource);
+        const lines = fs.readFileSync(original, 'utf8').split('\n');
+        if (mapped !== original || !lines[entry.originalLine]?.slice(entry.originalColumn).startsWith(symbol)) {
+            throw new Error(`U1 声明映射无法定位 ${declarationPath} 中的 ${symbol}`);
+        }
+    }
+}
+
 async function runU1(manifest, artifactSummary) {
     const startTime = Date.now();
     const tempConsumerDir = fs.mkdtempSync(path.join(os.tmpdir(), 'brutx-u1-consumer-'));
@@ -719,12 +794,19 @@ async function runU1(manifest, artifactSummary) {
         });
         assertNoWorktreePackageLinks(tempConsumerDir);
         writeU1Consumer(tempConsumerDir);
+        const packageRoot = writeU1PackedTypeChecks(tempConsumerDir);
 
         console.log('[U1] Running vue-tsc with skipLibCheck=false...');
         execWithLogging('pnpm exec vue-tsc --noEmit --skipLibCheck false', {
             cwd: tempConsumerDir,
             env: consumerEnv(),
         });
+        console.log('[U1] Running strict TypeScript with NodeNext...');
+        execWithLogging('pnpm exec tsc --project tsconfig.nodenext.json', {
+            cwd: tempConsumerDir,
+            env: consumerEnv(),
+        });
+        assertPackedDeclarationMaps(packageRoot);
         runU1NegativeImports(tempConsumerDir);
 
         console.log('[U1] Loading a CodeBlock grammar from the packed ESM subpath...');
