@@ -47,6 +47,7 @@ interface DependencyCommand {
 }
 
 interface DependencyPlan {
+    packages: string[];
     pending: ReadonlyMap<string, PendingDependencies>;
     batches: ReadonlyMap<string, DependencyCommand>;
     unavailable: ReadonlyMap<string, Set<string>>;
@@ -174,6 +175,7 @@ export async function planDependencyInstallation(
     packagesByComponent: ReadonlyMap<string, ReadonlySet<string>> | undefined,
     installation?: WorkspaceDependencyInstallation,
     targetPackageName?: string,
+    retainedComponents?: ReadonlySet<string>,
 ): Promise<DependencyPlan> {
     const pending = new Map<string, PendingDependencies>();
     const registrations = new Map<string, NpmDependencyRegistration>();
@@ -181,6 +183,7 @@ export async function planDependencyInstallation(
     const unavailable = new Map<string, Set<string>>();
     const scopes = new Map<string, Promise<WorkspaceScope>>();
     const unassigned = new Set(packages);
+    const scheduledPackages = new Set<string>();
 
     const scopeAt = (root: string) => {
         let scope = scopes.get(root);
@@ -273,27 +276,38 @@ export async function planDependencyInstallation(
             ? [{ path: '.', workspace: false, error: recoveryError }]
             : selectedRoutes;
         const newRoutes = componentRoutes.filter(route => !recordedByPath.has(route.path));
+        const retained = retainedComponents?.has(item.name);
+        const newWorkspaceRoutes = retained && (installation || targetPackageName)
+            ? newRoutes.filter(route => route.workspace)
+            : [];
         const dependencies: PendingDependencies = new Map();
         for (const dependency of item.dependencies) {
             const attempted = packages.has(dependency) && (!packagesByComponent || selected?.has(dependency));
             const pendingPaths = previousRoutes.get(dependency);
-            if (attempted) {
+            const wasPending = previous?.pendingNpmDependencies?.includes(dependency);
+            if (!attempted) {
+                if (wasPending) dependencies.set(dependency, pendingPaths?.map(label => ({ path: label, workspace: true })) ?? []);
+                continue;
+            }
+            unassigned.delete(dependency);
+            let routes = newWorkspaceRoutes;
+            if (retained && !wasPending) {
+                if (!routes.length) continue;
+            } else {
                 const pendingRoutes = pendingPaths?.flatMap(label => {
                     if (recordedByPath.has(label)) return [routeFor(label)];
                     if (canRegisterPending) return [];
                     return [recordedRoute(label, undefined, undefined, rootError ?? recoveryError)];
                 });
-                const routes = pendingRoutes?.length
+                routes = pendingRoutes?.length
                     ? (installation && !rootError) || canRegisterPending
                         ? [...pendingRoutes, ...newRoutes.filter(route => !pendingRoutes.some(pendingRoute => pendingRoute.path === route.path))]
                         : pendingRoutes
                     : componentRoutes;
-                schedule(dependency, routes);
-                unassigned.delete(dependency);
-                dependencies.set(dependency, routes);
-            } else if (previous?.pendingNpmDependencies?.includes(dependency)) {
-                dependencies.set(dependency, pendingPaths?.map(label => ({ path: label, workspace: true })) ?? []);
             }
+            schedule(dependency, routes);
+            scheduledPackages.add(dependency);
+            dependencies.set(dependency, routes);
         }
         const registrationRoutes = [
             ...(installation ? componentRoutes.filter(route => canRegisterPending || !unregisteredPendingPaths.has(route.path)) : []),
@@ -319,7 +333,10 @@ export async function planDependencyInstallation(
     }
     if (unassigned.size) {
         const { routes } = await getDefault();
-        for (const dependency of unassigned) schedule(dependency, routes);
+        for (const dependency of unassigned) {
+            schedule(dependency, routes);
+            scheduledPackages.add(dependency);
+        }
     }
 
     const commands = new Map<string, DependencyCommand>();
@@ -330,7 +347,7 @@ export async function planDependencyInstallation(
             unavailable.set(error instanceof Error ? error.message : String(error), batch.dependencies);
         }
     }
-    return { pending, batches: commands, unavailable, registrations };
+    return { packages: [...packages].filter(dependency => scheduledPackages.has(dependency)), pending, batches: commands, unavailable, registrations };
 }
 
 export function pendingDependencyStates(plan: DependencyPlan): Map<string, PendingNpmInstallState> {

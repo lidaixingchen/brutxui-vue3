@@ -199,7 +199,8 @@ function resolveFileOwnership(
         } else {
             applied = !file?.retainBaseline;
             if (plan.installMode === 'merge' && write && write.componentName !== item.name) {
-                applied = normalizeEol(write.sourceContent) === normalizeEol(content);
+                applied = applied && normalizeEol(write.mergedContent ?? write.sourceContent)
+                    === normalizeEol(file?.mergedContent ?? content);
             }
         }
         if (applied) {
@@ -279,7 +280,8 @@ function coalesceFileWrites(context: ProjectContext, files: MutationPlanFile[], 
         const previous = writes.get(file.filePath);
         if (previous) {
             if (normalizeEol(previous.mergedContent ?? previous.sourceContent) !== normalizeEol(file.mergedContent ?? file.sourceContent)) {
-                throw new CliError(`Components in this ${operation} have incompatible changes to "${context.toRelativePosixPath(file.filePath)}".`, {
+                const conflict = operation === 'add' ? 'deliver different contents to' : 'have incompatible changes to';
+                throw new CliError(`Components in this ${operation} ${conflict} "${context.toRelativePosixPath(file.filePath)}".`, {
                     code: 'ACTION_CONFLICT',
                 });
             }
@@ -334,7 +336,7 @@ export class ComponentMutationEngine {
         const targetContents = new Map<string, string>();
         for (const item of resolution.items) {
             const projected = await projectRegistryFiles(this.context, item.files, deliveryProjection(item));
-            if (mergeExecutor || options.overwrite) recordDeliveryContents(this.context, targetContents, projected, 'add');
+            if (!mergeExecutor && options.overwrite) recordDeliveryContents(this.context, targetContents, projected, 'add');
             projectedByComponent.set(item.name, projected);
         }
 
@@ -809,11 +811,17 @@ export class ComponentMutationEngine {
         mutations: ReadonlyMap<string, Awaited<ReturnType<ComponentMutationEngine['resolveItemMutation']>>>,
     ) {
         if (!plan.installMode) {
-            return { items: plan.items, packages: plan.npmDependencies, packagesByComponent: plan.npmDependenciesByComponent };
+            return {
+                items: plan.items,
+                packages: plan.npmDependencies,
+                packagesByComponent: plan.npmDependenciesByComponent,
+                retainedComponents: undefined,
+            };
         }
 
         const items: RegistryItem[] = [];
         const packages = new Set<string>();
+        const retainedComponents = new Set<string>();
         for (const item of plan.items) {
             const previous = manifest?.components[item.name];
             const mutation = mutations.get(item.name);
@@ -821,11 +829,15 @@ export class ComponentMutationEngine {
                 previous || mutation.ownership.acceptedPaths.size || mutation.ownership.retainedPaths.size || mutation.mergeConflicts
             );
             if (!willRegister && !previous) continue;
-            const eligible = !willRegister && previous ? { ...item, dependencies: previous.dependencies } : item;
+            let eligible = item;
+            if (!willRegister && previous) {
+                retainedComponents.add(item.name);
+                eligible = { ...item, dependencies: previous.dependencies };
+            }
             items.push(eligible);
             for (const dependency of eligible.dependencies) packages.add(dependency);
         }
-        return { items, packages: [...packages].sort(), packagesByComponent: undefined };
+        return { items, packages: [...packages].sort(), packagesByComponent: undefined, retainedComponents };
     }
 
     /**
@@ -940,11 +952,11 @@ export class ComponentMutationEngine {
                 recordOutcome(item.name, shouldApply || Boolean(mergeConflicts) || plan.npmRetryNames?.has(item.name) === true, [...ownership.pendingFiles]);
             }
 
-            const { items, packages, packagesByComponent } = this.resolveDependencyInputs(plan, manifest, mutations);
+            const { items, packages, packagesByComponent, retainedComponents } = this.resolveDependencyInputs(plan, manifest, mutations);
             const dependencyPlan = packages.length && !options.skipDependencies
                 ? await planDependencyInstallation(
                     this.context, items, manifest, new Set(packages), packagesByComponent,
-                    options.dependencyInstallation, options.targetPackageName,
+                    options.dependencyInstallation, options.targetPackageName, retainedComponents,
                 )
                 : undefined;
             const dependencyCommands = dependencyPlan && plannedDependencyCommands(dependencyPlan);
@@ -958,7 +970,7 @@ export class ComponentMutationEngine {
                 conflicts,
                 dependencies: {
                     status: 'skipped',
-                    packages,
+                    packages: dependencyPlan?.packages ?? packages,
                     ...(dependencyCommands?.length ? { plannedCommands: dependencyCommands } : {}),
                     ...(dependencyError ? { error: dependencyError } : {}),
                 },
@@ -987,13 +999,12 @@ export class ComponentMutationEngine {
             operationSignal?.throwIfAborted();
             const previousManifest = await this.readMutationManifest(plan);
             const { mutations, installedFileContents } = await resolveMutations(previousManifest);
-            const { items, packages, packagesByComponent } = this.resolveDependencyInputs(plan, previousManifest, mutations);
-            dependenciesResult = { status: 'skipped', packages };
-            const attemptedNpm = new Set(options.skipDependencies ? [] : packages);
+            const { items, packages, packagesByComponent, retainedComponents } = this.resolveDependencyInputs(plan, previousManifest, mutations);
             const dependencyPlan = await planDependencyInstallation(
-                this.context, items, previousManifest, attemptedNpm, packagesByComponent,
-                options.dependencyInstallation, options.targetPackageName,
+                this.context, items, previousManifest, new Set(options.skipDependencies ? [] : packages), packagesByComponent,
+                options.dependencyInstallation, options.targetPackageName, retainedComponents,
             );
+            dependenciesResult = { status: 'skipped', packages: options.skipDependencies ? packages : dependencyPlan.packages };
             operationSignal?.throwIfAborted();
             const npmInstallStates = pendingDependencyStates(dependencyPlan);
             const updatedNames = new Set(plan.items.filter(item => !plan.registrySelectionOnly?.has(item.name)).map(item => item.name));
@@ -1175,10 +1186,10 @@ export class ComponentMutationEngine {
                 manifestUpdated = true;
             }
 
-            if (attemptedNpm.size > 0) {
+            if (dependencyPlan.packages.length > 0) {
                 let outcome: Awaited<ReturnType<typeof installPlannedDependencies>>;
                 try {
-                    options.callbacks?.onDependencyStart?.(packages);
+                    options.callbacks?.onDependencyStart?.(dependencyPlan.packages);
                     outcome = await installPlannedDependencies(dependencyPlan);
                 } catch (error) {
                     outcome = error instanceof OperationCancelled
@@ -1188,7 +1199,7 @@ export class ComponentMutationEngine {
                 cancellation = outcome.cancellation;
                 dependenciesResult = {
                     status: outcome.error === undefined ? 'installed' : 'failed',
-                    packages: outcome.pendingPackages ?? packages,
+                    packages: outcome.pendingPackages ?? dependencyPlan.packages,
                     ...(outcome.error !== undefined ? { error: outcome.error } : {}),
                     ...(outcome.manualCommand ? { manualCommand: outcome.manualCommand } : {}),
                 };

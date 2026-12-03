@@ -747,6 +747,74 @@ describe('ComponentMutationEngine (VFS Zero-IO)', () => {
         }
     });
 
+    it.each([['button', 'card'], ['card', 'button']])(
+        'adds the files accepted by the merge of %s and %s',
+        async (first, second) => {
+            const shared = { path: 'types/shared.ts', type: 'registry:lib' as const, content: 'export const shared = "installed";\n' };
+            const cardFile = { ...buttonFiles[0], path: 'components/ui/card/Card.vue' };
+            const button = makeComponentItem('button', [...buttonFiles, shared]);
+            const card = makeComponentItem('card', [cardFile, { ...shared, content: 'export const shared = "upstream";\n' }]);
+            const items = [button];
+            const context = await ProjectContext.load(projectCwd, { fs });
+            setupMockRegistry(context, items);
+            const engine = new ComponentMutationEngine(context);
+            await engine.execute(await engine.planInstall({ components: ['button'] }));
+            items.splice(0, items.length, ...[first, second].map(name => name === 'button' ? button : card));
+            const target = await context.resolveTargetPath(shared.path);
+            const cardPath = await context.resolveTargetPath(cardFile.path);
+            const relative = context.toRelativePosixPath(target);
+            const plan = await engine.planInstall({ components: [first, second], merge: true });
+
+            const preview = await engine.execute(plan, { dryRun: true });
+            expect(preview.filesWritten).toEqual([cardPath]);
+            expect(preview.skipped).toEqual(['button']);
+            expect(preview.partial).toEqual([{ component: 'card', pendingFiles: [relative] }]);
+            expect(await fs.pathExists(cardPath)).toBe(false);
+
+            const result = await engine.execute(plan);
+            expect(result.filesWritten).toEqual(preview.filesWritten);
+            expect(result.partial).toEqual(preview.partial);
+            expect(await fs.readFile(target, 'utf-8')).toBe(shared.content);
+            const manifest = (await readManifest(projectCwd, fs))!;
+            expect(manifest.components.button.files).toContain(relative);
+            expect(manifest.components.card.files).toEqual([context.toRelativePosixPath(cardPath)]);
+        },
+    );
+
+    it.each([['button', 'card'], ['card', 'button']])(
+        'shares the effective merge result between %s and %s',
+        async (first, second) => {
+            const source = (left: boolean, right: boolean) => `export const left = ${left};\n\nexport const right = ${right};\n`;
+            const file = { path: 'types/shared.ts', type: 'registry:lib' as const, content: source(false, false) };
+            const items = [first, second].map(name => makeComponentItem(name, [file]));
+            const context = await ProjectContext.load(projectCwd, { fs });
+            setupMockRegistry(context, items);
+            const engine = new ComponentMutationEngine(context);
+            await engine.execute(await engine.planInstall({ components: [first, second] }));
+            const target = await context.resolveTargetPath(file.path);
+            const merged = source(true, true);
+            await fs.writeFile(target, merged);
+            items.splice(0, items.length, ...[first, second].map(name =>
+                makeComponentItem(name, [{ ...file, content: source(name === 'button', name === 'card') }]),
+            ));
+
+            const plan = await engine.planInstall({ components: [first, second], merge: true });
+            const preview = await engine.execute(plan, { dryRun: true });
+            expect(preview.succeeded).toEqual([first, second]);
+            expect(preview.filesWritten).toEqual([target]);
+            const result = await engine.execute(plan);
+            expect(result.succeeded).toEqual(preview.succeeded);
+            expect(result.filesWritten).toEqual(preview.filesWritten);
+            expect(await fs.readFile(target, 'utf-8')).toBe(merged);
+            const relative = context.toRelativePosixPath(target);
+            const manifest = (await readManifest(projectCwd, fs))!;
+            for (const item of items) {
+                expect(manifest.components[item.name].files).toEqual([relative]);
+                expect(manifest.components[item.name].pendingFiles).toBeUndefined();
+            }
+        },
+    );
+
     it.each(['without a shared package', 'with a shared package'])(
         'plans dependencies only for registered files in a mixed add %s',
         async scenario => {
@@ -832,6 +900,49 @@ describe('ComponentMutationEngine (VFS Zero-IO)', () => {
             expect(manifest.components.button.dependencies).toEqual([dependency]);
             expect(manifest.components.button.pendingNpmDependencies).toBeUndefined();
             expect(manifest.components.card.dependencies).toEqual([dependency]);
+        } finally {
+            install.mockRestore();
+        }
+    });
+
+    it('keeps a completed dependency out of preview and execution when its registered component is skipped', async () => {
+        const installed = 'fixture-installed';
+        const added = 'fixture-added';
+        const items = [{ ...buttonItem, dependencies: [installed] }];
+        const context = await ProjectContext.load(projectCwd, { fs });
+        setupMockRegistry(context, items);
+        const engine = new ComponentMutationEngine(context);
+        const { PackageManagerAdapter } = await import('../src/lib/workspace/package-manager-adapter.js');
+        const install = vi.spyOn(PackageManagerAdapter, 'executeInstall')
+            .mockResolvedValueOnce(undefined)
+            .mockImplementation(async ({ args }) => {
+                if (args.includes(installed)) throw new Error('completed dependency cannot be reinstalled');
+            });
+        try {
+            const initial = await engine.execute(await engine.planInstall({ components: ['button'] }));
+            expect(initial.dependencies.status).toBe('installed');
+            const before = (await readManifest(projectCwd, fs))!.components.button;
+            const buttonPath = await context.resolveTargetPath(buttonFiles[0].path);
+            await fs.writeFile(buttonPath, '<template>Local button</template>\n');
+            const remote = { ...buttonFiles[0], content: '<template>New upstream button</template>\n' };
+            items[0] = makeComponentItem('button', [remote]);
+            const card = { ...buttonFiles[0], path: 'components/ui/card/Card.vue' };
+            items.push({ ...makeComponentItem('card', [card]), dependencies: [added] });
+            install.mockClear();
+
+            const plan = await engine.planInstall({ components: ['button', 'card'] });
+            const preview = await engine.execute(plan, { dryRun: true });
+            expect(preview.skipped).toEqual(['button']);
+            expect(preview.dependencies.packages).toEqual([added]);
+            expect(preview.dependencies.plannedCommands).toEqual([expect.stringMatching(/fixture-added$/)]);
+            expect(await readManifest(projectCwd, fs)).toMatchObject({ components: { button: before } });
+
+            const result = await engine.execute(plan);
+            expect(result.dependencies).toEqual({ status: 'installed', packages: [added] });
+            expect(install.mock.calls.map(([spec]) => spec.args)).toEqual([['add', '--', added]]);
+            const manifest = (await readManifest(projectCwd, fs))!;
+            expect(manifest.components.button).toEqual(before);
+            expect(manifest.components.card.pendingNpmDependencies).toBeUndefined();
         } finally {
             install.mockRestore();
         }
@@ -1668,7 +1779,8 @@ describe('ComponentMutationEngine (VFS Zero-IO)', () => {
             install.mockClear();
             if (firstCaller === 'removed') await fs.writeFile(workspaceConfig, 'packages: [test-app, caller-b]\n');
 
-            const secondOptions = { dependencyInstallation: { topology, targets: [second] } };
+            const targets = firstCaller === 'installed' ? [first, second] : [second];
+            const secondOptions = { dependencyInstallation: { topology, targets } };
             const add = await engine.planInstall({ components });
             const preview = await engine.execute(add, { ...secondOptions, dryRun: true });
             expect(preview.dependencies.plannedCommands).toEqual([
