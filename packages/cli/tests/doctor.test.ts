@@ -530,6 +530,82 @@ describe('fixes', () => {
         }
     });
 
+    it('repairs the mapped utility file at the explicit TypeScript path', async () => {
+        const cwd = await createTempProject();
+        try {
+            await setupHealthyProject(cwd);
+            const config = makeConfig({
+                aliases: { ...makeConfig().aliases, utils: '#helper' },
+            });
+            await fs.writeJson(path.join(cwd, 'components.json'), config);
+            await fs.writeJson(path.join(cwd, 'tsconfig.json'), {
+                compilerOptions: { paths: { '#helper': ['./src/custom/helpers.ts'] } },
+            });
+            const target = path.join(cwd, 'src', 'custom', 'helpers.ts');
+            const results = await runDoctor(cwd, {
+                rule: 'structure.utils-file', fix: true, yes: true,
+            });
+            expect(results.find(result => result.ruleId === 'structure.utils-file')?.status).toBe('pass');
+            expect(await fs.pathExists(target)).toBe(true);
+            expect(await fs.pathExists(target + '.ts')).toBe(false);
+        } finally {
+            await fs.remove(cwd);
+        }
+    });
+
+    it('completes a utility file while retaining aliased imports and a custom focus ring', async () => {
+        const cwd = await createTempProject();
+        try {
+            await setupHealthyProject(cwd);
+            const target = path.join(cwd, 'src', 'lib', 'utils.ts');
+            const original = [
+                'import classNames, { type ClassValue as Value } from "clsx";',
+                'import { extendTailwindMerge as extend, twMerge } from "tailwind-merge";',
+                'export const FOCUS_RING_CLASSES = classNames("my-focus-ring");',
+                'export const merge = twMerge;',
+                '',
+            ].join('\n');
+            await fs.writeFile(target, original);
+
+            const results = await runDoctor(cwd, { fix: true, yes: true, fixOnly: FixId.AddCnFunction });
+            const content = await fs.readFile(target, 'utf-8');
+
+            expect(results.find(result => result.ruleId === 'structure.utils-cn')?.status).toBe('pass');
+            expect(content.startsWith(original)).toBe(true);
+            expect(content.match(/export const FOCUS_RING_CLASSES/g)).toHaveLength(1);
+            expect(content).toContain('export function cn(...inputs: Value[])');
+            expect(content).toContain('extend({');
+            expect(content).toContain('classNames(inputs)');
+            await runDoctor(cwd, { fix: true, yes: true, fixOnly: FixId.AddCnFunction });
+            expect(await fs.readFile(target, 'utf-8')).toBe(content);
+        } finally {
+            await fs.remove(cwd);
+        }
+    });
+
+    it('adds the focus ring while preserving the existing JavaScript cn implementation', async () => {
+        const cwd = await createTempProject();
+        try {
+            await setupHealthyProject(cwd);
+            await fs.remove(path.join(cwd, 'src', 'lib', 'utils.ts'));
+            const target = path.join(cwd, 'src', 'lib', 'utils.js');
+            const original = 'const join = (...inputs) => inputs.join(" ");\nexport { join as cn };\n';
+            await fs.writeFile(target, original);
+
+            await runDoctor(cwd, { fix: true, yes: true, fixOnly: FixId.AddCnFunction });
+            const content = await fs.readFile(target, 'utf-8');
+
+            expect(content.startsWith(original)).toBe(true);
+            expect(content).toContain('export const FOCUS_RING_CLASSES');
+            expect(content).not.toContain('export function cn');
+            expect(await fs.pathExists(path.join(cwd, 'src', 'lib', 'utils.ts'))).toBe(false);
+            const { cn } = await import(`data:text/javascript,${encodeURIComponent(content)}`);
+            expect(cn('one', 'two')).toBe('one two');
+        } finally {
+            await fs.remove(cwd);
+        }
+    });
+
     it('AddCnFunction: should add cn() function to existing utils file', async () => {
         const cwd = await createTempProject();
         try {

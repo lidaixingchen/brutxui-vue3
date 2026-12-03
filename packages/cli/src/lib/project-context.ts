@@ -33,6 +33,7 @@ import { ComponentScanner } from './component-scanner.js';
 import { missingConfigError, readConfigOptional, validateBrutalistConfig } from './config.js';
 import { isRegistryUtilsModule, transformRegistryImports, type RegistryImportProjectionOptions } from './project-imports.js';
 
+const UTILS_FILE_EXTENSIONS: readonly string[] = [REGISTRY_UTILS_EXTENSION, '.js', '.mts', '.mjs'];
 const CONVENTIONAL_ALIAS = /^(@[^/]*|~)\//;
 
 export interface ProjectEnvironmentInfo {
@@ -266,19 +267,35 @@ export class ProjectContext {
         return target;
     }
 
+    private async resolveUtilsBasePath(): Promise<string> {
+        const config = this.requireConfig();
+        return config.sharedBase
+            ? path.join(await this.resolveAliasPath(config.sharedBase), 'utils')
+            : this.resolveAliasPath(config.aliases.utils);
+    }
+
     async resolveUtilsFilePath(): Promise<string> {
         if (this._utilsFilePathCache) return this._utilsFilePathCache;
-        const config = this.requireConfig();
-        let resolved: string;
-        if (config.sharedBase) {
-            resolved = path.join(await this.resolveAliasPath(config.sharedBase), `utils${REGISTRY_UTILS_EXTENSION}`);
-        } else {
-            const resolvedAlias = await this.resolveAliasPath(config.aliases.utils);
-            resolved = resolvedAlias.endsWith(REGISTRY_UTILS_EXTENSION) ? resolvedAlias : `${resolvedAlias}${REGISTRY_UTILS_EXTENSION}`;
-        }
+        const basePath = await this.resolveUtilsBasePath();
+        const resolved = basePath.endsWith(REGISTRY_UTILS_EXTENSION) ? basePath : basePath + REGISTRY_UTILS_EXTENSION;
         await this.assertSafePath(resolved);
         this._utilsFilePathCache = resolved;
         return resolved;
+    }
+
+    async resolveProjectUtilityFile(): Promise<{ path: string; exists: boolean }> {
+        const basePath = await this.resolveUtilsBasePath();
+        const candidates = UTILS_FILE_EXTENSIONS.includes(path.extname(basePath))
+            ? [basePath]
+            : UTILS_FILE_EXTENSIONS.map(extension => basePath + extension);
+        for (const candidate of candidates) {
+            if (await this.fs.pathExists(candidate)) {
+                await this.assertSafePath(candidate);
+                return { path: candidate, exists: true };
+            }
+        }
+        await this.assertSafePath(candidates[0]);
+        return { path: candidates[0], exists: false };
     }
 
     async resolveStyleFilePath(): Promise<string> {

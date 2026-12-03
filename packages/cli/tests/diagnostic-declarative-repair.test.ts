@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { MemoryFileSystemAdapter } from '../src/lib/fs/memory-fs.js';
 import { DiagnosticEngine, previewRepair } from '../src/lib/services/diagnostic-service.js';
-import { structureAliasesRule, structureUtilsFileRule, structureUtilsCnRule, resolveUtilsBasePath } from '../src/lib/diagnostics/rules/structure-rules.js';
+import { structureAliasesRule, structureUtilsFileRule, structureUtilsCnRule } from '../src/lib/diagnostics/rules/structure-rules.js';
 import { tailwindTokensRule } from '../src/lib/diagnostics/rules/tailwind-rules.js';
 import { integrityOrphansRule } from '../src/lib/diagnostics/rules/integrity-rules.js';
 import { ProjectContext } from '../src/lib/project-context.js';
@@ -81,13 +81,13 @@ describe('Declarative Diagnostic Repair Plans & Unified Diff Preview', () => {
             expect(result.status).toBe('planned');
             if (result.status === 'planned') {
                 expect(result.plan.ruleId).toBe('structure.utils-file');
-                const expectedPath = (await resolveUtilsBasePath(ctx)) + '.ts';
+                const expectedPath = '/app/lib/utils.ts';
                 expect(result.plan.actions).toEqual([
                     {
                         type: 'write-file',
                         filePath: expectedPath,
                         content: UTILS_TEMPLATE,
-                        description: 'Create utils.ts with template',
+                        description: 'Create utilities file with template',
                     },
                 ]);
             }
@@ -285,6 +285,35 @@ describe('Declarative Diagnostic Repair Plans & Unified Diff Preview', () => {
             });
             expect(preview.fileDiffs[0]).toMatchObject({ filePath: 'components.json', unifiedDiff: expect.stringContaining(utils) });
             expect(await fs.readJson(configPath)).toEqual(original);
+        });
+
+        it.each([undefined, 'src/theme/tokens.css'])('plans and restores missing CSS entry with tokens file %s', async (tokensFile) => {
+            const fs = new MemoryFileSystemAdapter();
+            await fs.writeJson('/app/components.json', {
+                $schema: SCHEMA_URL,
+                $version: CURRENT_CONFIG_VERSION,
+                style: 'brutalism',
+                tailwind: { config: '', css: 'src/styles.css', tokensFile },
+                aliases: { components: '@/components', utils: '@/lib/utils', composables: '@/composables' },
+            });
+            const options = { cwd: '/app', fs, fixOnly: 'inject-css-tokens', offline: true } as const;
+            const engine = new DiagnosticEngine();
+            const preview = await engine.previewRepair(options);
+            expect(preview.skipped).toEqual([]);
+            expect(preview.plans.map(plan => plan.ruleId)).toEqual(['tailwind.css-exists']);
+            expect(preview.fileDiffs.map(diff => diff.filePath)).toEqual(
+                tokensFile ? [tokensFile, 'src/styles.css'] : ['src/styles.css'],
+            );
+            expect(await fs.pathExists('/app/src/styles.css')).toBe(false);
+            if (tokensFile) expect(await fs.pathExists('/app/' + tokensFile)).toBe(false);
+
+            const report = await engine.repair(options);
+            expect(report.freshReport.checks.filter(check => check.ruleId.startsWith('tailwind.'))
+                .map(check => check.status)).toEqual(['pass', 'pass']);
+            for (const diff of preview.fileDiffs) {
+                expect(await fs.readFile('/app/' + diff.filePath, 'utf-8')).toBe(diff.newContent);
+            }
+            expect((await engine.previewRepair(options)).plans).toEqual([]);
         });
 
         it('generates unified diff for code files during repair preview', async () => {

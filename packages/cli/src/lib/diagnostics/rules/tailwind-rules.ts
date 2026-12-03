@@ -6,6 +6,41 @@ import {
     scanCssGraph,
 } from '../../css/index.js';
 
+async function planTailwindTokensFix(ctx: DiagnosticContext, check: CheckResult): Promise<PlanFixResult> {
+    try {
+        const plan = await planCssTokenInjection({
+            cwd: ctx.projectContext.cwd,
+            tailwind: ctx.config!.tailwind,
+            fs: ctx.fs,
+            resolveAlias: (alias) => ctx.projectContext.resolveAliasPath(alias),
+            tsConfig: ctx.projectContext.tsConfig,
+        });
+
+        if (!plan.hasChanges) {
+            return { status: 'skipped', reason: 'CSS already contains BrutxUI tokens.' };
+        }
+
+        const description = plan.tokensPath
+            ? 'Injected BrutxUI CSS tokens into decoupled tokens file.'
+            : 'Injected BrutxUI CSS tokens.';
+
+        return {
+            status: 'planned',
+            plan: {
+                fixId: FixId.InjectCssTokens,
+                ruleId: check.ruleId,
+                description,
+                actions: plan.actions,
+            },
+        };
+    } catch (error) {
+        return {
+            status: 'failed',
+            reason: error instanceof Error ? error.message : String(error),
+        };
+    }
+}
+
 export const tailwindCssExistsRule: DiagnosticRule = {
     id: 'tailwind.css-exists',
     category: 'tailwind',
@@ -35,6 +70,7 @@ export const tailwindCssExistsRule: DiagnosticRule = {
             message: 'CSS file exists.',
         };
     },
+    planFix: planTailwindTokensFix,
 };
 
 export const tailwindTokensRule: DiagnosticRule = {
@@ -179,40 +215,7 @@ export const tailwindTokensRule: DiagnosticRule = {
             message: 'CSS file contains BrutxUI tokens.',
         };
     },
-    async planFix(ctx: DiagnosticContext): Promise<PlanFixResult> {
-        try {
-            const plan = await planCssTokenInjection({
-                cwd: ctx.projectContext.cwd,
-                tailwind: ctx.config!.tailwind,
-                fs: ctx.fs,
-                resolveAlias: (alias) => ctx.projectContext.resolveAliasPath(alias),
-                tsConfig: ctx.projectContext.tsConfig,
-            });
-
-            if (!plan.hasChanges) {
-                return { status: 'skipped', reason: 'CSS already contains BrutxUI tokens.' };
-            }
-
-            const description = plan.tokensPath
-                ? 'Injected BrutxUI CSS tokens into decoupled tokens file.'
-                : 'Injected BrutxUI CSS tokens.';
-
-            return {
-                status: 'planned',
-                plan: {
-                    fixId: FixId.InjectCssTokens,
-                    ruleId: 'tailwind.tokens',
-                    description,
-                    actions: plan.actions,
-                },
-            };
-        } catch (error) {
-            return {
-                status: 'failed',
-                reason: error instanceof Error ? error.message : String(error),
-            };
-        }
-    },
+    planFix: planTailwindTokensFix,
 };
 
 export const tailwindRules: DiagnosticRule[] = [

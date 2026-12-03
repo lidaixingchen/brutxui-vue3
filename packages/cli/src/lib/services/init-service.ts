@@ -7,13 +7,13 @@ import {
     CURRENT_CONFIG_VERSION,
     DEFAULT_CONFIG_STYLE,
     SCHEMA_URL,
-    UTILS_TEMPLATE,
     hasBrutxCssBlock,
 } from '../constants.js';
 import { CONFIG_FILE_NAME, findConfigSnapshot, validateBrutalistConfig } from '../config.js';
 import { CliError } from '../error.js';
 import type { FileTransaction } from '../file-transaction.js';
 import { ProjectContext } from '../project-context.js';
+import { renderUtilityTemplate } from '../utils-source.js';
 import {
     computeRelativeImportSpecifier,
     injectImportStatement,
@@ -311,13 +311,13 @@ export async function planProjectInitializationFiles(
     };
 
     context.bindConfig(config);
-    const utilsPath = await context.resolveUtilsFilePath();
+    const { path: utilsPath, exists: utilsExist } = await context.resolveProjectUtilityFile();
     const utility: InitFileStep = {
         label: 'Utility helper',
         path: utilsPath,
-        action: await fs.pathExists(utilsPath)
+        action: utilsExist
             ? undefined
-            : { type: 'write-file', path: utilsPath, content: UTILS_TEMPLATE },
+            : { type: 'write-file', path: utilsPath, content: renderUtilityTemplate(utilsPath) },
     };
     const componentsDir = path.join(await context.resolveComponentsDir(), 'ui');
     await assertSafePath(componentsDir, cwd, fs);

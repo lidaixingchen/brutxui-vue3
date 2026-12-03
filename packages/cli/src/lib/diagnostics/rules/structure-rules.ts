@@ -1,28 +1,8 @@
 import path from 'path';
 import type { CheckResult, DiagnosticContext, DiagnosticRule, PlanFixResult } from '../types.js';
 import { FixId } from '../types.js';
-import { BASE_DEPENDENCIES, CN_FUNCTION_BODY_TEMPLATE, UTILS_TEMPLATE } from '../../constants.js';
-
-export const UTILS_EXTENSIONS = ['.ts', '.js', '.mts', '.mjs'] as const;
-
-export async function resolveUtilsBasePath(ctx: DiagnosticContext): Promise<string> {
-    if (ctx.config?.sharedBase) {
-        return path.join(await ctx.projectContext.resolveAliasPath(ctx.config.sharedBase), 'utils');
-    }
-    const utilsAlias = ctx.config?.aliases?.utils ?? '@/lib/utils';
-    return await ctx.projectContext.resolveAliasPath(utilsAlias);
-}
-
-export async function findExistingUtilsFile(ctx: DiagnosticContext): Promise<string | null> {
-    const basePath = await resolveUtilsBasePath(ctx);
-    for (const ext of UTILS_EXTENSIONS) {
-        const fullPath = basePath + ext;
-        if (await ctx.fs.pathExists(fullPath)) {
-            return fullPath;
-        }
-    }
-    return null;
-}
+import { BASE_DEPENDENCIES } from '../../constants.js';
+import { analyzeUtilitySource, renderUtilityTemplate } from '../../utils-source.js';
 
 export const structureAliasesRule: DiagnosticRule = {
     id: 'structure.aliases',
@@ -79,12 +59,12 @@ export const structureUtilsFileRule: DiagnosticRule = {
     name: 'utils file exists',
     requiresConfig: true,
     async check(ctx: DiagnosticContext): Promise<CheckResult> {
-        const existingUtilsFile = await findExistingUtilsFile(ctx);
+        const { exists } = await ctx.projectContext.resolveProjectUtilityFile();
         const displayName = ctx.config?.sharedBase
             ? `sharedBase/utils (${ctx.config.sharedBase}/utils)`
             : `aliases.utils → ${ctx.config?.aliases?.utils ?? '@/lib/utils'}`;
 
-        if (!existingUtilsFile) {
+        if (!exists) {
             return {
                 ruleId: 'structure.utils-file',
                 category: 'structure',
@@ -105,8 +85,8 @@ export const structureUtilsFileRule: DiagnosticRule = {
         };
     },
     async planFix(ctx: DiagnosticContext): Promise<PlanFixResult> {
-        const basePath = await resolveUtilsBasePath(ctx);
-        const targetPath = basePath + '.ts';
+        const { path: targetPath, exists } = await ctx.projectContext.resolveProjectUtilityFile();
+        if (exists) return { status: 'skipped', reason: 'Utils file already exists.' };
         return {
             status: 'planned',
             plan: {
@@ -117,8 +97,8 @@ export const structureUtilsFileRule: DiagnosticRule = {
                     {
                         type: 'write-file',
                         filePath: targetPath,
-                        content: UTILS_TEMPLATE,
-                        description: 'Create utils.ts with template',
+                        content: renderUtilityTemplate(targetPath),
+                        description: 'Create utilities file with template',
                     },
                 ],
             },
@@ -132,8 +112,8 @@ export const structureUtilsCnRule: DiagnosticRule = {
     name: 'cn() utility function and FOCUS_RING_CLASSES exist',
     requiresConfig: true,
     async check(ctx: DiagnosticContext): Promise<CheckResult> {
-        const existingUtilsFile = await findExistingUtilsFile(ctx);
-        if (!existingUtilsFile) {
+        const { path: utilsPath, exists } = await ctx.projectContext.resolveProjectUtilityFile();
+        if (!exists) {
             return {
                 ruleId: 'structure.utils-cn',
                 category: 'structure',
@@ -145,12 +125,11 @@ export const structureUtilsCnRule: DiagnosticRule = {
             };
         }
 
-        const content = await ctx.fs.readFile(existingUtilsFile, 'utf-8');
-        const hasCnDeclaration = /^\s*export\s+(?:function|const)\s+cn\b/m.test(content);
-        const hasFocusRing = /^\s*export\s+const\s+FOCUS_RING_CLASSES\b/m.test(content);
+        const content = await ctx.fs.readFile(utilsPath, 'utf-8');
+        const { hasCn, hasFocusRing } = analyzeUtilitySource(utilsPath, content);
         const hasBrutalMerge = /extendTailwindMerge|BRUTAL_COLOR_NAMES|brutal-primary/.test(content);
 
-        if (!hasCnDeclaration) {
+        if (!hasCn) {
             return {
                 ruleId: 'structure.utils-cn',
                 category: 'structure',
@@ -158,7 +137,7 @@ export const structureUtilsCnRule: DiagnosticRule = {
                 status: 'error',
                 message: 'cn() function not found in utils file.',
                 fixId: FixId.AddCnFunction,
-                fixDescription: 'Add cn() function and FOCUS_RING_CLASSES to utils file',
+                fixDescription: 'Add missing utility exports',
             };
         }
 
@@ -180,9 +159,7 @@ export const structureUtilsCnRule: DiagnosticRule = {
                 category: 'structure',
                 name: 'cn() function and FOCUS_RING_CLASSES exist',
                 status: 'warn',
-                message: 'cn() utility uses standard twMerge without Brutalism color extensions. Custom color overrides may not resolve conflicts deterministically.',
-                fixId: FixId.AddCnFunction,
-                fixDescription: 'Upgrade cn() with extendTailwindMerge and Brutalism colors',
+                message: 'Brutalism color extensions were not detected in cn(). Custom color overrides may not resolve conflicts deterministically.',
             };
         }
 
@@ -195,79 +172,21 @@ export const structureUtilsCnRule: DiagnosticRule = {
         };
     },
     async planFix(ctx: DiagnosticContext): Promise<PlanFixResult> {
-        const existingUtilsFile = await findExistingUtilsFile(ctx);
-        if (!existingUtilsFile) {
+        const { path: utilsPath, exists } = await ctx.projectContext.resolveProjectUtilityFile();
+        if (!exists) {
             return {
                 status: 'skipped',
                 reason: 'Utils file not found on disk. Create utils file first.',
             };
         }
 
-        let existing = await ctx.fs.readFile(existingUtilsFile, 'utf-8');
-        const hasCnDeclaration = /^\s*export\s+(?:function|const)\s+cn\b/m.test(existing);
-        const hasFocusRing = /^\s*export\s+const\s+FOCUS_RING_CLASSES\b/m.test(existing);
-        const hasBrutalMerge = /extendTailwindMerge|BRUTAL_COLOR_NAMES|brutal-primary/.test(existing);
-
-        if (hasCnDeclaration && hasFocusRing && hasBrutalMerge) {
+        const existing = await ctx.fs.readFile(utilsPath, 'utf-8');
+        const modified = analyzeUtilitySource(utilsPath, existing).complete();
+        if (existing === modified) {
             return {
                 status: 'skipped',
-                reason: 'cn() function and FOCUS_RING_CLASSES are already fully configured.',
+                reason: 'All required utilities are already exported.',
             };
-        }
-
-        let modified = existing;
-
-        if (!hasCnDeclaration) {
-            const importLines: string[] = [];
-            if (!/^\s*import\b.*?\bfrom\s+["']clsx["']/m.test(existing)) {
-                importLines.push('import { type ClassValue, clsx } from "clsx";');
-            }
-            if (!/^\s*import\b.*?\bfrom\s+["']tailwind-merge["']/m.test(existing)) {
-                importLines.push('import { extendTailwindMerge } from "tailwind-merge";');
-            } else if (!/extendTailwindMerge/.test(existing)) {
-                existing = existing.replace(
-                    /import\s+\{([^}]+)\}\s+from\s+["']tailwind-merge["']/,
-                    'import { $1, extendTailwindMerge } from "tailwind-merge"',
-                );
-            }
-
-            const addition = importLines.length > 0
-                ? `${importLines.join('\n')}\n${CN_FUNCTION_BODY_TEMPLATE}`
-                : CN_FUNCTION_BODY_TEMPLATE;
-
-            modified = existing.trim().length > 0 ? `${existing}\n${addition}` : addition;
-        } else {
-            if (!hasFocusRing) {
-                const focusRingDeclaration = `export const FOCUS_RING_CLASSES =
-    "focus-visible:ring-2 focus-visible:ring-brutal-ring focus-visible:ring-offset-2 focus-visible:ring-offset-brutal-bg focus-visible:outline-hidden";
-`;
-                modified = `${modified.trim()}\n\n${focusRingDeclaration}`;
-            }
-
-            if (!hasBrutalMerge) {
-                if (!/^\s*import\b.*?\bfrom\s+["']tailwind-merge["']/m.test(modified)) {
-                    modified = `import { extendTailwindMerge } from "tailwind-merge";\n${modified}`;
-                } else if (!/extendTailwindMerge/.test(modified)) {
-                    modified = modified.replace(
-                        /import\s+\{([^}]+)\}\s+from\s+["']tailwind-merge["']/,
-                        'import { $1, extendTailwindMerge } from "tailwind-merge"',
-                    );
-                }
-
-                const colorAndMergeBlock = CN_FUNCTION_BODY_TEMPLATE.replace(
-                    /export\s+const\s+FOCUS_RING_CLASSES[\s\S]*?;/,
-                    '',
-                ).trim();
-
-                if (/^\s*export\s+(?:function|const)\s+cn\b[\s\S]*?\{[\s\S]*?\}/m.test(modified)) {
-                    modified = modified.replace(
-                        /^\s*export\s+(?:function|const)\s+cn\b[\s\S]*?\{[\s\S]*?\}/m,
-                        colorAndMergeBlock,
-                    );
-                } else {
-                    modified = `${modified.trim()}\n\n${colorAndMergeBlock}`;
-                }
-            }
         }
 
         return {
@@ -275,13 +194,13 @@ export const structureUtilsCnRule: DiagnosticRule = {
             plan: {
                 fixId: FixId.AddCnFunction,
                 ruleId: 'structure.utils-cn',
-                description: 'Configure cn() function with Brutalism color extensions and FOCUS_RING_CLASSES',
+                description: 'Add missing utility exports',
                 actions: [
                     {
                         type: 'write-file',
-                        filePath: existingUtilsFile,
+                        filePath: utilsPath,
                         content: modified,
-                        description: 'Upgrade utils file with cn() and FOCUS_RING_CLASSES',
+                        description: 'Complete utility file exports',
                     },
                 ],
             },
