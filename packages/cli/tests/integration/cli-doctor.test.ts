@@ -176,6 +176,11 @@ describe('CLI doctor repair preview', { timeout: 20000 }, () => {
     it('skips the GitHub step summary during preview and appends it on execution', async test => {
         const { cwd, cli, fixtureDir } = await createFixture(test);
         const configPath = path.join(cwd, 'components.json');
+        const cssPath = path.join(cwd, repairProjectConfig.tailwind.css);
+        // 长 CSS 注释进入 diff 上下文，使预览的输出经过管道缓冲。
+        const previewContextRepetitions = 32_768;
+        const css = `@import "tailwindcss";\n/* ${'project CSS '.repeat(previewContextRepetitions)}*/\n`;
+        await fs.writeFile(cssPath, css);
         const summaryPath = path.join(fixtureDir, 'step-summary.md');
         const originalSummary = 'Existing step summary\n';
         await fs.writeFile(summaryPath, originalSummary);
@@ -184,14 +189,18 @@ describe('CLI doctor repair preview', { timeout: 20000 }, () => {
         const env = { GITHUB_STEP_SUMMARY: summaryPath };
         const preview = await cli(['--dry-run', ...args], env);
         expect(preview.code).toBe(diagnosticFailureExitCode);
-        expect(preview.stdout).toContain('::warning');
+        expect(preview.stdout.match(/^::warning .*$/gm)).toEqual([
+            '::warning title=tailwind.css contains BrutxUI tokens::CSS file exists but missing BrutxUI tokens: src/index.css',
+        ]);
+        expect(preview.stderr).toContain('Doctor check failed with issues');
         expect(await fs.readJson(configPath)).toEqual(reporterProjectConfig);
+        expect(await fs.readFile(cssPath, 'utf8')).toBe(css);
         expect(await fs.readFile(summaryPath, 'utf8')).toBe(originalSummary);
 
         const applied = await cli(args, env);
         expect(applied.code).toBe(0);
         expect(applied.stdout).toContain('Applied 1/1 fixes.');
-        expect(await fs.readFile(path.join(cwd, repairProjectConfig.tailwind.css), 'utf8')).toContain(BRUTX_CSS_START_MARKER);
+        expect(await fs.readFile(cssPath, 'utf8')).toContain(BRUTX_CSS_START_MARKER);
         expect(await fs.readFile(summaryPath, 'utf8')).toMatch(/^Existing step summary\n[\s\S]*Brutx-Vue Doctor Report/);
     });
 
