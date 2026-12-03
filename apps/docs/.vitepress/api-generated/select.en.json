@@ -367,7 +367,7 @@
           "default": {
             "declaration": {
               "kind": "value",
-              "text": "\"default\"",
+              "text": "'default'",
               "source": {
                 "file": "packages/ui/src/components/select/Select.vue"
               }
@@ -403,7 +403,7 @@
           "default": {
             "declaration": {
               "kind": "value",
-              "text": "\"default\"",
+              "text": "'default'",
               "source": {
                 "file": "packages/ui/src/components/select/Select.vue"
               }
@@ -505,7 +505,7 @@
           "default": {
             "declaration": {
               "kind": "value",
-              "text": "\"popper\"",
+              "text": "'popper'",
               "source": {
                 "file": "packages/ui/src/components/select/Select.vue"
               }
@@ -536,7 +536,15 @@
           "nullable": false,
           "default": {
             "declaration": {
-              "kind": "absent"
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/select/Select.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
             }
           }
         },
@@ -629,7 +637,7 @@
           "default": {
             "declaration": {
               "kind": "value",
-              "text": "\"default\"",
+              "text": "'default'",
               "source": {
                 "file": "packages/ui/src/components/select/Select.vue"
               }
@@ -660,7 +668,15 @@
           "nullable": false,
           "default": {
             "declaration": {
-              "kind": "absent"
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/select/Select.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
             }
           }
         },

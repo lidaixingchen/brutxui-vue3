@@ -1,10 +1,11 @@
+import fs from 'node:fs'
 import path from 'node:path'
 import ts from 'typescript'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createChecker } from 'vue-component-meta'
 import { apiAnchorPart, apiMemberId, type ApiComponent, type ApiKind, type ApiMember } from '../../../../apps/docs/.vitepress/api-types.js'
 import type { CatalogMember } from './catalog.js'
-import { collectDefaultExpressions, createApiExtractor, extractExplicitExposes } from './extract.js'
+import { collectComponentDefaultExpressions, collectDefaultExpressions, createApiExtractor, extractExplicitExposes, extractPropDefault } from './extract.js'
 import { createApiType, isVueRefType } from './type-shape.js'
 import { evaluateFactoryExpression, evaluateStaticExpression, isFactoryExpression } from './default-static-evaluator.js'
 
@@ -35,6 +36,52 @@ function member(component: ApiComponent, kind: ApiKind, name: string): ApiMember
 }
 
 describe('Vue 组件 API 结构提取', () => {
+    it('按 Vue 生成的运行时类型区分类型宏中的回调和默认值工厂', () => {
+        const componentChecker = createChecker(path.join(ROOT, 'packages/ui/tsconfig.json'))
+        const readDefaults = (name: string) => {
+            const filename = path.join(import.meta.dirname, `${name}.fixture.vue`)
+            componentChecker.updateFile(filename, fs.readFileSync(filename, 'utf8'))
+            const metadata = componentChecker.getComponentMeta(filename)
+            const program = componentChecker.getProgram()!
+            const checker = program.getTypeChecker()
+            const defaults = collectComponentDefaultExpressions(program.getSourceFile(filename)!, checker)
+            return new Map(metadata.props.map(prop => [
+                prop.name, extractPropDefault(filename, defaults.get(prop.name), prop.default, checker),
+            ]))
+        }
+        let typed: ReturnType<typeof readDefaults>
+        let destructured: ReturnType<typeof readDefaults>
+        try {
+            typed = readDefaults('typed-defaults')
+            destructured = readDefaults('destructured-defaults')
+        } finally {
+            componentChecker.clearCache()
+        }
+
+        for (const [component, name, expression] of [
+            [typed, 'callback', '() => 7'],
+            [destructured, 'callback', '() => 9'],
+            [destructured, 'modelValue', '() => 10'],
+        ] as const) {
+            expect(component.get(name)).toMatchObject({
+                declaration: { kind: 'expression', text: expression },
+                resolution: { kind: 'expression', text: expression },
+            })
+        }
+        expect(typed.get('options')).toMatchObject({
+            declaration: { kind: 'factory' },
+            resolution: { kind: 'resolved', text: '{ "count": 3 }' },
+        })
+        expect(typed.get('union')).toMatchObject({
+            declaration: { kind: 'factory' },
+            resolution: { kind: 'resolved', text: '{ "count": 11 }' },
+        })
+        expect(destructured.get('rows')).toMatchObject({
+            declaration: { kind: 'value' },
+            resolution: { kind: 'resolved', text: '[2]' },
+        })
+    })
+
     it('提取 Button 别名联合值并静态解析常量默认值', () => {
         const button = extract('Button', 'packages/ui/src/components/button/Button.vue')
         const glitchSpeed = member(button, 'props', 'glitchSpeed')
@@ -329,6 +376,7 @@ declare const ordinaryObject: { value: string }
         const fileName = path.join(ROOT, 'packages/ui/scripts/api-docs/extract-defaults.fixture.ts')
         const fixture = `
 const RUNTIME_DEFAULT = 'runtime-value'
+const Callback = Function
 declare function defineProps(value?: unknown): unknown
 declare function withDefaults(value: unknown, defaults: Record<string, unknown>): unknown
 declare function defineModel(...args: unknown[]): unknown
@@ -336,6 +384,10 @@ declare function defineModel(...args: unknown[]): unknown
 defineProps({
     title: { type: String, default: RUNTIME_DEFAULT },
     rows: { type: Array, default: () => [1, 2] },
+    callback: { type: Callback as FunctionConstructor, default: () => 7 },
+    options: { type: Object, default() { return { count: 3 } } },
+    alternative: { type: [Array, Function], default() { return [2] } },
+    method: { type: Function, default() { return 5 } },
     required: { type: String, required: true },
     dynamic: { type: String, default: createDefault() },
 })
@@ -362,12 +414,29 @@ defineModel({ default: 4 })
         const value = (name: string): string => defaults.get(name)!.initializer.getText(sourceFile)
 
         expect(value('title')).toBe('RUNTIME_DEFAULT')
-        expect(evaluateStaticExpression(defaults.get('title')!.initializer, checker)).toEqual({ kind: 'resolved', value: 'runtime-value' })
+        const extractDefault = (name: string) => extractPropDefault(fileName, defaults.get(name), undefined, checker)
+        expect(extractDefault('title').resolution).toEqual({ kind: 'resolved', text: '"runtime-value"' })
         expect(value('rows')).toBe('() => [1, 2]')
         expect(evaluateFactoryExpression(defaults.get('rows')!.initializer, checker)).toEqual({ kind: 'resolved', value: [1, 2] })
+        expect(extractDefault('callback')).toMatchObject({
+            declaration: { kind: 'expression', text: '() => 7' },
+            resolution: { kind: 'expression', text: '() => 7' },
+        })
+        expect(extractDefault('options')).toMatchObject({
+            declaration: { kind: 'factory', text: 'default() { return { count: 3 } }' },
+            resolution: { kind: 'resolved', text: '{ "count": 3 }' },
+        })
+        expect(extractDefault('alternative')).toMatchObject({
+            declaration: { kind: 'factory' },
+            resolution: { kind: 'resolved', text: '[2]' },
+        })
+        expect(extractDefault('method')).toMatchObject({
+            declaration: { kind: 'expression', text: 'default() { return 5 }' },
+            resolution: { kind: 'expression', text: 'default() { return 5 }' },
+        })
         expect(defaults.has('required')).toBe(false)
         expect(value('dynamic')).toBe('createDefault()')
-        expect(evaluateStaticExpression(defaults.get('dynamic')!.initializer, checker)).toEqual({ kind: 'expression' })
+        expect(extractDefault('dynamic').resolution).toEqual({ kind: 'expression', text: 'createDefault()' })
         expect(value('heading')).toBe("'heading-default'")
         expect(value('count')).toBe('3')
         expect(value('query')).toBe("'query-default'")

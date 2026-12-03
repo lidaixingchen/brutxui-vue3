@@ -6,7 +6,7 @@ export type StaticEvaluation = { kind: 'resolved'; value: StaticValue } | { kind
 
 const MAX_STATIC_EVALUATION_DEPTH = 20
 
-function unwrapExpression(node: ts.Expression): ts.Expression {
+export function unwrapExpression(node: ts.Expression): ts.Expression {
     let current = node
     while (ts.isParenthesizedExpression(current) || ts.isAsExpression(current) || ts.isTypeAssertionExpression(current) || ts.isSatisfiesExpression(current)) {
         current = current.expression
@@ -164,21 +164,22 @@ export function evaluateStaticExpression(expression: ts.Expression, checker: ts.
     return evaluateExpression(expression, checker, new Set(), 0)
 }
 
-export function isFactoryExpression(expression: ts.Expression): boolean {
-    const node = unwrapExpression(expression)
-    if (ts.isArrowFunction(node)) return !node.modifiers?.some(modifier => modifier.kind === ts.SyntaxKind.AsyncKeyword)
-    if (ts.isFunctionExpression(node)) return !node.modifiers?.some(modifier => modifier.kind === ts.SyntaxKind.AsyncKeyword)
-    return false
+export function isFactoryExpression(expression: ts.Expression | ts.MethodDeclaration): boolean {
+    const node = ts.isMethodDeclaration(expression) ? expression : unwrapExpression(expression)
+    return (ts.isArrowFunction(node) || ts.isFunctionExpression(node) || ts.isMethodDeclaration(node))
+        && !node.modifiers?.some(modifier => modifier.kind === ts.SyntaxKind.AsyncKeyword)
 }
 
-export function evaluateFactoryExpression(expression: ts.Expression, checker: ts.TypeChecker): StaticEvaluation {
-    const node = unwrapExpression(expression)
+export function evaluateFactoryExpression(expression: ts.Expression | ts.MethodDeclaration, checker: ts.TypeChecker): StaticEvaluation {
+    const node = ts.isMethodDeclaration(expression) ? expression : unwrapExpression(expression)
     if (ts.isArrowFunction(node)) {
         return ts.isBlock(node.body)
             ? evaluateFactoryBody(node.body, checker)
             : evaluateStaticExpression(node.body, checker)
     }
-    if (ts.isFunctionExpression(node)) return node.body ? evaluateFactoryBody(node.body, checker) : { kind: 'expression' }
+    if ((ts.isFunctionExpression(node) || ts.isMethodDeclaration(node)) && node.body) {
+        return evaluateFactoryBody(node.body, checker)
+    }
     return { kind: 'expression' }
 }
 

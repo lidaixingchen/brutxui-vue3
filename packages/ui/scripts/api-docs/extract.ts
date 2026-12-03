@@ -1,7 +1,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import ts from 'typescript'
-import { createChecker, type Declaration, type PropertyMeta } from 'vue-component-meta'
+import { createChecker, type Declaration, type ExposeMeta, type PropertyMeta } from 'vue-component-meta'
+import { compileScript, parse, registerTS, type SFCDescriptor } from 'vue/compiler-sfc'
 type ApiComponent = import('../../../../apps/docs/.vitepress/api-types.js').ApiComponent
 type ApiDefault = import('../../../../apps/docs/.vitepress/api-types.js').ApiDefault
 type ApiKind = import('../../../../apps/docs/.vitepress/api-types.js').ApiKind
@@ -10,12 +11,16 @@ type ApiSource = import('../../../../apps/docs/.vitepress/api-types.js').ApiSour
 // eslint-disable-next-line no-restricted-imports
 import { apiMemberId } from '../../../../apps/docs/.vitepress/api-types.js'
 import type { CatalogMember } from './catalog.js'
-import { evaluateFactoryExpression, evaluateStaticExpression, isFactoryExpression, serializeStaticValue } from './default-static-evaluator.js'
+import { evaluateFactoryExpression, evaluateStaticExpression, isFactoryExpression, serializeStaticValue, type StaticEvaluation, unwrapExpression } from './default-static-evaluator.js'
 import { createApiType, isReadonlyApiType, isVueRefType, typeIncludesNull, typeToDisplayText } from './type-shape.js'
 
 const IGNORED_PROP_NAMES = new Set(['key', 'ref', 'ref_for', 'ref_key', 'style'])
 export interface DefaultExpression {
-    initializer: ts.Expression
+    initializer: ts.Expression | ts.MethodDeclaration
+    runtimeType?: ts.Expression
+    skipFactory?: ts.Expression
+    compiled?: 'typed' | 'destructure'
+    functionValue?: boolean
 }
 
 function absolutePath(root: string, file: string): string {
@@ -31,25 +36,38 @@ function propertyName(name: ts.PropertyName | ts.BindingName): string | undefine
     return undefined
 }
 
-function objectPropertyName(property: ts.ObjectLiteralElementLike): string | undefined {
-    if (ts.isPropertyAssignment(property) || ts.isShorthandPropertyAssignment(property)
-        || ts.isMethodDeclaration(property) || ts.isGetAccessorDeclaration(property) || ts.isSetAccessorDeclaration(property)) {
-        return propertyName(property.name)
-    }
+function propertyInitializer(property: ts.ObjectLiteralElementLike | undefined): ts.Expression | undefined {
+    if (property && ts.isPropertyAssignment(property)) return property.initializer
+    if (property && ts.isShorthandPropertyAssignment(property)) return property.objectAssignmentInitializer ?? property.name
     return undefined
 }
 
-export function collectDefaultExpressions(sourceFile: ts.SourceFile): Map<string, DefaultExpression> {
+export function collectDefaultExpressions(
+    sourceFile: ts.SourceFile,
+    checker?: ts.TypeChecker,
+    authoredDefaults?: ReadonlyMap<string, DefaultExpression>,
+): Map<string, DefaultExpression> {
     const result = new Map<string, DefaultExpression>()
+    const findOption = (object: ts.ObjectLiteralExpression, name: string): ts.ObjectLiteralElementLike | undefined =>
+        [...object.properties].reverse().find(property => property.name && propertyName(property.name) === name)
+    const addOptionDefault = (name: string, object: ts.ObjectLiteralExpression, compiled = false): void => {
+        const option = findOption(object, 'default')
+        const initializer = option && ts.isMethodDeclaration(option) ? option : propertyInitializer(option)
+        if (initializer) {
+            result.set(name, {
+                initializer,
+                runtimeType: propertyInitializer(findOption(object, 'type')),
+                skipFactory: propertyInitializer(findOption(object, 'skipFactory')),
+                compiled: compiled ? 'typed' : undefined,
+            })
+        }
+    }
     const addDirectDefaults = (object: ts.ObjectLiteralExpression | undefined): void => {
         if (!object) return
         for (const property of object.properties) {
-            if (ts.isPropertyAssignment(property)) {
-                const name = propertyName(property.name)
-                if (name) result.set(name, { initializer: property.initializer })
-            } else if (ts.isShorthandPropertyAssignment(property)) {
-                result.set(property.name.text, { initializer: property.objectAssignmentInitializer ?? property.name })
-            }
+            const name = property.name && propertyName(property.name)
+            const initializer = ts.isMethodDeclaration(property) ? property : propertyInitializer(property)
+            if (name && initializer) result.set(name, { initializer, compiled: 'typed' })
         }
     }
     const addRuntimePropDefaults = (object: ts.ObjectLiteralExpression | undefined): void => {
@@ -58,12 +76,7 @@ export function collectDefaultExpressions(sourceFile: ts.SourceFile): Map<string
             if (!ts.isPropertyAssignment(property) || !ts.isObjectLiteralExpression(property.initializer)) continue
             const name = propertyName(property.name)
             if (!name) continue
-            const defaultOption = property.initializer.properties.find(option => objectPropertyName(option) === 'default')
-            if (defaultOption && ts.isPropertyAssignment(defaultOption)) {
-                result.set(name, { initializer: defaultOption.initializer })
-            } else if (defaultOption && ts.isShorthandPropertyAssignment(defaultOption)) {
-                result.set(name, { initializer: defaultOption.name })
-            }
+            addOptionDefault(name, property.initializer)
         }
     }
 
@@ -79,20 +92,24 @@ export function collectDefaultExpressions(sourceFile: ts.SourceFile): Map<string
                 const options = firstArgument && ts.isObjectLiteralExpression(firstArgument)
                     ? firstArgument
                     : node.arguments.find((argument, index): argument is ts.ObjectLiteralExpression => index > 0 && ts.isObjectLiteralExpression(argument))
-                if (options) {
-                    const defaultProperty = options.properties.find(property => objectPropertyName(property) === 'default')
-                    if (defaultProperty && ts.isPropertyAssignment(defaultProperty)) result.set(modelName, { initializer: defaultProperty.initializer })
-                    else if (defaultProperty && ts.isShorthandPropertyAssignment(defaultProperty)) result.set(modelName, { initializer: defaultProperty.name })
-                }
+                if (options) addOptionDefault(modelName, options, Boolean(node.typeArguments?.length))
             }
         }
 
-        if (ts.isVariableDeclaration(node) && ts.isObjectBindingPattern(node.name) && node.initializer
-            && ts.isCallExpression(node.initializer) && ts.isIdentifier(node.initializer.expression)
-            && node.initializer.expression.text === 'defineProps') {
-            for (const element of node.name.elements) {
-                const name = propertyName(element.propertyName ?? element.name)
-                if (name && element.initializer) result.set(name, { initializer: element.initializer })
+        if (ts.isVariableDeclaration(node) && ts.isObjectBindingPattern(node.name) && node.initializer) {
+            const binding = ts.isIdentifier(node.initializer) && checker?.getSymbolAtLocation(node.initializer)?.valueDeclaration
+            const initializer = binding && ts.isVariableDeclaration(binding) ? binding.initializer : node.initializer
+            if (initializer && ts.isCallExpression(initializer) && ts.isIdentifier(initializer.expression)
+                && initializer.expression.text === 'defineProps') {
+                for (const element of node.name.elements) {
+                    const name = propertyName(element.propertyName ?? element.name)
+                    if (!name || !element.initializer) continue
+                    const authored = authoredDefaults?.get(name)
+                    // vue-component-meta 将解构对应的宏调用提升为独立变量。
+                    if (binding && (authored?.compiled !== 'destructure'
+                        || authored.initializer.getText() !== element.initializer.getText(sourceFile))) continue
+                    result.set(name, { initializer: element.initializer, compiled: 'destructure' })
+                }
             }
         }
         ts.forEachChild(node, visit)
@@ -100,6 +117,92 @@ export function collectDefaultExpressions(sourceFile: ts.SourceFile): Map<string
 
     visit(sourceFile)
     return result
+}
+
+function objectOptions(expression: ts.Expression): Map<string, ts.ObjectLiteralElementLike> {
+    const options = new Map<string, ts.ObjectLiteralElementLike>()
+    const node = unwrapExpression(expression)
+    if (!ts.isObjectLiteralExpression(node)) return options
+    for (const property of node.properties) {
+        if (ts.isSpreadAssignment(property)) {
+            for (const [name, value] of objectOptions(property.expression)) options.set(name, value)
+        } else if (property.name) {
+            const name = propertyName(property.name)
+            if (name !== undefined) options.set(name, property)
+        }
+    }
+    return options
+}
+
+function compiledProps(expression: ts.Expression): Map<string, ReturnType<typeof objectOptions>> {
+    const props = new Map<string, ReturnType<typeof objectOptions>>()
+    const node = unwrapExpression(expression)
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
+        const [first, second] = node.arguments
+        if (!first || !second) return props
+        const merged = compiledProps(first)
+        if (node.expression.text === '_mergeModels') {
+            for (const [name, options] of compiledProps(second)) merged.set(name, options)
+        } else if (node.expression.text === '_mergeDefaults') {
+            const defaults = objectOptions(second)
+            for (const [name, options] of merged) {
+                const value = defaults.get(name)
+                const skip = defaults.get(`__skip_${name}`)
+                if (value) options.set('default', value)
+                if (skip) options.set('skipFactory', skip)
+            }
+        }
+        return merged
+    }
+    for (const [name, property] of objectOptions(node)) {
+        const expression = propertyInitializer(property)
+        if (!expression) continue
+        const options = objectOptions(expression)
+        if (!ts.isObjectLiteralExpression(unwrapExpression(expression))) options.set('type', property)
+        props.set(name, options)
+    }
+    return props
+}
+
+registerTS(() => ts)
+
+function resolveCompiledFunctionDefaults(descriptor: SFCDescriptor, defaults: Map<string, DefaultExpression>): void {
+    const candidates = [...defaults].filter(([, entry]) => entry.compiled && isFactoryExpression(entry.initializer))
+    if (candidates.length === 0 || !descriptor.scriptSetup) return
+    const filename = descriptor.filename
+    const compiled = compileScript(descriptor, { id: filename, isProd: false, fs: ts.sys })
+    const script = ts.createSourceFile(filename + '.ts', compiled.content, ts.ScriptTarget.Latest, true)
+    const component = script.statements.find(ts.isExportAssignment)?.expression
+    const options = component && (ts.isCallExpression(component) ? component.arguments[0] : component)
+    const props = options && propertyInitializer(objectOptions(options).get('props'))
+    if (!props) return
+    const emitted = compiledProps(props)
+    for (const [name, entry] of candidates) {
+        const options = emitted.get(name)
+        if (!options) continue
+        const type = propertyInitializer(options.get('type'))
+        const skip = propertyInitializer(options.get('skipFactory'))
+        const value = propertyInitializer(options.get('default'))
+        const initializer = ts.isMethodDeclaration(entry.initializer) ? entry.initializer : unwrapExpression(entry.initializer)
+        // Vue 可以将解构得到的默认值包在工厂中。
+        const wrappedValue = value && ts.isArrowFunction(value) && !ts.isBlock(value.body)
+            && unwrapExpression(value.body).getText(script) === initializer.getText()
+        entry.functionValue = skip?.kind === ts.SyntaxKind.TrueKeyword
+            || Boolean(type && ts.isIdentifier(unwrapExpression(type)) && unwrapExpression(type).getText(script) === 'Function')
+            || Boolean(wrappedValue)
+    }
+}
+
+export function collectComponentDefaultExpressions(sourceFile: ts.SourceFile, checker: ts.TypeChecker): Map<string, DefaultExpression> {
+    const filename = sourceFile.fileName
+    if (!filename.endsWith('.vue')) return collectDefaultExpressions(sourceFile, checker)
+    const { descriptor } = parse(fs.readFileSync(filename, 'utf8'), { filename })
+    const authored = descriptor.scriptSetup && ts.createSourceFile(
+        filename + '.ts', descriptor.scriptSetup.content, ts.ScriptTarget.Latest, true,
+    )
+    const defaults = collectDefaultExpressions(sourceFile, checker, authored ? collectDefaultExpressions(authored) : undefined)
+    resolveCompiledFunctionDefaults(descriptor, defaults)
+    return defaults
 }
 
 function sourceFromDeclarations(root: string, componentSource: string, declarations: Declaration[]): ApiSource {
@@ -126,10 +229,7 @@ function sourceFromDeclarations(root: string, componentSource: string, declarati
 }
 
 function isDirectStaticValue(initializer: ts.Expression): boolean {
-    let node = initializer
-    while (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isTypeAssertionExpression(node) || ts.isSatisfiesExpression(node)) {
-        node = node.expression
-    }
+    const node = unwrapExpression(initializer)
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isNumericLiteral(node)
         || node.kind === ts.SyntaxKind.TrueKeyword || node.kind === ts.SyntaxKind.FalseKeyword
         || node.kind === ts.SyntaxKind.NullKeyword || (ts.isIdentifier(node) && node.text === 'undefined')) return true
@@ -144,7 +244,20 @@ function isDirectStaticValue(initializer: ts.Expression): boolean {
     return false
 }
 
-function apiDefault(
+function keepsFunctionDefault(expression: DefaultExpression | undefined, checker: ts.TypeChecker): boolean {
+    if (expression?.functionValue) return true
+    if (expression?.skipFactory) {
+        const result = evaluateStaticExpression(expression.skipFactory, checker)
+        if (result.kind === 'resolved' && result.value) return true
+    }
+    if (!expression?.runtimeType) return false
+    // Vue 将运行时的 type 选项直接与 Function 比较。
+    const constructor = checker.resolveName('FunctionConstructor', undefined, ts.SymbolFlags.Type, false)
+    return constructor !== undefined
+        && checker.getTypeAtLocation(unwrapExpression(expression.runtimeType)).getSymbol() === constructor
+}
+
+export function extractPropDefault(
     componentSource: string,
     expression: DefaultExpression | undefined,
     metaDefault: string | undefined,
@@ -168,11 +281,11 @@ function apiDefault(
     const nodeSourceFile = initializer.getSourceFile()
     const text = initializer.getText(nodeSourceFile).trim()
     const source = { file: componentSource }
-    const factory = isFactoryExpression(initializer)
-    const evaluation = factory
+    const factory = isFactoryExpression(initializer) && !keepsFunctionDefault(expression, checker)
+    const evaluation: StaticEvaluation = factory
         ? evaluateFactoryExpression(initializer, checker)
-        : evaluateStaticExpression(initializer, checker)
-    const declarationKind = factory ? 'factory' : isDirectStaticValue(initializer) ? 'value' : 'expression'
+        : ts.isMethodDeclaration(initializer) ? { kind: 'expression' } : evaluateStaticExpression(initializer, checker)
+    const declarationKind = factory ? 'factory' : !ts.isMethodDeclaration(initializer) && isDirectStaticValue(initializer) ? 'value' : 'expression'
     return {
         declaration: { kind: declarationKind, text, source },
         resolution: evaluation.kind === 'resolved'
@@ -240,7 +353,7 @@ export function extractExplicitExposes(
     root: string,
     sourceFile: ts.SourceFile,
     checker: ts.TypeChecker,
-    metadata: ReadonlyMap<string, PropertyMeta>,
+    metadata: ReadonlyMap<string, ExposeMeta>,
 ): Map<string, ApiMember> {
     const members = new Map<string, ApiMember>()
     const visit = (node: ts.Node): void => {
@@ -317,7 +430,7 @@ function fromPropertyMeta(root: string, componentSource: string, componentId: st
         {
             required: property.required,
             nullable: typeIncludesNull(type, checker),
-            default: apiDefault(componentSource, defaults.get(property.name), property.default, checker),
+            default: extractPropDefault(componentSource, defaults.get(property.name), property.default, checker),
         },
         sourceFile,
     )
@@ -338,7 +451,7 @@ export function createApiExtractor(root: string): { extract(member: CatalogMembe
             const sourceFile = program?.getSourceFile(componentPath)
             if (!program || !sourceFile) throw new Error(`API_SOURCE_NOT_IN_PROJECT ${member.source}`)
             const checker = program.getTypeChecker()
-            const defaults = collectDefaultExpressions(sourceFile)
+            const defaults = collectComponentDefaultExpressions(sourceFile, checker)
             const members: ApiMember[] = []
 
             for (const property of meta.props) {

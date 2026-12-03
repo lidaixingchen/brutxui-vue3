@@ -29,6 +29,11 @@ export interface ComponentApiOutputOptions {
     outputDir?: string
 }
 
+interface DocumentedComponentApiOptions {
+    groups?: readonly string[]
+    includeAllComponents?: boolean
+}
+
 interface CliOptions extends ComponentApiOutputOptions {
     check: boolean
 }
@@ -145,10 +150,10 @@ function assertCatalogHasNoDiagnostics(catalog: ApiCatalog): void {
     throw new Error(`API_CATALOG_DIAGNOSTICS\n${details}`)
 }
 
-export async function collectComponentApiOutputs(
-    root: string = REPOSITORY_ROOT,
-    options: ComponentApiOutputOptions = {},
-): Promise<ComponentApiOutput[]> {
+export async function collectDocumentedComponentApi(
+    root: string,
+    options: DocumentedComponentApiOptions = {},
+): Promise<{ serializedCatalog: string; groups: ApiGroup[] }> {
     const repositoryRoot = path.resolve(root)
     const catalogData = await loadCatalog(repositoryRoot)
     const { catalog, locales } = catalogData
@@ -158,14 +163,10 @@ export async function collectComponentApiOutputs(
     const selectedGroups = resolveSelectedGroups(pageGroups, options.groups)
     const selected = new Set(selectedGroups)
     const lastSelectedGroup = selectedGroups.at(-1)
-    const directory = outputDirectory(repositoryRoot, options.outputDir)
     const extractor = createApiExtractor(repositoryRoot)
 
     try {
-        const outputs: ComponentApiOutput[] = [{
-            relativePath: repositoryRelativePath(repositoryRoot, path.join(directory, CATALOG_FILE_NAME)),
-            content: catalogData.serialize(catalog),
-        }]
+        const groups: ApiGroup[] = []
         // 共享类型检查器按需解析类型，提取顺序决定联合类型文本和部分成员的顺序。
         for (const group of pageGroups) {
             if (!selected.has(group)) {
@@ -178,18 +179,41 @@ export async function collectComponentApiOutputs(
             }
             const components = extractGroupComponents(extractor, group)
             for (const locale of locales) {
-                const apiGroup = mergeGroupContent(group, components, content, locale)
-                outputs.push({
-                    relativePath: repositoryRelativePath(repositoryRoot, path.join(directory, `${group.slug}.${locale}.json`)),
-                    content: serializeApiGroup(apiGroup),
-                })
+                groups.push(mergeGroupContent(group, components, content, locale))
             }
             if (group === lastSelectedGroup) break
         }
-        return outputs.sort((left, right) => left.relativePath.localeCompare(right.relativePath, 'en'))
+        if (options.includeAllComponents) {
+            for (const group of catalog.groups) {
+                if (group.scope === 'component-page') continue
+                const components = extractGroupComponents(extractor, group)
+                for (const locale of locales) groups.push(serializeGroup(group, locale, components))
+            }
+        }
+        return { serializedCatalog: catalogData.serialize(catalog), groups }
     } finally {
         extractor.dispose()
     }
+}
+
+export async function collectComponentApiOutputs(
+    root: string = REPOSITORY_ROOT,
+    options: ComponentApiOutputOptions = {},
+): Promise<ComponentApiOutput[]> {
+    const repositoryRoot = path.resolve(root)
+    const { serializedCatalog, groups } = await collectDocumentedComponentApi(repositoryRoot, options)
+    const directory = outputDirectory(repositoryRoot, options.outputDir)
+    const outputs: ComponentApiOutput[] = [{
+        relativePath: repositoryRelativePath(repositoryRoot, path.join(directory, CATALOG_FILE_NAME)),
+        content: serializedCatalog,
+    }]
+    for (const group of groups) {
+        outputs.push({
+            relativePath: repositoryRelativePath(repositoryRoot, path.join(directory, `${group.name}.${group.locale}.json`)),
+            content: serializeApiGroup(group),
+        })
+    }
+    return outputs.sort((left, right) => left.relativePath.localeCompare(right.relativePath, 'en'))
 }
 
 function parseCliOptions(args: readonly string[]): CliOptions {
