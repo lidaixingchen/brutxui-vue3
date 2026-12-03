@@ -68,10 +68,50 @@ function isSameFilterValue(left: DataTableFilterValue, right: DataTableFilterVal
         && isSameFilterValue(left.start, right.start) && isSameFilterValue(left.end, right.end)
 }
 
+type FilterDateBoundary = Extract<DataTableFilterValue, { start: unknown }>['start']
+
+function copyFilterDate(value: FilterDateBoundary): FilterDateBoundary {
+    return value instanceof Date ? new Date(value) : value
+}
+
+function copyFilterValue(value: DataTableFilterValue): DataTableFilterValue {
+    if (Array.isArray(value)) return [...value]
+    if (value instanceof Date) return new Date(value)
+    if (value !== null && typeof value === 'object') {
+        return { start: copyFilterDate(value.start), end: copyFilterDate(value.end) }
+    }
+    return value
+}
+
+function readOnlyFilterColumns(values: DataTableFilterState['columns']): DeepReadonly<DataTableFilterState['columns']> {
+    const columns: DataTableFilterState['columns'] = {}
+    for (const [columnId, value] of Object.entries(values)) {
+        // Vue 的 readonly 无法阻止 Date 的 set* 方法，所以每次读取日期时返回一个独立值。
+        let getValue = () => value
+        if (Array.isArray(value)) {
+            const selectedOptions = [...value]
+            getValue = () => selectedOptions
+        } else if (value instanceof Date) {
+            getValue = () => new Date(value)
+        } else if (value !== null && typeof value === 'object') {
+            const range = {
+                get start() { return copyFilterDate(value.start) },
+                get end() { return copyFilterDate(value.end) },
+            }
+            getValue = () => range
+        }
+        Object.defineProperty(columns, columnId, { configurable: true, enumerable: true, get: getValue })
+    }
+    return readonly(columns)
+}
+
 export function useDataTableFilter<T extends object>(
     options: UseDataTableFilterOptions<T>,
 ): UseDataTableFilterReturn<T> {
     const filterState = ref<DataTableFilterState>({ global: '', columns: {} })
+    const activeColumns = computed(() => filterState.value.columns)
+    const displayColumns = computed(() => readOnlyFilterColumns(activeColumns.value))
+    const snapshot = computed(() => readonly({ global: filterState.value.global, columns: displayColumns.value }))
     const visibleColumns = computed(() =>
         toValue(options.columns).filter((col) => !col.hidden),
     )
@@ -95,7 +135,7 @@ export function useDataTableFilter<T extends object>(
         if (!visibleColumnIds.value.has(columnId)) return
         const columns = filterState.value.columns
         if (Object.prototype.hasOwnProperty.call(columns, columnId) && isSameFilterValue(columns[columnId], value)) return
-        filterState.value = { ...filterState.value, columns: { ...columns, [columnId]: value } }
+        filterState.value = { ...filterState.value, columns: { ...columns, [columnId]: copyFilterValue(value) } }
     }
 
     function setFilterState(state: DataTableFilterState): void {
@@ -107,7 +147,7 @@ export function useDataTableFilter<T extends object>(
                 Object.prototype.hasOwnProperty.call(current.columns, id) && isSameFilterValue(current.columns[id], value),
             )) return
 
-        filterState.value = { global, columns: Object.fromEntries(entries) }
+        filterState.value = { global, columns: Object.fromEntries(entries.map(([id, value]) => [id, copyFilterValue(value)])) }
     }
 
     function clearFilters(): void {
@@ -192,7 +232,7 @@ export function useDataTableFilter<T extends object>(
     }
 
     return {
-        filterState: readonly(filterState),
+        filterState: snapshot,
         setGlobalFilter,
         setColumnFilter,
         setFilterState,

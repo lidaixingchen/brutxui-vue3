@@ -128,6 +128,34 @@ describe('独立使用 DataTableColumnFilter', () => {
     })
 })
 
+it('保存独立的筛选快照并应用调用方重新提交的选项和日期', async () => {
+    const { filter, filters } = mountTable(layouts[0]!)
+    const group = ['B']
+    const date = { start: new Date(2026, 4, 1), end: new Date(2026, 6, 1) }
+    const state: DataTableFilterState = { columns: { group, date } }
+    filter.setFilterState(state)
+    await expect.element(page.getByText(rows[1].label)).toBeVisible()
+    expect(filters).toHaveLength(1)
+
+    group[0] = 'A'
+    date.start.setMonth(0)
+    date.end.setMonth(1)
+    const emittedRange = filters[0]!.columns.date
+    if (emittedRange && typeof emittedRange === 'object' && 'start' in emittedRange
+        && emittedRange.start instanceof Date) emittedRange.start.setMonth(2)
+    await nextTick()
+    await expect.element(page.getByText(rows[1].label)).toBeVisible()
+    expect(filters[0]?.columns).toEqual({
+        group: ['B'], date: { start: new Date(2026, 4, 1), end: new Date(2026, 6, 1) },
+    })
+
+    filter.setFilterState(state)
+    await expect.element(page.getByText(rows[0].label)).toBeVisible()
+    await expect.element(page.getByText(rows[1].label)).not.toBeInTheDocument()
+    expect(filters).toHaveLength(2)
+    expect(filters[1]?.columns).toEqual(state.columns)
+})
+
 describe.each(layouts)('DataTable $name的复合列筛选', (layout) => {
     it('同一渲染周期清除最后一个选项后，可以选择另一选项', async () => {
         const { filter, filters } = mountTable(layout)

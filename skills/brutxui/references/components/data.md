@@ -81,7 +81,7 @@ const data: User[] = [
     :columns="columns"
     row-key="id"
     :paginated="true"
-    :page-size="10"
+    :default-page-size="10"
     sortable
     filterable
     selectable
@@ -100,7 +100,8 @@ const data: User[] = [
 | `filterable` | `boolean` | `false` | 是否启用筛选 |
 | `selectable` | `boolean` | `false` | 是否启用行选择 |
 | `paginated` | `boolean` | `false` | 是否启用分页 |
-| `pageSize` | `number` | `10` | 每页显示条数 |
+| `pageSize` | `number` | — | 受控的每页行数，支持 `v-model:page-size` |
+| `defaultPageSize` | `number` | `10` | 内部分页的初始每页行数 |
 | `pageSizeOptions` | `number[]` | `[10, 20, 50, 100]` | 每页条数选项 |
 | `loading` | `boolean` | `false` | 是否显示加载状态 |
 | `emptyMessage` | `string` | 国际化默认值 | 数据为空时的提示信息 |
@@ -113,6 +114,8 @@ const data: User[] = [
 | `expandRowKeys` | `Set<string \| number>` | — | 受控的展开行 key 集合 |
 | `spanMethod` | `(params) => [number, number] \| void` | — | 单元格合并方法，返回 `[rowspan, colspan]` |
 | `class` | `string` | — | 自定义样式类 |
+
+用 `default-page-size` 初始化表格内部分页。父组件管理每页行数时，使用 `v-model:page-size`，或绑定 `:page-size` 并通过 `@update:page-size` 确认请求。选择器、总页数和行切片使用父组件确认的条数。
 
 ### DataTableColumn 类型
 
@@ -140,7 +143,8 @@ const data: User[] = [
 | `filter` | `[filters: DataTableFilterState]` | 筛选条件变化时触发 |
 | `select` | `[rows: T[]]` | 选中行变化时触发 |
 | `page-change` | `[page: number]` | 页码变化时触发 |
-| `page-size-change` | `[size: number]` | 每页条数变化时触发 |
+| `update:pageSize` | `[size: number]` | 用户选择或调用 `pagination.setPageSize` 时发出请求值 |
+| `page-size-change` | `[size: number]` | 用户在分页控件中选择条数时发出请求值 |
 | `expand-change` | `[row: T, expanded: boolean]` | 行展开状态变化时触发 |
 | `export` | `[format: 'csv' \| 'json', selectedRows?: T[]]` | 导出操作触发 |
 
@@ -155,7 +159,7 @@ const data: User[] = [
 
 ### DataTable 暴露的 API
 
-通过 `ref` 访问，包含 `sort`、`filter`、`selection`、`pagination` 四组命名空间方法。
+通过 `ref` 访问 `sort`、`filter`、`selection`、`pagination` 和 `expand`。调用 `pagination.setPageSize` 传入当前条数会回到第一页，并仅发出 `update:pageSize`。
 
 ## Badge
 

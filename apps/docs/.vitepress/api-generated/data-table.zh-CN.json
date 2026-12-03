@@ -906,7 +906,7 @@
               }
             ]
           },
-          "description": "筛选状态变化时发出当前全局及列筛选状态。",
+          "description": "全局或列筛选条件变化时发出独立的状态快照。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/data-table/DataTable.vue"
@@ -1489,7 +1489,7 @@
             "literals": [],
             "references": []
           },
-          "description": "请求更新每页行数。实际条数变化后回到第一页，非法请求会被忽略。",
+          "description": "请求更新每页行数。确认的条数变化后回到第一页，传入当前条数也会回到第一页。非法请求会被忽略。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/data-table/DataTable.vue"

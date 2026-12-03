@@ -132,9 +132,11 @@ it.each([
         await trigger.click()
         await expect.element(option(size)).toHaveAttribute('aria-selected', 'true')
 
-        pagination.setPageSize(4)
+        expect(pagination.goToPage(2)).toBe(pageIndex === 1)
+        pagination.setPageSize(size)
         await nextTick()
-        expect(onUpdatePageSize.mock.calls).toEqual([[6], [4]])
+        expect(pagination.pageIndex.value).toBe(1)
+        expect(onUpdatePageSize.mock.calls).toEqual([[6], [size]])
         expect(onPageSizeChange.mock.calls).toEqual([[6]])
         expect(onPageChange).not.toHaveBeenCalled()
     } finally {

@@ -35,7 +35,7 @@ const content = {
             },
             events: {
                 sort: { zh: '用户通过可排序表头交互后发出列 ID 和方向；方向为 asc、desc 或 null。', en: 'Emits the column ID and direction after the user interacts with a sortable header; direction is asc, desc, or null.' },
-                filter: { zh: '筛选状态变化时发出当前全局及列筛选状态。', en: 'Emits the current global and column filter state when filtering changes.' },
+                filter: { zh: '全局或列筛选条件变化时发出独立的状态快照。', en: 'Emits a snapshot when the global or column filter criteria change.' },
                 select: { zh: '用户切换行选择或当前页全选状态后发出所选行数据数组。', en: 'Emits the selected row data array after the user toggles a row or the current-page select-all control.' },
                 'page-change': { zh: '用户导航到不同页码后发出实际生效的页码；页码未变化时不发出。', en: 'Emits the page number after user navigation changes the current page; no event is emitted when the page stays the same.' },
                 'page-size-change': { zh: '用户在分页控件中选择每页行数时发出请求值。', en: 'Emits the requested page size when the user makes a selection in the pagination control.' },
@@ -71,7 +71,7 @@ const content = {
                 'pagination.goToPage': { zh: '跳转到指定页；页码会限制在有效范围，并返回页码是否实际改变。', en: 'Navigates to the requested page, clamps it to the valid range, and returns whether the page changed.' },
                 'pagination.nextPage': { zh: '尝试前往下一页，并返回页码是否实际改变。', en: 'Attempts to move to the next page and returns whether the page changed.' },
                 'pagination.previousPage': { zh: '尝试前往上一页，并返回页码是否实际改变。', en: 'Attempts to move to the previous page and returns whether the page changed.' },
-                'pagination.setPageSize': { zh: '请求更新每页行数。实际条数变化后回到第一页，非法请求会被忽略。', en: 'Requests a page size update. The table returns to the first page when the effective size changes. Invalid requests are ignored.' },
+                'pagination.setPageSize': { zh: '请求更新每页行数。确认的条数变化后回到第一页，传入当前条数也会回到第一页。非法请求会被忽略。', en: 'Requests a page size update. A change to the confirmed size returns to the first page. Passing the current size also returns to the first page. Invalid requests are ignored.' },
                 'pagination.pageIndex': { zh: '只读响应式当前页码，从 1 开始。', en: 'The read-only reactive current page number, starting at 1.' },
                 'pagination.pageCount': { zh: '只读计算的总页数；没有行数据时至少为 1。', en: 'The read-only computed page count; it is at least 1 when there are no rows.' },
                 expand: { zh: '表格行展开命名空间，提供切换、查询及读取已展开行键的方法和状态。', en: 'The table row-expansion namespace, providing toggle and query methods plus the expanded-key state.' },

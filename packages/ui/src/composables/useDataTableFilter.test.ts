@@ -62,6 +62,65 @@ describe('useDataTableFilter', () => {
         stop()
     })
 
+    it.each(['full state', 'column commands'] as const)('compares committed snapshots after a %s write', (entry) => {
+        const { filterState, setFilterState, setColumnFilter } = useDataTableFilter({ columns, filterable: true })
+        const firstDate = new Date(2026, 0, 5)
+        const nextDate = new Date(2026, 0, 6)
+        const choices = [0, '0']
+        const date = new Date(firstDate)
+        const range = { start: new Date(firstDate), end: new Date(nextDate) }
+        const onChange = vi.fn()
+        const stop = watch(filterState, onChange, { flush: 'sync' })
+        const submit = () => {
+            if (entry === 'full state') {
+                setFilterState({ columns: { name: choices, email: date, age: range } })
+            } else {
+                setColumnFilter('name', choices)
+                setColumnFilter('email', date)
+                setColumnFilter('age', range)
+            }
+        }
+
+        submit()
+        const committed = filterState.value
+        onChange.mockClear()
+        choices[0] = 1
+        date.setTime(nextDate.getTime())
+        range.start.setTime(nextDate.getTime())
+        range.end = new Date(2026, 0, 8)
+        expect(committed.columns).toEqual({
+            name: [0, '0'], email: firstDate, age: { start: firstDate, end: nextDate },
+        })
+        expect(onChange).not.toHaveBeenCalled()
+
+        // 即使 Date 被调用方持有并修改，后续读取同一个快照仍返回已提交的日期。
+        const returnedOptions = committed.columns.name
+        const returnedDate = committed.columns.email
+        const returnedRange = committed.columns.age
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+        try {
+            if (Array.isArray(returnedOptions)) returnedOptions[0] = 3
+            expect(warn).toHaveBeenCalled()
+        } finally {
+            warn.mockRestore()
+        }
+        if (returnedDate instanceof Date) returnedDate.setTime(nextDate.getTime())
+        if (returnedRange && typeof returnedRange === 'object' && 'start' in returnedRange
+            && returnedRange.start instanceof Date) returnedRange.start.setTime(nextDate.getTime())
+        expect(committed.columns).toEqual({
+            name: [0, '0'], email: firstDate, age: { start: firstDate, end: nextDate },
+        })
+
+        submit()
+        expect(filterState.value.columns).toEqual({ name: choices, email: date, age: range })
+        expect(onChange).toHaveBeenCalledTimes(entry === 'full state' ? 1 : 3)
+        const updated = filterState.value
+        submit()
+        expect(filterState.value).toBe(updated)
+        expect(onChange).toHaveBeenCalledTimes(entry === 'full state' ? 1 : 3)
+        stop()
+    })
+
     it('returns original data when filterable is false', () => {
         const { filteredData } = useDataTableFilter({
             columns: () => columns,

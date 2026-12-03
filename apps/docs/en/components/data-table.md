@@ -156,7 +156,7 @@ Enabling `selectable` displays checkboxes on the left side of each row. The head
 
 The paginator includes first page, previous page, next page, last page buttons, and a page size selector.
 
-Use `default-page-size` to initialize pagination managed by the table. Use `v-model:page-size="pageSize"` or bind `:page-size` and handle `@update:page-size` to control it. The parent confirms the size used by the selector, row slice, and page count. Rejecting a different size keeps the current page. A confirmed size change returns to the first page.
+Use `default-page-size` to initialize pagination managed by the table. Use `v-model:page-size="pageSize"` or bind `:page-size` and handle `@update:page-size` to control it. The parent confirms the size used by the selector, row slice, and page count. Rejecting a different size keeps the current page. A confirmed size change returns to the first page. Calling `pagination.setPageSize` with the current size also returns to the first page.
 
 When migrating a table that used a fixed `:page-size` only as its initial value, rename it to `:default-page-size`.
 
@@ -391,7 +391,7 @@ Context object received by the `header` callback function, used to access the co
 | `global` | `string` | Global filter keyword |
 | `columns` | `Record<string, DataTableFilterValue>` | Column-level filter values indexed by column ID |
 
-The `filter` event fires when the filter state changes. Writing back an equal state, including copied option arrays or date ranges, does not emit it again. Range boundaries accept date strings or `Date` values.
+The `filter` event fires when the filter state changes. Writing back an equal state, including copied option arrays or date ranges, does not emit it again. Range boundaries accept date strings or `Date` values. Edits to the original array or date take effect when you submit the edited state again.
 
 ## Programmatic Control
 

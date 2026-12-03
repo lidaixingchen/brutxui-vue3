@@ -448,7 +448,10 @@ defineModel({ default: 4 })
         const data = member(table, 'props', 'data')
         const columns = member(table, 'props', 'columns')
         const pageSize = member(table, 'props', 'pageSize')
+        const defaultPageSize = member(table, 'props', 'defaultPageSize')
         const pageSizeOptions = member(table, 'props', 'pageSizeOptions')
+        const updatePageSize = member(table, 'events', 'update:pageSize')
+        const pageSizeChange = member(table, 'events', 'page-size-change')
         const sort = member(table, 'events', 'sort')
         const select = member(table, 'events', 'select')
         const expandChange = member(table, 'events', 'expand-change')
@@ -457,7 +460,10 @@ defineModel({ default: 4 })
         expect(data.type.text).toBe('T[]')
         expect(columns.type.text).toBe('DataTableColumn<T>[]')
         expect(columns.type.references).toContainEqual(expect.objectContaining({ name: 'DataTableColumn' }))
-        expect(pageSize.default).toEqual(expect.objectContaining({
+        expect(pageSize.required).toBe(false)
+        expect(pageSize.type.text).toBe('number | undefined')
+        expect(pageSize.default).toEqual({ declaration: { kind: 'absent' } })
+        expect(defaultPageSize.default).toEqual(expect.objectContaining({
             declaration: expect.objectContaining({ kind: 'expression', text: 'DEFAULT_PAGE_SIZE' }),
             resolution: { kind: 'resolved', text: '10' },
         }))
@@ -465,6 +471,8 @@ defineModel({ default: 4 })
             declaration: expect.objectContaining({ kind: 'factory', text: '() => [...DEFAULT_PAGE_SIZE_OPTIONS]' }),
             resolution: { kind: 'resolved', text: '[10, 20, 50, 100]' },
         }))
+        expect(updatePageSize.type.text).toBe('[size: number]')
+        expect(pageSizeChange.type.text).toBe('[size: number]')
         expect(sort.type.text).toBe('[column: string, direction: "asc" | "desc" | null]')
         expect(sort.type.literals).toContain('null')
         expect(select.type.text).toBe('[rows: T[]]')

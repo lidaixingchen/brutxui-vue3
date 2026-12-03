@@ -906,7 +906,7 @@
               }
             ]
           },
-          "description": "Emits the current global and column filter state when filtering changes.",
+          "description": "Emits a snapshot when the global or column filter criteria change.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/data-table/DataTable.vue"
@@ -1489,7 +1489,7 @@
             "literals": [],
             "references": []
           },
-          "description": "Requests a page size update. The table returns to the first page when the effective size changes. Invalid requests are ignored.",
+          "description": "Requests a page size update. A change to the confirmed size returns to the first page. Passing the current size also returns to the first page. Invalid requests are ignored.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/data-table/DataTable.vue"

@@ -155,7 +155,7 @@ const data = ref<User[]>([
 
 分页器包含首页、上一页、下一页、末页按钮，以及每页条数选择器。
 
-用 `default-page-size` 设置表格内部分页的初始条数。父组件可用 `v-model:page-size="pageSize"`，或绑定 `:page-size` 并监听 `@update:page-size`。选择器、数据切片与总页数均使用父组件确认的条数。父组件拒绝新条数时，表格保留当前页。确认的条数变化后回到第一页。
+用 `default-page-size` 设置表格内部分页的初始条数。父组件可用 `v-model:page-size="pageSize"`，或绑定 `:page-size` 并监听 `@update:page-size`。选择器、数据切片与总页数均使用父组件确认的条数。父组件拒绝新条数时，表格保留当前页。确认的条数变化后回到第一页。调用 `pagination.setPageSize` 传入当前条数也会回到第一页。
 
 如果旧用法仅通过固定的 `:page-size` 初始化内部条数，请改为 `:default-page-size`。
 
@@ -390,7 +390,7 @@ const columns: DataTableColumn<User>[] = [
 | `global` | `string` | 全局筛选关键字 |
 | `columns` | `Record<string, DataTableFilterValue>` | 按列 ID 索引的列级筛选值 |
 
-筛选状态变化时发出 `filter`。回写内容等值的状态时保持当前状态，包括复制的选项数组和日期范围。日期范围的边界支持日期字符串或 `Date`。
+筛选状态变化时发出 `filter`。回写内容等值的状态时保持当前状态，包括复制的选项数组和日期范围。日期范围的边界支持日期字符串或 `Date`。修改原来的数组或日期后，再次提交筛选状态才会生效。
 
 ## 程序化控制
 
