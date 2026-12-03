@@ -107,6 +107,6 @@ export function collectComposableDocs(packageRoot: string, repositoryRoot: strin
     return {
         composables: pages.sort((left, right) => (left.slug ?? left.name).localeCompare(right.slug ?? right.name, 'en')),
         references: definitions,
-        publicTypeImports: collectPublicTypeImports(repositoryRoot, bySymbol),
+        publicTypeImports: collectPublicTypeImports(repositoryRoot, checker, bySymbol),
     }
 }

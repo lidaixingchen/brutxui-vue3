@@ -20,7 +20,7 @@ export function collectTypeReferenceDocs(
         const references = new Set<string>()
         const add = (candidate: ts.Symbol): void => {
             if (candidate === symbol) return
-            const definition = typeDefinition(candidate, root)
+            const definition = typeDefinition(candidate, checker, root)
             if (!definition) return
             references.add(definition.id)
             if (definitions.has(definition.id)) return
@@ -56,12 +56,12 @@ export function collectTypeReferenceDocs(
     return { getReferences, definitions }
 }
 
-export function collectPublicTypeImports(root: string, bindings: ReadonlyMap<ts.Symbol, readonly PublicBinding[]>): Map<string, string[]> {
+export function collectPublicTypeImports(root: string, checker: ts.TypeChecker, bindings: ReadonlyMap<ts.Symbol, readonly PublicBinding[]>): Map<string, string[]> {
     const imports = new Map<string, string[]>()
     for (const [symbol, locations] of bindings) {
         const statements = publicImportStatements(locations, 'type')
         if (!statements.length) continue
-        const definition = typeDefinition(symbol, root)
+        const definition = typeDefinition(symbol, checker, root)
         if (definition) imports.set(definition.id, statements)
     }
     return imports

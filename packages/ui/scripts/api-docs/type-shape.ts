@@ -79,16 +79,16 @@ function declarationPath(symbol: ts.Symbol, root: string): string | undefined {
     return file ? path.relative(root, file).split(path.sep).join('/') : undefined
 }
 
-function referenceId(symbol: ts.Symbol, source: string): string {
-    return `type-${encodeURIComponent(`${source}#${symbol.getName()}`)}`
+export function isNamedTypeDeclaration(declaration: ts.Node): declaration is ts.TypeAliasDeclaration | ts.InterfaceDeclaration | ts.ClassDeclaration | ts.EnumDeclaration {
+    return ts.isTypeAliasDeclaration(declaration)
+        || ts.isInterfaceDeclaration(declaration)
+        || ts.isClassDeclaration(declaration)
+        || ts.isEnumDeclaration(declaration)
 }
 
 function definitionText(symbol: ts.Symbol, root: string, source: string): string | undefined {
     const declarations = (symbol.declarations ?? [])
-        .filter(declaration => ts.isTypeAliasDeclaration(declaration)
-            || ts.isInterfaceDeclaration(declaration)
-            || ts.isClassDeclaration(declaration)
-            || ts.isEnumDeclaration(declaration))
+        .filter(isNamedTypeDeclaration)
         .filter(declaration => {
             const relative = path.relative(path.resolve(root), path.resolve(declaration.getSourceFile().fileName))
             return relative !== '..'
@@ -109,22 +109,32 @@ function definitionText(symbol: ts.Symbol, root: string, source: string): string
     return text
 }
 
-export function typeDefinition(symbol: ts.Symbol, root: string): ApiType['references'][number] | undefined {
+export function typeDefinition(symbol: ts.Symbol, checker: ts.TypeChecker, root: string): ApiType['references'][number] | undefined {
     if (symbol.flags & ts.SymbolFlags.TypeParameter || isBuiltInTypeAlias(symbol)) return
     const source = declarationPath(symbol, root)
     if (!source) return
     const text = definitionText(symbol, root, source)
     if (!text) return
-    return { name: symbol.getName(), text, id: referenceId(symbol, source) }
+    const name = checker.getFullyQualifiedName(symbol).replace(/^"[^"]*"\./u, '')
+    return { name, text, id: `type-${encodeURIComponent(`${source}#${name}`)}` }
 }
 
 function addReference(references: Map<string, ApiType['references'][number]>, symbol: ts.Symbol, checker: ts.TypeChecker, root: string): void {
-    const definition = typeDefinition(unalias(symbol, checker), root)
+    const definition = typeDefinition(unalias(symbol, checker), checker, root)
     if (!definition) return
     references.set(definition.id, definition)
     if (references.size > MAX_TYPE_REFERENCES) {
         throw new Error(`API_TYPE_REFERENCE_LIMIT ${definition.id}: 超过 ${MAX_TYPE_REFERENCES} 个类型定义`)
     }
+}
+
+function resolveScopedTypeName(name: ts.EntityName, checker: ts.TypeChecker, context: ts.Node): ts.Symbol | undefined {
+    if (ts.isIdentifier(name)) {
+        return checker.resolveName(name.text, context, ts.SymbolFlags.Type | ts.SymbolFlags.Namespace | ts.SymbolFlags.Alias, false)
+    }
+    const namespace = resolveScopedTypeName(name.left, checker, context)
+    return namespace && checker.getExportsOfModule(unalias(namespace, checker))
+        .find(symbol => symbol.getName() === name.right.text)
 }
 
 function collectReferences(typeText: string, type: ts.Type | undefined, checker: ts.TypeChecker, root: string, context?: ts.Node): ApiType['references'] {
@@ -137,13 +147,10 @@ function collectReferences(typeText: string, type: ts.Type | undefined, checker:
         const sourceFile = ts.createSourceFile('api-type-reference.ts', `type __ApiType = ${typeText};`, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
         const declaration = sourceFile.statements.find(ts.isTypeAliasDeclaration)
         if (declaration) {
-            const scopeSymbols = checker.getSymbolsInScope(context, ts.SymbolFlags.Type | ts.SymbolFlags.Alias)
-            const byName = new Map(scopeSymbols.map(symbol => [symbol.getName(), symbol]))
             const visit = (node: ts.Node): void => {
                 if (ts.isTypeReferenceNode(node)) {
-                    const name = node.typeName.getText(sourceFile)
-                    const symbol = byName.get(name)
-                    if (symbol) addReference(references, unalias(symbol, checker), checker, root)
+                    const symbol = resolveScopedTypeName(node.typeName, checker, context)
+                    if (symbol) addReference(references, symbol, checker, root)
                 }
                 ts.forEachChild(node, visit)
             }

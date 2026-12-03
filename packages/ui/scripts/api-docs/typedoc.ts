@@ -14,6 +14,7 @@ import {
 import ts from 'typescript'
 import { buildPublicEntryContent, type ApiContract, type PublicExport } from 'brutx-shared-vue/api-contract'
 import { collectPublicBindings, createDocsChecker, getDocsProgram, groupPublicBindings, isComposableEntry, isUtilityExport, publicImportStatements, type PublicBinding } from './public-symbols.js'
+import { isNamedTypeDeclaration, unalias } from './type-shape.js'
 
 const MODULES = {
     composables: { name: 'composables', title: '组合式函数及其公开类型' },
@@ -44,6 +45,14 @@ function projectEntries(bindings: PublicBinding[], packageRoot: string): Record<
     return entries
 }
 
+function symbolAtTypeDeclaration(node: ts.Node, position: number, checker: ts.TypeChecker): ts.Symbol | undefined {
+    if (position < node.getFullStart() || position >= node.getEnd()) return
+    if (isNamedTypeDeclaration(node) && node.name && node.getStart() === position) {
+        return checker.getSymbolAtLocation(node.name)
+    }
+    return ts.forEachChild(node, child => symbolAtTypeDeclaration(child, position, checker))
+}
+
 function includeReferencedTypes(context: Context, packageRoot: string): void {
     const { checker, program } = context
     const seen = new Set<string>()
@@ -54,13 +63,11 @@ function includeReferencedTypes(context: Context, packageRoot: string): void {
             if (!path.relative(packageRoot, id.fileName).startsWith(`src${path.sep}`)) return
             seen.add(id.getStableKey())
             const source = program.getSourceFile(id.fileName)
-            const declaration = source?.statements.find((statement): statement is ts.TypeAliasDeclaration | ts.InterfaceDeclaration | ts.EnumDeclaration | ts.ClassDeclaration =>
-                (ts.isTypeAliasDeclaration(statement) || ts.isInterfaceDeclaration(statement) || ts.isEnumDeclaration(statement)
-                    || ts.isClassDeclaration(statement)) && statement.name?.text === id.qualifiedName)
-            const symbol = declaration?.name
-                ? checker.getSymbolAtLocation(declaration.name)
-                : undefined
-            if (symbol) context.converter.convertSymbol(context, symbol)
+            const symbol = source && symbolAtTypeDeclaration(source, id.pos, checker)
+            if (!symbol) return
+            context.converter.convertSymbol(context, symbol)
+            const reflection = context.getReflectionFromSymbol(symbol)
+            if (reflection?.parent === context.scope) reflection.name = id.qualifiedName
         },
     })
     const visited = new Set<number>()
@@ -118,6 +125,17 @@ export async function generateTypeDoc(packageRoot: string, contract: ApiContract
             getNewLine: () => '\n',
         }))
     }
+    // 透明别名可能在语义类型中被归约，签名链接保留显式标注的别名。
+    app.converter.on(Converter.EVENT_CREATE_SIGNATURE, (context, reflection, declaration) => {
+        const node = declaration?.type
+        if (!node || !ts.isTypeReferenceNode(node)) return
+        const binding = context.checker.getSymbolAtLocation(node.typeName)
+        if (!binding) return
+        const symbol = unalias(binding, context.checker)
+        if (!(symbol.flags & ts.SymbolFlags.TypeAlias) || context.checker.getTypeFromTypeNode(node).aliasSymbol === symbol) return
+        if (!symbol.declarations?.some(item => path.relative(packageRoot, item.getSourceFile().fileName).startsWith(`src${path.sep}`))) return
+        reflection.type = context.converter.convertType(context.withScope(reflection), node)
+    })
     let referenceContext: Context | undefined
     app.converter.on(Converter.EVENT_CREATE_DECLARATION, (context, reflection) => {
         if (reflection.kindOf(ReflectionKind.Module) && reflection.name === MODULES.references.name) {

@@ -44,6 +44,20 @@ describe('API 类型投影', () => {
         expect(projectType('BooleanValue').literals).toEqual(['false', 'true'])
     })
 
+    it('按当前作用域解析限定类型名和命名空间别名', () => {
+        const projectType = createTypeFixture(`
+            namespace Left { export interface Item { left: 'left' } }
+            namespace Right { export interface Item { right: 'right' } }
+            import Alias = Left
+            type FromSyntax = unknown
+        `)
+
+        const { references } = projectType('FromSyntax', 'Left.Item | Right.Item | Alias.Item')
+        expect(references.map(reference => reference.name)).toEqual(['Left.Item', 'Right.Item'])
+        expect(references[0]?.text).toContain("left: 'left'")
+        expect(references[1]?.text).toContain("right: 'right'")
+    })
+
     it('收集枚举中的常量成员值', () => {
         const projectType = createTypeFixture(`
             declare function compute(): number
