@@ -71,8 +71,6 @@ interface ToastPresentation {
     readonly revision: symbol
 }
 
-export const TOAST_PRESENTATION_REVISION: InjectionKey<(key: symbol) => symbol | undefined> = Symbol('brutx-toast-presentation')
-
 type ToastQueue = UseToastReturn['toasts']
 
 const presentationsByQueue = new WeakMap<ToastQueue, ComputedRef<readonly ToastPresentation[]>>()
@@ -125,14 +123,14 @@ function createToastInstance(globalOptions?: { grouping?: boolean }) {
         if (isGroupingEnabled) {
             // 匹配键包含 description/size，避免标题与变体相同但内容不同的 toast 被误合并
             const existingIndex = toasts.value.findIndex(
-                (t) => loadingToastIds.has(t.id) === isLoading
+                (t) => t.grouping !== false
+                    && loadingToastIds.has(t.id) === isLoading
                     && t.title === toast.title
                     && t.variant === toast.variant
                     && t.description === toast.description
                     && t.size === toast.size
             )
-            // 已有 toast 自身关闭分组（grouping: false）时不强行合并
-            if (existingIndex !== -1 && toasts.value[existingIndex].grouping !== false) {
+            if (existingIndex !== -1) {
                 const existing = toasts.value[existingIndex]
                 const updatedCount = (existing.count ?? 1) + 1
 

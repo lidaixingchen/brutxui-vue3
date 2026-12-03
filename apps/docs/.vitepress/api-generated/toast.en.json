@@ -30,7 +30,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toast/Toast.vue",
-            "line": 18
+            "line": 15
           },
           "origin": "declared",
           "required": false,
@@ -67,7 +67,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toast/Toast.vue",
-            "line": 19
+            "line": 16
           },
           "origin": "declared",
           "required": false,
@@ -99,7 +99,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toast/Toast.vue",
-            "line": 20
+            "line": 17
           },
           "origin": "declared",
           "required": false,
@@ -131,7 +131,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toast/Toast.vue",
-            "line": 21
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -163,7 +163,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toast/Toast.vue",
-            "line": 22
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -198,7 +198,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toast/Toast.vue",
-            "line": 23
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -230,7 +230,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toast/Toast.vue",
-            "line": 24
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -275,7 +275,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toast/Toast.vue",
-            "line": 25
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -307,7 +307,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toast/Toast.vue",
-            "line": 26
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -327,6 +327,38 @@
           }
         },
         {
+          "id": "api-component_3Atoast_2FToast-props-presentationRevision",
+          "name": "presentationRevision",
+          "kind": "props",
+          "type": {
+            "text": "symbol | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Bind the revision provided by ToastContainer in a custom list. A new revision cancels the exit and restarts the countdown.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/toast/Toast.vue",
+            "line": 25
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/toast/Toast.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
+          }
+        },
+        {
           "id": "api-component_3Atoast_2FToast-events-close",
           "name": "close",
           "kind": "events",
@@ -335,7 +367,7 @@
             "literals": [],
             "references": []
           },
-          "description": "Emitted after the toast exit animation finishes so the caller can remove it.",
+          "description": "Emitted when the exit settles, at most once per display.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toast/Toast.vue"
@@ -494,16 +526,16 @@
             "references": [
               {
                 "name": "RenderedToast",
-                "text": "interface RenderedToast {\n    readonly toast: Readonly<ToastItem>\n    readonly key: symbol\n    readonly close: () => void\n}",
+                "text": "interface RenderedToast {\n    readonly toast: Readonly<ToastItem>\n    readonly key: symbol\n    readonly revision: symbol\n    readonly close: () => void\n}",
                 "id": "type-packages%2Fui%2Fsrc%2Fcomponents%2Ftoast%2FToastContainer.vue%23RenderedToast"
               }
             ]
           },
-          "description": "Custom rendering for the toast list. Each entry includes the toast data, the current display key, and its close callback. The container renders the list automatically when the slot is omitted.",
+          "description": "Custom rendering for the toast list. Each entry includes the toast data, a stable render key, the current revision, and its close callback. The container renders the list automatically when the slot is omitted.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toast/ToastContainer.vue",
-            "line": 20
+            "line": 21
           },
           "origin": "declared",
           "nullable": false

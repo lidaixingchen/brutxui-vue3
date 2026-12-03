@@ -10,8 +10,23 @@ const globalProvide = { provide: { [LOCALE_INJECTION_KEY]: en } }
 const TEST_TOAST_DURATION_MS: number = 5000
 const TEST_ELAPSED_DURATION_MS: number = 2000
 const TEST_RESUMED_DURATION_MS: number = 1000
-const TEST_LEAVE_ANIMATION_DELAY_MS: number = 300
 const TEST_REMAINING_DURATION_MS: number = TEST_TOAST_DURATION_MS - TEST_ELAPSED_DURATION_MS
+function holdLeave(element: Element) {
+    let finish!: () => void
+    const finished = new Promise<void>((resolve) => { finish = resolve })
+    const animation = { finished, playState: 'running', effect: { getComputedTiming: () => ({ endTime: 1000 }) } }
+    Object.defineProperty(element, 'getAnimations', {
+        configurable: true,
+        value: () => element.getAttribute('data-state') === 'leaving' ? [animation] : [],
+    })
+    return async () => {
+        finish()
+        await finished
+        await nextTick()
+        await nextTick()
+    }
+}
+
 type ToastSlotProps = Parameters<NonNullable<InstanceType<typeof ToastContainer>['$slots']['default']>>[0]
 
 describe('Toast', () => {
@@ -169,15 +184,16 @@ describe('Toast', () => {
         const wrapper = mount(Toast, { global: globalProvide })
         const closeButton = wrapper.find('button[aria-label="Close"]')
         await closeButton.trigger('click')
-        vi.advanceTimersByTime(300)
-        expect(wrapper.emitted('close')).toBeTruthy()
+        await wrapper.trigger('keydown', { key: 'Escape' })
+        await closeButton.trigger('click')
+        expect(wrapper.emitted('close')).toHaveLength(1)
+        expect(wrapper.attributes('data-state')).toBe('closed')
     })
 
     it('emits close event when Escape key pressed', async () => {
         vi.useFakeTimers()
         const wrapper = mount(Toast, { global: globalProvide })
         await wrapper.trigger('keydown', { key: 'Escape' })
-        vi.advanceTimersByTime(300)
         expect(wrapper.emitted('close')).toBeTruthy()
     })
 
@@ -210,9 +226,7 @@ describe('Toast', () => {
             vi.advanceTimersByTime(10000)
             expect(wrapper.emitted('close')).toBeFalsy()
             await wrapper.trigger('mouseleave')
-            vi.advanceTimersByTime(3000)
-            expect(wrapper.emitted('close')).toBeFalsy()
-            vi.advanceTimersByTime(300)
+            await vi.advanceTimersByTimeAsync(3000)
             expect(wrapper.emitted('close')).toBeTruthy()
         })
 
@@ -224,9 +238,7 @@ describe('Toast', () => {
             })
             vi.advanceTimersByTime(2000)
             await wrapper.trigger('mouseenter')
-            vi.advanceTimersByTime(3000)
-            expect(wrapper.emitted('close')).toBeFalsy()
-            vi.advanceTimersByTime(300)
+            await vi.advanceTimersByTimeAsync(3000)
             expect(wrapper.emitted('close')).toBeTruthy()
         })
 
@@ -257,7 +269,7 @@ describe('Toast', () => {
             await wrapper.trigger('mouseleave')
             vi.advanceTimersByTime(7900)
             expect(wrapper.emitted('close')).toBeFalsy()
-            vi.advanceTimersByTime(400)
+            await vi.advanceTimersByTimeAsync(100)
             expect(wrapper.emitted('close')).toBeTruthy()
         })
 
@@ -271,9 +283,7 @@ describe('Toast', () => {
             await wrapper.trigger('mouseenter')
             await wrapper.setProps({ pauseOnHover: false })
 
-            vi.advanceTimersByTime(TEST_REMAINING_DURATION_MS)
-            expect(wrapper.emitted('close')).toBeFalsy()
-            vi.advanceTimersByTime(TEST_LEAVE_ANIMATION_DELAY_MS)
+            await vi.advanceTimersByTimeAsync(TEST_REMAINING_DURATION_MS)
             expect(wrapper.emitted('close')).toBeTruthy()
         })
 
@@ -290,9 +300,7 @@ describe('Toast', () => {
             expect(wrapper.emitted('close')).toBeFalsy()
 
             await wrapper.trigger('mouseleave')
-            vi.advanceTimersByTime(TEST_REMAINING_DURATION_MS)
-            expect(wrapper.emitted('close')).toBeFalsy()
-            vi.advanceTimersByTime(TEST_LEAVE_ANIMATION_DELAY_MS)
+            await vi.advanceTimersByTimeAsync(TEST_REMAINING_DURATION_MS)
             expect(wrapper.emitted('close')).toBeTruthy()
         })
 
@@ -312,7 +320,7 @@ describe('Toast', () => {
             vi.advanceTimersByTime(TEST_TOAST_DURATION_MS)
             expect(wrapper.emitted('close')).toBeFalsy()
             await wrapper.trigger('mouseleave')
-            vi.advanceTimersByTime(TEST_RESUMED_DURATION_MS + TEST_LEAVE_ANIMATION_DELAY_MS)
+            await vi.advanceTimersByTimeAsync(TEST_RESUMED_DURATION_MS)
             expect(wrapper.emitted('close')).toBeTruthy()
         })
     })
@@ -469,14 +477,15 @@ describe('ToastContainer', () => {
                 <div>
                     <ToastContainer v-if="mode !== 'custom'" />
                     <ToastContainer v-if="mode !== 'default'" v-slot="{ toasts }" class="custom-toast-container">
-                        <Toast
-                            v-for="{ toast, key, close } in toasts"
-                            :key="key"
-                            :title="toast.title"
-                            :duration="toast.duration"
-                            :count="toast.count"
-                            @close="close"
-                        />
+                        <section v-for="{ toast, key, revision, close } in toasts" :key="key">
+                            <Toast
+                                :title="toast.title"
+                                :duration="toast.duration"
+                                :count="toast.count"
+                                :presentation-revision="revision"
+                                @close="close"
+                            />
+                        </section>
                     </ToastContainer>
                 </div>
             `,
@@ -492,7 +501,10 @@ describe('ToastContainer', () => {
         expect(wrapper.findAllComponents(Toast)).toHaveLength(renderedCount)
 
         const closingButton = mode === 'default' ? 'button[aria-label="Close"]' : '.custom-toast-container button[aria-label="Close"]'
+        const closingToast = wrapper.get(closingButton).element.closest('[role="status"]')!
+        const finishFirstLeave = holdLeave(closingToast)
         await wrapper.get(closingButton).trigger('click')
+        expect(closingToast.getAttribute('data-state')).toBe('leaving')
 
         const groupedId = toastStore!.addToast(notification)
         await nextTick()
@@ -502,22 +514,14 @@ describe('ToastContainer', () => {
         expect(toastStore!.toasts.value[0].count).toBe(2)
         expect(wrapper.findAllComponents(Toast)).toHaveLength(renderedCount)
 
-        vi.advanceTimersByTime(TEST_TOAST_DURATION_MS - TEST_LEAVE_ANIMATION_DELAY_MS)
-        await nextTick()
+        await finishFirstLeave()
+        await vi.advanceTimersByTimeAsync(TEST_ELAPSED_DURATION_MS)
         expect(toastStore!.toasts.value).toHaveLength(1)
-        expect(
-            wrapper.findAllComponents(Toast).every((toast) => !toast.classes().includes('animate-out'))
-        ).toBe(true)
+        expect(closingToast.getAttribute('data-state')).toBe('visible')
 
-        vi.advanceTimersByTime(TEST_LEAVE_ANIMATION_DELAY_MS)
-        await nextTick()
-        expect(toastStore!.toasts.value).toHaveLength(1)
-        expect(
-            wrapper.findAllComponents(Toast).every((toast) => toast.classes().includes('animate-out'))
-        ).toBe(true)
-
-        vi.advanceTimersByTime(TEST_LEAVE_ANIMATION_DELAY_MS)
-        await nextTick()
+        const finishRenewedLeave = holdLeave(closingToast)
+        await vi.advanceTimersByTimeAsync(TEST_REMAINING_DURATION_MS)
+        await finishRenewedLeave()
         expect(toastStore!.toasts.value).toHaveLength(0)
         expect(wrapper.findAllComponents(Toast)).toHaveLength(0)
         wrapper.unmount()
@@ -579,6 +583,7 @@ describe('ToastContainer', () => {
                             title: entry.toast.title,
                             duration: entry.toast.duration,
                             count: entry.toast.count,
+                            presentationRevision: entry.revision,
                             onClose: entry.close,
                         })
                     }),
@@ -592,9 +597,12 @@ describe('ToastContainer', () => {
         }, { global: globalProvide })
 
         const initial = scopedEntries.get('scoped-first')!
-        const closeFirst = () => wrapper.get('.scoped-first button[aria-label="Close"]').trigger('click')
+        const firstToast = wrapper.get('.scoped-first [role="status"]')
+        const leaving = () => wrapper.findAll('[data-state="leaving"]')
+        const closeFirst = () => firstToast.get('button[aria-label="Close"]').trigger('click')
+        const finishInitialLeave = holdLeave(firstToast.element)
         await closeFirst()
-        expect(wrapper.findAll('.animate-out')).toHaveLength(1)
+        expect(leaving()).toHaveLength(1)
 
         queue.value[0].count = 2
         initial.close()
@@ -603,13 +611,15 @@ describe('ToastContainer', () => {
         expect(updated.key).toBe(initial.key)
         expect(updated.key).toBe(scopedEntries.get('scoped-second')!.key)
         expect(removeToast).not.toHaveBeenCalled()
-        expect(wrapper.findAll('.animate-out')).toHaveLength(0)
+        expect(leaving()).toHaveLength(0)
 
         vi.advanceTimersByTime(TEST_REMAINING_DURATION_MS)
         await nextTick()
-        expect(wrapper.findAll('.animate-out')).toHaveLength(0)
+        expect(leaving()).toHaveLength(0)
         for (const toast of wrapper.findAllComponents(Toast)) expect(toast.text()).toContain('(2)')
 
+        await finishInitialLeave()
+        const finishUpdatedLeave = holdLeave(firstToast.element)
         await closeFirst()
         queue.value[0].count = 3
         queue.value[0].count = 2
@@ -619,8 +629,10 @@ describe('ToastContainer', () => {
         expect(renewed.key).toBe(updated.key)
         expect(renewed.key).toBe(scopedEntries.get('scoped-second')!.key)
         expect(removeToast).not.toHaveBeenCalled()
-        expect(wrapper.findAll('.animate-out')).toHaveLength(0)
+        expect(leaving()).toHaveLength(0)
 
+        await finishUpdatedLeave()
+        const finishRenewedLeave = holdLeave(firstToast.element)
         await closeFirst()
         queue.value[0].count = 1
         await nextTick()
@@ -629,9 +641,8 @@ describe('ToastContainer', () => {
         queue.value = [{ ...queue.value[0] }]
         await nextTick()
         expect(scopedEntries.get('scoped-second')!.key).toBe(renewed.key)
-        expect(wrapper.findAll('.animate-out')).toHaveLength(1)
-        vi.advanceTimersByTime(TEST_LEAVE_ANIMATION_DELAY_MS)
-        await nextTick()
+        expect(leaving()).toHaveLength(1)
+        await finishRenewedLeave()
         expect(removeToast).toHaveBeenCalledExactlyOnceWith(id)
         expect(wrapper.findAllComponents(Toast)).toHaveLength(0)
         wrapper.unmount()
@@ -653,12 +664,14 @@ describe('ToastContainer', () => {
         const closingId = store.addToast({ title: 'Pending close', duration: TEST_TOAST_DURATION_MS })
         const activeId = store.addToast({ title: 'Pending timeout', duration: TEST_TOAST_DURATION_MS })
         await nextTick()
+        const finish = holdLeave(wrapper.getComponent(Toast).element)
         await wrapper.get('button[aria-label="Close"]').trigger('click')
-        expect(vi.getTimerCount()).toBe(2)
+        expect(vi.getTimerCount()).toBe(1)
         visible.value = false
         await nextTick()
         expect(vi.getTimerCount()).toBe(0)
-        vi.advanceTimersByTime(TEST_TOAST_DURATION_MS + TEST_LEAVE_ANIMATION_DELAY_MS)
+        await finish()
+        await vi.advanceTimersByTimeAsync(TEST_TOAST_DURATION_MS)
 
         expect(store.toasts.value.map((toast) => toast.id)).toEqual([closingId, activeId])
         store.removeToast(closingId)
@@ -687,18 +700,18 @@ describe('ToastContainer', () => {
 
         const loading = wrapper.getComponent(Toast)
         expect(loading.text()).toContain('Loading (2)')
+        const finishLeave = holdLeave(loading.element)
         await loading.get('button[aria-label="Close"]').trigger('click')
-        expect(loading.classes()).toContain('animate-out')
+        expect(loading.attributes('data-state')).toBe('leaving')
 
         finishFirst()
         await first
         expect(wrapper.getComponent(Toast).element).toBe(loading.element)
-        expect(loading.classes()).toContain('animate-out')
+        expect(loading.attributes('data-state')).toBe('leaving')
         expect(loading.text()).toContain('Loading')
         expect(loading.text()).not.toContain('(2)')
 
-        vi.advanceTimersByTime(TEST_LEAVE_ANIMATION_DELAY_MS)
-        await nextTick()
+        await finishLeave()
         expect(wrapper.findAllComponents(Toast)).toHaveLength(1)
         expect(wrapper.text()).not.toContain('Loading')
         expect(wrapper.text()).toContain('Done')

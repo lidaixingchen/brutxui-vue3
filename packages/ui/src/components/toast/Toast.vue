@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, getCurrentInstance, inject, ref, onMounted, onBeforeUnmount, watch } from 'vue'
+import { computed, nextTick, ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import { X, CheckCircle, AlertCircle, AlertTriangle, Info, Zap } from '@lucide/vue'
 import { type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
@@ -7,12 +7,9 @@ import Button from '../button/Button.vue'
 import { toastVariants } from './toast-variants'
 import { iconSizeVariants, type IconSize } from '@/lib/icon-size-variants'
 import { useLocale } from '@/composables/useLocale'
-import { TOAST_PRESENTATION_REVISION } from '@/composables/useToast'
 import { DEFAULT_TOAST_DURATION } from '@/lib/defaults'
 
 type ToastVariantProps = VariantProps<typeof toastVariants>
-
-const LEAVE_ANIMATION_DELAY = 300
 
 interface ToastProps {
     variant?: NonNullable<ToastVariantProps['variant']>
@@ -24,6 +21,8 @@ interface ToastProps {
     class?: string
     iconSize?: IconSize
     count?: number
+    /** ToastContainer 当前展示轮次，用于续接合并后的提示。 */
+    presentationRevision?: symbol
 }
 
 const props = withDefaults(defineProps<ToastProps>(), {
@@ -36,23 +35,19 @@ const props = withDefaults(defineProps<ToastProps>(), {
     class: undefined,
     iconSize: 'xl',
     count: 1,
+    presentationRevision: undefined,
 })
 
 const emit = defineEmits<{ close: [] }>()
 
 const { t } = useLocale()
-// 插槽的 key 标识节点，轮次单独驱动倒计时与离场。
-const presentationKey = getCurrentInstance()?.vnode.key
-const readPresentationRevision = inject(TOAST_PRESENTATION_REVISION, undefined)
-const presentationRevision = computed(() => typeof presentationKey === 'symbol'
-    ? readPresentationRevision?.(presentationKey)
-    : undefined)
-
-const isLeaving = ref(false)
+const root = ref<HTMLElement | null>(null)
+const presentationRevision = computed(() => props.presentationRevision ?? props.count)
+const state = ref<'visible' | 'leaving' | 'closed'>('visible')
+let leaveAttempt: symbol | undefined
 const isPaused = ref(false)
 const isHovering = ref(false)
 const timer = ref<ReturnType<typeof setTimeout> | undefined>(undefined)
-const leaveTimer = ref<ReturnType<typeof setTimeout> | undefined>(undefined)
 const remainingTime = ref(props.duration)
 const progressKey = ref(0)
 let startTime = 0
@@ -64,22 +59,29 @@ function clearTimer() {
     }
 }
 
-function clearLeaveTimer() {
-    if (leaveTimer.value) {
-        clearTimeout(leaveTimer.value)
-        leaveTimer.value = undefined
-    }
-}
-
-function startLeave() {
-    if (isLeaving.value) return
+async function startLeave() {
+    const element = root.value
+    if (!element || state.value !== 'visible') return
     clearTimer()
-    isLeaving.value = true
-    const closingRevision = presentationRevision.value
-    leaveTimer.value = setTimeout(() => {
-        leaveTimer.value = undefined
-        if (presentationRevision.value === closingRevision) emit('close')
-    }, LEAVE_ANIMATION_DELAY)
+
+    const runningBeforeLeave = new Set(element.getAnimations?.())
+    const attempt = Symbol()
+    leaveAttempt = attempt
+    state.value = 'leaving'
+
+    await nextTick()
+    if (leaveAttempt !== attempt) return
+    // 只等待本次离场在根节点上实际产生的有限动效，包括自定义 CSS 动画。
+    const motions = element.getAnimations?.().filter((motion) =>
+        !runningBeforeLeave.has(motion)
+        && motion.playState === 'running'
+        && Number.isFinite(motion.effect?.getComputedTiming().endTime)
+    ) ?? []
+    if (motions.length) await Promise.allSettled(motions.map((motion) => motion.finished))
+
+    if (leaveAttempt !== attempt) return
+    state.value = 'closed'
+    emit('close')
 }
 
 function startTimer() {
@@ -90,7 +92,7 @@ function startTimer() {
 }
 
 function pauseTimer() {
-    if (isLeaving.value || !timer.value) return
+    if (state.value !== 'visible' || !timer.value) return
     clearTimeout(timer.value)
     timer.value = undefined
     remainingTime.value -= performance.now() - startTime
@@ -99,7 +101,7 @@ function pauseTimer() {
 
 function resumeTimer() {
     if (!props.duration) return
-    if (isLeaving.value || timer.value) return
+    if (state.value !== 'visible' || timer.value) return
     if (remainingTime.value <= 0) {
         startLeave()
         return
@@ -115,12 +117,16 @@ onMounted(() => {
     }
 })
 
-watch([presentationRevision, () => props.duration], ([revision, duration], [previousRevision]) => {
-    if (revision !== previousRevision && revision !== undefined) {
-        clearLeaveTimer()
-        isLeaving.value = false
+watch([presentationRevision, () => props.duration], ([revision, duration], [previousRevision, previousDuration]) => {
+    const renewed = typeof revision === 'number' && typeof previousRevision === 'number'
+        ? revision > previousRevision
+        : revision !== previousRevision
+    if (!renewed && duration === previousDuration) return
+    if (renewed) {
+        leaveAttempt = undefined
+        state.value = 'visible'
     }
-    if (isLeaving.value) return
+    if (state.value !== 'visible') return
     clearTimer()
     remainingTime.value = duration
     progressKey.value++
@@ -129,7 +135,7 @@ watch([presentationRevision, () => props.duration], ([revision, duration], [prev
 })
 
 watch(() => props.pauseOnHover, (pauseOnHover: boolean): void => {
-    if (isLeaving.value || !props.duration) return
+    if (state.value !== 'visible' || !props.duration) return
     if (isHovering.value && pauseOnHover) {
         pauseTimer()
     } else if (!pauseOnHover) {
@@ -139,7 +145,7 @@ watch(() => props.pauseOnHover, (pauseOnHover: boolean): void => {
 
 onBeforeUnmount(() => {
     clearTimer()
-    clearLeaveTimer()
+    leaveAttempt = undefined
 })
 
 function onMouseEnter() {
@@ -161,7 +167,6 @@ function onKeydown(e: KeyboardEvent) {
 const classes = computed(() =>
     cn(
         toastVariants({ variant: props.variant, size: props.size }),
-        isLeaving.value && 'animate-out slide-out-to-right-full fade-out-0',
         props.class
     )
 )
@@ -194,7 +199,7 @@ const progressBarStyle = computed(() => ({
 </script>
 
 <template>
-    <div :class="classes" :role="ariaRole" :aria-live="ariaLive" tabindex="0" @mouseenter="onMouseEnter" @mouseleave="onMouseLeave" @keydown="onKeydown">
+    <div v-show="state !== 'closed'" ref="root" class="brutx-toast" :class="classes" :data-state="state" :role="ariaRole" :aria-live="ariaLive" tabindex="0" @mouseenter="onMouseEnter" @mouseleave="onMouseLeave" @keydown="onKeydown">
         <div v-if="duration" class="absolute top-0 left-0 right-0 h-1 overflow-hidden" aria-hidden="true">
             <div
                 :key="progressKey"
@@ -233,3 +238,32 @@ const progressBarStyle = computed(() => ({
         </div>
     </div>
 </template>
+
+<style scoped>
+.brutx-toast {
+    transition-property: opacity, transform;
+    transition-duration: var(--brutal-toast-enter-duration, 150ms);
+    transition-timing-function: ease-out;
+}
+
+@starting-style {
+    .brutx-toast[data-state="visible"] {
+        opacity: 0;
+        transform: translateX(100%);
+    }
+}
+
+.brutx-toast[data-state="leaving"],
+.brutx-toast[data-state="closed"] {
+    opacity: 0;
+    transform: translateX(100%);
+    transition-duration: var(--brutal-toast-exit-duration, 150ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html:not([data-allow-motion="true"]) .brutx-toast {
+        transition: none !important;
+        animation: none !important;
+    }
+}
+</style>

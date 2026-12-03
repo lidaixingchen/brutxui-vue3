@@ -78,7 +78,7 @@ function showCustomToast() {
 
 > 注意：`pauseOnHover` 是 `<Toast>` 组件自身的 prop，不通过 `useToast` 的 `addToast` / `ToastItem` 传递。在自定义 `ToastContainer` 渲染 `<Toast>` 时直接绑定即可。
 
-默认插槽提供可渲染的 `toasts`。每项包含 `toast` 数据、渲染用的 `key` 和当前展示的 `close`。同类提示合并时保留 `toast.id` 与 `key`，`Toast` 保留关闭按钮的焦点并重新开始倒计时。将当前的 `close` 绑定到离场完成事件。每轮展示使用稳定的回调，合并后上一轮回调失效。
+默认插槽提供可渲染的提示列表。每项包含 `toast` 数据、稳定的渲染 `key`、当前展示的 `revision` 与 `close` 回调。把 `key` 放在每项的最外层节点上，并将 `revision` 绑定到 `Toast` 的 `presentation-revision`。同类提示合并时保留 DOM 和焦点，取消正在进行的离场，并重新开始倒计时。将 `close` 绑定到离场完成事件。新一轮展示开始后，上一轮回调失效。
 
 ```vue
 <script setup>
@@ -90,12 +90,13 @@ const { addToast } = useToast()
 <template>
     <ToastContainer v-slot="{ toasts }" position="bottom-right">
         <Toast
-            v-for="{ toast, key, close } in toasts"
+            v-for="{ toast, key, revision, close } in toasts"
             :key="key"
             :title="toast.title"
             :description="toast.description"
             :duration="toast.duration"
             :count="toast.count"
+            :presentation-revision="revision"
             :pause-on-hover="true"
             @close="close"
         />
@@ -243,3 +244,7 @@ async function handleSave() {
 - **键盘操作**：支持 `Escape` 关闭当前提示
 - **ARIA 属性**：Toast 容器使用 `role="status"` 和 `aria-live="polite"` 通知屏幕阅读器
 - **动效降级**：尊重 `prefers-reduced-motion` 系统设置，自动禁用或简化动画
+
+## 样式定制
+
+通过 `--brutal-toast-enter-duration` 与 `--brutal-toast-exit-duration` 调整进出场时长，默认均为 `150ms`。离场动效结算后触发 `close`，禁用动效时直接结算。

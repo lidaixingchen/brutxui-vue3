@@ -79,7 +79,7 @@ function showCustomToast() {
 
 > Note: `pauseOnHover` is a prop on the `<Toast>` component itself, not passed through `useToast`'s `addToast` / `ToastItem`. When rendering `<Toast>` inside a custom `ToastContainer`, bind it directly.
 
-The default slot provides the `toasts` to render. Each entry contains the `toast` data, its render `key`, and the current display’s `close` callback. Grouping preserves `toast.id` and `key`, so `Toast` keeps focus on the close button while restarting the countdown. Bind the current `close` to the exit completion event. The callback stays stable for its display and expires when a grouped update starts a new one.
+The default slot provides the list to render. Each entry contains its `toast` data, a stable render `key`, and the current display’s `revision` and `close` callback. Put the `key` on the outermost node for each entry and pass `revision` to `Toast` as `presentation-revision`. A grouped update keeps the DOM and focus, cancels any exit in progress, and restarts the countdown. Bind `close` to the completion event. The previous callback expires when a new display begins.
 
 ```vue
 <script setup>
@@ -91,12 +91,13 @@ const { addToast } = useToast()
 <template>
     <ToastContainer v-slot="{ toasts }" position="bottom-right">
         <Toast
-            v-for="{ toast, key, close } in toasts"
+            v-for="{ toast, key, revision, close } in toasts"
             :key="key"
             :title="toast.title"
             :description="toast.description"
             :duration="toast.duration"
             :count="toast.count"
+            :presentation-revision="revision"
             :pause-on-hover="true"
             @close="close"
         />
@@ -242,3 +243,7 @@ async function handleSave() {
 - **Keyboard**: Supports `Escape` to close the current toast
 - **ARIA Attributes**: The Toast container uses `role="status"` and `aria-live="polite"` to notify screen readers
 - **Reduced Motion**: Respects the `prefers-reduced-motion` system setting and automatically disables or simplifies animations
+
+## Style customization
+
+Set `--brutal-toast-enter-duration` and `--brutal-toast-exit-duration` to adjust the entrance and exit durations. Both default to `150ms`. The `close` event follows the exit motion and settles immediately when motion is disabled.

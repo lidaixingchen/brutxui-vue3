@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, provide, shallowRef, watch } from 'vue'
+import { computed, shallowRef, watch } from 'vue'
 import { cn } from '@/lib/utils'
 import { DEFAULT_TOAST_MAX_VISIBLE, DEFAULT_TOAST_GAP_PX } from '@/lib/defaults'
-import { getToastPresentations, TOAST_PRESENTATION_REVISION, useToast, type ToastItem, type ToastPosition, type ToastStackOptions } from '@/composables/useToast'
+import { getToastPresentations, useToast, type ToastItem, type ToastPosition, type ToastStackOptions } from '@/composables/useToast'
 import { useLocale } from '@/composables/useLocale'
 import Toast from './Toast.vue'
 
@@ -12,11 +12,12 @@ const { toasts, removeToast } = useToast()
 interface RenderedToast {
     readonly toast: Readonly<ToastItem>
     readonly key: symbol
+    readonly revision: symbol
     readonly close: () => void
 }
 
 defineSlots<{
-    /** 自定义提示列表，可使用当前展示的 key 和 close 管理离场。 */
+    /** 自定义提示列表，可使用当前展示的 key、revision 和 close 管理离场。 */
     default?: (props: { toasts: readonly RenderedToast[] }) => unknown
 }>()
 
@@ -27,7 +28,6 @@ let closeByRevision = new Map<symbol, () => void>()
 function readRevision(key: symbol) {
     return presentations.value.find((entry) => entry.key === key)?.revision
 }
-provide(TOAST_PRESENTATION_REVISION, readRevision)
 
 // 同步记录外部队列在同一批渲染期间发出的每次计数变化。
 watch(presentations, (items) => {
@@ -37,7 +37,7 @@ watch(presentations, (items) => {
             if (readRevision(key) === revision) removeToast(id)
         })
         nextClosers.set(revision, close)
-        return { toast, key, close }
+        return { toast, key, revision, close }
     })
     closeByRevision = nextClosers
     renderedToasts.value = entries
@@ -161,7 +161,7 @@ watch(
     <div :class="classes" :style="{ ...positionStyle, ...gapStyle }" aria-live="polite" :aria-label="t('toast.container')">
         <slot :toasts="renderedToasts">
             <Toast
-                v-for="{ toast, key, close } in renderedToasts"
+                v-for="{ toast, key, revision, close } in renderedToasts"
                 :key="key"
                 :variant="toast.variant"
                 :size="toast.size"
@@ -169,6 +169,7 @@ watch(
                 :description="toast.description"
                 :duration="toast.duration"
                 :count="toast.count"
+                :presentation-revision="revision"
                 @close="close"
             />
         </slot>

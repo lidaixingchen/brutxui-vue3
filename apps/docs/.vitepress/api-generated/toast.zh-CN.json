@@ -30,7 +30,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toast/Toast.vue",
-            "line": 18
+            "line": 15
           },
           "origin": "declared",
           "required": false,
@@ -67,7 +67,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toast/Toast.vue",
-            "line": 19
+            "line": 16
           },
           "origin": "declared",
           "required": false,
@@ -99,7 +99,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toast/Toast.vue",
-            "line": 20
+            "line": 17
           },
           "origin": "declared",
           "required": false,
@@ -131,7 +131,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toast/Toast.vue",
-            "line": 21
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -163,7 +163,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toast/Toast.vue",
-            "line": 22
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -198,7 +198,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toast/Toast.vue",
-            "line": 23
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -230,7 +230,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toast/Toast.vue",
-            "line": 24
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -275,7 +275,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toast/Toast.vue",
-            "line": 25
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -307,7 +307,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toast/Toast.vue",
-            "line": 26
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -327,6 +327,38 @@
           }
         },
         {
+          "id": "api-component_3Atoast_2FToast-props-presentationRevision",
+          "name": "presentationRevision",
+          "kind": "props",
+          "type": {
+            "text": "symbol | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "自定义列表中绑定 ToastContainer 提供的 revision。轮次变化时取消离场并重启倒计时。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/toast/Toast.vue",
+            "line": 25
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/toast/Toast.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
+          }
+        },
+        {
           "id": "api-component_3Atoast_2FToast-events-close",
           "name": "close",
           "kind": "events",
@@ -335,7 +367,7 @@
             "literals": [],
             "references": []
           },
-          "description": "提示离场动画完成后发出，用于通知调用方移除该提示。",
+          "description": "提示离场结算后发出，每轮展示至多触发一次。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toast/Toast.vue"
@@ -494,16 +526,16 @@
             "references": [
               {
                 "name": "RenderedToast",
-                "text": "interface RenderedToast {\n    readonly toast: Readonly<ToastItem>\n    readonly key: symbol\n    readonly close: () => void\n}",
+                "text": "interface RenderedToast {\n    readonly toast: Readonly<ToastItem>\n    readonly key: symbol\n    readonly revision: symbol\n    readonly close: () => void\n}",
                 "id": "type-packages%2Fui%2Fsrc%2Fcomponents%2Ftoast%2FToastContainer.vue%23RenderedToast"
               }
             ]
           },
-          "description": "自定义渲染提示列表。每项提供 toast 数据、当前展示的 key 和对应的 close 回调。省略插槽时由容器自动渲染。",
+          "description": "自定义渲染提示列表。每项提供 toast 数据、稳定的 key、当前展示的 revision 和 close 回调。省略插槽时由容器自动渲染。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toast/ToastContainer.vue",
-            "line": 20
+            "line": 21
           },
           "origin": "declared",
           "nullable": false

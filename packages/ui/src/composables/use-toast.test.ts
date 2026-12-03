@@ -879,6 +879,19 @@ describe('useToast', () => {
             expect(id1).toBe(id2)
         })
 
+        it('finds an eligible toast after an independent matching entry', () => {
+            const { toasts, addToast } = createToast({ grouping: true })
+            const item = { title: 'Repeated', duration: 0 }
+            const independent = addToast({ ...item, grouping: false })
+            const grouped = addToast(item)
+
+            expect(addToast(item)).toBe(grouped)
+            expect(toasts.value).toMatchObject([
+                { id: independent, count: 1 },
+                { id: grouped, count: 2 },
+            ])
+        })
+
         it('does not group if variant is different', () => {
             const { toasts, addToast } = createToast({ grouping: true })
             addToast({ title: 'Test', variant: 'success' })
