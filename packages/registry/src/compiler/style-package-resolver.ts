@@ -3,16 +3,19 @@ import path from 'node:path';
 import enhancedResolve, { type FileSystem } from 'enhanced-resolve';
 import type { ModuleResolverOptions } from 'brutx-shared-vue/module-resolver';
 import { isInsideDir } from 'brutx-shared-vue/path';
+import type { RegistryBuildInputs } from './build-inputs.js';
 import type { CompilerPaths } from './types.js';
 
 const { ResolverFactory } = enhancedResolve;
 
 type StylePackageProbe = NonNullable<ModuleResolverOptions['probeStylePackage']>;
+type StylePackageInputs = Pick<RegistryBuildInputs, 'observePackageLink' | 'observePackageFile'>;
 
 export function createStylePackageProbe(
     paths: Pick<CompilerPaths, 'componentsDir'>,
     fileExists: (filename: string) => boolean,
     fileSystem: FileSystem,
+    inputs?: StylePackageInputs,
 ): StylePackageProbe {
     const projectRoot = path.resolve(paths.componentsDir, '../..');
     return (importer, specifier, packageName, kind) => {
@@ -23,7 +26,9 @@ export function createStylePackageProbe(
             const modules = path.join(directory, 'node_modules');
             const packageDir = path.join(modules, packageName);
             const manifest = path.join(packageDir, 'package.json');
+            inputs?.observePackageLink(packageDir);
             if (fileExists(manifest)) {
+                inputs?.observePackageFile(manifest);
                 const resolver = ResolverFactory.createResolver({
                     fileSystem,
                     useSyncFileSystemCalls: true,
@@ -46,7 +51,10 @@ export function createStylePackageProbe(
                     error = cause instanceof Error ? cause.message : String(cause);
                 }
                 lookupPaths.push(manifest, ...[...missingDependencies].filter(filename => filename.startsWith(packageDir + path.sep)));
-                if (resolved) lookupPaths.push(resolved);
+                if (resolved) {
+                    lookupPaths.push(resolved);
+                    inputs?.observePackageFile(resolved);
+                }
                 return { error, lookupPaths };
             }
             const parent = path.dirname(directory);
@@ -59,6 +67,9 @@ export function createStylePackageProbe(
     };
 }
 
-export function createDiskStylePackageProbe(paths: Pick<CompilerPaths, 'componentsDir'>): StylePackageProbe {
-    return createStylePackageProbe(paths, filename => fs.existsSync(filename) && fs.statSync(filename).isFile(), fs);
+export function createDiskStylePackageProbe(
+    paths: Pick<CompilerPaths, 'componentsDir'>,
+    inputs?: StylePackageInputs,
+): StylePackageProbe {
+    return createStylePackageProbe(paths, filename => fs.existsSync(filename) && fs.statSync(filename).isFile(), fs, inputs);
 }

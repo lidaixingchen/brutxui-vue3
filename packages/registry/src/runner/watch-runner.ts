@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
+import { RegistryBuildInputs } from '../compiler/build-inputs.js';
 import { getDefaultPaths } from './build-paths.js';
 import { RegistryWatcher } from './watcher.js';
 import type { RunnerOptions } from './build-runner.js';
@@ -38,6 +39,12 @@ export interface RegistryWorkerData {
     collectInputs: boolean;
 }
 
+export interface RegistryWorkerInputs {
+    files: string[];
+    packageLinks: RegistryBuildInputs['packageLinks'];
+    packageFiles: RegistryBuildInputs['packageFiles'];
+}
+
 export function runBuildInWorker(options: RunnerOptions, buildInputs?: Set<string>): Promise<void> {
     return new Promise((resolve, reject) => {
         // 每次构建使用独立的模块缓存，读取共享源码及公开契约的当前内容。
@@ -48,8 +55,12 @@ export function runBuildInWorker(options: RunnerOptions, buildInputs?: Set<strin
         });
         let failure: unknown;
         if (buildInputs) {
-            worker.on('message', (inputs: string[]) => {
-                for (const input of inputs) buildInputs.add(input);
+            worker.on('message', ({ files, packageLinks, packageFiles }: RegistryWorkerInputs) => {
+                for (const input of files) buildInputs.add(input);
+                if (buildInputs instanceof RegistryBuildInputs) {
+                    for (const [directory, target] of packageLinks) buildInputs.packageLinks.set(directory, target);
+                    for (const [filename, version] of packageFiles) buildInputs.packageFiles.set(filename, version);
+                }
             });
         }
         worker.once('error', error => {

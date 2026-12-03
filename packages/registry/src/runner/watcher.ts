@@ -2,10 +2,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { isComponentSourceDirectory, isComponentSourceFile } from 'brutx-shared-vue/scan';
 import { registryPublicationDirectory } from '../emitters/snapshot-publication.js';
+import { RegistryBuildInputs, readPackageLinkTarget, samePackageLinkTarget, type PackageLinkTarget } from '../compiler/build-inputs.js';
 import { isLocaleSourceFile } from '../compiler/locale-sources.js';
 import type { CompilerPaths } from '../compiler/types.js';
 
 export const WATCH_DEBOUNCE_MS = 100;
+const WATCH_PACKAGE_LINK_INTERVAL_MS = 200;
 export const WATCHED_EXTENSIONS = new Set([
     '.vue', '.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs', '.json', '.css',
 ]);
@@ -46,6 +48,14 @@ function readLink(filename: string): string | undefined {
     }
 }
 
+function npmPackageDirectory(filename: string): string | undefined {
+    const segments = filename.split(path.sep);
+    const nameIndex = segments.lastIndexOf('node_modules') + 1;
+    if (nameIndex === 0) return undefined;
+    const packageEnd = segments[nameIndex]?.startsWith('@') ? nameIndex + 2 : nameIndex + 1;
+    return packageEnd < segments.length ? segments.slice(0, packageEnd).join(path.sep) : undefined;
+}
+
 function matchesComponentSource(directory: string, filename: string, renamed: boolean): boolean {
     const segments = path.relative(directory, filename).split(path.sep);
     const basename = segments.pop()!;
@@ -80,14 +90,17 @@ export interface WatcherOptions {
 
 export class RegistryWatcher {
     private watchers: fs.FSWatcher[] = [];
-    private dependencyWatchers = new Map<string, fs.FSWatcher>();
+    private dependencyWatchers = new Map<string, { watcher: fs.FSWatcher; recursive: boolean }>();
+    private packageLinkWatchers = new Map<string, { target: PackageLinkTarget | undefined; onChange: () => void }>();
     private watchRoots = new Map<string, boolean>();
     private buildInputs = new Set<string>();
+    private dependencyTargets = new Set<string>();
     private deferredEvents = new Map<string, boolean>();
     private debounceTimer: NodeJS.Timeout | null = null;
     private started = false;
     private isBuilding = false;
     private pendingChange = false;
+    private pendingPackageChanges = new Set<string>();
     private debounceMs: number;
 
     constructor(
@@ -167,6 +180,7 @@ export class RegistryWatcher {
     public stop = (): void => {
         this.started = false;
         this.pendingChange = false;
+        this.pendingPackageChanges.clear();
         process.off('SIGINT', this.stop);
         process.off('SIGTERM', this.stop);
         if (this.debounceTimer) clearTimeout(this.debounceTimer);
@@ -175,10 +189,12 @@ export class RegistryWatcher {
             watcher.close();
         }
         this.watchers = [];
-        for (const watcher of this.dependencyWatchers.values()) watcher.close();
+        for (const { watcher } of this.dependencyWatchers.values()) watcher.close();
         this.dependencyWatchers.clear();
+        this.updatePackageLinkWatchers(new Map());
         this.watchRoots.clear();
         this.buildInputs.clear();
+        this.dependencyTargets.clear();
         this.deferredEvents.clear();
     };
 
@@ -192,8 +208,8 @@ export class RegistryWatcher {
     }
 
     private matchesBuildInput(filename: string, renamed: boolean): boolean {
-        if (this.buildInputs.has(filename)) return true;
-        return renamed && [...this.buildInputs].some(input => containsPath(filename, input));
+        if (this.dependencyTargets.has(filename)) return true;
+        return renamed && [...this.dependencyTargets].some(input => containsPath(filename, input));
     }
 
     private collectSourceTargets(inputs: Set<string>): void {
@@ -234,37 +250,110 @@ export class RegistryWatcher {
         }
     }
 
-    private updateBuildInputs(inputs: Set<string>, succeeded: boolean): void {
+    private updateDependencyTargets(observedLinks: RegistryBuildInputs['packageLinks']): void {
+        const targets = new Set(this.buildInputs);
+        this.collectSourceTargets(targets);
+        const packageLinks = new Map<string, PackageLinkTarget | undefined>();
+        for (const input of this.buildInputs) {
+            const directory = npmPackageDirectory(input);
+            if (!directory) continue;
+            if (!packageLinks.has(directory)) packageLinks.set(directory, readPackageLinkTarget(directory));
+            const linkedPackage = packageLinks.get(directory);
+            if (linkedPackage) {
+                targets.delete(input);
+                targets.add(path.resolve(linkedPackage.directory, path.relative(directory, input)));
+            } else {
+                targets.add(directory);
+            }
+        }
+        this.updatePackageLinkWatchers(packageLinks);
+        for (const directory of this.pendingPackageChanges) {
+            if (!packageLinks.has(directory)) this.pendingPackageChanges.delete(directory);
+        }
+        // 构建返回时链接可能已改变，按解析器实际读取时的目标判断是否需要补建。
+        for (const [directory, target] of packageLinks) {
+            if (!observedLinks.has(directory)) continue;
+            if (samePackageLinkTarget(observedLinks.get(directory), target)) {
+                this.pendingPackageChanges.delete(directory);
+            } else {
+                this.pendingPackageChanges.add(directory);
+            }
+        }
+        this.dependencyTargets = new Set([...targets].filter(filename => !this.isBuildOutput(filename)));
+    }
+
+    private updatePackageLinkWatchers(links: ReadonlyMap<string, PackageLinkTarget | undefined>): void {
+        for (const [directory, { onChange }] of this.packageLinkWatchers) {
+            if (links.get(directory)) continue;
+            fs.unwatchFile(directory, onChange);
+            this.packageLinkWatchers.delete(directory);
+        }
+        for (const [directory, target] of links) {
+            if (!target) continue;
+            const existing = this.packageLinkWatchers.get(directory);
+            if (existing) {
+                this.closeReplacedPackageWatchers(existing.target, target);
+                existing.target = target;
+                continue;
+            }
+            const onChange = () => {
+                const current = this.packageLinkWatchers.get(directory);
+                const next = readPackageLinkTarget(directory);
+                if (!current || samePackageLinkTarget(current.target, next)) return;
+                this.closeReplacedPackageWatchers(current.target, next);
+                current.target = next;
+                this.pendingPackageChanges.add(directory);
+                this.scheduleRebuild();
+            };
+            // 比较包链接解析后的路径，捕获同名原子替换并忽略目标目录内的普通变化。
+            fs.watchFile(directory, { interval: WATCH_PACKAGE_LINK_INTERVAL_MS }, onChange);
+            this.packageLinkWatchers.set(directory, { target, onChange });
+        }
+    }
+
+    private closeReplacedPackageWatchers(previous: PackageLinkTarget | undefined, next: PackageLinkTarget | undefined): void {
+        if (!previous || next?.directory !== previous.directory || samePackageLinkTarget(previous, next)) return;
+        for (const [root, { watcher }] of this.dependencyWatchers) {
+            if (!containsPath(previous.directory, root)) continue;
+            watcher.close();
+            this.dependencyWatchers.delete(root);
+        }
+    }
+
+    private updateBuildInputs(inputs: RegistryBuildInputs, succeeded: boolean): void {
         if (!this.started) return;
-        const buildInputs = new Set([...inputs].map(input => path.resolve(input)));
-        this.collectSourceTargets(buildInputs);
         if (succeeded) this.buildInputs.clear();
-        for (const filename of buildInputs) {
+        for (const input of inputs) {
+            const filename = path.resolve(input);
             if (!this.isBuildOutput(filename)) this.buildInputs.add(filename);
         }
+        this.updateDependencyTargets(inputs.packageLinks);
 
-        const extraRoots = new Set<string>();
-        for (const input of this.buildInputs) {
+        const extraRoots = new Map<string, boolean>();
+        for (const input of this.dependencyTargets) {
             const covered = [...this.watchRoots].some(([root, recursive]) =>
                 recursive ? containsPath(root, input) : path.dirname(input) === root);
-            if (!covered) extraRoots.add(watchRoot(input));
+            if (covered) continue;
+            const root = watchRoot(input);
+            extraRoots.set(root, path.dirname(input) !== root || extraRoots.get(root) === true);
         }
-        for (const [root, watcher] of this.dependencyWatchers) {
-            if (!extraRoots.has(root)) {
+        for (const [root, { watcher, recursive }] of this.dependencyWatchers) {
+            if (extraRoots.get(root) !== recursive) {
                 watcher.close();
                 this.dependencyWatchers.delete(root);
             }
         }
-        for (const root of extraRoots) {
+        for (const [root, recursive] of extraRoots) {
             if (this.dependencyWatchers.has(root)) continue;
-            const watcher = this.watch(root, true, (eventType, filename) =>
+            const watcher = this.watch(root, recursive, (eventType, filename) =>
                 this.matchesBuildInput(path.resolve(root, filename), eventType === 'rename'), false);
-            if (watcher) this.dependencyWatchers.set(root, watcher);
+            if (watcher) this.dependencyWatchers.set(root, { watcher, recursive });
         }
 
         for (const [filename, renamed] of this.deferredEvents) {
             if (this.matchesBuildInput(filename, renamed)) this.pendingChange = true;
         }
+        if (inputs.hasPackageFileChanges()) this.pendingChange = true;
     }
 
     private watch(
@@ -297,7 +386,7 @@ export class RegistryWatcher {
     }
 
     private scheduleRebuild(): void {
-        if (!this.started || this.isBuilding || !this.pendingChange) return;
+        if (!this.started || this.isBuilding || !(this.pendingChange || this.pendingPackageChanges.size)) return;
         if (this.debounceTimer) clearTimeout(this.debounceTimer);
         this.debounceTimer = setTimeout(() => {
             this.debounceTimer = null;
@@ -308,10 +397,11 @@ export class RegistryWatcher {
     private async triggerRebuild(initial = false): Promise<void> {
         if (this.isBuilding) return;
         this.pendingChange = false;
+        this.pendingPackageChanges.clear();
         this.isBuilding = true;
 
         const startTime = Date.now();
-        const inputs = new Set<string>();
+        const inputs = new RegistryBuildInputs();
         let succeeded = false;
         try {
             if (!initial) console.log('\n🔄 Change detected, rebuilding...');

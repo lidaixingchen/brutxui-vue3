@@ -3,9 +3,11 @@ import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { COMPONENT_METADATA } from 'brutx-shared-vue';
-import { getDefaultPaths, runBuild } from '../src/runner/build-runner.js';
+import { getDefaultPaths, runBuild, type RunnerOptions } from '../src/runner/build-runner.js';
+import { runBuildInWorker } from '../src/runner/watch-runner.js';
 import { RegistryWatcher } from '../src/runner/watcher.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -383,3 +385,114 @@ describe('RegistryWatcher', () => {
         expect([process.listenerCount('SIGINT'), process.listenerCount('SIGTERM')]).toEqual(signalListeners);
     });
 });
+
+it.each([
+    { timing: 'after initial build', build: runBuild },
+    { timing: 'before initial build callback returns', build: runBuildInWorker },
+])('publishes after a stylesheet package link is replaced $timing', async ({ build }) => {
+    const debounceMs = 20;
+    const quietPeriodMs = 350;
+    const rebuildTimeoutMs = 5000;
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'brutx-watch-package-link-'));
+    const fixturePaths = getFixturePaths(path.join(root, 'project'));
+    const component = path.join(fixturePaths.componentsDir, 'button', 'Button.vue');
+    const modules = path.join(path.dirname(fixturePaths.manifestPath), 'node_modules');
+    const packageName = '@fixture/style';
+    const installed = path.join(modules, packageName);
+    const first = path.join(root, 'first');
+    const second = path.join(root, 'second');
+    const output = path.join(fixturePaths.outputDir, 'button.json');
+    const asset = 'icon.svg';
+    const writePackage = (directory: string, exports: Record<string, string>) => {
+        fs.writeFileSync(path.join(directory, 'package.json'), JSON.stringify({ name: packageName, exports }));
+    };
+    const replacePackage = () => {
+        const replacement = path.join(path.dirname(installed), 'replacement');
+        fs.symlinkSync(second, replacement, 'dir');
+        fs.renameSync(replacement, installed);
+    };
+    const buildOptions: RunnerOptions = {
+        paths: fixturePaths,
+        manifest: { button: { files: ['Button.vue'], composables: [], directives: [], lib: [] } },
+        metadata: { button: { ...COMPONENT_METADATA.button, dependencies: [packageName] } },
+        publicProjection: {
+            button: { componentId: 'button', exports: [
+                { source: './Button.vue', sourceName: 'default', publicName: 'Button', kind: 'value' },
+            ] },
+        },
+    };
+    const replaceBeforeCallbackReturns = build === runBuildInWorker;
+    const releaseSecond = Promise.withResolvers<void>();
+    const builtThird = Promise.withResolvers<void>();
+    const releaseThird = Promise.withResolvers<void>();
+    let attempts = 0;
+    const onRebuild = vi.fn(async (inputs: Set<string>) => {
+        const attempt = ++attempts;
+        try {
+            await build(buildOptions, inputs);
+        } finally {
+            if (attempt === 1 && replaceBeforeCallbackReturns) replacePackage();
+        }
+        if (attempt === 2) await releaseSecond.promise;
+        if (attempt === 3) {
+            builtThird.resolve();
+            await releaseThird.promise;
+        }
+    });
+    const watcher = new RegistryWatcher(fixturePaths, { debounceMs, onRebuild });
+    const watch = vi.spyOn(fs, 'watch');
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    try {
+        fs.mkdirSync(path.dirname(component), { recursive: true });
+        fs.writeFileSync(component, `<template><div /></template><style>div { background: url(${packageName}/${asset}); }</style>`);
+        fs.mkdirSync(path.dirname(installed), { recursive: true });
+        fs.mkdirSync(first);
+        fs.mkdirSync(second);
+        writePackage(first, {});
+        writePackage(second, { [`./${asset}`]: `./${asset}` });
+        fs.writeFileSync(path.join(second, asset), '<svg />');
+        fs.symlinkSync(first, installed, 'dir');
+
+        await watcher.start({ buildInitially: true });
+        await expect(onRebuild.mock.results[0]?.value).rejects.toThrow('Unable to resolve style reference');
+        expect(fs.existsSync(output)).toBe(false);
+
+        const initialTarget = fs.realpathSync.native(first);
+        const oldSystemWatch = watch.mock.results.find((_, index) => watch.mock.calls[index]?.[0] === initialTarget)?.value;
+        const closeOldWatch = oldSystemWatch && vi.spyOn(oldSystemWatch, 'close');
+        if (!replaceBeforeCallbackReturns) replacePackage();
+
+        await vi.waitFor(() => expect(fs.existsSync(output)).toBe(true), { timeout: rebuildTimeoutMs });
+        fs.mkdirSync(path.join(second, 'unrelated'));
+        await delay(quietPeriodMs);
+        const updateAsset = () => fs.writeFileSync(path.join(second, asset), '<svg id="updated" />');
+        if (replaceBeforeCallbackReturns) updateAsset();
+        releaseSecond.resolve();
+        await expect(onRebuild.mock.results[1]?.value).resolves.toBeUndefined();
+        if (!replaceBeforeCallbackReturns) expect(closeOldWatch).toHaveBeenCalledOnce();
+
+        fs.mkdirSync(path.join(path.dirname(installed), 'unrelated'));
+        writePackage(first, { [`./${asset}`]: `./${asset}` });
+        await delay(quietPeriodMs);
+        if (!replaceBeforeCallbackReturns) {
+            expect(onRebuild).toHaveBeenCalledTimes(2);
+            updateAsset();
+        }
+        await vi.waitFor(() => expect(onRebuild).toHaveBeenCalledTimes(3), { timeout: rebuildTimeoutMs });
+        await Promise.race([builtThird.promise, onRebuild.mock.results[2]?.value]);
+        fs.writeFileSync(component, '<template><div>Updated after build</div></template>');
+        await delay(quietPeriodMs);
+        releaseThird.resolve();
+        await expect(onRebuild.mock.results[2]?.value).resolves.toBeUndefined();
+        await vi.waitFor(() => expect(fs.readFileSync(output, 'utf-8')).toContain('Updated after build'), { timeout: rebuildTimeoutMs });
+        expect(onRebuild).toHaveBeenCalledTimes(4);
+    } finally {
+        releaseSecond.resolve();
+        releaseThird.resolve();
+        watcher.stop();
+        watch.mockRestore();
+        consoleError.mockRestore();
+        fs.rmSync(root, { recursive: true, force: true });
+    }
+}, 20000);
