@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, type DeepReadonly } from 'vue'
 import { useLocale } from '@/composables/useLocale'
+import { formatDate } from '@/lib/date'
 import { isSameDataTableFilterOption } from '@/lib/data-table-utils'
 import type { DataTableColumn, DataTableFilterState, DataTableFilterValue } from '@/types/data-table'
 import Input from '../input/Input.vue'
@@ -118,10 +119,14 @@ function toggleMultiSelectOption(value: string | number) {
 type DateRange = Readonly<Extract<DataTableFilterValue, { start: unknown }>>
 
 function isDateRange(value: DeepReadonly<DataTableFilterValue>): value is DateRange {
-    return value !== null && typeof value === 'object' && !Array.isArray(value)
+    return value !== null && typeof value === 'object' && !Array.isArray(value) && !(value instanceof Date)
 }
 
 const dateRange = computed(() => isDateRange(filterValue.value) ? filterValue.value : undefined)
+
+function formatDateInput(value: DateRange['start'] | undefined): string {
+    return value instanceof Date ? formatDate(value, 'YYYY-MM-DD') : value ?? ''
+}
 
 function handleDateRangeChange(bound: 'start' | 'end', val: string) {
     updateFilterValue((current) => {
@@ -208,7 +213,7 @@ function resetColumnFilter() {
             <template v-else-if="column.filterType === 'date-range'">
                 <div class="flex flex-col gap-2">
                     <Input
-                        :model-value="dateRange?.start ?? ''"
+                        :model-value="formatDateInput(dateRange?.start)"
                         type="date"
                         size="sm"
                         :placeholder="t('dataTable.filterStartDate')"
@@ -216,7 +221,7 @@ function resetColumnFilter() {
                     />
                     <span class="text-xs text-center text-brutal-fg/50">{{ t('dataTable.filterTo') }}</span>
                     <Input
-                        :model-value="dateRange?.end ?? ''"
+                        :model-value="formatDateInput(dateRange?.end)"
                         type="date"
                         size="sm"
                         :placeholder="t('dataTable.filterEndDate')"

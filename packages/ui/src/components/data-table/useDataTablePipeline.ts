@@ -3,12 +3,12 @@ import type { DataTableColumn, DataTableFilterState, DataTableFilterValue } from
 import { useDataTableFilter, type UseDataTableFilterReturn } from '@/composables/useDataTableFilter'
 import { useDataTableSortModel } from '@/composables/useDataTableSort'
 import { useDataTablePagination, type UseDataTablePaginationReturn } from '@/composables/useDataTablePagination'
-import { useDataTableSelection, type UseDataTableSelectionReturn } from '@/composables/useDataTableSelection'
+import { useDataTableSelection, type UseDataTableSelectionOptions, type UseDataTableSelectionReturn } from '@/composables/useDataTableSelection'
 
 export interface UseDataTablePipelineOptions<T extends object> {
     data: MaybeRefOrGetter<T[]>
     columns: MaybeRefOrGetter<DataTableColumn<T>[]>
-    rowKey: MaybeRefOrGetter<keyof T | ((row: T) => string | number)>
+    rowKey: UseDataTableSelectionOptions<T>['rowKey']
     sortable?: MaybeRefOrGetter<boolean | undefined>
     filterable?: MaybeRefOrGetter<boolean | undefined>
     selectable?: MaybeRefOrGetter<boolean | undefined>
@@ -38,10 +38,7 @@ function isFilterValueEmpty(value: DataTableFilterValue, filterType: DataTableCo
     if (value === null || value === undefined) return true
     if (value === '') return filterType !== 'select'
     if (Array.isArray(value)) return value.length === 0
-    if (typeof value === 'object') {
-        const range = value as { start?: string | null; end?: string | null }
-        return !range.start && !range.end
-    }
+    if (typeof value === 'object' && !(value instanceof Date)) return !value.start && !value.end
     return false
 }
 
@@ -67,7 +64,7 @@ export function useDataTablePipeline<T extends object>(
 
     const pagination = useDataTablePagination({
         paginated: () => toValue(options.paginated),
-        pageSize: () => toValue(options.pageSize),
+        pageSize: options.pageSize,
         totalItems: () => totalFilteredItems.value,
     })
 

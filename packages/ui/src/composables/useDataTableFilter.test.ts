@@ -1,4 +1,4 @@
-import { nextTick, ref } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 import { useDataTableFilter } from './useDataTableFilter'
 import type { DataTableColumn } from '@/components/data-table/types'
 
@@ -24,6 +24,44 @@ const data: Row[] = [
 ]
 
 describe('useDataTableFilter', () => {
+    it('preserves the snapshot for equal arrays, dates and ranges', () => {
+        const { filterState, setGlobalFilter, setColumnFilter, setFilterState, clearFilters } = useDataTableFilter({
+            columns,
+            filterable: true,
+        })
+        const day = new Date(2026, 0, 5)
+        const columnsWithValues = {
+            name: [0, '0'],
+            email: day,
+            age: { start: day, end: '2026-01-10' },
+        }
+        const onChange = vi.fn()
+        const stop = watch(filterState, onChange, { flush: 'sync' })
+        setFilterState({ global: 'Alice', columns: columnsWithValues })
+        const snapshot = filterState.value
+
+        setGlobalFilter('Alice')
+        setColumnFilter('name', [0, '0'])
+        setFilterState({
+            global: 'Alice',
+            columns: {
+                age: { start: new Date(day), end: '2026-01-10' },
+                email: new Date(day),
+                name: [0, '0'],
+            },
+        })
+        expect(filterState.value).toBe(snapshot)
+        expect(onChange).toHaveBeenCalledTimes(1)
+
+        setColumnFilter('name', ['0', 0])
+        setColumnFilter('email', new Date(2026, 0, 6))
+        setColumnFilter('age', { start: day, end: '2026-01-11' })
+        clearFilters()
+        clearFilters()
+        expect(onChange).toHaveBeenCalledTimes(5)
+        stop()
+    })
+
     it('returns original data when filterable is false', () => {
         const { filteredData } = useDataTableFilter({
             columns: () => columns,

@@ -60,7 +60,7 @@ const props = withDefaults(defineProps<DataTableProps<T>>(), {
     filterPlaceholder: undefined,
     selectable: false,
     paginated: false,
-    pageSize: DEFAULT_PAGE_SIZE,
+    defaultPageSize: DEFAULT_PAGE_SIZE,
     pageSizeOptions: () => [...DEFAULT_PAGE_SIZE_OPTIONS],
     loading: false,
     size: 'default',
@@ -83,6 +83,7 @@ const emit = defineEmits<{
     select: [rows: T[]]
     'page-change': [page: number]
     'page-size-change': [size: number]
+    'update:pageSize': [size: number]
     'expand-change': [row: T, expanded: boolean]
     'row-click': [row: T]
     export: [format: 'csv' | 'json', selectedRows?: T[]]
@@ -292,6 +293,15 @@ const visibleColumns = computed(() =>
     props.columns.filter((col) => !col.hidden),
 )
 
+const localPageSize = ref(props.defaultPageSize)
+const pageSize = computed({
+    get: () => props.pageSize ?? localPageSize.value,
+    set: (size: number) => {
+        if (props.pageSize === undefined) localPageSize.value = size
+        emit('update:pageSize', size)
+    },
+})
+
 const {
     displayData,
     filter,
@@ -303,13 +313,15 @@ const {
 } = useDataTablePipeline<T>({
     data: () => props.data,
     columns: () => props.columns,
-    rowKey: () => props.rowKey,
+    rowKey: computed(() => props.rowKey),
     sortable: () => props.sortable,
     filterable: () => props.filterable,
     selectable: () => props.selectable,
     paginated: () => props.paginated,
-    pageSize: () => props.pageSize,
+    pageSize,
 })
+
+watch(pagination.currentPageSize, () => pagination.goToPage(1), { flush: 'sync' })
 
 // 表头的事件处理器在视图刷新前也能读取管道中当前生效的筛选状态。
 const columnFilterState: DeepReadonly<DataTableFilterState> = {

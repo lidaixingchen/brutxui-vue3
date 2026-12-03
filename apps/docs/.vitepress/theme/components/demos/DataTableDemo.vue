@@ -80,6 +80,6 @@ function goNextPage() {
         filterable
         selectable
         paginated
-        :page-size="5"
+        :default-page-size="5"
     />
 </template>

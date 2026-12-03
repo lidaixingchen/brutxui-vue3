@@ -55,6 +55,19 @@ function parseDateValue(value: string | number | Date, endOfDay = false): number
     return toLocalDayBoundary(time, endOfDay)
 }
 
+function isSameFilterValue(left: DataTableFilterValue, right: DataTableFilterValue): boolean {
+    if (left === right || Object.is(left, right)) return true
+    if (Array.isArray(left) || Array.isArray(right)) {
+        return Array.isArray(left) && Array.isArray(right) && left.length === right.length
+            && left.every((option, index) => isSameDataTableFilterOption(right[index], option))
+    }
+    if (left instanceof Date || right instanceof Date) {
+        return left instanceof Date && right instanceof Date && Object.is(left.getTime(), right.getTime())
+    }
+    return left !== null && right !== null && typeof left === 'object' && typeof right === 'object'
+        && isSameFilterValue(left.start, right.start) && isSameFilterValue(left.end, right.end)
+}
+
 export function useDataTableFilter<T extends object>(
     options: UseDataTableFilterOptions<T>,
 ): UseDataTableFilterReturn<T> {
@@ -74,27 +87,31 @@ export function useDataTableFilter<T extends object>(
     })
 
     function setGlobalFilter(value: string): void {
+        if (filterState.value.global === value) return
         filterState.value = { ...filterState.value, global: value }
     }
 
     function setColumnFilter(columnId: string, value: DataTableFilterValue): void {
         if (!visibleColumnIds.value.has(columnId)) return
-        filterState.value = {
-            ...filterState.value,
-            columns: { ...filterState.value.columns, [columnId]: value },
-        }
+        const columns = filterState.value.columns
+        if (Object.prototype.hasOwnProperty.call(columns, columnId) && isSameFilterValue(columns[columnId], value)) return
+        filterState.value = { ...filterState.value, columns: { ...columns, [columnId]: value } }
     }
 
     function setFilterState(state: DataTableFilterState): void {
-        const entries = Object.entries(state.columns ?? {})
-        filterState.value = {
-            global: state.global ?? '',
-            columns: Object.fromEntries(entries.filter(([columnId]) => visibleColumnIds.value.has(columnId))),
-        }
+        const entries = Object.entries(state.columns ?? {}).filter(([columnId]) => visibleColumnIds.value.has(columnId))
+        const global = state.global ?? ''
+        const current = filterState.value
+        if (current.global === global && Object.keys(current.columns).length === entries.length
+            && entries.every(([id, value]) =>
+                Object.prototype.hasOwnProperty.call(current.columns, id) && isSameFilterValue(current.columns[id], value),
+            )) return
+
+        filterState.value = { global, columns: Object.fromEntries(entries) }
     }
 
     function clearFilters(): void {
-        filterState.value = { global: '', columns: {} }
+        setFilterState({ columns: {} })
     }
 
     /**
@@ -147,10 +164,9 @@ export function useDataTableFilter<T extends object>(
                     let start: number | null = null
                     let end: number | null = null
 
-                    if (filterValue && typeof filterValue === 'object' && !Array.isArray(filterValue)) {
-                        const obj = filterValue as { start: string | null; end: string | null }
-                        start = obj.start ? parseDateValue(obj.start) : null
-                        end = obj.end ? parseDateValue(obj.end, true) : null
+                    if (typeof filterValue === 'object' && !Array.isArray(filterValue) && !(filterValue instanceof Date)) {
+                        start = filterValue.start ? parseDateValue(filterValue.start) : null
+                        end = filterValue.end ? parseDateValue(filterValue.end, true) : null
                     }
 
                     // start/end 均为空（如用户清空两个日期输入）时空过滤条件直接放行，

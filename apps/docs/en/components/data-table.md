@@ -145,7 +145,7 @@ Enabling `selectable` displays checkboxes on the left side of each row. The head
         :data="data"
         :columns="columns"
         :paginated="true"
-        :page-size="10"
+        :default-page-size="10"
         :page-size-options="[10, 20, 50]"
         row-key="id"
         @page-change="handlePageChange"
@@ -155,6 +155,10 @@ Enabling `selectable` displays checkboxes on the left side of each row. The head
 ```
 
 The paginator includes first page, previous page, next page, last page buttons, and a page size selector.
+
+Use `default-page-size` to initialize pagination managed by the table. Use `v-model:page-size="pageSize"` or bind `:page-size` and handle `@update:page-size` to control it. The parent confirms the size used by the selector, row slice, and page count. Rejecting a different size keeps the current page. A confirmed size change returns to the first page.
+
+When migrating a table that used a fixed `:page-size` only as its initial value, rename it to `:default-page-size`.
 
 ### Column Filters
 
@@ -385,7 +389,9 @@ Context object received by the `header` callback function, used to access the co
 | Field | Type | Description |
 |------|------|------|
 | `global` | `string` | Global filter keyword |
-| `columns` | `Record<string, any>` | Column-level filter values indexed by column ID |
+| `columns` | `Record<string, DataTableFilterValue>` | Column-level filter values indexed by column ID |
+
+The `filter` event fires when the filter state changes. Writing back an equal state, including copied option arrays or date ranges, does not emit it again. Range boundaries accept date strings or `Date` values.
 
 ## Programmatic Control
 
@@ -457,7 +463,7 @@ function goNextPage() {
         :filterable="true"
         :selectable="true"
         :paginated="true"
-        :page-size="2"
+        :default-page-size="2"
         row-key="id"
     />
 </template>
@@ -465,7 +471,9 @@ function goNextPage() {
 
 ### Exposed Members
 
-A component ref provides sorting, filtering, selection, pagination, and row-expansion namespaces and their state. See the API reference below for every exposed member. Programmatic sort.toggleSort and selection state mutations do not emit sort or select; filter state changes still emit filter; pagination methods do not emit page-change or page-size-change; expand.toggleRow emits expand-change.
+A component ref provides sorting, filtering, selection, pagination, and row-expansion namespaces and their state. See the API reference below for every exposed member. Programmatic changes to sorting and selection do not emit `sort` or `select`. Filter state changes emit `filter`. Pagination methods do not emit `page-change` or `page-size-change`. The `pagination.setPageSize` method emits `update:pageSize`, and `expand.toggleRow` emits `expand-change`.
+
+When calling `useDataTableSelection` directly, pass a field name or row accessor as `rowKey`. For reactive configuration, wrap the field name or accessor in a ref or computed ref. Migrate getter wrappers such as `rowKey: () => field.value` to `rowKey: computed(() => field.value)`.
 
 ## API Reference
 

@@ -160,6 +160,24 @@ describe.each(layouts)('DataTable $name的复合列筛选', (layout) => {
         expect(filters.at(-1)?.columns).toEqual({ group: ['B'] })
     })
 
+    it('接受等值的日期范围回写并在筛选控件显示 Date 边界', async () => {
+        const { filter, filters } = mountTable(layout)
+        const start = new Date(2026, 4, 1)
+        const end = new Date(2026, 6, 1)
+        filter.setFilterState({ columns: { date: { start, end } } })
+        await openColumnFilter('date')
+        const dialog = page.getByRole('dialog')
+        await expect.element(dialog.getByPlaceholder('开始日期')).toHaveValue('2026-05-01')
+        await expect.element(dialog.getByPlaceholder('结束日期')).toHaveValue('2026-07-01')
+        await expect.element(page.getByText(rows[0].label)).not.toBeInTheDocument()
+        await expect.element(page.getByText(rows[1].label)).toBeVisible()
+        await expect.element(page.getByText(rows[2].label)).not.toBeInTheDocument()
+
+        filter.setFilterState({ columns: { date: { start: new Date(start), end: new Date(end) } } })
+        await nextTick()
+        expect(filters).toHaveLength(1)
+    })
+
     it('同一渲染周期合并日期端点，并以最近的重置和外部筛选为准', async () => {
         const { filter, filters } = mountTable(layout)
         const global = '记录'

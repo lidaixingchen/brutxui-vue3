@@ -23,7 +23,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/types/data-table.ts",
-            "line": 86
+            "line": 89
           },
           "origin": "declared",
           "required": false,
@@ -269,11 +269,35 @@
             "literals": [],
             "references": []
           },
-          "description": "The number of rows per page when pagination is enabled; data is not sliced into pages when pagination is disabled.",
+          "description": "Controlled number of rows per page. Supports v-model:page-size. The table uses the value confirmed by the parent.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/types/data-table.ts",
-            "line": 62
+            "line": 63
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Adata_2Dtable_2FDataTable-props-defaultPageSize",
+          "name": "defaultPageSize",
+          "kind": "props",
+          "type": {
+            "text": "number | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Initial number of rows per page when pagination is managed internally.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/types/data-table.ts",
+            "line": 65
           },
           "origin": "declared",
           "required": false,
@@ -305,7 +329,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/types/data-table.ts",
-            "line": 63
+            "line": 66
           },
           "origin": "declared",
           "required": false,
@@ -340,7 +364,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/types/data-table.ts",
-            "line": 64
+            "line": 67
           },
           "origin": "declared",
           "required": false,
@@ -372,7 +396,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/types/data-table.ts",
-            "line": 65
+            "line": 68
           },
           "origin": "declared",
           "required": false,
@@ -396,7 +420,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/types/data-table.ts",
-            "line": 66
+            "line": 69
           },
           "origin": "declared",
           "required": true,
@@ -423,7 +447,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/types/data-table.ts",
-            "line": 67
+            "line": 70
           },
           "origin": "declared",
           "required": false,
@@ -455,7 +479,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/types/data-table.ts",
-            "line": 68
+            "line": 71
           },
           "origin": "declared",
           "required": false,
@@ -487,7 +511,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/types/data-table.ts",
-            "line": 69
+            "line": 72
           },
           "origin": "declared",
           "required": false,
@@ -522,7 +546,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/types/data-table.ts",
-            "line": 70
+            "line": 73
           },
           "origin": "declared",
           "required": false,
@@ -557,7 +581,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/types/data-table.ts",
-            "line": 71
+            "line": 74
           },
           "origin": "declared",
           "required": false,
@@ -595,7 +619,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/types/data-table.ts",
-            "line": 72
+            "line": 75
           },
           "origin": "declared",
           "required": false,
@@ -623,7 +647,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/types/data-table.ts",
-            "line": 73
+            "line": 76
           },
           "origin": "declared",
           "required": false,
@@ -658,7 +682,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/types/data-table.ts",
-            "line": 74
+            "line": 77
           },
           "origin": "declared",
           "required": false,
@@ -693,7 +717,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/types/data-table.ts",
-            "line": 75
+            "line": 78
           },
           "origin": "declared",
           "required": false,
@@ -728,7 +752,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/types/data-table.ts",
-            "line": 76
+            "line": 79
           },
           "origin": "declared",
           "required": false,
@@ -763,7 +787,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/types/data-table.ts",
-            "line": 78
+            "line": 81
           },
           "origin": "declared",
           "required": false,
@@ -795,7 +819,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/types/data-table.ts",
-            "line": 83
+            "line": 86
           },
           "origin": "declared",
           "required": false,
@@ -827,7 +851,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/types/data-table.ts",
-            "line": 85
+            "line": 88
           },
           "origin": "declared",
           "required": false,
@@ -933,7 +957,24 @@
             "literals": [],
             "references": []
           },
-          "description": "Emits the new page size after the user selects it in the pagination control.",
+          "description": "Emits the requested page size when the user makes a selection in the pagination control.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/data-table/DataTable.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
+          "id": "api-component_3Adata_2Dtable_2FDataTable-events-update_3ApageSize",
+          "name": "update:pageSize",
+          "kind": "events",
+          "type": {
+            "text": "[size: number]",
+            "literals": [],
+            "references": []
+          },
+          "description": "Emits the requested page size after a selection or a call to pagination.setPageSize. In controlled mode the parent confirms it by updating pageSize.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/data-table/DataTable.vue"
@@ -1159,7 +1200,7 @@
           "name": "filter",
           "kind": "exposes",
           "type": {
-            "text": "{ filterState: Readonly<Ref<{ readonly global?: string | undefined; readonly columns: { readonly [x: string]: string | number | readonly (string | number)[] | { readonly start: string | null; readonly end: string | null; } | null | undefined; }; }, { readonly global?: string | undefined; readonly columns: { readonly [x: string]: string | number | readonly (string | number)[] | { readonly start: string | null; readonly end: string | null; } | null | undefined; }; }>>; setGlobalFilter: (value: string) => void; setFilterState: (state: DataTableFilterState) => void; }",
+            "text": "{ filterState: Readonly<Ref<{ readonly global?: string | undefined; readonly columns: { readonly [x: string]: string | number | Date | readonly (string | number)[] | { readonly start: string | Date | null; readonly end: string | Date | null; } | null | undefined; }; }, { readonly global?: string | undefined; readonly columns: { readonly [x: string]: string | number | Date | readonly (string | number)[] | { readonly start: string | Date | null; readonly end: string | Date | null; } | null | undefined; }; }>>; setGlobalFilter: (value: string) => void; setFilterState: (state: DataTableFilterState) => void; }",
             "literals": [],
             "references": [
               {
@@ -1183,7 +1224,7 @@
           "name": "filter.filterState",
           "kind": "exposes",
           "type": {
-            "text": "Readonly<Ref<{ readonly global?: string | undefined; readonly columns: { readonly [x: string]: string | number | readonly (string | number)[] | { readonly start: string | null; readonly end: string | null; } | null | undefined; }; }, { readonly global?: string | undefined; readonly columns: { readonly [x: string]: string | number | readonly (string | number)[] | { readonly start: string | null; readonly end: string | null; } | null | undefined; }; }>>",
+            "text": "Readonly<Ref<{ readonly global?: string | undefined; readonly columns: { readonly [x: string]: string | number | Date | readonly (string | number)[] | { readonly start: string | Date | null; readonly end: string | Date | null; } | null | undefined; }; }, { readonly global?: string | undefined; readonly columns: { readonly [x: string]: string | number | Date | readonly (string | number)[] | { readonly start: string | Date | null; readonly end: string | Date | null; } | null | undefined; }; }>>",
             "literals": [],
             "references": []
           },
@@ -1448,7 +1489,7 @@
             "literals": [],
             "references": []
           },
-          "description": "Sets the page size and resets the current page to the first page; invalid sizes are ignored.",
+          "description": "Requests a page size update. The table returns to the first page when the effective size changes. Invalid requests are ignored.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/data-table/DataTable.vue"
@@ -1611,7 +1652,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/data-table/DataTableColumnFilter.vue",
-            "line": 20
+            "line": 21
           },
           "origin": "declared",
           "required": true,
@@ -1627,7 +1668,7 @@
           "name": "filterState",
           "kind": "props",
           "type": {
-            "text": "{ readonly global?: string | undefined; readonly columns: { readonly [x: string]: string | number | readonly (string | number)[] | { readonly start: string | null; readonly end: string | null; } | null | undefined; }; }",
+            "text": "{ readonly global?: string | undefined; readonly columns: { readonly [x: string]: string | number | Date | readonly (string | number)[] | { readonly start: string | Date | null; readonly end: string | Date | null; } | null | undefined; }; }",
             "literals": [],
             "references": []
           },
@@ -1635,7 +1676,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/data-table/DataTableColumnFilter.vue",
-            "line": 21
+            "line": 22
           },
           "origin": "declared",
           "required": true,
@@ -1659,7 +1700,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/data-table/DataTableColumnFilter.vue",
-            "line": 22
+            "line": 23
           },
           "origin": "declared",
           "required": true,

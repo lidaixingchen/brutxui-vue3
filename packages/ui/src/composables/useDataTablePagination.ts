@@ -5,6 +5,7 @@ export { DEFAULT_PAGE_SIZE }
 
 export interface UseDataTablePaginationOptions {
     paginated: MaybeRefOrGetter<boolean | undefined>
+    /** 可写 ref 以回写后的值为准，其余来源作为本地条数的初始值，并同步响应式更新。 */
     pageSize: MaybeRefOrGetter<number | undefined>
     totalItems: MaybeRefOrGetter<number>
 }
@@ -26,12 +27,13 @@ function isValidPageSize(size: number | undefined): size is number {
 export function useDataTablePagination(options: UseDataTablePaginationOptions): UseDataTablePaginationReturn {
     const firstPage = 1
     const storedPage = ref(firstPage)
-    const initialPageSize = toValue(options.pageSize)
-    const currentPageSize = ref(
-        isValidPageSize(initialPageSize)
-            ? initialPageSize
-            : DEFAULT_PAGE_SIZE
-    )
+    const source = options.pageSize
+    const writableSize = isRef(source) && !isReadonly(source) ? source as Ref<number | undefined> : undefined
+    const localSize = ref(toValue(source))
+    const currentPageSize = computed(() => {
+        const size = writableSize ? writableSize.value : localSize.value
+        return isValidPageSize(size) ? size : DEFAULT_PAGE_SIZE
+    })
 
     const totalPages = computed(() => {
         const total = toValue(options.totalItems)
@@ -41,11 +43,9 @@ export function useDataTablePagination(options: UseDataTablePaginationOptions): 
     })
     const currentPage = computed(() => Math.min(storedPage.value, totalPages.value))
 
-    watch(() => toValue(options.pageSize), (newSize) => {
-        currentPageSize.value = isValidPageSize(newSize)
-            ? newSize
-            : DEFAULT_PAGE_SIZE
-    }, { flush: 'sync' })
+    if (!writableSize) {
+        watch(() => toValue(options.pageSize), (size) => { localSize.value = size }, { flush: 'sync' })
+    }
 
     // 保存夹取后的页码，避免筛选范围恢复时跳回已离开的页。
     watch(totalPages, () => {
@@ -68,23 +68,12 @@ export function useDataTablePagination(options: UseDataTablePaginationOptions): 
 
     function setPageSize(size: number) {
         if (!isValidPageSize(size)) return
-        // 外部以响应式 ref 控制 pageSize 时回写外部值，明确外部为单一数据源：
-        // 本地修改不再会被外部变化无条件覆盖，父组件也能感知到分页大小变更；
-        // 若外部是 getter（无法回写），本地修改保持当前行为。
-        // 注：isRef 的类型守卫对 MaybeRefOrGetter 联合中的 ComputedRef 分支
-        // 收窄后 value 仍为只读，这里显式断言。readonly(ref) 经 isReadonly 预检
-        // 直接跳过（写入会警告）；ComputedRef 传入时 Vue 会 throw，由 try/catch
-        // 静默兜底——两者均属于调用方传入只读源，回写失败不影响本地分页状态
-        const external = options.pageSize
-        if (isRef(external) && !isReadonly(external)) {
-            try {
-                ;(external as Ref<number | undefined>).value = size
-            } catch {
-                // ComputedRef 等只读源：忽略回写失败
-            }
-        }
-        currentPageSize.value = size
-        storedPage.value = firstPage
+        const previousSize = currentPageSize.value
+        if (writableSize) writableSize.value = size
+        else localSize.value = size
+
+        const confirmedSize = currentPageSize.value
+        if (confirmedSize === size || confirmedSize !== previousSize) storedPage.value = firstPage
     }
 
     return {

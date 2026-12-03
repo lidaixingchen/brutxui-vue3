@@ -144,7 +144,7 @@ const data = ref<User[]>([
         :data="data"
         :columns="columns"
         :paginated="true"
-        :page-size="10"
+        :default-page-size="10"
         :page-size-options="[10, 20, 50]"
         row-key="id"
         @page-change="handlePageChange"
@@ -154,6 +154,10 @@ const data = ref<User[]>([
 ```
 
 分页器包含首页、上一页、下一页、末页按钮，以及每页条数选择器。
+
+用 `default-page-size` 设置表格内部分页的初始条数。父组件可用 `v-model:page-size="pageSize"`，或绑定 `:page-size` 并监听 `@update:page-size`。选择器、数据切片与总页数均使用父组件确认的条数。父组件拒绝新条数时，表格保留当前页。确认的条数变化后回到第一页。
+
+如果旧用法仅通过固定的 `:page-size` 初始化内部条数，请改为 `:default-page-size`。
 
 ### 列筛选
 
@@ -384,7 +388,9 @@ const columns: DataTableColumn<User>[] = [
 | 字段 | 类型 | 说明 |
 |------|------|------|
 | `global` | `string` | 全局筛选关键字 |
-| `columns` | `Record<string, any>` | 按列 ID 索引的列级筛选值 |
+| `columns` | `Record<string, DataTableFilterValue>` | 按列 ID 索引的列级筛选值 |
+
+筛选状态变化时发出 `filter`。回写内容等值的状态时保持当前状态，包括复制的选项数组和日期范围。日期范围的边界支持日期字符串或 `Date`。
 
 ## 程序化控制
 
@@ -456,7 +462,7 @@ function goNextPage() {
         :filterable="true"
         :selectable="true"
         :paginated="true"
-        :page-size="2"
+        :default-page-size="2"
         row-key="id"
     />
 </template>
@@ -464,7 +470,9 @@ function goNextPage() {
 
 ### 暴露成员
 
-通过组件 ref 可使用排序、筛选、选择、分页和行展开命名空间及其状态，完整成员清单见下方 API 参考。程序化调用时，sort.toggleSort 和 selection 中的状态修改方法不会发出 sort 或 select；筛选状态变化仍会发出 filter；pagination 方法不会发出 page-change 或 page-size-change；expand.toggleRow 会发出 expand-change。
+通过组件 ref 可使用排序、筛选、选择、分页和行展开命名空间及其状态，完整成员清单见下方 API 参考。程序化修改排序或选择时，不发出 `sort` 或 `select`。筛选状态变化会发出 `filter`。分页方法不发出 `page-change` 或 `page-size-change`，其中 `pagination.setPageSize` 会发出 `update:pageSize`。`expand.toggleRow` 会发出 `expand-change`。
+
+直接调用 `useDataTableSelection` 时，`rowKey` 接收字段名或逐行取键函数。响应式配置使用 ref 或 computed ref。原先使用的配置 getter，例如 `rowKey: () => field.value`，可迁移为 `rowKey: computed(() => field.value)`。
 
 ## API 参考
 

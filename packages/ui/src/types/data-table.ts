@@ -59,7 +59,10 @@ export interface DataTableProps<T extends object> {
     filterPlaceholder?: string
     selectable?: boolean
     paginated?: boolean
+    /** 受控的每页条数 */
     pageSize?: number
+    /** 内部分页的初始每页条数 */
+    defaultPageSize?: number
     pageSizeOptions?: number[]
     loading?: boolean
     emptyMessage?: string
@@ -95,7 +98,8 @@ export type DataTableFilterValue =
     | string
     | number
     | Array<string | number>
-    | { start: string | null; end: string | null }
+    | Date
+    | { start: string | Date | null; end: string | Date | null }
     | null
     | undefined
 

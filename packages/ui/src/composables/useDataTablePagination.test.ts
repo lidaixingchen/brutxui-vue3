@@ -1,4 +1,4 @@
-import { nextTick, readonly, ref, watch } from 'vue'
+import { computed, nextTick, readonly, ref, watch } from 'vue'
 import { DEFAULT_PAGE_SIZE, useDataTablePagination } from './useDataTablePagination'
 
 const data = Array.from({ length: 25 }, (_, i) => ({ id: i + 1 }))
@@ -148,6 +148,26 @@ describe('useDataTablePagination', () => {
         goToPage(3)
         setPageSize(DEFAULT_PAGE_SIZE)
         expect(currentPage.value).toBe(1)
+    })
+
+    it.each([
+        { confirm: (size: number) => size, size: 6, totalPages: 5, page: 1, start: 0 },
+        { confirm: (size: number) => Math.min(size, 4), size: 4, totalPages: 7, page: 1, start: 0 },
+        { confirm: () => 2, size: 2, totalPages: 13, page: 2, start: 2 },
+    ])('uses the writable computed confirmation $size', ({ confirm, size, totalPages, page, start }) => {
+        const storedSize = ref(2)
+        const pageSize = computed({
+            get: () => storedSize.value,
+            set: (requested: number) => { storedSize.value = confirm(requested) },
+        })
+        const pagination = useDataTablePagination({ paginated: true, pageSize, totalItems: data.length })
+        pagination.goToPage(2)
+        pagination.setPageSize(6)
+        expect(storedSize.value).toBe(size)
+        expect(pagination.currentPageSize.value).toBe(size)
+        expect(pagination.totalPages.value).toBe(totalPages)
+        expect(pagination.currentPage.value).toBe(page)
+        expect(pagination.paginatedData(data)).toEqual(data.slice(start, start + size))
     })
 
     it('uses local size commands and tracks a readonly size source', () => {

@@ -1,3 +1,4 @@
+import { computed, shallowRef } from 'vue'
 import { useDataTableSelection } from './useDataTableSelection'
 
 interface Row extends Record<string, unknown> {
@@ -14,7 +15,7 @@ const data: Row[] = [
 function setup(displayData: Row[] = data) {
     return useDataTableSelection<Row>({
         selectable: () => true,
-        rowKey: () => 'id',
+        rowKey: 'id',
         displayData: () => displayData,
         data: () => data,
     })
@@ -87,7 +88,7 @@ describe('useDataTableSelection', () => {
     it('selection persists across pages (displayData changes)', () => {
         const selection = useDataTableSelection<Row>({
             selectable: () => true,
-            rowKey: () => 'id',
+            rowKey: 'id',
             displayData: () => [data[0]],
             data: () => data,
         })
@@ -96,7 +97,7 @@ describe('useDataTableSelection', () => {
 
         const page2 = useDataTableSelection<Row>({
             selectable: () => true,
-            rowKey: () => 'id',
+            rowKey: 'id',
             displayData: () => [data[1], data[2]],
             data: () => data,
         })
@@ -108,7 +109,7 @@ describe('useDataTableSelection', () => {
     it('does nothing when selectable is false', () => {
         const { selectedRows, toggleRowSelection, toggleAllSelection } = useDataTableSelection<Row>({
             selectable: () => false,
-            rowKey: () => 'id',
+            rowKey: 'id',
             displayData: () => data,
             data: () => data,
         })
@@ -120,7 +121,7 @@ describe('useDataTableSelection', () => {
     it('supports function rowKey', () => {
         const { selectedRows, toggleRowSelection, getRowKey } = useDataTableSelection<Row>({
             selectable: () => true,
-            rowKey: () => (row: Row) => `row-${row.id}`,
+            rowKey: (row: Row = data[1]) => `row-${row.id}`,
             displayData: () => data,
             data: () => data,
         })
@@ -128,4 +129,21 @@ describe('useDataTableSelection', () => {
         expect(selectedRows.value.has('row-1')).toBe(true)
         expect(getRowKey(data[0])).toBe('row-1')
     })
+
+    it('tracks row key configuration supplied as refs and computed refs', () => {
+        const rowKey = shallowRef<keyof Row | ((row: Row) => string)>('id')
+        const options = { selectable: true, displayData: data, data }
+        const fromRef = useDataTableSelection<Row>({ ...options, rowKey })
+        const fromComputed = useDataTableSelection<Row>({ ...options, rowKey: computed(() => rowKey.value) })
+
+        expect(data.map(fromRef.getRowKey)).toEqual(data.map(row => row.id))
+        expect(data.map(fromComputed.getRowKey)).toEqual(data.map(row => row.id))
+
+        rowKey.value = (row = data[1]) => row.name
+        fromRef.toggleRowSelection(data[0])
+        fromComputed.toggleRowSelection(data[0])
+        expect([...fromRef.selectedRows.value]).toEqual([data[0].name])
+        expect(fromComputed.getSelectedRows()).toEqual([data[0]])
+    })
+
 })

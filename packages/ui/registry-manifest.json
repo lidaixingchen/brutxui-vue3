@@ -480,6 +480,7 @@
     "lib": [
       "brutal-interaction-variants.ts",
       "data-table-utils.ts",
+      "date.ts",
       "defaults.ts",
       "env.ts"
     ]

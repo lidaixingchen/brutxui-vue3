@@ -88,6 +88,23 @@ describe('DataTable', () => {
         wrapper.unmount()
     })
 
+    it('uses the updated row key configuration for selection', async () => {
+        const wrapper = mountDataTable({
+            data: testData,
+            columns: testColumns,
+            rowKey: 'id',
+            selectable: true,
+        })
+        await wrapper.findAll('tbody [role="checkbox"]')[0]!.trigger('click')
+        expect(wrapper.emitted('select')).toEqual([[[testData[0]]]])
+
+        await wrapper.setProps({ rowKey: (row: TestRow = testData[0]) => row.email })
+        expect(wrapper.findAll('tbody tr[aria-selected="true"]')).toHaveLength(0)
+        await wrapper.findAll('tbody [role="checkbox"]')[1]!.trigger('click')
+        expect(wrapper.emitted('select')).toEqual([[[testData[0]]], [[testData[1]]]])
+        wrapper.unmount()
+    })
+
     it('renders with data', () => {
         const wrapper = mountDataTable({
             data: testData,
@@ -709,6 +726,26 @@ describe('DataTable programmatic control (defineExpose)', () => {
         return wrapper.vm
     }
 
+    it('emits normalized parent filter feedback once per distinct state', async () => {
+        const filters: DataTableFilterState[] = []
+        const onFilter = (state: DataTableFilterState) => {
+            filters.push(state)
+            if (filters.length < 3) filter.setFilterState({ global: state.global?.trim(), columns: { ...state.columns } })
+        }
+        const wrapper = mount(DataTable<TestRow>, {
+            props: { data: testData, columns: testColumns, rowKey: 'id', filterable: true, onFilter },
+            global: globalProvide,
+        })
+        assertDataTableExposed(wrapper.vm)
+        const { filter } = wrapper.vm
+
+        filter.setGlobalFilter(' Bob ')
+        await nextTick()
+        expect(filters).toEqual([{ global: ' Bob ', columns: {} }, { global: 'Bob', columns: {} }])
+        expect(wrapper.findAll('tbody tr').map(row => row.text())).toEqual(['Bobbob@example.com30'])
+        wrapper.unmount()
+    })
+
     it('exposes sort namespace with toggleSort and sortState', () => {
         const wrapper = mountDataTable({
             data: testData,
@@ -891,7 +928,7 @@ describe('DataTable programmatic control (defineExpose)', () => {
             columns: testColumns,
             rowKey: 'id',
             paginated: true,
-            pageSize: 2,
+            defaultPageSize: 2,
         })
         const vm = getExposed(wrapper)
         vm.pagination.goToPage(2)
