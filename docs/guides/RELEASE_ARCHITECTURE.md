@@ -39,14 +39,14 @@ GitHub Release、npm 包与渠道更新分别提交。重跑时协调器读取�
 ### 工作原理
 
 1. **声明变更**：PR 时通过 `pnpm changeset` 交互式生成 `.changeset/*.md` 文件，描述变更类型（major/minor/patch）和变更内容
-2. **版本提升**：合并 PR 后运行 `pnpm release:prepare`，依据当前工作区的全部声明、依赖和预发布状态计算 Changesets 版本计划，确认 UI 版本会提升，且对应的发行 tag 尚未存在。保存当前 Git 工作区的版本与根日志计划后，调用 `changeset version` 更新受影响包的版本号和 CHANGELOG，由项目提交信息生成器自动提交 `chore(release): 更新工作区版本`，正文列出本次变更包与目标版本。
+2. **版本提升**：合并 PR 后运行 `pnpm release:prepare`，依据当前工作区的全部声明、依赖和预发布状态计算 Changesets 版本计划，确认 UI 版本会提升，且对应的发行 tag 尚未存在。在当前提交的隔离副本调用 `changeset version` 得到各包版本、CHANGELOG、声明消费及提交信息。将确切的版本与根日志计划保存在 Git 公共目录，再使用独立索引提交 `chore(release): 更新工作区版本`，正文列出本次变更包与目标版本。
 3. **门禁与发布**：本地运行 `pnpm release:check` 验证全部契约，再创建本次发行 tag。推送 main 并确认 tag 指向的提交已通过 main push CI 后，使用 `git push --no-follow-tags origin refs/tags/v<version>:refs/tags/v<version>` 触发云端发布。
 
 当 PR 修改 UI 或 CLI 的 `src/` 或 `package.json` 时，CI 比较合并基点与 PR 分支提交以识别新增声明，再以目标提交为基线，用 Changesets 在 GitHub 的合并结果上计算版本计划。至少一份新增声明须为可参与版本提升的工作区包指定 `major`、`minor` 或 `patch`。符合豁免条件时，可在 PR 标题使用 `[no-changeset]`。
 
 发布准备读取 `.changeset/pre.json` 的 `mode` 和 `tag`，以及 `.changeset/pre/` 内已进入预发布的声明。活跃的预发布渠道使用单段 SemVer 标识，Changesets 将序号追加在渠道后的第一个点号之后，并在下轮从该位置递增。预发布期间只消费待发布声明，退出预发布时将这些已处理声明纳入正式版本计划。
 
-`release:prepare` 的 CHANGELOG 提交只包含根 `CHANGELOG.md`、本次新生成的版本归档文件、随归档更新的索引页，以及文档站版本历史页。归档目录中的其他本地文件保持未提交。
+`release:prepare` 的 CHANGELOG 提交只包含根 `CHANGELOG.md`、本次新生成的版本归档文件、随归档更新的索引页，以及文档站版本历史页。版本与根日志均按计划逐文件原子替换。提交只同步本次路径对应的暂存项，重试会核对实际内容，保留无关改动。
 
 ### Changeset Commit 与 CI 发布触发契约
 

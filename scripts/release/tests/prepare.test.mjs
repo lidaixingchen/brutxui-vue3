@@ -34,7 +34,9 @@ test('发布准备核对发行计划、预发布状态和更新日志提交范�
         }
         fs.copyFileSync(path.join(REPO_ROOT, gateScript), path.join(fixtureRoot, gateScript));
         fs.copyFileSync(path.join(REPO_ROOT, '.changeset', 'config.json'), path.join(fixtureRoot, '.changeset', 'config.json'));
-        fs.symlinkSync(path.join(REPO_ROOT, 'node_modules'), path.join(fixtureRoot, 'node_modules'),
+        const changesetsScope = path.join(fixtureRoot, 'node_modules', '@changesets');
+        fs.mkdirSync(changesetsScope, { recursive: true });
+        fs.symlinkSync(path.dirname(CHANGESETS_CLI), path.join(changesetsScope, 'cli'),
             process.platform === 'win32' ? 'junction' : 'dir');
         fs.writeFileSync(path.join(fixtureRoot, '.gitignore'), 'node_modules/\n');
         fs.writeFileSync(path.join(fixtureRoot, 'package.json'), JSON.stringify({ name: 'release-prepare-fixture', private: true }));
@@ -69,25 +71,64 @@ test('发布准备核对发行计划、预发布状态和更新日志提交范�
         git(['tag', 'v0.2.0']);
         assert.equal(git(['for-each-ref', '--format=%(refname)', 'refs/heads', 'refs/remotes']), 'refs/heads/release/prepare');
 
-        installFakePnpm(binDir, `
-const { execFileSync } = require('node:child_process');
-const root = process.cwd();
-if (process.argv[2] === 'version-packages') {
-    if (process.env.SKIP_VERSION_COMMAND) process.exit(73);
-    execFileSync(process.execPath, [${JSON.stringify(CHANGESETS_CLI)}, 'version'], { cwd: root, stdio: 'inherit' });
-    if (process.env.INTERRUPT_AFTER_VERSION) {
-        if (process.platform === 'win32') process.exit(73);
-        process.kill(process.ppid, 'SIGKILL');
-    }
-} else {
-    throw new Error('Unexpected pnpm command: ' + process.argv[2]);
+        const injector = path.join(binDir, 'interrupt.cjs');
+        fs.writeFileSync(injector, `
+const fs = require('node:fs');
+const child = require('node:child_process');
+const path = require('node:path');
+const { syncBuiltinESMExports } = require('node:module');
+const root = fs.realpathSync(${JSON.stringify(fixtureRoot)});
+const interrupt = () => process.exit(73);
+const inject = process.env.RELEASE_FIXTURE_INJECT;
+const write = fs.writeFileSync;
+const spawn = child.spawnSync;
+if (inject === 'scratch-half' && process.argv[1] === ${JSON.stringify(CHANGESETS_CLI)}) {
+    const writeAsync = fs.promises.writeFile;
+    fs.promises.writeFile = async (target, data, ...options) => {
+        if (target === path.join(process.cwd(), 'packages', 'ui', 'package.json')) {
+            await writeAsync(target, data.slice(0, Math.floor(data.length / 2)), ...options);
+            interrupt();
+        }
+        return writeAsync(target, data, ...options);
+    };
 }
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(${JSON.stringify(preparePath)})) {
+    fs.writeFileSync = (target, data, ...options) => {
+        const temporaryOutput = typeof target === 'string' && target.includes('.brutx-release-');
+        if (temporaryOutput && (
+            inject === 'version-half' && path.basename(target).startsWith('.package.json.') ||
+            inject === 'root-half' && path.dirname(target).endsWith(path.join('docs', 'guide'))
+        )) {
+            write(target, data.subarray(0, Math.floor(data.length / 2)), ...options);
+            interrupt();
+        }
+        return write(target, data, ...options);
+    };
+    child.spawnSync = (command, args, options) => {
+        const localCommit = command === 'git' && args[0] === 'commit' &&
+            args[2]?.startsWith('chore(release):') && fs.realpathSync(options.cwd) === root;
+        if (localCommit && ['late-stage', 'late-stage-after-version'].includes(inject)) {
+            child.execFileSync('git', ['add', '--', 'apps/docs/changelog/research-note.md'], { cwd: root });
+        }
+        const result = spawn(command, args, options);
+        if (localCommit && inject === 'late-stage-after-version' && result.status === 0) {
+            if (process.platform === 'win32') interrupt();
+            process.kill(process.pid, 'SIGKILL');
+        }
+        return result;
+    };
+}
+syncBuiltinESMExports();
 `);
 
-        const runPrepare = (args, env) => spawnSync(process.execPath, [preparePath, ...args], {
+        const runPrepare = (args, injection) => spawnSync(process.execPath, [preparePath, ...args], {
             cwd: fixtureRoot,
             encoding: 'utf-8',
-            env: { ...process.env, PATH: `${binDir}${path.delimiter}${process.env.PATH ?? ''}`, ...env },
+            env: injection ? {
+                ...process.env,
+                NODE_OPTIONS: `--require="${injector}"`,
+                RELEASE_FIXTURE_INJECT: injection,
+            } : process.env,
         });
         const prepare = (...args) => runPrepare(args);
         const changelog = (...args) => spawnSync(process.execPath, [path.join(path.dirname(preparePath), 'generate-changelog.mjs'), ...args], {
@@ -171,23 +212,50 @@ if (process.argv[2] === 'version-packages') {
         const rejectCommit = prefix => fs.writeFileSync(hook,
             `#!/bin/sh\nif grep -q '^${prefix}' "$1"; then\n  exit 1\nfi\n`, { mode: 0o755 });
 
+        const pendingPath = path.join(fixtureRoot, '.git', 'brutx-release-changelog.json');
+        const scratchHalf = runPrepare([], 'scratch-half');
+        assert.equal(scratchHalf.status, 1, scratchHalf.stderr);
+        assert.match(scratchHalf.stderr, /隔离目录生成版本改动/);
+        assert.equal(fs.existsSync(pendingPath), false);
+        assert.deepEqual(fs.readFileSync(uiManifest), Buffer.from(git(['show', 'HEAD:packages/ui/package.json'])));
+        assert.equal(git(['rev-parse', 'HEAD']), combinedHead);
+
         rejectCommit('chore(release):');
-        const versionRejected = prepare();
+        const versionRejected = runPrepare([], 'late-stage');
         assert.equal(versionRejected.status, 1, `${versionRejected.stdout}\n${versionRejected.stderr}`);
-        assert.match(versionRejected.stdout + versionRejected.stderr, /Changesets ran into trouble committing your files/);
-        assert.match(versionRejected.stderr, /Changesets 版本提交未完成/);
+        assert.match(versionRejected.stderr, /提交版本改动失败/);
         assert.equal(git(['rev-parse', 'HEAD']), combinedHead);
         assert.equal(readPackage('ui').version, '0.2.1');
         assert.equal(fs.readFileSync(rootLog, 'utf-8'), rootBefore);
-        assert.match(git(['diff', '--cached', '--name-only']), /\.changeset\/ui-fix\.md/);
-        const pendingPath = path.resolve(fixtureRoot, git(['rev-parse', '--git-path', 'brutx-release-changelog.json']));
+        assert.equal(git(['diff', '--cached', '--name-only']), 'apps/docs/changelog/research-note.md');
         assert.ok(fs.existsSync(pendingPath));
         const blockedTag = prepare('--tag', '--dry-run', '--force');
         assert.equal(blockedTag.status, 1);
         assert.match(blockedTag.stderr, /发布准备尚未完成/);
 
+        const frozenManifest = fs.readFileSync(uiManifest, 'utf-8');
+        const editedManifest = frozenManifest.replace('"version":', '"description": "USER EDIT", "version":');
+        fs.writeFileSync(uiManifest, editedManifest);
+        const editRejected = prepare();
+        assert.equal(editRejected.status, 1, editRejected.stderr);
+        assert.match(editRejected.stderr, /版本改动包含本地改动：packages\/ui\/package.json/);
+        assert.equal(fs.readFileSync(uiManifest, 'utf-8'), editedManifest);
+        assert.equal(git(['rev-parse', 'HEAD']), combinedHead);
+        git(['add', '--', 'packages/ui/package.json']);
+        fs.writeFileSync(uiManifest, frozenManifest);
+        assert.match(prepare().stderr, /版本改动包含本地改动：packages\/ui\/package.json/);
+        assert.ok(git(['show', ':packages/ui/package.json']).includes('USER EDIT'));
+        git(['restore', '--staged', '--', 'packages/ui/package.json']);
+
+        const configFile = path.join(fixtureRoot, '.changeset', 'config.json');
+        const frozenConfig = fs.readFileSync(configFile);
+        fs.writeFileSync(configFile, JSON.stringify({ ...JSON.parse(frozenConfig), changelog: false }));
+        assert.match(prepare().stderr, /Changesets 输入包含本地改动：\.changeset\/config.json/);
+        assert.equal(JSON.parse(fs.readFileSync(configFile)).changelog, false);
+        assert.equal(git(['rev-parse', 'HEAD']), combinedHead);
+        fs.writeFileSync(configFile, frozenConfig);
+
         const notePath = path.relative(fixtureRoot, unrelatedPath).split(path.sep).join('/');
-        git(['add', '--', notePath]);
         const stagedNote = git(['show', `:${notePath}`]);
         fs.appendFileSync(unrelatedPath, 'Unstaged note.\n');
         const retryVersionPreview = prepare('--dry-run');
@@ -196,9 +264,16 @@ if (process.argv[2] === 'version-packages') {
         assert.equal(git(['rev-parse', 'HEAD']), combinedHead);
 
         rejectCommit('docs: 更新根 CHANGELOG');
+        const siteLog = path.join(fixtureRoot, 'apps', 'docs', 'guide', 'changelog.md');
+        const siteLogBefore = fs.readFileSync(siteLog);
+        const rootHalf = runPrepare([], 'root-half');
+        assert.equal(rootHalf.status, 73, `${rootHalf.stdout}\n${rootHalf.stderr}`);
+        assert.deepEqual(fs.readFileSync(siteLog), siteLogBefore);
+        assert.equal(git(['rev-list', '--count', `${combinedHead}..HEAD`]), '1');
+        assert.match(prepare('--tag', '--dry-run').stderr, /发布准备尚未完成/);
         const changelogRejected = prepare();
         assert.equal(changelogRejected.status, 1, `${changelogRejected.stdout}\n${changelogRejected.stderr}`);
-        assert.match(changelogRejected.stderr, /提交根 CHANGELOG 失败/);
+        assert.match(changelogRejected.stderr, /提交根 CHANGELOG失败/);
         const versionHead = git(['rev-parse', 'HEAD']);
         assert.equal(git(['rev-list', '--count', `${combinedHead}..HEAD`]), '1');
         assert.equal(git(['show', `:${notePath}`]), stagedNote);
@@ -207,6 +282,15 @@ if (process.argv[2] === 'version-packages') {
         assert.match(git(['log', '-1', '--format=%s']), /^chore\(release\):/);
         assert.notEqual(versionHead, combinedHead);
         assert.equal(git(['show', 'HEAD:CHANGELOG.md']), rootBefore.trim());
+        const linked = path.join(binDir, 'linked');
+        git(['worktree', 'add', '--quiet', '--detach', linked, versionHead]);
+        const linkedGuard = spawnSync(process.execPath, [path.join(linked, 'scripts', 'release', 'prepare.mjs'), '--tag', '--force'], {
+            cwd: linked, encoding: 'utf-8',
+        });
+        assert.equal(linkedGuard.status, 1, linkedGuard.stderr);
+        assert.match(linkedGuard.stderr, /发布准备尚未完成/);
+        assert.equal(git(['tag', '--list', 'v0.2.1']), '');
+        git(['worktree', 'remove', linked]);
 
         const generatedRoot = fs.readFileSync(rootLog, 'utf-8');
         const handwritten = `${generatedRoot}\n## 手工补充说明\n`;
@@ -215,14 +299,14 @@ if (process.argv[2] === 'version-packages') {
         fs.writeFileSync(rootLog, generatedRoot);
         const stageRejected = prepare();
         assert.equal(stageRejected.status, 1, `${stageRejected.stdout}\n${stageRejected.stderr}`);
-        assert.match(stageRejected.stderr, /更新日志包含本地改动：CHANGELOG.md/);
+        assert.match(stageRejected.stderr, /根 CHANGELOG包含本地改动：CHANGELOG.md/);
         assert.equal(git(['show', ':CHANGELOG.md']), handwritten.trim());
         git(['restore', '--staged', '--worktree', '--', 'CHANGELOG.md']);
 
         git(['commit', '--quiet', '--only', '--allow-empty', '-m', 'docs: 独立说明']);
         const wrongHead = prepare();
         assert.equal(wrongHead.status, 1, `${wrongHead.stdout}\n${wrongHead.stderr}`);
-        assert.match(wrongHead.stderr, /当前 HEAD 已离开发行版本提交/);
+        assert.match(wrongHead.stderr, /当前 HEAD 与发布准备记录不一致/);
         assert.equal(fs.readFileSync(rootLog, 'utf-8'), rootBefore);
         git(['reset', '--soft', versionHead]);
         fs.unlinkSync(hook);
@@ -393,23 +477,24 @@ if (process.argv[2] === 'version-packages') {
         git(['add', '--', '.changeset/ui-fix.md']);
         git(['commit', '--quiet', '-m', 'fix(ui): 恢复版本准备']);
         const beforeInterruptedRelease = git(['rev-parse', 'HEAD']);
-        const earlyExit = runPrepare([], { SKIP_VERSION_COMMAND: '1' });
+        const earlyExit = runPrepare([], 'version-half');
         assert.equal(earlyExit.status, 73, earlyExit.stderr);
         const savedPlan = fs.readFileSync(pendingPath);
-        assert.ok(fs.existsSync(uiChangeset));
+        assert.equal(readPackage('ui').version, '0.3.0');
         assert.equal(git(['rev-parse', 'HEAD']), beforeInterruptedRelease);
         const earlyPreview = prepare('--dry-run');
         assert.equal(earlyPreview.status, 0, earlyPreview.stderr);
-        assert.match(earlyPreview.stdout, /将继续执行 v0\.3\.1 的版本提升/);
+        assert.match(earlyPreview.stdout, /将继续提交 v0\.3\.1 的版本改动/);
         assert.deepEqual(fs.readFileSync(pendingPath), savedPlan);
-        git(['add', '--', notePath]);
-        const interrupted = runPrepare([], { INTERRUPT_AFTER_VERSION: '1' });
-        if (process.platform === 'win32') assert.equal(interrupted.status, 73);
-        else assert.equal(interrupted.signal, 'SIGKILL');
+        const interrupted = runPrepare([], 'late-stage-after-version');
+        if (process.platform === 'win32') assert.equal(interrupted.status, 73, interrupted.stderr);
+        else assert.equal(interrupted.signal, 'SIGKILL', interrupted.stderr);
         assert.equal(readPackage('ui').version, '0.3.1');
         assert.equal(fs.existsSync(uiChangeset), false);
         const completedVersion = git(['rev-parse', 'HEAD']);
         assert.equal(git(['rev-list', '--count', `${beforeInterruptedRelease}..HEAD`]), '1');
+        assert.doesNotMatch(git(['show', '--format=', '--name-only', 'HEAD']), /research-note/);
+        assert.ok(git(['diff', '--cached', '--name-only']).includes(notePath));
         assert.deepEqual(fs.readFileSync(pendingPath), savedPlan);
         assert.doesNotMatch(fs.readFileSync(rootLog, 'utf-8'), /\[0\.3\.1\]/);
         assert.match(prepare('--tag', '--dry-run').stderr, /发布准备尚未完成/);

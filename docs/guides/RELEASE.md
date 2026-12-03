@@ -44,15 +44,14 @@ git push --no-follow-tags origin refs/tags/v<version>:refs/tags/v<version>  # �
 
 2. **`pnpm release:prepare`**：一条命令完成版本准备
    - 守卫检查工作区与 Changesets 版本计划。本批计划必须提升 UI 版本，且目标 `v<version>` tag 尚未存在。CLI 可以独立提交变更声明。若整批仅含 CLI 变化，补充 UI patch 声明并写明该批交付的 CLI 修复。守卫失败时，版本、声明和当前提交都保留。
-   - 使用 `pnpm release:prepare --dry-run` 预览本批计划的发行 tag。预演仅读取版本、声明和 Git 状态。
+   - 使用 `pnpm release:prepare --dry-run` 预览本批计划的发行 tag。预演在隔离副本执行版本计算，原工作区和暂存区保持原状。
    - 预发布状态由 Changesets 管理。进入或退出预发布后，先提交 `.changeset/pre.json`，再运行发布准备。若脚本提示状态格式过旧，先单独运行 `pnpm changeset status`，核对 `.changeset/pre.json` 和 `.changeset/pre/` 的变更并提交，再重试发布准备。
    - 进入预发布时，使用单段 SemVer 渠道名，例如 `pnpm changeset pre enter preview-next`。渠道名可包含英文字母、数字和连字符，纯数字标识遵循 SemVer 的前导零规则。Changesets 使用预发布后缀中第一个点号后的字段递增序号，活跃的预发布状态须在实际版本提升前通过渠道名检查。
-   - `pnpm version-packages`（changeset）→ bump 版本、生成各包 CHANGELOG、自动提交 `chore(release): 更新工作区版本`，正文列出本次变更包与目标版本
-   - 版本提升前，脚本在当前 Git 工作区记录版本与根日志计划。根日志阶段开始前，脚本核对版本提交的内容范围、计划版本和声明的消费结果。
+   - Changesets 在当前提交的隔离副本中生成版本号、各包 CHANGELOG 和声明消费结果。脚本在 Git 公共目录保存版本与根日志文件的原始内容及目标内容，然后逐项写入并提交。版本提交为 `chore(release): 更新工作区版本`，正文列出本次变更包与目标版本。
    - Changesets 的变更声明与版本提交均由[项目提交信息生成器](../../scripts/release/changeset-commit.mjs)生成，遵循中文 Conventional Commits 格式并通过同一套 commitlint 校验；生成器不追加 `[skip ci]`
    - `pnpm changelog` → 更新根 CHANGELOG + 自动归档旧版本
    - 自动提交根 CHANGELOG（`docs: 更新根 CHANGELOG 至 <version>[并归档 ...]`）
-   - 版本或根日志阶段中断时，修复失败原因后，在原工作区重跑 `pnpm release:prepare`。脚本根据版本与日志提交识别已完成的步骤，并继续完成待提交的输出。发布路径如有冲突的本地改动，先保留并移开这些改动。发布准备完成后即可打 tag。
+   - 版本或根日志阶段中断时，修复失败原因后，在原工作区重跑 `pnpm release:prepare`。脚本核对版本与日志提交，继续完成待提交的输出。两阶段都使用独立索引，恢复会保留无关暂存和未暂存改动。发布路径或 Changesets 输入如有本地冲突，先保留并移开这些改动。该仓库的所有 Git 工作树均须等发布准备完成后才可打 tag。
 
 3. **`pnpm release:check`（或 `pnpm release`）**：本地全量发布门禁检验
    - 执行 `turbo run build test typecheck lint`
