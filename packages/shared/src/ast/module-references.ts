@@ -1,3 +1,4 @@
+import { NodeTypes, parse } from '@vue/compiler-dom';
 import ts from 'typescript';
 import type {
     ClassifiedModuleSpecifier,
@@ -8,7 +9,7 @@ import type {
     ModuleReference,
     SourceDiagnostic,
 } from './types.js';
-import { createSourceRange, type ParseSession } from './source-parser.js';
+import { createSourceRange, getTsParseDiagnostics, type ParseSession } from './source-parser.js';
 import { findTemplateAssetReferences } from './template-assets.js';
 import { findStyleAssetReferences, isStyleReference } from './style-assets.js';
 
@@ -114,6 +115,70 @@ export function projectModuleSpecifiers(dependencies: readonly ModuleDependency[
     return [...specifiers.values()];
 }
 
+function getImportTypeSpecifier(node: ts.Node): ts.StringLiteral | undefined {
+    if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal)) {
+        return node.argument.literal;
+    }
+    return undefined;
+}
+
+function findScriptGenericReferences(session: ParseSession): ModuleReference[] {
+    const scriptSetup = session.descriptor.scriptSetup;
+    if (!scriptSetup?.generic) return [];
+    const { source, filename } = session.input;
+    const ast = parse(source, { parseMode: 'sfc', onError: () => undefined });
+    const setup = ast.children.find(node => node.type === NodeTypes.ELEMENT && node.tag === 'script'
+        && node.loc.start.offset < scriptSetup.startOffset && node.loc.end.offset > scriptSetup.endOffset);
+    if (setup?.type !== NodeTypes.ELEMENT) return [];
+    const generic = setup.props.find(prop => prop.type === NodeTypes.ATTRIBUTE && prop.name === 'generic');
+    if (generic?.type !== NodeTypes.ATTRIBUTE || !generic.value) return [];
+    const { content, loc } = generic.value;
+    const quote = loc.source[0];
+    if (quote !== '"' && quote !== "'") return [];
+
+    const prefix = 'type Parameters<';
+    const parseParameters = (value: string) => {
+        const sourceFile = ts.createSourceFile(`${filename}.ts`, `${prefix}${value}\n> = unknown;`, ts.ScriptTarget.Latest);
+        const declaration = sourceFile.statements[0];
+        if (getTsParseDiagnostics(sourceFile).length || !declaration || !ts.isTypeAliasDeclaration(declaration)) return undefined;
+        return { sourceFile, parameters: declaration.typeParameters };
+    };
+
+    // vue-tsc 读取属性原文。HTML 实体构成类型语法时，使用 Vue 解析后的属性值。
+    const authored = loc.source.slice(1, -1);
+    const authoredParameters = parseParameters(authored);
+    const parsed = authoredParameters ?? (content === authored ? undefined : parseParameters(content));
+    if (!parsed?.parameters) return [];
+    const offset = loc.start.offset + 1;
+    const genericText = authoredParameters ? authored : content;
+    const references: ModuleReference[] = [];
+    const visit = (node: ts.Node): void => {
+        const literal = getImportTypeSpecifier(node);
+        if (literal) {
+            const start = literal.getStart(parsed.sourceFile) - prefix.length;
+            const end = literal.getEnd() - prefix.length;
+            references.push({
+                kind: 'import-type',
+                specifier: literal.text,
+                isTypeOnly: true,
+                isDynamic: false,
+                hasVerbatimSideEffect: false,
+                range: authoredParameters
+                    ? createSourceRange(source, offset + start, offset + end)
+                    : createSourceRange(source, loc.start.offset, loc.end.offset),
+                quoteChar: genericText[start] === '"' ? '"' : "'",
+                genericAttribute: {
+                    quote,
+                    decodedValue: authoredParameters ? undefined : { content, start, end },
+                },
+            });
+        }
+        ts.forEachChild(node, visit);
+    };
+    parsed.parameters.forEach(visit);
+    return references;
+}
+
 export function analyzeModuleReferences(session: ParseSession): ModuleAnalysisResult {
     const { input, scriptBlocks } = session;
     const rawSource = input.source;
@@ -141,13 +206,15 @@ export function analyzeModuleReferences(session: ParseSession): ModuleAnalysisRe
         const baseOffset = block.baseOffset;
         // TypeScript 不为声明文件发射运行时代码。
         const isDeclaration = sourceFile.isDeclarationFile;
+        const readsJsDoc = block.scriptKind === ts.ScriptKind.JS || block.scriptKind === ts.ScriptKind.JSX;
 
         const recordLiteralReference = (
             kind: ModuleReference['kind'],
             literalNode: ts.StringLiteral | ts.NoSubstitutionTemplateLiteral,
             isTypeOnly: boolean,
             isDynamic: boolean,
-            hasVerbatimSideEffect?: boolean
+            hasVerbatimSideEffect?: boolean,
+            inJsDoc = false,
         ): void => {
             const specifier = literalNode.text;
             const nodeStart = literalNode.getStart(sourceFile);
@@ -169,10 +236,18 @@ export function analyzeModuleReferences(session: ParseSession): ModuleAnalysisRe
                 hasVerbatimSideEffect: !isDeclaration && hasVerbatimSideEffect,
                 range,
                 quoteChar,
+                ...(inJsDoc && { inJsDoc }),
             });
         };
 
+        const visitJsDoc = (node: ts.Node): void => {
+            const literal = getImportTypeSpecifier(node);
+            if (literal) recordLiteralReference('import-type', literal, true, false, false, true);
+            ts.forEachChild(node, visitJsDoc);
+        };
+
         const visit = (node: ts.Node): void => {
+            const importTypeSpecifier = getImportTypeSpecifier(node);
             // 1. Static import: import ... from '...'
             if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
                 const clause = node.importClause;
@@ -193,12 +268,8 @@ export function analyzeModuleReferences(session: ParseSession): ModuleAnalysisRe
                 recordLiteralReference('export-declaration', node.moduleSpecifier, isTypeOnly, false, hasVerbatimSideEffect);
             }
             // 3. TypeScript import type: import('...').Type / typeof import('...')
-            else if (
-                ts.isImportTypeNode(node) &&
-                ts.isLiteralTypeNode(node.argument) &&
-                ts.isStringLiteral(node.argument.literal)
-            ) {
-                recordLiteralReference('import-type', node.argument.literal, true, false, false);
+            else if (importTypeSpecifier) {
+                recordLiteralReference('import-type', importTypeSpecifier, true, false, false);
             }
             // 4. Dynamic import: import('...')
             else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
@@ -259,14 +330,18 @@ export function analyzeModuleReferences(session: ParseSession): ModuleAnalysisRe
                 });
             }
 
+            if (readsJsDoc) {
+                // forEachChild 不遍历附着在宿主节点上的 JSDoc。
+                const { jsDoc } = node as ts.Node & { readonly jsDoc?: readonly ts.JSDoc[] };
+                jsDoc?.forEach(visitJsDoc);
+            }
             ts.forEachChild(node, visit);
         };
 
-        for (const statement of sourceFile.statements) {
-            visit(statement);
-        }
+        ts.forEachChild(sourceFile, visit);
     }
 
+    references.push(...findScriptGenericReferences(session));
     references.push(...findTemplateAssetReferences(session));
     references.push(...findStyleAssetReferences(session));
 

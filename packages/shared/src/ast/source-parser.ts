@@ -44,6 +44,10 @@ export function computeLineAndColumn(source: string, offset: number): { line: nu
     return { line, column };
 }
 
+export function getTsParseDiagnostics(sourceFile: ts.SourceFile): readonly ts.DiagnosticWithLocation[] {
+    return (sourceFile as ts.SourceFile & { parseDiagnostics?: readonly ts.DiagnosticWithLocation[] }).parseDiagnostics ?? [];
+}
+
 function collectTsParseDiagnostics(
     sourceFile: ts.SourceFile,
     filename: string,
@@ -51,10 +55,7 @@ function collectTsParseDiagnostics(
     baseOffset: number,
     diagnostics: SourceDiagnostic[]
 ): void {
-    const parseDiagnostics = (sourceFile as unknown as { parseDiagnostics?: readonly ts.DiagnosticWithLocation[] }).parseDiagnostics;
-    if (!parseDiagnostics || parseDiagnostics.length === 0) return;
-
-    for (const diag of parseDiagnostics) {
+    for (const diag of getTsParseDiagnostics(sourceFile)) {
         if (diag.category === ts.DiagnosticCategory.Error) {
             const start = baseOffset + (diag.start ?? 0);
             const end = baseOffset + (diag.start ?? 0) + (diag.length ?? 0);

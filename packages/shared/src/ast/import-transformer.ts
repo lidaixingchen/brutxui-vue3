@@ -44,7 +44,7 @@ export function transformImportsInternal(
 
     // 过滤出可改写的字符串字面量引用，按起点排序
     const rewritableRefs = references
-        .filter(r => r.kind !== 'require' && !r.templateValue)
+        .filter(r => r.kind !== 'require' && !r.templateValue && !r.genericAttribute?.decodedValue)
         .sort((a, b) => a.range.startOffset - b.range.startOffset);
 
     // 检查范围是否有重叠
@@ -87,30 +87,41 @@ export function transformImportsInternal(
         const replacement = rewrite(ref);
         if (replacement !== undefined && replacement !== null && replacement !== ref.specifier) {
             const quote = ref.quoteChar ?? (ref.kind === 'style-asset' ? '' : ref.kind === 'style-src' ? '"' : "'");
-            const escaped = ref.kind === 'style-asset' ? escapeStyleAsset(replacement, ref.quoteChar)
+            let escaped = ref.kind === 'style-asset' ? escapeStyleAsset(replacement, ref.quoteChar)
                 : ref.kind === 'style-src' ? escapeTemplateAttribute(replacement, quote)
                     : escapeSpecifier(replacement, quote || "'");
+            if (ref.genericAttribute) {
+                // 属性原文必须同时是有效的 HTML 属性值和 TypeScript 字面量。
+                const outerQuote = ref.genericAttribute.quote;
+                escaped = escaped.replaceAll('&', '\\u0026')
+                    .replaceAll(outerQuote, outerQuote === '"' ? '\\u0022' : '\\u0027');
+            }
+            if (ref.inJsDoc) escaped = escaped.replaceAll('*/', '\\u002a/');
             s.overwrite(ref.range.startOffset, ref.range.endOffset, `${quote}${escaped}${quote}`);
             changed = true;
         }
     }
 
-    // srcset 可在同一个属性中包含多个模块，按属性一次性写回。
-    const templateEdits = new Map<number, { ref: ModuleReference; content: string }>();
+    // 同一个属性中的多处引用共享解码后的坐标，从后往前编辑后一次写回。
+    const attributeEdits = new Map<number, { ref: ModuleReference; content: string }>();
     for (const ref of [...references].reverse()) {
-        const value = ref.templateValue;
+        const value = ref.templateValue ?? ref.genericAttribute?.decodedValue;
         if (!value) continue;
         const replacement = rewrite(ref);
         if (replacement === undefined || replacement === null || replacement === ref.specifier) continue;
         const key = ref.range.startOffset;
-        const content = templateEdits.get(key)?.content ?? value.content;
-        templateEdits.set(key, {
+        const content = attributeEdits.get(key)?.content ?? value.content;
+        const literalQuote = ref.quoteChar ?? "'";
+        const updatedValue = ref.genericAttribute
+            ? `${literalQuote}${escapeSpecifier(replacement, literalQuote)}${literalQuote}`
+            : formatTemplateAssetSpecifier(replacement);
+        attributeEdits.set(key, {
             ref,
-            content: content.slice(0, value.start) + formatTemplateAssetSpecifier(replacement) + content.slice(value.end),
+            content: content.slice(0, value.start) + updatedValue + content.slice(value.end),
         });
     }
-    for (const { ref, content } of templateEdits.values()) {
-        const quote = ref.quoteChar ?? '"';
+    for (const { ref, content } of attributeEdits.values()) {
+        const quote = ref.genericAttribute?.quote ?? ref.quoteChar ?? '"';
         const escaped = escapeTemplateAttribute(content, quote);
         s.overwrite(ref.range.startOffset, ref.range.endOffset, `${quote}${escaped}${quote}`);
         changed = true;

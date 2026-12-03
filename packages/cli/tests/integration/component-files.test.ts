@@ -240,3 +240,105 @@ it('installs Registry JavaScript specifiers for shared utils and ordinary lib fi
         await fs.remove(root);
     }
 }, consumerTypecheckTimeoutMs);
+
+it('installs type dependencies referenced only by Vue generics and JavaScript JSDoc', async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'brutx-project-type-queries-'));
+    const author = path.join(root, 'author');
+    const consumer = path.join(root, 'consumer');
+    const registry = path.join(root, 'registry');
+    const paths = {
+        componentsDir: path.join(author, 'src/components'),
+        composablesDir: path.join(author, 'src/composables'),
+        directivesDir: path.join(author, 'src/directives'),
+        libDir: path.join(author, 'src/lib'),
+        localesDir: path.join(author, 'src/locales'),
+        typesDir: path.join(author, 'src/types'),
+        manifestPath: path.join(author, 'registry-manifest.json'),
+        outputDir: registry,
+    };
+    const uiRoot = new URL('../../../ui/', import.meta.url);
+    const vueTscPath = createRequire(new URL('package.json', uiRoot)).resolve('vue-tsc/bin/vue-tsc.js');
+    const files = [
+        ['Demo.vue', 'default', [
+            `<script setup lang="ts" generic="T extends import('../../types/vue-shape').Shape, U = import('../../types/vue-default').Default">`,
+            'defineProps<{ value: T; optional?: U }>();',
+            '</script>',
+            '<template><span>{{ value.color }}</span></template>',
+        ].join('\n')],
+        ['js-demo.js', 'jsDemo', [
+            '/** @type {import("../../types/js-shape").Shape} */',
+            'export const jsDemo = { color: "red" };',
+        ].join('\n')],
+        ['jsx-demo.jsx', 'jsxDemo', [
+            '/** @returns {import("../../types/jsx-shape").Shape} */',
+            'export function jsxDemo() { return { color: "blue" }; }',
+            'const Preview = () => null;',
+            'export const preview = () => <Preview />;',
+        ].join('\n')],
+    ] as const;
+    const shapeModules = ['vue-shape', 'js-shape', 'jsx-shape'];
+    const typeModules = [...shapeModules, 'vue-default'];
+    const compilerOptions = {
+        module: 'ESNext', moduleResolution: 'Bundler', strict: true, jsx: 'preserve',
+        allowJs: true, checkJs: true, paths: { '@/*': ['./src/*'] }, types: [],
+    };
+
+    try {
+        await Promise.all([
+            fs.symlink(fileURLToPath(new URL('node_modules/', uiRoot)), path.join(root, 'node_modules'), 'junction'),
+            ...files.map(([filename, , source]) => fs.outputFile(path.join(paths.componentsDir, 'demo', filename), source)),
+            ...shapeModules.map(name => fs.outputFile(path.join(paths.typesDir, `${name}.ts`), 'export interface Shape { color: string }\n')),
+            fs.outputFile(path.join(paths.typesDir, 'vue-default.ts'), 'export type Default = string\n'),
+            fs.outputJson(path.join(consumer, 'components.json'), {
+                $schema: SCHEMA_URL,
+                $version: CURRENT_CONFIG_VERSION,
+                tailwind: { config: '', css: 'src/index.css' },
+                style: 'brutalism',
+                aliases: { components: '@/kit', utils: '@/lib/utils', composables: '@/composables' },
+                sharedBase: '@/foundation',
+            }),
+            fs.outputJson(path.join(consumer, 'tsconfig.json'), { compilerOptions, include: ['src/**/*'] }),
+            fs.outputJson(path.join(consumer, 'tsconfig.js.json'), { compilerOptions, include: ['src/**/*.js', 'src/**/*.jsx'] }),
+        ]);
+        const compiled = await compileRegistry({
+            paths,
+            manifest: scanComponentFiles(paths),
+            metadata: {
+                demo: {
+                    name: 'demo', title: 'Demo', titleZh: '示例', description: 'Fixture',
+                    category: 'action', kind: 'component', dependencies: [], examples: [],
+                },
+            },
+            publicProjection: {
+                demo: {
+                    componentId: 'demo',
+                    exports: files.map(([filename, sourceName]) => ({
+                        source: `./${filename}`, sourceName, publicName: sourceName === 'default' ? 'Demo' : sourceName, kind: 'value',
+                    })),
+                },
+            },
+        });
+        const item = compiled.items.get('demo');
+        if (!item) throw new Error('Expected a compiled Registry item for demo');
+        expect(item.files.map(file => file.path)).toEqual(expect.arrayContaining(typeModules.map(name => `types/${name}.ts`)));
+        expect(validateRegistryItemDelivery(item, compiled.items)).toEqual([]);
+        await new DiskEmitter(new DiskFileSystemAdapter()).emit(compiled, registry);
+
+        const engine = new ComponentMutationEngine(await ProjectContext.load(consumer));
+        const plan = await engine.planInstall({ components: ['demo'], registryOverride: pathToFileURL(registry).href, useCache: false });
+        expect((await engine.execute(plan, { skipDependencies: true })).succeeded).toEqual(['demo']);
+        for (const [filename, , source] of files) {
+            const installed = await fs.readFile(path.join(consumer, 'src/kit/ui/demo', filename), 'utf8');
+            expect(installed).toBe(source.replaceAll('../../types/', '@/foundation/types/'));
+        }
+
+        const compilerChecks = [[vueTscPath, 'tsconfig.json'], [tscPath, 'tsconfig.js.json']];
+        for (const [compiler, config] of compilerChecks) {
+            const typecheck = await execFileAsync(process.execPath, [compiler, '--project', config, '--noEmit'], { cwd: consumer })
+                .then(() => '', error => error.stdout || error.stderr || String(error));
+            expect(typecheck, config).toBe('');
+        }
+    } finally {
+        await fs.remove(root);
+    }
+}, consumerTypecheckTimeoutMs);

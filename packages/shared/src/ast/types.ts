@@ -42,11 +42,18 @@ export interface ModuleReference {
     readonly hasVerbatimSideEffect?: boolean;
     readonly range: SourceRange;
     readonly quoteChar?: '\'' | '"' | '`';
-    readonly templateValue?: {
-        readonly content: string;
-        readonly start: number;
-        readonly end: number;
+    readonly inJsDoc?: boolean;
+    readonly genericAttribute?: {
+        readonly quote: "'" | '"';
+        readonly decodedValue?: AttributeValueSegment;
     };
+    readonly templateValue?: AttributeValueSegment;
+}
+
+interface AttributeValueSegment {
+    readonly content: string;
+    readonly start: number;
+    readonly end: number;
 }
 
 export type ModuleCompleteness = 'complete' | 'partial' | 'invalid';

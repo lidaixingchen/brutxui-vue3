@@ -207,6 +207,80 @@ const count = ref(0);
             ]);
         });
 
+        it.each([
+            { outer: '"', inner: "'" },
+            { outer: "'", inner: '"' },
+        ])('rewrites generic constraints and defaults inside a $outer quoted attribute', ({ outer, inner }) => {
+            const source = [
+                '<!-- <script setup generic="T extends import(\'./comment\').T"></script> -->',
+                `<script setup lang="ts" data-label="A &amp; B" generic=${outer}T extends Record<string, import(${inner}./shape${inner}).Shape>,`,
+                `    K = typeof import(${inner}./factory${inner}).make${outer}>`,
+                'type Shape = import("./body").Shape;',
+                'defineProps<{ value: T, key: K }>();',
+                '</script>',
+            ].join('\n');
+            const analysis = SfcAstEngine.analyzeModules(source, 'Generic.vue');
+            expect(analysis.completeness).toBe('complete');
+            expect(analysis.dependencies).toMatchObject(['./body', './shape', './factory'].map(specifier => ({
+                kind: 'script-type', specifier, isTypeOnly: true, isDynamic: false,
+            })));
+            for (const { specifier, quoteChar, range } of analysis.references) {
+                expect(source.slice(range.startOffset, range.endOffset)).toBe(`${quoteChar}${specifier}${quoteChar}`);
+            }
+            const rewritten = SfcAstEngine.transformImports(source, ({ specifier }) => `@/types/${specifier.slice(2)}`, 'Generic.vue');
+            expect(rewritten).toBe(source.replace('./shape', '@/types/shape').replace('./factory', '@/types/factory').replace('./body', '@/types/body'));
+        });
+
+        it('keeps rewritten generic specifiers valid in both TypeScript and Vue HTML', () => {
+            const source = '<script setup lang="ts" generic="T extends import(\'./shape\').Shape">'
+                + 'defineProps<{ value: T }>();</script>';
+            const specifier = './shape"with&amp;entities';
+            const rewritten = SfcAstEngine.transform(source, () => specifier);
+            expect(rewritten.diagnostics).toEqual([]);
+            expect(rewritten.code).toContain(String.raw`generic="T extends import('./shape\u0022with\u0026amp;entities').Shape"`);
+            expect(SfcAstEngine.extractModuleSpecifiers(rewritten.code).map(ref => ref.specifier)).toEqual([specifier]);
+        });
+
+        it('rewrites entity-encoded generic references in decoded attribute order', () => {
+            const source = '<script setup lang="ts" generic="T extends import(&quot;./a&amp;b&quot;).A &amp; import(&#39;./other&#39;).B">'
+                + 'defineProps<{ value: T }>();</script>';
+            expect(SfcAstEngine.extractModuleSpecifiers(source).map(({ specifier }) => specifier)).toEqual(['./a&b', './other']);
+            const rewritten = SfcAstEngine.transform(source, ({ specifier }) => specifier === './other' ? `./a"b` : './new&name');
+            expect(rewritten.diagnostics).toEqual([]);
+            expect(rewritten.code).toContain('generic="T extends import(&quot;./new&amp;name&quot;).A &amp; import(\'./a&quot;b\').B"');
+            expect(SfcAstEngine.extractModuleSpecifiers(rewritten.code).map(({ specifier }) => specifier)).toEqual(['./new&name', './a"b']);
+        });
+
+        it.each(['source.js', 'source.jsx', 'source.vue'])('rewrites JSDoc import query nodes in %s', filename => {
+            const script = [
+                '/* @type {import("./ignored-block").Shape} */',
+                '// @type {import("./ignored-line").Shape}',
+                '/** A description containing import("./ignored-description").Shape.',
+                ' * @typedef {import("./shape").Shape} Shape',
+                ' */',
+                '/** @param {Shape} value @returns {typeof import(\'./factory\').make} */',
+                'export function demo(value) { return value.make; }',
+                'export const hint = \'import("./ignored-string").Shape\';',
+                '/** @typedef {import("./trailing").Shape} Trailing */',
+            ].join('\n');
+            const source = filename.endsWith('.vue') ? `<script>\n${script}\n</script>` : script;
+            const analysis = SfcAstEngine.analyzeModules(source, filename);
+            expect(analysis.completeness).toBe('complete');
+            expect(analysis.references.map(({ specifier }) => specifier)).toEqual(['./shape', './factory', './trailing']);
+            expect(analysis.dependencies.every(({ kind, isTypeOnly }) => kind === 'script-type' && isTypeOnly)).toBe(true);
+            const result = SfcAstEngine.transform(source, ({ specifier }) => `@/types/${specifier.slice(2)}`, filename);
+            expect(result.diagnostics).toEqual([]);
+            expect(result.code).toBe(source.replace('./shape', '@/types/shape').replace('./factory', '@/types/factory').replace('./trailing', '@/types/trailing'));
+        });
+
+        it('keeps a rewritten JSDoc specifier inside the comment', () => {
+            const source = '/** @type {import("./shape").Shape} */\nexport const value = {};';
+            const specifier = './*/shape';
+            const rewritten = SfcAstEngine.transform(source, () => specifier, 'source.js');
+            expect(rewritten.code).toBe(source.replace('./shape', String.raw`./\u002a/shape`));
+            expect(SfcAstEngine.extractModuleSpecifiers(rewritten.code, 'source.js').map(ref => ref.specifier)).toEqual([specifier]);
+        });
+
         it('classifies static value and type-only imports', () => {
             const code = `
 import { type PropType, defineComponent } from 'vue';
