@@ -26,7 +26,7 @@ describe('UI API contract', () => {
             composables: 30,
             rootExports: 678,
             composableExports: 109,
-            localeExports: 59,
+            localeExports: 62,
         })
         expect(API_CONTRACT.entries.filter((entry) => entry.kind === 'component')).toHaveLength(92)
         expect(API_CONTRACT.entries.filter((entry) => entry.kind === 'composable')).toHaveLength(30)
@@ -35,6 +35,19 @@ describe('UI API contract', () => {
             './style.css',
             './preflight.css',
         ])
+    })
+
+    it('保留语言子入口的组件语言类型和公开运行时导出', () => {
+        const locales = getApiEntry('locales')
+        expect(locales.exports).toHaveLength(API_CONTRACT_COUNTS.localeExports)
+        const rootNames = new Set(getApiEntry('root').exports.map(item => item.publicName))
+        for (const name of ['SelectLocale', 'BacktopLocale', 'ImageLocale']) {
+            expect(locales.exports).toContainEqual({ source: './types', sourceName: name, publicName: name, kind: 'type' })
+            expect(rootNames.has(name)).toBe(false)
+        }
+        expect(locales.exports.filter(item => item.kind === 'value').map(item => item.publicName))
+            .toEqual(['zhCN', 'en', 'mergeLocale'])
+        expect(collectApiContractOutputs().some(output => output.relativePath === 'src/locales/index.ts')).toBe(false)
     })
 
     it('keeps selection helpers internal while retaining public business entry points', () => {

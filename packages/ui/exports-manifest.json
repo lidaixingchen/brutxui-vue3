@@ -5815,6 +5815,18 @@
         },
         {
           "source": "./types",
+          "sourceName": "SelectLocale",
+          "publicName": "SelectLocale",
+          "kind": "type"
+        },
+        {
+          "source": "./types",
+          "sourceName": "BacktopLocale",
+          "publicName": "BacktopLocale",
+          "kind": "type"
+        },
+        {
+          "source": "./types",
           "sourceName": "ComboboxLocale",
           "publicName": "ComboboxLocale",
           "kind": "type"
@@ -6015,6 +6027,12 @@
           "source": "./types",
           "sourceName": "NumberInputLocale",
           "publicName": "NumberInputLocale",
+          "kind": "type"
+        },
+        {
+          "source": "./types",
+          "sourceName": "ImageLocale",
+          "publicName": "ImageLocale",
           "kind": "type"
         },
         {

@@ -37,6 +37,8 @@ BrutxUI 针对不同使用场景提供两种互补的分发与交付形态：
   - `package.json` 的 `exports` 映射清单；
   - 注册表构建元数据 `registry-manifest.json`。
 
+`brutx-ui-vue/locales` 的入口实现位于 `packages/ui/src/locales/index.ts`。生成和检查命令双向核对该入口实际公开的值、类型与契约声明，包括 `mergeLocale` 和组件语言接口。
+
 ### 2. 导出收敛与内部 Helper 隔离
 
 在组件演进过程中，部分专用逻辑被抽离为辅助函数：

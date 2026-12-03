@@ -112,6 +112,47 @@ describe('API contract symbol parser', () => {
         ]))
     })
 
+    it('核对手写语言入口的全部导出名称和种类', () => {
+        const packageRoot = createFixture({
+            'src/locales/index.ts': `
+                export { defaultLocale as en } from './languages'
+                export type { LocaleShape as Locale } from './languages'
+                export type { LocaleClass as TypeOnlyLocale } from './languages'
+                export { UnexpectedLocale } from './languages'
+                export * as unexpectedNamespace from './languages'
+                export function unexpectedHelper() {}
+                export const { message: unexpectedMessage } = { message: "hello" }
+            `,
+            'src/locales/languages.ts': `
+                export const defaultLocale = {}
+                export const ja = {}
+                export interface LocaleShape {}
+                export interface UnexpectedLocale {}
+                export class LocaleClass {}
+            `,
+        })
+        const exports = [
+            { source: './languages', sourceName: 'defaultLocale', publicName: 'en', kind: 'value' },
+            { source: './languages', sourceName: 'LocaleShape', publicName: 'Locale', kind: 'type' },
+            { source: './languages', sourceName: 'ja', publicName: 'ja', kind: 'value' },
+            { source: './languages', sourceName: 'LocaleShape', publicName: 'JapaneseLocale', kind: 'type' },
+            { source: './languages', sourceName: 'LocaleClass', publicName: 'TypeOnlyLocale', kind: 'value' },
+        ] satisfies PublicExport[]
+        const contract = fixtureContract(exports)
+        const locales = { ...contract.entries[0], id: 'locales', subpath: './locales', kind: 'locales' } as const
+
+        const issues = validateApiContractSourceExports({ ...contract, entries: [locales] }, { packageRoot })
+        expect(issues.map(({ code, publicName, kind }) => [code, publicName, kind])).toEqual([
+            ['ENTRY_EXPORT_MISSING', 'ja', 'value'],
+            ['ENTRY_EXPORT_MISSING', 'JapaneseLocale', 'type'],
+            ['ENTRY_EXPORT_KIND_MISMATCH', 'TypeOnlyLocale', 'value'],
+            ['ENTRY_EXPORT_UNDECLARED', 'UnexpectedLocale', 'type'],
+            ['ENTRY_EXPORT_UNDECLARED', 'unexpectedNamespace', 'value'],
+            ['ENTRY_EXPORT_UNDECLARED', 'unexpectedHelper', 'value'],
+            ['ENTRY_EXPORT_UNDECLARED', 'unexpectedMessage', 'value'],
+        ])
+    })
+
     it('reports a wrong-case source through the resolver', () => {
         const root = createFixture({
             'src/index.ts': `export { value as publicValue } from './public'`,

@@ -118,6 +118,9 @@ export type ApiSourceValidationCode =
     | 'PUBLIC_EXPORT_NOT_FOUND'
     | 'PUBLIC_EXPORT_KIND_MISMATCH'
     | 'PUBLIC_EXPORT_REEXPORT_UNRESOLVED'
+    | 'ENTRY_EXPORT_MISSING'
+    | 'ENTRY_EXPORT_KIND_MISMATCH'
+    | 'ENTRY_EXPORT_UNDECLARED'
 
 export interface ApiSourceValidationIssue {
     readonly code: ApiSourceValidationCode
@@ -259,6 +262,9 @@ function parseTypeScriptExports(source: string, filename: string): ParsedModuleE
     const addLocalBinding = (name: string, binding: LocalBinding): void => {
         if (!localBindings.has(name)) localBindings.set(name, binding)
     }
+    const bindingNames = (name: ts.BindingName): string[] => ts.isIdentifier(name)
+        ? [name.text]
+        : name.elements.flatMap(element => ts.isOmittedExpression(element) ? [] : bindingNames(element.name))
     const declarationNames = (statement: ts.Statement): string[] => {
         if (
             ts.isClassDeclaration(statement) ||
@@ -270,9 +276,7 @@ function parseTypeScriptExports(source: string, filename: string): ParsedModuleE
             return statement.name ? [statement.name.text] : []
         }
         if (!ts.isVariableStatement(statement)) return []
-        return statement.declarationList.declarations.flatMap((declaration) =>
-            ts.isIdentifier(declaration.name) ? [declaration.name.text] : [],
-        )
+        return statement.declarationList.declarations.flatMap(declaration => bindingNames(declaration.name))
     }
 
     for (const statement of sourceFile.statements) {
@@ -293,7 +297,7 @@ function parseTypeScriptExports(source: string, filename: string): ParsedModuleE
             if (ts.isNamespaceImport(clause.namedBindings)) {
                 addLocalBinding(clause.namedBindings.name.text, {
                     sourceName: '*',
-                    kind: 'value',
+                    kind: clause.isTypeOnly ? 'type' : 'value',
                     moduleSpecifier,
                     isNamespace: true,
                 })
@@ -339,7 +343,16 @@ function parseTypeScriptExports(source: string, filename: string): ParsedModuleE
                 })
                 continue
             }
-            if (!ts.isNamedExports(statement.exportClause)) continue
+            if (ts.isNamespaceExport(statement.exportClause)) {
+                append({
+                    sourceName: '*',
+                    publicName: statement.exportClause.name.text,
+                    kind: statement.isTypeOnly ? 'type' : 'value',
+                    moduleSpecifier,
+                    isNamespace: true,
+                })
+                continue
+            }
             for (const element of statement.exportClause.elements) {
                 const localName = element.propertyName?.text ?? element.name.text
                 const localBinding = localBindings.get(localName)
@@ -369,25 +382,8 @@ function parseTypeScriptExports(source: string, filename: string): ParsedModuleE
             append({ sourceName: 'default', publicName: 'default', kind })
             continue
         }
-        const name = (
-            ts.isClassDeclaration(statement) ||
-            ts.isEnumDeclaration(statement) ||
-            ts.isFunctionDeclaration(statement) ||
-            ts.isInterfaceDeclaration(statement) ||
-            ts.isTypeAliasDeclaration(statement)
-        ) && statement.name
-            ? statement.name.text
-            : undefined
-        if (name) {
+        for (const name of declarationNames(statement)) {
             append({ sourceName: name, publicName: name, kind })
-            continue
-        }
-        if (ts.isVariableStatement(statement)) {
-            for (const declaration of statement.declarationList.declarations) {
-                if (ts.isIdentifier(declaration.name)) {
-                    append({ sourceName: declaration.name.text, publicName: declaration.name.text, kind })
-                }
-            }
         }
     }
     return exports
@@ -563,7 +559,7 @@ export function validateApiContractSourceExports(
                     continue
                 }
                 if (item.isNamespace) {
-                    appendExportSymbol(symbols, { publicName: item.publicName, kind: 'value' })
+                    appendExportSymbol(symbols, { publicName: item.publicName, kind: item.kind })
                     continue
                 }
                 if (item.isStar) {
@@ -575,7 +571,7 @@ export function validateApiContractSourceExports(
                     continue
                 }
                 const target = targetSymbols.find((symbol) => symbol.publicName === item.sourceName)
-                if (target) appendExportSymbol(symbols, { publicName: item.publicName, kind: target.kind })
+                if (target) appendExportSymbol(symbols, { publicName: item.publicName, kind: item.kind === 'type' ? 'type' : target.kind })
                 continue
             }
             if (resolution.kind !== 'internal' || !resolution.resolvedPath) {
@@ -584,7 +580,7 @@ export function validateApiContractSourceExports(
             }
             const targetSymbols = readModuleExports(resolution.resolvedPath)
             if (item.isNamespace) {
-                appendExportSymbol(symbols, { publicName: item.publicName, kind: 'value' })
+                appendExportSymbol(symbols, { publicName: item.publicName, kind: item.kind })
                 continue
             }
             if (item.isStar) {
@@ -598,7 +594,7 @@ export function validateApiContractSourceExports(
 
             const target = targetSymbols.find((symbol) => symbol.publicName === item.sourceName)
             if (target) {
-                appendExportSymbol(symbols, { publicName: item.publicName, kind: target.kind })
+                appendExportSymbol(symbols, { publicName: item.publicName, kind: item.kind === 'type' ? 'type' : target.kind })
             }
         }
 
@@ -637,7 +633,41 @@ export function validateApiContractSourceExports(
 
     for (const entry of contract.entries) {
         if (entry.kind === 'style') continue
-        const importer = path.resolve(packageRoot, getApiEntrySource(entry))
+        const entrySource = getApiEntrySource(entry)
+        const importer = path.resolve(packageRoot, entrySource)
+        if (entry.kind === 'locales') {
+            // 手写子入口的实际导出决定消费者可访问的名称与种类。
+            const actualExports = readModuleExports(importer)
+            for (const item of entry.exports) {
+                const actual = actualExports.filter(symbol => symbol.publicName === item.publicName)
+                if (actual.some(symbol => symbol.kind === item.kind)) continue
+                addIssue({
+                    code: actual.length ? 'ENTRY_EXPORT_KIND_MISMATCH' : 'ENTRY_EXPORT_MISSING',
+                    entryId: entry.id,
+                    source: entrySource,
+                    sourceName: item.publicName,
+                    publicName: item.publicName,
+                    kind: item.kind,
+                    importer,
+                    message: actual.length
+                        ? `入口导出种类为 ${actual.map(symbol => symbol.kind).join('/')}，契约声明为 ${item.kind}`
+                        : '入口缺少契约登记的公开导出',
+                })
+            }
+            for (const symbol of actualExports) {
+                if (entry.exports.some(item => item.publicName === symbol.publicName)) continue
+                addIssue({
+                    code: 'ENTRY_EXPORT_UNDECLARED',
+                    entryId: entry.id,
+                    source: entrySource,
+                    sourceName: symbol.publicName,
+                    publicName: symbol.publicName,
+                    kind: symbol.kind,
+                    importer,
+                    message: '入口包含待登记的公开导出',
+                })
+            }
+        }
         for (const item of entry.exports) {
             const resolution = resolver.resolve(importer, item.source)
             if (resolution.kind === 'external') {

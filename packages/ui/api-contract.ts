@@ -966,6 +966,8 @@ export const API_CONTRACT: ApiContract = {
                 { source: './en', sourceName: 'en', publicName: 'en', kind: 'value' },
                 { source: './types', sourceName: 'Locale', publicName: 'Locale', kind: 'type' },
                 { source: './types', sourceName: 'CommandLocale', publicName: 'CommandLocale', kind: 'type' },
+                { source: './types', sourceName: 'SelectLocale', publicName: 'SelectLocale', kind: 'type' },
+                { source: './types', sourceName: 'BacktopLocale', publicName: 'BacktopLocale', kind: 'type' },
                 { source: './types', sourceName: 'ComboboxLocale', publicName: 'ComboboxLocale', kind: 'type' },
                 { source: './types', sourceName: 'PaginationLocale', publicName: 'PaginationLocale', kind: 'type' },
                 { source: './types', sourceName: 'CarouselLocale', publicName: 'CarouselLocale', kind: 'type' },
@@ -1000,6 +1002,7 @@ export const API_CONTRACT: ApiContract = {
                 { source: './types', sourceName: 'PricingSectionLocale', publicName: 'PricingSectionLocale', kind: 'type' },
                 { source: './types', sourceName: 'InputLocale', publicName: 'InputLocale', kind: 'type' },
                 { source: './types', sourceName: 'NumberInputLocale', publicName: 'NumberInputLocale', kind: 'type' },
+                { source: './types', sourceName: 'ImageLocale', publicName: 'ImageLocale', kind: 'type' },
                 { source: './types', sourceName: 'TextareaLocale', publicName: 'TextareaLocale', kind: 'type' },
                 { source: './types', sourceName: 'SwitchLocale', publicName: 'SwitchLocale', kind: 'type' },
                 { source: './types', sourceName: 'CheckboxLocale', publicName: 'CheckboxLocale', kind: 'type' },
@@ -2461,5 +2464,5 @@ export const API_CONTRACT_COUNTS = Object.freeze({
     composables: 30,
     rootExports: 678,
     composableExports: 109,
-    localeExports: 59,
+    localeExports: 62,
 })
