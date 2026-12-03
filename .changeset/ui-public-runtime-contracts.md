@@ -2,84 +2,33 @@
 "brutx-ui-vue": minor
 ---
 
-统一 Toast、命令式浮层和运行时清理的公开入口，并将 Form 的 vee-validate 最低版本提高到 4.15.1。
-
-#### 破坏性变更 · Toast 工厂与自定义展示
-
-**影响范围**  调用 `createToast(isFallback, options)`、调用 `clearAllTimers()`，或用队列 ID 管理分组提示展示的代码。
-
-**变更原因**  工厂随当前 Vue 作用域释放资源。分组合并时保留关闭按钮的焦点，并为当前展示重启倒计时。
-
-**迁移步骤**
-
-```ts
-// 升级前
-const toast = createToast(false, { grouping: true })
-toast.clearAllTimers()
-```
-
-```ts
-// 升级后
-import { createToast } from 'brutx-ui-vue'
-
-const toast = createToast({ grouping: true })
-```
-
-原来传 `true` 来跳过作用域销毁、且确实需要应用级队列时，通过 `app.use(BrutxUIPlugin, { toast: { grouping: true } })` 建立队列，组件内使用 `useToast()`。移除 `clearAllTimers()` 调用。需要清空队列时使用 `clearToasts()`。
-
-自定义容器原来可能通过队列 ID 标识并关闭展示：
-
-```vue
-<ToastContainer v-slot="{ toasts }">
-  <Toast
-    v-for="{ toast } in toasts"
-    :key="toast.id"
-    :title="toast.title"
-    @close="removeToast(toast.id)"
-  />
-</ToastContainer>
-```
-
-升级后使用默认作用域插槽提供的 `key` 标识每项的最外层节点，通过 `presentation-revision` 向 `Toast` 传递当前的 `revision`，并绑定同一轮展示的 `close`。分组合并时保留 `key`，上一轮展示的关闭回调失效。
-
-```vue
-<ToastContainer v-slot="{ toasts }">
-  <Toast
-    v-for="{ toast, key, revision, close } in toasts"
-    :key="key"
-    :title="toast.title"
-    :description="toast.description"
-    :variant="toast.variant"
-    :size="toast.size"
-    :duration="toast.duration"
-    :count="toast.count"
-    :presentation-revision="revision"
-    @close="close"
-  />
-</ToastContainer>
-```
-
-**自动迁移可行性**  调用点可去掉前置布尔参数。应用级队列的所有者与自定义插槽的渲染结构需人工确认。
+统一命令式浮层和运行时清理的公开入口，并将 Form 的 vee-validate 最低版本提高到 4.15.1。
 
 #### 破坏性变更 · 运行时销毁
 
 **影响范围**  导入 `destroyBrutxFallbacks` 或 `destroyMessageSystem` 的代码。
 
-**变更原因**  统一共享运行时清理入口，并明确 Message 的清理范围。
+**变更原因**  统一共享运行时清理入口，覆盖 fallback 实例、命令式浮层和共享音频运行时。Message 的专用清理只处理 Message fallback。
 
 **迁移步骤**
 
 ```ts
 // 升级前
 import { destroyBrutxFallbacks, destroyMessageSystem } from 'brutx-ui-vue'
+
+destroyBrutxFallbacks()
+// 如果只需清理 Message，单独调用 destroyMessageSystem()。
 ```
 
 ```ts
 // 升级后
 import { destroyBrutxUI, destroyMessageFallback } from 'brutx-ui-vue'
+
+destroyBrutxUI()
+// 如果只需清理 Message，单独调用 destroyMessageFallback()。
 ```
 
-`brutx-ui-vue/composables` 同样提供上述两个新名字。继续使用原子路径的项目按下例替换：
+`brutx-ui-vue/composables` 同样提供上述两个新名字。继续使用子路径的项目按下例替换：
 
 ```ts
 import { destroyBrutxUI } from 'brutx-ui-vue/destroyFallbacks'
@@ -152,21 +101,43 @@ const carousel = useCarousel({ autoplay: true })
 
 ```ts
 // 升级前
-import { renderImperative } from 'brutx-ui-vue'
+import { h } from 'vue'
+import { renderImperative, type RenderImperativeOptions } from 'brutx-ui-vue'
 
-const overlay = renderImperative(Notice, { title: '保存成功' }, { enableEsc: false })
+const Notice = () => h('output', '保存成功')
+const options: RenderImperativeOptions = { enableEsc: false }
+const overlay = renderImperative(Notice, {}, options)
 overlay.destroy()
 ```
 
 ```ts
 // 升级后
-import { mountOverlay } from 'brutx-ui-vue'
+import { h } from 'vue'
+import { mountOverlay, type MountOverlayOptions } from 'brutx-ui-vue'
 
-const overlay = mountOverlay(Notice, { title: '保存成功' }, { modal: false })
+const Notice = () => h('output', '保存成功')
+const options: MountOverlayOptions = { modal: false }
+const overlay = mountOverlay(Notice, {}, options)
 overlay.destroy()
 ```
 
-上例的选项类型为 `MountOverlayOptions`，显式配置 `modal: false` 以沿用原有的非模态行为。使用 `close(result)` 播放离场动画，使用 `destroy(result)` 立即卸载。未提供默认结果时，无参关闭或销毁以 `undefined` 结算。使用 `MountOverlayOptions<R>` 时须通过 `defaultResults: { close, destroy }` 同时指定两个默认值，返回 `OverlayInstanceHandle<R>`，结果可从 `overlay.promise` 读取。
+旧包装器默认以非模态方式挂载。迁移时显式设置 `modal: false` 来保留这一行为，并移除旧的 `enableEsc` 选项。使用 `close(result)` 播放离场动画，使用 `destroy(result)` 立即卸载。未提供默认结果时，无参关闭或销毁以 `undefined` 结算。句柄类型可由调用推导；如需具名类型，将 `RenderImperativeReturn` 迁移为 `OverlayInstanceHandle<R>`，其中 `R` 是 `overlay.promise` 的值类型。使用 `MountOverlayOptions<R>` 时须提供两种默认结果。
+
+```ts
+import { h } from 'vue'
+import { mountOverlay, type MountOverlayOptions } from 'brutx-ui-vue'
+
+type Result = 'dismissed' | 'destroyed'
+const options: MountOverlayOptions<Result> = {
+  modal: false,
+  defaultResults: { close: 'dismissed', destroy: 'destroyed' },
+}
+
+const Notice = () => h('output', '保存成功')
+const overlay = mountOverlay(Notice, {}, options)
+overlay.close()
+const result: Result = await overlay.promise
+```
 
 **自动迁移可行性**  可批量替换函数和类型。需确认原先的模态设置、Escape 处理和终态类型。
 

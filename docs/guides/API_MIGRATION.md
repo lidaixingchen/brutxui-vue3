@@ -26,7 +26,25 @@ Switch 通过 `v-model` 管理受控状态，通过 `defaultValue` 设置非受�
 <Switch :default-value="true" aria-label="接收通知" />
 ```
 
-自定义组合使用 `switchRootVariants({ variant, size })` 设置颜色与尺寸，滑钮使用 `switchThumbVariants()`。滑钮尺寸和行程由轨道尺寸、边框及间距派生。
+自定义组合在根节点设置颜色和尺寸。滑钮尺寸和行程由轨道尺寸、边框及间距派生。
+
+升级前：
+
+```ts
+import { switchRootVariants, switchThumbVariants } from 'brutx-ui-vue/switch'
+
+const rootClass = switchRootVariants({ variant: 'primary', shape: 'rocker', size: 'sm' })
+const thumbClass = switchThumbVariants({ shape: 'rocker', size: 'sm' })
+```
+
+升级后：
+
+```ts
+import { switchRootVariants, switchThumbVariants } from 'brutx-ui-vue/switch'
+
+const rootClass = switchRootVariants({ variant: 'primary', size: 'sm' })
+const thumbClass = switchThumbVariants()
+```
 
 可见名称通过 `id` 与 `Label for` 关联，或使用包裹式 Label；默认 locale 名称只在缺少显式名称和关联标签时生效。`ariaLabelledby` 可引用其他名称元素。需要原生表单提交时设置 `name`，通过 `value` 指定开启时的提交值（默认 `on`），通过 `required` 参与必填校验。
 
@@ -266,7 +284,7 @@ import { destroyMessageFallback } from 'brutx-ui-vue'
 import { destroyFallback } from 'brutx-ui-vue/useMessage'
 ```
 
-自定义 `ToastContainer` 原来若使用 `:key="toast.id"` 与 `@close="removeToast(toast.id)"`，现从默认作用域插槽取稳定的渲染 `key`，绑定当前展示的 `revision` 与 `close`。外层有包装节点时，把 `key` 绑定到包装节点，把 `revision` 通过 `presentation-revision` 传给 `Toast`。分组合并时沿用现有节点，取消上一轮离场并重启倒计时，上一轮关闭回调失效。
+自定义 `ToastContainer` 原来可通过普通默认插槽渲染 `useToast().toasts`，用 `:key="toast.id"` 标识节点并通过 `@close="removeToast(toast.id)"` 移除队列项。升级后，从默认作用域插槽取稳定的渲染 `key`，绑定当前展示的 `revision` 与 `close`。外层有包装节点时，把 `key` 绑定到包装节点，把 `revision` 通过 `presentation-revision` 传给 `Toast`。分组合并时沿用现有节点，取消上一轮离场并重启倒计时，上一轮关闭回调失效。
 
 ```vue
 <ToastContainer v-slot="{ toasts }">
@@ -310,6 +328,28 @@ const result: Result = await overlay.promise
 Node.js 直接加载 npm ESM 根入口时，还需安装 `vee-validate@^4.15.1` 和 `embla-carousel-vue@^8.6.0`。根入口会静态加载 Form 和 Carousel 相关模块，单独从根入口导入 `useTheme` 时也会加载。使用独立子路径（如 `brutx-ui-vue/useTheme`）可避开这两条依赖链。打包时，每个可选 peer 能否省略取决于构建能否去掉对应的导入链。
 
 **自动迁移可行性**  可批量替换已知导入、类型和参数。核对应用级 Toast 队列、自定义插槽、模态配置及业务结果类型。使用 Zod 适配器的应用同时更新 `@vee-validate/zod` 到 `^4.15.1`。
+
+## 应用运行上下文中的浮层挂载时机
+
+已安装 `BrutxUIPlugin` 的应用中，`app.runWithContext()` 创建的浮层在最外层回调结束后、该次调用返回前挂载。需要读取 DOM 时，将操作移到最外层调用之后。回调内可使用句柄关闭或销毁浮层。
+
+```ts
+import { mountOverlay } from 'brutx-ui-vue'
+
+const overlay = app.runWithContext(() => mountOverlay(Notice, props, { modal: false }))
+const status = document.getElementById('save-status')
+status?.scrollIntoView()
+```
+
+## DataTable 每页条数与行键
+
+只需设置每页初值时，把 `page-size` 改为 `default-page-size`。由父组件管理时用 `v-model:page-size`，或绑定 `:page-size` 并处理 `update:pageSize`。表格以父组件确认的值切片。用户在页尺寸选择器中的请求仍通过 `page-size-change` 发出，程序化调用 `pagination.setPageSize()` 通过 `update:pageSize` 请求更新。
+
+直接使用 `useDataTablePagination` 时，可写 ref 或 computed 的实际回写值决定每页条数。直接使用 `useDataTableSelection` 时，把原来作为配置 getter 的 `rowKey: () => keyField.value` 改成 `rowKey: computed(() => keyField.value)`，已有字段 ref 也可直接传。直接传入的函数按行取键，如 `rowKey: (row) => row.id`。
+
+## NumberInput 的空值
+
+清空后按 Enter 或失焦会提交 `null`。把原来使用 `ref(1)` 的绑定改为 `ref<number | null>(1)`，并将 `update:modelValue` 的参数类型改为 `number | null`。原生表单字段值为空字符串，设置 `required` 时校验失败。按应用接口约定处理空值的序列化。表单重置时，非受控字段恢复初值，受控字段恢复父组件提供的当前值。
 
 ## 公开入口与类型
 
