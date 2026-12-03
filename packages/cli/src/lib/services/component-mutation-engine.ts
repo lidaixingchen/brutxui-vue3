@@ -33,6 +33,7 @@ import {
     type WorkspaceDependencyInstallation,
 } from '../workspace/dependency-installation.js';
 import { CliError } from '../error.js';
+import { observeOperationCancellation, OperationCancelled } from '../operation-cancellation.js';
 import { collectRegistryComponentRequests, getInstalledRegistryRequest, parseComponentSpecifier } from '../registry-client.js';
 import { hasDependencyDeclarationChanges, isRegistrySelectionOnlyUpdate } from '../registry-source.js';
 import { findFilesReferencedByInstalledComponents } from './remove-service.js';
@@ -978,8 +979,12 @@ export class ComponentMutationEngine {
         const registrySelections: RegistrySelectionUpdate[] = [];
         let manifestUpdated = false;
         let dependenciesResult: DependencyInstallResult;
+        let cancellation: OperationCancelled | undefined;
+        const operationSignal = observeOperationCancellation();
         try {
+            operationSignal?.throwIfAborted();
             await transaction.lockProjectWrites();
+            operationSignal?.throwIfAborted();
             const previousManifest = await this.readMutationManifest(plan);
             const { mutations, installedFileContents } = await resolveMutations(previousManifest);
             const { items, packages, packagesByComponent } = this.resolveDependencyInputs(plan, previousManifest, mutations);
@@ -989,6 +994,7 @@ export class ComponentMutationEngine {
                 this.context, items, previousManifest, attemptedNpm, packagesByComponent,
                 options.dependencyInstallation, options.targetPackageName,
             );
+            operationSignal?.throwIfAborted();
             const npmInstallStates = pendingDependencyStates(dependencyPlan);
             const updatedNames = new Set(plan.items.filter(item => !plan.registrySelectionOnly?.has(item.name)).map(item => item.name));
             const retainedPaths = collectInstalledFilePaths(this.context, previousManifest, updatedNames);
@@ -1175,8 +1181,11 @@ export class ComponentMutationEngine {
                     options.callbacks?.onDependencyStart?.(packages);
                     outcome = await installPlannedDependencies(dependencyPlan);
                 } catch (error) {
-                    outcome = { completed: false, error: error instanceof Error ? error.message : String(error) };
+                    outcome = error instanceof OperationCancelled
+                        ? { completed: false, cancellation: error }
+                        : { completed: false, error: error instanceof Error ? error.message : String(error) };
                 }
+                cancellation = outcome.cancellation;
                 dependenciesResult = {
                     status: outcome.error === undefined ? 'installed' : 'failed',
                     packages: outcome.pendingPackages ?? packages,
@@ -1203,6 +1212,7 @@ export class ComponentMutationEngine {
             } catch (rollbackError: unknown) {
                 rollbackErrorMessage = rollbackError instanceof Error ? rollbackError.message : String(rollbackError);
             }
+            if (error instanceof OperationCancelled && !rollbackFailures.length && !rollbackErrorMessage) throw error;
 
             const rollbackDetails: string = rollbackFailures.length > 0
                 ? `rollback was incomplete; inspect paths with rollback failures: ${rollbackFailures.join(', ')}`
@@ -1228,6 +1238,8 @@ export class ComponentMutationEngine {
             });
         }
 
+        if (cancellation) throw cancellation;
+        operationSignal?.throwIfAborted();
         return {
             succeeded,
             skipped,

@@ -16,6 +16,7 @@ import { getInstalledComponents } from '../lib/services/diff-service.js';
 import { collectRegistryComponentRequests, getInstalledRegistryRequest, isRegistryVersionAlias, parseComponentSpecifier } from '../lib/registry-client.js';
 import { withRegistryOperationCache } from '../lib/storage/cache-storage.js';
 import { resolveRegistrySources } from '../lib/registry-source.js';
+import { OperationCancelled } from '../lib/operation-cancellation.js';
 
 function reportConflicts(conflicts: ReadonlyArray<{ component: string; conflictFiles: string[] }>, ci?: boolean): void {
     if (conflicts.length === 0) return;
@@ -275,7 +276,8 @@ async function updateInner(components: string[], options: UpdateOptions, cwd: st
         if (result.dependencies.status === 'failed') spinner?.warn('Component files applied. Dependencies still need installation.');
         else spinner?.succeed(`Updated ${result.succeeded.length} component(s)`);
     } catch (err) {
-        spinner?.fail('Failed to update components');
+        if (err instanceof OperationCancelled) spinner?.stop();
+        else spinner?.fail('Failed to update components');
         throw err;
     }
 

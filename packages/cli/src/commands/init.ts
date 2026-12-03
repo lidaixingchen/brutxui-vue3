@@ -4,6 +4,7 @@ import { DiskFileSystemAdapter } from '../lib/fs/index.js';
 import { FileTransaction } from '../lib/file-transaction.js';
 import { mergeDryRun, printDryRunAction } from '../lib/global-dry-run.js';
 import { applyDependencyStep, describeDependencyStep, planInitialization } from '../lib/services/init-plan.js';
+import { observeOperationCancellation, OperationCancelled } from '../lib/operation-cancellation.js';
 import {
     applyProjectInitializationFiles,
     type ProjectInitializationResult,
@@ -245,6 +246,7 @@ export async function init(options: InitOptions & { dryRun?: boolean }): Promise
             return;
         }
 
+        observeOperationCancellation()?.throwIfAborted();
         initialization = await applyProjectInitializationFiles(plan.files, transaction);
         await transaction.commit();
     } catch (error) {
@@ -252,7 +254,7 @@ export async function init(options: InitOptions & { dryRun?: boolean }): Promise
         if (rollbackFailures.length > 0) {
             logger.error(`Rollback failed for: ${rollbackFailures.join(', ')}`);
         }
-        if (error instanceof CliError) throw error;
+        if (error instanceof CliError || error instanceof OperationCancelled) throw error;
         const message = error instanceof Error ? error.message : String(error);
         throw new CliError(message, { code: 'WRITE_FAILED', cause: error });
     }
@@ -274,14 +276,17 @@ export async function init(options: InitOptions & { dryRun?: boolean }): Promise
         const command = describeDependencyStep(step);
         logger.info(`Installing dependencies in ${step.cwd} (${command})`);
         try {
+            observeOperationCancellation()?.throwIfAborted();
             await applyDependencyStep(step);
             logger.success(`Dependencies installed in ${step.cwd}`);
         } catch (error) {
+            if (error instanceof OperationCancelled) throw error;
             const message = error instanceof Error ? error.message : String(error);
             failures.push(`${step.cwd} (${message})`);
             logger.warn(`Retry init or run this command in ${step.cwd}:\n${command}`);
         }
     }
+    observeOperationCancellation()?.throwIfAborted();
     if (failures.length > 0) {
         throw new CliError(`Dependency installation failed in ${failures.join(', ')}. Re-run init with the same options to finish setup.`);
     }

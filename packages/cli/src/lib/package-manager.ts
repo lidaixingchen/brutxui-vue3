@@ -34,7 +34,6 @@ export async function installPackages(
     const sanitized = packages.map(sanitizePackageName);
     const [command, ...baseArgs] = INSTALL_COMMANDS[packageManager].split(' ');
 
-    // SIGINT 处理（转发 + 等待子进程 close 自然退出，退出码 130）由 runProcess 统一实现
     await runProcess(command, [...baseArgs, '--', ...sanitized], {
         cwd,
         stdio: 'pipe',

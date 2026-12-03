@@ -27,6 +27,7 @@ import { withRegistryOperationCache } from '../lib/storage/cache-storage.js';
 import type { WorkspaceTarget } from '../lib/workspace/target-resolver.js';
 import type { WorkspaceTopology } from '../lib/types.js';
 import { DiskFileSystemAdapter } from '../lib/fs/index.js';
+import { OperationCancelled } from '../lib/operation-cancellation.js';
 
 function validateComponents(components: string[], hasCustomRegistry: boolean): void {
     const MAX_COMPONENT_NAME_LENGTH = 100;
@@ -359,6 +360,10 @@ async function addInner(
         }
 
     } catch (error: unknown) {
+        if (error instanceof OperationCancelled) {
+            spinner?.stop();
+            throw error;
+        }
         spinner?.fail('Failed to add components');
         if (error instanceof CliError) {
             throw error;

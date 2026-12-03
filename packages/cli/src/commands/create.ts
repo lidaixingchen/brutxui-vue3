@@ -11,6 +11,7 @@ import {
 } from '../lib/index.js';
 import { isGlobalDryRun, printDryRunAction } from '../lib/global-dry-run.js';
 import { runProcess } from '../lib/run-process.js';
+import { observeOperationCancellation, OperationCancelled } from '../lib/operation-cancellation.js';
 import { init } from './init.js';
 
 const TEMPLATES: Record<CreateTemplate, string> = {
@@ -23,7 +24,6 @@ function runCommand(
     args: string[],
     cwd: string,
 ): Promise<void> {
-    // SIGINT 处理（转发 + 等待子进程 close 自然退出，退出码 130）由 runProcess 统一实现
     return runProcess(command, args, { cwd });
 }
 
@@ -110,6 +110,7 @@ export async function create(projectName: string, options: CreateOptions): Promi
     try {
         await scaffoldProject(projectName, template, baseCwd);
     } catch (error) {
+        if (error instanceof OperationCancelled) throw error;
         // 脚手架可能留下半成品目录；清理后重新抛出，保证失败后可以直接重试
         // （否则重试会命中上面的 pathExists 检查报 "Directory already exists"）
         await defaultDiskFs.remove(projectDir).catch(() => {});
@@ -124,6 +125,7 @@ export async function create(projectName: string, options: CreateOptions): Promi
         const { command, args } = getInstallCommand(packageManager);
         await runCommand(command, args, projectDir);
     } catch (error) {
+        if (error instanceof OperationCancelled) throw error;
         await defaultDiskFs.remove(projectDir).catch(() => {});
         const message = error instanceof Error ? error.message : String(error);
         throw new CliError(`Failed to install dependencies: ${message}`);
@@ -134,6 +136,7 @@ export async function create(projectName: string, options: CreateOptions): Promi
     logger.newLine();
 
     try {
+        observeOperationCancellation()?.throwIfAborted();
         await init({
             cwd: projectDir,
             yes: true,
@@ -142,6 +145,7 @@ export async function create(projectName: string, options: CreateOptions): Promi
             packageManager,
         });
     } catch (error) {
+        if (error instanceof OperationCancelled) throw error;
         // 与 scaffold/install 步骤一致：包装为带操作上下文的 CliError。
         // init 抛出的 CliError 保留其 code/exitCode/cause，避免丢失错误语义。
         // 此时脚手架与依赖安装已完成，目录已存在且可恢复：明确告知用户，避免误以为项目不可用

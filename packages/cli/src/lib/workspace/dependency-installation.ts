@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import type { NpmDependencyRegistration, PendingNpmInstallState } from '../manifest.js';
+import { observeOperationCancellation, OperationCancelled } from '../operation-cancellation.js';
 import type { ProjectContext } from '../project-context.js';
 import type { BrutxManifest, NpmDependencyTarget, NpmDependencyWorkspace, RegistryItem, WorkspaceTopology } from '../types.js';
 import { PackageManagerAdapter, type CommandExecutionSpec } from './package-manager-adapter.js';
@@ -53,6 +54,7 @@ interface DependencyPlan {
 }
 
 interface DependencyOutcome {
+    cancellation?: OperationCancelled;
     manualCommand?: string;
     error?: string;
     pendingPackages?: string[];
@@ -373,8 +375,10 @@ export async function installPlannedDependencies(plan: DependencyPlan): Promise<
     let completed = false;
     for (const [key, { command, packages, workspaceTarget }] of plan.batches) {
         try {
+            observeOperationCancellation()?.throwIfAborted();
             await PackageManagerAdapter.executeInstall(command);
         } catch (error) {
+            if (error instanceof OperationCancelled) return { cancellation: error, completed };
             const message = error instanceof Error ? error.message : String(error);
             failures.push(workspaceTarget ? `"${workspaceTarget}": ${message}` : message);
             for (const dependency of packages) pendingPackages.add(dependency);

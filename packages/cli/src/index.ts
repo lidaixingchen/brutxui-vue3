@@ -4,6 +4,7 @@ import { CliError } from './lib/error.js';
 import { getCliErrorAdvice } from './lib/error-advice.js';
 import { printDryRunAction, setGlobalDryRun } from './lib/global-dry-run.js';
 import { logger, VERBOSE_LEVEL_NONE, VERBOSE_LEVEL_STEP, VERBOSE_LEVEL_TRACE } from './lib/logger.js';
+import { OperationCancelled, withOperationCancellation } from './lib/operation-cancellation.js';
 
 const require = createRequire(import.meta.url);
 const pkg = require('../package.json');
@@ -39,7 +40,7 @@ program
     .option('--workspace-root <path>', 'Specify the workspace root directory')
     .action(async (...args: Parameters<typeof import('./commands/init.js').init>) => {
         const { init } = await import('./commands/init.js');
-        return init(...args);
+        return withOperationCancellation(() => init(...args));
     });
 
 program
@@ -62,7 +63,7 @@ program
     .option('--shared', 'Target the shared UI package in a monorepo', false)
     .action(async (...args: Parameters<typeof import('./commands/add.js').add>) => {
         const { add } = await import('./commands/add.js');
-        return add(...args);
+        return withOperationCancellation(() => add(...args));
     });
 
 program
@@ -123,7 +124,7 @@ program
     .option('--ci', 'Run in CI mode, exit with code 1 on unresolved conflicts', false)
     .action(async (...args: Parameters<typeof import('./commands/update.js').update>) => {
         const { update } = await import('./commands/update.js');
-        return update(...args);
+        return withOperationCancellation(() => update(...args));
     });
 
 program
@@ -178,7 +179,7 @@ program
     .option('-y, --yes', 'Skip confirmation prompts', false)
     .action(async (...args: Parameters<typeof import('./commands/create.js').create>) => {
         const { create } = await import('./commands/create.js');
-        return create(...args);
+        return withOperationCancellation(() => create(...args));
     });
 
 const registryCmd = program
@@ -267,6 +268,11 @@ async function main(): Promise<void> {
     try {
         await program.parseAsync(preprocessedArgv);
     } catch (error) {
+        if (error instanceof OperationCancelled) {
+            logger.error(error.message);
+            process.exitCode = error.exitCode;
+            return;
+        }
         const verbose = program.opts().verbose as boolean;
 
         if (error instanceof CliError) {
