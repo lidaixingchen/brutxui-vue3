@@ -909,6 +909,9 @@ description: BrutxUI 版本更新记录入口。
 
 ### 🐛 Bug Fixes
 
+* **tokens:** 让浮层继承文档根元素的层级令牌 ([85d18ab](https://github.com/lidaixingchen/brutxui-vue3/commit/85d18aba70a4551a340a4aa112e370ebdad71a93))
+* **cli:** 完整输出诊断预览和告警 ([6c4b2eb](https://github.com/lidaixingchen/brutxui-vue3/commit/6c4b2eb2d9c97ec822fda3575193dbd0ad8911c8))
+* **registry:** 在独立线程加载 TypeScript 构建入口 ([0d80e16](https://github.com/lidaixingchen/brutxui-vue3/commit/0d80e16937b4e1e4e6af6bf4128a4a38c0d1bab6))
 * **testing:** 按候选包版本生成消费者锁文件 ([5deb461](https://github.com/lidaixingchen/brutxui-vue3/commit/5deb4612e0950eaabb0045782981ad9fc1d91127))
 * **release:** 原子推进发布引用与暂存区 ([fc7db06](https://github.com/lidaixingchen/brutxui-vue3/commit/fc7db06de95840276df63cdd9a750397d63d4aa4))
 * **theme:** 还原宿主最近声明的主题样式 ([4029474](https://github.com/lidaixingchen/brutxui-vue3/commit/402947439fa7a4c866db66aef5719eded0169c5c))
@@ -1127,6 +1130,8 @@ description: BrutxUI 版本更新记录入口。
 
 ### 📝 Documentation
 
+* **theme:** 对齐层级默认值与浮层覆盖用法 ([87da642](https://github.com/lidaixingchen/brutxui-vue3/commit/87da64260e59ee0c142e9a612e723b5d53d687cf))
+* **release:** 同步候选包验收的发行记录 ([29f3976](https://github.com/lidaixingchen/brutxui-vue3/commit/29f3976e7104b21af29caacb1aaf7920eba096f1))
 * 对齐分发、组件开发与发布操作手册 ([cd94104](https://github.com/lidaixingchen/brutxui-vue3/commit/cd94104fdf571586cc1a156ecd96f2e481d8717d))
 * **site:** 同步双语组件和安装升级指南 ([dee1676](https://github.com/lidaixingchen/brutxui-vue3/commit/dee16761bc58f72ee6508c451d2d7bf3470f87bd))
 * **skill:** 同步组件与命令行的集成示例 ([8e9b598](https://github.com/lidaixingchen/brutxui-vue3/commit/8e9b5989225c6666637abdadfc0a61efeb211d3f))
