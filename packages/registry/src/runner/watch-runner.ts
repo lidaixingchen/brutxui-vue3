@@ -48,10 +48,10 @@ export interface RegistryWorkerInputs {
 export function runBuildInWorker(options: RunnerOptions, buildInputs?: Set<string>): Promise<void> {
     return new Promise((resolve, reject) => {
         // 每次构建使用独立的模块缓存，读取共享源码及公开契约的当前内容。
-        const worker = new Worker(new URL('./build-worker.ts', import.meta.url), {
+        const worker = new Worker(new URL('./build-worker.mjs', import.meta.url), {
             workerData: { options, collectInputs: Boolean(buildInputs) } satisfies RegistryWorkerData,
             argv: process.argv.slice(2),
-            execArgv: ['--import', import.meta.resolve('tsx')],
+            execArgv: [],
         });
         let failure: unknown;
         if (buildInputs) {
