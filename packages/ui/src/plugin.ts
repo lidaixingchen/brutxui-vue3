@@ -4,7 +4,7 @@ import { LOCALE_INJECTION_KEY } from './composables/useLocale'
 import { zhCN } from './locales/zh-CN'
 import { vLoading } from './directives/loading'
 import { isClient } from './lib/env'
-import { setGlobalApp } from './lib/app-context'
+import { setGlobalApp, trackAppContextRuns } from './lib/app-context'
 import { trackOverlayOwner } from './lib/render-imperative'
 export { getGlobalAppContext } from './lib/app-context'
 import { installToast } from './composables/useToast'
@@ -29,6 +29,7 @@ export const BrutxUIPlugin = {
         app.provide(THEME_KEY, theme)
 
         if (isClient) {
+            trackAppContextRuns(app)
             trackOverlayOwner(app)
             app.onUnmount(theme.destroy)
         }

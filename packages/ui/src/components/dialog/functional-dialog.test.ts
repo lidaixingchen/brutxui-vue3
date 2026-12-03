@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { nextTick, h } from 'vue'
+import { createApp, defineComponent, inject, nextTick, h, type FunctionalComponent, type PropType } from 'vue'
+import { destroyAllOverlays } from '@/lib/render-imperative'
 import { showDialog, type DialogResult } from './functional'
 
 describe('Functional Dialog APIs (showDialog)', () => {
@@ -9,6 +10,7 @@ describe('Functional Dialog APIs (showDialog)', () => {
     })
 
     afterEach(() => {
+        destroyAllOverlays()
         document.body.innerHTML = ''
         vi.useRealTimers()
     })
@@ -80,6 +82,74 @@ describe('Functional Dialog APIs (showDialog)', () => {
 
         const outcome = await promise
         expect(outcome).toEqual({ action: 'confirm' })
+    })
+
+    it('为直接传入的函数组件解析 props、attrs 和组件注入', async () => {
+        interface FooterProps {
+            label?: string
+            close: (result?: DialogResult<number>) => void
+        }
+        const identity = Symbol('identity')
+        const app = createApp({ render: () => null }).provide(identity, 'App value')
+        app.mount(document.createElement('div'))
+        const fallbackContext = { attrs: { fallback: true }, emit: () => {}, slots: {} }
+        const Content: FunctionalComponent<{ label?: string }> = ({ label }, context = fallbackContext) =>
+            h('output', `${label} / ${inject(identity)} / ${Object.keys(context.attrs).length}`)
+        Content.props = { label: { type: String, default: 'Body' } }
+        const Footer: FunctionalComponent<FooterProps> = ({ close, label }, { attrs }) =>
+            h('button', { onClick: () => close({ action: 'confirm', data: 42 }) },
+                `${label} / ${Object.keys(attrs).length}`)
+        const footerProps: FunctionalComponent<FooterProps>['props'] = {
+            close: { type: Function as PropType<FooterProps['close']>, required: true },
+            label: { type: String, default: 'Confirm' },
+        }
+        Object.defineProperty(Footer, 'props', { value: footerProps })
+
+        try {
+            const instance = showDialog<number>({
+                title: 'Functional components', description: 'Renderer context',
+                content: Content, footer: Footer, appContext: app._context,
+            })
+            await nextTick()
+            expect(document.querySelector('output')?.textContent).toBe('Body / App value / 0')
+            const button = Array.from(document.querySelectorAll('button'))
+                .find(element => element.textContent === 'Confirm / 0')
+            expect(button).toBeDefined()
+            button?.click()
+            await expect(instance.promise).resolves.toEqual({ action: 'confirm', data: 42 })
+        } finally {
+            app.unmount()
+        }
+    })
+
+    it('渲染工厂返回的组件和字符串，并向带默认参数的页脚工厂传入 close', async () => {
+        const Content = defineComponent(() => () => h('output', 'Stateful body'))
+        const fallbackClose = vi.fn()
+        const instance = showDialog({
+            title: 'Slot factories', description: 'Rendered values',
+            content: () => Content,
+            footer: ({ close }: { close: (result?: DialogResult) => void } = { close: fallbackClose }) =>
+                h('button', { onClick: () => close() }, 'Close from footer'),
+        })
+        await nextTick()
+        expect(document.querySelector('output')?.textContent).toBe('Stateful body')
+        const button = Array.from(document.querySelectorAll('button'))
+            .find(element => element.textContent === 'Close from footer')
+        expect(button).toBeDefined()
+        button?.click()
+        await expect(instance.promise).resolves.toEqual({ action: 'close' })
+        expect(fallbackClose).not.toHaveBeenCalled()
+        await nextTick()
+        vi.advanceTimersByTime(300)
+
+        const text = showDialog({
+            title: 'Text factory', description: 'Rendered values',
+            content: () => 'Body string', footer: () => 'Footer string',
+        })
+        await nextTick()
+        expect(Array.from(document.querySelectorAll('.text-sm.font-medium.leading-relaxed'), element => element.textContent))
+            .toEqual(['Body string', 'Footer string'])
+        text.destroy()
     })
 
     it('handles onCancel callback only when action is cancel', async () => {

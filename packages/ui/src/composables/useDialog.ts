@@ -1,4 +1,5 @@
 import { ref, readonly, onUnmounted, getCurrentInstance, type Ref } from 'vue'
+import { getRunningAppContext } from '@/lib/app-context'
 import { captureImperativeAppContext } from '@/lib/render-imperative'
 import {
     showDialog,
@@ -21,20 +22,20 @@ export interface UseDialogReturn {
  * 组合式 Dialog 管理接口
  */
 export function useDialog(): UseDialogReturn {
+    const component = getRunningAppContext() ? null : getCurrentInstance()
     const instanceContext = captureImperativeAppContext()
     const isOpen = ref(false)
     let currentInstance: DialogInstance<unknown> | null = null
+    let closeOnUnmount = false
 
     const show = <T = unknown>(options?: ShowDialogOptions<T>): DialogInstance<T> => {
         if (currentInstance) {
             currentInstance.close()
         }
+        const appContext = options?.appContext ?? getRunningAppContext() ?? instanceContext
         let instance: DialogInstance<T>
         try {
-            instance = showDialog<T>({
-                ...options,
-                appContext: options?.appContext ?? instanceContext,
-            })
+            instance = showDialog<T>({ ...options, appContext })
         } catch (error) {
             // showDialog 同步抛错时恢复状态
             currentInstance = null
@@ -42,6 +43,7 @@ export function useDialog(): UseDialogReturn {
             throw error
         }
         currentInstance = instance as DialogInstance<unknown>
+        closeOnUnmount = component !== null && appContext?.app === component.appContext.app
         isOpen.value = true
         const cleanup = () => {
             if (currentInstance === instance) {
@@ -60,9 +62,9 @@ export function useDialog(): UseDialogReturn {
         }
     }
 
-    if (getCurrentInstance()) {
+    if (component) {
         onUnmounted(() => {
-            currentInstance?.close()
+            if (closeOnUnmount) currentInstance?.close()
         })
     }
 

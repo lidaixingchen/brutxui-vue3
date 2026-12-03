@@ -6,6 +6,7 @@ import {
     h,
     getCurrentInstance,
     inject,
+    onErrorCaptured,
     provide,
     type App,
     type Component,
@@ -18,7 +19,7 @@ import {
     DEFAULT_OVERLAY_Z_INDEX,
     OVERLAY_Z_INDEX_STEP,
 } from './defaults'
-import { getGlobalAppContext } from './app-context'
+import { getGlobalAppContext, getRunningAppContext, mountAfterAppContext } from './app-context'
 import {
     addActiveModalLayer,
     imperativeOverlayContextKey,
@@ -28,7 +29,7 @@ import {
 import { FALLBACK_LOCALE_INJECTION_KEY, LOCALE_INJECTION_KEY } from '../composables/useLocale'
 
 interface OverlayHostOptions {
-    /** 注入的 AppContext，默认自动继承当前组件实例或全局 AppContext */
+    /** 注入的 AppContext，默认继承应用运行上下文、当前组件实例或全局 AppContext */
     appContext?: AppContext
     /** 共享宿主可独立于提供注入上下文的应用存活。 */
     scope?: 'app' | 'global'
@@ -109,6 +110,9 @@ function destroyOverlays(overlays: Set<() => void>): void {
 }
 
 export function captureImperativeAppContext(): AppContext | undefined {
+    const runningContext = getRunningAppContext()
+    if (runningContext) return runningContext
+
     const appContext = getCurrentInstance()?.appContext
     if (!appContext) return
 
@@ -192,6 +196,7 @@ export function mountOverlay<P extends object = Record<string, unknown>, R = unk
     let isClosed = false
     let isDestroyed = false
     let isMounting = false
+    let mountFailure: { error: unknown } | undefined
     let destroyTimer: ReturnType<typeof setTimeout> | undefined
 
     let resolvePromise!: (val: R | undefined) => void
@@ -235,7 +240,7 @@ export function mountOverlay<P extends object = Record<string, unknown>, R = unk
 
         if (isDestroyed) return
 
-        const transitionMs = options.transitionDuration ?? DEFAULT_DIALOG_TRANSITION_MS
+        const transitionMs = container.parentNode ? options.transitionDuration ?? DEFAULT_DIALOG_TRANSITION_MS : 0
         if (transitionMs > 0) {
             destroyTimer = setTimeout(handleDestroy, transitionMs)
         } else {
@@ -278,7 +283,30 @@ export function mountOverlay<P extends object = Record<string, unknown>, R = unk
     activeOverlays.add(handleDestroy)
     owner?.overlays.add(handleDestroy)
 
-    // 构建包装组件，为 propsFactory 或普通 props 提供响应式与生命周期绑定
+    const OverlayContent = () => {
+        const context = {
+            isOpen,
+            zIndex: calculatedZIndex,
+            close: handleClose,
+            destroy: handleDestroy,
+            resolve: resolvePromise,
+        }
+
+        const resolvedProps = typeof propsOrFactory === 'function'
+            ? (propsOrFactory as OverlayPropsFactory<P, R>)(context)
+            : {
+                ...propsOrFactory,
+                open: isOpen.value,
+                'onUpdate:open': (val: boolean) => {
+                    if (!val) handleClose()
+                },
+                zIndex: calculatedZIndex,
+                onClose: () => handleClose(),
+                onDestroy: () => handleDestroy(),
+            }
+
+        return h(component, resolvedProps)
+    }
     const WrapperComponent = defineComponent({
         name: 'ImperativeOverlayWrapper',
         setup() {
@@ -286,30 +314,14 @@ export function mountOverlay<P extends object = Record<string, unknown>, R = unk
                 anchor: invokingElement instanceof HTMLElement ? invokingElement : null,
                 order,
             })
-            return () => {
-                const context = {
-                    isOpen,
-                    zIndex: calculatedZIndex,
-                    close: handleClose,
-                    destroy: handleDestroy,
-                    resolve: resolvePromise,
-                }
-
-                const resolvedProps = typeof propsOrFactory === 'function'
-                    ? (propsOrFactory as OverlayPropsFactory<P, R>)(context)
-                    : {
-                        ...propsOrFactory,
-                        open: isOpen.value,
-                        'onUpdate:open': (val: boolean) => {
-                            if (!val) handleClose()
-                        },
-                        zIndex: calculatedZIndex,
-                        onClose: () => handleClose(),
-                        onDestroy: () => handleDestroy(),
-                    }
-
-                return h(component, resolvedProps)
-            }
+            onErrorCaptured((error) => {
+                const config = resolvedAppContext?.config
+                const throwsUnhandledError = import.meta.env.DEV || config?.throwUnhandledErrorInProduction
+                if (!isMounting || config?.errorHandler || !throwsUnhandledError) return undefined
+                mountFailure ??= { error }
+                return false
+            })
+            return () => h(OverlayContent)
         },
     })
 
@@ -318,18 +330,25 @@ export function mountOverlay<P extends object = Record<string, unknown>, R = unk
         vnode.appContext = resolvedAppContext
     }
 
-    try {
-        isMounting = true
-        doc.body!.appendChild(container)
-        render(vnode, container)
-    } catch (err) {
-        rejectPromise(err)
-        handleDestroy()
-        throw err
-    } finally {
-        isMounting = false
-        if (isDestroyed) unmount()
-    }
+    mountAfterAppContext(() => {
+        if (isClosed) return
+        try {
+            isMounting = true
+            doc.body!.appendChild(container)
+            render(vnode, container)
+            // 先让 Vue 退出组件的 setup，再传播首次渲染错误。
+            if (mountFailure) throw mountFailure.error
+        } catch (err) {
+            rejectPromise(err)
+            // 挂载异常同步抛出，句柄可能尚未交给调用者。
+            void promise.catch(() => {})
+            handleDestroy()
+            throw err
+        } finally {
+            isMounting = false
+            if (isDestroyed) unmount()
+        }
+    })
 
     return {
         close: handleClose,

@@ -1,4 +1,4 @@
-import { h, defineComponent, isVNode, type Component, type VNode, type AppContext } from 'vue'
+import { h, defineComponent, isVNode, type Component, type FunctionalComponent, type VNode, type VNodeChild, type AppContext } from 'vue'
 import { DialogRoot } from 'reka-ui'
 import DialogEnhanced from './DialogEnhanced.vue'
 import DialogHeader from './DialogHeader.vue'
@@ -56,18 +56,37 @@ export interface ShowDialogOptions<T = unknown> {
 
 export type DialogInstance<T = unknown> = OverlayInstanceHandle<DialogResult<T> | undefined>
 
-function renderSlot(slotVal: RenderableContent | undefined): VNode | null {
-    if (!slotVal) return null
-    if (typeof slotVal === 'string') {
-        return h('div', { class: 'text-sm font-medium leading-relaxed' }, slotVal)
+type DialogRenderValue = VNodeChild | Component
+type DialogRenderFunction = (
+    props: Record<string, unknown>,
+    context: Parameters<FunctionalComponent>[1],
+) => DialogRenderValue
+
+const slotComponents = new WeakMap<DialogRenderFunction, FunctionalComponent>()
+
+function asSlotComponent(render: DialogRenderFunction): FunctionalComponent {
+    const existing = slotComponents.get(render)
+    if (existing) return existing
+
+    // Vue 读取原函数的静态声明，包装函数保留渲染上下文参数并处理工厂返回值。
+    const component: FunctionalComponent = (props, context) => renderSlot(render(props, context))
+    Object.setPrototypeOf(component, render)
+    slotComponents.set(render, component)
+    return component
+}
+
+function renderSlot<T>(value: DialogRenderValue | ShowDialogOptions<T>['footer'], props?: Record<string, unknown>): VNodeChild {
+    if (typeof value === 'string') {
+        return value ? h('div', { class: 'text-sm font-medium leading-relaxed' }, value) : null
     }
-    if (typeof slotVal === 'function') {
-        return renderSlot((slotVal as () => RenderableContent)())
+    if (typeof value === 'function') {
+        const component = '__vccOpts' in value ? value as Component : asSlotComponent(value as DialogRenderFunction)
+        return h(component, props)
     }
-    if (isVNode(slotVal)) {
-        return slotVal
+    if (value && typeof value === 'object' && !isVNode(value) && !Array.isArray(value)) {
+        return h(value)
     }
-    return h(slotVal as Component)
+    return value
 }
 
 function getDialogEnhancedProps<T>(options: ShowDialogOptions<T>): Record<string, unknown> {
@@ -116,6 +135,9 @@ export function showDialog<T = unknown>(options: ShowDialogOptions<T> = {}): Dia
     let overlayContext: {
         close: (result?: DialogResult<T>) => void
     } | null = null
+    const footerProps = {
+        close: (result: DialogResult<T> = { action: 'close' }) => overlayContext?.close(result),
+    }
 
     const DialogImperativeWrapper = defineComponent({
         name: 'DialogImperativeWrapper',
@@ -124,18 +146,6 @@ export function showDialog<T = unknown>(options: ShowDialogOptions<T> = {}): Dia
         },
         emits: ['update:open'],
         setup(props, { emit }) {
-            const handleFooterSlot = () => {
-                if (!options.footer) return null
-                if (typeof options.footer === 'function') {
-                    const renderFn = options.footer as (ctx: { close: (result?: DialogResult<T>) => void }) => RenderableContent
-                    const res = renderFn({
-                        close: (result = { action: 'close' }) => overlayContext?.close(result),
-                    })
-                    return renderSlot(res)
-                }
-                return renderSlot(options.footer as RenderableContent)
-            }
-
             return () => {
                 return h(
                     DialogRoot,
@@ -174,7 +184,7 @@ export function showDialog<T = unknown>(options: ShowDialogOptions<T> = {}): Dia
                                             : null,
                                         options.footer
                                             ? h(DialogFooter, null, {
-                                                  default: handleFooterSlot,
+                                                  default: () => renderSlot(options.footer, footerProps),
                                               })
                                             : null,
                                     ],

@@ -205,6 +205,14 @@ interface ShowDialogOptions {
 | `zIndex` | `number` | — | Custom z-index |
 | `class` | `string` | — | Custom CSS class |
 
+### Application context for imperative overlays
+
+`mountOverlay()`, `showDialog()`, and `showMessageBox()` use an explicit `appContext` first, followed by the innermost `app.runWithContext()` for an app that has installed `BrutxUIPlugin`. Calls from components can inherit their app and the locale provided by their ancestors. `useDialog()` and `useMessageBox()` capture their creation context for use after leaving it. Calls without a caller context use the most recently installed app that is still live. Unmounting an app cleans up overlays scoped to that app.
+
+With the plugin installed, `mountOverlay()` returns its handle inside the synchronous `runWithContext()` callback. Calling `close()` or `destroy()` there can settle an overlay before it mounts. After the outermost callback finishes and Vue exits the app context, the overlay mounts synchronously before `runWithContext()` returns. Its props factory first reads state at that point. Child components follow their own rendering lifecycle. If Vue throws during mounting, `runWithContext()` throws synchronously and any still-pending `promise` for the failed overlay rejects. If both the callback and mounting throw, the synchronous error is the callback's error.
+
+These context and mounting guarantees apply to `runWithContext()` call stacks on apps with the plugin installed. An app without the plugin can specify ownership by passing `appContext` explicitly outside its `runWithContext()` callback. An asynchronous callback leaves Vue's app context when it resumes after its first `await`.
+
 ### MessageBoxOptions
 
 ```ts

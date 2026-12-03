@@ -1,3 +1,4 @@
+import { getRunningAppContext } from '@/lib/app-context'
 import { captureImperativeAppContext } from '@/lib/render-imperative'
 import {
     showMessageBox,
@@ -28,7 +29,7 @@ export function useMessageBox(): UseMessageBoxReturn {
         return {
             ...defaults,
             ...opts,
-            appContext: opts?.appContext ?? defaults?.appContext ?? instanceContext,
+            appContext: opts?.appContext ?? defaults?.appContext ?? getRunningAppContext() ?? instanceContext,
         }
     }
 
