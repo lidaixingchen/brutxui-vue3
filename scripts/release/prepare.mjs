@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { chmodSync, copyFileSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
+import { createInterface } from 'node:readline';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { readPassedReleaseCheck } from './check-record.mjs';
 
@@ -93,22 +94,44 @@ function parentOf(head, options) {
     return others.length ? undefined : parent;
 }
 
+function commonGitDir() {
+    return gitOutput(['rev-parse', '--path-format=absolute', '--git-common-dir']).trim();
+}
+
 function releaseStatePath() {
-    return path.join(gitOutput(['rev-parse', '--path-format=absolute', '--git-common-dir']).trim(), CHANGELOG_PLAN_FILE);
+    return path.join(commonGitDir(), CHANGELOG_PLAN_FILE);
 }
 
 function worktreeGitDir() {
     return gitOutput(['rev-parse', '--absolute-git-dir']).trim();
 }
 
+function selectedHeadRef() {
+    const result = git(['symbolic-ref', '--quiet', 'HEAD']);
+    if (result.status === 1) return 'HEAD';
+    if (result.status !== 0) fail(`无法读取当前 Git 分支：${result.stderr}`);
+    return result.stdout.trim();
+}
+
+function planStagingPath(stateFile, id) {
+    return `${stateFile}.${id}`;
+}
+
 function saveReleasePlan(stateFile, pending) {
-    const stagingFile = `${stateFile}.${pending.id}`;
+    const stagingFile = planStagingPath(stateFile, pending.id);
     writeFileSync(stagingFile, JSON.stringify(pending), { flag: 'wx' });
     try {
         linkSync(stagingFile, stateFile);
     } finally {
         unlinkSync(stagingFile);
     }
+}
+
+function finishPlanRegistration(stateFile, id) {
+    const stagingFile = planStagingPath(stateFile, id);
+    const state = lstatSync(stateFile, { bigint: true });
+    const staging = lstatSync(stagingFile, { bigint: true, throwIfNoEntry: false });
+    if (staging?.isFile() && state.dev === staging.dev && state.ino === staging.ino) unlinkSync(stagingFile);
 }
 
 function changedCommitFiles(head, options) {
@@ -245,20 +268,73 @@ function writeOutput({ file, before, after }, id, label) {
     }
 }
 
-function reconcileIndex(commit, { files, label }) {
-    const paths = [];
-    for (const { file, before, after } of files) {
-        const indexed = gitEntry('', file);
-        if (sameEntry(indexed, after)) continue;
-        if (!sameEntry(indexed, before)) {
-            fail(`${label}包含本地暂存改动：${file}。`);
+function reconcileIndex(parent, commit, { files, label }) {
+    if (!files.length) return;
+    if (dryRun) {
+        for (const { file, before, after } of files) {
+            const indexed = gitEntry('', file);
+            if (!sameEntry(indexed, before) && !sameEntry(indexed, after)) {
+                fail(`${label}包含本地暂存改动：${file}。`);
+            }
         }
-        paths.push(file);
+        return;
     }
-    if (!dryRun && paths.length) gitOutput(['reset', '--quiet', commit, '--', ...paths]);
+
+    // 两树合并在同一把索引锁下核对旧项并更新索引，工作树不参与合并。
+    const merge = git(['read-tree', '-m', '-i', parent, commit]);
+    if (merge.status !== 0) {
+        fail(`同步${label}至暂存区失败，请处理 Git 报告的问题后重跑 release:prepare：${merge.stderr}`);
+    }
 }
 
-function applyStep(pending, parent, output) {
+function isolatedCommitOptions(directory, parent) {
+    writeFileSync(path.join(directory, 'HEAD'), `${parent}\n`);
+    const commonDir = commonGitDir();
+    writeFileSync(path.join(directory, 'commondir'), `${commonDir}\n`);
+    const worktreeConfig = path.join(worktreeGitDir(), 'config.worktree');
+    if (existsSync(worktreeConfig)) copyFileSync(worktreeConfig, path.join(directory, 'config.worktree'));
+    return {
+        env: {
+            ...process.env,
+            GIT_COMMON_DIR: commonDir,
+            GIT_DIR: directory,
+            GIT_WORK_TREE: repoRoot,
+            GIT_INDEX_FILE: path.join(directory, 'index'),
+        },
+    };
+}
+
+async function advanceReleaseRef(ref, parent, candidate, reason) {
+    const updater = spawn('git', ['update-ref', '-m', reason, '--stdin'], {
+        cwd: repoRoot,
+        env: { ...process.env, LC_ALL: 'C' },
+    });
+    let errorOutput = '';
+    let processError;
+    updater.stderr.setEncoding('utf-8').on('data', text => { errorOutput += text; });
+    updater.on('error', error => { processError = error; });
+    updater.stdin.on('error', error => { processError ??= error; });
+    const closed = new Promise(resolve => updater.once('close', resolve));
+    const replies = createInterface({ input: updater.stdout });
+    let accepted = false;
+    updater.stdin.write(`start\noption no-deref\nupdate ${ref} ${candidate} ${parent}\nprepare\n`);
+    try {
+        for await (const line of replies) {
+            if (line !== 'prepare: ok') continue;
+            // Git 已持有目标引用锁，此时也核对工作树选择的分支。
+            accepted = selectedHeadRef() === ref && resolveHead() === parent;
+            updater.stdin.end(accepted ? 'commit\n' : 'abort\n');
+        }
+    } finally {
+        if (!updater.stdin.writableEnded) updater.stdin.end();
+        await closed;
+    }
+    if (updater.exitCode !== 0 || !accepted) {
+        throw new Error(errorOutput.trim() || processError?.message || '当前分支或 HEAD 已发生改变。');
+    }
+}
+
+async function applyStep(pending, parent, output) {
     const { label, message, files } = output;
     if (!files.length) return parent;
     checkInputs(pending);
@@ -270,34 +346,46 @@ function applyStep(pending, parent, output) {
 
     for (const file of files) writeOutput(file, pending.id, label);
 
-    // 提交钩子读取独立索引。实际索引只同步本次已提交的路径。
-    const directory = mkdtempSync(path.join(os.tmpdir(), 'brutx-release-index-'));
-    const options = { env: { ...process.env, GIT_INDEX_FILE: path.join(directory, 'index') } };
+    // 钩子在原工作树执行，提交只推进独立 Git 目录里的 HEAD。
+    const directory = mkdtempSync(path.join(os.tmpdir(), 'brutx-release-commit-'));
+    let candidate;
     try {
+        const options = isolatedCommitOptions(directory, parent);
         gitOutput(['read-tree', parent], options);
         const paths = files.map(({ file }) => file);
         gitOutput(['add', '-A', '--', ...paths], options);
-        if (resolveHead() !== parent || files.some(({ file, after }) => !sameEntry(gitEntry('', file, options), after))) {
+        if (selectedHeadRef() !== pending.headRef || resolveHead() !== parent ||
+            files.some(({ file, after }) => !sameEntry(gitEntry('', file, options), after))) {
             throw new Error(`提交${label}前，当前提交或输出文件发生改变。`);
         }
         checkInputs(pending);
         const commit = git(['commit', '-m', message], options);
         if (commit.status !== 0) throw new Error(`提交${label}失败，请修复原因并重跑 release:prepare：${commit.stderr}`);
+        candidate = resolveHead(options);
     } finally {
         rmSync(directory, { recursive: true, force: true });
     }
 
-    const head = resolveHead();
-    if (!matchesCommit(head, parent, output)) fail(`${label}提交与发布准备记录不一致。`);
+    if (!matchesCommit(candidate, parent, output)) fail(`${label}提交与发布准备记录不一致。`);
+    try {
+        await advanceReleaseRef(pending.headRef, parent, candidate, `release: ${message.split('\n')[0]}`);
+    } catch (error) {
+        fail(`更新${label}引用失败，请核对当前 Git 提交与发布准备记录：${error.message}`);
+    }
+    if (selectedHeadRef() !== pending.headRef || resolveHead() !== candidate) {
+        fail(`${label}提交后当前分支或 HEAD 发生改变。请核对发布准备记录后重试。`);
+    }
     step(`已提交：${message}`);
-    return head;
+    return candidate;
 }
 
 async function resumePrepare(pending, stateFile, head) {
-    const { base, version, versionStep, changelogStep, owner } = pending;
+    const { base, version, versionStep, changelogStep, owner, headRef } = pending;
     if (owner !== worktreeGitDir()) {
         fail(`请回到发起发布准备的工作区重跑 pnpm release:prepare：${owner}`);
     }
+    if (headRef !== selectedHeadRef()) fail(`请切回发起发布准备时使用的 Git 引用：${headRef}。`);
+    if (!dryRun) finishPlanRegistration(stateFile, pending.id);
     const nextTag = `v${version}`;
     const knownFiles = new Set([...pending.inputs, ...versionStep.files].map(({ file }) => file));
     for (const file of await readDeclarations()) {
@@ -312,7 +400,7 @@ async function resumePrepare(pending, stateFile, head) {
         }
     } else {
         if (tagExists(nextTag)) fail(`发行 tag ${nextTag} 已存在。请核对发布准备记录：${stateFile}`);
-        versionCommit = applyStep(pending, base, versionStep);
+        versionCommit = await applyStep(pending, base, versionStep);
         if (!versionCommit) {
             nextReleaseSteps(nextTag);
             return;
@@ -328,14 +416,14 @@ async function resumePrepare(pending, stateFile, head) {
                 fail(`版本改动包含本地改动：${file}。请先保留并移开改动，再重试。`);
             }
         }
-        reconcileIndex(versionCommit, versionStep);
-        head = applyStep(pending, versionCommit, changelogStep);
+        reconcileIndex(base, versionCommit, versionStep);
+        head = await applyStep(pending, versionCommit, changelogStep);
     } else {
         step(`根 CHANGELOG 已提交：${changelogStep.message}`);
     }
     if (head && !dryRun) {
         // 两个提交可能在原索引同步前已经成功。
-        reconcileIndex(head, changelogStep);
+        reconcileIndex(versionCommit, head, changelogStep);
         unlinkSync(stateFile);
     }
     nextReleaseSteps(nextTag, head);
@@ -344,6 +432,7 @@ async function resumePrepare(pending, stateFile, head) {
 async function prepare() {
     step('守卫检查');
     const base = resolveHead();
+    const headRef = selectedHeadRef();
     const stateFile = releaseStatePath();
     if (existsSync(stateFile)) {
         await resumePrepare(JSON.parse(readFileSync(stateFile, 'utf-8')), stateFile, base);
@@ -400,13 +489,13 @@ async function prepare() {
             return { file, before, after: { mode: before?.mode ?? '100644', content: Buffer.from(content).toString('base64') } };
         }),
     };
-    if (resolveHead() !== base) fail('生成发布计划期间，当前提交发生改变。');
+    if (selectedHeadRef() !== headRef || resolveHead() !== base) fail('生成发布计划期间，当前分支或提交发生改变。');
     const versionPaths = new Set(versionStep.files.map(({ file }) => file));
     const manifests = gitOutput(['ls-tree', '-r', '--name-only', '-z', base]).split('\0')
         .filter(file => path.posix.basename(file) === 'package.json');
     const inputs = [...new Set([...controls, ...declarations, ...manifests])].filter(file => !versionPaths.has(file))
         .map(file => ({ file, before: gitEntry(base, file) }));
-    const pending = { id: randomUUID(), base, owner: worktreeGitDir(), version, versionStep, changelogStep, inputs };
+    const pending = { id: randomUUID(), base, owner: worktreeGitDir(), headRef, version, versionStep, changelogStep, inputs };
     checkInputs(pending);
     for (const { label, files } of [versionStep, changelogStep]) {
         for (const { file, before } of files) {

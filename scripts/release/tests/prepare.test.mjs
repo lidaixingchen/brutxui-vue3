@@ -40,6 +40,7 @@ test('发布准备核对发行计划、预发布状态和更新日志提交范�
             process.platform === 'win32' ? 'junction' : 'dir');
         fs.writeFileSync(path.join(fixtureRoot, '.gitignore'), 'node_modules/\n');
         fs.writeFileSync(path.join(fixtureRoot, 'package.json'), JSON.stringify({ name: 'release-prepare-fixture', private: true }));
+        fs.writeFileSync(path.join(fixtureRoot, 'note.txt'), '原始内容\n');
         fs.writeFileSync(path.join(fixtureRoot, 'pnpm-workspace.yaml'), 'packages:\n  - packages/*\n  - apps/*\n');
         fs.writeFileSync(path.join(fixtureRoot, 'apps', 'docs', 'package.json'), JSON.stringify({ name: 'docs', version: '0.2.0', private: true }));
         const uiManifest = path.join(fixtureRoot, 'packages', 'ui', 'package.json');
@@ -72,6 +73,7 @@ test('发布准备核对发行计划、预发布状态和更新日志提交范�
         assert.equal(git(['for-each-ref', '--format=%(refname)', 'refs/heads', 'refs/remotes']), 'refs/heads/release/prepare');
 
         const injector = path.join(binDir, 'interrupt.cjs');
+        const hookLog = path.join(binDir, 'hooks.log');
         fs.writeFileSync(injector, `
 const fs = require('node:fs');
 const child = require('node:child_process');
@@ -93,6 +95,23 @@ if (inject === 'scratch-half' && process.argv[1] === ${JSON.stringify(CHANGESETS
     };
 }
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(${JSON.stringify(preparePath)})) {
+    const link = fs.linkSync;
+    fs.linkSync = (source, target) => {
+        const result = link(source, target);
+        if (inject === 'registration-link' && target.endsWith('brutx-release-changelog.json')) interrupt();
+        return result;
+    };
+    let versionCommit = false;
+    const userGit = (...args) => child.execFileSync('git', args, { cwd: root, env: {
+        ...process.env, RELEASE_FIXTURE_HOOK_LOG: '',
+    } });
+    const stageOwnContent = (file, marker) => {
+        const target = path.join(root, file);
+        const releaseContents = fs.readFileSync(target);
+        write(target, marker + '\\n');
+        userGit('add', '--', file);
+        write(target, releaseContents);
+    };
     fs.writeFileSync = (target, data, ...options) => {
         const temporaryOutput = typeof target === 'string' && target.includes('.brutx-release-');
         if (temporaryOutput && (
@@ -105,13 +124,29 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(${JS
         return write(target, data, ...options);
     };
     child.spawnSync = (command, args, options) => {
-        const localCommit = command === 'git' && args[0] === 'commit' &&
-            args[2]?.startsWith('chore(release):') && fs.realpathSync(options.cwd) === root;
-        if (localCommit && ['late-stage', 'late-stage-after-version'].includes(inject)) {
-            child.execFileSync('git', ['add', '--', 'apps/docs/changelog/research-note.md'], { cwd: root });
+        const local = command === 'git' && fs.realpathSync(options.cwd) === root;
+        const isCommit = local && args[0] === 'commit';
+        const isVersion = isCommit && args[2]?.startsWith('chore(release):');
+        if (isVersion && ['late-stage', 'late-stage-after-version'].includes(inject)) {
+            userGit('add', '--', 'apps/docs/changelog/research-note.md');
+            versionCommit = true;
+        }
+        if (isCommit && (inject === 'advance-head-version' && isVersion ||
+            inject === 'advance-head-root' && args[2]?.startsWith('docs: 更新根 CHANGELOG'))) {
+            write(path.join(root, 'note.txt'), inject + '\\n');
+            userGit('commit', '--quiet', '--only', '-m', 'fix: 并行用户提交', '--', 'note.txt');
+        }
+        if (local && args[0] === 'read-tree' && args[1] === '-m') {
+            if (inject === 'version-index-conflict') {
+                stageOwnContent('packages/ui/package.json', '{"name":"user-staged-ui"}');
+            }
+            if (inject === 'root-index-conflict' && userGit('log', '-1', '--format=%s').toString().startsWith('docs: 更新根 CHANGELOG')) {
+                stageOwnContent('CHANGELOG.md', '用户单独暂存的根日志');
+            }
         }
         const result = spawn(command, args, options);
-        if (localCommit && inject === 'late-stage-after-version' && result.status === 0) {
+        if (local && args[0] === 'symbolic-ref' && versionCommit && inject === 'late-stage-after-version' &&
+            userGit('log', '-1', '--format=%s').toString().startsWith('chore(release):')) {
             if (process.platform === 'win32') interrupt();
             process.kill(process.pid, 'SIGKILL');
         }
@@ -124,11 +159,11 @@ syncBuiltinESMExports();
         const runPrepare = (args, injection) => spawnSync(process.execPath, [preparePath, ...args], {
             cwd: fixtureRoot,
             encoding: 'utf-8',
-            env: injection ? {
+            env: {
                 ...process.env,
-                NODE_OPTIONS: `--require="${injector}"`,
-                RELEASE_FIXTURE_INJECT: injection,
-            } : process.env,
+                ...(injection && { NODE_OPTIONS: `--require="${injector}"`, RELEASE_FIXTURE_INJECT: injection }),
+                RELEASE_FIXTURE_HOOK_LOG: hookLog,
+            },
         });
         const prepare = (...args) => runPrepare(args);
         const changelog = (...args) => spawnSync(process.execPath, [path.join(path.dirname(preparePath), 'generate-changelog.mjs'), ...args], {
@@ -477,7 +512,31 @@ syncBuiltinESMExports();
         git(['add', '--', '.changeset/ui-fix.md']);
         git(['commit', '--quiet', '-m', 'fix(ui): 恢复版本准备']);
         const beforeInterruptedRelease = git(['rev-parse', 'HEAD']);
+        const hookDirectory = path.join(fixtureRoot, '.git', 'hooks');
+        fs.writeFileSync(path.join(hookDirectory, 'pre-commit'), `#!/bin/sh
+set -e
+if test -n "$RELEASE_FIXTURE_HOOK_LOG"; then
+    printf 'pre|%s|%s\n' "$(git rev-parse --show-toplevel)" "$(git diff --cached --name-only | paste -sd ',' -)" >> "$RELEASE_FIXTURE_HOOK_LOG"
+fi
+`, { mode: 0o755 });
+        fs.writeFileSync(path.join(hookDirectory, 'commit-msg'), `#!/bin/sh
+set -e
+if test -n "$RELEASE_FIXTURE_HOOK_LOG"; then
+    printf 'msg|%s\n' "$(head -n 1 "$1")" >> "$RELEASE_FIXTURE_HOOK_LOG"
+fi
+`, { mode: 0o755 });
+        const registration = runPrepare([], 'registration-link');
+        assert.equal(registration.status, 73, registration.stderr);
+        const registrationPlan = JSON.parse(fs.readFileSync(pendingPath, 'utf-8'));
+        const registrationStaging = `${pendingPath}.${registrationPlan.id}`;
+        assert.equal(fs.statSync(registrationStaging, { bigint: true }).ino, fs.statSync(pendingPath, { bigint: true }).ino);
+        const unrelatedRegistration = `${pendingPath}.unrelated`;
+        fs.writeFileSync(unrelatedRegistration, 'keep');
+        assert.equal(prepare('--dry-run').status, 0);
+        assert.ok(fs.existsSync(registrationStaging));
         const earlyExit = runPrepare([], 'version-half');
+        assert.equal(fs.existsSync(registrationStaging), false);
+        assert.equal(fs.readFileSync(unrelatedRegistration, 'utf-8'), 'keep');
         assert.equal(earlyExit.status, 73, earlyExit.stderr);
         const savedPlan = fs.readFileSync(pendingPath);
         assert.equal(readPackage('ui').version, '0.3.0');
@@ -498,8 +557,34 @@ syncBuiltinESMExports();
         assert.deepEqual(fs.readFileSync(pendingPath), savedPlan);
         assert.doesNotMatch(fs.readFileSync(rootLog, 'utf-8'), /\[0\.3\.1\]/);
         assert.match(prepare('--tag', '--dry-run').stderr, /发布准备尚未完成/);
+        const versionIndexConflict = runPrepare([], 'version-index-conflict');
+        assert.equal(versionIndexConflict.status, 1, versionIndexConflict.stderr);
+        assert.match(versionIndexConflict.stderr, /同步版本改动至暂存区失败[\s\S]*packages\/ui\/package.json/);
+        assert.equal(git(['rev-parse', 'HEAD']), completedVersion);
+        assert.equal(JSON.parse(git(['show', ':packages/ui/package.json'])).name, 'user-staged-ui');
+        assert.equal(readPackage('ui').version, '0.3.1');
+        assert.ok(git(['diff', '--cached', '--name-only']).includes(notePath));
+        git(['restore', '--staged', '--', 'packages/ui/package.json']);
+        const rootIndexConflict = runPrepare([], 'root-index-conflict');
+        assert.equal(rootIndexConflict.status, 1, rootIndexConflict.stderr);
+        assert.match(rootIndexConflict.stderr, /同步根 CHANGELOG至暂存区失败[\s\S]*CHANGELOG.md/);
+        assert.equal(git(['show', ':CHANGELOG.md']), '用户单独暂存的根日志');
+        assert.match(fs.readFileSync(rootLog, 'utf-8'), /\[0\.3\.1\]/);
+        assert.ok(git(['diff', '--cached', '--name-only']).includes(notePath));
+        assert.equal(git(['rev-list', '--count', `${beforeInterruptedRelease}..HEAD`]), '2');
+        git(['restore', '--staged', '--', 'CHANGELOG.md']);
         const recovered = prepare();
         assert.equal(recovered.status, 0, recovered.stderr);
+        const hooks = fs.readFileSync(hookLog, 'utf-8').trim().split('\n');
+        assert.equal(hooks.length, 4);
+        assert.match(hooks[0], /^pre\|.*\|.*packages\/ui\/package.json/);
+        assert.match(hooks[1], /^msg\|chore\(release\):/);
+        assert.match(hooks[2], /^pre\|.*\|CHANGELOG.md/);
+        assert.match(hooks[3], /^msg\|docs: 更新根 CHANGELOG/);
+        for (const hook of [hooks[0], hooks[2]]) {
+            assert.equal(fs.realpathSync(hook.split('|')[1]), fs.realpathSync(fixtureRoot));
+            assert.doesNotMatch(hook, /research-note/);
+        }
         assert.ok(recovered.stdout.includes('git push --no-follow-tags origin refs/tags/v0.3.1:refs/tags/v0.3.1'));
         assert.equal(git(['rev-parse', 'HEAD^']), completedVersion);
         assert.equal(git(['rev-list', '--count', `${beforeInterruptedRelease}..HEAD`]), '2');
@@ -551,6 +636,36 @@ syncBuiltinESMExports();
         assert.match(git(['ls-remote', 'origin', ref]), new RegExp(fixedTagObject));
         assert.equal(git(['ls-remote', '--tags', 'origin', 'refs/tags/v0.2.0']), unrelatedRemoteTag);
         assert.equal(git(['ls-remote', 'origin', 'refs/tags/fixture-unrelated']), '');
+
+        fs.writeFileSync(uiChangeset, `---\n"${uiPackageName}": patch\n---\n并发校验。\n`);
+        git(['add', '--', '.changeset/ui-fix.md']);
+        git(['commit', '--quiet', '-m', 'fix(ui): 并发校验']);
+        const concurrentBase = git(['rev-parse', 'HEAD']);
+        const versionRace = runPrepare([], 'advance-head-version');
+        assert.equal(versionRace.status, 1, versionRace.stderr);
+        assert.match(versionRace.stderr, /更新版本改动引用失败/);
+        assert.equal(git(['rev-parse', 'HEAD^']), concurrentBase);
+        assert.equal(git(['show', 'HEAD:note.txt']), 'advance-head-version');
+        assert.equal(git(['show', '--format=', '--name-only', 'HEAD']), 'note.txt');
+        assert.equal(JSON.parse(git(['show', 'HEAD:packages/ui/package.json'])).version, '0.3.1');
+        git(['branch', 'fixture/version-race']);
+        git(['reset', '--hard', concurrentBase]);
+
+        const rootRace = runPrepare([], 'advance-head-root');
+        assert.equal(rootRace.status, 1, rootRace.stderr);
+        assert.match(rootRace.stderr, /更新根 CHANGELOG引用失败/);
+        const rootRaceParent = git(['rev-parse', 'HEAD^']);
+        assert.equal(git(['rev-parse', 'HEAD^^']), concurrentBase);
+        assert.equal(git(['show', 'HEAD:note.txt']), 'advance-head-root');
+        assert.equal(git(['show', '--format=', '--name-only', 'HEAD']), 'note.txt');
+        assert.doesNotMatch(git(['show', 'HEAD:CHANGELOG.md']), /\[0\.3\.2\]/);
+        git(['branch', 'fixture/root-race']);
+        git(['reset', '--hard', rootRaceParent]);
+        assert.equal(prepare().status, 0);
+        assert.equal(git(['rev-list', '--count', `${concurrentBase}..HEAD`]), '2');
+        assert.equal(git(['show', 'fixture/version-race:note.txt']), 'advance-head-version');
+        assert.equal(git(['show', 'fixture/root-race:note.txt']), 'advance-head-root');
+        assert.equal(git(['status', '--short']), '?? apps/docs/changelog/research-note.md');
     } finally {
         fs.rmSync(fixtureRoot, { recursive: true, force: true });
         fs.rmSync(binDir, { recursive: true, force: true });

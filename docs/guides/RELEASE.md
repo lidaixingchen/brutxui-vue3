@@ -51,7 +51,7 @@ git push --no-follow-tags origin refs/tags/v<version>:refs/tags/v<version>  # �
    - Changesets 的变更声明与版本提交均由[项目提交信息生成器](../../scripts/release/changeset-commit.mjs)生成，遵循中文 Conventional Commits 格式并通过同一套 commitlint 校验；生成器不追加 `[skip ci]`
    - `pnpm changelog` → 更新根 CHANGELOG + 自动归档旧版本
    - 自动提交根 CHANGELOG（`docs: 更新根 CHANGELOG 至 <version>[并归档 ...]`）
-   - 版本或根日志阶段中断时，修复失败原因后，在原工作区重跑 `pnpm release:prepare`。脚本核对版本与日志提交，继续完成待提交的输出。两阶段都使用独立索引，恢复会保留无关暂存和未暂存改动。发布路径或 Changesets 输入如有本地冲突，先保留并移开这些改动。该仓库的所有 Git 工作树均须等发布准备完成后才可打 tag。
+   - 版本或根日志阶段中断时，修复失败原因后，在原工作区重跑 `pnpm release:prepare`。脚本核对版本与日志提交，继续完成待提交的输出。两阶段都使用独立索引，并以原提交为条件推进发起发布的分支。Git 在同一次索引合并中检查并更新本次提交涉及的暂存项，保留无关暂存和未暂存改动。若发起分支已推进，先核对并发提交与本次计划。发布路径或 Changesets 输入如有本地冲突，先保留并移开这些改动。该仓库的所有 Git 工作树均须等发布准备完成后才可打 tag。
 
 3. **`pnpm release:check`（或 `pnpm release`）**：本地全量发布门禁检验
    - 执行 `turbo run build test typecheck lint`
