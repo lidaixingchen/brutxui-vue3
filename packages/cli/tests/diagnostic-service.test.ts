@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { MemoryFileSystemAdapter } from '../src/lib/fs/memory-fs.js';
-import { diagnose, repair, DiagnosticEngine } from '../src/lib/services/diagnostic-service.js';
+import { diagnose, previewRepair, repair, DiagnosticEngine } from '../src/lib/services/diagnostic-service.js';
 import { isNodeVersionSupported, nodeVersionRule, workspaceHintRule } from '../src/lib/diagnostics/rules/env-rules.js';
-import type { DiagnosticRule } from '../src/lib/diagnostics/types.js';
+import { FixId, type DiagnosticRule } from '../src/lib/diagnostics/types.js';
 import { BRUTX_CSS_END_MARKER, BRUTX_CSS_START_MARKER, CURRENT_CONFIG_VERSION, SCHEMA_URL } from '../src/lib/constants.js';
 
 describe('DiagnosticEngine & Env Rules', () => {
@@ -320,45 +320,65 @@ describe('DiagnosticEngine & Env Rules', () => {
             expect(secondRepair.applied).toHaveLength(0);
         });
 
-        it('diagnoses and upgrades utils file missing FOCUS_RING_CLASSES or Brutalism color extensions', async () => {
+        it('adds the focus ring while preserving custom cn and its imports', async () => {
             const fs = new MemoryFileSystemAdapter();
+            const utilsPath = '/app/src/lib/utils.ts';
+            const ruleId = 'structure.utils-cn';
+            const options = { cwd: '/app', fs, ruleIds: [ruleId] };
+            const original = [
+                'import { type ClassValue, clsx } from "clsx";',
+                'import { twMerge } from "tailwind-merge";',
+                '',
+                'export function cn(...inputs: ClassValue[]) {',
+                '    return twMerge(clsx(inputs));',
+                '}',
+                '',
+            ].join('\n');
             await fs.ensureDir('/app/src/lib');
             await fs.writeJson('/app/components.json', {
-                $schema: 'https://example.com/schema.json',
-                $version: 1,
+                $schema: SCHEMA_URL,
+                $version: CURRENT_CONFIG_VERSION,
                 style: 'brutalism',
                 tailwind: { config: 'tailwind.config.js', css: '@/styles.css' },
                 aliases: { components: '@/components', utils: '@/lib/utils', composables: '@/composables' },
             });
-            // 只有基础 twMerge 和 cn，无 FOCUS_RING_CLASSES 和 extendTailwindMerge
-            await fs.writeFile(
-                '/app/src/lib/utils.ts',
-                'import { type ClassValue, clsx } from "clsx";\nimport { twMerge } from "tailwind-merge";\n\nexport function cn(...inputs: ClassValue[]) {\n    return twMerge(clsx(inputs));\n}\n',
-            );
+            await fs.writeFile(utilsPath, original);
 
-            // 诊断应提示 warn（缺少 FOCUS_RING_CLASSES 或颜色扩展）
-            const initialReport = await diagnose({
-                cwd: '/app',
-                fs,
-                ruleIds: ['structure.utils-cn'],
+            const initialReport = await diagnose(options);
+            expect(initialReport.getByRuleId(ruleId)[0]).toMatchObject({
+                status: 'warn',
+                message: expect.stringContaining('FOCUS_RING_CLASSES not found'),
+                fixId: FixId.AddCnFunction,
             });
-            expect(initialReport.getByRuleId('structure.utils-cn')[0].status).toBe('warn');
-
-            // 执行自愈
-            const repairReport = await repair({
-                cwd: '/app',
-                fs,
-                ruleIds: ['structure.utils-cn'],
+            const preview = await previewRepair(options);
+            expect(preview.fileDiffs).toHaveLength(1);
+            expect(preview.fileDiffs[0]).toMatchObject({
+                filePath: 'src/lib/utils.ts',
+                oldContent: original,
             });
-            expect(repairReport.applied).toHaveLength(1);
+            expect(await fs.readFile(utilsPath, 'utf-8')).toBe(original);
 
-            const upgraded = await fs.readFile('/app/src/lib/utils.ts', 'utf-8');
-            expect(upgraded).toContain('extendTailwindMerge');
-            expect(upgraded).toContain('FOCUS_RING_CLASSES');
-            expect(upgraded).toContain('BRUTAL_COLOR_NAMES');
+            const firstRepair = await repair(options);
+            expect(firstRepair.applied).toHaveLength(1);
+            expect(firstRepair.failed).toEqual([]);
+            const repaired = await fs.readFile(utilsPath, 'utf-8');
+            expect(repaired).toBe(preview.fileDiffs[0].newContent);
+            expect(repaired.startsWith(original)).toBe(true);
+            expect(repaired.slice(original.length)).toMatch(/^\nexport const FOCUS_RING_CLASSES =\s*"[^"\r\n]+";\n$/);
 
-            // 复检全 pass
-            expect(repairReport.freshReport.getByRuleId('structure.utils-cn')[0].status).toBe('pass');
+            const advisory = firstRepair.freshReport.getByRuleId(ruleId)[0];
+            expect(advisory).toMatchObject({
+                status: 'warn',
+                message: expect.stringContaining('Brutalism color extensions were not detected'),
+            });
+            expect(advisory.fixId).toBeUndefined();
+            expect((await previewRepair(options)).plans).toEqual([]);
+
+            const secondRepair = await repair(options);
+            expect(secondRepair.applied).toEqual([]);
+            expect(secondRepair.failed).toEqual([]);
+            expect(secondRepair.freshReport.getByRuleId(ruleId)).toEqual([advisory]);
+            expect(await fs.readFile(utilsPath, 'utf-8')).toBe(repaired);
         });
     });
 
