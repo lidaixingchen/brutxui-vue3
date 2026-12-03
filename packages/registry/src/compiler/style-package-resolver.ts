@@ -9,7 +9,7 @@ import type { CompilerPaths } from './types.js';
 const { ResolverFactory } = enhancedResolve;
 
 type StylePackageProbe = NonNullable<ModuleResolverOptions['probeStylePackage']>;
-type StylePackageInputs = Pick<RegistryBuildInputs, 'observePackageLink' | 'observePackageFile'>;
+type StylePackageInputs = Pick<RegistryBuildInputs, 'observePackageLink' | 'observeFile'>;
 
 export function createStylePackageProbe(
     paths: Pick<CompilerPaths, 'componentsDir'>,
@@ -28,7 +28,7 @@ export function createStylePackageProbe(
             const manifest = path.join(packageDir, 'package.json');
             inputs?.observePackageLink(packageDir);
             if (fileExists(manifest)) {
-                inputs?.observePackageFile(manifest);
+                inputs?.observeFile(manifest);
                 const resolver = ResolverFactory.createResolver({
                     fileSystem,
                     useSyncFileSystemCalls: true,
@@ -53,7 +53,7 @@ export function createStylePackageProbe(
                 lookupPaths.push(manifest, ...[...missingDependencies].filter(filename => filename.startsWith(packageDir + path.sep)));
                 if (resolved) {
                     lookupPaths.push(resolved);
-                    inputs?.observePackageFile(resolved);
+                    inputs?.observeFile(resolved);
                 }
                 return { error, lookupPaths };
             }

@@ -32,7 +32,7 @@ export function samePackageLinkTarget(left: PackageLinkTarget | undefined, right
     return left?.directory === right?.directory && left?.device === right?.device && left?.inode === right?.inode;
 }
 
-function readPackageFileVersion(filename: string): string | undefined {
+function readFileVersion(filename: string): string | undefined {
     try {
         const stats = fs.statSync(filename, { bigint: true, throwIfNoEntry: false });
         return stats?.isFile() ? `${stats.dev}:${stats.ino}:${stats.mtimeNs}:${stats.ctimeNs}:${stats.size}` : undefined;
@@ -43,17 +43,27 @@ function readPackageFileVersion(filename: string): string | undefined {
 
 export class RegistryBuildInputs extends Set<string> {
     readonly packageLinks = new Map<string, PackageLinkTarget | undefined>();
-    readonly packageFiles = new Map<string, string | undefined>();
+    readonly observedFiles = new Map<string, string | undefined>();
 
     observePackageLink(directory: string): void {
         if (!this.packageLinks.has(directory)) this.packageLinks.set(directory, readPackageLinkTarget(directory));
     }
 
-    observePackageFile(filename: string): void {
-        if (!this.packageFiles.has(filename)) this.packageFiles.set(filename, readPackageFileVersion(filename));
+    observeFile(filename: string): void {
+        if (!this.observedFiles.has(filename)) this.observedFiles.set(filename, readFileVersion(filename));
     }
 
-    hasPackageFileChanges(): boolean {
-        return [...this.packageFiles].some(([filename, version]) => readPackageFileVersion(filename) !== version);
+    hasFileChanges(isInput: (filename: string) => boolean): boolean {
+        return [...this.observedFiles].some(([filename, version]) => isInput(filename) && readFileVersion(filename) !== version);
     }
+}
+
+export function trackFileInput(inputs: Set<string> | undefined): ((filename: string) => void) | undefined {
+    if (!inputs) return undefined;
+    return filename => {
+        const absolute = path.resolve(filename);
+        inputs.add(absolute);
+        // 在读取前记录文件状态，覆盖新发现的输入在订阅建立前发生的改动。
+        if (inputs instanceof RegistryBuildInputs) inputs.observeFile(absolute);
+    };
 }

@@ -11,6 +11,6 @@ try {
     if (inputs) parentPort?.postMessage({
         files: [...inputs],
         packageLinks: inputs.packageLinks,
-        packageFiles: inputs.packageFiles,
+        observedFiles: inputs.observedFiles,
     } satisfies RegistryWorkerInputs);
 }

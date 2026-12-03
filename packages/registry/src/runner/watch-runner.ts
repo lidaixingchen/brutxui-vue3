@@ -42,7 +42,7 @@ export interface RegistryWorkerData {
 export interface RegistryWorkerInputs {
     files: string[];
     packageLinks: RegistryBuildInputs['packageLinks'];
-    packageFiles: RegistryBuildInputs['packageFiles'];
+    observedFiles: RegistryBuildInputs['observedFiles'];
 }
 
 export function runBuildInWorker(options: RunnerOptions, buildInputs?: Set<string>): Promise<void> {
@@ -55,11 +55,11 @@ export function runBuildInWorker(options: RunnerOptions, buildInputs?: Set<strin
         });
         let failure: unknown;
         if (buildInputs) {
-            worker.on('message', ({ files, packageLinks, packageFiles }: RegistryWorkerInputs) => {
+            worker.on('message', ({ files, packageLinks, observedFiles }: RegistryWorkerInputs) => {
                 for (const input of files) buildInputs.add(input);
                 if (buildInputs instanceof RegistryBuildInputs) {
                     for (const [directory, target] of packageLinks) buildInputs.packageLinks.set(directory, target);
-                    for (const [filename, version] of packageFiles) buildInputs.packageFiles.set(filename, version);
+                    for (const [filename, version] of observedFiles) buildInputs.observedFiles.set(filename, version);
                 }
             });
         }

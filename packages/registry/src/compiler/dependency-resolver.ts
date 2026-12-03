@@ -39,7 +39,7 @@ import {
 import { buildRegistryComponentIndex } from './public-index.js';
 import { isDeliverySource, MODULE_SOURCE_PATTERN } from './delivery-imports.js';
 import { createDiskStylePackageProbe } from './style-package-resolver.js';
-import { RegistryBuildInputs } from './build-inputs.js';
+import { RegistryBuildInputs, trackFileInput } from './build-inputs.js';
 import { createVirtualComponentModuleResolver, type RegistryModuleResolver } from './virtual-module-resolver.js';
 import type {
     ComponentIndexBuilder,
@@ -154,7 +154,7 @@ export class DependencyResolver {
 
     public createAnalysisSession(buildInputs?: Set<string>): DependencyAnalysisSession {
         return new DependencyAnalysisSession(this.fs, async () => {
-            const onConfigInput = buildInputs && ((filename: string) => buildInputs.add(filename));
+            const onConfigInput = trackFileInput(buildInputs);
             if (this.fs instanceof DiskFileSystemAdapter) {
                 const probeStylePackage = createDiskStylePackageProbe(this.paths, buildInputs instanceof RegistryBuildInputs
                     ? buildInputs

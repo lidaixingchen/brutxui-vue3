@@ -3,6 +3,7 @@ import { pathToFileURL } from 'node:url';
 import { scanComponentFiles } from 'brutx-shared-vue/scan';
 import { DiskFileSystemAdapter } from '../fs/disk-fs.js';
 import { RegistryCompiler } from '../compiler/registry-compiler.js';
+import { trackFileInput } from '../compiler/build-inputs.js';
 import { computeInputDigest } from '../compiler/cache-manager.js';
 import { DiskEmitter } from '../emitters/disk-emitter.js';
 import { signManifestFromEnv } from '../emitters/manifest-signer.js';
@@ -98,7 +99,7 @@ export async function createRegistryCompiler(
     const manifest = options.useLiveManifest && !options.moduleResolver && fs instanceof DiskFileSystemAdapter
         ? options.manifest ?? scanComponentFiles({
             ...paths,
-            onInput: buildInputs && (filename => buildInputs.add(filename)),
+            onInput: trackFileInput(buildInputs),
         })
         : options.manifest;
     const compiler = new RegistryCompiler({

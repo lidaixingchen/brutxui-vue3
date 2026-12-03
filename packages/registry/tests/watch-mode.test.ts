@@ -9,6 +9,7 @@ import { COMPONENT_METADATA } from 'brutx-shared-vue';
 import { getDefaultPaths, runBuild, type RunnerOptions } from '../src/runner/build-runner.js';
 import { runBuildInWorker } from '../src/runner/watch-runner.js';
 import { RegistryWatcher } from '../src/runner/watcher.js';
+import { DiskFileSystemAdapter } from '../src/fs/disk-fs.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -27,9 +28,14 @@ function getFixturePaths(root: string) {
     };
 }
 
-function runFixtureBuild(paths: ReturnType<typeof getFixturePaths>, inputs: Set<string>) {
+function runFixtureBuild(
+    paths: ReturnType<typeof getFixturePaths>,
+    inputs: Set<string>,
+    fs?: DiskFileSystemAdapter,
+) {
     return runBuild({
         paths,
+        fs,
         metadata: { button: COMPONENT_METADATA.button },
         publicProjection: {
             button: { componentId: 'button', exports: [
@@ -261,6 +267,82 @@ describe('RegistryWatcher', () => {
             await onRebuild.mock.results[1]?.value;
             expect(fs.existsSync(path.join(fixturePaths.outputDir, 'button.json'))).toBe(true);
         } finally {
+            watcher.stop();
+            fs.rmSync(root, { recursive: true, force: true });
+        }
+    });
+
+    it.each(['initial build', 'rebuild'])('replays a new external configuration saved during the %s', async phase => {
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'brutx-watch-config-handoff-'));
+        const fixturePaths = getFixturePaths(path.join(root, 'ui'));
+        const config = path.join(root, 'shared', 'base.json');
+        const uiConfig = path.join(root, 'ui', 'tsconfig.json');
+        const source = path.join(fixturePaths.componentsDir, 'button', 'Button.vue');
+        const output = path.join(fixturePaths.outputDir, 'button.json');
+        const reachedWrite = Promise.withResolvers<void>();
+        const releaseWrite = Promise.withResolvers<void>();
+        let pauseBuild = phase === 'initial build';
+
+        class GatedDisk extends DiskFileSystemAdapter {
+            async writeJson(filename: string, value: unknown, options?: { spaces?: number }): Promise<void> {
+                if (pauseBuild && path.basename(filename) === 'button.json') {
+                    pauseBuild = false;
+                    reachedWrite.resolve();
+                    await releaseWrite.promise;
+                }
+                return super.writeJson(filename, value, options);
+            }
+        }
+
+        const writeConfig = (variant: string, filename = config) => {
+            fs.writeFileSync(filename, JSON.stringify({ compilerOptions: {
+                paths: { '~label': [`../ui/src/lib/${variant}.ts`] },
+            } }));
+        };
+        const extendsConfig = { extends: '../shared/base.json' };
+        const importsAlias = "<script setup>import { label } from '~label'</script><template>{{ label }}</template>";
+        onRebuild.mockImplementation(inputs => runFixtureBuild(fixturePaths, inputs, new GatedDisk()));
+        watcher = new RegistryWatcher(fixturePaths, { debounceMs, onRebuild });
+
+        try {
+            for (const directory of [path.dirname(source), path.dirname(config), fixturePaths.libDir]) {
+                fs.mkdirSync(directory, { recursive: true });
+            }
+            fs.writeFileSync(path.join(fixturePaths.libDir, 'first.ts'), "export const label = 'first';");
+            fs.writeFileSync(path.join(fixturePaths.libDir, 'second.ts'), "export const label = 'second';");
+            fs.writeFileSync(source, phase === 'initial build' ? importsAlias : '<template><div /></template>');
+            fs.writeFileSync(uiConfig, JSON.stringify(phase === 'initial build' ? extendsConfig : {}));
+            writeConfig('first');
+
+            let building = watcher.start({ buildInitially: true });
+            if (phase === 'rebuild') {
+                await building;
+                pauseBuild = true;
+                fs.writeFileSync(uiConfig, JSON.stringify(extendsConfig));
+                fs.writeFileSync(source, importsAlias);
+                emitRename.get(path.dirname(uiConfig))!('tsconfig.json');
+                building = vi.advanceTimersByTimeAsync(debounceMs);
+            }
+
+            await reachedWrite.promise;
+            expect(emitRename.has(path.dirname(config))).toBe(false);
+            const replacement = `${config}.tmp`;
+            writeConfig('second', replacement);
+            fs.renameSync(replacement, config);
+            releaseWrite.resolve();
+            await building;
+            await onRebuild.mock.results.at(-1)?.value;
+            expect(fs.readFileSync(output, 'utf-8')).toContain('@/lib/first');
+
+            const previousCount = onRebuild.mock.calls.length;
+            await vi.advanceTimersByTimeAsync(debounceMs);
+            expect(onRebuild).toHaveBeenCalledTimes(previousCount + 1);
+            await onRebuild.mock.results.at(-1)?.value;
+            expect(fs.readFileSync(output, 'utf-8')).toContain('@/lib/second');
+            await vi.advanceTimersByTimeAsync(debounceMs * 3);
+            expect(onRebuild).toHaveBeenCalledTimes(previousCount + 1);
+        } finally {
+            releaseWrite.resolve();
             watcher.stop();
             fs.rmSync(root, { recursive: true, force: true });
         }

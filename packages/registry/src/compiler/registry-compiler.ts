@@ -28,6 +28,7 @@ import { findUndeliveredRegistryImports } from './delivery-imports.js';
 import { DependencyResolver, type DependencyAnalysisSession } from './dependency-resolver.js';
 import { listLocaleSourceFiles } from './locale-sources.js';
 import { CACHE_VERSION, CacheManager, computeInputDigest } from './cache-manager.js';
+import { trackFileInput } from './build-inputs.js';
 import type {
     CompiledItemResult,
     CompiledRegistryResult,
@@ -315,7 +316,7 @@ export class RegistryCompiler {
         if (this.validateManifestFreshness) {
             await this.assertManifestFresh(manifest, buildInputs);
             if (!this.configuredManifest && !this.moduleResolver && this.fs instanceof DiskFileSystemAdapter) {
-                const sourceManifest = scanComponentFiles(this.paths);
+                const sourceManifest = scanComponentFiles({ ...this.paths, onInput: trackFileInput(buildInputs) });
                 if (!isDeepStrictEqual(manifest, sourceManifest)) {
                     throw new Error('registry-manifest.json is stale; run pnpm --filter brutx-ui-vue generate to synchronize source dependencies.');
                 }

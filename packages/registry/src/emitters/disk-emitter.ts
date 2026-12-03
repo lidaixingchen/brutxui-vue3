@@ -4,6 +4,7 @@ import { isMainThread } from 'node:worker_threads';
 import { DiskFileSystemAdapter } from '../fs/disk-fs.js';
 import type { FileSystemAdapter } from '../fs/file-system-adapter.js';
 import type { CompiledRegistryResult } from '../compiler/types.js';
+import { isDependencyGraphArtifact, writeDependencyGraphArtifact } from './dependency-graph-artifacts.js';
 import { readRegistrySnapshot } from './read-registry-snapshot.js';
 import {
     INDEX_FILENAME,
@@ -66,6 +67,7 @@ export class DiskEmitter {
 
                 const hadPrevious = await this.fs.pathExists(outputDir);
                 let cleanedCount = 0;
+                let writtenCount = files.size;
                 if (hadPrevious) {
                     const entries = await this.fs.readdir(outputDir, { withFileTypes: true });
                     for (const entry of entries) {
@@ -77,6 +79,11 @@ export class DiskEmitter {
                         }
                         if (isRegistryItemEntry(entry)) {
                             cleanedCount++;
+                            continue;
+                        }
+                        if (entry.isFile() && isDependencyGraphArtifact(entry.name)) {
+                            await writeDependencyGraphArtifact(this.fs, candidateDir, entry.name, result.index.items);
+                            writtenCount++;
                             continue;
                         }
                         await this.fs.copy(path.join(outputDir, entry.name), path.join(candidateDir, entry.name), {
@@ -91,7 +98,7 @@ export class DiskEmitter {
                     await this.switchDirectories(outputDir, candidateDir, previousDir, hadPrevious);
                 }
                 await this.cleanPrivateDirectory(previousDir);
-                const emitted = { writtenCount: files.size, cleanedCount };
+                const emitted = { writtenCount, cleanedCount };
                 await options.onPublished?.(result, emitted, outputDir);
                 return { result, emitted };
             } finally {

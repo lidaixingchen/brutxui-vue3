@@ -11,6 +11,8 @@ import { buildRegistrySbom } from '../../src/emitters/sbom-generator.js';
 import { readRegistrySnapshot } from '../../src/emitters/read-registry-snapshot.js';
 import { readPublishedRegistry, registryPublicationDirectory } from '../../src/emitters/snapshot-publication.js';
 import {
+    DEPENDENCY_GRAPH_DOT_FILENAME,
+    DEPENDENCY_GRAPH_JSON_FILENAME,
     INDEX_FILENAME,
     MANIFEST_FILENAME,
     REGISTRY_INDEX_SCHEMA_URL,
@@ -64,7 +66,7 @@ function makeResult(
         buildTimestamp,
         gitCommit: null,
         itemCount: index.items.length,
-        items: Object.fromEntries(items.map(item => [item.name, {
+        items: Object.fromEntries([...items].sort((a, b) => a.name.localeCompare(b.name)).map(item => [item.name, {
             integrity: item.integrity,
             fileCount: item.files.length,
             dependencies: item.dependencies,
@@ -98,28 +100,63 @@ describe('DiskEmitter', () => {
         expect((await readRegistrySnapshot(fs, output)).items.get('button')?.integrity).toBe(first.items.get('button')?.integrity);
     });
 
-    it('preserves dependency graphs, caller files and directories when removing stale items', async () => {
+    it('refreshes requested dependency graphs and preserves caller entries when removing stale items', async () => {
         const fs = new MemoryFileSystemAdapter();
         const emitter = new DiskEmitter(fs);
         const callerEntries = {
             'robots.txt': 'caller resource',
-            'deps.dot': 'digraph {}',
-            'deps.json': '{}',
             'nested.json/info.txt': 'caller directory',
             'nested/info.txt': 'caller directory',
         };
+        const graphFile = path.join(output, DEPENDENCY_GRAPH_JSON_FILENAME);
+        const dotFile = path.join(output, DEPENDENCY_GRAPH_DOT_FILENAME);
+        await fs.writeFile(graphFile, '{}');
+        await fs.writeFile(dotFile, 'digraph {}');
         const staleItem = 'stale.json';
         for (const [name, content] of Object.entries({ ...callerEntries, [staleItem]: '{}' })) {
             await fs.writeFile(path.join(output, name), content);
         }
 
-        const result = await emitter.emit(first, output);
+        const dependency: RegistryItem = {
+            ...first.items.get('button')!,
+            name: 'badge',
+            files: [{ path: 'components/ui/badge/Badge.vue', type: 'registry:ui', content: '<template><span /></template>' }],
+        };
+        dependency.integrity = computeRegistryIntegrity(dependency.files);
+        const withDependency = makeResult('<template><button /></template>', '0.1.0', null, [dependency]);
+        const result = await emitter.emit(withDependency, output);
         expect(result.cleanedCount).toBe(1);
+        expect(result.writtenCount).toBe(withDependency.items.size + 5);
+        expect(await fs.readJson(graphFile)).toEqual({
+            nodes: [{ name: 'badge', inDegree: 1, outDegree: 0 }, { name: 'button', inDegree: 0, outDegree: 1 }],
+            edges: [{ from: 'button', to: 'badge' }],
+        });
+        expect(await fs.readFile(dotFile)).toContain('"button" -> "badge"');
         for (const [name, content] of Object.entries(callerEntries)) {
             expect(await fs.readFile(path.join(output, name))).toBe(content);
         }
         expect(await fs.pathExists(path.join(output, staleItem))).toBe(false);
-        expect([...(await readRegistrySnapshot(fs, output)).items.keys()]).toEqual(['button']);
+        expect([...(await readRegistrySnapshot(fs, output)).items.keys()]).toEqual(['button', 'badge']);
+    });
+
+    it('preserves published artifacts when a dependency graph cannot be regenerated', async () => {
+        const fs = new MemoryFileSystemAdapter();
+        const emitter = new DiskEmitter(fs);
+        const graphFile = path.join(output, DEPENDENCY_GRAPH_JSON_FILENAME);
+        const graph = '{}';
+        await emitter.emit(first, output);
+        await fs.writeFile(graphFile, graph);
+        const publishedButton = await fs.readFile(path.join(output, buttonFile));
+        const writeFile = fs.writeFile.bind(fs);
+        const failure = new Error('Dependency graph could not be written');
+        vi.spyOn(fs, 'writeFile').mockImplementation(async (filename, data, encoding) => {
+            if (filename === path.join(candidate, DEPENDENCY_GRAPH_JSON_FILENAME)) throw failure;
+            await writeFile(filename, data, encoding);
+        });
+
+        await expect(emitter.emit(next, output)).rejects.toThrow(failure);
+        expect(await fs.readFile(graphFile)).toBe(graph);
+        expect(await fs.readFile(path.join(output, buttonFile))).toBe(publishedButton);
     });
 
     it('rejects an item file missing from the published index', async () => {

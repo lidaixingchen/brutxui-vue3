@@ -353,7 +353,7 @@ export class RegistryWatcher {
         for (const [filename, renamed] of this.deferredEvents) {
             if (this.matchesBuildInput(filename, renamed)) this.pendingChange = true;
         }
-        if (inputs.hasPackageFileChanges()) this.pendingChange = true;
+        if (inputs.hasFileChanges(filename => !this.isBuildOutput(filename))) this.pendingChange = true;
     }
 
     private watch(

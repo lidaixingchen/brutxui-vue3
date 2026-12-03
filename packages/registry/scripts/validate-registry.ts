@@ -1,21 +1,19 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { isDeepStrictEqual } from 'node:util';
 import {
     COMPONENT_METADATA,
     generateComponentsSidebar,
     generateBlocksSidebar,
     type MergedRegistryEntry,
 } from 'brutx-shared-vue';
-import { RegistryCompiler } from '../src/compiler/registry-compiler.js';
+import { createRegistryCompiler } from '../src/runner/build-runner.js';
 import {
     formatRegistryDependencyGraph,
-    formatDependencyGraphDot,
-    formatDependencyGraphJson,
     validateComponentSourceFiles,
     validateDocsComponentPageCoverage,
     validateDocsDemoCoverage,
-    validateGeneratedItemMatchesMetadata,
     validateRegistryItemNames,
     validateRegistryPublicIndexProjection,
     validateSidebarCoverage,
@@ -23,7 +21,8 @@ import {
 } from './validate-utils.js';
 import { DiskFileSystemAdapter } from '../src/fs/disk-fs.js';
 import { readRegistrySnapshot } from '../src/emitters/read-registry-snapshot.js';
-import { DEPENDENCY_GRAPH_DOT_FILENAME, DEPENDENCY_GRAPH_JSON_FILENAME, INDEX_FILENAME } from '../src/emitters/snapshot-contract.js';
+import { DEPENDENCY_GRAPH_FILES, writeDependencyGraphArtifact } from '../src/emitters/dependency-graph-artifacts.js';
+import { INDEX_FILENAME } from '../src/emitters/snapshot-contract.js';
 import { readPublishedRegistry, withRegistrySnapshot } from '../src/emitters/snapshot-publication.js';
 import { getDefaultPaths } from '../src/runner/build-paths.js';
 
@@ -253,49 +252,37 @@ function parseArgs(argv: string[]): { graph: boolean } {
     };
 }
 
-function writeGraphArtifacts(directory: string, referenceItems: RegistryReferenceItem[]): void {
-    const dotPath = path.join(directory, DEPENDENCY_GRAPH_DOT_FILENAME);
-    const jsonPath = path.join(directory, DEPENDENCY_GRAPH_JSON_FILENAME);
-
-    const dot = formatDependencyGraphDot(referenceItems);
-    const json = JSON.stringify(formatDependencyGraphJson(referenceItems), null, 2);
-
-    fs.writeFileSync(dotPath, dot + '\n', 'utf-8');
-    fs.writeFileSync(jsonPath, json + '\n', 'utf-8');
-
-    const edgeCount = JSON.parse(json).edges.length;
-    console.log(`✓ Wrote dependency graph: ${dotPath} (DOT, ${referenceItems.length} nodes)`);
-    console.log(`✓ Wrote dependency graph: ${jsonPath} (JSON, ${edgeCount} edges)`);
+function matchesCompiledJson(published: unknown, compiled: unknown): boolean {
+    return isDeepStrictEqual(published, JSON.parse(JSON.stringify(compiled)));
 }
 
 async function validate(fsAdapter: DiskFileSystemAdapter, directory: string, graph: boolean): Promise<void> {
-    const { items: registryItems } = await readRegistrySnapshot(fsAdapter, directory);
+    const { index, items: registryItems } = await readRegistrySnapshot(fsAdapter, directory);
     console.log(`✓ Registry snapshot is consistent (${registryItems.size} items).`);
 
-    const compiler = new RegistryCompiler({ fs: fsAdapter, paths: REGISTRY_PATHS, validateManifestFreshness: false });
+    const { compiler } = await createRegistryCompiler({ fs: fsAdapter, paths: REGISTRY_PATHS });
+    const compiled = await compiler.compileAll({ forceRebuild: true });
     const mergedRegistry = await compiler.loadMergedRegistry();
-    const expectedNames = Object.keys(mergedRegistry);
-    const locale = await compiler.compileLocaleZhCn();
-    if (locale.item.files.length > 0) expectedNames.push(locale.name);
-
-    const inventoryErrors = validateRegistryItemNames(expectedNames, registryItems.keys());
+    const inventoryErrors = validateRegistryItemNames(compiled.items.keys(), registryItems.keys());
     for (const error of inventoryErrors) console.error(`✗ [${INDEX_FILENAME}] ${error}.`);
-    if (inventoryErrors.length > 0) {
-        console.error('Rebuild the official snapshot with pnpm --filter brutx-registry-vue build.');
+    let snapshotErrors = inventoryErrors.length;
+    if (!matchesCompiledJson(index, compiled.index)) {
+        console.error(`✗ [${INDEX_FILENAME}] Published index differs from the current compilation.`);
+        snapshotErrors++;
     }
 
-    let errorCount = inventoryErrors.length;
+    let errorCount = 0;
     let totalFiles = 0;
     const referenceItems: RegistryReferenceItem[] = [];
     for (const [name, data] of registryItems) {
         const file = `${name}.json`;
-        const mergedEntry = mergedRegistry[name];
-        if (mergedEntry) {
-            for (const error of validateGeneratedItemMatchesMetadata(data, mergedEntry)) {
-                console.error(`✗ [${file}] ${error}.`);
-                errorCount++;
-            }
+        const expected = compiled.items.get(name);
+        if (expected && !matchesCompiledJson(data, expected)) {
+            console.error(`✗ [${file}] Published item differs from the current compilation.`);
+            snapshotErrors++;
+        }
 
+        if (mergedRegistry[name]) {
             const currentIndexPath = path.join(UI_COMPONENTS_DIR, name, 'index.ts');
             if (!fs.existsSync(currentIndexPath)) {
                 console.error(`✗ [${file}] Current UI public index was not found: "${currentIndexPath}".`);
@@ -320,8 +307,9 @@ async function validate(fsAdapter: DiskFileSystemAdapter, directory: string, gra
         }
     }
 
-    if (graph) {
-        writeGraphArtifacts(directory, referenceItems);
+    if (snapshotErrors > 0) {
+        console.error('Rebuild the official snapshot with pnpm --filter brutx-registry-vue build.');
+        errorCount += snapshotErrors;
     }
 
     errorCount += validateSourceConsistency();
@@ -336,6 +324,12 @@ async function validate(fsAdapter: DiskFileSystemAdapter, directory: string, gra
         console.error(`\n❌ Validation failed with ${errorCount} errors.`);
         process.exitCode = 1;
     } else {
+        if (graph) {
+            for (const filename of DEPENDENCY_GRAPH_FILES) {
+                await writeDependencyGraphArtifact(fsAdapter, directory, filename, referenceItems);
+                console.log(`✓ Wrote dependency graph: ${path.join(directory, filename)}`);
+            }
+        }
         console.log('\n✅ All registry items passed validation successfully!');
     }
 }
