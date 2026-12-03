@@ -899,6 +899,7 @@
 
 ### 🐛 Bug Fixes
 
+* **testing:** 按候选包版本生成消费者锁文件 ([5deb461](https://github.com/lidaixingchen/brutxui-vue3/commit/5deb4612e0950eaabb0045782981ad9fc1d91127))
 * **release:** 原子推进发布引用与暂存区 ([fc7db06](https://github.com/lidaixingchen/brutxui-vue3/commit/fc7db06de95840276df63cdd9a750397d63d4aa4))
 * **theme:** 还原宿主最近声明的主题样式 ([4029474](https://github.com/lidaixingchen/brutxui-vue3/commit/402947439fa7a4c866db66aef5719eded0169c5c))
 * **registry:** 按输出文件系统识别快照路径冲突 ([c830e7a](https://github.com/lidaixingchen/brutxui-vue3/commit/c830e7ab54c029d41d689b66a45e2acbab352b41))
