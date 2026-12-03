@@ -88,29 +88,31 @@ async function loadOrDetectSettings(configTarget: string, projectType: ProjectTy
 
 async function promptForConfig(
     defaults: DetectedSettings,
-    context?: { isExistingProject: boolean; existingHasTokensFile: boolean }
+    context: { isExistingProject: boolean; existingHasTokensFile: boolean },
+    signal?: AbortSignal,
 ): Promise<DetectedSettings> {
     // tailwind.config 已由 detectSettings 真实检测（查找 tailwind.config.* 文件）；
     // 未检测到（如 Tailwind v4 无独立配置文件）时直接透传，不提供交互式输入
     const tailwindConfig = defaults.tailwind.config;
+    const promptContext = { signal };
 
     const globalCss = await input({
         message: 'Where is your global CSS file?',
         default: defaults.tailwind.css,
-    });
+    }, promptContext);
 
-    const defaultSplit = context?.isExistingProject
+    const defaultSplit = context.isExistingProject
         ? context.existingHasTokensFile
         : true;
 
     const splitTokens = await confirm({
         message: 'Split design tokens into a separate CSS file? (recommended for theme maintenance and version upgrades)',
         default: defaultSplit,
-    });
+    }, promptContext);
 
     let tokensFile: string | undefined;
     if (splitTokens) {
-        if (context?.isExistingProject && context.existingHasTokensFile && defaults.tailwind.tokensFile) {
+        if (context.isExistingProject && context.existingHasTokensFile && defaults.tailwind.tokensFile) {
             tokensFile = (globalCss === defaults.tailwind.css)
                 ? defaults.tailwind.tokensFile
                 : getDefaultTokensFilePath(globalCss);
@@ -124,17 +126,17 @@ async function promptForConfig(
     const componentsAlias = await input({
         message: 'Configure the import alias for components:',
         default: defaults.aliases.components,
-    });
+    }, promptContext);
 
     const utilsAlias = await input({
         message: 'Configure the import alias for utils:',
         default: defaults.aliases.utils,
-    });
+    }, promptContext);
 
     const composablesAlias = await input({
         message: 'Configure the import alias for composables:',
         default: defaults.aliases.composables,
-    });
+    }, promptContext);
 
     return {
         tailwind: {
@@ -217,11 +219,13 @@ export async function init(options: InitOptions & { dryRun?: boolean }): Promise
     }
 
     const transaction = dryRun ? undefined : new FileTransaction(defaultDiskFs, configTarget);
+    const operationSignal = transaction ? observeOperationCancellation() : undefined;
     let plan: Awaited<ReturnType<typeof planInitialization>>;
     let initialization: ProjectInitializationResult;
 
     try {
-        await transaction?.lockProjectWrites();
+        await transaction?.lockProjectWrites(operationSignal);
+        operationSignal?.throwIfAborted();
         const projectType = await detectProjectType(configTarget);
         logger.info(`   Detected project: ${projectType}\n`);
 
@@ -230,7 +234,7 @@ export async function init(options: InitOptions & { dryRun?: boolean }): Promise
         const preserveExisting = isExistingProject && !options.force;
         const settings = nonInteractive || preserveExisting
             ? defaults
-            : await promptForConfig(defaults, { isExistingProject, existingHasTokensFile });
+            : await promptForConfig(defaults, { isExistingProject, existingHasTokensFile }, operationSignal);
         plan = await planInitialization({
             cwd: configTarget,
             projectType,
@@ -246,7 +250,7 @@ export async function init(options: InitOptions & { dryRun?: boolean }): Promise
             return;
         }
 
-        observeOperationCancellation()?.throwIfAborted();
+        operationSignal?.throwIfAborted();
         initialization = await applyProjectInitializationFiles(plan.files, transaction);
         await transaction.commit();
     } catch (error) {
@@ -254,6 +258,7 @@ export async function init(options: InitOptions & { dryRun?: boolean }): Promise
         if (rollbackFailures.length > 0) {
             logger.error(`Rollback failed for: ${rollbackFailures.join(', ')}`);
         }
+        operationSignal?.throwIfAborted();
         if (error instanceof CliError || error instanceof OperationCancelled) throw error;
         const message = error instanceof Error ? error.message : String(error);
         throw new CliError(message, { code: 'WRITE_FAILED', cause: error });

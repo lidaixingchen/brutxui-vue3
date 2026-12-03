@@ -108,6 +108,28 @@ describe('Generation Lock Contract', () => {
         expect(fs.existsSync(lock.lockPath)).toBe(false)
     })
 
+    it('cancels a file lock wait without changing the active holder', async () => {
+        const lockPath = path.join(tempDir, 'project.lock')
+        const holder = await acquireFileLock(lockPath, 'holder')
+        const lockContent = fs.readFileSync(lockPath, 'utf-8')
+        const controller = new AbortController()
+        const reason = new Error('operation interrupted')
+        try {
+            const waiting = acquireFileLock(lockPath, 'waiter', controller.signal)
+            controller.abort(reason)
+            await expect(waiting).rejects.toBe(reason)
+            expect(fs.readFileSync(lockPath, 'utf-8')).toBe(lockContent)
+        } finally {
+            holder.release()
+        }
+
+        await expect(acquireFileLock(lockPath, 'waiter', controller.signal)).rejects.toBe(reason)
+        expect(fs.existsSync(lockPath)).toBe(false)
+        const next = await acquireFileLock(lockPath, 'next')
+        next.release()
+        expect(fs.existsSync(lockPath)).toBe(false)
+    })
+
     it('waits for an active lock and does not take it over', async () => {
         const lock1 = await acquireGenerateLock({
             packageName: 'conflict-pkg',

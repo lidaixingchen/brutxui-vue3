@@ -14,8 +14,8 @@ const mockInput = vi.fn();
 const mockConfirm = vi.fn();
 
 vi.mock('@inquirer/prompts', () => ({
-    input: (args: unknown) => mockInput(args),
-    confirm: (args: unknown) => mockConfirm(args),
+    input: (...args: unknown[]) => mockInput(...args),
+    confirm: (...args: unknown[]) => mockConfirm(...args),
 }));
 
 vi.mock('../src/lib/package-manager.js', () => ({
@@ -388,7 +388,7 @@ describe('init', { timeout: 25000 }, () => {
             expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({
                 message: expect.stringContaining('Split design tokens into a separate CSS file'),
                 default: true,
-            }));
+            }), expect.any(Object));
 
             const config: BrutalistConfig = await fs.readJson(path.join(cwd, 'components.json'));
             expect(config.tailwind.tokensFile).toBe('src/brutx-tokens.css');

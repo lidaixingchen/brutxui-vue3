@@ -1,4 +1,5 @@
 import path from 'path';
+import { acquireFileLock } from 'brutx-shared-vue/fs';
 import { DiskFileSystemAdapter } from '../lib/fs/index.js';
 const defaultDiskFs = new DiskFileSystemAdapter();
 
@@ -105,15 +106,31 @@ export async function create(projectName: string, options: CreateOptions): Promi
         return;
     }
 
+    const signal = observeOperationCancellation();
+    const lock = await acquireFileLock(path.join(baseCwd, `.${projectName}.brutx-create.lock`), 'brutx-vue', signal);
+    try {
+        signal?.throwIfAborted();
+        if (await defaultDiskFs.pathExists(projectDir)) {
+            throw new CliError(`Directory "${projectName}" already exists.`);
+        }
+        signal?.throwIfAborted();
+        await createProject(projectName, projectDir, baseCwd, template, packageManager);
+    } finally {
+        lock.release();
+    }
+}
+
+async function createProject(projectName: string, projectDir: string, baseCwd: string, template: CreateTemplate, packageManager: PackageManager): Promise<void> {
     logger.bold(`\nCreating project "${projectName}" with template "${TEMPLATES[template]}"...\n`);
 
     try {
         await scaffoldProject(projectName, template, baseCwd);
     } catch (error) {
+        await defaultDiskFs.remove(projectDir).catch((cleanupError: unknown) => {
+            const message = cleanupError instanceof Error ? cleanupError.message : String(cleanupError);
+            logger.warn(`Could not remove the incomplete project at "${projectDir}": ${message}`);
+        });
         if (error instanceof OperationCancelled) throw error;
-        // 脚手架可能留下半成品目录；清理后重新抛出，保证失败后可以直接重试
-        // （否则重试会命中上面的 pathExists 检查报 "Directory already exists"）
-        await defaultDiskFs.remove(projectDir).catch(() => {});
         throw scaffoldError(error);
     }
 
@@ -121,11 +138,15 @@ export async function create(projectName: string, options: CreateOptions): Promi
     logger.bold('Installing dependencies...');
     logger.newLine();
 
+    const { command, args } = getInstallCommand(packageManager);
+    const resumeInit = 'npx brutx-vue@latest init --yes';
     try {
-        const { command, args } = getInstallCommand(packageManager);
         await runCommand(command, args, projectDir);
     } catch (error) {
-        if (error instanceof OperationCancelled) throw error;
+        if (error instanceof OperationCancelled) {
+            logger.warn(`To resume setup in "${projectDir}", run '${[command, ...args].join(' ')}', then '${resumeInit}'.`);
+            throw error;
+        }
         await defaultDiskFs.remove(projectDir).catch(() => {});
         const message = error instanceof Error ? error.message : String(error);
         throw new CliError(`Failed to install dependencies: ${message}`);
@@ -145,7 +166,10 @@ export async function create(projectName: string, options: CreateOptions): Promi
             packageManager,
         });
     } catch (error) {
-        if (error instanceof OperationCancelled) throw error;
+        if (error instanceof OperationCancelled) {
+            logger.warn(`To resume setup in "${projectDir}", run '${resumeInit}'.`);
+            throw error;
+        }
         // 与 scaffold/install 步骤一致：包装为带操作上下文的 CliError。
         // init 抛出的 CliError 保留其 code/exitCode/cause，避免丢失错误语义。
         // 此时脚手架与依赖安装已完成，目录已存在且可恢复：明确告知用户，避免误以为项目不可用

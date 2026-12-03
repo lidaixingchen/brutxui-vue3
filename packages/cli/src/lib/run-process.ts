@@ -64,8 +64,8 @@ export function runProcess(command: string, args: string[], options: RunProcessO
         return Promise.reject(new Error(`Command or arguments contain invalid shell metacharacters (${offending})`));
     }
 
-    // 交互子进程保持在前台进程组，以继承终端输入。其余 POSIX 子进程可按组转发信号。
-    const useProcessGroup = !isWindows && !process.stdin.isTTY;
+    // POSIX 子进程继承终端文件描述符，同时使用独立进程组接收取消信号。
+    const useProcessGroup = !isWindows;
     return withOperationCancellation(start => new Promise<void>((resolve, reject) => {
         const cancellation = start();
         cancellation.throwIfAborted();

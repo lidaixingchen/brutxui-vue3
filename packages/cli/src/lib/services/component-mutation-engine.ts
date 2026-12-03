@@ -995,7 +995,7 @@ export class ComponentMutationEngine {
         const operationSignal = observeOperationCancellation();
         try {
             operationSignal?.throwIfAborted();
-            await transaction.lockProjectWrites();
+            await transaction.lockProjectWrites(operationSignal);
             operationSignal?.throwIfAborted();
             const previousManifest = await this.readMutationManifest(plan);
             const { mutations, installedFileContents } = await resolveMutations(previousManifest);

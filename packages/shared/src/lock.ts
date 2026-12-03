@@ -1,6 +1,7 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 
 export const GENERATE_LOCK_DEFAULT_WAIT_TIMEOUT_MS = 30_000
 export const GENERATE_LOCK_DEFAULT_POLL_INTERVAL_MS = 100
@@ -213,15 +214,12 @@ function conflictError(
     )
 }
 
-function wait(delayMs: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, delayMs))
-}
-
-async function waitForLock(normalized: NormalizedLockOptions, label: string): Promise<FileLockResult> {
+async function waitForLock(normalized: NormalizedLockOptions, label: string, signal?: AbortSignal): Promise<FileLockResult> {
     const lockPath = path.join(normalized.cacheDir, normalized.lockFileName)
     const startedAtMs = Date.now()
 
     while (true) {
+        signal?.throwIfAborted()
         const lock = createLock(normalized)
         if (lock) return lock
 
@@ -236,18 +234,23 @@ async function waitForLock(normalized: NormalizedLockOptions, label: string): Pr
             throw conflictError(normalized, observation, label)
         }
         const remainingMs = normalized.waitTimeoutMs - elapsedMs
-        await wait(Math.min(normalized.pollIntervalMs, remainingMs))
+        try {
+            await delay(Math.min(normalized.pollIntervalMs, remainingMs), undefined, { signal })
+        } catch (error) {
+            signal?.throwIfAborted()
+            throw error
+        }
     }
 }
 
 /** 在现有目录中对指定文件加锁，目录的生命周期由调用方负责。 */
-export function acquireFileLock(lockPath: string, packageName: string): Promise<FileLockResult> {
+export function acquireFileLock(lockPath: string, packageName: string, signal?: AbortSignal): Promise<FileLockResult> {
     const options = normalizeOptions({
         packageName,
         cacheDir: path.dirname(lockPath),
         lockFileName: path.basename(lockPath),
     })
-    return waitForLock(options, '文件锁')
+    return waitForLock(options, '文件锁', signal)
 }
 
 export async function acquireGenerateLock(options: GenerateLockOptions): Promise<FileLockResult> {

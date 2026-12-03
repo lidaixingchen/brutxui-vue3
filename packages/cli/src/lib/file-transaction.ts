@@ -39,16 +39,17 @@ export class FileTransaction {
         private readonly projectCwd: string = process.cwd()
     ) {}
 
-    async lockProjectWrites(): Promise<void> {
+    async lockProjectWrites(signal?: AbortSignal): Promise<void> {
         this.assertActive();
-        this.projectWriteLock ??= this.acquireProjectWriteLock();
+        signal?.throwIfAborted();
+        this.projectWriteLock ??= this.acquireProjectWriteLock(signal);
         await this.projectWriteLock;
     }
 
-    private async acquireProjectWriteLock(): Promise<() => void> {
+    private async acquireProjectWriteLock(signal?: AbortSignal): Promise<() => void> {
         if (this.fs instanceof DiskFileSystemAdapter) {
             const cwd = await this.fs.realpath(this.projectCwd);
-            const { release } = await acquireFileLock(path.join(cwd, PROJECT_WRITE_LOCK_FILE), 'brutx-vue');
+            const { release } = await acquireFileLock(path.join(cwd, PROJECT_WRITE_LOCK_FILE), 'brutx-vue', signal);
             return release;
         }
 
