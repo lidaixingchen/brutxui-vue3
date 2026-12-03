@@ -208,7 +208,9 @@ interface ShowDialogOptions {
 
 `mountOverlay()`、`showDialog()` 和 `showMessageBox()` 优先使用显式传入的 `appContext`，其次使用安装了 `BrutxUIPlugin` 的最内层 `app.runWithContext()` 的应用。组件调用可继承所在应用与祖先提供的语言配置。`useDialog()` 和 `useMessageBox()` 保留创建时的上下文，供离开该上下文后调用。没有调用方上下文时，使用最近安装插件且仍存活的应用。应用卸载会清理归属该应用的应用级浮层。
 
-对于已安装插件的应用，`mountOverlay()` 在 `runWithContext()` 的同步回调中立即返回句柄。回调中调用 `close()` 或 `destroy()` 可以结束尚待挂载的浮层。最外层回调结束后，Vue 退出运行上下文，浮层在 `runWithContext()` 返回前同步挂载，props 工厂此时首次读取状态。组件内部的挂载仍遵循各自的渲染流程。若 Vue 抛出挂载异常，`runWithContext()` 同步传播异常，待结算句柄的 `promise` 也会拒绝。回调与挂载均抛错时，同步传播回调异常。
+对于已安装插件的应用，`mountOverlay()` 在 `runWithContext()` 的同步回调中立即返回句柄。回调中调用 `close()` 或 `destroy()` 可以结束尚待挂载的浮层。最外层回调结束后，Vue 退出运行上下文，浮层在 `runWithContext()` 返回前同步挂载，props 工厂此时首次读取状态。
+
+首次挂载中的直抛异常会清理失败浮层，待结算句柄的 `promise` 以首个异常拒绝。若异常在 `runWithContext()` 返回前发生，调用也会同步传播异常，回调与挂载均抛错时同步传播回调异常。若 Vue 将首次挂载钩子排到调用返回之后，错误通过失败浮层的句柄传递。应用自定义错误处理器继续遵循 Vue 的错误处理流程。
 
 这些应用识别与挂载时序适用于已安装插件的 `runWithContext()` 调用栈。未安装插件时，可在应用上下文回调以外显式传入 `appContext` 来指定归属。异步回调从第一个 `await` 恢复后已离开 Vue 的运行上下文。
 

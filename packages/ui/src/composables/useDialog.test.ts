@@ -3,6 +3,7 @@ import { nextTick, defineComponent, createApp, h, ref } from 'vue'
 import { useDialog } from './useDialog'
 import { provideLocale } from './useLocale'
 import { en } from '@/locales/en'
+import { destroyAllOverlays } from '@/lib/render-imperative'
 
 describe('useDialog Composable', () => {
     beforeEach(() => {
@@ -10,7 +11,9 @@ describe('useDialog Composable', () => {
         document.body.innerHTML = ''
     })
 
-    afterEach(() => {
+    afterEach(async () => {
+        destroyAllOverlays()
+        await nextTick()
         vi.restoreAllMocks()
         vi.useRealTimers()
         document.body.innerHTML = ''

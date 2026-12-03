@@ -7,6 +7,8 @@ import {
     getCurrentInstance,
     inject,
     onErrorCaptured,
+    onMounted,
+    onUnmounted,
     provide,
     type App,
     type Component,
@@ -196,6 +198,8 @@ export function mountOverlay<P extends object = Record<string, unknown>, R = unk
     let isClosed = false
     let isDestroyed = false
     let isMounting = false
+    let mountCompleted = false
+    let unmountCompleted = false
     let mountFailure: { error: unknown } | undefined
     let destroyTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -275,9 +279,19 @@ export function mountOverlay<P extends object = Record<string, unknown>, R = unk
     function unmount() {
         try {
             render(null, container)
+        } catch (error) {
+            if (!mountFailure) throw error
         } finally {
             container.remove()
         }
+    }
+
+    function failMount(error: unknown): unknown {
+        mountFailure ??= { error }
+        rejectPromise(mountFailure.error)
+        void promise.catch(() => {})
+        handleDestroy()
+        return mountFailure.error
     }
 
     activeOverlays.add(handleDestroy)
@@ -315,12 +329,19 @@ export function mountOverlay<P extends object = Record<string, unknown>, R = unk
                 order,
             })
             onErrorCaptured((error) => {
+                if (isDestroyed && mountFailure && !unmountCompleted) return false
                 const config = resolvedAppContext?.config
                 const throwsUnhandledError = import.meta.env.DEV || config?.throwUnhandledErrorInProduction
-                if (!isMounting || config?.errorHandler || !throwsUnhandledError) return undefined
+                if (mountCompleted || isDestroyed || config?.errorHandler || !throwsUnhandledError) return undefined
                 mountFailure ??= { error }
                 return false
             })
+            onMounted(() => {
+                mountCompleted = true
+                // 外层生命周期队列可能在 render 返回后才执行浮层的挂载钩子。
+                if (!isMounting && mountFailure) failMount(mountFailure.error)
+            })
+            onUnmounted(() => { unmountCompleted = true })
             return () => h(OverlayContent)
         },
     })
@@ -339,11 +360,7 @@ export function mountOverlay<P extends object = Record<string, unknown>, R = unk
             // 先让 Vue 退出组件的 setup，再传播首次渲染错误。
             if (mountFailure) throw mountFailure.error
         } catch (err) {
-            rejectPromise(err)
-            // 挂载异常同步抛出，句柄可能尚未交给调用者。
-            void promise.catch(() => {})
-            handleDestroy()
-            throw err
+            throw failMount(err)
         } finally {
             isMounting = false
             if (isDestroyed) unmount()

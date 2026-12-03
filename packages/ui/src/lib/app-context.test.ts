@@ -1,4 +1,4 @@
-import { createApp, defineComponent, h, inject, nextTick, provide, ref } from 'vue'
+import { createApp, defineComponent, h, inject, nextTick, onMounted, onUnmounted, provide, ref } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { showDialog } from '../components/dialog/functional'
 import { showMessageBox } from '../components/message-box/functional'
@@ -264,6 +264,98 @@ describe('应用上下文归属', () => {
             app.unmount()
         }
         expect(document.querySelectorAll('output')).toHaveLength(0)
+    })
+
+    it('挂载与清理均抛错时保留首因并完成后继浮层的生命周期', async () => {
+        const app = createApp({ render: () => null }).use(BrutxUIPlugin)
+        app.config.throwUnhandledErrorInProduction = true
+        app.mount(document.createElement('div'))
+        const mountError = new Error('mount failure')
+        const cleanupError = new Error('cleanup failure')
+        const events: string[] = []
+        const Broken = defineComponent(() => {
+            onMounted(() => { throw mountError })
+            onUnmounted(() => {
+                events.push('broken unmounted')
+                throw cleanupError
+            })
+            return () => h('output', 'broken')
+        })
+        const Healthy = defineComponent(() => {
+            onMounted(() => events.push('healthy mounted'))
+            onUnmounted(() => events.push('healthy unmounted'))
+            return () => h('output', 'healthy')
+        })
+        const options = { modal: false }
+        try {
+            let broken: ReturnType<typeof mountOverlay> | undefined
+            let healthy: ReturnType<typeof mountOverlay> | undefined
+            expect(() => app.runWithContext(() => {
+                broken = mountOverlay(Broken, {}, options)
+                healthy = mountOverlay(Healthy, {}, options)
+            })).toThrow(mountError)
+            await expect(broken?.promise).rejects.toBe(mountError)
+            expect(events).toEqual(['broken unmounted', 'healthy mounted'])
+            expect(document.querySelector('output')?.textContent).toBe('healthy')
+            healthy?.destroy()
+            await expect(healthy?.promise).resolves.toBeUndefined()
+            expect(events).toEqual(['broken unmounted', 'healthy mounted', 'healthy unmounted'])
+        } finally {
+            app.unmount()
+        }
+    })
+
+    it('外层 mounted 推迟浮层挂载钩子时由句柄报告失败并清理', async () => {
+        const mountError = new Error('deferred mounted failure')
+        const cleanup = vi.fn()
+        const Broken = defineComponent(() => {
+            onMounted(() => { throw mountError })
+            onUnmounted(cleanup)
+            return () => h('output', 'broken')
+        })
+        let handle: ReturnType<typeof mountOverlay> | undefined
+        const Root = defineComponent(() => {
+            onMounted(() => {
+                handle = app.runWithContext(() => mountOverlay(Broken, {}, { modal: false }))
+                expect(document.querySelector('output')?.textContent).toBe('broken')
+            })
+            return () => null
+        })
+        const app = createApp(Root).use(BrutxUIPlugin)
+        app.config.throwUnhandledErrorInProduction = true
+        app.mount(document.createElement('div'))
+        try {
+            await expect(handle?.promise).rejects.toBe(mountError)
+            await nextTick()
+            expect(cleanup).toHaveBeenCalledOnce()
+            expect(document.querySelector('output')).toBeNull()
+        } finally {
+            app.unmount()
+        }
+    })
+
+    it('保留应用自定义错误处理器与正常的浮层结算', async () => {
+        const app = createApp({ render: () => null }).use(BrutxUIPlugin)
+        const errorHandler = vi.fn()
+        app.config.errorHandler = errorHandler
+        app.mount(document.createElement('div'))
+        const mountError = new Error('mount handled by the app')
+        const cleanupError = new Error('cleanup handled by the app')
+        const Consumer = defineComponent(() => {
+            onMounted(() => { throw mountError })
+            onUnmounted(() => { throw cleanupError })
+            return () => h('output', 'consumer')
+        })
+        try {
+            const handle = app.runWithContext(() => mountOverlay(Consumer, {}, { modal: false }))
+            expect(document.querySelector('output')?.textContent).toBe('consumer')
+            handle.destroy()
+            await expect(handle.promise).resolves.toBeUndefined()
+            expect(errorHandler.mock.calls.map(([error]) => error)).toEqual([mountError, cleanupError])
+            expect(document.querySelector('output')).toBeNull()
+        } finally {
+            app.unmount()
+        }
     })
 
     it('卸载最近安装的应用时销毁其浮层并恢复存活应用的上下文', async () => {
