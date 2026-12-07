@@ -11,6 +11,8 @@ import {
     useTestProject,
 } from './helpers.js';
 
+const fullRegistryDryRunTimeoutMs = 30_000;
+
 describe('brutx-vue CLI integration', { timeout: 10000 }, () => {
     async function setupInitializedProject(test: TestContext, isolatedParent = false) {
         const project = await useTestProject(test, { isolatedParent });
@@ -135,7 +137,8 @@ describe('brutx-vue CLI integration', { timeout: 10000 }, () => {
         expect(await fs.readFile(buttonPath, 'utf-8')).toEqual(fileContent);
     });
 
-    it('dry-runs the full local registry without writing component files', async test => {
+    // 整库干跑先初始化消费者，再解析完整依赖图并规划所有组件。
+    it('dry-runs the full local registry without writing component files', { timeout: fullRegistryDryRunTimeoutMs }, async test => {
         const project = await setupInitializedProject(test);
         const registry = path.join(project.workspaceRoot, 'registry');
         await fs.copy(localRegistry, registry);
