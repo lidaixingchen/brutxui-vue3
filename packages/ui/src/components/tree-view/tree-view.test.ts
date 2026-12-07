@@ -375,15 +375,31 @@ describe('TreeView - Keyboard Navigation', () => {
         expect(document.activeElement).toBe(tail.element)
     })
 
-    it('does not navigate when no items exist', async () => {
+    it('keeps focus and selection stable when navigation keys reach an empty tree', async () => {
         const wrapper = mount(TreeView, {
             props: { nodes: [] },
+            attrs: { tabindex: -1 },
             global: { provide: localeProvide },
             attachTo: document.body,
         })
-        // Should not throw when calling keyboard handlers on empty tree
-        const tree = wrapper.find('[role="tree"]')
-        expect(tree.exists()).toBe(true)
+        const tree = wrapper.get<HTMLElement>('[role="tree"]')
+        tree.element.focus()
+        expect(document.activeElement).toBe(tree.element)
+
+        for (const key of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter', ' ']) {
+            const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+            tree.element.dispatchEvent(event)
+            await nextTick()
+
+            expect(document.activeElement).toBe(tree.element)
+            expect(event.defaultPrevented).toBe(false)
+        }
+
+        expect(tree.findAll('[role="treeitem"]')).toHaveLength(0)
+        for (const event of ['select', 'expand', 'check', 'update:modelValue', 'update:expanded', 'update:checkedIds']) {
+            expect(wrapper.emitted(event)).toBeUndefined()
+        }
+        wrapper.unmount()
     })
 })
 

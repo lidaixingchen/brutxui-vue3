@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { cn } from '@/lib/utils'
+import { cn, isSafeNavigationHref } from '@/lib/utils'
 import { useLocale } from '@/composables/useLocale'
 import Button from '../button/Button.vue'
 import Separator from '../separator/Separator.vue'
@@ -46,9 +46,6 @@ const rootClasses = computed(() =>
         props.class
     )
 )
-
-const isSafeHref = (href?: string): boolean =>
-    !href || !/^(?:javascript|data|vbscript):/i.test(href.trim())
 </script>
 
 <template>
@@ -76,7 +73,7 @@ const isSafeHref = (href?: string): boolean =>
                             <li v-for="(link, linkIndex) in group.links" :key="`${link.href ?? link.label}-${linkIndex}`" class="flex items-start gap-2">
                                 <span class="mt-2 size-1.5 shrink-0 bg-brutal-fg" />
                                 <a
-                                    v-if="link.href && isSafeHref(link.href)"
+                                    v-if="isSafeNavigationHref(link.href)"
                                     :href="link.href"
                                     class="min-w-0 cursor-pointer wrap-anywhere text-sm font-medium text-brutal-muted-foreground transition-all hover:text-brutal-fg active:translate-y-[2px] active:shadow-none"
                                     @click="(event) => emit('link-click', { groupIndex, linkIndex, event })"

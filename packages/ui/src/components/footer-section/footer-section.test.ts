@@ -128,6 +128,47 @@ describe('FooterSection', () => {
         expect(footer.classes()).toContain('border-brutal')
     })
 
+    it('preserves supported web and contact destinations', () => {
+        const links: FooterLinkGroup['links'] = [
+            { label: 'Web', href: 'https://example.com/docs' },
+            { label: 'Site', href: '/features' },
+            { label: 'Relative', href: '../pricing' },
+            { label: 'Search', href: '?category=components' },
+            { label: 'Directory', href: '#support' },
+            { label: 'Email', href: 'mailto:help@example.com' },
+            { label: 'Phone', href: 'tel:+12025550100' },
+            { label: 'External', href: '//example.com' },
+        ]
+        const wrapper = mount(FooterSection, {
+            props: { linkGroups: [{ title: 'Destinations', links }] },
+            ...localeProvide,
+        })
+
+        expect(wrapper.findAll('a').map(anchor => anchor.attributes('href'))).toEqual(links.map(link => link.href))
+    })
+
+    it('renders button actions for malformed and unsupported destinations', async () => {
+        const wrapper = mount(FooterSection, {
+            props: {
+                linkGroups: [{
+                    title: 'Actions',
+                    links: [
+                        { label: 'Malformed web link', href: 'https://' },
+                        { label: 'Unsupported protocol', href: 'custom:settings' },
+                        { label: 'Blank address', href: ' ' },
+                    ],
+                }],
+            },
+            ...localeProvide,
+        })
+
+        expect(wrapper.findAll('a')).toHaveLength(0)
+        const buttons = wrapper.findAll('button')
+        expect(buttons.map(button => button.text())).toEqual(['Malformed web link', 'Unsupported protocol', 'Blank address'])
+        await buttons[1].trigger('click')
+        expect(wrapper.emitted('link-click')?.[0][0]).toMatchObject({ groupIndex: 0, linkIndex: 1 })
+    })
+
     it('emits link-click with indexes and event for anchor links', async () => {
         const wrapper = mount(FooterSection, {
             props: { linkGroups: mockLinkGroups },

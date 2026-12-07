@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useId } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
 import { Calendar as CalendarIcon, ChevronDown, X } from '@lucide/vue'
 import { PopoverRoot } from 'reka-ui'
@@ -96,8 +96,6 @@ const controlClasses = computed(() =>
     cn(datePickerControlVariants({ disabled: props.disabled }))
 )
 
-const contentId = `date-picker-content-${useId()}`
-
 // 原生表单集成：name 经 hidden input 随表单提交（ISO 日期序列化）；
 // 空值提交空串（与原生 date input 语义一致，服务端可区分"清空"与"未提供"）；
 // disabled 时不参与表单提交（原生表单语义）
@@ -148,7 +146,6 @@ defineExpose({ open })
                     :name="name"
                     role="combobox"
                     :aria-expanded="open"
-                    :aria-controls="open ? contentId : undefined"
                     :aria-labelledby="resolvedAriaLabelledby"
                     :aria-label="resolvedAriaLabel"
                     :title="resolvedTitle"
@@ -190,20 +187,18 @@ defineExpose({ open })
                 <X :class="smallIconClasses" class="stroke-[3]" />
             </button>
         </div>
-        <PopoverContent class="w-auto p-0 border-none shadow-none bg-transparent" align="start" :title="resolvedPanelAriaLabel">
-            <div :id="contentId">
+        <PopoverContent class="w-auto p-0 border-none shadow-none bg-transparent" align="start" :aria-label="resolvedPanelAriaLabel" :aria-labelledby="resolvedAriaLabelledby">
             <DatePickerPanel
                 :model-value="displayValue"
                 :min-date="minDate"
                 :max-date="maxDate"
                 :shortcuts="shortcuts"
                 :clearable="clearable"
-                :aria-label="resolvedPanelAriaLabel"
+                role="presentation"
                 @update:model-value="onPanelUpdate"
                 @confirm="handlePanelConfirm"
                 @clear="onPanelClear"
             />
-            </div>
         </PopoverContent>
     </PopoverRoot>
 </template>

@@ -28,16 +28,15 @@ Regular items execute actions; checkbox and radio items retain their indicators.
 
 ```vue
 <script setup>
+import { DropdownMenuRoot as DropdownMenu, DropdownMenuTrigger } from 'reka-ui'
 import {
-    DropdownMenu,
-    DropdownMenuTrigger,
+    Button,
     DropdownMenuContent,
     DropdownMenuItem,
     DropdownMenuSeparator,
     DropdownMenuLabel,
     DropdownMenuShortcut,
 } from 'brutx-ui-vue'
-import { Button } from 'brutx-ui-vue'
 </script>
 
 <template>
@@ -65,18 +64,16 @@ import { Button } from 'brutx-ui-vue'
 
 ### Checkbox Items
 
-Use `v-model` to bind checkbox state, supporting both `boolean` and `'indeterminate'` values.
+Use BrutxUI's `DropdownMenuCheckboxItem` with `v-model` to bind a `boolean` or `'indeterminate'` state.
 
 ```vue
 <script setup>
 import { ref } from 'vue'
 import {
-    DropdownMenu,
+    DropdownMenuRoot as DropdownMenu,
     DropdownMenuTrigger,
-    DropdownMenuContent,
-    DropdownMenuCheckboxItem,
-} from 'brutx-ui-vue'
-import { Button } from 'brutx-ui-vue'
+} from 'reka-ui'
+import { Button, DropdownMenuCheckboxItem, DropdownMenuContent } from 'brutx-ui-vue'
 
 const showStatusBar = ref(true)
 const showActivityBar = ref(false)
@@ -104,14 +101,12 @@ const showActivityBar = ref(false)
 ```vue
 <script setup>
 import { ref } from 'vue'
+import { DropdownMenuRoot as DropdownMenu, DropdownMenuTrigger, DropdownMenuRadioGroup } from 'reka-ui'
 import {
-    DropdownMenu,
-    DropdownMenuTrigger,
+    Button,
     DropdownMenuContent,
     DropdownMenuRadioItem,
-    DropdownMenuRadioGroup,
 } from 'brutx-ui-vue'
-import { Button } from 'brutx-ui-vue'
 
 const position = ref('bottom')
 </script>
@@ -137,16 +132,14 @@ const position = ref('bottom')
 
 ```vue
 <script setup>
+import { DropdownMenuRoot as DropdownMenu, DropdownMenuTrigger, DropdownMenuSub } from 'reka-ui'
 import {
-    DropdownMenu,
-    DropdownMenuTrigger,
+    Button,
     DropdownMenuContent,
     DropdownMenuItem,
-    DropdownMenuSub,
     DropdownMenuSubTrigger,
     DropdownMenuSubContent,
 } from 'brutx-ui-vue'
-import { Button } from 'brutx-ui-vue'
 </script>
 
 <template>
@@ -180,20 +173,20 @@ Each content panel's own `class` and inline tokens can override inherited values
 
 | Component | Description |
 | --- | --- |
-| `DropdownMenu` | Root component, re-export of reka-ui DropdownMenuRoot |
-| `DropdownMenuTrigger` | Button to open the menu, re-export of reka-ui |
+| `DropdownMenu` | Root component, imported as `DropdownMenuRoot` from `reka-ui` |
+| `DropdownMenuTrigger` | Button to open the menu, imported from `reka-ui` |
 | `DropdownMenuContent` | Dropdown content panel |
 | `DropdownMenuItem` | Standard menu item |
 | `DropdownMenuCheckboxItem` | Checkbox menu item |
 | `DropdownMenuRadioItem` | Radio menu item |
-| `DropdownMenuRadioGroup` | Radio item group, re-export of reka-ui |
+| `DropdownMenuRadioGroup` | Radio item group, imported from `reka-ui` |
 | `DropdownMenuLabel` | Section label |
 | `DropdownMenuSeparator` | Visual separator |
 | `DropdownMenuShortcut` | Keyboard shortcut hint |
-| `DropdownMenuSub` | Submenu container, re-export of reka-ui |
+| `DropdownMenuSub` | Submenu container, imported from `reka-ui` |
 | `DropdownMenuSubTrigger` | Submenu trigger |
 | `DropdownMenuSubContent` | Submenu content |
-| `DropdownMenuGroup` | Menu item group, re-export of reka-ui |
+| `DropdownMenuGroup` | Menu item group, imported from `reka-ui` |
 
 ## API Reference
 

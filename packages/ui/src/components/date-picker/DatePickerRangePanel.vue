@@ -226,7 +226,7 @@ function getShortcutClasses(shortcut: DatePickerRangeShortcut): string {
 </script>
 
 <template>
-    <div :class="panelClasses" role="dialog" :aria-label="resolvedAriaLabel">
+    <div :class="panelClasses" role="dialog" :aria-label="$attrs.role === 'presentation' ? undefined : resolvedAriaLabel">
         <div
             v-if="hasShortcuts"
             role="listbox"

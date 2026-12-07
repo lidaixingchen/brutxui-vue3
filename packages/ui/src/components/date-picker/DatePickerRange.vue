@@ -178,14 +178,14 @@ const clearButtonClasses = computed(() =>
                 <X :class="smallIconClasses" class="stroke-[3]" />
             </button>
         </div>
-        <PopoverContent class="w-auto p-0 border-none shadow-none bg-transparent" align="start" :title="resolvedAriaLabel">
+        <PopoverContent class="w-auto p-0 border-none shadow-none bg-transparent" align="start" :aria-label="resolvedAriaLabel">
             <DatePickerRangePanel
                 :model-value="displayValue"
                 :min-date="minDate"
                 :max-date="maxDate"
                 :shortcuts="shortcuts"
                 :clearable="clearable"
-                :aria-label="resolvedAriaLabel"
+                role="presentation"
                 @update:model-value="onPanelUpdate"
                 @confirm="handlePanelConfirm"
                 @clear="onPanelClear"

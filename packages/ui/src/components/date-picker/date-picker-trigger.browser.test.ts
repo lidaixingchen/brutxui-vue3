@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { commands, userEvent } from 'vitest/browser'
+import { commands, page, userEvent } from 'vitest/browser'
 import { defineComponent, h, nextTick, ref, type Component } from 'vue'
 import { parseFormattedDate } from '@/lib/date'
 import { mount } from '@/test/browser-mount'
@@ -135,6 +135,20 @@ describe('Date picker selected value layout', () => {
         for (const value of values) expect(label.textContent).toContain(value)
         expect(lines.size).toBeGreaterThan(1)
         expect(clear!.getBoundingClientRect().left).toBeGreaterThanOrEqual(bounds.right)
+    })
+})
+
+describe.each(PICKERS)('$name dialog semantics', ({ component }) => {
+    it('opens one named dialog', async () => {
+        const ariaLabel = 'Choose a delivery date'
+        const root = mountPicker(component, { ariaLabel })
+
+        await userEvent.click(getControls(root).trigger)
+
+        const dialogs = document.querySelectorAll('[role="dialog"]')
+        expect(dialogs).toHaveLength(1)
+        expect(document.getElementById(getControls(root).trigger.getAttribute('aria-controls')!)).toBe(dialogs[0])
+        await expect.element(page.getByRole('dialog')).toHaveAccessibleName(ariaLabel)
     })
 })
 

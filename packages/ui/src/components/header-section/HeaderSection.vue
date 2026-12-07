@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { DialogRoot, DialogTrigger } from 'reka-ui'
 import { Menu } from '@lucide/vue'
-import { cn } from '@/lib/utils'
+import { cn, isSafeNavigationHref } from '@/lib/utils'
 import { useLocale } from '@/composables/useLocale'
 import { iconSizeVariants, type IconSize } from '@/lib/icon-size-variants'
 import Button from '../button/Button.vue'
@@ -45,6 +45,11 @@ const resolvedLogoText = computed(() => props.logoText ?? DEFAULT_LOGO_TEXT)
 const resolvedCtaText = computed(() => props.ctaText ?? t('headerSection.defaultCtaText'))
 const menuLabel = computed(() => t('headerSection.menuLabel'))
 
+const navigationItems = computed(() => props.navItems.map(({ label, href }) => ({
+    label,
+    href: isSafeNavigationHref(href) ? href : undefined,
+})))
+
 const navigationDrawerOpen = ref(false)
 
 // 抽屉内的导航/CTA：先关闭抽屉再通知父组件，
@@ -85,15 +90,17 @@ const menuIconClasses = computed(() => iconSizeVariants({ size: props.iconSize }
                 <slot>
                     <nav class="header-section-nav hidden min-w-0 flex-1 flex-wrap items-center justify-center gap-0 @4xl/header-section:flex">
                         <Button
-                            v-for="(item, index) in navItems"
+                            v-for="(item, index) in navigationItems"
                             :key="index"
                             type="button"
+                            :as-child="Boolean(item.href)"
                             variant="ghost"
                             size="sm"
                             class="h-auto min-h-9 max-w-full shrink-0 whitespace-normal break-words px-1.5 text-left"
                             @click="emit('nav-click', index)"
                         >
-                            {{ item.label }}
+                            <a v-if="item.href" :href="item.href" :type="undefined">{{ item.label }}</a>
+                            <template v-else>{{ item.label }}</template>
                         </Button>
                     </nav>
                 </slot>
@@ -133,14 +140,16 @@ const menuIconClasses = computed(() => iconSizeVariants({ size: props.iconSize }
                 </SheetHeader>
                 <nav class="flex flex-col gap-2 py-4">
                     <Button
-                        v-for="(item, index) in navItems"
+                        v-for="(item, index) in navigationItems"
                         :key="index"
                         type="button"
+                        :as-child="Boolean(item.href)"
                         variant="ghost"
                         class="min-w-0 justify-start whitespace-normal break-words text-left"
                         @click="handleNavClick(index)"
                     >
-                        {{ item.label }}
+                        <a v-if="item.href" :href="item.href" :type="undefined">{{ item.label }}</a>
+                        <template v-else>{{ item.label }}</template>
                     </Button>
                 </nav>
                 <Separator />

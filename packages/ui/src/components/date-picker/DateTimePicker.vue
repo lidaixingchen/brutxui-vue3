@@ -195,7 +195,7 @@ defineExpose({ open })
                 <X :class="smallIconClasses" class="stroke-[3]" />
             </button>
         </div>
-        <PopoverContent class="w-auto p-0 border-none shadow-none bg-transparent overflow-visible" align="start" :title="resolvedPanelAriaLabel">
+        <PopoverContent class="w-auto p-0 border-none shadow-none bg-transparent overflow-visible" align="start" :aria-label="resolvedPanelAriaLabel" :aria-labelledby="resolvedAriaLabelledby">
             <DateTimePickerPanel
                 :model-value="displayValue"
                 :min-date="minDate"
@@ -204,7 +204,7 @@ defineExpose({ open })
                 :clearable="clearable"
                 :show-seconds="showSeconds"
                 :time-step="timeStep"
-                :aria-label="resolvedPanelAriaLabel"
+                role="presentation"
                 @update:model-value="onPanelUpdate"
                 @confirm="handlePanelConfirm"
                 @clear="onPanelClear"

@@ -122,6 +122,29 @@ describe('Rate', () => {
         expect(wrapper.emitted('update:modelValue')![1]).toEqual([0])
     })
 
+    it('announces the model value while previewing a different rating', async () => {
+        const wrapper = mount(Rate, { props: { max: 5, modelValue: 2 } })
+        const slider = wrapper.get('[role="slider"]')
+        const lastStar = slider.findAll('.rate-interactive-area').at(-1)!
+        const fill = lastStar.element.previousElementSibling as HTMLElement
+
+        expect(fill.style.width).toBe('0%')
+        await lastStar.trigger('mouseenter')
+
+        expect(fill.style.width).toBe('100%')
+        expect(slider.attributes('aria-valuenow')).toBe('2')
+        expect(slider.attributes('aria-valuetext')).toBe('2 / 5')
+        expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+
+        await lastStar.trigger('click')
+        expect(wrapper.emitted('update:modelValue')).toEqual([[5]])
+        expect(slider.attributes('aria-valuenow')).toBe('2')
+
+        await wrapper.setProps({ modelValue: 5 })
+        expect(slider.attributes('aria-valuenow')).toBe('5')
+        expect(slider.attributes('aria-valuetext')).toBe('5 / 5')
+    })
+
     it('uses the locale for its default accessible name', () => {
         const defaultWrapper = mount(Rate)
         const wrapper = mount(Rate, {
