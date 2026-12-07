@@ -85,25 +85,28 @@ describe('useDataTableSelection', () => {
         expect(selected[0].id).toBe(1)
     })
 
-    it('selection persists across pages (displayData changes)', () => {
+    it('selection persists across pages when displayData changes', () => {
+        const displayData = shallowRef([data[0]])
         const selection = useDataTableSelection<Row>({
             selectable: () => true,
             rowKey: 'id',
-            displayData: () => [data[0]],
+            displayData: () => displayData.value,
             data: () => data,
         })
         selection.toggleRowSelection(data[0])
-        expect(selection.selectedRows.value.has(1)).toBe(true)
+        expect(selection.isAllSelected.value).toBe(true)
 
-        const page2 = useDataTableSelection<Row>({
-            selectable: () => true,
-            rowKey: 'id',
-            displayData: () => [data[1], data[2]],
-            data: () => data,
-        })
-        page2.toggleRowSelection(data[1])
-        page2.toggleRowSelection(data[2])
-        expect(page2.isAllSelected.value).toBe(true)
+        displayData.value = [data[1], data[2]]
+        expect(selection.isAllSelected.value).toBe(false)
+        expect(selection.getSelectedRows()).toEqual([data[0]])
+
+        selection.toggleAllSelection()
+        expect(selection.isAllSelected.value).toBe(true)
+        expect(selection.getSelectedRows()).toEqual(data)
+
+        displayData.value = [data[0]]
+        expect(selection.isAllSelected.value).toBe(true)
+        expect(selection.getSelectedRows()).toEqual(data)
     })
 
     it('does nothing when selectable is false', () => {

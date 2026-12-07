@@ -999,6 +999,50 @@ describe('useCarousel', () => {
             }
         })
 
+        it('reports a single stop when the delay becomes invalid and resumes with a valid delay', async () => {
+            const validDelay = 100
+            const autoplayDelay = ref(validDelay)
+            const api = createMockEmblaApi({
+                scrollSnapList: vi.fn().mockReturnValue([0, 1]),
+            })
+            mockEmblaApi.value = api
+            const onChange = vi.fn()
+            const schedule = vi.spyOn(globalThis, 'setInterval')
+            const { wrapper, carousel } = mountWithCarousel({
+                autoplay: true,
+                autoplayDelay,
+                onAutoplayChange: (enabled) => onChange(enabled),
+                onAutoplayDelayChange: () => onChange('delay'),
+            })
+
+            try {
+                expect(onChange.mock.calls).toEqual([[true]])
+                schedule.mockClear()
+                onChange.mockClear()
+                autoplayDelay.value = 0
+                await nextTick()
+                expect(onChange.mock.calls).toEqual([['delay'], [false]])
+
+                onChange.mockClear()
+                autoplayDelay.value = Number.POSITIVE_INFINITY
+                await nextTick()
+                expect(onChange.mock.calls).toEqual([['delay']])
+                expect(carousel.startAutoplay()).toBe(false)
+                expect(schedule).not.toHaveBeenCalled()
+                vi.advanceTimersByTime(validDelay)
+                expect(api.scrollNext).not.toHaveBeenCalled()
+
+                onChange.mockClear()
+                autoplayDelay.value = validDelay
+                await nextTick()
+                expect(onChange.mock.calls).toEqual([['delay'], [true]])
+                vi.advanceTimersByTime(validDelay)
+                expect(api.scrollNext).toHaveBeenCalledOnce()
+            } finally {
+                wrapper.unmount()
+            }
+        })
+
         it('does not restart autoplay when autoplayDelay changes and autoplay is disabled', async () => {
             const autoplayDelay = ref(1000)
             const api = createMockEmblaApi({

@@ -176,7 +176,7 @@ const presetsForPanel = computed<string[] | readonly ColorPreset[] | undefined>(
                 <X :class="ICON_SIZE_CLASSES.smallIcon[size]" class="stroke-[3]" />
             </button>
         </div>
-        <PopoverContent class="w-auto overflow-visible p-0 border-none shadow-none bg-transparent" align="start" :title="resolvedPanelAriaLabel">
+        <PopoverContent v-if="!disabled" class="w-auto overflow-visible p-0 border-none shadow-none bg-transparent" align="start" :title="resolvedPanelAriaLabel">
             <ColorPickerPanel
                 :id="contentId"
                 :model-value="displayValue"

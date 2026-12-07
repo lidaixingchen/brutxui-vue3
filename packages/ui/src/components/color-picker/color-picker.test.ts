@@ -312,6 +312,36 @@ describe('ColorPicker', () => {
         expect(dialog).not.toBeNull()
     })
 
+    it('closes on disable while the parent still controls an open panel', async () => {
+        const originalColor = '#ff0000'
+        const nextColor = '#00ff00'
+        wrapper = mount(ColorPicker, {
+            ...localeProvide,
+            props: { open: false, modelValue: originalColor },
+            attachTo: document.body,
+        })
+        await wrapper.setProps({ open: true })
+        expect(document.body.querySelector('[role="dialog"]')).not.toBeNull()
+
+        await wrapper.setProps({ disabled: true })
+        expect(wrapper.get('[role="combobox"]').attributes('aria-expanded')).toBe('false')
+        expect(document.body.querySelector('[role="dialog"]')).toBeNull()
+        expect(wrapper.emitted('update:open')).toEqual([[false]])
+        expect(wrapper.emitted('close')).toEqual([[]])
+        expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+        expect(wrapper.emitted('change')).toBeUndefined()
+
+        await wrapper.setProps({ disabled: false })
+        expect(document.body.querySelector('[role="dialog"]')).toBeNull()
+
+        await wrapper.setProps({ open: false })
+        await wrapper.setProps({ open: true })
+        expect(document.body.querySelector('[role="dialog"]')).not.toBeNull()
+        wrapper.getComponent(ColorPickerPanel).vm.$emit('confirm', nextColor)
+        await nextTick()
+        expect(wrapper.emitted('change')).toEqual([[nextColor]])
+    })
+
     it('does not expose the non-modal popover panel as a modal dialog', async () => {
         wrapper = mount(ColorPicker, { ...localeProvide, attachTo: document.body })
         await openPanel(wrapper)

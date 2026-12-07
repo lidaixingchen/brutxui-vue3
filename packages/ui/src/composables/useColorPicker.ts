@@ -31,19 +31,29 @@ export interface UseColorPickerReturn {
 
 export function useColorPicker(options: UseColorPickerOptions): UseColorPickerReturn {
     const internalOpen = ref(false)
+    const controlledOpen = computed(() => toValue(options.openProp))
+    const disabled = computed(() => Boolean(toValue(options.disabled)))
+    const awaitingControlledClose = ref(false)
+    const requestedOpen = computed(() => controlledOpen.value ?? internalOpen.value)
+    const panelBlocked = computed(() => disabled.value || awaitingControlledClose.value)
     const open = computed<boolean>({
-        get: () => {
-            const controlled = toValue(options.openProp)
-            return controlled !== undefined ? controlled : internalOpen.value
-        },
+        get: () => !panelBlocked.value && requestedOpen.value,
         set: (val) => {
-            const controlled = toValue(options.openProp)
-            if (controlled === undefined) {
-                internalOpen.value = val
-            }
+            if (panelBlocked.value) return
+            if (controlledOpen.value === undefined) internalOpen.value = val
             options.emitUpdateOpen?.(val)
         },
     })
+
+    watch([disabled, controlledOpen], ([isDisabled, controlled]) => {
+        // 父级确认关闭或解除绑定前，已取消的面板保持关闭。
+        if (controlled !== true) awaitingControlledClose.value = false
+        if (!isDisabled || awaitingControlledClose.value || !requestedOpen.value) return
+        awaitingControlledClose.value = controlled === true
+        internalOpen.value = false
+        options.emitUpdateOpen?.(false)
+    }, { immediate: true })
+
     const displayValue = ref<string | null>(toValue(options.modelValue) || null)
     let committedValue = displayValue.value
     let previewValue: string | null | undefined
@@ -87,6 +97,7 @@ export function useColorPicker(options: UseColorPickerOptions): UseColorPickerRe
     }))
 
     function handlePanelUpdate(value: string | null) {
+        if (panelBlocked.value) return
         displayValue.value = value
         previewValue = value
         options.emit('update:modelValue', value)
@@ -102,23 +113,26 @@ export function useColorPicker(options: UseColorPickerOptions): UseColorPickerRe
     }
 
     function handlePanelConfirm(value: string | null) {
+        if (panelBlocked.value) return
         skipResetOnClose = open.value
         commitValue(value)
         open.value = false
     }
 
     function handlePanelClear() {
+        if (panelBlocked.value) return
         commitValue(null)
     }
 
     function handleClearClick(event: Event) {
         event.stopPropagation()
+        if (disabled.value) return
         if (open.value) handlePanelConfirm(null)
-        else handlePanelClear()
+        else commitValue(null)
     }
 
     function handleTriggerKeydown(event: KeyboardEvent) {
-        if (toValue(options.disabled)) return
+        if (panelBlocked.value) return
         if (open.value) {
             // 面板打开后按 Escape 关闭，未确认的值由 watch(open) 在关闭时回退到 modelValue
             if (event.key === 'Escape') {

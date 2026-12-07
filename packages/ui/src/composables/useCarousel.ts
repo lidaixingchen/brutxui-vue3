@@ -126,7 +126,7 @@ export function useCarouselPlayback(
             !getWindow() || !api || !emblaRef.value || !toValue(options.autoplay)
             || !scrollSnaps.value.length || atEnd || hasCompletedAutoplay
             || isManuallyStopped || isDeactivated || isViewportHidden()
-            || toValue(options.autoplayPaused) || prefersReducedMotion.value || !(delay > 0)
+            || toValue(options.autoplayPaused) || prefersReducedMotion.value || !Number.isFinite(delay) || delay <= 0
         ) {
             if (stopAutoplayTimer() && notify) options.onAutoplayChange?.(false)
             return false
@@ -219,9 +219,11 @@ export function useCarouselPlayback(
     watch(() => toValue(options.autoplayDelay), () => {
         if (!toValue(options.autoplay)) return
         hasCompletedAutoplay = false
+        const wasPlaying = autoplayTimer !== null
         const started = syncAutoplay({ restart: true, notify: false })
         options.onAutoplayDelayChange?.()
         if (started && autoplayTimer !== null) options.onAutoplayChange?.(true)
+        else if (!started && wasPlaying) options.onAutoplayChange?.(false)
     })
 
     watch(prefersReducedMotion, (reduced) => {

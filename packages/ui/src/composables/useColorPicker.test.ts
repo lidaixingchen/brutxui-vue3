@@ -197,6 +197,44 @@ describe('useColorPicker', () => {
         expect(emitted).toContainEqual(['update:modelValue', null])
     })
 
+    it('discards the preview and blocks every color input while disabled', async () => {
+        const disabled = ref(false)
+        const committed = '#ff0000'
+        const preview = '#00ff00'
+        const emit = vi.fn()
+        const emitUpdateOpen = vi.fn()
+        const picker = createColorPicker({
+            disabled,
+            modelValue: () => committed,
+            emit,
+            emitUpdateOpen,
+        })
+
+        picker.open.value = true
+        await nextTick()
+        picker.handlePanelUpdate(preview)
+        expect(picker.displayValue.value).toBe(preview)
+        emit.mockClear()
+        emitUpdateOpen.mockClear()
+
+        disabled.value = true
+        picker.handlePanelUpdate(preview)
+        picker.handlePanelConfirm(preview)
+        picker.handlePanelClear()
+        picker.handleClearClick(new MouseEvent('click'))
+        picker.open.value = true
+        await nextTick()
+
+        expect(picker.open.value).toBe(false)
+        expect(picker.displayValue.value).toBe(committed)
+        expect(emit.mock.calls).toEqual([['close']])
+        expect(emitUpdateOpen.mock.calls).toEqual([[false]])
+
+        disabled.value = false
+        await nextTick()
+        expect(picker.open.value).toBe(false)
+    })
+
     it('handleTriggerKeydown opens panel on Enter', () => {
         const { handleTriggerKeydown, open } = createColorPicker({
             emit: () => {},
