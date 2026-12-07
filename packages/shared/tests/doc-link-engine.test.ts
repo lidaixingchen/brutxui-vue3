@@ -52,6 +52,25 @@ describe('DocLinkEngine (文档链接检查与自愈引擎)', () => {
     });
 
     describe('跨平台大小写一致性核验与自愈', () => {
+        it('通过工作区符号链接核验大小写并在逻辑路径下生成修正链接', async () => {
+            const alias = '/workspace-link';
+            await vfs.writeFile(`${ROOT}/docs/Heading.md`, '# Heading');
+            await vfs.writeFile(`${ROOT}/docs/readme.md`, [
+                '[正确](Heading.md)',
+                '[大小写错误](heading.md)',
+            ].join('\n'));
+            await vfs.symlink(ROOT, alias);
+            const engine = new DocLinkEngine(vfs, { rootDir: alias, targetFiles: ['docs/readme.md'] });
+
+            const report = await engine.scan();
+
+            expect(report.dead).toEqual([]);
+            expect(report.caseErrors).toEqual([
+                { rel: 'docs/readme.md', line: 2, target: 'heading.md', realTarget: 'Heading.md' },
+            ]);
+            expect((await engine.fix(true)).changedLinks).toBe(1);
+        });
+
         it('能够精准识别大小写假阳性并自愈为真实大小写', async () => {
             // 在内存文件系统中写入正确的大写文件
             await vfs.writeFile(`${ROOT}/docs/guides/VISUAL_SYSTEM.md`, '# Visual System');

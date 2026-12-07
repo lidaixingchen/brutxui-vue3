@@ -13,10 +13,8 @@ import {
     runConsumerMatrix,
 } from './consumer-matrix.mjs';
 
-const SLOW_WORKER_DELAY_MS = 5000;
 const WORKER_READY_TIMEOUT_MS = 30_000;
 const WORKER_DELAY_MS = 400;
-const FAILURE_DELAY_MS = 80;
 const FAILURE_EXIT_CODE = 7;
 
 const workerSource = String.raw`
@@ -40,7 +38,6 @@ if (process.send) {
     process.disconnect();
 }
 if (process.env.FAIL_ID === id) {
-    await wait(Number(process.env.FAILURE_DELAY_MS));
     process.exit(Number(process.env.FAILURE_EXIT_CODE));
 }
 
@@ -251,11 +248,13 @@ test('consumer matrix starts only the configured number of child processes at on
 
 test('consumer matrix propagates failures, stops active siblings, and records unstarted matrices', async () => {
     const directory = createTempDirectory('brutx-consumer-matrix-failure-test-');
+    const processManager = new ProcessTreeManager();
     try {
         const scriptPath = makeRunnerFixture(directory);
         const artifactsPath = path.join(directory, 'candidate-manifest.json');
         fs.writeFileSync(artifactsPath, 'shared candidate');
-        const outcomes = await runConsumerMatrix({
+        const firstWave = [];
+        const execution = runConsumerMatrix({
             tests: ['U1', 'C1', 'C3'],
             scriptPath,
             artifactsPath,
@@ -264,12 +263,21 @@ test('consumer matrix propagates failures, stops active siblings, and records un
             env: createWorkerEnvironment({
                 EVENTS_PATH: path.join(directory, 'events.jsonl'),
                 FAIL_ID: 'U1',
-                FAILURE_DELAY_MS: String(FAILURE_DELAY_MS),
                 FAILURE_EXIT_CODE: String(FAILURE_EXIT_CODE),
-                WORKER_DELAY_MS: String(SLOW_WORKER_DELAY_MS),
+                WORKER_DELAY_MS: String(WORKER_DELAY_MS),
             }),
-            processManager: new ProcessTreeManager(),
+            processManager,
+            spawnProcess(command, args, options) {
+                if (firstWave.length === MAX_CONSUMER_CONCURRENCY) return spawn(command, args, options);
+                const child = spawn(command, args, { ...options, stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
+                firstWave.push(child);
+                return child;
+            },
         });
+        assert.equal(firstWave.length, MAX_CONSUMER_CONCURRENCY);
+        await Promise.all(firstWave.map(waitForWorkerReady));
+        firstWave[0].send('release');
+        const outcomes = await execution;
 
         assert.equal(outcomes.length, 3);
         assert.equal(outcomes[0].exitCode, FAILURE_EXIT_CODE);
@@ -279,6 +287,7 @@ test('consumer matrix propagates failures, stops active siblings, and records un
         assert.equal(outcomes[2].started, false);
         assert.match(outcomes[2].error, /Not started/);
     } finally {
+        await processManager.cleanupAll();
         fs.rmSync(directory, { recursive: true, force: true });
     }
 });

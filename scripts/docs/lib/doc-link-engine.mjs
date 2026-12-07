@@ -12,6 +12,8 @@
 
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { normalizeRealPath } from '../../shared/fs-native.mjs'
+import { isInsideDir } from '../../shared/path.mjs'
 
 /** 忽略扫描的目录集合 */
 const IGNORED_DIRS = new Set(['node_modules', '.git', 'dist', '.turbo', 'coverage'])
@@ -401,37 +403,27 @@ export class DocLinkEngine {
     }
 
     try {
-      const realPath = await this.fs.realpath(absPath)
-      const cleanPath = (p) => path.normalize(p).replace(/^\\\\\?\\UNC\\/i, '//').replace(/^\\\\\?\\/, '').replace(/\\/g, '/')
-      const normInput = cleanPath(absPath)
-      const normReal = cleanPath(realPath)
-
-      // 统一 Windows 驱动器盘符为大写后比对全等
-      const formatDrive = (p) => p.replace(/^[a-zA-Z]:/, (m) => m.toUpperCase())
-      const driveNormInput = formatDrive(normInput)
-      const driveNormReal = formatDrive(normReal)
-
-      // 若提供了 rootDir，同时对 rootDir 取 realpath 进行物理基准对齐
-      if (this.options?.rootDir) {
-        let physicalRootDir = this.options.rootDir
+      const normalizeDrive = (p) => p.replace(/^[a-zA-Z]:/, (drive) => drive.toUpperCase())
+      const realPath = normalizeRealPath(await this.fs.realpath(absPath))
+      const exactCase = normalizeDrive(normalizeRealPath(absPath)) === normalizeDrive(realPath)
+      if (!exactCase && isInsideDir(this.rootDir, absPath)) {
+        let physicalRoot = this.rootDir
         try {
-          physicalRootDir = await this.fs.realpath(this.options.rootDir)
+          physicalRoot = normalizeRealPath(await this.fs.realpath(this.rootDir))
         } catch {}
-        const normRoot = formatDrive(cleanPath(physicalRootDir))
-
-        if (driveNormInput.startsWith(normRoot + '/') && driveNormReal.startsWith(normRoot + '/')) {
-          const relInput = driveNormInput.slice(normRoot.length + 1)
-          const relReal = driveNormReal.slice(normRoot.length + 1)
-          return { exists: true, exactCase: relInput === relReal, realPath: normReal }
+        if (isInsideDir(physicalRoot, realPath)) {
+          const logicalRelative = path.relative(this.rootDir, absPath)
+          const physicalRelative = path.relative(physicalRoot, realPath)
+          return {
+            exists: true,
+            exactCase: logicalRelative === physicalRelative,
+            realPath,
+            correctedPath: path.resolve(this.rootDir, physicalRelative),
+          }
         }
       }
 
-      const exactCase = driveNormInput === driveNormReal
-      return {
-        exists: true,
-        exactCase,
-        realPath: normReal,
-      }
+      return { exists: true, exactCase, realPath, correctedPath: realPath }
     } catch {
       return { exists: false, exactCase: false, realPath: null }
     }
@@ -588,7 +580,7 @@ export class DocLinkEngine {
             rel,
             line,
             target: href,
-            realTarget: toPosix(path.relative(path.dirname(abs), caseCheck.realPath)),
+            realTarget: toPosix(path.relative(path.dirname(abs), caseCheck.correctedPath)),
           })
         }
 
@@ -707,7 +699,7 @@ export class DocLinkEngine {
 
         // 场景 B: 修复大小写不匹配
         if (caseCheck.exists && !caseCheck.exactCase) {
-          let newHref = toPosix(path.relative(path.dirname(abs), caseCheck.realPath))
+          let newHref = toPosix(path.relative(path.dirname(abs), caseCheck.correctedPath))
           let newTarget = newHref + (anchor ? `#${anchor}` : '')
           if (rawTargetWithAngle.startsWith('<') && rawTargetWithAngle.endsWith('>')) {
             newTarget = `<${newTarget}>`

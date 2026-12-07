@@ -52,6 +52,16 @@ describe('生成的组件 API 分组数据', () => {
         ], { cwd: UI_PACKAGE_DIRECTORY, timeout: MANIFEST_CHECK_TIMEOUT_MS })
     }, MANIFEST_CHECK_TIMEOUT_MS)
 
+    it.each([
+        ['--output-dir', 'a directory'],
+        ['--groups', 'a comma-separated list'],
+    ])('%s 缺值时拒绝使用后续检查开关作为参数值', async (flag, expectedValue) => {
+        await expect(execFileAsync(process.execPath, [
+            '--import', 'tsx', 'scripts/generate-component-api.ts', flag, '--check', '--unknown',
+        ], { cwd: UI_PACKAGE_DIRECTORY }))
+            .rejects.toMatchObject({ code: 1, stderr: `${flag} requires ${expectedValue}\n` })
+    })
+
     it('Button 分组保留类型默认值并输出独立的中英文语义', () => {
         const chinese = readGroup('button', 'zh-CN')
         const english = readGroup('button', 'en')

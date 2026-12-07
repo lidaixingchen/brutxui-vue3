@@ -1,3 +1,5 @@
+import { mkdtemp, realpath, rm } from 'node:fs/promises'
+import os from 'node:os'
 import path from 'node:path'
 import { describe, it, expect, beforeEach } from 'vitest'
 import {
@@ -6,7 +8,7 @@ import {
   DEFAULT_MAX_ARCHIVE_TOPICS,
   compareArchivePlanMetas,
 } from '../../../scripts/docs/lib/archive-engine.mjs'
-import { MemoryFileSystemAdapter } from '../../../scripts/docs/lib/doc-link-fs.mjs'
+import { DiskFileSystemAdapter, MemoryFileSystemAdapter } from '../../../scripts/docs/lib/doc-link-fs.mjs'
 
 describe('ArchiveEngine (方案自动归档与自愈核心引擎)', () => {
   let vfs: MemoryFileSystemAdapter
@@ -572,6 +574,32 @@ describe('ArchiveEngine (方案自动归档与自愈核心引擎)', () => {
       '<!-- AUTO_ARCHIVE_PLANS_START -->',
       '<!-- AUTO_ARCHIVE_PLANS_END -->',
     ].join('\n')
+
+    it('适配器省略 realpath 时使用磁盘实现完成归档预检', async () => {
+      const tempDir = await mkdtemp(path.join(os.tmpdir(), 'brutx-archive-'))
+      try {
+        const rootDir = await realpath(tempDir)
+        const disk = new DiskFileSystemAdapter()
+        const planPath = 'docs/plans/core/target.md'
+        await disk.writeFile(path.join(rootDir, planPath), validPlanContent)
+        const engine = new ArchiveEngine({
+          rootDir,
+          fs: {
+            pathExists: disk.pathExists.bind(disk),
+            lstat: disk.lstat.bind(disk),
+            readFile: disk.readFile.bind(disk),
+          },
+          now: mockNow,
+          git: false,
+        })
+
+        await expect(engine.preflightPlan(planPath)).resolves.toMatchObject({
+          targetRelPath: 'docs/archive/2026/core/target.md',
+        })
+      } finally {
+        await rm(tempDir, { recursive: true, force: true })
+      }
+    })
 
     it('拒绝源文件本身为符号链接，保持文件与索引未修改', async () => {
       await vfs.writeFile(`${ROOT}/docs/plans/core/real.md`, validPlanContent)
