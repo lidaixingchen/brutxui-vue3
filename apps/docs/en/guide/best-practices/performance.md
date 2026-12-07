@@ -180,7 +180,7 @@ const items = ref(Array.from({ length: 10000 }, (_, i) => ({
   <VirtualScroll
     :items="items"
     :item-height="48"
-    :buffer="5"
+    :overscan="5"
     class="h-[600px] border-3 border-brutal"
   >
     <template #default="{ item }">
@@ -309,7 +309,7 @@ onUnmounted(() => {
   <VirtualScroll
     :items="largeList"
     :item-height="64"
-    :buffer="10"
+    :overscan="10"
     class="h-[500px] overflow-auto"
   >
     <template #default="{ item, index }">
@@ -369,21 +369,32 @@ async function loadMore() {
 
 ### 5.3 Dynamic Heights (Estimated Height)
 
-For layouts with variable row heights, use the `estimated-item-height` property:
+Enable `dynamic-height` to measure the rendered rows. Set `item-height` to the estimated height in pixels and `overscan` to the number of extra rows rendered on each side of the viewport. Install `@tanstack/vue-virtual` to use virtual scrolling.
 
 ```vue
+<script setup>
+import { VirtualScroll } from 'brutx-ui-vue'
+
+const items = Array.from({ length: 1000 }, (_, index) => ({
+  id: index,
+  content: `Item ${index + 1}`,
+  detail: index % 2 === 0 ? 'This row includes a second paragraph.' : '',
+}))
+</script>
+
 <template>
   <VirtualScroll
     :items="items"
-    :estimated-item-height="80"
-    :buffer="5"
+    :item-key="(item) => item.id"
+    :item-height="80"
+    :overscan="5"
+    dynamic-height
     class="h-[600px]"
   >
     <template #default="{ item }">
       <div class="px-4 py-3">
-        <!-- Variable content height -->
         <p>{{ item.content }}</p>
-        <p v-if="item.expanded">{{ item.detail }}</p>
+        <p v-if="item.detail">{{ item.detail }}</p>
       </div>
     </template>
   </VirtualScroll>

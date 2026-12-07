@@ -118,10 +118,7 @@ interface TreeNode {
 除了 `TreeNode`，组件还导出以下类型供 TypeScript 项目使用：
 
 ```ts
-import type { SelectionMode, CheckState } from 'brutx-ui-vue'
-
-type SelectionMode = 'single' | 'checkbox'
-type CheckState = 'checked' | 'unchecked' | 'indeterminate'
+import type { SelectionMode, CheckState } from 'brutx-ui-vue/tree-view'
 ```
 
 ## API 参考
@@ -150,13 +147,12 @@ type CheckState = 'checked' | 'unchecked' | 'indeterminate'
 
 ## 拖拽排序
 
-启用 `draggable` 后节点可拖拽排序。通过 `allowDrag` 和 `allowDrop` 精细控制拖拽行为。启用 `v-model:nodes` 后，drop 时组件自动重排树数据；否则需手动处理 `node-drop` 事件。
+启用 `draggable` 后节点可拖拽排序。通过 `allowDrag` 和 `allowDrop` 精细控制拖拽行为。使用 `v-model:nodes` 后，节点放下时父组件会收到重排后的树数据。
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
-import { TreeView, moveNode } from 'brutx-ui-vue'
-import type { TreeNode } from 'brutx-ui-vue'
+import { TreeView, type TreeNode } from 'brutx-ui-vue'
 
 const nodes = ref<TreeNode[]>([
     {
@@ -169,31 +165,28 @@ const nodes = ref<TreeNode[]>([
     },
     { id: 'pkg', label: 'package.json' },
 ])
-
-function handleDrop(event: DragEvent, node: TreeNode, dropType: 'before' | 'after' | 'inner') {
-    // 如果未使用 v-model:nodes，可手动调用 moveNode 重排
-    // nodes.value = moveNode(nodes.value, draggedNode, node, dropType)
-}
 </script>
 
 <template>
     <TreeView
         v-model:nodes="nodes"
-        :nodes="nodes"
         draggable
         :allow-drag="(node) => node.id !== 'pkg'"
-        @node-drop="handleDrop"
     />
 </template>
 ```
 
-**工具函数：**
+`moveNode` 接收源节点和目标节点的 ID，可用于在组件之外重排树数据。
 
 ```ts
-import { moveNode } from 'brutx-ui-vue'
+import { moveNode, type TreeNode } from 'brutx-ui-vue/tree-view'
 
-// 纯函数，用于手动重排树数据
-const newNodes = moveNode(nodes, draggedNode, targetNode, 'before')
+const nodes: TreeNode[] = [
+    { id: 'button', label: 'Button.vue' },
+    { id: 'input', label: 'Input.vue' },
+]
+
+const newNodes = moveNode(nodes, 'input', 'button', 'before')
 ```
 
 ## 懒加载

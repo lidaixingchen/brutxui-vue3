@@ -59,9 +59,9 @@ import { GlitchText } from 'brutx-ui-vue'
 | `both` | 双向撕裂。`::before` 走横向红、`::after` 走纵向蓝，两层叠加呈现更复杂的破碎效果 |
 
 ```vue
-<GlitchText text="HORIZONTAL" direction="horizontal" `trigger="click"` />
-<GlitchText text="VERTICAL" direction="vertical" `trigger="click"` />
-<GlitchText text="BOTH" direction="both" `trigger="click"` />
+<GlitchText text="HORIZONTAL" direction="horizontal" trigger="click" />
+<GlitchText text="VERTICAL" direction="vertical" trigger="click" />
+<GlitchText text="BOTH" direction="both" trigger="click" />
 ```
 
 > `both` 模式下两个伪元素都覆盖在原文上，色块叠加可能降低可读性，按需选用。

@@ -176,7 +176,7 @@ const items = ref(Array.from({ length: 10000 }, (_, i) => ({
   <VirtualScroll
     :items="items"
     :item-height="48"
-    :buffer="5"
+    :overscan="5"
     class="h-[600px] border-3 border-brutal"
   >
     <template #default="{ item }">
@@ -302,7 +302,7 @@ onUnmounted(() => {
   <VirtualScroll
     :items="largeList"
     :item-height="64"
-    :buffer="10"
+    :overscan="10"
     class="h-[500px] overflow-auto"
   >
     <template #default="{ item, index }">
@@ -362,21 +362,32 @@ async function loadMore() {
 
 ### 5.3 动态高度虚拟滚动
 
-对于高度不固定的列表项，使用预估高度：
+启用 `dynamic-height` 后，组件会测量渲染后的行高。`item-height` 设置预估行高（像素），`overscan` 设置视口两端各额外渲染的条目数量。使用虚拟滚动前需安装 `@tanstack/vue-virtual`。
 
 ```vue
+<script setup>
+import { VirtualScroll } from 'brutx-ui-vue'
+
+const items = Array.from({ length: 1000 }, (_, index) => ({
+  id: index,
+  content: `条目 ${index + 1}`,
+  detail: index % 2 === 0 ? '这一行包含第二段内容。' : '',
+}))
+</script>
+
 <template>
   <VirtualScroll
     :items="items"
-    :estimated-item-height="80"
-    :buffer="5"
+    :item-key="(item) => item.id"
+    :item-height="80"
+    :overscan="5"
+    dynamic-height
     class="h-[600px]"
   >
     <template #default="{ item }">
       <div class="px-4 py-3">
-        <!-- 内容高度不固定 -->
         <p>{{ item.content }}</p>
-        <p v-if="item.expanded">{{ item.detail }}</p>
+        <p v-if="item.detail">{{ item.detail }}</p>
       </div>
     </template>
   </VirtualScroll>
