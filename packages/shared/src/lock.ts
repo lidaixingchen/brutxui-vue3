@@ -8,6 +8,9 @@ export const GENERATE_LOCK_DEFAULT_POLL_INTERVAL_MS = 100
 export const GENERATE_LOCK_DEFAULT_STALE_AGE_MS = 5_000
 const PROCESS_PROBE_SIGNAL = 0
 const MIN_WAIT_INTERVAL_MS = 1
+const CLAIM_DIRECTORY = '.brutx-lock-claims'
+const PREPARATION_PREFIX = 'prepare-'
+const CLAIM_OWNER_PATTERN = /^([1-9][0-9]*)-[0-9a-f-]+$/u
 
 export interface GenerateLockOptions {
     packageName: string
@@ -125,20 +128,126 @@ function isStaleObservation(observation: LockObservation, staleLockAgeMs: number
     return Date.now() - observation.modifiedAtMs >= staleLockAgeMs
 }
 
-function removeIfUnchanged(lockPath: string, expectedRaw: string): boolean {
+function unlinkIfExists(filePath: string): void {
     try {
-        if (fs.readFileSync(lockPath, 'utf-8') !== expectedRaw) return false
-        fs.unlinkSync(lockPath)
-        return true
+        fs.unlinkSync(filePath)
     } catch (error: unknown) {
-        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+    }
+}
+
+function removeEmptyDirectory(directory: string): void {
+    try {
+        fs.rmdirSync(directory)
+    } catch (error: unknown) {
+        const code = (error as NodeJS.ErrnoException).code
+        if (code !== 'ENOENT' && code !== 'ENOTEMPTY' && code !== 'EEXIST') throw error
+    }
+}
+
+function claimOwnerPid(owner: string): number | null {
+    const match = CLAIM_OWNER_PATTERN.exec(owner)
+    const pid = Number(match?.[1])
+    return Number.isSafeInteger(pid) ? pid : null
+}
+
+function readClaimOwners(directory: string): string[] | null {
+    try {
+        return fs.readdirSync(directory)
+    } catch (error: unknown) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
         throw error
     }
 }
 
-function createLock(options: NormalizedLockOptions): FileLockResult | null {
-    const lockPath = path.join(options.cacheDir, options.lockFileName)
-    const token = crypto.randomUUID()
+function removeClaim(directory: string, owner: string): void {
+    // 所有权文件名随每次占用变化，延迟清理只能删除旧文件和空目录。
+    unlinkIfExists(path.join(directory, owner))
+    removeEmptyDirectory(directory)
+}
+
+function removeAbandonedPreparations(directory: string): void {
+    for (const entry of readClaimOwners(directory) ?? []) {
+        if (!entry.startsWith(PREPARATION_PREFIX)) continue
+        const owner = entry.slice(PREPARATION_PREFIX.length)
+        const pid = claimOwnerPid(owner)
+        if (pid !== null && !processIsAlive(pid)) {
+            removeClaim(path.join(directory, entry), owner)
+        }
+    }
+}
+
+function prepareClaim(directory: string, preparedPath: string): void {
+    while (true) {
+        try {
+            fs.mkdirSync(directory)
+        } catch (error: unknown) {
+            if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+        }
+
+        try {
+            fs.mkdirSync(preparedPath)
+            return
+        } catch (error: unknown) {
+            if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+        }
+    }
+}
+
+function claimPathFor(lockPath: string): string {
+    return path.join(path.dirname(lockPath), CLAIM_DIRECTORY, path.basename(lockPath))
+}
+
+function tryAcquireClaim(lockPath: string, owner: string): (() => void) | null {
+    const claimPath = claimPathFor(lockPath)
+    const directory = path.dirname(claimPath)
+    const existing = readClaimOwners(claimPath)
+    if (existing) {
+        for (const entry of existing) {
+            const pid = claimOwnerPid(entry)
+            if (pid === null || processIsAlive(pid)) return null
+            unlinkIfExists(path.join(claimPath, entry))
+        }
+        removeEmptyDirectory(claimPath)
+    }
+
+    const preparedPath = path.join(directory, `${PREPARATION_PREFIX}${owner}`)
+    prepareClaim(directory, preparedPath)
+    let published = false
+    try {
+        // 原子发布已包含所有权文件的目录，活跃占用始终有唯一文件保护。
+        fs.writeFileSync(path.join(preparedPath, owner), '', { flag: 'wx' })
+        try {
+            fs.renameSync(preparedPath, claimPath)
+        } catch (error: unknown) {
+            const code = (error as NodeJS.ErrnoException).code
+            if (code === 'EEXIST' || code === 'ENOTEMPTY') return null
+            // Windows 可以用权限错误报告目标目录已经存在。
+            if (process.platform === 'win32' && (code === 'EPERM' || code === 'EACCES')) return null
+            throw error
+        }
+        published = true
+    } finally {
+        if (!published) {
+            removeClaim(preparedPath, owner)
+            removeEmptyDirectory(directory)
+        }
+    }
+    return () => {
+        removeClaim(claimPath, owner)
+        try {
+            removeAbandonedPreparations(directory)
+        } finally {
+            removeEmptyDirectory(directory)
+        }
+    }
+}
+
+function createLock(
+    options: NormalizedLockOptions,
+    lockPath: string,
+    token: string,
+): FileLockResult | null {
     const lockPayload = JSON.stringify(
         {
             token,
@@ -200,17 +309,46 @@ function createLock(options: NormalizedLockOptions): FileLockResult | null {
     return { lockPath, token, release }
 }
 
+function tryAcquireLock(options: NormalizedLockOptions, lockPath: string): FileLockResult | null {
+    const token = crypto.randomUUID()
+    const releaseClaim = tryAcquireClaim(lockPath, `${process.pid}-${token}`)
+    if (!releaseClaim) return null
+
+    try {
+        const lock = createLock(options, lockPath, token)
+        if (lock) return lock
+
+        const observation = readLockObservation(lockPath)
+        if (observation) {
+            if (!isStaleObservation(observation, options.staleLockAgeMs)) return null
+            // 锁文件也可能由未使用占用目录的进程写入。
+            const current = readLockObservation(lockPath)
+            if (current && (current.raw !== observation.raw || current.modifiedAtMs !== observation.modifiedAtMs)) return null
+            if (current) unlinkIfExists(lockPath)
+        }
+        return createLock(options, lockPath, token)
+    } finally {
+        try {
+            releaseClaim()
+        } catch {
+            // 释放占用不能覆盖锁获取结果，进程退出后可以回收占用。
+        }
+    }
+}
+
 function conflictError(
     options: NormalizedLockOptions,
     observation: LockObservation | null,
     label: string,
 ): Error {
+    const lockPath = path.join(options.cacheDir, options.lockFileName)
     const holder = observation?.raw ? `\n锁持有信息: ${observation.raw}\n` : '\n'
     return new Error(
         `[BrutxUI] ${label}等待超时: 包 ${options.packageName} 的${label}仍被占用。\n` +
-        `锁文件路径: ${path.join(options.cacheDir, options.lockFileName)}\n` +
+        `锁文件路径: ${lockPath}\n` +
+        `占用目录: ${claimPathFor(lockPath)}\n` +
         holder +
-        '活跃锁不会被自动夺取；若确认前次任务已退出，请显式清理锁文件后重试。',
+        '确认前次任务已退出后，可清理该锁文件及其占用目录再重试。',
     )
 }
 
@@ -220,18 +358,12 @@ async function waitForLock(normalized: NormalizedLockOptions, label: string, sig
 
     while (true) {
         signal?.throwIfAborted()
-        const lock = createLock(normalized)
+        const lock = tryAcquireLock(normalized, lockPath)
         if (lock) return lock
-
-        const observation = readLockObservation(lockPath)
-        if (!observation) continue
-        if (isStaleObservation(observation, normalized.staleLockAgeMs)) {
-            if (removeIfUnchanged(lockPath, observation.raw)) continue
-        }
 
         const elapsedMs = Date.now() - startedAtMs
         if (elapsedMs >= normalized.waitTimeoutMs) {
-            throw conflictError(normalized, observation, label)
+            throw conflictError(normalized, readLockObservation(lockPath), label)
         }
         const remainingMs = normalized.waitTimeoutMs - elapsedMs
         try {

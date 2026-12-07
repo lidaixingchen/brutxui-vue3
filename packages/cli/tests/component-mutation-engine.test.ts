@@ -12,7 +12,7 @@ import { diffComponent } from '../src/lib/services/diff-service.js';
 import { CliError } from '../src/lib/error.js';
 import { OperationCancelled, withOperationCancellation } from '../src/lib/operation-cancellation.js';
 import { CURRENT_CONFIG_VERSION, DEFAULT_REGISTRY_URL } from '../src/lib/constants.js';
-import { getBaselineRelativePath, getInstalledSnapshotPath, getManifestPath, readManifest, updateInstalledComponents } from '../src/lib/manifest.js';
+import { getBaselineRelativePath, getInstalledSnapshotPath, getManifestPath, readManifest, removeInstalledComponents, updateInstalledComponents } from '../src/lib/manifest.js';
 import { DiagnosticEngine } from '../src/lib/diagnostics/engine.js';
 import type { DiagnosticRule } from '../src/lib/diagnostics/types.js';
 import { integrityHashDriftRule, integrityManifestFilesRule } from '../src/lib/diagnostics/rules/integrity-rules.js';
@@ -566,7 +566,7 @@ describe('ComponentMutationEngine (VFS Zero-IO)', () => {
         const plan = await engine.planInstall({ components: ['card'] });
         const writeJson = fs.writeJson.bind(fs);
         const failingWrite = vi.spyOn(fs, 'writeJson').mockImplementation(async (file, content, options) => {
-            if (file === manifestPath) throw new Error('Test manifest write failure');
+            if (path.basename(file) === path.basename(manifestPath)) throw new Error('Test manifest write failure');
             await writeJson(file, content, options);
         });
         await expect(engine.execute(plan, execute)).rejects.toThrow('Test manifest write failure');
@@ -1590,6 +1590,160 @@ describe('ComponentMutationEngine (VFS Zero-IO)', () => {
         expect(recovered.succeeded).toEqual(['button', 'card']);
         expect(await fs.readFile(readyPath, 'utf-8')).toBe(ready.content);
         expect((await readManifest(projectCwd, fs))?.components.button.pendingFiles).toBeUndefined();
+    });
+
+    it.each([false, true])('retains retry state after a dependency status write fails (partial installation: %s)', async partial => {
+        const workspaceRoot = path.dirname(projectCwd);
+        const callerRoot = path.join(workspaceRoot, 'caller');
+        const workspaceConfig = path.join(workspaceRoot, 'pnpm-workspace.yaml');
+        await fs.writeFile(workspaceConfig, 'packages: [test-app, caller]\n');
+        await fs.writeJson(path.join(callerRoot, 'package.json'), { name: 'caller' });
+        const { WorkspaceTopologyEngine } = await import('../src/lib/workspace/topology-engine.js');
+        const { PackageManagerAdapter } = await import('../src/lib/workspace/package-manager-adapter.js');
+        const topology = await WorkspaceTopologyEngine.resolveTopology(workspaceRoot, fs, { fresh: true });
+        const context = await ProjectContext.load(projectCwd, { fs });
+        setupMockRegistry(context);
+        const engine = new ComponentMutationEngine(context);
+        const targets = [
+            { packageRoot: projectCwd, packageName: 'test-app' },
+            { packageRoot: callerRoot, packageName: 'caller' },
+        ];
+        const components = ['button'];
+        const componentPath = await context.resolveTargetPath(buttonFiles[0].path);
+        const manifestPath = getManifestPath(projectCwd);
+        const packagePath = path.join(projectCwd, 'package.json');
+        let failStatusWrite = false;
+        let failCallerInstall = partial;
+        const install = vi.spyOn(PackageManagerAdapter, 'executeInstall').mockReset().mockImplementation(async ({ cwd }) => {
+            if (cwd === callerRoot && failCallerInstall) throw new Error('caller install failed');
+            if (cwd === projectCwd) {
+                const data = await fs.readJson<{ dependencies: Record<string, string> }>(packagePath);
+                Object.assign(data.dependencies, { clsx: '2.1.1', 'tailwind-merge': '2.6.0' });
+                await fs.writeJson(packagePath, data);
+            }
+            failStatusWrite = true;
+        });
+        const originalWrite = fs.writeJson.bind(fs);
+        const write = vi.spyOn(fs, 'writeJson').mockImplementation(async (target, value, options) => {
+            if (path.basename(target) === path.basename(manifestPath) && failStatusWrite) {
+                expect(target).not.toBe(manifestPath);
+                await fs.writeFile(target, '{');
+                const published = await readManifest(projectCwd, fs);
+                expect(published?.components.button.pendingNpmDependencyTargets).toEqual(
+                    Object.fromEntries(buttonItem.dependencies.map(dependency => [dependency, ['test-app', 'caller']])),
+                );
+                failStatusWrite = false;
+                throw new Error('dependency status write failed');
+            }
+            await originalWrite(target, value, options);
+        });
+        try {
+            const plan = await engine.planInstall({ components });
+            const execution = engine.execute(plan, { dependencyInstallation: { topology, targets } });
+            await expect(execution).rejects.toThrow(/Component files were applied.*dependency status write failed/);
+            if (partial) await expect(execution).rejects.toThrow('caller install failed');
+            expect(install.mock.calls.map(([spec]) => spec.cwd)).toEqual([projectCwd, callerRoot]);
+            expect(await fs.readFile(componentPath)).toBe(buttonFiles[0].content);
+            expect((await fs.readJson<{ dependencies: Record<string, string> }>(packagePath)).dependencies.clsx).toBe('2.1.1');
+            expect((await readManifest(projectCwd, fs))?.components.button.pendingNpmDependencyTargets).toEqual(
+                Object.fromEntries(buttonItem.dependencies.map(dependency => [dependency, ['test-app', 'caller']])),
+            );
+
+            write.mockRestore();
+            install.mockClear();
+            failCallerInstall = false;
+            const retry = await engine.execute(await engine.planUpdate({ components }));
+            expect(retry.dependencies.status).toBe('installed');
+            expect(retry.filesWritten).toEqual([]);
+            expect(install.mock.calls.map(([spec]) => spec.cwd)).toEqual([projectCwd, callerRoot]);
+            expect((await readManifest(projectCwd, fs))?.components.button.pendingNpmDependencies).toBeUndefined();
+        } finally {
+            write.mockRestore();
+            install.mockRestore();
+            WorkspaceTopologyEngine.clearCache();
+        }
+    });
+
+    it('checks the dependency plan under the project lock before running the package manager', async () => {
+        const context = await ProjectContext.load(projectCwd, { fs });
+        setupMockRegistry(context);
+        const engine = new ComponentMutationEngine(context);
+        const components = ['button'];
+        const plan = await engine.planInstall({ components });
+        const componentTransaction = context.createTransaction();
+        const commit = componentTransaction.commit.bind(componentTransaction);
+        vi.spyOn(componentTransaction, 'commit').mockImplementationOnce(async () => {
+            await commit();
+            await removeInstalledComponents(projectCwd, components, {}, fs);
+        });
+        const createTransaction = vi.spyOn(context, 'createTransaction').mockReturnValueOnce(componentTransaction);
+        const { PackageManagerAdapter } = await import('../src/lib/workspace/package-manager-adapter.js');
+        const install = vi.spyOn(PackageManagerAdapter, 'executeInstall').mockReset().mockResolvedValue(undefined);
+        try {
+            await expect(engine.execute(plan)).rejects.toThrow(/Component files were applied.*Installed component "button" changed/);
+            expect(install).not.toHaveBeenCalled();
+            expect((await readManifest(projectCwd, fs))?.components.button).toBeUndefined();
+        } finally {
+            install.mockRestore();
+            createTransaction.mockRestore();
+        }
+    });
+
+    it('keeps the recorded workspace destination when it changes before installation', async () => {
+        const workspaceRoot = path.dirname(projectCwd);
+        const callerRoot = path.join(workspaceRoot, 'caller');
+        const callerPackage = path.join(callerRoot, 'package.json');
+        await fs.writeFile(path.join(workspaceRoot, 'pnpm-workspace.yaml'), 'packages: [test-app, caller]\n');
+        await fs.writeJson(callerPackage, { name: 'caller' });
+        const { WorkspaceTopologyEngine } = await import('../src/lib/workspace/topology-engine.js');
+        const { PackageManagerAdapter } = await import('../src/lib/workspace/package-manager-adapter.js');
+        const topology = await WorkspaceTopologyEngine.resolveTopology(workspaceRoot, fs, { fresh: true });
+        const context = await ProjectContext.load(projectCwd, { fs });
+        setupMockRegistry(context);
+        const engine = new ComponentMutationEngine(context);
+        const plan = await engine.planInstall({ components: ['button'] });
+        const componentTransaction = context.createTransaction();
+        const commit = componentTransaction.commit.bind(componentTransaction);
+        vi.spyOn(componentTransaction, 'commit').mockImplementationOnce(async () => {
+            await commit();
+            await fs.writeJson(callerPackage, { name: 'renamed-caller' });
+        });
+        const createTransaction = vi.spyOn(context, 'createTransaction').mockReturnValueOnce(componentTransaction);
+        const install = vi.spyOn(PackageManagerAdapter, 'executeInstall').mockReset().mockResolvedValue(undefined);
+        try {
+            await expect(engine.execute(plan, {
+                dependencyInstallation: { topology, targets: [{ packageRoot: callerRoot, packageName: 'caller' }] },
+            })).rejects.toThrow('Workspace dependency targets changed before installation.');
+            expect(install).not.toHaveBeenCalled();
+            expect((await readManifest(projectCwd, fs))?.components.button.npmDependencyTargets)
+                .toEqual([{ path: 'caller', packageName: 'caller' }]);
+        } finally {
+            install.mockRestore();
+            createTransaction.mockRestore();
+            WorkspaceTopologyEngine.clearCache();
+        }
+    });
+
+    it('rolls back component files when committing the pending state fails', async () => {
+        const context = await ProjectContext.load(projectCwd, { fs });
+        setupMockRegistry(context);
+        const engine = new ComponentMutationEngine(context);
+        const plan = await engine.planInstall({ components: ['button'] });
+        const componentPath = await context.resolveTargetPath(buttonFiles[0].path);
+        const componentTransaction = context.createTransaction();
+        vi.spyOn(componentTransaction, 'commit').mockRejectedValueOnce(new Error('component commit failed'));
+        const createTransaction = vi.spyOn(context, 'createTransaction').mockReturnValueOnce(componentTransaction);
+        const { PackageManagerAdapter } = await import('../src/lib/workspace/package-manager-adapter.js');
+        const install = vi.spyOn(PackageManagerAdapter, 'executeInstall').mockReset().mockResolvedValue(undefined);
+        try {
+            await expect(engine.execute(plan)).rejects.toThrow(/rollback completed.*component commit failed/);
+            expect(install).not.toHaveBeenCalled();
+            expect(await fs.pathExists(componentPath)).toBe(false);
+            expect(await readManifest(projectCwd, fs)).toBeNull();
+        } finally {
+            install.mockRestore();
+            createTransaction.mockRestore();
+        }
     });
 
     it('serializes a pending npm retry against plans created before it completed', async () => {

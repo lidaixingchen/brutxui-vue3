@@ -267,7 +267,7 @@ export class MergeExecutor {
             }
             const manifest = plan.baselineRecovery ? await readManifest(context.cwd, context.fs) : currentManifest;
             if (this.updateMergeConflicts(context, manifest, plan)) {
-                await transaction.writeJson(getManifestPath(context.cwd), manifest, { spaces: 4 });
+                await transaction.writeJsonAtomically(getManifestPath(context.cwd), manifest, { spaces: 4 });
             }
             for (const fileResult of plan.files) {
                 const absPath = path.resolve(context.cwd, fileResult.filePath);

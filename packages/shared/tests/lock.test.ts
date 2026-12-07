@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -13,12 +13,12 @@ const PROCESS_LOCK_WAIT_TIMEOUT_MS = 2_000
 const PROCESS_LOCK_POLL_INTERVAL_MS = 5
 const PROCESS_LOCK_TEST_TIMEOUT_MS = 15_000
 
-function runLockChild(scriptPath: string, args: string[]): Promise<void> {
+function runLockChild(scriptPath: string, args: string[], terminateOnReady = false): Promise<void> {
     return new Promise((resolve, reject) => {
         const child = spawn(
             process.execPath,
             ['--import', 'tsx', scriptPath, ...args],
-            { cwd: REPOSITORY_ROOT, stdio: ['ignore', 'ignore', 'pipe'] },
+            { cwd: REPOSITORY_ROOT, stdio: ['ignore', terminateOnReady ? 'pipe' : 'ignore', 'pipe'] },
         )
         let stderr = ''
         let settled = false
@@ -29,6 +29,7 @@ function runLockChild(scriptPath: string, args: string[]): Promise<void> {
             reject(new Error(`独立进程锁测试超时: ${stderr}`))
         }, PROCESS_LOCK_TEST_TIMEOUT_MS)
 
+        child.stdout?.once('data', () => child.kill('SIGKILL'))
         child.stderr?.on('data', chunk => {
             stderr += String(chunk)
         })
@@ -38,15 +39,15 @@ function runLockChild(scriptPath: string, args: string[]): Promise<void> {
             clearTimeout(timeout)
             reject(error)
         })
-        child.once('close', code => {
+        child.once('close', (code, signal) => {
             if (settled) return
             settled = true
             clearTimeout(timeout)
-            if (code === 0) {
+            if (terminateOnReady ? signal === 'SIGKILL' : code === 0) {
                 resolve()
                 return
             }
-            reject(new Error(`独立进程锁测试失败 (${code}): ${stderr}`))
+            reject(new Error(`独立进程锁测试失败 (${signal ?? code}): ${stderr}`))
         })
     })
 }
@@ -153,41 +154,101 @@ describe('Generation Lock Contract', () => {
 
     it('serializes independent generator processes with the package lock', async () => {
         const eventsPath = path.join(tempDir, 'events.log')
+        const readyPath = path.join(tempDir, 'contender-ready')
         const childScriptPath = path.join(tempDir, 'lock-child.mjs')
         const lockModuleUrl = pathToFileURL(path.resolve(__dirname, '../src/lock.ts')).href
         fs.writeFileSync(
             childScriptPath,
             [
-                "import fs from 'node:fs/promises'",
+                "import fs from 'node:fs'",
+                "import { setTimeout as delay } from 'node:timers/promises'",
                 `import { withGenerateLock } from ${JSON.stringify(lockModuleUrl)}`,
-                'const [cacheDir, eventsPath, label, holdMs] = process.argv.slice(2)',
+                'const [cacheDir, eventsPath, readyPath, label] = process.argv.slice(2)',
+                "if (label === 'second') fs.writeFileSync(readyPath, '')",
                 `await withGenerateLock({ packageName: ${JSON.stringify(PROCESS_LOCK_PACKAGE_NAME)}, cacheDir, waitTimeoutMs: ${PROCESS_LOCK_WAIT_TIMEOUT_MS}, pollIntervalMs: ${PROCESS_LOCK_POLL_INTERVAL_MS} }, async () => {`,
-                "    await fs.appendFile(eventsPath, label + '\\n')",
-                '    await new Promise(resolve => setTimeout(resolve, Number(holdMs)))',
+                "    fs.appendFileSync(eventsPath, label + ':enter\\n')",
+                `    while (!fs.existsSync(readyPath)) await delay(${PROCESS_LOCK_POLL_INTERVAL_MS})`,
+                `    await delay(${PROCESS_LOCK_HOLD_MS})`,
+                "    fs.appendFileSync(eventsPath, label + ':leave\\n')",
                 '})',
             ].join('\n'),
             'utf-8',
         )
 
-        const first = runLockChild(childScriptPath, [
-            tempDir,
-            eventsPath,
-            'first',
-            String(PROCESS_LOCK_HOLD_MS),
-        ])
+        const first = runLockChild(childScriptPath, [tempDir, eventsPath, readyPath, 'first'])
         await waitForFile(eventsPath)
-        const second = runLockChild(childScriptPath, [
-            tempDir,
-            eventsPath,
-            'second',
-            String(PROCESS_LOCK_HOLD_MS),
-        ])
+        const second = runLockChild(childScriptPath, [tempDir, eventsPath, readyPath, 'second'])
 
         await Promise.all([first, second])
         expect(fs.readFileSync(eventsPath, 'utf-8').trim().split('\n')).toEqual([
-            'first',
-            'second',
+            'first:enter',
+            'first:leave',
+            'second:enter',
+            'second:leave',
         ])
+    }, PROCESS_LOCK_TEST_TIMEOUT_MS)
+
+    it('keeps stale lock replacement exclusive across processes', async () => {
+        const lockFileName = 'takeover.lock'
+        const lockPath = path.join(tempDir, lockFileName)
+        const resultPath = path.join(tempDir, 'contender-result')
+        const donePath = path.join(tempDir, 'takeover-done')
+        const childScriptPath = path.join(tempDir, 'takeover-child.mjs')
+        const lockModuleUrl = pathToFileURL(path.resolve(__dirname, '../src/lock.ts')).href
+        const options = {
+            packageName: PROCESS_LOCK_PACKAGE_NAME,
+            cacheDir: tempDir,
+            lockFileName,
+            waitTimeoutMs: PROCESS_LOCK_HOLD_MS,
+            pollIntervalMs: PROCESS_LOCK_POLL_INTERVAL_MS,
+            staleLockAgeMs: 0,
+        }
+        fs.writeFileSync(lockPath, '{}')
+        fs.writeFileSync(childScriptPath, [
+            "import fs from 'node:fs'",
+            "import { setTimeout as delay } from 'node:timers/promises'",
+            `import { acquireGenerateLock } from ${JSON.stringify(lockModuleUrl)}`,
+            `const options = ${JSON.stringify(options)}`,
+            'const [resultPath, donePath] = process.argv.slice(2)',
+            'const lock = await acquireGenerateLock(options).catch(error => {',
+            "    if (!error.message.includes('生成锁等待超时')) throw error",
+            '})',
+            "fs.writeFileSync(resultPath + '.pending', lock ? 'entered' : 'timed out')",
+            "fs.renameSync(resultPath + '.pending', resultPath)",
+            'try {',
+            `    while (lock && !fs.existsSync(donePath)) await delay(${PROCESS_LOCK_POLL_INTERVAL_MS})`,
+            '} finally {',
+            '    lock?.release()',
+            '}',
+        ].join('\n'))
+
+        let child: Promise<void> | undefined
+        const waiter = new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT))
+        const unlink = fs.unlinkSync
+        const spy = vi.spyOn(fs, 'unlinkSync').mockImplementation(file => {
+            if (file === lockPath && !child) {
+                child = runLockChild(childScriptPath, [resultPath, donePath])
+                const deadline = Date.now() + PROCESS_LOCK_TEST_TIMEOUT_MS / 2
+                while (!fs.existsSync(resultPath) && Date.now() < deadline) {
+                    Atomics.wait(waiter, 0, 0, PROCESS_LOCK_POLL_INTERVAL_MS)
+                }
+            }
+            unlink(file)
+        })
+
+        try {
+            const lock = await acquireGenerateLock(options)
+            try {
+                expect(fs.readFileSync(resultPath, 'utf-8')).toBe('timed out')
+                expect(JSON.parse(fs.readFileSync(lockPath, 'utf-8'))).toHaveProperty('token', lock.token)
+            } finally {
+                lock.release()
+            }
+        } finally {
+            spy.mockRestore()
+            fs.writeFileSync(donePath, '')
+            await child
+        }
     }, PROCESS_LOCK_TEST_TIMEOUT_MS)
 
     it('times out on an active lock without removing it', async () => {
@@ -206,6 +267,22 @@ describe('Generation Lock Contract', () => {
         }))
         expect(fs.existsSync(lock1.lockPath)).toBe(true)
         lock1.release()
+    })
+
+    it('honors an active legacy lock file without a claim directory', async () => {
+        const lockFileName = 'legacy.lock'
+        const lockPath = path.join(tempDir, lockFileName)
+        const payload = JSON.stringify({ token: 'legacy-token', pid: process.pid })
+        fs.writeFileSync(lockPath, payload)
+        await expect(acquireGenerateLock({
+            packageName: PROCESS_LOCK_PACKAGE_NAME,
+            cacheDir: tempDir,
+            lockFileName,
+            waitTimeoutMs: 0,
+            staleLockAgeMs: 0,
+        })).rejects.toThrow(/生成锁等待超时/u)
+        expect(fs.readFileSync(lockPath, 'utf-8')).toBe(payload)
+        expect(fs.readdirSync(tempDir)).toEqual([lockFileName])
     })
 
     it('recovers a lock whose owner process is no longer alive', async () => {
@@ -228,6 +305,47 @@ describe('Generation Lock Contract', () => {
         lock.release()
         expect(fs.existsSync(lockPath)).toBe(false)
     })
+
+    it.each([
+        { stage: 'before publishing ownership', stopAt: 'preparation' },
+        { stage: 'before writing lock metadata', stopAt: 'metadata' },
+        { stage: 'after entering the critical section', stopAt: 'held' },
+    ])('recovers after the owner is killed $stage', async ({ stopAt }) => {
+        const cacheDir = path.join(tempDir, 'cache')
+        const childScriptPath = path.join(tempDir, 'crash-child.mjs')
+        const lockModuleUrl = pathToFileURL(path.resolve(__dirname, '../src/lock.ts')).href
+        const options = {
+            packageName: PROCESS_LOCK_PACKAGE_NAME,
+            cacheDir,
+            waitTimeoutMs: PROCESS_LOCK_WAIT_TIMEOUT_MS,
+            pollIntervalMs: PROCESS_LOCK_POLL_INTERVAL_MS,
+            staleLockAgeMs: 0,
+        }
+        fs.writeFileSync(childScriptPath, [
+            "import fs from 'node:fs'",
+            `import { acquireGenerateLock } from ${JSON.stringify(lockModuleUrl)}`,
+            `const stopAt = ${JSON.stringify(stopAt)}`,
+            'const waitForTermination = () => {',
+            "    fs.writeSync(process.stdout.fd, 'ready')",
+            '    const waiter = new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT))',
+            '    Atomics.wait(waiter, 0, 0)',
+            '}',
+            'const writeFile = fs.writeFileSync',
+            'fs.writeFileSync = (file, ...args) => {',
+            "    const operation = typeof file === 'number' ? 'metadata' : 'preparation'",
+            '    if (operation === stopAt) waitForTermination()',
+            '    return writeFile(file, ...args)',
+            '}',
+            `await acquireGenerateLock(${JSON.stringify(options)})`,
+            'waitForTermination()',
+        ].join('\n'))
+
+        await runLockChild(childScriptPath, [], true)
+        expect(fs.readdirSync(cacheDir)).not.toEqual([])
+        const lock = await acquireGenerateLock(options)
+        lock.release()
+        expect(fs.readdirSync(cacheDir)).toEqual([])
+    }, PROCESS_LOCK_TEST_TIMEOUT_MS)
 
     it('rejects invalid duration options', async () => {
         await expect(acquireGenerateLock({

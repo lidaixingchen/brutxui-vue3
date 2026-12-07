@@ -984,7 +984,7 @@ export class ComponentMutationEngine {
             };
         }
 
-        const transaction = this.context.createTransaction();
+        let transaction = this.context.createTransaction();
         const filesWritten: string[] = [];
         const filesDeleted: string[] = [];
         const manifestEntries: InstalledManifestEntryInput[] = [];
@@ -992,6 +992,8 @@ export class ComponentMutationEngine {
         let manifestUpdated = false;
         let dependenciesResult: DependencyInstallResult;
         let cancellation: OperationCancelled | undefined;
+        let componentFilesCommitted = false;
+        let installationError: string | undefined;
         const operationSignal = observeOperationCancellation();
         try {
             operationSignal?.throwIfAborted();
@@ -1000,10 +1002,11 @@ export class ComponentMutationEngine {
             const previousManifest = await this.readMutationManifest(plan);
             const { mutations, installedFileContents } = await resolveMutations(previousManifest);
             const { items, packages, packagesByComponent, retainedComponents } = this.resolveDependencyInputs(plan, previousManifest, mutations);
-            const dependencyPlan = await planDependencyInstallation(
+            const planDependencies = () => planDependencyInstallation(
                 this.context, items, previousManifest, new Set(options.skipDependencies ? [] : packages), packagesByComponent,
                 options.dependencyInstallation, options.targetPackageName, retainedComponents,
             );
+            const dependencyPlan = await planDependencies();
             dependenciesResult = { status: 'skipped', packages: options.skipDependencies ? packages : dependencyPlan.packages };
             operationSignal?.throwIfAborted();
             const npmInstallStates = pendingDependencyStates(dependencyPlan);
@@ -1186,6 +1189,31 @@ export class ComponentMutationEngine {
                 manifestUpdated = true;
             }
 
+            if (dependencyPlan.batches.size > 0) {
+                // 先持久化组件与待安装记录，再运行可能修改项目依赖的外部命令。
+                const pendingManifest = await readManifest(this.context.cwd, this.context.fs);
+                await transaction.commit();
+                componentFilesCommitted = true;
+
+                transaction = this.context.createTransaction();
+                await transaction.lockProjectWrites(operationSignal);
+                operationSignal?.throwIfAborted();
+                // 两次事务之间可能有其他命令更新组件的依赖状态。
+                const currentManifest = await readManifest(this.context.cwd, this.context.fs);
+                for (const item of plan.items) {
+                    const expected = getInstalledComponentIdentity(pendingManifest?.components[item.name]);
+                    assertInstalledComponentIdentity(currentManifest, item.name, expected);
+                }
+                const currentDependencyPlan = await planDependencies();
+                operationSignal?.throwIfAborted();
+                if (!isDeepStrictEqual(currentDependencyPlan.batches, dependencyPlan.batches)
+                    || !isDeepStrictEqual(currentDependencyPlan.unavailable, dependencyPlan.unavailable)
+                    || !isDeepStrictEqual(currentDependencyPlan.registrations, dependencyPlan.registrations)
+                    || !isDeepStrictEqual(pendingDependencyStates(currentDependencyPlan), pendingDependencyStates(dependencyPlan))) {
+                    throw new Error('Workspace dependency targets changed before installation.');
+                }
+            }
+
             if (dependencyPlan.packages.length > 0) {
                 let outcome: Awaited<ReturnType<typeof installPlannedDependencies>>;
                 try {
@@ -1197,6 +1225,7 @@ export class ComponentMutationEngine {
                         : { completed: false, error: error instanceof Error ? error.message : String(error) };
                 }
                 cancellation = outcome.cancellation;
+                installationError = outcome.error;
                 dependenciesResult = {
                     status: outcome.error === undefined ? 'installed' : 'failed',
                     packages: outcome.pendingPackages ?? dependencyPlan.packages,
@@ -1232,6 +1261,16 @@ export class ComponentMutationEngine {
                     : 'rollback completed';
             const code: CliError['code'] | undefined = error instanceof CliError ? error.code : undefined;
             const exitCode: number | undefined = error instanceof CliError ? error.exitCode : undefined;
+            if (componentFilesCommitted) {
+                const recovery = rollbackFailures.length || rollbackErrorMessage
+                    ? `Dependency status ${rollbackDetails}.`
+                    : 'Run add or update again to retry any recorded pending dependencies.';
+                const installFailure = installationError ? ` Package manager error: ${installationError}` : '';
+                throw new CliError(
+                    `Component files were applied, but npm dependency installation could not be finalized. ${recovery} Original error: ${errorMessage}${installFailure}`,
+                    { code, exitCode, cause: error },
+                );
+            }
             throw new CliError(
                 `Component mutation failed; ${rollbackDetails}. Original error: ${errorMessage}`,
                 { code, exitCode, cause: error }
