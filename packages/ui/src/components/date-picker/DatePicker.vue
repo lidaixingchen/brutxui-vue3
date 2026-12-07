@@ -187,7 +187,7 @@ defineExpose({ open })
                 <X :class="smallIconClasses" class="stroke-[3]" />
             </button>
         </div>
-        <PopoverContent class="w-auto p-0 border-none shadow-none bg-transparent" align="start" :aria-label="resolvedPanelAriaLabel" :aria-labelledby="resolvedAriaLabelledby">
+        <PopoverContent class="w-auto p-0 border-none shadow-none bg-transparent" align="start" :title="resolvedPanelAriaLabel" :aria-labelledby="resolvedAriaLabelledby">
             <DatePickerPanel
                 :model-value="displayValue"
                 :min-date="minDate"
