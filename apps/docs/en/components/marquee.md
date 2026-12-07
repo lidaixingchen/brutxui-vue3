@@ -74,7 +74,8 @@ Control text size and padding via the `size` property.
 <ComponentApi name="marquee" />
 ## Accessibility
 
-- **Motion Reduction**: The component respects the `prefers-reduced-motion` system setting. When "Reduce Motion" is enabled, CSS stops the track animation and hides the repeated track. The repeated track remains in the DOM to keep server-rendered and client hydration structure consistent. It has `aria-hidden` and `inert`, so it does not expose duplicate content or interactive elements. CSS responds immediately when the system preference changes.
+- **Reduced motion**: When the system preference `prefers-reduced-motion` is enabled, CSS stops the track animation and hides the decorative track. Changes to the system preference take effect immediately.
+- **Decorative track**: The server renders the original content and the decorative track container. The client fills that container with a visual copy after mounting. The decorative track uses `aria-hidden` and `inert`. The original track retains element IDs and form associations.
 
 ## Customization
 

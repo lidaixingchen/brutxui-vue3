@@ -128,7 +128,9 @@ describe('Marquee', () => {
         const wrapper = mount(Marquee, {
             slots: { default: 'MarqueeItem' },
         })
-        expect(wrapper.text()).toContain('MarqueeItem')
+        const [source, clone] = wrapper.findAll('[class*="animate-marquee"]')
+        expect(source.text()).toBe('MarqueeItem')
+        expect(clone.text()).toBe('MarqueeItem')
     })
 
     describe('variant', () => {

@@ -796,7 +796,9 @@
     ],
     "composables": [],
     "directives": [],
-    "lib": []
+    "lib": [
+      "env.ts"
+    ]
   },
   "menu": {
     "files": [

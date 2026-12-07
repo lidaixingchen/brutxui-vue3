@@ -73,7 +73,8 @@ import { Marquee } from 'brutx-ui-vue'
 <ComponentApi name="marquee" />
 ## 可访问性
 
-- **动效降级**：组件尊重 `prefers-reduced-motion` 系统设置。启用“减少动态效果”时，CSS 会停止轨道动画并隐藏重复轨道；重复轨道仍保留在 DOM 中，以保证 SSR 与客户端水合的结构一致。重复轨道带有 `aria-hidden` 和 `inert`，不会重复暴露内容或交互元素。系统偏好切换时由 CSS 即时响应。
+- **动效降级**：组件尊重 `prefers-reduced-motion` 系统设置。启用“减少动态效果”时，CSS 停止轨道动画并隐藏装饰轨道。系统偏好切换时即时生效。
+- **装饰轨道**：服务端渲染原始内容和装饰轨道的容器。客户端挂载后填充视觉副本。装饰轨道使用 `aria-hidden` 和 `inert`，元素 ID 与控件的表单归属由原始轨道保留。
 
 ## 样式定制
 
