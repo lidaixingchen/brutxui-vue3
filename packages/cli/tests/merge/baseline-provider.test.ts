@@ -130,6 +130,54 @@ describe('BaselineProvider', () => {
         expect(projectedButton).not.toContain('@/lib/utils');
     });
 
+    it('reports malformed registry source and recovers only valid sibling files', async () => {
+        const [button, index] = mockButtonRegistryItem.files;
+        const item: RegistryItem = {
+            ...mockButtonRegistryItem,
+            files: [
+                { ...button, content: '<script setup lang="ts">import { cn } from "@/lib/utils"; const value = ;</script>' },
+                index,
+                { path: 'components/ui/button/badge.svg', type: 'registry:ui', content: '<svg viewBox="0 0 1 1" />' },
+            ],
+        };
+        const fs = new MemoryFileSystemAdapter();
+        const ctx = await ProjectContext.loadUninitialized(projectCwd, { fs, configOverride: sampleConfig });
+        const [buttonPath, indexPath, assetPath] = await Promise.all(item.files.map(async file =>
+            ctx.toRelativePosixPath(await ctx.resolveTargetPath(file.path))
+        ));
+        const provider = new BaselineProvider({ fs, itemFetcher: async () => item });
+
+        const result = await provider.getComponentBaseline(ctx, item.name, {
+            installedManifest: {
+                version: 1,
+                components: {
+                    [item.name]: {
+                        name: item.name,
+                        integrity: item.integrity,
+                        registrySource: 'official',
+                        installedAt: '2026-08-20T00:00:00.000Z',
+                        files: [buttonPath, indexPath, assetPath],
+                        dependencies: [],
+                        registryDependencies: [],
+                        examples: [],
+                        baselineProjections: {
+                            [buttonPath]: { registryPath: button.path, imports: { '@/lib/utils': '#previous/utils' } },
+                            [indexPath]: { registryPath: index.path, imports: { '@/components/Button.vue': './Button.vue' } },
+                            [assetPath]: { registryPath: item.files[2].path },
+                        },
+                    },
+                },
+            },
+        });
+
+        expect(result.status).toBe('fallback-diff');
+        expect(result.fileErrors?.get(buttonPath)).toContain('TS_SYNTAX_ERROR_1109');
+        expect([...result.files.keys()]).toEqual([indexPath, assetPath]);
+        expect(result.files.get(indexPath)).toContain('from "./Button.vue"');
+        expect(result.files.get(assetPath)).toBe(item.files[2].content);
+        expect(result.recovery?.files.map(file => file.relativePath)).toEqual([indexPath, assetPath]);
+    });
+
     it('requires a template projection when the same import appears in a script', async () => {
         const registryPath = mockButtonRegistryItem.files[0].path;
         const specifier = '@/assets/icon.svg';

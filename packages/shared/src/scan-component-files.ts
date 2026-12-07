@@ -72,7 +72,13 @@ export function createComponentModuleResolver(
         if (absoluteDir !== path.join(sourceRoot, name)) {
             aliases.push({ find: `@/${name}`, replacement: absoluteDir });
         }
-        while (!isInsideDir(rootDir, absoluteDir)) rootDir = path.dirname(rootDir);
+        while (!isInsideDir(rootDir, absoluteDir)) {
+            const parent = path.dirname(rootDir);
+            if (parent === rootDir) {
+                throw new Error(`[scan-component-files] Component source directories must share a filesystem root: "${sourceRoot}" and "${absoluteDir}"`);
+            }
+            rootDir = parent;
+        }
     }
     const tsconfigPath = path.resolve(sourceRoot, '../tsconfig.json');
     options.onConfigInput?.(tsconfigPath);

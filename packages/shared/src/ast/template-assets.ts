@@ -13,17 +13,20 @@ const ASSET_ATTRIBUTES = new Map([
 
 function srcsetCandidates(content: string): { url: string; start: number }[] {
     const candidates: { url: string; start: number }[] = [];
-    let dataPayload = false;
-    for (const part of content.matchAll(/[^,]*(?:,|$)/gu)) {
-        if (dataPayload) {
-            dataPayload = false;
-            continue;
-        }
-        const token = /^\s*([^\s,]+)/u.exec(part[0].replace(/\\[tnfr]/gu, '  '));
-        if (!token) continue;
-        const url = token[1];
-        dataPayload = /^data:/iu.test(url);
-        if (!dataPayload) candidates.push({ url, start: part.index + token[0].length - url.length });
+    const input = content.replace(/\\[tnfr]/gu, '  ');
+    const urlToken = /[,\t\n\f\r ]*([^,\t\n\f\r ][^\t\n\f\r ]*)/uy;
+    const descriptors = /(?:[^,(]|\([^)]*(?:\)|$))*(?:,|$)/uy;
+    for (let token = urlToken.exec(input); token; token = urlToken.exec(input)) {
+        // URL 中的逗号属于 URL，只有结尾的逗号直接结束候选项。
+        const rawUrl = token[1];
+        let end = rawUrl.length;
+        while (rawUrl[end - 1] === ',') end -= 1;
+        candidates.push({ url: rawUrl.slice(0, end), start: urlToken.lastIndex - rawUrl.length });
+        if (end !== rawUrl.length) continue;
+
+        descriptors.lastIndex = urlToken.lastIndex;
+        descriptors.exec(input);
+        urlToken.lastIndex = descriptors.lastIndex;
     }
     return candidates;
 }
