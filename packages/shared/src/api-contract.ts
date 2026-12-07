@@ -1,5 +1,4 @@
 import fs from 'node:fs'
-import { createRequire } from 'node:module'
 import path from 'node:path'
 import ts from 'typescript'
 import { SfcAstEngine } from './ast/sfc-ast-engine.js'
@@ -421,67 +420,40 @@ interface ExportSymbol {
 }
 
 function appendExportSymbol(target: ExportSymbol[], symbol: ExportSymbol): void {
-    if (symbol.publicName === 'default' && symbol.kind === 'value') {
-        const duplicate = target.some((candidate) => candidate.publicName === symbol.publicName && candidate.kind === symbol.kind)
-        if (!duplicate) target.push(symbol)
-        return
-    }
     const duplicate = target.some((candidate) => candidate.publicName === symbol.publicName && candidate.kind === symbol.kind)
     if (!duplicate) target.push(symbol)
 }
 
-function findExternalDeclaration(specifier: string, packageRoot: string): string | undefined {
-    const require = createRequire(path.join(packageRoot, 'package.json'))
-    let runtimePath: string | undefined
-    try {
-        runtimePath = require.resolve(specifier, { paths: [packageRoot] })
-    } catch {
-        runtimePath = undefined
-    }
+interface ExportModule {
+    readonly filename: string
+    readonly external?: boolean
+}
 
-    const candidates: string[] = []
-    if (runtimePath) {
-        if (runtimePath.endsWith('.mjs') || runtimePath.endsWith('.js')) {
-            candidates.push(runtimePath.replace(/\.(?:mjs|js)$/u, '.d.ts'))
-        }
-        candidates.push(path.join(path.dirname(runtimePath), 'index.d.ts'))
-    }
+interface ModuleExports {
+    readonly symbols: readonly ExportSymbol[]
+    readonly failures: readonly string[]
+    readonly complete: boolean
+}
 
-    const packageName = specifier.startsWith('@')
-        ? specifier.split('/').slice(0, 2).join('/')
-        : specifier.split('/')[0]
-    const addPackageDeclarationCandidates = (packageJsonPath: string): void => {
-        try {
-            const packageDirectory = path.dirname(packageJsonPath)
-            const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf-8')) as {
-                types?: unknown
-                typings?: unknown
-            }
-            for (const field of [packageJson.types, packageJson.typings]) {
-                if (typeof field === 'string') candidates.push(path.resolve(packageDirectory, field))
-            }
-            candidates.push(path.join(packageDirectory, 'index.d.ts'))
-        } catch {
-            // A package may expose runtime code without a readable package manifest.
-        }
+function createDeclarationResolver(packageRoot: string, tsconfigPath?: string) {
+    const config = tsconfigPath && ts.getParsedCommandLineOfConfigFile(path.resolve(tsconfigPath), {}, {
+        ...ts.sys,
+        readDirectory: () => [],
+        onUnRecoverableConfigFileDiagnostic: () => undefined,
+    })
+    const compilerOptions = config ? config.options : {
+        module: ts.ModuleKind.ESNext,
+        moduleResolution: ts.ModuleResolutionKind.Bundler,
     }
-
-    try {
-        addPackageDeclarationCandidates(require.resolve(`${packageName}/package.json`, { paths: [packageRoot] }))
-    } catch {
-        // Some packages block package.json through the exports map.
+    const cache = ts.createModuleResolutionCache(packageRoot,
+        ts.sys.useCaseSensitiveFileNames ? filename => filename : filename => filename.toLowerCase(), compilerOptions)
+    return (importer: string, specifier: string): string | undefined => {
+        const resolutionMode = compilerOptions.moduleResolution === ts.ModuleResolutionKind.Bundler && !/\.[cm]ts$/u.test(importer)
+            ? undefined
+            : ts.getImpliedNodeFormatForFile(importer, cache.getPackageJsonInfoCache(), ts.sys, compilerOptions)
+        const target = ts.resolveModuleName(specifier, importer, compilerOptions, ts.sys, cache, undefined, resolutionMode).resolvedModule
+        return target && /\.(?:[cm]?ts|tsx)$/u.test(target.resolvedFileName) ? target.resolvedFileName : undefined
     }
-
-    const typesPackageName = packageName.startsWith('@')
-        ? `@types/${packageName.slice(1).replace('/', '__')}`
-        : `@types/${packageName}`
-    try {
-        addPackageDeclarationCandidates(require.resolve(`${typesPackageName}/package.json`, { paths: [packageRoot] }))
-    } catch {
-        // The package may ship no community declaration package.
-    }
-
-    return [...new Set(candidates)].find((candidate) => fs.existsSync(candidate))
 }
 
 function sourceResolutionMessage(
@@ -511,80 +483,72 @@ export function validateApiContractSourceExports(
         aliases: options.aliases,
         viteAliases: options.viteAliases,
     })
-    const moduleCache = new Map<string, readonly ExportSymbol[]>()
-    const externalCache = new Map<string, readonly ExportSymbol[] | undefined>()
+    const resolveDeclaration = createDeclarationResolver(packageRoot, options.tsconfigPath)
+    const moduleCache = new Map<string, ModuleExports>()
     const resolving = new Set<string>()
-    const moduleFailures = new Map<string, string[]>()
 
-    const toLookupKey = (value: string): string => path.resolve(value).split(path.sep).join('/')
-
-    const recordFailure = (modulePath: string, message: string): void => {
-        const key = toLookupKey(modulePath)
-        const failures = moduleFailures.get(key) ?? []
-        if (!failures.includes(message)) failures.push(message)
-        moduleFailures.set(key, failures)
+    const resolveExportModule = (
+        importer: ExportModule,
+        specifier: string,
+    ): ExportModule | { failure: string, candidate?: string } => {
+        const resolution = importer.external ? undefined : resolver.resolve(importer.filename, specifier)
+        if (!resolution || resolution.kind === 'external') {
+            const filename = resolveDeclaration(importer.filename, specifier)
+            return filename
+                ? { filename, external: true }
+                : { failure: `外部模块无法解析声明：${specifier}（来自 ${importer.filename}）` }
+        }
+        if (resolution.kind === 'internal' && resolution.resolvedPath) {
+            return { filename: resolution.resolvedPath }
+        }
+        return {
+            failure: sourceResolutionMessage(importer.filename, specifier, resolution),
+            candidate: resolution.candidates[0],
+        }
     }
 
-    const readModuleExports = (modulePath: string): readonly ExportSymbol[] => {
-        const normalized = toLookupKey(modulePath)
-        const cached = moduleCache.get(normalized)
+    const readModuleExports = (module: ExportModule): ModuleExports => {
+        const filename = path.resolve(module.filename)
+        const key = `${module.external ? 'external' : 'source'}:${filename}`
+        const cached = moduleCache.get(key)
         if (cached) return cached
-        if (resolving.has(normalized)) return []
-        resolving.add(normalized)
+        if (resolving.has(key)) return { symbols: [], failures: [], complete: false }
 
         let parsed: ParsedModuleExport[]
         try {
-            parsed = parseModuleExports(fs.readFileSync(normalized, 'utf-8'), normalized)
+            parsed = parseModuleExports(fs.readFileSync(filename, 'utf-8'), filename)
         } catch (error) {
             const message = error instanceof Error ? error.message : String(error)
-            recordFailure(normalized, `无法解析 ${normalized}: ${message}`)
-            resolving.delete(normalized)
-            const empty: readonly ExportSymbol[] = []
-            moduleCache.set(normalized, empty)
-            return empty
+            const result = { symbols: [], failures: [`无法解析 ${filename}: ${message}`], complete: true }
+            moduleCache.set(key, result)
+            return result
         }
 
+        resolving.add(key)
         const symbols: ExportSymbol[] = []
+        const failures = new Set<string>()
+        let complete = true
         for (const item of parsed) {
             if (!item.moduleSpecifier) {
                 if (!item.isStar) appendExportSymbol(symbols, { publicName: item.publicName, kind: item.kind })
                 continue
             }
 
-            const resolution = resolver.resolve(normalized, item.moduleSpecifier)
-            if (resolution.kind === 'external') {
-                const targetSymbols = readExternalExports(item.moduleSpecifier)
-                if (!targetSymbols) {
-                    recordFailure(normalized, `外部模块无法解析声明：${item.moduleSpecifier}`)
-                    continue
-                }
-                if (item.isNamespace) {
-                    appendExportSymbol(symbols, { publicName: item.publicName, kind: item.kind })
-                    continue
-                }
-                if (item.isStar) {
-                    for (const symbol of targetSymbols) {
-                        if (symbol.publicName === 'default') continue
-                        if (item.kind === 'type' && symbol.kind !== 'type') continue
-                        appendExportSymbol(symbols, symbol)
-                    }
-                    continue
-                }
-                const target = targetSymbols.find((symbol) => symbol.publicName === item.sourceName)
-                if (target) appendExportSymbol(symbols, { publicName: item.publicName, kind: item.kind === 'type' ? 'type' : target.kind })
+            const target = resolveExportModule(module, item.moduleSpecifier)
+            if ('failure' in target) {
+                failures.add(target.failure)
                 continue
             }
-            if (resolution.kind !== 'internal' || !resolution.resolvedPath) {
-                recordFailure(normalized, sourceResolutionMessage(normalized, item.moduleSpecifier, resolution))
-                continue
-            }
-            const targetSymbols = readModuleExports(resolution.resolvedPath)
+
+            const targetExports = readModuleExports(target)
+            complete = complete && targetExports.complete
+            for (const failure of targetExports.failures) failures.add(failure)
             if (item.isNamespace) {
                 appendExportSymbol(symbols, { publicName: item.publicName, kind: item.kind })
                 continue
             }
             if (item.isStar) {
-                for (const symbol of targetSymbols) {
+                for (const symbol of targetExports.symbols) {
                     if (symbol.publicName === 'default') continue
                     if (item.kind === 'type' && symbol.kind !== 'type') continue
                     appendExportSymbol(symbols, symbol)
@@ -592,34 +556,17 @@ export function validateApiContractSourceExports(
                 continue
             }
 
-            const target = targetSymbols.find((symbol) => symbol.publicName === item.sourceName)
-            if (target) {
-                appendExportSymbol(symbols, { publicName: item.publicName, kind: item.kind === 'type' ? 'type' : target.kind })
+            const symbol = targetExports.symbols.find((symbol) => symbol.publicName === item.sourceName)
+            if (symbol) {
+                appendExportSymbol(symbols, { publicName: item.publicName, kind: item.kind === 'type' ? 'type' : symbol.kind })
             }
         }
 
-        resolving.delete(normalized)
-        moduleCache.set(normalized, symbols)
-        return symbols
-    }
-
-    const readExternalExports = (specifier: string): readonly ExportSymbol[] | undefined => {
-        if (externalCache.has(specifier)) return externalCache.get(specifier)
-        const declarationPath = findExternalDeclaration(specifier, packageRoot)
-        if (!declarationPath) {
-            externalCache.set(specifier, undefined)
-            return undefined
-        }
-        try {
-            const symbols = parseModuleExports(fs.readFileSync(declarationPath, 'utf-8'), declarationPath)
-                .filter((item) => !item.isStar)
-                .map((item) => ({ publicName: item.publicName, kind: item.kind }))
-            externalCache.set(specifier, symbols)
-            return symbols
-        } catch {
-            externalCache.set(specifier, undefined)
-            return undefined
-        }
+        resolving.delete(key)
+        const result = { symbols, failures: [...failures], complete }
+        // 循环中截断的结果依赖当前解析链，其他入口需要独立展开。
+        if (complete) moduleCache.set(key, result)
+        return result
     }
 
     const issues: ApiSourceValidationIssue[] = []
@@ -637,7 +584,7 @@ export function validateApiContractSourceExports(
         const importer = path.resolve(packageRoot, entrySource)
         if (entry.kind === 'locales') {
             // 手写子入口的实际导出决定消费者可访问的名称与种类。
-            const actualExports = readModuleExports(importer)
+            const { symbols: actualExports } = readModuleExports({ filename: importer })
             for (const item of entry.exports) {
                 const actual = actualExports.filter(symbol => symbol.publicName === item.publicName)
                 if (actual.some(symbol => symbol.kind === item.kind)) continue
@@ -669,92 +616,46 @@ export function validateApiContractSourceExports(
             }
         }
         for (const item of entry.exports) {
-            const resolution = resolver.resolve(importer, item.source)
-            if (resolution.kind === 'external') {
-                const symbols = readExternalExports(item.source)
-                const matching = symbols?.filter((symbol) => symbol.publicName === item.sourceName) ?? []
-                if (!symbols) {
-                    addIssue({
-                        code: 'ENTRY_SOURCE_UNRESOLVED',
-                        entryId: entry.id,
-                        source: item.source,
-                        sourceName: item.sourceName,
-                        publicName: item.publicName,
-                        kind: item.kind,
-                        importer,
-                        message: `外部模块无法解析声明：${item.source}`,
-                    })
-                } else if (matching.length === 0) {
-                    addIssue({
-                        code: 'PUBLIC_EXPORT_NOT_FOUND',
-                        entryId: entry.id,
-                        source: item.source,
-                        sourceName: item.sourceName,
-                        publicName: item.publicName,
-                        kind: item.kind,
-                        importer,
-                        message: `外部模块未导出具名符号 ${item.sourceName}`,
-                    })
-                } else if (!matching.some((symbol) => symbol.kind === item.kind)) {
-                    addIssue({
-                        code: 'PUBLIC_EXPORT_KIND_MISMATCH',
-                        entryId: entry.id,
-                        source: item.source,
-                        sourceName: item.sourceName,
-                        publicName: item.publicName,
-                        kind: item.kind,
-                        importer,
-                        message: `外部模块符号 ${item.sourceName} 的实际种类为 ${matching.map((symbol) => symbol.kind).join('/')}，契约声明为 ${item.kind}`,
-                    })
-                }
-                continue
+            const target = resolveExportModule({ filename: importer }, item.source)
+            const context = {
+                entryId: entry.id,
+                source: item.source,
+                sourceName: item.sourceName,
+                publicName: item.publicName,
+                kind: item.kind,
+                importer,
             }
-            if (resolution.kind !== 'internal' || !resolution.resolvedPath) {
+            if ('failure' in target) {
                 addIssue({
+                    ...context,
                     code: 'ENTRY_SOURCE_UNRESOLVED',
-                    entryId: entry.id,
-                    source: item.source,
-                    sourceName: item.sourceName,
-                    publicName: item.publicName,
-                    kind: item.kind,
-                    importer,
-                    target: resolution.candidates[0],
-                    message: sourceResolutionMessage(importer, item.source, resolution),
+                    target: target.candidate,
+                    message: target.failure,
                 })
                 continue
             }
 
-            const symbols = readModuleExports(resolution.resolvedPath)
+            const { symbols, failures } = readModuleExports(target)
             const matching = symbols.filter((symbol) => symbol.publicName === item.sourceName)
+            const sourceLabel = target.external ? '外部模块' : '源码'
             if (matching.length === 0) {
-                const failures = moduleFailures.get(toLookupKey(resolution.resolvedPath))
                 addIssue({
-                    code: failures && failures.length > 0 ? 'PUBLIC_EXPORT_REEXPORT_UNRESOLVED' : 'PUBLIC_EXPORT_NOT_FOUND',
-                    entryId: entry.id,
-                    source: item.source,
-                    sourceName: item.sourceName,
-                    publicName: item.publicName,
-                    kind: item.kind,
-                    importer,
-                    target: resolution.resolvedPath,
-                    message: failures && failures.length > 0
+                    ...context,
+                    code: failures.length > 0 ? 'PUBLIC_EXPORT_REEXPORT_UNRESOLVED' : 'PUBLIC_EXPORT_NOT_FOUND',
+                    target: target.filename,
+                    message: failures.length > 0
                         ? failures.join('; ')
-                        : `源码未导出具名符号 ${item.sourceName}`,
+                        : `${sourceLabel}未导出具名符号 ${item.sourceName}`,
                 })
                 continue
             }
 
             if (!matching.some((symbol) => symbol.kind === item.kind)) {
                 addIssue({
+                    ...context,
                     code: 'PUBLIC_EXPORT_KIND_MISMATCH',
-                    entryId: entry.id,
-                    source: item.source,
-                    sourceName: item.sourceName,
-                    publicName: item.publicName,
-                    kind: item.kind,
-                    importer,
-                    target: resolution.resolvedPath,
-                    message: `源码符号 ${item.sourceName} 的实际种类为 ${matching.map((symbol) => symbol.kind).join('/')}，契约声明为 ${item.kind}`,
+                    target: target.filename,
+                    message: `${sourceLabel}符号 ${item.sourceName} 的实际种类为 ${matching.map((symbol) => symbol.kind).join('/')}，契约声明为 ${item.kind}`,
                 })
             }
         }

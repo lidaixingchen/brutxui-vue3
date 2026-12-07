@@ -112,6 +112,74 @@ describe('API contract symbol parser', () => {
         ]))
     })
 
+    it('按任意检查顺序解析循环重导出的两个入口', () => {
+        const packageRoot = createFixture({
+            'src/left.mjs': `export * from './right.mjs'\nexport const left = 1`,
+            'src/right.mjs': `export * from './left.mjs'\nexport const right = 2`,
+        })
+        const exports = [
+            { source: './left.mjs', sourceName: 'right', publicName: 'right', kind: 'value' },
+            { source: './right.mjs', sourceName: 'left', publicName: 'left', kind: 'value' },
+        ] satisfies PublicExport[]
+
+        expect(validateApiContractSourceExports(fixtureContract(exports), { packageRoot })).toEqual([])
+        expect(validateApiContractSourceExports(fixtureContract([...exports].reverse()), { packageRoot })).toEqual([])
+    })
+
+    it('展开外部声明的循环星号重导出与跨包别名', () => {
+        const packageRoot = createFixture({
+            'src/public.ts': `export type { Item } from 'fixture-declarations'`,
+            'node_modules/fixture-declarations/package.json': JSON.stringify({ types: './index.d.ts' }),
+            'node_modules/fixture-declarations/index.d.ts': `export * from './item.js'\nexport interface Options {}`,
+            'node_modules/fixture-declarations/item.d.ts': `
+                export * from './index.js'
+                export type { Original as Item } from 'fixture-item'
+                export default function internal(): void
+            `,
+            'node_modules/fixture-declarations/node_modules/fixture-item/package.json': JSON.stringify({ types: './index.d.ts' }),
+            'node_modules/fixture-declarations/node_modules/fixture-item/index.d.ts': 'export interface Original {}',
+        })
+        const exports = [
+            { source: './public', sourceName: 'Item', publicName: 'LocalItem', kind: 'type' },
+            { source: 'fixture-declarations', sourceName: 'Item', publicName: 'Item', kind: 'type' },
+            { source: 'fixture-declarations', sourceName: 'Options', publicName: 'Options', kind: 'type' },
+            { source: 'fixture-declarations', sourceName: 'default', publicName: 'internal', kind: 'value' },
+        ] satisfies PublicExport[]
+
+        const issues = validateApiContractSourceExports(fixtureContract(exports), { packageRoot })
+        expect(issues.map(({ code, sourceName }) => [code, sourceName])).toEqual([
+            ['PUBLIC_EXPORT_NOT_FOUND', 'default'],
+        ])
+    })
+
+    it('按包 exports 的类型条件解析声明子路径', () => {
+        const packageRoot = createFixture({
+            'node_modules/fixture-subpath/package.json': JSON.stringify({
+                types: './index.d.ts',
+                exports: {
+                    '.': { types: './index.d.ts', default: './index.cjs' },
+                    './child': { types: './child.d.cts', default: './dist/child.cjs' },
+                    './package.json': './package.json',
+                },
+            }),
+            'node_modules/fixture-subpath/index.d.ts': 'export interface RootOnly {}',
+            'node_modules/fixture-subpath/index.cjs': '',
+            'node_modules/fixture-subpath/child.d.cts': `export * from './nested.cjs'`,
+            'node_modules/fixture-subpath/nested.d.cts': 'export interface ChildOnly {}',
+            'node_modules/fixture-subpath/dist/child.cjs': '',
+        })
+        const exports = [
+            { source: 'fixture-subpath', sourceName: 'RootOnly', publicName: 'RootOnly', kind: 'type' },
+            { source: 'fixture-subpath/child', sourceName: 'ChildOnly', publicName: 'ChildOnly', kind: 'type' },
+            { source: 'fixture-subpath/child', sourceName: 'RootOnly', publicName: 'RootOnly', kind: 'type' },
+        ] satisfies PublicExport[]
+
+        const issues = validateApiContractSourceExports(fixtureContract(exports), { packageRoot })
+        expect(issues.map(({ code, sourceName }) => [code, sourceName])).toEqual([
+            ['PUBLIC_EXPORT_NOT_FOUND', 'RootOnly'],
+        ])
+    })
+
     it('核对手写语言入口的全部导出名称和种类', () => {
         const packageRoot = createFixture({
             'src/locales/index.ts': `
