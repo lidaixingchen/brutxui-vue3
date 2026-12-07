@@ -240,7 +240,7 @@ test('CLI, Registry, release, and package fixture changes select their owning ch
     assert.deepEqual(classifyGitChangePaths(['packages/cli/src/commands/add.ts']), expectedFlags('cli', 'consumers'))
     assert.deepEqual(
         classifyGitChangePaths(['packages/registry/src/compiler.ts']),
-        expectedFlags('registry', 'cli', 'consumers', 'generated'),
+        expectedFlags('registry', 'cli', 'site', 'consumers', 'generated'),
     )
     assert.deepEqual(
         classifyGitChangePaths(['scripts/release/release-coordinator.mjs']),
@@ -249,6 +249,39 @@ test('CLI, Registry, release, and package fixture changes select their owning ch
     assert.deepEqual(
         classifyGitChangePaths(['.github/workflows/publish.yml']),
         expectedFlags('tooling', 'release'),
+    )
+})
+
+test('documentation site follows live registry installation inputs', () => {
+    for (const file of [
+        'packages/registry/src/compiler/dependency-resolver.ts',
+        'packages/registry/src/runner/build-paths.ts',
+        'packages/registry/package.json',
+    ]) {
+        const flags = classifyGitChangePaths([file])
+        assert.deepEqual(flags, expectedFlags('registry', 'cli', 'site', 'consumers', 'generated'), file)
+        assert.deepEqual(selectCiChecks(flags), ['tooling', 'quality', 'test', 'integration', 'consumers', 'site'], file)
+    }
+    assert.deepEqual(
+        classifyGitChangePaths(['apps/docs/.vitepress/installation-dependencies.ts']),
+        expectedFlags('docs', 'site'),
+    )
+    for (const file of [
+        'packages/registry/src/compiler/dependency-resolver.test.ts',
+        'packages/registry/src/compiler/__tests__/fixture.ts',
+        'packages/registry/tests/compiler/dependency-resolver.test.ts',
+    ]) {
+        assert.deepEqual(classifyGitChangePaths([file]), expectedFlags('registry', 'tooling'), file)
+    }
+    for (const file of [
+        'packages/registry/scripts/build-registry.ts',
+        'packages/registry/scripts/validate-registry.ts',
+    ]) {
+        assert.deepEqual(classifyGitChangePaths([file]), expectedFlags('registry', 'cli', 'consumers', 'generated', 'tooling'), file)
+    }
+    assert.deepEqual(
+        classifyGitChangePaths(['packages/ui/registry-manifest.json']),
+        expectedFlags('ui', 'registry', 'consumers', 'generated'),
     )
 })
 
@@ -271,13 +304,13 @@ test('release verification covers its fixtures and signing inputs while preservi
         ['packages/cli/src/api.ts', ['tooling', 'quality', 'test', 'integration', 'consumers']],
         ['packages/cli/src/lib/registry-client.ts', ['tooling', 'quality', 'test', 'integration', 'consumers']],
         ['packages/cli/src/lib/signature.ts', ['tooling', 'quality', 'test', 'integration', 'consumers']],
-        ['packages/registry/src/emitters/build-timestamp.ts', ['tooling', 'quality', 'test', 'integration', 'consumers']],
-        ['packages/registry/src/emitters/disk-emitter.ts', ['tooling', 'quality', 'test', 'integration', 'consumers']],
-        ['packages/registry/src/emitters/manifest-signer.ts', ['tooling', 'quality', 'test', 'integration', 'consumers']],
-        ['packages/registry/src/emitters/read-registry-snapshot.ts', ['tooling', 'quality', 'test', 'integration', 'consumers']],
-        ['packages/registry/src/emitters/sbom-generator.ts', ['tooling', 'quality', 'test', 'integration', 'consumers']],
-        ['packages/registry/src/emitters/snapshot-contract.ts', ['tooling', 'quality', 'test', 'integration', 'consumers']],
-        ['packages/registry/src/runner/build-runner.ts', ['tooling', 'quality', 'test', 'integration', 'consumers']],
+        ['packages/registry/src/emitters/build-timestamp.ts', ['tooling', 'quality', 'test', 'integration', 'consumers', 'site']],
+        ['packages/registry/src/emitters/disk-emitter.ts', ['tooling', 'quality', 'test', 'integration', 'consumers', 'site']],
+        ['packages/registry/src/emitters/manifest-signer.ts', ['tooling', 'quality', 'test', 'integration', 'consumers', 'site']],
+        ['packages/registry/src/emitters/read-registry-snapshot.ts', ['tooling', 'quality', 'test', 'integration', 'consumers', 'site']],
+        ['packages/registry/src/emitters/sbom-generator.ts', ['tooling', 'quality', 'test', 'integration', 'consumers', 'site']],
+        ['packages/registry/src/emitters/snapshot-contract.ts', ['tooling', 'quality', 'test', 'integration', 'consumers', 'site']],
+        ['packages/registry/src/runner/build-runner.ts', ['tooling', 'quality', 'test', 'integration', 'consumers', 'site']],
         ['packages/shared/src/registry.ts', ['tooling', 'quality', 'test', 'coverage-shard', 'coverage', 'browser', 'integration', 'consumers', 'site']],
     ]) {
         const flags = classifyGitChangePaths([file])
@@ -377,13 +410,13 @@ test('the CLI includes deleted and renamed paths in its Git-derived scope and wr
 
         assert.equal(processResult.status, 0, processResult.stderr)
         const flags = JSON.parse(processResult.stdout)
-        assert.deepEqual(flags, expectedFlags('cli', 'registry', 'docs', 'generated', 'consumers'))
+        assert.deepEqual(flags, expectedFlags('cli', 'registry', 'docs', 'site', 'generated', 'consumers'))
 
         const output = new Map(readFileSync(outputFile, 'utf8').trim().split('\n').map(line => {
             const separator = line.indexOf('=')
             return [line.slice(0, separator), line.slice(separator + 1)]
         }))
-        assert.deepEqual(JSON.parse(output.get('selected')), ['tooling', 'quality', 'test', 'integration', 'consumers'])
+        assert.deepEqual(JSON.parse(output.get('selected')), ['tooling', 'quality', 'test', 'integration', 'consumers', 'site'])
         output.delete('selected')
         assert.deepEqual(Object.fromEntries(output), {
             ui: 'false',

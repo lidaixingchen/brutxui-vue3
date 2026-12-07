@@ -1286,19 +1286,6 @@ body > [data-reka-popper-content-wrapper],
     }
 }
 
-/* OS-level dark mode fallback — prevents flash when .dark class is not yet applied */
-@media (prefers-color-scheme: dark) {
-    :root:not(.dark) {
-        --vp-c-bg: #141414;
-        --vp-c-bg-alt: #1a1a1a;
-        --vp-c-bg-elv: #1e1e1e;
-        --vp-c-bg-soft: #252525;
-        --vp-c-text-1: #ffffff;
-        --vp-c-text-2: #e5e5e5;
-        --vp-c-text-3: #cccccc;
-    }
-}
-
 /* ============================================
    Popover & Calendar Brutal Shadow Fixes
    ============================================ */

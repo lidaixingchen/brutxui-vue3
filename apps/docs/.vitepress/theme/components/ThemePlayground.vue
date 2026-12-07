@@ -47,7 +47,7 @@ const sampleEmail = ref('hello@brutx.dev')
 const baseTheme = ref<ThemeName>('classic')
 const colorMode = ref<ColorMode>('light')
 const themeTokens = ref<Record<ColorMode, ThemeTokens>>(clonePreset('classic'))
-const validationErrors = ref<Partial<Record<ColorTokenKey, string>>>({})
+const colorDrafts = ref<Partial<Record<ColorTokenKey, string>>>({})
 const copyState = ref<CopyState>('idle')
 const cssOutput = ref<HTMLTextAreaElement | null>(null)
 let copyTimer: ReturnType<typeof setTimeout> | null = null
@@ -95,39 +95,47 @@ const contrastSummaryText = computed(() => {
 
 function selectBaseTheme(name: ThemeName) {
     baseTheme.value = name
-    themeTokens.value = clonePreset(name)
-    validationErrors.value = {}
+    resetCurrentPreset()
 }
 
 function selectColorMode(mode: ColorMode) {
+    if (colorMode.value === mode) return
     colorMode.value = mode
+    colorDrafts.value = {}
 }
 
 function resetCurrentPreset() {
     themeTokens.value = clonePreset(baseTheme.value)
-    validationErrors.value = {}
+    colorDrafts.value = {}
 }
 
 function updateColorToken(key: ColorTokenKey, value: string) {
-    const nextValue = value.trim()
-    if (!isValidHex(nextValue)) {
-        validationErrors.value = {
-            ...validationErrors.value,
-            [key]: t('themeLabHexError'),
-        }
-        return
-    }
-
     themeTokens.value = {
         ...themeTokens.value,
         [colorMode.value]: {
             ...currentTokens.value,
-            [key]: nextValue,
+            [key]: value,
         },
     }
-    const nextErrors = { ...validationErrors.value }
-    delete nextErrors[key]
-    validationErrors.value = nextErrors
+}
+
+function updateColorDraft(key: ColorTokenKey, value: string) {
+    colorDrafts.value[key] = value
+    if (isValidHex(value)) updateColorToken(key, value.trim())
+}
+
+function hasInvalidColorDraft(key: ColorTokenKey) {
+    const draft = colorDrafts.value[key]
+    return draft !== undefined && !isValidHex(draft)
+}
+
+function colorPickerValue(value: string) {
+    return value.replace(/^#([\da-f])([\da-f])([\da-f])$/iu, '#$1$1$2$2$3$3')
+}
+
+function updateColorPicker(key: ColorTokenKey, value: string) {
+    delete colorDrafts.value[key]
+    updateColorToken(key, value)
 }
 
 function updateLengthToken(key: LengthTokenKey, value: string | number) {
@@ -276,24 +284,25 @@ onBeforeUnmount(() => {
                             <span class="grid grid-cols-[38px_minmax(0,1fr)] gap-1.5">
                                 <input
                                     type="color"
-                                    :value="currentTokens[control.key]"
+                                    :value="colorPickerValue(currentTokens[control.key])"
                                     class="h-10 w-full cursor-pointer border-3 border-brutal bg-brutal-bg p-1 shadow-brutal-sm"
                                     :aria-label="`${control.label} color picker`"
-                                    @input="updateColorToken(control.key, ($event.target as HTMLInputElement).value)"
+                                    @input="updateColorPicker(control.key, ($event.target as HTMLInputElement).value)"
                                 >
                                 <input
                                     type="text"
-                                    :value="currentTokens[control.key]"
+                                    :value="colorDrafts[control.key] ?? currentTokens[control.key]"
                                     class="h-10 min-w-0 border-3 border-brutal bg-brutal-bg px-2 font-mono text-xs font-black text-brutal-fg shadow-brutal-sm focus-visible:ring-2 focus-visible:ring-brutal-ring focus-visible:ring-offset-2 focus-visible:ring-offset-brutal-bg focus-visible:outline-hidden"
                                     :aria-label="`${control.label} hex value`"
-                                    @input="updateColorToken(control.key, ($event.target as HTMLInputElement).value)"
+                                    :aria-invalid="hasInvalidColorDraft(control.key)"
+                                    @input="updateColorDraft(control.key, ($event.target as HTMLInputElement).value)"
                                 >
                             </span>
                             <span
-                                v-if="validationErrors[control.key]"
+                                v-if="hasInvalidColorDraft(control.key)"
                                 class="text-[10px] font-bold leading-tight text-brutal-destructive"
                             >
-                                {{ validationErrors[control.key] }}
+                                {{ t('themeLabHexError') }}
                             </span>
                         </label>
                     </div>

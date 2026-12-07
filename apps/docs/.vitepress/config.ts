@@ -1,6 +1,6 @@
-import { spawnSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import path from 'node:path'
-import { defineConfig, type UserConfig } from 'vitepress'
+import { defineConfigWithTheme, type DefaultTheme, type UserConfig } from 'vitepress'
 import tailwindcss from '@tailwindcss/vite'
 import { createApiPagePlugin } from './api-page'
 import { createApiSearchDev } from './api-search-dev'
@@ -10,6 +10,15 @@ import { CHANGELOG_GUIDE, DOCS_CANONICAL_ROOT, createDocsSitePaths } from './sit
 import { docsPageCanonical, docsPagePath } from './site-translations'
 import { createSiteTranslations } from './site-translations-dev'
 import { markdownTables } from './markdown-tables'
+import type { InstallationDependencies } from './installation-dependencies'
+
+const installationDependencies = JSON.parse(execFileSync(process.execPath, [
+    '--import', 'tsx',
+    path.resolve(import.meta.dirname, 'installation-dependencies.ts'),
+], {
+    cwd: path.resolve(import.meta.dirname, '../../..'),
+    encoding: 'utf8',
+})) as InstallationDependencies
 
 const sitePaths = createDocsSitePaths(Boolean(process.env.VERCEL))
 const siteTranslations = createSiteTranslations()
@@ -51,7 +60,7 @@ const apiSearchExcerptsPlugin = {
 
 const changelogSidebar = createChangelogSidebar(path.resolve(import.meta.dirname, '../changelog'))
 
-export default defineConfig({
+export default defineConfigWithTheme<DefaultTheme.Config & { installationDependencies?: InstallationDependencies }>({
     lang: 'zh-CN',
     markdown: {
         ...siteTranslations.markdown,
@@ -220,6 +229,7 @@ export default defineConfig({
         ]
     },
     themeConfig: {
+        installationDependencies,
         logo: '/favicon.svg',
         nav: [
             { text: '指南', link: '/guide/getting-started' },

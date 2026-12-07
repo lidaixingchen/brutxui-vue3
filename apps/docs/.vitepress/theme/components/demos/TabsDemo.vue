@@ -61,7 +61,7 @@ const arrayTabs: TabItem[] = [
 
         <div class="space-y-2">
             <p class="text-sm font-bold tracking-wide">数据驱动模式（tabs prop）</p>
-            <Tabs :tabs="arrayTabs" model-value="overview" />
+            <Tabs :tabs="arrayTabs" default-value="overview" />
         </div>
     </div>
 </template>

@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { ref, computed, nextTick } from 'vue'
+import { useData } from 'vitepress'
 import CopyButton from './CopyButton.vue'
 import { cn } from '../lib/utils'
 import { useI18n } from '../lib/i18n'
+import type { InstallationDependencies } from '../../installation-dependencies'
 
 const { t } = useI18n()
+const { theme } = useData<{ installationDependencies?: InstallationDependencies }>()
 
 type PackageManager = 'pnpm' | 'npm' | 'yarn' | 'bun'
 type InstallTab = 'cli' | 'manual'
@@ -19,44 +22,6 @@ const props = withDefaults(defineProps<Props>(), {
     dependencies: undefined,
     imports: undefined,
 })
-
-const componentDependencies: Record<string, string[]> = {
-    button: ['reka-ui', 'class-variance-authority'],
-    card: ['class-variance-authority'],
-    input: ['class-variance-authority'],
-    textarea: ['class-variance-authority'],
-    label: ['reka-ui', 'class-variance-authority'],
-    badge: ['class-variance-authority'],
-    dialog: ['reka-ui'],
-    popover: ['reka-ui'],
-    tooltip: ['reka-ui'],
-    'dropdown-menu': ['reka-ui'],
-    select: ['reka-ui'],
-    tabs: ['reka-ui'],
-    table: [],
-    alert: ['class-variance-authority'],
-    avatar: ['class-variance-authority'],
-    separator: ['reka-ui'],
-    switch: ['reka-ui'],
-    checkbox: ['reka-ui'],
-    pagination: [],
-    spinner: [],
-    toast: [],
-    skeleton: [],
-    calendar: ['v-calendar'],
-    command: ['reka-ui'],
-    combobox: ['reka-ui'],
-    'scroll-area': ['reka-ui'],
-    form: ['vee-validate', '@vee-validate/zod', 'zod'],
-    'alert-dialog': ['reka-ui'],
-    sheet: ['reka-ui'],
-    slider: ['reka-ui'],
-    toggle: ['reka-ui'],
-    'toggle-group': ['reka-ui'],
-    'radio-group': ['reka-ui'],
-    progress: ['reka-ui'],
-    'sketchy-chart': ['reka-ui', 'class-variance-authority', 'clsx', 'tailwind-merge', '@lucide/vue'],
-}
 
 const componentImports: Record<string, string[]> = {
     button: ['Button', 'buttonVariants'],
@@ -120,10 +85,9 @@ const packageManagers: { key: PackageManager; label: string }[] = [
     { key: 'bun', label: 'bun' },
 ]
 
-const resolvedDeps = computed(() => {
-    if (props.dependencies) return props.dependencies
-    return componentDependencies[props.componentName] ?? []
-})
+const resolvedDeps = computed(() =>
+    props.dependencies ?? theme?.value.installationDependencies?.[props.componentName] ?? [],
+)
 
 const resolvedImports = computed(() => {
     if (props.imports) return props.imports
@@ -147,7 +111,10 @@ const cliCommand = computed(() => {
 const installCommand = computed(() => {
     const deps = resolvedDeps.value
     if (deps.length === 0) return ''
-    const depsStr = deps.join(' ')
+    const depsStr = deps.map(dependency => /^[-\w@:/.,=+]+$/u.test(dependency)
+        ? dependency
+        : "'" + dependency.replace(/'/gu, "'\\''") + "'",
+    ).join(' ')
     switch (activePackageManager.value) {
         case 'pnpm':
             return `pnpm add ${depsStr}`

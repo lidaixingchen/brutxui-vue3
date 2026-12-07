@@ -103,7 +103,11 @@
                 ".vitepress/theme/**/*",
                 "public/**/*",
                 "package.json",
-                "tsconfig.json"
+                "tsconfig.json",
+                "../../packages/registry/package.json",
+                "../../packages/registry/src/**",
+                "!../../packages/registry/src/**/{test,tests,__tests__}/**",
+                "!../../packages/registry/src/**/*.{test,spec}.*"
             ]
         },
         "test": {
@@ -170,7 +174,11 @@
                 "package.json",
                 "tsconfig.json",
                 "../../packages/ui/src/**",
-                "../../packages/shared/src/**"
+                "../../packages/shared/src/**",
+                "../../packages/registry/package.json",
+                "../../packages/registry/src/**",
+                "!../../packages/registry/src/**/{test,tests,__tests__}/**",
+                "!../../packages/registry/src/**/*.{test,spec}.*"
             ]
         },
         "brutx-shared-vue#lint:source": {
