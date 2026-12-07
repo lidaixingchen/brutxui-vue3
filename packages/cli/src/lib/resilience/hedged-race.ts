@@ -80,7 +80,7 @@ export function createAggregatedSourceError(errors: readonly SourceAttemptError[
  * 2. 若当前源未能在 hedgeDelayMs 内返回，定时器到期拉起后继源并接力挂载相对定时器；
  * 3. 若当前源提前抛出硬错误（Fast-Fail），立即 0ms 唤醒后继源；
  * 4. 任一源成功返回，立即判定其获胜并级联 abort 其余全部连接；
- * 5. 在 resolve / reject 任一出口处彻底清理所有未决定时器，避免句柄泄漏。
+ * 5. 在竞速结算时清理计时器和父取消监听。
  */
 export async function hedgedRace<T>(
     rankedSources: readonly string[],
@@ -112,18 +112,17 @@ export async function hedgedRace<T>(
                 clearTimeout(tid);
             }
             activeTimers.clear();
+            parentSignal?.removeEventListener('abort', onParentAbort);
         };
 
-        if (parentSignal) {
-            const onParentAbort = () => {
-                if (completed) return;
-                completed = true;
-                cleanupAll();
-                masterController.abort(parentSignal.reason);
-                reject(new CliError('Request aborted.', { code: 'REGISTRY_FETCH_FAILED' }));
-            };
-            parentSignal.addEventListener('abort', onParentAbort, { once: true });
-        }
+        const onParentAbort = () => {
+            if (completed) return;
+            completed = true;
+            cleanupAll();
+            masterController.abort(parentSignal?.reason);
+            reject(new CliError('Request aborted.', { code: 'REGISTRY_FETCH_FAILED' }));
+        };
+        parentSignal?.addEventListener('abort', onParentAbort, { once: true });
 
         const startSourceAttempt = (index: number) => {
             if (completed || index >= rankedSources.length || startedIndices.has(index)) return;
@@ -153,8 +152,8 @@ export async function hedgedRace<T>(
             }
 
             const startTime = Date.now();
-
-            fetcher(source, sourceController.signal)
+            const fetchSource = async () => fetcher(source, sourceController.signal);
+            fetchSource()
                 .then((result) => {
                     activeTimers.delete(timeoutId);
                     clearTimeout(timeoutId);
