@@ -126,6 +126,61 @@ describe('API contract symbol parser', () => {
         expect(validateApiContractSourceExports(fixtureContract([...exports].reverse()), { packageRoot })).toEqual([])
     })
 
+    it('按原始绑定判断星号转发冲突并优先采用显式导出', () => {
+        const packageRoot = createFixture({
+            'src/original.mjs': 'export const shared = 1, other = 2',
+            'src/left.mjs': 'export { shared } from "./original.mjs"',
+            'src/right.mjs': 'import { shared as local } from "./original.mjs"; export { local as shared }',
+            'src/different.mjs': 'export { other as shared } from "./original.mjs"',
+            'src/separate.mjs': 'export const shared = 4',
+            'src/common.mjs': 'export * from "./left.mjs"; export * from "./right.mjs"',
+            'src/conflict.mjs': 'export * from "./left.mjs"; export * from "./different.mjs"',
+            'src/distinct-modules.mjs': 'export * from "./left.mjs"; export * from "./separate.mjs"',
+            'src/nested.mjs': 'export * from "./distinct-modules.mjs"; export * from "./common.mjs"',
+            'src/explicit.mjs': 'export { shared } from "./left.mjs"; export * from "./conflict.mjs"',
+            'src/local.mjs': 'export * from "./conflict.mjs"; export const shared = 3',
+            'src/renamed.mjs': 'export { shared as renamed } from "./nested.mjs"',
+        })
+        const exports = ['common', 'conflict', 'distinct-modules', 'nested', 'explicit', 'local', 'renamed'].map(module => ({
+            source: `./${module}.mjs`,
+            sourceName: module === 'renamed' ? 'renamed' : 'shared',
+            publicName: module,
+            kind: 'value',
+        } satisfies PublicExport))
+
+        const issues = validateApiContractSourceExports(fixtureContract(exports), { packageRoot })
+        expect(issues.map(({ code, publicName }) => [code, publicName])).toEqual([
+            ['PUBLIC_EXPORT_AMBIGUOUS', 'conflict'],
+            ['PUBLIC_EXPORT_AMBIGUOUS', 'distinct-modules'],
+            ['PUBLIC_EXPORT_AMBIGUOUS', 'nested'],
+            ['PUBLIC_EXPORT_AMBIGUOUS', 'renamed'],
+        ])
+    })
+
+    it('沿本地声明、导入和具名转发保留类型和值', () => {
+        const packageRoot = createFixture({
+            'src/source.ts': 'interface Token {}; const Token = "runtime"; export { Token }; export class Entry {}',
+            'src/alias.ts': 'export { Token, Entry } from "./source"',
+            'src/consumer.ts': 'import { Token as LocalToken, Entry } from "./alias"; export { LocalToken as Token, Entry }',
+            'src/type-only.ts': 'import type { Token } from "./source"; export { Token }; export type { Entry } from "./alias"',
+            'src/declared.ts': 'export interface Token {}; export const Token = "runtime"; export class Entry {}',
+            'src/forwarded.ts': 'export { Token, Entry } from "./declared"',
+        })
+        const exports = ['Token', 'Entry'].flatMap(sourceName =>
+            (['value', 'type'] as const).flatMap(kind => ['consumer', 'type-only', 'forwarded'].map(module => ({
+                source: `./${module}`,
+                publicName: `${module}:${sourceName}:${kind}`,
+                sourceName,
+                kind,
+            } satisfies PublicExport))),
+        )
+        const issues = validateApiContractSourceExports(fixtureContract(exports), { packageRoot })
+        expect(issues.map(({ code, publicName }) => [code, publicName])).toEqual([
+            ['PUBLIC_EXPORT_KIND_MISMATCH', 'type-only:Token:value'],
+            ['PUBLIC_EXPORT_KIND_MISMATCH', 'type-only:Entry:value'],
+        ])
+    })
+
     it('展开外部声明的循环星号重导出与跨包别名', () => {
         const packageRoot = createFixture({
             'src/public.ts': `export type { Item } from 'fixture-declarations'`,
@@ -180,6 +235,21 @@ describe('API contract symbol parser', () => {
         ])
     })
 
+    it('把 CommonJS 实现的默认值沿重导出传递', () => {
+        const packageRoot = createFixture({
+            'src/public.ts': 'import Runtime from "fixture-commonjs"; export { Runtime }',
+            'node_modules/fixture-commonjs/package.json': JSON.stringify({
+                exports: { types: './index.d.ts', import: './index.cjs' },
+            }),
+            'node_modules/fixture-commonjs/index.d.ts': 'export const version: string',
+            'node_modules/fixture-commonjs/index.cjs': 'exports.version = "runtime"',
+        })
+        const issues = validateApiContractSourceExports(fixtureContract([
+            { source: './public', sourceName: 'Runtime', publicName: 'Runtime', kind: 'value' },
+        ]), { packageRoot })
+        expect(issues).toEqual([])
+    })
+
     it('核对手写语言入口的全部导出名称和种类', () => {
         const packageRoot = createFixture({
             'src/locales/index.ts': `
@@ -218,6 +288,22 @@ describe('API contract symbol parser', () => {
             ['ENTRY_EXPORT_UNDECLARED', 'unexpectedNamespace', 'value'],
             ['ENTRY_EXPORT_UNDECLARED', 'unexpectedHelper', 'value'],
             ['ENTRY_EXPORT_UNDECLARED', 'unexpectedMessage', 'value'],
+        ])
+    })
+
+    it('指出手写语言入口的星号转发存在同名冲突', () => {
+        const packageRoot = createFixture({
+            'src/locales/index.ts': 'export * from "./left"; export * from "./right"',
+            'src/locales/left.ts': 'export const locale = "left"',
+            'src/locales/right.ts': 'export const locale = "right"',
+        })
+        const contract = fixtureContract([
+            { source: './left', sourceName: 'locale', publicName: 'locale', kind: 'value' },
+        ])
+        const locales = { ...contract.entries[0], id: 'locales', subpath: './locales', kind: 'locales' } as const
+        const issues = validateApiContractSourceExports({ ...contract, entries: [locales] }, { packageRoot })
+        expect(issues.map(({ code, publicName }) => [code, publicName])).toEqual([
+            ['ENTRY_EXPORT_AMBIGUOUS', 'locale'],
         ])
     })
 
