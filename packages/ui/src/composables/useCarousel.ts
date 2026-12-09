@@ -4,9 +4,12 @@ import { DEFAULT_AUTOPLAY_INTERVAL_MS } from '../lib/defaults'
 import { getWindow } from '../lib/env'
 import { useReducedMotion } from './useReducedMotion'
 
+const MAX_AUTOPLAY_INTERVAL_MS = 2 ** 31 - 1
+
 export interface UseCarouselOptions {
     loop?: MaybeRefOrGetter<boolean | undefined>
     autoplay?: MaybeRefOrGetter<boolean | undefined>
+    /** 自动播放间隔（毫秒）。超出 (0, 2147483647] 范围时停止自动播放。 */
     autoplayDelay?: MaybeRefOrGetter<number | undefined>
     /** 暂停自动播放并保留播放意图，例如鼠标悬停或焦点停留时 */
     autoplayPaused?: MaybeRefOrGetter<boolean | undefined>
@@ -126,7 +129,8 @@ export function useCarouselPlayback(
             !getWindow() || !api || !emblaRef.value || !toValue(options.autoplay)
             || !scrollSnaps.value.length || atEnd || hasCompletedAutoplay
             || isManuallyStopped || isDeactivated || isViewportHidden()
-            || toValue(options.autoplayPaused) || prefersReducedMotion.value || !Number.isFinite(delay) || delay <= 0
+            || toValue(options.autoplayPaused) || prefersReducedMotion.value
+            || !Number.isFinite(delay) || delay <= 0 || delay > MAX_AUTOPLAY_INTERVAL_MS
         ) {
             if (stopAutoplayTimer() && notify) options.onAutoplayChange?.(false)
             return false

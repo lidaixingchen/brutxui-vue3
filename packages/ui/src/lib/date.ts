@@ -83,6 +83,7 @@ export function formatDate(date: Date | null | undefined, format: string): strin
     return result
 }
 
+/** 解析本地日期。显式提供的时、分或秒在本地时间中无法保留时返回 null。 */
 export function parseFormattedDate(text: string, format: string): Date | null {
     if (!text) return null
     const trimmed = text.trim()
@@ -117,23 +118,19 @@ export function parseFormattedDate(text: string, format: string): Date | null {
         const value = parseInt(match[index + 1], 10)
         if (!Number.isNaN(value)) parts[token] = value
     })
-    const year = parts.YYYY ?? (parts.YY !== undefined ? pivotTwoDigitYear(parts.YY) : new Date().getFullYear())
+    let year = parts.YYYY ?? (parts.YY !== undefined ? pivotTwoDigitYear(parts.YY) : new Date().getFullYear())
+    let month = (parts.MM ?? 1) - 1
+    let day = parts.DD ?? 1
 
     // 若提供 WW（ISO 周数）而未提供 MM/DD，按 ISO 8601 反推该周周一的日期；
     // 否则 WW 与 MM/DD 共存时优先使用 MM/DD（避免语义冲突）
     if (parts.WW !== undefined && parts.MM === undefined && parts.DD === undefined) {
         const isoDate = dateFromISOWeek(year, parts.WW)
         if (!isoDate) return null
-        const hours = parts.HH ?? 0
-        const minutes = parts.mm ?? 0
-        const seconds = parts.ss ?? 0
-        if (!isValidTime(hours, minutes, seconds)) return null
-        const date = createLocalDate(isoDate.getFullYear(), isoDate.getMonth(), isoDate.getDate(), hours, minutes, seconds)
-        if (Number.isNaN(date.getTime())) return null
-        return date
+        year = isoDate.getFullYear()
+        month = isoDate.getMonth()
+        day = isoDate.getDate()
     }
-    const month = (parts.MM ?? 1) - 1
-    const day = parts.DD ?? 1
     const hours = parts.HH ?? 0
     const minutes = parts.mm ?? 0
     const seconds = parts.ss ?? 0
@@ -143,6 +140,9 @@ export function parseFormattedDate(text: string, format: string): Date | null {
     if (date.getFullYear() !== year) return null
     if (date.getMonth() !== month) return null
     if (date.getDate() !== day) return null
+    if (parts.HH !== undefined && date.getHours() !== hours) return null
+    if (parts.mm !== undefined && date.getMinutes() !== minutes) return null
+    if (parts.ss !== undefined && date.getSeconds() !== seconds) return null
     return date
 }
 

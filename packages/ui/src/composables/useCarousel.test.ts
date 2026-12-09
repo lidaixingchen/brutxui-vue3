@@ -965,6 +965,30 @@ describe('useCarousel', () => {
 
     /* ---- watch: autoplayDelay option changes ---- */
     describe('watch: autoplayDelay option', () => {
+        it('starts at the browser timer limit and stops when the delay exceeds it', async () => {
+            const timerLimit = 2 ** 31 - 1
+            const autoplayDelay = ref(timerLimit)
+            const api = createMockEmblaApi({ scrollSnapList: vi.fn().mockReturnValue([0, 1]) })
+            mockEmblaApi.value = api
+            const schedule = vi.spyOn(globalThis, 'setInterval')
+            const onAutoplayChange = vi.fn()
+            const { wrapper, carousel } = mountWithCarousel({ autoplay: true, autoplayDelay, onAutoplayChange })
+
+            try {
+                expect(schedule).toHaveBeenCalledWith(expect.any(Function), timerLimit)
+                expect(onAutoplayChange.mock.calls).toEqual([[true]])
+                schedule.mockClear()
+
+                autoplayDelay.value = timerLimit + 1
+                await nextTick()
+                expect(carousel.startAutoplay()).toBe(false)
+                expect(onAutoplayChange.mock.calls).toEqual([[true], [false]])
+                expect(schedule).not.toHaveBeenCalled()
+            } finally {
+                wrapper.unmount()
+            }
+        })
+
         it('reports delay changes before restarting and keeps configuration notifications after a manual stop', async () => {
             const autoplay = ref(true)
             const autoplayDelay = ref(1000)

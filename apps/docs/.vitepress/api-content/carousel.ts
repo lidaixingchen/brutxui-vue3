@@ -11,7 +11,10 @@ const content = {
             props: describe({
                 loop: ['启用首尾循环滚动；启用后上一张和下一张始终可滚动。', 'Enables looping from the last slide to the first; previous and next navigation remain available.'],
                 autoplay: ['启用轮播自动播放；减少动态效果偏好生效时自动播放会停止。', 'Enables automatic slide playback; autoplay stops while reduced motion is preferred.'],
-                autoplayDelay: ['设置自动播放切换幻灯片的间隔，单位为毫秒。', 'Sets the autoplay interval between slides, in milliseconds.'],
+                autoplayDelay: [
+                    '自动切换幻灯片的间隔，单位为毫秒。仅大于 0 且不超过 2,147,483,647 的有限值允许自动播放。',
+                    'The interval between automatic slide changes, in milliseconds. Autoplay requires a finite value greater than 0 and at most 2,147,483,647.',
+                ],
                 showArrows: ['控制是否显示上一张和下一张导航按钮。', 'Controls whether previous and next navigation buttons are shown.'],
                 showDots: ['控制是否显示底部圆点导航；显示缩略图时圆点导航会隐藏。', 'Controls whether bottom dot navigation is shown; dots are hidden when thumbnails are displayed.'],
                 size: ['设置轮播视口的高度预设。', 'Sets the height preset for the carousel viewport.'],
