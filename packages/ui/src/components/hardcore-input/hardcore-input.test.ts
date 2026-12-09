@@ -243,7 +243,7 @@ describe('HardcoreInput', () => {
             await wrapper.find('input').setValue('中文')
             // compositionend 兜底 emit 最终值
             await wrapper.find('input').trigger('compositionend')
-            // 浏览器随后再次触发携带相同值的 input，应被 skipNextInput 去重，不再重复 emit
+            // 浏览器随后提交同值时只发布一次模型更新
             await wrapper.find('input').trigger('input')
 
             const emitted = wrapper.emitted('update:modelValue')

@@ -106,9 +106,6 @@ const clearButtonClasses = computed(() =>
 
 defineExpose({ open })
 
-// 手动维护 contentId 并绑定到面板根节点：reka 的 rootContext.contentId 是普通属性（非响应式），
-// 触发器经 as-child 读取时可能仍是空串（内容挂载发生在触发渲染之后），内置接线不可靠。
-// 即使 reka 覆盖按钮的 aria-controls 为它自己的 contentId，其内容元素也带同 id，引用仍有效。
 const contentId = `color-picker-content-${useId()}`
 
 const presetsForPanel = computed<string[] | readonly ColorPreset[] | undefined>(() => props.presets)
@@ -176,24 +173,33 @@ const presetsForPanel = computed<string[] | readonly ColorPreset[] | undefined>(
                 <X :class="ICON_SIZE_CLASSES.smallIcon[size]" class="stroke-[3]" />
             </button>
         </div>
-        <PopoverContent v-if="!disabled" class="w-auto overflow-visible p-0 border-none shadow-none bg-transparent" align="start" :title="resolvedPanelAriaLabel">
-            <ColorPickerPanel
-                :id="contentId"
-                :model-value="displayValue"
-                :format="format"
-                :show-alpha="showAlpha"
-                :presets="presetsForPanel"
-                :show-presets="showPresets"
-                :presets-label="presetsLabel"
-                :show-history="showHistory"
-                :history-max="historyMax"
-                :history-storage-key="historyStorageKey"
-                :show-input="showInput"
-                :clearable="clearable"
-                :size="size"
-                @update:model-value="handlePanelUpdate"
-                @confirm="handlePanelConfirm"
-            />
+        <PopoverContent
+            v-if="!disabled"
+            as-child
+            :aria-label="resolvedPanelAriaLabel"
+            class="w-auto overflow-visible p-0 border-none shadow-none bg-transparent"
+            align="start"
+        >
+            <div :id="contentId">
+                <ColorPickerPanel
+                    :role="undefined"
+                    :aria-label="undefined"
+                    :model-value="displayValue"
+                    :format="format"
+                    :show-alpha="showAlpha"
+                    :presets="presetsForPanel"
+                    :show-presets="showPresets"
+                    :presets-label="presetsLabel"
+                    :show-history="showHistory"
+                    :history-max="historyMax"
+                    :history-storage-key="historyStorageKey"
+                    :show-input="showInput"
+                    :clearable="clearable"
+                    :size="size"
+                    @update:model-value="handlePanelUpdate"
+                    @confirm="handlePanelConfirm"
+                />
+            </div>
         </PopoverContent>
     </PopoverRoot>
 </template>

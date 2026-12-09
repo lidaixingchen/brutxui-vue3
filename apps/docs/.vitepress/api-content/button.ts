@@ -91,10 +91,10 @@ const content = {
                 },
                 notes: {
                     'zh-CN': [
-                        '当 `disabled` 或 `loading` 为真时，组件内部点击处理器会调用 `preventDefault()` 和 `stopPropagation()`；原生按钮模式同时设置 `disabled`，`asChild` 模式使用 `aria-disabled` 与 `pointer-events-none`。',
+                        '当 `disabled` 或 `loading` 为真时，原生按钮设置 `disabled`。`asChild` 将 `aria-disabled` 与 `pointer-events-none` 应用于插槽根元素，并在捕获阶段阻止点击默认行为以及 Button 和插槽根元素上的点击回调。',
                     ],
                     en: [
-                        'When `disabled` or `loading` is true, the internal click handler calls `preventDefault()` and `stopPropagation()`. Native button mode also sets `disabled`; `asChild` mode uses `aria-disabled` and `pointer-events-none`.',
+                        'When `disabled` or `loading` is true, the native button uses `disabled`. In `asChild` mode, the slotted root receives `aria-disabled` and `pointer-events-none`. A capture-phase handler blocks the default click action and the click handlers on Button and the slotted root.',
                     ],
                 },
             },

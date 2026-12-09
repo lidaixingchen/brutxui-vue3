@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, toRef, inject, onBeforeUnmount, useId, useSlots } from 'vue'
 import { cn } from '@/lib/utils'
+import { createInputCompositionHandlers } from '@/lib/input-composition'
 import { useAudioEngine } from '@/composables/useAudioEngine'
 import { useFormFieldValidation } from '@/composables/useFormFieldValidation'
 import { useLocale } from '@/composables/useLocale'
@@ -61,10 +62,6 @@ const shakeTimer = ref<ReturnType<typeof setTimeout> | undefined>(undefined)
 // 兜底复位定时器独立保存：连续触发 error 时先清除旧定时器，避免旧定时器
 // 在新动画播放期间把 triggerShake 提前置回 false 截断动画；卸载时一并清理
 const shakeResetTimer = ref<ReturnType<typeof setTimeout> | undefined>(undefined)
-const isComposing = ref(false)
-// IME 组合结束兜底 emit 后，用于跳过浏览器随后触发的那次携带相同值的 input 事件，避免重复 emit
-let skipNextInput = false
-
 const audioEngine = useAudioEngine(toRef(props, 'sound'))
 const { t } = useLocale()
 
@@ -152,52 +149,14 @@ const validate = (value: string): boolean => {
     return result
 }
 
-const onInput = (e: Event) => {
-    const target = e.target
-    if (!(target instanceof HTMLInputElement)) return
-    if (isComposing.value || (e as InputEvent).isComposing) return
-    if (skipNextInput) {
-        // 跳过 compositionend 兜底 emit 之后那次携带相同值的重复 input
-        skipNextInput = false
-        return
-    }
-    emit('update:modelValue', target.value)
-
-    if (formField) {
-        formField.setValue(target.value)
-    }
-
-    audioEngine.playSound('type')
-
-    if (props.validateOn === 'input') {
-        validate(target.value)
-    }
-}
-
-// IME 组合结束：复位组合状态并兜底 emit 最终值。
-// 部分浏览器/输入法在 compositionend 之后不再触发携带最终值的 input 事件，此处兜底保证值不丢；
-// 若随后仍触发 input，则由 skipNextInput 拦截去重
-const onCompositionEnd = (e: CompositionEvent) => {
-    const target = e.target
-    if (!(target instanceof HTMLInputElement)) return
-    isComposing.value = false
-    emit('update:modelValue', target.value)
-    skipNextInput = true
-
-    if (formField) {
-        formField.setValue(target.value)
-    }
-
-    if (props.validateOn === 'input') {
-        validate(target.value)
-    }
-}
-
-// IME 组合取消（如按 Esc 取消组合）：复位组合状态，避免后续 input 事件被永久忽略；
-// 取消时无最终值，不触发兜底 emit，skipNextInput 保持 false 以确保后续 input 正常 emit
-const onCompositionCancel = () => {
-    isComposing.value = false
-}
+const { onCompositionStart, onCompositionEnd, onCompositionCancel, onInput } = createInputCompositionHandlers(
+    (value, fromComposition) => {
+        emit('update:modelValue', value)
+        formField?.setValue(value)
+        if (!fromComposition) audioEngine.playSound('type')
+        if (props.validateOn === 'input') validate(value)
+    },
+)
 
 const onBlur = () => {
     if (props.validateOn === 'blur') {
@@ -282,7 +241,7 @@ const errorMessageClasses = computed(() =>
                 @blur="onBlur"
                 @animationend="onAnimationEnd"
                 @animationcancel="onAnimationCancel"
-                @compositionstart="isComposing = true"
+                @compositionstart="onCompositionStart"
                 @compositionend="onCompositionEnd"
                 @compositioncancel="onCompositionCancel"
             >

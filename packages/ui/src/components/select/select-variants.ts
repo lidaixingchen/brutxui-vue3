@@ -7,11 +7,11 @@ import { FOCUS_RING_CLASSES } from '@/lib/utils'
 
 export const selectTriggerVariants = cva(
     [
-        'flex w-full items-center justify-between px-4 py-2',
+        'relative isolate flex w-full items-center justify-between px-4 py-2',
         'bg-brutal-bg text-brutal-fg border-3 border-brutal rounded-brutal',
         'font-bold placeholder:text-brutal-placeholder',
         'shadow-brutal',
-        'transition-all duration-150',
+        'transition-all duration-150 motion-reduce:transition-none',
         brutalHoverLift,
         FOCUS_RING_CLASSES,
         'focus:shadow-brutal-lg focus:-translate-x-0.5 focus:-translate-y-0.5',

@@ -629,7 +629,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/button/Button.vue",
-            "line": 211
+            "line": 213
           },
           "origin": "declared",
           "nullable": false,
@@ -648,7 +648,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/button/Button.vue",
-            "line": 212
+            "line": 214
           },
           "origin": "declared",
           "nullable": false,
@@ -665,7 +665,7 @@
           },
           "description": "渲染根元素的原生点击事件通过 Vue 属性透传交给使用方监听；Button 本身不声明同名自定义事件。",
           "notes": [
-            "当 `disabled` 或 `loading` 为真时，组件内部点击处理器会调用 `preventDefault()` 和 `stopPropagation()`；原生按钮模式同时设置 `disabled`，`asChild` 模式使用 `aria-disabled` 与 `pointer-events-none`。"
+            "当 `disabled` 或 `loading` 为真时，原生按钮设置 `disabled`。`asChild` 将 `aria-disabled` 与 `pointer-events-none` 应用于插槽根元素，并在捕获阶段阻止点击默认行为以及 Button 和插槽根元素上的点击回调。"
           ],
           "source": {
             "file": "packages/ui/src/components/button/Button.vue"
