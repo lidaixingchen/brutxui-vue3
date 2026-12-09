@@ -38,6 +38,20 @@ const examples = [
     { page: 'pagination', zh: '转到下一页', en: 'Go to next page' },
     { page: 'carousel', zh: '上一张幻灯片', en: 'Previous slide' },
 ]
+const homeShowcases = {
+    'zh-CN': {
+        title: '用像素践行粗野设计哲学',
+        description: '以极具视觉冲击力的 3px 厚重黑边框',
+        action: '开始使用',
+        button: '主要',
+    },
+    en: {
+        title: 'Neo-brutalism, pixel by pixel',
+        description: 'bold 3px black borders, 4px hard shadows',
+        action: 'Get Started',
+        button: 'Primary',
+    },
+}
 
 function url(path) {
     return new URL(path, `${site.replace(/\/$/, '')}/`)
@@ -45,6 +59,19 @@ function url(path) {
 
 test('双语页面的服务端渲染使用真实译本和对应语言包', async () => {
     for (const [prefix, lang] of [['', 'zh-CN'], ['en/', 'en']]) {
+        const home = await fetch(url(prefix))
+        assert.equal(home.status, 200)
+        const homeHtml = await home.text()
+        assert.ok(homeHtml.includes(`<html lang="${lang}"`))
+        const showcase = homeHtml.split('class="home-showcase"')[1]
+        assert.ok(showcase)
+        const gettingStarted = url(`${prefix}guide/getting-started${extension}`)
+        assert.ok(showcase.includes(`href="${gettingStarted.pathname}"`))
+        for (const label of Object.values(homeShowcases[lang])) assert.ok(showcase.includes(label))
+        const otherLocale = lang === 'en' ? 'zh-CN' : 'en'
+        for (const label of Object.values(homeShowcases[otherLocale])) assert.ok(!showcase.includes(label))
+        assert.equal((await fetch(gettingStarted)).status, 200)
+
         for (const { page, zh, en } of examples) {
             const response = await fetch(url(component(prefix, page)))
             assert.equal(response.status, 200)

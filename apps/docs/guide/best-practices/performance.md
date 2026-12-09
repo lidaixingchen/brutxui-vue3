@@ -190,20 +190,31 @@ const items = ref(Array.from({ length: 10000 }, (_, i) => ({
 
 ### 3.3 数据分页
 
+由 `useDataTablePagination` 切分本地数据。独立的 `Pagination` 读取总页数，并通过 `goToPage` 更新当前页。使用服务端分页时，按选中页码请求数据，并将返回的行直接传给 `DataTable`。
+
 ```vue
 <script setup lang="ts">
-import { ref, computed } from 'vue'
-import { useDataTablePagination } from 'brutx-ui-vue'
+import { computed, shallowRef } from 'vue'
+import { DataTable, Pagination, useDataTablePagination, type DataTableColumn } from 'brutx-ui-vue'
 
 interface Item {
   id: number
   name: string
 }
 
-const allData = ref<Item[]>([])
-const pageSize = ref(20)
+const pageSize = 20
+const samplePageCount = 4
+const allData = shallowRef<Item[]>(
+  Array.from({ length: pageSize * samplePageCount }, (_, index) => ({
+    id: index + 1,
+    name: `条目 ${index + 1}`,
+  })),
+)
+const columns: DataTableColumn<Item>[] = [
+  { id: 'name', accessorKey: 'name', header: '名称' },
+]
 
-const { currentPage, totalPages, paginatedData } = useDataTablePagination({
+const { currentPage, totalPages, paginatedData, goToPage } = useDataTablePagination({
   paginated: true,
   pageSize,
   totalItems: () => allData.value.length,
@@ -213,11 +224,13 @@ const tableData = computed(() => paginatedData(allData.value))
 </script>
 
 <template>
-  <DataTable :data="tableData" />
+  <DataTable :data="tableData" :columns="columns" row-key="id" />
   <Pagination
-    v-model:page="currentPage"
-    :total="totalPages"
+    :model-value="currentPage"
+    :total-pages="totalPages"
+    layout="prev, pager, next"
     class="mt-4"
+    @update:model-value="goToPage"
   />
 </template>
 ```

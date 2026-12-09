@@ -146,8 +146,8 @@ const {
 
 | 属性 | 类型 | 说明 |
 | --- | --- | --- |
-| `validationState` | `Ref<'default' \| 'success' \| 'error'>` | 当前校验状态（响应式） |
-| `errorMessage` | `Ref<string>` | 当前错误消息（响应式，无错误时为空字符串） |
+| `validationState` | `Readonly<Ref<ValidationState>>` | 当前校验状态（`'default'`、`'success'` 或 `'error'`），由 `validate` 和 `reset` 更新 |
+| `errorMessage` | `Readonly<Ref<string>>` | 当前错误消息，无错误时为空字符串，由 `validate` 和 `reset` 更新 |
 | `validate(value)` | `(value: TValue) => boolean` | 对给定值执行校验；通过返回 `true`，失败返回 `false` 并写入 `errorMessage` |
 | `reset()` | `() => void` | 重置为 `default` 状态并清空错误消息 |
 | `shouldValidateOnInput()` | `() => boolean` | 是否配置为在 input 时机校验 |

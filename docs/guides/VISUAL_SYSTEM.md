@@ -20,7 +20,7 @@
 | `--brutal-accent` | `#FFE66D` | `#FFE66D` | 强调色（黄色） |
 | `--brutal-accent-foreground` | `#000000` | `#000000` | 强调色前景 |
 | `--brutal-destructive` | `#EF476F` | `#EF476F` | 危险色 |
-| `--brutal-destructive-foreground` | `#000000` | `#000000` | 危险色前景（白字） |
+| `--brutal-destructive-foreground` | `#000000` | `#000000` | 危险色前景（黑字） |
 | `--brutal-success` | `#7FB069` | `#7FB069` | 成功色 |
 | `--brutal-success-foreground` | `#000000` | `#000000` | 成功色前景 |
 | `--brutal-info` | `#4A90D9` | `#3B82F6` | 信息提示色 |

@@ -165,39 +165,64 @@ async function handleDialogClose() {
 
 ### 2.3 自定义键盘快捷键
 
+此示例在页面内监听 Ctrl+K 和 Cmd+K。搜索面板打开后，由对话框处理 Escape 并恢复触发按钮的焦点。
+
 ```vue
 <script setup lang="ts">
-import { onMounted, onUnmounted } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
+import { DialogRoot, DialogTrigger } from 'reka-ui'
+import {
+  Button, Command, CommandEmpty, CommandInput, CommandItem, CommandList,
+  DialogContent, DialogDescription, DialogTitle, Kbd,
+} from 'brutx-ui-vue'
 
-function handleKeydown(event: KeyboardEvent) {
-  // Ctrl+K 打开命令面板
-  if ((event.ctrlKey || event.metaKey) && event.key === 'k') {
-    event.preventDefault()
-    commandOpen.value = true
-  }
-  
-  // Escape 关闭弹窗
-  if (event.key === 'Escape') {
-    closeAllModals()
-  }
+const commandOpen = ref(false)
+const selectedPage = ref('')
+const pages = ['入门指南', '组件参考']
+
+function selectPage(page: string) {
+  selectedPage.value = page
+  commandOpen.value = false
 }
 
-onMounted(() => {
-  window.addEventListener('keydown', handleKeydown)
-})
-onUnmounted(() => {
-  window.removeEventListener('keydown', handleKeydown)
-})
+function handleKeydown(event: KeyboardEvent) {
+  if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey) return
+  if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k') return
+
+  event.preventDefault()
+  commandOpen.value = true
+}
+
+onMounted(() => window.addEventListener('keydown', handleKeydown))
+onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
 </script>
 
 <template>
-  <!-- 显示快捷键提示 -->
-  <Button variant="outline" @click="openSearch">
-    <IconSearch class="h-4 w-4" />
-    搜索
-    <Kbd class="ml-2">Ctrl</Kbd>
-    <Kbd>K</Kbd>
-  </Button>
+  <DialogRoot v-model:open="commandOpen">
+    <DialogTrigger as-child>
+      <Button type="button" variant="outline" aria-keyshortcuts="Control+K Meta+K">
+        搜索
+        <span class="ml-2" aria-hidden="true">
+          <Kbd>Ctrl</Kbd> / <Kbd>⌘</Kbd> <Kbd>K</Kbd>
+        </span>
+      </Button>
+    </DialogTrigger>
+
+    <DialogContent>
+      <DialogTitle>搜索</DialogTitle>
+      <DialogDescription>查找文档页面</DialogDescription>
+      <Command>
+        <CommandInput placeholder="输入页面名称" />
+        <CommandList>
+          <CommandEmpty>没有匹配的页面</CommandEmpty>
+          <CommandItem v-for="page in pages" :key="page" :value="page" @select="selectPage">
+            {{ page }}
+          </CommandItem>
+        </CommandList>
+      </Command>
+    </DialogContent>
+  </DialogRoot>
+  <p v-if="selectedPage" role="status">已选页面：{{ selectedPage }}</p>
 </template>
 ```
 
