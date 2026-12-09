@@ -176,7 +176,7 @@ const presetsForPanel = computed<string[] | readonly ColorPreset[] | undefined>(
         <PopoverContent
             v-if="!disabled"
             as-child
-            :aria-label="resolvedPanelAriaLabel"
+            :title="resolvedPanelAriaLabel"
             class="w-auto overflow-visible p-0 border-none shadow-none bg-transparent"
             align="start"
         >

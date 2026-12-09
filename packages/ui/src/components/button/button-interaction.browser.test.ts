@@ -5,6 +5,22 @@ import { mount } from '@/test/browser-mount'
 import Button from './Button.vue'
 
 describe('Button 键盘激活', () => {
+    it('原生按钮在挂载当下即可响应点击', async () => {
+        await nextTick()
+        const attachedAt = Date.now()
+        const now = vi.spyOn(Date, 'now').mockReturnValue(attachedAt)
+        const clicked = vi.fn()
+        const wrapper = mount(Button, { props: { onClick: clicked } })
+        try {
+            const button = wrapper.element as HTMLButtonElement
+            button.click()
+            expect(clicked).toHaveBeenCalledTimes(1)
+        } finally {
+            now.mockRestore()
+            wrapper.unmount()
+        }
+    })
+
     it.each([
         { disabled: true, loading: false, state: '禁用' },
         { disabled: false, loading: true, state: '加载中' },

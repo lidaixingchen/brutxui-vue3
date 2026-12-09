@@ -136,7 +136,6 @@ function handleMouseLeave() {
 }
 
 function guardClick(event: MouseEvent) {
-    if (!isDisabled.value) return
     // 在捕获阶段阻止合并到同一元素上的点击监听器。
     event.preventDefault()
     event.stopImmediatePropagation()
@@ -227,9 +226,9 @@ defineExpose({
         :aria-busy="loading || undefined"
         :aria-pressed="pressed"
         :aria-expanded="expanded"
+        :on-click-capture.camel="asChild && isDisabled ? guardClick : undefined"
         @mouseenter="handleMouseEnter"
         @mouseleave="handleMouseLeave"
-        @click.capture="guardClick"
         @click="handleClick"
     >
         <Loader2 v-if="loading && !asChild" :class="loaderClasses" />
