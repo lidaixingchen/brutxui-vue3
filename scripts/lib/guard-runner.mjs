@@ -191,11 +191,13 @@ export class GuardSuite {
       const timeoutMs = guard.timeoutMs ?? this.config.defaultTimeoutMs
       let child
       try {
-        const isWindowsScript = process.platform === 'win32' && runner.cmd.endsWith('.cmd')
+        const isWindows = process.platform === 'win32'
         child = spawn(runner.cmd, finalArgs, {
           cwd: ROOT,
           env: process.env,
-          shell: isWindowsScript,
+          shell: isWindows && runner.cmd.endsWith('.cmd'),
+          // POSIX 进程组以门禁任务 PID 为组号，超时和信号处理都按组终止。
+          detached: !isWindows,
           stdio: ['ignore', 'pipe', 'pipe'],
         })
       } catch (err) {

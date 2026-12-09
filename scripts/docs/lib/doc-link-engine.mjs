@@ -100,6 +100,19 @@ export function slugify(heading) {
     .replace(/^-|-$/g, '')
 }
 
+function nextMarkdownFence(line, activeFence) {
+  const trimmed = line.trimStart()
+  const marker = trimmed.match(/^(`{3,}|~{3,})/)?.[0]
+  if (!marker) return activeFence
+
+  const remainder = trimmed.slice(marker.length)
+  if (activeFence) {
+    return marker.startsWith(activeFence) && /^[\t \r]*$/.test(remainder) ? null : activeFence
+  }
+
+  return marker.startsWith('`') && remainder.includes('`') ? null : marker
+}
+
 /**
  * 严格 CommonMark 分词器：提取带绝对物理字符偏移的 Markdown 链接
  */
@@ -114,7 +127,7 @@ export function extractMarkdownLinks(content) {
     const line = lines[lineIndex]
     const trimmed = line.trim()
 
-    // 1. 处理 HTML 注释区间
+    // 处理 HTML 注释区间
     if (!activeFence) {
       if (inHtmlComment) {
         if (trimmed.includes('-->')) {
@@ -132,39 +145,17 @@ export function extractMarkdownLinks(content) {
       }
     }
 
-    // 2. 代码围栏识别（3+ 个 ` 或 ~）
-    if (activeFence) {
-      const closeMatch = trimmed.match(/^(`{3,}|~{3,})\s*$/)
-      if (closeMatch && closeMatch[1][0] === activeFence.markerChar && closeMatch[1].length >= activeFence.markerLen) {
-        activeFence = null
-        currentOffset += line.length + 1
-        continue
-      }
+    const previousFence = activeFence
+    activeFence = nextMarkdownFence(line, previousFence)
+    if (previousFence || activeFence) {
       currentOffset += line.length + 1
       continue
     }
 
-    // 起始围栏判定
-    const openMatch = trimmed.match(/^(`{3,}|~{3,})/)
-    if (openMatch) {
-      const markerChar = openMatch[1][0]
-      const markerLen = openMatch[1].length
-      const remainder = trimmed.slice(markerLen)
-      const sameLineClose = remainder.includes(openMatch[1])
-
-      if (!sameLineClose) {
-        if (markerChar !== '`' || !remainder.includes('`')) {
-          activeFence = { markerChar, markerLen }
-          currentOffset += line.length + 1
-          continue
-        }
-      }
-    }
-
-    // 3. 遮蔽行内代码块干扰，保证字符偏移量完全一致
+    // 遮蔽行内代码块干扰，保证字符偏移量完全一致
     const maskedLine = maskInlineCodeSpans(line)
 
-    // 3. 扫描 Markdown 链接: [text](target) 或 ![alt](target)
+    // 扫描 Markdown 链接: [text](target) 或 ![alt](target)
     const linkRegex = /(!?)\[([^\]]*)\]\((<[^>]+>|[^)\s]+)(?:\s+["'][^"']*["'])?\)/g
     let match
 
@@ -209,20 +200,9 @@ export function extractHeadingAnchors(content) {
   let activeFence = null
 
   for (const line of content.split('\n')) {
-    const trimmed = line.trim()
-    const fenceMatch = trimmed.match(/^(`{3,}|~{3,})/)
-    if (fenceMatch) {
-      const markerChar = fenceMatch[1][0]
-      const markerLen = fenceMatch[1].length
-      if (!activeFence) {
-        activeFence = { markerChar, markerLen }
-        continue
-      } else if (activeFence.markerChar === markerChar && markerLen >= activeFence.markerLen) {
-        activeFence = null
-        continue
-      }
-    }
-    if (activeFence) continue
+    const previousFence = activeFence
+    activeFence = nextMarkdownFence(line, previousFence)
+    if (previousFence || activeFence) continue
 
     const headingMatch = line.match(/^#{1,6}\s+(.+)$/)
     if (!headingMatch) continue

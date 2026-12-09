@@ -164,6 +164,50 @@ describe('DocLinkEngine (文档链接检查与自愈引擎)', () => {
     });
 
     describe('锚点解析与 VitePress 自定义 id 兼容', () => {
+        it('保留多反引号行内代码之后的标题锚点', async () => {
+            await vfs.writeFile(`${ROOT}/docs/target.md`, '```示例```\n\n## 可链接标题');
+            await vfs.writeFile(`${ROOT}/docs/test.md`, '[真实标题](target.md#可链接标题)');
+            const engine = new DocLinkEngine(vfs, { rootDir: ROOT, targetFiles: ['docs/test.md'] });
+
+            const report = await engine.scan();
+
+            expect(report.dead).toEqual([]);
+            expect(report.anchorWarn).toEqual([]);
+        });
+
+        it.each([
+            ['````ts', '```', '~~~~', '```` extra', '`````  '],
+            ['~~~~语言~~~~', '~~~', '````', '~~~~ extra', '~~~~~  '],
+        ])('从 %s 开始的围栏按标记类型、长度和尾随内容闭合', async (
+            opener, shorterMarker, otherMarker, markerWithText, closer
+        ) => {
+            await vfs.writeFile(`${ROOT}/docs/target.md`, [
+                opener,
+                shorterMarker,
+                otherMarker,
+                markerWithText,
+                '## 示例标题',
+                '[示例链接](example.md)',
+                closer,
+                '## 可链接标题',
+            ].join('\n'));
+            await vfs.writeFile(`${ROOT}/docs/test.md`, [
+                '[示例标题](target.md#示例标题)',
+                '[真实标题](target.md#可链接标题)',
+            ].join('\n'));
+            const engine = new DocLinkEngine(vfs, {
+                rootDir: ROOT,
+                targetFiles: ['docs/test.md', 'docs/target.md'],
+            });
+
+            const report = await engine.scan();
+
+            expect(report.dead).toEqual([]);
+            expect(report.anchorWarn).toEqual([
+                { rel: 'docs/test.md', line: 1, target: 'docs/target.md', anchor: '示例标题' },
+            ]);
+        });
+
         it('能够正确识别 VitePress 自定义锚点与清洗内联 HTML', async () => {
             const targetContent = [
                 '# 组件总览',
