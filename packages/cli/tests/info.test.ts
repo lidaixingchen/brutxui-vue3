@@ -18,6 +18,7 @@ import { info } from '../src/commands/info.js';
 import type { BrutalistConfig, InfoOptions, RegistryItem } from '../src/lib/types.js';
 import { DEFAULT_REGISTRY_URL, DEFAULT_REGISTRY_SOURCES } from '../src/lib/constants.js';
 import { CliError } from '../src/lib/error.js';
+import { isOfflineRequested } from '../src/lib/registry-source.js';
 
 const mockedReadConfigOptional = vi.mocked(configLib.readConfigOptional);
 let fetchItemSpy: ReturnType<typeof vi.spyOn>;
@@ -72,9 +73,34 @@ describe('info command', () => {
 
     afterEach(async () => {
         vi.restoreAllMocks();
+        vi.unstubAllEnvs();
         if (tmpDir) {
             await fs.remove(tmpDir);
         }
+    });
+
+    it('keeps simultaneous command offline flags and the caller environment isolated', async () => {
+        vi.stubEnv('BRUTX_OFFLINE', '0');
+        tmpDir = await createTempDir();
+        mockedReadConfigOptional.mockResolvedValue(defaultConfig);
+        const bothCommandsFetching = Promise.withResolvers<void>();
+        const requests = new Map<string, { offline: boolean; env: string | undefined }>();
+
+        fetchItemSpy.mockImplementation(async (name: string) => {
+            requests.set(name, { offline: isOfflineRequested(), env: process.env.BRUTX_OFFLINE });
+            if (requests.size === 2) bothCommandsFetching.resolve();
+            await bothCommandsFetching.promise;
+            return { item: { name, type: 'registry:ui', files: [] }, source: DEFAULT_REGISTRY_URL };
+        });
+
+        await Promise.all([
+            info('button', { cwd: tmpDir, offline: true, silent: true }),
+            info('card', { cwd: tmpDir, offline: false, silent: true }),
+        ]);
+
+        expect(requests.get('button')).toEqual({ offline: true, env: '0' });
+        expect(requests.get('card')).toEqual({ offline: false, env: '0' });
+        expect(process.env.BRUTX_OFFLINE).toBe('0');
     });
 
     describe('no config', () => {

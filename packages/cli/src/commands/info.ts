@@ -176,12 +176,7 @@ export async function info(component: string, options: InfoOptions): Promise<voi
 
     logger.setSilent(options.silent ?? false);
 
-    const restoreOffline = withOfflineScope(options.offline === true);
-    try {
-        await infoInner(component, options, cwd);
-    } finally {
-        restoreOffline();
-    }
+    await withOfflineScope(options.offline === true, () => infoInner(component, options, cwd));
 }
 
 async function infoInner(component: string, options: InfoOptions, cwd: string): Promise<void> {

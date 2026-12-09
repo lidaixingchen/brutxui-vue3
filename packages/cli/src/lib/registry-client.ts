@@ -17,11 +17,11 @@ import { CliError } from './error.js';
 import { logger } from './logger.js';
 import {
     createDefaultCacheStorage,
-    isOfflineMode,
     isRegistryCacheReadOnly,
     type CacheStorage,
     type CacheReadResult,
 } from './storage/cache-storage.js';
+import { isOfflineMode } from './offline-scope.js';
 import { resilientFetch } from './resilience/resilient-fetch.js';
 import { RegistrySourceTracker } from './resilience/source-tracker.js';
 import { hedgedRace, HedgedRaceWinnerAbort } from './resilience/hedged-race.js';

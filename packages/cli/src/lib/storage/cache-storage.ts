@@ -4,6 +4,7 @@ import os from 'node:os';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { isGlobalDryRun } from '../global-dry-run.js';
 import { DiskFileSystemAdapter, type FileSystemAdapter } from '../fs/index.js';
+import { isOfflineMode } from '../offline-scope.js';
 
 const DEFAULT_CACHE_DIR = path.join(os.homedir(), '.brutx-vue', 'cache');
 const DEFAULT_TTL = 3600000;
@@ -310,10 +311,6 @@ export class CacheStorage {
 }
 
 const defaultDiskFs = new DiskFileSystemAdapter();
-
-export function isOfflineMode(): boolean {
-    return process.env.BRUTX_OFFLINE === '1';
-}
 
 function getCacheDir(): string {
     return process.env.BRUTX_CACHE_DIR ?? DEFAULT_CACHE_DIR;

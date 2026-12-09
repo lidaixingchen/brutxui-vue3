@@ -46,8 +46,7 @@ export async function update(components: string[], options: UpdateOptions): Prom
     // 合并全局 dry-run
     const effectiveDryRun = mergeDryRun(options.dryRun);
 
-    const restoreOffline = withOfflineScope(options.offline === true);
-    try {
+    await withOfflineScope(options.offline === true, async () => {
         await withAuditLog(
             cwd,
             {
@@ -60,9 +59,7 @@ export async function update(components: string[], options: UpdateOptions): Prom
                 updateInner(components, { ...options, dryRun: effectiveDryRun }, cwd, useCache),
             ),
         );
-    } finally {
-        restoreOffline();
-    }
+    });
 }
 
 async function updateInner(components: string[], options: UpdateOptions, cwd: string, useCache: boolean): Promise<void> {

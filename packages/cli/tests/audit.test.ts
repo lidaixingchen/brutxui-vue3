@@ -1,4 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import fs from 'fs-extra';
 import os from 'node:os';
 import path from 'node:path';
@@ -17,6 +19,37 @@ const {
 } = await import('../src/lib/audit.js');
 
 let tmpDir: string;
+
+const crossProcessTestTimeoutMs = 25_000;
+const auditWriter = `
+    import { once } from 'node:events';
+    import { AuditLogStorage } from ${JSON.stringify(new URL('../src/lib/storage/audit-storage.ts', import.meta.url).href)};
+    import { DiskFileSystemAdapter } from ${JSON.stringify(new URL('../src/lib/fs/disk-fs.ts', import.meta.url).href)};
+
+    async function waitForOtherWriter() {
+        const resume = once(process, 'message');
+        process.send('ready');
+        await resume;
+    }
+
+    class SynchronizedDisk extends DiskFileSystemAdapter {
+        async readFile(...args) {
+            const content = await super.readFile(...args);
+            await waitForOtherWriter();
+            return content;
+        }
+
+        async appendFile(...args) {
+            await waitForOtherWriter();
+            return super.appendFile(...args);
+        }
+    }
+
+    const [cwd, component] = process.argv.slice(1);
+    const audit = new AuditLogStorage({ cwd, fs: new SynchronizedDisk() });
+    await audit.append({ command: 'add', components: [component], cwd, success: true, dryRun: false });
+    process.disconnect();
+`;
 
 describe('audit log', () => {
     beforeEach(async () => {
@@ -70,6 +103,38 @@ describe('audit log', () => {
             const lines = content.trim().split('\n');
             expect(lines.length).toBe(3);
         });
+
+        it('retains complete records when separate processes append to the same log', async () => {
+            const components = ['existing', 'alpha', 'beta'];
+            await appendAuditLog(tmpDir, createAuditEntry({
+                command: 'add', components: [components[0]], cwd: tmpDir, success: true, dryRun: false,
+            }));
+
+            const writers = components.slice(1).map(component => {
+                const child = spawn(process.execPath, [
+                    '--import', 'tsx', '--input-type=module', '--eval', auditWriter, tmpDir, component,
+                ], {
+                    env: { ...process.env, BRUTX_DRY_RUN: '0' },
+                    stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
+                });
+                const exit = once(child, 'exit');
+                const ready = Promise.race([once(child, 'message'), exit]).then(([message]) => message);
+                return { child, exit, ready };
+            });
+
+            try {
+                expect(await Promise.all(writers.map(writer => writer.ready))).toEqual(['ready', 'ready']);
+                for (const { child } of writers) child.send('append');
+                expect(await Promise.all(writers.map(writer => writer.exit))).toEqual([[0, null], [0, null]]);
+
+                const content = await fs.readFile(getAuditLogPath(tmpDir), 'utf-8');
+                const records = content.trimEnd().split('\n').map(line => JSON.parse(line));
+                expect(records.flatMap(record => record.components).sort()).toEqual(components.toSorted());
+            } finally {
+                for (const { child } of writers) child.kill();
+                await Promise.allSettled(writers.map(writer => writer.exit));
+            }
+        }, crossProcessTestTimeoutMs);
 
         it('does not throw on write failure (audit is non-blocking)', async () => {
             // 指向一个不可能写入的路径（文件作为目录）

@@ -60,7 +60,6 @@ export {
     CacheStorage,
     createDefaultCacheStorage,
     clearCache,
-    isOfflineMode,
     getCacheStats,
     type CacheReadResult,
     type CacheWriteInput,
@@ -71,8 +70,8 @@ export {
     isOfflineRequested,
     buildAuthHeaders,
     fetchWithSources,
-    withOfflineScope,
 } from './registry-source.js';
+export { isOfflineMode, withOfflineScope } from './offline-scope.js';
 export {
     loadTrustedPublicKeys,
     setTrustedPublicKeys,

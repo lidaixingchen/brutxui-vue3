@@ -145,8 +145,7 @@ export async function add(components: string[], options: AddOptions): Promise<vo
     // 合并全局 dry-run（BRUTX_DRY_RUN=1 或 --dry-run 全局 flag）
     const effectiveDryRun = mergeDryRun(options.dryRun);
 
-    const restoreOffline = withOfflineScope(options.offline === true);
-    try {
+    await withOfflineScope(options.offline === true, async () => {
         const fs = new DiskFileSystemAdapter();
         const topology = await WorkspaceTopologyEngine.resolveTopology(cwd, fs);
         const callingDirectory = await WorkspaceTopologyEngine.findCallingDirectory(cwd, topology, fs);
@@ -177,9 +176,7 @@ export async function add(components: string[], options: AddOptions): Promise<vo
                 addInner(components, { ...options, dryRun: effectiveDryRun }, context, target, topology, dependencyTargets, useCache),
             ),
         );
-    } finally {
-        restoreOffline();
-    }
+    });
 }
 
 async function addInner(

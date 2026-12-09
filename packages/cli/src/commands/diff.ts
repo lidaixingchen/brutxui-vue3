@@ -124,8 +124,7 @@ export async function diff(options: DiffOptions): Promise<void> {
 
     logger.setSilent(options.silent ?? false);
 
-    const restoreOffline = withOfflineScope(options.offline === true);
-    try {
+    await withOfflineScope(options.offline === true, async () => {
         const context = await ProjectContext.load(cwd);
 
         const targetComponents = options.components?.length
@@ -142,9 +141,7 @@ export async function diff(options: DiffOptions): Promise<void> {
             },
             () => diffInner(options, context, useCache, targetComponents),
         );
-    } finally {
-        restoreOffline();
-    }
+    });
 }
 
 async function diffInner(

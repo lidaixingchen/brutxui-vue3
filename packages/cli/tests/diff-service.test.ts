@@ -3,11 +3,12 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import fs from 'fs-extra';
 import os from 'os';
 import path from 'path';
+import { applyPatch, parsePatch } from 'diff';
+import { diffComponent } from '../src/api.js';
 import { RegistryClient } from '../src/lib/registry-client.js';
 import type { BrutalistConfig, RegistryItem, InstalledComponentManifest } from '../src/lib/types.js';
 import { updateInstalledComponents } from '../src/lib/manifest.js';
 import {
-    diffComponent,
     diffAllComponents,
     getInstalledComponents,
 } from '../src/lib/services/diff-service.js';
@@ -114,13 +115,16 @@ describe('diff service', () => {
         ]);
     });
 
-    it('reports modified, added, and removed files for a component', async () => {
-        await writeComponentFile(tmpDir, 'button', 'Button.vue', '<template>local</template>\n');
+    it.each(['\n', '\r\n', ''])('reports file changes and returns an applicable patch with line ending %j', async (ending) => {
+        const registryPath = 'components/ui/button/Button.vue';
+        const upstream = `<template>registry</template>${ending}`;
+        const local = `<template>local</template>${ending}`;
+        await writeComponentFile(tmpDir, 'button', 'Button.vue', local);
         await writeComponentFile(tmpDir, 'button', 'local-only.ts', 'export const localOnly = true;\n');
         stubRegistryItem(makeRegistryItem('button', [
             {
-                path: 'components/ui/button/Button.vue',
-                content: '<template>registry</template>\n',
+                path: registryPath,
+                content: upstream,
                 type: 'registry:ui',
             },
             {
@@ -136,13 +140,19 @@ describe('diff service', () => {
         expect(result.status).toBe('modified');
         expect(result.files).toEqual(expect.arrayContaining([
             expect.objectContaining({
-                path: 'components/ui/button/Button.vue',
+                path: registryPath,
                 status: 'modified',
                 patch: expect.stringContaining('-<template>registry</template>'),
             }),
             { path: 'components/ui/button/button-variants.ts', status: 'added' },
             { path: 'local-only.ts', status: 'removed' },
         ]));
+        const patch = result.files.find(file => file.path === registryPath)?.patch;
+        expect(patch).toBeDefined();
+        const [parsed] = parsePatch(patch!);
+        expect(parsed).toMatchObject({ oldFileName: `registry/${registryPath}`, newFileName: `local/${registryPath}` });
+        expect(parsed.hunks).toHaveLength(1);
+        expect(applyPatch(upstream, parsed)).toBe(local);
     });
 
     it('matches single-file components (components/ui/<name>.ts) without added/removed misclassification', async () => {
