@@ -150,6 +150,7 @@ const validate = (value: string): boolean => {
 }
 
 const { onCompositionStart, onCompositionEnd, onCompositionCancel, onInput } = createInputCompositionHandlers(
+    () => props.modelValue,
     (value, fromComposition) => {
         emit('update:modelValue', value)
         formField?.setValue(value)

@@ -1,6 +1,15 @@
-export function createInputCompositionHandlers(publish: (value: string, fromComposition: boolean) => void) {
+import { watch } from 'vue'
+
+export function createInputCompositionHandlers(
+    modelValue: () => string | undefined,
+    publish: (value: string, fromComposition: boolean) => void,
+) {
     let isComposing = false
     let committedValue: string | undefined
+
+    watch(modelValue, value => {
+        if (value !== committedValue) committedValue = undefined
+    })
 
     function onCompositionCancel() {
         isComposing = false

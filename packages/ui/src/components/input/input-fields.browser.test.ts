@@ -19,9 +19,10 @@ const IME_FIELDS: ReadonlyArray<readonly [string, Component]> = [
 
 describe.each(IME_FIELDS)('%s 组合输入', (_name, component) => {
     it.each([
-        { duplicate: false, sequence: '随后直接输入新值' },
-        { duplicate: true, sequence: '随后重复提交同值再输入新值' },
-    ])('发布组合结果和下一次编辑（$sequence）', async ({ duplicate }) => {
+        { duplicate: false, reset: false, nextValue: '中A', sequence: '随后直接输入新值' },
+        { duplicate: true, reset: false, nextValue: '中A', sequence: '随后重复提交同值再输入新值' },
+        { duplicate: false, reset: true, nextValue: '中', sequence: '模型重置后重新输入同值' },
+    ])('发布组合结果和下一次编辑（$sequence）', async ({ duplicate, reset, nextValue }) => {
         const observed: string[] = []
         const state = reactive({ value: '' })
         const wrapper = mount({
@@ -50,9 +51,14 @@ describe.each(IME_FIELDS)('%s 组合输入', (_name, component) => {
             expect(observed).toEqual(['中'])
 
             if (duplicate) input('中')
-            input('中A')
+            if (reset) {
+                state.value = ''
+                await nextTick()
+                expect(field.value).toBe('')
+            }
+            input(nextValue)
             await nextTick()
-            expect(observed).toEqual(['中', '中A'])
+            expect(observed).toEqual(['中', nextValue])
             expect(state.value).toBe(field.value)
         } finally {
             wrapper.unmount()

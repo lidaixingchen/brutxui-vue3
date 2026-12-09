@@ -200,6 +200,7 @@ function handleClear(e: MouseEvent) {
 }
 
 const { onCompositionStart, onCompositionEnd, onCompositionCancel, onInput } = createInputCompositionHandlers(
+    () => props.modelValue,
     value => emit('update:modelValue', value),
 )
 
