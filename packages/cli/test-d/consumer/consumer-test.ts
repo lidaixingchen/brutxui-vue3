@@ -17,6 +17,13 @@ import type {
     BufferEncoding,
 } from 'brutx-vue';
 
+type SetOfCopyPaths<T extends [string, string]> = T;
+type SingleLockSignal<T extends [AbortSignal?]> = T;
+type PublicTx = NonNullable<import('brutx-vue').ComponentFileWriteResult['transaction']>;
+const copyPaths: SetOfCopyPaths<Parameters<FileSystemAdapter['copy']>> = ['source', 'destination'];
+const lockSignal: SingleLockSignal<Parameters<PublicTx['lockProjectWrites']>> = [];
+void [copyPaths, lockSignal];
+
 class CustomFs implements FileSystemAdapter {
     async readFile(filePath: string, encoding: BufferEncoding = 'utf-8'): Promise<string> {
         return filePath + encoding;

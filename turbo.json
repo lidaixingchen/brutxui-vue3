@@ -35,6 +35,7 @@
                 "tsup.config.ts",
                 "tailwind.config.*",
                 "postcss.config.*",
+                "../../packages/shared/package.json",
                 "../../packages/shared/src/**"
             ]
         },
