@@ -209,6 +209,7 @@ it('installs Registry JavaScript specifiers for shared utils and ordinary lib fi
             if (directWrite) {
                 await ensureUtilsFile(context);
                 const result = await writeComponentFiles(context, [item]);
+                await result.transaction?.commit();
                 expect(result.added).toEqual(['demo']);
             } else {
                 const engine = new ComponentMutationEngine(context);

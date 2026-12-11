@@ -1,9 +1,9 @@
-import path from 'path';
 import type { AddOptions, BrutalistConfig, RegistryItem } from '../types.js';
 import { UTILS_TEMPLATE } from '../constants.js';
 import { createRegistryDeliveryProjection, projectRegistryFiles } from '../component-files.js';
 import { ProjectContext } from '../project-context.js';
 import { FileTransaction } from '../file-transaction.js';
+import { CliError } from '../error.js';
 import type { FileSystemAdapter } from '../fs/file-system-adapter.js';
 import { MergeExecutor } from '../merge/merge-executor.js';
 import { RegistryClient } from '../registry-client.js';
@@ -46,6 +46,8 @@ export interface ComponentFileWriteResult {
 export interface ComponentFileWriteFailure {
     rollbackFailures: number;
     rollbackCount: number;
+    transaction?: FileTransaction;
+    rollbackError?: unknown;
 }
 
 export async function resolveComponents(
@@ -89,28 +91,55 @@ export async function ensureUtilsFile(
         });
     }
 
-    const utilsPath = await context.resolveUtilsFilePath();
-
-    if (await context.fs.pathExists(utilsPath)) {
-        return {
-            path: utilsPath,
-            created: false,
-        };
+    const write = transaction ?? context.createTransaction();
+    await write.assertProject(context.cwd, context.fs);
+    const finishBatch = write.beginWriteBatch();
+    try {
+        try {
+            await write.prepareProjectWrites();
+        } catch (error) {
+            const code = (error as NodeJS.ErrnoException)?.code;
+            if (!transaction && (code === 'EACCES' || code === 'EPERM' || code === 'EROFS') && !await write.hasProjectWriteLock()) {
+                const utilsPath = await context.resolveUtilsFilePath();
+                if (await context.fs.pathExists(utilsPath) && !await write.hasProjectWriteLock() && await context.fs.pathExists(utilsPath)) {
+                    finishBatch();
+                    await write.rollback();
+                    return { path: utilsPath, created: false };
+                }
+            }
+            throw error;
+        }
+        const utilsPath = await context.resolveUtilsFilePath();
+        const created = !await context.fs.pathExists(utilsPath);
+        if (created) await write.writeFile(utilsPath, UTILS_TEMPLATE);
+        finishBatch();
+        if (!transaction) await write.commit();
+        return { path: utilsPath, created };
+    } catch (error) {
+        finishBatch();
+        if (!transaction) throw await rollbackComponentWrite(write, error, 0);
+        throw error;
     }
+}
 
-    const dir = path.dirname(utilsPath);
-    if (transaction) {
-        await transaction.ensureDir(dir);
-        await transaction.writeFile(utilsPath, UTILS_TEMPLATE);
-    } else {
-        await context.fs.ensureDir(dir);
-        await context.fs.writeFile(utilsPath, UTILS_TEMPLATE);
+async function rollbackComponentWrite(transaction: FileTransaction, cause: unknown, rollbackCount: number): Promise<Error & ComponentFileWriteFailure> {
+    let failures: string[] = [];
+    let rollback: { rollbackError: unknown } | undefined;
+    try {
+        failures = await transaction.rollback();
+    } catch (rollbackError) {
+        rollback = { rollbackError };
     }
-
-    return {
-        path: utilsPath,
-        created: true,
-    };
+    const message = cause instanceof Error ? cause.message : typeof cause === 'string' ? cause : 'Component file write failed.';
+    const error = cause instanceof CliError
+        ? new CliError(message, { code: cause.code, exitCode: cause.exitCode, adviceToStderr: cause.adviceToStderr, cause })
+        : new Error(message, { cause });
+    return Object.assign(error, {
+        rollbackFailures: failures.length,
+        rollbackCount,
+        ...rollback,
+        ...(rollback || failures.length > 0 ? { transaction } : {}),
+    });
 }
 
 export async function writeComponentFiles(
@@ -127,7 +156,13 @@ export async function writeComponentFiles(
     const mergeExecutor = options.merge ? new MergeExecutor({ fs: context.fs }) : undefined;
     const deliveryProjection = createRegistryDeliveryProjection(context, items);
 
+    await transaction.assertProject(context.cwd, context.fs);
+    const finishBatch = transaction.beginWriteBatch();
     try {
+        if (!mergeExecutor && !options.dryRun && items.length > 0) {
+            await transaction.prepareProjectWrites();
+        }
+
         for (let i = 0; i < items.length; i++) {
             const item = items[i];
             options.callbacks?.onProgress?.({ item, index: i, total: items.length });
@@ -192,15 +227,10 @@ export async function writeComponentFiles(
             }
         }
     } catch (writeError) {
-        const failures = await transaction.rollback();
-
-        return Promise.reject(Object.assign(
-            writeError instanceof Error ? writeError : new Error(String(writeError)),
-            {
-                rollbackFailures: failures.length,
-                rollbackCount: actualWritesCount,
-            } satisfies ComponentFileWriteFailure
-        ));
+        finishBatch();
+        throw await rollbackComponentWrite(transaction, writeError, actualWritesCount);
+    } finally {
+        finishBatch();
     }
 
     return {

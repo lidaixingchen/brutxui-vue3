@@ -208,6 +208,69 @@ describe('FileTransaction with MemoryFS', () => {
         expect(await otherFs.readdir(projectCwd)).toEqual([]);
     });
 
+    it('holds the project lock while concurrent callers wait for the same rollback', async () => {
+        const target = path.join(projectCwd, 'component.vue');
+        const first = new FileTransaction(fs, projectCwd);
+        await first.lockProjectWrites();
+        await first.writeFile(target, 'first');
+        const entered = Promise.withResolvers<void>();
+        const resume = Promise.withResolvers<void>();
+        const remove = fs.remove.bind(fs);
+        const calls = vi.spyOn(fs, 'remove').mockImplementation(async (file, options) => {
+            if (file === target) {
+                entered.resolve();
+                await resume.promise;
+            }
+            return await remove(file, options);
+        });
+        const rename = fs.rename.bind(fs);
+        const contention = Promise.withResolvers<void>();
+        vi.spyOn(fs, 'rename').mockImplementation(async (from, to) => {
+            try {
+                await rename(from, to);
+            } catch (error) {
+                if (path.basename(to) === '.brutx-write.lock') contention.resolve();
+                throw error;
+            }
+        });
+
+        const one = first.rollback();
+        await entered.promise;
+        const two = first.rollback();
+        const next = new FileTransaction(fs, projectCwd);
+        const acquireNext = next.lockProjectWrites();
+        try {
+            await Promise.race([contention.promise, acquireNext.then(() => { throw new Error('project lock released before rollback'); })]);
+            expect(calls.mock.calls.filter(([file]) => file === target)).toHaveLength(1);
+        } finally {
+            resume.resolve();
+            await Promise.all([one, two]);
+            await acquireNext;
+        }
+        await next.writeFile(target, 'committed');
+        await next.commit();
+        expect(await fs.readFile(target)).toBe('committed');
+    });
+
+    it.each(['commit', 'rollback'] as const)('can retry %s after a transient ownership release failure', async (action) => {
+        const first = new FileTransaction(fs, projectCwd);
+        await first.lockProjectWrites();
+        const remove = fs.remove.bind(fs);
+        const claim = path.join(projectCwd, '.brutx-lock-claims', '.brutx-write.lock');
+        const fault = vi.spyOn(fs, 'remove').mockImplementation(async (file, options) => {
+            if (path.dirname(file) === claim) throw new Error('could not remove owner');
+            return await remove(file, options);
+        });
+        await expect(first[action]()).rejects.toThrow('could not remove owner');
+        fault.mockRestore();
+        await first[action]();
+
+        const next = new FileTransaction(fs, projectCwd);
+        await next.lockProjectWrites();
+        await next.commit();
+        expect(await fs.readdir(projectCwd)).toEqual([]);
+    });
+
     it('restores overwritten files and removes created files on rollback', async () => {
         const transaction = new FileTransaction(fs, projectCwd);
         const existingPath = path.join(projectCwd, 'src', 'existing.ts');

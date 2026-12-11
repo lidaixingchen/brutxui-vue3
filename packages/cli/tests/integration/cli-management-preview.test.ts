@@ -155,7 +155,9 @@ describe('CLI management preview', { timeout: 60_000 }, () => {
         const local = item('local', apiFiles);
         for (const entry of [registered, direct, local]) await fs.outputJson(path.join(registry, `${entry.name}.json`), entry);
         const context = await ProjectContext.load(cwd);
-        expect((await writeComponentFiles(context, [local])).added).toEqual(['local']);
+        const write = await writeComponentFiles(context, [local]);
+        await write.transaction?.commit();
+        expect(write.added).toEqual(['local']);
         for (const file of privateFiles) await fs.outputFile(path.join(cwd, 'src', file.path), file.content);
         const manifestPath = path.join(cwd, '.brutx/manifest.json');
         expect(await fs.pathExists(manifestPath)).toBe(false);

@@ -2,6 +2,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import type { FileSystemAdapter } from './fs/types.js'
 
 export const GENERATE_LOCK_DEFAULT_WAIT_TIMEOUT_MS = 30_000
 export const GENERATE_LOCK_DEFAULT_POLL_INTERVAL_MS = 100
@@ -103,6 +104,10 @@ function readLockObservation(lockPath: string): LockObservation | null {
         throw error
     }
 
+    return describeLock(raw, modifiedAtMs)
+}
+
+function describeLock(raw: string, modifiedAtMs: number): LockObservation {
     let pid: number | null = null
     try {
         const value: unknown = JSON.parse(raw)
@@ -383,6 +388,91 @@ export function acquireFileLock(lockPath: string, packageName: string, signal?: 
         lockFileName: path.basename(lockPath),
     })
     return waitForLock(options, '文件锁', signal)
+}
+
+function fileErrorIs(error: unknown, ...codes: string[]): boolean {
+    return error instanceof Error && codes.some(code => 'code' in error ? error.code === code : error.message.startsWith(`${code}:`))
+}
+
+async function removeEmptyAdapterDirectory(adapter: FileSystemAdapter, directory: string): Promise<void> {
+    try {
+        await adapter.remove(directory, { recursive: false, force: true })
+    } catch (error) {
+        if (!fileErrorIs(error, 'ENOENT', 'ENOTEMPTY', 'EEXIST', 'EISDIR', 'ERR_FS_EISDIR')) throw error
+    }
+}
+
+async function readAdapterLock(adapter: FileSystemAdapter, lockPath: string): Promise<LockObservation | null> {
+    try {
+        const raw = await adapter.readFile(lockPath, 'utf8')
+        return describeLock(raw, (await adapter.stat(lockPath)).mtimeMs)
+    } catch (error) {
+        if (fileErrorIs(error, 'ENOENT')) return null
+        throw error
+    }
+}
+
+/** 适配器通过同一占用目录与磁盘锁协调，互斥范围由实际存储决定。 */
+export async function acquireAdapterFileLock(
+    adapter: FileSystemAdapter,
+    lockPath: string,
+    packageName: string,
+    signal?: AbortSignal,
+): Promise<() => Promise<void>> {
+    const options = normalizeOptions({ packageName, cacheDir: path.dirname(lockPath), lockFileName: path.basename(lockPath) })
+    const claim = claimPathFor(lockPath)
+    const directory = path.dirname(claim)
+    const owner = `${process.pid}-${crypto.randomUUID()}`
+    const prepared = path.join(directory, `${PREPARATION_PREFIX}${owner}`)
+    const deadline = Date.now() + options.waitTimeoutMs
+    let acquired = false
+    try {
+        await adapter.ensureDir(prepared)
+        await adapter.writeFile(path.join(prepared, owner), '')
+        while (true) {
+            signal?.throwIfAborted()
+            if (!acquired) {
+                const owners = await adapter.readdir(claim).catch(error => {
+                    if (fileErrorIs(error, 'ENOENT')) return []
+                    throw error
+                })
+                for (const entry of owners) {
+                    const pid = claimOwnerPid(entry)
+                    if (pid !== null && !processIsAlive(pid)) await adapter.remove(path.join(claim, entry), { recursive: false })
+                }
+                try {
+                    await adapter.rename(prepared, claim)
+                    acquired = true
+                } catch (error) {
+                    if (!fileErrorIs(error, 'EEXIST', 'ENOTEMPTY') && !(fileErrorIs(error, 'EACCES', 'EPERM') && await adapter.pathExists(claim))) throw error
+                }
+            }
+            if (acquired) {
+                const current = await readAdapterLock(adapter, lockPath)
+                if (!current || isStaleObservation(current, options.staleLockAgeMs)) {
+                    if (current) await adapter.remove(lockPath, { recursive: false })
+                    return async () => {
+                        await adapter.remove(path.join(claim, owner), { recursive: false })
+                        await removeEmptyAdapterDirectory(adapter, claim)
+                        await removeEmptyAdapterDirectory(adapter, directory)
+                    }
+                }
+            }
+            const remaining = deadline - Date.now()
+            if (remaining <= 0) throw conflictError(options, await readAdapterLock(adapter, lockPath), '文件锁')
+            await delay(Math.min(options.pollIntervalMs, remaining), undefined, { signal })
+        }
+    } catch (error) {
+        const ownedDirectory = acquired ? claim : prepared
+        await adapter.remove(path.join(ownedDirectory, owner), { recursive: false }).catch(() => {})
+        await removeEmptyAdapterDirectory(adapter, ownedDirectory).catch(() => {})
+        await removeEmptyAdapterDirectory(adapter, directory).catch(() => {})
+        throw error
+    }
+}
+
+export async function hasFileLock(adapter: FileSystemAdapter, lockPath: string): Promise<boolean> {
+    return await adapter.pathExists(lockPath) || await adapter.pathExists(claimPathFor(lockPath));
 }
 
 export async function acquireGenerateLock(options: GenerateLockOptions): Promise<FileLockResult> {

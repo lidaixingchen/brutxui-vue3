@@ -3,6 +3,7 @@ import fs from 'fs-extra';
 import os from 'os';
 import path from 'path';
 import { computeRegistryIntegrity } from 'brutx-shared-vue';
+import { MemoryFileSystemAdapter } from 'brutx-shared-vue/fs';
 import { CURRENT_CONFIG_VERSION, SCHEMA_URL } from '../src/lib/constants.js';
 import type { BrutalistConfig, RegistryItem } from '../src/lib/types.js';
 import { RegistryClient } from '../src/lib/registry-client.js';
@@ -145,6 +146,7 @@ describe('add service', () => {
         const result = await writeComponentFiles(context, [badgeItem], {
             callbacks: { onProgress },
         });
+        await result.transaction?.commit();
 
         const targetPath = path.join(tmpDir, 'src', 'widgets', 'ui', 'badge', 'Badge.vue');
         expect(result.added).toEqual(['badge']);
@@ -163,6 +165,7 @@ describe('add service', () => {
         const result = await writeComponentFiles(context, [badgeItem], {
             callbacks: { onSkipFile },
         });
+        await result.transaction?.commit();
 
         expect(result.added).toEqual([]);
         expect(result.skipped).toEqual(['badge']);
@@ -184,6 +187,7 @@ describe('add service', () => {
         // dry-run 分支的返回结构与正常模式一致：filesByComponent 同样填充
         expect(result.filesByComponent.badge).toEqual([targetPath]);
         expect(await fs.pathExists(targetPath)).toBe(false);
+        expect(await fs.pathExists(path.join(tmpDir, '.brutx-write.lock'))).toBe(false);
         expect(onDryRunFile).toHaveBeenCalledWith({ item: badgeItem, targetPath });
     });
 
@@ -237,6 +241,177 @@ describe('add service', () => {
 
         expect(rollbackFailures).toBe(0);
         expect(await fs.pathExists(targetPath)).toBe(false);
+    });
+
+    it('serializes writes from different adapters backed by the same storage', async () => {
+        const storage = new MemoryFileSystemAdapter();
+        const cwd = path.resolve('/virtual-brutx-project');
+        await storage.writeJson(path.join(cwd, 'tsconfig.json'), { compilerOptions: { paths: { '@/*': ['./src/*'] } } });
+        const firstContext = await ProjectContext.load(cwd, { configOverride: config, fs: storage });
+        const contention = Promise.withResolvers<void>();
+        const contenderFs = new Proxy(storage, { get(target, key) {
+            if (key === 'rename') return async (from: string, to: string) => {
+                try {
+                    await target.rename(from, to);
+                } catch (error) {
+                    if (path.basename(to) === '.brutx-write.lock') contention.resolve();
+                    throw error;
+                }
+            };
+            const value = Reflect.get(target, key);
+            return typeof value === 'function' ? value.bind(target) : value;
+        } });
+        const secondContext = await ProjectContext.load(cwd, { configOverride: config, fs: contenderFs });
+        const first = await writeComponentFiles(firstContext, [badgeItem]);
+        const [targetPath] = first.filesWritten;
+        const content = '<template>second write</template>';
+        const updated = { ...badgeItem, files: [{ ...badgeItem.files[0], content }] };
+        const pending = writeComponentFiles(secondContext, [updated], { overwrite: true });
+
+        try {
+            await Promise.race([
+                contention.promise,
+                pending.then(() => { throw new Error('the second write ran before the first transaction closed'); }),
+            ]);
+            expect(await storage.readFile(targetPath)).toContain('cn');
+        } finally {
+            await first.rollback();
+            await (await pending).transaction?.commit();
+        }
+
+        expect(await storage.readFile(targetPath)).toBe(content);
+    });
+
+    it.each(['commit', 'rollback'] as const)('can %s the first component written to a new project', async (action) => {
+        const cwd = path.join(tmpDir, 'new-project');
+        const project = await ProjectContext.load(cwd, { configOverride: config });
+
+        const written = await writeComponentFiles(project, [badgeItem]);
+        expect(await fs.readFile(written.filesWritten[0], 'utf8')).toContain('cn');
+        await written.transaction?.[action]();
+        expect(await fs.pathExists(cwd)).toBe(action === 'commit');
+    });
+
+    it('creates the utility file after an overlapping component rollback', async () => {
+        const storage = new MemoryFileSystemAdapter();
+        const cwd = path.resolve('/virtual-brutx-project');
+        await storage.writeJson(path.join(cwd, 'tsconfig.json'), { compilerOptions: { paths: { '@/*': ['./src/*'] } } });
+        const project = await ProjectContext.load(cwd, { fs: storage, configOverride: {
+            ...config, aliases: { ...config.aliases, utils: '@/widgets/ui/badge/utils' },
+        } });
+        const first = await writeComponentFiles(project, [badgeItem]);
+        const contention = Promise.withResolvers<void>();
+        const rename = storage.rename.bind(storage);
+        vi.spyOn(storage, 'rename').mockImplementation(async (from, to) => {
+            try {
+                await rename(from, to);
+            } catch (error) {
+                if (path.basename(to) === '.brutx-write.lock') contention.resolve();
+                throw error;
+            }
+        });
+        const pending = ensureUtilsFile(project);
+        try {
+            await Promise.race([contention.promise, pending.then(() => { throw new Error('the utility write ran before rollback'); })]);
+        } finally {
+            await first.rollback();
+        }
+        const helper = await pending;
+        expect(helper.created).toBe(true);
+        expect(await storage.readFile(helper.path)).toContain('export function cn');
+    });
+
+    it('waits before adopting a utility file written by an unfinished transaction', async () => {
+        const storage = new MemoryFileSystemAdapter();
+        const cwd = path.resolve('/virtual-brutx-project');
+        await storage.writeJson(path.join(cwd, 'tsconfig.json'), { compilerOptions: { paths: { '@/*': ['./src/*'] } } });
+        const project = await ProjectContext.load(cwd, { fs: storage, configOverride: config });
+        const original = project.createTransaction();
+        await ensureUtilsFile(project, undefined, undefined, original);
+        const attempt = Promise.withResolvers<void>();
+        const lock = project.createTransaction.bind(project);
+        vi.spyOn(project, 'createTransaction').mockImplementation(() => {
+            const transaction = lock();
+            const prepare = transaction.prepareProjectWrites.bind(transaction);
+            vi.spyOn(transaction, 'prepareProjectWrites').mockImplementation(() => {
+                attempt.resolve();
+                return prepare();
+            });
+            return transaction;
+        });
+        const pending = ensureUtilsFile(project);
+        try {
+            await Promise.race([attempt.promise, pending.then(() => { throw new Error('adopted an unfinished write'); })]);
+        } finally {
+            await original.rollback();
+        }
+        const result = await pending;
+        expect(result.created).toBe(true);
+        expect(await storage.readFile(result.path)).toContain('export function cn');
+    });
+
+    it('rejects a transaction scoped to another project', async () => {
+        const cwd = path.join(tmpDir, 'child');
+        await fs.ensureDir(cwd);
+        const child = await ProjectContext.load(cwd, { configOverride: config });
+        await expect(writeComponentFiles(child, [badgeItem], { transaction: context.createTransaction() }))
+            .rejects.toThrow('Pass a transaction created by the project context');
+        expect(await fs.readdir(cwd)).toEqual([]);
+    });
+
+    it('rejects an overlapping batch without aborting the original batch', async () => {
+        const tx = context.createTransaction();
+        const started = Promise.withResolvers<void>();
+        const resume = Promise.withResolvers<void>();
+        const write = tx.writeFile.bind(tx);
+        vi.spyOn(tx, 'writeFile').mockImplementation(async (...args) => {
+            started.resolve();
+            await resume.promise;
+            return await write(...args);
+        });
+        const first = writeComponentFiles(context, [badgeItem], { transaction: tx });
+        await started.promise;
+        try {
+            await expect(writeComponentFiles(context, [badgeItem], { transaction: tx })).rejects.toThrow('Complete the current write batch');
+            await expect(tx.rollback()).rejects.toThrow('Complete the current write batch');
+        } finally {
+            resume.resolve();
+        }
+        const result = await first;
+        await tx.commit();
+        expect(await fs.readFile(result.filesWritten[0], 'utf8')).toContain('cn');
+    });
+
+    it('rolls back when a write callback throws a non-coercible value', async () => {
+        const thrown: object = Object.create(null);
+        const target = await context.resolveTargetPath(badgeItem.files[0].path);
+        await expect(writeComponentFiles(context, [badgeItem, badgeItem], {
+            callbacks: { onProgress: ({ index }) => { if (index > 0) throw thrown; } },
+        })).rejects.toMatchObject({ cause: thrown, rollbackFailures: 0 });
+        expect(await fs.pathExists(target)).toBe(false);
+        expect(await fs.pathExists(path.join(tmpDir, '.brutx-write.lock'))).toBe(false);
+    });
+
+    it('allows the caller to finish a failed automatic rollback before starting another write', async () => {
+        const targetPath = await context.resolveTargetPath(badgeItem.files[0].path);
+        await fs.outputFile(targetPath, 'original source');
+        const remove = context.fs.remove.bind(context.fs);
+        const removeSpy = vi.spyOn(context.fs, 'remove').mockImplementation(async (file, options) => {
+            if (file === targetPath) throw new Error('file is busy');
+            return await remove(file, options);
+        });
+
+        const originalError = Object.freeze(new Error('batch failed'));
+        const failure = await writeComponentFiles(context, [badgeItem, badgeItem], {
+            overwrite: true,
+            callbacks: { onProgress: ({ index }) => { if (index > 0) throw originalError; } },
+        }).catch(error => error);
+
+        removeSpy.mockRestore();
+        expect(failure).toMatchObject({ message: 'batch failed', cause: originalError, rollbackFailures: 1 });
+        await expect(failure.transaction.rollback()).resolves.toEqual([]);
+        expect(await fs.readFile(targetPath, 'utf8')).toBe('original source');
+        expect(await fs.pathExists(path.join(tmpDir, '.brutx-write.lock'))).toBe(false);
     });
 
     it('rollback() restores overwritten files and is a no-op for empty snapshots', async () => {

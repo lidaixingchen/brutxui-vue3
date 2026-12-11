@@ -82,10 +82,15 @@ export class DiskFileSystemAdapter implements FileSystemAdapter {
     }
 
     async remove(targetPath: string, options: FsRemoveOptions = {}): Promise<void> {
-        await fs.rm(targetPath, {
-            recursive: options.recursive ?? true,
-            force: options.force ?? true,
-        });
+        const { recursive = true, force = true } = options;
+        try {
+            await fs.rm(targetPath, { recursive, force });
+        } catch (error) {
+            if (recursive || (error as NodeJS.ErrnoException).code !== 'ERR_FS_EISDIR') throw error;
+            await fs.rmdir(targetPath).catch(error => {
+                if (!force || (error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+            });
+        }
     }
 
     async copy(src: string, dest: string, options: FsCopyOptions = {}): Promise<void> {
