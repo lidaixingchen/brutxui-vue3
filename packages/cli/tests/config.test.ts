@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import path from 'node:path';
 import { MemoryFileSystemAdapter } from 'brutx-shared-vue/fs';
 import {
@@ -50,6 +50,22 @@ describe('Config Domain Module', () => {
         it('throws when components.json is missing', async () => {
             await expect(readConfig('/workspace', memoryFs)).rejects.toMatchObject({ code: 'CONFIG_NOT_FOUND' });
             expect(await readConfigOptional('/workspace', memoryFs)).toBeNull();
+        });
+
+        it('accepts an absent configuration from an adapter with legacy read errors', async () => {
+            vi.spyOn(memoryFs, 'readJson').mockRejectedValue(new Error('No file in this project'));
+            await expect(readConfigOptional('/workspace', memoryFs)).resolves.toBeNull();
+        });
+
+        it('reports a permission error when the project configuration cannot be read', async () => {
+            const denied = Object.assign(new Error('Permission denied'), { code: 'EACCES' });
+            vi.spyOn(memoryFs, 'readJson').mockRejectedValue(denied);
+
+            await expect(readConfig('/workspace', memoryFs)).rejects.toMatchObject({
+                code: 'CONFIG_INVALID',
+                message: expect.stringMatching(/Failed to read components\.json.*Permission denied/),
+                cause: denied,
+            });
         });
 
         it('throws on malformed JSON', async () => {

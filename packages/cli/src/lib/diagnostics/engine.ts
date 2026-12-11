@@ -22,13 +22,26 @@ import { BUILTIN_RULES } from './rules/index.js';
 import { ProjectContext } from '../project-context.js';
 import { readManifest } from '../manifest.js';
 import { getInstalledFileOwnerState } from './installed-file-recovery.js';
-import { CONFIG_FILE_NAME, findConfigSnapshot, resolveConfig } from '../config.js';
+import { CONFIG_FILE_NAME, findConfigSnapshot, missingConfigError, resolveConfig, writeProjectConfig } from '../config.js';
 import { CliError } from '../error.js';
 import { assertSafePath } from '../security.js';
 import { CustomRuleLoader } from './custom-rule-loader.js';
 import { withRegistryOperationCache } from '../storage/cache-storage.js';
 
 const JSON_INDENT_SPACES = 2;
+
+function configPatchConflicts(before: unknown, current: unknown, proposed: unknown, field = ''): string[] {
+    if (isDeepStrictEqual(before, current) || isDeepStrictEqual(current, proposed)) return [];
+    if (isPlainObject(before) && isPlainObject(current) && isPlainObject(proposed)) {
+        return Object.keys(proposed).flatMap(key =>
+            configPatchConflicts(before[key], current[key], proposed[key], field ? `${field}.${key}` : key));
+    }
+    return [field || CONFIG_FILE_NAME];
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+    return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
 
 function normalizePathKey(filePath: string, cwd: string): string {
     const resolved = path.resolve(cwd, filePath);
@@ -542,7 +555,7 @@ export class DiagnosticEngine {
             };
         }
 
-        const preview = await this.buildPreview(state);
+        let preview = await this.buildPreview(state);
 
         if (options.dryRun) {
             for (const { check, plan } of plannedItems) {
@@ -569,6 +582,19 @@ export class DiagnosticEngine {
         let configUpdated = false;
 
         try {
+            await transaction.prepareProjectWrites();
+            if (preview.configChanges) {
+                const latest = await findConfigSnapshot(cwd, fs);
+                if (!latest && preview.configChanges.before) throw missingConfigError(cwd);
+                if (!isDeepStrictEqual(preview.configChanges.before, latest?.raw ?? null)) {
+                    const rebuilt = await this.buildPreview({ ...state, ctx: { ...state.ctx, rawConfig: latest?.raw ?? null } });
+                    const conflicts = configPatchConflicts(preview.configChanges.before, latest?.raw ?? null, rebuilt.configChanges?.after);
+                    if (conflicts.length) {
+                        throw new CliError(`Configuration changed during repair planning: ${conflicts.join(', ')}. Run doctor again.`, { code: 'ACTION_CONFLICT' });
+                    }
+                    preview = rebuilt;
+                }
+            }
             // Phase 1: remove-path (全局先删)
             for (const { plan } of plannedItems) {
                 for (const action of plan.actions) {
@@ -601,18 +627,22 @@ export class DiagnosticEngine {
 
             // Phase 4: patch-config (全局写配置)
             if (preview.configChanges) {
-                const configPath = path.join(cwd, CONFIG_FILE_NAME);
-                await transaction.writeJson(configPath, preview.configChanges.after, { spaces: JSON_INDENT_SPACES });
+                await writeProjectConfig(cwd, preview.configChanges.after, transaction, fs, JSON_INDENT_SPACES);
                 configUpdated = true;
             }
 
             await transaction.commit();
         } catch (error) {
-            await transaction.rollback();
-            throw new CliError('Failed to execute self-healing transaction', {
-                code: 'WRITE_FAILED',
-                cause: error,
-            });
+            const failure = error instanceof CliError && error.code === 'ACTION_CONFLICT'
+                ? error
+                : new CliError('Failed to execute self-healing transaction', { code: 'WRITE_FAILED', cause: error });
+            try {
+                const rollbackFailures = await transaction.rollback();
+                if (rollbackFailures.length) Object.assign(failure, { rollbackFailures, transaction });
+            } catch (rollbackError) {
+                Object.assign(failure, { rollbackError, transaction });
+            }
+            throw failure;
         }
 
         if (preview.configChanges) {

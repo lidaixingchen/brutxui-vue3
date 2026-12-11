@@ -251,7 +251,7 @@ export async function init(options: InitOptions & { dryRun?: boolean }): Promise
         }
 
         operationSignal?.throwIfAborted();
-        initialization = await applyProjectInitializationFiles(plan.files, transaction);
+        initialization = await applyProjectInitializationFiles(plan.files, transaction, defaultDiskFs);
         await transaction.commit();
     } catch (error) {
         const rollbackFailures = await transaction?.rollback() ?? [];

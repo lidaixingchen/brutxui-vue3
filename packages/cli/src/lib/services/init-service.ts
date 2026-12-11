@@ -9,7 +9,7 @@ import {
     SCHEMA_URL,
     hasBrutxCssBlock,
 } from '../constants.js';
-import { CONFIG_FILE_NAME, findConfigSnapshot, validateBrutalistConfig } from '../config.js';
+import { CONFIG_FILE_NAME, findConfigSnapshot, validateBrutalistConfig, writeProjectConfig } from '../config.js';
 import { CliError } from '../error.js';
 import type { FileTransaction } from '../file-transaction.js';
 import { ProjectContext } from '../project-context.js';
@@ -371,6 +371,7 @@ async function includeParentDirectories(steps: InitFileStep[], fs: FileSystemAda
 export async function applyProjectInitializationFiles(
     plan: InitFilePlan,
     transaction: FileTransaction,
+    fs: FileSystemAdapter,
     callbacks?: ProjectInitializationCallbacks,
 ): Promise<ProjectInitializationResult> {
     for (const step of plan.steps) {
@@ -383,7 +384,11 @@ export async function applyProjectInitializationFiles(
                     await transaction.ensureDir(action.path);
                     break;
                 case 'write-json':
-                    await transaction.writeJson(action.path, action.content, { spaces: 2 });
+                    if (path.basename(action.path) === CONFIG_FILE_NAME) {
+                        await writeProjectConfig(path.dirname(action.path), action.content, transaction, fs, 2);
+                    } else {
+                        await transaction.writeJsonAtomically(action.path, action.content, { spaces: 2 });
+                    }
                     break;
                 case 'write-file':
                     await transaction.writeFile(action.path, action.content);
@@ -431,7 +436,7 @@ export async function initializeProjectFiles(options: ProjectInitializationOptio
     try {
         await transaction.lockProjectWrites();
         const plan = await planProjectInitializationFiles({ ...options, context });
-        const result = await applyProjectInitializationFiles(plan, transaction, options.callbacks);
+        const result = await applyProjectInitializationFiles(plan, transaction, context.fs, options.callbacks);
         await transaction.commit();
         return result;
     } catch (error) {

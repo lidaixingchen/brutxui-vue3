@@ -1,10 +1,16 @@
+import { execFile } from 'node:child_process';
+import { constants as fsConstants, promises as nativeFs } from 'node:fs';
+import { promisify } from 'node:util';
 import path from 'path';
 import { DiskFileSystemAdapter, type FileSystemAdapter } from './fs/index.js';
 import type { BrutalistConfig } from './types.js';
 import { CliError } from './error.js';
 import { CURRENT_CONFIG_VERSION, DEFAULT_CONFIG_STYLE, SCHEMA_URL } from './constants.js';
+import type { FileTransaction } from './file-transaction.js';
+import { assertSafePath } from './security.js';
 
 const defaultDiskFs = new DiskFileSystemAdapter();
+const execFileAsync = promisify(execFile);
 export const CONFIG_FILE_NAME = 'components.json';
 const workspaceModes = ['standalone', 'shared-package', 'app-local', 'hybrid'] as const;
 const dependencyTargets = ['targetPackage', 'caller', 'both'] as const;
@@ -140,14 +146,15 @@ export async function findConfigSnapshot(
     fsAdapter: FileSystemAdapter = defaultDiskFs,
 ): Promise<ConfigSnapshot | null> {
     const configPath = path.resolve(cwd, CONFIG_FILE_NAME);
-    if (!(await fsAdapter.pathExists(configPath))) {
-        return null;
-    }
-
     let raw: unknown;
     try {
         raw = await fsAdapter.readJson(configPath);
     } catch (error) {
+        const code = error && typeof error === 'object' && 'code' in error ? error.code
+            : error instanceof Error ? /^[A-Z][A-Z0-9_]+(?=:)/u.exec(error.message)?.[0] : undefined;
+        if (code === 'ENOENT' || (!code && !(error instanceof SyntaxError) && !await fsAdapter.pathExists(configPath))) {
+            return null;
+        }
         const operation = error instanceof SyntaxError ? 'Failed to parse components.json: invalid JSON' : 'Failed to read components.json';
         throw new CliError(`${operation} in "${configPath}": ${error instanceof Error ? error.message : String(error)}`, {
             code: 'CONFIG_INVALID',
@@ -163,6 +170,84 @@ export async function findConfigSnapshot(
             code: 'CONFIG_INVALID',
             cause: error,
         });
+    }
+}
+
+export async function assertProjectConfigTarget(cwd: string, fsAdapter: FileSystemAdapter): Promise<void> {
+    const configPath = path.resolve(cwd, CONFIG_FILE_NAME);
+    await assertSafePath(configPath, cwd, fsAdapter);
+    if (fsAdapter instanceof DiskFileSystemAdapter) {
+        const stat = await nativeFs.stat(configPath).catch(error => {
+            if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
+            throw error;
+        });
+        if (stat && stat.nlink > 1) {
+            throw new CliError(`Cannot replace hard-linked configuration "${configPath}" atomically.`, { code: 'WRITE_FAILED' });
+        }
+    }
+}
+
+const linuxMetadataCopy = `
+import os
+import shutil
+import stat
+import sys
+
+source, destination = sys.argv[1:]
+original = os.stat(source)
+shutil.copyfile(source, destination)
+copied = os.stat(destination)
+if (original.st_uid, original.st_gid) != (copied.st_uid, copied.st_gid):
+    os.chown(destination, original.st_uid, original.st_gid)
+os.chmod(destination, stat.S_IMODE(original.st_mode))
+attributes = set(os.listxattr(source))
+for name in set(os.listxattr(destination)) - attributes:
+    os.removexattr(destination, name)
+for name in attributes:
+    os.setxattr(destination, name, os.getxattr(source, name))
+os.utime(destination, ns=(original.st_atime_ns, original.st_mtime_ns))
+`;
+
+async function copyConfigWithMetadata(source: string, destination: string): Promise<void> {
+    if (process.platform === 'win32') {
+        const robocopyFailureCode = 8;
+        try {
+            await execFileAsync('robocopy.exe', [path.dirname(source), path.dirname(destination), path.basename(source), '/COPY:DATSO', '/R:0', '/W:0'], { windowsHide: true });
+        } catch (error) {
+            const code = (error as { code?: number | string }).code;
+            if (typeof code !== 'number' || code >= robocopyFailureCode) throw error;
+        }
+        return;
+    }
+    const flags = process.platform === 'linux' ? ['--preserve=mode,ownership,xattr', '--'] : ['-p'];
+    try {
+        await execFileAsync('cp', [...flags, source, destination], { env: { ...process.env, LC_ALL: 'C' } });
+    } catch (error) {
+        const { code, stderr } = error as { code?: number | string; stderr?: string };
+        if (process.platform !== 'linux' || (code !== 'ENOENT' && !/unrecognized option|unknown option|invalid option/u.test(stderr ?? ''))) throw error;
+        await execFileAsync('python3', ['-I', '-c', linuxMetadataCopy, source, destination]).catch(error => {
+            if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+            throw new CliError('Install GNU coreutils or Python 3 to update the project configuration while preserving its file metadata.', { code: 'WRITE_FAILED', cause: error });
+        });
+    }
+}
+
+export async function writeProjectConfig(
+    cwd: string,
+    data: unknown,
+    transaction: FileTransaction,
+    fsAdapter: FileSystemAdapter,
+    spaces: number,
+): Promise<void> {
+    const configPath = path.resolve(cwd, CONFIG_FILE_NAME);
+    await assertProjectConfigTarget(cwd, fsAdapter);
+    if (fsAdapter instanceof DiskFileSystemAdapter) {
+        await nativeFs.access(configPath, fsConstants.W_OK).catch(error => {
+            if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+        });
+        await transaction.writeJsonWithMetadata(configPath, data, spaces, copyConfigWithMetadata);
+    } else {
+        await transaction.writeJsonAtomically(configPath, data, { spaces });
     }
 }
 

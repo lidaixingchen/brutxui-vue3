@@ -1,13 +1,15 @@
-import { DiskFileSystemAdapter } from '../lib/fs/index.js';
-const defaultDiskFs = new DiskFileSystemAdapter();
 import path from 'path';
+import { DiskFileSystemAdapter } from '../lib/fs/index.js';
 import { resolveRegistrySources, isOfflineRequested, CliError, logger } from '../lib/index.js';
 import { isGlobalDryRun, printDryRunAction } from '../lib/global-dry-run.js';
 import { probeRegistrySource } from '../lib/registry-source.js';
-import { CONFIG_FILE_NAME, findConfigSnapshot, missingConfigError, readConfigOptional } from '../lib/config.js';
+import { assertProjectConfigTarget, CONFIG_FILE_NAME, findConfigSnapshot, missingConfigError, readConfigOptional, writeProjectConfig } from '../lib/config.js';
+import { FileTransaction } from '../lib/file-transaction.js';
 import type { RegistrySourceStatus } from '../lib/types.js';
 
 export type { RegistrySourceStatus } from '../lib/types.js';
+
+const defaultDiskFs = new DiskFileSystemAdapter();
 
 /**
  * registry 源管理子命令：
@@ -16,10 +18,47 @@ export type { RegistrySourceStatus } from '../lib/types.js';
  *   - `brutx registry remove` —— 移除指定源
  */
 
-async function readConfigRaw(cwd: string): Promise<Record<string, unknown>> {
-    const snapshot = await findConfigSnapshot(cwd, defaultDiskFs);
-    if (!snapshot) throw missingConfigError(cwd);
-    return snapshot.raw;
+async function updateRegistrySources(
+    cwd: string,
+    dryRun: boolean,
+    update: (registries: string[]) => string[] | undefined,
+): Promise<boolean> {
+    const transaction = new FileTransaction(defaultDiskFs, cwd);
+    const original = await findConfigSnapshot(cwd, defaultDiskFs).catch(error => {
+        if (!dryRun && error instanceof CliError && error.cause instanceof SyntaxError) return undefined;
+        throw error;
+    });
+    if (original === null) throw missingConfigError(cwd);
+    if (original && update(original.raw.registries ?? []) === undefined) {
+        if (dryRun) return false;
+        if (!await transaction.hasProjectWriteLock()) {
+            const confirmed = await findConfigSnapshot(cwd, defaultDiskFs);
+            if (confirmed && update(confirmed.raw.registries ?? []) === undefined && !await transaction.hasProjectWriteLock()) return false;
+        }
+    }
+    if (dryRun) {
+        await assertProjectConfigTarget(cwd, defaultDiskFs);
+        return true;
+    }
+
+    try {
+        await transaction.lockProjectWrites();
+        const snapshot = await findConfigSnapshot(cwd, defaultDiskFs);
+        if (!snapshot) throw missingConfigError(cwd);
+        const { raw } = snapshot;
+        const next = update(raw.registries ?? []);
+        if (next) {
+            if (next.length > 0) raw.registries = next;
+            else delete raw.registries;
+            await writeProjectConfig(cwd, raw, transaction, defaultDiskFs, 2);
+        }
+        await transaction.commit();
+        return next !== undefined;
+    } catch (error) {
+        const failures = await transaction.rollback();
+        if (failures.length > 0) throw new Error(`Rollback failed for: ${failures.join(', ')}`, { cause: error });
+        throw error;
+    }
 }
 
 export async function registryList(options: { cwd?: string; json?: boolean; offline?: boolean }): Promise<void> {
@@ -58,53 +97,30 @@ export async function registryAdd(url: string, options: { cwd?: string }): Promi
         throw new CliError('Registry source URL must not be empty.');
     }
 
-    const configPath = path.resolve(cwd, CONFIG_FILE_NAME);
-    const raw = await readConfigRaw(cwd);
-    const registries = Array.isArray(raw.registries)
-        ? raw.registries.filter((u): u is string => typeof u === 'string' && u.length > 0)
-        : [];
-
-    if (registries.includes(normalized)) {
+    const dryRun = isGlobalDryRun();
+    const changed = await updateRegistrySources(cwd, dryRun, registries =>
+        registries.includes(normalized) ? undefined : [...registries, normalized]);
+    if (!changed) {
         logger.info(`Registry source already present: ${normalized}`);
-        return;
+    } else if (dryRun) {
+        printDryRunAction(`add registry source ${normalized} to`, path.resolve(cwd, CONFIG_FILE_NAME));
+    } else {
+        logger.success(`Added registry source: ${normalized}`);
     }
-    if (isGlobalDryRun()) {
-        printDryRunAction(`add registry source ${normalized} to`, configPath);
-        return;
-    }
-
-    raw.registries = [...registries, normalized];
-    await defaultDiskFs.writeJson(configPath, raw, { spaces: 2 });
-    logger.success(`Added registry source: ${normalized}`);
 }
 
 export async function registryRemove(url: string, options: { cwd?: string }): Promise<void> {
     const cwd = options.cwd ?? process.cwd();
     const normalized = url.trim();
 
-    const configPath = path.resolve(cwd, CONFIG_FILE_NAME);
-    const raw = await readConfigRaw(cwd);
-    const registries = Array.isArray(raw.registries)
-        ? raw.registries.filter((u): u is string => typeof u === 'string' && u.length > 0)
-        : [];
-
-    if (!registries.includes(normalized)) {
+    const dryRun = isGlobalDryRun();
+    const changed = await updateRegistrySources(cwd, dryRun, registries =>
+        registries.includes(normalized) ? registries.filter(source => source !== normalized) : undefined);
+    if (!changed) {
         logger.warn(`Registry source not found: ${normalized}`);
-        return;
-    }
-    if (isGlobalDryRun()) {
-        printDryRunAction(`remove registry source ${normalized} from`, configPath);
-        return;
-    }
-
-    const remaining = registries.filter(u => u !== normalized);
-    if (remaining.length === 0) {
-        // 移除最后一个自定义源后删除字段，恢复官方默认多源
-        delete raw.registries;
+    } else if (dryRun) {
+        printDryRunAction(`remove registry source ${normalized} from`, path.resolve(cwd, CONFIG_FILE_NAME));
     } else {
-        raw.registries = remaining;
+        logger.success(`Removed registry source: ${normalized}`);
     }
-
-    await defaultDiskFs.writeJson(configPath, raw, { spaces: 2 });
-    logger.success(`Removed registry source: ${normalized}`);
 }

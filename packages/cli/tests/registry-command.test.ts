@@ -1,4 +1,5 @@
 import { CURRENT_CONFIG_VERSION, SCHEMA_URL } from '../src/lib/constants.js';
+import { execFileSync } from 'node:child_process';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import fs from 'fs-extra';
 import os from 'os';
@@ -55,6 +56,75 @@ describe('registry command (源管理)', () => {
         await registryAdd('https://mirror.example.com', { cwd: tmpDir });
         const raw = await readConfig();
         expect(raw.registries).toEqual(['https://primary.example.com', 'https://mirror.example.com']);
+    });
+
+    it('preserves simultaneous additions and removals in the project configuration', async () => {
+        const retained = 'https://retained.example.com';
+        const removed = 'https://old.example.com';
+        const added = 'https://new.example.com';
+        await writeConfig({ registries: [retained, removed] });
+
+        await Promise.all([
+            registryAdd(added, { cwd: tmpDir }),
+            registryRemove(removed, { cwd: tmpDir }),
+        ]);
+
+        expect((await readConfig()).registries).toEqual([retained, added]);
+    });
+
+    it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('can complete no-op changes in a read-only project', async () => {
+        const original = 'https://primary.example.com';
+        await writeConfig({ registries: [original] });
+        await fs.chmod(tmpDir, 0o500);
+        try {
+            await registryAdd(original, { cwd: tmpDir });
+            await registryRemove('https://absent.example.com', { cwd: tmpDir });
+            expect(await fs.readdir(tmpDir)).toEqual(['components.json']);
+        } finally {
+            await fs.chmod(tmpDir, 0o700);
+        }
+    });
+
+    it('preserves hard-linked configuration when refusing an atomic replacement', async () => {
+        await writeConfig({});
+        const configPath = path.join(tmpDir, 'components.json');
+        const linked = path.join(tmpDir, 'linked.json');
+        await fs.link(configPath, linked);
+
+        await expect(registryAdd('https://example.test', { cwd: tmpDir })).rejects.toThrow('hard-linked configuration');
+        expect((await fs.stat(configPath)).ino).toBe((await fs.stat(linked)).ino);
+        expect((await readConfig()).registries).toBeUndefined();
+    });
+
+    it.skipIf(process.platform === 'win32')('uses the same path boundary for registry plans and writes', async () => {
+        await writeConfig({});
+        const nested = path.join(tmpDir, 'child');
+        await fs.ensureDir(nested);
+        await fs.symlink(path.join(tmpDir, 'components.json'), path.join(nested, 'components.json'));
+        for (const dryRun of ['0', '1']) {
+            vi.stubEnv('BRUTX_DRY_RUN', dryRun);
+            await expect(registryAdd('https://example.test', { cwd: nested })).rejects.toMatchObject({ code: 'PATH_UNSAFE' });
+        }
+        expect((await readConfig()).registries).toBeUndefined();
+        expect(await fs.readdir(nested)).toEqual(['components.json']);
+    });
+
+    it.skipIf(process.platform !== 'darwin')('preserves file mode, ACL and extended attributes when replacing a config', async () => {
+        await writeConfig({});
+        const configPath = path.join(tmpDir, 'components.json');
+        const attribute = 'com.brutx.config-test';
+        await fs.chmod(configPath, 0o640);
+        execFileSync('chmod', ['+a', 'nobody deny read', configPath]);
+        execFileSync('xattr', ['-w', attribute, 'preserved', configPath]);
+        const acl = () => execFileSync('ls', ['-le', configPath], { encoding: 'utf8' }).split('\n').slice(1).join('\n');
+        const originalAcl = acl();
+
+        await registryAdd('https://example.test', { cwd: tmpDir });
+
+        expect((await readConfig()).registries).toEqual(['https://example.test']);
+        expect(acl()).toBe(originalAcl);
+        expect((await fs.stat(configPath)).mode & 0o777).toBe(0o640);
+        expect(execFileSync('xattr', ['-p', attribute, configPath], { encoding: 'utf8' }).trim()).toBe('preserved');
     });
 
     it('removes a registry source from components.json', async () => {

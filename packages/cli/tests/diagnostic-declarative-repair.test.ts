@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import path from 'node:path';
 import { MemoryFileSystemAdapter } from '../src/lib/fs/memory-fs.js';
 import { DiagnosticEngine, previewRepair } from '../src/lib/services/diagnostic-service.js';
 import { structureAliasesRule, structureUtilsFileRule, structureUtilsCnRule } from '../src/lib/diagnostics/rules/structure-rules.js';
@@ -242,6 +243,62 @@ describe('Declarative Diagnostic Repair Plans & Unified Diff Preview', () => {
     });
 
     describe('DiagnosticEngine.previewRepair()', () => {
+        it.each(['aliases', 'registries'] as const)('checks %s against registry changes made while waiting for the write lock', async (field) => {
+            const fs = new MemoryFileSystemAdapter();
+            const project = '/app';
+            const configPath = project + '/components.json';
+            const initial = {
+                $schema: SCHEMA_URL, $version: CURRENT_CONFIG_VERSION, style: 'brutalism',
+                tailwind: { config: '', css: 'src/styles.css' },
+                aliases: { components: '@/components', utils: '@/lib/utils', composables: '@/composables' },
+            };
+            await fs.writeJson(configPath, initial);
+            const registryContext = await ProjectContext.load(project, { fs });
+            const ruleId = 'config.test-alias';
+            const fixId = 'set-test-alias';
+            const utils = '@/project/utils';
+            const registries = ['https://mirror.example.test'];
+            const registry = registryContext.createTransaction();
+            const contention = Promise.withResolvers<void>();
+            const rename = fs.rename.bind(fs);
+            vi.spyOn(fs, 'rename').mockImplementation(async (from, to) => {
+                try {
+                    await rename(from, to);
+                } catch (error) {
+                    if (path.basename(to) === '.brutx-write.lock') contention.resolve();
+                    throw error;
+                }
+            });
+            const engine = new DiagnosticEngine([{
+                id: ruleId, name: 'Utility alias', category: 'config', requiresConfig: true,
+                async check() { return createDummyCheck({ ruleId, fixId }); },
+                async planFix() {
+                    await registry.lockProjectWrites();
+                    const patch = field === 'aliases' ? { aliases: { utils } } : { registries: ['https://planned.example.test'] };
+                    return {
+                        status: 'planned',
+                        plan: { ruleId, fixId, description: 'Repair project configuration', actions: [{ type: 'patch-config', patch }] },
+                    };
+                },
+            }]);
+
+            const repair = engine.repair({ cwd: project, fs });
+            try {
+                await Promise.race([contention.promise, repair.then(() => { throw new Error('repair did not wait for the project lock'); })]);
+                await registry.writeJsonAtomically(configPath, { ...initial, registries });
+            } finally {
+                await registry.commit();
+            }
+            if (field === 'registries') {
+                await expect(repair).rejects.toMatchObject({ code: 'ACTION_CONFLICT' });
+                expect(await fs.readJson(configPath)).toEqual({ ...initial, registries });
+            } else {
+                const expected = { ...initial, aliases: { ...initial.aliases, utils }, registries };
+                expect((await repair).preview?.configChanges?.after).toEqual(expected);
+                expect(await fs.readJson(configPath)).toEqual(expected);
+            }
+        });
+
         it('previews configuration patches from custom rules without modifying disk', async () => {
             const fs = new MemoryFileSystemAdapter();
             const original = {
