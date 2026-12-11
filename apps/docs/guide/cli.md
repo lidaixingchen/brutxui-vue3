@@ -547,6 +547,8 @@ CLI 优先使用 TypeScript 配置中 `compilerOptions.paths` 的显式映射解
 
 通过 `brutx-vue/api` 在工具中集成 CLI。用 `ProjectContext.load(cwd)` 读取项目的 v1 配置并解析文件路径，再将上下文传入 `writeComponentFiles(context, items, options)`。
 
+完成写入后，调用 `await result.transaction?.commit()` 保留文件，或调用 `await result.rollback()` 撤销写入。项目写锁在事务结束时释放。同一项目需要在一次事务中分批写入时，将同一个事务传给每次调用的 `options.transaction`。
+
 Nuxt 配置使用 `injectNuxtConfig(content, { cssPath, componentsRelDir })`。返回值包含 `status`、`changed` 和 `content`。状态为 `injected` 时可写回返回的内容，为 `manual-required` 时提示手动配置。
 
 构建 `ComponentMutationPlan` 时使用解析结果的 `itemSnapshots`，保留每个条目及其注册表来源，包括传递依赖。

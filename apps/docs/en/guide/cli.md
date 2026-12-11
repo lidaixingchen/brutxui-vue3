@@ -548,6 +548,8 @@ You can also use paths relative to the project root. For example, set `aliases.c
 
 Use `brutx-vue/api` to integrate the CLI into a tool. Load the project's v1 configuration and file paths with `ProjectContext.load(cwd)`, then pass the context to `writeComponentFiles(context, items, options)`.
 
+After writing, call `await result.transaction?.commit()` to keep the files or `await result.rollback()` to undo the writes. Closing the transaction releases the project write lock. To write multiple batches in one transaction, pass the same transaction as `options.transaction` on each call.
+
 For Nuxt, call `injectNuxtConfig(content, { cssPath, componentsRelDir })`. It returns `status`, `changed`, and `content`. Write the returned content when the status is `injected`, and ask for manual configuration when it is `manual-required`.
 
 When building a `ComponentMutationPlan`, use the resolved `itemSnapshots` to keep each item and its registry source together, including transitive dependencies.

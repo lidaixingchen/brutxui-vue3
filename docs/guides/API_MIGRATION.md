@@ -234,10 +234,11 @@ await writeComponentFiles(items, config, cwd, options)
 import { ProjectContext, writeComponentFiles } from 'brutx-vue/api'
 
 const context = await ProjectContext.load(cwd, { configOverride: config })
-await writeComponentFiles(context, items, options)
+const result = await writeComponentFiles(context, items, options)
+await result.transaction?.commit()
 ```
 
-配置已落盘时直接用 `ProjectContext.load(cwd)`。集成自定义文件系统时向 `ProjectContext.load` 传入 `fs`。
+配置已落盘时直接用 `ProjectContext.load(cwd)`。集成自定义文件系统时向 `ProjectContext.load` 传入 `fs`。需要撤销本批写入时，调用 `await result.rollback()` 结束事务。
 
 ### Nuxt 配置注入与注册表计划
 

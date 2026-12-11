@@ -55,6 +55,8 @@ BrutxUI 针对不同使用场景提供两种互补的分发与交付形态：
 
 `brutx-vue` 和 `brutx-vue/api` 公开相同的 [CLI API](../../packages/cli/src/api.ts)。`writeComponentFiles(context, items, options)` 接收 `ProjectContext`、注册表条目和可选写入选项。用 `ProjectContext.load(cwd)` 读取项目配置并解析文件系统与别名，也可用 `ProjectContext.load(cwd, { configOverride, fs })` 注入配置和文件系统。
 
+文件写入使用项目事务。保留结果时调用 `await result.transaction?.commit()`，撤销时调用 `await result.rollback()`。直接写入和合并都在事务结束前持有项目写锁。同一项目需要分批写入时，可通过 `options.transaction` 传入由该项目上下文创建的事务，完成整批后提交或回滚。自动回滚若有路径未恢复，错误会提供 `rollbackFailures` 和可重试回滚的 `transaction`。访问同一存储的文件系统适配器共用项目锁。适配器的 `rename` 必须拒绝覆盖非空目录。
+
 ---
 
 ## 三、 CLI 源码交付与内部 Helper 处理
@@ -83,7 +85,7 @@ BrutxUI 针对不同使用场景提供两种互补的分发与交付形态：
 
 源码安装、差异对比与升级遵循以下规则：
 
-项目配置使用 `components.json` v1，必填字段见 [CLI 配置说明](../../apps/docs/guide/cli.md#配置文件-components-json)。配置无效时，`init --force` 停止并报告错误，`doctor` 报告待修正的字段。按项目实际路径和别名手动修正配置后再执行命令。
+项目配置使用 `components.json` v1，必填字段见 [CLI 配置说明](../../apps/docs/guide/cli.md#配置文件-components-json)。配置无效时，`init --force` 停止并报告错误，`doctor` 报告待修正的字段。按项目实际路径和别名手动修正配置后再执行命令。`registry add`、`registry remove` 和 `doctor --fix` 在项目写锁内更新最新配置。诊断补丁所修改的字段若已被其他操作改动，命令会报告冲突并提示重新规划。磁盘配置的原子替换要求项目目录可写，并拒绝替换有多个硬链接的配置文件。Linux 使用支持保全元数据的 `cp`，也可通过 Python 3 完成复制。只查询或无需修改时可以读取只读目录中的配置。
 
 CLI 在项目的 `.brutx/manifest.json` 中登记组件管理状态，包括项目相对文件路径、逐文件内容来源、注册表来源及版本，以及 npm 安装目标与待处理项。旧记录缺少可确认的逐文件来源时，恢复流程会保留该限制并提示手工处理。
 
