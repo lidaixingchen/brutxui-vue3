@@ -12,6 +12,9 @@ const MIN_WAIT_INTERVAL_MS = 1
 const CLAIM_DIRECTORY = '.brutx-lock-claims'
 const PREPARATION_PREFIX = 'prepare-'
 const CLAIM_OWNER_PATTERN = /^([1-9][0-9]*)-[0-9a-f-]+$/u
+const ADAPTER_RELEASE_RETRIES = 2
+const NATIVE_CLAIM_RELEASE_RETRIES = 2
+const pendingNativeClaimReleases = new Map<string, () => void>()
 
 export interface GenerateLockOptions {
     packageName: string
@@ -25,7 +28,7 @@ export interface GenerateLockOptions {
 export interface FileLockResult {
     lockPath: string
     token: string
-    release: () => void
+    release: (options?: { reportFailure?: boolean }) => void
 }
 
 interface LockObservation {
@@ -171,14 +174,22 @@ function removeClaim(directory: string, owner: string): void {
     removeEmptyDirectory(directory)
 }
 
-function removeAbandonedPreparations(directory: string): void {
-    for (const entry of readClaimOwners(directory) ?? []) {
-        if (!entry.startsWith(PREPARATION_PREFIX)) continue
-        const owner = entry.slice(PREPARATION_PREFIX.length)
-        const pid = claimOwnerPid(owner)
-        if (pid !== null && !processIsAlive(pid)) {
-            removeClaim(path.join(directory, entry), owner)
+function sweepNativeClaimDirectory(directory: string): void {
+    try {
+        for (const entry of readClaimOwners(directory) ?? []) {
+            if (!entry.startsWith(PREPARATION_PREFIX)) continue
+            const owner = entry.slice(PREPARATION_PREFIX.length)
+            const pid = claimOwnerPid(owner)
+            if (pid === null || processIsAlive(pid)) continue
+            try {
+                removeClaim(path.join(directory, entry), owner)
+            } catch {
+                // 后续释放会再次扫描未清理的准备目录。
+            }
         }
+        removeEmptyDirectory(directory)
+    } catch {
+        // 共享目录的清理独立于当前占用的释放结果。
     }
 }
 
@@ -203,6 +214,39 @@ function claimPathFor(lockPath: string): string {
     return path.join(path.dirname(lockPath), CLAIM_DIRECTORY, path.basename(lockPath))
 }
 
+function retryNativeClaimCleanup(cleanup: () => void): void {
+    for (let retries = NATIVE_CLAIM_RELEASE_RETRIES; ; retries--) {
+        try {
+            cleanup()
+            return
+        } catch (error) {
+            if (retries === 0 || !fileErrorIs(error, 'EBUSY')) throw error
+        }
+    }
+}
+
+function trackNativeClaimRelease(lockPath: string, directory: string, cleanup: () => void): () => void {
+    let released = false
+    const release = () => {
+        if (released) return
+        retryNativeClaimCleanup(cleanup)
+        released = true
+        pendingNativeClaimReleases.delete(lockPath)
+        sweepNativeClaimDirectory(directory)
+    }
+    pendingNativeClaimReleases.set(lockPath, release)
+    return release
+}
+
+function releaseClaimAfterFailure(release: () => void, error: unknown): never {
+    try {
+        release()
+    } catch (cleanupError) {
+        throw new AggregateError([error, cleanupError], '文件锁获取失败，且无法释放占用。', { cause: cleanupError })
+    }
+    throw error
+}
+
 function tryAcquireClaim(lockPath: string, owner: string): (() => void) | null {
     const claimPath = claimPathFor(lockPath)
     const directory = path.dirname(claimPath)
@@ -211,40 +255,48 @@ function tryAcquireClaim(lockPath: string, owner: string): (() => void) | null {
         for (const entry of existing) {
             const pid = claimOwnerPid(entry)
             if (pid === null || processIsAlive(pid)) return null
-            unlinkIfExists(path.join(claimPath, entry))
+            retryNativeClaimCleanup(() => unlinkIfExists(path.join(claimPath, entry)))
         }
-        removeEmptyDirectory(claimPath)
+        retryNativeClaimCleanup(() => removeEmptyDirectory(claimPath))
     }
 
     const preparedPath = path.join(directory, `${PREPARATION_PREFIX}${owner}`)
     prepareClaim(directory, preparedPath)
     let published = false
+    const release = trackNativeClaimRelease(lockPath, directory, () => removeClaim(published ? claimPath : preparedPath, owner))
     try {
         // 原子发布已包含所有权文件的目录，活跃占用始终有唯一文件保护。
         fs.writeFileSync(path.join(preparedPath, owner), '', { flag: 'wx' })
         try {
             fs.renameSync(preparedPath, claimPath)
+            published = true
         } catch (error: unknown) {
             const code = (error as NodeJS.ErrnoException).code
-            if (code === 'EEXIST' || code === 'ENOTEMPTY') return null
             // Windows 可以用权限错误报告目标目录已经存在。
-            if (process.platform === 'win32' && (code === 'EPERM' || code === 'EACCES')) return null
-            throw error
+            const contention = code === 'EEXIST' || code === 'ENOTEMPTY'
+                || (process.platform === 'win32' && (code === 'EPERM' || code === 'EACCES'))
+            if (!contention) throw error
         }
-        published = true
-    } finally {
-        if (!published) {
-            removeClaim(preparedPath, owner)
-            removeEmptyDirectory(directory)
-        }
+    } catch (error) {
+        releaseClaimAfterFailure(release, error)
     }
-    return () => {
-        removeClaim(claimPath, owner)
-        try {
-            removeAbandonedPreparations(directory)
-        } finally {
-            removeEmptyDirectory(directory)
-        }
+    if (published) return release
+    release()
+    return null
+}
+
+function removeOwnedLockFile(lockPath: string, token: string): void {
+    const current = readLockObservation(lockPath)
+    if (!current) return
+
+    let metadata: unknown
+    try {
+        metadata = JSON.parse(current.raw)
+    } catch {
+        return
+    }
+    if (typeof metadata === 'object' && metadata !== null && 'token' in metadata && metadata.token === token) {
+        unlinkIfExists(lockPath)
     }
 }
 
@@ -252,6 +304,7 @@ function createLock(
     options: NormalizedLockOptions,
     lockPath: string,
     token: string,
+    releaseClaim: () => void,
 ): FileLockResult | null {
     const lockPayload = JSON.stringify(
         {
@@ -285,60 +338,60 @@ function createLock(
         fs.closeSync(fd)
     }
 
-    let released = false
-    const release = () => {
-        if (released) return
-        released = true
+    let fileReleased = false
+    const release: FileLockResult['release'] = ({ reportFailure = false } = {}) => {
         try {
-            const current = readLockObservation(lockPath)
-            if (!current) return
-            let metadata: unknown
-            try {
-                metadata = JSON.parse(current.raw)
-            } catch {
-                return
+            if (!fileReleased) {
+                removeOwnedLockFile(lockPath, token)
+                fileReleased = true
             }
-            if (
-                typeof metadata === 'object' &&
-                metadata !== null &&
-                'token' in metadata &&
-                metadata.token === token
-            ) {
-                fs.unlinkSync(lockPath)
-            }
-        } catch {
+            releaseClaim()
+        } catch (error) {
             // 释放不能覆盖生成任务的原始结果。
+            if (reportFailure) throw error
         }
     }
 
     return { lockPath, token, release }
 }
 
+function createOrReplaceLock(options: NormalizedLockOptions, lockPath: string, token: string, releaseClaim: () => void): FileLockResult | null {
+    const lock = createLock(options, lockPath, token, releaseClaim)
+    if (lock) return lock
+
+    const observation = readLockObservation(lockPath)
+    if (observation) {
+        if (!isStaleObservation(observation, options.staleLockAgeMs)) return null
+        // 锁文件也可能由未使用占用目录的进程写入。
+        const current = readLockObservation(lockPath)
+        if (current && (current.raw !== observation.raw || current.modifiedAtMs !== observation.modifiedAtMs)) return null
+        if (current) unlinkIfExists(lockPath)
+    }
+    return createLock(options, lockPath, token, releaseClaim)
+}
+
 function tryAcquireLock(options: NormalizedLockOptions, lockPath: string): FileLockResult | null {
+    pendingNativeClaimReleases.get(lockPath)?.()
     const token = crypto.randomUUID()
     const releaseClaim = tryAcquireClaim(lockPath, `${process.pid}-${token}`)
     if (!releaseClaim) return null
 
+    let lock: FileLockResult | null
     try {
-        const lock = createLock(options, lockPath, token)
-        if (lock) return lock
-
-        const observation = readLockObservation(lockPath)
-        if (observation) {
-            if (!isStaleObservation(observation, options.staleLockAgeMs)) return null
-            // 锁文件也可能由未使用占用目录的进程写入。
-            const current = readLockObservation(lockPath)
-            if (current && (current.raw !== observation.raw || current.modifiedAtMs !== observation.modifiedAtMs)) return null
-            if (current) unlinkIfExists(lockPath)
-        }
-        return createLock(options, lockPath, token)
-    } finally {
-        try {
-            releaseClaim()
-        } catch {
-            // 释放占用不能覆盖锁获取结果，进程退出后可以回收占用。
-        }
+        lock = createOrReplaceLock(options, lockPath, token, releaseClaim)
+    } catch (error) {
+        releaseClaimAfterFailure(releaseClaim, error)
     }
+    if (!lock) {
+        releaseClaim()
+        return null
+    }
+    try {
+        releaseClaim()
+    } catch {
+        // 锁句柄和后续本进程获取均可重试释放占用。
+    }
+    return lock
 }
 
 function conflictError(
@@ -418,6 +471,7 @@ export async function acquireAdapterFileLock(
     lockPath: string,
     packageName: string,
     signal?: AbortSignal,
+    retainFailedRelease?: (release: () => Promise<void>) => void,
 ): Promise<() => Promise<void>> {
     const options = normalizeOptions({ packageName, cacheDir: path.dirname(lockPath), lockFileName: path.basename(lockPath) })
     const claim = claimPathFor(lockPath)
@@ -426,8 +480,34 @@ export async function acquireAdapterFileLock(
     const prepared = path.join(directory, `${PREPARATION_PREFIX}${owner}`)
     const deadline = Date.now() + options.waitTimeoutMs
     let acquired = false
+    let retriedMissingClaim = false
+    const release = async () => {
+        const ownedDirectory = acquired ? claim : prepared
+        for (let retries = ADAPTER_RELEASE_RETRIES; ; retries--) {
+            try {
+                await adapter.remove(path.join(ownedDirectory, owner), { recursive: false, force: true })
+                await removeEmptyAdapterDirectory(adapter, ownedDirectory)
+                await removeEmptyAdapterDirectory(adapter, directory)
+                return
+            } catch (error) {
+                if (retries === 0 || !fileErrorIs(error, 'EBUSY')) throw error
+                await delay(options.pollIntervalMs)
+            }
+        }
+    }
     try {
-        await adapter.ensureDir(prepared)
+        while (true) {
+            signal?.throwIfAborted()
+            try {
+                await adapter.ensureDir(prepared)
+                break
+            } catch (error) {
+                // 上一持有者释放时可能恰好移除了空的占用父目录。
+                const remaining = deadline - Date.now()
+                if (!fileErrorIs(error, 'ENOENT') || remaining <= 0 || !await adapter.pathExists(options.cacheDir)) throw error
+                await delay(Math.min(options.pollIntervalMs, remaining), undefined, { signal })
+            }
+        }
         await adapter.writeFile(path.join(prepared, owner), '')
         while (true) {
             signal?.throwIfAborted()
@@ -436,26 +516,35 @@ export async function acquireAdapterFileLock(
                     if (fileErrorIs(error, 'ENOENT')) return []
                     throw error
                 })
+                let occupied = false
                 for (const entry of owners) {
                     const pid = claimOwnerPid(entry)
-                    if (pid !== null && !processIsAlive(pid)) await adapter.remove(path.join(claim, entry), { recursive: false })
+                    if (pid === null || processIsAlive(pid)) occupied = true
+                    else await adapter.remove(path.join(claim, entry), { recursive: false })
                 }
                 try {
                     await adapter.rename(prepared, claim)
                     acquired = true
                 } catch (error) {
-                    if (!fileErrorIs(error, 'EEXIST', 'ENOTEMPTY') && !(fileErrorIs(error, 'EACCES', 'EPERM') && await adapter.pathExists(claim))) throw error
+                    if (fileErrorIs(error, 'EACCES', 'EPERM')) {
+                        const stillClaimed = await adapter.pathExists(claim)
+                        // Windows 上持有者可能在重命名失败后、检查目标前释放占用。
+                        if (!stillClaimed && retriedMissingClaim) throw error
+                        retriedMissingClaim = !stillClaimed
+                    } else if (fileErrorIs(error, 'EEXIST', 'ENOTEMPTY')) {
+                        retriedMissingClaim = false
+                    } else {
+                        throw error
+                    }
+                    if (!occupied) await removeEmptyAdapterDirectory(adapter, claim)
                 }
             }
             if (acquired) {
                 const current = await readAdapterLock(adapter, lockPath)
                 if (!current || isStaleObservation(current, options.staleLockAgeMs)) {
                     if (current) await adapter.remove(lockPath, { recursive: false })
-                    return async () => {
-                        await adapter.remove(path.join(claim, owner), { recursive: false })
-                        await removeEmptyAdapterDirectory(adapter, claim)
-                        await removeEmptyAdapterDirectory(adapter, directory)
-                    }
+                    signal?.throwIfAborted()
+                    return release
                 }
             }
             const remaining = deadline - Date.now()
@@ -463,10 +552,14 @@ export async function acquireAdapterFileLock(
             await delay(Math.min(options.pollIntervalMs, remaining), undefined, { signal })
         }
     } catch (error) {
-        const ownedDirectory = acquired ? claim : prepared
-        await adapter.remove(path.join(ownedDirectory, owner), { recursive: false }).catch(() => {})
-        await removeEmptyAdapterDirectory(adapter, ownedDirectory).catch(() => {})
-        await removeEmptyAdapterDirectory(adapter, directory).catch(() => {})
+        try {
+            await release()
+        } catch (cleanupError) {
+            if (!retainFailedRelease) {
+                throw new AggregateError([error, cleanupError], '文件锁获取失败，且无法释放占用。', { cause: cleanupError })
+            }
+            retainFailedRelease(release)
+        }
         throw error
     }
 }

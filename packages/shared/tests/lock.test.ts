@@ -4,7 +4,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
 import { pathToFileURL } from 'node:url'
-import { acquireFileLock, acquireGenerateLock, withGenerateLock } from '../src/lock.js'
+import { acquireAdapterFileLock, acquireFileLock, acquireGenerateLock, withGenerateLock } from '../src/lock.js'
+import { MemoryFileSystemAdapter } from '../src/fs/memory-fs.js'
 
 const REPOSITORY_ROOT = path.resolve(__dirname, '../../..')
 const PROCESS_LOCK_PACKAGE_NAME = 'cross-process-pkg'
@@ -12,6 +13,99 @@ const PROCESS_LOCK_HOLD_MS = 250
 const PROCESS_LOCK_WAIT_TIMEOUT_MS = 2_000
 const PROCESS_LOCK_POLL_INTERVAL_MS = 5
 const PROCESS_LOCK_TEST_TIMEOUT_MS = 15_000
+const ADAPTER_LOCK_TIMEOUT_MS = 500
+
+describe('adapter lock claims', () => {
+    it.each(['EPERM', 'EACCES'])('retries a rename when a holder disappears during %s contention', async code => {
+        const adapter = new MemoryFileSystemAdapter()
+        const lockPath = path.resolve('workspace.lock')
+        const release = await acquireAdapterFileLock(adapter, lockPath, 'first')
+        const rename = adapter.rename.bind(adapter)
+        const contention = vi.spyOn(adapter, 'rename').mockImplementationOnce(async (_from, to) => {
+            expect(await adapter.pathExists(to)).toBe(true)
+            await release()
+            expect(await adapter.pathExists(to)).toBe(false)
+            throw Object.assign(new Error('existing directory rejected rename'), { code })
+        }).mockImplementation(rename)
+        try {
+            const next = await acquireAdapterFileLock(adapter, lockPath, 'second', AbortSignal.timeout(ADAPTER_LOCK_TIMEOUT_MS))
+            await next()
+        } finally {
+            contention.mockRestore()
+            await release()
+        }
+    })
+
+    it('reports persistent access errors when the claim directory is absent', async () => {
+        const adapter = new MemoryFileSystemAdapter()
+        const lockPath = path.resolve('workspace.lock')
+        const denied = Object.assign(new Error('rename access denied'), { code: 'EACCES' })
+        const rename = vi.spyOn(adapter, 'rename').mockRejectedValue(denied)
+        try {
+            await expect(acquireAdapterFileLock(adapter, lockPath, 'workspace', AbortSignal.timeout(ADAPTER_LOCK_TIMEOUT_MS))).rejects.toBe(denied)
+        } finally {
+            rename.mockRestore()
+        }
+    })
+
+    it('recreates a claim parent released while a competing writer prepares its directory', async () => {
+        const adapter = new MemoryFileSystemAdapter()
+        const lockPath = path.resolve('workspace.lock')
+        const directory = path.join(path.dirname(lockPath), '.brutx-lock-claims')
+        const release = await acquireAdapterFileLock(adapter, lockPath, 'first')
+        const ensureDir = adapter.ensureDir.bind(adapter)
+        const contention = vi.spyOn(adapter, 'ensureDir').mockImplementationOnce(async prepared => {
+            expect(path.dirname(prepared)).toBe(directory)
+            await release()
+            expect(await adapter.pathExists(directory)).toBe(false)
+            throw Object.assign(new Error('claim parent released'), { code: 'ENOENT' })
+        }).mockImplementation(ensureDir)
+        try {
+            const next = await acquireAdapterFileLock(adapter, lockPath, 'second', AbortSignal.timeout(ADAPTER_LOCK_TIMEOUT_MS))
+            await next()
+            expect(await adapter.pathExists(directory)).toBe(false)
+        } finally {
+            contention.mockRestore()
+        }
+    })
+
+    it('recovers an empty claim on an adapter that rejects replacement directories', async () => {
+        const adapter = new MemoryFileSystemAdapter()
+        const lockPath = path.resolve('workspace.lock')
+        const claim = path.join(path.dirname(lockPath), '.brutx-lock-claims', path.basename(lockPath))
+        await adapter.ensureDir(claim)
+        const rename = adapter.rename.bind(adapter)
+        const renameWithContention = async (from: string, to: string) => {
+            if (to === claim && await adapter.pathExists(to)) {
+                throw Object.assign(new Error('directory exists'), { code: 'EPERM' })
+            }
+            await rename(from, to)
+        }
+        const fault = vi.spyOn(adapter, 'rename').mockImplementation(renameWithContention)
+        try {
+            const release = await acquireAdapterFileLock(adapter, lockPath, 'workspace', AbortSignal.timeout(ADAPTER_LOCK_TIMEOUT_MS))
+            try {
+                const owner = await adapter.readdir(claim)
+                expect(owner).toHaveLength(1)
+                const controller = new AbortController()
+                fault.mockImplementation(async (from, to) => {
+                    try {
+                        await renameWithContention(from, to)
+                    } finally {
+                        if (to === claim) controller.abort()
+                    }
+                })
+                await expect(acquireAdapterFileLock(adapter, lockPath, 'other', controller.signal)).rejects.toMatchObject({ name: 'AbortError' })
+                expect(await adapter.readdir(claim)).toEqual(owner)
+            } finally {
+                await release()
+            }
+            expect(await adapter.pathExists(claim)).toBe(false)
+        } finally {
+            fault.mockRestore()
+        }
+    })
+})
 
 function runLockChild(scriptPath: string, args: string[], terminateOnReady = false): Promise<void> {
     return new Promise((resolve, reject) => {
@@ -87,6 +181,146 @@ describe('Generation Lock Contract', () => {
         expect(fs.existsSync(lockPath)).toBe(true)
         lock.release()
         expect(fs.readdirSync(project)).toEqual([])
+    })
+
+    it('retries a busy native claim cleanup before releasing the lock file', async () => {
+        const lockPath = path.join(tempDir, 'project.lock')
+        const claim = path.join(tempDir, '.brutx-lock-claims', path.basename(lockPath))
+        const busy = Object.assign(new Error('claim owner is busy'), { code: 'EBUSY' })
+        const unlink = fs.unlinkSync.bind(fs)
+        let failed = false
+        const fault = vi.spyOn(fs, 'unlinkSync').mockImplementation(file => {
+            if (path.dirname(String(file)) === claim && !failed) {
+                failed = true
+                throw busy
+            }
+            unlink(file)
+        })
+        try {
+            const lock = await acquireFileLock(lockPath, 'first')
+            lock.release({ reportFailure: true })
+            expect(failed).toBe(true)
+            expect(fs.readdirSync(tempDir)).toEqual([])
+            const next = await acquireFileLock(lockPath, 'second', AbortSignal.timeout(ADAPTER_LOCK_TIMEOUT_MS))
+            next.release({ reportFailure: true })
+        } finally {
+            fault.mockRestore()
+        }
+    })
+
+    it('keeps the native release handle when its claim is still busy', async () => {
+        const lockPath = path.join(tempDir, 'project.lock')
+        const claim = path.join(tempDir, '.brutx-lock-claims', path.basename(lockPath))
+        const busy = Object.assign(new Error('claim owner is busy'), { code: 'EBUSY' })
+        const unlink = fs.unlinkSync.bind(fs)
+        const fault = vi.spyOn(fs, 'unlinkSync').mockImplementation(file => {
+            if (path.dirname(String(file)) === claim) throw busy
+            unlink(file)
+        })
+        try {
+            const lock = await acquireFileLock(lockPath, 'first')
+            expect(() => lock.release({ reportFailure: true })).toThrow(busy)
+            expect(fs.existsSync(claim)).toBe(true)
+            fault.mockRestore()
+            const next = await acquireFileLock(lockPath, 'second', AbortSignal.timeout(ADAPTER_LOCK_TIMEOUT_MS))
+            lock.release({ reportFailure: true })
+            expect(fs.readFileSync(lockPath, 'utf8')).toContain(next.token)
+            next.release({ reportFailure: true })
+            expect(fs.readdirSync(tempDir)).toEqual([])
+        } finally {
+            fault.mockRestore()
+        }
+    })
+
+    it('recovers a native claim from an acquisition whose cleanup also failed', async () => {
+        const lockPath = path.join(tempDir, 'project.lock')
+        const claim = path.join(tempDir, '.brutx-lock-claims', path.basename(lockPath))
+        const busy = Object.assign(new Error('claim owner is busy'), { code: 'EBUSY' })
+        const denied = Object.assign(new Error('lock file access denied'), { code: 'EACCES' })
+        const unlink = fs.unlinkSync.bind(fs)
+        const open = fs.openSync.bind(fs)
+        const cleanupFault = vi.spyOn(fs, 'unlinkSync').mockImplementation(file => {
+            if (path.dirname(String(file)) === claim) throw busy
+            unlink(file)
+        })
+        const acquireFault = vi.spyOn(fs, 'openSync').mockImplementation((file, flags, mode) => {
+            if (file === lockPath && flags === 'wx') throw denied
+            return open(file, flags, mode)
+        })
+        try {
+            await expect(acquireFileLock(lockPath, 'first')).rejects.toMatchObject({ errors: [denied, busy] })
+            await expect(acquireFileLock(lockPath, 'second', AbortSignal.timeout(ADAPTER_LOCK_TIMEOUT_MS))).rejects.toBe(busy)
+        } finally {
+            acquireFault.mockRestore()
+            cleanupFault.mockRestore()
+        }
+
+        const recovered = await acquireFileLock(lockPath, 'retry', AbortSignal.timeout(ADAPTER_LOCK_TIMEOUT_MS))
+        recovered.release({ reportFailure: true })
+        expect(fs.readdirSync(tempDir)).toEqual([])
+    })
+
+    it('recovers its prepared native claim after contention and a busy cleanup', async () => {
+        const lockPath = path.join(tempDir, 'project.lock')
+        const busy = Object.assign(new Error('prepared claim owner is busy'), { code: 'EBUSY' })
+        const exists = Object.assign(new Error('another process published the claim'), { code: 'EEXIST' })
+        const unlink = fs.unlinkSync.bind(fs)
+        const renameFault = vi.spyOn(fs, 'renameSync').mockImplementationOnce(() => { throw exists })
+        const cleanupFault = vi.spyOn(fs, 'unlinkSync').mockImplementation(file => {
+            if (path.basename(path.dirname(String(file))).startsWith('prepare-')) throw busy
+            unlink(file)
+        })
+        try {
+            await expect(acquireFileLock(lockPath, 'contender', AbortSignal.timeout(ADAPTER_LOCK_TIMEOUT_MS))).rejects.toBe(busy)
+        } finally {
+            renameFault.mockRestore()
+            cleanupFault.mockRestore()
+        }
+
+        const recovered = await acquireFileLock(lockPath, 'retry', AbortSignal.timeout(ADAPTER_LOCK_TIMEOUT_MS))
+        recovered.release({ reportFailure: true })
+        expect(fs.readdirSync(tempDir)).toEqual([])
+    })
+
+    it('releases and reacquires the native lock while an abandoned preparation is busy', async () => {
+        const lockPath = path.join(tempDir, 'project.lock')
+        const claimDirectory = path.join(tempDir, '.brutx-lock-claims')
+        const departedPid = process.pid + 1
+        const abandoned = `${departedPid}-dead`
+        const prepared = path.join(claimDirectory, `prepare-${abandoned}`)
+        const abandonedOwner = path.join(prepared, abandoned)
+        fs.mkdirSync(prepared, { recursive: true })
+        fs.writeFileSync(abandonedOwner, '')
+        const kill = process.kill.bind(process)
+        const exited = Object.assign(new Error('process exited'), { code: 'ESRCH' })
+        const probe = vi.spyOn(process, 'kill').mockImplementation((pid, signal) => {
+            if (pid === departedPid) throw exited
+            return kill(pid, signal)
+        })
+        const busy = Object.assign(new Error('abandoned owner is busy'), { code: 'EBUSY' })
+        const unlink = fs.unlinkSync.bind(fs)
+        const fault = vi.spyOn(fs, 'unlinkSync').mockImplementation(file => {
+            if (file === abandonedOwner) throw busy
+            unlink(file)
+        })
+
+        try {
+            const first = await acquireFileLock(lockPath, 'first')
+            expect(() => first.release({ reportFailure: true })).not.toThrow()
+            const second = await acquireFileLock(lockPath, 'second', AbortSignal.timeout(ADAPTER_LOCK_TIMEOUT_MS))
+            second.release({ reportFailure: true })
+            expect(fs.existsSync(abandonedOwner)).toBe(true)
+            expect(fs.existsSync(lockPath)).toBe(false)
+            expect(fs.existsSync(path.join(claimDirectory, path.basename(lockPath)))).toBe(false)
+
+            fault.mockRestore()
+            const next = await acquireFileLock(lockPath, 'retry', AbortSignal.timeout(ADAPTER_LOCK_TIMEOUT_MS))
+            next.release({ reportFailure: true })
+            expect(fs.readdirSync(tempDir)).toEqual([])
+        } finally {
+            fault.mockRestore()
+            probe.mockRestore()
+        }
     })
 
     it('successfully acquires and releases a generation lock', async () => {
