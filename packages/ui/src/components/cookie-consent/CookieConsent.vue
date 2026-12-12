@@ -48,6 +48,10 @@ function handleDecline() {
     emit('decline')
 }
 
+function disableLeavingBanner(banner: Element) {
+    banner.setAttribute('inert', '')
+}
+
 const rootClasses = computed(() =>
     cn(
         'fixed inset-x-0 bottom-0 z-toast max-h-dvh overflow-y-auto p-4',
@@ -82,6 +86,7 @@ const iconClasses = computed(() =>
         leave-active-class="transition-all duration-300 ease-in motion-reduce:transition-none"
         enter-from-class="opacity-0 translate-y-full"
         leave-to-class="opacity-0 translate-y-full"
+        @before-leave="disableLeavingBanner"
     >
         <div v-if="modelValue" :class="rootClasses" aria-live="polite" role="region" :aria-labelledby="titleId">
             <Card :class="cardClasses" variant="default">

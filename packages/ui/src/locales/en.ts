@@ -368,6 +368,8 @@ export const en: Locale = {
         planEnterpriseName: 'Enterprise',
         planEnterpriseDescription: 'For teams and organizations',
         planEnterpriseCta: 'Contact Sales',
+        featureIncluded: 'Includes',
+        featureExcluded: 'Excludes',
         feature5Components: '5 components',
         featureBasicThemes: 'Basic themes',
         featureCommunitySupport: 'Community support',

@@ -162,6 +162,5 @@ interface BrutalistPricingPlan {
 
 ## 可访问性
 
-- **键盘操作**：支持 `Tab` 在方案卡片和按钮间导航，`Enter` / `Space` 触发按钮操作
-- **ARIA 属性**：切换按钮使用 `aria-pressed` 状态，热门方案使用 `aria-label` 提示
-- **焦点管理**：焦点顺序遵循文档流，按钮获得焦点时显示可见的焦点指示器
+- 用 `Tab` 进入计费周期切换区。左右方向键切换周期，`Home` 选择月付，`End` 选择年付。当前选项通过 `aria-selected` 标记。受控模式下，父组件确认变更后才更新选中项和价格。
+- 每个方案只有购买按钮会触发 `plan-select`。按 `Enter` 或空格键可选购。方案的 `variant="interactive"` 使用 `default` 的静态卡片样式。可用 `popular` 突出推荐方案，用 `buttonVariant` 强调购买操作。

@@ -368,6 +368,8 @@ export const zhCN: Locale = {
         planEnterpriseName: '企业',
         planEnterpriseDescription: '面向团队和组织',
         planEnterpriseCta: '联系销售',
+        featureIncluded: '包含',
+        featureExcluded: '不包含',
         feature5Components: '5 个组件',
         featureBasicThemes: '基础主题',
         featureCommunitySupport: '社区支持',

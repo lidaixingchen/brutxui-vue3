@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useId, watch } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 import { Mail, Lock } from '@lucide/vue'
 import { cn } from '@/lib/utils'
 import { useLocale } from '@/composables/useLocale'
@@ -79,6 +79,8 @@ const emailId = useId()
 const passwordId = useId()
 const emailErrorId = useId()
 const passwordErrorId = useId()
+const emailInput = ref<InstanceType<typeof Input> | null>(null)
+const passwordInput = ref<InstanceType<typeof Input> | null>(null)
 
 const email = ref('')
 const password = ref('')
@@ -106,24 +108,25 @@ watch(password, () => {
     passwordError.value = ''
 })
 
-function handleSubmit() {
+async function handleSubmit() {
     if (props.submitting) return
     emailError.value = ''
     passwordError.value = ''
-    let valid = true
-    if (!email.value || !EMAIL_REGEX.test(email.value)) {
+    if (emailInput.value?.ref?.validity.typeMismatch || !EMAIL_REGEX.test(email.value)) {
         emailError.value = t('authCard.invalidEmail')
-        valid = false
     }
     if (!password.value) {
         passwordError.value = t('authCard.passwordRequired')
-        valid = false
     // 按 Unicode 码点计数（[...str] 拆分代理对），避免 emoji 等补充平面字符按 UTF-16 码元多计
     } else if ([...password.value].length < props.passwordMinLength) {
         passwordError.value = t('authCard.passwordTooShort', { min: props.passwordMinLength })
-        valid = false
     }
-    if (!valid) return
+    if (emailError.value || passwordError.value) {
+        await nextTick()
+        const firstInvalidInput = emailError.value ? emailInput.value : passwordInput.value
+        firstInvalidInput?.focus()
+        return
+    }
     emit('login-submit', { email: email.value, password: password.value })
 }
 </script>
@@ -157,7 +160,7 @@ function handleSubmit() {
 </div>
             </div>
 
-            <form class="space-y-4" @submit.prevent="handleSubmit">
+            <form class="space-y-4" novalidate @submit.prevent="handleSubmit">
                 <div class="space-y-2">
                     <LabelRoot :for="emailId">
 {{ resolvedEmail }}
@@ -166,6 +169,7 @@ function handleSubmit() {
                         <Mail :class="fieldIconClasses" aria-hidden="true" />
                         <Input
                             :id="emailId"
+                            ref="emailInput"
                             v-model="email"
                             type="email"
                             autocomplete="email"
@@ -193,6 +197,7 @@ function handleSubmit() {
                         <Lock :class="fieldIconClasses" aria-hidden="true" />
                         <Input
                             :id="passwordId"
+                            ref="passwordInput"
                             v-model="password"
                             type="password"
                             show-password

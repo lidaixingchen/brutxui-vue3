@@ -163,6 +163,5 @@ interface BrutalistPricingPlan {
 
 ## Accessibility
 
-- **Keyboard**: Supports `Tab` to navigate between plan cards and buttons, `Enter` / `Space` to trigger button actions
-- **ARIA**: Toggle button uses `aria-pressed` state; popular plan uses `aria-label` for indication
-- **Focus Management**: Focus order follows the document flow; buttons display a visible focus indicator when focused
+- Use `Tab` to reach the billing control. Switch periods with the left and right arrows, press `Home` for monthly billing or `End` for annual billing. The selected tab uses `aria-selected`. In controlled mode, selection and pricing update when the parent accepts the change.
+- Each plan has one purchase button. Activate it with `Enter` or `Space` to emit `plan-select`. A plan with `variant="interactive"` uses the static `default` card style. Use `popular` to highlight a plan and `buttonVariant` to emphasize its action.

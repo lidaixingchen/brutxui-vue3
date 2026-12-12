@@ -444,6 +444,8 @@ export interface PricingSectionLocale {
     planEnterpriseName: string
     planEnterpriseDescription: string
     planEnterpriseCta: string
+    featureIncluded?: string
+    featureExcluded?: string
     feature5Components: string
     featureBasicThemes: string
     featureCommunitySupport: string

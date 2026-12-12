@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { en } from '@/locales/en'
 import { LOCALE_INJECTION_KEY } from '@/composables/useLocale'
 import DashboardShell from './DashboardShell.vue'
@@ -118,49 +118,55 @@ describe('DashboardShell', () => {
     })
 
     describe('mobile viewport', () => {
+        function mountMobileShell() {
+            const host = document.body.appendChild(document.createElement('div'))
+            const wrapper = mount(DashboardShell, { ...localeProvide, attachTo: host })
+            onTestFinished(() => {
+                wrapper.unmount()
+                host.remove()
+            })
+            return wrapper
+        }
+
         beforeEach(() => {
             mockMatchMedia(false)
         })
 
-        it('starts closed on mobile and marks sidebar inert', async () => {
-            const wrapper = mount(DashboardShell, { ...localeProvide })
+        it('starts closed on mobile without sidebar tab stops', async () => {
+            const wrapper = mountMobileShell()
             await nextTick()
-            const aside = wrapper.find('aside')
-            expect(aside.classes()).toContain('w-0')
-            expect(aside.classes()).toContain('p-0')
-            expect(aside.classes()).toContain('overflow-hidden')
-            expect(aside.classes()).toContain('border-r-0')
-            expect(aside.attributes('inert')).toBeDefined()
+            expect(wrapper.get('aside').isVisible()).toBe(false)
         })
 
         it('links the toggle to the sidebar and updates its expanded state', async () => {
-            const wrapper = mount(DashboardShell, { ...localeProvide })
+            const wrapper = mountMobileShell()
             await nextTick()
             const toggle = wrapper.get('header button')
-            expect(toggle.attributes('aria-controls')).toBe(wrapper.get('aside').attributes('id'))
             expect(toggle.attributes('aria-expanded')).toBe('false')
 
             await toggle.trigger('click')
             expect(toggle.attributes('aria-expanded')).toBe('true')
+            expect(toggle.attributes('aria-controls')).toBe(wrapper.get('[role="dialog"]').attributes('id'))
         })
 
-        it('removes inert and shows overlay when opened on mobile', async () => {
-            const wrapper = mount(DashboardShell, { ...localeProvide })
+        it('opens a labeled modal sidebar and displays its overlay', async () => {
+            const wrapper = mountMobileShell()
             await nextTick()
-            const aside = wrapper.find('aside')
             await wrapper.find('header button').trigger('click')
-            expect(aside.attributes('inert')).toBeUndefined()
+            await nextTick()
+            const dialog = wrapper.get('[role="dialog"]')
+            expect(dialog.attributes('aria-modal')).toBe('true')
+            expect(dialog.find('button[aria-label="Close navigation"]').exists()).toBe(true)
             expect(wrapper.find('.bg-brutal-overlay').exists()).toBe(true)
         })
 
-        it('closes sidebar when overlay is clicked', async () => {
-            const wrapper = mount(DashboardShell, { ...localeProvide })
+        it('closes sidebar when the visible close button is clicked', async () => {
+            const wrapper = mountMobileShell()
             await nextTick()
             await wrapper.find('header button').trigger('click')
-            const overlay = wrapper.find('.bg-brutal-overlay')
-            expect(overlay.exists()).toBe(true)
-            await overlay.trigger('click')
-            expect(wrapper.find('aside').attributes('inert')).toBeDefined()
+            await nextTick()
+            await wrapper.get('[role="dialog"] button[aria-label="Close navigation"]').trigger('click')
+            expect(wrapper.get('aside').isVisible()).toBe(false)
             expect(wrapper.find('.bg-brutal-overlay').exists()).toBe(false)
         })
     })

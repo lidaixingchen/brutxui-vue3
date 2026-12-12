@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { cn } from '@/lib/utils'
+import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
 import { useLocale } from '@/composables/useLocale'
 import Button from '../button/Button.vue'
 import Card from '../card/Card.vue'
@@ -59,9 +59,9 @@ watch(() => props.modelValue, (val) => {
 })
 
 const billing = computed<BillingPeriod>({
-    get: () => internalBilling.value,
+    get: () => props.modelValue ?? internalBilling.value,
     set: (val) => {
-        internalBilling.value = val
+        if (props.modelValue === undefined) internalBilling.value = val
         emit('update:modelValue', val)
     },
 })
@@ -159,19 +159,58 @@ const showBillingToggle = computed(() =>
     resolvedBillingMode.value === 'toggle' || (resolvedBillingMode.value === 'auto' && hasBillingPlans.value)
 )
 
-const monthlyBtnClasses = computed(() =>
-    cn(
-        'px-4 py-2 font-black text-sm transition-all active:translate-y-[2px] active:shadow-none',
-        billing.value === 'monthly' ? 'bg-brutal-accent text-brutal-accent-foreground shadow-brutal-sm' : 'text-brutal-muted-foreground'
-    )
-)
+const billingPeriods = ['monthly', 'annually'] as const
+const billingTabs = ref<HTMLDivElement | null>(null)
+const billingButtonClasses = computed(() => cn(
+    'px-4 py-2 font-black text-sm motion-safe:transition-colors',
+    'active:bg-brutal-primary active:text-brutal-primary-foreground',
+    FOCUS_RING_CLASSES,
+))
+const selectedBillingButtonClasses = computed(() => cn(
+    billingButtonClasses.value,
+    'bg-brutal-accent text-brutal-accent-foreground shadow-brutal-sm',
+))
+const inactiveBillingButtonClasses = computed(() => cn(
+    billingButtonClasses.value,
+    'text-brutal-muted-foreground hover:bg-brutal-bg hover:text-brutal-fg',
+))
 
-const annuallyBtnClasses = computed(() =>
-    cn(
-        'px-4 py-2 font-black text-sm transition-all active:translate-y-[2px] active:shadow-none',
-        billing.value === 'annually' ? 'bg-brutal-accent text-brutal-accent-foreground shadow-brutal-sm' : 'text-brutal-muted-foreground'
-    )
-)
+function selectBilling(period: BillingPeriod) {
+    if (period !== billing.value) billing.value = period
+}
+
+function focusSelectedBillingTab() {
+    const tablist = billingTabs.value
+    if (tablist?.contains(tablist.ownerDocument.activeElement)) {
+        tablist.querySelector<HTMLElement>('[aria-selected="true"]')?.focus()
+    }
+}
+
+watch(billing, focusSelectedBillingTab, { flush: 'post' })
+
+function handleBillingKeydown(event: KeyboardEvent, period: BillingPeriod) {
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return
+
+    let nextPeriod: BillingPeriod
+    switch (event.key) {
+        case 'ArrowLeft':
+        case 'ArrowRight':
+            nextPeriod = period === 'monthly' ? 'annually' : 'monthly'
+            break
+        case 'Home':
+            nextPeriod = 'monthly'
+            break
+        case 'End':
+            nextPeriod = 'annually'
+            break
+        default:
+            return
+    }
+
+    event.preventDefault()
+    if (nextPeriod === billing.value) focusSelectedBillingTab()
+    else selectBilling(nextPeriod)
+}
 
 const popularBadgeWrapClasses = computed(() =>
     cn('relative z-sticky -mt-8 mb-4 flex justify-center')
@@ -179,7 +218,7 @@ const popularBadgeWrapClasses = computed(() =>
 
 const popularBadgeClasses = computed(() =>
     cn(
-        'max-w-full whitespace-normal break-words text-center animate-pulse',
+        'max-w-full whitespace-normal break-words text-center motion-safe:animate-pulse',
         !showBillingToggle.value && 'rotate-[1.5deg]',
     )
 )
@@ -200,8 +239,7 @@ function getPlanCardClasses(plan: BrutalistPricingPlan) {
 }
 
 function getPlanCardVariant(plan: BrutalistPricingPlan): CardVariant {
-    if (showBillingToggle.value && plan.popular) return 'interactive'
-    return plan.variant ?? 'default'
+    return plan.variant && plan.variant !== 'interactive' ? plan.variant : 'default'
 }
 
 function getPlanPrice(plan: BrutalistPricingPlan) {
@@ -261,31 +299,23 @@ function getButtonVariant(plan: BrutalistPricingPlan): ButtonVariant {
 </p>
             <div
                 v-if="showBillingToggle"
+                ref="billingTabs"
                 class="mt-6 inline-flex items-center gap-3 border-3 border-brutal bg-brutal-muted p-1"
                 role="tablist"
                 :aria-label="t('pricingSection.billingPeriod')"
-                @keydown.left.prevent="billing = 'monthly'"
-                @keydown.right.prevent="billing = 'annually'"
-                @keydown.home.prevent="billing = 'monthly'"
-                @keydown.end.prevent="billing = 'annually'"
             >
                 <button
+                    v-for="period in billingPeriods"
+                    :key="period"
+                    type="button"
                     role="tab"
-                    :aria-selected="billing === 'monthly'"
-                    :tabindex="billing === 'monthly' ? 0 : -1"
-                    :class="monthlyBtnClasses"
-                    @click="billing = 'monthly'"
+                    :aria-selected="billing === period"
+                    :tabindex="billing === period ? 0 : -1"
+                    :class="billing === period ? selectedBillingButtonClasses : inactiveBillingButtonClasses"
+                    @keydown="handleBillingKeydown($event, period)"
+                    @click="selectBilling(period)"
                 >
-                    {{ t('pricingSection.monthly') }}
-                </button>
-                <button
-                    role="tab"
-                    :aria-selected="billing === 'annually'"
-                    :tabindex="billing === 'annually' ? 0 : -1"
-                    :class="annuallyBtnClasses"
-                    @click="billing = 'annually'"
-                >
-                    {{ t('pricingSection.annually') }}
+                    {{ period === 'monthly' ? t('pricingSection.monthly') : t('pricingSection.annually') }}
                 </button>
             </div>
         </div>
@@ -310,7 +340,7 @@ function getButtonVariant(plan: BrutalistPricingPlan): ButtonVariant {
 </CardTitle>
                             <CardDescription class="wrap-anywhere">{{ plan.description }}</CardDescription>
                         </CardHeader>
-                        <CardContent>
+                        <CardContent class="pb-4">
                             <div class="mb-6 flex flex-wrap items-baseline gap-x-1">
                                 <span class="min-w-0 wrap-anywhere text-4xl font-black">{{ getPlanPrice(plan) }}</span>
                                 <span class="min-w-0 wrap-anywhere text-sm font-bold text-brutal-muted-foreground">{{ getPriceLabel(plan) }}</span>
@@ -321,6 +351,7 @@ function getButtonVariant(plan: BrutalistPricingPlan): ButtonVariant {
                                         aria-hidden="true"
                                         :class="featureMarkerClasses[isFeatureIncluded(feature) ? 'included' : 'excluded']"
                                     >{{ isFeatureIncluded(feature) ? '✓' : '[ ]' }}</span>
+                                    <span class="sr-only">{{ isFeatureIncluded(feature) ? t('pricingSection.featureIncluded') : t('pricingSection.featureExcluded') }}</span>
                                     <span :class="getFeatureClasses(feature)">{{ getFeatureText(feature) }}</span>
                                 </li>
                             </ul>

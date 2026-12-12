@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, reactive, useId, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, reactive, useId, watch } from 'vue'
 import { Send } from '@lucide/vue'
 import { cn } from '@/lib/utils'
 import { brutalDestructiveTextClasses } from '@/lib/semantic-text-variants'
@@ -64,6 +64,11 @@ const name = ref('')
 const email = ref('')
 const subject = ref('')
 const message = ref('')
+const rootElement = ref<HTMLElement | null>(null)
+const nameInput = ref<InstanceType<typeof Input> | null>(null)
+const emailInput = ref<InstanceType<typeof Input> | null>(null)
+const messageInput = ref<InstanceType<typeof Textarea> | null>(null)
+const successConfirm = ref<InstanceType<typeof Button> | null>(null)
 
 const rootClasses = computed(() => cn('w-full max-w-2xl mx-auto', props.class))
 const errorClasses = computed(() => cn('text-sm font-medium', brutalDestructiveTextClasses))
@@ -80,6 +85,7 @@ const errors = reactive({
 
 const submitting = ref(false)
 const isSubmitting = computed(() => props.loading || submitting.value)
+let submitFocus: AbortController | undefined
 
 // 输入修正时即时清除对应错误，避免旧错误滞留误导
 watch(name, () => {
@@ -100,6 +106,57 @@ watch(
     },
 )
 
+function releaseSubmitFocus() {
+    submitFocus?.abort()
+    submitFocus = undefined
+}
+
+function trackSubmitFocus() {
+    releaseSubmitFocus()
+    const root = rootElement.value
+    if (!root?.contains(root.ownerDocument.activeElement)) return
+
+    // 加载过程中禁用控件会把焦点暂时移到 body，由后续区块外的交互决定焦点归属。
+    submitFocus = new AbortController()
+    const options = { capture: true, signal: submitFocus.signal }
+    const onInteraction = (event: Event) => {
+        if (event.target instanceof Node && !root.contains(event.target)) releaseSubmitFocus()
+    }
+    root.ownerDocument.addEventListener('focusin', onInteraction, options)
+    root.ownerDocument.addEventListener('pointerdown', onInteraction, options)
+}
+
+onBeforeUnmount(releaseSubmitFocus)
+
+watch(() => props.success, async (success) => {
+    const root = rootElement.value
+    if (!root) return
+
+    const document = root.ownerDocument
+    const shouldMoveFocus = root.contains(document.activeElement)
+        || (success && submitFocus && document.activeElement === document.body)
+    releaseSubmitFocus()
+    if (!shouldMoveFocus) return
+
+    await nextTick()
+    if (success !== props.success || (document.activeElement !== document.body && !root.contains(document.activeElement))) return
+
+    if (success) successConfirm.value?.$el.focus()
+    else if (nameInput.value?.ref && !nameInput.value.ref.disabled) nameInput.value.focus()
+    else root.focus()
+})
+
+function isValidEmail(value: string) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return false
+    const input = emailInput.value?.ref
+    if (!input) return true
+    if (input.value === value) return !input.validity.typeMismatch
+    // 使用提交值进行原生格式校验，保留编辑框里的粘贴内容和选区。
+    const validator = input.cloneNode() as HTMLInputElement
+    validator.value = value
+    return !validator.validity.typeMismatch
+}
+
 function validate(): boolean {
     errors.name = ''
     errors.email = ''
@@ -114,7 +171,7 @@ function validate(): boolean {
     }
     if (!trimmedEmail) {
         errors.email = t('feedbackForm.emailRequired')
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+    } else if (!isValidEmail(trimmedEmail)) {
         errors.email = t('feedbackForm.emailInvalid')
     }
     if (!trimmedMessage) {
@@ -124,10 +181,16 @@ function validate(): boolean {
     return !errors.name && !errors.email && !errors.message
 }
 
-function handleSubmit() {
+async function handleSubmit() {
     if (props.loading || submitting.value) return
-    if (!validate()) return
+    if (!validate()) {
+        await nextTick()
+        const firstInvalidInput = errors.name ? nameInput.value : errors.email ? emailInput.value : messageInput.value
+        firstInvalidInput?.focus()
+        return
+    }
 
+    trackSubmitFocus()
     submitting.value = true
     emit('submit', {
         name: name.value.trim(),
@@ -155,7 +218,7 @@ function handleSuccessConfirm() {
 </script>
 
 <template>
-    <div :class="rootClasses">
+    <div ref="rootElement" :class="rootClasses" tabindex="-1">
         <Result
             v-if="success"
             status="success"
@@ -164,7 +227,7 @@ function handleSuccessConfirm() {
             :icon-size="iconSize"
         >
             <template #extra>
-                <Button variant="primary" @click="handleSuccessConfirm">
+                <Button ref="successConfirm" variant="primary" @click="handleSuccessConfirm">
                     {{ resolvedSuccessConfirmText }}
                 </Button>
             </template>
@@ -192,6 +255,7 @@ function handleSuccessConfirm() {
                                 </Label>
                                 <Input
                                     :id="fieldId('name')"
+                                    ref="nameInput"
                                     v-model="name"
                                     :placeholder="nameLabel"
                                     :variant="errors.name ? 'error' : 'default'"
@@ -200,7 +264,7 @@ function handleSuccessConfirm() {
                                     :aria-errormessage="errors.name ? fieldId('name-error') : undefined"
                                     :aria-required="true"
                                 />
-                                <p v-if="errors.name" :id="fieldId('name-error')" :class="errorClasses" role="alert">
+                                <p v-if="errors.name" :id="fieldId('name-error')" :class="errorClasses">
                                     {{ errors.name }}
                                 </p>
                             </div>
@@ -210,6 +274,7 @@ function handleSuccessConfirm() {
                                 </Label>
                                 <Input
                                     :id="fieldId('email')"
+                                    ref="emailInput"
                                     v-model="email"
                                     type="email"
                                     :placeholder="emailLabel"
@@ -219,7 +284,7 @@ function handleSuccessConfirm() {
                                     :aria-errormessage="errors.email ? fieldId('email-error') : undefined"
                                     :aria-required="true"
                                 />
-                                <p v-if="errors.email" :id="fieldId('email-error')" :class="errorClasses" role="alert">
+                                <p v-if="errors.email" :id="fieldId('email-error')" :class="errorClasses">
                                     {{ errors.email }}
                                 </p>
                             </div>
@@ -235,6 +300,7 @@ function handleSuccessConfirm() {
                                 </Label>
                                 <Textarea
                                     :id="fieldId('message')"
+                                    ref="messageInput"
                                     v-model="message"
                                     :placeholder="messageLabel"
                                     :variant="errors.message ? 'error' : 'default'"
@@ -243,7 +309,7 @@ function handleSuccessConfirm() {
                                     :aria-errormessage="errors.message ? fieldId('message-error') : undefined"
                                     :aria-required="true"
                                 />
-                                <p v-if="errors.message" :id="fieldId('message-error')" :class="errorClasses" role="alert">
+                                <p v-if="errors.message" :id="fieldId('message-error')" :class="errorClasses">
                                     {{ errors.message }}
                                 </p>
                             </div>

@@ -170,6 +170,22 @@ describe('PricingSection', () => {
         expect(wrapper.text()).toContain('billed annually')
     })
 
+    it('follows the controlled billing value while requesting keyboard updates', async () => {
+        const wrapper = mount(PricingSection, {
+            props: { plans: subscriptionPlans, modelValue: 'monthly' },
+            ...localeProvide,
+        })
+        const monthly = wrapper.get('[role="tab"][aria-selected="true"]')
+        await monthly.trigger('keydown', { key: 'End' })
+        expect(wrapper.emitted('update:modelValue')).toEqual([['annually']])
+        expect(monthly.attributes('aria-selected')).toBe('true')
+        expect(wrapper.text()).toContain('$19')
+
+        await wrapper.setProps({ modelValue: 'annually' })
+        expect(wrapper.get('[role="tab"][aria-selected="true"]').text()).toBe('Annually')
+        expect(wrapper.text()).toContain('$15')
+    })
+
     it('keeps lifetime labels for one-time plans when annual billing is selected', async () => {
         const wrapper = mount(PricingSection, {
             props: {
@@ -222,6 +238,9 @@ describe('PricingSection', () => {
         const markers = wrapper.findAll('li > span[aria-hidden="true"]')
 
         expect(markers.map(marker => marker.text())).toEqual(['✓', '[ ]', '✓', '✓'])
+        expect(wrapper.findAll('li .sr-only').map(label => label.text())).toEqual([
+            'Includes', 'Excludes', 'Includes', 'Includes',
+        ])
     })
 
     it('emits plan-select when plan button is clicked', async () => {

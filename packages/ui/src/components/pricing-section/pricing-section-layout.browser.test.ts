@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it } from 'vitest'
-import { page } from 'vitest/browser'
-import { createApp, nextTick, type App } from 'vue'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cdp, commands, page, userEvent } from 'vitest/browser'
+import { createApp, h, nextTick, ref, type App } from 'vue'
 import '../../../dist/styles.css'
 import { en } from '@/locales/en'
 import { LOCALE_INJECTION_KEY } from '@/composables/useLocale'
@@ -61,7 +61,11 @@ afterEach(async () => {
     }
 })
 
-function mountPricingSection(containerWidth: number, popularText: string) {
+function mountPricingSection(
+    containerWidth: number,
+    popularText: string,
+    customProps: () => InstanceType<typeof PricingSection>['$props'] = () => ({}),
+) {
     host = document.createElement('div')
     Object.assign(host.style, {
         position: 'fixed',
@@ -72,7 +76,7 @@ function mountPricingSection(containerWidth: number, popularText: string) {
     })
     document.body.appendChild(host)
 
-    app = createApp(PricingSection, { plans, billingMode: 'toggle', popularText })
+    app = createApp({ render: () => h(PricingSection, { plans, billingMode: 'toggle', popularText, ...customProps() }) })
     app.provide(LOCALE_INJECTION_KEY, en)
     app.mount(host)
 }
@@ -95,6 +99,12 @@ describe('PricingSection responsive badge layout', () => {
         const grid = host!.querySelector<HTMLElement>('.grid')!
         const gridStyle = getComputedStyle(grid)
         expect(gridStyle.gridTemplateColumns.split(' ')).toHaveLength(columnCount)
+
+        for (const list of grid.querySelectorAll('ul')) {
+            const footer = list.parentElement!.nextElementSibling!
+            const spacing = footer.getBoundingClientRect().top - list.getBoundingClientRect().bottom
+            expect(spacing).toBeGreaterThanOrEqual(parseFloat(getComputedStyle(footer).paddingTop))
+        }
 
         for (const button of grid.querySelectorAll('button')) {
             const bounds = button.getBoundingClientRect()
@@ -171,5 +181,124 @@ describe('PricingSection responsive badge layout', () => {
         expect(badgeRect.left).toBeGreaterThanOrEqual(planRect.left)
         expect(badgeRect.right).toBeLessThanOrEqual(planRect.right)
         expect(badgeRect.bottom).toBeLessThanOrEqual(titleRect.top)
+    })
+
+    it('keeps the recommendation visible without a pulse under reduced motion', async () => {
+        mountPricingSection(650, POPULAR_TEXT)
+        const badge = page.getByText(POPULAR_TEXT, { exact: true })
+        const session = cdp() as unknown as {
+            send(method: string, params?: Record<string, unknown>): Promise<unknown>
+        }
+        try {
+            await session.send('Emulation.setEmulatedMedia', {
+                features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }],
+            })
+            expect(getComputedStyle(badge.element()).animationName).toBe('pulse')
+            await session.send('Emulation.setEmulatedMedia', {
+                features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
+            })
+            await expect.element(badge).toBeVisible()
+            expect(getComputedStyle(badge.element()).animationName).toBe('none')
+        } finally {
+            await session.send('Emulation.setEmulatedMedia', { features: [] })
+        }
+    })
+})
+
+describe('PricingSection billing and plan activation', () => {
+    it('keeps each billing option aligned with its segment while pressed', async () => {
+        mountPricingSection(LAYOUT_CASES[0].containerWidth, POPULAR_TEXT)
+        for (const name of ['Monthly', 'Annually']) {
+            const tab = page.getByRole('tab', { name }).element()
+            await userEvent.hover(tab)
+            const before = tab.getBoundingClientRect()
+            await commands.pressPrimaryPointer()
+            try {
+                expect(tab.matches(':active')).toBe(true)
+                await Promise.all(tab.getAnimations().map(animation => animation.finished))
+                const pressed = tab.getBoundingClientRect()
+                expect(pressed.left).toBe(before.left)
+                expect(pressed.top).toBe(before.top)
+            } finally {
+                await commands.releasePrimaryPointer()
+            }
+        }
+    })
+
+    it.each(LAYOUT_CASES)('keeps focus, period and price aligned at $viewportWidth px', async ({ viewportWidth, viewportHeight, containerWidth }) => {
+        originalViewport = { width: window.innerWidth, height: window.innerHeight }
+        await page.viewport(viewportWidth, viewportHeight)
+        mountPricingSection(containerWidth, POPULAR_TEXT)
+
+        const monthly = page.getByRole('tab', { name: 'Monthly' })
+        const annually = page.getByRole('tab', { name: 'Annually' })
+        const firstTab = monthly.element() as HTMLButtonElement
+        firstTab.focus()
+        await expect.element(monthly).toHaveFocus()
+
+        for (const key of ['ArrowRight', 'Home', 'End', 'ArrowLeft']) {
+            const isAnnual = key === 'ArrowRight' || key === 'End'
+            const active = isAnnual ? annually : monthly
+            await userEvent.keyboard(`{${key}}`)
+            await expect.element(active).toHaveFocus()
+            await expect.element(active).toHaveAttribute('aria-selected', 'true')
+            await expect.element(page.getByText(isAnnual ? '$15' : '$19', { exact: true })).toBeVisible()
+            const label = isAnnual ? en.pricingSection.perMonthBilledAnnually : en.pricingSection.perMonth
+            await expect.element(page.getByText(label, { exact: true }).first()).toBeVisible()
+            await userEvent.keyboard('{Enter}')
+            await expect.element(active).toHaveAttribute('aria-selected', 'true')
+        }
+    })
+
+    it('limits plan activation to the purchase buttons', async () => {
+        const onPlanSelect = vi.fn()
+        mountPricingSection(1024, POPULAR_TEXT, () => ({ onPlanSelect }))
+        expect(page.getByRole('button').all()).toHaveLength(plans.length)
+
+        await page.getByRole('heading', { name: 'Pro', exact: true }).click()
+        expect(onPlanSelect).not.toHaveBeenCalled()
+        const purchase = page.getByRole('button', { name: 'Go Pro' })
+        await purchase.click()
+        await userEvent.keyboard('{Enter}')
+        await userEvent.keyboard(' ')
+        expect(onPlanSelect.mock.calls).toEqual([['Pro'], ['Pro'], ['Pro']])
+    })
+
+    it('uses the focused tab for arrow navigation after a declined pointer request', async () => {
+        const requestUpdate = vi.fn()
+        mountPricingSection(650, POPULAR_TEXT, () => ({ modelValue: 'monthly', 'onUpdate:modelValue': requestUpdate }))
+        const monthly = page.getByRole('tab', { name: 'Monthly' })
+        await page.getByRole('tab', { name: 'Annually' }).click()
+        await expect.element(monthly).toHaveAttribute('aria-selected', 'true')
+        await userEvent.keyboard('{ArrowLeft}')
+        expect(requestUpdate.mock.calls).toEqual([['annually']])
+        await expect.element(monthly).toHaveFocus()
+    })
+
+    it('moves focus with delayed parent billing updates only while the toggle retains focus', async () => {
+        const modelValue = ref<'monthly' | 'annually'>('monthly')
+        const requestUpdate = vi.fn()
+        mountPricingSection(650, POPULAR_TEXT, () => ({ modelValue: modelValue.value, 'onUpdate:modelValue': requestUpdate }))
+        const monthly = page.getByRole('tab', { name: 'Monthly' })
+        const annually = page.getByRole('tab', { name: 'Annually' })
+
+        await monthly.click()
+        await userEvent.keyboard('{ArrowRight}')
+        expect(requestUpdate.mock.calls).toEqual([['annually']])
+        await expect.element(monthly).toHaveFocus()
+
+        modelValue.value = 'annually'
+        await expect.element(annually).toHaveFocus()
+        await userEvent.keyboard('{Enter}')
+        expect(requestUpdate.mock.calls).toEqual([['annually']])
+
+        await userEvent.keyboard('{Home}')
+        expect(requestUpdate.mock.calls).toEqual([['annually'], ['monthly']])
+        await userEvent.tab()
+        const buy = page.getByRole('button', { name: 'Get Started' })
+        await expect.element(buy).toHaveFocus()
+        modelValue.value = 'monthly'
+        await expect.element(monthly).toHaveAttribute('aria-selected', 'true')
+        await expect.element(buy).toHaveFocus()
     })
 })
