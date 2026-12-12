@@ -14,7 +14,7 @@ import {
     CONFIG_FILES,
     CSS_LOCATIONS,
     REGISTRY_PATH_PREFIXES,
-    REGISTRY_UTILS_EXTENSION,
+    UTILS_FILE_EXTENSIONS,
 } from './constants.js';
 import { CliError } from './error.js';
 import { isSafePath } from './security.js';
@@ -34,8 +34,12 @@ import { ComponentScanner } from './component-scanner.js';
 import { missingConfigError, readConfigOptional, validateBrutalistConfig } from './config.js';
 import { isRegistryUtilsModule, transformRegistryImports, type RegistryImportProjectionOptions } from './project-imports.js';
 
-const UTILS_FILE_EXTENSIONS: readonly string[] = [REGISTRY_UTILS_EXTENSION, '.js', '.mts', '.mjs', '.cjs'];
 const CONVENTIONAL_ALIAS = /^(@[^/]*|~)\//;
+
+export interface ProjectUtilityFile {
+    readonly path: string;
+    readonly exists: boolean;
+}
 
 export interface ProjectEnvironmentInfo {
     projectType: ProjectType;
@@ -43,6 +47,11 @@ export interface ProjectEnvironmentInfo {
     workspaceRoot: string | null;
     hasSrc: boolean;
     isNuxt: boolean;
+}
+
+interface ProjectResolutionState {
+    readonly env: ProjectEnvironmentInfo;
+    readonly tsConfig: ResolvedTsConfig | null;
 }
 
 export interface ProjectContextOptions {
@@ -66,30 +75,29 @@ function validateProjectConfigOverride(config: BrutalistConfig): void {
 export class ProjectContext {
     readonly cwd: string;
     readonly fs: FileSystemAdapter;
-    readonly env: ProjectEnvironmentInfo;
-    readonly tsConfig: ResolvedTsConfig | null;
     readonly auditLog: AuditLogStorage;
 
+    private resolution: ProjectResolutionState;
+    private readonly loadOptions: ProjectContextOptions;
     private _config?: BrutalistConfig;
     private _registryClient?: RegistryClient;
     private _aliasesCache?: AliasConfig;
     private _componentsDirCache?: string;
-    private _utilsFilePathCache?: string;
 
     private constructor(
         cwd: string,
         fsAdapter: FileSystemAdapter,
         env: ProjectEnvironmentInfo,
         tsConfig: ResolvedTsConfig | null,
-        config?: BrutalistConfig,
-        registryClient?: RegistryClient,
+        config: BrutalistConfig | undefined,
+        options: ProjectContextOptions,
     ) {
         this.cwd = path.resolve(cwd);
         this.fs = fsAdapter;
-        this.env = env;
-        this.tsConfig = tsConfig;
+        this.resolution = { env, tsConfig };
         this._config = config;
-        this._registryClient = registryClient;
+        this.loadOptions = { ...options, fs: fsAdapter };
+        this._registryClient = options.registryClient;
         this.auditLog = new AuditLogStorage({ fs: fsAdapter, cwd: this.cwd });
     }
 
@@ -116,6 +124,14 @@ export class ProjectContext {
 
     get config(): BrutalistConfig | undefined {
         return this._config;
+    }
+
+    get env(): ProjectEnvironmentInfo {
+        return this.resolution.env;
+    }
+
+    get tsConfig(): ResolvedTsConfig | null {
+        return this.resolution.tsConfig;
     }
 
     get isConfigured(): boolean {
@@ -167,20 +183,29 @@ export class ProjectContext {
         }
 
         if (options.configOverride != null) validateProjectConfigOverride(options.configOverride);
-        return new ProjectContext(resolvedCwd, fsAdapter, env, tsConfig, config, options.registryClient);
+        return new ProjectContext(resolvedCwd, fsAdapter, env, tsConfig, config, options);
     }
 
-    bindConfig(config: BrutalistConfig): void {
+    /** 重新加载项目解析状态，并沿用调用方指定的配置来源。 */
+    reload(): Promise<ProjectContext> {
+        return ProjectContext.loadUninitialized(this.cwd, this.loadOptions);
+    }
+
+    bindConfig(config: BrutalistConfig, options: { source?: 'project' | 'override'; resolution?: ProjectResolutionState } = {}): void {
         validateProjectConfigOverride(config);
         this._config = config;
+        this.loadOptions.configOverride = options.source === 'project' ? undefined : config;
+        if (options.resolution) {
+            const { env, tsConfig } = options.resolution;
+            this.resolution = { env, tsConfig };
+        }
         this.clearDerivedCaches();
     }
 
     private clearDerivedCaches(): void {
-        this._registryClient = undefined;
+        this._registryClient = this.loadOptions.registryClient;
         this._aliasesCache = undefined;
         this._componentsDirCache = undefined;
-        this._utilsFilePathCache = undefined;
     }
 
     async resolveTargetPath(registryPath: string): Promise<string> {
@@ -276,17 +301,13 @@ export class ProjectContext {
     }
 
     async resolveUtilsFilePath(): Promise<string> {
-        if (this._utilsFilePathCache) return this._utilsFilePathCache;
-        const basePath = await this.resolveUtilsBasePath();
-        const resolved = basePath.endsWith(REGISTRY_UTILS_EXTENSION) ? basePath : basePath + REGISTRY_UTILS_EXTENSION;
-        await this.assertSafePath(resolved);
-        this._utilsFilePathCache = resolved;
-        return resolved;
+        return (await this.resolveProjectUtilityFile()).path;
     }
 
-    async resolveProjectUtilityFile(): Promise<{ path: string; exists: boolean }> {
+    async resolveProjectUtilityFile(): Promise<ProjectUtilityFile> {
         const basePath = await this.resolveUtilsBasePath();
-        const candidates = UTILS_FILE_EXTENSIONS.includes(path.extname(basePath))
+        const hasExtension = UTILS_FILE_EXTENSIONS.includes(path.extname(basePath));
+        const candidates = hasExtension
             ? [basePath]
             : UTILS_FILE_EXTENSIONS.map(extension => basePath + extension);
         for (const candidate of candidates) {
@@ -295,7 +316,7 @@ export class ProjectContext {
                 return { path: candidate, exists: true };
             }
         }
-        const isJavaScriptProject = !UTILS_FILE_EXTENSIONS.includes(path.extname(basePath))
+        const isJavaScriptProject = !hasExtension
             && await this.fs.pathExists(path.join(this.cwd, CONFIG_FILES.tsconfig[1]))
             && !await this.fs.pathExists(path.join(this.cwd, CONFIG_FILES.tsconfig[0]));
         const target = isJavaScriptProject ? basePath + '.js' : candidates[0];
@@ -305,9 +326,7 @@ export class ProjectContext {
 
     async resolveStyleFilePath(): Promise<string> {
         if (this._config?.tailwind?.css) {
-            const configured = path.join(this.cwd, this._config.tailwind.css);
-            await this.assertSafePath(configured);
-            return configured;
+            return this.resolveAliasPath(this._config.tailwind.css.trim());
         }
         const locations = CSS_LOCATIONS[this.env.projectType];
         for (const loc of locations) {

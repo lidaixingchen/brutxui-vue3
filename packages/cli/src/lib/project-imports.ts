@@ -3,7 +3,7 @@ import { DEFAULT_LIB_EXCLUDE } from 'brutx-shared-vue';
 import { getModuleDependencyKind, getModuleDependencyResolutionMode, isStyleReference, SfcAstEngine, type ImportRewriteContext, type ModuleReference } from 'brutx-shared-vue/ast';
 import { createModuleResolver, decodeStyleAssetPath, getModuleFileExtension, getModuleSpecifierPath, isModuleExtensionSubstitution } from 'brutx-shared-vue/module-resolver';
 import { toPosixPath } from 'brutx-shared-vue/path';
-import { REGISTRY_IMPORT_ROOT, REGISTRY_PATH_PREFIXES, REGISTRY_UTILS_EXTENSION, REGISTRY_UTILS_MODULE } from './constants.js';
+import { REGISTRY_IMPORT_ROOT, REGISTRY_PATH_PREFIXES, REGISTRY_UTILS_EXTENSION, REGISTRY_UTILS_MODULE, UTILS_FILE_EXTENSIONS } from './constants.js';
 import type { AliasConfig } from './types.js';
 
 const importPrefixes = {
@@ -40,13 +40,26 @@ export function registryImportAlias(specifier: string): ImportPrefix | 'utils' |
     return importPrefixKeys.find(key => specifier.startsWith(importPrefixes[key]));
 }
 
+export function utilityImportExtension(requestedPath: string, installedFile: string): string {
+    const installedExtension = getModuleFileExtension(installedFile);
+    if (!UTILS_FILE_EXTENSIONS.includes(installedExtension) || installedExtension === REGISTRY_UTILS_EXTENSION) {
+        return getModuleFileExtension(requestedPath);
+    }
+    return installedExtension === '.mts' ? '.mjs' : installedExtension;
+}
+
+export function replaceUtilityExtension(filename: string, extension: string): string {
+    const current = path.extname(filename);
+    const stem = UTILS_FILE_EXTENSIONS.includes(current) ? filename.slice(0, -current.length) : filename;
+    return stem + extension;
+}
+
 function projectUtilsImport(specifier: string, alias: string, exact: boolean): string {
-    if (exact) return alias + specifier.slice(getModuleSpecifierPath(specifier).length);
-    const suffix = specifier.slice(UTILS_IMPORT.length);
-    const target = suffix.startsWith('.') && alias.endsWith(REGISTRY_UTILS_EXTENSION)
-        ? alias.slice(0, -REGISTRY_UTILS_EXTENSION.length)
-        : alias;
-    return target + suffix;
+    const requested = getModuleSpecifierPath(specifier);
+    const suffix = specifier.slice(requested.length);
+    const extension = utilityImportExtension(requested, alias);
+    if (exact || !extension) return alias + suffix;
+    return replaceUtilityExtension(alias, extension) + suffix;
 }
 
 export function registryImportProjectionKey({ specifier, kind }: Pick<ImportRewriteContext, 'specifier' | 'kind'>): string {

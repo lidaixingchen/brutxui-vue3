@@ -89,6 +89,26 @@ describe('add service', () => {
         expect(await fs.readFile(result.path, 'utf-8')).toContain('export function cn');
     });
 
+    it('creates a shared JavaScript utility through the public helper', async () => {
+        await fs.rename(path.join(tmpDir, 'tsconfig.json'), path.join(tmpDir, 'jsconfig.json'));
+        await fs.writeJson(path.join(tmpDir, 'package.json'), { type: 'commonjs' });
+        const result = await ensureUtilsFile(tmpDir, { ...config, sharedBase: '@/foundation' });
+
+        expect(result).toEqual({ path: path.join(tmpDir, 'src/foundation/utils.js'), created: true });
+        const contents = await fs.readFile(result.path, 'utf8');
+        expect(contents).toContain('module.exports.cn = cn;');
+        expect(contents).toContain('module.exports.FOCUS_RING_CLASSES = FOCUS_RING_CLASSES;');
+    });
+
+    it('adopts a utility created after the context first resolves its path', async () => {
+        const javaScriptUtility = path.join(tmpDir, 'src/shared/cn.js');
+        expect(await context.resolveUtilsFilePath()).toBe(path.join(tmpDir, 'src/shared/cn.ts'));
+        await fs.outputFile(javaScriptUtility, 'export const cn = () => "existing";\n');
+
+        expect(await ensureUtilsFile(context)).toEqual({ path: javaScriptUtility, created: false });
+        expect(await fs.readdir(path.dirname(javaScriptUtility))).toEqual(['cn.js']);
+    });
+
     it('resolves components and deduplicates npm dependencies', async () => {
         const cardFiles = [{
             path: 'components/ui/card/Card.vue',

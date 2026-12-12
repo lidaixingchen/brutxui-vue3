@@ -1,5 +1,4 @@
 import type { AddOptions, BrutalistConfig, RegistryItem } from '../types.js';
-import { UTILS_TEMPLATE } from '../constants.js';
 import { createRegistryDeliveryProjection, projectRegistryFiles } from '../component-files.js';
 import { ProjectContext } from '../project-context.js';
 import { FileTransaction } from '../file-transaction.js';
@@ -8,6 +7,7 @@ import { CliError } from '../error.js';
 import type { FileSystemAdapter } from '../fs/file-system-adapter.js';
 import { MergeExecutor } from '../merge/merge-executor.js';
 import { RegistryClient } from '../registry-client.js';
+import { renderUtilityTemplate } from '../utils-source.js';
 
 export interface ComponentResolutionResult {
     items: RegistryItem[];
@@ -103,8 +103,8 @@ export async function ensureUtilsFile(
         } catch (error) {
             const code = (error as NodeJS.ErrnoException)?.code;
             if (!transaction && (code === 'EACCES' || code === 'EPERM' || code === 'EROFS') && !await write.hasProjectWriteLock()) {
-                const utilsPath = await context.resolveUtilsFilePath();
-                if (await context.fs.pathExists(utilsPath) && !await write.hasProjectWriteLock() && await context.fs.pathExists(utilsPath)) {
+                const { path: utilsPath, exists } = await context.resolveProjectUtilityFile();
+                if (exists && !await write.hasProjectWriteLock() && await context.fs.pathExists(utilsPath)) {
                     finishBatch();
                     await write.rollback();
                     return { path: utilsPath, created: false };
@@ -112,12 +112,11 @@ export async function ensureUtilsFile(
             }
             throw error;
         }
-        const utilsPath = await context.resolveUtilsFilePath();
-        const created = !await context.fs.pathExists(utilsPath);
-        if (created) await write.writeFile(utilsPath, UTILS_TEMPLATE);
+        const { path: utilsPath, exists } = await context.resolveProjectUtilityFile();
+        if (!exists) await write.writeFile(utilsPath, await renderUtilityTemplate(context, utilsPath));
         finishBatch();
         if (!transaction) await write.commit();
-        return { path: utilsPath, created };
+        return { path: utilsPath, created: !exists };
     } catch (error) {
         finishBatch();
         if (!transaction) throw await rollbackComponentWrite(write, error, 0);

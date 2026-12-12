@@ -135,6 +135,22 @@ describe('ProjectContext', () => {
         await expect(ProjectContext.load(projectCwd, { fs })).rejects.toMatchObject({ code: 'CONFIG_NOT_FOUND' });
     });
 
+    it('reloads TypeScript paths and keeps the configured project or override source', async () => {
+        const project = await ProjectContext.load(projectCwd, { fs });
+        const override = await ProjectContext.load(projectCwd, { fs, configOverride: sampleConfig });
+        const bound = await ProjectContext.loadUninitialized(projectCwd, { fs, configOverride: null });
+        bound.bindConfig(sampleConfig);
+        const latest = { ...sampleConfig, aliases: { ...sampleConfig.aliases, utils: '@/tools/helper' } };
+        await fs.writeJson(path.join(projectCwd, 'tsconfig.json'), { compilerOptions: { paths: { '@/*': ['./next/*'] } } });
+        await fs.writeJson(path.join(projectCwd, 'components.json'), latest);
+
+        expect(await (await project.reload()).resolveUtilsFilePath()).toBe(path.join(projectCwd, 'next/tools/helper.ts'));
+        for (const context of [override, bound]) {
+            expect(await (await context.reload()).resolveUtilsFilePath()).toBe(path.join(projectCwd, 'next/lib/utils.ts'));
+        }
+        expect(await project.resolveUtilsFilePath()).toBe(path.join(projectCwd, 'src/lib/utils.ts'));
+    });
+
     it('should load uninitialized project and support bindConfig', async () => {
         await fs.remove(path.join(projectCwd, 'components.json'));
 
@@ -279,6 +295,25 @@ describe('ProjectContext', () => {
             });
         },
     );
+
+    it.each([
+        ['ts', 'js'], ['js', 'js'], ['mts', 'mjs'], ['mjs', 'mjs'], ['cjs', 'cjs'],
+    ])('projects an explicit .%s utility alias consistently with registry delivery', async (extension, runtime) => {
+        const context = await ProjectContext.load(projectCwd, {
+            fs,
+            configOverride: {
+                ...sampleConfig,
+                aliases: { ...sampleConfig.aliases, utils: `@/tools/classnames.${extension}` },
+            },
+        });
+        const source = "export { cn } from '@/lib/utils.js?mode=test#utility'";
+        const expected = `export { cn } from '@/tools/classnames.${runtime}?mode=test#utility'`;
+        expect(context.transformImports(source, 'index.ts')).toBe(expected);
+        const [projected] = await projectRegistryFiles(context, [{
+            path: 'components/ui/demo/index.ts', type: 'registry:ui', content: source,
+        }]);
+        expect(projected.content).toBe(expected);
+    });
 
     it('retargets Registry-relative references that cross installation directories', async () => {
         const context = await ProjectContext.load(projectCwd, {

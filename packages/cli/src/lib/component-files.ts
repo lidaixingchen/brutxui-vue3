@@ -1,8 +1,8 @@
 import path from 'path';
 import { isStyleReference, requiresRuntimeModule, SfcAstEngine, transformImportsInternal, type ModuleReference } from 'brutx-shared-vue/ast';
 import { decodeStyleAssetPath, encodeStyleAssetPath, getModuleFileExtension, getModuleSpecifierPath } from 'brutx-shared-vue/module-resolver';
-import { REGISTRY_IMPORT_ROOT, REGISTRY_UTILS_EXTENSION } from './constants.js';
-import { createRegistryImportAliasProjection, createRegistryRelativeImportResolver, registryImportAlias, registryImportProjectionKey, type RegistryRelativeImportResolver } from './project-imports.js';
+import { REGISTRY_IMPORT_ROOT, REGISTRY_UTILS_MODULE } from './constants.js';
+import { createRegistryImportAliasProjection, createRegistryRelativeImportResolver, isRegistryUtilsModule, registryImportAlias, registryImportProjectionKey, replaceUtilityExtension, utilityImportExtension, type RegistryRelativeImportResolver } from './project-imports.js';
 import type { ProjectContext } from './project-context.js';
 import { parseComponentSpecifier } from './registry-client.js';
 import type { BrutxManifest, InstalledComponentManifest, RegistryItem } from './types.js';
@@ -12,7 +12,18 @@ export interface PlannedComponentSource {
     content: string;
 }
 
+export interface ProjectedRegistryFile {
+    readonly registryPath: string;
+    readonly absolutePath: string;
+    readonly relativePath: string;
+    readonly content: string;
+    readonly imports: Readonly<Record<string, string>>;
+}
+
+export type ProjectedRegistryFiles = readonly ProjectedRegistryFile[];
+
 interface RegistryFileProjectionOptions {
+    utilsPath?: string;
     resolveRelativeImport?: RegistryRelativeImportResolver;
     installedRelativeTargets?: ReadonlyMap<string, string>;
 }
@@ -35,12 +46,17 @@ function relativeModuleTarget(requestedPath: string, registryPath: string, insta
     return stem + getModuleFileExtension(requestedPath);
 }
 
+function resolveDeliveryPath(context: ProjectContext, registryPath: string, utilsPath?: string): Promise<string> {
+    if (utilsPath && isRegistryUtilsModule(registryPath)) return Promise.resolve(utilsPath);
+    return context.resolveTargetPath(registryPath);
+}
+
 async function projectImportPaths(
     context: ProjectContext,
     references: readonly ModuleReference[],
     registryImporter: string,
     absolutePath: string,
-    { resolveRelativeImport, installedRelativeTargets }: RegistryFileProjectionOptions,
+    { resolveRelativeImport, installedRelativeTargets, utilsPath }: RegistryFileProjectionOptions,
 ): Promise<ReadonlyMap<string, string>> {
     const projected = new Map<string, string>();
     const unique = new Map<string, ModuleReference>();
@@ -52,18 +68,22 @@ async function projectImportPaths(
     const { aliases, sharedBase } = context.requireConfig();
     const exactUtilsAlias = context.hasExactUtilsAlias();
     const projectAlias = createRegistryImportAliasProjection(aliases, sharedBase, undefined, { exactUtilsAlias });
+    const utilityAlias = projectAlias(`${REGISTRY_IMPORT_ROOT}${REGISTRY_UTILS_MODULE}`, 'utils');
     await Promise.all([...unique].map(async ([key, reference]) => {
         const { kind, specifier } = reference;
         const alias = registryImportAlias(specifier);
         const canonical = getModuleSpecifierPath(specifier);
         const suffix = specifier.slice(canonical.length);
         const isCssUrl = kind === 'style-asset';
+        const isAsset = kind === 'template-asset' || isStyleReference(kind);
         if (!alias) {
             const relativeImport = resolveRelativeImport?.(registryImporter, reference);
             if (!relativeImport) return;
             const { authoredPath, requestedPath, registryPath } = relativeImport;
-            const installedFile = installedRelativeTargets?.get(registryPath) ?? await context.resolveTargetPath(registryPath);
-            const target = relativeModuleTarget(requestedPath, registryPath, installedFile);
+            const installedFile = installedRelativeTargets?.get(registryPath) ?? await resolveDeliveryPath(context, registryPath, utilsPath);
+            const target = !isAsset && isRegistryUtilsModule(registryPath)
+                ? replaceUtilityExtension(installedFile, utilityImportExtension(requestedPath, installedFile))
+                : relativeModuleTarget(requestedPath, registryPath, installedFile);
             if (path.resolve(path.dirname(absolutePath), authoredPath) === target) return;
             const relative = relativeImportPath(absolutePath, target);
             projected.set(key, (isCssUrl ? encodeStyleAssetPath(relative) : relative) + suffix);
@@ -71,13 +91,15 @@ async function projectImportPaths(
         }
 
         const registryPath = canonical.slice(REGISTRY_IMPORT_ROOT.length);
-        const installedFile = await context.resolveTargetPath(isCssUrl ? decodeStyleAssetPath(registryPath) : registryPath);
-        const isAsset = kind === 'template-asset' || isStyleReference(kind);
-        const target = alias === 'utils' && !isAsset
-            ? installedFile.slice(0, -REGISTRY_UTILS_EXTENSION.length) + getModuleFileExtension(canonical)
+        const installedFile = await resolveDeliveryPath(context, isCssUrl ? decodeStyleAssetPath(registryPath) : registryPath, utilsPath);
+        const utilityExtension = alias === 'utils' && !isAsset ? utilityImportExtension(canonical, installedFile) : undefined;
+        const target = utilityExtension !== undefined
+            ? replaceUtilityExtension(installedFile, utilityExtension)
             : installedFile;
         if (!isAsset) {
-            const candidate = projectAlias(specifier, alias);
+            const candidate = utilityExtension && !exactUtilsAlias
+                ? replaceUtilityExtension(utilityAlias, utilityExtension) + suffix
+                : projectAlias(specifier, alias);
             if ((alias === 'utils' && exactUtilsAlias)
                 || await context.resolvesModuleAlias(getModuleSpecifierPath(candidate), target, installedFile)) {
                 projected.set(key, candidate);
@@ -95,7 +117,7 @@ export async function projectRegistryFile(
     file: RegistryItem['files'][number],
     absolutePath: string,
     options: RegistryFileProjectionOptions = {},
-) {
+): Promise<ProjectedRegistryFile> {
     const analysis = SfcAstEngine.analyzeModules(file.content, file.path);
     const imports: Record<string, string> = {};
     let content = file.content;
@@ -124,12 +146,12 @@ export async function projectRegistryFiles(
 ) {
     const resolveRelativeImport = options.resolveRelativeImport ?? createRegistryRelativeImportResolver(context.cwd, files.map(file => file.path));
     return Promise.all(files.map(async file => {
-        const absolutePath = await context.resolveTargetPath(file.path.replace(/\\/g, '/'));
+        const absolutePath = await resolveDeliveryPath(context, file.path.replace(/\\/g, '/'), options.utilsPath);
         return projectRegistryFile(context, file, absolutePath, { ...options, resolveRelativeImport });
     }));
 }
 
-export function createRegistryDeliveryProjection(context: ProjectContext, items: readonly RegistryItem[]) {
+export function createRegistryDeliveryProjection(context: ProjectContext, items: readonly RegistryItem[], utilsPath?: string) {
     const byName = new Map(items.map(item => [item.name, item] as const));
     return (item: RegistryItem) => {
         const pending = [item];
@@ -145,7 +167,7 @@ export function createRegistryDeliveryProjection(context: ProjectContext, items:
                 pending.push(dependency);
             }
         }
-        return { resolveRelativeImport: createRegistryRelativeImportResolver(context.cwd, paths) };
+        return { utilsPath, resolveRelativeImport: createRegistryRelativeImportResolver(context.cwd, paths) };
     };
 }
 
