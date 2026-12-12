@@ -1,102 +1,73 @@
 # 反馈与浮层组件
 
+查找组件的 npm 入口和 CLI 安装名，见[组件索引](../components.md)。下列模板片段可按索引补齐导入。
+
 ## Dialog
 
-模态对话框，基于 reka-ui Dialog 原语构建。
+用对话框承载编辑、详情等任务。从 `reka-ui` 导入 `DialogRoot`、`DialogTrigger` 和按需使用的 `DialogClose`。从 BrutxUI 导入面板、标题及描述。面板已包含传送层和遮罩。
 
 ```vue
-<Dialog>
-  <DialogTrigger as-child><Button>打开</Button></DialogTrigger>
-  <DialogContent>
-    <DialogHeader>
-      <DialogTitle>标题</DialogTitle>
-      <DialogDescription>描述</DialogDescription>
-    </DialogHeader>
-    内容
-    <DialogFooter>
-      <Button variant="outline">取消</Button>
-      <Button variant="primary">确认</Button>
-    </DialogFooter>
-  </DialogContent>
-</Dialog>
+<script setup lang="ts">
+import { DialogClose, DialogRoot, DialogTrigger } from 'reka-ui'
+import {
+  Button, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+} from 'brutx-ui-vue'
+</script>
+
+<template>
+  <DialogRoot>
+    <DialogTrigger as-child><Button>查看设置</Button></DialogTrigger>
+    <DialogContent>
+      <DialogHeader>
+        <DialogTitle>项目设置</DialogTitle>
+        <DialogDescription>查看当前项目的可见范围。</DialogDescription>
+      </DialogHeader>
+      <p>项目仅对团队成员可见。</p>
+      <DialogFooter>
+        <DialogClose as-child><Button variant="outline">完成</Button></DialogClose>
+      </DialogFooter>
+    </DialogContent>
+  </DialogRoot>
+</template>
 ```
 
-子组件：Dialog, DialogTrigger, DialogPortal, DialogClose, DialogOverlay, DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogDescription, DialogEnhanced
+用根节点的 `v-model:open` 在业务操作完成后改变打开状态，或用 `default-open` 指定初始状态。`DialogContent` 支持 `size` 为 `sm`、`default`、`lg`、`xl` 或 `full`，并默认显示右上角关闭按钮。
 
-### Dialog Props
-
-| 属性 | 类型 | 默认值 | 说明 |
-|------|------|--------|------|
-| `open` | `boolean` | — | 受控的打开状态 |
-| `defaultOpen` | `boolean` | `false` | 非受控模式下的默认打开状态 |
-| `modal` | `boolean` | `true` | 是否为模态对话框 |
-
-### DialogContent Props
-
-| 属性 | 类型 | 默认值 | 说明 |
-|------|------|--------|------|
-| `size` | `'sm' \| 'default' \| 'lg' \| 'xl' \| 'full'` | `'default'` | 对话框尺寸 |
-| `showCloseButton` | `boolean` | `true` | 是否显示关闭按钮 |
-| `class` | `string` | — | 自定义样式类 |
-
-### DialogEnhanced（可拖拽/可调整大小）
-
-| 属性 | 类型 | 默认值 | 说明 |
-| --- | --- | --- | --- |
-| `draggable` | `boolean` | `false` | 是否可拖拽 |
-| `dragHandle` | `string \| HTMLElement` | — | 拖拽手柄（CSS 选择器或元素） |
-| `bounds` | `'viewport' \| 'parent' \| object` | `'viewport'` | 拖拽与缩放边界限制 |
-| `resizable` | `boolean` | `false` | 是否可调整大小 |
-| `minWidth` | `number` | `200` | 最小宽度 |
-| `minHeight` | `number` | `150` | 最小高度 |
-| `maxWidth` | `number` | — | 最大宽度 |
-| `maxHeight` | `number` | — | 最大高度 |
-| `aspectRatio` | `number` | — | 保持固定宽高比缩放 |
-| `fullscreen` | `boolean` | `false` | 全屏模式（占满整个视口） |
-| `beforeClose` | `() => boolean \| Promise<boolean>` | — | 关闭前钩子（支持同步/异步布尔返回值） |
-| `destroyOnClose` | `boolean` | `false` | 关闭后销毁内容 |
-| `zIndex` | `number` | — | 自定义层级 |
-
-### Dialog 事件
-
-| 事件 | 参数 | 说明 |
-| --- | --- | --- |
-| `update:open` | `boolean` | 对话框打开状态变化时触发 |
-| `open` | — | 对话框开始打开时触发 |
-| `opened` | — | 对话框打开动画完成时触发 |
-| `close` | — | 对话框开始关闭时触发 |
-| `closed` | — | 对话框关闭动画完成时触发 |
+需要拖动、缩放或占满视口时，用 `DialogEnhanced` 替换 `DialogContent`。按需启用 `draggable`、`resizable` 或 `fullscreen`，用 `drag-handle` 指定拖动区域。传入 `before-close` 并返回 `false` 可阻止面板自身发起的关闭。增强面板提供 `open`、`close` 和 `update:open` 事件。命令式打开见[浮层与应用上下文](../composables.md#命令式浮层与应用上下文)。
 
 ## AlertDialog
 
-确认弹窗，基于 reka-ui AlertDialog 原语构建。
+用于要求用户明确选择的确认流程。从 `reka-ui` 导入 `AlertDialogRoot` 和 `AlertDialogTrigger`，从 BrutxUI 导入面板、标题、描述和按钮。
 
 ```vue
-<AlertDialog>
-  <AlertDialogTrigger as-child><Button variant="danger">删除</Button></AlertDialogTrigger>
-  <AlertDialogContent>
-    <AlertDialogHeader>
-      <AlertDialogTitle>确认删除？</AlertDialogTitle>
-      <AlertDialogDescription>此操作不可撤销。</AlertDialogDescription>
-    </AlertDialogHeader>
-    <AlertDialogFooter>
-      <AlertDialogCancel>取消</AlertDialogCancel>
-      <AlertDialogAction>确认删除</AlertDialogAction>
-    </AlertDialogFooter>
-  </AlertDialogContent>
-</AlertDialog>
+<script setup lang="ts">
+import { AlertDialogRoot, AlertDialogTrigger } from 'reka-ui'
+import {
+  AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, Button,
+} from 'brutx-ui-vue'
+
+const emit = defineEmits<{ remove: [] }>()
+</script>
+
+<template>
+  <AlertDialogRoot>
+    <AlertDialogTrigger as-child><Button variant="danger">删除</Button></AlertDialogTrigger>
+    <AlertDialogContent>
+      <AlertDialogHeader>
+        <AlertDialogTitle>确认删除？</AlertDialogTitle>
+        <AlertDialogDescription>删除后无法恢复。</AlertDialogDescription>
+      </AlertDialogHeader>
+      <AlertDialogFooter>
+        <AlertDialogCancel>取消</AlertDialogCancel>
+        <AlertDialogAction variant="danger" @click="emit('remove')">确认删除</AlertDialogAction>
+      </AlertDialogFooter>
+    </AlertDialogContent>
+  </AlertDialogRoot>
+</template>
 ```
 
-子组件：AlertDialog, AlertDialogTrigger, AlertDialogPortal, AlertDialogContent, AlertDialogHeader, AlertDialogFooter, AlertDialogTitle, AlertDialogDescription, AlertDialogAction, AlertDialogCancel
-
-### AlertDialogAction Props
-
-| 属性 | 类型 | 默认值 | 说明 |
-|------|------|--------|------|
-| `variant` | `'default' \| 'primary' \| 'secondary' \| 'accent' \| 'danger' \| 'success' \| 'outline' \| 'ghost' \| 'link'` | `'default'` | 按钮变体 |
-| `class` | `string` | — | 自定义样式类 |
-
-> AlertDialogCancel 使用硬编码的 `variant: 'outline'`。
+选择 `AlertDialogAction` 或 `AlertDialogCancel` 后关闭弹窗。示例通过 `remove` 将删除操作交给父组件。
 
 ## Alert
 
@@ -119,7 +90,7 @@
 
 | 属性 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
-| `variant` | `'default' \| 'primary' \| 'secondary' \| 'success' \| 'warning' \| 'danger' \| 'info'` | `'default'` | 警告框变体类型 |
+| `variant` | `'default' \| 'primary' \| 'secondary' \| 'success' \| 'warning' \| 'danger' \| 'info' \| 'danger-subtle' \| 'info-subtle' \| 'primary-subtle' \| 'secondary-subtle' \| 'success-subtle' \| 'warning-subtle'` | `'default'` | 警告框变体类型 |
 | `closable` | `boolean` | `false` | 是否显示关闭按钮 |
 | `class` | `string` | — | 自定义样式类 |
 
@@ -160,7 +131,7 @@ function notify() {
 </script>
 
 <template>
-  <Button @click="notify">显示通知</Button>
+  <Button v-on="{ click: notify }">显示通知</Button>
   <ToastContainer v-slot="{ toasts }">
     <div v-for="{ toast, key, revision, close } in toasts" :key="key">
       <Toast v-bind="toast" :presentation-revision="revision" @close="close" />
@@ -205,38 +176,23 @@ function notify() {
 
 ## Popover
 
-弹出层，基于 reka-ui Popover 原语构建。
+在触发器旁显示补充内容或简短操作。从 `brutx-ui-vue/popover` 导入 `Popover`、`PopoverTrigger` 和 `PopoverContent`。需要独立定位锚点时，从 `reka-ui` 导入 `PopoverAnchor`。
 
 ```vue
-<Popover>
-  <PopoverTrigger as-child><Button>打开</Button></PopoverTrigger>
-  <PopoverContent align="center" :side-offset="8">弹出内容</PopoverContent>
-</Popover>
+<script setup lang="ts">
+import { Button } from 'brutx-ui-vue/button'
+import { Popover, PopoverContent, PopoverTrigger } from 'brutx-ui-vue/popover'
+</script>
+
+<template>
+  <Popover>
+    <PopoverTrigger as-child><Button>查看帮助</Button></PopoverTrigger>
+    <PopoverContent align="start">邀请链接仅供团队成员使用。</PopoverContent>
+  </Popover>
+</template>
 ```
 
-子组件：Popover, PopoverTrigger, PopoverContent, PopoverAnchor
-
-### Popover Props
-
-| 属性 | 类型 | 默认值 | 说明 |
-|------|------|--------|------|
-| `open` | `boolean` | — | 受控的打开状态 |
-| `defaultOpen` | `boolean` | `false` | 非受控模式下的初始打开状态 |
-| `modal` | `boolean` | `false` | 模态模式 |
-
-### PopoverContent Props
-
-| 属性 | 类型 | 默认值 | 说明 |
-|------|------|--------|------|
-| `align` | `'start' \| 'center' \| 'end'` | `'center'` | 相对于触发器的对齐方式 |
-| `sideOffset` | `number` | `8` | 与触发器的距离（像素） |
-| `class` | `string` | — | 自定义样式类 |
-
-### Popover 事件
-
-| 事件 | 参数 | 说明 |
-| --- | --- | --- |
-| `update:open` | `boolean` | 打开状态变化时触发 |
+用 `v-model:open` 同步打开状态。通过内容的 `align` 和 `side-offset` 调整对齐与间距。
 
 ## Popconfirm
 
@@ -249,7 +205,7 @@ function notify() {
     @confirm="handleConfirm"
     @cancel="handleCancel"
 >
-    <Button variant="destructive">删除</Button>
+    <Button variant="danger">删除</Button>
 </Popconfirm>
 ```
 
@@ -273,108 +229,52 @@ function notify() {
 
 ## Tooltip
 
-工具提示，基于 reka-ui Tooltip 原语构建。需要 `TooltipProvider` 包裹。
+在悬停或键盘聚焦时补充简短说明。将共享设置放在上层 `TooltipProvider`。从 `reka-ui` 导入 `TooltipRoot`、`TooltipTrigger`，从 BrutxUI 导入 `TooltipProvider`、`TooltipContent`。
 
 ```vue
-<TooltipProvider>
-  <Tooltip>
-    <TooltipTrigger as-child><Button>悬停我</Button></TooltipTrigger>
-    <TooltipContent :side-offset="6">提示内容</TooltipContent>
-  </Tooltip>
-</TooltipProvider>
+<script setup lang="ts">
+import { TooltipRoot, TooltipTrigger } from 'reka-ui'
+import { Button, TooltipContent, TooltipProvider } from 'brutx-ui-vue'
+</script>
+
+<template>
+  <TooltipProvider>
+    <TooltipRoot>
+      <TooltipTrigger as-child><Button>复制链接</Button></TooltipTrigger>
+      <TooltipContent>复制后可发给团队成员。</TooltipContent>
+    </TooltipRoot>
+  </TooltipProvider>
+</template>
 ```
 
-子组件：TooltipProvider, Tooltip, TooltipTrigger, TooltipContent
-
-### TooltipProvider Props
-
-| 属性 | 类型 | 默认值 | 说明 |
-|------|------|--------|------|
-| `delayDuration` | `number` | `400` | 打开延迟时间（毫秒） |
-| `skipDelayDuration` | `number` | `300` | 跳过延迟的时间窗口 |
-| `disableHoverableContent` | `boolean` | `false` | 指针移入内容区域是否关闭 |
-| `disabled` | `boolean` | `false` | 是否禁用所有工具提示 |
-
-### Tooltip Props
-
-| 属性 | 类型 | 默认值 | 说明 |
-|------|------|--------|------|
-| `open` | `boolean` | — | 受控的打开状态 |
-| `delayDuration` | `number` | `700` | 覆盖 Provider 的延迟时间 |
-| `disabled` | `boolean` | `false` | 是否禁用此工具提示 |
-
-### TooltipContent Props
-
-| 属性 | 类型 | 默认值 | 说明 |
-|------|------|--------|------|
-| `sideOffset` | `number` | `6` | 与触发器的距离（像素） |
-| `side` | `'top' \| 'right' \| 'bottom' \| 'left'` | `'top'` | 显示方向 |
-| `align` | `'start' \| 'center' \| 'end'` | `'center'` | 相对触发器的对齐方式 |
-| `ariaLabel` | `string` | — | 屏幕阅读器标签 |
-| `class` | `string` | — | 自定义样式类 |
-
-### Tooltip 事件
-
-| 事件 | 参数 | 说明 |
-|------|------|------|
-| `update:open` | `boolean` | 打开状态变化时触发 |
+BrutxUI 的 `TooltipProvider` 默认等待 400 毫秒。调整单个工具提示时，在它的 `TooltipRoot` 上设 `delay-duration`。用 `v-model:open` 同步打开状态，面板的 `side` 和 `side-offset` 控制方位和距离。
 
 ## DropdownMenu
 
-下拉菜单，基于 reka-ui DropdownMenu 原语构建。
+用于将多个操作收进菜单。从 `reka-ui` 导入 `DropdownMenuRoot`、`DropdownMenuTrigger`，从 BrutxUI 导入带样式的面板和菜单项。
 
 ```vue
-<DropdownMenu>
-  <DropdownMenuTrigger as-child><Button>菜单</Button></DropdownMenuTrigger>
-  <DropdownMenuContent :side-offset="6">
-    <DropdownMenuLabel>操作</DropdownMenuLabel>
-    <DropdownMenuSeparator />
-    <DropdownMenuItem>编辑</DropdownMenuItem>
-    <DropdownMenuItem>复制</DropdownMenuItem>
-    <DropdownMenuSeparator />
-    <DropdownMenuItem>删除</DropdownMenuItem>
-  </DropdownMenuContent>
-</DropdownMenu>
+<script setup lang="ts">
+import { DropdownMenuRoot, DropdownMenuTrigger } from 'reka-ui'
+import { Button, DropdownMenuContent, DropdownMenuItem } from 'brutx-ui-vue'
+
+const emit = defineEmits<{ edit: []; remove: [] }>()
+const edit = () => emit('edit')
+const remove = () => emit('remove')
+</script>
+
+<template>
+  <DropdownMenuRoot>
+    <DropdownMenuTrigger as-child><Button>操作</Button></DropdownMenuTrigger>
+    <DropdownMenuContent align="end">
+      <DropdownMenuItem v-on="{ select: edit }">编辑</DropdownMenuItem>
+      <DropdownMenuItem data-tone="danger" v-on="{ select: remove }">删除</DropdownMenuItem>
+    </DropdownMenuContent>
+  </DropdownMenuRoot>
+</template>
 ```
 
-子组件：DropdownMenu, DropdownMenuTrigger, DropdownMenuGroup, DropdownMenuPortal, DropdownMenuSub, DropdownMenuRadioGroup, DropdownMenuContent, DropdownMenuItem, DropdownMenuCheckboxItem, DropdownMenuRadioItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSubTrigger, DropdownMenuSubContent
-
-### DropdownMenuContent Props
-
-| 属性 | 类型 | 默认值 | 说明 |
-|------|------|--------|------|
-| `sideOffset` | `number` | `6` | 菜单内容与触发器之间的间距 |
-| `class` | `string` | — | 自定义样式类 |
-
-### DropdownMenuItem Props
-
-| 属性 | 类型 | 默认值 | 说明 |
-|------|------|--------|------|
-| `inset` | `boolean` | — | 是否缩进显示 |
-| `class` | `string` | — | 自定义样式类 |
-
-### DropdownMenuCheckboxItem Props
-
-| 属性 | 类型 | 默认值 | 说明 |
-|------|------|--------|------|
-| `v-model` | `boolean \| 'indeterminate'` | — | 复选框状态 |
-| `iconSize` | `'xs' \| 'sm' \| 'default' \| 'lg' \| 'xl' \| '2xl'` | `'default'` | 勾选图标尺寸 |
-| `class` | `string` | — | 自定义样式类 |
-
-### DropdownMenuRadioItem Props
-
-| 属性 | 类型 | 默认值 | 说明 |
-|------|------|--------|------|
-| `value` | `string` | —（必填） | 单选项的值 |
-| `class` | `string` | — | 自定义样式类 |
-
-### DropdownMenuSubTrigger Props
-
-| 属性 | 类型 | 默认值 | 说明 |
-|------|------|--------|------|
-| `inset` | `boolean` | — | 是否缩进显示 |
-| `iconSize` | `'xs' \| 'sm' \| 'default' \| 'lg' \| 'xl' \| '2xl'` | `'default'` | 展开图标尺寸 |
-| `class` | `string` | — | 自定义样式类 |
+使用 `select` 处理键盘和指针选中。面板支持 `side-offset`、`align` 与传送目标 `to`。需要勾选项时，用 BrutxUI 的 `DropdownMenuCheckboxItem` 绑定 `v-model`。需要单选项或子菜单时，用 `reka-ui` 的 `DropdownMenuRadioGroup` 或 `DropdownMenuSub` 配合 BrutxUI 的 `DropdownMenuRadioItem` 或 `DropdownMenuSubTrigger`、`DropdownMenuSubContent`。
 
 ## Command
 
@@ -438,12 +338,12 @@ function notify() {
 | `title` | `string` | — | 分组标题文本 |
 | `class` | `string` | — | 自定义样式类 |
 
-### Command 事件
+### 输入与选择事件
 
-| 事件 | 参数 | 说明 |
+| 组件 | 事件 | 参数 |
 | --- | --- | --- |
-| `update:modelValue` | `string` | 输入值变化时触发 |
-| `select` | `string` | 选中项目时触发（CommandItem） |
+| `CommandInput` | `update:modelValue` | 当前搜索词 |
+| `CommandItem` | `select` | 选中项的 `value` |
 
 ### 暴露的 API
 
@@ -519,7 +419,7 @@ async function loadMore(): Promise<void> {
 
 ## Loading
 
-加载遮罩组件与指令。支持局部遮罩、整页遮罩、动态提示语以及服务端渲染（SSR）兼容。
+通过遮罩提示内容正在加载。局部加载可用组件或指令，需要整页遮罩时用组件。
 
 ### 声明式组件
 
@@ -541,7 +441,7 @@ const isLoading = ref<boolean>(true)
 </template>
 ```
 
-### 指令式用法 (v-loading)
+### 局部加载指令
 
 ```vue
 <script setup lang="ts">
@@ -552,7 +452,7 @@ const isLoading = ref<boolean>(true)
 </script>
 
 <template>
-  <div v-loading="isLoading" v-loading-text="'请求中...'" class="p-6">
+  <div v-loading="isLoading" v-bind="{ 'element-loading-text': '请求中...' }" class="p-6">
     <h4>账户资料</h4>
     <p>内容信息...</p>
   </div>
@@ -564,7 +464,7 @@ const isLoading = ref<boolean>(true)
 | 属性 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | `loading` | `boolean` | `false` | 是否显示加载遮罩 |
-| `text` | `string` | `''` | 自定义加载文案 |
+| `text` | `string` | 本地化默认文案 | 自定义加载文案 |
 | `class` | `string` | — | 自定义样式类 |
 
 ### Loading 插槽
@@ -573,18 +473,18 @@ const isLoading = ref<boolean>(true)
 | --- | --- |
 | `default` | 需要被遮罩保护的内容 |
 
-### v-loading 指令修饰属性
+### 指令与宿主属性
 
 | 属性 | 类型 | 说明 |
 | --- | --- | --- |
 | `v-loading` | `boolean` | 绑定加载状态变量，控制遮罩显示 |
-| `v-loading-text` | `string` | 挂载在宿主上的自定义加载文本属性 |
+| `element-loading-text` | `string` | 挂载在宿主上的自定义加载文本属性 |
 
 ---
 
 ## Result
 
-新粗野主义结果反馈组件，用于成功、警告、普通、失败等结果的状态告知。
+集中显示操作结果，并通过 `#extra` 提供后续操作。
 
 ```vue
 <script setup lang="ts">
@@ -609,7 +509,7 @@ import { Result, Button } from 'brutx-ui-vue'
 
 | 属性 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `status` | `'success' \| 'warning' \| 'info' \| 'error'` | `'info'` | 状态类型，决定底盒图标背景色与状态图标 |
+| `status` | `'success' \| 'warning' \| 'info' \| 'error' \| 'empty'` | `'info'` | 状态类型，决定底盒图标背景色与状态图标 |
 | `title` | `string` | — | 主标题文本 |
 | `subTitle` | `string` | — | 副标题文本 |
 | `class` | `string` | — | 自定义 CSS 类 |
@@ -625,9 +525,28 @@ import { Result, Button } from 'brutx-ui-vue'
 
 ---
 
+## Message
+
+用 `useMessage()` 在浏览器交互中显示简短消息。调用时会自动挂载消息容器。
+
+```vue
+<script setup lang="ts">
+import { Button, useMessage } from 'brutx-ui-vue'
+
+const { info } = useMessage()
+const notify = () => info('导出已加入队列')
+</script>
+
+<template>
+  <Button v-on="{ click: notify }">显示消息</Button>
+</template>
+```
+
+也可调用 `success`、`warning` 或 `error`。需要指定时长（毫秒）或关闭按钮时，用 `show({ title, duration, closable })`。这些方法返回一个可手动关闭该条消息的函数。需要在指定位置展示或自定义通知卡片时，使用 [Toast](#toast)。
+
 ## MessageBox
 
-结构化反馈对话框，基于 reka-ui 的 Dialog 原语构建，用于确认提示、状态通知与输入校验。
+需要确认、提示或请求输入时，用 `MessageBox` 组织内容和按钮，或用 `useMessageBox()` 等待用户结果。
 
 ```vue
 <script setup lang="ts">
@@ -635,13 +554,11 @@ import { ref } from 'vue'
 import { Button, MessageBox, useMessageBox } from 'brutx-ui-vue'
 
 const isOpen = ref(false)
-const { confirm, alert, prompt } = useMessageBox()
+const { alert, prompt } = useMessageBox()
+const open = () => { isOpen.value = true }
 
 async function handleAction() {
-    const isConfirmed = await confirm('确认执行该操作吗？')
-    if (isConfirmed) {
-        await alert('已确认。')
-    }
+    await alert('已确认。')
 }
 
 async function rename() {
@@ -656,8 +573,8 @@ async function rename() {
 </script>
 
 <template>
-  <Button @click="isOpen = true">打开对话框</Button>
-  <Button @click="rename">重命名</Button>
+  <Button v-on="{ click: open }">打开对话框</Button>
+  <Button v-on="{ click: rename }">重命名</Button>
   <MessageBox
     v-model:open="isOpen"
     title="操作确认"
@@ -674,18 +591,18 @@ async function rename() {
 
 | 属性 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `open` | `boolean` | `false` | 控制对话框显示（支持 `v-model:open`） |
-| `title` | `string` | `t('messageBox.defaultTitle')` | 对话框标题 |
+| `open` | `boolean` | `true` | 控制对话框显示。需要初始关闭时，将 `v-model:open` 绑定到初值为 `false` 的状态 |
+| `title` | `string` | 本地化默认标题 | 对话框标题 |
 | `message` | `string` | — | 正文消息文案 |
 | `type` | `'info' \| 'success' \| 'warning' \| 'error'` | `'info'` | 状态类型变体 |
 | `showCloseButton` | `boolean` | `true` | 是否显示右上角关闭按钮 |
 | `showCancelButton` | `boolean` | `true` | 是否显示取消按钮 |
-| `confirmButtonText` | `string` | `t('messageBox.confirm')` | 确认按钮文案 |
-| `cancelButtonText` | `string` | `t('messageBox.cancel')` | 取消按钮文案 |
+| `confirmButtonText` | `string` | 本地化默认确认文案 | 确认按钮文案 |
+| `cancelButtonText` | `string` | 本地化默认取消文案 | 取消按钮文案 |
 | `showInput` | `boolean` | `false` | 是否开启输入框（Prompt 模式） |
 | `inputValue` | `string` | `''` | 输入框初始值 |
 | `inputPattern` | `RegExp` | — | 正则校验表达式 |
-| `inputErrorMessage` | `string` | `t('messageBox.inputError')` | 校验失败错误文案 |
+| `inputErrorMessage` | `string` | 本地化默认错误文案 | 校验失败错误文案 |
 | `zIndex` | `number` | — | 自定义弹层层级 |
 | `class` | `string` | — | 自定义样式类 |
 
@@ -697,4 +614,32 @@ async function rename() {
 | `confirm` | `(value?: string)` | 点击确认并通过校验时触发，携带输入框文本 |
 | `cancel` | — | 点击取消、关闭按钮、遮罩或按 ESC 时触发 |
 
+## Tour
 
+用 `v-model:open` 控制导览，用 `v-model:current` 保存从零开始的步骤索引。每个 `target` 可传选择器或已挂载的元素。跨路由时，先等目标元素出现再打开相应步骤。
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Button } from 'brutx-ui-vue/button'
+import { Tour } from 'brutx-ui-vue/tour'
+
+const open = ref(false)
+const current = ref(0)
+function startTour() {
+  current.value = 0
+  open.value = true
+}
+const steps = [
+  { target: '#orders', title: '订单', description: '在这里查看订单状态。' },
+]
+</script>
+
+<template>
+  <Button type="button" v-on="{ click: startTour }">开始导览</Button>
+  <section id="orders"><slot /></section>
+  <Tour v-model:open="open" v-model:current="current" :steps="steps" />
+</template>
+```
+
+用 `finish` 和 `skip` 分别记录完成和跳过。

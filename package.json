@@ -39,6 +39,7 @@
         "check:i18n:strict": "node scripts/check-i18n.mjs",
         "commit:check": "node scripts/check-last-commit.mjs",
         "generate:tokens": "turbo run generate --filter=brutx-ui-vue --filter=brutx-vue",
+        "generate:skill": "tsx scripts/docs/skill-index.ts",
         "generate:component": "tsx scripts/generate.ts component",
         "generate:composable": "tsx scripts/generate.ts composable",
         "generate:page": "tsx scripts/generate.ts page",

@@ -1,5 +1,26 @@
 # 新粗野主义特色组件
 
+查找组件的 npm 入口和 CLI 安装名，见[组件索引](../components.md)。下列模板片段可按索引补齐导入。
+
+## BrutalShape
+
+按名称渲染装饰图形。通过 `size` 设置边长，也可用 `color` 和 `stroke` 调整填充与描边。可用名称由 `brutx-ui-vue/brutal-shape` 的 `SHAPE_NAMES` 提供。
+
+```vue
+<script setup lang="ts">
+import { BrutalShape } from 'brutx-ui-vue/brutal-shape'
+</script>
+
+<template>
+  <p class="flex items-center gap-2">
+    <BrutalShape name="star-8" />
+    <span>本周精选</span>
+  </p>
+</template>
+```
+
+图形默认对读屏隐藏。将业务含义写在附近的文本中，例如示例中的「本周精选」。
+
 ## ColorModeSwitcher
 
 颜色模式切换组件，支持三种显示模式。
@@ -211,7 +232,7 @@
 | `duration` | `number` | `2000` | 复制成功反馈的保持毫秒数 |
 | `variant` | `'default' \| 'primary' \| 'outline'` | `'default'` | 按钮颜色变体 |
 | `size` | `'sm' \| 'default' \| 'lg'` | `'default'` | 按钮尺寸 |
-| `iconSize` | `'xs' \| 'sm' \| 'default' \| 'lg' \| 'xl' \| '2xl'` | `'default'` | 图标尺寸 |
+| `iconSize` | `'xs' \| 'sm' \| 'md' \| 'lg' \| 'xl' \| '2xl'` | `'md'` | 图标尺寸 |
 | `class` | `string` | — | 自定义样式类 |
 
 ### CopyToClipboard 插槽

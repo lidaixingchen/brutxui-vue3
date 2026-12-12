@@ -1,20 +1,24 @@
 # 表单组件
 
+查找组件的 npm 入口和 CLI 安装名，见[组件索引](../components.md)。下列模板片段可按索引补齐导入。
+
 ## Button
 
 ```vue
-<Button variant="primary" size="lg" :loading="isLoading">提交</Button>
+<Button type="submit" variant="primary" size="lg" :loading="isLoading">提交</Button>
 ```
 
 - `variant`: `'default' | 'primary' | 'secondary' | 'accent' | 'danger' | 'success' | 'outline' | 'ghost' | 'link'`
 - `size`: `'sm' | 'default' | 'lg' | 'xl' | 'icon'`
 - `type`: `'button' | 'submit' | 'reset'` — 为 `submit` 时启用 `pendingText` 行为
+- `flair`: `'none' | 'stacked' | 'hazard' | 'ticket'` — 控制按钮装饰
+- `pressed` 和 `expanded`: `boolean` — 分别表示切换按钮的按下状态和被控区域的展开状态
 - `loading`: `boolean`
 - `disabled`: `boolean`
 - `pendingText`: `string` — 加载时显示的文字，仅在 `type="submit"` 且 `loading` 时生效，未传入时回退到 i18n 默认值
 - `asChild`: `boolean`
-- `effect`: `'none' | 'glitch'`，默认 `none`。仅启用 `glitch` 后，`glitchTrigger` 和实例 `play()` 才启动特效；关闭时不创建特效监听、定时器或文本同步。
-- 特效在 disabled、loading、减少动态效果及 KeepAlive 停用时停止；重新激活按当前系统偏好恢复，卸载释放资源。
+- `effect`: `'none' | 'glitch'`，默认 `none`。启用 `glitch` 后，使用 `glitchTrigger` 指定触发方式或调用实例的 `play()`。
+- 禁用、加载、启用减少动态效果偏好或 `KeepAlive` 停用时，特效停止。
 
 ## Input
 
@@ -36,7 +40,7 @@
 <Input v-model="password" type="password" show-password placeholder="请输入密码" />
 
 <!-- 字数统计 -->
-<Input v-model="value" maxlength="100" show-word-limit placeholder="最多 100 个字符" />
+<Input v-model="value" :maxlength="100" show-word-limit placeholder="最多 100 个字符" />
 
 <!-- 前缀/后缀插槽 -->
 <Input v-model="url" placeholder="请输入网址">
@@ -54,11 +58,11 @@
 />
 ```
 
-- `type`: `string`
+- `type`: HTML 输入类型，默认 `text`
 - `placeholder`: `string`
 - `disabled`: `boolean`
 - `readonly`: `boolean`
-- `variant`: `'default' | 'error' | 'success'` — 默认 `'default'`
+- `variant`: `'default' | 'error' | 'success' | 'inset'` — 默认 `'default'`
 - `size`: `'sm' | 'default' | 'lg'` — 默认 `'default'`
 - `maxlength`: `number` — 最大输入长度
 - `clearable`: `boolean` — 悬停时显示清除按钮
@@ -86,8 +90,6 @@
 | --- | --- |
 | `prepend` | 输入框前置内容（如 URL 协议） |
 | `append` | 输入框后置内容（如域名） |
-| `prefix` | 自定义前缀内容 |
-| `suffix` | 自定义后缀内容 |
 
 ### Input 暴露的 API
 
@@ -102,7 +104,7 @@
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue'
-import { Input } from 'brutx-ui-vue'
+import { Button, Input } from 'brutx-ui-vue'
 
 const inputRef = ref<InstanceType<typeof Input> | null>(null)
 function handleFocus() {
@@ -111,8 +113,8 @@ function handleFocus() {
 </script>
 
 <template>
-    <Input ref="inputRef" placeholder="Click button to focus" />
-    <button @click="handleFocus">Focus Input</button>
+    <Input ref="inputRef" placeholder="点击按钮聚焦" />
+    <Button type="button" v-on="{ click: handleFocus }">聚焦输入框</Button>
 </template>
 ```
 
@@ -188,7 +190,7 @@ const quantity = ref<number | null>(null)
 ```
 
 - `placeholder`: `string`
-- `rows`: `number`
+- `rows` 为传给原生 `textarea` 的行数属性。
 - `disabled`: `boolean`
 - `readonly`: `boolean`
 - `variant`: `'default' | 'error' | 'success'` — 默认 `'default'`
@@ -226,11 +228,11 @@ const quantity = ref<number | null>(null)
 <Checkbox id="terms" v-model:checked="checked" />
 ```
 
-- `checked`: `boolean`（`v-model:checked`）
+- `checked`: `boolean | 'indeterminate'`（`v-model:checked`）
 - `disabled`: `boolean`
 - `ariaLabel`: `string` — 无障碍标签，未提供时使用 locale 默认值 `t('checkbox.check')`
 
-> indeterminate 状态（`checked="indeterminate"`）显示 `Minus` 图标，而非 `Check` 图标。
+选中部分子项时，可将 `checked` 设为 `indeterminate` 显示横线。
 
 ## Switch
 
@@ -262,54 +264,69 @@ const enabled = ref(false)
 </RadioGroup>
 ```
 
-- `defaultValue`: `string`
-- `modelValue`: `string`
+通过 `v-model` 绑定选项的字符串 `value`。要默认选中第一项，将 `selected` 初始化为 `a`。
 
 ## Select
 
+选项来自数据列表时，用 `options` 生成触发器和菜单。需要控制菜单项、分组或触发器内容时，在同一个 `Select` 中用默认插槽组合。
+
+### 数据驱动
+
 ```vue
-<Select v-model="value">
-  <SelectTrigger><SelectValue placeholder="选择..." /></SelectTrigger>
-  <SelectContent>
-    <SelectItem value="a">选项 A</SelectItem>
-  </SelectContent>
-</Select>
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Select } from 'brutx-ui-vue/select'
 
-<!-- SelectTrigger 边框样式变体 -->
-<Select>
-  <SelectTrigger variant="error" error-message="请选择一个选项">
-    <SelectValue placeholder="选择..." />
-  </SelectTrigger>
-  <SelectContent>...</SelectContent>
-</Select>
+const fruit = ref<string>()
+const options = [
+  { value: 'orange', label: '橙子', category: 'citrus', categoryName: '柑橘类' },
+  { value: 'lemon', label: '柠檬', category: 'citrus', categoryName: '柑橘类' },
+  { value: 'pear', label: '梨', category: 'other', categoryName: '其他' },
+]
+</script>
 
-<!-- SelectTrigger 可清除 -->
-<Select v-model="value">
-  <SelectTrigger clearable :model-value="value" @clear="value = ''">
-    <SelectValue placeholder="选择..." />
-  </SelectTrigger>
-  <SelectContent>...</SelectContent>
-</Select>
+<template>
+  <Select
+    v-model="fruit"
+    :options="options"
+    ariaLabel="水果"
+    placeholder="请选择水果"
+    group-field="category"
+    group-label="categoryName"
+    clearable
+  />
+</template>
 ```
 
-从 `brutx-ui-vue` 导入 `Select`、`SelectTrigger`、`SelectContent`、`SelectItem`、`SelectLabel`、`SelectSeparator`、`SelectScrollUpButton` 和 `SelectScrollDownButton`。从 `reka-ui` 导入 `SelectValue` 和 `SelectGroup`。
+选项包含字符串 `value`、`label` 和可选的 `disabled`。`group-field` 指定选项的分组键，`group-label` 指定组名字段。清除后 `v-model` 更新为 `undefined`。在原生表单中可用 `name` 参与提交，启用 `required` 时内置触发器会隐藏清除按钮。
 
-### SelectTrigger Props
+### 插槽组合
 
-| 属性 | 类型 | 默认值 | 说明 |
-| --- | --- | --- | --- |
-| `size` | `'sm' \| 'default' \| 'lg'` | `'default'` | 触发器尺寸 |
-| `variant` | `'default' \| 'error' \| 'success'` | `'default'` | 边框样式变体 |
-| `errorMessage` | `string` | — | 错误消息文本，仅在 `variant="error"` 时显示 |
-| `disabled` | `boolean` | `false` | 是否禁用 |
-| `clearable` | `boolean` | `false` | 悬停时显示清除按钮 |
-| `modelValue` | `string \| number \| null` | — | 当前选中值（用于清除功能） |
+```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { SelectValue } from 'reka-ui'
+import { Select, SelectContent, SelectItem, SelectTrigger } from 'brutx-ui-vue/select'
 
-### SelectTrigger 事件
+const fruit = ref<string>()
+</script>
 
-| 事件 | 参数 | 说明 |
-| --- | --- | --- |
-| `clear` | — | 点击清除按钮时触发 |
+<template>
+  <Select v-model="fruit">
+    <SelectTrigger ariaLabel="水果" clearable :model-value="fruit" @clear="fruit = undefined">
+      <SelectValue placeholder="请选择水果" />
+    </SelectTrigger>
+    <SelectContent position="popper">
+      <SelectItem value="orange">橙子</SelectItem>
+      <SelectItem value="pear">梨</SelectItem>
+    </SelectContent>
+  </Select>
+</template>
+```
+
+从 `brutx-ui-vue/select` 导入 `Select` 和带样式的触发器、面板、选项、分组标签等部件。从 `reka-ui` 导入 `SelectValue`，自定义分组时也从这里导入 `SelectGroup`。需要单独使用 Reka UI 根原语时，从 `reka-ui` 导入 `SelectRoot`。
+
+自定义触发器时，把当前值传给 `SelectTrigger` 的 `model-value`，并处理 `clear`。需要在触发器下方显示错误时用 `variant="error"` 和 `error-message`。
 
 ## Combobox
 
@@ -405,7 +422,7 @@ TreeNode: `{ id: string; label: string; children?: TreeNode[]; disabled?: boolea
 - `step`: `number` — 默认 `1`
 - `disabled`: `boolean`
 - `size`: `'sm' | 'default' | 'lg'` — 默认 `'default'`
-- `variant`: `'default' | 'primary' | 'secondary' | 'success'` — 默认 `'default'`
+- `variant`: `'default' | 'primary' | 'secondary' | 'accent' | 'success'` — 默认 `'default'`
 - `orientation`: `'horizontal' | 'vertical'` — 默认 `'horizontal'`，透传给 reka-ui 原语
 - `marks`: `number[]` — 渲染刻度标记
 - `showTooltip`: `boolean` — 默认 `false`，拖拽时显示当前值
@@ -420,10 +437,10 @@ TreeNode: `{ id: string; label: string; children?: TreeNode[]; disabled?: boolea
 ## Toggle
 
 ```vue
-<Toggle v-model:pressed="isOn" variant="outline" size="sm">B</Toggle>
+<Toggle v-model="isOn" aria-label="加粗" variant="outline" size="sm">B</Toggle>
 ```
 
-- `pressed`: `boolean`（`v-model:pressed`）
+- `modelValue`: `boolean`（`v-model`）。需要组件管理状态时，用 `defaultValue` 指定初始值。
 - `variant`: `'default' | 'outline'`
 - `size`: `'default' | 'sm' | 'lg'`
 - `disabled`: `boolean`
@@ -488,8 +505,8 @@ TreeNode: `{ id: string; label: string; children?: TreeNode[]; disabled?: boolea
 - `showAlpha`: `boolean` — 默认 `false`
 - `presets`: `string[] | ColorPreset[]`
 - `showPresets`: `boolean` — 默认 `true`
-- `showHistory`: `boolean` — 默认 `false`
-- `historyMax`: `number` — 默认 `10`
+- `showHistory`: `boolean` — 默认 `true`
+- `historyMax`: `number` — 默认 `8`
 - `historyStorageKey`: `string`
 - `disabled`: `boolean` — 默认 `false`
 - `clearable`: `boolean` — 默认 `false`
@@ -579,31 +596,27 @@ TreeNode: `{ id: string; label: string; children?: TreeNode[]; disabled?: boolea
 
 ## Form
 
-表单集成 `vee-validate@^4.15.1`。下面的 Zod 示例另外使用 `@vee-validate/zod@^4.15.1` 和 `zod@^3.24.0`。
-
-```bash
-pnpm add 'vee-validate@^4.15.1' '@vee-validate/zod@^4.15.1' 'zod@^3.24.0'
-```
+用 `Form` 配合 `vee-validate` 校验字段并提交。已有 Zod 校验规则时，可通过 `@vee-validate/zod` 的 `toTypedSchema()` 生成 `validation-schema`。
 
 ### 基本用法
 
 ```vue
 <script setup lang="ts">
-import { toTypedSchema } from '@vee-validate/zod'
-import { z } from 'zod'
 import { Form, FormField, FormItem, FormLabel, FormControl, FormDescription, FormMessage, Input, Button } from 'brutx-ui-vue'
 
-const schema = toTypedSchema(z.object({
-  username: z.string().min(2).max(50),
-  email: z.string().email(),
-}))
+const schema = {
+  username: (value: unknown) => typeof value === 'string' && value.trim().length >= 2 || '请输入至少两个字符',
+  email: (value: unknown) => typeof value === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) || '请输入有效的邮箱地址',
+}
 
 function toInputValue(value: unknown) {
   return typeof value === 'string' ? value : ''
 }
 
+const emit = defineEmits<{ submit: [values: Record<string, unknown>] }>()
+
 function onSubmit(values: Record<string, unknown>) {
-  console.log('Form submitted:', values)
+  emit('submit', values)
 }
 </script>
 
@@ -649,32 +662,9 @@ function onSubmit(values: Record<string, unknown>) {
 | `FormWizard` | 多步骤向导式表单 |
 | `FormConditional` | 根据表单值动态显示/隐藏字段组 |
 
-### 字段上下文
+### 字段绑定
 
-`FormField` 通过 `provide/inject` 向子组件提供 `FormFieldContext`：
-
-```typescript
-interface FormFieldContext {
-  name: ComputedRef<string>
-  error: Ref<string | undefined>
-  value: Ref<unknown>
-  setValue: (value: unknown) => void
-  setError: (message: string | undefined) => void
-}
-```
-
-`FormItem` 通过 `provide/inject` 向子组件提供 `FormItemContext`：
-
-```typescript
-interface FormItemContext {
-  id: string
-  formItemId: string
-  formDescriptionId: string
-  formMessageId: string
-}
-```
-
-`FormControl`、`FormLabel`、`FormMessage` 均注入 `FormFieldContext` 和 `FormItemContext`，可直接访问字段值和错误状态。
+用 `FormField` 的 `componentField` 插槽绑定控件值和事件。将 `FormLabel`、`FormControl`、`FormDescription` 与 `FormMessage` 放在同一个 `FormItem` 内，让标签、说明和校验错误关联到对应字段。
 
 ### Form Props
 
@@ -721,14 +711,16 @@ interface FormItemContext {
 |------|------|--------|------|
 | `class` | `string` | — | 自定义类名 |
 
-**Slot Props:** `FormControl` 通过作用域 slot 提供以下属性，用于绑定到内部输入控件：
+### FormControl 作用域插槽
+
+把标签、描述和错误状态绑定到单个输入控件。
 
 | 属性 | 类型 | 说明 |
 |------|------|------|
-| `id` | `string` | 与 `FormItem` 关联的唯一 ID |
+| `id` | `string \| undefined` | 与 `FormItem` 关联的控件 ID |
 | `class` | `string` | 样式类 |
-| `aria-describedby` | `string` | 描述元素的 ID（包含 `FormDescription` 和 `FormMessage`） |
-| `aria-invalid` | `boolean` | 字段是否有验证错误 |
+| `ariaDescribedby` | `string \| undefined` | 关联描述和校验消息的元素 ID |
+| `ariaInvalid` | `true \| undefined` | 字段存在校验错误时为 `true` |
 
 ```vue
 <FormControl v-slot="{ id, ariaDescribedby, ariaInvalid }">
@@ -751,7 +743,9 @@ interface FormItemContext {
 import { ref } from 'vue'
 import { FormWizard, Input } from 'brutx-ui-vue'
 
-const values = ref({})
+const values = ref<Record<string, unknown>>({ name: '', address: '' })
+const emit = defineEmits<{ complete: [values: Record<string, unknown>] }>()
+
 const steps = [
     { id: 'personal', title: '个人信息' },
     { id: 'address', title: '地址' },
@@ -759,12 +753,12 @@ const steps = [
 </script>
 
 <template>
-    <FormWizard v-model="values" :steps="steps" @complete="onComplete">
+    <FormWizard v-model="values" :steps="steps" @complete="emit('complete', $event)">
         <template #step-personal>
-            <Input v-model="values.name" placeholder="姓名" />
+            <Input :model-value="String(values.name ?? '')" placeholder="姓名" @update:model-value="values.name = $event" />
         </template>
         <template #step-address>
-            <Input v-model="values.address" placeholder="地址" />
+            <Input :model-value="String(values.address ?? '')" placeholder="地址" @update:model-value="values.address = $event" />
         </template>
     </FormWizard>
 </template>
@@ -837,16 +831,40 @@ const {
 
 ## FormConditional 条件字段
 
-根据表单值动态显示/隐藏字段组：
+用 `initial-values` 设置初始状态。`FormConditional` 从最近的 `Form` 读取字段值。下面的表单在开启企业开票时显示公司名称。
 
 ```vue
-<Form v-model="values">
-    <FormField name="type" />
-    <FormConditional :when="(v) => v.type === 'company'">
-        <FormField name="companyName" />
-        <FormField name="taxId" />
+<script setup lang="ts">
+import { Button, Form, FormConditional, FormControl, FormField, FormItem, FormLabel, Input, Switch } from 'brutx-ui-vue'
+
+const emit = defineEmits<{ submit: [values: Record<string, unknown>] }>()
+const initialValues = { company: false, companyName: '' }
+const showCompany = (values: Record<string, unknown>) => values.company === true
+</script>
+
+<template>
+  <Form :initial-values="initialValues" @submit="values => emit('submit', values)">
+    <FormField v-slot="{ componentField }" name="company">
+      <FormItem>
+        <FormLabel>企业开票</FormLabel>
+        <FormControl>
+          <Switch v-bind="{ ...componentField, modelValue: Boolean(componentField.modelValue) }" />
+        </FormControl>
+      </FormItem>
+    </FormField>
+    <FormConditional :when="showCompany">
+      <FormField v-slot="{ componentField }" name="companyName">
+        <FormItem>
+          <FormLabel>公司名称</FormLabel>
+          <FormControl>
+            <Input v-bind="{ ...componentField, modelValue: String(componentField.modelValue ?? '') }" />
+          </FormControl>
+        </FormItem>
+      </FormField>
     </FormConditional>
-</Form>
+    <Button type="submit">保存</Button>
+  </Form>
+</template>
 ```
 
 ### FormConditional Props
@@ -883,8 +901,8 @@ const { validationState, errorMessage, validate, reset, shouldValidateOnInput, s
 
 | 属性 | 类型 | 说明 |
 | --- | --- | --- |
-| `validationState` | `Ref<'default' \| 'success' \| 'error'>` | 当前验证状态 |
-| `errorMessage` | `Ref<string>` | 错误消息 |
+| `validationState` | `Readonly<Ref<ValidationState>>` | 当前验证状态 |
+| `errorMessage` | `Readonly<Ref<string>>` | 错误消息 |
 | `validate(value)` | `(value: TValue) => boolean` | 执行验证，返回是否通过 |
 | `reset()` | `() => void` | 重置为 default 状态 |
 | `shouldValidateOnInput` | `() => boolean` | 是否在 input 时验证 |
@@ -892,7 +910,7 @@ const { validationState, errorMessage, validate, reset, shouldValidateOnInput, s
 
 ## Upload
 
-文件上传系统，支持拖拽、文件列表管理、进度追踪和错误处理。
+在业务页面处理文件选择、上传与重试。将示例中的 `/api/upload` 换成业务服务地址。
 
 ```vue
 <script setup lang="ts">
@@ -904,7 +922,12 @@ const fileList = ref<UploadFile[]>([])
 async function handleUpload(options: UploadRequestOptions): Promise<void> {
     const formData = new FormData()
     formData.append('file', options.file)
-    const response = await fetch('/api/upload', { method: 'POST', body: formData })
+    const response = await fetch('/api/upload', {
+        method: 'POST',
+        body: formData,
+        signal: options.signal,
+    })
+    if (!response.ok) throw new Error('上传失败')
     options.onSuccess(response)
 }
 </script>
@@ -916,11 +939,11 @@ async function handleUpload(options: UploadRequestOptions): Promise<void> {
         accept="image/*"
         :max-size="5 * 1024 * 1024"
     >
-        <template #trigger="{ selectFiles, drag }">
-            <UploadTrigger :drag="drag" @select="selectFiles" />
+        <template #trigger="{ selectFiles, drag, accept, multiple }">
+            <UploadTrigger :drag="drag" :accept="accept" :multiple="multiple" @select="selectFiles" />
         </template>
-        <template #file-list="{ files, remove, retry }">
-            <UploadFileList :files="files" @remove="remove" @retry="retry" />
+        <template #file-list="{ files, listType, remove, retry }">
+            <UploadFileList :files="files" :list-type="listType" @remove="remove" @retry="retry" />
         </template>
     </Upload>
 </template>
@@ -951,7 +974,7 @@ interface UploadFile {
     name: string
     size: number
     type: string
-    status: 'ready' | 'uploading' | 'success' | 'error'
+    status: 'ready' | 'uploading' | 'success' | 'error' | 'canceled'
     progress: number
     url?: string
     raw?: File
@@ -959,122 +982,17 @@ interface UploadFile {
 }
 ```
 
-### Upload 高级用法与防错示例
+### 校验、进度与取消
 
-在业务系统中使用 `Upload` 时，推荐通过以下模板实现文件拦截校验与大文件上传的中断控制。
+用 `accept`、`max-size` 设置文件类型和大小限制，`max-size` 的单位是字节。需要额外校验时，通过 `before-upload` 返回布尔值或返回布尔值的 Promise。
 
-#### 1. 格式校验与 HTTP 请求中断控制
-当用户在文件列表中点击“删除/取消”时，为了真正停止后台的文件传输（节省服务器和客户端带宽），需在自定义的 `httpRequest` 里使用 `AbortController` 并监听 `before-remove` 勾子。
+在 `http-request` 中结算结果。上传成功时调用 `onSuccess(response)`。失败时抛出错误或调用 `onError({ message, status })`。传输库提供进度时，向 `onProgress(percent)` 传入 0 到 100 的数字。
 
-```vue
-<script setup lang="ts">
-import { ref } from 'vue'
-import { Upload, UploadTrigger, UploadFileList, type UploadFile, type UploadRequestOptions } from 'brutx-ui-vue'
-
-const fileList = ref<UploadFile[]>([])
-
-// 保存每个正在上传文件的 AbortController，用于手动取消
-const abortControllers = new Map<string, AbortController>()
-
-// 1. 上传前的校验拦截
-function handleBeforeUpload(file: File): boolean {
-  const isImage = file.type.startsWith('image/')
-  const isLt2M = file.size / 1024 / 1024 < 2
-
-  if (!isImage) {
-    alert('只能上传图片文件！')
-    return false
-  }
-  if (!isLt2M) {
-    alert('图片大小不能超过 2MB！')
-    return false
-  }
-  return true
-}
-
-// 2. 自定义上传实现，并支持取消
-async function handleCustomUpload(options: UploadRequestOptions): Promise<void> {
-  const { file, onProgress, onSuccess, onError } = options
-  
-  // 创建该文件对应的 AbortController
-  const controller = new AbortController()
-  abortControllers.set(file.name, controller)
-
-  try {
-    const formData = new FormData()
-    formData.append('file', file)
-
-    // 使用 XMLHttpRequest 实现带进度和中断的请求
-    const xhr = new XMLHttpRequest()
-    xhr.open('POST', '/api/upload', true)
-
-    // 上传进度监听
-    xhr.upload.onprogress = (event) => {
-      if (event.lengthComputable) {
-        const percent = Math.round((event.loaded / event.total) * 100)
-        onProgress({ percent }) // 触发进度条更新
-      }
-    }
-
-    xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) {
-        const res = JSON.parse(xhr.responseText)
-        onSuccess(res)
-      } else {
-        onError(new Error('上传失败'))
-      }
-      abortControllers.delete(file.name)
-    }
-
-    xhr.onerror = () => {
-      onError(new Error('网络错误'))
-      abortControllers.delete(file.name)
-    }
-
-    // 监听外部中断信号
-    controller.signal.addEventListener('abort', () => {
-      xhr.abort()
-    })
-
-    xhr.send(formData)
-  } catch (err: any) {
-    onError(err)
-    abortControllers.delete(file.name)
-  }
-}
-
-// 3. 当文件被移除时，如果有正在进行的请求，则执行中断
-function handleBeforeRemove(file: UploadFile): boolean {
-  const controller = abortControllers.get(file.name)
-  if (controller) {
-    controller.abort() // 中断请求
-    abortControllers.delete(file.name)
-  }
-  return true
-}
-</script>
-
-<template>
-  <Upload
-    v-model:file-list="fileList"
-    :http-request="handleCustomUpload"
-    :before-upload="handleBeforeUpload"
-    :before-remove="handleBeforeRemove"
-    accept="image/*"
-  >
-    <template #trigger="{ selectFiles, drag }">
-      <UploadTrigger :drag="drag" @select="selectFiles" />
-    </template>
-    <template #file-list="{ files, remove, retry }">
-      <UploadFileList :files="files" @remove="remove" @retry="retry" />
-    </template>
-  </Upload>
-</template>
-```
+移除文件或卸载组件时，上传组件会中止请求关联的 `signal`。将这个信号传给 HTTP 客户端，以便停止传输。需要在移除前询问用户时，用 `before-remove` 返回布尔值或返回布尔值的 Promise。
 
 ## useUpload
 
-`Upload` / `UploadCard` 内部的文件选择、校验与列表管理逻辑已抽取为独立的 `useUpload` 组合式函数，可用于构建完全自定义的上传 UI。所有选项均支持 `MaybeRefOrGetter`，可响应式更新。
+自定义上传界面时，可用 `useUpload` 校验文件及管理选中列表。传输由业务代码处理。选项可传普通值、ref 或 getter。
 
 ```typescript
 import { useUpload } from 'brutx-ui-vue'
@@ -1110,7 +1028,7 @@ const {
 
 | 属性 | 类型 | 说明 |
 |------|------|------|
-| `selectedFiles` | `DeepReadonly<Ref<File[]>>` | 当前文件列表（只读，通过 `toRaw` 保持引用相等性） |
+| `selectedFiles` | `DeepReadonly<Ref<File[]>>` | 当前文件列表（只读） |
 | `addFiles` | `(files: FileList \| File[]) => File[]` | 添加文件（自动校验大小/类型），返回实际添加的有效文件 |
 | `removeFile` | `(file: File) => void` | 按引用移除单个文件 |
 | `clearFiles` | `() => void` | 清空文件列表 |
@@ -1120,37 +1038,9 @@ const {
 | `isFileValid` | `(file: File) => boolean` | 综合校验（大小 + 类型） |
 | `filterValidFiles` | `(files: File[]) => File[]` | 过滤出有效文件 |
 
-## Select 一体化下拉框
-
-对低级 Select 原子原语的单体化封装组件，使用 `options` 驱动，且支持分组渲染。
-
-```vue
-<Select
-  v-model="value"
-  :options="options"
-  group-field="category"
-  group-label="categoryName"
-  placeholder="请选择水果"
-/>
-```
-
-### Select 属性 (Props)
-
-| 属性 | 类型 | 默认值 | 说明 |
-| --- | --- | --- | --- |
-| `modelValue` / `v-model` | `string` | — | 选中的值 |
-| `options` | `SelectOption[]` | `[]` | 下拉可选项数组 |
-| `groupField` | `string` | — | 分组的字段属性名 |
-| `groupLabel` | `string` | — | 分组标签的属性名 |
-| `placeholder` | `string` | — | 占位文本 |
-| `disabled` | `boolean` | `false` | 是否禁用 |
-| `clearable` | `boolean` | `false` | 是否可清空 |
-
----
-
 ## Transfer 穿梭框
 
-双栏式数据转移组件，用于在一对列表之间交互式穿梭传输项目。
+用左右两栏管理待选和已选条目。`v-model` 保存右栏条目的键。
 
 ```vue
 <Transfer
@@ -1169,14 +1059,14 @@ const {
 | `data` | `TransferDataItem[]` | `[]` | 所有源选项列表数据 |
 | `filterable` | `boolean` | `false` | 是否开启本地模糊搜索 |
 | `filterMethod` | `(query: string, item: TransferDataItem) => boolean` | — | 自定义搜索过滤逻辑 |
-| `titles` | `string[]` | `['源列表', '目标列表']` | 左右侧列表卡片标题 |
+| `titles` | `string[]` | 当前语言包的源列表和目标列表标题 | 左右侧列表卡片标题 |
 | `buttonTexts` | `string[]` | `['', '']` | 中间穿梭按钮文字文本 |
 
 ---
 
 ## Rate 评分组件
 
-多阶段星级评分组件，支持 HSL 炫酷填充色和精致弹性悬浮微交互。
+用 `v-model` 保存分数。开启 `allow-half` 支持半星，展示已有评分时用 `readonly`。
 
 ```vue
 <Rate
@@ -1195,13 +1085,13 @@ const {
 | `max` | `number` | `5` | 最大评分星数 |
 | `allowHalf` | `boolean` | `false` | 是否允许选择半星分数 |
 | `readonly` | `boolean` | `false` | 是否为只读星级展示状态 |
-| `size` | `'sm' \| 'md' \| 'lg'` | `'md'` | 星级图标尺寸尺寸 |
+| `size` | `'sm' \| 'md' \| 'lg'` | `'md'` | 星级图标尺寸 |
 
 ---
 
 ## Cascader 级联选择器
 
-逐级展开的选择器，用于在树状层级结构中进行路径选择，拥有完整的键盘 roving focus 交互。
+按层级选择路径，例如省、市、区。开启 `multiple` 后，绑定值包含多条路径。
 
 ```vue
 <Cascader

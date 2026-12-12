@@ -1,5 +1,7 @@
 # 布局与容器组件
 
+查找组件的 npm 入口和 CLI 安装名，见[组件索引](../components.md)。下列模板片段可按索引补齐导入。
+
 ## Card
 
 卡片容器，支持 6 种变体。
@@ -28,7 +30,7 @@
 
 | 属性 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
-| `variant` | `'default' \| 'elevated' \| 'flat' \| 'interactive' \| 'primary' \| 'secondary'` | `'default'` | 卡片变体类型 |
+| `variant` | `'default' \| 'elevated' \| 'flat' \| 'interactive' \| 'primary' \| 'secondary' \| 'accent-subtle' \| 'destructive-subtle' \| 'info-subtle' \| 'primary-subtle' \| 'secondary-subtle' \| 'success-subtle'` | `'default'` | 卡片变体类型 |
 | `padding` | `'none' \| 'sm' \| 'default' \| 'lg'` | `'default'` | 卡片内边距 |
 | `interactive` | `boolean` | `false` | 是否可点击，添加 `role="button"`、`tabindex="0"` 和键盘支持 |
 | `class` | `string` | — | 自定义样式类 |
@@ -45,6 +47,28 @@
 |------|------|--------|------|
 | `as` | `string` | `'h3'` | 渲染的 HTML 元素 |
 | `class` | `string` | — | 自定义样式类 |
+
+## CardWindowHeader
+
+为卡片或面板添加窗口式标题栏。启用 `closable`、`minimizable` 或 `maximizable` 后，分别在 `close`、`minimize`、`maximize` 事件中更新页面状态。
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Card, CardContent, CardWindowHeader } from 'brutx-ui-vue'
+
+const visible = ref(true)
+</script>
+
+<template>
+  <Card v-if="visible" padding="none">
+    <CardWindowHeader title="构建日志" closable @close="visible = false" />
+    <CardContent>构建已完成。</CardContent>
+  </Card>
+</template>
+```
+
+也可通过 `#actions` 提供自定义操作。用于装饰时，只传标题即可。
 
 ## Separator
 
@@ -103,44 +127,29 @@
 
 ## Sheet
 
-侧边抽屉，基于 Dialog 原语构建。
+从屏幕边缘打开筛选、详情等面板。用 `reka-ui` 的 `DialogRoot` 和 `DialogTrigger` 搭配 BrutxUI 的 `SheetContent`。面板已包含传送层、遮罩和关闭按钮。
 
 ```vue
-<Sheet>
-  <SheetTrigger as-child><Button>打开</Button></SheetTrigger>
-  <SheetContent side="right">
-    <SheetHeader>
-      <SheetTitle>标题</SheetTitle>
-      <SheetDescription>描述</SheetDescription>
-    </SheetHeader>
-    内容
-    <SheetFooter>底部</SheetFooter>
-  </SheetContent>
-</Sheet>
+<script setup lang="ts">
+import { DialogRoot, DialogTrigger } from 'reka-ui'
+import { Button, SheetContent, SheetDescription, SheetHeader, SheetTitle } from 'brutx-ui-vue'
+</script>
+
+<template>
+  <DialogRoot>
+    <DialogTrigger as-child><Button>查看订单</Button></DialogTrigger>
+    <SheetContent side="right">
+      <SheetHeader>
+        <SheetTitle>订单详情</SheetTitle>
+        <SheetDescription>查看当前订单的配送信息。</SheetDescription>
+      </SheetHeader>
+      <p>等待发货。</p>
+    </SheetContent>
+  </DialogRoot>
+</template>
 ```
 
-子组件：Sheet, SheetTrigger, SheetPortal, SheetClose, SheetContent, SheetHeader, SheetFooter, SheetTitle, SheetDescription
-
-### Sheet Props
-
-| 属性 | 类型 | 默认值 | 说明 |
-|------|------|--------|------|
-| `open` | `boolean` | — | 受控的打开状态 |
-| `defaultOpen` | `boolean` | — | 非受控的默认打开状态 |
-| `modal` | `boolean` | `true` | 是否为模态对话框 |
-
-### SheetContent Props
-
-| 属性 | 类型 | 默认值 | 说明 |
-|------|------|--------|------|
-| `side` | `'top' \| 'bottom' \| 'left' \| 'right'` | `'right'` | 面板滑出方向 |
-| `class` | `string` | — | 自定义样式类 |
-
-### Sheet 事件
-
-| 事件 | 参数 | 说明 |
-|------|------|------|
-| `update:open` | `boolean` | 打开状态变化时触发 |
+在 `DialogRoot` 上用 `v-model:open` 同步打开状态。面板的 `side` 接受 `top`、`bottom`、`left`、`right`，默认 `right`。需要底部内容可加入 BrutxUI 的 `SheetFooter`，需要额外关闭操作可用 `reka-ui` 的 `DialogClose`。
 
 ## Tabs
 
@@ -183,7 +192,7 @@
 |------|------|--------|------|
 | `value` | `string` | —（必填） | 标签页唯一标识 |
 | `disabled` | `boolean` | `false` | 是否禁用 |
-| `variant` | `'default' \| 'primary' \| 'secondary' \| 'success'` | `'default'` | 激活状态颜色变体 |
+| `variant` | `'default' \| 'primary' \| 'secondary' \| 'success' \| 'accent' \| 'slots'` | `'default'` | 激活状态颜色变体 |
 | `class` | `string` | — | 自定义样式类 |
 
 ### TabsContent Props
@@ -239,7 +248,7 @@
 
 | 属性 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
-| `iconSize` | `'xs' \| 'sm' \| 'default' \| 'lg' \| 'xl' \| '2xl'` | `'lg'` | 展开/折叠图标尺寸 |
+| `iconSize` | `'xs' \| 'sm' \| 'md' \| 'lg' \| 'xl' \| '2xl'` | `'lg'` | 展开/折叠图标尺寸 |
 | `class` | `string` | — | 自定义样式类 |
 
 ### Accordion 事件
@@ -286,7 +295,7 @@
 
 | 属性 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
-| `iconSize` | `IconSize` | `'default'` | 图标尺寸 |
+| `iconSize` | `IconSize` | `'md'` | 图标尺寸 |
 | `class` | `string` | — | 自定义样式类 |
 
 ### Breadcrumb 插槽
@@ -366,18 +375,35 @@ interface StepperStep {
 时间线，支持垂直/水平方向和交替布局。
 
 ```vue
-<Timeline orientation="vertical" :alternate="false">
-  <TimelineItem>
-    <TimelineSeparator>
-      <TimelineDot variant="primary" shape="circle">1</TimelineDot>
-      <TimelineConnector />
-    </TimelineSeparator>
-    <TimelineContent>
-      <div class="font-black">第一阶段</div>
-      <p>描述信息</p>
-    </TimelineContent>
-  </TimelineItem>
-</Timeline>
+<script setup lang="ts">
+import {
+  Timeline, TimelineConnector, TimelineContent, TimelineDot, TimelineItem, TimelineSeparator,
+} from 'brutx-ui-vue'
+</script>
+
+<template>
+  <Timeline orientation="vertical">
+    <TimelineItem>
+      <TimelineSeparator>
+        <TimelineDot variant="primary">1</TimelineDot>
+        <TimelineConnector />
+      </TimelineSeparator>
+      <TimelineContent>
+        <h3>提交订单</h3>
+        <p>已收到付款。</p>
+      </TimelineContent>
+    </TimelineItem>
+    <TimelineItem>
+      <TimelineSeparator>
+        <TimelineDot variant="accent" shape="square">2</TimelineDot>
+      </TimelineSeparator>
+      <TimelineContent>
+        <h3>开始配货</h3>
+        <p>正在准备发货。</p>
+      </TimelineContent>
+    </TimelineItem>
+  </Timeline>
+</template>
 ```
 
 子组件：Timeline, TimelineItem, TimelineSeparator, TimelineDot, TimelineConnector, TimelineContent
@@ -500,11 +526,12 @@ interface TreeNode {
 | `expand` | `[id: string, expanded: boolean]` | 展开/折叠节点时触发 |
 | `check` | `[node: TreeNode, checked: boolean]` | 勾选/取消勾选节点时触发 |
 
-### TreeView 高级用法与防错示例
+### 按需加载、拖拽与搜索
 
-在业务系统中集成 `TreeView` 时，为了避免数据流混乱并提供更好的交互体验，可参考以下最佳实践模板。
+#### 懒加载与错误重试
 
-#### 1. 懒加载与错误重试
+在节点展开时由 `load` 加载子节点。请求失败时抛出错误，让组件显示失败状态和重试按钮。
+
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue'
@@ -517,20 +544,14 @@ const treeNodes = ref<TreeNode[]>([
 
 // 懒加载节点函数
 async function handleLoadNode(node: TreeNode): Promise<TreeNode[]> {
-  try {
-    const response = await fetch(`/api/nodes/${node.id}`)
-    if (!response.ok) throw new Error('加载失败')
-    const data = await response.json()
-    return data.map((item: any) => ({
-      id: item.id,
-      label: item.name,
-      children: item.hasChildren ? [] : undefined,
-      data: item
-    }))
-  } catch (err) {
-    // 抛出错误以使节点置为加载失败状态，组件会自动渲染重试按钮
-    throw err
-  }
+  const response = await fetch(`/api/nodes/${node.id}`)
+  if (!response.ok) throw new Error('加载失败')
+  const items: { id: string; name: string; hasChildren: boolean }[] = await response.json()
+  return items.map(item => ({
+    id: item.id,
+    label: item.name,
+    children: item.hasChildren ? [] : undefined,
+  }))
 }
 </script>
 
@@ -543,79 +564,48 @@ async function handleLoadNode(node: TreeNode): Promise<TreeNode[]> {
 </template>
 ```
 
-#### 2. 节点拖拽排序与局部数据流控制
-在开启拖拽 (`draggable`) 时，组件在拖拽释放后会自动更新传入的 `v-model:nodes`。业务侧若需要与后端接口同步，应通过监听事件来捕获最新状态：
+#### 拖拽排序与持久化
+
+开启 `draggable` 后，用 `v-model:nodes` 接收重排结果。需要同步到后端时，在 `update:nodes` 处理中保存新树。
 
 ```vue
 <script setup lang="ts">
-import { ref } from 'vue'
 import { TreeView, type TreeNode } from 'brutx-ui-vue'
 
-const treeNodes = ref<TreeNode[]>([
-  {
-    id: '1',
-    label: '文件夹 1',
-    children: [
-      { id: '1-1', label: '子项 1-1' },
-      { id: '1-2', label: '子项 1-2' }
-    ]
-  }
-])
-
-// 节点拖放发生变化时的事件，用于同步后端
-function handleNodeDrop(event: { node: TreeNode; parent: TreeNode | null; index: number }) {
-  const { node, parent, index } = event
-  console.log(`节点 ${node.id} 移动到了父节点 ${parent?.id || '根节点'} 的第 ${index} 位`)
-  
-  // 发送网络请求更新后端关系树
-  fetch('/api/nodes/move', {
-    method: 'POST',
-    body: JSON.stringify({
-      nodeId: node.id,
-      targetParentId: parent?.id || null,
-      targetIndex: index
-    })
-  })
-}
+const treeNodes = defineModel<TreeNode[]>({ required: true })
+const emit = defineEmits<{ reorder: [nodes: TreeNode[]] }>()
 </script>
 
 <template>
-  <TreeView
-    v-model:nodes="treeNodes"
-    :draggable="true"
-    @node-drop="handleNodeDrop"
-  />
+  <TreeView v-model:nodes="treeNodes" draggable @update:nodes="emit('reorder', $event)" />
 </template>
 ```
 
-#### 3. 程序化搜索与过滤
+父组件通过 `v-model` 提供树数据，并按需监听 `reorder` 保存新顺序。
+
+#### 程序化搜索与过滤
+
+启用 `filterable`，再通过组件实例调用 `filter(query)`。传空字符串恢复完整树。
+
 ```vue
 <script setup lang="ts">
 import { ref, useTemplateRef } from 'vue'
-import { TreeView, Input } from 'brutx-ui-vue'
+import { Input, TreeView, type TreeNode } from 'brutx-ui-vue'
 
-// 使用 Vue 3.5+ 的 useTemplateRef 获取组件实例
+defineProps<{ treeNodes: TreeNode[] }>()
 const treeRef = useTemplateRef<InstanceType<typeof TreeView>>('tree')
 const searchQuery = ref('')
-
-function handleSearch(val: string) {
-  // 调用 TreeView 暴露的 filter 方法实现本地模糊过滤
-  treeRef.value?.filter(val)
-}
 </script>
 
 <template>
   <div class="space-y-4">
-    <Input 
-      v-model="searchQuery" 
-      placeholder="输入关键字过滤..." 
+    <Input
+      v-model="searchQuery"
+      placeholder="输入关键字过滤"
       clearable
-      @update:model-value="handleSearch"
+      @update:model-value="treeRef?.filter($event)"
     />
-    <TreeView
-      ref="tree"
-      :nodes="treeNodes"
-    />
+    <TreeView ref="tree" :nodes="treeNodes" filterable />
   </div>
 </template>
 ```
@@ -653,7 +643,7 @@ function handleSearch(val: string) {
 
 ## Watermark
 
-新粗野主义平铺水印容器。支持防物理篡改、防 VDOM 更新 Diff 异常、防高分屏失真，以及测试环境（无 Canvas 浏览器）自动向 SVG Fallback 降级。
+在内容上平铺文字或图片水印。使用 `content` 提供文字，或使用 `image` 提供图片地址。
 
 ```vue
 <script setup lang="ts">
@@ -661,10 +651,10 @@ import { Watermark } from 'brutx-ui-vue'
 </script>
 
 <template>
-  <Watermark content="内部机密 严禁外传">
-    <div class="h-96 border-3 border-brutal rounded-brutal bg-white p-6">
-      <h4>核心客户资料表</h4>
-      <p>客户信息等敏感数据...</p>
+  <Watermark content="项目预览">
+    <div class="h-96 border-3 border-brutal rounded-brutal bg-brutal-bg p-6">
+      <h4>本周项目进度</h4>
+      <slot />
     </div>
   </Watermark>
 </template>
@@ -679,17 +669,17 @@ import { Watermark } from 'brutx-ui-vue'
 | `rotate` | `number` | `-22` | 水印旋转角度 |
 | `zIndex` | `number` | `9999` | 水印图层的 CSS z-index 层级 |
 | `image` | `string` | — | 水印图片源地址（若设置此项则优先渲染图片） |
-| `content` | `string \| string[]` | `'BrutxUI'` | 水印文本内容（为数组时表示多行渲染） |
-| `font` | `{ color?: string; fontSize?: number; fontWeight?: string; fontFamily?: string }` | `{ color: 'rgba(0,0,0,0.15)', fontSize: 16 }` | 水印文本字体样式定义 |
+| `content` | `string \| string[]` | `''` | 字符串数组按多行渲染 |
+| `font` | `InstanceType<typeof Watermark>['$props']['font']` | `{ fontSize: 14, fontStyle: 'normal', fontWeight: 'normal', fontFamily: 'sans-serif' }` | 设置字体和文字颜色，省略颜色时跟随主题前景色 |
 | `gap` | `[number, number]` | `[100, 100]` | 水印横纵平铺间距（单位 px） |
-| `offset` | `[number, number]` | — | 水印偏离左上角的偏移量 |
-| `class` | `string` | — | 自定义 CSS 类 |
+| `offset` | `[number, number]` | `[0, 0]` | 水印偏离左上角的偏移量 |
+| `seal` | `boolean` | `false` | 使用印章图案 |
 
 ---
 
 ## Backtop
 
-回到顶部组件。带有节流保护、跨沙箱 Window 构造探测、自定义显示高度以及硬核浮角定位。
+用 `Backtop` 在页面或指定滚动容器中提供回到顶部的入口。
 
 ```vue
 <script setup lang="ts">
@@ -719,4 +709,3 @@ import { Backtop } from 'brutx-ui-vue'
 | 事件 | 参数 | 说明 |
 | --- | --- | --- |
 | `click` | `MouseEvent` | 点击回到顶部按钮时触发 |
-

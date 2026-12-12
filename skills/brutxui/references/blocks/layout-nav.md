@@ -13,8 +13,8 @@
 - `navItems`: `NavItem[]` — `{ label: string; href?: string }[]`
 - `logoText`: `string`
 - `ctaText`: `string`
-- Events: `ctaClick()`, `navClick(index)`
-- Slots: `header`, `default`, `footer`
+- 事件为 `cta-click()`, `nav-click(index)`
+- 插槽为 `header`, `default`, `footer`
 
 ## FooterSection
 
@@ -22,7 +22,7 @@
 <FooterSection
   logo-text="BrutxUI" description="构建大胆的界面"
   :link-groups="[{ title: '产品', links: [{ label: '组件', href: '/components' }] }]"
-  copyright="© 2024 BrutxUI"
+  copyright="© BrutxUI"
   @link-click="handleLinkClick"
 />
 ```
@@ -30,8 +30,8 @@
 - `logoText`/`description`/`copyright`: `string`
 - `linkGroups`: `FooterLinkGroup[]` — `{ title: string; links: FooterLink[] }[]`
 - `FooterLink`: `{ label: string; href?: string }`
-- Events: `linkClick({ groupIndex, linkIndex })`
-- Slots: `header`, `default`, `footer`
+- 事件为 `link-click({ groupIndex, linkIndex, event })`
+- 插槽为 `header`, `default`, `footer`
 
 ## DashboardShell
 
@@ -46,32 +46,18 @@
 ```
 
 - `userEmail`: `string`
-- Events: `signOut`
-- Slots: `sidebar`, `header`, `default`
+- 事件为 `sign-out`
+- 插槽为 `sidebar`, `header`, `default`
 
-## Tabs (tabs prop 数据驱动模式)
+需要在同一内容区切换视图时，参考 [Tabs](../components/layout.md#tabs)。
 
-```vue
-<Tabs
-  :tabs="[{ label: '概览', value: 'overview' }, { label: '设置', value: 'settings' }]"
-  model-value="overview"
-/>
-```
-
-- `tabs`: `TabItem[]` — `{ label: string; value: string }[]`，传入时自动渲染 TabsList/TabsTrigger/TabsContent
-- `modelValue`: `string` — v-model，当前激活标签（未传时回退到首个 tab）
-- Slots: `header`, `default`（替代默认 Card 内容）, `footer`
-- 未传入 `tabs` 属性时，支持通过子组件插槽进行灵活的组合式自定义渲染
-
-## 复合区块状态协同设计指引
-
-### 仪表盘导航与命令搜索
+## 仪表盘导航与命令搜索
 
 用 `DashboardShell` 的 `sidebar` 插槽放置导航项，用 `header` 插槽放置全局搜索按钮。桌面侧栏常驻，窄屏由外壳提供开关。顶部按钮和 Ctrl+K 或 Cmd+K 打开同一个 `CommandDialog`。搜索词由 `CommandInput` 用于筛选命令，选中后与侧栏共用页面状态。父组件通过 `sign-out` 事件接入应用的登出流程。
 
 ```vue
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref, type ButtonHTMLAttributes } from 'vue'
 import {
   Button, CommandDialog, CommandEmpty, CommandGroup, CommandInput,
   CommandItem, CommandList, DashboardShell,
@@ -86,6 +72,20 @@ const sections = [
 type Section = (typeof sections)[number]
 const activeSection = ref<Section>(sections[0])
 const commandOpen = ref(false)
+const searchButton = {
+  type: 'button',
+  'aria-keyshortcuts': 'Control+K Meta+K',
+  'aria-haspopup': 'dialog',
+  onClick: () => { commandOpen.value = true },
+} satisfies ButtonHTMLAttributes
+
+function sectionButton(section: Section) {
+  return {
+    type: 'button',
+    'aria-current': activeSection.value.id === section.id ? 'page' : undefined,
+    onClick: () => selectSection(section),
+  } satisfies ButtonHTMLAttributes
+}
 
 function selectSection(section: Section) {
   activeSection.value = section
@@ -110,25 +110,16 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
       <Button
         v-for="section in sections"
         :key="section.id"
-        type="button"
+        v-bind="sectionButton(section)"
         :variant="activeSection.id === section.id ? 'primary' : 'ghost'"
-        :aria-current="activeSection.id === section.id ? 'page' : undefined"
         class="w-full justify-start"
-        @click="selectSection(section)"
       >
         {{ section.label }}
       </Button>
     </template>
 
     <template #header>
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        aria-keyshortcuts="Control+K Meta+K"
-        aria-haspopup="dialog"
-        @click="commandOpen = true"
-      >
+      <Button v-bind="searchButton" size="sm" variant="outline">
         搜索页面
       </Button>
     </template>
@@ -143,7 +134,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
     <CommandInput placeholder="输入页面名称" />
     <CommandList>
       <CommandEmpty>没有匹配的页面</CommandEmpty>
-      <CommandGroup heading="快捷跳转">
+      <CommandGroup title="快捷跳转">
         <CommandItem
           v-for="section in sections"
           :key="section.id"

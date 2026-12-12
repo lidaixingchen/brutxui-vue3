@@ -1,39 +1,20 @@
-# BrutxUI 组合式函数词典 (Composables Dictionary)
+# 组合式函数
 
-本文件收录常用公开组合式函数及其核心功能。根入口使用具名导入，如 `import { useReducedMotion } from 'brutx-ui-vue'`；独立子路径使用 `brutx-ui-vue/useReducedMotion`，亦可通过聚合子路径 `brutx-ui-vue/composables` 统一导入。
+下列函数均可从 `brutx-ui-vue` 具名导入。按功能使用子路径时，`useInfiniteScroll` 从 `brutx-ui-vue/infinite-scroll` 导入，其余可从 `brutx-ui-vue/composables` 导入。CLI 项目的路径按实际安装文件查找，见[接入指南](./installation.md)。
 
----
-
-## 核心 Composable 列表
-
-| 组合式函数 | 说明 | 导入路径 |
-| --- | --- | --- |
-| `useCarousel` | 轮播逻辑（embla 初始化、autoplay、状态管理），自动尊重 prefers-reduced-motion | `brutx-ui-vue/useCarousel` 或 `brutx-ui-vue/composables` |
-| `useDatePicker` | 日期选择逻辑（面板开关、显示值、选择确认） | `brutx-ui-vue/useDatePicker` 或 `brutx-ui-vue/composables` |
-| `useColorPicker` | 颜色选择逻辑 | `brutx-ui-vue/useColorPicker` 或 `brutx-ui-vue/composables` |
-| `useColorHistory` | 颜色历史记录管理（localStorage 持久化、去重、最大数量限制） | 根入口具名导出 |
-| `useReducedMotion` | 检测系统减少动态效果偏好，支持 `{ enabled }` 响应式控制监听 | `brutx-ui-vue/useReducedMotion` |
-| `useFormFieldValidation` | 通用表单验证（rules、validateOn、validationState） | 根入口具名导出 |
-| `useTheme` | [主题目标、变量覆盖与 SSR](./design-tokens.md#usetheme-组合式函数) | 根入口具名导出，或 `brutx-ui-vue/useTheme` |
-| `useToast` | [通知队列与自定义提示](./components/feedback.md#toast) | 根入口具名导出 |
-| `useClipboard` | 剪贴板复制功能（含 `isSupported` 及 `copied` 临时状态） | 根入口具名导出 |
-| `useAudioEngine` | Web Audio API 音效引擎，提供 8-bit 复古点击、成功、失败音效 | 根入口具名导出 |
-| `useCanvasInteraction` | Canvas 交互涂抹逻辑（涂抹进度计算、阈值触发自动揭示） | 根入口具名导出 |
-| `useKanban` | 看板拖拽核心逻辑（鼠标拖拽、键盘无障碍 Space/方向键移动） | 根入口具名导出 |
-| `useStepper` | 步骤条导航与控制逻辑（包含步骤验证与键盘辅助） | 根入口具名导出 |
-| `useClearable` | 统一输入框清除按钮逻辑（显示状态、清除触发、悬停状态） | 根入口具名导出 |
-| `useInfiniteScroll` | [观察响应式目标并请求加载](#自定义滚动哨兵) | 根入口具名导出 |
-| `useDataTableSort` | DataTable 排序状态与多字段逻辑管理 | 根入口具名导出 |
-| `useDataTableFilter` | DataTable 条件过滤与搜索缓存管理 | 根入口具名导出 |
-| `useDataTableSelection` | [跨页选择与动态行键](./components/data.md#动态行键) | 根入口具名导出 |
-| `useDataTablePagination` | DataTable 逻辑分页及页码变动管理 | 根入口具名导出 |
-| `useUpload` | 文件上传核心逻辑，支持 AbortController 强行取消上传，所有参数响应式更新 | 根入口具名导出 |
-| `useMessage` | 函数式消息提示调用（info/success/warning/error），支持活跃消息守卫与惰性 GC 销毁 | 根入口具名导出 |
-| `useDialog` | 通用对话框响应式管理器，支持单例调度与 `isOpen: Readonly<Ref<boolean>>` 只读视图 | 根入口具名导出 |
-| `useDialogGeometry` | 纯空间几何状态控制器（管理弹层拖拽、缩放、宽高比与视口边界约束，与关闭控制流解耦） | 根入口具名导出 |
-| `useMessageBox` | [消息对话框](./components/feedback.md#messagebox)，提供 `show/confirm/alert/prompt` | 根入口具名导出 |
-
----
+| 任务 | 函数 |
+| --- | --- |
+| 布置主题范围、切换模式或覆盖样式变量 | [`useTheme`](./design-tokens.md) |
+| 读取当前语言、翻译文本 | [`useLocale`](./locale.md) |
+| 共享通知队列、显示临时消息 | [`useToast`](./components/feedback.md#toast)、[`useMessage`](./components/feedback.md#message) |
+| 打开对话框、确认操作或请求输入 | [`useDialog`](#命令式浮层与应用上下文)、[`useMessageBox`](./components/feedback.md#messagebox) |
+| 自定义加载哨兵 | [`useInfiniteScroll`](#自定义滚动哨兵) |
+| 校验表单字段、选择和校验文件 | [`useFormFieldValidation`](./components/form.md#useformfieldvalidation)、[`useUpload`](./components/form.md#useupload) |
+| 选择日期、选择颜色、保存最近选过的颜色 | `useDatePicker`、`useColorPicker`、`useColorHistory` |
+| 管理表格筛选、排序、选择和分页 | `useDataTableFilter`、`useDataTableSort`、[`useDataTableSelection`](./components/data.md#动态行键)、`useDataTablePagination` |
+| 读取系统的减少动态效果偏好 | `useReducedMotion` |
+| 控制轮播、步骤或看板 | `useCarousel`、`useStepper`、`useKanban` |
+| 实现清除、复制、音效或画布交互 | `useClearable`、`useClipboard`、`useAudioEngine`、`useCanvasInteraction` |
 
 ## 命令式浮层与应用上下文
 
@@ -51,11 +32,11 @@ export function openDetails(app: App) {
 }
 ```
 
-回调内可立即拿到句柄并调用 `close()` 或 `destroy()`。浮层在最外层回调结束后同步挂载，访问面板 DOM 放在 `app.runWithContext()` 返回之后。若需先等待异步数据，等数据就绪后再进入同步回调。应用卸载时清理归属该应用的浮层。测试隔离或热更新时调用 `destroyBrutxUI()` 清理共享后备实例与命令式浮层。
+回调内可使用返回句柄的 `close()` 或 `destroy()`。读取面板 DOM 时，等最外层 `app.runWithContext()` 返回。请求数据时先完成 `await`，再调用 `app.runWithContext()` 打开面板。需要在测试间清理共享浮层时，调用 `destroyBrutxUI()`。
 
 ## 自定义滚动哨兵
 
-传入 DOM 元素 ref，在目标出现、替换或清空时更新观察。读取只读的 `isLoading` 渲染加载反馈，并在一次成功加载后调用 `resetLoading()` 释放加载锁并复查当前目标。加载回调抛错或拒绝时，组合式函数会记录错误并释放当前请求的锁。通过响应式 `disabled` 暂停观察或在数据耗尽时停止请求。
+将哨兵元素的 ref 传给 `useInfiniteScroll()`，通过只读的 `isLoading` 显示加载状态。每页数据追加后，先更新是否还有下一页，再调用 `resetLoading()`。哨兵仍在触发范围时会继续加载。处理失败时可捕获错误，用响应式 `disabled` 暂停请求，用户重试时再恢复。
 
 ```vue
 <script setup lang="ts">

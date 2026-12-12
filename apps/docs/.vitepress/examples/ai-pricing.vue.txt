@@ -1,0 +1,16 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import PricingSection from '@/components/ui/pricing-section/PricingSection.vue'
+
+const billing = ref<'monthly' | 'annually'>('monthly')
+const selection = ref('')
+
+function selectPlan(planName: string) {
+    selection.value = `${planName} · ${billing.value}`
+}
+</script>
+
+<template>
+    <PricingSection v-model="billing" preset="saas" @plan-select="selectPlan" />
+    <p role="status">{{ selection }}</p>
+</template>

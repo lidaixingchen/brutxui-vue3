@@ -1,5 +1,7 @@
 # 数据展示组件
 
+查找组件的 npm 入口和 CLI 安装名，见[组件索引](../components.md)。下列模板片段可按索引补齐导入。
+
 ## Table
 
 基础表格，基于原生 HTML 表格元素构建。
@@ -198,7 +200,7 @@ const { getRowKey, selectedRows, clearSelection } = useDataTableSelection({
 
 | 属性 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
-| `variant` | `'default' \| 'primary' \| 'secondary' \| 'accent' \| 'danger' \| 'success' \| 'outline'` | `'default'` | 颜色变体 |
+| `variant` | `'default' \| 'primary' \| 'secondary' \| 'accent' \| 'danger' \| 'success' \| 'outline' \| 'accent-subtle' \| 'danger-subtle' \| 'info-subtle' \| 'primary-subtle' \| 'secondary-subtle' \| 'success-subtle'` | `'default'` | 颜色变体 |
 | `size` | `'sm' \| 'default' \| 'lg'` | `'default'` | 尺寸 |
 | `dot` | `boolean` | `false` | 是否显示圆点指示器 |
 | `pulse` | `boolean` | `false` | 是否启用脉冲动画（隐含 `dot`） |
@@ -376,7 +378,7 @@ const { getRowKey, selectedRows, clearSelection } = useDataTableSelection({
 
 | 属性 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
-| `variant` | `'default' \| 'primary' \| 'secondary' \| 'accent'` | `'default'` | 按键颜色变体 |
+| `variant` | `'default' \| 'primary' \| 'secondary' \| 'accent' \| 'backlit'` | `'default'` | 按键颜色变体 |
 | `size` | `'sm' \| 'md' \| 'lg'` | `'md'` | 按键尺寸 |
 | `class` | `string` | — | 自定义样式类 |
 
@@ -454,7 +456,7 @@ const { getRowKey, selectedRows, clearSelection } = useDataTableSelection({
 | `defaultValue` | `number` | `50` | 初始分割线位置 |
 | `disabled` | `boolean` | `false` | 是否禁用拖拽 |
 | `orientation` | `'horizontal' \| 'vertical'` | `'horizontal'` | 分割线方向 |
-| `iconSize` | `'xs' \| 'sm' \| 'default' \| 'lg' \| 'xl' \| '2xl'` | `'default'` | 拖拽手柄图标尺寸 |
+| `iconSize` | `'xs' \| 'sm' \| 'md' \| 'lg' \| 'xl' \| '2xl'` | `'md'` | 拖拽手柄图标尺寸 |
 | `class` | `string` | `""` | 自定义样式类 |
 
 ### BeforeAfter 事件
@@ -523,7 +525,7 @@ interface ChatMessage {
 <SkeletonText :lines="3" />
 <SkeletonCard />
 <SkeletonAvatar />
-<SkeletonTable :rows="5" :cols="4" />
+<SkeletonTable :rows="5" :columns="4" />
 ```
 
 子组件：Skeleton, SkeletonText, SkeletonAvatar, SkeletonCard, SkeletonTable
@@ -574,7 +576,7 @@ interface ChatMessage {
 | 属性 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
 | `size` | `'sm' \| 'default' \| 'lg' \| 'xl'` | `'default'` | 尺寸 |
-| `variant` | `'default' \| 'primary' \| 'secondary' \| 'accent'` | `'default'` | 颜色变体 |
+| `variant` | `'default' \| 'primary' \| 'secondary' \| 'accent' \| 'ascii'` | `'default'` | 颜色变体 |
 | `label` | `string` | 国际化默认值 | 无障碍标签文本 |
 | `class` | `string` | — | 自定义样式类 |
 
@@ -693,12 +695,11 @@ interface VirtualScrollItem {
 
 ## Statistic
 
-新粗野主义高对比度统计数值组件，支持数字滚动动画、前缀后缀、千分位分隔符等。
+用本地化格式显示金额、计数或增长趋势。需要数字过渡动画时，可用同分册的 [Counter](#counter)。
 
 ```vue
 <script setup lang="ts">
 import { Statistic } from 'brutx-ui-vue'
-import { ArrowUp } from '@lucide/vue'
 </script>
 
 <template>
@@ -706,41 +707,69 @@ import { ArrowUp } from '@lucide/vue'
     title="月度营业额"
     :value="98450"
     prefix="￥"
-    suffix="元"
-    group-separator=","
-    animation
-  >
-    <template #extra>
-      <div class="flex items-center gap-1 mt-2 text-xs font-bold text-brutal-success">
-        <ArrowUp class="w-3.5 h-3.5" />
-        <span>+12.4% 环比增长</span>
-      </div>
-    </template>
-  </Statistic>
+    :precision="2"
+    trend="up"
+    variant="card"
+  />
 </template>
 ```
 
-### Statistic Props
+`value` 接受数字、字符串或 bigint。通过 `locale`、`group-separator`、`decimal-separator` 和 `precision` 调整格式。需要完全控制显示文本时，传入 `formatter` 或使用默认插槽的 `formattedValue` 和 `value`。可用 `#title`、`#prefix`、`#suffix`、`#trend` 替换对应内容。
 
-| 属性 | 类型 | 默认值 | 说明 |
-| --- | --- | --- | --- |
-| `value` | `number \| string` | —（必填） | 数值内容 |
-| `title` | `string` | — | 标题文本 |
-| `prefix` | `string` | — | 数值前缀插槽/文本 |
-| `suffix` | `string` | — | 数值后缀插槽/文本 |
-| `precision` | `number` | — | 数值保留精度 |
-| `groupSeparator` | `string` | `''` | 千分位分隔符 |
-| `animation` | `boolean` | `true` | 是否启用数字递增滚动动画，自动尊重 `prefers-reduced-motion` 降级 |
-| `duration` | `number` | `1000` | 滚动动画持续时间（毫秒） |
-| `valueStyle` | `CSSProperties` | — | 自定义数值样式 |
-| `class` | `string` | — | 自定义 CSS 类 |
+## Countdown
 
-### Statistic 插槽
+用截止时间驱动倒计时。`value` 接受 `Date`、毫秒时间戳或日期字符串。建议为字符串带上时区，以便不同地区的用户看到同一截止时刻。`change` 提供剩余毫秒数，到期时触发 `finish`。
 
-| 插槽 | 说明 |
-| --- | --- |
-| `title` | 自定义标题 |
-| `prefix` | 自定义前缀 |
-| `suffix` | 自定义后缀 |
-| `extra` | 自定义统计底盒扩展区 |
+```vue
+<script setup lang="ts">
+import { Countdown } from 'brutx-ui-vue/countdown'
 
+defineProps<{ deadline: string }>()
+const emit = defineEmits<{ expire: [] }>()
+</script>
+
+<template>
+  <Countdown :value="deadline" title="优惠剩余时间" format="DD[天] HH:mm:ss" @finish="emit('expire')" />
+</template>
+```
+
+父组件提供带时区的截止时间，并监听 `expire` 更新业务状态。需要自定义显示时，默认插槽提供 `remaining`、`formatted`、`isFinished` 与 `isReady`。
+
+## Image
+
+使用 `src` 和 `alt` 描述图片。图片位于首屏之外时，可设置 `loading="lazy"`。`fallback` 指定加载失败时的替代图片。
+
+```vue
+<Image
+  :src="cover"
+  alt="产品正面"
+  fit="contain"
+  preview
+  :preview-src-list="photos"
+  @switch="selectPhoto"
+/>
+```
+
+`photos` 是用于预览的图片地址数组。`initial-index` 从零开始，`switch` 返回当前索引。用 `show` 和 `close` 跟踪预览层的开关。
+
+## ImageCard
+
+用图片和说明组成卡片。传入 `src` 和能说明画面内容的 `alt`，纯装饰图片使用空的 `alt`。`aspect` 接受 `4/3`、`video` 或 `square`。需要自定义说明区时，用默认插槽提供内容。
+
+```vue
+<script setup lang="ts">
+import { ImageCard } from 'brutx-ui-vue/image-card'
+
+defineProps<{ imageUrl: string }>()
+</script>
+
+<template>
+  <ImageCard
+    :src="imageUrl"
+    alt="海边步道与远处灯塔"
+    aspect="video"
+    title="海滨路线"
+    description="适合周末徒步。"
+  />
+</template>
+```
