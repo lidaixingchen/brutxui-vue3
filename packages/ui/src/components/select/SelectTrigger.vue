@@ -141,6 +141,9 @@ function handleKeyDown(e: KeyboardEvent) {
                         class="p-0.5 hover:bg-brutal-muted rounded-brutal transition-colors"
                         tabindex="-1"
                         aria-hidden="true"
+                        @pointerdown.stop
+                        @pointerup.stop
+                        @mousedown.prevent
                         @click.stop="handleClear"
                     >
                         <X :class="clearIconClasses" />
@@ -161,6 +164,13 @@ function handleKeyDown(e: KeyboardEvent) {
 </template>
 
 <style scoped>
+@layer components {
+    [data-select-trigger] {
+        --tw-translate-x: 0px;
+        --tw-translate-y: 0px;
+    }
+}
+
 [data-select-trigger] {
     --select-trigger-offset-x: var(--tw-translate-x, 0px);
     --select-trigger-offset-y: var(--tw-translate-y, 0px);
@@ -170,17 +180,11 @@ function handleKeyDown(e: KeyboardEvent) {
 [data-select-trigger]::before {
     position: absolute;
     z-index: -1;
-    top: 50%;
-    left: 50%;
-    box-sizing: content-box;
-    width: 100%;
-    height: 100%;
-    border: inherit;
-    border-color: transparent;
+    inset: calc(-1 * var(--brutal-border-width, 3px));
     border-radius: inherit;
     forced-color-adjust: none;
     content: '';
-    translate: calc(-50% - var(--select-trigger-offset-x)) calc(-50% - var(--select-trigger-offset-y));
+    translate: calc(-1 * var(--select-trigger-offset-x)) calc(-1 * var(--select-trigger-offset-y));
     transition-property: translate;
     transition-duration: inherit;
     transition-timing-function: inherit;

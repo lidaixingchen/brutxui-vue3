@@ -49,19 +49,26 @@ const color = ref(null)
 
 ### 指定颜色格式
 
-支持 `hex`（默认）、`rgb`、`hsl` 三种格式，`modelValue` 会以对应格式输出：
+支持 `hex`（默认）、`rgb`、`hsl` 三种格式，`modelValue` 会以对应格式输出。
+
+颜色选择器填满所在列。请为容器分配可用宽度，让两个选择器在宽容器中并排，在窄容器中分行。
 
 ```vue
 <script setup>
 import { ref } from 'vue'
 import { ColorPicker } from 'brutx-ui-vue'
 
-const color = ref(null)
+const rgbColor = ref('rgb(239, 71, 111)')
+const hslColor = ref('hsl(165, 94%, 43%)')
 </script>
 
 <template>
-    <ColorPicker v-model="color" format="rgb" />
-    <ColorPicker v-model="color" format="hsl" />
+    <div class="@container w-full">
+        <div class="grid gap-4 @lg:grid-cols-2">
+            <ColorPicker v-model="rgbColor" format="rgb" aria-label="RGB 颜色" />
+            <ColorPicker v-model="hslColor" format="hsl" aria-label="HSL 颜色" />
+        </div>
+    </div>
 </template>
 ```
 

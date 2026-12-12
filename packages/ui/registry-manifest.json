@@ -347,7 +347,8 @@
       "brutal-interaction-variants.ts",
       "color.ts",
       "default-presets.ts",
-      "defaults.ts"
+      "defaults.ts",
+      "env.ts"
     ]
   },
   "combobox": {

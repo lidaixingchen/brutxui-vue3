@@ -20,7 +20,7 @@ export interface UseClearableReturn {
     onMouseEnter: () => void
     onMouseLeave: () => void
     onFocus: () => void
-    onBlur: () => void
+    onBlur: (event?: FocusEvent) => void
 }
 
 export function useClearable<TValue = unknown>(options: UseClearableOptions<TValue> = {}): UseClearableReturn {
@@ -57,7 +57,9 @@ export function useClearable<TValue = unknown>(options: UseClearableOptions<TVal
         isFocused.value = true
     }
 
-    function onBlur() {
+    function onBlur(event?: FocusEvent) {
+        if (event?.currentTarget instanceof Node && event.relatedTarget instanceof Node
+            && event.currentTarget.contains(event.relatedTarget)) return
         isFocused.value = false
     }
 

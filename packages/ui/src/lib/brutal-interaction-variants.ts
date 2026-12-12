@@ -40,8 +40,17 @@ const brutalHighlightLift = 'data-[highlighted]:shadow-brutal-lg data-[highlight
 
 export const brutalPress = `${pressX} ${pressY} active:shadow-none`
 
+const controlLift = 'hover:-translate-x-0.5 hover:-translate-y-0.5'
+
 /** 复合控件的公共外壳承载位移，内部交互元素独立绘制阴影与焦点。 */
-export const brutalControlMovement = `hover:-translate-x-0.5 hover:-translate-y-0.5 ${pressX} ${pressY}`
+export const brutalControlMovement = `${controlLift} ${pressX} ${pressY}`
+
+/** 仅按下主触发器时移动外壳，独立的清除按钮保留按下位置。 */
+export const brutalComboboxMovement = [
+    controlLift,
+    'has-[[role=combobox]:active]:translate-x-[var(--brutal-shadow-offset-x,4px)]',
+    'has-[[role=combobox]:active]:translate-y-[var(--brutal-shadow-offset-y,4px)]',
+].join(' ')
 
 // stacked 档位（shadow-brutal-stacked）最外层阴影偏移为 1.5x 刻度：
 // 盖影按压位移必须同源 calc 派生 1.5x，严禁内联手抄像素字面量造成位移与阴影脱同步

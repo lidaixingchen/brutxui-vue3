@@ -45,32 +45,21 @@ const iconMap: Record<ColorMode, Component> = {
     system: Monitor,
 }
 
-// 本地循环切换函数，尊重 showSystem 属性
+// 系统偏好保持有效，直到用户以当前实际亮暗为起点主动切换。
+const displayedMode = computed(() =>
+    props.showSystem ? colorMode.value : resolvedColorMode.value
+)
+
 const toggleColorModeLocal = () => {
     const modes = availableModes.value
-    const currentIndex = modes.indexOf(colorMode.value)
-    // 当前模式不在可选列表（如 showSystem=false 但 colorMode=system）时保持现状：
-    // 否则 (-1+1) % len = 0 会意外切到列表首项，跳过中间模式
-    if (currentIndex === -1) return
+    const currentIndex = modes.indexOf(displayedMode.value)
     const nextIndex = (currentIndex + 1) % modes.length
     applyColorMode(modes[nextIndex])
 }
 
-const currentIcon = computed<Component>(() => {
-    if (colorMode.value === 'system') return iconMap.system
-    return resolvedColorMode.value === 'dark' ? iconMap.dark : iconMap.light
-})
-
+const currentIcon = computed(() => iconMap[displayedMode.value])
 const labelFor = (mode: ColorMode) => t(`colorModeSwitcher.${mode}`)
-
-const currentLabel = computed(() => labelFor(colorMode.value))
-
-// 下拉展示值：当 colorMode 不在 availableModes（如 showSystem=false 但 colorMode=system）时，
-// 回退展示为 resolvedColorMode（跟随系统时的实际亮暗），保证下拉值与页面真实外观一致，
-// 避免"页面为暗色而下拉框显示浅色"的感知偏差；仅归一化展示，不改变真实 colorMode，保持无副作用
-const normalizedSelectValue = computed<ColorMode>(() =>
-    availableModes.value.includes(colorMode.value) ? colorMode.value : resolvedColorMode.value
-)
+const currentLabel = computed(() => labelFor(displayedMode.value))
 
 // 与 availableModes 保持一致：showSystem=false 时程序化传入的 'system' 不再被接受，
 // 形成统一的边界（UI 隐藏的选项，代码路径也不得触发）
@@ -111,7 +100,7 @@ const handleValueChange = (value: AcceptableValue) => {
     <SelectRoot
         v-else
         :class="props.class"
-        :model-value="normalizedSelectValue"
+        :model-value="displayedMode"
         @update:model-value="handleValueChange"
     >
         <SelectTrigger

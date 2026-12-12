@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it } from 'vitest'
-import { userEvent } from 'vitest/browser'
-import { defineComponent, h } from 'vue'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { commands, page, userEvent } from 'vitest/browser'
+import { defineComponent, h, nextTick, ref } from 'vue'
 import { mount } from '@/test/browser-mount'
 import '../../../dist/styles.css'
 import ColorPicker from './ColorPicker.vue'
@@ -9,10 +9,12 @@ const SIZES = ['sm', 'default', 'lg'] as const
 const SELECTED_COLOR = '#EF476F'
 const HOST_STYLE = { margin: '3rem', width: '20rem' }
 const POINTER_REST_STYLE = { position: 'fixed', left: '0', top: '0', width: '1rem', height: '1rem' }
+const MINIMUM_TARGET_SIZE = 24
+const EDGE_INSET = 2
 let wrapper: ReturnType<typeof mount> | null = null
 
 async function settleMovement(element: Element) {
-    await Promise.all(element.getAnimations({ subtree: true })
+    await Promise.allSettled(element.getAnimations({ subtree: true })
         .map(animation => animation.finished))
 }
 
@@ -22,6 +24,126 @@ afterEach(() => {
 })
 
 describe('ColorPicker trigger movement', () => {
+    it.each(SIZES)('uses the %s trigger layout for clear with custom width and reactive padding', async size => {
+        const customClass = ref('w-48')
+        const update = vi.fn()
+        wrapper = mount(defineComponent({
+            setup: () => () => h('div', { style: HOST_STYLE }, [
+                h(ColorPicker, {
+                    modelValue: SELECTED_COLOR, clearable: true, size, class: customClass.value,
+                    'onUpdate:modelValue': update,
+                }),
+            ]),
+        }))
+        const trigger = page.getByRole('combobox')
+        const originalWidth = trigger.element().getBoundingClientRect().width
+        customClass.value = 'relative z-10 w-48 pr-0'
+        await nextTick()
+        await settleMovement(trigger.element())
+        const clear = page.getByRole('button', { name: '清除' })
+        const label = trigger.element().querySelector('.font-mono')!
+        const chevron = trigger.element().querySelector('.lucide-chevron-down')!
+        await expect.element(clear).toBeVisible()
+        await expect.poll(() => clear.element().getBoundingClientRect().left)
+            .toBeGreaterThanOrEqual(label.getBoundingClientRect().right)
+        expect(clear.element().getBoundingClientRect().right).toBeLessThanOrEqual(chevron.getBoundingClientRect().left)
+        expect(trigger.element().getBoundingClientRect().width).toBe(originalWidth)
+        const clearButton = clear.element()
+        const { left, top, width, height } = clearButton.getBoundingClientRect()
+        expect(clearButton.contains(document.elementFromPoint(left + width / 2, top + height / 2))).toBe(true)
+        await userEvent.click(chevron)
+        await expect.element(trigger).toHaveAttribute('aria-expanded', 'true')
+        expect(update).not.toHaveBeenCalled()
+        await userEvent.keyboard('{Escape}')
+        await expect.element(trigger).toHaveAttribute('aria-expanded', 'false')
+        await userEvent.click(clearButton)
+        expect(update).toHaveBeenCalledExactlyOnceWith(null)
+    })
+
+    it.each([
+        { key: '{Enter}', accept: 'immediately' },
+        { key: ' ', accept: 'immediately' },
+        { key: ' ', accept: 'later' },
+        { key: '{Enter}', accept: 'never' },
+    ])('keeps the keyboard tab sequence after clear ($key, accepts $accept)', async ({ key, accept }) => {
+        const selected = ref<string | null>(SELECTED_COLOR)
+        const changed = vi.fn()
+        const update = vi.fn((next: string | null) => {
+            if (accept === 'immediately') selected.value = next
+        })
+        wrapper = mount(defineComponent({
+            setup: () => () => h('div', [
+                h('button', { type: 'button' }, '上一项'),
+                h(ColorPicker, {
+                    modelValue: selected.value, clearable: true,
+                    'onUpdate:modelValue': update,
+                    onChange: changed,
+                }),
+                h('button', { type: 'button' }, '下一项'),
+            ]),
+        }))
+        const trigger = page.getByRole('combobox')
+        const clear = page.getByRole('button', { name: '清除' })
+        await userEvent.click(page.getByRole('button', { name: '上一项' }))
+        await userEvent.tab()
+        await expect.element(trigger).toHaveFocus()
+        await userEvent.tab()
+        await expect.element(clear).toHaveFocus()
+        await userEvent.keyboard(key)
+        expect(update).toHaveBeenCalledExactlyOnceWith(null)
+        expect(changed).toHaveBeenCalledExactlyOnceWith(null)
+        if (accept !== 'immediately') {
+            await expect.element(clear).toHaveFocus()
+            await expect.element(trigger).toHaveTextContent(SELECTED_COLOR.toLowerCase())
+        }
+        if (accept === 'later') selected.value = null
+        if (accept !== 'never') {
+            await expect.element(clear).not.toBeInTheDocument()
+            await expect.element(trigger).toHaveFocus()
+        }
+        await expect.element(trigger).toHaveAttribute('aria-expanded', 'false')
+        await userEvent.tab()
+        await expect.element(page.getByRole('button', { name: '下一项' })).toHaveFocus()
+    })
+
+    it.each(SIZES)('isolates the %s clear hit target from the label and chevron', async size => {
+        const selected = ref<string | null>(SELECTED_COLOR)
+        wrapper = mount(defineComponent({
+            setup: () => () => h('div', { style: { width: '180px' } }, [
+                h(ColorPicker, {
+                    modelValue: selected.value, clearable: true, size,
+                    'onUpdate:modelValue': (value: string | null) => { selected.value = value },
+                }),
+            ]),
+        }))
+        const trigger = page.getByRole('combobox')
+        const clear = page.getByRole('button', { name: '清除' })
+        await expect.element(clear).toBeVisible()
+        await userEvent.hover(clear)
+        await settleMovement(wrapper.element)
+        const bounds = clear.element().getBoundingClientRect()
+        const label = trigger.element().querySelector('.font-mono')!.getBoundingClientRect()
+        const chevron = trigger.element().querySelector('.lucide-chevron-down')!.getBoundingClientRect()
+        expect(bounds.width).toBeGreaterThanOrEqual(MINIMUM_TARGET_SIZE)
+        expect(bounds.height).toBeGreaterThanOrEqual(MINIMUM_TARGET_SIZE)
+        expect(bounds.left).toBeGreaterThanOrEqual(label.right)
+        expect(bounds.right).toBeLessThanOrEqual(chevron.left)
+        const position = { x: bounds.width - EDGE_INSET, y: EDGE_INSET }
+        await userEvent.hover(clear, { position })
+        await commands.pressPrimaryPointer()
+        try {
+            await settleMovement(wrapper.element)
+            const hit = document.elementFromPoint(bounds.left + position.x, bounds.top + position.y)
+            expect(clear.element().contains(hit)).toBe(true)
+        } finally {
+            await commands.releasePrimaryPointer()
+        }
+        expect(selected.value).toBeNull()
+        await expect.element(trigger).toHaveAttribute('aria-expanded', 'false')
+        await userEvent.click(trigger)
+        await expect.element(trigger).toHaveAttribute('aria-expanded', 'true')
+    })
+
     it('keeps RGBA channels readable beside the clear action in a narrow trigger', async () => {
         wrapper = mount(defineComponent({
             setup: () => () => h('div', { style: { width: '180px' } }, [

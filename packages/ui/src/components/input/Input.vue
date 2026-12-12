@@ -3,6 +3,7 @@ import { computed, ref, useId, type ConcreteComponent, type Component } from 'vu
 import { type VariantProps } from 'class-variance-authority'
 import { Eye, EyeOff, X } from '@lucide/vue'
 import { useSlots } from 'vue'
+import Button from '../button/Button.vue'
 import { cn } from '@/lib/utils'
 import { createInputCompositionHandlers } from '@/lib/input-composition'
 import { brutalDestructiveTextClasses } from '@/lib/semantic-text-variants'
@@ -166,7 +167,6 @@ const errorMessageClasses = computed(() =>
     cn('text-sm mt-1', brutalDestructiveTextClasses)
 )
 
-// clearable/showPassword 优先于 suffixIcon：后缀图标被隐藏时，padding 计算同步排除，避免右侧多余留白
 const showSuffixIcon = computed(() => props.suffixIcon && !showClear.value && !showPasswordToggle.value)
 
 const hasSuffix = computed(() => showSuffixIcon.value || showClear.value || showPasswordToggle.value)
@@ -183,11 +183,13 @@ const inputContainerClasses = computed(() =>
 const inputClasses = computed(() =>
     cn(
         inputVariants(),
+        'min-w-0 flex-1 pr-3',
         props.readonly && 'cursor-default',
         props.prefixIcon ? 'pl-9' : 'pl-3',
-        hasSuffix.value ? 'pr-9' : 'pr-3',
     )
 )
+
+const suffixButtonClasses = 'size-6 shrink-0 border-0'
 
 // 切换密码可见性
 function togglePasswordVisibility() {
@@ -196,6 +198,7 @@ function togglePasswordVisibility() {
 
 // 清除处理
 function handleClear(e: MouseEvent) {
+    inputRef.value?.focus()
     handleClearEvent(e)
 }
 
@@ -232,7 +235,7 @@ defineExpose({
             </div>
 
             <!-- 输入核心区 -->
-            <div class="relative flex-1 h-full flex items-center">
+            <div class="relative flex min-w-0 flex-1 items-center">
                 <!-- 前缀图标 -->
                 <div
                     v-if="prefixIcon"
@@ -268,28 +271,32 @@ defineExpose({
                 >
 
                 <!-- 后缀功能区 (清除 / 密码切换 / 后缀图标) -->
-                <div class="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1">
-                    <button
+                <div v-if="hasSuffix" class="flex shrink-0 items-center gap-1 pr-3">
+                    <Button
                         v-if="showClear"
                         type="button"
-                        class="p-0.5 hover:bg-brutal-muted rounded-brutal transition-colors"
+                        variant="ghost"
+                        size="icon"
+                        :class="suffixButtonClasses"
                         :aria-label="t('input.clear')"
                         @mousedown.prevent
                         @click="handleClear"
                     >
                         <X class="h-3.5 w-3.5 text-brutal-placeholder" />
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                         v-if="showPasswordToggle"
                         type="button"
-                        class="p-0.5 hover:bg-brutal-muted rounded-brutal transition-colors"
+                        variant="ghost"
+                        size="icon"
+                        :class="suffixButtonClasses"
                         :aria-label="passwordToggleLabel"
                         @mousedown.prevent
                         @click="togglePasswordVisibility"
                     >
                         <Eye v-if="!passwordVisible" class="h-3.5 w-3.5 text-brutal-placeholder" />
                         <EyeOff v-else class="h-3.5 w-3.5 text-brutal-placeholder" />
-                    </button>
+                    </Button>
                     <component
                         :is="suffixIcon"
                         v-if="showSuffixIcon"

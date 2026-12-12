@@ -50,19 +50,26 @@ The trigger name follows this precedence: `ariaLabelledby`, explicit `ariaLabel`
 
 ### Specifying Color Format
 
-Supports `hex` (default), `rgb`, and `hsl` formats. `modelValue` outputs in the corresponding format:
+Supports `hex` (default), `rgb`, and `hsl` formats. `modelValue` outputs in the corresponding format.
+
+Each picker fills its column. Give the container available width so the pickers can sit side by side in a wide container and stack in a narrow one.
 
 ```vue
 <script setup>
 import { ref } from 'vue'
 import { ColorPicker } from 'brutx-ui-vue'
 
-const color = ref(null)
+const rgbColor = ref('rgb(239, 71, 111)')
+const hslColor = ref('hsl(165, 94%, 43%)')
 </script>
 
 <template>
-    <ColorPicker v-model="color" format="rgb" />
-    <ColorPicker v-model="color" format="hsl" />
+    <div class="@container w-full">
+        <div class="grid gap-4 @lg:grid-cols-2">
+            <ColorPicker v-model="rgbColor" format="rgb" aria-label="RGB color" />
+            <ColorPicker v-model="hslColor" format="hsl" aria-label="HSL color" />
+        </div>
+    </div>
 </template>
 ```
 

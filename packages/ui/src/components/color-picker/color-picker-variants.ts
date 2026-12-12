@@ -1,5 +1,5 @@
 import { cva } from 'class-variance-authority'
-import { brutalControlMovement } from '@/lib/brutal-interaction-variants'
+import { brutalComboboxMovement } from '@/lib/brutal-interaction-variants'
 import { FOCUS_RING_CLASSES } from '@/lib/utils'
 
 export const colorPickerControlVariants = cva(
@@ -8,7 +8,7 @@ export const colorPickerControlVariants = cva(
         variants: {
             disabled: {
                 true: 'pointer-events-none',
-                false: brutalControlMovement,
+                false: brutalComboboxMovement,
             },
         },
         defaultVariants: { disabled: false },
@@ -20,7 +20,7 @@ export const colorPickerTriggerVariants = cva(
         'flex w-full min-w-0 items-center gap-2 py-1.5 @max-3xs/color-control:gap-1',
         'border-3 border-brutal rounded-brutal',
         'bg-brutal-bg text-brutal-fg',
-        'shadow-brutal group-hover/color-picker:shadow-brutal-lg group-active/color-picker:shadow-none',
+        'shadow-brutal group-hover/color-picker:shadow-brutal-lg active:shadow-none group-hover/color-picker:active:shadow-none',
         'transition-all duration-150 motion-reduce:transition-none',
         FOCUS_RING_CLASSES,
         'disabled:opacity-50 disabled:pointer-events-none',

@@ -1,10 +1,102 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { page, userEvent } from 'vitest/browser'
 import { h, nextTick, reactive, type Component } from 'vue'
 import { computeAccessibleName } from 'dom-accessibility-api'
 import { mount } from '@/test/browser-mount'
+import '../../../dist/styles.css'
+import AuthCard from '../auth-card/AuthCard.vue'
 import Input from './Input.vue'
 import Textarea from '../textarea/Textarea.vue'
 import HardcoreInput from '../hardcore-input/HardcoreInput.vue'
+
+const MINIMUM_TARGET_SIZE = 24
+const PHONE_WIDTHS = [320, 390]
+
+describe('Input 后缀操作', () => {
+    it.each(PHONE_WIDTHS)('在 %d 像素下，用真实键盘焦点清除输入并继续 Tab', async width => {
+        const initialViewport = { width: window.innerWidth, height: window.innerHeight }
+        await page.viewport(width, initialViewport.height)
+        const observed = vi.fn()
+        const onClear = vi.fn()
+        const state = reactive({ value: '待清除' })
+        const wrapper = mount({
+            render: () => h('div', [
+                h('button', { type: 'button' }, '前一控件'),
+                h(Input, {
+                    ariaLabel: '待编辑字段',
+                    modelValue: state.value,
+                    clearable: true,
+                    'onUpdate:modelValue': (value: string) => {
+                        observed(value)
+                        state.value = value
+                    },
+                    onClear,
+                }),
+                h('button', { type: 'button' }, '后一控件'),
+            ]),
+        })
+        try {
+            const before = page.getByRole('button', { name: '前一控件' })
+            const after = page.getByRole('button', { name: '后一控件' })
+            const field = page.getByRole('textbox', { name: '待编辑字段' })
+            const clear = page.getByRole('button', { name: '清除' })
+            await userEvent.click(before)
+            await userEvent.tab()
+            await expect.element(field).toHaveFocus()
+            await userEvent.tab()
+            await expect.element(clear).toHaveFocus()
+            await userEvent.tab({ shift: true })
+            await expect.element(field).toHaveFocus()
+            await userEvent.tab({ shift: true })
+            await expect.element(before).toHaveFocus()
+            await expect.element(clear).not.toBeInTheDocument()
+            await userEvent.tab()
+            await userEvent.tab()
+            const bounds = clear.element().getBoundingClientRect()
+            expect(bounds.width).toBeGreaterThanOrEqual(MINIMUM_TARGET_SIZE)
+            expect(bounds.height).toBeGreaterThanOrEqual(MINIMUM_TARGET_SIZE)
+            expect(field.element().getBoundingClientRect().right).toBeCloseTo(bounds.left)
+
+            await userEvent.keyboard(width === PHONE_WIDTHS[0] ? '{Enter}' : ' ')
+            await expect.element(field).toHaveFocus()
+            await expect.element(field).toHaveValue('')
+            expect(observed).toHaveBeenCalledExactlyOnceWith('')
+            expect(onClear).toHaveBeenCalledTimes(1)
+            await userEvent.tab()
+            await expect.element(after).toHaveFocus()
+        } finally {
+            wrapper.unmount()
+            await page.viewport(initialViewport.width, initialViewport.height)
+        }
+    })
+
+    it.each(PHONE_WIDTHS)('在 %d 像素下，密码显隐按钮在 Input 与 AuthCard 中有独立热区', async width => {
+        const initialViewport = { width: window.innerWidth, height: window.innerHeight }
+        await page.viewport(width, initialViewport.height)
+        const wrapper = mount({
+            render: () => h('div', [
+                h(Input, { type: 'password', showPassword: true }),
+                h(AuthCard),
+            ]),
+        })
+        try {
+            const buttons = page.getByRole('button', { name: '显示密码' }).elements()
+            const fields = Array.from(wrapper.element.querySelectorAll<HTMLInputElement>('input[type="password"]'))
+            expect(buttons).toHaveLength(2)
+            for (const [index, button] of buttons.entries()) {
+                const bounds = button.getBoundingClientRect()
+                expect(bounds.width).toBeGreaterThanOrEqual(MINIMUM_TARGET_SIZE)
+                expect(bounds.height).toBeGreaterThanOrEqual(MINIMUM_TARGET_SIZE)
+                expect(fields[index].getBoundingClientRect().right).toBeLessThanOrEqual(bounds.left)
+                await userEvent.click(button, { position: { x: bounds.width - 2, y: 2 } })
+                expect(fields[index].type).toBe('text')
+            }
+        } finally {
+            wrapper.unmount()
+            await page.viewport(initialViewport.width, initialViewport.height)
+        }
+    })
+})
 
 const FIELDS: ReadonlyArray<readonly [string, Component]> = [
     ['Input', Input],

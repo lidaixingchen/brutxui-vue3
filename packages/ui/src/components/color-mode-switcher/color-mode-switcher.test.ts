@@ -90,15 +90,28 @@ describe('ColorModeSwitcher', () => {
         expect(mockApplyColorMode).toHaveBeenCalledWith('dark')
     })
 
-    it('keeps current mode when showSystem=false and colorMode is system', async () => {
+    it.each([
+        ['icon', 'light', '浅色', 'dark', '深色'],
+        ['icon', 'dark', '深色', 'light', '浅色'],
+        ['button', 'light', '浅色', 'dark', '深色'],
+        ['button', 'dark', '深色', 'light', '浅色'],
+    ] as const)('cycles the %s from the resolved %s mode when system is hidden', async (display, current, currentLabel, next, nextLabel) => {
         mockColorMode.value = 'system'
+        mockResolvedColorMode.value = current
+        mockApplyColorMode.mockImplementationOnce((mode: 'light' | 'dark') => {
+            mockColorMode.value = mode
+            mockResolvedColorMode.value = mode
+        })
         const wrapper = mount(ColorModeSwitcher, {
-            props: { display: 'icon', showSystem: false },
+            props: { display, showSystem: false },
             global: { stubs: selectStubs },
         })
-        await wrapper.find('button').trigger('click')
-        // 当前模式不在可选列表（system 被隐藏），保持现状，不得跳转
+        const button = wrapper.get('button')
+        expect(display === 'icon' ? button.attributes('aria-label') : button.text()).toContain(currentLabel)
         expect(mockApplyColorMode).not.toHaveBeenCalled()
+        await button.trigger('click')
+        expect(mockApplyColorMode).toHaveBeenCalledExactlyOnceWith(next)
+        expect(display === 'icon' ? button.attributes('aria-label') : button.text()).toContain(nextLabel)
     })
 
     it('normalizes select model-value when colorMode is system but system is hidden', () => {

@@ -492,12 +492,11 @@ describe('Input', () => {
             expect(wrapper.find('.lucide-mail').exists()).toBe(false)
         })
 
-        it('shows suffix icon and keeps suffix padding when no suffix control is active', () => {
+        it('shows the suffix icon when no suffix control is active', () => {
             const wrapper = mount(Input, {
                 props: { clearable: true, suffixIcon: Mail },
             })
             expect(wrapper.find('.lucide-mail').exists()).toBe(true)
-            expect(wrapper.find('input').classes()).toContain('pr-9')
         })
 
         it('derives aria-invalid from error variant', () => {

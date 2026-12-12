@@ -1,11 +1,23 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { page, userEvent } from 'vitest/browser'
+import { commands, page, userEvent } from 'vitest/browser'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import SelectTestFixture from '@/test/fixtures/SelectTestFixture.vue'
 import { mount } from '@/test/browser-mount'
 import Select from './Select.vue'
 import type { SelectOption } from './types'
 import '../../../dist/styles.css'
+
+const PHONE_WIDTHS = [320, 390]
+const PHONE_PAGE_PADDING = 16
+const OUTSIDE_TRIGGER_GAP = 12
+const INSIDE_TRIGGER_INSET = 1
+
+declare module 'vitest/browser' {
+    interface BrowserCommands {
+        pressPrimaryPointer: () => Promise<void>
+        releasePrimaryPointer: () => Promise<void>
+    }
+}
 
 describe('Select Browser Integration (Chromium)', () => {
     let host: HTMLDivElement | null = null
@@ -63,13 +75,16 @@ describe('Select Browser Integration (Chromium)', () => {
     it('keeps the original right edge clickable while the trigger lifts on hover', async () => {
         const wrapper = mount(defineComponent({
             setup: () => () => h('div', { style: { margin: '3rem', width: '20rem' } }, [
+                h('div', { 'data-pointer-rest': '', style: { position: 'fixed', inset: '0 auto auto 0', width: '1rem', height: '1rem' } }),
                 h(Select, { options: [{ value: 'apple', label: 'Apple' }] }),
             ]),
         }), { attachTo: host! })
         try {
             const trigger = wrapper.element.querySelector<HTMLButtonElement>('[role="combobox"]')!
+            await userEvent.hover(wrapper.element.querySelector<HTMLElement>('[data-pointer-rest]')!)
+            await Promise.allSettled(trigger.getAnimations({ subtree: true }).map(animation => animation.finished))
             const initial = trigger.getBoundingClientRect()
-            const edge = { x: initial.right - 1, y: initial.top + initial.height / 2 }
+            const edge = { x: initial.right - INSIDE_TRIGGER_INSET, y: initial.top + initial.height / 2 }
 
             await userEvent.hover(trigger)
             await Promise.all(trigger.getAnimations({ subtree: true }).map(animation => animation.finished))
@@ -82,6 +97,88 @@ describe('Select Browser Integration (Chromium)', () => {
                 force: true,
             })
             await expect.element(page.getByRole('listbox')).toBeVisible()
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it.each(PHONE_WIDTHS)('confines hit testing to the trigger and keeps the popup within a %d pixel viewport', async width => {
+        const initialViewport = { width: window.innerWidth, height: window.innerHeight }
+        await page.viewport(width, initialViewport.height)
+        const wrapper = mount(defineComponent({
+            setup: () => () => h('div', { style: { padding: `${PHONE_PAGE_PADDING}px` } }, [
+                h(Select, { options: [{ value: 'apple', label: 'Apple' }] }),
+            ]),
+        }), { attachTo: host! })
+        try {
+            const trigger = wrapper.element.querySelector<HTMLButtonElement>('[role="combobox"]')!
+            const initial = trigger.getBoundingClientRect()
+            const hostBounds = wrapper.element.getBoundingClientRect()
+            const x = initial.right - OUTSIDE_TRIGGER_GAP
+            async function clickAt(y: number) {
+                await userEvent.click(wrapper.element, {
+                    force: true,
+                    position: { x: x - hostBounds.left, y: y - hostBounds.top },
+                })
+            }
+
+            await clickAt(initial.bottom + OUTSIDE_TRIGGER_GAP)
+            await expect.element(trigger).toHaveAttribute('aria-expanded', 'false')
+            await clickAt(initial.top - OUTSIDE_TRIGGER_GAP)
+            await expect.element(trigger).toHaveAttribute('aria-expanded', 'false')
+            expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width)
+
+            await clickAt(initial.bottom - INSIDE_TRIGGER_INSET)
+            const listbox = page.getByRole('listbox')
+            await expect.element(listbox).toBeVisible()
+            const popup = listbox.element().getBoundingClientRect()
+            expect(popup.left).toBeGreaterThanOrEqual(0)
+            expect(popup.right).toBeLessThanOrEqual(width)
+            expect(trigger.getBoundingClientRect().width).toBe(initial.width)
+        } finally {
+            wrapper.unmount()
+            await page.viewport(initialViewport.width, initialViewport.height)
+        }
+    })
+
+    it('preserves the original leading edge during press and clears without expanding', async () => {
+        const selected = ref<string | undefined>('apple')
+        const update = vi.fn((value: string | undefined) => { selected.value = value })
+        const expand = vi.fn()
+        const wrapper = mount(defineComponent({
+            setup: () => () => h('div', { style: { margin: '3rem', width: '20rem' } }, [
+                h(Select, {
+                    modelValue: selected.value,
+                    'onUpdate:modelValue': update,
+                    options: [{ value: 'apple', label: 'Apple' }],
+                    clearable: true,
+                    open: false,
+                    'onUpdate:open': expand,
+                }),
+            ]),
+        }), { attachTo: host! })
+        try {
+            const trigger = wrapper.element.querySelector<HTMLButtonElement>('[role="combobox"]')!
+            const initial = trigger.getBoundingClientRect()
+            await userEvent.hover(trigger)
+            await commands.pressPrimaryPointer()
+            try {
+                await Promise.allSettled(trigger.getAnimations({ subtree: true }).map(animation => animation.finished))
+                expect(trigger.getBoundingClientRect().left).toBeGreaterThan(initial.left)
+                expect(trigger.contains(document.elementFromPoint(
+                    initial.left + INSIDE_TRIGGER_INSET,
+                    initial.top + initial.height / 2,
+                ))).toBe(true)
+                expect(expand).toHaveBeenCalledExactlyOnceWith(true)
+            } finally {
+                await commands.releasePrimaryPointer()
+            }
+
+            expand.mockClear()
+            const clear = trigger.querySelector<HTMLElement>('[role="button"]')!
+            await userEvent.click(clear)
+            expect(update).toHaveBeenCalledExactlyOnceWith(undefined)
+            expect(expand).not.toHaveBeenCalled()
         } finally {
             wrapper.unmount()
         }

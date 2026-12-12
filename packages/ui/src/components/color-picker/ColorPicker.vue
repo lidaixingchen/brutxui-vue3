@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed, useId } from 'vue'
+import { computed, useId, useTemplateRef, watch } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
 import { ChevronDown, X } from '@lucide/vue'
 import { PopoverRoot } from 'reka-ui'
+import Button from '../button/Button.vue'
 import PopoverTrigger from '../popover/PopoverTrigger.vue'
 import { cn } from '@/lib/utils'
+import { getResizeObserverCtor } from '@/lib/env'
 import { useLocale } from '@/composables/useLocale'
 import { type ColorPreset } from '@/lib/default-presets'
 import PopoverContent from '../popover/PopoverContent.vue'
@@ -91,18 +93,57 @@ const controlClasses = computed(() => cn(colorPickerControlVariants({ disabled: 
 
 const ICON_SIZE_CLASSES = {
     swatch: { sm: 'w-4 h-4', default: 'w-5 h-5', lg: 'w-7 h-7' },
-    clearButton: { sm: 'w-4 h-4', default: 'w-5 h-5', lg: 'w-5 h-5' },
     smallIcon: { sm: 'w-3 h-3', default: 'w-4 h-4', lg: 'w-4 h-4' },
-    clearPosition: {
-        sm: 'right-7 @max-3xs/color-control:right-5',
-        default: 'right-8 @max-3xs/color-control:right-6',
-        lg: 'right-9 @max-3xs/color-control:right-7',
-    },
 } as const
 
-const clearButtonClasses = computed(() =>
-    cn(ICON_SIZE_CLASSES.clearPosition[props.size], ICON_SIZE_CLASSES.clearButton[props.size])
-)
+const showClear = computed(() => props.clearable && !!displayValue.value && !props.disabled)
+const trigger = useTemplateRef<HTMLButtonElement>('trigger')
+const valueLabel = useTemplateRef<HTMLElement>('valueLabel')
+const clearSlot = useTemplateRef<HTMLElement>('clearSlot')
+const clearLayer = useTemplateRef<HTMLElement>('clearLayer')
+
+function syncClearPosition() {
+    const layer = clearLayer.value
+    const slot = clearSlot.value
+    if (!layer || !slot) return
+    const bounds = layer.getBoundingClientRect()
+    if (!bounds.width || !bounds.height) return
+    const anchor = slot.getBoundingClientRect()
+    layer.style.setProperty('--color-picker-clear-left', `${(anchor.left - bounds.left) / bounds.width * 100}%`)
+    layer.style.setProperty('--color-picker-clear-top', `${(anchor.top - bounds.top) / bounds.height * 100}%`)
+    layer.style.visibility = 'visible'
+}
+
+watch([trigger, valueLabel, clearSlot, clearLayer], ([button, label, slot, layer], _, onCleanup) => {
+    if (!button || !label || !slot || !layer) return
+    syncClearPosition()
+    const Observer = getResizeObserverCtor()
+    if (!Observer) return
+    const observer = new Observer(syncClearPosition)
+    for (const element of [button, label, slot, layer]) observer.observe(element)
+    onCleanup(() => observer.disconnect())
+}, { flush: 'post' })
+
+watch(triggerClasses, syncClearPosition, { flush: 'post' })
+
+watch([showClear, open], ([visible, isOpen], [, wasOpen]) => {
+    const layer = clearLayer.value
+    if (!visible && !isOpen && !wasOpen && !props.disabled
+        && layer?.contains(layer.ownerDocument.activeElement)) {
+        trigger.value?.focus()
+    }
+})
+
+function clearFromTrigger(event: MouseEvent) {
+    if (!showClear.value) return
+    if (open.value || props.modelValue === undefined) {
+        handleClearClick(event)
+        return
+    }
+    event.stopPropagation()
+    emit('update:modelValue', null)
+    emit('change', null)
+}
 
 defineExpose({ open })
 
@@ -117,6 +158,7 @@ const presetsForPanel = computed<string[] | readonly ColorPreset[] | undefined>(
         <div :class="controlClasses">
             <PopoverTrigger :id="id" as-child>
                 <button
+                    ref="trigger"
                     type="button"
                     role="combobox"
                     :aria-expanded="open"
@@ -128,6 +170,7 @@ const presetsForPanel = computed<string[] | readonly ColorPreset[] | undefined>(
                     :disabled="disabled"
                     :class="triggerClasses"
                     @keydown="handleTriggerKeydown"
+                    @transitionend="syncClearPosition"
                 >
                     <span
                         class="inline-block border-2 border-brutal shrink-0"
@@ -137,41 +180,35 @@ const presetsForPanel = computed<string[] | readonly ColorPreset[] | undefined>(
                         ]"
                         :style="swatchStyle"
                     />
-                    <span v-if="showInput" class="min-w-0 flex-1 text-left font-mono text-sm whitespace-normal wrap-anywhere">
-                        {{ normalizedDisplay ?? resolvedPlaceholder }}
-                    </span>
-                    <span v-else class="min-w-0 flex-1 text-left whitespace-normal wrap-anywhere">
+                    <span
+                        ref="valueLabel"
+                        class="min-w-0 flex-1 text-left whitespace-normal wrap-anywhere"
+                        :class="showInput && 'font-mono text-sm'"
+                    >
                         {{ normalizedDisplay ?? resolvedPlaceholder }}
                     </span>
                     <span class="flex items-center gap-1 shrink-0">
-                        <!-- 透明占位符保持布局稳定 -->
-                        <span
-                            v-if="clearable && displayValue && !disabled"
-                            aria-hidden="true"
-                            class="inline-flex items-center justify-center opacity-0 pointer-events-none"
-                            :class="ICON_SIZE_CLASSES.clearButton[size]"
-                        >
-                            <X :class="ICON_SIZE_CLASSES.smallIcon[size]" class="stroke-[3]" />
-                        </span>
+                        <span v-if="showClear" ref="clearSlot" aria-hidden="true" class="w-6 shrink-0" />
                         <ChevronDown class="opacity-60 stroke-[3]" :class="ICON_SIZE_CLASSES.smallIcon[size]" />
                     </span>
                 </button>
             </PopoverTrigger>
-            <!-- 平级定位清空按钮，与触发器解耦 -->
-            <button
-                v-if="clearable && displayValue && !disabled"
-                type="button"
-                role="button"
-                class="absolute top-1/2 z-10 -translate-y-1/2 inline-flex items-center justify-center text-brutal-fg hover:text-brutal-destructive transition-colors focus-visible:ring-2 focus-visible:ring-brutal-ring focus-visible:ring-offset-2 focus-visible:ring-offset-brutal-bg focus-visible:outline-hidden rounded-brutal"
-                :class="clearButtonClasses"
-                :aria-label="t('colorPicker.clear')"
-                @pointerdown.stop
-                @click.stop="handleClearClick"
-                @keydown.enter.prevent.stop="handleClearClick"
-                @keydown.space.prevent.stop="handleClearClick"
-            >
-                <X :class="ICON_SIZE_CLASSES.smallIcon[size]" class="stroke-[3]" />
-            </button>
+            <!-- 独立的清除按钮跟随触发器预留位置。 -->
+            <div v-if="showClear" ref="clearLayer" class="color-picker-clear-layer pointer-events-none absolute inset-0 z-10">
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    class="color-picker-clear-button pointer-events-auto size-6 border-0 text-brutal-fg hover:text-brutal-destructive"
+                    :aria-label="t('colorPicker.clear')"
+                    @pointerdown.stop
+                    @keydown.enter.stop
+                    @keydown.space.stop
+                    @click="clearFromTrigger"
+                >
+                    <X :class="ICON_SIZE_CLASSES.smallIcon[size]" class="stroke-[3]" />
+                </Button>
+            </div>
         </div>
         <PopoverContent
             v-if="!disabled"
@@ -203,3 +240,16 @@ const presetsForPanel = computed<string[] | readonly ColorPreset[] | undefined>(
         </PopoverContent>
     </PopoverRoot>
 </template>
+
+<style scoped>
+.color-picker-clear-layer {
+    visibility: hidden;
+}
+
+.color-picker-clear-button {
+    position: absolute;
+    left: var(--color-picker-clear-left);
+    top: var(--color-picker-clear-top);
+    transform: translateY(-50%);
+}
+</style>
