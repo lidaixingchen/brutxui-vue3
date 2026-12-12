@@ -13,6 +13,16 @@ describe('MemoryFileSystemAdapter', () => {
     });
 
     describe('基础读写与目录操作', () => {
+        it('按读取编码解码初始文件与写入的字节', async () => {
+            const file = '/test/bytes.txt';
+            const replacement = '\uFFFD';
+            const storage = new MemoryFileSystemAdapter({ [file]: replacement });
+            expect(await storage.readFile(file, 'latin1')).toBe(Buffer.from(replacement).toString('latin1'));
+            await storage.writeFile(file, 'ff', 'hex');
+            expect(await storage.readFile(file, 'utf8')).toBe(replacement);
+            expect(await storage.readFile(file, 'hex')).toBe('ff');
+        });
+
         it('能够写入并读取文件内容', async () => {
             await vfs.writeFile('/test/hello.txt', 'Hello World');
             const content = await vfs.readFile('/test/hello.txt');

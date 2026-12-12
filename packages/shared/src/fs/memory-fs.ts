@@ -12,9 +12,8 @@ const MAX_SYMLINK_DEPTH = 32;
 interface MemoryFileNode {
     type: 'file';
     rawPath: string;
-    content: string | Uint8Array;
+    content: Buffer;
     mtimeMs: number;
-    size: number;
 }
 
 interface MemoryDirNode {
@@ -50,13 +49,7 @@ export class MemoryFileSystemAdapter implements FileSystemAdapter {
         for (const [filePath, content] of Object.entries(initialFiles)) {
             const normalized: string = this.normalizePath(filePath);
             this.ensureDirSync(this.getParentDir(normalized));
-            this.nodes.set(normalized, {
-                type: 'file',
-                rawPath: this.resolveRawPath(filePath),
-                content,
-                mtimeMs: Date.now(),
-                size: Buffer.byteLength(content),
-            });
+            this.setFile(normalized, this.resolveRawPath(filePath), content, 'utf-8');
         }
     }
 
@@ -162,10 +155,7 @@ export class MemoryFileSystemAdapter implements FileSystemAdapter {
             }
             throw new Error(`EINVAL: invalid file node for reading: '${filePath}'`);
         }
-        if (typeof node.content === 'string') {
-            return node.content;
-        }
-        return Buffer.from(node.content).toString(encoding);
+        return node.content.toString(encoding);
     }
 
     async writeFile(filePath: string, content: string | Uint8Array, encoding: BufferEncoding = 'utf-8'): Promise<void> {
@@ -183,19 +173,11 @@ export class MemoryFileSystemAdapter implements FileSystemAdapter {
     }
 
     private setFile(normalized: string, rawPath: string, content: string | Uint8Array, encoding: BufferEncoding): void {
-        const byteSize = typeof content === 'string'
-            ? Buffer.byteLength(content, encoding)
-            : content.byteLength;
-        const storedContent = typeof content === 'string'
-            ? content
-            : new Uint8Array(content);
-
         this.nodes.set(normalized, {
             type: 'file',
             rawPath,
-            content: storedContent,
+            content: typeof content === 'string' ? Buffer.from(content, encoding) : Buffer.from(content),
             mtimeMs: Date.now(),
-            size: byteSize,
         });
     }
 
@@ -286,7 +268,7 @@ export class MemoryFileSystemAdapter implements FileSystemAdapter {
             this.nodes.set(normalizedDest, {
                 ...node,
                 rawPath: this.resolveRawPath(dest),
-                content: typeof node.content === 'string' ? node.content : new Uint8Array(node.content),
+                content: Buffer.from(node.content),
                 mtimeMs: Date.now(),
             });
             return;
@@ -317,7 +299,7 @@ export class MemoryFileSystemAdapter implements FileSystemAdapter {
             isFile: () => node.type === 'file',
             isSymbolicLink: () => false,
             mtimeMs: node.mtimeMs,
-            size: node.type === 'file' ? node.size : 0,
+            size: node.type === 'file' ? node.content.byteLength : 0,
         };
     }
 
@@ -344,7 +326,7 @@ export class MemoryFileSystemAdapter implements FileSystemAdapter {
             isFile: () => node.type === 'file',
             isSymbolicLink: () => node.type === 'symlink',
             mtimeMs: node.mtimeMs,
-            size: node.type === 'file' ? node.size : 0,
+            size: node.type === 'file' ? node.content.byteLength : 0,
         };
     }
 
@@ -505,7 +487,7 @@ export class MemoryFileSystemAdapter implements FileSystemAdapter {
         const result: Record<string, string> = {};
         for (const [key, node] of this.nodes.entries()) {
             if (node.type === 'file') {
-                result[key] = typeof node.content === 'string' ? node.content : Buffer.from(node.content).toString('utf-8');
+                result[key] = node.content.toString('utf-8');
             }
         }
         return result;
