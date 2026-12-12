@@ -50,6 +50,47 @@ function findItem(label: string): HTMLElement {
 }
 
 describe('Command virtual focus browser behavior', () => {
+    it('当前命令动态禁用时交接虚拟焦点并同步禁用语义', async () => {
+        const disabled = ref<string[]>([])
+        mounted = mount(defineComponent({
+            setup: () => () => h(Command, {}, () => [
+                h(CommandInput),
+                h(CommandList, {}, () => options.map(option => h(CommandItem, {
+                    value: option.value,
+                    disabled: disabled.value.includes(option.value),
+                    onSelect: value => selectedValues.push(value),
+                }, () => option.label))),
+            ]),
+        }))
+        const search = page.getByRole('searchbox')
+        await search.click()
+        await userEvent.keyboard('{Home}{ArrowDown}')
+        const input = search.element()
+        const current = findItem('Second option')
+        expect(input.getAttribute('aria-activedescendant')).toBe(current.id)
+
+        disabled.value = ['second']
+        await expect.element(current).toHaveAttribute('aria-disabled', 'true')
+        const first = findItem('First option')
+        await expect.element(input).toHaveAttribute('aria-activedescendant', first.id)
+        expect(first.hasAttribute('data-focus-visible')).toBe(true)
+        expect(current.hasAttribute('data-focus-visible')).toBe(false)
+        expect(document.activeElement).toBe(input)
+        await userEvent.keyboard('{Enter}')
+        expect(selectedValues).toEqual(['first'])
+
+        disabled.value = options.map(option => option.value)
+        await expect.poll(() => input.getAttribute('aria-activedescendant')).toBeNull()
+        expect(mounted.element.querySelectorAll('[data-focus-visible], [data-highlighted]')).toHaveLength(0)
+        await userEvent.keyboard('{Enter}')
+        expect(selectedValues).toEqual(['first'])
+
+        disabled.value = ['first', 'third']
+        await expect.element(current).not.toHaveAttribute('aria-disabled', 'true')
+        await userEvent.keyboard('{ArrowDown}{Enter}')
+        expect(selectedValues).toEqual(['first', 'second'])
+    })
+
     it('按列表和组标题导航，跨过视觉分隔线并继续按搜索结果选取', async () => {
         mounted = mount(defineComponent({
             setup: () => () => h('div', [

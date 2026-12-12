@@ -13,6 +13,7 @@ export type CommandRootContext = {
         groups: Set<string>
     }>
     focusMode: Readonly<Ref<CommandFocusMode>>
+    reconcileHighlightedItem: (filterChanged?: boolean) => void
 }
 
 /**

@@ -1,9 +1,10 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import { defineComponent, h, nextTick, onUpdated, ref } from 'vue'
 import { mount } from '@/test/browser-mount'
 import TreeView from './TreeView.vue'
 import type { SelectionMode, TreeNode } from './types'
+import '../../../dist/styles.css'
 
 let wrapper: ReturnType<typeof mount> | null = null
 
@@ -19,6 +20,34 @@ function treeItem(label: string): HTMLElement {
     if (!item) throw new Error(`Tree item missing: ${label}`)
     return item
 }
+
+it('键盘重试加载时明确显示目标，并将焦点留在所属树项', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const load = vi.fn().mockRejectedValueOnce(new Error('加载失败'))
+        .mockResolvedValueOnce([{ id: 'leaf', label: '明细', isLeaf: true }])
+    try {
+        wrapper = mount(TreeView, { props: {
+            nodes: [{ id: 'root', label: '报表', isLeaf: false }],
+            defaultExpanded: ['root'], lazy: true, retryOnError: true, load,
+        } })
+        const item = treeItem('报表')
+        await expect.poll(() => item.querySelector('button')).toBeTruthy()
+        const retry = item.querySelector('button')!
+        expect(retry.getAttribute('aria-label')).toBe('重新加载报表')
+        const minimumTarget = 24
+        expect(retry.getBoundingClientRect().width).toBeGreaterThanOrEqual(minimumTarget)
+        expect(retry.getBoundingClientRect().height).toBeGreaterThanOrEqual(minimumTarget)
+        item.focus()
+        await userEvent.tab()
+        expect(document.activeElement).toBe(retry)
+        await userEvent.keyboard('{Enter}')
+        await expect.poll(() => item.textContent).toContain('明细')
+        expect(document.activeElement).toBe(item)
+        expect(load).toHaveBeenCalledTimes(2)
+    } finally {
+        log.mockRestore()
+    }
+})
 
 function mountTree() {
     const nodes = ref<TreeNode[]>([

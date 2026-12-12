@@ -1,5 +1,5 @@
 import { cva } from 'class-variance-authority'
-import { brutalControlMovement, brutalHoverLift, brutalPress } from '@/lib/brutal-interaction-variants'
+import { brutalControlMovement, brutalHoverLift, brutalPress, brutalPressTarget } from '@/lib/brutal-interaction-variants'
 import { floatingContentAnimationClasses } from '@/lib/floating-animation-classes'
 import { brutalFloatingSurfaceClasses } from '@/lib/floating-content-variants'
 import { collectionItemVariants } from '@/lib/collection-item-variants'
@@ -37,11 +37,12 @@ export const cascaderTriggerVariants = cva(
         'bg-brutal-bg text-brutal-fg border-3 border-brutal rounded-brutal',
         'font-bold placeholder:text-brutal-placeholder',
         'shadow-brutal',
-        'transition-all duration-150',
+        'transition-all duration-150 motion-reduce:transition-none',
         brutalHoverLift,
         FOCUS_RING_CLASSES,
         'focus:shadow-brutal-lg focus:-translate-x-0.5 focus:-translate-y-0.5',
         brutalPress,
+        brutalPressTarget,
         'disabled:cursor-not-allowed disabled:opacity-50',
         'aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:shadow-none aria-disabled:hover:translate-x-0 aria-disabled:hover:translate-y-0 aria-disabled:active:translate-x-0 aria-disabled:active:translate-y-0 aria-disabled:active:shadow-none',
         // 限定到首个文本 span：line-clamp 会设置 display:-webkit-box，若命中图标容器

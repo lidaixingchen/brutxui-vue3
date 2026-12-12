@@ -128,6 +128,7 @@ export const en: Locale = {
     },
     treeView: {
         fileTree: 'File tree',
+        retryLoad: 'Reload {label}',
     },
     treeSelect: {
         placeholder: 'Select node...',

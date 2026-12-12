@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, shallowRef, computed, watch, provide, onBeforeUnmount, type ComputedRef } from 'vue';
+import { ref, shallowRef, computed, watch, watchEffect, provide, onMounted, onBeforeUnmount, nextTick, type ComputedRef } from 'vue';
 import { getDocument } from '@/lib/env';
 import { cn } from '@/lib/utils';
 import { getOwnedTreeItem, getVisibleTreeItems, isEnabledTreeItem, useTreeFocusContinuity } from '@/lib/tree-focus';
@@ -97,7 +97,8 @@ function emitNodesUpdate() {
     lastEmittedNodes = localNodes.value;
 }
 
-const manualExpandedIds = shallowRef(new Set(props.defaultExpanded));
+const initiallyExpandedIds = new Set(props.defaultExpanded);
+const manualExpandedIds = shallowRef(initiallyExpandedIds);
 const filterQuery = ref('');
 // 查询期间的手动展开和折叠只影响当前查询。
 const filterExpansionOverrides = ref(new Map<string, boolean>());
@@ -219,7 +220,7 @@ function toggleExpand(id: string) {
         else nextSet.delete(id);
         manualExpandedIds.value = nextSet;
     }
-    if (expanded && node && props.lazy && props.load && !node.loaded && !node.isLeaf) {
+    if (expanded && node && canLoadOnExpand(node)) {
         triggerLoad(node);
     }
     emit('expand', id, expanded);
@@ -334,7 +335,7 @@ const dropType = ref<'before' | 'after' | 'inner' | null>(null);
 
 const loadingKeys = ref<Set<string>>(new Set());
 const failedKeys = ref<Set<string>>(new Set());
-const activeLoads = new Map<string, symbol>();
+const activeLoads = new Map<string, { node: TreeNode; ownsLoading: boolean }>();
 
 function clearLoad(nodeId: string) {
     activeLoads.delete(nodeId);
@@ -366,18 +367,48 @@ function getDropTarget(node: TreeNode, type: NonNullable<typeof dropType.value>)
     return target;
 }
 
-watch(
-    () => loadingKeys.value.size || failedKeys.value.size ? nodesById.value : undefined,
-    (index) => {
-        if (!index) return;
-        for (const nodeId of activeLoads.keys()) {
-            if (!index.has(nodeId)) clearLoad(nodeId);
+function canLoadOnExpand(node: TreeNode) {
+    return props.lazy && Boolean(props.load) && !node.loaded && !node.isLeaf && !node.disabled;
+}
+
+onMounted(() => {
+    if (!initiallyExpandedIds.size) return;
+    watch(() => {
+        const candidates: TreeNode[] = [];
+        if (!props.lazy || !props.load) return candidates;
+        const expanded = expandedIds.value;
+        const visible = filterVisibleIds.value;
+        function collectVisibleBranches(nodes: TreeNode[]) {
+            for (const node of nodes) {
+                if (node.hidden || visible?.has(node.id) === false || !expanded.has(node.id)) continue;
+                if (initiallyExpandedIds.has(node.id) && canLoadOnExpand(node)) candidates.push(node);
+                if (node.children && !isTreeViewLeaf(node, props.lazy)) collectVisibleBranches(node.children);
+            }
         }
-        for (const nodeId of failedKeys.value) {
-            if (!index.has(nodeId)) failedKeys.value.delete(nodeId);
+        collectVisibleBranches(localNodes.value);
+        return candidates;
+    }, (candidates) => {
+        for (const node of candidates) {
+            if (!failedKeys.value.has(node.id)) void triggerLoad(node);
+        }
+    }, { immediate: true, flush: 'post' });
+});
+
+watchEffect(() => {
+    if (!loadingKeys.value.size && !failedKeys.value.size) return;
+    const index = nodesById.value;
+    for (const [nodeId, request] of activeLoads) {
+        const node = index.get(nodeId);
+        if (!node || node.loaded) {
+            if (node === request.node && request.ownsLoading) node.loading = false;
+            clearLoad(nodeId);
         }
     }
-);
+    for (const nodeId of failedKeys.value) {
+        const node = index.get(nodeId);
+        if (!node || node.loaded) failedKeys.value.delete(nodeId);
+    }
+});
 
 onBeforeUnmount(() => activeLoads.clear());
 
@@ -385,7 +416,7 @@ async function triggerLoad(node: TreeNode) {
     const nodeId = node.id;
     if (activeLoads.has(nodeId)) return;
 
-    const request = Symbol();
+    const request = { node, ownsLoading: !node.loading };
     activeLoads.set(nodeId, request);
     loadingKeys.value.add(nodeId);
     node.loading = true;
@@ -394,9 +425,11 @@ async function triggerLoad(node: TreeNode) {
     
     try {
         const result = await props.load?.(node);
+        // 同一轮父级更新可能在请求完成的微任务之后传入组件。
+        await nextTick();
         if (activeLoads.get(nodeId) !== request) return;
         const currentNode = nodesById.value.get(nodeId);
-        if (!currentNode) return;
+        if (!currentNode || currentNode.loaded) return;
         if (result) {
             currentNode.children = result;
         }
@@ -404,10 +437,11 @@ async function triggerLoad(node: TreeNode) {
         currentNode.loading = false;
         emitNodesUpdate();
     } catch (err) {
+        await nextTick();
         if (activeLoads.get(nodeId) !== request) return;
-        console.error(`Failed to load children for node ${nodeId}:`, err);
         const currentNode = nodesById.value.get(nodeId);
-        if (!currentNode) return;
+        if (!currentNode || currentNode.loaded) return;
+        console.error(`Failed to load children for node ${nodeId}:`, err);
         currentNode.loading = false;
         currentNode.loaded = false;
         failedKeys.value.add(nodeId);

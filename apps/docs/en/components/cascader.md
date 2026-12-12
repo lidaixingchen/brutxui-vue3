@@ -149,13 +149,13 @@ import type { CascaderOption, CascaderValue } from 'brutx-ui-vue'
 
 
 - **Keyboard Interaction**:
-  - `ArrowDown` / `ArrowUp`: Move focus up and down within the active column, skipping `disabled` options
-  - `ArrowRight`: Expand the focused option's sub-column and focus the first item
-  - `ArrowLeft`: Collapse the active sub-column, returning to parent option column
+  - `ArrowDown` / `ArrowUp`: Move within the active column and scroll the active option into view, skipping disabled options
+  - `ArrowRight`: Enter the active option's child column and move to the first enabled item
+  - `ArrowLeft`: Return to the parent column
   - `Enter` / `Space`: Select option, or toggle Checkbox state in multi-select mode
   - `Escape`: Close dropdown panel
-- **ARIA Attributes**: The trigger has `role="combobox"`, `aria-expanded` and `aria-disabled` indicators. Option items have `role="menuitem"`
+- **ARIA Attributes**: The trigger has the `combobox` role, reports its expanded state with `aria-expanded`, and references the open `dialog` popup through `aria-controls`. Each column has the `listbox` role, and each item has the `option` role. Options expose their selected and disabled states through `aria-selected` and `aria-disabled`. For example, locate Shanghai by its name and the `option` role within the popup's listbox.
 - **Name association**: The native trigger button supports a visible `Label` associated through `id` and `for`. Name priority is `ariaLabelledby`, `ariaLabel`, associated visible `Label`, then the current placeholder. The placeholder is exposed through the native `title` fallback, which also shows the browser hover tooltip.
-- **Focus Management**: Upon opening, focus moves to the last selected value's option item; with no selected value no item is highlighted (`aria-activedescendant` stays undefined) until keyboard navigation begins, avoiding misreporting the first option while focus is still on the trigger
+- **Focus Management**: During arrow-key navigation, DOM focus stays on the trigger and `aria-activedescendant` identifies the active option. Opening the popup activates the last option in the selected path. With no selection, the active option is set when navigation begins.
 - **Reduced Motion**: Transition animations support `prefers-reduced-motion` settings and automatically downgrade (if applicable)
 

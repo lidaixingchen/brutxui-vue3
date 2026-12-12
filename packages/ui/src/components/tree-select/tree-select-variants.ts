@@ -36,7 +36,7 @@ export const treeSelectTriggerVariants = cva(
         'border-3 border-brutal rounded-brutal',
         'bg-brutal-bg text-brutal-fg font-semibold',
         'shadow-brutal',
-        'transition-all duration-150',
+        'transition-all duration-150 motion-reduce:transition-none',
         brutalHoverLiftSmNoX,
         FOCUS_RING_CLASSES,
         'disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:shadow-none disabled:hover:translate-y-0',

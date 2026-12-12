@@ -8,7 +8,7 @@ export const treeNodeBaseClasses = [
     'text-sm text-brutal-fg font-medium',
 ] as const
 
-export const treeChevronBaseClass = 'flex-shrink-0 transition-transform duration-150'
+export const treeChevronBaseClass = 'flex-shrink-0 transition-transform duration-150 motion-reduce:transition-none'
 
 export const treeChevronExpandedClass = 'rotate-90'
 

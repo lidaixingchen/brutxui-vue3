@@ -79,15 +79,25 @@ provideCommandRootContext({
     filterSearch,
     filterState,
     focusMode: commandFocus.mode,
+    reconcileHighlightedItem,
 })
 
-// 过滤结果变化时，清除已退出导航的选项所持有的虚拟焦点。
-watch([filterState, () => listbox.value?.highlightedElement], ([state, highlighted], [previousState]) => {
+function reconcileHighlightedItem(filterChanged = false) {
     const root = listbox.value
     if (!root) return
-    if (highlighted && !highlighted.hidden && !highlighted.inert && (highlighted.isConnected || root.getItems().some(item => item.ref === highlighted))) return
+    const highlighted = root.highlightedElement
+    const disabled = highlighted?.hasAttribute('data-disabled')
+    if (highlighted && !disabled && !highlighted.hidden && !highlighted.inert
+        && (highlighted.isConnected || root.getItems().some(item => item.ref === highlighted))) return
     if (highlighted) root.highlightedElement = null
-    if (state !== previousState && (highlighted || filterSearch.value)) root.highlightFirstItem()
+    if ((disabled && commandFocus.mode.value === 'keyboard')
+        || (filterChanged && (highlighted || filterSearch.value))) {
+        root.highlightFirstItem()
+    }
+}
+
+watch([filterState, () => listbox.value?.highlightedElement], ([state], [previousState]) => {
+    reconcileHighlightedItem(state !== previousState)
 }, { flush: 'post' })
 
 defineExpose({ filterSearch })

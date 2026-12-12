@@ -193,6 +193,8 @@ const newNodes = moveNode(nodes, 'input', 'button', 'before')
 
 启用 `lazy` 并提供 `load` 函数后，展开未加载节点时自动触发异步加载。不同节点可以同时加载，同一节点在加载期间重复展开会复用当前加载。加载成功后组件将节点标记为 `loaded`。
 
+`defaultExpanded` 中可见的分支会在节点出现时自动加载。若父节点和子节点都默认展开，父节点返回数据后会继续加载子节点。加载失败时，折叠后再展开可以重试。父级提前回填子节点时，请同时标记 `loaded: true`，组件会保留这份数据。
+
 ```vue
 <script setup>
 import { TreeView } from 'brutx-ui-vue'
@@ -273,7 +275,7 @@ function handleSearch() {
 
 ## 重载节点
 
-通过组件实例的 `reloadNode` 方法可以清除指定节点的子节点并重新触发懒加载。若该节点已有请求在途，只有新请求的结果能更新该节点的子节点和加载状态。启用 `retryOnError` 时，新请求失败后可点击重试。
+通过组件实例的 `reloadNode` 方法可以清除指定节点的子节点并重新触发懒加载。若该节点已有请求在途，只有新请求的结果能更新该节点的子节点和加载状态。启用 `retryOnError` 后，加载失败的节点会显示带有节点名称的重试按钮。用 `Tab` 聚焦按钮，按 `Enter` 或空格重新加载。焦点会回到对应的树项。
 
 ```vue
 <script setup>

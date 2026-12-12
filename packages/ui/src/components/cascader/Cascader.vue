@@ -231,6 +231,15 @@ function handleTriggerBlur() {
 function handleTriggerKeyDown(event: KeyboardEvent) {
     triggerFocusVisible.value = (event.currentTarget as HTMLElement).matches(':focus-visible')
     handleKeyDown(event)
+    if (!event.defaultPrevented || !event.key.startsWith('Arrow')) return
+
+    const column = activeColumnIndex.value
+    const option = activeDescendantId.value
+    void nextTick(() => {
+        if (column === activeColumnIndex.value && option === activeDescendantId.value) {
+            revealActiveOption(column, option)
+        }
+    })
 }
 
 function handleOptionFocusIn(optionPath: CascaderValue[], event: FocusEvent) {
@@ -529,7 +538,26 @@ function revealColumn(index: number) {
     }
 }
 
+function revealActiveOption(index: number, optionId: string | undefined) {
+    const rail = columnsRef.value
+    const column = rail?.children.item(index)
+    const option = optionId && rail?.ownerDocument.getElementById(optionId)
+    if (!column || !option || !column.contains(option)) return
+
+    const top = option.offsetTop
+    const bottom = top + option.offsetHeight
+    const visibleBottom = column.scrollTop + column.clientHeight
+    if (top < column.scrollTop) {
+        column.scrollTop = top
+    } else if (bottom > visibleBottom) {
+        column.scrollTop = bottom - column.clientHeight
+    }
+}
+
 watch([columnsRef, activeColumnIndex], ([, index]) => revealColumn(index), { flush: 'post' })
+watch([columnsRef, open], ([, isOpen]) => {
+    if (isOpen) revealActiveOption(activeColumnIndex.value, activeDescendantId.value)
+}, { flush: 'post' })
 watch(columnsRef, (rail, _, onCleanup) => {
     const ResizeObserverCtor = getResizeObserverCtor()
     if (!rail || !ResizeObserverCtor) return
@@ -796,7 +824,7 @@ function handleKeyDown(e: KeyboardEvent) {
                         :aria-labelledby="colIdx === 0 ? resolvedAriaLabelledby : undefined"
                         :aria-label="getColumnLabel(colIdx, column.parentLabel)"
                         :aria-multiselectable="multiple || undefined"
-                        class="overflow-y-auto p-1 flex flex-col gap-1 max-h-full"
+                        class="relative overflow-y-auto p-1 flex flex-col gap-1 max-h-full"
                     >
                         <div
                             v-for="(option, optIdx) in column.options"

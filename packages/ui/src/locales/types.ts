@@ -155,6 +155,7 @@ export interface BreadcrumbLocale {
 
 export interface TreeViewLocale {
     fileTree: string
+    retryLoad?: string
 }
 
 export interface TreeSelectLocale {

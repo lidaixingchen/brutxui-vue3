@@ -192,6 +192,8 @@ const newNodes = moveNode(nodes, 'input', 'button', 'before')
 
 Enable `lazy` and provide a `load` function to load children asynchronously when expanding unloaded nodes. Different nodes can load concurrently. Expanding a node again while it is loading reuses the current load. A successful load marks the node as `loaded`.
 
+Visible branches listed in `defaultExpanded` load when they appear. If both a parent and its child start expanded, the child loads when the parent returns it. Collapse and reopen a branch to retry a failed request. If the parent supplies children while a request is pending, mark the node as `loaded: true` to keep the supplied data.
+
 ```vue
 <script setup>
 import { TreeView } from 'brutx-ui-vue'
@@ -272,7 +274,7 @@ function handleSearch() {
 
 ## Reload Node
 
-Use the component instance's `reloadNode` method to clear a node's children and start a new lazy load. If a request is already pending for that node, only the new request can update its children and loading state. With `retryOnError` enabled, users can retry if the new request fails.
+Use the component instance's `reloadNode` method to clear a node's children and start a new lazy load. If a request is already pending for that node, only the new request can update its children and loading state. With `retryOnError` enabled, a failed node shows a retry button labeled with its name. Tab to the button and press `Enter` or `Space` to reload. Focus returns to the tree item.
 
 ```vue
 <script setup>

@@ -50,6 +50,7 @@ const isVisible = computed(() =>
     || !rootContext.filterSearch.value
     || (rootContext.filterState.value.items.get(id) ?? 0) > 0
 )
+const isDisabled = computed(() => props.disabled || listboxContext.disabled.value)
 
 function getItemAttrs() {
     const { as: _as, asChild: _asChild, 'as-child': _asChildAttr, ...itemAttrs } = attrs
@@ -117,7 +118,7 @@ const classes = computed(() =>
 )
 
 const isFocusVisible = computed(() =>
-    rootContext.focusMode.value === 'keyboard'
+    !isDisabled.value && rootContext.focusMode.value === 'keyboard'
     && listboxContext.highlightedElement.value === itemElement.value
 )
 
@@ -126,8 +127,14 @@ watch([isFocusVisible, itemElement], ([focusVisible, element]) => {
     element?.toggleAttribute('data-focus-visible', focusVisible)
 }, { flush: 'post', immediate: true })
 
+watch(isDisabled, (disabled) => {
+    if (disabled && itemElement.value && listboxContext.highlightedElement.value === itemElement.value) {
+        rootContext.reconcileHighlightedItem()
+    }
+}, { flush: 'post' })
+
 function handleSelect() {
-    if (isAvailable() && !props.disabled && !listboxContext.disabled.value)
+    if (isAvailable() && !isDisabled.value)
         emit('select', props.value)
 }
 
@@ -150,6 +157,7 @@ onBeforeUnmount(() => {
         as-child
         :value="value"
         :disabled="disabled || !isAvailable()"
+        :aria-disabled="isDisabled || undefined"
         @select="handleSelect"
     >
         <!-- Reka 导航排除禁用项。隐藏时保留插槽实例供搜索索引追踪显示文案。 -->

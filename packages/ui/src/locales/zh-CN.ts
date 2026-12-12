@@ -128,6 +128,7 @@ export const zhCN: Locale = {
     },
     treeView: {
         fileTree: '文件树',
+        retryLoad: '重新加载{label}',
     },
     treeSelect: {
         placeholder: '选择节点...',

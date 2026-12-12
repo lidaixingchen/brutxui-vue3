@@ -1763,6 +1763,175 @@ describe('TreeView - Lazy Loading', () => {
         return { wrapper, load, older, latest }
     }
 
+    it.each([true, false])('沿默认展开的可见路径加载异步子级（初始根为空：%s）', async (startsEmpty) => {
+        const root: TreeNode = { id: 'root', label: 'Root', isLeaf: false }
+        const rootRequest = deferredLoad()
+        const childRequest = deferredLoad()
+        const load = vi.fn((node: TreeNode) => node.id === 'root' ? rootRequest.promise : childRequest.promise)
+        const wrapper = mount(TreeView, {
+            props: {
+                nodes: startsEmpty ? [] : [root],
+                defaultExpanded: ['root', 'child', 'hidden'],
+                lazy: true,
+                load,
+            },
+            global: { provide: localeProvide },
+        })
+        try {
+            if (startsEmpty) await wrapper.setProps({ nodes: [root] })
+            expect(load.mock.calls.map(([node]) => node.id)).toEqual(['root'])
+            rootRequest.resolve([
+                { id: 'child', label: 'Child', isLeaf: false },
+                { id: 'hidden', label: 'Hidden', isLeaf: false, hidden: true },
+            ])
+            await flushPromises()
+            expect(load.mock.calls.map(([node]) => node.id)).toEqual(['root', 'child'])
+            childRequest.resolve([{ id: 'leaf', label: 'Leaf', isLeaf: true }])
+            await flushPromises()
+            expect(wrapper.text()).toContain('Leaf')
+            expect(load).toHaveBeenCalledTimes(2)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it('折叠期间到达的默认展开子级延至可见时加载，失败后等待用户重试', async () => {
+        const rootRequest = deferredLoad()
+        const childRequest = deferredLoad()
+        const load = vi.fn((node: TreeNode) => node.id === 'root' ? rootRequest.promise : childRequest.promise)
+        const wrapper = mount(TreeView, {
+            props: {
+                nodes: [{ id: 'root', label: 'Root', isLeaf: false }],
+                defaultExpanded: ['root', 'child'],
+                lazy: true,
+                retryOnError: true,
+                load,
+            },
+            global: { provide: localeProvide },
+        })
+        try {
+            const rootRow = wrapper.get('[role="treeitem"] > div')
+            await rootRow.trigger('click')
+            rootRequest.resolve([{ id: 'child', label: 'Child', isLeaf: false }])
+            await flushPromises()
+            expect(load.mock.calls.map(([node]) => node.id)).toEqual(['root'])
+            await rootRow.trigger('click')
+            expect(load.mock.calls.map(([node]) => node.id)).toEqual(['root', 'child'])
+            childRequest.reject(new Error('Child request failed'))
+            await flushPromises()
+            expect(load).toHaveBeenCalledTimes(2)
+            load.mockResolvedValueOnce([{ id: 'retry-leaf', label: 'Retried Leaf', isLeaf: true }])
+            await wrapper.get('button[title][aria-label]').trigger('click')
+            await flushPromises()
+            expect(load.mock.calls.map(([node]) => node.id)).toEqual(['root', 'child', 'child'])
+            expect(wrapper.text()).toContain('Retried Leaf')
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it('回写同一模型中的已加载子树清除组件写入的加载状态', async () => {
+        const request = deferredLoad()
+        const nodes = ref<TreeNode[]>([{ id: 'root', label: 'Root', isLeaf: false }])
+        const write = vi.fn((value: TreeNode[]) => { nodes.value = value })
+        const parent = mount({
+            setup: () => () => h(TreeView, {
+                nodes: nodes.value,
+                defaultExpanded: ['root'],
+                lazy: true,
+                load: () => request.promise,
+                'onUpdate:nodes': write,
+            }),
+        }, { global: { provide: localeProvide } })
+        try {
+            await nextTick()
+            const node = nodes.value[0]!
+            expect(node.loading).toBe(true)
+            node.children = [{ id: 'supplied', label: 'Supplied Child', isLeaf: true }]
+            node.loaded = true
+            await nextTick()
+            expect(node.loading).toBe(false)
+            expect(parent.find('.lucide-loader-circle').exists()).toBe(false)
+            request.resolve([{ id: 'stale', label: 'Stale Child', isLeaf: true }])
+            await flushPromises()
+            expect(parent.text()).toContain('Supplied Child')
+            expect(parent.text()).not.toContain('Stale Child')
+            expect(write).toHaveBeenCalledTimes(1)
+        } finally {
+            parent.unmount()
+        }
+    })
+
+    it('loads the initially expanded branch on mount and reuses its request when it is reopened', async () => {
+        const request = deferredLoad()
+        const load = vi.fn(() => request.promise)
+        const wrapper = mount(TreeView, {
+            props: {
+                nodes: [
+                    { id: 'root', label: 'Root', isLeaf: false },
+                    { id: 'ready', label: 'Ready', loaded: true, children: [{ id: 'existing', label: 'Existing Child', isLeaf: true }] },
+                ],
+                defaultExpanded: ['root', 'ready'],
+                lazy: true,
+                load,
+            },
+            global: { provide: localeProvide },
+        })
+        expect(load).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 'root' }))
+        await nextTick()
+        const root = wrapper.find('[role="treeitem"]')
+        expect(root.attributes('aria-expanded')).toBe('true')
+        expect(root.find('.lucide-loader-circle').exists()).toBe(true)
+        expect(wrapper.text()).toContain('Existing Child')
+        expect(wrapper.emitted('expand')).toBeUndefined()
+
+        await root.find('div').trigger('click')
+        await root.find('div').trigger('click')
+        expect(load).toHaveBeenCalledTimes(1)
+        request.resolve([{ id: 'child', label: 'Loaded Child', isLeaf: true }])
+        await flushPromises()
+        expect(wrapper.text()).toContain('Loaded Child')
+        expect(root.find('.lucide-loader-circle').exists()).toBe(false)
+        wrapper.unmount()
+    })
+
+    it.each(['success', 'error'] as const)('keeps an authoritative loaded parent replacement after an old request ends in %s', async (outcome) => {
+        const request = deferredLoad()
+        const load = vi.fn(() => request.promise)
+        const nodes = ref<TreeNode[]>([{ id: 'root', label: 'Root', isLeaf: false }])
+        const onUpdate = vi.fn((updated: TreeNode[]) => { nodes.value = updated })
+        const Parent = defineComponent({
+            components: { TreeView },
+            setup: () => ({ nodes, load, onUpdate }),
+            template: '<TreeView :nodes="nodes" lazy retry-on-error :load="load" @update:nodes="onUpdate" />',
+        })
+        const wrapper = mount(Parent, { global: { provide: localeProvide } })
+
+        try {
+            await wrapper.find('[role="treeitem"] > div').trigger('click')
+            expect(load).toHaveBeenCalledTimes(1)
+            expect(onUpdate).toHaveBeenCalledTimes(1)
+            if (outcome === 'success') request.resolve([{ id: 'old', label: 'Old Child', isLeaf: true }])
+            nodes.value = [{
+                id: 'root', label: 'New Root', loaded: true,
+                children: [{ id: 'current', label: 'Current Child', isLeaf: true }],
+            }]
+            await nextTick()
+
+            if (outcome === 'error') request.reject(new Error('Stale request failed'))
+            await flushPromises()
+
+            expect(wrapper.text()).toContain('Current Child')
+            expect(wrapper.text()).not.toContain('Old Child')
+            expect(wrapper.find('.lucide-loader-circle').exists()).toBe(false)
+            expect(wrapper.find('button[title][aria-label]').exists()).toBe(false)
+            expect(onUpdate).toHaveBeenCalledTimes(1)
+            expect(nodes.value[0]?.children?.map(node => node.id)).toEqual(['current'])
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
     it('shows branch chevron/icon and loads children on expand', async () => {
         const mockLoad = vi.fn().mockResolvedValue([
             { id: 'child', label: 'Child Node', isLeaf: true }
@@ -1845,8 +2014,9 @@ describe('TreeView - Lazy Loading', () => {
         await new Promise(resolve => setTimeout(resolve, 0))
         await nextTick()
         
-        const retryBtn = node.find('button[title="Retry Loading"]')
-        expect(retryBtn.exists()).toBe(true)
+        const retryBtn = node.find('button[title][aria-label]')
+        expect(retryBtn.attributes('aria-label')).toBe('Reload Lazy Root')
+        expect(retryBtn.attributes('title')).toBe('Reload Lazy Root')
         
         await retryBtn.trigger('click')
         
@@ -1854,7 +2024,7 @@ describe('TreeView - Lazy Loading', () => {
         await nextTick()
         
         expect(wrapper.text()).toContain('Child Node')
-        expect(node.find('button[title="Retry Loading"]').exists()).toBe(false)
+        expect(node.find('button[title][aria-label]').exists()).toBe(false)
     })
 
     it.each(['older', 'latest'] as const)('commits the latest reload when the %s request resolves first', async (first) => {
@@ -1889,7 +2059,7 @@ describe('TreeView - Lazy Loading', () => {
 
         older.reject(new Error('Superseded request failed'))
         await flushPromises()
-        expect(rootRow.find('button[title="Retry Loading"]').exists()).toBe(false)
+        expect(rootRow.find('button[title][aria-label]').exists()).toBe(false)
         expect(rootRow.find('.lucide-loader-circle').exists()).toBe(true)
 
         await rootRow.trigger('click')
@@ -1899,7 +2069,7 @@ describe('TreeView - Lazy Loading', () => {
         latest.resolve([{ id: 'new-child', label: 'New Child', isLeaf: true }])
         await flushPromises()
         expect(wrapper.text()).toContain('New Child')
-        expect(rootRow.find('button[title="Retry Loading"]').exists()).toBe(false)
+        expect(rootRow.find('button[title][aria-label]').exists()).toBe(false)
     })
 
     it('retries the latest failure after a superseded request resolves', async () => {
@@ -1912,17 +2082,17 @@ describe('TreeView - Lazy Loading', () => {
 
         latest.reject(new Error('Current request failed'))
         await flushPromises()
-        expect(rootRow.find('button[title="Retry Loading"]').exists()).toBe(true)
+        expect(rootRow.find('button[title][aria-label]').exists()).toBe(true)
         older.resolve([{ id: 'old-child', label: 'Old Child', isLeaf: true }])
         await flushPromises()
         expect(wrapper.text()).not.toContain('Old Child')
 
-        await rootRow.get('button[title="Retry Loading"]').trigger('click')
+        await rootRow.get('button[title][aria-label]').trigger('click')
         expect(load).toHaveBeenCalledTimes(3)
         retry.resolve([{ id: 'retry-child', label: 'Retry Child', isLeaf: true }])
         await flushPromises()
         expect(wrapper.text()).toContain('Retry Child')
-        expect(rootRow.find('button[title="Retry Loading"]').exists()).toBe(false)
+        expect(rootRow.find('button[title][aria-label]').exists()).toBe(false)
     })
 
     it('merges the current reload and concurrent sibling results into a replacement tree', async () => {
@@ -1999,6 +2169,7 @@ describe('TreeView - Lazy Loading', () => {
         const nodes = ref<TreeNode[]>([{
             id: 'root',
             label: 'Root',
+            loaded: true,
             children: [{ id: 'branch', label: 'Original Branch', isLeaf: false }],
         }])
         const detached = deferredLoad()
@@ -2543,7 +2714,7 @@ describe('TreeView - Reactive nodes prop', () => {
             const currentRoot = updatedNodes.find((node) => node.id === 'lazy-root')!
 
             expect(currentRoot).toMatchObject({ loading: false, loaded: false })
-            expect(wrapper.find('button[title="Retry Loading"]').exists()).toBe(true)
+            expect(wrapper.find('button[title][aria-label]').exists()).toBe(true)
         } finally {
             wrapper.unmount()
         }

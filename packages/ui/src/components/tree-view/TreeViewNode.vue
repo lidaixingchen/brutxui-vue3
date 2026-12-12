@@ -2,14 +2,17 @@
 import { computed, ref, nextTick, useId, inject, provide, type ComputedRef } from 'vue';
 import { Check, ChevronRight, File, Folder, FolderOpen, Loader2, RotateCw } from '@lucide/vue';
 import { cn } from '@/lib/utils';
+import { useLocale } from '@/composables/useLocale';
 import { iconSizeVariants } from '@/lib/icon-size-variants';
 import { treeItemVariants } from './tree-view-variants';
 import { getCheckStateMap, isTreeViewLeaf, TREE_CHECK_STATES_KEY, TREE_FILTER_VISIBLE_IDS_KEY, TREE_TAB_STOP_ID_KEY } from './tree-view-utils';
 import { INDENT_PER_DEPTH, BASE_INDENT_TREE_VIEW, treeChevronBaseClass, treeChevronExpandedClass, treeLabelBaseClass } from '@/lib/tree-variants';
+import Button from '../button/Button.vue';
 import Checkbox from '../checkbox/Checkbox.vue';
 import type { CheckState, SelectionMode, TreeNode, TreeViewContext } from './types';
 
 const context = inject<TreeViewContext | null>('TreeViewContext', null);
+const { t } = useLocale();
 const filterVisibleIds = inject(TREE_FILTER_VISIBLE_IDS_KEY, null);
 const treeTabStopId = inject(TREE_TAB_STOP_ID_KEY, null);
 const checkboxTabIndex = treeTabStopId ? -1 : undefined;
@@ -80,6 +83,7 @@ const isFailed = computed(() => {
 const showRetry = computed(() => {
     return isFailed.value && (context?.retryOnError.value ?? false);
 });
+const retryLabel = computed(() => t('treeView.retryLoad', { label: props.node.label }));
 
 const isDragOver = computed(() => {
     return context?.dragOverNode.value?.id === props.node.id;
@@ -140,6 +144,8 @@ function handleDrop(e: DragEvent) {
 }
 
 function handleRetry() {
+    const item = treeItemRef.value;
+    if (item?.contains(item.ownerDocument.activeElement)) item.focus({ preventScroll: true });
     context?.triggerLoad(props.node);
 }
 
@@ -304,6 +310,7 @@ defineExpose({ focus, nodeId: props.node.id });
         :aria-selected="isSelected"
         :aria-checked="ariaChecked"
         :aria-disabled="disabled || undefined"
+        :aria-busy="isLoading || undefined"
         @focusin="handleFocusIn"
         @focusout="handleFocusOut"
         @keydown="handleKeydown"
@@ -342,7 +349,7 @@ defineExpose({ focus, nodeId: props.node.id });
                 @update:checked="handleCheckboxUpdate"
             />
 
-            <Loader2 v-if="isLoading" class="w-4 h-4 animate-spin flex-shrink-0" />
+            <Loader2 v-if="isLoading" class="w-4 h-4 animate-spin motion-reduce:animate-none flex-shrink-0" />
             <template v-else>
                 <FolderOpen v-if="!isLeaf && isExpanded" class="w-4 h-4 flex-shrink-0" />
                 <Folder v-else-if="!isLeaf" class="w-4 h-4 flex-shrink-0" />
@@ -359,15 +366,19 @@ defineExpose({ focus, nodeId: props.node.id });
                 <Check v-if="isSelected" :class="selectionMarkClasses" />
             </span>
 
-            <button
+            <Button
                 v-if="showRetry"
                 type="button"
-                class="ml-2 p-1 border-2 border-brutal bg-brutal-primary text-brutal-primary-foreground hover:bg-brutal-primary/80 transition-colors flex items-center justify-center rounded-none cursor-pointer"
-                title="Retry Loading"
+                size="icon"
+                variant="primary"
+                class="ml-auto size-7 shrink-0"
+                :disabled="disabled"
+                :aria-label="retryLabel"
+                :title="retryLabel"
                 @click.stop="handleRetry"
             >
-                <RotateCw class="w-3 h-3" />
-            </button>
+                <RotateCw class="size-4" aria-hidden="true" />
+            </Button>
         </div>
 
         <Transition name="tree-expand" @before-leave="disableLeavingGroup">
@@ -412,5 +423,12 @@ defineExpose({ focus, nodeId: props.node.id });
 .tree-expand-leave-to {
     opacity: 0;
     grid-template-rows: 0fr;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tree-expand-enter-active,
+    .tree-expand-leave-active {
+        transition: none;
+    }
 }
 </style>

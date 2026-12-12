@@ -803,7 +803,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-view/TreeView.vue",
-            "line": 539
+            "line": 573
           },
           "origin": "declared",
           "nullable": false,
@@ -822,7 +822,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-view/TreeView.vue",
-            "line": 540
+            "line": 574
           },
           "origin": "declared",
           "nullable": false,
@@ -856,7 +856,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-view/TreeViewNode.vue",
-            "line": 21
+            "line": 24
           },
           "origin": "declared",
           "required": true,
@@ -882,7 +882,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-view/TreeViewNode.vue",
-            "line": 22
+            "line": 25
           },
           "origin": "declared",
           "required": false,
@@ -914,7 +914,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-view/TreeViewNode.vue",
-            "line": 23
+            "line": 26
           },
           "origin": "declared",
           "required": true,
@@ -938,7 +938,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-view/TreeViewNode.vue",
-            "line": 24
+            "line": 27
           },
           "origin": "declared",
           "required": false,
@@ -973,7 +973,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-view/TreeViewNode.vue",
-            "line": 25
+            "line": 28
           },
           "origin": "declared",
           "required": false,
@@ -1014,7 +1014,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-view/TreeViewNode.vue",
-            "line": 26
+            "line": 29
           },
           "origin": "declared",
           "required": false,
@@ -1046,7 +1046,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-view/TreeViewNode.vue",
-            "line": 27
+            "line": 30
           },
           "origin": "declared",
           "required": false,
@@ -1081,7 +1081,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-view/TreeViewNode.vue",
-            "line": 28
+            "line": 31
           },
           "origin": "declared",
           "required": false,
@@ -1113,7 +1113,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-view/TreeViewNode.vue",
-            "line": 29
+            "line": 32
           },
           "origin": "declared",
           "required": false,
@@ -1344,7 +1344,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-view/TreeViewNode.vue",
-            "line": 290
+            "line": 296
           },
           "origin": "declared",
           "nullable": false,
@@ -1363,7 +1363,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-view/TreeViewNode.vue",
-            "line": 290
+            "line": 296
           },
           "origin": "declared",
           "nullable": false,

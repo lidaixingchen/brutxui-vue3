@@ -111,7 +111,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/command/Command.vue",
-            "line": 93
+            "line": 103
           },
           "origin": "declared",
           "nullable": false,

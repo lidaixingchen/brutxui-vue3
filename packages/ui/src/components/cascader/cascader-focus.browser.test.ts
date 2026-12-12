@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { page, userEvent } from 'vitest/browser'
+import { commands, page, userEvent } from 'vitest/browser'
 import { defineComponent, h, nextTick, ref, type Ref } from 'vue'
 import { computeAccessibleName } from 'dom-accessibility-api'
 import type { CascaderOption, CascaderValue } from './cascader-types'
@@ -65,6 +65,112 @@ function createFixture(options: Ref<CascaderOption[]>, model = ref<CascaderValue
 }
 
 describe('Cascader 可见焦点身份', () => {
+    it('悬停部分露出的选项时保持列滚动位置和同坐标点击目标', async () => {
+        const storeCount = 30
+        const clippedIndex = 12
+        const options = Array.from({ length: storeCount }, (_, index): CascaderOption => ({
+            value: index, label: `门店 ${index}`,
+        }))
+        const picked = ref<CascaderValue[]>([])
+        mounted = mount(defineComponent({
+            setup: () => () => h(Cascader, {
+                options,
+                'onUpdate:modelValue': value => { picked.value = value as CascaderValue[] },
+            }),
+        }))
+        const trigger = page.getByRole('combobox').element() as HTMLElement
+        trigger.focus()
+        await userEvent.keyboard('{Enter}')
+        const listbox = page.getByRole('listbox')
+        await expect.element(listbox).toBeVisible()
+        const column = listbox.element() as HTMLElement
+        const dialog = page.getByRole('dialog').element()
+        await Promise.all(dialog.getAnimations().map(animation => animation.finished))
+        const row = findRow(`门店 ${clippedIndex}`)
+        const rowMidpoint = row.offsetTop + row.offsetHeight / 2
+        column.scrollTop = rowMidpoint - column.clientHeight
+        const initialScroll = column.scrollTop
+        const rowBounds = row.getBoundingClientRect()
+        const columnBounds = column.getBoundingClientRect()
+        const position = {
+            x: rowBounds.left - columnBounds.left + rowBounds.width / 2,
+            y: (rowBounds.top + columnBounds.bottom) / 2 - columnBounds.top,
+        }
+        await userEvent.hover(column, { force: true, position })
+        await expect.element(trigger).toHaveAttribute('aria-activedescendant', row.id)
+        expect(column.scrollTop).toBe(initialScroll)
+        await commands.pressPrimaryPointer()
+        await commands.releasePrimaryPointer()
+        expect(picked.value).toEqual([clippedIndex])
+    })
+
+    it('方向键滚动长选项列并通过角色暴露级联选择状态', async () => {
+        const storeCount = 30
+        const blockedStore = 2
+        const visitedStore = 12
+        const opts = Array.from({ length: storeCount }, (_, index): CascaderOption => ({
+            value: index + 1,
+            label: `门店 ${index + 1}`,
+            disabled: index + 1 === blockedStore,
+        }))
+        const selected = ref<CascaderValue[]>([])
+        mounted = mount(defineComponent({
+            setup: () => () => h(Cascader, {
+                options: opts,
+                ariaLabel: '选择门店',
+                modelValue: selected.value,
+                'onUpdate:modelValue': value => { selected.value = value as CascaderValue[] },
+            }),
+        }))
+        const trigger = page.getByRole('combobox', { name: '选择门店' })
+        const triggerElement = trigger.element() as HTMLElement
+        expect(triggerElement.getAttribute('aria-expanded')).toBe('false')
+        triggerElement.focus()
+        await userEvent.keyboard('{Enter}')
+        await expect.element(trigger).toHaveAttribute('aria-expanded', 'true')
+        const dialog = page.getByRole('dialog')
+        const list = dialog.getByRole('listbox', { name: '选择门店' })
+        const first = list.getByRole('option', { name: '门店 1', exact: true })
+        const blocked = list.getByRole('option', { name: `门店 ${blockedStore}`, exact: true })
+        await expect.element(blocked).toHaveAttribute('aria-disabled', 'true')
+        expect(trigger.element().getAttribute('aria-controls')).toBe(dialog.element().id)
+        expect(first.element().getAttribute('aria-selected')).toBe('false')
+
+        await userEvent.keyboard('{ArrowDown}{ArrowDown}')
+        expect(trigger.element().getAttribute('aria-activedescendant'))
+            .toBe(list.getByRole('option', { name: '门店 3', exact: true }).element().id)
+
+        const target = list.getByRole('option', { name: `门店 ${visitedStore}`, exact: true })
+        const steps = visitedStore - 3
+        const visibleInColumn = (item: Element) => {
+            const column = list.element()
+            const { top, bottom } = item.getBoundingClientRect()
+            const viewportTop = column.getBoundingClientRect().top + column.clientTop
+            return Math.round(top - viewportTop) >= 0 && Math.round(bottom - viewportTop) <= column.clientHeight
+        }
+        await userEvent.keyboard('{ArrowDown}'.repeat(steps))
+        expect(trigger.element().getAttribute('aria-activedescendant')).toBe(target.element().id)
+        await expect.poll(() => visibleInColumn(target.element())).toBe(true)
+        expect(list.element().scrollTop).toBeGreaterThan(0)
+
+        await userEvent.keyboard('{ArrowUp}'.repeat(steps + 1))
+        expect(trigger.element().getAttribute('aria-activedescendant')).toBe(first.element().id)
+        await expect.poll(() => visibleInColumn(first.element())).toBe(true)
+        await userEvent.keyboard('{Enter}')
+        expect(selected.value).toEqual([1])
+        await expect.element(trigger).toHaveAttribute('aria-expanded', 'false')
+
+        await userEvent.keyboard('{Enter}')
+        await expect.element(first).toHaveAttribute('aria-selected', 'true')
+
+        await userEvent.keyboard('{Escape}')
+        await expect.element(trigger).toHaveAttribute('aria-expanded', 'false')
+        selected.value = [visitedStore]
+        await userEvent.keyboard('{Enter}')
+        await expect.element(target).toHaveAttribute('aria-selected', 'true')
+        await expect.poll(() => visibleInColumn(target.element())).toBe(true)
+    })
+
     it('弹层在空状态和列选项间切换时保持触发器引用有效', async () => {
         const options = ref<CascaderOption[]>([])
         mounted = mount(defineComponent({ setup: () => () => h(Cascader, { options: options.value, open: true }) }))
