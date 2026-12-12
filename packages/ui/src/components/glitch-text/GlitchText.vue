@@ -113,9 +113,9 @@ defineExpose({
 
 <style scoped>
 .glitch-text::before,
-.glitch-text::after {
+.glitch-text:not(:hover, :active)::after {
     display: none;
-    content: attr(data-text);
+    content: attr(data-text) / '';
     position: absolute;
     top: 0;
     left: 0;
@@ -123,10 +123,11 @@ defineExpose({
     height: 100%;
     background: transparent;
     clip-path: inset(0 0 0 0);
+    pointer-events: none;
 }
 
 .glitch-text.is-glitching::before,
-.glitch-text.is-glitching::after {
+.glitch-text.is-glitching:not(:hover, :active)::after {
     display: block;
 }
 
@@ -136,7 +137,7 @@ defineExpose({
     animation: glitch-anim-1 var(--glitch-duration, 300ms) infinite linear alternate-reverse;
 }
 
-.glitch-text.is-glitching.glitch-horizontal::after {
+.glitch-text.is-glitching.glitch-horizontal:not(:hover, :active)::after {
     left: -2px;
     text-shadow: -2px 0 var(--brutal-info, #4A90D9);
     animation: glitch-anim-2 var(--glitch-duration, 300ms) infinite linear alternate-reverse;
@@ -148,7 +149,7 @@ defineExpose({
     animation: glitch-anim-vertical-1 var(--glitch-duration, 300ms) infinite linear alternate-reverse;
 }
 
-.glitch-text.is-glitching.glitch-vertical::after {
+.glitch-text.is-glitching.glitch-vertical:not(:hover, :active)::after {
     top: -2px;
     text-shadow: 0 -2px var(--brutal-info, #4A90D9);
     animation: glitch-anim-vertical-2 var(--glitch-duration, 300ms) infinite linear alternate-reverse;
@@ -160,7 +161,7 @@ defineExpose({
     animation: glitch-anim-1 var(--glitch-duration, 300ms) infinite linear alternate-reverse;
 }
 
-.glitch-text.is-glitching.glitch-both::after {
+.glitch-text.is-glitching.glitch-both:not(:hover, :active)::after {
     top: -2px;
     text-shadow: 0 -2px var(--brutal-info, #4A90D9);
     animation: glitch-anim-vertical-2 var(--glitch-duration, 300ms) infinite linear alternate-reverse;
@@ -268,9 +269,9 @@ defineExpose({
 
 @media (prefers-reduced-motion: reduce) {
     .glitch-text::before,
-    .glitch-text::after,
+    .glitch-text:not(:hover, :active)::after,
     .glitch-text.is-glitching::before,
-    .glitch-text.is-glitching::after {
+    .glitch-text.is-glitching:not(:hover, :active)::after {
         display: none !important;
         animation: none !important;
     }

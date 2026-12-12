@@ -1,6 +1,6 @@
-import { brutalHoverLift, brutalPress, brutalPressStacked } from '@/lib/brutal-interaction-variants'
+import { brutalHoverLift, brutalPress, brutalPressStacked, brutalPressTarget } from '@/lib/brutal-interaction-variants'
 
-const raisedButtonInteraction = ['shadow-brutal', brutalHoverLift, brutalPress]
+const raisedButtonInteraction = ['shadow-brutal', brutalHoverLift, brutalPress, brutalPressTarget]
 
 export const buttonVariantOptions = [
     'default',
@@ -92,6 +92,8 @@ export const baseButtonVariants = {
             none: '',
             stacked: [
                 'shadow-brutal-stacked hover:shadow-brutal-stacked',
+                brutalPressTarget,
+                '[--brutx-press-depth:1.5]',
                 brutalPressStacked,
             ],
             hazard: [
@@ -100,7 +102,7 @@ export const baseButtonVariants = {
             ],
             ticket: [
                 // 票据撕口：左右中缝半圆缺口（工具类经 prebuild:tokens 双端分发）
-                'button-ticket-notch',
+                'button-ticket-notch hover:[mask-clip:no-clip] active:[mask-clip:no-clip]',
             ],
         },
     },

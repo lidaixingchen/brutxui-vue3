@@ -240,10 +240,11 @@ defineExpose({
 </template>
 
 <style scoped>
+/* 指针交互时由前景层绘制重影，后景层保留原始点击范围。 */
 .glitch-button::before,
-.glitch-button::after {
+.glitch-button:not(:hover, :active)::after {
     display: none;
-    content: attr(data-text);
+    content: attr(data-text) / '';
     position: absolute;
     top: 0;
     left: 0;
@@ -255,7 +256,7 @@ defineExpose({
 }
 
 .glitch-button.is-glitching::before,
-.glitch-button.is-glitching::after {
+.glitch-button.is-glitching:not(:hover, :active)::after {
     display: block;
 }
 
@@ -265,7 +266,7 @@ defineExpose({
     animation: glitch-anim-1 var(--glitch-duration, 300ms) infinite linear alternate-reverse;
 }
 
-.glitch-button.is-glitching.glitch-horizontal::after {
+.glitch-button.is-glitching.glitch-horizontal:not(:hover, :active)::after {
     left: -2px;
     text-shadow: -2px 0 var(--brutal-info, #4A90D9);
     animation: glitch-anim-2 var(--glitch-duration, 300ms) infinite linear alternate-reverse;
@@ -277,7 +278,7 @@ defineExpose({
     animation: glitch-anim-vertical-1 var(--glitch-duration, 300ms) infinite linear alternate-reverse;
 }
 
-.glitch-button.is-glitching.glitch-vertical::after {
+.glitch-button.is-glitching.glitch-vertical:not(:hover, :active)::after {
     top: -2px;
     text-shadow: 0 -2px var(--brutal-info, #4A90D9);
     animation: glitch-anim-vertical-2 var(--glitch-duration, 300ms) infinite linear alternate-reverse;
@@ -289,7 +290,7 @@ defineExpose({
     animation: glitch-anim-1 var(--glitch-duration, 300ms) infinite linear alternate-reverse;
 }
 
-.glitch-button.is-glitching.glitch-both::after {
+.glitch-button.is-glitching.glitch-both:not(:hover, :active)::after {
     top: -2px;
     text-shadow: 0 -2px var(--brutal-info, #4A90D9);
     animation: glitch-anim-vertical-2 var(--glitch-duration, 300ms) infinite linear alternate-reverse;

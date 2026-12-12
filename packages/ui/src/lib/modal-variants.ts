@@ -1,6 +1,6 @@
 import { cva } from 'class-variance-authority'
 import { FOCUS_RING_CLASSES } from '@/lib/utils'
-import { brutalHoverLift, brutalHoverLiftSm, brutalPress } from '@/lib/brutal-interaction-variants'
+import { brutalHoverLift, brutalHoverLiftSm, brutalPress, brutalPressTarget } from '@/lib/brutal-interaction-variants'
 
 export const overlayVariants = cva([
     'fixed inset-0 z-dialog bg-brutal-overlay',
@@ -23,9 +23,10 @@ const CLOSE_BUTTON_BASE_CLASSES = [
     'h-8 w-8 flex items-center justify-center',
     'border-3 border-brutal bg-brutal-bg text-brutal-fg',
     'shadow-brutal-sm',
-    'transition-all duration-150',
-    'hover:bg-brutal-destructive hover:text-brutal-fg',
+    'transition-all duration-150 motion-reduce:transition-none',
+    'hover:bg-brutal-destructive hover:text-brutal-destructive-foreground',
     brutalPress,
+    brutalPressTarget,
     FOCUS_RING_CLASSES,
 ]
 
@@ -33,9 +34,6 @@ const CLOSE_BUTTON_BASE_CLASSES = [
 const CLOSE_BUTTON_TOP_RIGHT = 'absolute right-4 top-4'
 const CLOSE_BUTTON_TOP_LEFT = 'absolute left-4 top-4'
 
-// brutalPress 为按压反馈（active:translate-y + 去阴影），motion 变体仅追加 hover 位移/阴影。
-// 按下瞬间 active 规则整体接管 translate（y 从 hover 的 -0.5 跳到 2px）是有意的粗野风按压反馈，
-// 与 hover 悬浮位移各自绑定伪类，互不覆盖，勿移除 brutalPress 或合并进 motion 变体。
 export const modalCloseButtonVariants = cva(CLOSE_BUTTON_BASE_CLASSES, {
     variants: {
         placement: {

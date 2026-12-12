@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
 import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
 import { requestAnimationFrame } from '@/lib/env'
-import { brutalHoverLiftNoX } from '@/lib/brutal-interaction-variants'
+import { brutalHoverLiftNoX, brutalPress, brutalVerticalPressTarget } from '@/lib/brutal-interaction-variants'
 import { cardVariants } from './card-variants'
 
 type CardVariantProps = VariantProps<typeof cardVariants>
@@ -48,7 +48,7 @@ const classes = computed(() =>
         }),
         isInteractive.value && !props.disabled && FOCUS_RING_CLASSES,
         props.interactive && !props.disabled && props.variant !== 'interactive' &&
-            `cursor-pointer ${brutalHoverLiftNoX} transition-all`,
+            ['cursor-pointer', brutalHoverLiftNoX, brutalPress, brutalVerticalPressTarget],
         props.class
     )
 )

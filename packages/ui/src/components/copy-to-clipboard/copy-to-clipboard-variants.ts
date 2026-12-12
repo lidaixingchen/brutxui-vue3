@@ -1,10 +1,10 @@
 import { cva } from 'class-variance-authority'
-import { brutalHoverLift, brutalPress, brutalPressedState } from '@/lib/brutal-interaction-variants'
+import { brutalHoverLift, brutalPress, brutalPressedState, brutalPressTarget } from '@/lib/brutal-interaction-variants'
 
 export const copyToClipboardVariants = cva(
     [
         'inline-flex items-center justify-center gap-2 font-black tracking-wide',
-        'border-3 border-brutal transition-all duration-150',
+        'border-3 border-brutal transition-all duration-150 motion-reduce:transition-none',
         'rounded-brutal shadow-brutal select-none cursor-pointer',
         'disabled:opacity-50 disabled:pointer-events-none',
     ],
@@ -21,7 +21,7 @@ export const copyToClipboardVariants = cva(
                 lg: 'h-14 px-7 text-lg',
             },
             state: {
-                idle: `hover:bg-brutal-muted hover:text-brutal-fg ${brutalHoverLift} ${brutalPress}`,
+                idle: ['hover:bg-brutal-muted hover:text-brutal-fg', brutalHoverLift, brutalPress, brutalPressTarget],
                 // transition-none：copied/failed 为「保持按下」的瞬时状态，配合 base 的
                 // transition-all 会使状态切回时重放 2px 位移过渡（弹回残留）；twMerge 下
                 // transition-none 与 transition-all 同组，后者被可靠移除

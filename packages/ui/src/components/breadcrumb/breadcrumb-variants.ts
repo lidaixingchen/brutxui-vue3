@@ -1,5 +1,5 @@
 import { cva } from 'class-variance-authority'
-import { brutalPress } from '@/lib/brutal-interaction-variants'
+import { brutalSurfacePress } from '@/lib/brutal-interaction-variants'
 import { FOCUS_RING_CLASSES } from '@/lib/utils'
 
 export const breadcrumbListVariants = cva(
@@ -35,9 +35,9 @@ export const breadcrumbLinkVariants = cva(
     [
         'inline-flex items-center justify-center px-3 py-1',
         'border-3 border-brutal rounded-brutal bg-brutal-bg text-brutal-fg shadow-brutal',
-        'font-semibold transition-[translate,box-shadow,background-color] hover:bg-brutal-secondary-subtle cursor-pointer',
+        'font-semibold transition-[translate,box-shadow,background-color] motion-reduce:transition-none hover:bg-brutal-secondary-subtle cursor-pointer',
         FOCUS_RING_CLASSES,
-        brutalPress,
+        brutalSurfacePress,
     ]
 )
 

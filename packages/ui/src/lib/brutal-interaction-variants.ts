@@ -40,6 +40,28 @@ const brutalHighlightLift = 'data-[highlighted]:shadow-brutal-lg data-[highlight
 
 export const brutalPress = `${pressX} ${pressY} active:shadow-none`
 
+// 命中层与控件表面按相同曲线反向平移，覆盖原位置和抬起位置。仅交互时展开右、下边界。
+const pressSurface = [
+    'relative isolate after:absolute after:-z-1 after:rounded-[inherit] after:pointer-events-none after:[transition:inherit]',
+    '[--brutx-press-edge:var(--brutal-border-width,3px)] [--brutx-press-depth:1]',
+    '[--brutx-lift-x:0px] [--brutx-lift-y:0px]',
+    'after:-left-[calc(var(--brutx-press-edge)+var(--brutx-lift-x))] after:-top-[calc(var(--brutx-press-edge)+var(--brutx-lift-y))]',
+    'active:after:pointer-events-auto active:after:-right-[var(--brutx-press-edge)] active:after:-bottom-[var(--brutx-press-edge)]',
+    'active:after:[translate:calc(-1*var(--brutal-shadow-offset-x,4px)*var(--brutx-press-depth))_calc(-1*var(--brutal-shadow-offset-y,4px)*var(--brutx-press-depth))]',
+].join(' ')
+
+export const brutalVerticalPressTarget = [
+    pressSurface,
+    '[--brutx-lift-y:--spacing(0.5)]',
+    'hover:after:pointer-events-auto hover:after:-right-[var(--brutx-press-edge)] hover:after:-bottom-[var(--brutx-press-edge)]',
+    'hover:not-active:after:[translate:var(--brutx-lift-x)_var(--brutx-lift-y)]',
+].join(' ')
+
+export const brutalPressTarget = `${brutalVerticalPressTarget} [--brutx-lift-x:--spacing(0.5)]`
+
+/** 日期网格与面包屑按住时位移，悬停时保持原有边界。 */
+export const brutalSurfacePress = `${brutalPress} ${pressSurface} motion-reduce:transition-none`
+
 const controlLift = 'hover:-translate-x-0.5 hover:-translate-y-0.5'
 
 /** 复合控件的公共外壳承载位移，内部交互元素独立绘制阴影与焦点。 */
@@ -75,7 +97,7 @@ export const brutalHighlightPress = 'data-[highlighted]:active:translate-x-[var(
 // Derived interaction variants（共享片段派生，单一事实来源）。
 // 过渡属性须按场景显式声明。
 export const brutalHoverLiftSm = hoverLiftSm
-export const brutalHoverLiftSmStateOff = 'data-[state=off]:hover:shadow-brutal data-[state=off]:hover:-translate-x-0.5 data-[state=off]:hover:-translate-y-0.5'
+export const brutalHoverLiftSmStateOff = 'data-[state=off]:hover:not-active:shadow-brutal data-[state=off]:hover:not-active:-translate-x-0.5 data-[state=off]:hover:not-active:-translate-y-0.5'
 export const brutalHoverLiftNoX = hoverLiftLgNoX
 export const brutalHoverLiftSmNoX = hoverLiftSmNoX
 export const brutalHighlightLiftWithBorder = `${brutalHighlightLift} data-[highlighted]:border-brutal`

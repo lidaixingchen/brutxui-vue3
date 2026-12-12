@@ -20,7 +20,7 @@ const DatePicker = defineAsyncComponent(async () => {
 import { ChevronLeft, ChevronRight } from '@lucide/vue'
 import { cn } from '@/lib/utils'
 import { parseFormattedDate } from '@/lib/date'
-import { brutalPress } from '@/lib/brutal-interaction-variants'
+import { brutalSurfacePress } from '@/lib/brutal-interaction-variants'
 import { handleCalendarHeaderKeydown, hideDepartingCalendarPages, useCalendarHeaderLabels } from '@/lib/calendar-header'
 
 export interface CalendarEvent {
@@ -164,12 +164,11 @@ const dayBaseClasses = computed(() => {
     const isCard = props.mode === 'card'
     return cn(
         // 日格子期望 hover 平滑（背景/文字/位移/阴影），用 breadcrumb 模型的显式过渡属性列表；
-        // 过渡统一由本行显式声明，brutalPress 不含 transition
         'flex font-semibold transition-[transform,box-shadow,background-color,color] duration-100 hover:bg-brutal-secondary hover:text-brutal-secondary-foreground hover:font-bold hover:shadow-brutal-sm cursor-pointer border-3 border-brutal/10 relative',
         isCard
             ? 'h-auto min-h-16 flex-col items-stretch justify-start p-1 text-[10px] sm:text-xs'
             : 'h-6 w-6 sm:h-8 sm:w-8 items-center justify-center text-[10px] sm:text-xs',
-        brutalPress
+        brutalSurfacePress
     )
 })
 const dayOutsideClasses = computed(() => 'text-brutal-muted-foreground opacity-40')

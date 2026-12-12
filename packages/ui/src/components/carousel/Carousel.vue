@@ -8,7 +8,7 @@ import { useLocale } from '@/composables/useLocale';
 import { DEFAULT_AUTOPLAY_INTERVAL_MS } from '@/lib/defaults';
 import { useCarouselEnhanced } from '@/composables/useCarouselEnhanced';
 import { useReducedMotion } from '@/composables/useReducedMotion';
-import { brutalHoverLiftSmNoX, brutalPress } from '@/lib/brutal-interaction-variants';
+import { brutalHoverLiftSmNoX, brutalPress, brutalVerticalPressTarget } from '@/lib/brutal-interaction-variants';
 import Button from '../button/Button.vue';
 import type { CarouselProps } from './types';
 
@@ -69,9 +69,10 @@ const thumbnailClasses = computed(() => {
         lg: 'w-20 h-20',
     }
     return cn(
-        'shrink-0 cursor-pointer overflow-hidden rounded-brutal border-3 border-brutal transition-all duration-150 motion-reduce:transition-none',
+        'shrink-0 cursor-pointer rounded-brutal border-3 border-brutal transition-all duration-150 motion-reduce:transition-none',
         brutalHoverLiftSmNoX,
         brutalPress,
+        brutalVerticalPressTarget,
         sizeMap[props.thumbnails?.size ?? 'sm']
     )
 })
@@ -185,7 +186,7 @@ defineExpose({
             <div v-if="autoplayIndicator && autoplay" :class="indicatorBarPositionClasses">
                 <div v-if="autoplayIndicator.type === 'progress'" class="h-1 bg-brutal-fg/20">
                     <div
-                        class="h-full bg-brutal-primary transition-all duration-100"
+                        class="h-full bg-brutal-primary transition-all duration-100 motion-reduce:transition-none"
                         :style="{ width: `${autoplayProgress}%` }"
                     />
                 </div>
@@ -263,7 +264,7 @@ defineExpose({
                 <div
                     v-for="(_, i) in scrollSnaps"
                     :key="i"
-                    class="w-2.5 h-2.5 border-3 border-brutal rounded-brutal transition-all duration-300"
+                    class="w-2.5 h-2.5 border-3 border-brutal rounded-brutal transition-all duration-300 motion-reduce:transition-none"
                     :class="i === selectedIndex ? 'bg-brutal-primary shadow-brutal' : 'bg-brutal-bg'"
                 />
             </div>
@@ -280,7 +281,7 @@ defineExpose({
                     :aria-current="i === selectedIndex ? 'true' : undefined"
                     @click="scrollTo(i)"
                 >
-                    <div class="w-full h-full bg-brutal-muted flex items-center justify-center text-xs font-bold">
+                    <div class="w-full h-full overflow-hidden rounded-[inherit] bg-brutal-muted flex items-center justify-center text-xs font-bold">
                         {{ i + 1 }}
                     </div>
                 </button>

@@ -1,5 +1,8 @@
 :is(.brutx-calendar.vc-container, .brutx-calendar .vc-container) .vc-arrow {
+    --brutx-calendar-lift: 1px;
     --brutx-calendar-control-shadow: var(--brutal-shadow-offset-x, 4px) var(--brutal-shadow-offset-y, 4px) 0 var(--brutal-shadow-color, #000000);
+    position: relative;
+    isolation: isolate;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -16,12 +19,35 @@
 :is(.brutx-calendar.vc-container, .brutx-calendar .vc-container) .vc-arrow:enabled:hover {
     --brutx-calendar-control-shadow: calc(var(--brutal-shadow-offset-x, 4px) + 2px) calc(var(--brutal-shadow-offset-y, 4px) + 2px) 0 var(--brutal-shadow-color, #000000);
     background-color: var(--brutal-bg, #ffffff);
-    transform: translate(-1px, -1px);
+    transform: translate(calc(-1 * var(--brutx-calendar-lift)), calc(-1 * var(--brutx-calendar-lift)));
 }
 
 :is(.brutx-calendar.vc-container, .brutx-calendar .vc-container) .vc-arrow:enabled:active {
     --brutx-calendar-control-shadow: 0 0 transparent;
     transform: translate(var(--brutal-shadow-offset-x, 4px), var(--brutal-shadow-offset-y, 4px));
+}
+
+/* 反向过渡让按钮抬起和按下时的四个角始终可点。 */
+:is(.brutx-calendar.vc-container, .brutx-calendar .vc-container) .vc-arrow::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    top: calc(-1 * var(--brutal-border-width, 3px) - var(--brutx-calendar-lift));
+    left: calc(-1 * var(--brutal-border-width, 3px) - var(--brutx-calendar-lift));
+    border-radius: inherit;
+    transition: inherit;
+    pointer-events: none;
+}
+
+:is(.brutx-calendar.vc-container, .brutx-calendar .vc-container) .vc-arrow:enabled:is(:hover, :active)::after {
+    right: calc(-1 * var(--brutal-border-width, 3px));
+    bottom: calc(-1 * var(--brutal-border-width, 3px));
+    pointer-events: auto;
+    transform: translate(var(--brutx-calendar-lift), var(--brutx-calendar-lift));
+}
+
+:is(.brutx-calendar.vc-container, .brutx-calendar .vc-container) .vc-arrow:enabled:active::after {
+    transform: translate(calc(-1 * var(--brutal-shadow-offset-x, 4px)), calc(-1 * var(--brutal-shadow-offset-y, 4px)));
 }
 
 /* v-calendar 拥有控件节点，直接在节点上绘制主题焦点环。 */

@@ -1,12 +1,12 @@
 import { cva } from 'class-variance-authority'
-import { brutalHoverLift, brutalPress } from '@/lib/brutal-interaction-variants'
+import { brutalHoverLift, brutalPress, brutalPressTarget } from '@/lib/brutal-interaction-variants'
 
 export const cardVariants = cva(
     [
         'border-3 border-brutal',
         'rounded-brutal',
         'bg-brutal-bg text-brutal-fg wrap-anywhere',
-        'transition-all duration-150',
+        'transition-all duration-150 motion-reduce:transition-none',
     ],
     {
         variants: {
@@ -18,6 +18,7 @@ export const cardVariants = cva(
                     'shadow-brutal',
                     brutalHoverLift,
                     brutalPress,
+                    brutalPressTarget,
                     'cursor-pointer',
                 ],
                 primary: 'shadow-brutal-primary border-brutal-primary',
