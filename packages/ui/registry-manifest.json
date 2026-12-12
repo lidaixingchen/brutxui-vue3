@@ -644,6 +644,7 @@
     ],
     "directives": [],
     "lib": [
+      "env.ts",
       "native-form-reset.ts",
       "semantic-text-variants.ts"
     ]
@@ -1148,9 +1149,7 @@
       "useLocale.ts"
     ],
     "directives": [],
-    "lib": [
-      "brutal-interaction-variants.ts"
-    ]
+    "lib": []
   },
   "switch": {
     "files": [

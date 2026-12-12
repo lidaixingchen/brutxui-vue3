@@ -41,18 +41,18 @@ describe('Stepper', () => {
         expect(wrapper.attributes('aria-label')).toBe('Progress steps')
     })
 
-    it('sets aria-orientation attribute', () => {
+    it('uses list semantics in both layouts', () => {
         const horizontal = mount(Stepper, {
             props: { steps, modelValue: 0 },
             global: { provide: localeProvide },
         })
-        expect(horizontal.attributes('aria-orientation')).toBe('horizontal')
+        expect(horizontal.attributes('aria-orientation')).toBeUndefined()
 
         const vertical = mount(Stepper, {
             props: { steps, modelValue: 0, orientation: 'vertical' },
             global: { provide: localeProvide },
         })
-        expect(vertical.attributes('aria-orientation')).toBe('vertical')
+        expect(vertical.attributes('aria-orientation')).toBeUndefined()
     })
 
     it('marks active step with bg-brutal-primary', () => {
@@ -62,7 +62,7 @@ describe('Stepper', () => {
         })
         const buttons = wrapper.findAll('button')
         const activeButton = buttons[1]
-        expect(activeButton.classes()).toContain('bg-brutal-primary')
+        expect(activeButton.get('[data-step-dot]').classes()).toContain('bg-brutal-primary')
     })
 
     it('shows completed check icon for completed steps', () => {
@@ -93,9 +93,9 @@ describe('Stepper', () => {
         })
         const buttons = wrapper.findAll('button')
         const upcomingButton = buttons[2]
-        expect(upcomingButton.classes()).toContain('bg-brutal-bg')
-        expect(upcomingButton.classes()).toContain('text-brutal-muted-foreground')
-        expect(upcomingButton.classes()).not.toContain('opacity-60')
+        expect(upcomingButton.get('[data-step-dot]').classes()).toContain('bg-brutal-bg')
+        expect(upcomingButton.get('[data-step-dot]').classes()).toContain('text-brutal-muted-foreground')
+        expect(upcomingButton.get('[data-step-dot]').classes()).not.toContain('opacity-60')
     })
 
     it('applies completed state classes to completed steps', () => {
@@ -105,7 +105,7 @@ describe('Stepper', () => {
         })
         const buttons = wrapper.findAll('button')
         const completedButton = buttons[0]
-        expect(completedButton.classes()).toContain('bg-brutal-success')
+        expect(completedButton.get('[data-step-dot]').classes()).toContain('bg-brutal-success')
     })
 
     it('renders descriptions when provided', () => {
@@ -182,9 +182,9 @@ describe('Stepper', () => {
                 global: { provide: localeProvide },
             })
             const buttons = wrapper.findAll('button')
-            expect(buttons[0].classes()).toContain('w-8')
-            expect(buttons[0].classes()).toContain('h-8')
-            expect(buttons[0].classes()).toContain('text-sm')
+            expect(buttons[0].get('[data-step-dot]').classes()).toContain('w-8')
+            expect(buttons[0].get('[data-step-dot]').classes()).toContain('h-8')
+            expect(buttons[0].get('[data-step-dot]').classes()).toContain('text-sm')
         })
 
         it('applies sm size classes', () => {
@@ -193,9 +193,9 @@ describe('Stepper', () => {
                 global: { provide: localeProvide },
             })
             const buttons = wrapper.findAll('button')
-            expect(buttons[0].classes()).toContain('w-6')
-            expect(buttons[0].classes()).toContain('h-6')
-            expect(buttons[0].classes()).toContain('text-xs')
+            expect(buttons[0].get('[data-step-dot]').classes()).toContain('w-6')
+            expect(buttons[0].get('[data-step-dot]').classes()).toContain('h-6')
+            expect(buttons[0].get('[data-step-dot]').classes()).toContain('text-xs')
         })
 
         it('applies lg size classes', () => {
@@ -204,9 +204,9 @@ describe('Stepper', () => {
                 global: { provide: localeProvide },
             })
             const buttons = wrapper.findAll('button')
-            expect(buttons[0].classes()).toContain('w-10')
-            expect(buttons[0].classes()).toContain('h-10')
-            expect(buttons[0].classes()).toContain('text-base')
+            expect(buttons[0].get('[data-step-dot]').classes()).toContain('w-10')
+            expect(buttons[0].get('[data-step-dot]').classes()).toContain('h-10')
+            expect(buttons[0].get('[data-step-dot]').classes()).toContain('text-base')
         })
     })
 
@@ -217,8 +217,8 @@ describe('Stepper', () => {
                 global: { provide: localeProvide },
             })
             const buttons = wrapper.findAll('button')
-            expect(buttons[1].classes()).toContain('bg-brutal-bg')
-            expect(buttons[1].classes()).toContain('text-brutal-fg')
+            expect(buttons[1].get('[data-step-dot]').classes()).toContain('bg-brutal-bg')
+            expect(buttons[1].get('[data-step-dot]').classes()).toContain('text-brutal-fg')
         })
 
         it('applies accent color to active step when variant=accent', () => {
@@ -227,8 +227,8 @@ describe('Stepper', () => {
                 global: { provide: localeProvide },
             })
             const buttons = wrapper.findAll('button')
-            expect(buttons[1].classes()).toContain('bg-brutal-accent')
-            expect(buttons[1].classes()).toContain('text-brutal-accent-foreground')
+            expect(buttons[1].get('[data-step-dot]').classes()).toContain('bg-brutal-accent')
+            expect(buttons[1].get('[data-step-dot]').classes()).toContain('text-brutal-accent-foreground')
         })
 
         it('does not affect completed step color', () => {
@@ -237,8 +237,8 @@ describe('Stepper', () => {
                 global: { provide: localeProvide },
             })
             const buttons = wrapper.findAll('button')
-            expect(buttons[0].classes()).toContain('bg-brutal-success')
-            expect(buttons[0].classes()).not.toContain('bg-brutal-accent')
+            expect(buttons[0].get('[data-step-dot]').classes()).toContain('bg-brutal-success')
+            expect(buttons[0].get('[data-step-dot]').classes()).not.toContain('bg-brutal-accent')
         })
 
         it('does not affect upcoming step color', () => {
@@ -247,8 +247,8 @@ describe('Stepper', () => {
                 global: { provide: localeProvide },
             })
             const buttons = wrapper.findAll('button')
-            expect(buttons[2].classes()).toContain('bg-brutal-bg')
-            expect(buttons[2].classes()).not.toContain('bg-brutal-accent')
+            expect(buttons[2].get('[data-step-dot]').classes()).toContain('bg-brutal-bg')
+            expect(buttons[2].get('[data-step-dot]').classes()).not.toContain('bg-brutal-accent')
         })
     })
 
@@ -414,7 +414,7 @@ describe('Stepper', () => {
                 props: { steps, modelValue: 0 },
                 global: { provide: localeProvide },
             })
-            const connectors = wrapper.findAll('.flex-1.h-\\[3px\\]')
+            const connectors = wrapper.findAll('[data-step-connector]')
             expect(connectors).toHaveLength(2)
         })
 
@@ -423,7 +423,7 @@ describe('Stepper', () => {
                 props: { steps, modelValue: 2 },
                 global: { provide: localeProvide },
             })
-            const connectors = wrapper.findAll('.flex-1.h-\\[3px\\]')
+            const connectors = wrapper.findAll('[data-step-connector]')
             expect(connectors[0].classes()).toContain('bg-brutal-success')
         })
 
@@ -432,7 +432,7 @@ describe('Stepper', () => {
                 props: { steps, modelValue: 0 },
                 global: { provide: localeProvide },
             })
-            const connectors = wrapper.findAll('.flex-1.h-\\[3px\\]')
+            const connectors = wrapper.findAll('[data-step-connector]')
             expect(connectors[0].classes()).toContain('bg-brutal-fg')
             expect(connectors[0].classes()).toContain('opacity-20')
         })
@@ -444,7 +444,7 @@ describe('Stepper', () => {
                 props: { steps, modelValue: 0, orientation: 'vertical' },
                 global: { provide: localeProvide },
             })
-            const connectors = wrapper.findAll('.w-\\[var\\(--brutal-border-width\\,3px\\)\\]')
+            const connectors = wrapper.findAll('[data-step-connector]')
             expect(connectors.length).toBeGreaterThan(0)
             expect(connectors[0].attributes('style')).toContain('min-height: 2rem')
         })
@@ -791,9 +791,9 @@ describe('Stepper', () => {
             expect(vm.isLastStep).toBe(true)
             const buttons = wrapper.findAll('button')
             // 前两格为 completed，最后一格为 active（不是 completed）
-            expect(buttons[0].classes()).toContain('bg-brutal-success')
-            expect(buttons[1].classes()).toContain('bg-brutal-success')
-            expect(buttons[2].classes()).toContain('bg-brutal-primary')
+            expect(buttons[0].get('[data-step-dot]').classes()).toContain('bg-brutal-success')
+            expect(buttons[1].get('[data-step-dot]').classes()).toContain('bg-brutal-success')
+            expect(buttons[2].get('[data-step-dot]').classes()).toContain('bg-brutal-primary')
             expect(buttons[2].find('svg').exists()).toBe(false)
         })
 

@@ -20,7 +20,8 @@ import { SKETCHY_CHART_DEFAULT_WIDTH_PX, SKETCHY_CHART_DEFAULT_HEIGHT_PX } from 
 import {
     createChartModel, createChartPercentageFormatter, createChartTicks, chartYPosition, createPieGeometry,
     cartesianLabelFontSize, cartesianX, createCartesianLayout, hitCartesianChart, measureCartesianLayout,
-    CHART_PADDING, PIE_RADIUS_RATIO, FULL_PERCENTAGE_UNITS, PERCENTAGE_MULTIPLIER,
+    BAR_SHADOW_OFFSET, CHART_PADDING, CHART_STROKE_WIDTH, PIE_RADIUS_RATIO, POINT_RADIUS, POINT_STROKE_WIDTH,
+    FULL_PERCENTAGE_UNITS, PERCENTAGE_MULTIPLIER,
     type CartesianLayout, type CartesianLayoutInput, type ChartDataItem, type ChartDatum, type ChartModel, type ChartType, type PieGeometry,
 } from './sketchy-chart-data'
 
@@ -56,10 +57,7 @@ defineSlots<{ tooltip?: (reading: TooltipReading) => VNode[] }>()
 
 const DEFAULT_SKETCHINESS: number = 2
 const BASE_FREQUENCY_FACTOR: number = 0.015
-const CHART_STROKE_WIDTH: number = 3
-const POINT_RADIUS: number = 6
 const DASH_PATTERN: string = '4 4'
-const LABEL_OFFSET: number = 4
 const BAR_GAP_RATIO: number = 0.25
 const EMPTY_STATE_FONT_SIZE_PX: number = 14
 const NUMBER_SIGNIFICANT_DIGITS: number = 12
@@ -82,6 +80,7 @@ const props = withDefaults(defineProps<SketchyChartProps>(), {
 })
 const uid: string = useId().replace(/:/g, '-')
 const filterId: string = `brutal-sketch-filter-${uid}`
+const plotClipId: string = `chart-plot-clip-${uid}`
 const hatchId: string = `hatch-pattern-${uid}`
 const titleId: string = `chart-title-${uid}`
 const descriptionId: string = `chart-description-${uid}`
@@ -143,6 +142,7 @@ const layoutInput: ComputedRef<CartesianLayoutInput> = computed((): CartesianLay
     width: chartWidth.value,
     height: chartHeight.value,
     scale: graphScale.value,
+    sketchiness: props.sketchiness,
     items: props.type === 'pie' ? [] : processedData.value,
     ticks: props.type === 'pie' || model.value.state !== 'ready' ? [] : createChartTicks(model.value, formatValue),
     formatNumber: numberFormat.value.format,
@@ -151,6 +151,8 @@ const layoutInput: ComputedRef<CartesianLayoutInput> = computed((): CartesianLay
 const measuredLayout = shallowRef<{ input: CartesianLayoutInput; result: CartesianLayout }>()
 const layout: ComputedRef<CartesianLayout> = computed((): CartesianLayout => measuredLayout.value?.input === layoutInput.value
     ? measuredLayout.value.result : createCartesianLayout(layoutInput.value))
+const plotClip: ComputedRef<string | undefined> = computed(() => layout.value.clipBottom === undefined
+    ? undefined : `url(#${plotClipId})`)
 function dataToSvgX(index: number): number {
     return cartesianX(layout.value.plot, layoutInput.value.type, index, processedData.value.length)
 }
@@ -303,6 +305,10 @@ onBeforeUnmount((): void => {
             <title>{{ chartTitle }}</title>
 
             <defs>
+                <clipPath v-if="layout.clipBottom !== undefined" :id="plotClipId">
+                    <rect :width="chartWidth" :height="layout.clipBottom" />
+                </clipPath>
+
                 <!-- 手绘波动滤镜 -->
                 <filter :id="filterId">
                     <feTurbulence
@@ -356,7 +362,7 @@ onBeforeUnmount((): void => {
             </g>
 
             <!-- 坐标轴 -->
-            <g v-if="type !== 'pie'" :filter="`url(#${filterId})`" class="chart-axes">
+            <g v-if="type !== 'pie'" :filter="`url(#${filterId})`" :clip-path="plotClip" class="chart-axes">
                 <!-- Y 轴 -->
                 <line
                     :x1="layout.plot.left"
@@ -378,7 +384,7 @@ onBeforeUnmount((): void => {
             </g>
 
             <!-- 数据图形展示 -->
-            <g :filter="`url(#${filterId})`" class="chart-data">
+            <g :filter="`url(#${filterId})`" :clip-path="plotClip" class="chart-data">
                 <!-- 1. 折线图 -->
                 <template v-if="type === 'line' && processedData.length > 0">
                     <!-- 阴影填充区 -->
@@ -403,7 +409,7 @@ onBeforeUnmount((): void => {
                         :r="POINT_RADIUS"
                         fill="var(--brutal-accent, #FFE66D)"
                         stroke="var(--brutal-border-color, #000000)"
-                        stroke-width="2.5"
+                        :stroke-width="POINT_STROKE_WIDTH"
                     />
                 </template>
 
@@ -412,8 +418,8 @@ onBeforeUnmount((): void => {
                     <g v-for="(d, i) in processedData" :key="'bar-' + i">
                         <!-- 柱体硬影子（Neobrutalist 偏移底色块） -->
                         <rect
-                            :x="getBarX(i) + LABEL_OFFSET"
-                            :y="Math.min(zeroY, dataToSvgY(d.value)) + LABEL_OFFSET"
+                            :x="getBarX(i) + BAR_SHADOW_OFFSET"
+                            :y="Math.min(zeroY, dataToSvgY(d.value)) + BAR_SHADOW_OFFSET"
                             :width="barWidth"
                             :height="Math.abs(zeroY - dataToSvgY(d.value))"
                             fill="var(--brutal-border-color, #000000)"
@@ -472,8 +478,8 @@ onBeforeUnmount((): void => {
                     >
                         {{ label.visible ? label.text : '' }}
                     </text>
+                    <g ref="labelProbe" visibility="hidden" aria-hidden="true" />
                 </g>
-                <g ref="labelProbe" visibility="hidden" aria-hidden="true" />
             </g>
 
             <!-- 暂无数据提示 (Empty State) -->

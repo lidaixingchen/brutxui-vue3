@@ -9,8 +9,17 @@ export { useFormWizard } from './form-wizard-utils'
 
 <script setup lang="ts">
 import { ref, computed, nextTick, onBeforeUnmount, provide, watch } from 'vue'
+import { cancelAnimationFrame, getComputedStyle, getResizeObserverCtor, requestAnimationFrame } from '@/lib/env'
 import { cn } from '@/lib/utils'
-import { formWizardRootVariants, formWizardNavigationVariants, formWizardStepInfoVariants, formWizardStepCounterVariants, formWizardErrorPanelVariants, formWizardErrorTitleVariants } from './form-wizard-variants'
+import {
+    formWizardRootVariants,
+    formWizardNavigationVariants,
+    formWizardStepInfoVariants,
+    formWizardStepCounterVariants,
+    formWizardErrorPanelVariants,
+    formWizardErrorTitleVariants,
+    formWizardActionVariants,
+} from './form-wizard-variants'
 import Stepper from '../stepper/Stepper.vue'
 import type { StepperStep } from '../stepper/Stepper.vue'
 import Button from '../button/Button.vue'
@@ -263,9 +272,43 @@ const rootClasses = computed(() =>
     cn(formWizardRootVariants(), props.class)
 )
 
+const WIDE_NAVIGATION_MIN_WIDTH_REM = 24
+const navigation = ref<HTMLDivElement | null>(null)
+const wideNavigation = ref(false)
+
+watch(navigation, (element, _, onCleanup) => {
+    if (!element) return
+
+    const updateLayout = () => {
+        const rootStyle = getComputedStyle(element.ownerDocument.documentElement)
+        if (!rootStyle) return
+        wideNavigation.value = element.clientWidth >= WIDE_NAVIGATION_MIN_WIDTH_REM * Number.parseFloat(rootStyle.fontSize)
+    }
+    updateLayout()
+
+    // 底栏按实测宽度排版，向导内容参与宿主的固有宽度计算。
+    const ResizeObserverCtor = getResizeObserverCtor()
+    if (!ResizeObserverCtor) return
+    let frame: number | null = null
+    const observer = new ResizeObserverCtor(() => {
+        if (frame !== null) return
+        frame = requestAnimationFrame(() => {
+            frame = null
+            updateLayout()
+        })
+    })
+    onCleanup(() => {
+        observer.disconnect()
+        if (frame !== null) cancelAnimationFrame(frame)
+    })
+    observer.observe(element)
+}, { flush: 'post' })
+
 const navigationClasses = formWizardNavigationVariants()
 const stepInfoClasses = formWizardStepInfoVariants()
 const stepCounterClasses = formWizardStepCounterVariants()
+const previousActionClasses = formWizardActionVariants({ direction: 'previous' })
+const nextActionClasses = formWizardActionVariants({ direction: 'next' })
 const errorPanelClasses = formWizardErrorPanelVariants()
 const errorTitleClasses = formWizardErrorTitleVariants()
 </script>
@@ -290,17 +333,7 @@ const errorTitleClasses = formWizardErrorTitleVariants()
         </div>
 
         <!-- Navigation -->
-        <div :class="navigationClasses">
-            <Button
-                v-if="!isFirstStep"
-                variant="default"
-                type="button"
-                @click="previousStep"
-            >
-                {{ t('formWizard.previousStep') }}
-            </Button>
-            <div v-else />
-
+        <div ref="navigation" :class="navigationClasses" :data-wide="wideNavigation ? '' : undefined">
             <div :class="stepInfoClasses">
                 <span :class="stepCounterClasses">
                     {{ t('formWizard.stepOf', { current: currentStep + 1, total: steps.length }) }}
@@ -308,7 +341,18 @@ const errorTitleClasses = formWizardErrorTitleVariants()
             </div>
 
             <Button
+                v-if="!isFirstStep"
+                :class="previousActionClasses"
+                variant="default"
+                type="button"
+                @click="previousStep"
+            >
+                {{ t('formWizard.previousStep') }}
+            </Button>
+
+            <Button
                 v-if="!isLastStep"
+                :class="nextActionClasses"
                 variant="primary"
                 type="button"
                 :disabled="!canGoNext"
@@ -318,6 +362,7 @@ const errorTitleClasses = formWizardErrorTitleVariants()
             </Button>
             <Button
                 v-else
+                :class="nextActionClasses"
                 variant="success"
                 type="button"
                 @click="complete"
@@ -339,3 +384,27 @@ const errorTitleClasses = formWizardErrorTitleVariants()
         </div>
     </div>
 </template>
+
+<style scoped>
+.form-wizard-navigation {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: "counter counter" "previous next";
+}
+
+.form-wizard-step-info {
+    grid-area: counter;
+}
+
+.form-wizard-previous {
+    grid-area: previous;
+}
+
+.form-wizard-next {
+    grid-area: next;
+}
+
+.form-wizard-navigation[data-wide] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-areas: "previous counter next";
+}
+</style>

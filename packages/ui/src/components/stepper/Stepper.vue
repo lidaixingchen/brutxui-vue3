@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Check } from '@lucide/vue';
-import { cn } from '@/lib/utils';
+import { cn, FOCUS_RING_CLASSES } from '@/lib/utils';
 import {
     stepperDotVariants,
     stepperConnectorVariants,
@@ -56,16 +56,6 @@ const currentStep = computed(() => {
 // 会让 previousStep/nextStep 绕过拦截 emit 越界值
 const isFirstStep = computed(() => totalSteps.value > 0 && currentStep.value === 0)
 const isLastStep = computed(() => totalSteps.value > 0 && currentStep.value === totalSteps.value - 1)
-
-// --stepper-dot-size 语义为圆点边长（直径）：sm w-6=1.5rem、default w-8=2rem、lg w-10=2.5rem，
-// 连接线 calc 中 var(--stepper-dot-size)/2 即取半径作圆心偏移
-const dotSizeCss = computed(() => {
-    switch (props.size) {
-        case 'sm': return '1.5rem'
-        case 'lg': return '2.5rem'
-        default: return '2rem'
-    }
-})
 
 function goToStep(index: number) {
     if (index >= 0 && index < totalSteps.value) {
@@ -179,13 +169,13 @@ const stepStates = computed(() =>
     props.steps.map((_, i) => getState(i))
 )
 
-function getDotClasses(state: StepperStepStatus) {
-    const variant = state === 'active' ? props.variant : undefined
-    return cn(
-        stepperDotVariants({ state, size: props.size, variant }),
+const triggerClasses = computed(() =>
+    cn(
+        'stepper-trigger z-sticky relative block shrink-0 rounded-brutal',
+        FOCUS_RING_CLASSES,
         props.clickable ? 'cursor-pointer' : 'pointer-events-none'
     )
-}
+)
 
 const connectorCompletedClasses = computed(() =>
     cn(stepperConnectorVariants({ orientation: props.orientation, completed: true }))
@@ -204,7 +194,7 @@ const horizontalLabelClasses = computed(() =>
 )
 
 const dotClasses = computed(() =>
-    stepStates.value.map((state) => getDotClasses(state))
+    stepStates.value.map((state) => stepperDotVariants({ state, size: props.size, variant: state === 'active' ? props.variant : undefined }))
 )
 
 const connectorClasses = computed(() =>
@@ -215,7 +205,7 @@ const connectorClasses = computed(() =>
 </script>
 
 <template>
-    <div :class="rootClass" role="list" data-stepper-root :aria-label="t('stepper.progressSteps')" :aria-orientation="orientation" @keydown="handleStepKeydown">
+    <div :class="rootClass" role="list" data-stepper-root :aria-label="t('stepper.progressSteps')" @keydown="handleStepKeydown">
         <template v-for="(step, index) in steps" :key="step.id">
             <!-- Step Item -->
             <div
@@ -223,28 +213,29 @@ const connectorClasses = computed(() =>
                 role="listitem"
                 :aria-current="index === currentStep ? 'step' : undefined"
             >
-                <!-- Horizontal: dot row with connectors -->
                 <div
-                    v-if="orientation === 'horizontal'"
-                    class="flex items-center w-full"
+                    :class="orientation === 'horizontal' ? 'relative flex w-full justify-center' : 'flex flex-col items-center'"
                 >
-                    <!-- Dot -->
                     <button
-                        :class="dotClasses[index]"
+                        :class="triggerClasses"
                         type="button"
                         data-step-button
                         :disabled="!clickable"
                         :aria-label="t('stepper.step', { index: index + 1, title: step.title })"
                         @click="clickStep(index)"
                     >
-                        <Check v-if="stepStates[index] === 'completed'" class="w-4 h-4" />
-                        <span v-else>{{ index + 1 }}</span>
+                        <span :class="dotClasses[index]" :data-step-dot="stepStates[index]" aria-hidden="true">
+                            <Check v-if="stepStates[index] === 'completed'" class="w-4 h-4" />
+                            <span v-else>{{ index + 1 }}</span>
+                        </span>
                     </button>
 
-                    <!-- Right connector (not for last) -->
                     <div
                         v-if="index < steps.length - 1"
                         :class="connectorClasses[index]"
+                        :style="orientation === 'vertical' ? { minHeight: MIN_VERTICAL_CONNECTOR_HEIGHT } : undefined"
+                        aria-hidden="true"
+                        data-step-connector
                     />
                 </div>
 
@@ -263,38 +254,16 @@ const connectorClasses = computed(() =>
                 </div>
 
                 <!-- Vertical layout -->
-                <template v-if="orientation === 'vertical'">
-                    <!-- --stepper-dot-size 设在圆点与连接线的共同祖先上，连接线（兄弟节点）才能读取该 CSS 变量 -->
-                    <div class="flex flex-col items-center" :style="{ '--stepper-dot-size': dotSizeCss }">
-                        <!-- Dot -->
-                        <button
-                            :class="dotClasses[index]"
-                            type="button"
-                            data-step-button
-                            :disabled="!clickable"
-                            :aria-label="t('stepper.step', { index: index + 1, title: step.title })"
-                            @click="clickStep(index)"
-                        >
-                            <Check v-if="stepStates[index] === 'completed'" class="w-4 h-4" />
-                            <span v-else>{{ index + 1 }}</span>
-                        </button>
-                        <!-- Vertical connector below dot -->
-                        <div
-                            v-if="index < steps.length - 1"
-                            :class="connectorClasses[index]"
-                            :style="{ minHeight: MIN_VERTICAL_CONNECTOR_HEIGHT }"
-                        />
-                    </div>
-
+                <template v-else>
                     <!-- Label right of dot -->
                     <div
                         class="pb-6 min-w-0 flex-1"
                         :class="labelStateClasses[index]"
                     >
-                        <p class="text-sm font-black tracking-wide">
-{{ step.title }}
-</p>
-                        <p v-if="step.description" class="text-xs font-medium text-brutal-muted-foreground mt-0.5">
+                        <p class="text-sm font-black tracking-wide wrap-anywhere">
+                            {{ step.title }}
+                        </p>
+                        <p v-if="step.description" class="text-xs font-medium text-brutal-muted-foreground mt-0.5 wrap-anywhere">
                             {{ step.description }}
                         </p>
                         <!-- Content slot for active vertical step -->
@@ -307,3 +276,50 @@ const connectorClasses = computed(() =>
         </template>
     </div>
 </template>
+
+<style scoped>
+.stepper-dot {
+    pointer-events: none;
+    transition: translate 200ms, box-shadow 200ms, filter 200ms;
+}
+
+.stepper-dot[data-step-dot="completed"] {
+    --stepper-press-depth: 1;
+}
+
+.stepper-dot[data-step-dot="active"] {
+    --stepper-press-depth: 1.5;
+}
+
+.stepper-dot[data-step-dot="upcoming"] {
+    --stepper-press-depth: 0.5;
+}
+
+@media (hover: hover) {
+    .stepper-trigger:enabled:hover .stepper-dot {
+        filter: brightness(0.95);
+    }
+}
+
+.stepper-trigger:enabled:active .stepper-dot {
+    translate: calc(var(--brutal-shadow-offset-x, 4px) * var(--stepper-press-depth))
+        calc(var(--brutal-shadow-offset-y, 4px) * var(--stepper-press-depth));
+    box-shadow: none;
+}
+
+.stepper-horizontal-line {
+    position: absolute;
+    inset-inline-start: 50%;
+    inset-block-start: 50%;
+    inline-size: 100%;
+    block-size: var(--brutal-border-width, 3px);
+    translate: 0 -50%;
+    pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .stepper-dot {
+        transition: none;
+    }
+}
+</style>

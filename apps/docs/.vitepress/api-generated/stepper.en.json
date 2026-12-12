@@ -287,7 +287,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/stepper/Stepper.vue",
-            "line": 93
+            "line": 83
           },
           "origin": "declared",
           "nullable": false,
@@ -306,7 +306,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/stepper/Stepper.vue",
-            "line": 94
+            "line": 84
           },
           "origin": "declared",
           "nullable": false,
@@ -325,7 +325,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/stepper/Stepper.vue",
-            "line": 95
+            "line": 85
           },
           "origin": "declared",
           "nullable": false,
@@ -344,7 +344,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/stepper/Stepper.vue",
-            "line": 96
+            "line": 86
           },
           "origin": "declared",
           "nullable": false,
@@ -363,7 +363,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/stepper/Stepper.vue",
-            "line": 97
+            "line": 87
           },
           "origin": "declared",
           "nullable": false,
@@ -385,7 +385,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/stepper/Stepper.vue",
-            "line": 98
+            "line": 88
           },
           "origin": "declared",
           "nullable": false,
@@ -407,7 +407,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/stepper/Stepper.vue",
-            "line": 99
+            "line": 89
           },
           "origin": "declared",
           "nullable": false,

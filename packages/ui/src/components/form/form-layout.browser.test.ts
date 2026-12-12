@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { page } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import { defineComponent, h, nextTick, provide, ref, type PropType } from 'vue'
 import '../../../dist/styles.css'
 import { mount } from '@/test/browser-mount'
@@ -8,8 +8,11 @@ import FormControl from './FormControl.vue'
 import FormItem from './FormItem.vue'
 import FormLabel from './FormLabel.vue'
 import FormMessage from './FormMessage.vue'
+import FormWizard from './FormWizard.vue'
 import { formFieldKey } from './form-context'
 import Input from '../input/Input.vue'
+import { provideLocale } from '@/composables/useLocale'
+import { en, zhCN } from '@/locales'
 
 const FORM_WIDTH = 304
 const MOBILE_VIEWPORT_WIDTH = 390
@@ -188,5 +191,123 @@ describe('Form horizontal label layout', () => {
 
         expect(label.getBoundingClientRect().height).toBeGreaterThan(lineHeight(label))
         expect(input.getBoundingClientRect().top).toBeGreaterThanOrEqual(label.getBoundingClientRect().bottom)
+    })
+})
+
+describe('表单向导底栏', () => {
+    const wizardSteps = [
+        { id: 'contact', title: '企业账户安全联系人联系方式' },
+        { id: 'settings', title: '账户设置' },
+        { id: 'confirm', title: '确认和提交' },
+    ]
+    const WIZARD_VIEWPORT_WIDTH = 320
+    const WIZARD_CONTENT_WIDTH = 288
+    const longLabels = {
+        ...en,
+        formWizard: {
+            ...en.formWizard,
+            nextStep: 'Continue to the next account verification step',
+        },
+    }
+
+    function lineCount(element: Element) {
+        const range = document.createRange()
+        range.selectNodeContents(element)
+        return range.getClientRects().length
+    }
+
+    async function mountWizard(locale: typeof zhCN, steps = wizardSteps, viewportWidth = WIZARD_VIEWPORT_WIDTH) {
+        originalViewport = { width: window.innerWidth, height: window.innerHeight }
+        await page.viewport(viewportWidth, VIEWPORT_HEIGHT)
+        host = document.createElement('div')
+        host.style.width = `${WIZARD_CONTENT_WIDTH}px`
+        document.body.appendChild(host)
+        wrapper = mount(defineComponent(() => {
+            provideLocale(locale)
+            return () => h(FormWizard, { steps })
+        }), { attachTo: host })
+    }
+
+    it.each([
+        { locale: zhCN, steps: wizardSteps },
+        { locale: en, steps: wizardSteps.slice(0, 2) },
+    ])('在 320px 保持上一步、下一步与完成的短文案单行', async ({ locale, steps }) => {
+        await mountWizard(locale, steps)
+        const { nextStep, previousStep, complete } = locale.formWizard
+        const getAction = (name: string) => page.getByRole('button', { name, exact: true })
+        const next = getAction(nextStep)
+        expect(lineCount(next.element())).toBe(1)
+        for (let index = 1; index < steps.length; index++) {
+            await userEvent.click(next)
+            const previous = getAction(previousStep).element()
+            const action = (index === steps.length - 1 ? getAction(complete) : next).element()
+            expect(lineCount(previous)).toBe(1)
+            expect(lineCount(action)).toBe(1)
+            const counter = page.getByText(locale.formWizard.stepOf
+                .replace('{current}', String(index + 1)).replace('{total}', String(steps.length))).element()
+            expect(counter.getBoundingClientRect().bottom).toBeLessThan(previous.getBoundingClientRect().top)
+        }
+        await userEvent.click(getAction(previousStep))
+        await expect.element(next).toBeVisible()
+    })
+
+    it('允许长动作文案换行并增高按钮', async () => {
+        await mountWizard(longLabels, wizardSteps.slice(0, 2))
+        const action = page.getByRole('button', { name: longLabels.formWizard.nextStep, exact: true }).element()
+        const width = action.getBoundingClientRect().width
+        const height = action.getBoundingClientRect().height
+        expect(width).toBeLessThan(WIZARD_CONTENT_WIDTH)
+        expect(lineCount(action)).toBeGreaterThan(1)
+        expect(height).toBeGreaterThan(lineHeight(action) * lineCount(action))
+    })
+
+    it('桌面下按向导容器宽度切换计数位置', async () => {
+        await mountWizard(en, wizardSteps.slice(0, 2), DESKTOP_VIEWPORT_WIDTH)
+        const action = page.getByRole('button', { name: en.formWizard.nextStep, exact: true }).element()
+        const counter = page.getByText('Step 1 of 2').element()
+        const separated = () => counter.getBoundingClientRect().bottom < action.getBoundingClientRect().top
+        expect(separated()).toBe(true)
+
+        const WIDE_WIZARD_WIDTH = 680
+        host!.style.width = `${WIDE_WIZARD_WIDTH}px`
+        await expect.poll(separated).toBe(false)
+        const actionBounds = action.getBoundingClientRect()
+        const counterBounds = counter.getBoundingClientRect()
+        expect(counterBounds.right).toBeLessThan(actionBounds.left)
+        expect(counterBounds.top).toBeGreaterThan(actionBounds.top)
+
+        host!.style.width = `${WIZARD_CONTENT_WIDTH}px`
+        await expect.poll(separated).toBe(true)
+    })
+
+    it.each([
+        { hostStyle: { display: 'inline-block' }, withContent: true },
+        { hostStyle: { width: 'fit-content' }, withContent: false },
+    ])('由内容确定宿主宽度时保留向导和操作按钮的布局（插槽内容 $withContent）', async ({ hostStyle, withContent }) => {
+        originalViewport = { width: window.innerWidth, height: window.innerHeight }
+        await page.viewport(DESKTOP_VIEWPORT_WIDTH, VIEWPORT_HEIGHT)
+        host = document.createElement('div')
+        Object.assign(host.style, hostStyle)
+        document.body.appendChild(host)
+
+        const contentWidth = 420
+        const steps = wizardSteps.slice(0, 2)
+        wrapper = mount(defineComponent(() => {
+            provideLocale(en)
+            return () => h(FormWizard, { steps, showIndicator: false }, withContent
+                ? { 'step-contact': () => h('div', { style: { width: `${contentWidth}px` } }, 'Verification details') }
+                : {})
+        }), { attachTo: host })
+
+        const wizard = page.getByRole('form').element()
+        const action = page.getByRole('button', { name: en.formWizard.nextStep, exact: true })
+        const wizardBounds = wizard.getBoundingClientRect()
+        if (withContent) {
+            expect(wizardBounds.width).toBeGreaterThanOrEqual(contentWidth)
+        }
+        expect(lineCount(action.element())).toBe(1)
+        expect(action.element().getBoundingClientRect().right).toBeLessThanOrEqual(wizardBounds.right)
+        await userEvent.click(action)
+        await expect.element(page.getByRole('button', { name: en.formWizard.complete, exact: true })).toBeVisible()
     })
 })

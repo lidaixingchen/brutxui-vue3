@@ -1,5 +1,4 @@
 import { cva, type VariantProps } from 'class-variance-authority';
-import { brutalHoverLift, brutalPress } from '@/lib/brutal-interaction-variants'
 
 export type StepperStepStatus = 'completed' | 'active' | 'upcoming';
 
@@ -7,16 +6,13 @@ export const stepperDotVariants = cva(
     [
         'flex-shrink-0 flex items-center justify-center',
         'border-3 border-brutal rounded-brutal font-black',
-        'transition-all duration-200',
-        brutalHoverLift,
-        brutalPress,
-        'z-10 relative',
+        'stepper-dot',
     ],
     {
         variants: {
             state: {
                 completed: 'bg-brutal-success text-brutal-success-foreground shadow-brutal',
-                active: 'shadow-brutal-lg', /* 组件私有：特定激活状态投影，不抽取 */
+                active: 'shadow-brutal-lg',
                 upcoming: 'bg-brutal-bg text-brutal-muted-foreground shadow-brutal-sm',
             },
             size: {
@@ -39,13 +35,13 @@ export const stepperDotVariants = cva(
 
 export const stepperConnectorVariants = cva(
     [
-        'transition-all duration-300',
+        'transition-colors duration-300 motion-reduce:transition-none',
     ],
     {
         variants: {
             orientation: {
-                horizontal: 'flex-1 h-[3px] mx-2',
-                vertical: 'w-[var(--brutal-border-width,3px)] flex-1 my-2 ml-[calc(var(--brutal-border-width,3px)/2_+_var(--stepper-dot-size,2rem)/2_-_3px/2)]',
+                horizontal: 'stepper-horizontal-line',
+                vertical: 'w-[var(--brutal-border-width,3px)] flex-1 my-2',
             },
             completed: {
                 true: 'bg-brutal-success',
@@ -62,7 +58,7 @@ export const stepperConnectorVariants = cva(
 export const stepperStepLabelVariants = cva('', {
     variants: {
         orientation: {
-            horizontal: 'w-full min-w-0',
+            horizontal: 'w-full min-w-0 text-balance',
             vertical: '',
         },
         state: {

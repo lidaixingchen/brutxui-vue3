@@ -29,6 +29,7 @@ export interface ChartTick {
 type CartesianChartType = Exclude<ChartType, 'pie'>
 type MeasureChartText = (text: string) => number
 type PrepareChartText = (texts: readonly string[]) => void
+type MeasureLabelBand = (texts: readonly string[]) => { ascent: number; descent: number }
 type TextAnchor = 'start' | 'middle' | 'end'
 
 export interface CartesianLayoutInput {
@@ -36,6 +37,7 @@ export interface CartesianLayoutInput {
     width: number
     height: number
     scale: number
+    sketchiness?: number
     items: readonly ChartDatum[]
     ticks: readonly ChartTick[]
     formatNumber: (value: number) => string
@@ -68,6 +70,7 @@ export interface CartesianLayout {
     axisLabelX: number
     categoryLabelY: number
     tickLabelOffset: number
+    clipBottom?: number
 }
 
 export interface PieGeometry {
@@ -81,6 +84,10 @@ export const CHART_PADDING: Readonly<{ top: number; right: number; bottom: numbe
     top: 30, right: 30, bottom: 40, left: 60,
 }
 export const PIE_RADIUS_RATIO: number = 0.7
+export const CHART_STROKE_WIDTH: number = 3
+export const BAR_SHADOW_OFFSET: number = 4
+export const POINT_RADIUS: number = 6
+export const POINT_STROKE_WIDTH: number = 2.5
 export const PERCENTAGE_MULTIPLIER: number = 100
 const DECIMAL_BASE: number = 10
 const PERCENTAGE_DECIMAL_PLACES: number = 1
@@ -97,7 +104,7 @@ const CATEGORY_LABEL_GAP_PX: number = 8
 const AXIS_LABEL_FONT_SIZE_PX: number = 12
 const AXIS_LABEL_GAP_PX: number = 12
 const AXIS_LABEL_DESCENT_RATIO: number = 0.25
-const X_AXIS_LABEL_OFFSET_PX: number = 8
+const X_AXIS_LABEL_GAP_PX: number = 4
 const Y_AXIS_LABEL_OFFSET_PX: number = 2
 const PLOT_EDGE_GUTTER_PX: number = 4
 const POINTER_COORDINATE_TOLERANCE_PX: number = 1
@@ -179,7 +186,9 @@ export function cartesianLabelFontSize(height: number, scale: number): number {
     return Math.min(AXIS_LABEL_FONT_SIZE_PX / scale, height * MIN_PLOT_HEIGHT_RATIO / TICK_INTERVALS)
 }
 
-export function cartesianX(plot: CartesianPlot, type: CartesianChartType, index: number, count: number): number {
+type CartesianSpan = Pick<CartesianPlot, 'left' | 'width'>
+
+export function cartesianX(plot: CartesianSpan, type: CartesianChartType, index: number, count: number): number {
     const position: number = type === 'bar' ? (index + 0.5) / count : count <= 1 ? 0.5 : index / (count - 1)
     return plot.left + position * plot.width
 }
@@ -220,7 +229,7 @@ function fitLabel(text: string, maxWidth: number, measure: MeasureChartText): { 
 
 function createCategoryLabels(
     input: CartesianLayoutInput,
-    plot: CartesianPlot,
+    plot: CartesianSpan,
     gutter: number,
     gap: number,
     measure: MeasureChartText,
@@ -286,7 +295,12 @@ function createCategoryLabels(
     return labels
 }
 
-export function createCartesianLayout(input: CartesianLayoutInput, measureText?: MeasureChartText, prepareText?: PrepareChartText): CartesianLayout {
+export function createCartesianLayout(
+    input: CartesianLayoutInput,
+    measureText?: MeasureChartText,
+    prepareText?: PrepareChartText,
+    measureLabelBand?: MeasureLabelBand,
+): CartesianLayout {
     const { width, height, scale } = input
     const measuredWidths: Map<string, number> = new Map()
     const measure: MeasureChartText = (text: string): number => {
@@ -320,25 +334,48 @@ export function createCartesianLayout(input: CartesianLayoutInput, measureText?:
     }
     const axisWidth: number = Math.max(0, ...tickLabels.map((label): number => label.textWidth))
     const left: number = Math.min(leftLimit, Math.max(CHART_PADDING.left, axisWidth + axisGap + gutter))
+    const plotWidth: number = right - left
+    const categories = createCategoryLabels(input, { left, width: plotWidth }, gutter, CATEGORY_LABEL_GAP_PX / scale,
+        measure, measureText !== undefined, prepareText)
 
     const fontSize: number = cartesianLabelFontSize(height, scale)
     const fontScale: number = fontSize / AXIS_LABEL_FONT_SIZE_PX
     const tickLabelOffset: number = Y_AXIS_LABEL_OFFSET_PX * fontScale
-    const categoryLabelOffset: number = X_AXIS_LABEL_OFFSET_PX * fontScale
     const edgeInset: number = PLOT_EDGE_GUTTER_PX * fontScale
-    const topPadding: number = Math.max(CHART_PADDING.top, fontSize - tickLabelOffset + edgeInset)
-    const bottomPadding: number = Math.max(CHART_PADDING.bottom, categoryLabelOffset + fontSize * AXIS_LABEL_DESCENT_RATIO + edgeInset)
-    const paddingScale: number = Math.min(1, height * (1 - MIN_PLOT_HEIGHT_RATIO) / (topPadding + bottomPadding))
-    const top: number = topPadding * paddingScale
-    const bottom: number = height - bottomPadding * paddingScale
-    const plot: CartesianPlot = { left, right, top, bottom, width: right - left, height: bottom - top }
+    const visibleCategoryTexts = categories.filter(label => label.visible).map(label => label.text)
+    const hasCategoryLabels = visibleCategoryTexts.length > 0
+    const labelBand = (hasCategoryLabels ? measureLabelBand?.(visibleCategoryTexts) : undefined) ??
+        { ascent: fontSize, descent: fontSize * AXIS_LABEL_DESCENT_RATIO }
+    const shapeOverflow = input.type === 'bar' ? Math.max(BAR_SHADOW_OFFSET, CHART_STROKE_WIDTH / 2) : POINT_RADIUS + POINT_STROKE_WIDTH / 2
+    // feDisplacementMap 将每个颜色通道的 [0, 1] 值以 0.5 为中心映射成坐标偏移。
+    const sketchiness = input.sketchiness ?? 0
+    const displacement = Number.isFinite(sketchiness) ? Math.abs(sketchiness) / 2 : 0
+    const labelOffset = shapeOverflow + X_AXIS_LABEL_GAP_PX * fontScale + labelBand.ascent
+    const requiredTop = fontSize - tickLabelOffset + edgeInset
+    const paddingBudget = height * (1 - MIN_PLOT_HEIGHT_RATIO)
+    const displacementBudget = Math.max(0, paddingBudget - requiredTop - labelOffset - labelBand.descent - edgeInset)
+    const reservedDisplacement = Math.min(displacement, displacementBudget)
+    const categoryLabelOffset = labelOffset + reservedDisplacement
+    const requiredBottom = (hasCategoryLabels
+        ? categoryLabelOffset + labelBand.descent
+        : tickLabelOffset + fontSize * AXIS_LABEL_DESCENT_RATIO) + edgeInset
+    const extraTop = Math.max(0, CHART_PADDING.top - requiredTop)
+    const extraBottom = Math.max(0, CHART_PADDING.bottom - requiredBottom)
+    const availableExtra = Math.max(0, paddingBudget - requiredTop - requiredBottom)
+    const extraPadding = extraTop + extraBottom
+    const extraScale = availableExtra >= extraPadding ? 1 : availableExtra / extraPadding
+    const top = requiredTop + extraTop * extraScale
+    const bottom = height - requiredBottom - extraBottom * extraScale
+    const plot: CartesianPlot = { left, right, top, bottom, width: plotWidth, height: bottom - top }
     return {
         plot,
         ticks: tickLabels.map(({ textWidth: _textWidth, ...tick }) => ({ ...tick, y: top + tick.position * plot.height })),
-        categories: createCategoryLabels(input, plot, gutter, CATEGORY_LABEL_GAP_PX / scale, measure, measureText !== undefined, prepareText),
+        categories,
         axisLabelX: Math.max(0, left - axisGap),
         categoryLabelY: bottom + categoryLabelOffset,
         tickLabelOffset,
+        clipBottom: hasCategoryLabels && reservedDisplacement < displacement
+            ? bottom + shapeOverflow + reservedDisplacement : undefined,
     }
 }
 
@@ -363,6 +400,16 @@ export function measureCartesianLayout(input: CartesianLayoutInput, probe: SVGGE
         for (const [text, label] of originals) widths.set(text, label.getComputedTextLength())
         probe.replaceChildren(candidate)
     }
+    function measureLabelBand(texts: readonly string[]) {
+        const labels = texts.map(text => {
+            const label = document.createElementNS(SVG_NAMESPACE, 'text')
+            label.textContent = text
+            return label
+        })
+        probe.replaceChildren(...labels)
+        const { y, height } = probe.getBBox()
+        return { ascent: Math.max(0, -y), descent: Math.max(0, y + height) }
+    }
     probe.append(candidate)
     const endpoints: ChartDatum[] = [...input.items.slice(0, 1), ...input.items.slice(-1)]
     prepareText([...input.ticks.map(tick => tick.text), ...endpoints.map(item => item.label)])
@@ -371,7 +418,7 @@ export function measureCartesianLayout(input: CartesianLayoutInput, probe: SVGGE
         if (width !== undefined) return width
         candidate.textContent = text
         return candidate.getComputedTextLength()
-    }, prepareText)
+    }, prepareText, typeof probe.getBBox === 'function' ? measureLabelBand : undefined)
     probe.replaceChildren()
     return layout
 }

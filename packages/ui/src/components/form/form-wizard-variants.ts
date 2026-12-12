@@ -3,27 +3,36 @@ import { brutalDestructiveTextClasses } from '@/lib/semantic-text-variants'
 
 export const formWizardRootVariants = cva(
     [
-        'flex flex-col gap-6',
+        'form-wizard flex flex-col gap-6',
     ],
 )
 
 export const formWizardNavigationVariants = cva(
     [
-        'flex items-center justify-between gap-4 pt-4 border-t-3 border-brutal',
+        'form-wizard-navigation grid items-center gap-4 pt-4 border-t-3 border-brutal',
     ],
 )
 
 export const formWizardStepInfoVariants = cva(
     [
-        'flex items-center gap-2',
+        'form-wizard-step-info min-w-0 text-center wrap-anywhere',
     ],
 )
 
 export const formWizardStepCounterVariants = cva(
     [
-        'text-sm font-medium text-brutal-fg/60',
+        'text-sm font-medium text-brutal-muted-foreground',
     ],
 )
+
+export const formWizardActionVariants = cva('h-auto min-h-11 min-w-0 max-w-full whitespace-normal wrap-anywhere', {
+    variants: {
+        direction: {
+            previous: 'form-wizard-previous justify-self-start',
+            next: 'form-wizard-next justify-self-end',
+        },
+    },
+})
 
 export const formWizardErrorPanelVariants = cva(
     [

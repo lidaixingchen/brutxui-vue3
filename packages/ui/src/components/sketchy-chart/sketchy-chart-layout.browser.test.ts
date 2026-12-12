@@ -17,6 +17,61 @@ afterEach((): void => {
 })
 
 describe('图表浏览器布局', (): void => {
+    it.each([288, 680])('在 %ipx 容器中给负值柱体和硬影下方的类别留出间距', async (width): Promise<void> => {
+        host = document.createElement('div')
+        host.style.width = `${width}px`
+        document.body.appendChild(host)
+        const data = Array.from({ length: 31 }, (_, index) => ({
+            label: `3/${index + 1}`,
+            value: index === 15 ? 0 : index % 2 === 0 ? -100 : 150,
+        }))
+        mounted = mount(SketchyChart, {
+            props: { data, type: 'bar', valueFormatter: (value: number) => `¥${value}` },
+            attachTo: host,
+        })
+        const graph = mounted.element.querySelector('svg')!
+        const labels = () => Array.from(graph.querySelectorAll<SVGTextElement>('[data-chart-category]:not([visibility="hidden"])'))
+        await document.fonts.ready
+        await expect.poll(() => labels().length).toBeGreaterThan(2)
+
+        const scale = graph.getScreenCTM()!.d
+        const displacement = Math.abs(Number(graph.querySelector('feDisplacementMap')!.getAttribute('scale'))) / 2
+        const bottom = Math.max(...Array.from(graph.querySelectorAll('.chart-data rect'), rect =>
+            rect.getBoundingClientRect().bottom + (Number(rect.getAttribute('stroke-width')) / 2 + displacement) * scale,
+        ))
+        const top = Math.min(...labels().map(label => label.getBoundingClientRect().top))
+        expect(top).toBeGreaterThan(bottom)
+        for (const label of labels()) {
+            expect(label.getBoundingClientRect().bottom).toBeLessThan(graph.getBoundingClientRect().bottom)
+        }
+        const zero = graph.querySelector<SVGLineElement>('.chart-axes line:last-child')!.y1.baseVal.value
+        const [negative, positive] = graph.querySelectorAll<SVGRectElement>('.chart-data rect[stroke]')
+        expect(negative!.y.baseVal.value).toBeCloseTo(zero)
+        expect(positive!.y.baseVal.value + positive!.height.baseVal.value).toBeCloseTo(zero)
+    })
+
+    it('高抖动保留短图表的绘图区、原始抖动幅度和类别标签带', async (): Promise<void> => {
+        host = document.createElement('div')
+        host.style.width = '288px'
+        document.body.appendChild(host)
+        const height = 96
+        const sketchiness = 180
+        mounted = mount(SketchyChart, {
+            props: { data: [{ label: '期初', value: -100 }, { label: '期末', value: 150 }], type: 'bar', height, sketchiness },
+            attachTo: host,
+        })
+        const graph = mounted.element.querySelector('svg')!
+        const labels = () => Array.from(graph.querySelectorAll('[data-chart-category]:not([visibility="hidden"])'))
+        await expect.poll(() => labels().length).toBe(2)
+        const axes = graph.querySelector<SVGLineElement>('.chart-axes line')!
+        expect(axes.y2.baseVal.value - axes.y1.baseVal.value).toBeCloseTo(height / 2, 4)
+        expect(Number(graph.querySelector('feDisplacementMap')?.getAttribute('scale'))).toBe(sketchiness)
+        const clipRect = graph.querySelector<SVGRectElement>('clipPath rect')!
+        expect(clipRect).not.toBeNull()
+        const clipBottom = new DOMPoint(0, clipRect.height.baseVal.value).matrixTransform(graph.getScreenCTM()!).y
+        for (const label of labels()) expect(label.getBoundingClientRect().top).toBeGreaterThan(clipBottom)
+    })
+
     it.each(['line', 'bar'] as const)('%s 动态适应长数值、长类别和实际容器宽度', async (type): Promise<void> => {
         host = document.createElement('div')
         Object.assign(host.style, { position: 'fixed', left: '20px', top: '200px', width: '260px' })
