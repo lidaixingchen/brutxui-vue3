@@ -79,6 +79,8 @@ export type RepairAction =
           readonly type: 'write-file';
           readonly filePath: string;
           readonly content: string;
+          /** 普通事务写入所依据的原始内容。null 表示计划时目标缺失。 */
+          readonly expectedContent?: string | null;
           /** 普通修复提交后，只在目标缺失时发布文件。 */
           readonly createOnly?: boolean;
           readonly installedRepair?: {

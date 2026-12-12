@@ -88,6 +88,7 @@ describe('Declarative Diagnostic Repair Plans & Unified Diff Preview', () => {
                         type: 'write-file',
                         filePath: expectedPath,
                         content: UTILS_TEMPLATE,
+                        expectedContent: null,
                         description: 'Create utilities file with template',
                     },
                 ]);
@@ -243,6 +244,48 @@ describe('Declarative Diagnostic Repair Plans & Unified Diff Preview', () => {
     });
 
     describe('DiagnosticEngine.previewRepair()', () => {
+        it.each(['missing', 'existing'] as const)('preserves a utilities file changed after planning its %s state', async state => {
+            const fs = new MemoryFileSystemAdapter();
+            Object.defineProperty(fs, 'createFileIfMissing', { value: undefined });
+            const project = '/app';
+            const config: BrutalistConfig = {
+                $schema: SCHEMA_URL, $version: CURRENT_CONFIG_VERSION, style: 'brutalism',
+                tailwind: { config: '', css: 'src/styles.css' },
+                aliases: { components: '@/components', utils: '@/lib/utils', composables: '@/composables' },
+            };
+            await fs.writeJson(path.join(project, 'components.json'), config);
+            const context = await ProjectContext.load(project, { fs });
+            const target = (await context.resolveProjectUtilityFile()).path;
+            if (state === 'existing') await fs.writeFile(target, 'export const initial = true;');
+            const rule = state === 'missing' ? structureUtilsFileRule : structureUtilsCnRule;
+            const writer = context.createTransaction();
+            await writer.lockProjectWrites();
+            const planned = Promise.withResolvers<void>();
+            const engine = new DiagnosticEngine([{
+                ...rule,
+                async planFix(ctx, check) {
+                    const result = await rule.planFix!(ctx, check);
+                    planned.resolve();
+                    return result;
+                },
+            }]);
+            const repair = engine.repair({ cwd: project, fs });
+            void repair.catch(() => {});
+            try {
+                await planned.promise;
+                await writer.writeFile(target, 'export const custom = true;');
+            } finally {
+                await writer.commit();
+            }
+            if (state === 'existing') await expect(repair).rejects.toMatchObject({ code: 'ACTION_CONFLICT' });
+            else {
+                const report = await repair;
+                expect(report.applied).toEqual([]);
+                expect(report.skipped).toContainEqual(expect.objectContaining({ ruleId: rule.id }));
+            }
+            expect(await fs.readFile(target)).toBe('export const custom = true;');
+        });
+
         it.each(['aliases', 'registries'] as const)('checks %s against registry changes made while waiting for the write lock', async (field) => {
             const fs = new MemoryFileSystemAdapter();
             const project = '/app';

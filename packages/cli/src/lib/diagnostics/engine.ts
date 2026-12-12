@@ -580,6 +580,7 @@ export class DiagnosticEngine {
 
         const transaction = projectContext.createTransaction();
         let configUpdated = false;
+        const skippedWrites = new Set<RepairAction>();
 
         try {
             await transaction.prepareProjectWrites();
@@ -620,6 +621,17 @@ export class DiagnosticEngine {
                 for (const action of plan.actions) {
                     if (action.type === 'write-file' && !action.createOnly && !action.installedRepair) {
                         const filePath = path.resolve(cwd, action.filePath);
+                        if (action.expectedContent !== undefined) {
+                            await assertSafePath(filePath, cwd, fs);
+                            const current = await fs.pathExists(filePath) ? await fs.readFile(filePath, 'utf-8') : null;
+                            if (current === action.content || (action.expectedContent === null && current !== null)) {
+                                skippedWrites.add(action);
+                                continue;
+                            }
+                            if (current !== action.expectedContent) {
+                                throw new CliError(`File changed during repair planning: "${filePath}". Run doctor again.`, { code: 'ACTION_CONFLICT' });
+                            }
+                        }
                         await transaction.writeFile(filePath, action.content);
                     }
                 }
@@ -658,7 +670,7 @@ export class DiagnosticEngine {
             let ordinaryRepair = false;
             for (const action of plan.actions) {
                 if (action.type !== 'write-file' || (!action.createOnly && !action.installedRepair)) {
-                    ordinaryRepair = true;
+                    if (!skippedWrites.has(action)) ordinaryRepair = true;
                     continue;
                 }
                 const filePath = path.resolve(cwd, action.filePath);
