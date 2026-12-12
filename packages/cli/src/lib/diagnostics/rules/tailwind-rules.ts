@@ -1,37 +1,54 @@
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import type { CheckResult, DiagnosticContext, DiagnosticRule, PlanFixResult } from '../types.js';
 import { FixId } from '../types.js';
+import { guardRepairPlan, repairConflict } from '../repair-preconditions.js';
 import {
+    findCssSelfImports,
     planCssTokenInjection,
     scanCssGraph,
 } from '../../css/index.js';
+import { isSameWriteTarget, resolveWriteTarget } from '../../fs/write-target.js';
+
+function planTokens(ctx: DiagnosticContext) {
+    const tailwind = ctx.config!.tailwind;
+    return planCssTokenInjection({
+        cwd: ctx.projectContext.cwd,
+        tailwind: { ...tailwind, css: tailwind.css.trim() },
+        fs: ctx.fs,
+        resolveAlias: (alias) => ctx.projectContext.resolveAliasPath(alias),
+        tsConfig: ctx.projectContext.tsConfig,
+        preserveInlineTokens: true,
+    });
+}
 
 async function planTailwindTokensFix(ctx: DiagnosticContext, check: CheckResult): Promise<PlanFixResult> {
     try {
-        const plan = await planCssTokenInjection({
-            cwd: ctx.projectContext.cwd,
-            tailwind: ctx.config!.tailwind,
-            fs: ctx.fs,
-            resolveAlias: (alias) => ctx.projectContext.resolveAliasPath(alias),
-            tsConfig: ctx.projectContext.tsConfig,
-        });
-
+        const plan = await planTokens(ctx);
         if (!plan.hasChanges) {
             return { status: 'skipped', reason: 'CSS already contains BrutxUI tokens.' };
         }
 
         const description = plan.tokensPath
             ? 'Injected BrutxUI CSS tokens into decoupled tokens file.'
-            : 'Injected BrutxUI CSS tokens.';
+            : 'Updated inline BrutxUI CSS tokens and imports.';
 
         return {
             status: 'planned',
-            plan: {
+            plan: guardRepairPlan({
                 fixId: FixId.InjectCssTokens,
                 ruleId: check.ruleId,
                 description,
                 actions: plan.actions,
-            },
+            }, async current => {
+                const conflict = repairConflict('Tailwind CSS');
+                if (!current.config) throw conflict;
+                const latest = await planTokens(current).catch(() => { throw conflict; });
+                if (latest.mainCssPath !== plan.mainCssPath || latest.tokensPath !== plan.tokensPath) throw conflict;
+                if (!latest.hasChanges) return [];
+                if (!isDeepStrictEqual(latest.actions, plan.actions)) throw conflict;
+                return plan.actions;
+            }),
         };
     } catch (error) {
         return {
@@ -47,7 +64,7 @@ export const tailwindCssExistsRule: DiagnosticRule = {
     name: 'tailwind.css points to real file',
     requiresConfig: true,
     async check(ctx: DiagnosticContext): Promise<CheckResult> {
-        const cssAlias = ctx.config!.tailwind.css;
+        const cssAlias = ctx.config!.tailwind.css.trim();
         const cssPath = await ctx.projectContext.resolveAliasPath(cssAlias);
 
         if (!(await ctx.fs.pathExists(cssPath))) {
@@ -79,7 +96,7 @@ export const tailwindTokensRule: DiagnosticRule = {
     name: 'tailwind.css contains BrutxUI tokens',
     requiresConfig: true,
     async check(ctx: DiagnosticContext): Promise<CheckResult> {
-        const cssAlias = ctx.config!.tailwind.css;
+        const cssAlias = ctx.config!.tailwind.css.trim();
         const tokensAlias = ctx.config!.tailwind.tokensFile?.trim();
         const cssPath = await ctx.projectContext.resolveAliasPath(cssAlias);
 
@@ -101,7 +118,29 @@ export const tailwindTokensRule: DiagnosticRule = {
         };
         const graph = await scanCssGraph(cssPath, graphOptions);
 
-        const tokensPath = tokensAlias ? await ctx.projectContext.resolveAliasPath(tokensAlias) : null;
+        let tokensPath = tokensAlias ? await ctx.projectContext.resolveAliasPath(tokensAlias) : null;
+        if (tokensPath && isSameWriteTarget(
+            await resolveWriteTarget(cssPath, ctx.fs),
+            await resolveWriteTarget(tokensPath, ctx.fs),
+        )) {
+            tokensPath = null;
+        }
+
+        if (!tokensPath) {
+            const [selfImport] = await findCssSelfImports(graph.rootNode, ctx.fs);
+            if (selfImport) {
+                return {
+                    ruleId: 'tailwind.tokens',
+                    category: 'tailwind',
+                    name: 'tailwind.css contains BrutxUI tokens',
+                    status: 'error',
+                    message: `CSS file imports itself: ${selfImport.specifier}`,
+                    fixId: FixId.InjectCssTokens,
+                    fixDescription: 'Remove the self-import and consolidate inline BrutxUI CSS tokens',
+                };
+            }
+        }
+
         if (graph.missingImports.length > 0) {
             const missing = graph.missingImports[0];
             const isTokensImport = tokensPath !== null && graph.nodes.get(missing.from)?.imports.some(
@@ -134,8 +173,7 @@ export const tailwindTokensRule: DiagnosticRule = {
             };
         }
 
-        const resolveRealPath = (filePath: string) => ctx.fs.realpath(filePath).catch(() => filePath);
-        if (tokensPath && tokensPath !== cssPath && await resolveRealPath(tokensPath) !== await resolveRealPath(cssPath)) {
+        if (tokensPath) {
             if (!(await ctx.fs.pathExists(tokensPath))) {
                 return {
                     ruleId: 'tailwind.tokens',

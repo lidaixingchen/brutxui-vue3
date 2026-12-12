@@ -488,7 +488,7 @@ describe('Declarative Diagnostic Repair Plans & Unified Diff Preview', () => {
                 await commit();
                 await fs.writeFile(target, 'user content');
             });
-            vi.spyOn(context, 'createTransaction').mockReturnValue(transaction);
+            vi.spyOn(context, 'createTransaction').mockReturnValueOnce(transaction);
             const rule: DiagnosticRule = {
                 id: 'custom.create',
                 category: 'custom',
@@ -740,7 +740,7 @@ describe('Declarative Diagnostic Repair Plans & Unified Diff Preview', () => {
             expect(preview.fileDiffs).toHaveLength(1);
         });
 
-        it('detects case-insensitive write conflict on Windows/macOS', async () => {
+        it('detects write conflicts on case-insensitive storage', async () => {
             const ruleA: DiagnosticRule = {
                 id: 'custom.case-a',
                 category: 'custom',
@@ -781,15 +781,13 @@ describe('Declarative Diagnostic Repair Plans & Unified Diff Preview', () => {
                 },
             };
 
-            const fs = new MemoryFileSystemAdapter();
+            const fs = new MemoryFileSystemAdapter({}, { caseSensitive: false });
             await fs.ensureDir('/app');
             const engine = new DiagnosticEngine([ruleA, ruleB]);
 
-            if (process.platform === 'win32' || process.platform === 'darwin') {
-                await expect(engine.previewRepair({ cwd: '/app', fs })).rejects.toThrow(
-                    /Conflicting write actions detected for path/
-                );
-            }
+            await expect(engine.previewRepair({ cwd: '/app', fs })).rejects.toThrow(
+                /Conflicting write actions detected for path/
+            );
         });
     });
 

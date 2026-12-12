@@ -1,4 +1,4 @@
-import type { getInstalledFileOwnerState } from './installed-file-recovery.js';
+import type { getInstalledFileOwnerState, InstalledLocalSource } from './installed-file-recovery.js';
 import type { BrutalistConfig, BrutxManifest, CheckStatus } from '../types.js';
 import { FixId } from '../types.js';
 import type { ProjectContext } from '../project-context.js';
@@ -85,6 +85,7 @@ export type RepairAction =
           readonly createOnly?: boolean;
           readonly installedRepair?: {
               readonly previousContent?: string;
+              readonly localSources?: readonly InstalledLocalSource[];
               readonly owners: ReturnType<typeof getInstalledFileOwnerState>;
           };
           readonly description?: string;

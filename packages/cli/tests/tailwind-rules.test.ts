@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import os from 'node:os';
+import path from 'node:path';
+import fsExtra from 'fs-extra';
 import { MemoryFileSystemAdapter } from '../src/lib/fs/memory-fs.js';
 import { diagnose, repair } from '../src/lib/services/diagnostic-service.js';
 import { BRUTX_CSS_END_MARKER, BRUTX_CSS_START_MARKER } from '../src/lib/constants.js';
@@ -36,6 +39,51 @@ describe('tailwind.tokens diagnostic rule & dual-mode self-healing', () => {
         });
 
         expect(report.checks[0].status).toBe('pass');
+    });
+
+    it('使用去除首尾空格后的样式路径进行修复和复诊', async () => {
+        const fs = new MemoryFileSystemAdapter();
+        const cwd = path.resolve('/app');
+        await fs.writeJson(path.join(cwd, 'components.json'), {
+            ...baseConfig,
+            tailwind: { ...baseConfig.tailwind, css: `  ${baseConfig.tailwind.css}  ` },
+        });
+
+        const report = await repair({ cwd, fs, ruleIds: ['tailwind.css-exists', 'tailwind.tokens'] });
+
+        expect(report.applied).toHaveLength(1);
+        expect(report.freshReport.checks.map(check => check.status)).toEqual(['pass', 'pass']);
+        expect(await fs.readFile(path.join(cwd, 'styles.css'), 'utf-8')).toContain(BRUTX_CSS_START_MARKER);
+    });
+
+    it.each(['同源令牌配置', '已切换内联配置'] as const)('%s下修复硬链接引起的自导入并通过复诊', async mode => {
+        const cwd = await fsExtra.mkdtemp(path.join(os.tmpdir(), 'brutx-tailwind-rules-'));
+        try {
+            const css = 'styles.css';
+            const tokensFile = 'tokens.css';
+            const cssPath = path.join(cwd, css);
+            const tokensPath = path.join(cwd, tokensFile);
+            const customTokens = `${BRUTX_CSS_START_MARKER}\n@theme { --color-brutal-bg: red; }\n${BRUTX_CSS_END_MARKER}`;
+            const original = `@import "tailwindcss";\n@import "./tokens.css";\n.custom {}\n${customTokens}`;
+            await fsExtra.writeJson(path.join(cwd, 'components.json'), {
+                ...baseConfig,
+                tailwind: { ...baseConfig.tailwind, css, ...(mode === '同源令牌配置' ? { tokensFile } : {}) },
+            });
+            await fsExtra.writeFile(cssPath, original);
+            await fsExtra.link(cssPath, tokensPath);
+            const ruleIds = ['tailwind.tokens'];
+
+            const report = await repair({ cwd, ruleIds });
+            expect(report.applied).toHaveLength(1);
+            expect(report.freshReport.checks[0].status).toBe('pass');
+            expect((await diagnose({ cwd, ruleIds })).checks[0].status).toBe('pass');
+            const content = await fsExtra.readFile(cssPath, 'utf-8');
+            expect(content).toContain(customTokens);
+            expect(content).not.toContain('@import "./tokens.css";');
+            expect(await fsExtra.readFile(tokensPath, 'utf-8')).toBe(content);
+        } finally {
+            await fsExtra.remove(cwd);
+        }
     });
 
     it('单文件内联模式：多层嵌套 @import 包含 tokens 时通过巡检', async () => {

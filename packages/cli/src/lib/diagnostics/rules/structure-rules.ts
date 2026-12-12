@@ -3,6 +3,9 @@ import type { CheckResult, DiagnosticContext, DiagnosticRule, PlanFixResult } fr
 import { FixId } from '../types.js';
 import { BASE_DEPENDENCIES } from '../../constants.js';
 import { analyzeUtilitySource, renderUtilityTemplate } from '../../utils-source.js';
+import { guardRepairPlan, repairConflict } from '../repair-preconditions.js';
+import { observeRepairTarget, readRepairTarget, rememberRepairTarget } from '../repair-targets.js';
+import { resolveRealPath } from '../../security.js';
 
 export const structureAliasesRule: DiagnosticRule = {
     id: 'structure.aliases',
@@ -35,20 +38,27 @@ export const structureAliasesRule: DiagnosticRule = {
     },
     async planFix(ctx: DiagnosticContext): Promise<PlanFixResult> {
         const componentsDir = await ctx.projectContext.resolveComponentsDir();
+        const target = await resolveRealPath(componentsDir, ctx.fs);
+        const plan = {
+            fixId: FixId.CreateComponentsDir,
+            ruleId: 'structure.aliases',
+            description: 'Create components directory',
+            actions: [{
+                type: 'ensure-dir' as const,
+                dirPath: componentsDir,
+                description: 'Ensure components directory exists',
+            }],
+        };
         return {
             status: 'planned',
-            plan: {
-                fixId: FixId.CreateComponentsDir,
-                ruleId: 'structure.aliases',
-                description: 'Create components directory',
-                actions: [
-                    {
-                        type: 'ensure-dir',
-                        dirPath: componentsDir,
-                        description: 'Ensure components directory exists',
-                    },
-                ],
-            },
+            plan: guardRepairPlan(plan, async current => {
+                if (!current.config) throw repairConflict(componentsDir);
+                const latest = await current.projectContext.resolveComponentsDir();
+                if (await resolveRealPath(latest, current.fs) !== target) {
+                    throw repairConflict(componentsDir);
+                }
+                return plan.actions;
+            }),
         };
     },
 };
@@ -87,22 +97,33 @@ export const structureUtilsFileRule: DiagnosticRule = {
     async planFix(ctx: DiagnosticContext): Promise<PlanFixResult> {
         const { path: targetPath, exists } = await ctx.projectContext.resolveProjectUtilityFile();
         if (exists) return { status: 'skipped', reason: 'Utils file already exists.' };
+        const observed = await observeRepairTarget(targetPath, ctx.fs);
+        const target = observed.destination.path;
+        const content = await renderUtilityTemplate(ctx.projectContext, targetPath);
+        const plan = {
+            fixId: FixId.CreateUtilsFile,
+            ruleId: 'structure.utils-file',
+            description: 'Create utils file',
+            actions: [rememberRepairTarget({
+                type: 'write-file' as const,
+                filePath: targetPath,
+                content,
+                expectedContent: null,
+                description: 'Create utilities file with template',
+            }, observed)],
+        };
         return {
             status: 'planned',
-            plan: {
-                fixId: FixId.CreateUtilsFile,
-                ruleId: 'structure.utils-file',
-                description: 'Create utils file',
-                actions: [
-                    {
-                        type: 'write-file',
-                        filePath: targetPath,
-                        content: await renderUtilityTemplate(ctx.projectContext, targetPath),
-                        expectedContent: null,
-                        description: 'Create utilities file with template',
-                    },
-                ],
-            },
+            plan: guardRepairPlan(plan, async current => {
+                if (!current.config) throw repairConflict(targetPath);
+                const latest = await current.projectContext.resolveProjectUtilityFile();
+                if (latest.exists) return [];
+                if (latest.path !== targetPath || await resolveRealPath(latest.path, current.fs) !== target
+                    || await renderUtilityTemplate(current.projectContext, targetPath) !== content) {
+                    throw repairConflict(targetPath);
+                }
+                return plan.actions;
+            }),
         };
     },
 };
@@ -181,7 +202,9 @@ export const structureUtilsCnRule: DiagnosticRule = {
             };
         }
 
-        const existing = await ctx.fs.readFile(utilsPath, 'utf-8');
+        const { content: existing, target: observed } = await readRepairTarget(utilsPath, ctx.fs);
+        if (existing === undefined) return { status: 'skipped', reason: 'Utils file not found on disk. Create utils file first.' };
+        const target = observed.destination.path;
         const utility = await analyzeUtilitySource(ctx.projectContext, utilsPath, existing);
         const { content: modified, failures } = utility.planCompletion();
         if (existing === modified) {
@@ -192,23 +215,34 @@ export const structureUtilsCnRule: DiagnosticRule = {
             };
         }
 
+        const plan = {
+            fixId: FixId.AddCnFunction,
+            ruleId: 'structure.utils-cn',
+            description: 'Add missing utility exports',
+            actions: [rememberRepairTarget({
+                type: 'write-file' as const,
+                filePath: utilsPath,
+                content: modified,
+                expectedContent: existing,
+                description: 'Complete utility file exports',
+            }, observed)],
+        };
         return {
             status: 'planned',
             failures,
-            plan: {
-                fixId: FixId.AddCnFunction,
-                ruleId: 'structure.utils-cn',
-                description: 'Add missing utility exports',
-                actions: [
-                    {
-                        type: 'write-file',
-                        filePath: utilsPath,
-                        content: modified,
-                        expectedContent: existing,
-                        description: 'Complete utility file exports',
-                    },
-                ],
-            },
+            plan: guardRepairPlan(plan, async current => {
+                if (!current.config) throw repairConflict(utilsPath);
+                const latest = await current.projectContext.resolveProjectUtilityFile();
+                if (!latest.exists || latest.path !== utilsPath || await resolveRealPath(latest.path, current.fs) !== target) {
+                    throw repairConflict(utilsPath);
+                }
+                const content = await current.fs.readFile(utilsPath, 'utf-8');
+                if (content === modified) return [];
+                if (content !== existing) throw repairConflict(utilsPath);
+                const latestUtility = await analyzeUtilitySource(current.projectContext, utilsPath, content);
+                if (latestUtility.planCompletion().content !== modified) throw repairConflict(utilsPath);
+                return plan.actions;
+            }),
         };
     },
 };

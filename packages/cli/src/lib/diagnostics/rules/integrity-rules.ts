@@ -5,10 +5,13 @@ import { FixId } from '../types.js';
 import { auditLogExists, countAuditEntries, getRecentFailures } from '../../audit.js';
 import { getCacheStats } from '../../storage/cache-storage.js';
 import { isHttpUrl, probeRegistrySource, resolveRegistrySources } from '../../registry-source.js';
-import { collectFormerComponentFilePaths, collectInstalledFilePaths, collectPendingComponentFilePaths, resolveInstalledFile } from '../../component-files.js';
+import { collectFormerComponentFilePaths, collectInstalledFilePaths, collectPendingComponentFilePaths, resolveInstalledFile, type PlannedComponentSource } from '../../component-files.js';
 import { isRegistryVersionAlias, parseComponentSpecifier } from '../../registry-client.js';
 import { findFilesReferencedByInstalledComponents } from '../../services/remove-service.js';
-import { getInstalledFileOwnerState, InstalledFileRecovery } from '../installed-file-recovery.js';
+import { getInstalledFileOwnerState, getInstalledFileRecovery } from '../installed-file-recovery.js';
+import { guardRepairPlan } from '../repair-preconditions.js';
+import { rememberRepairTarget } from '../repair-targets.js';
+import { resolveRealPath } from '../../security.js';
 
 const AUDIT_FAILURE_REPORT_LIMIT = 5;
 const BYTES_PER_KB = 1024;
@@ -18,19 +21,27 @@ async function findComponentOrphanFiles(
     ctx: DiagnosticContext,
     entry: InstalledComponentManifest,
     protectedPaths: ReadonlySet<string>,
+    plannedPaths?: ReadonlySet<string>,
+    plannedSources?: ReadonlyMap<string, PlannedComponentSource>,
 ): Promise<string[]> {
     const { projectContext, manifest, fs } = ctx;
     const candidates: string[] = [];
     for (const file of collectFormerComponentFilePaths(ctx, entry)) {
+        if (plannedPaths && !plannedPaths.has(file)) continue;
         if (protectedPaths.has(file)) continue;
         if (await projectContext.isSafePath(file) && (await fs.lstat(file).catch(() => null))?.isFile()) {
             candidates.push(file);
         }
     }
-    const referenced = await findFilesReferencedByInstalledComponents(
-        projectContext, manifest, candidates, new Set(),
-    );
-    return candidates.filter(file => !referenced.has(file)).map(file => projectContext.toRelativePosixPath(file));
+    const referenced = await findFilesReferencedByInstalledComponents(projectContext, manifest, candidates, new Set());
+    const unreferenced = candidates.filter(file => !referenced.has(file));
+    if (plannedSources?.size) {
+        const afterWrites = await findFilesReferencedByInstalledComponents(
+            projectContext, manifest, unreferenced, new Set(), plannedSources,
+        );
+        return unreferenced.filter(file => !afterWrites.has(file)).map(file => projectContext.toRelativePosixPath(file));
+    }
+    return unreferenced.map(file => projectContext.toRelativePosixPath(file));
 }
 
 function collectOrphanProtectedPaths(ctx: DiagnosticContext): Set<string> {
@@ -48,26 +59,30 @@ async function planInstalledFileRepair(
     files: readonly string[],
     missing: boolean,
 ): Promise<PlanFixResult> {
-    const recovery = new InstalledFileRecovery(ctx);
+    const recovery = getInstalledFileRecovery(ctx);
     const actions: RepairAction[] = [];
     const failures: string[] = [];
     for (const relativePath of new Set(files.map(file => recovery.relative(file)))) {
         try {
-            const previousContent = await recovery.observe(relativePath);
+            const { content: previousContent, target } = await recovery.observeTarget(relativePath);
             if (missing !== (previousContent === undefined)) continue;
-            const { content, reason } = await recovery.expected(relativePath);
+            const { content, reason, localSources } = await recovery.expected(relativePath);
             if (content === undefined) {
                 failures.push(`Could not recover installed contents for ${relativePath}. ${reason ?? ''}`.trimEnd());
             } else if (content !== previousContent) {
                 const filePath = resolveInstalledFile(ctx, relativePath);
-                actions.push({
+                actions.push(rememberRepairTarget({
                     type: 'write-file',
                     filePath,
                     content,
                     ...(missing ? { createOnly: true } : {}),
-                    installedRepair: { previousContent, owners: getInstalledFileOwnerState(ctx.manifest, ctx.cwd, filePath) },
+                    installedRepair: {
+                        previousContent,
+                        owners: getInstalledFileOwnerState(ctx.manifest, ctx.cwd, filePath),
+                        localSources,
+                    },
                     description: `Restore ${relativePath}`,
-                });
+                }, target));
             }
         } catch (error) {
             failures.push(`Could not restore ${relativePath}: ${error instanceof Error ? error.message : String(error)}`);
@@ -193,7 +208,8 @@ export const integrityOrphansRule: DiagnosticRule = {
         if (!result.componentName) {
             return { status: 'skipped', reason: 'No component name specified.' };
         }
-        const entry = ctx.manifest?.components[result.componentName];
+        const componentName = result.componentName;
+        const entry = ctx.manifest?.components[componentName];
         if (!entry) {
             return { status: 'failed', reason: `Component "${result.componentName}" not found in manifest.` };
         }
@@ -203,24 +219,44 @@ export const integrityOrphansRule: DiagnosticRule = {
             return { status: 'skipped', reason: `No orphan files found for ${result.componentName}.` };
         }
 
-        const actions: RepairAction[] = orphans.map((orphan) => {
-            const absPath = path.resolve(ctx.cwd, orphan);
-            return {
-                type: 'remove-path',
-                targetPath: absPath,
-                recursive: false,
-                description: `Remove orphan file ${orphan}`,
-            };
-        });
+        const actions = orphans.map(orphan => ({
+            type: 'remove-path' as const,
+            targetPath: path.resolve(ctx.cwd, orphan),
+            recursive: false,
+            description: `Remove orphan file ${orphan}`,
+        }));
 
+        const formerSources = new Map(await Promise.all(actions.map(async action => [
+            action.targetPath, {
+                physicalPath: await resolveRealPath(action.targetPath, ctx.fs),
+                content: await ctx.fs.readFile(action.targetPath, 'utf-8'),
+            },
+        ] as const)));
         return {
             status: 'planned',
-            plan: {
+            plan: guardRepairPlan({
                 fixId: FixId.RemoveOrphans,
                 ruleId: 'integrity.orphans',
                 description: `Removed ${orphans.length} orphan file(s) for ${result.componentName}.`,
                 actions,
-            },
+            }, async (current, plannedSources) => {
+                const latest = current.manifest?.components[componentName];
+                if (!latest || !current.config) return [];
+                const remaining = new Set(await findComponentOrphanFiles(
+                    current, latest, collectOrphanProtectedPaths(current), new Set(formerSources.keys()), plannedSources,
+                ));
+                const confirmed = [];
+                for (const action of actions) {
+                    const { physicalPath, content } = formerSources.get(action.targetPath)!;
+                    const relative = current.projectContext.toRelativePosixPath(action.targetPath);
+                    if (remaining.has(relative)
+                        && await resolveRealPath(action.targetPath, current.fs) === physicalPath
+                        && await current.fs.readFile(action.targetPath, 'utf-8') === content) {
+                        confirmed.push(action);
+                    }
+                }
+                return confirmed;
+            }, { usesPlannedSources: true }),
         };
     },
 };
@@ -236,7 +272,7 @@ export const integrityHashDriftRule: DiagnosticRule = {
         }
 
         const results: CheckResult[] = [];
-        const recovery = new InstalledFileRecovery(ctx);
+        const recovery = getInstalledFileRecovery(ctx);
         for (const [componentName, entry] of Object.entries(ctx.manifest.components)) {
             if (!entry.files.length) continue;
             const check = {

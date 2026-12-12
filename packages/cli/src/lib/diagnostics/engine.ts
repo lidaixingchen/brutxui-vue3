@@ -21,20 +21,29 @@ import type {
 import { BUILTIN_RULES } from './rules/index.js';
 import { ProjectContext } from '../project-context.js';
 import { readManifest } from '../manifest.js';
-import { getInstalledFileOwnerState } from './installed-file-recovery.js';
+import { getInstalledFileOwnerState, InstalledFileRecovery, reuseInstalledRecoveryRegistry } from './installed-file-recovery.js';
 import { CONFIG_FILE_NAME, findConfigSnapshot, missingConfigError, resolveConfig, writeProjectConfig } from '../config.js';
 import { CliError } from '../error.js';
+import { FileTransactionError, formatTransactionCause, recoverTransaction } from '../transaction-failure.js';
 import { assertSafePath } from '../security.js';
+import {
+    assertRepairTargetUnchanged, indexRepairTargets, observeRepairTarget, plannedRepairTarget, repairPath, repairTargetKey,
+    type ObservedRepairTarget,
+} from './repair-targets.js';
+import { lstatIfPresent } from '../fs/file-entry.js';
+import type { PlannedComponentSource } from '../component-files.js';
 import { CustomRuleLoader } from './custom-rule-loader.js';
 import { withRegistryOperationCache } from '../storage/cache-storage.js';
+import { getRepairPrecondition } from './repair-preconditions.js';
 
 const JSON_INDENT_SPACES = 2;
 
 function configPatchConflicts(before: unknown, current: unknown, proposed: unknown, field = ''): string[] {
     if (isDeepStrictEqual(before, current) || isDeepStrictEqual(current, proposed)) return [];
-    if (isPlainObject(before) && isPlainObject(current) && isPlainObject(proposed)) {
-        return Object.keys(proposed).flatMap(key =>
-            configPatchConflicts(before[key], current[key], proposed[key], field ? `${field}.${key}` : key));
+    if ((before === undefined || isPlainObject(before)) && isPlainObject(current) && isPlainObject(proposed)) {
+        return Object.keys(proposed).flatMap(key => configPatchConflicts(
+            before?.[key], current[key], proposed[key], field ? `${field}.${key}` : key,
+        ));
     }
     return [field || CONFIG_FILE_NAME];
 }
@@ -43,15 +52,98 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
     return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-function normalizePathKey(filePath: string, cwd: string): string {
-    const resolved = path.resolve(cwd, filePath);
-    return process.platform === 'win32' || process.platform === 'darwin'
-        ? resolved.toLowerCase()
-        : resolved;
+function conflictingPatchFields(previous: unknown, proposed: unknown, field = ''): string[] {
+    if (previous === undefined || proposed === undefined || isDeepStrictEqual(previous, proposed)) return [];
+    if (isPlainObject(previous) && isPlainObject(proposed)) {
+        return Object.keys(proposed).flatMap(key => conflictingPatchFields(
+            Object.hasOwn(previous, key) ? previous[key] : undefined, proposed[key], field ? `${field}.${key}` : key,
+        ));
+    }
+    return [field];
 }
 
 function normalizeNewlines(content: string): string {
     return content.replace(/\r\n/g, '\n');
+}
+
+function configurationChanges(
+    { rawConfig, configError }: DiagnosticContext,
+    plans: readonly RepairPlan[],
+): RepairPreviewReport['configChanges'] {
+    const before = rawConfig ?? null;
+    let combined: unknown;
+    for (const plan of plans) {
+        for (const action of plan.actions) {
+            if (action.type !== 'patch-config') continue;
+            if (configError) throw configError;
+            const conflicts = conflictingPatchFields(combined, action.patch);
+            if (conflicts.length) {
+                throw new CliError(`Conflicting configuration patches for: ${conflicts.join(', ')}.`, { code: 'ACTION_CONFLICT' });
+            }
+            combined = deepMerge(combined, action.patch);
+        }
+    }
+    if (combined === undefined) return undefined;
+    return { before, after: deepMerge(before ?? {}, combined) as Record<string, unknown> };
+}
+
+function enabledRepairPlans(items: PlannedRepairState['plannedItems'], locked: DiagnosticContext) {
+    let enabled = items.filter(({ check }) => locked.config?.rules?.[check.ruleId] !== 'off');
+    while (true) {
+        const configChanges = configurationChanges(locked, enabled.map(({ plan }) => plan));
+        const config = configChanges ? resolveConfig(configChanges.after) : locked.config;
+        const disabledByOther = new Set<string>();
+        for (const { check, plan } of enabled) {
+            for (const action of plan.actions) {
+                if (action.type !== 'patch-config') continue;
+                for (const [ruleId, status] of Object.entries(action.patch.rules ?? {})) {
+                    if (ruleId !== check.ruleId && status === 'off') disabledByOther.add(ruleId);
+                }
+            }
+        }
+        const retained = enabled.filter(({ check }) => !disabledByOther.has(check.ruleId));
+        if (retained.length === enabled.length) {
+            const selected = enabled.map(({ check, plan }) => ({
+                check,
+                plan,
+                actions: config?.rules?.[check.ruleId] === 'off'
+                    ? plan.actions.filter(action => action.type === 'patch-config')
+                    : plan.actions,
+            }));
+            return { selected, config, configChanges };
+        }
+        enabled = retained;
+    }
+}
+
+async function confirmRepairActions(
+    plannedItems: ReturnType<typeof enabledRepairPlans>['selected'],
+    current: DiagnosticContext,
+    patched?: DiagnosticContext,
+): Promise<Map<RepairPlan, readonly RepairAction[]>> {
+    const confirmed = new Map<RepairPlan, readonly RepairAction[]>(plannedItems.map(({ plan }) => [plan, []]));
+    const plannedSources = new Map<string, PlannedComponentSource>();
+    for (const usesPlannedSources of [false, true]) {
+        for (const { check, plan, actions: eligible } of plannedItems) {
+            const guard = eligible === plan.actions ? getRepairPrecondition(plan) : undefined;
+            if ((guard?.usesPlannedSources ?? false) !== usesPlannedSources) continue;
+            let actions = guard ? await guard.recheck(current, plannedSources) : eligible;
+            if (guard && patched && actions.length) {
+                const afterPatch = new Set(await guard.recheck(patched, plannedSources));
+                actions = actions.filter(action => afterPatch.has(action));
+            }
+            confirmed.set(plan, actions);
+            for (const action of actions) {
+                if (action.type === 'write-file') {
+                    plannedSources.set(path.resolve(current.cwd, action.filePath), {
+                        componentName: check.componentName ?? check.ruleId,
+                        content: action.content,
+                    });
+                }
+            }
+        }
+    }
+    return confirmed;
 }
 
 interface PlannedRepairState {
@@ -166,7 +258,10 @@ export class DiagnosticEngine {
         }
     }
 
-    private async createContext(options: DiagnoseOptions): Promise<DiagnosticContext> {
+    private async createContext(options: DiagnoseOptions, refresh?: {
+        fallbackConfig: DiagnosticContext['config'];
+        reuseProjectContext?: boolean;
+    }): Promise<DiagnosticContext> {
         const cwd = path.resolve(options.cwd ?? options.context?.cwd ?? process.cwd());
         const fs = options.context?.fs ?? options.fs;
         let configError: CliError | undefined;
@@ -175,16 +270,25 @@ export class DiagnosticEngine {
             configError = error;
             return null;
         });
-        const projectContext = options.context ?? await ProjectContext.loadUninitialized(cwd, {
+        const config = configError ? null : refresh
+            ? snapshot?.config ?? refresh.fallbackConfig
+            : options.context?.config ?? snapshot?.config ?? null;
+        const loaded = (!refresh && options.context) || await ProjectContext.loadUninitialized(cwd, {
             fs,
-            configOverride: snapshot?.config ?? null,
+            configOverride: config,
         });
+        const original = options.context;
+        const projectContext = refresh?.reuseProjectContext && original
+            && isDeepStrictEqual(original.config, loaded.config)
+            && isDeepStrictEqual(original.tsConfig, loaded.tsConfig)
+            && isDeepStrictEqual(original.env, loaded.env)
+            ? original : loaded;
 
         return {
             cwd,
             projectContext,
             fs: projectContext.fs,
-            config: configError ? null : options.context?.config ?? snapshot?.config ?? null,
+            config,
             rawConfig: snapshot?.raw ?? null,
             configError,
             manifest: await readManifest(cwd, projectContext.fs),
@@ -322,7 +426,7 @@ export class DiagnosticEngine {
                     ruleId: check.ruleId,
                     checkName: check.name,
                     fixId,
-                    reason: error instanceof Error ? error.message : String(error),
+                    reason: formatTransactionCause(error),
                 });
             }
         }
@@ -338,73 +442,13 @@ export class DiagnosticEngine {
         };
     }
 
-    private async buildPreview(state: PlannedRepairState): Promise<RepairPreviewReport> {
-        const { ctx: { cwd, projectContext, rawConfig, configError }, plans, skipped, failed } = state;
-
-        // 碰撞校验门禁（Pre-flight collision & path traversal gate）
-        const writeActionMap = new Map<string, Extract<RepairAction, { type: 'write-file' }>>();
-        const removeActionMap = new Map<string, { targetPath: string }>();
-
-        for (const plan of plans) {
-            for (const action of plan.actions) {
-                if (action.type === 'write-file') {
-                    const normalized = normalizePathKey(action.filePath, cwd);
-                    const absPath = path.resolve(cwd, action.filePath);
-                    await assertSafePath(absPath, cwd, projectContext.fs);
-
-                    // 互斥检测：同一路径不能既写又删
-                    if (removeActionMap.has(normalized)) {
-                        throw new CliError(
-                            `Conflicting actions detected: path "${absPath}" is targeted by both write-file and remove-path.`,
-                            { code: 'ACTION_CONFLICT' }
-                        );
-                    }
-
-                    const existing = writeActionMap.get(normalized);
-                    if (existing) {
-                        if (existing.content !== action.content || Boolean(existing.createOnly) !== Boolean(action.createOnly)
-                            || !isDeepStrictEqual(existing.installedRepair, action.installedRepair)) {
-                            throw new CliError(`Conflicting write actions detected for path "${absPath}".`, {
-                                code: 'ACTION_CONFLICT',
-                            });
-                        }
-                    } else {
-                        writeActionMap.set(normalized, action);
-                    }
-                } else if (action.type === 'remove-path') {
-                    const normalized = normalizePathKey(action.targetPath, cwd);
-                    const absPath = path.resolve(cwd, action.targetPath);
-                    await assertSafePath(absPath, cwd, projectContext.fs);
-
-                    // 互斥检测：同一路径不能既写又删
-                    if (writeActionMap.has(normalized)) {
-                        throw new CliError(
-                            `Conflicting actions detected: path "${absPath}" is targeted by both write-file and remove-path.`,
-                            { code: 'ACTION_CONFLICT' }
-                        );
-                    }
-                    removeActionMap.set(normalized, { targetPath: absPath });
-                }
-            }
-        }
-
-        // 差异全景生成（Unified Diff Generation）
+    private async buildPreview(state: PlannedRepairState, observedTargets?: ReadonlyMap<RepairAction, ObservedRepairTarget>): Promise<RepairPreviewReport> {
+        const { ctx: { cwd, projectContext }, plans, skipped, failed } = state;
+        const targets = observedTargets ?? await indexRepairTargets(state.ctx, plans);
         const fileDiffs: FileDiffPreview[] = [];
-        const originalConfig = rawConfig ?? null;
-        let patchedConfig: Record<string, unknown> | undefined;
-
-        const configActions = plans.flatMap(p =>
-            p.actions.filter((a): a is Extract<RepairAction, { type: 'patch-config' }> => a.type === 'patch-config')
-        );
-
-        if (configActions.length > 0) {
-            if (configError) throw configError;
-            patchedConfig = originalConfig ?? {};
-
-            for (const action of configActions) {
-                patchedConfig = deepMerge(patchedConfig, action.patch) as Record<string, unknown>;
-            }
-
+        const configChanges = configurationChanges(state.ctx, plans);
+        if (configChanges) {
+            const { before: originalConfig, after: patchedConfig } = configChanges;
             resolveConfig(patchedConfig);
             const configPath = path.join(cwd, CONFIG_FILE_NAME);
             const relConfigPath = path.relative(cwd, configPath).replace(/\\/g, '/');
@@ -437,7 +481,7 @@ export class DiagnosticEngine {
             for (const action of plan.actions) {
                 if (action.type === 'write-file') {
                     const absPath = path.resolve(cwd, action.filePath);
-                    const normKey = normalizePathKey(action.filePath, cwd);
+                    const normKey = repairTargetKey(targets.get(action)!);
                     if (handledFiles.has(normKey)) continue;
                     handledFiles.add(normKey);
 
@@ -467,7 +511,7 @@ export class DiagnosticEngine {
                     });
                 } else if (action.type === 'remove-path') {
                     const absPath = path.resolve(cwd, action.targetPath);
-                    const normKey = normalizePathKey(action.targetPath, cwd);
+                    const normKey = repairTargetKey(targets.get(action)!);
                     if (handledFiles.has(normKey)) continue;
                     handledFiles.add(normKey);
 
@@ -510,10 +554,7 @@ export class DiagnosticEngine {
             skipped: skipped.map(s => ({ ruleId: s.ruleId, reason: s.reason })),
             failed: failed.map(f => ({ ruleId: f.ruleId, reason: f.reason })),
             fileDiffs,
-            configChanges: patchedConfig ? {
-                before: originalConfig,
-                after: patchedConfig,
-            } : undefined,
+            configChanges,
         };
     }
 
@@ -555,7 +596,8 @@ export class DiagnosticEngine {
             };
         }
 
-        let preview = await this.buildPreview(state);
+        const observedTargets = await indexRepairTargets(state.ctx, state.plans);
+        let preview = await this.buildPreview(state, observedTargets);
 
         if (options.dryRun) {
             for (const { check, plan } of plannedItems) {
@@ -580,111 +622,128 @@ export class DiagnosticEngine {
 
         const transaction = projectContext.createTransaction();
         let configUpdated = false;
-        const skippedWrites = new Set<RepairAction>();
+        const appliedActions = new Set<RepairAction>();
+        let confirmedActions: Map<RepairPlan, readonly RepairAction[]>;
+        let targets: ReadonlyMap<RepairAction, ObservedRepairTarget>;
+        let patchedContext: DiagnosticContext | undefined;
+        const fallbackConfig = !state.ctx.rawConfig && options.context ? state.ctx.config : null;
 
         try {
             await transaction.prepareProjectWrites();
-            if (preview.configChanges) {
-                const latest = await findConfigSnapshot(cwd, fs);
-                if (!latest && preview.configChanges.before) throw missingConfigError(cwd);
-                if (!isDeepStrictEqual(preview.configChanges.before, latest?.raw ?? null)) {
-                    const rebuilt = await this.buildPreview({ ...state, ctx: { ...state.ctx, rawConfig: latest?.raw ?? null } });
-                    const conflicts = configPatchConflicts(preview.configChanges.before, latest?.raw ?? null, rebuilt.configChanges?.after);
-                    if (conflicts.length) {
-                        throw new CliError(`Configuration changed during repair planning: ${conflicts.join(', ')}. Run doctor again.`, { code: 'ACTION_CONFLICT' });
-                    }
-                    preview = rebuilt;
+            const lockedContext = await this.createContext({ ...options, cwd, fs }, { fallbackConfig });
+            const { selected, config, configChanges: changes } = enabledRepairPlans(plannedItems, lockedContext);
+            const plans = selected.map(({ plan, actions }) => actions === plan.actions ? plan : { ...plan, actions });
+            if (changes) {
+                const original = state.ctx.rawConfig ?? null;
+                if (!changes.before && original) throw missingConfigError(cwd);
+                const conflicts = configPatchConflicts(original, changes.before, changes.after);
+                if (conflicts.length) {
+                    throw new CliError(`Configuration changed during repair planning: ${conflicts.join(', ')}. Run doctor again.`, { code: 'ACTION_CONFLICT' });
                 }
             }
+            targets = await indexRepairTargets(lockedContext, plans);
+            for (const [action, current] of targets) {
+                assertRepairTargetUnchanged(action, plannedRepairTarget(action) ?? observedTargets.get(action)!, current);
+            }
+            if (plans.length !== plannedItems.length || plans.some((plan, index) => plan !== state.plans[index])
+                || !isDeepStrictEqual(preview.configChanges, changes)) {
+                preview = await this.buildPreview({ ...state, plans, ctx: lockedContext }, targets);
+            }
+            if (config && changes && !isDeepStrictEqual(changes.before, changes.after)) {
+                const projectContext = await ProjectContext.loadUninitialized(cwd, { fs, configOverride: config });
+                patchedContext = { ...lockedContext, config, projectContext };
+            }
+            confirmedActions = await confirmRepairActions(selected, lockedContext, patchedContext);
+
+            const actions = [...confirmedActions.values()].flat();
             // Phase 1: remove-path (全局先删)
-            for (const { plan } of plannedItems) {
-                for (const action of plan.actions) {
-                    if (action.type === 'remove-path') {
-                        const targetPath = path.resolve(cwd, action.targetPath);
-                        await transaction.remove(targetPath, { recursive: action.recursive ?? false });
-                    }
+            for (const action of actions) {
+                if (action.type === 'remove-path') {
+                    const targetPath = path.resolve(cwd, action.targetPath);
+                    const existed = await lstatIfPresent(fs, targetPath);
+                    await transaction.remove(targetPath, { recursive: action.recursive ?? false });
+                    if (existed) appliedActions.add(action);
                 }
             }
 
             // Phase 2: ensure-dir (全局建目录)
-            for (const { plan } of plannedItems) {
-                for (const action of plan.actions) {
-                    if (action.type === 'ensure-dir') {
-                        const dirPath = path.resolve(cwd, action.dirPath);
-                        await transaction.ensureDir(dirPath);
-                    }
+            for (const action of actions) {
+                if (action.type === 'ensure-dir') {
+                    const dirPath = path.resolve(cwd, action.dirPath);
+                    if (await fs.pathExists(dirPath) && (await fs.stat(dirPath)).isDirectory()) continue;
+                    await transaction.ensureDir(dirPath);
+                    appliedActions.add(action);
                 }
             }
 
             // Phase 3: write-file (全局写文件)
-            for (const { plan } of plannedItems) {
-                for (const action of plan.actions) {
-                    if (action.type === 'write-file' && !action.createOnly && !action.installedRepair) {
-                        const filePath = path.resolve(cwd, action.filePath);
-                        if (action.expectedContent !== undefined) {
-                            await assertSafePath(filePath, cwd, fs);
-                            const current = await fs.pathExists(filePath) ? await fs.readFile(filePath, 'utf-8') : null;
-                            if (current === action.content || (action.expectedContent === null && current !== null)) {
-                                skippedWrites.add(action);
-                                continue;
-                            }
-                            if (current !== action.expectedContent) {
-                                throw new CliError(`File changed during repair planning: "${filePath}". Run doctor again.`, { code: 'ACTION_CONFLICT' });
-                            }
-                        }
-                        await transaction.writeFile(filePath, action.content);
+            for (const action of actions) {
+                if (action.type === 'write-file' && !action.createOnly && !action.installedRepair) {
+                    const filePath = path.resolve(cwd, action.filePath);
+                    await assertSafePath(filePath, cwd, fs);
+                    const current = await fs.pathExists(filePath) ? await fs.readFile(filePath, 'utf-8') : null;
+                    if (current === action.content || (action.expectedContent === null && current !== null)) continue;
+                    if (action.expectedContent !== undefined && current !== action.expectedContent) {
+                        throw new CliError(`File changed during repair planning: "${filePath}". Run doctor again.`, { code: 'ACTION_CONFLICT' });
                     }
+                    await transaction.writeFile(filePath, action.content);
+                    appliedActions.add(action);
                 }
             }
 
             // Phase 4: patch-config (全局写配置)
-            if (preview.configChanges) {
+            if (preview.configChanges && !isDeepStrictEqual(preview.configChanges.before, preview.configChanges.after)) {
                 await writeProjectConfig(cwd, preview.configChanges.after, transaction, fs, JSON_INDENT_SPACES);
                 configUpdated = true;
+                const before = preview.configChanges.before ?? {};
+                for (const action of actions) {
+                    if (action.type === 'patch-config' && !isDeepStrictEqual(before, deepMerge(before, action.patch))) {
+                        appliedActions.add(action);
+                    }
+                }
             }
 
             await transaction.commit();
         } catch (error) {
-            const failure = error instanceof CliError && error.code === 'ACTION_CONFLICT'
-                ? error
-                : new CliError('Failed to execute self-healing transaction', { code: 'WRITE_FAILED', cause: error });
-            try {
-                const rollbackFailures = await transaction.rollback();
-                if (rollbackFailures.length) Object.assign(failure, { rollbackFailures, transaction });
-            } catch (rollbackError) {
-                Object.assign(failure, { rollbackError, transaction });
+            await recoverTransaction(transaction, error);
+            if (error instanceof CliError && error.code === 'ACTION_CONFLICT') throw error;
+            throw new CliError('Failed to execute self-healing transaction', { code: 'WRITE_FAILED', cause: error });
+        } finally {
+            if (transaction.filesCommitted && configUpdated && patchedContext?.config) {
+                projectContext.bindConfig(patchedContext.config, { source: 'project', resolution: patchedContext.projectContext });
             }
-            throw failure;
-        }
-
-        if (preview.configChanges) {
-            projectContext.bindConfig(resolveConfig(preview.configChanges.after));
         }
 
         // 各安装文件独立提交。重新执行时只需处理尚有缺件或漂移的路径。
+        const completed = new Set([...appliedActions].map(action =>
+            projectContext.toRelativePosixPath(path.resolve(cwd, repairPath(action))),
+        ));
         const fileOutcomes = new Map<string, boolean | Error>();
         for (const { check, plan } of plannedItems) {
             const details = { ruleId: check.ruleId, checkName: check.name, fixId: check.fixId ?? 'auto-fix' };
             const published: string[] = [];
             let failedToPublish = false;
-            let ordinaryRepair = false;
-            for (const action of plan.actions) {
+            const confirmed = confirmedActions.get(plan) ?? [];
+            const ordinaryActions = confirmed.filter(action => appliedActions.has(action));
+            for (const action of confirmed) {
                 if (action.type !== 'write-file' || (!action.createOnly && !action.installedRepair)) {
-                    if (!skippedWrites.has(action)) ordinaryRepair = true;
                     continue;
                 }
                 const filePath = path.resolve(cwd, action.filePath);
                 const relativePath = projectContext.toRelativePosixPath(filePath);
-                const key = normalizePathKey(filePath, cwd);
+                const key = repairTargetKey(targets.get(action)!);
                 let outcome = fileOutcomes.get(key);
                 if (outcome === undefined) {
                     try {
-                        outcome = action.installedRepair
-                            ? await this.restoreInstalledFile(projectContext, filePath, action)
-                            : await publishMissingFile(fs, cwd, filePath, action.content);
+                        const published = await this.publishDeferredFile(
+                            projectContext, filePath, action, check.ruleId, fallbackConfig,
+                            plannedRepairTarget(action) ?? observedTargets.get(action)!, completed,
+                        );
+                        if (published === 'disabled') continue;
+                        outcome = published;
                     } catch (error) {
-                        if (error instanceof CliError && error.code === 'WRITE_FAILED') throw error;
-                        outcome = error instanceof Error ? error : new Error(String(error));
+                        if (error instanceof FileTransactionError || (error instanceof CliError && error.code === 'WRITE_FAILED')) throw error;
+                        outcome = new Error(formatTransactionCause(error));
                     }
                     fileOutcomes.set(key, outcome);
                 }
@@ -693,17 +752,25 @@ export class DiagnosticEngine {
                     failedReports.push({ ...details, status: 'failed', message: `Could not restore ${relativePath}: ${outcome.message}` });
                 } else if (outcome) {
                     published.push(relativePath);
+                    completed.add(relativePath);
                 }
             }
-            if (published.length || ordinaryRepair || !plan.actions.length) {
-                const message = failedToPublish ? `Completed repairs. Restored files: ${published.join(', ') || 'none'}.` : plan.description;
+            if (published.length || ordinaryActions.length) {
+                const message = failedToPublish ? `Completed repairs. Restored files: ${published.join(', ') || 'none'}.`
+                    : confirmed.length < plan.actions.length
+                        ? ordinaryActions.map(action => action.description).filter(Boolean).join('; ') || plan.description
+                        : plan.description;
                 appliedReports.push({ ...details, status: 'applied', message });
             } else if (!failedToPublish) {
-                skippedReports.push({ ...details, status: 'skipped', message: 'The files already contain the restored contents or were created after planning.' });
+                skippedReports.push({ ...details, status: 'skipped', message: 'The actions were already satisfied or the targets changed after planning.' });
             }
         }
 
-        const freshReport = await this.diagnose(options);
+        const freshContext = await this.createContext({ ...options, cwd, fs }, { fallbackConfig, reuseProjectContext: true });
+        if (isDeepStrictEqual(state.ctx.config, freshContext.config)) {
+            reuseInstalledRecoveryRegistry(state.ctx, freshContext);
+        }
+        const freshReport = await this.checkRules(freshContext, options);
         return {
             applied: appliedReports,
             skipped: skippedReports,
@@ -715,21 +782,37 @@ export class DiagnosticEngine {
         };
     }
 
-    private async restoreInstalledFile(
+    private async publishDeferredFile(
         context: ProjectContext,
         filePath: string,
         action: Extract<RepairAction, { type: 'write-file' }>,
-    ): Promise<boolean> {
+        ruleId: string,
+        fallbackConfig: DiagnosticContext['config'],
+        observed: ObservedRepairTarget,
+        completed: ReadonlySet<string>,
+    ): Promise<boolean | 'disabled'> {
         const { fs, cwd } = context;
-        const { previousContent, owners } = action.installedRepair!;
         const transaction = context.createTransaction();
         try {
             await transaction.lockProjectWrites();
+            const latest = (await findConfigSnapshot(cwd, fs))?.config ?? fallbackConfig;
+            if ((!latest && action.installedRepair) || latest?.rules?.[ruleId] === 'off') {
+                await transaction.commit();
+                return 'disabled';
+            }
+            await assertSafePath(filePath, cwd, fs);
+            const currentTarget = await observeRepairTarget(filePath, fs);
+            assertRepairTargetUnchanged(action, observed, currentTarget);
+            if (!action.installedRepair) {
+                const published = await publishMissingFile(fs, cwd, filePath, action.content);
+                await transaction.commit();
+                return published;
+            }
+            const { previousContent, owners, localSources } = action.installedRepair;
             const manifest = await readManifest(cwd, fs);
             if (!isDeepStrictEqual(getInstalledFileOwnerState(manifest, cwd, filePath), owners)) {
                 throw new Error('The installed file record changed during repair planning. Run doctor again.');
             }
-            await assertSafePath(filePath, cwd, fs);
             const current = await fs.pathExists(filePath) ? await fs.readFile(filePath, 'utf-8') : undefined;
             if (current === action.content || (action.createOnly && current !== undefined)) {
                 await transaction.commit();
@@ -737,6 +820,15 @@ export class DiagnosticEngine {
             }
             if (current !== previousContent) {
                 throw new Error('The file changed during repair planning. Run doctor again.');
+            }
+            if (localSources) {
+                const recovery = new InstalledFileRecovery({ cwd, fs, projectContext: context, manifest, offline: true });
+                const relative = recovery.relative(filePath);
+                for (const source of localSources) {
+                    if (!await recovery.localSourceMatches(relative, source)) {
+                        throw new Error('The installed file source changed during repair planning. Run doctor again.');
+                    }
+                }
             }
             let published = true;
             if (action.createOnly) {
@@ -747,10 +839,7 @@ export class DiagnosticEngine {
             await transaction.commit();
             return published;
         } catch (error) {
-            const rollbackFailures = await transaction.rollback();
-            if (rollbackFailures.length) {
-                throw new CliError(`Rollback failed for: ${rollbackFailures.join(', ')}`, { code: 'WRITE_FAILED', cause: error });
-            }
+            await recoverTransaction(transaction, error, completed);
             throw error;
         }
     }
