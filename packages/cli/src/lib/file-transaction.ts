@@ -26,6 +26,7 @@ type Snapshot = Backup | { kind: 'new-file' | 'new-directory' };
 const PROJECT_WRITE_LOCK_FILE = '.brutx-write.lock';
 const PROJECT_LOCK_RETRY_MS = 100;
 const PROJECT_LOCK_TIMEOUT_MS = 30_000;
+const ROOT_LOCK_RELEASE_RETRIES = 2;
 
 export class FileTransaction {
     private readonly snapshots = new Map<string, Snapshot>();
@@ -44,7 +45,7 @@ export class FileTransaction {
     private activeCommit?: Promise<void>;
     private activeBatch?: symbol;
     private projectLocked = false;
-    private acquiringProjectLocks?: Promise<void>;
+    private acquiringProjectLocks?: { promise: Promise<void>; signal?: AbortSignal; createProjectDirectory: boolean };
     private rootRelease?: Release;
     private writeScope?: ProjectWriteScope;
 
@@ -88,40 +89,75 @@ export class FileTransaction {
     }
 
     private async acquireProjectLocks(createProjectDirectory: boolean, signal?: AbortSignal): Promise<void> {
-        signal?.throwIfAborted();
-        if (this.projectLocked) return;
-        this.acquiringProjectLocks ??= this.lockProjectScope(createProjectDirectory, signal).finally(() => {
-            this.acquiringProjectLocks = undefined;
+        while (true) {
+            signal?.throwIfAborted();
+            if (this.projectLocked) return;
+            const current = this.acquiringProjectLocks;
+            if (!current) {
+                const promise = this.lockProjectScope(createProjectDirectory, signal).finally(() => {
+                    this.acquiringProjectLocks = undefined;
+                });
+                this.acquiringProjectLocks = { promise, signal, createProjectDirectory };
+                await promise;
+                return;
+            }
+
+            try {
+                await this.waitForProjectLock(current.promise, signal);
+            } catch (error) {
+                signal?.throwIfAborted();
+                const previousCancelled = current.signal?.aborted && (
+                    error === current.signal.reason || (error instanceof Error && error.cause === current.signal.reason)
+                );
+                const needsInitialization = createProjectDirectory && !current.createProjectDirectory && matchesFileError(error, 'ENOENT');
+                if (!previousCancelled && !needsInitialization) throw error;
+            }
+        }
+    }
+
+    private waitForProjectLock(work: Promise<void>, signal?: AbortSignal): Promise<void> {
+        if (!signal) return work;
+        return new Promise((resolve, reject) => {
+            const abort = () => reject(signal.reason);
+            signal.addEventListener('abort', abort, { once: true });
+            void work.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
         });
-        await this.acquiringProjectLocks;
     }
 
     private async lockProjectScope(createProjectDirectory: boolean, signal?: AbortSignal): Promise<void> {
+        await this.releaseRootLock();
+        await this.removeProjectDirectories();
+        await this.releaseWriteScope();
         const deadline = Date.now() + PROJECT_LOCK_TIMEOUT_MS;
         while (true) {
             signal?.throwIfAborted();
             const cwd = await resolveRealPath(this.projectCwd, this.fs);
             try {
-                await this.releaseProjectLocks();
-                if (createProjectDirectory && !await this.fs.pathExists(cwd)) {
-                    await this.claimProjectScope(cwd, signal, async () => {
+                this.writeScope = new ProjectWriteScope(this.fs);
+                const project = await this.writeScope.acquire(cwd, signal, async () => {
+                    if (createProjectDirectory && !await this.fs.pathExists(cwd)) {
                         const missing = await this.findMissingDirectories(cwd);
                         await assertSafePath(cwd, this.projectCwd, this.fs);
                         this.createdProjectDirectories.push(...missing);
                         await this.fs.ensureDir(cwd);
-                        return this.fs.realpath(cwd);
-                    });
-                    this.rootRelease = await this.lockProjectRoot(await this.fs.realpath(cwd), signal);
-                } else {
-                    this.rootRelease = await this.lockProjectRoot(await this.fs.realpath(this.projectCwd), signal);
-                    await this.claimProjectScope(cwd, signal);
-                }
+                    }
+                    return this.fs.realpath(this.projectCwd);
+                });
+                this.rootRelease = await this.lockProjectRoot(project, signal);
+                signal?.throwIfAborted();
                 this.projectLocked = true;
                 return;
             } catch (error) {
-                // 初始化失败时仍持有范围登记或登记表锁，先清理本次创建的空目录。
-                await this.removeProjectDirectories();
-                await this.releaseProjectLocks();
+                try {
+                    await this.releaseRootLock();
+                    await this.removeProjectDirectories();
+                    await this.releaseWriteScope();
+                } catch (cleanupError) {
+                    // 释放句柄仍由事务持有，后续加锁或回滚会重试。
+                    signal?.throwIfAborted();
+                    throw new AggregateError([error, cleanupError], 'Project write lock acquisition and cleanup failed.', { cause: cleanupError });
+                }
+                signal?.throwIfAborted();
                 const remaining = deadline - Date.now();
                 // 首次初始化在项目目录出现前登记范围。同目录的第二个写入方等待初始化完成。
                 const sameProject = error instanceof ProjectWriteScopeConflict && error.sameProject;
@@ -132,23 +168,30 @@ export class FileTransaction {
         }
     }
 
-    private async claimProjectScope(cwd: string, signal?: AbortSignal, prepare?: () => Promise<string>): Promise<void> {
-        this.writeScope = new ProjectWriteScope(this.fs);
-        await this.writeScope.acquire(cwd, signal, prepare);
-    }
-
     private async lockProjectRoot(cwd: string, signal?: AbortSignal): Promise<Release> {
         const lockPath = path.join(cwd, PROJECT_WRITE_LOCK_FILE);
         if (this.fs instanceof DiskFileSystemAdapter) {
             const { release } = await acquireFileLock(lockPath, 'brutx-vue', signal);
-            return release;
+            return async () => {
+                for (let retries = ROOT_LOCK_RELEASE_RETRIES; ; retries--) {
+                    try {
+                        release({ reportFailure: true });
+                        return;
+                    } catch (error) {
+                        if (retries === 0 || !matchesFileError(error, 'EBUSY')) throw error;
+                        await delay(PROJECT_LOCK_RETRY_MS);
+                    }
+                }
+            };
         }
-        return acquireAdapterFileLock(this.fs, lockPath, 'brutx-vue', signal);
+        return acquireAdapterFileLock(this.fs, lockPath, 'brutx-vue', signal, release => {
+            this.rootRelease = release;
+        });
     }
 
     private async releaseProjectLocks(): Promise<void> {
-        await this.releaseWriteScope();
         await this.releaseRootLock();
+        await this.releaseWriteScope();
         this.projectLocked = false;
     }
 

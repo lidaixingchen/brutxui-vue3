@@ -459,15 +459,12 @@ describe('FileTransaction with MemoryFS', () => {
             }
             return await remove(file, options);
         });
-        const rename = fs.rename.bind(fs);
+        const readFile = fs.readFile.bind(fs);
         const contention = Promise.withResolvers<void>();
-        vi.spyOn(fs, 'rename').mockImplementation(async (from, to) => {
-            try {
-                await rename(from, to);
-            } catch (error) {
-                if (path.basename(to) === '.brutx-write.lock') contention.resolve();
-                throw error;
-            }
+        vi.spyOn(fs, 'readFile').mockImplementation(async (file, encoding) => {
+            const content = await readFile(file, encoding);
+            if (file.endsWith('.project')) contention.resolve();
+            return content;
         });
 
         const one = first.rollback();

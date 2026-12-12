@@ -303,14 +303,12 @@ describe('Declarative Diagnostic Repair Plans & Unified Diff Preview', () => {
             const registries = ['https://mirror.example.test'];
             const registry = registryContext.createTransaction();
             const contention = Promise.withResolvers<void>();
-            const rename = fs.rename.bind(fs);
-            vi.spyOn(fs, 'rename').mockImplementation(async (from, to) => {
-                try {
-                    await rename(from, to);
-                } catch (error) {
-                    if (path.basename(to) === '.brutx-write.lock') contention.resolve();
-                    throw error;
-                }
+            const repairTransaction = registryContext.createTransaction();
+            const prepare = repairTransaction.prepareProjectWrites.bind(repairTransaction);
+            vi.spyOn(registryContext, 'createTransaction').mockReturnValue(repairTransaction);
+            vi.spyOn(repairTransaction, 'prepareProjectWrites').mockImplementation(async (...args) => {
+                contention.resolve();
+                return await prepare(...args);
             });
             const engine = new DiagnosticEngine([{
                 id: ruleId, name: 'Utility alias', category: 'config', requiresConfig: true,
@@ -325,7 +323,7 @@ describe('Declarative Diagnostic Repair Plans & Unified Diff Preview', () => {
                 },
             }]);
 
-            const repair = engine.repair({ cwd: project, fs });
+            const repair = engine.repair({ context: registryContext });
             try {
                 await Promise.race([contention.promise, repair.then(() => { throw new Error('repair did not wait for the project lock'); })]);
                 await registry.writeJsonAtomically(configPath, { ...initial, registries });

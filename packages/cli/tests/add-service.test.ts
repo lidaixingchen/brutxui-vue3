@@ -250,13 +250,10 @@ describe('add service', () => {
         const firstContext = await ProjectContext.load(cwd, { configOverride: config, fs: storage });
         const contention = Promise.withResolvers<void>();
         const contenderFs = new Proxy(storage, { get(target, key) {
-            if (key === 'rename') return async (from: string, to: string) => {
-                try {
-                    await target.rename(from, to);
-                } catch (error) {
-                    if (path.basename(to) === '.brutx-write.lock') contention.resolve();
-                    throw error;
-                }
+            if (key === 'readFile') return async (...args: Parameters<typeof target.readFile>) => {
+                const content = await target.readFile(...args);
+                if (args[0].endsWith('.project')) contention.resolve();
+                return content;
             };
             const value = Reflect.get(target, key);
             return typeof value === 'function' ? value.bind(target) : value;
@@ -301,14 +298,11 @@ describe('add service', () => {
         } });
         const first = await writeComponentFiles(project, [badgeItem]);
         const contention = Promise.withResolvers<void>();
-        const rename = storage.rename.bind(storage);
-        vi.spyOn(storage, 'rename').mockImplementation(async (from, to) => {
-            try {
-                await rename(from, to);
-            } catch (error) {
-                if (path.basename(to) === '.brutx-write.lock') contention.resolve();
-                throw error;
-            }
+        const readFile = storage.readFile.bind(storage);
+        vi.spyOn(storage, 'readFile').mockImplementation(async (file, encoding) => {
+            const content = await readFile(file, encoding);
+            if (file.endsWith('.project')) contention.resolve();
+            return content;
         });
         const pending = ensureUtilsFile(project);
         try {

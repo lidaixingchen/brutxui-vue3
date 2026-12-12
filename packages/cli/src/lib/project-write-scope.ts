@@ -2,16 +2,20 @@ import { randomUUID } from 'node:crypto';
 import { promises as nativeFs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { acquireAdapterFileLock } from 'brutx-shared-vue/fs';
 import { isInsideDir } from 'brutx-shared-vue/path';
 import { DiskFileSystemAdapter, type FileSystemAdapter } from './fs/index.js';
 import { CliError } from './error.js';
+import { matchesFileError } from './fs/file-entry.js';
 
 const SCOPE_LOCK = 'scopes.lock';
 const SCOPE_DIRECTORY_NAME = 'brutx-vue-write-scopes';
 const POSIX_SYSTEM_TEMP = '/tmp';
 const OWNER_DIRECTORY_MODE = 0o700;
 const HOLDER_NAME = /^([1-9][0-9]*)-[0-9a-f-]+\.project(\.pending)?$/u;
+const CLAIM_RELEASE_RETRIES = 2;
+const CLAIM_RELEASE_RETRY_MS = 100;
 
 export function pathsOverlap(first: string, second: string): boolean {
     return isInsideDir(first, second) || isInsideDir(second, first);
@@ -89,24 +93,31 @@ export class ProjectWriteScope {
 
     constructor(private readonly fs: FileSystemAdapter) {}
 
-    async acquire(cwd: string, signal?: AbortSignal, prepare?: () => Promise<string>): Promise<void> {
+    async acquire(cwd: string, signal?: AbortSignal, prepare?: () => Promise<string>): Promise<string> {
         const directory = scopeDirectory();
         await ensureScopeDirectory(this.fs, directory);
-        this.guardRelease = await acquireAdapterFileLock(this.fs, path.join(directory, SCOPE_LOCK), 'brutx-vue', signal);
-        await this.assertAvailable(directory, cwd);
+        this.guardRelease = await acquireAdapterFileLock(this.fs, path.join(directory, SCOPE_LOCK), 'brutx-vue', signal, release => {
+            this.guardRelease = release;
+        });
+        await this.assertAvailable(directory, cwd, signal);
         const project = prepare ? await prepare() : cwd;
-        if (project !== cwd) await this.assertAvailable(directory, project);
+        if (project !== cwd) await this.assertAvailable(directory, project, signal);
+        signal?.throwIfAborted();
 
         this.claim = path.join(directory, `${process.pid}-${randomUUID()}.project`);
         this.pendingClaim = `${this.claim}.pending`;
         await this.fs.writeFile(this.pendingClaim, project);
+        signal?.throwIfAborted();
         await this.fs.rename(this.pendingClaim, this.claim);
         this.pendingClaim = undefined;
         await this.releaseGuard();
+        signal?.throwIfAborted();
+        return project;
     }
 
-    private async assertAvailable(directory: string, project: string): Promise<void> {
+    private async assertAvailable(directory: string, project: string, signal?: AbortSignal): Promise<void> {
         const heldProject = await findOverlap(this.fs, directory, project, true);
+        signal?.throwIfAborted();
         if (heldProject) throw new ProjectWriteScopeConflict(project, heldProject);
     }
 
@@ -115,13 +126,25 @@ export class ProjectWriteScope {
         this.guardRelease = undefined;
     }
 
+    private async removeClaim(file: string): Promise<void> {
+        for (let retries = CLAIM_RELEASE_RETRIES; ; retries--) {
+            try {
+                await this.fs.remove(file, { recursive: false, force: true });
+                return;
+            } catch (error) {
+                if (retries === 0 || !matchesFileError(error, 'EBUSY')) throw error;
+                await delay(CLAIM_RELEASE_RETRY_MS);
+            }
+        }
+    }
+
     async release(): Promise<void> {
         if (this.pendingClaim) {
-            await this.fs.remove(this.pendingClaim, { recursive: false });
+            await this.removeClaim(this.pendingClaim);
             this.pendingClaim = undefined;
         }
         if (this.claim) {
-            await this.fs.remove(this.claim, { recursive: false });
+            await this.removeClaim(this.claim);
             this.claim = undefined;
         }
         await this.releaseGuard();
