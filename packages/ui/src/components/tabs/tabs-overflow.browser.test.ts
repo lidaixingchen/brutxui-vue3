@@ -159,3 +159,33 @@ describe('Tabs short labels', () => {
             .toBeLessThanOrEqual(LAYOUT_TOLERANCE_PX)
     })
 })
+
+it.each([
+    { rootOrientation: 'horizontal', listOrientation: 'vertical', inactiveKey: 'ArrowDown', activeKey: 'ArrowRight' },
+    { rootOrientation: 'vertical', listOrientation: undefined, inactiveKey: 'ArrowRight', activeKey: 'ArrowDown' },
+] as const)('uses $rootOrientation keyboard navigation with a vertical list layout', async ({
+    rootOrientation, listOrientation, inactiveKey, activeKey,
+}) => {
+    mounted = mount(defineComponent({
+        setup: () => () => h(Tabs, { orientation: rootOrientation, defaultValue: 'general' }, () => [
+            h(TabsList, { orientation: listOrientation }, () => [
+                h(TabsTrigger, { value: 'general' }, () => 'General'),
+                h(TabsTrigger, { value: 'security' }, () => 'Security'),
+            ]),
+        ]),
+    }))
+
+    const list = page.getByRole('tablist')
+    const general = page.getByRole('tab', { name: 'General' })
+    const security = page.getByRole('tab', { name: 'Security' })
+    expect(getComputedStyle(list.element()).flexDirection).toBe('column')
+    await expect.element(list).toHaveAttribute('aria-orientation', rootOrientation)
+    await expect.element(list).toHaveAttribute('data-orientation', rootOrientation)
+    const generalElement = general.element() as HTMLElement
+    generalElement.focus()
+    await userEvent.keyboard(`[${inactiveKey}]`)
+    await expect.element(general).toHaveFocus()
+    await userEvent.keyboard(`[${activeKey}]`)
+    await expect.element(security).toHaveFocus()
+    await expect.element(security).toHaveAttribute('aria-selected', 'true')
+})

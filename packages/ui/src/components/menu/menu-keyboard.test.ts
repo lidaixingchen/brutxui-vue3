@@ -177,6 +177,66 @@ describe('Menu Keyboard Navigation & Roving Focus', () => {
         expect(item1.attributes('tabindex')).toBe('0')
     })
 
+    it('keeps horizontal submenu focus within its own level and closes it when moving along the menubar', async () => {
+        wrapper = mount({
+            components: { Menu, MenuItem, SubMenu },
+            template: `
+                <Menu mode="horizontal">
+                    <MenuItem index="home" id="home">Home</MenuItem>
+                    <SubMenu index="actions" title="Actions" id="actions">
+                        <MenuItem index="new" id="new">New</MenuItem>
+                        <MenuItem index="disabled" disabled>Disabled</MenuItem>
+                        <SubMenu index="more" title="More" id="more">
+                            <MenuItem index="nested" id="nested">Nested</MenuItem>
+                        </SubMenu>
+                    </SubMenu>
+                    <MenuItem index="help" id="help">Help</MenuItem>
+                </Menu>
+            `,
+        }, { attachTo: document.body })
+
+        async function press(key: string) {
+            const current = document.activeElement!
+            current.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+            await nextTick()
+            await nextTick()
+        }
+
+        const actions = wrapper.get<HTMLElement>('#actions [role="menuitem"]')
+        actions.element.focus()
+        await press('ArrowDown')
+        expect(document.activeElement).toBe(wrapper.get('#new').element)
+        await press('ArrowDown')
+        const more = wrapper.get('#more [role="menuitem"]')
+        expect(document.activeElement).toBe(more.element)
+        await press('ArrowDown')
+        expect(document.activeElement).toBe(wrapper.get('#new').element)
+        await press('End')
+        expect(document.activeElement).toBe(more.element)
+        await press('ArrowRight')
+        expect(document.activeElement).toBe(wrapper.get('#nested').element)
+        await press('ArrowLeft')
+        expect(document.activeElement).toBe(more.element)
+        expect(more.attributes('aria-expanded')).toBe('false')
+        expect(actions.attributes('aria-expanded')).toBe('true')
+        await press('ArrowLeft')
+        expect(document.activeElement).toBe(actions.element)
+
+        await press('ArrowUp')
+        expect(document.activeElement).toBe(wrapper.get('#more [role="menuitem"]').element)
+        actions.element.focus()
+        await press('ArrowRight')
+        expect(document.activeElement).toBe(wrapper.get('#help').element)
+        expect(actions.attributes('aria-expanded')).toBe('false')
+
+        await press('ArrowLeft')
+        await press('ArrowDown')
+        await press('ArrowDown')
+        await press('ArrowDown')
+        await press('Enter')
+        expect(wrapper.getComponent(Menu).emitted('select')).toEqual([['new']])
+    })
+
     it('jumps to first and last item with Home and End keys', async () => {
         wrapper = mount({
             components: { Menu, MenuItem },

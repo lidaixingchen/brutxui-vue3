@@ -89,5 +89,6 @@ interface NavItem {
 
 - Rooted in a semantic `<header>` element that serves as the page's top landmark
 - Desktop navigation is wrapped in `<nav>`; the mobile menu button includes an `sr-only` label for screen-reader pronunciation
+- If the container switches to the desktop layout while the drawer is open, it closes and focus moves to the corresponding desktop item or an available action.
 - The mobile menu is built on reka-ui's `DialogRoot` + `SheetContent`, providing automatic focus trapping, `Escape` dismissal, and `aria-modal` state
 - The sheet renders `SheetTitle` / `SheetDescription`, giving the dialog an accessible name and description

@@ -46,7 +46,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from 'brutx-ui-vue/tabs'
 
 通过 `Tabs` 的 `orientation` 属性设置垂直布局（`vertical`）。垂直布局下，`TabsList` 会自动切换为纵向排列（`flex-col`），适用于侧边栏导航等场景。
 
-`orientation` 属性会通过依赖注入传递给子组件，因此 `TabsList` 无需单独设置即可自动适配方向。如需在单个 `TabsList` 上覆盖方向，可直接设置其 `orientation` 属性。
+`TabsList` 默认沿用根 `Tabs` 的方向。单独设置 `TabsList` 的 `orientation` 只改变列表排列。方向键行为、`aria-orientation` 和 `data-orientation` 始终由根 `Tabs` 的方向决定。
 
 ```vue
 <script setup>
@@ -267,5 +267,5 @@ import {
 
 ## 可访问性
 
-- **键盘操作**：方向键在标签触发器之间导航
+- **键盘操作**：根 `Tabs` 为横向时使用左右方向键，为纵向时使用上下方向键
 - **ARIA 属性**：标签内容通过 ARIA 属性与其触发器关联，激活标签具有 `aria-selected="true"`

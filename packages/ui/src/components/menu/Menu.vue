@@ -36,6 +36,9 @@ const registeredItems = ref<MenuItemEntry[]>([])
 const subMenuChildren = new Map<string, ReadonlySet<string>>()
 const childToParent = new Map<string, Set<string>>()
 const subMenuBranches = new Map<string, SubMenuBranch>()
+let pendingNavigation: { canUpdateActive: boolean } | undefined
+
+const MENU_LEVEL_SELECTOR = '[role="menubar"], [role="menu"]'
 
 function registerItem(entry: MenuItemEntry) {
     const previous = registeredItems.value.find((item) => item.index === entry.index)
@@ -121,11 +124,19 @@ function focusItem(index: string) {
 
 function getKeyboardItems(current?: string): MenuItemEntry[] {
     const available = getAvailableItems()
-    if (props.mode !== 'vertical' || current === undefined) return available
+    if (current === undefined) return available
 
-    const menuSelector = '[role="menubar"], [role="menu"]'
-    const owner = registeredItems.value.find(item => item.index === current)?.el.closest(menuSelector)
-    return owner ? available.filter(item => item.el.closest(menuSelector) === owner) : available
+    const owner = registeredItems.value.find(item => item.index === current)?.el.closest(MENU_LEVEL_SELECTOR)
+    return owner ? available.filter(item => item.el.closest(MENU_LEVEL_SELECTOR) === owner) : available
+}
+
+function focusKeyboardItem(item: MenuItemEntry) {
+    focusItem(item.index)
+    if (props.mode !== 'horizontal' || item.el.closest(MENU_LEVEL_SELECTOR) !== rootRef.value) return
+
+    for (const [index, branch] of subMenuBranches) {
+        if (index !== item.index) branch.dismiss()
+    }
 }
 
 function focusNextItem(current: string) {
@@ -133,7 +144,7 @@ function focusNextItem(current: string) {
     if (available.length === 0) return
     const currentIndex = available.findIndex((i) => i.index === current)
     const nextIndex = currentIndex === -1 ? 0 : (currentIndex + 1) % available.length
-    focusItem(available[nextIndex].index)
+    focusKeyboardItem(available[nextIndex])
 }
 
 function focusPrevItem(current: string) {
@@ -141,20 +152,20 @@ function focusPrevItem(current: string) {
     if (available.length === 0) return
     const currentIndex = available.findIndex((i) => i.index === current)
     const prevIndex = currentIndex === -1 ? available.length - 1 : (currentIndex - 1 + available.length) % available.length
-    focusItem(available[prevIndex].index)
+    focusKeyboardItem(available[prevIndex])
 }
 
 function focusFirstItem(current?: string) {
     const available = getKeyboardItems(current)
     if (available.length > 0) {
-        focusItem(available[0].index)
+        focusKeyboardItem(available[0])
     }
 }
 
 function focusLastItem(current?: string) {
     const available = getKeyboardItems(current)
     if (available.length > 0) {
-        focusItem(available[available.length - 1].index)
+        focusKeyboardItem(available[available.length - 1])
     }
 }
 
@@ -166,19 +177,27 @@ function setSubMenuOpen(index: string, open: boolean) {
     openedMenus.value = next
 }
 
-function openSubMenu(index: string) {
+function openSubMenu(index: string, focusLast = false) {
     setSubMenuOpen(index, true)
     const trigger = registeredItems.value.find((item) => item.index === index)?.el
     nextTick(() => {
         if (!trigger || !isElementFocused(trigger) || !openedMenus.value.has(index)) return
-        const children = subMenuChildren.get(index)
-        const firstChild = getAvailableItems().find((item) => children?.has(item.index))
-        if (firstChild) focusItem(firstChild.index)
+        const submenuId = trigger.getAttribute('aria-controls')
+        const children = getAvailableItems().filter((item) => item.el.closest(MENU_LEVEL_SELECTOR)?.id === submenuId)
+        const child = focusLast ? children.at(-1) : children[0]
+        if (child) focusItem(child.index)
     })
 }
 
 function closeSubMenu(index: string) {
-    setSubMenuOpen(index, false)
+    if (props.mode === 'horizontal') {
+        const root = subMenuBranches.get(index)?.root
+        for (const branch of subMenuBranches.values()) {
+            if (root?.contains(branch.root)) branch.dismiss()
+        }
+    } else {
+        setSubMenuOpen(index, false)
+    }
     focusItem(index)
 }
 
@@ -301,33 +320,56 @@ function expandActiveSubMenuChain(target: string) {
 }
 
 watch(() => props.defaultActive, (val) => {
-    activeIndex.value = val
-    if (val) expandActiveSubMenuChain(val)
+    if (pendingNavigation) pendingNavigation.canUpdateActive = false
+    setActiveItem(val)
 })
 
-function selectItem(index: string, route?: string | Record<string, unknown>) {
+function setActiveItem(index: string) {
     activeIndex.value = index
-    emit('select', index)
+    if (index) expandActiveSubMenuChain(index)
+}
 
-    expandActiveSubMenuChain(index)
-
-    if (props.router) {
-        const to = route || index
-        if (to) {
-            interface GlobalRouterProperties {
-                $router?: {
-                    push: (to: string | Record<string, unknown>) => Promise<unknown> | void
-                }
-            }
-            const router = (instance?.proxy as unknown as GlobalRouterProperties)?.$router ||
-                           (instance?.appContext.config.globalProperties as unknown as GlobalRouterProperties).$router
-            if (router) {
-                Promise.resolve(router.push(to)).catch(() => {})
-            } else {
-                console.warn('[BrutxUI Menu] router is true but vue-router was not found or is not available.')
-            }
+function selectItem(index: string, route?: string | Record<string, unknown>) {
+    pendingNavigation = undefined
+    const to = props.router ? route || index : undefined
+    interface GlobalRouterProperties {
+        $router?: {
+            push: (to: string | Record<string, unknown>) => Promise<unknown> | void
         }
     }
+    const router = (instance?.proxy as unknown as GlobalRouterProperties | undefined)?.$router ||
+        (instance?.appContext.config.globalProperties as GlobalRouterProperties | undefined)?.$router
+
+    if (!to || !router) {
+        setActiveItem(index)
+        emit('select', index)
+        if (to) console.warn('[BrutxUI Menu] router is true but vue-router was not found or is not available.')
+        return undefined
+    }
+
+    const selectedElement = registeredItems.value.find(item => item.index === index)?.el
+    const navigation = { canUpdateActive: true }
+    pendingNavigation = navigation
+    emit('select', index)
+
+    return (async () => {
+        let navigated = false
+        try {
+            const result = await router.push(to)
+            navigated = !(result instanceof Error)
+        } catch {
+            // 被拒绝的导航保留当前高亮项。
+        }
+
+        await nextTick()
+        if (pendingNavigation !== navigation) return false
+        pendingNavigation = undefined
+
+        const currentItem = registeredItems.value.find(item => item.el === selectedElement)
+        if (!currentItem) return false
+        if (navigated && navigation.canUpdateActive && props.router) setActiveItem(currentItem.index)
+        return true
+    })()
 }
 
 function toggleSubMenu(index: string) {

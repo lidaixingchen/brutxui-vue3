@@ -99,7 +99,7 @@ const tabIndex = computed(() => {
 
 const classes = computed(() => {
     return cn(
-        'flex items-center gap-2 px-4 py-2.5 rounded-brutal border-3 font-semibold transition-all duration-150 cursor-pointer select-none text-sm outline-none',
+        'flex items-center gap-2 px-4 py-2.5 rounded-brutal border-3 font-semibold transition-all duration-150 motion-reduce:transition-none cursor-pointer select-none text-sm outline-none',
         FOCUS_RING_CLASSES,
         menuItemLayoutVariants({ horizontal: context?.mode.value === 'horizontal' }),
         props.inset && 'pl-10',
@@ -113,9 +113,17 @@ const classes = computed(() => {
 
 function handleClick() {
     if (props.disabled) return
-    context?.selectItem(props.index, props.route)
+    const navigation = context?.selectItem(props.index, props.route)
     context?.focusItem(props.index)
-    parentSubMenu?.notifyItemSelected()
+    if (!parentSubMenu) return
+    if (!navigation) {
+        parentSubMenu.notifyItemSelected()
+        return
+    }
+    // 横向子菜单关闭时会卸载菜单项，等路由结果确认登记后再关闭。
+    void navigation.then((isCurrent) => {
+        if (isCurrent) parentSubMenu.notifyItemSelected()
+    })
 }
 
 function handleFocus() {
@@ -126,28 +134,31 @@ function handleFocus() {
 
 function handleKeydown(e: KeyboardEvent) {
     if (props.disabled) return
-    const isHorizontal = context?.mode.value === 'horizontal'
+    const isHorizontalMenubar = context?.mode.value === 'horizontal' && !parentSubMenu
 
     switch (e.key) {
         case 'ArrowDown':
+            if (isHorizontalMenubar) break
             e.preventDefault()
             context?.focusNextItem(props.index)
             break
         case 'ArrowUp':
+            if (isHorizontalMenubar) break
             e.preventDefault()
             context?.focusPrevItem(props.index)
             break
         case 'ArrowRight':
-            e.preventDefault()
-            if (isHorizontal) {
+            if (isHorizontalMenubar) {
+                e.preventDefault()
                 context?.focusNextItem(props.index)
             }
             break
         case 'ArrowLeft':
-            e.preventDefault()
-            if (isHorizontal) {
+            if (isHorizontalMenubar) {
+                e.preventDefault()
                 context?.focusPrevItem(props.index)
             } else if (parentSubMenu?.closeAndFocusTrigger) {
+                e.preventDefault()
                 parentSubMenu.closeAndFocusTrigger()
             }
             break

@@ -71,7 +71,7 @@ const active = ref('home')
 
 ### 路由联动
 
-设置 `router` 属性为 `true` 后，点击 `MenuItem` 会自动利用 Vue Router 进行路由跳转。绑定的目标可以是 `route` 属性，如果没有指定，则默认使用菜单项的 `index` 作为路径。
+设置 `router` 属性为 `true` 后，点击 `MenuItem` 会自动利用 Vue Router 进行路由跳转。绑定的目标可以是 `route` 属性，如果没有指定，则默认使用菜单项的 `index` 作为路径。导航成功后更新高亮。请求待定或失败时保留当前高亮，`select` 仍会在用户激活菜单项时发出。
 
 ```vue
 <template>
@@ -105,7 +105,7 @@ const active = ref('home')
 
 ## 可访问性
 
-- **键盘操作**使用方向键在可用菜单项之间移动焦点，使用 `Enter` 或 `Space` 激活菜单项或切换子菜单。横向菜单用 `ArrowDown` 进入子菜单，用 `Escape` 关闭焦点所在的子菜单并将焦点移回其触发器。纵向菜单用 `ArrowRight` 进入子菜单，用 `ArrowLeft` 收起并返回触发器。
+- **键盘操作**使用方向键在可用菜单项之间移动焦点，使用 `Enter` 或 `Space` 激活菜单项或切换子菜单。横向菜单在顶层用左右方向键移动，离开旧分支时收起该分支。顶层触发器用 `ArrowDown` 进入子菜单首项，用 `ArrowUp` 进入末项。纵向顶层和各级子菜单的上下方向键在当前层级内循环。`ArrowRight` 进入下一层，`ArrowLeft` 返回上一级触发器。横向菜单也可以用 `Escape` 收起焦点所在的子菜单并回到触发器。
 - 横向菜单可**悬停**展开子菜单，键盘焦点保持在原位。在菜单外按 `Escape` 可以关闭悬停展开的子菜单，并保留原有焦点。子菜单因指针离开而收起时，若焦点仍在其中，则返回触发器。
 - **ARIA 属性**：根组件自动设置 `role="menubar"`，各菜单项使用 `role="menuitem"`。子菜单触发器自动管理 `aria-haspopup="true"` 和 `aria-expanded` 属性。
 - **动效降级**：垂直模式下的折叠动画支持 `prefers-reduced-motion` 自动降级（如适用）。

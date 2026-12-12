@@ -105,7 +105,6 @@ describe('TabsList', () => {
             },
         })
         expect(wrapper.classes()).toContain('flex-col')
-        expect(wrapper.attributes('data-orientation')).toBe('vertical')
     })
 
     it('prefers props orientation over injection', () => {
@@ -119,7 +118,6 @@ describe('TabsList', () => {
             },
         })
         expect(wrapper.classes()).not.toContain('flex-col')
-        expect(wrapper.attributes('data-orientation')).toBe('horizontal')
     })
 })
 

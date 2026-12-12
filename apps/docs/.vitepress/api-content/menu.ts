@@ -11,15 +11,15 @@ const content = {
             props: describe({
                 mode: ['设置菜单项的排列方向，可选水平或垂直。', 'Sets the menu item layout direction to horizontal or vertical.'],
                 defaultActive: ['设置初始高亮菜单项的 index；该值也用于初始化当前激活项。', 'Sets the index of the initially highlighted menu item and initializes the active item.'],
-                router: ['启用后，带 route 的菜单项会通过 vue-router 进行导航。', 'When enabled, menu items with route navigate through vue-router.'],
+                router: ['启用后，通过 Vue Router 导航至菜单项的 route 或 index，导航成功后更新高亮。', 'Navigates to each item’s route or index through Vue Router and updates the highlight after successful navigation.'],
                 class: ['追加到菜单根元素的 CSS 类。', 'CSS classes added to the menu root element.'],
             }),
-            events: describe({ select: ['菜单项被选中时发出其 index。', 'Emits the selected menu item’s index.'] }),
+            events: describe({ select: ['用户激活菜单项时发出其 index。', 'Emits the item’s index when the user activates it.'] }),
             slots: describe({ default: ['菜单内容，通常包含 MenuItem 和 SubMenu。', 'Menu content, typically MenuItem and SubMenu components.'] }),
         },
         MenuItem: {
             props: describe({
-                index: ['菜单项唯一标识，用于激活状态和 select 事件；路由模式下也用于匹配当前路由。', 'Unique item identifier used for active state and the select event; router mode also uses it to match the current route.'],
+                index: ['菜单项唯一标识，用于高亮和 select 事件。路由模式下可用作默认导航目标。', 'Unique item identifier for highlighting and the select event. It also serves as the default navigation target in router mode.'],
                 disabled: ['禁用该菜单项的选择和导航交互。', 'Disables selection and navigation for this menu item.'],
                 route: ['路由模式下点击此项要导航到的路径或路由对象。', 'The path or route object to navigate to when this item is clicked in router mode.'],
                 inset: ['缩进菜单项内容，使其与含图标的项对齐。', 'Indents the item content to align it with items that include icons.'],

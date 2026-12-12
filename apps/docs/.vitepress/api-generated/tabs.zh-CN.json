@@ -465,7 +465,7 @@
             ],
             "references": []
           },
-          "description": "覆盖标签列表自身的布局样式与 data-orientation，不改变根 Tabs 的键盘方向设置。",
+          "description": "覆盖标签列表的排列样式。方向键行为、aria-orientation 和 data-orientation 由根 Tabs 决定。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tabs/TabsList.vue",

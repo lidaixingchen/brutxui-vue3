@@ -39,7 +39,7 @@ const content = {
             props: {
                 size: { zh: '标签列表容器的尺寸变体。', en: 'The size variant of the tab list container.' },
                 orientation: {
-                    zh: '覆盖标签列表自身的布局样式与 data-orientation，不改变根 Tabs 的键盘方向设置。', en: 'Overrides the list layout styles and data-orientation without changing the root Tabs keyboard orientation.',
+                    zh: '覆盖标签列表的排列样式。方向键行为、aria-orientation 和 data-orientation 由根 Tabs 决定。', en: 'Overrides the visual arrangement of the list. The root Tabs sets arrow-key behavior, aria-orientation, and data-orientation.',
                     fallback: { 'zh-CN': '依次使用此属性、父 Tabs 注入的方向、horizontal。', en: 'Resolves from this prop, then the parent Tabs orientation, then horizontal.' },
                 },
                 class: { zh: '合并到标签列表容器的自定义 CSS 类。', en: 'Custom CSS classes merged onto the tab list container.' },

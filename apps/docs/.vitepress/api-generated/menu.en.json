@@ -89,7 +89,7 @@
             ],
             "references": []
           },
-          "description": "When enabled, menu items with route navigate through vue-router.",
+          "description": "Navigates to each item’s route or index through Vue Router and updates the highlight after successful navigation.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/menu/Menu.vue",
@@ -153,7 +153,7 @@
             "literals": [],
             "references": []
           },
-          "description": "Emits the selected menu item’s index.",
+          "description": "Emits the item’s index when the user activates it.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/menu/Menu.vue"
@@ -196,7 +196,7 @@
             "literals": [],
             "references": []
           },
-          "description": "Unique item identifier used for active state and the select event; router mode also uses it to match the current route.",
+          "description": "Unique item identifier for highlighting and the select event. It also serves as the default navigation target in router mode.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/menu/MenuItem.vue",

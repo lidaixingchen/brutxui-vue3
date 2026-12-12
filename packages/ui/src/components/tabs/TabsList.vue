@@ -22,15 +22,15 @@ const props = withDefaults(defineProps<TabsListProps>(), {
 
 const injectedOrientation = inject(TABS_ORIENTATION_KEY, null)
 
-const resolvedOrientation = computed(() => props.orientation ?? injectedOrientation?.value ?? 'horizontal')
+const layoutOrientation = computed(() => props.orientation ?? injectedOrientation?.value ?? 'horizontal')
 
 const classes = computed(() =>
-    cn(tabsListVariants({ size: props.size, orientation: resolvedOrientation.value }), props.class)
+    cn(tabsListVariants({ size: props.size, orientation: layoutOrientation.value }), props.class)
 )
 </script>
 
 <template>
-    <TabsListPrimitive :class="classes" :data-orientation="resolvedOrientation">
+    <TabsListPrimitive :class="classes">
         <slot />
     </TabsListPrimitive>
 </template>

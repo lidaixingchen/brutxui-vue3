@@ -35,7 +35,9 @@ export interface MenuRuntimeContext extends MenuContext {
     tabStopIndex: ComputedRef<string | null>
     focusFirstItem: (current?: string) => void
     focusLastItem: (current?: string) => void
+    openSubMenu: (index: string, focusLast?: boolean) => void
     unregisterItem: (index: string, restoreFocus?: boolean) => void
+    selectItem: (index: string, route?: string | Record<string, unknown>) => Promise<boolean> | undefined
     registerSubMenuBranch: (index: string, branch: SubMenuBranch) => void
     setHorizontalSubMenuOpen: (index: string, open: boolean) => void
 }

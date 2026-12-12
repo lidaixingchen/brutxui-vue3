@@ -285,11 +285,12 @@ function handleTriggerFocus() {
 function handleTriggerKeydown(e: KeyboardEvent) {
     if (props.disabled) return
     const isHorizontal = !isVertical.value
+    const isHorizontalMenubar = isHorizontal && !parentSubMenu
 
     switch (e.key) {
         case 'ArrowDown':
             e.preventDefault()
-            if (isHorizontal) {
+            if (isHorizontalMenubar) {
                 isOpenClick.value = true
                 context?.openSubMenu(props.index)
             } else {
@@ -298,19 +299,25 @@ function handleTriggerKeydown(e: KeyboardEvent) {
             break
         case 'ArrowUp':
             e.preventDefault()
-            context?.focusPrevItem(props.index)
+            if (isHorizontalMenubar) {
+                isOpenClick.value = true
+                context?.openSubMenu(props.index, true)
+            } else {
+                context?.focusPrevItem(props.index)
+            }
             break
         case 'ArrowRight':
             e.preventDefault()
-            if (isHorizontal) {
+            if (isHorizontalMenubar) {
                 context?.focusNextItem(props.index)
             } else {
+                if (isHorizontal) isOpenClick.value = true
                 context?.openSubMenu(props.index)
             }
             break
         case 'ArrowLeft':
             e.preventDefault()
-            if (isHorizontal) {
+            if (isHorizontalMenubar) {
                 context?.focusPrevItem(props.index)
             } else if (parentSubMenu?.closeAndFocusTrigger) {
                 parentSubMenu.closeAndFocusTrigger()

@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { DialogRoot, DialogTrigger } from 'reka-ui'
 import { Menu } from '@lucide/vue'
 import { cn, isSafeNavigationHref } from '@/lib/utils'
+import { getResizeObserverCtor } from '@/lib/env'
 import { useLocale } from '@/composables/useLocale'
 import { iconSizeVariants, type IconSize } from '@/lib/icon-size-variants'
 import Button from '../button/Button.vue'
@@ -51,6 +52,57 @@ const navigationItems = computed(() => props.navItems.map(({ label, href }) => (
 })))
 
 const navigationDrawerOpen = ref(false)
+const headerRef = ref<HTMLElement | null>(null)
+const containerRef = ref<HTMLElement | null>(null)
+const drawerTrigger = ref<InstanceType<typeof Button> | null>(null)
+const CTA_FOCUS_KEY = 'cta'
+let drawerFocusKey: string | null = null
+let containerObserver: ResizeObserver | undefined
+
+function isDesktopLayout() {
+    const trigger = drawerTrigger.value?.$el
+    // 读取容器查询对触发器的实际结果，保持关闭行为和 CSS 使用同一个断点。
+    return trigger instanceof HTMLElement && trigger.ownerDocument.defaultView?.getComputedStyle(trigger).display === 'none'
+}
+
+onMounted(() => {
+    const ResizeObserver = getResizeObserverCtor()
+    if (!ResizeObserver || !containerRef.value) return
+
+    containerObserver = new ResizeObserver(() => {
+        if (!navigationDrawerOpen.value || !isDesktopLayout()) return
+        drawerFocusKey = headerRef.value?.ownerDocument.activeElement
+            ?.closest('[data-header-drawer-item]')?.getAttribute('data-header-drawer-item') ?? null
+        navigationDrawerOpen.value = false
+    })
+    containerObserver.observe(containerRef.value)
+})
+
+onBeforeUnmount(() => containerObserver?.disconnect())
+
+async function restoreNavigationFocus(event: Event) {
+    const focusKey = drawerFocusKey
+    drawerFocusKey = null
+    const header = headerRef.value
+    if (!header || !isDesktopLayout()) return
+
+    event.preventDefault()
+    // 焦点作用域发出事件时，抽屉焦点可能还没有随节点一同移除。
+    await nextTick()
+    if (navigationDrawerOpen.value || !header.isConnected) return
+    const { activeElement, body } = header.ownerDocument
+    if (activeElement !== body && activeElement !== drawerTrigger.value?.$el) return
+    if (!isDesktopLayout()) {
+        drawerTrigger.value?.$el.focus()
+        return
+    }
+
+    const items = [...header.querySelectorAll<HTMLElement>('nav a[href], nav button, .header-section-actions a[href], .header-section-actions button')]
+        .filter(item => !item.matches(':disabled, [aria-disabled="true"]') && item.getClientRects().length > 0)
+    const target = items.find(item => focusKey !== null && item.getAttribute('data-header-desktop-item') === focusKey)
+        ?? items[0] ?? header
+    target.focus()
+}
 
 // 抽屉内的导航/CTA：先关闭抽屉再通知父组件，
 // 父级监听器同步抛错也不会让用户卡在打开状态
@@ -76,9 +128,9 @@ const menuIconClasses = computed(() => iconSizeVariants({ size: props.iconSize }
 </script>
 
 <template>
-    <header :class="rootClasses">
+    <header ref="headerRef" :class="rootClasses" tabindex="-1">
         <DialogRoot v-model:open="navigationDrawerOpen">
-            <div class="@container/header-section header-section-inner mx-auto flex min-h-16 w-full max-w-7xl flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 md:px-6">
+            <div ref="containerRef" class="@container/header-section header-section-inner mx-auto flex min-h-16 w-full max-w-7xl flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 md:px-6">
                 <div class="header-section-brand min-w-0 flex-1 basis-40 @4xl/header-section:flex-none">
                     <slot name="header">
                         <span class="block truncate text-xl font-black tracking-tight text-brutal-fg">
@@ -92,6 +144,7 @@ const menuIconClasses = computed(() => iconSizeVariants({ size: props.iconSize }
                         <Button
                             v-for="(item, index) in navigationItems"
                             :key="index"
+                            :data-header-desktop-item="index"
                             type="button"
                             :as-child="Boolean(item.href)"
                             variant="ghost"
@@ -111,6 +164,7 @@ const menuIconClasses = computed(() => iconSizeVariants({ size: props.iconSize }
                             type="button"
                             variant="primary"
                             size="sm"
+                            :data-header-desktop-item="CTA_FOCUS_KEY"
                             class="header-section-cta h-auto min-h-9 max-w-full min-w-0 whitespace-normal break-words"
                             @click="emit('cta-click')"
                         >
@@ -121,6 +175,7 @@ const menuIconClasses = computed(() => iconSizeVariants({ size: props.iconSize }
                     <!-- DialogTrigger 位于 DialogRoot 内，自动获得 aria-haspopup/aria-expanded/aria-controls 与焦点管理 -->
                     <DialogTrigger as-child>
                         <Button
+                            ref="drawerTrigger"
                             type="button"
                             variant="outline"
                             size="sm"
@@ -133,15 +188,16 @@ const menuIconClasses = computed(() => iconSizeVariants({ size: props.iconSize }
                 </div>
             </div>
 
-            <SheetContent side="right">
+            <SheetContent side="right" @close-auto-focus="restoreNavigationFocus">
                 <SheetHeader>
-                <SheetTitle class="break-words">{{ resolvedLogoText }}</SheetTitle>
+                    <SheetTitle class="break-words">{{ resolvedLogoText }}</SheetTitle>
                     <SheetDescription>{{ menuLabel }}</SheetDescription>
                 </SheetHeader>
                 <nav class="flex flex-col gap-2 py-4">
                     <Button
                         v-for="(item, index) in navigationItems"
                         :key="index"
+                        :data-header-drawer-item="index"
                         type="button"
                         :as-child="Boolean(item.href)"
                         variant="ghost"
@@ -157,6 +213,7 @@ const menuIconClasses = computed(() => iconSizeVariants({ size: props.iconSize }
                     <Button
                         type="button"
                         variant="primary"
+                        :data-header-drawer-item="CTA_FOCUS_KEY"
                         class="w-full whitespace-normal break-words"
                         @click="handleCtaClick"
                     >

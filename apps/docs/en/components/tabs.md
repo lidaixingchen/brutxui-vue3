@@ -47,7 +47,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from 'brutx-ui-vue/tabs'
 
 Set the `orientation` prop on `Tabs` to `vertical` for a vertical layout. In vertical mode, `TabsList` automatically switches to a vertical arrangement (`flex-col`), making it suitable for sidebar navigation and similar scenarios.
 
-The `orientation` prop is passed to child components via dependency injection, so `TabsList` automatically adapts to the direction without needing to be set individually. If you need to override the direction on a single `TabsList`, you can set its `orientation` prop directly.
+`TabsList` inherits the root `Tabs` orientation by default. Setting `orientation` on `TabsList` changes only the visual arrangement. Arrow-key behavior, `aria-orientation`, and `data-orientation` follow the root `Tabs` orientation.
 
 ```vue
 <script setup>
@@ -264,5 +264,5 @@ import {
 
 ## Accessibility
 
-- **Keyboard**: Arrow keys navigate between tab triggers
+- **Keyboard**: Use Left and Right when the root `Tabs` is horizontal and Up and Down when it is vertical
 - **ARIA Attributes**: Tab content is associated with its trigger via ARIA attributes; the active tab has `aria-selected="true"`

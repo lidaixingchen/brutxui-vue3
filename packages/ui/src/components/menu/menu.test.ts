@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { nextTick, ref } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import Menu from './Menu.vue'
@@ -258,30 +258,174 @@ describe('Menu', () => {
         expect(item.classes()).toContain('bg-brutal-primary')
     })
 
-    it('catches and suppresses router.push rejections when router is enabled', async () => {
-        const pushMock = vi.fn().mockRejectedValue(new Error('Navigation cancelled'))
+    it('keeps the last active menu item when navigation fails', async () => {
+        const push = vi.fn()
+            .mockRejectedValueOnce(new Error('Navigation rejected'))
+            .mockResolvedValueOnce(new Error('Navigation cancelled'))
+            .mockResolvedValueOnce(undefined)
         wrapper = mount({
             components: { Menu, MenuItem },
             template: `
-                <Menu router default-active="1">
-                    <MenuItem index="/home" id="home-item">Home</MenuItem>
+                <Menu router default-active="/home">
+                    <MenuItem index="/home" id="home">Home</MenuItem>
+                    <MenuItem index="admin" id="admin" route="/admin">Admin</MenuItem>
                 </Menu>
-            `
+            `,
+        }, { global: { config: { globalProperties: { $router: { push } } } } })
+        const home = wrapper.get('#home')
+        const admin = wrapper.get('#admin')
+
+        for (const failedAttempt of [1, 2]) {
+            await admin.trigger('click')
+            await flushPromises()
+            expect(push).toHaveBeenNthCalledWith(failedAttempt, '/admin')
+            expect(home.classes()).toContain('bg-brutal-primary')
+            expect(admin.classes()).not.toContain('bg-brutal-primary')
+        }
+
+        await admin.trigger('click')
+        await flushPromises()
+        expect(admin.classes()).toContain('bg-brutal-primary')
+        expect(wrapper.getComponent(Menu).emitted('select')).toEqual([['admin'], ['admin'], ['admin']])
+    })
+
+    it('disregards navigation results superseded by a later selection or default-active update', async () => {
+        let completeEarlier!: () => void
+        let completeLater!: () => void
+        let completeSuperseded!: () => void
+        const push = vi.fn()
+            .mockReturnValueOnce(new Promise<void>(resolve => { completeEarlier = resolve }))
+            .mockReturnValueOnce(new Promise<void>(resolve => { completeLater = resolve }))
+            .mockReturnValueOnce(new Promise<void>(resolve => { completeSuperseded = resolve }))
+        const defaultActive = ref('/home')
+        wrapper = mount({
+            components: { Menu, MenuItem },
+            setup: () => ({ defaultActive }),
+            template: `
+                <Menu router :default-active="defaultActive">
+                    <MenuItem index="/home" id="home">Home</MenuItem>
+                    <MenuItem index="/admin" id="admin">Admin</MenuItem>
+                    <MenuItem index="/help" id="help">Help</MenuItem>
+                </Menu>
+            `,
+        }, { global: { config: { globalProperties: { $router: { push } } } } })
+        const home = wrapper.get('#home')
+        const admin = wrapper.get('#admin')
+        const help = wrapper.get('#help')
+
+        await admin.trigger('click')
+        await help.trigger('click')
+        expect(home.classes()).toContain('bg-brutal-primary')
+        completeLater()
+        await flushPromises()
+        completeEarlier()
+        await flushPromises()
+        expect(help.classes()).toContain('bg-brutal-primary')
+
+        await admin.trigger('click')
+        defaultActive.value = '/help'
+        await nextTick()
+        completeSuperseded()
+        await flushPromises()
+        expect(help.classes()).toContain('bg-brutal-primary')
+        expect(admin.classes()).not.toContain('bg-brutal-primary')
+    })
+
+    it('highlights the current index of the item that initiated navigation', async () => {
+        let completeNavigation!: () => void
+        const push = vi.fn(() => new Promise<void>(resolve => { completeNavigation = resolve }))
+        const index = ref('/admin')
+        wrapper = mount({
+            components: { Menu, MenuItem },
+            setup: () => ({ index }),
+            template: `
+                <Menu router default-active="/home">
+                    <MenuItem index="/home" id="home">Home</MenuItem>
+                    <MenuItem :index="index" id="selected">Admin</MenuItem>
+                    <MenuItem v-if="index !== '/admin'" index="/admin" id="replacement">Other admin item</MenuItem>
+                </Menu>
+            `,
+        }, { global: { config: { globalProperties: { $router: { push } } } } })
+
+        const selected = wrapper.get('#selected')
+        await selected.trigger('click')
+        expect(push).toHaveBeenCalledWith('/admin')
+        expect(wrapper.get('#home').classes()).toContain('bg-brutal-primary')
+
+        index.value = '/settings'
+        completeNavigation()
+        await flushPromises()
+        expect(wrapper.get('#selected').element).toBe(selected.element)
+        expect(selected.classes()).toContain('bg-brutal-primary')
+        expect(wrapper.get('#replacement').classes()).not.toContain('bg-brutal-primary')
+        expect(wrapper.getComponent(Menu).emitted('select')).toEqual([['/admin']])
+    })
+
+    it('ignores successful navigation after the initiating item unmounts', async () => {
+        let completeNavigation!: () => void
+        const push = vi.fn(() => new Promise<void>(resolve => { completeNavigation = resolve }))
+        const showingOriginal = ref(true)
+        wrapper = mount({
+            components: { Menu, MenuItem },
+            setup: () => ({ showingOriginal }),
+            template: `
+                <Menu router default-active="/home">
+                    <MenuItem index="/home" id="home">Home</MenuItem>
+                    <MenuItem v-if="showingOriginal" index="/admin" id="original">Admin</MenuItem>
+                    <MenuItem v-else index="/admin" id="replacement">New admin entry</MenuItem>
+                </Menu>
+            `,
+        }, { global: { config: { globalProperties: { $router: { push } } } } })
+
+        await wrapper.get('#original').trigger('click')
+        showingOriginal.value = false
+        await nextTick()
+        expect(wrapper.find('#original').exists()).toBe(false)
+        completeNavigation()
+        await flushPromises()
+
+        expect(wrapper.get('#home').classes()).toContain('bg-brutal-primary')
+        expect(wrapper.get('#replacement').classes()).not.toContain('bg-brutal-primary')
+    })
+
+    it.each(['success', 'failure', 'external update'])('closes a horizontal submenu when navigation settles (%s)', async (result) => {
+        let settleNavigation!: () => void
+        const push = vi.fn(() => new Promise<void>((resolve, reject) => {
+            settleNavigation = result === 'failure' ? () => reject(new Error('Navigation rejected')) : resolve
+        }))
+        const defaultActive = ref('/home')
+        wrapper = mount({
+            components: { Menu, MenuItem, SubMenu },
+            setup: () => ({ defaultActive }),
+            template: `
+                <Menu router mode="horizontal" :default-active="defaultActive">
+                    <MenuItem index="/home" id="home">Home</MenuItem>
+                    <MenuItem index="/help" id="help">Help</MenuItem>
+                    <SubMenu index="admin" title="Administration" id="admin">
+                        <MenuItem index="/admin/settings" id="settings">Settings</MenuItem>
+                    </SubMenu>
+                </Menu>
+            `,
         }, {
-            global: {
-                config: {
-                    globalProperties: {
-                        $router: {
-                            push: pushMock,
-                        },
-                    },
-                },
-            },
+            attachTo: document.body,
+            global: { config: { globalProperties: { $router: { push } } } },
         })
 
-        await wrapper.find('#home-item').trigger('click')
-        await nextTick()
-        expect(pushMock).toHaveBeenCalledWith('/home')
+        const trigger = wrapper.get('#admin [aria-haspopup]')
+        await trigger.trigger('click')
+        await wrapper.get('#settings').trigger('click')
+        expect(trigger.attributes('aria-expanded')).toBe('true')
+        expect(wrapper.get('#home').classes()).toContain('bg-brutal-primary')
+        if (result === 'external update') defaultActive.value = '/help'
+
+        settleNavigation()
+        await flushPromises()
+        expect(trigger.attributes('aria-expanded')).toBe('false')
+        expect(wrapper.get('#home').classes().includes('bg-brutal-primary')).toBe(result === 'failure')
+        expect(wrapper.get('#help').classes().includes('bg-brutal-primary')).toBe(result === 'external update')
+
+        await trigger.trigger('click')
+        expect(wrapper.get('#settings').classes().includes('bg-brutal-primary')).toBe(result === 'success')
     })
 
     it('migrates activeIndex when active MenuItem index changes dynamically', async () => {

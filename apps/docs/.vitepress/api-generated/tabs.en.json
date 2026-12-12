@@ -465,7 +465,7 @@
             ],
             "references": []
           },
-          "description": "Overrides the list layout styles and data-orientation without changing the root Tabs keyboard orientation.",
+          "description": "Overrides the visual arrangement of the list. The root Tabs sets arrow-key behavior, aria-orientation, and data-orientation.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tabs/TabsList.vue",

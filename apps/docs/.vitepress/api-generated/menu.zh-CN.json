@@ -89,7 +89,7 @@
             ],
             "references": []
           },
-          "description": "启用后，带 route 的菜单项会通过 vue-router 进行导航。",
+          "description": "启用后，通过 Vue Router 导航至菜单项的 route 或 index，导航成功后更新高亮。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/menu/Menu.vue",
@@ -153,7 +153,7 @@
             "literals": [],
             "references": []
           },
-          "description": "菜单项被选中时发出其 index。",
+          "description": "用户激活菜单项时发出其 index。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/menu/Menu.vue"
@@ -196,7 +196,7 @@
             "literals": [],
             "references": []
           },
-          "description": "菜单项唯一标识，用于激活状态和 select 事件；路由模式下也用于匹配当前路由。",
+          "description": "菜单项唯一标识，用于高亮和 select 事件。路由模式下可用作默认导航目标。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/menu/MenuItem.vue",

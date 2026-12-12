@@ -71,7 +71,7 @@ const active = ref('home')
 
 ### Routing Mode
 
-Set `router` to `true` to auto-push routes on click. If `route` prop is not explicitly specified on a `MenuItem`, its `index` attribute will be used as the target path.
+Set `router` to `true` to auto-push routes on click. If `route` prop is not explicitly specified on a `MenuItem`, its `index` attribute will be used as the target path. The menu updates its highlight after successful navigation and keeps the current highlight while navigation is pending or fails. The `select` event fires when the user activates an item.
 
 ```vue
 <template>
@@ -103,7 +103,7 @@ Set `router` to `true` to auto-push routes on click. If `route` prop is not expl
 
 ## Accessibility
 
-- **Keyboard interaction** uses the arrow keys to move focus between available items and `Enter` or `Space` to activate an item or toggle a submenu. In horizontal menus, `ArrowDown` enters a submenu and `Escape` closes the submenu containing focus and returns focus to its trigger. In vertical menus, `ArrowRight` enters a submenu and `ArrowLeft` closes it and returns focus to its trigger.
+- **Keyboard interaction** uses the arrow keys to move focus between available items and `Enter` or `Space` to activate an item or toggle a submenu. In a horizontal menubar, Left and Right move through top-level items and close the branch being left. Down enters the first submenu item and Up enters the last. In a vertical menubar and each submenu, Up and Down wrap within the current level. Right opens the next level and Left closes it and returns focus to its trigger. In horizontal menus, Escape also closes the submenu containing focus and returns focus to its trigger.
 - **Hovering** over a horizontal submenu trigger can open the submenu while keyboard focus stays in place. Pressing `Escape` from outside the menu can dismiss a hover-opened submenu and keep focus where it is. If the submenu collapses when the pointer leaves and still contains focus, focus returns to its trigger.
 - **ARIA Attributes**: The root component automatically sets `role="menubar"`, and each menu item sets `role="menuitem"`. The submenu trigger automatically manages `aria-haspopup="true"` and `aria-expanded` attributes.
 - **Reduced Motion**: Fold animation in vertical mode respects `prefers-reduced-motion` settings and automatically downgrades (if applicable).
