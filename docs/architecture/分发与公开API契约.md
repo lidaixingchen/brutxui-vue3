@@ -55,7 +55,11 @@ BrutxUI 针对不同使用场景提供两种互补的分发与交付形态：
 
 `brutx-vue` 和 `brutx-vue/api` 公开相同的 [CLI API](../../packages/cli/src/api.ts)。`writeComponentFiles(context, items, options)` 接收 `ProjectContext`、注册表条目和可选写入选项。用 `ProjectContext.load(cwd)` 读取项目配置并解析文件系统与别名，也可用 `ProjectContext.load(cwd, { configOverride, fs })` 注入配置和文件系统。
 
-文件写入使用项目事务。保留结果时调用 `await result.transaction?.commit()`，撤销时调用 `await result.rollback()`。直接写入和合并都在事务结束前持有项目写锁。同一项目需要分批写入时，可通过 `options.transaction` 传入由该项目上下文创建的事务，完成整批后提交或回滚。自动回滚若有路径未恢复，错误会提供 `rollbackFailures` 和可重试回滚的 `transaction`。访问同一存储的文件系统适配器共用项目锁。适配器的 `rename` 必须拒绝覆盖非空目录。
+文件写入使用项目事务。保留结果时调用 `await result.transaction?.commit()`，撤销时调用 `await result.rollback()`。直接写入和合并都在事务结束前持有项目写锁。同一项目需要分批写入时，可通过 `options.transaction` 传入由该项目上下文创建的事务，等待各批及底层写入完成后再提交或回滚。
+
+写锁按真实项目路径协调。访问同一存储的文件系统适配器共用项目锁。同一目录的写入等待锁释放，嵌套目录间的写入冲突会提示在当前事务结束后重试。同一用户的 CLI 进程使用系统临时目录或 Windows 本地应用数据目录中的固定位置协调范围。适配器的 `rename` 必须拒绝覆盖非空目录。
+
+自动回滚若有路径未恢复，错误会提供 `rollbackFailures` 和可重试回滚的 `transaction`。重试继续恢复待处理的路径。事务创建的目录在清空后清理，目录中另外加入的文件会保留。磁盘目录删除暂存原目录，恢复时保留原文件的元数据和链接关系，遇到同名冲突会保留备份供重试。覆盖项目内符号链接时写入并恢复其真实目标，覆盖硬链接时原地恢复文件内容。原子替换和移除单个硬链接文件会报告写入错误。
 
 ---
 
