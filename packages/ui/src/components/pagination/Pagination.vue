@@ -235,19 +235,34 @@ function onPageChange(page: number) {
     }
 }
 
+const requestedPageSizes: number[] = []
+
+function clampCurrentPage() {
+    if (props.modelValue > computedTotalPages.value) {
+        emit('update:modelValue', computedTotalPages.value)
+    }
+}
+
+watch(() => props.pageSize, (size) => {
+    const index = requestedPageSizes.indexOf(size)
+    if (index < 0) {
+        requestedPageSizes.length = 0
+        return
+    }
+    requestedPageSizes.splice(0, index + 1)
+    if (props.totalPages === undefined) clampCurrentPage()
+})
+
 function onPageSizeChange(size: number) {
     if (props.disabled) return
 
-    emit('update:pageSize', size)
-    // 重新计算当前页，与 computedTotalPages 的优先级保持一致
-    const newTotalPages = props.totalPages !== undefined
-        ? props.totalPages
-        : props.total !== undefined && size > 0
-            ? Math.max(1, Math.ceil(props.total / size))
-            : computedTotalPages.value
-    if (props.modelValue > newTotalPages) {
-        emit('update:modelValue', newTotalPages)
+    if (size > 0 && size !== props.pageSize) {
+        if (!requestedPageSizes.includes(size)) requestedPageSizes.push(size)
+    } else {
+        requestedPageSizes.length = 0
     }
+    emit('update:pageSize', size)
+    if (props.totalPages !== undefined) clampCurrentPage()
 }
 
 function updateJumpValue(value: string) {

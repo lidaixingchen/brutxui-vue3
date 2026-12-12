@@ -66,14 +66,14 @@ export function useDataTableGridFocus({ visibleColumnCount, fixedColumnWidths, v
         revealGridCell(cell)
     }
 
-    function revealGridCell(cell: HTMLElement) {
+    function revealGridCell(cell: HTMLElement, target = cell) {
         if (cell.style.position === 'sticky' || gridColumnSpan(cell) === visibleColumnCount.value) return
         const scroller = cell.closest<HTMLElement>('[data-table-sticky-scroll], [data-table-horizontal-scroll]')
         if (!scroller || scroller.scrollWidth <= scroller.clientWidth) return
         const start = scroller.getBoundingClientRect().left + scroller.clientLeft
         const left = start + fixedColumnWidths.value.left
         const right = start + scroller.clientWidth - fixedColumnWidths.value.right
-        const bounds = cell.getBoundingClientRect()
+        const bounds = target.getBoundingClientRect()
         // 固定列覆盖了滚动区域的一部分，较宽的单元格按文字起始侧对齐。
         if (bounds.width > right - left) {
             scroller.scrollLeft += getComputedStyle(cell)?.direction === 'rtl' ? bounds.right - right : bounds.left - left
@@ -82,6 +82,14 @@ export function useDataTableGridFocus({ visibleColumnCount, fixedColumnWidths, v
         } else if (bounds.right > right) {
             scroller.scrollLeft += bounds.right - right
         }
+    }
+
+    function revealFocusedGridControl(event: FocusEvent) {
+        const target = event.target
+        const grid = event.currentTarget
+        if (!(target instanceof HTMLElement) || target.closest(GRID_ROOT) !== grid) return
+        const cell = target.closest<HTMLElement>(GRID_CELL)
+        if (cell && cell !== target) revealGridCell(cell, target)
     }
 
     function clearGridPosition() {
@@ -185,5 +193,5 @@ export function useDataTableGridFocus({ visibleColumnCount, fixedColumnWidths, v
         }
     }
 
-    return { moveGridFocus, focusMountedGridRow, resetGridFocus, clearGridPosition }
+    return { moveGridFocus, focusMountedGridRow, revealFocusedGridControl, resetGridFocus, clearGridPosition }
 }

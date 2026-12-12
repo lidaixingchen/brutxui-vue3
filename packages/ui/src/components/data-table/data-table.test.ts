@@ -1457,7 +1457,7 @@ describe('DataTable sortable filter keyboard bubbling', () => {
             document.body.appendChild(wrapper.element)
 
             try {
-                const header = wrapper.get<HTMLElement>('[data-table-width-key="column:name"][tabindex="0"]').element
+                const header = wrapper.get<HTMLElement>('[role="columnheader"][aria-label="Name"][tabindex="0"]').element
                 header.focus()
                 expect(document.activeElement).toBe(header)
 

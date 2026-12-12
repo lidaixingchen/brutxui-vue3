@@ -511,6 +511,7 @@ The data area uses `role="grid"`. Filtering and pagination sit outside the grid.
 
 - Press `Tab` to reach a header or another control. With a header or a cell focused, use the arrow keys to move by row or column. `Home` and `End` move to the edges of a row. Hold `Ctrl` or `Command` with `Home` or `End` to reach the first or last cell in the grid.
 - Press `Enter` or `Space` on a sortable header to change the sort direction. `aria-sort` indicates the direction. Inputs and buttons inside cells keep their own keyboard behavior.
+- Use a stable `row-key` for editable rows. When an edit changes the sort order and the row remains in the current results, the table keeps focus and selection in that row's editor. When you press `Tab` to reach a cell control, the table scrolls horizontally to clear any fixed column covering the control.
 - The select-all label identifies the current page, filtered results or entire dataset. Row checkboxes and expand buttons use `row-label` and fall back to the value identified by `row-key`. For a user table, try `:row-label="user => user.name"`. Rows expose their selection state with `aria-selected`.
 
 ## FAQ

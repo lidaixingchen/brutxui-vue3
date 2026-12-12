@@ -42,7 +42,7 @@ const content = {
                 'page-size-change': { zh: '用户在分页控件中选择每页行数时发出请求值。', en: 'Emits the requested page size when the user makes a selection in the pagination control.' },
                 'update:pageSize': { zh: '用户选择每页行数或调用 pagination.setPageSize 时发出请求值。受控时由父组件更新 pageSize 确认。', en: 'Emits the requested page size after a selection or a call to pagination.setPageSize. In controlled mode the parent confirms it by updating pageSize.' },
                 'expand-change': { zh: '点击展开按钮或调用 expand.toggleRow 时发出行数据及请求的展开状态。受控时由父组件更新 expandRowKeys 确认。', en: 'Emits the row and requested expansion state when the expansion button is clicked or expand.toggleRow is called. In controlled mode the parent confirms the change by updating expandRowKeys.' },
-                'row-click': { zh: 'rowClickable 启用时，行被鼠标点击或按 Enter 激活后发出行数据；事件来自按钮、输入框、链接等交互元素时跳过。', en: 'When rowClickable is enabled, emits row data after a pointer click or Enter activation; events originating inside buttons, inputs, links, or other interactive elements are ignored.' },
+                'row-click': { zh: 'rowClickable 启用时，点击行或按 Enter 激活行会发出行数据。滑块、可编辑区域、按钮等单元格控件独立处理交互。', en: 'When rowClickable is enabled, a pointer click or Enter activation on the row emits its data. Cell controls such as sliders, editable regions, and buttons handle their own interactions.' },
                 export: { zh: '表格导出控件操作时发出所选格式和当前选中行数组。', en: 'Emits the selected format and current selected-row array when a table export control is activated.' },
             },
             slots: {

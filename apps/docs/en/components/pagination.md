@@ -84,6 +84,8 @@ const pageSize = ref(10)
 </template>
 ```
 
+When the page count comes from `total` and `pageSize`, the selector first emits `update:pageSize`. Bind `v-model:page-size` to accept immediately, or use `:page-size` and `@update:page-size` to decide when to accept in the parent. Once the parent passes back the requested size, the component emits `update:modelValue` for the last page if the current page is out of range. Until then, pagination uses the effective page size.
+
 ### Without Page Numbers
 
 When `showPageNumbers` is set to `false`, the component displays a counter showing the current page and total pages (e.g., "3 / 10") instead of page number buttons.

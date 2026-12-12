@@ -1043,7 +1043,7 @@
             "literals": [],
             "references": []
           },
-          "description": "When rowClickable is enabled, emits row data after a pointer click or Enter activation; events originating inside buttons, inputs, links, or other interactive elements are ignored.",
+          "description": "When rowClickable is enabled, a pointer click or Enter activation on the row emits its data. Cell controls such as sliders, editable regions, and buttons handle their own interactions.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/data-table/DataTable.vue"

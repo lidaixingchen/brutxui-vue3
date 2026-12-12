@@ -516,7 +516,7 @@
             "literals": [],
             "references": []
           },
-          "description": "点击页码或导航按钮、提交有效跳页值时发出目标页码；改变每页条数导致当前页超出范围时也会发出调整后的页码。",
+          "description": "翻页或提交有效跳页值时发出目标页码。总页数由条数计算时，父组件传回请求的每页条数后，如果当前页超出范围，则发出最后一页的页码。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/pagination/Pagination.vue"
@@ -533,7 +533,7 @@
             "literals": [],
             "references": []
           },
-          "description": "页大小选择器改变时发出新的每页条数。",
+          "description": "页大小选择器发出的每页条数更新请求。父组件通过 pageSize 指定实际生效的条数。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/pagination/Pagination.vue"

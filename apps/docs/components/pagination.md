@@ -83,6 +83,8 @@ const pageSize = ref(10)
 </template>
 ```
 
+通过 `total` 和 `pageSize` 计算总页数时，选择器先发出 `update:pageSize`。使用 `v-model:page-size` 可直接接受，使用 `:page-size` 和 `@update:page-size` 可由父组件决定何时接受。父组件传回请求的条数后，如果当前页已超出范围，组件会通过 `update:modelValue` 请求切换到最后一页。在等待期间，页码仍按当前生效的条数计算。
+
 ### 不显示页码
 
 当设置 `showPageNumbers` 为 `false` 时，组件会显示当前页码与总页数的计数器（如 "3 / 10"），而不是页码按钮。

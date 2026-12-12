@@ -72,7 +72,7 @@ export const dataTableHeadVariants = cva(
 
 export const dataTableRowVariants = cva(
     [
-        'group/row transition-all duration-150',
+        'group/row transition-all duration-150 motion-reduce:transition-none',
         brutalHoverLift,
     ],
     {

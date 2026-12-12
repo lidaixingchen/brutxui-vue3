@@ -516,7 +516,7 @@
             "literals": [],
             "references": []
           },
-          "description": "Emits the target page when a page or navigation button is used or a valid jump is submitted. Also emits an adjusted page when a page-size change places the current page out of range.",
+          "description": "Emits the target page when navigating or submitting a valid jump. When the page count is calculated from the item count, emits the last page if the current page is out of range after the parent passes back the requested page size.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/pagination/Pagination.vue"
@@ -533,7 +533,7 @@
             "literals": [],
             "references": []
           },
-          "description": "Emits the new item count per page when the page-size selector changes.",
+          "description": "Requests a page-size update from the selector. The parent sets the effective item count through pageSize.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/pagination/Pagination.vue"

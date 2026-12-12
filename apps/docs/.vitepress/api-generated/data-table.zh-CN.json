@@ -1043,7 +1043,7 @@
             "literals": [],
             "references": []
           },
-          "description": "rowClickable 启用时，行被鼠标点击或按 Enter 激活后发出行数据；事件来自按钮、输入框、链接等交互元素时跳过。",
+          "description": "rowClickable 启用时，点击行或按 Enter 激活行会发出行数据。滑块、可编辑区域、按钮等单元格控件独立处理交互。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/data-table/DataTable.vue"

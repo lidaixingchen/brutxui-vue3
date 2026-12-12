@@ -112,3 +112,98 @@ it('布局重新显示条数选择器时保持菜单收起', async () => {
     await expect.element(trigger).toHaveAttribute('aria-expanded', 'false')
     await expect.element(page.getByRole('listbox')).not.toBeInTheDocument()
 })
+
+it.each(['one-way', 'refuse', 'delay', 'accept'] as const)('容量请求由父级 %s 时，页码按已生效容量收敛', async (policy) => {
+    const initialPage = 9
+    const initialSize = 10
+    const requestedSize = 50
+    const total = 100
+    const currentPage = ref(initialPage)
+    const pageSize = ref(initialSize)
+    const sizeChange = vi.fn((size: number) => {
+        if (policy === 'accept') pageSize.value = size
+    })
+    const pageChange = vi.fn((value: number) => { currentPage.value = value })
+    mounted = mount(defineComponent(() => {
+        provideLocale(en)
+        return () => h(Pagination, {
+            modelValue: currentPage.value,
+            pageSize: pageSize.value,
+            pageSizes: [initialSize, requestedSize],
+            total,
+            layout: 'sizes,pager',
+            'onUpdate:pageSize': policy === 'one-way' ? undefined : sizeChange,
+            'onUpdate:modelValue': pageChange,
+        })
+    }))
+
+    const trigger = page.getByRole('combobox', { includeHidden: true })
+    await userEvent.click(trigger)
+    await userEvent.click(page.getByRole('option', { name: `${requestedSize} / page` }))
+    if (policy !== 'one-way') expect(sizeChange).toHaveBeenCalledExactlyOnceWith(requestedSize)
+    if (policy !== 'accept') {
+        await expect.element(trigger).toHaveTextContent(`${initialSize} / page`)
+        expect(currentPage.value).toBe(initialPage)
+        expect(pageChange).not.toHaveBeenCalled()
+        if (policy !== 'delay') return
+        pageSize.value = requestedSize
+    }
+    await expect.element(trigger).toHaveTextContent(`${requestedSize} / page`)
+    expect(pageChange).toHaveBeenCalledExactlyOnceWith(total / requestedSize)
+    expect(currentPage.value).toBe(total / requestedSize)
+})
+
+it.each(['ordered', 'latest', 'external'] as const)('连续请求容量后处理 %s 回填', async (policy) => {
+    const initialPage = 9
+    const initialSize = 10
+    const firstSize = 20
+    const latestSize = 50
+    const externalSize = 25
+    const total = 100
+    const currentPage = ref(initialPage)
+    const pageSize = ref(initialSize)
+    const requestSize = vi.fn()
+    const updatePage = vi.fn((value: number) => { currentPage.value = value })
+    mounted = mount(defineComponent(() => {
+        provideLocale(en)
+        return () => h(Pagination, {
+            modelValue: currentPage.value,
+            pageSize: pageSize.value,
+            pageSizes: [initialSize, firstSize, externalSize, latestSize],
+            total,
+            layout: 'sizes,pager',
+            'onUpdate:pageSize': requestSize,
+            'onUpdate:modelValue': updatePage,
+        })
+    }))
+
+    const trigger = page.getByRole('combobox', { includeHidden: true })
+    for (const size of [firstSize, latestSize]) {
+        await userEvent.click(trigger)
+        await userEvent.click(page.getByRole('option', { name: `${size} / page` }))
+    }
+    expect(requestSize.mock.calls).toEqual([[firstSize], [latestSize]])
+    expect(updatePage).not.toHaveBeenCalled()
+    expect(currentPage.value).toBe(initialPage)
+
+    if (policy === 'external') {
+        pageSize.value = externalSize
+        await expect.element(trigger).toHaveTextContent(`${externalSize} / page`)
+        pageSize.value = latestSize
+        await expect.element(trigger).toHaveTextContent(`${latestSize} / page`)
+        expect(updatePage).not.toHaveBeenCalled()
+        return
+    }
+
+    if (policy === 'ordered') {
+        pageSize.value = firstSize
+        await expect.element(trigger).toHaveTextContent(`${firstSize} / page`)
+        expect(updatePage).toHaveBeenCalledExactlyOnceWith(total / firstSize)
+    }
+    pageSize.value = latestSize
+    await expect.element(trigger).toHaveTextContent(`${latestSize} / page`)
+    expect(updatePage.mock.calls).toEqual(policy === 'ordered'
+        ? [[total / firstSize], [total / latestSize]]
+        : [[total / latestSize]])
+    expect(currentPage.value).toBe(total / latestSize)
+})

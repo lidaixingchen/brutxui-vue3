@@ -280,7 +280,7 @@ describe.each(layouts)('DataTable $name keyboard interactions', (layout) => {
     it.each(keys)('sorts when the header itself is focused and receives $name', async ({ input }) => {
         const sortEvents: Array<[string, 'asc' | 'desc' | null]> = []
         const wrapper = mountDataTable(layout, (column, direction) => sortEvents.push([column, direction]))
-        const header = wrapper.element.querySelector<HTMLElement>('[data-table-width-key="column:name"][tabindex="0"]')
+        const header = wrapper.element.querySelector<HTMLElement>('[role="columnheader"][aria-label="Name"][tabindex="0"]')
         expect(header).not.toBeNull()
 
         header!.focus()
@@ -306,7 +306,7 @@ describe.each(layouts)('DataTable $name keyboard interactions', (layout) => {
             }),
         }))
         unmount = wrapper.unmount
-        const header = wrapper.element.querySelector<HTMLElement>('[data-table-width-key="column:name"][tabindex="0"]')!
+        const header = wrapper.element.querySelector<HTMLElement>('[role="columnheader"][aria-label="Name"][tabindex="0"]')!
         const visibleRows = () => Array.from(
             wrapper.element.querySelectorAll('tbody td, [role="rowgroup"] [role="gridcell"]'),
             (cell) => cell.textContent?.trim(),

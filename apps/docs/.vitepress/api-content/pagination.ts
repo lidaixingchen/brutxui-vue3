@@ -22,8 +22,8 @@ const content = {
                 class: { zh: '合并到根 nav 元素的自定义 CSS 类。', en: 'Custom CSS classes merged onto the root nav element.' },
             },
             events: {
-                'update:modelValue': { zh: '点击页码或导航按钮、提交有效跳页值时发出目标页码；改变每页条数导致当前页超出范围时也会发出调整后的页码。', en: 'Emits the target page when a page or navigation button is used or a valid jump is submitted. Also emits an adjusted page when a page-size change places the current page out of range.' },
-                'update:pageSize': { zh: '页大小选择器改变时发出新的每页条数。', en: 'Emits the new item count per page when the page-size selector changes.' },
+                'update:modelValue': { zh: '翻页或提交有效跳页值时发出目标页码。总页数由条数计算时，父组件传回请求的每页条数后，如果当前页超出范围，则发出最后一页的页码。', en: 'Emits the target page when navigating or submitting a valid jump. When the page count is calculated from the item count, emits the last page if the current page is out of range after the parent passes back the requested page size.' },
+                'update:pageSize': { zh: '页大小选择器发出的每页条数更新请求。父组件通过 pageSize 指定实际生效的条数。', en: 'Requests a page-size update from the selector. The parent sets the effective item count through pageSize.' },
                 jump: { zh: '点击省略号按钮时发出，供使用方打开自定义跳页交互；该事件本身不改变页码。', en: 'Emitted when an ellipsis button is clicked so the consumer can open custom page-jump controls. The event itself does not change the page.' },
             },
         },
