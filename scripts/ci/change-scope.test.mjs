@@ -117,11 +117,22 @@ test('site routing and artifact regressions select the site job', () => {
         'apps/docs/.vitepress/api-page-parser.ts',
         'apps/docs/.vitepress/theme/lib/api-search-excerpts.ts',
         'scripts/docs/site-languages.test.mjs',
+        'scripts/docs/doc-examples.test.mjs',
+        'skills/brutxui/SKILL.md',
+        'skills/brutxui/references/components/form.md',
+        'docs/guides/API_MIGRATION.md',
     ]) {
         const flags = classifyGitChangePaths([file])
         assert.deepEqual(flags, expectedFlags('docs', 'site'))
         assert.deepEqual(selectCiChecks(flags), ['tooling', 'site'])
     }
+})
+
+test('示例校验实现触发构建后的回归，技能维护说明只触发文档检查', () => {
+    for (const file of ['scripts/docs/lib/doc-examples.mjs', 'scripts/docs/skill-index.ts', 'scripts/docs/lib/skill-paths.mjs']) {
+        assert.deepEqual(classifyGitChangePaths([file]), expectedFlags('docs', 'site', 'tooling'), file)
+    }
+    assert.deepEqual(classifyGitChangePaths(['skills/README.md']), expectedFlags('docs'))
 })
 
 test('registry page and demo inputs select registry validation while other site changes stay scoped', () => {

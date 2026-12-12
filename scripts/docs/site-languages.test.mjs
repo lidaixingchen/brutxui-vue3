@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import test, { after } from 'node:test'
@@ -98,6 +98,44 @@ test('双语页面的服务端渲染使用真实译本和对应语言包', async
         assert.ok(body.includes(`href="${url(changelogGuide).pathname}"`))
     }
     assert.equal((await fetch(url(changelogGuide))).status, 200)
+})
+
+test('中英文指南正文的站内链接和标题指向构建后的页面', async t => {
+    const pages = new Map()
+    async function readPage(target, source) {
+        const path = target.pathname
+        if (!pages.has(path)) {
+            const response = await fetch(new URL(path, site))
+            assert.equal(response.status, 200, `${source} → ${path}`)
+            pages.set(path, await response.text())
+        }
+        return pages.get(path)
+    }
+
+    let checked = 0
+    for (const prefix of ['', 'en/']) {
+        const guide = `${prefix}guide/`
+        const directory = new URL(`../../apps/docs/${guide}`, import.meta.url)
+        for (const name of readdirSync(directory, { recursive: true, encoding: 'utf8' })) {
+            if (!name.endsWith('.md') || name === 'changelog.md') continue
+            const source = url(guide + name.replaceAll('\\', '/').replace(/\.md$/, extension))
+            const html = await readPage(source, name)
+            const body = html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/)?.[1]
+            assert.ok(body, source.href)
+            for (const [, href] of body.matchAll(/<a\b[^>]*\shref="([^"]+)"/g)) {
+                const target = new URL(href.replaceAll('&amp;', '&'), source)
+                if (target.origin !== source.origin) continue
+                const content = await readPage(target, source.pathname)
+                if (target.hash) {
+                    const id = decodeURIComponent(target.hash.slice(1))
+                    assert.ok(content.includes(`id="${id}"`), `${source.pathname} → ${href}`)
+                }
+                checked++
+            }
+        }
+    }
+    assert.ok(checked > 0)
+    t.diagnostic(`核对 ${checked} 个站内链接与标题`)
 })
 
 test('桌面、窄屏和移动端的换语言菜单在水合后可用', { timeout: 60_000 }, async () => {

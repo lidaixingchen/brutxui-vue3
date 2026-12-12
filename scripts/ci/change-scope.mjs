@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { isDocsApiGeneratorHelperFile } from '../generation/watch-docs-api.mjs'
+import { SKILL_ROOT } from '../docs/lib/skill-paths.mjs'
 import { selectCiChecks } from './evaluate-gate.mjs'
 
 export const CHANGE_SCOPE_FIELDS = Object.freeze([
@@ -349,7 +350,7 @@ function classifySharedPath(file, flags) {
 }
 
 function classifyScriptPath(file, flags) {
-    if (file === 'scripts/docs/site-languages.test.mjs') {
+    if (file === 'scripts/docs/site-languages.test.mjs' || file === 'scripts/docs/doc-examples.test.mjs') {
         mark(flags, 'docs', 'site')
         return
     }
@@ -363,6 +364,11 @@ function classifyScriptPath(file, flags) {
 
     if (isWithin(file, 'scripts/release')) {
         mark(flags, 'release')
+        return
+    }
+
+    if (file === 'scripts/docs/lib/doc-examples.mjs' || file === 'scripts/docs/skill-index.ts' || file === 'scripts/docs/lib/skill-paths.mjs') {
+        mark(flags, 'docs', 'site')
         return
     }
 
@@ -464,6 +470,11 @@ function classifyPath(file, flags) {
 
     if (file === 'vercel.json') {
         mark(flags, 'docs', 'site', 'tooling')
+        return true
+    }
+
+    if ((isWithin(file, SKILL_ROOT) && file.endsWith('.md')) || file === 'docs/guides/API_MIGRATION.md') {
+        mark(flags, 'docs', 'site')
         return true
     }
 

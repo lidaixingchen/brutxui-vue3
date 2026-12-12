@@ -75,6 +75,16 @@ const suite = defineGuardSuite({
       },
     },
     {
+      id: 'examples',
+      desc: '技能索引、接入配置与文档示例',
+      target: 'scripts/docs/check-doc-examples.ts',
+      action: {
+        type: 'manual_fix',
+        command: null,
+        description: '按诊断核对公开入口、注册表与接入示例。技能索引通过 pnpm generate:skill 同步。',
+      },
+    },
+    {
       id: 'commands',
       desc: '文档内仓库命令有效性',
       target: 'scripts/docs/check-commands.mjs',

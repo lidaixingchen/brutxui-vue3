@@ -1,62 +1,40 @@
-# BrutxUI 完整指令参考手册
+# BrutxUI 命令参考
 
-> 本指南是 BrutxUI 工程指令体系的常青参考手册。用于收纳低频、专项、发布、性能压测与底层契约检查指令。日常高频开发自检请以 [`AGENTS.md`](../../AGENTS.md) 为准。
+命令默认在仓库根目录运行。按目标选择局部检查。日常开发与提交见[贡献指南](../../CONTRIBUTING.md)，任务约定见 [`AGENTS.md`](../../AGENTS.md)。
 
----
+## 按任务选择检查
 
-## 一、 指令分层治理架构
-
-为保持 Agent 与开发者的心智聚焦，工程指令遵循 **“高频聚焦主表，低频沉淀手册”** 的分层设计原则：
-
-- **第一层：日常高频指令（收纳于 [`AGENTS.md`](../../AGENTS.md)）**
-  - 单测：`pnpm --filter <pkg> test <path>`
-  - 修复：在所属包运行 `pnpm exec eslint <file> --fix`
-  - 类型：`pnpm --filter <pkg> typecheck`
-  - 门禁：`pnpm check:contracts`（静态契约并发检查）、`pnpm check:docs`（文档健康度并发检查）
-  - 归档：`pnpm doc:archive`（方案完工一键物理迁移、状态固化与知识地图全景自愈）
-  - 脚手架：`pnpm generate:*`
-- **第二层：低频与专项运维指令（收纳于本文档）**
-  - 版本发布与 Changeset 治理
-  - 性能基准与 PR 比对
-  - 产物深度排障与体积分析
-  - 底层契约单项执行与基线维护
-
----
-
-## 二、 版本发布流水线
-
-本项目生产发布采用 **GitHub Actions 自动化流水线（Tag 驱动）**，禁止在本地开发机直接运行 `changeset publish`（本地缺少官方签名私钥，会绕过一致性门禁与资产同步）。
-
-### 1. 标准发版时序
-
-```text
-pnpm changeset → pnpm release:prepare → pnpm release:check → pnpm release:tag
-git push --no-follow-tags origin main → 等待同一提交 CI 成功 → git push --no-follow-tags origin refs/tags/v<version>:refs/tags/v<version> → 云端发布
-```
-
-### 2. 发布相关命令
-
-| 指令 | 说明 | 执行位置 |
+| 要确认的事项 | 命令 | 验收范围 |
 | --- | --- | --- |
-| `pnpm changeset` | 交互式生成变更说明文档（放入 `.changeset/*.md`，PR 阶段执行） | 根目录 |
-| `pnpm release:prepare` | 发布准备一体化：工作区守卫 + 消费 changeset 升级版本 + 生成包与根 CHANGELOG 并自动提交 | 根目录 |
-| `pnpm release:check` | 本地发布门禁（构建、单测、类型、lint、静态契约、U1/C1 消费者场景、发布测试，也可用 `pnpm release`） | 根目录 |
-| `pnpm release:tag` | 基于当前 UI 包版本打本地 Git Tag `v<version>`（`--dry-run` 预演，`--force` 重打） | 根目录 |
-| `pnpm version-packages` | 底层调用 `changeset version`（`release:prepare` 已内置，无需手动前置运行） | 根目录 |
-| `pnpm changelog` | 单独生成根 `CHANGELOG.md` 最新版本段（`release:prepare` 已内置，通常无需手动） | 根目录 |
-| `pnpm changelog:dry` | 预览即将生成的 changelog 内容，不写入文件 | 根目录 |
-| `pnpm test:release` | 发布状态机协调器与 provenance 演练测试 | 根目录 |
-| `pnpm test:consumers` | 真实消费者安装构建矩阵：默认 U1/C1；`--all` 运行 U1/C1/C3；`--filter U1` 聚焦场景；`--parallel --all` 共用候选包并以最多两个子进程并发运行 | 根目录 |
+| 修改的组件或函数 | `pnpm --filter <pkg> test <path>` | 运行匹配的用例 |
+| 所属包的 TypeScript 接口 | `pnpm --filter <pkg> typecheck` | 检查类型及任务图中的前置依赖 |
+| 静态契约 | `pnpm check:contracts` | 依赖声明、令牌回退值、Tailwind 类名及 UI API 依赖 |
+| 文档与技能 | `pnpm check:docs` | 链接、方案状态、指南约定、组件文档双语覆盖与章节、技能索引、示例和仓库命令 |
+| 工作树生成物或提交候选的生成物 | `pnpm check:generated` 或 `pnpm check:staged-snapshot` | 分别检查当前工作树和 Git 暂存快照 |
+| 包的生产入口和真实安装 | `pnpm --filter brutx-ui-vue test:package` 或 `pnpm test:consumers` | 前者检查工作区生产产物。后者安装候选 tarball 到独立项目 |
 
-详细发布规范参见 [发布流程与 Changelog 指南](RELEASE.md)。
+文档检查范围见[文档治理指南](DOC_GOVERNANCE.md#五文档检查)。生成、暂存和 CI 的检查区别见[生成与构建机制](../architecture/生成与构建机制.md)。
 
----
+## 发布准备与消费者验收
 
-## 三、 性能基准与压测体系
+标签发布、CI 等待和发布后核对按[发布流程](RELEASE.md)操作。
 
-针对运行时开销敏感的模块（如虚拟滚动、复杂选择器、CVA 变体组装），工程内置了基准测试与 PR 回归对比体系。
+| 命令 | 职责 |
+| --- | --- |
+| `pnpm changeset` | 在 PR 中登记受影响的包、版本提升和变更内容 |
+| `pnpm release:prepare` | 检查工作区与版本计划，提升版本、更新 CHANGELOG 并提交 |
+| `pnpm release:check` 或 `pnpm release` | 运行本地发布检查。GitHub Actions 发布由发行标签触发 |
+| `pnpm release:tag` | 为当前 UI 版本创建附注标签。可用 `--dry-run` 预览，补修时按发布流程使用 `--force` |
+| `pnpm version-packages` | 底层 Changesets 版本提升入口，由发布准备调用 |
+| `pnpm changelog`、`pnpm changelog:dry` | 单独生成或预览根 CHANGELOG |
+| `pnpm test:release` | 运行发布脚本、协调器和 provenance 相关测试 |
+| `pnpm test:consumers` | 默认运行 U1（UI npm 包）和 C1（CLI 源码安装），使用 `--all` 同时验收 C3（pnpm 工作区子应用） |
 
-### 1. 基准测试执行
+消费者可用 `--filter U1` 等参数选定场景。执行 `pnpm test:consumers --parallel --all` 时，U1、C1、C3 共用一次候选包打包，最多并行运行两个子进程。每个场景单独记录结果与证据。
+
+## 性能基准与回归
+
+### 运行基准测试
 
 | 指令 | 说明 | 执行位置 |
 | --- | --- | --- |
@@ -64,7 +42,7 @@ git push --no-follow-tags origin main → 等待同一提交 CI 成功 → git p
 | `pnpm --filter brutx-ui-vue bench:json bench.json` | 导出 UI 组件基准测试结果为 JSON（用于基准对齐） | 根目录 |
 | `pnpm --filter brutx-registry-vue bench` | 压测 Registry 生成引擎构建耗时 | 根目录 |
 
-### 2. 生产消费者成本
+### 测量生产消费者的构建与浏览器资源
 
 先完成构建并打包候选 UI，使用固定的消费者依赖锁文件运行：
 
@@ -76,7 +54,7 @@ pnpm exec tsx packages/ui/perf/cost-runner.ts --artifact <UI-tarball> --output <
 
 U1/C1/C3 可通过 `--artifacts <候选目录或 manifest>` 复用同一次构建与打包的候选产物。消费者锁模板位于 `packages/cli/scripts/fixtures/consumers/`，成本锁模板位于 `packages/ui/perf/fixtures/`。冻结安装前会对照候选压缩包内的依赖声明，并在场景的安装锁文件中填入候选包的实际版本和产物摘要。候选包只变更自身版本时可继续使用同一份模板，第三方依赖沿用各场景的锁定版本。候选包的依赖声明变化后，设置 `BRUTX_UPDATE_CONSUMER_LOCKS=1` 运行对应命令并审查锁文件差异。使用 `pnpm test:consumers --all --artifacts <候选目录>` 可在同一轮刷新 U1、C1 和 C3，C1 和 C3 使用同一份 CLI 候选包及各自的锁定版本。UI 成本场景通过上方的成本命令刷新。
 
-### 3. 基准回归比对（`scripts/bench-diff.mjs`）
+### 对比主分支与 PR 基准
 
 在 CI 或本地对比两个版本的性能基准（通常为 main 分支 baseline 与 PR 分支）：
 
@@ -84,69 +62,41 @@ U1/C1/C3 可通过 `--artifacts <候选目录或 manifest>` 复用同一次构�
 node scripts/bench-diff.mjs <main-bench.json> <pr-bench.json>
 ```
 
-- **信息报告阈值**：
-  - `|delta| < 5%`：视为正常噪声范围；
-  - `delta < -5%`：疑似性能回归；
-  - `delta > 5%`：报告性能提升。
+变化幅度低于 5% 归为测量噪声。下降至少 5% 标记为疑似回归，上升至少 5% 标记为改善。计时变化用于报告。结果文件缺失、损坏或两份结果的测试项不一致时，工作流失败。PR 基线使用对应的 base SHA。
 
-Bench 要求两份结果包含同一组有效测量；缺失、损坏或测试项不完整会使工作流失败，计时变化只作信息报告。PR 基线绑定精确 base SHA。
+## 包体积与产物诊断
 
----
-
-## 四、 包体积与产物深度诊断
-
-针对构建产物（`dist/`）的体积膨胀与模块隔离性，提供专项分析工具（**执行前需确保已完成 `pnpm build`**）。
+检查工作区产物前，运行 `pnpm --filter brutx-ui-vue build:artifact`。候选包消费者场景会根据参数自行构建或使用传入的 tarball。
 
 | 指令 | 说明 | 执行位置 |
 | --- | --- | --- |
 | `pnpm --filter brutx-ui-vue size` | 输出完整 ESM、Button 按需入口与 CSS 体积，仅按需入口检查硬预算 | 根目录 |
 | `pnpm --filter brutx-ui-vue size:why` | 打开可视化打包分析器，定位体积增长的具体模块与依赖 | 根目录 |
-| `pnpm --filter brutx-ui-vue check:isolation` | 检查产物依赖隔离性，防止未外部化的重型库被打包进 dist | 根目录 |
+| `pnpm --filter brutx-ui-vue check:isolation` | 核对构建依赖是否按约定外部化 | 根目录 |
 | `pnpm --filter brutx-ui-vue test:package` | 检查工作区生产产物的公开入口解析与加载 | 根目录 |
 | `pnpm test:consumers --filter U1` | 安装候选 UI tarball，核对公开入口、声明映射所指源码与坐标，并运行消费端类型检查和构建 | 根目录 |
 
----
+## 读取检查结果与单项排查
 
-## 五、 门禁工具协议与底层逃生通道
+### 查看门禁输出
 
-### 0. 统一门禁的双模态协议（Agent Result Envelope）
-门禁命令 `pnpm check:contracts` 与 `pnpm check:docs` 基于底层调度引擎（[`scripts/lib/guard-runner.mjs`](../../scripts/lib/guard-runner.mjs)）并发执行，默认采用 **Unix 沉默原则**（全绿仅极简单行输出）。针对 Agent 自动化自愈与机器调用，支持 `--json` 标志输出标准 **Result Envelope** 结构：
-- **状态机**：严格限定为 `success`、`partial_success`、`error`；
-- **控制与自愈（`control.suggested_actions`）**：在违规时精准返回修复命令（如 `fix_command`）与操作引导，无需解析自然语言；
-- **副作用声明（`effect`）**：明确标识当前操作是否产生了文件修改（如 `--fix` 自愈链接）；
-- **用法**：`pnpm check:contracts --json` 或 `pnpm check:docs --json`（详细日志加 `-v`，引擎单测运行 `node --test scripts/lib/guard-runner.test.mjs`）。
+成功时，`pnpm check:contracts` 和 `pnpm check:docs` 输出摘要。失败时可加 `-v` 查看各项输出，或加 `--json` 读取 `success`、`partial_success`、`error` 状态。JSON 的 `control.suggested_actions` 提供修复入口，`effect` 记录是否修改文件。[门禁调度实现](../../scripts/lib/guard-runner.mjs)
 
----
+### 单独运行一项检查
 
-### 底层单项检查
-当需要单独排查特定规则时，可使用以下底层命令：
+| 检查 | 命令 | 失败后核对 |
+| --- | --- | --- |
+| 依赖声明 | `pnpm check:deps` 或 `node scripts/scan-phantom-deps.mjs` | 引用所在包是否在自身 `package.json` 声明依赖 |
+| 设计令牌回退值 | `pnpm --filter brutx-ui-vue audit:fallback` | 可用 `pnpm --filter brutx-ui-vue audit:fallback:fix` 补全回退值并审查差异 |
+| 已废弃工具类 | `pnpm --filter brutx-ui-vue check:deprecated` | 替换报告中的旧类名 |
+| Tailwind 类名 | `pnpm --filter brutx-ui-vue check:class-literals` | 检查动态选择的类名是否以完整字面量出现在源码中 |
+| 公开入口生成 | `pnpm --filter brutx-ui-vue generate -- --check` | 检查 `api-contract.ts`、真实源码符号与生成入口 |
+| API 依赖图 | `pnpm check:api-dependencies` | 检查模块归属、解析、依赖方向、循环及运行时构建工具隔离 |
+| CLI 令牌 | `pnpm --filter brutx-vue generate -- --check` | 检查 `brutalist.css` 与 CLI 模板中的生成块 |
 
-### 1. 幽灵依赖守卫（Phantom Dependencies）
-- **单独检查**：`node scripts/scan-phantom-deps.mjs` 或 `pnpm check:deps`
-- **规则说明**：基于 AST 静态扫描 Monorepo 6 个包的源码与脚本，严禁直接引用未在自身 `package.json` 中声明的依赖。
+可用 `node --test scripts/lib/guard-runner.test.mjs` 验证门禁调度本身。
 
-### 2. 设计令牌 Fallback 审计
-- **单独检查**：`pnpm --filter brutx-ui-vue audit:fallback`
-- **自动修复**：`pnpm --filter brutx-ui-vue audit:fallback:fix`（自动补全缺失的 fallback 值）
-
-### 3. 已废弃工具类防回潮
-- **单独检查**：`pnpm --filter brutx-ui-vue check:deprecated`
-
-### 4. Tailwind `@source` 类名字面量
-- **单独检查**：`pnpm --filter brutx-ui-vue check:class-literals`
-- **规则说明**：检查所有动态拼接产出的类名是否在源码中以完整字面量存在，防止 Tailwind v4 扫描器丢失样式。
-
-### 5. 公开契约与源码依赖
-- **单独检查**：`pnpm --filter brutx-ui-vue generate -- --check`
-- **规则说明**：校验 `api-contract.ts`、真实源码符号及全部公共入口投影的一致性。`pnpm check:api-dependencies` 检查模块归属、依赖方向、循环及运行时构建工具隔离。
-
-### 6. CLI 令牌对齐
-- **单独检查**：`pnpm --filter brutx-vue generate -- --check`
-- **规则说明**：校验 CLI `brutalist.css` 与 UI 侧的主题变量、阴影和实用类对齐。
-
----
-
-## 六、 API 文档生成工具
+## API 文档生成工具
 
 | 指令 | 说明 | 执行位置 |
 | --- | --- | --- |
@@ -159,7 +109,8 @@ Bench 要求两份结果包含同一组有效测量；缺失、损坏或测试�
 | `pnpm --filter brutx-ui-vue docs:manifest:check` | 只读检查组件 API 双语分组数据与页面目录 | 根目录 |
 | `pnpm --filter docs dev` | 生成 API 数据并启动文档站，监听相关源码和配置变化 | 根目录 |
 | `pnpm --filter docs test` | 运行文档站双语路由单元测试 | 根目录 |
-| `pnpm test:docs:site` | 在临时本地端口预览已有产物，检查服务端渲染和 Chrome 换语言交互 | 根目录 |
+| `pnpm test:docs:site` | 在站点构建后检查指南链接与锚点、服务端渲染、语言切换、CLI 初始化预览和完整 BrutxUI 示例的模板类型 | 根目录 |
+| `node --import tsx --test scripts/docs/doc-examples.test.mjs` | 在 UI 构建后单独运行示例、配置和技能索引回归测试 | 根目录 |
 
 `docs:api`、`docs:api:full` 与 `docs:api:vue` 输出供包内阅读的 Markdown 文档。生成器在 `packages/ui/docs/api/.api-docs-ownership.json` 分别登记 Vue 与 TypeDoc 产物。只运行一类生成器时，另一类产物保留。若目标路径已有未登记文件，命令会列出冲突路径并停止。迁移旧输出时，先将整个 `packages/ui/docs/api` 移到其他位置，再运行生成命令，最后将手写文件迁回可用路径。
 
@@ -171,15 +122,14 @@ pnpm --filter docs dev -- --host 127.0.0.1 --port 5180
 
 运行站点产物回归前，用 `pnpm build:docs` 生成产物。站点测试默认启动本机 Google Chrome，也可设置 `BRUTX_CHROMIUM_EXECUTABLE` 使用现有 Chromium。CI 的站点任务直接验证本次构建产物。
 
-## 七、 生成编排与候选快照
+## 生成与候选快照
 
-根目录和包级 `build/lint/typecheck` 通过统一 Turbo 图进入包级 `generate`。文档构建另依赖独立的 `brutx-ui-vue#docs:manifest`，不把 API 数据生成并入令牌任务。联合验收使用 `pnpm exec turbo run build:artifact typecheck:source lint:source`，Turbo 图中的 UI/CLI 生成与文档 API 数据任务各执行一次。
-
-源码生成任务 `cache: false`，每次比较完整输出并保留混合文件手写区域。`docs:manifest` 同样关闭缓存；构建缓存只恢复 `dist`，Registry 构建保持 `cache: false`。
+构建、类型与 lint 的联合验收可运行 `pnpm exec turbo run build:artifact typecheck:source lint:source`。任务依赖与缓存见[生成与构建机制](../architecture/生成与构建机制.md)。
 
 | 命令 | 职责 |
 | --- | --- |
 | `pnpm generate:tokens` | 统一运行 UI/CLI 生成入口 |
+| `pnpm generate:skill` | 从公开导出、注册表、组件元数据和技能分册生成组件索引。加 `--check` 只读比较 |
 | `pnpm --filter brutx-ui-vue generate` | 生成 UI 清单、公开入口、exports 及令牌 |
 | `pnpm --filter brutx-vue generate` | 生成 CLI 令牌与模板区域 |
 | `pnpm --filter brutx-ui-vue docs:manifest` | 生成组件 API 双语分组数据及页面目录 |
