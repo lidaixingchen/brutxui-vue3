@@ -1,6 +1,4 @@
-import { execFile } from 'node:child_process';
 import { constants as fsConstants, promises as nativeFs } from 'node:fs';
-import { promisify } from 'node:util';
 import path from 'path';
 import { DiskFileSystemAdapter, type FileSystemAdapter } from './fs/index.js';
 import type { BrutalistConfig } from './types.js';
@@ -8,9 +6,9 @@ import { CliError } from './error.js';
 import { CURRENT_CONFIG_VERSION, DEFAULT_CONFIG_STYLE, SCHEMA_URL } from './constants.js';
 import type { FileTransaction } from './file-transaction.js';
 import { assertSafePath } from './security.js';
+import { copyFileWithMetadata } from './fs/file-metadata.js';
 
 const defaultDiskFs = new DiskFileSystemAdapter();
-const execFileAsync = promisify(execFile);
 export const CONFIG_FILE_NAME = 'components.json';
 const workspaceModes = ['standalone', 'shared-package', 'app-local', 'hybrid'] as const;
 const dependencyTargets = ['targetPackage', 'caller', 'both'] as const;
@@ -187,51 +185,6 @@ export async function assertProjectConfigTarget(cwd: string, fsAdapter: FileSyst
     }
 }
 
-const linuxMetadataCopy = `
-import os
-import shutil
-import stat
-import sys
-
-source, destination = sys.argv[1:]
-original = os.stat(source)
-shutil.copyfile(source, destination)
-copied = os.stat(destination)
-if (original.st_uid, original.st_gid) != (copied.st_uid, copied.st_gid):
-    os.chown(destination, original.st_uid, original.st_gid)
-os.chmod(destination, stat.S_IMODE(original.st_mode))
-attributes = set(os.listxattr(source))
-for name in set(os.listxattr(destination)) - attributes:
-    os.removexattr(destination, name)
-for name in attributes:
-    os.setxattr(destination, name, os.getxattr(source, name))
-os.utime(destination, ns=(original.st_atime_ns, original.st_mtime_ns))
-`;
-
-async function copyConfigWithMetadata(source: string, destination: string): Promise<void> {
-    if (process.platform === 'win32') {
-        const robocopyFailureCode = 8;
-        try {
-            await execFileAsync('robocopy.exe', [path.dirname(source), path.dirname(destination), path.basename(source), '/COPY:DATSO', '/R:0', '/W:0'], { windowsHide: true });
-        } catch (error) {
-            const code = (error as { code?: number | string }).code;
-            if (typeof code !== 'number' || code >= robocopyFailureCode) throw error;
-        }
-        return;
-    }
-    const flags = process.platform === 'linux' ? ['--preserve=mode,ownership,xattr', '--'] : ['-p'];
-    try {
-        await execFileAsync('cp', [...flags, source, destination], { env: { ...process.env, LC_ALL: 'C' } });
-    } catch (error) {
-        const { code, stderr } = error as { code?: number | string; stderr?: string };
-        if (process.platform !== 'linux' || (code !== 'ENOENT' && !/unrecognized option|unknown option|invalid option/u.test(stderr ?? ''))) throw error;
-        await execFileAsync('python3', ['-I', '-c', linuxMetadataCopy, source, destination]).catch(error => {
-            if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-            throw new CliError('Install GNU coreutils or Python 3 to update the project configuration while preserving its file metadata.', { code: 'WRITE_FAILED', cause: error });
-        });
-    }
-}
-
 export async function writeProjectConfig(
     cwd: string,
     data: unknown,
@@ -245,7 +198,7 @@ export async function writeProjectConfig(
         await nativeFs.access(configPath, fsConstants.W_OK).catch(error => {
             if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
         });
-        await transaction.writeJsonWithMetadata(configPath, data, spaces, copyConfigWithMetadata);
+        await transaction.writeJsonWithMetadata(configPath, data, spaces, copyFileWithMetadata);
     } else {
         await transaction.writeJsonAtomically(configPath, data, { spaces });
     }
