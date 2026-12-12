@@ -1,79 +1,33 @@
 # 共享基础库（brutx-shared-vue）
 
-> BrutxUI Vue 3 全 Monorepo 跨包共享核心库：统一虚拟文件系统、设计令牌单一事实来源与元数据工具。
+这个私有工作区包为 UI、CLI、Registry 和文档站提供设计令牌、组件元数据、文件系统适配与源码工具。工作区入口以 [`package.json` 的 `exports`](package.json) 为准。
 
----
+## 按用途选择入口
 
-## 📦 核心职责与导出子路径
-
-`brutx-shared-vue` 为 `brutx-ui-vue`、`brutx-vue`（CLI）、`brutx-registry-vue`（注册表编译器）与 `apps/docs` 提供单一事实来源的共享抽象：
-
-| 导出路径 | 职责 | 代表性导出 |
+| 用途 | 工作区入口 | 源码 |
 | --- | --- | --- |
-| `brutx-shared-vue` | 组件元数据、注册表契约、主题与共享工具 | `ComponentCategory`、`RegistryItem`、`COMPONENT_METADATA`、`validateRegistryItem` |
-| `brutx-shared-vue/fs` | 磁盘与内存文件系统适配 | `FileSystemAdapter`、`DiskFileSystemAdapter`、`MemoryFileSystemAdapter` |
-| `brutx-shared-vue/design-tokens` | 基础主题、预设与 CSS 变量映射 | `BASE_THEME`、`THEME_PRESETS`、`ThemeTokens`、`TOKEN_TO_CSS_VAR`、`FONT_STACK` |
-| `brutx-shared-vue/color-contrast` | 颜色解析与对比度计算 | `parseColorChannels`、`calculateContrastRatio`、`CONTRAST_RATIO_THRESHOLDS` |
-| `brutx-shared-vue/tokens` | 令牌样式编译与图案工具类 | `TokenStyleCompiler`、`PATTERN_UTILITIES` |
-| `brutx-shared-vue/scan` | 组件源文件扫描、清单覆盖与入口生成 | `scanComponentFiles`、`applyManifestOverrides`、`buildComponentIndexContent` |
-| `brutx-shared-vue/ast` | Vue 和脚本的语法分析与转换 | `SfcAstEngine`、`extractClassifiedModuleSpecifiers` |
-| `brutx-shared-vue/generation` | 生成产物检查、写入与互斥 | `compareGeneratedOutputs`、`writeGeneratedOutputs`、`withGenerateLock` |
-| `brutx-shared-vue/api-contract` | 公开 API 契约、源码验证及入口投影 | `ApiContract`、`validateApiContractSourceExports`、`buildPublicEntryContent` |
-| `brutx-shared-vue/module-resolver` | 源码、类型与资源模块解析 | `createModuleResolver`、`resolveModuleSpecifier` |
-| `brutx-shared-vue/path` | 跨平台路径解析与规范化 | `resolvePortablePath`、`toPosixPath` |
+| 读取主题预设、设计令牌和 CSS 变量映射 | `brutx-shared-vue/design-tokens` | [设计令牌](src/design-tokens.ts) |
+| 解析颜色和计算对比度 | `brutx-shared-vue/color-contrast` | [对比度工具](src/color-contrast.ts) |
+| 编译令牌样式与图案工具类 | `brutx-shared-vue/tokens` | [样式编译器](src/tokens/) |
+| 读写文件或在测试中使用内存文件系统 | `brutx-shared-vue/fs` | [文件系统适配器](src/fs/) |
+| 解析 Vue SFC、提取模块引用和改写导入 | `brutx-shared-vue/ast` | [AST 工具](src/ast/) |
+| 扫描组件文件、处理清单覆盖和生成组件入口 | `brutx-shared-vue/scan` | [扫描入口](src/scan.ts) |
+| 核对公开符号和生成公开入口 | `brutx-shared-vue/api-contract` | [API 契约工具](src/api-contract.ts) |
+| 比较、写入生成产物和协调生成任务 | `brutx-shared-vue/generation` | [生成工具](src/generation.ts) |
+| 解析源码、声明文件和静态资源 | `brutx-shared-vue/module-resolver` | [模块解析](src/module-resolver.ts) |
+| 解析和规范化跨平台路径 | `brutx-shared-vue/path` | [路径工具](src/path.ts) |
+| 读取组件元数据和注册表契约 | `brutx-shared-vue` | [共享包根入口](src/index.ts) |
 
----
+浏览器代码按需使用 `design-tokens` 和 `color-contrast` 子路径。根入口导出的 Node.js 工具供构建脚本和服务端使用。
 
-## 🏗 架构分层
+## 开发与验证
 
-```
-packages/shared/
-├── src/
-│   ├── fs/                     # 跨平台虚拟文件系统 Seam
-│   │   ├── types.ts                 # FileSystemAdapter 核心契约与选项
-│   │   ├── disk-fs.ts               # 基于 node:fs/promises 的原生磁盘适配器
-│   │   ├── memory-fs.ts             # 具备深拷贝隔离与原子子树迁移的纯内存适配器
-│   │   └── index.ts                 # fs 模块统一出口
-│   ├── ast/                    # AST 解析与代码转换引擎单一信源
-│   │   ├── types.ts                 # 语法树、描述符与模块契约定义
-│   │   ├── source-parser.ts         # Vue SFC 与纯脚本容错解析器
-│   │   ├── module-references.ts     # 模块导入/导出 AST 分析器
-│   │   ├── import-transformer.ts    # 基于 MagicString 的原地代码转换器
-│   │   ├── sfc-ast-engine.ts        # 高阶抽象引擎单一入口
-│   │   └── index.ts                 # ast 模块导出
-│   │
-│   ├── design-tokens.ts        # 全工程设计令牌单一信源（禁止手动硬编码）
-│   ├── scan.ts                 # 组件目录静态扫描器
-│   ├── registry.ts             # 注册表契约与校验
-│   └── index.ts                # 共享包根入口
-│
-└── tests/                      # VFS 与共享工具单元测试
-    └── fs/
-        ├── disk-fs.test.ts          # 物理磁盘适配器契约测试
-        └── memory-fs.test.ts        # 内存适配器严格契约与异常测试
-```
-
----
-
-## 🛠 开发与测试
-
-在 Monorepo 根目录下运行：
+在仓库根目录运行对应检查。
 
 ```bash
-# 运行 shared 包测试
-pnpm --filter brutx-shared-vue test
-
-# 类型检查
+pnpm --filter brutx-shared-vue test <path>
 pnpm --filter brutx-shared-vue typecheck
-
-# 代码规范检查
 pnpm --filter brutx-shared-vue lint
 ```
 
----
-
-## 🔗 相关架构文档
-
-- 虚拟文件系统与令牌信源：[生成与构建机制](../../docs/architecture/生成与构建机制.md)
-- 跨包共享与分发契约：[分发与公开 API 契约](../../docs/architecture/分发与公开API契约.md)
-- Monorepo 体系概览：[项目架构总览](../../docs/architecture/项目架构总览.md)
+修改 `design-tokens.ts` 后，运行 `pnpm generate:tokens` 同步 UI 样式、CLI 令牌和模板，再检查生成差异。调整组件扫描、公开契约或元数据时，按受影响的下游生成任务验收。[输入与生成产物对应关系](../../docs/architecture/生成与构建机制.md)

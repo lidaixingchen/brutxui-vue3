@@ -1,91 +1,32 @@
-# brutx-registry-vue
+# 注册表编译器（brutx-registry-vue）
 
-> BrutxUI Vue 3 注册表编译管道与静态 AST 转换引擎。
+这个私有工作区包将 UI 的 Vue 组件、TypeScript 和关联资源编译为 CLI 可安装的注册表。产物包含符合 shadcn 格式的条目 JSON、`index.json`、`registry-manifest.json` 和 CycloneDX 1.5 SBOM。发布工作流为清单签名。
 
-`brutx-registry-vue` 负责将 `packages/ui` 中的 Vue SFC 与 TypeScript 源码进行 AST 分析、规范化切片替换、传递依赖闭包计算与哈希缓存，生成符合 shadcn 规范的单组件 JSON 产物、`index.json` 索引、`registry-manifest.json` 清单以及 CycloneDX 1.5 SBOM 与 Ed25519 数字签名。
+## 构建与检查
 
----
+以下命令从仓库根目录执行。
 
-## 🏗 架构分层设计
+| 任务 | 命令 | 结果 |
+| --- | --- | --- |
+| 构建本地注册表 | `pnpm --filter brutx-registry-vue build` | 生成 UI 清单后，在 `packages/registry/registry/` 写入已通过快照校验的一批产物 |
+| 修改编译器或 UI 源码时持续构建 | `pnpm --filter brutx-registry-vue build:watch` | 先构建一次，再监听源码、配置和关联依赖文件 |
+| 核对已有产物与当前源码 | `pnpm --filter brutx-registry-vue validate` | 核对条目、索引、发布元数据和 SBOM，并检查公开入口及文档覆盖 |
+| 比较同一输入的两次构建 | `pnpm --filter brutx-registry-vue build:verify` | 在临时目录执行两次构建并比较落盘 JSON |
+| 查看编译性能 | `pnpm --filter brutx-registry-vue bench` | 输出 `bench.json`，包括编译条目数、写出文件数和输入未变的条目数 |
+| 验证局部变更 | `pnpm --filter brutx-registry-vue test <path>` | 运行匹配的测试 |
+| 检查类型和风格 | `pnpm --filter brutx-registry-vue typecheck`、`pnpm --filter brutx-registry-vue lint` | 运行包级检查 |
 
-包内源码严格遵循深模块（Deep Module）设计与零 IO 虚拟文件系统抽象：
+构建失败时，先定位日志中的源文件或条目。修正后直接重跑构建，监听模式下保存文件即可重试。输入记录用于计算未变输入的数量，每轮仍实际编译并写出产物。[快照切换、校验与恢复](../../docs/architecture/生成与构建机制.md#registry-产物)
 
-```
-packages/registry/
-├── src/
-├── compiler/               # 纯内存注册表编译核心管道（依赖 @/fs -> brutx-shared-vue/fs）
-│   ├── types.ts                 # 编译器、SBOM、Manifest 数据结构定义
-│   ├── ast-rewriter.ts          # 基于 TypeScript AST 的倒序切片替换与依赖提取
-│   ├── dependency-resolver.ts   # 递归传递依赖闭包解析与 index.ts 派生生成
-│   ├── cache-manager.ts         # 确定性 SHA-256 增量哈希计算与缓存持久化
-│   └── registry-compiler.ts     # 纯计算流水线主编排控制器
-│   │
-│   ├── emitters/               # 产物发射与数据持久化
-│   │   ├── sbom-generator.ts        # CycloneDX 1.5 确定性 SBOM 生成与校验
-│   │   ├── manifest-signer.ts       # Ed25519 数字签名与验签服务
-│   │   └── disk-emitter.ts          # 原子落盘发射器与过期孤儿文件扫描清理
-│   │
-│   ├── runner/                 # 运行时调度与命令行运行器
-│   │   ├── benchmark-tracker.ts     # 性能基准指标追踪与指标文件记录
-│   │   ├── watcher.ts               # 文件变更防抖监听与增量热重编调度器
-│   │   └── build-runner.ts          # CLI 运行时入口（runBuild / runWatch）
-│   │
-│   └── index.ts                # 顶层公共模块导出
-│
-├── scripts/                    # 兼容层薄入口与校验脚本
-│   ├── build-registry.ts       # CLI 构建薄入口（转发至 build-runner）
-│   └── validate-registry.ts    # 产物结构与依赖图完整性校验器
-│
-└── tests/                      # 单元测试与端到端回归套件
-```
+## 源码入口
 
----
+| 需要修改 | 位置 |
+| --- | --- |
+| 收集传递依赖、重写脚本引用或生成公开组件入口 | [`src/compiler/`](src/compiler/) |
+| 写出注册表文件、生成 SBOM、处理签名或切换产物目录 | [`src/emitters/`](src/emitters/) |
+| 调整构建入口、性能指标或开发监听 | [`src/runner/`](src/runner/) |
+| 调整落盘校验 | [`scripts/validate-registry.ts`](scripts/validate-registry.ts) |
 
-## 🛠 开发与构建命令
+编译器通过共享包的 `FileSystemAdapter` 读取源码。测试可注入 `MemoryFileSystemAdapter` 与公开契约投影。脚本重写按 AST 提供的区间从后向前替换模块说明符，保持改写区间之外的文本。[源码交付契约](../../docs/architecture/分发与公开API契约.md)
 
-在仓库根目录或本包目录下运行：
-
-```bash
-# 全量构建注册表产物
-pnpm --filter brutx-registry-vue build
-
-# 监听模式热重编（防抖增量构建）
-pnpm --filter brutx-registry-vue build:watch
-
-# 产物完整性与依赖图校验（88 items, 664 files）
-pnpm --filter brutx-registry-vue validate
-
-# 运行性能基准测试并输出 bench.json
-pnpm --filter brutx-registry-vue bench
-
-# 运行单元测试套件（125 个测试，100% 通过）
-pnpm --filter brutx-registry-vue test
-
-# 严格类型检查
-pnpm --filter brutx-registry-vue typecheck
-
-# 代码规范 Lint
-pnpm --filter brutx-registry-vue lint
-```
-
----
-
-## 💡 核心设计特性
-
-1. **零格式破坏的外科手术式 AST 切片重写**：
-   - 提取 Vue SFC `<script>` 区间，基于 `ts.createSourceFile` 解析提取 `StringLiteral` 节点区间；
-   - 采用降序字符切片替换算法，避免前序替换破坏后序位置偏移，100% 保留模板、样式、换行与注释。
-2. **纯内存零 IO 编译器 Seam**：
-   - 编译计算管道 `RegistryCompiler` 完全与物理磁盘解耦，通过依赖注入 `FileSystemAdapter` 驱动，支持使用 `MemoryFileSystemAdapter` 进行毫秒级全链路无副作用测试。
-3. **确定性 CycloneDX 1.5 SBOM 与 Ed25519 签名**：
-   - 遵循稳定的 UTF-16 码元排序与规范化序列化口径，确保在跨操作系统（Linux / macOS / Windows）环境下产物哈希与序列号 100% 确定性可验证。
-4. **传递依赖闭包自动发现**：
-   - 自动递归探测组件引用的子组件、`composables`、`locales`、`lib` 与 `directives`，并在产物中生成派生 barrel 文件。
-
----
-
-## 🔗 相关架构文档
-
-- 编译管道与分发模型：[分发与公开 API 契约](../../docs/architecture/分发与公开API契约.md)
-- 生成依赖与 Turbo 编排：[生成与构建机制](../../docs/architecture/生成与构建机制.md)
-- Monorepo 依赖拓扑：[项目架构总览](../../docs/architecture/项目架构总览.md)
+正式发布的签名配置与候选验收见[发布架构与原理](../../docs/guides/RELEASE_ARCHITECTURE.md#供应链安全)。

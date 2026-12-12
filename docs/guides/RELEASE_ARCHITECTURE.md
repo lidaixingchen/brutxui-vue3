@@ -1,23 +1,22 @@
 # 发布架构与原理
 
-> 本文档解释发布**系统**的工作原理与一次性配置；**每次发布的操作手册见 [RELEASE.md](./RELEASE.md)**。
-> 结构性问题（谁调用谁、改动破坏面）优先用 CodeGraph 查询。
+从 Git 标签到 npm 和 GitHub Release 的分发由发布工作流协调。本页记录候选构建、发布状态恢复、版本与 CHANGELOG 生成及签名配置。每次发布按[发布流程](./RELEASE.md)操作。
 
 ## 版本发布链路
 
-`publish.yml` 由 push `v*` tag 触发，云端完成发布。整体流程由**发布门禁检验**与**状态机发布协调器**两阶段构成：
+推送匹配 `v*` 的标签会触发 Publish 工作流。工作流先核对标签关联的 CI 和构建候选，再由发布协调器验收并分发。[Publish 工作流](../../.github/workflows/publish.yml)
 
-### 1. 发布门禁检验
+### 标签、CI 和候选验收
 
 云端发布先确认 tag 提交可从 `main` 到达，并绑定 `main` push 事件中同一提交的成功 CI。CI 承担类型、样式、测试、浏览器、包契约与真实消费者检查。发布协调器还会在首次写入 GitHub 或 npm 之前，使用冻结的消费者锁文件对本次待分发的两个 tarball 运行 U1、C1、C3。
 
 发布端依次执行只读生成检查，构建 UI、CLI 和 Registry 候选，检查未消费的 Changeset，并从根 CHANGELOG 提取发行说明。Registry 构建保持独立执行，签名凭证在候选构建步骤成对注入。文档站构建由 CI 的站点作业执行，部署工作流下载并发布该产物。
 
-本地 `pnpm release:check` 用于发布准备时的工作区验收；它与云端同提交 CI 绑定各自对应开发工作区和待分发提交。
+本地 `pnpm release:check` 验收当前工作区及 U1/C1。main push CI 对标签所指提交验收 U1/C1/C3。发布协调器用本次待分发的归档文件再验收这三个场景。
 
-### 2. 状态机发布协调器（`scripts/release/release-coordinator.mjs`）
+### 六个发布阶段
 
-门禁通过后，云端统一启动状态机协调器执行密封打包与分阶段分发，严格遵循六大状态流转：
+发布协调器按以下顺序验收并分发候选。[发布协调器实现](../../scripts/release/release-coordinator.mjs)
 
 1. **`PREPARED`**：先清理并重建 staging 目录，再通过与 CI 消费者任务共用的归档入口打包 `build:artifact` 的输出。归档阶段禁用打包钩子。协调器收集 Registry 产物，生成 `release-manifest.json` 与 `SHA256SUMS`，将候选复制到发布协调器专用的临时目录，再核对已发布的精确版本和公开资产。候选 Registry 复用构建时的快照校验，核对条目、索引、清单与 CycloneDX 1.5 SBOM 的来源绑定。U1、C1 和 C3 从这批候选派生的独立副本安装 tarball。场景证据和矩阵生成的 `consumer-results.json` 保存在 staging 的 `consumers/` 下，也可用 `BRUTX_CONSUMER_EVIDENCE_DIR` 指定保存目录。C1 和 C3 通过回环 HTTP 读取发布协调器保留的 Registry 文件，使用候选 CLI 的严格模式与内置公钥验签。C1 核对 Registry 版本、tag、提交和签名清单中的所有条目。任一验收失败即终止发布。
 2. **`DRAFT_ASSETS_READY`**：协调器清理当前候选未包含的草稿资产，并将通过验收的 Registry、tarball 和发布清单整组上传。恢复已公开的 Release 时，协调器在准备阶段批量下载资产，比对发布清单中的版本、提交和资产声明，并逐件比对其余资产内容。缺少两项签名凭证时，仅当已公开的 Registry 清单移除签名与密钥 ID 后与本次构建清单一致，才可采用已公开的签名清单继续核对和严格验收。公开资产与消费者验收均通过后，协调器将已验收的签名 Registry 清单、原发布清单与 `SHA256SUMS` 保存至 staging。发布清单保留原发布环境。
@@ -25,22 +24,22 @@
 4. **`RELEASE_PUBLISHED`**：两个精确版本可查询后，以 `make_latest: "false"` 公开 GitHub Release 的版本化资产，同时同步当前候选的发行说明。仓库首发时，GitHub 可能自动选取这份正式 Release 作为 `latest`。
 5. **`CHANNELS_ADVANCED`**：依次推进并核验两个 npm 包的渠道。正式版本使用 `latest`，随后更新 GitHub Release 的 `make_latest: "true"`。预发布版本使用去掉末尾序号后的完整渠道名，例如 `beta.2` 和 `beta-next.1` 分别推进 `beta` 和 `beta-next`。若预发布渠道名等于 `latest`、`brutx-staging`，或可解析为语义化版本范围，则使用 `next`。发布清单记录实际采用的 npm 渠道，GitHub Release 保留预发布标记。协调器每次写入前按语义化版本比较目标与当前渠道，保留等于或高于目标的版本。
 6. **`COMPLETED`**：输出已完成阶段、新发布包和恢复时核验的包。
-GitHub Release、npm 包与渠道更新分别提交。重跑时协调器读取各渠道的实际状态，继续尚未完成的更新。公开渠道查询均成功后才开始写入，并在每次推进前重新读取对应渠道。所有写入者共同使用 `publish-global` 并发组时，渠道的读取与写入由发布工作流串行协调。
+
+GitHub Release、npm 包与渠道分别写入。重跑时协调器读取各渠道的实际状态，继续尚未完成的更新。公开渠道查询均成功后才开始写入，并在每次推进前重新读取对应渠道。所有写入者共同使用 `publish-global` 并发组时，渠道的读取与写入由发布工作流串行协调。
 
 `candidate-manifest.json` 使用 `tarballFile` 记录与清单同目录的包文件名。候选目录可以整体搬迁，两个包都必须在清单所在目录下可用，缺失任一个即终止消费者验收。
 
 使用 `node scripts/release/release-coordinator.mjs --dry-run` 可预览版本和渠道。预览仅读取本地包版本并输出计划。
-本地通过 `pnpm release`（`pnpm release:check` 的同名别名）执行发布门禁核验；云端 CI 则在 Tag 触发后统一调用 `node scripts/release/release-coordinator.mjs` 执行六阶段发布。针对状态机逻辑的自动化演练与流程测试由 `pnpm test:release` 独立保障。
+使用 `pnpm test:release` 验证协调器状态与发布工具。
 
 主分支 push 运行发布测试。PR 按合并基点后的变更选取发布测试，范围包括发布脚本、候选归档与 Registry 服务、CLI 严格验签夹具，以及 Registry 构建、签名和校验入口。现有工具检查作业运行发布测试，由 Registry 构建入口签发测试产物，使用发布协调器验证 SBOM，再由 CLI 严格验签。
 
-## Changelog 自动生成（changeset）
+## Changesets 版本计划与提交
 
-### 工作原理
+### 计算与应用版本计划
 
 1. **声明变更**：PR 时通过 `pnpm changeset` 交互式生成 `.changeset/*.md` 文件，描述变更类型（major/minor/patch）和变更内容
 2. **版本提升**：合并 PR 后运行 `pnpm release:prepare`，依据当前工作区的全部声明、依赖和预发布状态计算 Changesets 版本计划，确认 UI 版本会提升，且对应的发行 tag 尚未存在。在当前提交的隔离副本调用 `changeset version` 得到各包版本、CHANGELOG、声明消费及提交信息。将确切的版本与根日志计划保存在 Git 公共目录，再使用独立索引提交 `chore(release): 更新工作区版本`，正文列出本次变更包与目标版本。
-3. **门禁与发布**：本地运行 `pnpm release:check` 验证全部契约，再创建本次发行 tag。推送 main 并确认 tag 指向的提交已通过 main push CI 后，使用 `git push --no-follow-tags origin refs/tags/v<version>:refs/tags/v<version>` 触发云端发布。
 
 当 PR 修改 UI 或 CLI 的 `src/` 或 `package.json` 时，CI 比较合并基点与 PR 分支提交以识别新增声明，再以目标提交为基线，用 Changesets 在 GitHub 的合并结果上计算版本计划。至少一份新增声明须为可参与版本提升的工作区包指定 `major`、`minor` 或 `patch`。符合豁免条件时，可在 PR 标题使用 `[no-changeset]`。
 
@@ -50,27 +49,9 @@ GitHub Release、npm 包与渠道更新分别提交。重跑时协调器读取�
 
 ### Changeset Commit 与 CI 发布触发契约
 
-> [!NOTE]
-> **Changeset Commit 配置契约**
-> 工程在 [.changeset/config.json](../../.changeset/config.json) 中配置了 `"commit": "../scripts/release/changeset-commit.mjs"`，路径相对配置文件解析。[提交信息生成器](../../scripts/release/changeset-commit.mjs)为变更声明使用 `docs(changeset): 记录版本变更`，为版本提升使用 `chore(release): 更新工作区版本`。完整摘要与包版本清单放在正文，标题长度与发布包数量解耦；生成器不追加 `[skip ci]`，提交继续触发正常 CI。
+[Changesets 配置](../../.changeset/config.json)的 `commit` 指向相对配置文件解析的 `../scripts/release/changeset-commit.mjs`。生成器使用 `docs(changeset): 记录版本变更` 和 `chore(release): 更新工作区版本` 作为标题，将变更摘要与包版本写在正文。提交继续触发正常 CI。[提交信息生成器](../../scripts/release/changeset-commit.mjs)
 
-`pnpm test:release` 包含生成消息的 commitlint 验证，并在隔离 Git 工作区运行实际 Changesets 版本提升与提交钩子，验证配置加载、版本更新和自动提交链路。发布后仍需核对 Publish run 与 npm 产物状态。
-
-### Commit 格式要求
-
-```text
-<type>(<scope>): <subject>
-
-type: feat | fix | docs | style | refactor | perf | test | build | ci | chore | revert
-scope: ui | cli | docs | registry | shared | deps | theme（可选，支持并推荐使用如 `ui/toast` 的子 Scope）
-```
-
-Breaking Change 标记方式：
-
-- `feat(ui)!: 重命名 Button API`（加 `!`）
-- commit body 中写 `BREAKING CHANGE: description`
-
-根 CHANGELOG 生成依赖 commit message 质量，请严格遵守 [提交信息规范](./COMMIT_CONVENTION.md)。
+`pnpm test:release` 会在隔离 Git 工作区执行 Changesets 版本提升与提交钩子，检查生成信息能否通过 commitlint。提交类型、作用域和破坏性变更写法见[提交信息规范](./COMMIT_CONVENTION.md)。
 
 ## 根 CHANGELOG.md 生成
 
@@ -95,72 +76,15 @@ Breaking Change 标记方式：
 
 ## CHANGELOG 归档机制
 
-为避免根 [CHANGELOG.md](../../CHANGELOG.md) 随版本累积无限增长，自 v0.9.5 起引入归档机制：根文件仅保留**最近 3 个版本**的完整段落，更早的版本归档至独立文件。
+根 CHANGELOG 保留最近三个正式版本的完整段落。更早的正式版本归档到文档站，预发布版本沿用根文件中的对应段落。
 
-### 目录结构
+当正式版本超出保留数量时，`pnpm changelog` 将较早的完整版本段写入 `apps/docs/changelog/v<version>.md`，并更新根 CHANGELOG 的归档版本索引和[站点归档索引](../../apps/docs/changelog/index.md)。归档文件保留原版本段、日期、对比链接和迁移正文，并附上返回主 CHANGELOG 页的链接。
 
-```text
-CHANGELOG.md                                  # 根文件：保留最近 3 个版本 + 归档索引段
-apps/docs/changelog/                          # 归档目录（VitePress srcDir 下，可在文档站点访问）
-├── index.md                                  # 归档索引页
-├── v0.9.2.md                                 # 各版本独立文件
-├── v0.9.1.md
-└── ...
-```
-
-### 根文件格式
-
-根 `CHANGELOG.md` 末尾的"归档版本"段仅保留版本号链接与日期，不展开内容：
-
-```markdown
-## 归档版本
-
-> 以下版本已归档至 [`../apps/docs/changelog/`](../apps/docs/changelog/)，点击版本号查看完整变更记录：
-
-* **[0.9.2](apps/docs/changelog/v0.9.2.md)** - 2026-07-08
-* **[0.9.1](apps/docs/changelog/v0.9.1.md)** - 2026-07-06
-...
-```
-
-### 归档文件格式
-
-每个归档文件以 `v<version>.md` 命名，包含返回根 CHANGELOG 的链接和原版本段完整内容：
-
-```markdown
-# v<version>
-
-> [← 返回主 CHANGELOG](../guide/changelog.md)
-
-## [<version>](https://github.com/lidaixingchen/brutxui-vue3/compare/v<previous>...v<version>) - <date>
-
-[原版本段完整内容]
-```
-
-### VitePress 集成
-
-VitePress 通过 `createChangelogSidebar()` 构建归档导航。[归档侧边栏实现](../../apps/docs/.vitepress/changelog-sidebar.ts)
-
-- 扫描 `apps/docs/changelog/` 下以 `v主版本.次版本.补丁版本.md` 命名的归档文件
-- 按 major 版本分组（如 `v0.x`、`v1.x`）
-- 当前 major 默认展开，更早的 major 折叠
-- 开发服务在归档文件新增或删除后同步侧边栏，生产构建读取当前归档目录
-
-访问入口：文档站点侧边栏的"归档版本"分组（路径 `/changelog/`）。
-
-### 维护流程与自动归档
-
-发布新版本时，`pnpm changelog` 自动完成：
-
-1. 生成新版本段并写入根 `CHANGELOG.md` 顶部
-2. 滑动窗口裁剪：若主日志版本数超过 3 个，自动将最旧版本切分并写入 `apps/docs/changelog/v<version>.md`
-3. 在根 `CHANGELOG.md` 末尾的"归档版本"段追加该版本的链接条目
-4. 将该版本连入文档站归档索引 [apps/docs/changelog/index.md](../../apps/docs/changelog/index.md)
-
-侧边栏自动包含并更新新归档文件，无需手动维护。
+文档站按主版本分组展示归档。当前主版本默认展开。开发服务在归档文件新增或删除时同步侧边栏，生产构建读取当前目录。[归档侧边栏实现](../../apps/docs/.vitepress/changelog-sidebar.ts)
 
 ## Breaking Change 迁移文档规范
 
-任何包含 breaking change 的发布都必须提供详尽的迁移指南，确保使用者能够低成本、确定性地完成升级。
+破坏性变更需要在版本记录和发行说明中提供对应的迁移步骤。
 
 ### Commit 标记
 
@@ -204,21 +128,19 @@ After（新 API）：
 
 ### 落地要求
 
-- 没有 breaking change 的 release 可以省略此章节
 - 单个 release 含多个 breaking change 时，每个组件独立成段
-- 迁移步骤必须给出可复制的 before/after 代码片段，不允许仅文字描述
+- 提供可复制的修改前后代码片段
 - "自动迁移可行性" 字段用于评估是否需要提供自动化 codemod 脚本或仅需手动检查与类型纠偏
 
 ## 供应链安全
 
-GitHub Actions 工作流使用 SHA pin 锁定第三方 Action，由 [.github/dependabot.yml](../../.github/dependabot.yml) 自动管理升级（每周一开 PR）。
+GitHub Actions 通过提交 SHA 固定第三方 Action 版本，由 Dependabot 提交更新。[Dependabot 配置](../../.github/dependabot.yml)
 
-### Registry manifest 自动签名与不可变快照
+### Registry 签名与快照
 
-发布链路会对 `registry-manifest.json` 做 Ed25519 签名，并生成版本化快照元数据，CLI 零配置即可验签官方 Registry：
+- 成对配置 `BRUTX_REGISTRY_PRIVATE_KEY` 与 `BRUTX_REGISTRY_KEY_ID`。私钥使用单行 base64 编码的 PKCS8 DER。当前官方密钥 ID 为 `official-v1`。凭证须匹配候选 CLI 内置的 `OFFICIAL_PUBLIC_KEYS`。不匹配时严格验签失败。[CLI 可信密钥](../../packages/cli/src/lib/constants.ts)
+- 发布工作流将凭证注入候选构建。Registry 清单记录 UI 发行版本、Git 提交与条目，CLI 按 `keyId` 选择公钥对清单执行 Ed25519 验签。候选必须通过严格验签后才上传。
+- 已签名的清单、条目、SBOM 和 tarball 作为 Release 资产分发。最新端点为 `releases/latest/download`，历史快照按 `releases/download/v<version>/` 读取。
+- 本地工作区或 fork 可构建未签名 Registry，供本地消费者场景使用。正式发布验收使用具有官方签名的候选。
 
-- **Secret 配置**：仓库需配置 `BRUTX_REGISTRY_PRIVATE_KEY`（PKCS8 DER base64 单行）与 `BRUTX_REGISTRY_KEY_ID`（`official-v1`）。私钥对应公钥硬编码于 CLI 的 `OFFICIAL_PUBLIC_KEYS`（`packages/cli/src/lib/constants.ts`），**二者必须匹配**，否则 CLI 严格模式验签会失败
-- **快照与动态元数据**：`brutx-registry-vue build` 编译时动态注入 UI 发布版本号与 Git HEAD commit，按规范化 JSON 计算覆盖 `name`、`schemaVersion`、`registryVersion`、`items`、`releaseTag` 与 `gitCommit` 的 integrity 摘要。CLI 使用该摘要和 `keyId` 对应的信任公钥验证签名。
-- **签名与双通道分发**：发布流程在 CI 注入私钥自动完成签名。两个签名凭证须成对配置，候选必须通过内置公钥的严格验签才会上传。签名后的 manifest 与组件 JSON 随同版本 tarball 一并上传为 GitHub Release 资产，分别通过最新端点（`releases/latest/download`）与版本化历史端点（`releases/download/v<version>/`）分发。
-- **本地构建**：Fork 和本地构建可生成未签名 Registry，常规消费者矩阵可继续使用本地 Registry。正式发布验收按阶段门禁验证签名。
-- **双哈希不可变校验**：发布状态机针对 npm 已存在版本与发布清单生成 `SHA256SUMS`，并在发布中比对本地密封 tarball 与远程 npm 注册表的 `shasum` 与 `integrity`，彻底杜绝内容静默覆盖
+发布协调器写出 `release-manifest.json` 与 `SHA256SUMS`。重跑时以精确版本查询 npm，比较服务端的 `shasum`、`integrity` 与候选 tarball。公开的 Release 还会逐件校对已发布资产。候选与远端内容不一致时，该次运行停止。
