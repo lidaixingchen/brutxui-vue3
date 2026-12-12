@@ -1,195 +1,83 @@
 ---
 title: Installation (Vite)
-description: Install and configure BrutxUI in a Vite + Vue 3 project
-translated: true
+description: Install BrutxUI in Vite and Vue 3 using the npm package or CLI source
 ---
 
 # Installation (Vite)
 
-Set up BrutxUI in a new or existing Vite + Vue 3 project.
+Use the npm package for prebuilt components and package manager upgrades. Use the CLI to bring component source into your project and manage changes with the [CLI update commands](./cli.md).
 
-## Prerequisites
+## Prepare a Vue project
 
-- **Node.js** 22.0+ (for running `brutx-vue` CLI)
-- **Vue** 3.5+
-- **Tailwind CSS** 4.3+
+Use Vue 3.5 or newer and a Node.js version supported by your version of Vite. The `brutx-vue` CLI declares Node.js 22 as its minimum. Use Node.js 24 or a 22.x release from 22.13 onward.
 
-Examples below use pnpm; you can also use npm, yarn, or bun.
-
-## Choosing Your Adoption Model
-
-Choose the installation approach that best aligns with your team's code ownership and maintenance goals:
-- **Model A: npm Package Model (Out-of-the-Box)**: Install `brutx-ui-vue` and import styles. Dependency updates and semantic versions are managed cleanly via your package manager.
-- **Model B: CLI Source Delivery Model (Full Ownership)**: Use `npx brutx-vue init` to scaffold components and design tokens directly into your project's codebase, ideal for deep customization without package lock-in.
-
----
-
-## Model A: Quick Setup via npm
-
-If you prefer adopting BrutxUI as a standard package:
-
-### 1. Install the Package
-```bash
-pnpm add brutx-ui-vue
-```
-
-### 2. Import Components and Styles
-<<< @/.vitepress/examples/installation-modes.ts#npm-installation{ts}
-
-### 3. Import Styles in Entry File (`src/main.ts`)
-```ts
-import { createApp } from 'vue'
-import App from './App.vue'
-import 'brutx-ui-vue/style.css'
-
-createApp(App).mount('#app')
-```
-
-### 4. Use Components in Vue SFCs
-```vue
-<script setup lang="ts">
-import { Button } from 'brutx-ui-vue'
-</script>
-
-<template>
-  <Button variant="primary">Hello BrutxUI</Button>
-</template>
-```
-
----
-
-## Model B: CLI Source Delivery
-
-If you want component source files directly in your repository:
-
-### Step 1: Create a Vite Project & Configure Tailwind
-
-If you do not have an existing project, create one first:
+If you are starting from an empty directory, scaffold a Vue and TypeScript project and install its dependencies:
 
 ```bash
-pnpm create vite my-app --template vue-ts
+pnpm create vite my-app --template vue-ts --no-interactive
 cd my-app
+pnpm install
 ```
 
-## Step 2: Install Tailwind CSS
+## Use the npm package {#npm}
 
-Install Tailwind CSS 4.x and the Vite plugin:
+Install the component library and the icon dependency used by Button:
+
+```bash
+pnpm add brutx-ui-vue @lucide/vue reka-ui
+```
+
+Import the precompiled component stylesheet in `src/main.ts`:
+
+<<< @/.vitepress/examples/installation-modes.ts
+
+Use the public Button subpath in `src/App.vue`:
+
+<<< @/.vitepress/examples/installation-button-npm.vue
+
+Add dependencies as you adopt features. For example, Carousel uses `embla-carousel-vue` and Form uses `vee-validate`. When loaded directly in Node.js, the `brutx-ui-vue` root entry resolves `@lucide/vue`, `embla-carousel-vue`, and `vee-validate`. When importing a component subpath, install the dependencies required by that component.
+
+## Use CLI source {#cli}
+
+### Configure Tailwind CSS and aliases {#configure-tailwind}
+
+Install Tailwind CSS 4 and the Vite plugin:
 
 ```bash
 pnpm add -D tailwindcss @tailwindcss/vite
 ```
 
-Add the Tailwind CSS plugin and configure path aliases in `vite.config.ts`:
+In `vite.config.ts`, keep your existing settings, add the Tailwind plugin, and map `@` to `src/`:
 
-```ts
-import { defineConfig } from 'vite'
-import vue from '@vitejs/plugin-vue'
-import tailwindcss from '@tailwindcss/vite'
-import path from 'node:path'
+<<< @/.vitepress/examples/installation-vite.config.ts.txt{ts}
 
-export default defineConfig({
-    plugins: [
-        vue(),
-        tailwindcss(),
-    ],
-    resolve: {
-        alias: {
-            '@': path.resolve(__dirname, './src'),
-        },
-    },
-})
+Add the same mapping to the TypeScript configuration for your app. Vite's Vue + TypeScript template uses `tsconfig.app.json`. Merge the following into the existing `compilerOptions`:
+
+```json
+{
+    "paths": {
+        "@/*": ["./src/*"]
+    }
+}
 ```
 
-Add Tailwind import to `src/style.css`:
+Add `@import 'tailwindcss';` at the top of your global stylesheet and load that stylesheet from `src/main.ts`. The Vite template loads `src/style.css` by default.
 
-```css
-@import 'tailwindcss';
-```
-
-## Step 3: Initialize BrutxUI
-
-Run the init command to generate configuration and inject Neo-Brutalist design tokens:
+### Initialize and add Button {#install-button}
 
 ```bash
-npx brutx-vue@latest init
+pnpm dlx brutx-vue@latest init --yes
+pnpm dlx brutx-vue@latest add button --yes
 ```
 
-This command will:
+For a default Vite project, `init --yes` creates `components.json`, writes the tokens to `src/brutx-tokens.css`, imports them from the global stylesheet, and installs the base dependencies. The default `sharedBase` is `@/components/brutx/shared`, so the shared utility is written to `src/components/brutx/shared/utils.ts`. The default `aliases.utils` setting is `@/lib/utils`. With an existing configuration or custom aliases, check `sharedBase`, `tailwind.css`, and the actual installed paths.
 
-- Automatically detect your project framework and Tailwind version;
-- Install base dependencies (`reka-ui`, `class-variance-authority`, `clsx`, `tailwind-merge`, `@lucide/vue`);
-- Generate the `cn()` utility function with Brutalist color extensions in `src/lib/utils.ts`;
-- Create the `components.json` project configuration file;
-- Inject `--brutal-*` CSS custom properties and `@theme` utilities into your stylesheet (with optional split to a dedicated `brutx-tokens.css`).
+`add button` installs Button, its shared source, and its locale files. The default component file is `src/components/ui/button/Button.vue`:
 
-## Step 4: Add Components
+<<< @/.vitepress/examples/installation-button-source.vue.txt{vue}
 
-Add only the components you need:
+## Verify the installation {#verify}
 
-```bash
-npx brutx-vue@latest add button
-npx brutx-vue@latest add card dialog
-npx brutx-vue@latest add input label checkbox
-```
+Run `pnpm dev` and open the URL printed in the terminal. In the default theme, the button has a primary-colored background, a thick border, and a hard shadow that retracts while you hold down the pointer on the button. If you see plain text or browser-default button styles, check that the application entry loads the stylesheet for your chosen installation method. For the CLI path, confirm that the stylesheet imports both Tailwind CSS and the BrutxUI tokens.
 
-Or add all components at once:
-
-```bash
-npx brutx-vue@latest add --all
-```
-
-## Step 5: Use Components
-
-Import installed components via local project paths:
-
-<<< @/.vitepress/examples/installation-modes.ts#cli-installation{ts}
-
-Or use them inside your Vue SFCs:
-
-```vue
-<script setup lang="ts">
-import { Button } from '@/components/ui/button'
-import {
-    Card,
-    CardHeader,
-    CardTitle,
-    CardContent,
-} from '@/components/ui/card'
-</script>
-
-<template>
-    <Card variant="default">
-        <CardHeader>
-            <CardTitle>Hello BrutxUI</CardTitle>
-        </CardHeader>
-        <CardContent>
-            <Button variant="primary" size="default">
-                Get Started
-            </Button>
-        </CardContent>
-    </Card>
-</template>
-```
-
-> [!TIP]
-> You can also import directly from the component file:  
-> `import Button from '@/components/ui/button/Button.vue'`
-
-## Configure Language (Optional)
-
-BrutxUI displays Chinese text by default. If you need to switch to English or other locales:
-
-- **Option A (Package install)**: Install `pnpm add brutx-ui-vue` and configure `BrutxUIPlugin` in `main.ts`:
-  ```ts
-  import { createApp } from 'vue'
-  import App from './App.vue'
-  import { BrutxUIPlugin, en } from 'brutx-ui-vue'
-  import './style.css'
-
-  const app = createApp(App)
-  app.use(BrutxUIPlugin, { locale: en })
-  app.mount('#app')
-  ```
-- **Option B (Source mode injection)**: Inject the locale object at the root `App.vue` using `provideLocale`.
-
-See the [Internationalization](/en/guide/locale) guide for more language configuration options.
+Next, see the [CLI commands](./cli.md), [themes and tokens](./theme.md), and [internationalization](./locale.md).

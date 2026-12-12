@@ -3,13 +3,13 @@
 
   # BrutxUI
 
-  **A copy-paste Neo-Brutalist component registry for Vue 3 + Tailwind CSS.**
+  **A Neo-Brutalist component library for Vue 3 + Tailwind CSS.**
 
-  Use it when you want visible borders, strong shadows, accessible primitives, and component code you can edit directly.
+  Bold borders, hard shadows, and CSS theme tokens. Import components from npm or use the CLI to install their source code.
 
   English · [中文](../README.md)
 
-  ### Component Registry (`brutx-ui-vue`)
+  ### Component Library (`brutx-ui-vue`)
   [![npm version](https://img.shields.io/npm/v/brutx-ui-vue.svg?style=flat-square&color=FF6B6B)](https://www.npmjs.com/package/brutx-ui-vue)
   [![npm downloads](https://img.shields.io/npm/dm/brutx-ui-vue.svg?style=flat-square&color=4ECDC4)](https://www.npmjs.com/package/brutx-ui-vue)
 
@@ -17,7 +17,7 @@
   [![npm version](https://img.shields.io/npm/v/brutx-vue.svg?style=flat-square&color=FFE66D)](https://www.npmjs.com/package/brutx-vue)
   [![npm downloads](https://img.shields.io/npm/dm/brutx-vue.svg?style=flat-square&color=4ECDC4)](https://www.npmjs.com/package/brutx-vue)
 
-  ### Project Health
+  ### Repository Development Environment
   [![License: MIT](https://img.shields.io/badge/License-MIT-4ECDC4.svg?style=flat-square)](https://opensource.org/licenses/MIT)
   [![TypeScript](https://img.shields.io/badge/TypeScript-6.0+-FFE66D.svg?style=flat-square)](https://www.typescriptlang.org/)
   [![Vue 3](https://img.shields.io/badge/Vue_3-3.5+-4FC08D.svg?style=flat-square&logo=vuedotjs&logoColor=white)](https://vuejs.org/)
@@ -28,142 +28,75 @@
 
   <br />
 
-  [Docs & Preview](https://lidaixingchen.github.io/brutxui-vue3/) · [NPM Components](https://www.npmjs.com/package/brutx-ui-vue) · [NPM CLI](https://www.npmjs.com/package/brutx-vue) · [Report Issues](https://github.com/lidaixingchen/brutxui-vue3/issues)
+  [Docs & Preview](https://lidaixingchen.github.io/brutxui-vue3/) · [npm Components](https://www.npmjs.com/package/brutx-ui-vue) · [npm CLI](https://www.npmjs.com/package/brutx-vue) · [Report Issues](https://github.com/lidaixingchen/brutxui-vue3/issues)
 </div>
 
----
+## Get started
 
-## What is BrutxUI?
+In a Vue 3.5+ project with Tailwind CSS 4, choose how you want to maintain your components.
 
-BrutxUI is a Neo-Brutalist design registry for SaaS apps, indie tools, dashboards, developer portfolios, landing pages, and product interfaces that need more visual punch.
+### Install the npm package
 
-Unlike a single npm dependency that hides implementation details, **BrutxUI is copy-paste first**. It follows the workflow popularized by `shadcn/ui`: components are generated into your project, built on **reka-ui** accessible primitives and **Tailwind CSS**, so you own the code and can modify it freely.
-
----
-
-## When to Use BrutxUI
-
-- **Great for:** SaaS products, analytics dashboards, developer tools, landing pages, Web3 portals, and creative portfolios that can carry a bold interface style.
-- **Use with caution:** Conservative enterprise dashboards, patient-facing medical records, traditional banking apps. When the default style is too loud, the **Pastel** and **Monochrome** presets can soften the contrast.
-
----
-
-## Relationship with `shadcn/ui`
-
-BrutxUI is designed to work alongside `shadcn/ui`, not replace it:
-* **Shared workflow:** BrutxUI uses the same `components.json` layout pattern.
-* **Coexistence:** You can use `shadcn/ui` components for quiet UI surfaces and BrutxUI components for buttons, headers, pricing sections, or other high-contrast areas in the same project.
-* **Tailwind styles:** Generated files merge into standard Tailwind CSS layers.
-
----
-
-## Installation & Registry Workflow
-
-We recommend installing BrutxUI components with the Brutx-Vue CLI:
-
-### Brutx-Vue CLI (Recommended)
-
-The Brutx-Vue CLI handles Tailwind detection, CSS token injection, and package manager detection.
+Keep components as a dependency and upgrade them with your package manager. Install the dependencies needed for the Button example.
 
 ```bash
-# Initialize BrutxUI config in your project
-npx brutx-vue@latest init
-
-# Add specific components
-npx brutx-vue@latest add button card badge
-
-# Install all components at once
-npx brutx-vue@latest add --all
-
-# Preview updates and merge upstream changes
-npx brutx-vue@latest update --all --dry-run
-npx brutx-vue@latest update --all
+pnpm add brutx-ui-vue @lucide/vue reka-ui
 ```
 
-> Updates use the install manifest to perform a three-way merge for each file. Review the result in version control and resolve any conflicts. See the [CLI guide](../apps/docs/en/guide/cli.md) for configuration, workspaces, and update options.
->
-> **Supply Chain Security:** The official Registry manifest is signed with Ed25519, and the CLI includes built-in official public keys for zero-config verification out of the box; use `--require-signature` to enforce verification. The default source uses GitHub Release assets (built and uploaded during release), and `--offline` allows complete offline usage with local cache.
+Add `import 'brutx-ui-vue/style.css'` to the application entry point, such as `src/main.ts`, then render a button.
 
----
+```vue
+<script setup lang="ts">
+import { Button } from 'brutx-ui-vue/button'
+</script>
 
-## Sizing System & Theme Presets
+<template>
+  <Button variant="primary">Get started</Button>
+</template>
+```
 
-BrutxUI exposes CSS custom properties in your stylesheet. You can globally soften or intensify the brutalist style:
+Upgrade with `pnpm up brutx-ui-vue --latest` and check the migration guide for changes to imports and component usage. [UI package and dependencies](../packages/ui/README-en.md) · [Migration guide](../apps/docs/en/guide/migration.md)
+
+### Install source code with the CLI
+
+Commit component source to your project so you can edit its implementation directly. Run these commands from the root of a Vue project configured for Tailwind CSS.
+
+```bash
+pnpm dlx brutx-vue@latest init
+pnpm dlx brutx-vue@latest add button
+```
+
+With the default Vite configuration, use a default import from `@/components/ui/button/Button.vue` and render it with the template above. For custom paths, check `components.json` and the generated files.
+
+Start an upgrade with `pnpm dlx brutx-vue@latest update button --dry-run`. Review the preview, then run the command without `--dry-run`. The CLI merges local edits with upstream changes file by file. Review the resulting diff and resolve any conflicts. [Vite installation guide](../apps/docs/en/guide/installation-vite.md) · [CLI guide](../apps/docs/en/guide/cli.md)
+
+## Themes and languages
+
+Use CSS custom properties to adjust borders, corners, and shadows. Load your overrides after the BrutxUI stylesheet.
 
 ```css
 :root {
-  --brutal-border-width: 3px;     /* Layout border thickness */
-  --brutal-radius: 0px;           /* Sharp corners */
-  --brutal-shadow-offset: 4px;    /* Regular card/button offset */
+  --brutal-border-width: 2px;
+  --brutal-radius: 4px;
+  --brutal-shadow-offset-x: 3px;
+  --brutal-shadow-offset-y: 3px;
 }
 ```
 
-Four built-in visual presets:
-1. **Classic Brutalist (`.theme-classic`):** Deep black shadows, neon accents, sharp corners.
-2. **Pastel Neo-Brutal (`.theme-pastel`):** Soft colors, lighter contrast, `8px` border radius.
-3. **Monochrome (`.theme-mono`):** Grayscale colors and thicker black lines for minimal interfaces.
-4. **Warm Brutalist (`.theme-warm`):** Warm earthy tones and brown hard shadows for comfort and raw personality.
+BrutxUI includes Classic, Pastel, Mono, and Warm themes and ships with Chinese (`zh-CN`, the default) and English (`en`) locales. [Theme guide](../apps/docs/en/guide/theme.md) · [Theme Playground](https://lidaixingchen.github.io/brutxui-vue3/en/guide/theme-playground) · [Internationalization guide](../apps/docs/en/guide/locale.md)
 
-If you want to tune a theme visually first, open the [Theme Playground](https://lidaixingchen.github.io/brutxui-vue3/guide/theme-playground). It provides a product preview, component matrix, contrast checks, token coverage, and generated `.theme-custom` CSS.
+## Use the AI skill in your project
 
----
+Clone the repository or download its source to get the full [`skills/brutxui/` directory](../skills/brutxui/), including `SKILL.md` and `references/`. Place the directory in the project skill path or another location supported by your coding assistant. Once your tool recognizes `brutxui`, ask it to use Button or build a login form based on how your project installs BrutxUI. [AI integration guide](../apps/docs/en/guide/ai.md)
 
-## Internationalization
+## Contributing and development
 
-BrutxUI ships with Chinese (`zh-CN`, default) and English (`en`) language packs, supporting runtime switching, partial overrides, and custom translations without a `vue-i18n` dependency:
+See the [contribution guide](../CONTRIBUTING.md) for local setup, testing, and submitting changes.
 
-```ts
-import { BrutxUIPlugin } from 'brutx-ui-vue'
-import { en } from 'brutx-ui-vue/locales'
+## Acknowledgements
 
-app.use(BrutxUIPlugin, { locale: en })
-```
-
-See the [internationalization guide](../apps/docs/en/guide/locale.md) for locale imports and subtree configuration.
-
----
-
-## Claude Code Skill
-
-BrutxUI provides a Claude Code Skill that enables AI assistants to generate component code following BrutxUI design specifications.
-
-### Installation
-
-Copy the `skills/brutxui/` directory to your global Claude Code configuration directory:
-
-```bash
-# Windows
-xcopy /E /I skills\brutxui %USERPROFILE%\.claude\skills\brutxui
-
-# macOS / Linux
-cp -r skills/brutxui ~/.claude/skills/brutxui
-```
-
-### Usage
-
-Once installed, simply describe your needs in Claude Code:
-
-- "Create a login form with BrutxUI"
-- "Help me build a Neo-Brutalist pricing page"
-- "How do I use BrutxUI's Button component?"
-
-Claude will automatically reference component documentation, style specifications, and code templates to generate code that follows BrutxUI design conventions.
-
----
-
-## Contributing & Development
-
-For detailed local development setup, running tests, registry compilation, and contribution guidelines, please refer to the [Contribution Guide (CONTRIBUTING.md)](../CONTRIBUTING.md).
-
----
-
-
-## Acknowledgements / Credits
-
-This project is developed and maintained based on the original neo-brutalist project [BrutxUI (dev-snake/brutxui)](https://github.com/dev-snake/brutxui) by [dev-snake](https://github.com/dev-snake). Special thanks for the outstanding design and creativity.
-
----
+This project builds on [BrutxUI](https://github.com/dev-snake/brutxui), the original Neo-Brutalist project by [dev-snake](https://github.com/dev-snake).
 
 ## License
 
-BrutxUI is open-source software licensed under the [MIT License](../LICENSE).
+BrutxUI is released under the [MIT License](../LICENSE).

@@ -3,8 +3,8 @@ layout: home
 
 hero:
   name: BrutxUI
-  text: Neo-Brutalism Vue 3 组件库
-  tagline: 粗边框。硬阴影。零妥协。为 Vue 3 + Tailwind CSS 打造的复制粘贴优先组件库，每一个像素都遵循新粗野主义设计哲学。
+  text: Vue 3 新粗野主义组件库
+  tagline: 为 Vue 3 和 Tailwind CSS 提供粗边框、硬阴影和可定制主题。通过 npm 导入组件，或用 CLI 安装源码。
   actions:
     - theme: brand
       text: 快速开始 →
@@ -18,37 +18,37 @@ features:
       dark: /icons/palette.svg
       wrap: true
     title: 粗野主义设计系统
-    details: 3px 粗边框、4px 硬阴影、零圆角、鲜艳色彩。每个组件都基于 CSS 自定义属性令牌构建，支持 Classic / Pastel / Mono / Warm 四套主题预设。
+    details: 通过 CSS 自定义属性调整颜色、边框和阴影，也可以使用 Classic、Pastel、Mono 和 Warm 主题。
   - icon:
       light: /icons/accessibility.svg
       dark: /icons/accessibility.svg
       wrap: true
-    title: 无障碍优先
-    details: 基于 reka-ui 无头原语构建。正确的 ARIA 属性、键盘导航、焦点管理和屏幕阅读器兼容性，符合 WCAG 标准。
+    title: 无障碍原语
+    details: 使用 reka-ui 原语提供键盘导航、焦点管理和 ARIA 语义，支持在业务界面中组合交互组件。
   - icon:
       light: /icons/shield-check.svg
       dark: /icons/shield-check.svg
       wrap: true
-    title: TypeScript 严格模式
-    details: 全程严格类型安全。通过 defineProps、CVA 变体和每个 prop 的自动补全，零 any 类型。
+    title: TypeScript 类型
+    details: 组件提供类型声明，便于在编辑器中查看属性、事件和视觉变体。
   - icon:
       light: /icons/clipboard.svg
       dark: /icons/clipboard.svg
       wrap: true
-    title: 复制粘贴优先
-    details: 零依赖锁定。直接将组件源码复制到你的项目中，完全拥有代码，随心定制每一个细节。
+    title: 源码安装
+    details: 将组件源码安装到项目目录，通过版本控制管理文件，并按业务需求修改组件。
   - icon:
       light: /icons/terminal.svg
       dark: /icons/terminal.svg
       wrap: true
     title: CLI 工具
-    details: 一条命令添加组件。npx brutx-vue init 初始化项目，npx brutx-vue add button card 按需安装，AI 友好的项目结构。
+    details: 使用 brutx-vue 初始化配置、按需添加组件，并在合并上游更新前预览改动。
   - icon:
       light: /icons/zap.svg
       dark: /icons/zap.svg
       wrap: true
-    title: 现代技术栈
-    details: Vue 3.5+ script setup、Tailwind CSS 4.3+、Vite 8+、Vitest 4+、pnpm。为现代 Vue 生态而生。
+    title: npm 组件包
+    details: 在 Vue 3.5+ 和 Tailwind CSS 4 项目中导入组件及样式，通过包管理器升级。
 ---
 
 <HomeComponentShowcase />

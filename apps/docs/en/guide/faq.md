@@ -10,18 +10,18 @@ translated: true
 
 ### Styles not working after installation?
 
-Make sure you have imported the BrutxUI stylesheet in your project entry file:
+For the npm package, import the compiled stylesheet in your app entry file.
 
 ```ts
 // main.ts
 import 'brutx-ui-vue/style.css'
 ```
 
-If installed via the CLI (`npx brutx-vue add`), styles are configured automatically.
+For CLI-installed source, check that the app imports the global CSS configured by `tailwind.css` in `components.json`. Confirm that Tailwind processes that file and that it loads the BrutxUI tokens. See the [Vite setup guide](./installation-vite).
 
 ### Conflicts with Tailwind CSS?
 
-BrutxUI is built on top of Tailwind CSS. Ensure your project uses Tailwind version 4.3+. BrutxUI uses a CSS custom property (design token) system with `--brutal-*` prefixed variables to control styles, which does not interfere with Tailwind's configuration.
+The npm package ships a compiled stylesheet. For CLI-installed source, configure Tailwind CSS v4 in the host project. If a theme or reset changes the result, inspect the component's computed styles and the order of global styles.
 
 ---
 
@@ -45,18 +45,13 @@ See the [Theme Customization Guide](/en/guide/theme) for details.
 
 ### What theme presets are available?
 
-BrutxUI includes four built-in theme presets:
-
-| Preset | Description |
-|------|------|
-| Classic | Default theme with vibrant color contrast |
-| Pastel | Soft pastel style |
-| Mono | Black, white, and gray monochrome style |
-| Warm | Warm-toned style |
-
-Usage:
+See the [theme guide](./theme) for the built-in presets and how to apply them globally or to one section. A local preset can be applied directly with its CSS class.
 
 ```vue
+<script setup lang="ts">
+import { Button } from 'brutx-ui-vue'
+</script>
+
 <template>
   <div class="theme-pastel">
     <Button>Pastel Style Button</Button>
@@ -66,12 +61,12 @@ Usage:
 
 ### Do components support internationalization?
 
-Yes. Use the `useLocale` composable and `provideLocale` to switch languages:
+Configure the app with the plugin or use `provideLocale` in a parent component to set the language for its descendants. See the [internationalization guide](./locale) for reactive language switching.
 
 ```ts
 import { provideLocale, en } from 'brutx-ui-vue'
 
-// Provide the English language pack in the root component
+// Provide English to descendants from the root component setup
 provideLocale(en)
 ```
 
@@ -88,31 +83,31 @@ const { locale, t } = useLocale()
 
 ## CLI Tools
 
-### `npx brutx-vue add` throws an error?
+### `pnpm dlx brutx-vue add` throws an error?
 
 Make sure you are running it in the project root directory and the project has been initialized (`components.json` exists). If not initialized, run:
 
 ```bash
-npx brutx-vue init
+pnpm dlx brutx-vue init
 ```
 
-If download fails due to network issues, try using a custom registry:
+If the configured registry cannot be reached and your team has an available mirror, pass its address explicitly.
 
 ```bash
-npx brutx-vue add button -r https://your-registry-url
+pnpm dlx brutx-vue add button -r https://your-registry-url
 ```
 
 ### How do I check which components have updates available?
 
-Run `npx brutx-vue@latest update --dry-run` to preview outdated components, or use `npx brutx-vue@latest diff` for detailed line-level diffs. Then run `npx brutx-vue@latest update` to apply updates.
+Run `pnpm dlx brutx-vue@latest update --dry-run` to preview outdated components, or use `pnpm dlx brutx-vue@latest diff` for detailed line-level diffs. Then run `pnpm dlx brutx-vue@latest update` to apply updates.
 
 ### How do I remove an installed component?
 
-Run `npx brutx-vue@latest remove <component>`. The CLI automatically detects orphaned files (composables / locales) no longer referenced by other components and prompts for cleanup. Use `--dry-run` to preview first.
+Run `pnpm dlx brutx-vue@latest remove <component>`. Use `--dry-run` to review which registered files will be removed. The CLI can also offer to clean up shared files with no remaining owner or source import.
 
 ### My project configuration seems broken. How do I diagnose it?
 
-Run `npx brutx-vue@latest doctor` to check project health. It inspects 8 categories including config file, dependencies, CSS tokens, and utility functions. Add `--fix --yes` to auto-fix most common issues.
+Run `pnpm dlx brutx-vue@latest doctor` for a report. Use `doctor --category config` to check the project configuration, and edit invalid fields in `components.json`. For issues with an available fix, preview the changes with `doctor --fix --dry-run` before applying them.
 
 ---
 
@@ -120,29 +115,19 @@ Run `npx brutx-vue@latest doctor` to check project health. It inspects 8 categor
 
 ### Bundle size too large?
 
-BrutxUI supports tree-shaking with named imports. Make sure to use named imports instead of full imports:
+Compare the JavaScript and CSS sizes from a production build. Import public subpaths, such as `brutx-ui-vue/button`, when you want to limit which JavaScript modules an import can reach. The stylesheet remains a shared asset. See [performance optimization](./best-practices/performance).
 
-```ts
-// Named import (recommended)
-import { Button, Card } from 'brutx-ui-vue'
+### Missing dependencies when loading the package?
 
-// Full import (not recommended)
-import * as BrutxUI from 'brutx-ui-vue'
-```
+For a Node.js process that loads the npm ESM root directly, make sure `@lucide/vue`, `embla-carousel-vue`, and `vee-validate` can be resolved. The root statically loads modules that use those packages. With a bundler, the dependencies you need depend on the entry point, the components used, and which imports the build retains.
+
+Install feature dependencies where you use them, for example `v-calendar` for Calendar and `@tanstack/vue-virtual` for VirtualScroll. For CLI-installed source, use the dependencies reported by the CLI for the installed components.
 
 ### SSR rendering issues?
 
-Some components depend on browser APIs (such as `window`, `document`). In SSR environments, wrap them with `<ClientOnly>`:
+Check server rendering and browser hydration separately. Start both renders with the same data, locale and theme state. If application code reads `window` or `document`, run that code after mounting. Use your host's client-only boundary for a subtree that needs to render exclusively in the browser.
 
-```vue
-<template>
-  <ClientOnly>
-    <Carousel :autoplay="true">
-      <CarouselItem>...</CarouselItem>
-    </Carousel>
-  </ClientOnly>
-</template>
-```
+The library's SSR smoke tests render ScratchCard, Tour, and SketchyChart on the server. Verify hydration and interaction in your own host. For theme setup, see [manual SSR initialization](./theme#manual-initialization-for-ssr).
 
 ---
 

@@ -3,13 +3,13 @@
 
   # BrutxUI
 
-  **面向 Vue 3 + Tailwind CSS 的复制粘贴式新粗野主义组件注册表。**
+  **面向 Vue 3 + Tailwind CSS 的新粗野主义组件库。**
 
-  当你需要可见边框、强烈阴影、无障碍原语以及可直接编辑的组件代码时，就用它。
+  粗边框、硬阴影和 CSS 主题令牌，支持通过 npm 导入组件或通过 CLI 安装源码。
 
   [English](docs/README-en.md) · 中文
 
-  ### 组件注册表 (`brutx-ui-vue`)
+  ### 组件库 (`brutx-ui-vue`)
   [![npm version](https://img.shields.io/npm/v/brutx-ui-vue.svg?style=flat-square&color=FF6B6B)](https://www.npmjs.com/package/brutx-ui-vue)
   [![npm downloads](https://img.shields.io/npm/dm/brutx-ui-vue.svg?style=flat-square&color=4ECDC4)](https://www.npmjs.com/package/brutx-ui-vue)
 
@@ -17,7 +17,7 @@
   [![npm version](https://img.shields.io/npm/v/brutx-vue.svg?style=flat-square&color=FFE66D)](https://www.npmjs.com/package/brutx-vue)
   [![npm downloads](https://img.shields.io/npm/dm/brutx-vue.svg?style=flat-square&color=4ECDC4)](https://www.npmjs.com/package/brutx-vue)
 
-  ### 项目健康度
+  ### 仓库开发环境
   [![License: MIT](https://img.shields.io/badge/License-MIT-4ECDC4.svg?style=flat-square)](https://opensource.org/licenses/MIT)
   [![TypeScript](https://img.shields.io/badge/TypeScript-6.0+-FFE66D.svg?style=flat-square)](https://www.typescriptlang.org/)
   [![Vue 3](https://img.shields.io/badge/Vue_3-3.5+-4FC08D.svg?style=flat-square&logo=vuedotjs&logoColor=white)](https://vuejs.org/)
@@ -28,142 +28,75 @@
 
   <br />
 
-  [文档与预览](https://lidaixingchen.github.io/brutxui-vue3/) · [NPM 组件库](https://www.npmjs.com/package/brutx-ui-vue) · [NPM CLI](https://www.npmjs.com/package/brutx-vue) · [报告问题](https://github.com/lidaixingchen/brutxui-vue3/issues)
+  [文档与预览](https://lidaixingchen.github.io/brutxui-vue3/) · [npm 组件库](https://www.npmjs.com/package/brutx-ui-vue) · [npm CLI](https://www.npmjs.com/package/brutx-vue) · [报告问题](https://github.com/lidaixingchen/brutxui-vue3/issues)
 </div>
 
----
+## 开始使用
 
-## BrutxUI 是什么？
+在 Vue 3.5+ 和 Tailwind CSS 4 项目中，根据组件的维护方式选择一条路径。
 
-BrutxUI 是一个面向 SaaS 应用、独立工具、仪表盘、开发者作品集、落地页和产品界面的新粗野主义设计注册表，适用于需要更强视觉冲击力的场景。
+### 使用 npm 包
 
-与作为单一 npm 依赖隐藏实现细节的方式不同，**BrutxUI 以复制粘贴为首要原则**。它遵循 `shadcn/ui` 推广的工作流：组件生成到你的项目中，基于 **reka-ui** 无障碍原语和 **Tailwind CSS** 构建，让你拥有代码并自由修改。
-
----
-
-## 何时使用 BrutxUI
-
-- **适合：** SaaS 产品、分析仪表盘、开发者工具、落地页、Web3 门户，以及能承载大胆界面风格的创意作品集。
-- **谨慎使用：** 保守的企业仪表盘、面向患者的医疗记录、传统银行应用。当默认风格过于张扬时，**Pastel（柔和）** 和 **Monochrome（单色）** 预设可以柔化对比度。
-
----
-
-## 与 `shadcn/ui` 的关系
-
-BrutxUI 旨在与 `shadcn/ui` 协同工作，而非替代它：
-* **共享工作流：** BrutxUI 使用相同的 `components.json` 布局模式。
-* **共存：** 你可以在同一项目中，对安静的 UI 表面使用 `shadcn/ui` 组件，对按钮、页头、定价区域或其他高对比度区域使用 BrutxUI 组件。
-* **Tailwind 样式：** 生成的文件合并到标准 Tailwind CSS 层中。
-
----
-
-## 安装与注册表工作流
-
-安装 BrutxUI 组件推荐使用 Brutx-Vue CLI：
-
-### Brutx-Vue CLI（推荐）
-
-Brutx-Vue CLI 负责 Tailwind 检测、CSS 令牌注入和包管理器检测。
+把组件作为依赖，由包管理器统一升级。以下命令安装 Button 示例所需的依赖。
 
 ```bash
-# 在项目中初始化 BrutxUI 配置
-npx brutx-vue@latest init
-
-# 添加指定组件
-npx brutx-vue@latest add button card badge
-
-# 一次性安装全部组件
-npx brutx-vue@latest add --all
-
-# 预览更新并合并上游改动
-npx brutx-vue@latest update --all --dry-run
-npx brutx-vue@latest update --all
+pnpm add brutx-ui-vue @lucide/vue reka-ui
 ```
 
-> 升级时，CLI 根据安装清单按文件执行三方合并。请在版本控制中审查结果并处理冲突。配置、工作区及升级选项见 [CLI 指南](apps/docs/guide/cli.md)。
->
-> **供应链安全：** 官方 Registry 的 manifest 使用 Ed25519 签名，CLI 内置官方公钥，零配置开箱即验；强制校验用 `--require-signature`。默认源为 GitHub Release 资产（发布时构建上传），`--offline` 完全离线使用本地缓存。
+在应用入口（如 `src/main.ts`）中加入 `import 'brutx-ui-vue/style.css'`，然后在页面中渲染按钮。
 
----
+```vue
+<script setup lang="ts">
+import { Button } from 'brutx-ui-vue/button'
+</script>
 
-## 尺寸系统与主题预设
+<template>
+  <Button variant="primary">开始使用</Button>
+</template>
+```
 
-BrutxUI 在样式表中暴露 CSS 自定义属性，你可以全局柔化或强化粗野主义风格：
+用 `pnpm up brutx-ui-vue --latest` 升级，按迁移指南核对受影响的导入与组件用法。[UI 包与依赖说明](packages/ui/README.md) · [迁移指南](apps/docs/guide/migration.md)
+
+### 使用 CLI 安装源码
+
+把组件源码纳入项目的版本控制，可以直接修改组件实现。在已配置 Tailwind CSS 的 Vue 项目根目录运行以下命令。
+
+```bash
+pnpm dlx brutx-vue@latest init
+pnpm dlx brutx-vue@latest add button
+```
+
+默认 Vite 配置下，从 `@/components/ui/button/Button.vue` 默认导入 Button，再用上方的模板渲染。自定义路径时，以 `components.json` 和实际生成的文件为准。
+
+升级时先运行 `pnpm dlx brutx-vue@latest update button --dry-run`，核对结果后去掉 `--dry-run`。CLI 按文件合并本地修改和上游变更，升级后请检查差异并处理冲突。[Vite 安装指南](apps/docs/guide/installation-vite.md) · [CLI 指南](apps/docs/guide/cli.md)
+
+## 主题与语言
+
+通过 CSS 自定义属性调整边框、圆角与阴影。将覆盖样式放在 BrutxUI 样式之后。
 
 ```css
 :root {
-  --brutal-border-width: 3px;     /* 布局边框粗细 */
-  --brutal-radius: 0px;           /* 锐利直角 */
-  --brutal-shadow-offset: 4px;    /* 常规卡片/按钮偏移 */
+  --brutal-border-width: 2px;
+  --brutal-radius: 4px;
+  --brutal-shadow-offset-x: 3px;
+  --brutal-shadow-offset-y: 3px;
 }
 ```
 
-内置四种视觉预设：
-1. **经典粗野主义 (`.theme-classic`)：** 深黑阴影、霓虹强调色、锐利直角。
-2. **柔和新粗野 (`.theme-pastel`)：** 柔和色彩、较轻对比度、`8px` 圆角。
-3. **纯粹单色 (`.theme-mono`)：** 灰度色彩和更粗的黑色线条，适用于极简界面。
-4. **温暖粗野主义 (`.theme-warm`)：** 温暖的泥土色调与深褐硬阴影，兼顾舒适性与个性。
+内置 Classic、Pastel、Mono 和 Warm 四套主题，以及中文（`zh-CN`，默认）和英文（`en`）语言包。[主题指南](apps/docs/guide/theme.md) · [主题实验室](https://lidaixingchen.github.io/brutxui-vue3/guide/theme-playground) · [国际化指南](apps/docs/guide/locale.md)
 
-想先可视化调参，可以打开[主题实验室](https://lidaixingchen.github.io/brutxui-vue3/guide/theme-playground)：它提供产品预览、组件矩阵、对比度检查和 token 覆盖率，并生成可复制的 `.theme-custom` CSS。
+## 在业务项目中使用 AI 技能
 
----
-
-## 多语言支持
-
-BrutxUI 内置中文（`zh-CN`，默认）和英文（`en`）语言包，支持运行时切换、局部覆盖和自定义翻译，无需 `vue-i18n` 依赖：
-
-```ts
-import { BrutxUIPlugin } from 'brutx-ui-vue'
-import { en } from 'brutx-ui-vue/locales'
-
-app.use(BrutxUIPlugin, { locale: en })
-```
-
-语言包导入和子树配置见 [国际化指南](apps/docs/guide/locale.md)。
-
----
-
-## Claude Code Skill
-
-BrutxUI 提供了 Claude Code Skill，让 AI 助手能够根据 BrutxUI 设计规范生成组件代码。
-
-### 安装方式
-
-将 `skills/brutxui/` 目录复制到你的全局 Claude Code 配置目录：
-
-```bash
-# Windows
-xcopy /E /I skills\brutxui %USERPROFILE%\.claude\skills\brutxui
-
-# macOS / Linux
-cp -r skills/brutxui ~/.claude/skills/brutxui
-```
-
-### 使用方式
-
-安装后，在 Claude Code 中直接描述你的需求即可：
-
-- "用 BrutxUI 创建一个登录表单"
-- "帮我做一个新粗野主义风格的定价页面"
-- "BrutxUI 的 Button 组件怎么用？"
-
-Claude 会自动参考组件文档、样式规范和代码模板，生成符合 BrutxUI 设计规范的代码。
-
----
+从仓库克隆或下载源码，取得完整的 [`skills/brutxui/` 目录](skills/brutxui/)，包括 `SKILL.md` 与 `references/`。按所用助手的技能安装方式，将目录放到业务项目的技能路径或工具支持的位置。确认工具已识别 `brutxui` 后，可以请它根据当前项目的安装方式使用 Button 或构建登录表单。[AI 集成指南](apps/docs/guide/ai.md)
 
 ## 贡献与开发
 
-详细的本地开发设置、测试套件运行、组件注册表编译以及贡献提交流程，请参阅 [贡献指南 (CONTRIBUTING.md)](CONTRIBUTING.md)。
+有关本地开发、测试与提交步骤，请参阅[贡献指南](CONTRIBUTING.md)。
 
----
+## 致谢
 
-
-## 致谢 / Credits
-
-本项目基于原作者 [dev-snake](https://github.com/dev-snake) 的新粗野主义项目 [BrutxUI (dev-snake/brutxui)](https://github.com/dev-snake/brutxui) 进行移植、开发与维护。非常感谢其优秀的设计和创意。
-
----
+本项目基于 [dev-snake](https://github.com/dev-snake) 的新粗野主义项目 [BrutxUI](https://github.com/dev-snake/brutxui) 移植、开发与维护。
 
 ## 许可证
 
-BrutxUI 是基于 [MIT 许可证](LICENSE) 的开源软件。
+BrutxUI 使用 [MIT 许可证](LICENSE)。

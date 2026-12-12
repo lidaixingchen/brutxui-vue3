@@ -9,18 +9,18 @@ description: BrutxUI 使用过程中常见问题及解答。
 
 ### 安装后样式不生效？
 
-确保在项目入口文件中引入了 BrutxUI 的样式文件：
+使用 npm 包时，在应用入口引入预编译的样式表。
 
 ```ts
 // main.ts
 import 'brutx-ui-vue/style.css'
 ```
 
-如果使用 CLI 安装（`npx brutx-vue add`），样式会自动配置。
+通过 CLI 安装源码时，检查应用是否引入了 `components.json` 中 `tailwind.css` 指定的全局 CSS，并确认 Tailwind 处理了该文件且加载了 BrutxUI 令牌。参见 [Vite 安装指南](./installation-vite)。
 
 ### 与 Tailwind CSS 冲突？
 
-BrutxUI 基于 Tailwind CSS 构建，需确保项目中 Tailwind 版本为 4.3+。BrutxUI 使用 CSS 自定义属性（设计令牌）系统，通过 `--brutal-*` 前缀的变量控制样式，与 Tailwind 的配置互不干扰。
+npm 包提供已编译的样式表。通过 CLI 安装源码时，需要在宿主项目配置 Tailwind CSS v4。主题或样式重置影响组件外观时，可检查组件的计算样式与全局样式的加载顺序。
 
 ---
 
@@ -44,18 +44,13 @@ BrutxUI 基于 Tailwind CSS 构建，需确保项目中 Tailwind 版本为 4.3+�
 
 ### 组件支持哪些主题预设？
 
-BrutxUI 内置四套主题预设：
-
-| 预设 | 说明 |
-|------|------|
-| Classic | 默认主题，鲜艳色彩对比 |
-| Pastel | 柔和粉彩风格 |
-| Mono | 黑白灰单色风格 |
-| Warm | 温暖色调风格 |
-
-使用方式：
+[主题指南](./theme)介绍内置预设以及怎样将它们应用到整页或局部。局部预设可以直接使用对应的 CSS 类。
 
 ```vue
+<script setup lang="ts">
+import { Button } from 'brutx-ui-vue'
+</script>
+
 <template>
   <div class="theme-pastel">
     <Button>柔和风格按钮</Button>
@@ -65,12 +60,12 @@ BrutxUI 内置四套主题预设：
 
 ### 组件支持国际化吗？
 
-支持。使用 `useLocale` 组合式函数和 `provideLocale` 切换语言：
+可通过插件配置全局语言，也可在父组件中用 `provideLocale` 为后代设置语言。动态切换见[国际化指南](./locale)。
 
 ```ts
 import { provideLocale, en } from 'brutx-ui-vue'
 
-// 在根组件中提供英文语言包
+// 在根组件的 setup 中为后代提供英文
 provideLocale(en)
 ```
 
@@ -87,31 +82,31 @@ const { locale, t } = useLocale()
 
 ## CLI 工具
 
-### `npx brutx-vue add` 报错？
+### `pnpm dlx brutx-vue add` 报错？
 
 确保在项目根目录下执行，且项目已初始化（`components.json` 存在）。如果未初始化，先运行：
 
 ```bash
-npx brutx-vue init
+pnpm dlx brutx-vue init
 ```
 
-如果网络问题导致下载失败，可尝试使用自定义注册表：
+注册表无法访问时，如果团队有可用的镜像，可显式指定对应地址。
 
 ```bash
-npx brutx-vue add button -r https://your-registry-url
+pnpm dlx brutx-vue add button -r https://your-registry-url
 ```
 
 ### 如何查看哪些组件有可用更新？
 
-运行 `npx brutx-vue@latest update --dry-run` 预览有更新的组件，或使用 `npx brutx-vue@latest diff` 查看详细的行级差异。确认后用 `npx brutx-vue@latest update` 一键更新。
+运行 `pnpm dlx brutx-vue@latest update --dry-run` 预览有更新的组件，或使用 `pnpm dlx brutx-vue@latest diff` 查看详细的行级差异。确认后用 `pnpm dlx brutx-vue@latest update` 一键更新。
 
 ### 组件安装后想删除怎么办？
 
-运行 `npx brutx-vue@latest remove <component>` 即可。CLI 会自动检测不再被其他组件引用的孤儿文件（composable / locale），并提示是否一并清理。建议先用 `--dry-run` 预览。
+运行 `pnpm dlx brutx-vue@latest remove <component>` 即可。先用 `--dry-run` 查看会移除哪些已登记文件。已无归属和源码引用的共享文件，CLI 会提示是否一起清理。
 
 ### 项目配置出问题了怎么排查？
 
-运行 `npx brutx-vue@latest doctor` 检查项目健康度。它会检测配置文件、依赖、CSS token、工具函数等 8 类问题。加上 `--fix --yes` 可自动修复大部分常见问题。
+先运行 `pnpm dlx brutx-vue@latest doctor` 查看诊断。可用 `doctor --category config` 检查项目配置，在 `components.json` 中修正无效字段。其余问题有对应修复项时，先用 `doctor --fix --dry-run` 预览改动，再应用。
 
 ---
 
@@ -119,29 +114,19 @@ npx brutx-vue add button -r https://your-registry-url
 
 ### 打包体积过大？
 
-BrutxUI 支持按需导入，确保使用具名导入而非全量导入：
+先查看生产构建中的 JavaScript 与 CSS 体积。需要限制导入可达的 JavaScript 模块范围时，可使用 `brutx-ui-vue/button` 等公开子路径。样式表仍是公共资源。参见[性能优化建议](./best-practices/performance)。
 
-```ts
-// ✅ 按需导入
-import { Button, Card } from 'brutx-ui-vue'
+### 加载包时提示依赖缺失？
 
-// ❌ 全量导入（不推荐）
-import * as BrutxUI from 'brutx-ui-vue'
-```
+Node.js 直接加载 npm ESM 根入口时，确保能解析 `@lucide/vue`、`embla-carousel-vue` 和 `vee-validate`，根入口会静态加载使用这些包的模块。使用打包器时，实际所需的依赖取决于导入入口、使用的组件和构建保留的导入链。
+
+按功能补充依赖，例如 Calendar 使用 `v-calendar`，VirtualScroll 使用 `@tanstack/vue-virtual`。CLI 源码项目按实际安装的组件和 CLI 给出的依赖提示处理。
 
 ### SSR 渲染问题？
 
-部分组件依赖浏览器 API（如 `window`、`document`），在 SSR 环境下需使用 `<ClientOnly>` 包裹：
+分别检查服务端渲染与浏览器水合。两端首次渲染应使用相同的数据、语言和主题状态。业务代码读取 `window` 或 `document` 时，将该操作移到挂载后。确实依赖浏览器渲染的子树，可用宿主框架的客户端渲染边界隔离。
 
-```vue
-<template>
-  <ClientOnly>
-    <Carousel :autoplay="true">
-      <CarouselItem>...</CarouselItem>
-    </Carousel>
-  </ClientOnly>
-</template>
-```
+库内 SSR 冒烟测试覆盖 ScratchCard、Tour 和 SketchyChart 的服务端渲染。请在实际宿主中验证水合和交互。主题配置见 [SSR 手动初始化](./theme#ssr-手动初始化)。
 
 ---
 

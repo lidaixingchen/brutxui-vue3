@@ -1,6 +1,6 @@
 # Brutx UI
 
-面向 Vue 3 + Tailwind CSS 的新粗野主义组件注册表。将组件复制到你的代码库中，获得完全的自定义和控制权。
+`brutx-ui-vue` 为 Vue 3 项目提供新粗野主义组件和样式。
 
 **[English](./README-en.md)**
 
@@ -9,91 +9,48 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-4ECDC4.svg?style=flat-square)](https://opensource.org/licenses/MIT)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6.0+-FFE66D.svg?style=flat-square)](https://www.typescriptlang.org/)
 
-## 特性
+## 安装并渲染 Button
 
-- **CLI 工具**：通过 `npx brutx-vue@latest` 进行初始化、添加、更新和检测等丰富操作。
-- **完全控制**：组件直接复制到你的项目目录中，拥有并可随心自定义每一个组件的所有源码。
-- **粗野主义风格**：经典粗边框、硬阴影、零妥协、鲜艳色彩。
-- **Tailwind 就绪令牌**：基于 CSS 自定义属性构建，原生支持 `.dark` 暗色模式。
-- **现代无头原语**：基于 reka-ui 的无头原语、CVA 变体、tailwind-merge `cn()` 合并。
-- **国际化与多语言**：内置轻量 `useLocale()`，支持运行时切换。
-- **四大主题预设**：内置经典（Classic）、柔和（Pastel）、单色（Mono）以及温暖（Warm）四套主题预设。
-
-## 安装与使用
-
-### 1. npm 包安装（开箱即用）
+在使用 Vue 3.5+ 和 Tailwind CSS 4 的项目中运行以下命令。Button 使用 `@lucide/vue` 的加载图标和 `reka-ui` 的原语。
 
 ```bash
-pnpm add brutx-ui-vue
+pnpm add brutx-ui-vue @lucide/vue reka-ui
 ```
 
-在全局样式或入口文件中引入聚合样式表：
+在应用入口（如 `src/main.ts`）引入样式。
 
 ```ts
 import 'brutx-ui-vue/style.css'
 ```
 
-在 Vue 组件中直接导入使用：
+在页面中，从组件子路径导入并渲染 Button。页面应显示带边框和硬阴影的按钮。
 
 ```vue
 <script setup lang="ts">
-import { Button, Card, CardHeader, CardTitle, CardContent } from 'brutx-ui-vue'
+import { Button } from 'brutx-ui-vue/button'
 </script>
 
 <template>
-  <Card>
-    <CardHeader>
-      <CardTitle>Hello BrutxUI</CardTitle>
-    </CardHeader>
-    <CardContent>
-      <Button variant="primary">开始使用</Button>
-    </CardContent>
-  </Card>
+  <Button variant="primary">开始使用</Button>
 </template>
 ```
 
-### 2. CLI 源码交付模式
+## 选择导入路径和依赖
 
-如果你希望完全拥有组件源码并在本地自由扩展变体，可以使用官方 CLI 工具 [`brutx-vue`](../cli)：
+优先使用 `brutx-ui-vue/button` 这样的公开组件子路径。按实际组件安装功能依赖，例如轮播使用 `embla-carousel-vue`，表单校验使用 `vee-validate`，日历与日期选择使用 `v-calendar`，虚拟滚动使用 `@tanstack/vue-virtual`。
 
-```bash
-npx brutx-vue@latest init
-npx brutx-vue@latest add button card badge
-```
+如果运行环境让 Node.js 直接加载 `brutx-ui-vue` 根入口，例如 SSR 将包外部化时，即使只用 Button 也需要能解析 `@lucide/vue`、`embla-carousel-vue` 和 `vee-validate`。用打包器处理根入口时，实际解析的模块取决于打包配置。若出现缺失依赖，检查报错对应的入口和组件。
 
-## 架构与分发机制
+## 下一步
 
-- **设计令牌与生成**：设计令牌统一定义于 `brutx-shared-vue`，样式表由生成器编译派生。
-- **公开 API 契约**：所有公开导出由 `api-contract.ts` 集中管理。
-- **详细架构**：请参阅 [项目架构总览](../../docs/architecture/项目架构总览.md) 与 [分发与公开 API 契约](../../docs/architecture/分发与公开API契约.md)。
+- 浏览现有组件和使用示例。[组件目录](https://lidaixingchen.github.io/brutxui-vue3/components/) · [Vite 安装指南](https://lidaixingchen.github.io/brutxui-vue3/guide/installation-vite)
+- 切换暗色或使用 Classic、Pastel、Mono、Warm 主题。设置全局语言或为 Vue 子树提供局部翻译。[主题指南](https://lidaixingchen.github.io/brutxui-vue3/guide/theme) · [国际化指南](https://lidaixingchen.github.io/brutxui-vue3/guide/locale)
+- 通过包管理器升级 `brutx-ui-vue`，再核对项目中的导入与组件用法。[迁移指南](https://lidaixingchen.github.io/brutxui-vue3/guide/migration)
+- 需要直接定制组件源码时，用 CLI 将组件安装到项目中。[CLI 指南](https://lidaixingchen.github.io/brutxui-vue3/guide/cli)
 
-## Claude Code Skill
+## 在业务项目中使用 AI 技能
 
-BrutxUI 提供了 Claude Code Skill，让 AI 助手能够参考本地规范并为你自动生成新粗野主义的组件代码。
-
-### 安装方式
-
-将 `skills/brutxui/` 目录复制到你的全局 Claude Code 配置目录：
-
-```bash
-# Windows
-xcopy /E /I skills\brutxui %USERPROFILE%\.claude\skills\brutxui
-
-# macOS / Linux
-cp -r skills/brutxui ~/.claude/skills/brutxui
-```
-
-### 使用方式
-
-在 Claude Code 中直接提问即可：
-- "用 BrutxUI 创建一个登录表单"
-- "帮我做一个新粗野主义风格的定价页面"
-
-## 说明与定制
-
-- **暗色模式**：在 `html` 或 `body` 上切换 `.dark` 类名即可。
-- **自定义视觉参数**：在项目的 CSS 中覆盖自定义属性（如 `--brutal-border-width`, `--brutal-radius`, `--brutal-shadow-offset-x` 等）。
-- **内置主题类名**：`.theme-classic`（经典）· `.theme-pastel`（柔和）· `.theme-mono`（单色）· `.theme-warm`（温暖）。
+从 GitHub 克隆或下载仓库源码，取得完整的 `skills/brutxui/` 目录，包括 `SKILL.md` 和 `references/`。将目录放到助手支持的技能路径，并确认工具已识别 `brutxui`。[技能目录](https://github.com/lidaixingchen/brutxui-vue3/tree/main/skills/brutxui) · [AI 集成指南](https://lidaixingchen.github.io/brutxui-vue3/guide/ai)
 
 ## 许可证
 

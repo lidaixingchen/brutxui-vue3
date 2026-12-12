@@ -1,6 +1,6 @@
 # Brutx UI
 
-A Neo-Brutalist styled Vue 3 component library with rich CLI tool support. Copy components into your codebase for full customization and control.
+`brutx-ui-vue` provides Neo-Brutalist components and styles for Vue 3 projects.
 
 **[中文](./README.md)**
 
@@ -9,101 +9,48 @@ A Neo-Brutalist styled Vue 3 component library with rich CLI tool support. Copy 
 [![License: MIT](https://img.shields.io/badge/License-MIT-4ECDC4.svg?style=flat-square)](https://opensource.org/licenses/MIT)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6.0+-FFE66D.svg?style=flat-square)](https://www.typescriptlang.org/)
 
-## Features
+## Install and render Button
 
-- **CLI Tool**: Setup, add, update, remove, and debug components via `npx brutx-vue@latest`.
-- **Full Control**: Components are copied directly to your directory. You own the code and can customize every line.
-- **Neo-Brutalist Style**: Bold borders, offset hard shadows, neon accent colors, zero compromises.
-- **Tailwind-ready Tokens**: Built on CSS custom properties. Out-of-the-box support for dark mode via `.dark`.
-- **Modern Headless Primitives**: Powered by reka-ui headless primitives, CVA variants, and tailwind-merge `cn()`.
-- **Internationalization**: Lightweight built-in `useLocale()` composable for runtime language switching.
-- **4 Theme Presets**: Built-in presets for Classic, Pastel, Mono, and Warm themes.
-
-## Quick Start
-
-Initialize your project and add components using the CLI:
+Run this command in a project that uses Vue 3.5+ and Tailwind CSS 4. Button uses a loading icon from `@lucide/vue` and a primitive from `reka-ui`.
 
 ```bash
-# Initialize your project config (generates components.json)
-npx brutx-vue@latest init
-
-# Add specific components
-npx brutx-vue@latest add button card badge
-
-# Or add all components at once
-npx brutx-vue@latest add --all
+pnpm add brutx-ui-vue @lucide/vue reka-ui
 ```
 
-## Usage
+Import the stylesheet in your application entry point, such as `src/main.ts`.
 
-Once components are added to your project (default `@/components/ui`), import and use them:
+```ts
+import 'brutx-ui-vue/style.css'
+```
+
+Import and render Button from its component subpath. The page should display a button with a border and a hard shadow.
 
 ```vue
 <script setup lang="ts">
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
+import { Button } from 'brutx-ui-vue/button'
 </script>
 
 <template>
-  <Card>
-    <CardHeader>
-      <CardTitle>Welcome to Brutx</CardTitle>
-    </CardHeader>
-    <CardContent class="space-y-3">
-      <Input placeholder="Email" />
-      <Button variant="primary">Get Started</Button>
-      <Button variant="outline" size="sm">
-        Learn More
-      </Button>
-    </CardContent>
-  </Card>
+  <Button variant="primary">Get started</Button>
 </template>
 ```
 
-## CLI Commands
+## Choose imports and dependencies
 
-`brutx-vue` CLI provides a suite of commands to help you manage your local components:
+Prefer public component subpaths such as `brutx-ui-vue/button`. Install the dependencies for the features you use. Carousels use `embla-carousel-vue`, form validation uses `vee-validate`, calendars and date pickers use `v-calendar`, and virtual scrolling uses `@tanstack/vue-virtual`.
 
-| Command | Options / Flags | Description |
-| :--- | :--- | :--- |
-| `init` | - | Initialize components config `components.json` in your project root |
-| `add <components...>` | `--all`, `--overwrite`, `--yes` | Copy specified components (or all) to your project. Use `--overwrite` to replace existing ones |
-| `remove <components...>` | `--dry-run`, `--yes` | Safely delete components and clean up unused locales or composables automatically |
-| `list` | - | List all available components to install and the ones already installed |
-| `info <component>` | - | View detailed component metadata including external dependencies and descriptions |
-| `diff <component>` | - | Compare line-by-line differences between your local component and the latest registry version |
-| `update` | `--dry-run`, `--all`, `--yes` | Automatically check and update installed components. Use `--dry-run` to preview first |
-| `doctor` | `--fix`, `--yes` | Diagnose and automatically fix 8 types of issues including config, dependencies, and CSS tokens |
-| `create <name>` | - | Scaffold new custom component or block files following the library structures |
+If Node.js loads the `brutx-ui-vue` root entry directly, as it can when SSR externalizes the package, Node must resolve `@lucide/vue`, `embla-carousel-vue`, and `vee-validate` even if you only use Button. With a bundler, module resolution at the root entry depends on the build configuration. If you see a missing dependency error, check which entry and component require it.
 
-## Claude Code Skill
+## Next steps
 
-BrutxUI provides a Claude Code Skill that allows AI assistants to generate compliant Neo-Brutalist component code based on the library structure.
+- Browse components and usage examples. [Component catalog](https://lidaixingchen.github.io/brutxui-vue3/en/components/alert) · [Vite installation guide](https://lidaixingchen.github.io/brutxui-vue3/en/guide/installation-vite)
+- Switch to dark mode or use the Classic, Pastel, Mono, and Warm themes. Set a global locale or provide local translations for a Vue subtree. [Theme guide](https://lidaixingchen.github.io/brutxui-vue3/en/guide/theme) · [Internationalization guide](https://lidaixingchen.github.io/brutxui-vue3/en/guide/locale)
+- Upgrade `brutx-ui-vue` with your package manager, then check your imports and component usage. [Migration guide](https://lidaixingchen.github.io/brutxui-vue3/en/guide/migration)
+- Use the CLI to install components in your project when you need to customize their source. [CLI guide](https://lidaixingchen.github.io/brutxui-vue3/en/guide/cli)
 
-### Installation
+## Use the AI skill in your project
 
-Copy the `skills/brutxui/` directory to your global Claude Code configuration directory:
-
-```bash
-# Windows
-xcopy /E /I skills\brutxui %USERPROFILE%\.claude\skills\brutxui
-
-# macOS / Linux
-cp -r skills/brutxui ~/.claude/skills/brutxui
-```
-
-### Usage
-
-Simply describe your layout requirements to Claude:
-- "Create a login form with BrutxUI"
-- "Help me build a Neo-Brutalist pricing page"
-
-## Customization & Custom Tokens
-
-- **Dark Mode**: Add or remove the `.dark` class on `html` or `body` element.
-- **Custom Visual Properties**: Customize visual attributes by overriding CSS variables (e.g. `--brutal-border-width`, `--brutal-radius`, `--brutal-shadow-offset-x`).
-- **Theme Presets**: `.theme-classic` (default) · `.theme-pastel` (soft) · `.theme-mono` (mono) · `.theme-warm` (warm).
+Clone or download the source from GitHub to get the full `skills/brutxui/` directory, including `SKILL.md` and `references/`. Place the directory in a skill path supported by your assistant and confirm that the tool recognizes `brutxui`. [Skill directory](https://github.com/lidaixingchen/brutxui-vue3/tree/main/skills/brutxui) · [AI integration guide](https://lidaixingchen.github.io/brutxui-vue3/en/guide/ai)
 
 ## License
 
