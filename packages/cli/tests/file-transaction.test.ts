@@ -79,11 +79,15 @@ describe('FileTransaction rollback on disk', () => {
             await fsExtra.link(first, second);
             await tx.writeFile(first, 'first update');
             await tx.writeFile(second, 'second update');
-            const fault = vi.spyOn(fs, 'writeFile').mockRejectedValueOnce(new Error('file is busy'));
+            const movedFirst = path.join(cwd, 'first.temp');
+            const movedSecond = path.join(cwd, 'second.temp');
+            await fs.rename(first, movedFirst);
+            await fs.rename(second, movedSecond);
             try {
                 expect(await tx.rollback()).toHaveLength(1);
             } finally {
-                fault.mockRestore();
+                await fs.rename(movedFirst, first);
+                await fs.rename(movedSecond, second);
             }
             await expect(tx.rollback()).resolves.toEqual([]);
             expect(await fsExtra.readFile(first, 'utf8')).toBe('original');

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'fs-extra';
+import { promises as nativeFs } from 'node:fs';
 import os from 'os';
 import path from 'path';
 import { computeRegistryIntegrity } from 'brutx-shared-vue';
@@ -390,10 +391,10 @@ describe('add service', () => {
         const targetPath = await context.resolveTargetPath(badgeItem.files[0].path);
         await fs.outputFile(targetPath, 'original source');
         const realTarget = await fs.realpath(targetPath);
-        const write = context.fs.writeFile.bind(context.fs);
-        const writeSpy = vi.spyOn(context.fs, 'writeFile').mockImplementation(async (file, content, encoding) => {
-            if (file === realTarget && String(content) === 'original source') throw new Error('file is busy');
-            return await write(file, content, encoding);
+        const open = nativeFs.open.bind(nativeFs);
+        const writeSpy = vi.spyOn(nativeFs, 'open').mockImplementation(async (...args) => {
+            if (args[0] === realTarget && args[1] === 'r+') throw new Error('file is busy');
+            return open(...args);
         });
 
         const originalError = Object.freeze(new Error('batch failed'));
