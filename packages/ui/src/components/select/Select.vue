@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, createCommentVNode, getCurrentInstance, nextTick, useSlots, useTemplateRef, watch } from 'vue'
-import { SelectRoot, SelectGroup, SelectValue } from 'reka-ui'
+import { computed, createCommentVNode, getCurrentInstance, nextTick, onBeforeUnmount, shallowRef, useSlots, useTemplateRef, watch } from 'vue'
+import { injectSelectRootContext, SelectRoot, SelectGroup, SelectValue } from 'reka-ui'
 import SelectTrigger from './SelectTrigger.vue'
 import SelectContent from './SelectContent.vue'
 import SelectItem from './SelectItem.vue'
 import SelectLabel from './SelectLabel.vue'
 import { cn } from '@/lib/utils'
+import { brutalDestructiveTextClasses } from '@/lib/semantic-text-variants'
 import { useNativeFormReset } from '@/lib/native-form-reset'
 import { useLocale } from '@/composables/useLocale'
 import type { SelectProps, SelectOption } from './types'
@@ -52,6 +53,11 @@ function readControlledValue() {
     return bound ? value ?? null : undefined
 }
 
+const selectContext = shallowRef<ReturnType<typeof injectSelectRootContext>>()
+function NativeFieldStart() {
+    selectContext.value = injectSelectRootContext()
+    return createCommentVNode()
+}
 const NativeFieldBoundary = () => createCommentVNode()
 const nativeFieldStart = useTemplateRef<Comment>('nativeFieldStart')
 const nativeFieldEnd = useTemplateRef<Comment>('nativeFieldEnd')
@@ -67,10 +73,17 @@ function findNativeSelect(): HTMLSelectElement | undefined {
     return undefined
 }
 
+const nativeValidationMessage = shallowRef('')
+
+function clearNativeValidation() {
+    nativeValidationMessage.value = ''
+}
+
 const { value: currentValue, updateValue, bindResetRoot, flushFormReset } = useNativeFormReset(
     readControlledValue,
     parentValue ?? null,
     () => {
+        clearNativeValidation()
         void nextTick(() => {
             const select = findNativeSelect()
             if (!select) return
@@ -83,7 +96,31 @@ const { value: currentValue, updateValue, bindResetRoot, flushFormReset } = useN
 const selectedValue = computed(() => currentValue.value ?? undefined)
 
 watch(() => parentValue, value => updateValue(value ?? null), { flush: 'sync' })
-watch(nativeFieldStart, start => bindResetRoot(start), { flush: 'post' })
+watch([currentValue, () => required, () => disabled, () => name], clearNativeValidation)
+
+// 选项注册会重建原生代理。DOM 完成更新后再判断当前值是否通过校验。
+watch(() => nativeValidationMessage.value ? selectContext.value?.optionsSet.value : undefined, () => {
+    if (nativeValidationMessage.value && findNativeSelect()?.validity.valid) clearNativeValidation()
+}, { deep: true, flush: 'post' })
+
+function onNativeSelectFocus(event: Event) {
+    const { target } = event
+    if (!(target instanceof HTMLSelectElement) || target !== findNativeSelect()) return
+    nativeValidationMessage.value = target.validationMessage
+    selectContext.value?.triggerElement.value?.focus()
+}
+
+let nativeFieldRoot: Node | undefined
+function bindNativeFieldRoot() {
+    const nextRoot = nativeFieldStart.value?.getRootNode()
+    if (nativeFieldRoot === nextRoot) return
+    nativeFieldRoot?.removeEventListener('focus', onNativeSelectFocus, true)
+    nativeFieldRoot = nextRoot
+    nativeFieldRoot?.addEventListener('focus', onNativeSelectFocus, true)
+    bindResetRoot(nativeFieldStart.value)
+}
+
+onBeforeUnmount(() => nativeFieldRoot?.removeEventListener('focus', onNativeSelectFocus, true))
 
 function setModelValue(value: string | null) {
     flushFormReset()
@@ -155,6 +192,7 @@ const grouped = computed<GroupedItems[]>(() => {
 })
 
 const triggerClasses = computed(() => cn(className, triggerClass))
+const nativeValidationClasses = computed(() => cn('mt-1 text-sm', brutalDestructiveTextClasses))
 </script>
 
 <template>
@@ -178,8 +216,8 @@ const triggerClasses = computed(() => cn(className, triggerClass))
                 :aria-labelledby="ariaLabelledby?.trim() || undefined"
                 :aria-label="ariaLabelledby?.trim() ? undefined : ariaLabel?.trim() || undefined"
                 :size="size"
-                :variant="variant"
-                :error-message="errorMessage"
+                :variant="nativeValidationMessage ? 'error' : variant"
+                :error-message="errorMessage || nativeValidationMessage"
                 :disabled="disabled"
                 :clearable="required ? false : clearable"
                 :model-value="selectedValue"
@@ -221,7 +259,10 @@ const triggerClasses = computed(() => cn(className, triggerClass))
                 </template>
             </SelectContent>
         </template>
-        <NativeFieldBoundary ref="nativeFieldStart" />
+        <NativeFieldStart ref="nativeFieldStart" />
     </SelectRoot>
-    <NativeFieldBoundary ref="nativeFieldEnd" />
+    <NativeFieldBoundary ref="nativeFieldEnd" @vue:mounted="bindNativeFieldRoot" @vue:updated="bindNativeFieldRoot" />
+    <p v-if="nativeValidationMessage && (hasDefaultSlot || hasTriggerSlot)" :class="nativeValidationClasses" role="alert">
+        {{ nativeValidationMessage }}
+    </p>
 </template>

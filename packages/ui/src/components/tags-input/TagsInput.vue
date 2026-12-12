@@ -2,6 +2,7 @@
 import { TagsInputRoot, type TagsInputRootProps, type TagsInputRootEmits, useForwardPropsEmits } from 'reka-ui'
 import { computed } from 'vue'
 import { cn } from '@/lib/utils'
+import { focusNativeFormControl, isRekaProxyFocus } from '@/lib/native-form-focus'
 import { useLocale } from '@/composables/useLocale'
 
 const props = defineProps<TagsInputRootProps & { class?: string; ariaLabel?: string }>()
@@ -20,14 +21,21 @@ const forwarded = useForwardPropsEmits(delegatedProps, emit)
 
 const classes = computed(() =>
     cn(
-        'flex flex-wrap gap-2 items-center p-2 min-h-11 border-3 border-brutal bg-brutal-bg rounded-brutal shadow-brutal focus-within:ring-2 focus-within:ring-brutal-ring focus-within:ring-offset-2 focus-within:ring-offset-brutal-bg focus-within:outline-hidden transition-all duration-150',
+        'flex flex-wrap gap-2 items-center p-2 min-h-11 border-3 border-brutal bg-brutal-bg rounded-brutal shadow-brutal focus-within:ring-2 focus-within:ring-brutal-ring focus-within:ring-offset-2 focus-within:ring-offset-brutal-bg focus-within:outline-hidden transition-all duration-150 motion-reduce:transition-none',
         props.class
     )
 )
+function onProxyFocus(event: FocusEvent) {
+    if (!isRekaProxyFocus(event)) return
+    const root = event.currentTarget
+    const input = root.querySelector<HTMLElement>('input[data-tags-input-control]:not(:disabled)')
+        ?? root.querySelector<HTMLElement>('input:is(:not([type]),[type="text"],[type="search"]):not([data-hidden]):not(:disabled)')
+    focusNativeFormControl(event.target, input ?? root)
+}
 </script>
 
 <template>
-    <TagsInputRoot v-bind="forwarded" :class="classes" :aria-label="resolvedAriaLabel">
+    <TagsInputRoot v-bind="forwarded" :class="classes" :aria-label="resolvedAriaLabel" @focus.capture="onProxyFocus">
         <slot />
     </TagsInputRoot>
 </template>

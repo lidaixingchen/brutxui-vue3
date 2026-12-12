@@ -955,7 +955,8 @@
     "composables": [],
     "directives": [],
     "lib": [
-      "form-toggle-base.ts"
+      "form-toggle-base.ts",
+      "native-form-focus.ts"
     ]
   },
   "rate": {
@@ -1211,7 +1212,8 @@
     ],
     "directives": [],
     "lib": [
-      "brutal-interaction-variants.ts"
+      "brutal-interaction-variants.ts",
+      "native-form-focus.ts"
     ]
   },
   "textarea": {

@@ -1,0 +1,184 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import { page, userEvent } from 'vitest/browser'
+import { defineComponent, h, ref } from 'vue'
+import { mount } from '@/test/browser-mount'
+import Select from './Select.vue'
+import type { SelectOption, SelectProps } from './types'
+import '../../../dist/styles.css'
+
+const options = [
+    { value: 'disabled', label: '禁用城市', disabled: true },
+    { value: 'hangzhou', label: '杭州' },
+    { value: 'ningbo', label: '宁波' },
+]
+let mounted: ReturnType<typeof mount> | undefined
+
+function mountSelect(initialSelection?: string, config: Pick<SelectProps, 'options' | 'position'> = {}) {
+    const items = ref<SelectOption[]>(config.options ?? [])
+    const selected = ref(initialSelection)
+    const open = ref(false)
+    mounted = mount(defineComponent({
+        setup: () => () => h('div', { style: { width: '14rem', margin: '7rem auto' } }, [
+            h(Select, {
+                ariaLabel: '城市',
+                options: items.value,
+                position: config.position,
+                modelValue: selected.value,
+                open: open.value,
+                'onUpdate:modelValue': value => { selected.value = value },
+                'onUpdate:open': (value: boolean) => { open.value = value },
+            }),
+            h('button', { type: 'button' }, '其他控件'),
+        ]),
+    }))
+    const trigger = page.getByRole('combobox', { name: '城市', includeHidden: true })
+    const other = mounted.element.querySelectorAll<HTMLButtonElement>('button')[1]!
+    return { items, selected, open, trigger, other }
+}
+
+afterEach(() => {
+    mounted?.unmount()
+    mounted = undefined
+})
+
+describe('Select 异步选项焦点', () => {
+    it.each(['14rem', '55%'])('空列表采用触发器宽度，收起和移焦时定位稳定（%s）', async (width) => {
+        const { open, trigger, other } = mountSelect()
+        const anchor = trigger.element() as HTMLElement
+        const host = mounted!.element as HTMLElement
+        host.style.width = width
+        const resizeErrors: string[] = []
+        function recordResizeError(event: ErrorEvent) {
+            if (event.message.includes('ResizeObserver loop')) resizeErrors.push(event.message)
+        }
+        window.addEventListener('error', recordResizeError)
+        try {
+            anchor.focus()
+            await userEvent.keyboard('{Enter}')
+            const panel = page.getByRole('listbox')
+            await expect.element(panel).toBeVisible()
+            await expect.poll(() => getComputedStyle(panel.element()).width).toBe(getComputedStyle(anchor).width)
+            open.value = false
+            other.focus()
+            await expect.element(panel).not.toBeInTheDocument()
+            expect(resizeErrors).toEqual([])
+        } finally {
+            window.removeEventListener('error', recordResizeError)
+        }
+    })
+
+    it.each(['replace', 'disable', 'empty'] as const)('当前焦点选项在异步更新后恢复可用焦点（%s）', async (kind) => {
+        const original = options.slice(1)
+        const populated = [{ value: 'shanghai', label: '上海' }, { value: 'suzhou', label: '苏州' }]
+        const { items, selected, trigger } = mountSelect(undefined, { options: original })
+        const anchor = trigger.element() as HTMLElement
+        anchor.focus()
+        await userEvent.keyboard('{Enter}')
+        await expect.element(page.getByRole('option', { name: '杭州' })).toHaveFocus()
+
+        if (kind === 'disable') {
+            items.value = [{ ...original[0]!, disabled: true }, original[1]!]
+            await expect.element(page.getByRole('option', { name: '宁波' })).toHaveFocus()
+        } else {
+            if (kind === 'empty') {
+                items.value = []
+                await expect.element(page.getByRole('option')).not.toBeInTheDocument()
+            }
+            items.value = populated
+            await expect.element(page.getByRole('option', { name: '上海' })).toHaveFocus()
+        }
+        await userEvent.keyboard('{Enter}')
+        expect(selected.value).toBe(kind === 'disable' ? 'ningbo' : 'shanghai')
+    })
+
+    it('已选项聚焦后清空列表，焦点转移到外部时保持外部焦点', async () => {
+        const { items, trigger, other } = mountSelect('ningbo', { options: options.slice(1) })
+        const anchor = trigger.element() as HTMLElement
+        anchor.focus()
+        await userEvent.keyboard('{Enter}')
+        await expect.element(page.getByRole('option', { name: '宁波' })).toHaveFocus()
+        items.value = []
+        await expect.element(page.getByRole('option')).not.toBeInTheDocument()
+        other.focus()
+        items.value = options
+        await expect.element(page.getByRole('option', { name: '宁波' })).toBeVisible()
+        await expect.element(other).toHaveFocus()
+    })
+
+    it('item-aligned 空列表异步加载后定位到触发器附近且可用键盘选择', async () => {
+        const { items, selected, trigger } = mountSelect(undefined, { position: 'item-aligned' })
+        const anchor = trigger.element() as HTMLElement
+        anchor.focus()
+        await userEvent.keyboard('{Enter}')
+        const listbox = page.getByRole('listbox')
+        await expect.element(listbox).toBeVisible()
+        items.value = options
+        const first = page.getByRole('option', { name: '杭州' })
+        await expect.element(first).toHaveFocus()
+        await expect.poll(() => {
+            const triggerBounds = anchor.getBoundingClientRect()
+            const popupBounds = listbox.element().getBoundingClientRect()
+            return popupBounds.left < triggerBounds.right && popupBounds.right > triggerBounds.left
+                && Math.abs(popupBounds.top - triggerBounds.bottom) <= popupBounds.height + triggerBounds.height
+        }).toBe(true)
+        await userEvent.keyboard('{ArrowDown}')
+        const ningbo = page.getByRole('option', { name: '宁波' })
+        await expect.element(ningbo).toHaveFocus()
+        await userEvent.keyboard('{Enter}')
+        expect(selected.value).toBe('ningbo')
+
+        await expect.element(listbox).not.toBeInTheDocument()
+        await expect.element(anchor).toHaveFocus()
+        await userEvent.keyboard('{Enter}')
+        await expect.element(ningbo).toHaveFocus()
+        await expect.poll(() => {
+            const triggerBounds = anchor.getBoundingClientRect()
+            const optionBounds = ningbo.element().getBoundingClientRect()
+            const triggerCenter = triggerBounds.top + triggerBounds.height / 2
+            return optionBounds.top <= triggerCenter && triggerCenter <= optionBounds.bottom
+        }).toBe(true)
+    })
+
+    it.each([
+        { initial: undefined, expectedFocus: '杭州' },
+        { initial: 'ningbo', expectedFocus: '宁波' },
+    ])('加载可用选项后交接焦点至 $expectedFocus', async ({ initial, expectedFocus }) => {
+        const { items, selected, trigger } = mountSelect(initial)
+        const triggerElement = trigger.element() as HTMLElement
+        triggerElement.focus()
+        await userEvent.keyboard('{Enter}')
+        await expect.element(page.getByRole('listbox')).toBeVisible()
+        await expect.element(triggerElement).toHaveFocus()
+
+        items.value = options.filter(option => option.disabled)
+        await expect.element(page.getByRole('option', { name: '禁用城市' })).toBeVisible()
+        await expect.element(triggerElement).toHaveFocus()
+        items.value = options
+        await expect.element(page.getByRole('option', { name: expectedFocus })).toHaveFocus()
+        if (!initial) {
+            await userEvent.keyboard('{ArrowDown}')
+            await expect.element(page.getByRole('option', { name: '宁波' })).toHaveFocus()
+        }
+        await userEvent.keyboard('{Enter}')
+        expect(selected.value).toBe('ningbo')
+        await expect.element(triggerElement).toHaveAttribute('aria-expanded', 'false')
+    })
+
+    it.each([true, false])('面板打开状态为 %s，焦点移出后保持在其他控件', async (keepOpen) => {
+        const { items, open, trigger, other } = mountSelect()
+        const triggerElement = trigger.element() as HTMLElement
+        triggerElement.focus()
+        await userEvent.keyboard('{Enter}')
+        await expect.element(page.getByRole('listbox')).toBeVisible()
+        if (!keepOpen) {
+            open.value = false
+            await expect.element(page.getByRole('listbox')).not.toBeInTheDocument()
+        }
+        other.focus()
+        await expect.element(other).toHaveFocus()
+        items.value = options
+        if (keepOpen) await expect.element(page.getByRole('option', { name: '杭州' })).toBeVisible()
+        else await expect.element(page.getByRole('listbox')).not.toBeInTheDocument()
+        await expect.element(other).toHaveFocus()
+    })
+})

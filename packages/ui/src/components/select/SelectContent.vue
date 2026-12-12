@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import {
     SelectPortal as SelectPortalPrimitive,
     SelectContent as SelectContentPrimitive,
@@ -7,6 +7,7 @@ import {
     injectSelectRootContext,
 } from 'reka-ui'
 import { cn } from '@/lib/utils'
+import { getMutationObserverCtor } from '@/lib/env'
 import SelectScrollUpButton from './SelectScrollUpButton.vue'
 import SelectScrollDownButton from './SelectScrollDownButton.vue'
 import {
@@ -29,17 +30,106 @@ const props = withDefaults(defineProps<SelectContentProps>(), {
 })
 
 const rootContext = injectSelectRootContext()
+const viewportRef = useTemplateRef('viewport')
+const enabledOptionSelector = '[role="option"]:not([data-disabled], [aria-disabled="true"])'
+const openedWithoutOptions = ref(false)
+let checkInitialOpen = rootContext.open.value
+const contentPosition = computed(() => openedWithoutOptions.value ? 'popper' : props.position)
 const { style: overlayLayerStyle, ref: floatingLayerRef } = useFloatingOverlay('dropdown', {
     anchor: () => rootContext.triggerElement.value,
     open: rootContext.open,
-    itemAligned: () => props.position === 'item-aligned',
+    itemAligned: () => contentPosition.value === 'item-aligned',
 })
+
+function getViewport() {
+    return viewportRef.value?.$el as HTMLElement | undefined
+}
+
+watch(rootContext.open, (open) => {
+    checkInitialOpen = false
+    if (open) {
+        // 选项对齐需要可用选项作为坐标基准。空列表这一轮以触发器定位。
+        openedWithoutOptions.value = props.position === 'item-aligned'
+            && !getViewport()?.querySelector(enabledOptionSelector)
+    }
+}, { flush: 'sync' })
+
+function handleCloseAutoFocus(event: Event) {
+    if (rootContext.open.value) event.preventDefault()
+}
+
+watch([rootContext.open, viewportRef], ([open, viewportPrimitive], _, onCleanup) => {
+    const Observer = getMutationObserverCtor()
+    const viewport = viewportPrimitive?.$el as HTMLElement | undefined
+    if (!open || !viewport?.isConnected || !Observer) return
+    const listbox = viewport.closest('[role="listbox"]')
+    if (!listbox) return
+
+    if (checkInitialOpen) {
+        checkInitialOpen = false
+        if (props.position === 'item-aligned' && !viewport.querySelector(enabledOptionSelector)) {
+            openedWithoutOptions.value = true
+            return
+        }
+    }
+
+    const doc = viewport.ownerDocument
+    function getFocusedOption(element: Element | null) {
+        const option = element?.closest<HTMLElement>(enabledOptionSelector)
+        return option && viewport?.contains(option) ? option : undefined
+    }
+
+    let focusedOption = getFocusedOption(doc.activeElement)
+    function trackFocus() {
+        focusedOption = getFocusedOption(doc.activeElement)
+    }
+
+    function releaseBlurredOption(event: FocusEvent) {
+        const option = focusedOption
+        if (!option || event.relatedTarget || !option.contains(event.target as Node)) return
+        queueMicrotask(() => {
+            if (focusedOption === option && getFocusedOption(option) && !option.contains(doc.activeElement)) {
+                focusedOption = undefined
+            }
+        })
+    }
+
+    let hadOptions = Boolean(viewport.querySelector(enabledOptionSelector))
+    const observer = new Observer(() => {
+        if (!rootContext.open.value || !viewport.isConnected) return
+        const firstOption = viewport.querySelector<HTMLElement>(enabledOptionSelector)
+        const wasEmpty = !hadOptions
+        hadOptions = Boolean(firstOption)
+        if (!firstOption) return
+
+        const active = doc.activeElement
+        const waitingForOptions = wasEmpty && (active === rootContext.triggerElement.value || active === listbox || active === viewport)
+        const lostFocusedOption = focusedOption && !getFocusedOption(focusedOption)
+            && (active === doc.body || focusedOption.contains(active))
+        if (!waitingForOptions && !lostFocusedOption) return
+        const target = viewport.querySelector<HTMLElement>(`${enabledOptionSelector}[aria-selected="true"]`) ?? firstOption
+        target.focus()
+    })
+    doc.addEventListener('focusin', trackFocus, true)
+    viewport.addEventListener('focusout', releaseBlurredOption)
+    observer.observe(viewport, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: ['data-disabled', 'aria-disabled'],
+    })
+    onCleanup(() => {
+        observer.disconnect()
+        doc.removeEventListener('focusin', trackFocus, true)
+        viewport.removeEventListener('focusout', releaseBlurredOption)
+    })
+}, { flush: 'post' })
 
 const contentClasses = computed(() =>
     cn(
         selectContentVariants(),
-        selectContentPositionVariants({ position: props.position }),
-        props.position === 'popper' &&
+        selectContentPositionVariants({ position: contentPosition.value }),
+        contentPosition.value === 'popper' &&
             'data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1',
         props.class
     )
@@ -48,8 +138,8 @@ const contentClasses = computed(() =>
 const viewportClasses = computed(() =>
     cn(
         'p-1',
-        selectViewportPositionVariants({ position: props.position }),
-        props.position === 'popper' &&
+        selectViewportPositionVariants({ position: contentPosition.value }),
+        contentPosition.value === 'popper' &&
             'h-[var(--reka-select-trigger-height,auto)] w-full'
     )
 )
@@ -58,14 +148,16 @@ const viewportClasses = computed(() =>
 <template>
     <SelectPortalPrimitive>
         <SelectContentPrimitive
+            :key="contentPosition"
             :ref="floatingLayerRef"
             v-bind="$attrs"
             :class="contentClasses"
-            :position="position"
+            :position="contentPosition"
             :style="[overlayLayerStyle, $attrs.style]"
+            @close-auto-focus="handleCloseAutoFocus"
         >
             <SelectScrollUpButton />
-            <SelectViewportPrimitive :class="viewportClasses">
+            <SelectViewportPrimitive ref="viewport" :class="viewportClasses">
                 <slot />
             </SelectViewportPrimitive>
             <SelectScrollDownButton />

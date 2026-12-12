@@ -57,7 +57,7 @@ const emit = defineEmits<{
 
 const { t } = useLocale()
 const group = injectCheckboxGroupRootContext(null)
-const { value: currentValue, resetValue, updateValue, bindFormReset, resetting } = useNativeFormReset(
+const { value: currentValue, resetValue, updateValue, focusControl, bindFormReset, resetting } = useNativeFormReset(
     () => props.checked,
     props.defaultValue ?? false,
 )
@@ -137,6 +137,8 @@ const checkClasses = computed(() =>
             :value="fieldValue"
             :required="required"
             :disabled="disabled"
+            aria-hidden="true"
+            @focus="focusControl"
         />
     </CheckboxRoot>
 </template>

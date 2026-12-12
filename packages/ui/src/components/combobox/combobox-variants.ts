@@ -2,7 +2,8 @@ import { cva } from 'class-variance-authority'
 
 export const comboboxTriggerVariants = cva(
     [
-        'w-full justify-between font-semibold',
+        // 面板跟随触发器宽度，按压位移需在浮层测量前到位。
+        'w-full justify-between font-semibold transition-colors',
     ],
     {
         variants: {

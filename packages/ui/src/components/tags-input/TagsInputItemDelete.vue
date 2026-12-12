@@ -7,7 +7,7 @@ import {
 import { computed } from 'vue'
 import { X } from '@lucide/vue'
 import { cn } from '@/lib/utils'
-import { brutalPress } from '@/lib/brutal-interaction-variants'
+import { brutalPress, brutalVerticalPressTarget } from '@/lib/brutal-interaction-variants'
 import { useLocale } from '@/composables/useLocale'
 
 interface Props extends TagsInputItemDeleteProps {
@@ -38,8 +38,9 @@ const forwarded = useForwardProps(delegatedProps)
 
 const classes = computed(() =>
     cn(
-        'h-4 w-4 shrink-0 flex items-center justify-center border-3 border-brutal bg-brutal-bg text-brutal-fg shadow-brutal-sm transition-all hover:bg-brutal-destructive hover:text-brutal-destructive-foreground hover:-translate-y-0.5 rounded-brutal cursor-pointer data-[disabled]:pointer-events-none data-[disabled]:cursor-not-allowed data-[disabled]:hover:bg-brutal-bg data-[disabled]:hover:text-brutal-fg data-[disabled]:hover:transform-none data-[disabled]:active:transform-none data-[disabled]:active:shadow-brutal-sm',
+        'h-4 w-4 shrink-0 flex items-center justify-center border-3 border-brutal bg-brutal-bg text-brutal-fg shadow-brutal-sm transition-all motion-reduce:transition-none hover:bg-brutal-destructive hover:text-brutal-destructive-foreground hover:-translate-y-0.5 rounded-brutal cursor-pointer data-[disabled]:pointer-events-none data-[disabled]:cursor-not-allowed data-[disabled]:hover:bg-brutal-bg data-[disabled]:hover:text-brutal-fg data-[disabled]:hover:transform-none data-[disabled]:active:transform-none data-[disabled]:active:shadow-brutal-sm',
         brutalPress,
+        brutalVerticalPressTarget,
         props.class
     )
 )

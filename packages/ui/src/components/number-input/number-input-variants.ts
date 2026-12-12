@@ -3,8 +3,9 @@ import { validationBorderColors } from '../input/shared-input-variants'
 
 export const numberInputRootVariants = cva(
     [
+        '@container/number-input min-w-0 [contain-intrinsic-inline-size:var(--container-3xs)]',
         'flex items-stretch border-3 border-brutal bg-brutal-bg rounded-brutal shadow-brutal overflow-hidden',
-        'transition-all duration-150',
+        'transition-all duration-150 motion-reduce:transition-none',
         'focus-within:ring-2 focus-within:ring-brutal-ring focus-within:ring-offset-2 focus-within:ring-offset-brutal-bg focus-within:outline-hidden focus-within:shadow-brutal-lg',
     ],
     {
@@ -29,10 +30,10 @@ export const numberInputRootVariants = cva(
 export const numberInputButtonVariants = cva(
     [
         'flex items-center justify-center',
-        'transition-all duration-150',
+        'transition-transform duration-150 motion-reduce:transition-none',
         'disabled:opacity-50 disabled:pointer-events-none select-none cursor-pointer',
         'hover:bg-brutal-fg hover:text-brutal-bg',
-        'active:scale-95 transition-transform',
+        'active:scale-95',
     ],
     {
         variants: {

@@ -458,7 +458,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tags-input/TagsInput.vue",
-            "line": 7
+            "line": 8
           },
           "origin": "declared",
           "required": false,
@@ -482,7 +482,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tags-input/TagsInput.vue",
-            "line": 7
+            "line": 8
           },
           "origin": "declared",
           "required": false,

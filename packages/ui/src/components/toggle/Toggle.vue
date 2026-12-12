@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, shallowRef, watch } from 'vue'
 import { Toggle as TogglePrimitive, VisuallyHidden } from 'reka-ui'
 import { type VariantProps } from 'class-variance-authority'
 import { Loader2 } from '@lucide/vue'
@@ -7,6 +7,8 @@ import { cn } from '@/lib/utils'
 import { useNativeFormReset, vNativeFormValue } from '@/lib/native-form-reset'
 import { toggleVariants } from './toggle-variants'
 import { iconSizeVariants, type IconSize } from '@/lib/icon-size-variants'
+
+defineOptions({ inheritAttrs: false })
 
 type ToggleVariantProps = VariantProps<typeof toggleVariants>
 
@@ -41,9 +43,16 @@ const props = withDefaults(defineProps<ToggleProps>(), {
 
 const emit = defineEmits<{ 'update:modelValue': [value: boolean] }>()
 
-const { value: pressed, resetValue, updateValue, bindFormReset } = useNativeFormReset(
+const validationShown = shallowRef(false)
+
+function clearValidation() {
+    validationShown.value = false
+}
+
+const { value: pressed, resetValue, updateValue, focusControl, bindFormReset } = useNativeFormReset(
     () => props.modelValue,
     props.defaultValue,
+    clearValidation,
 )
 
 function onUserToggle(next: boolean) {
@@ -58,12 +67,19 @@ const TOGGLE_SIZE_TO_ICON: Record<NonNullable<ToggleVariantProps['size']>, IconS
 }
 
 const isDisabled = computed(() => props.disabled || props.loading)
+watch([pressed, () => props.required, isDisabled], clearValidation)
+
+function onNativeFocus(event: FocusEvent) {
+    validationShown.value = (event.currentTarget as HTMLInputElement).validity.valueMissing
+    focusControl()
+}
 
 const classes = computed(() =>
     cn(
         toggleVariants({ variant: props.variant, size: props.size }),
         props.loading && 'relative',
         isDisabled.value && 'pointer-events-none',
+        validationShown.value && 'border-brutal-destructive',
         props.class,
     )
 )
@@ -85,6 +101,7 @@ const loaderClasses = computed(() =>
         :class="classes"
         :aria-label="ariaLabel"
         :aria-busy="loading || undefined"
+        v-bind="{ ...$attrs, 'aria-invalid': validationShown || $attrs['aria-invalid'] }"
         @update:model-value="onUserToggle"
         @vue:mounted="bindFormReset"
         @vue:updated="bindFormReset"
@@ -106,6 +123,8 @@ const loaderClasses = computed(() =>
             value="true"
             :required="required"
             :disabled="isDisabled"
+            aria-hidden="true"
+            @focus="onNativeFocus"
         />
     </TogglePrimitive>
 </template>

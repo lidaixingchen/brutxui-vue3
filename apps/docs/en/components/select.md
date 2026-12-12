@@ -154,6 +154,12 @@ const selectedFruit = ref('')
 </template>
 ```
 
+## Asynchronous options
+
+When the first enabled options arrive in an open list, focus moves to the selected option or the first enabled option. If the focused option disappears or becomes disabled, you can keep navigating with the arrow keys. Refreshing the list preserves focus on controls outside it.
+
+With `position="item-aligned"`, the panel anchors to the trigger if there are no enabled options when it opens. The next time you open it with enabled options, the panel aligns to an item.
+
 ## Scoped Themes
 
 `SelectContent` retains the trigger scope's theme preset, dark mode, and `--brutal-*` tokens after being portalled to `body`, with both `popper` and `item-aligned` positioning. Changes to ancestor theme classes or inline tokens update open content. The content panel's own `class` and inline tokens can override inherited values. See [theme tokens](/en/guide/theme#scoped-themes-for-portals).

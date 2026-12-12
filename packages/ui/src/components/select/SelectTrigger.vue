@@ -176,7 +176,7 @@ function handleKeyDown(e: KeyboardEvent) {
     --select-trigger-offset-y: var(--tw-translate-y, 0px);
 }
 
-/* 命中层抵消表面的动画位移，使指针可在原始按钮区域触发选择。 */
+/* 命中层抵消表面位移，使指针可在原始按钮区域触发选择。 */
 [data-select-trigger]::before {
     position: absolute;
     z-index: -1;
@@ -185,15 +185,6 @@ function handleKeyDown(e: KeyboardEvent) {
     forced-color-adjust: none;
     content: '';
     translate: calc(-1 * var(--select-trigger-offset-x)) calc(-1 * var(--select-trigger-offset-y));
-    transition-property: translate;
-    transition-duration: inherit;
-    transition-timing-function: inherit;
-    transition-delay: inherit;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    [data-select-trigger]::before {
-        transition: none;
-    }
+    transition: inherit;
 }
 </style>

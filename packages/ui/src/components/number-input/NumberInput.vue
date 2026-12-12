@@ -53,7 +53,7 @@ const emit = defineEmits<{
 }>()
 
 const initialNumber = props.defaultValue ?? null
-const { value: currentValue, resetValue, updateValue, bindFormReset, flushFormReset, resetting } = useNativeFormReset(
+const { value: currentValue, resetValue, updateValue, focusControl, bindFormReset, flushFormReset, resetting } = useNativeFormReset(
     () => props.modelValue,
     initialNumber,
     restoreCommittedText,
@@ -211,7 +211,7 @@ const iconClasses = computed(() =>
 </script>
 
 <template>
-    <div class="@container/number-input w-full min-w-0">
+    <div class="grid w-full min-w-0 grid-cols-1">
         <NumberFieldRoot
             v-slot="{ textValue }"
             v-bind="forwarded"
@@ -248,6 +248,7 @@ const iconClasses = computed(() =>
                         :placeholder="resolvedPlaceholder"
                         :aria-label="ariaLabelledby ? undefined : ariaLabel"
                         :aria-labelledby="ariaLabelledby"
+                        :aria-required="required || undefined"
                         :aria-invalid="variant === 'error' ? true : $attrs['aria-invalid']"
                         :aria-describedby="errorMessage ? [errorTextId, $attrs['aria-describedby']].filter(Boolean).join(' ') : $attrs['aria-describedby']"
                         :class="fieldClasses"
@@ -273,6 +274,7 @@ const iconClasses = computed(() =>
                         :placeholder="resolvedPlaceholder"
                         :aria-label="ariaLabelledby ? undefined : ariaLabel"
                         :aria-labelledby="ariaLabelledby"
+                        :aria-required="required || undefined"
                         :aria-invalid="variant === 'error' ? true : $attrs['aria-invalid']"
                         :aria-describedby="errorMessage ? [errorTextId, $attrs['aria-describedby']].filter(Boolean).join(' ') : $attrs['aria-describedby']"
                         :class="fieldClasses"
@@ -318,6 +320,8 @@ const iconClasses = computed(() =>
                 :disabled="disabled"
                 :readonly="readonly"
                 :required="required"
+                aria-hidden="true"
+                @focus="focusControl"
             />
         </NumberFieldRoot>
         <p

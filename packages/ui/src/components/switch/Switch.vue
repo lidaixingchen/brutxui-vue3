@@ -84,7 +84,7 @@ function bindRoot(vnode: VNode): void {
     bindFormReset(vnode)
 }
 
-const { value: currentValue, resetValue, updateValue, bindFormReset, resetting } = useNativeFormReset(
+const { value: currentValue, resetValue, updateValue, focusControl, bindFormReset, resetting } = useNativeFormReset(
     () => props.modelValue === undefined ? undefined : Boolean(props.modelValue),
     props.defaultValue ?? false,
 )
@@ -167,6 +167,8 @@ const statusLabel = computed(() => currentValue.value
             :value="value ?? 'on'"
             :required="required"
             :disabled="disabled"
+            aria-hidden="true"
+            @focus="focusControl"
         />
     </SwitchRoot>
 </template>

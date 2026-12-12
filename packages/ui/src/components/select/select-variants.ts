@@ -11,7 +11,8 @@ export const selectTriggerVariants = cva(
         'bg-brutal-bg text-brutal-fg border-3 border-brutal rounded-brutal',
         'font-bold placeholder:text-brutal-placeholder',
         'shadow-brutal',
-        'transition-all duration-150 motion-reduce:transition-none',
+        // 浮层根据触发器边界定位。位移与投影同步到位，避免动画中的小数坐标反复改变测量宽度。
+        'transition-colors duration-150 motion-reduce:transition-none',
         brutalHoverLift,
         FOCUS_RING_CLASSES,
         'focus:shadow-brutal-lg focus:-translate-x-0.5 focus:-translate-y-0.5',
@@ -65,7 +66,6 @@ export const selectViewportPositionVariants = cva('', {
         position: {
             popper: [
                 'max-w-[var(--reka-select-content-available-width)]',
-                'min-w-[min(var(--reka-select-trigger-width),var(--reka-select-content-available-width))]',
                 'max-h-[var(--reka-select-content-available-height)]',
             ],
             'item-aligned': '',

@@ -3,7 +3,7 @@ import { cva } from 'class-variance-authority'
 export const tagsInputItemVariants = cva(
     [
         'relative flex items-center gap-1.5 pl-4 pr-2.5 py-1 max-w-full',
-        'border-3 border-brutal font-black text-sm rounded-brutal shadow-brutal-sm transition-all',
+        'border-3 border-brutal font-black text-sm rounded-brutal shadow-brutal-sm transition-all motion-reduce:transition-none',
         /* 便签贴纸感：奇偶交替微倾斜（-1deg ~ 1.5deg 区间）；悬浮/按压时撕除预兆（歪斜缩小） */
         '[&:nth-child(odd)]:-rotate-1 [&:nth-child(even)]:rotate-[1.5deg]',
         'hover:rotate-[-4deg] hover:scale-95 active:scale-90 data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 data-[disabled]:hover:transform-none data-[disabled]:active:transform-none',

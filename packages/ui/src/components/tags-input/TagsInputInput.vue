@@ -25,5 +25,5 @@ const classes = computed(() =>
 </script>
 
 <template>
-    <TagsInputInputPrimitive v-bind="forwarded" :class="classes" />
+    <TagsInputInputPrimitive v-bind="forwarded" :class="classes" data-tags-input-control />
 </template>

@@ -125,11 +125,15 @@ export function useNativeFormReset<T>(
         anchor = undefined
     })
 
+    function focusControl() {
+        anchor?.focus()
+    }
+
     function updateValue(next: T) {
         if (controlledValue() === undefined) localValue.value = next
     }
 
-    return { value, resetValue, updateValue, bindFormReset, bindResetRoot, flushFormReset, resetting: computed(() => resetting.value) }
+    return { value, resetValue, updateValue, bindFormReset, bindResetRoot, flushFormReset, focusControl, resetting: computed(() => resetting.value) }
 }
 
 type FieldValue = {
