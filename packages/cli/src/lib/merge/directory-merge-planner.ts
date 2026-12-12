@@ -2,7 +2,7 @@ import path from 'path';
 import type { FileSystemAdapter } from '../fs/index.js';
 import type { ProjectContext } from '../project-context.js';
 import type { PendingMergeConflict, RegistryItem } from '../types.js';
-import { projectRegistryFiles } from '../component-files.js';
+import { projectRegistryFiles, type ProjectedRegistryFiles } from '../component-files.js';
 import type { ComponentBaselineResult } from './baseline-provider.js';
 import { threeWayMerge } from './three-way-merge-engine.js';
 import type {
@@ -43,7 +43,7 @@ export class DirectoryMergePlanner {
             retainedPaths?: ReadonlySet<string>;
             sharedOwnedPaths?: ReadonlySet<string>;
             sharedBaselines?: ReadonlyMap<string, string>;
-            projectedFiles?: Awaited<ReturnType<typeof projectRegistryFiles>>;
+            projectedFiles?: ProjectedRegistryFiles;
             getAppliedSharedBaseline?: (relativePath: string, normalizedLocalContent: string) => Promise<string | undefined>;
             getRecordedSharedContent?: (relativePath: string) => Promise<string | undefined>;
             pendingConflicts?: ReadonlyMap<string, PendingMergeConflict>;

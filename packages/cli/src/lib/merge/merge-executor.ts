@@ -1,12 +1,13 @@
 import path from 'path';
 import { isDeepStrictEqual } from 'node:util';
 import type { FileSystemAdapter } from '../fs/index.js';
+import { isSameWriteTarget, resolveWriteTarget } from '../fs/write-target.js';
 import { CliError } from '../error.js';
 import type { ProjectContext } from '../project-context.js';
 import type { FileTransaction } from '../file-transaction.js';
 import { recoverTransaction } from '../transaction-failure.js';
 import type { BrutxManifest, InstalledComponentManifest, RegistryItem } from '../types.js';
-import { collectInstalledFilePaths, projectRegistryFiles, resolveInstalledFile } from '../component-files.js';
+import { collectInstalledFilePaths, projectRegistryFiles, recordDeliveryContent, resolveInstalledFile, type ProjectedRegistryFiles } from '../component-files.js';
 import { InstalledFileRecovery } from '../diagnostics/installed-file-recovery.js';
 import {
     assertInstalledComponentIdentity,
@@ -27,9 +28,8 @@ export interface ExecuteComponentMergeOptions extends MergeExecutionOptions {
     registrySource?: string;
     useCache?: boolean;
     installedManifest?: BrutxManifest | null;
+    deliveryContents?: Map<string, string>;
 }
-
-type ProjectedRegistryFiles = Awaited<ReturnType<typeof projectRegistryFiles>>;
 
 export interface ComponentMergeExecutionResult {
     plan: ComponentMergePlan;
@@ -165,6 +165,15 @@ export class MergeExecutor {
                 }
             },
         });
+        if (options.deliveryContents) {
+            // 各组件的上游内容可以不同，只有合并后接受的写入需要一致。
+            const projected = new Map(projectedFiles.map(file => [file.relativePath, file]));
+            for (const result of plan.files) {
+                if (result.action !== 'write' || result.content === undefined) continue;
+                const file = projected.get(result.filePath);
+                if (file) recordDeliveryContent(options.deliveryContents, file, 'add', result.content);
+            }
+        }
         return { ...plan, installedIdentities };
     }
 
@@ -226,8 +235,9 @@ export class MergeExecutor {
         options: ExecuteComponentMergeOptions = {},
         projectedFiles?: ProjectedRegistryFiles,
     ): Promise<ComponentMergeExecutionResult> {
+        const projection = projectedFiles ?? await projectRegistryFiles(context, remoteItem.files ?? []);
         const plan = await withRegistryOperationCache(options.dryRun === true, () =>
-            this.plan(context, componentName, remoteItem, options, undefined, projectedFiles),
+            this.plan(context, componentName, remoteItem, options, undefined, projection),
         );
 
         const isCi = options.isCi ?? (process.env.CI === 'true' || !process.stdout.isTTY);
@@ -255,6 +265,14 @@ export class MergeExecutor {
 
         try {
             await transaction.lockProjectWrites();
+            for (const file of projection) {
+                const target = await resolveWriteTarget(file.absolutePath, context.fs);
+                if (!isSameWriteTarget(file.destination, target)) {
+                    throw new CliError(`The destination of "${file.relativePath}" changed during merge planning. Run the merge again.`, {
+                        code: 'ACTION_CONFLICT',
+                    });
+                }
+            }
             const currentManifest = await readManifest(context.cwd, context.fs);
             for (const [name, expected] of plan.installedIdentities ?? []) {
                 assertInstalledComponentIdentity(currentManifest, name, expected);

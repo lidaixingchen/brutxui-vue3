@@ -1,6 +1,6 @@
 import path from 'path';
 import { isDeepStrictEqual } from 'node:util';
-import type { ProjectContext } from '../project-context.js';
+import type { ProjectContext, ProjectUtilityFile } from '../project-context.js';
 import type { BaselineRegistrySelection, BrutxManifest, InstalledComponentManifest, PendingMergeConflict, RegistryItem, RegistryItemSnapshot } from '../types.js';
 import { ensureUtilsFile } from './add-service.js';
 import { mergeSnippetsFile, hasVscodeDir } from '../vscode-snippets.js';
@@ -16,7 +16,7 @@ import {
     type InstalledManifestEntryInput,
     type RegistrySelectionUpdate,
 } from '../manifest.js';
-import { collectInstalledFilePaths, createRegistryDeliveryProjection, projectRegistryFiles, resolveInstalledFile, type PlannedComponentSource } from '../component-files.js';
+import { collectInstalledFilePaths, createRegistryDeliveryProjection, projectRegistryFiles, recordDeliveryContent, resolveInstalledFile, type PlannedComponentSource, type ProjectedRegistryFiles } from '../component-files.js';
 import { normalizeEol } from '../merge/whitespace-normalizer.js';
 import { MergeExecutor } from '../merge/merge-executor.js';
 import { BaselineProvider } from '../merge/baseline-provider.js';
@@ -64,6 +64,10 @@ export interface ComponentMutationPlan {
     npmDependencies: string[];
     /** 是否需要生成/更新 cn.ts 工具辅助文件 */
     ensureUtils: boolean;
+    /** 组件导入及工具文件写入共同使用的路径。 */
+    utilityFile?: ProjectUtilityFile;
+    /** 规划时各组件的文件落位及导入说明符。 */
+    projectedByComponent?: ReadonlyMap<string, ProjectedRegistryFiles>;
     /** 是否需要更新 VS Code 代码片段 */
     updateSnippets: boolean;
     /** 命中并解析该组件的注册表源映射 */
@@ -164,13 +168,11 @@ export interface ComponentMutationResult {
     };
 }
 
-type ProjectedFiles = Awaited<ReturnType<typeof projectRegistryFiles>>;
-
 function resolveFileOwnership(
     context: ProjectContext,
     plan: ComponentMutationPlan,
     item: RegistryItem,
-    projectedFiles: ProjectedFiles,
+    projectedFiles: ProjectedRegistryFiles,
     itemFiles: readonly MutationPlanFile[],
     previousEntry: InstalledComponentManifest | undefined,
     writesByPath: ReadonlyMap<string, MutationPlanFile>,
@@ -257,23 +259,6 @@ function registrySelectionFor(plan: ComponentMutationPlan, item: RegistryItem) {
     };
 }
 
-function recordDeliveryContents(
-    context: ProjectContext,
-    targets: Map<string, string>,
-    projected: ProjectedFiles,
-    operation: 'add' | 'update',
-): void {
-    for (const { absolutePath, content } of projected) {
-        const previous = targets.get(absolutePath);
-        if (previous !== undefined && normalizeEol(previous) !== normalizeEol(content)) {
-            throw new CliError(`Components in this ${operation} deliver different contents to "${context.toRelativePosixPath(absolutePath)}".`, {
-                code: 'ACTION_CONFLICT',
-            });
-        }
-        targets.set(absolutePath, content);
-    }
-}
-
 function coalesceFileWrites(context: ProjectContext, files: MutationPlanFile[], operation: 'add' | 'update') {
     const writes = new Map<string, MutationPlanFile>();
     for (const file of files) {
@@ -312,9 +297,7 @@ export class ComponentMutationEngine {
             installedSelections: new Map(Object.entries(existingManifest?.components ?? {})),
         });
 
-        const utilsPath = await this.context.resolveUtilsFilePath();
-        const utilsExists = await this.context.fs.pathExists(utilsPath);
-        const ensureUtils = !utilsExists;
+        const utilityFile = await this.context.resolveProjectUtilityFile();
 
         let updateSnippets = false;
         if (options.vscode === true) {
@@ -332,12 +315,11 @@ export class ComponentMutationEngine {
         const installedBaselines = new Map<string, ReadonlyMap<string, string>>();
 
         const requiredNames = requiredComponentNames(resolution.items);
-        const deliveryProjection = createRegistryDeliveryProjection(this.context, resolution.items);
-        const projectedByComponent = new Map<string, ProjectedFiles>();
+        const deliveryProjection = createRegistryDeliveryProjection(this.context, resolution.items, utilityFile.path);
+        const projectedByComponent = new Map<string, ProjectedRegistryFiles>();
         const targetContents = new Map<string, string>();
         for (const item of resolution.items) {
             const projected = await projectRegistryFiles(this.context, item.files, deliveryProjection(item));
-            if (!mergeExecutor && options.overwrite) recordDeliveryContents(this.context, targetContents, projected, 'add');
             projectedByComponent.set(item.name, projected);
         }
 
@@ -352,6 +334,7 @@ export class ComponentMutationEngine {
                     registrySource: source,
                     useCache: options.useCache,
                     installedManifest: existingManifest,
+                    deliveryContents: targetContents,
                 }, undefined, projected);
                 for (const [name, identity] of mergePlan.installedIdentities ?? []) installedIdentities.set(name, identity);
                 if (mergePlan.baselineRecovery) baselineRecoveries.push(mergePlan.baselineRecovery);
@@ -381,7 +364,8 @@ export class ComponentMutationEngine {
                     });
                 }
             } else {
-                for (const { absolutePath, content } of projected) {
+                for (const projectedFile of projected) {
+                    const { absolutePath, content } = projectedFile;
                     const previousContent = plannedContent.get(absolutePath);
                     if (!observedFiles.has(absolutePath)) {
                         observedFiles.set(absolutePath, await this.context.fs.pathExists(absolutePath)
@@ -398,7 +382,10 @@ export class ComponentMutationEngine {
                         action = 'create';
                     }
 
-                    if (action !== 'skip') plannedContent.set(absolutePath, content);
+                    if (action !== 'skip') {
+                        recordDeliveryContent(targetContents, projectedFile, 'add');
+                        plannedContent.set(absolutePath, content);
+                    }
                     files.push({
                         componentName: item.name,
                         filePath: absolutePath,
@@ -447,7 +434,9 @@ export class ComponentMutationEngine {
                 const previous = existingManifest?.components[item.name];
                 return previous?.pendingNpmDependencies?.some(dependency => previous.dependencies.includes(dependency));
             }).map(item => item.name)),
-            ensureUtils,
+            ensureUtils: !utilityFile.exists,
+            utilityFile,
+            projectedByComponent,
             updateSnippets,
             itemSnapshots: resolution.itemSnapshots,
             installMode: mergeExecutor ? 'merge' : options.overwrite ? 'overwrite' : 'copy',
@@ -520,14 +509,15 @@ export class ComponentMutationEngine {
         const updatingNames = new Set(updatingItems.map(item => item.name));
         const installedIdentities = new Map(remoteItems.map(item => [item.name, getInstalledComponentIdentity(manifest?.components[item.name])]));
         const retainedPaths = collectInstalledFilePaths(this.context, manifest, updatingNames);
-        const deliveryProjection = createRegistryDeliveryProjection(this.context, remoteItems);
+        const utilityFile = await this.context.resolveProjectUtilityFile();
+        const deliveryProjection = createRegistryDeliveryProjection(this.context, remoteItems, utilityFile.path);
         const projectedByComponent = new Map(await Promise.all(updatingItems.map(async item =>
             [item.name, await projectRegistryFiles(this.context, item.files, deliveryProjection(item))] as const
         )));
         const protectedRetirements = new Set<string>();
         const targetContents = new Map<string, string>();
         for (const [name, projected] of projectedByComponent) {
-            recordDeliveryContents(this.context, targetContents, projected, 'update');
+            for (const file of projected) recordDeliveryContent(targetContents, file, 'update', file.content, 'logical');
             const projectedPaths = new Set(projected.map(file => file.absolutePath));
             for (const absolutePath of projectedPaths) retainedPaths.add(absolutePath);
             const previous = manifest?.components[name];
@@ -608,6 +598,13 @@ export class ComponentMutationEngine {
             }
         }
         const writes = coalesceFileWrites(this.context, files, 'update');
+        const physicalWrites = new Map<string, string>();
+        for (const projected of projectedByComponent.values()) {
+            for (const file of projected) {
+                const write = writes.get(file.absolutePath);
+                if (write) recordDeliveryContent(physicalWrites, file, 'update', write.mergedContent ?? write.sourceContent);
+            }
+        }
         const deletions = new Map(files.filter(file => file.action === 'delete').map(file => [file.filePath, file.componentName]));
         if (deletions.size > 0) {
             const finalSources = new Map<string, PlannedComponentSource>();
@@ -658,6 +655,8 @@ export class ComponentMutationEngine {
             files,
             npmDependencies: [],
             ensureUtils: false,
+            utilityFile,
+            projectedByComponent,
             updateSnippets,
             acceptUpstreamWithoutBaseline: options.overwrite || options.conflictStrategy === 'theirs',
             itemSnapshots: resolution.itemSnapshots,
@@ -674,7 +673,7 @@ export class ComponentMutationEngine {
         const npmDependenciesByComponent = new Map<string, Set<string>>();
         for (const item of remoteItems) {
             const entry = manifest?.components[item.name];
-            const mutation = await this.resolveItemMutation(plan, item, manifest, writes);
+            const mutation = await this.resolveItemMutation(plan, item, manifest, writes, projectedByComponent.get(item.name));
             if (unfulfilledNames.has(item.name)) this.assertRequiredFiles(item, mutation);
             const componentDependencies = new Set<string>();
             for (const pending of entry?.pendingNpmDependencies ?? []) {
@@ -703,11 +702,14 @@ export class ComponentMutationEngine {
         item: RegistryItem,
         manifest: BrutxManifest | null,
         writesByPath: ReadonlyMap<string, MutationPlanFile>,
+        projectedFiles?: ProjectedRegistryFiles,
     ) {
         const previousEntry = manifest?.components[item.name];
         const itemFiles = plan.files.filter(file => file.componentName === item.name);
-        const deliveryProjection = createRegistryDeliveryProjection(this.context, plan.items);
-        const projectedFiles = await projectRegistryFiles(this.context, item.files, deliveryProjection(item));
+        if (!projectedFiles) {
+            const deliveryProjection = createRegistryDeliveryProjection(this.context, plan.items, plan.utilityFile?.path);
+            projectedFiles = await projectRegistryFiles(this.context, item.files, deliveryProjection(item));
+        }
         const selection = registrySelectionFor(plan, item);
         const ownership = resolveFileOwnership(this.context, plan, item, projectedFiles, itemFiles, previousEntry, writesByPath);
         if (previousEntry && !plan.acceptUpstreamWithoutBaseline) {
@@ -797,6 +799,35 @@ export class ComponentMutationEngine {
         );
     }
 
+    private async readMutationProjection(plan: ComponentMutationPlan) {
+        try {
+            const context = plan.projectedByComponent ? await this.context.reload() : this.context;
+            if (plan.utilityFile) {
+                const current = await context.resolveProjectUtilityFile();
+                if (current.path !== plan.utilityFile.path || (plan.utilityFile.exists && !current.exists)) {
+                    throw new CliError('The project utility module changed after planning. Retry the operation.', { code: 'ACTION_CONFLICT' });
+                }
+            }
+            const delivery = createRegistryDeliveryProjection(context, plan.items, plan.utilityFile?.path);
+            const items = plan.items.filter(item => !plan.registrySelectionOnly?.has(item.name));
+            const projected = new Map(await Promise.all(items.map(async item =>
+                [item.name, await projectRegistryFiles(context, item.files, delivery(item))] as const,
+            )));
+            for (const [name, expected] of plan.projectedByComponent ?? []) {
+                if (!isDeepStrictEqual(projected.get(name), expected)) {
+                    throw new CliError(`Project paths for "${name}" changed after planning. Retry the operation.`, { code: 'ACTION_CONFLICT' });
+                }
+            }
+            return { context, projected };
+        } catch (error) {
+            if (plan.projectedByComponent && error instanceof CliError
+                && (error.code === 'CONFIG_NOT_FOUND' || error.code === 'CONFIG_INVALID' || error.code === 'PATH_UNSAFE')) {
+                throw new CliError('The project configuration changed after planning. Retry the operation.', { code: 'ACTION_CONFLICT', cause: error });
+            }
+            throw error;
+        }
+    }
+
     private async readMutationManifest(plan: ComponentMutationPlan) {
         const manifest = await readManifest(this.context.cwd, this.context.fs);
         for (const [name, identity] of plan.installedIdentities ?? []) {
@@ -867,12 +898,12 @@ export class ComponentMutationEngine {
                 .map(file => file.filePath);
             return conflictFiles.length > 0 ? [{ component: item.name, conflictFiles }] : [];
         });
-        const resolveMutations = async (manifest: BrutxManifest | null) => {
+        const resolveMutations = async (manifest: BrutxManifest | null, projected: ReadonlyMap<string, ProjectedRegistryFiles>) => {
             const requiredNames = requiredComponentNames(plan.items, plan.installMode ? undefined : manifest);
             const mutations = new Map<string, Awaited<ReturnType<ComponentMutationEngine['resolveItemMutation']>>>();
             for (const item of plan.items) {
                 if (plan.registrySelectionOnly?.has(item.name)) continue;
-                const mutation = await this.resolveItemMutation(plan, item, manifest, writesByPath);
+                const mutation = await this.resolveItemMutation(plan, item, manifest, writesByPath, projected.get(item.name));
                 mutations.set(item.name, mutation);
             }
             const installedFileContents = new Map<string, string>();
@@ -942,8 +973,9 @@ export class ComponentMutationEngine {
             const filesDeleted = plan.files
                 .filter(f => f.action === 'delete')
                 .map(f => f.filePath);
+            const { projected } = await this.readMutationProjection(plan);
             const manifest = await this.readMutationManifest(plan);
-            const { mutations } = await resolveMutations(manifest);
+            const { mutations } = await resolveMutations(manifest, projected);
             for (const item of plan.items) {
                 if (plan.registrySelectionOnly?.has(item.name)) {
                     recordOutcome(item.name, true, []);
@@ -1001,8 +1033,9 @@ export class ComponentMutationEngine {
             operationSignal?.throwIfAborted();
             await transaction.lockProjectWrites(operationSignal);
             operationSignal?.throwIfAborted();
+            const { context, projected } = await this.readMutationProjection(plan);
             const previousManifest = await this.readMutationManifest(plan);
-            const { mutations, installedFileContents } = await resolveMutations(previousManifest);
+            const { mutations, installedFileContents } = await resolveMutations(previousManifest, projected);
             const { items, packages, packagesByComponent, retainedComponents } = this.resolveDependencyInputs(plan, previousManifest, mutations);
             const planDependencies = () => planDependencyInstallation(
                 this.context, items, previousManifest, new Set(options.skipDependencies ? [] : packages), packagesByComponent,
@@ -1028,12 +1061,12 @@ export class ComponentMutationEngine {
                     }
                 }
                 const referenced = await findFilesReferencedByInstalledComponents(
-                    this.context, previousManifest, candidates, new Set(), plannedSources,
+                    context, previousManifest, candidates, new Set(), plannedSources,
                 );
                 for (const file of referenced) retainedPaths.add(file);
             }
             if (plan.ensureUtils) {
-                await ensureUtilsFile(this.context, undefined, undefined, transaction);
+                await ensureUtilsFile(context, undefined, undefined, transaction);
             }
 
             for (let i = 0; i < plan.items.length; i++) {

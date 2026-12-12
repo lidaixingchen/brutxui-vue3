@@ -1,5 +1,5 @@
 import type { AddOptions, BrutalistConfig, RegistryItem } from '../types.js';
-import { createRegistryDeliveryProjection, projectRegistryFiles } from '../component-files.js';
+import { createRegistryDeliveryProjection, projectRegistryFiles, recordDeliveryContent } from '../component-files.js';
 import { ProjectContext } from '../project-context.js';
 import { FileTransaction } from '../file-transaction.js';
 import { formatTransactionCause, settleFailedTransaction, transactionError } from '../transaction-failure.js';
@@ -154,6 +154,7 @@ export async function writeComponentFiles(
     let actualWritesCount = 0;
     const mergeExecutor = options.merge ? new MergeExecutor({ fs: context.fs }) : undefined;
     const deliveryProjection = createRegistryDeliveryProjection(context, items);
+    const targetContents = new Map<string, string>();
 
     await transaction.assertProject(context.cwd, context.fs);
     const finishBatch = transaction.beginWriteBatch();
@@ -177,6 +178,7 @@ export async function writeComponentFiles(
                     item,
                     {
                         dryRun: options.dryRun,
+                        deliveryContents: targetContents,
                         transaction,
                     },
                     projected,
@@ -191,13 +193,15 @@ export async function writeComponentFiles(
                     itemAdded = true;
                 }
             } else {
-                for (const { absolutePath: targetPath, registryPath, content } of projected) {
+                for (const file of projected) {
+                    const { absolutePath: targetPath, registryPath, content } = file;
                     if (await context.fs.pathExists(targetPath) && !options.overwrite) {
                         options.callbacks?.onSkipFile?.({ item, filePath: registryPath });
                         itemSkipped = true;
                         continue;
                     }
 
+                    recordDeliveryContent(targetContents, file, 'add');
                     if (options.dryRun) {
                         options.callbacks?.onDryRunFile?.({ item, targetPath });
                         itemAdded = true;

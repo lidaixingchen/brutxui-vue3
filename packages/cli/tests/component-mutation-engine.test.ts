@@ -1,9 +1,12 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import * as disk from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'path';
 import { computeRegistryIntegrity } from 'brutx-shared-vue';
 import { MemoryFileSystemAdapter } from '../src/lib/fs/memory-fs.js';
 import { ProjectContext } from '../src/lib/project-context.js';
 import { ComponentMutationEngine } from '../src/lib/services/component-mutation-engine.js';
+import { initializeProjectFiles } from '../src/lib/services/init-service.js';
 import type { BrutalistConfig, RegistryItem, RegistryItemSnapshot } from '../src/lib/types.js';
 import { RegistryClient } from '../src/lib/registry-client.js';
 import type { ResolveComponentOptions } from '../src/lib/registry-types.js';
@@ -126,6 +129,129 @@ describe('ComponentMutationEngine (VFS Zero-IO)', () => {
             [path.join(projectCwd, 'components.json')]: JSON.stringify(sampleConfig),
             [path.join(projectCwd, 'src/assets/main.css')]: '@import "tailwindcss";\n',
         });
+    });
+
+    it.each(['install', 'update'] as const)('checks the destination of a redirected component before %s', async operation => {
+        const context = await ProjectContext.load(projectCwd, { fs });
+        const file = { path: 'components/ui/button/index.ts', type: 'registry:ui' as const, content: 'export const button = 1;' };
+        const items = [makeComponentItem('button', [file])];
+        setupMockRegistry(context, items);
+        const engine = new ComponentMutationEngine(context);
+        const options = { components: ['button'], overwrite: true };
+        const target = await context.resolveTargetPath(file.path);
+        const initial = path.join(projectCwd, 'src/initial.ts');
+        const redirected = path.join(projectCwd, 'src/redirected.ts');
+        await fs.writeFile(initial, 'export const button = 0;');
+        await fs.symlink(initial, target);
+        if (operation === 'update') {
+            await engine.execute(await engine.planInstall(options), { skipDependencies: true });
+            items[0] = makeComponentItem('button', [{ ...file, content: 'export const button = 2;' }]);
+        }
+        const plan = operation === 'install' ? await engine.planInstall(options) : await engine.planUpdate(options);
+        const before = await readManifest(projectCwd, fs);
+        const previousContent = await fs.readFile(initial);
+        await fs.writeFile(redirected, previousContent);
+        await fs.remove(target);
+        await fs.symlink(redirected, target);
+
+        await expect(engine.execute(plan, { skipDependencies: true })).rejects.toMatchObject({ code: 'ACTION_CONFLICT' });
+        expect(await readManifest(projectCwd, fs)).toEqual(before);
+        expect(await fs.readFile(redirected)).toBe(previousContent);
+        expect(await fs.readFile(initial)).toBe(previousContent);
+    });
+
+    it.each(['install', 'update'] as const)('revalidates the projected utility file before %s', async operation => {
+        const context = await ProjectContext.load(projectCwd, { fs });
+        const file = {
+            path: 'components/ui/button/index.ts', type: 'registry:ui' as const,
+            content: "export { cn } from '@/lib/utils.js';\n",
+        };
+        const items = [makeComponentItem('button', [file])];
+        setupMockRegistry(context, items);
+        const engine = new ComponentMutationEngine(context);
+        const options = { components: ['button'], overwrite: true };
+        const utils = await context.resolveUtilsFilePath();
+        const installed = await context.resolveTargetPath(file.path);
+        if (operation === 'update') {
+            await engine.execute(await engine.planInstall(options), { skipDependencies: true });
+            items[0] = makeComponentItem('button', [{ ...file, content: file.content + 'export const ready = true;\n' }]);
+        }
+        const plan = operation === 'install' ? await engine.planInstall(options) : await engine.planUpdate(options);
+        const previous = await readManifest(projectCwd, fs);
+        if (operation === 'update') await fs.remove(utils);
+        const replacement = path.join(projectCwd, 'src/lib/utils.cjs');
+        await fs.writeFile(replacement, 'module.exports = {};');
+
+        await expect(engine.execute(plan, { skipDependencies: true })).rejects.toMatchObject({ code: 'ACTION_CONFLICT' });
+        expect(await readManifest(projectCwd, fs)).toEqual(previous);
+        expect(await fs.readFile(replacement)).toBe('module.exports = {};');
+        expect(await fs.pathExists(utils)).toBe(false);
+        if (operation === 'update') expect(await fs.readFile(installed)).toBe(file.content);
+        else expect(await fs.pathExists(installed)).toBe(false);
+        expect(await context.createTransaction().hasProjectWriteLock()).toBe(false);
+    });
+
+    it.each([
+        ['install', 'component aliases'],
+        ['update', 'component aliases'],
+        ['install', 'TypeScript paths'],
+        ['update', 'TypeScript paths'],
+        ['install', 'an import alias targeting the same path'],
+        ['update', 'an import alias targeting the same path'],
+    ] as const)('rejects a stale %s plan after changing %s', async (operation, change) => {
+        const context = await ProjectContext.load(projectCwd, { fs });
+        const file = {
+            path: 'components/ui/button/index.ts', type: 'registry:ui' as const,
+            content: "export { cn } from '@/lib/utils.js';\n",
+        };
+        const items = [makeComponentItem('button', [file])];
+        setupMockRegistry(context, items);
+        const engine = new ComponentMutationEngine(context);
+        const options = { components: ['button'], overwrite: true };
+        if (operation === 'update') {
+            await engine.execute(await engine.planInstall(options), { skipDependencies: true });
+            items[0] = makeComponentItem('button', [{ ...file, content: file.content + 'export const ready = true;\n' }]);
+        }
+        const plan = operation === 'install' ? await engine.planInstall(options) : await engine.planUpdate(options);
+        const previous = await readManifest(projectCwd, fs);
+        const oldTarget = await context.resolveTargetPath(file.path);
+        if (change === 'component aliases') {
+            await initializeProjectFiles({
+                cwd: projectCwd, fs, projectType: 'vite-vue-src', existingConfig: sampleConfig,
+                settings: {
+                    tailwind: sampleConfig.tailwind,
+                    aliases: { ...sampleConfig.aliases, components: '@/next/components' },
+                },
+            });
+        } else {
+            const paths = change === 'TypeScript paths'
+                ? { '@/*': ['./next/*'] }
+                : { '@/*': ['./src/*'], '@/lib/utils': ['./src/lib/utils.ts'] };
+            await fs.writeJson(path.join(projectCwd, 'tsconfig.json'), { compilerOptions: { paths } });
+        }
+        const current = await ProjectContext.load(projectCwd, { fs });
+        const currentTarget = await current.resolveTargetPath(file.path);
+
+        await expect(engine.execute(plan, { skipDependencies: true })).rejects.toMatchObject({ code: 'ACTION_CONFLICT' });
+        expect(await readManifest(projectCwd, fs)).toEqual(previous);
+        if (operation === 'update') expect(await fs.readFile(oldTarget)).toBe(file.content);
+        else expect(await fs.pathExists(oldTarget)).toBe(false);
+        if (currentTarget !== oldTarget) expect(await fs.pathExists(currentTarget)).toBe(false);
+        expect(await context.createTransaction().hasProjectWriteLock()).toBe(false);
+    });
+
+    it.each([false, true])('accepts registry changes with configOverride=%s', async override => {
+        const context = await ProjectContext.load(projectCwd, { fs, configOverride: override ? sampleConfig : undefined });
+        setupMockRegistry(context);
+        const engine = new ComponentMutationEngine(context);
+        const plan = await engine.planInstall({ components: ['button'] });
+        const aliases = override ? { ...sampleConfig.aliases, components: '@/other/components', utils: '@/other/utils' } : sampleConfig.aliases;
+        await fs.writeJson(path.join(projectCwd, 'components.json'), {
+            ...sampleConfig, aliases, registries: ['https://new-registry.example.com'],
+        });
+
+        expect((await engine.execute(plan, { skipDependencies: true })).succeeded).toEqual(['button']);
+        expect(await fs.pathExists(await context.resolveTargetPath(buttonFiles[0].path))).toBe(true);
     });
 
     it('uses the installed relative imports for diff, baseline recovery and update', async () => {
@@ -2546,6 +2672,50 @@ describe('ComponentMutationEngine (VFS Zero-IO)', () => {
             dependencies: item.dependencies,
             registryDependencies: item.registryDependencies,
         });
+    });
+
+    it.each(['ours', 'theirs'] as const)('checks actual writes across hard-linked update targets with %s', async conflictStrategy => {
+        const cwd = await disk.mkdtemp(path.join(tmpdir(), 'brutx-hard-linked-update-'));
+        try {
+            await disk.writeFile(path.join(cwd, 'tsconfig.json'), JSON.stringify({ compilerOptions: { paths: { '@/*': ['./src/*'] } } }));
+            const context = await ProjectContext.load(cwd, { configOverride: sampleConfig });
+            const components = ['button', 'card', 'badge'];
+            const source = (label: string) => `export const label = ${JSON.stringify(label)};\n`;
+            const files = components.map(name => ({
+                path: `components/ui/${name}/index.ts`, type: 'registry:ui' as const, content: source('initial'),
+            }));
+            const items = components.map((name, index) => makeComponentItem(name, [files[index]]));
+            setupMockRegistry(context, items);
+            const engine = new ComponentMutationEngine(context);
+            await engine.execute(await engine.planInstall({ components }), { skipDependencies: true });
+            const [first, second, independent] = await Promise.all(files.map(file => context.resolveTargetPath(file.path)));
+            await disk.unlink(second);
+            await disk.link(first, second);
+            const local = source('local');
+            await disk.writeFile(first, local);
+            const inode = (await disk.stat(first)).ino;
+            const before = await readManifest(cwd);
+            items.splice(0, items.length, ...components.map((name, index) =>
+                makeComponentItem(name, [{ ...files[index], content: source(name) }]),
+            ));
+
+            const planning = engine.planUpdate({ components, conflictStrategy });
+            if (conflictStrategy === 'ours') {
+                const result = await engine.execute(await planning, { skipDependencies: true });
+                expect(result.filesWritten).toEqual([independent]);
+                expect(await disk.readFile(independent, 'utf-8')).toBe(source('badge'));
+            } else {
+                await expect(planning).rejects.toMatchObject({ code: 'ACTION_CONFLICT' });
+                expect(await readManifest(cwd)).toEqual(before);
+                expect(await disk.readFile(independent, 'utf-8')).toBe(files[0].content);
+            }
+            for (const linked of [first, second]) {
+                expect(await disk.readFile(linked, 'utf-8')).toBe(local);
+                expect((await disk.stat(linked)).ino).toBe(inode);
+            }
+        } finally {
+            await disk.rm(cwd, { recursive: true, force: true });
+        }
     });
 
     it('planUpdate and execute should handle 3-way merge correctly', async () => {

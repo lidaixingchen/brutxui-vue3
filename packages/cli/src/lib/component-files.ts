@@ -3,6 +3,9 @@ import { isStyleReference, requiresRuntimeModule, SfcAstEngine, transformImports
 import { decodeStyleAssetPath, encodeStyleAssetPath, getModuleFileExtension, getModuleSpecifierPath } from 'brutx-shared-vue/module-resolver';
 import { REGISTRY_IMPORT_ROOT, REGISTRY_UTILS_MODULE } from './constants.js';
 import { createRegistryImportAliasProjection, createRegistryRelativeImportResolver, isRegistryUtilsModule, registryImportAlias, registryImportProjectionKey, replaceUtilityExtension, utilityImportExtension, type RegistryRelativeImportResolver } from './project-imports.js';
+import { CliError } from './error.js';
+import { resolveWriteTarget, type WriteTarget } from './fs/write-target.js';
+import { normalizeEol } from './merge/whitespace-normalizer.js';
 import type { ProjectContext } from './project-context.js';
 import { parseComponentSpecifier } from './registry-client.js';
 import type { BrutxManifest, InstalledComponentManifest, RegistryItem } from './types.js';
@@ -14,6 +17,7 @@ export interface PlannedComponentSource {
 
 export interface ProjectedRegistryFile {
     readonly registryPath: string;
+    readonly destination: WriteTarget;
     readonly absolutePath: string;
     readonly relativePath: string;
     readonly content: string;
@@ -132,6 +136,7 @@ export async function projectRegistryFile(
     }
     return {
         registryPath: file.path,
+        destination: await resolveWriteTarget(absolutePath, context.fs),
         absolutePath,
         relativePath: context.toRelativePosixPath(absolutePath),
         content,
@@ -149,6 +154,24 @@ export async function projectRegistryFiles(
         const absolutePath = await resolveDeliveryPath(context, file.path.replace(/\\/g, '/'), options.utilsPath);
         return projectRegistryFile(context, file, absolutePath, { ...options, resolveRelativeImport });
     }));
+}
+
+export function recordDeliveryContent(
+    targets: Map<string, string>,
+    file: ProjectedRegistryFile,
+    operation: 'add' | 'update',
+    content = file.content,
+    identity: 'logical' | 'physical' = 'physical',
+): void {
+    const { key, inode } = identity === 'logical' ? { key: file.absolutePath, inode: undefined } : file.destination;
+    const previous = targets.get(key) ?? (inode ? targets.get(inode) : undefined);
+    if (previous !== undefined && normalizeEol(previous) !== normalizeEol(content)) {
+        throw new CliError(`Components in this ${operation} deliver different contents to "${file.relativePath}".`, {
+            code: 'ACTION_CONFLICT',
+        });
+    }
+    targets.set(key, content);
+    if (inode) targets.set(inode, content);
 }
 
 export function createRegistryDeliveryProjection(context: ProjectContext, items: readonly RegistryItem[], utilsPath?: string) {

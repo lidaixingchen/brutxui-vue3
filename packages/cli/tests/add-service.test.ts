@@ -3,6 +3,7 @@ import fs from 'fs-extra';
 import { promises as nativeFs } from 'node:fs';
 import os from 'os';
 import path from 'path';
+import ts from 'typescript';
 import { computeRegistryIntegrity } from 'brutx-shared-vue';
 import { MemoryFileSystemAdapter } from 'brutx-shared-vue/fs';
 import { CURRENT_CONFIG_VERSION, SCHEMA_URL } from '../src/lib/constants.js';
@@ -10,6 +11,9 @@ import type { BrutalistConfig, RegistryItem } from '../src/lib/types.js';
 import { RegistryClient } from '../src/lib/registry-client.js';
 import { FileTransaction } from '../src/lib/file-transaction.js';
 import { ProjectContext, writeComponentFiles } from '../src/api.js';
+import { ComponentMutationEngine } from '../src/lib/services/component-mutation-engine.js';
+import { diagnose } from '../src/lib/services/diagnostic-service.js';
+import { initializeProjectFiles } from '../src/lib/services/init-service.js';
 import { getBaselineRelativePath, readManifest, updateInstalledComponents } from '../src/lib/manifest.js';
 import {
     ensureUtilsFile,
@@ -79,6 +83,64 @@ describe('add service', () => {
         await fs.remove(tmpDir);
     });
 
+    it.each(['direct', 'plan'] as const)('rejects different contents delivered to hard-linked component files through %s', async operation => {
+        const item = {
+            ...badgeItem,
+            files: [
+                ...badgeItem.files,
+                { ...badgeItem.files[0]!, path: 'components/ui/badge/Other.vue', content: 'export const other = 1;' },
+            ],
+        };
+        const [first, second] = await Promise.all(item.files.map(file => context.resolveTargetPath(file.path)));
+        await fs.outputFile(first, 'original');
+        await fs.link(first, second);
+        if (operation === 'direct') {
+            const attempt = writeComponentFiles(context, [item], { overwrite: true });
+            try {
+                await expect(attempt).rejects.toMatchObject({ code: 'ACTION_CONFLICT' });
+            } finally {
+                const result = await attempt.catch(() => undefined);
+                await result?.rollback();
+            }
+        } else {
+            const source = 'https://registry.example.com';
+            vi.spyOn(context.registry, 'resolve').mockResolvedValue({
+                items: [item], registryDependencies: [], npmDependencies: [], missingComponents: [],
+                hitSources: new Map([[item.name, source]]),
+                itemSnapshots: new Map([[item.name, { source, item }]]),
+            });
+            const engine = new ComponentMutationEngine(context);
+            await expect(engine.planInstall({ components: [item.name], overwrite: true })).rejects.toMatchObject({ code: 'ACTION_CONFLICT' });
+        }
+        expect(await fs.readFile(first, 'utf8')).toBe('original');
+        expect(await fs.readFile(second, 'utf8')).toBe('original');
+        expect(await context.createTransaction().hasProjectWriteLock()).toBe(false);
+    });
+
+    it('rechecks the directory of a new merge target after obtaining the project lock', async () => {
+        const file = await context.resolveTargetPath(badgeItem.files[0]!.path);
+        const link = path.dirname(file);
+        const first = path.join(tmpDir, 'first');
+        const second = path.join(tmpDir, 'second');
+        await Promise.all([fs.ensureDir(path.dirname(link)), fs.ensureDir(first), fs.ensureDir(second)]);
+        await fs.symlink(first, link, 'junction');
+        const transaction = context.createTransaction();
+        const lock = transaction.lockProjectWrites.bind(transaction);
+        vi.spyOn(transaction, 'lockProjectWrites').mockImplementationOnce(async () => {
+            await fs.unlink(link);
+            await fs.symlink(second, link, 'junction');
+            await lock();
+        });
+
+        try {
+            await expect(writeComponentFiles(context, [badgeItem], { transaction, merge: true })).rejects.toMatchObject({ code: 'ACTION_CONFLICT' });
+            expect(await fs.readdir(first)).toEqual([]);
+            expect(await fs.readdir(second)).toEqual([]);
+        } finally {
+            await transaction.rollback();
+        }
+    });
+
     it('creates the utility helper at the configured alias', async () => {
         const result = await ensureUtilsFile(tmpDir, config);
 
@@ -87,6 +149,78 @@ describe('add service', () => {
             created: true,
         });
         expect(await fs.readFile(result.path, 'utf-8')).toContain('export function cn');
+    });
+
+    it.each([
+        { project: 'js', alias: '@/shared/cn', filename: 'cn.js', importFile: 'cn.js' },
+        { project: 'js', alias: '@/shared/cn.js', filename: 'cn.js', importFile: 'cn.js' },
+        { project: 'js', alias: '@/shared/cn.mjs', filename: 'cn.mjs', importFile: 'cn.mjs' },
+        { project: 'js', alias: '@/shared/cn.cjs', filename: 'cn.cjs', importFile: 'cn.cjs' },
+        { project: 'js', alias: '@/shared/cn.mts', filename: 'cn.mts', importFile: 'cn.mjs' },
+        { project: 'ts', alias: '@/shared/cn', filename: 'cn.ts', importFile: 'cn.js' },
+    ])('resolves imports of $alias in a $project project through install and update', async ({ project, alias, filename, importFile }) => {
+        const aliases = { ...config.aliases, utils: alias };
+        if (project === 'js') await fs.rename(path.join(tmpDir, 'tsconfig.json'), path.join(tmpDir, 'jsconfig.json'));
+        await fs.writeJson(path.join(tmpDir, 'package.json'), { type: 'module' });
+        const initialized = await initializeProjectFiles({
+            cwd: tmpDir,
+            projectType: 'vite-vue-src',
+            settings: { aliases, tailwind: config.tailwind },
+        });
+        const context = await ProjectContext.load(tmpDir);
+        const files = [{
+            path: 'components/ui/badge/index.ts',
+            content: [
+                "export { cn } from '@/lib/utils.js';",
+                "export { cn as relativeCn } from '../../../lib/utils.js';",
+            ].join('\n'),
+            type: 'registry:ui' as const,
+        }];
+        const item = { ...badgeItem, dependencies: [], files, integrity: computeRegistryIntegrity(files) };
+        const source = 'https://registry.example.com';
+        const registryResolution = vi.spyOn(context.registry, 'resolve').mockResolvedValue({
+            items: [item], npmDependencies: [], registryDependencies: [], missingComponents: [],
+            hitSources: new Map([[item.name, source]]), itemSnapshots: new Map([[item.name, { item, source }]]),
+        });
+        const engine = new ComponentMutationEngine(context);
+        const plan = await engine.planInstall({ components: [item.name] });
+        await engine.execute(plan, { skipDependencies: true });
+
+        const utilityPath = path.join(tmpDir, 'src/shared', filename);
+        expect(initialized.utilsPath).toBe(utilityPath);
+        expect(plan.ensureUtils).toBe(false);
+        const importer = path.join(tmpDir, 'src/widgets/ui/badge/index.ts');
+        const installedContents = await fs.readFile(importer, 'utf8');
+        const expectedSpecifiers = [`@/shared/${importFile}`, `../../../shared/${importFile}`];
+        const importSpecifiers = (contents: string) => [...contents.matchAll(/from '([^']+)'/g)].map(match => match[1]);
+        expect(importSpecifiers(installedContents)).toEqual(expectedSpecifiers);
+
+        const updatedFiles = [{ ...files[0], content: `${files[0].content}\nexport const badgeUpdated = true;\n` }];
+        const updatedItem = { ...item, files: updatedFiles, integrity: computeRegistryIntegrity(updatedFiles) };
+        vi.spyOn(context.registry, 'fetchItemWithMeta').mockResolvedValue({ item: updatedItem, source });
+        registryResolution.mockResolvedValue({
+            items: [updatedItem], npmDependencies: [], registryDependencies: [], missingComponents: [],
+            hitSources: new Map([[item.name, source]]), itemSnapshots: new Map([[item.name, { item: updatedItem, source }]]),
+        });
+        const update = await engine.planUpdate({ components: [item.name], overwrite: true });
+        await engine.execute(update, { skipDependencies: true });
+        expect(await context.resolveProjectUtilityFile()).toEqual({ path: utilityPath, exists: true });
+        const diagnostic = await diagnose({ context, ruleIds: ['structure.utils-file', 'structure.utils-cn'] });
+        expect(diagnostic.checks.map(check => check.status)).toEqual(['pass', 'pass']);
+        expect(await fs.readdir(path.dirname(utilityPath))).toEqual([filename]);
+        const contents = await fs.readFile(importer, 'utf8');
+        expect(contents).toContain('export const badgeUpdated = true;');
+        expect(importSpecifiers(contents)).toEqual(expectedSpecifiers);
+        for (const specifier of expectedSpecifiers) {
+            const resolved = ts.resolveModuleName(specifier, importer, {
+                allowJs: true,
+                baseUrl: tmpDir,
+                paths: { '@/*': ['./src/*'] },
+                module: ts.ModuleKind.NodeNext,
+                moduleResolution: ts.ModuleResolutionKind.NodeNext,
+            }, ts.sys, undefined, undefined, ts.ModuleKind.ESNext).resolvedModule;
+            expect(resolved?.resolvedFileName).toBe(utilityPath);
+        }
     });
 
     it('creates a shared JavaScript utility through the public helper', async () => {
