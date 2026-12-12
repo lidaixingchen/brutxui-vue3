@@ -1255,7 +1255,9 @@
       "useLocale.ts"
     ],
     "directives": [],
-    "lib": []
+    "lib": [
+      "env.ts"
+    ]
   },
   "toast": {
     "files": [

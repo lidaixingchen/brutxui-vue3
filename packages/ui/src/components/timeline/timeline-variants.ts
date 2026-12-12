@@ -2,7 +2,7 @@ import { cva } from 'class-variance-authority'
 
 export const timelineDotVariants = cva(
     [
-        'flex items-center justify-center border-3 border-brutal transition-all duration-150 shrink-0 z-10 font-black text-xs',
+        'flex items-center justify-center border-3 border-brutal transition-all duration-150 motion-reduce:transition-none shrink-0 z-10 font-black text-xs',
     ],
     {
         variants: {

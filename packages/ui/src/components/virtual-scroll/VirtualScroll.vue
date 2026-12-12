@@ -1,7 +1,7 @@
 <script setup lang="ts" generic="T">
 import { ref, computed, onBeforeUnmount, onUpdated, watch, useSlots, shallowRef, triggerRef } from 'vue'
 import { getResizeObserverCtor } from '@/lib/env'
-import { cn } from '@/lib/utils'
+import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
 import { useLocale } from '@/composables/useLocale'
 import { virtualScrollRootVariants, virtualScrollItemVariants } from './virtual-scroll-variants'
 import type { VirtualScrollProps, VirtualScrollEmits, VirtualizerInstance } from './types'
@@ -31,6 +31,7 @@ const defaultLabel = computed(() => unnamedRoles.has(props.role) ? undefined : t
 
 const parentRef = ref<HTMLElement | null>(null)
 const contentRef = ref<HTMLElement | null>(null)
+const hasOverflow = ref(false)
 
 const isAvailable = ref<boolean | null>(null)
 
@@ -139,9 +140,10 @@ function isNearScrollEnd(maxOffset: number, scrollTop: number) {
         : remaining < props.scrollEndThreshold)
 }
 
-function refreshScrollEnd() {
+function refreshViewport() {
     if (!parentRef.value) return
-    const { scrollTop, scrollHeight, clientHeight } = parentRef.value
+    const { scrollTop, scrollHeight, clientHeight, scrollWidth, clientWidth } = parentRef.value
+    hasOverflow.value = scrollHeight > clientHeight || scrollWidth > clientWidth
     if (!isNearScrollEnd(scrollHeight - clientHeight, scrollTop)) hasEmittedScrollEnd = false
 }
 
@@ -168,16 +170,17 @@ function handleScroll() {
 }
 
 watch([parentRef, contentRef], ([viewport, content], _, onCleanup) => {
+    refreshViewport()
     const ResizeObserver = getResizeObserverCtor()
     if (!viewport || !ResizeObserver) return
 
-    const observer = new ResizeObserver(refreshScrollEnd)
+    const observer = new ResizeObserver(refreshViewport)
     observer.observe(viewport)
     if (content) observer.observe(content)
     onCleanup(() => observer.disconnect())
 }, { flush: 'post' })
 
-watch(() => props.scrollEndThreshold, refreshScrollEnd, { flush: 'post' })
+watch(() => props.scrollEndThreshold, refreshViewport, { flush: 'post' })
 
 watch(
     parentRef,
@@ -224,7 +227,7 @@ onBeforeUnmount(() => {
 })
 
 const rootClasses = computed(() =>
-    cn(virtualScrollRootVariants({ size: props.size, variant: props.variant }), props.class)
+    cn(virtualScrollRootVariants({ size: props.size, variant: props.variant }), FOCUS_RING_CLASSES, props.class)
 )
 
 function scrollToIndex(index: number) {
@@ -291,6 +294,7 @@ defineExpose({ scrollToIndex, measureElement, measure, virtualizer: virtualizerR
         ref="parentRef"
         :class="rootClasses"
         :role="props.role"
+        :tabindex="props.role === 'list' && hasOverflow ? 0 : undefined"
         :aria-label="defaultLabel"
     >
         <!-- 加载中状态 -->

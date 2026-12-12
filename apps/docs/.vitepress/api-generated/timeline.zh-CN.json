@@ -32,7 +32,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/timeline/Timeline.vue",
-            "line": 9
+            "line": 10
           },
           "origin": "declared",
           "required": false,
@@ -67,7 +67,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/timeline/Timeline.vue",
-            "line": 10
+            "line": 11
           },
           "origin": "declared",
           "required": false,
@@ -99,7 +99,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/timeline/Timeline.vue",
-            "line": 11
+            "line": 12
           },
           "origin": "declared",
           "required": false,
