@@ -2,6 +2,7 @@ import path from 'node:path';
 import type { FileSystemAdapter } from '../fs/index.js';
 import type { TailwindConfig } from '../types.js';
 import type { RepairAction } from '../diagnostics/types.js';
+import { readRepairTarget, rememberRepairTarget } from '../diagnostics/repair-targets.js';
 import type { FileTransaction } from '../file-transaction.js';
 import type { ResolvedTsConfig } from '../env-detector.js';
 import {
@@ -15,8 +16,11 @@ import {
     computeRelativeImportSpecifier,
     injectImportStatement,
     scanCssGraph,
+    type CssImportStatement,
+    type CssNode,
 } from './css-dependency-graph.js';
 import { isSafePath } from '../security.js';
+import { isSameWriteTarget, resolveWriteTarget } from '../fs/write-target.js';
 
 export interface CssTokenPlanContext {
     cwd: string;
@@ -25,6 +29,7 @@ export interface CssTokenPlanContext {
     tokensCss?: string;
     resolveAlias?: (specifier: string) => Promise<string> | string;
     tsConfig?: ResolvedTsConfig | null;
+    preserveInlineTokens?: boolean;
 }
 
 export interface CssTokenPlan {
@@ -32,6 +37,52 @@ export interface CssTokenPlan {
     readonly actions: readonly RepairAction[];
     readonly mainCssPath: string;
     readonly tokensPath: string | null;
+}
+
+const CSS_STRUCTURE = /\/\*[\s\S]*?\*\/|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\\[\s\S]|@import\b|[{}()[\];]/gu;
+
+function topLevelImportEnds(css: string): Map<number, number> {
+    const ends = new Map<number, number>();
+    let depth = 0;
+    let start: number | undefined;
+    for (const match of css.matchAll(CSS_STRUCTURE)) {
+        const token = match[0];
+        if (depth === 0) {
+            if (token === '@import') start = match.index;
+            if (token === ';' && start !== undefined) ends.set(start, match.index + token.length);
+            if (token === ';' || token === '{') start = undefined;
+        }
+        if (token === '(' || token === '[' || token === '{') depth++;
+        if (token === ')' || token === ']' || token === '}') depth = Math.max(0, depth - 1);
+    }
+    return ends;
+}
+
+export async function findCssSelfImports(node: CssNode, fs: FileSystemAdapter): Promise<CssImportStatement[]> {
+    if (!node.imports.some(item => item.resolvedPath)) return [];
+    // 依赖图提供导入路径，写入使用完整的顶层语句范围。
+    const ends = topLevelImportEnds(node.content);
+    const mainTarget = await resolveWriteTarget(node.absolutePath, fs);
+    const imports = await Promise.all(node.imports.map(async item => {
+        const end = ends.get(item.start);
+        if (!item.resolvedPath || end === undefined || !await fs.pathExists(item.resolvedPath)) return null;
+        const target = await resolveWriteTarget(item.resolvedPath, fs);
+        return isSameWriteTarget(mainTarget, target) ? { ...item, end } : null;
+    }));
+    return imports.filter(item => item !== null);
+}
+
+function removeSelfImports(css: string, imports: readonly CssImportStatement[]): string {
+    let content = '';
+    let offset = 0;
+    for (const { start, end } of imports) {
+        const comments = [...css.slice(start, end).matchAll(CSS_STRUCTURE)]
+            .map(match => match[0])
+            .filter(token => token.startsWith('/*'));
+        content += css.slice(offset, start) + comments.join(' ');
+        offset = end;
+    }
+    return content + css.slice(offset);
 }
 
 export async function planCssTokenInjection(
@@ -50,32 +101,25 @@ export async function planCssTokenInjection(
     const brutalistCss = context.tokensCss ?? (await getBrutalistCssStyles());
     const brutxBlock = `${BRUTX_CSS_START_MARKER}\n${brutalistCss}\n${BRUTX_CSS_END_MARKER}`;
 
-    const resolveForCompare = async (targetPath: string): Promise<string> => {
-        try {
-            return await fs.realpath(targetPath);
-        } catch {
-            return path.resolve(targetPath);
-        }
-    };
-
     const trimmedTokensFile = tailwind.tokensFile?.trim();
     let fullTokensPath: string | null = null;
     if (trimmedTokensFile) {
         fullTokensPath = context.resolveAlias
             ? await context.resolveAlias(trimmedTokensFile)
             : path.resolve(cwd, trimmedTokensFile);
+        if (!(await isSafePath(fullTokensPath, cwd, fs))) {
+            throw new Error(`Security Error: CSS path traversal detected. Access denied to path "${fullTokensPath}".`);
+        }
+        const [mainTarget, tokensTarget] = await Promise.all([
+            resolveWriteTarget(fullMainPath, fs),
+            resolveWriteTarget(fullTokensPath, fs),
+        ]);
+        if (isSameWriteTarget(mainTarget, tokensTarget)) fullTokensPath = null;
     }
 
     const actions: RepairAction[] = [];
 
-    if (
-        fullTokensPath &&
-        (await resolveForCompare(fullTokensPath)) !== (await resolveForCompare(fullMainPath))
-    ) {
-        if (!(await isSafePath(fullTokensPath, cwd, fs))) {
-            throw new Error(`Security Error: CSS path traversal detected. Access denied to path "${fullTokensPath}".`);
-        }
-
+    if (fullTokensPath) {
         actions.push({
             type: 'ensure-dir',
             dirPath: path.dirname(fullTokensPath),
@@ -83,10 +127,10 @@ export async function planCssTokenInjection(
         });
 
         let tokenContent: string;
-        let existingTokens = '';
-        const tokensExist = await fs.pathExists(fullTokensPath);
+        const tokens = await readRepairTarget(fullTokensPath, fs);
+        const existingTokens = tokens.content ?? '';
+        const tokensExist = tokens.content !== undefined;
         if (tokensExist) {
-            existingTokens = await fs.readFile(fullTokensPath, 'utf-8');
             if (hasBrutxCssBlock(existingTokens)) {
                 tokenContent = replaceBrutxCssBlock(existingTokens, brutxBlock);
             } else {
@@ -101,12 +145,13 @@ export async function planCssTokenInjection(
         }
 
         if (!tokensExist || tokenContent !== existingTokens) {
-            actions.push({
+            actions.push(rememberRepairTarget({
                 type: 'write-file',
                 filePath: fullTokensPath,
                 content: tokenContent,
+                expectedContent: tokensExist ? existingTokens : null,
                 description: 'Write BrutxUI tokens to tokens file',
-            });
+            }, tokens.target));
         }
 
         actions.push({
@@ -117,10 +162,10 @@ export async function planCssTokenInjection(
 
         const importSpecifier = computeRelativeImportSpecifier(fullMainPath, fullTokensPath);
         let mainContent: string;
-        let existingMain = '';
-        const mainExists = await fs.pathExists(fullMainPath);
+        const entry = await readRepairTarget(fullMainPath, fs);
+        const existingMain = entry.content ?? '';
+        const mainExists = entry.content !== undefined;
         if (mainExists) {
-            existingMain = await fs.readFile(fullMainPath, 'utf-8');
             mainContent = existingMain;
             if (hasBrutxCssBlock(mainContent)) {
                 mainContent = replaceBrutxCssBlock(mainContent, '').trimEnd();
@@ -143,12 +188,13 @@ export async function planCssTokenInjection(
         }
 
         if (!mainExists || mainContent !== existingMain) {
-            actions.push({
+            actions.push(rememberRepairTarget({
                 type: 'write-file',
                 filePath: fullMainPath,
                 content: mainContent,
+                expectedContent: mainExists ? existingMain : null,
                 description: 'Write main CSS imports',
-            });
+            }, entry.target));
         }
 
         const hasChanges = actions.some((a) => a.type === 'write-file');
@@ -167,14 +213,17 @@ export async function planCssTokenInjection(
     });
 
     let content: string;
-    let existingMain = '';
-    const exists = await fs.pathExists(fullMainPath);
+    const entry = await readRepairTarget(fullMainPath, fs);
+    const existingMain = entry.content ?? '';
+    const exists = entry.content !== undefined;
     if (exists) {
-        existingMain = await fs.readFile(fullMainPath, 'utf-8');
-        if (hasBrutxCssBlock(existingMain)) {
-            content = replaceBrutxCssBlock(existingMain, brutxBlock);
+        const graph = await scanCssGraph(fullMainPath, context, existingMain);
+        const selfImports = await findCssSelfImports(graph.rootNode, fs);
+        const main = removeSelfImports(existingMain, selfImports);
+        if (hasBrutxCssBlock(main)) {
+            content = context.preserveInlineTokens ? main : replaceBrutxCssBlock(main, brutxBlock);
         } else {
-            const cleaned = existingMain
+            const cleaned = main
                 .replaceAll(BRUTX_CSS_START_MARKER, '')
                 .replaceAll(BRUTX_CSS_END_MARKER, '')
                 .trimEnd();
@@ -187,12 +236,13 @@ export async function planCssTokenInjection(
     }
 
     if (!exists || content !== existingMain) {
-        actions.push({
+        actions.push(rememberRepairTarget({
             type: 'write-file',
             filePath: fullMainPath,
             content,
+            expectedContent: exists ? existingMain : null,
             description: 'Write BrutxUI tokens to main CSS file',
-        });
+        }, entry.target));
     }
 
     const hasChanges = actions.some((a) => a.type === 'write-file');

@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import type { FileSystemAdapter } from '../fs/index.js';
+import { DiskFileSystemAdapter, type FileSystemAdapter } from '../fs/index.js';
+import { isSameWriteTarget, resolveWriteTarget } from '../fs/write-target.js';
 import type { AliasConfig, BrutalistConfig, ProjectType, TailwindConfig } from '../types.js';
 import {
     CONFIG_FILES,
@@ -11,7 +12,8 @@ import {
 } from '../constants.js';
 import { CONFIG_FILE_NAME, findConfigSnapshot, validateBrutalistConfig, writeProjectConfig } from '../config.js';
 import { CliError } from '../error.js';
-import type { FileTransaction } from '../file-transaction.js';
+import { FileTransaction } from '../file-transaction.js';
+import { formatTransactionCause, settleFailedTransaction, transactionError } from '../transaction-failure.js';
 import { ProjectContext } from '../project-context.js';
 import { renderUtilityTemplate } from '../utils-source.js';
 import {
@@ -72,6 +74,7 @@ export interface ProjectInitializationOptions {
     cwd: string;
     projectType: ProjectType;
     settings: ProjectInitializationSettings;
+    /** 生成 settings 时读取的配置，用于识别设置项的修改。 */
     existingConfig?: BrutalistConfig;
     callbacks?: ProjectInitializationCallbacks;
     context?: ProjectContext;
@@ -79,31 +82,34 @@ export interface ProjectInitializationOptions {
     transaction?: FileTransaction;
 }
 
+function mergeSettings<T extends object>(settings: T, current?: T, baseline?: T): T {
+    if (!current) return { ...settings };
+    const merged = { ...current };
+    for (const key of Object.keys(settings) as Array<keyof T>) {
+        const value = settings[key];
+        if (baseline && Object.is(value, baseline[key])) continue;
+        if (value === undefined) delete merged[key];
+        else merged[key] = value;
+    }
+    return merged;
+}
+
 function buildConfig(
     settings: ProjectInitializationSettings,
-    isSplitMode: boolean,
-    existingConfig?: BrutalistConfig,
+    current?: BrutalistConfig,
+    baseline?: BrutalistConfig,
 ): BrutalistConfig {
-    const tailwind: TailwindConfig = {
-        ...existingConfig?.tailwind,
-        config: settings.tailwind.config,
-        css: settings.tailwind.css,
-    };
-    const trimmedTokens = settings.tailwind.tokensFile?.trim();
-    if (isSplitMode && trimmedTokens) {
-        tailwind.tokensFile = trimmedTokens;
-    } else {
-        delete tailwind.tokensFile;
-    }
-
+    const sharedBase = Object.hasOwn(settings, 'sharedBase') && (!current || !baseline || settings.sharedBase !== baseline.sharedBase)
+        ? settings.sharedBase
+        : current?.sharedBase;
     const config: BrutalistConfig = {
-        ...existingConfig,
         $schema: SCHEMA_URL,
         $version: CURRENT_CONFIG_VERSION,
         style: DEFAULT_CONFIG_STYLE,
-        tailwind,
-        aliases: { ...existingConfig?.aliases, ...settings.aliases },
-        sharedBase: settings.sharedBase || undefined,
+        ...current,
+        tailwind: mergeSettings(settings.tailwind, current?.tailwind, baseline?.tailwind),
+        aliases: mergeSettings(settings.aliases, current?.aliases, baseline?.aliases),
+        sharedBase,
     };
     if (!config.sharedBase) delete config.sharedBase;
     return config;
@@ -134,6 +140,7 @@ interface InitFilePlanOptions extends Omit<ProjectInitializationOptions, 'callba
 export interface InitFilePlan {
     steps: readonly InitFileStep[];
     config: BrutalistConfig;
+    resolution: Pick<ProjectContext, 'env' | 'tsConfig'>;
     utility: InitFileStep;
     utilityAlias: string;
     components: InitFileStep;
@@ -176,7 +183,10 @@ async function planNuxtConfig(
 
         switch (injection.status) {
             case 'manual-required':
-                return { result: { ...result, configured: false, status: 'manual-required' } };
+                return {
+                    result: { ...result, configured: false, status: 'manual-required' },
+                    step: { label: 'Nuxt configuration', path: configPath },
+                };
             case 'unchanged':
                 return {
                     result: { ...result, configured: true, status: 'already-configured' },
@@ -204,7 +214,7 @@ async function planNuxtConfig(
 }
 
 async function planStyles(context: CssTokenPlanContext, preserveExisting: boolean) {
-    const plan = await planCssTokenInjection(context);
+    const plan = await planCssTokenInjection({ ...context, preserveInlineTokens: preserveExisting });
     const steps: InitFileStep[] = [];
 
     for (const filePath of [plan.mainCssPath, plan.tokensPath]) {
@@ -214,15 +224,13 @@ async function planStyles(context: CssTokenPlanContext, preserveExisting: boolea
         let action: InitFileAction | undefined;
 
         if (write?.type === 'write-file') {
-            const original = preserveExisting && await context.fs.pathExists(filePath)
-                ? await context.fs.readFile(filePath, 'utf-8')
-                : undefined;
+            const original = preserveExisting ? write.expectedContent : undefined;
             let content = write.content;
 
-            if (original !== undefined && hasBrutxCssBlock(original)) {
+            if (plan.tokensPath && typeof original === 'string' && hasBrutxCssBlock(original)) {
                 content = original;
                 // 分离模式下保留用户维护的内联样式，仅补上缺失的令牌文件导入。
-                if (filePath === plan.mainCssPath && plan.tokensPath) {
+                if (filePath === plan.mainCssPath) {
                     const graph = await scanCssGraph(filePath, context, original);
                     if (!graph.nodes.has(plan.tokensPath)) {
                         content = injectImportStatement(original, computeRelativeImportSpecifier(filePath, plan.tokensPath));
@@ -277,31 +285,28 @@ export async function planProjectInitializationFiles(
     options: InitFilePlanOptions
 ): Promise<InitFilePlan> {
     const { cwd, projectType, settings, existingConfig, preserveExisting = false } = options;
-    const context = options.context ?? await ProjectContext.loadUninitialized(cwd, {
-        fs: options.fs,
+    const context = await ProjectContext.loadUninitialized(cwd, {
+        fs: options.context?.fs ?? options.fs,
         configOverride: null,
     });
     const fs = context.fs;
     const configPath = path.join(cwd, CONFIG_FILE_NAME);
     await assertSafePath(configPath, cwd, fs);
-    const configBefore = (await findConfigSnapshot(cwd, fs))?.raw ?? null;
+    const configBefore = (await findConfigSnapshot(cwd, fs))?.raw;
+    const config = preserveExisting && configBefore
+        ? { ...configBefore, tailwind: { ...configBefore.tailwind } }
+        : buildConfig(settings, configBefore, existingConfig);
+    validateBrutalistConfig(config);
+    config.tailwind.css = config.tailwind.css.trim();
     const styles = await planStyles({
         cwd,
-        tailwind: settings.tailwind,
+        tailwind: config.tailwind,
         fs,
         resolveAlias: specifier => context.resolveAliasPath(specifier),
         tsConfig: context.tsConfig,
     }, preserveExisting);
-    const proposedConfig = buildConfig(settings, styles.tokensPath !== null, existingConfig);
-    const config = preserveExisting && existingConfig
-        ? {
-            ...proposedConfig,
-            ...existingConfig,
-            tailwind: { ...proposedConfig.tailwind, ...existingConfig.tailwind },
-            aliases: { ...proposedConfig.aliases, ...existingConfig.aliases },
-        }
-        : proposedConfig;
-    validateBrutalistConfig(config);
+    if (!styles.tokensPath) delete config.tailwind.tokensFile;
+    else if (!preserveExisting) config.tailwind.tokensFile = config.tailwind.tokensFile?.trim();
     const configStep: InitFileStep = {
         label: 'Project configuration',
         path: configPath,
@@ -334,18 +339,52 @@ export async function planProjectInitializationFiles(
     const steps = [configStep, utility, components, ...styles.steps];
     if (nuxt.step) steps.push(nuxt.step);
     if (snippets) steps.push(snippets);
+    await assertDistinctInitTargets(steps, components, fs);
 
     return {
         steps: await includeParentDirectories(steps, fs),
         config,
+        resolution: { env: context.env, tsConfig: context.tsConfig },
         utility,
         utilityAlias: config.sharedBase ? `${config.sharedBase}/utils` : config.aliases.utils,
         components,
-        cssPath: settings.tailwind.css,
+        cssPath: config.tailwind.css,
         tokensPath: styles.tokensPath,
         stylesAdded: styles.steps.some(step => step.action !== undefined),
         nuxt,
     };
+}
+
+function isParentPath(parent: string, child: string): boolean {
+    const relative = path.relative(parent, child);
+    return relative !== '' && relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+}
+
+async function assertDistinctInitTargets(
+    steps: readonly InitFileStep[],
+    components: InitFileStep,
+    fs: FileSystemAdapter,
+): Promise<void> {
+    const targets = await Promise.all(steps.filter(step => !step.skipReason).map(async step => ({
+        step,
+        target: await resolveWriteTarget(step.path, fs),
+    })));
+
+    for (const [index, left] of targets.entries()) {
+        for (const right of targets.slice(index + 1)) {
+            if (!left.step.action && !right.step.action) continue;
+            if (
+                isSameWriteTarget(left.target, right.target)
+                || (left.step !== components && isParentPath(left.target.key, right.target.key))
+                || (right.step !== components && isParentPath(right.target.key, left.target.key))
+            ) {
+                throw new CliError(
+                    `${left.step.label} at "${left.step.path}" conflicts with ${right.step.label} at "${right.step.path}".`,
+                    { code: 'ACTION_CONFLICT' },
+                );
+            }
+        }
+    }
 }
 
 async function includeParentDirectories(steps: InitFileStep[], fs: FileSystemAdapter): Promise<InitFileStep[]> {
@@ -395,7 +434,7 @@ export async function applyProjectInitializationFiles(
                     break;
             }
         } catch (error) {
-            const errorMessage = error instanceof Error ? error.message : String(error);
+            const errorMessage = formatTransactionCause(error);
             if (step === plan.nuxt.step) {
                 callbacks?.onNuxtConfig?.({ ...plan.nuxt.result, configured: false, status: 'write-failed', errorMessage });
             }
@@ -427,20 +466,24 @@ export async function applyProjectInitializationFiles(
 }
 
 export async function initializeProjectFiles(options: ProjectInitializationOptions): Promise<ProjectInitializationResult> {
-    const context = options.context ?? await ProjectContext.loadUninitialized(options.cwd, {
-        fs: options.fs,
-        configOverride: null,
-    });
-    const transaction = options.transaction ?? context.createTransaction();
-
+    const fs = options.context?.fs ?? options.fs ?? new DiskFileSystemAdapter();
+    const transaction = options.transaction ?? new FileTransaction(fs, options.cwd);
+    await transaction.assertProject(options.cwd, fs);
+    if (options.context) await transaction.assertProject(options.context.cwd, options.context.fs);
+    let plan: InitFilePlan | undefined;
+    let result: ProjectInitializationResult | undefined;
     try {
         await transaction.lockProjectWrites();
-        const plan = await planProjectInitializationFiles({ ...options, context });
-        const result = await applyProjectInitializationFiles(plan, transaction, context.fs, options.callbacks);
+        plan = await planProjectInitializationFiles({ ...options, fs });
+        result = await applyProjectInitializationFiles(plan, transaction, fs, options.callbacks);
         await transaction.commit();
-        return result;
     } catch (error) {
-        const rollbackFailures = await transaction.rollback();
-        throw Object.assign(error instanceof Error ? error : new Error(String(error)), { rollbackFailures });
+        const failure = await settleFailedTransaction(transaction);
+        throw transactionError(error, failure);
+    } finally {
+        if (transaction.filesCommitted && result && plan) {
+            options.context?.bindConfig(result.config, { source: 'project', resolution: plan.resolution });
+        }
     }
+    return result;
 }

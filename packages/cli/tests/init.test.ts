@@ -9,6 +9,9 @@ import { installPackages } from '../src/lib/package-manager.js';
 import { resetGlobalDryRun, setGlobalDryRun } from '../src/lib/global-dry-run.js';
 import { logger } from '../src/lib/logger.js';
 import { runProcess } from '../src/lib/run-process.js';
+import { DiskFileSystemAdapter } from '../src/lib/fs/index.js';
+import { OperationCancelled, withOperationCancellation } from '../src/lib/operation-cancellation.js';
+import { FileTransactionError } from '../src/lib/transaction-failure.js';
 
 const mockInput = vi.fn();
 const mockConfirm = vi.fn();
@@ -51,6 +54,50 @@ describe('init', { timeout: 25000 }, () => {
         vi.mocked(installPackages).mockReset();
         mockInput.mockImplementation(async (opt: { default?: string }) => opt.default ?? '');
         mockConfirm.mockImplementation(async (opt: { default?: boolean }) => opt.default ?? true);
+    });
+
+    it('keeps SIGINT and the recovery handle when committed initialization cleanup fails', async () => {
+        const cwd = await setupProject({ 'src/index.css': '@import "tailwindcss";\n', 'pnpm-lock.yaml': '' });
+        const { init } = await import('../src/commands/init.js');
+        const cleanupError = new Error('initialization backup cleanup failed');
+        const originalRemove = DiskFileSystemAdapter.prototype.remove;
+        let interrupted = false;
+        const remove = vi.spyOn(DiskFileSystemAdapter.prototype, 'remove').mockImplementation(async function (this: DiskFileSystemAdapter, file, options) {
+            if (!interrupted && path.basename(file).startsWith('brutx-tx-')) {
+                interrupted = true;
+                process.emit('SIGINT');
+                throw cleanupError;
+            }
+            await originalRemove.call(this, file, options);
+        });
+        let failure: unknown;
+        try {
+            const action = withOperationCancellation(() => init({ cwd, yes: true, silent: true }));
+            failure = await action.catch((error: unknown) => error);
+            expect(failure).toBeInstanceOf(OperationCancelled);
+            expect(failure).toMatchObject({
+                signal: 'SIGINT',
+                exitCode: new OperationCancelled('SIGINT').exitCode,
+                message: expect.stringMatching(/SIGINT.*committed.*initialization backup cleanup failed/i),
+            });
+            const details = (failure as Error).cause;
+            expect(details).toBeInstanceOf(FileTransactionError);
+            expect(details).toMatchObject({ committed: true, cause: cleanupError, transaction: expect.anything() });
+            const transaction = (details as FileTransactionError).transaction!;
+            expect(await transaction.hasProjectWriteLock()).toBe(true);
+            const config = await fs.readJson(path.join(cwd, 'components.json')) as BrutalistConfig;
+            const tokensFile = config.tailwind.tokensFile!;
+            expect(await fs.pathExists(path.join(cwd, tokensFile))).toBe(true);
+            expect(await fs.readFile(path.join(cwd, config.tailwind.css), 'utf8')).toContain(path.basename(tokensFile));
+            expect(installPackages).not.toHaveBeenCalled();
+            await transaction.commit();
+            expect(await transaction.hasProjectWriteLock()).toBe(false);
+        } finally {
+            remove.mockRestore();
+            const details = failure instanceof OperationCancelled ? failure.cause : failure;
+            if (details instanceof FileTransactionError && details.committed) await details.transaction?.commit();
+            await fs.remove(cwd);
+        }
     });
 
     it.each(['global flag', 'environment variable'] as const)('plans without writing or installing via the %s', async (source) => {
@@ -509,6 +556,42 @@ describe('init', { timeout: 25000 }, () => {
             expect(await fs.pathExists(tokensPath)).toBe(true);
             const tokensContent = await fs.readFile(tokensPath, 'utf-8');
             expect(tokensContent).toContain('--color-brutal-bg');
+        } finally {
+            await fs.remove(cwd);
+        }
+    });
+
+    it('inlines tokens when the user changes a split project to inline mode', async () => {
+        const existingConfig: BrutalistConfig = {
+            $schema: 'https://example.com/schema.json',
+            $version: 1,
+            style: 'brutalism',
+            tailwind: {
+                config: '',
+                css: 'src/index.css',
+                tokensFile: 'src/styles/brutx-tokens.css',
+            },
+            aliases: {
+                components: '@/components',
+                utils: '@/lib/utils',
+                composables: '@/composables',
+            },
+        };
+        const cwd = await setupProject({
+            'components.json': existingConfig,
+            'src/index.css': '@import "tailwindcss";\n',
+        });
+        mockConfirm.mockImplementation(async (option: { message: string; default?: boolean }) =>
+            option.message.includes('Split design tokens') ? false : option.default ?? true,
+        );
+
+        try {
+            const { init } = await import('../src/commands/init.js');
+            await init({ cwd, force: true, silent: true });
+
+            const config: BrutalistConfig = await fs.readJson(path.join(cwd, 'components.json'));
+            expect(config.tailwind.tokensFile).toBeUndefined();
+            expect(await fs.readFile(path.join(cwd, config.tailwind.css), 'utf-8')).toContain('--color-brutal-bg');
         } finally {
             await fs.remove(cwd);
         }

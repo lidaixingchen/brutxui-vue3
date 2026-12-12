@@ -3,15 +3,20 @@ import fs from 'fs-extra';
 import os from 'os';
 import path from 'path';
 import type { ProjectType } from '../src/lib/types.js';
+import { registryAdd } from '../src/commands/registry.js';
+import { ProjectContext } from '../src/lib/project-context.js';
 import {
     initializeProjectFiles,
+    applyProjectInitializationFiles,
     injectNuxtConfig,
+    planProjectInitializationFiles,
     type ProjectInitializationSettings,
 } from '../src/lib/services/init-service.js';
 import {
     BRUTX_CSS_START_MARKER,
     BRUTX_CSS_END_MARKER,
 } from '../src/lib/constants.js';
+import { diagnose } from '../src/lib/services/diagnostic-service.js';
 
 const defaultSettings: ProjectInitializationSettings = {
     tailwind: {
@@ -78,6 +83,249 @@ describe('init service', () => {
 
         expect(await fs.readFile(configPath, 'utf-8')).toBe(original);
         expect(await fs.pathExists(path.join(tmpDir, defaultSettings.tailwind.css))).toBe(false);
+    });
+
+    it.each(['stale', 'omitted'] as const)('preserves the latest registry and extension fields when the configuration snapshot is %s', async (snapshot) => {
+        const options = { cwd: tmpDir, projectType: 'vite-vue-src' as const, settings: defaultSettings };
+        const { config } = await initializeProjectFiles(options);
+        const registry = 'https://example.invalid/registry';
+        const configPath = path.join(tmpDir, 'components.json');
+        const raw = {
+            ...config,
+            projectExtension: { enabled: true },
+            tailwind: { ...config.tailwind, customTheme: 'custom' },
+            aliases: { ...config.aliases, custom: '@/custom' },
+        };
+        await fs.writeJson(configPath, raw);
+        await registryAdd(registry, { cwd: tmpDir });
+
+        const result = await initializeProjectFiles({
+            ...options,
+            ...(snapshot === 'stale' ? { existingConfig: config } : {}),
+        });
+
+        expect(result.config.registries).toEqual([registry]);
+        expect(await fs.readJson(configPath)).toEqual({ ...raw, registries: [registry] });
+    });
+
+    it('merges explicit setup changes with newer CSS paths and aliases', async () => {
+        const options = { cwd: tmpDir, projectType: 'vite-vue-src' as const, settings: defaultSettings };
+        const { config } = await initializeProjectFiles(options);
+        const updated = {
+            ...config,
+            tailwind: { ...config.tailwind, css: 'src/new.css', tokensFile: 'src/new-tokens.css' },
+            aliases: { ...config.aliases, utils: '@/new/utils', locales: '@/languages' },
+            sharedBase: '@/shared',
+        };
+        const configPath = path.join(tmpDir, 'components.json');
+        await fs.writeJson(configPath, updated);
+        const result = await initializeProjectFiles({
+            ...options,
+            existingConfig: config,
+            settings: { ...defaultSettings, aliases: { ...defaultSettings.aliases, components: '@/widgets' } },
+        });
+
+        expect(await fs.readJson(configPath)).toEqual({
+            ...updated,
+            aliases: { ...updated.aliases, components: '@/widgets' },
+        });
+        expect(result.utilsPath).toBe(path.join(tmpDir, 'src/shared/utils.ts'));
+        expect(result.componentsDir).toBe(path.join(tmpDir, 'src/widgets'));
+        expect(await fs.readFile(path.join(tmpDir, updated.tailwind.css), 'utf-8')).toContain('@import "./new-tokens.css"');
+    });
+
+    it('uses the supplied settings after the previous configuration has been removed', async () => {
+        const options = { cwd: tmpDir, projectType: 'vite-vue-src' as const, settings: defaultSettings };
+        await initializeProjectFiles(options);
+        await registryAdd('https://example.invalid/registry', { cwd: tmpDir });
+        const configPath = path.join(tmpDir, 'components.json');
+        const existingConfig = await fs.readJson(configPath);
+        await fs.unlink(configPath);
+
+        const result = await initializeProjectFiles({ ...options, existingConfig });
+
+        expect(result.config.registries).toBeUndefined();
+        expect(await fs.readJson(configPath)).toEqual(result.config);
+    });
+
+    it('publishes the configuration to the caller context after initialization succeeds', async () => {
+        const context = await ProjectContext.loadUninitialized(tmpDir, { configOverride: null });
+        await fs.writeJson(path.join(tmpDir, 'tsconfig.json'), {
+            compilerOptions: { paths: { '@/*': ['./new/*'] } },
+        });
+        const obstruction = path.join(tmpDir, 'new/components/ui');
+        await fs.outputFile(obstruction, 'occupied');
+        const options = { cwd: tmpDir, context, projectType: 'vite-vue-src' as const, settings: defaultSettings };
+        const configPath = path.join(tmpDir, 'components.json');
+
+        await expect(initializeProjectFiles(options)).rejects.toMatchObject({ code: 'WRITE_FAILED' });
+        expect(context.isConfigured).toBe(false);
+        expect(await context.resolveAliasPath('@/components')).toBe(path.join(tmpDir, 'src/components'));
+        expect(await fs.pathExists(configPath)).toBe(false);
+        expect(await fs.readFile(obstruction, 'utf-8')).toBe('occupied');
+
+        await fs.unlink(obstruction);
+        const result = await initializeProjectFiles(options);
+        expect(context.config).toEqual(result.config);
+        expect(context.config).toEqual(await fs.readJson(configPath));
+        expect(await context.resolveAliasPath('@/components')).toBe(path.join(tmpDir, 'new/components'));
+    });
+
+    it.each(['committed', 'cleanup interrupted'] as const)('publishes the alias environment used for a %s initialization', async state => {
+        const configPath = path.join(tmpDir, 'tsconfig.json');
+        const writeAliases = (directory: string) => fs.writeJson(configPath, {
+            compilerOptions: { paths: { '@/*': [`./${directory}/*`] } },
+        });
+        await writeAliases('old');
+        const context = await ProjectContext.loadUninitialized(tmpDir, { configOverride: null });
+        const transaction = context.createTransaction();
+        await writeAliases('new');
+
+        if (state === 'cleanup interrupted') {
+            await fs.outputFile(path.join(tmpDir, 'new/styles.css'), '@import "tailwindcss";\n');
+            const mkdtemp = context.fs.mkdtemp.bind(context.fs);
+            const remove = context.fs.remove.bind(context.fs);
+            let backupDirectory: string | undefined;
+            vi.spyOn(context.fs, 'mkdtemp').mockImplementation(async prefix => {
+                backupDirectory = await mkdtemp(prefix);
+                return backupDirectory;
+            });
+            vi.spyOn(context.fs, 'remove').mockImplementation(async (target, options) => {
+                if (target === backupDirectory) {
+                    backupDirectory = undefined;
+                    throw new Error('backup cleanup interrupted');
+                }
+                await remove(target, options);
+            });
+        }
+
+        try {
+            const settings = { ...defaultSettings, tailwind: { ...defaultSettings.tailwind, css: '@/styles.css' } };
+            const task = initializeProjectFiles({
+                cwd: tmpDir, context, transaction, projectType: 'vite-vue-src', settings,
+            });
+            if (state === 'cleanup interrupted') {
+                await expect(task).rejects.toMatchObject({ committed: true, transaction });
+            } else {
+                await expect(task).resolves.toMatchObject({ utilsPath: path.join(tmpDir, 'new/lib/utils.ts') });
+            }
+
+            expect(context.config).toEqual(await fs.readJson(path.join(tmpDir, 'components.json')));
+            expect(await context.resolveAliasPath('@/lib/utils')).toBe(path.join(tmpDir, 'new/lib/utils'));
+            expect(await context.resolveStyleFilePath()).toBe(path.join(tmpDir, 'new/styles.css'));
+            expect(await context.resolveProjectUtilityFile()).toMatchObject({
+                path: path.join(tmpDir, 'new/lib/utils.ts'),
+                exists: true,
+            });
+        } finally {
+            await transaction.rollback();
+        }
+    });
+
+    it('rejects a context from another project before initialization', async () => {
+        const another = path.join(tmpDir, 'another');
+        await fs.ensureDir(another);
+        const context = await ProjectContext.loadUninitialized(tmpDir, { configOverride: null });
+
+        await expect(initializeProjectFiles({
+            cwd: another, context, projectType: 'vite-vue-src', settings: defaultSettings,
+        })).rejects.toThrow(/project context/i);
+        expect(context.isConfigured).toBe(false);
+        expect(await fs.pathExists(path.join(another, 'components.json'))).toBe(false);
+    });
+
+    it('stores the normalized CSS entry used by initialization', async () => {
+        const tailwind = { ...defaultSettings.tailwind, css: `  ${defaultSettings.tailwind.css}  ` };
+        const result = await initializeProjectFiles({
+            cwd: tmpDir, projectType: 'vite-vue-src', settings: { ...defaultSettings, tailwind },
+        });
+
+        expect(result.config.tailwind.css).toBe(defaultSettings.tailwind.css);
+        expect(await fs.readJson(path.join(tmpDir, 'components.json'))).toEqual(result.config);
+        expect(await fs.readFile(path.join(tmpDir, result.config.tailwind.css), 'utf-8')).toContain(BRUTX_CSS_START_MARKER);
+    });
+
+    it.each(['direct', 'hard link'] as const)('rejects a CSS target that shares the project configuration through a %s path', async (kind) => {
+        const options = { cwd: tmpDir, projectType: 'vite-vue-src' as const, settings: defaultSettings };
+        const { config } = await initializeProjectFiles(options);
+        const configPath = path.join(tmpDir, 'components.json');
+        const css = kind === 'direct' ? 'components.json' : 'src/config.css';
+        const updated = { ...config, tailwind: { ...config.tailwind, css } };
+        await fs.writeJson(configPath, updated);
+        if (kind === 'hard link') await fs.link(configPath, path.join(tmpDir, css));
+
+        await expect(initializeProjectFiles({ ...options, settings: { ...defaultSettings, tailwind: updated.tailwind } }))
+            .rejects.toMatchObject({ code: 'ACTION_CONFLICT', message: expect.stringContaining('Project configuration') });
+        expect(await fs.readJson(configPath)).toEqual(updated);
+    });
+
+    it('rejects CSS and utility outputs with a shared future file target', async () => {
+        const settings = { ...defaultSettings, tailwind: { config: '', css: 'src/lib/utils.ts' } };
+        await expect(initializeProjectFiles({ cwd: tmpDir, projectType: 'vite-vue-src', settings }))
+            .rejects.toMatchObject({ code: 'ACTION_CONFLICT', message: expect.stringContaining('Utility helper') });
+        expect(await fs.pathExists(path.join(tmpDir, 'components.json'))).toBe(false);
+        expect(await fs.pathExists(path.join(tmpDir, settings.tailwind.css))).toBe(false);
+    });
+
+    it('preserves the main stylesheet when future token and CSS names are equivalent on disk', async () => {
+        const settings = {
+            ...defaultSettings,
+            tailwind: { config: '', css: 'src/groß.css', tokensFile: 'src/gross.css' },
+        };
+        const result = await initializeProjectFiles({ cwd: tmpDir, projectType: 'vite-vue-src', settings });
+        const cssPath = path.join(tmpDir, settings.tailwind.css);
+        const tokensPath = path.join(tmpDir, settings.tailwind.tokensFile);
+        const oneFile = (await fs.stat(cssPath)).ino === (await fs.stat(tokensPath)).ino;
+        const css = await fs.readFile(cssPath, 'utf8');
+        expect(css).toContain('@import "tailwindcss";');
+        expect(result.config.tailwind.tokensFile).toBe(oneFile ? undefined : settings.tailwind.tokensFile);
+        expect(await fs.readFile(tokensPath, 'utf8')).toContain(BRUTX_CSS_START_MARKER);
+    });
+
+    it('inlines tokens when a directory link makes the missing CSS targets identical', async () => {
+        await fs.symlink(path.join(tmpDir, 'src'), path.join(tmpDir, 'styles'), 'junction');
+        const settings = {
+            ...defaultSettings,
+            tailwind: { config: '', css: 'src/index.css', tokensFile: 'styles/index.css' },
+        };
+        const result = await initializeProjectFiles({ cwd: tmpDir, projectType: 'vite-vue-src', settings });
+
+        expect(result.config.tailwind.tokensFile).toBeUndefined();
+        const css = await fs.readFile(path.join(tmpDir, settings.tailwind.css), 'utf-8');
+        expect(css).toContain('@import "tailwindcss";');
+        expect(css).toContain(BRUTX_CSS_START_MARKER);
+        expect(css).not.toContain('@import "../styles/index.css";');
+    });
+
+    it.skipIf(process.platform === 'win32')('preserves existing inline tokens and removes the self-import while initializing a symlinked tokens path', async () => {
+        const css = defaultSettings.tailwind.css;
+        const mainPath = path.join(tmpDir, css);
+        const tokensFile = 'src/tokens.css';
+        const tokensPath = path.join(tmpDir, tokensFile);
+        const customTokens = `${BRUTX_CSS_START_MARKER}\n@theme { --color-brutal-bg: red; }\n${BRUTX_CSS_END_MARKER}`;
+        await fs.writeFile(mainPath, `@import "tailwindcss";\n@import "./tokens.css";\n${customTokens}\n`);
+        await fs.symlink(mainPath, tokensPath, 'file');
+        const settings = { ...defaultSettings, tailwind: { ...defaultSettings.tailwind, tokensFile } };
+        const context = await ProjectContext.loadUninitialized(tmpDir);
+        const transaction = context.createTransaction();
+
+        try {
+            await transaction.lockProjectWrites();
+            const plan = await planProjectInitializationFiles({
+                cwd: tmpDir, projectType: 'vite-vue-src', settings, fs: context.fs, preserveExisting: true,
+            });
+            await applyProjectInitializationFiles(plan, transaction, context.fs);
+            await transaction.commit();
+        } finally {
+            await transaction.rollback();
+        }
+
+        const content = await fs.readFile(mainPath, 'utf-8');
+        expect(content).toContain(customTokens);
+        expect(content).not.toContain('@import "./tokens.css";');
+        expect((await fs.readJson(path.join(tmpDir, 'components.json'))).tailwind.tokensFile).toBeUndefined();
+        expect((await fs.lstat(tokensPath)).isSymbolicLink()).toBe(true);
+        expect((await diagnose({ cwd: tmpDir, ruleIds: ['tailwind.tokens'] })).checks[0].status).toBe('pass');
     });
 
     it('creates config, utility helper, components directory, and Tailwind v4 styles', async () => {

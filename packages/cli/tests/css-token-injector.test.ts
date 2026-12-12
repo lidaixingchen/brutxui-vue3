@@ -43,6 +43,7 @@ describe('CssTokenInjector', () => {
         const writeAction = plan.actions.find((a) => a.type === 'write-file');
         expect(writeAction).toBeDefined();
         if (writeAction && writeAction.type === 'write-file') {
+            expect(writeAction.expectedContent).toBeNull();
             expect(writeAction.content).toContain('@import "tailwindcss";');
             expect(writeAction.content).toContain(BRUTX_CSS_START_MARKER);
             expect(writeAction.content).toContain('/* custom tokens */');
@@ -142,6 +143,66 @@ describe('CssTokenInjector', () => {
 
         const mainText = await fs.readFile(path.join(tmpDir, 'src/main.css'), 'utf-8');
         expect(mainText).toContain('@import "./tokens.css";');
+    });
+
+    it('records existing empty split entry and token content for conditional writes', async () => {
+        const css = 'src/main.css';
+        const tokensFile = 'src/tokens.css';
+        await fs.outputFile(path.join(tmpDir, css), '');
+        await fs.outputFile(path.join(tmpDir, tokensFile), '');
+
+        const plan = await planCssTokenInjection({
+            cwd: tmpDir,
+            tailwind: { config: '', css, tokensFile },
+            fs: fsAdapter,
+            tokensCss: '/* tokens */',
+        });
+        expect(plan.actions.filter(action => action.type === 'write-file')).toEqual([
+            expect.objectContaining({ filePath: path.join(tmpDir, tokensFile), expectedContent: '' }),
+            expect.objectContaining({ filePath: path.join(tmpDir, css), expectedContent: '' }),
+        ]);
+    });
+
+    it('plans one in-place write that removes an import back to the main file', async () => {
+        const css = 'src/main.css';
+        const tokensFile = 'src/tokens.css';
+        const mainPath = path.join(tmpDir, css);
+        const conditionalImport = '@import "./theme.css" layer(theme) supports(display: grid) screen;';
+        const selfImport = '@import /* keep this note */ url("./tokens.css") layer(tokens) supports(font-family: "a;b");';
+        const customRule = `.custom::before { content: '@import "./tokens.css";'; }`;
+        const original = [
+            '@import "tailwindcss";',
+            `${selfImport} /* trailing comment */`,
+            conditionalImport,
+            customRule,
+        ].join('\n');
+        await fs.outputFile(mainPath, original);
+        await fs.writeFile(path.join(tmpDir, 'src/theme.css'), '.theme {}');
+        await fs.link(mainPath, path.join(tmpDir, tokensFile));
+
+        const plan = await planCssTokenInjection({
+            cwd: tmpDir,
+            tailwind: { config: '', css, tokensFile },
+            fs: fsAdapter,
+            tokensCss: '/* inline tokens */',
+        });
+
+        expect(plan.tokensPath).toBeNull();
+        expect(plan.actions.filter(action => action.type === 'write-file')).toEqual([
+            expect.objectContaining({
+                filePath: mainPath,
+                expectedContent: original,
+                content: expect.stringContaining('/* inline tokens */'),
+            }),
+        ]);
+        const write = plan.actions.find(action => action.type === 'write-file');
+        expect(write?.content).not.toContain(selfImport);
+        expect(write?.content).not.toContain('layer(tokens)');
+        expect(write?.content).not.toContain('font-family');
+        expect(write?.content).toContain('/* keep this note */');
+        expect(write?.content).toContain('/* trailing comment */');
+        expect(write?.content).toContain(conditionalImport);
+        expect(write?.content).toContain(customRule);
     });
 
     it('detects and rejects path traversal attacks', async () => {

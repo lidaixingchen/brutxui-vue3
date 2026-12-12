@@ -2,9 +2,10 @@ import { input, confirm } from '@inquirer/prompts';
 import path from 'node:path';
 import { DiskFileSystemAdapter } from '../lib/fs/index.js';
 import { FileTransaction } from '../lib/file-transaction.js';
+import { formatTransactionCause, settleFailedTransaction, transactionError } from '../lib/transaction-failure.js';
 import { mergeDryRun, printDryRunAction } from '../lib/global-dry-run.js';
 import { applyDependencyStep, describeDependencyStep, planInitialization } from '../lib/services/init-plan.js';
-import { observeOperationCancellation, OperationCancelled } from '../lib/operation-cancellation.js';
+import { getOperationCancellationReason, observeOperationCancellation, OperationCancelled } from '../lib/operation-cancellation.js';
 import {
     applyProjectInitializationFiles,
     type ProjectInitializationResult,
@@ -142,7 +143,7 @@ async function promptForConfig(
         tailwind: {
             config: tailwindConfig,
             css: globalCss,
-            ...(tokensFile ? { tokensFile } : {}),
+            tokensFile,
         },
         aliases: {
             components: componentsAlias,
@@ -254,13 +255,15 @@ export async function init(options: InitOptions & { dryRun?: boolean }): Promise
         initialization = await applyProjectInitializationFiles(plan.files, transaction, defaultDiskFs);
         await transaction.commit();
     } catch (error) {
-        const rollbackFailures = await transaction?.rollback() ?? [];
-        if (rollbackFailures.length > 0) {
-            logger.error(`Rollback failed for: ${rollbackFailures.join(', ')}`);
+        const failure = transaction && await settleFailedTransaction(transaction);
+        const interruption = error instanceof OperationCancelled ? error : getOperationCancellationReason(operationSignal);
+        if (failure?.transaction) {
+            const details = transactionError(error, failure);
+            throw interruption ? new OperationCancelled(interruption.signal, details) : details;
         }
-        operationSignal?.throwIfAborted();
-        if (error instanceof CliError || error instanceof OperationCancelled) throw error;
-        const message = error instanceof Error ? error.message : String(error);
+        if (interruption) throw interruption;
+        if (error instanceof CliError) throw error;
+        const message = formatTransactionCause(error);
         throw new CliError(message, { code: 'WRITE_FAILED', cause: error });
     }
 
@@ -286,7 +289,7 @@ export async function init(options: InitOptions & { dryRun?: boolean }): Promise
             logger.success(`Dependencies installed in ${step.cwd}`);
         } catch (error) {
             if (error instanceof OperationCancelled) throw error;
-            const message = error instanceof Error ? error.message : String(error);
+            const message = formatTransactionCause(error);
             failures.push(`${step.cwd} (${message})`);
             logger.warn(`Retry init or run this command in ${step.cwd}:\n${command}`);
         }
