@@ -544,6 +544,27 @@ describe('MonthPickerPanel', () => {
         expect(value.getDate()).toBe(1)
     })
 
+    it.each([
+        { year: 2026, month: 11, lastDay: 31 },
+        { year: 2024, month: 1, lastDay: 29 },
+    ])('selects a month with time available on its last day in $year', async ({ year, month, lastDay }) => {
+        const minDate = new Date(year, month, lastDay, 12, 30)
+        const maxDate = new Date(year, month, lastDay, 18, 45)
+        wrapper = mount(MonthPickerPanel, {
+            ...localeProvide,
+            props: { modelValue: new Date(year, month, lastDay, 14), minDate, maxDate },
+            attachTo: document.body,
+        })
+        const months = wrapper.findAll<HTMLButtonElement>('[role="gridcell"]')
+
+        expect(months.filter(option => !option.element.disabled)).toEqual([months[month]])
+        await months[month].trigger('click')
+        expect(wrapper.emitted('update:modelValue')).toEqual([[minDate]])
+
+        await wrapper.setProps({ minDate: new Date(year, month + 1, 1), maxDate: undefined })
+        expect(months[month].element.disabled).toBe(true)
+    })
+
     it('emits confirm with modelValue when confirm clicked', async () => {
         const value = new Date(2026, 5, 1)
         wrapper = mount(MonthPickerPanel, {

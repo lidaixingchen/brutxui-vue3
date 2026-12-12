@@ -498,6 +498,7 @@
       "DatePickerPanelFooter.vue",
       "DatePickerRange.vue",
       "DatePickerRangePanel.vue",
+      "DatePickerShortcuts.vue",
       "DateTimePicker.vue",
       "DateTimePickerPanel.vue",
       "MonthPicker.vue",
@@ -526,7 +527,9 @@
       "brutal-interaction-variants.ts",
       "calendar-header.ts",
       "date.ts",
+      "env.ts",
       "icon-size-variants.ts",
+      "overlay-layer.ts",
       "semantic-text-variants.ts"
     ]
   },

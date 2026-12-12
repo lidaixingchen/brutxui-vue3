@@ -1,5 +1,5 @@
 import { cva } from 'class-variance-authority'
-import { brutalControlMovement, brutalHoverLift, brutalPress } from '@/lib/brutal-interaction-variants'
+import { brutalControlMovement, brutalHoverLift, brutalPress, brutalPressTarget } from '@/lib/brutal-interaction-variants'
 import { FOCUS_RING_CLASSES } from '@/lib/utils'
 
 export const datePickerControlVariants = cva(
@@ -27,9 +27,10 @@ export const datePickerTriggerVariants = cva(
         'border-3 border-brutal rounded-brutal',
         'bg-brutal-bg text-brutal-fg',
         'shadow-brutal',
-        'transition-all duration-150',
+        'transition-all duration-150 motion-reduce:transition-none',
         brutalHoverLift,
         brutalPress,
+        brutalPressTarget,
         FOCUS_RING_CLASSES,
         'disabled:opacity-50 disabled:pointer-events-none',
     ],
@@ -76,9 +77,14 @@ export const datePickerShortcutListVariants = cva([
     'sm:w-auto sm:min-h-0 sm:flex-col sm:overflow-x-hidden sm:overflow-y-auto sm:border-b-0 sm:border-r-3 sm:min-w-[8rem]',
 ])
 
+export const datePickerShortcutSidebarVariants = cva([
+    'flex w-full min-w-0 shrink-0 flex-col border-b-3 border-brutal',
+    'sm:w-auto sm:min-h-0 sm:min-w-[8rem] sm:border-b-0 sm:border-r-3',
+])
+
 export const dateTimePickerPanelVariants = cva([
     datePickerPanelVariants(),
-    'max-h-[calc(var(--reka-popover-content-available-height)-var(--brutx-calendar-popper-gutter,0px))] min-h-0 overflow-y-hidden',
+    'max-h-[calc(var(--reka-popover-content-available-height)-var(--brutx-calendar-popper-gutter,0px))] min-h-0 overflow-y-auto',
 ])
 
 export const datePickerShortcutVariants = cva(
@@ -87,7 +93,7 @@ export const datePickerShortcutVariants = cva(
         'sm:w-full sm:whitespace-normal',
         'text-brutal-fg',
         'cursor-pointer',
-        'transition-all duration-100',
+        'transition-all duration-100 motion-reduce:transition-none',
         'hover:bg-brutal-muted hover:-translate-x-0.5',
         'active:translate-y-[2px]',
     ],

@@ -8,6 +8,10 @@ import DateTimePicker from './DateTimePicker.vue'
 const VIEWPORT_HEIGHT = 844
 const TRIGGER_TOP = 400
 const VIEWPORT_WIDTHS = [390, 320] as const
+const SHORT_VIEWPORTS = [
+    { width: 740, height: 320 },
+    { width: 320, height: 340 },
+]
 let wrapper: ReturnType<typeof mount> | null = null
 let originalViewport: { width: number; height: number } | null = null
 
@@ -21,6 +25,38 @@ afterEach(async () => {
 })
 
 describe('DateTimePicker available height', () => {
+    it.each(SHORT_VIEWPORTS)('视口为 $width × $height 时可选择日期、操作时间并确认', async ({ width, height }) => {
+        originalViewport = { width: innerWidth, height: innerHeight }
+        await page.viewport(width, height)
+        wrapper = mount(defineComponent({
+            setup: () => () => h('div', { style: { position: 'fixed', insetInline: '1rem', top: '50%', transform: 'translateY(-50%)' } }, [
+                h(DateTimePicker, { showSeconds: true, clearable: true }),
+            ]),
+        }))
+        const trigger = wrapper.element.querySelector<HTMLButtonElement>('[role="combobox"]')!
+        await userEvent.click(trigger)
+        await expect.poll(() => document.querySelector('.z-popover .vc-day')).not.toBeNull()
+        await Promise.allSettled(document.getAnimations()
+            .filter(animation => animation.effect?.getTiming().iterations !== Infinity)
+            .map(animation => animation.finished))
+        const content = document.querySelector<HTMLElement>('.z-popover')!
+        const calendar = content.querySelector<HTMLElement>('.brutx-calendar')!
+        const day = calendar.querySelector<HTMLElement>('.vc-day.in-month .vc-day-content')!
+        const confirm = page.getByRole('button', { name: '确认' })
+        const confirmBox = confirm.element().getBoundingClientRect()
+        expect(confirmBox.bottom).toBeLessThanOrEqual(height)
+        expect(document.elementFromPoint(confirmBox.x + confirmBox.width / 2, confirmBox.y + confirmBox.height / 2)).toBe(confirm.element())
+        expect(calendar.clientHeight).toBeGreaterThan(day.offsetHeight)
+        await userEvent.click(day)
+        const hour = content.querySelector<HTMLElement>('[role="combobox"]')!
+        await userEvent.click(hour)
+        await expect.element(page.getByRole('listbox')).toBeVisible()
+        await userEvent.keyboard('{Escape}')
+        await expect.element(page.getByRole('listbox')).not.toBeInTheDocument()
+        await userEvent.click(confirm)
+        await expect.element(trigger).toHaveAttribute('aria-expanded', 'false')
+    })
+
     it.each(VIEWPORT_WIDTHS)('keeps the frame and confirmation visible in a %ipx viewport', async width => {
         originalViewport = { width: innerWidth, height: innerHeight }
         await page.viewport(width, VIEWPORT_HEIGHT)

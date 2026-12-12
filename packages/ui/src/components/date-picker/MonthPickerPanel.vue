@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { ChevronLeft, ChevronRight } from '@lucide/vue'
 import { cn } from '@/lib/utils'
-import { brutalPress } from '@/lib/brutal-interaction-variants'
+import { brutalSurfacePress } from '@/lib/brutal-interaction-variants'
 import { useLocale } from '@/composables/useLocale'
 import { clampDateToBounds } from './date-picker-utils'
 import { datePickerPanelVariants } from './date-picker-variants'
@@ -58,17 +58,24 @@ function isMonthActive(monthIndex: number): boolean {
         props.modelValue.getMonth() === monthIndex
 }
 
+function getMonthStart(monthIndex: number): Date {
+    const date = new Date(0)
+    date.setHours(0, 0, 0, 0)
+    date.setFullYear(viewYear.value, monthIndex, 1)
+    return date
+}
+
 function isMonthDisabled(monthIndex: number): boolean {
-    const testDate = new Date(viewYear.value, monthIndex, 1)
-    const endOfMonth = new Date(viewYear.value, monthIndex + 1, 0)
-    if (props.minDate && endOfMonth < props.minDate) return true
-    if (props.maxDate && testDate > props.maxDate) return true
+    const { minDate, maxDate } = props
+    if (minDate && maxDate && minDate > maxDate) return true
+    if (minDate && getMonthStart(monthIndex + 1) <= minDate) return true
+    if (maxDate && getMonthStart(monthIndex) > maxDate) return true
     return false
 }
 
 function handleMonthSelect(monthIndex: number) {
     if (isMonthDisabled(monthIndex)) return
-    const date = new Date(viewYear.value, monthIndex, 1)
+    const date = getMonthStart(monthIndex)
     emit('update:modelValue', clampDateToBounds(date, props.minDate, props.maxDate))
 }
 
@@ -103,7 +110,7 @@ function handleConfirm() {
         emit('confirm', props.modelValue)
         return
     }
-    const nextDate = new Date(viewYear.value, props.modelValue.getMonth(), 1)
+    const nextDate = getMonthStart(props.modelValue.getMonth())
     emit('confirm', clampDateToBounds(nextDate, props.minDate, props.maxDate))
 }
 
@@ -117,7 +124,7 @@ const monthButtonClasses = computed(() =>
         'h-10 w-full flex items-center justify-center text-xs font-bold uppercase tracking-tight cursor-pointer',
         'border-3 border-brutal/10 transition-all duration-100',
         'hover:bg-brutal-secondary hover:text-brutal-secondary-foreground hover:font-black hover:shadow-brutal-sm hover:border-brutal',
-        brutalPress
+        brutalSurfacePress
     )
 )
 

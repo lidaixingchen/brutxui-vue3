@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
 import { Calendar as CalendarIcon, ChevronDown, X } from '@lucide/vue'
 import { PopoverRoot } from 'reka-ui'
@@ -8,6 +8,8 @@ import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
 import { brutalDestructiveHoverTextClasses } from '@/lib/semantic-text-variants'
 import { iconSizeVariants } from '@/lib/icon-size-variants'
 import { formatDate } from '@/lib/date'
+import { getResizeObserverCtor } from '@/lib/env'
+import { observeViewportResize } from '@/lib/overlay-layer'
 import { useLocale } from '@/composables/useLocale'
 import { useDatePicker } from '@/composables/useDatePicker'
 import PopoverContent from '../popover/PopoverContent.vue'
@@ -134,6 +136,30 @@ const clearButtonClasses = computed(() =>
 )
 
 const triggerRef = ref<HTMLButtonElement | null>(null)
+const prioritizePanel = ref(false)
+// 保留日历表头、日期行、时间选择与底部操作的最小空间。
+const MIN_PANEL_HEIGHT_REM = 20
+
+watch([open, triggerRef], ([visible, trigger], _, onCleanup) => {
+    const view = trigger?.ownerDocument.defaultView
+    if (!visible || !trigger || !view) return
+    const measure = () => {
+        const root = trigger.ownerDocument.documentElement
+        const rem = Number.parseFloat(view.getComputedStyle(root).fontSize)
+        const height = view.visualViewport?.height ?? view.innerHeight
+        // 以触发器居中时的单侧可用高度判断是否需要让浮层覆盖触发器。
+        prioritizePanel.value = (height - trigger.offsetHeight) / 2 < MIN_PANEL_HEIGHT_REM * rem
+    }
+    measure()
+    const stopResize = observeViewportResize(trigger, measure)
+    const ResizeObserver = getResizeObserverCtor()
+    const observer = ResizeObserver && new ResizeObserver(measure)
+    observer?.observe(trigger)
+    onCleanup(() => {
+        stopResize()
+        observer?.disconnect()
+    })
+}, { flush: 'post' })
 
 function handleClearClick(event: Event) {
     clearDatePicker(event)
@@ -195,7 +221,13 @@ defineExpose({ open })
                 <X :class="smallIconClasses" class="stroke-[3]" />
             </button>
         </div>
-        <PopoverContent class="w-auto p-0 border-none shadow-none bg-transparent overflow-visible" align="start" :title="resolvedPanelAriaLabel" :aria-labelledby="resolvedAriaLabelledby">
+        <PopoverContent
+            class="w-auto p-0 border-none shadow-none bg-transparent overflow-visible"
+            align="start"
+            :prioritize-position="prioritizePanel"
+            :title="resolvedPanelAriaLabel"
+            :aria-labelledby="resolvedAriaLabelledby"
+        >
             <DateTimePickerPanel
                 :model-value="displayValue"
                 :min-date="minDate"

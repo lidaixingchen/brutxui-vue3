@@ -1,4 +1,10 @@
+import type { InjectionKey } from 'vue'
 import type { DatePickerShortcut, DatePickerRangeShortcut, DateRange } from './types'
+
+export type TimePart = 'hour' | 'minute' | 'second'
+
+export const timeOptionAvailabilityKey: InjectionKey<(candidate: Date, part: TimePart) => boolean> =
+    Symbol('date-time-picker-option-availability')
 
 export function resolveShortcutValue(shortcut: DatePickerShortcut): Date {
     const value = typeof shortcut.value === 'function' ? shortcut.value() : shortcut.value

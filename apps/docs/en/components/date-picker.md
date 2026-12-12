@@ -228,9 +228,13 @@ const maxDate = new Date(2026, 11, 31)
 </template>
 ```
 
-`DatePicker` and `DateTimePicker` compare shortcuts by local calendar date and ignore dates outside the allowed range. For an allowed shortcut, `DateTimePicker` keeps the time of the current value or uses the shortcut time when the value is empty. Times on boundary days follow `minDate` and `maxDate`, with the entire final day available when `maxDate` is midnight.
+`DatePicker` and `DateTimePicker` compare shortcuts by local calendar date. Fixed shortcuts outside the allowed range are disabled. The arrow keys move focus between available shortcuts, and Enter or Space selects the focused item. Function shortcuts are evaluated on activation and show the allowed date range if the result falls outside it.
 
-`YearPicker` makes a year selectable when it contains a time within the allowed range. Selection starts at local midnight on the existing month and day, or on today's month and day if the value is empty. February 29 becomes February 28 in a non-leap year, and the result is clamped to the part of the selected year within the allowed range.
+`DateTimePicker` keeps the existing time when selecting an allowed date, or uses the shortcut time when the value is empty. Once a date is selected, hour, minute, and second options entirely outside the allowed range are disabled. For a partially available time slot, finer time values are clamped to the boundary within that slot. When `maxDate` is midnight, the entire final day remains available.
+
+`MonthPicker` makes a month selectable when it contains a time within the allowed range, including times on the last day. Selection starts at the beginning of the month and clamps the result to the bounds.
+
+`YearPicker` makes a year selectable when it contains a time within the allowed range. Selection starts at local midnight on the existing month and day, or on today's month and day if the value is empty. February 29 becomes February 28 in a non-leap year, and the result is clamped to the part of the selected year within the allowed range. `YearPickerPanel` pages by `yearRange` and keeps the selected year on the current page for confirmation.
 
 ### Custom Display Format
 

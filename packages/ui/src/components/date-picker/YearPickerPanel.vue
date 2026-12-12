@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { ChevronLeft, ChevronRight } from '@lucide/vue'
 import { cn } from '@/lib/utils'
-import { brutalPress } from '@/lib/brutal-interaction-variants'
+import { brutalSurfacePress } from '@/lib/brutal-interaction-variants'
 import { useLocale } from '@/composables/useLocale'
 import { clampDateToBounds } from './date-picker-utils'
 import { datePickerPanelVariants } from './date-picker-variants'
@@ -11,6 +11,7 @@ import DatePickerGrid from './DatePickerGrid.vue'
 import DatePickerPanelFooter from './DatePickerPanelFooter.vue'
 
 const DEFAULT_YEAR_RANGE = 12
+const YEARS_PER_DECADE = 10
 
 interface YearPickerPanelProps {
     modelValue?: Date | null
@@ -38,18 +39,28 @@ const emit = defineEmits<{
 
 const { t } = useLocale()
 
-const modelYear = props.modelValue?.getFullYear()
-// 初始兜底为当前年份所在年代：避免 SSR/首帧渲染公元 0 年代
-const viewDecadeStart = ref<number>(
-    Number.isFinite(modelYear) ? Math.floor(modelYear! / 10) * 10 : Math.floor(new Date().getFullYear() / 10) * 10
-)
+const normalizedYearRange = computed(() => {
+    const range = Math.floor(props.yearRange)
+    return Number.isFinite(range) && range >= 1 ? range : DEFAULT_YEAR_RANGE
+})
 
-watch(() => props.modelValue, (value) => {
-    // 清空（null）时回退到当前年份所在年代，与"回到当前"的预期一致；
-    // Invalid Date 的 getFullYear() 返回 NaN，统一按当前年份兜底
+function getPageStart(year: number): number {
+    const decadeStart = Math.floor(year / YEARS_PER_DECADE) * YEARS_PER_DECADE
+    const pageSize = normalizedYearRange.value
+    return decadeStart + Math.floor((year - decadeStart) / pageSize) * pageSize
+}
+
+function getModelYear(value: Date | null): number | undefined {
     const year = value?.getFullYear()
-    const baseYear = Number.isFinite(year) ? year! : new Date().getFullYear()
-    viewDecadeStart.value = Math.floor(baseYear / 10) * 10
+    return year !== undefined && Number.isFinite(year) ? year : undefined
+}
+
+const viewPageStart = ref(getPageStart(getModelYear(props.modelValue) ?? new Date().getFullYear()))
+
+watch([() => props.modelValue, normalizedYearRange], ([value, pageSize]) => {
+    const year = getModelYear(value)
+    if (year !== undefined && viewPageStart.value <= year && year < viewPageStart.value + pageSize) return
+    viewPageStart.value = getPageStart(year ?? new Date().getFullYear())
 })
 
 const resolvedAriaLabel = computed(() => props.ariaLabel ?? t('datePicker.yearPlaceholder'))
@@ -58,24 +69,26 @@ const resolvedConfirmLabel = computed(() => t('datePicker.confirm'))
 
 const panelClasses = computed(() => cn(datePickerPanelVariants()))
 
-// yearRange 防御性归一化：0/负数/NaN/Infinity 会导致 years 循环不执行、
-// 翻页方向反转与 decadeRange 区间错乱，统一收敛为有限且 >=1 的整数
-const normalizedYearRange = computed(() => {
-    const range = Math.floor(props.yearRange)
-    return Number.isFinite(range) && range >= 1 ? range : DEFAULT_YEAR_RANGE
-})
-
 const years = computed(() => {
     const result: number[] = []
     for (let i = 0; i < normalizedYearRange.value; i++) {
-        result.push(viewDecadeStart.value + i)
+        result.push(viewPageStart.value + i)
     }
     return result
 })
 
-const decadeRange = computed(() =>
-    t('datePicker.yearRange', { start: viewDecadeStart.value, end: viewDecadeStart.value + normalizedYearRange.value - 1 })
-)
+function formatYearPage(start: number) {
+    const end = start + normalizedYearRange.value - 1
+    return start === end ? String(start) : t('datePicker.yearRange', { start, end })
+}
+
+const pageRange = computed(() => formatYearPage(viewPageStart.value))
+const previousPageLabel = computed(() => normalizedYearRange.value === YEARS_PER_DECADE
+    ? t('datePicker.previousDecade')
+    : `${t('pagination.previousPage')} ${formatYearPage(viewPageStart.value - normalizedYearRange.value)}`)
+const nextPageLabel = computed(() => normalizedYearRange.value === YEARS_PER_DECADE
+    ? t('datePicker.nextDecade')
+    : `${t('pagination.nextPage')} ${formatYearPage(viewPageStart.value + normalizedYearRange.value)}`)
 
 function isYearActive(year: number): boolean {
     if (!props.modelValue) return false
@@ -109,12 +122,12 @@ function handleYearSelect(year: number) {
     emit('update:modelValue', dateForYear(year))
 }
 
-function handlePrevDecade() {
-    viewDecadeStart.value -= normalizedYearRange.value
+function handlePrevPage() {
+    viewPageStart.value -= normalizedYearRange.value
 }
 
-function handleNextDecade() {
-    viewDecadeStart.value += normalizedYearRange.value
+function handleNextPage() {
+    viewPageStart.value += normalizedYearRange.value
 }
 
 function handleConfirm() {
@@ -144,7 +157,7 @@ function getYearClasses(year: number): string {
         'h-10 w-full flex items-center justify-center text-xs font-bold tracking-tight cursor-pointer',
         'border-3 border-brutal/10 transition-all duration-100',
         'hover:bg-brutal-secondary hover:text-brutal-secondary-foreground hover:font-black hover:shadow-brutal-sm hover:border-brutal',
-        brutalPress,
+        brutalSurfacePress,
         isYearActive(year) && 'bg-brutal-primary text-brutal-primary-foreground border-brutal shadow-brutal-sm font-black',
         isYearDisabled(year) && 'opacity-40 cursor-not-allowed hover:bg-brutal-bg hover:text-brutal-fg hover:shadow-none hover:border-brutal/10 hover:font-bold',
     )
@@ -167,20 +180,20 @@ const yearOptions = computed(() => years.value.map(value => ({
                     variant="default"
                     size="sm"
                     class="w-7 h-7 p-0"
-                    :aria-label="t('datePicker.previousDecade')"
-                    @click="handlePrevDecade"
+                    :aria-label="previousPageLabel"
+                    @click="handlePrevPage"
                 >
                     <ChevronLeft class="w-4 h-4 stroke-[3]" />
                 </Button>
                 <span class="font-black text-sm tracking-tight uppercase text-brutal-fg">
-                    {{ decadeRange }}
+                    {{ pageRange }}
                 </span>
                 <Button
                     variant="default"
                     size="sm"
                     class="w-7 h-7 p-0"
-                    :aria-label="t('datePicker.nextDecade')"
-                    @click="handleNextDecade"
+                    :aria-label="nextPageLabel"
+                    @click="handleNextPage"
                 >
                     <ChevronRight class="w-4 h-4 stroke-[3]" />
                 </Button>

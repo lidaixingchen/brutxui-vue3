@@ -166,7 +166,7 @@
               }
             ]
           },
-          "description": "日期面板中的快捷选项；每项提供显示标签和 Date 值或返回 Date 的函数，选择后仍需遵守日期上下界。",
+          "description": "日期面板中的快捷选项；每项提供显示标签和 Date 值或返回 Date 的函数。范围外的固定值会禁用，动态值越界时会提示可选范围。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
@@ -298,7 +298,7 @@
             "literals": [],
             "references": []
           },
-          "description": "传给日历的最早可选日期；单日期快捷项按本地年月日比较，早于该日的快捷值会被忽略。",
+          "description": "传给日历的最早可选日期；单日期快捷项按本地年月日比较，早于该日的固定快捷项会禁用，动态快捷项会在激活时重新求值。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
@@ -330,7 +330,7 @@
             "literals": [],
             "references": []
           },
-          "description": "传给日历的最晚可选日期；单日期快捷项按本地年月日比较，晚于该日的快捷值会被忽略。",
+          "description": "传给日历的最晚可选日期；单日期快捷项按本地年月日比较，晚于该日的固定快捷项会禁用，动态快捷项会在激活时重新求值。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
@@ -752,7 +752,7 @@
             "literals": [],
             "references": []
           },
-          "description": "传给日历的最早可选日期；单日期快捷项按本地年月日比较，早于该日的快捷值会被忽略。",
+          "description": "传给日历的最早可选日期；单日期快捷项按本地年月日比较，早于该日的固定快捷项会禁用，动态快捷项会在激活时重新求值。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DatePickerPanel.vue",
@@ -784,7 +784,7 @@
             "literals": [],
             "references": []
           },
-          "description": "传给日历的最晚可选日期；单日期快捷项按本地年月日比较，晚于该日的快捷值会被忽略。",
+          "description": "传给日历的最晚可选日期；单日期快捷项按本地年月日比较，晚于该日的固定快捷项会禁用，动态快捷项会在激活时重新求值。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DatePickerPanel.vue",
@@ -822,7 +822,7 @@
               }
             ]
           },
-          "description": "面板侧栏中的带标签日期快捷项，可提供 Date 或返回 Date 的函数；越过日期上下界的快捷值会被忽略。",
+          "description": "面板侧栏中的带标签日期快捷项，可提供 Date 或返回 Date 的函数；范围外的固定值会禁用，函数在激活时重新求值，结果越界时提示可选范围。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DatePickerPanel.vue",
@@ -2099,7 +2099,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DateTimePicker.vue",
-            "line": 27
+            "line": 29
           },
           "origin": "declared",
           "required": false,
@@ -2136,7 +2136,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DateTimePicker.vue",
-            "line": 28
+            "line": 30
           },
           "origin": "declared",
           "required": false,
@@ -2305,7 +2305,7 @@
               }
             ]
           },
-          "description": "日期时间面板的日期快捷项。忽略日期范围外的快捷项；可用项保留已有值的时间，空值时使用快捷值的时间，并按日期时间边界收敛。",
+          "description": "日期时间面板的日期快捷项。范围外的固定快捷项会禁用，函数在激活时重新求值，结果越界时提示可选范围。可用项保留已有值的时间，空值时使用快捷值的时间，并按日期时间边界收敛。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
@@ -2438,7 +2438,7 @@
             "literals": [],
             "references": []
           },
-          "description": "最早可选的本地日期，早于该日的快捷项会被忽略。更新后的完整时间早于该下界时，收敛到该 Date。",
+          "description": "最早可选的日期时间。已选日期中完全早于下界的时间选项会禁用，部分可用的时段会将结果收敛到该 Date。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
@@ -2470,7 +2470,7 @@
             "literals": [],
             "references": []
           },
-          "description": "最晚可选的本地日期，晚于该日的快捷项会被忽略。更新后的完整时间收敛到该上界，当边界的时、分、秒均为零时，允许该边界日内的其他时间。",
+          "description": "最晚可选的日期时间。已选日期中完全晚于上界的时间选项会禁用，部分可用的时段会将结果收敛到该 Date。上界的时、分、秒均为零时，允许该日全天。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
@@ -2864,7 +2864,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DateTimePickerPanel.vue",
-            "line": 16
+            "line": 17
           },
           "origin": "declared",
           "required": false,
@@ -2892,11 +2892,11 @@
             "literals": [],
             "references": []
           },
-          "description": "最早可选的本地日期，早于该日的快捷项会被忽略。更新后的完整时间早于该下界时，收敛到该 Date。",
+          "description": "最早可选的日期时间。已选日期中完全早于下界的时间选项会禁用，部分可用的时段会将结果收敛到该 Date。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DateTimePickerPanel.vue",
-            "line": 17
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -2924,11 +2924,11 @@
             "literals": [],
             "references": []
           },
-          "description": "最晚可选的本地日期，晚于该日的快捷项会被忽略。更新后的完整时间收敛到该上界，当边界的时、分、秒均为零时，允许该边界日内的其他时间。",
+          "description": "最晚可选的日期时间。已选日期中完全晚于上界的时间选项会禁用，部分可用的时段会将结果收敛到该 Date。上界的时、分、秒均为零时，允许该日全天。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DateTimePickerPanel.vue",
-            "line": 18
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -2962,11 +2962,11 @@
               }
             ]
           },
-          "description": "带标签的日期快捷项。忽略日期范围外的快捷项；可用项保留已有值的时间，空值时使用快捷值的时间，并按日期时间边界收敛。",
+          "description": "带标签的日期快捷项。范围外的固定快捷项会禁用，函数在激活时重新求值，结果越界时提示可选范围。可用项保留已有值的时间，空值时使用快捷值的时间，并按日期时间边界收敛。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DateTimePickerPanel.vue",
-            "line": 19
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -3001,7 +3001,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DateTimePickerPanel.vue",
-            "line": 20
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -3036,7 +3036,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DateTimePickerPanel.vue",
-            "line": 21
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -3068,7 +3068,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DateTimePickerPanel.vue",
-            "line": 22
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -3101,7 +3101,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DateTimePickerPanel.vue",
-            "line": 23
+            "line": 24
           },
           "origin": "declared",
           "required": false,
@@ -3403,7 +3403,7 @@
             "literals": [],
             "references": []
           },
-          "description": "月份选择下界；月末日期早于该值的月份不可选，选择或跨年确认得到的月初值会收敛到此下界。",
+          "description": "月份选择下界；下月月初早于或等于该值的月份不可选，选择或跨年确认得到的月初值会收敛到此下界。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
@@ -3857,7 +3857,7 @@
             "literals": [],
             "references": []
           },
-          "description": "月份选择下界；月末日期早于该值的月份不可选，选择或跨年确认得到的月初值会收敛到此下界。",
+          "description": "月份选择下界；下月月初早于或等于该值的月份不可选，选择或跨年确认得到的月初值会收敛到此下界。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/MonthPickerPanel.vue",
@@ -4994,7 +4994,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/WeekPickerPanel.vue",
-            "line": 35
+            "line": 24
           },
           "origin": "declared",
           "required": false,
@@ -5029,7 +5029,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/WeekPickerPanel.vue",
-            "line": 36
+            "line": 25
           },
           "origin": "declared",
           "required": false,
@@ -5061,7 +5061,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/WeekPickerPanel.vue",
-            "line": 37
+            "line": 26
           },
           "origin": "declared",
           "required": false,
@@ -5093,7 +5093,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/WeekPickerPanel.vue",
-            "line": 38
+            "line": 27
           },
           "origin": "declared",
           "required": false,
@@ -5131,7 +5131,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/WeekPickerPanel.vue",
-            "line": 39
+            "line": 28
           },
           "origin": "declared",
           "required": false,
@@ -5166,7 +5166,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/WeekPickerPanel.vue",
-            "line": 40
+            "line": 29
           },
           "origin": "declared",
           "required": false,
@@ -5198,7 +5198,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/WeekPickerPanel.vue",
-            "line": 41
+            "line": 30
           },
           "origin": "declared",
           "required": false,
@@ -5922,11 +5922,11 @@
             ],
             "references": []
           },
-          "description": "面板当前年份对应的 Date，用于初始化所处年代；清空后视图回到当前年份所在年代。",
+          "description": "面板当前年份对应的 Date。选中年份出现在视图中时保留当前页，清空后显示包含当前年份的页面。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/YearPickerPanel.vue",
-            "line": 16
+            "line": 17
           },
           "origin": "declared",
           "required": false,
@@ -5958,7 +5958,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/YearPickerPanel.vue",
-            "line": 17
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -5990,7 +5990,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/YearPickerPanel.vue",
-            "line": 18
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -6025,7 +6025,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/YearPickerPanel.vue",
-            "line": 19
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -6053,11 +6053,11 @@
             "literals": [],
             "references": []
           },
-          "description": "每页展示的连续年份数量，同时作为前后翻页步幅；初始视图起点仍为所选年份或当前年份所在年代的起始年。",
+          "description": "每页展示的连续年份数量，同时作为前后翻页步幅；首屏显示按年代起点和页长划分后，包含所选年份或当前年份的页面。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/YearPickerPanel.vue",
-            "line": 20
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -6090,7 +6090,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/YearPickerPanel.vue",
-            "line": 21
+            "line": 22
           },
           "origin": "declared",
           "required": false,

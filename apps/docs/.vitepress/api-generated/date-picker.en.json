@@ -166,7 +166,7 @@
               }
             ]
           },
-          "description": "Shortcut options in the date panel. Each supplies a label and a Date or function returning a Date; selected shortcuts must satisfy the date bounds.",
+          "description": "Shortcut options in the date panel. Each supplies a label and a Date or function returning a Date. Out-of-range fixed values are disabled, and out-of-range function results show the allowed date range.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
@@ -298,7 +298,7 @@
             "literals": [],
             "references": []
           },
-          "description": "The earliest selectable date passed to the calendar. Single-date shortcuts are compared by local calendar date, and values before this day are ignored.",
+          "description": "The earliest selectable date passed to the calendar. Single-date shortcuts are compared by local calendar date. Fixed shortcuts before this day are disabled, and function shortcuts are evaluated on activation.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
@@ -330,7 +330,7 @@
             "literals": [],
             "references": []
           },
-          "description": "The latest selectable date passed to the calendar. Single-date shortcuts are compared by local calendar date, and values after this day are ignored.",
+          "description": "The latest selectable date passed to the calendar. Single-date shortcuts are compared by local calendar date. Fixed shortcuts after this day are disabled, and function shortcuts are evaluated on activation.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
@@ -752,7 +752,7 @@
             "literals": [],
             "references": []
           },
-          "description": "The earliest selectable date passed to the calendar. Single-date shortcuts are compared by local calendar date, and values before this day are ignored.",
+          "description": "The earliest selectable date passed to the calendar. Single-date shortcuts are compared by local calendar date. Fixed shortcuts before this day are disabled, and function shortcuts are evaluated on activation.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DatePickerPanel.vue",
@@ -784,7 +784,7 @@
             "literals": [],
             "references": []
           },
-          "description": "The latest selectable date passed to the calendar. Single-date shortcuts are compared by local calendar date, and values after this day are ignored.",
+          "description": "The latest selectable date passed to the calendar. Single-date shortcuts are compared by local calendar date. Fixed shortcuts after this day are disabled, and function shortcuts are evaluated on activation.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DatePickerPanel.vue",
@@ -822,7 +822,7 @@
               }
             ]
           },
-          "description": "Labeled date shortcuts in the panel sidebar, supplied as Dates or functions returning Dates. Shortcut values outside the date bounds are ignored.",
+          "description": "Labeled date shortcuts in the panel sidebar, supplied as Dates or functions returning Dates. Out-of-range fixed values are disabled. Functions are evaluated on activation and show the allowed date range if their result is out of bounds.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DatePickerPanel.vue",
@@ -2099,7 +2099,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DateTimePicker.vue",
-            "line": 27
+            "line": 29
           },
           "origin": "declared",
           "required": false,
@@ -2136,7 +2136,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DateTimePicker.vue",
-            "line": 28
+            "line": 30
           },
           "origin": "declared",
           "required": false,
@@ -2305,7 +2305,7 @@
               }
             ]
           },
-          "description": "Date shortcuts in the datetime panel. Shortcuts outside the allowed calendar dates are ignored. Allowed shortcuts keep the existing time or use the shortcut time when empty, subject to the datetime bounds.",
+          "description": "Date shortcuts in the datetime panel. Fixed shortcuts outside the allowed calendar dates are disabled. Functions are evaluated on activation and show the allowed date range if their result is out of bounds. Allowed shortcuts keep the existing time or use the shortcut time when empty, subject to the datetime bounds.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
@@ -2438,7 +2438,7 @@
             "literals": [],
             "references": []
           },
-          "description": "The earliest selectable local date. Shortcuts before this day are ignored. Updates earlier than this bound are clamped to this Date.",
+          "description": "The earliest selectable datetime. Time options entirely before this bound on the selected day are disabled, and partial slots clamp to this Date.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
@@ -2470,7 +2470,7 @@
             "literals": [],
             "references": []
           },
-          "description": "The latest selectable local date. Shortcuts after this day are ignored. Updates are clamped to this bound. When its hours, minutes, and seconds are all zero, other times on the boundary day remain allowed.",
+          "description": "The latest selectable datetime. Time options entirely after this bound on the selected day are disabled, and partial slots clamp to this Date. When the bound’s hours, minutes, and seconds are all zero, the entire day remains available.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
@@ -2864,7 +2864,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DateTimePickerPanel.vue",
-            "line": 16
+            "line": 17
           },
           "origin": "declared",
           "required": false,
@@ -2892,11 +2892,11 @@
             "literals": [],
             "references": []
           },
-          "description": "The earliest selectable local date. Shortcuts before this day are ignored. Updates earlier than this bound are clamped to this Date.",
+          "description": "The earliest selectable datetime. Time options entirely before this bound on the selected day are disabled, and partial slots clamp to this Date.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DateTimePickerPanel.vue",
-            "line": 17
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -2924,11 +2924,11 @@
             "literals": [],
             "references": []
           },
-          "description": "The latest selectable local date. Shortcuts after this day are ignored. Updates are clamped to this bound. When its hours, minutes, and seconds are all zero, other times on the boundary day remain allowed.",
+          "description": "The latest selectable datetime. Time options entirely after this bound on the selected day are disabled, and partial slots clamp to this Date. When the bound’s hours, minutes, and seconds are all zero, the entire day remains available.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DateTimePickerPanel.vue",
-            "line": 18
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -2962,11 +2962,11 @@
               }
             ]
           },
-          "description": "Labeled date shortcuts. Shortcuts outside the allowed calendar dates are ignored. Allowed shortcuts keep the existing time or use the shortcut time when empty, subject to the datetime bounds.",
+          "description": "Labeled date shortcuts. Fixed shortcuts outside the allowed calendar dates are disabled. Functions are evaluated on activation and show the allowed date range if their result is out of bounds. Allowed shortcuts keep the existing time or use the shortcut time when empty, subject to the datetime bounds.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DateTimePickerPanel.vue",
-            "line": 19
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -3001,7 +3001,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DateTimePickerPanel.vue",
-            "line": 20
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -3036,7 +3036,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DateTimePickerPanel.vue",
-            "line": 21
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -3068,7 +3068,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DateTimePickerPanel.vue",
-            "line": 22
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -3101,7 +3101,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DateTimePickerPanel.vue",
-            "line": 23
+            "line": 24
           },
           "origin": "declared",
           "required": false,
@@ -3403,7 +3403,7 @@
             "literals": [],
             "references": []
           },
-          "description": "The lower month-selection bound. Months whose last calendar date precedes it are disabled, and a first-of-month value produced by selection or confirmation after year navigation is clamped to this bound.",
+          "description": "The lower month-selection bound. A month is disabled when the next month starts at or before this bound, and a first-of-month value produced by selection or confirmation after year navigation is clamped to this bound.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
@@ -3857,7 +3857,7 @@
             "literals": [],
             "references": []
           },
-          "description": "The lower month-selection bound. Months whose last calendar date precedes it are disabled, and a first-of-month value produced by selection or confirmation after year navigation is clamped to this bound.",
+          "description": "The lower month-selection bound. A month is disabled when the next month starts at or before this bound, and a first-of-month value produced by selection or confirmation after year navigation is clamped to this bound.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/MonthPickerPanel.vue",
@@ -4994,7 +4994,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/WeekPickerPanel.vue",
-            "line": 35
+            "line": 24
           },
           "origin": "declared",
           "required": false,
@@ -5029,7 +5029,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/WeekPickerPanel.vue",
-            "line": 36
+            "line": 25
           },
           "origin": "declared",
           "required": false,
@@ -5061,7 +5061,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/WeekPickerPanel.vue",
-            "line": 37
+            "line": 26
           },
           "origin": "declared",
           "required": false,
@@ -5093,7 +5093,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/WeekPickerPanel.vue",
-            "line": 38
+            "line": 27
           },
           "origin": "declared",
           "required": false,
@@ -5131,7 +5131,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/WeekPickerPanel.vue",
-            "line": 39
+            "line": 28
           },
           "origin": "declared",
           "required": false,
@@ -5166,7 +5166,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/WeekPickerPanel.vue",
-            "line": 40
+            "line": 29
           },
           "origin": "declared",
           "required": false,
@@ -5198,7 +5198,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/WeekPickerPanel.vue",
-            "line": 41
+            "line": 30
           },
           "origin": "declared",
           "required": false,
@@ -5922,11 +5922,11 @@
             ],
             "references": []
           },
-          "description": "The Date representing the selected year and initializing the viewed decade. Clearing returns the view to the decade containing the current year.",
+          "description": "The Date representing the selected year. The current page is retained when it contains the selected year. Clearing loads a page containing the current year.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/YearPickerPanel.vue",
-            "line": 16
+            "line": 17
           },
           "origin": "declared",
           "required": false,
@@ -5958,7 +5958,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/YearPickerPanel.vue",
-            "line": 17
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -5990,7 +5990,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/YearPickerPanel.vue",
-            "line": 18
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -6025,7 +6025,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/YearPickerPanel.vue",
-            "line": 19
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -6053,11 +6053,11 @@
             "literals": [],
             "references": []
           },
-          "description": "The number of consecutive years per page and the step for previous/next navigation. The initial view still starts at the decade boundary of the selected or current year.",
+          "description": "The number of consecutive years per page and the step for previous/next navigation. The initial page contains the selected or current year, with pages counted from that decade’s first year.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/YearPickerPanel.vue",
-            "line": 20
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -6090,7 +6090,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/YearPickerPanel.vue",
-            "line": 21
+            "line": 22
           },
           "origin": "declared",
           "required": false,

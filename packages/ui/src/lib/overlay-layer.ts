@@ -108,7 +108,7 @@ function readZIndex(element: HTMLElement): number | null {
     return Number.isFinite(value) ? value : null
 }
 
-function observeViewportResize(element: HTMLElement, callback: () => void): () => void {
+export function observeViewportResize(element: HTMLElement, callback: () => void): () => void {
     const view = element.ownerDocument.defaultView
     if (!view) return () => {}
 

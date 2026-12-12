@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, provide } from 'vue'
 import { cn } from '@/lib/utils'
-import { brutalPress } from '@/lib/brutal-interaction-variants'
+import { brutalSurfacePress } from '@/lib/brutal-interaction-variants'
 import { useLocale } from '@/composables/useLocale'
-import { dateTimePickerPanelVariants, datePickerShortcutListVariants, datePickerShortcutVariants, datePickerFooterVariants } from './date-picker-variants'
+import { dateTimePickerPanelVariants, datePickerFooterVariants } from './date-picker-variants'
 import { type DatePickerShortcut } from './types'
-import { isDateWithinBounds, resolveShortcutValue, withLocalTime } from './date-picker-utils'
+import DatePickerShortcuts from './DatePickerShortcuts.vue'
+import { isDateWithinBounds, timeOptionAvailabilityKey, withLocalTime } from './date-picker-utils'
 import TimePicker from './TimePicker.vue'
 import Button from '../button/Button.vue'
 import { useCalendarDayEvents } from './calendar-day-events'
@@ -47,12 +48,8 @@ const onCalendarUpdate = fromDayEvent(handleCalendarUpdate)
 const resolvedAriaLabel = computed(() => props.ariaLabel ?? t('datePicker.dateTimePlaceholder'))
 const resolvedClearLabel = computed(() => t('datePicker.clear'))
 const resolvedConfirmLabel = computed(() => t('datePicker.confirm'))
-const resolvedShortcutsLabel = computed(() => t('datePicker.shortcuts'))
-
-const hasShortcuts = computed(() => props.shortcuts.length > 0)
 
 const panelClasses = computed(() => cn(dateTimePickerPanelVariants()))
-const shortcutListClasses = computed(() => cn(datePickerShortcutListVariants()))
 
 // 合并后的结果收敛到 [minDate, maxDate]：日历禁用日期但时间部分可能绕过边界。
 // 天粒度边界（maxDate 时分秒为 00:00）时按"日"钳制：仅日期跨界才收敛到边界日，
@@ -83,6 +80,21 @@ function isSameCalendarDay(a: Date, b: Date): boolean {
     )
 }
 
+const isSelectedDayWithinBounds = computed(() => {
+    const { modelValue, minDate, maxDate } = props
+    return !!modelValue && Number.isFinite(modelValue.getTime()) && isDateWithinBounds(modelValue, minDate, maxDate)
+})
+
+provide(timeOptionAvailabilityKey, (candidate, part) => {
+    if (!isSelectedDayWithinBounds.value) return true
+    const bounded = clampToBounds(candidate)
+    // 下级时间仍可收敛到边界，但不能跨出用户当前选择的时间分段。
+    if (!isSameCalendarDay(candidate, bounded) || candidate.getHours() !== bounded.getHours()) return false
+    if (part === 'hour') return true
+    if (candidate.getMinutes() !== bounded.getMinutes()) return false
+    return part === 'minute' || candidate.getSeconds() === bounded.getSeconds()
+})
+
 function handleCalendarUpdate(value: Date | null) {
     if (value instanceof Date) {
         if (props.modelValue) {
@@ -106,18 +118,6 @@ function handleTimeUpdate(value: Date | null) {
     emit('update:modelValue', value === null ? null : clampToBounds(value))
 }
 
-function handleShortcutSelect(shortcut: DatePickerShortcut) {
-    const value = resolveShortcutValue(shortcut)
-    if (!isDateWithinBounds(value, props.minDate, props.maxDate)) return
-    handleCalendarUpdate(value)
-}
-
-function isShortcutActive(shortcut: DatePickerShortcut): boolean {
-    if (!props.modelValue) return false
-    const value = resolveShortcutValue(shortcut)
-    return props.modelValue.toDateString() === value.toDateString()
-}
-
 function handleConfirm() {
     emit('confirm', props.modelValue)
 }
@@ -138,7 +138,7 @@ const dayBaseClasses = computed(() =>
     cn(
         // 日格子期望 hover 平滑：breadcrumb 模型显式过渡属性列表，过渡由本行显式声明
         'flex h-6 w-6 sm:h-8 sm:w-8 items-center justify-center text-[10px] sm:text-xs font-semibold transition-[transform,box-shadow,background-color,color] duration-100 hover:bg-brutal-secondary hover:text-brutal-secondary-foreground hover:font-bold hover:shadow-brutal-sm cursor-pointer border-3 border-brutal/10',
-        brutalPress
+        brutalSurfacePress
     )
 )
 const dayOutsideClasses = computed(() => 'text-brutal-muted-foreground opacity-40')
@@ -157,35 +157,21 @@ function getDayClasses(day: { isToday?: boolean; isDisabled?: boolean; inMonth?:
 
 const rootClasses = computed(() => cn('brutx-calendar', 'p-2 sm:p-3', 'bg-brutal-bg text-brutal-fg'))
 const footerClasses = cn(datePickerFooterVariants(), 'shrink-0')
-
-function getShortcutClasses(shortcut: DatePickerShortcut): string {
-    return cn(datePickerShortcutVariants({ active: isShortcutActive(shortcut) }))
-}
 </script>
 
 <template>
     <div :class="panelClasses" role="dialog" :aria-label="$attrs.role === 'presentation' ? undefined : resolvedAriaLabel">
-        <div
-            v-if="hasShortcuts"
-            role="listbox"
-            :aria-label="resolvedShortcutsLabel"
-            :class="shortcutListClasses"
-        >
-            <button
-                v-for="(shortcut, index) in shortcuts"
-                :key="`dt-shortcut-${index}`"
-                type="button"
-                role="option"
-                :aria-selected="isShortcutActive(shortcut)"
-                :class="getShortcutClasses(shortcut)"
-                @click="handleShortcutSelect(shortcut)"
-            >
-                {{ shortcut.label }}
-            </button>
-        </div>
+        <DatePickerShortcuts
+            v-if="shortcuts.length"
+            :shortcuts="shortcuts"
+            :model-value="modelValue"
+            :min-date="minDate"
+            :max-date="maxDate"
+            @select="handleCalendarUpdate"
+        />
 
         <div class="flex min-h-0 flex-1 flex-col">
-            <div :class="rootClasses" class="min-h-0 flex-1 overflow-y-auto">
+            <div :class="rootClasses" class="min-h-28 flex-1 overflow-y-auto">
                 <CalendarComponent
                     :model-value="modelValue"
                     mode="date"
@@ -259,30 +245,6 @@ function getShortcutClasses(shortcut: DatePickerShortcut): string {
 .brutx-calendar .vc-highlights .vc-highlight,
 .brutx-calendar .vc-highlight-bg-solid {
     border-radius: var(--brutal-radius, 0px) !important;
-}
-
-.brutx-calendar .vc-container .vc-arrow {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 1.5rem;
-    height: 1.5rem;
-    border: 3px solid var(--brutal-border-color, #000000);
-    border-radius: var(--brutal-radius, 0px);
-    background-color: var(--brutal-bg, #ffffff);
-    box-shadow: var(--brutal-shadow-offset-x, 4px) var(--brutal-shadow-offset-y, 4px) 0 var(--brutal-shadow-color, #000000);
-    transition: all 0.15s ease;
-    color: var(--brutal-fg, #000000);
-}
-
-.brutx-calendar .vc-container .vc-arrow:hover {
-    box-shadow: calc(var(--brutal-shadow-offset-x, 4px) + 2px) calc(var(--brutal-shadow-offset-y, 4px) + 2px) 0 var(--brutal-shadow-color, #000000);
-    transform: translate(-1px, -1px);
-}
-
-.brutx-calendar .vc-container .vc-arrow:active {
-    transform: translate(var(--brutal-shadow-offset-x, 4px), var(--brutal-shadow-offset-y, 4px));
-    box-shadow: none !important;
 }
 
 .brutx-calendar .vc-container .vc-title {

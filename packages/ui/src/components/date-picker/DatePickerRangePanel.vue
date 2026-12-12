@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { cn } from '@/lib/utils'
-import { brutalPress } from '@/lib/brutal-interaction-variants'
+import { brutalSurfacePress } from '@/lib/brutal-interaction-variants'
 import { useLocale } from '@/composables/useLocale'
 import { datePickerPanelVariants, datePickerShortcutListVariants, datePickerShortcutVariants } from './date-picker-variants'
 import { type DatePickerRangeShortcut, type DateRange } from './types'
@@ -200,7 +200,7 @@ const dayBaseClasses = computed(() =>
     cn(
         // 日格子期望 hover 平滑：breadcrumb 模型显式过渡属性列表，过渡由本行显式声明
         'flex h-6 w-6 sm:h-8 sm:w-8 items-center justify-center text-[10px] sm:text-xs font-semibold transition-[transform,box-shadow,background-color,color] duration-100 hover:bg-brutal-secondary hover:text-brutal-secondary-foreground hover:font-bold hover:shadow-brutal-sm cursor-pointer border-3 border-brutal/10',
-        brutalPress
+        brutalSurfacePress
     )
 )
 const dayOutsideClasses = computed(() => 'text-brutal-muted-foreground opacity-40')
@@ -323,30 +323,6 @@ function getShortcutClasses(shortcut: DatePickerRangeShortcut): string {
 .brutx-calendar .vc-highlight-bg-solid,
 .brutx-calendar .vc-highlight-bg-light {
     border-radius: var(--brutal-radius, 0px) !important;
-}
-
-.brutx-calendar .vc-container .vc-arrow {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 1.5rem;
-    height: 1.5rem;
-    border: 3px solid var(--brutal-border-color, #000000);
-    border-radius: var(--brutal-radius, 0px);
-    background-color: var(--brutal-bg, #ffffff);
-    box-shadow: var(--brutal-shadow-offset-x, 4px) var(--brutal-shadow-offset-y, 4px) 0 var(--brutal-shadow-color, #000000);
-    transition: all 0.15s ease;
-    color: var(--brutal-fg, #000000);
-}
-
-.brutx-calendar .vc-container .vc-arrow:hover {
-    box-shadow: calc(var(--brutal-shadow-offset-x, 4px) + 2px) calc(var(--brutal-shadow-offset-y, 4px) + 2px) 0 var(--brutal-shadow-color, #000000);
-    transform: translate(-1px, -1px);
-}
-
-.brutx-calendar .vc-container .vc-arrow:active {
-    transform: translate(var(--brutal-shadow-offset-x, 4px), var(--brutal-shadow-offset-y, 4px));
-    box-shadow: none !important;
 }
 
 .brutx-calendar .vc-container .vc-title {

@@ -567,7 +567,7 @@ describe('YearPickerPanel', () => {
         expect(gridCells).toHaveLength(12)
     })
 
-    it('shows decade range in header', () => {
+    it('shows the year range in the header', () => {
         wrapper = mount(YearPickerPanel, {
             ...localeProvide,
             props: { modelValue: new Date(2026, 0, 1) },
@@ -642,6 +642,36 @@ describe('YearPickerPanel', () => {
         expect(wrapper.emitted('confirm')).toEqual([[minDate]])
     })
 
+    it('keeps the chosen boundary year on a three-year page after the model is updated', async () => {
+        const minDate = new Date(2024, 7, 20, 14)
+        wrapper = mount(YearPickerPanel, {
+            ...localeProvide,
+            props: { modelValue: new Date(2021, 5, 15), minDate, yearRange: 3 },
+            attachTo: document.body,
+        })
+
+        await wrapper.get('button[aria-label="Go to next page 2023 - 2025"]').trigger('click')
+        await wrapper.findAll('[role="gridcell"]').find(cell => cell.text() === '2024')!.trigger('click')
+        expect(wrapper.emitted('update:modelValue')).toEqual([[minDate]])
+        await wrapper.setProps({ modelValue: minDate })
+
+        expect(wrapper.findAll('[role="gridcell"]').map(cell => cell.text())).toEqual(['2023', '2024', '2025'])
+        expect(wrapper.get('[role="gridcell"][aria-selected="true"]').text()).toBe('2024')
+        await wrapper.findAll('button').find(button => button.text() === 'Confirm')!.trigger('click')
+        expect(wrapper.emitted('confirm')).toEqual([[minDate]])
+    })
+
+    it('includes the controlled year on the initial page and after a yearRange change', async () => {
+        wrapper = mount(YearPickerPanel, {
+            ...localeProvide,
+            props: { modelValue: new Date(2026, 5, 15), yearRange: 3 },
+            attachTo: document.body,
+        })
+        expect(wrapper.get('[role="gridcell"][aria-selected="true"]').text()).toBe('2026')
+        await wrapper.setProps({ yearRange: 1 })
+        expect(wrapper.findAll('[role="gridcell"]').map(cell => cell.text())).toEqual(['2026'])
+    })
+
     it('clamps an existing boundary-year value on confirmation', async () => {
         const maxDate = new Date(2026, 5, 15, 14)
         wrapper = mount(YearPickerPanel, {
@@ -685,27 +715,27 @@ describe('YearPickerPanel', () => {
         expect(texts).not.toContain('Clear')
     })
 
-    it('navigates to previous decade on prev button click', async () => {
+    it('announces the previous twelve-year page before navigating', async () => {
         wrapper = mount(YearPickerPanel, {
             ...localeProvide,
             props: { modelValue: new Date(2026, 0, 1) },
             attachTo: document.body,
         })
         expect(wrapper.text()).toContain('2020')
-        const prevBtn = wrapper.find('button[aria-label="Previous decade"]')
+        const prevBtn = wrapper.find('button[aria-label="Go to previous page 2008 - 2019"]')
         await prevBtn.trigger('click')
         expect(wrapper.text()).toContain('2008')
         expect(wrapper.text()).toContain('2019')
     })
 
-    it('navigates to next decade on next button click', async () => {
+    it('announces the next twelve-year page before navigating', async () => {
         wrapper = mount(YearPickerPanel, {
             ...localeProvide,
             props: { modelValue: new Date(2026, 0, 1) },
             attachTo: document.body,
         })
         expect(wrapper.text()).toContain('2020')
-        const nextBtn = wrapper.find('button[aria-label="Next decade"]')
+        const nextBtn = wrapper.find('button[aria-label="Go to next page 2032 - 2043"]')
         await nextBtn.trigger('click')
         expect(wrapper.text()).toContain('2032')
         expect(wrapper.text()).toContain('2043')
@@ -779,19 +809,18 @@ describe('YearPickerPanel', () => {
         expect(wrapper.text()).toContain(String(currentDecadeStart))
     })
 
-    it('rebuilds confirm value to the viewed decade when modelValue is out of view', async () => {
+    it('confirms the first year of the viewed page when the model is outside it', async () => {
         wrapper = mount(YearPickerPanel, {
             ...localeProvide,
             props: { modelValue: new Date(2025, 5, 15) },
             attachTo: document.body,
         })
         const buttons = wrapper.findAll('button')
-        const prevBtn = buttons.find((b) => b.attributes('aria-label') === 'Previous decade')
+        const prevBtn = buttons.find((b) => b.attributes('aria-label') === 'Go to previous page 2008 - 2019')
         await prevBtn!.trigger('click')
         const confirmBtn = buttons.find((b) => b.text().trim() === 'Confirm')
         await confirmBtn!.trigger('click')
         const emitted = wrapper.emitted('confirm')![0][0] as Date
-        // 2025 在 2020s 视图（yearRange=12）：翻一代到 2008 后确认应重建为视图起始年代并保留月/日
         expect(emitted.getFullYear()).toBe(2008)
         expect(emitted.getMonth()).toBe(5)
         expect(emitted.getDate()).toBe(15)

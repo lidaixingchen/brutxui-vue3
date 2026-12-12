@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { computed, useId } from 'vue'
+import { computed, inject, useId } from 'vue'
 import { SelectRoot, SelectValue } from 'reka-ui'
 import SelectTrigger from '../select/SelectTrigger.vue'
 import SelectContent from '../select/SelectContent.vue'
 import SelectItem from '../select/SelectItem.vue'
 import { cn } from '@/lib/utils'
 import { useLocale } from '@/composables/useLocale'
-import { withLocalTime } from './date-picker-utils'
+import { type TimePart, timeOptionAvailabilityKey, withLocalTime } from './date-picker-utils'
 import { timePickerPanelVariants, timePickerTriggerVariants } from './date-picker-variants'
 
 interface TimePickerProps {
@@ -32,6 +32,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useLocale()
+const isTimeOptionAvailable = inject(timeOptionAvailabilityKey, undefined)
 
 function normalizeStep(step: number | undefined, max: number): number {
     const s = Math.floor(step ?? 1)
@@ -82,22 +83,22 @@ function ensureDate(): Date {
     return new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0)
 }
 
-function handleHourChange(value: string) {
-    if (props.disabled) return
-    const date = ensureDate()
-    emit('update:modelValue', withLocalTime(date, parseInt(value, 10)))
+function dateForOption(date: Date, part: TimePart, value: number): Date {
+    const hour = part === 'hour' ? value : date.getHours()
+    const minute = part === 'minute' ? value : date.getMinutes()
+    const second = part === 'second' ? value : date.getSeconds()
+    return withLocalTime(date, hour, minute, second)
 }
 
-function handleMinuteChange(value: string) {
-    if (props.disabled) return
-    const date = ensureDate()
-    emit('update:modelValue', withLocalTime(date, date.getHours(), parseInt(value, 10)))
+function isOptionDisabled(part: TimePart, value: number): boolean {
+    return isTimeOptionAvailable?.(dateForOption(ensureDate(), part, value), part) === false
 }
 
-function handleSecondChange(value: string) {
+function handleTimeChange(part: TimePart, value: string) {
     if (props.disabled) return
-    const date = ensureDate()
-    emit('update:modelValue', withLocalTime(date, date.getHours(), date.getMinutes(), parseInt(value, 10)))
+    const candidate = dateForOption(ensureDate(), part, parseInt(value, 10))
+    if (isTimeOptionAvailable?.(candidate, part) === false) return
+    emit('update:modelValue', candidate)
 }
 
 const hourValue = computed(() => String(currentHour.value))
@@ -133,7 +134,7 @@ const itemIconClass = 'h-3 w-3'
             <SelectRoot
                 :model-value="hourValue"
                 :disabled="disabled"
-                @update:model-value="handleHourChange"
+                @update:model-value="handleTimeChange('hour', $event)"
             >
                 <SelectTrigger
                     :id="hourId"
@@ -149,6 +150,7 @@ const itemIconClass = 'h-3 w-3'
                         v-for="h in hourOptions"
                         :key="h"
                         :value="String(h)"
+                        :disabled="isOptionDisabled('hour', h)"
                         :class="itemClass"
                         :indicator-class="itemIndicatorClass"
                         :icon-class="itemIconClass"
@@ -166,7 +168,7 @@ const itemIconClass = 'h-3 w-3'
             <SelectRoot
                 :model-value="minuteValue"
                 :disabled="disabled"
-                @update:model-value="handleMinuteChange"
+                @update:model-value="handleTimeChange('minute', $event)"
             >
                 <SelectTrigger
                     :id="minuteId"
@@ -182,6 +184,7 @@ const itemIconClass = 'h-3 w-3'
                         v-for="m in minuteOptions"
                         :key="m"
                         :value="String(m)"
+                        :disabled="isOptionDisabled('minute', m)"
                         :class="itemClass"
                         :indicator-class="itemIndicatorClass"
                         :icon-class="itemIconClass"
@@ -200,7 +203,7 @@ const itemIconClass = 'h-3 w-3'
                 <SelectRoot
                     :model-value="secondValue"
                     :disabled="disabled"
-                    @update:model-value="handleSecondChange"
+                    @update:model-value="handleTimeChange('second', $event)"
                 >
                     <SelectTrigger
                         :id="secondId"
@@ -216,6 +219,7 @@ const itemIconClass = 'h-3 w-3'
                             v-for="s in secondOptions"
                             :key="s"
                             :value="String(s)"
+                            :disabled="isOptionDisabled('second', s)"
                             :class="itemClass"
                             :indicator-class="itemIndicatorClass"
                             :icon-class="itemIconClass"

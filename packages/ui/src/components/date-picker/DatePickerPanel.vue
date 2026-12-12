@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { cn } from '@/lib/utils'
-import { brutalPress } from '@/lib/brutal-interaction-variants'
+import { brutalSurfacePress } from '@/lib/brutal-interaction-variants'
 import { useLocale } from '@/composables/useLocale'
-import { datePickerPanelVariants, datePickerShortcutListVariants, datePickerShortcutVariants } from './date-picker-variants'
+import { datePickerPanelVariants } from './date-picker-variants'
 import { type DatePickerShortcut } from './types'
-import { isDateWithinBounds, resolveShortcutValue } from './date-picker-utils'
+import DatePickerShortcuts from './DatePickerShortcuts.vue'
 import DatePickerPanelFooter from './DatePickerPanelFooter.vue'
 import { useCalendarDayEvents } from './calendar-day-events'
 import { CalendarComponent } from './calendar-component'
@@ -42,12 +42,8 @@ const onCalendarUpdate = fromDayEvent(handleUpdate)
 const resolvedAriaLabel = computed(() => props.ariaLabel ?? t('datePicker.placeholder'))
 const resolvedClearLabel = computed(() => t('datePicker.clear'))
 const resolvedConfirmLabel = computed(() => t('datePicker.confirm'))
-const resolvedShortcutsLabel = computed(() => t('datePicker.shortcuts'))
-
-const hasShortcuts = computed(() => props.shortcuts.length > 0)
 
 const panelClasses = computed(() => cn(datePickerPanelVariants()))
-const shortcutListClasses = computed(() => cn(datePickerShortcutListVariants()))
 
 // v-calendar first-day-of-week 取值 1-7（1=周日，2=周一）：
 // 此处 2 与 WeekPicker 默认 weekStartsOn=1（周一）语义一致
@@ -59,18 +55,6 @@ function handleUpdate(value: Date | null) {
     } else if (value === null) {
         emit('update:modelValue', null)
     }
-}
-
-function handleShortcutSelect(shortcut: DatePickerShortcut) {
-    const value = resolveShortcutValue(shortcut)
-    if (!isDateWithinBounds(value, props.minDate, props.maxDate)) return
-    emit('update:modelValue', value)
-}
-
-function isShortcutActive(shortcut: DatePickerShortcut): boolean {
-    if (!props.modelValue) return false
-    const value = resolveShortcutValue(shortcut)
-    return props.modelValue.toDateString() === value.toDateString()
 }
 
 function handleConfirm() {
@@ -93,7 +77,7 @@ const dayBaseClasses = computed(() =>
     cn(
         // 日格子期望 hover 平滑：breadcrumb 模型显式过渡属性列表，过渡由本行显式声明
         'flex h-6 w-6 sm:h-8 sm:w-8 items-center justify-center text-[10px] sm:text-xs font-semibold transition-[transform,box-shadow,background-color,color] duration-100 hover:bg-brutal-secondary hover:text-brutal-secondary-foreground hover:font-bold hover:shadow-brutal-sm cursor-pointer border-3 border-brutal/10',
-        brutalPress
+        brutalSurfacePress
     )
 )
 const dayOutsideClasses = computed(() => 'text-brutal-muted-foreground opacity-40')
@@ -111,32 +95,18 @@ function getDayClasses(day: { isToday?: boolean; isDisabled?: boolean; inMonth?:
 }
 
 const rootClasses = computed(() => cn('brutx-calendar', 'p-2 sm:p-3', 'bg-brutal-bg text-brutal-fg'))
-
-function getShortcutClasses(shortcut: DatePickerShortcut): string {
-    return cn(datePickerShortcutVariants({ active: isShortcutActive(shortcut) }))
-}
 </script>
 
 <template>
     <div :class="panelClasses" role="dialog" :aria-label="$attrs.role === 'presentation' ? undefined : resolvedAriaLabel">
-        <div
-            v-if="hasShortcuts"
-            role="listbox"
-            :aria-label="resolvedShortcutsLabel"
-            :class="shortcutListClasses"
-        >
-            <button
-                v-for="(shortcut, index) in shortcuts"
-                :key="`shortcut-${index}`"
-                type="button"
-                role="option"
-                :aria-selected="isShortcutActive(shortcut)"
-                :class="getShortcutClasses(shortcut)"
-                @click="handleShortcutSelect(shortcut)"
-            >
-                {{ shortcut.label }}
-            </button>
-        </div>
+        <DatePickerShortcuts
+            v-if="shortcuts.length"
+            :shortcuts="shortcuts"
+            :model-value="modelValue"
+            :min-date="minDate"
+            :max-date="maxDate"
+            @select="handleUpdate"
+        />
 
         <div class="flex flex-col">
             <div :class="rootClasses">

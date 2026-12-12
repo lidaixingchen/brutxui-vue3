@@ -1,25 +1,9 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, h, useTemplateRef } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 import { ChevronLeft, ChevronRight } from '@lucide/vue'
-
-const DatePicker = defineAsyncComponent(async () => {
-    try {
-        const mod = await import('v-calendar')
-        await import('v-calendar/style.css')
-        return mod.DatePicker
-    } catch {
-        console.warn('[BrutxUI] Calendar component requires v-calendar. Install it: pnpm add v-calendar')
-        // 可见错误占位：避免静默渲染空白日历区域
-        return {
-            name: 'CalendarUnavailable',
-            render: () =>
-                h('div', { class: 'p-4 text-sm font-bold text-brutal-destructive' },
-                    '[BrutxUI] v-calendar is not installed: pnpm add v-calendar'),
-        }
-    }
-})
+import { defineAsyncCalendar } from './calendar-component'
 import { cn } from '@/lib/utils'
-import { brutalPress } from '@/lib/brutal-interaction-variants'
+import { brutalSurfacePress } from '@/lib/brutal-interaction-variants'
 import { useLocale } from '@/composables/useLocale'
 import { zhCN } from '@/locales/zh-CN'
 import { getWeekStartDate } from '@/lib/date'
@@ -30,6 +14,11 @@ import { isDateWithinBounds, resolveShortcutValue } from './date-picker-utils'
 import DatePickerPanelFooter from './DatePickerPanelFooter.vue'
 import { useCalendarDayEvents } from './calendar-day-events'
 import './panel-styles.css'
+
+const DatePicker = defineAsyncCalendar(async () => {
+    const [calendar] = await Promise.all([import('v-calendar'), import('v-calendar/style.css')])
+    return calendar.DatePicker
+})
 
 interface WeekPickerPanelProps {
     modelValue?: Date | null
@@ -139,7 +128,7 @@ const dayBaseClasses = computed(() =>
     cn(
         // 日格子期望 hover 平滑：breadcrumb 模型显式过渡属性列表，过渡由本行显式声明
         'flex h-6 w-6 sm:h-8 sm:w-8 items-center justify-center text-[10px] sm:text-xs font-semibold transition-[transform,box-shadow,background-color,color] duration-100 hover:bg-brutal-secondary hover:text-brutal-secondary-foreground hover:font-bold hover:shadow-brutal-sm cursor-pointer border-3 border-brutal/10',
-        brutalPress
+        brutalSurfacePress
     )
 )
 const dayOutsideClasses = computed(() => 'text-brutal-muted-foreground opacity-40')
@@ -275,30 +264,6 @@ function getShortcutClasses(shortcut: DatePickerShortcut): string {
 .brutx-calendar .vc-highlight-bg-solid,
 .brutx-calendar .vc-highlight-bg-light {
     border-radius: var(--brutal-radius, 0px) !important;
-}
-
-.brutx-calendar .vc-container .vc-arrow {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 1.5rem;
-    height: 1.5rem;
-    border: 3px solid var(--brutal-border-color, #000000);
-    border-radius: var(--brutal-radius, 0px);
-    background-color: var(--brutal-bg, #ffffff);
-    box-shadow: var(--brutal-shadow-offset-x, 4px) var(--brutal-shadow-offset-y, 4px) 0 var(--brutal-shadow-color, #000000);
-    transition: all 0.15s ease;
-    color: var(--brutal-fg, #000000);
-}
-
-.brutx-calendar .vc-container .vc-arrow:hover {
-    box-shadow: calc(var(--brutal-shadow-offset-x, 4px) + 2px) calc(var(--brutal-shadow-offset-y, 4px) + 2px) 0 var(--brutal-shadow-color, #000000);
-    transform: translate(-1px, -1px);
-}
-
-.brutx-calendar .vc-container .vc-arrow:active {
-    transform: translate(var(--brutal-shadow-offset-x, 4px), var(--brutal-shadow-offset-y, 4px));
-    box-shadow: none !important;
 }
 
 .brutx-calendar .vc-container .vc-title {

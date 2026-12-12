@@ -229,8 +229,10 @@ async function selectTime(unit: string, option: string) {
     if (!trigger) throw new Error(`Missing time column ${unit}`)
     trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
     await flushPromises()
-    button(option, '[role="option"]').dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }))
+    const item = button(option, '[role="option"]')
+    item.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }))
     await flushPromises()
+    return item
 }
 
 const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -262,13 +264,26 @@ describe.runIf(isNewYork || timeZone === 'UTC')('local time editing across offse
     })
 })
 
-it.runIf(isNewYork || timeZone === 'UTC')('clamps the edited instant against a non-midnight maximum', async () => {
+it.runIf(isNewYork || timeZone === 'UTC')('disables a minute entirely after a non-midnight maximum', async () => {
     const maxDate = new Date('2026-11-01T06:30:30.000Z')
     const wrapper = mount(DateTimePickerPanel, {
         ...options,
         props: { modelValue: new Date('2026-11-01T06:30:00.000Z'), maxDate },
     })
     await waitForCalendar()
-    await selectTime('Minute', '31')
+    const option = await selectTime('Minute', '31')
+    expect(option.getAttribute('aria-disabled')).toBe('true')
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+})
+
+it.runIf(isNewYork || timeZone === 'UTC')('clamps a partially available minute to a non-midnight maximum', async () => {
+    const maxDate = new Date('2026-11-01T06:30:30.000Z')
+    const wrapper = mount(DateTimePickerPanel, {
+        ...options,
+        props: { modelValue: new Date('2026-11-01T06:29:45.000Z'), maxDate },
+    })
+    await waitForCalendar()
+    const option = await selectTime('Minute', '30')
+    expect(option.getAttribute('aria-disabled')).toBeNull()
     expect(wrapper.emitted('update:modelValue')).toEqual([[maxDate]])
 })

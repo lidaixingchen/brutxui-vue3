@@ -137,12 +137,12 @@ const panelEvents = {
 
 const dateBounds = {
     minDate: {
-        zh: '传给日历的最早可选日期；单日期快捷项按本地年月日比较，早于该日的快捷值会被忽略。',
-        en: 'The earliest selectable date passed to the calendar. Single-date shortcuts are compared by local calendar date, and values before this day are ignored.',
+        zh: '传给日历的最早可选日期；单日期快捷项按本地年月日比较，早于该日的固定快捷项会禁用，动态快捷项会在激活时重新求值。',
+        en: 'The earliest selectable date passed to the calendar. Single-date shortcuts are compared by local calendar date. Fixed shortcuts before this day are disabled, and function shortcuts are evaluated on activation.',
     },
     maxDate: {
-        zh: '传给日历的最晚可选日期；单日期快捷项按本地年月日比较，晚于该日的快捷值会被忽略。',
-        en: 'The latest selectable date passed to the calendar. Single-date shortcuts are compared by local calendar date, and values after this day are ignored.',
+        zh: '传给日历的最晚可选日期；单日期快捷项按本地年月日比较，晚于该日的固定快捷项会禁用，动态快捷项会在激活时重新求值。',
+        en: 'The latest selectable date passed to the calendar. Single-date shortcuts are compared by local calendar date. Fixed shortcuts after this day are disabled, and function shortcuts are evaluated on activation.',
     },
 } satisfies Record<string, ApiSemantic>
 
@@ -159,12 +159,12 @@ const rangeBounds = {
 
 const dateTimeBounds = {
     minDate: {
-        zh: '最早可选的本地日期，早于该日的快捷项会被忽略。更新后的完整时间早于该下界时，收敛到该 Date。',
-        en: 'The earliest selectable local date. Shortcuts before this day are ignored. Updates earlier than this bound are clamped to this Date.',
+        zh: '最早可选的日期时间。已选日期中完全早于下界的时间选项会禁用，部分可用的时段会将结果收敛到该 Date。',
+        en: 'The earliest selectable datetime. Time options entirely before this bound on the selected day are disabled, and partial slots clamp to this Date.',
     },
     maxDate: {
-        zh: '最晚可选的本地日期，晚于该日的快捷项会被忽略。更新后的完整时间收敛到该上界，当边界的时、分、秒均为零时，允许该边界日内的其他时间。',
-        en: 'The latest selectable local date. Shortcuts after this day are ignored. Updates are clamped to this bound. When its hours, minutes, and seconds are all zero, other times on the boundary day remain allowed.',
+        zh: '最晚可选的日期时间。已选日期中完全晚于上界的时间选项会禁用，部分可用的时段会将结果收敛到该 Date。上界的时、分、秒均为零时，允许该日全天。',
+        en: 'The latest selectable datetime. Time options entirely after this bound on the selected day are disabled, and partial slots clamp to this Date. When the bound’s hours, minutes, and seconds are all zero, the entire day remains available.',
     },
 } satisfies Record<string, ApiSemantic>
 
@@ -181,8 +181,8 @@ const weekBounds = {
 
 const monthBounds = {
     minDate: {
-        zh: '月份选择下界；月末日期早于该值的月份不可选，选择或跨年确认得到的月初值会收敛到此下界。',
-        en: 'The lower month-selection bound. Months whose last calendar date precedes it are disabled, and a first-of-month value produced by selection or confirmation after year navigation is clamped to this bound.',
+        zh: '月份选择下界；下月月初早于或等于该值的月份不可选，选择或跨年确认得到的月初值会收敛到此下界。',
+        en: 'The lower month-selection bound. A month is disabled when the next month starts at or before this bound, and a first-of-month value produced by selection or confirmation after year navigation is clamped to this bound.',
     },
     maxDate: {
         zh: '月份选择上界；月初晚于该值的月份不可选，选择或跨年确认得到的值会收敛到此上界。',
@@ -225,7 +225,7 @@ const content = {
                 open: openProp,
                 modelValue: { zh: '当前选中的单个日期，通过 v-model 绑定；null 表示尚未选择或已清除。', en: 'The selected single date, bound with v-model. null represents an empty or cleared selection.' },
                 placeholder: { zh: '没有可显示日期时呈现在触发按钮中的占位文本。', en: 'Placeholder text in the trigger when there is no date to display.', fallback: dateLabelFallback },
-                shortcuts: { zh: '日期面板中的快捷选项；每项提供显示标签和 Date 值或返回 Date 的函数，选择后仍需遵守日期上下界。', en: 'Shortcut options in the date panel. Each supplies a label and a Date or function returning a Date; selected shortcuts must satisfy the date bounds.' },
+                shortcuts: { zh: '日期面板中的快捷选项；每项提供显示标签和 Date 值或返回 Date 的函数。范围外的固定值会禁用，动态值越界时会提示可选范围。', en: 'Shortcut options in the date panel. Each supplies a label and a Date or function returning a Date. Out-of-range fixed values are disabled, and out-of-range function results show the allowed date range.' },
                 name: { zh: '原生表单字段名。提供后创建隐藏字段，以 YYYY-MM-DD 提交日期；空值提交空字符串，禁用时不提交。', en: 'The native form field name. When provided, a hidden field submits the date as YYYY-MM-DD, an empty string for an empty value, and nothing when disabled.' },
                 ariaLabel: { zh: '显式设置日期触发按钮和日期面板的无障碍名称；触发器优先级低于 `ariaLabelledby`，高于关联原生 Label。', en: 'Explicitly sets the accessible name of the date trigger and panel. For the trigger, it follows `ariaLabelledby` and takes precedence over an associated native label.', fallback: dateTriggerNameFallback },
                 ariaLabelledby: { zh: '通过元素 ID 引用日期触发按钮的无障碍名称，优先于 `ariaLabel`；此属性只作用于触发按钮，面板名称仍由 `ariaLabel` 或本地化文案提供。', en: 'References the date trigger accessible name by element ID and takes precedence over `ariaLabel`. It applies only to the trigger; the panel name still comes from `ariaLabel` or its localized fallback.' },
@@ -237,7 +237,7 @@ const content = {
             props: {
                 ...dateBounds,
                 modelValue: { zh: '独立日期面板中的当前选中日期，通过 v-model 与调用方同步。', en: 'The currently selected date in the standalone panel, synchronized with the caller through v-model.' },
-                shortcuts: { zh: '面板侧栏中的带标签日期快捷项，可提供 Date 或返回 Date 的函数；越过日期上下界的快捷值会被忽略。', en: 'Labeled date shortcuts in the panel sidebar, supplied as Dates or functions returning Dates. Shortcut values outside the date bounds are ignored.' },
+                shortcuts: { zh: '面板侧栏中的带标签日期快捷项，可提供 Date 或返回 Date 的函数；范围外的固定值会禁用，函数在激活时重新求值，结果越界时提示可选范围。', en: 'Labeled date shortcuts in the panel sidebar, supplied as Dates or functions returning Dates. Out-of-range fixed values are disabled. Functions are evaluated on activation and show the allowed date range if their result is out of bounds.' },
                 clearable: panelClearable,
                 ariaLabel: { zh: '日期面板 dialog 的无障碍名称。', en: 'The accessible name of the date panel dialog.', fallback: dateLabelFallback },
             },
@@ -305,7 +305,7 @@ const content = {
                 showSeconds: { zh: '显示秒选择器，同时决定默认显示格式和隐藏表单字段是否包含秒；关闭后仍保留 Date 中已有的秒值。', en: 'Shows the seconds selector and determines whether the default display format and hidden form value include seconds. Hiding it preserves seconds already present in the Date.' },
                 timeStep,
                 placeholder: { zh: '没有可显示日期时间时呈现在触发按钮中的占位文本。', en: 'Placeholder text in the trigger when there is no datetime to display.', fallback: dateTimeLabelFallback },
-                shortcuts: { zh: '日期时间面板的日期快捷项。忽略日期范围外的快捷项；可用项保留已有值的时间，空值时使用快捷值的时间，并按日期时间边界收敛。', en: 'Date shortcuts in the datetime panel. Shortcuts outside the allowed calendar dates are ignored. Allowed shortcuts keep the existing time or use the shortcut time when empty, subject to the datetime bounds.' },
+                shortcuts: { zh: '日期时间面板的日期快捷项。范围外的固定快捷项会禁用，函数在激活时重新求值，结果越界时提示可选范围。可用项保留已有值的时间，空值时使用快捷值的时间，并按日期时间边界收敛。', en: 'Date shortcuts in the datetime panel. Fixed shortcuts outside the allowed calendar dates are disabled. Functions are evaluated on activation and show the allowed date range if their result is out of bounds. Allowed shortcuts keep the existing time or use the shortcut time when empty, subject to the datetime bounds.' },
                 displayFormat: { ...triggerProps.displayFormat, fallback: { 'zh-CN': '为 undefined 或 null 时，showSeconds 为真使用 YYYY-MM-DD HH:mm:ss，否则使用 YYYY-MM-DD HH:mm。', en: 'When undefined or null, uses YYYY-MM-DD HH:mm:ss when showSeconds is true, or YYYY-MM-DD HH:mm otherwise.' } },
                 clearable: { zh: '显示面板清除按钮；有值且未禁用、未只读时也显示触发器清除按钮。面板确认按钮始终显示。', en: 'Shows the panel Clear button and, when a value exists and the trigger is neither disabled nor read-only, its clear button. The panel Confirm button is always shown.' },
                 name: { zh: '原生隐藏表单字段名；按 showSeconds 提交 YYYY-MM-DD HH:mm 或 YYYY-MM-DD HH:mm:ss，与 displayFormat 独立。空值提交空字符串，禁用时不提交。', en: 'The native hidden form field name. It submits YYYY-MM-DD HH:mm or YYYY-MM-DD HH:mm:ss according to showSeconds, independently of displayFormat. Empty values submit an empty string; disabled fields are omitted.' },
@@ -319,7 +319,7 @@ const content = {
             props: {
                 ...dateTimeBounds,
                 modelValue: { zh: '独立日期时间面板的当前值，同时驱动日历和时间选择器，通过 v-model 同步。', en: 'The current standalone datetime-panel value, driving both calendar and time selectors and synchronized with v-model.' },
-                shortcuts: { zh: '带标签的日期快捷项。忽略日期范围外的快捷项；可用项保留已有值的时间，空值时使用快捷值的时间，并按日期时间边界收敛。', en: 'Labeled date shortcuts. Shortcuts outside the allowed calendar dates are ignored. Allowed shortcuts keep the existing time or use the shortcut time when empty, subject to the datetime bounds.' },
+                shortcuts: { zh: '带标签的日期快捷项。范围外的固定快捷项会禁用，函数在激活时重新求值，结果越界时提示可选范围。可用项保留已有值的时间，空值时使用快捷值的时间，并按日期时间边界收敛。', en: 'Labeled date shortcuts. Fixed shortcuts outside the allowed calendar dates are disabled. Functions are evaluated on activation and show the allowed date range if their result is out of bounds. Allowed shortcuts keep the existing time or use the shortcut time when empty, subject to the datetime bounds.' },
                 clearable: { zh: '控制面板清除按钮的显示，确认按钮始终显示。', en: 'Controls visibility of the panel Clear button. The Confirm button is always shown.' },
                 showSeconds: { zh: '在内嵌时间选择器中显示秒选择项，隐藏时保留已有 Date 中的秒值。', en: 'Shows a seconds selector in the embedded time picker. Hiding it preserves seconds already present in the Date.' },
                 timeStep,
@@ -414,11 +414,11 @@ const content = {
         YearPickerPanel: {
             props: {
                 ...yearBounds,
-                modelValue: { zh: '面板当前年份对应的 Date，用于初始化所处年代；清空后视图回到当前年份所在年代。', en: 'The Date representing the selected year and initializing the viewed decade. Clearing returns the view to the decade containing the current year.' },
+                modelValue: { zh: '面板当前年份对应的 Date。选中年份出现在视图中时保留当前页，清空后显示包含当前年份的页面。', en: 'The Date representing the selected year. The current page is retained when it contains the selected year. Clearing loads a page containing the current year.' },
                 clearable: panelClearable,
                 yearRange: {
-                    zh: '每页展示的连续年份数量，同时作为前后翻页步幅；初始视图起点仍为所选年份或当前年份所在年代的起始年。',
-                    en: 'The number of consecutive years per page and the step for previous/next navigation. The initial view still starts at the decade boundary of the selected or current year.',
+                    zh: '每页展示的连续年份数量，同时作为前后翻页步幅；首屏显示按年代起点和页长划分后，包含所选年份或当前年份的页面。',
+                    en: 'The number of consecutive years per page and the step for previous/next navigation. The initial page contains the selected or current year, with pages counted from that decade’s first year.',
                     fallback: { 'zh-CN': '向下取整后不是有限数或小于 1 时，使用 DEFAULT_YEAR_RANGE。', en: 'If rounding down yields a non-finite number or a value below 1, uses DEFAULT_YEAR_RANGE.' },
                 },
                 ariaLabel: { zh: '年份面板 dialog 的无障碍名称。', en: 'The accessible name of the year panel dialog.', fallback: yearLabelFallback },
