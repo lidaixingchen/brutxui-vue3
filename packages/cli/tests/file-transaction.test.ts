@@ -5,7 +5,69 @@ import os from 'os';
 import path from 'path';
 import fsExtra from 'fs-extra';
 import { FileTransaction } from '../src/lib/file-transaction.js';
+import { DiskFileSystemAdapter } from '../src/lib/fs/disk-fs.js';
 import { MemoryFileSystemAdapter } from '../src/lib/fs/memory-fs.js';
+
+describe('FileTransaction rollback on disk', () => {
+    async function withProject(test: (cwd: string) => Promise<void>): Promise<void> {
+        const cwd = await fsExtra.mkdtemp(path.join(os.tmpdir(), 'brutx-rollback-'));
+        try {
+            await test(cwd);
+        } finally {
+            await fsExtra.remove(cwd);
+        }
+    }
+
+    it.skipIf(process.platform !== 'darwin')('coordinates first writes through differently cased project paths', async () => {
+        await withProject(async cwd => {
+            const fs = new DiskFileSystemAdapter();
+            await fsExtra.writeFile(path.join(cwd, 'Probe'), '');
+            const caseInsensitive = await fsExtra.pathExists(path.join(cwd, 'probe'));
+            const parent = path.join(await fs.realpath(cwd), 'CaSe');
+            const nested = path.join(cwd, 'case', 'nested');
+            const creating = Promise.withResolvers<void>();
+            const create = Promise.withResolvers<void>();
+            const contention = Promise.withResolvers<void>();
+            const ensureDir = fs.ensureDir.bind(fs);
+            const rename = fs.rename.bind(fs);
+            vi.spyOn(fs, 'ensureDir').mockImplementation(async dir => {
+                if (dir === parent) {
+                    creating.resolve();
+                    await create.promise;
+                }
+                await ensureDir(dir);
+            });
+            vi.spyOn(fs, 'rename').mockImplementation(async (source, destination) => {
+                try {
+                    await rename(source, destination);
+                } catch (error) {
+                    if (path.basename(destination) === 'scopes.lock') contention.resolve();
+                    throw error;
+                }
+            });
+            const first = new FileTransaction(fs, parent);
+            const second = new FileTransaction(fs, nested);
+            const preparing = first.prepareProjectWrites();
+            await creating.promise;
+            const overlapping = second.prepareProjectWrites();
+            void overlapping.catch(() => {});
+            try {
+                await contention.promise;
+                create.resolve();
+                await preparing;
+                if (caseInsensitive) {
+                    await expect(overlapping).rejects.toThrow(/within the scope/);
+                } else {
+                    await overlapping;
+                }
+            } finally {
+                create.resolve();
+                await first.rollback();
+                await second.rollback();
+            }
+        });
+    });
+});
 
 describe('FileTransaction project lock with DiskFS', () => {
     const lockFilename = '.brutx-write.lock';

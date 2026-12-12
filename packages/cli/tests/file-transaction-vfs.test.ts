@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import path from 'path';
 import { MemoryFileSystemAdapter } from '../src/lib/fs/memory-fs.js';
 import { FileTransaction } from '../src/lib/file-transaction.js';
@@ -58,6 +58,64 @@ describe('FileTransaction with VFS and Built-in Security', () => {
         expect(failures).toEqual([]);
 
         expect(await fs.readJson(target)).toEqual({ version: '1.0.0' });
+    });
+
+    it('waits for another transaction to finish creating the same project directory', async () => {
+        const project = path.join(projectCwd, 'new');
+        const first = new FileTransaction(fs, project);
+        const second = new FileTransaction(fs, project);
+        const creating = Promise.withResolvers<void>();
+        const allowCreation = Promise.withResolvers<void>();
+        const sawContention = Promise.withResolvers<void>();
+        const ensureDir = fs.ensureDir.bind(fs);
+        const rename = fs.rename.bind(fs);
+        vi.spyOn(fs, 'ensureDir').mockImplementation(async dir => {
+            if (dir === project) {
+                creating.resolve();
+                await allowCreation.promise;
+            }
+            await ensureDir(dir);
+        });
+        vi.spyOn(fs, 'rename').mockImplementation(async (from, to) => {
+            try {
+                await rename(from, to);
+            } catch (error) {
+                if (path.basename(to) === 'scopes.lock') sawContention.resolve();
+                throw error;
+            }
+        });
+        const creatingFirst = first.prepareProjectWrites();
+        await creating.promise;
+        const creatingSecond = second.prepareProjectWrites();
+        void creatingSecond.catch(() => {});
+        try {
+            await sawContention.promise;
+        } finally {
+            allowCreation.resolve();
+            await creatingFirst;
+            await first.commit();
+        }
+        await creatingSecond;
+        await second.commit();
+        expect(await fs.pathExists(project)).toBe(true);
+    });
+
+    it('releases the scope guard after a temporary failure during registration', async () => {
+        const tx = new FileTransaction(fs, projectCwd);
+        const remove = fs.remove.bind(fs);
+        let fault = true;
+        vi.spyOn(fs, 'remove').mockImplementation(async (file, options) => {
+            if (fault && path.basename(path.dirname(file)) === 'scopes.lock') {
+                fault = false;
+                throw new Error('temporary scope release failure');
+            }
+            return remove(file, options);
+        });
+        await expect(tx.lockProjectWrites()).rejects.toThrow('temporary scope release failure');
+        await expect(tx.rollback()).resolves.toEqual([]);
+        const next = new FileTransaction(fs, projectCwd);
+        await next.lockProjectWrites();
+        await next.commit();
     });
 
     it('should intercept path traversal before writing (built-in assertSafePath)', async () => {

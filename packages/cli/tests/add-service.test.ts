@@ -414,6 +414,27 @@ describe('add service', () => {
         expect(await fs.pathExists(path.join(tmpDir, '.brutx-write.lock'))).toBe(false);
     });
 
+    it('coordinates overlapping component writes from nested projects', async () => {
+        const app = path.join(tmpDir, 'packages', 'app');
+        await fs.outputJson(path.join(app, 'tsconfig.json'), { compilerOptions: { paths: { '@/*': ['./src/*'] } } });
+        await fs.writeJson(path.join(tmpDir, 'tsconfig.json'), { compilerOptions: { paths: { '@/*': ['./packages/app/src/*'] } } });
+        const parent = await ProjectContext.loadUninitialized(tmpDir, { configOverride: config });
+        const child = await ProjectContext.loadUninitialized(app, { configOverride: config });
+        const target = await parent.resolveTargetPath(badgeFiles[0].path);
+        expect(await child.resolveTargetPath(badgeFiles[0].path)).toBe(target);
+
+        const pending = await writeComponentFiles(parent, [badgeItem], { overwrite: true });
+        try {
+            await expect(writeComponentFiles(child, [badgeItem], { overwrite: true })).rejects.toThrow(/within the scope/);
+            expect(await fs.pathExists(target)).toBe(true);
+        } finally {
+            await expect(pending.rollback()).resolves.toEqual({ rollbackFailures: 0 });
+        }
+        const next = await writeComponentFiles(child, [badgeItem], { overwrite: true });
+        await next.transaction?.commit();
+        expect(await fs.pathExists(target)).toBe(true);
+    });
+
     it('rollback() restores overwritten files and is a no-op for empty snapshots', async () => {
         // 覆盖已有文件：回滚应恢复原内容
         const targetPath = path.join(tmpDir, 'src', 'widgets', 'ui', 'badge', 'Badge.vue');

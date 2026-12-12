@@ -4,6 +4,27 @@ import { CliError } from './error.js';
 
 const defaultDiskFs = new DiskFileSystemAdapter();
 
+export async function resolveRealPath(p: string, fsAdapter: FileSystemAdapter): Promise<string> {
+    const absPath = path.resolve(p);
+    try {
+        return await fsAdapter.realpath(absPath);
+    } catch {
+        let current = absPath;
+        const root = path.parse(current).root;
+        while (current !== root) {
+            const parent = path.dirname(current);
+            try {
+                const realParent = await fsAdapter.realpath(parent);
+                const relative = path.relative(parent, absPath);
+                return path.join(realParent, relative);
+            } catch {
+                current = parent;
+            }
+        }
+        return absPath;
+    }
+}
+
 export async function isSafePath(
     targetPath: string,
     cwd: string,
@@ -13,35 +34,14 @@ export async function isSafePath(
         ? (s: string) => s.toLowerCase().replace(/\\/g, '/')
         : (s: string) => s.replace(/\\/g, '/');
 
-    const resolveRealPath = async (p: string): Promise<string> => {
-        const absPath = path.resolve(p);
-        try {
-            return await fsAdapter.realpath(absPath);
-        } catch {
-            let current = absPath;
-            const root = path.parse(current).root;
-            while (current !== root) {
-                const parent = path.dirname(current);
-                try {
-                    const realParent = await fsAdapter.realpath(parent);
-                    const relative = path.relative(parent, absPath);
-                    return path.join(realParent, relative);
-                } catch {
-                    current = parent;
-                }
-            }
-            return absPath;
-        }
-    };
-
-    const resolvedCwd = normalize(await resolveRealPath(cwd));
+    const resolvedCwd = normalize(await resolveRealPath(cwd, fsAdapter));
     const parsedRoot = normalize(path.parse(path.resolve(cwd)).root);
 
     if (resolvedCwd === parsedRoot || resolvedCwd === '') {
         return false;
     }
 
-    const resolvedTarget = normalize(await resolveRealPath(targetPath));
+    const resolvedTarget = normalize(await resolveRealPath(targetPath, fsAdapter));
     const isInside = resolvedTarget.startsWith(resolvedCwd + '/') || resolvedTarget === resolvedCwd;
     return isInside;
 }
