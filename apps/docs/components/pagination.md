@@ -160,5 +160,6 @@ function handleJump() {
 
 ## 可访问性
 
-- **ARIA 属性**：根元素使用 `<nav>` 标签，`role="navigation"` 和 `aria-label` 属性；页码按钮使用 `aria-label="Go to page X"` 格式；当前页码按钮使用 `aria-current="page"` 标识
+- 分页导航和页码按钮使用本地化名称，当前页标有 `aria-current="page"`。
+- 启用 `jumper` 后，跳页输入框会说明有效页码范围。输入整数后按 `Enter` 跳页。无效输入会保留并标记为 `aria-invalid`，方便直接修正。总页数变化时会同步更新范围与校验状态。
 - **焦点管理**：导航按钮使用语义化标签（首页、上一页、下一页、末页）；禁用状态使用 `disabled` 属性和相应样式

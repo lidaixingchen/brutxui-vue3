@@ -31,6 +31,10 @@ export interface PaginationLocale {
     label: string
     jumpPages: string
     goto: string
+    jumpInputLabel?: string
+    /** 跳页输入提示，占位符：{min}、{max} */
+    jumpInputRange?: string
+    jumpInputUnavailable?: string
     pageClassifier: string
     perPage: string
     /** 每页条数选项文案，占位符：{size}，如「{size} / page」 */
@@ -229,6 +233,17 @@ export interface CookieConsentLocale {
 
 export interface DataTableLocale {
     label: string
+    pagination?: string
+    selectPageRows?: string
+    selectFilteredRows?: string
+    selectAllRows?: string
+    /** 行操作名称，占位符：{row} */
+    selectRow?: string
+    expandColumn?: string
+    /** 展开行操作名称，占位符：{row} */
+    expandRow?: string
+    /** 收起行操作名称，占位符：{row} */
+    collapseRow?: string
     filterPlaceholder: string
     noData: string
     exportCsv: string

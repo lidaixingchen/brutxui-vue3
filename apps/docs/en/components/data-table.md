@@ -507,13 +507,11 @@ When calling `useDataTableSelection` directly, pass a field name or row accessor
 
 ## Accessibility
 
-The DataTable component follows the WAI-ARIA table pattern, providing the following accessibility support:
+The data area uses `role="grid"`. Filtering and pagination sit outside the grid. Standard, sticky-header and virtualized layouts share the same controls.
 
-- Uses semantic `<table>`, `<thead>`, `<tbody>`, `<tr>`, `<th>`, `<td>` elements
-- Sort state communicated to screen readers via `aria-sort` attribute
-- Selection state marked via `aria-selected` attribute on selected rows
-- Filter inputs and pagination controls provide appropriate `aria-label`
-- Keyboard navigation support: Tab key switches between interactive elements, Enter/Space triggers sorting and selection
+- Press `Tab` to reach a header or another control. With a header or a cell focused, use the arrow keys to move by row or column. `Home` and `End` move to the edges of a row. Hold `Ctrl` or `Command` with `Home` or `End` to reach the first or last cell in the grid.
+- Press `Enter` or `Space` on a sortable header to change the sort direction. `aria-sort` indicates the direction. Inputs and buttons inside cells keep their own keyboard behavior.
+- The select-all label identifies the current page, filtered results or entire dataset. Row checkboxes and expand buttons use `row-label` and fall back to the value identified by `row-key`. For a user table, try `:row-label="user => user.name"`. Rows expose their selection state with `aria-selected`.
 
 ## FAQ
 

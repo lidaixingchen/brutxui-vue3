@@ -469,6 +469,7 @@
       "DataTableColumnFilter.vue",
       "data-table-variants.ts",
       "types.ts",
+      "useDataTableGridFocus.ts",
       "useDataTablePipeline.ts"
     ],
     "composables": [

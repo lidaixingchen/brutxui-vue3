@@ -16,7 +16,7 @@ export default defineConfig({
         dedupe: ['vue', '@vue/runtime-core', '@vue/runtime-dom', '@vue/reactivity'],
     },
     optimizeDeps: {
-        include: ['vue', '@vue/server-renderer', 'reka-ui', '@lucide/vue', '@tanstack/vue-virtual'],
+        include: ['vue', '@vue/server-renderer', 'reka-ui', '@lucide/vue', '@tanstack/vue-virtual', 'axe-core'],
     },
     test: {
         browser: {

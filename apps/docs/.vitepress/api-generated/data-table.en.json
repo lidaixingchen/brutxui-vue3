@@ -23,7 +23,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/types/data-table.ts",
-            "line": 89
+            "line": 91
           },
           "origin": "declared",
           "required": false,
@@ -432,6 +432,38 @@
           }
         },
         {
+          "id": "api-component_3Adata_2Dtable_2FDataTable-props-rowLabel",
+          "name": "rowLabel",
+          "kind": "props",
+          "type": {
+            "text": "((row: T) => string | undefined) | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Return a row name for selection and expansion controls, such as a product name. The resolved row key is used when the function is omitted or returns blank text.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/types/data-table.ts",
+            "line": 71
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/data-table/DataTable.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
+          }
+        },
+        {
           "id": "api-component_3Adata_2Dtable_2FDataTable-props-rowClickable",
           "name": "rowClickable",
           "kind": "props",
@@ -447,7 +479,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/types/data-table.ts",
-            "line": 70
+            "line": 72
           },
           "origin": "declared",
           "required": false,
@@ -479,7 +511,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/types/data-table.ts",
-            "line": 71
+            "line": 73
           },
           "origin": "declared",
           "required": false,
@@ -511,7 +543,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/types/data-table.ts",
-            "line": 72
+            "line": 74
           },
           "origin": "declared",
           "required": false,
@@ -546,7 +578,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/types/data-table.ts",
-            "line": 73
+            "line": 75
           },
           "origin": "declared",
           "required": false,
@@ -581,7 +613,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/types/data-table.ts",
-            "line": 74
+            "line": 76
           },
           "origin": "declared",
           "required": false,
@@ -619,7 +651,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/types/data-table.ts",
-            "line": 75
+            "line": 77
           },
           "origin": "declared",
           "required": false,
@@ -647,7 +679,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/types/data-table.ts",
-            "line": 76
+            "line": 78
           },
           "origin": "declared",
           "required": false,
@@ -682,7 +714,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/types/data-table.ts",
-            "line": 77
+            "line": 79
           },
           "origin": "declared",
           "required": false,
@@ -717,7 +749,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/types/data-table.ts",
-            "line": 78
+            "line": 80
           },
           "origin": "declared",
           "required": false,
@@ -752,7 +784,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/types/data-table.ts",
-            "line": 79
+            "line": 81
           },
           "origin": "declared",
           "required": false,
@@ -787,7 +819,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/types/data-table.ts",
-            "line": 81
+            "line": 83
           },
           "origin": "declared",
           "required": false,
@@ -819,7 +851,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/types/data-table.ts",
-            "line": 86
+            "line": 88
           },
           "origin": "declared",
           "required": false,
@@ -851,7 +883,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/types/data-table.ts",
-            "line": 88
+            "line": 90
           },
           "origin": "declared",
           "required": false,

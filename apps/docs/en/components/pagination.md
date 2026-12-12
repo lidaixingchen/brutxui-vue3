@@ -159,5 +159,6 @@ function handleJump() {
 
 ## Accessibility
 
-- **ARIA Attributes**: The root element uses a `<nav>` tag with `role="navigation"` and `aria-label` attributes; page number buttons use the format `aria-label="Go to page X"`; the current page button is identified with `aria-current="page"`
+- Navigation and page buttons have localized names. The current page has `aria-current="page"`.
+- With `jumper` enabled, the jump input describes the valid page range. Enter a whole page number and press `Enter` to go there. Invalid input stays available for correction with `aria-invalid`. The range and validation state update when the page count changes.
 - **Focus Management**: Navigation buttons use semantic labels (first page, previous page, next page, last page); disabled states use the `disabled` attribute with corresponding styles

@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { defineComponent, h, nextTick, ref } from 'vue'
-import { userEvent } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import { mount } from '@/test/browser-mount'
 import Button from '../button/Button.vue'
 import DataTable from './DataTable.vue'
 import type { DataTableColumn } from './types'
+import '../../../dist/styles.css'
 
 interface Row {
     id: number
@@ -24,6 +25,7 @@ const layouts = [
     { name: 'native table', virtualScroll: undefined },
     { name: 'virtual table', virtualScroll: { enabled: true, rowHeight: 40 } },
 ] as const
+const gridLayouts = [...layouts, { name: 'sticky table', stickyHeader: true, virtualScroll: undefined }] as const
 
 const keys = [
     { name: 'Enter', input: '{Enter}' },
@@ -36,6 +38,13 @@ afterEach(() => {
     unmount?.()
     unmount = null
 })
+
+async function tabFromTableHost(root: Element) {
+    const host = root.parentElement!
+    host.tabIndex = -1
+    host.focus()
+    await userEvent.tab()
+}
 
 function mountDataTable(layout: (typeof layouts)[number], onSort: (column: string, direction: 'asc' | 'desc' | null) => void) {
     const wrapper = mount(DataTable, {
@@ -52,6 +61,157 @@ function mountDataTable(layout: (typeof layouts)[number], onSort: (column: strin
     unmount = wrapper.unmount
     return wrapper
 }
+
+it.each(gridLayouts)('在 $name 中用方向键移动，并到达网格首尾', async (layout) => {
+    const navigationRows = Array.from({ length: 50 }, (_, index) => ({ id: index + 1, name: `记录 ${index + 1}` }))
+    const wrapper = mount(defineComponent(() => () => h(DataTable<Row>, {
+        data: navigationRows,
+        columns: [
+            { id: 'id', header: '编号', accessorKey: 'id', width: 100, sortable: true },
+            { id: 'name', header: '名称', accessorKey: 'name', width: 200, sortable: false },
+        ],
+        rowKey: 'id',
+        sortable: true,
+        stickyHeader: 'stickyHeader' in layout && layout.stickyHeader,
+        virtualScroll: layout.virtualScroll,
+    }, {
+        'cell-name': ({ row }: { row: Row }) => h('input', { 'aria-label': row.name, value: row.name }),
+    })))
+    unmount = wrapper.unmount
+
+    const grid = page.getByRole('grid')
+    const firstHeader = grid.getByRole('columnheader', { name: '编号' })
+    const nameHeader = grid.getByRole('columnheader', { name: '名称' })
+    const idCell = (id: number) => grid.getByRole('gridcell', { name: String(id), exact: true })
+    const editor = grid.getByRole('textbox', { name: '记录 1', exact: true })
+    await tabFromTableHost(wrapper.element)
+    await expect.element(firstHeader).toHaveFocus()
+    await userEvent.keyboard('{ArrowRight}')
+    await expect.element(nameHeader).toHaveFocus()
+    await userEvent.keyboard('{ArrowDown}')
+    await expect.element(editor).not.toHaveFocus()
+    await expect.poll(() => document.activeElement?.getAttribute('role')).toBe('gridcell')
+    await userEvent.keyboard('{Home}')
+    await expect.element(idCell(1)).toHaveFocus()
+    await userEvent.keyboard('{ArrowUp}')
+    await expect.element(firstHeader).toHaveFocus()
+    await userEvent.keyboard('{Control>}{End}{/Control}')
+    const lastEditor = grid.getByRole('textbox', { name: '记录 50', exact: true })
+    await expect.element(lastEditor).toBeInTheDocument()
+    expect(document.activeElement).toBe(lastEditor.element().closest('[role="gridcell"]'))
+    await userEvent.keyboard('{Control>}{Home}{/Control}')
+    await expect.element(firstHeader).toHaveFocus()
+    await expect.element(editor).toBeInTheDocument()
+    await userEvent.tab()
+    await expect.element(editor).toHaveFocus()
+    await userEvent.keyboard('{End}{ArrowLeft}{ArrowDown}')
+    await expect.element(editor).toHaveFocus()
+})
+
+it.each(gridLayouts)('$name 在固定列之间始终露出方向键抵达的单元格', async (layout) => {
+    const width = 100
+    const visibleColumns = 3
+    const wrapper = mount(defineComponent(() => () => h('div', {
+        style: { width: `${width * visibleColumns}px` },
+    }, h(DataTable<Row>, {
+        data: rows, rowKey: 'id',
+        columns: [
+            { id: 'left', header: '左', accessorKey: 'id', width, minWidth: width, fixed: 'left' },
+            { id: 'name', header: '名', accessorKey: 'name', width, minWidth: width },
+            { id: 'id', header: '号', accessorKey: 'id', width, minWidth: width },
+            { id: 'right', header: '右', accessorKey: 'name', width, minWidth: width, fixed: 'right' },
+        ],
+        stickyHeader: 'stickyHeader' in layout && layout.stickyHeader,
+        virtualScroll: layout.virtualScroll,
+    }))))
+    unmount = wrapper.unmount
+    const grid = page.getByRole('grid')
+    const first = grid.getByRole('columnheader', { name: '左' })
+    await expect.element(first).toBeVisible()
+    first.element().focus()
+    const activeCellIsExposed = () => {
+        const target = document.activeElement!
+        const bounds = target.getBoundingClientRect()
+        const hit = document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2)
+        return target.contains(hit)
+    }
+    await userEvent.keyboard('{ArrowRight}{ArrowRight}')
+    await expect.element(grid.getByRole('columnheader', { name: '号' })).toHaveFocus()
+    expect(activeCellIsExposed()).toBe(true)
+    await userEvent.keyboard('{ArrowDown}{ArrowLeft}')
+    expect(document.activeElement?.textContent).toContain('Bob')
+    expect(activeCellIsExposed()).toBe(true)
+})
+
+it.each(gridLayouts)('$name 经过展开区后保留原列', async (layout) => {
+    const wrapper = mount(defineComponent(() => () => h(DataTable<Row>, {
+        data: rows, rowKey: 'id', expandable: true, expandRowKeys: new Set([rows[0]!.id]),
+        columns: [
+            { id: 'id', header: '编号', accessorKey: 'id', width: 100 },
+            { id: 'name', header: '名称', accessorKey: 'name', width: 200 },
+        ],
+        stickyHeader: 'stickyHeader' in layout && layout.stickyHeader,
+        virtualScroll: layout.virtualScroll,
+    }, { 'expanded-row': () => '详情' })))
+    unmount = wrapper.unmount
+    const grid = page.getByRole('grid')
+    const start = grid.getByRole('gridcell', { name: 'Bob' })
+    await expect.element(start).toBeVisible()
+    start.element().focus()
+    await userEvent.keyboard('{ArrowDown}')
+    await expect.element(grid.getByRole('gridcell', { name: '详情' })).toHaveFocus()
+    await userEvent.keyboard('{ArrowDown}')
+    expect(document.activeElement?.textContent).toContain('Alice')
+    await userEvent.keyboard('{ArrowUp}{ArrowUp}')
+    await expect.element(start).toHaveFocus()
+})
+
+it('水平跳过合并单元格覆盖的位置，纵向沿列越过跨行单元格', async () => {
+    const data = [
+        { id: 1, name: 'Alpha', badge: 'A' },
+        { id: 2, name: 'Beta', badge: 'B' },
+        { id: 3, name: 'Gamma', badge: 'C' },
+    ]
+    const wrapper = mount(defineComponent(() => () => h(DataTable<(typeof data)[number]>, {
+        data,
+        columns: [
+            { id: 'id', header: '编号', accessorKey: 'id' },
+            { id: 'name', header: '名称', accessorKey: 'name' },
+            { id: 'badge', header: '标记', accessorKey: 'badge' },
+        ],
+        rowKey: 'id',
+        spanMethod: ({ rowIndex, columnIndex }) => {
+            if (rowIndex === 0 && columnIndex === 0) return [2, 2]
+            if (rowIndex < 2 && columnIndex < 2) return [0, 0]
+            return undefined
+        },
+    })))
+    unmount = wrapper.unmount
+
+    const grid = page.getByRole('grid')
+    const header = grid.getByRole('columnheader', { name: '编号' })
+    const firstCell = grid.getByRole('gridcell', { name: '1', exact: true })
+    const firstBadge = grid.getByRole('gridcell', { name: 'A', exact: true })
+    const lastCell = grid.getByRole('gridcell', { name: '3', exact: true })
+    await tabFromTableHost(wrapper.element)
+    await expect.element(header).toHaveFocus()
+    await userEvent.keyboard('{ArrowDown}')
+    await expect.element(firstCell).toHaveFocus()
+    await userEvent.keyboard('{ArrowRight}')
+    await expect.element(firstBadge).toHaveFocus()
+    await userEvent.keyboard('{ArrowLeft}{ArrowDown}')
+    await expect.element(lastCell).toHaveFocus()
+    await userEvent.keyboard('{ArrowUp}')
+    await expect.element(firstCell).toHaveFocus()
+    const secondBadge = grid.getByRole('gridcell', { name: 'B', exact: true })
+    secondBadge.element().focus()
+    await userEvent.keyboard('{ArrowLeft}')
+    expect(document.activeElement === firstCell.element()).toBe(true)
+    await userEvent.keyboard('{ArrowRight}')
+    await expect.element(secondBadge).toHaveFocus()
+    await userEvent.keyboard('{Home}')
+    await expect.element(firstCell).toHaveFocus()
+})
 
 describe.each(layouts)('DataTable $name keyboard interactions', (layout) => {
     it('routes SVG clicks and keyboard activation to the cell button and activates the row separately', async () => {
@@ -104,7 +264,7 @@ describe.each(layouts)('DataTable $name keyboard interactions', (layout) => {
     it.each(keys)('opens the filter with $name without sorting', async ({ input }) => {
         const sortEvents: Array<[string, 'asc' | 'desc' | null]> = []
         const wrapper = mountDataTable(layout, (column, direction) => sortEvents.push([column, direction]))
-        const filterButton = wrapper.element.querySelector<HTMLButtonElement>('[aria-label="Filter name"]')
+        const filterButton = wrapper.element.querySelector<HTMLButtonElement>('[aria-label="筛选 Name"]')
         expect(filterButton).not.toBeNull()
 
         filterButton!.focus()
@@ -114,13 +274,13 @@ describe.each(layouts)('DataTable $name keyboard interactions', (layout) => {
 
         expect(filterButton!.getAttribute('aria-expanded')).toBe('true')
         expect(sortEvents).toEqual([])
-        expect(wrapper.element.querySelector('[aria-sort]')?.getAttribute('aria-sort')).toBe('none')
+        expect(wrapper.element.querySelector('[aria-sort]')).toBeNull()
     })
 
     it.each(keys)('sorts when the header itself is focused and receives $name', async ({ input }) => {
         const sortEvents: Array<[string, 'asc' | 'desc' | null]> = []
         const wrapper = mountDataTable(layout, (column, direction) => sortEvents.push([column, direction]))
-        const header = wrapper.element.querySelector<HTMLElement>('[data-table-width-key="column:name"][aria-sort]')
+        const header = wrapper.element.querySelector<HTMLElement>('[data-table-width-key="column:name"][tabindex="0"]')
         expect(header).not.toBeNull()
 
         header!.focus()
@@ -146,7 +306,7 @@ describe.each(layouts)('DataTable $name keyboard interactions', (layout) => {
             }),
         }))
         unmount = wrapper.unmount
-        const header = wrapper.element.querySelector<HTMLElement>('[data-table-width-key="column:name"][aria-sort]')!
+        const header = wrapper.element.querySelector<HTMLElement>('[data-table-width-key="column:name"][tabindex="0"]')!
         const visibleRows = () => Array.from(
             wrapper.element.querySelectorAll('tbody td, [role="rowgroup"] [role="gridcell"]'),
             (cell) => cell.textContent?.trim(),
@@ -161,8 +321,8 @@ describe.each(layouts)('DataTable $name keyboard interactions', (layout) => {
         sortable.value = false
         await nextTick()
         await expect.poll(visibleRows).toEqual(['Bob', 'Alice'])
-        expect(header.getAttribute('aria-sort')).toBe('none')
-        expect(header.hasAttribute('tabindex')).toBe(false)
+        expect(header.getAttribute('aria-sort')).toBeNull()
+        expect(header.getAttribute('tabindex')).toBe('0')
 
         sortable.value = true
         await nextTick()

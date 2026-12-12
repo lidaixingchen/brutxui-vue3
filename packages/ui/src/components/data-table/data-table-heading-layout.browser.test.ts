@@ -96,7 +96,7 @@ describe.each(viewportWidths)('DataTable heading layout at %spx viewport', (view
         const heading = root.querySelector<HTMLElement>('h2')
         const summary = root.querySelector<HTMLElement>('p')
 
-        expect(root.getAttribute('role')).toBe('grid')
+        expect(root.querySelector('[role="grid"]')).not.toBeNull()
         expect(heading?.textContent).toBe(title)
         expect(summary?.textContent).toBe(description)
 

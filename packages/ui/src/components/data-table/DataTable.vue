@@ -1,11 +1,12 @@
 <script setup lang="ts" generic="T extends object = Record<string, unknown>">
-import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, readonly, ref, shallowRef, watch, watchEffect, markRaw, useSlots, type DeepReadonly } from 'vue'
-import { cn } from '@/lib/utils'
+import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, readonly, ref, shallowRef, watch, watchEffect, markRaw, useId, useSlots, type DeepReadonly, type HTMLAttributes } from 'vue'
+import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
 import { DEFAULT_PAGE_SIZE, DEFAULT_PAGE_SIZE_OPTIONS, DATA_TABLE_COLUMN_WIDTH_FALLBACK_PX, DATA_TABLE_EXPAND_COLUMN_WIDTH_PX, DATA_TABLE_SELECT_COLUMN_WIDTH_PX, DATA_TABLE_ROW_HEIGHT_FALLBACK_PX, DATA_TABLE_FIXED_COLUMN_Z_INDEX } from '@/lib/defaults'
 import { getResizeObserverCtor } from '@/lib/env'
 import { useLocale } from '@/composables/useLocale'
 import { getCellValue } from '@/lib/data-table-utils'
 import { useDataTablePipeline } from './useDataTablePipeline'
+import { FIRST_BODY_ROW_INDEX, HEADER_ROW_INDEX, useDataTableGridFocus } from './useDataTableGridFocus'
 import {
     dataTableRootVariants,
     dataTableHeaderVariants,
@@ -44,8 +45,11 @@ import {
 import VirtualScroll from '../virtual-scroll/VirtualScroll.vue'
 import DataTableColumnFilter from './DataTableColumnFilter.vue'
 
+defineOptions({ inheritAttrs: false })
+
 const slots = useSlots()
 const { t } = useLocale()
+const titleId = useId()
 const DATA_TABLE_WIDTH_MEASUREMENT_TOLERANCE_PX = 0.5
 const rootRef = ref<HTMLElement | null>(null)
 const horizontalScrollRef = ref<HTMLElement | null>(null)
@@ -75,6 +79,7 @@ const props = withDefaults(defineProps<DataTableProps<T>>(), {
     framed: true,
     expandRowKeys: undefined,
     spanMethod: undefined,
+    rowLabel: undefined,
 })
 
 const emit = defineEmits<{
@@ -114,7 +119,7 @@ function isRowExpanded(row: T): boolean {
     return expandedRowKeys.value.has(selection.getRowKey(row))
 }
 
-const virtualScrollRef = ref<{ $el: HTMLElement } | null>(null)
+const virtualScrollRef = ref<{ $el: HTMLElement; scrollToIndex: (index: number) => void } | null>(null)
 
 function resolveDeclaredWidth(column: DataTableColumn<T>): number {
     if (typeof column.width === 'number') return column.width
@@ -155,6 +160,17 @@ function getFixedColumnOffset(column: DataTableColumn<T>, side: 'left' | 'right'
     }
     return offset
 }
+
+const fixedColumnWidths = computed(() => {
+    let left = (props.expandable ? getUtilityColumnWidth('expand') : 0)
+        + (props.selectable ? getUtilityColumnWidth('select') : 0)
+    let right = 0
+    for (const column of visibleColumns.value) {
+        if (column.fixed === 'left') left += getColumnWidth(column)
+        if (column.fixed === 'right') right += getColumnWidth(column)
+    }
+    return { left, right }
+})
 
 const nativeStickyTableWidth = computed(() => {
     const observedTableWidth = measuredWidths.value.table
@@ -292,6 +308,9 @@ function isCellVisible(rowIndex: number, columnIndex: number): boolean {
 const visibleColumns = computed(() =>
     props.columns.filter((col) => !col.hidden),
 )
+const visibleColumnCount = computed(() =>
+    visibleColumns.value.length + Number(props.selectable) + Number(props.expandable),
+)
 
 const localPageSize = ref(props.defaultPageSize)
 const pageSize = computed({
@@ -304,6 +323,7 @@ const pageSize = computed({
 
 const {
     displayData,
+    hasActiveFilter,
     filter,
     sort,
     pagination,
@@ -320,6 +340,49 @@ const {
     paginated: () => props.paginated,
     pageSize,
 })
+
+const selectAllLabel = computed(() => {
+    if (props.paginated) return t('dataTable.selectPageRows')
+    if (hasActiveFilter.value) return t('dataTable.selectFilteredRows')
+    return t('dataTable.selectAllRows')
+})
+
+const virtualRows = computed(() => {
+    if (!props.virtualScroll?.enabled) return undefined
+
+    const dataCount = Math.max(displayData.value.length, 1)
+    if (!props.expandable || expandedRowKeys.value.size === 0) {
+        return { count: HEADER_ROW_INDEX + dataCount, indexes: undefined }
+    }
+
+    let index = HEADER_ROW_INDEX
+    const indexes = displayData.value.map((row) => {
+        const rowIndex = ++index
+        if (isRowExpanded(row)) index++
+        return rowIndex
+    })
+    return { count: Math.max(index, FIRST_BODY_ROW_INDEX), indexes }
+})
+
+function getVirtualRowIndex(index: number) {
+    return virtualRows.value?.indexes?.[index] ?? FIRST_BODY_ROW_INDEX + index
+}
+
+const hasSortableHeader = computed(() => visibleColumns.value.some(column => sort.canSortColumn(column.id)))
+const gridCellFocusClasses = cn(FOCUS_RING_CLASSES, 'focus-visible:ring-inset forced-colors:focus-visible:-outline-offset-2')
+
+function gridCellAttrs(tabStop = false) {
+    return { tabindex: tabStop ? 0 : -1, class: gridCellFocusClasses }
+}
+
+function getHeaderFocusAttrs(first: boolean, sortable = false) {
+    return gridCellAttrs(sortable || (first && !hasSortableHeader.value))
+}
+
+const { moveGridFocus, focusMountedGridRow, resetGridFocus, clearGridPosition } = useDataTableGridFocus({
+    visibleColumnCount, fixedColumnWidths, virtualRows, virtualScrollRef,
+})
+watch([displayData, visibleColumns, expandedRowKeys], resetGridFocus)
 
 watch(pagination.currentPageSize, () => pagination.goToPage(1), { flush: 'sync' })
 
@@ -338,7 +401,7 @@ function getAriaSort(columnId: string) {
     const direction = getSortDirection(columnId)
     if (direction === 'asc') return 'ascending'
     if (direction === 'desc') return 'descending'
-    return 'none'
+    return undefined
 }
 
 function getHeaderLabel(column: DataTableColumn<T>): string {
@@ -352,6 +415,14 @@ function getHeaderLabel(column: DataTableColumn<T>): string {
         })
     }
     return column.header
+}
+
+function getRowLabel(row: T): string | number {
+    return props.rowLabel?.(row)?.trim() || selection.getRowKey(row)
+}
+
+function getExpandLabel(row: T) {
+    return t(isRowExpanded(row) ? 'dataTable.collapseRow' : 'dataTable.expandRow', { row: getRowLabel(row) })
 }
 
 function handleSort(columnId: string) {
@@ -467,6 +538,25 @@ const rootClasses = computed(() =>
     ),
 )
 
+function getRootAttrs({
+    'aria-label': _label,
+    'aria-labelledby': _labelledby,
+    'aria-describedby': _describedby,
+    ...attrs
+}: HTMLAttributes) {
+    return attrs
+}
+
+function getGridName(attrs: HTMLAttributes) {
+    const label = attrs['aria-label'] || props.title || t('dataTable.label')
+    const titleReference = !attrs['aria-label'] && props.title && !slots.header ? titleId : undefined
+    return {
+        'aria-label': label,
+        'aria-labelledby': attrs['aria-labelledby'] || titleReference,
+        'aria-describedby': attrs['aria-describedby'],
+    }
+}
+
 const rootStyle = computed(() => {
     if (!props.virtualScroll?.enabled) return undefined
     return {
@@ -572,10 +662,10 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
 </script>
 
 <template>
-    <div ref="rootRef" :class="rootClasses" :style="rootStyle" role="grid" :aria-label="t('dataTable.label')">
+    <div v-bind="getRootAttrs($attrs)" ref="rootRef" :class="rootClasses" :style="rootStyle">
         <slot name="header">
             <div v-if="title || description" class="border-b-3 border-brutal px-6 py-4">
-                <h2 v-if="title" :class="titleClasses">
+                <h2 v-if="title" :id="titleId" :class="titleClasses">
                     {{ title }}
                 </h2>
                 <p v-if="description" :class="descriptionClasses">
@@ -610,7 +700,16 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
         </div>
 
         <!-- Table / Virtual Scroll -->
-        <div class="min-w-0">
+        <div
+            class="min-w-0"
+            role="grid"
+            v-bind="getGridName($attrs)"
+            :aria-rowcount="virtualRows?.count"
+            :aria-colcount="virtualRows ? visibleColumnCount : undefined"
+            :aria-multiselectable="selectable || undefined"
+            @keydown="moveGridFocus"
+            @focusout="clearGridPosition"
+        >
             <!-- 虚拟滚动启用时的布局 -->
             <template v-if="props.virtualScroll?.enabled">
                 <div :class="stickyHeaderClasses" data-table-sticky-header role="presentation">
@@ -622,13 +721,15 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                             class="grid border-b-3 border-brutal"
                             :style="{ gridTemplateColumns }"
                             role="row"
+                            :aria-rowindex="HEADER_ROW_INDEX"
                         >
-                            <div v-if="expandable" class="w-10 bg-brutal-muted px-2 py-3 text-center flex items-center justify-center font-bold" role="columnheader" data-table-width-key="expand" :style="{ position: 'sticky', left: `${getUtilityColumnOffset('expand')}px`, zIndex: DATA_TABLE_FIXED_COLUMN_Z_INDEX }">
-                                <span class="sr-only">Expand</span>
+                            <div v-if="expandable" class="w-10 bg-brutal-muted px-2 py-3 text-center flex items-center justify-center font-bold" role="columnheader" v-bind="getHeaderFocusAttrs(true)" data-table-width-key="expand" :style="{ position: 'sticky', left: `${getUtilityColumnOffset('expand')}px`, zIndex: DATA_TABLE_FIXED_COLUMN_Z_INDEX }">
+                                <span class="sr-only">{{ t('dataTable.expandColumn') }}</span>
                             </div>
-                            <div v-if="selectable" class="w-12 bg-brutal-muted px-4 py-3 text-center flex items-center justify-center" role="columnheader" data-table-width-key="select" :style="{ position: 'sticky', left: `${getUtilityColumnOffset('select')}px`, zIndex: DATA_TABLE_FIXED_COLUMN_Z_INDEX }">
+                            <div v-if="selectable" class="w-12 bg-brutal-muted px-4 py-3 text-center flex items-center justify-center" role="columnheader" v-bind="getHeaderFocusAttrs(!expandable)" data-table-width-key="select" :style="{ position: 'sticky', left: `${getUtilityColumnOffset('select')}px`, zIndex: DATA_TABLE_FIXED_COLUMN_Z_INDEX }">
                                 <Checkbox
                                     :checked="selection.isIndeterminate.value ? 'indeterminate' : selection.isAllSelected.value"
+                                    :aria-label="selectAllLabel"
                                     size="sm"
                                     class="cursor-pointer"
                                     @update:checked="handleToggleAll"
@@ -647,7 +748,8 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                                 role="columnheader"
                                 :data-table-width-key="`column:${column.id}`"
                                 :data-table-fixed-column="column.fixed ? column.id : undefined"
-                                :tabindex="sort.canSortColumn(column.id) ? 0 : undefined"
+                                v-bind="getHeaderFocusAttrs(!expandable && !selectable && column.id === visibleColumns[0]?.id, sort.canSortColumn(column.id))"
+                                :aria-label="getHeaderLabel(column)"
                                 :aria-sort="getAriaSort(column.id)"
                                 @click="sort.canSortColumn(column.id) ? handleSort(column.id) : undefined"
                                 @keydown.enter="sort.canSortColumn(column.id) ? handleHeaderKeydown(column.id, $event) : undefined"
@@ -688,6 +790,7 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                         :dynamic-height="props.virtualScroll.rowHeight === 'auto' || props.expandable"
                         role="rowgroup"
                         item-role="none"
+                        :aria-label="undefined"
                         class="w-full min-w-0 max-h-[400px] overflow-x-auto overflow-y-auto border-3 border-t-0 border-brutal"
                         data-table-horizontal-scroll
                         @scroll="handleHorizontalScroll"
@@ -695,22 +798,25 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                         <template #default="{ index: rowIndex }">
                             <div v-if="displayData[rowIndex]" class="flex flex-col w-full border-b border-brutal/30 last:border-b-0">
                                 <div
+                                    :ref="element => focusMountedGridRow(element, getVirtualRowIndex(rowIndex))"
                                     class="grid"
                                     :style="{ gridTemplateColumns, minWidth: virtualTableWidth ? `${virtualTableWidth}px` : undefined }"
                                     :class="getRowClasses(displayData[rowIndex])"
                                     role="row"
+                                    :aria-rowindex="getVirtualRowIndex(rowIndex)"
                                     :tabindex="rowClickable ? 0 : undefined"
-                                    :aria-selected="selection.selectedRows.value.has(selection.getRowKey(displayData[rowIndex])) || undefined"
+                                    :aria-selected="selectable ? selection.selectedRows.value.has(selection.getRowKey(displayData[rowIndex])) : undefined"
                                     :aria-expanded="expandable ? isRowExpanded(displayData[rowIndex]) : undefined"
                                     @click="handleRowClick(displayData[rowIndex], $event)"
                                     @keydown.enter="handleRowClick(displayData[rowIndex], $event)"
                                 >
-                                    <div v-if="expandable" :class="['w-10 px-2 py-3 text-center flex items-center justify-center', getFixedCellClasses(displayData[rowIndex], rowIndex, false)]" role="gridcell" :style="{ position: 'sticky', left: `${getUtilityColumnOffset('expand')}px`, zIndex: DATA_TABLE_FIXED_COLUMN_Z_INDEX }">
+                                    <div v-if="expandable" :class="['w-10 px-2 py-3 text-center flex items-center justify-center', getFixedCellClasses(displayData[rowIndex], rowIndex, false)]" role="gridcell" v-bind="gridCellAttrs()" :style="{ position: 'sticky', left: `${getUtilityColumnOffset('expand')}px`, zIndex: DATA_TABLE_FIXED_COLUMN_Z_INDEX }">
                                         <Button
                                             variant="ghost"
                                             size="sm"
                                             class="p-1 h-auto w-auto"
-                                            :aria-label="isRowExpanded(displayData[rowIndex]) ? 'Collapse row' : 'Expand row'"
+                                            :aria-label="getExpandLabel(displayData[rowIndex])"
+                                            :aria-expanded="isRowExpanded(displayData[rowIndex])"
                                             @click.stop="toggleExpandRow(displayData[rowIndex])"
                                         >
                                             <ChevronDown
@@ -723,9 +829,10 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                                             />
                                         </Button>
                                     </div>
-                                    <div v-if="selectable" :class="['w-12 px-4 py-3 text-center flex items-center justify-center', getFixedCellClasses(displayData[rowIndex], rowIndex, false)]" role="gridcell" :style="{ position: 'sticky', left: `${getUtilityColumnOffset('select')}px`, zIndex: DATA_TABLE_FIXED_COLUMN_Z_INDEX }">
+                                    <div v-if="selectable" :class="['w-12 px-4 py-3 text-center flex items-center justify-center', getFixedCellClasses(displayData[rowIndex], rowIndex, false)]" role="gridcell" v-bind="gridCellAttrs()" :style="{ position: 'sticky', left: `${getUtilityColumnOffset('select')}px`, zIndex: DATA_TABLE_FIXED_COLUMN_Z_INDEX }">
                                         <Checkbox
                                             :checked="selection.selectedRows.value.has(selection.getRowKey(displayData[rowIndex]))"
+                                            :aria-label="t('dataTable.selectRow', { row: getRowLabel(displayData[rowIndex]) })"
                                             size="sm"
                                             class="cursor-pointer"
                                             @update:checked="handleToggleRow(displayData[rowIndex])"
@@ -742,6 +849,7 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                                             zIndex: column.fixed ? DATA_TABLE_FIXED_COLUMN_Z_INDEX : undefined,
                                         }"
                                         role="gridcell"
+                                        v-bind="gridCellAttrs()"
                                         :data-table-fixed-column="column.fixed ? column.id : undefined"
                                     >
                                         <template v-if="column.type === 'expand'">
@@ -749,6 +857,8 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                                                 variant="ghost"
                                                 size="sm"
                                                 class="p-1 h-auto w-auto"
+                                                :aria-label="getExpandLabel(displayData[rowIndex])"
+                                                :aria-expanded="isRowExpanded(displayData[rowIndex])"
                                                 @click.stop="toggleExpandRow(displayData[rowIndex])"
                                             >
                                                 <ChevronDown
@@ -774,10 +884,12 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                                 <!-- Expanded Row -->
                                 <div
                                     v-if="expandable && isRowExpanded(displayData[rowIndex])"
+                                    :ref="element => focusMountedGridRow(element, getVirtualRowIndex(rowIndex) + 1)"
                                     class="bg-brutal-muted/30 p-4 border-t border-brutal/20"
                                     role="row"
+                                    :aria-rowindex="getVirtualRowIndex(rowIndex) + 1"
                                 >
-                                    <div :style="{ width: '100%' }" role="gridcell">
+                                    <div :style="{ width: '100%' }" role="gridcell" v-bind="gridCellAttrs()" :aria-colspan="visibleColumnCount">
                                         <slot name="expanded-row" :row="displayData[rowIndex]" :index="rowIndex" />
                                     </div>
                                 </div>
@@ -787,8 +899,8 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                     
                     <!-- Empty State for Virtual Scroll -->
                     <div v-else :class="emptyClasses" role="rowgroup">
-                        <div role="row">
-                            <div role="gridcell" class="w-full text-center py-8">
+                        <div role="row" :aria-rowindex="getVirtualRowIndex(0)">
+                            <div role="gridcell" v-bind="gridCellAttrs()" :aria-colspan="visibleColumnCount" class="w-full text-center py-8">
                                 <slot name="empty">
                                     <span class="inline-flex items-center justify-center border-3 border-brutal shadow-brutal p-3 bg-brutal-bg">
                                         <Inbox class="w-6 h-6" />
@@ -806,20 +918,21 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
             <template v-else>
                 <div v-if="stickyHeader" :class="stickyHeaderClasses" data-table-sticky-header role="presentation">
                     <div ref="stickyHeaderScrollRef" class="overflow-hidden" data-table-sticky-scroll @scroll="handleStickyHeaderScroll">
-                        <table class="table-fixed border-collapse" :style="nativeStickyTableWidth ? { width: `${nativeStickyTableWidth}px` } : undefined">
+                        <table role="presentation" class="table-fixed border-collapse" :style="nativeStickyTableWidth ? { width: `${nativeStickyTableWidth}px` } : undefined">
                             <colgroup>
                                 <col v-if="expandable" :style="{ width: `${getUtilityColumnWidth('expand')}px` }">
                                 <col v-if="selectable" :style="{ width: `${getUtilityColumnWidth('select')}px` }">
                                 <col v-for="column in visibleColumns" :key="column.id" :style="getNativeColumnWidthStyle(column) ? { width: getNativeColumnWidthStyle(column) } : undefined">
                             </colgroup>
-                            <thead>
-                                <tr>
-                                    <th v-if="expandable" class="w-10 bg-brutal-muted px-2 py-3 text-center" :style="{ position: 'sticky', left: `${getUtilityColumnOffset('expand')}px`, zIndex: DATA_TABLE_FIXED_COLUMN_Z_INDEX }">
-                                        <span class="sr-only">Expand</span>
+                            <thead role="rowgroup">
+                                <tr role="row">
+                                    <th v-if="expandable" role="columnheader" v-bind="getHeaderFocusAttrs(true)" class="w-10 bg-brutal-muted px-2 py-3 text-center" :style="{ position: 'sticky', left: `${getUtilityColumnOffset('expand')}px`, zIndex: DATA_TABLE_FIXED_COLUMN_Z_INDEX }">
+                                        <span class="sr-only">{{ t('dataTable.expandColumn') }}</span>
                                     </th>
-                                    <th v-if="selectable" class="w-12 bg-brutal-muted px-4 py-3 text-center" :style="{ position: 'sticky', left: `${getUtilityColumnOffset('select')}px`, zIndex: DATA_TABLE_FIXED_COLUMN_Z_INDEX }">
+                                    <th v-if="selectable" role="columnheader" v-bind="getHeaderFocusAttrs(!expandable)" class="w-12 bg-brutal-muted px-4 py-3 text-center" :style="{ position: 'sticky', left: `${getUtilityColumnOffset('select')}px`, zIndex: DATA_TABLE_FIXED_COLUMN_Z_INDEX }">
                                         <Checkbox
                                             :checked="selection.isIndeterminate.value ? 'indeterminate' : selection.isAllSelected.value"
+                                            :aria-label="selectAllLabel"
                                             size="sm"
                                             class="cursor-pointer"
                                             @update:checked="handleToggleAll"
@@ -837,7 +950,9 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                                             zIndex: column.fixed ? DATA_TABLE_FIXED_COLUMN_Z_INDEX : undefined,
                                         }"
                                         :data-table-fixed-column="column.fixed ? column.id : undefined"
-                                        :tabindex="sort.canSortColumn(column.id) ? 0 : undefined"
+                                        role="columnheader"
+                                        v-bind="getHeaderFocusAttrs(!expandable && !selectable && column.id === visibleColumns[0]?.id, sort.canSortColumn(column.id))"
+                                        :aria-label="getHeaderLabel(column)"
                                         :aria-sort="getAriaSort(column.id)"
                                         @click="sort.canSortColumn(column.id) ? handleSort(column.id) : undefined"
                                         @keydown.enter="sort.canSortColumn(column.id) ? handleHeaderKeydown(column.id, $event) : undefined"
@@ -866,21 +981,24 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                 </div>
 
                 <div ref="horizontalScrollRef" class="min-w-0 overflow-x-auto" data-table-horizontal-scroll @scroll="handleHorizontalScroll">
-            <table class="w-full border-collapse" data-table-width-key="table">
+            <table role="presentation" class="w-full border-collapse" data-table-width-key="table">
                 <!-- Header -->
                 <thead
                     :class="headerClasses"
                     data-table-original-header
+                    role="rowgroup"
                     :aria-hidden="stickyHeader ? 'true' : undefined"
+                    :inert="stickyHeader || undefined"
                     :style="stickyHeader ? { visibility: 'collapse' } : undefined"
                 >
-                    <tr>
-                        <th v-if="expandable" class="w-10 bg-brutal-muted px-2 py-3 text-center" data-table-width-key="expand" :style="{ position: 'sticky', left: `${getUtilityColumnOffset('expand')}px`, zIndex: DATA_TABLE_FIXED_COLUMN_Z_INDEX }">
-                            <span class="sr-only">Expand</span>
+                    <tr role="row">
+                        <th v-if="expandable" role="columnheader" v-bind="getHeaderFocusAttrs(true)" class="w-10 bg-brutal-muted px-2 py-3 text-center" data-table-width-key="expand" :style="{ position: 'sticky', left: `${getUtilityColumnOffset('expand')}px`, zIndex: DATA_TABLE_FIXED_COLUMN_Z_INDEX }">
+                            <span class="sr-only">{{ t('dataTable.expandColumn') }}</span>
                         </th>
-                        <th v-if="selectable" class="w-12 bg-brutal-muted px-4 py-3 text-center" data-table-width-key="select" :style="{ position: 'sticky', left: `${getUtilityColumnOffset('select')}px`, zIndex: DATA_TABLE_FIXED_COLUMN_Z_INDEX }">
+                        <th v-if="selectable" role="columnheader" v-bind="getHeaderFocusAttrs(!expandable)" class="w-12 bg-brutal-muted px-4 py-3 text-center" data-table-width-key="select" :style="{ position: 'sticky', left: `${getUtilityColumnOffset('select')}px`, zIndex: DATA_TABLE_FIXED_COLUMN_Z_INDEX }">
                             <Checkbox
                                 :checked="selection.isIndeterminate.value ? 'indeterminate' : selection.isAllSelected.value"
+                                :aria-label="selectAllLabel"
                                 size="sm"
                                 class="cursor-pointer"
                                 @update:checked="handleToggleAll"
@@ -902,7 +1020,8 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                             role="columnheader"
                             :data-table-width-key="`column:${column.id}`"
                             :data-table-fixed-column="column.fixed ? column.id : undefined"
-                            :tabindex="sort.canSortColumn(column.id) ? 0 : undefined"
+                            v-bind="getHeaderFocusAttrs(!expandable && !selectable && column.id === visibleColumns[0]?.id, sort.canSortColumn(column.id))"
+                            :aria-label="getHeaderLabel(column)"
                             :aria-sort="getAriaSort(column.id)"
                             @click="sort.canSortColumn(column.id) ? handleSort(column.id) : undefined"
                             @keydown.enter="sort.canSortColumn(column.id) ? handleHeaderKeydown(column.id, $event) : undefined"
@@ -931,7 +1050,7 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                 </thead>
 
                 <!-- Body -->
-                <tbody>
+                <tbody role="rowgroup">
                     <template v-if="displayData.length > 0">
                         <template
                             v-for="(row, rowIndex) in displayData"
@@ -942,17 +1061,18 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                                 :class="getRowClasses(row)"
                                 role="row"
                                 :tabindex="rowClickable ? 0 : undefined"
-                                :aria-selected="selection.selectedRows.value.has(selection.getRowKey(row)) || undefined"
+                                :aria-selected="selectable ? selection.selectedRows.value.has(selection.getRowKey(row)) : undefined"
                                 :aria-expanded="expandable ? isRowExpanded(row) : undefined"
                                 @click="handleRowClick(row, $event)"
                                 @keydown.enter="handleRowClick(row, $event)"
                             >
-                                <td v-if="expandable" :class="['w-10 px-2 py-3 text-center', getFixedCellClasses(row, rowIndex, false)]" role="gridcell" :data-table-width-key="rowIndex === 0 ? 'expand' : undefined" :style="{ position: 'sticky', left: `${getUtilityColumnOffset('expand')}px`, zIndex: DATA_TABLE_FIXED_COLUMN_Z_INDEX }">
+                                <td v-if="expandable" :class="['w-10 px-2 py-3 text-center', getFixedCellClasses(row, rowIndex, false)]" role="gridcell" v-bind="gridCellAttrs()" :data-table-width-key="rowIndex === 0 ? 'expand' : undefined" :style="{ position: 'sticky', left: `${getUtilityColumnOffset('expand')}px`, zIndex: DATA_TABLE_FIXED_COLUMN_Z_INDEX }">
                                     <Button
                                         variant="ghost"
                                         size="sm"
                                         class="p-1 h-auto w-auto"
-                                        :aria-label="isRowExpanded(row) ? 'Collapse row' : 'Expand row'"
+                                        :aria-label="getExpandLabel(row)"
+                                        :aria-expanded="isRowExpanded(row)"
                                         @click.stop="toggleExpandRow(row)"
                                     >
                                         <ChevronDown
@@ -965,9 +1085,10 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                                         />
                                     </Button>
                                 </td>
-                                <td v-if="selectable" :class="['w-12 px-4 py-3 text-center', getFixedCellClasses(row, rowIndex, false)]" role="gridcell" :data-table-width-key="rowIndex === 0 ? 'select' : undefined" :style="{ position: 'sticky', left: `${getUtilityColumnOffset('select')}px`, zIndex: DATA_TABLE_FIXED_COLUMN_Z_INDEX }">
+                                <td v-if="selectable" :class="['w-12 px-4 py-3 text-center', getFixedCellClasses(row, rowIndex, false)]" role="gridcell" v-bind="gridCellAttrs()" :data-table-width-key="rowIndex === 0 ? 'select' : undefined" :style="{ position: 'sticky', left: `${getUtilityColumnOffset('select')}px`, zIndex: DATA_TABLE_FIXED_COLUMN_Z_INDEX }">
                                     <Checkbox
                                         :checked="selection.selectedRows.value.has(selection.getRowKey(row))"
+                                        :aria-label="t('dataTable.selectRow', { row: getRowLabel(row) })"
                                         size="sm"
                                         class="cursor-pointer"
                                         @update:checked="handleToggleRow(row)"
@@ -989,12 +1110,15 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                                     :rowspan="getCellSpan(rowIndex, columnIndex)?.[0] || undefined"
                                     :colspan="getCellSpan(rowIndex, columnIndex)?.[1] || undefined"
                                     role="gridcell"
+                                    v-bind="gridCellAttrs()"
                                 >
                                     <template v-if="column.type === 'expand'">
                                         <Button
                                             variant="ghost"
                                             size="sm"
                                             class="p-1 h-auto w-auto"
+                                            :aria-label="getExpandLabel(row)"
+                                            :aria-expanded="isRowExpanded(row)"
                                             @click.stop="toggleExpandRow(row)"
                                         >
                                             <ChevronDown
@@ -1024,9 +1148,10 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                                 role="row"
                             >
                                 <td
-                                    :colspan="visibleColumns.length + (selectable ? 1 : 0) + (expandable ? 1 : 0)"
+                                    :colspan="visibleColumnCount"
                                     class="px-4 py-3"
                                     role="gridcell"
+                                    v-bind="gridCellAttrs()"
                                 >
                                     <slot name="expanded-row" :row="row" :index="rowIndex" />
                                 </td>
@@ -1034,11 +1159,12 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                         </template>
                     </template>
                     <template v-else>
-                        <tr>
+                        <tr role="row">
                             <td
-                                :colspan="visibleColumns.length + (selectable ? 1 : 0) + (expandable ? 1 : 0)"
+                                :colspan="visibleColumnCount"
                                 :class="emptyClasses"
                                 role="gridcell"
+                                v-bind="gridCellAttrs()"
                             >
                                 <slot name="empty">
                                     <span class="inline-flex items-center justify-center border-3 border-brutal shadow-brutal p-3">

@@ -1,4 +1,4 @@
-import { computed, watch, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue'
+import { computed, watch, toValue, type ComputedRef, type DeepReadonly, type MaybeRefOrGetter } from 'vue'
 import type { DataTableColumn, DataTableFilterState, DataTableFilterValue } from '@/types/data-table'
 import { useDataTableFilter, type UseDataTableFilterReturn } from '@/composables/useDataTableFilter'
 import { useDataTableSortModel } from '@/composables/useDataTableSort'
@@ -21,6 +21,7 @@ export interface UseDataTablePipelineReturn<T extends object> {
     filteredData: ComputedRef<T[]>
     sortedData: ComputedRef<T[]>
     totalFilteredItems: ComputedRef<number>
+    hasActiveFilter: ComputedRef<boolean>
     activeColumnId: ComputedRef<string | null>
     filter: UseDataTableFilterReturn<T>
     sort: ReturnType<typeof useDataTableSortModel<T>>
@@ -34,11 +35,11 @@ interface RowKeySnapshot {
     keys: ReadonlySet<string | number>
 }
 
-function isFilterValueEmpty(value: DataTableFilterValue, filterType: DataTableColumn['filterType']): boolean {
+function isFilterValueEmpty(value: DeepReadonly<DataTableFilterValue>, filterType: DataTableColumn['filterType']): boolean {
     if (value === null || value === undefined) return true
     if (value === '') return filterType !== 'select'
     if (Array.isArray(value)) return value.length === 0
-    if (typeof value === 'object' && !(value instanceof Date)) return !value.start && !value.end
+    if (typeof value === 'object' && 'start' in value) return !value.start && !value.end
     return false
 }
 
@@ -54,6 +55,13 @@ export function useDataTablePipeline<T extends object>(
 
     const filteredData = computed(() => filter.filteredData(rawData.value))
     const totalFilteredItems = computed(() => filteredData.value.length)
+    const hasActiveFilter = computed(() => {
+        if (!toValue(options.filterable)) return false
+        const { global, columns } = filter.filterState.value
+        return Boolean(global?.trim()) || toValue(options.columns).some(
+            column => !column.hidden && !isFilterValueEmpty(columns[column.id], column.filterType),
+        )
+    })
 
     const sort = useDataTableSortModel<T>({
         columns: () => toValue(options.columns),
@@ -125,6 +133,7 @@ export function useDataTablePipeline<T extends object>(
         filteredData,
         sortedData,
         totalFilteredItems,
+        hasActiveFilter,
         activeColumnId,
         filter,
         sort,

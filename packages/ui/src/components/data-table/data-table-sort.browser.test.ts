@@ -38,7 +38,7 @@ describe('DataTable sorting and pagination', () => {
         }))
 
         try {
-            const header = element.querySelector<HTMLElement>('th[aria-sort]')!
+            const header = element.querySelector<HTMLElement>('th[tabindex="0"]')!
             const firstPage = element.querySelector<HTMLButtonElement>('button[aria-label="第一页"]')!
             const nextPage = element.querySelector<HTMLButtonElement>('button[aria-label="下一页"]')!
 

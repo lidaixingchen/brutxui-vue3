@@ -19,6 +19,7 @@ const content = {
                 loading: { zh: '显示加载遮罩和 loading 插槽内容。', en: 'Displays the loading overlay and the loading slot content.' },
                 emptyMessage: { zh: '无数据状态的提示文本；未提供或为空字符串时使用当前语言的 dataTable.noData。', en: 'The empty-state message; when omitted or empty, the localized dataTable.noData message is used.' },
                 rowKey: { zh: '提供行的唯一稳定标识字段或取值函数；行渲染、虚拟行测量、选择与展开共用解析后的字符串或数字键。', en: 'Provide a unique, stable row-key field or accessor. Rendering, virtual row measurement, selection, and expansion use the resolved string or number key.' },
+                rowLabel: { zh: '返回选择和展开操作使用的行名称，例如商品名。省略或返回空白文本时使用 rowKey 对应的行标识。', en: 'Return a row name for selection and expansion controls, such as a product name. The resolved row key is used when the function is omitted or returns blank text.' },
                 rowClickable: { zh: '使行可通过鼠标点击或 Enter 键触发 row-click 事件。', en: 'Makes a row activate the row-click event through pointer click or the Enter key.' },
                 title: { zh: '未提供 header 插槽时显示在表格头部的标题。', en: 'The heading shown above the table when the header slot is not supplied.' },
                 description: { zh: '未提供 header 插槽时显示在标题下方的说明文本。', en: 'The supporting text shown below the heading when the header slot is not supplied.' },

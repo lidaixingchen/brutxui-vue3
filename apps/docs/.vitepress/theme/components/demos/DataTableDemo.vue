@@ -75,7 +75,9 @@ function goNextPage() {
         ref="tableRef"
         :data="users"
         :columns="columns"
-        :row-key="'id'"
+        row-key="id"
+        :row-label="user => user.name"
+        class="[&_th]:whitespace-nowrap"
         sortable
         filterable
         selectable

@@ -54,8 +54,8 @@ function setDate(input: HTMLInputElement, date: string) {
     input.dispatchEvent(new Event('input', { bubbles: true }))
 }
 
-async function openColumnFilter(columnId: string) {
-    const trigger = page.getByRole('button', { name: `Filter ${columnId}` }).element() as HTMLElement
+async function openColumnFilter(columnLabel: string) {
+    const trigger = page.getByRole('button', { name: `筛选 ${columnLabel}` }).element() as HTMLElement
     trigger.focus()
     await userEvent.keyboard('{Enter}')
     await expect.element(page.getByRole('dialog')).toBeVisible()
@@ -74,7 +74,7 @@ describe('独立使用 DataTableColumnFilter', () => {
                 'onUpdate:filterState': (...args) => updates.push(args),
             }),
         }))
-        await openColumnFilter('group')
+        await openColumnFilter('分组')
         const alpha = page.getByRole('checkbox', { name: '甲组' })
         const beta = page.getByRole('checkbox', { name: '乙组' })
         await expect.element(alpha).toBeChecked()
@@ -112,7 +112,7 @@ describe('独立使用 DataTableColumnFilter', () => {
                 },
             }),
         }))
-        await openColumnFilter('date')
+        await openColumnFilter('日期')
         const dialog = page.getByRole('dialog')
         const start = dialog.getByPlaceholder('开始日期').element() as HTMLInputElement
         const end = dialog.getByPlaceholder('结束日期').element() as HTMLInputElement
@@ -159,7 +159,7 @@ it('保存独立的筛选快照并应用调用方重新提交的选项和日期'
 describe.each(layouts)('DataTable $name的复合列筛选', (layout) => {
     it('同一渲染周期清除最后一个选项后，可以选择另一选项', async () => {
         const { filter, filters } = mountTable(layout)
-        await openColumnFilter('group')
+        await openColumnFilter('分组')
         const alpha = page.getByRole('checkbox', { name: '甲组' })
         const beta = page.getByRole('checkbox', { name: '乙组' })
         await alpha.click()
@@ -193,7 +193,7 @@ describe.each(layouts)('DataTable $name的复合列筛选', (layout) => {
         const start = new Date(2026, 4, 1)
         const end = new Date(2026, 6, 1)
         filter.setFilterState({ columns: { date: { start, end } } })
-        await openColumnFilter('date')
+        await openColumnFilter('日期')
         const dialog = page.getByRole('dialog')
         await expect.element(dialog.getByPlaceholder('开始日期')).toHaveValue('2026-05-01')
         await expect.element(dialog.getByPlaceholder('结束日期')).toHaveValue('2026-07-01')
@@ -210,7 +210,7 @@ describe.each(layouts)('DataTable $name的复合列筛选', (layout) => {
         const { filter, filters } = mountTable(layout)
         const global = '记录'
         filter.setFilterState({ global, columns: { group: ['A', 'B'] } })
-        await openColumnFilter('date')
+        await openColumnFilter('日期')
         const dialog = page.getByRole('dialog')
         const start = dialog.getByPlaceholder('开始日期').element() as HTMLInputElement
         const end = dialog.getByPlaceholder('结束日期').element() as HTMLInputElement

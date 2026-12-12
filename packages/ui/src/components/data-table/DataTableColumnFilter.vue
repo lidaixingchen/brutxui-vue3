@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, type DeepReadonly } from 'vue'
+import { computed, nextTick, useId, type DeepReadonly } from 'vue'
 import { useLocale } from '@/composables/useLocale'
 import { formatDate } from '@/lib/date'
 import { isSameDataTableFilterOption } from '@/lib/data-table-utils'
@@ -28,6 +28,8 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useLocale()
+const titleId = useId()
+const filterTitle = computed(() => t('dataTable.filterTitle', { label: props.headerLabel }))
 
 type ColumnFilterUpdate = DataTableFilterValue | ((current: DeepReadonly<DataTableFilterValue>) => DataTableFilterValue)
 
@@ -148,15 +150,15 @@ function resetColumnFilter() {
                 variant="default"
                 size="icon"
                 class="h-6 w-6 p-0 border-3 shadow-none focus-visible:ring-1 focus-visible:ring-brutal-ring focus-visible:ring-offset-2 focus-visible:ring-offset-brutal-bg focus-visible:outline-hidden"
-                :aria-label="`Filter ${column.id}`"
+                :aria-label="filterTitle"
                 @click.stop
             >
                 <Filter class="h-3 w-3" />
             </Button>
         </PopoverTrigger>
-        <PopoverContent class="w-64 p-3 bg-brutal-bg border-3 border-brutal shadow-brutal flex flex-col gap-2 z-popover">
-            <div class="font-bold text-xs text-brutal-fg mb-1">
-                {{ t('dataTable.filterTitle', { label: headerLabel }) }}
+        <PopoverContent :aria-labelledby="titleId" class="w-64 p-3 bg-brutal-bg border-3 border-brutal shadow-brutal flex flex-col gap-2 z-popover">
+            <div :id="titleId" class="font-bold text-xs text-brutal-fg mb-1">
+                {{ filterTitle }}
             </div>
             
             <!-- Text Match -->
@@ -164,6 +166,7 @@ function resetColumnFilter() {
                 <Input
                     v-model="textVal"
                     size="sm"
+                    :aria-label="filterTitle"
                     :placeholder="t('dataTable.filterSearchPlaceholder')"
                     clearable
                 />
@@ -175,7 +178,7 @@ function resetColumnFilter() {
                     :model-value="selectKey"
                     @update:model-value="handleSelectChange"
                 >
-                    <SelectTrigger size="sm" class="w-full">
+                    <SelectTrigger size="sm" class="w-full" :aria-label="filterTitle">
                         <SelectValue :placeholder="t('dataTable.filterAll')" />
                     </SelectTrigger>
                     <SelectContent class="z-dropdown">
@@ -216,6 +219,7 @@ function resetColumnFilter() {
                         :model-value="formatDateInput(dateRange?.start)"
                         type="date"
                         size="sm"
+                        :aria-label="t('dataTable.filterStartDate')"
                         :placeholder="t('dataTable.filterStartDate')"
                         @update:model-value="val => handleDateRangeChange('start', val)"
                     />
@@ -224,6 +228,7 @@ function resetColumnFilter() {
                         :model-value="formatDateInput(dateRange?.end)"
                         type="date"
                         size="sm"
+                        :aria-label="t('dataTable.filterEndDate')"
                         :placeholder="t('dataTable.filterEndDate')"
                         @update:model-value="val => handleDateRangeChange('end', val)"
                     />

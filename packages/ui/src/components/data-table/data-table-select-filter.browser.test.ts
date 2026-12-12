@@ -54,7 +54,7 @@ describe('DataTable 列选项筛选', () => {
         const otherRow = page.getByText(data[1].label, { exact: true })
         const value = filterType === 'select' ? emptyStringOption.value : [emptyStringOption.value]
 
-        await page.getByRole('button', { name: 'Filter status' }).click()
+        await page.getByRole('button', { name: '筛选 状态' }).click()
         if (filterType === 'select') {
             await trigger.click()
             await page.getByRole('option', { name: emptyStringOption.label, exact: true }).click()
@@ -97,7 +97,7 @@ describe('DataTable 列选项筛选', () => {
         const otherRow = page.getByText(rows[2].label, { exact: true })
         const option = (label: string) => listbox.getByRole('option', { name: label, exact: true })
 
-        await page.getByRole('button', { name: 'Filter status' }).click()
+        await page.getByRole('button', { name: '筛选 状态' }).click()
         await expect.element(trigger).toHaveTextContent(allOption)
         await trigger.click()
         await expect.element(option(allOption)).toHaveAttribute('aria-selected', 'true')
@@ -149,7 +149,7 @@ describe('DataTable 列选项筛选', () => {
         const stringRow = page.getByText(rows[1].label, { exact: true })
         const otherRow = page.getByText(rows[2].label, { exact: true })
 
-        await page.getByRole('button', { name: 'Filter status' }).click()
+        await page.getByRole('button', { name: '筛选 状态' }).click()
         const dialog = page.getByRole('dialog')
         const numericZero = dialog.getByRole('checkbox', { name: numericZeroOption.label, exact: true })
         const stringZero = dialog.getByRole('checkbox', { name: stringZeroOption.label, exact: true })

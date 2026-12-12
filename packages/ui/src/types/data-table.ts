@@ -67,6 +67,8 @@ export interface DataTableProps<T extends object> {
     loading?: boolean
     emptyMessage?: string
     rowKey: keyof T | ((row: T) => string | number)
+    /** 行操作使用的业务名称，省略时使用行标识 */
+    rowLabel?: (row: T) => string | undefined
     rowClickable?: boolean
     title?: string
     description?: string

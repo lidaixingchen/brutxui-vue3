@@ -25,6 +25,9 @@ const props = withDefaults(defineProps<VirtualScrollProps<T>>(), {
 const emit = defineEmits<VirtualScrollEmits>()
 
 const { t } = useLocale()
+const hasItemSemantics = computed(() => props.itemRole !== 'none' && props.itemRole !== 'presentation')
+const unnamedRoles = new Set(['none', 'presentation', 'generic', 'rowgroup'])
+const defaultLabel = computed(() => unnamedRoles.has(props.role) ? undefined : t('virtualScroll.label'))
 
 const parentRef = ref<HTMLElement | null>(null)
 const contentRef = ref<HTMLElement | null>(null)
@@ -274,8 +277,8 @@ defineExpose({ scrollToIndex, measureElement, measure, virtualizer: virtualizerR
     <div
         v-if="isAvailable === false"
         :class="rootClasses"
-        role="list"
-        :aria-label="t('virtualScroll.label')"
+        :role="props.role"
+        :aria-label="defaultLabel"
     >
         <div class="flex items-center justify-center p-8 text-brutal-fg/50">
             <p class="font-bold">
@@ -288,7 +291,7 @@ defineExpose({ scrollToIndex, measureElement, measure, virtualizer: virtualizerR
         ref="parentRef"
         :class="rootClasses"
         :role="props.role"
-        :aria-label="t('virtualScroll.label')"
+        :aria-label="defaultLabel"
     >
         <!-- 加载中状态 -->
         <div v-if="isAvailable === null && slots.loading" class="flex items-center justify-center p-8">
@@ -326,8 +329,8 @@ defineExpose({ scrollToIndex, measureElement, measure, virtualizer: virtualizerR
                     transform: `translateY(${virtualRow.start}px)`,
                 }"
                 :role="props.itemRole"
-                :aria-setsize="items.length"
-                :aria-posinset="virtualRow.index + 1"
+                :aria-setsize="hasItemSemantics ? items.length : undefined"
+                :aria-posinset="hasItemSemantics ? virtualRow.index + 1 : undefined"
             >
                 <slot
                     :item="items[virtualRow.index]"

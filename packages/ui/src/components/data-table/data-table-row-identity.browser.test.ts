@@ -140,11 +140,19 @@ describe('DataTable row identity', () => {
 
     it('measures confirmed expansion and keeps rejected requests out of the virtual row layout', async () => {
         const [first, second, third] = rows
-        const { expandedKeys, proposals, instance, inputFor, expandedId, toggleFor, virtualItem, waitForLayout } =
+        const { root, expandedKeys, proposals, instance, inputFor, expandedId, toggleFor, virtualItem, waitForLayout } =
             mountTable(true, { expandedKeys: new Set([first.id]) })
+        const grid = root.querySelector('[role="grid"]')
+        const rowIndexes = () => Array.from(
+            root.querySelectorAll('[role="row"][aria-rowindex]'),
+            row => Number(row.getAttribute('aria-rowindex')),
+        )
 
         await expect.poll(() => expandedId()).toBe(String(first.id))
         await waitForLayout([first.id, second.id, third.id])
+        expect(grid?.getAttribute('aria-rowcount')).toBe(String(PAGE_SIZE + 2))
+        expect(rowIndexes()).toEqual([1, 2, 3, 4, 5])
+        expect(inputFor(second.id)?.closest('[role="row"]')?.getAttribute('aria-rowindex')).toBe('4')
         const expandedHeight = virtualItem(first.id).offsetHeight
         toggleFor(first.id).click()
         await nextTick()
@@ -163,6 +171,8 @@ describe('DataTable row identity', () => {
         await waitForLayout([first.id, second.id, third.id])
         expect(instance.value!.expand.isRowExpanded(first)).toBe(false)
         expect(instance.value!.expand.isRowExpanded(second)).toBe(true)
+        expect(rowIndexes()).toEqual([1, 2, 3, 4, 5])
+        expect(inputFor(second.id)?.closest('[role="row"]')?.getAttribute('aria-rowindex')).toBe('3')
         expect(virtualItem(first.id).offsetHeight).toBeLessThan(expandedHeight)
     })
 

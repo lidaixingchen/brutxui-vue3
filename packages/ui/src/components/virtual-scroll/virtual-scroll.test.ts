@@ -135,6 +135,17 @@ describe('VirtualScroll', () => {
         expect(wrapper.attributes('aria-label')).toBe('virtualScroll.label')
     })
 
+    it('names custom collection roles and preserves the provided label', async () => {
+        const wrapper = mountComponent({ props: { items: mockItems, role: 'listbox', itemRole: 'option' } })
+        await flushPromises()
+        expect(wrapper.attributes('aria-label')).toBe('virtualScroll.label')
+
+        await wrapper.setProps({ role: 'tree', itemRole: 'treeitem', 'aria-label': 'Projects' })
+        expect(wrapper.attributes('aria-label')).toBe('Projects')
+        await wrapper.setProps({ role: 'rowgroup', 'aria-label': undefined })
+        expect(wrapper.attributes('aria-label')).toBeUndefined()
+    })
+
     it('exposes scrollToIndex method', async () => {
         const wrapper = mountComponent({
             props: {
@@ -179,6 +190,20 @@ describe('VirtualScroll', () => {
         expect(scrollToIndexMock).toHaveBeenNthCalledWith(1, 0)
         expect(scrollToIndexMock).toHaveBeenNthCalledWith(2, 42)
         expect(scrollToIndexMock).toHaveBeenNthCalledWith(3, 99)
+    })
+
+    it.each(['none', 'presentation'])('仅在有列表项语义时提供集合位置，装饰角色 %s 保留内部行语义', async (itemRole) => {
+        const wrapper = mountComponent({ props: { items: mockItems } })
+        await flushPromises()
+        const first = wrapper.get('[role="listitem"]')
+        expect(first.attributes('aria-setsize')).toBe(String(mockItems.length))
+        expect(first.attributes('aria-posinset')).toBe('1')
+
+        await wrapper.setProps({ itemRole, role: 'rowgroup' })
+        const row = wrapper.get(`[role="${itemRole}"]`)
+        expect(row.attributes('aria-setsize')).toBeUndefined()
+        expect(row.attributes('aria-posinset')).toBeUndefined()
+        expect(wrapper.attributes('aria-label')).toBeUndefined()
     })
 
     it('applies item variant classes for striped variant based on index', async () => {

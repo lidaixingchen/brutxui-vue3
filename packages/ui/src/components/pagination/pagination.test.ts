@@ -360,7 +360,7 @@ describe('Pagination', () => {
             expect(input.exists()).toBe(true)
 
             await input.setValue('5')
-            await input.trigger('keyup.enter')
+            await input.trigger('keydown.enter')
 
             expect(wrapper.emitted('update:modelValue')).toBeTruthy()
             expect(wrapper.emitted('update:modelValue')![0]).toEqual([5])
@@ -375,12 +375,12 @@ describe('Pagination', () => {
 
             // Invalid non-numeric input
             await input.setValue('abc')
-            await input.trigger('keyup.enter')
+            await input.trigger('keydown.enter')
             expect(wrapper.emitted('update:modelValue')).toBeFalsy()
 
             // Out of bounds page number
             await input.setValue('15')
-            await input.trigger('keyup.enter')
+            await input.trigger('keydown.enter')
             expect(wrapper.emitted('update:modelValue')).toBeFalsy()
         })
     })

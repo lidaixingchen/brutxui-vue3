@@ -47,7 +47,7 @@ describe('DataTable', () => {
             expandedRowKeys: Readonly<{ value: ReadonlySet<number> }>
         }
 
-        await wrapper.get('button[aria-label="Expand row"]').trigger('click')
+        await wrapper.get('button[aria-label="Expand 1"]').trigger('click')
         expect(expand.isRowExpanded(first)).toBe(true)
 
         const controlled = ref(new Set([second.id]))
@@ -165,7 +165,7 @@ describe('DataTable', () => {
             columns: testColumns,
             rowKey: 'id',
         })
-        expect(wrapper.attributes('role')).toBe('grid')
+        expect(wrapper.find('[role="grid"]').exists()).toBe(true)
     })
 
     it('renders checkbox when selectable', () => {
@@ -419,8 +419,8 @@ describe('DataTable visual compliance', () => {
             expect(cell.text()).toBe(name)
             expect(cell.classes().includes('bg-brutal-accent-subtle')).toBe(ascending)
             for (const header of wrapper.findAll('th')) {
-                expect(header.attributes('aria-sort')).toBe(ascending ? 'ascending' : 'none')
-                expect(header.attributes('tabindex')).toBe(sortable ? '0' : undefined)
+                expect(header.attributes('aria-sort')).toBe(ascending ? 'ascending' : undefined)
+                expect(header.attributes('tabindex')).toBe('0')
                 expect(header.text()).toBe(`Name ${sortable ? 'sortable' : 'static'} ${ascending ? 'asc' : 'none'}`)
                 expect(header.classes().includes('bg-brutal-accent')).toBe(ascending)
             }
@@ -520,10 +520,10 @@ describe('DataTable visual compliance', () => {
         expect(stickyHeader.classes()).toContain('z-sticky')
         expect(stickyHeader.element.contains(bodyScroll.element)).toBe(false)
         expect(wrapper.find('[data-table-original-header]').attributes('aria-hidden')).toBe('true')
-        expect(stickyHeader.find('[aria-label="Filter name"]').exists()).toBe(true)
+        expect(stickyHeader.find('[aria-label="Filter Name"]').exists()).toBe(true)
         expect(stickyHeader.text()).not.toContain('Age')
 
-        await stickyHeader.find('th[aria-sort]').trigger('click')
+        await stickyHeader.find('th[tabindex="0"]').trigger('click')
         await nextTick()
         expect(wrapper.emitted('sort')?.[0]).toEqual(['name', 'asc'])
         expect(wrapper.find('[data-table-sticky-header] th[aria-sort]').attributes('aria-sort')).toBe('ascending')
@@ -1025,7 +1025,7 @@ describe('DataTable features and edge cases', () => {
         const wrapper = mountDataTable({ data: testData, columns: textCols, rowKey: 'id', filterable: true })
         ;(wrapper.vm as any).filter.setFilterState({ global: '', columns: { name: 123 } })
         await nextTick()
-        await wrapper.get('[aria-label="Filter name"]').trigger('click')
+        await wrapper.get('[aria-label="Filter Name"]').trigger('click')
         await nextTick()
         const content = document.body.querySelector<HTMLElement>('[role="dialog"]')
         const input = content?.querySelector<HTMLInputElement>('input')
@@ -1229,8 +1229,8 @@ describe('DataTable filter UI binding links', () => {
         { id: 'email', header: 'Email', accessorKey: 'email', filterType: 'date-range' },
     ]
 
-    function openColumnFilter(wrapper: ReturnType<typeof mountDataTable>, columnId: string) {
-        return wrapper.get(`[aria-label="Filter ${columnId}"]`).trigger('click')
+    function openColumnFilter(wrapper: ReturnType<typeof mountDataTable>, columnLabel: string) {
+        return wrapper.get(`[aria-label="Filter ${columnLabel}"]`).trigger('click')
     }
 
     function popoverInput(): HTMLInputElement {
@@ -1252,7 +1252,7 @@ describe('DataTable filter UI binding links', () => {
 
     it('native table: text column filter via popover UI', async () => {
         const wrapper = mountDataTable({ data: testData, columns: filterCols, rowKey: 'id', filterable: true })
-        await openColumnFilter(wrapper, 'name')
+        await openColumnFilter(wrapper, 'Name')
         await nextTick()
         const input = popoverInput()
         input.value = 'Bob'
@@ -1271,7 +1271,7 @@ describe('DataTable filter UI binding links', () => {
             filterable: true,
             virtualScroll: { enabled: true, rowHeight: 'auto' },
         })
-        await openColumnFilter(wrapper, 'name')
+        await openColumnFilter(wrapper, 'Name')
         await nextTick()
         const input = popoverInput()
         input.value = 'Alice'
@@ -1296,7 +1296,7 @@ describe('DataTable filter UI binding links', () => {
         expect(wrapper.findAll('[role="row"]')).toHaveLength(1)
 
         // 再设 age 多选过滤 = 25（Alice）：global='Bob' AND age=25 → 0 行
-        await openColumnFilter(wrapper, 'age')
+        await openColumnFilter(wrapper, 'Age')
         await nextTick()
         const content = document.body.querySelector<HTMLElement>('[role="dialog"]')
         expect(content).not.toBeNull()
@@ -1315,7 +1315,7 @@ describe('DataTable filter UI binding links', () => {
 
     it('native table: multi-select column filter via popover UI', async () => {
         const wrapper = mountDataTable({ data: testData, columns: filterCols, rowKey: 'id', filterable: true })
-        await openColumnFilter(wrapper, 'age')
+        await openColumnFilter(wrapper, 'Age')
         await nextTick()
         const content = document.body.querySelector<HTMLElement>('[role="dialog"]')
         expect(content).not.toBeNull()
@@ -1344,7 +1344,7 @@ describe('DataTable filter UI binding links', () => {
             rowKey: 'id',
             filterable: true,
         })
-        await openColumnFilter(wrapper, 'date')
+        await openColumnFilter(wrapper, 'Date')
         await nextTick()
         const inputs = document.body.querySelectorAll<HTMLInputElement>('[role="dialog"] input')
         expect(inputs.length).toBe(2)
@@ -1378,7 +1378,7 @@ describe('DataTable filter UI binding links', () => {
             rowKey: 'id',
             filterable: true,
         })
-        await openColumnFilter(wrapper, 'date')
+        await openColumnFilter(wrapper, 'Date')
         await nextTick()
         const inputs = document.body.querySelectorAll<HTMLInputElement>('[role="dialog"] input')
         expect(inputs.length).toBe(2)
@@ -1421,7 +1421,7 @@ describe('DataTable sortable filter keyboard bubbling', () => {
             document.body.appendChild(wrapper.element)
 
             try {
-                const filterButton = wrapper.get<HTMLButtonElement>('[aria-label="Filter name"]').element
+                const filterButton = wrapper.get<HTMLButtonElement>('[aria-label="Filter Name"]').element
                 filterButton.focus()
                 expect(document.activeElement).toBe(filterButton)
 
@@ -1457,7 +1457,7 @@ describe('DataTable sortable filter keyboard bubbling', () => {
             document.body.appendChild(wrapper.element)
 
             try {
-                const header = wrapper.get<HTMLElement>('[data-table-width-key="column:name"][aria-sort]').element
+                const header = wrapper.get<HTMLElement>('[data-table-width-key="column:name"][tabindex="0"]').element
                 header.focus()
                 expect(document.activeElement).toBe(header)
 

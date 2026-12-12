@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from '@lucide/vue'
 import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
@@ -91,6 +91,15 @@ const layoutComponents = computed(() => {
 
 // 跳转输入值
 const jumpValue = ref('')
+const jumpRangeId = useId()
+const jumpAttempted = ref(false)
+const jumpPage = computed(() => {
+    const value = jumpValue.value.trim()
+    if (!/^\d+$/.test(value)) return undefined
+    const page = Number(value)
+    return page >= FIRST_PAGE && page <= computedTotalPages.value ? page : undefined
+})
+const jumpInvalid = computed(() => jumpAttempted.value && jumpPage.value === undefined)
 const pageSizeMenuOpen = ref(false)
 
 function range(start: number, end: number) {
@@ -241,12 +250,21 @@ function onPageSizeChange(size: number) {
     }
 }
 
-function onJumpToPage() {
-    const page = parseInt(jumpValue.value, 10)
-    if (!isNaN(page) && page >= FIRST_PAGE && page <= computedTotalPages.value) {
-        emit('update:modelValue', page)
-        jumpValue.value = ''
-    }
+function updateJumpValue(value: string) {
+    jumpValue.value = value
+    jumpAttempted.value = false
+}
+
+function onJumpToPage(event: KeyboardEvent) {
+    if (event.isComposing) return
+    event.preventDefault()
+    if (props.disabled || computedTotalPages.value < FIRST_PAGE) return
+
+    jumpAttempted.value = true
+    if (jumpPage.value === undefined) return
+
+    onPageChange(jumpPage.value)
+    updateJumpValue('')
 }
 </script>
 
@@ -386,13 +404,23 @@ function onJumpToPage() {
         >
             <span class="whitespace-nowrap text-sm text-brutal-fg">{{ t('pagination.goto') }}</span>
             <Input
-                v-model="jumpValue"
+                :model-value="jumpValue"
                 size="sm"
                 class="w-16 font-mono text-center"
-                :disabled="disabled"
+                :disabled="disabled || computedTotalPages < FIRST_PAGE"
                 :placeholder="''"
-                @keyup.enter="onJumpToPage"
+                :aria-label="t('pagination.jumpInputLabel')"
+                :aria-describedby="jumpRangeId"
+                :aria-invalid="jumpInvalid || undefined"
+                inputmode="numeric"
+                @update:model-value="updateJumpValue"
+                @keydown.enter="onJumpToPage"
             />
+            <span :id="jumpRangeId" class="sr-only">
+                {{ computedTotalPages < FIRST_PAGE
+                    ? t('pagination.jumpInputUnavailable')
+                    : t('pagination.jumpInputRange', { min: FIRST_PAGE, max: computedTotalPages }) }}
+            </span>
             <span
                 v-if="t('pagination.pageClassifier')"
                 class="whitespace-nowrap text-sm text-brutal-fg"
