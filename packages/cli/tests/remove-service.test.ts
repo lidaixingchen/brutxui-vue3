@@ -14,6 +14,7 @@ import {
 } from '../src/lib/services/remove-service.js';
 import { ProjectContext } from '../src/lib/project-context.js';
 import { MemoryFileSystemAdapter } from '../src/lib/fs/memory-fs.js';
+import type { BufferEncoding } from '../src/lib/fs/file-system-adapter.js';
 
 const defaultConfig: BrutalistConfig = {
     $schema: 'https://example.com/schema.json',
@@ -162,22 +163,28 @@ class DeferredRemovalFailureFileSystemAdapter extends MemoryFileSystemAdapter {
 
 class RollbackFailureFileSystemAdapter extends MemoryFileSystemAdapter {
     readonly failure = new Error('injected removal failure');
-    private removals = 0;
+    private removalFailed = false;
+    private rollbackFailed = false;
 
     constructor(private readonly failedPath: string) {
         super();
     }
 
     override async remove(targetPath: string, options = {}): Promise<void> {
-        if (path.resolve(targetPath) === this.failedPath) {
-            this.removals += 1;
-            if (this.removals === 1) {
-                throw this.failure;
-            }
-            throw new Error('injected rollback failure');
+        if (path.resolve(targetPath) === this.failedPath && !this.removalFailed) {
+            this.removalFailed = true;
+            throw this.failure;
         }
 
         await super.remove(targetPath, options);
+    }
+
+    override async readFile(filePath: string, encoding?: BufferEncoding): Promise<string> {
+        if (this.removalFailed && !this.rollbackFailed && path.resolve(path.dirname(filePath)) === this.failedPath) {
+            this.rollbackFailed = true;
+            throw new Error('injected rollback failure');
+        }
+        return super.readFile(filePath, encoding);
     }
 }
 

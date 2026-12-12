@@ -395,10 +395,11 @@ describe('add service', () => {
     it('allows the caller to finish a failed automatic rollback before starting another write', async () => {
         const targetPath = await context.resolveTargetPath(badgeItem.files[0].path);
         await fs.outputFile(targetPath, 'original source');
-        const remove = context.fs.remove.bind(context.fs);
-        const removeSpy = vi.spyOn(context.fs, 'remove').mockImplementation(async (file, options) => {
-            if (file === targetPath) throw new Error('file is busy');
-            return await remove(file, options);
+        const realTarget = await fs.realpath(targetPath);
+        const write = context.fs.writeFile.bind(context.fs);
+        const writeSpy = vi.spyOn(context.fs, 'writeFile').mockImplementation(async (file, content, encoding) => {
+            if (file === realTarget && String(content) === 'original source') throw new Error('file is busy');
+            return await write(file, content, encoding);
         });
 
         const originalError = Object.freeze(new Error('batch failed'));
@@ -407,7 +408,7 @@ describe('add service', () => {
             callbacks: { onProgress: ({ index }) => { if (index > 0) throw originalError; } },
         }).catch(error => error);
 
-        removeSpy.mockRestore();
+        writeSpy.mockRestore();
         expect(failure).toMatchObject({ message: 'batch failed', cause: originalError, rollbackFailures: 1 });
         await expect(failure.transaction.rollback()).resolves.toEqual([]);
         expect(await fs.readFile(targetPath, 'utf8')).toBe('original source');

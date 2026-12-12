@@ -66,8 +66,7 @@ export async function verifyWrittenPath(
 ): Promise<void> {
     const isSafe = await isSafePath(filePath, cwd, fsAdapter);
     if (!isSafe) {
-        await fsAdapter.remove(filePath).catch(() => {});
-        throw new CliError(`Security Error: Written path "${filePath}" resolved outside the project directory after write. This may indicate a symlink attack. The file has been removed.`, {
+        throw new CliError(`Security Error: Written path "${filePath}" resolved outside the project directory after write.`, {
             code: 'PATH_UNSAFE_AFTER_WRITE',
             exitCode: 1,
         });

@@ -1427,14 +1427,14 @@ describe('ComponentMutationEngine (VFS Zero-IO)', () => {
             sourceContent: 'export const label = "Upstream Button";\n',
             mergedContent: 'export const label = "Upstream Button";\n',
         });
-        const originalRemove: typeof fs.remove = fs.remove.bind(fs);
+        const originalCopy: typeof fs.copy = fs.copy.bind(fs);
         let shouldFailRollback: boolean = true;
-        vi.spyOn(fs, 'remove').mockImplementation(async (removePath, options) => {
-            if (shouldFailRollback && path.resolve(String(removePath)) === failedRollbackPath) {
+        vi.spyOn(fs, 'copy').mockImplementation(async (source, destination, options) => {
+            if (shouldFailRollback && path.resolve(destination) === failedRollbackPath) {
                 shouldFailRollback = false;
-                throw new Error('baseline cleanup failure');
+                throw new Error('injected rollback failure');
             }
-            return originalRemove(removePath, options);
+            return originalCopy(source, destination, options);
         });
 
         const underlyingCause: Error = new Error('callback cause');

@@ -56,14 +56,14 @@ describe('verifyWrittenPath', () => {
         }
     });
 
-    it('should throw and remove file for path outside cwd', async () => {
+    it('reports an outside path while preserving the file', async () => {
         const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'brutx-verify-'));
         const outsideDir = await fs.mkdtemp(path.join(os.tmpdir(), 'brutx-outside-'));
         try {
             const filePath = path.join(outsideDir, 'escape.txt');
             await fs.writeFile(filePath, 'malicious');
             await expect(verifyWrittenPath(filePath, tmpDir)).rejects.toThrow('Security Error');
-            expect(await fs.pathExists(filePath)).toBe(false);
+            expect(await fs.readFile(filePath, 'utf-8')).toBe('malicious');
         } finally {
             await fs.remove(tmpDir);
             await fs.remove(outsideDir);

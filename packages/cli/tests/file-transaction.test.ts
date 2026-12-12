@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { EventEmitter, once } from 'node:events';
 import os from 'os';
 import path from 'path';
@@ -17,6 +17,150 @@ describe('FileTransaction rollback on disk', () => {
             await fsExtra.remove(cwd);
         }
     }
+
+    it('keeps files that appeared in a directory created by the transaction', async () => {
+        await withProject(async cwd => {
+            const tx = new FileTransaction(undefined, cwd);
+            const group = path.join(cwd, 'components', 'badge');
+            const component = path.join(group, 'Badge.vue');
+            const userFile = path.join(group, 'LocalEdit.vue');
+            await tx.writeFile(component, 'component');
+            await fsExtra.writeFile(userFile, 'user data');
+
+            await expect(tx.rollback()).resolves.toEqual([]);
+            expect(await fsExtra.pathExists(component)).toBe(false);
+            expect(await fsExtra.readFile(userFile, 'utf8')).toBe('user data');
+        });
+    });
+
+    it.skipIf(process.platform === 'win32')('restores the physical target of a symbolic link', async () => {
+        await withProject(async cwd => {
+            const tx = new FileTransaction(undefined, cwd);
+            const original = path.join(cwd, 'original.vue');
+            const alias = path.join(cwd, 'Badge.vue');
+            const link = path.relative(cwd, original);
+            await fsExtra.writeFile(original, 'original');
+            await fsExtra.symlink(link, alias);
+
+            await tx.writeFile(alias, 'updated');
+            expect(await fsExtra.readFile(original, 'utf8')).toBe('updated');
+            await expect(tx.rollback()).resolves.toEqual([]);
+            expect(await fsExtra.readFile(original, 'utf8')).toBe('original');
+            expect(await fsExtra.readlink(alias)).toBe(link);
+        });
+    });
+
+    it('restores binary content through both names of a hard-linked file', async () => {
+        await withProject(async cwd => {
+            const tx = new FileTransaction(undefined, cwd);
+            const alias = path.join(cwd, 'Badge.vue');
+            const peer = path.join(cwd, 'peer.vue');
+            const original = Buffer.from('00ff8042', 'hex');
+            await fsExtra.writeFile(alias, original);
+            await fsExtra.link(alias, peer);
+            const inode = (await fsExtra.stat(alias)).ino;
+
+            await tx.writeFile(alias, 'updated');
+            expect(await fsExtra.readFile(peer, 'utf8')).toBe('updated');
+            await expect(tx.rollback()).resolves.toEqual([]);
+            expect(await fsExtra.readFile(peer)).toEqual(original);
+            expect((await fsExtra.stat(alias)).ino).toBe(inode);
+            expect((await fsExtra.stat(peer)).ino).toBe(inode);
+        });
+    });
+
+    it('keeps a single rollback point when both names of a hard-linked file are modified', async () => {
+        await withProject(async cwd => {
+            const fs = new DiskFileSystemAdapter();
+            const tx = new FileTransaction(fs, cwd);
+            const first = path.join(cwd, 'Badge.vue');
+            const second = path.join(cwd, 'peer.vue');
+            await fsExtra.writeFile(first, 'original');
+            await fsExtra.link(first, second);
+            await tx.writeFile(first, 'first update');
+            await tx.writeFile(second, 'second update');
+            const fault = vi.spyOn(fs, 'writeFile').mockRejectedValueOnce(new Error('file is busy'));
+            try {
+                expect(await tx.rollback()).toHaveLength(1);
+            } finally {
+                fault.mockRestore();
+            }
+            await expect(tx.rollback()).resolves.toEqual([]);
+            expect(await fsExtra.readFile(first, 'utf8')).toBe('original');
+            expect(await fsExtra.readFile(second, 'utf8')).toBe('original');
+        });
+    });
+
+    it.skipIf(process.platform !== 'darwin')('preserves a file ACL and extended attribute on rollback', async () => {
+        await withProject(async cwd => {
+            const tx = new FileTransaction(undefined, cwd);
+            const target = path.join(cwd, 'Badge.vue');
+            const attribute = 'user.brutx-rollback';
+            const acl = 'nobody deny read';
+            await fsExtra.writeFile(target, 'original');
+            execFileSync('chmod', ['+a', acl, target]);
+            execFileSync('xattr', ['-w', attribute, 'original attribute', target]);
+
+            await tx.writeFile(target, 'updated');
+            await expect(tx.rollback()).resolves.toEqual([]);
+            expect(await fsExtra.readFile(target, 'utf8')).toBe('original');
+            expect(execFileSync('ls', ['-le', target], { encoding: 'utf8' })).toContain(acl);
+            expect(execFileSync('xattr', ['-p', attribute, target], { encoding: 'utf8' }).trim()).toBe('original attribute');
+        });
+    });
+
+    it.skipIf(process.platform !== 'darwin')('reattaches a removed directory with its file metadata and hard links', async () => {
+        await withProject(async cwd => {
+            const tx = new FileTransaction(undefined, cwd);
+            const directory = path.join(cwd, 'badge');
+            const original = path.join(directory, 'Badge.vue');
+            const peer = path.join(cwd, 'peer.vue');
+            const attribute = 'user.brutx-rollback';
+            await fsExtra.outputFile(original, 'original');
+            const originalMode = 0o700;
+            await fsExtra.chmod(directory, originalMode);
+            await fsExtra.link(original, peer);
+            execFileSync('xattr', ['-w', attribute, 'original attribute', original]);
+
+            await tx.remove(directory);
+            await tx.writeFile(path.join(directory, 'Temporary.vue'), 'transaction');
+            await fsExtra.writeFile(path.join(directory, 'LocalEdit.vue'), 'user data');
+            await expect(tx.rollback()).resolves.toEqual([]);
+
+            expect(await fsExtra.readFile(path.join(directory, 'LocalEdit.vue'), 'utf8')).toBe('user data');
+            expect(await fsExtra.pathExists(path.join(directory, 'Temporary.vue'))).toBe(false);
+            expect((await fsExtra.stat(original)).ino).toBe((await fsExtra.stat(peer)).ino);
+            expect((await fsExtra.stat(directory)).mode & 0o777).toBe(originalMode);
+            expect(execFileSync('xattr', ['-p', attribute, original], { encoding: 'utf8' }).trim()).toBe('original attribute');
+        });
+    });
+
+    it('restores the original file after replacing it with a directory', async () => {
+        await withProject(async cwd => {
+            const tx = new FileTransaction(undefined, cwd);
+            const original = path.join(cwd, 'utils');
+            await fsExtra.writeFile(original, 'original file');
+            await tx.remove(original);
+            await tx.writeFile(path.join(original, 'index.ts'), 'temporary directory');
+            await expect(tx.rollback()).resolves.toEqual([]);
+            expect(await fsExtra.readFile(original, 'utf8')).toBe('original file');
+        });
+    });
+
+    it('can remove a parent without recursing after detaching its last child', async () => {
+        await withProject(async cwd => {
+            const tx = new FileTransaction(undefined, cwd);
+            const parent = path.join(cwd, 'components');
+            const directory = path.join(parent, 'badge');
+            const original = path.join(directory, 'Badge.vue');
+            await fsExtra.outputFile(original, 'original file');
+            await tx.remove(directory);
+            await tx.remove(parent, { recursive: false });
+            expect(await fsExtra.pathExists(parent)).toBe(false);
+            await expect(tx.rollback()).resolves.toEqual([]);
+            expect(await fsExtra.readFile(original, 'utf8')).toBe('original file');
+        });
+    });
 
     it.skipIf(process.platform !== 'darwin')('coordinates first writes through differently cased project paths', async () => {
         await withProject(async cwd => {
@@ -67,6 +211,36 @@ describe('FileTransaction rollback on disk', () => {
             }
         });
     });
+
+    it('shares nested write scopes with a process using a different temporary directory', async () => {
+        await withProject(async cwd => {
+            const app = path.join(cwd, 'app');
+            const processTemp = path.join(cwd, 'process-temp');
+            await fsExtra.ensureDir(app);
+            await fsExtra.ensureDir(processTemp);
+            const file = path.join(app, 'Badge.vue');
+            const tx = new FileTransaction(undefined, cwd);
+            await tx.writeFile(file, 'parent write');
+            const script = `
+                import assert from 'node:assert/strict';
+                import { FileTransaction } from ${JSON.stringify(new URL('../src/lib/file-transaction.ts', import.meta.url).href)};
+                const [project] = process.argv.slice(1);
+                const child = new FileTransaction(undefined, project);
+                await assert.rejects(child.lockProjectWrites(), /within the scope/);
+                assert.deepEqual(await child.rollback(), []);
+            `;
+            const timeout = 20_000;
+            try {
+                execFileSync(process.execPath, ['--import', 'tsx', '--input-type=module', '--eval', script, app], {
+                    env: { ...process.env, TMPDIR: processTemp, TEMP: processTemp, TMP: processTemp },
+                    timeout,
+                });
+                expect(await fsExtra.readFile(file, 'utf8')).toBe('parent write');
+            } finally {
+                await expect(tx.rollback()).resolves.toEqual([]);
+            }
+        });
+    }, 25_000);
 });
 
 describe('FileTransaction project lock with DiskFS', () => {
@@ -324,6 +498,8 @@ describe('FileTransaction with MemoryFS', () => {
             return await remove(file, options);
         });
         await expect(first[action]()).rejects.toThrow('could not remove owner');
+        await expect(first.writeFile(path.join(projectCwd, 'later.vue'), 'unexpected')).rejects.toThrow(/not active/);
+        if (action === 'rollback') await expect(first.commit()).rejects.toThrow(/not active/);
         fault.mockRestore();
         await first[action]();
 
