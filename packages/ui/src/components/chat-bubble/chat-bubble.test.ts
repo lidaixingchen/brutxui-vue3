@@ -78,7 +78,8 @@ describe('ChatBubble', () => {
                 message: { id: '6', content: 'Hello', name: 'Bob' },
             },
         })
-        expect(wrapper.text()).toContain('Bob')
+        const sender = wrapper.findAll('span').find(span => span.text() === 'Bob')
+        expect(sender?.classes()).toContain('text-brutal-muted-foreground')
     })
 
     it('shows timestamp when provided', () => {

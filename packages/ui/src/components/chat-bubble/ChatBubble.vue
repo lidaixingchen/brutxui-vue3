@@ -126,7 +126,7 @@ const statusIconClass = computed(() => cn('size-4 shrink-0 rounded-brutal p-0.5'
 
         <!-- Content -->
         <div :class="contentWrapperClass">
-            <span v-if="message.name && !isSystem" class="text-xs font-bold text-brutal-fg opacity-60 px-1">
+            <span v-if="message.name && !isSystem" class="text-xs font-bold text-brutal-muted-foreground px-1">
                 {{ message.name }}
             </span>
             <div :class="bubbleClass">

@@ -20,6 +20,8 @@ interface BrutalistHeroProps {
     iconSize?: IconSize
 }
 
+const CLI_COMMAND = 'pnpm dlx brutx-vue'
+
 const props = withDefaults(defineProps<BrutalistHeroProps>(), {
     title: undefined,
     subtitle: undefined,
@@ -42,7 +44,7 @@ const emit = defineEmits<{
     'secondary-cta': []
 }>()
 
-const rootClasses = computed(() => cn('@container/brutalist-hero w-full', props.class))
+const rootClasses = computed(() => cn('grid w-full min-w-0 grid-cols-1', props.class))
 
 const primaryCtaIconClasses = computed(() =>
     cn(iconSizeVariants({ size: props.iconSize }), 'ml-2 stroke-[3]')
@@ -53,79 +55,80 @@ const badgeIconClasses = cn(iconSizeVariants({ size: 'md' }), 'stroke-[3]')
 
 <template>
     <div :class="rootClasses">
-        <div class="grid min-w-0 grid-cols-1 items-center gap-12 @3xl/brutalist-hero:grid-cols-2">
-            <div class="min-w-0">
-                <Badge variant="accent" class="mb-6 gap-2 rotate-[-1deg] font-black">
-                    <Sparkles :class="badgeIconClasses" />
-                    <span>{{ t('brutalistHero.neoBrutalismUI') }}</span>
-                </Badge>
-                <h1 class="wrap-anywhere text-4xl leading-tight font-black tracking-tight @3xl/brutalist-hero:text-5xl">
-{{ resolvedTitle }}
-</h1>
-                <p v-if="resolvedSubtitle" class="mt-4 wrap-anywhere text-lg font-medium text-brutal-muted-foreground">
-{{ resolvedSubtitle }}
-</p>
-                <div class="mt-8 flex flex-wrap gap-4">
-                    <Button variant="primary" size="lg" flair="stacked" class="h-auto min-h-14 max-w-full whitespace-normal wrap-anywhere text-left" @click="emit('primary-cta')">
-                        {{ resolvedPrimaryCtaText }}
-                        <ArrowRight :class="primaryCtaIconClasses" />
-                    </Button>
-                    <Button variant="outline" size="lg" class="h-auto min-h-14 max-w-full whitespace-normal wrap-anywhere text-left" @click="emit('secondary-cta')">
-{{ resolvedSecondaryCtaText }}
-</Button>
+        <div class="@container/brutalist-hero [contain-intrinsic-inline-size:var(--container-5xl)] min-w-0">
+            <div class="grid min-w-0 grid-cols-1 items-center gap-12 @3xl/brutalist-hero:grid-cols-2">
+                <div class="min-w-0">
+                    <Badge variant="accent" class="mb-6 gap-2 rotate-[-1deg] font-black">
+                        <Sparkles :class="badgeIconClasses" />
+                        <span>{{ t('brutalistHero.neoBrutalismUI') }}</span>
+                    </Badge>
+                    <h1 class="wrap-anywhere text-4xl leading-tight font-black tracking-tight @3xl/brutalist-hero:text-5xl">
+                        {{ resolvedTitle }}
+                    </h1>
+                    <p v-if="resolvedSubtitle" class="mt-4 wrap-anywhere text-lg font-medium text-brutal-muted-foreground">
+                        {{ resolvedSubtitle }}
+                    </p>
+                    <div class="mt-8 flex flex-wrap gap-4">
+                        <Button variant="primary" size="lg" flair="stacked" class="h-auto min-h-14 max-w-full whitespace-normal wrap-anywhere text-left" @click="emit('primary-cta')">
+                            {{ resolvedPrimaryCtaText }}
+                            <ArrowRight :class="primaryCtaIconClasses" />
+                        </Button>
+                        <Button variant="outline" size="lg" class="h-auto min-h-14 max-w-full whitespace-normal wrap-anywhere text-left" @click="emit('secondary-cta')">
+                            {{ resolvedSecondaryCtaText }}
+                        </Button>
+                    </div>
                 </div>
-            </div>
 
-            <div class="relative mx-5 min-w-0">
-                <!-- 背景水印字符：低透明度等宽符号，纯装饰层 -->
-                <span
-                    aria-hidden="true"
-                    class="pointer-events-none select-none absolute -top-14 right-4 font-mono text-[120px] font-black leading-none text-brutal-fg opacity-5"
-                >&lt;/&gt;</span>
-                <!-- 四角爆炸星图腾点缀（内收定位避免溢出污染相邻布局） -->
-                <BrutalShape
-                    name="star-8"
-                    :size="40"
-                    class="absolute -left-3 -top-3 z-10 rotate-12"
-                />
-                <BrutalShape
-                    name="star-12"
-                    :size="26"
-                    color="var(--brutal-secondary, #4ECDC4)"
-                    class="absolute -bottom-2.5 -right-2 z-10 -rotate-6"
-                />
-                <div class="absolute inset-0 bg-brutal-primary border-3 border-brutal translate-x-3 translate-y-3" />
-                <Card texture="grid" variant="default" padding="none" class="relative bg-brutal-bg font-mono text-sm">
-                    <CardWindowHeader title="terminal_shell // brutxui" />
-                    <CardContent class="p-5">
-                        <!-- terminal 插槽：允许调用方替换 CLI 演示内容（默认展示 brutxui 安装命令） -->
-                        <slot name="terminal">
-                            <div class="space-y-1">
-                                <p class="text-brutal-muted-foreground">
-$ npx brutxui init
-</p>
-                                <p class="w-fit max-w-full break-words rounded-brutal bg-brutal-success px-2 py-1 font-bold text-brutal-success-foreground">
-✓ Project initialized
-</p>
-                                <p class="text-brutal-muted-foreground">
-$ npx brutxui add button
-</p>
-                                <p class="w-fit max-w-full break-words rounded-brutal bg-brutal-success px-2 py-1 font-bold text-brutal-success-foreground">
-✓ Button component added
-</p>
-                                <p class="text-brutal-muted-foreground">
-$ npx brutxui add card dialog
-</p>
-                                <p class="w-fit max-w-full break-words rounded-brutal bg-brutal-success px-2 py-1 font-bold text-brutal-success-foreground">
-✓ 2 components added
-</p>
-                                <p class="text-brutal-fg font-bold motion-safe:animate-pulse">
-█
-</p>
-                            </div>
-                        </slot>
-                    </CardContent>
-                </Card>
+                <div class="relative mx-5 min-w-0">
+                    <!-- 背景水印字符：低透明度等宽符号，纯装饰层 -->
+                    <span
+                        aria-hidden="true"
+                        class="pointer-events-none select-none absolute -top-14 right-4 font-mono text-[120px] font-black leading-none text-brutal-fg opacity-5"
+                    >&lt;/&gt;</span>
+                    <!-- 四角爆炸星图腾点缀（内收定位避免溢出污染相邻布局） -->
+                    <BrutalShape
+                        name="star-8"
+                        :size="40"
+                        class="absolute -left-3 -top-3 z-10 rotate-12"
+                    />
+                    <BrutalShape
+                        name="star-12"
+                        :size="26"
+                        color="var(--brutal-secondary, #4ECDC4)"
+                        class="absolute -bottom-2.5 -right-2 z-10 -rotate-6"
+                    />
+                    <div class="absolute inset-0 bg-brutal-primary border-3 border-brutal translate-x-3 translate-y-3" />
+                    <Card texture="grid" variant="default" padding="none" class="relative bg-brutal-bg font-mono text-sm">
+                        <CardWindowHeader title="terminal_shell // brutxui" />
+                        <CardContent class="p-5">
+                            <slot name="terminal">
+                                <div class="space-y-1">
+                                    <p class="text-brutal-muted-foreground">
+                                        $ {{ CLI_COMMAND }} init
+                                    </p>
+                                    <p class="w-fit max-w-full break-words rounded-brutal bg-brutal-success px-2 py-1 font-bold text-brutal-success-foreground">
+                                        ✓ Project initialized
+                                    </p>
+                                    <p class="text-brutal-muted-foreground">
+                                        $ {{ CLI_COMMAND }} add button
+                                    </p>
+                                    <p class="w-fit max-w-full break-words rounded-brutal bg-brutal-success px-2 py-1 font-bold text-brutal-success-foreground">
+                                        ✓ Button component added
+                                    </p>
+                                    <p class="text-brutal-muted-foreground">
+                                        $ {{ CLI_COMMAND }} add card dialog
+                                    </p>
+                                    <p class="w-fit max-w-full break-words rounded-brutal bg-brutal-success px-2 py-1 font-bold text-brutal-success-foreground">
+                                        ✓ 2 components added
+                                    </p>
+                                    <p class="text-brutal-fg font-bold motion-safe:animate-pulse">
+                                        █
+                                    </p>
+                                </div>
+                            </slot>
+                        </CardContent>
+                    </Card>
+                </div>
             </div>
         </div>
     </div>

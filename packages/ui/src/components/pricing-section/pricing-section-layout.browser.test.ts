@@ -81,6 +81,10 @@ function mountPricingSection(
     app.mount(host)
 }
 
+function getPlanGrid() {
+    return host!.querySelector<HTMLElement>('[role="list"]')!
+}
+
 function getTextRects(element: Element) {
     const range = document.createRange()
     range.selectNodeContents(element)
@@ -96,7 +100,7 @@ describe('PricingSection responsive badge layout', () => {
         originalViewport = { width: window.innerWidth, height: window.innerHeight }
         await page.viewport(1440, VIEWPORT_HEIGHTS.desktop)
         mountPricingSection(containerWidth, POPULAR_TEXT)
-        const grid = host!.querySelector<HTMLElement>('.grid')!
+        const grid = getPlanGrid()
         const gridStyle = getComputedStyle(grid)
         expect(gridStyle.gridTemplateColumns.split(' ')).toHaveLength(columnCount)
 
@@ -124,7 +128,7 @@ describe('PricingSection responsive badge layout', () => {
             await nextTick()
             await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
 
-            const grid = host!.querySelector<HTMLElement>('.grid')!
+            const grid = getPlanGrid()
             const popularPlan = Array.from(grid.children).find(plan => plan.textContent?.includes(POPULAR_TEXT)) as HTMLElement
             const badge = Array.from(popularPlan.querySelectorAll('span')).find(
                 element => element.textContent?.trim() === POPULAR_TEXT,
@@ -166,7 +170,7 @@ describe('PricingSection responsive badge layout', () => {
         await nextTick()
         await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
 
-        const grid = host!.querySelector<HTMLElement>('.grid')!
+        const grid = getPlanGrid()
         const popularPlan = Array.from(grid.children).find(
             plan => plan.textContent?.includes(LONG_POPULAR_TEXT),
         ) as HTMLElement

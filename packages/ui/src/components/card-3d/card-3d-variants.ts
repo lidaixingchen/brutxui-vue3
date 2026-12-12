@@ -15,7 +15,7 @@ export const card3dVariants = cva(
         'relative',
         'border-3 border-brutal',
         'rounded-brutal',
-        'transition-transform duration-200 ease-out',
+        'transition-transform duration-200 motion-reduce:transition-none ease-out',
     ],
     {
         variants: {
@@ -41,4 +41,4 @@ export const card3dVariants = cva(
 // pointer-events-none：阴影层仅作视觉底色，即使 z-index 控制被样式覆盖也不会拦截
 // 卡片的 pointermove/click 事件
 export const card3dShadowClasses =
-    'absolute inset-0 border-3 border-brutal rounded-brutal bg-brutal-fg transition-transform duration-200 ease-out -z-10 pointer-events-none'
+    'absolute inset-0 border-3 border-brutal rounded-brutal bg-brutal-fg transition-transform duration-200 motion-reduce:transition-none ease-out -z-10 pointer-events-none'

@@ -41,7 +41,7 @@ const resolvedCopyright = computed(() => props.copyright ?? t('footerSection.def
 
 const rootClasses = computed(() =>
     cn(
-        '@container/footer-section w-full',
+        'grid w-full min-w-0 grid-cols-1',
         'bg-brutal-bg border-t-3 border-brutal',
         props.class
     )
@@ -50,60 +50,62 @@ const rootClasses = computed(() =>
 
 <template>
     <footer :class="rootClasses">
-        <div class="mx-auto max-w-7xl px-4 py-10 @3xl/footer-section:px-6">
-            <slot name="header">
-                <div class="mb-8">
-                    <span class="wrap-anywhere text-xl font-black tracking-tight text-brutal-fg">
-                        {{ resolvedLogoText }}
-                    </span>
-                    <p v-if="resolvedDescription" class="mt-2 max-w-sm wrap-anywhere text-sm font-medium text-brutal-muted-foreground">
-                        {{ resolvedDescription }}
-                    </p>
-                </div>
-            </slot>
-
-            <slot>
-                <div v-if="linkGroups.length > 0" class="mb-8 grid grid-cols-1 gap-8 @3xs/footer-section:grid-cols-2 @3xl/footer-section:grid-cols-4">
-                    <!-- 复合 key 保证唯一性：title 未约束不重复 -->
-                    <div v-for="(group, groupIndex) in linkGroups" :key="`${group.title}-${groupIndex}`">
-                        <h3 class="mb-3 wrap-anywhere text-sm font-black tracking-wide text-brutal-fg">
-                            {{ group.title }}
-                        </h3>
-                        <ul class="space-y-2 list-none">
-                            <li v-for="(link, linkIndex) in group.links" :key="`${link.href ?? link.label}-${linkIndex}`" class="flex items-start gap-2">
-                                <span class="mt-2 size-1.5 shrink-0 bg-brutal-fg" />
-                                <a
-                                    v-if="isSafeNavigationHref(link.href)"
-                                    :href="link.href"
-                                    class="min-w-0 cursor-pointer wrap-anywhere text-sm font-medium text-brutal-muted-foreground transition-all hover:text-brutal-fg active:translate-y-[2px] active:shadow-none"
-                                    @click="(event) => emit('link-click', { groupIndex, linkIndex, event })"
-                                >
-                                    {{ link.label }}
-                                </a>
-                                <Button
-                                    v-else
-                                    variant="ghost"
-                                    size="sm"
-                                    class="h-auto min-w-0 justify-start p-0 text-left whitespace-normal wrap-anywhere text-brutal-muted-foreground hover:text-brutal-fg"
-                                    @click="(event: MouseEvent) => emit('link-click', { groupIndex, linkIndex, event })"
-                                >
-                                    {{ link.label }}
-                                </Button>
-                            </li>
-                        </ul>
+        <div class="@container/footer-section [contain-intrinsic-inline-size:var(--container-7xl)] min-w-0">
+            <div class="mx-auto max-w-7xl px-4 py-10 @3xl/footer-section:px-6">
+                <slot name="header">
+                    <div class="mb-8">
+                        <span class="wrap-anywhere text-xl font-black tracking-tight text-brutal-fg">
+                            {{ resolvedLogoText }}
+                        </span>
+                        <p v-if="resolvedDescription" class="mt-2 max-w-sm wrap-anywhere text-sm font-medium text-brutal-muted-foreground">
+                            {{ resolvedDescription }}
+                        </p>
                     </div>
-                </div>
-            </slot>
+                </slot>
 
-            <Separator />
+                <slot>
+                    <div v-if="linkGroups.length > 0" class="mb-8 grid grid-cols-1 gap-8 @3xs/footer-section:grid-cols-2 @3xl/footer-section:grid-cols-4">
+                        <!-- 复合 key 保证唯一性：title 未约束不重复 -->
+                        <div v-for="(group, groupIndex) in linkGroups" :key="`${group.title}-${groupIndex}`">
+                            <h3 class="mb-3 wrap-anywhere text-sm font-black tracking-wide text-brutal-fg">
+                                {{ group.title }}
+                            </h3>
+                            <ul class="space-y-2 list-none">
+                                <li v-for="(link, linkIndex) in group.links" :key="`${link.href ?? link.label}-${linkIndex}`" class="flex items-start gap-2">
+                                    <span class="mt-2 size-1.5 shrink-0 bg-brutal-fg" />
+                                    <a
+                                        v-if="isSafeNavigationHref(link.href)"
+                                        :href="link.href"
+                                        class="min-w-0 cursor-pointer wrap-anywhere text-sm font-medium text-brutal-muted-foreground transition-all motion-reduce:transition-none hover:text-brutal-fg active:translate-y-[2px] active:shadow-none"
+                                        @click="(event) => emit('link-click', { groupIndex, linkIndex, event })"
+                                    >
+                                        {{ link.label }}
+                                    </a>
+                                    <Button
+                                        v-else
+                                        variant="ghost"
+                                        size="sm"
+                                        class="h-auto min-w-0 justify-start p-0 text-left whitespace-normal wrap-anywhere text-brutal-muted-foreground hover:text-brutal-fg"
+                                        @click="(event: MouseEvent) => emit('link-click', { groupIndex, linkIndex, event })"
+                                    >
+                                        {{ link.label }}
+                                    </Button>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </slot>
 
-            <slot name="footer">
-                <div class="pt-6 text-center">
-                    <p class="wrap-anywhere text-sm font-medium text-brutal-muted-foreground">
-                        {{ resolvedCopyright }}
-                    </p>
-                </div>
-            </slot>
+                <Separator />
+
+                <slot name="footer">
+                    <div class="pt-6 text-center">
+                        <p class="wrap-anywhere text-sm font-medium text-brutal-muted-foreground">
+                            {{ resolvedCopyright }}
+                        </p>
+                    </div>
+                </slot>
+            </div>
         </div>
     </footer>
 </template>

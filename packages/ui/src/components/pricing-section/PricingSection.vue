@@ -143,7 +143,7 @@ const resolvedBillingMode = computed<BillingMode>(() => {
     return 'auto'
 })
 
-const rootClasses = computed(() => cn('@container/pricing-section mx-auto w-full max-w-5xl', props.class))
+const rootClasses = computed(() => cn('grid w-full min-w-0 grid-cols-1 mx-auto max-w-5xl', props.class))
 
 const planGridClasses = computed(() => cn(
     'grid grid-cols-1 gap-6',
@@ -290,81 +290,83 @@ function getButtonVariant(plan: BrutalistPricingPlan): ButtonVariant {
 
 <template>
     <div :class="rootClasses">
-        <div class="text-center mb-10">
-            <h2 class="text-3xl font-black tracking-tight">
-{{ resolvedTitle }}
-</h2>
-            <p v-if="resolvedSubtitle" class="mt-2 text-brutal-muted-foreground font-medium">
-{{ resolvedSubtitle }}
-</p>
-            <div
-                v-if="showBillingToggle"
-                ref="billingTabs"
-                class="mt-6 inline-flex items-center gap-3 border-3 border-brutal bg-brutal-muted p-1"
-                role="tablist"
-                :aria-label="t('pricingSection.billingPeriod')"
-            >
-                <button
-                    v-for="period in billingPeriods"
-                    :key="period"
-                    type="button"
-                    role="tab"
-                    :aria-selected="billing === period"
-                    :tabindex="billing === period ? 0 : -1"
-                    :class="billing === period ? selectedBillingButtonClasses : inactiveBillingButtonClasses"
-                    @keydown="handleBillingKeydown($event, period)"
-                    @click="selectBilling(period)"
+        <div class="@container/pricing-section [contain-intrinsic-inline-size:var(--container-5xl)] min-w-0">
+            <div class="text-center mb-10">
+                <h2 class="text-3xl font-black tracking-tight">
+                    {{ resolvedTitle }}
+                </h2>
+                <p v-if="resolvedSubtitle" class="mt-2 text-brutal-muted-foreground font-medium">
+                    {{ resolvedSubtitle }}
+                </p>
+                <div
+                    v-if="showBillingToggle"
+                    ref="billingTabs"
+                    class="mt-6 inline-flex items-center gap-3 border-3 border-brutal bg-brutal-muted p-1"
+                    role="tablist"
+                    :aria-label="t('pricingSection.billingPeriod')"
                 >
-                    {{ period === 'monthly' ? t('pricingSection.monthly') : t('pricingSection.annually') }}
-                </button>
-            </div>
-        </div>
-
-        <template v-if="resolvedPlans.length > 0">
-            <div :class="planGridClasses">
-                <div v-for="(plan, index) in resolvedPlans" :key="plan.name ?? index" class="relative isolate">
-                    <Card :variant="getPlanCardVariant(plan)" :class="getPlanCardClasses(plan)">
-                        <div v-if="plan.popular" :class="popularBadgeWrapClasses">
-                            <Badge variant="primary" :class="popularBadgeClasses">
-{{ resolvedPopularText }}
-</Badge>
-                        </div>
-                        <div
-                            v-if="plan.popular"
-                            aria-hidden="true"
-                            class="absolute inset-x-0 top-0 h-2 border-b-3 border-brutal bg-pattern-hazard"
-                        />
-                        <CardHeader>
-                            <CardTitle class="wrap-anywhere text-xl">
-{{ plan.name }}
-</CardTitle>
-                            <CardDescription class="wrap-anywhere">{{ plan.description }}</CardDescription>
-                        </CardHeader>
-                        <CardContent class="pb-4">
-                            <div class="mb-6 flex flex-wrap items-baseline gap-x-1">
-                                <span class="min-w-0 wrap-anywhere text-4xl font-black">{{ getPlanPrice(plan) }}</span>
-                                <span class="min-w-0 wrap-anywhere text-sm font-bold text-brutal-muted-foreground">{{ getPriceLabel(plan) }}</span>
-                            </div>
-                            <ul class="space-y-3">
-                                <li v-for="(feature, fIndex) in plan.features" :key="fIndex" class="flex min-w-0 items-start gap-2">
-                                    <span
-                                        aria-hidden="true"
-                                        :class="featureMarkerClasses[isFeatureIncluded(feature) ? 'included' : 'excluded']"
-                                    >{{ isFeatureIncluded(feature) ? '✓' : '[ ]' }}</span>
-                                    <span class="sr-only">{{ isFeatureIncluded(feature) ? t('pricingSection.featureIncluded') : t('pricingSection.featureExcluded') }}</span>
-                                    <span :class="getFeatureClasses(feature)">{{ getFeatureText(feature) }}</span>
-                                </li>
-                            </ul>
-                        </CardContent>
-                        <CardFooter class="mt-auto">
-                            <Button :variant="getButtonVariant(plan)" class="h-auto min-h-11 w-full py-2 whitespace-normal wrap-anywhere" @click="emit('plan-select', plan.name)">
-{{ getButtonText(plan) }}
-</Button>
-                        </CardFooter>
-                    </Card>
+                    <button
+                        v-for="period in billingPeriods"
+                        :key="period"
+                        type="button"
+                        role="tab"
+                        :aria-selected="billing === period"
+                        :tabindex="billing === period ? 0 : -1"
+                        :class="billing === period ? selectedBillingButtonClasses : inactiveBillingButtonClasses"
+                        @keydown="handleBillingKeydown($event, period)"
+                        @click="selectBilling(period)"
+                    >
+                        {{ period === 'monthly' ? t('pricingSection.monthly') : t('pricingSection.annually') }}
+                    </button>
                 </div>
             </div>
-        </template>
-        <Result v-else status="empty" :title="t('pricingSection.emptyTitle')" />
+
+            <template v-if="resolvedPlans.length > 0">
+                <div :class="planGridClasses" role="list" :aria-label="resolvedTitle">
+                    <div v-for="(plan, index) in resolvedPlans" :key="plan.name ?? index" role="listitem" class="relative isolate">
+                        <Card :variant="getPlanCardVariant(plan)" :class="getPlanCardClasses(plan)">
+                            <div v-if="plan.popular" :class="popularBadgeWrapClasses">
+                                <Badge variant="primary" :class="popularBadgeClasses">
+                                    {{ resolvedPopularText }}
+                                </Badge>
+                            </div>
+                            <div
+                                v-if="plan.popular"
+                                aria-hidden="true"
+                                class="absolute inset-x-0 top-0 h-2 border-b-3 border-brutal bg-pattern-hazard"
+                            />
+                            <CardHeader>
+                                <CardTitle class="wrap-anywhere text-xl">
+                                    {{ plan.name }}
+                                </CardTitle>
+                                <CardDescription class="wrap-anywhere">{{ plan.description }}</CardDescription>
+                            </CardHeader>
+                            <CardContent class="pb-4">
+                                <div class="mb-6 flex flex-wrap items-baseline gap-x-1">
+                                    <span class="min-w-0 wrap-anywhere text-4xl font-black">{{ getPlanPrice(plan) }}</span>
+                                    <span class="min-w-0 wrap-anywhere text-sm font-bold text-brutal-muted-foreground">{{ getPriceLabel(plan) }}</span>
+                                </div>
+                                <ul class="space-y-3">
+                                    <li v-for="(feature, fIndex) in plan.features" :key="fIndex" class="flex min-w-0 items-start gap-2">
+                                        <span
+                                            aria-hidden="true"
+                                            :class="featureMarkerClasses[isFeatureIncluded(feature) ? 'included' : 'excluded']"
+                                        >{{ isFeatureIncluded(feature) ? '✓' : '[ ]' }}</span>
+                                        <span class="sr-only">{{ isFeatureIncluded(feature) ? t('pricingSection.featureIncluded') : t('pricingSection.featureExcluded') }}</span>
+                                        <span :class="getFeatureClasses(feature)">{{ getFeatureText(feature) }}</span>
+                                    </li>
+                                </ul>
+                            </CardContent>
+                            <CardFooter class="mt-auto">
+                                <Button :variant="getButtonVariant(plan)" class="h-auto min-h-11 w-full py-2 whitespace-normal wrap-anywhere" @click="emit('plan-select', plan.name)">
+                                    {{ getButtonText(plan) }}
+                                </Button>
+                            </CardFooter>
+                        </Card>
+                    </div>
+                </div>
+            </template>
+            <Result v-else status="empty" :title="t('pricingSection.emptyTitle')" />
+        </div>
     </div>
 </template>

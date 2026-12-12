@@ -72,7 +72,8 @@ describe('PricingSection', () => {
             props: { plans: mockPlans },
             ...localeProvide,
         })
-        const cards = wrapper.findAll('.grid > div')
+        expect(wrapper.get('[role="list"]').attributes('aria-label')).toBe(wrapper.get('h2').text())
+        const cards = wrapper.findAll('[role="listitem"]')
         expect(cards.length).toBe(3)
     })
 
@@ -143,7 +144,7 @@ describe('PricingSection', () => {
             props: { plans: [] },
             ...localeProvide,
         })
-        const cards = wrapper.findAll('.grid > div')
+        const cards = wrapper.findAll('[role="listitem"]')
         expect(cards.length).toBe(0)
     })
 
@@ -207,7 +208,7 @@ describe('PricingSection', () => {
         const annualButton = wrapper.findAll('button').find(button => button.text() === 'Annually')
         await annualButton!.trigger('click')
 
-        const lifetimeCard = wrapper.findAll('.grid > div').find(card => card.text().includes('Lifetime'))
+        const lifetimeCard = wrapper.findAll('[role="listitem"]').find(card => card.text().includes('Lifetime'))
         expect(lifetimeCard?.find('span.text-sm').text()).toBe('/ lifetime')
     })
 
@@ -267,7 +268,7 @@ describe('PricingSection', () => {
                 props: { preset: 'saas' },
                 ...localeProvide,
             })
-            const cards = wrapper.findAll('.grid > div')
+            const cards = wrapper.findAll('[role="listitem"]')
             expect(cards.length).toBe(3)
             expect(wrapper.text()).toContain('Starter')
             expect(wrapper.text()).toContain('Pro')
@@ -337,7 +338,7 @@ describe('PricingSection', () => {
                 },
                 ...localeProvide,
             })
-            const cards = wrapper.findAll('.grid > div')
+            const cards = wrapper.findAll('[role="listitem"]')
             expect(cards.length).toBe(1)
             expect(wrapper.text()).toContain('Custom Plan')
             expect(wrapper.text()).not.toContain('Starter')
@@ -349,7 +350,7 @@ describe('PricingSection', () => {
                 ...localeProvide,
             })
             expect(wrapper.find('h2').text()).toBe('Custom SaaS Title')
-            expect(wrapper.findAll('.grid > div').length).toBe(3)
+            expect(wrapper.findAll('[role="listitem"]').length).toBe(3)
         })
 
         it('emits plan-select when preset plan button is clicked', async () => {

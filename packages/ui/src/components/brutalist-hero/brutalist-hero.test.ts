@@ -102,7 +102,9 @@ describe('BrutalistHero', () => {
 
     it('renders terminal code block', () => {
         const wrapper = mount(BrutalistHero, { ...localeProvide })
-        expect(wrapper.text()).toContain('npx brutxui init')
+        expect(wrapper.text()).toContain('pnpm dlx brutx-vue init')
+        expect(wrapper.text()).toContain('pnpm dlx brutx-vue add button')
+        expect(wrapper.text()).toContain('pnpm dlx brutx-vue add card dialog')
     })
 
     it('allows overriding terminal content via slot', () => {
@@ -111,7 +113,7 @@ describe('BrutalistHero', () => {
             ...localeProvide,
         })
         expect(wrapper.text()).toContain('my terminal content')
-        expect(wrapper.text()).not.toContain('npx brutxui init')
+        expect(wrapper.text()).not.toContain('pnpm dlx brutx-vue init')
     })
 
     it('renders primary CTA icon with default lg size from shared iconSizeVariants', () => {
@@ -145,11 +147,11 @@ describe('BrutalistHero', () => {
 
     it('reserves space around decorative artwork inside a shrinkable grid column', () => {
         const wrapper = mount(BrutalistHero, { ...localeProvide })
-        const grid = wrapper.find('.grid')
-        const visualColumn = grid.element.children[1] as HTMLElement
+        const grid = wrapper.get('h1').element.closest('.grid')!
+        const visualColumn = grid.children[1] as HTMLElement
         const backing = visualColumn.querySelector('.absolute.inset-0')
 
-        expect(grid.classes()).toContain('min-w-0')
+        expect(grid.classList.contains('min-w-0')).toBe(true)
         expect(visualColumn.classList.contains('mx-5')).toBe(true)
         expect(visualColumn.classList.contains('min-w-0')).toBe(true)
         expect(backing?.classList.contains('translate-x-3')).toBe(true)
