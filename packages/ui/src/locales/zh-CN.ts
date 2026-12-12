@@ -7,6 +7,7 @@ export const zhCN: Locale = {
         dialogTitle: '命令面板',
         dialogDescription: '搜索要运行的命令...',
         searchLabel: '搜索命令',
+        listLabel: '命令列表',
     },
     combobox: {
         placeholder: '选择选项...',
@@ -138,12 +139,17 @@ export const zhCN: Locale = {
         emptyText: '暂无数据。',
         selectedCount: '已选 {count} 项',
         clear: '清除',
+        childOptions: '第 {level} 级：{parent}的子选项',
     },
     transfer: {
         sourceTitle: '源列表',
         targetTitle: '目标列表',
         placeholder: '输入关键词搜索',
         emptyText: '暂无数据',
+        selectAll: '全选{title}中的可见项目',
+        moveToTarget: '移入目标列表',
+        moveToSource: '移回源列表',
+        movedItems: '已移动 {count} 项到{title}',
     },
     stepper: {
         progressSteps: '进度步骤',

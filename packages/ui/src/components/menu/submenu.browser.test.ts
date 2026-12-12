@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach, afterEach } from 'vitest'
-import { userEvent } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import { defineComponent, h, nextTick, ref, type Component, type VNode } from 'vue'
 import { mount } from '@/test/browser-mount'
 import '../../../dist/styles.css'
@@ -92,6 +92,44 @@ function createNestedMenuFixture(): Component {
 }
 
 describe('SubMenu Browser Integration (Chromium)', () => {
+    it('展开带名称的垂直子菜单，跳过禁用项并恢复父项焦点', async () => {
+        wrapper = mount(defineComponent({
+            setup: () => () => h(Menu, { mode: 'vertical' }, () => [
+                h(MenuItem, { index: 'dashboard' }, () => 'Dashboard'),
+                h(SubMenu, { index: 'admin', title: 'Administration' }, () => [
+                    h(MenuItem, { index: 'users' }, () => 'Users'),
+                    h(MenuItem, { index: 'disabled', disabled: true }, () => 'Disabled'),
+                    h(MenuItem, { index: 'settings' }, () => 'Settings'),
+                ]),
+                h(MenuItem, { index: 'reports' }, () => 'Reports'),
+            ]),
+        }), { attachTo: host! })
+
+        const trigger = page.getByRole('menuitem', { name: 'Administration' }).element() as HTMLElement
+        const submenu = page.getByRole('menu', { name: 'Administration' })
+        await expect.element(submenu).not.toBeInTheDocument()
+        trigger.focus()
+        await userEvent.keyboard('{ArrowRight}')
+        const list = submenu.element()
+        expect(document.getElementById(trigger.getAttribute('aria-controls')!)).toBe(list)
+        const users = submenu.getByRole('menuitem', { name: 'Users' }).element()
+        const settings = submenu.getByRole('menuitem', { name: 'Settings' }).element()
+        expect(document.activeElement).toBe(users)
+        await userEvent.keyboard('{ArrowUp}')
+        expect(document.activeElement).toBe(settings)
+        await userEvent.keyboard('{ArrowDown}')
+        expect(document.activeElement).toBe(users)
+        await userEvent.keyboard('{End}')
+        expect(document.activeElement).toBe(settings)
+        await userEvent.keyboard('{Home}')
+        expect(document.activeElement).toBe(users)
+        await userEvent.keyboard('{ArrowLeft}')
+        expect(document.activeElement).toBe(trigger)
+        await expect.element(submenu).not.toBeInTheDocument()
+        await userEvent.keyboard('{Enter}{ArrowDown}')
+        expect(document.activeElement).toBe(page.getByRole('menuitem', { name: 'Reports' }).element())
+    })
+
     it('opens on a real pointer hover and stays open while entering the content', async () => {
         wrapper = mount(createSingleMenuFixture(), { attachTo: host! })
 

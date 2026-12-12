@@ -31,8 +31,8 @@ import { Command, CommandInput, CommandList, CommandEmpty, CommandGroup, Command
 <template>
     <Command>
         <CommandInput placeholder="Type a command or search..." />
+        <CommandEmpty>No results found.</CommandEmpty>
         <CommandList>
-            <CommandEmpty>No results found.</CommandEmpty>
             <CommandGroup title="Suggestions">
                 <CommandItem value="calendar">Calendar</CommandItem>
                 <CommandItem value="search">Search Emoji</CommandItem>
@@ -60,15 +60,15 @@ import { Command, CommandInput, CommandList, CommandEmpty, CommandGroup, Command
 
 ## 搜索过滤
 
-`CommandInput` 按 `CommandItem` 插槽中的可见文案过滤，文案更新后会重新匹配。没有可见文案时使用 `value`。当所有项目都被过滤掉时，`CommandEmpty` 会自动显示。某个分组没有匹配项时会自动隐藏。
+`CommandInput` 按 `CommandItem` 插槽中的可见文案过滤，文案更新后会重新匹配。没有可见文案时使用 `value`。将 `CommandEmpty` 放在 `CommandList` 旁边。当没有匹配项时，它会显示并播报状态，没有匹配项的分组会自动隐藏。
 
 服务端渲染时，预设查询先按 `value` 匹配。如果查询只命中插槽文案，对应选项会在浏览器水合后显示。
 
 ```vue
 <Command>
     <CommandInput />
+    <CommandEmpty />
     <CommandList>
-        <CommandEmpty />
         <CommandGroup title="Suggestions">
             <CommandItem value="calendar">Calendar</CommandItem>
             <CommandItem value="search">Search Emoji</CommandItem>
@@ -87,8 +87,8 @@ import { Command, CommandInput, CommandList, CommandEmpty, CommandGroup, Command
 ```vue
 <Command disable-filter>
     <CommandInput v-model="searchQuery" />
+    <CommandEmpty />
     <CommandList>
-        <CommandEmpty />
         <CommandGroup>
             <CommandItem
                 v-for="item in filteredItems"
@@ -132,8 +132,8 @@ const filteredItems = computed(() =>
 <template>
     <Command disable-filter class="w-full max-w-lg border-3 border-brutal shadow-brutal">
         <CommandInput v-model="query" placeholder="搜索组件或文档..." />
+        <CommandEmpty />
         <CommandList>
-            <CommandEmpty />
             <CommandGroup title="搜索结果">
                 <CommandItem v-for="item in filteredItems" :key="item.value" :value="item.value">
                     {{ item.label }}
@@ -160,8 +160,8 @@ const open = ref(false)
     <button @click="open = true">Open Command Palette</button>
     <CommandDialog v-model:open="open">
         <CommandInput placeholder="Type a command..." />
+        <CommandEmpty />
         <CommandList>
-            <CommandEmpty />
             <CommandGroup title="Actions">
                 <CommandItem value="new">New File</CommandItem>
                 <CommandItem value="open">Open File</CommandItem>
@@ -194,16 +194,20 @@ const open = ref(false)
 ```vue
 <script setup>
 import { ref } from 'vue'
-import { Command, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandItem } from 'brutx-ui-vue'
+import { Button, Command, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandItem } from 'brutx-ui-vue'
 
 const commandRef = ref()
+
+function setSearch(query) {
+    if (commandRef.value) commandRef.value.filterSearch = query
+}
 </script>
 
 <template>
     <Command ref="commandRef">
         <CommandInput />
+        <CommandEmpty />
         <CommandList>
-            <CommandEmpty />
             <CommandGroup title="建议">
                 <CommandItem value="calendar">日历</CommandItem>
                 <CommandItem value="search">搜索表情</CommandItem>
@@ -212,8 +216,8 @@ const commandRef = ref()
         </CommandList>
     </Command>
 
-    <button @click="commandRef?.filterSearch = 'cal'">外部触发搜索 "cal"</button>
-    <button @click="commandRef?.filterSearch = ''">清除搜索</button>
+    <Button @click="setSearch('cal')">外部触发搜索 "cal"</Button>
+    <Button @click="setSearch('')">清除搜索</Button>
 </template>
 ```
 

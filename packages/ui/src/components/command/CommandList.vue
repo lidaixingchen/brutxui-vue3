@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { ListboxContent, type ListboxContentProps } from 'reka-ui'
 import type { ClassValue } from 'clsx'
 import { cn } from '@/lib/utils'
+import { useLocale } from '@/composables/useLocale'
 
 /**
  * 命令列表容器，基于 reka-ui 的 ListboxContent 构建。
@@ -15,6 +16,7 @@ interface CommandListProps extends ListboxContentProps {
 }
 
 const props = defineProps<CommandListProps>()
+const { t } = useLocale()
 
 // 剥离 class 后把其余 props（as / asChild 等）委派给 ListboxContent，
 // 避免它们退化为根元素上的普通 DOM 属性
@@ -33,7 +35,7 @@ const classes = computed(() =>
 </script>
 
 <template>
-    <ListboxContent v-bind="delegatedProps" :class="classes" data-slot="command-list">
+    <ListboxContent v-bind="delegatedProps" :class="classes" :aria-label="t('command.listLabel')" data-slot="command-list">
         <slot />
     </ListboxContent>
 </template>

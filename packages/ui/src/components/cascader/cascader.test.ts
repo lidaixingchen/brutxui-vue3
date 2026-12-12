@@ -90,6 +90,8 @@ describe('Cascader', () => {
         const dialogLabelId = dialog?.getAttribute('aria-labelledby')
         expect(dialogLabelId).toBe(trigger?.id)
         expect(document.getElementById(dialogLabelId!)).toBe(trigger)
+        const rootList = document.body.querySelector<HTMLElement>('[role="listbox"]')
+        expect(computeAccessibleName(rootList!)).toBe('Updated cascader name')
     })
 
     it('uses ariaLabel before the visible label and the visible label before trigger content', () => {

@@ -825,14 +825,13 @@ describe('Command filtering', () => {
 })
 
 describe('CommandSeparator', () => {
-    it('renders as native hr with separator semantics', () => {
+    it('renders the visual divider outside the accessibility tree', () => {
         const wrapper = mount(CommandSeparator)
         expect(wrapper.element.tagName).toBe('HR')
         expect(wrapper.classes()).toContain('h-[3px]')
         expect(wrapper.classes()).toContain('bg-brutal-fg')
-        expect(wrapper.attributes('role')).toBe('separator')
         expect(wrapper.attributes('data-slot')).toBe('command-separator')
-        expect(wrapper.attributes('aria-orientation')).toBe('horizontal')
+        expect(wrapper.attributes('aria-hidden')).toBe('true')
     })
 
     it('applies custom class', () => {

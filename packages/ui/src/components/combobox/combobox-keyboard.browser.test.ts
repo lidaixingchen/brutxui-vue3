@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { defineComponent, h, nextTick, ref } from 'vue'
-import { userEvent } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import { mount } from '@/test/browser-mount'
 import Combobox from './Combobox.vue'
 
@@ -35,6 +35,7 @@ describe('Combobox keyboard browser integration', () => {
             setup: () => () => h(Combobox, {
                 options: manyOptions,
                 multiple: true,
+                ariaLabel: 'Fruit',
                 modelValue: committed.value,
                 'onUpdate:modelValue': value => updates.push(value),
             }),
@@ -43,7 +44,7 @@ describe('Combobox keyboard browser integration', () => {
         const trigger = host!.querySelector<HTMLElement>('[role="combobox"]')!
         await userEvent.click(trigger)
         const input = document.querySelector<HTMLInputElement>('[role="searchbox"]')!
-        const list = document.querySelector<HTMLElement>('[role="listbox"]')!
+        const list = page.getByRole('listbox', { name: 'Fruit' }).element()
         const items = [...list.querySelectorAll<HTMLElement>('[role="option"]')]
         const [apple, , cherry, disabled] = items
         const selection = () => items.map(item => ({

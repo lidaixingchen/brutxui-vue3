@@ -213,8 +213,8 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
       <DialogDescription>查找文档页面</DialogDescription>
       <Command>
         <CommandInput placeholder="输入页面名称" />
+        <CommandEmpty>没有匹配的页面</CommandEmpty>
         <CommandList>
-          <CommandEmpty>没有匹配的页面</CommandEmpty>
           <CommandItem v-for="page in pages" :key="page" :value="page" @select="selectPage">
             {{ page }}
           </CommandItem>

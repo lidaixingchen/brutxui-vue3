@@ -62,8 +62,11 @@ describe('Combobox', () => {
 
         if (trigger?.getAttribute('aria-expanded') !== 'true') await openCombobox(wrapper)
         const search = document.body.querySelector<HTMLElement>('[role="searchbox"]')
+        const list = document.body.querySelector<HTMLElement>('[role="listbox"]')
         expect(search).not.toBeNull()
         expect(computeAccessibleName(search!)).toBe('Search commands')
+        expect(computeAccessibleName(list!)).toBe('Updated combobox name')
+        expect(document.getElementById(trigger!.getAttribute('aria-controls')!)).toBe(list)
         const dialog = document.body.querySelector<HTMLElement>('[role="dialog"]')
         const dialogLabelId = dialog?.getAttribute('aria-labelledby')
         expect(dialogLabelId).toBe(trigger?.id)

@@ -7,6 +7,7 @@ export const en: Locale = {
         dialogTitle: 'Command Palette',
         dialogDescription: 'Search for a command to run...',
         searchLabel: 'Search commands',
+        listLabel: 'Commands',
     },
     combobox: {
         placeholder: 'Select option...',
@@ -138,12 +139,17 @@ export const en: Locale = {
         emptyText: 'No options found.',
         selectedCount: '{count} selected',
         clear: 'Clear',
+        childOptions: 'Level {level} options for {parent}',
     },
     transfer: {
         sourceTitle: 'Source',
         targetTitle: 'Target',
         placeholder: 'Enter keyword to search',
         emptyText: 'No data',
+        selectAll: 'Select all visible items in {title}',
+        moveToTarget: 'Move to target list',
+        moveToSource: 'Move back to source list',
+        movedItems: 'Items moved to {title}: {count}',
     },
     stepper: {
         progressSteps: 'Progress steps',

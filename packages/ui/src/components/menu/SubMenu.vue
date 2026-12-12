@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, onBeforeUnmount, onMounted, onUnmounted, provide, ref, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, onUnmounted, provide, ref, useId, watch } from 'vue'
 import { ChevronDown } from '@lucide/vue'
 import { MENU_KEY, SUB_MENU_KEY, SUB_MENU_HOVER_DELAY_MS, type MenuRuntimeContext } from './menu-types'
 import { matchMedia } from '@/lib/env'
@@ -214,6 +214,9 @@ const tabIndex = computed(() => {
     return context?.firstEnabledIndex.value === props.index ? 0 : -1
 })
 
+const id = useId()
+const triggerId = `${id}-trigger`
+const submenuId = `${id}-submenu`
 const titleClasses = computed(() => cn(subMenuTitleVariants({ vertical: isVertical.value })))
 
 const subMenuClasses = computed(() => {
@@ -315,11 +318,11 @@ function handleTriggerKeydown(e: KeyboardEvent) {
             break
         case 'Home':
             e.preventDefault()
-            context?.focusFirstItem()
+            context?.focusFirstItem(props.index)
             break
         case 'End':
             e.preventDefault()
-            context?.focusLastItem()
+            context?.focusLastItem(props.index)
             break
         case 'Enter':
         case ' ':
@@ -387,10 +390,12 @@ function onAfterLeave(el: Element) {
     >
         <!-- SubMenu Header Trigger -->
         <div
+            :id="triggerId"
             ref="triggerRef"
             role="menuitem"
             aria-haspopup="true"
             :aria-expanded="isOpened"
+            :aria-controls="isVertical || isOpened ? submenuId : undefined"
             :aria-disabled="disabled"
             :class="triggerClasses"
             :tabindex="tabIndex"
@@ -413,7 +418,15 @@ function onAfterLeave(el: Element) {
             @leave="onLeave"
             @after-leave="onAfterLeave"
         >
-            <ul v-show="isOpened" class="flex flex-col gap-1.5 pl-4 mt-1.5 list-none">
+            <ul
+                v-show="isOpened"
+                :id="submenuId"
+                role="menu"
+                aria-orientation="vertical"
+                :aria-labelledby="triggerId"
+                :aria-hidden="!isOpened || undefined"
+                class="flex flex-col gap-1.5 pl-4 mt-1.5 list-none"
+            >
                 <slot />
             </ul>
         </Transition>
@@ -430,8 +443,10 @@ function onAfterLeave(el: Element) {
         >
             <div v-if="isOpened" class="absolute top-full left-0 z-dropdown pt-1.5">
                 <ul
+                    :id="submenuId"
                     role="menu"
                     aria-orientation="vertical"
+                    :aria-labelledby="triggerId"
                     class="min-w-[200px] border-3 border-brutal bg-brutal-bg p-1.5 shadow-brutal rounded-brutal flex flex-col gap-1 list-none"
                 >
                     <slot />

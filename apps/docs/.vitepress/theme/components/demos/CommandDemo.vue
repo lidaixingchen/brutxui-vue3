@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, useId } from 'vue'
 import {
     Button,
     Command,
@@ -15,6 +15,10 @@ import {
 
 const dialogOpen = ref(false)
 const commandRef = ref<InstanceType<typeof Command> | null>(null)
+const id = useId()
+const basicHeadingId = `${id}-basic`
+const dialogHeadingId = `${id}-dialog`
+const filterHeadingId = `${id}-filter`
 
 function handleSelect(_value: string) {
     // 处理选择事件
@@ -30,11 +34,11 @@ function setFilter(value: string) {
 <template>
     <div class="flex flex-col gap-8">
         <div>
-            <h3 class="mb-4 text-lg font-black">基础用法</h3>
+            <h3 :id="basicHeadingId" class="mb-4 text-lg font-black">基础用法</h3>
             <Command class="w-full max-w-md border-3 border-brutal shadow-brutal">
                 <CommandInput placeholder="输入命令或搜索..." />
-                <CommandList>
-                    <CommandEmpty />
+                <CommandEmpty />
+                <CommandList :aria-labelledby="basicHeadingId">
                     <CommandGroup title="建议">
                         <CommandItem value="calendar" @select="handleSelect">
                             日历
@@ -66,7 +70,7 @@ function setFilter(value: string) {
         </div>
 
         <div>
-            <h3 class="mb-4 text-lg font-black">命令对话框</h3>
+            <h3 :id="dialogHeadingId" class="mb-4 text-lg font-black">命令对话框</h3>
             <Button
                 variant="primary"
                 size="sm"
@@ -76,8 +80,8 @@ function setFilter(value: string) {
             </Button>
             <CommandDialog v-model:open="dialogOpen">
                 <CommandInput placeholder="输入命令..." />
-                <CommandList>
-                    <CommandEmpty />
+                <CommandEmpty />
+                <CommandList :aria-labelledby="dialogHeadingId">
                     <CommandGroup title="操作">
                         <CommandItem value="new-file" @select="handleSelect">
                             新建文件
@@ -106,7 +110,7 @@ function setFilter(value: string) {
         </div>
 
         <div>
-            <h3 class="mb-4 text-lg font-black">程序化控制（filterSearch）</h3>
+            <h3 :id="filterHeadingId" class="mb-4 text-lg font-black">程序化控制（filterSearch）</h3>
             <p class="mb-3 text-xs opacity-70 leading-relaxed">
                 通过 ref 写入 <span class="font-mono font-black">filterSearch</span> 可在不操作输入框的情况下触发过滤。
             </p>
@@ -135,8 +139,8 @@ function setFilter(value: string) {
             </div>
             <Command ref="commandRef" class="w-full max-w-md border-3 border-brutal shadow-brutal">
                 <CommandInput placeholder="输入命令或搜索..." />
-                <CommandList>
-                    <CommandEmpty />
+                <CommandEmpty />
+                <CommandList :aria-labelledby="filterHeadingId">
                     <CommandGroup title="建议">
                         <CommandItem value="calendar" @select="handleSelect">
                             日历

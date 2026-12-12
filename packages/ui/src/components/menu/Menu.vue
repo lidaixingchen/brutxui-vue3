@@ -119,8 +119,17 @@ function focusItem(index: string) {
     }
 }
 
-function focusNextItem(current: string) {
+function getKeyboardItems(current?: string): MenuItemEntry[] {
     const available = getAvailableItems()
+    if (props.mode !== 'vertical' || current === undefined) return available
+
+    const menuSelector = '[role="menubar"], [role="menu"]'
+    const owner = registeredItems.value.find(item => item.index === current)?.el.closest(menuSelector)
+    return owner ? available.filter(item => item.el.closest(menuSelector) === owner) : available
+}
+
+function focusNextItem(current: string) {
+    const available = getKeyboardItems(current)
     if (available.length === 0) return
     const currentIndex = available.findIndex((i) => i.index === current)
     const nextIndex = currentIndex === -1 ? 0 : (currentIndex + 1) % available.length
@@ -128,22 +137,22 @@ function focusNextItem(current: string) {
 }
 
 function focusPrevItem(current: string) {
-    const available = getAvailableItems()
+    const available = getKeyboardItems(current)
     if (available.length === 0) return
     const currentIndex = available.findIndex((i) => i.index === current)
     const prevIndex = currentIndex === -1 ? available.length - 1 : (currentIndex - 1 + available.length) % available.length
     focusItem(available[prevIndex].index)
 }
 
-function focusFirstItem() {
-    const available = getAvailableItems()
+function focusFirstItem(current?: string) {
+    const available = getKeyboardItems(current)
     if (available.length > 0) {
         focusItem(available[0].index)
     }
 }
 
-function focusLastItem() {
-    const available = getAvailableItems()
+function focusLastItem(current?: string) {
+    const available = getKeyboardItems(current)
     if (available.length > 0) {
         focusItem(available[available.length - 1].index)
     }

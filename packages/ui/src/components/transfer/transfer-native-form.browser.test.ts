@@ -2,6 +2,9 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { h, nextTick, ref } from 'vue'
 import { mount } from '@/test/browser-mount'
+import { provideLocale } from '@/composables/useLocale'
+import { en } from '@/locales/en'
+import { zhCN } from '@/locales/zh-CN'
 import Transfer from './Transfer.vue'
 import type { TransferDataItem } from './types'
 
@@ -19,9 +22,7 @@ let fixture: ReturnType<typeof mount> | undefined
 afterEach(() => fixture?.unmount())
 
 function rowCheckbox(label: string) {
-    return page.getByText(label, { exact: true }).element()
-        .closest('[data-slot="transfer-item"]')!
-        .querySelector<HTMLElement>('[role="checkbox"]')!
+    return page.getByRole('checkbox', { name: label, exact: true }).element() as HTMLElement
 }
 
 async function checkRow(label: string) {
@@ -31,9 +32,10 @@ async function checkRow(label: string) {
     expect(checkbox).toBeChecked()
 }
 
-function mountForm() {
+function mountForm(acceptChanges = true) {
     const model = ref<TransferDataItem['key'][]>([...initialValue])
-    const update = vi.fn((value: TransferDataItem['key'][]) => { model.value = value })
+    const locale = ref(en)
+    const update = vi.fn((value: TransferDataItem['key'][]) => { if (acceptChanges) model.value = value })
     const change = vi.fn()
     const submit = vi.fn((event: SubmitEvent) => {
         event.preventDefault()
@@ -47,6 +49,9 @@ function mountForm() {
     const keydown = vi.fn(readKeyEvent)
     const keypress = vi.fn(readKeyEvent)
     fixture = mount({
+        setup() {
+            provideLocale(locale)
+        },
         render: () => h('form', { onSubmit: submit, onKeydown: keydown, onKeypress: keypress }, [
             h('input', { name: 'title', 'aria-label': 'Title' }),
             h(Transfer, {
@@ -63,6 +68,7 @@ function mountForm() {
     return {
         form: fixture.element as HTMLFormElement,
         model,
+        locale,
         update,
         change,
         submit,
@@ -71,8 +77,8 @@ function mountForm() {
         title: page.getByRole('textbox', { name: 'Title' }),
         leftSearch: page.getByRole('textbox').nth(1),
         rightSearch: page.getByRole('textbox').nth(2),
-        moveRight: page.getByRole('button', { name: 'Move selected to right' }),
-        moveLeft: page.getByRole('button', { name: 'Move selected to left' }),
+        moveRight: page.getByRole('button', { name: 'Move to target list' }),
+        moveLeft: page.getByRole('button', { name: 'Move back to source list' }),
         save: page.getByRole('button', { name: 'Save' }),
     }
 }
@@ -151,6 +157,97 @@ it('普通输入回车和保存按钮使用原生提交，移动按钮保持独�
     expect(model.value).toEqual(initialValue)
     expect(update).not.toHaveBeenCalled()
     expect(change).not.toHaveBeenCalled()
+})
+
+it('用项目和范围名称完成连续键盘移动，播报实际转移数量', async () => {
+    const { model, locale, moveRight, moveLeft } = mountForm()
+    const status = page.getByRole('status')
+    await expect.element(page.getByRole('checkbox', { name: 'Select all visible items in Source' })).not.toBeChecked()
+    await expect.element(page.getByRole('checkbox', { name: 'Select all visible items in Target' })).not.toBeChecked()
+    await checkRow('Alpha')
+    await expect.element(page.getByRole('checkbox', { name: 'Select all visible items in Source' })).toHaveAttribute('aria-checked', 'mixed')
+    const targetButton = moveRight.element() as HTMLElement
+    targetButton.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(model.value).toEqual([...initialValue, 'alpha'])
+    expect(document.activeElement).toBe(rowCheckbox('Beta'))
+    await expect.element(status).toHaveTextContent('Items moved to Target: 1')
+
+    await userEvent.keyboard('{Space}')
+    targetButton.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(model.value).toEqual([...initialValue, 'alpha', 'beta'])
+    expect(document.activeElement).toBe(rowCheckbox('Beta'))
+    await expect.element(status).toHaveTextContent('Items moved to Target: 1')
+
+    await userEvent.keyboard('{Space}')
+    const sourceButton = moveLeft.element() as HTMLElement
+    sourceButton.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(model.value).toEqual([...initialValue, 'alpha'])
+    expect(document.activeElement).toBe(rowCheckbox('Alpha'))
+    await expect.element(status).toHaveTextContent('Items moved to Source: 1')
+
+    locale.value = zhCN
+    await expect.element(page.getByRole('button', { name: '移入目标列表' })).toBeVisible()
+    await expect.element(page.getByRole('button', { name: '移回源列表' })).toBeVisible()
+    await expect.element(page.getByRole('checkbox', { name: '全选源列表中的可见项目' })).toBeVisible()
+    await expect.element(status).toHaveTextContent('已移动 1 项到源列表')
+})
+
+it.each([true, false])('相反方向的请求各自跟随父级确认，向右先确认 %s', async (rightFirst) => {
+    const { model, moveRight, moveLeft } = mountForm(false)
+    const status = page.getByRole('status')
+    await checkRow('Alpha')
+    await moveRight.click()
+    await checkRow('Echo')
+    await moveLeft.click()
+    expect(document.activeElement).toBe(rowCheckbox('Echo'))
+    model.value = rightFirst ? [...initialValue, 'alpha'] : ['delta']
+    await expect.element(status).toHaveTextContent(rightFirst ? 'Items moved to Target: 1' : 'Items moved to Source: 1')
+    expect(document.activeElement).toBe(rowCheckbox(rightFirst ? 'Echo' : 'Delta'))
+    model.value = ['delta', 'alpha']
+    await expect.element(status).toHaveTextContent(rightFirst ? 'Items moved to Source: 1' : 'Items moved to Target: 1')
+    expect(document.activeElement).toBe(rowCheckbox('Delta'))
+})
+
+it('父级保持原值时将焦点还给原项目', async () => {
+    const { model, moveRight } = mountForm(false)
+    await checkRow('Alpha')
+    const button = moveRight.element() as HTMLElement
+    button.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(model.value).toEqual(initialValue)
+    expect(document.activeElement).toBe(rowCheckbox('Alpha'))
+    const status = page.getByRole('status')
+    await expect.element(status).toHaveTextContent(/^$/)
+
+    model.value = [...initialValue]
+    await nextTick()
+    const sourceCheckbox = rowCheckbox('Alpha')
+    expect(document.activeElement).toBe(sourceCheckbox)
+    model.value = [...initialValue, 'alpha']
+    await expect.poll(() => rowCheckbox('Alpha')).not.toBe(sourceCheckbox)
+    await expect.element(status).toHaveTextContent(/^$/)
+})
+
+it.each([true, false])('父级稍后接受末项移动，遵循当前焦点归属（留在列表：%s）', async (keepFocus) => {
+    const { model, update, moveRight, title } = mountForm(false)
+    model.value = [...initialValue, 'alpha']
+    await nextTick()
+    await checkRow('Beta')
+    const button = moveRight.element() as HTMLElement
+    button.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(document.activeElement).toBe(rowCheckbox('Beta'))
+    const status = page.getByRole('status')
+    await expect.element(status).toHaveTextContent(/^$/)
+    if (!keepFocus) await title.click()
+
+    const request = update.mock.lastCall![0]
+    model.value = request
+    await expect.element(status).toHaveTextContent('Items moved to Target: 1')
+    expect(document.activeElement).toBe(keepFocus ? rowCheckbox('Beta') : title.element())
 })
 
 it.each(['left', 'right'] as const)('保留 %s 搜索框的组合输入，同时拦截浏览器后续的回车提交', async (side) => {

@@ -32,8 +32,8 @@ import { Command, CommandInput, CommandList, CommandEmpty, CommandGroup, Command
 <template>
     <Command>
         <CommandInput placeholder="Type a command or search..." />
+        <CommandEmpty>No results found.</CommandEmpty>
         <CommandList>
-            <CommandEmpty>No results found.</CommandEmpty>
             <CommandGroup title="Suggestions">
                 <CommandItem value="calendar">Calendar</CommandItem>
                 <CommandItem value="search">Search Emoji</CommandItem>
@@ -61,15 +61,15 @@ import { Command, CommandInput, CommandList, CommandEmpty, CommandGroup, Command
 
 ## Search Filtering
 
-`CommandInput` filters `CommandItem` elements by their visible slot text and matches again when that text changes. Items without visible text use `value`. `CommandEmpty` appears when no items match, and groups without matches are hidden.
+`CommandInput` filters `CommandItem` elements by their visible slot text and matches again when that text changes. Items without visible text use `value`. Place `CommandEmpty` next to `CommandList`. It displays and announces the empty state when no items match. Groups without matches are hidden.
 
 During server rendering, a preset query matches against `value`. An item that matches only by its slot text appears after hydration.
 
 ```vue
 <Command>
     <CommandInput />
+    <CommandEmpty />
     <CommandList>
-        <CommandEmpty />
         <CommandGroup title="Suggestions">
             <CommandItem value="calendar">Calendar</CommandItem>
             <CommandItem value="search">Search Emoji</CommandItem>
@@ -88,8 +88,8 @@ When an external component handles filtering logic (e.g., Combobox), use `disabl
 ```vue
 <Command disable-filter>
     <CommandInput v-model="searchQuery" />
+    <CommandEmpty />
     <CommandList>
-        <CommandEmpty />
         <CommandGroup>
             <CommandItem
                 v-for="item in filteredItems"
@@ -133,8 +133,8 @@ const filteredItems = computed(() =>
 <template>
     <Command disable-filter class="w-full max-w-lg border-3 border-brutal shadow-brutal">
         <CommandInput v-model="query" placeholder="Search components or docs..." />
+        <CommandEmpty />
         <CommandList>
-            <CommandEmpty />
             <CommandGroup title="Search Results">
                 <CommandItem v-for="item in filteredItems" :key="item.value" :value="item.value">
                     {{ item.label }}
@@ -161,8 +161,8 @@ const open = ref(false)
     <button @click="open = true">Open Command Palette</button>
     <CommandDialog v-model:open="open">
         <CommandInput placeholder="Type a command..." />
+        <CommandEmpty />
         <CommandList>
-            <CommandEmpty />
             <CommandGroup title="Actions">
                 <CommandItem value="new">New File</CommandItem>
                 <CommandItem value="open">Open File</CommandItem>
@@ -195,16 +195,20 @@ const open = ref(false)
 ```vue
 <script setup>
 import { ref } from 'vue'
-import { Command, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandItem } from 'brutx-ui-vue'
+import { Button, Command, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandItem } from 'brutx-ui-vue'
 
 const commandRef = ref()
+
+function setSearch(query) {
+    if (commandRef.value) commandRef.value.filterSearch = query
+}
 </script>
 
 <template>
     <Command ref="commandRef">
         <CommandInput />
+        <CommandEmpty />
         <CommandList>
-            <CommandEmpty />
             <CommandGroup title="Suggestions">
                 <CommandItem value="calendar">Calendar</CommandItem>
                 <CommandItem value="search">Search Emoji</CommandItem>
@@ -213,8 +217,8 @@ const commandRef = ref()
         </CommandList>
     </Command>
 
-    <button @click="commandRef?.filterSearch = 'cal'">Trigger search "cal" externally</button>
-    <button @click="commandRef?.filterSearch = ''">Clear search</button>
+    <Button @click="setSearch('cal')">Trigger search "cal" externally</Button>
+    <Button @click="setSearch('')">Clear search</Button>
 </template>
 ```
 

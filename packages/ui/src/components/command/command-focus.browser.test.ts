@@ -8,6 +8,7 @@ import CommandGroup from './CommandGroup.vue'
 import CommandInput from './CommandInput.vue'
 import CommandItem from './CommandItem.vue'
 import CommandList from './CommandList.vue'
+import CommandSeparator from './CommandSeparator.vue'
 
 const options = [
     { value: 'first', label: 'First option' },
@@ -49,6 +50,37 @@ function findItem(label: string): HTMLElement {
 }
 
 describe('Command virtual focus browser behavior', () => {
+    it('按列表和组标题导航，跨过视觉分隔线并继续按搜索结果选取', async () => {
+        mounted = mount(defineComponent({
+            setup: () => () => h('div', [
+                h('h2', { id: 'command-actions' }, 'Actions'),
+                h(Command, {}, () => [
+                    h(CommandInput),
+                    h(CommandList, { 'aria-labelledby': 'command-actions' }, () => [
+                        h(CommandGroup, { title: 'Start' }, () =>
+                            h(CommandItem, { value: 'first' }, () => 'First option')),
+                        h(CommandSeparator),
+                        h(CommandGroup, { title: 'Tools' }, () =>
+                            h(CommandItem, { value: 'second', onSelect: value => selectedValues.push(value) }, () => 'Second option')),
+                    ]),
+                ]),
+            ]),
+        }))
+
+        const list = page.getByRole('listbox', { name: 'Actions' })
+        await expect.element(list.getByRole('group', { name: 'Start' })).toBeVisible()
+        await expect.element(list.getByRole('group', { name: 'Tools' })).toBeVisible()
+        await expect.element(list.getByRole('separator')).not.toBeInTheDocument()
+        const search = page.getByRole('searchbox')
+        await search.click()
+        await userEvent.keyboard('{Home}{ArrowDown}')
+        expect(search.element().getAttribute('aria-activedescendant')).toBe(findItem('Second option').id)
+        await search.fill('Sec')
+        await expect.element(list.getByRole('option', { name: 'First option' })).not.toBeInTheDocument()
+        await userEvent.keyboard('{ArrowDown}{Enter}')
+        expect(selectedValues).toEqual(['second'])
+    })
+
     it.each(navigationCases)('$key navigates from pointer mode and synchronizes virtual focus', async ({ sequence, start, expected }) => {
         mounted = mount(commandFixture)
         const input = document.querySelector<HTMLInputElement>('[role="searchbox"]')

@@ -153,11 +153,11 @@ function handleKeydown(e: KeyboardEvent) {
             break
         case 'Home':
             e.preventDefault()
-            context?.focusFirstItem()
+            context?.focusFirstItem(props.index)
             break
         case 'End':
             e.preventDefault()
-            context?.focusLastItem()
+            context?.focusLastItem(props.index)
             break
         case 'Enter':
         case ' ':

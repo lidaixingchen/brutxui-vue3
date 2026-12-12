@@ -4,6 +4,8 @@ export interface CommandLocale {
     dialogTitle: string
     dialogDescription: string
     searchLabel: string
+    /** 命令列表的默认无障碍名称。 */
+    listLabel?: string
 }
 
 export interface SelectLocale {
@@ -167,6 +169,8 @@ export interface CascaderLocale {
     /** 已选数量文案，占位符：{count} */
     selectedCount: string
     clear: string
+    /** 子级列表的无障碍名称，占位符：{level}、{parent}。 */
+    childOptions?: string
 }
 
 export interface TransferLocale {
@@ -174,6 +178,12 @@ export interface TransferLocale {
     targetTitle: string
     placeholder: string
     emptyText: string
+    /** 全选当前可见项目的无障碍名称，占位符：{title}。 */
+    selectAll?: string
+    moveToTarget?: string
+    moveToSource?: string
+    /** 移动完成播报，占位符：{count}、{title}。 */
+    movedItems?: string
 }
 
 export interface StepperLocale {

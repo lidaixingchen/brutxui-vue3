@@ -203,7 +203,7 @@ describe('Transfer', () => {
         expect(totals()).toEqual(['2/3', '0/2'])
         await leftInput.setValue('Item 1')
 
-        const moveRight = wrapper.get('button[aria-label="Move selected to right"]')
+        const moveRight = wrapper.get('button[aria-label="移入目标列表"]')
         expect(moveRight.attributes('disabled')).toBeUndefined()
         await moveRight.trigger('click')
         expect(wrapper.emitted('change')?.at(-1)).toEqual([[4, 5, 1, 3], 'right', [1, 3]])
@@ -216,7 +216,7 @@ describe('Transfer', () => {
         expect(rowLabels(rightPanel)).toEqual(['Item 5'])
         expect(totals()).toEqual(['0/1', '2/4'])
 
-        const moveLeft = wrapper.get('button[aria-label="Move selected to left"]')
+        const moveLeft = wrapper.get('button[aria-label="移回源列表"]')
         expect(moveLeft.attributes('disabled')).toBeUndefined()
         await moveLeft.trigger('click')
         expect(wrapper.emitted('change')?.at(-1)).toEqual([[1, 3], 'left', [4, 5]])

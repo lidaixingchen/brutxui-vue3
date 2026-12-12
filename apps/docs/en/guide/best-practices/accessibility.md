@@ -215,8 +215,8 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
       <DialogDescription>Find a documentation page</DialogDescription>
       <Command>
         <CommandInput placeholder="Enter a page name" />
+        <CommandEmpty>No matching pages</CommandEmpty>
         <CommandList>
-          <CommandEmpty>No matching pages</CommandEmpty>
           <CommandItem v-for="page in pages" :key="page" :value="page" @select="selectPage">
             {{ page }}
           </CommandItem>

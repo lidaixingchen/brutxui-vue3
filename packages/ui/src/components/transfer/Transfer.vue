@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch, type ComputedRef } from 'vue'
+import { computed, nextTick, ref, useId, watch, type ComputedRef } from 'vue'
 import { cn } from '@/lib/utils'
 import Card from '../card/Card.vue'
 import Checkbox from '../checkbox/Checkbox.vue'
@@ -43,6 +43,12 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useLocale()
+const id = useId()
+const moveStatus = ref<{ titleIndex: number; count: number }[]>([])
+
+function checkboxId(side: 'left' | 'right', index: number | 'all') {
+    return `${id}-${side}-${index}`
+}
 
 const rootClasses = computed(() => cn(
     '@container/transfer w-full min-w-0 max-w-full text-brutal-fg',
@@ -196,25 +202,99 @@ watch([filteredSourceData, filteredTargetData], ([sourceItems, targetItems]) => 
 const leftToRightDisabled = computed(() => leftMovableKeys.value.length === 0)
 const rightToLeftDisabled = computed(() => rightMovableKeys.value.length === 0)
 
-// 源列表 -> 目标列表 (左 -> 右)
-const addToRight = () => {
-    if (leftToRightDisabled.value) return
-    const keysToMove = leftMovableKeys.value
-    const newValue = Array.from(new Set([...props.modelValue, ...keysToMove]))
-    emit('update:modelValue', newValue)
-    emit('change', newValue, 'right', keysToMove)
-    removeLeftCheckedKeys(leftChecked.value)
+// 父级可以分次或合并确认多个请求，只有最后一次操作持有焦点。
+const pendingKeys = new Set<TransferDataItem['key']>()
+let confirmFocusedMove: ((keys: ReadonlySet<TransferDataItem['key']>) => void) | undefined
+watch(() => props.modelValue.slice(), (next, previous) => {
+    if (!pendingKeys.size) return
+    const before = new Set(previous)
+    const after = new Set(next)
+    if (before.size === after.size && next.every(key => before.has(key))) {
+        pendingKeys.clear()
+        confirmFocusedMove = undefined
+        return
+    }
+    const accepted = new Set<TransferDataItem['key']>()
+    const counts = [0, 0] as [number, number]
+    for (const key of pendingKeys) {
+        if (before.has(key) === after.has(key)) continue
+        pendingKeys.delete(key)
+        if (!dataMap.value.has(key)) continue
+        accepted.add(key)
+        counts[after.has(key) ? 1 : 0]++
+    }
+    if (!accepted.size) return
+    moveStatus.value = counts.flatMap((count, titleIndex) => count ? [{ titleIndex, count }] : [])
+    confirmFocusedMove?.(accepted)
+})
+
+function focusMoveTarget(
+    direction: 'left' | 'right',
+    previousItems: TransferDataItem[],
+    movedKeys: ReadonlySet<TransferDataItem['key']>,
+    doc: Document,
+): HTMLElement | undefined {
+    const toTarget = direction === 'right'
+    const fromSide = toTarget ? 'left' : 'right'
+    const visibleItems = toTarget ? filteredSourceData.value : filteredTargetData.value
+    const visibleDestination = toTarget ? filteredTargetData.value : filteredSourceData.value
+    const pivot = Math.max(0, previousItems.findIndex(item => movedKeys.has(item.key)))
+    const enabledIndices = new Map(visibleItems.flatMap((item, index) => item.disabled ? [] : [[item.key, index] as const]))
+    const adjacentItem = previousItems.slice(pivot).find(item => enabledIndices.has(item.key))
+        ?? previousItems.slice(0, pivot).reverse().find(item => enabledIndices.has(item.key))
+    const adjacentIndex = adjacentItem && enabledIndices.get(adjacentItem.key)
+    const destinationIndex = visibleDestination.findIndex(item => !item.disabled && movedKeys.has(item.key))
+    const id = adjacentIndex !== undefined
+        ? checkboxId(fromSide, adjacentIndex)
+        : destinationIndex >= 0
+            ? checkboxId(direction, destinationIndex)
+            : checkboxId(fromSide, 'all')
+    const target = doc.getElementById(id)
+    target?.focus()
+    return target ?? undefined
 }
 
-// 目标列表 -> 源列表 (右 -> 左)
-const addToLeft = () => {
-    if (rightToLeftDisabled.value) return
-    const keysToMove = rightMovableKeys.value
+async function moveItems(direction: 'left' | 'right', event: MouseEvent) {
+    const toTarget = direction === 'right'
+    const keysToMove = toTarget ? leftMovableKeys.value : rightMovableKeys.value
+    if (keysToMove.length === 0) return
+
     const moveSet = new Set(keysToMove)
-    const newValue = props.modelValue.filter(key => !moveSet.has(key))
+    const previousItems = toTarget ? filteredSourceData.value : filteredTargetData.value
+    const button = event.currentTarget as HTMLElement
+    const doc = button.ownerDocument
+    const hadFocus = doc.activeElement === button
+    const newValue = toTarget
+        ? Array.from(new Set([...props.modelValue, ...keysToMove]))
+        : props.modelValue.filter(key => !moveSet.has(key))
+
+    let provisionalFocus: HTMLElement | undefined
+    let confirmed = false
+    for (const key of moveSet) pendingKeys.add(key)
+    confirmFocusedMove = async (accepted) => {
+        if (!keysToMove.some(key => accepted.has(key))) return
+        confirmFocusedMove = undefined
+        confirmed = true
+        const anchor = provisionalFocus ?? button
+        // 在列表更新前取得焦点归属，项目卸载后 activeElement 可能已变为 body。
+        const transferFocus = hadFocus && doc.activeElement === anchor
+        await nextTick()
+        if (!button.isConnected) return
+        if (transferFocus && (doc.activeElement === button || doc.activeElement === doc.body)) {
+            focusMoveTarget(direction, previousItems, moveSet, doc)
+        }
+    }
+
+    moveStatus.value = []
     emit('update:modelValue', newValue)
-    emit('change', newValue, 'left', keysToMove)
-    removeRightCheckedKeys(rightChecked.value)
+    emit('change', newValue, direction, keysToMove)
+    if (toTarget) removeLeftCheckedKeys(leftChecked.value)
+    else removeRightCheckedKeys(rightChecked.value)
+
+    await nextTick()
+    if (!confirmed && hadFocus && button.isConnected && (doc.activeElement === button || doc.activeElement === doc.body)) {
+        provisionalFocus = focusMoveTarget(direction, previousItems, moveSet, doc)
+    }
 }
 
 function handleLeftMouseEnter(item: TransferDataItem) {
@@ -278,6 +358,11 @@ function handleRightFocusOut(item: TransferDataItem, event: FocusEvent) {
 
 <template>
     <div :class="rootClasses">
+        <span class="sr-only" role="status">
+            <span v-for="status in moveStatus" :key="status.titleIndex">
+                {{ t('transfer.movedItems', { count: status.count, title: resolvedTitles[status.titleIndex]! }) }}
+            </span>
+        </span>
         <div class="flex min-w-0 flex-col items-stretch justify-center gap-4 @xl/transfer:flex-row">
             <!-- 左侧源列表面板 -->
             <Card
@@ -290,6 +375,8 @@ function handleRightFocusOut(item: TransferDataItem, event: FocusEvent) {
                 <div class="flex items-center justify-between gap-3 px-4 py-3 bg-brutal-muted border-b-3 border-brutal select-none">
                     <div class="flex min-w-0 flex-1 items-center gap-2">
                         <Checkbox
+                            :id="checkboxId('left', 'all')"
+                            :aria-label="t('transfer.selectAll', { title: resolvedTitles[0]! })"
                             :checked="leftIndeterminate ? 'indeterminate' : leftAllChecked"
                             size="sm"
                             @update:checked="handleLeftAllCheckChange"
@@ -321,7 +408,7 @@ function handleRightFocusOut(item: TransferDataItem, event: FocusEvent) {
                 <!-- 列表内容 -->
                 <div class="flex-1 overflow-y-auto p-2 space-y-1 bg-brutal-bg">
                     <div
-                        v-for="item in filteredSourceData"
+                        v-for="(item, index) in filteredSourceData"
                         :key="item.key"
                         :class="itemClasses"
                         data-slot="transfer-item"
@@ -335,13 +422,15 @@ function handleRightFocusOut(item: TransferDataItem, event: FocusEvent) {
                         @click="toggleLeftChecked(item)"
                     >
                         <Checkbox
+                            :id="checkboxId('left', index)"
+                            :aria-labelledby="`${checkboxId('left', index)}-label`"
                             :checked="leftCheckedSet.has(item.key)"
                             :disabled="item.disabled"
                             size="sm"
                             @click.stop
                             @update:checked="() => toggleLeftChecked(item)"
                         />
-                        <span class="min-w-0 break-words text-sm font-medium">{{ item.label }}</span>
+                        <span :id="`${checkboxId('left', index)}-label`" class="min-w-0 break-words text-sm font-medium">{{ item.label }}</span>
                     </div>
                     <div
                         v-if="filteredSourceData.length === 0"
@@ -360,8 +449,8 @@ function handleRightFocusOut(item: TransferDataItem, event: FocusEvent) {
                     size="sm"
                     :disabled="leftToRightDisabled"
                     class="flex h-auto min-h-9 max-w-full items-center justify-center gap-1 border-3 border-brutal min-w-[48px] py-1.5 whitespace-normal wrap-anywhere shadow-brutal-sm"
-                    aria-label="Move selected to right"
-                    @click="addToRight"
+                    :aria-label="[resolvedButtonTexts[1], t('transfer.moveToTarget')].filter(Boolean).join(' · ')"
+                    @click="moveItems('right', $event)"
                 >
                     <span v-if="resolvedButtonTexts[1]" class="text-xs font-bold">{{ resolvedButtonTexts[1] }}</span>
                     <ChevronRight class="h-4 w-4 shrink-0 rotate-90 @xl/transfer:rotate-0" />
@@ -372,8 +461,8 @@ function handleRightFocusOut(item: TransferDataItem, event: FocusEvent) {
                     size="sm"
                     :disabled="rightToLeftDisabled"
                     class="flex h-auto min-h-9 max-w-full items-center justify-center gap-1 border-3 border-brutal min-w-[48px] py-1.5 whitespace-normal wrap-anywhere shadow-brutal-sm"
-                    aria-label="Move selected to left"
-                    @click="addToLeft"
+                    :aria-label="[resolvedButtonTexts[0], t('transfer.moveToSource')].filter(Boolean).join(' · ')"
+                    @click="moveItems('left', $event)"
                 >
                     <ChevronLeft class="h-4 w-4 shrink-0 rotate-90 @xl/transfer:rotate-0" />
                     <span v-if="resolvedButtonTexts[0]" class="text-xs font-bold">{{ resolvedButtonTexts[0] }}</span>
@@ -391,6 +480,8 @@ function handleRightFocusOut(item: TransferDataItem, event: FocusEvent) {
                 <div class="flex items-center justify-between gap-3 px-4 py-3 bg-brutal-muted border-b-3 border-brutal select-none">
                     <div class="flex min-w-0 flex-1 items-center gap-2">
                         <Checkbox
+                            :id="checkboxId('right', 'all')"
+                            :aria-label="t('transfer.selectAll', { title: resolvedTitles[1]! })"
                             :checked="rightIndeterminate ? 'indeterminate' : rightAllChecked"
                             size="sm"
                             @update:checked="handleRightAllCheckChange"
@@ -422,7 +513,7 @@ function handleRightFocusOut(item: TransferDataItem, event: FocusEvent) {
                 <!-- 列表内容 -->
                 <div class="flex-1 overflow-y-auto p-2 space-y-1 bg-brutal-bg">
                     <div
-                        v-for="item in filteredTargetData"
+                        v-for="(item, index) in filteredTargetData"
                         :key="item.key"
                         :class="itemClasses"
                         data-slot="transfer-item"
@@ -436,13 +527,15 @@ function handleRightFocusOut(item: TransferDataItem, event: FocusEvent) {
                         @click="toggleRightChecked(item)"
                     >
                         <Checkbox
+                            :id="checkboxId('right', index)"
+                            :aria-labelledby="`${checkboxId('right', index)}-label`"
                             :checked="rightCheckedSet.has(item.key)"
                             :disabled="item.disabled"
                             size="sm"
                             @click.stop
                             @update:checked="() => toggleRightChecked(item)"
                         />
-                        <span class="min-w-0 break-words text-sm font-medium">{{ item.label }}</span>
+                        <span :id="`${checkboxId('right', index)}-label`" class="min-w-0 break-words text-sm font-medium">{{ item.label }}</span>
                     </div>
                     <div
                         v-if="filteredTargetData.length === 0"

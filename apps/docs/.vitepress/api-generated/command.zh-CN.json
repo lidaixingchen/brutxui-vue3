@@ -709,7 +709,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/command/CommandList.vue",
-            "line": 14
+            "line": 15
           },
           "origin": "declared",
           "required": false,

@@ -172,14 +172,14 @@ function findOptionIndex(options: CascaderOption[], value: CascaderValue | undef
 }
 
 // Compute dynamically displayed columns based on activePath
-const columns = computed(() => {
-    const cols: CascaderOption[][] = [props.options]
+const visibleColumns = computed(() => {
+    const cols: { options: CascaderOption[]; parentLabel?: string }[] = [{ options: props.options }]
     let currentOptions = props.options
     for (let i = 0; i < activePath.value.length; i++) {
         const val = activePath.value[i]
         const option = currentOptions[findOptionIndex(currentOptions, val)]
         if (option && option.children && option.children.length > 0) {
-            cols.push(option.children)
+            cols.push({ options: option.children, parentLabel: option.label })
             currentOptions = option.children
         } else {
             break
@@ -187,6 +187,16 @@ const columns = computed(() => {
     }
     return cols
 })
+const columns = computed(() => visibleColumns.value.map(column => column.options))
+
+function getColumnLabel(columnIndex: number, parentLabel?: string): string | undefined {
+    if (columnIndex === 0) {
+        return resolvedAriaLabelledby.value
+            ? undefined
+            : resolvedAriaLabel.value || resolvedPlaceholder.value.trim() || t('cascader.placeholder')
+    }
+    return t('cascader.childOptions', { level: columnIndex + 1, parent: parentLabel ?? '' })
+}
 
 // Get full option path up to a column and including the option value
 function getOptionPath(option: CascaderOption, colIdx: number): CascaderValue[] {
@@ -769,76 +779,80 @@ function handleKeyDown(e: KeyboardEvent) {
                 <X class="w-3.5 h-3.5 stroke-3" />
             </button>
         </div>
-        <PopoverContent :class="contentClasses" align="start">
-            <div v-if="options.length === 0" class="px-4 py-6 text-sm text-brutal-muted-foreground text-center">
-                {{ resolvedEmptyText }}
-            </div>
-            <div
-                v-else
-                :id="contentId"
-                ref="columnsRef"
-                class="grid h-64 w-max max-w-full grid-flow-col auto-cols-[min(11.25rem,calc(var(--reka-popover-content-available-width,100vw)/2_-_var(--brutal-border-width,3px)))] divide-x-3 divide-brutal overflow-x-auto overflow-y-hidden bg-brutal-bg text-brutal-fg"
-            >
+        <PopoverContent :class="contentClasses" align="start" as-child>
+            <div :id="contentId">
+                <div v-if="options.length === 0" class="px-4 py-6 text-sm text-brutal-muted-foreground text-center">
+                    {{ resolvedEmptyText }}
+                </div>
                 <div
-                    v-for="(col, colIdx) in columns"
-                    :key="colIdx"
-                    role="listbox"
-                    class="overflow-y-auto p-1 flex flex-col gap-1 max-h-full"
+                    v-else
+                    ref="columnsRef"
+                    class="grid h-64 w-max max-w-full grid-flow-col auto-cols-[min(11.25rem,calc(var(--reka-popover-content-available-width,100vw)/2_-_var(--brutal-border-width,3px)))] divide-x-3 divide-brutal overflow-x-auto overflow-y-hidden bg-brutal-bg text-brutal-fg"
                 >
                     <div
-                        v-for="(option, optIdx) in col"
-                        :id="getOptionId(colIdx, optIdx)"
-                        :key="option.value"
-                        role="option"
-                        :aria-selected="isPathSelected(getOptionPath(option, colIdx))"
-                        :aria-disabled="option.disabled ? 'true' : undefined"
-                        :data-highlighted="isCurrentOption(option, colIdx, optIdx) ? '' : undefined"
-                        :data-focus-visible="isOptionFocusVisible(option, colIdx, optIdx) ? '' : undefined"
-                        :data-disabled="option.disabled ? '' : undefined"
-                        :data-active-path="isActivePath(option, colIdx) ? '' : undefined"
-                        :data-selected-trail="isOnSelectedTrail(option, colIdx) ? '' : undefined"
-                        :class="itemClasses"
-                        @mousemove="handleMouseMove(option, colIdx, optIdx)"
-                        @click="handlePointerItemClick(option, colIdx)"
-                        @focusin="handleOptionFocusIn(getOptionPath(option, colIdx), $event)"
-                        @focusout="handleOptionFocusOut(getOptionPath(option, colIdx), $event)"
+                        v-for="(column, colIdx) in visibleColumns"
+                        :key="colIdx"
+                        role="listbox"
+                        :aria-labelledby="colIdx === 0 ? resolvedAriaLabelledby : undefined"
+                        :aria-label="getColumnLabel(colIdx, column.parentLabel)"
+                        :aria-multiselectable="multiple || undefined"
+                        class="overflow-y-auto p-1 flex flex-col gap-1 max-h-full"
                     >
-                        <div class="min-w-0 flex flex-1 items-center gap-2 truncate">
-                            <Checkbox
-                                v-if="multiple"
-                                :checked="getCheckboxChecked(option, colIdx)"
-                                :disabled="option.disabled"
-                                :aria-labelledby="getOptionLabelId(colIdx, optIdx)"
-                                size="sm"
-                                @update:checked="(checked) => toggleCheckbox(option, colIdx, checked)"
-                                @click.stop
-                            />
-                            <span
-                                :id="multiple ? getOptionLabelId(colIdx, optIdx) : undefined"
-                                data-slot="cascader-option-label"
-                                class="min-w-0 truncate"
-                            >
-                                {{ option.label }}
+                        <div
+                            v-for="(option, optIdx) in column.options"
+                            :id="getOptionId(colIdx, optIdx)"
+                            :key="option.value"
+                            role="option"
+                            :aria-selected="isPathSelected(getOptionPath(option, colIdx))"
+                            :aria-disabled="option.disabled ? 'true' : undefined"
+                            :data-highlighted="isCurrentOption(option, colIdx, optIdx) ? '' : undefined"
+                            :data-focus-visible="isOptionFocusVisible(option, colIdx, optIdx) ? '' : undefined"
+                            :data-disabled="option.disabled ? '' : undefined"
+                            :data-active-path="isActivePath(option, colIdx) ? '' : undefined"
+                            :data-selected-trail="isOnSelectedTrail(option, colIdx) ? '' : undefined"
+                            :class="itemClasses"
+                            @mousemove="handleMouseMove(option, colIdx, optIdx)"
+                            @click="handlePointerItemClick(option, colIdx)"
+                            @focusin="handleOptionFocusIn(getOptionPath(option, colIdx), $event)"
+                            @focusout="handleOptionFocusOut(getOptionPath(option, colIdx), $event)"
+                        >
+                            <div class="min-w-0 flex flex-1 items-center gap-2 truncate">
+                                <Checkbox
+                                    v-if="multiple"
+                                    :checked="getCheckboxChecked(option, colIdx)"
+                                    :disabled="option.disabled"
+                                    :aria-labelledby="getOptionLabelId(colIdx, optIdx)"
+                                    size="sm"
+                                    @update:checked="(checked) => toggleCheckbox(option, colIdx, checked)"
+                                    @click.stop
+                                />
+                                <span
+                                    :id="multiple ? getOptionLabelId(colIdx, optIdx) : undefined"
+                                    data-slot="cascader-option-label"
+                                    class="min-w-0 truncate"
+                                >
+                                    {{ option.label }}
+                                </span>
+                            </div>
+                            <span class="flex h-4 w-8 shrink-0 items-center justify-end gap-1">
+                                <span :class="selectionIndicatorClasses">
+                                    <Check
+                                        v-if="!multiple && isPathSelected(getOptionPath(option, colIdx))"
+                                        class="h-4 w-4 stroke-3"
+                                        aria-hidden="true"
+                                    />
+                                </span>
+                                <span class="flex h-4 w-4 shrink-0 items-center justify-center">
+                                    <ChevronRight
+                                        v-if="option.children && option.children.length > 0"
+                                        :class="pathIndicatorClasses"
+                                        :data-active-path="isActivePath(option, colIdx) ? '' : undefined"
+                                        :data-selected-trail="isOnSelectedTrail(option, colIdx) ? '' : undefined"
+                                        aria-hidden="true"
+                                    />
+                                </span>
                             </span>
                         </div>
-                        <span class="flex h-4 w-8 shrink-0 items-center justify-end gap-1">
-                            <span :class="selectionIndicatorClasses">
-                                <Check
-                                    v-if="!multiple && isPathSelected(getOptionPath(option, colIdx))"
-                                    class="h-4 w-4 stroke-3"
-                                    aria-hidden="true"
-                                />
-                            </span>
-                            <span class="flex h-4 w-4 shrink-0 items-center justify-center">
-                                <ChevronRight
-                                    v-if="option.children && option.children.length > 0"
-                                    :class="pathIndicatorClasses"
-                                    :data-active-path="isActivePath(option, colIdx) ? '' : undefined"
-                                    :data-selected-trail="isOnSelectedTrail(option, colIdx) ? '' : undefined"
-                                    aria-hidden="true"
-                                />
-                            </span>
-                        </span>
                     </div>
                 </div>
             </div>

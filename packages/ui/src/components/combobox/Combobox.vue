@@ -240,13 +240,16 @@ defineExpose({
             </button>
         </PopoverTrigger>
         <PopoverContent :class="contentClasses" align="start">
-          <div :id="contentId">
             <Command disable-filter :model-value="emptySelection" :multiple="multiple" :disabled="disabled">
                 <CommandInput v-model="searchQuery" :placeholder="resolvedSearchPlaceholder" />
-                <CommandList>
-                    <CommandEmpty v-if="!showCreateItem">
-                        {{ resolvedEmptyText }}
-                    </CommandEmpty>
+                <CommandEmpty v-if="!showCreateItem">
+                    {{ resolvedEmptyText }}
+                </CommandEmpty>
+                <CommandList
+                    :id="contentId"
+                    :aria-labelledby="resolvedAriaLabelledby"
+                    :aria-label="resolvedAriaLabelledby ? undefined : resolvedAriaLabel || resolvedPlaceholder.trim() || t('combobox.placeholder')"
+                >
                     <CommandItem
                         v-if="showCreateItem"
                         :value="searchQuery"
@@ -276,12 +279,11 @@ defineExpose({
                             <span class="min-w-0 flex-1 whitespace-normal wrap-anywhere">{{ option.label }}</span>
                         </CommandItem>
                     </CommandGroup>
-                    <div v-if="loading" class="flex items-center justify-center py-2">
-                        <Spinner size="sm" />
-                    </div>
                 </CommandList>
+                <div v-if="loading" class="flex items-center justify-center py-2">
+                    <Spinner size="sm" />
+                </div>
             </Command>
-          </div>
         </PopoverContent>
     </PopoverRoot>
 </template>

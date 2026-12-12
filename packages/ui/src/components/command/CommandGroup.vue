@@ -14,6 +14,7 @@ const props = defineProps<CommandGroupProps>()
 
 const rootContext = injectCommandRootContext()
 const id = useId(undefined, 'brutx-command-group')
+const headingId = `${id}-heading`
 
 const isRender = computed(() => {
     if (!rootContext.filterSearch.value) return true
@@ -52,10 +53,11 @@ onBeforeUnmount(() => {
         v-show="isRender"
         :id="id"
         :class="classes"
+        :aria-labelledby="title ? headingId : undefined"
         data-slot="command-group"
         role="group"
     >
-        <div v-if="title" :class="headingClasses" data-slot="command-group-heading">
+        <div v-if="title" :id="headingId" :class="headingClasses" data-slot="command-group-heading" aria-hidden="true">
             {{ title }}
         </div>
         <slot />

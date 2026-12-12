@@ -65,6 +65,23 @@ function createFixture(options: Ref<CascaderOption[]>, model = ref<CascaderValue
 }
 
 describe('Cascader 可见焦点身份', () => {
+    it('弹层在空状态和列选项间切换时保持触发器引用有效', async () => {
+        const options = ref<CascaderOption[]>([])
+        mounted = mount(defineComponent({ setup: () => () => h(Cascader, { options: options.value, open: true }) }))
+        const trigger = page.getByRole('combobox').element()
+        const controlledPopup = () => document.getElementById(trigger.getAttribute('aria-controls')!)
+
+        await expect.element(page.getByText('暂无数据。')).toBeVisible()
+        const popup = controlledPopup()
+        expect(popup?.getAttribute('role')).toBe('dialog')
+        options.value = initialOptions
+        await expect.element(page.getByRole('option', { name: 'A' })).toBeVisible()
+        expect(controlledPopup()).toBe(popup)
+        options.value = []
+        await expect.element(page.getByText('暂无数据。')).toBeVisible()
+        expect(controlledPopup()).toBe(popup)
+    })
+
     it('用选项文字命名复选框并在 Tab 导航中跳过禁用项', async () => {
         const options = ref<CascaderOption[]>([
             { value: 'first', label: '可选项甲' },
@@ -176,18 +193,23 @@ describe('Cascader 可见焦点身份', () => {
                 }],
             }],
         }]
-        mounted = mount(defineComponent({ setup: () => () => h(Cascader, { options }) }))
+        mounted = mount(defineComponent({ setup: () => () => h(Cascader, { options, ariaLabel: '收货地区' }) }))
 
         const trigger = document.querySelector<HTMLElement>('[role="combobox"]')!
         trigger.focus()
         expect(document.activeElement).toBe(trigger)
         await userEvent.keyboard('{ArrowDown}')
         await expect.poll(() => trigger.getAttribute('aria-expanded')).toBe('true')
+        await expect.element(page.getByRole('listbox', { name: '收货地区' })).toBeVisible()
         await userEvent.keyboard('{ArrowDown}')
         await userEvent.hover(findRow('中国'))
         for (const label of ['浙江省', '杭州市', '西湖区']) {
             await userEvent.keyboard('{ArrowRight}')
             await expect.poll(() => findRow(label).id === trigger.getAttribute('aria-activedescendant')).toBe(true)
+        }
+        const labels = ['收货地区', '第 2 级：中国的子选项', '第 3 级：浙江省的子选项', '第 4 级：杭州市的子选项']
+        for (const name of labels) {
+            await expect.element(page.getByRole('listbox', { name })).toBeVisible()
         }
 
         const measureActiveRow = (label: string) => {
