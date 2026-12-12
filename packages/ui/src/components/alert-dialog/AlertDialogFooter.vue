@@ -11,7 +11,7 @@ interface AlertDialogFooterProps {
 const props = defineProps<AlertDialogFooterProps>()
 
 const classes = computed(() =>
-    cn(sectionFooterVariants(), props.class)
+    cn(sectionFooterVariants(), '[header+&]:border-t-0 [header+&]:pt-0', props.class)
 )
 </script>
 

@@ -241,7 +241,8 @@ async function handleSave() {
 ## Accessibility
 
 - **Keyboard**: Supports `Escape` to close the current toast
-- **ARIA Attributes**: The Toast container uses `role="status"` and `aria-live="polite"` to notify screen readers
+- `ToastContainer` is a named region. It keeps a `status` node for routine messages and an `alert` node for errors and warnings. Announcements use the queued `title`, grouped count and `description`.
+- Pass `:presentation-revision="revision"` when rendering `Toast` in a custom slot. The container announces the queued text. When both title and description are empty, the custom `Toast` announces its own visible content. For plain elements, supply equivalent text in the queued title or description.
 - **Focus**: When focus is inside a departing toast, it moves to the next available toast’s close button, then tries preceding toasts, the previous page focus, and the main content region. The departing toast leaves the tab order and stops receiving pointer input.
 - **Reduced Motion**: Respects the `prefers-reduced-motion` system setting and automatically disables or simplifies animations
 

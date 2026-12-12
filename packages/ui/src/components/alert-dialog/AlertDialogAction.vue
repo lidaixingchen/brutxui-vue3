@@ -8,8 +8,8 @@ import { buttonVariants } from '../button/button-variants'
 
 type ButtonVariantProps = VariantProps<typeof buttonVariants>
 
-// HTMLButtonAttributes 补全原生 button 属性（type/disabled/name/form/aria-* 等）的类型面，
-// 与运行时「除 class/variant 外全透传」的转发行为保持一致；@vue-ignore 抑制 Vue 编译器对全局属性扩展的展开告警。
+// 原生按钮属性保留在公开类型中（例如 type、name 和 form），
+// 运行时由组件透传给 AlertDialogActionPrimitive。
 interface AlertDialogActionProps extends PrimitiveProps, /* @vue-ignore */ Omit<ButtonHTMLAttributes, 'class'> {
     variant?: NonNullable<ButtonVariantProps['variant']>
     class?: ClassValue

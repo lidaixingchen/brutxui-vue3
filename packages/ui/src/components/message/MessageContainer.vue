@@ -51,6 +51,7 @@ function handleClose(id: string): void {
 
 <template>
     <div
+        data-brutx-portal="message"
         class="fixed top-6 left-1/2 -translate-x-1/2 flex w-full max-w-full flex-col items-center gap-3 pointer-events-none px-4 max-h-[calc(100dvh_-_3rem)] overflow-y-auto"
         :style="{ zIndex: Z_INDEX.MESSAGE }"
     >

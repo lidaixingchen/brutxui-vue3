@@ -167,6 +167,7 @@ watch(panel, (element) => {
             :as="as"
             :as-child="asChild"
             data-dialog-surface
+            data-brutx-portal="dialog"
             :role="$attrs.role ?? 'dialog'"
             :tabindex="$attrs.tabindex ?? -1"
             :data-state="$attrs['data-state'] ?? (open ? 'open' : 'closed')"

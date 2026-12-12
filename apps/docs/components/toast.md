@@ -242,7 +242,8 @@ async function handleSave() {
 ## 可访问性
 
 - **键盘操作**：支持 `Escape` 关闭当前提示
-- **ARIA 属性**：Toast 容器使用 `role="status"` 和 `aria-live="polite"` 通知屏幕阅读器
+- `ToastContainer` 是有名称的通知区域。它通过常驻的 `status` 播报普通提示，通过 `alert` 播报错误和警告。播报内容来自队列中的 `title`、合并次数和 `description`。
+- 自定义插槽中使用 `Toast` 时，传入 `:presentation-revision="revision"`。容器优先播报队列文案。队列没有标题和描述时，自定义 `Toast` 自行播报可见内容。直接渲染普通元素时，请在队列中提供等效的标题或描述。
 - **焦点管理**：若焦点位于离场提示内，依次尝试聚焦后续提示的关闭按钮、在前提示的关闭按钮、原页面焦点及主内容区域。离场提示退出 Tab 顺序和指针命中。
 - **动效降级**：尊重 `prefers-reduced-motion` 系统设置，自动禁用或简化动画
 

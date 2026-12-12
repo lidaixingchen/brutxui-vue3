@@ -6,6 +6,72 @@ import { mount } from '@/test/browser-mount'
 import Toast from './Toast.vue'
 import ToastContainer from './ToastContainer.vue'
 
+type ToastSlotProps = Parameters<NonNullable<InstanceType<typeof ToastContainer>['$slots']['default']>>[0]
+
+it.each(['default', 'plain', 'component'] as const)('播报 %s 渲染器的普通和紧急提示，每条消息只有一个实时区域', async (renderer) => {
+    let store!: ReturnType<typeof provideToast>
+    const wrapper = mount({
+        setup() {
+            store = provideToast()
+            return () => h(ToastContainer, null, renderer === 'default' ? undefined : {
+                default: ({ toasts }: ToastSlotProps) => toasts.map(({ toast, key, revision }) =>
+                    renderer === 'plain'
+                        ? h('p', { key }, toast.title)
+                        : h(Toast, { key, ...toast, presentationRevision: revision })),
+            })
+        },
+    })
+    try {
+        const region = wrapper.element
+        const status = region.querySelector('[role="status"]')
+        const alert = region.querySelector('[role="alert"]')
+        expect(status?.textContent).toBe('')
+        expect(alert?.textContent).toBe('')
+
+        const standard = store.addToast({ title: '已保存', description: '可以继续编辑', variant: 'success', duration: 0 })
+        await expect.poll(() => status?.textContent).toBe('已保存 可以继续编辑')
+        expect(alert?.textContent).toBe('')
+        store.addToast({ title: '保存失败', variant: 'error', duration: 0 })
+        await expect.poll(() => alert?.textContent).toBe('保存失败')
+        expect(region.querySelectorAll('[role="status"], [role="alert"]')).toHaveLength(2)
+        expect(region.getAttribute('aria-live')).toBeNull()
+
+        const previousAlert = alert?.firstElementChild
+        store.removeToast(standard)
+        await nextTick()
+        expect(status?.textContent).toBe('')
+        expect(alert?.firstElementChild).toBe(previousAlert)
+        expect(alert?.textContent).toBe('保存失败')
+    } finally {
+        wrapper.unmount()
+    }
+})
+
+it.each(['title', 'slot'])('队列没有文案时自定义 %s 仍有播报区域', async (mode) => {
+    let store!: ReturnType<typeof provideToast>
+    const label = '完成导出'
+    const wrapper = mount({
+        setup() {
+            store = provideToast()
+            return () => h(ToastContainer, null, {
+                default: ({ toasts }: ToastSlotProps) => toasts.map(({ key, revision }) =>
+                    h(Toast, {
+                        key, presentationRevision: revision, duration: 0,
+                        title: mode === 'title' ? label : undefined,
+                    }, mode === 'slot' ? () => label : undefined)),
+            })
+        },
+    })
+    try {
+        store.addToast({ duration: 0 })
+        await nextTick()
+        const regions = wrapper.element.querySelectorAll('[role="status"]')
+        expect(Array.from(regions).filter(region => region.textContent?.includes(label))).toHaveLength(1)
+    } finally {
+        wrapper.unmount()
+    }
+})
+
 it('cancels a wrapped toast exit on grouping and keeps keyboard focus', async () => {
     let store!: ReturnType<typeof provideToast>
     const wrapper = mount({
@@ -29,12 +95,12 @@ it('cancels a wrapped toast exit on grouping and keeps keyboard focus', async ()
         const toast = { title: 'Repeated notification', duration: 0 }
         store.addToast(toast)
         await nextTick()
-        wrapper.element.querySelector<HTMLElement>('[role="status"]')!.focus()
+        wrapper.element.querySelector<HTMLElement>('.brutx-toast')!.focus()
         await userEvent.tab()
         const close = wrapper.element.querySelector('button')
         expect(document.activeElement).toBe(close)
 
-        const notification = wrapper.element.querySelector<HTMLElement>('[role="status"]')!
+        const notification = wrapper.element.querySelector<HTMLElement>('.brutx-toast')!
         await Promise.all(notification.getAnimations().map((motion) => motion.finished))
         await userEvent.keyboard('{Enter}')
         expect(notification.dataset.state).toBe('leaving')

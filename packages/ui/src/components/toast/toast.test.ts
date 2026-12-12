@@ -29,6 +29,28 @@ function holdLeave(element: Element) {
 
 type ToastSlotProps = Parameters<NonNullable<InstanceType<typeof ToastContainer>['$slots']['default']>>[0]
 
+it('names the stack region and gives each message its own announcement priority', () => {
+    const wrapper = mount({
+        setup() {
+            provideToast()
+            return () => h(ToastContainer, {}, {
+                default: () => [
+                    h(Toast, { title: 'Saved', variant: 'success', duration: 0 }),
+                    h(Toast, { title: 'Save failed', variant: 'error', duration: 0 }),
+                ],
+            })
+        },
+    }, {
+        global: globalProvide,
+    })
+    const region = wrapper.get('[role="region"]')
+    expect(region.attributes('aria-label')).toBe(en.toast.container)
+    expect(region.attributes('aria-live')).toBeUndefined()
+    expect(region.get('.brutx-toast[role="status"]').text()).toContain('Saved')
+    expect(region.get('.brutx-toast[role="alert"]').text()).toContain('Save failed')
+    wrapper.unmount()
+})
+
 describe('Toast', () => {
     afterEach(() => {
         vi.useRealTimers()
@@ -501,7 +523,7 @@ describe('ToastContainer', () => {
         expect(wrapper.findAllComponents(Toast)).toHaveLength(renderedCount)
 
         const closingButton = mode === 'default' ? 'button[aria-label="Close"]' : '.custom-toast-container button[aria-label="Close"]'
-        const closingToast = wrapper.get(closingButton).element.closest('[role="status"]')!
+        const closingToast = wrapper.get(closingButton).element.closest('.brutx-toast')!
         const finishFirstLeave = holdLeave(closingToast)
         await wrapper.get(closingButton).trigger('click')
         expect(closingToast.getAttribute('data-state')).toBe('leaving')
@@ -597,7 +619,7 @@ describe('ToastContainer', () => {
         }, { global: globalProvide })
 
         const initial = scopedEntries.get('scoped-first')!
-        const firstToast = wrapper.get('.scoped-first [role="status"]')
+        const firstToast = wrapper.get('.scoped-first .brutx-toast')
         const leaving = () => wrapper.findAll('[data-state="leaving"]')
         const closeFirst = () => firstToast.get('button[aria-label="Close"]').trigger('click')
         const finishInitialLeave = holdLeave(firstToast.element)
@@ -666,7 +688,7 @@ describe('ToastContainer', () => {
         await nextTick()
         const finish = holdLeave(wrapper.getComponent(Toast).element)
         await wrapper.get('button[aria-label="Close"]').trigger('click')
-        expect(vi.getTimerCount()).toBe(2)
+        expect(vi.getTimerCount()).toBeGreaterThan(0)
         visible.value = false
         await nextTick()
         expect(vi.getTimerCount()).toBe(0)

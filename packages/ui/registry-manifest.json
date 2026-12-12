@@ -1249,7 +1249,8 @@
     "files": [
       "Toast.vue",
       "ToastContainer.vue",
-      "toast-variants.ts"
+      "toast-variants.ts",
+      "useToastAnnouncements.ts"
     ],
     "composables": [
       "useLocale.ts",

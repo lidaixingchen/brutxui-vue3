@@ -61,7 +61,7 @@ const closeIconClasses = cn(iconSizeVariants({ size: 'md' }), 'stroke-[3]')
 
 <template>
     <DialogPortalPrimitive>
-        <div ref="themeHost" class="contents">
+        <div ref="themeHost" class="contents" data-brutx-portal="sheet">
             <DialogOverlayPrimitive :class="overlayClasses" :style="modalLayer.overlayStyle.value" />
             <DialogContentPrimitive
                 v-bind="$attrs"

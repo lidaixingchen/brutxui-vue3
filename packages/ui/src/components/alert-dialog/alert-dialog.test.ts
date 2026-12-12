@@ -207,6 +207,28 @@ describe('AlertDialogAction', () => {
         })
         expect(wrapper.classes()).toContain('bg-brutal-bg')
     })
+
+    it.each([
+        ['primary', 'bg-brutal-primary'],
+        ['danger', 'bg-brutal-destructive'],
+    ] as const)('applies the %s variant and forwards native button attributes', (variant, backgroundClass) => {
+        const wrapper = mount(AlertDialogAction, {
+            props: { variant, class: ['custom-action', { 'confirm-action': true }] },
+            attrs: { type: 'submit', disabled: true, name: 'decision', form: 'confirmation', 'aria-label': 'Confirm' },
+            global: { stubs: { AlertDialogAction: { template: '<button><slot /></button>' } } },
+        })
+        const button = wrapper.get('button')
+
+        expect(button.classes()).toEqual(expect.arrayContaining([backgroundClass, 'custom-action', 'confirm-action']))
+        expect(button.attributes()).toMatchObject({
+            type: 'submit',
+            disabled: '',
+            name: 'decision',
+            form: 'confirmation',
+            'aria-label': 'Confirm',
+        })
+        expect(button.attributes('variant')).toBeUndefined()
+    })
 })
 
 describe('AlertDialogCancel', () => {

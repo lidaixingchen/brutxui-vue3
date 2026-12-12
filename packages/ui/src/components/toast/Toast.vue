@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, onMounted, onBeforeUnmount, watch } from 'vue'
+import { computed, inject, nextTick, ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import { X, CheckCircle, AlertCircle, AlertTriangle, Info, Zap } from '@lucide/vue'
 import { type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 import Button from '../button/Button.vue'
 import { toastVariants } from './toast-variants'
+import { getToastAnnouncementRole, toastAnnouncementRevisionsKey } from './useToastAnnouncements'
 import { iconSizeVariants, type IconSize } from '@/lib/icon-size-variants'
 import { useLocale } from '@/composables/useLocale'
 import { DEFAULT_TOAST_DURATION } from '@/lib/defaults'
@@ -276,10 +277,12 @@ const mainIconClasses = computed(() =>
 
 const closeIconClasses = cn(iconSizeVariants({ size: 'md' }), 'stroke-[3]')
 
-/** 紧急变体（error/warning）使用 role="alert" + aria-live="assertive"，其他使用 role="status" + aria-live="polite" */
-const isUrgentVariant = computed(() => props.variant === 'error' || props.variant === 'warning')
-const ariaRole = computed(() => isUrgentVariant.value ? 'alert' : 'status')
-const ariaLive = computed(() => isUrgentVariant.value ? 'assertive' : 'polite')
+const managedRevisions = inject(toastAnnouncementRevisionsKey, null)
+const stackAnnounces = computed(() => props.presentationRevision !== undefined
+    && managedRevisions?.value.has(props.presentationRevision))
+const announcementRole = computed(() => getToastAnnouncementRole(props.variant))
+const ariaRole = computed(() => stackAnnounces.value ? 'group' : announcementRole.value)
+const ariaLive = computed(() => stackAnnounces.value ? undefined : announcementRole.value === 'alert' ? 'assertive' : 'polite')
 
 const progressBarStyle = computed(() => ({
     animationDuration: `${Math.max(props.duration, 0)}ms`,

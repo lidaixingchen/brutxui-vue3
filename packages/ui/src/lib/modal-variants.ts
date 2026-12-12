@@ -15,7 +15,7 @@ export const sectionHeaderVariants = cva([
 ])
 
 export const sectionFooterVariants = cva([
-    'flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-3 pt-4 border-t-3 border-brutal',
+    'flex flex-col-reverse gap-3 sm:flex-row sm:justify-end pt-4 border-t-3 border-brutal',
 ])
 
 // 仅被本文件 modalCloseButtonVariants 组装使用，不对外导出（无外部消费者）

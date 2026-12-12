@@ -5,6 +5,7 @@ import { DEFAULT_TOAST_MAX_VISIBLE, DEFAULT_TOAST_GAP_PX } from '@/lib/defaults'
 import { getToastPresentations, useToast, type ToastItem, type ToastPosition, type ToastStackOptions } from '@/composables/useToast'
 import { useLocale } from '@/composables/useLocale'
 import Toast from './Toast.vue'
+import { useToastAnnouncements } from './useToastAnnouncements'
 
 const { t } = useLocale()
 const { toasts, removeToast } = useToast()
@@ -23,6 +24,7 @@ defineSlots<{
 
 const presentations = getToastPresentations(toasts)
 const renderedToasts = shallowRef<readonly RenderedToast[]>([])
+const { statusAnnouncements, alertAnnouncements } = useToastAnnouncements(renderedToasts)
 let closeByRevision = new Map<symbol, () => void>()
 
 function readRevision(key: symbol) {
@@ -158,7 +160,13 @@ watch(
 </script>
 
 <template>
-    <div data-brutx-toast-stack :class="classes" :style="{ ...positionStyle, ...gapStyle }" aria-live="polite" :aria-label="t('toast.container')">
+    <div data-brutx-toast-stack :class="classes" :style="{ ...positionStyle, ...gapStyle }" role="region" :aria-label="t('toast.container')">
+        <div role="status" aria-atomic="false" aria-relevant="additions" class="sr-only">
+            <div v-for="announcement in statusAnnouncements" :key="announcement.id">{{ announcement.text }}</div>
+        </div>
+        <div role="alert" aria-atomic="false" aria-relevant="additions" class="sr-only">
+            <div v-for="announcement in alertAnnouncements" :key="announcement.id">{{ announcement.text }}</div>
+        </div>
         <slot :toasts="renderedToasts">
             <Toast
                 v-for="{ toast, key, revision, close } in renderedToasts"

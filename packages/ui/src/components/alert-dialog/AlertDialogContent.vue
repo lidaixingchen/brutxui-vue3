@@ -35,7 +35,7 @@ const contentClasses = computed(() =>
 
 <template>
     <AlertDialogPortalPrimitive>
-        <div ref="themeHost" class="contents">
+        <div ref="themeHost" class="contents" data-brutx-portal="alert-dialog">
             <AlertDialogOverlayPrimitive :class="overlayClasses" :style="modalLayer.overlayStyle.value" />
             <AlertDialogContentPrimitive
                 v-bind="$attrs"
