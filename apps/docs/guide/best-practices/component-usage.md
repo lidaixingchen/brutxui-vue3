@@ -127,13 +127,17 @@ function createButtonConfig(): ButtonProps {
 
 ### 3.1 v-model 双向绑定
 
+`Checkbox` 的状态可以是布尔值或 `'indeterminate'`。清空 `Select` 时会收到 `undefined`。绑定时将这些值纳入状态类型。
+
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue'
+import { Checkbox, Input, Label, Select } from 'brutx-ui-vue'
 
 const text = ref('')
-const checked = ref(false)
-const selected = ref('')
+const checked = ref<boolean | 'indeterminate'>(false)
+const selected = ref<string>()
+const options = [{ label: 'Vue', value: 'vue' }, { label: 'Tailwind CSS', value: 'tailwind' }]
 </script>
 
 <template>
@@ -142,41 +146,47 @@ const selected = ref('')
     <Checkbox id="terms" v-model:checked="checked" />
     <Label for="terms">同意协议</Label>
   </div>
-  <Select v-model="selected" :options="options" />
+  <Select v-model="selected" :options="options" ariaLabel="技术选型" />
 </template>
 ```
 
 ### 3.2 事件监听
 
+通过 `v-model:open` 读写对话框的打开状态。根节点与触发器来自 `reka-ui`，内容区、标题和说明使用 BrutxUI 的带样式部件。
+
 ```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { DialogRoot, DialogTrigger } from 'reka-ui'
+import { Button } from 'brutx-ui-vue'
+import { DialogContent, DialogDescription, DialogTitle } from 'brutx-ui-vue/dialog'
+
+const dialogOpen = ref(false)
+</script>
+
 <template>
-  <!-- 清除事件 -->
-  <Input v-model="query" clearable @clear="handleClear" />
-
-  <!-- 关闭事件 -->
-  <Alert variant="info" @close="handleAlertClose">
-    <AlertTitle>提示</AlertTitle>
-    <AlertDescription>操作已成功完成</AlertDescription>
-  </Alert>
-
-  <!-- 使用 Dialog -->
-  <Dialog v-model:open="dialogVisible">
+  <DialogRoot v-model:open="dialogOpen">
     <DialogTrigger as-child>
-      <Button>打开对话框</Button>
+      <Button>查看详情</Button>
     </DialogTrigger>
-    <DialogContent @close="handleDialogClose">
-      <!-- 内容 -->
+    <DialogContent>
+      <DialogTitle>详情</DialogTitle>
+      <DialogDescription>当前选中条目的信息。</DialogDescription>
     </DialogContent>
-  </Dialog>
+  </DialogRoot>
 </template>
 ```
 
 ### 3.3 表单提交处理
 
+通过 `submitForm` 传入业务提交函数。ToastContainer 须与 `useToast()` 使用同一个队列，应用已挂载该队列的容器时直接复用。
+
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useToast } from 'brutx-ui-vue'
+import { Button, ToastContainer, useToast } from 'brutx-ui-vue'
+
+const props = defineProps<{ submitForm: () => Promise<void> }>()
 
 const { success, error } = useToast()
 const isSubmitting = ref(false)
@@ -184,7 +194,7 @@ const isSubmitting = ref(false)
 async function handleSubmit() {
   isSubmitting.value = true
   try {
-    await submitForm()
+    await props.submitForm()
     success('提交成功')
   } catch (err) {
     error('提交失败')
@@ -195,8 +205,9 @@ async function handleSubmit() {
 </script>
 
 <template>
+  <ToastContainer />
   <form @submit.prevent="handleSubmit">
-    <!-- 表单内容 -->
+    <slot />
     <Button type="submit" :loading="isSubmitting">提交</Button>
   </form>
 </template>
@@ -269,7 +280,7 @@ async function handleSubmit() {
 
 ### 5.1 复合组件使用
 
-BrutxUI 的复合组件（如 Accordion、Tabs、Dialog）使用 `Root-Trigger-Content` 模式：
+Accordion 和 Tabs 提供各自的根节点与带样式部件。[Dialog](/components/dialog)、[AlertDialog](/components/alert-dialog)、[Sheet](/components/sheet)、[Tooltip](/components/tooltip)和 [DropdownMenu](/components/dropdown-menu)使用对应的 `reka-ui` 根节点与触发器，具体组合见组件文档。Sheet 使用 Dialog 原语。
 
 ```vue
 <template>
@@ -351,20 +362,14 @@ const layout = inject('formLayout', {
 BrutxUI 支持 `asChild` 模式，允许将组件样式应用到自定义元素：
 
 ```vue
-<template>
-  <!-- 将 Button 样式应用到 NuxtLink -->
-  <Button as-child>
-    <NuxtLink to="/dashboard">
-      前往仪表盘
-    </NuxtLink>
-  </Button>
+<script setup lang="ts">
+import { Button } from 'brutx-ui-vue'
+</script>
 
-  <!-- 将 DialogTrigger 应用到自定义按钮 -->
-  <DialogTrigger as-child>
-    <Button variant="outline" size="sm">
-      自定义触发器
-    </Button>
-  </DialogTrigger>
+<template>
+  <Button as-child>
+    <a href="/dashboard">前往仪表盘</a>
+  </Button>
 </template>
 ```
 
@@ -375,8 +380,9 @@ BrutxUI 支持 `asChild` 模式，允许将组件样式应用到自定义元素�
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue'
-import { Input } from 'brutx-ui-vue'
+import { Button, Input } from 'brutx-ui-vue'
 
+const value = ref('')
 const inputRef = ref<InstanceType<typeof Input>>()
 
 function focusInput() {
@@ -390,7 +396,7 @@ function selectAll() {
 
 <template>
   <Input ref="inputRef" v-model="value" />
-  <Button @click="focusInput">聚焦</Button>
-  <Button @click="selectAll">全选</Button>
+  <Button v-on="{ click: focusInput }">聚焦</Button>
+  <Button v-on="{ click: selectAll }">全选</Button>
 </template>
 ```

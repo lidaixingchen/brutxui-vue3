@@ -1,32 +1,15 @@
 ---
 title: Internationalization
-description: Learn about BrutxUI's multi-language support and localization setup across 52+ components
+description: Configure the app locale, switch a subtree, and customize component text
 ---
 
 # Internationalization (i18n)
 
-BrutxUI includes a built-in lightweight multi-language system, **defaulting to Chinese (zh-CN)** with an official English (en) locale pack. No mandatory installation of `vue-i18n` is required.
-
----
-
-## Design Principles
-
-- **Zero Mandatory Third-Party Dependencies**: Built-in lightweight locale system based on Vue's `provide/inject`, which can also seamlessly integrate with `vue-i18n`;
-- **Default Chinese**: All components default to simplified Chinese (`zh-CN`);
-- **Hierarchical Priority**: `Explicit Component Props > Local texts Prop > provideLocale Injection > Global Plugin Config > Default zh-CN`;
-- **Reactive Updates**: Pass a `Ref` or `ComputedRef` to trigger instant live updates upon language changes.
-
----
+Use the plugin to set the app language, or call `provideLocale` in a parent component to set the language of its descendants. The built-in default is Simplified Chinese (`zh-CN`), and the library also ships an English (`en`) locale.
 
 ## Resolution Priority
 
-Component texts resolve in descending order of precedence:
-
-```text
-Component Explicit Props > Component texts Prop > provideLocale Injected Value > Global Plugin Config > Default Chinese (zh-CN)
-```
-
----
+For components that expose text props, a value passed directly takes precedence over its key in the `texts` prop, where available. Otherwise the component uses the closest locale provider, or the plugin’s locale at app level. Missing keys use the [fallback chain](#custom-fallback-locale).
 
 ## Quick Start
 
@@ -35,9 +18,15 @@ Component Explicit Props > Component texts Prop > provideLocale Injected Value >
 Without any configuration, components render standard Chinese strings:
 
 ```vue
+<script setup lang="ts">
+import { Command, CommandInput } from 'brutx-ui-vue'
+</script>
+
 <template>
-    <CommandInput />
-    <!-- Default placeholder displays "输入命令或搜索..." -->
+    <Command>
+        <CommandInput />
+        <!-- Default placeholder displays "输入命令或搜索..." -->
+    </Command>
 </template>
 ```
 
@@ -63,12 +52,12 @@ The `brutx-ui-vue/locales` entry exports `en`, `zhCN`, and `mergeLocale`, along 
 
 ## Reactive Dynamic Language Switching
 
-`provideLocale` accepts `MaybeRef<Locale>`. Passing a `computed` or `ref` updates all descendant components seamlessly:
+`provideLocale` accepts `MaybeRef<Locale>`. Passing a `computed` or `ref` updates descendants that read the provided locale.
 
 ```vue
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import { provideLocale, zhCN, en, Button, CommandInput } from 'brutx-ui-vue'
+import { provideLocale, zhCN, en, Button, Command, CommandInput } from 'brutx-ui-vue'
 
 const currentLang = ref<'zh' | 'en'>('zh')
 const activeLocale = computed(() => (currentLang.value === 'en' ? en : zhCN))
@@ -84,11 +73,13 @@ function toggleLanguage() {
 <template>
     <div class="flex flex-col gap-4 p-4">
         <div class="flex items-center gap-2">
-            <Button variant="default" size="sm" @click="toggleLanguage">
+            <Button variant="default" size="sm" v-on="{ click: toggleLanguage }">
                 Switch to {{ currentLang === 'zh' ? 'English' : '中文' }}
             </Button>
         </div>
-        <CommandInput />
+        <Command>
+            <CommandInput />
+        </Command>
     </div>
 </template>
 ```
@@ -103,15 +94,17 @@ Use `provideLocale` to isolate a subtree to a specific language without affectin
 
 ```vue
 <script setup lang="ts">
-import { provideLocale, en, CommandInput } from 'brutx-ui-vue'
+import { provideLocale, en, Command, CommandInput } from 'brutx-ui-vue'
 
-// This component and all descendants render in English
+// Provide English to descendants
 provideLocale(en)
 </script>
 
 <template>
     <div class="border-3 border-brutal p-4">
-        <CommandInput />
+        <Command>
+            <CommandInput />
+        </Command>
     </div>
 </template>
 ```
@@ -122,20 +115,7 @@ An explicit `appContext` takes precedence. Direct calls outside a Vue component 
 
 ### Custom Fallback Locale
 
-If a custom locale only translates a subset of keys, provide a fallback locale:
-
-```vue
-<script setup lang="ts">
-import { provideLocale, en } from 'brutx-ui-vue'
-
-provideLocale({
-    locale: en,
-    fallbackLocale: {
-        popconfirm: { confirm: 'Proceed', cancel: 'Dismiss' },
-    },
-})
-</script>
-```
+Provide a partial `fallbackLocale` for keys missing from the current locale. An existing translation in the current locale takes precedence.
 
 Both `provideLocale(locale)` and `provideLocale({ locale })` start a new locale scope. To use a custom fallback in that scope, pass `fallbackLocale` explicitly. Both `locale` and `fallbackLocale` accept reactive refs.
 
@@ -157,7 +137,7 @@ const customZh = mergeLocale(zhCN, {
         placeholder: 'Type a command or search docs...',
     },
     dataTable: {
-        emptyText: 'No matching records found',
+        noData: 'No matching records found',
     },
 })
 ```
@@ -205,7 +185,9 @@ const pageInfo = t('pagination.page', { number: 3 })         // "Page 3"
 
 ---
 
-## Supported Component & Key Index (52+ Components)
+## Supported Component & Key Index
+
+Use this table to find common keys. For the installed version’s full set, inspect `Locale` from `brutx-ui-vue/locales` or use editor completion in `mergeLocale()`.
 
 | Module / Component | Key Prefix | Core Keys & Interpolation Parameters |
 | :--- | :--- | :--- |
@@ -230,19 +212,19 @@ const pageInfo = t('pagination.page', { number: 3 })         // "Page 3"
 | **TreeView** | `treeView.*` | `fileTree` |
 | **TreeSelect** | `treeSelect.*` | `placeholder`, `emptyText` |
 | **Cascader** | `cascader.*` | `placeholder`, `emptyText` |
-| **Transfer** | `transfer.*` | `availableTitle`, `selectedTitle`, `searchPlaceholder`, `emptyText`, `clearAll`, `selectAll`, `itemCount` (`{count}`) |
+| **Transfer** | `transfer.*` | `sourceTitle`, `targetTitle`, `placeholder`, `emptyText`, `selectAll`, `movedItems` (`{count}`, `{title}`) |
 | **Stepper** | `stepper.*` | `progressSteps`, `step` (`{index}`, `{title}`) |
-| **HeaderSection** | `headerSection.*` | `defaultLogoText`, `defaultCtaText`, `menuLabel` |
-| **FooterSection** | `footerSection.*` | `defaultLogoText`, `defaultDescription`, `defaultCopyright` |
+| **HeaderSection** | `headerSection.*` | `defaultCtaText`, `menuLabel` |
+| **FooterSection** | `footerSection.*` | `defaultDescription`, `defaultCopyright` |
 | **FeedbackForm** | `feedbackForm.*` | `defaultTitle`, `defaultDescription`, `defaultSubmitText`, `successTitle`, `nameLabel`, `emailLabel`, `messageLabel` |
 | **CookieConsent** | `cookieConsent.*` | `defaultTitle`, `defaultDescription`, `defaultAcceptText`, `defaultDeclineText` |
-| **DataTable** | `dataTable.*` | `emptyText`, `searchPlaceholder`, `selectedCount` (`{count}`) |
-| **FormWizard** | `formWizard.*` | `previous`, `next`, `submit` |
+| **DataTable** | `dataTable.*` | `noData`, `filterSearchPlaceholder`, `selectedRows` (`{count}`) |
+| **FormWizard** | `formWizard.*` | `previousStep`, `nextStep`, `complete`, `stepOf` (`{current}`, `{total}`) |
 | **ChatBubble** | `chatBubble.*` | `delivered`, `read` |
 | **ScratchCard** | `scratchCard.*` | `ariaLabel` |
 | **SketchyChart** | `sketchyChart.*` | `lineAriaLabel`, `barAriaLabel`, `pieAriaLabel` |
 | **Card3D** | `card3d.*` | `ariaLabel` |
-| **Avatar** | `avatar.*` | `fallback` |
+| **Avatar** | `avatar.*` | `statusOnline`, `statusOffline`, `statusBusy` |
 | **HardcoreInput** | `hardcoreInput.*` | `invalidInput` |
 | **CodeBlock** | `codeBlock.*` | `copy`, `copied`, `expand`, `collapse` |
 | **Calendar** | `calendar.*` | `previousMonth`, `nextMonth` |
@@ -250,14 +232,14 @@ const pageInfo = t('pagination.page', { number: 3 })         // "Page 3"
 | **ColorPicker** | `colorPicker.*` | `placeholder`, `clear` |
 | **Kanban** | `kanban.*` | `dropCardsHere`, `addCard`, `cardGrabbed`, `cardReleased`, `cardMoved`, `cardMovedToColumn` (`{column}`) |
 | **Timeline** | `timeline.*` | `label` |
-| **Tabs** | `tabs.*` | `more` |
+| **Tabs** | `tabs.*` | `emptyTitle` |
 | **PricingSection** | `pricingSection.*` | `defaultTitle`, `mostPopular`, `perLifetime`, `planStarterName`, `planProName`, `planEnterpriseName` |
 | **ColorModeSwitcher**| `colorModeSwitcher.*`| `light`, `dark`, `system`, `toggleTheme` |
 | **Input / NumberInput / Textarea** | `input.*` / `numberInput.*` / `textarea.*` | `placeholder` |
 | **VirtualScroll / InfiniteScroll** | `virtualScroll.*` / `infiniteScroll.*` | `emptyText` / `loading` |
 | **Switch** | `switch.*` | `toggle`, `checkedLabel`, `uncheckedLabel` |
 | **Checkbox** | `checkbox.*` | `check` |
-| **TagsInput** | `tagsInput.*` | `placeholder`, `remove` |
+| **TagsInput** | `tagsInput.*` | `label`, `delete` |
 | **Badge / Alert** | `badge.*` / `alert.*` | `close` |
 | **Popconfirm** | `popconfirm.*` | `confirm`, `cancel` |
 | **Upload** | `upload.*` | `dragText`, `browseText`, `maxSizeError`, `limitError` (`{limit}`), `retry` |

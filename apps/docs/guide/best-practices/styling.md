@@ -6,38 +6,7 @@ BrutxUI 提供了灵活的样式定制系统。本指南介绍如何通过 CSS �
 
 ### 1.1 变量体系概览
 
-BrutxUI 使用 CSS 自定义属性（CSS 变量）构建样式系统。所有变量以 `--brutal-` 为前缀：
-
-```css
-/* 颜色系统 */
---brutal-bg                    /* 背景色 */
---brutal-fg                    /* 前景色（文字） */
---brutal-primary               /* 主色调 */
---brutal-primary-foreground    /* 主色调上的文字 */
---brutal-secondary             /* 次要色调 */
---brutal-secondary-foreground  /* 次要色调上的文字 */
---brutal-accent                /* 强调色 */
---brutal-accent-foreground     /* 强调色上的文字 */
---brutal-destructive           /* 危险/错误色 */
---brutal-destructive-foreground
---brutal-success               /* 成功色 */
---brutal-success-foreground
---brutal-info                  /* 信息色 */
---brutal-info-foreground
---brutal-muted                 /* 柔和色 */
---brutal-muted-foreground
---brutal-ring                  /* 焦点环颜色 */
---brutal-overlay               /* 遮罩层颜色 */
---brutal-placeholder           /* 占位符颜色 */
-
-/* 边框与阴影 */
---brutal-border-width          /* 边框宽度，默认 3px */
---brutal-border-color          /* 边框颜色 */
---brutal-shadow-offset-x       /* 阴影 X 偏移 */
---brutal-shadow-offset-y       /* 阴影 Y 偏移 */
---brutal-shadow-color          /* 阴影颜色 */
---brutal-radius                /* 圆角，默认 0px */
-```
+颜色、背景与前景配对、边框、阴影偏移和圆角见[主题令牌参考](../theme)。在库样式表之后为目标组件所在的作用域设置覆盖值。
 
 ### 1.2 全局变量覆盖
 
@@ -94,32 +63,7 @@ BrutxUI 使用 CSS 自定义属性（CSS 变量）构建样式系统。所有变
 
 ### 2.1 使用预设主题
 
-BrutxUI 内置 4 个预设主题：
-
-```vue
-<script setup lang="ts">
-import { useTheme } from 'brutx-ui-vue'
-
-const { theme, setTheme } = useTheme()
-</script>
-
-<template>
-  <div :class="theme">
-    <!-- 主题切换 -->
-    <Select v-model="theme" @update:model-value="setTheme">
-      <SelectTrigger class="w-[180px]">
-        <SelectValue placeholder="选择主题" />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value="classic">经典主题 (Classic)</SelectItem>
-        <SelectItem value="pastel">柔和主题 (Pastel)</SelectItem>
-        <SelectItem value="mono">黑白主题 (Mono)</SelectItem>
-        <SelectItem value="warm">温暖主题 (Warm)</SelectItem>
-      </SelectContent>
-    </Select>
-  </div>
-</template>
-```
+在容器上添加 `theme-pastel`、`theme-mono` 或 `theme-warm` 来应用对应[预设](../theme#主题预设)。动态切换内置预设见 [`useTheme` 示例](../theme#使用示例)。
 
 ### 2.2 自定义 CSS 类主题
 
@@ -158,34 +102,36 @@ const { theme, setTheme } = useTheme()
 
 ### 2.4 运行时主题切换
 
+加载上一节的自定义主题类，把当前选中的类绑定在需要切换主题的区域。
+
 ```vue
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { ref } from 'vue'
+import { Button } from 'brutx-ui-vue'
 
 const themes = [
-  { name: '默认', value: 'default' },
+  { name: '默认', value: '' },
   { name: '企业', value: 'theme-corporate' },
   { name: '活力', value: 'theme-vibrant' },
 ]
 
-const currentTheme = ref('default')
-
-watch(currentTheme, (newTheme) => {
-  document.documentElement.className = newTheme
-})
+const currentTheme = ref('')
 </script>
 
 <template>
-  <div class="flex gap-2">
-    <Button
-      v-for="t in themes"
-      :key="t.value"
-      :variant="currentTheme === t.value ? 'primary' : 'outline'"
-      @click="currentTheme = t.value"
-    >
-      {{ t.name }}
-    </Button>
-  </div>
+  <section :class="['bg-brutal-bg text-brutal-fg', currentTheme]">
+    <div class="flex gap-2">
+      <Button
+        v-for="{ name, value } in themes"
+        :key="name"
+        :pressed="currentTheme === value"
+        v-on="{ click: () => currentTheme = value }"
+      >
+        {{ name }}
+      </Button>
+    </div>
+    <slot />
+  </section>
 </template>
 ```
 
@@ -238,7 +184,7 @@ BrutxUI 扩展了 Tailwind，提供了专用工具类：
 
 ### 3.3 使用 computed() 包裹 cn() 合并类名
 
-必须使用 `computed()` 包裹 `cn()` 计算类名，以确保当 `props.variant` 或 `props.class` 发生动态变化时类名保持响应式更新：
+当类名取决于 Props 或其他响应式状态时，可以用 `computed()` 集中计算合并后的类名。
 
 ```vue
 <script setup lang="ts">

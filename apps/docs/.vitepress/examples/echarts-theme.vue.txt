@@ -1,0 +1,27 @@
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
+import * as echarts from 'echarts'
+import brutxuiTheme from './brutxui-theme.json'
+
+const container = useTemplateRef<HTMLDivElement>('chartHost')
+let chart: ReturnType<typeof echarts.init> | undefined
+
+onMounted(() => {
+  if (!container.value) return
+
+  echarts.registerTheme('brutxui', brutxuiTheme)
+  chart = echarts.init(container.value, 'brutxui')
+  chart.setOption({
+    tooltip: { trigger: 'axis' },
+    xAxis: { type: 'category', data: ['M1', 'M2', 'M3'] },
+    yAxis: { type: 'value' },
+    series: [{ type: 'bar', data: [120, 200, 150] }],
+  })
+})
+
+onBeforeUnmount(() => chart?.dispose())
+</script>
+
+<template>
+  <div ref="chartHost" style="height: 300px"></div>
+</template>

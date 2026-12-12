@@ -1,32 +1,15 @@
 ---
 title: 国际化
-description: 了解 BrutxUI 的多语言支持与 52+ 组件本地化配置
+description: 配置应用语言、切换局部语言和定制组件文案
 ---
 
 # 国际化（i18n）
 
-BrutxUI 内置轻量多语言系统，**默认语言为中文（zh-CN）**，同时提供英文（en）语言包。无需强制安装 `vue-i18n`，开箱即用。
-
----
-
-## 设计原则
-
-- **无需强制第三方依赖**：自带轻量级基于 Vue `provide/inject` 的 locale 系统，同时可无缝与 `vue-i18n` 联动协同；
-- **默认中文**：所有组件的原生内置文本默认为简体中文（`zh-CN`）；
-- **层级优先级**：`组件 props > 全局/子树 locale 配置 > 默认中文`；
-- **响应式驱动**：支持传入 `Ref` 或 `ComputedRef` 语言包，语言切换实时无感刷新。
-
----
+通过插件设置应用语言，也可在父组件调用 `provideLocale`，为后代单独设置语言。默认语言为简体中文（`zh-CN`），另有内置英文语言包（`en`）。
 
 ## 优先级链
 
-组件文本的解析优先级从高到低：
-
-```text
-组件显式 Props > 组件 texts 局部 Props > provideLocale 注入值 > 全局插件配置 > 默认中文 (zh-CN)
-```
-
----
+组件提供文本 Props 时，显式传入的文本优先于 `texts` 中对应的键（若组件支持 `texts`）。其余文本读取最近的语言提供者，或应用级插件语言。缺失的键按[回退顺序](#自定义回退链-fallback-locale)解析。
 
 ## 快速上手
 
@@ -35,9 +18,15 @@ BrutxUI 内置轻量多语言系统，**默认语言为中文（zh-CN）**，同
 不进行任何配置时，组件直接展示标准中文文本：
 
 ```vue
+<script setup lang="ts">
+import { Command, CommandInput } from 'brutx-ui-vue'
+</script>
+
 <template>
-    <CommandInput />
-    <!-- 默认 placeholder 显示 "输入命令或搜索..." -->
+    <Command>
+        <CommandInput />
+        <!-- 默认 placeholder 显示 "输入命令或搜索..." -->
+    </Command>
 </template>
 ```
 
@@ -63,12 +52,12 @@ app.mount('#app')
 
 ## 响应式动态切换语言
 
-`provideLocale` 接受 `MaybeRef<Locale>`，传入 `computed` 或 `ref` 时，语言切换将响应式更新所有后代组件：
+`provideLocale` 接受 `MaybeRef<Locale>`，传入 `computed` 或 `ref` 时，依赖该语言包的后代会随之更新：
 
 ```vue
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import { provideLocale, zhCN, en, Button, CommandInput } from 'brutx-ui-vue'
+import { provideLocale, zhCN, en, Button, Command, CommandInput } from 'brutx-ui-vue'
 
 const currentLang = ref<'zh' | 'en'>('zh')
 const activeLocale = computed(() => (currentLang.value === 'en' ? en : zhCN))
@@ -84,11 +73,13 @@ function toggleLanguage() {
 <template>
     <div class="flex flex-col gap-4 p-4">
         <div class="flex items-center gap-2">
-            <Button variant="default" size="sm" @click="toggleLanguage">
+            <Button variant="default" size="sm" v-on="{ click: toggleLanguage }">
                 切换为 {{ currentLang === 'zh' ? 'English' : '中文' }}
             </Button>
         </div>
-        <CommandInput />
+        <Command>
+            <CommandInput />
+        </Command>
     </div>
 </template>
 ```
@@ -103,15 +94,17 @@ function toggleLanguage() {
 
 ```vue
 <script setup lang="ts">
-import { provideLocale, en, CommandInput } from 'brutx-ui-vue'
+import { provideLocale, en, Command, CommandInput } from 'brutx-ui-vue'
 
-// 该组件及其所有后代组件渲染为英文
+// 为当前组件的后代提供英文
 provideLocale(en)
 </script>
 
 <template>
     <div class="border-3 border-brutal p-4">
-        <CommandInput />
+        <Command>
+            <CommandInput />
+        </Command>
     </div>
 </template>
 ```
@@ -122,20 +115,7 @@ provideLocale(en)
 
 ### 自定义回退链（Fallback Locale）
 
-当自定义语言包仅翻译了部分键名时，支持设置 `fallbackLocale`：
-
-```vue
-<script setup lang="ts">
-import { provideLocale, en } from 'brutx-ui-vue'
-
-provideLocale({
-    locale: en,
-    fallbackLocale: {
-        popconfirm: { confirm: '确定执行', cancel: '取消' },
-    },
-})
-</script>
-```
+可通过 `fallbackLocale` 为当前语言包缺失的键提供文案。当前语言包已有的文本仍优先。
 
 `provideLocale(locale)` 和 `provideLocale({ locale })` 都会开启新的语言作用域。当前作用域通过显式传入 `fallbackLocale` 使用自定义回退。`locale` 和 `fallbackLocale` 都接受响应式 ref。
 
@@ -157,7 +137,7 @@ const customZh = mergeLocale(zhCN, {
         placeholder: '键入快捷指令或检索文档...',
     },
     dataTable: {
-        emptyText: '暂无符合筛选条件的数据记录',
+        noData: '暂无符合筛选条件的数据记录',
     },
 })
 ```
@@ -166,7 +146,7 @@ const customZh = mergeLocale(zhCN, {
 
 ## 与 vue-i18n 共存
 
-在集成 `vue-i18n` 的项目中，可在其变更时联动同步 BrutxUI 的语言：
+已经使用 `vue-i18n` 的项目，可以在共同的父组件中把应用语言映射为 BrutxUI 语言包。
 
 ```vue
 <script setup lang="ts">
@@ -205,7 +185,9 @@ const pageInfo = t('pagination.page', { number: 3 })         // "第 3 页"
 
 ---
 
-## 支持的组件与文本键索引（52+ 组件）
+## 支持的组件与文本键索引
+
+下表列出常用键。当前安装版本的完整字段见 `brutx-ui-vue/locales` 的 `Locale` 类型，也可在 `mergeLocale()` 中使用编辑器补全。
 
 | 模块 / 组件 | 语言包键前缀 | 核心文本键与插值说明 |
 | :--- | :--- | :--- |
@@ -230,19 +212,19 @@ const pageInfo = t('pagination.page', { number: 3 })         // "第 3 页"
 | **TreeView** | `treeView.*` | `fileTree` |
 | **TreeSelect** | `treeSelect.*` | `placeholder`, `emptyText` |
 | **Cascader** | `cascader.*` | `placeholder`, `emptyText` |
-| **Transfer** | `transfer.*` | `availableTitle`, `selectedTitle`, `searchPlaceholder`, `emptyText`, `clearAll`, `selectAll`, `itemCount` (`{count}`) |
+| **Transfer** | `transfer.*` | `sourceTitle`, `targetTitle`, `placeholder`, `emptyText`, `selectAll`, `movedItems` (`{count}`, `{title}`) |
 | **Stepper** | `stepper.*` | `progressSteps`, `step` (`{index}`, `{title}`) |
-| **HeaderSection** | `headerSection.*` | `defaultLogoText`, `defaultCtaText`, `menuLabel` |
-| **FooterSection** | `footerSection.*` | `defaultLogoText`, `defaultDescription`, `defaultCopyright` |
+| **HeaderSection** | `headerSection.*` | `defaultCtaText`, `menuLabel` |
+| **FooterSection** | `footerSection.*` | `defaultDescription`, `defaultCopyright` |
 | **FeedbackForm** | `feedbackForm.*` | `defaultTitle`, `defaultDescription`, `defaultSubmitText`, `successTitle`, `nameLabel`, `emailLabel`, `messageLabel` |
 | **CookieConsent** | `cookieConsent.*` | `defaultTitle`, `defaultDescription`, `defaultAcceptText`, `defaultDeclineText` |
-| **DataTable** | `dataTable.*` | `emptyText`, `searchPlaceholder`, `selectedCount` (`{count}`) |
-| **FormWizard** | `formWizard.*` | `previous`, `next`, `submit` |
+| **DataTable** | `dataTable.*` | `noData`, `filterSearchPlaceholder`, `selectedRows` (`{count}`) |
+| **FormWizard** | `formWizard.*` | `previousStep`, `nextStep`, `complete`, `stepOf` (`{current}`, `{total}`) |
 | **ChatBubble** | `chatBubble.*` | `delivered`, `read` |
 | **ScratchCard** | `scratchCard.*` | `ariaLabel` |
 | **SketchyChart** | `sketchyChart.*` | `lineAriaLabel`, `barAriaLabel`, `pieAriaLabel` |
 | **Card3D** | `card3d.*` | `ariaLabel` |
-| **Avatar** | `avatar.*` | `fallback` |
+| **Avatar** | `avatar.*` | `statusOnline`, `statusOffline`, `statusBusy` |
 | **HardcoreInput** | `hardcoreInput.*` | `invalidInput` |
 | **CodeBlock** | `codeBlock.*` | `copy`, `copied`, `expand`, `collapse` |
 | **Calendar** | `calendar.*` | `previousMonth`, `nextMonth` |
@@ -250,14 +232,14 @@ const pageInfo = t('pagination.page', { number: 3 })         // "第 3 页"
 | **ColorPicker** | `colorPicker.*` | `placeholder`, `clear` |
 | **Kanban** | `kanban.*` | `dropCardsHere`, `addCard`, `cardGrabbed`, `cardReleased`, `cardMoved`, `cardMovedToColumn` (`{column}`) |
 | **Timeline** | `timeline.*` | `label` |
-| **Tabs** | `tabs.*` | `more` |
+| **Tabs** | `tabs.*` | `emptyTitle` |
 | **PricingSection** | `pricingSection.*` | `defaultTitle`, `mostPopular`, `perLifetime`, `planStarterName`, `planProName`, `planEnterpriseName` |
 | **ColorModeSwitcher**| `colorModeSwitcher.*`| `light`, `dark`, `system`, `toggleTheme` |
 | **Input / NumberInput / Textarea** | `input.*` / `numberInput.*` / `textarea.*` | `placeholder` |
 | **VirtualScroll / InfiniteScroll** | `virtualScroll.*` / `infiniteScroll.*` | `emptyText` / `loading` |
 | **Switch** | `switch.*` | `toggle`, `checkedLabel`, `uncheckedLabel` |
 | **Checkbox** | `checkbox.*` | `check` |
-| **TagsInput** | `tagsInput.*` | `placeholder`, `remove` |
+| **TagsInput** | `tagsInput.*` | `label`, `delete` |
 | **Badge / Alert** | `badge.*` / `alert.*` | `close` |
 | **Popconfirm** | `popconfirm.*` | `confirm`, `cancel` |
 | **Upload** | `upload.*` | `dragText`, `browseText`, `maxSizeError`, `limitError` (`{limit}`), `retry` |

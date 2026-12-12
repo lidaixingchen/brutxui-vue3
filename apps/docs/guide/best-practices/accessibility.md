@@ -133,35 +133,38 @@ BrutxUI 组件已内置完整的键盘导航：
 
 ### 2.2 焦点管理
 
+对话框关闭后通常将焦点还给触发器。业务流程需要把焦点移到其他控件时，可处理 `close-auto-focus`。
+
 ```vue
 <script setup lang="ts">
-import { ref, nextTick } from 'vue'
-import { Input } from 'brutx-ui-vue'
+import { ref } from 'vue'
+import { DialogRoot, DialogTrigger } from 'reka-ui'
+import { Button, Input } from 'brutx-ui-vue'
+import { DialogContent, DialogDescription, DialogTitle } from 'brutx-ui-vue/dialog'
 
-const inputRef = ref<InstanceType<typeof Input>>()
-const dialogOpen = ref(false)
+const input = ref<InstanceType<typeof Input>>()
 
-async function handleDialogClose() {
-  dialogOpen.value = false
-  // 对话框关闭后恢复焦点
-  await nextTick()
-  inputRef.value?.focus()
+function focusSearch(event: Event) {
+  if (!input.value) return
+  event.preventDefault()
+  input.value.focus()
 }
 </script>
 
 <template>
-  <Input ref="inputRef" v-model="searchQuery" placeholder="搜索..." />
-  
-  <Dialog v-model:open="dialogOpen">
+  <Input ref="input" ariaLabel="搜索记录" />
+  <DialogRoot>
     <DialogTrigger as-child>
-      <Button>打开</Button>
+      <Button>打开筛选</Button>
     </DialogTrigger>
-    <DialogContent @close="handleDialogClose">
-      <!-- 内容 -->
+    <DialogContent v-on="{ closeAutoFocus: focusSearch }">
+      <DialogTitle>筛选</DialogTitle>
+      <DialogDescription>用筛选条件缩小搜索范围。</DialogDescription>
     </DialogContent>
-  </Dialog>
+  </DialogRoot>
 </template>
 ```
+
 
 ### 2.3 自定义键盘快捷键
 
@@ -200,7 +203,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
 <template>
   <DialogRoot v-model:open="commandOpen">
     <DialogTrigger as-child>
-      <Button type="button" variant="outline" aria-keyshortcuts="Control+K Meta+K">
+      <Button type="button" variant="outline" v-bind="{ 'aria-keyshortcuts': 'Control+K Meta+K' }">
         搜索
         <span class="ml-2" aria-hidden="true">
           <Kbd>Ctrl</Kbd> / <Kbd>⌘</Kbd> <Kbd>K</Kbd>
@@ -316,30 +319,15 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
 
 ### 4.1 使用纯黑白 Mono 主题或响应系统高对比度
 
-BrutxUI 原生具备高对比度黑白风格的 `mono` 主题，同时支持通过媒体查询自动强化对比度：
+使用 `theme-mono` 应用黑白灰配色。请在实际页面分别检查亮暗模式下的文本与焦点对比度。
 
-```vue
-<script setup lang="ts">
-import { useTheme } from 'brutx-ui-vue'
-
-const { theme, setTheme } = useTheme()
-</script>
-
-<template>
-  <!-- 主题切换：classic / pastel / mono / warm -->
-  <Select v-model="theme" @update:model-value="setTheme">
-    <SelectTrigger>
-      <SelectValue placeholder="选择主题" />
-    </SelectTrigger>
-    <SelectContent>
-      <SelectItem value="classic">经典 (Classic)</SelectItem>
-      <SelectItem value="mono">极高对比度单色 (Mono)</SelectItem>
-      <SelectItem value="pastel">柔和粉彩 (Pastel)</SelectItem>
-      <SelectItem value="warm">温暖复古 (Warm)</SelectItem>
-    </SelectContent>
-  </Select>
-</template>
+```html
+<section class="theme-mono">
+  <!-- 此区域使用 Mono 主题 -->
+</section>
 ```
+
+动态选择主题见[主题切换示例](../theme#使用示例)。
 
 ### 4.2 响应系统偏好
 
@@ -433,7 +421,7 @@ const prefersReducedMotion = useReducedMotion()
 
 ```bash
 # 使用 axe-core 进行自动化测试
-npm install --save-dev @axe-core/vue
+pnpm add -D @axe-core/vue
 
 # 在测试中使用
 import { mount } from '@vue/test-utils'

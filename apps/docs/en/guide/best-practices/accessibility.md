@@ -135,35 +135,38 @@ Keyboard interactions are mapped natively within components:
 
 ### 2.2 Focus Lifecycle
 
+Dialogs normally restore focus to the trigger on close. Use `close-auto-focus` when the workflow needs to return focus to a different control.
+
 ```vue
 <script setup lang="ts">
-import { ref, nextTick } from 'vue'
-import { Input } from 'brutx-ui-vue'
+import { ref } from 'vue'
+import { DialogRoot, DialogTrigger } from 'reka-ui'
+import { Button, Input } from 'brutx-ui-vue'
+import { DialogContent, DialogDescription, DialogTitle } from 'brutx-ui-vue/dialog'
 
-const inputRef = ref<InstanceType<typeof Input>>()
-const dialogOpen = ref(false)
+const input = ref<InstanceType<typeof Input>>()
 
-async function handleDialogClose() {
-  dialogOpen.value = false
-  // Return focus back to the input element once dialog finishes closing
-  await nextTick()
-  inputRef.value?.focus()
+function focusSearch(event: Event) {
+  if (!input.value) return
+  event.preventDefault()
+  input.value.focus()
 }
 </script>
 
 <template>
-  <Input ref="inputRef" v-model="searchQuery" placeholder="Search..." />
-  
-  <Dialog v-model:open="dialogOpen">
+  <Input ref="input" ariaLabel="Search records" />
+  <DialogRoot>
     <DialogTrigger as-child>
-      <Button>Open Dialog</Button>
+      <Button>Open filters</Button>
     </DialogTrigger>
-    <DialogContent @close="handleDialogClose">
-      <!-- Content -->
+    <DialogContent v-on="{ closeAutoFocus: focusSearch }">
+      <DialogTitle>Filters</DialogTitle>
+      <DialogDescription>Use the filters to narrow the search results.</DialogDescription>
     </DialogContent>
-  </Dialog>
+  </DialogRoot>
 </template>
 ```
+
 
 ### 2.3 Custom Key Mappings
 
@@ -202,7 +205,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
 <template>
   <DialogRoot v-model:open="commandOpen">
     <DialogTrigger as-child>
-      <Button type="button" variant="outline" aria-keyshortcuts="Control+K Meta+K">
+      <Button type="button" variant="outline" v-bind="{ 'aria-keyshortcuts': 'Control+K Meta+K' }">
         Search
         <span class="ml-2" aria-hidden="true">
           <Kbd>Ctrl</Kbd> / <Kbd>⌘</Kbd> <Kbd>K</Kbd>
@@ -322,30 +325,15 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
 
 ### 4.1 Using the Mono Theme or System High Contrast
 
-BrutxUI features an ultra-high-contrast black-and-white `mono` theme, and supports contrast enhancements via media queries:
+Apply `theme-mono` to use the grayscale preset. Check text and focus contrast in the actual page, including the light and dark modes.
 
-```vue
-<script setup lang="ts">
-import { useTheme } from 'brutx-ui-vue'
-
-const { theme, setTheme } = useTheme()
-</script>
-
-<template>
-  <!-- Theme Presets: classic / pastel / mono / warm -->
-  <Select v-model="theme" @update:model-value="setTheme">
-    <SelectTrigger>
-      <SelectValue placeholder="Select theme" />
-    </SelectTrigger>
-    <SelectContent>
-      <SelectItem value="classic">Classic</SelectItem>
-      <SelectItem value="mono">High Contrast Monochrome (Mono)</SelectItem>
-      <SelectItem value="pastel">Pastel</SelectItem>
-      <SelectItem value="warm">Warm</SelectItem>
-    </SelectContent>
-  </Select>
-</template>
+```html
+<section class="theme-mono">
+  <!-- Content that uses the Mono preset -->
+</section>
 ```
+
+For a theme picker, see the [interactive theme example](../theme#example).
 
 ### 4.2 Reduced Motion Prefers
 
@@ -440,7 +428,7 @@ const prefersReducedMotion = useReducedMotion()
 
 ```bash
 # Add axe-core testing plugins
-npm install --save-dev @axe-core/vue
+pnpm add -D @axe-core/vue
 
 # Component unit test usage
 import { mount } from '@vue/test-utils'

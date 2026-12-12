@@ -6,38 +6,7 @@ BrutxUI features a highly flexible style customization system. This guide demons
 
 ### 1.1 Variable Design System
 
-BrutxUI styles are powered by CSS Custom Properties (CSS variables). All variable tokens are prefixed with `--brutal-`:
-
-```css
-/* Color System */
---brutal-bg                    /* Background color */
---brutal-fg                    /* Foreground text color */
---brutal-primary               /* Primary color */
---brutal-primary-foreground    /* Text color on top of primary */
---brutal-secondary             /* Secondary color */
---brutal-secondary-foreground  /* Text color on top of secondary */
---brutal-accent                /* Accent color */
---brutal-accent-foreground     /* Text color on top of accent */
---brutal-destructive           /* Danger/error color */
---brutal-destructive-foreground
---brutal-success               /* Success color */
---brutal-success-foreground
---brutal-info                  /* Info color */
---brutal-info-foreground
---brutal-muted                 /* Muted background color */
---brutal-muted-foreground      /* Muted text color */
---brutal-ring                  /* Focus ring color */
---brutal-overlay               /* Overlay backdrop color */
---brutal-placeholder           /* Placeholder text color */
-
-/* Borders & Shadows */
---brutal-border-width          /* Border width, defaults to 3px */
---brutal-border-color          /* Border color */
---brutal-shadow-offset-x       /* Shadow horizontal offset */
---brutal-shadow-offset-y       /* Shadow vertical offset */
---brutal-shadow-color          /* Shadow color */
---brutal-radius                /* Border radius, defaults to 0px */
-```
+See the [theme token reference](../theme) for colors, foreground pairs, borders, shadow offsets, and corners. Apply the overrides after the library stylesheet, in the scope of the components you want to style.
 
 ### 1.2 Global Variable Overrides
 
@@ -96,32 +65,7 @@ BrutxUI styles are powered by CSS Custom Properties (CSS variables). All variabl
 
 ### 2.1 Using Preset Themes
 
-BrutxUI includes 4 built-in theme presets:
-
-```vue
-<script setup lang="ts">
-import { useTheme } from 'brutx-ui-vue'
-
-const { theme, setTheme } = useTheme()
-</script>
-
-<template>
-  <div :class="theme">
-    <!-- Theme Switcher -->
-    <Select v-model="theme" @update:model-value="setTheme">
-      <SelectTrigger class="w-[180px]">
-        <SelectValue placeholder="Choose theme" />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value="classic">Classic Theme</SelectItem>
-        <SelectItem value="pastel">Pastel Theme</SelectItem>
-        <SelectItem value="mono">Mono Theme</SelectItem>
-        <SelectItem value="warm">Warm Theme</SelectItem>
-      </SelectContent>
-    </Select>
-  </div>
-</template>
-```
+Add `theme-pastel`, `theme-mono`, or `theme-warm` to a container to apply the corresponding [preset](../theme#theme-presets). For interactive switches using built-in presets, see the [`useTheme` example](../theme#example).
 
 ### 2.2 Styling via Custom CSS Theme Classes
 
@@ -160,38 +104,38 @@ const { theme, setTheme } = useTheme()
 
 ### 2.4 Dynamic Runtime Theme Switching
 
+Load the CSS classes from the previous example and bind the selected class on the section.
+
 ```vue
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { ref } from 'vue'
+import { Button } from 'brutx-ui-vue'
 
 const themes = [
-  { name: 'Default', value: 'default' },
+  { name: 'Default', value: '' },
   { name: 'Corporate', value: 'theme-corporate' },
   { name: 'Vibrant', value: 'theme-vibrant' },
 ]
 
-const currentTheme = ref('default')
-
-watch(currentTheme, (newTheme) => {
-  document.documentElement.className = newTheme
-})
+const currentTheme = ref('')
 </script>
 
 <template>
-  <div class="flex gap-2">
-    <Button
-      v-for="t in themes"
-      :key="t.value"
-      :variant="currentTheme === t.value ? 'primary' : 'outline'"
-      @click="currentTheme = t.value"
-    >
-      {{ t.name }}
-    </Button>
-  </div>
+  <section :class="['bg-brutal-bg text-brutal-fg', currentTheme]">
+    <div class="flex gap-2">
+      <Button
+        v-for="{ name, value } in themes"
+        :key="name"
+        :pressed="currentTheme === value"
+        v-on="{ click: () => currentTheme = value }"
+      >
+        {{ name }}
+      </Button>
+    </div>
+    <slot />
+  </section>
 </template>
 ```
-
----
 
 ## 3. Tailwind Extensions
 

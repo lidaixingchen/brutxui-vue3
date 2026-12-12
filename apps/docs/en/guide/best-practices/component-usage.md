@@ -131,13 +131,17 @@ function createButtonConfig(): ButtonProps {
 
 ### 3.1 Two-way Bindings with v-model
 
+`Checkbox` can emit `'indeterminate'` as well as a boolean. Clearing `Select` emits `undefined`. Include these values in the model types.
+
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue'
+import { Checkbox, Input, Label, Select } from 'brutx-ui-vue'
 
 const text = ref('')
-const checked = ref(false)
-const selected = ref('')
+const checked = ref<boolean | 'indeterminate'>(false)
+const selected = ref<string>()
+const options = [{ label: 'Vue', value: 'vue' }, { label: 'Tailwind CSS', value: 'tailwind' }]
 </script>
 
 <template>
@@ -146,41 +150,47 @@ const selected = ref('')
     <Checkbox id="terms" v-model:checked="checked" />
     <Label for="terms">Accept terms</Label>
   </div>
-  <Select v-model="selected" :options="options" />
+  <Select v-model="selected" :options="options" ariaLabel="Technology" />
 </template>
 ```
 
 ### 3.2 Listening to Component Events
 
+Bind `v-model:open` to read and update the dialog state. The root and trigger come from `reka-ui`, and the styled content, title, and description come from BrutxUI.
+
 ```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { DialogRoot, DialogTrigger } from 'reka-ui'
+import { Button } from 'brutx-ui-vue'
+import { DialogContent, DialogDescription, DialogTitle } from 'brutx-ui-vue/dialog'
+
+const dialogOpen = ref(false)
+</script>
+
 <template>
-  <!-- Clear Event -->
-  <Input v-model="query" clearable @clear="handleClear" />
-
-  <!-- Close Event -->
-  <Alert variant="info" @close="handleAlertClose">
-    <AlertTitle>Info</AlertTitle>
-    <AlertDescription>Operation completed successfully.</AlertDescription>
-  </Alert>
-
-  <!-- Dialog Control -->
-  <Dialog v-model:open="dialogVisible">
+  <DialogRoot v-model:open="dialogOpen">
     <DialogTrigger as-child>
-      <Button>Open Dialog</Button>
+      <Button>Open details</Button>
     </DialogTrigger>
-    <DialogContent @close="handleDialogClose">
-      <!-- Content -->
+    <DialogContent>
+      <DialogTitle>Details</DialogTitle>
+      <DialogDescription>Information about the selected item.</DialogDescription>
     </DialogContent>
-  </Dialog>
+  </DialogRoot>
 </template>
 ```
 
 ### 3.3 Form Submission Workflow
 
+Pass the app’s submit function as `submitForm`. Use a ToastContainer that shares the queue with `useToast()`. If the app already mounts one for that queue, reuse it.
+
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useToast } from 'brutx-ui-vue'
+import { Button, ToastContainer, useToast } from 'brutx-ui-vue'
+
+const props = defineProps<{ submitForm: () => Promise<void> }>()
 
 const { success, error } = useToast()
 const isSubmitting = ref(false)
@@ -188,7 +198,7 @@ const isSubmitting = ref(false)
 async function handleSubmit() {
   isSubmitting.value = true
   try {
-    await submitForm()
+    await props.submitForm()
     success('Submitted successfully')
   } catch (err) {
     error('Submission failed')
@@ -199,8 +209,9 @@ async function handleSubmit() {
 </script>
 
 <template>
+  <ToastContainer />
   <form @submit.prevent="handleSubmit">
-    <!-- Form contents -->
+    <slot />
     <Button type="submit" :loading="isSubmitting">Submit</Button>
   </form>
 </template>
@@ -277,7 +288,7 @@ async function handleSubmit() {
 
 ### 5.1 Composite Component Layout
 
-BrutxUI composite components (e.g., Accordion, Tabs, Dialog) leverage the `Root-Trigger-Content` structure:
+Accordion and Tabs expose their own root and styled parts. For [Dialog](/en/components/dialog), [AlertDialog](/en/components/alert-dialog), [Sheet](/en/components/sheet), [Tooltip](/en/components/tooltip), and [DropdownMenu](/en/components/dropdown-menu), use the corresponding `reka-ui` root and trigger with the styled parts shown on each component page. Sheet uses the dialog primitives.
 
 ```vue
 <template>
@@ -359,20 +370,14 @@ const layout = inject('formLayout', {
 BrutxUI components support the `asChild` prop, which forwards all classes and events to a single child node:
 
 ```vue
-<template>
-  <!-- Render custom NuxtLink styled like a BrutxUI button -->
-  <Button as-child>
-    <NuxtLink to="/dashboard">
-      Go to Dashboard
-    </NuxtLink>
-  </Button>
+<script setup lang="ts">
+import { Button } from 'brutx-ui-vue'
+</script>
 
-  <!-- dialog trigger wrapping custom button -->
-  <DialogTrigger as-child>
-    <Button variant="outline" size="sm">
-      Custom Trigger
-    </Button>
-  </DialogTrigger>
+<template>
+  <Button as-child>
+    <a href="/dashboard">Open dashboard</a>
+  </Button>
 </template>
 ```
 
@@ -383,8 +388,9 @@ Certain components expose instance methods that can be called directly:
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue'
-import { Input } from 'brutx-ui-vue'
+import { Button, Input } from 'brutx-ui-vue'
 
+const value = ref('')
 const inputRef = ref<InstanceType<typeof Input>>()
 
 function focusInput() {
@@ -398,7 +404,7 @@ function selectAll() {
 
 <template>
   <Input ref="inputRef" v-model="value" />
-  <Button @click="focusInput">Focus</Button>
-  <Button @click="selectAll">Select All</Button>
+  <Button v-on="{ click: focusInput }">Focus</Button>
+  <Button v-on="{ click: selectAll }">Select All</Button>
 </template>
 ```
