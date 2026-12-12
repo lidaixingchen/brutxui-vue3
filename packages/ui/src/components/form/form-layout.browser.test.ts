@@ -311,3 +311,90 @@ describe('表单向导底栏', () => {
         await expect.element(page.getByRole('button', { name: en.formWizard.complete, exact: true })).toBeVisible()
     })
 })
+
+describe('FormWizard navigation focus', () => {
+    it.each([true, false])('enters the next step in keyboard order (indicator: %s)', async showIndicator => {
+        wrapper = mount({
+            render: () => h(FormWizard, {
+                steps: [{ id: 'contact', title: '联系方式' }, { id: 'shipping', title: '配送信息' }],
+                showIndicator,
+            }, {
+                'step-contact': () => h(Input, { ariaLabel: '姓名' }),
+                'step-shipping': () => [
+                    h(Input, { ariaLabel: '预置地址', readonly: true }),
+                    h(Input, { ariaLabel: '快递公司' }),
+                    h(Input, { ariaLabel: '快递单号' }),
+                ],
+            }),
+        })
+
+        const contact = page.getByRole('textbox', { name: '姓名' })
+        const provider = page.getByRole('textbox', { name: '快递公司' })
+        const tracking = page.getByRole('textbox', { name: '快递单号' })
+        await contact.fill('张三')
+        await userEvent.keyboard('{Tab}')
+        await expect.element(page.getByRole('button', { name: '下一步' })).toHaveFocus()
+        await userEvent.keyboard('{Enter}')
+        await expect.element(provider).toHaveFocus()
+        await userEvent.keyboard('{Tab}')
+        await expect.element(tracking).toHaveFocus()
+        await page.getByRole('button', { name: '上一步' }).click()
+        await expect.element(contact).toHaveFocus()
+    })
+
+    it.each(['outside', 'inside', 'unfocused'] as const)('replaces a step while focus is %s', async focus => {
+        const steps = ref([
+            { id: 'contact', title: '联系方式' },
+            { id: 'review', title: '核对信息' },
+        ])
+        wrapper = mount({
+            render: () => h('div', [
+                h(Input, { ariaLabel: '向导外搜索' }),
+                h(FormWizard, { steps: steps.value }, {
+                    'step-contact': () => h(Input, { ariaLabel: '姓名' }),
+                    'step-company': () => h(Input, { ariaLabel: '公司名称' }),
+                }),
+            ]),
+        })
+
+        const outside = page.getByRole('textbox', { name: '向导外搜索' })
+        const inside = page.getByRole('textbox', { name: '姓名' })
+        if (focus === 'outside') await outside.fill('订单')
+        if (focus === 'inside') await inside.fill('张三')
+
+        await Promise.resolve()
+        steps.value = [{ id: 'company', title: '公司信息' }, steps.value[1]]
+        await nextTick()
+
+        const replacement = page.getByRole('textbox', { name: '公司名称' })
+        await expect.element(replacement).toBeVisible()
+        if (focus === 'inside') {
+            expect(document.activeElement).toBe(replacement.element())
+        } else if (focus === 'outside') {
+            expect(document.activeElement).toBe(outside.element())
+        } else {
+            expect(document.activeElement).toBe(document.body)
+        }
+    })
+
+    it('keeps keyboard focus within a step whose validation blocks navigation', async () => {
+        wrapper = mount({
+            render: () => h(FormWizard, {
+                steps: [
+                    { id: 'contact', title: '联系方式', validator: () => ({ valid: false, errors: { name: '请填写姓名' } }) },
+                    { id: 'shipping', title: '配送信息' },
+                ],
+                showIndicator: false,
+            }, {
+                'step-contact': () => h(Input, { ariaLabel: '姓名' }),
+                'step-shipping': () => h(Input, { ariaLabel: '快递公司' }),
+            }),
+        })
+        const next = page.getByRole('button', { name: '下一步' })
+        const nextButton = next.element() as HTMLElement
+        nextButton.focus()
+        await userEvent.keyboard('{Enter}')
+        await expect.element(next).toBeDisabled()
+        await expect.element(page.getByRole('textbox', { name: '姓名' })).toHaveFocus()
+    })
+})

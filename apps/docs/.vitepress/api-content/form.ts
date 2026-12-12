@@ -91,7 +91,7 @@ const content = {
             kind: 'slots',
             type: '{ step: FormStep; index: number }',
             origin: 'supplement',
-            source: { file: 'packages/ui/src/components/form/FormWizard.vue', line: 286 },
+            source: { file: 'packages/ui/src/components/form/FormWizard.vue', line: 395 },
             description: {
                 'zh-CN': '按步骤 id 命名的动态插槽，接收步骤配置与从 0 开始的索引。全部步骤内容保持挂载，通过 v-show 切换当前面板。',
                 en: 'A dynamic slot named after the step ID, receiving its configuration and zero-based index. All step content remains mounted, with v-show selecting the current panel.',

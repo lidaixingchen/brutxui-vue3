@@ -68,6 +68,7 @@ const rootElement = ref<HTMLElement | null>(null)
 const nameInput = ref<InstanceType<typeof Input> | null>(null)
 const emailInput = ref<InstanceType<typeof Input> | null>(null)
 const messageInput = ref<InstanceType<typeof Textarea> | null>(null)
+const submitButton = ref<InstanceType<typeof Button> | null>(null)
 const successConfirm = ref<InstanceType<typeof Button> | null>(null)
 
 const rootClasses = computed(() => cn('w-full max-w-2xl mx-auto', props.class))
@@ -114,19 +115,33 @@ function releaseSubmitFocus() {
 function trackSubmitFocus() {
     releaseSubmitFocus()
     const root = rootElement.value
-    if (!root?.contains(root.ownerDocument.activeElement)) return
+    if (!root) return
+    const document = root.ownerDocument
+    const submitOrigin = document.activeElement
+    if (!root.contains(submitOrigin)) return
 
-    // 加载过程中禁用控件会把焦点暂时移到 body，由后续区块外的交互决定焦点归属。
+    // 禁用控件时，浏览器会暂时把焦点移到 body。用户的下一次主动交互决定焦点归属。
     submitFocus = new AbortController()
     const options = { capture: true, signal: submitFocus.signal }
-    const onInteraction = (event: Event) => {
-        if (event.target instanceof Node && !root.contains(event.target)) releaseSubmitFocus()
-    }
-    root.ownerDocument.addEventListener('focusin', onInteraction, options)
-    root.ownerDocument.addEventListener('pointerdown', onInteraction, options)
+    document.addEventListener('focusin', (event) => {
+        if (event.target !== submitOrigin && event.target !== document.body) releaseSubmitFocus()
+    }, options)
+    document.addEventListener('pointerdown', releaseSubmitFocus, options)
 }
 
 onBeforeUnmount(releaseSubmitFocus)
+
+watch(() => props.loading, async (loading) => {
+    const focusOwner = submitFocus
+    if (loading || props.success || !focusOwner) return
+
+    await nextTick()
+    if (props.loading || props.success || submitFocus !== focusOwner) return
+
+    releaseSubmitFocus()
+    const document = rootElement.value?.ownerDocument
+    if (document && document.activeElement === document.body) submitButton.value?.$el.focus()
+})
 
 watch(() => props.success, async (success) => {
     const root = rootElement.value
@@ -313,7 +328,7 @@ function handleSuccessConfirm() {
                                     {{ errors.message }}
                                 </p>
                             </div>
-                            <Button variant="primary" type="submit" class="w-full" :loading="isSubmitting">
+                            <Button ref="submitButton" variant="primary" type="submit" class="w-full" :loading="isSubmitting">
                                 <Send :class="iconClasses" />
                                 {{ resolvedSubmitText }}
                             </Button>

@@ -9,7 +9,7 @@ export const textareaVariants = cva(
         'bg-brutal-bg text-brutal-fg',
         'font-medium',
         'placeholder:text-brutal-placeholder placeholder:font-normal',
-        'transition-all duration-150',
+        'transition-all duration-150 motion-reduce:transition-none',
         FOCUS_RING_CLASSES,
         'disabled:cursor-not-allowed disabled:opacity-50 disabled:bg-brutal-muted',
     ],

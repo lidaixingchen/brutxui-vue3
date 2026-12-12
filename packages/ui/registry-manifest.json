@@ -1226,6 +1226,7 @@
     ],
     "directives": [],
     "lib": [
+      "input-composition.ts",
       "semantic-text-variants.ts"
     ]
   },

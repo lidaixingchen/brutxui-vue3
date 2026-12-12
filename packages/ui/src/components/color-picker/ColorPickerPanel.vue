@@ -154,6 +154,8 @@ function updateFromPointer(target: 'sv' | 'hue' | 'alpha', event: PointerEvent) 
 }
 
 function handlePointerDown(target: 'sv' | 'hue' | 'alpha', event: PointerEvent) {
+    if (event.button !== 0 || (event.pointerType !== 'touch' && !event.isPrimary)) return
+
     event.preventDefault()
     activeDrags.set(event.pointerId, { id: event.pointerId, target })
     const el = event.currentTarget
@@ -185,8 +187,8 @@ function handlePointerUp(event: PointerEvent) {
             // pointer already released
         }
     }
-    // 多指拖拽时（如一指拖 SV 面板、另一指拖色相条），任意一根手指抬起不代表手势结束：
-    // 仅当所有活动会话都结束时才确认，避免把中间态颜色提前写入历史记录
+    // pointerup 结束整次指针操作。多键操作中，其 button 可能是最后松开的副键。
+    // 多指拖拽则等到所有活动会话都结束后再确认。
     if (activeDrags.size > 0) return
     confirmSelection()
 }

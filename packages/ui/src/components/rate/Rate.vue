@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
 import { Star } from '@lucide/vue'
 import { useReducedMotion } from '@/composables/useReducedMotion'
@@ -12,6 +12,8 @@ interface RateProps {
     max?: number
     allowHalf?: boolean
     readonly?: boolean
+    /** 禁用评分交互 */
+    disabled?: boolean
     size?: 'sm' | 'md' | 'lg'
     /** 图腾图标名（brutal-shape 图腾库）；缺省渲染默认星形 */
     icon?: string
@@ -26,6 +28,7 @@ const props = withDefaults(defineProps<RateProps>(), {
     max: 5,
     allowHalf: false,
     readonly: false,
+    disabled: false,
     size: 'md',
     icon: undefined,
     ariaLabel: undefined,
@@ -42,6 +45,14 @@ const prefersReducedMotion = useReducedMotion()
 const hoverValue = ref<number>(0)
 /** 最近被敲选的图腾序号：驱动 Stamp Impact 敲印回弹动效 */
 const stampedIndex = ref<number | null>(null)
+
+const isInteractive = computed(() => !props.readonly && !props.disabled)
+
+watch(isInteractive, interactive => {
+    if (interactive) return
+    hoverValue.value = 0
+    clearStampImpact()
+})
 
 const usesGlyphIcon = computed(() => Boolean(props.icon && isBrutalShapeName(props.icon)))
 const resolvedAriaLabel = computed(() =>
@@ -84,23 +95,22 @@ const getStarWidth = (index: number): string => {
 
 // 是否处于被 hover 且高亮的状态（用于微交互，如悬停弹出/放大）
 const isStarActive = (index: number): boolean => {
-    if (props.readonly) return false
+    if (!isInteractive.value) return false
     const starVal = index + 1
     return hoverValue.value > 0 && displayValue.value >= starVal - (props.allowHalf ? 0.5 : 0)
 }
 
 const handleMouseEnter = (val: number) => {
-    if (props.readonly) return
+    if (!isInteractive.value) return
     hoverValue.value = val
 }
 
 const handleMouseLeave = () => {
-    if (props.readonly) return
     hoverValue.value = 0
 }
 
 const handleSelect = (val: number) => {
-    if (props.readonly) return
+    if (!isInteractive.value) return
     if (val === props.modelValue) return
     emit('update:modelValue', val)
     emit('change', val)
@@ -109,7 +119,7 @@ const handleSelect = (val: number) => {
 
 /** 敲印回弹：瞬间放大带微旋转后回弹归位；减弱动效环境下瞬时切换不播动画 */
 function triggerStampImpact(index: number): void {
-    if (props.readonly || prefersReducedMotion.value) return
+    if (!isInteractive.value || prefersReducedMotion.value) return
     stampedIndex.value = index
 }
 
@@ -118,7 +128,7 @@ function clearStampImpact(): void {
 }
 
 const handleKeydown = (event: KeyboardEvent) => {
-    if (props.readonly) return
+    if (!isInteractive.value) return
     const step = props.allowHalf ? 0.5 : 1
     let nextValue: number | null = null
 
@@ -142,14 +152,19 @@ const handleKeydown = (event: KeyboardEvent) => {
 }
 
 const containerClasses = computed(() =>
-    cn('inline-flex max-w-full flex-wrap items-center select-none', gapClass.value, !props.readonly && FOCUS_RING_CLASSES)
+    cn(
+        'inline-flex max-w-full flex-wrap items-center select-none',
+        gapClass.value,
+        isInteractive.value && FOCUS_RING_CLASSES,
+        props.disabled && 'cursor-not-allowed opacity-50'
+    )
 )
 
 function getStarWrapperClass(index: number): string {
     return cn(
-        'relative inline-block transition-all duration-150',
+        'relative inline-block transition-all duration-150 motion-reduce:transition-none',
         starSizeClass.value,
-        !props.readonly && 'cursor-pointer active:scale-90 active:translate-y-0',
+        isInteractive.value && 'cursor-pointer active:scale-90 active:translate-y-0',
         isStarActive(index) && 'scale-115 -translate-y-0.5',
         stampedIndex.value === index && 'animate-brutal-stamp'
     )
@@ -178,7 +193,8 @@ const foregroundStarClass = computed(() =>
         :aria-valuemax="max"
         :aria-valuetext="`${modelValue} / ${max}`"
         :aria-readonly="readonly"
-        :tabindex="readonly ? -1 : 0"
+        :aria-disabled="disabled || undefined"
+        :tabindex="isInteractive ? 0 : -1"
         @mouseleave="handleMouseLeave"
         @keydown="handleKeydown"
     >
@@ -206,7 +222,7 @@ const foregroundStarClass = computed(() =>
 
             <!-- 上层选中高亮图腾（通过 width 和 overflow-hidden 实现半星剪裁） -->
             <div
-                class="absolute left-0 top-0 h-full overflow-hidden pointer-events-none transition-all duration-75"
+                class="absolute left-0 top-0 h-full overflow-hidden pointer-events-none transition-all duration-75 motion-reduce:transition-none"
                 :style="{ width: getStarWidth(i - 1) }"
             >
                 <Star
@@ -225,7 +241,7 @@ const foregroundStarClass = computed(() =>
             </div>
 
             <!-- 透明的鼠标事件交互区 -->
-            <template v-if="!readonly">
+            <template v-if="isInteractive">
                 <!-- 如果是半星模式，渲染左右两个交互区 -->
                 <template v-if="allowHalf">
                     <div

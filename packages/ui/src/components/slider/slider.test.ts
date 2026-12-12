@@ -140,6 +140,25 @@ describe('Slider', () => {
         expect(el.attributes('data-disabled') !== undefined || el.attributes('aria-disabled') === 'true').toBe(true)
     })
 
+    it('measures horizontal marks, fill and tooltip from the RTL start edge', async () => {
+        const wrapper = mount(Slider, {
+            attrs: { dir: 'rtl' },
+            props: { modelValue: [25], marks: [0, 25, 100], showTooltip: true },
+        })
+        const marks = wrapper.findAll<HTMLElement>('[data-slider-mark]')
+        expect(marks.map(mark => mark.element.style.right)).toEqual(['0%', '25%', '100%'])
+
+        const range = wrapper.findAll<HTMLElement>('span').find(node => node.element.style.width === '25%')!
+        expect(range.element.style.right).toBe('0%')
+        expect(range.element.style.left).toBe('75%')
+
+        await wrapper.get('[role="slider"]').trigger('focus')
+        const tooltip = wrapper.get<HTMLElement>('[role="tooltip"]')
+        expect(tooltip.element.style.right).toBe('25%')
+        expect(tooltip.element.style.transform).toBe('translate(25%, -100%)')
+        wrapper.unmount()
+    })
+
     describe('orientation', () => {
         it('defaults to horizontal', () => {
             const wrapper = mount(Slider, { attachTo: document.body })

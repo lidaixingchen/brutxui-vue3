@@ -779,6 +779,27 @@ function mockSliderLayout(element: Element) {
 }
 
 describe('ColorPickerPanel pointer interaction', () => {
+    it.each([
+        { button: 1, pointerType: 'mouse', isPrimary: true },
+        { button: 2, pointerType: 'mouse', isPrimary: true },
+        { button: 0, pointerType: 'pen', isPrimary: false },
+    ])('ignores a secondary pointer operation (%j)', async ({ button, pointerType, isPrimary }) => {
+        wrapper = mount(ColorPickerPanel, {
+            ...localeProvide,
+            props: { modelValue: '#ff0000', showHistory: false },
+        })
+        const hue = wrapper.get('[aria-label="Hue"]')
+        mockSliderLayout(hue.element)
+        const pointer = { pointerId: 1, button, pointerType, isPrimary, clientX: 50, clientY: 0 }
+
+        await hue.trigger('pointerdown', pointer)
+        await hue.trigger('pointermove', { ...pointer, clientX: 80 })
+        await hue.trigger('pointerup', pointer)
+
+        expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+        expect(wrapper.emitted('confirm')).toBeUndefined()
+    })
+
     it('emits update:modelValue when sv pad is clicked', async () => {
         wrapper = mount(ColorPickerPanel, {
             ...localeProvide,
@@ -794,6 +815,8 @@ describe('ColorPickerPanel pointer interaction', () => {
         await svSlider.trigger('pointerdown', {
             pointerId: 1,
             pointerType: 'mouse',
+            isPrimary: true,
+            button: 0,
             clientX: 0,
             clientY: 0,
         })
@@ -818,6 +841,8 @@ describe('ColorPickerPanel pointer interaction', () => {
         await hueSlider.trigger('pointerdown', {
             pointerId: 2,
             pointerType: 'mouse',
+            isPrimary: true,
+            button: 0,
             clientX: 50,
             clientY: 0,
         })
@@ -842,6 +867,8 @@ describe('ColorPickerPanel pointer interaction', () => {
         await alphaSlider.trigger('pointerdown', {
             pointerId: 3,
             pointerType: 'mouse',
+            isPrimary: true,
+            button: 0,
             clientX: 50,
             clientY: 0,
         })
@@ -864,6 +891,8 @@ describe('ColorPickerPanel pointer interaction', () => {
         await svSlider.trigger('pointerdown', {
             pointerId: 1,
             pointerType: 'mouse',
+            isPrimary: true,
+            button: 0,
             clientX: 0,
             clientY: 0,
         })
@@ -873,10 +902,14 @@ describe('ColorPickerPanel pointer interaction', () => {
         await svSlider.trigger('pointermove', {
             pointerId: 1,
             pointerType: 'mouse',
+            isPrimary: true,
+            button: 0,
             clientX: 50,
             clientY: 0,
         })
         expect(wrapper.emitted('update:modelValue')?.length ?? 0).toBe(countAfterDown)
+        await svSlider.trigger('pointerup', { pointerId: 1, button: 0 })
+        expect(wrapper.emitted('confirm')).toBeUndefined()
     })
 
     it('keeps the correct drag session per pointerId under multi-touch', async () => {
@@ -891,12 +924,12 @@ describe('ColorPickerPanel pointer interaction', () => {
         mockSliderLayout(svSlider.element)
         const hueSlider = wrapper.find('[aria-label="Hue"]')
         mockSliderLayout(hueSlider.element)
-        await svSlider.trigger('pointerdown', { pointerId: 1, pointerType: 'touch', clientX: 100, clientY: 0 })
-        await hueSlider.trigger('pointerdown', { pointerId: 2, pointerType: 'touch', clientX: 50, clientY: 0 })
+        await svSlider.trigger('pointerdown', { pointerId: 1, pointerType: 'touch', isPrimary: true, button: 0, clientX: 100, clientY: 0 })
+        await hueSlider.trigger('pointerdown', { pointerId: 2, pointerType: 'touch', isPrimary: false, button: 0, clientX: 50, clientY: 0 })
         const count = wrapper.emitted('update:modelValue')?.length ?? 0
         // 释放 sv 会话（id1），hue（id2）仍在拖拽，其 move 继续生效
-        await svSlider.trigger('pointerup', { pointerId: 1 })
-        await hueSlider.trigger('pointermove', { pointerId: 2, pointerType: 'touch', clientX: 60, clientY: 0 })
+        await svSlider.trigger('pointerup', { pointerId: 1, button: 0 })
+        await hueSlider.trigger('pointermove', { pointerId: 2, pointerType: 'touch', button: 0, clientX: 60, clientY: 0 })
         expect(wrapper.emitted('update:modelValue')?.length ?? 0).toBeGreaterThan(count)
     })
 
@@ -912,15 +945,15 @@ describe('ColorPickerPanel pointer interaction', () => {
         mockSliderLayout(svSlider.element)
         const hueSlider = wrapper.find('[aria-label="Hue"]')
         mockSliderLayout(hueSlider.element)
-        await svSlider.trigger('pointerdown', { pointerId: 1, pointerType: 'touch', clientX: 100, clientY: 0 })
-        await hueSlider.trigger('pointerdown', { pointerId: 2, pointerType: 'touch', clientX: 50, clientY: 0 })
+        await svSlider.trigger('pointerdown', { pointerId: 1, pointerType: 'touch', isPrimary: true, button: 0, clientX: 100, clientY: 0 })
+        await hueSlider.trigger('pointerdown', { pointerId: 2, pointerType: 'touch', isPrimary: false, button: 0, clientX: 50, clientY: 0 })
 
         // 释放第一个会话（sv）：hue 仍在拖拽，手势未结束，不应提前 confirm 中间态颜色
-        await svSlider.trigger('pointerup', { pointerId: 1 })
+        await svSlider.trigger('pointerup', { pointerId: 1, button: 0 })
         expect(wrapper.emitted('confirm')).toBeUndefined()
 
         // 释放最后一个会话（hue）：整个手势结束，才确认一次
-        await hueSlider.trigger('pointerup', { pointerId: 2 })
+        await hueSlider.trigger('pointerup', { pointerId: 2, button: 0 })
         expect(wrapper.emitted('confirm')).toHaveLength(1)
     })
 

@@ -145,6 +145,36 @@ describe('Rate', () => {
         expect(slider.attributes('aria-valuetext')).toBe('5 / 5')
     })
 
+    it.each(['readonly', 'disabled'] as const)('clears hover preview when %s becomes active', async state => {
+        const wrapper = mount(Rate, { props: { modelValue: 1 } })
+        const slider = wrapper.get('[role="slider"]')
+        const hoverTarget = () => slider.findAll('.rate-interactive-area')[3]
+        const fill = hoverTarget().element.previousElementSibling as HTMLElement
+        await hoverTarget().trigger('mouseenter')
+        expect(fill.style.width).toBe('100%')
+
+        await wrapper.setProps({ [state]: true })
+        expect(fill.style.width).toBe('0%')
+        expect(slider.attributes(`aria-${state}`)).toBe('true')
+        expect(slider.attributes('tabindex')).toBe('-1')
+        expect(slider.findAll('.rate-interactive-area')).toHaveLength(0)
+        await slider.trigger('keydown', { key: 'End' })
+        expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+
+        await slider.trigger('mouseleave')
+        await wrapper.setProps({ modelValue: 2 })
+        expect(slider.attributes('aria-valuenow')).toBe('2')
+        expect(fill.style.width).toBe('0%')
+
+        await wrapper.setProps({ [state]: false })
+        expect(fill.style.width).toBe('0%')
+        await hoverTarget().trigger('mouseenter')
+        expect(fill.style.width).toBe('100%')
+        await slider.trigger('mouseleave')
+        expect(fill.style.width).toBe('0%')
+        wrapper.unmount()
+    })
+
     it('uses the locale for its default accessible name', () => {
         const defaultWrapper = mount(Rate)
         const wrapper = mount(Rate, {

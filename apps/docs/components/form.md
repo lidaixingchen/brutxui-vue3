@@ -334,6 +334,7 @@ function handleReset() {
 
 - 步骤指示器使用列表和按钮，当前步骤通过 `aria-current="step"` 标识。
 - 支持键盘导航（Tab、Enter、Space）。
+- 步骤切换后，焦点移到当前步骤的首个可编辑控件，没有可编辑控件时聚焦到步骤面板。
 
 ## 常见问题
 

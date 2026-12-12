@@ -74,6 +74,8 @@ const value = ref(3.5)
 
 添加 `readonly` 展示已有评分，停止悬停预览、点击选择和键盘修改。
 
+通过 `disabled` 禁用评分控件。切换到只读或禁用状态时，图标立即恢复显示绑定的评分。
+
 ```vue
 <template>
     <Rate v-model="value" readonly allow-half />

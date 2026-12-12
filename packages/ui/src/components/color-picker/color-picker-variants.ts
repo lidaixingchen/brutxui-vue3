@@ -1,9 +1,9 @@
 import { cva } from 'class-variance-authority'
-import { brutalComboboxMovement } from '@/lib/brutal-interaction-variants'
+import { brutalComboboxMovement, brutalPressTarget } from '@/lib/brutal-interaction-variants'
 import { FOCUS_RING_CLASSES } from '@/lib/utils'
 
 export const colorPickerControlVariants = cva(
-    '@container/color-control group/color-picker relative w-full min-w-0 transition-transform duration-150 motion-reduce:transition-none',
+    '@container/color-control [contain-intrinsic-inline-size:var(--container-3xs)] group/color-picker relative w-full min-w-0 transition-transform duration-150 motion-reduce:transition-none',
     {
         variants: {
             disabled: {
@@ -17,6 +17,7 @@ export const colorPickerControlVariants = cva(
 
 export const colorPickerTriggerVariants = cva(
     [
+        brutalPressTarget,
         'flex w-full min-w-0 items-center gap-2 py-1.5 @max-3xs/color-control:gap-1',
         'border-3 border-brutal rounded-brutal',
         'bg-brutal-bg text-brutal-fg',
@@ -45,7 +46,7 @@ export const colorPickerSwatchVariants = cva(
         'border-2 border-brutal',
         'cursor-pointer',
         FOCUS_RING_CLASSES,
-        'transition-transform duration-100',
+        'transition-transform duration-100 motion-reduce:transition-none',
         'hover:scale-110', /* 组件私有：特定缩放效果，不抽取 */
         'active:scale-95', /* 组件私有：特定缩放效果，不抽取 */
         'disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100', /* 组件私有：禁用状态缩放重置，不抽取 */
@@ -109,7 +110,7 @@ export const colorPickerInputVariants = cva(
         'border-3 border-brutal rounded-brutal',
         'bg-brutal-bg text-brutal-fg',
         'shadow-brutal-sm',
-        'transition-all duration-150',
+        'transition-all duration-150 motion-reduce:transition-none',
         FOCUS_RING_CLASSES,
     ]
 )

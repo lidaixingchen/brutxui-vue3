@@ -59,7 +59,7 @@ import FeedbackForm from '@/components/ui/feedback-form/FeedbackForm.vue'
 
 ### Loading State
 
-The component blocks duplicate submissions in the same submit turn. To keep the form locked during an async request, set the controlled `loading` prop to `true` synchronously in the `submit` handler and reset it to `false` when the request finishes. If the handler does not take over `loading`, the internal duplicate guard releases on the next Vue update cycle.
+The component blocks duplicate submissions in the same submit turn. To keep the form locked during an async request, set the controlled `loading` prop to `true` synchronously in the `submit` handler and reset it to `false` when the request finishes. If the handler does not take over `loading`, the internal duplicate guard releases on the next Vue update cycle. When the form stays open and disabling its controls caused focus to drop, it returns to the submit button so the user can retry. The form respects focus the user moves elsewhere.
 
 ```vue
 <script setup>

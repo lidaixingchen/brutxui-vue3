@@ -21,6 +21,10 @@ const content = {
                     zh: '仅展示评分，停止鼠标预览、点击选择和键盘修改，并将组件移出 Tab 焦点顺序。',
                     en: 'Displays the rating while preventing hover previews, pointer selection, and keyboard changes, and removes the component from the Tab order.',
                 },
+                disabled: {
+                    zh: '清除悬停预览，展示绑定评分，停用点击和键盘修改，并通过 aria-disabled 标记禁用状态。',
+                    en: 'Clears the hover preview, displays the bound rating, disables pointer and keyboard changes, and exposes aria-disabled.',
+                },
                 size: {
                     zh: '控制评分图标的尺寸和图标之间的间距。',
                     en: 'Controls the rating icon dimensions and spacing between icons.',

@@ -84,6 +84,65 @@ const currentStepConfig = computed(() => props.steps.find(step => step.id === ac
 const currentStepErrors = computed(() => activeStepId.value === undefined ? undefined : stepErrors.value.get(activeStepId.value))
 const canGoNext = computed(() => !props.linear || !props.validateOnNext || !currentStepErrors.value)
 
+let navigationTarget: string | undefined
+const wizard = ref<HTMLDivElement | null>(null)
+const stepContent = ref<HTMLDivElement | null>(null)
+const navigation = ref<HTMLDivElement | null>(null)
+const editableFieldSelector = [
+    'input:not([type="hidden"], [type="button"], [type="image"], [type="submit"], [type="reset"])',
+    'select',
+    'textarea',
+    '[contenteditable="true"]',
+    '[contenteditable=""]',
+    '[contenteditable="plaintext-only"]',
+    '[role="combobox"]',
+    '[role="slider"]',
+    '[role="spinbutton"]',
+    '[role="checkbox"]',
+    '[role="radio"]',
+    '[role="switch"]',
+].join(', ')
+
+function focusActivePanel() {
+    const panel = stepContent.value?.querySelector<HTMLElement>(':scope > [data-active-step]')
+    if (!panel) return
+
+    for (const field of panel.querySelectorAll<HTMLElement>(editableFieldSelector)) {
+        if (field.matches(':disabled, [readonly], [aria-readonly="true"], [tabindex="-1"]') ||
+            field.closest('[aria-disabled="true"], [aria-hidden="true"], [inert]')) continue
+
+        field.focus()
+        if (panel.ownerDocument.activeElement === field) return
+    }
+
+    panel.focus()
+}
+
+watch([activeStepId, canGoNext], async ([stepId, canAdvance], [previousId, couldAdvance]) => {
+    const stepChanged = stepId !== previousId
+    const didNavigate = stepChanged && stepId !== undefined && stepId === navigationTarget
+    navigationTarget = undefined
+
+    const root = wizard.value
+    if (!root || stepId === undefined) return
+
+    const { ownerDocument } = root
+    const previousFocus = ownerDocument.activeElement
+    const replacedFocusedStep = stepChanged && root.contains(previousFocus)
+    const blockedNext = !stepChanged && !canAdvance && couldAdvance &&
+        Boolean(navigation.value?.querySelector('[data-wizard-next]:focus'))
+    if (!didNavigate && !replacedFocusedStep && !blockedNext) return
+
+    // 步骤面板的 v-show 与导航按钮的禁用状态更新后才能转移焦点。
+    await nextTick()
+    if (activeStepId.value !== stepId || (blockedNext && canGoNext.value)) return
+
+    const { activeElement, body } = ownerDocument
+    if (activeElement === body || ((didNavigate || blockedNext) && activeElement === previousFocus)) {
+        focusActivePanel()
+    }
+})
+
 watch(() => props.steps.map(({ id, validator }) => [id, validator] as const), (steps, previousSteps) => {
     const validators = new Map(steps)
     for (const [id, validator] of previousSteps) {
@@ -129,6 +188,7 @@ function setCurrentStep(index: number, stepId: string) {
     if (stepId === activeStepId.value) return
 
     const previousStep = currentStep.value
+    navigationTarget = stepId
     activeStepId.value = stepId
     emit('step-change', index, previousStep)
 }
@@ -273,7 +333,6 @@ const rootClasses = computed(() =>
 )
 
 const WIDE_NAVIGATION_MIN_WIDTH_REM = 24
-const navigation = ref<HTMLDivElement | null>(null)
 const wideNavigation = ref(false)
 
 watch(navigation, (element, _, onCleanup) => {
@@ -314,7 +373,7 @@ const errorTitleClasses = formWizardErrorTitleVariants()
 </script>
 
 <template>
-    <div :class="rootClasses" role="form" :aria-label="t('formWizard.label')">
+    <div ref="wizard" :class="rootClasses" role="form" :aria-label="t('formWizard.label')">
         <!-- Step Indicator -->
         <Stepper
             v-if="showIndicator"
@@ -324,9 +383,15 @@ const errorTitleClasses = formWizardErrorTitleVariants()
         />
 
         <!-- Step Content -->
-        <div class="min-h-50">
+        <div ref="stepContent" class="min-h-50">
             <template v-for="(step, index) in steps" :key="step.id">
-                <div v-show="step.id === activeStepId" role="tabpanel" :aria-label="step.title">
+                <div
+                    v-show="step.id === activeStepId"
+                    :data-active-step="step.id === activeStepId ? '' : undefined"
+                    role="tabpanel"
+                    :aria-label="step.title"
+                    tabindex="-1"
+                >
                     <slot :name="`step-${step.id}`" :step="step" :index="index" />
                 </div>
             </template>
@@ -352,6 +417,7 @@ const errorTitleClasses = formWizardErrorTitleVariants()
 
             <Button
                 v-if="!isLastStep"
+                data-wizard-next
                 :class="nextActionClasses"
                 variant="primary"
                 type="button"

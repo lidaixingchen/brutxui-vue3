@@ -29,6 +29,38 @@ function readFormData(form: HTMLFormElement) {
 }
 
 describe('Form 的原生表单交互', () => {
+    it.each([true, false])('提交 Textarea 组合结束后的新输入（收尾 input：%s）', async trailingInput => {
+        const onSubmit = vi.fn()
+        const fixture = mount({
+            render: () => h(Form, { initialValues: { message: '' }, onSubmit }, () => [
+                field('message', Textarea, { ariaLabel: '留言' }),
+                h('button', { type: 'submit' }, '提交留言'),
+            ]),
+        })
+
+        try {
+            const textarea = page.getByRole('textbox', { name: '留言' }).element() as HTMLTextAreaElement
+            textarea.focus()
+            textarea.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }))
+            textarea.value = '你好'
+            textarea.dispatchEvent(new InputEvent('input', {
+                bubbles: true, inputType: 'insertCompositionText', isComposing: true,
+            }))
+            textarea.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '你好' }))
+            if (trailingInput) {
+                textarea.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertCompositionText' }))
+            }
+            await nextTick()
+            textarea.setSelectionRange(textarea.value.length, textarea.value.length)
+            await userEvent.keyboard('!')
+            await page.getByRole('button', { name: '提交留言' }).click()
+            await expect.poll(() => onSubmit.mock.calls).toEqual([[{ message: '你好!' }]])
+            expect(readFormData(fixture.element as HTMLFormElement)).toEqual({ message: '你好!' })
+        } finally {
+            fixture.unmount()
+        }
+    })
+
     it('已编辑表单的原生重置立即使用父组件提供的新初值', async () => {
         const initialValues = ref<Record<string, unknown>>({ quantity: 1, removed: '旧字段' })
         const submitted = vi.fn()

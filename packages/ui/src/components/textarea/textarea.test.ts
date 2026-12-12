@@ -169,6 +169,46 @@ describe('Textarea', () => {
             expect(emitted![0]).toEqual(['中文'])
         })
 
+        it.each([
+            ['insertText', '中文!'],
+            ['deleteContentBackward', '中'],
+            ['insertFromPaste', '中文内容'],
+        ])('emits %s after composition with or without a trailing duplicate input', async (inputType, editedValue) => {
+            for (const trailingInput of [false, true]) {
+                const wrapper = mount(Textarea, { props: { modelValue: '' } })
+                const textarea = wrapper.get('textarea')
+                const element = textarea.element
+
+                await textarea.trigger('compositionstart')
+                element.value = '中文'
+                element.dispatchEvent(new InputEvent('input', { inputType: 'insertCompositionText', isComposing: true }))
+                await textarea.trigger('compositionend')
+                if (trailingInput) {
+                    element.dispatchEvent(new InputEvent('input', { inputType: 'insertCompositionText' }))
+                }
+
+                element.value = editedValue
+                element.dispatchEvent(new InputEvent('input', { inputType }))
+                expect(wrapper.emitted('update:modelValue')).toEqual([['中文'], [editedValue]])
+                wrapper.unmount()
+            }
+        })
+
+        it('allows re-entering a committed value after a parent reset', async () => {
+            const wrapper = mount(Textarea, { props: { modelValue: 'initial' } })
+            const textarea = wrapper.get('textarea')
+
+            await textarea.trigger('compositionstart')
+            await textarea.setValue('中文')
+            await textarea.trigger('compositionend')
+            await wrapper.setProps({ modelValue: '中文' })
+            await wrapper.setProps({ modelValue: '' })
+            await textarea.setValue('中文')
+
+            expect(wrapper.emitted('update:modelValue')).toEqual([['中文'], ['中文']])
+            wrapper.unmount()
+        })
+
         it('restores input emission after compositioncancel', async () => {
             const wrapper = mount(Textarea, {
                 props: { modelValue: '' },

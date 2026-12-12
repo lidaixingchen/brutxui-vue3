@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, ref, useId } from 'vue'
+import { computed, ref, useAttrs, useId } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
 import {
     SliderRoot as SliderRootPrimitive,
     SliderTrack as SliderTrackPrimitive,
     SliderRange as SliderRangePrimitive,
     SliderThumb as SliderThumbPrimitive,
+    useDirection,
 } from 'reka-ui'
 import { cn } from '@/lib/utils'
 import {
@@ -112,6 +113,15 @@ function valueToPercentage(value: number): number {
     return Math.min(100, Math.max(0, pct))
 }
 
+const attrs = useAttrs()
+const inheritedDirection = useDirection()
+
+function horizontalStartEdge(): 'left' | 'right' {
+    const rtl = (attrs.dir || inheritedDirection.value) === 'rtl'
+    const inverted = attrs.inverted === '' || Boolean(attrs.inverted)
+    return rtl === inverted ? 'left' : 'right'
+}
+
 function markStyle(mark: number): Record<string, string> {
     const pct = valueToPercentage(mark)
     if (props.orientation === 'vertical') {
@@ -121,10 +131,11 @@ function markStyle(mark: number): Record<string, string> {
             transform: 'translate(-50%, 50%)',
         }
     }
+    const edge = horizontalStartEdge()
     return {
-        left: `${pct}%`,
+        [edge]: `${pct}%`,
         top: '50%',
-        transform: 'translate(-50%, -50%)',
+        transform: edge === 'left' ? 'translate(-50%, -50%)' : 'translate(50%, -50%)',
     }
 }
 
@@ -145,7 +156,7 @@ function rangeStyle(values: number[] | null | undefined): Record<string, string>
         }
     }
     return {
-        left: `${lowPct}%`,
+        [horizontalStartEdge()]: `${lowPct}%`,
         width: `${Math.max(0, highPct - lowPct)}%`,
     }
 }
@@ -167,9 +178,10 @@ function tooltipStyleFor(values: number[] | null | undefined): Record<string, st
         style.left = '0'
         style.transform = 'translate(-100%, 50%)'
     } else {
-        style.left = `${pct}%`
+        const edge = horizontalStartEdge()
+        style[edge] = `${pct}%`
         style.top = '0'
-        style.transform = `translate(-${pct}%, -100%)`
+        style.transform = `translate(${edge === 'left' ? -pct : pct}%, -100%)`
     }
     return style
 }

@@ -25,6 +25,60 @@ describe('FormWizard', () => {
         expect(wrapper.find('[role="form"]').exists()).toBe(true)
     })
 
+    it.each([true, false])('focuses the first editable control after changing steps (indicator: %s)', async showIndicator => {
+        const wrapper = mount(FormWizard, {
+            props: { steps: testSteps.slice(0, 2), showIndicator },
+            slots: {
+                'step-step1': '<input aria-label="Name">',
+                'step-step2': '<input type="hidden"><input disabled><input readonly><input aria-label="Address">',
+            },
+            global: globalProvide,
+            attachTo: document.body,
+        })
+        const next = wrapper.findAll('button').find(button => button.text() === 'Next')!
+        next.element.focus()
+        await next.trigger('click')
+        expect(document.activeElement).toBe(wrapper.get('input[aria-label="Address"]').element)
+        const previous = wrapper.findAll('button').find(button => button.text() === 'Previous')!
+        await previous.trigger('click')
+        expect(document.activeElement).toBe(wrapper.get('input[aria-label="Name"]').element)
+        wrapper.unmount()
+    })
+
+    it('focuses the labelled step panel when a step has no editable control', async () => {
+        const wrapper = mount(FormWizard, {
+            props: { steps: testSteps.slice(0, 2), showIndicator: false },
+            slots: { 'step-step2': '<p>Read the instructions</p>' },
+            global: globalProvide,
+            attachTo: document.body,
+        })
+        await wrapper.get('button').trigger('click')
+        expect(document.activeElement).toBe(wrapper.get('[role="tabpanel"][aria-label="Address"]').element)
+        wrapper.unmount()
+    })
+
+    it('keeps focus in the current step if confirmed values block navigation', async () => {
+        const errors = { name: 'Enter your name' }
+        const wrapper = mount(FormWizard, {
+            props: { steps: [
+                { ...testSteps[0], validator: () => ({ valid: false, errors }) },
+                testSteps[1],
+            ], showIndicator: false },
+            slots: {
+                'step-step1': '<input aria-label="Name">',
+                'step-step2': '<input aria-label="Address">',
+            },
+            global: globalProvide,
+            attachTo: document.body,
+        })
+        const input = wrapper.get<HTMLInputElement>('input[aria-label="Name"]').element
+        input.focus()
+        await wrapper.get('button').trigger('click')
+        expect(document.activeElement).toBe(input)
+        expect(wrapper.emitted('step-change')).toBeUndefined()
+        wrapper.unmount()
+    })
+
     it('renders step indicator', () => {
         const wrapper = mount(FormWizard, {
             props: {

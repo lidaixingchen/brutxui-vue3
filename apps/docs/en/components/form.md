@@ -334,6 +334,7 @@ Call `validate()`, `validateField()`, or submit the form as soon as `reset()` re
 
 - The step indicator uses a list and buttons. The current step is marked with `aria-current="step"`.
 - Supports keyboard navigation (Tab, Enter, Space).
+- After a step change, focus moves to the first editable control or to the step panel when the step has no editable control.
 
 ## FAQ
 

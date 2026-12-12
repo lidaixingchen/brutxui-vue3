@@ -74,6 +74,8 @@ Change the upper limit of the rating scale (default is `5`) using the `max` prop
 
 Add `readonly` to display a rating while preventing hover previews, pointer selection, and keyboard changes.
 
+Use `disabled` to disable the control. Switching to read-only or disabled immediately clears the preview and restores the bound rating.
+
 ```vue
 <template>
     <Rate v-model="value" readonly allow-half />

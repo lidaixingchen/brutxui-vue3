@@ -153,6 +153,53 @@ describe('ColorPicker final selection', () => {
         expect(readHistory()).toEqual(['#0081ff80', ...ORIGINAL_HISTORY])
     })
 
+    it.each(['right', 'middle'] as const)('preserves the open panel after a %s click on the hue slider', async button => {
+        const { model, update, change } = mountPicker()
+        await trigger.click()
+        const hue = page.getByRole('slider', { name: '色相' })
+        const width = hue.element().getBoundingClientRect().width
+        await hue.click({ button, position: { x: width * 0.8, y: 1 } })
+
+        await expect.element(trigger).toHaveAttribute('aria-expanded', 'true')
+        expect(model.value).toBe('#ff0000')
+        expect(update).not.toHaveBeenCalled()
+        expect(change).not.toHaveBeenCalled()
+        expect(readHistory()).toEqual(ORIGINAL_HISTORY)
+    })
+
+    it('confirms a primary drag when the last mouse button released is the middle button', async () => {
+        const { model, update, change } = mountPicker()
+        await trigger.click()
+        const hue = page.getByRole('slider', { name: '色相' }).element()
+        const bounds = hue.getBoundingClientRect()
+        const pointer = {
+            bubbles: true, pointerId: 1, pointerType: 'mouse', isPrimary: true,
+            clientY: bounds.top + bounds.height / 2,
+        }
+        const dispatch = (type: string, button: number, buttons: number, ratio: number) => {
+            hue.dispatchEvent(new PointerEvent(type, { ...pointer, button, buttons, clientX: bounds.left + bounds.width * ratio }))
+        }
+
+        const PRIMARY_BUTTON = 0
+        const MIDDLE_BUTTON = 1
+        const PRIMARY_BUTTON_MASK = 1
+        const MIDDLE_BUTTON_MASK = 4
+        dispatch('pointerdown', PRIMARY_BUTTON, PRIMARY_BUTTON_MASK, 0.25)
+        dispatch('pointermove', MIDDLE_BUTTON, PRIMARY_BUTTON_MASK | MIDDLE_BUTTON_MASK, 0.25)
+        dispatch('pointermove', -1, PRIMARY_BUTTON_MASK | MIDDLE_BUTTON_MASK, 0.5)
+        dispatch('pointermove', PRIMARY_BUTTON, MIDDLE_BUTTON_MASK, 0.5)
+        expect(change).not.toHaveBeenCalled()
+        expect(readHistory()).toEqual(ORIGINAL_HISTORY)
+        const selected = model.value
+        expect(selected).toBe('#00ffff')
+
+        dispatch('pointerup', MIDDLE_BUTTON, 0, 0.5)
+        expect(change.mock.calls).toEqual([[selected]])
+        expect(update.mock.calls).toEqual([['#80ff00'], [selected]])
+        expect(readHistory()).toEqual([selected, ...ORIGINAL_HISTORY])
+        await expect.element(trigger).toHaveAttribute('aria-expanded', 'false')
+    })
+
     it('commits keyboard slider changes when the text input is hidden', async () => {
         const { update, change } = mountPicker({ showInput: false, clearable: false })
         await trigger.click()

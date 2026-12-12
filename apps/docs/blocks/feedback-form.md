@@ -58,7 +58,7 @@ import FeedbackForm from '@/components/ui/feedback-form/FeedbackForm.vue'
 
 ### 加载状态
 
-组件会阻止同一提交回合内的重复触发。若要在异步请求期间持续锁定表单，应在 `submit` 回调中同步将受控的 `loading` 设为 `true`，并在请求结束后重置为 `false`；未接管 `loading` 时，内部防重锁会在下一个 Vue 更新周期释放。
+组件会阻止同一提交回合内的重复触发。若要在异步请求期间持续锁定表单，应在 `submit` 回调中同步将受控的 `loading` 设为 `true`，并在请求结束后重置为 `false`；未接管 `loading` 时，内部防重锁会在下一个 Vue 更新周期释放。请求结束后如果继续显示表单，且加载期间禁用控件导致焦点丢失，焦点会回到可重试的提交按钮。用户主动移走焦点时会保留其选择。
 
 ```vue
 <script setup>

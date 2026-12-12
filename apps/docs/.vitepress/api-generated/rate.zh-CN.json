@@ -145,6 +145,41 @@
           }
         },
         {
+          "id": "api-component_3Arate_2FRate-props-disabled",
+          "name": "disabled",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "清除悬停预览，展示绑定评分，停用点击和键盘修改，并通过 aria-disabled 标记禁用状态。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/rate/Rate.vue",
+            "line": 16
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "false",
+              "source": {
+                "file": "packages/ui/src/components/rate/Rate.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "false"
+            }
+          }
+        },
+        {
           "id": "api-component_3Arate_2FRate-props-size",
           "name": "size",
           "kind": "props",
@@ -161,7 +196,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/rate/Rate.vue",
-            "line": 15
+            "line": 17
           },
           "origin": "declared",
           "required": false,
@@ -193,7 +228,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/rate/Rate.vue",
-            "line": 17
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -226,7 +261,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/rate/Rate.vue",
-            "line": 19
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -258,7 +293,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/rate/Rate.vue",
-            "line": 21
+            "line": 23
           },
           "origin": "declared",
           "required": false,

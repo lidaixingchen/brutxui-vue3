@@ -155,59 +155,61 @@ const presetsForPanel = computed<string[] | readonly ColorPreset[] | undefined>(
 <template>
     <input v-if="name" type="hidden" :name="name" :value="(modelValue === undefined ? displayValue : modelValue) ?? ''" :disabled="disabled">
     <PopoverRoot v-model:open="open">
-        <div :class="controlClasses">
-            <PopoverTrigger :id="id" as-child>
-                <button
-                    ref="trigger"
-                    type="button"
-                    role="combobox"
-                    :aria-expanded="open"
-                    :aria-controls="open ? contentId : undefined"
-                    :aria-labelledby="resolvedAriaLabelledby"
-                    :aria-label="resolvedAriaLabel"
-                    :title="resolvedTitle"
-                    aria-haspopup="dialog"
-                    :disabled="disabled"
-                    :class="triggerClasses"
-                    @keydown="handleTriggerKeydown"
-                    @transitionend="syncClearPosition"
-                >
-                    <span
-                        class="inline-block border-2 border-brutal shrink-0"
-                        :class="[
-                            ICON_SIZE_CLASSES.swatch[size],
-                            !displayValue && 'opacity-40',
-                        ]"
-                        :style="swatchStyle"
-                    />
-                    <span
-                        ref="valueLabel"
-                        class="min-w-0 flex-1 text-left whitespace-normal wrap-anywhere"
-                        :class="showInput && 'font-mono text-sm'"
+        <div class="grid w-full min-w-0 grid-cols-1">
+            <div :class="controlClasses">
+                <PopoverTrigger :id="id" as-child>
+                    <button
+                        ref="trigger"
+                        type="button"
+                        role="combobox"
+                        :aria-expanded="open"
+                        :aria-controls="open ? contentId : undefined"
+                        :aria-labelledby="resolvedAriaLabelledby"
+                        :aria-label="resolvedAriaLabel"
+                        :title="resolvedTitle"
+                        aria-haspopup="dialog"
+                        :disabled="disabled"
+                        :class="triggerClasses"
+                        @keydown="handleTriggerKeydown"
+                        @transitionend="syncClearPosition"
                     >
-                        {{ normalizedDisplay ?? resolvedPlaceholder }}
-                    </span>
-                    <span class="flex items-center gap-1 shrink-0">
-                        <span v-if="showClear" ref="clearSlot" aria-hidden="true" class="w-6 shrink-0" />
-                        <ChevronDown class="opacity-60 stroke-[3]" :class="ICON_SIZE_CLASSES.smallIcon[size]" />
-                    </span>
-                </button>
-            </PopoverTrigger>
-            <!-- 独立的清除按钮跟随触发器预留位置。 -->
-            <div v-if="showClear" ref="clearLayer" class="color-picker-clear-layer pointer-events-none absolute inset-0 z-10">
-                <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    class="color-picker-clear-button pointer-events-auto size-6 border-0 text-brutal-fg hover:text-brutal-destructive"
-                    :aria-label="t('colorPicker.clear')"
-                    @pointerdown.stop
-                    @keydown.enter.stop
-                    @keydown.space.stop
-                    @click="clearFromTrigger"
-                >
-                    <X :class="ICON_SIZE_CLASSES.smallIcon[size]" class="stroke-[3]" />
-                </Button>
+                        <span
+                            class="inline-block border-2 border-brutal shrink-0"
+                            :class="[
+                                ICON_SIZE_CLASSES.swatch[size],
+                                !displayValue && 'opacity-40',
+                            ]"
+                            :style="swatchStyle"
+                        />
+                        <span
+                            ref="valueLabel"
+                            class="min-w-0 flex-1 text-left whitespace-normal wrap-anywhere"
+                            :class="showInput && 'font-mono text-sm'"
+                        >
+                            {{ normalizedDisplay ?? resolvedPlaceholder }}
+                        </span>
+                        <span class="flex items-center gap-1 shrink-0">
+                            <span v-if="showClear" ref="clearSlot" aria-hidden="true" class="w-6 shrink-0" />
+                            <ChevronDown class="opacity-60 stroke-[3]" :class="ICON_SIZE_CLASSES.smallIcon[size]" />
+                        </span>
+                    </button>
+                </PopoverTrigger>
+                <!-- 独立的清除按钮跟随触发器预留位置。 -->
+                <div v-if="showClear" ref="clearLayer" class="color-picker-clear-layer pointer-events-none absolute inset-0 z-10">
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        class="color-picker-clear-button pointer-events-auto size-6 border-0 text-brutal-fg hover:text-brutal-destructive"
+                        :aria-label="t('colorPicker.clear')"
+                        @pointerdown.stop
+                        @keydown.enter.stop
+                        @keydown.space.stop
+                        @click="clearFromTrigger"
+                    >
+                        <X :class="ICON_SIZE_CLASSES.smallIcon[size]" class="stroke-[3]" />
+                    </Button>
+                </div>
             </div>
         </div>
         <PopoverContent
