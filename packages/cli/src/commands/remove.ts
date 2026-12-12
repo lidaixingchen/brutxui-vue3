@@ -8,19 +8,7 @@ import {
     removeComponents,
 } from '../lib/services/remove-service.js';
 import { logger } from '../lib/logger.js';
-
-function getRollbackFailures(error: unknown): string[] {
-    if (
-        typeof error === 'object' &&
-        error !== null &&
-        'rollbackFailures' in error &&
-        Array.isArray((error as { rollbackFailures?: unknown }).rollbackFailures)
-    ) {
-        return (error as { rollbackFailures: string[] }).rollbackFailures;
-    }
-
-    return [];
-}
+import { FileTransactionError, formatTransactionCause } from '../lib/transaction-failure.js';
 
 export async function remove(components: string[], options: RemoveOptions): Promise<void> {
     const cwd = options.cwd ?? process.cwd();
@@ -153,15 +141,19 @@ async function removeInner(components: string[], options: RemoveOptions, cwd: st
         totalRemoved = result.totalRemoved;
         orphanedRemoved = result.orphanedRemoved;
     } catch (error) {
-        if (error instanceof CliError && error.code === 'ACTION_CONFLICT') throw error;
-        const rollbackFailures = getRollbackFailures(error);
-        if (rollbackFailures.length > 0) {
-            logger.error(`Rollback failed for: ${rollbackFailures.join(', ')}`);
+        if (!(error instanceof FileTransactionError) || (error.code === 'ACTION_CONFLICT' && !error.transaction)) throw error;
+
+        let message: string;
+        if (error.committed) {
+            message = `Components were removed, but transaction cleanup failed: ${error.message}`;
+        } else if (error.rollbackFailures?.length) {
+            message = `Failed to remove components. Rollback failed for: ${error.rollbackFailures.join(', ')}.`;
+        } else if (error.transaction) {
+            const rollbackMessage = formatTransactionCause(error.rollbackError);
+            message = `Failed to remove components. Rollback did not complete: ${rollbackMessage}`;
+        } else {
+            message = 'Failed to remove components. Rolled back file changes.';
         }
-        // 回滚未完全成功时如实告知残留的中间状态，避免误导用户认为所有更改都已恢复
-        const message = rollbackFailures.length > 0
-            ? `Failed to remove components. Rollback failed for: ${rollbackFailures.join(', ')}. Some changes may not be rolled back.`
-            : 'Failed to remove components. Rolled back file changes.';
         throw new CliError(message, {
             code: 'WRITE_FAILED',
             cause: error,

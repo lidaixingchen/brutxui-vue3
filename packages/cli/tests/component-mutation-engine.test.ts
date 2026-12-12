@@ -10,6 +10,7 @@ import type { ResolveComponentOptions } from '../src/lib/registry-types.js';
 import { BaselineProvider } from '../src/lib/merge/baseline-provider.js';
 import { diffComponent } from '../src/lib/services/diff-service.js';
 import { CliError } from '../src/lib/error.js';
+import type { FileTransaction } from '../src/lib/file-transaction.js';
 import { OperationCancelled, withOperationCancellation } from '../src/lib/operation-cancellation.js';
 import { CURRENT_CONFIG_VERSION, DEFAULT_REGISTRY_URL } from '../src/lib/constants.js';
 import { getBaselineRelativePath, getInstalledSnapshotPath, getManifestPath, readManifest, removeInstalledComponents, updateInstalledComponents } from '../src/lib/manifest.js';
@@ -1384,28 +1385,50 @@ describe('ComponentMutationEngine (VFS Zero-IO)', () => {
         expect(await fs.pathExists(manifestPath)).toBe(false);
     });
 
-    it('execute should preserve committed state when transaction backup cleanup fails', async () => {
-        const context: ProjectContext = await ProjectContext.loadUninitialized(projectCwd, { fs });
+    it.each([
+        { stage: 'component-only', skipDependencies: true, cleanupAttempt: 1, installed: false, pending: false },
+        { stage: 'before npm installation', skipDependencies: false, cleanupAttempt: 1, installed: false, pending: true },
+        { stage: 'after npm installation', skipDependencies: false, cleanupAttempt: 2, installed: true, pending: false },
+    ])('preserves committed files when transaction cleanup fails $stage', async ({ skipDependencies, cleanupAttempt, installed, pending }) => {
+        const context = await ProjectContext.loadUninitialized(projectCwd, { fs });
         setupMockRegistry(context, [buttonItem]);
-        const createTransaction: ProjectContext['createTransaction'] = context.createTransaction.bind(context);
-        vi.spyOn(context, 'createTransaction').mockImplementation(() => {
-            const transaction: ReturnType<ProjectContext['createTransaction']> = createTransaction();
-            const commit: () => Promise<void> = transaction.commit.bind(transaction);
-            vi.spyOn(transaction, 'commit').mockImplementation(async (): Promise<void> => {
-                await commit();
-                throw new Error('transaction cleanup failure');
-            });
-            return transaction;
+        const targetFilePath = await context.resolveTargetPath(buttonFiles[0].path);
+        await fs.ensureDir(path.dirname(targetFilePath));
+        await fs.writeFile(targetFilePath, '<template>Previous button</template>');
+        const engine = new ComponentMutationEngine(context);
+        const plan = await engine.planInstall({ components: ['button'], overwrite: true });
+        const { PackageManagerAdapter } = await import('../src/lib/workspace/package-manager-adapter.js');
+        const install = vi.spyOn(PackageManagerAdapter, 'executeInstall').mockReset().mockResolvedValue(undefined);
+        const originalRemove = fs.remove.bind(fs);
+        const cleanupError = new Error('transaction cleanup failure');
+        let cleanups = 0;
+        vi.spyOn(fs, 'remove').mockImplementation(async (file, options) => {
+            if (path.basename(file).startsWith('brutx-tx-') && ++cleanups === cleanupAttempt) throw cleanupError;
+            await originalRemove(file, options);
         });
 
-        const engine: ComponentMutationEngine = new ComponentMutationEngine(context);
-        const plan = await engine.planInstall({ components: ['button'] });
-
-        await expect(engine.execute(plan, { skipDependencies: true })).rejects.toThrow(
-            'Component files were committed, but transaction backup cleanup failed'
-        );
-        expect(await fs.pathExists(path.join(projectCwd, 'src/components/ui/button/Button.vue'))).toBe(true);
-        expect(await fs.pathExists(path.join(projectCwd, '.brutx/manifest.json'))).toBe(true);
+        try {
+            const execution = engine.execute(plan, { skipDependencies });
+            await expect(execution).rejects.toThrow(/committed.*cleanup failed/i);
+            await expect(execution).rejects.toMatchObject({ committed: true, cause: cleanupError });
+            const failure: unknown = await execution.catch((error: unknown) => error);
+            const { transaction } = failure as { transaction: FileTransaction };
+            expect(await transaction.hasProjectWriteLock()).toBe(true);
+            expect(await fs.readFile(targetFilePath)).toBe(buttonFiles[0].content);
+            expect((await readManifest(projectCwd, fs))?.components.button.pendingNpmDependencies)
+                .toEqual(pending ? buttonItem.dependencies : undefined);
+            expect(install).toHaveBeenCalledTimes(installed ? 1 : 0);
+            await transaction.commit();
+            expect(await transaction.hasProjectWriteLock()).toBe(false);
+            if (pending) {
+                const retry = await engine.execute(await engine.planUpdate({ components: ['button'] }));
+                expect(retry.dependencies.status).toBe('installed');
+                expect(retry.filesWritten).toEqual([]);
+                expect((await readManifest(projectCwd, fs))?.components.button.pendingNpmDependencies).toBeUndefined();
+            }
+        } finally {
+            install.mockRestore();
+        }
     });
 
     it('execute should preserve rollback failure paths and the original CliError cause', async () => {
@@ -1468,9 +1491,14 @@ describe('ComponentMutationEngine (VFS Zero-IO)', () => {
         expect(rollbackError.message).toContain('file callback failed');
         expect((rollbackError as Error & { cause?: unknown }).cause).toBe(originalError);
         expect(((rollbackError as Error & { cause?: unknown }).cause as Error & { cause?: unknown }).cause).toBe(underlyingCause);
+        expect(rollbackError).toMatchObject({ committed: false, rollbackFailures: [failedRollbackPath] });
         expect(await fs.readFile(targetFilePath, 'utf-8')).toBe('<template><button>My Button</button></template>\n');
         expect(await fs.readFile(secondTargetFilePath, 'utf-8')).toBe('export const label = "Upstream Button";\n');
         expect(await fs.pathExists(failedRollbackPath)).toBe(true);
+        const { transaction } = rollbackError as CliError & { transaction: FileTransaction };
+        expect(await transaction.rollback()).toEqual([]);
+        expect(await transaction.hasProjectWriteLock()).toBe(false);
+        expect(await fs.readFile(secondTargetFilePath, 'utf-8')).toBe('export const label = "My Button";\n');
     });
 
     it('execute should return dependency failure after onDependencyStart throws while retaining committed files', async () => {
@@ -2130,16 +2158,24 @@ describe('ComponentMutationEngine (VFS Zero-IO)', () => {
             { packageRoot: callerRoot, packageName: 'caller' },
             { packageRoot: otherRoot, packageName: 'other' },
         ];
-        const interrupted = new OperationCancelled('SIGINT');
+        const interrupted = new OperationCancelled('SIGTERM');
         const install = vi.spyOn(PackageManagerAdapter, 'executeInstall')
             .mockResolvedValue(undefined)
             .mockResolvedValueOnce(undefined)
             .mockRejectedValueOnce(interrupted);
         try {
             const plan = await engine.planInstall({ components });
-            await expect(withOperationCancellation(() => engine.execute(plan, {
+            const action = withOperationCancellation(() => engine.execute(plan, {
                 dependencyInstallation: { topology, targets },
-            }))).rejects.toBe(interrupted);
+            }));
+            await expect(action).rejects.toBeInstanceOf(OperationCancelled);
+            const failure: unknown = await action.catch((error: unknown) => error);
+            expect(failure).toMatchObject({
+                signal: 'SIGTERM',
+                exitCode: interrupted.exitCode,
+                cause: { committed: true, componentFilesCommitted: true, transaction: undefined },
+            });
+            expect(((failure as Error).cause as Error).cause).toBe(interrupted);
             expect(install.mock.calls.map(([spec]) => spec.cwd)).toEqual([projectCwd, callerRoot]);
             const entry = (await readManifest(projectCwd, fs))?.components.button;
             expect(entry?.pendingNpmDependencyTargets).toEqual(
@@ -2156,6 +2192,74 @@ describe('ComponentMutationEngine (VFS Zero-IO)', () => {
             WorkspaceTopologyEngine.clearCache();
         }
     });
+
+    it.each(['between transactions', 'during dependency installation with cleanup failure', 'during dependency installation with successful cleanup'] as const)(
+        'reports committed components and pending dependencies when interrupted %s',
+        async (phase) => {
+            const context = await ProjectContext.load(projectCwd, { fs });
+            setupMockRegistry(context);
+            const engine = new ComponentMutationEngine(context);
+            const plan = await engine.planInstall({ components: ['button'] });
+            const component = await context.resolveTargetPath(buttonFiles[0].path);
+            const { PackageManagerAdapter } = await import('../src/lib/workspace/package-manager-adapter.js');
+            const install = vi.spyOn(PackageManagerAdapter, 'executeInstall').mockReset().mockResolvedValue(undefined);
+            const betweenTransactions = phase === 'between transactions';
+            const cleanupFailed = phase === 'during dependency installation with cleanup failure';
+            const cleanupError = new Error('dependency transaction lock release failed');
+            const originalRemove = fs.remove.bind(fs);
+            const firstTransaction = context.createTransaction();
+            const commit = firstTransaction.commit.bind(firstTransaction);
+            vi.spyOn(context, 'createTransaction').mockReturnValueOnce(firstTransaction);
+            vi.spyOn(firstTransaction, 'commit').mockImplementationOnce(async () => {
+                await commit();
+                if (betweenTransactions) process.emit('SIGINT');
+            });
+            let interruptRelease = false;
+            vi.spyOn(fs, 'remove').mockImplementation(async (file, options) => {
+                if (interruptRelease && path.basename(path.dirname(file)) === '.brutx-write.lock') {
+                    interruptRelease = false;
+                    throw cleanupError;
+                }
+                await originalRemove(file, options);
+            });
+            try {
+                const action = withOperationCancellation(() => engine.execute(plan, {
+                    callbacks: {
+                        onDependencyStart: () => {
+                            if (!betweenTransactions) {
+                                interruptRelease = cleanupFailed;
+                                process.emit('SIGINT');
+                            }
+                        },
+                    },
+                }));
+                await expect(action).rejects.toBeInstanceOf(OperationCancelled);
+                await expect(action).rejects.toMatchObject({
+                    signal: 'SIGINT',
+                    exitCode: new OperationCancelled('SIGINT').exitCode,
+                    message: expect.stringMatching(/SIGINT.*Component files were committed.*pending dependencies/i),
+                    cause: {
+                        componentFilesCommitted: true,
+                        committed: !betweenTransactions,
+                        ...(cleanupFailed ? { cause: cleanupError, transaction: expect.anything() } : { transaction: undefined }),
+                    },
+                });
+                expect(install).not.toHaveBeenCalled();
+                expect(await fs.pathExists(component)).toBe(true);
+                expect((await readManifest(projectCwd, fs))?.components.button.pendingNpmDependencies).toEqual(buttonItem.dependencies);
+                if (cleanupFailed) {
+                    await expect(action).rejects.toThrow(cleanupError.message);
+                    const failure: unknown = await action.catch((error: unknown) => error);
+                    const { transaction } = (failure as Error).cause as { transaction: FileTransaction };
+                    expect(await transaction.hasProjectWriteLock()).toBe(true);
+                    await transaction.commit();
+                }
+                expect(await context.createTransaction().hasProjectWriteLock()).toBe(false);
+            } finally {
+                install.mockRestore();
+            }
+        },
+    );
 
     it('keeps a renamed recorded member pending when an inner workspace has matching destinations', async () => {
         const workspaceRoot = path.dirname(projectCwd);

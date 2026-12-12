@@ -13,6 +13,7 @@ import {
     removeComponents,
 } from '../src/lib/services/remove-service.js';
 import { ProjectContext } from '../src/lib/project-context.js';
+import type { FileTransaction } from '../src/lib/file-transaction.js';
 import { MemoryFileSystemAdapter } from '../src/lib/fs/memory-fs.js';
 import type { BufferEncoding } from '../src/lib/fs/file-system-adapter.js';
 
@@ -698,7 +699,7 @@ describe('remove service', () => {
         const { error } = await removalOutcome;
         expect(rolledBackWhilePending).toBe(false);
         expect(completedWhilePending).toBe(false);
-        expect(error).toBe(fsAdapter.failure);
+        expect(error).toHaveProperty('cause', fsAdapter.failure);
         expect(error).toHaveProperty('rollbackFailures', []);
         expect(await fsAdapter.readFile(componentFiles.get('alpha')!, 'utf-8')).toBe('<template>alpha</template>');
         expect(await fsAdapter.readFile(componentFiles.get('beta')!, 'utf-8')).toBe('<template>beta</template>');
@@ -748,7 +749,7 @@ describe('remove service', () => {
         const { error } = await removalOutcome;
         expect(rolledBackWhilePending).toBe(false);
         expect(completedWhilePending).toBe(false);
-        expect(error).toBe(fsAdapter.failure);
+        expect(error).toHaveProperty('cause', fsAdapter.failure);
         expect(error).toHaveProperty('rollbackFailures', []);
         expect(await fsAdapter.readFile(componentFiles.get('alpha')!, 'utf-8')).toBe('<template>alpha</template>');
         expect(await fsAdapter.readFile(orphanFiles.get('orphan-alpha')!, 'utf-8')).toBe('export const orphan-alpha = true;');
@@ -793,9 +794,65 @@ describe('remove service', () => {
             (caught: unknown) => caught,
         );
 
-        expect(error).toBe(fsAdapter.failure);
+        expect(error).toHaveProperty('cause', fsAdapter.failure);
         expect(error).toHaveProperty('rollbackFailures', [componentPath]);
         expect(await fsAdapter.pathExists(componentFiles.get('alpha')!)).toBe(true);
+        const { transaction } = error as { transaction: FileTransaction };
+        expect(await transaction.rollback()).toEqual([]);
+        expect(await transaction.hasProjectWriteLock()).toBe(false);
+    });
+
+    it.each(['commit cleanup', 'restore', 'rollback cleanup'] as const)('preserves the cause and recovery handle when %s fails', async phase => {
+        const adapter = new MemoryFileSystemAdapter();
+        const { context, cwd, componentFiles } = await createMemoryProject(adapter, ['alpha']);
+        const file = componentFiles.get('alpha')!;
+        const originalRemove = adapter.remove.bind(adapter);
+        const cleanupError = new Error('injected cleanup failure');
+        const callbackError = Object.freeze(new Error('consumer stopped'));
+        let injected = false;
+        const committed = phase === 'commit cleanup';
+        const restoreFailed = phase === 'restore';
+        if (restoreFailed) {
+            const originalRename = adapter.rename.bind(adapter);
+            vi.spyOn(adapter, 'rename').mockImplementation(async (from, to) => {
+                if (!injected && to === path.dirname(file)) {
+                    injected = true;
+                    throw new Error('injected restore failure');
+                }
+                await originalRename(from, to);
+            });
+        } else {
+            vi.spyOn(adapter, 'remove').mockImplementation(async (file, options) => {
+                if (!injected && path.basename(file).startsWith('brutx-tx-')) {
+                    injected = true;
+                    throw cleanupError;
+                }
+                await originalRemove(file, options);
+            });
+        }
+        const removal = removeComponents(context, ['alpha'], [], {
+            removeOrphaned: true,
+            onRemoveComponent: () => {
+                if (!committed) throw callbackError;
+            },
+        });
+
+        await expect(removal).rejects.toMatchObject(committed ? { committed, cause: cleanupError } : {
+            committed,
+            cause: callbackError,
+            rollbackFailures: restoreFailed ? [path.dirname(file)] : [],
+            rollbackError: restoreFailed ? undefined : cleanupError,
+        });
+        const failure: unknown = await removal.catch((error: unknown) => error);
+        const { transaction } = failure as { transaction: FileTransaction };
+        expect((failure as Error).cause).toBe(committed ? cleanupError : callbackError);
+        expect(await transaction.hasProjectWriteLock()).toBe(true);
+        expect(await adapter.pathExists(file)).toBe(!committed && !restoreFailed);
+        expect(Boolean((await readManifest(cwd, adapter))?.components.alpha)).toBe(!committed);
+        if (committed) await transaction.commit();
+        else expect(await transaction.rollback()).toEqual([]);
+        expect(await transaction.hasProjectWriteLock()).toBe(false);
+        expect(await adapter.pathExists(file)).toBe(!committed);
     });
 
     it('removes component files and keeps orphaned files when requested', async () => {

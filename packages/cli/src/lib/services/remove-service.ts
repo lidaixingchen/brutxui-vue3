@@ -9,6 +9,7 @@ import { getInstalledComponentIdentity, readManifest, removeInstalledComponents 
 import { collectComponentFilePaths, collectInstalledFilePaths, collectPendingComponentFilePaths, resolveInstalledFile, type PlannedComponentSource } from '../component-files.js';
 import { scanComponentFiles } from '../component-scanner.js';
 import { CliError } from '../error.js';
+import { FileTransactionError, formatTransactionCause, settleFailedTransaction } from '../transaction-failure.js';
 import { logger } from '../logger.js';
 import type { FileSystemAdapter } from '../fs/file-system-adapter.js';
 import type { ProjectContext } from '../project-context.js';
@@ -548,10 +549,9 @@ export async function removeComponents(
             orphanedRemoved: removableOrphans.length,
         };
     } catch (error) {
-        const rollbackFailures = await transaction.rollback();
-        return Promise.reject(Object.assign(error instanceof Error ? error : new Error(String(error)), {
-            rollbackFailures,
-        }));
+        const failure = await settleFailedTransaction(transaction);
+        const message = formatTransactionCause(error);
+        throw new FileTransactionError(message, error, failure);
     }
 }
 

@@ -15,6 +15,8 @@ import type { BrutalistConfig, RegistryItem } from '../src/lib/types.js';
 import { RegistryClient } from '../src/lib/registry-client.js';
 import { readManifest, updateInstalledComponents } from '../src/lib/manifest.js';
 import { ProjectContext } from '../src/lib/project-context.js';
+import { DiskFileSystemAdapter } from '../src/lib/fs/disk-fs.js';
+import type { FileTransaction } from '../src/lib/file-transaction.js';
 
 vi.mock('../src/lib/project.js', async (importOriginal) => {
     const original = await importOriginal<typeof project>();
@@ -132,6 +134,31 @@ describe('remove command', () => {
     function getLoggedMessages(spy: ReturnType<typeof vi.spyOn>): string[] {
         return spy.mock.calls.map(call => String(call[0]));
     }
+
+    it('reports committed removals when backup cleanup fails', async () => {
+        const componentDir = await createComponent('button', { 'Button.vue': '<template><button /></template>' });
+        await registerComponent('button', componentDir);
+        const originalRemove = DiskFileSystemAdapter.prototype.remove;
+        const cleanupError = new Error('temporary cleanup failure');
+        let injected = false;
+        vi.spyOn(DiskFileSystemAdapter.prototype, 'remove').mockImplementation(async function (this: DiskFileSystemAdapter, file, options) {
+            if (!injected && path.basename(file).startsWith('brutx-tx-')) {
+                injected = true;
+                throw cleanupError;
+            }
+            await originalRemove.call(this, file, options);
+        });
+
+        const removal = remove(['button'], { cwd: tmpDir, silent: true, yes: true });
+        await expect(removal).rejects.toThrow(/components were removed.*cleanup failed/i);
+        await expect(removal).rejects.toMatchObject({ cause: { committed: true, cause: cleanupError } });
+        const failure: unknown = await removal.catch((error: unknown) => error);
+        const { cause } = failure as { cause: { transaction: FileTransaction } };
+        expect(await fs.pathExists(componentDir)).toBe(false);
+        expect((await readManifest(tmpDir))?.components.button).toBeUndefined();
+        await cause.transaction.commit();
+        expect(await cause.transaction.hasProjectWriteLock()).toBe(false);
+    });
 
     describe('validation', () => {
         it('should throw CliError when components array is empty', async () => {

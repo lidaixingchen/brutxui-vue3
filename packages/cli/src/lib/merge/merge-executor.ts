@@ -4,6 +4,7 @@ import type { FileSystemAdapter } from '../fs/index.js';
 import { CliError } from '../error.js';
 import type { ProjectContext } from '../project-context.js';
 import type { FileTransaction } from '../file-transaction.js';
+import { recoverTransaction } from '../transaction-failure.js';
 import type { BrutxManifest, InstalledComponentManifest, RegistryItem } from '../types.js';
 import { collectInstalledFilePaths, projectRegistryFiles, resolveInstalledFile } from '../component-files.js';
 import { InstalledFileRecovery } from '../diagnostics/installed-file-recovery.js';
@@ -280,13 +281,11 @@ export class MergeExecutor {
                     filesDeleted.push(absPath);
                 }
             }
+            if (!options.transaction) await transaction.commit();
         } catch (error) {
-            if (options.transaction) throw error;
-            const rollbackFailures = await transaction.rollback();
-            if (rollbackFailures.length === 0) throw error;
-            throw new Error(`Rollback failed for: ${rollbackFailures.join(', ')}`, { cause: error });
+            if (!options.transaction) await recoverTransaction(transaction, error);
+            throw error;
         }
-        if (!options.transaction) await transaction.commit();
 
         return {
             plan,

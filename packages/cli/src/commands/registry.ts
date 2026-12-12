@@ -5,6 +5,7 @@ import { isGlobalDryRun, printDryRunAction } from '../lib/global-dry-run.js';
 import { probeRegistrySource } from '../lib/registry-source.js';
 import { assertProjectConfigTarget, CONFIG_FILE_NAME, findConfigSnapshot, missingConfigError, readConfigOptional, writeProjectConfig } from '../lib/config.js';
 import { FileTransaction } from '../lib/file-transaction.js';
+import { recoverTransaction } from '../lib/transaction-failure.js';
 import type { RegistrySourceStatus } from '../lib/types.js';
 
 export type { RegistrySourceStatus } from '../lib/types.js';
@@ -55,8 +56,7 @@ async function updateRegistrySources(
         await transaction.commit();
         return next !== undefined;
     } catch (error) {
-        const failures = await transaction.rollback();
-        if (failures.length > 0) throw new Error(`Rollback failed for: ${failures.join(', ')}`, { cause: error });
+        await recoverTransaction(transaction, error);
         throw error;
     }
 }

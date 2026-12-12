@@ -33,7 +33,8 @@ import {
     type WorkspaceDependencyInstallation,
 } from '../workspace/dependency-installation.js';
 import { CliError } from '../error.js';
-import { observeOperationCancellation, OperationCancelled } from '../operation-cancellation.js';
+import { FileTransactionError, formatTransactionCause, settleFailedTransaction } from '../transaction-failure.js';
+import { getOperationCancellationReason, observeOperationCancellation, OperationCancelled } from '../operation-cancellation.js';
 import { collectRegistryComponentRequests, getInstalledRegistryRequest, parseComponentSpecifier } from '../registry-client.js';
 import { hasDependencyDeclarationChanges, isRegistrySelectionOnlyUpdate } from '../registry-source.js';
 import { findFilesReferencedByInstalledComponents } from './remove-service.js';
@@ -993,6 +994,7 @@ export class ComponentMutationEngine {
         let dependenciesResult: DependencyInstallResult;
         let cancellation: OperationCancelled | undefined;
         let componentFilesCommitted = false;
+        let pendingDependencyCommit = false;
         let installationError: string | undefined;
         const operationSignal = observeOperationCancellation();
         try {
@@ -1192,10 +1194,13 @@ export class ComponentMutationEngine {
             if (dependencyPlan.batches.size > 0) {
                 // 先持久化组件与待安装记录，再运行可能修改项目依赖的外部命令。
                 const pendingManifest = await readManifest(this.context.cwd, this.context.fs);
+                pendingDependencyCommit = true;
                 await transaction.commit();
                 componentFilesCommitted = true;
+                pendingDependencyCommit = false;
 
                 transaction = this.context.createTransaction();
+                operationSignal?.throwIfAborted();
                 await transaction.lockProjectWrites(operationSignal);
                 operationSignal?.throwIfAborted();
                 // 两次事务之间可能有其他命令更新组件的依赖状态。
@@ -1218,11 +1223,12 @@ export class ComponentMutationEngine {
                 let outcome: Awaited<ReturnType<typeof installPlannedDependencies>>;
                 try {
                     options.callbacks?.onDependencyStart?.(dependencyPlan.packages);
+                    operationSignal?.throwIfAborted();
                     outcome = await installPlannedDependencies(dependencyPlan);
                 } catch (error) {
                     outcome = error instanceof OperationCancelled
                         ? { completed: false, cancellation: error }
-                        : { completed: false, error: error instanceof Error ? error.message : String(error) };
+                        : { completed: false, error: formatTransactionCause(error) };
                 }
                 cancellation = outcome.cancellation;
                 installationError = outcome.error;
@@ -1243,53 +1249,63 @@ export class ComponentMutationEngine {
                     }
                 }
             }
-        } catch (error: unknown) {
-            const errorMessage: string = error instanceof Error ? error.message : String(error);
-            let rollbackFailures: string[] = [];
-            let rollbackErrorMessage: string | undefined;
-            try {
-                rollbackFailures = await transaction.rollback();
-            } catch (rollbackError: unknown) {
-                rollbackErrorMessage = rollbackError instanceof Error ? rollbackError.message : String(rollbackError);
-            }
-            if (error instanceof OperationCancelled && !rollbackFailures.length && !rollbackErrorMessage) throw error;
-
-            const rollbackDetails: string = rollbackFailures.length > 0
-                ? `rollback was incomplete; inspect paths with rollback failures: ${rollbackFailures.join(', ')}`
-                : rollbackErrorMessage
-                    ? `rollback did not complete: ${rollbackErrorMessage}; inspect changed component files: ${plan.files.map((file: MutationPlanFile): string => file.filePath).join(', ')}`
-                    : 'rollback completed';
-            const code: CliError['code'] | undefined = error instanceof CliError ? error.code : undefined;
-            const exitCode: number | undefined = error instanceof CliError ? error.exitCode : undefined;
-            if (componentFilesCommitted) {
-                const recovery = rollbackFailures.length || rollbackErrorMessage
-                    ? `Dependency status ${rollbackDetails}.`
-                    : 'Run add or update again to retry any recorded pending dependencies.';
-                const installFailure = installationError ? ` Package manager error: ${installationError}` : '';
-                throw new CliError(
-                    `Component files were applied, but npm dependency installation could not be finalized. ${recovery} Original error: ${errorMessage}${installFailure}`,
-                    { code, exitCode, cause: error },
-                );
-            }
-            throw new CliError(
-                `Component mutation failed; ${rollbackDetails}. Original error: ${errorMessage}`,
-                { code, exitCode, cause: error }
-            );
-        }
-
-        try {
             await transaction.commit();
         } catch (error: unknown) {
-            const errorMessage: string = error instanceof Error ? error.message : String(error);
-            throw new CliError(`Component files were committed, but transaction backup cleanup failed: ${errorMessage}`, {
-                code: error instanceof CliError ? error.code : undefined,
-                exitCode: error instanceof CliError ? error.exitCode : undefined,
-                cause: error,
-            });
+            const failure = await settleFailedTransaction(transaction);
+            const interruption = error instanceof OperationCancelled
+                ? error
+                : cancellation ?? getOperationCancellationReason(operationSignal);
+            const filesCommitted = componentFilesCommitted || failure.committed;
+            if (error instanceof OperationCancelled && !filesCommitted && !failure.transaction) throw error;
+
+            const reportFailure = (message: string) => {
+                const details = Object.assign(new FileTransactionError(message, error, failure), {
+                    componentFilesCommitted: filesCommitted,
+                });
+                return interruption ? new OperationCancelled(interruption.signal, details) : details;
+            };
+            const errorMessage = formatTransactionCause(error);
+            const originalError = error instanceof OperationCancelled ? '' : ` Original error: ${errorMessage}`;
+            const installFailure = installationError ? ` Package manager error: ${installationError}` : '';
+            if (failure.committed) {
+                const retry = pendingDependencyCommit || installationError !== undefined || interruption
+                    ? ' After cleanup, run add or update again to retry any recorded pending dependencies.'
+                    : '';
+                throw reportFailure(
+                    `Component files were committed, but transaction cleanup failed: ${errorMessage}.${retry}${installFailure}`,
+                );
+            }
+
+            const { rollbackFailures, rollbackError } = failure;
+            const rollbackDetails = rollbackFailures.length > 0
+                ? `rollback was incomplete; inspect paths with rollback failures: ${rollbackFailures.join(', ')}`
+                : failure.transaction
+                    ? `rollback did not complete: ${formatTransactionCause(rollbackError)}`
+                    : 'rollback completed';
+            if (componentFilesCommitted) {
+                const recovery = failure.transaction
+                    ? `Dependency status ${rollbackDetails}. After recovery, run add or update again to retry any recorded pending dependencies.`
+                    : 'Run add or update again to retry any recorded pending dependencies.';
+                const status = interruption
+                    ? 'Component files were committed.'
+                    : 'Component files were applied, but npm dependency installation could not be finalized.';
+                throw reportFailure(`${status} ${recovery}${originalError}${installFailure}`);
+            }
+            throw reportFailure(`Component mutation failed; ${rollbackDetails}.${originalError}`);
         }
 
-        if (cancellation) throw cancellation;
-        operationSignal?.throwIfAborted();
+        const interruption = cancellation ?? getOperationCancellationReason(operationSignal);
+        if (interruption) {
+            const retry = cancellation || installationError !== undefined
+                ? ' Run add or update again to retry any recorded pending dependencies.'
+                : '';
+            const details = Object.assign(new FileTransactionError(
+                `Component files were committed.${retry}`,
+                interruption,
+                { committed: true },
+            ), { componentFilesCommitted: true });
+            throw new OperationCancelled(interruption.signal, details);
+        }
         return {
             succeeded,
             skipped,

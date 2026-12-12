@@ -5,6 +5,8 @@ import fs from 'fs-extra';
 import os from 'os';
 import path from 'path';
 import { registryAdd, registryRemove, registryList } from '../src/commands/registry.js';
+import { DiskFileSystemAdapter } from '../src/lib/fs/disk-fs.js';
+import { FileTransactionError } from '../src/lib/transaction-failure.js';
 
 describe('registry command (源管理)', () => {
     let tmpDir: string;
@@ -42,6 +44,31 @@ describe('registry command (源管理)', () => {
         await registryAdd('https://mirror.example.com', { cwd: tmpDir });
         const raw = await readConfig();
         expect(raw.registries).toEqual(['https://mirror.example.com']);
+    });
+
+    it.each(['add', 'remove'])('exposes the committed registry %s after a scope release error', async operation => {
+        const mirror = 'https://mirror.example.com';
+        await writeConfig(operation === 'add' ? {} : { registries: [mirror] });
+        const releaseError = new Error('scope release interrupted');
+        const removeEntry = DiskFileSystemAdapter.prototype.remove;
+        const spy = vi.spyOn(DiskFileSystemAdapter.prototype, 'remove').mockImplementation(async function (this: DiskFileSystemAdapter, file, options) {
+            if (file.endsWith('.project')) throw releaseError;
+            await removeEntry.call(this, file, options);
+        });
+        const run = operation === 'add' ? registryAdd : registryRemove;
+        const failure = await run(mirror, { cwd: tmpDir }).catch((error: unknown) => error);
+        spy.mockRestore();
+
+        expect(failure).toBeInstanceOf(FileTransactionError);
+        const { transaction } = failure as FileTransactionError;
+        try {
+            expect(failure).toMatchObject({ committed: true, transaction: expect.anything(), cause: releaseError });
+            expect((await readConfig()).registries).toEqual(operation === 'add' ? [mirror] : undefined);
+            expect(await transaction?.hasProjectWriteLock()).toBe(true);
+        } finally {
+            await transaction?.commit();
+        }
+        expect(await transaction?.hasProjectWriteLock()).toBe(false);
     });
 
     it('does not duplicate an existing registry source', async () => {

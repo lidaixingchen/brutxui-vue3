@@ -10,6 +10,7 @@ export {
     isComponentNotFoundError,
     isRegistrySecurityError,
 } from './lib/index.js';
+export { FileTransactionError } from './lib/transaction-failure.js';
 export type {
     ProjectContextOptions,
     RegistryClientOptions,

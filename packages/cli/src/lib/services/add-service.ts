@@ -3,6 +3,7 @@ import { UTILS_TEMPLATE } from '../constants.js';
 import { createRegistryDeliveryProjection, projectRegistryFiles } from '../component-files.js';
 import { ProjectContext } from '../project-context.js';
 import { FileTransaction } from '../file-transaction.js';
+import { formatTransactionCause, settleFailedTransaction, transactionError } from '../transaction-failure.js';
 import { CliError } from '../error.js';
 import type { FileSystemAdapter } from '../fs/file-system-adapter.js';
 import { MergeExecutor } from '../merge/merge-executor.js';
@@ -44,7 +45,9 @@ export interface ComponentFileWriteResult {
 }
 
 export interface ComponentFileWriteFailure {
+    committed?: false;
     rollbackFailures: number;
+    rollbackFailurePaths?: readonly string[];
     rollbackCount: number;
     transaction?: FileTransaction;
     rollbackError?: unknown;
@@ -122,24 +125,21 @@ export async function ensureUtilsFile(
     }
 }
 
-async function rollbackComponentWrite(transaction: FileTransaction, cause: unknown, rollbackCount: number): Promise<Error & ComponentFileWriteFailure> {
-    let failures: string[] = [];
-    let rollback: { rollbackError: unknown } | undefined;
-    try {
-        failures = await transaction.rollback();
-    } catch (rollbackError) {
-        rollback = { rollbackError };
-    }
-    const message = cause instanceof Error ? cause.message : typeof cause === 'string' ? cause : 'Component file write failed.';
+async function rollbackComponentWrite(transaction: FileTransaction, cause: unknown, rollbackCount: number): Promise<Error> {
+    const failure = await settleFailedTransaction(transaction);
+    if (failure.committed) return transactionError(cause, failure);
+    const message = formatTransactionCause(cause);
     const error = cause instanceof CliError
         ? new CliError(message, { code: cause.code, exitCode: cause.exitCode, adviceToStderr: cause.adviceToStderr, cause })
         : new Error(message, { cause });
     return Object.assign(error, {
-        rollbackFailures: failures.length,
+        committed: failure.committed,
+        rollbackFailures: failure.rollbackFailures.length,
+        rollbackFailurePaths: failure.rollbackFailures,
         rollbackCount,
-        ...rollback,
-        ...(rollback || failures.length > 0 ? { transaction } : {}),
-    });
+        rollbackError: failure.rollbackError,
+        transaction: failure.transaction,
+    } satisfies ComponentFileWriteFailure);
 }
 
 export async function writeComponentFiles(

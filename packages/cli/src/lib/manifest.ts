@@ -4,6 +4,7 @@ import { DiskFileSystemAdapter, type FileSystemAdapter } from './fs/index.js';
 import { MANIFEST_VERSION } from './types.js';
 import type { BaselineRegistrySelection, BrutxManifest, InstalledComponentManifest, InstalledFileSource, NpmDependencyTarget, NpmDependencyWorkspace, RegistryItem } from './types.js';
 import { FileTransaction } from './file-transaction.js';
+import { recoverTransaction } from './transaction-failure.js';
 import { resolveInstalledFile } from './component-files.js';
 
 const defaultDiskFs = new DiskFileSystemAdapter();
@@ -649,14 +650,12 @@ async function withManifestTransaction(
     write: (transaction: FileTransaction) => Promise<void>,
 ): Promise<void> {
     const transaction = options.transaction ?? new FileTransaction(fsAdapter, cwd);
-    await transaction.lockProjectWrites();
     try {
+        await transaction.lockProjectWrites();
         await write(transaction);
+        if (!options.transaction) await transaction.commit();
     } catch (error) {
-        if (options.transaction) throw error;
-        const failures = await transaction.rollback();
-        if (!failures.length) throw error;
-        throw new Error(`Manifest rollback failed for: ${failures.join(', ')}`, { cause: error });
+        if (!options.transaction) await recoverTransaction(transaction, error);
+        throw error;
     }
-    if (!options.transaction) await transaction.commit();
 }
