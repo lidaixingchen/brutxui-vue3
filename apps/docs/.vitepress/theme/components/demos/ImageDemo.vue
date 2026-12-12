@@ -1,6 +1,9 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { withBase } from 'vitepress'
 import { Image } from 'brutx-ui-vue'
+
+const demoImage = withBase('/demo-preview.svg')
+const unavailableImage = 'data:image/png;base64,'
 
 const previewList = [
     'https://picsum.photos/seed/brutx1/800/600',
@@ -49,24 +52,27 @@ const previewList = [
 
         <div>
             <h3 class="text-sm font-black mb-3">懒加载</h3>
-            <div class="max-w-sm mx-auto">
+            <div class="aspect-8/5 max-w-sm mx-auto">
                 <Image
-                    src="https://picsum.photos/seed/brutx-lazy/400/300"
-                    alt="懒加载图片"
+                    :src="demoImage"
+                    alt="BrutxUI 组件样式预览"
                     loading="lazy"
-                    class="w-full"
+                    class="block"
                 />
             </div>
+            <p class="text-xs text-brutal-muted-foreground">
+                示例素材为 800 × 500，外层按 8∶5 预留空间。更换素材时，将外层宽高比设为新素材的实际比例。
+            </p>
         </div>
 
         <div>
             <h3 class="text-sm font-black mb-3">加载失败 + Fallback</h3>
-            <div class="max-w-sm mx-auto">
+            <div class="aspect-8/5 max-w-sm mx-auto">
                 <Image
-                    src="https://invalid-url.example/broken.jpg"
-                    fallback="https://picsum.photos/seed/brutx-fallback/400/300"
-                    alt="Fallback 图片"
-                    class="w-full"
+                    :src="unavailableImage"
+                    :fallback="demoImage"
+                    alt="备用图片中的 BrutxUI 组件样式预览"
+                    class="block"
                 />
             </div>
         </div>

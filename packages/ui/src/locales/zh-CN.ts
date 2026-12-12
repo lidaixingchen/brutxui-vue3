@@ -240,6 +240,8 @@ export const zhCN: Locale = {
     },
     scratchCard: {
         ariaLabel: '刮刮卡',
+        keyboardHint: '按 Enter 或空格键揭晓结果。',
+        revealed: '结果已揭晓。',
     },
     sketchyChart: {
         lineAriaLabel: '手绘风格折线图',
@@ -396,6 +398,7 @@ export const zhCN: Locale = {
     },
     image: {
         preview: '图片预览',
+        previewWithAlt: '预览图片：{alt}',
         close: '关闭预览',
         prev: '上一张',
         next: '下一张',

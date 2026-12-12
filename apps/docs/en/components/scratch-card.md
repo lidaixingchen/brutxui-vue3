@@ -68,7 +68,7 @@ const scratchCardRef = ref()
 
 ## Accessibility
 
-- **Keyboard control**: The component sets `tabindex="0"`; pressing `Enter` or `Space` automatically reveals all content
+- Focus the card with `Tab` and press `Enter` or `Space` to reveal it. The covered content stays hidden from assistive technology and its controls stay out of the tab order. Once revealed, a status message announces that the result is ready to read and use.
 - **ARIA attributes**: The component sets `role="region"`, and `aria-label` defaults to the localized text `scratchCard.ariaLabel` (default: "Scratch Card")
 - **Motion reduction**: When the user prefers `prefers-reduced-motion: reduce`, the fade-out animation is skipped and the Canvas is removed immediately
 - **Interaction hint**: The Canvas overlay uses `cursor-crosshair` cursor to indicate interactivity

@@ -1,11 +1,64 @@
 import { expect, it, vi } from 'vitest'
 import { commands, page, userEvent } from 'vitest/browser'
-import { h, ref } from 'vue'
+import { createSSRApp, h, nextTick, ref } from 'vue'
+import { renderToString } from '@vue/server-renderer'
 import '../../../dist/styles.css'
 import { mount } from '@/test/browser-mount'
 import BeforeAfter from './BeforeAfter.vue'
 
 const images = { before: '/before.jpg', after: '/after.jpg' }
+
+function imageSource(width: number, height: number) {
+    return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"/>`)}`
+}
+
+it('uses the preloaded image dimensions during hydration and updates after loading a replacement', async () => {
+    const landscape = imageSource(800, 450)
+    const portrait = imageSource(480, 640)
+    const before = ref(landscape)
+    const value = ref(0)
+    const Root = {
+        setup: () => () => h(BeforeAfter, {
+            before: before.value, after: landscape, modelValue: value.value, orientation: 'vertical',
+            style: { width: '234px' },
+        }),
+    }
+    const app = createSSRApp(Root)
+    const host = document.body.appendChild(document.createElement('div'))
+    try {
+        host.innerHTML = await renderToString(createSSRApp(Root))
+        const root = host.firstElementChild as HTMLElement
+        const preloaded = root.querySelector('img')!
+        await preloaded.decode()
+        expect(root.style.aspectRatio).toBe('9 / 16')
+
+        app.mount(host)
+        await expect.poll(() => root.style.aspectRatio).toBe('800 / 450')
+        expect(root.querySelector('img')).toBe(preloaded)
+
+        before.value = portrait
+        await nextTick()
+        const replacement = root.querySelector('img')!
+        expect(root.style.aspectRatio).toBe('800 / 450')
+        await replacement.decode()
+        await expect.poll(() => root.style.aspectRatio).toBe('480 / 640')
+        const line = root.querySelector<HTMLElement>('.bg-brutal-fg')!
+        for (const percent of [0, 50, 100]) {
+            value.value = percent
+            await nextTick()
+            const bounds = replacement.getBoundingClientRect()
+            expect(bounds.height).toBeGreaterThan(0)
+            const expected = bounds.top + bounds.height * percent / 100
+            await expect.poll(() => {
+                const rect = line.getBoundingClientRect()
+                return Math.round(rect.top + rect.height / 2 - expected)
+            }).toBe(0)
+        }
+    } finally {
+        app.unmount()
+        host.remove()
+    }
+})
 
 function expectPosition(comparison: ReturnType<typeof mount>, value: number) {
     expect(page.getByRole('slider').element()).toHaveValue(String(value))

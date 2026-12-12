@@ -292,6 +292,8 @@ export interface ChatBubbleLocale {
 
 export interface ScratchCardLocale {
     ariaLabel: string
+    keyboardHint?: string
+    revealed?: string
 }
 
 export interface SketchyChartLocale {
@@ -468,6 +470,7 @@ export interface NumberInputLocale {
 
 export interface ImageLocale {
     preview: string
+    previewWithAlt?: string
     close: string
     prev: string
     next: string

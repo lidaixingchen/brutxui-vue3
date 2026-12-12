@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watchEffect } from 'vue'
+import { computed, ref, useId, watchEffect } from 'vue'
 import {
     FileText,
     File,
@@ -19,6 +19,8 @@ import { Button } from '@/components/button'
 import { useLocale } from '@/composables/useLocale'
 
 const { t } = useLocale()
+const fileNameId = useId()
+const removeActionId = `${fileNameId}-remove`
 
 interface UploadFileItemProps {
     /** 文件信息 */
@@ -175,10 +177,14 @@ const successStampClasses = computed(() =>
                 <RefreshCw class="h-4 w-4" aria-hidden="true" />
             </Button>
             <Button
+                :id="removeActionId"
+                type="button"
                 size="sm"
                 variant="ghost"
                 class="h-9 w-9 p-0"
                 :aria-label="t('upload.deleteFile')"
+                :aria-labelledby="`${removeActionId} ${fileNameId}`"
+                :data-upload-file-remove="file.id"
                 @click.stop="emit('remove')"
             >
                 <X class="h-4 w-4" aria-hidden="true" />
@@ -187,7 +193,7 @@ const successStampClasses = computed(() =>
 
         <!-- 文件名提示 -->
         <div class="absolute bottom-0 left-0 right-0 bg-brutal-bg/80 px-1 py-0.5">
-            <p :title="file.name" class="text-xs truncate text-brutal-fg">{{ file.name }}</p>
+            <p :id="fileNameId" :title="file.name" class="text-xs truncate text-brutal-fg">{{ file.name }}</p>
         </div>
     </div>
 
@@ -223,7 +229,7 @@ const successStampClasses = computed(() =>
 
         <!-- 文件信息 -->
         <div class="flex-1 min-w-0">
-            <p class="font-mono font-bold text-brutal-fg wrap-anywhere">{{ file.name }}</p>
+            <p :id="fileNameId" class="font-mono font-bold text-brutal-fg wrap-anywhere">{{ file.name }}</p>
             <p class="text-sm text-brutal-muted-foreground font-mono">{{ formatFileSize(file.size) }}</p>
 
             <!-- 进度条 -->
@@ -270,10 +276,14 @@ const successStampClasses = computed(() =>
 
             <!-- 删除按钮 -->
             <Button
+                :id="removeActionId"
+                type="button"
                 size="sm"
                 variant="ghost"
                 class="h-8 w-8 p-0"
                 :aria-label="t('upload.deleteFile')"
+                :aria-labelledby="`${removeActionId} ${fileNameId}`"
+                :data-upload-file-remove="file.id"
                 @click.stop="emit('remove')"
             >
                 <X class="h-4 w-4" aria-hidden="true" />

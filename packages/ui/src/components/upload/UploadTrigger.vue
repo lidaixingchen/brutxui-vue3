@@ -136,6 +136,7 @@ const uploadIconClasses = computed(() =>
 <template>
     <div
         :class="containerClasses"
+        data-upload-trigger
         role="button"
         :tabindex="disabled ? -1 : 0"
         :aria-disabled="disabled"

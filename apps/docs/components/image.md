@@ -35,11 +35,13 @@ import { Image } from 'brutx-ui-vue'
 
 ### 懒加载
 
-设置 `loading="lazy"` 后，组件会通过 IntersectionObserver 监听元素是否进入视口，仅在可见时才加载图片：
+设置 `loading="lazy"` 后，图片进入视口时才加载。可在外层按素材比例预留空间，让下方内容在加载前后保持原位。示例使用 800 × 500 素材，对应 `aspect-8/5`。更换图片时请同步调整宽高比。
 
 ```vue
 <template>
-    <Image src="/large-photo.jpg" alt="懒加载图片" loading="lazy" class="w-full h-64" />
+    <div class="w-full aspect-8/5">
+        <Image src="/large-photo.jpg" alt="山间小径" loading="lazy" class="block" />
+    </div>
 </template>
 ```
 
@@ -137,7 +139,7 @@ type ImageFit = 'fill' | 'contain' | 'cover' | 'none' | 'scale-down'
 
 ## 可访问性
 
-- **键盘操作**：预览模态框支持 `Escape` 关闭、`ArrowLeft` / `ArrowRight` 切换图片
+- 可预览的缩略图提供独立按钮，按 `Tab` 到达后用 `Enter` 或空格键打开。预览中用左右方向键切换图片，按 `Escape` 关闭并回到原缩略图。如果原图已加载失败，焦点会回到图片容器。
 - **ARIA 属性**：预览模态框中的关闭、上一张、下一张按钮均带有 `aria-label` 属性；始终建议提供有意义的 `alt` 文本，以便屏幕阅读器和图片加载失败时使用
 - **焦点管理**：预览模态框使用 reka-ui 的 `FocusScope` 组件，启用 `trapped` 和 `loop` 模式，确保焦点不会逃逸到模态框之外
 

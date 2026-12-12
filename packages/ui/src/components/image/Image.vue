@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref, computed, watch, nextTick, onMounted, onUnmounted, useAttrs } from 'vue'
-import { FocusScope } from 'reka-ui'
+import { ref, computed, nextTick, watch, onMounted, onUnmounted, useAttrs } from 'vue'
+import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle } from 'reka-ui'
 import { X, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, RotateCw, RotateCcw, FlipHorizontal } from '@lucide/vue'
 import { Button } from '@/components/button'
 import { cn } from '@/lib/utils'
@@ -76,7 +76,7 @@ let observer: IntersectionObserver | null = null
 
 // 大图预览状态
 const showViewer = ref(false)
-const viewerRef = ref<HTMLElement | null>(null)
+let previewTrigger: HTMLButtonElement | undefined
 const previewCount = computed(() => props.previewSrcList.length)
 const boundPreviewIndex = (index: number) =>
     Math.min(Math.max(Number.isNaN(index) ? 0 : Math.trunc(index), 0), Math.max(previewCount.value - 1, 0))
@@ -94,12 +94,14 @@ let startY = 0
 let initialX = 0
 let initialY = 0
 let isDragging = false
-// 触发预览的元素：关闭时归还焦点（键盘/读屏用户不丢失浏览位置）
-let lastFocusedElement: HTMLElement | null = null
 
 const canLoad = computed(() => props.loading !== 'lazy' || isInView.value)
 const hasError = computed(() => request.value.status === 'error')
 const isLoading = computed(() => !hasError.value && (!canLoad.value || request.value.status === 'loading'))
+const hasThumbnail = computed(() => canLoad.value && !hasError.value && Boolean(request.value.source.src))
+const previewTriggerLabel = computed(() => props.alt.trim()
+    ? t('image.previewWithAlt', { alt: props.alt })
+    : t('image.preview'))
 
 const imageStyle = computed(() => {
     return {
@@ -219,36 +221,38 @@ const handleError = (e: Event) => {
     emit('error', e)
 }
 
-const handlePreview = () => {
-    if (!props.preview) return
+const handlePreview = (event: MouseEvent) => {
     const matchingIndex = props.previewSrcList.indexOf(props.src)
     currentIndex.value = boundPreviewIndex(matchingIndex === -1 ? props.initialIndex : matchingIndex)
     resetTransform()
-    // 记录触发元素，关闭预览时归还焦点，避免键盘/读屏用户丢失浏览位置
-    const activeEl = getDocument()?.activeElement
-    lastFocusedElement = activeEl instanceof HTMLElement ? activeEl : null
+    previewTrigger = event.currentTarget as HTMLButtonElement
     showViewer.value = true
-    // 打开后把焦点移入遮罩层（tabindex=-1 可编程聚焦）：
-    // 否则键盘事件（Escape/方向键）无法通过焦点元素冒泡到遮罩层
-    nextTick(() => {
-        viewerRef.value?.focus()
-    })
     emit('show')
 }
 
 const closeViewer = () => {
+    if (!showViewer.value) return
     endDrag()
     showViewer.value = false
     resetTransform()
-    // 遮罩（含 FocusScope）卸载后再归还焦点：其 unmount 清理会覆盖同步 focus 调用
-    if (lastFocusedElement) {
-        const target = lastFocusedElement
-        lastFocusedElement = null
-        nextTick(() => {
-            if (target.isConnected) target.focus()
-        })
-    }
     emit('close')
+}
+
+function handleViewerOpenChange(open: boolean) {
+    if (!open) closeViewer()
+}
+
+function restorePreviewFocus(event: Event) {
+    event.preventDefault()
+    const trigger = previewTrigger
+    previewTrigger = undefined
+    void nextTick(() => {
+        if (showViewer.value) return
+        const target = trigger?.isConnected ? trigger : containerRef.value
+        if (!target) return
+        const doc = target.ownerDocument
+        if (doc.activeElement === doc.body) target.focus({ preventScroll: true })
+    })
 }
 
 const handleMaskClick = () => {
@@ -323,11 +327,8 @@ const endDrag = () => {
 
 const handleDragEnd = () => endDrag()
 
-// 键盘事件（绑定在预览遮罩层上，随 viewer 卸载自动失效）
 const handleKeyDown = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') {
-        closeViewer()
-    } else if (e.key === 'ArrowLeft') {
+    if (e.key === 'ArrowLeft') {
         prevImage()
     } else if (e.key === 'ArrowRight') {
         nextImage()
@@ -433,33 +434,39 @@ const rootClasses = computed(() =>
         attrs.class as string
     )
 )
-
-const imageClasses = computed(() =>
-    cn('w-full h-full select-none transition-opacity duration-300', props.preview ? 'cursor-pointer' : '')
-)
 </script>
 
 <template>
     <div
         ref="containerRef"
         :class="rootClasses"
+        tabindex="-1"
     >
         <img
-            v-if="canLoad && !hasError && request.source.src"
+            v-if="hasThumbnail"
             :key="request.key"
             ref="imageRef"
             :src="request.source.src"
             :alt="alt"
-            :class="imageClasses"
+            class="w-full h-full select-none transition-opacity duration-300"
             :style="imageStyle"
             @load="handleLoad"
             @error="handleError"
-            @click="handlePreview"
         >
+
+        <Button
+            v-if="preview && hasThumbnail"
+            type="button"
+            variant="ghost"
+            class="absolute inset-0 h-full w-full cursor-pointer rounded-none border-0 p-0 hover:bg-transparent focus-visible:ring-inset"
+            :aria-label="previewTriggerLabel"
+            aria-haspopup="dialog"
+            @click="handlePreview"
+        />
 
         <!-- 占位符/加载状态 -->
         <slot v-if="isLoading" name="placeholder">
-            <div class="absolute inset-0 flex items-center justify-center w-full h-full font-bold select-none border-3 border-brutal" style="background: repeating-linear-gradient(45deg, var(--brutal-muted, #f3f4f6), var(--brutal-muted, #f3f4f6) 6px, var(--brutal-bg, #ffffff) 6px, var(--brutal-bg, #ffffff) 12px)">
+            <div class="pointer-events-none absolute inset-0 flex items-center justify-center w-full h-full font-bold select-none border-3 border-brutal" style="background: repeating-linear-gradient(45deg, var(--brutal-muted, #f3f4f6), var(--brutal-muted, #f3f4f6) 6px, var(--brutal-bg, #ffffff) 6px, var(--brutal-bg, #ffffff) 12px)">
                 <span class="bg-brutal-bg px-2 py-0.5 border-2 border-brutal shadow-brutal-sm">{{ t('image.loading') }}</span>
             </div>
         </slot>
@@ -473,20 +480,26 @@ const imageClasses = computed(() =>
     </div>
 
     <!-- 大图预览 Viewer -->
-    <Teleport to="body">
-        <div
-            v-if="preview && showViewer"
-            ref="viewerRef"
-            class="fixed inset-0 flex items-center justify-center bg-black/80 backdrop-blur-sm select-none"
-            :style="{ zIndex: Z_INDEX.IMAGE_PREVIEW_OVERLAY }"
-            tabindex="-1"
-            role="dialog"
-            aria-modal="true"
-            :aria-label="t('image.preview')"
-            @click.self="handleMaskClick"
-            @keydown="handleKeyDown"
-        >
-            <FocusScope trapped loop>
+    <DialogRoot :open="preview && showViewer" @update:open="handleViewerOpenChange">
+        <DialogPortal>
+            <DialogOverlay
+                class="fixed inset-0 bg-black/80 backdrop-blur-sm"
+                :style="{ zIndex: Z_INDEX.IMAGE_PREVIEW_OVERLAY }"
+            />
+            <DialogContent
+                data-brutx-portal="image"
+                class="fixed inset-0 flex items-center justify-center select-none"
+                :style="{ zIndex: Z_INDEX.IMAGE_PREVIEW_OVERLAY }"
+                aria-modal="true"
+                :aria-label="t('image.preview')"
+                :aria-labelledby="undefined"
+                :aria-describedby="undefined"
+                @close-auto-focus="restorePreviewFocus"
+                @pointer-down-outside.prevent
+                @click.self="handleMaskClick"
+                @keydown="handleKeyDown"
+            >
+                <DialogTitle class="sr-only">{{ t('image.preview') }}</DialogTitle>
                 <!-- 关闭按钮 -->
                 <Button
                     variant="accent"
@@ -604,7 +617,7 @@ const imageClasses = computed(() =>
                         <FlipHorizontal class="w-5 h-5 stroke-[2.5]" />
                     </Button>
                 </div>
-            </FocusScope>
-        </div>
-    </Teleport>
+            </DialogContent>
+        </DialogPortal>
+    </DialogRoot>
 </template>

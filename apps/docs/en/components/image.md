@@ -36,11 +36,13 @@ import { Image } from 'brutx-ui-vue'
 
 ### Lazy Loading
 
-Set `loading="lazy"` to defer image loading until the element enters the viewport via IntersectionObserver:
+Use `loading="lazy"` to load an image when it enters the viewport. Reserve its aspect ratio to keep the content below it in place during loading. The example uses `aspect-8/5` for an 800 × 500 image. Adjust the ratio when changing the asset.
 
 ```vue
 <template>
-    <Image src="/large-photo.jpg" alt="Lazy loaded image" loading="lazy" class="w-full h-64" />
+    <div class="w-full aspect-8/5">
+        <Image src="/large-photo.jpg" alt="Mountain trail" loading="lazy" class="block" />
+    </div>
 </template>
 ```
 
@@ -135,7 +137,7 @@ type ImageFit = 'fill' | 'contain' | 'cover' | 'none' | 'scale-down'
 
 ## Accessibility
 
-- **Keyboard Navigation**: The preview modal supports `Escape` to close and `ArrowLeft` / `ArrowRight` to navigate between images
+- Reach a previewable thumbnail with `Tab` and press `Enter` or `Space` to open it. Use the left and right arrows to switch images. `Escape` closes the preview and restores focus to the thumbnail, or to the image container if loading failed.
 - **ARIA Attributes**: Close, previous, and next buttons in the preview modal all include `aria-label` attributes. Always provide meaningful `alt` text for screen readers and when images fail to load
 - **Focus Management**: The preview modal uses reka-ui's `FocusScope` component with `trapped` and `loop` modes, preventing focus from escaping the modal
 

@@ -40,23 +40,27 @@ const emit = defineEmits<{ 'update:modelValue': [value: number] }>()
 const { t } = useLocale()
 const prefersReducedMotion = useReducedMotion()
 
-const imageWidth = ref(0)
-const imageHeight = ref(0)
+const beforeImage = ref<HTMLImageElement | null>(null)
+const imageRatio = ref<string>()
 
-function handleImageLoad(event: Event) {
-    const img = event.target as HTMLImageElement
+function syncImageRatio(img: HTMLImageElement) {
     if (img.naturalWidth && img.naturalHeight) {
-        imageWidth.value = img.naturalWidth
-        imageHeight.value = img.naturalHeight
+        imageRatio.value = `${img.naturalWidth} / ${img.naturalHeight}`
     }
 }
 
-const aspectRatio = computed(() => {
-    if (imageWidth.value && imageHeight.value) {
-        return `${imageWidth.value} / ${imageHeight.value}`
-    }
-    return props.orientation === 'vertical' ? '9 / 16' : '16 / 9'
-})
+watch(beforeImage, (img) => {
+    if (img?.complete) syncImageRatio(img)
+}, { flush: 'post' })
+
+function handleImageLoad(event: Event) {
+    const img = beforeImage.value
+    if (img && event.currentTarget === img) syncImageRatio(img)
+}
+
+const aspectRatio = computed(() =>
+    imageRatio.value ?? (props.orientation === 'vertical' ? '9 / 16' : '16 / 9')
+)
 
 const resolvedBeforeAlt = computed(() => props.beforeAlt ?? t('beforeAfter.before'))
 const resolvedAfterAlt = computed(() => props.afterAlt ?? t('beforeAfter.after'))
@@ -171,6 +175,8 @@ const inputStyle = computed(() => {
 <template>
     <div :class="rootClasses" :style="rootStyle">
         <img
+            :key="before"
+            ref="beforeImage"
             :src="before"
             :alt="resolvedBeforeAlt"
             class="absolute inset-0 w-full h-full object-cover pointer-events-none"

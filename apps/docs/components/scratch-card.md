@@ -69,7 +69,7 @@ const scratchCardRef = ref()
 
 ## 可访问性
 
-- **键盘操作**：组件设置了 `tabindex="0"`，按 `Enter` 或 `Space` 键可自动揭开全部内容
+- 按 `Tab` 到达刮刮卡后，可用 `Enter` 或空格键揭晓。遮罩下的内容在揭晓前保持隐藏，其中的控件会跳过键盘焦点。揭晓后，状态区给出提示，用户可阅读结果并操作其中的控件。
 - **ARIA 属性**：组件设置了 `role="region"`，`aria-label` 默认使用本地化文本 `scratchCard.ariaLabel`（默认为"刮刮卡"）
 - **动效降级**：当用户偏好 `prefers-reduced-motion: reduce` 时，淡出动画被跳过，Canvas 立即移除
 - **交互提示**：Canvas 覆盖层使用 `cursor-crosshair` 光标提示可交互

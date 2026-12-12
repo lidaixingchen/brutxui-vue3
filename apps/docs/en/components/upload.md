@@ -197,5 +197,6 @@ interface UploadRequestOptions {
 ## Accessibility
 
 - **Keyboard**: Trigger area is focusable and activatable with `Enter` / `Space`
+- Removing a file moves focus to a neighboring remove button. Removing the last file returns focus to the control used to add files. If a custom `trigger` slot has several buttons, mark the add button with `data-upload-trigger` to set a focus target for preloaded files.
 - **ARIA Attributes**: Hidden file input is properly labeled
 - **Screen Readers**: File status and progress are announced

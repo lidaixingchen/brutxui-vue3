@@ -1396,6 +1396,7 @@
       "UploadFileItem.vue",
       "UploadFileList.vue",
       "UploadTrigger.vue",
+      "upload-focus.ts",
       "upload-removal.ts",
       "upload-types.ts"
     ],
@@ -1405,6 +1406,7 @@
     ],
     "directives": [],
     "lib": [
+      "env.ts",
       "semantic-text-variants.ts"
     ]
   },

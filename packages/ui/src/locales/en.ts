@@ -240,6 +240,8 @@ export const en: Locale = {
     },
     scratchCard: {
         ariaLabel: 'Scratch Card',
+        keyboardHint: 'Press Enter or Space to reveal the result.',
+        revealed: 'Result revealed.',
     },
     sketchyChart: {
         lineAriaLabel: 'Sketchy Line Chart',
@@ -396,6 +398,7 @@ export const en: Locale = {
     },
     image: {
         preview: 'Image Preview',
+        previewWithAlt: 'Preview image: {alt}',
         close: 'Close preview',
         prev: 'Previous',
         next: 'Next',

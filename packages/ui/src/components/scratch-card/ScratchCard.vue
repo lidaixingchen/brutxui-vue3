@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, toRef, watch, onMounted, onUnmounted } from 'vue'
+import { ref, computed, toRef, useId, watch, onMounted, onUnmounted } from 'vue'
 import { createCanvasElement, getCanvas2DContext, getDevicePixelRatio, getComputedStyle, getMutationObserverCtor } from '@/lib/env'
 import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
 import { FALLBACK_PRIMARY_COLOR, FALLBACK_SECONDARY_COLOR, FALLBACK_FG_COLOR } from '@/lib/theme-fallbacks'
@@ -43,6 +43,7 @@ const canvasRef = ref<HTMLCanvasElement | null>(null)
 const canvasRemoved = ref(false)
 const prefersReducedMotion = useReducedMotion()
 const { t } = useLocale()
+const instructionId = useId()
 
 type OverlayColors = readonly [primary: string, secondary: string, foreground: string]
 let paintedColors: OverlayColors | undefined
@@ -216,16 +217,24 @@ onUnmounted(() => {
         :class="containerClasses"
         role="region"
         :aria-label="t('scratchCard.ariaLabel')"
+        :aria-describedby="isRevealed ? undefined : instructionId"
         tabindex="0"
         @keydown.enter.self="revealAll"
         @keydown.space.self.prevent="revealAll"
     >
-        <div class="scratch-card-content w-full h-full">
+        <span :id="instructionId" hidden>{{ t('scratchCard.keyboardHint') }}</span>
+        <span class="sr-only" role="status">{{ isRevealed ? t('scratchCard.revealed') : '' }}</span>
+        <div
+            class="scratch-card-content w-full h-full"
+            :inert="!isRevealed"
+            :aria-hidden="isRevealed ? undefined : true"
+        >
             <slot />
         </div>
         <canvas
             v-show="!canvasRemoved"
             ref="canvasRef"
+            aria-hidden="true"
             :class="canvasClasses"
             :style="{ ...canvasStyle, touchAction }"
             @pointerdown="handlePointerDown"

@@ -38,7 +38,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/badge/Badge.vue",
-            "line": 20
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -75,7 +75,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/badge/Badge.vue",
-            "line": 21
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -110,7 +110,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/badge/Badge.vue",
-            "line": 22
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -145,7 +145,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/badge/Badge.vue",
-            "line": 23
+            "line": 24
           },
           "origin": "declared",
           "required": false,
@@ -180,7 +180,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/badge/Badge.vue",
-            "line": 24
+            "line": 25
           },
           "origin": "declared",
           "required": false,
@@ -212,7 +212,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/badge/Badge.vue",
-            "line": 25
+            "line": 26
           },
           "origin": "declared",
           "required": false,

@@ -1,17 +1,26 @@
 <script setup lang="ts">
 import { BeforeAfter } from 'brutx-ui-vue'
 
-const beforeImg = `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450" viewBox="0 0 800 450"><rect width="800" height="450" fill="%23FF6B6B"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" font-size="64" font-family="sans-serif" font-weight="bold" fill="%23000000">之前 (珊瑚红)</text></svg>`
-const afterImg = `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450" viewBox="0 0 800 450"><rect width="800" height="450" fill="%234ECDC4"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" font-size="64" font-family="sans-serif" font-weight="bold" fill="%23000000">之后 (薄荷青)</text></svg>`
+function colorSample(fill: string) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450"><rect width="100%" height="100%" fill="${fill}"/></svg>`
+    return `data:image/svg+xml,${encodeURIComponent(svg)}`
+}
+
+const beforeImg = colorSample('#FF6B6B')
+const afterImg = colorSample('#4ECDC4')
 </script>
 
 <template>
     <div class="space-y-6 w-full max-w-[500px]">
+        <p class="text-sm text-brutal-muted-foreground">对比前为珊瑚红，对比后为薄荷青。</p>
+
         <div class="space-y-2">
             <p class="text-sm font-bold tracking-wide">水平方向</p>
             <BeforeAfter
                 :before="beforeImg"
                 :after="afterImg"
+                before-alt="对比前的珊瑚红色块"
+                after-alt="对比后的薄荷青色块"
                 :default-value="40"
             />
         </div>
@@ -21,6 +30,8 @@ const afterImg = `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg
             <BeforeAfter
                 :before="beforeImg"
                 :after="afterImg"
+                before-alt="对比前的珊瑚红色块"
+                after-alt="对比后的薄荷青色块"
                 orientation="vertical"
                 :default-value="40"
             />

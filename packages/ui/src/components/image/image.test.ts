@@ -338,11 +338,10 @@ describe('Image Component', () => {
         })
 
         // 点击打开预览
-        const img = wrapper.find('img')
-        await img.trigger('click')
+        await wrapper.get('button[aria-haspopup="dialog"]').trigger('click')
 
         // 验证 modal 存在于 body 中
-        let modal = document.body.querySelector('[data-testid="image-viewer-canvas"]')
+        const modal = document.body.querySelector('[data-testid="image-viewer-canvas"]')
         expect(modal).not.toBeNull()
 
         // 校验 A11y: 焦点捕获 FocusScope 是否渲染
@@ -354,8 +353,7 @@ describe('Image Component', () => {
         closeBtn.click()
         await nextTick()
 
-        modal = document.body.querySelector('[data-testid="image-viewer-canvas"]')
-        expect(modal).toBeNull()
+        await vi.waitFor(() => expect(document.body.querySelector('[data-testid="image-viewer-canvas"]')).toBeNull())
     })
 
     it('closes modal on mask click if hideOnClickModal is true', async () => {
@@ -368,17 +366,16 @@ describe('Image Component', () => {
         })
 
         // 打开预览
-        await wrapper.find('img').trigger('click')
-        let modal = document.body.querySelector('[data-testid="image-viewer-canvas"]')
+        await wrapper.get('button[aria-haspopup="dialog"]').trigger('click')
+        const modal = document.body.querySelector('[data-testid="image-viewer-canvas"]')
         expect(modal).not.toBeNull()
 
         // 点击遮罩（即最外层容器，它监听了 click.self="handleMaskClick"）
-        const mask = document.body.querySelector('.fixed.inset-0') as HTMLDivElement
+        const mask = document.body.querySelector('[role="dialog"]') as HTMLDivElement
         mask.click()
         await nextTick()
 
-        modal = document.body.querySelector('[data-testid="image-viewer-canvas"]')
-        expect(modal).toBeNull()
+        await vi.waitFor(() => expect(document.body.querySelector('[data-testid="image-viewer-canvas"]')).toBeNull())
     })
 
     it('does not close modal on mask click if hideOnClickModal is false', async () => {
@@ -391,17 +388,16 @@ describe('Image Component', () => {
         })
 
         // 打开预览
-        await wrapper.find('img').trigger('click')
-        let modal = document.body.querySelector('[data-testid="image-viewer-canvas"]')
+        await wrapper.get('button[aria-haspopup="dialog"]').trigger('click')
+        const modal = document.body.querySelector('[data-testid="image-viewer-canvas"]')
         expect(modal).not.toBeNull()
 
         // 点击遮罩
-        const mask = document.body.querySelector('.fixed.inset-0') as HTMLDivElement
+        const mask = document.body.querySelector('[role="dialog"]') as HTMLDivElement
         mask.click()
         await nextTick()
 
-        modal = document.body.querySelector('[data-testid="image-viewer-canvas"]')
-        expect(modal).not.toBeNull() // 应该依然处于打开状态
+        expect(document.body.querySelector('[data-testid="image-viewer-canvas"]')).toBe(modal)
     })
 
     it('performs transformation operations in viewer', async () => {
@@ -413,7 +409,7 @@ describe('Image Component', () => {
             },
         })
 
-        await wrapper.find('img').trigger('click')
+        await wrapper.get('button[aria-haspopup="dialog"]').trigger('click')
         const previewImg = document.body.querySelector('[data-testid="image-viewer-img"]') as HTMLImageElement
         expect(previewImg.style.transform).toContain('scale(1, 1)')
 
@@ -458,7 +454,7 @@ describe('Image Component', () => {
             },
         })
 
-        await wrapper.find('img').trigger('click')
+        await wrapper.get('button[aria-haspopup="dialog"]').trigger('click')
         const previewImg = document.body.querySelector('[data-testid="image-viewer-img"]') as HTMLImageElement
         expect(previewImg.src).toBe('https://example.com/img1.jpg')
 
@@ -484,9 +480,9 @@ describe('Image Component', () => {
             },
         })
 
-        await wrapper.find('img').trigger('click')
+        await wrapper.get('button[aria-haspopup="dialog"]').trigger('click')
         const previewImg = document.body.querySelector('[data-testid="image-viewer-img"]') as HTMLImageElement
-        const overlay = document.body.querySelector('.fixed.inset-0') as HTMLElement
+        const overlay = document.body.querySelector('[role="dialog"]') as HTMLElement
 
         // ArrowRight 切下一张
         overlay.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
@@ -499,9 +495,9 @@ describe('Image Component', () => {
         expect(previewImg.src).toBe('https://example.com/img1.jpg')
 
         // Escape 关闭
-        overlay.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+        overlay.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
         await nextTick()
-        expect(document.body.querySelector('[data-testid="image-viewer-canvas"]')).toBeNull()
+        await vi.waitFor(() => expect(document.body.querySelector('[data-testid="image-viewer-canvas"]')).toBeNull())
     })
 
     it.each([[-7, 'ArrowLeft', 0, 2], [4, 'ArrowRight', 2, 0]] as const)(
@@ -510,7 +506,7 @@ describe('Image Component', () => {
             const previewSrcList = ['/images/first.jpg', '/images/second.jpg', '/images/third.jpg']
             wrapper = mount(Image, { props: { src: '/images/main.jpg', preview: true, previewSrcList, initialIndex } })
 
-            await wrapper.get('img').trigger('click')
+            await wrapper.get('button[aria-haspopup="dialog"]').trigger('click')
             const overlay = document.body.querySelector('[role="dialog"]')!
             const preview = overlay.querySelector('img')!
             expect(preview.getAttribute('src')).toBe(previewSrcList[openedIndex])
@@ -520,9 +516,9 @@ describe('Image Component', () => {
             expect(preview.getAttribute('src')).toBe(previewSrcList[switchedIndex])
             expect(wrapper.emitted('switch')).toEqual([[switchedIndex]])
 
-            overlay.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
-            await nextTick()
-            await wrapper.get('img').trigger('click')
+            overlay.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+            await vi.waitFor(() => expect(overlay.isConnected).toBe(false))
+            await wrapper.get('button[aria-haspopup="dialog"]').trigger('click')
             expect(document.body.querySelector('[role="dialog"] img')?.getAttribute('src')).toBe(previewSrcList[openedIndex])
         },
     )
@@ -532,7 +528,7 @@ describe('Image Component', () => {
         const previewSrcList = ['/images/first.jpg', '/images/second.jpg', '/images/third.jpg']
         wrapper = mount(Image, { props: { src, preview: true, previewSrcList, initialIndex: 2 } })
 
-        await wrapper.get('img').trigger('click')
+        await wrapper.get('button[aria-haspopup="dialog"]').trigger('click')
         const preview = document.body.querySelector('[role="dialog"] img')!
         expect(preview.getAttribute('src')).toBe(previewSrcList[2])
 
@@ -580,11 +576,11 @@ describe('Image Component', () => {
             },
         })
 
-        await wrapper.find('img').trigger('click')
+        await wrapper.get('button[aria-haspopup="dialog"]').trigger('click')
         expect(document.body.querySelector('[data-testid="image-viewer-canvas"]')).not.toBeNull()
 
         await wrapper.setProps({ preview: false })
-        expect(document.body.querySelector('[data-testid="image-viewer-canvas"]')).toBeNull()
+        await vi.waitFor(() => expect(document.body.querySelector('[data-testid="image-viewer-canvas"]')).toBeNull())
     })
 
     it('initializes lazy observer when loading changes to lazy', async () => {
@@ -610,20 +606,20 @@ describe('Image Component', () => {
             attachTo: document.body,
         })
 
-        const trigger = wrapper.find('img')
+        const trigger = wrapper.get('button[aria-haspopup="dialog"]')
         trigger.element.focus()
         await trigger.trigger('click')
         await nextTick()
 
         // 打开后焦点移入遮罩层内（FocusScope 会进一步圈定到首个可聚焦控件）
-        const overlay = document.body.querySelector('.fixed.inset-0') as HTMLElement
+        const overlay = document.body.querySelector('[role="dialog"]') as HTMLElement
         expect(overlay.contains(document.activeElement)).toBe(true)
 
         // Escape 关闭后焦点归还触发元素
-        overlay.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+        overlay.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
         await nextTick()
-        expect(document.body.querySelector('[data-testid="image-viewer-canvas"]')).toBeNull()
-        expect(document.activeElement).toBe(trigger.element)
+        await vi.waitFor(() => expect(document.body.querySelector('[data-testid="image-viewer-canvas"]')).toBeNull())
+        await vi.waitFor(() => expect(document.activeElement).toBe(trigger.element))
     })
 
     it('provides accessible modal role, aria attributes, and button labels in viewer', async () => {
@@ -635,8 +631,8 @@ describe('Image Component', () => {
             },
         })
 
-        await wrapper.find('img').trigger('click')
-        const overlay = document.body.querySelector('.fixed.inset-0') as HTMLElement
+        await wrapper.get('button[aria-haspopup="dialog"]').trigger('click')
+        const overlay = document.body.querySelector('[role="dialog"]') as HTMLElement
         expect(overlay.getAttribute('role')).toBe('dialog')
         expect(overlay.getAttribute('aria-modal')).toBe('true')
         expect(overlay.getAttribute('aria-label')).toBe('图片预览')

@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, reactive, ref, toRaw, useModel, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, provide, reactive, ref, toRaw, useModel, useSlots, watch } from 'vue'
 import { cn } from '@/lib/utils'
+import { getComputedStyle } from '@/lib/env'
 import { useUpload } from '@/composables/useUpload'
 import { removalsByFile, type PendingRemoval } from './upload-removal'
+import { uploadTriggerFocusKey } from './upload-focus'
 import type { UploadFile, UploadError, UploadRequestOptions } from './upload-types'
 
 interface UploadProps {
@@ -557,6 +559,45 @@ onBeforeUnmount(() => {
 })
 
 const containerClasses = computed(() => cn('w-full', props.class))
+const slots = useSlots()
+const containerRef = ref<HTMLDivElement | null>(null)
+const triggerControlSelector = 'button, input[type="file"], [role="button"], [tabindex]'
+let clickedTrigger: Element | undefined
+let selectedTrigger: HTMLElement | undefined
+
+function recordTriggerClick(event: MouseEvent) {
+    const target = event.target
+    if (target instanceof Element) clickedTrigger = target.closest(triggerControlSelector) ?? undefined
+    queueMicrotask(() => { clickedTrigger = undefined })
+}
+
+function isTriggerControl(element: Element | undefined | null): element is HTMLElement {
+    return element instanceof HTMLElement
+        && element.closest('[data-brutx-upload]') === containerRef.value
+        && element.tabIndex >= 0
+        && !element.matches(':disabled')
+        && !element.closest('[aria-disabled="true"], [inert], [hidden]')
+        && element.getClientRects().length > 0
+        && getComputedStyle(element)?.visibility === 'visible'
+}
+
+function selectFromTrigger(files: FileList | File[]) {
+    const candidate = clickedTrigger ?? containerRef.value?.ownerDocument.activeElement
+    if (files.length > 0 && isTriggerControl(candidate)) selectedTrigger = candidate
+    return handleFileSelect(files)
+}
+
+provide(uploadTriggerFocusKey, () => {
+    const host = containerRef.value
+    if (!host) return
+    const designated = Array.from(host.querySelectorAll('[data-upload-trigger]'))
+    const target = (isTriggerControl(selectedTrigger) ? selectedTrigger : undefined)
+        ?? designated.find(isTriggerControl)
+        ?? (slots.trigger && !designated.length
+            ? Array.from(host.querySelectorAll(triggerControlSelector)).find(isTriggerControl)
+            : undefined)
+    target?.focus()
+})
 
 // 暴露方法
 defineExpose({
@@ -567,11 +608,10 @@ defineExpose({
 </script>
 
 <template>
-    <div :class="containerClasses">
-        <!-- 触发区域插槽 -->
+    <div ref="containerRef" data-brutx-upload :class="containerClasses" @click.capture="recordTriggerClick">
         <slot
             name="trigger"
-            :select-files="handleFileSelect"
+            :select-files="selectFromTrigger"
             :limit="limit"
             :multiple="multiple"
             :accept="accept"
