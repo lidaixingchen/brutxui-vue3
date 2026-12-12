@@ -9,7 +9,7 @@ interface CardFooterProps {
 const props = defineProps<CardFooterProps>()
 
 const classes = computed(() =>
-    cn('flex items-center pt-4 border-t-3 border-brutal', props.class)
+    cn('flex flex-wrap items-center pt-4 border-t-3 border-brutal', props.class)
 )
 </script>
 

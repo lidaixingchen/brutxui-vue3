@@ -1,4 +1,10 @@
 import { cva } from 'class-variance-authority';
+import { FOCUS_RING_CLASSES } from '@/lib/utils';
+
+export const carouselDotButtonClasses = [
+    'group/carousel-dot pointer-events-auto grid size-6 shrink-0 cursor-pointer place-items-center rounded-brutal',
+    FOCUS_RING_CLASSES,
+];
 
 export const carouselRootVariants = cva(
     'relative overflow-hidden border-3 border-brutal shadow-brutal rounded-brutal',

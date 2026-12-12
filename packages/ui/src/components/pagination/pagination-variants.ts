@@ -1,5 +1,4 @@
 import { cva } from 'class-variance-authority'
-import { brutalHoverLiftSmNoX, brutalPress } from '@/lib/brutal-interaction-variants'
 import { FOCUS_RING_CLASSES } from '@/lib/utils'
 
 export const paginationVariants = cva('flex max-w-full flex-wrap items-center justify-center', {
@@ -25,7 +24,7 @@ export const paginationButtonVariants = cva(
     [
         'inline-flex items-center justify-center font-black',
         'border-3 border-brutal',
-        'transition-all duration-150',
+        'transition-colors duration-150 motion-reduce:transition-none',
         FOCUS_RING_CLASSES,
         'disabled:opacity-40 disabled:cursor-not-allowed disabled:translate-none disabled:transform-none disabled:shadow-none',
     ],
@@ -41,14 +40,12 @@ export const paginationButtonVariants = cva(
                     'bg-brutal-primary text-brutal-primary-foreground',
                     /* 打卡机卡片槽：激活页向上微突并以双重粗边框锁定 */
                     'shadow-brutal-sm -translate-y-0.5 border-4 border-double border-brutal',
-                    brutalPress,
+                    'enabled:hover:border-brutal-primary-foreground enabled:active:border-brutal-primary-foreground',
                 ],
                 false: [
                     'bg-brutal-bg text-brutal-fg',
                     'shadow-brutal-sm',
-                    'hover:bg-brutal-muted',
-                    brutalHoverLiftSmNoX,
-                    brutalPress,
+                    'enabled:hover:bg-brutal-muted enabled:active:bg-brutal-primary enabled:active:text-brutal-primary-foreground',
                 ],
             },
         },

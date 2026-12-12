@@ -12,6 +12,8 @@ const mockCarouselState = vi.hoisted(() => ({
     canScrollNext: true,
     selectedIndex: 0,
     scrollNext: vi.fn(),
+    scrollTo: vi.fn(),
+    onSelect: undefined as (() => void) | undefined,
     reInit: vi.fn(),
 }))
 
@@ -24,9 +26,11 @@ vi.mock('embla-carousel-vue', () => ({
             canScrollNext: () => mockCarouselState.canScrollNext,
             scrollPrev: () => {},
             scrollNext: mockCarouselState.scrollNext,
-            scrollTo: () => {},
+            scrollTo: mockCarouselState.scrollTo,
             reInit: mockCarouselState.reInit,
-            on: () => {},
+            on: (event: string, listener: () => void) => {
+                if (event === 'select') mockCarouselState.onSelect = listener
+            },
             off: () => {},
         }
         return [ref(null), ref(emblaApi)]
@@ -39,6 +43,8 @@ afterEach(() => {
     mockCarouselState.canScrollNext = true
     mockCarouselState.selectedIndex = 0
     mockCarouselState.scrollNext.mockReset()
+    mockCarouselState.scrollTo.mockReset()
+    mockCarouselState.onSelect = undefined
     mockCarouselState.reInit.mockReset()
 })
 
@@ -98,6 +104,25 @@ describe('Carousel', () => {
             props: { class: 'custom-carousel' },
         })
         expect(wrapper.classes()).toContain('custom-carousel')
+    })
+
+    it('exposes the active pagination dot as the displayed slide', async () => {
+        const wrapper = mount(Carousel, { ...localeProvide })
+        await nextTick()
+        const dots = wrapper.findAll('button[aria-label^="Go to slide"]')
+        expect(dots).toHaveLength(3)
+        expect(dots[0].attributes('aria-current')).toBe('true')
+        expect(dots[1].attributes('aria-current')).toBeUndefined()
+
+        await dots[1].trigger('click')
+        expect(mockCarouselState.scrollTo).toHaveBeenCalledWith(1)
+        mockCarouselState.selectedIndex = 1
+        mockCarouselState.onSelect?.()
+        await nextTick()
+
+        expect(dots[0].attributes('aria-current')).toBeUndefined()
+        expect(dots[1].attributes('aria-current')).toBe('true')
+        wrapper.unmount()
     })
 
     it('renders slot content', () => {

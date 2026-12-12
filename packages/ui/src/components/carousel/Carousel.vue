@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, onDeactivated, ref, type ComputedRef } from 'vue';
+import { computed, onDeactivated, ref, watch, type ComputedRef } from 'vue';
 import { ChevronLeft, ChevronRight } from '@lucide/vue';
 import { cn } from '@/lib/utils';
-import { carouselRootVariants } from './carousel-variants';
+import { carouselDotButtonClasses, carouselRootVariants } from './carousel-variants';
 import { dotActiveClasses, dotInactiveClasses, prevButtonClasses, nextButtonClasses } from './carousel-shared';
 import { useLocale } from '@/composables/useLocale';
 import { DEFAULT_AUTOPLAY_INTERVAL_MS } from '@/lib/defaults';
@@ -30,6 +30,7 @@ const props = withDefaults(defineProps<CarouselProps>(), {
 const prefersReducedMotion = useReducedMotion();
 const isPointerInside = ref(false);
 const hasFocusWithin = ref(false);
+const dotScroller = ref<HTMLElement | null>(null);
 
 const shouldPauseOnHover = computed(() =>
     props.autoplayIndicator ? !!props.autoplayIndicator.pauseOnHover : true
@@ -46,6 +47,16 @@ const { emblaRef, selectedIndex, scrollSnaps, canScrollPrev, canScrollNext, scro
     trackProgress: () => !!props.autoplayIndicator,
     prefersReducedMotion,
 });
+
+watch([dotScroller, selectedIndex, scrollSnaps], ([scroller]) => {
+    const selectedDot = scroller?.querySelector('[aria-current="true"]');
+    if (!scroller || !selectedDot) return;
+
+    const viewport = scroller.getBoundingClientRect();
+    const dot = selectedDot.getBoundingClientRect();
+    if (dot.left < viewport.left) scroller.scrollLeft += dot.left - viewport.left;
+    else if (dot.right > viewport.right) scroller.scrollLeft += dot.right - viewport.right;
+}, { flush: 'post' });
 
 const rootClass = computed(() =>
     cn(carouselRootVariants({ size: props.size }), props.class)
@@ -220,16 +231,29 @@ defineExpose({
 
             <div
                 v-if="showDots && scrollSnaps.length > 1 && !thumbnails?.show && (autoplayIndicator?.type !== 'dots' || !autoplay)"
-                class="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-2 z-10"
+                class="pointer-events-none absolute bottom-0 z-10 flex justify-center"
+                :class="showArrows ? 'inset-x-14' : 'inset-x-2'"
             >
-                <button
-                    v-for="(_, i) in scrollSnaps"
-                    :key="i"
-                    type="button"
-                    :aria-label="t('carousel.goToSlide', { index: i + 1 })"
-                    :class="i === selectedIndex ? dotActiveClasses : dotInactiveClasses"
-                    @click="scrollTo(i)"
-                />
+                <div
+                    ref="dotScroller"
+                    class="pointer-events-auto flex w-max max-w-full gap-1 overflow-x-auto p-1 scrollbar-brutal"
+                >
+                    <button
+                        v-for="(_, i) in scrollSnaps"
+                        :key="i"
+                        type="button"
+                        :aria-label="t('carousel.goToSlide', { index: i + 1 })"
+                        :aria-current="i === selectedIndex ? 'true' : undefined"
+                        :class="carouselDotButtonClasses"
+                        @click="scrollTo(i)"
+                    >
+                        <span
+                            aria-hidden="true"
+                            class="pointer-events-none motion-reduce:transition-none group-hover/carousel-dot:opacity-75 group-active/carousel-dot:opacity-90"
+                            :class="i === selectedIndex ? dotActiveClasses : dotInactiveClasses"
+                        />
+                    </button>
+                </div>
             </div>
 
             <div
@@ -253,6 +277,7 @@ defineExpose({
                     type="button"
                     :class="i === selectedIndex && thumbnails?.highlightCurrent !== false ? thumbnailActiveClasses : thumbnailClasses"
                     :aria-label="t('carousel.goToSlide', { index: i + 1 })"
+                    :aria-current="i === selectedIndex ? 'true' : undefined"
                     @click="scrollTo(i)"
                 >
                     <div class="w-full h-full bg-brutal-muted flex items-center justify-center text-xs font-bold">

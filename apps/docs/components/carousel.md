@@ -210,7 +210,7 @@ import { Carousel, CarouselItem } from 'brutx-ui-vue/carousel'
 
 ## 可访问性
 
-- **ARIA 属性**：左右箭头按钮均带有 `aria-label`；导航圆点按钮均带有 `aria-label`
+- 翻页箭头和导航圆点都有可读名称。当前圆点带有 `aria-current="true"`。圆点较多时可横向滚动，切换后当前圆点会进入可视范围。
 - **焦点管理**：键盘焦点管理由 Embla 内置支持
 - **动效降级**：组件尊重 `prefers-reduced-motion` 系统设置。当用户启用"减少动态效果"时（由内部 `useCarousel` 组合式函数通过 `useReducedMotion` 监听）：
   - **停止自动播放**：`autoplay` 不再触发，已有的定时器会被清除
@@ -221,7 +221,7 @@ import { Carousel, CarouselItem } from 'brutx-ui-vue/carousel'
 
 ### 增强能力额外说明
 
-- **缩略图按钮**：每个缩略图为 `<button type="button">`，带有 `aria-label`（通过 `t('carousel.goToSlide', { index })` 国际化）；当前缩略图通过视觉高亮标识
+- 缩略图按钮使用 `carousel.goToSlide` 提供本地化名称，并通过高亮和 `aria-current="true"` 表示当前项。
 - **导航去重**：当缩略图显示时，默认底部圆点导航自动隐藏（`showDots` 与 `thumbnails.show` 互斥），避免重复导航
 - **自动播放指示器**：进度条 / 分数 / 圆点均为装饰性视觉元素（`<div>`），不提供交互，不抢夺焦点
 - **悬停暂停**：`autoplayIndicator.pauseOnHover` 启用时，鼠标进入轮播区域会暂停自动播放，离开后恢复

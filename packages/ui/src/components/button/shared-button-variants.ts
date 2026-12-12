@@ -1,4 +1,6 @@
-import { brutalHoverLift, brutalPressStacked } from '@/lib/brutal-interaction-variants'
+import { brutalHoverLift, brutalPress, brutalPressStacked } from '@/lib/brutal-interaction-variants'
+
+const raisedButtonInteraction = ['shadow-brutal', brutalHoverLift, brutalPress]
 
 export const buttonVariantOptions = [
     'default',
@@ -37,40 +39,33 @@ export const baseButtonVariants = {
         variant: {
             default: [
                 'bg-brutal-bg text-brutal-fg',
-                'shadow-brutal',
-                brutalHoverLift,
+                ...raisedButtonInteraction,
             ],
             primary: [
                 'bg-brutal-primary text-brutal-primary-foreground',
-                'shadow-brutal',
-                brutalHoverLift,
+                ...raisedButtonInteraction,
             ],
             secondary: [
                 'bg-brutal-secondary text-brutal-secondary-foreground',
-                'shadow-brutal',
-                brutalHoverLift,
+                ...raisedButtonInteraction,
             ],
             accent: [
                 'bg-brutal-accent text-brutal-accent-foreground',
-                'shadow-brutal',
-                brutalHoverLift,
+                ...raisedButtonInteraction,
             ],
             /* 键名沿用 danger（全库组件变体键惯例），样式映射 v0.9.0 重命名的 brutal-destructive token */
             danger: [
                 'bg-brutal-destructive text-brutal-destructive-foreground',
-                'shadow-brutal',
-                brutalHoverLift,
+                ...raisedButtonInteraction,
             ],
             success: [
                 'bg-brutal-success text-brutal-success-foreground',
-                'shadow-brutal',
-                brutalHoverLift,
+                ...raisedButtonInteraction,
             ],
             outline: [
                 'bg-transparent text-current border-current',
-                'shadow-brutal',
                 'hover:bg-brutal-fg hover:text-brutal-bg',
-                brutalHoverLift,
+                ...raisedButtonInteraction,
             ],
             /* ghost/link 为低强调变体：刻意不引用 brutalHoverLift（位移+阴影），
                悬浮反馈仅用背景/下划线保持克制，与 outline 的悬浮反色+位移+阴影形成强度梯度 */
@@ -78,11 +73,12 @@ export const baseButtonVariants = {
                 'bg-transparent text-current border-transparent',
                 'shadow-none',
                 'hover:bg-brutal-muted hover:text-brutal-fg hover:border-current',
+                'active:bg-brutal-muted active:text-brutal-fg active:border-current',
             ],
             link: [
                 'bg-transparent text-current border-transparent',
                 'shadow-none underline-offset-4',
-                'hover:underline', /* 组件私有：悬浮下划线，不抽取 */
+                'hover:underline active:underline',
             ],
         },
         size: {
@@ -95,14 +91,12 @@ export const baseButtonVariants = {
         flair: {
             none: '',
             stacked: [
-                // 多层彩虹投影 + 同源 1.5x 盖影按压：twMerge 同组后者胜，
-                // 覆盖基座 brutalPress 的 1x 位移，保证位移距离等于最外层阴影偏移
                 'shadow-brutal-stacked hover:shadow-brutal-stacked',
                 brutalPressStacked,
             ],
             hazard: [
                 'button-hazard-label bg-brutal-yellow',
-                'text-brutal-black hover:text-brutal-black',
+                'text-brutal-black hover:text-brutal-black active:text-brutal-black',
             ],
             ticket: [
                 // 票据撕口：左右中缝半圆缺口（工具类经 prebuild:tokens 双端分发）

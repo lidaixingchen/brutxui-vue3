@@ -5,7 +5,7 @@ export const cardVariants = cva(
     [
         'border-3 border-brutal',
         'rounded-brutal',
-        'bg-brutal-bg text-brutal-fg',
+        'bg-brutal-bg text-brutal-fg wrap-anywhere',
         'transition-all duration-150',
     ],
     {

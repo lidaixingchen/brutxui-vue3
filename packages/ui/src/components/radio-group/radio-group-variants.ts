@@ -1,6 +1,5 @@
 import { cva } from 'class-variance-authority'
-import { brutalHoverLift, brutalPress } from '@/lib/brutal-interaction-variants'
-import { formToggleVariantColors } from '@/lib/form-toggle-base'
+import { formToggleBorderFeedback, formToggleVariantColors } from '@/lib/form-toggle-base'
 import { FOCUS_RING_CLASSES } from '@/lib/utils'
 
 export const radioGroupItemVariants = cva(
@@ -8,9 +7,8 @@ export const radioGroupItemVariants = cva(
         'peer aspect-square flex items-center justify-center',
         'border-3 border-brutal bg-brutal-bg text-brutal-fg',
         'shadow-brutal-sm',
-        'transition-all duration-150',
-        brutalHoverLift,
-        brutalPress,
+        'transition-colors duration-150 motion-reduce:transition-none',
+        formToggleBorderFeedback,
         FOCUS_RING_CLASSES,
         'disabled:opacity-50 disabled:pointer-events-none',
     ],

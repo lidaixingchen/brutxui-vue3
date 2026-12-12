@@ -210,7 +210,7 @@ import { Carousel, CarouselItem } from 'brutx-ui-vue/carousel'
 
 ## Accessibility
 
-- **ARIA attributes**: Left/right arrow buttons have `aria-label`; dot navigation buttons have `aria-label`
+- Navigation arrows and dots have accessible names. The current dot has `aria-current="true"`. When the dots overflow, the row scrolls horizontally to keep the current dot in view.
 - **Focus management**: Keyboard focus management is natively supported by Embla
 - **Motion degradation**: The component respects the `prefers-reduced-motion` system setting. When the user enables "reduce motion" (monitored by the internal `useCarousel` composable via `useReducedMotion`):
   - **Stops autoplay**: `autoplay` no longer triggers, and existing timers are cleared
@@ -221,7 +221,7 @@ The hover-to-pause / leave-to-resume interaction logic is preserved in motion de
 
 ### Enhanced Feature Notes
 
-- **Thumbnail buttons**: Each thumbnail is a `<button type="button">` with `aria-label` (via `t('carousel.goToSlide', { index })` internationalization); the current thumbnail is identified by visual highlight
+- Thumbnail buttons use `carousel.goToSlide` for localized names. A highlight and `aria-current="true"` identify the current thumbnail.
 - **Navigation deduplication**: When thumbnails are shown, the default bottom dot navigation is automatically hidden (`showDots` and `thumbnails.show` are mutually exclusive) to avoid duplicate navigation
 - **Autoplay indicators**: Progress bar / fraction / dots are decorative visual elements (`<div>`), non-interactive and do not steal focus
 - **Autoplay pause**: Keyboard focus within the carousel pauses autoplay and resumes it after focus leaves only if it was running before and has not been manually stopped. Pointer hover follows `autoplayIndicator.pauseOnHover`; it defaults to pausing when no autoplay indicator is configured. When hover pause is enabled, autoplay stays paused while either focus or hover remains inside

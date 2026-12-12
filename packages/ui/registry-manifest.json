@@ -889,7 +889,6 @@
     ],
     "directives": [],
     "lib": [
-      "brutal-interaction-variants.ts",
       "defaults.ts",
       "icon-size-variants.ts"
     ]
@@ -950,7 +949,6 @@
     "composables": [],
     "directives": [],
     "lib": [
-      "brutal-interaction-variants.ts",
       "form-toggle-base.ts"
     ]
   },
@@ -1101,9 +1099,7 @@
     ],
     "composables": [],
     "directives": [],
-    "lib": [
-      "brutal-interaction-variants.ts"
-    ]
+    "lib": []
   },
   "spinner": {
     "files": [

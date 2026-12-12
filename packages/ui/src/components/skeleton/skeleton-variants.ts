@@ -1,6 +1,6 @@
 import { cva, type VariantProps } from 'class-variance-authority'
 
-export const skeletonVariants = cva(['animate-pulse', 'border-3 border-brutal'], {
+export const skeletonVariants = cva(['animate-pulse motion-reduce:animate-none', 'border-3 border-brutal'], {
     variants: {
         variant: {
             default: 'bg-brutal-muted',

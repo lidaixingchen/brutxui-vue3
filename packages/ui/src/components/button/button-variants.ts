@@ -1,6 +1,5 @@
 import { cva } from 'class-variance-authority'
 import { baseButtonVariants } from './shared-button-variants'
-import { brutalPress } from '@/lib/brutal-interaction-variants'
 import { FOCUS_RING_CLASSES } from '@/lib/utils'
 
 export const buttonVariants = cva(
@@ -9,10 +8,9 @@ export const buttonVariants = cva(
         'border-3 border-brutal',
         'rounded-brutal',
         'font-black tracking-wide',
-        'transition-all duration-150',
+        'transition-all duration-150 motion-reduce:transition-none',
         FOCUS_RING_CLASSES,
         'disabled:opacity-50 disabled:pointer-events-none',
-        brutalPress,
     ],
     {
         variants: {

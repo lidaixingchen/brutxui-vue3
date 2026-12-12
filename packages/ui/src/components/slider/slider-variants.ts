@@ -1,5 +1,4 @@
 import { cva, type VariantProps } from 'class-variance-authority'
-import { brutalHoverLiftSmNoX, brutalPress } from '@/lib/brutal-interaction-variants'
 import { FOCUS_RING_CLASSES } from '@/lib/utils'
 
 const sliderTrackSizeVariants = {
@@ -53,11 +52,10 @@ export const sliderThumbVariants = cva(
         'flex items-center justify-center rounded-brutal',
         'border-3 border-brutal',
         'shadow-brutal-sm',
-        'transition-colors duration-150',
+        'transition-colors duration-150 motion-reduce:transition-none',
         FOCUS_RING_CLASSES,
         'data-[disabled]:pointer-events-none',
-        brutalHoverLiftSmNoX,
-        brutalPress,
+        'hover:border-brutal-muted-foreground active:border-brutal-primary',
         'cursor-grab active:cursor-grabbing', /* 组件私有：拖拽抓取状态语义，不抽取 */
     ],
     {

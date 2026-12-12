@@ -5,6 +5,7 @@ import { useLocale } from '@/composables/useLocale'
 import {
     cardWindowHeaderVariants,
     cardWindowHeaderButtonVariants,
+    cardWindowHeaderLampButtonClasses,
     cardWindowHeaderLampVariants,
 } from './card-window-header-variants'
 
@@ -76,15 +77,9 @@ const resolvedCloseAria = computed(() => props.closeAriaLabel?.trim() || t('card
 const resolvedMinimizeAria = computed(() => props.minimizeAriaLabel?.trim() || t('cardWindowHeader.minimize'))
 const resolvedMaximizeAria = computed(() => props.maximizeAriaLabel?.trim() || t('cardWindowHeader.maximize'))
 
-const lampCloseClass = computed(() =>
-    cn(cardWindowHeaderLampVariants({ interactive: isCloseInteractive.value, color: 'close' })),
-)
-const lampMinimizeClass = computed(() =>
-    cn(cardWindowHeaderLampVariants({ interactive: isMinimizeInteractive.value, color: 'minimize' })),
-)
-const lampMaximizeClass = computed(() =>
-    cn(cardWindowHeaderLampVariants({ interactive: isMaximizeInteractive.value, color: 'maximize' })),
-)
+const lampCloseClass = cardWindowHeaderLampVariants({ color: 'close' })
+const lampMinimizeClass = cardWindowHeaderLampVariants({ color: 'minimize' })
+const lampMaximizeClass = cardWindowHeaderLampVariants({ color: 'maximize' })
 
 function onClose(event: MouseEvent | KeyboardEvent): void {
     emit('close', event)
@@ -106,28 +101,34 @@ function onMaximize(event: MouseEvent | KeyboardEvent): void {
             <button
                 v-if="isCloseInteractive"
                 type="button"
-                :class="lampCloseClass"
+                :class="cardWindowHeaderLampButtonClasses"
                 :aria-label="t('cardWindowHeader.lampClose')"
                 @click="onClose"
-            />
+            >
+                <span :class="lampCloseClass" aria-hidden="true" />
+            </button>
             <i v-else :class="lampCloseClass" aria-hidden="true" />
 
             <button
                 v-if="isMinimizeInteractive"
                 type="button"
-                :class="lampMinimizeClass"
+                :class="cardWindowHeaderLampButtonClasses"
                 :aria-label="t('cardWindowHeader.lampMinimize')"
                 @click="onMinimize"
-            />
+            >
+                <span :class="lampMinimizeClass" aria-hidden="true" />
+            </button>
             <i v-else :class="lampMinimizeClass" aria-hidden="true" />
 
             <button
                 v-if="isMaximizeInteractive"
                 type="button"
-                :class="lampMaximizeClass"
+                :class="cardWindowHeaderLampButtonClasses"
                 :aria-label="t('cardWindowHeader.lampMaximize')"
                 @click="onMaximize"
-            />
+            >
+                <span :class="lampMaximizeClass" aria-hidden="true" />
+            </button>
             <i v-else :class="lampMaximizeClass" aria-hidden="true" />
         </span>
         <span v-else class="flex shrink-0 items-center gap-1.5" aria-hidden="true">

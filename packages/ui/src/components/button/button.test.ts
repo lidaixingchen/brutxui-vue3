@@ -111,6 +111,11 @@ describe('Button', () => {
         expect(wrapper.classes()).toContain('custom-class')
     })
 
+    it.each(['ghost', 'link'] as const)('keeps the %s surface in place when pressed', (variant) => {
+        const wrapper = mount(Button, { props: { variant } })
+        expect(wrapper.classes().some(token => /^active:translate-[xy]-/.test(token))).toBe(false)
+    })
+
     describe('glitch effect', () => {
         it('does not initialize effect resources when effect is none', () => {
             const matchMedia = vi.spyOn(window, 'matchMedia')

@@ -30,7 +30,7 @@ const resolvedAs = computed<HeadingTag>(() => {
 })
 
 const classes = computed(() =>
-    cn('text-2xl font-black tracking-tight leading-none', props.class)
+    cn('text-2xl font-bold tracking-tight leading-snug wrap-anywhere', props.class)
 )
 </script>
 

@@ -1,19 +1,14 @@
 import { FOCUS_RING_CLASSES } from '@/lib/utils'
-import { brutalHoverLift, brutalPress } from '@/lib/brutal-interaction-variants'
 
-// 外框承担反馈的表单控件共享悬浮和盖影按压；Switch 的状态反馈由独立的滑钮变体管理。
+export const formToggleBorderFeedback = 'enabled:hover:border-brutal-muted-foreground enabled:active:border-brutal-primary'
+
 export const formToggleBaseClasses = [
     'border-3 border-brutal',
-    'transition-all duration-150',
+    'transition-colors duration-150 motion-reduce:transition-none',
     'shadow-brutal-sm',
-    brutalHoverLift,
-    brutalPress,
+    formToggleBorderFeedback,
     FOCUS_RING_CLASSES,
-    // pointer-events-none 会吞掉 disabled 态的光标反馈（cursor-not-allowed 永不生效），
-    // 改为 select-none 保留禁用视觉提示；但 Chromium 对 disabled 按钮仍命中 :hover，
-    // 需显式抑制 hover/active 位移与阴影，避免禁用态出现交互反馈
     'disabled:cursor-not-allowed disabled:opacity-50 disabled:select-none',
-    'disabled:hover:translate-x-0 disabled:hover:translate-y-0 disabled:hover:shadow-brutal-sm disabled:active:translate-y-0 disabled:active:shadow-none',
 ] as const
 
 // 未选中态统一补充背景，避免各消费方（如 switch-variants / radio-group / toggle）重复硬编码

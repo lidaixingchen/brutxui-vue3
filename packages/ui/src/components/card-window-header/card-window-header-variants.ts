@@ -19,17 +19,20 @@ export const cardWindowHeaderVariants = cva(
 export const cardWindowHeaderButtonVariants = cva(
     [
         'inline-flex items-center justify-center',
-        'min-h-[22px] px-1',
+        'min-h-6 min-w-6 px-1',
         'font-mono text-xs font-bold uppercase',
-        'transition-colors duration-150 cursor-pointer select-none rounded-brutal',
-        'active:translate-y-[1px]',
+        'transition-colors duration-150 motion-reduce:transition-none cursor-pointer select-none rounded-brutal',
         FOCUS_RING_CLASSES,
     ],
     {
         variants: {
             action: {
-                default: 'text-brutal-fg hover:bg-brutal-bg',
-                close: 'text-brutal-fg hover:bg-brutal-destructive hover:text-brutal-destructive-foreground',
+                default: 'text-brutal-fg hover:bg-brutal-bg active:bg-brutal-bg',
+                close: [
+                    'text-brutal-fg',
+                    'hover:bg-brutal-destructive hover:text-brutal-destructive-foreground',
+                    'active:bg-brutal-destructive active:text-brutal-destructive-foreground',
+                ],
             },
         },
         defaultVariants: {
@@ -40,13 +43,13 @@ export const cardWindowHeaderButtonVariants = cva(
 
 /** 三色微型指示方块（红黄绿，语义令牌着色） */
 export const cardWindowHeaderLampVariants = cva(
-    ['size-3 border-2 border-brutal transition-all duration-150'],
+    [
+        'pointer-events-none size-3 border-2 border-brutal',
+        'transition-opacity duration-150 motion-reduce:transition-none',
+        'group-hover/window-lamp:opacity-75 group-active/window-lamp:opacity-90',
+    ],
     {
         variants: {
-            interactive: {
-                true: ['cursor-pointer hover:scale-110 active:translate-y-[1px]', FOCUS_RING_CLASSES],
-                false: 'pointer-events-none',
-            },
             color: {
                 close: 'bg-brutal-destructive',
                 minimize: 'bg-brutal-accent',
@@ -54,8 +57,12 @@ export const cardWindowHeaderLampVariants = cva(
             },
         },
         defaultVariants: {
-            interactive: false,
             color: 'close',
         },
     },
 )
+
+export const cardWindowHeaderLampButtonClasses = [
+    'group/window-lamp grid size-6 shrink-0 cursor-pointer place-items-center rounded-brutal',
+    FOCUS_RING_CLASSES,
+]
