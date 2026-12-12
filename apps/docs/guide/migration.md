@@ -1,12 +1,12 @@
 # 迁移指南
 
-本文档记录 BrutxUI 的版本演进、公开 API 调整与破坏式变更迁移指引，帮助你平滑升级组件库。
+根据当前版本与目标版本查看变更，然后验证业务实际使用的导入和交互。
 
 ---
 
 ## 概述与版本兼容性
 
-BrutxUI 目前处于 `0.x` 快速迭代阶段。为了避免长期历史包袱，公开 API 会依据第一性原理持续精简并标准化。
+`0.x` 版本升级可能改变公开 API 和行为。具体版本的变更见 [UI 变更日志](https://github.com/lidaixingchen/brutxui-vue3/blob/main/packages/ui/CHANGELOG.md)与 [CLI 变更日志](https://github.com/lidaixingchen/brutxui-vue3/blob/main/packages/cli/CHANGELOG.md)。通过 CLI 安装源码的项目，可用 [CLI 更新流程](./cli#brutx-vue-update)预览变更并检查冲突。
 
 | 变更模块 | 变更性质 | 影响范围 | 适用/引入版本 |
 | --- | --- | --- | --- |
@@ -25,14 +25,21 @@ BrutxUI 采用统一的公开契约（API Contract）进行模块声明与导出
 
 ### 1. 根入口与子路径
 
-- **根入口 (`brutx-ui-vue`)**：导出基础通用组件（如 `Button`、`Card`、`Badge`、`Dialog` 等）、通用 variants 与无头工具函数。
+- **根入口 (`brutx-ui-vue`)**：导出基础通用组件（如 `Button`、`Card`、`Badge`）、通用 variants 与无头工具函数。
 - **具名子路径 (`brutx-ui-vue/<module>`)**：用于加载复合组件（如 `Combobox`、`TreeSelect`、`Cascader`、`DataTable` 等）及其专属业务类型与变体，亦用于独立 Composable（如 `brutx-ui-vue/useReducedMotion`）。
 
 <<< @/.vitepress/examples/migration-api.ts#imports{ts}
 
+组装对话框时，从 `reka-ui` 导入根节点与触发器，从 BrutxUI 导入带样式的内容组件。
+
+```ts
+import { DialogRoot, DialogTrigger } from 'reka-ui'
+import { DialogContent, DialogDescription, DialogTitle } from 'brutx-ui-vue/dialog'
+```
+
 ### 2. Props 类型推导最佳实践
 
-在以往版本中，部分组件单独导出了 `ButtonProps` 等命名类型。从 `v0.10.0` 起，为了确保类型始终与组件实现保持单一信源同步，**推荐使用 Vue 3 的 `InstanceType<typeof Component>['$props']`** 推导组件 Props 类型：
+如果原来导入 `ButtonProps` 等具名类型，可改用 `InstanceType<typeof Component>['$props']` 从组件推导。
 
 <<< @/.vitepress/examples/migration-api.ts#props-inference{ts}
 
@@ -42,17 +49,15 @@ BrutxUI 采用统一的公开契约（API Contract）进行模块声明与导出
 
 ### 变更背景
 
-在早期版本中，以下 4 个选择器相关的内部辅助函数曾被意外暴露于根入口或公共子路径：
+以下选择器辅助函数自 `v0.10.0` 起从 npm 公开入口移除。
 - `useClearableSelection`
 - `useSelectableTrigger`
 - `useSelectionDisplayText`
 - `useTransferPanelSelection`
 
-这些函数属于组件内部私有实现细节，其实现与特定组件状态高度耦合。自 `v0.10.0` 起，它们已被从 npm 公共入口与公共子路径中正式移除。
-
 ### 迁移替代方案
 
-应用层无需亦不建议直接调用这些内部 helper。所有的选择状态管理应完全通过对应组件（`Combobox`、`Cascader`、`TreeSelect`、`Transfer`）的标准 `v-model`、Props、插槽和事件来完成：
+使用 `Combobox`、`Cascader`、`TreeSelect` 或 `Transfer` 的 `v-model`、Props、插槽和事件管理选择状态。
 
 <<< @/.vitepress/examples/migration-api.ts#selector-usage{ts}
 
@@ -65,11 +70,17 @@ BrutxUI 采用统一的公开契约（API Contract）进行模块声明与导出
 
 ### 变更说明
 
-自 `v0.9.0` 起，`Button` 组件对毛刺特效（Glitch Effect）的生命周期与触发条件进行了严格约束：
-1. **显式启用**：必须显式声明 `effect="glitch"`。在默认的 `effect="none"` 状态下，即使配置了 `autoplay` 或通过模板引用调用实例的 `play()` 方法，特效也不会被启动。
-2. **生命周期防护**：当按钮处于 `disabled`、`loading` 状态，或用户系统开启了 `prefers-reduced-motion`（减弱动态效果），或组件在 `<KeepAlive>` 中被停用时，特效将自动暂停；组件卸载时将彻底释放底层 WebGL / Canvas / Audio 资源。
+为按钮设置 `effect="glitch"`。默认的 `effect="none"` 下，`glitch-trigger="autoplay"` 和实例的 `play()` 方法均不会启动特效。按钮被禁用、处于加载状态、用户开启减弱动态效果，或组件在 `<KeepAlive>` 中停用时，特效暂停。卸载时释放特效资源。
 
-<<< @/.vitepress/examples/migration-api.ts#button-effect{ts}
+```vue
+<script setup lang="ts">
+import { Button } from 'brutx-ui-vue'
+</script>
+
+<template>
+  <Button effect="glitch" glitch-trigger="autoplay">预览特效</Button>
+</template>
+```
 
 对于动效敏感场景，推荐配合 `useReducedMotion` 组合式函数进行平稳降级：
 
@@ -80,17 +91,17 @@ BrutxUI 采用统一的公开契约（API Contract）进行模块声明与导出
 ## 四、 CLI 源码安装模式下的共享类型
 
 通过 CLI（`brutx-vue add <component>`）采用源码引入模式的项目：
-- 共享树型、选项等基础类型默认安装于项目 Composable 同级的 `types/` 目录下（如 `src/types/tree.ts`）。
-- 若在 `components.json` 中配置了 `sharedBase`，则统一定位到该目录的 `types/` 下。
-- 升级源码组件时，请使用 CLI 提供的 diff/update 流程进行版本审查，以保护你在本地对组件源码所做的个性化修改。
+- `components.json` 配置了 `sharedBase` 时，共享类型安装在该目录的 `types/` 子目录。
+- 未配置 `sharedBase` 时，类型目录与 `aliases.composables` 解析出的目录同级。例如组合式函数位于 `src/composables/` 时，共享类型位于 `src/types/`。
+- 升级源码组件前，用 `brutx-vue diff <组件>` 和 `brutx-vue update <组件> --dry-run` 查看上游变更与待处理的冲突。
 
 ---
 
 ## 五、 样式消费与性能成本
 
 BrutxUI 的样式是**集中编译为单一样式表**进行交付的：
-- 通过按需子路径导入（如 `import { Combobox } from 'brutx-ui-vue/combobox'`）可以有效缩减最终构建产物的 JavaScript 依赖闭包。
-- 但由于 Tailwind v4 新粗野主义设计令牌与原子类的聚合特性，样式表需在全局引入一次：
+- 通过按需子路径导入（如 `import { Combobox } from 'brutx-ui-vue/combobox'`）可缩小该导入可达的 JavaScript 模块范围。产物体积以项目实际构建的结果为准。
+- 在应用入口引入一次公共样式表。
   ```ts
   import 'brutx-ui-vue/style.css'
   ```

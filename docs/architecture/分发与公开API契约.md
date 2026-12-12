@@ -1,55 +1,35 @@
 # 分发与公开 API 契约
 
-本文档详述 BrutxUI 的双轨分发模型（npm 依赖 vs. CLI 源码安装）、公开 API 契约设计原理、内部 Helper 边界划分与版本升级时的用户修改保护机制。
+业务项目通过 npm 使用构建后的组件，或通过 CLI 安装组件源码。修改公开导出、注册表或升级逻辑时，分别检查下游实际取得的包与源码。
 
----
+## 一、 npm 包与 CLI 源码交付
 
-## 一、 职责与边界：双轨交付物对比
-
-BrutxUI 针对不同使用场景提供两种互补的分发与交付形态：
-
-| 维度 | 通道 A：npm 预构建依赖包 (`brutx-ui-vue`) | 通道 B：CLI 源码交付模式 (`brutx-vue`) |
+| 任务 | npm 包 `brutx-ui-vue` | CLI `brutx-vue` |
 | --- | --- | --- |
-| **交付形态** | 编译后的 ESM Bundle (`dist/index.js`)、120+ 独立子路径模块、TypeScript 声明文件 (`dist/**/*.d.ts`)、声明映射与导航源码、全局聚合样式表 (`dist/styles.css`) | 原始 Vue 单文件组件 (`*.vue`)、TypeScript 变体文件 (`*-variants.ts`)、本地共享类型 (`types/*.ts`)、本地样式令牌与工具函数 |
-| **安装方式** | `pnpm add brutx-ui-vue` | `npx brutx-vue add <component>` |
-| **代码归属** | 位于 `node_modules`，属于外部第三方依赖 | 位于用户项目 `src/components/ui/`，属于项目自有源码 |
-| **定制自由度** | 通过 Props、Slots、CSS 变量及变体 Class 进行配置 | 可直接修改组件模板结构、内部状态逻辑与 CVA 变体配置 |
-| **升级维护模型** | 修改 `package.json` 版本号，包管理器统一锁版本 | 运行 `brutx-vue update` / `brutx-vue diff`，结合 AST 三方合并保护本地定制 |
-| **依赖与包体积** | 引入 `node_modules` 依赖树，通过 Tree-shaking 消除未引用的组件 | 仅在用户项目中引入实际使用的依赖，零冗余组件包 |
+| 取得组件 | `pnpm add brutx-ui-vue` | `brutx-vue add <component>` |
+| 确定导入路径 | 查看包的 `exports` 与对应具名导出。包内包含 ESM、TypeScript 声明、声明映射和样式 | 按 `components.json` 和实际安装的文件导入。组件默认安装到 `src/components/ui/`，支持配置路径和别名 |
+| 定制组件 | 使用 Props、Slots、样式变量与公开变体 | 修改本地组件模板、状态、变体文件和共享工具 |
+| 升级 | 更新依赖版本与锁文件，核对迁移说明 | 先用 `brutx-vue diff` 看差异，再通过 `brutx-vue update` 合并上游变更 |
 
----
+## 二、 公开 API 契约
 
-## 二、 公开 API 契约架构
+### 1. 确认公开入口
 
-### 1. 单一事实来源：`api-contract.ts`
+[`packages/ui/api-contract.ts`](../../packages/ui/api-contract.ts) 声明 UI 包的公开模块、具名导出和类型。契约按基础组件、复合组件、预制区块、视觉效果和运行时工具描述所属层。生成器据此同步根入口、组件级入口、`package.json` 的 `exports`、`exports-manifest.json` 与 `registry-manifest.json`。查找实际的 npm 子路径和导出名，可查看 [`exports-manifest.json`](../../packages/ui/exports-manifest.json)。
 
-在 `packages/ui` 中，所有公共模块、具名导出与类型导出均由 [`packages/ui/api-contract.ts`](../../packages/ui/api-contract.ts) 显式声明，而非分散在各个源码文件中隐式导出。
+`brutx-ui-vue/locales` 的入口实现位于 [`src/locales/index.ts`](../../packages/ui/src/locales/index.ts)。生成和检查命令双向核对该入口实际公开的值、类型与契约声明，包括 `mergeLocale` 和组件语言接口。
 
-- **模块层级划分**：
-  - `foundation`：基础原子组件（`button`, `input`, `card`, `badge`, `dialog` 等）；
-  - `composite`：复合交互组件（`combobox`, `tree-select`, `cascader`, `data-table` 等）；
-  - `block`：预制区块模板（`brutalist-hero`, `pricing-section`, `auth-card` 等）；
-  - `effect`：动效与视觉装饰（`glitch-text`, `card-3d`, `marquee` 等）；
-  - `runtime/helper`：核心运行时工具与组合式函数（`useTheme`, `useReducedMotion`, `useLocale` 等）。
-- **生成投影**：
-  - 根入口 `packages/ui/src/index.ts`；
-  - 各组件级入口 `packages/ui/src/components/<name>/index.ts`；
-  - `package.json` 的 `exports` 映射清单；
-  - 注册表构建元数据 `registry-manifest.json`。
+### 2. 判断可用范围与升级影响
 
-`brutx-ui-vue/locales` 的入口实现位于 `packages/ui/src/locales/index.ts`。生成和检查命令双向核对该入口实际公开的值、类型与契约声明，包括 `mergeLocale` 和组件语言接口。
+`useTheme`、`useReducedMotion` 等登记在契约中的组合式函数可从指定 npm 入口导入。组件专用辅助函数由组件内部调用，源码安装时可随组件交付。组件的公共入口继续由契约生成。
 
-### 2. 导出收敛与内部 Helper 隔离
-
-在组件演进过程中，部分专用逻辑被抽离为辅助函数：
-- **公共 Composable**（如 `useReducedMotion`、`useTheme`、`useDialogGeometry`）：在 `api-contract.ts` 中显式登记，享有长期的语义化版本兼容性承诺。
-- **内部专用 Helper**（如 `useClearableSelection`、`useSelectableTrigger`、`useSelectionDisplayText`、`useTransferPanelSelection`）：从 npm 公共导出中彻底隔离，不作为公共 API 暴露，避免库内部实现演进导致下游破坏性断裂。
+0.x 版本按目标 API 与架构演进，公开接口可能发生破坏性变更。调整导出、类型或行为时，按[提交信息规范](../guides/COMMIT_CONVENTION.md)标记影响和迁移步骤。升级前查阅[版本记录](../../CHANGELOG.md)与[API 迁移指南](../guides/API_MIGRATION.md)。
 
 ### 3. npm 声明与源码导航
 
 生产构建以 TypeScript 和 Vue 的源文件诊断为准，发现类型错误时报告源码位置并停止。产出的声明以 ESM 说明符链接包内模块，支持 TypeScript 的 `Bundler` 和 `NodeNext` 模块解析。
 
-声明映射指向 `dist/sources/` 中对应的 TypeScript 和 Vue 生产源码。安装 npm 包后，支持声明映射的编辑器可从使用位置跳转到这些文件。该目录仅收录声明映射实际引用的生产源码，公开导入路径由 `package.json` 的 `exports` 定义。U1 在独立项目中安装候选 tarball，检查映射对应的源码是否随包交付、坐标能否定位代表性公开符号，并验证 `Bundler` 和 `NodeNext` 类型解析。
+声明映射指向 `dist/sources/` 中对应的 TypeScript 和 Vue 生产源码。安装 npm 包后，支持声明映射的编辑器可从使用位置跳转到这些文件。该目录仅收录声明映射实际引用的生产源码，公开导入路径由 `package.json` 的 `exports` 定义。U1 在独立项目中安装候选 tarball，检查声明映射引用的源码与符号坐标，并验证 `Bundler` 和 `NodeNext` 类型解析。
 
 ### 4. CLI 编程入口
 
@@ -63,12 +43,12 @@ BrutxUI 针对不同使用场景提供两种互补的分发与交付形态：
 
 ---
 
-## 三、 CLI 源码交付与内部 Helper 处理
+## 三、 CLI 源码交付
 
-当用户通过 CLI 源码方式安装复合组件时（如 `Combobox`）：
-1. **源码扫描与闭包计算**：`brutx-registry-vue` 在编译时递归扫描 AST，识别组件依赖的内部辅助函数（如 `useClearableSelection`）。
-2. **随源码交付**：该内部 helper 的源码会被一并打包进对应组件的注册表 JSON 中，并落地到用户项目的组件子目录中。
-3. **隔离的组件 index**：虽然源码文件被拷贝至本地，但组件的 `index.ts` 仅暴露契约规定的公共符号与类型，保证用户项目导入时依然遵循干净的接口契约。
+以安装 `Combobox` 为例，Registry 解析运行时、类型和资源引用，确定条目需要交付的源码。
+1. **依赖解析**。`brutx-registry-vue` 在编译时递归扫描 AST，识别组件依赖的内部辅助函数，例如 `useClearableSelection`。
+2. **安装文件**。辅助函数源码随组件条目写入用户项目的组件目录。
+3. **组件入口**。条目中的 `index.ts` 按契约投影公开值和类型。
 4. **共享类型落位**。树型数据、通用选项等跨组件类型落位于 `src/types/` 或用户配置的 `sharedBase/types/`。Registry 收集 `import type`、`export type` 和 `import('…').Type` 等语法引用的共享文件。纯类型引用跨组件时，目标文件必须在当前条目及其传递安装依赖的交付文件中。若编译报告缺少目标文件，可将类型移至共享 `types/`，或改为引用安装时已有的类型模块。
 5. **源文件解析**以导入文件所在目录为起点。清单和依赖闭包记录实际源文件，交付别名保留嵌套目录。例如 `./adapter.js` 可以解析到 `adapter.ts`，纯类型引用也可以通过 `.js`、`.mjs` 或 `.cjs` 找到对应的 TypeScript 声明文件。重写别名时保留这些后缀，源码安装后交由使用方的构建工具解析。注册表以 UTF-8 文本交付文件，遇到无法无损解码的资源时，编译会报告所属条目和文件路径。
 6. **组件静态资源**随组件交付。注册表识别脚本静态导入的本地文本资源、Vue 默认资源属性中的静态路径（含 `img` 和 `source` 的 `srcset`）、CSS 与 PostCSS 样式块及已交付样式表中的静态 `url(...)`，以及相应 Vue 样式块的 `src`。资源路径从引用所在文件解析，支持相对路径、项目源码根路径和 `tsconfig` 中配置的本地别名。作者使用 Vite 别名时，应在 `tsconfig` 配置对应的源码路径。
@@ -89,7 +69,7 @@ BrutxUI 针对不同使用场景提供两种互补的分发与交付形态：
 
 源码安装、差异对比与升级遵循以下规则：
 
-项目配置使用 `components.json` v1，必填字段见 [CLI 配置说明](../../apps/docs/guide/cli.md#配置文件-components-json)。配置无效时，`init --force` 停止并报告错误，`doctor` 报告待修正的字段。按项目实际路径和别名手动修正配置后再执行命令。`registry add`、`registry remove` 和 `doctor --fix` 在项目写锁内更新最新配置。诊断补丁所修改的字段若已被其他操作改动，命令会报告冲突并提示重新规划。磁盘配置的原子替换要求项目目录可写，并拒绝替换有多个硬链接的配置文件。Linux 使用支持保全元数据的 `cp`，也可通过 Python 3 完成复制。只查询或无需修改时可以读取只读目录中的配置。
+项目配置使用 `components.json` v1，必填字段见 [CLI 配置说明](../../apps/docs/guide/cli.md#完整配置项说明)。配置无效时，`init --force` 停止并报告错误，`doctor` 报告待修正的字段。按项目实际路径和别名手动修正配置后再执行命令。`registry add`、`registry remove` 和 `doctor --fix` 在项目写锁内更新最新配置。诊断补丁所修改的字段若已被其他操作改动，命令会报告冲突并提示重新规划。磁盘配置的原子替换要求项目目录可写，并拒绝替换有多个硬链接的配置文件。Linux 使用支持保全元数据的 `cp`，也可通过 Python 3 完成复制。只查询或无需修改时可以读取只读目录中的配置。
 
 CLI 在项目的 `.brutx/manifest.json` 中登记组件管理状态，包括项目相对文件路径、逐文件内容来源、注册表来源及版本，以及 npm 安装目标与待处理项。旧记录缺少可确认的逐文件来源时，恢复流程会保留该限制并提示手工处理。
 
@@ -115,17 +95,17 @@ CLI 在项目的 `.brutx/manifest.json` 中登记组件管理状态，包括项�
 
 ---
 
-## 五、 源码入口与核对检查点
+## 五、 源码入口与验收
 
 ### 1. 源码入口
 - 契约定义：[`packages/ui/api-contract.ts`](../../packages/ui/api-contract.ts)
 - 导出生成脚本：[`packages/ui/scripts/generate-exports.ts`](../../packages/ui/scripts/generate-exports.ts)
 - 注册表编译核心：[`packages/registry/src/compiler/`](../../packages/registry/src/compiler)
-- CLI 安装与升级逻辑：[`packages/cli/src/commands/add.ts`](../../packages/cli/src/commands) 与 `update.ts`
+- CLI 安装与升级逻辑：[`add.ts`](../../packages/cli/src/commands/add.ts) 与 [`update.ts`](../../packages/cli/src/commands/update.ts)
 - 真实消费者集成测试：[`packages/cli/scripts/test-consumers.mjs`](../../packages/cli/scripts/test-consumers.mjs)
 
 ### 2. 修改检查点
 - 工作区内，文档站客户端和浏览器测试通过 `brutx-shared-vue/design-tokens` 读取设计令牌，通过 `brutx-shared-vue/color-contrast` 计算颜色对比度。共享包总入口包含 Node.js 工具，供构建脚本与服务端使用。
 - 修改组件公开导出时，运行 `pnpm check:generated` 验证契约一致性。
 - 调整依赖或子路径时，运行 `pnpm test:consumers` 验证真实消费者打包与安装。
-- 确保内部 helper 不泄漏至 `api-contract.ts` 的 public 列表。
+- 检查契约只登记下游应使用的公开入口，组件内部导入指向所属模块。

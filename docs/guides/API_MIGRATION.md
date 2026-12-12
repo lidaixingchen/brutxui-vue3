@@ -1,5 +1,11 @@
 # 公开 API 迁移指南
 
+升级 npm 包时，按当前版本和目标版本之间的 [UI 变更日志](../../packages/ui/CHANGELOG.md)核对项目用到的 API。通过 CLI 安装组件源码时，先看 [CLI 变更日志](../../packages/cli/CHANGELOG.md)，再用 [CLI 更新流程](../../apps/docs/guide/cli.md#brutx-vue-update)预览受影响的组件和文件。
+
+- 升级至 0.12.0 的 CLI 项目先核对[项目配置和安装清单](#cli-项目配置与安装清单)。
+- 升级至 0.12.0 的 UI 项目按需核对[运行时入口](#ui-运行时入口与-form-依赖)、[浮层挂载时机](#应用运行上下文中的浮层挂载时机)、[DataTable](#datatable-每页条数与行键)和 [NumberInput](#numberinput-的空值)。
+- 升级至 0.11.4 时，查看[主题与首帧变更](#0114-升级迁移)。
+
 ## 表单字段与可见名称接入
 
 Input、Textarea 和 HardcoreInput 将原生表单属性传给实际输入控件。传入 `name` 后字段进入原生表单提交；传入 `required` 后参与浏览器必填校验。`v-model` 继续负责应用中的状态绑定。
@@ -54,7 +60,7 @@ const thumbClass = switchThumbVariants()
 
 ## 0.11.4 升级迁移
 
-UI 包 `brutx-ui-vue` 与 CLI 包 `brutx-vue` 同步使用 `0.11.4`。本轮包含以下主题、状态与首帧行为调整，升级时应按实际使用方式迁移。
+从早期版本升级至 0.11.4 时，按项目用到的主题、集合选项、Countdown 和 Calendar 核对以下变更。
 
 ### 自定义主题高亮色
 
@@ -326,7 +332,7 @@ overlay.close()
 const result: Result = await overlay.promise
 ```
 
-Node.js 直接加载 npm ESM 根入口时，还需安装 `vee-validate@^4.15.1` 和 `embla-carousel-vue@^8.6.0`。根入口会静态加载 Form 和 Carousel 相关模块，单独从根入口导入 `useTheme` 时也会加载。使用独立子路径（如 `brutx-ui-vue/useTheme`）可避开这两条依赖链。打包时，每个可选 peer 能否省略取决于构建能否去掉对应的导入链。
+Node.js 直接加载 npm ESM 根入口时，确保能够解析 `@lucide/vue`、`vee-validate` 和 `embla-carousel-vue`。根入口静态加载包含图标、Form 和 Carousel 的模块。仅使用主题组合式函数时可导入 `brutx-ui-vue/useTheme` 以缩小加载范围。打包项目应按实际使用的功能和构建保留的导入链配置依赖。
 
 **自动迁移可行性**  可批量替换已知导入、类型和参数。核对应用级 Toast 队列、自定义插槽、模态配置及业务结果类型。使用 Zod 适配器的应用同时更新 `@vee-validate/zod` 到 `^4.15.1`。
 
@@ -354,7 +360,7 @@ status?.scrollIntoView()
 
 ## 公开入口与类型
 
-BrutxUI 的 npm 根入口、组件子路径与组合式函数子路径均由 [API 契约](../../packages/ui/api-contract.ts) 显式登记。组件 Props 通过组件类型推导；业务输入类型使用公开具名类型。
+BrutxUI 的 npm 根入口、组件子路径与组合式函数子路径见[公开导出清单](../../packages/ui/exports-manifest.json)。组件 Props 通过组件类型推导，业务输入类型使用公开具名类型。对话框由 `reka-ui` 的 `DialogRoot`、`DialogTrigger` 与 `brutx-ui-vue/dialog` 的 `DialogContent` 等带样式部件组合。
 
 ```ts
 import { Button, type ComboboxOption, type TransferDataItem } from 'brutx-ui-vue'
@@ -371,11 +377,11 @@ type ButtonProps = InstanceType<typeof Button>['$props']
 
 `ComboboxOption`、`CascaderOption`、`CascaderValue`、`TreeNode`、`SelectionMode`、`TransferDataItem` 继续公开。`useClearable`、`useDialogGeometry` 等已登记组合式函数保持公开。
 
-CLI 源码安装仍包含上述内部 helper；组件 index 仅导出契约登记的符号。共享类型安装在组合式函数目录同级的 `types/` 下；配置 `sharedBase` 时安装到其 `types/` 子目录。升级源码组件时使用 CLI 的 diff/update 流程审查变更及本地修改保护。
+CLI 源码安装仍包含上述内部 helper；组件 index 仅导出契约登记的符号。配置 `sharedBase` 时，共享类型安装在其 `types/` 子目录。其余项目的共享类型目录与 `aliases.composables` 解析出的目录同级。用 `diff` 和 `update --dry-run` 查阅变更与待处理的冲突。
 
 ## 按钮特效
 
-`Button` 保留 `effect="glitch"`。`effect="none"` 下，即使设置 autoplay 或调用实例 `play()`，也不会启动特效。需要播放时先启用 `effect="glitch"`。禁用、loading、减少动态效果及 KeepAlive 停用都会约束播放，卸载释放资源。
+`Button` 保留 `effect="glitch"`。`effect="none"` 下，即使设置 `glitch-trigger="autoplay"` 或调用实例 `play()`，也不会启动特效。需要播放时先启用 `effect="glitch"`。禁用、loading、减少动态效果及 KeepAlive 停用都会约束播放，卸载释放资源。
 
 独立使用 `useGlitchEffect` 时，显式 `play()` 的强制播放语义保持不变。`useReducedMotion({ enabled })` 支持响应式启停媒体监听；缺省启用。
 

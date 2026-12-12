@@ -1,0 +1,26 @@
+name: BrutxUI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec brutx-vue doctor --sbom --sbom-output ./brutx-sbom.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: brutx-sbom
+          path: ./brutx-sbom.json
+          if-no-files-found: error
+      - run: pnpm exec brutx-vue doctor --ci --fail-on drift --reporter github

@@ -6,22 +6,27 @@ translated: true
 
 # CLI
 
-`brutx-vue` is the official BrutxUI command-line tool, designed to help you quickly scaffold new projects, initialize configurations, manage component lifecycles, and run enterprise-grade diagnostics and self-healing.
+`brutx-vue` installs BrutxUI component source files into Vue 3 projects. It can also create projects, update installed components, and check project configuration.
 
 ## Overview
 
-You can run the CLI without local installation via package managers:
+| Task | Command |
+| :--- | :--- |
+| Install for the first time | Use [`create`](#brutx-vue-create) for a new project. For an existing project, run [`init`](#brutx-vue-init) and then [`add button`](#brutx-vue-add). |
+| Upgrade and merge local changes | Run `update button --dry-run` to preview the merge, then run [`update`](#brutx-vue-update) and resolve any conflicts. |
+| Resume a partial installation | Use [`list --json`](#brutx-vue-list) to find pending files and dependencies, then run [`update button`](#brutx-vue-update) to continue. If dependency installation failed, you can also rerun the original [`add`](#brutx-vue-add). |
+| Diagnose configuration or styles | Run [`doctor --category config`](#brutx-vue-doctor) to check project configuration or `doctor --category tailwind` to check the global stylesheet and tokens. |
+
+Run the CLI without adding it to your project:
 
 ```bash
-npx brutx-vue@latest <command>
+pnpm dlx brutx-vue@latest <command>
 ```
 
-Alternatively, install it locally as a development dependency:
+To use a project-local version, install it as a development dependency and run `pnpm exec brutx-vue`:
 
 ```bash
 pnpm add -D brutx-vue
-# or
-npm install -D brutx-vue
 ```
 
 ---
@@ -33,7 +38,7 @@ npm install -D brutx-vue
 Scaffold a brand-new Vue 3 project pre-configured with BrutxUI from scratch:
 
 ```bash
-npx brutx-vue@latest create <project-name>
+pnpm dlx brutx-vue@latest create <project-name>
 ```
 
 The create command downloads the template, sets up the directory layout, installs required dependencies, and executes `init` automatically.
@@ -43,13 +48,13 @@ The create command downloads the template, sets up the directory layout, install
 Create a default Vite + Vue 3 + TypeScript project:
 
 ```bash
-npx brutx-vue@latest create my-app
+pnpm dlx brutx-vue@latest create my-app
 ```
 
 Use the Nuxt template and specify bun as the package manager:
 
 ```bash
-npx brutx-vue@latest create my-nuxt-app --template nuxt --package-manager bun
+pnpm dlx brutx-vue@latest create my-nuxt-app --template nuxt --package-manager bun
 ```
 
 #### Options
@@ -68,7 +73,7 @@ npx brutx-vue@latest create my-nuxt-app --template nuxt --package-manager bun
 Initialize BrutxUI configuration in an existing Vue 3 project:
 
 ```bash
-npx brutx-vue@latest init
+pnpm dlx brutx-vue@latest init
 ```
 
 The init command executes the following setup steps automatically:
@@ -76,7 +81,7 @@ The init command executes the following setup steps automatically:
 1. Detects project framework (Vite + Vue, Nuxt, etc.) and Tailwind CSS version (v4 / v3)
 2. Discovers global CSS entry files and aliases declared in `compilerOptions.paths` in `tsconfig.json`
 3. Installs core dependencies (`reka-ui`, `class-variance-authority`, `clsx`, `tailwind-merge`, `@lucide/vue`)
-4. Generates the `cn()` utility function in `src/lib/utils.ts`
+4. Generates the `cn()` utility. A default Vite project gets `src/components/brutx/shared/utils.ts`. For an existing project, the [configuration determines the path](#configuration-file-components-json)
 5. Injects Neo-Brutalist design tokens and utility markers into your stylesheet
 6. Creates the `components.json` configuration file and components directory
 7. Detects Monorepo workspaces (pnpm / lerna / turbo) with support for root-level shared dependencies
@@ -100,10 +105,10 @@ For Vite projects, `init` looks for global CSS loaded by enabled, all-media styl
 Preview the initialization plan with the global flag or `BRUTX_DRY_RUN=1`. The preview lists file and directory changes and dependency commands for each target, without writing files or starting a package manager.
 
 ```bash
-brutx-vue --dry-run init --yes --vscode
+pnpm dlx brutx-vue@latest --dry-run init --yes --vscode
 ```
 
-When initializing a workspace subpackage, the shared dependencies go to the workspace root and the component dependencies go to the subpackage. If dependency installation fails, `init` exits with an error. Re-run the same command to finish the outstanding steps and keep your configuration, aliases, and existing styles. Use `--force` to reconfigure an existing project and refresh the managed design tokens and requested snippets. Any existing configuration must pass validation. If `init` reports an invalid configuration, correct `components.json` manually before rerunning the command.
+When initializing a workspace subpackage, the shared dependencies go to the workspace root and the component dependencies go to the subpackage. If dependency installation fails, `init` exits with an error. Rerun the same command to complete the remaining steps. A standard `init` reuses valid configuration and fills in missing setup. Use `--force` to refresh managed design tokens and requested snippets. If an existing configuration fails validation, correct `components.json` before rerunning `init`.
 
 ---
 
@@ -111,13 +116,13 @@ When initializing a workspace subpackage, the shared dependencies go to the work
 
 ### brutx-vue add
 
-Add components to your project. The command recursively resolves and downloads all dependencies (subcomponents, composables, and locales) in topological order:
+Add components to your project. The CLI installs the selected components and their registry dependencies, then rewrites imports to match the project configuration.
 
 ```bash
-npx brutx-vue@latest add [components...]
+pnpm dlx brutx-vue@latest add [components...]
 ```
 
-If no component names are provided, the CLI launches an interactive checklist.
+With no names, the CLI opens an interactive checklist. With `--yes`, supply component names or `--all`.
 
 #### Examples
 
@@ -125,33 +130,33 @@ Add single or multiple components:
 
 ```bash
 # Add a single component
-npx brutx-vue@latest add button
+pnpm dlx brutx-vue@latest add button
 
 # Add multiple components
-npx brutx-vue@latest add button card dialog input
+pnpm dlx brutx-vue@latest add button card dialog input
 ```
 
 Add all available components:
 
 ```bash
-npx brutx-vue@latest add --all
+pnpm dlx brutx-vue@latest add --all
 ```
 
-By default, `add` keeps existing files whose contents differ from the registry. If the installation is partial, `add` reports the pending files. For example, run `npx brutx-vue@latest update button` to continue installing `button`.
+By default, `add` keeps existing files that differ from the registry and reports them as pending. Check `pendingFiles` with `list --json`, then preview the remaining merge with `update button --dry-run`. Use `add --merge` to attempt a merge or `add --overwrite` to replace existing files. With a custom remote `--registry`, `--all` requires a component list from that source. Supply component names if the list is unavailable.
 
 #### Options
 
 | Flag | Description | Default |
 | :--- | :--- | :--- |
-| `-a, --all` | Add all available components from the registry | `false` |
+| `-a, --all` | Use the built-in component list. With an explicit `--registry`, use the list from that source | `false` |
 | `-y, --yes` | Skip confirmation prompts | `false` |
 | `-o, --overwrite` | Overwrite existing component files | `false` |
 | `-m, --merge` | When component already exists, merge with 3-way merge | `false` |
-| `-p, --path <path>` | Custom directory path to install component files into | Alias resolved path |
+| `-p, --path <path>` | Custom installation directory within the project | Alias resolved path |
 | `-c, --cwd <path>` | Set working directory | Current directory |
 | `-s, --silent` | Silent output | `false` |
-| `--dry-run` | Simulate installation plan without writing files to disk | `false` |
-| `-r, --registry <url>` | Override registry path or URL | Official source |
+| `--dry-run` | Preview the component files and dependencies to install | `false` |
+| `-r, --registry <url>` | Override registry path or URL | Configured source or official default |
 | `--no-cache` | Skip local registry cache, forcing remote fetch | `false` |
 | `--offline` | Offline mode: read only local cache, disable network requests | `false` |
 | `--vscode` | Update VS Code snippets library | `false` |
@@ -160,7 +165,7 @@ By default, `add` keeps existing files whose contents differ from the registry. 
 
 #### Workspace installation targets
 
-Initialize the target package with `npx brutx-vue@latest init --cwd apps/web`. You can then run `add button --filter apps/web` from the workspace root or `add button` from `apps/web`. Both use the target package's `components.json`, TypeScript aliases, and installation manifest. Run `list`, `info`, `update`, and `remove` from the target package or pass `--cwd apps/web` to those commands.
+Initialize the target package with `pnpm dlx brutx-vue@latest init --cwd apps/web`. You can then run `add button --filter apps/web` from the workspace root or `add button` from `apps/web`. Both use the target package's `components.json`, TypeScript aliases, and installation manifest. Run `list`, `info`, `update`, and `remove` from the target package or pass `--cwd apps/web` to those commands.
 
 Target selection checks `--shared`, `--filter`, and `workspace.targetPackage` from the caller's configuration in that order. Without one of these selections, a workspace member uses itself. An invocation from the workspace root can select a detected shared UI package.
 
@@ -177,11 +182,11 @@ If a dependency installation fails, rerun the original `add` or run `update` fro
 With a custom GitHub Raw registry configured, the following command installs from the `v1.2.0` tag and records the resolved source.
 
 ```bash
-npx brutx-vue@latest add button@1.2.0
+pnpm dlx brutx-vue@latest add button@1.2.0
 ```
 
 - **Custom Registries**. Include the artifact directory in the GitHub Raw base URL, such as `https://raw.githubusercontent.com/{owner}/{repo}/main/registry`. For `button@1.2.0`, the CLI reads `registry/button.json` from the `v1.2.0` tag.
-- **Default Source Behavior**: The official default source uses GitHub Release assets, which always fetch the latest stable release.
+- **Default source**. The official registry uses the `latest` GitHub Release assets.
 - When the registry URL already points to a release tag, such as a URL ending in `/releases/download/v1.2.0`, `add button` records that tag. To follow the latest version, pass the base URL with `--registry` when running `update button --across-versions`.
 - **Version Mismatch Warning**: If an already-installed component's version differs from the requested version, the CLI emits a non-blocking warning.
 - **Completing a Pinned Installation**: If the pinned component is partially installed, `update button` resumes the merge at the pinned version. Pass `--across-versions` to update it to a different version. For a component pinned to a custom HTTP(S) registry without a recorded base URL (`registryBaseSource`), also pass the base URL with `--registry <url>`.
@@ -193,17 +198,17 @@ npx brutx-vue@latest add button@1.2.0
 List all installed components in your project along with file counts and runtime dependencies:
 
 ```bash
-npx brutx-vue@latest list
+pnpm dlx brutx-vue@latest list
 ```
 
-The Status column shows `partial` for partially installed components. With `--json`, the `pendingFiles` field lists the pending files.
+The Status column shows `partial` for partially installed components. With `--json`, check `pendingFiles` for files and `pendingNpmDependencies` for pending dependency installations.
 
 #### Check for Updates
 
 Pass `--check-updates` to verify component integrity against the remote registry and flag outdated components:
 
 ```bash
-npx brutx-vue@latest list --check-updates
+pnpm dlx brutx-vue@latest list --check-updates
 ```
 
 #### Options
@@ -213,7 +218,7 @@ npx brutx-vue@latest list --check-updates
 | `-c, --cwd <path>` | Set working directory | Current directory |
 | `--check-updates` | Check remote registry integrity to display available updates | `false` |
 | `--json` | Output structured JSON format | `false` |
-| `-r, --registry <url>` | Specify registry path or URL for update checks | Configured source |
+| `-r, --registry <url>` | Specify registry path or URL for update checks | Installed or configured source |
 | `--no-cache` | Skip cache when checking updates | `false` |
 | `--offline` | Use only cached data for checking updates | `false` |
 | `-s, --silent` | Silent output | `false` |
@@ -225,7 +230,7 @@ npx brutx-vue@latest list --check-updates
 Inspect metadata for a specific component (dependency tree, files, category, examples, and local installation status):
 
 ```bash
-npx brutx-vue@latest info <component>
+pnpm dlx brutx-vue@latest info <component>
 ```
 
 Queries use the registry recorded during installation when available and the project registry otherwise. Use `button@1.2.0` to query a specific version.
@@ -247,7 +252,7 @@ Queries use the registry recorded during installation when available and the pro
 Compare local component implementations against registry files. Queries use the registry recorded during installation when available and the project registry otherwise. Use `button@1.2.0` to compare against a specific version. When an installation manifest exists, `removed` applies only to registered files absent from the registry version being compared. Project-owned neighbors are preserved.
 
 ```bash
-npx brutx-vue@latest diff [components...]
+pnpm dlx brutx-vue@latest diff [components...]
 ```
 
 #### Examples
@@ -255,14 +260,14 @@ npx brutx-vue@latest diff [components...]
 Compare one or multiple components:
 
 ```bash
-npx brutx-vue@latest diff button
-npx brutx-vue@latest diff button card dialog
+pnpm dlx brutx-vue@latest diff button
+pnpm dlx brutx-vue@latest diff button card dialog
 ```
 
 Compare all installed components:
 
 ```bash
-npx brutx-vue@latest diff --all
+pnpm dlx brutx-vue@latest diff --all
 ```
 
 #### Options
@@ -270,7 +275,7 @@ npx brutx-vue@latest diff --all
 | Flag | Description | Default |
 | :--- | :--- | :--- |
 | `--all` | Compare all installed components | `false` |
-| `-c, --cwd <path>` | Set working directory | Current directory |
+| `--cwd <path>` | Set working directory | Current directory |
 | `-r, --registry <url>` | Override the registry path or URL | Installation or project registry |
 | `--json` | Output JSON report with complete file patches | `false` |
 | `--no-cache` | Skip cache and pull latest remote files | `false` |
@@ -281,37 +286,40 @@ npx brutx-vue@latest diff --all
 
 ### brutx-vue update
 
-Update installed components to the latest registry version using 3-way merge to preserve your local custom edits:
+Update components through a three-way merge of the installation baseline, local files, and upstream files. Pinned components stay at their recorded version. A regular `update` can resume work at that version when files, dependencies, or conflicts are pending. Use `--across-versions` to switch versions.
 
 ```bash
-npx brutx-vue@latest update [components...]
+pnpm dlx brutx-vue@latest update [components...]
 ```
 
 #### Examples
 
-Update specific components:
+Preview the merge for locally modified components, then apply the updates:
 
 ```bash
-npx brutx-vue@latest update button card
+pnpm dlx brutx-vue@latest update button card --dry-run
+pnpm dlx brutx-vue@latest update button card
 ```
 
 Update all outdated components:
 
 ```bash
-npx brutx-vue@latest update --all
+pnpm dlx brutx-vue@latest update --all
 ```
+
+With no component names, the CLI checks all installed components. `--all` skips component selection. In scripts, use `--yes` to confirm the selected updates.
 
 Simulate updates without writing to disk:
 
 ```bash
-npx brutx-vue@latest update --all --dry-run
+pnpm dlx brutx-vue@latest update --all --dry-run
 ```
 
 #### Conflict Strategy Options
 
-By default, `update` writes conflict markers when local edits overlap upstream changes. A tracked file deleted locally stays absent. If upstream changed the file or its baseline is unavailable, the CLI reports an unresolved conflict. Files awaiting a merge retain their individual baselines and sources. The CLI records unresolved paths and continues applying changes to other files. It reports unresolved paths again on subsequent runs, including when a newer upstream version is available. Use `--dry-run` to preview the results. With `--ci`, both preview and execution exit with code 1 while conflicts remain.
+By default, `update` writes conflict markers when local edits overlap upstream changes. A tracked file deleted locally stays absent. If upstream changed the file or its baseline is unavailable, the CLI reports an unresolved conflict. Files awaiting a merge retain their individual baselines and sources. The CLI records unresolved paths and continues applying changes to other files. It reports unresolved paths again on subsequent runs, including when a newer upstream version is available. Use `--dry-run` to preview the results. With `--ci`, both preview and execution exit with code 1 while conflicts remain. An actual run still applies changes it can merge.
 
-After resolving the markers or restoring a missing file manually, run `update` again to record the resolution and merge any subsequent upstream changes. You can also rerun with `--ours` to keep the local side of a conflict or preserve a deletion, or `--theirs` to accept the upstream side or restore a file in conflict. Both strategies preserve edits that can be merged independently. Resolve existing markers manually if the upstream content corresponding to those markers is unavailable.
+After resolving the markers or restoring a missing file manually, run `update` again to record the resolution and merge any subsequent upstream changes. You can also rerun with `--ours` to keep the local side of a conflict or preserve a deletion, or `--theirs` to accept the upstream side or restore a file in conflict. These options are mutually exclusive and both preserve edits that can be merged independently. Resolve existing markers manually if the upstream content corresponding to those markers is unavailable. `--force` replaces local changes with files from the registry.
 
 | Flag | Description | Default |
 | :--- | :--- | :--- |
@@ -324,7 +332,7 @@ After resolving the markers or restoring a missing file manually, run `update` a
 | `--theirs` | **Conflict Strategy**: Accept all remote changes in conflicts | `false` |
 | `-f, --force` | **Overwrite Mode**: Force full overwrite, ignoring local changes | `false` |
 | `--ci` | **CI Gate**: Run in CI mode, exit with code 1 on unresolved conflicts | `false` |
-| `-r, --registry <url>` | Specify registry URL | Configured source |
+| `-r, --registry <url>` | Specify registry path or URL | Installed or configured source |
 | `--no-cache` | Skip cache and download latest assets | `false` |
 | `--offline` | Use only cached data | `false` |
 | `-s, --silent` | Silent output | `false` |
@@ -338,7 +346,7 @@ When upgrading an existing CLI project, repair invalid v1 configuration by hand 
 Remove selected components and check for shared files that can be cleaned up.
 
 ```bash
-npx brutx-vue@latest remove <components...>
+pnpm dlx brutx-vue@latest remove <components...>
 ```
 
 `remove` uses ownership in the installation manifest. It preserves project-owned and unregistered files, along with other components' pending merge paths. When removing the last registered owner of a shared file, the CLI checks project imports before offering to clean it up. Use `list`, `info`, or `diff` to inspect manually installed components. The project manages those files itself.
@@ -358,38 +366,38 @@ npx brutx-vue@latest remove <components...>
 
 ### brutx-vue doctor
 
-Comprehensive project health check and automated self-healing engine. Audits configuration integrity, Tailwind tokens, directory structures, dependencies, and code tampering:
+Check project configuration, Tailwind styles, directories, and installed components. Review the findings before applying a repair.
 
 ```bash
-npx brutx-vue@latest doctor [options]
+pnpm dlx brutx-vue@latest doctor [options]
 ```
 
 #### Diagnostic Categories
 - **env**: Runtime environment and package manager detection
 - **config**: checks that `components.json` exists and meets the v1 configuration format
-- **tailwind**: Tailwind CSS version and `--brutal-*` token injection status
-- **structure**: Component directory layout and `cn()` utility integrity
-- **integrity**: Component content hashes, file integrity, and audit log health
+- **tailwind**: Tailwind CSS version, global stylesheet, and BrutxUI tokens
+- **structure**: Component directories and the `cn()` utility
+- **integrity**: Installed files, registry dependencies, and the audit log
 - **custom**: User-defined or third-party diagnostic rule plugins
 
 #### Diagnostic and CI Gate Options
 
 | Flag | Description | Default |
 | :--- | :--- | :--- |
-| `--fix` | Automatically fix fixable diagnostic issues | `false` |
+| `--fix` | Apply available repairs for the reported issues | `false` |
 | `--fix-only <fixId>` | Apply only the specified fix (see Fix ID table below) | — |
-| `--dry-run` | Combined with `--fix`: Preview repair plan (Plan Preview + Unified Diff) without disk writes | `false` |
+| `--dry-run` | With `--fix` or `--fix-only`, preview the repair plan and file diffs | `false` |
 | `--ci` | CI mode: Defaults to `github` reporter when running in CI | `false` |
 | `--reporter <type>` | Reporter format (`pretty`, `github`, `json`, `sarif`, `junit`) | `pretty` |
-| `--fail-on <level>` | Exit with code 1 on specified issue level (`error`, `warn`, `drift`) | `error` |
+| `--fail-on <level>` | Exit with code 1 on errors. `warn` also fails on warnings. `drift` also fails when an `integrity` check does not pass | `error` |
 | `--output-file <path>` | Write diagnostic report to specified file path (e.g. SARIF / JUnit) | — |
-| `--category <category>` | Filter checks by category (`env`, `config`, `tailwind`, `structure`, `integrity`) | All |
+| `--category <category>` | Filter checks by category (`env`, `config`, `tailwind`, `structure`, `integrity`, `custom`) | All |
 | `--rule <ruleId>` | Run specific diagnostic rule by ID | All |
 | `--json` | Output JSON report (equivalent to `--reporter json`) | `false` |
 | `--offline` | Skip remote registry network reachability probes | `false` |
-| `--sbom` | Generate CycloneDX 1.5 SBOM for installed components and exit (see [Security Guide](/en/guide/security)) | `false` |
+| `--sbom` | Generate CycloneDX 1.5 SBOM for installed components and exit (see [Security Guide](./security.md)) | `false` |
 | `--sbom-output <path>` | Output path for generated SBOM file | `./brutx-sbom.json` |
-| `-c, --cwd <path>` | Set working directory | Current directory |
+| `--cwd <path>` | Set working directory | Current directory |
 | `-y, --yes` | Skip confirmation prompts for fixes | `false` |
 | `-s, --silent` | Silent output | `false` |
 
@@ -399,11 +407,11 @@ With the JSON, SARIF, or JUnit reporter, stdout contains one complete report. Re
 
 Pass these IDs to `--fix-only <fixId>`:
 
-| Fix ID | Scenario | Self-Healing Action |
+| Fix ID | Scenario | Repair |
 | :--- | :--- | :--- |
 | `inject-css-tokens` | BrutxUI design tokens are missing or the separate token file is outside the global CSS import graph | Injects tokens according to `tailwind.tokensFile` and updates the global CSS entry |
 | `create-components-dir` | Components directory does not exist | Creates components target directory |
-| `create-utils-file` | `src/lib/utils.ts` missing | Generates utility file with `cn()` |
+| `create-utils-file` | The configured utility file is missing | Generates the utility file with `cn()` at the resolved path |
 | `add-cn-function` | Missing `cn()` export in utils file | Appends `cn()` export to utils file |
 | `restore-integrity` | Installed files are missing or differ from the installed snapshot | Restores the last installed contents one file at a time. |
 | `remove-orphans` | Baseline records identify formerly managed files with no remaining owner or source imports | Removes confirmed orphan files and preserves project-owned files |
@@ -419,7 +427,7 @@ The CLI uses each file’s recorded content source (`installedFiles`) to restore
 A dry run previews the affected files and their unified diffs while preserving the files on disk. `doctor` reports configuration errors so you can correct the file manually.
 
 ```bash
-npx brutx-vue@latest doctor --fix --dry-run
+pnpm dlx brutx-vue@latest doctor --fix --dry-run
 ```
 
 ---
@@ -429,7 +437,7 @@ npx brutx-vue@latest doctor --fix --dry-run
 Manage local component and registry metadata caches:
 
 ```bash
-npx brutx-vue@latest cache clear [--max-age <days>]
+pnpm dlx brutx-vue@latest cache clear [--max-age <days>]
 ```
 
 #### Examples
@@ -437,25 +445,25 @@ npx brutx-vue@latest cache clear [--max-age <days>]
 Clear all local caches:
 
 ```bash
-npx brutx-vue@latest cache clear
+pnpm dlx brutx-vue@latest cache clear
 ```
 
 Keep active cache entries from the last 7 days and clear older entries:
 
 ```bash
-npx brutx-vue@latest cache clear --max-age 7
+pnpm dlx brutx-vue@latest cache clear --max-age 7
 ```
 
 ---
 
 ### brutx-vue registry
 
-Manage registry sources in `components.json` (`registries` array) with automated fallback redundancy:
+Manage the `registries` list in `components.json`. The CLI tries sources in the configured order. Use `--dry-run` with `registry add` or `registry remove` to preview changes to the list.
 
 #### List resolved sources and reachability
 
 ```bash
-npx brutx-vue@latest registry list
+pnpm dlx brutx-vue@latest registry list
 ```
 
 `registry list` and `doctor` use `BRUTX_REGISTRY_TOKEN` or `BRUTX_REGISTRY_HEADERS` when probing HTTP(S) sources explicitly configured in `components.json`. A valid JSON headers object takes precedence over the Bearer token. Same-origin redirects keep credentials. Once a redirect crosses origins, the rest of the chain is anonymous. Probes for default sources are also anonymous. Use `--offline` to skip network probes.
@@ -463,55 +471,22 @@ npx brutx-vue@latest registry list
 #### Add a registry source
 
 ```bash
-npx brutx-vue@latest registry add https://mirror.example.com/registry
+pnpm dlx brutx-vue@latest registry add https://mirror.example.com/registry
 ```
 
 #### Remove a registry source (reverts to official default if all custom sources removed)
 
 ```bash
-npx brutx-vue@latest registry remove https://mirror.example.com/registry
+pnpm dlx brutx-vue@latest registry remove https://mirror.example.com/registry
 ```
 
 ---
 
 ## Configuration File: `components.json`
 
-Running `init` generates `components.json` in your project root. When writing it by hand, set `$schema`, `$version`, `style`, `tailwind.config`, `tailwind.css`, `aliases.components`, `aliases.utils`, and `aliases.composables`. Use your project’s actual CSS path and aliases when adapting this example.
+`init` creates `components.json` in the target project root. This example is for a standalone Vite project that uses Tailwind CSS v4, maps `@/` to `src/` in TypeScript and Vite, and loads global styles from `src/index.css`. Adapt the stylesheet path and aliases to your project.
 
-```json
-{
-  "$schema": "https://lidaixingchen.github.io/brutxui-vue3/schema.json",
-  "$version": 1,
-  "style": "brutalism",
-  "tailwind": {
-    "config": "",
-    "css": "src/index.css",
-    "tokensFile": "src/styles/tokens.css"
-  },
-  "aliases": {
-    "components": "@/components",
-    "utils": "@/lib/utils",
-    "composables": "@/composables",
-    "locales": "@/locales",
-    "directives": "@/directives"
-  },
-  "workspace": {
-    "mode": "standalone",
-    "targetPackage": "ui",
-    "sharedUtilsPackage": "shared",
-    "installDependenciesTo": "targetPackage"
-  },
-  "registries": [
-    "https://github.com/lidaixingchen/brutxui-vue3/releases/latest/download"
-  ],
-  "requireSignature": false,
-  "rules": {
-    "tailwind.tokens": "error",
-    "integrity.hash-drift": "warn"
-  },
-  "plugins": []
-}
-```
+<<< @/.vitepress/examples/cli-config.json{json}
 
 ### Configuration Field Reference
 
@@ -524,10 +499,11 @@ Running `init` generates `components.json` in your project root. When writing it
 | `tailwind.css` | `string` | Global CSS entry file path |
 | `tailwind.tokensFile` | `string` | *(Optional)* Path to a separate design token stylesheet. When set, the global CSS entry must load it through `@import` |
 | `aliases.components` | `string` | Component import alias (default: `@/components`) |
-| `aliases.utils` | `string` | Utility functions import alias (default: `@/lib/utils`) |
+| `aliases.utils` | `string` | Utility alias (default: `@/lib/utils`). With `sharedBase` omitted, it determines the utility file location and imports from installed components |
 | `aliases.composables`| `string` | Composables import alias (default: `@/composables`) |
 | `aliases.locales` | `string` | *(Optional)* Locales dictionary import alias |
 | `aliases.directives` | `string` | *(Optional)* Vue custom directives import alias |
+| `sharedBase` | `string` | *(Optional)* Alias or project-relative path that determines the location and imports for utilities, shared composables, and other shared files |
 | `workspace` | `object` | *(Optional)* Monorepo workspace configuration |
 | `workspace.mode` | `string` | Workspace mode: `standalone` / `shared-package` / `app-local` / `hybrid` |
 | `workspace.targetPackage` | `string` | Default workspace package name or package path relative to the workspace root |
@@ -538,9 +514,11 @@ Running `init` generates `components.json` in your project root. When writing it
 | `rules` | `object` | *(Optional)* Diagnostic rule severity overrides (`"off"` / `"warn"` / `"error"`) |
 | `plugins` | `string[]` | *(Optional)* Custom diagnostic rule plugins (relative path or npm package) |
 
-The CLI resolves aliases using explicit mappings in TypeScript's `compilerOptions.paths` first. Declare custom import prefixes in the project's `tsconfig.json` or in a configuration it extends.
+The CLI resolves aliases using explicit mappings in TypeScript's `compilerOptions.paths` first. Declare custom import prefixes in the project's `tsconfig.json` or in a configuration it extends, and use the same mapping in your build tool. See [Vite styles and aliases](./installation-vite.md#configure-tailwind).
 
-You can also use paths relative to the project root. For example, set `aliases.components` to `src/components` or `./src/components`. For these paths, the CLI generates module imports relative to the importing file.
+This configuration writes `cn()` to `src/components/brutx/shared/utils.ts`. Components installed by the CLI import it from `@/components/brutx/shared/utils`. If an existing configuration omits `sharedBase`, the CLI uses `aliases.utils`. For example, with the same `@/` mapping, `@/lib/utils` resolves to `src/lib/utils.ts`.
+
+You can also use paths relative to the project root. For example, set `aliases.components` to `src/components` or `./src/components`. For these paths, the CLI generates module imports relative to the importing file. Check existing installed files and imports before changing path fields in an existing project.
 
 ---
 
@@ -562,7 +540,7 @@ When building a `ComponentMutationPlan`, use the resolved `itemSnapshots` to kee
 Place global options before the subcommand as shown below. You can also pass `--dry-run` after the subcommand.
 
 ```bash
-npx brutx-vue@latest [global-options] <command> [command-options]
+pnpm dlx brutx-vue@latest [global-options] <command> [command-options]
 ```
 
 - `--dry-run`: Preview planned writes. `create` shows the template, directory, and initialization steps. `registry add`, `registry remove`, and `cache clear` show the sources or cache entries they would change.
@@ -577,12 +555,12 @@ Configure global CLI behaviors via environment variables in CI, Docker, or scrip
 
 | Variable | Allowed Values | CLI Flag | Description |
 | :--- | :--- | :--- | :--- |
-| `BRUTX_OFFLINE` | `1` | `--offline` | Enable offline mode, reading only local cache |
-| `BRUTX_NO_CACHE` | `1` | `--no-cache` | Skip local cache, always fetching from registry |
-| `BRUTX_DRY_RUN` | `1` | `--dry-run` | Activate global dry-run simulation |
+| `BRUTX_OFFLINE` | `1` | `--offline` | Resolve registry entries from the local cache |
+| `BRUTX_NO_CACHE` | `1` | `--no-cache` | Skip the local registry cache |
+| `BRUTX_DRY_RUN` | `1` | `--dry-run` | Preview the changes planned by the command |
 | `BRUTX_VERBOSE` | `1` / `2` / `3` | `-v` / `-vv` / `-vvv` | Set logging verbosity level |
-| `BRUTX_REQUIRE_SIGNATURE`| `1` | `--require-signature` | Enforce strict signature verification gate |
-| `BRUTX_REGISTRY_PUBLIC_KEYS` | JSON string | — | Inject additional trusted Ed25519 public keys |
+| `BRUTX_REQUIRE_SIGNATURE` | `1` | `--require-signature` | Require registry signature verification |
+| `BRUTX_REGISTRY_PUBLIC_KEYS` | JSON string | — | Provide Ed25519 keys when the project has no trusted key list |
 | `BRUTX_CACHE_DIR` | Directory string | — | Custom directory for local registry cache (default: `.brutx/cache`) |
 | `BRUTX_CACHE_MAX` | Positive integer | — | Maximum number of cached items before LRU eviction (default: `200`) |
 | `BRUTX_CACHE_MAX_BYTES` | Integer bytes | — | Maximum total byte size for the cache directory |
@@ -591,68 +569,19 @@ Configure global CLI behaviors via environment variables in CI, Docker, or scrip
 
 ## CI/CD Pipeline Integration
 
-Integrate `brutx-vue doctor` into GitHub Actions or GitLab CI as a quality and compliance gate.
+The workflow runs in the project root with a pnpm version in `package.json`’s `packageManager` field. Install the CLI with `pnpm add -D brutx-vue` and commit `package.json` and `pnpm-lock.yaml`. The workflow installs locked dependencies, generates and uploads the project SBOM, then runs diagnostics.
 
 ### GitHub Actions Workflow Example
 
-Create `.github/workflows/brutx-check.yml`:
+Save the example as `.github/workflows/brutx-check.yml`.
 
-```yaml
-name: BrutxUI Integrity & Quality Check
-
-on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
-
-jobs:
-  diagnose:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@v4
-
-      - name: Run Brutx Doctor Gate
-        run: |
-          # Fails PR if configuration errors, missing dependencies, or component code drift occur
-          npx brutx-vue@latest doctor --ci --fail-on drift --reporter github
-
-      - name: Generate Security SBOM
-        if: always()
-        run: |
-          npx brutx-vue@latest doctor --sbom --sbom-output ./brutx-sbom.json
-
-      - name: Upload SBOM Artifact
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: brutx-sbom
-          path: ./brutx-sbom.json
-```
+<<< @/.vitepress/examples/cli-workflow.yml{yaml}
 
 ---
 
 ## Supply Chain Security & Compliance Overview
 
-BrutxUI source distribution includes built-in anti-tampering and compliance verification:
-
-- **Canonical Integrity Recomputation**: Automatically recalculates SHA-256 hashes against manifest contents, guarding against CDN tampering and MITM attacks;
-- **Ed25519 Digital Signatures**: Verifies releases against the official root public key out-of-the-box; supports smooth multi-key rotation for private enterprise registries;
-- **CycloneDX 1.5 SBOM**: Generate comprehensive software bills of materials via `doctor --sbom`, fully compatible with Dependency-Track, Snyk, and Trivy;
-- **Local Audit Logs**: Operations are recorded automatically in `.brutx/audit.log`.
-
-> [!TIP]
-> **Explore Comprehensive Supply Chain Security**  
-> For cryptographic signature details, enterprise private key management, CycloneDX 1.5 specifications, and security audits, read our dedicated **[Supply Chain Security & Compliance Guide](/en/guide/security)**.
+The CLI supports registry signature verification, CycloneDX 1.5 SBOM export, and a local log of project write operations in `.brutx/audit.log`. See the [Supply Chain Security & Compliance Guide](./security.md) for private registry key configuration and options.
 
 ---
 
@@ -664,12 +593,12 @@ When an operation fails, the CLI provides standardized error codes with actionab
 | :--- | :--- | :--- |
 | `CONFIG_NOT_FOUND` | Missing `components.json` file | Run `brutx-vue init` in your project root |
 | `CONFIG_INVALID` | Invalid JSON or configuration values in `components.json` | Correct the reported problem in the indicated file and retry |
-| `COMPONENT_NOT_FOUND` | Component name not found in registry | Check spelling or run `brutx-vue list` to see available items |
+| `COMPONENT_NOT_FOUND` | Component name not found in registry | Check the component name and registry source. Use `brutx-vue info <component>` to look up a specific component |
 | `REGISTRY_FETCH_FAILED` | Cannot reach remote registry | Verify network connectivity or specify mirror with `--registry` |
 | `REGISTRY_OFFLINE_UNAVAILABLE` | Component is missing from cache in offline mode | Run online once to warm up cache or disable `--offline` |
-| `REGISTRY_SIGNATURE_INVALID` | Manifest signature failed trusted key validation | Possible tampering or mismatched key; verify `BRUTX_REGISTRY_PUBLIC_KEYS` |
+| `REGISTRY_SIGNATURE_INVALID` | Manifest signature failed trusted key validation | Check the registry signature and trusted key configuration |
 | `REGISTRY_INTEGRITY_FAILED` | Manifest canonical hash check mismatch | Refetch with `--no-cache` or rebuild custom registry |
 | `REGISTRY_VERSION_UNSUPPORTED`| `@version` used with non-raw registry URL | Remove `@version` or point `--registry` to a GitHub raw URL |
-| `PATH_UNSAFE` | Target path contains directory traversal | Check path aliases in `components.json` to ensure paths stay inside project |
+| `PATH_UNSAFE` | Target path is outside the permitted project location | Check aliases in `components.json` and the command’s `--path` |
 | `WRITE_FAILED` | File system write operation failed | Check target directory write permissions and ensure files are unlocked |
-| `DOCTOR_FAILED` | Doctor check failed `--fail-on` criteria | Review terminal diagnostic output and run `doctor --fix` |
+| `DOCTOR_FAILED` | Doctor check failed `--fail-on` criteria | Use the report to correct the configuration or run `doctor --fix --dry-run` to preview available repairs |

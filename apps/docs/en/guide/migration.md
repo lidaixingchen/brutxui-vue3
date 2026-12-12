@@ -1,12 +1,12 @@
 # Migration Guide
 
-This document records the version evolution, public API adjustments, and breaking change migration guides for BrutxUI to help you smoothly upgrade the component library.
+Check the changes between your installed and target versions, then test the imports and interactions your application uses.
 
 ---
 
 ## Overview & Version Compatibility
 
-BrutxUI is currently in rapid `0.x` iteration. To avoid long-term legacy burdens, the public API continues to be streamlined and standardized following first principles.
+A `0.x` upgrade can change public APIs and behavior. For version-specific changes, consult the [UI changelog](https://github.com/lidaixingchen/brutxui-vue3/blob/main/packages/ui/CHANGELOG.md) or the [CLI changelog](https://github.com/lidaixingchen/brutxui-vue3/blob/main/packages/cli/CHANGELOG.md). For components installed as source, use the [CLI update workflow](./cli#brutx-vue-update) to preview changes and review conflicts.
 
 | Module | Nature of Change | Impact Scope | Applicable / Introduced Version |
 | --- | --- | --- | --- |
@@ -25,14 +25,21 @@ BrutxUI uses a unified API Contract for module declaration and export projection
 
 ### 1. Root Entry vs. Subpath Imports
 
-- **Root entry (`brutx-ui-vue`)**: Exports foundational components (such as `Button`, `Card`, `Badge`, `Dialog`), shared variants, and headless utilities.
+- **Root entry (`brutx-ui-vue`)**: Exports foundational components (such as `Button`, `Card`, `Badge`), shared variants, and headless utilities.
 - **Named subpaths (`brutx-ui-vue/<module>`)**: Used to load composite components (such as `Combobox`, `TreeSelect`, `Cascader`, `DataTable`) along with their specialized types and variants, as well as standalone composables (such as `brutx-ui-vue/useReducedMotion`).
 
 <<< @/.vitepress/examples/migration-api.ts#imports{ts}
 
+For a dialog, import the root and trigger from `reka-ui` and the styled parts from BrutxUI.
+
+```ts
+import { DialogRoot, DialogTrigger } from 'reka-ui'
+import { DialogContent, DialogDescription, DialogTitle } from 'brutx-ui-vue/dialog'
+```
+
 ### 2. Best Practices for Props Type Inference
 
-In earlier versions, some components individually exported named types such as `ButtonProps`. Starting from `v0.10.0`, to ensure types always remain synchronized with the single source of truth in component implementations, **it is recommended to use Vue 3's `InstanceType<typeof Component>['$props']`**:
+If your code imported a named props type such as `ButtonProps`, derive the type from the component with `InstanceType<typeof Component>['$props']`.
 
 <<< @/.vitepress/examples/migration-api.ts#props-inference{ts}
 
@@ -42,17 +49,15 @@ In earlier versions, some components individually exported named types such as `
 
 ### Background
 
-In earlier versions, the following 4 selector-related helper functions were inadvertently exposed through the root entry or public subpaths:
+The following selector helpers were removed from the public npm API in `v0.10.0`.
 - `useClearableSelection`
 - `useSelectableTrigger`
 - `useSelectionDisplayText`
 - `useTransferPanelSelection`
 
-These functions are internal implementation details tightly coupled to internal component states. Starting in `v0.10.0`, they have been removed from npm public exports and public subpaths.
-
 ### Migration & Alternatives
 
-Application code should not and does not need to call these internal helpers directly. All selection state management should be performed cleanly via standard `v-model`, props, slots, and events on the corresponding components (`Combobox`, `Cascader`, `TreeSelect`, `Transfer`):
+Use `v-model`, props, slots, and events on `Combobox`, `Cascader`, `TreeSelect`, or `Transfer` to manage selection.
 
 <<< @/.vitepress/examples/migration-api.ts#selector-usage{ts}
 
@@ -65,11 +70,17 @@ Application code should not and does not need to call these internal helpers dir
 
 ### Description
 
-Starting with `v0.9.0`, the `Button` component enforces strict lifecycle and triggering constraints on the glitch effect:
-1. **Explicit Enablement**: You must explicitly specify `effect="glitch"`. Under the default `effect="none"`, the effect will not activate even if `autoplay` is passed or `play()` is called programmatically via a template ref.
-2. **Lifecycle Safeguards**: When a button is `disabled`, `loading`, when the user's OS has `prefers-reduced-motion` enabled, or when deactivated inside `<KeepAlive>`, the effect automatically pauses; unmounting releases all underlying WebGL / Canvas / Audio resources.
+Set `effect="glitch"` on the button. With the default `effect="none"`, neither `glitch-trigger="autoplay"` nor the exposed `play()` method starts playback. Disabled and loading states, reduced motion, and `<KeepAlive>` deactivation suspend playback. Unmounting releases the effect's resources.
 
-<<< @/.vitepress/examples/migration-api.ts#button-effect{ts}
+```vue
+<script setup lang="ts">
+import { Button } from 'brutx-ui-vue'
+</script>
+
+<template>
+  <Button effect="glitch" glitch-trigger="autoplay">Preview effect</Button>
+</template>
+```
 
 For motion-sensitive environments, pair this with the `useReducedMotion` composable for graceful degradation:
 
@@ -80,17 +91,17 @@ For motion-sensitive environments, pair this with the `useReducedMotion` composa
 ## 4. Shared Types in CLI Source Installation Mode
 
 For projects using the CLI (`brutx-vue add <component>`) to copy source code:
-- Shared tree and option types are installed by default under `types/` at the same level as composables (e.g. `src/types/tree.ts`).
-- If `sharedBase` is configured in `components.json`, types are placed under that configured directory's `types/`.
-- When updating source components, use the CLI's diff/update workflow to review upstream updates while preserving your local custom modifications.
+- When `components.json` sets `sharedBase`, shared types are installed in its `types/` subdirectory.
+- Without `sharedBase`, shared types are installed next to the directory resolved from `aliases.composables`, for example in `src/types/` if composables resolve to `src/composables/`.
+- Run `brutx-vue diff <component>` and `brutx-vue update <component> --dry-run` to review upstream changes and see whether any files need conflict resolution.
 
 ---
 
 ## 5. Style Consumption & Performance Costs
 
 BrutxUI delivers styles compiled into a **single consolidated stylesheet**:
-- Importing via subpaths (e.g. `import { Combobox } from 'brutx-ui-vue/combobox'`) reduces the JavaScript dependency closure of your bundle.
-- However, due to the atomic and utility-driven nature of Neo-Brutalist Tailwind CSS v4 design tokens, the stylesheet should be imported once globally:
+- Importing via subpaths (e.g. `import { Combobox } from 'brutx-ui-vue/combobox'`) limits the set of JavaScript modules reachable from that import. Measure the production bundle to see the effect.
+- Import the shared stylesheet once in your app entry.
   ```ts
   import 'brutx-ui-vue/style.css'
   ```
