@@ -39,7 +39,20 @@
 
 写锁按真实项目路径协调。访问同一存储的文件系统适配器共用项目锁。同一目录的写入等待锁释放，嵌套目录间的写入冲突会提示在当前事务结束后重试。同一用户的 CLI 进程使用系统临时目录或 Windows 本地应用数据目录中的固定位置协调范围。适配器的 `rename` 必须拒绝覆盖非空目录。
 
-自动回滚若有路径未恢复，错误会提供 `rollbackFailures` 和可重试回滚的 `transaction`。重试继续恢复待处理的路径。事务创建的目录在清空后清理，目录中另外加入的文件会保留。磁盘目录删除暂存原目录，恢复时保留原文件的元数据和链接关系，遇到同名冲突会保留备份供重试。覆盖项目内符号链接时写入并恢复其真实目标，覆盖硬链接时原地恢复文件内容。原子替换和移除单个硬链接文件会报告写入错误。
+项目事务先登记写入范围，再获取目录内的锁。多个调用等待同一事务时，取消一个等待者只结束该次等待。不同文件可以并行写入，同一文件的多个名称以及父子路径上的操作按序执行。
+
+收到 `FileTransactionError` 时，先查看当前阶段的 `committed`，再决定如何处理返回的 `transaction`。
+
+| 状态 | 处理方式 |
+| --- | --- |
+| `committed: true` | 文件已提交。若有事务句柄，调用 `await error.transaction.commit()` 重试清理备份和释放写锁。 |
+| `committed: false` | 查看 `rollbackFailures` 中的路径或 `rollbackError`。若有事务句柄，排除冲突后调用 `await error.transaction.rollback()` 继续恢复。 |
+
+`writeComponentFiles` 和独立调用的 `ensureUtilsFile` 在自动回滚失败时，会在 `Error` 或 `CliError` 上提供恢复句柄 `transaction`。这两个接口用 `rollbackFailures` 表示失败数量，用 `rollbackFailurePaths` 列出路径。调用方也应检查 `rollbackError`，它表示回滚过程本身遇到了异常。
+
+组件交付和依赖安装分阶段提交。`componentFilesCommitted` 表示组件文件是否已经写入并提交。中断时可沿异常的 `cause` 查看事务详情，再运行 `add` 或 `update` 处理清单中待安装的依赖。诊断修复分批提交时，`previouslyCommittedPaths` 列出已成功提交的路径。
+
+回滚按相反顺序撤销目录移动和后续写入。事务创建的目录仅在清空后移除，其他写入者增加的文件会保留。磁盘目录恢复时保留原文件的元数据和链接关系，同名冲突会保留备份供重试。符号链接写入以实际目标为准。硬链接通过仍指向原文件的名称分块恢复，原子替换和移除单个硬链接会报告写入错误。原地恢复内容后，若当前用户缺少设置时间戳的权限，文件保留系统写入时间。
 
 ---
 
@@ -88,9 +101,11 @@ CLI 在项目的 `.brutx/manifest.json` 中登记组件管理状态，包括项�
 4. **卸载 (`brutx-vue remove`)** 只处理清单中的文件归属。预览和执行均保留未登记文件及其他组件仍需的文件。卸载和升级在清理共享文件时检查项目脚本、Vue 模板和样式中的静态引用。只要保留的样式表仍通过 `url(...)` 使用某项资源，该资源就随样式表保留。手动安装的组件仍可通过 `list`、`info` 和 `diff` 查看，项目自行管理其文件。
 5. **文件恢复 (`brutx-vue doctor --fix`)** 按项目相对路径查找 `installedFiles` 登记的来源。安装时接纳的内容与该文件的上游基线一致时用 `baseline` 恢复，有差异时用 `snapshot` 恢复。存在未决合并冲突、缺少来源记录或原始内容无法取得时，诊断会指出需手工处理的文件。
 
-   `doctor --fix-only inject-css-tokens` 与初始化共用 CSS 规划器。入口缺失时，预览和执行按配置生成入口及相应的内联令牌或独立令牌文件导入。
+   修复前，CLI 在项目写锁内重新核对规则开关、写入目标和对应的文件内容。清理孤立文件还会核对清单归属、现有源码引用和本轮拟恢复的引用。修复过程中已满足的动作会跳过，目标冲突时保留当前文件，重新运行 `doctor` 可以取得最新计划。
 
-   初始化和诊断通过同一规则定位项目工具文件。解析后的别名带 `.ts`、`.js`、`.mts`、`.mjs` 或 `.cjs` 后缀时使用指定文件，省略后缀时按上述顺序查找已有文件。没有现有文件时，使用 `jsconfig.json` 的 JavaScript 项目创建 `.js` 文件，其余项目创建 `.ts` 文件。`doctor --fix-only add-cn-function` 补齐已有工具文件缺失的 `cn` 与 `FOCUS_RING_CLASSES` 导出，保留现有实现、导入以及项目模块解析得到的转导出。生成的 JavaScript 工具函数遵循项目的 ESM 或 CommonJS 格式，并提供严格类型检查所需的 JSDoc。
+   `doctor --fix-only inject-css-tokens` 与初始化共用 CSS 规划器。入口缺失时，预览和执行按配置生成入口及相应的内联令牌或独立令牌文件导入。入口和令牌指向同一文件时使用内联模式，清理指向入口自身的导入。
+
+   初始化、安装、更新和诊断通过同一规则定位项目工具文件。解析后的别名带 `.ts`、`.js`、`.mts`、`.mjs` 或 `.cjs` 后缀时使用指定文件，省略后缀时按上述顺序查找已有文件。没有现有文件时，使用 `jsconfig.json` 的 JavaScript 项目创建 `.js` 文件，其余项目创建 `.ts` 文件。安装和更新在持锁后按项目配置复核文件路径和导入。`doctor --fix-only add-cn-function` 补齐已有工具文件缺失的 `cn` 与 `FOCUS_RING_CLASSES` 导出，保留现有实现、导入以及项目模块解析得到的转导出。生成的 JavaScript 工具函数遵循项目的 ESM 或 CommonJS 格式，并提供严格类型检查所需的 JSDoc。
 6. **项目物料清单 (`brutx-vue doctor --sbom`)** 从安装清单导出 CycloneDX 1.5。CLI 按已登记的工作区与安装目标读取实际可用的直接 npm 依赖，默认安装使用项目目录。待安装目标留在安装清单中。消费端从 `metadata.tools.components` 读取 CLI 身份，并通过 `bom-ref` 关联顶层 `dependencies`。命令参数见 [供应链安全与合规](../../apps/docs/guide/security.md)。
 
 ---
