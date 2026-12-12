@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { h, nextTick } from 'vue'
 import { DialogRoot as Dialog, DialogTrigger } from 'reka-ui'
@@ -126,5 +126,92 @@ it('opens from the keyboard and returns focus to the original preview trigger', 
         await expect.element(lake).toHaveFocus()
     } finally {
         gallery.unmount()
+    }
+})
+
+it('pans the zoomed preview with touch and mouse, then recenters it when zooming out', async () => {
+    const originalViewport = { width: window.innerWidth, height: window.innerHeight }
+    await page.viewport(320, 700)
+    const previewSource = source.replace('160', '800').replace('90', '450')
+    const switched = vi.fn()
+    const wrapper = mount(Image, {
+        props: { src: previewSource, preview: true, previewSrcList: [previewSource, source], onSwitch: switched },
+    })
+    try {
+        await page.getByRole('button', { name: '图片预览' }).click()
+        const image = page.getByTestId('image-viewer-img').element() as HTMLImageElement
+        await image.decode()
+        const zoomIn = page.getByTestId('image-viewer-zoom-in')
+        for (let i = 0; i < 4; i++) await zoomIn.click()
+        await expect.poll(() => image.getBoundingClientRect().width).toBeGreaterThan(320)
+        const canvas = page.getByTestId('image-viewer-canvas').element() as HTMLElement
+        const { x, y, width, height } = canvas.getBoundingClientRect()
+        const start = { clientX: x + width / 2, clientY: y + height / 2 }
+        const translateX = () => new DOMMatrixReadOnly(image.style.transform).m41
+
+        for (const [pointerType, direction] of [['touch', 1], ['mouse', -1]] as const) {
+            const pointer = { ...start, pointerType, pointerId: 1, isPrimary: true, bubbles: true }
+            image.dispatchEvent(new PointerEvent('pointerdown', { ...pointer, buttons: 1 }))
+            const moved = { ...pointer, clientX: start.clientX + width * direction }
+            image.dispatchEvent(new PointerEvent('pointermove', { ...moved, buttons: 1 }))
+            await nextTick()
+            expect(translateX() * direction).toBeGreaterThan(0)
+            image.dispatchEvent(new PointerEvent('pointerup', moved))
+            const released = translateX()
+            image.dispatchEvent(new PointerEvent('pointermove', { ...pointer, buttons: 1 }))
+            await nextTick()
+            expect(translateX()).toBe(released)
+        }
+
+        expect(switched).not.toHaveBeenCalled()
+        const zoomOut = page.getByTestId('image-viewer-zoom-out')
+        for (let i = 0; i < 4; i++) await zoomOut.click()
+        expect(translateX()).toBe(0)
+    } finally {
+        wrapper.unmount()
+        await page.viewport(originalViewport.width, originalViewport.height)
+    }
+})
+
+it.each([-1, 1])('keeps the zoomed image inside a narrower preview after panning to edge %s', async (direction) => {
+    const originalViewport = { width: window.innerWidth, height: window.innerHeight }
+    await page.viewport(1440, 700)
+    const previewSource = source.replace('160', '1600').replace('90', '640')
+    const wrapper = mount(Image, { props: { src: previewSource, preview: true } })
+    try {
+        await page.getByRole('button', { name: '图片预览' }).click()
+        const image = page.getByTestId('image-viewer-img').element() as HTMLImageElement
+        const canvas = page.getByTestId('image-viewer-canvas').element() as HTMLElement
+        await image.decode()
+        const zoomIn = page.getByTestId('image-viewer-zoom-in')
+        for (let i = 0; i < 4; i++) await zoomIn.click()
+        await expect.poll(() => image.getBoundingClientRect().width).toBeGreaterThan(canvas.clientWidth * 2)
+
+        const { x, y, width, height } = canvas.getBoundingClientRect()
+        const pointer = {
+            pointerType: 'mouse', pointerId: 1, isPrimary: true, bubbles: true,
+            clientX: x + width / 2, clientY: y + height / 2,
+        }
+        image.dispatchEvent(new PointerEvent('pointerdown', { ...pointer, buttons: 1 }))
+        const edge = { ...pointer, clientX: pointer.clientX + width * direction }
+        image.dispatchEvent(new PointerEvent('pointermove', { ...edge, buttons: 1 }))
+        await nextTick()
+        const wideOffset = new DOMMatrixReadOnly(image.style.transform).m41 * direction
+        expect(wideOffset).toBeGreaterThan(320)
+        image.dispatchEvent(new PointerEvent('pointerup', edge))
+
+        await page.viewport(320, 700)
+        await expect.poll(() => new DOMMatrixReadOnly(image.style.transform).m41 * direction).toBeLessThan(wideOffset)
+        const imageCoversPreview = () => {
+            const preview = canvas.getBoundingClientRect()
+            const painted = image.getBoundingClientRect()
+            const innerLeft = preview.left + canvas.clientLeft
+            const innerRight = innerLeft + canvas.clientWidth
+            return painted.left <= innerLeft + 1 && painted.right >= innerRight - 1
+        }
+        await expect.poll(imageCoversPreview).toBe(true)
+    } finally {
+        wrapper.unmount()
+        await page.viewport(originalViewport.width, originalViewport.height)
     }
 })

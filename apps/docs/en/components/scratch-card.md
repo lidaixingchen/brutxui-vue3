@@ -8,6 +8,8 @@ translated: true
 
 Neobrutalist-style scratch card component that uses HTML5 Canvas overlay on top of the content, drawing a mottled stripe layer. After the user erases a certain area with mouse/finger, the Canvas fades out and is destroyed, fully revealing the Vue content in the slot.
 
+Use `v-show` to hide and show the same scratch card while preserving progress. Scratched areas scale with the overlay when the container resizes.
+
 ## Demo
 
 <ComponentPreview>

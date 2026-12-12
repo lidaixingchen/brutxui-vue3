@@ -215,6 +215,7 @@ const inputStyle = computed(() => {
             :value="sliderValue"
             :disabled="disabled"
             :aria-label="t('beforeAfter.comparisonSlider')"
+            :dir="orientation === 'horizontal' ? 'ltr' : undefined"
             :class="inputClasses"
             :style="inputStyle"
             :orient="orientation === 'vertical' ? 'vertical' : undefined"

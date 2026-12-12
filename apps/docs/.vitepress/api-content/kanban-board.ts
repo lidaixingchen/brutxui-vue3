@@ -9,7 +9,7 @@ const content = {
                 class: { zh: '合并到横向排列各列的看板容器上的自定义 CSS 类。', en: 'Custom CSS classes merged onto the board container that arranges columns horizontally.' },
             },
             events: {
-                'update:modelValue': { zh: '有效卡片移动或列排序后发出新的列数组，先于对应的移动事件发出。', en: 'Emits a new column array after a successful card move or column reorder, before the corresponding move event.' },
+                'update:modelValue': { zh: '提交有效卡片移动或列排序时发出新的列数组，先于对应的移动事件。键盘抓取时的预览仅在放下后提交。', en: 'Emits a new column array when a valid card move or column reorder is committed, before the corresponding move event. Keyboard previews commit when the card is dropped.' },
                 'card-move': { zh: '卡片通过鼠标、键盘或实例方法成功移动后发出卡片 id、来源列 id 和目标列 id；同列排序时两列 id 相同。', en: 'Emits the card ID, source column ID, and target column ID after a successful mouse, keyboard, or instance-method move. Both column IDs are equal for reordering within one column.' },
                 'card-click': { zh: '点击卡片或聚焦后按 Enter 时发出卡片与列 id；卡片拖拽期间不会发出。Space 用于抓取与放下卡片。', en: 'Emits the card and column ID on a click or Enter while focused. It is suppressed during card dragging; Space grabs or releases the card.' },
                 'column-move': { zh: '拖拽列标题或调用 moveColumn 成功排序后发出列 id、原索引与新索引，索引从 0 开始。', en: 'Emits the column ID and old/new zero-based indices after a successful header drag reorder or moveColumn call.' },
@@ -30,7 +30,7 @@ const content = {
             kind: 'slots',
             type: '{ columnId: string }',
             origin: 'supplement',
-            source: { file: 'packages/ui/src/components/kanban/KanbanBoard.vue', line: 360 },
+            source: { file: 'packages/ui/src/components/kanban/KanbanBoard.vue', line: 513 },
             description: {
                 'zh-CN': '替换指定列底部的添加卡片入口，接收该列 id。未提供时渲染 outline、sm 的 Button，点击后发出 add-card。',
                 en: 'Replaces the add-card entry at the bottom of the named column and receives its ID. By default, an outline, sm Button emits add-card when clicked.',

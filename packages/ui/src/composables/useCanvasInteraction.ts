@@ -57,19 +57,21 @@ export function useCanvasInteraction(options: UseCanvasInteractionOptions): UseC
         const container = containerRef.value
         const canvas = canvasRef.value
         if (!container || !canvas) return
+        const rect = container.getBoundingClientRect()
+        const dpr = getDevicePixelRatio()
+        const width = Math.floor(rect.width * dpr)
+        const height = Math.floor(rect.height * dpr)
+
+        // 隐藏容器时保留最近一次可绘制的位图和刮除基准。
+        if (width <= 0 || height <= 0) return
 
         // 用内部 initialized 标志判断是否已初始化，而不是依赖 canvas.style 是否被显式设置：
         // 模板/外部若给 canvas 预设了内联宽高（如 style="width:100%;height:100%"），
         // style 判断会把首次调用的空画布误当作"旧内容"，导致 drawOverlay 永远不被调用。
         let tempCanvas: HTMLCanvasElement | null = null
         let hasOldContent = false
-        let oldDpr = getDevicePixelRatio()
         if (initialized) {
             const oldCtx = getCanvas2DContext(canvas)
-            const parsedStyleWidth = parseFloat(canvas.style.width)
-            oldDpr = (oldCtx && canvas.width > 0 && Number.isFinite(parsedStyleWidth) && parsedStyleWidth > 0)
-                ? canvas.width / parsedStyleWidth
-                : getDevicePixelRatio()
             if (oldCtx && canvas.width > 0 && canvas.height > 0) {
                 try {
                     tempCanvas = createCanvasElement()
@@ -91,11 +93,8 @@ export function useCanvasInteraction(options: UseCanvasInteractionOptions): UseC
             }
         }
 
-        const rect = container.getBoundingClientRect()
-        const dpr = getDevicePixelRatio()
-
-        canvas.width = rect.width * dpr
-        canvas.height = rect.height * dpr
+        canvas.width = width
+        canvas.height = height
         canvas.style.width = `${rect.width}px`
         canvas.style.height = `${rect.height}px`
 
@@ -107,7 +106,7 @@ export function useCanvasInteraction(options: UseCanvasInteractionOptions): UseC
 
             if (hasOldContent && tempCanvas) {
                 // 恢复之前保存的内容，保留用户已刮除的进度
-                ctx.value.drawImage(tempCanvas, 0, 0, tempCanvas.width / oldDpr, tempCanvas.height / oldDpr, 0, 0, w, h)
+                ctx.value.drawImage(tempCanvas, 0, 0, w, h)
             } else {
                 // 首次初始化或画布尚未实际绘制过覆盖层时，绘制覆盖层
                 drawOverlay(ctx.value, w, h)

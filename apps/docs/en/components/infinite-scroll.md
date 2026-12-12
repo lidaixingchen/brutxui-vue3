@@ -21,90 +21,75 @@ Automatically load more data when scrolling to the bottom. Uses `IntersectionObs
 
 ```vue
 <script setup>
-import { ref } from 'vue'
-import { InfiniteScroll } from 'brutx-ui-vue'
+import { nextTick, ref } from 'vue'
+import { Button, InfiniteScroll } from 'brutx-ui-vue'
 
-const items = ref(Array.from({ length: 20 }, (_, i) => `Item ${i + 1}`))
-const loading = ref(false)
+const INITIAL_ITEMS = 20
+const PAGE_SIZE = 10
+const TOTAL_ITEMS = 50
+const scrollRef = ref(null)
+const items = ref(Array.from({ length: INITIAL_ITEMS }, (_, index) => `Item ${index + 1}`))
+const hasMore = ref(true)
+const loadFailed = ref(false)
+
+// Replace this function with your paginated API in production.
+async function fetchPage(offset) {
+    const length = Math.min(PAGE_SIZE, TOTAL_ITEMS - offset)
+    return {
+        items: Array.from({ length }, (_, index) => `Item ${offset + index + 1}`),
+        hasMore: offset + length < TOTAL_ITEMS,
+    }
+}
 
 async function loadMore() {
-    loading.value = true
-    // Simulate API call
-    await new Promise(resolve => setTimeout(resolve, 1000))
-    const newItems = Array.from(
-        { length: 10 },
-        (_, i) => `Item ${items.value.length + i + 1}`
-    )
-    items.value.push(...newItems)
-    loading.value = false
+    try {
+        const page = await fetchPage(items.value.length)
+        items.value.push(...page.items)
+        hasMore.value = page.hasMore
+    } catch {
+        loadFailed.value = true
+    } finally {
+        await nextTick()
+        scrollRef.value?.resetLoading()
+    }
 }
 </script>
 
 <template>
-    <InfiniteScroll @load="loadMore">
+    <InfiniteScroll
+        ref="scrollRef"
+        :disabled="!hasMore || loadFailed"
+        @load="loadMore"
+    >
         <div v-for="item in items" :key="item" class="p-4 border-b">
             {{ item }}
         </div>
     </InfiniteScroll>
+    <div v-if="loadFailed">
+        Loading failed. <Button @click="loadFailed = false">Retry</Button>
+    </div>
+    <p v-else-if="!hasMore">All items loaded.</p>
 </template>
 ```
 
+After appending a page, wait for the list and `disabled` binding to update with `nextTick()`, then call `resetLoading()` to finish the current load. On failure, automatic loading pauses until the user chooses Retry. Keep the component disabled once all items have loaded.
+
 ### With Custom Loading
 
+Keep the pagination example above, add `Spinner` to the imports from `brutx-ui-vue`, and insert this slot inside `<InfiniteScroll>`. Keep `ref="scrollRef"` and `loadMore()` from the example so that `loadMore()` clears the loading state after every page.
+
 ```vue
-<script setup>
-import { ref } from 'vue'
-import { InfiniteScroll, Spinner } from 'brutx-ui-vue'
-
-const items = ref([])
-
-async function loadMore() {
-    // Load data
-}
-</script>
-
-<template>
-    <InfiniteScroll @load="loadMore">
-        <div v-for="item in items" :key="item.id">
-            {{ item.name }}
-        </div>
-
-        <template #loading>
-            <div class="flex items-center justify-center py-4">
-                <Spinner size="sm" />
-                <span class="ml-2">Loading more...</span>
-            </div>
-        </template>
-    </InfiniteScroll>
+<template #loading>
+    <div class="flex items-center justify-center py-4">
+        <Spinner size="sm" />
+        <span class="ml-2">Loading more...</span>
+    </div>
 </template>
 ```
 
 ### Disabled State
 
-```vue
-<script setup>
-import { ref } from 'vue'
-import { InfiniteScroll } from 'brutx-ui-vue'
-
-const items = ref([])
-const hasMore = ref(true)
-
-async function loadMore() {
-    if (!hasMore.value) return
-    // Load data...
-    // If no more data:
-    // hasMore.value = false
-}
-</script>
-
-<template>
-    <InfiniteScroll :disabled="!hasMore" @load="loadMore">
-        <div v-for="item in items" :key="item.id">
-            {{ item.name }}
-        </div>
-    </InfiniteScroll>
-</template>
-```
+The pagination example above pauses loading with `:disabled="!hasMore || loadFailed"`. After receiving a page, update the pagination state from the response's `hasMore`, wait for the view to update, and call `resetLoading()`. Scrolling to the bottom can load another page as long as more data is available. Choose Retry to resume pagination after a failure. Requests stop when the list is complete.
 
 ## API Reference
 

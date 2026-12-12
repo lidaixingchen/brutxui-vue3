@@ -1,14 +1,19 @@
 <script setup lang="ts">
-import { ref, computed, nextTick, watch, onMounted, onUnmounted, useAttrs } from 'vue'
+import { ref, shallowRef, computed, nextTick, watch, onMounted, onUnmounted, useAttrs } from 'vue'
 import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle } from 'reka-ui'
 import { X, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, RotateCw, RotateCcw, FlipHorizontal } from '@lucide/vue'
 import { Button } from '@/components/button'
 import { cn } from '@/lib/utils'
 import { Z_INDEX } from '@/lib/z-index'
-import { getDocument, getIntersectionObserverCtor } from '@/lib/env'
+import { getIntersectionObserverCtor, getResizeObserverCtor } from '@/lib/env'
 import { useLocale } from '@/composables/useLocale'
 
 const { t } = useLocale()
+
+const DEFAULT_SCALE = 1
+const MIN_SCALE = 0.2
+const MAX_SCALE = 10
+const QUARTER_TURN = 90
 
 interface ImageProps {
     src: string
@@ -83,17 +88,22 @@ const boundPreviewIndex = (index: number) =>
 const currentIndex = ref(boundPreviewIndex(props.initialIndex))
 
 // 变换状态
-const scale = ref(1)
+const previewImageRef = ref<HTMLImageElement | null>(null)
+const scale = ref(DEFAULT_SCALE)
 const rotate = ref(0)
 const isFlipped = ref(false)
 const offset = ref({ x: 0, y: 0 })
 
-// 拖拽状态
-let startX = 0
-let startY = 0
-let initialX = 0
-let initialY = 0
-let isDragging = false
+interface PreviewDrag {
+    pointerId: number
+    startX: number
+    startY: number
+    initialX: number
+    initialY: number
+    document: Document
+}
+
+const drag = shallowRef<PreviewDrag | null>(null)
 
 const canLoad = computed(() => props.loading !== 'lazy' || isInView.value)
 const hasError = computed(() => request.value.status === 'error')
@@ -117,11 +127,20 @@ const previewImageStyle = computed(() => {
     }
 })
 
+const previewImageClasses = computed(() =>
+    cn(
+        'max-w-full max-h-[70vh] select-none touch-none',
+        drag.value
+            ? 'cursor-grabbing'
+            : 'cursor-grab transition-transform duration-100 ease-out motion-reduce:transition-none',
+    ),
+)
+
 const currentPreviewSrc = computed(() => props.previewSrcList[currentIndex.value] ?? props.src)
 
 // 重置变换状态
 const resetTransform = () => {
-    scale.value = 1
+    scale.value = DEFAULT_SCALE
     rotate.value = 0
     isFlipped.value = false
     offset.value = { x: 0, y: 0 }
@@ -276,56 +295,100 @@ const nextImage = () => switchImage(1)
 
 // 变换操作
 const zoomIn = () => {
-    scale.value = Math.min(10, scale.value * props.zoomRate)
+    scale.value = Math.min(MAX_SCALE, scale.value * props.zoomRate)
 }
 
 const zoomOut = () => {
-    scale.value = Math.max(0.2, scale.value / props.zoomRate)
+    scale.value = Math.max(MIN_SCALE, scale.value / props.zoomRate)
 }
 
 const rotateLeft = () => {
-    rotate.value -= 90
+    rotate.value -= QUARTER_TURN
 }
 
 const rotateRight = () => {
-    rotate.value += 90
+    rotate.value += QUARTER_TURN
 }
 
 const flipHorizontal = () => {
     isFlipped.value = !isFlipped.value
 }
 
-// 拖拽逻辑
-const handleDragStart = (e: MouseEvent) => {
-    e.preventDefault()
-    isDragging = true
-    startX = e.clientX
-    startY = e.clientY
-    initialX = offset.value.x
-    initialY = offset.value.y
-    getDocument()?.addEventListener('mousemove', handleDragMove)
-    getDocument()?.addEventListener('mouseup', handleDragEnd)
-}
-
-const handleDragMove = (e: MouseEvent) => {
-    if (!isDragging) return
-    const dx = e.clientX - startX
-    const dy = e.clientY - startY
-    offset.value = {
-        x: initialX + dx,
-        y: initialY + dy,
+function constrainOffset(x: number, y: number) {
+    const image = previewImageRef.value
+    const canvas = image?.parentElement
+    if (!image || !canvas) return { x: 0, y: 0 }
+    const isSideways = rotate.value % (2 * QUARTER_TURN) !== 0
+    const width = isSideways ? image.offsetHeight : image.offsetWidth
+    const height = isSideways ? image.offsetWidth : image.offsetHeight
+    const maxX = Math.max(0, (width * scale.value - canvas.clientWidth) / 2)
+    const maxY = Math.max(0, (height * scale.value - canvas.clientHeight) / 2)
+    return {
+        x: Math.min(maxX, Math.max(-maxX, x)),
+        y: Math.min(maxY, Math.max(-maxY, y)),
     }
 }
 
-// 统一清理拖拽监听：关闭预览或切换图片中断拖拽时也须调用，
-// 否则 document 级监听残留会基于过期基线继续更新 offset
-const endDrag = () => {
-    isDragging = false
-    getDocument()?.removeEventListener('mousemove', handleDragMove)
-    getDocument()?.removeEventListener('mouseup', handleDragEnd)
+function constrainCurrentOffset() {
+    const current = offset.value
+    const next = constrainOffset(current.x, current.y)
+    if (next.x !== current.x || next.y !== current.y) offset.value = next
 }
 
-const handleDragEnd = () => endDrag()
+watch([scale, rotate], constrainCurrentOffset)
+
+watch(previewImageRef, (image, _, onCleanup) => {
+    const canvas = image?.parentElement
+    const Observer = getResizeObserverCtor()
+    if (!image || !canvas || !Observer) return
+
+    const observer = new Observer(constrainCurrentOffset)
+    observer.observe(image)
+    observer.observe(canvas)
+    onCleanup(() => observer.disconnect())
+}, { flush: 'post' })
+
+function handleDragStart(event: PointerEvent) {
+    const image = previewImageRef.value
+    if (!image || drag.value || !event.isPrimary || event.button !== 0) return
+    event.preventDefault()
+    drag.value = {
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        initialX: offset.value.x,
+        initialY: offset.value.y,
+        document: image.ownerDocument,
+    }
+    image.ownerDocument.addEventListener('pointermove', handleDragMove)
+    image.ownerDocument.addEventListener('pointerup', handleDragEnd)
+    image.ownerDocument.addEventListener('pointercancel', handleDragEnd)
+}
+
+function handleDragMove(event: PointerEvent) {
+    const current = drag.value
+    if (event.pointerId !== current?.pointerId) return
+    if (event.buttons === 0) {
+        endDrag()
+        return
+    }
+    offset.value = constrainOffset(
+        current.initialX + event.clientX - current.startX,
+        current.initialY + event.clientY - current.startY,
+    )
+}
+
+function endDrag() {
+    const document = drag.value?.document
+    drag.value = null
+    document?.removeEventListener('pointermove', handleDragMove)
+    document?.removeEventListener('pointerup', handleDragEnd)
+    document?.removeEventListener('pointercancel', handleDragEnd)
+}
+
+function handleDragEnd(event: PointerEvent) {
+    if (event.pointerId === drag.value?.pointerId) endDrag()
+}
 
 const handleKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'ArrowLeft') {
@@ -422,8 +485,7 @@ onUnmounted(() => {
     if (observer) {
         observer.disconnect()
     }
-    getDocument()?.removeEventListener('mousemove', handleDragMove)
-    getDocument()?.removeEventListener('mouseup', handleDragEnd)
+    endDrag()
 })
 
 const attrs = useAttrs()
@@ -547,12 +609,15 @@ const rootClasses = computed(() =>
                     data-testid="image-viewer-canvas"
                 >
                     <img
+                        ref="previewImageRef"
                         :src="currentPreviewSrc"
                         :alt="alt || t('image.preview')"
                         data-testid="image-viewer-img"
-                        class="max-w-full max-h-[70vh] select-none transition-transform duration-100 ease-out cursor-grab active:cursor-grabbing"
+                        :class="previewImageClasses"
                         :style="previewImageStyle"
-                        @mousedown="handleDragStart"
+                        draggable="false"
+                        @pointerdown="handleDragStart"
+                        @load="constrainCurrentOffset"
                     >
                 </div>
 

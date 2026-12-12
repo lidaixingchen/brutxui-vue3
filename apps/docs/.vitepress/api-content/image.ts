@@ -12,7 +12,7 @@ const content = {
                 initialIndex: { zh: '设置从 0 开始的预览索引，并限制在列表范围内。打开时优先选择列表中与 src 匹配的图片。', en: 'Sets the zero-based preview index, clamped to the list bounds. When opening, the viewer selects the matching src entry first if present.' },
                 hideOnClickModal: { zh: '启用后，点击预览遮罩关闭预览；关闭时焦点会归还到打开预览前的元素。', en: 'When enabled, clicking the preview backdrop closes the viewer and returns focus to the element that opened it.' },
                 zoomRate: { zh: '设置每次放大或缩小操作所用的缩放倍率。', en: 'Sets the multiplier applied by each zoom-in or zoom-out action.' },
-                preview: { zh: '启用图片预览器及其缩放、拖拽和多图切换交互。', en: 'Enables the image preview viewer with zoom, drag, and multi-image navigation.' },
+                preview: { zh: '启用图片预览器及其缩放、鼠标或单指平移和多图切换交互。', en: 'Enables the image viewer with zoom, mouse or single-finger panning, and multi-image navigation.' },
                 fallback: { zh: '主图加载失败后尝试的备用图片 URL。主图与备用图指向同一 URL 时共用加载结果。主图失败后更换备用 URL 会加载新的备用图。', en: 'A fallback image URL used after the primary image fails. The primary and fallback share a load result when both resolve to the same URL. Changing the fallback URL after the primary fails loads the new fallback.' },
                 loading: { zh: '选择 eager 立即加载或 lazy 在元素接近视口时通过 IntersectionObserver 延迟加载。', en: 'Selects eager loading or lazy loading, which uses IntersectionObserver to defer loading until the image approaches the viewport.' },
             },

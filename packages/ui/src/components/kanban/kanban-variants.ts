@@ -1,5 +1,5 @@
 import { cva } from 'class-variance-authority';
-import { brutalHoverLift, brutalPress } from '@/lib/brutal-interaction-variants'
+import { brutalHoverLift, brutalPress, brutalPressTarget } from '@/lib/brutal-interaction-variants'
 
 export const kanbanColumnVariants = cva(
     [
@@ -52,9 +52,10 @@ export const kanbanCardVariants = cva(
         'border-3 border-brutal shadow-brutal rounded-brutal',
         'bg-brutal-bg px-3 py-2',
         'cursor-grab active:cursor-grabbing', /* 组件私有：拖拽抓取状态语义，不抽取 */
-        'transition-all duration-150',
+        'transition-all duration-150 motion-reduce:transition-none',
         brutalHoverLift,
         brutalPress,
+        brutalPressTarget,
     ],
     {
         variants: {

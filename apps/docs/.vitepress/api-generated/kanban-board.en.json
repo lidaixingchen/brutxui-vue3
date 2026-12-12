@@ -29,7 +29,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/kanban/KanbanBoard.vue",
-            "line": 16
+            "line": 17
           },
           "origin": "declared",
           "required": true,
@@ -53,7 +53,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/kanban/KanbanBoard.vue",
-            "line": 17
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -79,7 +79,7 @@
               }
             ]
           },
-          "description": "Emits a new column array after a successful card move or column reorder, before the corresponding move event.",
+          "description": "Emits a new column array when a valid card move or column reorder is committed, before the corresponding move event. Keyboard previews commit when the card is dropped.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/kanban/KanbanBoard.vue"
@@ -174,7 +174,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/kanban/KanbanBoard.vue",
-            "line": 323
+            "line": 417
           },
           "origin": "declared",
           "nullable": false,
@@ -193,7 +193,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/kanban/KanbanBoard.vue",
-            "line": 326
+            "line": 423
           },
           "origin": "declared",
           "nullable": false,
@@ -212,7 +212,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/kanban/KanbanBoard.vue",
-            "line": 329
+            "line": 426
           },
           "origin": "declared",
           "nullable": false,
@@ -237,7 +237,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/kanban/KanbanBoard.vue",
-            "line": 330
+            "line": 427
           },
           "origin": "declared",
           "nullable": false,
@@ -262,7 +262,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/kanban/KanbanBoard.vue",
-            "line": 331
+            "line": 428
           },
           "origin": "declared",
           "nullable": false,
@@ -281,7 +281,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/kanban/KanbanBoard.vue",
-            "line": 360
+            "line": 513
           },
           "origin": "supplement"
         }

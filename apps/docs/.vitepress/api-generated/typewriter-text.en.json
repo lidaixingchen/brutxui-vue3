@@ -145,7 +145,7 @@
             ],
             "references": []
           },
-          "description": "Shows the typing cursor; in non-loop mode it hides after typing completes.",
+          "description": "Shows the typing cursor. With reduced motion, the cursor stays still before typing begins.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/typewriter-text/TypewriterText.vue",

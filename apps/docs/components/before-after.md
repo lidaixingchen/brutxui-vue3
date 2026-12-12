@@ -55,7 +55,7 @@ const modified = '/images/after.jpg'
 
 | 变体 | 说明 |
 |------|------|
-| `horizontal` | 默认方向，左右拖拽分割线 |
+| `horizontal` | 左右拖拽分割线，0 在左端、100 在右端。RTL 页面中的两端含义相同 |
 | `vertical` | 垂直方向，上下拖拽分割线，裁剪从下到上进行 |
 
 ## API 参考

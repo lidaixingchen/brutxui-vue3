@@ -1,4 +1,4 @@
-import { describe, expect, it, onTestFinished } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import { defineComponent, h, nextTick, provide, ref } from 'vue'
 import { LOCALE_INJECTION_KEY } from '@/composables/useLocale'
@@ -17,6 +17,7 @@ function mountBoard(resolveUpdate: (requested: KanbanColumn[]) => KanbanColumn[]
         { id: 'doing', title: 'Doing', cards: [] },
         { id: 'done', title: 'Done', cards: [] },
     ])
+    const cardMove = vi.fn()
     const board = mount(defineComponent({
         setup() {
             provide(LOCALE_INJECTION_KEY, en)
@@ -26,6 +27,7 @@ function mountBoard(resolveUpdate: (requested: KanbanColumn[]) => KanbanColumn[]
                     const resolved = resolveUpdate(requested)
                     if (resolved) columns.value = resolved
                 },
+                onCardMove: cardMove,
             })
         },
     }))
@@ -51,18 +53,19 @@ function mountBoard(resolveUpdate: (requested: KanbanColumn[]) => KanbanColumn[]
         expect(trustedKeys).toEqual([' ', moveKey.slice(1, -1)])
     }
 
-    return { grabAndMove, cardElement, heading, cardIds, status }
+    return { grabAndMove, cardElement, heading, cardIds, status, columns, cardMove }
 }
 
 describe('KanbanBoard 键盘移动后的焦点与实时播报', () => {
-    it('保留父级拒绝移动时的原卡片焦点和抓取提示', async () => {
+    it('父级拒绝放下时将焦点还给原卡片', async () => {
         const board = mountBoard(() => {})
 
         await board.grabAndMove('{ArrowRight}')
+        await userEvent.keyboard('[Space]')
         expect(board.cardIds('todo')).toEqual(['task', 'sibling'])
         expect(board.cardIds('doing')).toEqual([])
         expect(document.activeElement).toBe(board.cardElement())
-        expect(board.status()).toBe(en.kanban.cardGrabbed)
+        expect(board.status()).toBe(en.kanban.cardReleased)
     })
 
     it('按父级最终指定的列恢复焦点并播报实际列名', async () => {
@@ -73,27 +76,30 @@ describe('KanbanBoard 键盘移动后的焦点与实时播报', () => {
         }))
 
         await board.grabAndMove('{ArrowRight}')
+        await userEvent.keyboard('[Space]')
         expect(board.cardIds('doing')).toEqual([])
         expect(board.cardIds('done')).toEqual(['task'])
         expect(document.activeElement).toBe(board.cardElement())
         expect(board.status()).toBe('Card moved to Reviewed')
     })
 
-    it('卡片删除时将焦点还给原列标题并保留抓取提示', async () => {
+    it('父级删除放下的卡片时将焦点还给原列标题', async () => {
         const board = mountBoard(requested => requested.map(column => ({
             ...column, cards: column.cards.filter(item => item.id !== card.id),
         })))
 
         await board.grabAndMove('{ArrowRight}')
+        await userEvent.keyboard('[Space]')
         expect(board.cardElement()).toBeNull()
         expect(document.activeElement).toBe(board.heading('todo'))
-        expect(board.status()).toBe(en.kanban.cardGrabbed)
+        expect(board.status()).toBe(en.kanban.cardReleased)
     })
 
     it('实际同列换位后让焦点跟随卡片并播报移动', async () => {
         const board = mountBoard(requested => requested)
 
         await board.grabAndMove('{ArrowDown}')
+        await userEvent.keyboard('[Space]')
         expect(board.cardIds('todo')).toEqual(['sibling', 'task'])
         expect(document.activeElement).toBe(board.cardElement())
         expect(board.status().replace('\u200B', '')).toBe(en.kanban.cardMoved)
@@ -146,4 +152,109 @@ it.each([false, true])('同批接受甲卡并拒绝丙卡时播报实际移动�
     expect(columns.value.map(col => col.cards.map(item => item.id))).toEqual(requested)
     expect(document.activeElement).toBe(lastCard)
     expect(status.textContent?.trim()).toBe('Card moved to Beta')
+})
+
+it.each(['{ArrowRight}', '{ArrowDown}'] as const)('预览 %s 后取消，恢复卡片位置及焦点', async (key) => {
+    const updates = vi.fn((requested: KanbanColumn[]) => requested)
+    const board = mountBoard(updates)
+
+    await board.grabAndMove(key)
+    if (key === '{ArrowRight}') expect(board.cardIds('doing')).toEqual(['task'])
+    else expect(board.cardIds('todo')).toEqual(['sibling', 'task'])
+    expect(updates).not.toHaveBeenCalled()
+
+    await userEvent.keyboard('{Escape}')
+    expect(board.cardIds('todo')).toEqual(['task', 'sibling'])
+    expect(board.cardIds('doing')).toEqual([])
+    expect(board.cardElement()).toHaveFocus()
+    expect(board.cardElement()).not.toHaveAttribute('aria-grabbed')
+    expect(updates).not.toHaveBeenCalled()
+    expect(board.cardMove).not.toHaveBeenCalled()
+})
+
+it('取消预览时保留父级在同列插入的卡片与新顺序', async () => {
+    const updates = vi.fn((requested: KanbanColumn[]) => requested)
+    const board = mountBoard(updates)
+    await board.grabAndMove('{ArrowRight}')
+
+    const addedCard = { id: 'new', title: 'New task' }
+    board.columns.value[0]!.cards = [addedCard, siblingCard, card]
+    await nextTick()
+    expect(board.cardIds('todo')).toEqual(['new', 'sibling'])
+    expect(board.cardIds('doing')).toEqual(['task'])
+
+    await userEvent.keyboard('{Escape}')
+    expect(board.cardIds('todo')).toEqual(['new', 'sibling', 'task'])
+    expect(board.cardIds('doing')).toEqual([])
+    expect(board.cardElement()).toHaveFocus()
+    expect(updates).not.toHaveBeenCalled()
+    expect(board.cardMove).not.toHaveBeenCalled()
+})
+
+it('多步预览后提交一次最终位置，并保留父级新增的数据', async () => {
+    const updates = vi.fn((requested: KanbanColumn[]) => requested)
+    const board = mountBoard(updates)
+    await board.grabAndMove('{ArrowRight}')
+    await userEvent.keyboard('{ArrowRight}')
+    board.columns.value[1]!.cards.push({ id: 'new', title: 'New task' })
+    await nextTick()
+
+    await userEvent.keyboard('[Space]')
+    expect(board.cardIds('todo')).toEqual(['sibling'])
+    expect(board.cardIds('doing')).toEqual(['new'])
+    expect(board.cardIds('done')).toEqual(['task'])
+    expect(board.cardElement()).toHaveFocus()
+    expect(updates).toHaveBeenCalledTimes(1)
+    expect(board.cardMove).toHaveBeenCalledExactlyOnceWith('task', 'todo', 'done')
+})
+
+it('父级移动抓取中的卡片时结束预览并聚焦最新卡片', async () => {
+    const updates = vi.fn((requested: KanbanColumn[]) => requested)
+    const board = mountBoard(updates)
+    await board.grabAndMove('{ArrowRight}')
+
+    board.columns.value[0]!.cards = [siblingCard]
+    board.columns.value[2]!.cards = [card]
+    await nextTick()
+    expect(board.cardIds('doing')).toEqual([])
+    expect(board.cardIds('done')).toEqual(['task'])
+    await expect.poll(() => document.activeElement).toBe(board.cardElement())
+    expect(board.cardElement()).not.toHaveAttribute('aria-grabbed')
+
+    await userEvent.keyboard('{Escape}')
+    expect(board.cardIds('done')).toEqual(['task'])
+    expect(updates).not.toHaveBeenCalled()
+    expect(board.cardMove).not.toHaveBeenCalled()
+})
+
+it.each([
+    { arrow: '{ArrowDown}', shift: true, original: [card, siblingCard] },
+    { arrow: '{ArrowUp}', shift: false, original: [siblingCard, card] },
+])('从 $arrow 预览位置 Tab 离开时取消预览并恢复鼠标拖拽', async ({ arrow, shift, original }) => {
+    const updates = vi.fn((requested: KanbanColumn[]) => requested)
+    const board = mountBoard(updates)
+    board.columns.value[0]!.cards = original
+    await nextTick()
+    board.cardElement()?.focus()
+    await userEvent.keyboard('[Space]')
+    await userEvent.keyboard(arrow)
+    const originalOrder = original.map(item => item.id)
+    expect(board.cardIds('todo')).toEqual([...originalOrder].reverse())
+    expect(board.cardElement()).toHaveFocus()
+
+    await userEvent.tab({ shift })
+    const sibling = document.activeElement as HTMLElement
+    expect(sibling.dataset.cardId).toBe('sibling')
+    const orderAfterTab = board.cardIds('todo')
+    const mouseDragEnabled = board.cardElement()?.draggable && sibling.draggable
+    const initialCardReleased = !board.cardElement()?.hasAttribute('aria-grabbed')
+
+    await userEvent.keyboard('[Space]')
+    expect(updates).not.toHaveBeenCalled()
+    expect(board.cardMove).not.toHaveBeenCalled()
+    expect(orderAfterTab).toEqual(originalOrder)
+    expect(initialCardReleased).toBe(true)
+    expect(mouseDragEnabled).toBe(true)
+    expect(sibling).toHaveFocus()
+    expect(sibling).toHaveAttribute('aria-grabbed', 'true')
 })

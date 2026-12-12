@@ -56,7 +56,7 @@ Switch the divider direction via the `orientation` prop. Default `horizontal` is
 
 | Variant | Description |
 |------|------|
-| `horizontal` | Default direction, left-right drag divider |
+| `horizontal` | Drag the divider horizontally. The left end is 0 and the right end is 100, including on RTL pages |
 | `vertical` | Vertical direction, up-down drag divider, clipping proceeds from bottom to top |
 
 ## API Reference

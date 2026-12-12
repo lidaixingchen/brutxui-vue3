@@ -595,6 +595,8 @@ describe('KanbanBoard', () => {
 
             // Move down
             await card.trigger('keydown', { key: 'ArrowDown' })
+            expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+            await wrapper.get('[data-card-id="c1"]').trigger('keydown', { key: ' ' })
 
             const events = wrapper.emitted('update:modelValue')
             expect(events).toBeTruthy()
@@ -612,6 +614,8 @@ describe('KanbanBoard', () => {
 
             // Move up
             await card.trigger('keydown', { key: 'ArrowUp' })
+            expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+            await wrapper.get('[data-card-id="c2"]').trigger('keydown', { key: ' ' })
 
             const events = wrapper.emitted('update:modelValue')
             expect(events).toBeTruthy()
@@ -656,6 +660,8 @@ describe('KanbanBoard', () => {
 
             // Move right to 'done' column
             await card.trigger('keydown', { key: 'ArrowRight' })
+            expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+            await wrapper.get('[data-card-id="c1"]').trigger('keydown', { key: ' ' })
 
             const events = wrapper.emitted('update:modelValue')
             expect(events).toBeTruthy()
@@ -675,6 +681,8 @@ describe('KanbanBoard', () => {
 
             // Move left to 'todo' column
             await card.trigger('keydown', { key: 'ArrowLeft' })
+            expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+            await wrapper.get('[data-card-id="c3"]').trigger('keydown', { key: ' ' })
 
             const events = wrapper.emitted('update:modelValue')
             expect(events).toBeTruthy()
@@ -1022,6 +1030,8 @@ describe('KanbanBoard', () => {
 
             await card.trigger('keydown', { key: ' ' }) // grab
             await card.trigger('keydown', { key: 'ArrowRight' }) // move right
+            expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+            await wrapper.get('[data-card-id="a1"]').trigger('keydown', { key: ' ' })
 
             const events = wrapper.emitted('update:modelValue')
             expect(events).toBeTruthy()
@@ -1063,6 +1073,8 @@ describe('KanbanBoard', () => {
 
             await card.trigger('keydown', { key: ' ' }) // grab
             await card.trigger('keydown', { key: 'ArrowLeft' }) // move left
+            expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+            await wrapper.get('[data-card-id="b1"]').trigger('keydown', { key: ' ' })
 
             const events = wrapper.emitted('update:modelValue')
             expect(events).toBeTruthy()
@@ -1112,6 +1124,8 @@ describe('KanbanBoard 键盘操作补发 card-move', () => {
 
         await card.trigger('keydown', { key: ' ' })
         await card.trigger('keydown', { key: 'ArrowDown' })
+        expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+        await wrapper.get('[data-card-id="c1"]').trigger('keydown', { key: ' ' })
 
         const events = wrapper.emitted('card-move')
         expect(events).toHaveLength(1)
@@ -1127,6 +1141,8 @@ describe('KanbanBoard 键盘操作补发 card-move', () => {
 
         await card.trigger('keydown', { key: ' ' })
         await card.trigger('keydown', { key: 'ArrowRight' })
+        expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+        await wrapper.get('[data-card-id="c1"]').trigger('keydown', { key: ' ' })
 
         const events = wrapper.emitted('card-move')
         expect(events).toHaveLength(1)
@@ -1172,20 +1188,22 @@ describe('KanbanBoard 键盘移动反馈', () => {
         return { board, events, status, card, cardOrder, key, grab, move: instance.value!.moveCard }
     }
 
-    it.each(['ArrowRight', 'ArrowDown'])('父级保留原位置时保留焦点和抓取提示（%s）', async (key) => {
+    it.each(['ArrowRight', 'ArrowDown'])('父级拒绝放下请求时将焦点还给原卡片（%s）', async (key) => {
         const fixture = mountBoard(() => {})
         await fixture.grab()
         await fixture.key(key)
+        expect(fixture.events).toEqual([])
+        await fixture.key(' ')
         await nextTick()
 
         expect(fixture.events[0]?.[0]).toBe('update:modelValue')
         expect(fixture.events[1]).toEqual(['card-move', 'c1', 'todo', key === 'ArrowRight' ? 'done' : 'todo'])
         expect(fixture.cardOrder('todo')?.[0]).toBe(fixture.card().element)
         expect(document.activeElement).toBe(fixture.card().element)
-        expect(fixture.status()).toBe(en.kanban.cardGrabbed)
+        expect(fixture.status()).toBe(en.kanban.cardReleased)
     })
 
-    it('用父级改写后的列及标题恢复焦点和播报，并从该列处理下一次请求', async () => {
+    it('用父级改写后的列及标题恢复焦点和播报，并从该列开始下一次抓取', async () => {
         let redirect = true
         const fixture = mountBoard(requested => {
             if (!redirect) return requested
@@ -1198,6 +1216,7 @@ describe('KanbanBoard 键盘移动反馈', () => {
         })
         await fixture.grab()
         await fixture.key('ArrowRight')
+        await fixture.key(' ')
         await nextTick()
 
         expect(fixture.events[1]).toEqual(['card-move', 'c1', 'todo', 'done'])
@@ -1205,26 +1224,29 @@ describe('KanbanBoard 键盘移动反馈', () => {
         expect(document.activeElement).toBe(fixture.card().element)
         expect(fixture.status()).toBe('Card moved to Peer Review')
 
+        await fixture.grab()
         await fixture.key('ArrowLeft')
+        await fixture.key(' ')
         await nextTick()
         expect(fixture.events[3]).toEqual(['card-move', 'c1', 'review', 'done'])
         expect(fixture.status()).toBe('Card moved to Done')
     })
 
-    it('卡片被删除时聚焦原列，保留抓取提示', async () => {
+    it('父级删除放下的卡片时聚焦原列', async () => {
         const fixture = mountBoard(requested => requested.map(column => ({
             ...column, cards: column.cards.filter(card => card.id !== 'c1'),
         })))
         await fixture.grab()
         await fixture.key('ArrowRight')
+        await fixture.key(' ')
         await nextTick()
 
         expect(fixture.board.find(cardSelector).exists()).toBe(false)
         expect(document.activeElement).toBe(fixture.board.get('[data-column-id="todo"]').element)
-        expect(fixture.status()).toBe(en.kanban.cardGrabbed)
+        expect(fixture.status()).toBe(en.kanban.cardReleased)
     })
 
-    it('同列实际换位后保留卡片焦点，并分别更新连续的相同播报', async () => {
+    it('同列预览换位后保留卡片焦点，并分别更新连续的相同播报', async () => {
         const fixture = mountBoard(requested => requested)
         await fixture.grab()
         await fixture.key('ArrowDown')
@@ -1243,17 +1265,16 @@ describe('KanbanBoard 键盘移动反馈', () => {
         expect(document.activeElement).toBe(fixture.card().element)
     })
 
-    it('同批请求按最终呈现位置反馈，越界请求保留同批有效结果', async () => {
+    it('同批按键预览最终位置，放下时只发出一次最终移动', async () => {
         const fixture = mountBoard(requested => requested)
         await fixture.grab()
         await Promise.all([fixture.key('ArrowRight'), fixture.key('ArrowRight'), fixture.key('ArrowRight')])
         await nextTick()
 
-        expect(fixture.events.map(event => event[0])).toEqual([
-            'update:modelValue', 'card-move', 'update:modelValue', 'card-move',
-        ])
-        expect(fixture.events[1]).toEqual(['card-move', 'c1', 'todo', 'done'])
-        expect(fixture.events[3]).toEqual(['card-move', 'c1', 'done', 'review'])
+        expect(fixture.events).toEqual([])
+        await fixture.key(' ')
+        expect(fixture.events.map(event => event[0])).toEqual(['update:modelValue', 'card-move'])
+        expect(fixture.events[1]).toEqual(['card-move', 'c1', 'todo', 'review'])
         expect(fixture.cardOrder('review')?.[0]).toBe(fixture.card().element)
         expect(document.activeElement).toBe(fixture.card().element)
         expect(fixture.status()).toBe('Card moved to Review')
@@ -1265,32 +1286,36 @@ describe('KanbanBoard 键盘移动反馈', () => {
         await Promise.all([fixture.key('ArrowRight'), fixture.key('ArrowLeft')])
         await nextTick()
 
-        expect(fixture.events[1]).toEqual(['card-move', 'c1', 'todo', 'done'])
-        expect(fixture.events[3]).toEqual(['card-move', 'c1', 'done', 'todo'])
+        expect(fixture.events).toEqual([])
+        await fixture.key(' ')
+        expect(fixture.events).toHaveLength(2)
+        expect(fixture.events[1]).toEqual(['card-move', 'c1', 'todo', 'todo'])
         expect(fixture.cardOrder('todo')?.[1]).toBe(fixture.card().element)
         expect(document.activeElement).toBe(fixture.card().element)
         expect(fixture.status().replace('\u200B', '')).toBe(en.kanban.cardMoved)
     })
 
-    it('同批往返保留原顺序时维持抓取提示', async () => {
+    it('同批往返落回原位置时放下不发出事件', async () => {
         const fixture = mountBoard(requested => requested)
         await fixture.grab()
         await Promise.all([fixture.key('ArrowDown'), fixture.key('ArrowUp')])
         await nextTick()
 
-        expect(fixture.events).toHaveLength(4)
+        await fixture.key(' ')
+        expect(fixture.events).toEqual([])
         expect(fixture.cardOrder('todo')?.[0]).toBe(fixture.card().element)
         expect(document.activeElement).toBe(fixture.card().element)
-        expect(fixture.status()).toBe(en.kanban.cardGrabbed)
+        expect(fixture.status()).toBe(en.kanban.cardReleased)
     })
 
-    it('同批释放后保留释放提示，焦点仍跟随已移动的卡片', async () => {
+    it('同批预览并取消后，卡片位置和焦点回到原处', async () => {
         const fixture = mountBoard(requested => requested)
         await fixture.grab()
         await Promise.all([fixture.key('ArrowRight'), fixture.key('Escape')])
         await nextTick()
 
-        expect(fixture.cardOrder('done')?.[1]).toBe(fixture.card().element)
+        expect(fixture.events).toEqual([])
+        expect(fixture.cardOrder('todo')?.[0]).toBe(fixture.card().element)
         expect(fixture.card().attributes('aria-grabbed')).toBeUndefined()
         expect(document.activeElement).toBe(fixture.card().element)
         expect(fixture.status()).toBe(en.kanban.cardReleased)

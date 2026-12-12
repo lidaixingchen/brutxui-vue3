@@ -768,6 +768,7 @@
       "brutal-interaction-variants.ts",
       "env.ts",
       "icon-size-variants.ts",
+      "kanban-operations.ts",
       "kanban-types.ts"
     ]
   },

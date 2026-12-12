@@ -21,90 +21,75 @@ description: 滚动到底部自动加载更多数据。
 
 ```vue
 <script setup>
-import { ref } from 'vue'
-import { InfiniteScroll } from 'brutx-ui-vue'
+import { nextTick, ref } from 'vue'
+import { Button, InfiniteScroll } from 'brutx-ui-vue'
 
-const items = ref(Array.from({ length: 20 }, (_, i) => `项目 ${i + 1}`))
-const loading = ref(false)
+const INITIAL_ITEMS = 20
+const PAGE_SIZE = 10
+const TOTAL_ITEMS = 50
+const scrollRef = ref(null)
+const items = ref(Array.from({ length: INITIAL_ITEMS }, (_, index) => `项目 ${index + 1}`))
+const hasMore = ref(true)
+const loadFailed = ref(false)
+
+// 在实际应用中，用分页 API 替换此函数。
+async function fetchPage(offset) {
+    const length = Math.min(PAGE_SIZE, TOTAL_ITEMS - offset)
+    return {
+        items: Array.from({ length }, (_, index) => `项目 ${offset + index + 1}`),
+        hasMore: offset + length < TOTAL_ITEMS,
+    }
+}
 
 async function loadMore() {
-    loading.value = true
-    // 模拟 API 调用
-    await new Promise(resolve => setTimeout(resolve, 1000))
-    const newItems = Array.from(
-        { length: 10 },
-        (_, i) => `项目 ${items.value.length + i + 1}`
-    )
-    items.value.push(...newItems)
-    loading.value = false
+    try {
+        const page = await fetchPage(items.value.length)
+        items.value.push(...page.items)
+        hasMore.value = page.hasMore
+    } catch {
+        loadFailed.value = true
+    } finally {
+        await nextTick()
+        scrollRef.value?.resetLoading()
+    }
 }
 </script>
 
 <template>
-    <InfiniteScroll @load="loadMore">
+    <InfiniteScroll
+        ref="scrollRef"
+        :disabled="!hasMore || loadFailed"
+        @load="loadMore"
+    >
         <div v-for="item in items" :key="item" class="p-4 border-b">
             {{ item }}
         </div>
     </InfiniteScroll>
+    <div v-if="loadFailed">
+        加载失败。 <Button @click="loadFailed = false">重试</Button>
+    </div>
+    <p v-else-if="!hasMore">已加载全部项目。</p>
 </template>
 ```
 
+追加数据后，先用 `nextTick()` 等待列表和 `disabled` 生效，再调用 `resetLoading()` 结束本次加载。失败时暂停自动加载，点击重试后重新启用；数据耗尽后保持禁用。
+
 ### 自定义加载状态
 
+沿用上面的分页示例，在 `brutx-ui-vue` 的导入列表中加入 `Spinner`，然后将以下插槽添加到 `<InfiniteScroll>` 内。保留示例的 `ref="scrollRef"` 和 `loadMore()`，每页结束后仍由 `loadMore()` 释放加载状态。
+
 ```vue
-<script setup>
-import { ref } from 'vue'
-import { InfiniteScroll, Spinner } from 'brutx-ui-vue'
-
-const items = ref([])
-
-async function loadMore() {
-    // 加载数据
-}
-</script>
-
-<template>
-    <InfiniteScroll @load="loadMore">
-        <div v-for="item in items" :key="item.id">
-            {{ item.name }}
-        </div>
-
-        <template #loading>
-            <div class="flex items-center justify-center py-4">
-                <Spinner size="sm" />
-                <span class="ml-2">加载中...</span>
-            </div>
-        </template>
-    </InfiniteScroll>
+<template #loading>
+    <div class="flex items-center justify-center py-4">
+        <Spinner size="sm" />
+        <span class="ml-2">加载中...</span>
+    </div>
 </template>
 ```
 
 ### 禁用状态
 
-```vue
-<script setup>
-import { ref } from 'vue'
-import { InfiniteScroll } from 'brutx-ui-vue'
-
-const items = ref([])
-const hasMore = ref(true)
-
-async function loadMore() {
-    if (!hasMore.value) return
-    // 加载数据...
-    // 如果没有更多数据：
-    // hasMore.value = false
-}
-</script>
-
-<template>
-    <InfiniteScroll :disabled="!hasMore" @load="loadMore">
-        <div v-for="item in items" :key="item.id">
-            {{ item.name }}
-        </div>
-    </InfiniteScroll>
-</template>
-```
+上面的分页示例通过 `:disabled="!hasMore || loadFailed"` 暂停加载。每页返回后，用接口的 `hasMore` 更新分页状态，再等待视图更新并调用 `resetLoading()`。还有数据时，滚动到底部可继续加载下一页。加载失败后点击「重试」恢复分页，数据耗尽后停止请求。
 
 ## API 参考
 

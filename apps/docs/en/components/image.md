@@ -91,7 +91,7 @@ The preview modal supports the following interactions:
 - Zoom in / zoom out (via toolbar buttons, step controlled by `zoomRate`)
 - Rotate left / right by 90°
 - Horizontal flip
-- Mouse drag to pan the image
+- Drag with the mouse or swipe with one finger to see parts of the zoomed image beyond the preview frame. Zooming out recenters each axis as it fits inside the frame.
 - `ArrowLeft` / `ArrowRight` to navigate between images
 - `Escape` to close the preview
 - Set `hideOnClickModal` to `true` to close by clicking the backdrop

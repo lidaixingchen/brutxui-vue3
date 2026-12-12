@@ -97,3 +97,45 @@ it('reveals the same result after touch scratching and restores the covered stat
     await expect.element(status).toBeEmptyDOMElement()
     await expect.element(card).toHaveAccessibleDescription('按 Enter 或空格键揭晓结果。')
 })
+
+it('retains scratched pixels across display changes and scales them with the card', async () => {
+    const visible = ref(true)
+    const width = ref(200)
+    const height = ref(120)
+    const progress = vi.fn()
+    wrapper = mount(defineComponent(() => () => h('section', {
+        style: { display: visible.value ? undefined : 'none' },
+    }, h(ScratchCard, {
+        brushRadius: 12,
+        percentage: 100,
+        overlayColor: 'orange',
+        style: { width: `${width.value}px`, height: `${height.value}px` },
+        onProgress: progress,
+    }, () => 'Scratch to reveal'))))
+
+    const canvas = wrapper.element.querySelector('canvas')!
+    const ctx = canvas.getContext('2d')!
+    const alphaAt = (x: number, y: number) => ctx.getImageData(canvas.width * x, canvas.height * y, 1, 1).data[3]
+    await expect.poll(() => alphaAt(0.5, 0.5)).toBe(255)
+    await userEvent.click(canvas)
+    const initialProgress = progress.mock.lastCall?.[0]
+    expect(initialProgress).toBeGreaterThan(0)
+    expect(alphaAt(0.5, 0.5)).toBe(0)
+
+    const backBufferWidth = canvas.width
+    visible.value = false
+    await nextTick()
+    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+    expect(canvas.width).toBe(backBufferWidth)
+
+    width.value = 250
+    height.value = 160
+    visible.value = true
+    await expect.poll(() => canvas.width).toBeGreaterThan(backBufferWidth)
+    expect(alphaAt(0.5, 0.5)).toBe(0)
+    expect(alphaAt(0.25, 0.5)).toBe(255)
+    const bounds = canvas.getBoundingClientRect()
+    await userEvent.click(canvas, { position: { x: bounds.width / 4, y: bounds.height / 2 } })
+    expect(alphaAt(0.25, 0.5)).toBe(0)
+    expect(progress.mock.lastCall?.[0]).toBeGreaterThan(initialProgress)
+})

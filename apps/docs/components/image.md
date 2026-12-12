@@ -90,7 +90,7 @@ const images = ['/photo1.jpg', '/photo2.jpg', '/photo3.jpg']
 - 放大/缩小（通过工具栏按钮，倍率受 `zoomRate` 控制）
 - 向左/向右旋转 90°
 - 水平翻转
-- 鼠标拖拽移动图片
+- 用鼠标拖拽或单指滑动查看放大后超出预览框的区域。缩小后，能完整放入预览框的方向会自动居中。
 - `ArrowLeft` / `ArrowRight` 切换上/下一张
 - `Escape` 关闭预览
 - 设置 `hideOnClickModal` 为 `true` 可点击遮罩关闭

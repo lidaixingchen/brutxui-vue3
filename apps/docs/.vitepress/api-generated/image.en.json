@@ -23,7 +23,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
-            "line": 14
+            "line": 19
           },
           "origin": "declared",
           "required": true,
@@ -47,7 +47,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
-            "line": 15
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -85,7 +85,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
-            "line": 16
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -117,7 +117,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
-            "line": 17
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -149,7 +149,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
-            "line": 18
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -184,7 +184,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
-            "line": 19
+            "line": 24
           },
           "origin": "declared",
           "required": false,
@@ -216,7 +216,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
-            "line": 20
+            "line": 25
           },
           "origin": "declared",
           "required": false,
@@ -247,11 +247,11 @@
             ],
             "references": []
           },
-          "description": "Enables the image preview viewer with zoom, drag, and multi-image navigation.",
+          "description": "Enables the image viewer with zoom, mouse or single-finger panning, and multi-image navigation.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
-            "line": 21
+            "line": 26
           },
           "origin": "declared",
           "required": false,
@@ -283,7 +283,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
-            "line": 22
+            "line": 27
           },
           "origin": "declared",
           "required": false,
@@ -318,7 +318,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
-            "line": 23
+            "line": 28
           },
           "origin": "declared",
           "required": false,

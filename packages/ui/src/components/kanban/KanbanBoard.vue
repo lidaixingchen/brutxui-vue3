@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { ref, computed, nextTick } from 'vue'
+import { ref, computed, nextTick, watch } from 'vue'
 import { Plus } from '@lucide/vue'
 import { getDocument } from '@/lib/env'
 import { cn } from '@/lib/utils'
 import { useLocale } from '@/composables/useLocale'
 import { useKanban } from '@/composables/useKanban'
+import { moveCard, moveCardInColumn, moveCardToAdjacentColumn } from '@/lib/kanban-operations'
 import { iconSizeVariants } from '@/lib/icon-size-variants'
 import { kanbanColumnVariants, kanbanCardVariants, kanbanColumnHeaderVariants } from './kanban-variants'
 import Button from '../button/Button.vue'
-import type { KanbanCard, KanbanCardMoveChange, KanbanColumn } from './types'
+import type { KanbanCard, KanbanCardMoveChange, KanbanColumn, KanbanMoveResult } from './types'
 
 export type { KanbanCard, KanbanColumn }
 
@@ -46,7 +47,19 @@ const columns = computed(() => props.modelValue)
 const dragOverColumnHeader = ref<string | null>(null)
 const ariaLiveMessage = ref('')
 
-const grabbedCard = computed(() => kanban.grabbedCard.value)
+interface KeyboardDrag {
+    cardId: string
+    sourceColumnId: string
+    destination?: KanbanCardMoveChange
+}
+
+const keyboardDrag = ref<KeyboardDrag | null>(null)
+const displayedColumns = computed(() => {
+    const destination = keyboardDrag.value?.destination
+    if (!destination) return columns.value
+    const preview = moveCard(columns.value, destination.cardId, destination.toColumn, destination.toIndex)
+    return preview.status === 'moved' ? preview.nextColumns : columns.value
+})
 
 function onDragStart(e: DragEvent, cardId: string, fromColumn: string) {
     if (kanban.draggingColumn.value) return
@@ -79,11 +92,12 @@ function onDragLeave(e: DragEvent, columnId: string) {
 
 function onCardClick(card: KanbanCard, columnId: string) {
     if (kanban.isDragging.value) return
+    if (keyboardDrag.value?.cardId === card.id) columnId = keyboardDrag.value.sourceColumnId
     emit('card-click', card, columnId)
 }
 
-function getCardPosition(cardId: string) {
-    for (const column of columns.value) {
+function getCardPosition(cardId: string, boardColumns = columns.value) {
+    for (const column of boardColumns) {
         const index = column.cards.findIndex(card => card.id === cardId)
         if (index !== -1) {
             return { columnId: column.id, title: column.title, index, cardIds: column.cards.map(card => card.id) }
@@ -115,6 +129,20 @@ let pendingKeyboardMoves: KeyboardMove[] = []
 let keyboardFeedbackScheduled = false
 let latestKeyboardAttemptId: string | null = null
 
+function focusCard(cardId: string, fallbackColumnId?: string) {
+    const board = boardRef.value
+    if (!board) return
+    const card = Array.from(board.querySelectorAll<HTMLElement>('[data-card-id]'))
+        .find(element => element.dataset.cardId === cardId)
+    const target = card ?? Array.from(board.querySelectorAll<HTMLElement>('[data-column-id]'))
+        .find(element => element.dataset.columnId === fallbackColumnId)
+    if (target && target !== getDocument()?.activeElement) target.focus()
+}
+
+function announceMove(message: string) {
+    ariaLiveMessage.value = ariaLiveMessage.value === message ? `${message}\u200B` : message
+}
+
 function settleKeyboardMoves(moves: KeyboardMove[], latestAttemptId: string | null) {
     const board = boardRef.value
     const latest = moves.at(-1)
@@ -144,8 +172,7 @@ function settleKeyboardMoves(moves: KeyboardMove[], latestAttemptId: string | nu
     for (const move of moves.reverse()) {
         const committed = committedMoves.get(move.cardId)
         if (committed?.move !== move || !move.announce) continue
-        const message = committed.message
-        ariaLiveMessage.value = ariaLiveMessage.value === message ? `${message}\u200B` : message
+        announceMove(committed.message)
         break
     }
 
@@ -154,31 +181,16 @@ function settleKeyboardMoves(moves: KeyboardMove[], latestAttemptId: string | nu
     if (latestAttemptId !== latest.cardId && activeElement instanceof HTMLElement
         && board.contains(activeElement) && activeElement.dataset.cardId === latestAttemptId) return
 
-    if (!positions.get(latest.cardId)) {
-        Array.from(board.querySelectorAll<HTMLElement>('[data-column-id]'))
-            .find(element => element.dataset.columnId === latest.start.columnId)?.focus()
-        return
-    }
-
-    const cardElement = Array.from(board.querySelectorAll<HTMLElement>('[data-card-id]'))
-        .find(element => element.dataset.cardId === latest.cardId)
-    if (cardElement && cardElement !== activeElement) cardElement.focus()
+    focusCard(latest.cardId, latest.start.columnId)
 }
 
-async function handleKeyboardCardMove(
-    cardId: string,
-    columnId: string,
-    mode: 'in-column' | 'adjacent',
-    direction: -1 | 1,
-) {
+async function commitCardMove(cardId: string, operation: () => KanbanMoveResult) {
     latestKeyboardAttemptId = cardId
     const start = getCardPosition(cardId)
     const move: KeyboardMove | null = start && { cardId, start, announce: true }
     if (move) pendingKeyboardMoves.push(move)
 
-    const result = mode === 'in-column'
-        ? kanban.moveCardInColumn(cardId, columnId, direction)
-        : kanban.moveCardToAdjacentColumn(cardId, columnId, direction)
+    const result = operation()
 
     if (!move) return
     if (result.status !== 'moved' || result.change.kind !== 'card-move') {
@@ -202,15 +214,104 @@ function silencePendingMoves() {
     for (const move of pendingKeyboardMoves) move.announce = false
 }
 
+function previewKeyboardMove(mode: 'in-column' | 'adjacent', direction: -1 | 1) {
+    const current = keyboardDrag.value
+    if (!current) return
+    const { cardId } = current
+    const boardColumns = displayedColumns.value
+    const position = getCardPosition(cardId, boardColumns)
+    if (!position) return
+
+    const result = mode === 'in-column'
+        ? moveCardInColumn(boardColumns, cardId, position.columnId, direction)
+        : moveCardToAdjacentColumn(boardColumns, cardId, position.columnId, direction)
+    if (result.status !== 'moved' || result.change.kind !== 'card-move') return
+
+    current.destination = result.change
+    const target = getCardPosition(cardId, result.nextColumns)
+    if (target) {
+        announceMove(target.columnId === position.columnId
+            ? t('kanban.cardMoved')
+            : t('kanban.cardMovedToColumn', { column: target.title }))
+    }
+    void nextTick(() => {
+        if (keyboardDrag.value === current) focusCard(cardId)
+    })
+}
+
+function finishKeyboardDrag(commit: boolean, restoreFocus = true) {
+    const current = keyboardDrag.value
+    if (!current) return
+    const { cardId, sourceColumnId, destination } = current
+    keyboardDrag.value = null
+    ariaLiveMessage.value = t('kanban.cardReleased')
+
+    if (commit && destination) {
+        void commitCardMove(cardId, () => kanban.moveCard(cardId, destination.toColumn, destination.toIndex))
+    }
+    if (restoreFocus) {
+        void nextTick(() => {
+            if (!keyboardDrag.value) focusCard(cardId, sourceColumnId)
+        })
+    }
+}
+
+watch(() => {
+    const current = keyboardDrag.value
+    if (!current) return true
+    return getCardPosition(current.cardId)?.columnId === current.sourceColumnId
+        && (!current.destination || columns.value.some(column => column.id === current.destination?.toColumn))
+}, (valid) => {
+    if (valid) return
+    const activeElement = getDocument()?.activeElement
+    finishKeyboardDrag(false, activeElement instanceof HTMLElement
+        && activeElement.dataset.cardId === keyboardDrag.value?.cardId)
+})
+
+function cancelKeyboardDrag(event: KeyboardEvent) {
+    if (!keyboardDrag.value) return
+    event.preventDefault()
+    event.stopPropagation()
+    finishKeyboardDrag(false)
+}
+
+function onBoardFocusOut(event: FocusEvent) {
+    const current = keyboardDrag.value
+    const from = event.target
+    if (!current || !(from instanceof HTMLElement) || from.dataset.cardId !== current.cardId) return
+
+    const { relatedTarget } = event
+    if (relatedTarget instanceof HTMLElement) {
+        finishKeyboardDrag(false, false)
+        // 撤销同列预览可能移动新焦点对应的 DOM 节点。
+        if (boardRef.value?.contains(relatedTarget)) {
+            void nextTick(() => {
+                if (relatedTarget.isConnected && relatedTarget.ownerDocument.activeElement === relatedTarget.ownerDocument.body) {
+                    relatedTarget.focus({ preventScroll: true })
+                }
+            })
+        }
+        return
+    }
+
+    // 跨列渲染会短暂丢失焦点，等预览中的卡片重新接收焦点。
+    void nextTick(() => {
+        if (keyboardDrag.value !== current) return
+        const active = from.ownerDocument.activeElement
+        if (active instanceof HTMLElement && boardRef.value?.contains(active) && active.dataset.cardId === current.cardId) return
+        finishKeyboardDrag(false, false)
+    })
+}
+
 function onCardKeydown(e: KeyboardEvent, card: KanbanCard, columnId: string) {
     if (e.key === ' ') {
         e.preventDefault()
         silencePendingMoves()
-        if (kanban.grabbedCard.value) {
-            kanban.releaseCard()
-            ariaLiveMessage.value = t('kanban.cardReleased')
+        if (e.repeat) return
+        if (keyboardDrag.value?.cardId === card.id) {
+            finishKeyboardDrag(true)
         } else {
-            kanban.grabCard(card.id, columnId)
+            keyboardDrag.value = { cardId: card.id, sourceColumnId: columnId }
             ariaLiveMessage.value = t('kanban.cardGrabbed')
         }
         return
@@ -221,21 +322,14 @@ function onCardKeydown(e: KeyboardEvent, card: KanbanCard, columnId: string) {
         return
     }
 
-    if (!kanban.grabbedCard.value) return
-
-    if (e.key === 'Escape') {
-        silencePendingMoves()
-        kanban.releaseCard()
-        ariaLiveMessage.value = t('kanban.cardReleased')
-        return
-    }
+    if (keyboardDrag.value?.cardId !== card.id) return
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
         e.preventDefault()
-        void handleKeyboardCardMove(kanban.grabbedCard.value.cardId, kanban.grabbedCard.value.columnId, 'in-column', e.key === 'ArrowUp' ? -1 : 1)
+        previewKeyboardMove('in-column', e.key === 'ArrowUp' ? -1 : 1)
     }
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         e.preventDefault()
-        void handleKeyboardCardMove(kanban.grabbedCard.value.cardId, kanban.grabbedCard.value.columnId, 'adjacent', e.key === 'ArrowLeft' ? -1 : 1)
+        previewKeyboardMove('adjacent', e.key === 'ArrowLeft' ? -1 : 1)
     }
 }
 
@@ -321,7 +415,10 @@ const addIconClasses = computed(() => iconSizeVariants({ size: 'sm' }))
 
 defineExpose({
     moveCard: (cardId: string, columnId: string, direction: number, mode: 'in-column' | 'adjacent' = 'adjacent') => {
-        void handleKeyboardCardMove(cardId, columnId, mode, direction === 1 ? 1 : -1)
+        const step = direction === 1 ? 1 : -1
+        void commitCardMove(cardId, () => mode === 'in-column'
+            ? kanban.moveCardInColumn(cardId, columnId, step)
+            : kanban.moveCardToAdjacentColumn(cardId, columnId, step))
     },
     moveColumn: (fromId: string, toId: string) => {
         kanban.moveColumn(fromId, toId)
@@ -333,9 +430,9 @@ defineExpose({
 </script>
 
 <template>
-    <div ref="boardRef" :class="boardClass">
+    <div ref="boardRef" :class="boardClass" @keydown.esc="cancelKeyboardDrag" @focusout="onBoardFocusOut">
         <div
-            v-for="col in columns"
+            v-for="col in displayedColumns"
             :key="col.id"
             :class="columnClassesMap.get(col.id)"
             @dragover="onDragOver($event, col.id)"
@@ -348,7 +445,7 @@ defineExpose({
                 :data-column-id="col.id"
                 tabindex="-1"
                 :class="columnHeaderClassesMap.get(col.id)"
-                draggable="true"
+                :draggable="!keyboardDrag"
                 @dragstart="onColumnDragStart($event, col.id)"
                 @dragend="onColumnDragEnd"
                 @dragover="onColumnDragOver($event, col.id)"
@@ -379,8 +476,8 @@ defineExpose({
                     :tabindex="0"
                     role="button"
                     :aria-label="card.title"
-                    :aria-grabbed="grabbedCard?.cardId === card.id ? 'true' : undefined"
-                    draggable="true"
+                    :aria-grabbed="keyboardDrag?.cardId === card.id ? 'true' : undefined"
+                    :draggable="!keyboardDrag"
                     @dragstart="onDragStart($event, card.id, col.id)"
                     @dragend="onDragEnd"
                     @click="onCardClick(card, col.id)"

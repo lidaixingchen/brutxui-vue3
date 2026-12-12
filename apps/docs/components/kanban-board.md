@@ -163,11 +163,11 @@ function moveCardRight() {
 - 卡片支持键盘导航，可通过 `Tab` 键聚焦
 - 聚焦后按 `Enter` 键可触发 `card-click` 事件，`Space` 用于抓取和放下卡片
 - 空列会显示本地化的提示文本，引导用户拖放卡片
-- **键盘拖拽**：聚焦卡片后按 `Space` 键抓取卡片，使用方向键移动，再次按 `Space` 放下，`Escape` 取消
+- **键盘拖拽**时，聚焦卡片后按 `Space` 抓取，使用方向键预览位置，再次按 `Space` 放下并提交。按 `Escape` 会取消预览并将焦点留在原卡片上。用 `Tab` 或 `Shift+Tab` 移出卡片也会取消预览，焦点移至新控件。
   - `↑/↓`：在当前列内上下移动卡片
   - `←/→`：将卡片移动到相邻列
 - 抓取状态下卡片会添加 `aria-grabbed="true"` 属性
-- 移动结果会通过 `aria-live="polite"` 区域自动播报
+- 预览与实际提交的位置通过 `aria-live="polite"` 区域播报。放下后的有效移动触发一次 `update:modelValue` 和一次 `card-move`
 
 ### 键盘拖拽示例
 

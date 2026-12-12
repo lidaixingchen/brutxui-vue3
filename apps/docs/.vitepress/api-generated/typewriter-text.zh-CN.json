@@ -145,7 +145,7 @@
             ],
             "references": []
           },
-          "description": "显示打字光标；非循环模式下文本完成后光标隐藏。",
+          "description": "显示打字光标。减少动效模式下，开始前的光标保持静止。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/typewriter-text/TypewriterText.vue",

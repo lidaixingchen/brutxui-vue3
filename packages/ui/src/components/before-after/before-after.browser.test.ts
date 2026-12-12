@@ -203,3 +203,37 @@ it('keeps local keyboard and pointer changes when using only a default value and
         comparison.unmount()
     }
 })
+
+it('uses physical horizontal coordinates for the range, divider and clip inside RTL', async () => {
+    const comparison = mount({
+        setup: () => () => h('div', { dir: 'rtl', style: { width: '306px' } }, h(BeforeAfter, images)),
+    })
+    try {
+        const slider = page.getByRole('slider')
+        const { width, height } = slider.element().getBoundingClientRect()
+        const clickAt = (x: number) => userEvent.click(slider, { position: { x, y: height / 2 } })
+        await clickAt(1)
+        expectPosition(comparison, 0)
+        await clickAt(width - 1)
+        expectPosition(comparison, 100)
+
+        await userEvent.hover(slider, { position: { x: width - 1, y: height / 2 } })
+        await commands.pressPrimaryPointer()
+        try {
+            await userEvent.hover(slider, { position: { x: width / 4, y: height / 2 } })
+        } finally {
+            await commands.releasePrimaryPointer()
+        }
+
+        const value = (slider.element() as HTMLInputElement).valueAsNumber
+        expect(value).toBeGreaterThan(20)
+        expect(value).toBeLessThan(30)
+        expectPosition(comparison, value)
+        expect(comparison.element.querySelector<HTMLElement>('[style*="clip-path"]')!.style.clipPath)
+            .toBe(`inset(0px ${100 - value}% 0px 0px)`)
+        await userEvent.keyboard('{ArrowRight}')
+        expectPosition(comparison, value + 1)
+    } finally {
+        comparison.unmount()
+    }
+})

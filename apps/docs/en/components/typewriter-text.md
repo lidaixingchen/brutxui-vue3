@@ -109,6 +109,8 @@ function onComplete() {
 
 ## Accessibility
 
+- **Reduced motion**. The configured initial delay still applies. The cursor stays still during the wait, and the full text appears at once afterward.
+
 - **ARIA attributes**: The component uses `aria-live="polite"` to ensure screen readers can detect text changes; the cursor uses `aria-hidden="true"` to mark it as a decorative element
 - **Motion reduction**: When the user prefers `prefers-reduced-motion: reduce`, the full text is displayed immediately, skipping the animation; this preference responds to system setting changes in real time
 

@@ -110,6 +110,8 @@ function onComplete() {
 
 ## 可访问性
 
+- **减少动效**：开始前仍等待配置的延迟，等待时光标保持静止，之后一次显示全文。
+
 - **ARIA 属性**：组件使用 `aria-live="polite"` 确保屏幕阅读器能感知文本变化；光标使用 `aria-hidden="true"` 标记为装饰性元素
 - **动效降级**：当用户偏好 `prefers-reduced-motion: reduce` 时，直接显示完整文本，跳过动画；该偏好实时响应系统设置变化
 

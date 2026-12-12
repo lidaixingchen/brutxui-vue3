@@ -192,4 +192,10 @@ const cursorClasses = computed(() =>
 .brutx-typewriter .animate-blink {
     animation: brutx-typewriter-blink 1s infinite;
 }
+
+@media (prefers-reduced-motion: reduce) {
+    .brutx-typewriter .animate-blink {
+        animation: none;
+    }
+}
 </style>
