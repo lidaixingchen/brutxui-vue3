@@ -91,6 +91,8 @@ const deferredContentAttrs = computed(() => modalLayer.deferred.value
     : {})
 const explicitLayerStyle = computed(() => props.zIndex === undefined ? undefined : { zIndex: props.zIndex })
 
+const IME_PROCESS_KEY_CODE = 229
+
 const currentInputValue = ref(props.inputValue ?? '')
 const hasValidationError = ref(false)
 
@@ -156,6 +158,12 @@ const typeIconComponent = computed(() => {
             return Info
     }
 })
+
+function handleInputEnter(event: KeyboardEvent): void {
+    if (event.defaultPrevented || event.isComposing || event.keyCode === IME_PROCESS_KEY_CODE) return
+    event.preventDefault()
+    handleConfirm()
+}
 
 function handleConfirm(): void {
     if (props.showInput) {
@@ -234,7 +242,7 @@ function handleCancel(): void {
                                 :variant="hasValidationError ? 'error' : 'default'"
                                 :error-message="hasValidationError ? errorMessageText : undefined"
                                 :autofocus="!modalLayer.deferred.value"
-                                @keydown.enter.prevent="handleConfirm"
+                                @keydown.enter="handleInputEnter"
                             />
                         </div>
                     </div>

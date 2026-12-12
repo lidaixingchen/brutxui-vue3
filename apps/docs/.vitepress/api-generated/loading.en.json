@@ -22,11 +22,11 @@
             ],
             "references": []
           },
-          "description": "Controls the loading state. The local overlay or page-level loading content is shown only when true.",
+          "description": "Controls the loading state. In regular mode, it shows a mask and blocks pointer and keyboard interactions inside the container.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/loading/Loading.vue",
-            "line": 9
+            "line": 11
           },
           "origin": "declared",
           "required": false,
@@ -58,7 +58,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/loading/Loading.vue",
-            "line": 10
+            "line": 12
           },
           "origin": "declared",
           "required": false,
@@ -90,7 +90,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/loading/Loading.vue",
-            "line": 11
+            "line": 13
           },
           "origin": "declared",
           "required": false,
@@ -122,7 +122,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/loading/Loading.vue",
-            "line": 12
+            "line": 14
           },
           "origin": "declared",
           "required": false,
@@ -157,7 +157,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/loading/Loading.vue",
-            "line": 13
+            "line": 15
           },
           "origin": "declared",
           "required": false,
@@ -188,11 +188,11 @@
             ],
             "references": []
           },
-          "description": "Shows a fixed full-viewport loading view, even when the component is nested inside a regular container.",
+          "description": "Shows a fixed full-viewport loading view, blocking pointer and keyboard interactions outside the loading view.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/loading/Loading.vue",
-            "line": 14
+            "line": 16
           },
           "origin": "declared",
           "required": false,
@@ -224,7 +224,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/loading/Loading.vue",
-            "line": 15
+            "line": 17
           },
           "origin": "declared",
           "required": false,
@@ -256,7 +256,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/loading/Loading.vue",
-            "line": 16
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -288,7 +288,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/loading/Loading.vue",
-            "line": 17
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -320,7 +320,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/loading/Loading.vue",
-            "line": 18
+            "line": 20
           },
           "origin": "declared",
           "required": false,

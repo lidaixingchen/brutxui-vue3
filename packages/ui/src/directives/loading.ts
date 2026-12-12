@@ -1,5 +1,6 @@
 import { createVNode, render, type Directive } from 'vue'
-import { isClient, getDocument, getComputedStyle } from '../lib/env'
+import { isClient, getComputedStyle } from '../lib/env'
+import { isolateLocalInteraction } from '../lib/interaction-isolation'
 import Spinner from '../components/spinner/Spinner.vue'
 
 interface LoadingEl extends HTMLElement {
@@ -11,6 +12,7 @@ interface LoadingEl extends HTMLElement {
         /** 挂载前元素是否已有内联定位，用于恢复时区分「还原内联值」与「移除内联值」 */
         hasInlinePosition: boolean
         textSpan?: HTMLSpanElement
+        releaseInteraction?: () => void
     }
 }
 
@@ -26,7 +28,7 @@ export const vLoading: Directive<LoadingEl, boolean> & { getSSRProps?: () => Rec
     mounted(el, binding) {
         if (!isClient) return
 
-        const doc = getDocument()!
+        const doc = el.ownerDocument
 
         // 1. 获取挂载前的 position 样式（仅记录内联值；把计算值写回会残留内联样式，压制后续样式表改动）
         const originalPosition = el.style.position
@@ -74,13 +76,14 @@ export const vLoading: Directive<LoadingEl, boolean> & { getSSRProps?: () => Rec
         // 7. 处理定位
         if (binding.value) {
             togglePosition(el, true)
+            el._loading.releaseInteraction = isolateLocalInteraction(el, mask)
         }
     },
 
     updated(el, binding) {
         if (!isClient || !el._loading) return
 
-        const doc = getDocument()!
+        const doc = el.ownerDocument
         const { mask, textSpan } = el._loading
 
         // 切换可见性
@@ -104,12 +107,19 @@ export const vLoading: Directive<LoadingEl, boolean> & { getSSRProps?: () => Rec
         }
 
         togglePosition(el, binding.value)
+        if (binding.value) {
+            el._loading.releaseInteraction ??= isolateLocalInteraction(el, mask)
+        } else {
+            el._loading.releaseInteraction?.()
+            el._loading.releaseInteraction = undefined
+        }
     },
 
     unmounted(el) {
         if (!isClient || !el._loading) return
 
-        const { mask, spinnerContainer } = el._loading
+        const { mask, spinnerContainer, releaseInteraction } = el._loading
+        releaseInteraction?.()
 
         // 还原宿主 position（复用 togglePosition 保证与挂载时一致）
         togglePosition(el, false)

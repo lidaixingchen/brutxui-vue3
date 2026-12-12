@@ -67,5 +67,6 @@ const isDataLoading = ref(true)
 <ComponentApi name="loading" />
 ## Accessibility
 
-- **Pointer Events**: The overlay has `pointer-events-none` on the loader spinner itself but locks inputs to child items to prevent double-submits.
-- **Position Hijack**: Safely upgrades host positioning to `relative` during loading (reverting back on unmount) to prevent leakage of absolute loaders.
+- **Interaction scope**. Regular `Loading` and `v-loading` block pointer and keyboard interactions in the covered area. `fullscreen` blocks the whole page, while `page` provides a loading view in the normal document flow. Handle duplicate asynchronous requests in application code.
+- **Focus restoration**. When loading ends, focus returns to the previous control if it is still focusable and the user has not moved focus elsewhere.
+- **Host positioning**. The directive sets `position: relative` on the host when needed and restores its positioning when loading ends.

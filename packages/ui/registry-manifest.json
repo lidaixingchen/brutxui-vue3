@@ -570,6 +570,7 @@
       "env.ts",
       "floating-animation-classes.ts",
       "icon-size-variants.ts",
+      "interaction-isolation.ts",
       "modal-layer-stack.ts",
       "modal-variants.ts",
       "overlay-layer.ts",
@@ -800,7 +801,10 @@
     "directives": [
       "loading.ts"
     ],
-    "lib": []
+    "lib": [
+      "interaction-isolation.ts",
+      "z-index.ts"
+    ]
   },
   "marquee": {
     "files": [
@@ -1322,8 +1326,10 @@
     ],
     "directives": [],
     "lib": [
+      "defaults.ts",
       "env.ts",
       "floating-content-variants.ts",
+      "interaction-isolation.ts",
       "z-index.ts"
     ]
   },

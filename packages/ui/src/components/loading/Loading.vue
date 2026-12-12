@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useTemplateRef, watch } from 'vue'
 import Spinner from '../spinner/Spinner.vue'
 import Skeleton from '../skeleton/Skeleton.vue'
 import Progress from '../progress/Progress.vue'
 import { cn } from '@/lib/utils'
+import { isolateDocumentInteraction, isolateLocalInteraction } from '@/lib/interaction-isolation'
+import { Z_INDEX } from '@/lib/z-index'
 
 interface LoadingProps {
     loading?: boolean
@@ -42,9 +44,25 @@ const maskStyles = computed(() => {
 // fullscreen：fixed 定位真正铺满视口并提升层级，嵌套在普通容器中也能覆盖全屏
 const isPageMode = computed(() => props.page || props.fullscreen)
 const isFullscreen = computed(() => props.fullscreen)
+const fullscreenRoot = useTemplateRef<HTMLElement>('fullscreenRoot')
+const localRoot = useTemplateRef<HTMLElement>('localRoot')
+const localMask = useTemplateRef<HTMLElement>('localMask')
+
+watch([fullscreenRoot, isFullscreen], ([root, fullscreen], _, onCleanup) => {
+    if (!root || !fullscreen) return
+
+    const isolation = isolateDocumentInteraction(root, Z_INDEX.LOADING)
+    if (isolation.ownsInteraction()) root.focus({ preventScroll: true })
+    onCleanup(isolation.release)
+}, { flush: 'post' })
+
+watch([localRoot, localMask, () => props.loading], ([root, mask, loading], _, onCleanup) => {
+    if (root && mask && loading) onCleanup(isolateLocalInteraction(root, mask))
+}, { flush: 'post' })
+
 const pageRootClasses = computed(() => {
     if (isFullscreen.value) {
-        return cn('fixed inset-0 z-loading flex items-center-safe justify-center bg-brutal-bg p-4 overflow-y-auto', props.class)
+        return cn('fixed inset-0 z-loading pointer-events-auto flex items-center-safe justify-center bg-brutal-bg p-4 overflow-y-auto', props.class)
     }
     return cn('min-h-screen flex items-center justify-center bg-brutal-bg p-4', props.class)
 })
@@ -64,7 +82,12 @@ const maskClasses = computed(() =>
 </script>
 
 <template>
-    <div v-if="isPageMode && loading" :class="pageRootClasses">
+    <div
+        v-if="isPageMode && loading"
+        ref="fullscreenRoot"
+        :class="pageRootClasses"
+        :tabindex="isFullscreen ? -1 : undefined"
+    >
         <div class="w-full max-w-lg text-center relative">
             <slot name="header" />
 
@@ -95,7 +118,7 @@ const maskClasses = computed(() =>
         </div>
     </div>
 
-    <div v-else-if="!isPageMode" :class="localRootClasses">
+    <div v-else-if="!isPageMode" ref="localRoot" :class="localRootClasses">
         <div class="col-start-1 row-start-1 min-w-0"><slot /></div>
 
         <Transition
@@ -106,6 +129,7 @@ const maskClasses = computed(() =>
         >
             <div
                 v-if="loading"
+                ref="localMask"
                 :class="maskClasses"
                 :style="maskStyles"
             >

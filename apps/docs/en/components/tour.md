@@ -201,9 +201,9 @@ import type { TourStep, TourProps } from 'brutx-ui-vue'
 
 ## Accessibility
 
-- **Keyboard**: Press `Escape` to skip the tour, press `Enter` to advance to the next step or finish the tour
+- **Keyboard**. Press `Escape` from the tour panel to skip. Buttons and highlighted controls keep their native keyboard behavior.
 - **ARIA Attributes**: Step title and description in the popover panel are rendered with semantic markup; buttons include accessible text labels
-- **Focus Management**: Buttons inside the popover panel are focusable while the tour is open; focus is released when the tour closes
+- On masked steps, `Tab` and `Shift+Tab` cycle through the tour panel and the highlighted target. If the target opens a dialog or dropdown, that layer takes keyboard focus. Other page regions are inactive. On unmasked steps, the page retains its keyboard interactions. Closing the tour restores focus if the previous control is still available and focus has not moved elsewhere.
 - **Viewport Constraints**: The popover panel is automatically constrained within the viewport safe area and will not overflow screen edges
 
 ## FAQ

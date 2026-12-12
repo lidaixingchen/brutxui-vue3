@@ -23,7 +23,7 @@ const content = {
                 dragHandle: { zh: '将拖拽起点限制为 CSS 选择器匹配的后代元素或指定 HTMLElement。', en: 'Restricts drag start to a descendant matched by the CSS selector or to the specified HTMLElement.' },
                 bounds: { zh: '限制拖拽位置到父容器、视口，或给定的 top、left、right、bottom 边界。', en: 'Constrains dragging to the parent, viewport, or the supplied top, left, right, and bottom boundaries.' },
                 initialPosition: { zh: '为几何状态控制器提供初始 x、y 坐标。', en: 'Provides the initial x and y coordinates to the geometry controller.' },
-                resizable: { zh: '启用对话框边缘的指针缩放交互。', en: 'Enables pointer resizing from the dialog edges.' },
+                resizable: { zh: '启用角落手柄的指针缩放交互。内容超出面板高度时可单独滚动。', en: 'Enables pointer resizing from the dialog corners. Content can scroll independently when it exceeds the panel height.' },
                 minWidth: { zh: '设置缩放时允许的最小宽度，单位为像素。', en: 'Sets the minimum width allowed during resizing, in pixels.' },
                 minHeight: { zh: '设置缩放时允许的最小高度，单位为像素。', en: 'Sets the minimum height allowed during resizing, in pixels.' },
                 maxWidth: { zh: '设置缩放时可选的最大宽度，单位为像素。', en: 'Sets an optional maximum width during resizing, in pixels.' },

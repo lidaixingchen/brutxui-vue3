@@ -52,7 +52,7 @@
             ],
             "references": []
           },
-          "description": "设置步骤目标之外是否显示遮罩；默认显示，可由当前 TourStep.mask 单独覆盖。",
+          "description": "默认显示遮罩，允许操作步骤面板、高亮目标及其打开的浮层。可通过 TourStep.mask 为当前步骤单独设置。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tour/types.ts",

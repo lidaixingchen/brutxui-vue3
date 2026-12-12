@@ -157,6 +157,40 @@ describe('MessageBox Component & Functional API', () => {
             wrapper.unmount()
         })
 
+        it.each([
+            { initial: '原名称', value: '新名称', valid: true },
+            { initial: '', value: '新名称', valid: true },
+            { initial: '原名称', value: 'invalid', valid: false },
+        ])('submits the committed prompt value on the next Enter %#', async ({ initial, value, valid }) => {
+            const wrapper = mount(MessageBox, {
+                props: { open: true, showInput: true, inputValue: initial, inputPattern: /^新名称$/ },
+                attachTo: document.body,
+            })
+            await nextTick()
+            const input = document.querySelector('input')!
+            const enter = (isComposing = false) => new KeyboardEvent('keydown', {
+                key: 'Enter', bubbles: true, cancelable: true, isComposing,
+            })
+
+            input.dispatchEvent(new CompositionEvent('compositionstart'))
+            input.value = value
+            const selectingCandidate = enter(true)
+            input.dispatchEvent(selectingCandidate)
+            expect(selectingCandidate.defaultPrevented).toBe(false)
+            expect(wrapper.emitted('confirm')).toBeUndefined()
+            expect(wrapper.emitted('update:open')).toBeUndefined()
+            expect(input.getAttribute('aria-invalid')).not.toBe('true')
+
+            input.dispatchEvent(new CompositionEvent('compositionend'))
+            await nextTick()
+            input.dispatchEvent(enter())
+            await nextTick()
+            expect(wrapper.emitted('confirm')).toEqual(valid ? [[value]] : undefined)
+            expect(wrapper.emitted('update:open')).toEqual(valid ? [[false]] : undefined)
+            expect(input.getAttribute('aria-invalid') === 'true').toBe(!valid)
+            wrapper.unmount()
+        })
+
         it('does not mutate external global regex state across multiple validations', async () => {
             const globalRegex = /^[a-z]+$/g
             const wrapper = mount(MessageBox, {

@@ -3,7 +3,9 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useLocale } from '@/composables/useLocale'
 import { useThrottle } from '@/composables/useThrottle'
 import { getCanvas2DContext, getDevicePixelRatio, getMutationObserverCtor, getResizeObserverCtor, getViewportSize, hasDocument, getWindow, getDocument, getComputedStyle } from '@/lib/env'
+import { OVERLAY_Z_INDEX_STEP } from '@/lib/defaults'
 import { Z_INDEX } from '@/lib/z-index'
+import { hasDocumentInteractionScope, isolateDocumentInteraction } from '@/lib/interaction-isolation'
 import { cn } from '@/lib/utils'
 import { brutalFloatingSurfaceClasses } from '@/lib/floating-content-variants'
 import Button from '../button/Button.vue'
@@ -29,6 +31,17 @@ const BORDER_WIDTH = 2
 const BORDER_FALLBACK_COLOR = '#000000'
 const CANVAS_ALPHA_FILL = 'rgba(0, 0, 0, 0.5)'
 const SCROLL_THROTTLE_MS = 100
+
+const TAB_STOPS = 'a[href], area[href], button, input, textarea, select, summary, iframe, [contenteditable], [tabindex]'
+
+const rootRef = ref<HTMLElement | null>(null)
+const interactiveTarget = ref<HTMLElement | null>(null)
+const surfaces = ref<readonly HTMLElement[]>([])
+const popoverLayer = computed(() => surfaces.value.reduce((layer, surface) => {
+    const zIndex = Number.parseInt(getComputedStyle(surface)?.zIndex ?? '', 10)
+    return Number.isFinite(zIndex) ? Math.min(layer, zIndex - OVERLAY_Z_INDEX_STEP) : layer
+}, Number(Z_INDEX.TOUR_POPOVER)))
+const canvasLayer = computed(() => popoverLayer.value - (Z_INDEX.TOUR_POPOVER - Z_INDEX.TOUR_CANVAS))
 
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 const popoverRef = ref<HTMLElement | null>(null)
@@ -205,6 +218,44 @@ const handleNextOrFinish = (): void => {
     }
 }
 
+function getTabStops(root: HTMLElement): HTMLElement[] {
+    const descendants = Array.from(root.querySelectorAll<HTMLElement>(TAB_STOPS))
+    const candidates = root.matches(TAB_STOPS) ? [root, ...descendants] : descendants
+    return candidates.filter(element =>
+        (element.tabIndex >= 0 || (!element.hasAttribute('tabindex') && element.isContentEditable))
+        && !element.matches(':disabled')
+        && !element.closest('[inert]')
+        && element.getClientRects().length > 0
+        && getComputedStyle(element)?.visibility === 'visible'
+    )
+}
+
+function loopTab(event: KeyboardEvent, target: HTMLElement | null) {
+    const panel = popoverRef.value
+    if (!panel || event.altKey || event.ctrlKey || event.metaKey) return
+
+    const candidates = new Set([
+        ...getTabStops(panel),
+        ...(target ? getTabStops(target) : []),
+    ])
+    const stops = [...candidates].sort((left, right) => {
+        const leftOrder = left.tabIndex > 0 ? left.tabIndex : Infinity
+        const rightOrder = right.tabIndex > 0 ? right.tabIndex : Infinity
+        if (leftOrder !== rightOrder) return leftOrder - rightOrder
+        return left.compareDocumentPosition(right) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
+    })
+    const active = panel.ownerDocument.activeElement
+    const first = stops[0]
+    const last = stops.at(-1)
+    const exit = event.shiftKey ? first : last
+    if (active === exit || !stops.some(element => element === active)) {
+        event.preventDefault()
+        const entry = event.shiftKey ? last : first
+        const destination = entry ?? panel
+        destination.focus()
+    }
+}
+
 const handleKeyDown = (event: KeyboardEvent): void => {
     if (!isActive.value || event.defaultPrevented || event.isComposing) return
     if (event.key !== 'Escape' && event.key !== 'Enter') return
@@ -228,20 +279,55 @@ onMounted(() => {
     const doc = getDocument()
     if (!win || !doc) return
 
-    // 在移除面板 DOM 前判断当前焦点是否属于本次导览。
+    // 导览会话保留首次打开前的焦点，步骤可以切换遮罩模式。
     watch(isActive, (active, _, onSessionCleanup) => {
         if (!active) return
 
-        const opener = doc.activeElement
+        const opener = doc.activeElement instanceof HTMLElement ? doc.activeElement : null
         let needsInitialFocus = true
-        win.addEventListener('keydown', handleKeyDown)
+        let isolation: ReturnType<typeof isolateDocumentInteraction> | undefined
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (isolation && (!isolation.ownsInteraction() || surfaces.value.length > 0)) return
+            if (!isolation && hasDocumentInteractionScope(doc)) return
+            if (isolation && event.key === 'Tab' && !event.defaultPrevented) {
+                loopTab(event, interactiveTarget.value)
+                return
+            }
+            const panel = popoverRef.value
+            const eventPanel = event.target instanceof Element ? event.target.closest('[role="dialog"]') : null
+            if (!eventPanel || eventPanel === panel) handleKeyDown(event)
+        }
+        win.addEventListener('keydown', onKeyDown)
+
+        const stopIsolation = watch([rootRef, showMask], ([root, mask]) => {
+            if (root && mask) {
+                isolation ??= isolateDocumentInteraction(root, Z_INDEX.TOUR_POPOVER, {
+                    opener,
+                    onRelatedSurfaces: related => { surfaces.value = related },
+                })
+                const target = interactiveTarget.value
+                isolation.allow(target ? [target] : [])
+            } else {
+                isolation?.release(false)
+                isolation = undefined
+                surfaces.value = []
+            }
+            drawCanvas()
+        }, { immediate: true, flush: 'post' })
+
         onSessionCleanup(() => {
             stopPositioning()
-            win.removeEventListener('keydown', handleKeyDown)
-            if (popoverRef.value?.contains(doc.activeElement) && opener instanceof HTMLElement && opener.isConnected) {
-                opener.focus()
+            stopIsolation()
+            win.removeEventListener('keydown', onKeyDown)
+            if (isolation) {
+                isolation.release()
+            } else if (popoverRef.value?.contains(doc.activeElement) && opener instanceof HTMLElement && opener.isConnected) {
+                opener.focus({ preventScroll: true })
             }
             popoverTransform.value = undefined
+            highlightRect.value = null
+            interactiveTarget.value = null
+            surfaces.value = []
         })
 
         const stopPositioning = watch(
@@ -267,7 +353,15 @@ onMounted(() => {
                     : null
 
                 function syncTarget(): boolean {
-                    const nextTarget = getTargetElement(targetSource)
+                    const resolved = getTargetElement(targetSource)
+                    const nextTarget = resolved?.isConnected ? resolved : null
+                    const nextAllowed = nextTarget && body.contains(nextTarget) && nextTarget !== body
+                        && !nextTarget.contains(rootRef.value)
+                        ? nextTarget : null
+                    if (nextAllowed !== interactiveTarget.value) {
+                        interactiveTarget.value = nextAllowed
+                        isolation?.allow(nextAllowed ? [nextAllowed] : [])
+                    }
                     if (nextTarget === target) return false
 
                     if (target && target !== body) resizeObserver?.unobserve(target)
@@ -305,7 +399,8 @@ onMounted(() => {
                     refresh()
 
                     await nextTick()
-                    if (!running || !isActive.value || (!needsInitialFocus && doc.activeElement !== body)) return
+                    if (!running || !isActive.value || isolation?.ownsInteraction() === false
+                        || (!needsInitialFocus && doc.activeElement !== body)) return
                     const button = popoverRef.value?.querySelector('button')
                     button?.focus({ preventScroll: true })
                     needsInitialFocus = doc.activeElement !== button
@@ -318,22 +413,23 @@ onMounted(() => {
 </script>
 
 <template>
-    <div v-if="isActive" class="brutx-tour">
+    <div v-if="isActive" ref="rootRef" class="brutx-tour">
         <canvas
             ref="canvasRef"
-            class="fixed inset-0"
-            :class="showMask ? 'pointer-events-auto' : 'pointer-events-none'"
-            :style="{ zIndex: Z_INDEX.TOUR_CANVAS }"
+            class="pointer-events-none fixed inset-0"
+            aria-hidden="true"
+            :style="{ zIndex: canvasLayer }"
         />
         <div
             ref="popoverRef"
             role="dialog"
-            :aria-modal="showMask ? 'true' : undefined"
+            tabindex="-1"
+            :aria-modal="showMask && !interactiveTarget ? 'true' : undefined"
             :aria-label="currentStepVal?.title || t('tour.dialog')"
             :inert="!popoverTransform"
-            :style="{ transform: popoverTransform, opacity: popoverTransform ? undefined : 0, zIndex: Z_INDEX.TOUR_POPOVER }"
+            :style="{ transform: popoverTransform, opacity: popoverTransform ? undefined : 0, zIndex: popoverLayer }"
             :class="[popoverClasses, 'hud-crosshairs']"
-            @keydown="handleKeyDown"
+            @keydown.escape="handleKeyDown"
         >
             <!-- 取景瞄准框顶栏：等宽步骤指示（纯装饰，读屏语义由 role=dialog + aria-label 承担） -->
             <div

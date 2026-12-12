@@ -52,7 +52,7 @@
             ],
             "references": []
           },
-          "description": "Controls whether the mask is shown outside the current target. It defaults to true and can be overridden by the current TourStep.mask.",
+          "description": "Shows the mask and limits interaction to the step panel, highlighted target, and layers opened from that target by default. The current TourStep.mask can override it.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tour/types.ts",

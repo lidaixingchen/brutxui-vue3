@@ -3,6 +3,7 @@ import { page, userEvent } from 'vitest/browser'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import { DialogRoot, DialogTrigger } from 'reka-ui'
 import Button from '../button/Button.vue'
+import DialogContent from './DialogContent.vue'
 import DialogDescription from './DialogDescription.vue'
 import DialogEnhanced from './DialogEnhanced.vue'
 import DialogTitle from './DialogTitle.vue'
@@ -66,6 +67,59 @@ describe('Dialog Browser Integration (Chromium)', () => {
         await userEvent.keyboard('[Escape]')
         await expect.poll(() => vm.open).toBe(false)
         await expect.poll(() => document.activeElement).toBe(trigger)
+    })
+
+    it.each([
+        { keepInvoker: true, externalFocus: false, expected: 'nested-invoker' },
+        { keepInvoker: false, externalFocus: false, expected: 'outer-first-input' },
+        { keepInvoker: true, externalFocus: true, expected: 'selected-after-close' },
+    ])('restores nested dialog focus to $expected', async ({ keepInvoker, externalFocus, expected }) => {
+        const innerOpen = ref(false)
+        const showInvoker = ref(true)
+        mounted = mount(defineComponent({
+            setup: () => () => h(DialogRoot, {}, () => [
+                h(DialogTrigger, { id: 'outer-opener' }, () => '外层'),
+                h(DialogContent, {}, () => [
+                    h(DialogTitle, {}, () => '外层标题'),
+                    h(DialogDescription, {}, () => '外层说明'),
+                    h('input', { id: 'outer-first-input' }),
+                    h('button', { id: 'selected-after-close' }, '指定焦点'),
+                    h(DialogRoot, {
+                        open: innerOpen.value,
+                        'onUpdate:open': (value: boolean) => {
+                            innerOpen.value = value
+                            if (!value && !keepInvoker) showInvoker.value = false
+                        },
+                    }, () => [
+                        showInvoker.value ? h(DialogTrigger, { id: 'nested-invoker' }, () => '内层') : null,
+                        h(DialogContent, {
+                            onCloseAutoFocus: (event: Event) => {
+                                if (!externalFocus) return
+                                event.preventDefault()
+                                const selected = document.getElementById('selected-after-close')!
+                                new MutationObserver((_, observer) => {
+                                    if (selected.closest('[inert]')) return
+                                    observer.disconnect()
+                                    selected.focus()
+                                }).observe(selected.closest('[data-dialog-surface]')!, { attributeFilter: ['inert'] })
+                                if (!selected.closest('[inert]')) selected.focus()
+                            },
+                        }, () => [
+                            h(DialogTitle, {}, () => '内层标题'),
+                            h(DialogDescription, {}, () => '内层说明'),
+                            h('input', { id: 'inner-input' }),
+                        ]),
+                    ]),
+                ]),
+            ]),
+        }), { attachTo: host! })
+
+        await userEvent.click(document.getElementById('outer-opener')!)
+        const invoker = document.getElementById('nested-invoker')!
+        await userEvent.click(invoker)
+        await expect.poll(() => document.activeElement?.id).toBe('inner-input')
+        await userEvent.keyboard('{Escape}')
+        await expect.poll(() => document.activeElement?.id).toBe(expected)
     })
 
     it('handles nested dialog escape sequence and restores scroll state', async () => {
@@ -322,6 +376,68 @@ describe('DialogEnhanced Browser Integration (Chromium)', () => {
         await nextTick()
         expect(reopened).not.toBe(content)
         expect(reopened.style.width).toBe(reopenedSize)
+    })
+
+    it('keeps long content and the resize and close controls reachable in a short viewport', async () => {
+        const viewport = { width: 390, height: 460 }
+        const longContentHeight = viewport.height * 3
+        originalViewport = { width: window.innerWidth, height: window.innerHeight }
+        await page.viewport(viewport.width, viewport.height)
+        const onSave = vi.fn()
+        mounted = mount(defineComponent({
+            setup: () => () => h(DialogRoot, {}, () => [
+                h(DialogTrigger, {}, () => '打开长表单'),
+                h(DialogEnhanced, { resizable: true }, () => [
+                    h(DialogTitle, {}, () => '长表单'),
+                    h(DialogDescription, {}, () => '填写后保存'),
+                    h('div', { style: { height: `${longContentHeight}px` } }),
+                    h(Button, { id: 'long-dialog-save', onClick: onSave }, () => '保存'),
+                ]),
+            ]),
+        }))
+        await userEvent.click(mounted.element.querySelector('button')!)
+        const content = await renderedContent()
+        const closeButton = content.querySelector<HTMLButtonElement>('button:not(#long-dialog-save)')!
+        const saveButton = content.querySelector<HTMLButtonElement>('#long-dialog-save')!
+        const initial = content.getBoundingClientRect()
+        expect(initial.top).toBeGreaterThanOrEqual(0)
+        expect(initial.bottom).toBeLessThanOrEqual(viewport.height)
+        await resize(content, 'se', 0, -48)
+        expect(content.getBoundingClientRect().height).toBeCloseTo(initial.height - 48)
+        await userEvent.click(saveButton)
+        expect(onSave).toHaveBeenCalledTimes(1)
+        expect(saveButton.getBoundingClientRect().bottom).toBeLessThanOrEqual(content.getBoundingClientRect().bottom)
+        await userEvent.click(closeButton)
+        await expect.poll(findDialogContent).toBeNull()
+    })
+
+    it('allows touch scrolling in long content outside the independent drag handle', async () => {
+        await useDesktopViewport()
+        const open = ref(false)
+        mounted = mount(defineComponent({
+            setup: () => () => h(DialogRoot, {
+                open: open.value, 'onUpdate:open': value => { open.value = value },
+            }, () => [
+                h(DialogTrigger, {}, () => '打开长内容'),
+                h(DialogEnhanced, { draggable: true, dragHandle: '#touch-drag-handle' }, () => [
+                    h(DialogTitle, {}, () => h('span', { id: 'touch-drag-handle' }, '拖动')),
+                    h(DialogDescription, {}, () => '正文滚动'),
+                    h('div', { style: { height: '160dvh' } }),
+                ]),
+            ]),
+        }))
+        await userEvent.click(mounted.element.querySelector('button')!)
+        const content = await renderedContent()
+        const handle = content.querySelector<HTMLElement>('#touch-drag-handle')!
+        expect(content.scrollHeight).toBeGreaterThan(content.clientHeight)
+        expect(getComputedStyle(content).touchAction).toBe('auto')
+        expect(getComputedStyle(handle).touchAction).toBe('none')
+        const before = content.getBoundingClientRect()
+        pointer('pointerdown', handle, before.x, before.y)
+        pointer('pointermove', document, before.x + 40, before.y)
+        pointer('pointerup', document, before.x + 40, before.y)
+        await nextTick()
+        expect(content.getBoundingClientRect().left).toBeCloseTo(before.left + 40)
     })
 
     it('keeps a controlled resizable dialog responsive before resizing', async () => {

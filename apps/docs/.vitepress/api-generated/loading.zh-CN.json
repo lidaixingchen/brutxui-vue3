@@ -22,11 +22,11 @@
             ],
             "references": []
           },
-          "description": "控制加载状态；仅在为 true 时显示局部遮罩或页面级加载内容。",
+          "description": "控制加载状态。普通模式开启时显示遮罩并隔离容器内的指针和键盘操作。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/loading/Loading.vue",
-            "line": 9
+            "line": 11
           },
           "origin": "declared",
           "required": false,
@@ -58,7 +58,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/loading/Loading.vue",
-            "line": 10
+            "line": 12
           },
           "origin": "declared",
           "required": false,
@@ -90,7 +90,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/loading/Loading.vue",
-            "line": 11
+            "line": 13
           },
           "origin": "declared",
           "required": false,
@@ -122,7 +122,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/loading/Loading.vue",
-            "line": 12
+            "line": 14
           },
           "origin": "declared",
           "required": false,
@@ -157,7 +157,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/loading/Loading.vue",
-            "line": 13
+            "line": 15
           },
           "origin": "declared",
           "required": false,
@@ -188,11 +188,11 @@
             ],
             "references": []
           },
-          "description": "显示固定定位的全屏加载视图，即使组件位于普通容器内也覆盖整个视口。",
+          "description": "显示固定定位的全屏加载视图，覆盖视口并隔离加载视图之外的指针和键盘操作。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/loading/Loading.vue",
-            "line": 14
+            "line": 16
           },
           "origin": "declared",
           "required": false,
@@ -224,7 +224,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/loading/Loading.vue",
-            "line": 15
+            "line": 17
           },
           "origin": "declared",
           "required": false,
@@ -256,7 +256,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/loading/Loading.vue",
-            "line": 16
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -288,7 +288,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/loading/Loading.vue",
-            "line": 17
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -320,7 +320,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/loading/Loading.vue",
-            "line": 18
+            "line": 20
           },
           "origin": "declared",
           "required": false,

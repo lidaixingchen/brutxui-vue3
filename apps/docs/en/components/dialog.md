@@ -157,6 +157,8 @@ DialogRoot, DialogTrigger, DialogClose, and DialogPortal are primitives imported
 - **ARIA Attributes**: Close button includes screen reader text
 - **Interactive Elements**: Interactive elements (Input, Button, etc.) are automatically excluded during drag
 
+When enhanced dialog content exceeds the available height, scroll inside the panel to reach the bottom actions. In resizable dialogs, the close button and corner handles stay anchored to the panel. Closing a nested dialog returns focus to its opener when that control is still available.
+
 ## Functional API
 
 In addition to declarative components, Dialog also provides imperative calling and Composable methods for quickly creating custom modal containers in business logic. For structured confirmations, status icons, or input prompt dialogs, please refer to the standalone [MessageBox](./message-box.md) component.

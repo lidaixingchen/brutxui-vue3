@@ -2,6 +2,7 @@
 import { computed, getCurrentInstance, nextTick, onBeforeUnmount, shallowRef, watch, type ComponentPublicInstance } from 'vue'
 import { DialogContent as DialogContentPrimitive, Primitive, injectDialogRootContext, type DialogContentEmits, type PrimitiveProps } from 'reka-ui'
 import { getDocument, getMutationObserverCtor } from '@/lib/env'
+import { allowsDocumentInteraction, linkDialogInteraction } from '@/lib/interaction-isolation'
 import { captureDialogAria } from './dialog-aria-lease'
 import { useDialogModalOwner } from './dialog-modal-owner'
 
@@ -13,6 +14,7 @@ const props = defineProps<{
     deferred?: boolean
     as?: PrimitiveProps['as']
     asChild?: boolean
+    invokingElement?: HTMLElement | null
     onPanelChange?: (panel: HTMLElement | null) => void
 }>()
 
@@ -29,14 +31,34 @@ const ownsModal = useDialogModalOwner(
     () => context?.open.value ?? props.open,
 )
 
+let suspendedFocus: HTMLElement | undefined
 let ariaLease: ReturnType<typeof captureDialogAria> | undefined
 
 watch(ownsModal, active => {
-    ariaLease?.release()
     const document = owner.value
+    const focused = document?.activeElement
+    if (!active && props.open && focused instanceof HTMLElement && panel.value?.contains(focused)) {
+        suspendedFocus = focused
+    }
+    ariaLease?.release()
     ariaLease = active && context?.modal.value && document ? captureDialogAria(document) : undefined
 }, { flush: 'sync' })
+watch(() => props.open, open => {
+    if (!open) suspendedFocus = undefined
+}, { flush: 'sync' })
 onBeforeUnmount(() => ariaLease?.release())
+
+watch([panel, () => props.open, () => props.invokingElement ?? context?.triggerElement.value], ([element, open, anchor], _, onCleanup) => {
+    if (element && open && anchor) onCleanup(linkDialogInteraction(element, anchor))
+}, { flush: 'sync' })
+
+function escapeKeyDown(event: KeyboardEvent) {
+    if (event.defaultPrevented || (panel.value && !allowsDocumentInteraction(panel.value))) {
+        event.preventDefault()
+        return
+    }
+    emit('escapeKeyDown', event)
+}
 
 function getElement(value: Element | ComponentPublicInstance | null): HTMLElement | null {
     const root = value && '$el' in value ? value.$el : value
@@ -100,9 +122,21 @@ function openAutoFocus(event: Event) {
     ariaLease?.acquire()
     const element = findPanel(scope.value) ?? panel.value
     if (element) panel.value = element
+    const resume = suspendedFocus
+    suspendedFocus = undefined
     if (element && dispatchOpenAutoFocus(element)) {
         event.preventDefault()
         return
+    }
+
+    if (element && resume && element.contains(resume)) {
+        if (!element.contains(element.ownerDocument.activeElement)) {
+            resume.focus({ preventScroll: true })
+        }
+        if (element.contains(element.ownerDocument.activeElement)) {
+            event.preventDefault()
+            return
+        }
     }
 
     void nextTick(() => {
@@ -119,6 +153,11 @@ function closeAutoFocus(event: Event) {
         event.preventDefault()
     } else {
         emit('closeAutoFocus', event)
+        const document = owner.value
+        const focused = document?.activeElement
+        if (focused && focused !== document?.body && !(scope.value ?? panel.value)?.contains(focused)) {
+            event.preventDefault()
+        }
     }
 }
 
@@ -151,7 +190,7 @@ watch(panel, (element) => {
         :aria-describedby="undefined"
         @open-auto-focus="openAutoFocus"
         @close-auto-focus="closeAutoFocus"
-        @escape-key-down="emit('escapeKeyDown', $event)"
+        @escape-key-down="escapeKeyDown"
         @focus-outside="emit('focusOutside', $event)"
         @interact-outside="emit('interactOutside', $event)"
         @pointer-down-outside="emit('pointerDownOutside', $event)"

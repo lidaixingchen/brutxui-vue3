@@ -1,17 +1,18 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, toRef, watch, onMounted, onBeforeUnmount } from 'vue'
+import { computed, nextTick, ref, toRef, watch, watchPostEffect, onMounted, onBeforeUnmount } from 'vue'
 import {
     DialogPortal as DialogPortalPrimitive,
     Primitive,
     injectDialogRootContext,
 } from 'reka-ui'
 import { X } from '@lucide/vue'
+import { getComputedStyle, getMutationObserverCtor } from '@/lib/env'
 import { cn } from '@/lib/utils'
 import { DIALOG_MIN_WIDTH_PX, DIALOG_MIN_HEIGHT_PX, DEFAULT_DIALOG_TRANSITION_MS } from '@/lib/defaults'
 import DialogOverlay from './DialogOverlay.vue'
 import { releaseDialogBackdrop } from './dialog-modal-owner'
 import DialogContentSurface from './DialogContentSurface.vue'
-import { dialogContentVariants, dialogCloseVariants } from './dialog-variants'
+import { dialogContentVariants, dialogCloseVariants, dialogViewportHeightClass } from './dialog-variants'
 import { iconSizeVariants } from '@/lib/icon-size-variants'
 import { useLocale } from '@/composables/useLocale'
 import { useDialogGeometry, type ResizeCorner } from '@/composables/useDialogGeometry'
@@ -98,6 +99,51 @@ function setContentElement(element: HTMLElement | null): void {
     modalLayer.ref(element)
 }
 
+watchPostEffect((onCleanup) => {
+    const panel = contentRef.value
+    const handle = props.dragHandle
+    if (!panel || !handle || !props.draggable || props.fullscreen) return
+
+    const touchAction = 'touch-action'
+    let current: HTMLElement | null = null
+    let release: (() => void) | undefined
+
+    const updateHandle = () => {
+        const candidate = typeof handle === 'string' ? panel.querySelector<HTMLElement>(handle) : handle
+        const next = candidate && panel.contains(candidate) ? candidate : null
+        if (current === next) return
+        release?.()
+        current = next
+        release = undefined
+        if (!next) return
+
+        const properties = new Map([[touchAction, 'none']])
+        // 行内文本需要自己的布局盒，浏览器才应用 touch-action。
+        if (getComputedStyle(next)?.display === 'inline') properties.set('display', 'inline-block')
+        const releases = [...properties].map(([property, value]) => {
+            const previous = next.style.getPropertyValue(property)
+            const priority = next.style.getPropertyPriority(property)
+            next.style.setProperty(property, value, priority)
+            return () => {
+                if (next.style.getPropertyValue(property) === value && next.style.getPropertyPriority(property) === priority) {
+                    next.style.setProperty(property, previous, priority)
+                }
+            }
+        })
+        release = () => { for (const restore of releases) restore() }
+    }
+
+    // 独立手柄接管触摸拖动，正文容器保留浏览器的原生滚动手势。
+    updateHandle()
+    const Observer = getMutationObserverCtor()
+    const observer = Observer ? new Observer(updateHandle) : undefined
+    observer?.observe(panel, { childList: true, subtree: true, attributes: true })
+    onCleanup(() => {
+        observer?.disconnect()
+        release?.()
+    })
+})
+
 let pendingClose: symbol | undefined
 
 watch(
@@ -135,10 +181,9 @@ const contentClasses = computed(() =>
     cn(
         dialogContentVariants(),
         props.draggable && !props.fullscreen && 'cursor-move',
-        // 触屏上若不加 touch-action: none，手指按下拖动会被浏览器判定为滚动手势，
-        // 触发 pointercancel 打断 pointer 事件流（拖拽/缩放均依赖 pointer 事件）
-        (props.draggable || props.resizable) && 'touch-none',
-        props.resizable && 'overflow-hidden',
+        props.draggable && !props.fullscreen && !props.dragHandle && 'touch-none',
+        composableContentStyle.value.height === undefined ? dialogViewportHeightClass : 'max-h-dvh',
+        props.resizable && !props.fullscreen ? 'flex flex-col overflow-hidden' : 'overflow-y-auto',
         props.class,
         props.resizable && composableContentStyle.value.width !== undefined && 'max-w-none',
         props.fullscreen && 'w-screen h-screen max-w-none max-h-none rounded-none inset-0'
@@ -232,6 +277,7 @@ onBeforeUnmount(() => {
             @after-leave="releaseDialogBackdrop"
         />
         <DialogContentSurface
+            :invoking-element="modalLayer.invokingElement"
             :deferred="modalLayer.deferred.value"
             :on-panel-change="setContentElement"
             :class="contentClasses"
@@ -243,7 +289,9 @@ onBeforeUnmount(() => {
             @open-auto-focus="modalLayer.ref"
             @close-auto-focus="modalLayer.restoreFocus"
         >
-            <slot v-if="forceMount || !destroyOnClose || isSlotPresent" />
+            <div :class="resizable && !fullscreen ? 'min-h-0 min-w-0 overflow-y-auto' : 'contents'">
+                <slot v-if="forceMount || !destroyOnClose || isSlotPresent" />
+            </div>
             <Primitive
                 v-if="showCloseButton"
                 as="button"
@@ -257,19 +305,19 @@ onBeforeUnmount(() => {
 
             <template v-if="resizable && !fullscreen">
                 <div
-                    class="absolute bottom-0 right-0 w-4 h-4 cursor-se-resize"
+                    class="absolute bottom-0 right-0 w-4 h-4 cursor-se-resize touch-none"
                     @pointerdown="(e: PointerEvent) => onResizeStart(e, 'se' as ResizeCorner)"
                 />
                 <div
-                    class="absolute bottom-0 left-0 w-4 h-4 cursor-sw-resize"
+                    class="absolute bottom-0 left-0 w-4 h-4 cursor-sw-resize touch-none"
                     @pointerdown="(e: PointerEvent) => onResizeStart(e, 'sw' as ResizeCorner)"
                 />
                 <div
-                    class="absolute top-0 right-0 w-4 h-4 cursor-ne-resize"
+                    class="absolute top-0 right-0 w-4 h-4 cursor-ne-resize touch-none"
                     @pointerdown="(e: PointerEvent) => onResizeStart(e, 'ne' as ResizeCorner)"
                 />
                 <div
-                    class="absolute top-0 left-0 w-4 h-4 cursor-nw-resize"
+                    class="absolute top-0 left-0 w-4 h-4 cursor-nw-resize touch-none"
                     @pointerdown="(e: PointerEvent) => onResizeStart(e, 'nw' as ResizeCorner)"
                 />
             </template>

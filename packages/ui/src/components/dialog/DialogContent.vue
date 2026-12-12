@@ -56,6 +56,7 @@ const closeIconClasses = cn(iconSizeVariants({ size: 'md' }), 'stroke-[3]')
         <div ref="themeHost" class="contents">
             <DialogOverlay data-dialog-backdrop @after-leave="releaseDialogBackdrop" />
             <DialogContentSurface
+                :invoking-element="modalLayer.invokingElement"
                 v-bind="$attrs"
                 :on-panel-change="modalLayer.ref"
                 :class="contentClasses"
