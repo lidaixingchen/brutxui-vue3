@@ -10,6 +10,56 @@ describe('DocLinkEngine (文档链接检查与自愈引擎)', () => {
         vfs = new MemoryFileSystemAdapter();
     });
 
+    it('默认扫描技能分册、贡献说明和包级中英文入口', async () => {
+        const files = [
+            'CONTRIBUTING.md', 'docs/index.md', 'packages/ui/README-en.md', 'packages/ui/README.md',
+            'skills/README.md', 'skills/brutxui/SKILL.md', 'skills/brutxui/references/components/form.md',
+        ];
+        for (const file of [...files, 'packages/ui/docs/api/README.md', 'packages/ui/CHANGELOG.md']) {
+            await vfs.writeFile(`${ROOT}/${file}`, '# 标题');
+        }
+        const engine = new DocLinkEngine(vfs, { rootDir: ROOT });
+        expect(await engine.getTargetFiles()).toEqual(files.map(file => `${ROOT}/${file}`));
+    });
+
+    it('技能安装后可独立访问参考文件与标题，自动修复保留生成的索引', async () => {
+        await vfs.writeFile(`${ROOT}/README.md`, '[参考](#缺少标题)');
+        await vfs.writeFile(`${ROOT}/docs/locale.md`, '# 语言');
+        const index = `${ROOT}/skills/brutxui/references/components.md`;
+        const content = '[跳转](./wrong/guide.md) [外部](../../../README.md) [示例](./example.vue)';
+        await vfs.writeFile(index, content);
+        await vfs.writeFile(`${ROOT}/skills/brutxui/references/guide.md`, '[缺少标题](#用法) [语言](./locale.md)');
+        await vfs.writeFile(`${ROOT}/skills/brutxui/SKILL.md`, '[跳转](./references/guide.md#缺少标题)');
+
+        const engine = new DocLinkEngine(vfs, { rootDir: ROOT });
+        const report = await engine.scan();
+        expect(report.dead).toHaveLength(6);
+        expect(report.anchorWarn).toHaveLength(1);
+        expect(report.dead.find(item => item.target === './locale.md')?.heuristicFix).toBeNull();
+        await engine.fix();
+        expect(await vfs.readFile(index)).toBe(content);
+    });
+
+    it('技能内检查引用定义和以 L 开头的标题，保留代码围栏与引用标题', async () => {
+        const file = `${ROOT}/skills/brutxui/SKILL.md`;
+        const content = [
+            '# Language',
+            '[本页](#Language) [标题](#Locale) [源码](./locale.md#L1-L2)',
+            '[语言][locale] [配置][config]',
+            '[locale]: ./locale.md#Locale "语言"',
+            '  [config]: <./old/configuration.md> "设置"',
+            '```md', '[示例]: ./missing.md', '```',
+        ].join('\n');
+        await vfs.writeFile(file, content);
+        await vfs.writeFile(`${ROOT}/skills/brutxui/locale.md`, '# 语言');
+        await vfs.writeFile(`${ROOT}/skills/brutxui/references/configuration.md`, '# 配置');
+        const engine = new DocLinkEngine(vfs, { rootDir: ROOT });
+        const report = await engine.scan();
+        expect(report.dead.map(issue => issue.line)).toEqual([2, 4, 5]);
+        expect((await engine.fix()).changedLinks).toBe(1);
+        expect(await vfs.readFile(file)).toBe(content.replace('./old/', 'references/'));
+    });
+
     describe('CommonMark 分词与代码围栏保护', () => {
         it('正确跳过 4 级反引号嵌套 3 级反引号的代码块，不提取伪链接', async () => {
             const content = [

@@ -44,9 +44,11 @@ function initPackageScripts() {
 
 initPackageScripts()
 
-// 覆盖文件清单（第一批 + 第二批已校准文档）
+// 这些文档中的命令在仓库根目录执行。
 export const COVERED_DOC_FILES = [
   'AGENTS.md',
+  'CONTRIBUTING.md',
+  'skills/README.md',
   'docs/index.md',
   'docs/guides/COMMANDS.md',
   'docs/guides/RELEASE.md',
@@ -58,6 +60,8 @@ export const COVERED_DOC_FILES = [
   'docs/architecture/项目架构总览.md',
   'docs/architecture/分发与公开API契约.md',
   'docs/architecture/生成与构建机制.md',
+  'apps/docs/guide/best-practices/performance.md',
+  'apps/docs/en/guide/best-practices/performance.md',
   'apps/docs/guide/contributing.md',
   'apps/docs/en/guide/contributing.md',
   '.github/PULL_REQUEST_TEMPLATE.md',

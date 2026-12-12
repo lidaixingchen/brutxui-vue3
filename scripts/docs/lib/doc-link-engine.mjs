@@ -1,24 +1,15 @@
-/**
- * 文档链接检查与自愈核心引擎 (DocLinkEngine)
- *
- * 核心特性：
- * 1. 依赖倒置：基于 FileSystemAdapter 契约进行文件读写与路径核验，支持磁盘与内存沙箱无缝切换；
- * 2. 跨平台大小写穿透：通过 realpath 原生调用穿透整条路径的全部祖先层级与末级文件；
- * 3. 纯动态拓扑自愈：基于全仓 Basename 倒排索引动态推导相对路径，彻底摒弃静态别名映射表；
- * 4. 启发式安全护栏：内置保留字黑名单与领域边界隔离，杜绝高频文件名歧义误定向；
- * 5. 字符切片原位替换：采用基于物理偏移的从后向前切片重写算法，100% 排版无损；
- * 6. 生命周期分级降噪：符合 DOC_GOVERNANCE.md 四象限原则，历史快照源码失效静默聚合。
- */
+/** 按文档生命周期检查本地链接，修复时只替换目标路径。 */
 
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { normalizeRealPath } from '../../shared/fs-native.mjs'
 import { isInsideDir } from '../../shared/path.mjs'
+import { SKILL_INDEX, SKILL_ROOT } from './skill-paths.mjs'
 
 /** 忽略扫描的目录集合 */
 const IGNORED_DIRS = new Set(['node_modules', '.git', 'dist', '.turbo', 'coverage'])
 
-/** 启发式自愈排除黑名单（高频通用文件名严禁自动猜测） */
+/** 通用文件名不足以判断目标文档，跳过同名文件推断。 */
 export const HEURISTIC_EXCLUDE_BASENAMES = new Set([
   'readme.md',
   'readme-en.md',
@@ -44,6 +35,11 @@ export function safeDecodeURI(uri) {
   } catch {
     return uri
   }
+}
+
+// GitHub 的行号链接可以指向 Markdown 源码。
+function isLineAnchor(anchor) {
+  return /^L\d+(?:C\d+)?(?:-L\d+(?:C\d+)?)?$/.test(anchor)
 }
 
 /** 是否为外部网络协议 */
@@ -113,9 +109,7 @@ function nextMarkdownFence(line, activeFence) {
   return marker.startsWith('`') && remainder.includes('`') ? null : marker
 }
 
-/**
- * 严格 CommonMark 分词器：提取带绝对物理字符偏移的 Markdown 链接
- */
+/** 保留链接目标在原文中的偏移，供修复操作使用。 */
 export function extractMarkdownLinks(content) {
   const links = []
   const lines = content.split('\n')
@@ -155,34 +149,30 @@ export function extractMarkdownLinks(content) {
     // 遮蔽行内代码块干扰，保证字符偏移量完全一致
     const maskedLine = maskInlineCodeSpans(line)
 
-    // 扫描 Markdown 链接: [text](target) 或 ![alt](target)
-    const linkRegex = /(!?)\[([^\]]*)\]\((<[^>]+>|[^)\s]+)(?:\s+["'][^"']*["'])?\)/g
-    let match
-
-    while ((match = linkRegex.exec(maskedLine)) !== null) {
-      const isImage = match[1] === '!'
-      const text = match[2]
-      const rawTargetWithAngle = match[3]
-      let cleanTarget = rawTargetWithAngle
-
-      if (cleanTarget.startsWith('<') && cleanTarget.endsWith('>')) {
-        cleanTarget = cleanTarget.slice(1, -1)
-      }
-
-      // 基于正则捕获组结构计算确定性绝对物理偏移，杜绝 indexOf 前向同名文本误匹配
-      const prefixLen = (isImage ? 1 : 0) + 1 + text.length + 2 // !? + '[' + text + ']('
-      const targetOffsetStart = currentOffset + match.index + prefixLen
-      const targetOffsetEnd = targetOffsetStart + rawTargetWithAngle.length
-
+    const definition = /^ {0,3}\[([^\]]+)\]:\s*(<[^>]+>|\S+)/d.exec(maskedLine)
+    const inline = /(!?)\[([^\]]*)\]\((<[^>]+>|[^)\s]+)(?:\s+["'][^"']*["'])?\)/dg
+    const record = (text, isImage, [start, end]) => {
+      const rawTargetWithAngle = line.slice(start, end)
+      const target = rawTargetWithAngle.startsWith('<') && rawTargetWithAngle.endsWith('>')
+        ? rawTargetWithAngle.slice(1, -1)
+        : rawTargetWithAngle
       links.push({
         line: lineIndex + 1,
         isImage,
         text,
-        target: cleanTarget,
+        target,
         rawTargetWithAngle,
-        targetOffsetStart,
-        targetOffsetEnd,
+        targetOffsetStart: currentOffset + start,
+        targetOffsetEnd: currentOffset + end,
       })
+    }
+
+    if (definition) {
+      record(definition[1], false, definition.indices[2])
+    } else {
+      for (const match of maskedLine.matchAll(inline)) {
+        record(match[2], match[1] === '!', match.indices[3])
+      }
     }
 
     currentOffset += line.length + 1
@@ -228,7 +218,7 @@ export function extractHeadingAnchors(content) {
 }
 
 /**
- * 从后向前切片替换：100% 排版无损且避免偏移漂移，并带重叠防御断言
+ * 从后向前替换，使前面的目标区间保持原始偏移。
  */
 export function applySpanReplacements(content, replacements) {
   if (replacements.length === 0) return content
@@ -236,7 +226,6 @@ export function applySpanReplacements(content, replacements) {
   // 按起点降序排序
   const sorted = [...replacements].sort((a, b) => b.startOffset - a.startOffset)
 
-  // 严格重叠防御断言
   for (let i = 0; i < sorted.length - 1; i++) {
     if (sorted[i + 1].endOffset > sorted[i].startOffset) {
       throw new Error(
@@ -326,8 +315,17 @@ export class DocLinkEngine {
 
     const files = await this.collectMarkdownFiles(path.join(this.rootDir, 'docs'))
 
-    // 纳入根常青规范与技能说明
-    const roots = ['AGENTS.md', 'README.md', 'skills/brutxui/SKILL.md']
+    await this.collectMarkdownFiles(path.join(this.rootDir, 'skills'), files)
+    const roots = ['AGENTS.md', 'README.md', 'CONTRIBUTING.md']
+    const packages = path.join(this.rootDir, 'packages')
+    if (await this.fs.pathExists(packages)) {
+      for (const entry of await this.fs.readdir(packages, { withFileTypes: true })) {
+        if (!entry.isDirectory() || IGNORED_DIRS.has(entry.name)) continue
+        for (const name of ['README.md', 'README-en.md']) {
+          roots.push(path.join('packages', entry.name, name))
+        }
+      }
+    }
     for (const name of roots) {
       const p = path.join(this.rootDir, name)
       if (await this.fs.pathExists(p)) {
@@ -374,7 +372,7 @@ export class DocLinkEngine {
   }
 
   /**
-   * 跨平台大小写全路径穿透核验（抹平 Windows 11 NTFS 假阳性与软链基准对齐）
+   * 检查路径各层级的大小写，并保留工作区符号链接使用的路径。
    */
   async verifyCase(absPath) {
     const exists = await this.fs.pathExists(absPath)
@@ -430,7 +428,7 @@ export class DocLinkEngine {
   }
 
   /**
-   * 启发式自愈推导：当链接 404 时，动态查找唯一匹配并重算相对路径
+   * 目标不存在时，查找同名文件并计算相对路径。
    */
   heuristicResolve(fromAbs, rawHref) {
     const decodedHref = safeDecodeURI(rawHref)
@@ -451,10 +449,7 @@ export class DocLinkEngine {
     if (matches.length === 1) {
       const candidateRel = matches[0]
       const candidateTier = this.getLifeCycleTier(candidateRel)
-      // 跨生命周期安全防线：
-      // 如果来源是 Tier 1 常青文档，且候选是 Tier 2 历史归档：
-      // 仅当原链接原本指向方案路径（含 plans/ 或 archive/）或文件名属于方案/设计时，才允许自愈移入归档区；
-      // 普通规范链接若误写，严禁盲目连接至历史归档，防止过时依赖穿透。
+      // 现行指南中的方案链接可以跟随归档迁移，其他链接仍指向现行文档。
       if (fromTier === 'tier1' && candidateTier === 'tier2') {
         const isPlanLike =
           rawHref.includes('plans/') ||
@@ -480,7 +475,7 @@ export class DocLinkEngine {
       }
     }
 
-    if (!targetRel) {
+    if (!targetRel || (fromRel.startsWith(SKILL_ROOT + '/') && !targetRel.startsWith(SKILL_ROOT + '/'))) {
       return null
     }
 
@@ -500,6 +495,13 @@ export class DocLinkEngine {
     const caseErrors = []
     const anchorWarn = []
     const staleSnapshots = []
+    function missingAnchor(rel, line, target, anchor) {
+      if (rel.startsWith(SKILL_ROOT + '/')) {
+        dead.push({ rel, line, target: target + '#' + anchor, reason: '技能参考缺少目标标题' })
+      } else {
+        anchorWarn.push({ rel, line, target, anchor })
+      }
+    }
 
     for (const abs of files) {
       const rel = this.relOf(abs)
@@ -538,10 +540,10 @@ export class DocLinkEngine {
         // 3. 纯页内锚点
         if (target.startsWith('#')) {
           const anchor = target.slice(1)
-          if (anchor && !anchor.startsWith('L')) {
+          if (anchor && !isLineAnchor(anchor)) {
             const anchors = await this.getAnchors(abs)
             if (!anchors.has(anchor) && !anchors.has(slugify(anchor))) {
-              anchorWarn.push({ rel, line, target: rel, anchor })
+              missingAnchor(rel, line, rel, anchor)
             }
           }
           continue
@@ -552,6 +554,11 @@ export class DocLinkEngine {
 
         const decodedHref = safeDecodeURI(href)
         const targetAbs = path.resolve(path.dirname(abs), decodedHref)
+        const inSkill = rel.startsWith(SKILL_ROOT + '/')
+        if (inSkill && !this.relOf(targetAbs).startsWith(SKILL_ROOT + '/')) {
+          dead.push({ rel, line, target, reason: '技能包内的相对链接应指向包内文件' })
+          continue
+        }
         const caseCheck = await this.verifyCase(targetAbs)
 
         // 4. 大小写假阳性检测
@@ -567,7 +574,7 @@ export class DocLinkEngine {
         // 5. 存在性与生命周期判定
         if (!caseCheck.exists) {
           const isDocTarget = href.toLowerCase().endsWith('.md')
-          if (isDocTarget) {
+          if (isDocTarget || inSkill) {
             // 文档互链失效
             const heuristicFix = this.heuristicResolve(abs, href)
             dead.push({
@@ -601,10 +608,10 @@ export class DocLinkEngine {
         }
 
         // 6. 跨文档锚点匹配核验
-        if (anchor && !anchor.startsWith('L') && targetAbs.toLowerCase().endsWith('.md')) {
+        if (anchor && !isLineAnchor(anchor) && targetAbs.toLowerCase().endsWith('.md')) {
           const anchors = await this.getAnchors(targetAbs)
           if (!anchors.has(anchor) && !anchors.has(slugify(anchor))) {
-            anchorWarn.push({ rel, line, target: this.relOf(targetAbs), anchor })
+            missingAnchor(rel, line, this.relOf(targetAbs), anchor)
           }
         }
       }
@@ -635,6 +642,7 @@ export class DocLinkEngine {
 
     for (const abs of files) {
       const rel = this.relOf(abs)
+      if (rel === SKILL_INDEX) continue
       let content = ''
       try {
         content = await this.fs.readFile(abs)
@@ -694,7 +702,7 @@ export class DocLinkEngine {
           continue
         }
 
-        // 场景 C: 404 死链通过 Basename 倒排索引智能自愈
+        // 用同名文件修复失效的相对路径。
         if (!caseCheck.exists) {
           const newRelTarget = this.heuristicResolve(abs, href)
           if (newRelTarget) {
