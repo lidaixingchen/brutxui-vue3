@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, h } from 'vue'
+import { computed, defineAsyncComponent, h, useTemplateRef } from 'vue'
+import { ChevronLeft, ChevronRight } from '@lucide/vue'
 
 const DatePicker = defineAsyncComponent(async () => {
     try {
@@ -17,12 +18,12 @@ const DatePicker = defineAsyncComponent(async () => {
         }
     }
 })
-import { ChevronLeft, ChevronRight } from '@lucide/vue'
 import { cn } from '@/lib/utils'
 import { brutalPress } from '@/lib/brutal-interaction-variants'
 import { useLocale } from '@/composables/useLocale'
 import { zhCN } from '@/locales/zh-CN'
 import { getWeekStartDate } from '@/lib/date'
+import { handleCalendarHeaderKeydown, hideDepartingCalendarPages, useCalendarHeaderLabels } from '@/lib/calendar-header'
 import { datePickerPanelVariants, datePickerShortcutListVariants, datePickerShortcutVariants } from './date-picker-variants'
 import { type DatePickerShortcut } from './types'
 import { isDateWithinBounds, resolveShortcutValue } from './date-picker-utils'
@@ -58,7 +59,13 @@ const emit = defineEmits<{
 
 const { locale, t } = useLocale()
 const datePickerLocale = computed(() => locale.value.code ?? zhCN.code)
+const headerLabels = useCalendarHeaderLabels()
+const calendarRoot = useTemplateRef<HTMLDivElement>('calendarRoot')
 const { dayListeners, fromDayEvent } = useCalendarDayEvents()
+
+function handleTransitionStart() {
+    hideDepartingCalendarPages(calendarRoot.value?.querySelector<HTMLElement>(':scope > .vc-container'))
+}
 const onCalendarUpdate = fromDayEvent(handleUpdate)
 
 const resolvedAriaLabel = computed(() => props.ariaLabel ?? t('datePicker.weekPlaceholder'))
@@ -178,7 +185,7 @@ function getShortcutClasses(shortcut: DatePickerShortcut): string {
         </div>
 
         <div class="flex flex-col">
-            <div :class="rootClasses">
+            <div ref="calendarRoot" :class="rootClasses">
                 <DatePicker
                     :model-value="modelValue"
                     :locale="datePickerLocale"
@@ -190,10 +197,13 @@ function getShortcutClasses(shortcut: DatePickerShortcut): string {
                     trim-weeks
                     :first-day-of-week="vCalendarFirstDayOfWeek"
                     :popover="false"
+                    @keydown.capture="handleCalendarHeaderKeydown"
                     @update:model-value="onCalendarUpdate"
+                    @transition-start="handleTransitionStart"
                 >
                     <template #header-prev-button>
-                        <ChevronLeft class="w-4 h-4" />
+                        <ChevronLeft aria-hidden="true" class="w-4 h-4" />
+                        <span class="sr-only">{{ headerLabels.previousMonth }}</span>
                     </template>
                     <template #header-title="{ title }">
                         <span class="font-black text-xs sm:text-sm tracking-tight uppercase text-brutal-fg">
@@ -201,7 +211,8 @@ function getShortcutClasses(shortcut: DatePickerShortcut): string {
                         </span>
                     </template>
                     <template #header-next-button>
-                        <ChevronRight class="w-4 h-4" />
+                        <ChevronRight aria-hidden="true" class="w-4 h-4" />
+                        <span class="sr-only">{{ headerLabels.nextMonth }}</span>
                     </template>
                     <template #day-content="{ day, dayProps, dayEvents }">
                         <div

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef, watch } from 'vue'
-import { ChevronLeft, ChevronRight } from '@lucide/vue'
 import { cn } from '@/lib/utils'
 import { brutalPress } from '@/lib/brutal-interaction-variants'
 import { useLocale } from '@/composables/useLocale'
@@ -263,12 +262,6 @@ function getShortcutClasses(shortcut: DatePickerRangeShortcut): string {
                     @update:model-value="onCalendarUpdate"
                     @drag="onCalendarDrag"
                 >
-                    <template #header-prev-button>
-                        <ChevronLeft class="w-4 h-4" />
-                    </template>
-                    <template #header-next-button>
-                        <ChevronRight class="w-4 h-4" />
-                    </template>
                     <template #day-content="{ day, dayProps, dayEvents }">
                         <div
                             v-bind="dayProps"

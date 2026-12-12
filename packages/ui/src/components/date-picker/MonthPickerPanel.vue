@@ -7,6 +7,7 @@ import { useLocale } from '@/composables/useLocale'
 import { clampDateToBounds } from './date-picker-utils'
 import { datePickerPanelVariants } from './date-picker-variants'
 import Button from '../button/Button.vue'
+import DatePickerGrid from './DatePickerGrid.vue'
 import DatePickerPanelFooter from './DatePickerPanelFooter.vue'
 
 interface MonthPickerPanelProps {
@@ -127,6 +128,14 @@ function getMonthClasses(monthIndex: number): string {
         isMonthDisabled(monthIndex) && 'opacity-40 cursor-not-allowed hover:bg-brutal-bg hover:text-brutal-fg hover:shadow-none hover:border-brutal/10 hover:font-bold',
     )
 }
+
+const monthOptions = computed(() => months.value.map((label, value) => ({
+    value,
+    label,
+    selected: isMonthActive(value),
+    disabled: isMonthDisabled(value),
+    class: getMonthClasses(value),
+})))
 </script>
 
 <template>
@@ -158,20 +167,7 @@ function getMonthClasses(monthIndex: number): string {
                 </Button>
             </div>
 
-            <div class="grid grid-cols-4 gap-1 p-2 bg-brutal-bg" role="grid">
-                <button
-                    v-for="(month, index) in months"
-                    :key="`month-${index}`"
-                    type="button"
-                    role="gridcell"
-                    :aria-selected="isMonthActive(index)"
-                    :disabled="isMonthDisabled(index)"
-                    :class="getMonthClasses(index)"
-                    @click="handleMonthSelect(index)"
-                >
-                    {{ month }}
-                </button>
-            </div>
+            <DatePickerGrid :label="resolvedAriaLabel" :options="monthOptions" @select="handleMonthSelect" />
 
             <DatePickerPanelFooter
                 v-if="clearable"

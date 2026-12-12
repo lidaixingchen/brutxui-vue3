@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { ChevronLeft, ChevronRight } from '@lucide/vue'
 import { cn } from '@/lib/utils'
 import { brutalPress } from '@/lib/brutal-interaction-variants'
 import { useLocale } from '@/composables/useLocale'
@@ -152,12 +151,6 @@ function getShortcutClasses(shortcut: DatePickerShortcut): string {
                     :popover="false"
                     @update:model-value="onCalendarUpdate"
                 >
-                    <template #header-prev-button>
-                        <ChevronLeft class="w-4 h-4" />
-                    </template>
-                    <template #header-next-button>
-                        <ChevronRight class="w-4 h-4" />
-                    </template>
                     <template #day-content="{ day, dayProps, dayEvents }">
                         <div
                             v-bind="dayProps"
@@ -209,30 +202,6 @@ function getShortcutClasses(shortcut: DatePickerShortcut): string {
 .brutx-calendar .vc-highlights .vc-highlight,
 .brutx-calendar .vc-highlight-bg-solid {
     border-radius: var(--brutal-radius, 0px) !important;
-}
-
-.brutx-calendar .vc-container .vc-arrow {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 1.5rem;
-    height: 1.5rem;
-    border: 3px solid var(--brutal-border-color, #000000);
-    border-radius: var(--brutal-radius, 0px);
-    background-color: var(--brutal-bg, #ffffff);
-    box-shadow: var(--brutal-shadow-offset-x, 4px) var(--brutal-shadow-offset-y, 4px) 0 var(--brutal-shadow-color, #000000);
-    transition: all 0.15s ease;
-    color: var(--brutal-fg, #000000);
-}
-
-.brutx-calendar .vc-container .vc-arrow:hover {
-    box-shadow: calc(var(--brutal-shadow-offset-x, 4px) + 2px) calc(var(--brutal-shadow-offset-y, 4px) + 2px) 0 var(--brutal-shadow-color, #000000);
-    transform: translate(-1px, -1px);
-}
-
-.brutx-calendar .vc-container .vc-arrow:active {
-    transform: translate(var(--brutal-shadow-offset-x, 4px), var(--brutal-shadow-offset-y, 4px));
-    box-shadow: none !important;
 }
 
 .brutx-calendar .vc-container .vc-title {

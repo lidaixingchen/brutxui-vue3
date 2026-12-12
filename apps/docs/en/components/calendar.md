@@ -58,6 +58,8 @@ const dateRange = ref(null)
 
 ### Disabled State
 
+`disabled` turns off month navigation and date selection. Card mode keeps event titles readable and supports horizontal scrolling on narrow screens. Enabling the calendar restores the custom event renderer.
+
 ```vue
 <template>
     <Calendar :disabled="true" />
@@ -71,6 +73,8 @@ Calendar reads the `code` from the locale pack provided through `provideLocale`.
 ```vue
 <Calendar locale="en-US" />
 ```
+
+`locale` controls date formatting and month titles. Chinese and English include built-in names for month navigation. For other languages, supply matching `calendar.previousMonth` and `calendar.nextMonth` translations through `provideLocale` to keep button names and headings in the same language.
 
 ## API Reference
 

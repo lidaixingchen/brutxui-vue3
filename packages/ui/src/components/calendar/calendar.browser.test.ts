@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h } from 'vue'
+import { cdp, commands, page, userEvent } from 'vitest/browser'
+import { defineComponent, h, nextTick, ref } from 'vue'
 import { mount } from '@/test/browser-mount'
+import { provideLocale } from '@/composables/useLocale'
+import { en } from '@/locales/en'
 import '../../../dist/styles.css'
+import DatePickerPanel from '../date-picker/DatePickerPanel.vue'
 import Calendar from './Calendar.vue'
 
 const CONTAINER_WIDTH = 234
@@ -70,5 +74,214 @@ describe('Calendar narrow layout', () => {
             expect(line.right).toBeLessThanOrEqual(weeks.getBoundingClientRect().right)
         }
         expect(title.getBoundingClientRect().left).toBe(toolbarLeft)
+    })
+})
+
+const displayDate = new Date(2026, 11, 15)
+const monthTitle = () => document.querySelector('.vc-pane-layout:not([class*="-leave-active"]) .vc-title')?.textContent?.trim()
+
+describe('Calendar navigation', () => {
+    it('names the arrows, shows Tab focus, and moves one month per keyboard activation', async () => {
+        wrapper = mount(defineComponent({
+            setup() {
+                return () => h('div', [
+                    h('button', 'Before calendar'),
+                    h(Calendar, { modelValue: displayDate, locale: en.code }),
+                    h('button', 'After calendar'),
+                ])
+            },
+        }))
+
+        await expect.poll(monthTitle).toBe('December 2026')
+        const previous = page.getByRole('button', { name: 'Previous month', exact: true })
+        const next = page.getByRole('button', { name: 'Next month', exact: true })
+        await expect.element(previous).toBeVisible()
+        const arrow = previous.element()
+        const idleShadow = getComputedStyle(arrow).boxShadow
+        await page.getByRole('button', { name: 'Before calendar' }).click()
+        await userEvent.tab()
+        await expect.element(previous).toHaveFocus()
+        expect(getComputedStyle(arrow).boxShadow).not.toBe(idleShadow)
+        const session = cdp() as unknown as {
+            send(method: string, params: Record<string, unknown>): Promise<unknown>
+        }
+        await session.send('Emulation.setEmulatedMedia', { features: [{ name: 'forced-colors', value: 'active' }] })
+        try {
+            expect(getComputedStyle(arrow).outlineStyle).toBe('solid')
+            expect(getComputedStyle(arrow).outlineWidth).toBe('2px')
+        } finally {
+            await session.send('Emulation.setEmulatedMedia', { features: [] })
+        }
+
+        await userEvent.keyboard('{Enter}')
+        await expect.poll(monthTitle).toBe('November 2026')
+        await userEvent.tab()
+        await expect.element(next).toHaveFocus()
+        await userEvent.keyboard('[Space]')
+        await expect.poll(monthTitle).toBe('December 2026')
+        await userEvent.tab()
+        await expect.element(page.getByRole('button', { name: 'December 2026' })).toHaveFocus()
+        await userEvent.tab()
+        expect(document.activeElement?.matches('.vc-day-content')).toBe(true)
+        await userEvent.tab()
+        await expect.element(page.getByRole('button', { name: 'After calendar' })).toHaveFocus()
+    })
+
+    it('skips the disabled calendar and restores controls after enabling it', async () => {
+        const disabled = ref(true)
+        wrapper = mount(defineComponent({
+            setup() {
+                provideLocale(en)
+                return () => h('div', [
+                    h('button', 'Before calendar'),
+                    h(Calendar, { modelValue: displayDate, disabled: disabled.value }),
+                    h('button', 'After calendar'),
+                ])
+            },
+        }))
+
+        await expect.poll(monthTitle).toBe('December 2026')
+        const before = page.getByRole('button', { name: 'Before calendar' })
+        const after = page.getByRole('button', { name: 'After calendar' })
+        await before.click()
+        await userEvent.tab()
+        await expect.element(after).toHaveFocus()
+        document.querySelector<HTMLButtonElement>('.vc-prev')!.focus()
+        await userEvent.keyboard('{Enter}')
+        await expect.element(after).toHaveFocus()
+        expect(monthTitle()).toBe('December 2026')
+
+        disabled.value = false
+        await nextTick()
+        await before.click()
+        await userEvent.tab()
+        await expect.element(page.getByRole('button', { name: 'Previous month' })).toHaveFocus()
+        await userEvent.keyboard('{Enter}')
+        await expect.poll(monthTitle).toBe('November 2026')
+    })
+
+    it('keeps disabled card dates and event names readable while blocking their controls', async () => {
+        const disabled = ref(false)
+        const eventTitle = 'Release review'
+        const eventAction = 'Open event'
+        const activate = vi.fn()
+        const update = vi.fn()
+        const EventAction = defineComponent({
+            setup: () => () => h('a', {
+                href: '#event',
+                onClick: (event: MouseEvent) => {
+                    event.preventDefault()
+                    event.stopPropagation()
+                    activate()
+                },
+            }, eventAction),
+        })
+        wrapper = mount(defineComponent({
+            setup() {
+                provideLocale(en)
+                return () => h('div', { style: { width: `${CONTAINER_WIDTH}px` } }, [
+                    h('button', 'Before calendar'),
+                    h(Calendar, {
+                        mode: 'card',
+                        modelValue: displayDate,
+                        disabled: disabled.value,
+                        events: [{ date: displayDate, title: eventTitle }],
+                        eventRenderer: () => EventAction,
+                        'onUpdate:modelValue': update,
+                    }),
+                    h('button', 'After calendar'),
+                ])
+            },
+        }))
+
+        const link = page.getByRole('link', { name: eventAction })
+        await expect.element(link).toBeVisible()
+        const originalAction = link.element()
+        await link.click()
+        expect(activate).toHaveBeenCalledTimes(1)
+        disabled.value = true
+        await nextTick()
+        await expect.element(link).not.toBeInTheDocument()
+        await expect.element(page.getByRole('button', { name: 'December 2026' })).toBeDisabled()
+        const date = page.getByRole('group', { name: /Dec 15, 2026/ })
+        await expect.element(date.getByText(eventTitle)).toBeVisible()
+        await userEvent.click(date.element().parentElement!)
+        expect(update).not.toHaveBeenCalled()
+        expect(activate).toHaveBeenCalledTimes(1)
+
+        await page.getByRole('button', { name: 'Before calendar' }).click()
+        await userEvent.tab()
+        const weeks = wrapper.element.querySelector<HTMLElement>('.vc-weeks')!
+        expect(document.activeElement).toBe(weeks)
+        weeks.scrollLeft = 0
+        await userEvent.keyboard('[ArrowRight]')
+        await expect.poll(() => weeks.scrollLeft).toBeGreaterThan(0)
+        await userEvent.keyboard('{Enter}')
+        expect(monthTitle()).toBe('December 2026')
+        await userEvent.tab()
+        await expect.element(page.getByRole('button', { name: 'After calendar' })).toHaveFocus()
+        await userEvent.keyboard('{Enter}')
+        expect(monthTitle()).toBe('December 2026')
+
+        disabled.value = false
+        await expect.element(link).toBeVisible()
+        expect(link.element()).toBe(originalAction)
+        await link.click()
+        expect(activate).toHaveBeenCalledTimes(2)
+    })
+
+    it('uses custom locale translations for an explicitly French Canadian calendar', async () => {
+        const locale = ref(en)
+        wrapper = mount(defineComponent({
+            setup() {
+                provideLocale(locale)
+                return () => h(Calendar, { locale: 'fr-CA', modelValue: displayDate })
+            },
+        }))
+
+        await expect.poll(monthTitle).toMatch(/décembre 2026/i)
+        await expect.element(page.getByRole('button', { name: 'Previous month' })).toBeVisible()
+        locale.value = {
+            ...en,
+            code: 'fr-CA',
+            calendar: { ...en.calendar, previousMonth: 'Mois précédent', nextMonth: 'Mois suivant' },
+        }
+        await expect.element(page.getByRole('button', { name: 'Mois précédent' })).toBeVisible()
+        await expect.element(page.getByRole('button', { name: 'Mois suivant' })).toBeVisible()
+    })
+
+    it.each([
+        ['theme-classic', '3px'],
+        ['theme-pastel', '2px'],
+        ['theme-mono', '4px'],
+    ])('uses the %s outline on both calendars during focus and press', async (preset, borderWidth) => {
+        wrapper = mount(defineComponent({
+            setup() {
+                return () => h('div', { class: preset }, [
+                    h('button', 'Before calendars'),
+                    h(Calendar, { modelValue: displayDate }),
+                    h(DatePickerPanel, { modelValue: displayDate, clearable: false }),
+                ])
+            },
+        }))
+
+        const previous = page.getByRole('button', { name: '上一月' })
+        const next = page.getByRole('button', { name: '下一月' })
+        await expect.poll(() => previous.elements().length).toBe(2)
+        await expect.poll(() => next.elements().length).toBe(2)
+        await page.getByRole('button', { name: 'Before calendars' }).click()
+        for (const arrow of previous.elements() as HTMLButtonElement[]) {
+            expect(getComputedStyle(arrow).borderTopWidth).toBe(borderWidth)
+            arrow.focus()
+            expect(getComputedStyle(arrow).borderTopWidth).toBe(borderWidth)
+            await userEvent.hover(arrow)
+            await commands.pressPrimaryPointer()
+            try {
+                await expect.poll(() => arrow.matches(':active')).toBe(true)
+                expect(getComputedStyle(arrow).borderTopWidth).toBe(borderWidth)
+            } finally {
+                await commands.releasePrimaryPointer()
+            }
+        }
     })
 })

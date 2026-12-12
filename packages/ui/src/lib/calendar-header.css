@@ -1,0 +1,48 @@
+:is(.brutx-calendar.vc-container, .brutx-calendar .vc-container) .vc-arrow {
+    --brutx-calendar-control-shadow: var(--brutal-shadow-offset-x, 4px) var(--brutal-shadow-offset-y, 4px) 0 var(--brutal-shadow-color, #000000);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    border: var(--brutal-border-width, 3px) solid var(--brutal-border-color, #000000);
+    border-radius: var(--brutal-radius, 0px);
+    background-color: var(--brutal-bg, #ffffff);
+    box-shadow: var(--brutx-calendar-control-shadow);
+    transition: transform 0.15s ease;
+    color: var(--brutal-fg, #000000);
+}
+
+:is(.brutx-calendar.vc-container, .brutx-calendar .vc-container) .vc-arrow:enabled:hover {
+    --brutx-calendar-control-shadow: calc(var(--brutal-shadow-offset-x, 4px) + 2px) calc(var(--brutal-shadow-offset-y, 4px) + 2px) 0 var(--brutal-shadow-color, #000000);
+    background-color: var(--brutal-bg, #ffffff);
+    transform: translate(-1px, -1px);
+}
+
+:is(.brutx-calendar.vc-container, .brutx-calendar .vc-container) .vc-arrow:enabled:active {
+    --brutx-calendar-control-shadow: 0 0 transparent;
+    transform: translate(var(--brutal-shadow-offset-x, 4px), var(--brutal-shadow-offset-y, 4px));
+}
+
+/* v-calendar 拥有控件节点，直接在节点上绘制主题焦点环。 */
+:is(.brutx-calendar.vc-container, .brutx-calendar .vc-container) :is(.vc-arrow, .vc-title, .vc-day-content, .vc-weeks):focus-visible {
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--brutal-bg, #ffffff), 0 0 0 4px var(--brutal-ring, #000000), var(--brutx-calendar-control-shadow, 0 0 transparent);
+}
+
+@media (forced-colors: active) {
+    :is(.brutx-calendar.vc-container, .brutx-calendar .vc-container) :is(.vc-arrow, .vc-title, .vc-day-content, .vc-weeks):focus-visible {
+        outline-color: Highlight;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :is(.brutx-calendar.vc-container, .brutx-calendar .vc-container) {
+        --vc-slide-duration: 0s;
+    }
+
+    :is(.brutx-calendar.vc-container, .brutx-calendar .vc-container) .vc-arrow {
+        transition: none;
+    }
+}

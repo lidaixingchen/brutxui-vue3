@@ -1,11 +1,12 @@
 import { afterEach, expect, it } from 'vitest'
-import { userEvent } from 'vitest/browser'
+import { cdp, page, userEvent } from 'vitest/browser'
 import { defineComponent, h, nextTick, ref, type Component } from 'vue'
 import { provideLocale } from '@/composables/useLocale'
 import { en } from '@/locales/en'
 import { zhCN } from '@/locales/zh-CN'
 import { mount } from '@/test/browser-mount'
 import Calendar from '../calendar/Calendar.vue'
+import CalendarComponent from './CalendarComponent.vue'
 import DatePicker from './DatePicker.vue'
 import DatePickerPanel from './DatePickerPanel.vue'
 import DatePickerRange from './DatePickerRange.vue'
@@ -20,6 +21,45 @@ let wrapper: ReturnType<typeof mount> | undefined
 afterEach(() => {
     wrapper?.unmount()
     wrapper = undefined
+})
+
+it.each([false, true])('moves one page per activation with reduced motion %s', async (reducedMotion) => {
+    const session = cdp() as unknown as {
+        send(method: string, params: Record<string, unknown>): Promise<unknown>
+    }
+    await session.send('Emulation.setEmulatedMedia', {
+        features: [{ name: 'prefers-reduced-motion', value: reducedMotion ? 'reduce' : 'no-preference' }],
+    })
+    try {
+        const { updates } = mountCalendar(DatePickerPanel, new Date(2026, 11, 15), {
+            minDate: new Date(2026, 9, 1),
+            maxDate: new Date(2027, 1, 28),
+        })
+        await expect.poll(title).toBe('December 2026')
+        const previous = document.querySelector<HTMLButtonElement>('.vc-prev')!
+        const next = document.querySelector<HTMLButtonElement>('.vc-next')!
+
+        previous.focus()
+        await userEvent.keyboard('{Enter}')
+        await expect.poll(title).toBe('November 2026')
+        expect(document.activeElement).toBe(previous)
+        await userEvent.keyboard('[Space]')
+        await expect.poll(title).toBe('October 2026')
+        expect(previous.disabled).toBe(true)
+        await userEvent.click(next)
+        await expect.poll(title).toBe('November 2026')
+        next.focus()
+        await userEvent.keyboard('[Space]')
+        await expect.poll(title).toBe('December 2026')
+        await userEvent.keyboard('{Enter}')
+        await expect.poll(title).toBe('January 2027')
+        await userEvent.click(next)
+        await expect.poll(title).toBe('February 2027')
+        expect(next.disabled).toBe(true)
+        expect(updates).toEqual([])
+    } finally {
+        await session.send('Emulation.setEmulatedMedia', { features: [] })
+    }
 })
 
 function mountCalendar(component: Component, initial: Date | DateRange, props = {}) {
@@ -48,6 +88,46 @@ const dateButton = (day: number, container: ParentNode = document) =>
         .find(button => button.textContent?.trim() === String(day))
 const selectedDays = () => Array.from(document.querySelectorAll(`${dayContent}.brutal-selected-content`))
     .map(element => Number(element.textContent?.trim()))
+
+it.each([
+    ['date', DatePickerPanel, false],
+    ['range', DatePickerRangePanel, true],
+    ['date and time', DateTimePickerPanel, false],
+    ['week', WeekPickerPanel, false],
+] as const)('localizes both month controls in the %s panel', async (_name, component, range) => {
+    const date = new Date(2026, 11, 15)
+    const { locale } = mountCalendar(component, range ? [date, new Date(2026, 11, 17)] : date)
+    await expect.element(page.getByRole('button', { name: 'Previous month' })).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Next month' })).toBeVisible()
+    locale.value = zhCN
+    await expect.element(page.getByRole('button', { name: '上一月' })).toBeVisible()
+    await expect.element(page.getByRole('button', { name: '下一月' })).toBeVisible()
+})
+
+it('moves one configured page of months when a range calendar shows two columns', async () => {
+    const range = { start: new Date(2026, 11, 15), end: new Date(2027, 0, 17) }
+    wrapper = mount(defineComponent({
+        setup() {
+            provideLocale(en)
+            return () => h(CalendarComponent, { modelValue: range, isRange: true, columns: 2 }, {
+                'day-content': ({ day }: { day: { date: Date } }) => h('span', {
+                    'data-month': `${day.date.getFullYear()}-${day.date.getMonth() + 1}`,
+                }),
+            })
+        },
+    }))
+    const visibleMonthStarts = () => Array.from(
+        document.querySelectorAll('.vc-pane-layout:not([inert]) .vc-pane'),
+        pane => pane.querySelector('.vc-day.in-month [data-month]')?.getAttribute('data-month'),
+    )
+    await expect.poll(visibleMonthStarts).toEqual(['2026-12', '2027-1'])
+    const next = page.getByRole('button', { name: 'Next month' })
+    const arrow = next.element() as HTMLElement
+    arrow.focus()
+    await userEvent.keyboard('{Enter}')
+    await expect.poll(visibleMonthStarts).toEqual(['2027-2', '2027-3'])
+    await expect.element(next).toHaveFocus()
+})
 
 it.each([
     ['DatePicker', DatePicker, false, { open: true }],

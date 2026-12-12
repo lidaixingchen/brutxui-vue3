@@ -188,6 +188,7 @@
     "directives": [],
     "lib": [
       "brutal-interaction-variants.ts",
+      "calendar-header.ts",
       "date.ts"
     ]
   },
@@ -491,6 +492,7 @@
       "CalendarComponent.vue",
       "CalendarNavigation.vue",
       "DatePicker.vue",
+      "DatePickerGrid.vue",
       "DatePickerPanel.vue",
       "DatePickerPanelFooter.vue",
       "DatePickerRange.vue",
@@ -521,6 +523,7 @@
     "directives": [],
     "lib": [
       "brutal-interaction-variants.ts",
+      "calendar-header.ts",
       "date.ts",
       "icon-size-variants.ts",
       "semantic-text-variants.ts"

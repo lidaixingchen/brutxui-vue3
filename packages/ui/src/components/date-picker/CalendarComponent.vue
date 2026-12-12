@@ -2,8 +2,10 @@
 import { computed, defineComponent, h, nextTick, useTemplateRef, watch } from 'vue'
 import { DatePicker, useCalendar, type createDatePicker } from 'v-calendar'
 import 'v-calendar/style.css'
+import { ChevronLeft, ChevronRight } from '@lucide/vue'
 import { useLocale } from '@/composables/useLocale'
 import { zhCN } from '@/locales/zh-CN'
+import { handleCalendarHeaderKeydown, hideDepartingCalendarPages, useCalendarHeaderLabels } from '@/lib/calendar-header'
 import CalendarNavigation from './CalendarNavigation.vue'
 import { isSameCalendarRange, type CalendarRange } from './calendar-range-preview'
 import { fromCalendarDate, mapCalendarValue, toCalendarDate } from './calendar-year'
@@ -96,8 +98,14 @@ watch(selection, async (value, previous) => {
 
 const { locale } = useLocale()
 const datePickerLocale = computed(() => locale.value.code ?? zhCN.code)
+const headerLabels = useCalendarHeaderLabels()
 const minDate = computed(() => props.minDate && toCalendarDate(props.minDate))
 const maxDate = computed(() => props.maxDate && toCalendarDate(props.maxDate))
+
+function handleTransitionStart() {
+    const element = calendar.value?.calendarRef?.containerRef
+    if (element instanceof HTMLElement) hideDepartingCalendarPages(element)
+}
 
 const dateLabel = computed(() => new Intl.DateTimeFormat(calendar.value?.locale.id, {
     weekday: 'long',
@@ -162,17 +170,21 @@ defineExpose({ isDragging, selectedRange, finishDrag })
         :min-date="minDate"
         :max-date="maxDate"
         :initial-page="initialPage"
+        @keydown.capture="handleCalendarHeaderKeydown"
         @update:model-value="handleUpdate"
         @drag="handleDrag"
+        @transition-start="handleTransitionStart"
     >
         <template #header-prev-button>
-            <slot name="header-prev-button" />
+            <ChevronLeft aria-hidden="true" class="w-4 h-4" />
+            <span class="sr-only">{{ headerLabels.previousMonth }}</span>
         </template>
         <template #header-title>
             <CalendarTitle />
         </template>
         <template #header-next-button>
-            <slot name="header-next-button" />
+            <ChevronRight aria-hidden="true" class="w-4 h-4" />
+            <span class="sr-only">{{ headerLabels.nextMonth }}</span>
         </template>
         <template #nav>
             <CalendarNavigation />

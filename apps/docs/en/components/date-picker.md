@@ -401,9 +401,11 @@ const date = ref(null)
 
 | Key | Action |
 |------|------|
-| `Enter` / `Space` | Open the panel |
-| `Escape` | Close the panel |
-| `Tab` | Switch between the input and the panel |
+| `Enter` / `Space` | Open the panel, activate a focused month navigation button or select the focused month or year |
+| Arrow keys | Move by row or column in the month and year grids, skipping disabled options |
+| `Home` / `End` | Move to the first or last enabled option in the row. Hold `Ctrl` to move across the entire grid |
+| `Escape` | Close the panel and return to the trigger |
+| `Tab` | Move between controls. Each month or year grid has one tab stop |
 
 ## FAQ
 

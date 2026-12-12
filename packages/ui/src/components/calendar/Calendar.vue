@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, watch, defineAsyncComponent } from 'vue'
+import { computed, watch, defineAsyncComponent, useTemplateRef } from 'vue'
 import { type ClassValue } from 'clsx'
 import { TooltipRoot as Tooltip, TooltipTrigger } from 'reka-ui'
 import TooltipContent from '../tooltip/TooltipContent.vue'
@@ -21,6 +21,7 @@ import { ChevronLeft, ChevronRight } from '@lucide/vue'
 import { cn } from '@/lib/utils'
 import { parseFormattedDate } from '@/lib/date'
 import { brutalPress } from '@/lib/brutal-interaction-variants'
+import { handleCalendarHeaderKeydown, hideDepartingCalendarPages, useCalendarHeaderLabels } from '@/lib/calendar-header'
 
 export interface CalendarEvent {
     date: Date | string
@@ -65,6 +66,26 @@ const emit = defineEmits<{
 
 const { locale: globalLocale } = useLocale()
 const datePickerLocale = computed(() => props.locale ?? globalLocale.value.code ?? zhCN.code)
+const headerLabels = useCalendarHeaderLabels(() => props.locale)
+const root = useTemplateRef<HTMLFieldSetElement>('root')
+
+function handleTransitionStart() {
+    hideDepartingCalendarPages(root.value?.querySelector<HTMLElement>(':scope > .brutx-calendar'))
+}
+
+function guardDisabledActivation(event: Event) {
+    if (!props.disabled) return
+    event.preventDefault()
+    event.stopPropagation()
+}
+
+function handleKeydown(event: KeyboardEvent) {
+    if (!props.disabled) {
+        handleCalendarHeaderKeydown(event)
+    } else if (event.target instanceof HTMLButtonElement && event.key !== 'Tab') {
+        guardDisabledActivation(event)
+    }
+}
 
 const rootClasses = computed(() =>
     cn(
@@ -76,7 +97,7 @@ const rootClasses = computed(() =>
         'bg-brutal-bg text-brutal-fg',
         'border-3 border-brutal',
         'shadow-brutal',
-        props.disabled ? 'opacity-50 pointer-events-none' : '',
+        props.disabled && 'opacity-50',
         props.class
     )
 )
@@ -219,11 +240,24 @@ function getDayEvents(day: { date?: Date; startDate?: Date }) {
     if (!dayDate) return []
     return eventsByDay.value.get(toDayKey(dayDate)) ?? []
 }
+
+function getDayContentProps<T extends object>(dayProps: T) {
+    return props.disabled
+        ? { ...dayProps, role: 'group', tabindex: undefined, 'aria-disabled': undefined }
+        : dayProps
+}
 </script>
 
 <template>
     <!-- card 模式契约要求 w-full 填满父容器，仅默认模式收缩为内容宽度 -->
-    <div :class="props.mode === 'card' ? 'w-full min-w-0' : 'w-fit min-w-0 max-w-full'">
+    <fieldset
+        ref="root"
+        class="m-0 min-w-0 border-0 p-0"
+        :class="props.mode === 'card' ? 'w-full' : 'w-fit max-w-full'"
+        :disabled="disabled"
+        @click.capture="guardDisabledActivation"
+        @keydown.capture="handleKeydown"
+    >
         <!-- 复古挂历头：双金属打孔环 + 红色粗横条（纯装饰层） -->
         <div v-if="retroHeader" aria-hidden="true" class="relative flex justify-center gap-16 pb-1">
             <span
@@ -246,9 +280,11 @@ function getDayEvents(day: { date?: Date; startDate?: Date }) {
             :popover="false"
             @update:model-value="handleUpdate"
             @drag="handleDrag"
+            @transition-start="handleTransitionStart"
         >
         <template #header-prev-button>
-            <ChevronLeft class="w-4 h-4" />
+            <ChevronLeft aria-hidden="true" class="w-4 h-4" />
+            <span class="sr-only">{{ headerLabels.previousMonth }}</span>
         </template>
         <template #header-title="{ title }">
             <span class="font-black text-xs sm:text-sm tracking-tight uppercase text-brutal-fg">
@@ -256,11 +292,12 @@ function getDayEvents(day: { date?: Date; startDate?: Date }) {
             </span>
         </template>
         <template #header-next-button>
-            <ChevronRight class="w-4 h-4" />
+            <ChevronRight aria-hidden="true" class="w-4 h-4" />
+            <span class="sr-only">{{ headerLabels.nextMonth }}</span>
         </template>
         <template #day-content="{ day, dayProps, dayEvents }">
             <!-- Default mode with events: render with Tooltip and a Dot -->
-            <template v-if="mode === 'default' && getDayEvents(day).length > 0">
+            <template v-if="!disabled && mode === 'default' && getDayEvents(day).length > 0">
                 <TooltipProvider :delay-duration="100">
                     <Tooltip>
                         <TooltipTrigger as-child>
@@ -294,24 +331,26 @@ function getDayEvents(day: { date?: Date; startDate?: Date }) {
             <!-- Default mode without events OR Card mode -->
             <template v-else>
                 <div
-                    v-bind="dayProps"
+                    v-bind="getDayContentProps(dayProps)"
                     :class="getDayClasses(day, dayProps.class)"
-                    v-on="dayEvents"
+                    v-on="disabled ? {} : dayEvents"
                 >
                     <template v-if="mode === 'card'">
                         <div class="flex items-center justify-between w-full mb-1">
-                            <span :class="day.isToday ? 'underline decoration-2 font-black' : ''">
+                            <span
+                                :aria-hidden="disabled || undefined"
+                                :class="day.isToday ? 'underline decoration-2 font-black' : ''"
+                            >
                                 {{ day.label }}
                             </span>
                         </div>
                         <div class="flex flex-col gap-1 w-full items-stretch" data-testid="calendar-event-list">
                             <template v-for="(event, index) in getDayEvents(day)" :key="`${event.title}-${index}`">
-                                <component
-                                    :is="eventRenderer(event)"
-                                    v-if="eventRenderer"
-                                />
+                                <KeepAlive v-if="eventRenderer">
+                                    <component :is="eventRenderer(event)" v-if="!disabled" />
+                                </KeepAlive>
                                 <div
-                                    v-else
+                                    v-if="!eventRenderer || disabled"
                                     class="text-xs leading-snug px-1.5 py-0.5 bg-brutal-bg text-brutal-fg border border-brutal shadow-brutal-sm rounded-brutal font-mono wrap-anywhere text-left"
                                     :title="event.title"
                                     data-testid="calendar-card-event-badge"
@@ -322,13 +361,23 @@ function getDayEvents(day: { date?: Date; startDate?: Date }) {
                         </div>
                     </template>
                     <template v-else>
-                        {{ day.label }}
+                        <span :aria-hidden="disabled || undefined">{{ day.label }}</span>
+                        <template v-if="getDayEvents(day).length">
+                            <span
+                                aria-hidden="true"
+                                class="absolute top-0.5 right-0.5 block h-1 w-1 sm:h-1.5 sm:w-1.5 rounded-full bg-brutal-primary border border-brutal"
+                                data-testid="calendar-event-dot"
+                            />
+                            <span v-for="(event, index) in getDayEvents(day)" :key="index" class="sr-only">
+                                {{ event.title }}
+                            </span>
+                        </template>
                     </template>
                 </div>
             </template>
         </template>
     </DatePicker>
-    </div>
+    </fieldset>
 </template>
 
 <style>
@@ -405,36 +454,6 @@ function getDayEvents(day: { date?: Date; startDate?: Date }) {
     border-radius: var(--brutal-radius, 0px);
 }
 
-.brutx-calendar .vc-arrow {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 1.5rem;
-    height: 1.5rem;
-    border: 3px solid var(--brutal-border-color, #000000);
-    border-radius: var(--brutal-radius, 0px);
-    background-color: var(--brutal-bg, #ffffff);
-    box-shadow: var(--brutal-shadow-offset-x, 4px) var(--brutal-shadow-offset-y, 4px) 0 var(--brutal-shadow-color, #000000);
-    transition: all 0.15s ease;
-    color: var(--brutal-fg, #000000);
-}
-
-.brutx-calendar .vc-arrow:hover {
-    box-shadow: calc(var(--brutal-shadow-offset-x, 4px) + 2px) calc(var(--brutal-shadow-offset-y, 4px) + 2px) 0 var(--brutal-shadow-color, #000000);
-    transform: translate(-1px, -1px);
-}
-
-.brutx-calendar .vc-arrow:active {
-    transform: translate(var(--brutal-shadow-offset-x, 4px), var(--brutal-shadow-offset-y, 4px));
-    box-shadow: none;
-}
-
-.brutx-calendar .vc-arrow.vc-prev svg,
-.brutx-calendar .vc-arrow.vc-next svg {
-    width: 1rem;
-    height: 1rem;
-}
-
 .brutx-calendar .vc-title {
     font-weight: 900;
     font-size: 0.75rem;
@@ -448,6 +467,10 @@ function getDayEvents(day: { date?: Date; startDate?: Date }) {
 
 .brutx-calendar .vc-title:hover {
     color: var(--brutal-primary, #FF6B6B);
+}
+
+fieldset:disabled > .brutx-calendar :is(.vc-title, .vc-day-content) {
+    pointer-events: none;
 }
 
 .brutx-calendar .vc-weekday {

@@ -272,7 +272,7 @@ describe('Calendar', () => {
             assertCalendarExposed(wrapper.vm)
         const vm = wrapper.vm
             expect(vm.rootClasses).toContain('opacity-50')
-            expect(vm.rootClasses).toContain('pointer-events-none')
+            expect(wrapper.get('fieldset').attributes('disabled')).toBeDefined()
         })
 
         it('does not apply disabled styles when not disabled', async () => {
@@ -280,7 +280,7 @@ describe('Calendar', () => {
             assertCalendarExposed(wrapper.vm)
         const vm = wrapper.vm
             expect(vm.rootClasses).not.toContain('opacity-50')
-            expect(vm.rootClasses).not.toContain('pointer-events-none')
+            expect(wrapper.get('fieldset').attributes('disabled')).toBeUndefined()
         })
 
         it('applies rootClasses to the VDatePicker class prop', async () => {

@@ -7,6 +7,7 @@ import { useLocale } from '@/composables/useLocale'
 import { clampDateToBounds } from './date-picker-utils'
 import { datePickerPanelVariants } from './date-picker-variants'
 import Button from '../button/Button.vue'
+import DatePickerGrid from './DatePickerGrid.vue'
 import DatePickerPanelFooter from './DatePickerPanelFooter.vue'
 
 const DEFAULT_YEAR_RANGE = 12
@@ -148,6 +149,14 @@ function getYearClasses(year: number): string {
         isYearDisabled(year) && 'opacity-40 cursor-not-allowed hover:bg-brutal-bg hover:text-brutal-fg hover:shadow-none hover:border-brutal/10 hover:font-bold',
     )
 }
+
+const yearOptions = computed(() => years.value.map(value => ({
+    value,
+    label: value,
+    selected: isYearActive(value),
+    disabled: isYearDisabled(value),
+    class: getYearClasses(value),
+})))
 </script>
 
 <template>
@@ -177,20 +186,7 @@ function getYearClasses(year: number): string {
                 </Button>
             </div>
 
-            <div class="grid grid-cols-4 gap-1 p-2 bg-brutal-bg" role="grid">
-                <button
-                    v-for="year in years"
-                    :key="`year-${year}`"
-                    type="button"
-                    role="gridcell"
-                    :aria-selected="isYearActive(year)"
-                    :disabled="isYearDisabled(year)"
-                    :class="getYearClasses(year)"
-                    @click="handleYearSelect(year)"
-                >
-                    {{ year }}
-                </button>
-            </div>
+            <DatePickerGrid :label="resolvedAriaLabel" :options="yearOptions" @select="handleYearSelect" />
 
             <DatePickerPanelFooter
                 v-if="clearable"

@@ -57,6 +57,8 @@ const dateRange = ref(null)
 
 ### 禁用状态
 
+`disabled` 会停用翻月和日期选择。卡片模式保留可读的日程标题，窄屏仍可横向滚动。启用后会恢复自定义日程渲染器。
+
 ```vue
 <template>
     <Calendar :disabled="true" />
@@ -70,6 +72,8 @@ const dateRange = ref(null)
 ```vue
 <Calendar locale="en-US" />
 ```
+
+`locale` 控制日期格式与月份标题。中文和英文内置翻月按钮名称。使用其他语言时，通过 `provideLocale` 提供同一语言的 `calendar.previousMonth` 和 `calendar.nextMonth`，让读屏时的按钮名称与标题一致。
 
 ## API 参考
 
