@@ -85,7 +85,7 @@ import { Avatar, AvatarFallback, AvatarImage } from 'brutx-ui-vue'
         </div>
 
         <div class="flex flex-col gap-3">
-            <p class="text-sm font-bold opacity-60">工牌吊孔（lanyard）</p>
+            <p class="text-sm font-bold text-brutal-muted-foreground">工牌吊孔（lanyard）</p>
             <div class="flex flex-wrap items-center gap-4">
                 <Avatar size="lg" lanyard>
                     <AvatarFallback>工</AvatarFallback>

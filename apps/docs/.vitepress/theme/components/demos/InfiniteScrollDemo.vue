@@ -1,75 +1,71 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef } from 'vue'
 import { InfiniteScroll, Button } from 'brutx-ui-vue'
+import { useI18n } from '@/theme/lib/i18n'
 
 const INITIAL_LIMIT = 10
 const LOAD_COUNT = 5
 const MAX_LIMIT = 25
 const DELAY_MS = 1000
 
-const items = ref<string[]>(Array.from({ length: INITIAL_LIMIT }, (_, i) => `数据项 ${i + 1}`))
-const hasMore = ref(true)
-const infiniteScrollRef = ref<InstanceType<typeof InfiniteScroll> | null>(null)
+const { isEn } = useI18n()
+const loadedCount = ref(INITIAL_LIMIT)
+const hasMore = computed(() => loadedCount.value < MAX_LIMIT)
+const viewport = useTemplateRef('viewport')
+const infiniteScrollRef = useTemplateRef('infiniteScroll')
+let loadTimer: ReturnType<typeof setTimeout> | undefined
 
-async function loadMore(): Promise<void> {
-    if (!hasMore.value) {
+function loadMore() {
+    loadTimer = setTimeout(async () => {
+        loadedCount.value = Math.min(MAX_LIMIT, loadedCount.value + LOAD_COUNT)
+        await nextTick()
         infiniteScrollRef.value?.resetLoading()
-        return
-    }
+    }, DELAY_MS)
+}
 
-    // 模拟 API 异步请求
-    await new Promise((resolve) => setTimeout(resolve, DELAY_MS))
-
-    const currentLength = items.value.length
-    if (currentLength >= MAX_LIMIT) {
-        hasMore.value = false
-    } else {
-        const nextItems = Array.from(
-            { length: Math.min(LOAD_COUNT, MAX_LIMIT - currentLength) },
-            (_, i) => `数据项 ${currentLength + i + 1}`
-        )
-        items.value.push(...nextItems)
-        if (items.value.length >= MAX_LIMIT) {
-            hasMore.value = false
-        }
-    }
-
-    // 必须调用重置加载状态，告知组件数据加载完成
+async function handleReset() {
+    clearTimeout(loadTimer)
+    loadedCount.value = INITIAL_LIMIT
+    viewport.value?.scrollTo({ top: 0, behavior: 'instant' })
+    await nextTick()
     infiniteScrollRef.value?.resetLoading()
 }
 
-function handleReset(): void {
-    items.value = Array.from({ length: INITIAL_LIMIT }, (_, i) => `数据项 ${i + 1}`)
-    hasMore.value = true
-    infiniteScrollRef.value?.resetLoading()
-}
+onBeforeUnmount(() => clearTimeout(loadTimer))
 </script>
 
 <template>
     <div class="space-y-4 w-full max-w-sm">
-        <div class="flex items-center justify-between">
-            <span class="text-sm font-bold text-brutal-fg">已加载：{{ items.length }} / {{ MAX_LIMIT }}</span>
-            <Button size="sm" variant="outline" @click="handleReset">重置数据</Button>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <span role="status" class="text-sm font-bold text-brutal-fg">
+                {{ isEn ? 'Loaded' : '已加载' }} {{ loadedCount }} / {{ MAX_LIMIT }}
+            </span>
+            <Button size="sm" variant="outline" @click="handleReset">{{ isEn ? 'Reset' : '重置数据' }}</Button>
         </div>
 
-        <!-- 滚动容器 -->
-        <div class="h-64 overflow-y-auto border-3 border-brutal rounded-brutal bg-brutal-muted/5">
+        <div
+            ref="viewport"
+            tabindex="0"
+            role="region"
+            :aria-label="isEn ? 'Scroll to load more items' : '滚动加载更多数据'"
+            class="h-64 overflow-y-auto border-3 border-brutal rounded-brutal bg-brutal-muted/5 focus-visible:ring-2 focus-visible:ring-brutal-ring focus-visible:ring-offset-2 focus-visible:ring-offset-brutal-bg focus-visible:outline-hidden"
+        >
             <InfiniteScroll
-                ref="infiniteScrollRef"
+                ref="infiniteScroll"
+                :immediate="false"
                 :disabled="!hasMore"
                 @load="loadMore"
             >
                 <div
-                    v-for="item in items"
-                    :key="item"
+                    v-for="index in loadedCount"
+                    :key="index"
                     class="p-3 border-b-2 border-brutal text-sm font-medium text-brutal-fg bg-brutal-bg"
                 >
-                    {{ item }}
+                    {{ isEn ? 'Item' : '数据项' }} {{ index }}
                 </div>
 
-                <!-- 结束状态提示 -->
-                <div v-if="!hasMore" class="p-4 text-center text-xs font-bold text-brutal-placeholder bg-brutal-bg">
-                    🎉 已加载全部数据
+                <div v-if="!hasMore" class="p-4 text-center text-xs font-bold text-brutal-muted-foreground bg-brutal-bg">
+                    {{ isEn ? 'All items loaded' : '已加载全部数据' }}
                 </div>
             </InfiniteScroll>
         </div>

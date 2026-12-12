@@ -1,6 +1,13 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, useId } from 'vue'
 import { VirtualScroll, Button } from 'brutx-ui-vue'
+import { useI18n } from '@/theme/lib/i18n'
+
+const { isEn } = useI18n()
+const basicHeading = useId()
+const stripedHeading = useId()
+const borderedHeading = useId()
+const jumpHeading = useId()
 
 interface Item {
     id: number
@@ -10,21 +17,21 @@ interface Item {
 const items = ref<Item[]>(
     Array.from({ length: 5000 }, (_, i) => ({
         id: i,
-        name: `项目 ${i + 1}`,
+        name: `${isEn.value ? 'Item' : '项目'} ${i + 1}`,
     }))
 )
 
 const stripedItems = ref<Item[]>(
     Array.from({ length: 2000 }, (_, i) => ({
         id: i,
-        name: `条纹项目 ${i + 1}`,
+        name: `${isEn.value ? 'Striped item' : '条纹项目'} ${i + 1}`,
     }))
 )
 
 const borderedItems = ref<Item[]>(
     Array.from({ length: 1000 }, (_, i) => ({
         id: i,
-        name: `带边框行 ${i + 1}`,
+        name: `${isEn.value ? 'Bordered row' : '带边框行'} ${i + 1}`,
     }))
 )
 
@@ -33,7 +40,7 @@ const scrollRef = ref<{ scrollToIndex: (index: number) => void } | null>(null)
 const jumpItems = ref<Item[]>(
     Array.from({ length: 3000 }, (_, i) => ({
         id: i,
-        name: `条目 ${i + 1}`,
+        name: `${isEn.value ? 'Entry' : '条目'} ${i + 1}`,
     }))
 )
 
@@ -53,8 +60,10 @@ function jumpToEnd() {
 <template>
     <div class="space-y-8 w-full">
         <div>
-            <h3 class="text-sm font-black mb-3">基础用法（{{ items.length }} 条数据）</h3>
-            <VirtualScroll :items="items" :item-height="48" size="sm">
+            <h3 :id="basicHeading" class="text-sm font-black mb-3">
+                {{ isEn ? `Basic list (${items.length} items)` : `基础用法（${items.length} 条数据）` }}
+            </h3>
+            <VirtualScroll :aria-labelledby="basicHeading" :items="items" :item-height="48" size="sm">
                 <template #default="{ item, index }">
                     <div class="flex items-center justify-between px-4 py-3 text-sm">
                         <span class="font-bold">{{ item.name }}</span>
@@ -65,8 +74,8 @@ function jumpToEnd() {
         </div>
 
         <div>
-            <h3 class="text-sm font-black mb-3">斑马纹列表（striped）</h3>
-            <VirtualScroll :items="stripedItems" :item-height="44" variant="striped" size="sm">
+            <h3 :id="stripedHeading" class="text-sm font-black mb-3">{{ isEn ? 'Striped list' : '斑马纹列表（striped）' }}</h3>
+            <VirtualScroll :aria-labelledby="stripedHeading" :items="stripedItems" :item-height="44" variant="striped" size="sm">
                 <template #default="{ item }">
                     <div class="px-4 py-3 text-sm font-bold">{{ item.name }}</div>
                 </template>
@@ -74,8 +83,8 @@ function jumpToEnd() {
         </div>
 
         <div>
-            <h3 class="text-sm font-black mb-3">带边框列表（bordered）</h3>
-            <VirtualScroll :items="borderedItems" :item-height="48" variant="bordered" size="sm">
+            <h3 :id="borderedHeading" class="text-sm font-black mb-3">{{ isEn ? 'Bordered list' : '带边框列表（bordered）' }}</h3>
+            <VirtualScroll :aria-labelledby="borderedHeading" :items="borderedItems" :item-height="48" variant="bordered" size="sm">
                 <template #default="{ item, index }">
                     <div class="flex items-center gap-3 px-4 py-3 text-sm">
                         <span class="inline-flex h-6 w-6 items-center justify-center border-2 border-brutal bg-brutal-accent text-brutal-accent-foreground text-xs font-black">
@@ -88,13 +97,13 @@ function jumpToEnd() {
         </div>
 
         <div>
-            <p class="text-sm font-bold tracking-wide mb-2">滚动到指定索引（scrollToIndex）</p>
+            <h3 :id="jumpHeading" class="text-sm font-black mb-2">{{ isEn ? 'Jump to an index' : '滚动到指定索引（scrollToIndex）' }}</h3>
             <div class="flex flex-wrap gap-2 mb-3">
-                <Button variant="outline" size="sm" @click="jumpToStart">跳到开头</Button>
-                <Button variant="outline" size="sm" @click="jumpToMiddle">跳到中间</Button>
-                <Button variant="outline" size="sm" @click="jumpToEnd">跳到末尾</Button>
+                <Button variant="outline" size="sm" @click="jumpToStart">{{ isEn ? 'Start' : '跳到开头' }}</Button>
+                <Button variant="outline" size="sm" @click="jumpToMiddle">{{ isEn ? 'Middle' : '跳到中间' }}</Button>
+                <Button variant="outline" size="sm" @click="jumpToEnd">{{ isEn ? 'End' : '跳到末尾' }}</Button>
             </div>
-            <VirtualScroll ref="scrollRef" :items="jumpItems" :item-height="40" size="sm">
+            <VirtualScroll ref="scrollRef" :aria-labelledby="jumpHeading" :items="jumpItems" :item-height="40" size="sm">
                 <template #default="{ item, index }">
                     <div class="px-4 py-2 text-sm font-bold">{{ item.name }}（#{{ index + 1 }}）</div>
                 </template>

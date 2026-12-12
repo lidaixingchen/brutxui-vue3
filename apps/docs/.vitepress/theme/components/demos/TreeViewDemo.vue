@@ -68,7 +68,7 @@ const checkedIds = ref<string[]>(['guide'])
             :nodes="nodes"
             :default-expanded="['src', 'components']"
         />
-        <p v-if="selected" class="mt-3 text-xs font-bold border-t-3 border-brutal pt-2 opacity-60">
+        <p v-if="selected" class="mt-3 text-xs font-bold border-t-3 border-brutal pt-2 text-brutal-muted-foreground">
             已选择：{{ selected }}
         </p>
     </div>
@@ -81,7 +81,7 @@ const checkedIds = ref<string[]>(['guide'])
             selection-mode="checkbox"
             :default-expanded="['docs', 'assets']"
         />
-        <p class="mt-3 text-xs font-bold border-t-3 border-brutal pt-2 opacity-60">
+        <p class="mt-3 text-xs font-bold border-t-3 border-brutal pt-2 text-brutal-muted-foreground">
             已勾选：{{ checkedIds.length }} 项
         </p>
     </div>

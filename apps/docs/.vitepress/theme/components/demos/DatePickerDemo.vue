@@ -41,7 +41,7 @@ const shortcuts = [
             <p class="text-sm font-bold tracking-wide">DatePicker 单日期选择</p>
             <div class="flex flex-wrap items-center gap-3">
                 <DatePicker v-model="date" :shortcuts="shortcuts" :clearable="true" />
-                <span class="text-xs font-bold opacity-60">
+                <span class="text-xs font-bold text-brutal-muted-foreground">
                     {{ date ? date.toLocaleDateString() : '未选择' }}
                 </span>
             </div>

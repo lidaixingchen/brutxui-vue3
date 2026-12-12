@@ -31,7 +31,7 @@ const presets = [
             <p class="text-sm font-bold tracking-wide">基础用法（HEX）</p>
             <div class="flex flex-wrap items-center gap-3">
                 <ColorPicker v-model="hexColor" :clearable="true" />
-                <span class="text-xs font-bold opacity-60">{{ hexColor ?? '未选择' }}</span>
+                <span class="text-xs font-bold text-brutal-muted-foreground">{{ hexColor ?? '未选择' }}</span>
             </div>
         </div>
 
@@ -56,7 +56,7 @@ const presets = [
             <p class="text-sm font-bold tracking-wide">透明度通道（showAlpha）</p>
             <div class="flex flex-wrap items-center gap-3">
                 <ColorPicker v-model="alphaColor" :show-alpha="true" :clearable="true" />
-                <span class="text-xs font-bold opacity-60">{{ alphaColor ?? '未选择' }}</span>
+                <span class="text-xs font-bold text-brutal-muted-foreground">{{ alphaColor ?? '未选择' }}</span>
             </div>
         </div>
 

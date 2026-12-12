@@ -1,16 +1,16 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, useTemplateRef } from 'vue'
+import { useDemoWidths } from '@/theme/lib/demo-widths'
 import { Descriptions, DescriptionsItem } from 'brutx-ui-vue'
 
 const COLUMN_TWO = 2
 const COLUMN_THREE = 3
 const COLUMN_FOUR = 4
 
-const demoRoot = ref<HTMLElement | null>(null)
-const columnWidthProbe = ref<HTMLElement | null>(null)
-const containerWidth = ref(0)
-const minimumColumnWidth = ref(0)
-let resizeObserver: ResizeObserver | null = null
+const { availableWidth: containerWidth, unitWidth: minimumColumnWidth } = useDemoWidths(
+    useTemplateRef('availableWidthProbe'),
+    useTemplateRef('columnWidthProbe'),
+)
 
 const getColumnCount = (maximum: number) => {
     if (containerWidth.value <= 0 || minimumColumnWidth.value <= 0) return maximum
@@ -22,35 +22,17 @@ const orderColumns = computed(() => getColumnCount(COLUMN_THREE))
 const serverColumns = computed(() => getColumnCount(COLUMN_FOUR))
 const orderAmountSpan = computed(() => Math.min(COLUMN_TWO, orderColumns.value))
 const shippingAddressSpan = computed(() => Math.min(COLUMN_THREE, orderColumns.value))
-
-onMounted(() => {
-    const root = demoRoot.value
-    const probe = columnWidthProbe.value
-    if (!root || !probe) return
-
-    const updateDimensions = (entries: ResizeObserverEntry[]) => {
-        for (const entry of entries) {
-            if (entry.target === root) containerWidth.value = entry.contentRect.width
-            if (entry.target === probe) minimumColumnWidth.value = entry.contentRect.width
-        }
-    }
-
-    resizeObserver = new ResizeObserver(updateDimensions)
-    resizeObserver.observe(root)
-    resizeObserver.observe(probe)
-})
-
-onBeforeUnmount(() => resizeObserver?.disconnect())
 </script>
 
 <template>
-    <div ref="demoRoot" class="relative space-y-8 w-full max-w-2xl">
+    <div class="relative space-y-8 w-full max-w-2xl">
         <span
-            ref="columnWidthProbe"
-            class="pointer-events-none absolute invisible block"
-            style="width: var(--container-xs)"
+            ref="availableWidthProbe"
+            class="pointer-events-none absolute inset-x-0 invisible block overflow-hidden"
             aria-hidden="true"
-        />
+        >
+            <span ref="columnWidthProbe" class="block w-xs" />
+        </span>
         <!-- 基础布局 -->
         <div class="space-y-2">
             <p class="text-sm font-bold tracking-wide">基础布局（无边框，最多{{ COLUMN_TWO }}列）</p>

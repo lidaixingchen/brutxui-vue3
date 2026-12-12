@@ -59,7 +59,7 @@ function handleMultiCreate(value: string) {
 
         <div class="space-y-2">
             <p class="text-sm font-bold tracking-wide">加载状态</p>
-            <p class="text-xs opacity-60">点击按钮触发 loading，列表底部显示 Spinner。</p>
+            <p class="text-xs text-brutal-muted-foreground">点击按钮触发 loading，列表底部显示 Spinner。</p>
             <div class="flex gap-2">
                 <Button variant="outline" size="sm" :disabled="loading" @click="toggleLoading">
                     {{ loading ? '加载中...' : '模拟加载' }}
@@ -76,7 +76,7 @@ function handleMultiCreate(value: string) {
 
         <div class="space-y-2">
             <p class="text-sm font-bold tracking-wide">创建选项（单选）</p>
-            <p class="text-xs opacity-60">输入无匹配项时显示「创建」选项，创建后关闭下拉。</p>
+            <p class="text-xs text-brutal-muted-foreground">输入无匹配项时显示「创建」选项，创建后关闭下拉。</p>
             <Combobox
                 v-model="creativeSelected"
                 :options="creativeOptions"
@@ -89,7 +89,7 @@ function handleMultiCreate(value: string) {
 
         <div class="space-y-2">
             <p class="text-sm font-bold tracking-wide">创建选项（多选）</p>
-            <p class="text-xs opacity-60">创建后不关闭下拉，可继续创建多项。</p>
+            <p class="text-xs text-brutal-muted-foreground">创建后不关闭下拉，可继续创建多项。</p>
             <Combobox
                 v-model="multiSelected"
                 :options="multiOptions"

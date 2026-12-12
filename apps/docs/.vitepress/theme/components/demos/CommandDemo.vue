@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, useId } from 'vue'
+import { computed, ref, useId, useTemplateRef } from 'vue'
 import {
     Button,
     Command,
@@ -12,157 +12,143 @@ import {
     CommandShortcut,
     CommandDialog,
 } from 'brutx-ui-vue'
+import { useI18n } from '@/theme/lib/i18n'
 
+const { isEn } = useI18n()
 const dialogOpen = ref(false)
-const commandRef = ref<InstanceType<typeof Command> | null>(null)
+const filterPanel = useTemplateRef('filterPanel')
 const id = useId()
 const basicHeadingId = `${id}-basic`
 const dialogHeadingId = `${id}-dialog`
 const filterHeadingId = `${id}-filter`
 
-function handleSelect(_value: string) {
-    // 处理选择事件
+const labels = computed(() => isEn.value ? {
+    calendar: 'Calendar', emoji: 'Search emoji', calculator: 'Calculator',
+    profile: 'Profile', billing: 'Billing', settings: 'Settings',
+    create: 'New file', open: 'Open file', save: 'Save file',
+    home: 'Go home', preferences: 'Go to settings',
+} : {
+    calendar: '日历', emoji: '搜索表情', calculator: '计算器',
+    profile: '个人资料', billing: '账单', settings: '设置',
+    create: '新建文件', open: '打开文件', save: '保存文件',
+    home: '前往首页', preferences: '前往设置',
+})
+
+type CommandKey = keyof typeof labels.value
+const suggestions = ['calendar', 'emoji', 'calculator'] as const
+const settings = ['profile', 'billing', 'settings'] as const
+const actions = ['create', 'open', 'save'] as const
+const navigation = ['home', 'preferences'] as const
+const shortcuts = { profile: '⌘P', billing: '⌘B', settings: '⌘S', create: '⌘N', open: '⌘O', save: '⌘S' }
+const selected = ref<CommandKey>()
+const dialogSelection = ref<CommandKey>()
+const filterSelection = ref<CommandKey>()
+
+function selectDialogItem(item: CommandKey) {
+    dialogSelection.value = item
+    dialogOpen.value = false
 }
 
 function setFilter(value: string) {
-    if (commandRef.value) {
-        commandRef.value.filterSearch = value
-    }
+    if (filterPanel.value) filterPanel.value.filterSearch = value
+}
+
+function result(item?: CommandKey) {
+    if (!item) return isEn.value ? 'Choose a command to see the result.' : '选择命令后，这里会显示结果。'
+    return isEn.value ? `Selected ${labels.value[item]}` : `已选择“${labels.value[item]}”`
 }
 </script>
 
 <template>
     <div class="flex flex-col gap-8">
         <div>
-            <h3 :id="basicHeadingId" class="mb-4 text-lg font-black">基础用法</h3>
+            <h3 :id="basicHeadingId" class="mb-4 text-lg font-black">{{ isEn ? 'Basic usage' : '基础用法' }}</h3>
             <Command class="w-full max-w-md border-3 border-brutal shadow-brutal">
-                <CommandInput placeholder="输入命令或搜索..." />
+                <CommandInput :placeholder="isEn ? 'Search commands…' : '输入命令或搜索…'" />
                 <CommandEmpty />
-                <CommandList :aria-labelledby="basicHeadingId">
-                    <CommandGroup title="建议">
-                        <CommandItem value="calendar" @select="handleSelect">
-                            日历
-                        </CommandItem>
-                        <CommandItem value="search-emoji" @select="handleSelect">
-                            搜索表情
-                        </CommandItem>
-                        <CommandItem value="calculator" @select="handleSelect">
-                            计算器
+                <CommandList :aria-labelledby="basicHeadingId" class="max-h-none">
+                    <CommandGroup :title="isEn ? 'Suggestions' : '建议'">
+                        <CommandItem v-for="item in suggestions" :key="item" :value="item" @select="selected = item">
+                            {{ labels[item] }}
                         </CommandItem>
                     </CommandGroup>
                     <CommandSeparator />
-                    <CommandGroup title="设置">
-                        <CommandItem value="profile" @select="handleSelect">
-                            个人资料
-                            <CommandShortcut>⌘P</CommandShortcut>
-                        </CommandItem>
-                        <CommandItem value="billing" @select="handleSelect">
-                            账单
-                            <CommandShortcut>⌘B</CommandShortcut>
-                        </CommandItem>
-                        <CommandItem value="settings" @select="handleSelect">
-                            设置
-                            <CommandShortcut>⌘S</CommandShortcut>
+                    <CommandGroup :title="labels.settings">
+                        <CommandItem v-for="item in settings" :key="item" :value="item" @select="selected = item">
+                            {{ labels[item] }}
+                            <CommandShortcut>{{ shortcuts[item] }}</CommandShortcut>
                         </CommandItem>
                     </CommandGroup>
                 </CommandList>
             </Command>
+            <p role="status" class="mt-3 text-sm font-bold text-brutal-muted-foreground">{{ result(selected) }}</p>
         </div>
 
         <div>
-            <h3 :id="dialogHeadingId" class="mb-4 text-lg font-black">命令对话框</h3>
-            <Button
-                variant="primary"
-                size="sm"
-                @click="dialogOpen = true"
-            >
-                打开命令面板
+            <h3 :id="dialogHeadingId" class="mb-4 text-lg font-black">{{ isEn ? 'Command dialog' : '命令对话框' }}</h3>
+            <Button variant="primary" size="sm" @click="dialogOpen = true">
+                {{ isEn ? 'Open command panel' : '打开命令面板' }}
             </Button>
             <CommandDialog v-model:open="dialogOpen">
-                <CommandInput placeholder="输入命令..." />
+                <CommandInput :placeholder="isEn ? 'Type a command…' : '输入命令…'" />
                 <CommandEmpty />
                 <CommandList :aria-labelledby="dialogHeadingId">
-                    <CommandGroup title="操作">
-                        <CommandItem value="new-file" @select="handleSelect">
-                            新建文件
-                            <CommandShortcut>⌘N</CommandShortcut>
-                        </CommandItem>
-                        <CommandItem value="open-file" @select="handleSelect">
-                            打开文件
-                            <CommandShortcut>⌘O</CommandShortcut>
-                        </CommandItem>
-                        <CommandItem value="save-file" @select="handleSelect">
-                            保存
-                            <CommandShortcut>⌘S</CommandShortcut>
+                    <CommandGroup :title="isEn ? 'Actions' : '操作'">
+                        <CommandItem v-for="item in actions" :key="item" :value="item" @select="selectDialogItem(item)">
+                            {{ labels[item] }}
+                            <CommandShortcut>{{ shortcuts[item] }}</CommandShortcut>
                         </CommandItem>
                     </CommandGroup>
                     <CommandSeparator />
-                    <CommandGroup title="导航">
-                        <CommandItem value="go-home" @select="handleSelect">
-                            前往首页
-                        </CommandItem>
-                        <CommandItem value="go-settings" @select="handleSelect">
-                            前往设置
+                    <CommandGroup :title="isEn ? 'Navigation' : '导航'">
+                        <CommandItem v-for="item in navigation" :key="item" :value="item" @select="selectDialogItem(item)">
+                            {{ labels[item] }}
                         </CommandItem>
                     </CommandGroup>
                 </CommandList>
             </CommandDialog>
+            <p role="status" class="mt-3 text-sm font-bold text-brutal-muted-foreground">{{ result(dialogSelection) }}</p>
         </div>
 
         <div>
-            <h3 :id="filterHeadingId" class="mb-4 text-lg font-black">程序化控制（filterSearch）</h3>
-            <p class="mb-3 text-xs opacity-70 leading-relaxed">
-                通过 ref 写入 <span class="font-mono font-black">filterSearch</span> 可在不操作输入框的情况下触发过滤。
+            <h3 :id="filterHeadingId" class="mb-4 text-lg font-black">
+                {{ isEn ? 'Programmatic filtering' : '程序化筛选' }}
+            </h3>
+            <p class="mb-3 text-sm text-brutal-muted-foreground leading-relaxed">
+                {{ isEn ? 'The buttons set filterSearch to filter the list.' : '点击按钮设置 filterSearch，按命令名称筛选列表。' }}
             </p>
             <div class="mb-3 flex flex-wrap gap-2">
                 <Button
+                    v-for="term in [labels.calendar, labels.settings]"
+                    :key="term"
                     variant="primary"
                     size="sm"
-                    @click="setFilter('cal')"
+                    @click="setFilter(term)"
                 >
-                    搜索 "cal"
+                    {{ isEn ? 'Find ' + term : '搜索“' + term + '”' }}
                 </Button>
-                <Button
-                    variant="primary"
-                    size="sm"
-                    @click="setFilter('设置')"
-                >
-                    搜索 "设置"
-                </Button>
-                <Button
-                    variant="outline"
-                    size="sm"
-                    @click="setFilter('')"
-                >
-                    清除
+                <Button variant="outline" size="sm" @click="setFilter('')">
+                    {{ isEn ? 'Clear' : '清除' }}
                 </Button>
             </div>
-            <Command ref="commandRef" class="w-full max-w-md border-3 border-brutal shadow-brutal">
-                <CommandInput placeholder="输入命令或搜索..." />
+            <Command ref="filterPanel" class="w-full max-w-md border-3 border-brutal shadow-brutal">
+                <CommandInput :placeholder="isEn ? 'Search commands…' : '输入命令或搜索…'" />
                 <CommandEmpty />
-                <CommandList :aria-labelledby="filterHeadingId">
-                    <CommandGroup title="建议">
-                        <CommandItem value="calendar" @select="handleSelect">
-                            日历
-                        </CommandItem>
-                        <CommandItem value="search-emoji" @select="handleSelect">
-                            搜索表情
-                        </CommandItem>
-                        <CommandItem value="calculator" @select="handleSelect">
-                            计算器
+                <CommandList :aria-labelledby="filterHeadingId" class="max-h-none">
+                    <CommandGroup :title="isEn ? 'Suggestions' : '建议'">
+                        <CommandItem v-for="item in suggestions" :key="item" :value="item" @select="filterSelection = item">
+                            {{ labels[item] }}
                         </CommandItem>
                     </CommandGroup>
                     <CommandSeparator />
-                    <CommandGroup title="设置">
-                        <CommandItem value="profile" @select="handleSelect">
-                            个人资料
-                        </CommandItem>
-                        <CommandItem value="settings" @select="handleSelect">
-                            设置
+                    <CommandGroup :title="labels.settings">
+                        <CommandItem v-for="item in settings" :key="item" :value="item" @select="filterSelection = item">
+                            {{ labels[item] }}
                         </CommandItem>
                     </CommandGroup>
                 </CommandList>
             </Command>
+            <p role="status" class="mt-3 text-sm font-bold text-brutal-muted-foreground">{{ result(filterSelection) }}</p>
         </div>
     </div>
 </template>

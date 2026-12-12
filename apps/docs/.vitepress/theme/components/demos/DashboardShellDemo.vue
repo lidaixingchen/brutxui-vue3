@@ -27,7 +27,7 @@ function handleSignOut() {
                 <button
                     v-for="(page, key) in pages"
                     :key="key"
-                    class="block w-full text-left px-2 py-1.5 text-sm font-bold transition-all"
+                    class="block w-full text-left px-2 py-1.5 text-sm font-bold transition-all motion-reduce:transition-none"
                     :class="activePage === key
                         ? 'bg-brutal-muted border-3 border-brutal shadow-brutal-sm'
                         : 'text-brutal-muted-foreground hover:bg-brutal-muted'"

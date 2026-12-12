@@ -19,7 +19,7 @@ const val2 = ref(20)
         <div>
             <label class="block text-sm font-black mb-2">机械音效（sound）</label>
             <NumberInput v-model="val1" :min="0" :max="100" sound />
-            <p class="mt-1 text-xs font-medium opacity-60">步进点击时播放机械咔哒声（首次交互后生效）</p>
+            <p class="mt-1 text-xs font-medium text-brutal-muted-foreground">步进点击时播放机械咔哒声（首次交互后生效）</p>
         </div>
     </div>
 </template>

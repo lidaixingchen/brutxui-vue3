@@ -28,7 +28,7 @@ function handleSelect(index: string) {
         </div>
         
         <div class="flex justify-center items-center py-6 min-h-[220px]">
-            <Menu :mode="mode" :default-active="active" @select="handleSelect" class="transition-all duration-300">
+            <Menu :mode="mode" :default-active="active" @select="handleSelect" class="transition-all duration-300 motion-reduce:transition-none">
                 <MenuItem index="home">
                     <Home class="w-4 h-4 stroke-3" />
                     <span>首页</span>

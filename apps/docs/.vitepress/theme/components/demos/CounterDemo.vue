@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onUnmounted } from 'vue'
-import { Badge, Counter } from 'brutx-ui-vue'
+import { Badge, Button, Counter } from 'brutx-ui-vue'
 import { RotateCcw } from '@lucide/vue'
 
 const RESET_DELAY = 2000
@@ -49,17 +49,14 @@ onUnmounted(() => {
                         :duration="RESET_DELAY"
                         easing="ease-out"
                     />
-                    <p class="text-xs font-bold opacity-60 text-center">{{ stat.label }}</p>
+                    <p class="text-xs font-bold text-brutal-muted-foreground text-center">{{ stat.label }}</p>
                 </div>
             </div>
             <div class="flex justify-center mt-4">
-                <button
-                    class="inline-flex items-center gap-1.5 text-xs font-bold border-3 border-brutal px-3 py-1.5 rounded-brutal shadow-brutal bg-brutal-muted transition-all hover:shadow-brutal-lg hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-y-[2px] active:shadow-none"
-                    @click="restart"
-                >
+                <Button size="sm" class="bg-brutal-muted text-xs" @click="restart">
                     <RotateCcw class="h-3.5 w-3.5 stroke-[3]" />
                     重新播放动画
-                </button>
+                </Button>
             </div>
         </div>
 
@@ -93,19 +90,19 @@ onUnmounted(() => {
             <div class="flex flex-wrap items-end gap-6">
                 <div class="flex flex-col items-center gap-1">
                     <Counter :key="key" :to="42" size="sm" :duration="RESET_DELAY" />
-                    <span class="text-xs font-bold opacity-60">SM</span>
+                    <span class="text-xs font-bold text-brutal-muted-foreground">SM</span>
                 </div>
                 <div class="flex flex-col items-center gap-1">
                     <Counter :key="key" :to="42" size="md" :duration="RESET_DELAY" />
-                    <span class="text-xs font-bold opacity-60">MD</span>
+                    <span class="text-xs font-bold text-brutal-muted-foreground">MD</span>
                 </div>
                 <div class="flex flex-col items-center gap-1">
                     <Counter :key="key" :to="42" size="lg" :duration="RESET_DELAY" />
-                    <span class="text-xs font-bold opacity-60">LG</span>
+                    <span class="text-xs font-bold text-brutal-muted-foreground">LG</span>
                 </div>
                 <div class="flex flex-col items-center gap-1">
                     <Counter :key="key" :to="42" size="xl" :duration="RESET_DELAY" />
-                    <span class="text-xs font-bold opacity-60">XL</span>
+                    <span class="text-xs font-bold text-brutal-muted-foreground">XL</span>
                 </div>
             </div>
         </div>
@@ -125,25 +122,25 @@ onUnmounted(() => {
             <div class="flex flex-wrap items-end gap-6">
                 <div class="flex flex-col items-center gap-1">
                     <Counter :key="key" :to="128" variant="default" size="lg" :duration="RESET_DELAY" />
-                    <span class="text-xs font-bold opacity-60">default</span>
+                    <span class="text-xs font-bold text-brutal-muted-foreground">default</span>
                 </div>
                 <div class="flex flex-col items-center gap-1">
                     <Counter :key="key" :to="128" variant="primary" size="lg" :duration="RESET_DELAY" />
-                    <span class="text-xs font-bold opacity-60">primary</span>
+                    <span class="text-xs font-bold text-brutal-muted-foreground">primary</span>
                 </div>
                 <div class="flex flex-col items-center gap-1">
                     <div class="px-3 py-1 bg-brutal-black rounded-brutal">
                         <Counter :key="key" :to="128" variant="accent" size="lg" :duration="RESET_DELAY" />
                     </div>
-                    <span class="text-xs font-bold opacity-60">accent</span>
+                    <span class="text-xs font-bold text-brutal-muted-foreground">accent</span>
                 </div>
                 <div class="flex flex-col items-center gap-1">
                     <Counter :key="key" :to="128" variant="success" size="lg" :duration="RESET_DELAY" />
-                    <span class="text-xs font-bold opacity-60">success</span>
+                    <span class="text-xs font-bold text-brutal-muted-foreground">success</span>
                 </div>
                 <div class="flex flex-col items-center gap-1">
                     <Counter :key="key" :to="128" variant="danger" size="lg" :duration="RESET_DELAY" />
-                    <span class="text-xs font-bold opacity-60">danger</span>
+                    <span class="text-xs font-bold text-brutal-muted-foreground">danger</span>
                 </div>
             </div>
         </div>

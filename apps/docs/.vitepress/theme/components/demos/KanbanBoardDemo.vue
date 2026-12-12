@@ -62,7 +62,7 @@ function handleAddCard(columnId: string) {
 
         <div class="space-y-2">
             <p class="text-sm font-bold tracking-wide">列拖拽排序与自定义添加按钮</p>
-            <p class="text-xs opacity-60">拖拽列标题可重排顺序；待办列使用自定义「新建任务」按钮。</p>
+            <p class="text-xs text-brutal-muted-foreground">拖拽列标题可重排顺序；待办列使用自定义「新建任务」按钮。</p>
             <div class="overflow-x-auto">
                 <KanbanBoard
                     v-model="sortableColumns"

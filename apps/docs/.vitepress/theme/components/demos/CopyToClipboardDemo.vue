@@ -10,7 +10,7 @@ import { CopyToClipboard } from 'brutx-ui-vue'
         </div>
 
         <div class="flex flex-col gap-3">
-            <p class="text-sm font-bold opacity-60">变体</p>
+            <p class="text-sm font-bold text-brutal-muted-foreground">变体</p>
             <div class="flex flex-wrap items-center gap-3">
                 <CopyToClipboard text="default" variant="default" />
                 <CopyToClipboard text="primary" variant="primary" />
@@ -19,7 +19,7 @@ import { CopyToClipboard } from 'brutx-ui-vue'
         </div>
 
         <div class="flex flex-col gap-3">
-            <p class="text-sm font-bold opacity-60">尺寸</p>
+            <p class="text-sm font-bold text-brutal-muted-foreground">尺寸</p>
             <div class="flex flex-wrap items-center gap-3">
                 <CopyToClipboard text="sm" size="sm" />
                 <CopyToClipboard text="default" size="default" />
