@@ -5,7 +5,7 @@ description: Scroll-to-top shortcut button supporting throttle optimization and 
 
 # Backtop
 
-A shortcut button that triggers smooth scrolling back to the top of its viewport. Features custom throttle protections on scroll events and classical brutalist card layouts.
+A shortcut button that returns the page or a scrollable panel to the top.
 
 ## Preview
 
@@ -74,4 +74,4 @@ Apply customized alignment offsets via `right` or `bottom` coordinates, and togg
 
 - **Keyboard**: The button supports focus with Tab and activation with Enter or Space.
 - **ARIA Semantics**: The button uses the localized `backtop.backToTop` message as its accessible name.
-- **Scrolling**: Activation requests native scrolling with `{ top: 0, behavior: 'smooth' }`; the browser controls the resulting scrolling behavior.
+- By default, the button scrolls smoothly. With **reduced motion** enabled, it jumps to the top immediately.

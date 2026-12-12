@@ -17,7 +17,7 @@ const content = {
                 class: { zh: '追加到回到顶部按钮的自定义 CSS 类。', en: 'Custom CSS classes added to the back-to-top button.' },
             },
             events: {
-                click: { zh: '按钮被点击时发出原始鼠标事件，随后对目标容器调用平滑滚动到顶部。', en: 'Emits the original mouse event when clicked, then requests a smooth scroll to the top of the target container.' },
+                click: { zh: '激活按钮时发出原始鼠标事件，随后滚动到目标容器顶部。默认平滑滚动，启用减少动态效果时立即到达。', en: 'Emits the original mouse event, then scrolls to the top of the target container. The scroll is smooth by default and immediate with reduced motion.' },
             },
             slots: {
                 default: { zh: '替换按钮内的向上箭头图标。', en: 'Replaces the upward arrow inside the button.' },

@@ -2,6 +2,17 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cdp, commands, userEvent } from 'vitest/browser'
 import { h } from 'vue'
 import { mount } from './browser-mount'
+import Accordion from '@/components/accordion/Accordion.vue'
+import AccordionItem from '@/components/accordion/AccordionItem.vue'
+import AccordionTrigger from '@/components/accordion/AccordionTrigger.vue'
+import HardcoreInput from '@/components/hardcore-input/HardcoreInput.vue'
+import ImageCard from '@/components/image-card/ImageCard.vue'
+import Menu from '@/components/menu/Menu.vue'
+import MenuItem from '@/components/menu/MenuItem.vue'
+import Progress from '@/components/progress/Progress.vue'
+import Textarea from '@/components/textarea/Textarea.vue'
+import TimelineDot from '@/components/timeline/TimelineDot.vue'
+import TreeView from '@/components/tree-view/TreeView.vue'
 import Button from '@/components/button/Button.vue'
 import CardWindowHeader from '@/components/card-window-header/CardWindowHeader.vue'
 import Checkbox from '@/components/checkbox/Checkbox.vue'
@@ -10,6 +21,17 @@ import RadioGroup from '@/components/radio-group/RadioGroup.vue'
 import RadioGroupItem from '@/components/radio-group/RadioGroupItem.vue'
 import Skeleton from '@/components/skeleton/Skeleton.vue'
 import Slider from '@/components/slider/Slider.vue'
+import BreadcrumbLink from '@/components/breadcrumb/BreadcrumbLink.vue'
+import Card3D from '@/components/card-3d/Card3D.vue'
+import CopyToClipboard from '@/components/copy-to-clipboard/CopyToClipboard.vue'
+import FooterSection from '@/components/footer-section/FooterSection.vue'
+import Input from '@/components/input/Input.vue'
+import NumberInput from '@/components/number-input/NumberInput.vue'
+import Rate from '@/components/rate/Rate.vue'
+import TagsInput from '@/components/tags-input/TagsInput.vue'
+import TagsInputItem from '@/components/tags-input/TagsInputItem.vue'
+import TagsInputItemDelete from '@/components/tags-input/TagsInputItemDelete.vue'
+import Toggle from '@/components/toggle/Toggle.vue'
 import '../../dist/styles.css'
 
 const MINIMUM_TARGET_PX = 24
@@ -68,11 +90,33 @@ describe('紧凑控件的指针反馈', () => {
     })
 })
 
-it('减少动态效果时按钮即时响应，骨架屏保持静止', async () => {
+it('减少动态效果时实体控件即时响应，骨架屏保持静止', async () => {
     const session = cdp() as unknown as {
         send(method: string, params: Record<string, unknown>): Promise<unknown>
     }
-    wrapper = mount({ render: () => h('div', [h(Button, {}, () => '继续'), h(Skeleton)]) })
+    wrapper = mount({ render: () => h('div', [
+        h(Button, {}, () => '继续'),
+        h(Skeleton),
+        h(BreadcrumbLink, { href: '#' }, () => '首页'),
+        h(Card3D, { clickable: true }, () => '卡片'),
+        h(CopyToClipboard, { text: '内容' }),
+        h(FooterSection, { linkGroups: [{ title: '产品', links: [{ label: '组件库', href: '#' }] }] }),
+        h(Input, { type: 'password' }),
+        h(NumberInput),
+        h(Rate),
+        h(TagsInput, { modelValue: ['设计'] }, () =>
+            h(TagsInputItem, { value: '设计' }, () => h(TagsInputItemDelete))),
+        h(Toggle, {}, () => '加粗'),
+        h(Accordion, { type: 'single' }, () =>
+            h(AccordionItem, { value: 'details' }, () => h(AccordionTrigger, {}, () => '详情'))),
+        h(HardcoreInput, { sound: false }),
+        h(ImageCard, { src: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"/>' }),
+        h(Menu, {}, () => h(MenuItem, { index: 'start' }, () => '开始')),
+        h(Progress, { modelValue: SLIDER_MIDPOINT }),
+        h(Textarea),
+        h(TimelineDot),
+        h(TreeView, { nodes: [{ id: 'source', label: '目录', children: [{ id: 'leaf', label: '文件' }] }] }),
+    ]) })
     const button = wrapper.element.querySelector('button')!
     const skeleton = wrapper.element.querySelector('[aria-busy="true"]')!
     try {
@@ -84,7 +128,12 @@ it('减少动态效果时按钮即时响应，骨架屏保持静止', async () =
         await session.send('Emulation.setEmulatedMedia', {
             features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
         })
-        expect(getComputedStyle(button).transitionProperty).toBe('none')
+        const moving = [...wrapper.element.querySelectorAll('*')].filter((element) => {
+            const style = getComputedStyle(element)
+            return style.transitionDuration !== '0s'
+                && /\b(all|translate|scale|rotate|transform)\b/.test(style.transitionProperty)
+        })
+        expect(moving.map(element => element.getAttribute('class'))).toEqual([])
         expect(getComputedStyle(skeleton).animationName).toBe('none')
     } finally {
         await session.send('Emulation.setEmulatedMedia', { features: [] })

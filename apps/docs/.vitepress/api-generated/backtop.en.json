@@ -23,7 +23,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/backtop/Backtop.vue",
-            "line": 14
+            "line": 16
           },
           "origin": "declared",
           "required": false,
@@ -55,7 +55,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/backtop/Backtop.vue",
-            "line": 15
+            "line": 17
           },
           "origin": "declared",
           "required": false,
@@ -88,7 +88,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/backtop/Backtop.vue",
-            "line": 16
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -120,7 +120,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/backtop/Backtop.vue",
-            "line": 17
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -162,7 +162,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/backtop/Backtop.vue",
-            "line": 18
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -194,7 +194,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/backtop/Backtop.vue",
-            "line": 19
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -222,7 +222,7 @@
             "literals": [],
             "references": []
           },
-          "description": "Emits the original mouse event when clicked, then requests a smooth scroll to the top of the target container.",
+          "description": "Emits the original mouse event, then scrolls to the top of the target container. The scroll is smooth by default and immediate with reduced motion.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/backtop/Backtop.vue"

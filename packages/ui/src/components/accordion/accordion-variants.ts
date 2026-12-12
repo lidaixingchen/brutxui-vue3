@@ -10,7 +10,7 @@ const itemShadowClasses = [
 export const accordionItemVariants = cva(
     [
         'border-3 bg-brutal-bg text-brutal-fg',
-        'transition-all duration-150',
+        'transition-all duration-150 motion-reduce:transition-none',
     ],
     {
         variants: {
@@ -30,7 +30,7 @@ export const accordionItemVariants = cva(
 export const accordionTriggerVariants = cva(
     [
         'flex min-w-0 flex-1 items-center justify-between gap-3 py-4 px-6 wrap-anywhere',
-        'text-left font-black tracking-wide transition-colors',
+        'text-left font-black tracking-wide transition-colors motion-reduce:transition-none',
         'hover:bg-brutal-muted',
         FOCUS_RING_CLASSES,
     ],
@@ -52,7 +52,7 @@ export const accordionTriggerVariants = cva(
 // 组件私有：trigger 图标外观（边框/背景/阴影），与 iconSizeVariants（尺寸）组合使用。
 // 与 item/content 的样式定义保持同一维护入口。
 export const accordionTriggerIconClasses =
-    'shrink-0 transition-transform duration-200 border-3 border-brutal rounded-brutal bg-brutal-bg p-0.5 shadow-brutal-sm'
+    'shrink-0 transition-transform duration-200 motion-reduce:transition-none border-3 border-brutal rounded-brutal bg-brutal-bg p-0.5 shadow-brutal-sm'
 
 export const accordionContentVariants = cva(
     'border-t-3 p-6 text-brutal-fg wrap-anywhere',

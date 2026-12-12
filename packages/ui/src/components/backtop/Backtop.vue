@@ -2,6 +2,7 @@
 import { ref, onMounted, onBeforeUnmount, computed, watch, type ComponentPublicInstance, type CSSProperties } from 'vue'
 import { ArrowUp } from '@lucide/vue'
 import { useThrottle } from '@/composables/useThrottle'
+import { useReducedMotion } from '@/composables/useReducedMotion'
 import { cn } from '@/lib/utils'
 import { getWindow, getDocument, getMutationObserverCtor } from '@/lib/env'
 import { useLocale } from '@/composables/useLocale'
@@ -9,6 +10,7 @@ import Button from '../button/Button.vue'
 import type { ButtonVariant } from '../button/shared-button-variants'
 
 const { t } = useLocale()
+const prefersReducedMotion = useReducedMotion()
 
 interface BacktopProps {
     visibilityHeight?: number
@@ -90,7 +92,7 @@ function handleClick(event: MouseEvent) {
 function scrollToTop() {
     if (!container) return
     // Window 与 HTMLElement 的 scrollTo 均接受 ScrollToOptions，无需按实例分支
-    container.scrollTo({ top: 0, behavior: 'smooth' })
+    container.scrollTo({ top: 0, behavior: prefersReducedMotion.value ? 'instant' : 'smooth' })
 }
 
 function unbindContainer(): void {
@@ -181,6 +183,7 @@ onBeforeUnmount(() => {
 
 <template>
     <Transition
+        :css="!prefersReducedMotion"
         enter-active-class="transition-all duration-200 ease-out"
         leave-active-class="transition-all duration-200 ease-in"
         enter-from-class="opacity-0 translate-y-4 scale-95"

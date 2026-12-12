@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
+import { cdp } from 'vitest/browser'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import { mount } from '@/test/browser-mount'
 import Backtop from './Backtop.vue'
@@ -8,6 +9,30 @@ let wrapper: ReturnType<typeof mount> | undefined
 afterEach(() => {
     wrapper?.unmount()
     wrapper = undefined
+})
+
+it('减少动态效果时立即回到顶部，覆盖滚动容器的平滑设置', async () => {
+    const session = cdp() as unknown as {
+        send(method: string, params: Record<string, unknown>): Promise<unknown>
+    }
+    try {
+        await session.send('Emulation.setEmulatedMedia', {
+            features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
+        })
+        wrapper = mount(defineComponent(() => () => h('div', {
+            id: 'backtop-reduced', style: { height: '100px', overflowY: 'auto', scrollBehavior: 'smooth' },
+        }, [
+            h('div', { style: { height: '400px' } }),
+            h(Backtop, { target: '#backtop-reduced', visibilityHeight: 20 }),
+        ])))
+        const target = wrapper.element
+        target.scrollTo({ top: 80, behavior: 'instant' })
+        await expect.poll(() => target.querySelector('button')).toBeTruthy()
+        target.querySelector('button')!.click()
+        expect(target.scrollTop).toBe(0)
+    } finally {
+        await session.send('Emulation.setEmulatedMedia', { features: [] })
+    }
 })
 
 it('updates the button at a stationary scroll offset when the threshold changes', async () => {

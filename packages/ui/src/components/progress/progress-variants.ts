@@ -28,7 +28,7 @@ export const progressRootVariants = cva(
 
 export const progressIndicatorVariants = cva(
     [
-        'h-full w-full transition-all duration-300 ease-out',
+        'h-full w-full transition-all duration-300 ease-out motion-reduce:transition-none',
     ],
     {
         variants: {

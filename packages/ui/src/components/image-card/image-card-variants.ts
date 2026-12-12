@@ -9,7 +9,7 @@ export const imageCardVariants = cva(
         'bg-brutal-bg text-brutal-fg',
         'shadow-brutal',
         'overflow-hidden',
-        'transition-all duration-150',
+        'transition-all duration-150 motion-reduce:transition-none',
         brutalHoverLift,
     ],
     {

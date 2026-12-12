@@ -118,4 +118,17 @@ function handleClose(id: string): void {
 .brutx-message-move {
     transition: transform 0.3s ease;
 }
+
+@media (prefers-reduced-motion: reduce) {
+    html:not([data-allow-motion="true"]) .brutx-message-enter-active,
+    html:not([data-allow-motion="true"]) .brutx-message-leave-active,
+    html:not([data-allow-motion="true"]) .brutx-message-move {
+        transition: none;
+        transform: none;
+    }
+
+    html:not([data-allow-motion="true"]) .brutx-message-enter-from {
+        opacity: 1;
+    }
+}
 </style>

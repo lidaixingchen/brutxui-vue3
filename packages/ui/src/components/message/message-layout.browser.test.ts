@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { page, userEvent } from 'vitest/browser'
+import { cdp, page, userEvent } from 'vitest/browser'
 import { computeAccessibleName } from 'dom-accessibility-api'
 import { defineComponent, h, nextTick } from 'vue'
 import { mount } from '@/test/browser-mount'
@@ -57,6 +57,7 @@ async function mountMessage(title: string, description: string): Promise<HTMLEle
     const message = document.querySelector<HTMLElement>('[role="status"]')
     if (!message) throw new Error('Message status region not found')
     await expect.poll(() => message.classList.contains('brutx-message-enter-active')).toBe(false)
+    await expect.poll(() => getComputedStyle(message).transform).toBe('none')
     return message
 }
 
@@ -71,6 +72,27 @@ async function expectMessageClosed() {
 }
 
 describe('Message 长文本浏览器布局', () => {
+    it('减少动态效果时直接关闭消息并保持内容尺寸', async () => {
+        const session = cdp() as unknown as {
+            send(method: string, params: Record<string, unknown>): Promise<unknown>
+        }
+        await session.send('Emulation.setEmulatedMedia', {
+            features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
+        })
+        try {
+            const message = await mountMessage('提示', '设置已保存')
+            closeMessage?.()
+            await nextTick()
+            if (message.isConnected) {
+                expect(getComputedStyle(message).transitionDuration).toBe('0s')
+                expect(getComputedStyle(message).transform).toBe('none')
+            }
+            await expectMessageClosed()
+        } finally {
+            await session.send('Emulation.setEmulatedMedia', { features: [] })
+        }
+    })
+
     it.each(VIEWPORTS)('在 $width px 视口内换行并保留消息内容和关闭操作', async ({ width, height }) => {
         originalViewport = { width: window.innerWidth, height: window.innerHeight }
         await page.viewport(width, height)

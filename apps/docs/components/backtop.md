@@ -77,4 +77,4 @@ import { Backtop } from 'brutx-ui-vue'
 
 - **键盘操作**：按钮支持 Tab 聚焦及 Enter、Space 激活。
 - **ARIA 属性**：按钮使用 `backtop.backToTop` 本地化文案作为无障碍名称。
-- **滚动行为**：激活后调用原生滚动 `{ top: 0, behavior: 'smooth' }`，实际滚动表现由浏览器处理。
+- 按钮默认使用浏览器的平滑滚动。开启系统的**减少动态效果**后，激活按钮会立即回到顶部。

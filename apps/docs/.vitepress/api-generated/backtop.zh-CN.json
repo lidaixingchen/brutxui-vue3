@@ -23,7 +23,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/backtop/Backtop.vue",
-            "line": 14
+            "line": 16
           },
           "origin": "declared",
           "required": false,
@@ -55,7 +55,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/backtop/Backtop.vue",
-            "line": 15
+            "line": 17
           },
           "origin": "declared",
           "required": false,
@@ -88,7 +88,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/backtop/Backtop.vue",
-            "line": 16
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -120,7 +120,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/backtop/Backtop.vue",
-            "line": 17
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -162,7 +162,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/backtop/Backtop.vue",
-            "line": 18
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -194,7 +194,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/backtop/Backtop.vue",
-            "line": 19
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -222,7 +222,7 @@
             "literals": [],
             "references": []
           },
-          "description": "按钮被点击时发出原始鼠标事件，随后对目标容器调用平滑滚动到顶部。",
+          "description": "激活按钮时发出原始鼠标事件，随后滚动到目标容器顶部。默认平滑滚动，启用减少动态效果时立即到达。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/backtop/Backtop.vue"

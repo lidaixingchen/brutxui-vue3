@@ -11,7 +11,7 @@ export const hardcoreInputVariants = cva(
         'shadow-brutal',
         'px-4 py-2',
         'font-bold',
-        'transition-all duration-150',
+        'transition-all duration-150 motion-reduce:transition-none',
         `${FOCUS_RING_CLASSES} focus-visible:shadow-brutal-lg`,
         'placeholder:text-brutal-placeholder placeholder:font-normal',
         'disabled:cursor-not-allowed disabled:opacity-50 disabled:bg-brutal-muted',
@@ -34,7 +34,7 @@ export const hardcoreInputFaceVariants = cva(
         'w-10 h-10',
         'text-lg',
         'bg-brutal-accent',
-        'transition-transform duration-300',
+        'transition-transform duration-300 motion-reduce:transition-none',
     ],
     {
         variants: {
