@@ -66,7 +66,7 @@ import { Avatar, AvatarFallback } from 'brutx-ui-vue'
 </script>
 
 <template>
-    <div class="flex items-center gap-4">
+    <div class="flex flex-wrap items-center gap-4">
         <Avatar size="lg" status="online">
             <AvatarFallback>JD</AvatarFallback>
         </Avatar>
@@ -97,7 +97,7 @@ import { Avatar, AvatarFallback } from 'brutx-ui-vue'
 </script>
 
 <template>
-    <div class="flex items-center gap-4">
+    <div class="flex flex-wrap items-center gap-4">
         <Avatar size="lg" variant="default">
             <AvatarFallback>JD</AvatarFallback>
         </Avatar>
@@ -136,7 +136,7 @@ import { Avatar, AvatarFallback } from 'brutx-ui-vue'
 </script>
 
 <template>
-    <Avatar size="lg" shape="rounded">
+    <Avatar size="lg" shape="rounded" class="[--brutal-radius:--spacing(2)]">
         <AvatarFallback>JD</AvatarFallback>
     </Avatar>
 </template>

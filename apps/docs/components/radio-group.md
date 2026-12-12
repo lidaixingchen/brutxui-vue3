@@ -19,27 +19,34 @@ description: 单选按钮组组件，用于在互斥选项中进行单项选择�
 
 ## 用法
 
+为每个单选项生成唯一的 `id`，再通过 `Label` 的 `for` 属性关联选项。点击标签即可选中对应选项。
+
 ```vue
 <script setup>
-import { ref } from 'vue'
+import { ref, useId } from 'vue'
 import { RadioGroup, RadioGroupItem, Label } from 'brutx-ui-vue'
 
 const selected = ref('comfortable')
+const groupLabelId = useId()
+const defaultId = useId()
+const comfortableId = useId()
+const compactId = useId()
 </script>
 
 <template>
-    <RadioGroup v-model="selected">
+    <p :id="groupLabelId">布局密度</p>
+    <RadioGroup v-model="selected" :aria-labelledby="groupLabelId" orientation="vertical">
         <div class="flex items-center gap-3">
-            <RadioGroupItem value="default" />
-            <Label for="default">Default</Label>
+            <RadioGroupItem :id="defaultId" value="default" />
+            <Label :for="defaultId">默认</Label>
         </div>
         <div class="flex items-center gap-3">
-            <RadioGroupItem value="comfortable" />
-            <Label for="comfortable">Comfortable</Label>
+            <RadioGroupItem :id="comfortableId" value="comfortable" />
+            <Label :for="comfortableId">舒适</Label>
         </div>
         <div class="flex items-center gap-3">
-            <RadioGroupItem value="compact" />
-            <Label for="compact">Compact</Label>
+            <RadioGroupItem :id="compactId" value="compact" />
+            <Label :for="compactId">紧凑</Label>
         </div>
     </RadioGroup>
 </template>
@@ -51,25 +58,28 @@ const selected = ref('comfortable')
 
 ```vue
 <script setup>
-import { ref } from 'vue'
-import { RadioGroup, RadioGroupItem } from 'brutx-ui-vue'
+import { ref, useId } from 'vue'
+import { RadioGroup, RadioGroupItem, Label } from 'brutx-ui-vue'
 
 const density = ref('comfortable')
+const defaultId = useId()
+const comfortableId = useId()
+const compactId = useId()
 </script>
 
 <template>
-    <RadioGroup v-model="density" aria-label="布局密度">
+    <RadioGroup v-model="density" aria-label="布局密度" orientation="vertical">
         <div class="flex items-center gap-3">
-            <RadioGroupItem value="default" />
-            <span class="text-sm font-bold">默认</span>
+            <RadioGroupItem :id="defaultId" value="default" />
+            <Label :for="defaultId">默认</Label>
         </div>
         <div class="flex items-center gap-3">
-            <RadioGroupItem value="comfortable" />
-            <span class="text-sm font-bold">舒适</span>
+            <RadioGroupItem :id="comfortableId" value="comfortable" />
+            <Label :for="comfortableId">舒适</Label>
         </div>
         <div class="flex items-center gap-3">
-            <RadioGroupItem value="compact" />
-            <span class="text-sm font-bold">紧凑</span>
+            <RadioGroupItem :id="compactId" value="compact" />
+            <Label :for="compactId">紧凑</Label>
         </div>
     </RadioGroup>
 </template>
@@ -86,8 +96,26 @@ const density = ref('comfortable')
 | `danger` | 选中时使用 Danger 背景 |
 
 ```vue
+<script setup>
+import { ref, useId } from 'vue'
+import { RadioGroup, RadioGroupItem, Label } from 'brutx-ui-vue'
+
+const action = ref('keep')
+const keepId = useId()
+const deleteId = useId()
+</script>
+
 <template>
-    <RadioGroupItem value="option" variant="danger" />
+    <RadioGroup v-model="action" aria-label="文件操作" orientation="vertical">
+        <div class="flex items-center gap-3">
+            <RadioGroupItem :id="keepId" value="keep" />
+            <Label :for="keepId">保留</Label>
+        </div>
+        <div class="flex items-center gap-3">
+            <RadioGroupItem :id="deleteId" value="delete" variant="danger" />
+            <Label :for="deleteId">删除</Label>
+        </div>
+    </RadioGroup>
 </template>
 ```
 

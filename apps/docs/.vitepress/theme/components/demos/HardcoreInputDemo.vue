@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { HardcoreInput } from 'brutx-ui-vue'
+import { ref, useId } from 'vue'
+import { HardcoreInput, Label } from 'brutx-ui-vue'
 
 const value1 = ref('')
 const value2 = ref('')
 const value3 = ref('')
 const value5 = ref('只读内容')
+const readonlyId = useId()
 
 const minLength = (val: string) => val.length >= 5 || '至少需要 5 个字符'
 const hasNumber = (val: string) => /\d/.test(val) || '必须包含数字'
@@ -54,8 +55,9 @@ const hasNumber = (val: string) => /\d/.test(val) || '必须包含数字'
         </div>
 
         <div>
-            <p class="text-sm font-bold mb-2">只读状态 (readonly)</p>
+            <Label :for="readonlyId" class="block mb-2">只读状态（readonly）</Label>
             <HardcoreInput
+                :id="readonlyId"
                 v-model="value5"
                 readonly
             />

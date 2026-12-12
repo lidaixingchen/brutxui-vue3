@@ -10,20 +10,20 @@ const rows = [
 </script>
 
 <template>
-    <div class="space-y-6">
+    <div class="@container w-full min-w-0 space-y-6">
         <Table>
             <TableHeader>
                 <TableRow>
-                    <TableHead>名称</TableHead>
-                    <TableHead>状态</TableHead>
-                    <TableHead>金额</TableHead>
+                    <TableHead class="px-2 @sm:px-4">名称</TableHead>
+                    <TableHead class="whitespace-nowrap px-2 @sm:px-4">状态</TableHead>
+                    <TableHead class="whitespace-nowrap px-2 @sm:px-4">金额</TableHead>
                 </TableRow>
             </TableHeader>
             <TableBody>
                 <TableRow v-for="row in rows" :key="row.name">
-                    <TableCell>{{ row.name }}</TableCell>
-                    <TableCell>{{ row.status }}</TableCell>
-                    <TableCell>{{ row.amount }}</TableCell>
+                    <TableCell class="wrap-anywhere px-2 @sm:px-4">{{ row.name }}</TableCell>
+                    <TableCell class="whitespace-nowrap px-2 @sm:px-4">{{ row.status }}</TableCell>
+                    <TableCell class="whitespace-nowrap px-2 @sm:px-4">{{ row.amount }}</TableCell>
                 </TableRow>
             </TableBody>
         </Table>

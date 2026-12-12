@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { Badge, Watermark } from 'brutx-ui-vue'
+import { ref, useId } from 'vue'
+import { Badge, Input, Label, Watermark } from 'brutx-ui-vue'
 
 const textContent = ref('BrutxUI Watermark')
+const textId = useId()
 </script>
 
 <template>
@@ -20,13 +21,9 @@ const textContent = ref('BrutxUI Watermark')
                 </Watermark>
             </div>
             
-            <div class="mt-4 flex items-center gap-4">
-                <label class="text-xs font-black">修改水印内容：</label>
-                <input
-                    v-model="textContent"
-                    type="text"
-                    class="text-xs font-bold border-3 border-brutal px-2 py-1 rounded-brutal shadow-brutal bg-brutal-bg focus:outline-none"
-                />
+            <div class="mt-4 max-w-sm space-y-2">
+                <Label :for="textId">水印内容</Label>
+                <Input :id="textId" v-model="textContent" />
             </div>
         </div>
 

@@ -57,7 +57,7 @@ import { BrutalShape } from 'brutx-ui-vue'
         <BrutalShape
             name="seal-badge"
             :size="52"
-            class="absolute -right-4 -top-4 rotate-12"
+            class="absolute -right-3 -top-3 rotate-12"
         />
         <h4>Limited Edition</h4>
     </div>

@@ -3,11 +3,10 @@ import { Avatar, AvatarFallback, AvatarImage } from 'brutx-ui-vue'
 </script>
 
 <template>
-    <!-- Override --radius-brutal directly: the @theme indirection (--radius-brutal: var(--brutal-radius)) resolves at :root, so setting --brutal-radius alone has no effect on descendants. -->
-    <div class="space-y-6" style="--radius-brutal: 8px">
+    <div class="w-fit min-w-0 max-w-full space-y-6 [--brutal-radius:--spacing(2)]">
         <div class="space-y-2">
             <p class="text-sm font-bold tracking-wide">尺寸</p>
-            <div class="flex items-center gap-4">
+            <div class="flex flex-wrap items-center gap-4">
                 <Avatar size="sm">
                     <AvatarFallback>小</AvatarFallback>
                 </Avatar>
@@ -25,7 +24,7 @@ import { Avatar, AvatarFallback, AvatarImage } from 'brutx-ui-vue'
 
         <div class="space-y-2">
             <p class="text-sm font-bold tracking-wide">形状</p>
-            <div class="flex items-center gap-4">
+            <div class="flex flex-wrap items-center gap-4">
                 <Avatar size="lg" shape="square">
                     <AvatarFallback>方形</AvatarFallback>
                 </Avatar>
@@ -37,7 +36,7 @@ import { Avatar, AvatarFallback, AvatarImage } from 'brutx-ui-vue'
 
         <div class="space-y-2">
             <p class="text-sm font-bold tracking-wide">带图片</p>
-            <div class="flex items-center gap-4">
+            <div class="flex flex-wrap items-center gap-4">
                 <Avatar size="lg">
                     <AvatarImage src="https://i.pravatar.cc/150?img=32" alt="用户头像" />
                     <AvatarFallback>用户</AvatarFallback>
@@ -51,7 +50,7 @@ import { Avatar, AvatarFallback, AvatarImage } from 'brutx-ui-vue'
 
         <div class="space-y-2">
             <p class="text-sm font-bold tracking-wide">变体</p>
-            <div class="flex items-center gap-4">
+            <div class="flex flex-wrap items-center gap-4">
                 <Avatar size="lg" variant="default">
                     <AvatarFallback>默</AvatarFallback>
                 </Avatar>
@@ -69,7 +68,7 @@ import { Avatar, AvatarFallback, AvatarImage } from 'brutx-ui-vue'
 
         <div class="space-y-2">
             <p class="text-sm font-bold tracking-wide">状态</p>
-            <div class="flex items-center gap-4">
+            <div class="flex flex-wrap items-center gap-4">
                 <Avatar size="lg" status="online">
                     <AvatarFallback>在</AvatarFallback>
                 </Avatar>
@@ -87,7 +86,7 @@ import { Avatar, AvatarFallback, AvatarImage } from 'brutx-ui-vue'
 
         <div class="flex flex-col gap-3">
             <p class="text-sm font-bold opacity-60">工牌吊孔（lanyard）</p>
-            <div class="flex items-center gap-4">
+            <div class="flex flex-wrap items-center gap-4">
                 <Avatar size="lg" lanyard>
                     <AvatarFallback>工</AvatarFallback>
                 </Avatar>

@@ -27,7 +27,7 @@ import { Mail } from '@lucide/vue'
                 <Button size="default">默认</Button>
                 <Button size="lg">大</Button>
                 <Button size="xl">超大</Button>
-                <Button size="icon"><Mail class="h-4 w-4" /></Button>
+                <Button size="icon" aria-label="发送邮件"><Mail class="h-4 w-4" aria-hidden="true" /></Button>
             </div>
         </div>
 

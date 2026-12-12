@@ -20,27 +20,34 @@ Neobrutalist-styled radio group built on reka-ui's RadioGroup primitive, used fo
 
 ## Usage
 
+Give each radio option a unique `id` and associate it with a `Label` using `for`. Clicking the label selects the option.
+
 ```vue
 <script setup>
-import { ref } from 'vue'
+import { ref, useId } from 'vue'
 import { RadioGroup, RadioGroupItem, Label } from 'brutx-ui-vue'
 
 const selected = ref('comfortable')
+const groupLabelId = useId()
+const defaultId = useId()
+const comfortableId = useId()
+const compactId = useId()
 </script>
 
 <template>
-    <RadioGroup v-model="selected">
+    <p :id="groupLabelId">Layout density</p>
+    <RadioGroup v-model="selected" :aria-labelledby="groupLabelId" orientation="vertical">
         <div class="flex items-center gap-3">
-            <RadioGroupItem value="default" />
-            <Label for="default">Default</Label>
+            <RadioGroupItem :id="defaultId" value="default" />
+            <Label :for="defaultId">Default</Label>
         </div>
         <div class="flex items-center gap-3">
-            <RadioGroupItem value="comfortable" />
-            <Label for="comfortable">Comfortable</Label>
+            <RadioGroupItem :id="comfortableId" value="comfortable" />
+            <Label :for="comfortableId">Comfortable</Label>
         </div>
         <div class="flex items-center gap-3">
-            <RadioGroupItem value="compact" />
-            <Label for="compact">Compact</Label>
+            <RadioGroupItem :id="compactId" value="compact" />
+            <Label :for="compactId">Compact</Label>
         </div>
     </RadioGroup>
 </template>
@@ -52,25 +59,28 @@ Provide a readable name for the radio group via `ariaLabel`, making it easier fo
 
 ```vue
 <script setup>
-import { ref } from 'vue'
-import { RadioGroup, RadioGroupItem } from 'brutx-ui-vue'
+import { ref, useId } from 'vue'
+import { RadioGroup, RadioGroupItem, Label } from 'brutx-ui-vue'
 
 const density = ref('comfortable')
+const defaultId = useId()
+const comfortableId = useId()
+const compactId = useId()
 </script>
 
 <template>
-    <RadioGroup v-model="density" aria-label="Layout density">
+    <RadioGroup v-model="density" aria-label="Layout density" orientation="vertical">
         <div class="flex items-center gap-3">
-            <RadioGroupItem value="default" />
-            <span class="text-sm font-bold">Default</span>
+            <RadioGroupItem :id="defaultId" value="default" />
+            <Label :for="defaultId">Default</Label>
         </div>
         <div class="flex items-center gap-3">
-            <RadioGroupItem value="comfortable" />
-            <span class="text-sm font-bold">Comfortable</span>
+            <RadioGroupItem :id="comfortableId" value="comfortable" />
+            <Label :for="comfortableId">Comfortable</Label>
         </div>
         <div class="flex items-center gap-3">
-            <RadioGroupItem value="compact" />
-            <span class="text-sm font-bold">Compact</span>
+            <RadioGroupItem :id="compactId" value="compact" />
+            <Label :for="compactId">Compact</Label>
         </div>
     </RadioGroup>
 </template>
@@ -87,8 +97,26 @@ const density = ref('comfortable')
 | `danger` | Uses Danger background when selected |
 
 ```vue
+<script setup>
+import { ref, useId } from 'vue'
+import { RadioGroup, RadioGroupItem, Label } from 'brutx-ui-vue'
+
+const action = ref('keep')
+const keepId = useId()
+const deleteId = useId()
+</script>
+
 <template>
-    <RadioGroupItem value="option" variant="danger" />
+    <RadioGroup v-model="action" aria-label="File action" orientation="vertical">
+        <div class="flex items-center gap-3">
+            <RadioGroupItem :id="keepId" value="keep" />
+            <Label :for="keepId">Keep</Label>
+        </div>
+        <div class="flex items-center gap-3">
+            <RadioGroupItem :id="deleteId" value="delete" variant="danger" />
+            <Label :for="deleteId">Delete</Label>
+        </div>
+    </RadioGroup>
 </template>
 ```
 

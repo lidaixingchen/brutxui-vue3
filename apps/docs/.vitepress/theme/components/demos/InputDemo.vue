@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { Input } from 'brutx-ui-vue'
+import { ref, useId } from 'vue'
+import { Input, Label } from 'brutx-ui-vue'
 import { Mail, Search } from '@lucide/vue'
 
 const value = ref('')
@@ -9,11 +9,14 @@ const successValue = ref('')
 const modelValue = ref('')
 const insetValue = ref('')
 const readonlyValue = ref('只读内容，可选中复制但不可编辑')
-const clearableValue = ref('悬停后点击右侧按钮清除')
+const clearableValue = ref('聚焦后可以清除这段内容')
 const password = ref('')
 const limitedValue = ref('')
 const email = ref('')
 const site = ref('brutx-ui')
+
+const readonlyId = useId()
+const clearableId = useId()
 </script>
 
 <template>
@@ -40,7 +43,10 @@ const site = ref('brutx-ui')
             <p class="text-sm font-bold tracking-wide">状态</p>
             <div class="flex flex-col gap-3">
                 <Input disabled placeholder="禁用输入" />
-                <Input v-model="readonlyValue" readonly />
+                <div class="space-y-2">
+                    <Label :for="readonlyId">只读输入</Label>
+                    <Input :id="readonlyId" v-model="readonlyValue" readonly />
+                </div>
             </div>
         </div>
 
@@ -59,7 +65,10 @@ const site = ref('brutx-ui')
         <div class="space-y-2">
             <p class="text-sm font-bold tracking-wide">辅助能力</p>
             <div class="flex flex-col gap-3">
-                <Input v-model="clearableValue" clearable @clear="clearableValue = ''" />
+                <div class="space-y-2">
+                    <Label :for="clearableId">可清空的输入</Label>
+                    <Input :id="clearableId" v-model="clearableValue" clearable />
+                </div>
                 <Input v-model="password" type="password" show-password placeholder="请输入密码" />
                 <Input v-model="limitedValue" :maxlength="24" show-word-limit placeholder="最多 24 个字符" />
             </div>

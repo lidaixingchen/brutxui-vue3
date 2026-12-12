@@ -57,7 +57,7 @@ Combine with absolute positioning for a sticker-over-corner effect. The root alr
         <BrutalShape
             name="seal-badge"
             :size="52"
-            class="absolute -right-4 -top-4 rotate-12"
+            class="absolute -right-3 -top-3 rotate-12"
         />
         <h4>Limited Edition</h4>
     </div>
