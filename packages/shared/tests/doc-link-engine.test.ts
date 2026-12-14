@@ -52,6 +52,25 @@ describe('DocLinkEngine (文档链接检查与自愈引擎)', () => {
     });
 
     describe('跨平台大小写一致性核验与自愈', () => {
+        it('通过工作区符号链接核验大小写并在逻辑路径下生成修正链接', async () => {
+            const alias = '/workspace-link';
+            await vfs.writeFile(`${ROOT}/docs/Heading.md`, '# Heading');
+            await vfs.writeFile(`${ROOT}/docs/readme.md`, [
+                '[正确](Heading.md)',
+                '[大小写错误](heading.md)',
+            ].join('\n'));
+            await vfs.symlink(ROOT, alias);
+            const engine = new DocLinkEngine(vfs, { rootDir: alias, targetFiles: ['docs/readme.md'] });
+
+            const report = await engine.scan();
+
+            expect(report.dead).toEqual([]);
+            expect(report.caseErrors).toEqual([
+                { rel: 'docs/readme.md', line: 2, target: 'heading.md', realTarget: 'Heading.md' },
+            ]);
+            expect((await engine.fix(true)).changedLinks).toBe(1);
+        });
+
         it('能够精准识别大小写假阳性并自愈为真实大小写', async () => {
             // 在内存文件系统中写入正确的大写文件
             await vfs.writeFile(`${ROOT}/docs/guides/VISUAL_SYSTEM.md`, '# Visual System');
@@ -145,6 +164,50 @@ describe('DocLinkEngine (文档链接检查与自愈引擎)', () => {
     });
 
     describe('锚点解析与 VitePress 自定义 id 兼容', () => {
+        it('保留多反引号行内代码之后的标题锚点', async () => {
+            await vfs.writeFile(`${ROOT}/docs/target.md`, '```示例```\n\n## 可链接标题');
+            await vfs.writeFile(`${ROOT}/docs/test.md`, '[真实标题](target.md#可链接标题)');
+            const engine = new DocLinkEngine(vfs, { rootDir: ROOT, targetFiles: ['docs/test.md'] });
+
+            const report = await engine.scan();
+
+            expect(report.dead).toEqual([]);
+            expect(report.anchorWarn).toEqual([]);
+        });
+
+        it.each([
+            ['````ts', '```', '~~~~', '```` extra', '`````  '],
+            ['~~~~语言~~~~', '~~~', '````', '~~~~ extra', '~~~~~  '],
+        ])('从 %s 开始的围栏按标记类型、长度和尾随内容闭合', async (
+            opener, shorterMarker, otherMarker, markerWithText, closer
+        ) => {
+            await vfs.writeFile(`${ROOT}/docs/target.md`, [
+                opener,
+                shorterMarker,
+                otherMarker,
+                markerWithText,
+                '## 示例标题',
+                '[示例链接](example.md)',
+                closer,
+                '## 可链接标题',
+            ].join('\n'));
+            await vfs.writeFile(`${ROOT}/docs/test.md`, [
+                '[示例标题](target.md#示例标题)',
+                '[真实标题](target.md#可链接标题)',
+            ].join('\n'));
+            const engine = new DocLinkEngine(vfs, {
+                rootDir: ROOT,
+                targetFiles: ['docs/test.md', 'docs/target.md'],
+            });
+
+            const report = await engine.scan();
+
+            expect(report.dead).toEqual([]);
+            expect(report.anchorWarn).toEqual([
+                { rel: 'docs/test.md', line: 1, target: 'docs/target.md', anchor: '示例标题' },
+            ]);
+        });
+
         it('能够正确识别 VitePress 自定义锚点与清洗内联 HTML', async () => {
             const targetContent = [
                 '# 组件总览',

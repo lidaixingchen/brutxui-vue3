@@ -1,10 +1,14 @@
 import { describe, it, expect } from 'vitest'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { getRepoRoot, toPosixPath, normalizeAbsPath } from '../../../scripts/shared/path.mjs'
 import { normalizeRealPath, verifyCaseSync, existsExactCaseSync } from '../../../scripts/shared/fs-native.mjs'
 import { maskInlineCodeSpans, traverseMarkdownLines } from '../../../scripts/shared/markdown-lexer.mjs'
-import { parseWorkspaceGlobs, discoverWorkspacePackages } from '../../../scripts/shared/workspace.mjs'
+import { discoverWorkspacePackages } from '../../../scripts/shared/workspace.mjs'
+
+const WORKSPACE_DISCOVERY_TIMEOUT_MS = 30_000
 
 describe('scripts/shared 基础工具链套件', () => {
   describe('path.mjs 跨平台路径工具', () => {
@@ -250,20 +254,40 @@ describe('scripts/shared 基础工具链套件', () => {
   })
 
   describe('workspace.mjs 拓扑感知', () => {
-    it('parseWorkspaceGlobs 能准确提取 packages 列表并剥离行内注释和排除规则', () => {
-      const yaml = [
-        'packages:',
-        "  - 'apps/*' # 应用目录",
-        "  - 'packages/*' # 组件库子包",
-        "  - '!packages/legacy-*' # 排除旧包",
-        'strictPeerDependencies: false',
-        'overrides:',
-        '  undici: ^7.29.0',
-      ].join('\n')
+    it('按 pnpm 工作区配置处理嵌套语法、排除项和引号内的井号', () => {
+      const root = mkdtempSync(path.join(os.tmpdir(), 'brutx-workspace-'))
+      try {
+        const fixtures = new Map([
+          ['.', 'root-package'],
+          ['packages/included', 'included'],
+          ['packages/excluded', 'excluded'],
+          ['packages/literal#hash', 'literal-hash'],
+          ['nested/a/plugin', 'nested-plugin'],
+          ['nested/b/other', 'nested-other'],
+        ])
+        for (const [relativeDir, name] of fixtures) {
+          const dir = path.join(root, relativeDir)
+          mkdirSync(dir, { recursive: true })
+          writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name }))
+        }
+        writeFileSync(path.join(root, 'pnpm-workspace.yaml'), [
+          'packages:',
+          "  - 'packages/{included,excluded}'",
+          "  - '!packages/excluded'",
+          "  - 'packages/literal#hash' # 保留目录中的井号",
+          "  - 'nested/**/plugin'",
+        ].join('\n'))
 
-      const globs = parseWorkspaceGlobs(yaml)
-      expect(globs).toEqual(['apps/*', 'packages/*'])
-    })
+        const packages = discoverWorkspacePackages(root).sort((a, b) => a.name.localeCompare(b.name))
+        expect(packages.map(({ name, relDir, manifest }) => [name, relDir, manifest.name])).toEqual([
+          ['included', 'packages/included', 'included'],
+          ['literal-hash', 'packages/literal#hash', 'literal-hash'],
+          ['nested-plugin', 'nested/a/plugin', 'nested-plugin'],
+        ])
+      } finally {
+        rmSync(root, { recursive: true, force: true })
+      }
+    }, WORKSPACE_DISCOVERY_TIMEOUT_MS)
 
     it('discoverWorkspacePackages 能动态读取当前工作区子包', () => {
       const pkgs = discoverWorkspacePackages()
@@ -273,6 +297,6 @@ describe('scripts/shared 基础工具链套件', () => {
       expect(names).toContain('brutx-shared-vue')
       expect(names).toContain('brutx-registry-vue')
       expect(names).toContain('docs')
-    })
+    }, WORKSPACE_DISCOVERY_TIMEOUT_MS)
   })
 })

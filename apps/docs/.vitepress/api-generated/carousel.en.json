@@ -89,7 +89,7 @@
             "literals": [],
             "references": []
           },
-          "description": "Sets the autoplay interval between slides, in milliseconds.",
+          "description": "The interval between automatic slide changes, in milliseconds. Autoplay requires a finite value greater than 0 and at most 2,147,483,647.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/types.ts",

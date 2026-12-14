@@ -60,9 +60,9 @@ Control tear slice and displacement direction via the `direction` prop:
 | `both` | Both directions. `::before` uses horizontal red, `::after` uses vertical blue, two layers overlay for a more complex shattered effect |
 
 ```vue
-<GlitchText text="HORIZONTAL" direction="horizontal" `trigger="click"` />
-<GlitchText text="VERTICAL" direction="vertical" `trigger="click"` />
-<GlitchText text="BOTH" direction="both" `trigger="click"` />
+<GlitchText text="HORIZONTAL" direction="horizontal" trigger="click" />
+<GlitchText text="VERTICAL" direction="vertical" trigger="click" />
+<GlitchText text="BOTH" direction="both" trigger="click" />
 ```
 
 > In `both` mode, both pseudo-elements overlay the original text. Color block stacking may reduce readability; use as needed.

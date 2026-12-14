@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
+import { page, userEvent } from 'vitest/browser'
 import { defineComponent, h } from 'vue'
 import { mount } from '@/test/browser-mount'
 import '../../../dist/styles.css'
@@ -11,7 +12,7 @@ const NAV_ITEMS = [
     '开发者资源中心',
     '企业安全与合规',
     '价格与订阅方案',
-].map(label => ({ label }))
+].map((label, index) => ({ label, href: `#part-${index}` }))
 
 let mounted: ReturnType<typeof mount> | null = null
 
@@ -50,17 +51,57 @@ describe.each([200, 768, 944, 960, 1024])('HeaderSection layout in a %ipx contai
         if (inlineNavigationVisible) {
             const brandBounds = brand.getBoundingClientRect()
             const actionsBounds = cta.parentElement!.getBoundingClientRect()
-            for (const button of nav.querySelectorAll('button')) {
-                const bounds = button.getBoundingClientRect()
+            for (const link of nav.querySelectorAll('a')) {
+                const bounds = link.getBoundingClientRect()
                 expect(bounds.left).toBeGreaterThanOrEqual(brandBounds.right)
                 expect(bounds.right).toBeLessThanOrEqual(actionsBounds.left)
-                expect(button.scrollHeight).toBeLessThanOrEqual(button.clientHeight)
+                expect(link.scrollHeight).toBeLessThanOrEqual(link.clientHeight)
             }
         }
 
         if (width === 200) {
             const lineHeight = Number.parseFloat(getComputedStyle(cta).lineHeight)
             expect(cta.clientHeight).toBeGreaterThan(lineHeight)
+        }
+    })
+})
+
+describe.each([
+    { layout: 'inline', width: '64rem' },
+    { layout: 'drawer', width: '24rem' },
+])('HeaderSection $layout navigation', ({ layout, width }) => {
+    it('follows the native link on Enter and sends the item index', async () => {
+        const emitted: number[] = []
+        const previousUrl = location.href
+        const destinationId = 'header-navigation-destination'
+        const destinationHref = `#${destinationId}`
+        const label = 'Navigation destination'
+        mounted = mount(defineComponent({
+            setup: () => () => h('div', { style: { width } }, [
+                h(HeaderSection, {
+                    navItems: [{ label: 'Open settings' }, { label, href: destinationHref }],
+                    onNavClick: (index: number) => emitted.push(index),
+                }),
+                h('section', { id: destinationId }, 'Destination'),
+            ]),
+        }))
+
+        try {
+            if (layout === 'drawer') {
+                const menu = mounted.element.querySelector<HTMLElement>('.header-section-menu-trigger')!
+                await userEvent.click(menu)
+            }
+            const link = page.getByRole('link', { name: label })
+            await expect.element(link).toHaveAttribute('href', destinationHref)
+            const anchor = link.element() as HTMLAnchorElement
+            anchor.focus()
+            await userEvent.keyboard('[Enter]')
+
+            await expect.poll(() => location.hash).toBe(destinationHref)
+            expect(emitted).toEqual([1])
+            await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
+        } finally {
+            history.replaceState(history.state, '', previousUrl)
         }
     })
 })

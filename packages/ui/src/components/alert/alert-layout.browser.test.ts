@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
-import { defineComponent, h, nextTick } from 'vue'
+import { createSSRApp, defineComponent, h, nextTick, ref } from 'vue'
+import { computeAccessibleDescription } from 'dom-accessibility-api'
 import { Info } from '@lucide/vue'
 import { mount } from '@/test/browser-mount'
+import { renderToStringChecked, withSsrDiagnostics } from '@/test/ssr-render'
 import Alert from './Alert.vue'
 import AlertTitle from './AlertTitle.vue'
 import AlertDescription from './AlertDescription.vue'
@@ -41,6 +43,73 @@ afterEach(async () => {
     wrapper = undefined
     if (originalViewport) await page.viewport(originalViewport.width, originalViewport.height)
     originalViewport = undefined
+})
+
+it('随描述 ID 更新和卸载同步关联并保留其他描述', async () => {
+    const id = ref<string | undefined>()
+    const showFirst = ref(true)
+    const showSecond = ref(true)
+    const secondId = 'detail-secondary'
+    wrapper = mount(defineComponent({
+        setup: () => () => h(Alert, null, () => [
+            showFirst.value && h(AlertDescription, { id: id.value }, () => '同步失败'),
+            showSecond.value && h(AlertDescription, { id: secondId }, () => '请稍后重试'),
+        ]),
+    }))
+
+    const alert = wrapper.element
+    await nextTick()
+    const generatedId = alert.firstElementChild!.id
+    expect(alert.getAttribute('aria-describedby')).toBe(`${generatedId} ${secondId}`)
+    expect(computeAccessibleDescription(alert)).toBe('同步失败 请稍后重试')
+
+    id.value = 'detail-primary'
+    await nextTick()
+    expect(alert.getAttribute('aria-describedby')).toBe(`${id.value} ${secondId}`)
+    expect(computeAccessibleDescription(alert)).toBe('同步失败 请稍后重试')
+
+    id.value = undefined
+    await nextTick()
+    expect(alert.getAttribute('aria-describedby')).toBe(`${generatedId} ${secondId}`)
+
+    id.value = 'detail-retry'
+    await nextTick()
+    showFirst.value = false
+    await nextTick()
+    expect(alert.getAttribute('aria-describedby')).toBe(secondId)
+    expect(computeAccessibleDescription(alert)).toBe('请稍后重试')
+
+    showSecond.value = false
+    await nextTick()
+    expect(alert.hasAttribute('aria-describedby')).toBe(false)
+})
+
+it('在水合后使用服务端生成的描述 ID 建立关联', async () => {
+    const Root = defineComponent({
+        setup: () => () => h(Alert, null, () => h(AlertDescription, null, () => '请稍后重试')),
+    })
+    const host = document.createElement('div')
+    host.innerHTML = await renderToStringChecked(createSSRApp(Root))
+    document.body.appendChild(host)
+    const app = createSSRApp(Root)
+    try {
+        const alert = host.firstElementChild!
+        const descriptionId = alert.firstElementChild!.id
+        expect(descriptionId).toBeTruthy()
+        expect(alert.hasAttribute('aria-describedby')).toBe(false)
+
+        await withSsrDiagnostics([app], async () => {
+            app.mount(host)
+            await nextTick()
+        })
+
+        expect(host.firstElementChild).toBe(alert)
+        expect(alert.getAttribute('aria-describedby')).toBe(descriptionId)
+        expect(computeAccessibleDescription(alert)).toBe('请稍后重试')
+    } finally {
+        app.unmount()
+        host.remove()
+    }
 })
 
 function textLines(element: HTMLElement) {

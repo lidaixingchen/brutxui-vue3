@@ -94,14 +94,17 @@ export class MemoryFileSystemAdapter implements FileSystemAdapter {
         return p.slice(0, lastSlash);
     }
 
+    private resolveLinkPath(linkPath: string, target: string): string {
+        const pathImpl = this.platform === 'win32' ? path.win32 : path.posix;
+        return pathImpl.resolve(pathImpl.dirname(linkPath), target);
+    }
+
     private ensureDirSync(dirPath: string): void {
         const normalized: string = this.normalizePath(dirPath);
         if (this.nodes.has(normalized)) {
             const node: MemoryNode | undefined = this.nodes.get(normalized);
             if (node?.type === 'symlink') {
-                const targetPath: string = path.isAbsolute(node.target)
-                    ? this.normalizePath(node.target)
-                    : this.normalizePath(path.join(this.getParentDir(normalized), node.target));
+                const targetPath = this.normalizePath(this.resolveLinkPath(node.rawPath, node.target));
                 this.ensureDirSync(targetPath);
                 return;
             }
@@ -143,9 +146,7 @@ export class MemoryFileSystemAdapter implements FileSystemAdapter {
         if (node.type !== 'symlink') {
             return normalizedPath;
         }
-        const nextTarget = path.isAbsolute(node.target)
-            ? this.normalizePath(node.target)
-            : this.normalizePath(path.posix.join(this.getParentDir(normalizedPath), node.target));
+        const nextTarget = this.normalizePath(this.resolveLinkPath(node.rawPath, node.target));
         return this.resolveSymlinkTarget(nextTarget, depth + 1);
     }
 
@@ -255,53 +256,52 @@ export class MemoryFileSystemAdapter implements FileSystemAdapter {
     }
 
     async copy(src: string, dest: string, options: FsCopyOptions = {}): Promise<void> {
-        const normalizedSrc = this.normalizePath(src);
-        const normalizedDest = this.normalizePath(dest);
-
-        const resolvedSrc = options.verbatimSymlinks
-            ? await this.resolvePathForLstat(src)
-            : await this.resolveSymlinkTarget(normalizedSrc);
+        const resolvedSrc = await this.resolvePathForLstat(src);
         const node = this.nodes.get(resolvedSrc);
         if (!node) {
             throw new Error(`ENOENT: no such file or directory, cp '${src}' -> '${dest}'`);
         }
 
+        this.copyNode(node, dest, options);
+        if (node.type !== 'dir') return;
+
+        const prefix = resolvedSrc.endsWith('/') ? resolvedSrc : `${resolvedSrc}/`;
+        for (const [key, child] of Array.from(this.nodes.entries())) {
+            if (key === resolvedSrc || !key.startsWith(prefix)) continue;
+            const relativeDir = path.posix.dirname(key.slice(prefix.length));
+            const destPath = path.posix.join(this.resolveRawPath(dest), relativeDir, path.posix.basename(child.rawPath));
+            this.copyNode(child, destPath, options);
+        }
+    }
+
+    private copyNode(node: MemoryNode, dest: string, options: FsCopyOptions): void {
+        const normalizedDest = this.normalizePath(dest);
+        if (node.type === 'dir') {
+            this.ensureDirSync(dest);
+            return;
+        }
+
+        this.ensureDirSync(this.getParentDir(normalizedDest));
         if (node.type === 'file') {
-            this.ensureDirSync(this.getParentDir(normalizedDest));
             this.nodes.set(normalizedDest, {
-                type: 'file',
+                ...node,
                 rawPath: this.resolveRawPath(dest),
                 content: typeof node.content === 'string' ? node.content : new Uint8Array(node.content),
                 mtimeMs: Date.now(),
-                size: node.size,
             });
-        } else if (node.type === 'symlink') {
-            await this.symlink(node.target, dest);
-        } else if (node.type === 'dir') {
-            this.ensureDirSync(normalizedDest);
-            const prefix: string = `${resolvedSrc}/`;
-            for (const [key, n] of Array.from(this.nodes.entries())) {
-                if (key.startsWith(prefix)) {
-                    const relative: string = key.slice(prefix.length);
-                    const destPath: string = `${normalizedDest}/${relative}`;
-                    if (n.type === 'dir') {
-                        this.ensureDirSync(destPath);
-                    } else if (n.type === 'file') {
-                        this.ensureDirSync(this.getParentDir(destPath));
-                        this.nodes.set(destPath, {
-                            type: 'file',
-                            rawPath: this.resolveRawPath(destPath),
-                            content: typeof n.content === 'string' ? n.content : new Uint8Array(n.content),
-                            mtimeMs: Date.now(),
-                            size: n.size,
-                        });
-                    } else if (options.verbatimSymlinks) {
-                        const link = path.posix.join(path.posix.dirname(destPath), path.posix.basename(n.rawPath));
-                        await this.symlink(n.target, link);
-                    }
-                }
-            }
+            return;
         }
+
+        const pathImpl = this.platform === 'win32' ? path.win32 : path.posix;
+        const target = options.verbatimSymlinks || pathImpl.isAbsolute(node.target)
+            ? node.target
+            : this.resolveLinkPath(node.rawPath, node.target);
+        this.nodes.set(normalizedDest, {
+            ...node,
+            rawPath: this.resolveRawPath(dest),
+            target,
+            mtimeMs: Date.now(),
+        });
     }
 
     async stat(filePath: string): Promise<FileStat> {
@@ -401,10 +401,17 @@ export class MemoryFileSystemAdapter implements FileSystemAdapter {
     }
 
     async mkdtemp(prefix: string): Promise<string> {
-        const normalizedPrefix = this.normalizePath(prefix);
-        this.ensureDirSync(this.getParentDir(normalizedPrefix));
-        const tempPath = `${normalizedPrefix}${Date.now()}-${this.tempCounter++}`;
-        this.ensureDirSync(tempPath);
+        const timestamp = Date.now();
+        const normalizedPrefix = this.normalizePath(`${prefix}${timestamp}-`);
+        const parent = this.getParentDir(normalizedPrefix);
+        const resolvedParent = await this.resolveSymlinkTarget(parent);
+        const resolvedPrefix = path.posix.join(resolvedParent, path.posix.basename(normalizedPrefix));
+        let sequence = this.tempCounter++;
+        while (this.nodes.has(`${resolvedPrefix}${sequence}`) || this.nodes.has(`${normalizedPrefix}${sequence}`)) {
+            sequence = this.tempCounter++;
+        }
+        this.ensureDirSync(`${resolvedPrefix}${sequence}`);
+        const tempPath = `${normalizedPrefix}${sequence}`;
         return tempPath;
     }
 

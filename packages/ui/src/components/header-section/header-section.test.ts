@@ -30,14 +30,35 @@ describe('HeaderSection', () => {
         expect(wrapper.text()).toContain('MyBrand')
     })
 
-    it('renders nav items', () => {
+    it('renders destination items as links and action items as buttons', async () => {
         const wrapper = mount(HeaderSection, {
-            props: { navItems: mockNavItems },
+            props: { navItems: [...mockNavItems, { label: 'Open settings' }] },
             ...localeProvide,
         })
-        expect(wrapper.text()).toContain('Home')
-        expect(wrapper.text()).toContain('About')
-        expect(wrapper.text()).toContain('Contact')
+        const nav = wrapper.get('nav')
+
+        expect(nav.findAll('a').map(link => [link.text(), link.attributes('href')])).toEqual(
+            mockNavItems.map(({ label, href }) => [label, href]),
+        )
+        const action = nav.get('button')
+        expect(action.text()).toBe('Open settings')
+        await action.trigger('click')
+        expect(wrapper.emitted('nav-click')).toEqual([[mockNavItems.length]])
+    })
+
+    it('uses navigation links for web and contact destinations', () => {
+        const links = ['https://example.com', 'mailto:team@example.com', 'tel:+123456789', '../support', '#contact']
+        const wrapper = mount(HeaderSection, {
+            props: { navItems: [
+                ...links.map(href => ({ label: href, href })),
+                { label: 'Unavailable', href: 'data:text/plain,placeholder' },
+            ] },
+            ...localeProvide,
+        })
+        const nav = wrapper.get('nav')
+
+        expect(nav.findAll('a').map(link => link.attributes('href'))).toEqual(links)
+        expect(nav.get('button').text()).toBe('Unavailable')
     })
 
     it('renders CTA button text', () => {
@@ -141,9 +162,10 @@ describe('HeaderSection', () => {
         await new Promise(resolve => setTimeout(resolve))
 
         const dialog = document.body.querySelector('[role="dialog"]')!
-        const navButtons = Array.from(dialog.querySelectorAll('button'))
-        const homeButton = navButtons.find(b => b.textContent?.includes('Home'))!
-        homeButton.click()
+        const homeLink = dialog.querySelector<HTMLAnchorElement>('nav a[href="/"]')!
+        const click = new MouseEvent('click', { bubbles: true, cancelable: true })
+        click.preventDefault()
+        homeLink.dispatchEvent(click)
         await new Promise(resolve => setTimeout(resolve))
 
         expect(wrapper.emitted('nav-click')).toBeTruthy()

@@ -1,4 +1,8 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { mkdtemp, rm, symlink } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { DiskFileSystemAdapter } from '../../src/fs/disk-fs.js';
 import { MemoryFileSystemAdapter } from '../../src/fs/memory-fs.js';
 
 describe('MemoryFileSystemAdapter', () => {
@@ -103,6 +107,55 @@ describe('MemoryFileSystemAdapter', () => {
             await vfs.copy('/src/file.txt', '/dest/file.txt');
             expect(await vfs.readFile('/dest/file.txt')).toBe('original');
         });
+
+        it.each([false, true])('复制目录和独立链接时与磁盘适配器一致（verbatimSymlinks=%s）', async (verbatimSymlinks) => {
+            const sandbox = await mkdtemp(path.join(tmpdir(), 'brutx-memory-copy-'));
+            try {
+                const source = path.join(sandbox, 'source');
+                const destination = path.join(sandbox, 'destination');
+                const nestedLink = path.join(source, 'nested', 'Alias');
+                const missingLink = path.join(source, 'Missing');
+                const directoryLink = path.join(sandbox, 'directory-link');
+                const standaloneLink = path.join(sandbox, 'standalone-link');
+                const options = verbatimSymlinks ? { verbatimSymlinks } : undefined;
+                const copy = async (fs: DiskFileSystemAdapter | MemoryFileSystemAdapter, createLink: typeof vfs.symlink) => {
+                    await fs.writeFile(path.join(source, 'Target'), 'content');
+                    await fs.ensureDir(path.dirname(nestedLink));
+                    await createLink('../Target', nestedLink);
+                    await createLink('absent', missingLink);
+                    await createLink(source, directoryLink);
+                    await fs.copy(source, destination, options);
+                    await fs.copy(directoryLink, standaloneLink, options);
+                    const copiedLink = path.join(destination, 'nested', 'Alias');
+                    return {
+                        copiesAreLinks: await Promise.all([copiedLink, path.join(destination, 'Missing'), standaloneLink]
+                            .map(async filename => (await fs.lstat(filename)).isSymbolicLink())),
+                        linkUsesCopiedTarget: await fs.realpath(copiedLink) === await fs.realpath(path.join(destination, 'Target')),
+                        directoryLinkContents: await fs.readFile(path.join(standaloneLink, 'Target')),
+                    };
+                };
+                const disk = await copy(new DiskFileSystemAdapter(), symlink);
+                expect(await copy(vfs, vfs.symlink.bind(vfs))).toEqual(disk);
+                expect(disk).toEqual({
+                    copiesAreLinks: [true, true, true],
+                    linkUsesCopiedTarget: verbatimSymlinks,
+                    directoryLinkContents: 'content',
+                });
+            } finally {
+                await rm(sandbox, { recursive: true, force: true });
+            }
+        });
+
+        it('按适配器平台解析复制后的相对链接', async () => {
+            const fs = new MemoryFileSystemAdapter({}, { platform: 'win32' });
+            await fs.writeFile('C:/source/Target', 'original');
+            await fs.symlink('Target', 'C:/source/Alias');
+            await fs.copy('C:/source', 'C:/destination');
+            await fs.writeFile('C:/destination/Target', 'updated');
+
+            expect((await fs.lstat('C:/destination/Alias')).isSymbolicLink()).toBe(true);
+            expect(await fs.readFile('C:/destination/Alias')).toBe('original');
+        });
     });
 
     describe('高级特性与测试沙箱支撑 (mkdtemp / symlink / dump)', () => {
@@ -113,6 +166,45 @@ describe('MemoryFileSystemAdapter', () => {
             expect(tempDir1).not.toBe(tempDir2);
             expect(tempDir1).toContain('/tmp/brutx-');
             expect(await vfs.pathExists(tempDir1)).toBe(true);
+        });
+
+        it('临时目录分配跳过已有的目录、文件和失效链接', async () => {
+            const timestamp = Date.now();
+            const clock = vi.spyOn(Date, 'now').mockReturnValue(timestamp);
+            try {
+                const prefix = '/tmp/brutx-';
+                const candidate = (index: number) => `${prefix}${timestamp}-${index}`;
+                await vfs.writeFile(`${candidate(0)}/retained.txt`, 'old contents');
+                await vfs.writeFile(candidate(1), 'file contents');
+                await vfs.symlink('/missing', candidate(2));
+
+                const directories = await Promise.all([vfs.mkdtemp(prefix), vfs.mkdtemp(prefix)]);
+                expect(new Set(directories).size).toBe(directories.length);
+                for (const directory of directories) {
+                    expect(await vfs.readdir(directory)).toEqual([]);
+                }
+                expect(await vfs.readFile(`${candidate(0)}/retained.txt`)).toBe('old contents');
+                expect(await vfs.readFile(candidate(1))).toBe('file contents');
+                expect((await vfs.lstat(candidate(2))).isSymbolicLink()).toBe(true);
+            } finally {
+                clock.mockRestore();
+            }
+        });
+
+        it('通过符号链接父目录分配临时目录时检查实际位置的占用', async () => {
+            const timestamp = Date.now();
+            const clock = vi.spyOn(Date, 'now').mockReturnValue(timestamp);
+            try {
+                const existing = `/real/temp-${timestamp}-0`;
+                await vfs.writeFile(`${existing}/retained.txt`, 'old contents');
+                await vfs.symlink('/real', '/alias');
+
+                const directory = await vfs.mkdtemp('/alias/temp-');
+                expect(await vfs.readdir(directory)).toEqual([]);
+                expect(await vfs.readFile(`${existing}/retained.txt`)).toBe('old contents');
+            } finally {
+                clock.mockRestore();
+            }
         });
 
         it('支持符号链接模拟与 realpath 解析', async () => {

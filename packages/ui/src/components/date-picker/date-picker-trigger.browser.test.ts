@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { commands, userEvent } from 'vitest/browser'
+import { commands, page, userEvent } from 'vitest/browser'
 import { defineComponent, h, nextTick, ref, type Component } from 'vue'
 import { parseFormattedDate } from '@/lib/date'
 import { mount } from '@/test/browser-mount'
@@ -91,6 +91,7 @@ function mountControlledPicker(component: Component, props: Record<string, unkno
 }
 
 async function settleMovement() {
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
     await Promise.all(wrapper!.element.getAnimations({ subtree: true })
         .map(animation => animation.finished.catch(() => undefined)))
 }
@@ -138,6 +139,49 @@ describe('Date picker selected value layout', () => {
     })
 })
 
+describe.each(PICKERS)('$name dialog semantics', ({ component }) => {
+    it('opens one named dialog', async () => {
+        const ariaLabel = 'Choose a delivery date'
+        const root = mountPicker(component, { ariaLabel })
+
+        await userEvent.click(getControls(root).trigger)
+
+        const dialogs = document.querySelectorAll('[role="dialog"]')
+        expect(dialogs).toHaveLength(1)
+        expect(document.getElementById(getControls(root).trigger.getAttribute('aria-controls')!)).toBe(dialogs[0])
+        await expect.element(page.getByRole('dialog')).toHaveAccessibleName(ariaLabel)
+    })
+})
+
+describe.each([
+    { name: 'DatePicker', component: DatePicker },
+    { name: 'DateTimePicker', component: DateTimePicker },
+])('$name external accessible name', ({ component }) => {
+    it('uses the referenced name for the trigger and dialog', async () => {
+        const labelId = 'delivery-date-label'
+        const label = document.createElement('span')
+        label.id = labelId
+        label.textContent = 'Delivery date'
+        document.body.append(label)
+
+        try {
+            const root = mountPicker(component, {
+                ariaLabel: 'Fallback date label',
+                ariaLabelledby: labelId,
+            })
+            const { trigger } = getControls(root)
+            await expect.element(trigger).toHaveAccessibleName('Delivery date')
+            await userEvent.click(trigger)
+
+            const dialog = page.getByRole('dialog')
+            await expect.element(dialog).toHaveAccessibleName('Delivery date')
+            await expect.element(dialog).toHaveAttribute('aria-labelledby', labelId)
+        } finally {
+            label.remove()
+        }
+    })
+})
+
 describe.each(PICKERS)('$name trigger movement', ({ component }) => {
     it.each(SIZES)('keeps the clear action aligned during %s hover motion', async size => {
         const root = mountPicker(component, { size })
@@ -164,12 +208,14 @@ describe.each(PICKERS)('$name trigger movement', ({ component }) => {
         await userEvent.hover(pointerRest)
         await settleMovement()
         await userEvent.hover(trigger)
+        await expect.poll(() => trigger.matches(':hover')).toBe(true)
         await settleMovement()
         const triggerBefore = trigger.getBoundingClientRect()
         const clearBefore = clear!.getBoundingClientRect()
 
         await commands.pressPrimaryPointer()
         try {
+            await expect.poll(() => trigger.matches(':active')).toBe(true)
             await settleMovement()
             expect(trigger.matches(':active')).toBe(true)
             const triggerAfter = trigger.getBoundingClientRect()

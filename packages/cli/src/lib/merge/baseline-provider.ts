@@ -1,4 +1,4 @@
-import { isStyleReference, SfcAstEngine } from 'brutx-shared-vue/ast';
+import { isCssStylesheet, isStyleReference, SfcAstEngine } from 'brutx-shared-vue/ast';
 import type { FileSystemAdapter } from '../fs/index.js';
 import type { ProjectContext } from '../project-context.js';
 import type { BaselineRegistrySelection, BrutxManifest, InstalledComponentManifest, RegistryItem } from '../types.js';
@@ -11,6 +11,8 @@ import {
 import { resolveInstalledFile } from '../component-files.js';
 import { registryImportAlias, registryImportProjectionKey } from '../project-imports.js';
 import { logger } from '../logger.js';
+
+const MODULE_SOURCE_PATTERN = /\.(?:vue|[cm]?[jt]s|[jt]sx)$/iu;
 
 export interface ComponentBaselineResult {
     componentName: string;
@@ -42,13 +44,22 @@ function replayInstalledImports(
     file: RegistryItem['files'][number],
     imports: Readonly<Record<string, string>> | undefined,
 ): string {
-    return SfcAstEngine.transformImports(file.content, reference => {
+    if (!MODULE_SOURCE_PATTERN.test(file.path) && !isCssStylesheet(file.path) && Object.keys(imports ?? {}).length === 0) {
+        return file.content;
+    }
+    const transformed = SfcAstEngine.transform(file.content, reference => {
         const { specifier } = reference;
         const key = registryImportProjectionKey(reference);
         if (imports && Object.hasOwn(imports, key)) return imports[key];
         if (!registryImportAlias(specifier) || isStyleReference(reference.kind)) return specifier;
         throw new Error(`No installed import recorded for "${specifier}" in ${relativePath}.`);
     }, file.path);
+    const errors = transformed.diagnostics.filter(diagnostic => diagnostic.severity === 'error');
+    if (errors.length > 0) {
+        const details = errors.map(({ code, message }) => `${code}: ${message}`).join('\n');
+        throw new Error(`Unable to replay installed imports for "${file.path}":\n${details}`);
+    }
+    return transformed.code;
 }
 
 export class BaselineProvider {

@@ -1,4 +1,4 @@
-import { execFileSync, execSync } from 'node:child_process'
+import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import process from 'node:process'
@@ -180,6 +180,14 @@ function writeConsumerProjectScripts(consumerRoot, specifiers) {
     return { importScriptPath, requireScriptPath }
 }
 
+function runPnpm(args, options) {
+    const cliPath = process.env.npm_execpath
+    if (process.platform === 'win32' && cliPath && /^pnpm\.(?:c|m)?js$/iu.test(path.basename(cliPath))) {
+        return execFileSync(process.execPath, [cliPath, ...args], options)
+    }
+    return execFileSync('pnpm', args, options)
+}
+
 function smokeConsumerResolution() {
     const consumerRoot = mkdtempSync(path.join(tmpdir(), 'brutx-ui-package-smoke-'))
     const nodeModulesDir = path.join(consumerRoot, 'node_modules')
@@ -189,7 +197,7 @@ function smokeConsumerResolution() {
         writeFileSync(path.join(consumerRoot, 'package.json'), JSON.stringify({ type: 'module' }, null, 4))
 
         // 1. Pack tarball into isolated consumerRoot
-        execSync('pnpm --config.ignore-scripts=true pack --pack-destination "' + consumerRoot + '"', {
+        runPnpm(['--config.ignore-scripts=true', 'pack', '--pack-destination', consumerRoot], {
             cwd: packageRoot,
             stdio: 'pipe',
             env: {
@@ -207,7 +215,7 @@ function smokeConsumerResolution() {
         // 2. Extract tarball
         const extractedDir = path.join(consumerRoot, 'extracted')
         mkdirSync(extractedDir, { recursive: true })
-        execSync(`tar -xzf "${tarballPath}" -C "${extractedDir}"`, { stdio: 'pipe' })
+        execFileSync('tar', ['-xzf', tarballPath, '-C', extractedDir], { stdio: 'pipe' })
 
         const unpackedPackage = path.join(extractedDir, 'package')
         if (!existsSync(unpackedPackage)) {
@@ -226,7 +234,10 @@ function smokeConsumerResolution() {
         }
 
         // 4. Install packed tarball and declared peer dependencies into consumer
-        execSync(`pnpm --config.ignore-scripts=true add "${tarballPath}" vue reka-ui @lucide/vue @tanstack/vue-virtual embla-carousel-vue prismjs v-calendar vee-validate`, {
+        runPnpm([
+            '--config.ignore-scripts=true', 'add', tarballPath, 'vue', 'reka-ui', '@lucide/vue',
+            '@tanstack/vue-virtual', 'embla-carousel-vue', 'prismjs', 'v-calendar', 'vee-validate',
+        ], {
             cwd: consumerRoot,
             stdio: 'pipe',
             env: {

@@ -10,6 +10,7 @@ import {
 import { CacheStorage } from '../src/lib/storage/cache-storage.js';
 import { CliError } from '../src/lib/error.js';
 import { generateEd25519KeyPair, signManifestIntegrity } from '../src/lib/signature.js';
+import { withOfflineScope } from '../src/lib/offline-scope.js';
 
 function createMockItem(name: string, overrides: Record<string, unknown> = {}) {
     const files = (overrides.files as any) ?? [{
@@ -311,6 +312,28 @@ describe('RegistryClient Base Pipeline', () => {
             code: 'REGISTRY_OFFLINE_UNAVAILABLE',
         });
         expect(mockFetcher).not.toHaveBeenCalled();
+    });
+
+    it('uses the asynchronous offline default and gives explicit client options priority', async () => {
+        const item = createMockItem('button');
+        const httpFetcher = vi.fn(async () => new Response(JSON.stringify(item)));
+        const options = {
+            sources: ['https://registry.example.com'],
+            fsAdapter: memoryFs,
+            cacheStorage,
+            httpFetcher,
+        };
+        await withOfflineScope(true, async () => {
+            const defaultClient = new RegistryClient(options);
+            await expect(defaultClient.fetchItem('button')).rejects.toMatchObject({
+                code: 'REGISTRY_OFFLINE_UNAVAILABLE',
+            });
+            expect(httpFetcher).not.toHaveBeenCalled();
+
+            const explicitOnlineClient = new RegistryClient({ ...options, offline: false });
+            await expect(explicitOnlineClient.fetchItem('button')).resolves.toMatchObject({ name: 'button' });
+            expect(httpFetcher).toHaveBeenCalled();
+        });
     });
 });
 

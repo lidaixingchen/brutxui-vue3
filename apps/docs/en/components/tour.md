@@ -218,22 +218,25 @@ A: The Tour internally uses `ResizeObserver` to monitor target element size chan
 
 **Q: How do I use a DOM element reference instead of a CSS selector?**
 
-A: The `target` prop accepts an `HTMLElement` instance directly. In Vue, you can use a template ref to obtain the element and pass it to `target`:
+A: Read the `HTMLElement` from the template ref and render the tour once the element is available.
 
 ```vue
-<script setup>
-import { ref } from 'vue'
-import { Tour } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { Tour, type TourStep } from 'brutx-ui-vue'
 
-const targetEl = ref(null)
+const targetEl = ref<HTMLElement | null>(null)
 const isOpen = ref(true)
 const current = ref(0)
-const steps = [{ target: targetEl, title: 'Title', description: 'Description' }]
+const steps = computed<TourStep[]>(() => {
+    const target = targetEl.value
+    return target ? [{ target, title: 'Title', description: 'Description' }] : []
+})
 </script>
 
 <template>
     <div ref="targetEl">Target element</div>
-    <Tour v-model:open="isOpen" v-model:current="current" :steps="steps" />
+    <Tour v-if="steps.length" v-model:open="isOpen" v-model:current="current" :steps="steps" />
 </template>
 ```
 

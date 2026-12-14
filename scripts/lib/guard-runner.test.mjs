@@ -1,5 +1,9 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { access, mkdtemp, rm, rmdir } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import {
   getRunner,
   runWithConcurrency,
@@ -269,6 +273,44 @@ describe('GuardRunner 模块核心与并发安全性测试', () => {
     assert.ok(failures[0].stderr.includes('超时'))
     assert.equal(failures[0].diagnostics[0].ruleId, 'mock-hung/timeout')
     assert.equal(envelope.status, 'error')
+  })
+
+  it('GuardSuite 超时后终止 POSIX 门禁进程及其后代', {
+    skip: process.platform === 'win32',
+  }, async () => {
+    const timeoutMs = 4000
+    const lateWriteMs = timeoutMs * 2
+    const directory = await mkdtemp(join(tmpdir(), 'brutx-guard-'))
+    const marker = join(directory, 'late-write')
+    const descendantScript = `
+      const { writeFileSync } = require('node:fs');
+      const [marker, lateWriteMs] = process.argv.slice(1);
+      process.stdout.write('descendant ready');
+      setTimeout(() => writeFileSync(marker, 'finished'), Number(lateWriteMs));
+    `
+    const parentScript = `
+      const { spawn } = require('node:child_process');
+      spawn(process.execPath, ['-e', ...process.argv.slice(1)], { stdio: 'inherit' });
+    `
+
+    try {
+      const suite = defineGuardSuite({})
+      const execution = suite.executeGuard({
+        id: 'descendant',
+        target: '-e',
+        args: [parentScript, descendantScript, marker, String(lateWriteMs)],
+        timeoutMs,
+      }, {})
+      const [child] = suite.activeChildren
+      const [result] = await Promise.all([execution, once(child, 'close')])
+
+      assert.equal(result.code, TIMEOUT_EXIT_CODE)
+      assert.equal(result.stdout, 'descendant ready')
+      await assert.rejects(access(marker), { code: 'ENOENT' })
+    } finally {
+      await rm(marker, { force: true })
+      await rmdir(directory)
+    }
   })
 
   it('GuardSuite 自愈生命周期支持 args 与 command 两种分发形态', async () => {

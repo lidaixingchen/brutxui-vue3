@@ -20,6 +20,20 @@ export class DiskFileSystemAdapter implements FileSystemAdapter {
         await fs.writeFile(filePath, content, encoding);
     }
 
+    async appendFile(filePath: string, content: string): Promise<void> {
+        const record = Buffer.from(content);
+        const file = await fs.open(filePath, 'a');
+        try {
+            // 每条记录使用一次 O_APPEND 写入，避免跨进程追加时交错。
+            const { bytesWritten } = await file.write(record);
+            if (bytesWritten !== record.length) {
+                throw new Error(`Incomplete file append: ${filePath}`);
+            }
+        } finally {
+            await file.close();
+        }
+    }
+
     async createFileIfMissing(filePath: string, content: string): Promise<boolean> {
         // 在目标目录所在的文件系统写完整内容，再通过硬链接竞争目标名。
         const stagingDir = await fs.mkdtemp(path.join(path.dirname(filePath), '.brutx-create-'));

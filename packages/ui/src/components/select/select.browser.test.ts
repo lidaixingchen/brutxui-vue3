@@ -5,6 +5,7 @@ import SelectTestFixture from '@/test/fixtures/SelectTestFixture.vue'
 import { mount } from '@/test/browser-mount'
 import Select from './Select.vue'
 import type { SelectOption } from './types'
+import '../../../dist/styles.css'
 
 describe('Select Browser Integration (Chromium)', () => {
     let host: HTMLDivElement | null = null
@@ -51,14 +52,39 @@ describe('Select Browser Integration (Chromium)', () => {
         // 4. 按下 Escape 关闭下拉菜单
         const escapeEvent = new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true })
         document.activeElement?.dispatchEvent(escapeEvent)
-        await nextTick()
-        await new Promise(r => setTimeout(r, 150))
 
         // 验证已收起并保持触发器获得焦点
-        expect(trigger.getAttribute('aria-expanded')).toBe('false')
-        expect(document.activeElement).toBe(trigger)
+        await expect.element(trigger).toHaveAttribute('aria-expanded', 'false')
+        await expect.element(trigger).toHaveFocus()
 
         wrapper.unmount()
+    })
+
+    it('keeps the original right edge clickable while the trigger lifts on hover', async () => {
+        const wrapper = mount(defineComponent({
+            setup: () => () => h('div', { style: { margin: '3rem', width: '20rem' } }, [
+                h(Select, { options: [{ value: 'apple', label: 'Apple' }] }),
+            ]),
+        }), { attachTo: host! })
+        try {
+            const trigger = wrapper.element.querySelector<HTMLButtonElement>('[role="combobox"]')!
+            const initial = trigger.getBoundingClientRect()
+            const edge = { x: initial.right - 1, y: initial.top + initial.height / 2 }
+
+            await userEvent.hover(trigger)
+            await Promise.all(trigger.getAnimations({ subtree: true }).map(animation => animation.finished))
+            expect(trigger.getBoundingClientRect().right).toBeLessThan(initial.right)
+            expect(trigger.contains(document.elementFromPoint(edge.x, edge.y))).toBe(true)
+
+            const hostBounds = wrapper.element.getBoundingClientRect()
+            await userEvent.click(wrapper.element, {
+                position: { x: edge.x - hostBounds.left, y: edge.y - hostBounds.top },
+                force: true,
+            })
+            await expect.element(page.getByRole('listbox')).toBeVisible()
+        } finally {
+            wrapper.unmount()
+        }
     })
 })
 

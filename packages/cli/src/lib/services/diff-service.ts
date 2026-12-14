@@ -1,7 +1,7 @@
 import path from 'path';
 import { SfcAstEngine } from 'brutx-shared-vue/ast';
 import { getInstalledRegistryRequest, parseComponentSpecifier } from '../registry-client.js';
-import { diffLines } from 'diff';
+import { createTwoFilesPatch } from 'diff';
 import type {
     DiffComponentStatus,
     DiffIntegrityStatus,
@@ -28,35 +28,6 @@ function discoveredComponentFilePath(registryPath: string, componentName: string
     if (normalizedRegistry.startsWith(`${prefix}/`)) return normalizedRegistry.slice(prefix.length + 1);
     if (normalizedRegistry.startsWith(`${prefix}.`)) return normalizedRegistry.slice(prefix.lastIndexOf('/') + 1);
     return normalizedRegistry;
-}
-
-function generateUnifiedDiff(
-    filePath: string,
-    oldContent: string,
-    newContent: string
-): string {
-    const normalizedOld = normalizeLineEndings(oldContent);
-    const normalizedNew = normalizeLineEndings(newContent);
-
-    const changes = diffLines(normalizedOld, normalizedNew);
-    const diffLines_: string[] = [];
-    diffLines_.push(`--- registry/${filePath}`);
-    diffLines_.push(`+++ local/${filePath}`);
-
-    for (const part of changes) {
-        const lines = part.value.split('\n').filter((line, i, arr) => !(i === arr.length - 1 && line === ''));
-        for (const line of lines) {
-            if (part.added) {
-                diffLines_.push(`+${line}`);
-            } else if (part.removed) {
-                diffLines_.push(`-${line}`);
-            } else {
-                diffLines_.push(` ${line}`);
-            }
-        }
-    }
-
-    return diffLines_.join('\n');
 }
 
 export async function getInstalledComponents(
@@ -307,8 +278,9 @@ export async function diffComponent(
             fileDiffs.push({
                 path: registryPath,
                 status: 'modified',
-                patch: generateUnifiedDiff(
-                    registryPath,
+                patch: createTwoFilesPatch(
+                    `registry/${registryPath}`,
+                    `local/${registryPath}`,
                     upstreamContent,
                     localContent
                 ),

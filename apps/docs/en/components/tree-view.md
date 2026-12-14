@@ -119,10 +119,7 @@ interface TreeNode {
 In addition to `TreeNode`, the component also exports the following types for TypeScript projects:
 
 ```ts
-import type { SelectionMode, CheckState } from 'brutx-ui-vue'
-
-type SelectionMode = 'single' | 'checkbox'
-type CheckState = 'checked' | 'unchecked' | 'indeterminate'
+import type { SelectionMode, CheckState } from 'brutx-ui-vue/tree-view'
 ```
 
 ## API Reference
@@ -149,13 +146,12 @@ type CheckState = 'checked' | 'unchecked' | 'indeterminate'
 
 ## Drag and Drop Sorting
 
-Enable `draggable` to allow nodes to be dragged and reordered. Use `allowDrag` and `allowDrop` to finely control drag behavior. When `v-model:nodes` is enabled, the component automatically reorders tree data on drop; otherwise, handle the `node-drop` event manually.
+Enable `draggable` to allow nodes to be dragged and reordered. Use `allowDrag` and `allowDrop` to finely control drag behavior. Use `v-model:nodes` to receive the reordered tree data in the parent when a node is dropped.
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
-import { TreeView, moveNode } from 'brutx-ui-vue'
-import type { TreeNode } from 'brutx-ui-vue'
+import { TreeView, type TreeNode } from 'brutx-ui-vue'
 
 const nodes = ref<TreeNode[]>([
     {
@@ -168,31 +164,28 @@ const nodes = ref<TreeNode[]>([
     },
     { id: 'pkg', label: 'package.json' },
 ])
-
-function handleDrop(event: DragEvent, node: TreeNode, dropType: 'before' | 'after' | 'inner') {
-    // If v-model:nodes is not used, call moveNode manually to reorder
-    // nodes.value = moveNode(nodes.value, draggedNode, node, dropType)
-}
 </script>
 
 <template>
     <TreeView
         v-model:nodes="nodes"
-        :nodes="nodes"
         draggable
         :allow-drag="(node) => node.id !== 'pkg'"
-        @node-drop="handleDrop"
     />
 </template>
 ```
 
-**Utility Function:**
+`moveNode` takes the IDs of the source and target nodes. Use it to reorder tree data outside the component.
 
 ```ts
-import { moveNode } from 'brutx-ui-vue'
+import { moveNode, type TreeNode } from 'brutx-ui-vue/tree-view'
 
-// Pure function for manually reordering tree data
-const newNodes = moveNode(nodes, draggedNode, targetNode, 'before')
+const nodes: TreeNode[] = [
+    { id: 'button', label: 'Button.vue' },
+    { id: 'input', label: 'Input.vue' },
+]
+
+const newNodes = moveNode(nodes, 'input', 'button', 'before')
 ```
 
 ## Lazy Loading

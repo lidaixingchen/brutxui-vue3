@@ -264,7 +264,7 @@ interface KanbanCard {
 | 事件 | 参数 | 说明 |
 |------|------|------|
 | `update:modelValue` | `KanbanColumn[]` | 列数据更新 |
-| `card-move` | `(cardId: string, fromColumn: string, toColumn: string)` | 卡片跨列移动完成时触发 |
+| `card-move` | `(cardId: string, fromColumn: string, toColumn: string)` | 卡片在列内排序或跨列移动时触发 |
 | `card-click` | `(card: KanbanCard, columnId: string)` | 点击卡片时触发 |
 | `column-move` | `(columnId: string, fromIndex: number, toIndex: number)` | 拖拽列标题完成排序时触发 |
 | `add-card` | `columnId: string` | 点击默认「添加卡片」按钮时触发 |
@@ -295,82 +295,63 @@ interface KanbanCard {
 | `getColumn` | `(columnId)` | 获取指定列数据 |
 | `getAllColumns` | — | 获取所有列数据（计算属性） |
 
-### KanbanBoard 业务集成与防错示例
+### KanbanBoard 移动保存与回滚
 
-在业务系统中使用 `KanbanBoard` 时，通常需要与后端接口同步，为了保障拖拽的顺畅以及失败时的回滚体验，可参考以下最佳实践模板。
+组件先发出 `update:modelValue`，随后发出 `card-move` 或 `column-move`。在模型更新处理器中先记录当前列数据，再应用新数据。卡片排序、跨列移动和列排序都可通过同一个处理器保存。
 
-#### 1. 拖拽与键盘移动的业务同步及失败回滚
-当用户通过鼠标拖拽或键盘（`Space` + 方向键）移动卡片或列时，组件会触发 `v-model` 的更新并抛出事件。为了防止网络延迟导致页面卡顿，推荐使用**乐观更新（Optimistic Update）**：先应用本地数据，失败时再回滚。
+示例中的 `PUT /api/kanban` 由业务后端实现，接收 `{ columns }` 并保存列与卡片的顺序。每次只保存一个移动，请求结束后可继续移动。保存失败时恢复当前请求开始前的数据。
 
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue'
 import { KanbanBoard, type KanbanColumn } from 'brutx-ui-vue'
 
-// 本地状态
+const boardUrl = '/api/kanban'
 const columns = ref<KanbanColumn[]>([
   {
     id: 'todo',
     title: '待办',
-    cards: [{ id: 'card-1', title: '完成项目初始化' }]
+    cards: [
+      { id: 'card-1', title: '完成项目初始化' },
+      { id: 'card-2', title: '准备示例数据' },
+    ],
   },
   {
     id: 'doing',
     title: '进行中',
-    cards: []
-  }
+    cards: [],
+  },
 ])
+const saving = ref(false)
+const saveError = ref('')
 
-// 备份状态，用于失败回滚
-let backupColumns: KanbanColumn[] = []
+async function saveMove(nextColumns: KanbanColumn[]) {
+  if (saving.value) return
 
-function saveBackup() {
-  backupColumns = JSON.parse(JSON.stringify(columns.value))
-}
+  const previousColumns = columns.value
+  saving.value = true
+  saveError.value = ''
+  columns.value = nextColumns
 
-// 卡片跨列移动事件
-async function handleCardMove(cardId: string, fromColumnId: string, toColumnId: string) {
-  saveBackup()
-  console.log(`卡片 ${cardId} 从 ${fromColumnId} 移动到 ${toColumnId}`)
-  
   try {
-    const response = await fetch('/api/kanban/card-move', {
-      method: 'POST',
-      body: JSON.stringify({ cardId, fromColumnId, toColumnId })
+    const response = await fetch(boardUrl, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ columns: nextColumns }),
     })
-    
-    if (!response.ok) throw new Error('同步失败')
-  } catch (error) {
-    // 乐观更新失败，回滚到移动前的状态
-    alert('移动同步失败，已回滚')
-    columns.value = backupColumns
-  }
-}
-
-// 列位置排序变化事件
-async function handleColumnMove(columnId: string, fromIndex: number, toIndex: number) {
-  saveBackup()
-  
-  try {
-    const response = await fetch('/api/kanban/column-move', {
-      method: 'POST',
-      body: JSON.stringify({ columnId, fromIndex, toIndex })
-    })
-    
-    if (!response.ok) throw new Error('同步失败')
-  } catch (error) {
-    alert('排序同步失败，已回滚')
-    columns.value = backupColumns
+    if (!response.ok) throw new Error('移动保存失败')
+  } catch {
+    columns.value = previousColumns
+    saveError.value = '移动保存失败，已恢复原顺序。'
+  } finally {
+    saving.value = false
   }
 }
 </script>
 
 <template>
-  <KanbanBoard
-    v-model="columns"
-    @card-move="handleCardMove"
-    @column-move="handleColumnMove"
-  />
+  <p role="status">{{ saving ? '正在保存移动…' : saveError }}</p>
+  <KanbanBoard :model-value="columns" @update:model-value="saveMove" />
 </template>
 ```
 

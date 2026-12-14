@@ -1,9 +1,40 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+import { useData, withBase } from 'vitepress'
+import { docsPagePath } from '../../site-translations'
 import { useI18n } from '../lib/i18n'
 import { Button, Badge } from 'brutx-ui-vue'
 import { Mail, ArrowRight } from '@lucide/vue'
 
 const { isEn, t } = useI18n()
+const { site } = useData()
+
+const copy = {
+  zh: {
+    primary: '主要',
+    secondary: '次要',
+    accent: '强调',
+    loading: '加载中',
+    cardTitle: '用像素践行粗野设计哲学',
+    cardDescription: 'BrutxUI 彻底打破常规的扁平化与柔和渐变设计，以极具视觉冲击力的 3px 厚重黑边框、4px 硬阴影以及高饱和度的主题配色，为 Vue 生态打造极具个性的现代化数字界面。',
+    cardAction: '开始使用',
+  },
+  en: {
+    primary: 'Primary',
+    secondary: 'Secondary',
+    accent: 'Accent',
+    loading: 'Loading',
+    cardTitle: 'Neo-brutalism, pixel by pixel',
+    cardDescription: 'BrutxUI gives Vue interfaces a distinctive look with bold 3px black borders, 4px hard shadows, and saturated theme colors.',
+    cardAction: 'Get Started',
+  },
+}
+
+const labels = computed(() => isEn.value ? copy.en : copy.zh)
+const gettingStarted = computed(() => withBase(docsPagePath(
+  `${isEn.value ? 'en/' : ''}guide/getting-started.md`,
+  site.value.cleanUrls,
+)))
 </script>
 
 <template>
@@ -18,13 +49,13 @@ const { isEn, t } = useI18n()
       <div class="showcase-item">
         <div class="showcase-label">{{ isEn ? 'Button' : 'Button 按钮' }}</div>
         <div class="showcase-content vp-raw flex flex-wrap gap-4 items-center justify-center min-h-[120px]">
-          <Button variant="primary">主要</Button>
+          <Button variant="primary">{{ labels.primary }}</Button>
           <Button variant="secondary">
             <template #icon><Mail class="w-4 h-4" /></template>
-            次要
+            {{ labels.secondary }}
           </Button>
-          <Button variant="accent">强调</Button>
-          <Button variant="outline" :loading="true">加载中</Button>
+          <Button variant="accent">{{ labels.accent }}</Button>
+          <Button variant="outline" :loading="true">{{ labels.loading }}</Button>
         </div>
       </div>
 
@@ -56,10 +87,10 @@ const { isEn, t } = useI18n()
             <Badge variant="accent">Tailwind 4</Badge>
           </div>
           
-          <h4 class="text-xl font-black text-black dark:text-white m-0">用像素践行粗野设计哲学</h4>
+          <h4 class="text-xl font-black text-black dark:text-white m-0">{{ labels.cardTitle }}</h4>
           
           <p class="text-sm font-semibold text-gray-700 dark:text-gray-300 m-0 leading-relaxed">
-            BrutxUI 彻底打破常规的扁平化与柔和渐变设计，以极具视觉冲击力的 3px 厚重黑边框、4px 硬阴影以及高饱和度的主题配色，为 Vue 生态打造极具个性的现代化数字界面。
+            {{ labels.cardDescription }}
           </p>
           
           <!-- Bottom author & action bar -->
@@ -70,9 +101,11 @@ const { isEn, t } = useI18n()
               </div>
               <span class="text-xs font-bold text-black dark:text-white">Brutx Team</span>
             </div>
-            <Button size="sm" variant="primary">
-              开始使用
-              <template #icon><ArrowRight class="w-4 h-4 ml-1" /></template>
+            <Button as-child size="sm" variant="primary">
+              <a :href="gettingStarted">
+                {{ labels.cardAction }}
+                <ArrowRight aria-hidden="true" class="w-4 h-4 ml-1" />
+              </a>
             </Button>
           </div>
         </div>

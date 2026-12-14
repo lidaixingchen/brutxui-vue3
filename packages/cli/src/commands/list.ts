@@ -132,12 +132,7 @@ export async function list(options: ListOptions): Promise<void> {
 
     logger.setSilent(options.silent ?? false);
 
-    const restoreOffline = withOfflineScope(options.offline === true);
-    try {
-        await listInner(options, cwd);
-    } finally {
-        restoreOffline();
-    }
+    await withOfflineScope(options.offline === true, () => listInner(options, cwd));
 }
 
 async function listInner(options: ListOptions, cwd: string): Promise<void> {

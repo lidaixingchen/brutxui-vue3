@@ -4,8 +4,8 @@ import {
     isOfflineRequested,
     buildAuthHeaders,
     fetchWithSources,
-    withOfflineScope,
 } from '../src/lib/registry-source.js';
+import { withOfflineScope } from '../src/lib/offline-scope.js';
 import { DEFAULT_REGISTRY_SOURCES } from '../src/lib/constants.js';
 import { CliError } from '../src/lib/error.js';
 import type { BrutalistConfig } from '../src/lib/types.js';
@@ -405,35 +405,49 @@ describe('fetchWithSources', () => {
 
 describe('withOfflineScope', () => {
     afterEach(() => {
-        delete process.env.BRUTX_OFFLINE;
+        vi.unstubAllEnvs();
     });
 
-    it('sets BRUTX_OFFLINE=1 when offline=true and restores on callback', () => {
-        delete process.env.BRUTX_OFFLINE;
-        const restore = withOfflineScope(true);
+    it('isolates overlapping offline scopes with independent completion order', async () => {
+        vi.stubEnv('BRUTX_OFFLINE', '0');
+        const releaseFirst = Promise.withResolvers<void>();
+        const releaseSecond = Promise.withResolvers<void>();
+        const first = withOfflineScope(true, async () => {
+            await releaseFirst.promise;
+            expect(isOfflineRequested()).toBe(true);
+        });
+        const second = withOfflineScope(true, async () => {
+            await releaseSecond.promise;
+            expect(isOfflineRequested()).toBe(true);
+            expect(withOfflineScope(false, () => isOfflineRequested())).toBe(true);
+        });
+
+        releaseFirst.resolve();
+        await first;
+        expect(withOfflineScope(false, () => isOfflineRequested())).toBe(false);
+        releaseSecond.resolve();
+        await second;
+        expect(isOfflineRequested()).toBe(false);
+        expect(process.env.BRUTX_OFFLINE).toBe('0');
+    });
+
+    it('honors BRUTX_OFFLINE=1 without changing the environment', () => {
+        vi.stubEnv('BRUTX_OFFLINE', '1');
+        expect(withOfflineScope(false, () => isOfflineRequested())).toBe(true);
         expect(process.env.BRUTX_OFFLINE).toBe('1');
-        restore();
-        expect(process.env.BRUTX_OFFLINE).toBeUndefined();
     });
 
-    it('does nothing when offline=false', () => {
-        delete process.env.BRUTX_OFFLINE;
-        const restore = withOfflineScope(false);
-        expect(process.env.BRUTX_OFFLINE).toBeUndefined();
-        restore();
-        expect(process.env.BRUTX_OFFLINE).toBeUndefined();
-    });
+    it('isolates a rejected scope when the environment variable is unset', async () => {
+        vi.stubEnv('BRUTX_OFFLINE', undefined);
+        const failure = new Error('command failed');
 
-    it('restores previous value when BRUTX_OFFLINE was already set', () => {
-        process.env.BRUTX_OFFLINE = 'previous';
-        const restore = withOfflineScope(true);
-        expect(process.env.BRUTX_OFFLINE).toBe('1');
-        restore();
-        expect(process.env.BRUTX_OFFLINE).toBe('previous');
-    });
+        await expect(withOfflineScope(true, async () => {
+            await Promise.resolve();
+            expect(isOfflineRequested()).toBe(true);
+            throw failure;
+        })).rejects.toBe(failure);
 
-    it('no-op restore function when offline=false can be called safely', () => {
-        const restore = withOfflineScope(false);
-        expect(() => restore()).not.toThrow();
+        expect(isOfflineRequested()).toBe(false);
+        expect(process.env.BRUTX_OFFLINE).toBeUndefined();
     });
 });

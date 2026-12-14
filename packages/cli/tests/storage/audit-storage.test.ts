@@ -40,6 +40,18 @@ describe('AuditLogStorage (Deep Module on VFS)', () => {
             expect(entries[0].components).toEqual(['button', 'dialog']);
             expect(entries[0].timestamp).toBeDefined();
         });
+
+        it('为共享同一适配器的日志实例保留并发追加记录', async () => {
+            const otherAudit = new AuditLogStorage({ fs: vfs, cwd });
+            const entry = { command: 'add', cwd, success: true, dryRun: false } as const;
+
+            await Promise.all([
+                audit.append({ ...entry, components: ['button'] }),
+                otherAudit.append({ ...entry, components: ['dialog'] }),
+            ]);
+
+            expect((await audit.query()).flatMap(record => record.components).sort()).toEqual(['button', 'dialog']);
+        });
     });
 
     describe('高阶修饰器 withAudit', () => {

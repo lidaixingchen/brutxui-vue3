@@ -147,8 +147,8 @@ const {
 
 | Property | Type | Description |
 |----------|------|-------------|
-| `validationState` | `Ref<'default' \| 'success' \| 'error'>` | Current validation state (reactive) |
-| `errorMessage` | `Ref<string>` | Current error message (reactive, empty string when no error) |
+| `validationState` | `Readonly<Ref<ValidationState>>` | Current validation state (`'default'`, `'success'`, or `'error'`), updated by `validate` and `reset` |
+| `errorMessage` | `Readonly<Ref<string>>` | Current error message, empty when there is no error, updated by `validate` and `reset` |
 | `validate(value)` | `(value: TValue) => boolean` | Validates the given value; returns `true` on pass, `false` on failure and writes to `errorMessage` |
 | `reset()` | `() => void` | Resets to `default` state and clears error message |
 | `shouldValidateOnInput()` | `() => boolean` | Whether configured to validate on input |

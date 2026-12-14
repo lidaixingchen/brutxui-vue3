@@ -185,7 +185,7 @@ const clearButtonClasses = computed(() =>
                 :max-date="maxDate"
                 :shortcuts="shortcuts"
                 :clearable="clearable"
-                :aria-label="resolvedAriaLabel"
+                role="presentation"
                 @update:model-value="onPanelUpdate"
                 @confirm="handlePanelConfirm"
                 @clear="onPanelClear"

@@ -39,7 +39,7 @@ describe('DateTimePicker available height', () => {
             .map(animation => animation.finished.catch(() => {})))
         const content = document.querySelector<HTMLElement>('.z-popover')!
         const positioner = content.closest<HTMLElement>('[data-reka-popper-content-wrapper]')!
-        const panel = content.querySelector<HTMLElement>('[role="dialog"]')!
+        const panel = content.querySelector<HTMLElement>(':scope > [role="presentation"]')!
         const calendar = content.querySelector<HTMLElement>('.brutx-calendar')!
         const confirm = Array.from(content.querySelectorAll<HTMLButtonElement>('button'))
             .find(button => button.textContent?.trim() === '确认')!

@@ -27,16 +27,15 @@ description: 下拉菜单组件，支持嵌套子菜单、复选菜单项、单�
 
 ```vue
 <script setup>
+import { DropdownMenuRoot as DropdownMenu, DropdownMenuTrigger } from 'reka-ui'
 import {
-    DropdownMenu,
-    DropdownMenuTrigger,
+    Button,
     DropdownMenuContent,
     DropdownMenuItem,
     DropdownMenuSeparator,
     DropdownMenuLabel,
     DropdownMenuShortcut,
 } from 'brutx-ui-vue'
-import { Button } from 'brutx-ui-vue'
 </script>
 
 <template>
@@ -64,18 +63,16 @@ import { Button } from 'brutx-ui-vue'
 
 ### 复选框项
 
-使用 `v-model` 绑定复选框状态，支持 `boolean` 和 `'indeterminate'` 两种值。
+使用 BrutxUI 的 `DropdownMenuCheckboxItem`，通过 `v-model` 绑定 `boolean` 或 `'indeterminate'` 状态。
 
 ```vue
 <script setup>
 import { ref } from 'vue'
 import {
-    DropdownMenu,
+    DropdownMenuRoot as DropdownMenu,
     DropdownMenuTrigger,
-    DropdownMenuContent,
-    DropdownMenuCheckboxItem,
-} from 'brutx-ui-vue'
-import { Button } from 'brutx-ui-vue'
+} from 'reka-ui'
+import { Button, DropdownMenuCheckboxItem, DropdownMenuContent } from 'brutx-ui-vue'
 
 const showStatusBar = ref(true)
 const showActivityBar = ref(false)
@@ -103,14 +100,12 @@ const showActivityBar = ref(false)
 ```vue
 <script setup>
 import { ref } from 'vue'
+import { DropdownMenuRoot as DropdownMenu, DropdownMenuTrigger, DropdownMenuRadioGroup } from 'reka-ui'
 import {
-    DropdownMenu,
-    DropdownMenuTrigger,
+    Button,
     DropdownMenuContent,
     DropdownMenuRadioItem,
-    DropdownMenuRadioGroup,
 } from 'brutx-ui-vue'
-import { Button } from 'brutx-ui-vue'
 
 const position = ref('bottom')
 </script>
@@ -136,16 +131,14 @@ const position = ref('bottom')
 
 ```vue
 <script setup>
+import { DropdownMenuRoot as DropdownMenu, DropdownMenuTrigger, DropdownMenuSub } from 'reka-ui'
 import {
-    DropdownMenu,
-    DropdownMenuTrigger,
+    Button,
     DropdownMenuContent,
     DropdownMenuItem,
-    DropdownMenuSub,
     DropdownMenuSubTrigger,
     DropdownMenuSubContent,
 } from 'brutx-ui-vue'
-import { Button } from 'brutx-ui-vue'
 </script>
 
 <template>
@@ -179,20 +172,20 @@ import { Button } from 'brutx-ui-vue'
 
 | 组件                       | 说明                                         |
 | -------------------------- | -------------------------------------------- |
-| `DropdownMenu`             | 根组件，reka-ui DropdownMenuRoot 的重新导出  |
-| `DropdownMenuTrigger`      | 打开菜单的按钮，reka-ui 重新导出             |
+| `DropdownMenu`             | 根组件，从 `reka-ui` 导入 `DropdownMenuRoot`  |
+| `DropdownMenuTrigger`      | 打开菜单的按钮，从 `reka-ui` 导入             |
 | `DropdownMenuContent`      | 下拉内容面板                                 |
 | `DropdownMenuItem`         | 标准菜单项                                   |
 | `DropdownMenuCheckboxItem` | 复选框菜单项                                 |
 | `DropdownMenuRadioItem`    | 单选菜单项                                   |
-| `DropdownMenuRadioGroup`   | 单选项分组，reka-ui 重新导出                 |
+| `DropdownMenuRadioGroup`   | 单选项分组，从 `reka-ui` 导入                 |
 | `DropdownMenuLabel`        | 区域标签                                     |
 | `DropdownMenuSeparator`    | 视觉分隔线                                   |
 | `DropdownMenuShortcut`     | 键盘快捷键提示                               |
-| `DropdownMenuSub`          | 子菜单容器，reka-ui 重新导出                 |
+| `DropdownMenuSub`          | 子菜单容器，从 `reka-ui` 导入                 |
 | `DropdownMenuSubTrigger`   | 子菜单触发器                                 |
 | `DropdownMenuSubContent`   | 子菜单内容                                   |
-| `DropdownMenuGroup`        | 菜单项分组，reka-ui 重新导出                 |
+| `DropdownMenuGroup`        | 菜单项分组，从 `reka-ui` 导入                 |
 
 ## API 参考
 

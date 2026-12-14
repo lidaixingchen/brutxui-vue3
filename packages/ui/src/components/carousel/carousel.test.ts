@@ -358,6 +358,33 @@ describe('Carousel autoplay interaction pause', () => {
         },
     })
 
+    it('clears autoplay and progress timers when the delay exceeds the browser limit', async () => {
+        vi.useFakeTimers()
+        const overflowDelay = 2 ** 31
+        const wrapper = mountAutoplayCarousel({ type: 'progress' })
+        const progress = wrapper.get('.h-full.bg-brutal-primary')
+        const progressStep = AUTOPLAY_DELAY / 2
+
+        try {
+            await vi.advanceTimersByTimeAsync(progressStep)
+            expect(progress.attributes('style')).toContain('width: 50%')
+
+            await wrapper.setProps({ autoplayDelay: overflowDelay })
+            expect(vi.getTimerCount()).toBe(0)
+            expect(progress.attributes('style')).toContain('width: 0%')
+            await vi.advanceTimersByTimeAsync(PAUSE_OBSERVATION_WINDOW)
+            expect(mockCarouselState.scrollNext).not.toHaveBeenCalled()
+
+            await wrapper.setProps({ autoplayDelay: AUTOPLAY_DELAY })
+            await vi.advanceTimersByTimeAsync(progressStep)
+            expect(progress.attributes('style')).toContain('width: 50%')
+            await vi.advanceTimersByTimeAsync(progressStep)
+            expect(mockCarouselState.scrollNext).toHaveBeenCalledOnce()
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
     it.each(['interaction first', 'visibility first'] as const)('resumes progress and autoplay after visibility and interaction pauses end (%s)', async (first) => {
         vi.useFakeTimers()
         const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')

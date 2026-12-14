@@ -108,6 +108,23 @@
     }
 
     /* @brutx:root-tokens:start */
+    :root {
+        --z-index-sticky: 10;
+        --z-index-header: 40;
+        --z-index-floating: 50;
+        --z-index-popover: 100;
+        --z-index-dropdown: 100;
+        --z-index-tooltip: 200;
+        --z-index-dialog: 1000;
+        --z-index-tour-canvas: 9000;
+        --z-index-tour-popover: 9001;
+        --z-index-preview-overlay: 9100;
+        --z-index-preview-control: 9101;
+        --z-index-loading: 9200;
+        --z-index-toast: 10010;
+        --z-index-message: 10010;
+    }
+
     [data-brutx-color-mode="light"], :root {
         --brutal-border-width: 3px;
         --brutal-border-color: #000000;
@@ -162,20 +179,6 @@
         --brutal-destructive-subtle: color-mix(in srgb, var(--brutal-destructive, #EF476F) 12%, var(--brutal-bg, #ffffff));
         --brutal-success-subtle: color-mix(in srgb, var(--brutal-success, #7FB069) 12%, var(--brutal-bg, #ffffff));
         --brutal-info-subtle: color-mix(in srgb, var(--brutal-info, #4A90D9) 12%, var(--brutal-bg, #ffffff));
-        --z-index-sticky: 10;
-        --z-index-header: 40;
-        --z-index-floating: 50;
-        --z-index-popover: 100;
-        --z-index-dropdown: 100;
-        --z-index-tooltip: 200;
-        --z-index-dialog: 1000;
-        --z-index-tour-canvas: 9000;
-        --z-index-tour-popover: 9001;
-        --z-index-preview-overlay: 9100;
-        --z-index-preview-control: 9101;
-        --z-index-loading: 9200;
-        --z-index-toast: 10010;
-        --z-index-message: 10010;
         --brutx-light-preset-value: initial;
         --brutx-dark-preset-value: ;
         --brutal-loading-mask-bg: #ffffff;
@@ -227,20 +230,6 @@
         --brutal-destructive-subtle: color-mix(in srgb, var(--brutal-destructive, #EF476F) 20%, var(--brutal-bg, #141414));
         --brutal-success-subtle: color-mix(in srgb, var(--brutal-success, #7FB069) 20%, var(--brutal-bg, #141414));
         --brutal-info-subtle: color-mix(in srgb, var(--brutal-info, #3B82F6) 20%, var(--brutal-bg, #141414));
-        --z-index-sticky: 10;
-        --z-index-header: 40;
-        --z-index-floating: 50;
-        --z-index-popover: 100;
-        --z-index-dropdown: 100;
-        --z-index-tooltip: 200;
-        --z-index-dialog: 1000;
-        --z-index-tour-canvas: 9000;
-        --z-index-tour-popover: 9001;
-        --z-index-preview-overlay: 9100;
-        --z-index-preview-control: 9101;
-        --z-index-loading: 9200;
-        --z-index-toast: 10010;
-        --z-index-message: 10010;
         --brutx-light-preset-value: ;
         --brutx-dark-preset-value: initial;
         --brutal-loading-mask-bg: #000000;

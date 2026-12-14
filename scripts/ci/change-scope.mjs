@@ -330,6 +330,7 @@ function classifyRegistryPath(file, flags) {
         return
     }
     mark(flags, 'cli', 'consumers', 'generated')
+    if (isWithin(file, 'packages/registry/src') || file === 'packages/registry/package.json') mark(flags, 'site')
     if (isWithin(file, 'packages/registry/scripts')) mark(flags, 'tooling')
 }
 

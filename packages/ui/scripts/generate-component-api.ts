@@ -226,13 +226,17 @@ function parseCliOptions(args: readonly string[]): CliOptions {
         }
         if (argument === GROUPS_FLAG || argument.startsWith(`${GROUPS_FLAG}=`)) {
             const value = argument === GROUPS_FLAG ? args[++index] : argument.slice(GROUPS_FLAG.length + 1)
-            if (!value) throw new Error(`${GROUPS_FLAG} requires a comma-separated list`)
+            if (!value || (argument === GROUPS_FLAG && value.startsWith('-'))) {
+                throw new Error(`${GROUPS_FLAG} requires a comma-separated list`)
+            }
             options.groups = [...(options.groups ?? []), ...value.split(',').map(group => group.trim()).filter(Boolean)]
             continue
         }
         if (argument === OUTPUT_DIRECTORY_FLAG || argument.startsWith(`${OUTPUT_DIRECTORY_FLAG}=`)) {
             const value = argument === OUTPUT_DIRECTORY_FLAG ? args[++index] : argument.slice(OUTPUT_DIRECTORY_FLAG.length + 1)
-            if (!value) throw new Error(`${OUTPUT_DIRECTORY_FLAG} requires a directory`)
+            if (!value || (argument === OUTPUT_DIRECTORY_FLAG && value.startsWith('-'))) {
+                throw new Error(`${OUTPUT_DIRECTORY_FLAG} requires a directory`)
+            }
             options.outputDir = value
             continue
         }

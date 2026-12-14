@@ -965,6 +965,30 @@ describe('useCarousel', () => {
 
     /* ---- watch: autoplayDelay option changes ---- */
     describe('watch: autoplayDelay option', () => {
+        it('starts at the browser timer limit and stops when the delay exceeds it', async () => {
+            const timerLimit = 2 ** 31 - 1
+            const autoplayDelay = ref(timerLimit)
+            const api = createMockEmblaApi({ scrollSnapList: vi.fn().mockReturnValue([0, 1]) })
+            mockEmblaApi.value = api
+            const schedule = vi.spyOn(globalThis, 'setInterval')
+            const onAutoplayChange = vi.fn()
+            const { wrapper, carousel } = mountWithCarousel({ autoplay: true, autoplayDelay, onAutoplayChange })
+
+            try {
+                expect(schedule).toHaveBeenCalledWith(expect.any(Function), timerLimit)
+                expect(onAutoplayChange.mock.calls).toEqual([[true]])
+                schedule.mockClear()
+
+                autoplayDelay.value = timerLimit + 1
+                await nextTick()
+                expect(carousel.startAutoplay()).toBe(false)
+                expect(onAutoplayChange.mock.calls).toEqual([[true], [false]])
+                expect(schedule).not.toHaveBeenCalled()
+            } finally {
+                wrapper.unmount()
+            }
+        })
+
         it('reports delay changes before restarting and keeps configuration notifications after a manual stop', async () => {
             const autoplay = ref(true)
             const autoplayDelay = ref(1000)
@@ -994,6 +1018,50 @@ describe('useCarousel', () => {
                 autoplay.value = false
                 await nextTick()
                 expect(onChange.mock.calls).toEqual([[false]])
+            } finally {
+                wrapper.unmount()
+            }
+        })
+
+        it('reports a single stop when the delay becomes invalid and resumes with a valid delay', async () => {
+            const validDelay = 100
+            const autoplayDelay = ref(validDelay)
+            const api = createMockEmblaApi({
+                scrollSnapList: vi.fn().mockReturnValue([0, 1]),
+            })
+            mockEmblaApi.value = api
+            const onChange = vi.fn()
+            const schedule = vi.spyOn(globalThis, 'setInterval')
+            const { wrapper, carousel } = mountWithCarousel({
+                autoplay: true,
+                autoplayDelay,
+                onAutoplayChange: (enabled) => onChange(enabled),
+                onAutoplayDelayChange: () => onChange('delay'),
+            })
+
+            try {
+                expect(onChange.mock.calls).toEqual([[true]])
+                schedule.mockClear()
+                onChange.mockClear()
+                autoplayDelay.value = 0
+                await nextTick()
+                expect(onChange.mock.calls).toEqual([['delay'], [false]])
+
+                onChange.mockClear()
+                autoplayDelay.value = Number.POSITIVE_INFINITY
+                await nextTick()
+                expect(onChange.mock.calls).toEqual([['delay']])
+                expect(carousel.startAutoplay()).toBe(false)
+                expect(schedule).not.toHaveBeenCalled()
+                vi.advanceTimersByTime(validDelay)
+                expect(api.scrollNext).not.toHaveBeenCalled()
+
+                onChange.mockClear()
+                autoplayDelay.value = validDelay
+                await nextTick()
+                expect(onChange.mock.calls).toEqual([['delay'], [true]])
+                vi.advanceTimersByTime(validDelay)
+                expect(api.scrollNext).toHaveBeenCalledOnce()
             } finally {
                 wrapper.unmount()
             }

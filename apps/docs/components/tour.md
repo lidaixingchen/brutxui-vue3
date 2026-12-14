@@ -218,22 +218,25 @@ A: Tour 内部使用 `ResizeObserver` 监听目标元素的尺寸变化，自动
 
 **Q: 如何使用 DOM 元素引用代替 CSS 选择器？**
 
-A: `target` 属性支持直接传入 `HTMLElement` 实例。在 Vue 中可以通过模板引用（`ref`）获取元素后传给 `target`：
+A: 从模板引用（`ref`）中读取 `HTMLElement`，并在元素可用后渲染导览。
 
 ```vue
-<script setup>
-import { ref } from 'vue'
-import { Tour } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { Tour, type TourStep } from 'brutx-ui-vue'
 
-const targetEl = ref(null)
+const targetEl = ref<HTMLElement | null>(null)
 const isOpen = ref(true)
 const current = ref(0)
-const steps = [{ target: targetEl, title: '标题', description: '描述' }]
+const steps = computed<TourStep[]>(() => {
+    const target = targetEl.value
+    return target ? [{ target, title: '标题', description: '描述' }] : []
+})
 </script>
 
 <template>
     <div ref="targetEl">目标元素</div>
-    <Tour v-model:open="isOpen" v-model:current="current" :steps="steps" />
+    <Tour v-if="steps.length" v-model:open="isOpen" v-model:current="current" :steps="steps" />
 </template>
 ```
 

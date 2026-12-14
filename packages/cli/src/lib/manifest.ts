@@ -371,7 +371,7 @@ async function writeManifest(
     manifest: BrutxManifest,
     transaction: FileTransaction,
 ): Promise<void> {
-    await transaction.writeJson(getManifestPath(cwd), manifest, { spaces: 4 });
+    await transaction.writeJsonAtomically(getManifestPath(cwd), manifest, { spaces: 4 });
 }
 
 function registryManifestFields({ item, registrySource, registryBaseSource, version }: InstalledRegistrySelection) {

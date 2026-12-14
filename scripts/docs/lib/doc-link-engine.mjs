@@ -12,6 +12,8 @@
 
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { normalizeRealPath } from '../../shared/fs-native.mjs'
+import { isInsideDir } from '../../shared/path.mjs'
 
 /** 忽略扫描的目录集合 */
 const IGNORED_DIRS = new Set(['node_modules', '.git', 'dist', '.turbo', 'coverage'])
@@ -98,6 +100,19 @@ export function slugify(heading) {
     .replace(/^-|-$/g, '')
 }
 
+function nextMarkdownFence(line, activeFence) {
+  const trimmed = line.trimStart()
+  const marker = trimmed.match(/^(`{3,}|~{3,})/)?.[0]
+  if (!marker) return activeFence
+
+  const remainder = trimmed.slice(marker.length)
+  if (activeFence) {
+    return marker.startsWith(activeFence) && /^[\t \r]*$/.test(remainder) ? null : activeFence
+  }
+
+  return marker.startsWith('`') && remainder.includes('`') ? null : marker
+}
+
 /**
  * 严格 CommonMark 分词器：提取带绝对物理字符偏移的 Markdown 链接
  */
@@ -112,7 +127,7 @@ export function extractMarkdownLinks(content) {
     const line = lines[lineIndex]
     const trimmed = line.trim()
 
-    // 1. 处理 HTML 注释区间
+    // 处理 HTML 注释区间
     if (!activeFence) {
       if (inHtmlComment) {
         if (trimmed.includes('-->')) {
@@ -130,39 +145,17 @@ export function extractMarkdownLinks(content) {
       }
     }
 
-    // 2. 代码围栏识别（3+ 个 ` 或 ~）
-    if (activeFence) {
-      const closeMatch = trimmed.match(/^(`{3,}|~{3,})\s*$/)
-      if (closeMatch && closeMatch[1][0] === activeFence.markerChar && closeMatch[1].length >= activeFence.markerLen) {
-        activeFence = null
-        currentOffset += line.length + 1
-        continue
-      }
+    const previousFence = activeFence
+    activeFence = nextMarkdownFence(line, previousFence)
+    if (previousFence || activeFence) {
       currentOffset += line.length + 1
       continue
     }
 
-    // 起始围栏判定
-    const openMatch = trimmed.match(/^(`{3,}|~{3,})/)
-    if (openMatch) {
-      const markerChar = openMatch[1][0]
-      const markerLen = openMatch[1].length
-      const remainder = trimmed.slice(markerLen)
-      const sameLineClose = remainder.includes(openMatch[1])
-
-      if (!sameLineClose) {
-        if (markerChar !== '`' || !remainder.includes('`')) {
-          activeFence = { markerChar, markerLen }
-          currentOffset += line.length + 1
-          continue
-        }
-      }
-    }
-
-    // 3. 遮蔽行内代码块干扰，保证字符偏移量完全一致
+    // 遮蔽行内代码块干扰，保证字符偏移量完全一致
     const maskedLine = maskInlineCodeSpans(line)
 
-    // 3. 扫描 Markdown 链接: [text](target) 或 ![alt](target)
+    // 扫描 Markdown 链接: [text](target) 或 ![alt](target)
     const linkRegex = /(!?)\[([^\]]*)\]\((<[^>]+>|[^)\s]+)(?:\s+["'][^"']*["'])?\)/g
     let match
 
@@ -207,20 +200,9 @@ export function extractHeadingAnchors(content) {
   let activeFence = null
 
   for (const line of content.split('\n')) {
-    const trimmed = line.trim()
-    const fenceMatch = trimmed.match(/^(`{3,}|~{3,})/)
-    if (fenceMatch) {
-      const markerChar = fenceMatch[1][0]
-      const markerLen = fenceMatch[1].length
-      if (!activeFence) {
-        activeFence = { markerChar, markerLen }
-        continue
-      } else if (activeFence.markerChar === markerChar && markerLen >= activeFence.markerLen) {
-        activeFence = null
-        continue
-      }
-    }
-    if (activeFence) continue
+    const previousFence = activeFence
+    activeFence = nextMarkdownFence(line, previousFence)
+    if (previousFence || activeFence) continue
 
     const headingMatch = line.match(/^#{1,6}\s+(.+)$/)
     if (!headingMatch) continue
@@ -401,37 +383,27 @@ export class DocLinkEngine {
     }
 
     try {
-      const realPath = await this.fs.realpath(absPath)
-      const cleanPath = (p) => path.normalize(p).replace(/^\\\\\?\\UNC\\/i, '//').replace(/^\\\\\?\\/, '').replace(/\\/g, '/')
-      const normInput = cleanPath(absPath)
-      const normReal = cleanPath(realPath)
-
-      // 统一 Windows 驱动器盘符为大写后比对全等
-      const formatDrive = (p) => p.replace(/^[a-zA-Z]:/, (m) => m.toUpperCase())
-      const driveNormInput = formatDrive(normInput)
-      const driveNormReal = formatDrive(normReal)
-
-      // 若提供了 rootDir，同时对 rootDir 取 realpath 进行物理基准对齐
-      if (this.options?.rootDir) {
-        let physicalRootDir = this.options.rootDir
+      const normalizeDrive = (p) => p.replace(/^[a-zA-Z]:/, (drive) => drive.toUpperCase())
+      const realPath = normalizeRealPath(await this.fs.realpath(absPath))
+      const exactCase = normalizeDrive(normalizeRealPath(absPath)) === normalizeDrive(realPath)
+      if (!exactCase && isInsideDir(this.rootDir, absPath)) {
+        let physicalRoot = this.rootDir
         try {
-          physicalRootDir = await this.fs.realpath(this.options.rootDir)
+          physicalRoot = normalizeRealPath(await this.fs.realpath(this.rootDir))
         } catch {}
-        const normRoot = formatDrive(cleanPath(physicalRootDir))
-
-        if (driveNormInput.startsWith(normRoot + '/') && driveNormReal.startsWith(normRoot + '/')) {
-          const relInput = driveNormInput.slice(normRoot.length + 1)
-          const relReal = driveNormReal.slice(normRoot.length + 1)
-          return { exists: true, exactCase: relInput === relReal, realPath: normReal }
+        if (isInsideDir(physicalRoot, realPath)) {
+          const logicalRelative = path.relative(this.rootDir, absPath)
+          const physicalRelative = path.relative(physicalRoot, realPath)
+          return {
+            exists: true,
+            exactCase: logicalRelative === physicalRelative,
+            realPath,
+            correctedPath: path.resolve(this.rootDir, physicalRelative),
+          }
         }
       }
 
-      const exactCase = driveNormInput === driveNormReal
-      return {
-        exists: true,
-        exactCase,
-        realPath: normReal,
-      }
+      return { exists: true, exactCase, realPath, correctedPath: realPath }
     } catch {
       return { exists: false, exactCase: false, realPath: null }
     }
@@ -588,7 +560,7 @@ export class DocLinkEngine {
             rel,
             line,
             target: href,
-            realTarget: toPosix(path.relative(path.dirname(abs), caseCheck.realPath)),
+            realTarget: toPosix(path.relative(path.dirname(abs), caseCheck.correctedPath)),
           })
         }
 
@@ -707,7 +679,7 @@ export class DocLinkEngine {
 
         // 场景 B: 修复大小写不匹配
         if (caseCheck.exists && !caseCheck.exactCase) {
-          let newHref = toPosix(path.relative(path.dirname(abs), caseCheck.realPath))
+          let newHref = toPosix(path.relative(path.dirname(abs), caseCheck.correctedPath))
           let newTarget = newHref + (anchor ? `#${anchor}` : '')
           if (rawTargetWithAngle.startsWith('<') && rawTargetWithAngle.endsWith('>')) {
             newTarget = `<${newTarget}>`

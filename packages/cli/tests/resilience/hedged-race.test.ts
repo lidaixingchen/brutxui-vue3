@@ -1,3 +1,4 @@
+import { getEventListeners } from 'node:events';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
     hedgedRace,
@@ -152,6 +153,27 @@ describe('hedgedRace', () => {
         parentController.abort(new Error('User interrupted'));
         await vi.advanceTimersByTimeAsync(10);
         await assertion;
+        expect(getEventListeners(parentController.signal, 'abort')).toEqual([]);
+    });
+
+    it('releases listeners between completed requests sharing a parent signal', async () => {
+        const { signal } = new AbortController();
+        const sources = ['https://source-1.com'];
+        const options = { parentSignal: signal };
+
+        await expect(hedgedRace(sources, async () => 'data', options)).resolves.toMatchObject({ result: 'data' });
+        expect(getEventListeners(signal, 'abort')).toEqual([]);
+        await expect(hedgedRace(sources, async () => { throw new Error('unavailable'); }, options))
+            .rejects.toThrow('unavailable');
+        expect(getEventListeners(signal, 'abort')).toEqual([]);
+    });
+
+    it('releases the parent listener and timers when the fetcher throws synchronously', async () => {
+        const { signal } = new AbortController();
+        await expect(hedgedRace(['https://source-1.com'], () => { throw new Error('unavailable'); }, { parentSignal: signal }))
+            .rejects.toThrow('unavailable');
+        expect(getEventListeners(signal, 'abort')).toEqual([]);
+        expect(vi.getTimerCount()).toBe(0);
     });
 });
 

@@ -151,7 +151,7 @@ function getYearClasses(year: number): string {
 </script>
 
 <template>
-    <div :class="panelClasses" role="dialog" :aria-label="resolvedAriaLabel">
+    <div :class="panelClasses" role="dialog" :aria-label="$attrs.role === 'presentation' ? undefined : resolvedAriaLabel">
         <div class="flex flex-col">
             <div class="flex items-center justify-between p-2 border-b-3 border-brutal bg-brutal-bg">
                 <Button

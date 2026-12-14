@@ -35,6 +35,8 @@ export interface FsRemoveOptions {
 export interface FileSystemAdapter {
     readFile(filePath: string, encoding?: BufferEncoding): Promise<string>;
     writeFile(filePath: string, content: string | Uint8Array, encoding?: BufferEncoding): Promise<void>;
+    /** 并发调用各自追加完整的 UTF-8 记录，父目录须已存在。 */
+    appendFile?(filePath: string, content: string): Promise<void>;
     /** 在已存在的父目录中独占发布文件，目标已存在时返回 false。 */
     createFileIfMissing?(filePath: string, content: string): Promise<boolean>;
     readJson<T = unknown>(filePath: string): Promise<T>;

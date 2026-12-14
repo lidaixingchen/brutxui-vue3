@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, provide, ref, useSlots } from 'vue'
+import { computed, provide, shallowReactive, useSlots, type Ref } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
 import { X } from '@lucide/vue'
 import { cn } from '@/lib/utils'
@@ -33,15 +33,10 @@ const emit = defineEmits<{
 
 const { t } = useLocale()
 
-// role="alert" 隐式 aria-live="assertive"，显式声明冗余，故不在根节点重复设置
-const descriptionIds = ref<string[]>([])
+const descriptionIds = shallowReactive(new Set<Readonly<Ref<string>>>())
 provide(alertDescriptionIdsKey, descriptionIds)
 
-// 聚合 AlertDescription 注册的描述 id；多段描述以空格连接，空时不渲染 aria-describedby
-const describedBy = computed(() => {
-    if (descriptionIds.value.length === 0) return undefined
-    return descriptionIds.value.join(' ')
-})
+const describedBy = computed(() => Array.from(descriptionIds, id => id.value).join(' ') || undefined)
 
 const classes = computed(() =>
     cn(

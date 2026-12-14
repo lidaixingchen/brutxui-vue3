@@ -53,9 +53,18 @@ describe('Dialog Browser Integration (Chromium)', () => {
         expect(dialogContent).not.toBeNull()
         expect(dialogContent!.contains(activeEl)).toBe(true)
 
-        // 关闭弹窗
-        vm.open = false
-        // 验证关闭后焦点自动返回到触发按钮
+        const panel = dialogContent!.closest('[role="dialog"]')!
+        const firstInput = document.getElementById('dialog-input-1')!
+        const closeButton = panel.querySelector('button')!
+
+        firstInput.focus()
+        await userEvent.tab({ shift: true })
+        expect(document.activeElement).toBe(closeButton)
+        await userEvent.tab()
+        expect(document.activeElement).toBe(firstInput)
+
+        await userEvent.keyboard('[Escape]')
+        await expect.poll(() => vm.open).toBe(false)
         await expect.poll(() => document.activeElement).toBe(trigger)
     })
 

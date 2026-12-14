@@ -152,6 +152,10 @@ export class TokenStyleCompiler {
     }
 
     public compileRootBlock(indentSpaces: number = DEFAULT_INDENT_SPACES): string {
+        const layerVars = Object.fromEntries(Z_INDEX_CLASS_ENTRIES.map(
+            ({ name, value }) => [`z-index-${name}`, String(value)],
+        ));
+
         const lightVars: Record<string, string> = { ...CSS_VARS.light };
         for (const entry of SHADOW_ENTRIES) {
             const varKey: string = entry.themeVar.replace(CSS_VAR_PREFIX_PATTERN, '');
@@ -160,16 +164,10 @@ export class TokenStyleCompiler {
         for (const entry of SUBTLE_ENTRIES) {
             lightVars[entry.varName] = entry.buildLight(BASE_THEME.light);
         }
-        for (const entry of Z_INDEX_CLASS_ENTRIES) {
-            lightVars[`z-index-${entry.name}`] = String(entry.value);
-        }
 
         const darkVars: Record<string, string> = { ...CSS_VARS.dark };
         for (const entry of SUBTLE_ENTRIES) {
             darkVars[entry.varName] = entry.buildDark(BASE_THEME.dark);
-        }
-        for (const entry of Z_INDEX_CLASS_ENTRIES) {
-            darkVars[`z-index-${entry.name}`] = String(entry.value);
         }
 
         // initial 启用 var() 的 fallback，空白值跳过另一套令牌。模式开关沿 DOM 继承。
@@ -182,9 +180,10 @@ export class TokenStyleCompiler {
         lightVars['brutal-kbd-backlight-glow'] = LIGHT_BACKLIGHT_GLOW;
         darkVars['brutal-kbd-backlight-glow'] = DARK_BACKLIGHT_GLOW;
 
+        const layerBlock: string = this.formatVarsBlock(':root', layerVars, indentSpaces);
         const lightBlock: string = this.formatVarsBlock(`${LIGHT_SCOPE}, :root`, lightVars, indentSpaces);
         const darkBlock: string = this.formatVarsBlock(`${DARK_SCOPE}, .dark:not(:where(${LIGHT_SCOPE}))`, darkVars, indentSpaces);
-        return `${lightBlock}\n\n${darkBlock}`;
+        return `${layerBlock}\n\n${lightBlock}\n\n${darkBlock}`;
     }
 
     public compileThemeBlock(): string {

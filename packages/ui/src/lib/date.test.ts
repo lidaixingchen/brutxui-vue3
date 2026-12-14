@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import {
     formatDate,
     parseFormattedDate,
@@ -120,6 +121,66 @@ function pad2(value: number): string {
 }
 
 describe('parseFormattedDate', () => {
+    it.each([
+        {
+            timeZone: 'America/Los_Angeles',
+            format: 'YYYY-MM-DD HH:mm:ss',
+            cases: [
+                ['2026-3-8 1:2:3', '2026-03-08 01:02:03'],
+                ['2026-03-08 01:30:15', '2026-03-08 01:30:15'],
+                ['2026-03-08 02:30:15', null],
+                ['2026-03-08 03:30:15', '2026-03-08 03:30:15'],
+                ['2026-11-01 01:30:15', '2026-11-01 01:30:15'],
+            ],
+        },
+        {
+            timeZone: 'UTC',
+            format: 'YYYY-MM-DD HH:mm:ss',
+            cases: [['2026-03-08 02:30:15', '2026-03-08 02:30:15']],
+        },
+        {
+            timeZone: 'America/Sao_Paulo',
+            format: 'YYYY-WW HH:mm',
+            cases: [['1997-41 00:10', null], ['1997-41 01:10', '1997-41 01:10']],
+        },
+        {
+            timeZone: 'America/Sao_Paulo',
+            format: 'YYYY-WW mm:ss',
+            cases: [['1997-41 10:20', '1997-41 10:20']],
+        },
+        {
+            timeZone: 'America/Sao_Paulo',
+            format: 'YYYY-MM-DD',
+            cases: [['1997-10-06', '1997-10-06']],
+        },
+        {
+            timeZone: 'Australia/Lord_Howe',
+            format: 'YYYY-MM-DD HH:mm',
+            cases: [['2026-10-04 02:15', null], ['2026-10-04 02:45', '2026-10-04 02:45']],
+        },
+        {
+            timeZone: 'Africa/Monrovia',
+            format: 'YYYY-MM-DD ss',
+            cases: [['1972-01-07 01', null]],
+        },
+    ])('checks explicit local time fields in $timeZone for $format', ({ timeZone, format, cases }) => {
+        const result = execFileSync(process.execPath, [
+            '--import', 'tsx', '--input-type=module', '-e',
+            `import { formatDate, parseFormattedDate } from './src/lib/date.ts';
+             const { format, input } = JSON.parse(process.argv[1]);
+             const output = input.map((value) => {
+                 const parsed = parseFormattedDate(value, format);
+                 return parsed === null ? null : formatDate(parsed, format);
+             });
+             console.log(JSON.stringify(output));`,
+            JSON.stringify({ format, input: cases.map(([input]) => input) }),
+        ], {
+            env: { ...process.env, TZ: timeZone },
+            encoding: 'utf8',
+        })
+        expect(JSON.parse(result)).toEqual(cases.map(([, expected]) => expected))
+    })
+
     it.each([['0099', 99], ['0999', 999], ['2026', 2026]])('roundtrips calendar year %s', (textYear, year) => {
         const date = new Date(2026, 0, 5)
         date.setFullYear(year)

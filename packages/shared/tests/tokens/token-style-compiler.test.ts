@@ -9,7 +9,7 @@ import {
     replaceThemeBlock,
     PATTERN_UTILITIES,
 } from '../../src/tokens/index.js';
-import { BASE_THEME, BRUTAL_COLOR_NAMES, SHADOW_DEFINITIONS, THEME_PRESETS } from '../../src/design-tokens.js';
+import { BASE_THEME, BRUTAL_COLOR_NAMES, SHADOW_DEFINITIONS, THEME_PRESETS, Z_INDEX_CLASS_ENTRIES } from '../../src/design-tokens.js';
 
 describe('TokenStyleCompiler', () => {
     const compiler = new TokenStyleCompiler();
@@ -31,7 +31,17 @@ describe('TokenStyleCompiler', () => {
         expect(result).toContain(`--brutal-item-highlight: ${BASE_THEME.dark.itemHighlight};`);
         expect(result).toContain(`--brutal-item-highlight-foreground: ${BASE_THEME.dark.itemHighlightForeground};`);
         expect(result).toContain('--shadow-brutal:');
-        expect(result).toContain('--z-index-dialog:');
+    });
+
+    it('compileRootBlock 将层级默认值定义在独立的文档根规则中', () => {
+        const result = compiler.compileRootBlock();
+        const rootVars = result.match(/^\s*:root \{([^}]*)\}/m)?.[1] ?? '';
+
+        for (const { name, value } of Z_INDEX_CLASS_ENTRIES) {
+            const declaration = `--z-index-${name}: ${value};`;
+            expect(rootVars).toContain(declaration);
+            expect(result.split(declaration)).toHaveLength(2);
+        }
     });
 
     it('compileThemeBlock 生成符合 Tailwind v4 规范的 @theme 声明', () => {
@@ -53,6 +63,9 @@ describe('TokenStyleCompiler', () => {
         expect(standardTheme).toContain('--default-font-family:');
         expect(standardTheme).toContain('--shadow-brutal:');
         expect(standardTheme).toContain('--ease-brutal-snap:');
+        for (const { name, value } of Z_INDEX_CLASS_ENTRIES) {
+            expect(standardTheme).toContain(`--z-index-${name}: ${value};`);
+        }
         expect(standardTheme).not.toContain('--border-width-3:');
         expect(standardTheme).not.toContain('--radius-brutal:');
         expect(standardTheme).not.toContain('--color-brutal-');

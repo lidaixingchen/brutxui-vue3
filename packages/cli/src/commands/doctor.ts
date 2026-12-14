@@ -182,12 +182,14 @@ export async function doctor(options: DoctorOptions): Promise<void> {
         return;
     }
 
+    const offline = isOfflineRequested(options.offline);
+    await withOfflineScope(offline, () => doctorInner(options, cwd, dryRun, offline));
+}
+
+async function doctorInner(options: DoctorOptions, cwd: string, dryRun: boolean, offline: boolean): Promise<void> {
     const reporterType = resolveDoctorReporter(options);
     const machineReport = reporterType === 'json' || reporterType === 'sarif' || reporterType === 'junit';
     const repairOutput = machineReport ? stderrRepairOutput : logger;
-
-    const offline = isOfflineRequested(options.offline);
-    const restoreOffline = withOfflineScope(offline);
 
     // 诊断和修复依赖项也会记录日志，机器报告独占 stdout。
     if (machineReport) {
@@ -284,7 +286,6 @@ export async function doctor(options: DoctorOptions): Promise<void> {
         if (error instanceof Error) reportedError.stack = error.stack;
         throw reportedError;
     } finally {
-        restoreOffline();
         if (machineReport && !options.silent) {
             logger.setSilent(false);
         }

@@ -33,6 +33,28 @@ export interface AuditLogStorageOptions {
     relativePath?: string;
 }
 
+const pendingAppends = new WeakMap<FileSystemAdapter, Map<string, Promise<void>>>();
+
+async function appendWithWriteFile(fs: FileSystemAdapter, logPath: string, line: string): Promise<void> {
+    const key = path.resolve(logPath);
+    let appends = pendingAppends.get(fs);
+    if (!appends) {
+        appends = new Map();
+        pendingAppends.set(fs, appends);
+    }
+
+    const append = (appends.get(key) ?? Promise.resolve()).catch(() => {}).then(async () => {
+        const content = await fs.pathExists(logPath) ? await fs.readFile(logPath, 'utf-8') : '';
+        await fs.writeFile(logPath, content + line, 'utf-8');
+    });
+    appends.set(key, append);
+    try {
+        await append;
+    } finally {
+        if (appends.get(key) === append) appends.delete(key);
+    }
+}
+
 function sanitizeErrorMessage(message: string): string {
     const MAX_ERROR_LENGTH = 500;
     return message.length > MAX_ERROR_LENGTH
@@ -83,11 +105,11 @@ export class AuditLogStorage {
             };
 
             const line = JSON.stringify(fullEntry) + '\n';
-            let existingContent = '';
-            if (await this.fs.pathExists(logPath)) {
-                existingContent = await this.fs.readFile(logPath, 'utf-8');
+            if (this.fs.appendFile) {
+                await this.fs.appendFile(logPath, line);
+            } else {
+                await appendWithWriteFile(this.fs, logPath, line);
             }
-            await this.fs.writeFile(logPath, existingContent + line, 'utf-8');
         } catch {
             // 审计追加失败静默丢弃，不阻塞主流程
         }

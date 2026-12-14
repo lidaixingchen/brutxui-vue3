@@ -67,10 +67,10 @@ const iconClasses = computed(() =>
 
 <template>
     <DropdownMenuCheckboxItemPrimitive
-        :checked="checked"
+        :model-value="checked"
         :class="classes"
         :data-tone="props.dataTone"
-        @update:checked="handleCheckedChange"
+        @update:model-value="handleCheckedChange"
     >
         <span class="absolute left-2 flex h-4 w-4 shrink-0 items-center justify-center" aria-hidden="true">
             <!-- 未选中态常驻空复选框边框：与选中/半选的图标反馈对称 -->

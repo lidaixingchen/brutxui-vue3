@@ -122,6 +122,7 @@ function handleKeyDown(e: KeyboardEvent) {
             :id="id"
             :title="resolvedTitle"
             :class="classes"
+            data-select-trigger
             :disabled="disabled"
             :aria-labelledby="ariaLabelledby?.trim() || undefined"
             :aria-label="ariaLabelledby?.trim() ? undefined : ariaLabel?.trim() || undefined"
@@ -158,3 +159,37 @@ function handleKeyDown(e: KeyboardEvent) {
         </p>
     </div>
 </template>
+
+<style scoped>
+[data-select-trigger] {
+    --select-trigger-offset-x: var(--tw-translate-x, 0px);
+    --select-trigger-offset-y: var(--tw-translate-y, 0px);
+}
+
+/* 命中层抵消表面的动画位移，使指针可在原始按钮区域触发选择。 */
+[data-select-trigger]::before {
+    position: absolute;
+    z-index: -1;
+    top: 50%;
+    left: 50%;
+    box-sizing: content-box;
+    width: 100%;
+    height: 100%;
+    border: inherit;
+    border-color: transparent;
+    border-radius: inherit;
+    forced-color-adjust: none;
+    content: '';
+    translate: calc(-50% - var(--select-trigger-offset-x)) calc(-50% - var(--select-trigger-offset-y));
+    transition-property: translate;
+    transition-duration: inherit;
+    transition-timing-function: inherit;
+    transition-delay: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    [data-select-trigger]::before {
+        transition: none;
+    }
+}
+</style>

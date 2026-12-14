@@ -191,6 +191,25 @@ const count = ref(0);
             expect(rewritten).toContain("'./bound.svg'");
         });
 
+        it.each([
+            'data:image/svg+xml,%3Csvg%20viewBox=%220,0,10,10%22/%3E 1x, ./large.svg?raw&amp;color=blue 2x',
+            'data:image/svg+xml,%3Csvg%20viewBox=%220,0,10,10%22/%3E, ./large.svg?raw&amp;color=blue 2x',
+        ])('preserves data URLs with commas in template srcset: %s', srcset => {
+            const source = `<template><img srcset="${srcset}" /></template>`;
+            const { dependencies } = SfcAstEngine.analyzeModules(source);
+            expect(dependencies.map(dependency => dependency.specifier)).toEqual(['./large.svg?raw&color=blue']);
+            expect(SfcAstEngine.transformImports(source, () => '@/assets/large.svg?raw&color=blue'))
+                .toBe(source.replace('./large.svg', '@/assets/large.svg'));
+        });
+
+        it('collects local srcset URLs with embedded commas and preserves candidate delimiters', () => {
+            const source = '<template><img srcset="./one,a.svg, ./two.svg 2x,./three.svg 3x" /></template>';
+            const { dependencies } = SfcAstEngine.analyzeModules(source);
+            expect(dependencies.map(dependency => dependency.specifier)).toEqual(['./one,a.svg', './two.svg', './three.svg']);
+            expect(SfcAstEngine.transformImports(source, ({ specifier }) => specifier.replace('./', '@/assets/')))
+                .toBe('<template><img srcset="@/assets/one%2Ca.svg, @/assets/two.svg 2x,@/assets/three.svg 3x" /></template>');
+        });
+
         it.each([false, true])('keeps type-only script dependencies independent of assets with style first: %s', styleFirst => {
             const specifier = '@visual/badge';
             const script = `<script setup lang="ts">import type { Badge } from '${specifier}';</script>`;

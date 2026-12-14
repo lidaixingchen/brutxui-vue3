@@ -71,6 +71,16 @@ describe('DiskFileSystemAdapter', () => {
         expect(readData).toEqual(data);
     });
 
+    it('追加 UTF-8 内容时创建文件并保留已有记录', async () => {
+        tempDir = await diskFs.mkdtemp(path.join(os.tmpdir(), 'brutx-disk-test-'));
+        const filePath = path.join(tempDir, 'audit.log');
+
+        await diskFs.appendFile(filePath, '安装按钮\n');
+        await diskFs.appendFile(filePath, '更新按钮\n');
+
+        await expect(diskFs.readFile(filePath)).resolves.toBe('安装按钮\n更新按钮\n');
+    });
+
     it('支持 lstat 与 stat 查询', async () => {
         tempDir = await diskFs.mkdtemp(path.join(os.tmpdir(), 'brutx-disk-test-'));
         const filePath = path.join(tempDir, 'file.txt');

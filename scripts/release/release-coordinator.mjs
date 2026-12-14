@@ -7,10 +7,12 @@ import { once } from 'node:events';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
-import { tsImport } from 'tsx/esm/api';
+import { register } from 'tsx/esm/api';
 import { packCandidateArtifacts } from '../testing/consumer-artifacts.mjs';
 import { CONSUMER_RESULTS_PATH_ENV } from '../testing/consumer-matrix.mjs';
 import { serveConsumerRegistry } from '../testing/consumer-registry.mjs';
+
+register();
 
 const requireFromCli = createRequire(new URL('../../packages/cli/package.json', import.meta.url));
 const { compare, parse, validRange } = requireFromCli('semver');
@@ -152,8 +154,8 @@ export class DefaultReleaseAdapter {
         const registryDir = path.join(this.rootDir, 'packages', 'registry', 'registry');
         const registryFiles = [];
         if (existsSync(registryDir)) {
-            const { INDEX_FILENAME, MANIFEST_FILENAME, SBOM_FILENAME, isRegistryItemFile } = await tsImport(
-                '../../packages/registry/src/emitters/snapshot-contract.ts', import.meta.url,
+            const { INDEX_FILENAME, MANIFEST_FILENAME, SBOM_FILENAME, isRegistryItemFile } = await import(
+                '../../packages/registry/src/emitters/snapshot-contract.ts'
             );
             const snapshotMetadata = new Set([INDEX_FILENAME, MANIFEST_FILENAME, SBOM_FILENAME]);
             const stagedRegistryDir = path.join(stagingDir, 'registry');
@@ -284,8 +286,8 @@ export class DefaultReleaseAdapter {
         }
         const registryDirectory = path.dirname(manifestPath);
         const [{ readRegistrySnapshot }, { DiskFileSystemAdapter }] = await Promise.all([
-            tsImport('../../packages/registry/src/emitters/read-registry-snapshot.ts', import.meta.url),
-            tsImport('../../packages/registry/src/fs/disk-fs.ts', import.meta.url),
+            import('../../packages/registry/src/emitters/read-registry-snapshot.ts'),
+            import('../../packages/registry/src/fs/disk-fs.ts'),
         ]);
         await readRegistrySnapshot(new DiskFileSystemAdapter(), registryDirectory);
 

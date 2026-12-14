@@ -22,6 +22,8 @@ import {
 import { toPosixPath, isInsideDir } from '../../shared/path.mjs'
 import { DiskFileSystemAdapter } from './doc-link-fs.mjs'
 
+const diskFileSystem = new DiskFileSystemAdapter()
+
 export const DOMAINS = ['cli', 'ui', 'styles', 'core']
 
 export const DEFAULT_MAX_ARCHIVE_TOPICS = 5
@@ -275,12 +277,8 @@ export class ArchiveEngine {
   }
 
   async getRealpath(targetPath) {
-    if (typeof this.fs.realpath === 'function') {
-      const p = await this.fs.realpath(targetPath)
-      return toPosixPath(p)
-    }
-    const raw = fs.realpathSync.native ? fs.realpathSync.native(targetPath) : fs.realpathSync(targetPath)
-    return toPosixPath(raw)
+    const adapter = typeof this.fs.realpath === 'function' ? this.fs : diskFileSystem
+    return toPosixPath(await adapter.realpath(targetPath))
   }
 
   async walkMdFiles(dirRel) {

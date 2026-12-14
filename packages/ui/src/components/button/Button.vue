@@ -135,12 +135,13 @@ function handleMouseLeave() {
     if (props.effect === 'glitch') onMouseLeave()
 }
 
-function handleClick(event: Event) {
-    if (isDisabled.value) {
-        event.preventDefault()
-        event.stopPropagation()
-        return
-    }
+function guardClick(event: MouseEvent) {
+    // 在捕获阶段阻止合并到同一元素上的点击监听器。
+    event.preventDefault()
+    event.stopImmediatePropagation()
+}
+
+function handleClick() {
     if (props.effect === 'glitch') onClick()
 }
 
@@ -220,19 +221,21 @@ defineExpose({
         :as-child="asChild"
         :class="classes"
         :type="type"
-        :disabled="!asChild && isDisabled"
+        :disabled="asChild ? undefined : isDisabled"
         :aria-disabled="asChild && isDisabled ? true : undefined"
         :aria-busy="loading || undefined"
         :aria-pressed="pressed"
         :aria-expanded="expanded"
+        :on-click-capture.camel="asChild && isDisabled ? guardClick : undefined"
         @mouseenter="handleMouseEnter"
         @mouseleave="handleMouseLeave"
         @click="handleClick"
     >
-        <Loader2 v-if="loading" :class="loaderClasses" />
+        <Loader2 v-if="loading && !asChild" :class="loaderClasses" />
         <slot>
             <template v-if="showPendingText">{{ resolvedPendingText }}</template>
         </slot>
+        <Loader2 v-if="loading && asChild" :class="loaderClasses" />
     </Primitive>
 </template>
 

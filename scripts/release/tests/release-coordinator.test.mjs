@@ -6,7 +6,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { tsImport } from 'tsx/esm/api';
 import { installFakePnpm } from './fake-pnpm.mjs';
 import { loadCandidateArtifacts, packCandidateArtifacts } from '../../testing/consumer-artifacts.mjs';
 import { serveConsumerRegistry } from '../../testing/consumer-registry.mjs';
@@ -218,7 +217,7 @@ class MockReleaseAdapter {
 }
 
 async function buildSignedRegistryFixture({ directory, outputDir, version, commit }) {
-    const { runBuild } = await tsImport('../../../packages/registry/src/runner/build-runner.ts', import.meta.url);
+    const { runBuild } = await import('../../../packages/registry/src/runner/build-runner.ts');
     const { privateKey, publicKey } = crypto.generateKeyPairSync('ed25519');
     const keyId = 'fixture-registry-key';
     const trustedPublicKeys = [{ keyId, publicKey: publicKey.export({ format: 'der', type: 'spki' }).toString('base64') }];
@@ -614,7 +613,7 @@ console.log(JSON.stringify({
 });
 
 it('严格客户端验收 Registry 构建入口签发的候选版本和实际条目', async context => {
-    const { RegistryClient } = await tsImport('../../../packages/cli/src/lib/registry-client.ts', import.meta.url);
+    const { RegistryClient } = await import('../../../packages/cli/src/lib/registry-client.ts');
     const version = '0.2.0';
     const commit = '8156823d0da83e07290d8d8e76fbc6c980cdfe8f';
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'brutx-release-registry-'));

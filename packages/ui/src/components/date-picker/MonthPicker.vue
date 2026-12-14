@@ -170,7 +170,7 @@ defineExpose({ open })
                 :min-date="minDate"
                 :max-date="maxDate"
                 :clearable="clearable"
-                :aria-label="resolvedAriaLabel"
+                role="presentation"
                 @update:model-value="onPanelUpdate"
                 @confirm="handlePanelConfirm"
                 @clear="onPanelClear"

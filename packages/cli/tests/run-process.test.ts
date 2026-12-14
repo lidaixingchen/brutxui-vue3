@@ -1,41 +1,60 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const EXPECT = '/usr/bin/expect';
+const STARTUP_TIMEOUT_SECONDS = 15;
+const PROMPT_TIMEOUT_SECONDS = 15;
+const INTERACTION_TIMEOUT_SECONDS = 5;
+const INTERACTION_PHASES = 2;
+const HARNESS_MARGIN_SECONDS = 5;
+const MILLISECONDS_PER_SECOND = 1000;
+const HARNESS_TIMEOUT_MS = (STARTUP_TIMEOUT_SECONDS + PROMPT_TIMEOUT_SECONDS + INTERACTION_PHASES * INTERACTION_TIMEOUT_SECONDS
+    + HARNESS_MARGIN_SECONDS) * MILLISECONDS_PER_SECOND;
 
 describe('runProcess', () => {
-    it.runIf(process.platform !== 'win32' && existsSync(EXPECT))('lets a foreground command reopen and read its controlling terminal', async () => {
+    it.runIf(process.platform !== 'win32' && existsSync(EXPECT))('lets a foreground command reopen and read its controlling terminal', { timeout: HARNESS_TIMEOUT_MS }, async () => {
         const program = new URL('../src/lib/run-process.ts', import.meta.url).href;
-        const command = [
-            'const fs = require("node:fs")',
-            'const tty = fs.openSync("/dev/tty", "r+")',
-            'fs.writeSync(tty, "TERMINAL_PROMPT\\n")',
-            'const input = Buffer.alloc(32)',
-            'const size = fs.readSync(tty, input)',
-            'console.log("TERMINAL_ANSWER " + input.subarray(0, size).toString().trim())',
-        ].join('; ');
+        const fixture = fileURLToPath(new URL('./fixtures/terminal-read.sh', import.meta.url));
         const driver = `
             const { runProcess } = await import(process.argv[1]);
-            await runProcess(process.execPath, ['-e', process.argv[2]], { stdio: 'pipe', onStdout: console.log });
+            console.log('TERMINAL_DRIVER_READY');
+            await runProcess('/bin/sh', [process.argv[2]], { stdio: 'pipe', onStdout: console.log, onStderr: console.error });
         `;
         const terminal = String.raw`
-            set timeout 3
-            spawn -noecho $env(BRUTX_TEST_NODE) --import tsx --input-type=module -e $env(BRUTX_TEST_DRIVER) $env(BRUTX_TEST_PROGRAM) $env(BRUTX_TEST_COMMAND)
+            proc fail {stage reason} {
+                puts stderr "PTY $stage: $reason"
+                exit 1
+            }
+            set timeout ${STARTUP_TIMEOUT_SECONDS}
+            spawn -noecho $env(BRUTX_TEST_NODE) --import tsx --input-type=module -e $env(BRUTX_TEST_DRIVER) $env(BRUTX_TEST_PROGRAM) $env(BRUTX_TEST_FIXTURE)
+            expect {
+                -exact TERMINAL_DRIVER_READY {}
+                timeout { fail startup "timed out waiting for the driver to load" }
+                eof { fail startup "driver exited before loading" }
+            }
+            set timeout ${PROMPT_TIMEOUT_SECONDS}
             expect {
                 -exact TERMINAL_PROMPT { send "continue\r" }
-                timeout { exit 2 }
-                eof { exit 3 }
+                timeout { fail prompt "timed out waiting for the foreground command" }
+                eof { fail prompt "driver exited before printing the terminal prompt" }
+            }
+            set timeout ${INTERACTION_TIMEOUT_SECONDS}
+            expect {
+                -exact "TERMINAL_ANSWER continue" {}
+                timeout { fail answer "timed out waiting for the foreground command to read input" }
+                eof { fail answer "driver exited before confirming terminal input" }
             }
             expect {
                 eof { exit [lindex [wait] 3] }
-                timeout { exit 4 }
+                timeout { fail shutdown "timed out waiting for the driver to exit" }
             }
         `;
         const child = spawn(EXPECT, ['-c', terminal], {
             env: { ...process.env, BRUTX_TEST_NODE: process.execPath, BRUTX_TEST_DRIVER: driver,
-                BRUTX_TEST_PROGRAM: program, BRUTX_TEST_COMMAND: command },
+                BRUTX_TEST_PROGRAM: program, BRUTX_TEST_FIXTURE: fixture },
             stdio: ['ignore', 'pipe', 'pipe'],
         });
         let output = '';

@@ -53,6 +53,34 @@ async function previewInput() {
 }
 
 describe('ColorPicker final selection', () => {
+    it('opens a single named dialog controlled by the trigger', async () => {
+        const name = '主题颜色'
+        mountPicker({ ariaLabel: name })
+
+        await trigger.click()
+
+        const dialog = page.getByRole('dialog', { name })
+        await expect.element(dialog).toBeVisible()
+        expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1)
+        const id = trigger.element().getAttribute('aria-controls')
+        expect(id).toBeTruthy()
+        expect(document.getElementById(id!)).toBe(dialog.element())
+        expect(dialog.element().contains(input.element())).toBe(true)
+
+        await userEvent.keyboard('{Escape}')
+        await expect.element(trigger).toHaveAttribute('aria-expanded', 'false')
+        await expect.element(dialog).not.toBeInTheDocument()
+        await trigger.click()
+        await expect.element(dialog).toHaveAttribute('id', id!)
+    })
+
+    it('keeps the localized dialog name when the panel is used directly', async () => {
+        wrapper = mount(ColorPickerPanel, { props: { showHistory: false } })
+        const dialog = page.getByRole('dialog', { name: '选择颜色' })
+        await expect.element(dialog).toBeVisible()
+        expect(dialog.element()).toBe(wrapper.element)
+    })
+
     it('keeps a typed value live and commits only the clicked preset', async () => {
         const { model, update, change } = mountPicker()
         await previewInput()

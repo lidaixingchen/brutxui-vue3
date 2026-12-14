@@ -180,7 +180,7 @@ const items = ref(Array.from({ length: 10000 }, (_, i) => ({
   <VirtualScroll
     :items="items"
     :item-height="48"
-    :buffer="5"
+    :overscan="5"
     class="h-[600px] border-3 border-brutal"
   >
     <template #default="{ item }">
@@ -194,20 +194,31 @@ const items = ref(Array.from({ length: 10000 }, (_, i) => ({
 
 ### 3.3 Server Side & Local Pagination
 
+Use `useDataTablePagination` to slice the local dataset. The standalone `Pagination` reads the page count and calls `goToPage` to change the current page. For server-side pagination, fetch the selected page and pass the returned rows directly to `DataTable`.
+
 ```vue
 <script setup lang="ts">
-import { ref, computed } from 'vue'
-import { useDataTablePagination } from 'brutx-ui-vue'
+import { computed, shallowRef } from 'vue'
+import { DataTable, Pagination, useDataTablePagination, type DataTableColumn } from 'brutx-ui-vue'
 
 interface Item {
   id: number
   name: string
 }
 
-const allData = ref<Item[]>([])
-const pageSize = ref(20)
+const pageSize = 20
+const samplePageCount = 4
+const allData = shallowRef<Item[]>(
+  Array.from({ length: pageSize * samplePageCount }, (_, index) => ({
+    id: index + 1,
+    name: `Item ${index + 1}`,
+  })),
+)
+const columns: DataTableColumn<Item>[] = [
+  { id: 'name', accessorKey: 'name', header: 'Name' },
+]
 
-const { currentPage, totalPages, paginatedData } = useDataTablePagination({
+const { currentPage, totalPages, paginatedData, goToPage } = useDataTablePagination({
   paginated: true,
   pageSize,
   totalItems: () => allData.value.length,
@@ -217,11 +228,13 @@ const tableData = computed(() => paginatedData(allData.value))
 </script>
 
 <template>
-  <DataTable :data="tableData" />
+  <DataTable :data="tableData" :columns="columns" row-key="id" />
   <Pagination
-    v-model:page="currentPage"
-    :total="totalPages"
+    :model-value="currentPage"
+    :total-pages="totalPages"
+    layout="prev, pager, next"
     class="mt-4"
+    @update:model-value="goToPage"
   />
 </template>
 ```
@@ -309,7 +322,7 @@ onUnmounted(() => {
   <VirtualScroll
     :items="largeList"
     :item-height="64"
-    :buffer="10"
+    :overscan="10"
     class="h-[500px] overflow-auto"
   >
     <template #default="{ item, index }">
@@ -369,21 +382,32 @@ async function loadMore() {
 
 ### 5.3 Dynamic Heights (Estimated Height)
 
-For layouts with variable row heights, use the `estimated-item-height` property:
+Enable `dynamic-height` to measure the rendered rows. Set `item-height` to the estimated height in pixels and `overscan` to the number of extra rows rendered on each side of the viewport. Install `@tanstack/vue-virtual` to use virtual scrolling.
 
 ```vue
+<script setup>
+import { VirtualScroll } from 'brutx-ui-vue'
+
+const items = Array.from({ length: 1000 }, (_, index) => ({
+  id: index,
+  content: `Item ${index + 1}`,
+  detail: index % 2 === 0 ? 'This row includes a second paragraph.' : '',
+}))
+</script>
+
 <template>
   <VirtualScroll
     :items="items"
-    :estimated-item-height="80"
-    :buffer="5"
+    :item-key="(item) => item.id"
+    :item-height="80"
+    :overscan="5"
+    dynamic-height
     class="h-[600px]"
   >
     <template #default="{ item }">
       <div class="px-4 py-3">
-        <!-- Variable content height -->
         <p>{{ item.content }}</p>
-        <p v-if="item.expanded">{{ item.detail }}</p>
+        <p v-if="item.detail">{{ item.detail }}</p>
       </div>
     </template>
   </VirtualScroll>

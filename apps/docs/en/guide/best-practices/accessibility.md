@@ -167,39 +167,64 @@ async function handleDialogClose() {
 
 ### 2.3 Custom Key Mappings
 
+This example listens for Ctrl+K and Cmd+K on the page. While the search panel is open, the dialog handles Escape and restores focus to its trigger.
+
 ```vue
 <script setup lang="ts">
-import { onMounted, onUnmounted } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
+import { DialogRoot, DialogTrigger } from 'reka-ui'
+import {
+  Button, Command, CommandEmpty, CommandInput, CommandItem, CommandList,
+  DialogContent, DialogDescription, DialogTitle, Kbd,
+} from 'brutx-ui-vue'
 
-function handleKeydown(event: KeyboardEvent) {
-  // Ctrl+K to open Search panel
-  if ((event.ctrlKey || event.metaKey) && event.key === 'k') {
-    event.preventDefault()
-    commandOpen.value = true
-  }
-  
-  // Escape to close all overlays
-  if (event.key === 'Escape') {
-    closeAllModals()
-  }
+const commandOpen = ref(false)
+const selectedPage = ref('')
+const pages = ['Getting started', 'Component reference']
+
+function selectPage(page: string) {
+  selectedPage.value = page
+  commandOpen.value = false
 }
 
-onMounted(() => {
-  window.addEventListener('keydown', handleKeydown)
-})
-onUnmounted(() => {
-  window.removeEventListener('keydown', handleKeydown)
-})
+function handleKeydown(event: KeyboardEvent) {
+  if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey) return
+  if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k') return
+
+  event.preventDefault()
+  commandOpen.value = true
+}
+
+onMounted(() => window.addEventListener('keydown', handleKeydown))
+onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
 </script>
 
 <template>
-  <!-- Render keyboard indicator badges -->
-  <Button variant="outline" @click="openSearch">
-    <IconSearch class="h-4 w-4" />
-    Search
-    <Kbd class="ml-2">Ctrl</Kbd>
-    <Kbd>K</Kbd>
-  </Button>
+  <DialogRoot v-model:open="commandOpen">
+    <DialogTrigger as-child>
+      <Button type="button" variant="outline" aria-keyshortcuts="Control+K Meta+K">
+        Search
+        <span class="ml-2" aria-hidden="true">
+          <Kbd>Ctrl</Kbd> / <Kbd>⌘</Kbd> <Kbd>K</Kbd>
+        </span>
+      </Button>
+    </DialogTrigger>
+
+    <DialogContent>
+      <DialogTitle>Search</DialogTitle>
+      <DialogDescription>Find a documentation page</DialogDescription>
+      <Command>
+        <CommandInput placeholder="Enter a page name" />
+        <CommandList>
+          <CommandEmpty>No matching pages</CommandEmpty>
+          <CommandItem v-for="page in pages" :key="page" :value="page" @select="selectPage">
+            {{ page }}
+          </CommandItem>
+        </CommandList>
+      </Command>
+    </DialogContent>
+  </DialogRoot>
+  <p v-if="selectedPage" role="status">Selected page: {{ selectedPage }}</p>
 </template>
 ```
 

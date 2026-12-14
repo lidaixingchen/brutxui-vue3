@@ -11,41 +11,46 @@ describe('FileTransaction project lock with DiskFS', () => {
     const lockFilename = '.brutx-write.lock';
     const manifestRelativePath = '.brutx/manifest.json';
     const crossProcessTestTimeoutMs = 25_000;
+    const contentionObservationMs = 250;
     const transactionScript = `
         import assert from 'node:assert/strict';
         import { once } from 'node:events';
         import fs from 'node:fs';
         import { join } from 'node:path';
+        import { setTimeout as delay } from 'node:timers/promises';
         import { FileTransaction } from ${JSON.stringify(new URL('../src/lib/file-transaction.ts', import.meta.url).href)};
         import { updateInstalledComponents } from ${JSON.stringify(new URL('../src/lib/manifest.ts', import.meta.url).href)};
+        import { DiskFileSystemAdapter } from ${JSON.stringify(new URL('../src/lib/fs/disk-fs.ts', import.meta.url).href)};
         const [cwd, name, action] = process.argv.slice(1);
-        const transaction = new FileTransaction(undefined, cwd);
+        class InterruptedManifestAdapter extends DiskFileSystemAdapter {
+            async writeJson(filePath) {
+                const continueWrite = once(process, 'message');
+                await this.writeFile(filePath, '{');
+                process.send('partial-write');
+                await continueWrite;
+            }
+        }
+        const transaction = new FileTransaction(action === 'interrupt' ? new InterruptedManifestAdapter() : undefined, cwd);
         const start = once(process, 'message');
         process.send('ready');
         assert.equal((await start)[0], 'start');
         const continueTransaction = name === 'alpha' ? once(process, 'message') : null;
         const lockPath = join(fs.realpathSync(cwd), ${JSON.stringify(lockFilename)});
-        const openSync = fs.openSync;
+        const acquisition = transaction.lockProjectWrites();
         if (name === 'beta') {
-            let reportedContention = false;
-            fs.openSync = function (file, flags, ...options) {
-                try {
-                    return openSync.call(this, file, flags, ...options);
-                } catch (error) {
-                    if (file === lockPath && flags === 'wx' && error.code === 'EEXIST' && !reportedContention) {
-                        reportedContention = true;
-                        process.send('contended');
-                    }
-                    throw error;
-                }
-            };
+            const acquiredWhileHeld = await Promise.race([
+                acquisition.then(() => true),
+                delay(${contentionObservationMs}, false),
+            ]);
+            assert.equal(acquiredWhileHeld, false);
+            process.send('contended');
         }
-        try {
-            await transaction.lockProjectWrites();
-        } finally {
-            fs.openSync = openSync;
-        }
+        await acquisition;
         assert.equal(JSON.parse(fs.readFileSync(lockPath, 'utf8')).pid, process.pid);
+        if (action === 'interrupt') {
+            await transaction.writeJsonAtomically(join(cwd, ${JSON.stringify(manifestRelativePath)}), { status: 'installed' });
+            throw new Error('expected the parent to terminate this process before publication');
+        }
         const source = join(cwd, name + '.vue');
         await transaction.writeFile(source, name);
         await updateInstalledComponents(cwd, [{
@@ -66,7 +71,7 @@ describe('FileTransaction project lock with DiskFS', () => {
         process.disconnect();
     `;
 
-    function startTransaction(cwd: string, name: string, action: 'commit' | 'rollback') {
+    function startTransaction(cwd: string, name: string, action: 'commit' | 'rollback' | 'interrupt') {
         const processHandle = spawn(
             process.execPath,
             ['--import', 'tsx', '--input-type=module', '--eval', transactionScript, cwd, name, action],
@@ -131,6 +136,37 @@ describe('FileTransaction project lock with DiskFS', () => {
                 child.processHandle.kill();
                 await child.exit;
             }
+            await fsExtra.remove(cwd);
+        }
+    }, crossProcessTestTimeoutMs);
+
+    it('keeps the published manifest readable when a writer is killed before publication', async () => {
+        const cwd = await fsExtra.mkdtemp(path.join(os.tmpdir(), 'brutx-file-transaction-'));
+        const manifestPath = path.join(cwd, manifestRelativePath);
+        const published = { status: 'pending' };
+        const writer = startTransaction(cwd, 'interrupted', 'interrupt');
+        try {
+            await fsExtra.outputJson(manifestPath, published);
+            await writer.waitForMessage('ready');
+            writer.processHandle.send('start');
+            await writer.waitForMessage('partial-write');
+            expect(await fsExtra.readJson(manifestPath)).toEqual(published);
+            expect(writer.processHandle.kill('SIGKILL')).toBe(true);
+            await writer.exit;
+            expect(await fsExtra.readJson(manifestPath)).toEqual(published);
+
+            const retry = new FileTransaction(undefined, cwd);
+            try {
+                await retry.lockProjectWrites();
+                await retry.writeJsonAtomically(manifestPath, { status: 'installed' });
+                await retry.commit();
+            } finally {
+                await retry.rollback();
+            }
+            expect(await fsExtra.readJson(manifestPath)).toEqual({ status: 'installed' });
+        } finally {
+            writer.processHandle.kill();
+            await writer.exit;
             await fsExtra.remove(cwd);
         }
     }, crossProcessTestTimeoutMs);

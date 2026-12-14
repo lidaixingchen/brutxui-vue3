@@ -291,6 +291,12 @@ async function main(): Promise<void> {
                 }
             }
 
+            // 诊断报告和失败提示可能仍在等待输出管道写入。
+            if (error.code === 'DOCTOR_FAILED') {
+                process.exitCode = error.exitCode;
+                return;
+            }
+
             process.exit(error.exitCode);
         }
 

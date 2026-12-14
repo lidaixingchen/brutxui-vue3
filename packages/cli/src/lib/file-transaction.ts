@@ -104,6 +104,36 @@ export class FileTransaction {
         await verifyWrittenPath(filePath, this.projectCwd, this.fs);
     }
 
+    async writeJsonAtomically(filePath: string, data: unknown, options: { spaces?: number } = {}): Promise<void> {
+        this.assertActive();
+        await assertSafePath(filePath, this.projectCwd, this.fs);
+
+        const target = await this.fs.pathExists(filePath) ? await this.fs.realpath(filePath) : path.resolve(filePath);
+        await assertSafePath(target, this.projectCwd, this.fs);
+        const parentDir = path.dirname(target);
+        await this.snapshotMissingAncestors(parentDir);
+        await this.fs.ensureDir(parentDir);
+
+        const stagingDir = await this.fs.mkdtemp(path.join(parentDir, '.brutx-json-'));
+        const staged = path.join(stagingDir, path.basename(target));
+        const alreadyTracked = this.snapshots.has(target);
+        try {
+            // 写完同目录树中的临时文件再发布，使读者在任何时点都能打开完整清单。
+            if (await this.fs.pathExists(target)) await this.fs.copy(target, staged);
+            await this.fs.writeJson(staged, data, options);
+            await this.snapshot(target);
+            try {
+                await this.fs.rename(staged, target);
+            } catch (error) {
+                if (!alreadyTracked) this.snapshots.delete(target);
+                throw error;
+            }
+            await verifyWrittenPath(filePath, this.projectCwd, this.fs);
+        } finally {
+            await this.fs.remove(stagingDir).catch(() => {});
+        }
+    }
+
     async remove(targetPath: string, options: FsRemoveOptions = {}): Promise<void> {
         this.assertActive();
         await assertSafePath(targetPath, this.projectCwd, this.fs);

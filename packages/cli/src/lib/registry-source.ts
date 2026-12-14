@@ -1,6 +1,6 @@
 import { MANIFEST_FILENAME } from 'brutx-shared-vue';
 import { DEFAULT_REGISTRY_SOURCES } from './constants.js';
-import { isOfflineMode } from './storage/cache-storage.js';
+import { isOfflineMode } from './offline-scope.js';
 import { CliError } from './error.js';
 import { logger } from './logger.js';
 import { hedgedRace } from './resilience/hedged-race.js';
@@ -30,7 +30,6 @@ import type { BrutalistConfig, InstalledComponentManifest, RegistryItemSnapshot,
 
 const TOKEN_ENV = 'BRUTX_REGISTRY_TOKEN';
 const HEADERS_ENV = 'BRUTX_REGISTRY_HEADERS';
-const OFFLINE_ENV = 'BRUTX_OFFLINE';
 const REGISTRY_PROBE_TIMEOUT_MS = 10000;
 
 export const defaultRegistrySourceTracker = new RegistrySourceTracker();
@@ -256,32 +255,5 @@ export async function fetchWithSources<T>(
     return {
         result: raceResult.result,
         source: raceResult.winningSource,
-    };
-}
-
-/**
- * 临时设置 BRUTX_OFFLINE 环境变量（用于把 --offline 标志透传给底层 getItem 路径）。
- * 返回还原函数，调用方在 finally 中调用以恢复原值。
- *
- * 这是为了避免在所有调用链上新增 offline 参数（侵入性太大）。
- * 底层 cache.ts / registry.ts 通过 isOfflineMode() 读取该环境变量。
- */
-// 嵌套离线作用域的引用计数：多个 withOfflineScope(true) 并发/嵌套时，
-// 只有最外层还原才恢复原环境变量，避免"写-删-写"互相覆盖导致状态残留
-let offlineScopeCount = 0;
-
-export function withOfflineScope(offline: boolean): () => void {
-    if (!offline) return () => {};
-    const previous = offlineScopeCount === 0 ? process.env[OFFLINE_ENV] : undefined;
-    offlineScopeCount++;
-    process.env[OFFLINE_ENV] = '1';
-    return () => {
-        // 防重入：重复调用同一 restore 不再递减，避免计数变负导致状态残留
-        if (offlineScopeCount <= 0) return;
-        offlineScopeCount--;
-        if (offlineScopeCount === 0) {
-            if (previous === undefined) delete process.env[OFFLINE_ENV];
-            else process.env[OFFLINE_ENV] = previous;
-        }
     };
 }
