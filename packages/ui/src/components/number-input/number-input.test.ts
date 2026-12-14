@@ -1,6 +1,8 @@
 import { mount } from '@vue/test-utils'
 import { computeAccessibleName } from 'dom-accessibility-api'
-import { vi, beforeEach } from 'vitest'
+import { vi, beforeEach, onTestFinished } from 'vitest'
+import { nextTick } from 'vue'
+import { prepareNativeFormReset } from '@/lib/native-form-reset'
 import NumberInput from './NumberInput.vue'
 
 const hapticsMocks = vi.hoisted(() => {
@@ -229,6 +231,120 @@ describe('NumberInput accessible name attributes', () => {
         labelledby.remove()
         updatedLabel.remove()
         description.remove()
+    })
+})
+
+describe('NumberInput 草稿与表单提交', () => {
+    function mountField(props: InstanceType<typeof NumberInput>['$props']) {
+        const form = document.createElement('form')
+        document.body.append(form)
+        const wrapper = mount(NumberInput, { attachTo: form, props: { name: 'quantity', locale: 'en-US', ...props } })
+        onTestFinished(() => {
+            wrapper.unmount()
+            form.remove()
+        })
+        const input = wrapper.get<HTMLInputElement>('[role="spinbutton"]')
+        const submitted = () => new FormData(form).get('quantity')
+        return { form, wrapper, input, submitted }
+    }
+
+    it('同轮提交后开始编辑，回传值只更新表单而保留新草稿', async () => {
+        const { input, wrapper, submitted } = mountField({ modelValue: 1 })
+        input.element.focus()
+        await input.setValue('8')
+        input.element.blur()
+        const accepted = wrapper.setProps({ modelValue: 8 })
+        input.element.value = '7'
+        await input.trigger('input')
+        await accepted
+        expect(input.element.value).toBe('7')
+        expect(submitted()).toBe('8')
+        await input.trigger('keydown', { key: 'Enter' })
+        expect(wrapper.emitted('update:modelValue')).toEqual([[8], [7]])
+    })
+
+    it('按当前区域解析小数并在格式变化时恢复已提交值', async () => {
+        const { input, wrapper, submitted } = mountField({ locale: 'de-DE', stepSnapping: false })
+        await input.setValue('1.234,5')
+        await input.trigger('blur')
+        expect(submitted()).toBe('1234.5')
+        await input.setValue('99')
+        await wrapper.setProps({ locale: 'en-US' })
+        expect(input.element.value).toBe('1,234.5')
+        await input.setValue('')
+        await input.trigger('blur')
+        expect(submitted()).toBe('')
+        expect(wrapper.emitted('update:modelValue')).toEqual([[1234.5], [null]])
+    })
+
+    it('表单重置使用精确初值，提交重置后立即键入的新草稿', async () => {
+        const { form, input, wrapper, submitted } = mountField({
+            defaultValue: 0.24, stepSnapping: false, formatOptions: { maximumFractionDigits: 1 },
+        })
+        const proxy = wrapper.get<HTMLInputElement>('[name="quantity"]').element
+        proxy.focus()
+        expect(document.activeElement).toBe(input.element)
+        await input.setValue('0.8')
+        await input.trigger('blur')
+        form.addEventListener('reset', event => prepareNativeFormReset(form, () => ({ value: 0.24 }), event))
+        form.reset()
+        expect(input.element.defaultValue).toBe('0.2')
+        expect(proxy.defaultValue).toBe('0.24')
+        await input.setValue('0.6')
+        await input.trigger('blur')
+        expect(submitted()).toBe('0.6')
+        expect(wrapper.emitted('update:modelValue')).toEqual([[0.8], [0.6]])
+    })
+
+    it('取消重置后保留草稿，重复确认同一数值只提交一次', async () => {
+        const { form, input, wrapper, submitted } = mountField({ defaultValue: 1 })
+        await input.setValue('5')
+        form.addEventListener('reset', event => event.preventDefault())
+        expect(form.dispatchEvent(new Event('reset', { bubbles: true, cancelable: true }))).toBe(false)
+        await nextTick()
+        expect(input.element.value).toBe('5')
+        expect(submitted()).toBe('1')
+        await input.trigger('keydown', { key: 'Enter' })
+        await input.trigger('blur')
+        expect(wrapper.emitted('update:modelValue')).toEqual([[5]])
+    })
+
+    it('连续步进从刚输入的草稿出发，达到最后一个对齐值后保持边界', async () => {
+        const { input, wrapper, submitted } = mountField({ defaultValue: 3, min: 0, max: 11, step: 3, layout: 'stacked' })
+        await input.setValue('8')
+        await input.trigger('keydown', { key: 'ArrowUp' })
+        expect(input.element.value).toBe('9')
+        expect(submitted()).toBe('9')
+        await input.trigger('keydown', { key: 'ArrowUp' })
+        await input.trigger('keydown', { key: 'Home' })
+        expect(submitted()).toBe('0')
+        await input.trigger('keydown', { key: 'End' })
+        await input.trigger('keydown', { key: 'ArrowDown' })
+        expect(submitted()).toBe('6')
+        expect(wrapper.emitted('update:modelValue')).toEqual([[9], [0], [9], [6]])
+    })
+
+    it('单独输入负号后失焦恢复已提交值，清空后从下界步进', async () => {
+        const { input, wrapper, submitted } = mountField({ defaultValue: 5, min: -2, stepSnapping: false })
+        await input.setValue('-')
+        await input.trigger('blur')
+        expect(input.element.value).toBe('5')
+        expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+        await input.setValue('')
+        await input.trigger('blur')
+        await input.trigger('keydown', { key: 'ArrowUp' })
+        expect(submitted()).toBe('-2')
+        expect(wrapper.emitted('update:modelValue')).toEqual([[null], [-2]])
+    })
+
+    it('只读状态保留数值，退出受控模式后恢复默认值', async () => {
+        const { input, wrapper, submitted } = mountField({ modelValue: 6, defaultValue: 2, readonly: true, min: 0 })
+        for (const key of ['ArrowUp', 'Home', 'Enter']) await input.trigger('keydown', { key })
+        expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+        expect(submitted()).toBe('6')
+        await wrapper.setProps({ modelValue: undefined, readonly: false })
+        expect(input.element.value).toBe('2')
+        expect(submitted()).toBe('2')
     })
 })
 
