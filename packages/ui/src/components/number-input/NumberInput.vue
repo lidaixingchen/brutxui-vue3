@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, toRef, useId, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, toRef, useId, useTemplateRef, watch } from 'vue'
 import {
     NumberFieldRoot,
     type NumberFieldRootProps,
@@ -58,11 +58,12 @@ const { value: currentValue, resetValue, updateValue, focusControl, bindFormRese
     initialNumber,
     restoreCommittedText,
 )
-const restoreText = ref(false)
+// 上一次 change 会在下一帧同步格式化文本，期间重新输入的草稿应优先显示。
 const draftText = ref<string>()
 const draftResetValue = ref<number | null>()
 const submittedField = useTemplateRef('submittedField')
 let parsedDraft: number | undefined
+let pendingCommit: number | null | undefined
 const locale = useRekaLocale(toRef(props, 'locale'))
 const numberFormatter = computed(() => new Intl.NumberFormat(locale.value, props.formatOptions))
 
@@ -85,7 +86,6 @@ const submittedResetField = computed(() => ({
 }))
 
 function restoreCommittedText() {
-    restoreText.value = true
     draftText.value = undefined
     draftResetValue.value = undefined
 }
@@ -104,7 +104,6 @@ function readResetValue() {
 
 function onInput(event: Event) {
     draftResetValue.value = isFormResetting() ? readResetValue() : undefined
-    restoreText.value = false
     draftText.value = (event.target as HTMLInputElement).value
 }
 
@@ -118,17 +117,22 @@ function readDraft(apply: () => void) {
 function onUserUpdate(value: number | null) {
     const committedValue = draftResetValue.value === undefined ? currentValue.value : draftResetValue.value
     if (Number.isNaN(value) || value === committedValue) return
+    restoreCommittedText()
+    pendingCommit = value
     updateValue(value)
     emit('update:modelValue', value)
+    void nextTick(() => { pendingCommit = undefined })
 }
 
 watch(currentValue, (value) => {
+    // 同一轮渲染中，已提交值的回传可晚于下一次输入。
+    if (value === pendingCommit) return
     if (resetting.value && value === draftResetValue.value) return
     restoreCommittedText()
 })
 
 watch(numberFormatter, (formatter, previous) => {
-    if (draftResetValue.value !== undefined
+    if (draftText.value !== undefined
         && JSON.stringify(formatter.resolvedOptions()) !== JSON.stringify(previous.resolvedOptions())) restoreCommittedText()
 })
 watch(() => props.modelValue, (current, previous) => {
@@ -244,7 +248,8 @@ const iconClasses = computed(() =>
 
                     <NumberFieldInput
                         v-native-form-value="{ current: textValue, initial: resetText, preserveCurrent: true, resetField: textResetField }"
-                        v-bind="restoreText || draftResetValue !== undefined ? { ...$attrs, value: draftText ?? textValue } : $attrs"
+                        v-bind="$attrs"
+                        :value="draftText ?? textValue"
                         :placeholder="resolvedPlaceholder"
                         :aria-label="ariaLabelledby ? undefined : ariaLabel"
                         :aria-labelledby="ariaLabelledby"
@@ -270,7 +275,8 @@ const iconClasses = computed(() =>
                 <template v-else>
                     <NumberFieldInput
                         v-native-form-value="{ current: textValue, initial: resetText, preserveCurrent: true, resetField: textResetField }"
-                        v-bind="restoreText || draftResetValue !== undefined ? { ...$attrs, value: draftText ?? textValue } : $attrs"
+                        v-bind="$attrs"
+                        :value="draftText ?? textValue"
                         :placeholder="resolvedPlaceholder"
                         :aria-label="ariaLabelledby ? undefined : ariaLabel"
                         :aria-labelledby="ariaLabelledby"

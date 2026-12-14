@@ -87,6 +87,60 @@ it('离开输入框时提交清空，后续输入仍按当前语言解析', asyn
 })
 
 it.each([
+    { layout: 'split', mode: '非受控', timing: '立即' },
+    { layout: 'stacked', mode: '受控', timing: '立即' },
+    { layout: 'stacked', mode: '非受控', timing: '更新后' },
+    { layout: 'split', mode: '受控', timing: '更新后' },
+] as const)('失焦后同一帧重新编辑，保留并提交最新草稿（$layout，$mode，$timing）', async ({ layout, mode, timing }) => {
+    const model = ref<number | null>(null)
+    const update = vi.fn((value: number | null) => { model.value = value })
+    const { field, input, formValue } = mountField({
+        layout,
+        get modelValue() { return mode === '受控' ? model.value : undefined },
+        'onUpdate:modelValue': update,
+    })
+    await field.fill('8')
+    input.blur()
+    if (timing === '更新后') await nextTick()
+    expect(update).toHaveBeenCalledExactlyOnceWith(8)
+    update.mockClear()
+
+    input.select()
+    expect(document.execCommand('insertText', false, '7')).toBe(true)
+    expect(input.value).toBe('7')
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+
+    expect(input.value).toBe('7')
+    expect(formValue()).toBe('8')
+    expect(update).not.toHaveBeenCalled()
+    input.blur()
+    expect(update).toHaveBeenCalledExactlyOnceWith(7)
+    await expect.element(field).toHaveAttribute('aria-valuenow', '7')
+    expect(formValue()).toBe('7')
+})
+
+it('父级在后续更新中设置先前提交的数值时覆盖当前草稿', async () => {
+    const model = ref(1)
+    const update = vi.fn()
+    const { field, input, formValue } = mountField({
+        get modelValue() { return model.value },
+        'onUpdate:modelValue': update,
+    })
+    await field.fill('8')
+    input.blur()
+    await nextTick()
+    expect(input.value).toBe('1')
+
+    await field.fill('7')
+    model.value = 8
+    await nextTick()
+    expect(input.value).toBe('8')
+    input.blur()
+    expect(update).toHaveBeenCalledExactlyOnceWith(8)
+    expect(formValue()).toBe('8')
+})
+
+it.each([
     { mode: '非受控', layout: 'split', value: 0.24, display: '0.2' },
     { mode: '受控', layout: 'stacked', value: 0.86, display: '0.9' },
     { mode: '无默认值', layout: 'split', value: null, display: '' },
