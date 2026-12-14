@@ -71,8 +71,13 @@ export function createComponentDoc(
     }
 }
 
+// 表格先分列，再解析行内格式。普通文本需要转义反斜杠，代码片段则原样保留。
+function tableProse(text: string): string {
+    return text.replaceAll('\\', '\\\\')
+}
+
 function cell(text: string): string {
-    return text.replace(/\r?\n/gu, ' ').replace(/\|/gu, '\\|')
+    return text.replace(/\r\n?|\n/gu, ' ').split('|').join('\\|')
 }
 
 function code(text: string): string {
@@ -134,7 +139,7 @@ export function renderComponentMarkdown(
     const file = component.source.file.replace(PACKAGE_PREFIX, '')
     const lines = [
         `# ${component.name}`, '', GENERATOR_MARK, '', `> ${description}`, '', '## 基本信息', '',
-        ...table(['属性', '值'], [['文件路径', code(file)], ['分类', category]]),
+        ...table(['属性', '值'], [['文件路径', code(file)], ['分类', tableProse(category)]]),
     ]
     for (const kind of API_KINDS) {
         const members = component.members.filter(member => member.kind === kind)
@@ -144,7 +149,8 @@ export function renderComponentMarkdown(
             const type = [code(member.type.text), ...references].join(' ')
             const fields = [code(member.name), type]
             if (kind === 'props') fields.push(member.required ? '是' : '否', formatDefault(member.default))
-            fields.push([member.description, ...member.notes, member.default?.fallback].filter(Boolean).join(' ') || '—')
+            const description = [member.description, ...member.notes, member.default?.fallback].filter(Boolean).join(' ')
+            fields.push(tableProse(description || '—'))
             return fields
         })
         lines.push(`## ${SECTION_LABELS[kind]}`, '', ...table(kind === 'props' ? PROPS_COLUMNS : ['名称', '类型', '说明'], rows))
@@ -184,7 +190,7 @@ function componentCategories(components: readonly ComponentDoc[]): Map<string, C
 function renderIndex(components: readonly ComponentDoc[], composables: readonly ComposableDoc[]): string {
     const lines = ['# BrutxUI API 文档', '', '## 组件', '']
     for (const [category, group] of componentCategories(components)) {
-        const rows = group.map(({ component, description }) => [`[${component.name}](./${COMPONENT_DIRECTORY}/${component.name}.md)`, description])
+        const rows = group.map(({ component, description }) => [`[${component.name}](./${COMPONENT_DIRECTORY}/${component.name}.md)`, tableProse(description)])
         lines.push(`### ${category}`, '', ...table(['组件', '说明'], rows))
     }
     lines.push('## 组合式函数', '', ...table(['名称', '公开导出'], composables.map(doc => [
