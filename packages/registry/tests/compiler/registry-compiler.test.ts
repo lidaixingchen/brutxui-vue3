@@ -108,16 +108,16 @@ describe('RegistryCompiler', () => {
             componentId: 'button',
             exports: [{ ...mockPublicProjection.button.exports[0], publicName }],
         });
-        const writeContract = (fs: DiskFileSystemAdapter | MemoryFileSystemAdapter, publicName: string) => fs.writeFile(
-            apiContractPath,
-            [
-                'export const API_CONTRACT = { entries: [{ id: "component:button", kind: "component" }] };',
-                `export const projectComponentExports = () => (${JSON.stringify(projectionFor(publicName))});`,
-            ].join('\n'),
-        );
+        const contract = `
+            export const API_CONTRACT = { entries: [{ id: "component:button", kind: "component" }] };
+            export const projectComponentExports = () => ({
+                componentId: "button",
+                exports: [{ source: "./Button.vue", sourceName: "default", publicName: "DiskButton", kind: "value" }],
+            });
+        `;
         try {
-            await writeContract(disk, 'DiskButton');
-            await writeContract(memory, 'MemoryButton');
+            await disk.writeFile(apiContractPath, contract);
+            await memory.writeFile(apiContractPath, 'throw new Error("Virtual contracts require an explicit projection");');
             expect(await loadPublicProjection(disk, contractPaths)).toEqual({ button: projectionFor('DiskButton') });
             await expect(loadPublicProjection(memory, contractPaths)).rejects.toThrow(/publicProjection/u);
 
