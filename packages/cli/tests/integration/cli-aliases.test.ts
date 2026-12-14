@@ -7,7 +7,7 @@ import { computeRegistryIntegrity } from 'brutx-shared-vue';
 import { CURRENT_CONFIG_VERSION, SCHEMA_URL } from '../../src/lib/constants.js';
 import type { AliasConfig, BrutxManifest, RegistryItem } from '../../src/lib/types.js';
 import { initializeViteFixture, installFixtureComponent } from './configured-project.js';
-import { localRegistry, runCli, runTestProcess, useTestProject, type TestProject } from './helpers.js';
+import { localRegistry, runCli, runNodeProcess, useTestProject, type TestProject } from './helpers.js';
 
 const tscPath = createRequire(import.meta.url).resolve('typescript/bin/tsc');
 const vitePath = path.join(path.dirname(createRequire(new URL('../../../ui/package.json', import.meta.url)).resolve('vite/package.json')), 'bin/vite.js');
@@ -211,14 +211,14 @@ describe('CLI consumer file projections', { timeout: 20000 }, () => {
             expect(await fs.pathExists(inProject(file)), `Installed file ${file}`).toBe(true);
         }
 
-        const compiled = await runTestProcess(project, process.execPath, [tscPath, '--noEmit', '--project', 'tsconfig.json']);
+        const compiled = await runNodeProcess(project, [tscPath, '--noEmit', '--project', 'tsconfig.json']);
         expect(compiled.code, compiled.stderr || compiled.stdout).toBe(0);
         if (options.baseUrl !== undefined || options.relativeSpecifiers) {
             await Promise.all([
                 fs.writeFile(inProject('index.html'), '<script type="module" src="/src/main.ts"></script>'),
                 fs.writeFile(inProject('src/main.ts'), `import { view } from '/${entry}';\nconsole.log(view);\n`),
             ]);
-            const built = await runTestProcess(project, process.execPath, [vitePath, 'build']);
+            const built = await runNodeProcess(project, [vitePath, 'build']);
             expect(built.code, built.stderr || built.stdout).toBe(0);
             expect(await fs.pathExists(inProject('dist/index.html'))).toBe(true);
         }
