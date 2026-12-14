@@ -60,8 +60,15 @@ interface RegistryItemRequest {
     requestedTag?: string;
 }
 
+function trimTrailingSeparators(source: string, separators = '/'): string {
+    let end = source.length;
+    while (end > 0 && separators.includes(source[end - 1])) end--;
+    return source.slice(0, end);
+}
+
 function sameRegistrySource(left: string, right: string): boolean {
-    return left.replace(/[/\\]+$/, '') === right.replace(/[/\\]+$/, '');
+    const pathSeparators = '/\\';
+    return trimTrailingSeparators(left, pathSeparators) === trimTrailingSeparators(right, pathSeparators);
 }
 
 function resolveLocalRegistryDirectory(source: string): string {
@@ -269,7 +276,7 @@ function fixedRegistryReference(source: string): { tag: string; version?: string
         if (VERSION_PATH.test(`/${rawRef}`)) return { tag: normalizeRegistryTag(rawRef), version: rawRef };
         return RAW_COMMIT_REF.test(rawRef) ? { tag: normalizeRegistryTag(rawRef) } : undefined;
     }
-    const version = source.replace(/\/+$/, '').match(VERSION_PATH)?.[1];
+    const version = trimTrailingSeparators(source).match(VERSION_PATH)?.[1];
     return version === undefined ? undefined : { tag: normalizeRegistryTag(version), version };
 }
 
@@ -298,7 +305,7 @@ function selectRegistrySource(baseSource: string, version?: string): RegistrySou
         const [, owner, repo, , rest] = rawPath;
         source = `https://raw.githubusercontent.com/${owner}/${repo}/${tag}/${rest}`;
     } else {
-        source = `${baseSource.replace(/\/+$/, '')}/${tag}`;
+        source = `${trimTrailingSeparators(baseSource)}/${tag}`;
     }
 
     return {
