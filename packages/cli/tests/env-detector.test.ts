@@ -144,6 +144,17 @@ describe('env-detector', () => {
     });
 
     describe('readTsConfig', () => {
+        it('substitutes a single literal capture and keeps valid fallback targets in order', async () => {
+            await fs.writeJson(`${cwd}/tsconfig.json`, {
+                compilerOptions: { paths: { '@web/*': ['./invalid/*/*', './src/*', './shared/index.ts'] } },
+            });
+            const config = await readTsConfig(cwd, fs);
+            expect(getTsConfigPathCandidates('@web/$&/card', cwd, config)).toEqual([
+                path.resolve(cwd, 'src/$&/card'),
+                path.resolve(cwd, 'shared/index.ts'),
+            ]);
+        });
+
         it.each([
             { specifier: '@workspace/config', manifest: { tsconfig: 'config/base.json' } },
             { specifier: '@workspace/config/config/base', manifest: {} },

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import fs from 'fs-extra';
 import { expect, it } from 'vitest';
-import { localRegistry, runCli, runTestProcess, useTestProject } from './helpers.js';
+import { localRegistry, runCli, runNodeProcess, useTestProject } from './helpers.js';
 
 it.for([
     { name: 'relative paths', consumer: 'tsconfig.json', template: false },
@@ -41,7 +41,7 @@ it.for([
         await fs.ensureSymlink(await fs.realpath(installed), path.join(root, 'node_modules', dependency), 'junction');
     }
 
-    const showConfig = await runTestProcess(project, process.execPath, [tsc, '-p', consumer, '--showConfig']);
+    const showConfig = await runNodeProcess(project, [tsc, '-p', consumer, '--showConfig']);
     expect(showConfig.code, showConfig.stderr || showConfig.stdout).toBe(0);
     const expectedTarget = template ? `${sourceDir.split(path.sep).join('/')}/*` : `${relativeSource}/*`;
     expect(JSON.parse(showConfig.stdout).compilerOptions.paths).toEqual({ [`${alias}/*`]: [expectedTarget] });
@@ -57,6 +57,6 @@ it.for([
     expect(await fs.readFile(path.join(sourceDir, `${variantsModule}.ts`), 'utf8'))
         .toContain(`from '${alias}/components/ui/button/shared-button-variants'`);
 
-    const typecheck = await runTestProcess(project, process.execPath, [tsc, '-p', consumer, '--noEmit']);
+    const typecheck = await runNodeProcess(project, [tsc, '-p', consumer, '--noEmit']);
     expect(typecheck.code, typecheck.stderr || typecheck.stdout).toBe(0);
 });

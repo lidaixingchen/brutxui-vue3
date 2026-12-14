@@ -1,4 +1,4 @@
-# 候选包依赖声明 {"dependencies":{"@inquirer/prompts":"^8.5.2","@vue/compiler-sfc":"^3.5.42","chalk":"^5.3.0","commander":"^15.0.0","diff":"^8.0.4","jiti":"^2.7.0","jsonc-parser":"^3.3.1","magic-string":"^0.30.21","minimatch":"^10.2.5","ora":"^9.4.0","parse5":"^8.0.1","semver":"^7.8.5","typescript":"^6.0.3","yaml":"^2.9.0"},"optionalDependencies":{},"peerDependencies":{},"peerDependenciesMeta":{},"bundleDependencies":[]}
+# 候选包依赖声明 {"dependencies":{"@inquirer/prompts":"^8.5.2","@vue/compiler-sfc":"^3.5.42","chalk":"^5.3.0","commander":"^15.0.0","diff":"^8.0.4","jiti":"^2.7.0","jsonc-parser":"^3.3.1","magic-string":"^0.30.21","minimatch":"^11.0.8","ora":"^9.4.0","parse5":"^8.0.1","semver":"^7.8.5","typescript":"^6.0.3","yaml":"^2.9.0"},"optionalDependencies":{},"peerDependencies":{},"peerDependenciesMeta":{},"bundleDependencies":[]}
 lockfileVersion: '9.0'
 
 settings:
@@ -192,6 +192,9 @@ packages:
     peerDependenciesMeta:
       '@types/node':
         optional: true
+
+  '@isaacs/nonrecursive-glob-match@1.1.0':
+    resolution: {integrity: sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw==}
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -740,9 +743,9 @@ packages:
     resolution: {integrity: sha512-VP79XUPxV2CigYP3jWwAUFSku2aKqBH7uTAapFWCBqutsbmDo96KY5o8uh6U+/YSIn5OxJnXp73beVkpqMIGhA==}
     engines: {node: '>=18'}
 
-  minimatch@10.2.6:
-    resolution: {integrity: sha512-vpLQEs+VLCr1nU0BXS07maYoFwlDAH0gngQuuttxIwutDFEMHq2blX+8vpgxDdK3J1PwjCJiep77OitTZ4Ll1A==}
-    engines: {node: 18 || 20 || >=22}
+  minimatch@11.0.13:
+    resolution: {integrity: sha512-TWcAlkmh2ownNpGJH476QHAIPg4OOf/tp1RsGS6xsvdc9xmrhRvImOZamqTrcW6z22e/DAuMnGwGPS0loIE88w==}
+    engines: {node: 20 || >=22}
 
   mute-stream@3.0.0:
     resolution: {integrity: sha512-dkEJPVvun4FryqBmZ5KhDo0K9iDXAwn08tMLDinNdRBNPcYEDiWYysLcc6k3mjTMlbP9KyylvRpd4wFtwrT9rw==}
@@ -1013,6 +1016,8 @@ snapshots:
 
   '@inquirer/type@4.2.1': {}
 
+  '@isaacs/nonrecursive-glob-match@1.1.0': {}
+
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
@@ -1275,7 +1280,7 @@ snapshots:
       jiti: 2.7.0
       jsonc-parser: 3.3.1
       magic-string: 0.30.21
-      minimatch: 10.2.6
+      minimatch: 11.0.13
       ora: 9.4.1
       parse5: 8.1.1
       semver: 7.8.6
@@ -1457,8 +1462,9 @@ snapshots:
 
   mimic-function@5.0.1: {}
 
-  minimatch@10.2.6:
+  minimatch@11.0.13:
     dependencies:
+      '@isaacs/nonrecursive-glob-match': 1.1.0
       brace-expansion: 5.1.0
 
   mute-stream@3.0.0: {}

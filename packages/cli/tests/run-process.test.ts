@@ -18,10 +18,12 @@ describe('runProcess', () => {
     it.runIf(process.platform !== 'win32' && existsSync(EXPECT))('lets a foreground command reopen and read its controlling terminal', { timeout: HARNESS_TIMEOUT_MS }, async () => {
         const program = new URL('../src/lib/run-process.ts', import.meta.url).href;
         const fixture = fileURLToPath(new URL('./fixtures/terminal-read.sh', import.meta.url));
+        const argument = '项目目录 (test folder)';
+        const previousNodeExecutable = 'project setting';
         const driver = `
             const { runProcess } = await import(process.argv[1]);
             console.log('TERMINAL_DRIVER_READY');
-            await runProcess('/bin/sh', [process.argv[2]], { stdio: 'pipe', onStdout: console.log, onStderr: console.error });
+            await runProcess('/bin/sh', [process.argv[2], process.argv[3]], { stdio: 'pipe', onStdout: console.log, onStderr: console.error });
         `;
         const terminal = String.raw`
             proc fail {stage reason} {
@@ -29,7 +31,7 @@ describe('runProcess', () => {
                 exit 1
             }
             set timeout ${STARTUP_TIMEOUT_SECONDS}
-            spawn -noecho $env(BRUTX_TEST_NODE) --import tsx --input-type=module -e $env(BRUTX_TEST_DRIVER) $env(BRUTX_TEST_PROGRAM) $env(BRUTX_TEST_FIXTURE)
+            spawn -noecho $env(BRUTX_TEST_NODE) --import tsx --input-type=module -e $env(BRUTX_TEST_DRIVER) $env(BRUTX_TEST_PROGRAM) $env(BRUTX_TEST_FIXTURE) $env(BRUTX_TEST_ARGUMENT)
             expect {
                 -exact TERMINAL_DRIVER_READY {}
                 timeout { fail startup "timed out waiting for the driver to load" }
@@ -54,7 +56,8 @@ describe('runProcess', () => {
         `;
         const child = spawn(EXPECT, ['-c', terminal], {
             env: { ...process.env, BRUTX_TEST_NODE: process.execPath, BRUTX_TEST_DRIVER: driver,
-                BRUTX_TEST_PROGRAM: program, BRUTX_TEST_FIXTURE: fixture },
+                BRUTX_TEST_PROGRAM: program, BRUTX_TEST_FIXTURE: fixture, BRUTX_TEST_ARGUMENT: argument,
+                BRUTX_TERMINAL_NODE: previousNodeExecutable },
             stdio: ['ignore', 'pipe', 'pipe'],
         });
         let output = '';
@@ -62,6 +65,8 @@ describe('runProcess', () => {
         child.stdout.on('data', chunk => { output += String(chunk); });
         const [code, signal] = await once(child, 'close');
         expect([code, signal], output).toEqual([0, null]);
+        expect(output).toContain(`TERMINAL_ARGUMENT ${argument}`);
+        expect(output).toContain(`TERMINAL_ENV ${previousNodeExecutable}`);
         expect(output).toContain('TERMINAL_ANSWER continue');
     });
 });

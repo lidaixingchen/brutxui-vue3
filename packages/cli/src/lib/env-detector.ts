@@ -381,7 +381,14 @@ export function getTsConfigPathCandidates(specifier: string, cwd: string, tsConf
 
     if (!targets?.length) return [];
     const baseDir = getTsConfigBaseDirectory(cwd, tsConfig) ?? tsConfig?.pathOrigins.paths ?? cwd;
-    return targets.map(target => path.resolve(baseDir, toPosixPath(wildcard ? target.replace('*', () => wildcard) : target)));
+    return targets.flatMap(target => {
+        const star = target.indexOf('*');
+        if (star !== target.lastIndexOf('*')) return [];
+        const candidate = wildcard && star >= 0
+            ? target.slice(0, star) + wildcard + target.slice(star + 1)
+            : target;
+        return [path.resolve(baseDir, toPosixPath(candidate))];
+    });
 }
 
 export async function getAliasFromTsConfig(cwd: string, fsAdapter: FileSystemAdapter = defaultDiskFs): Promise<AliasConfig | null> {

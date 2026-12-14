@@ -3,6 +3,7 @@ import { MemoryFileSystemAdapter } from 'brutx-shared-vue/fs';
 import { DEPENDENCY_GRAPH_JSON_FILENAME, INDEX_FILENAME, MANIFEST_FILENAME, computeRegistryIntegrity, computeRegistryManifestIntegrity } from 'brutx-shared-vue';
 import {
     RegistryClient,
+    getInstalledRegistryRequest,
     isComponentNotFoundError,
     isRegistrySecurityError,
     parseComponentSpecifier,
@@ -39,6 +40,28 @@ function createMockItem(name: string, overrides: Record<string, unknown> = {}) {
 }
 
 describe('registry component specifiers', () => {
+    it('keeps a recorded registry base across trailing path separators', () => {
+        const registryBaseSource = 'https://registry.example.com/custom///';
+        const entry = {
+            registryBaseSource,
+            registrySource: 'https://registry.example.com/custom/v1.2.0/\\/',
+            version: '1.2.0',
+            integrity: createMockItem('button').integrity,
+        };
+        expect(getInstalledRegistryRequest('button@2.0.0', entry)).toEqual({
+            specifier: 'button@2.0.0', sourceOverride: registryBaseSource,
+        });
+    });
+
+    it('recognizes a fixed version followed by repeated URL separators', () => {
+        const entry = {
+            registrySource: 'https://registry.example.com/custom/v1.2.0///',
+            version: '1.2.0',
+            integrity: createMockItem('button').integrity,
+        };
+        expect(() => getInstalledRegistryRequest('button@2.0.0', entry)).toThrow('without a recorded base registry');
+    });
+
     it.each(['button@', 'button@1.2.0@2.0.0', '@scope', '@scope/button@@2.0.0'])('rejects %s', specifier => {
         expect(() => parseComponentSpecifier(specifier)).toThrow('Invalid component specifier');
     });

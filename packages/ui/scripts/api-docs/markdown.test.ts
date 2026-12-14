@@ -45,6 +45,19 @@ it('Markdown 保留结构化类型、显式 undefined 和实例暴露成员', ()
     expect(markdown).toContain('| `ref` | `HTMLInputElement \\| null` | 输入元素 |')
 })
 
+it('表格保留行内代码与说明中的反斜杠，并将回车和换行收进同一行', () => {
+    const member = component.members[0]!
+    const example = {
+        ...member,
+        type: { ...member.type, text: String.raw`'C:\demo' | null` },
+        description: String.raw`路径 C:\demo\|示例` + '\r第二段\r\n第三段',
+    }
+    const markdown = renderComponentMarkdown(createComponentDoc({ ...component, members: [example] }, 'component:input'))
+    const row = markdown.split('\n').find(line => line.includes('`modelValue`'))
+    expect(row).toContain("`'C:\\demo' \\| null`")
+    expect(row).toContain(String.raw`路径 C:\\demo\\\|示例 第二段 第三段 |`)
+})
+
 it('索引、侧栏和类型汇总与公开页面同步，并清理失效页面', () => {
     const output = fs.mkdtempSync(path.join(os.tmpdir(), 'api-markdown-'))
     const componentDirectory = path.join(output, 'components')
