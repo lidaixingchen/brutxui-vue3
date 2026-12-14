@@ -28,7 +28,7 @@ function scopeMatchers(cwd: string, patterns: readonly string[], include: boolea
         const isDirectory = !/[.*?]/.test(path.basename(pattern));
         // TypeScript treats a plain directory in include as a recursive glob.
         const glob = include && isDirectory ? [relative, '**/*'].filter(Boolean).join('/') : relative;
-        return new Minimatch(glob.replace(/\[|\]/g, '\\$&'), { nonegate: true, nobrace: true, noext: true });
+        return new Minimatch(glob.replace(/[\\[\]]/gu, '\\$&'), { nonegate: true, nobrace: true, noext: true });
     });
 }
 

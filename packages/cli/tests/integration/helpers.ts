@@ -224,9 +224,8 @@ async function stopProcessTree(pid: number): Promise<void> {
     }
 }
 
-export function runTestProcess(
+export function runNodeProcess(
     project: CliProject,
-    executable: string,
     args: string[],
     options: RunOptions = {},
 ): Promise<CliResult> {
@@ -256,7 +255,8 @@ export function runTestProcess(
         let stderr = '';
         let termination: Promise<void> | undefined;
         let interrupted = false;
-        const child = spawn(executable, args, {
+        const child = spawn(process.execPath, args, {
+            shell: false,
             cwd: options.cwd ?? project.root,
             env,
             detached: process.platform !== 'win32',
@@ -299,7 +299,7 @@ export async function runCli(project: CliProject, args: string[], options?: RunO
     if (!(await fs.pathExists(cliEntry))) {
         throw new Error(`CLI build output does not exist: ${cliEntry}. Run pnpm --filter brutx-vue build first.`);
     }
-    return runTestProcess(project, process.execPath, [cliEntry, ...args], options);
+    return runNodeProcess(project, [cliEntry, ...args], options);
 }
 
 export async function readInstallLog(project: TestProject): Promise<Array<{ command: string; args: string[]; cwd: string }>> {
