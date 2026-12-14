@@ -76,7 +76,7 @@ export function findExampleRegions(content) {
 }
 
 export function isCompleteVueExample({ language, source }) {
-  return language === 'vue' && /<script(?:\s|>)/.test(source) && /<template(?:\s|>)/.test(source)
+  return language === 'vue' && /<script(?:\s|>)/i.test(source) && /<template(?:\s|>)/i.test(source)
 }
 
 export function isBrutxComponentExample(block) {
@@ -117,7 +117,12 @@ export function createExampleChecker({ api, registry }) {
     }
     if (!['vue', 'ts', 'typescript', 'js', 'javascript'].includes(language)) return issues
     const vue = language === 'vue'
-    const fragment = vue && !/^\s*<(script|template)(?:\s|>)/.test(source)
+    const firstBlock = vue && source.match(/^\s*<(script|template)(?:\s|>)/i)?.[1]
+    if (firstBlock && firstBlock !== firstBlock.toLowerCase()) {
+      report(`Vue 示例的顶层标签应写为 <${firstBlock.toLowerCase()}>`)
+      return issues
+    }
+    const fragment = vue && !firstBlock
     const session = parseSource({
       filename: vue ? 'example.vue' : 'example.ts',
       source: fragment ? `<template>${source}</template>` : source,

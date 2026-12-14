@@ -60,6 +60,18 @@ const Lazy = defineAsyncComponent(() => import('./Lazy.vue'))
   assert.equal(checkThemeNames('var(--brutal-shadow-offset)').length, 1)
 })
 
+test('识别大小写混用的 Vue 示例块并提示正确的顶层标签', () => {
+  const script = '<SCRIPT setup>import { Button } from "brutx-ui-vue/button"</SCRIPT>'
+  const template = '<Template><Button /></Template>'
+  for (const [source, tag] of [[script + template, 'script'], [template + script, 'template']]) {
+    const block = { language: 'vue', line: 3, source: '  ' + source }
+    assert.equal(isCompleteVueExample(block), true)
+    assert.equal(isBrutxComponentExample(block), true)
+    assert.deepEqual(check(block), [{ line: 3, message: `Vue 示例的顶层标签应写为 <${tag}>` }])
+  }
+  assert.equal(isCompleteVueExample({ language: 'vue', source: '<ScriptPanel />' + template }), false)
+})
+
 test('代码围栏保留实际行号，引用片段与示例文本分开解析', () => {
   const { blocks, includes } = extractExamples([
     '# 示例', '~~~~md', '```ts', '<<< @/.vitepress/examples/inside.ts', '```', '~~~~',
