@@ -48,7 +48,7 @@
         "jiti": "^2.7.0",
         "jsonc-parser": "^3.3.1",
         "magic-string": "^0.30.21",
-        "minimatch": "^10.2.5",
+        "minimatch": "^11.0.8",
         "ora": "^9.4.0",
         "parse5": "^8.0.1",
         "semver": "^7.8.5",
@@ -61,7 +61,7 @@
         "@types/fs-extra": "^11.0.4",
         "@types/node": "^25.9.1",
         "@types/semver": "^7.8.0",
-        "@vitest/coverage-v8": "^4.1.11",
+        "@vitest/coverage-v8": "^4.1.12",
         "ajv": "8.20.0",
         "ajv-formats": "3.0.1",
         "ajv-formats-draft2019": "1.6.1",
@@ -73,7 +73,7 @@
         "tsx": "^4.22.4",
         "typescript": "^6.0.3",
         "typescript-eslint": "^8.60.1",
-        "vitest": "^4.1.11"
+        "vitest": "^4.1.12"
     },
     "keywords": [
         "brutx-vue",
