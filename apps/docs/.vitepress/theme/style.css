@@ -80,6 +80,7 @@
     --vp-home-hero-image-filter: none;
 
     /* --- Nav --- */
+    --docs-layout-border-width: 4px;
     --vp-nav-height: 72px;
     --vp-nav-bg-color: rgba(255, 255, 255, 0.95);
 
@@ -166,17 +167,20 @@
    ============================================ */
 
 .VPNav {
-    border-bottom: 4px solid var(--brutal-border-color) !important;
+    border-bottom: var(--docs-layout-border-width) solid var(--brutal-border-color) !important;
     backdrop-filter: none !important;
     padding-right: var(--scrollbar-width, 0px) !important;
 }
 
-.VPNavBar {
+/* 页头的通栏底边统一分隔导航与正文。 */
+.VPNavBar,
+.VPNavBar .wrapper,
+.VPNavBarTitle.has-sidebar .title {
     border-bottom: none !important;
 }
 
-.VPNavBar .wrapper {
-    border-bottom: none !important;
+.VPNavBar > .divider {
+    display: none;
 }
 
 /* Kill VitePress default background transitions */
@@ -215,40 +219,17 @@
     background-color: var(--brutal-muted) !important;
 }
 
-/* Divider between nav sections */
-.VPNavBar .divider {
-    height: 0 !important;
-}
-
-.VPNavBar .divider-line {
-    height: 4px !important;
-    background-color: var(--brutal-border-color) !important;
-}
-
 /* ============================================
    SIDEBAR — Sharp, bold navigation
    ============================================ */
 
 .VPSidebar {
-    border-right: 4px solid var(--brutal-border-color) !important;
+    border-right: var(--docs-layout-border-width) solid var(--brutal-border-color) !important;
     background-color: var(--vp-sidebar-bg-color) !important;
     padding-top: 0 !important;
 }
 
-@media (min-width: 960px) {
-    .VPSidebar {
-        padding-top: var(--vp-nav-height) !important;
-    }
-}
-
-@media (min-width: 1440px) {
-    .VPSidebar {
-        padding-left: max(32px, calc((100% - var(--scrollbar-width, 0px) - (var(--vp-layout-max-width) - 64px)) / 2)) !important;
-        width: calc((100% - var(--scrollbar-width, 0px) - (var(--vp-layout-max-width) - 64px)) / 2 + var(--vp-sidebar-width) - 32px) !important;
-    }
-}
-
-/* Colored accent bar at top of sidebar */
+/* 移动端抽屉顶部的品牌色条 */
 .VPSidebar::before {
     content: '';
     display: block;
@@ -265,6 +246,25 @@
     position: sticky;
     top: 0;
     z-index: 10;
+}
+
+@media (min-width: 960px) {
+    /* 桌面侧栏的滚动区域从固定页头底边下方开始。 */
+    .VPSidebar {
+        top: calc(var(--vp-layout-top-height, 0px) + var(--vp-nav-height) + var(--docs-layout-border-width)) !important;
+    }
+
+    .VPSidebar .curtain,
+    .VPSidebar::before {
+        display: none;
+    }
+}
+
+@media (min-width: 1440px) {
+    .VPSidebar {
+        padding-left: max(32px, calc((100% - var(--scrollbar-width, 0px) - (var(--vp-layout-max-width) - 64px)) / 2)) !important;
+        width: calc((100% - var(--scrollbar-width, 0px) - (var(--vp-layout-max-width) - 64px)) / 2 + var(--vp-sidebar-width) - 32px) !important;
+    }
 }
 
 /* Hide VitePress default left indicator */
@@ -1056,12 +1056,8 @@
         box-shadow: var(--shadow-brutal-sm);
     }
 
-    .VPSidebar {
-        border-right-width: 3px !important;
-    }
-
-    .VPNav {
-        border-bottom-width: 3px !important;
+    :root {
+        --docs-layout-border-width: 3px;
     }
 }
 

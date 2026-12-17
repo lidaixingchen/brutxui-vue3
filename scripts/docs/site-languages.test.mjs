@@ -138,24 +138,59 @@ test('中英文指南正文的站内链接和标题指向构建后的页面', as
     t.diagnostic(`核对 ${checked} 个站内链接与标题`)
 })
 
-test('桌面、窄屏和移动端的换语言菜单在水合后可用', { timeout: 60_000 }, async () => {
+function launchSiteBrowser() {
     const require = createRequire(new URL('../../packages/ui/package.json', import.meta.url))
     const { chromium } = require('playwright')
     const executablePath = process.env.DOCS_CHROME_PATH || process.env.BRUTX_CHROMIUM_EXECUTABLE
-    const browser = await chromium.launch(executablePath ? { executablePath } : { channel: 'chrome' })
+    return chromium.launch(executablePath ? { executablePath } : { channel: 'chrome' })
+}
 
+async function createSitePage(browser, viewport) {
+    const page = await browser.newPage({ viewport })
+    await page.route('**/*', (route) => new URL(route.request().url()).origin === url('').origin
+        ? route.continue()
+        : route.abort())
+    return page
+}
+
+test('桌面组件页的页头只显示一条底边，侧栏在下方独立滚动', async t => {
+    const browser = await launchSiteBrowser()
+    t.after(() => browser.close())
+    const page = await createSitePage(browser)
+    assert.equal((await page.goto(url(component('', 'button')).href)).status(), 200)
+    await page.locator('.VPSidebar').waitFor()
+
+    const layout = await page.evaluate(() => {
+        const header = document.querySelector('.VPNav')
+        const title = header.querySelector('.VPNavBarTitle .title')
+        const sidebar = document.querySelector('.VPSidebar')
+        sidebar.scrollTo({ top: sidebar.clientHeight, behavior: 'instant' })
+        return {
+            headerBottom: header.getBoundingClientRect().bottom,
+            headerBorder: getComputedStyle(header).borderBottomWidth,
+            titleBorder: getComputedStyle(title).borderBottomWidth,
+            sidebarTop: sidebar.getBoundingClientRect().top,
+            sidebarScroll: sidebar.scrollTop,
+        }
+    })
+    assert.ok(parseFloat(layout.headerBorder) > 0, '页头保留通栏底边')
+    assert.equal(layout.titleBorder, '0px', '品牌标题与页头共用底边')
+    assert.equal(await page.locator('.VPNavBar .divider-line').isVisible(), false, '导航栏共用页头底边')
+    assert.equal(layout.sidebarTop, layout.headerBottom, '侧栏滚动区域紧接页头底边')
+    assert.ok(layout.sidebarScroll > 0, '侧栏可独立滚动')
+})
+
+test('桌面、窄屏和移动端的换语言菜单在水合后可用', { timeout: 60_000 }, async () => {
+    const browser = await launchSiteBrowser()
     try {
         for (const [width, selector, mobile] of [
             [1440, '.VPNavBarTranslations', false],
             [1024, '.VPNavBarExtra', false],
             [390, '.VPNavScreenTranslations', true],
         ]) {
-            const page = await browser.newPage({ viewport: { width, height: 900 } })
+            const page = await createSitePage(browser, { width, height: 900 })
             const pageErrors = []
             page.on('pageerror', (error) => pageErrors.push(error.message))
-            await page.route('**/*', (route) => new URL(route.request().url()).origin === url('').origin
-                ? route.continue()
-                : route.abort())
 
             async function visit(path) {
                 assert.equal((await page.goto(url(path).href)).status(), 200)
