@@ -81,7 +81,7 @@ export const sliderThumbVariants = cva(
 )
 
 export const sliderThumbNotchVariants = cva(
-    'pointer-events-none rounded-brutal bg-brutal-fg/70',
+    'pointer-events-none rounded-brutal bg-brutal-fg/70 forced-colors:forced-color-adjust-none forced-colors:bg-[ButtonText]',
     {
         variants: {
             orientation: {
@@ -113,7 +113,7 @@ export type SliderThumbNotchVariantProps = VariantProps<typeof sliderThumbNotchV
 
 export const sliderRangeVariants = cva(
     [
-        'absolute',
+        'absolute forced-colors:forced-color-adjust-none forced-colors:bg-[Highlight]',
     ],
     {
         variants: {
@@ -137,7 +137,10 @@ export const sliderRangeVariants = cva(
 )
 
 export const sliderMarkVariants = cva(
-    ['absolute bg-brutal-fg/60 pointer-events-none'],
+    [
+        'absolute bg-brutal-fg/60 pointer-events-none',
+        'forced-colors:forced-color-adjust-none forced-colors:bg-[CanvasText] forced-colors:outline forced-colors:outline-[Canvas]',
+    ],
     {
         variants: {
             orientation: {

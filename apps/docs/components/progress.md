@@ -49,7 +49,7 @@ const progress = ref(75)
 
 ### 不确定状态
 
-当无法确定具体进度时，设置 `indeterminate` 为 `true`，进度条会忽略 `modelValue`，指示器以 CSS 动画在轨道内循环滑动。
+当无法确定具体进度时，设置 `indeterminate` 为 `true`，进度条会忽略 `modelValue`。指示器沿阅读方向循环滑动。开启“减少动态效果”时，待定色块静止居中。已知进度始终从阅读起点填充，在 `dir="rtl"` 区域内从右向左增长。
 
 ```vue
 <script setup>

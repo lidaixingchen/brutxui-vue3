@@ -50,7 +50,7 @@ const progress = ref(75)
 
 ### Indeterminate State
 
-When the exact progress cannot be determined, set `indeterminate` to `true`. The progress bar will ignore `modelValue` and the indicator will cycle with a CSS animation along the track.
+Set `indeterminate` to `true` when progress is unknown. The indicator ignores `modelValue` and moves along the track in the reading direction. With reduced motion enabled, it stays centered. Determinate progress fills from the start of the line, growing from right to left inside a `dir="rtl"` container.
 
 ```vue
 <script setup>

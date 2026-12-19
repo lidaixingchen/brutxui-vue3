@@ -7,6 +7,8 @@ description: 开关选择器组件，用于快捷切换 true/false 布尔值状�
 
 基于 reka-ui 的 Switch 原语构建的新粗野主义风格滑动开关，采用粗边框、固定硬阴影与实心滑钮，支持 v-model。
 
+滑钮跟随所在区域的阅读方向。在 `dir="rtl"` 容器中，关闭时位于右侧，开启时位于左侧。
+
 ## 预览
 
 <ComponentPreview>

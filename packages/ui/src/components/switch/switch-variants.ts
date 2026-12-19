@@ -42,18 +42,20 @@ export const switchThumbVariants = cva(
     [
         'pointer-events-none flex items-center justify-center',
         'size-[var(--switch-thumb-size)] bg-current rounded-brutal',
-        'data-[state=unchecked]:translate-x-[var(--switch-thumb-gap)]',
-        'data-[state=checked]:translate-x-[calc(var(--switch-track-width)-var(--switch-thumb-size)-var(--brutal-border-width)*2-var(--switch-thumb-gap))]',
-        'transition-[translate] duration-[var(--switch-thumb-duration)] ease-brutal-snap motion-reduce:transition-none',
+        '[--switch-thumb-offset:var(--switch-thumb-gap)]',
+        'data-[state=checked]:[--switch-thumb-offset:calc(var(--switch-track-width)-var(--switch-thumb-size)-var(--brutal-border-width)*2-var(--switch-thumb-gap))]',
+        'relative [inset-inline-start:var(--switch-thumb-offset)]',
+        'forced-colors:forced-color-adjust-none forced-colors:bg-[ButtonText] forced-colors:data-[state=checked]:bg-[Highlight]',
+        'transition-[inset-inline-start] duration-[var(--switch-thumb-duration)] ease-brutal-snap motion-reduce:transition-none',
     ],
 )
 
 export const switchLabelVariants = cva(
-    'font-mono text-[10px] font-black leading-none',
+    'font-mono text-[10px] font-black leading-none forced-colors:text-[HighlightText]',
     {
         variants: {
             variant: {
-                unchecked: 'text-brutal-bg',
+                unchecked: 'text-brutal-bg forced-colors:text-[ButtonFace]',
                 default: 'text-brutal-success',
                 primary: 'text-brutal-primary',
                 secondary: 'text-brutal-secondary',

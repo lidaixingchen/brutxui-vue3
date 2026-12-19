@@ -55,7 +55,7 @@ const indicatorClasses = computed(() =>
 
 const indicatorStyle = computed(() => {
     if (props.indeterminate) return undefined
-    return { transform: `translateX(-${100 - percentage.value}%)` }
+    return { insetInlineStart: `${percentage.value - 100}%` }
 })
 
 const sanitizedMax = computed(() =>

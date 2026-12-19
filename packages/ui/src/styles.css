@@ -465,10 +465,10 @@
 
     @keyframes indeterminate {
         0% {
-            transform: translateX(-100%);
+            inset-inline-start: -50%;
         }
         100% {
-            transform: translateX(200%);
+            inset-inline-start: 100%;
         }
     }
 
@@ -864,6 +864,11 @@
        Reduced Motion Support
        ============================================ */
     @media (prefers-reduced-motion: reduce) {
+        /* 静止时居中显示待定色块，避免与完成一半的进度混淆。 */
+        html:not([data-allow-motion="true"]) .animate-indeterminate {
+            margin-inline: auto;
+        }
+
         /* 与 preflight 全局兜底保持同一 opt-out 语义：html[data-allow-motion="true"] 时恢复动画 */
         html:not([data-allow-motion="true"]) .animate-brutal-badge-pulse,
         html:not([data-allow-motion="true"]) .animate-brutal-stamp,

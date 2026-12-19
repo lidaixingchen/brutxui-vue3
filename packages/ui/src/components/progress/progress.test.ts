@@ -36,11 +36,11 @@ describe('Progress', () => {
         const indicator = wrapper.find('.bg-brutal-primary')
         expect(indicator.exists()).toBe(true)
         const style = indicator.attributes('style')
-        expect(style).toContain('translateX(-50%)')
+        expect(style).toContain('inset-inline-start: -50%')
 
         await wrapper.setProps({ modelValue: 75 } as any)
         const updatedStyle = indicator.attributes('style')
-        expect(updatedStyle).toContain('translateX(-25%)')
+        expect(updatedStyle).toContain('inset-inline-start: -25%')
     })
 
     it('shows full progress at 100%', () => {
@@ -50,7 +50,7 @@ describe('Progress', () => {
         })
         const indicator = wrapper.find('.bg-brutal-primary')
         const style = indicator.attributes('style')
-        expect(style).toContain('translateX(-0%)')
+        expect(style).toContain('inset-inline-start: 0%')
     })
 
     it('shows zero progress at 0', () => {
@@ -60,7 +60,7 @@ describe('Progress', () => {
         })
         const indicator = wrapper.find('.bg-brutal-primary')
         const style = indicator.attributes('style')
-        expect(style).toContain('translateX(-100%)')
+        expect(style).toContain('inset-inline-start: -100%')
     })
 
     it('applies custom class', () => {
@@ -93,7 +93,7 @@ describe('Progress', () => {
             expect(indicator.classes()).toContain('w-1/2')
         })
 
-        it('does not apply transform style to indicator when indeterminate=true', () => {
+        it('leaves the pending indicator position to its animation', () => {
             const wrapper = mount(Progress, {
                 props: { indeterminate: true, modelValue: 50 },
                 attachTo: document.body,
@@ -228,7 +228,7 @@ describe('Progress', () => {
                 attachTo: document.body,
             })
             const indicator = wrapper.find('.bg-brutal-primary')
-            expect(indicator.attributes('style')).toContain('translateX(-100%)')
+            expect(indicator.attributes('style')).toContain('inset-inline-start: -100%')
             const label = wrapper.find('span.absolute.inset-0')
             expect(label.text()).toBe('0%')
         })

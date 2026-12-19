@@ -1,0 +1,114 @@
+import { afterEach, expect, it } from 'vitest'
+import { cdp, userEvent } from 'vitest/browser'
+import { h, ref } from 'vue'
+import Progress from '@/components/progress/Progress.vue'
+import Slider from '@/components/slider/Slider.vue'
+import Switch from '@/components/switch/Switch.vue'
+import { mount } from './browser-mount'
+import '../../dist/styles.css'
+
+const session = () => cdp() as unknown as {
+    send(method: string, params: Record<string, unknown>): Promise<unknown>
+}
+let wrapper: ReturnType<typeof mount> | undefined
+
+afterEach(async () => {
+    wrapper?.unmount()
+    wrapper = undefined
+    await session().send('Emulation.setEmulatedMedia', { features: [] })
+})
+
+it.each(['ltr', 'rtl'] as const)('开关和进度条遵循最近的 %s 排版方向', async (dir) => {
+    const checked = ref(false)
+    const outer = dir === 'rtl' ? 'ltr' : 'rtl'
+    const progress = 25
+    wrapper = mount({
+        render: () => h('div', { dir: outer }, [
+            h('section', { dir }, [
+                h(Switch, {
+                    ariaLabel: '通知',
+                    modelValue: checked.value,
+                    'onUpdate:modelValue': (value: boolean) => { checked.value = value },
+                }),
+                h(Progress, { modelValue: progress, 'aria-label': '进度' }),
+            ]),
+        ]),
+    })
+    const toggle = wrapper.element.querySelector<HTMLElement>('[role="switch"]')!
+    const thumb = toggle.querySelector('[data-slot="switch-thumb"]')!
+    const gaps = () => {
+        const track = toggle.getBoundingClientRect()
+        const rect = thumb.getBoundingClientRect()
+        const left = rect.left - track.left
+        const right = track.right - rect.right
+        return dir === 'rtl' ? [right, left] : [left, right]
+    }
+    const [start, end] = gaps()
+    expect(start).toBeGreaterThan(0)
+    expect(start).toBeLessThan(end)
+    toggle.focus()
+    await userEvent.keyboard('[Space]')
+    await expect.element(toggle).toHaveAttribute('aria-checked', 'true')
+    await expect.poll(gaps).toEqual([end, start])
+
+    const bar = wrapper.element.querySelector<HTMLElement>('[role="progressbar"]')!
+    const track = bar.getBoundingClientRect()
+    const fill = bar.firstElementChild!.getBoundingClientRect()
+    const visible = dir === 'rtl' ? track.right - fill.left : fill.right - track.left
+    expect(visible - bar.clientLeft).toBeCloseTo(bar.clientWidth * progress / 100, 0)
+})
+
+it('强制颜色下开关滑钮、进度填充和滑块选区均可辨认', async () => {
+    await session().send('Emulation.setEmulatedMedia', {
+        features: [{ name: 'forced-colors', value: 'active' }, { name: 'prefers-reduced-motion', value: 'reduce' }],
+    })
+    wrapper = mount({
+        render: () => h('div', [
+            h(Switch, { ariaLabel: '通知', showLabels: true }),
+            h(Switch, { ariaLabel: '同步', modelValue: true }),
+            h(Progress, { modelValue: 60, pattern: 'hazard', 'aria-label': '进度' }),
+            h(Slider, { modelValue: [20, 60], marks: [40], ariaLabel: '时间范围' }),
+        ]),
+    })
+    const root = wrapper.element
+    const background = (element: Element) => getComputedStyle(element).backgroundColor
+    for (const thumb of root.querySelectorAll('[data-slot="switch-thumb"]')) {
+        expect(background(thumb)).not.toBe(background(thumb.parentElement!))
+        if (thumb.firstElementChild) expect(getComputedStyle(thumb.firstElementChild).color).not.toBe(background(thumb))
+    }
+    const progress = root.querySelector('[role="progressbar"]')!
+    const indicator = progress.firstElementChild!
+    expect(background(indicator)).not.toBe(background(progress))
+    expect(getComputedStyle(indicator).backgroundImage).toBe('none')
+    const mark = root.querySelector('[data-slider-mark]')!
+    const track = mark.parentElement!
+    expect(background(track.firstElementChild!)).not.toBe(background(track))
+    expect(background(mark)).not.toBe(background(track))
+    const notch = root.querySelector('[data-slider-thumb-notch]')!
+    expect(background(notch)).not.toBe(background(notch.parentElement!))
+})
+
+it.each(['ltr', 'rtl'] as const)('%s 待定进度沿阅读方向滑动，减少动态效果时静止居中', async dir => {
+    const motion = (value: string) => session().send('Emulation.setEmulatedMedia', {
+        features: [{ name: 'prefers-reduced-motion', value }],
+    })
+    await motion('no-preference')
+    wrapper = mount(Progress, { props: { indeterminate: true, dir, 'aria-label': '上传中' } })
+    const bar = wrapper.element
+    const fill = bar.firstElementChild!
+    const animation = fill.getAnimations().find(item => item instanceof CSSAnimation)!
+    animation.pause()
+    const duration = Number(animation.effect!.getComputedTiming().duration)
+    const position = (fraction: number) => {
+        animation.currentTime = duration * fraction
+        return fill.getBoundingClientRect().left
+    }
+    const delta = position(0.75) - position(0.25)
+    expect(Math.sign(delta)).toBe(dir === 'ltr' ? 1 : -1)
+    await motion('reduce')
+    await expect.poll(() => fill.getAnimations().length).toBe(0)
+    const track = bar.getBoundingClientRect()
+    const rect = fill.getBoundingClientRect()
+    expect(rect.width).toBeGreaterThan(0)
+    expect(rect.left - track.left).toBeCloseTo(track.right - rect.right, 0)
+})

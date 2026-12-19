@@ -8,6 +8,8 @@ translated: true
 
 A Neo-Brutalism sliding switch built on reka-ui's Switch primitive, featuring a bold border, a fixed hard shadow, and a solid thumb, with v-model support.
 
+The thumb follows the reading direction of its container. Inside `dir="rtl"`, the thumb sits on the right when off and moves to the left when on.
+
 ## Demo
 
 <ComponentPreview>
