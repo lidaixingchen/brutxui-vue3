@@ -290,7 +290,7 @@ function getDayEvents(day: { date?: Date; startDate?: Date }) {
                                 {{ day.label }}
                             </span>
                         </div>
-                        <div class="flex flex-col gap-1 w-full items-stretch" data-testid="calendar-event-list">
+                        <div class="flex flex-col gap-1 w-full items-stretch forced-colors:forced-color-adjust-auto" data-testid="calendar-event-list">
                             <template v-for="(event, index) in getDayEvents(day)" :key="`${event.title}-${index}`">
                                 <KeepAlive v-if="eventRenderer">
                                     <component :is="eventRenderer(event)" v-if="!disabled" />
@@ -440,7 +440,7 @@ fieldset:disabled > .brutx-calendar :is(.vc-title, .vc-day-content) {
     justify-content: center;
 }
 
-/* Mode card custom overrides to make weeks stretch and days auto-resize */
+/* 卡片模式下整行共享事件内容撑开的高度。 */
 .brutx-calendar.mode-card {
     width: 100%;
     max-width: 100%;
@@ -465,5 +465,15 @@ fieldset:disabled > .brutx-calendar :is(.vc-title, .vc-day-content) {
 .brutx-calendar.mode-card .vc-day-content {
     width: 100%;
     height: auto;
+    align-items: stretch;
+    justify-content: flex-start;
+}
+
+.brutx-calendar.mode-card .vc-highlight:is(.brutal-selected, .brutal-range) {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    border: none;
+    box-shadow: none;
 }
 </style>

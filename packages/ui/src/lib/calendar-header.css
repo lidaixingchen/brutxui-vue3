@@ -83,11 +83,11 @@
 }
 
 @media (forced-colors: active) {
-    .brutx-calendar:not(.mode-card) .vc-day-content[aria-pressed="false"]:not([aria-current], .brutal-range-content) {
+    .brutx-calendar:not(.mode-card) .vc-day-content:not([aria-current], .brutal-selected-content, .brutal-week-range-content, .brutal-range-content) {
         border-color: Canvas;
     }
 
-    :is(.brutx-calendar.vc-container, .brutx-calendar .vc-container) .vc-day-content:is([aria-pressed="true"], .brutal-range-content) {
+    :is(.brutx-calendar.vc-container, .brutx-calendar .vc-container) .vc-day-content:is(.brutal-selected-content, .brutal-week-range-content, .brutal-range-content) {
         forced-color-adjust: none;
         background-color: Highlight;
         color: HighlightText;

@@ -75,6 +75,32 @@ describe('Calendar narrow layout', () => {
         }
         expect(title.getBoundingClientRect().left).toBe(toolbarLeft)
     })
+
+    it('选中日程卡片时底色覆盖日期和事件，日期在同一行内对齐', async () => {
+        const start = new Date(2026, 4, 8)
+        const end = new Date(2026, 4, 15)
+        wrapper = mount(defineComponent({
+            render: () => h('div', { class: 'dark' }, [
+                h(Calendar, {
+                    mode: 'card',
+                    isRange: true,
+                    modelValue: [start, end],
+                    events: [{ date: start, title: '设计复审' }],
+                }),
+            ]),
+        }))
+        const cell = (day: number) => wrapper!.element.querySelector<HTMLElement>(`.vc-day.day-${day}.in-month`)!
+        await vi.waitFor(() => expect(cell(start.getDate())?.querySelector('.brutal-selected')).toBeTruthy())
+        const first = cell(start.getDate())
+        const next = cell(start.getDate() + 1)
+        const top = (date: HTMLElement) => date.querySelector('.vc-day-content span')!.getBoundingClientRect().top
+        expect(top(first)).toBeCloseTo(top(next), 0)
+        for (const date of [first, next, cell(end.getDate())]) {
+            const box = date.getBoundingClientRect()
+            const fills = Array.from(date.querySelectorAll('.brutal-selected'), el => el.getBoundingClientRect())
+            expect(fills.some(rect => rect.width >= box.width && rect.height >= box.height)).toBe(true)
+        }
+    })
 })
 
 const displayDate = new Date(2026, 11, 15)
@@ -158,6 +184,25 @@ describe('Calendar navigation', () => {
         await expect.element(page.getByRole('button', { name: 'Previous month' })).toHaveFocus()
         await userEvent.keyboard('{Enter}')
         await expect.poll(monthTitle).toBe('November 2026')
+    })
+
+    it('禁用日历在高对比度下保留选中标记和分组语义', async () => {
+        wrapper = mount(Calendar, { props: { modelValue: displayDate, disabled: true } })
+        const selected = () => wrapper!.element.querySelector<HTMLElement>('.brutal-selected-content')
+        await vi.waitFor(() => expect(selected()).toBeTruthy())
+        const session = cdp() as unknown as {
+            send(method: string, params: Record<string, unknown>): Promise<unknown>
+        }
+        await session.send('Emulation.setEmulatedMedia', { features: [{ name: 'forced-colors', value: 'active' }] })
+        try {
+            const target = selected()!
+            expect(target.getAttribute('role')).toBe('group')
+            expect(target.hasAttribute('aria-pressed')).toBe(false)
+            const other = wrapper.element.querySelector('.vc-day.in-month .vc-day-content:not(.brutal-selected-content)')!
+            await expect.poll(() => getComputedStyle(target).color).not.toBe(getComputedStyle(other).color)
+        } finally {
+            await session.send('Emulation.setEmulatedMedia', { features: [] })
+        }
     })
 
     it('keeps disabled card dates and event names readable while blocking their controls', async () => {
