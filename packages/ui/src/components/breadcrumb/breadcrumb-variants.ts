@@ -5,11 +5,7 @@ import { FOCUS_RING_CLASSES } from '@/lib/utils'
 export const breadcrumbListVariants = cva(
     [
         'list-none flex flex-wrap items-center gap-2.5 break-words text-sm font-medium text-brutal-fg sm:gap-4',
-        // 分隔符前提供换行点，分隔符和后续项目之间保持同一行。
-        'has-[>[data-brutx-breadcrumb-separator]]:block has-[>[data-brutx-breadcrumb-separator]]:whitespace-nowrap',
-        '[--brutx-breadcrumb-separator-width:--spacing(9)] sm:[--brutx-breadcrumb-separator-width:--spacing(12)]',
-        '[&>[data-brutx-breadcrumb-separator]+li]:max-w-[calc(100%-var(--brutx-breadcrumb-separator-width))]',
-        'has-[>[data-brutx-breadcrumb-separator]]:[&>li:not([data-brutx-breadcrumb-separator])>*]:my-1',
+        'has-[[data-brutx-breadcrumb-separator]]:gap-x-0',
     ],
     {
         variants: {
@@ -28,7 +24,7 @@ export const breadcrumbListVariants = cva(
 )
 
 export const breadcrumbItemVariants = cva(
-    'list-none inline-flex max-w-full items-center gap-1.5 align-middle whitespace-normal wrap-anywhere'
+    'list-none inline-flex min-w-0 max-w-full items-center gap-1.5 align-middle whitespace-normal wrap-anywhere'
 )
 
 export const breadcrumbLinkVariants = cva(
@@ -46,7 +42,7 @@ export const breadcrumbPageVariants = cva(
 )
 
 export const breadcrumbSeparatorVariants = cva(
-    'inline list-none font-bold text-brutal-fg/60 [&_svg]:w-3.5 [&_svg]:h-3.5'
+    'inline-flex w-9 shrink-0 list-none items-center justify-center font-bold text-brutal-fg/60 sm:w-12 [&_svg]:w-3.5 [&_svg]:h-3.5'
 )
 
 export const breadcrumbEllipsisVariants = cva(

@@ -128,6 +128,7 @@
       "BreadcrumbList.vue",
       "BreadcrumbPage.vue",
       "BreadcrumbSeparator.vue",
+      "breadcrumb-key.ts",
       "breadcrumb-variants.ts"
     ],
     "composables": [

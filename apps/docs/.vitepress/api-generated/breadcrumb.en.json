@@ -184,7 +184,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/breadcrumb/BreadcrumbItem.vue",
-            "line": 7
+            "line": 8
           },
           "origin": "declared",
           "required": false,
@@ -383,7 +383,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/breadcrumb/BreadcrumbList.vue",
-            "line": 9
+            "line": 12
           },
           "origin": "declared",
           "required": false,
@@ -418,7 +418,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/breadcrumb/BreadcrumbList.vue",
-            "line": 11
+            "line": 14
           },
           "origin": "declared",
           "required": false,
@@ -534,7 +534,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/breadcrumb/BreadcrumbSeparator.vue",
-            "line": 7
+            "line": 8
           },
           "origin": "declared",
           "required": false,

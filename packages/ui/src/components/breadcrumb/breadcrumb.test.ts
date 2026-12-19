@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { defineComponent, h } from 'vue'
+import { createCommentVNode, createTextVNode, defineComponent, Fragment, h, ref } from 'vue'
 import { en } from '@/locales/en'
 import { LOCALE_INJECTION_KEY } from '@/composables/useLocale'
 import Breadcrumb from './Breadcrumb.vue'
@@ -75,10 +75,52 @@ describe('BreadcrumbList', () => {
         expect(wrapper.classes()).toContain('breadcrumb-list')
     })
 
+    it('将分隔符归入后一项，保留循环、条件和自定义插槽', async () => {
+        const route = ref(['项目', '配置'])
+        const wrapper = mount(BreadcrumbList, {
+            ...localeProvide,
+            slots: {
+                default: () => [
+                    h(BreadcrumbItem, () => '首页'),
+                    h(Fragment, route.value.map(label => h(Fragment, { key: label }, [
+                        h(BreadcrumbSeparator, { class: 'path-icon' }, () => '→'),
+                        createCommentVNode(''),
+                        h(BreadcrumbItem, () => h(BreadcrumbLink, { href: '#' }, () => label)),
+                    ]))),
+                ],
+            },
+        })
+        expect(wrapper.findAll('li').map(item => item.text())).toEqual(['首页', '→项目', '→配置'])
+        expect(wrapper.get('.path-icon').attributes('aria-hidden')).toBe('true')
+        expect(wrapper.findAll('[aria-hidden] a')).toHaveLength(0)
+        const project = wrapper.get('a').element
+        route.value.reverse()
+        await wrapper.vm.$nextTick()
+        expect(wrapper.findAll('a').at(-1)?.element).toBe(project)
+        route.value = ['账户']
+        await wrapper.vm.$nextTick()
+        expect(wrapper.findAll('li').map(item => item.text())).toEqual(['首页', '→账户'])
+    })
+
     it('lets custom gap override base gap via twMerge', () => {
         const wrapper = mount(BreadcrumbList, { props: { class: 'gap-4' }, ...localeProvide })
         expect(wrapper.classes()).toContain('gap-4')
         expect(wrapper.classes()).not.toContain('gap-2.5')
+    })
+
+    it('保留跨模板片段的路径分组', () => {
+        const wrapper = mount(BreadcrumbList, {
+            ...localeProvide,
+            slots: {
+                default: () => [
+                    h(BreadcrumbItem, () => '首页'),
+                    h(BreadcrumbSeparator),
+                    createTextVNode(' '),
+                    h(Fragment, [null, h(BreadcrumbItem, () => '文档')]),
+                ],
+            },
+        })
+        expect(wrapper.findAll('li').map(item => item.text())).toEqual(['首页', '/文档'])
     })
 
     it('renders empty slot', () => {

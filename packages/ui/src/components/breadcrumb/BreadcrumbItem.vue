@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, inject } from 'vue'
 import { cn } from '@/lib/utils'
+import { breadcrumbPartTag } from './breadcrumb-key'
 import { breadcrumbItemVariants } from './breadcrumb-variants'
 
 interface BreadcrumbItemProps {
@@ -11,7 +12,7 @@ const props = withDefaults(defineProps<BreadcrumbItemProps>(), {
     class: undefined,
 })
 
-// 变体无参调用返回静态类名，提升到组件级避免每次 computed 求值重复 cva 解析
+const tag = inject(breadcrumbPartTag, 'li')
 const itemClasses = breadcrumbItemVariants()
 
 const classes = computed(() =>
@@ -20,7 +21,7 @@ const classes = computed(() =>
 </script>
 
 <template>
-    <li :class="classes">
+    <component :is="tag" :class="classes">
         <slot />
-    </li>
+    </component>
 </template>
