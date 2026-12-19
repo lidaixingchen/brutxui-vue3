@@ -13,6 +13,7 @@ import { useDatePicker } from '@/composables/useDatePicker'
 import PopoverContent from '../popover/PopoverContent.vue'
 import { datePickerControlTriggerVariants, datePickerControlVariants, datePickerTriggerVariants } from './date-picker-variants'
 import MonthPickerPanel from './MonthPickerPanel.vue'
+import { focusCalendarGrid } from './calendar-page'
 import { useDatePickerPanelEvents } from './date-picker-utils'
 import { type MonthPickerEmits, type MonthPickerProps } from './types'
 
@@ -164,7 +165,12 @@ defineExpose({ open })
                 <X :class="smallIconClasses" class="stroke-[3]" />
             </button>
         </div>
-        <PopoverContent class="w-auto p-0 border-none shadow-none bg-transparent" align="start" :title="resolvedAriaLabel">
+        <PopoverContent
+            class="w-auto p-0 border-none shadow-none bg-transparent"
+            align="start"
+            :title="resolvedAriaLabel"
+            @open-auto-focus="focusCalendarGrid"
+        >
             <MonthPickerPanel
                 :model-value="displayValue"
                 :min-date="minDate"

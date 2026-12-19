@@ -16,6 +16,38 @@ afterEach(() => {
     wrapper = undefined
 })
 
+it.each([
+    { component: MonthPicker, step: 1 },
+    { component: YearPicker, step: 12 },
+])('$component.__name 从可选日期起步并在翻至边界时保持焦点', async ({ component, step }) => {
+    const firstYear = 2060
+    const minimum = ref(new Date(firstYear, 0, 1))
+    const maximum = ref(new Date(firstYear + step, 11, 31))
+    wrapper = mount(defineComponent({
+        render: () => h(component, { minDate: minimum.value, maxDate: maximum.value }),
+    }))
+    const trigger = page.getByRole('combobox').element() as HTMLElement
+    trigger.focus()
+    await userEvent.keyboard('[Enter]')
+    const grid = page.getByRole('grid')
+    await expect.element(grid).toBeVisible()
+    const stop = () => grid.element().querySelector('[role="gridcell"][tabindex="0"]:enabled')
+    const focused = () => stop() === document.activeElement
+    await expect.poll(focused).toBe(true)
+    const [prev, next] = page.getByRole('dialog').getByRole('button').elements() as HTMLButtonElement[]
+    expect(prev.disabled).toBe(true)
+    expect(next.disabled).toBe(false)
+    next.focus()
+    await userEvent.keyboard('[Enter]')
+    await expect.poll(focused).toBe(true)
+    expect(next.disabled).toBe(true)
+    expect(prev.disabled).toBe(false)
+    minimum.value = new Date(1980, 0, 1)
+    maximum.value = new Date(1980, 11, 31)
+    await expect.poll(() => prev.disabled && next.disabled && focused()).toBe(true)
+    expect(page.getByRole('dialog').element().textContent).toContain('1980')
+})
+
 it('moves in the visual arrow direction in an inherited RTL grid', async () => {
     wrapper = mount(defineComponent({
         setup() {

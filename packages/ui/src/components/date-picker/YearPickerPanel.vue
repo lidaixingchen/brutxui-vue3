@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed } from 'vue'
 import { ChevronLeft, ChevronRight } from '@lucide/vue'
 import { cn } from '@/lib/utils'
 import { brutalSurfacePress } from '@/lib/brutal-interaction-variants'
 import { useLocale } from '@/composables/useLocale'
+import { useYearPage } from './calendar-page'
 import { clampDateToBounds } from './date-picker-utils'
 import { datePickerPanelVariants } from './date-picker-variants'
 import Button from '../button/Button.vue'
@@ -50,18 +51,9 @@ function getPageStart(year: number): number {
     return decadeStart + Math.floor((year - decadeStart) / pageSize) * pageSize
 }
 
-function getModelYear(value: Date | null): number | undefined {
-    const year = value?.getFullYear()
-    return year !== undefined && Number.isFinite(year) ? year : undefined
-}
-
-const viewPageStart = ref(getPageStart(getModelYear(props.modelValue) ?? new Date().getFullYear()))
-
-watch([() => props.modelValue, normalizedYearRange], ([value, pageSize]) => {
-    const year = getModelYear(value)
-    if (year !== undefined && viewPageStart.value <= year && year < viewPageStart.value + pageSize) return
-    viewPageStart.value = getPageStart(year ?? new Date().getFullYear())
-})
+const { start: viewPageStart, canGoBack, canGoForward, previousPage, nextPage } = useYearPage(
+    props, () => normalizedYearRange.value, getPageStart,
+)
 
 const resolvedAriaLabel = computed(() => props.ariaLabel ?? t('datePicker.yearPlaceholder'))
 const resolvedClearLabel = computed(() => t('datePicker.clear'))
@@ -122,14 +114,6 @@ function handleYearSelect(year: number) {
     emit('update:modelValue', dateForYear(year))
 }
 
-function handlePrevPage() {
-    viewPageStart.value -= normalizedYearRange.value
-}
-
-function handleNextPage() {
-    viewPageStart.value += normalizedYearRange.value
-}
-
 function handleConfirm() {
     const { modelValue, minDate, maxDate } = props
     if (!modelValue) {
@@ -180,8 +164,9 @@ const yearOptions = computed(() => years.value.map(value => ({
                     variant="default"
                     size="sm"
                     class="w-7 h-7 p-0"
+                    :disabled="!canGoBack"
                     :aria-label="previousPageLabel"
-                    @click="handlePrevPage"
+                    @click="previousPage"
                 >
                     <ChevronLeft class="w-4 h-4 stroke-[3]" />
                 </Button>
@@ -192,8 +177,9 @@ const yearOptions = computed(() => years.value.map(value => ({
                     variant="default"
                     size="sm"
                     class="w-7 h-7 p-0"
+                    :disabled="!canGoForward"
                     :aria-label="nextPageLabel"
-                    @click="handleNextPage"
+                    @click="nextPage"
                 >
                     <ChevronRight class="w-4 h-4 stroke-[3]" />
                 </Button>

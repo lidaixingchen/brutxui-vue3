@@ -561,8 +561,11 @@ describe('MonthPickerPanel', () => {
         await months[month].trigger('click')
         expect(wrapper.emitted('update:modelValue')).toEqual([[minDate]])
 
-        await wrapper.setProps({ minDate: new Date(year, month + 1, 1), maxDate: undefined })
-        expect(months[month].element.disabled).toBe(true)
+        const nextMonth = new Date(year, month + 1, 1)
+        await wrapper.setProps({ minDate: nextMonth, maxDate: undefined })
+        expect(wrapper.text()).toContain(String(nextMonth.getFullYear()))
+        expect(months[nextMonth.getMonth()].attributes('tabindex')).toBe('0')
+        if (nextMonth.getFullYear() === year) expect(months[month].element.disabled).toBe(true)
     })
 
     it('emits confirm with modelValue when confirm clicked', async () => {
@@ -597,18 +600,29 @@ describe('MonthPickerPanel', () => {
         expect(emitted.getDate()).toBe(1)
     })
 
+    it('确认时将同年内越界的旧值收敛到允许的时刻', async () => {
+        const minDate = new Date(2026, 1, 23, 15, 30)
+        wrapper = mount(MonthPickerPanel, {
+            ...localeProvide,
+            props: { modelValue: new Date(2026, 0, 12), minDate },
+        })
+        await wrapper.findAll('button').find(button => button.text() === 'Confirm')!.trigger('click')
+        expect(wrapper.emitted('confirm')).toEqual([[minDate]])
+        expect(wrapper.emitted('confirm')![0][0]).not.toBe(minDate)
+    })
+
     it('clamps rebuilt confirm value to maxDate when out of bounds', async () => {
         wrapper = mount(MonthPickerPanel, {
             ...localeProvide,
             props: {
-                modelValue: new Date(2026, 5, 1),
+                modelValue: new Date(2024, 5, 1),
                 maxDate: new Date(2025, 2, 31),
             },
             attachTo: document.body,
         })
         const buttons = wrapper.findAll('button')
-        const prevBtn = buttons.find((b) => b.attributes('aria-label') === 'Previous year')
-        await prevBtn!.trigger('click')
+        const nextBtn = buttons.find((b) => b.attributes('aria-label') === 'Next year')
+        await nextBtn!.trigger('click')
         const confirmBtn = buttons.find((b) => b.text().trim() === 'Confirm')
         await confirmBtn!.trigger('click')
         const emitted = wrapper.emitted('confirm')![0][0] as Date

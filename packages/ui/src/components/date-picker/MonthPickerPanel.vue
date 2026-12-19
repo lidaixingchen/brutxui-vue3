@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed } from 'vue'
 import { ChevronLeft, ChevronRight } from '@lucide/vue'
 import { cn } from '@/lib/utils'
 import { brutalSurfacePress } from '@/lib/brutal-interaction-variants'
 import { useLocale } from '@/composables/useLocale'
+import { useYearPage } from './calendar-page'
 import { clampDateToBounds } from './date-picker-utils'
 import { datePickerPanelVariants } from './date-picker-variants'
 import Button from '../button/Button.vue'
@@ -34,13 +35,7 @@ const emit = defineEmits<{
 
 const { locale, t } = useLocale()
 
-const modelYear = props.modelValue?.getFullYear()
-// 初始兜底为当前年份：避免 SSR/首帧渲染公元 0 年
-const viewYear = ref<number>(Number.isFinite(modelYear) ? modelYear! : new Date().getFullYear())
-
-watch(() => props.modelValue, (value) => {
-    if (value) viewYear.value = value.getFullYear()
-})
+const { start: viewYear, canGoBack, canGoForward, previousPage, nextPage } = useYearPage(props)
 
 const resolvedAriaLabel = computed(() => props.ariaLabel ?? t('datePicker.monthPlaceholder'))
 const resolvedClearLabel = computed(() => t('datePicker.clear'))
@@ -79,39 +74,15 @@ function handleMonthSelect(monthIndex: number) {
     emit('update:modelValue', clampDateToBounds(date, props.minDate, props.maxDate))
 }
 
-const canGoPrevYear = computed(() => {
-    if (!props.minDate) return true
-    return viewYear.value - 1 >= props.minDate.getFullYear()
-})
-
-const canGoNextYear = computed(() => {
-    if (!props.maxDate) return true
-    return viewYear.value + 1 <= props.maxDate.getFullYear()
-})
-
-function handlePrevYear() {
-    if (!canGoPrevYear.value) return
-    viewYear.value -= 1
-}
-
-function handleNextYear() {
-    if (!canGoNextYear.value) return
-    viewYear.value += 1
-}
-
 function handleConfirm() {
-    if (!props.modelValue) {
+    const { modelValue, minDate, maxDate } = props
+    if (!modelValue) {
         emit('confirm', null)
         return
     }
-    // 确认时校验 modelValue 与 viewYear 一致：翻年未选月份时按 viewYear 重新生成，
-    // 保证提交值与面板可视状态一致；生成值需与 handleMonthSelect 相同地收敛到 [minDate, maxDate]
-    if (props.modelValue.getFullYear() === viewYear.value) {
-        emit('confirm', props.modelValue)
-        return
-    }
-    const nextDate = getMonthStart(props.modelValue.getMonth())
-    emit('confirm', clampDateToBounds(nextDate, props.minDate, props.maxDate))
+    if (minDate && maxDate && minDate > maxDate) return
+    const date = modelValue.getFullYear() === viewYear.value ? modelValue : getMonthStart(modelValue.getMonth())
+    emit('confirm', clampDateToBounds(date, minDate, maxDate))
 }
 
 function handleClear() {
@@ -153,9 +124,9 @@ const monthOptions = computed(() => months.value.map((label, value) => ({
                     variant="default"
                     size="sm"
                     class="w-7 h-7 p-0"
-                    :disabled="!canGoPrevYear"
+                    :disabled="!canGoBack"
                     :aria-label="t('datePicker.previousYear')"
-                    @click="handlePrevYear"
+                    @click="previousPage"
                 >
                     <ChevronLeft class="w-4 h-4 stroke-[3]" />
                 </Button>
@@ -166,9 +137,9 @@ const monthOptions = computed(() => months.value.map((label, value) => ({
                     variant="default"
                     size="sm"
                     class="w-7 h-7 p-0"
-                    :disabled="!canGoNextYear"
+                    :disabled="!canGoForward"
                     :aria-label="t('datePicker.nextYear')"
-                    @click="handleNextYear"
+                    @click="nextPage"
                 >
                     <ChevronRight class="w-4 h-4 stroke-[3]" />
                 </Button>

@@ -637,9 +637,10 @@ describe('YearPickerPanel', () => {
         await confirm.trigger('click')
         expect(wrapper.emitted('confirm')).toEqual([[minDate]])
 
-        await wrapper.get('button[aria-label="Previous decade"]').trigger('click')
-        await confirm.trigger('click')
-        expect(wrapper.emitted('confirm')).toEqual([[minDate]])
+        const previous = wrapper.get('button[aria-label="Previous decade"]')
+        expect(previous.attributes('disabled')).toBeDefined()
+        await previous.trigger('click')
+        expect(wrapper.get('[role="gridcell"][tabindex="0"]').text()).toBe('2024')
     })
 
     it('keeps the chosen boundary year on a three-year page after the model is updated', async () => {
@@ -650,7 +651,7 @@ describe('YearPickerPanel', () => {
             attachTo: document.body,
         })
 
-        await wrapper.get('button[aria-label="Go to next page 2023 - 2025"]').trigger('click')
+        expect(wrapper.get('[role="gridcell"][tabindex="0"]').text()).toBe('2024')
         await wrapper.findAll('[role="gridcell"]').find(cell => cell.text() === '2024')!.trigger('click')
         expect(wrapper.emitted('update:modelValue')).toEqual([[minDate]])
         await wrapper.setProps({ modelValue: minDate })

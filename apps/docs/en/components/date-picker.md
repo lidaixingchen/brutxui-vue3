@@ -228,11 +228,13 @@ const maxDate = new Date(2026, 11, 31)
 </template>
 ```
 
-`DatePicker` and `DateTimePicker` compare shortcuts by local calendar date. Fixed shortcuts outside the allowed range are disabled. The arrow keys move focus between available shortcuts, and Enter or Space selects the focused item. Function shortcuts are evaluated on activation and show the allowed date range if the result falls outside it.
+`DatePicker`, `DateTimePicker`, `DatePickerRange` and `WeekPicker` check shortcuts by local calendar date. Both endpoints of a range must be available. The week picker checks the shortcut date before converting it to the start of the week. Fixed shortcuts outside the allowed range are disabled. Function shortcuts are evaluated on activation and show the allowed date range if the result falls outside it.
 
 `DateTimePicker` keeps the existing time when selecting an allowed date, or uses the shortcut time when the value is empty. Once a date is selected, hour, minute, and second options entirely outside the allowed range are disabled. For a partially available time slot, finer time values are clamped to the boundary within that slot. When `maxDate` is midnight, the entire final day remains available.
 
-`MonthPicker` makes a month selectable when it contains a time within the allowed range, including times on the last day. Selection starts at the beginning of the month and clamps the result to the bounds.
+`MonthPicker` and `YearPicker` open on the selected date or today. If that date falls outside the allowed range, the panel opens on the nearest available page. When the bounds change, the panel keeps the current page if it still has available options. Navigation stops at the first and last available pages.
+
+`MonthPicker` makes a month selectable when it contains a time within the allowed range, including times on the last day. Selection starts at the beginning of the month. Both selection and confirmation respect the bounds.
 
 `YearPicker` makes a year selectable when it contains a time within the allowed range. Selection starts at local midnight on the existing month and day, or on today's month and day if the value is empty. February 29 becomes February 28 in a non-leap year, and the result is clamped to the part of the selected year within the allowed range. `YearPickerPanel` pages by `yearRange` and keeps the selected year on the current page for confirmation.
 
@@ -403,13 +405,15 @@ const date = ref(null)
 
 ### Keyboard Navigation
 
+Opening a calendar focuses an available shortcut first, then the selected or default available date if there are no available shortcuts. If you move focus while the calendar loads, focus stays on the control you chose. Month and year pickers open with focus on an available grid cell.
+
 | Key | Action |
 |------|------|
 | `Enter` / `Space` | Open the panel, activate a focused month navigation button or select the focused month or year |
-| Arrow keys | Move by row or column in the month and year grids, skipping disabled options |
+| Arrow keys | Move between available shortcuts or by row or column in the date, month and year grids |
 | `Home` / `End` | Move to the first or last enabled option in the row. Hold `Ctrl` to move across the entire grid |
 | `Escape` | Close the panel and return to the trigger |
-| `Tab` | Move between controls. Each month or year grid has one tab stop |
+| `Tab` | Move between controls. Each shortcut list, month grid and year grid has one tab stop |
 
 ## FAQ
 
