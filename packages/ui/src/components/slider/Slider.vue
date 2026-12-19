@@ -36,6 +36,7 @@ interface SliderProps {
     size?: NonNullable<SliderTrackVariantProps['size']>
     variant?: NonNullable<SliderThumbVariantProps['variant']>
     orientation?: NonNullable<SliderRootVariantProps['orientation']>
+    inverted?: boolean
     marks?: number[]
     showTooltip?: boolean
     class?: string
@@ -54,6 +55,7 @@ const props = withDefaults(defineProps<SliderProps>(), {
     size: 'default',
     variant: 'default',
     orientation: 'horizontal',
+    inverted: false,
     marks: undefined,
     showTooltip: false,
     class: undefined,
@@ -102,6 +104,10 @@ const markClasses = computed(() =>
     cn(sliderMarkVariants({ orientation: props.orientation }))
 )
 
+const filledMarkClasses = computed(() =>
+    cn(sliderMarkVariants({ orientation: props.orientation, variant: props.variant }))
+)
+
 const tooltipClasses = computed(() =>
     cn(sliderTooltipVariants())
 )
@@ -116,22 +122,22 @@ function valueToPercentage(value: number): number {
 const attrs = useAttrs()
 const inheritedDirection = useDirection()
 
-function horizontalStartEdge(): 'left' | 'right' {
+function startEdge() {
+    if (props.orientation === 'vertical') return props.inverted ? 'top' : 'bottom'
     const rtl = (attrs.dir || inheritedDirection.value) === 'rtl'
-    const inverted = attrs.inverted === '' || Boolean(attrs.inverted)
-    return rtl === inverted ? 'left' : 'right'
+    return rtl === props.inverted ? 'left' : 'right'
 }
 
 function markStyle(mark: number): Record<string, string> {
     const pct = valueToPercentage(mark)
+    const edge = startEdge()
     if (props.orientation === 'vertical') {
         return {
-            bottom: `${pct}%`,
+            [edge]: `${pct}%`,
             left: '50%',
-            transform: 'translate(-50%, 50%)',
+            transform: edge === 'top' ? 'translate(-50%, -50%)' : 'translate(-50%, 50%)',
         }
     }
-    const edge = horizontalStartEdge()
     return {
         [edge]: `${pct}%`,
         top: '50%',
@@ -139,25 +145,27 @@ function markStyle(mark: number): Record<string, string> {
     }
 }
 
-function clampPct(pct: number): number {
-    return Math.max(0, Math.min(100, pct))
+function filledBounds(values: number[]) {
+    return {
+        low: values.length === 1 ? props.min : Math.min(...values),
+        high: Math.max(...values),
+    }
+}
+
+function isMarkFilled(mark: number, values: number[] | null | undefined) {
+    if (!values?.length) return false
+    const { low, high } = filledBounds(values)
+    return low <= mark && mark <= high
 }
 
 function rangeStyle(values: number[] | null | undefined): Record<string, string> | undefined {
     if (!values || values.length === 0) return undefined
-    const low = values.length === 1 ? props.min : Math.min(...values)
-    const high = values.length === 1 ? values[0] : Math.max(...values)
-    const lowPct = clampPct(valueToPercentage(low))
-    const highPct = clampPct(valueToPercentage(high))
-    if (props.orientation === 'vertical') {
-        return {
-            bottom: `${lowPct}%`,
-            height: `${Math.max(0, highPct - lowPct)}%`,
-        }
-    }
+    const { low, high } = filledBounds(values)
+    const lowPct = valueToPercentage(low)
+    const highPct = valueToPercentage(high)
     return {
-        [horizontalStartEdge()]: `${lowPct}%`,
-        width: `${Math.max(0, highPct - lowPct)}%`,
+        [startEdge()]: `${lowPct}%`,
+        [props.orientation === 'vertical' ? 'height' : 'width']: `${Math.max(0, highPct - lowPct)}%`,
     }
 }
 
@@ -172,13 +180,13 @@ function tooltipStyleFor(values: number[] | null | undefined): Record<string, st
     const value = values[activeThumb.value]
     if (value === undefined) return undefined
     const pct = valueToPercentage(value)
+    const edge = startEdge()
     const style: Record<string, string> = { transform: '' }
     if (props.orientation === 'vertical') {
-        style.bottom = `${pct}%`
+        style[edge] = `${pct}%`
         style.left = '0'
-        style.transform = 'translate(-100%, 50%)'
+        style.transform = edge === 'top' ? 'translate(-100%, -50%)' : 'translate(-100%, 50%)'
     } else {
-        const edge = horizontalStartEdge()
         style[edge] = `${pct}%`
         style.top = '0'
         style.transform = `translate(${edge === 'left' ? -pct : pct}%, -100%)`
@@ -224,6 +232,7 @@ function thumbValueText(index: number): string | undefined {
         :step="step"
         :disabled="disabled"
         :orientation="orientation"
+        :inverted="inverted"
         :aria-label="ariaLabel"
         :class="rootClasses"
         @update:model-value="emit('update:modelValue', $event ?? [])"
@@ -234,7 +243,7 @@ function thumbValueText(index: number): string | undefined {
                 <span
                     v-for="(mark, index) in marks"
                     :key="`mark-${index}`"
-                    :class="markClasses"
+                    :class="isMarkFilled(mark, slotValues) ? filledMarkClasses : markClasses"
                     :style="markStyle(mark)"
                     data-slider-mark
                     aria-hidden="true"

@@ -74,6 +74,8 @@ const value = ref([500])
 
 通过 `orientation` 属性切换水平 (`horizontal`) 或垂直 (`vertical`) 布局，该属性透传给 reka-ui 原语。垂直模式需要为容器设定高度。
 
+垂直滑块默认从下向上增大。设置 `inverted` 后，最小值位于顶部，向下移动会增大数值。水平滑块的 `inverted` 会反转当前阅读方向。刻度、填充和数值提示均跟随滑钮方向。
+
 ```vue
 <template>
     <div class="h-48">

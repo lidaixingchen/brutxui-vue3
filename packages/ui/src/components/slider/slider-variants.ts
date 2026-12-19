@@ -66,11 +66,11 @@ export const sliderThumbVariants = cva(
                 lg: 'size-8',
             },
             variant: {
-                default: 'bg-brutal-accent',
-                primary: 'bg-brutal-primary',
-                secondary: 'bg-brutal-secondary',
-                accent: 'bg-brutal-accent',
-                success: 'bg-brutal-success',
+                default: 'bg-brutal-accent text-brutal-accent-foreground',
+                primary: 'bg-brutal-primary text-brutal-primary-foreground',
+                secondary: 'bg-brutal-secondary text-brutal-secondary-foreground',
+                accent: 'bg-brutal-accent text-brutal-accent-foreground',
+                success: 'bg-brutal-success text-brutal-success-foreground',
             },
         },
         defaultVariants: {
@@ -81,7 +81,7 @@ export const sliderThumbVariants = cva(
 )
 
 export const sliderThumbNotchVariants = cva(
-    'pointer-events-none rounded-brutal bg-brutal-fg/70 forced-colors:forced-color-adjust-none forced-colors:bg-[ButtonText]',
+    'pointer-events-none rounded-brutal bg-current forced-colors:forced-color-adjust-none forced-colors:bg-[ButtonText]',
     {
         variants: {
             orientation: {
@@ -138,11 +138,19 @@ export const sliderRangeVariants = cva(
 
 export const sliderMarkVariants = cva(
     [
-        'absolute bg-brutal-fg/60 pointer-events-none',
+        'absolute pointer-events-none',
         'forced-colors:forced-color-adjust-none forced-colors:bg-[CanvasText] forced-colors:outline forced-colors:outline-[Canvas]',
     ],
     {
         variants: {
+            variant: {
+                track: 'bg-brutal-fg',
+                default: 'bg-brutal-secondary-foreground',
+                primary: 'bg-brutal-primary-foreground',
+                secondary: 'bg-brutal-secondary-foreground',
+                accent: 'bg-brutal-accent-foreground',
+                success: 'bg-brutal-success-foreground',
+            },
             orientation: {
                 horizontal: 'w-0.5 h-2',
                 vertical: 'h-0.5 w-2',
@@ -150,6 +158,7 @@ export const sliderMarkVariants = cva(
         },
         defaultVariants: {
             orientation: 'horizontal',
+            variant: 'track',
         },
     }
 )

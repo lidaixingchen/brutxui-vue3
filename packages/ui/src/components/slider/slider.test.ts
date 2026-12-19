@@ -29,7 +29,7 @@ describe('Slider 调音台推子与工控指示刻槽', () => {
         const hDefault = sliderThumbNotchVariants({ orientation: 'horizontal', size: 'default' }).split(/\s+/)
         expect(hDefault).toContain('w-0.5')
         expect(hDefault).toContain('h-3')
-        expect(hDefault).toContain('bg-brutal-fg/70')
+        expect(hDefault).toContain('bg-current')
         expect(hDefault).toContain('rounded-brutal')
         expect(hDefault).toContain('pointer-events-none')
 

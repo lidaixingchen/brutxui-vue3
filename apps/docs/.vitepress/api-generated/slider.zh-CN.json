@@ -414,6 +414,41 @@
           }
         },
         {
+          "id": "api-component_3Aslider_2FSlider-props-inverted",
+          "name": "inverted",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "反转滑块的增大方向。垂直模式下最小值移到顶部，水平模式下反转阅读方向。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/slider/Slider.vue",
+            "line": 39
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "false",
+              "source": {
+                "file": "packages/ui/src/components/slider/Slider.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "false"
+            }
+          }
+        },
+        {
           "id": "api-component_3Aslider_2FSlider-props-marks",
           "name": "marks",
           "kind": "props",
@@ -426,7 +461,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/slider/Slider.vue",
-            "line": 39
+            "line": 40
           },
           "origin": "declared",
           "required": false,
@@ -461,7 +496,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/slider/Slider.vue",
-            "line": 40
+            "line": 41
           },
           "origin": "declared",
           "required": false,
@@ -493,7 +528,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/slider/Slider.vue",
-            "line": 41
+            "line": 42
           },
           "origin": "declared",
           "required": false,
@@ -542,7 +577,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/slider/Slider.vue",
-            "line": 72
+            "line": 74
           },
           "origin": "declared",
           "nullable": false,
@@ -561,7 +596,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/slider/Slider.vue",
-            "line": 73
+            "line": 75
           },
           "origin": "declared",
           "nullable": false,

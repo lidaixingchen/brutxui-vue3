@@ -17,6 +17,7 @@ const content = {
                 size: { zh: '设置滑轨和拇指的尺寸预设。', en: 'Sets the size preset for the track and thumb.' },
                 variant: { zh: '设置滑块填充及拇指的颜色变体。', en: 'Sets the color variant for the range fill and thumb.' },
                 orientation: { zh: '选择水平或垂直布局，并相应布置刻度与提示。', en: 'Selects horizontal or vertical layout and positions marks and tooltips accordingly.' },
+                inverted: { zh: '反转滑块的增大方向。垂直模式下最小值移到顶部，水平模式下反转阅读方向。', en: 'Reverses the direction of increasing values. The minimum moves to the top for a vertical slider or to the end of the line for a horizontal slider.' },
                 marks: { zh: '在滑轨指定数值位置绘制的刻度标记数组。', en: 'Values at which tick marks are drawn along the track.' },
                 showTooltip: { zh: '在当前聚焦或悬停的滑块拇指旁显示其数值提示。', en: 'Shows the value tooltip beside the currently focused or hovered thumb.' },
                 class: { zh: '追加到滑块根容器的 CSS 类。', en: 'CSS classes added to the slider root container.' },

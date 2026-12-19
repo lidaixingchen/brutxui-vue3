@@ -75,6 +75,8 @@ const value = ref([500])
 
 Use the `orientation` prop to switch between horizontal (`horizontal`) or vertical (`vertical`) layout. This prop is passed through to the reka-ui primitive. Vertical mode requires a height to be set on the container.
 
+Vertical sliders increase from bottom to top by default. With `inverted`, the minimum is at the top and moving down increases the value. On horizontal sliders, `inverted` reverses the reading direction. Tick marks, the fill and the tooltip follow the thumb direction.
+
 ```vue
 <template>
     <div class="h-48">
