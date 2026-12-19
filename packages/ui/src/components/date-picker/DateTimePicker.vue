@@ -19,6 +19,7 @@ import {
     datePickerMultilineTriggerVariants,
     datePickerTriggerVariants,
 } from './date-picker-variants'
+import { focusCalendarPanel } from './calendar-focus'
 import { useDatePickerPanelEvents } from './date-picker-utils'
 import DateTimePickerPanel from './DateTimePickerPanel.vue'
 import { type DateTimePickerEmits, type DateTimePickerProps } from './types'
@@ -227,6 +228,7 @@ defineExpose({ open })
             :prioritize-position="prioritizePanel"
             :title="resolvedPanelAriaLabel"
             :aria-labelledby="resolvedAriaLabelledby"
+            @open-auto-focus="focusCalendarPanel"
         >
             <DateTimePickerPanel
                 :model-value="displayValue"

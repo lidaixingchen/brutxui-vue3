@@ -513,6 +513,7 @@
       "YearPickerPanel.vue",
       "calendar-component.ts",
       "calendar-day-events.ts",
+      "calendar-focus.ts",
       "calendar-range-preview.ts",
       "calendar-year.ts",
       "date-picker-utils.ts",

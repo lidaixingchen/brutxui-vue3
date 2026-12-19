@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { defineComponent, h, nextTick } from 'vue'
 import { mount } from '@/test/browser-mount'
@@ -7,6 +7,7 @@ import DateTimePicker from './DateTimePicker.vue'
 
 const VIEWPORT_HEIGHT = 844
 const TRIGGER_TOP = 400
+const LAST_WEEK_DATE = new Date(2026, 4, 29)
 const VIEWPORT_WIDTHS = [390, 320] as const
 const SHORT_VIEWPORTS = [
     { width: 740, height: 320 },
@@ -14,6 +15,11 @@ const SHORT_VIEWPORTS = [
 ]
 let wrapper: ReturnType<typeof mount> | null = null
 let originalViewport: { width: number; height: number } | null = null
+
+beforeAll(() => {
+    // 通过实际命中位置验证滚动后的日期和时间栏。
+    vi.mocked(Element.prototype.scrollIntoView).mockRestore()
+})
 
 afterEach(async () => {
     wrapper?.unmount()
@@ -25,6 +31,22 @@ afterEach(async () => {
 })
 
 describe('DateTimePicker available height', () => {
+    it.each(SHORT_VIEWPORTS)('在 $width × $height 首次聚焦到月末时露出选中日', async ({ width, height }) => {
+        originalViewport = { width: innerWidth, height: innerHeight }
+        await page.viewport(width, height)
+        wrapper = mount(DateTimePicker, { props: { modelValue: LAST_WEEK_DATE } })
+        const trigger = page.getByRole('combobox').element() as HTMLElement
+        trigger.focus()
+        await userEvent.keyboard('[Enter]')
+        await expect.poll(() => {
+            const target = document.querySelector<HTMLElement>('.vc-day.in-month .vc-day-content:focus')
+            if (!target) return
+            const { x, y, width, height } = target.getBoundingClientRect()
+            const hit = document.elementFromPoint(x + width / 2, y + height / 2)
+            return target.contains(hit) ? target.textContent : undefined
+        }).toBe(String(LAST_WEEK_DATE.getDate()))
+    })
+
     it.each(SHORT_VIEWPORTS)('视口为 $width × $height 时可选择日期、操作时间并确认', async ({ width, height }) => {
         originalViewport = { width: innerWidth, height: innerHeight }
         await page.viewport(width, height)

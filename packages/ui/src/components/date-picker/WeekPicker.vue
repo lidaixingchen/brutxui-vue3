@@ -13,6 +13,7 @@ import { useDatePicker } from '@/composables/useDatePicker'
 import PopoverContent from '../popover/PopoverContent.vue'
 import { datePickerControlTriggerVariants, datePickerControlVariants, datePickerTriggerVariants } from './date-picker-variants'
 import WeekPickerPanel from './WeekPickerPanel.vue'
+import { focusCalendarPanel } from './calendar-focus'
 import { useDatePickerPanelEvents } from './date-picker-utils'
 import { type WeekPickerEmits, type WeekPickerProps } from './types'
 
@@ -167,7 +168,12 @@ defineExpose({ open })
                 <X :class="smallIconClasses" class="stroke-[3]" />
             </button>
         </div>
-        <PopoverContent class="w-auto p-0 border-none shadow-none bg-transparent" align="start" :title="resolvedAriaLabel">
+        <PopoverContent
+            class="w-auto p-0 border-none shadow-none bg-transparent"
+            align="start"
+            :title="resolvedAriaLabel"
+            @open-auto-focus="focusCalendarPanel"
+        >
             <WeekPickerPanel
                 :model-value="displayValue"
                 :week-starts-on="weekStartsOn"

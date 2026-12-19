@@ -17,6 +17,7 @@ import {
     datePickerMultilineTriggerVariants,
     datePickerTriggerVariants,
 } from './date-picker-variants'
+import { focusCalendarPanel } from './calendar-focus'
 import { useDatePickerPanelEvents } from './date-picker-utils'
 import DatePickerRangePanel from './DatePickerRangePanel.vue'
 import { type DatePickerRangeEmits, type DatePickerRangeProps, type DateRange } from './types'
@@ -178,7 +179,12 @@ const clearButtonClasses = computed(() =>
                 <X :class="smallIconClasses" class="stroke-[3]" />
             </button>
         </div>
-        <PopoverContent class="w-auto p-0 border-none shadow-none bg-transparent" align="start" :title="resolvedAriaLabel">
+        <PopoverContent
+            class="w-auto p-0 border-none shadow-none bg-transparent"
+            align="start"
+            :title="resolvedAriaLabel"
+            @open-auto-focus="focusCalendarPanel"
+        >
             <DatePickerRangePanel
                 :model-value="displayValue"
                 :min-date="minDate"

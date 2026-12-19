@@ -109,6 +109,35 @@ afterEach(() => {
     wrapper = undefined
 })
 
+describe('日历面板的键盘入口', () => {
+    it.each([DatePicker, DatePickerRange, WeekPicker, DateTimePicker])(
+        '$__name 展开后可直接用方向键选择日期，关闭后回到触发按钮',
+        async component => {
+            const root = mountPicker(component, { clearable: false })
+            const { trigger } = getControls(root)
+            trigger.focus()
+            await userEvent.keyboard('{Enter}')
+            const focusedDay = () => document.querySelector<HTMLElement>('.vc-day.in-month .vc-day-content:focus')
+            await expect.poll(() => focusedDay()?.getAttribute('aria-disabled')).toBe('false')
+            const start = Number(focusedDay()!.textContent)
+            if (component !== WeekPicker) expect(start).toBe(VALUE.getDate())
+            await userEvent.keyboard('{ArrowRight}')
+            await expect.poll(() => Number(focusedDay()?.textContent)).toBe(start + 1)
+            await userEvent.keyboard('{Escape}')
+            await expect.element(trigger).toHaveFocus()
+        },
+    )
+
+    it('可用的快捷项优先获得焦点', async () => {
+        const root = mountPicker(DatePicker, { shortcuts: [{ label: '选定日', value: VALUE }] })
+        getControls(root).trigger.focus()
+        await userEvent.keyboard('{Enter}')
+        await expect.element(page.getByRole('option', { name: '选定日' })).toHaveFocus()
+        await expect.poll(() => document.querySelector('.vc-day.in-month')).toBeTruthy()
+        await expect.element(page.getByRole('option', { name: '选定日' })).toHaveFocus()
+    })
+})
+
 describe('Date picker selected value layout', () => {
     it.each([
         { component: DatePickerRange, values: ['2026-11-05', '2026-11-09'] },
