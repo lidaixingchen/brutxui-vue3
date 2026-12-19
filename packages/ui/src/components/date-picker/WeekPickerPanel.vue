@@ -3,7 +3,7 @@ import { computed, useTemplateRef } from 'vue'
 import { ChevronLeft, ChevronRight } from '@lucide/vue'
 import { defineAsyncCalendar } from './calendar-component'
 import { cn } from '@/lib/utils'
-import { brutalSurfacePress } from '@/lib/brutal-interaction-variants'
+import { calendarDayProps } from '@/lib/calendar-day-variants'
 import { useLocale } from '@/composables/useLocale'
 import { zhCN } from '@/locales/zh-CN'
 import { getWeekStartDate } from '@/lib/date'
@@ -105,27 +105,6 @@ function handleClear() {
     emit('update:modelValue', null)
 }
 
-const dayBaseClasses = computed(() =>
-    cn(
-        // 日格子期望 hover 平滑：breadcrumb 模型显式过渡属性列表，过渡由本行显式声明
-        'flex h-6 w-6 sm:h-8 sm:w-8 items-center justify-center text-[10px] sm:text-xs font-semibold transition-[transform,box-shadow,background-color,color] duration-100 hover:bg-brutal-secondary hover:text-brutal-secondary-foreground hover:font-bold hover:shadow-brutal-sm cursor-pointer border-3 border-brutal/10',
-        brutalSurfacePress
-    )
-)
-const dayOutsideClasses = computed(() => 'text-brutal-muted-foreground opacity-40')
-const dayDisabledClasses = computed(() => 'opacity-40 cursor-not-allowed pointer-events-none')
-
-function getDayClasses(day: { isToday?: boolean; isDisabled?: boolean; inMonth?: boolean }, dayPropsClass?: string) {
-    const isOutside = !day.inMonth
-    return cn(
-        dayBaseClasses.value,
-        dayPropsClass,
-        day.isToday ? 'bg-brutal-secondary text-brutal-secondary-foreground font-black border-3 border-brutal' : '',
-        isOutside ? dayOutsideClasses.value : '',
-        day.isDisabled ? dayDisabledClasses.value : '',
-    )
-}
-
 const rootClasses = computed(() => cn('brutx-calendar', 'p-2 sm:p-3', 'bg-brutal-bg text-brutal-fg'))
 </script>
 
@@ -173,8 +152,7 @@ const rootClasses = computed(() => cn('brutx-calendar', 'p-2 sm:p-3', 'bg-brutal
                     </template>
                     <template #day-content="{ day, dayProps, dayEvents }">
                         <div
-                            v-bind="dayProps"
-                            :class="getDayClasses(day, dayProps.class)"
+                            v-bind="calendarDayProps(day, dayProps)"
                             v-on="dayListeners(dayEvents)"
                         >
                             {{ day.label }}

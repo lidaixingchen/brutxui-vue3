@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { computed, watch, defineAsyncComponent, useTemplateRef } from 'vue'
-import { type ClassValue } from 'clsx'
+import { computed, defineAsyncComponent, useTemplateRef } from 'vue'
 import { TooltipRoot as Tooltip, TooltipTrigger } from 'reka-ui'
 import TooltipContent from '../tooltip/TooltipContent.vue'
 import TooltipProvider from '../tooltip/TooltipProvider.vue'
@@ -20,7 +19,7 @@ const DatePicker = defineAsyncComponent(async () => {
 import { ChevronLeft, ChevronRight } from '@lucide/vue'
 import { cn } from '@/lib/utils'
 import { parseFormattedDate } from '@/lib/date'
-import { brutalSurfacePress } from '@/lib/brutal-interaction-variants'
+import { calendarDayProps } from '@/lib/calendar-day-variants'
 import { handleCalendarHeaderKeydown, hideDepartingCalendarPages, useCalendarHeaderLabels } from '@/lib/calendar-header'
 
 export interface CalendarEvent {
@@ -160,50 +159,6 @@ const dragAttribute = computed(() => ({
     },
 }))
 
-const dayBaseClasses = computed(() => {
-    const isCard = props.mode === 'card'
-    return cn(
-        // 日格子期望 hover 平滑（背景/文字/位移/阴影），用 breadcrumb 模型的显式过渡属性列表；
-        'flex font-semibold transition-[transform,box-shadow,background-color,color] duration-100 hover:bg-brutal-secondary hover:text-brutal-secondary-foreground hover:font-bold hover:shadow-brutal-sm cursor-pointer border-3 border-brutal/10 relative',
-        isCard
-            ? 'h-auto min-h-16 flex-col items-stretch justify-start p-1 text-[10px] sm:text-xs'
-            : 'h-6 w-6 sm:h-8 sm:w-8 items-center justify-center text-[10px] sm:text-xs',
-        brutalSurfacePress
-    )
-})
-const dayOutsideClasses = computed(() => 'text-brutal-muted-foreground opacity-40')
-const dayDisabledClasses = computed(() => 'opacity-40 cursor-not-allowed pointer-events-none')
-
-const DAY_CLASSES_CACHE_LIMIT = 128
-const dayClassesCache = new Map<string, string>()
-
-watch([dayBaseClasses, dayOutsideClasses, dayDisabledClasses], () => {
-    dayClassesCache.clear()
-})
-
-function getDayClasses(day: { isToday?: boolean; isDisabled?: boolean; inMonth?: boolean }, dayPropsClass?: ClassValue) {
-    // JSON.stringify 稳定序列化：dayPropsClass 可能为数组/对象，模板字符串拼接会碰撞成 [object Object]
-    const key = `${day.isToday}-${day.isDisabled}-${day.inMonth}-${JSON.stringify(dayPropsClass ?? '')}`
-    const cached = dayClassesCache.get(key)
-    if (cached !== undefined) return cached
-
-    if (dayClassesCache.size >= DAY_CLASSES_CACHE_LIMIT) {
-        dayClassesCache.clear()
-    }
-
-    const isOutside = !day.inMonth
-    const result = cn(
-        dayBaseClasses.value,
-        dayPropsClass,
-        day.isToday ? 'bg-brutal-secondary text-brutal-secondary-foreground font-black border-3 border-brutal' : '',
-        isOutside ? dayOutsideClasses.value : '',
-        day.isDisabled ? dayDisabledClasses.value : '',
-    )
-
-    dayClassesCache.set(key, result)
-    return result
-}
-
 function parseEventDate(date: Date | string): Date | null {
     if (typeof date === 'string') {
         const parsed = date.includes('T')
@@ -238,12 +193,6 @@ function getDayEvents(day: { date?: Date; startDate?: Date }) {
     const dayDate = day.date || day.startDate
     if (!dayDate) return []
     return eventsByDay.value.get(toDayKey(dayDate)) ?? []
-}
-
-function getDayContentProps<T extends object>(dayProps: T) {
-    return props.disabled
-        ? { ...dayProps, role: 'group', tabindex: undefined, 'aria-disabled': undefined }
-        : dayProps
 }
 </script>
 
@@ -301,8 +250,7 @@ function getDayContentProps<T extends object>(dayProps: T) {
                     <Tooltip>
                         <TooltipTrigger as-child>
                             <div
-                                v-bind="dayProps"
-                                :class="getDayClasses(day, dayProps.class)"
+                                v-bind="calendarDayProps(day, dayProps, mode, disabled)"
                                 v-on="dayEvents"
                             >
                                 <span>{{ day.label }}</span>
@@ -330,8 +278,7 @@ function getDayContentProps<T extends object>(dayProps: T) {
             <!-- Default mode without events OR Card mode -->
             <template v-else>
                 <div
-                    v-bind="getDayContentProps(dayProps)"
-                    :class="getDayClasses(day, dayProps.class)"
+                    v-bind="calendarDayProps(day, dayProps, mode, disabled)"
                     v-on="disabled ? {} : dayEvents"
                 >
                     <template v-if="mode === 'card'">

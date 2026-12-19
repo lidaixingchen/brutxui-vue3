@@ -1,5 +1,5 @@
 import { afterEach, expect, it } from 'vitest'
-import { page, userEvent } from 'vitest/browser'
+import { cdp, page, userEvent } from 'vitest/browser'
 import { defineComponent, h, ref } from 'vue'
 import { provideLocale } from '@/composables/useLocale'
 import { en } from '@/locales/en'
@@ -14,6 +14,30 @@ let wrapper: ReturnType<typeof mount> | undefined
 afterEach(() => {
     wrapper?.unmount()
     wrapper = undefined
+})
+
+it.each([MonthPicker, YearPicker])('$__name 高对比度下移动焦点后仍标出已选项', async (component) => {
+    wrapper = mount(defineComponent({
+        render: () => h(component, { modelValue: new Date(2026, 4, 1) }),
+    }))
+    const session = cdp() as unknown as {
+        send(method: string, params: Record<string, unknown>): Promise<unknown>
+    }
+    await session.send('Emulation.setEmulatedMedia', { features: [{ name: 'forced-colors', value: 'active' }] })
+    try {
+        await page.getByRole('combobox').click()
+        const grid = page.getByRole('grid')
+        await expect.element(grid).toBeVisible()
+        const selected = grid.element().querySelector<HTMLElement>('[aria-selected="true"]')!
+        selected.focus()
+        await userEvent.keyboard('[ArrowRight]')
+        const focused = document.activeElement!
+        expect(focused.getAttribute('aria-selected')).toBe('false')
+        expect(getComputedStyle(selected).forcedColorAdjust).toBe('none')
+        await expect.poll(() => getComputedStyle(selected).color).not.toBe(getComputedStyle(focused).color)
+    } finally {
+        await session.send('Emulation.setEmulatedMedia', { features: [] })
+    }
 })
 
 it.each([

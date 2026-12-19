@@ -2,11 +2,10 @@
 import { computed } from 'vue'
 import { ChevronLeft, ChevronRight } from '@lucide/vue'
 import { cn } from '@/lib/utils'
-import { brutalSurfacePress } from '@/lib/brutal-interaction-variants'
 import { useLocale } from '@/composables/useLocale'
 import { useYearPage } from './calendar-page'
 import { clampDateToBounds } from './date-picker-utils'
-import { datePickerPanelVariants } from './date-picker-variants'
+import { datePickerGridCellVariants, datePickerPanelVariants } from './date-picker-variants'
 import Button from '../button/Button.vue'
 import DatePickerGrid from './DatePickerGrid.vue'
 import DatePickerPanelFooter from './DatePickerPanelFooter.vue'
@@ -136,24 +135,17 @@ function handleClear() {
     emit('update:modelValue', null)
 }
 
-function getYearClasses(year: number): string {
-    return cn(
-        'h-10 w-full flex items-center justify-center text-xs font-bold tracking-tight cursor-pointer',
-        'border-3 border-brutal/10 transition-all duration-100',
-        'hover:bg-brutal-secondary hover:text-brutal-secondary-foreground hover:font-black hover:shadow-brutal-sm hover:border-brutal',
-        brutalSurfacePress,
-        isYearActive(year) && 'bg-brutal-primary text-brutal-primary-foreground border-brutal shadow-brutal-sm font-black',
-        isYearDisabled(year) && 'opacity-40 cursor-not-allowed hover:bg-brutal-bg hover:text-brutal-fg hover:shadow-none hover:border-brutal/10 hover:font-bold',
-    )
-}
-
-const yearOptions = computed(() => years.value.map(value => ({
-    value,
-    label: value,
-    selected: isYearActive(value),
-    disabled: isYearDisabled(value),
-    class: getYearClasses(value),
-})))
+const yearOptions = computed(() => years.value.map(value => {
+    const selected = isYearActive(value)
+    const disabled = isYearDisabled(value)
+    return {
+        value,
+        label: value,
+        selected,
+        disabled,
+        class: cn(datePickerGridCellVariants({ selected, disabled })),
+    }
+}))
 </script>
 
 <template>

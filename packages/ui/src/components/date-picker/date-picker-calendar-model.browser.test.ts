@@ -90,6 +90,47 @@ const selectedDays = () => Array.from(document.querySelectorAll(`${dayContent}.b
     .map(element => Number(element.textContent?.trim()))
 
 it.each([
+    ['calendar', Calendar, false],
+    ['date', DatePickerPanel, false],
+    ['range', DatePickerRangePanel, true],
+    ['date and time', DateTimePickerPanel, false],
+    ['week', WeekPickerPanel, true],
+] as const)('keeps the %s selection distinct from keyboard focus in high contrast', async (_name, component, spansDays) => {
+    const monday = new Date(2026, 11, 14)
+    const end = new Date(2026, 11, 20)
+    const session = cdp() as unknown as {
+        send(method: string, params: Record<string, unknown>): Promise<unknown>
+    }
+    await session.send('Emulation.setEmulatedMedia', {
+        features: [{ name: 'forced-colors', value: 'active' }, { name: 'prefers-reduced-motion', value: 'reduce' }],
+    })
+    try {
+        mountCalendar(component, component === DatePickerRangePanel ? [monday, end] : monday)
+        await expect.poll(() => dateButton(monday.getDate())?.getAttribute('aria-pressed')).toBe('true')
+        const first = dateButton(monday.getDate())!
+        const following = dateButton(monday.getDate() + 1)!
+        const other = dateButton(end.getDate() + 1)!
+        expect(following.getAttribute('aria-pressed')).toBe(String(spansDays))
+        expect(other.getAttribute('aria-pressed')).toBe('false')
+        first.focus()
+        const layer = (day: HTMLElement) => Number(getComputedStyle(day.closest('.vc-day')!).zIndex)
+        expect(layer(first)).toBeGreaterThan(layer(following))
+        other.focus()
+        const background = getComputedStyle(first).backgroundColor
+        expect(getComputedStyle(first).forcedColorAdjust).toBe('none')
+        expect(background).not.toBe(getComputedStyle(other).backgroundColor)
+        expect(getComputedStyle(first).color).not.toBe(getComputedStyle(other).color)
+        if (spansDays) {
+            expect(getComputedStyle(following).backgroundColor).toBe(background)
+            expect(getComputedStyle(following).color).toBe(getComputedStyle(first).color)
+        }
+        expect(getComputedStyle(first).transitionDuration).toBe('0s')
+    } finally {
+        await session.send('Emulation.setEmulatedMedia', { features: [] })
+    }
+})
+
+it.each([
     ['date', DatePickerPanel, false],
     ['range', DatePickerRangePanel, true],
     ['date and time', DateTimePickerPanel, false],

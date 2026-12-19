@@ -3,7 +3,7 @@ import { getMutationObserverCtor, requestAnimationFrame } from '@/lib/env'
 const ENABLED_DAY = '.vc-day.in-month .vc-day-content[aria-disabled="false"]'
 
 function focusCalendarDay(panel: HTMLElement) {
-    const day = panel.querySelector<HTMLElement>(`${ENABLED_DAY}:is(.brutal-selected-content, .brutal-week-range-content)`)
+    const day = panel.querySelector<HTMLElement>(`${ENABLED_DAY}[aria-pressed="true"]`)
         ?? panel.querySelector<HTMLElement>(`${ENABLED_DAY}[tabindex="0"]`)
         ?? panel.querySelector<HTMLElement>(ENABLED_DAY)
     if (!day) return false

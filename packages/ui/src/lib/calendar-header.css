@@ -50,6 +50,31 @@
     transform: translate(calc(-1 * var(--brutal-shadow-offset-x, 4px)), calc(-1 * var(--brutal-shadow-offset-y, 4px)));
 }
 
+/* v-calendar 为当月日期写入行内层级，焦点框需要覆盖相邻日期的高亮层。 */
+.brutx-calendar .vc-weeks:focus-within .vc-day:not(:focus-within) {
+    z-index: 0 !important;
+}
+
+.brutx-calendar .vc-day-content {
+    scroll-margin-block: var(--brutal-shadow-offset-y, 4px);
+}
+
+.brutx-calendar:not(.mode-card) .vc-day-content[aria-current="date"] {
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+}
+
+/* 连续选区共用一条底色，只有两个端点绘制实体边框和阴影。 */
+.brutx-calendar .vc-highlights .brutal-selected.vc-highlight-bg-light {
+    background-color: var(--brutal-accent, #FFE66D);
+    border: none;
+    box-shadow: none;
+}
+
+.brutx-calendar .vc-day-content.brutal-selected-content.vc-highlight-content-light {
+    color: var(--brutal-accent-foreground, #000000);
+}
+
 /* v-calendar 拥有控件节点，直接在节点上绘制主题焦点环。 */
 :is(.brutx-calendar.vc-container, .brutx-calendar .vc-container) :is(.vc-arrow, .vc-title, .vc-day-content, .vc-weeks):focus-visible {
     outline: 2px solid transparent;
@@ -58,8 +83,29 @@
 }
 
 @media (forced-colors: active) {
+    .brutx-calendar:not(.mode-card) .vc-day-content[aria-pressed="false"]:not([aria-current], .brutal-range-content) {
+        border-color: Canvas;
+    }
+
+    :is(.brutx-calendar.vc-container, .brutx-calendar .vc-container) .vc-day-content:is([aria-pressed="true"], .brutal-range-content) {
+        forced-color-adjust: none;
+        background-color: Highlight;
+        color: HighlightText;
+        border-color: Highlight;
+        box-shadow: none;
+    }
+
+    .brutx-calendar .vc-day-content.brutal-selected-content.vc-highlight-content-solid {
+        border-color: ButtonText;
+    }
+
     :is(.brutx-calendar.vc-container, .brutx-calendar .vc-container) :is(.vc-arrow, .vc-title, .vc-day-content, .vc-weeks):focus-visible {
         outline-color: Highlight;
+    }
+
+    .brutx-calendar .vc-day-content[aria-pressed="true"]:focus-visible {
+        outline-color: HighlightText;
+        outline-offset: calc(-1 * var(--brutal-border-width, 3px));
     }
 }
 
@@ -68,7 +114,7 @@
         --vc-slide-duration: 0s;
     }
 
-    :is(.brutx-calendar.vc-container, .brutx-calendar .vc-container) .vc-arrow {
+    :is(.brutx-calendar.vc-container, .brutx-calendar .vc-container) :is(.vc-arrow, .vc-day-content) {
         transition: none;
     }
 }
