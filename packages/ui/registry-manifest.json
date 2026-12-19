@@ -501,6 +501,7 @@
       "DatePickerPanelFooter.vue",
       "DatePickerRange.vue",
       "DatePickerRangePanel.vue",
+      "DatePickerShortcutList.vue",
       "DatePickerShortcuts.vue",
       "DateTimePicker.vue",
       "DateTimePickerPanel.vue",

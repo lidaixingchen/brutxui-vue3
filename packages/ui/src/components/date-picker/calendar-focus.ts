@@ -21,6 +21,10 @@ export function focusCalendarPanel(event: Event) {
     const panel = root.matches('[role="dialog"]') ? root : root.querySelector<HTMLElement>('[role="dialog"]')
     if (!panel || panel.querySelector('[role="option"]:not(:disabled, [tabindex="-1"])')) return
     event.preventDefault()
+    focusAvailableDate(panel)
+}
+
+export function focusAvailableDate(panel: HTMLElement) {
     if (focusCalendarDay(panel)) return
 
     // 日历异步加载期间先将键盘交给面板，用户移动焦点后不再接管。

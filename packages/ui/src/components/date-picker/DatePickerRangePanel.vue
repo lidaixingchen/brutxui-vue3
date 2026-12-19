@@ -3,9 +3,10 @@ import { computed, ref, useTemplateRef, watch } from 'vue'
 import { cn } from '@/lib/utils'
 import { brutalSurfacePress } from '@/lib/brutal-interaction-variants'
 import { useLocale } from '@/composables/useLocale'
-import { datePickerPanelVariants, datePickerShortcutListVariants, datePickerShortcutVariants } from './date-picker-variants'
+import { datePickerPanelVariants } from './date-picker-variants'
 import { type DatePickerRangeShortcut, type DateRange } from './types'
 import { isDateWithinBounds, resolveRangeShortcutValue } from './date-picker-utils'
+import DatePickerShortcutList from './DatePickerShortcutList.vue'
 import DatePickerPanelFooter from './DatePickerPanelFooter.vue'
 import { useCalendarDayEvents, type CalendarDayEvents } from './calendar-day-events'
 import { CalendarComponent } from './calendar-component'
@@ -44,12 +45,8 @@ const onCalendarDrag = fromDayEvent(handleDrag)
 const resolvedAriaLabel = computed(() => props.ariaLabel ?? t('datePicker.rangeLabel'))
 const resolvedClearLabel = computed(() => t('datePicker.clear'))
 const resolvedConfirmLabel = computed(() => t('datePicker.confirm'))
-const resolvedShortcutsLabel = computed(() => t('datePicker.shortcuts'))
-
-const hasShortcuts = computed(() => props.shortcuts.length > 0)
 
 const panelClasses = computed(() => cn(datePickerPanelVariants()))
-const shortcutListClasses = computed(() => cn(datePickerShortcutListVariants()))
 
 const vCalendarModelValue = computed<CalendarRange | null>(() => {
     if (!props.modelValue || props.modelValue.length !== 2) return null
@@ -152,14 +149,19 @@ function refreshShortcutValue(shortcut: DatePickerRangeShortcut, value: DateRang
     shortcutResolvedValues.value = next
 }
 
+function withinBounds(range: DateRange) {
+    return range.every(date => isDateWithinBounds(date, props.minDate, props.maxDate))
+}
+
 function handleShortcutSelect(shortcut: DatePickerRangeShortcut) {
     // 只解析一次：缓存值（决定 active 高亮）与 emit 的提交值必须是同一实例，
     // 避免函数型快捷项两次解析跨午夜产生不同日期
     const value = resolveRangeShortcutValue(shortcut)
-    if (!value.every(date => isDateWithinBounds(date, props.minDate, props.maxDate))) return
+    if (!withinBounds(value)) return false
     cancelPreview()
     refreshShortcutValue(shortcut, value)
     emit('update:modelValue', value)
+    return true
 }
 
 function isShortcutActive(shortcut: DatePickerRangeShortcut): boolean {
@@ -171,6 +173,16 @@ function isShortcutActive(shortcut: DatePickerRangeShortcut): boolean {
         props.modelValue[1].toDateString() === value[1].toDateString()
     )
 }
+
+const shortcutItems = computed(() => props.shortcuts.map(shortcut => {
+    const disabled = typeof shortcut.value !== 'function' && !withinBounds(shortcut.value)
+    return {
+        label: shortcut.label,
+        disabled,
+        selected: !disabled && isShortcutActive(shortcut),
+        select: () => handleShortcutSelect(shortcut),
+    }
+}))
 
 function handleConfirm() {
     emit('confirm', props.modelValue)
@@ -218,32 +230,16 @@ function getDayClasses(day: { isToday?: boolean; isDisabled?: boolean; inMonth?:
 }
 
 const rootClasses = computed(() => cn('brutx-calendar', 'p-2 sm:p-3', 'bg-brutal-bg text-brutal-fg'))
-
-function getShortcutClasses(shortcut: DatePickerRangeShortcut): string {
-    return cn(datePickerShortcutVariants({ active: isShortcutActive(shortcut) }))
-}
 </script>
 
 <template>
     <div :class="panelClasses" role="dialog" :aria-label="$attrs.role === 'presentation' ? undefined : resolvedAriaLabel">
-        <div
-            v-if="hasShortcuts"
-            role="listbox"
-            :aria-label="resolvedShortcutsLabel"
-            :class="shortcutListClasses"
-        >
-            <button
-                v-for="(shortcut, index) in shortcuts"
-                :key="`range-shortcut-${index}`"
-                type="button"
-                role="option"
-                :aria-selected="isShortcutActive(shortcut)"
-                :class="getShortcutClasses(shortcut)"
-                @click="handleShortcutSelect(shortcut)"
-            >
-                {{ shortcut.label }}
-            </button>
-        </div>
+        <DatePickerShortcutList
+            v-if="shortcuts.length"
+            :items="shortcutItems"
+            :min-date="minDate"
+            :max-date="maxDate"
+        />
 
         <div class="flex flex-col">
             <div :class="rootClasses">

@@ -1,10 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
-import { defineComponent, h, nextTick, ref } from 'vue'
+import { defineComponent, h, nextTick, ref, type Component } from 'vue'
 import { mount } from '@/test/browser-mount'
 import '../../../dist/styles.css'
 import DatePickerPanel from './DatePickerPanel.vue'
 import DateTimePickerPanel from './DateTimePickerPanel.vue'
+import DatePickerRangePanel from './DatePickerRangePanel.vue'
+import WeekPickerPanel from './WeekPickerPanel.vue'
+import type { DateRange } from './types'
 
 let wrapper: ReturnType<typeof mount> | null = null
 let originalViewport: { width: number; height: number } | undefined
@@ -19,6 +22,64 @@ afterEach(async () => {
 })
 
 describe('date picker shortcut bounds', () => {
+    it.each([
+        { name: '日期范围', panel: DatePickerRangePanel },
+        { name: '周', panel: WeekPickerPanel },
+    ])('$name 快捷选择跳过越界项并允许重试动态值', async ({ panel }) => {
+        const minimum = new Date(2026, 11, 10)
+        const maximum = new Date(2026, 11, 20)
+        const monday = new Date(2026, 11, 14)
+        const outside = new Date(2026, 11, 21)
+        const range = panel === DatePickerRangePanel
+        const values: Array<Date | DateRange> = []
+        let candidate = outside
+        const shortcuts = [
+            { label: '起点', value: range ? [minimum, monday] : minimum },
+            { label: '越界', value: range ? [minimum, outside] : outside },
+            { label: '动态', value: () => range ? [candidate, monday] : candidate },
+        ]
+        wrapper = mount(defineComponent({
+            render: () => h(panel as Component, {
+                shortcuts, minDate: minimum, maxDate: maximum,
+                'onUpdate:modelValue': (value: Date | DateRange) => values.push(value),
+            }),
+        }))
+        const first = page.getByRole('option', { name: '起点' })
+        const dynamic = page.getByRole('option', { name: '动态' })
+        await expect.element(page.getByRole('option', { name: '越界' })).toBeDisabled()
+        await expect.element(first).toHaveAttribute('tabindex', '0')
+        await expect.element(dynamic).toHaveAttribute('tabindex', '-1')
+        const start = first.element() as HTMLElement
+        start.focus()
+        await userEvent.keyboard('[ArrowDown]')
+        await expect.element(dynamic).toHaveFocus()
+        await userEvent.keyboard('[Enter]')
+        await expect.element(page.getByRole('status')).toHaveTextContent(/2026-12-10.*2026-12-20/)
+        expect(values).toEqual([])
+        candidate = maximum
+        await userEvent.keyboard('[Enter]')
+        await expect.element(page.getByRole('status')).toBeEmptyDOMElement()
+        expect(values).toEqual([range ? [monday, maximum] : monday])
+        await userEvent.keyboard('[Home]')
+        await expect.element(first).toHaveFocus()
+    })
+
+    it('最后一个快捷项失效时将焦点移交至可选日期', async () => {
+        const minimum = ref(new Date(2026, 3, 1))
+        const maximum = new Date(2026, 3, 30)
+        const shortcuts = [{ label: '第一周', value: new Date(2026, 3, 6) }]
+        wrapper = mount(defineComponent({
+            render: () => h(WeekPickerPanel, { shortcuts, minDate: minimum.value, maxDate: maximum }),
+        }))
+        const option = page.getByRole('option', { name: '第一周' })
+        await expect.poll(() => document.querySelector('.vc-day.in-month')).toBeTruthy()
+        const input = option.element() as HTMLButtonElement
+        input.focus()
+        minimum.value = new Date(2026, 3, 13)
+        await expect.element(option).toBeDisabled()
+        await expect.poll(() => document.activeElement?.matches('.vc-day.in-month .vc-day-content[aria-disabled="false"]')).toBe(true)
+    })
+
     it.each([true, false])('preserves focus after tightening the minimum with focus inside the list set to %s', async focusInside => {
         const earliest = new Date(2026, 11, 10)
         const latest = new Date(2026, 11, 15)

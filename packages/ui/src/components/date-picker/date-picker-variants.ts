@@ -73,13 +73,13 @@ export const datePickerPanelVariants = cva([
 ])
 
 export const datePickerShortcutListVariants = cva([
-    'flex w-full shrink-0 flex-row gap-1 overflow-x-auto overflow-y-hidden p-2 border-b-3 border-brutal',
-    'sm:w-auto sm:min-h-0 sm:flex-col sm:overflow-x-hidden sm:overflow-y-auto sm:border-b-0 sm:border-r-3 sm:min-w-[8rem]',
+    'flex min-h-0 gap-1 overflow-x-auto overflow-y-hidden p-2',
+    'sm:flex-col sm:overflow-x-hidden sm:overflow-y-auto',
 ])
 
 export const datePickerShortcutSidebarVariants = cva([
     'flex w-full min-w-0 shrink-0 flex-col border-b-3 border-brutal',
-    'sm:w-auto sm:min-h-0 sm:min-w-[8rem] sm:border-b-0 sm:border-r-3',
+    'sm:w-auto sm:min-h-0 sm:min-w-[8rem] sm:max-w-48 sm:border-b-0 sm:border-e-3',
 ])
 
 export const dateTimePickerPanelVariants = cva([
@@ -89,27 +89,19 @@ export const dateTimePickerPanelVariants = cva([
 
 export const datePickerShortcutVariants = cva(
     [
-        'w-auto shrink-0 whitespace-nowrap px-3 py-2 text-left text-sm font-semibold',
-        'sm:w-full sm:whitespace-normal',
-        'text-brutal-fg',
-        'cursor-pointer',
-        'transition-all duration-100 motion-reduce:transition-none',
-        'hover:bg-brutal-muted hover:-translate-x-0.5',
-        'active:translate-y-[2px]',
+        'h-auto min-h-9 w-auto max-w-full shrink-0 justify-start whitespace-normal wrap-anywhere px-3 py-1.5 text-start font-semibold tracking-normal',
+        'sm:w-full text-brutal-fg',
+        'transition-colors duration-100 motion-reduce:transition-none',
     ],
     {
         variants: {
             active: {
-                // 激活态补充 hover:bg-brutal-primary：hover 伪类特异性高于普通类，
-                // 若不覆盖，悬停时激活项背景会被基础类的 hover:bg-brutal-muted 压掉
-                true: 'bg-brutal-primary text-brutal-primary-foreground hover:bg-brutal-primary hover:text-brutal-primary-foreground',
-                false: '', // no-op: inactive state
+                true: 'border-brutal bg-brutal-primary text-brutal-primary-foreground hover:bg-brutal-primary hover:text-brutal-primary-foreground',
+                false: '',
             },
         },
-        defaultVariants: {
-            active: false,
-        },
-    }
+        defaultVariants: { active: false },
+    },
 )
 
 export const datePickerFooterVariants = cva([

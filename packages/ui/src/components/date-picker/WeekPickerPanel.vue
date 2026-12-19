@@ -8,9 +8,9 @@ import { useLocale } from '@/composables/useLocale'
 import { zhCN } from '@/locales/zh-CN'
 import { getWeekStartDate } from '@/lib/date'
 import { handleCalendarHeaderKeydown, hideDepartingCalendarPages, useCalendarHeaderLabels } from '@/lib/calendar-header'
-import { datePickerPanelVariants, datePickerShortcutListVariants, datePickerShortcutVariants } from './date-picker-variants'
+import { datePickerPanelVariants } from './date-picker-variants'
 import { type DatePickerShortcut } from './types'
-import { isDateWithinBounds, resolveShortcutValue } from './date-picker-utils'
+import DatePickerShortcuts from './DatePickerShortcuts.vue'
 import DatePickerPanelFooter from './DatePickerPanelFooter.vue'
 import { useCalendarDayEvents } from './calendar-day-events'
 import './panel-styles.css'
@@ -60,12 +60,8 @@ const onCalendarUpdate = fromDayEvent(handleUpdate)
 const resolvedAriaLabel = computed(() => props.ariaLabel ?? t('datePicker.weekPlaceholder'))
 const resolvedClearLabel = computed(() => t('datePicker.clear'))
 const resolvedConfirmLabel = computed(() => t('datePicker.confirm'))
-const resolvedShortcutsLabel = computed(() => t('datePicker.shortcuts'))
-
-const hasShortcuts = computed(() => props.shortcuts.length > 0)
 
 const panelClasses = computed(() => cn(datePickerPanelVariants()))
-const shortcutListClasses = computed(() => cn(datePickerShortcutListVariants()))
 
 const vCalendarFirstDayOfWeek = computed<1 | 2>(() => (props.weekStartsOn === 0 ? 1 : 2))
 
@@ -100,21 +96,6 @@ function handleUpdate(value: Date | null) {
     }
 }
 
-function handleShortcutSelect(shortcut: DatePickerShortcut) {
-    const value = resolveShortcutValue(shortcut)
-    if (!isDateWithinBounds(value, props.minDate, props.maxDate)) return
-    const weekStart = getWeekStartDate(value, props.weekStartsOn)
-    emit('update:modelValue', weekStart)
-}
-
-function isShortcutActive(shortcut: DatePickerShortcut): boolean {
-    if (!props.modelValue) return false
-    const value = resolveShortcutValue(shortcut)
-    const shortcutWeekStart = getWeekStartDate(value, props.weekStartsOn)
-    const modelWeekStart = getWeekStartDate(props.modelValue, props.weekStartsOn)
-    return modelWeekStart.toDateString() === shortcutWeekStart.toDateString()
-}
-
 function handleConfirm() {
     emit('confirm', props.modelValue)
 }
@@ -146,32 +127,19 @@ function getDayClasses(day: { isToday?: boolean; isDisabled?: boolean; inMonth?:
 }
 
 const rootClasses = computed(() => cn('brutx-calendar', 'p-2 sm:p-3', 'bg-brutal-bg text-brutal-fg'))
-
-function getShortcutClasses(shortcut: DatePickerShortcut): string {
-    return cn(datePickerShortcutVariants({ active: isShortcutActive(shortcut) }))
-}
 </script>
 
 <template>
     <div :class="panelClasses" role="dialog" :aria-label="$attrs.role === 'presentation' ? undefined : resolvedAriaLabel">
-        <div
-            v-if="hasShortcuts"
-            role="listbox"
-            :aria-label="resolvedShortcutsLabel"
-            :class="shortcutListClasses"
-        >
-            <button
-                v-for="(shortcut, index) in shortcuts"
-                :key="`week-shortcut-${index}`"
-                type="button"
-                role="option"
-                :aria-selected="isShortcutActive(shortcut)"
-                :class="getShortcutClasses(shortcut)"
-                @click="handleShortcutSelect(shortcut)"
-            >
-                {{ shortcut.label }}
-            </button>
-        </div>
+        <DatePickerShortcuts
+            v-if="shortcuts.length"
+            :shortcuts="shortcuts"
+            :model-value="modelValue"
+            :week-starts-on="weekStartsOn"
+            :min-date="minDate"
+            :max-date="maxDate"
+            @select="handleUpdate"
+        />
 
         <div class="flex flex-col">
             <div ref="calendarRoot" :class="rootClasses">
