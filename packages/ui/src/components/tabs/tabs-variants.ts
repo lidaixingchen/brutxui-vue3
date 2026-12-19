@@ -1,4 +1,5 @@
 import { cva, type VariantProps } from 'class-variance-authority'
+import { brutalSelectionContrast } from '@/lib/brutal-interaction-variants'
 import { FOCUS_RING_CLASSES } from '@/lib/utils'
 
 export const tabsListVariants = cva(
@@ -41,6 +42,7 @@ export const tabsTriggerVariants = cva(
         'rounded-brutal',
         'transition-all duration-150 motion-reduce:transition-none',
         FOCUS_RING_CLASSES,
+        brutalSelectionContrast,
         'disabled:pointer-events-none disabled:opacity-50',
         'data-[state=active]:border-brutal data-[state=active]:shadow-none',
         'data-[state=inactive]:text-brutal-fg data-[state=inactive]:hover:bg-brutal-muted data-[state=inactive]:shadow-none',

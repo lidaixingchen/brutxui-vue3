@@ -12,7 +12,11 @@ export const stepperDotVariants = cva(
         variants: {
             state: {
                 completed: 'bg-brutal-success text-brutal-success-foreground shadow-brutal',
-                active: 'shadow-brutal-lg',
+                active: [
+                    'shadow-brutal-lg',
+                    'forced-colors:forced-color-adjust-none forced-colors:[box-shadow:none]',
+                    'forced-colors:border-[ButtonText] forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]',
+                ],
                 upcoming: 'bg-brutal-bg text-brutal-muted-foreground shadow-brutal-sm',
             },
             size: {
@@ -36,6 +40,7 @@ export const stepperDotVariants = cva(
 export const stepperConnectorVariants = cva(
     [
         'transition-colors duration-300 motion-reduce:transition-none',
+        'forced-colors:forced-color-adjust-none',
     ],
     {
         variants: {
@@ -44,8 +49,8 @@ export const stepperConnectorVariants = cva(
                 vertical: 'w-[var(--brutal-border-width,3px)] flex-1 my-2',
             },
             completed: {
-                true: 'bg-brutal-success',
-                false: 'bg-brutal-fg opacity-20',
+                true: 'bg-brutal-success forced-colors:bg-[Highlight]',
+                false: 'bg-brutal-fg opacity-20 forced-colors:bg-[CanvasText] forced-colors:opacity-50',
             },
         },
         defaultVariants: {

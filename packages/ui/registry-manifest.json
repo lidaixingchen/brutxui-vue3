@@ -1212,7 +1212,9 @@
       "useLocale.ts"
     ],
     "directives": [],
-    "lib": []
+    "lib": [
+      "brutal-interaction-variants.ts"
+    ]
   },
   "tags-input": {
     "files": [

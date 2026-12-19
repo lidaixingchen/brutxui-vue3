@@ -171,7 +171,7 @@ const stepStates = computed(() =>
 
 const triggerClasses = computed(() =>
     cn(
-        'stepper-trigger z-sticky relative block shrink-0 rounded-brutal',
+        'stepper-trigger z-sticky relative block shrink-0 rounded-brutal forced-colors:bg-[ButtonFace]',
         FOCUS_RING_CLASSES,
         props.clickable ? 'cursor-pointer' : 'pointer-events-none'
     )

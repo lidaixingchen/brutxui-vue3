@@ -62,6 +62,16 @@ export const brutalPressTarget = `${brutalVerticalPressTarget} [--brutx-lift-x:-
 /** 日期网格与面包屑按住时位移，悬停时保持原有边界。 */
 export const brutalSurfacePress = `${brutalPress} ${pressSurface} motion-reduce:transition-none`
 
+/** 选中状态使用系统色，键盘焦点在控件外沿单独标记。 */
+export const brutalSelectionContrast = [
+    'forced-colors:[&:is([aria-selected=true],[aria-pressed=true])]:forced-color-adjust-none',
+    'forced-colors:[&:is([aria-selected=true],[aria-pressed=true])]:bg-[Highlight]',
+    'forced-colors:[&:is([aria-selected=true],[aria-pressed=true])]:text-[HighlightText]',
+    'forced-colors:[&:is([aria-selected=true],[aria-pressed=true])]:border-[ButtonText]',
+    'forced-colors:[&:is([aria-selected=true],[aria-pressed=true])]:[box-shadow:none]',
+    'forced-colors:focus-visible:outline-[Highlight]',
+].join(' ')
+
 const controlLift = 'hover:-translate-x-0.5 hover:-translate-y-0.5'
 
 /** 复合控件的公共外壳承载位移，内部交互元素独立绘制阴影与焦点。 */

@@ -1,5 +1,5 @@
 import { cva } from 'class-variance-authority'
-import { brutalControlMovement, brutalHoverLift, brutalPress, brutalPressTarget, brutalSurfacePress } from '@/lib/brutal-interaction-variants'
+import { brutalControlMovement, brutalHoverLift, brutalPress, brutalPressTarget, brutalSelectionContrast, brutalSurfacePress } from '@/lib/brutal-interaction-variants'
 import { FOCUS_RING_CLASSES } from '@/lib/utils'
 
 export const datePickerControlVariants = cva(
@@ -87,16 +87,10 @@ export const dateTimePickerPanelVariants = cva([
     'max-h-[calc(var(--reka-popover-content-available-height)-var(--brutx-calendar-popper-gutter,0px))] min-h-0 overflow-y-auto',
 ])
 
-const selectedContrast = [
-    'forced-colors:aria-selected:forced-color-adjust-none forced-colors:aria-selected:shadow-none',
-    'forced-colors:aria-selected:bg-[Highlight] forced-colors:aria-selected:text-[HighlightText]',
-    'forced-colors:aria-selected:border-[ButtonText] forced-colors:aria-selected:focus-visible:outline-[Highlight]',
-]
-
 export const datePickerGridCellVariants = cva([
     'flex h-10 w-full items-center justify-center border-3 text-xs font-bold tracking-tight',
     'transition-[transform,box-shadow,background-color,color] duration-100 motion-reduce:transition-none',
-    selectedContrast,
+    brutalSelectionContrast,
 ], {
     variants: {
         selected: {
@@ -119,7 +113,7 @@ export const datePickerShortcutVariants = cva(
         'h-auto min-h-9 w-auto max-w-full shrink-0 justify-start whitespace-normal wrap-anywhere px-3 py-1.5 text-start font-semibold tracking-normal',
         'sm:w-full text-brutal-fg',
         'transition-colors duration-100 motion-reduce:transition-none',
-        selectedContrast,
+        brutalSelectionContrast,
     ],
     {
         variants: {

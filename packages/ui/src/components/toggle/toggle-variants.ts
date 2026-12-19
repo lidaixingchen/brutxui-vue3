@@ -1,5 +1,5 @@
 import { cva } from 'class-variance-authority'
-import { brutalHoverLiftSmStateOff, brutalPress, brutalPressedStateOn, brutalPressTarget } from '@/lib/brutal-interaction-variants'
+import { brutalHoverLiftSmStateOff, brutalPress, brutalPressedStateOn, brutalPressTarget, brutalSelectionContrast } from '@/lib/brutal-interaction-variants'
 import { formToggleForegroundColors, formToggleVariantColors } from '@/lib/form-toggle-base'
 import { FOCUS_RING_CLASSES } from '@/lib/utils'
 
@@ -8,6 +8,7 @@ export const toggleVariants = cva(
         'inline-flex max-w-full items-center justify-center gap-2 py-1 text-center text-sm font-black tracking-wide wrap-anywhere',
         'border-3 border-brutal rounded-brutal transition-all duration-150 motion-reduce:transition-none',
         FOCUS_RING_CLASSES,
+        brutalSelectionContrast,
         'disabled:pointer-events-none disabled:opacity-50',
         brutalPress,
         brutalPressTarget,
