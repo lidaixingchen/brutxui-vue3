@@ -2,6 +2,7 @@
 import { computed, nextTick, provide, ref, shallowRef, useId, watch } from 'vue'
 import { ChevronsUpDown, X } from '@lucide/vue'
 import { cn } from '@/lib/utils'
+import { clearableButtonClasses, clearableIndicatorClasses, clearableTextClasses } from '@/lib/clearable-trigger-variants'
 import { getVisibleTreeItems, isEnabledTreeItem, treeRtlKey, useTreeFocusContinuity } from '@/lib/tree-focus'
 import { useElementRtl } from '@/lib/element-direction'
 import { PopoverRoot } from 'reka-ui'
@@ -370,11 +371,8 @@ const triggerIdAttrs = computed(() => props.id?.trim() ? { id: props.id.trim() }
 const controlClasses = computed(() => cn(treeSelectControlVariants({ disabled: props.disabled })))
 
 const triggerIconClasses = computed(() =>
-    cn('shrink-0 opacity-50 stroke-3', iconSizeVariants({ size: props.iconSize }))
+    cn(clearableIndicatorClasses, 'opacity-50 stroke-3', iconSizeVariants({ size: props.iconSize }))
 )
-const triggerTextClasses = computed(() => cn('min-w-0 flex-1 truncate', showClear.value && 'pr-6'))
-
-const clearIconClasses = cn(iconSizeVariants({ size: 'sm' }), 'stroke-3')
 
 const triggerRef = ref<HTMLElement | null>(null)
 
@@ -433,7 +431,7 @@ const contentId = `tree-select-content-${useId()}`
                     @keydown.space.prevent="!disabled && (open = !open)"
                     @keydown.escape="open = false"
                 >
-                    <span :class="triggerTextClasses">{{ displayText }}</span>
+                    <span :class="clearableTextClasses">{{ displayText }}</span>
                     <ChevronsUpDown :class="triggerIconClasses" />
                 </button>
             </PopoverTrigger>
@@ -441,11 +439,11 @@ const contentId = `tree-select-content-${useId()}`
                 v-if="showClear"
                 type="button"
                 :disabled="disabled"
-                class="absolute right-8 top-1/2 -translate-y-1/2 p-0.5 hover:bg-brutal-muted rounded-brutal focus-visible:ring-2 focus-visible:ring-brutal-ring focus-visible:ring-offset-2 focus-visible:ring-offset-brutal-bg focus-visible:outline-hidden"
+                :class="clearableButtonClasses"
                 :aria-label="t('treeSelect.clear')"
                 @click.stop="handleClearAndFocus"
             >
-                <X :class="clearIconClasses" />
+                <X class="size-3.5 stroke-3" aria-hidden="true" />
             </button>
         </div>
         <PopoverContent class="w-(--reka-popover-trigger-width) p-0" align="start">

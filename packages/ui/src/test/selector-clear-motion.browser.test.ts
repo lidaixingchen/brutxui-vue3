@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import { h, nextTick } from 'vue'
 import { mount } from '@/test/browser-mount'
@@ -9,6 +9,8 @@ import TreeSelect from '../components/tree-select/TreeSelect.vue'
 const HOST_STYLE = { margin: '3rem', width: '20rem' }
 const OPTIONS = [{ value: 'root', label: '根节点' }]
 const NODES = [{ id: 'root', label: '根节点' }]
+const MIN_CLEAR_SIZE = 24
+const FIELD_SIZES = ['sm', 'default', 'lg'] as const
 let wrapper: ReturnType<typeof mount> | undefined
 
 async function settleMovement() {
@@ -18,6 +20,37 @@ async function settleMovement() {
 afterEach(() => { wrapper?.unmount(); wrapper = undefined })
 
 describe('选择器清除按钮位置', () => {
+    describe.each(['ltr', 'rtl'])('%s 清除按钮在长文本与下拉图标之间独立占位', dir => {
+        it.each(FIELD_SIZES.flatMap(size => [
+            { kind: 'cascader', size, iconSize: undefined },
+            { kind: 'tree-select', size, iconSize: 'md' as const },
+            { kind: 'tree-select', size, iconSize: '2xl' as const },
+        ]))('$kind / $size / $iconSize', async ({ kind, size, iconSize }) => {
+            const label = '资料管理与任务安排 · 设计与开发操作指南'
+            const clear = vi.fn()
+            const config = { clearable: true, size, 'onUpdate:modelValue': clear }
+            wrapper = mount({ render: () => h('div', { dir, style: HOST_STYLE }, [
+                kind === 'cascader'
+                    ? h(Cascader, { ...config, options: [{ value: 'root', label }], modelValue: ['root'] })
+                    : h(TreeSelect, { ...config, iconSize, nodes: [{ id: 'root', label }], modelValue: 'root' }),
+            ]) })
+            const trigger = wrapper.element.querySelector<HTMLButtonElement>('[role="combobox"]')!
+            trigger.focus()
+            await nextTick()
+            const action = trigger.parentElement!.querySelector<HTMLButtonElement>('button[aria-label="清除"]')!
+            const text = trigger.querySelector('span')!.getBoundingClientRect()
+            const icon = trigger.querySelector('svg')!.getBoundingClientRect()
+            const bounds = action.getBoundingClientRect()
+            const [left, right] = dir === 'ltr' ? [text, icon] : [icon, text]
+            expect(bounds.left).toBeGreaterThan(left.right)
+            expect(bounds.right).toBeLessThan(right.left)
+            expect(Math.min(bounds.width, bounds.height)).toBeGreaterThanOrEqual(MIN_CLEAR_SIZE)
+            await userEvent.click(action)
+            expect(clear).toHaveBeenCalledTimes(1)
+            expect(trigger.getAttribute('aria-expanded')).toBe('false')
+        })
+    })
+
     it.each(['cascader', 'tree-select'] as const)('%s 通过键盘可以到达并执行清除动作', async (kind) => {
         wrapper = mount({ render: () => h('div', { style: HOST_STYLE }, [
             kind === 'cascader'

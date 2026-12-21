@@ -4,9 +4,10 @@ import { floatingContentAnimationClasses } from '@/lib/floating-animation-classe
 import { brutalFloatingSurfaceClasses } from '@/lib/floating-content-variants'
 import { collectionItemVariants } from '@/lib/collection-item-variants'
 import { FOCUS_RING_CLASSES } from '@/lib/utils'
+import { clearableControlClasses, clearableTriggerClasses } from '@/lib/clearable-trigger-variants'
 
 export const cascaderControlVariants = cva(
-    'group/cascader relative w-full transition-transform duration-150 motion-reduce:transition-none',
+    [clearableControlClasses, 'group/cascader transition-transform duration-150 motion-reduce:transition-none'],
     {
         variants: {
             disabled: {
@@ -33,7 +34,8 @@ export const cascaderControlTriggerVariants = cva(
 
 export const cascaderTriggerVariants = cva(
     [
-        'flex w-full items-center justify-between px-4 py-2',
+        clearableTriggerClasses,
+        'px-4',
         'bg-brutal-bg text-brutal-fg border-3 border-brutal rounded-brutal',
         'font-bold placeholder:text-brutal-placeholder',
         'shadow-brutal',
@@ -45,9 +47,6 @@ export const cascaderTriggerVariants = cva(
         brutalPressTarget,
         'disabled:cursor-not-allowed disabled:opacity-50',
         'aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:shadow-none aria-disabled:hover:translate-x-0 aria-disabled:hover:translate-y-0 aria-disabled:active:translate-x-0 aria-disabled:active:translate-y-0 aria-disabled:active:shadow-none',
-        // 限定到首个文本 span：line-clamp 会设置 display:-webkit-box，若命中图标容器
-        // span（flex 布局）会覆盖其 display，导致图标被裁剪/布局异常
-        '[&>span:first-child]:line-clamp-1',
     ],
     {
         variants: {

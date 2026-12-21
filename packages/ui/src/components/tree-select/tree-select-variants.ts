@@ -3,9 +3,10 @@ import { brutalHoverLiftSmNoX } from '@/lib/brutal-interaction-variants'
 import { collectionItemVariants } from '@/lib/collection-item-variants'
 import { treeNodeBaseClasses } from '@/lib/tree-variants'
 import { FOCUS_RING_CLASSES } from '@/lib/utils'
+import { clearableControlClasses, clearableTriggerClasses } from '@/lib/clearable-trigger-variants'
 
 export const treeSelectControlVariants = cva(
-    'group/tree-select relative w-full transition-transform duration-150 motion-reduce:transition-none',
+    [clearableControlClasses, 'group/tree-select transition-transform duration-150 motion-reduce:transition-none'],
     {
         variants: {
             disabled: {
@@ -32,7 +33,7 @@ export const treeSelectControlTriggerVariants = cva(
 
 export const treeSelectTriggerVariants = cva(
     [
-        'flex items-center justify-between w-full',
+        clearableTriggerClasses,
         'border-3 border-brutal rounded-brutal',
         'bg-brutal-bg text-brutal-fg font-semibold',
         'shadow-brutal',

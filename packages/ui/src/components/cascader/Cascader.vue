@@ -6,6 +6,7 @@ import PopoverTrigger from '../popover/PopoverTrigger.vue'
 import PopoverContent from '../popover/PopoverContent.vue'
 import Checkbox from '../checkbox/Checkbox.vue'
 import { cn } from '@/lib/utils'
+import { clearableButtonClasses, clearableIndicatorClasses, clearableTextClasses } from '@/lib/clearable-trigger-variants'
 import { getResizeObserverCtor } from '@/lib/env'
 import { useLocale } from '@/composables/useLocale'
 import { useClearableSelection } from '@/composables/useClearableSelection'
@@ -521,7 +522,6 @@ const controlClasses = computed(() => cn(cascaderControlVariants({ disabled: pro
 const contentClasses = computed(() =>
     cn(cascaderContentVariants(), 'p-0 !w-auto max-w-[var(--reka-popover-content-available-width,100vw)]', props.dropdownClass)
 )
-const triggerTextClasses = computed(() => cn('min-w-0 flex-1 truncate', showClear.value && 'pr-6'))
 
 function revealColumn(index: number) {
     const rail = columnsRef.value
@@ -792,8 +792,8 @@ function handleKeyDown(e: KeyboardEvent) {
                     @blur="handleTriggerBlur"
                     @keydown="handleTriggerKeyDown"
                 >
-                    <span :class="triggerTextClasses">{{ displayText }}</span>
-                    <ChevronsUpDown class="shrink-0 opacity-50 stroke-3 w-4 h-4" />
+                    <span :class="clearableTextClasses">{{ displayText }}</span>
+                    <ChevronsUpDown :class="clearableIndicatorClasses" class="opacity-50 stroke-3 size-4" />
                 </button>
             </PopoverTrigger>
             <button
@@ -801,10 +801,10 @@ function handleKeyDown(e: KeyboardEvent) {
                 type="button"
                 :disabled="disabled"
                 :aria-label="t('cascader.clear')"
-                class="absolute right-8 top-1/2 -translate-y-1/2 p-0.5 hover:bg-brutal-muted rounded-brutal focus-visible:ring-2 focus-visible:ring-brutal-ring focus-visible:ring-offset-2 focus-visible:ring-offset-brutal-bg focus-visible:outline-hidden"
+                :class="clearableButtonClasses"
                 @click.stop="handleClearAndFocus"
             >
-                <X class="w-3.5 h-3.5 stroke-3" />
+                <X class="size-3.5 stroke-3" aria-hidden="true" />
             </button>
         </div>
         <PopoverContent :class="contentClasses" align="start" as-child>
