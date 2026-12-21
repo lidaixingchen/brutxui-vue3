@@ -242,10 +242,12 @@ function handleFixedWidthResize(entries: ResizeObserverEntry[]): void {
 
 function syncFixedWidthObservers(): void {
     const ResizeObserverCtor = getResizeObserverCtor()
-    if (!ResizeObserverCtor || !rootRef.value) return
+    const grid = gridRef.value
+    if (!ResizeObserverCtor || !grid) return
     if (!fixedWidthObserver) fixedWidthObserver = new ResizeObserverCtor(handleFixedWidthResize)
 
-    const elements = Array.from(rootRef.value.querySelectorAll<HTMLElement>('[data-table-width-key]'))
+    const elements = Array.from(grid.querySelectorAll<HTMLElement>('[data-table-width-key]'))
+        .filter(element => element.closest('[role="grid"]') === grid)
     const currentElements = new Set(elements)
     for (const element of observedWidthElements) {
         if (currentElements.has(element)) continue

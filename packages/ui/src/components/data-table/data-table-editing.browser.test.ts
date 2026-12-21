@@ -37,6 +37,34 @@ let mounted: ReturnType<typeof mount> | undefined
 afterEach(() => mounted?.unmount())
 
 describe.each(layouts)('DataTable $name 布局', ({ stickyHeader, virtualScroll }) => {
+    it('展开行里的同名子列独立测量宽度', async () => {
+        const data = [{ id: 1, name: 'Alpha' }]
+        const columns: DataTableColumn<Row>[] = [
+            { id: 'id', header: '编号', accessorKey: 'id', fixed: 'left', width: PINNED_WIDTH, minWidth: PINNED_WIDTH },
+            { id: 'name', header: '名称', accessorKey: 'name', fixed: 'left', width: PINNED_WIDTH, minWidth: PINNED_WIDTH },
+            { id: 'detail', header: '备注', accessorKey: 'name', width: VIEWPORT_WIDTH, minWidth: VIEWPORT_WIDTH },
+        ]
+        mounted = mount(defineComponent(() => () => h('div', { style: { width: `${VIEWPORT_WIDTH}px` } }, h(DataTable<Row>, {
+            data, columns, rowKey: 'id', expandable: true, stickyHeader, virtualScroll,
+        }, {
+            'expanded-row': () => h('div', { style: { width: `${MIDDLE_WIDTH}px` } }, h(DataTable<Row>, {
+                data, rowKey: 'id', columns: [{ id: 'id', header: '明细编号', accessorKey: 'id', width: MIDDLE_WIDTH }],
+            })),
+        }))))
+        const root = mounted.element
+        const viewport = root.querySelector<HTMLElement>('[data-table-horizontal-scroll]')!
+        await userEvent.click(page.getByRole('button', { name: '展开 1' }))
+        await expect.element(page.getByRole('columnheader', { name: '明细编号' })).toBeInTheDocument()
+        const first = viewport.querySelector('[data-table-column-id="id"]')!
+        const second = viewport.querySelector('[data-table-column-id="name"]')!
+        const gap = () => Math.abs(second.getBoundingClientRect().left - first.getBoundingClientRect().right)
+        viewport.scrollLeft = viewport.scrollWidth
+        await expect.poll(() => viewport.scrollLeft).toBeGreaterThan(0)
+        await expect.poll(gap).toBeLessThan(LAYOUT_TOLERANCE_PX)
+        await userEvent.click(page.getByRole('button', { name: '收起 1' }))
+        await expect.poll(gap).toBeLessThan(LAYOUT_TOLERANCE_PX)
+    })
+
     it('排序编辑保持同一行的焦点和输入光标，移出虚拟窗口时继续编辑', async () => {
         const data = ref<Row[]>([
             { id: 1, name: 'Alpha' },
