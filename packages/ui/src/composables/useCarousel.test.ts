@@ -216,7 +216,7 @@ describe('useCarousel', () => {
             mockEmblaApi.value = api
             const { wrapper, carousel } = mountWithCarousel()
             carousel.scrollTo(3)
-            expect(api.scrollTo).toHaveBeenCalledWith(3)
+            expect(api.scrollTo).toHaveBeenCalledWith(3, false)
             wrapper.unmount()
         })
     })
@@ -1109,34 +1109,39 @@ describe('useCarousel', () => {
 
     /* ---- watch: prefersReducedMotion ---- */
     describe('watch: prefersReducedMotion', () => {
-        it('stops autoplay and reInits with duration 0 when reduced motion is true', async () => {
+        const playbackInterval = 100
+
+        it('启用减少动态效果时停止自动播放并结束当前过渡', async () => {
             const api = createMockEmblaApi({
                 scrollSnapList: vi.fn().mockReturnValue([0, 0.5, 1]),
                 selectedScrollSnap: vi.fn().mockReturnValue(0),
             })
             mockEmblaApi.value = api
-            const { wrapper } = mountWithCarousel({ autoplay: () => true, autoplayDelay: () => 100 })
+            const { wrapper } = mountWithCarousel({ autoplay: () => true, autoplayDelay: () => playbackInterval })
 
             mockPrefersReducedMotion.value = true
             await nextTick()
 
-            expect(api.reInit).toHaveBeenCalledWith({ duration: 0 })
+            expect(api.reInit).toHaveBeenCalledWith()
+            vi.advanceTimersByTime(playbackInterval)
+            expect(api.scrollNext).not.toHaveBeenCalled()
             wrapper.unmount()
         })
 
-        it('reInits without duration and restarts autoplay when reduced motion becomes false', async () => {
+        it('恢复动效时按原有间隔重新开始自动播放', async () => {
             mockPrefersReducedMotion.value = true
             const api = createMockEmblaApi({
                 scrollSnapList: vi.fn().mockReturnValue([0, 0.5, 1]),
                 selectedScrollSnap: vi.fn().mockReturnValue(0),
             })
             mockEmblaApi.value = api
-            const { wrapper } = mountWithCarousel({ autoplay: () => true, autoplayDelay: () => 100 })
+            const { wrapper } = mountWithCarousel({ autoplay: () => true, autoplayDelay: () => playbackInterval })
 
             mockPrefersReducedMotion.value = false
             await nextTick()
 
-            expect(api.reInit).toHaveBeenCalledWith({})
+            vi.advanceTimersByTime(playbackInterval)
+            expect(api.scrollNext).toHaveBeenCalledTimes(1)
             wrapper.unmount()
         })
 
@@ -1152,9 +1157,7 @@ describe('useCarousel', () => {
             mockPrefersReducedMotion.value = false
             await nextTick()
 
-            expect(api.reInit).toHaveBeenCalledWith({})
-            // autoplay should not be running
-            vi.advanceTimersByTime(5000)
+            vi.advanceTimersByTime(DEFAULT_AUTOPLAY_INTERVAL_MS)
             expect(api.scrollNext).not.toHaveBeenCalled()
             wrapper.unmount()
         })
@@ -1171,14 +1174,18 @@ describe('useCarousel', () => {
 
     /* ---- onMounted: reduced motion initial check ---- */
     describe('onMounted: reduced motion', () => {
-        it('reInits with duration 0 on mount when prefersReducedMotion is already true', () => {
+        it('首次挂载时已启用减少动态效果，所有手动翻页方法均直接定位', () => {
             mockPrefersReducedMotion.value = true
             const api = createMockEmblaApi()
             mockEmblaApi.value = api
 
-            const { wrapper } = mountWithCarousel()
-
-            expect(api.reInit).toHaveBeenCalledWith({ duration: 0 })
+            const { wrapper, carousel } = mountWithCarousel()
+            carousel.scrollNext()
+            carousel.scrollPrev()
+            carousel.scrollTo(0)
+            expect(api.scrollNext).toHaveBeenCalledWith(true)
+            expect(api.scrollPrev).toHaveBeenCalledWith(true)
+            expect(api.scrollTo).toHaveBeenCalledWith(0, true)
             wrapper.unmount()
         })
 

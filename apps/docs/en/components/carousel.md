@@ -214,8 +214,8 @@ import { Carousel, CarouselItem } from 'brutx-ui-vue/carousel'
 - **Focus management**: Keyboard focus management is natively supported by Embla
 - **Motion degradation**: The component respects the `prefers-reduced-motion` system setting. When the user enables "reduce motion" (monitored by the internal `useCarousel` composable via `useReducedMotion`):
   - **Stops autoplay**: `autoplay` no longer triggers, and existing timers are cleared
-  - **Disables transition animations**: Via `emblaApi.reInit({ duration: 0 })`, slide transitions jump directly without swipe inertia
-  - **Real-time response**: Changes take effect immediately without remounting the component; restoring default settings restores transition duration and resumes playback when `autoplay` is enabled
+  - Enabling reduced motion immediately settles the current transition. Arrows, dots, thumbnails and public navigation methods move directly to the requested slide.
+  - When motion is allowed again, the next slide change uses the original transition duration. If autoplay is enabled and ready to run, the current slide gets a full interval.
 
 The hover-to-pause / leave-to-resume interaction logic is preserved in motion degradation mode, but since autoplay is already stopped, the hover behavior has no additional side effects.
 

@@ -115,7 +115,7 @@ describe('Carousel', () => {
         expect(dots[1].attributes('aria-current')).toBeUndefined()
 
         await dots[1].trigger('click')
-        expect(mockCarouselState.scrollTo).toHaveBeenCalledWith(1)
+        expect(mockCarouselState.scrollTo).toHaveBeenCalledWith(1, false)
         mockCarouselState.selectedIndex = 1
         mockCarouselState.onSelect?.()
         await nextTick()

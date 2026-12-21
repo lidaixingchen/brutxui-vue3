@@ -80,15 +80,15 @@ export function useCarouselPlayback(
     }
 
     function scrollPrev() {
-        emblaApi.value?.scrollPrev()
+        emblaApi.value?.scrollPrev(prefersReducedMotion.value)
     }
 
     function scrollNext() {
-        emblaApi.value?.scrollNext()
+        emblaApi.value?.scrollNext(prefersReducedMotion.value)
     }
 
     function scrollTo(index: number) {
-        emblaApi.value?.scrollTo(index)
+        emblaApi.value?.scrollTo(index, prefersReducedMotion.value)
     }
 
     function isViewportHidden() {
@@ -184,9 +184,6 @@ export function useCarouselPlayback(
         api.on('init', onInit)
         api.on('select', onSelect)
         api.on('reInit', onReInit)
-        if (prefersReducedMotion.value) {
-            api.reInit({ duration: 0 })
-        }
         hasCompletedAutoplay = false
         onInit()
         syncAutoplay({ restart: true })
@@ -249,10 +246,10 @@ export function useCarouselPlayback(
         if (!api) return
         if (reduced) {
             stopAutoplayTimer()
-            api.reInit({ duration: 0 })
+            // 重建轨道以结束正在进行的过渡，后续切换按当前偏好逐次决定是否跳转。
+            api.reInit()
             options.onAutoplayChange?.(false)
         } else {
-            api.reInit({})
             syncAutoplay()
         }
     })
