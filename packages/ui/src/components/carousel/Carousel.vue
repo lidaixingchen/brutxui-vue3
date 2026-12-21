@@ -3,7 +3,7 @@ import { computed, onDeactivated, ref, watch, type ComputedRef } from 'vue';
 import { ChevronLeft, ChevronRight } from '@lucide/vue';
 import { cn } from '@/lib/utils';
 import { carouselDotButtonClasses, carouselRootVariants } from './carousel-variants';
-import { dotActiveClasses, dotInactiveClasses, prevButtonClasses, nextButtonClasses } from './carousel-shared';
+import { dotActiveClasses, dotInactiveClasses, selectedDotClasses, prevButtonClasses, nextButtonClasses } from './carousel-shared';
 import { useLocale } from '@/composables/useLocale';
 import { DEFAULT_AUTOPLAY_INTERVAL_MS } from '@/lib/defaults';
 import { useCarouselState } from '@/composables/useCarouselEnhanced';
@@ -58,8 +58,9 @@ watch([dotScroller, selectedIndex, scrollSnaps], ([scroller]) => {
 
     const viewport = scroller.getBoundingClientRect();
     const dot = selectedDot.getBoundingClientRect();
-    if (dot.left < viewport.left) scroller.scrollLeft += dot.left - viewport.left;
-    else if (dot.right > viewport.right) scroller.scrollLeft += dot.right - viewport.right;
+    if (dot.left < viewport.left || dot.right > viewport.right) {
+        scroller.scrollLeft += (dot.left + dot.right - viewport.left - viewport.right) / 2;
+    }
 }, { flush: 'post' });
 
 const rootClass = computed(() =>
@@ -82,7 +83,11 @@ const thumbnailClasses = computed(() => {
 })
 
 const thumbnailActiveClasses = computed(() =>
-    cn(thumbnailClasses.value, 'border-brutal-primary shadow-brutal')
+    cn(
+        thumbnailClasses.value, 'border-brutal-primary shadow-brutal',
+        'forced-colors:forced-color-adjust-none forced-colors:border-[ButtonText] forced-colors:[box-shadow:none]',
+        'forced-colors:[&>div]:bg-[Highlight] forced-colors:[&>div]:text-[HighlightText]'
+    )
 )
 
 const thumbnailContainerClasses = computed(() => {
@@ -126,16 +131,10 @@ const parallaxStyle = computed(() => {
     }
 })
 
-// 消费 autoplayIndicator.position：progress/fraction 靠边贴边，dots 留出呼吸间距
-const indicatorBarPositionClasses = computed(() =>
-    props.autoplayIndicator?.position === 'bottom'
-        ? 'absolute bottom-0 left-0 right-0 z-10'
-        : 'absolute top-0 left-0 right-0 z-10'
-)
-const dotsPositionClasses = computed(() =>
-    props.autoplayIndicator?.position === 'top'
-        ? 'absolute top-3 left-1/2 -translate-x-1/2 flex gap-2 z-10'
-        : 'absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-2 z-10'
+const indicator = computed(() => props.autoplay ? props.autoplayIndicator?.type : undefined)
+const fractionAtBottom = computed(() => indicator.value === 'fraction' && props.autoplayIndicator?.position === 'bottom')
+const showDotButtons = computed(() =>
+    props.showDots && scrollSnaps.value.length > 1 && !props.thumbnails?.show && indicator.value !== 'dots'
 )
 
 function startAutoplay() {
@@ -187,18 +186,17 @@ defineExpose({
 <template>
     <div :class="wrapperClass" :style="parallaxStyle" @focusin="handleFocusIn" @focusout="handleFocusOut">
         <div :class="carouselFrameClass" @mouseenter="handleMouseEnter" @mouseleave="handleMouseLeave">
-            <div v-if="autoplayIndicator && autoplay" :class="indicatorBarPositionClasses">
-                <div v-if="autoplayIndicator.type === 'progress'" class="h-1 bg-brutal-fg/20">
+            <div
+                v-if="indicator === 'progress'"
+                aria-hidden="true"
+                class="pointer-events-none absolute inset-x-0 z-10"
+                :class="autoplayIndicator?.position === 'bottom' ? 'bottom-0' : 'top-0'"
+            >
+                <div class="h-1 bg-brutal-fg/20 forced-colors:bg-[Canvas]">
                     <div
-                        class="h-full bg-brutal-primary transition-all duration-100 motion-reduce:transition-none"
+                        class="h-full bg-brutal-primary transition-all duration-100 motion-reduce:transition-none forced-colors:forced-color-adjust-none forced-colors:bg-[Highlight]"
                         :style="{ width: `${autoplayProgress}%` }"
                     />
-                </div>
-                <div
-                    v-else-if="autoplayIndicator.type === 'fraction'"
-                    class="absolute top-2 right-2 px-2 py-1 border-3 border-brutal rounded-brutal bg-brutal-bg text-xs font-bold"
-                >
-                    {{ selectedIndex + 1 }} / {{ scrollSnaps.length }}
                 </div>
             </div>
 
@@ -235,13 +233,15 @@ defineExpose({
             </Button>
 
             <div
-                v-if="showDots && scrollSnaps.length > 1 && !thumbnails?.show && (autoplayIndicator?.type !== 'dots' || !autoplay)"
-                class="pointer-events-none absolute bottom-0 z-10 flex justify-center"
+                v-if="showDotButtons || indicator === 'fraction'"
+                class="pointer-events-none absolute inset-y-0 z-10 flex flex-wrap content-end items-end justify-end gap-x-2"
                 :class="showArrows ? 'inset-x-14' : 'inset-x-2'"
             >
                 <div
+                    v-if="showDotButtons"
                     ref="dotScroller"
-                    class="pointer-events-auto flex w-max max-w-full gap-1 overflow-x-auto p-1 scrollbar-brutal"
+                    class="pointer-events-auto mx-auto flex min-w-0 gap-1 overflow-x-auto p-1 scrollbar-brutal"
+                    :class="fractionAtBottom ? 'basis-8 grow' : 'w-max'"
                 >
                     <button
                         v-for="(_, i) in scrollSnaps"
@@ -259,17 +259,29 @@ defineExpose({
                         />
                     </button>
                 </div>
+                <div
+                    v-if="indicator === 'fraction'"
+                    aria-hidden="true"
+                    class="shrink-0 px-2 py-1 border-3 border-brutal rounded-brutal bg-brutal-bg text-brutal-fg text-xs font-bold tabular-nums"
+                    :class="fractionAtBottom ? 'mb-1' : 'absolute top-2 end-0'"
+                >
+                    <bdi dir="ltr">{{ selectedIndex + 1 }} / {{ scrollSnaps.length }}</bdi>
+                </div>
             </div>
 
             <div
-                v-if="autoplayIndicator?.type === 'dots' && autoplay && scrollSnaps.length > 1"
-                :class="dotsPositionClasses"
+                v-if="indicator === 'dots' && scrollSnaps.length > 1"
+                ref="dotScroller"
+                aria-hidden="true"
+                class="pointer-events-none absolute inset-x-0 z-10 mx-auto flex w-max max-w-full gap-2 overflow-hidden p-1"
+                :class="autoplayIndicator?.position === 'top' ? 'top-3' : 'bottom-3'"
             >
                 <div
                     v-for="(_, i) in scrollSnaps"
                     :key="i"
-                    class="w-2.5 h-2.5 border-3 border-brutal rounded-brutal transition-all duration-300 motion-reduce:transition-none"
-                    :class="i === selectedIndex ? 'bg-brutal-primary shadow-brutal' : 'bg-brutal-bg'"
+                    :aria-current="i === selectedIndex ? 'true' : undefined"
+                    class="w-2.5 h-2.5 shrink-0 border-3 border-brutal rounded-brutal transition-all duration-300 motion-reduce:transition-none"
+                    :class="i === selectedIndex ? selectedDotClasses : 'bg-brutal-bg'"
                 />
             </div>
         </div>

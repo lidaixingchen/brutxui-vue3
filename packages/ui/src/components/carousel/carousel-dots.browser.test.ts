@@ -8,6 +8,81 @@ import Carousel from './Carousel.vue'
 import CarouselItem from './CarouselItem.vue'
 import '../../../dist/styles.css'
 
+const indicatorSlides = 24
+const narrowFrame = 240
+
+function mountIndicators(type: 'fraction' | 'dots', position: 'top' | 'bottom', width = narrowFrame) {
+    return mount({
+        setup() {
+            provideLocale(en)
+            return () => h('div', { style: { width: `${width}px` } }, [
+                h(Carousel, { class: 'h-24', loop: true, autoplay: true, autoplayIndicator: { type, position } }, {
+                    default: () => Array.from({ length: indicatorSlides }, (_, index) =>
+                        h(CarouselItem, { key: index }, () => String(index + 1))),
+                }),
+            ])
+        },
+    })
+}
+
+it('两位数页码与当前页点在窄栏里都能完整显示', async () => {
+    const compactWidth = 192
+    const wrapper = mountIndicators('fraction', 'bottom', compactWidth)
+    try {
+        const last = page.getByRole('button', { name: `Go to slide ${indicatorSlides}` })
+        await userEvent.click(page.getByRole('button', { name: 'Previous slide' }))
+        await expect.element(last).toHaveAttribute('aria-current', 'true')
+        const strip = last.element().parentElement!.getBoundingClientRect()
+        const dot = last.element().getBoundingClientRect()
+        expect(dot.left).toBeGreaterThanOrEqual(strip.left)
+        expect(dot.right).toBeLessThanOrEqual(strip.right)
+        const fraction = page.getByText(`${indicatorSlides} / ${indicatorSlides}`, { exact: true })
+        const label = fraction.element().getBoundingClientRect()
+        expect(label.top >= dot.bottom || label.left >= dot.right).toBe(true)
+    } finally {
+        wrapper.unmount()
+    }
+})
+
+it.each(['top', 'bottom'] as const)('轮播在 %s 展示完整页码并为导航页点留出空间', async position => {
+    const wrapper = mountIndicators('fraction', position)
+    try {
+        const fraction = page.getByText(`1 / ${indicatorSlides}`, { exact: true })
+        await expect.element(fraction).toBeInTheDocument()
+        const bounds = wrapper.element.getBoundingClientRect()
+        const label = fraction.element().closest('[aria-hidden="true"]')!.getBoundingClientRect()
+        const dot = page.getByRole('button', { name: 'Go to slide 1', exact: true }).element()
+        const strip = dot.parentElement!.getBoundingClientRect()
+        expect(label.top).toBeGreaterThan(bounds.top)
+        expect(label.bottom).toBeLessThan(bounds.bottom)
+        expect(label.top > bounds.top + bounds.height / 2).toBe(position === 'bottom')
+        expect(label.bottom <= strip.top || label.left >= strip.right).toBe(true)
+        const arrow = page.getByRole('button', { name: 'Next slide' }).element().getBoundingClientRect()
+        expect(label.right <= arrow.left || label.bottom <= arrow.top || label.top >= arrow.bottom).toBe(true)
+    } finally {
+        wrapper.unmount()
+    }
+})
+
+it.each(['top', 'bottom'] as const)('窄屏轮播在 %s 显示首末张对应的自动播放页点', async position => {
+    const wrapper = mountIndicators('dots', position)
+    try {
+        const active = () => wrapper.element.querySelector('[aria-hidden="true"] [aria-current="true"]')
+        const visible = () => {
+            const bounds = wrapper.element.getBoundingClientRect()
+            const dot = active()?.getBoundingClientRect()
+            return dot && dot.left > bounds.left && dot.right < bounds.right
+        }
+        await expect.poll(visible).toBe(true)
+        const first = active()
+        await userEvent.click(page.getByRole('button', { name: 'Previous slide' }))
+        await expect.poll(() => active()).not.toBe(first)
+        await expect.poll(visible).toBe(true)
+    } finally {
+        wrapper.unmount()
+    }
+})
+
 it.each([false, true])('轮播继承阅读方向，切换方向时保留当前画面和页点（循环 %s）', async loop => {
     const labels = ['封面', '目录', '正文']
     const wrapper = mount({

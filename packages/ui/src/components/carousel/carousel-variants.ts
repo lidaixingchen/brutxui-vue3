@@ -2,7 +2,7 @@ import { cva } from 'class-variance-authority';
 import { FOCUS_RING_CLASSES } from '@/lib/utils';
 
 export const carouselDotButtonClasses = [
-    'group/carousel-dot pointer-events-auto grid size-6 shrink-0 cursor-pointer place-items-center rounded-brutal',
+    'group/carousel-dot pointer-events-auto grid size-6 shrink-0 cursor-pointer place-items-center rounded-brutal first:ms-auto last:me-auto',
     FOCUS_RING_CLASSES,
 ];
 
