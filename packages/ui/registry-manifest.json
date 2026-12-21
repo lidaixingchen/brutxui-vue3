@@ -322,7 +322,10 @@
       "useLocale.ts"
     ],
     "directives": [],
-    "lib": []
+    "lib": [
+      "env.ts",
+      "focus-visibility.ts"
+    ]
   },
   "color-mode-switcher": {
     "files": [

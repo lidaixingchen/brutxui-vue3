@@ -76,8 +76,9 @@ console.log(sorted)`
 
 - **Syntax Highlighting**: Uses Prism to highlight JavaScript, TypeScript, Python, Rust, Go, and other languages. Grammar modules load on demand.
 - **Filename Contrast**: The header filename uses the full `brutal-fg` semantic foreground color. Custom themes should keep `--brutal-fg` and `--brutal-muted` at WCAG AA contrast.
-- **One-Click Copy**: Seamlessly integrates a `CopyToClipboard` button in the top-right corner, providing tactile physics animation and text feedback on successful copy.
-- **Line Numbers**: Set the `show-line-numbers` prop to `true` to display a line number list on the left side, with a classic solid line separator on the right edge of the gutter.
+- The **copy button** follows the page direction in the header. It copies the full source, including collapsed lines.
+- **Horizontal scrolling** is available when a line is wider than the code area. Press Tab to focus the code area, then use the left and right arrow keys to read the line, even when the block is collapsed. Code always reads from left to right.
+- **Line numbers** stay on the left as you scroll. Set `show-line-numbers` to display them beside a solid divider.
 - **Collapse/Expand**: Use the `maxLines` prop to limit visible lines in the code area. Excess lines are automatically clipped with "Expand"/"Collapse" buttons, ideal for displaying long code in limited space.
 - **Slot Extension**: Use the default slot to bypass built-in highlighting and render custom HTML content directly (e.g., when using other highlighters like Shiki).
 - **Plain Text Fallback**: CodeBlock renders plain text when you omit `language`, choose an unsupported language, or a grammar module fails to load.
