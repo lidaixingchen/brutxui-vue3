@@ -114,6 +114,7 @@ export default defineConfig({
                 'vue',
                 'tailwindcss',
                 'class-variance-authority',
+                '@floating-ui/vue',
                 'clsx',
                 'tailwind-merge',
                 /^reka-ui/,

@@ -1,10 +1,16 @@
-import { mount } from '@vue/test-utils'
+import { enableAutoUnmount, mount } from '@vue/test-utils'
 import Slider from './Slider.vue'
 import {
     sliderTrackVariants,
     sliderThumbVariants,
     sliderThumbNotchVariants,
 } from './slider-variants'
+
+enableAutoUnmount(afterEach)
+
+function getTooltip() {
+    return document.querySelector<HTMLElement>('[role="tooltip"]')
+}
 
 describe('Slider 调音台推子与工控指示刻槽', () => {
     it('轨道应用冲压凹槽阴影（滑块深陷导轨内部）', () => {
@@ -153,9 +159,9 @@ describe('Slider', () => {
         expect(range.element.style.left).toBe('75%')
 
         await wrapper.get('[role="slider"]').trigger('focus')
-        const tooltip = wrapper.get<HTMLElement>('[role="tooltip"]')
-        expect(tooltip.element.style.right).toBe('25%')
-        expect(tooltip.element.style.transform).toBe('translate(25%, -100%)')
+        const tooltip = getTooltip()
+        expect(tooltip?.textContent).toBe('25')
+        expect(wrapper.get('[role="slider"]').attributes('aria-describedby')).toBe(tooltip?.id)
         wrapper.unmount()
     })
 
@@ -290,20 +296,21 @@ describe('Slider', () => {
     })
 
     describe('tooltip', () => {
-        it('does not render tooltip when showTooltip is false', () => {
+        it('does not render tooltip when showTooltip is false', async () => {
             const wrapper = mount(Slider, {
                 props: { showTooltip: false, modelValue: [50] },
                 attachTo: document.body,
             })
-            expect(wrapper.find('[role="tooltip"]').exists()).toBe(false)
+            await wrapper.get('[role="slider"]').trigger('focus')
+            expect(getTooltip()).toBeNull()
         })
 
         it('does not render tooltip initially when showTooltip is true', () => {
-            const wrapper = mount(Slider, {
+            mount(Slider, {
                 props: { showTooltip: true, modelValue: [50] },
                 attachTo: document.body,
             })
-            expect(wrapper.find('[role="tooltip"]').exists()).toBe(false)
+            expect(getTooltip()).toBeNull()
         })
 
         it('renders tooltip on thumb focus', async () => {
@@ -313,7 +320,7 @@ describe('Slider', () => {
             })
             const thumb = wrapper.find('[role="slider"]')
             await thumb.trigger('focus')
-            expect(wrapper.find('[role="tooltip"]').exists()).toBe(true)
+            expect(getTooltip()).not.toBeNull()
         })
 
         it('tooltip displays current thumb value', async () => {
@@ -323,8 +330,7 @@ describe('Slider', () => {
             })
             const thumb = wrapper.find('[role="slider"]')
             await thumb.trigger('focus')
-            const tooltip = wrapper.find('[role="tooltip"]')
-            expect(tooltip.text()).toBe('42')
+            expect(getTooltip()?.textContent).toBe('42')
         })
 
         it('hides tooltip on thumb blur', async () => {
@@ -334,9 +340,9 @@ describe('Slider', () => {
             })
             const thumb = wrapper.find('[role="slider"]')
             await thumb.trigger('focus')
-            expect(wrapper.find('[role="tooltip"]').exists()).toBe(true)
+            expect(getTooltip()).not.toBeNull()
             await thumb.trigger('blur')
-            expect(wrapper.find('[role="tooltip"]').exists()).toBe(false)
+            expect(getTooltip()).toBeNull()
         })
 
         it('renders tooltip on pointerenter', async () => {
@@ -346,7 +352,7 @@ describe('Slider', () => {
             })
             const thumb = wrapper.find('[role="slider"]')
             await thumb.trigger('pointerenter')
-            expect(wrapper.find('[role="tooltip"]').exists()).toBe(true)
+            expect(getTooltip()).not.toBeNull()
         })
 
         it('hides tooltip on pointerleave', async () => {
@@ -356,9 +362,9 @@ describe('Slider', () => {
             })
             const thumb = wrapper.find('[role="slider"]')
             await thumb.trigger('pointerenter')
-            expect(wrapper.find('[role="tooltip"]').exists()).toBe(true)
+            expect(getTooltip()).not.toBeNull()
             await thumb.trigger('pointerleave')
-            expect(wrapper.find('[role="tooltip"]').exists()).toBe(false)
+            expect(getTooltip()).toBeNull()
         })
 
         it('tooltip has pointer-events-none class', async () => {
@@ -368,8 +374,72 @@ describe('Slider', () => {
             })
             const thumb = wrapper.find('[role="slider"]')
             await thumb.trigger('focus')
-            const tooltip = wrapper.find('[role="tooltip"]')
-            expect(tooltip.classes()).toContain('pointer-events-none')
+            expect(getTooltip()?.classList.contains('pointer-events-none')).toBe(true)
+        })
+
+        it('提示优先跟随焦点，失焦后回到悬停滑钮，移除滑钮时清理浮层', async () => {
+            const wrapper = mount(Slider, {
+                props: { showTooltip: true, modelValue: [20, 80], ariaDescribedby: 'help' },
+                attachTo: document.body,
+            })
+            const [first, last] = wrapper.findAll('[role="slider"]')
+            await first.trigger('focus')
+            await last.trigger('pointerenter')
+            const id = getTooltip()?.id
+            expect(getTooltip()?.textContent).toBe('20')
+            expect(first.attributes('aria-describedby')).toBe(`help ${id}`)
+            expect(last.attributes('aria-describedby')).toBe('help')
+            await first.trigger('blur')
+            expect(getTooltip()?.textContent).toBe('80')
+            expect(last.attributes('aria-describedby')).toBe(`help ${id}`)
+            await wrapper.setProps({ modelValue: [20] })
+            expect(getTooltip()).toBeNull()
+            await wrapper.setProps({ modelValue: [20, 60] })
+            expect(getTooltip()).toBeNull()
+        })
+
+        it('旧滑钮的离开事件保留另一指针当前悬停的提示', async () => {
+            const wrapper = mount(Slider, {
+                props: { showTooltip: true, modelValue: [20, 80] },
+                attachTo: document.body,
+            })
+            const [first, last] = wrapper.findAll('[role="slider"]')
+            await first.trigger('pointerenter')
+            await last.trigger('pointerenter')
+            await first.trigger('pointerleave')
+            expect(getTooltip()?.textContent).toBe('80')
+            await last.trigger('pointerleave')
+            expect(getTooltip()).toBeNull()
+        })
+
+        it('切换横竖方向后移除旧滑钮的提示关联', async () => {
+            const wrapper = mount(Slider, {
+                props: { showTooltip: true, modelValue: [50], ariaDescribedby: 'help' },
+                attachTo: document.body,
+            })
+            await wrapper.get('[role="slider"]').trigger('pointerenter')
+            expect(getTooltip()).not.toBeNull()
+            await wrapper.setProps({ orientation: 'vertical' })
+            expect(getTooltip()).toBeNull()
+            expect(wrapper.get('[role="slider"]').attributes('aria-describedby')).toBe('help')
+        })
+
+        it('禁用和卸载时收起浮层，保留外部说明', async () => {
+            const wrapper = mount(Slider, {
+                props: { showTooltip: true, modelValue: [50], ariaDescribedby: 'help' },
+                attachTo: document.body,
+            })
+            const thumb = wrapper.get('[role="slider"]')
+            await thumb.trigger('focus')
+            expect(getTooltip()).not.toBeNull()
+            await wrapper.setProps({ disabled: true })
+            expect(getTooltip()).toBeNull()
+            expect(thumb.attributes('aria-describedby')).toBe('help')
+            await wrapper.setProps({ disabled: false })
+            await thumb.trigger('focus')
+            expect(getTooltip()).not.toBeNull()
+            wrapper.unmount()
+            expect(getTooltip()).toBeNull()
         })
 
         it('tooltip updates value when modelValue prop changes', async () => {
@@ -379,10 +449,10 @@ describe('Slider', () => {
             })
             const thumb = wrapper.find('[role="slider"]')
             await thumb.trigger('focus')
-            expect(wrapper.find('[role="tooltip"]').text()).toBe('50')
+            expect(getTooltip()?.textContent).toBe('50')
 
             await wrapper.setProps({ modelValue: [75] } as any)
-            expect(wrapper.find('[role="tooltip"]').text()).toBe('75')
+            expect(getTooltip()?.textContent).toBe('75')
         })
     })
 

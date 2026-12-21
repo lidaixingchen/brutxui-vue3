@@ -165,10 +165,10 @@ export const sliderMarkVariants = cva(
 
 export const sliderTooltipVariants = cva(
     [
-        'absolute pointer-events-none z-10',
+        'fixed inset-auto m-0 pointer-events-none z-tooltip w-max',
         'px-2 py-1 text-xs font-bold',
         'bg-brutal-fg text-brutal-bg',
         'border-3 border-brutal rounded-brutal',
-        'shadow-brutal-sm whitespace-nowrap',
+        'shadow-brutal-sm max-w-[calc(100vw-2rem)] wrap-anywhere',
     ]
 )

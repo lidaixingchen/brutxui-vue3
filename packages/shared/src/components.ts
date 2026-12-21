@@ -447,7 +447,7 @@ export const COMPONENTS: Record<string, RegistryComponentMeta> = {
     slider: {
         titleZh: '滑块',
         category: 'form',
-        dependencies: ['reka-ui'],
+        dependencies: ['reka-ui', '@floating-ui/vue'],
         description: 'Range slider with single or dual thumbs.',
     },
     spinner: {

@@ -1118,11 +1118,16 @@
   "slider": {
     "files": [
       "Slider.vue",
+      "SliderTooltip.vue",
       "slider-variants.ts"
     ],
     "composables": [],
     "directives": [],
-    "lib": []
+    "lib": [
+      "env.ts",
+      "floating-content-variants.ts",
+      "overlay-layer.ts"
+    ]
   },
   "spinner": {
     "files": [

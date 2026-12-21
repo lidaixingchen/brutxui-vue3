@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useAttrs, useId } from 'vue'
+import { computed, shallowRef, useAttrs, useId } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
 import {
     SliderRoot as SliderRootPrimitive,
@@ -9,6 +9,7 @@ import {
     useDirection,
 } from 'reka-ui'
 import { cn } from '@/lib/utils'
+import SliderTooltip from './SliderTooltip.vue'
 import {
     sliderRootVariants,
     sliderTrackVariants,
@@ -16,7 +17,6 @@ import {
     sliderThumbNotchVariants,
     sliderRangeVariants,
     sliderMarkVariants,
-    sliderTooltipVariants,
 } from './slider-variants'
 
 type SliderRootVariantProps = VariantProps<typeof sliderRootVariants>
@@ -75,9 +75,17 @@ defineExpose({
     setValue: (value: number[]) => emit('update:modelValue', value),
 })
 
-const focusedThumb = ref(-1)
-const hoveredThumb = ref(-1)
-const activeThumb = computed(() => focusedThumb.value >= 0 ? focusedThumb.value : hoveredThumb.value)
+interface ThumbTarget {
+    index: number
+    element: HTMLElement
+}
+
+const focusedThumb = shallowRef<ThumbTarget>()
+const hoveredThumb = shallowRef<ThumbTarget>()
+const activeThumb = computed(() => {
+    if (!props.showTooltip || props.disabled) return undefined
+    return focusedThumb.value ?? hoveredThumb.value
+})
 const tooltipId = `slider-tooltip-${useId()}`
 
 const rootClasses = computed(() =>
@@ -106,10 +114,6 @@ const markClasses = computed(() =>
 
 const filledMarkClasses = computed(() =>
     cn(sliderMarkVariants({ orientation: props.orientation, variant: props.variant }))
-)
-
-const tooltipClasses = computed(() =>
-    cn(sliderTooltipVariants())
 )
 
 function valueToPercentage(value: number): number {
@@ -169,52 +173,28 @@ function rangeStyle(values: number[] | null | undefined): Record<string, string>
     }
 }
 
-function tooltipTextFor(values: number[] | null | undefined): string {
-    if (activeThumb.value < 0 || !values || values.length === 0) return ''
-    const value = values[activeThumb.value]
-    return value === undefined ? '' : String(value)
+function thumbTarget(index: number, event: Event): ThumbTarget {
+    return { index, element: event.currentTarget as HTMLElement }
 }
 
-function tooltipStyleFor(values: number[] | null | undefined): Record<string, string> | undefined {
-    if (activeThumb.value < 0 || !values || values.length === 0) return undefined
-    const value = values[activeThumb.value]
-    if (value === undefined) return undefined
-    const pct = valueToPercentage(value)
-    const edge = startEdge()
-    const style: Record<string, string> = { transform: '' }
-    if (props.orientation === 'vertical') {
-        style[edge] = `${pct}%`
-        style.left = '0'
-        style.transform = edge === 'top' ? 'translate(-100%, -50%)' : 'translate(-100%, 50%)'
-    } else {
-        style[edge] = `${pct}%`
-        style.top = '0'
-        style.transform = `translate(${edge === 'left' ? -pct : pct}%, -100%)`
-    }
-    return style
+function clearFocus(index: number) {
+    if (focusedThumb.value?.index === index) focusedThumb.value = undefined
 }
 
-function handleThumbFocus(index: number) {
-    focusedThumb.value = index
+function clearHover(index: number) {
+    if (hoveredThumb.value?.index === index) hoveredThumb.value = undefined
 }
-function handleThumbBlur(index: number) {
-    if (focusedThumb.value === index) {
-        focusedThumb.value = -1
-    }
-}
-function handleThumbPointerEnter(index: number) {
-    hoveredThumb.value = index
-}
-function handleThumbPointerLeave(index: number) {
-    if (hoveredThumb.value === index) {
-        hoveredThumb.value = -1
-    }
+
+// 移除滑钮或切换轨道方向时，浏览器可能不会触发 blur 和 pointerleave。
+function clearThumb(index: number) {
+    clearFocus(index)
+    clearHover(index)
 }
 
 function thumbDescription(index: number): string | undefined {
     const descriptionIds: string[] = []
     if (props.ariaDescribedby) descriptionIds.push(props.ariaDescribedby)
-    if (props.showTooltip && activeThumb.value === index) descriptionIds.push(tooltipId)
+    if (activeThumb.value?.index === index) descriptionIds.push(tooltipId)
     return descriptionIds.join(' ') || undefined
 }
 
@@ -257,20 +237,21 @@ function thumbValueText(index: number): string | undefined {
                 :aria-labelledby="ariaLabelledby"
                 :aria-describedby="thumbDescription(index)"
                 :aria-valuetext="thumbValueText(index)"
-                @focus="handleThumbFocus(index)"
-                @blur="handleThumbBlur(index)"
-                @pointerenter="handleThumbPointerEnter(index)"
-                @pointerleave="handleThumbPointerLeave(index)"
+                @focus="focusedThumb = thumbTarget(index, $event)"
+                @blur="clearFocus(index)"
+                @pointerenter="hoveredThumb = thumbTarget(index, $event)"
+                @pointerleave="clearHover(index)"
+                @vue:before-unmount="clearThumb(index)"
             >
                 <span :class="notchClasses" data-slider-thumb-notch aria-hidden="true" />
             </SliderThumbPrimitive>
-            <span
-                v-if="showTooltip && activeThumb >= 0"
+            <SliderTooltip
+                v-if="activeThumb && slotValues"
                 :id="tooltipId"
-                :class="tooltipClasses"
-                :style="tooltipStyleFor(slotValues)"
-                role="tooltip"
-            >{{ tooltipTextFor(slotValues) }}</span>
+                :anchor="activeThumb.element"
+                :orientation="orientation"
+                :value="slotValues[activeThumb.index]"
+            />
         </template>
     </SliderRootPrimitive>
 </template>

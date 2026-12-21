@@ -605,6 +605,7 @@
         }
     },
     "dependencies": {
+        "@floating-ui/vue": "^1.1.11",
         "@types/prismjs": "^1.26.6",
         "class-variance-authority": "^0.7.0",
         "clsx": "^2.1.0",
