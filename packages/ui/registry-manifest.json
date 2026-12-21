@@ -780,6 +780,7 @@
     "lib": [
       "brutal-interaction-variants.ts",
       "env.ts",
+      "horizontal-visibility.ts",
       "icon-size-variants.ts",
       "kanban-operations.ts",
       "kanban-types.ts"
@@ -1182,7 +1183,8 @@
     ],
     "directives": [],
     "lib": [
-      "env.ts"
+      "env.ts",
+      "horizontal-visibility.ts"
     ]
   },
   "switch": {
@@ -1232,7 +1234,8 @@
     "lib": [
       "brutal-interaction-variants.ts",
       "element-direction.ts",
-      "env.ts"
+      "env.ts",
+      "horizontal-visibility.ts"
     ]
   },
   "tags-input": {

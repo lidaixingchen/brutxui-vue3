@@ -1,9 +1,10 @@
 import { cva } from 'class-variance-authority';
 import { brutalHoverLift, brutalPress, brutalPressTarget } from '@/lib/brutal-interaction-variants'
+import { FOCUS_RING_CLASSES } from '@/lib/utils'
 
 export const kanbanColumnVariants = cva(
     [
-        'flex flex-col gap-3 min-w-[260px] w-[280px]',
+        'flex flex-col gap-3 min-w-[min(100%,260px)] w-[280px] max-w-full',
         'border-3 border-brutal shadow-brutal rounded-brutal',
         'bg-brutal-muted p-3',
         'transition-shadow duration-200',
@@ -23,7 +24,8 @@ export const kanbanColumnVariants = cva(
 
 export const kanbanColumnHeaderVariants = cva(
     [
-        'flex items-center justify-between mb-1',
+        'flex items-center justify-between gap-2 mb-1',
+        FOCUS_RING_CLASSES,
         'select-none',
         'transition-opacity duration-150',
         // 预留透明边框占位：dragOver 时仅切换颜色，避免 3px 边框出现造成尺寸跳变与内容位移
@@ -50,7 +52,10 @@ export const kanbanColumnHeaderVariants = cva(
 export const kanbanCardVariants = cva(
     [
         'border-3 border-brutal shadow-brutal rounded-brutal',
-        'bg-brutal-bg px-3 py-2',
+        'bg-brutal-bg text-brutal-fg px-3 py-2',
+        'aria-[grabbed=true]:bg-brutal-secondary aria-[grabbed=true]:text-brutal-secondary-foreground',
+        'forced-colors:aria-[grabbed=true]:border-dashed',
+        FOCUS_RING_CLASSES,
         'cursor-grab active:cursor-grabbing', /* 组件私有：拖拽抓取状态语义，不抽取 */
         'transition-all duration-150 motion-reduce:transition-none',
         brutalHoverLift,

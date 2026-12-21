@@ -3,7 +3,8 @@ import { computed, inject, ref, watch } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
 import { injectTabsRootContext, TabsList as TabsListPrimitive } from 'reka-ui'
 import { cn } from '@/lib/utils'
-import { getComputedStyle, getResizeObserverCtor } from '@/lib/env'
+import { getResizeObserverCtor } from '@/lib/env'
+import { revealHorizontalItem } from '@/lib/horizontal-visibility'
 import { tabsListVariants } from './tabs-variants'
 import { TABS_ORIENTATION_KEY } from './types'
 
@@ -34,18 +35,10 @@ const listRef = ref<{ $el: HTMLElement } | null>(null)
 
 function revealCurrentTab() {
     const list = listRef.value?.$el
-    if (!list || list.scrollWidth <= list.clientWidth) return
+    if (!list) return
     const tab = list.querySelector<HTMLElement>('[role="tab"]:focus')
         ?? list.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
-    if (!tab) return
-
-    const style = getComputedStyle(list)
-    const bounds = tab.getBoundingClientRect()
-    const start = list.getBoundingClientRect().left + list.clientLeft
-    const left = start + (style ? parseFloat(style.paddingLeft) : 0)
-    const right = start + list.clientWidth - (style ? parseFloat(style.paddingRight) : 0)
-    if (bounds.left < left) list.scrollLeft += bounds.left - left
-    else if (bounds.right > right) list.scrollLeft += bounds.right - right
+    if (tab) revealHorizontalItem(list, tab)
 }
 
 watch([listRef, () => root?.modelValue.value, () => root?.dir.value], revealCurrentTab, { flush: 'post' })

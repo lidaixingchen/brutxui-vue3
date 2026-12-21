@@ -2,6 +2,7 @@
 import { computed, ref, useTemplateRef, watch } from 'vue';
 import { Check } from '@lucide/vue';
 import { getComputedStyle, getResizeObserverCtor } from '@/lib/env';
+import { revealHorizontalItem } from '@/lib/horizontal-visibility';
 import { cn, FOCUS_RING_CLASSES } from '@/lib/utils';
 import {
     stepperDotVariants,
@@ -111,16 +112,9 @@ const stepStyle = computed(() => overflowing.value
 
 function revealStep(index: number) {
     const list = stepList.value
-    if (!list || props.orientation !== 'horizontal' || list.scrollWidth <= list.clientWidth) return
+    if (!list || props.orientation !== 'horizontal') return
     const item = list.children.item(index)
-    if (!item) return
-
-    // 仅滚动步骤条自身，保留外层表单的阅读位置。
-    const bounds = item.getBoundingClientRect()
-    const start = list.getBoundingClientRect().left + list.clientLeft
-    const end = start + list.clientWidth
-    if (bounds.left < start) list.scrollLeft += bounds.left - start
-    else if (bounds.right > end) list.scrollLeft += bounds.right - end
+    if (item) revealHorizontalItem(list, item)
 }
 
 watch([stepList, () => props.orientation, totalSteps, () => props.steps[0]?.id], ([list], _, onCleanup) => {

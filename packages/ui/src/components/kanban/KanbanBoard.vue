@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { ref, computed, nextTick, watch } from 'vue'
 import { Plus } from '@lucide/vue'
-import { getDocument } from '@/lib/env'
+import { getComputedStyle, getDocument } from '@/lib/env'
+import { revealHorizontalItem } from '@/lib/horizontal-visibility'
 import { cn } from '@/lib/utils'
 import { useLocale } from '@/composables/useLocale'
 import { useKanban } from '@/composables/useKanban'
@@ -12,6 +13,8 @@ import Button from '../button/Button.vue'
 import type { KanbanCard, KanbanCardMoveChange, KanbanColumn, KanbanMoveResult } from './types'
 
 export type { KanbanCard, KanbanColumn }
+
+defineOptions({ inheritAttrs: false })
 
 interface KanbanBoardProps {
     modelValue: KanbanColumn[]
@@ -275,6 +278,14 @@ function cancelKeyboardDrag(event: KeyboardEvent) {
     finishKeyboardDrag(false)
 }
 
+function revealFocusedColumn(event: FocusEvent) {
+    const board = boardRef.value
+    const target = event.target
+    if (!board || !(target instanceof HTMLElement) || !target.matches(':focus-visible')) return
+    const column = target.closest<HTMLElement>('[data-slot="kanban-column"]')
+    if (column?.parentElement === board) revealHorizontalItem(board, column)
+}
+
 function onBoardFocusOut(event: FocusEvent) {
     const current = keyboardDrag.value
     const from = event.target
@@ -329,7 +340,8 @@ function onCardKeydown(e: KeyboardEvent, card: KanbanCard, columnId: string) {
     }
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         e.preventDefault()
-        previewKeyboardMove('adjacent', e.key === 'ArrowLeft' ? -1 : 1)
+        const rtl = boardRef.value ? getComputedStyle(boardRef.value)?.direction === 'rtl' : false
+        previewKeyboardMove('adjacent', (e.key === 'ArrowRight') !== rtl ? 1 : -1)
     }
 }
 
@@ -380,7 +392,7 @@ function onAddCard(columnId: string) {
     emit('add-card', columnId)
 }
 
-const boardClass = computed(() => cn('flex gap-4 overflow-x-auto pb-4', props.class))
+const boardClass = computed(() => cn('flex min-w-0 gap-4 overflow-x-auto pr-[var(--brutal-shadow-offset-x,4px)] pb-4', props.class))
 
 const columnClassesMap = computed(() => {
     const map = new Map<string, string>()
@@ -430,11 +442,14 @@ defineExpose({
 </script>
 
 <template>
-    <div ref="boardRef" :class="boardClass" @keydown.esc="cancelKeyboardDrag" @focusout="onBoardFocusOut">
+    <div ref="boardRef" v-bind="$attrs" :class="boardClass" @keydown.esc="cancelKeyboardDrag" @focusin="revealFocusedColumn" @focusout="onBoardFocusOut">
         <div
             v-for="col in displayedColumns"
             :key="col.id"
             :class="columnClassesMap.get(col.id)"
+            data-slot="kanban-column"
+            role="group"
+            :aria-label="col.title"
             @dragover="onDragOver($event, col.id)"
             @dragleave="onDragLeave($event, col.id)"
             @drop="onDrop($event, col.id)"
@@ -454,14 +469,16 @@ defineExpose({
                 <div class="flex min-w-0 items-center gap-2">
                     <span
                         v-if="col.color"
-                        class="inline-block w-3 h-3 rounded-brutal border-3 border-brutal"
+                        data-slot="kanban-column-color"
+                        aria-hidden="true"
+                        class="inline-block size-3 shrink-0 rounded-brutal border-3 border-brutal"
                         :style="{ background: col.color }"
                     />
-                    <h3 class="min-w-0 break-words font-black text-sm tracking-wide uppercase text-brutal-fg cursor-grab active:cursor-grabbing">
+                    <h3 class="min-w-0 wrap-anywhere font-black text-sm tracking-wide uppercase text-brutal-fg cursor-grab active:cursor-grabbing">
                         {{ col.title }}
                     </h3>
                 </div>
-                <span class="text-xs font-bold border-3 border-brutal px-1.5 py-0.5 rounded-brutal bg-brutal-bg shadow-brutal">
+                <span class="shrink-0 text-xs font-bold border-3 border-brutal px-1.5 py-0.5 rounded-brutal bg-brutal-bg shadow-brutal">
                     {{ col.cards.length }}
                 </span>
             </div>
@@ -483,10 +500,10 @@ defineExpose({
                     @click="onCardClick(card, col.id)"
                     @keydown="onCardKeydown($event, card, col.id)"
                 >
-                    <p class="min-w-0 break-words font-bold text-sm text-brutal-fg">
+                    <p class="min-w-0 wrap-anywhere font-bold text-sm">
                         {{ card.title }}
                     </p>
-                    <p v-if="card.description" class="min-w-0 break-words text-xs text-brutal-fg opacity-70 mt-1">
+                    <p v-if="card.description" class="min-w-0 wrap-anywhere text-xs mt-1">
                         {{ card.description }}
                     </p>
                     <div v-if="card.tags && card.tags.length" class="flex flex-wrap gap-1 mt-2">
@@ -515,7 +532,7 @@ defineExpose({
                     variant="outline"
                     size="sm"
                     class="w-full"
-                    :aria-label="t('kanban.addCard')"
+                    :aria-label="[t('kanban.addCard'), col.title].filter(Boolean).join(' · ')"
                     @click="onAddCard(col.id)"
                 >
                     <Plus :class="addIconClasses" />

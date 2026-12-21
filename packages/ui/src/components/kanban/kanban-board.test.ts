@@ -79,7 +79,7 @@ describe('KanbanBoard', () => {
 
     it('renders column color indicator when color is set', () => {
         const wrapper = createWrapper(sampleColumnsWithColor)
-        const colorSpans = wrapper.findAll('.inline-block.w-3.h-3')
+        const colorSpans = wrapper.findAll('[data-slot="kanban-column-color"]')
         expect(colorSpans.length).toBe(2)
         expect(colorSpans[0].attributes('style')).toContain('background: #ff0000')
         expect(colorSpans[1].attributes('style')).toContain('background: #00ff00')
@@ -87,7 +87,7 @@ describe('KanbanBoard', () => {
 
     it('does not render color indicator when color is not set', () => {
         const wrapper = createWrapper()
-        const colorSpans = wrapper.findAll('.inline-block.w-3.h-3')
+        const colorSpans = wrapper.findAll('[data-slot="kanban-column-color"]')
         expect(colorSpans.length).toBe(0)
     })
 
@@ -138,7 +138,7 @@ describe('KanbanBoard', () => {
         expect(customBtn.exists()).toBe(true)
         expect(customBtn.text()).toBe('Custom Add')
 
-        const todoColumn = wrapper.findAll('.min-w-\\[260px\\]')[0]
+        const todoColumn = wrapper.findAll('[data-slot="kanban-column"]')[0]
         const defaultBtnsInTodo = todoColumn.findAll('button').filter(b => b.text().includes('Add card'))
         expect(defaultBtnsInTodo.length).toBe(0)
     })
@@ -169,7 +169,7 @@ describe('KanbanBoard', () => {
         const dataTransfer = createDataTransfer()
         await sourceCard.trigger('dragstart', { dataTransfer })
 
-        const columns = wrapper.findAll('.min-w-\\[260px\\]')
+        const columns = wrapper.findAll('[data-slot="kanban-column"]')
         const targetColumn = columns[1]
         await targetColumn.trigger('dragover', { dataTransfer })
         await targetColumn.trigger('drop', { dataTransfer })
@@ -196,7 +196,7 @@ describe('KanbanBoard', () => {
         const dataTransfer = createDataTransfer()
         await sourceCard.trigger('dragstart', { dataTransfer })
 
-        const column = wrapper.find('.min-w-\\[260px\\]')
+        const column = wrapper.find('[data-slot="kanban-column"]')
         // Trigger dragover and drop on the same column
         await column.trigger('dragover', { dataTransfer })
 
@@ -241,7 +241,7 @@ describe('KanbanBoard', () => {
         }))
         await wrapper.setProps({ modelValue: newCols } as any)
 
-        const columns = wrapper.findAll('.min-w-\\[260px\\]')
+        const columns = wrapper.findAll('[data-slot="kanban-column"]')
         await columns[1].trigger('dragover', { dataTransfer })
         await columns[1].trigger('drop', { dataTransfer })
 
@@ -258,7 +258,7 @@ describe('KanbanBoard', () => {
         await headers[0].trigger('dragstart', { dataTransfer: createDataTransfer() })
 
         // Now try to dragover a column for card - should be ignored
-        const columns = wrapper.findAll('.min-w-\\[260px\\]')
+        const columns = wrapper.findAll('[data-slot="kanban-column"]')
         const dataTransfer = createDataTransfer()
         await columns[1].trigger('dragover', { dataTransfer })
 
@@ -273,7 +273,7 @@ describe('KanbanBoard', () => {
         const dataTransfer = createDataTransfer()
         await sourceCard.trigger('dragstart', { dataTransfer })
 
-        const columns = wrapper.findAll('.min-w-\\[260px\\]')
+        const columns = wrapper.findAll('[data-slot="kanban-column"]')
         const targetColumn = columns[1]
 
         // Drag over
@@ -297,7 +297,7 @@ describe('KanbanBoard', () => {
         const dataTransfer = createDataTransfer()
         await sourceCard.trigger('dragstart', { dataTransfer })
 
-        const columns = wrapper.findAll('.min-w-\\[260px\\]')
+        const columns = wrapper.findAll('[data-slot="kanban-column"]')
         const targetColumn = columns[1]
 
         await targetColumn.trigger('dragover', { dataTransfer })
@@ -324,7 +324,7 @@ describe('KanbanBoard', () => {
         const dataTransfer = createDataTransfer()
         await sourceCard.trigger('dragstart', { dataTransfer })
 
-        const columns = wrapper.findAll('.min-w-\\[260px\\]')
+        const columns = wrapper.findAll('[data-slot="kanban-column"]')
         const targetColumn = columns[1]
 
         await targetColumn.trigger('dragover', { dataTransfer })
@@ -880,7 +880,7 @@ describe('KanbanBoard', () => {
             await headers[0].trigger('dragstart', { dataTransfer: createDataTransfer() })
 
             // Try to drop on a column (simulating card drop while column is dragging)
-            const columns = wrapper.findAll('.min-w-\\[260px\\]')
+            const columns = wrapper.findAll('[data-slot="kanban-column"]')
             const dataTransfer = createDataTransfer()
             await columns[1].trigger('drop', { dataTransfer })
 
@@ -890,7 +890,7 @@ describe('KanbanBoard', () => {
 
         it('does not handle drop when no card is being dragged', async () => {
             const wrapper = createWrapper()
-            const columns = wrapper.findAll('.min-w-\\[260px\\]')
+            const columns = wrapper.findAll('[data-slot="kanban-column"]')
 
             // Drop without any dragstart
             const dataTransfer = createDataTransfer()
@@ -919,7 +919,7 @@ describe('KanbanBoard', () => {
             const dataTransfer = createDataTransfer()
             await sourceCard.trigger('dragstart', { dataTransfer })
 
-            const column = wrapper.find('.min-w-\\[260px\\]')
+            const column = wrapper.find('[data-slot="kanban-column"]')
             await column.trigger('dragover', { dataTransfer })
 
             // Mock querySelectorAll to return card elements with positions
@@ -961,7 +961,7 @@ describe('KanbanBoard', () => {
             const dataTransfer = createDataTransfer()
             await sourceCard.trigger('dragstart', { dataTransfer })
 
-            const columns = wrapper.findAll('.min-w-\\[260px\\]')
+            const columns = wrapper.findAll('[data-slot="kanban-column"]')
             const targetColumn = columns[1] // 'done' column
             await targetColumn.trigger('dragover', { dataTransfer })
 
@@ -991,7 +991,7 @@ describe('KanbanBoard', () => {
             const dataTransfer = createDataTransfer()
             await sourceCard.trigger('dragstart', { dataTransfer })
 
-            const columns = wrapper.findAll('.min-w-\\[260px\\]')
+            const columns = wrapper.findAll('[data-slot="kanban-column"]')
             const targetColumn = columns[1] // 'done' column
             await targetColumn.trigger('dragover', { dataTransfer })
 
@@ -1047,7 +1047,7 @@ describe('KanbanBoard', () => {
             const dataTransfer = createDataTransfer()
             await sourceCard.trigger('dragstart', { dataTransfer })
 
-            const columns = wrapper.findAll('.min-w-\\[260px\\]')
+            const columns = wrapper.findAll('[data-slot="kanban-column"]')
             const thirdColumn = columns[2]
             await thirdColumn.trigger('dragover', { dataTransfer })
 

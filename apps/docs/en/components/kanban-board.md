@@ -156,13 +156,13 @@ function moveCardRight() {
 
 ## Accessibility
 
-- Cards support keyboard navigation and can be focused via the `Tab` key
+- When you tab to a card or an add button, a narrow board scrolls horizontally to reveal its column. The accessible name of the default add button includes the column title.
 - Pressing `Enter` after focusing triggers `card-click`; `Space` grabs or releases the card
 - Empty columns display a localized prompt text to guide users to drag and drop cards
 - To **move a card with the keyboard**, focus it and press `Space` to grab it. Use the arrow keys to preview its position, then press `Space` again to drop it and commit the move. Press `Escape` to cancel and return focus to the card. Moving away with `Tab` or `Shift+Tab` also cancels the preview and keeps focus on the new control.
   - `↑/↓`: Move card up/down within the current column
-  - `←/→`: Move card to an adjacent column
-- Grabbed cards have `aria-grabbed="true"` attribute added
+  - `←` and `→` move to the adjacent column on the left and right of the screen. In a right-to-left layout, Left moves to the next column in the data. The `moveCard` method always uses data order.
+- The grabbed card is highlighted and marked with `aria-grabbed="true"`. A dashed border identifies the card in forced colors mode.
 - The `aria-live="polite"` region announces preview and committed positions. A valid drop emits one `update:modelValue` event and one `card-move` event.
 
 ### Keyboard Drag Example

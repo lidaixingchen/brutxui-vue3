@@ -10,6 +10,9 @@ import '../../../dist/styles.css'
 
 const card = { id: 'task', title: 'Task' }
 const siblingCard = { id: 'sibling', title: 'Sibling' }
+const NARROW_BOARD_WIDTH = 300
+const COMPACT_BOARD_WIDTH = 220
+const LAYOUT_TOLERANCE_PX = 1
 
 function mountBoard(resolveUpdate: (requested: KanbanColumn[]) => KanbanColumn[] | void) {
     const columns = ref<KanbanColumn[]>([
@@ -55,6 +58,60 @@ function mountBoard(resolveUpdate: (requested: KanbanColumn[]) => KanbanColumn[]
 
     return { grabAndMove, cardElement, heading, cardIds, status, columns, cardMove }
 }
+
+it('窄栏长列名保留颜色方块与计数间距', async () => {
+    const board = mountBoard(requested => requested)
+    Object.assign(board.columns.value[0]!, { title: 'QuarterlyProjectPlanningMeeting', color: 'green' })
+    await nextTick()
+    const header = board.heading('todo')!
+    header.parentElement!.parentElement!.style.width = `${COMPACT_BOARD_WIDTH}px`
+    const marker = header.querySelector('[data-slot="kanban-column-color"]')!.getBoundingClientRect()
+    const title = header.querySelector('h3')!
+    expect(marker.width).toBeCloseTo(marker.height)
+    expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth)
+    expect(title.getBoundingClientRect().right).toBeLessThan(header.lastElementChild!.getBoundingClientRect().left)
+})
+
+it.each(['rtl', 'ltr'])('%s 下窄栏聚焦时露出整列，抓取卡片按屏幕方向预览、撤销和确认', async dir => {
+    const board = mountBoard(requested => requested)
+    const viewport = board.heading('todo')!.parentElement!.parentElement!
+    viewport.dir = dir
+    viewport.style.width = `${NARROW_BOARD_WIDTH}px`
+    const visible = (id: string) => {
+        const column = board.heading(id)!.parentElement!.getBoundingClientRect()
+        const area = viewport.getBoundingClientRect()
+        return column.left >= area.left - LAYOUT_TOLERANCE_PX && column.right <= area.right + LAYOUT_TOLERANCE_PX
+    }
+    viewport.tabIndex = -1
+    viewport.focus()
+    await userEvent.tab()
+    expect(board.cardElement()).toHaveFocus()
+    const forward = dir === 'rtl' ? '{ArrowLeft}' : '{ArrowRight}'
+    const background = () => getComputedStyle(board.cardElement()!).backgroundColor
+    const idleColor = background()
+    await userEvent.keyboard('[Space]')
+    await expect.poll(background).not.toBe(idleColor)
+    await userEvent.keyboard(forward)
+    await expect.poll(() => board.cardIds('doing')).toEqual([card.id])
+    await expect.poll(() => visible('doing')).toBe(true)
+    expect(board.cardElement()).toHaveFocus()
+    await userEvent.keyboard('{Escape}')
+    await expect.poll(() => visible('todo')).toBe(true)
+    expect(board.cardElement()).toHaveFocus()
+    await expect.poll(background).toBe(idleColor)
+    expect(board.cardMove).not.toHaveBeenCalled()
+
+    viewport.style.width = `${COMPACT_BOARD_WIDTH}px`
+    await userEvent.keyboard(`[Space]${forward}[Space]`)
+    await expect.poll(() => visible('doing')).toBe(true)
+    expect(board.cardMove).toHaveBeenCalledExactlyOnceWith(card.id, 'todo', 'doing')
+    expect(board.cardElement()).toHaveFocus()
+    await userEvent.tab()
+    await userEvent.tab()
+    expect(board.heading('done')!.parentElement!.querySelector('button')).toHaveFocus()
+    expect(document.activeElement).toHaveAccessibleName('Add card · Done')
+    await expect.poll(() => visible('done')).toBe(true)
+})
 
 describe('KanbanBoard 键盘移动后的焦点与实时播报', () => {
     it('父级拒绝放下时将焦点还给原卡片', async () => {
