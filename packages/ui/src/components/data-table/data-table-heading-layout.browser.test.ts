@@ -86,6 +86,41 @@ function mountDataTable(props: { title: string; description: string; columns?: D
     return wrapper
 }
 
+describe.each([
+    { layout: '常规' },
+    { layout: '吸顶', stickyHeader: true },
+    { layout: '虚拟滚动', virtualScroll: { enabled: true, rowHeight: 48 } },
+])('$layout 表格的列对齐', ({ layout: _, ...layout }) => {
+    it.each(['ltr', 'rtl'])('%s 排版下表头与各列内容共用对齐方式', async dir => {
+        const alignments = [undefined, 'left', 'center', 'right'] as const
+        const width = 160
+        const host = createMain()
+        host.dir = dir
+        host.style.width = `${width * alignments.length + MAIN_PADDING_PX * 2}px`
+        const wrapper = mount(DataTable, { attachTo: host, props: {
+            ...layout, data: rows, rowKey: 'id',
+            columns: alignments.map(align => ({
+                id: align ?? 'default', header: 'Name', accessorKey: 'name', align, width,
+            })),
+        } })
+        unmount = wrapper.unmount
+        const headers = page.getByRole('columnheader')
+        const cells = page.getByRole('gridcell')
+        await expect.poll(() => cells.elements().length).toBe(alignments.length)
+        const alignment = (cell: Element, text: HTMLElement) => {
+            const bounds = cell.getBoundingClientRect()
+            const rect = getTextLineRects(text)[0]!
+            const left = rect.left - bounds.left
+            const right = bounds.right - rect.right
+            if (Math.abs(left - right) <= LAYOUT_TOLERANCE_PX) return 'center'
+            return left < right ? 'left' : 'right'
+        }
+        const expected = alignments.map(align => align ?? (dir === 'rtl' ? 'right' : 'left'))
+        expect(headers.elements().map(el => alignment(el, el.querySelector('span')!))).toEqual(expected)
+        expect(cells.elements().map(el => alignment(el, el as HTMLElement))).toEqual(expected)
+    })
+})
+
 describe.each(viewportWidths)('DataTable heading layout at %spx viewport', (viewportWidth) => {
     it.each(copyCases)('$name wraps within the table while retaining all text', async ({ title, description }) => {
         await page.viewport(viewportWidth, VIEWPORT_HEIGHT_PX)

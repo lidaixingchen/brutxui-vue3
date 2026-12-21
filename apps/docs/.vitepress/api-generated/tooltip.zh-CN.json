@@ -191,15 +191,19 @@
           }
         },
         {
-          "id": "api-component_3Atooltip_2FTooltipContent-props-sideOffset",
-          "name": "sideOffset",
+          "id": "api-component_3Atooltip_2FTooltipContent-props-align",
+          "name": "align",
           "kind": "props",
           "type": {
-            "text": "number | undefined",
-            "literals": [],
+            "text": "\"center\" | \"start\" | \"end\" | undefined",
+            "literals": [
+              "\"center\"",
+              "\"end\"",
+              "\"start\""
+            ],
             "references": []
           },
-          "description": "设置内容面板与触发器之间的距离。省略时沿用最近的 Provider 配置，回退值为 6 像素。",
+          "description": "设置内容相对于触发器的首选对齐方式；发生边界碰撞时可能调整。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tooltip/TooltipContent.vue"
@@ -214,19 +218,15 @@
           }
         },
         {
-          "id": "api-component_3Atooltip_2FTooltipContent-props-align",
-          "name": "align",
+          "id": "api-component_3Atooltip_2FTooltipContent-props-sideOffset",
+          "name": "sideOffset",
           "kind": "props",
           "type": {
-            "text": "\"center\" | \"start\" | \"end\" | undefined",
-            "literals": [
-              "\"center\"",
-              "\"end\"",
-              "\"start\""
-            ],
+            "text": "number | undefined",
+            "literals": [],
             "references": []
           },
-          "description": "设置内容相对于触发器的首选对齐方式；发生边界碰撞时可能调整。",
+          "description": "设置内容面板与触发器之间的距离。省略时沿用最近的 Provider 配置，回退值为 6 像素。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tooltip/TooltipContent.vue"

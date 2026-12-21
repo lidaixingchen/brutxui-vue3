@@ -191,15 +191,19 @@
           }
         },
         {
-          "id": "api-component_3Atooltip_2FTooltipContent-props-sideOffset",
-          "name": "sideOffset",
+          "id": "api-component_3Atooltip_2FTooltipContent-props-align",
+          "name": "align",
           "kind": "props",
           "type": {
-            "text": "number | undefined",
-            "literals": [],
+            "text": "\"center\" | \"start\" | \"end\" | undefined",
+            "literals": [
+              "\"center\"",
+              "\"end\"",
+              "\"start\""
+            ],
             "references": []
           },
-          "description": "Sets the distance between the content panel and its trigger. When omitted, uses the nearest provider’s setting and falls back to 6 pixels.",
+          "description": "Sets the preferred alignment of the content against its trigger; collision handling may adjust it.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tooltip/TooltipContent.vue"
@@ -214,19 +218,15 @@
           }
         },
         {
-          "id": "api-component_3Atooltip_2FTooltipContent-props-align",
-          "name": "align",
+          "id": "api-component_3Atooltip_2FTooltipContent-props-sideOffset",
+          "name": "sideOffset",
           "kind": "props",
           "type": {
-            "text": "\"center\" | \"start\" | \"end\" | undefined",
-            "literals": [
-              "\"center\"",
-              "\"end\"",
-              "\"start\""
-            ],
+            "text": "number | undefined",
+            "literals": [],
             "references": []
           },
-          "description": "Sets the preferred alignment of the content against its trigger; collision handling may adjust it.",
+          "description": "Sets the distance between the content panel and its trigger. When omitted, uses the nearest provider’s setting and falls back to 6 pixels.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tooltip/TooltipContent.vue"

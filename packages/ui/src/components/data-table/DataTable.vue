@@ -16,6 +16,7 @@ import {
     dataTableHeaderVariants,
     dataTableTitleVariants,
     dataTableDescriptionVariants,
+    dataTableColumnAlignmentVariants,
     dataTableHeadVariants,
     dataTableRowVariants,
     dataTableCellVariants,
@@ -693,6 +694,7 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
             dense: props.dense,
             active: active && !column.fixed && (row === undefined || !selection.selectedRows.value.has(selection.getRowKey(row))),
         }),
+        dataTableColumnAlignmentVariants({ align: column.align }),
         column.fixed && row !== undefined && rowIndex !== undefined && getFixedCellClasses(row, rowIndex, active),
     )
 }
@@ -794,7 +796,7 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                                 @keydown.enter="sort.canSortColumn(column.id) ? handleHeaderKeydown(column.id, $event) : undefined"
                                 @keydown.space="sort.canSortColumn(column.id) ? handleHeaderKeydown(column.id, $event) : undefined"
                             >
-                                <div class="flex items-center gap-2 w-full" :class="{ 'justify-center': column.align === 'center', 'justify-end': column.align === 'right' }">
+                                <div class="flex items-center gap-2 w-full" :class="dataTableColumnAlignmentVariants({ align: column.align })">
                                     <span>{{ getHeaderLabel(column) }}</span>
                                     
                                     <!-- Column Filter UI -->
@@ -1001,7 +1003,7 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                                         @keydown.enter="sort.canSortColumn(column.id) ? handleHeaderKeydown(column.id, $event) : undefined"
                                         @keydown.space="sort.canSortColumn(column.id) ? handleHeaderKeydown(column.id, $event) : undefined"
                                     >
-                                        <div class="flex items-center gap-2" :class="{ 'justify-center': column.align === 'center', 'justify-end': column.align === 'right' }">
+                                        <div class="flex items-center gap-2" :class="dataTableColumnAlignmentVariants({ align: column.align })">
                                             <span>{{ getHeaderLabel(column) }}</span>
                                             <DataTableColumnFilter
                                                 v-if="props.filterable && column.filterType"
@@ -1074,7 +1076,7 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                             @keydown.enter="sort.canSortColumn(column.id) ? handleHeaderKeydown(column.id, $event) : undefined"
                             @keydown.space="sort.canSortColumn(column.id) ? handleHeaderKeydown(column.id, $event) : undefined"
                         >
-                            <div class="flex items-center gap-2" :class="{ 'justify-center': column.align === 'center', 'justify-end': column.align === 'right' }">
+                            <div class="flex items-center gap-2" :class="dataTableColumnAlignmentVariants({ align: column.align })">
                                 <span>{{ getHeaderLabel(column) }}</span>
                                 
                                 <!-- Column Filter UI (Native Table) -->

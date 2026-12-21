@@ -37,6 +37,19 @@ export const dataTableDescriptionVariants = cva(
     'mt-1 text-sm font-medium text-brutal-muted-foreground break-words',
 )
 
+/** 表头内容和虚拟行使用弹性布局，显式的左右对齐对应物理边。 */
+export const dataTableColumnAlignmentVariants = cva('', {
+    variants: {
+        align: {
+            start: 'text-start',
+            left: '[justify-content:left]',
+            center: 'justify-center',
+            right: '[justify-content:right]',
+        },
+    },
+    defaultVariants: { align: 'start' },
+})
+
 export const dataTableHeadVariants = cva(
     [
         'px-4 py-3 text-left',
