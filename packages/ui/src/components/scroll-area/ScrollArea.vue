@@ -7,6 +7,7 @@ import {
 } from 'reka-ui'
 import { type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
+import { revealKeyboardFocus } from '@/lib/focus-visibility'
 import { scrollAreaRootVariants, scrollAreaScrollbarVariants } from './scroll-area-variants'
 import ScrollBar from './ScrollBar.vue'
 
@@ -31,13 +32,18 @@ const classes = computed(() =>
 )
 
 const viewportClasses = computed(() =>
-    cn('h-full w-[calc(100%-var(--scroll-thickness))] rounded-[inherit]', props.viewportClass)
+    cn(
+        'h-full w-[calc(100%-var(--scroll-thickness))] scroll-my-1 rounded-[inherit]',
+        'focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-brutal-ring',
+        'forced-colors:focus-visible:outline-[Highlight]',
+        props.viewportClass,
+    )
 )
 </script>
 
 <template>
     <ScrollAreaRootPrimitive :class="classes">
-        <ScrollAreaViewportPrimitive :class="viewportClasses">
+        <ScrollAreaViewportPrimitive :class="viewportClasses" @focus="revealKeyboardFocus">
             <slot />
         </ScrollAreaViewportPrimitive>
         <ScrollBar :variant="variant" :size="size" />

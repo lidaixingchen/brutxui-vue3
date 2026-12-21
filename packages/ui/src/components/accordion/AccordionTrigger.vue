@@ -3,6 +3,7 @@ import { AccordionHeader, AccordionTrigger, type AccordionTriggerProps, useForwa
 import { Comment, computed, inject, useSlots } from 'vue'
 import { ChevronDown } from '@lucide/vue'
 import { cn } from '@/lib/utils'
+import { revealKeyboardFocus } from '@/lib/focus-visibility'
 import { accordionTriggerVariants, accordionTriggerIconClasses } from './accordion-variants'
 import { accordionItemKey, type AccordionItemVariantContext } from './accordion-key'
 import { iconSizeVariants, type IconSize } from '@/lib/icon-size-variants'
@@ -48,7 +49,7 @@ const defaultIconClasses = computed(() => iconSizeVariants({ size: props.iconSiz
 
 <template>
     <AccordionHeader class="flex !m-0">
-        <AccordionTrigger v-bind="forwarded" :class="classes">
+        <AccordionTrigger v-bind="forwarded" :class="classes" @focus="revealKeyboardFocus">
             <slot />
             <span v-if="hasIconContent" data-accordion-icon :class="iconClasses">
                 <slot name="icon">

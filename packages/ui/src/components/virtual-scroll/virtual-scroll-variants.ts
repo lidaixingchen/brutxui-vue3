@@ -7,7 +7,7 @@ import { cva } from 'class-variance-authority'
 export const virtualScrollRootVariants = cva(
     [
         'virtual-scroll-root',
-        'relative overflow-auto',
+        'relative overflow-auto scroll-my-1',
     ],
     {
         variants: {

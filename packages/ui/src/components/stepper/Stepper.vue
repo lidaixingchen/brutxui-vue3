@@ -3,6 +3,7 @@ import { computed, ref, useTemplateRef, watch } from 'vue';
 import { Check } from '@lucide/vue';
 import { getComputedStyle, getResizeObserverCtor } from '@/lib/env';
 import { revealHorizontalItem } from '@/lib/horizontal-visibility';
+import { revealKeyboardFocus } from '@/lib/focus-visibility';
 import { cn, FOCUS_RING_CLASSES } from '@/lib/utils';
 import {
     stepperDotVariants,
@@ -117,6 +118,11 @@ function revealStep(index: number) {
     if (item) revealHorizontalItem(list, item)
 }
 
+function onStepFocus(event: FocusEvent, index: number) {
+    revealStep(index)
+    revealKeyboardFocus(event, props.orientation === 'horizontal' ? stepList.value : undefined)
+}
+
 watch([stepList, () => props.orientation, totalSteps, () => props.steps[0]?.id], ([list], _, onCleanup) => {
     const item = list?.firstElementChild
     if (!list || props.orientation !== 'horizontal' || !item) {
@@ -204,7 +210,7 @@ const rootClass = computed(() =>
 const trackClass = computed(() =>
     cn(
         props.orientation === 'horizontal'
-            ? 'flex w-full min-w-0 items-start overflow-x-auto snap-x snap-mandatory py-1 scrollbar-brutal'
+            ? 'flex w-full min-w-0 items-start overflow-x-auto snap-x snap-mandatory scroll-my-1 py-1 scrollbar-brutal'
             : 'contents',
         !props.clickable && overflowing.value && FOCUS_RING_CLASSES
     )
@@ -269,7 +275,8 @@ const connectorClasses = computed(() =>
             ref="stepList"
             data-step-track
             :class="trackClass"
-            :tabindex="!clickable && overflowing ? 0 : undefined"
+            :tabindex="overflowing ? (clickable ? -1 : 0) : undefined"
+            @focus="revealKeyboardFocus"
         >
             <div
                 v-for="(step, index) in steps"
@@ -288,7 +295,7 @@ const connectorClasses = computed(() =>
                         data-step-button
                         :disabled="!clickable"
                         :aria-label="t('stepper.step', { index: index + 1, title: step.title })"
-                        @focus="revealStep(index)"
+                        @focus="onStepFocus($event, index)"
                         @click="clickStep(index)"
                     >
                         <span :class="dotClasses[index]" :data-step-dot="stepStates[index]" aria-hidden="true">

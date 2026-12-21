@@ -29,7 +29,7 @@ export const accordionItemVariants = cva(
 
 export const accordionTriggerVariants = cva(
     [
-        'flex min-w-0 flex-1 items-center justify-between gap-3 py-4 px-6 wrap-anywhere',
+        'flex min-w-0 flex-1 scroll-my-1 items-center justify-between gap-3 py-4 px-6 wrap-anywhere',
         'text-left font-black tracking-wide transition-colors motion-reduce:transition-none',
         'hover:bg-brutal-muted',
         FOCUS_RING_CLASSES,

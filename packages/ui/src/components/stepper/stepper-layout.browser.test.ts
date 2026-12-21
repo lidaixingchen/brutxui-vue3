@@ -58,6 +58,7 @@ describe('Stepper horizontal label geometry', () => {
             expect(box.left).toBeGreaterThan(rects[i].right)
         }
         expect(list.scrollWidth).toBeGreaterThan(list.clientWidth)
+        await expect.element(list).toHaveAttribute('tabindex', '-1')
         await expect.poll(() => visible(buttons.at(-1)!)).toBe(true)
         await expect.poll(wholeSteps).toBe(true)
         buttons[0].focus()

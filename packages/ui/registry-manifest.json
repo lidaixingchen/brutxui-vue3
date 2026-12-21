@@ -11,6 +11,7 @@
     "composables": [],
     "directives": [],
     "lib": [
+      "focus-visibility.ts",
       "icon-size-variants.ts"
     ]
   },
@@ -1032,7 +1033,9 @@
     ],
     "composables": [],
     "directives": [],
-    "lib": []
+    "lib": [
+      "focus-visibility.ts"
+    ]
   },
   "select": {
     "files": [
@@ -1185,6 +1188,7 @@
     "directives": [],
     "lib": [
       "env.ts",
+      "focus-visibility.ts",
       "horizontal-visibility.ts"
     ]
   },
@@ -1472,7 +1476,8 @@
     ],
     "directives": [],
     "lib": [
-      "env.ts"
+      "env.ts",
+      "focus-visibility.ts"
     ]
   },
   "watermark": {

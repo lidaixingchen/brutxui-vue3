@@ -813,7 +813,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/accordion/AccordionTrigger.vue",
-            "line": 10
+            "line": 11
           },
           "origin": "declared",
           "required": false,
@@ -858,7 +858,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/accordion/AccordionTrigger.vue",
-            "line": 10
+            "line": 11
           },
           "origin": "declared",
           "required": false,

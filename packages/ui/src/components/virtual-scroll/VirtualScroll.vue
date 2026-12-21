@@ -1,6 +1,7 @@
 <script setup lang="ts" generic="T">
 import { ref, computed, onBeforeUnmount, onUpdated, watch, useSlots, shallowRef, triggerRef } from 'vue'
 import { getResizeObserverCtor } from '@/lib/env'
+import { revealKeyboardFocus } from '@/lib/focus-visibility'
 import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
 import { useLocale } from '@/composables/useLocale'
 import { virtualScrollRootVariants, virtualScrollItemVariants } from './virtual-scroll-variants'
@@ -299,6 +300,7 @@ defineExpose({ scrollToIndex, measureElement, measure, virtualizer: virtualizerR
         :role="props.role"
         :tabindex="props.role === 'list' && hasOverflow ? 0 : undefined"
         :aria-label="defaultLabel"
+        @focus="revealKeyboardFocus"
     >
         <!-- 加载中状态 -->
         <div v-if="isAvailable === null && slots.loading" class="flex items-center justify-center p-8">
