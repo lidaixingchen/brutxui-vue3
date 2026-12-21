@@ -3,14 +3,15 @@ import { computed, inject, ref, useId } from 'vue'
 import { getDocument } from '@/lib/env'
 import { Check, ChevronRight, Folder, FolderOpen } from '@lucide/vue'
 import { cn } from '@/lib/utils'
-import { getOwnedTreeItem, getVisibleTreeItems, isEnabledTreeItem } from '@/lib/tree-focus'
+import { getOwnedTreeItem, getTreeNavigationKey, getVisibleTreeItems, isEnabledTreeItem, treeRtlKey } from '@/lib/tree-focus'
 import { treeSelectNodeVariants } from './tree-select-variants'
 import { treeSelectVisibleChildrenKey } from './tree-select-search'
-import { INDENT_PER_DEPTH, BASE_INDENT_TREE_SELECT, treeChevronBaseClass, treeChevronExpandedClass } from '@/lib/tree-variants'
+import { BASE_INDENT_TREE_SELECT, treeChevronBaseClass, treeChevronRtlClass, treeChevronExpandedClass, treeIndentStyle, treeLabelBaseClass } from '@/lib/tree-variants'
 import { iconSizeVariants } from '@/lib/icon-size-variants'
 import type { TreeNode } from './tree-select-types'
 
 const ICON_SIZE_CLASSES = iconSizeVariants({ size: 'md' })
+const rtl = inject(treeRtlKey, null)
 
 const contentId = `tree-select-content-${useId()}`
 
@@ -57,13 +58,11 @@ const itemClass = computed(() =>
     )
 )
 
-const MAX_INDENT_SHARE = '25%'
-const indentStyle = computed(() => ({
-    paddingInlineStart: `min(${props.depth * INDENT_PER_DEPTH + BASE_INDENT_TREE_SELECT}px, max(${BASE_INDENT_TREE_SELECT}px, ${MAX_INDENT_SHARE}))`,
-}))
+const indentStyle = computed(() => treeIndentStyle(props.depth, BASE_INDENT_TREE_SELECT))
+const labelClasses = computed(() => cn(treeLabelBaseClass, 'flex-1'))
 
 const chevronClasses = computed(() =>
-    cn(ICON_SIZE_CLASSES, treeChevronBaseClass, isExpanded.value && treeChevronExpandedClass)
+    cn(ICON_SIZE_CLASSES, treeChevronBaseClass, isExpanded.value ? treeChevronExpandedClass : rtl?.value && treeChevronRtlClass)
 )
 const folderClasses = cn(ICON_SIZE_CLASSES, 'flex-shrink-0')
 const checkSlotClasses = computed(() => cn(ICON_SIZE_CLASSES, 'flex-shrink-0'))
@@ -156,13 +155,13 @@ function handleKeydown(e: KeyboardEvent) {
     if (isTreeKey) e.stopPropagation()
     // 禁用节点仅拦截 Enter/Space 触发类按键，导航类按键（方向键/Home/End）仍可移走焦点
     if (props.node.disabled && (e.key === 'Enter' || e.key === ' ')) return
-    switch (e.key) {
+    switch (getTreeNavigationKey(e.key, rtl?.value ?? false)) {
         case 'Enter':
         case ' ':
             e.preventDefault()
             handleClick()
             break
-        case 'ArrowRight':
+        case 'expand':
             e.preventDefault()
             // 禁用节点不可展开/折叠，仅保留导航行为
             if (!props.node.disabled && hasVisibleChildren.value && !isExpanded.value) {
@@ -171,7 +170,7 @@ function handleKeydown(e: KeyboardEvent) {
                 focusFirstChild()
             }
             break
-        case 'ArrowLeft':
+        case 'collapse':
             e.preventDefault()
             // 禁用节点不可展开/折叠，仅保留导航行为
             if (!props.node.disabled && isExpanded.value) {
@@ -241,7 +240,7 @@ function handleBlur() {
             <Folder v-else-if="!isLeaf" :class="folderClasses" />
             <span v-else :class="spacerClasses" />
 
-            <span class="min-w-0 flex-1 whitespace-normal wrap-anywhere">{{ node.label }}</span>
+            <span :class="labelClasses" data-tree-label>{{ node.label }}</span>
             <span :class="checkSlotClasses" aria-hidden="true">
                 <Check v-if="isSelected" :class="checkClasses" />
             </span>

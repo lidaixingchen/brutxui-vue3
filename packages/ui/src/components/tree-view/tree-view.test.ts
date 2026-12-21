@@ -586,7 +586,7 @@ describe('TreeViewNode', () => {
             },
         })
         const inner = wrapper.find('[role="treeitem"] > div')
-        expect((inner.element as HTMLElement).style.paddingLeft).toBe('44px')
+        expect((inner.element as HTMLElement).style.paddingInlineStart).toContain('44px')
     })
 
     it('applies base indent when depth=0', () => {
@@ -598,7 +598,7 @@ describe('TreeViewNode', () => {
             },
         })
         const inner = wrapper.find('[role="treeitem"] > div')
-        expect((inner.element as HTMLElement).style.paddingLeft).toBe('4px')
+        expect((inner.element as HTMLElement).style.paddingInlineStart).toContain('4px')
     })
 
     it('renders children when expanded', () => {
@@ -926,7 +926,7 @@ describe('TreeViewNode - Keyboard Navigation', () => {
             attachTo: document.body,
         })
         // 事件从子元素（label span）冒泡上来，Space 是子控件消费的按键，treeitem 不应二次处理
-        const child = wrapper.find('.truncate')
+        const child = wrapper.find('[data-tree-label]')
         await child.trigger('keydown', { key: ' ' })
         expect(wrapper.emitted('select')).toBeFalsy()
     })
@@ -941,7 +941,7 @@ describe('TreeViewNode - Keyboard Navigation', () => {
             attachTo: document.body,
         })
         // 导航键子控件不消费，冒泡到 treeitem 后应继续生效（不被无差别拦截吞掉）
-        const child = wrapper.find('.truncate')
+        const child = wrapper.find('[data-tree-label]')
         await child.trigger('keydown', { key: 'ArrowDown' })
         expect(wrapper.emitted('focus-next')).toBeTruthy()
     })
@@ -1308,7 +1308,7 @@ describe('TreeViewNode checkbox mode', () => {
                 checkedIds: emptyCheckedIds,
             },
         })
-        const rowLabel = wrapper.find('.truncate')
+        const rowLabel = wrapper.find('[data-tree-label]')
         await rowLabel.trigger('click')
         expect(wrapper.emitted('select')).toBeTruthy()
     })

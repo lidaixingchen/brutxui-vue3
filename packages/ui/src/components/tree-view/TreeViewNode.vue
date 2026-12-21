@@ -6,12 +6,14 @@ import { useLocale } from '@/composables/useLocale';
 import { iconSizeVariants } from '@/lib/icon-size-variants';
 import { treeItemVariants } from './tree-view-variants';
 import { getCheckStateMap, isTreeViewLeaf, TREE_CHECK_STATES_KEY, TREE_FILTER_VISIBLE_IDS_KEY, TREE_TAB_STOP_ID_KEY } from './tree-view-utils';
-import { INDENT_PER_DEPTH, BASE_INDENT_TREE_VIEW, treeChevronBaseClass, treeChevronExpandedClass, treeLabelBaseClass } from '@/lib/tree-variants';
+import { getTreeNavigationKey, treeRtlKey } from '@/lib/tree-focus';
+import { BASE_INDENT_TREE_VIEW, treeChevronBaseClass, treeChevronRtlClass, treeChevronExpandedClass, treeIndentStyle, treeLabelBaseClass } from '@/lib/tree-variants';
 import Button from '../button/Button.vue';
 import Checkbox from '../checkbox/Checkbox.vue';
 import type { CheckState, SelectionMode, TreeNode, TreeViewContext } from './types';
 
 const context = inject<TreeViewContext | null>('TreeViewContext', null);
+const rtl = inject(treeRtlKey, null);
 const { t } = useLocale();
 const filterVisibleIds = inject(TREE_FILTER_VISIBLE_IDS_KEY, null);
 const treeTabStopId = inject(TREE_TAB_STOP_ID_KEY, null);
@@ -178,12 +180,10 @@ const selectionMarkSlotClasses = computed(() => cn(selectionMarkSizeClasses, 'fl
 const selectionMarkClasses = computed(() => cn(selectionMarkSizeClasses, 'stroke-[3]'));
 
 const chevronClass = computed(() =>
-    cn('w-4 h-4', treeChevronBaseClass, isExpanded.value && treeChevronExpandedClass)
+    cn('w-4 h-4', treeChevronBaseClass, isExpanded.value ? treeChevronExpandedClass : rtl?.value && treeChevronRtlClass)
 )
 
-const indentStyle = computed(() => ({
-    paddingLeft: `${props.depth * INDENT_PER_DEPTH + BASE_INDENT_TREE_VIEW}px`,
-}));
+const indentStyle = computed(() => treeIndentStyle(props.depth, BASE_INDENT_TREE_VIEW));
 
 function handleCheckboxUpdate() {
     if (!props.disabled) emit('check', props.node)
@@ -213,7 +213,7 @@ const handleKeydown = (e: KeyboardEvent) => {
     // 仅拦截子控件（Checkbox / 重试按钮）自身消费的 Space/Enter，避免 check/toggle 被二次处理；
     // 导航键（方向键/Home/End）子控件不消费，应继续冒泡到 treeitem 以维持树级键盘导航
     if (e.target !== e.currentTarget && (e.key === ' ' || e.key === 'Enter')) return;
-    switch (e.key) {
+    switch (getTreeNavigationKey(e.key, rtl?.value ?? false)) {
         case ' ':
             e.preventDefault();
             if (isCheckboxMode.value) {
@@ -236,7 +236,7 @@ const handleKeydown = (e: KeyboardEvent) => {
                 emit('select', props.node);
             }
             break;
-        case 'ArrowRight':
+        case 'expand':
             e.preventDefault();
             if (!props.disabled && !isLeaf.value && !isExpanded.value) {
                 emit('toggle', props.node.id);
@@ -245,7 +245,7 @@ const handleKeydown = (e: KeyboardEvent) => {
                 emit('focus-first-child');
             }
             break;
-        case 'ArrowLeft':
+        case 'collapse':
             e.preventDefault();
             if (!props.disabled && !isLeaf.value && isExpanded.value) {
                 emit('toggle', props.node.id);
@@ -356,7 +356,7 @@ defineExpose({ focus, nodeId: props.node.id });
                 <File v-else class="w-4 h-4 flex-shrink-0" />
             </template>
 
-            <span :class="treeLabelBaseClass">{{ node.label }}</span>
+            <span :class="treeLabelBaseClass" data-tree-label>{{ node.label }}</span>
 
             <span
                 v-if="!isCheckboxMode"
@@ -371,7 +371,7 @@ defineExpose({ focus, nodeId: props.node.id });
                 type="button"
                 size="icon"
                 variant="primary"
-                class="ml-auto size-7 shrink-0"
+                class="ms-auto size-7 shrink-0"
                 :disabled="disabled"
                 :aria-label="retryLabel"
                 :title="retryLabel"

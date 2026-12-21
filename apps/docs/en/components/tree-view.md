@@ -128,14 +128,16 @@ import type { SelectionMode, CheckState } from 'brutx-ui-vue/tree-view'
 
 ## Accessibility
 
-- **Keyboard Operation**: Follows WAI-ARIA TreeView role specification
+Nodes are indented from the start of the line, up to a quarter of the available width. Long names wrap so you can read the full filename in a narrow panel.
+
+The expand and collapse keys follow the reading direction of the tree.
 
 | Key | Description |
 |------|------|
 | `ArrowUp` | Focus the previous visible node |
 | `ArrowDown` | Focus the next visible node |
-| `ArrowRight` | Expand the node if collapsed; if already expanded, focus the first child node |
-| `ArrowLeft` | Collapse the node if expanded; if already collapsed, focus the parent node |
+| `→` (`←` in right-to-left layouts) | Expand a branch or focus its first child if already expanded |
+| `←` (`→` in right-to-left layouts) | Collapse a branch or focus the parent of a collapsed branch or leaf |
 | `Enter` / `Space` | Select the node (single mode) or toggle check state (checkbox mode) |
 | `Home` | Focus the first node |
 | `End` | Focus the last node |

@@ -1,7 +1,14 @@
-import { nextTick, watch, type Ref } from 'vue'
+import { nextTick, watch, type InjectionKey, type Ref } from 'vue'
 
 const TREE_SELECTOR = '[role="tree"]'
 const ITEM_SELECTOR = '[role="treeitem"]'
+
+export const treeRtlKey: InjectionKey<Readonly<Ref<boolean>>> = Symbol('treeDirection')
+
+export function getTreeNavigationKey(key: string, rtl: boolean): string {
+    if (key !== 'ArrowRight' && key !== 'ArrowLeft') return key
+    return (key === 'ArrowRight') !== rtl ? 'expand' : 'collapse'
+}
 
 export function getOwnedTreeItem(tree: Element, target: Element | null): HTMLElement | null {
     if (target?.closest(TREE_SELECTOR) !== tree) return null

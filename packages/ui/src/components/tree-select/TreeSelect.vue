@@ -2,7 +2,8 @@
 import { computed, nextTick, provide, ref, shallowRef, useId, watch } from 'vue'
 import { ChevronsUpDown, X } from '@lucide/vue'
 import { cn } from '@/lib/utils'
-import { getVisibleTreeItems, isEnabledTreeItem, useTreeFocusContinuity } from '@/lib/tree-focus'
+import { getVisibleTreeItems, isEnabledTreeItem, treeRtlKey, useTreeFocusContinuity } from '@/lib/tree-focus'
+import { useElementRtl } from '@/lib/element-direction'
 import { PopoverRoot } from 'reka-ui'
 import PopoverTrigger from '../popover/PopoverTrigger.vue'
 import PopoverContent from '../popover/PopoverContent.vue'
@@ -241,6 +242,7 @@ const visibleFocusableNodes = computed(() => getVisibleFocusableNodes(filteredNo
 
 const contentRef = ref<HTMLElement | null>(null)
 const treeRef = ref<HTMLElement | null>(null)
+provide(treeRtlKey, useElementRtl(treeRef))
 
 function getSearchInput() {
     return contentRef.value?.querySelector<HTMLInputElement>('input[type="text"]') ?? null

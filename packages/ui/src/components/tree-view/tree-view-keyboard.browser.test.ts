@@ -21,6 +21,56 @@ function treeItem(label: string): HTMLElement {
     return item
 }
 
+it.each(['ltr', 'rtl'])('%s 深层复选树从行首缩进并完整显示长名称', async dir => {
+    const label = '阶段性成果归档_Version_20261221'
+    const depth = 6
+    const expanded = Array.from({ length: depth }, (_, index) => String(index))
+    const root = expanded.reduceRight<TreeNode>((child, id) => ({
+        id, label: `目录${id}`, children: [child],
+    }), { id: 'file', label })
+    wrapper = mount(TreeView, { props: {
+        nodes: [root], selectionMode: 'checkbox', defaultExpanded: expanded,
+    } })
+    const tree = wrapper.element as HTMLElement
+    tree.dir = dir
+    tree.style.width = '16rem'
+    const offset = (item: HTMLElement) => {
+        const rect = item.firstElementChild!.firstElementChild!.getBoundingClientRect()
+        const bounds = tree.getBoundingClientRect()
+        return dir === 'rtl' ? bounds.right - rect.right : rect.left - bounds.left
+    }
+    expect(offset(treeItem('目录1'))).toBeGreaterThan(offset(treeItem('目录0')))
+    const leaf = treeItem(label)
+    const text = [...leaf.querySelectorAll('span')].find(span => span.textContent === label)!
+    expect(text.scrollWidth).toBeLessThanOrEqual(text.clientWidth)
+    expect(tree.scrollWidth).toBeLessThanOrEqual(tree.clientWidth)
+    const range = document.createRange()
+    range.selectNodeContents(text)
+    expect(range.getClientRects().length).toBeGreaterThan(1)
+})
+
+it('从右到左时左键展开并进入子级，右键返回并收起', async () => {
+    wrapper = mount(TreeView, { props: { nodes: [
+        { id: 'root', label: '文件夹', children: [{ id: 'leaf', label: '合同' }] },
+    ] } })
+    wrapper.element.setAttribute('dir', 'rtl')
+    const root = treeItem('文件夹')
+    root.focus()
+    await userEvent.keyboard('{ArrowLeft}')
+    expect(root.getAttribute('aria-expanded')).toBe('true')
+    await userEvent.keyboard('{ArrowLeft}')
+    expect(document.activeElement).toBe(treeItem('合同'))
+    await userEvent.keyboard('{ArrowRight}')
+    expect(document.activeElement).toBe(root)
+    await userEvent.keyboard('{ArrowRight}')
+    expect(root.getAttribute('aria-expanded')).toBe('false')
+    const arrow = root.firstElementChild!.firstElementChild!
+    await expect.poll(() => getComputedStyle(arrow).rotate).toBe('180deg')
+    wrapper.element.setAttribute('dir', 'ltr')
+    await userEvent.keyboard('{ArrowRight}')
+    expect(root.getAttribute('aria-expanded')).toBe('true')
+})
+
 it('键盘重试加载时明确显示目标，并将焦点留在所属树项', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
     const load = vi.fn().mockRejectedValueOnce(new Error('加载失败'))

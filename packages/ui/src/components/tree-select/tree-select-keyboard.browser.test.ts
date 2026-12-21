@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { defineComponent, h, nextTick, onUpdated, ref } from 'vue'
 import { userEvent } from 'vitest/browser'
+import '../../../dist/styles.css'
 import { mount } from '@/test/browser-mount'
 import TreeSelect from './TreeSelect.vue'
 import type { TreeNode } from './tree-select-types'
@@ -59,6 +60,29 @@ async function pressKey(item: HTMLElement, key: string): Promise<void> {
 }
 
 describe('TreeSelect keyboard browser integration', () => {
+    it('局部从右到左布局的分支图标和按键按树的排版方向展开', async () => {
+        host!.dir = 'rtl'
+        wrapper = mount(TreeSelect, { props: { nodes, searchable: false }, attachTo: host! })
+        await userEvent.click(host!.querySelector<HTMLElement>('[role="combobox"]')!)
+        const root = getTreeItem('Root')
+        await expect.poll(() => document.activeElement).toBe(root)
+        expect(getComputedStyle(root).direction).toBe('rtl')
+        await pressKey(root, 'ArrowLeft')
+        expect(root.getAttribute('aria-expanded')).toBe('true')
+        await pressKey(root, 'ArrowLeft')
+        const branch = getTreeItem('Branch')
+        expect(document.activeElement).toBe(branch)
+        await pressKey(branch, 'ArrowRight')
+        await pressKey(root, 'ArrowRight')
+        expect(root.getAttribute('aria-expanded')).toBe('false')
+        const arrow = root.firstElementChild!.firstElementChild!
+        await expect.poll(() => getComputedStyle(arrow).rotate).toBe('180deg')
+        host!.dir = 'ltr'
+        await expect.poll(() => getComputedStyle(root).direction).toBe('ltr')
+        await pressKey(root, 'ArrowRight')
+        expect(root.getAttribute('aria-expanded')).toBe('true')
+    })
+
     it('keeps the search input focused when opened with every node disabled', async () => {
         wrapper = mount(TreeSelect, {
             props: {
@@ -393,7 +417,7 @@ describe('TreeSelect keyboard browser integration', () => {
         await pressKey(getTreeItem('Grandchild'), 'ArrowDown')
         expect(document.activeElement).toBe(getTreeItem('First Sibling'))
 
-        await pressKey(getTreeItem('First Sibling'), 'Escape')
+        await userEvent.keyboard('[Escape]')
         expect(trigger.getAttribute('aria-expanded')).toBe('false')
         await expect.poll(() => document.activeElement).toBe(trigger)
         await expect.poll(() => document.querySelector('[role="tree"]')).toBeNull()

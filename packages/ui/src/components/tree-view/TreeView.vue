@@ -2,7 +2,8 @@
 import { ref, shallowRef, computed, watch, watchEffect, provide, onMounted, onBeforeUnmount, nextTick, type ComputedRef } from 'vue';
 import { getDocument } from '@/lib/env';
 import { cn } from '@/lib/utils';
-import { getOwnedTreeItem, getVisibleTreeItems, isEnabledTreeItem, useTreeFocusContinuity } from '@/lib/tree-focus';
+import { getOwnedTreeItem, getVisibleTreeItems, isEnabledTreeItem, treeRtlKey, useTreeFocusContinuity } from '@/lib/tree-focus';
+import { useElementRtl } from '@/lib/element-direction';
 import TreeViewNode from './TreeViewNode.vue';
 import { getAllDescendantIds, getCheckStateMap, getCheckableDescendantIds, isTreeViewLeaf, moveNode, cloneTree, TREE_CHECK_STATES_KEY, TREE_FILTER_VISIBLE_IDS_KEY, TREE_TAB_STOP_ID_KEY } from './tree-view-utils';
 import { useLocale } from '@/composables/useLocale';
@@ -70,6 +71,7 @@ const emit = defineEmits<{
 const { t } = useLocale();
 
 const treeRootRef = ref<HTMLDivElement | null>(null);
+provide(treeRtlKey, useElementRtl(treeRootRef));
 
 const localNodes = ref<TreeNode[]>([]);
 // 复用数据更新信号处理原地变更，展开和折叠只依赖可见结构。

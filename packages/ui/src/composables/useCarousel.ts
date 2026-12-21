@@ -1,7 +1,8 @@
 import { ref, readonly, computed, onActivated, onDeactivated, onMounted, onUnmounted, watch, toValue, type ComputedRef, type DeepReadonly, type MaybeRefOrGetter, type Ref } from 'vue'
 import useEmblaCarousel from 'embla-carousel-vue'
 import { DEFAULT_AUTOPLAY_INTERVAL_MS } from '../lib/defaults'
-import { getMutationObserverCtor, getWindow } from '../lib/env'
+import { getWindow } from '../lib/env'
+import { observeElementDirection } from '../lib/element-direction'
 import { useReducedMotion } from './useReducedMotion'
 
 const MAX_AUTOPLAY_INTERVAL_MS = 2 ** 31 - 1
@@ -196,25 +197,14 @@ export function useCarouselPlayback(
 
     watch([emblaRef, emblaApi], ([viewport, api], [, previousApi], onCleanup) => {
         if (!viewport || !api) return
-        const view = viewport.ownerDocument.defaultView
-        if (!view) return
-
         // 轨道继承祖先的排版方向，Embla 的滚动方向需与轨道保持一致。
         if (api !== previousApi) rtl.value = false
-        const syncDirection = () => {
-            const next = view.getComputedStyle(viewport).direction === 'rtl'
+        const stop = observeElementDirection(viewport, next => {
             if (next === rtl.value) return
             rtl.value = next
             api.reInit({ direction: next ? 'rtl' : 'ltr' })
-        }
-        syncDirection()
-        const Observer = getMutationObserverCtor()
-        if (!Observer) return
-        const observer = new Observer(syncDirection)
-        for (let node: HTMLElement | null = viewport; node; node = node.parentElement) {
-            observer.observe(node, { attributeFilter: ['dir', 'class', 'style'] })
-        }
-        onCleanup(() => observer.disconnect())
+        })
+        if (stop) onCleanup(stop)
     }, { flush: 'post' })
 
     watch(() => emblaRef.value?.ownerDocument, (ownerDocument, _previous, onCleanup) => {
