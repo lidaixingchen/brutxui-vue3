@@ -33,6 +33,34 @@ describe('Counter', () => {
         vi.unstubAllGlobals()
     })
 
+    it.each([true, false])('开启减少动态效果时按播放状态显示读数（手动停止 %s）', async stopped => {
+        const media = Object.assign(new EventTarget(), { matches: false })
+        vi.stubGlobal('matchMedia', () => media)
+        const cancelFrame = vi.fn()
+        const frame = 1
+        vi.stubGlobal('requestAnimationFrame', () => frame)
+        vi.stubGlobal('cancelAnimationFrame', cancelFrame)
+        const from = 18
+        const to = 93
+        const wrapper = mount(Counter, { props: { from, to, suffix: '%' } })
+        try {
+            assertCounterExposed(wrapper.vm)
+            if (stopped) wrapper.vm.stop()
+            media.dispatchEvent(Object.assign(new Event('change'), { matches: true }))
+            await nextTick()
+            const display = getDisplaySpan(wrapper)
+            expect(display.attributes('aria-label')).toBe(`${stopped ? from : to}%`)
+            expect(cancelFrame).toHaveBeenCalledWith(frame)
+            expect(wrapper.emitted('complete') ?? []).toHaveLength(stopped ? 0 : 1)
+            wrapper.vm.play()
+            await nextTick()
+            expect(getDisplaySpan(wrapper).attributes('aria-label')).toBe(`${to}%`)
+            expect(wrapper.emitted('complete')).toHaveLength(stopped ? 1 : 2)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
     it('renders with default size classes', () => {
         const wrapper = mount(Counter, {
             props: { to: 100 },
@@ -101,25 +129,28 @@ describe('Counter', () => {
         expect(wrapper.classes()).toContain('shadow-brutal')
     })
 
-    it('formats decimals with custom decimal separator', () => {
+    it('formats decimals with custom decimal separator', async () => {
         const wrapper = mount(Counter, {
             props: { to: 1234.56, decimals: 2, decimalSeparator: ',', separator: '.' },
         })
-        expect(wrapper.text()).toContain('1.234,56')
+        await nextTick()
+        expect(getDisplaySpan(wrapper).text()).toBe('1.234,56')
     })
 
-    it('keeps custom decimal separator when thousands separator is disabled', () => {
+    it('keeps custom decimal separator when thousands separator is disabled', async () => {
         const wrapper = mount(Counter, {
             props: { to: 1234.56, decimals: 2, separator: '', decimalSeparator: ',' },
         })
-        expect(wrapper.text()).toContain('1234,56')
+        await nextTick()
+        expect(getDisplaySpan(wrapper).text()).toBe('1234,56')
     })
 
-    it('does not expand special patterns in custom decimal separator', () => {
+    it('does not expand special patterns in custom decimal separator', async () => {
         const wrapper = mount(Counter, {
             props: { to: 1234.56, decimals: 2, separator: '', decimalSeparator: '$&' },
         })
-        expect(wrapper.text()).toContain('1234$&56')
+        await nextTick()
+        expect(getDisplaySpan(wrapper).text()).toBe('1234$&56')
     })
 
     it('shows prefix in display', () => {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick, useSlots, type Component, type CSSProperties } from 'vue';
+import { ref, computed, watch, onMounted, onBeforeUnmount, useSlots, type Component, type CSSProperties } from 'vue';
 import { type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 import { getResizeObserverCtor, requestAnimationFrame, cancelAnimationFrame } from '@/lib/env';
@@ -70,10 +70,9 @@ const isAnimating = ref(false);
 const rootRef = ref<HTMLElement | null>(null);
 const measureRef = ref<HTMLElement | null>(null);
 const scaleFactor = ref(1);
-let resizeObserver: ResizeObserver | null = null;
+const ResizeObserverCtor = getResizeObserverCtor();
 let rafId: number | null = null;
 let startTime: number | null = null;
-let scaleRafId: number | null = null;
 
 function easingFn(t: number): number {
     if (props.easing === 'linear') return t;
@@ -111,7 +110,7 @@ function animate(ts: number) {
 }
 
 function play() {
-    if (rafId !== null) cancelAnimationFrame(rafId);
+    stop();
     startTime = null;
 
     // 如果用户偏好减少动画，直接显示目标值
@@ -134,21 +133,17 @@ function stop() {
     isAnimating.value = false;
 }
 
-defineExpose({ play, stop });
+watch(prefersReducedMotion, reduced => {
+    if (reduced && isAnimating.value) play();
+});
 
-function scheduleUpdateScale() {
-    if (scaleRafId !== null) return;
-    scaleRafId = requestAnimationFrame(() => {
-        scaleRafId = null;
-        updateScale();
-    });
-}
+defineExpose({ play, stop });
 
 function updateScale() {
     const measure = measureRef.value;
     const root = rootRef.value;
     if (!measure || !root) return;
-    const naturalWidth = measure.scrollWidth;
+    const naturalWidth = Math.max(measure.scrollWidth, root.scrollWidth);
     const constrainedWidth = root.parentElement?.clientWidth ?? root.clientWidth;
     if (naturalWidth > constrainedWidth) {
         scaleFactor.value = constrainedWidth / naturalWidth;
@@ -159,35 +154,28 @@ function updateScale() {
 
 onMounted(() => {
     if (props.autoStart) play();
-    nextTick(() => {
-        const root = rootRef.value;
-        if (!root) return;
-        updateScale();
-        const ResizeObserverCtor = getResizeObserverCtor();
-        if (!ResizeObserverCtor) return;
-        resizeObserver = new ResizeObserverCtor(updateScale);
-        const observeTarget = root.parentElement ?? root;
-        resizeObserver.observe(observeTarget);
-    });
 });
 
-onBeforeUnmount(() => {
-    stop();
-    if (scaleRafId !== null) {
-        cancelAnimationFrame(scaleRafId);
-        scaleRafId = null;
-    }
-    if (resizeObserver) {
-        resizeObserver.disconnect();
-        resizeObserver = null;
-    }
-});
+watch(isAnimating, updateScale, { flush: 'post' });
+
+watch([rootRef, measureRef], ([root, measure], _previous, onCleanup) => {
+    if (!root || !measure) return;
+    updateScale();
+    if (!ResizeObserverCtor) return;
+    const observer = new ResizeObserverCtor(updateScale);
+    observer.observe(root);
+    observer.observe(measure);
+    if (root.parentElement) observer.observe(root.parentElement);
+    onCleanup(() => observer.disconnect());
+}, { flush: 'post' });
+
+onBeforeUnmount(stop);
 
 watch(() => [props.to, props.from] as const, () => {
     if (props.autoStart) {
         play();
     } else {
-        stop(); // Stop any ongoing animation
+        stop();
         current.value = props.from;
     }
 });
@@ -201,49 +189,49 @@ watch(() => props.duration, (newDuration, oldDuration) => {
     startTime = now - oldProgress * newDuration;
 });
 
-// 影响渲染宽度（字号/自定义组件/是否渲染组件/文本内容）的属性变化时须重新测量缩放
-watch(() => [
-    props.to,
-    props.prefix, props.suffix,
-    props.prefixComponent, props.suffixComponent,
-    props.animatePrefix, props.animateSuffix,
-    props.separator, props.decimalSeparator, props.decimals,
-    props.size, props.variant,
-    props.class, props.valueStyle,
-] as const, () => {
-    scheduleUpdateScale();
-});
-
 const formattedCurrent = computed(() => formatNumber(current.value));
 
 const finalNumber = computed(() => formatNumber(props.to));
 
-const finalDisplayValue = computed(() =>
-    `${props.prefix}${finalNumber.value}${props.suffix}`
+// 动画期间预留较长一端的空间，静止时按当前读数排版。
+const measuredNumber = computed(() => {
+    if (!isAnimating.value) return formattedCurrent.value;
+    const start = formatNumber(props.from);
+    return start.length > finalNumber.value.length ? start : finalNumber.value;
+});
+
+const accessibleValue = computed(() =>
+    `${props.prefix}${isAnimating.value ? finalNumber.value : formattedCurrent.value}${props.suffix}`
 );
+
+if (!ResizeObserverCtor) {
+    watch([formattedCurrent, props], updateScale, { flush: 'post' });
+}
 
 const hasCustomPrefix = computed(() => !!props.prefixComponent);
 const hasCustomSuffix = computed(() => !!props.suffixComponent);
 const hasContainer = computed(() => props.card || !!props.title || !!slots.title);
 
-// 保留数字的固有宽度后再缩放，外层负责约束布局宽度和裁剪测量内容。
+// 居中布局与缩放共用中心点，保持两侧数字都在可见范围内。
 const scaleStyle = computed(() => {
     if (scaleFactor.value >= 1) return undefined;
     return {
         transform: `scale(${scaleFactor.value})`,
-        transformOrigin: 'left center' as const,
     };
 });
 
 const classes = computed(() =>
-    cn(counterVariants({ variant: props.variant, size: props.size }), 'shrink-0 max-w-none', !hasContainer.value && props.class)
+    cn(counterVariants({ variant: props.variant, size: props.size }), 'col-start-1 row-start-1 w-max max-w-none', !hasContainer.value && props.class)
 );
 
 const measureClasses = computed(() =>
-    cn(counterVariants({ variant: props.variant, size: props.size }), !hasContainer.value && props.class, 'absolute invisible whitespace-nowrap !max-w-none')
+    cn(classes.value, 'invisible whitespace-nowrap !max-w-none')
 );
 
-const valueContainerClasses = 'relative inline-flex max-w-full min-w-0 items-center overflow-clip';
+const valueContainerClasses = computed(() => cn(
+    'inline-grid max-w-full min-w-0 grid-cols-[minmax(0,1fr)] items-center overflow-clip',
+    scaleFactor.value < 1 ? 'justify-items-center' : 'justify-items-start'
+));
 
 const containerClasses = computed(() =>
     cn(
@@ -263,18 +251,18 @@ const titleClasses = 'text-xs font-bold text-brutal-muted-foreground uppercase t
         </span>
 
         <span :class="valueContainerClasses" :style="valueStyle">
-            <span ref="measureRef" :class="measureClasses" aria-hidden="true">
+            <span ref="measureRef" dir="ltr" :class="measureClasses" aria-hidden="true">
                 <span v-if="animatePrefix && hasCustomPrefix" class="inline-flex">
                     <component :is="prefixComponent" />
                 </span>
                 <span v-else-if="prefix">{{ prefix }}</span>
-                {{ finalNumber }}
+                {{ measuredNumber }}
                 <span v-if="animateSuffix && hasCustomSuffix" class="inline-flex">
                     <component :is="suffixComponent" />
                 </span>
                 <span v-else-if="suffix">{{ suffix }}</span>
             </span>
-            <span ref="rootRef" :class="classes" :style="scaleStyle" :aria-live="isAnimating ? 'off' : 'polite'" :aria-label="finalDisplayValue">
+            <span ref="rootRef" dir="ltr" :class="classes" :style="scaleStyle" :aria-live="isAnimating ? 'off' : 'polite'" :aria-label="accessibleValue">
                 <span v-if="animatePrefix && hasCustomPrefix" class="inline-flex">
                     <component :is="prefixComponent" />
                 </span>
@@ -289,18 +277,18 @@ const titleClasses = 'text-xs font-bold text-brutal-muted-foreground uppercase t
     </div>
 
     <span v-else :class="valueContainerClasses" :style="valueStyle">
-        <span ref="measureRef" :class="measureClasses" aria-hidden="true">
+        <span ref="measureRef" dir="ltr" :class="measureClasses" aria-hidden="true">
             <span v-if="animatePrefix && hasCustomPrefix" class="inline-flex">
                 <component :is="prefixComponent" />
             </span>
             <span v-else-if="prefix">{{ prefix }}</span>
-            {{ finalNumber }}
+            {{ measuredNumber }}
             <span v-if="animateSuffix && hasCustomSuffix" class="inline-flex">
                 <component :is="suffixComponent" />
             </span>
             <span v-else-if="suffix">{{ suffix }}</span>
         </span>
-        <span ref="rootRef" :class="classes" :style="scaleStyle" :aria-live="isAnimating ? 'off' : 'polite'" :aria-label="finalDisplayValue">
+        <span ref="rootRef" dir="ltr" :class="classes" :style="scaleStyle" :aria-live="isAnimating ? 'off' : 'polite'" :aria-label="accessibleValue">
             <span v-if="animatePrefix && hasCustomPrefix" class="inline-flex">
                 <component :is="prefixComponent" />
             </span>

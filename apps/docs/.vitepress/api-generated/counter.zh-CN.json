@@ -718,7 +718,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/counter/Counter.vue",
-            "line": 137
+            "line": 140
           },
           "origin": "declared",
           "nullable": false,
@@ -737,7 +737,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/counter/Counter.vue",
-            "line": 137
+            "line": 140
           },
           "origin": "declared",
           "nullable": false,
