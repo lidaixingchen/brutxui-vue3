@@ -134,7 +134,7 @@ interface VirtualScrollItem {
 
 ## 程序化控制
 
-通过 `ref` 引用组件后可调用以下方法（经 `defineExpose` 暴露）：
+通过 `ref` 获取列表后即可调用 `scrollToIndex(index)`。有数据时，列表在加载期间会保留最后一次定位请求，待内容渲染后按当前数据长度将索引限制在有效范围内。
 
 ```vue
 <script setup>

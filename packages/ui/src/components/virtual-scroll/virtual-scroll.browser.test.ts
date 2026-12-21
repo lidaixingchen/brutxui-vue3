@@ -25,6 +25,29 @@ describe('VirtualScroll Browser Integration (Chromium)', () => {
         }
     })
 
+    it('挂载后立即定位时显示最后请求的项目', async () => {
+        const items = Array.from({ length: PAGE_LENGTH * PAGE_COUNT }, (_, index) => index)
+        const list = shallowRef<{ scrollToIndex: (index: number) => void }>()
+        const wrapper = mount(defineComponent(() => () => h(VirtualScroll<number>, {
+            ref: list, items, itemHeight: SHORT_HEIGHT,
+            style: { position: 'relative', height: `${SHORT_HEIGHT * PAGE_LENGTH}px`, overflow: 'auto' },
+        }, { default: ({ item }: { item: number }) => h('div', item) })), { attachTo: host! })
+
+        try {
+            const target = items.length / 2
+            list.value!.scrollToIndex(items.length - 1)
+            list.value!.scrollToIndex(target)
+            const viewport = wrapper.element
+            await expect.poll(() => {
+                const row = viewport.querySelector(`[data-index="${target}"]`)?.getBoundingClientRect()
+                const bounds = viewport.getBoundingClientRect()
+                return row && row.top >= bounds.top && row.bottom <= bounds.bottom
+            }).toBe(true)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
     it.each([0, SHORT_HEIGHT])('emits once per vertical entry into the scroll-end range (%i px)', async (threshold) => {
         const viewportSize = SHORT_HEIGHT * 2
         const items = Array.from({ length: PAGE_LENGTH }, (_, index) => index)

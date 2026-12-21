@@ -135,7 +135,7 @@ interface VirtualScrollItem {
 
 ## Programmatic Control
 
-After referencing the component via `ref`, you can call the following methods (exposed via `defineExpose`):
+Call `scrollToIndex(index)` as soon as the component ref is available. When items are present, the list keeps the latest request made during initialization. Once the content renders, it clamps the index to the current item range.
 
 ```vue
 <script setup>

@@ -158,6 +158,20 @@ describe('VirtualScroll', () => {
         expect(typeof wrapper.vm.scrollToIndex).toBe('function')
     })
 
+    it('列表就绪后执行挂载期间的最后一次定位，并按最新数据长度收敛索引', async () => {
+        const wrapper = mountComponent({ props: { items: mockItems } })
+        const nextItems = mockItems.slice(0, mockItems.length / 2)
+        scrollToIndexMock.mockClear()
+        assertVirtualScrollExposed(wrapper.vm)
+        wrapper.vm.scrollToIndex(0)
+        wrapper.vm.scrollToIndex(mockItems.length - 1)
+        await wrapper.setProps({ items: nextItems })
+        await flushPromises()
+        expect(scrollToIndexMock).toHaveBeenCalledTimes(1)
+        expect(scrollToIndexMock).toHaveBeenCalledWith(nextItems.length - 1)
+        wrapper.unmount()
+    })
+
     it('calls virtualizer.scrollToIndex when scrollToIndex is invoked', async () => {
         const wrapper = mountComponent({
             props: {

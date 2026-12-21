@@ -36,6 +36,7 @@ const hasOverflow = ref(false)
 const isAvailable = ref<boolean | null>(null)
 
 const virtualizerRef = shallowRef<VirtualizerInstance | null>(null)
+let pendingScrollIndex: number | undefined
 
 const keyedItems = computed(() => {
     const itemKey = props.itemKey
@@ -200,6 +201,8 @@ watch(
 onUpdated(() => {
     const virtualizer: CompatibleVirtualizer | null = virtualizerRef.value
     if (!virtualizer) return
+    // 虚拟器异步加载后，先让内容高度写入 DOM，再应用挂载期间的定位请求。
+    if (pendingScrollIndex !== undefined) scrollToIndex(pendingScrollIndex)
     if (virtualizer.measureElementCache) {
         // 早期虚拟器通过传入已脱离 DOM 的节点解除观察。
         for (const element of virtualizer.measureElementCache.values()) {
@@ -232,8 +235,8 @@ const rootClasses = computed(() =>
 
 function scrollToIndex(index: number) {
     const itemCount = props.items.length
-
-    if (itemCount === 0 || !virtualizerRef.value) return
+    pendingScrollIndex = itemCount && !virtualizerRef.value ? index : undefined
+    if (!itemCount || !virtualizerRef.value) return
 
     const clampedIndex = Math.max(0, Math.min(index, itemCount - 1))
     virtualizerRef.value.scrollToIndex(clampedIndex)
