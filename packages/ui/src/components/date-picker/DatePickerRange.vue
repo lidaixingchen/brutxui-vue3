@@ -15,8 +15,10 @@ import {
     datePickerClearButtonClasses,
     datePickerControlTriggerVariants,
     datePickerControlVariants,
+    datePickerLeadingIconClasses,
     datePickerMultilineTriggerVariants,
     datePickerTriggerVariants,
+    datePickerValueClasses,
 } from './date-picker-variants'
 import { focusCalendarPanel } from './calendar-focus'
 import { useDatePickerPanelEvents } from './date-picker-utils'
@@ -134,10 +136,9 @@ const smallIconClasses = computed(() =>
                     @keydown="handleTriggerKeydown"
                 >
                     <CalendarIcon
-                        class="me-1 stroke-[3] opacity-70"
-                        :class="calendarIconClasses"
+                        :class="[datePickerLeadingIconClasses, calendarIconClasses]"
                     />
-                    <span class="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-start font-mono text-sm">
+                    <span class="flex flex-wrap items-baseline gap-x-1.5" :class="datePickerValueClasses">
                         <span class="min-w-0 wrap-anywhere">{{ formattedStart || resolvedStartPlaceholder }}</span>
                         <span class="flex min-w-0 items-baseline gap-1.5">
                             <span class="min-w-0 wrap-anywhere font-bold text-brutal-muted-foreground">{{ resolvedSeparator }}</span>

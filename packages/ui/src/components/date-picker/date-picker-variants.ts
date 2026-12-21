@@ -5,7 +5,11 @@ import { clearableButtonClasses, clearableIconControlClasses, clearableTriggerCl
 import { brutalDestructiveHoverTextClasses } from '@/lib/semantic-text-variants'
 
 export const datePickerControlVariants = cva(
-    [clearableIconControlClasses, 'group/date-picker transition-transform duration-150 motion-reduce:transition-none'],
+    [
+        clearableIconControlClasses,
+        '@container/date-picker [contain-intrinsic-inline-size:var(--container-3xs)]',
+        'group/date-picker transition-transform duration-150 motion-reduce:transition-none',
+    ],
     {
         variants: {
             disabled: {
@@ -19,11 +23,16 @@ export const datePickerControlVariants = cva(
 
 export const datePickerControlTriggerVariants = cva([
     clearableTriggerClasses,
-    'gap-1',
+    'self-stretch gap-1 @max-3xs/date-picker:px-2',
     'hover:translate-x-0 hover:translate-y-0 active:translate-x-0 active:translate-y-0',
     'group-hover/date-picker:shadow-brutal-lg group-active/date-picker:shadow-none',
     'motion-reduce:transition-none',
 ])
+
+export const datePickerLeadingIconClasses = 'me-1 stroke-[3] opacity-70 @max-3xs/date-picker:hidden'
+const datePickerTextClasses = 'col-start-2 min-w-0 text-start font-mono text-sm'
+export const datePickerValueClasses = `${datePickerTextClasses} whitespace-normal wrap-anywhere`
+export const datePickerPlaceholderClasses = `${datePickerTextClasses} truncate`
 
 export const datePickerClearButtonClasses = [
     clearableButtonClasses,
@@ -64,15 +73,16 @@ export const datePickerTriggerVariants = cva(
     }
 )
 
-export const datePickerMultilineTriggerVariants = cva('h-auto min-w-0 py-2', {
+export const datePickerMultilineTriggerVariants = cva('h-auto min-w-0', {
     variants: {
+        compact: { true: 'py-1', false: 'py-2' },
         size: {
             sm: 'min-h-9',
             default: 'min-h-11',
             lg: 'min-h-14',
         },
     },
-    defaultVariants: { size: 'default' },
+    defaultVariants: { size: 'default', compact: false },
 })
 
 export const datePickerPanelVariants = cva([

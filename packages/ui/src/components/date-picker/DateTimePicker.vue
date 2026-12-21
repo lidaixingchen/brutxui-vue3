@@ -17,8 +17,10 @@ import {
     datePickerClearButtonClasses,
     datePickerControlTriggerVariants,
     datePickerControlVariants,
+    datePickerLeadingIconClasses,
     datePickerMultilineTriggerVariants,
     datePickerTriggerVariants,
+    datePickerValueClasses,
 } from './date-picker-variants'
 import { focusCalendarPanel } from './calendar-focus'
 import { useDatePickerPanelEvents } from './date-picker-utils'
@@ -181,10 +183,9 @@ defineExpose({ open })
                     @keydown="handleTriggerKeydown"
                 >
                     <CalendarIcon
-                        class="me-1 stroke-[3] opacity-70"
-                        :class="calendarIconClasses"
+                        :class="[datePickerLeadingIconClasses, calendarIconClasses]"
                     />
-                    <span class="min-w-0 text-start font-mono text-sm whitespace-normal wrap-anywhere">
+                    <span :class="datePickerValueClasses">
                         {{ formattedDisplay || resolvedPlaceholder }}
                     </span>
                     <ChevronDown class="opacity-60 stroke-[3]" :class="[clearableIndicatorClasses, smallIconClasses]" />

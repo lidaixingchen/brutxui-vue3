@@ -11,7 +11,16 @@ import { formatDate } from '@/lib/date'
 import { useLocale } from '@/composables/useLocale'
 import { useDatePicker } from '@/composables/useDatePicker'
 import PopoverContent from '../popover/PopoverContent.vue'
-import { datePickerClearButtonClasses, datePickerControlTriggerVariants, datePickerControlVariants, datePickerTriggerVariants } from './date-picker-variants'
+import {
+    datePickerClearButtonClasses,
+    datePickerControlTriggerVariants,
+    datePickerControlVariants,
+    datePickerLeadingIconClasses,
+    datePickerMultilineTriggerVariants,
+    datePickerPlaceholderClasses,
+    datePickerTriggerVariants,
+    datePickerValueClasses,
+} from './date-picker-variants'
 import YearPickerPanel from './YearPickerPanel.vue'
 import { focusCalendarGrid } from './calendar-page'
 import { useDatePickerPanelEvents } from './date-picker-utils'
@@ -80,6 +89,7 @@ const { onPanelClear, onPanelUpdate } = useDatePickerPanelEvents(handlePanelUpda
 const triggerClasses = computed(() =>
     cn(
         datePickerTriggerVariants({ size: props.size, variant: props.variant }),
+        props.modelValue && datePickerMultilineTriggerVariants({ size: props.size, compact: true }),
         datePickerControlTriggerVariants(),
         !props.modelValue && 'text-brutal-muted-foreground',
         props.class
@@ -124,10 +134,9 @@ defineExpose({ open })
                     @keydown="handleTriggerKeydown"
                 >
                     <CalendarIcon
-                        class="me-1 stroke-[3] opacity-70"
-                        :class="calendarIconClasses"
+                        :class="[datePickerLeadingIconClasses, calendarIconClasses]"
                     />
-                    <span class="min-w-0 text-start truncate font-mono text-sm">
+                    <span :class="modelValue ? datePickerValueClasses : datePickerPlaceholderClasses">
                         {{ formattedDisplay || resolvedPlaceholder }}
                     </span>
                     <ChevronDown class="opacity-60 stroke-[3]" :class="[clearableIndicatorClasses, smallIconClasses]" />

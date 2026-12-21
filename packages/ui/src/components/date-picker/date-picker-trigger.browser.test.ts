@@ -23,6 +23,7 @@ const VALUE = new Date(2026, 10, 5, 13, 42)
 const RANGE_VALUE = [VALUE, new Date(2026, 10, 9, 13, 42)] as const
 const HOST_STYLE = { margin: '3rem', width: '20rem' }
 const NARROW_TRIGGER_WIDTH = '15rem'
+const COMPACT_TRIGGER_WIDTH = '12rem'
 const MIN_CLEAR_TARGET = 24
 const POINTER_REST_STYLE = { position: 'fixed', left: '0', top: '0', width: '1rem', height: '1rem' }
 const PICKERS: { name: string; component: Component }[] = [
@@ -140,12 +141,52 @@ describe('日历面板的键盘入口', () => {
 })
 
 describe('Date picker selected value layout', () => {
+    it.each(PICKERS)('$name 窄栏中保留完整读数，宽度恢复后显示日历图标', async ({ component }) => {
+        const root = mountPicker(component, { size: 'lg' }) as HTMLElement
+        root.style.width = COMPACT_TRIGGER_WIDTH
+        const { trigger } = getControls(root)
+        const value = trigger.querySelector<HTMLElement>('.font-mono')!
+        const calendar = trigger.querySelector('svg')!
+        await document.fonts.ready
+        expect(value.scrollWidth).toBeLessThanOrEqual(value.clientWidth)
+        expect(trigger.scrollHeight).toBeLessThanOrEqual(trigger.clientHeight)
+        const bounds = trigger.getBoundingClientRect()
+        const text = value.getBoundingClientRect()
+        expect(text.top + text.height / 2).toBeCloseTo(bounds.top + bounds.height / 2, 0)
+        expect(calendar.getBoundingClientRect().width).toBe(0)
+        root.style.width = HOST_STYLE.width
+        expect(calendar.getBoundingClientRect().width).toBeGreaterThan(0)
+    })
+
+    it.each([DatePicker, WeekPicker, MonthPicker, YearPicker])('$__name 的长占位文字保持单行', async component => {
+        const root = mountPicker(component, {
+            modelValue: null, placeholder: '选择一个希望自动提醒的日期以便持续跟进审查结果',
+        }) as HTMLElement
+        root.style.width = COMPACT_TRIGGER_WIDTH
+        const { trigger } = getControls(root)
+        const label = trigger.querySelector<HTMLElement>('.font-mono')!
+        expect(getComputedStyle(label).whiteSpace).toBe('nowrap')
+        expect(trigger.scrollHeight).toBeLessThanOrEqual(trigger.clientHeight)
+    })
+
+    it('长日期格式随窄栏换行，选中值全部可读', async () => {
+        const root = mountPicker(DatePicker, { displayFormat: 'YYYY 年 MM 月 DD 日' }) as HTMLElement
+        root.style.width = COMPACT_TRIGGER_WIDTH
+        const { trigger } = getControls(root)
+        const value = trigger.querySelector<HTMLElement>('.font-mono')!
+        const range = document.createRange()
+        range.selectNodeContents(value)
+        expect(range.getClientRects().length).toBeGreaterThan(1)
+        expect(value.scrollWidth).toBeLessThanOrEqual(value.clientWidth)
+        expect(trigger.scrollHeight).toBeLessThanOrEqual(trigger.clientHeight)
+    })
+
     it.each([
         { component: DatePickerRange, values: ['2026-11-05', '2026-11-09'] },
         { component: DateTimePicker, values: ['2026-11-05', '13:42'] },
     ])('shows both parts of a selected value inside a narrow trigger', async ({ component, values }) => {
         const root = mountPicker(component) as HTMLElement
-        root.style.width = NARROW_TRIGGER_WIDTH
+        root.style.width = COMPACT_TRIGGER_WIDTH
         const { trigger, clear } = getControls(root)
         await document.fonts.ready
 

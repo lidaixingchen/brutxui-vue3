@@ -8,6 +8,8 @@ translated: true
 
 A neo-brutalist style date picker component family built on v-calendar and reka-ui Popover. It provides 7 ready-to-use pickers plus standalone panels and a reusable footer. Popup pickers share trigger style variants, while TimePicker uses its own layout of time dropdowns.
 
+In narrow columns, popup pickers hide the calendar icon to make room for the date and time. Long selections wrap, and the clear button and dropdown arrow each keep their own space.
+
 ## Demo
 
 <ComponentPreview>
