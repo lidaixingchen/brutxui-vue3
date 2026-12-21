@@ -7,6 +7,7 @@ import { en } from '@/locales/en'
 import { zhCN } from '@/locales/zh-CN'
 import Transfer from './Transfer.vue'
 import type { TransferDataItem } from './types'
+import '../../../dist/styles.css'
 
 const data: TransferDataItem[] = [
     { key: 'alpha', label: 'Alpha' },
@@ -82,6 +83,36 @@ function mountForm(acceptChanges = true) {
         save: page.getByRole('button', { name: 'Save' }),
     }
 }
+
+it('转移箭头跟随面板排列，搜索名称跟随面板标题', async () => {
+    const wideWidth = 800
+    const compactWidth = 320
+    const titles = ['候选任务', '已选任务']
+    fixture = mount(Transfer, { props: { data, modelValue: initialValue, titles, filterable: true } })
+    const root = fixture.element as HTMLElement
+    root.style.width = `${wideWidth}px`
+    root.style.maxWidth = 'none'
+    const arrows = () => [...root.querySelectorAll('button[aria-label] svg.lucide-chevron-right, button[aria-label] svg.lucide-chevron-left')]
+        .map(arrow => getComputedStyle(arrow).rotate)
+    root.dir = 'rtl'
+    await expect.poll(arrows).toEqual(['180deg', '180deg'])
+    await expect.element(page.getByRole('textbox', { name: '搜索候选任务' })).toBeInTheDocument()
+    await expect.element(page.getByRole('textbox', { name: '搜索已选任务' })).toBeInTheDocument()
+    root.style.width = `${compactWidth}px`
+    await expect.poll(arrows).toEqual(['90deg', '90deg'])
+    root.dir = 'ltr'
+    root.style.width = `${wideWidth}px`
+    await expect.poll(arrows).toEqual(['0deg', '0deg'])
+})
+
+it('搜索框名称随语言同步', async () => {
+    const { locale, leftSearch, rightSearch } = mountForm()
+    await expect.element(leftSearch).toHaveAccessibleName('Search in Source')
+    await expect.element(rightSearch).toHaveAccessibleName('Search in Target')
+    locale.value = zhCN
+    await expect.element(leftSearch).toHaveAccessibleName('搜索源列表')
+    await expect.element(rightSearch).toHaveAccessibleName('搜索目标列表')
+})
 
 it('两侧搜索框的原生回车保留查询和待转移勾选', async () => {
     const { model, update, change, submit, keydown, leftSearch, rightSearch, moveRight, moveLeft } = mountForm()

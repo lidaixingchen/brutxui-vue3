@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId, watch, type ComputedRef } from 'vue'
 import { cn } from '@/lib/utils'
+import { useElementRtl } from '@/lib/element-direction'
 import Card from '../card/Card.vue'
 import Checkbox from '../checkbox/Checkbox.vue'
 import Button from '../button/Button.vue'
@@ -8,7 +9,7 @@ import Input from '../input/Input.vue'
 import { ChevronLeft, ChevronRight, Search } from '@lucide/vue'
 import { useLocale } from '@/composables/useLocale'
 import { useTransferPanelSelection } from '@/composables/useTransferPanelSelection'
-import { transferItemVariants } from './transfer-variants'
+import { transferArrowVariants, transferItemVariants } from './transfer-variants'
 import type { TransferDataItem } from './types'
 
 interface TransferProps {
@@ -44,6 +45,9 @@ const emit = defineEmits<{
 
 const { t } = useLocale()
 const id = useId()
+const root = ref<HTMLElement | null>(null)
+const rtl = useElementRtl(root)
+const arrowClasses = computed(() => transferArrowVariants({ rtl: rtl.value }))
 const moveStatus = ref<{ titleIndex: number; count: number }[]>([])
 
 function checkboxId(side: 'left' | 'right', index: number | 'all') {
@@ -66,7 +70,6 @@ const resolvedButtonTexts = computed(() => {
     return ['', '']
 })
 
-// 左右查询关键词
 const leftQuery = ref('')
 const rightQuery = ref('')
 const composingSearchInputs = new WeakSet<HTMLInputElement>()
@@ -94,7 +97,6 @@ const panelStyle = computed(() => ({
 
 const dataMap = computed(() => new Map(props.data.map(item => [item.key, item])))
 
-// 源列表（左侧）和目标列表（右侧）的所有项
 const sourceData = computed<TransferDataItem[]>(() => {
     const selectedSet = new Set(props.modelValue)
     return props.data.filter(item => !selectedSet.has(item.key))
@@ -357,7 +359,7 @@ function handleRightFocusOut(item: TransferDataItem, event: FocusEvent) {
 </script>
 
 <template>
-    <div :class="rootClasses">
+    <div ref="root" :class="rootClasses">
         <span class="sr-only" role="status">
             <span v-for="status in moveStatus" :key="status.titleIndex">
                 {{ t('transfer.movedItems', { count: status.count, title: resolvedTitles[status.titleIndex]! }) }}
@@ -365,7 +367,7 @@ function handleRightFocusOut(item: TransferDataItem, event: FocusEvent) {
         </span>
         <div class="@container/transfer [contain-intrinsic-inline-size:var(--container-xl)] min-w-0">
             <div class="flex min-w-0 flex-col items-stretch justify-center gap-4 @xl/transfer:flex-row">
-                <!-- 左侧源列表面板 -->
+                <!-- 源列表面板 -->
                 <Card
                     variant="flat"
                     padding="none"
@@ -394,6 +396,7 @@ function handleRightFocusOut(item: TransferDataItem, event: FocusEvent) {
                         <Input
                             v-model="leftQuery"
                             size="sm"
+                            :aria-label="t('transfer.searchLabel', { title: resolvedTitles[0] || t('transfer.sourceTitle') })"
                             :placeholder="t('transfer.placeholder')"
                             class="w-full"
                             :prefix-icon="Search"
@@ -454,7 +457,7 @@ function handleRightFocusOut(item: TransferDataItem, event: FocusEvent) {
                         @click="moveItems('right', $event)"
                     >
                         <span v-if="resolvedButtonTexts[1]" class="text-xs font-bold">{{ resolvedButtonTexts[1] }}</span>
-                        <ChevronRight class="h-4 w-4 shrink-0 rotate-90 @xl/transfer:rotate-0" />
+                        <ChevronRight :class="arrowClasses" />
                     </Button>
                     <Button
                         type="button"
@@ -465,12 +468,12 @@ function handleRightFocusOut(item: TransferDataItem, event: FocusEvent) {
                         :aria-label="[resolvedButtonTexts[0], t('transfer.moveToSource')].filter(Boolean).join(' · ')"
                         @click="moveItems('left', $event)"
                     >
-                        <ChevronLeft class="h-4 w-4 shrink-0 rotate-90 @xl/transfer:rotate-0" />
+                        <ChevronLeft :class="arrowClasses" />
                         <span v-if="resolvedButtonTexts[0]" class="text-xs font-bold">{{ resolvedButtonTexts[0] }}</span>
                     </Button>
                 </div>
 
-                <!-- 右侧目标列表面板 -->
+                <!-- 目标列表面板 -->
                 <Card
                     variant="flat"
                     padding="none"
@@ -499,6 +502,7 @@ function handleRightFocusOut(item: TransferDataItem, event: FocusEvent) {
                         <Input
                             v-model="rightQuery"
                             size="sm"
+                            :aria-label="t('transfer.searchLabel', { title: resolvedTitles[1] || t('transfer.targetTitle') })"
                             :placeholder="t('transfer.placeholder')"
                             class="w-full"
                             :prefix-icon="Search"

@@ -102,5 +102,6 @@ import type { TransferDataItem } from 'brutx-ui-vue'
 - **Keyboard Interaction**:
   - Checkboxes inside each column panel support selection using `Space` / `Enter` keys
   - Action buttons support focus via `Tab` key and activation using `Enter` / `Space` keys
-- Each list names its select-all control and associates its checkboxes with visible labels. Move buttons describe their direction. Once the parent confirms the change, the component announces the number of items moved and their destination.
+- The accessible names of the search field and select-all control include their panel title. Each checkbox is associated with its visible label.
+- Arrows point to the receiving panel. Side-by-side panels follow the reading direction and stack vertically in narrow containers. In the `change` event, `right` means moving to the target list and `left` means returning to the source list. Once the parent confirms the change, the component announces the number of items moved and their destination.
 - After a keyboard move, focus goes to a nearby enabled item in the original list. If that list is empty, focus follows a visible item to its destination. Focus stays on another control if the user moved away while waiting.

@@ -1375,7 +1375,8 @@
     ],
     "directives": [],
     "lib": [
-      "collection-item-variants.ts"
+      "collection-item-variants.ts",
+      "element-direction.ts"
     ]
   },
   "tree-select": {

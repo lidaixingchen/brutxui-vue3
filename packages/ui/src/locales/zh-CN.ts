@@ -148,6 +148,7 @@ export const zhCN: Locale = {
     transfer: {
         sourceTitle: '源列表',
         targetTitle: '目标列表',
+        searchLabel: '搜索{title}',
         placeholder: '输入关键词搜索',
         emptyText: '暂无数据',
         selectAll: '全选{title}中的可见项目',

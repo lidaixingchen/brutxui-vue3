@@ -181,6 +181,8 @@ export interface CascaderLocale {
 export interface TransferLocale {
     sourceTitle: string
     targetTitle: string
+    /** 搜索框名称中的 {title} 为面板标题。 */
+    searchLabel?: string
     placeholder: string
     emptyText: string
     /** 全选当前可见项目的无障碍名称，占位符：{title}。 */

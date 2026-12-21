@@ -148,6 +148,7 @@ export const en: Locale = {
     transfer: {
         sourceTitle: 'Source',
         targetTitle: 'Target',
+        searchLabel: 'Search in {title}',
         placeholder: 'Enter keyword to search',
         emptyText: 'No data',
         selectAll: 'Select all visible items in {title}',
