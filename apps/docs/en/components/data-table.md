@@ -154,7 +154,7 @@ Enabling `selectable` displays checkboxes on the left side of each row. The head
 </template>
 ```
 
-The paginator includes first page, previous page, next page, last page buttons, and a page size selector.
+The paginator includes first, previous, next, and last page buttons and a page size selector. Paging arrows and collapsed row indicators follow the table’s reading direction. When you reach the first or last page with the keyboard, focus moves to the available button for paging in the opposite direction.
 
 Use `default-page-size` to initialize pagination managed by the table. Use `v-model:page-size="pageSize"` or bind `:page-size` and handle `@update:page-size` to control it. The parent confirms the size used by the selector, row slice, and page count. Rejecting a different size keeps the current page. A confirmed size change returns to the first page. Calling `pagination.setPageSize` with the current size also returns to the first page.
 

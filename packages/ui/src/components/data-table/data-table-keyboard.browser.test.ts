@@ -62,6 +62,33 @@ function mountDataTable(layout: (typeof layouts)[number], onSort: (column: strin
     return wrapper
 }
 
+it.each(gridLayouts)('$name 的分页与展开箭头跟随局部方向，到达末页时接续键盘焦点', async ({ name: _, ...layout }) => {
+    const wrapper = mount(DataTable, { props: {
+        ...layout, data: rows, rowKey: 'id', expandable: true, paginated: true, defaultPageSize: 1,
+        columns: [{ id: 'name', header: '姓名', accessorKey: 'name', width: 180 }],
+    } })
+    unmount = wrapper.unmount
+    const root = wrapper.element as HTMLElement
+    const icons = () => [...root.querySelectorAll('nav button:not([role="combobox"]) svg')]
+        .map(icon => getComputedStyle(icon).rotate)
+    const branch = () => root.querySelector('[role="grid"] button[aria-expanded="false"] svg')!
+    root.dir = 'rtl'
+    await expect.poll(icons).toEqual(Array(4).fill('180deg'))
+    await expect.poll(() => getComputedStyle(branch()).rotate).toBe('180deg')
+    const pager = page.getByRole('navigation')
+    const next = pager.getByRole('button', { name: '下一页' }).element() as HTMLButtonElement
+    const previous = pager.getByRole('button', { name: '上一页' }).element()
+    next.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(next.disabled).toBe(true)
+    expect(document.activeElement).toBe(previous)
+    root.dir = 'ltr'
+    await expect.poll(icons).toEqual(Array(4).fill('none'))
+    await expect.poll(() => getComputedStyle(branch()).rotate).toBe('none')
+    await userEvent.keyboard('{Enter}')
+    expect(document.activeElement).toBe(next)
+})
+
 it.each(gridLayouts)('在 $name 中用方向键移动，并到达网格首尾', async (layout) => {
     const navigationRows = Array.from({ length: 50 }, (_, index) => ({ id: index + 1, name: `记录 ${index + 1}` }))
     const wrapper = mount(defineComponent(() => () => h(DataTable<Row>, {

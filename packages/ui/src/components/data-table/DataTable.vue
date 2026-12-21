@@ -3,6 +3,9 @@ import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, readonly, re
 import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
 import { DEFAULT_PAGE_SIZE, DEFAULT_PAGE_SIZE_OPTIONS, DATA_TABLE_COLUMN_WIDTH_FALLBACK_PX, DATA_TABLE_EXPAND_COLUMN_WIDTH_PX, DATA_TABLE_SELECT_COLUMN_WIDTH_PX, DATA_TABLE_ROW_HEIGHT_FALLBACK_PX, DATA_TABLE_FIXED_COLUMN_Z_INDEX } from '@/lib/defaults'
 import { getResizeObserverCtor } from '@/lib/env'
+import { useElementRtl } from '@/lib/element-direction'
+import { iconSizeVariants } from '@/lib/icon-size-variants'
+import { usePaginationFocus } from '@/lib/pagination-focus'
 import { useLocale } from '@/composables/useLocale'
 import { getCellValue } from '@/lib/data-table-utils'
 import { useDataTablePipeline } from './useDataTablePipeline'
@@ -41,7 +44,6 @@ import {
     ChevronsRight,
     Inbox,
     ChevronDown,
-    ChevronRight as ChevronRightIcon,
 } from '@lucide/vue'
 import VirtualScroll from '../virtual-scroll/VirtualScroll.vue'
 import DataTableColumnFilter from './DataTableColumnFilter.vue'
@@ -53,6 +55,9 @@ const { t } = useLocale()
 const titleId = useId()
 const DATA_TABLE_WIDTH_MEASUREMENT_TOLERANCE_PX = 0.5
 const rootRef = ref<HTMLElement | null>(null)
+const rtl = useElementRtl(rootRef)
+const horizontalIconClasses = computed(() => cn(iconSizeVariants({ size: 'md' }), rtl.value && 'rotate-180'))
+const paginationControls = ref<HTMLElement | null>(null)
 const horizontalScrollRef = ref<HTMLElement | null>(null)
 const stickyHeaderScrollRef = ref<HTMLElement | null>(null)
 const measuredWidths = shallowRef<Record<string, number>>({})
@@ -347,6 +352,8 @@ const {
     paginated: () => props.paginated,
     pageSize,
 })
+
+usePaginationFocus(paginationControls, pagination.currentPage, pagination.totalPages)
 
 const selectAllLabel = computed(() => {
     if (props.paginated) return t('dataTable.selectPageRows')
@@ -856,9 +863,10 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                                                 v-if="isRowExpanded(displayData[rowIndex])"
                                                 class="w-4 h-4 transition-transform motion-reduce:transition-none"
                                             />
-                                            <ChevronRightIcon
+                                            <ChevronRight
                                                 v-else
-                                                class="w-4 h-4 transition-transform motion-reduce:transition-none"
+                                                :class="horizontalIconClasses"
+                                                class="transition-transform motion-reduce:transition-none"
                                             />
                                         </Button>
                                     </div>
@@ -899,9 +907,10 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                                                     v-if="isRowExpanded(displayData[rowIndex])"
                                                     class="w-4 h-4 transition-transform motion-reduce:transition-none"
                                                 />
-                                                <ChevronRightIcon
+                                                <ChevronRight
                                                     v-else
-                                                    class="w-4 h-4 transition-transform motion-reduce:transition-none"
+                                                    :class="horizontalIconClasses"
+                                                    class="transition-transform motion-reduce:transition-none"
                                                 />
                                             </Button>
                                         </template>
@@ -1118,9 +1127,10 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                                             v-if="isRowExpanded(row)"
                                             class="w-4 h-4 transition-transform motion-reduce:transition-none"
                                         />
-                                        <ChevronRightIcon
+                                        <ChevronRight
                                             v-else
-                                            class="w-4 h-4 transition-transform motion-reduce:transition-none"
+                                            :class="horizontalIconClasses"
+                                            class="transition-transform motion-reduce:transition-none"
                                         />
                                     </Button>
                                 </td>
@@ -1164,9 +1174,10 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                                                 v-if="isRowExpanded(row)"
                                                 class="w-4 h-4 transition-transform motion-reduce:transition-none"
                                             />
-                                            <ChevronRightIcon
+                                            <ChevronRight
                                                 v-else
-                                                class="w-4 h-4 transition-transform motion-reduce:transition-none"
+                                                :class="horizontalIconClasses"
+                                                class="transition-transform motion-reduce:transition-none"
                                             />
                                         </Button>
                                     </template>
@@ -1250,7 +1261,7 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                     </SelectContent>
                 </SelectRoot>
             </div>
-            <div class="flex flex-wrap items-center gap-1">
+            <div ref="paginationControls" class="flex flex-wrap items-center gap-1">
                 <Button
                     variant="default"
                     size="icon"
@@ -1258,25 +1269,27 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                     :aria-label="t('dataTable.firstPage')"
                     @click="handleGoToPage(1)"
                 >
-                    <ChevronsLeft class="w-4 h-4" />
+                    <ChevronsLeft :class="horizontalIconClasses" />
                 </Button>
                 <Button
                     variant="default"
                     size="icon"
                     :disabled="pagination.currentPage.value === 1"
+                    data-page-step
                     :aria-label="t('dataTable.previousPage')"
                     @click="handleGoToPage(pagination.currentPage.value - 1)"
                 >
-                    <ChevronLeft class="w-4 h-4" />
+                    <ChevronLeft :class="horizontalIconClasses" />
                 </Button>
                 <Button
                     variant="default"
                     size="icon"
                     :disabled="pagination.currentPage.value === pagination.totalPages.value"
+                    data-page-step
                     :aria-label="t('dataTable.nextPage')"
                     @click="handleGoToPage(pagination.currentPage.value + 1)"
                 >
-                    <ChevronRight class="w-4 h-4" />
+                    <ChevronRight :class="horizontalIconClasses" />
                 </Button>
                 <Button
                     variant="default"
@@ -1285,7 +1298,7 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                     :aria-label="t('dataTable.lastPage')"
                     @click="handleGoToPage(pagination.totalPages.value)"
                 >
-                    <ChevronsRight class="w-4 h-4" />
+                    <ChevronsRight :class="horizontalIconClasses" />
                 </Button>
             </div>
         </nav>

@@ -491,7 +491,10 @@
       "data-table-utils.ts",
       "date.ts",
       "defaults.ts",
-      "env.ts"
+      "element-direction.ts",
+      "env.ts",
+      "icon-size-variants.ts",
+      "pagination-focus.ts"
     ]
   },
   "date-picker": {
