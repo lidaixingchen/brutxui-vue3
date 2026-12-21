@@ -9,7 +9,9 @@ A Neo-Brutalist styled cascading dropdown selection component. It displays multi
 
 ## Item interaction
 
-The current item, navigation ancestors, selected paths, and aggregate parent checkbox states are distinct. Ancestor arrows retain the path cue while the current item receives the full-row highlight. Classic uses lemon yellow with black text; other presets retain their own highlight pairs. See [theme customization](/en/guide/theme#collection-item-highlighting).
+Long option names wrap within their column. In multi-select mode, the checkbox at the start of each row shows its selection state. An arrow at the end of the row leads to a child column.
+
+The active row is highlighted and the arrows on its ancestors mark the navigation path. Selected paths and the three states of a parent checkbox have distinct indicators. Classic uses lemon yellow with black text. Other themes use their own highlight colors. See [theme customization](/en/guide/theme#collection-item-highlighting).
 
 ## Preview
 

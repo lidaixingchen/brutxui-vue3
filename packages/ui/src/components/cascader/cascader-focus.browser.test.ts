@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest'
 import { commands, page, userEvent } from 'vitest/browser'
 import { defineComponent, h, nextTick, ref, type Ref } from 'vue'
 import { computeAccessibleName } from 'dom-accessibility-api'
@@ -65,6 +65,98 @@ function createFixture(options: Ref<CascaderOption[]>, model = ref<CascaderValue
 }
 
 describe('Cascader 可见焦点身份', () => {
+    it.each([false, true])('multiple=%s 时完整显示窄列长名称，并使换行后的活动项滚入视口', async multiple => {
+        originalViewport = { width: window.innerWidth, height: window.innerHeight }
+        await page.viewport(320, 640)
+        const labels = ['杭州市', '长三角联合创新示范园区', 'Department_2026_Fieldwork', '海南藏族自治州', '四川省成都市温江区']
+        const options = labels.map((label, value) => ({ label, value, children: [{ value: 'detail', label: '明细' }] }))
+        mounted = mount(Cascader, { props: { options, multiple } })
+        const trigger = document.querySelector<HTMLElement>('[role="combobox"]')!
+        trigger.focus()
+        await userEvent.keyboard('{ArrowDown}')
+        await expect.element(page.getByRole('listbox')).toBeVisible()
+        await document.fonts.ready
+        for (const label of labels) {
+            const row = findRow(label)
+            const name = row.querySelector<HTMLElement>('[data-slot="cascader-option-label"]')!
+            expect(name.scrollWidth).toBeLessThanOrEqual(name.clientWidth)
+            expect(name.scrollHeight).toBeLessThanOrEqual(name.clientHeight)
+            expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth)
+            expect(row.scrollHeight).toBeLessThanOrEqual(row.clientHeight)
+        }
+        await userEvent.keyboard('{ArrowUp}')
+        const last = findRow(labels.at(-1)!)
+        const column = last.closest<HTMLElement>('[role="listbox"]')!
+        expect(trigger.getAttribute('aria-activedescendant')).toBe(last.id)
+        await expect.poll(() => last.offsetTop + last.offsetHeight <= column.scrollTop + column.clientHeight).toBe(true)
+        expect(column.scrollTop).toBeGreaterThan(0)
+    })
+
+    it.each([304, 390])('在 %i 像素宽的窗口中打开已选路径时，末级选项各边都在视口内', async width => {
+        originalViewport = { width: window.innerWidth, height: window.innerHeight }
+        await page.viewport(width, 640)
+        const target = 9
+        const leaves = Array.from({ length: 12 }, (_, value) => ({ label: `高新产业园区 ${value}`, value }))
+        const path = [0, 1, 2]
+        const options = path.reduceRight<CascaderOption[]>((children, value) => [
+            { label: `分区 ${value}`, value, children },
+        ], leaves)
+        mounted = mount(Cascader, { props: { options, modelValue: [...path, target] } })
+        const trigger = document.querySelector<HTMLElement>('[role="combobox"]')!
+        trigger.focus()
+        await userEvent.keyboard('{Enter}')
+        const panel = page.getByRole('dialog')
+        await expect.element(panel).toBeVisible()
+        await Promise.all(panel.element().getAnimations().map(animation => animation.finished))
+        const row = findRow(`高新产业园区 ${target}`)
+        expect(trigger.getAttribute('aria-activedescendant')).toBe(row.id)
+        await expect.poll(() => {
+            const rail = row.closest('[role="listbox"]')!.parentElement!.getBoundingClientRect()
+            const bounds = row.getBoundingClientRect()
+            return Math.round(Math.max(rail.top - bounds.top, bounds.bottom - rail.bottom,
+                rail.left - bounds.left, bounds.right - rail.right))
+        }).toBeLessThanOrEqual(0)
+    })
+
+    it('反复调整窗口宽度时，换行的键盘活动项保持可见', async () => {
+        originalViewport = { width: window.innerWidth, height: window.innerHeight }
+        const wide = 720
+        const narrow = 320
+        const height = 640
+        const target = 8
+        const options = Array.from({ length: 10 }, (_, value) => ({
+            value, label: `高新产业区 ${value + 1}`, children: [{ value: 'detail', label: '明细' }],
+        }))
+        await page.viewport(wide, height)
+        mounted = mount(Cascader, { props: { options, multiple: true } })
+        const trigger = document.querySelector<HTMLElement>('[role="combobox"]')!
+        trigger.focus()
+        await userEvent.keyboard('{ArrowDown}')
+        await expect.element(page.getByRole('listbox')).toBeVisible()
+        const panel = page.getByRole('dialog').element()
+        await Promise.all(panel.getAnimations().map(animation => animation.finished))
+        await userEvent.keyboard('{ArrowDown}'.repeat(target))
+        const row = findRow(`高新产业区 ${target}`)
+        const column = row.closest<HTMLElement>('[role="listbox"]')!
+        const resizeErrors: string[] = []
+        function recordResizeError(event: ErrorEvent) {
+            if (event.message.includes('ResizeObserver loop')) resizeErrors.push(event.message)
+        }
+        window.addEventListener('error', recordResizeError)
+        onTestFinished(() => window.removeEventListener('error', recordResizeError))
+        const initialHeight = row.offsetHeight
+        await page.viewport(narrow, height)
+        await expect.poll(() => row.offsetHeight).toBeGreaterThan(initialHeight)
+        const isVisible = () => row.offsetTop >= column.scrollTop
+            && row.offsetTop + row.offsetHeight <= column.scrollTop + column.clientHeight
+        await expect.poll(isVisible).toBe(true)
+        await page.viewport(wide, height)
+        await expect.poll(() => row.offsetHeight).toBe(initialHeight)
+        await expect.poll(isVisible).toBe(true)
+        expect(trigger.getAttribute('aria-activedescendant')).toBe(row.id)
+        expect(resizeErrors).toEqual([])
+    })
+
     it('面板关闭时将水平按键留给外层，展开后可用空格勾选并按 Escape 返回', async () => {
         const selected = ref<CascaderValue[][]>([])
         mounted = mount(createFixture(ref(initialOptions), selected))

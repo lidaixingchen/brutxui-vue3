@@ -7,7 +7,7 @@ import PopoverContent from '../popover/PopoverContent.vue'
 import Checkbox from '../checkbox/Checkbox.vue'
 import { cn } from '@/lib/utils'
 import { clearableButtonClasses, clearableIndicatorClasses, clearableTextClasses } from '@/lib/clearable-trigger-variants'
-import { getResizeObserverCtor } from '@/lib/env'
+import { observeViewportResize } from '@/lib/overlay-layer'
 import { useElementRtl } from '@/lib/element-direction'
 import { getTreeNavigationKey } from '@/lib/tree-focus'
 import { useLocale } from '@/composables/useLocale'
@@ -528,16 +528,17 @@ const contentClasses = computed(() =>
 
 function revealColumn(index: number) {
     const rail = columnsRef.value
-    const column = rail?.children.item(index)
-    if (!rail || !column || rail.scrollWidth <= rail.clientWidth) return
+    if (!rail || rail.scrollWidth <= rail.clientWidth) return
+    const column = rail.children.item(index) as HTMLDivElement | null
+    if (!column) return
 
-    const bounds = column.getBoundingClientRect()
-    const left = rail.getBoundingClientRect().left + rail.clientLeft
-    const right = left + rail.clientWidth
-    if (bounds.left < left) {
-        rail.scrollLeft += bounds.left - left
-    } else if (bounds.right > right) {
-        rail.scrollLeft += bounds.right - right
+    // 滚动坐标与列的布局坐标共用定位容器，弹层入场时的缩放只影响绘制。
+    const left = column.offsetLeft
+    const right = left + column.offsetWidth
+    if (left < rail.scrollLeft) {
+        rail.scrollLeft = left
+    } else if (right > rail.scrollLeft + rail.clientWidth) {
+        rail.scrollLeft = right - rail.clientWidth
     }
 }
 
@@ -558,16 +559,26 @@ function revealActiveOption(index: number, optionId: string | undefined) {
 }
 
 watch([columnsRef, activeColumnIndex, rtl], ([, index]) => revealColumn(index), { flush: 'post' })
-watch([columnsRef, open], ([, isOpen]) => {
-    if (isOpen) revealActiveOption(activeColumnIndex.value, activeDescendantId.value)
-}, { flush: 'post' })
-watch(columnsRef, (rail, _, onCleanup) => {
-    const ResizeObserverCtor = getResizeObserverCtor()
-    if (!rail || !ResizeObserverCtor) return
-
-    const observer = new ResizeObserverCtor(() => revealColumn(activeColumnIndex.value))
-    observer.observe(rail)
-    onCleanup(() => observer.disconnect())
+watch([columnsRef, open], ([rail, isOpen], _, onCleanup) => {
+    const view = rail?.ownerDocument.defaultView
+    if (!isOpen || !rail || !view) return
+    // 等浮层写入可用宽度后再定位，长名称换行会同时改变活动项的纵向位置。
+    let frame: number | undefined
+    const scheduleReveal = () => {
+        if (frame !== undefined) return
+        const option = activeDescendantId.value
+        frame = view.requestAnimationFrame(() => {
+            frame = undefined
+            revealColumn(activeColumnIndex.value)
+            if (option === activeDescendantId.value) revealActiveOption(activeColumnIndex.value, option)
+        })
+    }
+    if (activeDescendantId.value) scheduleReveal()
+    const stop = observeViewportResize(rail, scheduleReveal)
+    onCleanup(() => {
+        stop()
+        if (frame !== undefined) view.cancelAnimationFrame(frame)
+    })
 }, { flush: 'post' })
 
 const displayText = useSelectionDisplayText({
@@ -818,7 +829,7 @@ function handleKeyDown(e: KeyboardEvent) {
                 <div
                     v-else
                     ref="columnsRef"
-                    class="grid h-64 w-max max-w-full grid-flow-col auto-cols-[min(11.25rem,calc(var(--reka-popover-content-available-width,100vw)/2_-_var(--brutal-border-width,3px)))] divide-x-3 divide-brutal overflow-x-auto overflow-y-hidden bg-brutal-bg text-brutal-fg"
+                    class="relative grid h-64 w-max max-w-full grid-flow-col auto-cols-[min(11.25rem,calc(var(--reka-popover-content-available-width,100vw)/2_-_var(--brutal-border-width,3px)))] divide-x-3 divide-brutal overflow-x-auto overflow-y-hidden bg-brutal-bg text-brutal-fg"
                 >
                     <div
                         v-for="(column, colIdx) in visibleColumns"
@@ -847,42 +858,36 @@ function handleKeyDown(e: KeyboardEvent) {
                             @focusin="handleOptionFocusIn(getOptionPath(option, colIdx), $event)"
                             @focusout="handleOptionFocusOut(getOptionPath(option, colIdx), $event)"
                         >
-                            <div class="min-w-0 flex flex-1 items-center gap-2 truncate">
-                                <Checkbox
-                                    v-if="multiple"
-                                    :checked="getCheckboxChecked(option, colIdx)"
-                                    :disabled="option.disabled"
-                                    :aria-labelledby="getOptionLabelId(colIdx, optIdx)"
-                                    size="sm"
-                                    @update:checked="(checked) => toggleCheckbox(option, colIdx, checked)"
-                                    @click.stop
-                                />
-                                <span
-                                    :id="multiple ? getOptionLabelId(colIdx, optIdx) : undefined"
-                                    data-slot="cascader-option-label"
-                                    class="min-w-0 truncate"
-                                >
-                                    {{ option.label }}
-                                </span>
-                            </div>
-                            <span class="flex h-4 w-8 shrink-0 items-center justify-end gap-1">
-                                <span :class="selectionIndicatorClasses">
-                                    <Check
-                                        v-if="!multiple && isPathSelected(getOptionPath(option, colIdx))"
-                                        class="h-4 w-4 stroke-3"
-                                        aria-hidden="true"
-                                    />
-                                </span>
-                                <span class="flex h-4 w-4 shrink-0 items-center justify-center">
-                                    <ChevronRight
-                                        v-if="option.children && option.children.length > 0"
-                                        :class="pathIndicatorClasses"
-                                        :data-active-path="isActivePath(option, colIdx) ? '' : undefined"
-                                        :data-selected-trail="isOnSelectedTrail(option, colIdx) ? '' : undefined"
-                                        aria-hidden="true"
-                                    />
-                                </span>
+                            <Checkbox
+                                v-if="multiple"
+                                :checked="getCheckboxChecked(option, colIdx)"
+                                :disabled="option.disabled"
+                                :aria-labelledby="getOptionLabelId(colIdx, optIdx)"
+                                size="sm"
+                                @update:checked="(checked) => toggleCheckbox(option, colIdx, checked)"
+                                @click.stop
+                            />
+                            <span
+                                :id="multiple ? getOptionLabelId(colIdx, optIdx) : undefined"
+                                data-slot="cascader-option-label"
+                                class="min-w-0 flex-1 text-start whitespace-normal wrap-anywhere"
+                            >
+                                {{ option.label }}
                             </span>
+                            <span v-if="!multiple" :class="selectionIndicatorClasses">
+                                <Check
+                                    v-if="isPathSelected(getOptionPath(option, colIdx))"
+                                    class="h-4 w-4 stroke-3"
+                                    aria-hidden="true"
+                                />
+                            </span>
+                            <ChevronRight
+                                v-if="option.children?.length"
+                                :class="pathIndicatorClasses"
+                                :data-active-path="isActivePath(option, colIdx) ? '' : undefined"
+                                :data-selected-trail="isOnSelectedTrail(option, colIdx) ? '' : undefined"
+                                aria-hidden="true"
+                            />
                         </div>
                     </div>
                 </div>

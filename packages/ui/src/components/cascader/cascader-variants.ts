@@ -76,7 +76,7 @@ export const cascaderContentVariants = cva(
 export const cascaderItemVariants = cva(
     [
         collectionItemVariants({ variant: 'default' }),
-        'flex w-full cursor-pointer items-center justify-between select-none rounded-brutal border-3 border-transparent px-3 py-2 text-sm font-semibold',
+        'flex w-full shrink-0 cursor-pointer items-center justify-between gap-1 select-none rounded-brutal border-3 border-transparent px-2 py-2 text-sm font-semibold',
     ],
     {
         variants: {

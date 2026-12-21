@@ -274,9 +274,9 @@
       "clearable-trigger-variants.ts",
       "collection-item-variants.ts",
       "element-direction.ts",
-      "env.ts",
       "floating-animation-classes.ts",
       "floating-content-variants.ts",
+      "overlay-layer.ts",
       "tree-focus.ts"
     ]
   },
