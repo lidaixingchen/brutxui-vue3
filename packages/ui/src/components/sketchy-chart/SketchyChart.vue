@@ -181,12 +181,21 @@ const explorerId: string = `chart-explorer-${uid}`
 const instructionsId: string = `chart-instructions-${uid}`
 const tooltipId: string = `chart-reading-${uid}`
 const statusId: string = `chart-status-${uid}`
+const statusAttributes = {
+    tabindex: 0,
+    role: 'group',
+    'data-chart-status': '',
+    'aria-labelledby': `${titleId} ${explorerId}`,
+    'aria-describedby': statusId,
+} as const
+const READING_SEPARATOR = ' · '
 const FIRST_INDEX: number = 0
 const INDEX_STEP: number = 1
 const FULL_TURN: number = Math.PI * 2
 const PIE_TOP_ANGLE: number = -Math.PI / 2
 const ANCHOR_RADIUS_RATIO: number = 0.75
 const validReadings: ComputedRef<boolean> = computed((): boolean => model.value.state === 'ready' || model.value.state === 'zero-total')
+const hasSlider = computed(() => validReadings.value && readings.value.length > INDEX_STEP)
 function isPieFractionInSlice(fraction: number, slice: PieGeometry): boolean {
     const candidate: number = fraction < slice.startFraction ? fraction + 1 : fraction
     return candidate >= slice.startFraction && candidate < slice.endFraction
@@ -233,12 +242,16 @@ const activePoint: ComputedRef<ChartPoint> = computed((): ChartPoint => {
     return { x: chartWidth.value / 2 + Math.cos(angle) * radius, y: chartHeight.value / 2 + Math.sin(angle) * radius }
 })
 const anchorStyle: ComputedRef<CSSProperties> = computed((): CSSProperties => ({ left: `${activePoint.value.x / chartWidth.value * PERCENTAGE_MULTIPLIER}%`, top: `${activePoint.value.y / chartHeight.value * PERCENTAGE_MULTIPLIER}%` }))
-function readingText(index: number): string {
+function readingParts(index: number): string[] {
     const item: ChartReading | undefined = readings.value[index]
-    if (!item || !validReadings.value) return stateText.value
+    if (!item || !validReadings.value) return [stateText.value]
     return [item.label, item.formattedValue, props.type === 'pie' ? item.formattedPercentage : undefined,
-        t('sketchyChart.positionText', { position: index + INDEX_STEP, count: readings.value.length })].filter(Boolean).join(' · ')
+        t('sketchyChart.positionText', { position: index + INDEX_STEP, count: readings.value.length })].filter((part): part is string => Boolean(part))
 }
+function readingText(index: number): string {
+    return readingParts(index).join(READING_SEPARATOR)
+}
+const displayedReading = computed(() => readingParts(hasSlider.value ? explorerIndex.value : FIRST_INDEX))
 let labelMeasureFrame: number | null = null
 function scheduleLayoutMeasurement(): void {
     if (!labelProbe.value || labelMeasureFrame !== null) return
@@ -452,7 +465,7 @@ onBeforeUnmount((): void => {
 
             <!-- 坐标轴文本与刻度标签 -->
             <g v-if="type !== 'pie'" fill="var(--brutal-fg, #000000)" :font-size="axisLabelFontSize" font-weight="bold">
-                <g class="chart-labels">
+                <g class="chart-labels" direction="ltr">
                     <!-- Y 轴刻度标签 -->
                     <text
                         v-for="tick in layout.ticks"
@@ -517,25 +530,27 @@ onBeforeUnmount((): void => {
         </TooltipTrigger>
         </div>
         <div
-v-if="interactive" ref="explorer" class="relative mt-4 space-y-3" data-chart-hit
+            v-if="interactive" ref="explorer" class="relative mt-4 space-y-3" data-chart-hit
             @focusin="interaction.explorerFocus" @focusout="interaction.explorerBlur"
             @keydown.capture="interaction.explorerKeydown" @pointerdown.capture="interaction.explorerPointerDown"
->
+        >
             <p :id="explorerId" class="text-sm font-bold">{{ t('sketchyChart.browseData') }}</p>
             <p :id="instructionsId" class="text-sm text-brutal-muted-foreground">{{ t('sketchyChart.readingInstructions') }}</p>
             <Slider
-v-if="validReadings && readings.length > INDEX_STEP"
+                v-if="hasSlider"
+                :dir="type === 'pie' ? undefined : 'ltr'"
                 :model-value="[explorerIndex]" :min="FIRST_INDEX" :max="readings.length - INDEX_STEP" :step="INDEX_STEP"
                 :aria-labelledby="`${titleId} ${explorerId}`" :aria-describedby="instructionsId" :get-value-text="readingText"
                 @update:model-value="interaction.explorerUpdate"
-/>
-            <div
-v-else tabindex="0" role="group" data-chart-status :aria-labelledby="`${titleId} ${explorerId}`" :aria-describedby="statusId"
-                :class="statusClasses"
->
-                <span :id="statusId">{{ readingText(FIRST_INDEX) }}</span>
+            />
+            <div v-bind="hasSlider ? undefined : statusAttributes" :class="hasSlider ? 'text-sm font-mono' : statusClasses">
+                <span :id="statusId">
+                    <template v-for="(part, index) in displayedReading" :key="index">
+                        <template v-if="index">{{ READING_SEPARATOR }}</template>
+                        <bdi>{{ part }}</bdi>
+                    </template>
+                </span>
             </div>
-            <p v-if="validReadings && readings.length > INDEX_STEP" class="text-sm font-mono">{{ readingText(explorerIndex) }}</p>
             <TooltipTrigger v-if="!anchorInGraph" as-child>
                 <span aria-hidden="true" tabindex="-1" class="absolute left-1/2 top-0 pointer-events-none" />
             </TooltipTrigger>
@@ -547,20 +562,20 @@ v-if="tooltipOpen && tooltipReading" :id="tooltipId" :to="portalTarget" aria-hid
 >
             <slot name="tooltip" v-bind="tooltipReading">
                 <p class="font-bold">{{ tooltipReading.label }}</p>
-                <p>{{ tooltipReading.formattedValue }}<template v-if="type === 'pie'"> · {{ activeReading?.formattedPercentage }}</template></p>
+                <p dir="ltr">{{ tooltipReading.formattedValue }}<template v-if="type === 'pie'"> · {{ activeReading?.formattedPercentage }}</template></p>
             </slot>
         </TooltipContent>
         <ul
             v-if="type === 'pie' && readings.length > 0"
             data-slot="pie-legend"
-            class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2"
+            class="@container/chart-legend mt-4 grid grid-cols-2 gap-2"
         >
             <li
                 v-for="slice in readings"
                 :key="`pie-legend-${slice.index}`"
                 data-chart-hit
                 :data-active="activeIndex === slice.index ? '' : undefined"
-                class="flex min-w-0 items-center gap-2 text-sm font-bold data-active:underline data-active:decoration-2"
+                class="col-span-full flex min-w-0 items-center gap-2 text-sm font-bold @2xl/chart-legend:col-span-1 data-active:underline data-active:decoration-2"
                 @pointerenter="interaction.pointerEnter"
                 @pointermove="interaction.pointerMove($event, slice.index)"
                 @pointerdown="interaction.pointerDown($event, slice.index)"
@@ -573,8 +588,10 @@ v-if="tooltipOpen && tooltipReading" :id="tooltipId" :to="portalTarget" aria-hid
                     class="h-3 w-3 flex-none rounded-brutal border-2 border-brutal"
                     :style="{ backgroundColor: slice.color }"
                 />
-                <span class="min-w-0 flex-1 break-words">{{ slice.label }}</span>
-                <span class="shrink-0 font-mono">{{ slice.formattedValue }} ({{ slice.formattedPercentage }})</span>
+                <span class="flex min-w-0 flex-1 flex-wrap justify-between gap-x-2">
+                    <span>{{ slice.label }}</span>
+                    <bdi dir="ltr" class="font-mono">{{ slice.formattedValue }} ({{ slice.formattedPercentage }})</bdi>
+                </span>
             </li>
         </ul>
         <p v-if="hasRoundingDifference" class="mt-2 text-sm text-brutal-muted-foreground">{{ t('sketchyChart.roundingText') }}</p>
@@ -592,7 +609,9 @@ v-if="tooltipOpen && tooltipReading" :id="tooltipId" :to="portalTarget" aria-hid
                     </TableHeader>
                     <TableBody>
                         <TableRow v-for="item in readings" :key="item.index" :data-active="activeIndex === item.index ? '' : undefined" class="data-active:underline data-active:decoration-2">
-                            <TableCell v-for="column in tableColumns" :key="column.field">{{ item[column.field] }}</TableCell>
+                            <TableCell v-for="column in tableColumns" :key="column.field">
+                                <bdi :dir="column.field === 'label' ? 'auto' : 'ltr'">{{ item[column.field] }}</bdi>
+                            </TableCell>
                         </TableRow>
                         <TableRow v-if="readings.length === 0">
                             <TableCell :colspan="tableColumns.length">{{ stateText }}</TableCell>

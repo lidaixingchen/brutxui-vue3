@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { userEvent } from 'vitest/browser'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { page, userEvent } from 'vitest/browser'
 import { defineComponent, h, ref } from 'vue'
+import { ConfigProvider } from 'reka-ui'
 import '../../../dist/styles.css'
 import { mount } from '@/test/browser-mount'
 import SketchyChart from './SketchyChart.vue'
@@ -8,6 +9,32 @@ import type { ChartDataItem } from './sketchy-chart-data'
 
 let host: HTMLDivElement | undefined
 let mounted: ReturnType<typeof mount> | undefined
+const SIDE_PANEL_WIDTH = 272
+const WIDE_PANEL_WIDTH = 720
+const DESKTOP_WIDTH = 1200
+const CHART_DATA = [
+    { label: 'January 2026', value: -1200 },
+    { label: '二月', value: 0 },
+    { label: 'December 2026', value: 3200.5 },
+]
+const formatMoney = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format
+
+function mountPanel(type: 'pie' | 'line' | 'bar', series = CHART_DATA) {
+    host = document.createElement('div')
+    host.dir = 'rtl'
+    host.style.width = `${SIDE_PANEL_WIDTH}px`
+    document.body.appendChild(host)
+    const data = type === 'pie'
+        ? series.map(item => ({ ...item, value: Math.abs(item.value) }))
+        : series
+    mounted = mount(defineComponent({
+        setup: () => () => h(ConfigProvider, { dir: 'rtl' }, () => h(SketchyChart, {
+            data, type, valueFormatter: formatMoney,
+        })),
+    }), { attachTo: host })
+    return mounted.element
+}
+
 afterEach((): void => {
     mounted?.unmount()
     host?.remove()
@@ -17,6 +44,79 @@ afterEach((): void => {
 })
 
 describe('图表浏览器布局', (): void => {
+    it.each(['line', 'bar'] as const)('%s 在从右向左的侧栏中将数字放在纵轴左侧，首尾标签保持在图内', async type => {
+        const panel = mountPanel(type)
+        const graph = panel.querySelector('svg')!
+        const frame = graph.getBoundingClientRect()
+        const categories = () => Array.from(graph.querySelectorAll('[data-chart-category]:not([visibility="hidden"])'))
+        await expect.poll(() => categories().length).toBeGreaterThanOrEqual(2)
+        const axis = graph.querySelector('.chart-axes line')!.getBoundingClientRect()
+        const ticks = graph.querySelectorAll('[data-chart-y-tick]:not([visibility="hidden"])')
+        expect(ticks.length).toBeGreaterThan(0)
+        for (const label of ticks) {
+            expect(label.getBoundingClientRect().right).toBeLessThan(axis.left)
+        }
+        for (const label of categories()) {
+            const bounds = label.getBoundingClientRect()
+            expect(bounds.left).toBeGreaterThanOrEqual(frame.left)
+            expect(bounds.right).toBeLessThanOrEqual(frame.right)
+        }
+    })
+
+    it.each(['line', 'bar'] as const)('从右向左的页面中，%s 按右键读出右侧数据点', async type => {
+        const panel = mountPanel(type)
+        const thumb = panel.querySelector<HTMLElement>('[role="slider"]')!
+        await expect.poll(() => thumb.getAttribute('aria-valuenow')).toBe('0')
+        thumb.focus()
+        expect(thumb).toHaveFocus()
+        const start = thumb.getBoundingClientRect().left
+        await userEvent.keyboard('{ArrowRight}')
+        expect(thumb).toHaveAttribute('aria-valuenow', '1')
+        expect(thumb.getBoundingClientRect().left).toBeGreaterThan(start)
+        expect(thumb.getAttribute('aria-valuetext')).toContain(CHART_DATA[1]!.label)
+        await userEvent.keyboard('{ArrowLeft}')
+        expect(thumb).toHaveAttribute('aria-valuenow', '0')
+    })
+
+    it.each([1, CHART_DATA.length])('从右向左的 %i 项读数与数据表都把负号放在金额之前', async count => {
+        const january = { ...CHART_DATA[0]!, label: 'يناير' }
+        const panel = mountPanel('bar', [january, ...CHART_DATA.slice(1, count)])
+        const money = formatMoney(january.value)
+        const expectLeadingSign = (container: Element) => {
+            const text = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, {
+                acceptNode: node => node.textContent?.includes(money) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP,
+            }).nextNode()!
+            const start = text.textContent!.indexOf(money)
+            const position = (offset: number) => {
+                const range = document.createRange()
+                range.setStart(text, start + offset)
+                range.setEnd(text, start + offset + 1)
+                return range.getBoundingClientRect().left
+            }
+            expect(position(0)).toBeLessThan(position(money.length - 1))
+        }
+        expectLeadingSign(panel.querySelector('[id^="chart-status-"]')!)
+        await userEvent.click(panel.querySelector('[data-chart-table-trigger]')!)
+        await expect.poll(() => panel.querySelector('tbody')).not.toBeNull()
+        expectLeadingSign(panel.querySelector('tbody')!)
+    })
+
+    it('饼图图例根据容器宽度分栏，金额与类别均可完整阅读', async () => {
+        const { innerWidth, innerHeight } = window
+        onTestFinished(() => page.viewport(innerWidth, innerHeight))
+        await page.viewport(DESKTOP_WIDTH, innerHeight)
+        const panel = mountPanel('pie')
+        const legend = panel.querySelector<HTMLElement>('[data-slot="pie-legend"]')!
+        const [first, second] = legend.querySelectorAll('li')
+        const top = (item: Element) => item.getBoundingClientRect().top
+        expect(top(second!)).toBeGreaterThan(top(first!))
+        expect(legend.scrollWidth).toBeLessThanOrEqual(legend.clientWidth)
+        expect(first!.textContent).toContain(formatMoney(Math.abs(CHART_DATA[0]!.value)))
+        host!.style.width = `${WIDE_PANEL_WIDTH}px`
+        await expect.poll(() => top(second!)).toBe(top(first!))
+        expect(legend.scrollWidth).toBeLessThanOrEqual(legend.clientWidth)
+    })
+
     it.each([288, 680])('在 %ipx 容器中给负值柱体和硬影下方的类别留出间距', async (width): Promise<void> => {
         host = document.createElement('div')
         host.style.width = `${width}px`

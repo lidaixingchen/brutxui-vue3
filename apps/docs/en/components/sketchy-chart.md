@@ -87,6 +87,8 @@ The sketchiness prop controls the hand-drawn jitter amplitude. Higher values pro
 - **Invalid values**: Any `NaN`, infinity, or negative pie value invalidates the entire graphic. The table identifies invalid cells while preserving every label.
 - **Empty and zero data**: Empty arrays show an empty state. All-zero lines and bars still render zero values. All-zero pies show a zero-total state with unavailable percentages.
 - **Complete categories**: Datasets above 30 items retain all data and endpoints; only visible category ticks are thinned. Use the complete table for dense data.
+- Line and bar charts plot items from left to right in input order. Even on right-to-left pages, the slider follows the horizontal axis. Right Arrow reads the next item and Left Arrow reads the previous one.
+- Pie legends adapt to the width of the chart container. A narrow legend shows one category per row and wraps the amount and percentage when needed.
 - **Formatting** uses `valueFormatter` for full readings. It receives only valid finite numbers and should be deterministic and side-effect-free. Narrow charts shorten category labels and can switch vertical ticks to localized numbers or scientific notation. Tooltips and the data table retain full readings. Percentages use separate locale formatting and may round to a total other than 100%.
 
 ## Data Semantics Migration
