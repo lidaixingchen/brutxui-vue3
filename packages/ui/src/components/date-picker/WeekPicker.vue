@@ -4,14 +4,14 @@ import { type VariantProps } from 'class-variance-authority'
 import { Calendar as CalendarIcon, ChevronDown, X } from '@lucide/vue'
 import { PopoverRoot } from 'reka-ui'
 import PopoverTrigger from '../popover/PopoverTrigger.vue'
-import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
-import { brutalDestructiveHoverTextClasses } from '@/lib/semantic-text-variants'
+import { cn } from '@/lib/utils'
+import { clearableIndicatorClasses } from '@/lib/clearable-trigger-variants'
 import { iconSizeVariants } from '@/lib/icon-size-variants'
 import { formatDate } from '@/lib/date'
 import { useLocale } from '@/composables/useLocale'
 import { useDatePicker } from '@/composables/useDatePicker'
 import PopoverContent from '../popover/PopoverContent.vue'
-import { datePickerControlTriggerVariants, datePickerControlVariants, datePickerTriggerVariants } from './date-picker-variants'
+import { datePickerClearButtonClasses, datePickerControlTriggerVariants, datePickerControlVariants, datePickerTriggerVariants } from './date-picker-variants'
 import WeekPickerPanel from './WeekPickerPanel.vue'
 import { focusCalendarPanel } from './calendar-focus'
 import { useDatePickerPanelEvents } from './date-picker-utils'
@@ -96,17 +96,6 @@ const calendarIconClasses = computed(() =>
 const smallIconClasses = computed(() =>
     props.size === 'sm' ? 'w-3 h-3' : 'w-4 h-4'
 )
-const clearPlaceholderClasses = computed(() =>
-    props.size === 'sm' ? 'w-4 h-4' : 'w-5 h-5'
-)
-const clearButtonClasses = computed(() =>
-    cn(
-        'text-brutal-fg transition-colors',
-        FOCUS_RING_CLASSES,
-        brutalDestructiveHoverTextClasses,
-        props.size === 'sm' ? 'right-8 w-4 h-4' : 'right-10 w-5 h-5'
-    )
-)
 
 const triggerRef = ref<HTMLButtonElement | null>(null)
 
@@ -137,35 +126,24 @@ defineExpose({ open })
                     @keydown="handleTriggerKeydown"
                 >
                     <CalendarIcon
-                        class="shrink-0 stroke-[3] opacity-70"
+                        class="me-1 stroke-[3] opacity-70"
                         :class="calendarIconClasses"
                     />
-                    <span class="flex-1 text-left truncate font-mono text-sm">
+                    <span class="min-w-0 text-start truncate font-mono text-sm">
                         {{ formattedDisplay || resolvedPlaceholder }}
                     </span>
-                    <span class="flex items-center gap-1 shrink-0">
-                        <span
-                            v-if="clearable && modelValue && !disabled && !readonly"
-                            aria-hidden="true"
-                            class="inline-flex items-center justify-center opacity-0 pointer-events-none"
-                            :class="clearPlaceholderClasses"
-                        >
-                            <X :class="smallIconClasses" class="stroke-[3]" />
-                        </span>
-                        <ChevronDown class="opacity-60 stroke-[3]" :class="smallIconClasses" />
-                    </span>
+                    <ChevronDown class="opacity-60 stroke-[3]" :class="[clearableIndicatorClasses, smallIconClasses]" />
                 </button>
             </PopoverTrigger>
             <button
                 v-if="clearable && modelValue && !disabled && !readonly"
                 type="button"
-                class="absolute top-1/2 z-10 -translate-y-1/2 inline-flex items-center justify-center"
-                :class="clearButtonClasses"
+                :class="datePickerClearButtonClasses"
                 :aria-label="t('datePicker.clear')"
                 @pointerdown.stop
                 @click="handleClearClick"
             >
-                <X :class="smallIconClasses" class="stroke-[3]" />
+                <X :class="smallIconClasses" class="stroke-[3]" aria-hidden="true" />
             </button>
         </div>
         <PopoverContent

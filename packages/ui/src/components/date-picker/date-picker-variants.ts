@@ -1,9 +1,11 @@
 import { cva } from 'class-variance-authority'
 import { brutalControlMovement, brutalHoverLift, brutalPress, brutalPressTarget, brutalSelectionContrast, brutalSurfacePress } from '@/lib/brutal-interaction-variants'
 import { FOCUS_RING_CLASSES } from '@/lib/utils'
+import { clearableButtonClasses, clearableIconControlClasses, clearableTriggerClasses } from '@/lib/clearable-trigger-variants'
+import { brutalDestructiveHoverTextClasses } from '@/lib/semantic-text-variants'
 
 export const datePickerControlVariants = cva(
-    'group/date-picker relative w-full transition-transform duration-150 motion-reduce:transition-none',
+    [clearableIconControlClasses, 'group/date-picker transition-transform duration-150 motion-reduce:transition-none'],
     {
         variants: {
             disabled: {
@@ -16,10 +18,18 @@ export const datePickerControlVariants = cva(
 )
 
 export const datePickerControlTriggerVariants = cva([
+    clearableTriggerClasses,
+    'gap-1',
     'hover:translate-x-0 hover:translate-y-0 active:translate-x-0 active:translate-y-0',
     'group-hover/date-picker:shadow-brutal-lg group-active/date-picker:shadow-none',
     'motion-reduce:transition-none',
 ])
+
+export const datePickerClearButtonClasses = [
+    clearableButtonClasses,
+    'transition-colors motion-reduce:transition-none',
+    brutalDestructiveHoverTextClasses,
+].join(' ')
 
 export const datePickerTriggerVariants = cva(
     [

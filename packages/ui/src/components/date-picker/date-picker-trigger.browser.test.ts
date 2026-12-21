@@ -23,6 +23,7 @@ const VALUE = new Date(2026, 10, 5, 13, 42)
 const RANGE_VALUE = [VALUE, new Date(2026, 10, 9, 13, 42)] as const
 const HOST_STYLE = { margin: '3rem', width: '20rem' }
 const NARROW_TRIGGER_WIDTH = '15rem'
+const MIN_CLEAR_TARGET = 24
 const POINTER_REST_STYLE = { position: 'fixed', left: '0', top: '0', width: '1rem', height: '1rem' }
 const PICKERS: { name: string; component: Component }[] = [
     { name: 'DatePicker', component: DatePicker },
@@ -415,6 +416,23 @@ describe.each([
 })
 
 describe.each(CLEAR_PICKERS)('$name clear action focus', ({ component, hasHiddenInput }) => {
+    it.each(SIZES)('%s 清除按钮在两种阅读方向下都独立于日期和下拉图标', async size => {
+        const root = mountPicker(component, { size }) as HTMLElement
+        root.style.width = NARROW_TRIGGER_WIDTH
+        const { trigger, clear } = getControls(root)
+        for (const dir of ['rtl', 'ltr']) {
+            root.dir = dir
+            const label = trigger.querySelector('.font-mono')!.getBoundingClientRect()
+            const arrow = [...trigger.querySelectorAll('svg')].at(-1)!.getBoundingClientRect()
+            const action = clear!.getBoundingClientRect()
+            const [left, right] = dir === 'ltr' ? [label, arrow] : [arrow, label]
+            expect(action.left).toBeGreaterThan(left.right)
+            expect(action.right).toBeLessThan(right.left)
+            expect(Math.min(action.width, action.height)).toBeGreaterThanOrEqual(MIN_CLEAR_TARGET)
+            expect(trigger.scrollWidth).toBeLessThanOrEqual(trigger.clientWidth)
+        }
+    })
+
     it('returns focus to the trigger after controlled keyboard clearing', async () => {
         const { root, emitted } = mountControlledPicker(component)
         const { trigger, clear } = getControls(root)

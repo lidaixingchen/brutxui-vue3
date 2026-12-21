@@ -534,6 +534,7 @@
       "brutal-interaction-variants.ts",
       "calendar-day-variants.ts",
       "calendar-header.ts",
+      "clearable-trigger-variants.ts",
       "date.ts",
       "env.ts",
       "icon-size-variants.ts",
