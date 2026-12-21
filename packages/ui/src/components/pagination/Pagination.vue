@@ -5,6 +5,8 @@ import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from '@lucide/
 import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
 import { paginationVariants, paginationButtonVariants } from './pagination-variants'
 import { iconSizeVariants, type IconSize } from '@/lib/icon-size-variants'
+import { useElementRtl } from '@/lib/element-direction'
+import { usePaginationFocus } from '@/lib/pagination-focus'
 import { useLocale } from '@/composables/useLocale'
 import { DEFAULT_PAGE_SIZE_OPTIONS, DEFAULT_PAGE_SIZE } from '@/lib/defaults'
 import Input from '../input/Input.vue'
@@ -145,6 +147,10 @@ const paginationRange = computed(() => {
     return range(FIRST_PAGE, computedTotalPages.value)
 })
 
+const navigation = ref<HTMLElement | null>(null)
+const rtl = useElementRtl(navigation)
+usePaginationFocus(navigation, safeCurrentPage, computedTotalPages)
+
 const navClasses = computed(() =>
     cn(
         paginationVariants({ variant: props.variant, size: props.size }),
@@ -160,7 +166,7 @@ const PAGINATION_SIZE_TO_ICON: Record<NonNullable<PaginationVariantProps['size']
 }
 
 const iconClasses = computed(() =>
-    cn(iconSizeVariants({ size: PAGINATION_SIZE_TO_ICON[props.size] }))
+    cn(iconSizeVariants({ size: PAGINATION_SIZE_TO_ICON[props.size] }), rtl.value && 'rotate-180')
 )
 
 const dotsSizeClasses = computed(() => {
@@ -286,6 +292,7 @@ function onJumpToPage(event: KeyboardEvent) {
 <template>
     <nav
         v-if="!isHidden"
+        ref="navigation"
         role="navigation"
         :aria-label="t('pagination.label')"
         :class="navClasses"
@@ -345,6 +352,7 @@ function onJumpToPage(event: KeyboardEvent) {
         <button
             v-if="layoutComponents.includes('prev')"
             type="button"
+            data-page-step
             :class="prevButtonClasses"
             :disabled="safeCurrentPage <= FIRST_PAGE || disabled"
             :aria-label="t('pagination.previousPage')"
@@ -355,7 +363,7 @@ function onJumpToPage(event: KeyboardEvent) {
 
         <!-- 页码 -->
         <template v-if="layoutComponents.includes('pager') && showPageNumbers">
-            <template v-for="(pageNumber, index) in paginationRange" :key="`${pageNumber}-${index}`">
+            <template v-for="(pageNumber, index) in paginationRange" :key="pageNumber === 'dots' ? `dots-${index}` : pageNumber">
                 <button
                     v-if="pageNumber === 'dots'"
                     type="button"
@@ -392,6 +400,7 @@ function onJumpToPage(event: KeyboardEvent) {
         <button
             v-if="layoutComponents.includes('next')"
             type="button"
+            data-page-step
             :class="nextButtonClasses"
             :disabled="safeCurrentPage >= computedTotalPages || disabled"
             :aria-label="t('pagination.nextPage')"

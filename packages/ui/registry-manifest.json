@@ -916,7 +916,9 @@
     "directives": [],
     "lib": [
       "defaults.ts",
-      "icon-size-variants.ts"
+      "element-direction.ts",
+      "icon-size-variants.ts",
+      "pagination-focus.ts"
     ]
   },
   "popconfirm": {

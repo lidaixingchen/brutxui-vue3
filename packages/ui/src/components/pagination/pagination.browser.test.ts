@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { commands, page, userEvent } from 'vitest/browser'
-import { defineComponent, h, ref } from 'vue'
+import { defineComponent, h, onUpdated, ref } from 'vue'
 import { provideLocale } from '@/composables/useLocale'
 import { en, zhCN } from '@/locales'
 import { mount } from '@/test/browser-mount'
@@ -9,6 +9,82 @@ import Pagination from './Pagination.vue'
 
 let mounted: ReturnType<typeof mount> | undefined
 afterEach(() => mounted?.unmount())
+
+it.each([
+    { initial: 1, target: 5 },
+    { initial: 10, target: 11 },
+    { initial: 98, target: 96 },
+])('从第 $initial 页选到第 $target 页时，页码范围变化后保留键盘焦点', async ({ initial, target }) => {
+    const current = ref(initial)
+    mounted = mount(defineComponent(() => () => h(Pagination, {
+        layout: 'prev,pager,next', modelValue: current.value, totalPages: 100,
+        'onUpdate:modelValue': value => { current.value = value },
+    })))
+    const button = page.getByRole('button', { name: `第 ${target} 页`, exact: true })
+    const original = button.element() as HTMLButtonElement
+    original.focus()
+    await userEvent.keyboard('{Enter}')
+    await expect.element(button).toHaveAttribute('aria-current', 'page')
+    expect(document.activeElement).toBe(original)
+})
+
+it.each([
+    { control: zhCN.pagination.firstPage, initial: 5, expected: '第 1 页', numbers: true },
+    { control: zhCN.pagination.lastPage, initial: 5, expected: '第 10 页', numbers: true },
+    { control: zhCN.pagination.previousPage, initial: 2, expected: zhCN.pagination.nextPage, numbers: false },
+    { control: zhCN.pagination.nextPage, initial: 9, expected: zhCN.pagination.previousPage, numbers: false },
+])('操作 $control 到达边界后，焦点落在 $expected', async ({ control, initial, expected, numbers }) => {
+    const current = ref(initial)
+    mounted = mount(defineComponent(() => () => h(Pagination, {
+        layout: 'prev,pager,next', modelValue: current.value, totalPages: 10, showPageNumbers: numbers,
+        'onUpdate:modelValue': value => { current.value = value },
+    })))
+    const button = page.getByRole('button', { name: control })
+    const original = button.element() as HTMLButtonElement
+    original.focus()
+    await userEvent.keyboard('{Enter}')
+    await expect.element(button).toBeDisabled()
+    await expect.element(page.getByRole('button', { name: expected, exact: true })).toHaveFocus()
+})
+
+it('翻页后保留父级主动设置的焦点', async () => {
+    const current = ref(2)
+    const results = ref<HTMLElement | null>(null)
+    mounted = mount(defineComponent(() => {
+        onUpdated(() => results.value?.focus())
+        return () => h('section', [
+            h('h2', { ref: results, tabindex: -1 }, '搜索结果'),
+            h(Pagination, {
+                layout: 'prev,pager,next', modelValue: current.value, totalPages: 10,
+                'onUpdate:modelValue': value => { current.value = value },
+            }),
+        ])
+    }))
+    const previous = page.getByRole('button', { name: zhCN.pagination.previousPage }).element() as HTMLButtonElement
+    previous.focus()
+    await userEvent.keyboard('{Enter}')
+    await expect.element(page.getByRole('heading')).toHaveFocus()
+})
+
+it('四个翻页图标随局部排版方向切换并保留对应操作', async () => {
+    const current = ref(4)
+    mounted = mount(defineComponent(() => () => h('section', { dir: 'ltr' }, [
+        h(Pagination, {
+            layout: 'prev,pager,next', modelValue: current.value, totalPages: 10,
+            'onUpdate:modelValue': value => { current.value = value },
+        }),
+    ])))
+    const host = mounted.element as HTMLElement
+    const rotations = () => [...host.querySelectorAll('nav button svg')].map(icon => getComputedStyle(icon).rotate)
+    host.style.direction = 'rtl'
+    await expect.poll(rotations).toEqual(Array(4).fill('180deg'))
+    await userEvent.click(page.getByRole('button', { name: zhCN.pagination.nextPage }))
+    expect(current.value).toBe(5)
+    host.style.direction = 'ltr'
+    await expect.poll(rotations).toEqual(Array(4).fill('none'))
+    await userEvent.click(page.getByRole('button', { name: zhCN.pagination.previousPage }))
+    expect(current.value).toBe(4)
+})
 
 it('切换语言时同步已选条数的可见文案、触发器名称和选项名称', async () => {
     const locale = ref(zhCN)

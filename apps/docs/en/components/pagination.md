@@ -163,4 +163,5 @@ function handleJump() {
 
 - Navigation and page buttons have localized names. The current page has `aria-current="page"`.
 - With `jumper` enabled, the jump input describes the valid page range. Enter a whole page number and press `Enter` to go there. Invalid input stays available for correction with `aria-invalid`. The range and validation state update when the page count changes.
-- **Focus Management**: Navigation buttons use semantic labels (first page, previous page, next page, last page); disabled states use the `disabled` attribute with corresponding styles
+- The first, previous, next, and last page arrows follow the local reading direction.
+- When you choose a page with the keyboard, focus stays on that page even when the list changes. If a navigation button becomes disabled at the first or last page, focus moves to the current page number. If page numbers are hidden, focus moves to the available button for paging in the opposite direction.
