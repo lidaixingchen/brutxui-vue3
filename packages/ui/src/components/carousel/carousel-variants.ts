@@ -39,8 +39,8 @@ export const carouselButtonVariants = cva(
     {
         variants: {
             direction: {
-                prev: 'left-2',
-                next: 'right-2',
+                prev: 'start-2',
+                next: 'end-2',
             },
         },
         defaultVariants: {

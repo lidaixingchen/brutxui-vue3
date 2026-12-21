@@ -12,6 +12,10 @@ export interface UseCarouselEnhancedOptions extends UseCarouselOptions {
 }
 
 export function useCarouselEnhanced(options: UseCarouselEnhancedOptions = {}) {
+    return useCarouselState(options).controls
+}
+
+export function useCarouselState(options: UseCarouselEnhancedOptions) {
     const autoplayProgress = ref(0)
     let progressTimer: ReturnType<typeof setInterval> | null = null
 
@@ -50,7 +54,7 @@ export function useCarouselEnhanced(options: UseCarouselEnhancedOptions = {}) {
         autoplayProgress.value = 0
     }
 
-    const carousel = useCarouselPlayback(options, (running) => {
+    const { controls, rtl } = useCarouselPlayback(options, (running) => {
         if (running) {
             startProgressTimer()
         } else {
@@ -59,7 +63,7 @@ export function useCarouselEnhanced(options: UseCarouselEnhancedOptions = {}) {
     })
 
     return {
-        ...carousel,
-        autoplayProgress: readonly(autoplayProgress),
+        rtl,
+        controls: { ...controls, autoplayProgress: readonly(autoplayProgress) },
     }
 }

@@ -6,7 +6,7 @@ import { carouselDotButtonClasses, carouselRootVariants } from './carousel-varia
 import { dotActiveClasses, dotInactiveClasses, prevButtonClasses, nextButtonClasses } from './carousel-shared';
 import { useLocale } from '@/composables/useLocale';
 import { DEFAULT_AUTOPLAY_INTERVAL_MS } from '@/lib/defaults';
-import { useCarouselEnhanced } from '@/composables/useCarouselEnhanced';
+import { useCarouselState } from '@/composables/useCarouselEnhanced';
 import { useReducedMotion } from '@/composables/useReducedMotion';
 import { brutalHoverLiftSmNoX, brutalPress, brutalVerticalPressTarget } from '@/lib/brutal-interaction-variants';
 import Button from '../button/Button.vue';
@@ -39,7 +39,7 @@ const shouldPauseForInteraction = computed(() =>
     hasFocusWithin.value || (isPointerInside.value && shouldPauseOnHover.value)
 );
 
-const { emblaRef, selectedIndex, scrollSnaps, canScrollPrev, canScrollNext, scrollPrev, scrollNext, scrollTo, startAutoplay: startCarouselAutoplay, stopAutoplay, autoplayProgress } = useCarouselEnhanced({
+const { controls, rtl } = useCarouselState({
     loop: () => props.loop,
     autoplay: () => props.autoplay,
     autoplayDelay: () => props.autoplayDelay,
@@ -47,6 +47,10 @@ const { emblaRef, selectedIndex, scrollSnaps, canScrollPrev, canScrollNext, scro
     trackProgress: () => !!props.autoplayIndicator,
     prefersReducedMotion,
 });
+const {
+    emblaRef, selectedIndex, scrollSnaps, canScrollPrev, canScrollNext, scrollPrev, scrollNext, scrollTo,
+    startAutoplay: startCarouselAutoplay, stopAutoplay, autoplayProgress,
+} = controls;
 
 watch([dotScroller, selectedIndex, scrollSnaps], ([scroller]) => {
     const selectedDot = scroller?.querySelector('[aria-current="true"]');
@@ -214,7 +218,7 @@ defineExpose({
                 :aria-label="t('carousel.previousSlide')"
                 @click="scrollPrev"
             >
-                <ChevronLeft class="w-5 h-5" />
+                <component :is="rtl ? ChevronRight : ChevronLeft" class="w-5 h-5" />
             </Button>
 
             <Button
@@ -227,7 +231,7 @@ defineExpose({
                 :aria-label="t('carousel.nextSlide')"
                 @click="scrollNext"
             >
-                <ChevronRight class="w-5 h-5" />
+                <component :is="rtl ? ChevronLeft : ChevronRight" class="w-5 h-5" />
             </Button>
 
             <div

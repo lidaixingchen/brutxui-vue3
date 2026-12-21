@@ -1,7 +1,7 @@
 import { ref, readonly, computed, onActivated, onDeactivated, onMounted, onUnmounted, watch, toValue, type ComputedRef, type DeepReadonly, type MaybeRefOrGetter, type Ref } from 'vue'
 import useEmblaCarousel from 'embla-carousel-vue'
 import { DEFAULT_AUTOPLAY_INTERVAL_MS } from '../lib/defaults'
-import { getWindow } from '../lib/env'
+import { getMutationObserverCtor, getWindow } from '../lib/env'
 import { useReducedMotion } from './useReducedMotion'
 
 const MAX_AUTOPLAY_INTERVAL_MS = 2 ** 31 - 1
@@ -37,17 +37,18 @@ export interface UseCarouselReturn {
 }
 
 export function useCarousel(options: UseCarouselOptions = {}): UseCarouselReturn {
-    return useCarouselPlayback(options)
+    return useCarouselPlayback(options).controls
 }
 
 export function useCarouselPlayback(
     options: UseCarouselOptions,
     onPlaybackChange?: (running: boolean) => void,
-): UseCarouselReturn {
+): { controls: UseCarouselReturn, rtl: Readonly<Ref<boolean>> } {
     const prefersReducedMotion = options.prefersReducedMotion ?? useReducedMotion()
 
     const [emblaRef, emblaApi] = useEmblaCarousel({ loop: toValue(options.loop) ?? false })
 
+    const rtl = ref(false)
     const selectedIndex = ref(0)
     const scrollSnaps = ref<number[]>([])
     let autoplayTimer: ReturnType<typeof setInterval> | null = null
@@ -193,6 +194,29 @@ export function useCarouselPlayback(
     onMounted(() => initCarousel(emblaApi.value))
     watch(emblaApi, initCarousel)
 
+    watch([emblaRef, emblaApi], ([viewport, api], [, previousApi], onCleanup) => {
+        if (!viewport || !api) return
+        const view = viewport.ownerDocument.defaultView
+        if (!view) return
+
+        // 轨道继承祖先的排版方向，Embla 的滚动方向需与轨道保持一致。
+        if (api !== previousApi) rtl.value = false
+        const syncDirection = () => {
+            const next = view.getComputedStyle(viewport).direction === 'rtl'
+            if (next === rtl.value) return
+            rtl.value = next
+            api.reInit({ direction: next ? 'rtl' : 'ltr' })
+        }
+        syncDirection()
+        const Observer = getMutationObserverCtor()
+        if (!Observer) return
+        const observer = new Observer(syncDirection)
+        for (let node: HTMLElement | null = viewport; node; node = node.parentElement) {
+            observer.observe(node, { attributeFilter: ['dir', 'class', 'style'] })
+        }
+        onCleanup(() => observer.disconnect())
+    }, { flush: 'post' })
+
     watch(() => emblaRef.value?.ownerDocument, (ownerDocument, _previous, onCleanup) => {
         const onVisibilityChange = () => syncAutoplay()
         ownerDocument?.addEventListener('visibilitychange', onVisibilityChange)
@@ -259,7 +283,7 @@ export function useCarouselPlayback(
         removeApiListeners()
     })
 
-    return {
+    const controls: UseCarouselReturn = {
         emblaRef,
         selectedIndex: readonly(selectedIndex),
         scrollSnaps: readonly(scrollSnaps),
@@ -271,4 +295,5 @@ export function useCarouselPlayback(
         startAutoplay,
         stopAutoplay,
     }
+    return { controls, rtl: readonly(rtl) }
 }

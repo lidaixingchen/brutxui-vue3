@@ -8,6 +8,49 @@ import Carousel from './Carousel.vue'
 import CarouselItem from './CarouselItem.vue'
 import '../../../dist/styles.css'
 
+it.each([false, true])('轮播继承阅读方向，切换方向时保留当前画面和页点（循环 %s）', async loop => {
+    const labels = ['封面', '目录', '正文']
+    const wrapper = mount({
+        setup() {
+            provideLocale(en)
+            return () => h('section', { dir: 'rtl' }, [
+                h(Carousel, { size: 'sm', loop }, {
+                    default: () => labels.map(label => h(CarouselItem, { key: label }, () => label)),
+                }),
+            ])
+        },
+    })
+    try {
+        const next = page.getByRole('button', { name: 'Next slide' })
+        const previous = page.getByRole('button', { name: 'Previous slide' })
+        const second = page.getByRole('button', { name: 'Go to slide 2' })
+        const visibleSlide = () => {
+            const frame = wrapper.element.getBoundingClientRect()
+            return document.elementFromPoint(frame.left + frame.width / 2, frame.top + frame.height / 2)
+                ?.closest('[aria-roledescription="slide"]')?.textContent
+        }
+        const nextIsLeft = () => next.element().getBoundingClientRect().left < previous.element().getBoundingClientRect().left
+        await expect.poll(visibleSlide).toBe(labels[0])
+        await userEvent.click(next)
+        await expect.element(second).toHaveAttribute('aria-current', 'true')
+        await expect.poll(visibleSlide).toBe(labels[1])
+        expect(nextIsLeft()).toBe(true)
+        expect(next.element().querySelector('.lucide-chevron-left')).toBeTruthy()
+        expect(previous.element().querySelector('.lucide-chevron-right')).toBeTruthy()
+
+        wrapper.element.setAttribute('dir', 'ltr')
+        await expect.poll(visibleSlide).toBe(labels[1])
+        await expect.element(second).toHaveAttribute('aria-current', 'true')
+        expect(nextIsLeft()).toBe(false)
+        expect(next.element().querySelector('.lucide-chevron-right')).toBeTruthy()
+        expect(previous.element().querySelector('.lucide-chevron-left')).toBeTruthy()
+        await userEvent.click(previous)
+        await expect.poll(visibleSlide).toBe(labels[0])
+    } finally {
+        wrapper.unmount()
+    }
+})
+
 it.each([
     { length: 3, height: 'h-48' },
     { length: 20, height: 'h-48' },
