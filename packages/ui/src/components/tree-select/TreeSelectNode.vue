@@ -3,7 +3,7 @@ import { computed, inject, ref, useId } from 'vue'
 import { getDocument } from '@/lib/env'
 import { Check, ChevronRight, Folder, FolderOpen } from '@lucide/vue'
 import { cn } from '@/lib/utils'
-import { getOwnedTreeItem, getTreeNavigationKey, getVisibleTreeItems, isEnabledTreeItem, treeRtlKey } from '@/lib/tree-focus'
+import { getOwnedTreeItem, getTreeNavigationKey, getVisibleTreeItems, isEnabledTreeItem, useTreeNodeRtl } from '@/lib/tree-focus'
 import { treeSelectNodeVariants } from './tree-select-variants'
 import { treeSelectVisibleChildrenKey } from './tree-select-search'
 import { BASE_INDENT_TREE_SELECT, treeChevronBaseClass, treeChevronRtlClass, treeChevronExpandedClass, treeIndentStyle, treeLabelBaseClass } from '@/lib/tree-variants'
@@ -11,7 +11,8 @@ import { iconSizeVariants } from '@/lib/icon-size-variants'
 import type { TreeNode } from './tree-select-types'
 
 const ICON_SIZE_CLASSES = iconSizeVariants({ size: 'md' })
-const rtl = inject(treeRtlKey, null)
+const treeItemRef = ref<HTMLDivElement | null>(null)
+const rtl = useTreeNodeRtl(treeItemRef)
 
 const contentId = `tree-select-content-${useId()}`
 
@@ -62,7 +63,7 @@ const indentStyle = computed(() => treeIndentStyle(props.depth, BASE_INDENT_TREE
 const labelClasses = computed(() => cn(treeLabelBaseClass, 'flex-1'))
 
 const chevronClasses = computed(() =>
-    cn(ICON_SIZE_CLASSES, treeChevronBaseClass, isExpanded.value ? treeChevronExpandedClass : rtl?.value && treeChevronRtlClass)
+    cn(ICON_SIZE_CLASSES, treeChevronBaseClass, isExpanded.value ? treeChevronExpandedClass : rtl.value && treeChevronRtlClass)
 )
 const folderClasses = cn(ICON_SIZE_CLASSES, 'flex-shrink-0')
 const checkSlotClasses = computed(() => cn(ICON_SIZE_CLASSES, 'flex-shrink-0'))
@@ -155,7 +156,7 @@ function handleKeydown(e: KeyboardEvent) {
     if (isTreeKey) e.stopPropagation()
     // 禁用节点仅拦截 Enter/Space 触发类按键，导航类按键（方向键/Home/End）仍可移走焦点
     if (props.node.disabled && (e.key === 'Enter' || e.key === ' ')) return
-    switch (getTreeNavigationKey(e.key, rtl?.value ?? false)) {
+    switch (getTreeNavigationKey(e.key, rtl.value)) {
         case 'Enter':
         case ' ':
             e.preventDefault()
@@ -208,6 +209,7 @@ function handleBlur() {
 
 <template>
     <div
+        ref="treeItemRef"
         role="treeitem"
         :data-tree-node-id="node.id"
         class="focus:outline-hidden"

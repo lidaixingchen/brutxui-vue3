@@ -1,9 +1,19 @@
-import { nextTick, watch, type InjectionKey, type Ref } from 'vue'
+import { inject, nextTick, provide, watch, type InjectionKey, type Ref } from 'vue'
+import { useElementRtl } from './element-direction'
 
 const TREE_SELECTOR = '[role="tree"]'
 const ITEM_SELECTOR = '[role="treeitem"]'
 
 export const treeRtlKey: InjectionKey<Readonly<Ref<boolean>>> = Symbol('treeDirection')
+
+/** 独立挂载的首个节点负责观察方向，所有子节点共用这份状态。 */
+export function useTreeNodeRtl(element: Readonly<Ref<HTMLElement | null>>): Readonly<Ref<boolean>> {
+    const inherited = inject(treeRtlKey, null)
+    if (inherited) return inherited
+    const rtl = useElementRtl(element)
+    provide(treeRtlKey, rtl)
+    return rtl
+}
 
 export function getTreeNavigationKey(key: string, rtl: boolean): string {
     if (key !== 'ArrowRight' && key !== 'ArrowLeft') return key
