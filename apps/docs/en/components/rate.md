@@ -45,7 +45,7 @@ Rate uses the current locale for its default accessible name. Use `aria-label` t
 
 ### Half Star Support
 
-Allow decimal ratings (half stars) using the `allow-half` property.
+With `allow-half`, choose the leading half of a star for a half point and the other half for a full point. In a right-to-left layout, the right half gives a half point.
 
 ```vue
 <script setup>
@@ -99,7 +99,7 @@ Use `disabled` to disable the control. Switching to read-only or disabled immedi
 
 ## Accessibility
 
-- **Keyboard Interaction**: Right or Up increases the rating; Left or Down decreases it. `Home` selects zero and `End` selects the maximum. With `allowHalf`, arrow keys use half-point steps. Read-only mode prevents keyboard changes and removes the component from the Tab order
+- **Keyboard interaction** follows the order of the stars. Right increases the rating in a left-to-right layout and Left increases it in a right-to-left layout. Up always increases the rating and Down decreases it. `Home` selects zero and `End` selects the maximum. With `allowHalf`, arrow keys use half-point steps. Read-only ratings skip the Tab order and ignore keyboard input.
 - **ARIA Attributes**: The root element has `role="slider"`, `aria-valuenow` representing the current rating score, `aria-valuemin="0"`, `aria-valuemax` mapped to `max`, and `aria-readonly` indicating readonly state
 - **Accessible Name**: The default name comes from the current locale. `aria-labelledby` references a visible external label and takes precedence over `aria-label`; use `aria-label` when no external label is available
 - **Reduced Motion**: The stamp animation after icon selection reads `prefers-reduced-motion` and does not play when reduced motion is requested

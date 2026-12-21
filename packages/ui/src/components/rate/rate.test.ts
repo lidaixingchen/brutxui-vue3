@@ -69,12 +69,10 @@ describe('Rate', () => {
         })
 
         const stars = wrapper.findAll('.relative.inline-block')
-        // 当 allowHalf 为 true 时，有 2 个半星交互层
-        // 找第 4 个星星 (星级为 3.5 或 4) 的左半边交互层
-        const leftHalf = stars[3].find('.rate-interactive-area-left')
-        expect(leftHalf.exists()).toBe(true)
+        const firstHalf = stars[3].get('.rate-interactive-area-start')
 
-        await leftHalf.trigger('click')
+        await firstHalf.trigger('click')
+        expect(stars[3].find('.animate-brutal-stamp').exists()).toBe(true)
 
         const updateEvents = wrapper.emitted('update:modelValue')
         expect(updateEvents).toBeTruthy()
@@ -126,7 +124,7 @@ describe('Rate', () => {
         const wrapper = mount(Rate, { props: { max: 5, modelValue: 2 } })
         const slider = wrapper.get('[role="slider"]')
         const lastStar = slider.findAll('.rate-interactive-area').at(-1)!
-        const fill = lastStar.element.previousElementSibling as HTMLElement
+        const fill = slider.findAll('[data-slot="rate-fill"]').at(-1)!.element as HTMLElement
 
         expect(fill.style.width).toBe('0%')
         await lastStar.trigger('mouseenter')
@@ -139,9 +137,11 @@ describe('Rate', () => {
         await lastStar.trigger('click')
         expect(wrapper.emitted('update:modelValue')).toEqual([[5]])
         expect(slider.attributes('aria-valuenow')).toBe('2')
+        expect(fill.style.width).toBe('0%')
 
         await wrapper.setProps({ modelValue: 5 })
         expect(slider.attributes('aria-valuenow')).toBe('5')
+        expect(fill.style.width).toBe('100%')
         expect(slider.attributes('aria-valuetext')).toBe('5 / 5')
     })
 
@@ -149,7 +149,7 @@ describe('Rate', () => {
         const wrapper = mount(Rate, { props: { modelValue: 1 } })
         const slider = wrapper.get('[role="slider"]')
         const hoverTarget = () => slider.findAll('.rate-interactive-area')[3]
-        const fill = hoverTarget().element.previousElementSibling as HTMLElement
+        const fill = slider.findAll('[data-slot="rate-fill"]')[3].element as HTMLElement
         await hoverTarget().trigger('mouseenter')
         expect(fill.style.width).toBe('100%')
 

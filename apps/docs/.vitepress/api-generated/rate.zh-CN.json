@@ -23,7 +23,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/rate/Rate.vue",
-            "line": 11
+            "line": 12
           },
           "origin": "declared",
           "required": false,
@@ -55,7 +55,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/rate/Rate.vue",
-            "line": 12
+            "line": 13
           },
           "origin": "declared",
           "required": false,
@@ -90,7 +90,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/rate/Rate.vue",
-            "line": 13
+            "line": 14
           },
           "origin": "declared",
           "required": false,
@@ -125,7 +125,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/rate/Rate.vue",
-            "line": 14
+            "line": 15
           },
           "origin": "declared",
           "required": false,
@@ -160,7 +160,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/rate/Rate.vue",
-            "line": 16
+            "line": 17
           },
           "origin": "declared",
           "required": false,
@@ -196,7 +196,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/rate/Rate.vue",
-            "line": 17
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -228,7 +228,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/rate/Rate.vue",
-            "line": 19
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -261,7 +261,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/rate/Rate.vue",
-            "line": 21
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -293,7 +293,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/rate/Rate.vue",
-            "line": 23
+            "line": 24
           },
           "origin": "declared",
           "required": false,

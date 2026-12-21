@@ -6,6 +6,7 @@ import { useReducedMotion } from '@/composables/useReducedMotion'
 import { useLocale } from '@/composables/useLocale'
 import BrutalShape from '../brutal-shape/BrutalShape.vue'
 import { isBrutalShapeName } from '../brutal-shape/shapes'
+import { rateGlyphVariants, rateIconVariants } from './rate-variants'
 
 interface RateProps {
     modelValue?: number
@@ -111,10 +112,11 @@ const handleMouseLeave = () => {
 
 const handleSelect = (val: number) => {
     if (!isInteractive.value) return
+    hoverValue.value = 0
     if (val === props.modelValue) return
     emit('update:modelValue', val)
     emit('change', val)
-    triggerStampImpact(val - 1)
+    triggerStampImpact(Math.ceil(val) - 1)
 }
 
 /** 敲印回弹：瞬间放大带微旋转后回弹归位；减弱动效环境下瞬时切换不播动画 */
@@ -130,25 +132,26 @@ function clearStampImpact(): void {
 const handleKeydown = (event: KeyboardEvent) => {
     if (!isInteractive.value) return
     const step = props.allowHalf ? 0.5 : 1
-    let nextValue: number | null = null
+    let key = event.key
 
-    if (event.key === 'ArrowRight' || event.key === 'ArrowUp') {
-        nextValue = Math.min(props.max, props.modelValue + step)
-    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') {
-        nextValue = Math.max(0, props.modelValue - step)
-    } else if (event.key === 'Home') {
-        nextValue = 0
-    } else if (event.key === 'End') {
-        nextValue = props.max
+    if (key === 'ArrowRight' || key === 'ArrowLeft') {
+        const slider = event.currentTarget as HTMLElement
+        const rtl = slider.ownerDocument.defaultView?.getComputedStyle(slider).direction === 'rtl'
+        key = (key === 'ArrowLeft') === rtl ? 'ArrowUp' : 'ArrowDown'
     }
 
-    if (nextValue !== null) {
-        event.preventDefault()
-        if (nextValue !== props.modelValue) {
-            emit('update:modelValue', nextValue)
-            emit('change', nextValue)
-        }
-    }
+    let nextValue: number
+    if (key === 'ArrowUp') nextValue = Math.min(props.max, props.modelValue + step)
+    else if (key === 'ArrowDown') nextValue = Math.max(0, props.modelValue - step)
+    else if (key === 'Home') nextValue = 0
+    else if (key === 'End') nextValue = props.max
+    else return
+
+    event.preventDefault()
+    hoverValue.value = 0
+    if (nextValue === props.modelValue) return
+    emit('update:modelValue', nextValue)
+    emit('change', nextValue)
 }
 
 const containerClasses = computed(() =>
@@ -160,25 +163,16 @@ const containerClasses = computed(() =>
     )
 )
 
-function getStarWrapperClass(index: number): string {
-    return cn(
-        'relative inline-block transition-all duration-150 motion-reduce:transition-none',
-        starSizeClass.value,
-        isInteractive.value && 'cursor-pointer active:scale-90 active:translate-y-0',
-        isStarActive(index) && 'scale-115 -translate-y-0.5',
-        stampedIndex.value === index && 'animate-brutal-stamp'
-    )
-}
+const starClasses = computed(() => cn(
+    'group/rating relative inline-block', starSizeClass.value, isInteractive.value && 'cursor-pointer'
+))
 
 const backgroundStarClass = computed(() =>
-    cn('w-full h-full text-brutal-muted stroke-brutal-muted-foreground stroke-[1.5px]')
+    cn(rateGlyphVariants({ selected: false, custom: usesGlyphIcon.value }), starSizeClass.value)
 )
 
 const foregroundStarClass = computed(() =>
-    cn(
-        'fill-brutal-accent text-brutal-fg stroke-brutal-fg stroke-[2px]',
-        starSizeClass.value
-    )
+    cn(rateGlyphVariants({ selected: true, custom: usesGlyphIcon.value }), starSizeClass.value)
 )
 </script>
 
@@ -201,43 +195,23 @@ const foregroundStarClass = computed(() =>
         <div
             v-for="i in max"
             :key="i"
-            :class="getStarWrapperClass(i - 1)"
-            @animationend="stampedIndex === i - 1 && clearStampImpact()"
+            :class="starClasses"
         >
-            <!-- 底层未选中灰图腾 -->
-            <Star
-                v-if="!usesGlyphIcon"
-                :class="backgroundStarClass"
-            />
-            <BrutalShape
-                v-else
-                :name="props.icon!"
-                :size="36"
-                color="var(--brutal-muted, #f3f4f6)"
-                stroke="var(--brutal-muted-foreground, #4B5563)"
-                :stroke-width="2"
-                class="h-full w-full opacity-80"
-                :class="starSizeClass"
-            />
-
-            <!-- 上层选中高亮图腾（通过 width 和 overflow-hidden 实现半星剪裁） -->
             <div
-                class="absolute left-0 top-0 h-full overflow-hidden pointer-events-none transition-all duration-75 motion-reduce:transition-none"
-                :style="{ width: getStarWidth(i - 1) }"
+                aria-hidden="true"
+                :class="rateIconVariants({ interactive: isInteractive, preview: isStarActive(i - 1), stamped: stampedIndex === i - 1 })"
+                @animationend="stampedIndex === i - 1 && clearStampImpact()"
             >
-                <Star
-                    v-if="!usesGlyphIcon"
-                    :class="foregroundStarClass"
-                />
-                <BrutalShape
-                    v-else
-                    :name="props.icon!"
-                    :size="36"
-                    color="var(--brutal-accent, #FFE66D)"
-                    stroke="var(--brutal-fg, #000000)"
-                    :stroke-width="2"
-                    :class="starSizeClass"
-                />
+                <Star v-if="!usesGlyphIcon" :class="backgroundStarClass" />
+                <BrutalShape v-else :name="props.icon!" :class="backgroundStarClass" />
+                <div
+                    data-slot="rate-fill"
+                    class="absolute start-0 top-0 flex h-full overflow-hidden transition-[width] duration-75 motion-reduce:transition-none"
+                    :style="{ width: getStarWidth(i - 1) }"
+                >
+                    <Star v-if="!usesGlyphIcon" :class="foregroundStarClass" />
+                    <BrutalShape v-else :name="props.icon!" :class="foregroundStarClass" />
+                </div>
             </div>
 
             <!-- 透明的鼠标事件交互区 -->
@@ -245,12 +219,12 @@ const foregroundStarClass = computed(() =>
                 <!-- 如果是半星模式，渲染左右两个交互区 -->
                 <template v-if="allowHalf">
                     <div
-                        class="absolute left-0 top-0 w-1/2 h-full z-10 rate-interactive-area-left"
+                        class="absolute start-0 top-0 w-1/2 h-full z-10 rate-interactive-area-start"
                         @mouseenter="handleMouseEnter(i - 0.5)"
                         @click="handleSelect(i - 0.5)"
                     />
                     <div
-                        class="absolute right-0 top-0 w-1/2 h-full z-10 rate-interactive-area-right"
+                        class="absolute end-0 top-0 w-1/2 h-full z-10 rate-interactive-area-end"
                         @mouseenter="handleMouseEnter(i)"
                         @click="handleSelect(i)"
                     />

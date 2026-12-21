@@ -977,7 +977,8 @@
   },
   "rate": {
     "files": [
-      "Rate.vue"
+      "Rate.vue",
+      "rate-variants.ts"
     ],
     "composables": [
       "useLocale.ts",
