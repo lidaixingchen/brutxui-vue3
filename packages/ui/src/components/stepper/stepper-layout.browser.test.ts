@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { commands, page, userEvent } from 'vitest/browser'
-import { nextTick } from 'vue'
+import { h, nextTick, ref } from 'vue'
 import '../../../dist/styles.css'
 import { mount } from '@/test/browser-mount'
 import Stepper from './Stepper.vue'
@@ -31,6 +31,55 @@ afterEach(async () => {
 })
 
 describe('Stepper horizontal label geometry', () => {
+    it.each(['ltr', 'rtl'])('%s 窄栏中步骤保持间距，当前项和聚焦项随容器滚动', async dir => {
+        const sequence = [...steps, ...steps].map((step, index) => ({ ...step, id: index }))
+        const active = ref(sequence.length - 1)
+        const width = ref(STEPPER_CONTENT_WIDTH)
+        const interactive = ref(true)
+        wrapper = mount({
+            render: () => h('section', { dir, style: { width: `${width.value}px` } }, [
+                h(Stepper, { steps: sequence, modelValue: active.value, clickable: interactive.value, size: 'lg', class: 'px-4' }),
+            ]),
+        })
+        const list = wrapper.element.querySelector<HTMLElement>('[data-step-track]')!
+        const buttons = [...list.querySelectorAll<HTMLButtonElement>('[data-step-button]')]
+        const visible = (button: HTMLButtonElement) => {
+            const box = button.closest('[role="listitem"]')!.getBoundingClientRect()
+            const viewport = list.getBoundingClientRect()
+            return box.left >= viewport.left - 1 && box.right <= viewport.right + 1
+        }
+        const wholeSteps = () => buttons.every(button => {
+            const item = button.closest('[role="listitem"]')!.getBoundingClientRect()
+            const viewport = list.getBoundingClientRect()
+            return visible(button) || item.right <= viewport.left + 1 || item.left >= viewport.right - 1
+        })
+        const rects = buttons.map(button => button.getBoundingClientRect()).sort((a, b) => a.left - b.left)
+        for (const [i, box] of rects.slice(1).entries()) {
+            expect(box.left).toBeGreaterThan(rects[i].right)
+        }
+        expect(list.scrollWidth).toBeGreaterThan(list.clientWidth)
+        await expect.poll(() => visible(buttons.at(-1)!)).toBe(true)
+        await expect.poll(wholeSteps).toBe(true)
+        buttons[0].focus()
+        await expect.poll(() => visible(buttons[0])).toBe(true)
+        await expect.poll(wholeSteps).toBe(true)
+        buttons[Math.floor(buttons.length / 2)].focus()
+        await expect.poll(wholeSteps).toBe(true)
+        await userEvent.keyboard('{End}')
+        await expect.poll(() => visible(buttons.at(-1)!)).toBe(true)
+        interactive.value = false
+        active.value = 0
+        await expect.poll(() => visible(buttons[0])).toBe(true)
+        await expect.element(list).toHaveAttribute('tabindex', '0')
+        list.focus()
+        await userEvent.keyboard(dir === 'ltr' ? '{ArrowRight}' : '{ArrowLeft}')
+        await expect.poll(() => Math.abs(list.scrollLeft)).toBeGreaterThan(0)
+        await expect.poll(wholeSteps).toBe(true)
+        width.value = STEPPER_CONTENT_WIDTH * sequence.length
+        await expect.poll(() => list.scrollWidth <= list.clientWidth).toBe(true)
+        await expect.element(list).not.toHaveAttribute('tabindex')
+    })
+
     it.each([
         { name: '原始描述', fixtureSteps: steps, expectMultipleLines: false },
         {

@@ -31,7 +31,7 @@ function next() { if (current.value < steps.length - 1) current.value++ }
                     :disabled="current === 0"
                     @click="prev"
                 >
-                    ← 上一步
+                    <span aria-hidden="true" class="rtl:rotate-180">←</span> 上一步
                 </Button>
                 <Button
                     variant="primary"
@@ -40,7 +40,7 @@ function next() { if (current.value < steps.length - 1) current.value++ }
                     :disabled="current === steps.length - 1"
                     @click="next"
                 >
-                    下一步 →
+                    下一步 <span aria-hidden="true" class="rtl:rotate-180">→</span>
                 </Button>
             </div>
         </div>

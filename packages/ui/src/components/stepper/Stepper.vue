@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref, useTemplateRef, watch } from 'vue';
 import { Check } from '@lucide/vue';
+import { getComputedStyle, getResizeObserverCtor } from '@/lib/env';
 import { cn, FOCUS_RING_CLASSES } from '@/lib/utils';
 import {
     stepperDotVariants,
@@ -101,8 +102,60 @@ function clickStep(index: number) {
     emit('step-click', index);
 }
 
+const stepList = useTemplateRef<HTMLElement>('stepList')
+const visibleSteps = ref(0)
+const overflowing = computed(() => visibleSteps.value > 0 && visibleSteps.value < totalSteps.value)
+const stepStyle = computed(() => overflowing.value
+    ? { flexBasis: `${100 / visibleSteps.value}%`, flexShrink: 0 }
+    : undefined)
+
+function revealStep(index: number) {
+    const list = stepList.value
+    if (!list || props.orientation !== 'horizontal' || list.scrollWidth <= list.clientWidth) return
+    const item = list.children.item(index)
+    if (!item) return
+
+    // 仅滚动步骤条自身，保留外层表单的阅读位置。
+    const bounds = item.getBoundingClientRect()
+    const start = list.getBoundingClientRect().left + list.clientLeft
+    const end = start + list.clientWidth
+    if (bounds.left < start) list.scrollLeft += bounds.left - start
+    else if (bounds.right > end) list.scrollLeft += bounds.right - end
+}
+
+watch([stepList, () => props.orientation, totalSteps, () => props.steps[0]?.id], ([list], _, onCleanup) => {
+    const item = list?.firstElementChild
+    if (!list || props.orientation !== 'horizontal' || !item) {
+        visibleSteps.value = 0
+        return
+    }
+    const measure = () => {
+        // 按整列分配可见宽度，字号变化时仍保留完整的节点和标签。
+        const minimum = Number.parseFloat(getComputedStyle(item)?.minWidth ?? '')
+        visibleSteps.value = minimum > 0 ? Math.max(1, Math.floor(list.clientWidth / minimum)) : 0
+    }
+    measure()
+    const Observer = getResizeObserverCtor()
+    if (!Observer) return
+    const observer = new Observer(measure)
+    observer.observe(list)
+    const button = item.querySelector(STEP_BUTTON_SELECTOR)
+    if (button) observer.observe(button)
+    onCleanup(() => observer.disconnect())
+}, { flush: 'post' })
+
+watch([visibleSteps, totalSteps], () => {
+    const list = stepList.value
+    if (!list || !overflowing.value) return
+    const focused = list.ownerDocument.activeElement
+    const index = Array.from(list.children).findIndex(item => item.contains(focused))
+    revealStep(index >= 0 ? index : currentStep.value)
+}, { flush: 'post' })
+
+watch(currentStep, revealStep, { flush: 'post' })
+
 function handleStepKeydown(event: KeyboardEvent) {
-    if (!props.clickable) return
+    if (!props.clickable || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
 
     const { currentTarget: root, target } = event
     if (!(root instanceof HTMLElement) || !(target instanceof HTMLButtonElement)) return
@@ -115,18 +168,15 @@ function handleStepKeydown(event: KeyboardEvent) {
     let nextIndex: number | null = null
     switch (event.key) {
         case 'ArrowRight':
+        case 'ArrowLeft':
             if (props.orientation === 'horizontal') {
-                nextIndex = currentIndex + 1
+                const rtl = getComputedStyle(root)?.direction === 'rtl'
+                nextIndex = currentIndex + ((event.key === 'ArrowRight') !== rtl ? 1 : -1)
             }
             break
         case 'ArrowDown':
             if (props.orientation === 'vertical') {
                 nextIndex = currentIndex + 1
-            }
-            break
-        case 'ArrowLeft':
-            if (props.orientation === 'horizontal') {
-                nextIndex = currentIndex - 1
             }
             break
         case 'ArrowUp':
@@ -151,16 +201,25 @@ function handleStepKeydown(event: KeyboardEvent) {
 const rootClass = computed(() =>
     cn(
         props.orientation === 'horizontal'
-            ? 'flex flex-row items-start w-full'
+            ? 'flex flex-row items-start w-full min-w-0'
             : 'flex flex-col gap-0',
         props.class
     )
 );
 
+const trackClass = computed(() =>
+    cn(
+        props.orientation === 'horizontal'
+            ? 'flex w-full min-w-0 items-start overflow-x-auto snap-x snap-mandatory py-1 scrollbar-brutal'
+            : 'contents',
+        !props.clickable && overflowing.value && FOCUS_RING_CLASSES
+    )
+)
+
 const stepWrapClasses = computed(() =>
     cn(
         props.orientation === 'horizontal'
-            ? 'flex flex-col items-center flex-1 min-w-0'
+            ? 'flex flex-col items-center flex-1 min-w-16 snap-start'
             : 'flex flex-row items-start gap-3'
     )
 )
@@ -205,11 +264,24 @@ const connectorClasses = computed(() =>
 </script>
 
 <template>
-    <div :class="rootClass" role="list" data-stepper-root :aria-label="t('stepper.progressSteps')" @keydown="handleStepKeydown">
-        <template v-for="(step, index) in steps" :key="step.id">
-            <!-- Step Item -->
+    <div
+        :class="rootClass"
+        role="list"
+        data-stepper-root
+        :aria-label="t('stepper.progressSteps')"
+        @keydown="handleStepKeydown"
+    >
+        <div
+            ref="stepList"
+            data-step-track
+            :class="trackClass"
+            :tabindex="!clickable && overflowing ? 0 : undefined"
+        >
             <div
+                v-for="(step, index) in steps"
+                :key="step.id"
                 :class="stepWrapClasses"
+                :style="stepStyle"
                 role="listitem"
                 :aria-current="index === currentStep ? 'step' : undefined"
             >
@@ -222,6 +294,7 @@ const connectorClasses = computed(() =>
                         data-step-button
                         :disabled="!clickable"
                         :aria-label="t('stepper.step', { index: index + 1, title: step.title })"
+                        @focus="revealStep(index)"
                         @click="clickStep(index)"
                     >
                         <span :class="dotClasses[index]" :data-step-dot="stepStates[index]" aria-hidden="true">
@@ -273,7 +346,7 @@ const connectorClasses = computed(() =>
                     </div>
                 </template>
             </div>
-        </template>
+        </div>
     </div>
 </template>
 

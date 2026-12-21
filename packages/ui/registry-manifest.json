@@ -1172,7 +1172,9 @@
       "useLocale.ts"
     ],
     "directives": [],
-    "lib": []
+    "lib": [
+      "env.ts"
+    ]
   },
   "switch": {
     "files": [

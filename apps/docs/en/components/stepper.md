@@ -125,8 +125,9 @@ In vertical mode, each step can inject content via the `#step-{id}` slot when ac
 
 ## Accessibility
 
-- **Keyboard**: Arrow keys (`←`/`→` in horizontal mode, `↑`/`↓` in vertical mode) move focus within the current Stepper. `Home` and `End` focus its first and last steps, respectively. A Stepper nested in a slot navigates according to its own orientation. `Enter` or `Space` activates the focused step button.
-- **Focus Management**: Step buttons can be focused via the Tab key
+- Press `Tab` to focus a step button. In a horizontal layout, `←` and `→` move focus left and right on screen, so `←` moves to the next step in a right-to-left layout. Use `↑` and `↓` for vertical layouts. Nested steppers navigate independently.
+- Press `Home` or `End` to focus the first or last step. Press `Enter` or `Space` to activate the focused step.
+- When space is limited, scroll horizontally to see more steps. Changing the active step or moving focus brings the target step into view. With `:clickable="false"`, use `Tab` to focus an overflowing list and the arrow keys to scroll it.
 
 ### Node State Reference
 

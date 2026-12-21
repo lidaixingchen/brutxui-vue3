@@ -62,6 +62,24 @@ function mountNestedStepper(innerClickable: boolean) {
 }
 
 describe('Stepper 实例内的键盘导航', () => {
+    it('水平箭头跟随实际布局方向，并与嵌套的纵向步骤条独立', async () => {
+        const { innerFirst, innerLast, outerFirst, outerLast } = mountNestedStepper(true)
+        wrapper!.element.setAttribute('dir', 'rtl')
+        await userEvent.keyboard('{Tab}{Tab}{Tab}')
+        await expect.element(innerFirst).toHaveFocus()
+        await userEvent.keyboard('{ArrowLeft}')
+        await expect.element(innerLast).toHaveFocus()
+        await userEvent.keyboard('{ArrowRight}')
+        await expect.element(innerFirst).toHaveFocus()
+        innerFirst.element().closest('[data-stepper-root]')!.setAttribute('dir', 'ltr')
+        await userEvent.keyboard('{ArrowRight}')
+        await expect.element(innerLast).toHaveFocus()
+        const first = outerFirst.element() as HTMLElement
+        first.focus()
+        await userEvent.keyboard('{ArrowDown}')
+        await expect.element(outerLast).toHaveFocus()
+    })
+
     it.each([{ innerClickable: true }, { innerClickable: false }])('外层按键只聚焦和激活外层步骤（内层 clickable=$innerClickable）', async ({ innerClickable }) => {
         const { outerModel, innerModel, outerClick, innerClick, outerFirst, outerLast, innerFirst } = mountNestedStepper(innerClickable)
 
