@@ -20,7 +20,10 @@ export const cascaderControlVariants = cva(
 )
 
 export const cascaderControlTriggerVariants = cva(
-    'hover:translate-x-0 hover:translate-y-0 focus:translate-x-0 focus:translate-y-0 active:translate-x-0 active:translate-y-0 motion-reduce:transition-none',
+    [
+        clearableTriggerClasses,
+        'py-0 hover:translate-x-0 hover:translate-y-0 focus:translate-x-0 focus:translate-y-0 active:translate-x-0 active:translate-y-0 motion-reduce:transition-none',
+    ],
     {
         variants: {
             disabled: {
@@ -34,8 +37,7 @@ export const cascaderControlTriggerVariants = cva(
 
 export const cascaderTriggerVariants = cva(
     [
-        clearableTriggerClasses,
-        'px-4',
+        'flex w-full items-center justify-between px-4 py-2',
         'bg-brutal-bg text-brutal-fg border-3 border-brutal rounded-brutal',
         'font-bold placeholder:text-brutal-placeholder',
         'shadow-brutal',
@@ -47,6 +49,7 @@ export const cascaderTriggerVariants = cva(
         brutalPressTarget,
         'disabled:cursor-not-allowed disabled:opacity-50',
         'aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:shadow-none aria-disabled:hover:translate-x-0 aria-disabled:hover:translate-y-0 aria-disabled:active:translate-x-0 aria-disabled:active:translate-y-0 aria-disabled:active:shadow-none',
+        '[&>span:first-child]:line-clamp-1',
     ],
     {
         variants: {

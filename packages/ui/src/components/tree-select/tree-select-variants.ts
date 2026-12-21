@@ -19,7 +19,7 @@ export const treeSelectControlVariants = cva(
 )
 
 export const treeSelectControlTriggerVariants = cva(
-    'hover:translate-y-0 motion-reduce:transition-none',
+    [clearableTriggerClasses, 'hover:translate-y-0 motion-reduce:transition-none'],
     {
         variants: {
             disabled: {
@@ -33,7 +33,7 @@ export const treeSelectControlTriggerVariants = cva(
 
 export const treeSelectTriggerVariants = cva(
     [
-        clearableTriggerClasses,
+        'flex items-center justify-between w-full',
         'border-3 border-brutal rounded-brutal',
         'bg-brutal-bg text-brutal-fg font-semibold',
         'shadow-brutal',

@@ -5,6 +5,9 @@ import { mount } from '@/test/browser-mount'
 import '../../dist/styles.css'
 import Cascader from '../components/cascader/Cascader.vue'
 import TreeSelect from '../components/tree-select/TreeSelect.vue'
+import { cascaderTriggerVariants } from '../components/cascader'
+import { treeSelectTriggerVariants } from '../components/tree-select'
+import { datePickerTriggerVariants } from '../components/date-picker'
 
 const HOST_STYLE = { margin: '3rem', width: '20rem' }
 const OPTIONS = [{ value: 'root', label: '根节点' }]
@@ -18,6 +21,19 @@ async function settleMovement() {
 }
 
 afterEach(() => { wrapper?.unmount(); wrapper = undefined })
+
+it.each([
+    { name: 'Cascader', classes: cascaderTriggerVariants() },
+    { name: 'TreeSelect', classes: treeSelectTriggerVariants() },
+    { name: 'DatePicker', classes: datePickerTriggerVariants() },
+])('$name 公开触发器样式单独使用时，内容与图标在同一行', ({ classes }) => {
+    wrapper = mount({ render: () => h('div', { style: HOST_STYLE }, [
+        h('div', { class: classes }, [h('span', '选择'), h('span', '⌄')]),
+    ]) })
+    const [label, icon] = [...wrapper.element.querySelectorAll('span')].map(item => item.getBoundingClientRect())
+    expect(label.top).toBeCloseTo(icon.top)
+    expect(icon.left).toBeGreaterThan(label.right)
+})
 
 describe('选择器清除按钮位置', () => {
     describe.each(['ltr', 'rtl'])('%s 清除按钮在长文本与下拉图标之间独立占位', dir => {
