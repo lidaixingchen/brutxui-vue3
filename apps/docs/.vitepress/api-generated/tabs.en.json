@@ -23,7 +23,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tabs/Tabs.vue",
-            "line": 16
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -55,7 +55,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tabs/Tabs.vue",
-            "line": 17
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -94,7 +94,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tabs/Tabs.vue",
-            "line": 18
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -129,7 +129,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tabs/Tabs.vue",
-            "line": 19
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -161,7 +161,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tabs/Tabs.vue",
-            "line": 20
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -433,7 +433,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tabs/TabsList.vue",
-            "line": 12
+            "line": 13
           },
           "origin": "declared",
           "required": false,
@@ -469,7 +469,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tabs/TabsList.vue",
-            "line": 13
+            "line": 14
           },
           "origin": "declared",
           "required": false,
@@ -502,7 +502,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tabs/TabsList.vue",
-            "line": 14
+            "line": 15
           },
           "origin": "declared",
           "required": false,

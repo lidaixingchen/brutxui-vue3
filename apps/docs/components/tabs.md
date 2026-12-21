@@ -42,6 +42,12 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from 'brutx-ui-vue/tabs'
 </template>
 ```
 
+### 可见范围与键盘操作
+
+水平标签栏会在选项较多时横向滚动。打开页面、调整宽度或外部更新选中值时，标签栏会露出选中项，并保留栏外控件的焦点。用键盘在栏内导航时，优先显示焦点所在的标签。
+
+左右方向键按标签的实际排列方向移动，跳过禁用项。从右向左排版时，按左键前进，按右键返回。需要手动指定阅读方向时，可以在 `Tabs` 上设置 `dir="rtl"` 或 `dir="ltr"`。
+
 ### 垂直布局
 
 通过 `Tabs` 的 `orientation` 属性设置垂直布局（`vertical`）。垂直布局下，`TabsList` 会自动切换为纵向排列（`flex-col`），适用于侧边栏导航等场景。

@@ -1230,7 +1230,9 @@
     ],
     "directives": [],
     "lib": [
-      "brutal-interaction-variants.ts"
+      "brutal-interaction-variants.ts",
+      "element-direction.ts",
+      "env.ts"
     ]
   },
   "tags-input": {

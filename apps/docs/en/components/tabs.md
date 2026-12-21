@@ -43,6 +43,12 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from 'brutx-ui-vue/tabs'
 </template>
 ```
 
+### Visibility and keyboard navigation
+
+Horizontal tab lists scroll when the tabs exceed the available width. On initial display, resize, or an external selection change, the list reveals the selected tab and preserves focus outside the list. During keyboard navigation, it keeps the focused tab in view.
+
+Left and Right follow the visual order and skip disabled tabs. In a right-to-left layout, Left moves forward and Right moves back. To set a reading direction explicitly, use `dir="rtl"` or `dir="ltr"` on `Tabs`.
+
 ### Vertical Layout
 
 Set the `orientation` prop on `Tabs` to `vertical` for a vertical layout. In vertical mode, `TabsList` automatically switches to a vertical arrangement (`flex-col`), making it suitable for sidebar navigation and similar scenarios.

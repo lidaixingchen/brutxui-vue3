@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, provide, ref, watch } from 'vue'
-import { TabsRoot } from 'reka-ui'
+import { injectConfigProviderContext, TabsRoot } from 'reka-ui'
 import { cn } from '@/lib/utils'
+import { useElementRtl } from '@/lib/element-direction'
 import { useLocale } from '@/composables/useLocale'
 import TabsList from './TabsList.vue'
 import TabsTrigger from './TabsTrigger.vue'
@@ -11,6 +12,8 @@ import Result from '../result/Result.vue'
 import { type TabItem, TABS_ORIENTATION_KEY } from './types'
 
 export type { TabItem }
+
+defineOptions({ inheritAttrs: false })
 
 interface TabsProps {
     modelValue?: string
@@ -31,6 +34,14 @@ const props = withDefaults(defineProps<TabsProps>(), {
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 
 const { t } = useLocale()
+const provider = injectConfigProviderContext(null)
+const container = ref<HTMLElement | null>(null)
+const rtl = useElementRtl(container)
+const direction = computed(() => container.value ? (rtl.value ? 'rtl' : 'ltr') : provider?.dir?.value)
+
+function containerDirection(dir: unknown) {
+    return typeof dir === 'string' ? dir : provider?.dir?.value
+}
 
 const orientation = computed(() => props.orientation)
 provide(TABS_ORIENTATION_KEY, orientation)
@@ -72,10 +83,11 @@ const rootClasses = computed(() => cn(props.class))
 </script>
 
 <template>
-    <div v-if="tabs && tabs.length > 0" :class="wrapperClasses">
+    <div v-if="tabs && tabs.length > 0" ref="container" v-bind="$attrs" :dir="containerDirection($attrs.dir)" :class="wrapperClasses">
         <slot name="header" />
 
         <TabsRoot
+            :dir="direction"
             :model-value="activeValue"
             :orientation="orientation"
             class="w-full"
@@ -111,7 +123,7 @@ const rootClasses = computed(() => cn(props.class))
         <slot name="footer" />
     </div>
 
-    <div v-else-if="tabs && tabs.length === 0" :class="wrapperClasses">
+    <div v-else-if="tabs && tabs.length === 0" v-bind="$attrs" :dir="containerDirection($attrs.dir)" :class="wrapperClasses">
         <slot name="header" />
         <Result status="empty" :title="t('tabs.emptyTitle')" />
         <slot name="footer" />
@@ -119,11 +131,16 @@ const rootClasses = computed(() => cn(props.class))
 
     <TabsRoot
         v-else
+        v-bind="$attrs"
+        as-child
+        :dir="direction"
         :model-value="activeValue"
         :orientation="orientation"
         :class="rootClasses"
         @update:model-value="(val) => { if (typeof val === 'string') handleUpdateModelValue(val) }"
     >
-        <slot />
+        <div ref="container" :dir="containerDirection($attrs.dir)">
+            <slot />
+        </div>
     </TabsRoot>
 </template>
