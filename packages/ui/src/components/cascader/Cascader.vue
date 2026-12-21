@@ -8,6 +8,8 @@ import Checkbox from '../checkbox/Checkbox.vue'
 import { cn } from '@/lib/utils'
 import { clearableButtonClasses, clearableIndicatorClasses, clearableTextClasses } from '@/lib/clearable-trigger-variants'
 import { getResizeObserverCtor } from '@/lib/env'
+import { useElementRtl } from '@/lib/element-direction'
+import { getTreeNavigationKey } from '@/lib/tree-focus'
 import { useLocale } from '@/composables/useLocale'
 import { useClearableSelection } from '@/composables/useClearableSelection'
 import { useSelectableTrigger } from '@/composables/useSelectableTrigger'
@@ -115,6 +117,7 @@ const triggerFocusVisible = ref(false)
 const focusVisibleOptionPath = ref<CascaderValue[]>()
 const triggerRef = ref<HTMLButtonElement | null>(null)
 const columnsRef = ref<HTMLDivElement | null>(null)
+const rtl = useElementRtl(columnsRef)
 
 const uid = useId()
 const contentId = `${uid}-content`
@@ -150,7 +153,7 @@ const activeDescendantId = computed(() => {
 
 const itemClasses = computed(() => cn(cascaderItemVariants()))
 const selectionIndicatorClasses = computed(() => cn(cascaderSelectionIndicatorVariants()))
-const pathIndicatorClasses = computed(() => cn(cascaderPathIndicatorVariants()))
+const pathIndicatorClasses = computed(() => cn(cascaderPathIndicatorVariants({ rtl: rtl.value })))
 
 // 同级路径共享索引，响应式数组或选项值发生变化时只重算对应这一层。
 const optionIndices = new WeakMap<CascaderOption[], ComputedRef<Map<CascaderValue, number>>>()
@@ -554,7 +557,7 @@ function revealActiveOption(index: number, optionId: string | undefined) {
     }
 }
 
-watch([columnsRef, activeColumnIndex], ([, index]) => revealColumn(index), { flush: 'post' })
+watch([columnsRef, activeColumnIndex, rtl], ([, index]) => revealColumn(index), { flush: 'post' })
 watch([columnsRef, open], ([, isOpen]) => {
     if (isOpen) revealActiveOption(activeColumnIndex.value, activeDescendantId.value)
 }, { flush: 'post' })
@@ -668,8 +671,8 @@ function handleKeyDown(e: KeyboardEvent) {
         if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(e.key)) {
             e.preventDefault()
             open.value = true
-            return
         }
+        return
     }
     
     const currentColumnOptions = columns.value[activeColumnIndex.value] || []
@@ -692,7 +695,7 @@ function handleKeyDown(e: KeyboardEvent) {
         return -1
     }
 
-    switch (e.key) {
+    switch (getTreeNavigationKey(e.key, rtl.value)) {
         case 'ArrowDown': {
             e.preventDefault()
             activeItemIndex.value = findNavigableIndex(1)
@@ -711,7 +714,7 @@ function handleKeyDown(e: KeyboardEvent) {
             }
             break
         }
-        case 'ArrowRight': {
+        case 'expand': {
             e.preventDefault()
             const activePathValue = activePath.value[activeColumnIndex.value]
             const currentOpt = currentColumnOptions[activeItemIndex.value]
@@ -727,7 +730,7 @@ function handleKeyDown(e: KeyboardEvent) {
             }
             break
         }
-        case 'ArrowLeft': {
+        case 'collapse': {
             e.preventDefault()
             if (activeColumnIndex.value > 0) {
                 const parentColumnIndex = activeColumnIndex.value - 1
@@ -807,7 +810,7 @@ function handleKeyDown(e: KeyboardEvent) {
                 <X class="size-3.5 stroke-3" aria-hidden="true" />
             </button>
         </div>
-        <PopoverContent :class="contentClasses" align="start" as-child>
+        <PopoverContent :class="contentClasses" align="start" as-child @open-auto-focus.prevent>
             <div :id="contentId">
                 <div v-if="options.length === 0" class="px-4 py-6 text-sm text-brutal-muted-foreground text-center">
                     {{ resolvedEmptyText }}

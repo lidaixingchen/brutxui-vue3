@@ -101,4 +101,7 @@ export const cascaderPathIndicatorVariants = cva(
         'h-4 w-4 shrink-0 stroke-3 transition-transform duration-150 motion-reduce:transition-none',
         'data-[active-path]:rotate-90 data-[selected-trail]:rotate-90',
     ],
+    {
+        variants: { rtl: { true: 'rotate-180' } },
+    },
 )

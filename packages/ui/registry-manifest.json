@@ -273,9 +273,11 @@
       "brutal-interaction-variants.ts",
       "clearable-trigger-variants.ts",
       "collection-item-variants.ts",
+      "element-direction.ts",
       "env.ts",
       "floating-animation-classes.ts",
-      "floating-content-variants.ts"
+      "floating-content-variants.ts",
+      "tree-focus.ts"
     ]
   },
   "chat-bubble": {

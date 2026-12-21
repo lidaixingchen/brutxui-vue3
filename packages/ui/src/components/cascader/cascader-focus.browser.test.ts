@@ -65,6 +65,24 @@ function createFixture(options: Ref<CascaderOption[]>, model = ref<CascaderValue
 }
 
 describe('Cascader 可见焦点身份', () => {
+    it('面板关闭时将水平按键留给外层，展开后可用空格勾选并按 Escape 返回', async () => {
+        const selected = ref<CascaderValue[][]>([])
+        mounted = mount(createFixture(ref(initialOptions), selected))
+        const trigger = document.querySelector<HTMLElement>('[role="combobox"]')!
+        for (const key of ['ArrowLeft', 'ArrowRight']) {
+            const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+            trigger.dispatchEvent(event)
+            expect(event.defaultPrevented).toBe(false)
+        }
+        await openWithKeyboard()
+        await userEvent.keyboard('{ArrowDown} ')
+        expect(selected.value).toEqual([['1']])
+        expect(findRow('A').querySelector('[role="checkbox"]')?.getAttribute('aria-checked')).toBe('true')
+        await userEvent.keyboard('{Escape}')
+        await expect.poll(() => trigger.getAttribute('aria-expanded')).toBe('false')
+        expect(document.activeElement).toBe(trigger)
+    })
+
     it('悬停部分露出的选项时保持列滚动位置和同坐标点击目标', async () => {
         const storeCount = 30
         const clippedIndex = 12
@@ -289,7 +307,12 @@ describe('Cascader 可见焦点身份', () => {
         expect(model.value).toEqual([['same', 'same']])
     })
 
-    it('在窄视口中随方向键滚动，使当前层级始终可见', async () => {
+    it.each([
+        { dir: 'ltr', enter: 'ArrowRight', back: 'ArrowLeft', multiple: false },
+        { dir: 'rtl', enter: 'ArrowLeft', back: 'ArrowRight', multiple: false },
+        { dir: 'ltr', enter: 'ArrowRight', back: 'ArrowLeft', multiple: true },
+        { dir: 'rtl', enter: 'ArrowLeft', back: 'ArrowRight', multiple: true },
+    ])('$dir 布局和 multiple=$multiple 时，窄视口按列移动并保持活动项可见', async ({ dir, enter, back, multiple }) => {
         originalViewport = { width: window.innerWidth, height: window.innerHeight }
         await page.viewport(320, 850)
         const options: CascaderOption[] = [{
@@ -299,7 +322,9 @@ describe('Cascader 可见焦点身份', () => {
                 }],
             }],
         }]
-        mounted = mount(defineComponent({ setup: () => () => h(Cascader, { options, ariaLabel: '收货地区' }) }))
+        mounted = mount(defineComponent({ setup: () => () => h('section', { dir }, [
+            h(Cascader, { options, multiple, ariaLabel: '收货地区' }),
+        ]) }))
 
         const trigger = document.querySelector<HTMLElement>('[role="combobox"]')!
         trigger.focus()
@@ -307,10 +332,13 @@ describe('Cascader 可见焦点身份', () => {
         await userEvent.keyboard('{ArrowDown}')
         await expect.poll(() => trigger.getAttribute('aria-expanded')).toBe('true')
         await expect.element(page.getByRole('listbox', { name: '收货地区' })).toBeVisible()
+        expect(document.activeElement).toBe(trigger)
+        const arrow = findRow('中国').querySelector('svg.lucide-chevron-right')!
+        await expect.poll(() => getComputedStyle(arrow).rotate).toBe(dir === 'rtl' ? '180deg' : 'none')
         await userEvent.keyboard('{ArrowDown}')
         await userEvent.hover(findRow('中国'))
         for (const label of ['浙江省', '杭州市', '西湖区']) {
-            await userEvent.keyboard('{ArrowRight}')
+            await userEvent.keyboard(`{${enter}}`)
             await expect.poll(() => findRow(label).id === trigger.getAttribute('aria-activedescendant')).toBe(true)
         }
         const labels = ['收货地区', '第 2 级：中国的子选项', '第 3 级：浙江省的子选项', '第 4 级：杭州市的子选项']
@@ -329,11 +357,17 @@ describe('Cascader 可见焦点身份', () => {
         }
 
         await expect.poll(() => measureActiveRow('西湖区')).toEqual({ active: true, clippedPixels: 0 })
+        await expect.poll(() => getComputedStyle(arrow).rotate).toBe('90deg')
+        mounted.element.setAttribute('dir', dir === 'rtl' ? 'ltr' : 'rtl')
+        await expect.poll(() => getComputedStyle(arrow).direction).not.toBe(dir)
+        await expect.poll(() => measureActiveRow('西湖区')).toEqual({ active: true, clippedPixels: 0 })
         for (const label of ['杭州市', '浙江省', '中国']) {
-            await userEvent.keyboard('{ArrowLeft}')
+            await userEvent.keyboard(`{${enter}}`)
             await expect.poll(() => findRow(label).id === trigger.getAttribute('aria-activedescendant')).toBe(true)
         }
         await expect.poll(() => measureActiveRow('中国')).toEqual({ active: true, clippedPixels: 0 })
+        await userEvent.keyboard(`{${back}}`)
+        await expect.poll(() => measureActiveRow('浙江省')).toEqual({ active: true, clippedPixels: 0 })
         expect(document.activeElement).toBe(trigger)
     })
 })
