@@ -157,7 +157,7 @@ const value = ref('')
 
 ### 图标与前后缀
 
-优先使用 `Input` 自身的 `prefixIcon`、`suffixIcon` props 和 `prepend`、`append` 插槽来实现输入框装饰。
+使用 `prefixIcon`、`suffixIcon` 和 `prepend`、`append` 插槽添加装饰。前后缀跟随输入框的阅读方向。在从右向左的页面上，可为网址设置 `dir="ltr"`，让协议、站点名和域名后缀按网址顺序排列。
 
 ```vue
 <script setup>
@@ -171,7 +171,7 @@ const url = ref('')
 <template>
     <Input :prefix-icon="Search" placeholder="搜索项目" />
 
-    <Input v-model="url" placeholder="请输入网址">
+    <Input v-model="url" dir="ltr" placeholder="请输入网址">
         <template #prepend>https://</template>
         <template #append>.com</template>
     </Input>

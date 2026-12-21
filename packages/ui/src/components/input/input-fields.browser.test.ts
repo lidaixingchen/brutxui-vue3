@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { h, nextTick, reactive, type Component } from 'vue'
+import { Mail } from '@lucide/vue'
 import { computeAccessibleName } from 'dom-accessibility-api'
 import { mount } from '@/test/browser-mount'
 import '../../../dist/styles.css'
@@ -13,6 +14,57 @@ const MINIMUM_TARGET_SIZE = 24
 const PHONE_WIDTHS = [320, 390]
 
 describe('Input 后缀操作', () => {
+    it.each(['rtl', 'ltr'] as const)('%s 输入框让前缀和后缀分居两端，字数按已用和上限排列', async dir => {
+        const value = 'abc'
+        const limit = 24
+        const wrapper = mount({
+            render: () => h('section', { dir }, [
+                h(Input, {
+                    modelValue: value, prefixIcon: Mail, clearable: true,
+                    maxlength: limit, showWordLimit: true,
+                }),
+            ]),
+        })
+        try {
+            const field = wrapper.element.querySelector('input')!
+            const container = field.closest('.brutal-input-container')!
+            field.focus()
+            await nextTick()
+            const icon = container.querySelector('svg')!.getBoundingClientRect()
+            const button = container.querySelector('button')!.getBoundingClientRect()
+            const edge = container.getBoundingClientRect()
+            expect(dir === 'rtl' ? icon.left > button.right : icon.right < button.left).toBe(true)
+            expect(dir === 'rtl' ? button.left - edge.left : edge.right - button.right).toBeGreaterThan(0)
+            const count = page.getByText(`${value.length} / ${limit}`, { exact: true })
+            expect(getComputedStyle(count.element()).direction).toBe('ltr')
+            await userEvent.keyboard('{Tab}')
+            await userEvent.keyboard('{Enter}')
+            await expect.element(field).toHaveFocus()
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it('右向左页面可为整组网址单独设置从左向右的排列', () => {
+        const wrapper = mount({
+            render: () => h('section', { dir: 'rtl' }, [
+                h(Input, { dir: 'ltr', modelValue: 'brutx-ui' }, {
+                    prepend: () => 'https://', append: () => '.com',
+                }),
+            ]),
+        })
+        try {
+            const field = wrapper.element.querySelector('input')!.getBoundingClientRect()
+            const protocol = page.getByText('https://', { exact: true }).element()
+            const domain = page.getByText('.com', { exact: true }).element()
+            expect(protocol.getBoundingClientRect().right).toBeLessThanOrEqual(field.left)
+            expect(domain.getBoundingClientRect().left).toBeGreaterThanOrEqual(field.right)
+            expect(getComputedStyle(protocol).direction).toBe('ltr')
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
     it.each(PHONE_WIDTHS)('在 %d 像素下，用真实键盘焦点清除输入并继续 Tab', async width => {
         const initialViewport = { width: window.innerWidth, height: window.innerHeight }
         await page.viewport(width, initialViewport.height)

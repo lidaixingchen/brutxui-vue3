@@ -183,9 +183,8 @@ const inputContainerClasses = computed(() =>
 const inputClasses = computed(() =>
     cn(
         inputVariants(),
-        'min-w-0 flex-1 pr-3',
+        'min-w-0 flex-1 px-3',
         props.readonly && 'cursor-default',
-        props.prefixIcon ? 'pl-9' : 'pl-3',
     )
 )
 
@@ -216,7 +215,7 @@ defineExpose({
 </script>
 
 <template>
-    <div class="w-full">
+    <div class="w-full" :dir="$attrs.dir === 'ltr' || $attrs.dir === 'rtl' ? $attrs.dir : undefined">
         <!-- 统一外层容器，承载圆角、阴影、交互及 Focus-within -->
         <div
             class="brutal-input-container"
@@ -229,17 +228,18 @@ defineExpose({
             <!-- 前置插槽：仅在存在时渲染，防止出现空灰色块 -->
             <div
                 v-if="slots.prepend"
-                class="flex items-center px-3 border-r-3 border-brutal bg-brutal-muted text-brutal-fg font-medium"
+                class="flex items-center px-3 border-e-3 border-brutal bg-brutal-muted text-brutal-fg font-medium"
             >
                 <slot name="prepend" />
             </div>
 
             <!-- 输入核心区 -->
-            <div class="relative flex min-w-0 flex-1 items-center">
+            <div class="relative flex min-w-0 flex-1 items-center" @click.self="inputRef?.focus()">
                 <!-- 前缀图标 -->
                 <div
                     v-if="prefixIcon"
-                    class="absolute left-3 top-1/2 -translate-y-1/2 text-brutal-placeholder pointer-events-none"
+                    aria-hidden="true"
+                    class="shrink-0 ps-3 text-brutal-placeholder pointer-events-none"
                 >
                     <component :is="prefixIcon" class="h-4 w-4" />
                 </div>
@@ -271,7 +271,7 @@ defineExpose({
                 >
 
                 <!-- 后缀功能区 (清除 / 密码切换 / 后缀图标) -->
-                <div v-if="hasSuffix" class="flex shrink-0 items-center gap-1 pr-3">
+                <div v-if="hasSuffix" class="flex shrink-0 items-center gap-1 pe-3">
                     <Button
                         v-if="showClear"
                         type="button"
@@ -308,7 +308,7 @@ defineExpose({
             <!-- 后置插槽：仅在存在时渲染，防止出现空灰色块 -->
             <div
                 v-if="slots.append"
-                class="flex items-center px-3 border-l-3 border-brutal bg-brutal-muted text-brutal-fg font-medium"
+                class="flex items-center px-3 border-s-3 border-brutal bg-brutal-muted text-brutal-fg font-medium"
             >
                 <slot name="append" />
             </div>
@@ -319,9 +319,9 @@ defineExpose({
             v-if="showWordCount"
             class="flex justify-end mt-1"
         >
-            <span class="text-xs text-brutal-muted-foreground">
+            <bdi dir="ltr" class="text-xs text-brutal-muted-foreground">
                 {{ currentLength }} / {{ maxlength }}
-            </span>
+            </bdi>
         </div>
 
         <!-- 错误消息 -->

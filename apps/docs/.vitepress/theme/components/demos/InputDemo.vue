@@ -8,7 +8,7 @@ const errorValue = ref('')
 const successValue = ref('')
 const modelValue = ref('')
 const insetValue = ref('')
-const readonlyValue = ref('只读内容，可选中复制但不可编辑')
+const readonlyValue = ref('只读内容，可选中复制')
 const clearableValue = ref('聚焦后可以清除这段内容')
 const password = ref('')
 const limitedValue = ref('')
@@ -55,7 +55,7 @@ const clearableId = useId()
             <div class="flex flex-col gap-3">
                 <Input v-model="email" :prefix-icon="Mail" type="email" placeholder="you@example.com" />
                 <Input :suffix-icon="Search" placeholder="搜索项目" />
-                <Input v-model="site" placeholder="站点名称">
+                <Input v-model="site" dir="ltr" placeholder="站点名称">
                     <template #prepend>https://</template>
                     <template #append>.com</template>
                 </Input>

@@ -135,7 +135,7 @@ const value = ref('')
 
 ### Icons And Addons
 
-Prefer the built-in `prefixIcon`, `suffixIcon`, `prepend`, and `append` APIs on `Input` for input adornments.
+Use `prefixIcon`, `suffixIcon`, and the `prepend` and `append` slots for adornments. They follow the input's reading direction. On right-to-left pages, set `dir="ltr"` for a URL to keep the protocol, site name and domain suffix in order.
 
 ```vue
 <script setup>
@@ -149,7 +149,7 @@ const url = ref('')
 <template>
     <Input :prefix-icon="Search" placeholder="Search projects" />
 
-    <Input v-model="url" placeholder="Enter URL">
+    <Input v-model="url" dir="ltr" placeholder="Enter URL">
         <template #prepend>https://</template>
         <template #append>.com</template>
     </Input>
