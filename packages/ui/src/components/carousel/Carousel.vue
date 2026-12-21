@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onDeactivated, ref, watch, type ComputedRef } from 'vue';
 import { ChevronLeft, ChevronRight } from '@lucide/vue';
-import { cn } from '@/lib/utils';
+import { cn, FOCUS_RING_CLASSES } from '@/lib/utils';
+import { getResizeObserverCtor } from '@/lib/env';
 import { carouselDotButtonClasses, carouselRootVariants } from './carousel-variants';
 import { dotActiveClasses, dotInactiveClasses, selectedDotClasses, prevButtonClasses, nextButtonClasses } from './carousel-shared';
 import { useLocale } from '@/composables/useLocale';
@@ -31,6 +32,7 @@ const prefersReducedMotion = useReducedMotion();
 const isPointerInside = ref(false);
 const hasFocusWithin = ref(false);
 const dotScroller = ref<HTMLElement | null>(null);
+const thumbnailStrip = ref<HTMLElement | null>(null);
 
 const shouldPauseOnHover = computed(() =>
     props.autoplayIndicator ? !!props.autoplayIndicator.pauseOnHover : true
@@ -75,6 +77,7 @@ const thumbnailClasses = computed(() => {
     }
     return cn(
         'shrink-0 cursor-pointer rounded-brutal border-3 border-brutal transition-all duration-150 motion-reduce:transition-none',
+        FOCUS_RING_CLASSES,
         brutalHoverLiftSmNoX,
         brutalPress,
         brutalVerticalPressTarget,
@@ -90,35 +93,53 @@ const thumbnailActiveClasses = computed(() =>
     )
 )
 
-const thumbnailContainerClasses = computed(() => {
+const sideThumbnails = computed(() => {
     const position = props.thumbnails?.position ?? 'bottom'
-    if (position === 'left' || position === 'right') {
-        return cn(
-            'flex flex-col',
-            position === 'left' ? 'order-first' : 'order-last'
-        )
-    }
-    return 'flex flex-wrap justify-center px-1 py-2'
+    return props.thumbnails?.show && scrollSnaps.value.length > 1 && position !== 'bottom'
 })
+const thumbnailsFirst = computed(() => (props.thumbnails?.position === 'left') !== rtl.value)
+const thumbnailContainerClasses = computed(() => sideThumbnails.value
+    ? cn('flex h-0 min-h-full flex-col overflow-y-auto scroll-py-1 p-1 scrollbar-brutal',
+        thumbnailsFirst.value ? 'order-first' : 'order-last')
+    : 'flex flex-wrap justify-center px-1 py-2')
+
+function revealThumbnail() {
+    const strip = thumbnailStrip.value
+    if (!sideThumbnails.value || !strip || strip.scrollHeight <= strip.clientHeight) return
+    const target = strip.querySelector(':focus-visible') ?? strip.querySelector('[aria-current="true"]')
+    if (!target) return
+    const viewport = strip.getBoundingClientRect()
+    const item = target.getBoundingClientRect()
+    if (item.top <= viewport.top || item.bottom >= viewport.bottom) {
+        strip.scrollTop += (item.top + item.bottom - viewport.top - viewport.bottom) / 2
+    }
+}
+
+watch([thumbnailStrip, sideThumbnails], ([strip, side], _, onCleanup) => {
+    const ResizeObserver = getResizeObserverCtor()
+    if (!strip || !side || !ResizeObserver) return
+    const observer = new ResizeObserver(revealThumbnail)
+    observer.observe(strip)
+    onCleanup(() => observer.disconnect())
+}, { flush: 'post' })
 
 // 消费 thumbnails.gap 配置（默认 8px，与 Tailwind gap-2 等价）
 const thumbnailGapStyle = computed(() => ({ gap: `${props.thumbnails?.gap ?? 8}px` }))
 
-const containerClasses = computed(() => {
-    const position = props.thumbnails?.position ?? 'bottom'
-    if (position === 'left' || position === 'right') {
-        return 'flex'
-    }
-    return 'flex flex-col'
+watch([thumbnailStrip, sideThumbnails, selectedIndex, scrollSnaps, thumbnailGapStyle, () => props.thumbnails?.size],
+    revealThumbnail, { flush: 'post' })
+
+const wrapperClass = computed(() => {
+    if (!props.thumbnails?.show) return rootClass.value
+    if (!sideThumbnails.value) return 'flex min-w-0 flex-col'
+    // 主画面决定网格行高，侧栏只占这一行，多出的缩略图在栏内滚动。
+    return cn('grid min-w-0 gap-2', props.size === 'full' && 'h-full',
+        thumbnailsFirst.value ? 'grid-cols-[auto_minmax(0,1fr)]' : 'grid-cols-[minmax(0,1fr)_auto]')
 })
 
-const wrapperClass = computed(() =>
-    props.thumbnails?.show ? containerClasses.value : rootClass.value
-)
-
-const carouselFrameClass = computed(() =>
-    props.thumbnails?.show ? rootClass.value : 'h-full'
-)
+const carouselFrameClass = computed(() => props.thumbnails?.show
+    ? cn('min-w-0', sideThumbnails.value && props.size === 'default' && 'min-h-24', rootClass.value)
+    : 'h-full')
 
 const parallaxStyle = computed(() => {
     if (!props.parallax?.enabled) return undefined
@@ -286,7 +307,13 @@ defineExpose({
             </div>
         </div>
 
-        <div v-if="thumbnails?.show && scrollSnaps.length > 1" :class="thumbnailContainerClasses" :style="thumbnailGapStyle">
+        <div
+            v-if="thumbnails?.show && scrollSnaps.length > 1"
+            ref="thumbnailStrip"
+            :class="thumbnailContainerClasses"
+            :style="thumbnailGapStyle"
+            @focusin="revealThumbnail"
+        >
             <slot name="thumbnail" :index="selectedIndex" :scroll-to="scrollTo">
                 <button
                     v-for="(_, i) in scrollSnaps"

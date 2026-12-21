@@ -222,6 +222,7 @@ The hover-to-pause / leave-to-resume interaction logic is preserved in motion de
 ### Enhanced Feature Notes
 
 - Thumbnail buttons use `carousel.goToSlide` for localized names. A highlight and `aria-current="true"` identify the current thumbnail.
+- The `left` and `right` options for `thumbnails.position` refer to the physical sides of the frame. The strip matches the frame height and scrolls vertically when needed. It keeps the current thumbnail in view as slides change or the frame resizes, giving keyboard focus priority.
 - **Navigation deduplication**: When thumbnails are shown, the default bottom dot navigation is automatically hidden (`showDots` and `thumbnails.show` are mutually exclusive) to avoid duplicate navigation
 - **Autoplay indicators**: Progress bar / fraction / dots are decorative visual elements (`<div>`), non-interactive and do not steal focus
 - **Autoplay pause**: Keyboard focus within the carousel pauses autoplay and resumes it after focus leaves only if it was running before and has not been manually stopped. Pointer hover follows `autoplayIndicator.pauseOnHover`; it defaults to pausing when no autoplay indicator is configured. When hover pause is enabled, autoplay stays paused while either focus or hover remains inside

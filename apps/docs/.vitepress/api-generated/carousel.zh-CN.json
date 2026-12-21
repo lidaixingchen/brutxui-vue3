@@ -413,7 +413,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 175
+            "line": 196
           },
           "origin": "declared",
           "nullable": false,
@@ -432,7 +432,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 176
+            "line": 197
           },
           "origin": "declared",
           "nullable": false,
@@ -451,7 +451,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 177
+            "line": 198
           },
           "origin": "declared",
           "nullable": false,
@@ -470,7 +470,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 178
+            "line": 199
           },
           "origin": "declared",
           "nullable": false,
@@ -492,7 +492,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 179
+            "line": 200
           },
           "origin": "declared",
           "nullable": false,
@@ -514,7 +514,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 180
+            "line": 201
           },
           "origin": "declared",
           "nullable": false,
@@ -533,7 +533,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 181
+            "line": 202
           },
           "origin": "declared",
           "nullable": false,
@@ -552,7 +552,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 182
+            "line": 203
           },
           "origin": "declared",
           "nullable": false,

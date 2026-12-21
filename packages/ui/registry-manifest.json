@@ -253,7 +253,8 @@
     "directives": [],
     "lib": [
       "brutal-interaction-variants.ts",
-      "defaults.ts"
+      "defaults.ts",
+      "env.ts"
     ]
   },
   "cascader": {

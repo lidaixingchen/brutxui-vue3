@@ -222,6 +222,7 @@ import { Carousel, CarouselItem } from 'brutx-ui-vue/carousel'
 ### 增强能力额外说明
 
 - 缩略图按钮使用 `carousel.goToSlide` 提供本地化名称，并通过高亮和 `aria-current="true"` 表示当前项。
+- `thumbnails.position` 的 `left` 和 `right` 始终对应画面的左侧和右侧。侧栏与画面等高，内容超出时可在栏内滚动。切换画面或调整高度时，侧栏会露出当前项，键盘操作时优先露出焦点所在项。
 - **导航去重**：当缩略图显示时，默认底部圆点导航自动隐藏（`showDots` 与 `thumbnails.show` 互斥），避免重复导航
 - **自动播放指示器**：进度条 / 分数 / 圆点均为装饰性视觉元素（`<div>`），不提供交互，不抢夺焦点
 - **悬停暂停**：`autoplayIndicator.pauseOnHover` 启用时，鼠标进入轮播区域会暂停自动播放，离开后恢复
