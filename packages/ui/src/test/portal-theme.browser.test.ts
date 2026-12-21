@@ -34,6 +34,7 @@ function expectOverlayMatchesTrigger(name: string) {
     expect(contentStyle.color).toBe(triggerStyle.color)
     expect(contentStyle.borderTopWidth).toBe(triggerStyle.borderTopWidth)
     expect(contentStyle.borderRadius).toBe(triggerStyle.borderRadius)
+    expect(contentStyle.direction).toBe(triggerStyle.direction)
 }
 
 afterEach(() => {
@@ -43,6 +44,28 @@ afterEach(() => {
 })
 
 describe('portal theme inheritance', () => {
+    it('弹层随局部排版方向更新，内容显式指定方向时保留内容设置', async () => {
+        rootWasDark = document.documentElement.classList.contains('dark')
+        wrapper = mount(PortalThemeTestFixture)
+        await nextTick()
+        const scope = document.getElementById('pastel-scope')!
+        const override = document.querySelector<HTMLElement>('[data-theme-content="pastel-override"]')!
+        override.dir = 'ltr'
+        scope.dir = 'rtl'
+        await settleThemeMutation()
+        expectOverlayMatchesTrigger('pastel-popover')
+        expect(getComputedStyle(override).direction).toBe('ltr')
+        scope.style.direction = 'ltr'
+        await settleThemeMutation()
+        expectOverlayMatchesTrigger('pastel-popover')
+        scope.style.removeProperty('direction')
+        await settleThemeMutation()
+        expectOverlayMatchesTrigger('pastel-popover')
+        scope.removeAttribute('dir')
+        await settleThemeMutation()
+        expectOverlayMatchesTrigger('pastel-popover')
+    })
+
     it('keeps Popover and Select surfaces aligned with root and local themes', async () => {
         rootWasDark = document.documentElement.classList.contains('dark')
         document.documentElement.classList.remove('dark')
@@ -231,7 +254,7 @@ describe('portal theme inheritance', () => {
     ])('inherits the trigger theme in $name content and overlay', async ({ name, root, trigger, content }) => {
         rootWasDark = document.documentElement.classList.contains('dark')
         document.documentElement.classList.remove('dark')
-        wrapper = mount(defineComponent(() => () => h('section', { class: 'theme-pastel dark' }, [
+        wrapper = mount(defineComponent(() => () => h('section', { class: 'theme-pastel dark', dir: 'rtl' }, [
             h(root, null, () => [
                 h(trigger, { id: `${name}-trigger`, class: 'portal-theme-test-trigger' }, () => 'Open'),
                 h(content, { 'data-theme-content': name }, () => [

@@ -36,9 +36,8 @@ function readThemeClasses(anchor: HTMLElement, mode: 'light' | 'dark'): Set<stri
     return classes
 }
 
-function readThemeVariables(anchor: HTMLElement): Map<string, string> {
+function readThemeVariables(computed: CSSStyleDeclaration | undefined): Map<string, string> {
     const variables = new Map<string, string>()
-    const computed = getComputedStyle(anchor)
     if (!computed) return variables
 
     for (let index = 0; index < computed.length; index += 1) {
@@ -75,7 +74,7 @@ function samePath(left: Element[], right: Element[]): boolean {
     return left.length === right.length && left.every((element, index) => element === right[index])
 }
 
-/** 让传送到 body 的弹层继承实际触发器所在的主题作用域。 */
+/** 让传送到 body 的弹层继承实际触发器所在的主题和排版方向。 */
 export function usePortalThemeInheritance(
     anchorRef: ThemeAnchorRef,
     contentRef: PortalElementRef,
@@ -85,6 +84,7 @@ export function usePortalThemeInheritance(
     let observer: MutationObserver | null = null
     let observedPath: Element[] = []
     let originalMode: string | null = null
+    let inheritedDirection: string | null = null
     let appliedClasses = new Set<string>()
     let originalClasses = new Map<string, boolean>()
     let appliedVariables = new Set<string>()
@@ -95,6 +95,9 @@ export function usePortalThemeInheritance(
 
         if (originalMode === null) host.removeAttribute(THEME_MODE_ATTRIBUTE)
         else host.setAttribute(THEME_MODE_ATTRIBUTE, originalMode)
+
+        if (inheritedDirection && host.getAttribute('dir') === inheritedDirection) host.removeAttribute('dir')
+        inheritedDirection = null
 
         for (const className of appliedClasses) {
             if (!originalClasses.get(className)) host.classList.remove(className)
@@ -172,7 +175,7 @@ export function usePortalThemeInheritance(
             for (const element of nextPath) {
                 observer.observe(element, {
                     attributes: true,
-                    attributeFilter: ['class', 'style', THEME_MODE_ATTRIBUTE],
+                    attributeFilter: ['class', 'style', 'dir', THEME_MODE_ATTRIBUTE],
                     childList: true,
                 })
             }
@@ -190,7 +193,17 @@ export function usePortalThemeInheritance(
         }
 
         const mode = readThemeMode(anchor)
-        applyTheme(resolveHost(content), mode, readThemeClasses(anchor, mode), readThemeVariables(anchor))
+        const computed = getComputedStyle(anchor)
+        const nextHost = resolveHost(content)
+        applyTheme(nextHost, mode, readThemeClasses(anchor, mode), readThemeVariables(computed))
+
+        // 只接管继承的方向，保留宿主和内容自身明确指定的 dir。
+        const direction = computed?.direction
+        const current = nextHost.getAttribute('dir')
+        if (direction && (current === null || current === inheritedDirection)) {
+            if (current !== direction) nextHost.setAttribute('dir', direction)
+            inheritedDirection = direction
+        }
     }
 
     watchPostEffect(sync)
