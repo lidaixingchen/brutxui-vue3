@@ -502,7 +502,7 @@ When calling `useDataTableSelection` directly, pass a field name or row accessor
 | `minWidth` | `number` | — | Minimum column width |
 | `maxWidth` | `number` | — | Maximum column width |
 | `align` | `'left' \| 'center' \| 'right'` | Start | Headers and cells follow the reading direction by default. Use `left` or `right` to align to a physical edge, or `center` to center the content. |
-| `fixed` | `'left' \| 'right'` | — | Fixed column direction; offsets use the browser-rendered width. Set `width` when a stable width is needed. |
+| `fixed` | `'left' \| 'right'` | — | Pins the column to the specified physical edge. Expansion and selection controls stay at the start of the row. Offsets use rendered column widths. Set `width` for a stable width. |
 | `type` | `'default' \| 'expand'` | `'default'` | Column type (`expand` for expand column) |
 
 ## Accessibility

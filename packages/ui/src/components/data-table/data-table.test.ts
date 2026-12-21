@@ -536,6 +536,11 @@ describe('DataTable visual compliance', () => {
         ;(headerScroll.element as HTMLElement).scrollLeft = 250
         await headerScroll.trigger('scroll')
         expect(scrollElement.scrollLeft).toBe(250)
+        const keyboardOffset = 120
+        ;(headerScroll.element as HTMLElement).scrollLeft = keyboardOffset
+        await wrapper.setProps({ data: [...testData] })
+        expect((headerScroll.element as HTMLElement).scrollLeft).toBe(keyboardOffset)
+        expect(scrollElement.scrollLeft).toBe(keyboardOffset)
         wrapper.unmount()
     })
 

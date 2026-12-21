@@ -7,6 +7,7 @@ export const FIRST_BODY_ROW_INDEX = HEADER_ROW_INDEX + 1
 interface GridFocusOptions {
     visibleColumnCount: ComputedRef<number>
     fixedColumnWidths: ComputedRef<{ left: number; right: number }>
+    syncStickyHeaderScroll: (source: HTMLElement) => void
     virtualRows: ComputedRef<{ count: number; indexes?: number[] } | undefined>
     virtualScrollRef: Readonly<Ref<{ scrollToIndex: (index: number) => void } | null>>
 }
@@ -54,7 +55,7 @@ function getGridCellAt(row: HTMLElement, column: number) {
     return undefined
 }
 
-export function useDataTableGridFocus({ visibleColumnCount, fixedColumnWidths, virtualRows, virtualScrollRef }: GridFocusOptions) {
+export function useDataTableGridFocus({ visibleColumnCount, fixedColumnWidths, virtualRows, virtualScrollRef, syncStickyHeaderScroll }: GridFocusOptions) {
     let pendingGridFocus: PendingGridFocus | undefined
 
     let gridPosition: { cell: HTMLElement; row: HTMLElement; column: number } | undefined
@@ -82,6 +83,7 @@ export function useDataTableGridFocus({ visibleColumnCount, fixedColumnWidths, v
         } else if (bounds.right > right) {
             scroller.scrollLeft += bounds.right - right
         }
+        syncStickyHeaderScroll(scroller)
     }
 
     function revealFocusedGridControl(event: FocusEvent) {
@@ -142,14 +144,24 @@ export function useDataTableGridFocus({ visibleColumnCount, fixedColumnWidths, v
         if (wholeGrid && !edgeKey) return
 
         event.preventDefault()
-        pendingGridFocus = undefined
+        const pending = pendingGridFocus?.source === source ? pendingGridFocus : undefined
         const position = gridPosition?.cell === source ? gridPosition : undefined
         const column = getGridCells(row).indexOf(source)
         const lastColumn = visibleColumnCount.value - 1
         const horizontalRow = position?.row ?? row
+        const edgeColumn = event.key === 'Home' ? 0 : lastColumn
+        // 虚拟行挂载前焦点仍在原单元格，连续按键应在目标行上接续。
+        if (pending && edgeKey && !wholeGrid) {
+            pending.column = edgeColumn
+            return
+        }
         if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
             const rtl = getComputedStyle(row)?.direction === 'rtl'
             const forward = (event.key === 'ArrowRight') !== rtl
+            if (pending) {
+                pending.column = Math.max(0, Math.min(lastColumn, pending.column + (forward ? 1 : -1)))
+                return
+            }
             const target = forward ? column + gridColumnSpan(source) : column - 1
             if (target < 0 || target > lastColumn) return
             const next = getGridCellAt(horizontalRow, target)
@@ -157,7 +169,6 @@ export function useDataTableGridFocus({ visibleColumnCount, fixedColumnWidths, v
             return
         }
 
-        const edgeColumn = event.key === 'Home' ? 0 : lastColumn
         if (edgeKey && !wholeGrid) {
             const cell = getGridCellAt(horizontalRow, edgeColumn)
             if (cell) focusGridCell(cell, horizontalRow, edgeColumn)
@@ -169,11 +180,11 @@ export function useDataTableGridFocus({ visibleColumnCount, fixedColumnWidths, v
         )
         const virtual = virtualRows.value
         const rowCount = virtual?.count ?? rows.length
-        const currentIndex = virtual ? Number(row.getAttribute('aria-rowindex')) : rows.indexOf(row) + 1
+        const currentIndex = pending?.row ?? (virtual ? Number(row.getAttribute('aria-rowindex')) : rows.indexOf(row) + 1)
         const rowSpan = source instanceof HTMLTableCellElement ? source.rowSpan : 1
         const forward = event.key === 'ArrowDown' || event.key === 'End'
         const step = forward ? 1 : -1
-        const targetColumn = edgeKey ? edgeColumn : position?.column ?? Math.max(0, column)
+        const targetColumn = edgeKey ? edgeColumn : pending?.column ?? position?.column ?? Math.max(0, column)
         const start = edgeKey ? (forward ? rowCount : HEADER_ROW_INDEX) : currentIndex + (forward ? rowSpan : step)
         const stride = edgeKey ? -step : step
         for (let index = start; index >= HEADER_ROW_INDEX && index <= rowCount; index += stride) {
@@ -186,6 +197,7 @@ export function useDataTableGridFocus({ visibleColumnCount, fixedColumnWidths, v
             }
             const cell = targetRow && getGridCellAt(targetRow, targetColumn)
             if (targetRow && cell) {
+                pendingGridFocus = undefined
                 if (virtual && edgeKey && !forward) virtualScrollRef.value?.scrollToIndex(0)
                 focusGridCell(cell, targetRow, targetColumn)
                 return

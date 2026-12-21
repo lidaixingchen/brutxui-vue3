@@ -503,7 +503,7 @@ function goNextPage() {
 | `minWidth` | `number` | — | 最小列宽 |
 | `maxWidth` | `number` | — | 最大列宽 |
 | `align` | `'left' \| 'center' \| 'right'` | 行首 | 表头和单元格默认按阅读方向对齐到行首。指定 `left` 或 `right` 时固定在对应一侧，`center` 表示居中。 |
-| `fixed` | `'left' \| 'right'` | — | 固定列方向，偏移量依据浏览器实际渲染宽度计算；需要稳定宽度时可同时设置 `width` |
+| `fixed` | `'left' \| 'right'` | — | 将列固定在指定的左边或右边，展开和选择列始终贴靠行首。偏移量按实际列宽计算，需要稳定宽度时可设置 `width`。 |
 | `type` | `'default' \| 'expand'` | `'default'` | 列类型（`expand` 为展开列） |
 
 ## 可访问性

@@ -26,6 +26,7 @@ const layouts = [
     { name: 'virtual table', virtualScroll: { enabled: true, rowHeight: 40 } },
 ] as const
 const gridLayouts = [...layouts, { name: 'sticky table', stickyHeader: true, virtualScroll: undefined }] as const
+const LAYOUT_TOLERANCE_PX = 1
 
 const keys = [
     { name: 'Enter', input: '{Enter}' },
@@ -166,8 +167,71 @@ it.each(gridLayouts)('$name 在固定列之间始终露出方向键抵达的单�
     await expect.element(grid.getByRole('columnheader', { name: '号' })).toHaveFocus()
     expect(activeCellIsExposed()).toBe(true)
     await userEvent.keyboard('{ArrowDown}{ArrowLeft}')
-    expect(document.activeElement?.textContent).toContain('Bob')
+    await expect.poll(() => document.activeElement?.textContent).toContain('Bob')
     expect(activeCellIsExposed()).toBe(true)
+})
+
+it.each(['ArrowLeft', 'ArrowUp'])('虚拟行挂载期间接续 %s 定位单元格', async key => {
+    const rowCount = 50
+    const data = Array.from({ length: rowCount }, (_, index) => ({ id: index + 1, name: `记录 ${index + 1}` }))
+    const wrapper = mount(DataTable, { props: {
+        data, rowKey: 'id', virtualScroll: { enabled: true, rowHeight: 40 },
+        columns: [
+            { id: 'id', header: '编号', accessorKey: 'id', width: 100 },
+            { id: 'name', header: '名称', accessorKey: 'name', width: 100 },
+        ],
+    } })
+    unmount = wrapper.unmount
+    await expect.element(page.getByRole('gridcell', { name: data[0]!.name, exact: true })).toBeVisible()
+    const header = page.getByRole('columnheader', { name: '编号' }).element()
+    header.focus()
+    const target = key === 'ArrowLeft' ? String(rowCount) : data.at(-2)!.name
+    const cell = page.getByRole('gridcell', { name: target, exact: true })
+    expect(cell.elements()).toHaveLength(0)
+    for (const input of [{ key: 'End', ctrlKey: true }, { key }]) {
+        const event = new KeyboardEvent('keydown', { ...input, bubbles: true, cancelable: true })
+        document.activeElement!.dispatchEvent(event)
+        expect(event.defaultPrevented).toBe(true)
+    }
+    await expect.element(cell).toHaveFocus()
+})
+
+it.each(gridLayouts)('$name 从右向左滚动时保留行首操作列和两侧固定列的顺序', async ({ name: _, ...layout }) => {
+    const width = 96
+    const viewportColumns = 6
+    const controlCount = 2
+    const fixedCount = 2
+    const ids = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']
+    const wrapper = mount(defineComponent(() => () => h('div', {
+        style: { direction: 'rtl', width: `${width * viewportColumns}px` },
+    }, h(DataTable<Row>, {
+        ...layout, data: rows, rowKey: 'id', expandable: true, selectable: true,
+        columns: ids.map<DataTableColumn<Row>>((id, index) => ({
+            id, header: id, accessorKey: 'name', width, minWidth: width,
+            fixed: index < fixedCount ? 'right' : index >= ids.length - fixedCount ? 'left' : undefined,
+        })),
+    }))))
+    unmount = wrapper.unmount
+    const grid = wrapper.element.querySelector<HTMLElement>('[role="grid"]')!
+    const viewport = grid.querySelector<HTMLElement>('[data-table-horizontal-scroll]')!
+    await expect.poll(() => viewport.scrollWidth).toBeGreaterThan(viewport.clientWidth)
+    viewport.scrollLeft = (viewport.clientWidth - viewport.scrollWidth) / 2
+    await expect.poll(() => viewport.scrollLeft).toBeLessThan(0)
+    const row = viewport.querySelector('[role="gridcell"]')!.parentElement!
+    const cells = [...row.querySelectorAll('[role="gridcell"]')]
+    const leading = cells.slice(0, controlCount + fixedCount)
+    const trailing = cells.slice(-fixedCount).reverse()
+    const gaps = (group: Element[], edge: 'left' | 'right') => {
+        let boundary = grid.getBoundingClientRect()[edge]
+        return group.map(cell => {
+            const bounds = cell.getBoundingClientRect()
+            const gap = Math.abs(bounds[edge] - boundary)
+            boundary = edge === 'left' ? bounds.right : bounds.left
+            return gap
+        })
+    }
+    expect(cells).toHaveLength(ids.length + controlCount)
+    await expect.poll(() => Math.max(...gaps(leading, 'right'), ...gaps(trailing, 'left'))).toBeLessThanOrEqual(LAYOUT_TOLERANCE_PX)
 })
 
 it.each(gridLayouts)('$name 经过展开区后保留原列', async (layout) => {
