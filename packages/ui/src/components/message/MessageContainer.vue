@@ -85,7 +85,7 @@ function handleClose(id: string): void {
                         variant="default"
                         size="icon"
                         class="h-8 w-8 shrink-0"
-                        :aria-label="t('message.close')"
+                        :aria-label="msg.closeLabel ?? t('message.close')"
                         @click="handleClose(msg.id)"
                     >
                         <X :class="closeIconClasses" />

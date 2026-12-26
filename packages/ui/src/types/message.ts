@@ -7,6 +7,8 @@ export interface MessageItem {
     description?: string
     duration: number
     closable: boolean
+    /** 消息发出时所在语言环境的关闭按钮名称 */
+    closeLabel?: string
 }
 
 export interface MessageOptions {

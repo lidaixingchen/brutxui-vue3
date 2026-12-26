@@ -141,6 +141,8 @@ interface MessageOptions {
 
 ### MessageItem
 
+关闭按钮沿用消息发出时的语言。同一容器可以同时显示来自不同语言环境的消息。
+
 ```ts
 interface MessageItem {
     id: string
@@ -149,6 +151,7 @@ interface MessageItem {
     description?: string
     duration: number
     closable: boolean
+    closeLabel?: string
 }
 ```
 

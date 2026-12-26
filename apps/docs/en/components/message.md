@@ -142,6 +142,8 @@ interface MessageOptions {
 
 ### MessageItem
 
+The close button uses the language of the component that sent the message. Messages from different locales can appear together in the same container.
+
 ```ts
 interface MessageItem {
     id: string
@@ -150,6 +152,7 @@ interface MessageItem {
     description?: string
     duration: number
     closable: boolean
+    closeLabel?: string
 }
 ```
 

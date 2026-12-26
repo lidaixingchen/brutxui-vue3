@@ -1,4 +1,5 @@
-import { getCurrentInstance, onUnmounted } from 'vue'
+import { getCurrentInstance, hasInjectionContext, onUnmounted } from 'vue'
+import { useLocale } from './useLocale'
 import { mountOverlay, type OverlayInstanceHandle } from '../lib/render-imperative'
 import { getWindow, isClient } from '../lib/env'
 import {
@@ -78,7 +79,7 @@ function ensureMounted(): void {
     registerBeforeUnload()
 }
 
-function addMessage(options: MessageOptions): () => void {
+function addMessage(options: MessageOptions, closeLabel?: string): () => void {
     // SSR 守卫：非客户端环境不写入全局 messageStore，也不启动定时器，避免跨请求共享与定时器堆积
     if (!isClient) return () => {}
 
@@ -92,6 +93,7 @@ function addMessage(options: MessageOptions): () => void {
         description: options.description,
         duration: options.duration ?? DEFAULT_MESSAGE_DURATION_MS,
         closable: options.closable ?? true,
+        closeLabel,
     }
 
     appendMessage(item)
@@ -124,24 +126,26 @@ export function useMessage(): UseMessageReturn {
         })
     }
 
+    // 全局容器可同时展示来自不同语言环境的消息，关闭名称与消息正文一起确定。
+    const locale = hasInjectionContext() ? useLocale() : undefined
     function show(options: MessageOptions): () => void {
-        return addMessage(options)
+        return addMessage(options, locale?.t('message.close'))
     }
 
     function info(title: string, description?: string): () => void {
-        return addMessage({ type: 'info', title, description })
+        return show({ type: 'info', title, description })
     }
 
     function success(title: string, description?: string): () => void {
-        return addMessage({ type: 'success', title, description })
+        return show({ type: 'success', title, description })
     }
 
     function warning(title: string, description?: string): () => void {
-        return addMessage({ type: 'warning', title, description })
+        return show({ type: 'warning', title, description })
     }
 
     function error(title: string, description?: string): () => void {
-        return addMessage({ type: 'error', title, description })
+        return show({ type: 'error', title, description })
     }
 
     return { show, info, success, warning, error }

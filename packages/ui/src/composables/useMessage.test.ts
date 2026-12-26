@@ -1,4 +1,8 @@
 import { mount } from '@vue/test-utils'
+import { nextTick, ref } from 'vue'
+import { en } from '../locales/en'
+import { zhCN } from '../locales/zh-CN'
+import { LOCALE_INJECTION_KEY } from './useLocale'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useMessage, messageStore, removeMessage, destroyFallback } from './useMessage'
 import MessageContainer from '../components/message/MessageContainer.vue'
@@ -127,6 +131,27 @@ describe('MessageContainer', () => {
 
     afterEach(() => {
         destroyFallback()
+    })
+
+    it('同一容器中的消息使用各自发出时的关闭名称', async () => {
+        const locale = ref(en)
+        const host = mount({
+            setup() {
+                const message = useMessage()
+                message.info('Report ready')
+                locale.value = zhCN
+                message.show({ title: '报告已生成' })
+                return () => null
+            },
+        }, { global: { provide: { [LOCALE_INJECTION_KEY]: locale } } })
+        host.unmount()
+        await nextTick()
+
+        const buttons = document.querySelectorAll('[data-brutx-portal="message"] button')
+        expect(Array.from(buttons, button => button.getAttribute('aria-label'))).toEqual([
+            en.message.close,
+            zhCN.message.close,
+        ])
     })
 
     it('正确为 error 消息设置 alert/assertive，为普通消息设置 status/polite', async () => {
