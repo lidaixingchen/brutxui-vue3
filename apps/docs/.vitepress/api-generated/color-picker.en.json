@@ -1244,13 +1244,90 @@
             ],
             "references": []
           },
-          "description": "Confirms a valid color or empty value on Enter, or on blur with `confirmOnBlur` enabled. Invalid text is restored to the current color.",
+          "description": "Confirms a valid color or empty value on Enter, or on blur with `confirmOnBlur` enabled. Invalid input reverts to the current color by default. Disable `confirmOnBlur` to keep the text for correction.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/color-picker/ColorPickerInput.vue"
           },
           "origin": "declared",
           "nullable": false
+        },
+        {
+          "id": "api-component_3Acolor_2Dpicker_2FColorPickerInput-events-invalid",
+          "name": "invalid",
+          "kind": "events",
+          "type": {
+            "text": "[text: string]",
+            "literals": [],
+            "references": []
+          },
+          "description": "Emits the current text when confirmation fails so you can display a correction hint.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/color-picker/ColorPickerInput.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
+          "id": "api-component_3Acolor_2Dpicker_2FColorPickerInput-exposes-isInvalid",
+          "name": "isInvalid",
+          "kind": "exposes",
+          "type": {
+            "text": "boolean",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "True when the text is nonempty and cannot be parsed as a color.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/color-picker/ColorPickerInput.vue",
+            "line": 126
+          },
+          "origin": "declared",
+          "nullable": false,
+          "readonly": true
+        },
+        {
+          "id": "api-component_3Acolor_2Dpicker_2FColorPickerInput-exposes-focus",
+          "name": "focus",
+          "kind": "exposes",
+          "type": {
+            "text": "() => void",
+            "literals": [],
+            "references": []
+          },
+          "description": "Focuses the color input.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/color-picker/ColorPickerInput.vue",
+            "line": 126
+          },
+          "origin": "declared",
+          "nullable": false,
+          "readonly": false
+        },
+        {
+          "id": "api-component_3Acolor_2Dpicker_2FColorPickerInput-exposes-reset",
+          "name": "reset",
+          "kind": "exposes",
+          "type": {
+            "text": "() => void",
+            "literals": [],
+            "references": []
+          },
+          "description": "Restores the input from the bound color and retains the published preview.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/color-picker/ColorPickerInput.vue",
+            "line": 126
+          },
+          "origin": "declared",
+          "nullable": false,
+          "readonly": false
         }
       ]
     },
@@ -1276,7 +1353,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/color-picker/ColorPickerPanel.vue",
-            "line": 25
+            "line": 26
           },
           "origin": "declared",
           "required": false,
@@ -1318,7 +1395,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/color-picker/ColorPickerPanel.vue",
-            "line": 26
+            "line": 27
           },
           "origin": "declared",
           "required": false,
@@ -1353,7 +1430,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/color-picker/ColorPickerPanel.vue",
-            "line": 27
+            "line": 28
           },
           "origin": "declared",
           "required": false,
@@ -1391,7 +1468,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/color-picker/ColorPickerPanel.vue",
-            "line": 28
+            "line": 29
           },
           "origin": "declared",
           "required": false,
@@ -1426,7 +1503,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/color-picker/ColorPickerPanel.vue",
-            "line": 29
+            "line": 30
           },
           "origin": "declared",
           "required": false,
@@ -1458,7 +1535,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/color-picker/ColorPickerPanel.vue",
-            "line": 30
+            "line": 31
           },
           "origin": "declared",
           "required": false,
@@ -1493,7 +1570,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/color-picker/ColorPickerPanel.vue",
-            "line": 31
+            "line": 32
           },
           "origin": "declared",
           "required": false,
@@ -1525,7 +1602,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/color-picker/ColorPickerPanel.vue",
-            "line": 32
+            "line": 33
           },
           "origin": "declared",
           "required": false,
@@ -1557,7 +1634,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/color-picker/ColorPickerPanel.vue",
-            "line": 33
+            "line": 34
           },
           "origin": "declared",
           "required": false,
@@ -1592,7 +1669,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/color-picker/ColorPickerPanel.vue",
-            "line": 34
+            "line": 35
           },
           "origin": "declared",
           "required": false,
@@ -1627,7 +1704,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/color-picker/ColorPickerPanel.vue",
-            "line": 35
+            "line": 36
           },
           "origin": "declared",
           "required": false,
@@ -1669,7 +1746,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/color-picker/ColorPickerPanel.vue",
-            "line": 36
+            "line": 37
           },
           "origin": "declared",
           "required": false,

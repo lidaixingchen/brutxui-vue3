@@ -61,7 +61,13 @@ const content = {
             },
             events: {
                 'update:modelValue': { zh: '输入值为空或解析为有效颜色时发出；无效文本不会更新颜色值。', en: 'Emitted when the input is empty or contains a valid color; invalid text does not update the color value.' },
-                confirm: { zh: '按 Enter 确认有效颜色或空值。启用 `confirmOnBlur` 时，失焦也会确认。无效文本会恢复为当前颜色。', en: 'Confirms a valid color or empty value on Enter, or on blur with `confirmOnBlur` enabled. Invalid text is restored to the current color.' },
+                invalid: { zh: '确认无效色值时发出当前输入文本，方便显示修正提示。', en: 'Emits the current text when confirmation fails so you can display a correction hint.' },
+                confirm: { zh: '按 Enter 确认有效颜色或空值。启用 `confirmOnBlur` 时，失焦也会确认。无效文本默认恢复为当前颜色，关闭 `confirmOnBlur` 时保留以便修正。', en: 'Confirms a valid color or empty value on Enter, or on blur with `confirmOnBlur` enabled. Invalid input reverts to the current color by default. Disable `confirmOnBlur` to keep the text for correction.' },
+            },
+            exposes: {
+                isInvalid: { zh: '当前文本有内容且无法解析为颜色时为真。', en: 'True when the text is nonempty and cannot be parsed as a color.' },
+                focus: { zh: '将焦点移到色值输入框。', en: 'Focuses the color input.' },
+                reset: { zh: '用当前绑定的颜色重新填充输入框，保留已发布的预览值。', en: 'Restores the input from the bound color and retains the published preview.' },
             },
         },
         ColorPickerPanel: {

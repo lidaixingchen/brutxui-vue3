@@ -327,6 +327,7 @@ export const zhCN: Locale = {
         presets: '预设颜色',
         history: '历史记录',
         clearHistory: '清空历史',
+        invalidColor: '请输入有效的 HEX、RGB 或 HSL 色值。',
         hex: 'HEX',
         rgb: 'RGB',
         hsl: 'HSL',

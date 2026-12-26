@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import { canHandleSelectionKey } from '@/lib/selection-keyboard'
 import { useLocale } from '@/composables/useLocale'
 import { cn } from '@/lib/utils'
@@ -27,9 +27,11 @@ const props = withDefaults(defineProps<ColorPickerInputProps>(), {
 const emit = defineEmits<{
     'update:modelValue': [value: string | null]
     confirm: [value: string | null]
+    invalid: [text: string]
 }>()
 
 const { t } = useLocale()
+const field = useTemplateRef<HTMLInputElement>('field')
 const text = ref('')
 
 function formatToProp(color: string): string | null {
@@ -86,7 +88,8 @@ function handleInput(event: Event) {
 function finishInput(confirm: boolean) {
     const normalized = text.value ? formatToProp(text.value) : null
     if (text.value && normalized === null) {
-        syncFromModel()
+        if (confirm) emit('invalid', text.value)
+        if (props.confirmOnBlur) syncFromModel()
         return
     }
     text.value = normalized ?? ''
@@ -109,10 +112,23 @@ function handleKeydown(event: KeyboardEvent) {
         finishInput(true)
     }
 }
+
+function focus() {
+    field.value?.focus()
+}
+
+function reset() {
+    suppressBlur = false
+    lastEmitted = undefined
+    syncFromModel()
+}
+
+defineExpose({ isInvalid, focus, reset })
 </script>
 
 <template>
     <input
+        ref="field"
         type="text"
         :value="text"
         :aria-label="ariaLabel"

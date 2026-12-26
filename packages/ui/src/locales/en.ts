@@ -327,6 +327,7 @@ export const en: Locale = {
         presets: 'Presets',
         history: 'History',
         clearHistory: 'Clear history',
+        invalidColor: 'Enter a valid HEX, RGB, or HSL color.',
         hex: 'HEX',
         rgb: 'RGB',
         hsl: 'HSL',

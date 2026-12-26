@@ -98,6 +98,8 @@ const ICON_SIZE_CLASSES = {
 } as const
 
 const showClear = computed(() => props.clearable && !!displayValue.value && !props.disabled)
+// 浮层跟随静止的布局框，按钮保留悬停和按下位移。
+const anchor = useTemplateRef<HTMLDivElement>('anchor')
 const trigger = useTemplateRef<HTMLButtonElement>('trigger')
 const valueLabel = useTemplateRef<HTMLElement>('valueLabel')
 const clearSlot = useTemplateRef<HTMLElement>('clearSlot')
@@ -161,7 +163,7 @@ const presetsForPanel = computed<string[] | readonly ColorPreset[] | undefined>(
 <template>
     <input v-if="name" type="hidden" :name="name" :value="(modelValue === undefined ? displayValue : modelValue) ?? ''" :disabled="disabled">
     <PopoverRoot v-model:open="open">
-        <div class="grid w-full min-w-0 grid-cols-1">
+        <div ref="anchor" class="grid w-full min-w-0 grid-cols-1">
             <div :class="controlClasses">
                 <PopoverTrigger :id="id" as-child>
                     <button
@@ -222,6 +224,7 @@ const presetsForPanel = computed<string[] | readonly ColorPreset[] | undefined>(
         <PopoverContent
             v-if="!disabled"
             as-child
+            :reference="anchor ?? undefined"
             :title="resolvedPanelAriaLabel"
             class="w-auto overflow-visible p-0 border-none shadow-none bg-transparent"
             align="start"

@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import { canHandleSelectionKey } from '@/lib/selection-keyboard'
 import { cn } from '@/lib/utils'
+import { scrollIntoView } from '@/lib/env'
 import { revealPanelFocus } from '@/lib/focus-visibility'
 import { type ColorPreset, DEFAULT_COLOR_PRESETS } from '@/lib/default-presets'
 import { HSV_PERCENT_PRECISION, HUE_DEGREES, HSV_COMPONENT_MAX, ALPHA_PRECISION } from '@/lib/defaults'
@@ -58,6 +59,21 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useLocale()
+const colorInput = useTemplateRef<InstanceType<typeof ColorPickerInput>>('colorInput')
+const inputGroup = useTemplateRef<HTMLDivElement>('inputGroup')
+const errorId = `color-input-error-${useId()}`
+const errorVisible = ref(false)
+
+watch(() => colorInput.value?.isInvalid, invalid => {
+    if (!invalid) errorVisible.value = false
+})
+
+async function showInputError() {
+    errorVisible.value = true
+    await nextTick()
+    colorInput.value?.focus()
+    if (inputGroup.value) scrollIntoView(inputGroup.value, { block: 'nearest', inline: 'nearest', behavior: 'instant' })
+}
 
 const resolvedPresetsLabel = computed(() => props.presetsLabel ?? t('colorPicker.presets'))
 const resolvedHistoryLabel = computed(() => t('colorPicker.history'))
@@ -98,6 +114,7 @@ function publishValue(value: string | null) {
 }
 
 function publishPreview() {
+    if (colorInput.value?.isInvalid) colorInput.value.reset()
     const value = formattedValue.value
     if (value === previewValue) return
     previewValue = value
@@ -114,7 +131,17 @@ const shownHistory = computed(() => props.showAlpha
     ? history.value
     : [...new Set(history.value.flatMap(color => effectiveHex(color) ?? []))])
 
+function requestConfirmation() {
+    if (colorInput.value?.isInvalid) {
+        void showInputError()
+        return
+    }
+    confirmSelection()
+}
+
 function confirmSelection() {
+    // 选取同色或清除空值时，modelValue 可能不变，仍需结束文本编辑。
+    if (colorInput.value?.isInvalid) colorInput.value.reset()
     const value = formattedValue.value
     const alreadyPublished = value === previewValue
     previewValue = undefined
@@ -294,7 +321,7 @@ function handleSliderKeydown(target: DragSession['target'], event: KeyboardEvent
     const { key, shiftKey } = event
     if (key === 'Enter') {
         event.preventDefault()
-        confirmSelection()
+        requestConfirmation()
         return
     }
     const increase = key === 'ArrowRight' || key === 'ArrowUp'
@@ -447,17 +474,32 @@ function handleSliderKeydown(target: DragSession['target'], event: KeyboardEvent
 
         <div class="grid shrink-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-3 pt-4 @max-3xs/color-picker:gap-2 @md/color-picker:grid-cols-[auto_minmax(0,1fr)_auto]">
             <div :class="footerPreviewClasses" :style="previewStyle" />
-            <ColorPickerInput
+            <div
                 v-if="showInput"
+                ref="inputGroup"
                 class="col-span-2 row-start-1 min-w-0 @md/color-picker:col-span-1 @md/color-picker:col-start-2"
-                :model-value="formattedValue"
-                :format="format"
-                :show-alpha="showAlpha"
-                :aria-label="t(`colorPicker.${format}`)"
-                :confirm-on-blur="false"
-                @update:model-value="handleInputUpdate"
-                @confirm="handleInputConfirm"
-            />
+            >
+                <ColorPickerInput
+                    ref="colorInput"
+                    :aria-describedby="errorVisible ? errorId : undefined"
+                    :model-value="formattedValue"
+                    :format="format"
+                    :show-alpha="showAlpha"
+                    :aria-label="t(`colorPicker.${format}`)"
+                    :confirm-on-blur="false"
+                    @update:model-value="handleInputUpdate"
+                    @confirm="handleInputConfirm"
+                    @invalid="showInputError"
+                />
+                <p
+                    v-if="errorVisible"
+                    :id="errorId"
+                    role="alert"
+                    class="mt-2 border-s-4 border-brutal-destructive ps-2 text-sm font-bold text-brutal-fg text-balance wrap-anywhere"
+                >
+                    {{ t('colorPicker.invalidColor') }}
+                </p>
+            </div>
 
             <div v-if="clearable || showInput" :class="footerActionClasses">
                 <Button
@@ -473,7 +515,7 @@ function handleSliderKeydown(target: DragSession['target'], event: KeyboardEvent
                     variant="primary"
                     size="sm"
                     type="button"
-                    @click="confirmSelection"
+                    @click="requestConfirmation"
                 >
                     {{ resolvedConfirmLabel }}
                 </Button>

@@ -50,7 +50,7 @@ The trigger name follows this precedence: `ariaLabelledby`, explicit `ariaLabel`
 
 ### Specifying Color Format
 
-The input in the panel uses the current format as its accessible name. For a standalone `ColorPickerInput`, provide a visible `<label>` or `ariaLabel`. The localized format name in `title` serves as a fallback.
+The input in the panel uses the current format as its accessible name. A standalone `ColorPickerInput` restores the bound color on Enter or blur for invalid input. Set `:confirm-on-blur="false"` to keep the text for correction. Provide a visible `<label>` or `ariaLabel`. The localized format name in `title` serves as a fallback.
 
 Supports `hex` (default), `rgb`, and `hsl` formats. `modelValue` outputs in the corresponding format.
 
@@ -279,7 +279,7 @@ function setPickerOpen(open) {
 
 The picker skips key events during text composition, canceled key events, and modified shortcuts for color adjustments and confirmation. Hold `Shift` with an arrow key for larger steps.
 
-Entering a valid color in the panel emits a live `update:modelValue` preview. Press Enter in the text field or on a slider, click Confirm, or select a swatch to commit the selection and emit one `change`. Clearing commits `null`. Moving focus out of the text field formats the input. Escape closes the panel without emitting `change` or writing history. The parent retains any preview it has accepted through `v-model`.
+Entering a valid color in the panel emits a live `update:modelValue` preview. Press Enter in the text field or on a slider, click Confirm, or select a swatch to commit the selection and emit one `change`. Clearing commits `null`. Moving focus out of the text field formats valid input. Confirming an incomplete color keeps the text and focuses the field. Finish typing, adjust a slider or the color area, pick a swatch, or clear the color. Escape closes the panel without emitting `change` or writing history. The parent retains any preview it has accepted through `v-model`.
 
 When vertical space is limited, the panel scrolls as a whole. Scroll down to reach the input and Confirm button, or use `Tab` and `Shift` + `Tab` to move between controls. The focused control scrolls into view.
 

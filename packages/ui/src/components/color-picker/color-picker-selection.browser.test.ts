@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { h, ref } from 'vue'
 import { mount } from '@/test/browser-mount'
@@ -16,6 +16,10 @@ const historySelection = page.getByRole('group', { name: '历史记录' })
 const trigger = page.getByRole('combobox')
 const input = page.getByRole('textbox')
 let wrapper: ReturnType<typeof mount> | undefined
+
+beforeAll(() => {
+    vi.mocked(Element.prototype.scrollIntoView).mockRestore()
+})
 
 afterEach(() => {
     wrapper?.unmount()
@@ -254,6 +258,66 @@ describe('ColorPicker final selection', () => {
         expect(update.mock.calls).toEqual([['#80ff00'], [selected]])
         expect(readHistory()).toEqual([selected, ...ORIGINAL_HISTORY])
         await expect.element(trigger).toHaveAttribute('aria-expanded', 'false')
+    })
+
+    it.each(['输入框', '确认按钮', '滑块'])('在%s确认时保留尚未完成的色值，修正后只提交一次', async target => {
+        const { change } = mountPicker()
+        await previewInput()
+        const unfinished = '#abcde'
+        await input.fill(unfinished)
+        if (target === '确认按钮') {
+            await page.getByRole('button', { name: '确认' }).click()
+        } else {
+            if (target === '滑块') (page.getByRole('slider', { name: '色相' }).element() as HTMLElement).focus()
+            await userEvent.keyboard('{Enter}')
+        }
+
+        await expect.element(trigger).toHaveAttribute('aria-expanded', 'true')
+        await expect.element(input).toHaveValue(unfinished)
+        await expect.element(input).toHaveFocus()
+        await expect.element(input).toHaveAttribute('aria-invalid', 'true')
+        const message = document.getElementById(input.element().getAttribute('aria-describedby')!)
+        expect(message?.textContent).toContain('HEX')
+        expect(change).not.toHaveBeenCalled()
+        expect(readHistory()).toEqual(ORIGINAL_HISTORY)
+
+        await input.fill(PRESET_COLOR)
+        await expect.element(input).not.toHaveAttribute('aria-describedby')
+        await userEvent.keyboard('{Enter}')
+        await expect.element(trigger).toHaveAttribute('aria-expanded', 'false')
+        expect(change.mock.calls).toEqual([[PRESET_COLOR]])
+        expect(readHistory()).toEqual([PRESET_COLOR, ...ORIGINAL_HISTORY])
+    })
+
+    it('低高度面板确认无效输入时让文本和提示一起滚入视野', async () => {
+        wrapper = mount(ColorPickerPanel, {
+            props: { modelValue: PREVIEW_COLOR, style: { '--reka-popover-content-available-height': '10rem' } },
+        })
+        const panel = page.getByRole('dialog').element()
+        expect(panel.scrollHeight).toBeGreaterThan(panel.clientHeight)
+        await input.fill('#12345')
+        await expect.element(input).not.toHaveAttribute('aria-describedby')
+        await userEvent.keyboard('{Enter}')
+        const hint = page.getByRole('alert')
+        await expect.element(hint).toHaveTextContent('HEX')
+        const visible = panel.getBoundingClientRect()
+        for (const element of [input.element(), hint.element()]) {
+            const bounds = element.getBoundingClientRect()
+            expect(bounds.top).toBeGreaterThanOrEqual(visible.top)
+            expect(bounds.bottom).toBeLessThanOrEqual(visible.bottom)
+        }
+    })
+
+    it('独立面板支持用相同的预设色覆盖未完成的输入', async () => {
+        const confirm = vi.fn()
+        wrapper = mount(ColorPickerPanel, {
+            props: { modelValue: PRESET_COLOR, presets: [PRESET_COLOR], showHistory: false, onConfirm: confirm },
+        })
+        await input.fill('#12')
+        await page.getByRole('button', { name: PRESET_COLOR, exact: true }).click()
+        await expect.element(input).toHaveValue(PRESET_COLOR)
+        await expect.element(input).toHaveAttribute('aria-invalid', 'false')
+        expect(confirm.mock.calls).toEqual([[PRESET_COLOR]])
     })
 
     it('组字、外层已处理的按键和组合快捷键保留原有预览与历史', async () => {

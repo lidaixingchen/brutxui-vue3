@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { commands, page, userEvent } from 'vitest/browser'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import { mount } from '@/test/browser-mount'
+import { floatingContentSideOffsets } from '@/lib/floating-content-variants'
 import '../../../dist/styles.css'
 import ColorPicker from './ColorPicker.vue'
 
@@ -24,6 +25,32 @@ afterEach(() => {
 })
 
 describe('ColorPicker trigger movement', () => {
+    it('按钮悬停和离开时按固定布局位置展开面板', async () => {
+        wrapper = mount({
+            render: () => h('div', { style: HOST_STYLE }, [
+                h('span', { style: POINTER_REST_STYLE }, '移出'),
+                h(ColorPicker, { modelValue: SELECTED_COLOR, showPresets: false, showHistory: false }),
+            ]),
+        })
+        const trigger = page.getByRole('combobox')
+        const rest = page.getByText('移出')
+        await rest.hover()
+        await settleMovement(wrapper.element)
+        const original = trigger.element().getBoundingClientRect()
+        await trigger.hover()
+        await settleMovement(wrapper.element)
+        expect(trigger.element().getBoundingClientRect().top).toBeLessThan(original.top)
+        await trigger.click()
+        const dialog = page.getByRole('dialog')
+        await expect.element(dialog).toBeVisible()
+        await settleMovement(dialog.element())
+        const gap = () => Math.round(dialog.element().getBoundingClientRect().top - original.bottom)
+        expect(gap()).toBe(floatingContentSideOffsets.popover)
+        await rest.hover()
+        await settleMovement(wrapper.element)
+        expect(gap()).toBe(floatingContentSideOffsets.popover)
+    })
+
     it.each(SIZES)('%s 在书写方向切换时始终将清除入口放在色值与箭头之间', async size => {
         const direction = ref('rtl')
         const update = vi.fn()

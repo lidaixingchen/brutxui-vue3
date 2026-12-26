@@ -392,6 +392,7 @@ export interface ColorPickerLocale {
     presets: string
     history: string
     clearHistory: string
+    invalidColor?: string
     hex: string
     rgb?: string
     hsl?: string

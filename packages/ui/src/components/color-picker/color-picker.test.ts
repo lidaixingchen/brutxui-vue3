@@ -699,6 +699,24 @@ describe('ColorPickerInput', () => {
         expect(input.attributes('aria-invalid')).toBe('true')
     })
 
+    it.each([true, false])('confirmOnBlur 为 %s 时无效颜色保留对应的编辑状态', async confirmOnBlur => {
+        const modelValue = '#cc8833'
+        const unfinished = '#abcde'
+        wrapper = mount(ColorPickerInput, { props: { modelValue, confirmOnBlur } })
+        const input = wrapper.get('input')
+        await input.setValue(unfinished)
+        await input.trigger('blur')
+        expect(input.element.value).toBe(confirmOnBlur ? modelValue : unfinished)
+        expect(input.attributes('aria-invalid')).toBe(String(!confirmOnBlur))
+        expect(wrapper.emitted('invalid')).toEqual(confirmOnBlur ? [[unfinished]] : undefined)
+        await input.setValue(unfinished)
+        await input.trigger('keydown', { key: 'Enter' })
+        expect(input.element.value).toBe(confirmOnBlur ? modelValue : unfinished)
+        expect(wrapper.emitted('invalid')?.at(-1)).toEqual([unfinished])
+        expect(wrapper.emitted('confirm')).toBeUndefined()
+        expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+    })
+
     it('emits confirm null when cleared and blurred', async () => {
         wrapper = mount(ColorPickerInput, {
             ...localeProvide,
