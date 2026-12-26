@@ -10,17 +10,56 @@ import DialogTitle from '../dialog/DialogTitle.vue'
 import Button from '../button/Button.vue'
 
 const source = 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22160%22 height=%2290%22/%3E'
+const wide = source.replace('160', '1280').replace('90', '720')
+const tall = source.replace('160', '720').replace('90', '1280')
 const previewScreens = [
     { width: 320, height: 620, fontSize: 24 },
     { width: 640, height: 320, fontSize: 18 },
 ]
 
+it.each(previewScreens)('$width × $height 旋转和翻转后保留整张图片，切图恢复原方向', async ({ width, height }) => {
+    const viewport = { width: innerWidth, height: innerHeight }
+    await page.viewport(width, height)
+    const wrapper = mount(Image, { props: { src: wide, preview: true, previewSrcList: [wide, tall] } })
+    try {
+        await page.getByRole('button', { name: '图片预览' }).click()
+        const canvas = page.getByTestId('image-viewer-canvas').element()
+        const image = page.getByTestId('image-viewer-img').element() as HTMLImageElement
+        async function expectFullImage(portrait: boolean) {
+            await image.decode()
+            await Promise.allSettled(image.getAnimations().map(animation => animation.finished))
+            await expect.poll(() => {
+                const frame = canvas.getBoundingClientRect()
+                const photo = image.getBoundingClientRect()
+                return (photo.height > photo.width) === portrait
+                    && photo.left >= frame.left && photo.right <= frame.right
+                    && photo.top >= frame.top && photo.bottom <= frame.bottom
+                    && frame.left >= 0 && frame.right <= innerWidth && frame.top >= 0 && frame.bottom <= innerHeight
+            }).toBe(true)
+        }
+
+        await expectFullImage(false)
+        await page.getByTestId('image-viewer-rotate-right').click()
+        await expectFullImage(true)
+        await page.getByTestId('image-viewer-flip').click()
+        await expectFullImage(true)
+        await userEvent.keyboard('{ArrowRight}')
+        await expect.element(image).toHaveAttribute('src', tall)
+        await expectFullImage(true)
+        await page.getByTestId('image-viewer-rotate-left').click()
+        await expectFullImage(false)
+        await page.viewport(height, width)
+        await expectFullImage(false)
+    } finally {
+        wrapper.unmount()
+        await page.viewport(viewport.width, viewport.height)
+    }
+})
+
 it.each(previewScreens)('$width × $height 下完整露出图片与预览操作', async ({ width, height, fontSize }) => {
     const viewport = { width: window.innerWidth, height: window.innerHeight }
     const root = document.documentElement
     const size = root.style.fontSize
-    const wide = source.replace('160', '1280').replace('90', '720')
-    const tall = source.replace('160', '720').replace('90', '1280')
     await page.viewport(width, height)
     root.style.fontSize = `${fontSize}px`
     const wrapper = mount(Image, {

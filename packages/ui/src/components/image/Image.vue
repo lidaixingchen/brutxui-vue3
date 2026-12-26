@@ -89,8 +89,10 @@ const currentIndex = ref(boundPreviewIndex(props.initialIndex))
 
 // 变换状态
 const previewImageRef = ref<HTMLImageElement | null>(null)
+const previewSize = shallowRef<{ width: number; height: number }>()
 const scale = ref(DEFAULT_SCALE)
 const rotate = ref(0)
+const isSideways = computed(() => rotate.value % (2 * QUARTER_TURN) !== 0)
 const isFlipped = ref(false)
 const offset = ref({ x: 0, y: 0 })
 
@@ -119,6 +121,18 @@ const imageStyle = computed(() => {
     }
 })
 
+function measurePreview() {
+    const image = previewImageRef.value
+    if (image) previewSize.value = { width: image.offsetWidth, height: image.offsetHeight }
+}
+
+const previewCanvasStyle = computed(() => {
+    if (!isSideways.value || !previewSize.value) return
+    // 旋转变换不参与布局，画布按图片实际排版后的宽高交换两条轴。
+    const { width, height } = previewSize.value
+    return { width: `${height}px`, height: `${width}px` }
+})
+
 const previewImageStyle = computed(() => {
     const scaleX = scale.value * (isFlipped.value ? -1 : 1)
     const scaleY = scale.value
@@ -129,7 +143,10 @@ const previewImageStyle = computed(() => {
 
 const previewImageClasses = computed(() =>
     cn(
-        'max-w-[min(100cqw,80vw)] max-h-[min(100cqh,70dvh)] select-none touch-none',
+        'shrink-0 select-none touch-none',
+        isSideways.value
+            ? 'max-w-(--viewer-height) max-h-(--viewer-width)'
+            : 'max-w-(--viewer-width) max-h-(--viewer-height)',
         drag.value
             ? 'cursor-grabbing'
             : 'cursor-grab transition-transform duration-100 ease-out motion-reduce:transition-none',
@@ -318,9 +335,8 @@ function constrainOffset(x: number, y: number) {
     const image = previewImageRef.value
     const canvas = image?.parentElement
     if (!image || !canvas) return { x: 0, y: 0 }
-    const isSideways = rotate.value % (2 * QUARTER_TURN) !== 0
-    const width = isSideways ? image.offsetHeight : image.offsetWidth
-    const height = isSideways ? image.offsetWidth : image.offsetHeight
+    const width = isSideways.value ? image.offsetHeight : image.offsetWidth
+    const height = isSideways.value ? image.offsetWidth : image.offsetHeight
     const maxX = Math.max(0, (width * scale.value - canvas.clientWidth) / 2)
     const maxY = Math.max(0, (height * scale.value - canvas.clientHeight) / 2)
     return {
@@ -335,16 +351,15 @@ function constrainCurrentOffset() {
     if (next.x !== current.x || next.y !== current.y) offset.value = next
 }
 
-watch([scale, rotate], constrainCurrentOffset)
+watch(isSideways, measurePreview, { flush: 'post' })
+watch([scale, rotate, previewSize], constrainCurrentOffset, { flush: 'post' })
 
 watch(previewImageRef, (image, _, onCleanup) => {
-    const canvas = image?.parentElement
     const Observer = getResizeObserverCtor()
-    if (!image || !canvas || !Observer) return
+    if (!image || !Observer) return
 
-    const observer = new Observer(constrainCurrentOffset)
+    const observer = new Observer(measurePreview)
     observer.observe(image)
-    observer.observe(canvas)
     onCleanup(() => observer.disconnect())
 }, { flush: 'post' })
 
@@ -607,7 +622,8 @@ const rootClasses = computed(() =>
                 <!-- 图片展示区域 -->
                 <div class="pointer-events-none col-span-full row-start-2 flex size-full min-h-0 min-w-0 items-center justify-center p-3 [container-type:size] landscape:col-start-2 landscape:col-end-3 landscape:row-start-1 landscape:row-end-3">
                     <div
-                        class="pointer-events-auto relative flex items-center justify-center border-4 border-brutal bg-brutal-bg rounded-brutal shadow-brutal-xl overflow-hidden p-2"
+                        class="pointer-events-auto relative flex box-content shrink-0 items-center justify-center border-4 border-brutal bg-brutal-bg rounded-brutal shadow-brutal-xl overflow-hidden p-2 [--viewer-width:min(100cqw,80vw)] [--viewer-height:min(100cqh,70dvh)]"
+                        :style="previewCanvasStyle"
                         data-testid="image-viewer-canvas"
                     >
                         <img
@@ -619,7 +635,7 @@ const rootClasses = computed(() =>
                             :style="previewImageStyle"
                             draggable="false"
                             @pointerdown="handleDragStart"
-                            @load="constrainCurrentOffset"
+                            @load="measurePreview"
                         >
                     </div>
                 </div>
