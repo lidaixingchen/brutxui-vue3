@@ -455,7 +455,7 @@
             "literals": [],
             "references": []
           },
-          "description": "滚动到指定条目索引；索引会限制在现有范围内，空列表或虚拟器尚不可用时不执行。",
+          "description": "滚动到指定条目，索引会限制在现有范围内。列表为空时忽略请求，虚拟器加载期间保留最后一次请求。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/virtual-scroll/VirtualScroll.vue"

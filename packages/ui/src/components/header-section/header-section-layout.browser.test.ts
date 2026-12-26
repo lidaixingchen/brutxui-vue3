@@ -120,6 +120,24 @@ describe.each([
     })
 })
 
+it('指针打开菜单时即使按钮未获得焦点，按 Esc 也回到菜单按钮', async () => {
+    mounted = mount(defineComponent({
+        setup: () => () => h('div', { style: { width: '24rem' } }, [
+            h(HeaderSection, { navItems: NAV_ITEMS }),
+        ]),
+    }))
+
+    const header = mounted.element.querySelector<HTMLElement>('header')!
+    const menu = mounted.element.querySelector<HTMLElement>('.header-section-menu-trigger')!
+    const dialog = page.getByRole('dialog')
+    header.focus()
+    menu.click()
+    await expect.element(dialog).toBeVisible()
+    await userEvent.keyboard('[Escape]')
+    await expect.element(dialog).not.toBeInTheDocument()
+    await expect.element(menu).toHaveFocus()
+})
+
 it('closes the mobile drawer and focuses the corresponding desktop item when its container widens', async () => {
     const width = ref('24rem')
     const primaryItem = NAV_ITEMS[0]

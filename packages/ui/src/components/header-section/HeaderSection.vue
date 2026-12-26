@@ -84,14 +84,14 @@ async function restoreNavigationFocus(event: Event) {
     const focusKey = drawerFocusKey
     drawerFocusKey = null
     const header = headerRef.value
-    if (!header || !isDesktopLayout()) return
+    if (!header) return
 
     event.preventDefault()
     // 焦点作用域发出事件时，抽屉焦点可能还没有随节点一同移除。
     await nextTick()
     if (navigationDrawerOpen.value || !header.isConnected) return
     const { activeElement, body } = header.ownerDocument
-    if (activeElement !== body && activeElement !== drawerTrigger.value?.$el) return
+    if (activeElement !== body && activeElement !== header && activeElement !== drawerTrigger.value?.$el) return
     if (!isDesktopLayout()) {
         drawerTrigger.value?.$el.focus()
         return

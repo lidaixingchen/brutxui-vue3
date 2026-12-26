@@ -38,6 +38,7 @@ const isAvailable = ref<boolean | null>(null)
 
 const virtualizerRef = shallowRef<VirtualizerInstance | null>(null)
 let pendingScrollIndex: number | undefined
+let dynamicJump: { index: number, top: number, endEmitted: boolean } | undefined
 
 const keyedItems = computed(() => {
     const itemKey = props.itemKey
@@ -59,15 +60,27 @@ import('@tanstack/vue-virtual')
         const { Virtualizer, observeElementRect, observeElementOffset, elementScroll } = mod
         const scrollToOffset: typeof elementScroll = (offset, options, instance) => {
             elementScroll(offset, options, instance)
-            if (options.adjustments && instance.scrollElement) {
+            if (dynamicJump && instance.scrollElement) dynamicJump.top = instance.scrollElement.scrollTop
+            if ((options.adjustments || dynamicJump?.endEmitted) && instance.scrollElement) {
                 // 条目测量只修正视口的位置，仍由 scroll 事件报告实际偏移。
                 previousScrollTop = instance.scrollElement.scrollTop
             }
         }
 
+        const observeOffset: typeof observeElementOffset = (instance, notify) =>
+            observeElementOffset(instance, (offset, scrolling) => {
+                // 用户滚动到别处后交还控制权。触屏惯性结束时，虚拟器还可能补偿视口上方的行高。
+                if (dynamicJump && offset !== dynamicJump.top) dynamicJump = undefined
+                notify(offset, scrolling)
+                if (!scrolling && dynamicJump?.top === offset) {
+                    instance.scrollToIndex(dynamicJump.index)
+                    dynamicJump = undefined
+                }
+            })
+
         const getOptions = () => ({
             observeElementRect,
-            observeElementOffset,
+            observeElementOffset: observeOffset,
             scrollToFn: scrollToOffset,
             count: props.items.length,
             getItemKey: keyedItems.value?.getItemKey,
@@ -97,6 +110,7 @@ import('@tanstack/vue-virtual')
         stopWatchOptions = watch(
             [() => props.items.length, () => props.itemHeight, () => props.overscan, () => props.dynamicHeight, keyedItems],
             ([, itemHeight, , dynamicHeight, keyed], [, previousItemHeight, , previousDynamicHeight, previousKeyed]) => {
+                dynamicJump = undefined
                 virtualizer.setOptions({
                     ...getOptions(),
                     onChange: () => {
@@ -167,6 +181,7 @@ function handleScroll() {
 
     if (isNearEnd && scrolledVertically && !clampedByResize && !hasEmittedScrollEnd) {
         hasEmittedScrollEnd = true
+        if (dynamicJump) dynamicJump.endEmitted = true
         emit('scroll-end')
     }
 }
@@ -235,12 +250,18 @@ const rootClasses = computed(() =>
 )
 
 function scrollToIndex(index: number) {
+    dynamicJump = undefined
     const itemCount = props.items.length
     pendingScrollIndex = itemCount && !virtualizerRef.value ? index : undefined
     if (!itemCount || !virtualizerRef.value) return
 
     const clampedIndex = Math.max(0, Math.min(index, itemCount - 1))
+    const viewport = parentRef.value
+    const top = viewport?.scrollTop
     virtualizerRef.value.scrollToIndex(clampedIndex)
+    if (props.dynamicHeight && viewport && viewport.scrollTop !== top) {
+        dynamicJump = { index: clampedIndex, top: viewport.scrollTop, endEmitted: false }
+    }
 }
 
 function measureElement(el: Element | null) {

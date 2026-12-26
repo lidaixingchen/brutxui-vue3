@@ -455,7 +455,7 @@
             "literals": [],
             "references": []
           },
-          "description": "Scrolls to an item index. The index is clamped to the available range; it does nothing for an empty list or before the virtualizer is available.",
+          "description": "Scrolls to an item, clamping the index to the available range. Empty lists ignore requests. While the virtualizer loads, the latest request is queued.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/virtual-scroll/VirtualScroll.vue"

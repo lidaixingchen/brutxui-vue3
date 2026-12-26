@@ -84,8 +84,8 @@ const content = {
             },
             "exposes": {
                 "scrollToIndex": {
-                    "zh": "滚动到指定条目索引；索引会限制在现有范围内，空列表或虚拟器尚不可用时不执行。",
-                    "en": "Scrolls to an item index. The index is clamped to the available range; it does nothing for an empty list or before the virtualizer is available."
+                    "zh": "滚动到指定条目，索引会限制在现有范围内。列表为空时忽略请求，虚拟器加载期间保留最后一次请求。",
+                    "en": "Scrolls to an item, clamping the index to the available range. Empty lists ignore requests. While the virtualizer loads, the latest request is queued."
                 },
                 "measureElement": {
                     "zh": "将指定 DOM 元素交给虚拟器测量；元素为 null 或虚拟器未就绪时不执行。",
