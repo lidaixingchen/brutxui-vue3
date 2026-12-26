@@ -201,6 +201,10 @@ it('关联晚于触发器挂载的弹层并跟随按钮 ID 变化', async () => 
         id.value = 'renamed-mounted-trigger'
         await expect.poll(() => trigger.id).toBe('renamed-mounted-trigger')
         await expectNamedDialog(trigger, '先挂载的触发器')
+        showContent.value = false
+        await expect.poll(() => trigger.getAttribute('aria-controls')).toBeNull()
+        showContent.value = true
+        await expectNamedDialog(trigger, '先挂载的触发器')
     } finally {
         wrapper.unmount()
     }

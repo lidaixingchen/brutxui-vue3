@@ -116,6 +116,26 @@ describe.each(variants)('$name 面板关联', variant => {
         expect(trigger().getAttribute('aria-controls')).toBeNull()
     })
 
+    it('单独卸载内容时释放自动关联，重新挂载时恢复', async () => {
+        const { Root, Trigger, Title, Description, Content } = variant
+        const present = ref(true)
+        mounted = mount(defineComponent(() => () => h(Root, { open: true }, () => [
+            h(Trigger, null, () => '打开设置'),
+            present.value ? h(Content, null, () => [
+                h(Title, null, () => '设置'),
+                h(Description, null, () => '编辑设置'),
+                Content === AlertDialogContent ? h(AlertDialogCancel, null, () => '取消') : null,
+            ]) : null,
+        ])))
+        const trigger = mounted.element.querySelector<HTMLElement>('[aria-haspopup="dialog"]')!
+        const target = () => document.getElementById(trigger.getAttribute('aria-controls') ?? '')
+        await expect.poll(target).not.toBeNull()
+        present.value = false
+        await expect.poll(() => trigger.getAttribute('aria-controls')).toBeNull()
+        present.value = true
+        await expect.poll(target).not.toBeNull()
+    })
+
     it('保留调用方指定的关联', async () => {
         const { trigger, suffix, details, check } = renderPanel(variant, true)
         await userEvent.click(trigger)

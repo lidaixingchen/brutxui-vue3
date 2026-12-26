@@ -3,7 +3,7 @@ import { toRef, useTemplateRef, watch, type Ref } from 'vue'
 import { getMutationObserverCtor } from './env'
 import { beginModalFocus } from './focus-visibility'
 import { useModalOverlayLayer } from './overlay-layer'
-import { observePanelTrigger } from './panel-trigger'
+import { bindPanelTrigger } from './panel-trigger'
 import { usePortalThemeInheritance } from './portal-theme'
 
 /** 仅接管原语生成的引用，显式指定的外部关联由调用方维护。 */
@@ -50,7 +50,7 @@ export function useDialogPortal(zIndex?: Readonly<Ref<number | undefined>>) {
                 bindReference(panel, 'aria-describedby', dialog.descriptionId,
                     () => memberId(panel, '[data-dialog-description]', dialog.descriptionId)),
             ]
-            if (trigger) links.push(bindReference(trigger, 'aria-controls', dialog.contentId, () => panel.id || null))
+            if (trigger) links.push(bindPanelTrigger(dialog, trigger, () => panel.id))
 
             const sync = () => links.forEach(link => link.sync())
             const Observer = getMutationObserverCtor()
@@ -60,11 +60,9 @@ export function useDialogPortal(zIndex?: Readonly<Ref<number | undefined>>) {
                 childList: true,
                 attributeFilter: ['id', 'aria-labelledby', 'aria-describedby'],
             })
-            const triggerObserver = trigger ? observePanelTrigger(dialog, trigger, sync) : undefined
             sync()
             onCleanup(() => {
                 observer?.disconnect()
-                triggerObserver?.disconnect()
                 links.forEach(link => link.release())
             })
         }, { flush: 'post' })

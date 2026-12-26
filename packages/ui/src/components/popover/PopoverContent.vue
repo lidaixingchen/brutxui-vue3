@@ -12,7 +12,7 @@ import { getMutationObserverCtor, requestAnimationFrame, scrollIntoView } from '
 import { floatingContentSideOffsets } from '@/lib/floating-content-variants'
 import { popoverContentVariants } from './popover-variants'
 import { useFloatingOverlay } from '@/lib/overlay-layer'
-import { observePanelTrigger } from '@/lib/panel-trigger'
+import { bindPanelTrigger } from '@/lib/panel-trigger'
 
 defineOptions({ inheritAttrs: false })
 
@@ -49,43 +49,19 @@ const rootContext = injectPopoverRootContext()
 const triggerId = ref<string>()
 const contentId = ref<string>()
 
-watch([rootContext.triggerElement, rootContext.open], ([element, open], _, onCleanup) => {
+watch([rootContext.triggerElement, rootContext.open], ([element], _, onCleanup) => {
     triggerId.value = undefined
     if (!element) return
 
-    let assignedTarget: string | undefined
-    const releaseTarget = () => {
-        if (assignedTarget && element.getAttribute('aria-controls') === assignedTarget) {
-            element.removeAttribute('aria-controls')
-        }
-        assignedTarget = undefined
-    }
-    const syncTrigger = () => {
+    const trigger = bindPanelTrigger(rootContext, element, () => contentId.value, () => {
         // 插槽可以显式清除继承的 ID。此时用原语的稳定 ID 补齐引用。
         if (!element.id && rootContext.triggerId) element.id = rootContext.triggerId
         triggerId.value = element.id || undefined
-
-        // 组合框等控件可以直接指向面板内的列表，仅同步由弹层管理的目标。
-        const target = element.getAttribute('aria-controls')
-        if (target && target !== rootContext.contentId && target !== assignedTarget) {
-            assignedTarget = undefined
-            return
-        }
-        const id = open ? contentId.value : undefined
-        if (!id) {
-            releaseTarget()
-        } else if (target !== id) {
-            element.setAttribute('aria-controls', id)
-            assignedTarget = id
-        }
-    }
-
-    const stop = watch(contentId, syncTrigger, { immediate: true, flush: 'post' })
-    const observer = observePanelTrigger(rootContext, element, syncTrigger)
+    })
+    const stop = watch(contentId, trigger.sync, { immediate: true, flush: 'post' })
     onCleanup(() => {
         stop()
-        observer?.disconnect()
-        releaseTarget()
+        trigger.release()
     })
 }, { immediate: true, flush: 'post' })
 
