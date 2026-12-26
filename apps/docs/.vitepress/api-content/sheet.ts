@@ -1,3 +1,4 @@
+import { panelAttributes } from '../api-panel-attributes'
 import type { ApiContent } from '../api-types'
 
 const content = {
@@ -5,6 +6,7 @@ const content = {
     members: {
         SheetContent: {
             props: {
+                ...panelAttributes,
                 side: { zh: '面板从视口哪一侧滑入，控制定位、边框与过渡方向；left 时内置关闭按钮位于左上角，其余方向位于右上角。', en: 'The viewport edge from which the panel enters, controlling position, border, and transition direction. The close button is top-left for left and top-right otherwise.' },
                 class: { zh: '合并到浮动内容面板的 CSS 类；其余属性和监听器通过 $attrs 传给 Reka UI DialogContent。', en: 'CSS classes merged onto the floating content panel. Other attributes and listeners are forwarded through $attrs to Reka UI DialogContent.' },
             },

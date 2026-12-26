@@ -15,7 +15,7 @@
           "name": "variant",
           "kind": "props",
           "type": {
-            "text": "NonNullable<\"default\" | \"ghost\" | \"primary\" | \"secondary\" | \"success\" | \"danger\" | \"accent\" | \"outline\" | \"link\" | null | undefined> | undefined",
+            "text": "NonNullable<\"default\" | \"ghost\" | \"primary\" | \"secondary\" | \"success\" | \"danger\" | \"link\" | \"accent\" | \"outline\" | null | undefined> | undefined",
             "displayText": "\"accent\" | \"danger\" | \"default\" | \"ghost\" | \"link\" | \"outline\" | \"primary\" | \"secondary\" | \"success\" | undefined",
             "literals": [
               "\"accent\"",
@@ -2854,177 +2854,6 @@
           }
         },
         {
-          "id": "api-component_3Abutton_2FButton-props-autofocus",
-          "name": "autofocus",
-          "kind": "props",
-          "type": {
-            "text": "Booleanish | undefined",
-            "literals": [
-              "\"false\"",
-              "\"true\"",
-              "false",
-              "true"
-            ],
-            "references": []
-          },
-          "description": "Asks the browser to focus this button when the page loads.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/button/Button.vue"
-          },
-          "origin": "fallthrough",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
-          "id": "api-component_3Abutton_2FButton-props-formaction",
-          "name": "formaction",
-          "kind": "props",
-          "type": {
-            "text": "string | undefined",
-            "literals": [],
-            "references": []
-          },
-          "description": "The destination URL used when this button submits its form, overriding the form action.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/button/Button.vue"
-          },
-          "origin": "fallthrough",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
-          "id": "api-component_3Abutton_2FButton-props-formenctype",
-          "name": "formenctype",
-          "kind": "props",
-          "type": {
-            "text": "string | undefined",
-            "literals": [],
-            "references": []
-          },
-          "description": "The data encoding used when this button submits its form, overriding the form enctype.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/button/Button.vue"
-          },
-          "origin": "fallthrough",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
-          "id": "api-component_3Abutton_2FButton-props-formmethod",
-          "name": "formmethod",
-          "kind": "props",
-          "type": {
-            "text": "string | undefined",
-            "literals": [],
-            "references": []
-          },
-          "description": "The submission method used by this button, overriding the form method.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/button/Button.vue"
-          },
-          "origin": "fallthrough",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
-          "id": "api-component_3Abutton_2FButton-props-formnovalidate",
-          "name": "formnovalidate",
-          "kind": "props",
-          "type": {
-            "text": "Booleanish | undefined",
-            "literals": [
-              "\"false\"",
-              "\"true\"",
-              "false",
-              "true"
-            ],
-            "references": []
-          },
-          "description": "Skips browser constraint validation when this button submits its form.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/button/Button.vue"
-          },
-          "origin": "fallthrough",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
-          "id": "api-component_3Abutton_2FButton-props-formtarget",
-          "name": "formtarget",
-          "kind": "props",
-          "type": {
-            "text": "string | undefined",
-            "literals": [],
-            "references": []
-          },
-          "description": "Selects the browsing context that displays this button’s form response, overriding the form target.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/button/Button.vue"
-          },
-          "origin": "fallthrough",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
-          "id": "api-component_3Abutton_2FButton-props-name",
-          "name": "name",
-          "kind": "props",
-          "type": {
-            "text": "string | undefined",
-            "literals": [],
-            "references": []
-          },
-          "description": "The field name included in form data with value when this button is the submitter.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/button/Button.vue"
-          },
-          "origin": "fallthrough",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
           "id": "api-component_3Abutton_2FButton-props-innerHTML",
           "name": "innerHTML",
           "kind": "props",
@@ -3937,7 +3766,7 @@
           "name": "inputmode",
           "kind": "props",
           "type": {
-            "text": "\"none\" | \"search\" | \"text\" | \"tel\" | \"url\" | \"email\" | \"numeric\" | \"decimal\" | undefined",
+            "text": "\"search\" | \"none\" | \"text\" | \"tel\" | \"url\" | \"email\" | \"numeric\" | \"decimal\" | undefined",
             "literals": [
               "\"decimal\"",
               "\"email\"",
@@ -4089,7 +3918,7 @@
           "name": "aria-autocomplete",
           "kind": "props",
           "type": {
-            "text": "\"none\" | \"both\" | \"inline\" | \"list\" | undefined",
+            "text": "\"none\" | \"inline\" | \"list\" | \"both\" | undefined",
             "literals": [
               "\"both\"",
               "\"inline\"",
@@ -4373,7 +4202,7 @@
           "name": "aria-dropeffect",
           "kind": "props",
           "type": {
-            "text": "\"none\" | \"link\" | \"copy\" | \"execute\" | \"move\" | \"popup\" | undefined",
+            "text": "\"none\" | \"copy\" | \"execute\" | \"link\" | \"move\" | \"popup\" | undefined",
             "literals": [
               "\"copy\"",
               "\"execute\"",
@@ -5258,6 +5087,177 @@
             "references": []
           },
           "description": "Expresses a range widget’s current value as meaningful text, such as a named level.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/button/Button.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Abutton_2FButton-props-autofocus",
+          "name": "autofocus",
+          "kind": "props",
+          "type": {
+            "text": "Booleanish | undefined",
+            "literals": [
+              "\"false\"",
+              "\"true\"",
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "Asks the browser to focus this button when the page loads.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/button/Button.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Abutton_2FButton-props-formaction",
+          "name": "formaction",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "The destination URL used when this button submits its form, overriding the form action.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/button/Button.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Abutton_2FButton-props-formenctype",
+          "name": "formenctype",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "The data encoding used when this button submits its form, overriding the form enctype.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/button/Button.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Abutton_2FButton-props-formmethod",
+          "name": "formmethod",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "The submission method used by this button, overriding the form method.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/button/Button.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Abutton_2FButton-props-formnovalidate",
+          "name": "formnovalidate",
+          "kind": "props",
+          "type": {
+            "text": "Booleanish | undefined",
+            "literals": [
+              "\"false\"",
+              "\"true\"",
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "Skips browser constraint validation when this button submits its form.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/button/Button.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Abutton_2FButton-props-formtarget",
+          "name": "formtarget",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Selects the browsing context that displays this button’s form response, overriding the form target.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/button/Button.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Abutton_2FButton-props-name",
+          "name": "name",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "The field name included in form data with value when this button is the submitter.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/button/Button.vue"

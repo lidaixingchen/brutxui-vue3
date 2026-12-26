@@ -1,10 +1,15 @@
-import { injectDialogRootContext } from 'reka-ui'
-import { toRef, useTemplateRef, watch, type Ref } from 'vue'
+import { injectDialogRootContext, type DialogContentEmits } from 'reka-ui'
+import { toRef, useTemplateRef, watch, type HTMLAttributes, type Ref } from 'vue'
 import { getMutationObserverCtor } from './env'
 import { beginModalFocus } from './focus-visibility'
 import { useModalOverlayLayer } from './overlay-layer'
 import { bindPanelTrigger } from './panel-trigger'
 import { usePortalThemeInheritance } from './portal-theme'
+
+/** 面板原语处理交互事件，原生属性经 $attrs 透传给实际内容节点。 */
+export type DialogPanelAttributes = Omit<HTMLAttributes, 'class'> & {
+    [Name in keyof DialogContentEmits as `on${Capitalize<Name>}`]?: (...args: DialogContentEmits[Name]) => void
+}
 
 /** 仅接管原语生成的引用，显式指定的外部关联由调用方维护。 */
 function bindReference(element: HTMLElement, name: string, generated: string, read: () => string | null) {

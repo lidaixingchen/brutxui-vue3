@@ -14,7 +14,7 @@ import { iconSizeVariants } from '@/lib/icon-size-variants'
 import { modalCloseButtonVariants, modalCloseTextFlow, overlayVariants } from '@/lib/modal-variants'
 import { useLocale } from '@/composables/useLocale'
 import { revealModalFocus, revealModalTab } from '@/lib/focus-visibility'
-import { useDialogPortal } from '@/lib/dialog-portal'
+import { useDialogPortal, type DialogPanelAttributes } from '@/lib/dialog-portal'
 
 defineOptions({
     inheritAttrs: false,
@@ -22,7 +22,7 @@ defineOptions({
 
 type SheetVariantProps = VariantProps<typeof sheetVariants>
 
-interface SheetContentProps {
+interface SheetContentProps extends /* @vue-ignore */ DialogPanelAttributes {
     side?: NonNullable<SheetVariantProps['side']>
     class?: string
 }

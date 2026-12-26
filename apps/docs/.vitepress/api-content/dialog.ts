@@ -1,3 +1,4 @@
+import { panelAttributes } from '../api-panel-attributes'
 import type { ApiContent } from '../api-types'
 
 const content = {
@@ -5,6 +6,7 @@ const content = {
     members: {
         DialogContent: {
             props: {
+                ...panelAttributes,
                 showCloseButton: { zh: '控制内容面板右上角的内置关闭按钮是否渲染。', en: 'Controls whether the built-in close button is rendered in the top-right corner of the content panel.' },
                 size: { zh: '设置对话框内容面板的宽度变体。', en: 'Sets the width variant of the dialog content panel.' },
                 entrance: { zh: '选择内容面板的入场动效变体。', en: 'Selects the entrance animation variant for the content panel.' },
@@ -19,6 +21,7 @@ const content = {
         },
         DialogEnhanced: {
             props: {
+                ...panelAttributes,
                 draggable: { zh: '启用内容面板的指针拖拽移动；全屏模式下不应用拖拽移动样式。', en: 'Enables pointer dragging of the content panel; dragging styles are not applied in fullscreen mode.' },
                 dragHandle: { zh: '将拖拽起点限制为 CSS 选择器匹配的后代元素或指定 HTMLElement。', en: 'Restricts drag start to a descendant matched by the CSS selector or to the specified HTMLElement.' },
                 bounds: { zh: '限制拖拽与缩放的范围。默认按视口调整位置和尺寸，空间恢复后重新显示用户设定的布局。也可指定父容器或四条边界。', en: 'Bounds dragging and resizing. The default viewport setting fits the dialog to the available space and restores the requested layout when space returns. You can also use the parent or explicit edges.' },

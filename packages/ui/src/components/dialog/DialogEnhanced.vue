@@ -18,11 +18,11 @@ import { modalCloseTextFlow } from '@/lib/modal-variants'
 import { iconSizeVariants } from '@/lib/icon-size-variants'
 import { useLocale } from '@/composables/useLocale'
 import { useDialogGeometry } from '@/composables/useDialogGeometry'
-import { useDialogPortal } from '@/lib/dialog-portal'
+import { useDialogPortal, type DialogPanelAttributes } from '@/lib/dialog-portal'
 
 defineOptions({ inheritAttrs: false })
 
-interface DialogEnhancedProps {
+interface DialogEnhancedProps extends /* @vue-ignore */ Omit<DialogPanelAttributes, 'draggable'> {
     draggable?: boolean
     dragHandle?: string | HTMLElement
     bounds?: 'parent' | 'viewport' | { top: number; left: number; right: number; bottom: number }

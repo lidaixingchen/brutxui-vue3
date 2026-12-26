@@ -144,7 +144,7 @@
           "name": "variant",
           "kind": "props",
           "type": {
-            "text": "\"default\" | \"ghost\" | \"primary\" | \"secondary\" | \"success\" | \"danger\" | \"accent\" | \"outline\" | \"link\" | undefined",
+            "text": "\"default\" | \"ghost\" | \"primary\" | \"secondary\" | \"success\" | \"danger\" | \"link\" | \"accent\" | \"outline\" | undefined",
             "literals": [
               "\"accent\"",
               "\"danger\"",

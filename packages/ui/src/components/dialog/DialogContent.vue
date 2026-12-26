@@ -14,13 +14,13 @@ import { dialogContentVariants, dialogCloseVariants, dialogViewportClasses } fro
 import { modalCloseTextFlow } from '@/lib/modal-variants'
 import { iconSizeVariants } from '@/lib/icon-size-variants'
 import { useLocale } from '@/composables/useLocale'
-import { useDialogPortal } from '@/lib/dialog-portal'
+import { useDialogPortal, type DialogPanelAttributes } from '@/lib/dialog-portal'
 
 defineOptions({ inheritAttrs: false })
 
 type DialogContentVariantProps = VariantProps<typeof dialogContentVariants>
 
-interface DialogContentProps {
+interface DialogContentProps extends /* @vue-ignore */ DialogPanelAttributes {
     showCloseButton?: boolean
     size?: NonNullable<DialogContentVariantProps['size']>
     /** 入场动效形态：fade-zoom 流体淡入 / shutter 百叶窗机械展开 */

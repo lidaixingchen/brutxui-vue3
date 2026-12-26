@@ -1,4 +1,5 @@
-import { buttonAttributes, elementAttributes } from '../api-native-attributes'
+import { buttonAttributes } from '../api-native-attributes'
+import { panelAttributes } from '../api-panel-attributes'
 import type { ApiContent } from '../api-types'
 
 const content = {
@@ -17,7 +18,7 @@ const content = {
         },
         PopoverContent: {
             props: {
-                ...elementAttributes,
+                ...panelAttributes,
                 forceMount: { zh: '在关闭状态也保留内容节点，适合由调用方接管显示和动画。', en: 'Keeps the content mounted while closed for custom visibility and animation control.' },
                 side: { zh: '面板相对锚点的首选方向。默认避让时，左右均放不下的面板会转到上方或下方。', en: 'Sets the preferred side of the anchor. With default collision handling, a panel too wide for either side moves above or below.' },
                 sideFlip: { zh: '避让边界时允许换到锚点的另一侧。', en: 'Allows the panel to flip to the opposite side when it would cross a boundary.' },
@@ -34,12 +35,6 @@ const content = {
                 disableUpdateOnLayoutShift: { zh: '关闭由布局偏移触发的位置刷新。', en: 'Turns off position updates triggered by layout shifts.' },
                 prioritizePosition: { zh: '优先将面板保留在视口内，空间不足时可能覆盖锚点。', en: 'Keeps the panel in the viewport even if it must overlap the anchor.' },
                 reference: { zh: '使用指定的元素或虚拟元素代替默认锚点进行定位。', en: 'Uses an element or a virtual element as the positioning reference in place of the default anchor.' },
-                onOpenAutoFocus: { zh: '通过 `@open-auto-focus` 监听初始聚焦。调用 `preventDefault()` 可自行选择焦点。', en: 'Use `@open-auto-focus` to handle initial focus. Call `preventDefault()` to choose a focus target.' },
-                onCloseAutoFocus: { zh: '通过 `@close-auto-focus` 监听面板关闭时的焦点恢复。', en: 'Use `@close-auto-focus` to observe focus restoration when the panel closes.' },
-                onEscapeKeyDown: { zh: '通过 `@escape-key-down` 处理 Escape。阻止默认行为可保持面板打开。', en: 'Use `@escape-key-down` to handle Escape. Prevent the default action to keep the panel open.' },
-                onPointerDownOutside: { zh: '通过 `@pointer-down-outside` 监听面板外部的指针按下。', en: 'Use `@pointer-down-outside` to handle a pointer press outside the panel.' },
-                onFocusOutside: { zh: '通过 `@focus-outside` 监听焦点移到面板外部。', en: 'Use `@focus-outside` to handle focus moving outside the panel.' },
-                onInteractOutside: { zh: '通过 `@interact-outside` 统一监听面板外的指针或焦点交互。', en: 'Use `@interact-outside` to handle both pointer and focus interactions outside the panel.' },
                 as: { zh: '内容面板渲染的 HTML 标签或 Vue 组件，默认为 div。', en: 'The HTML tag or Vue component rendered for the panel. Defaults to div.' },
                 asChild: { zh: '将面板的属性、名称与交互行为绑定到唯一的子元素。', en: 'Applies the panel attributes, accessible name, and interactions to its single child element.' },
                 align: { zh: '内容面板相对于触发器的对齐位置。', en: 'The content panel alignment relative to its trigger.' },

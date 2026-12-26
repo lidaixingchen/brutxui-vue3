@@ -1,4 +1,5 @@
 import { buttonAttributes } from '../api-native-attributes'
+import { panelAttributes } from '../api-panel-attributes'
 import type { ApiContent } from '../api-types'
 
 const content = {
@@ -6,6 +7,8 @@ const content = {
     members: {
         AlertDialogContent: {
             props: {
+                ...panelAttributes,
+                onOpenAutoFocus: { zh: '监听打开时的自动聚焦请求。警告框默认将焦点移到取消按钮，避免意外执行确认操作。', en: 'Listens for the initial focus request. The alert dialog focuses Cancel by default to prevent accidental confirmation.' },
                 class: { zh: '合并到对话框内容面板的补充 CSS 类名。', en: 'Additional CSS classes merged into the dialog content panel.' },
                 overlayClass: { zh: '合并到遮罩层的补充 CSS 类名，用于定制遮罩样式。', en: 'Additional CSS classes merged into the overlay for styling its backdrop.' },
             },
