@@ -21,13 +21,16 @@ description: 关联表单项的文本标签，支持禁用状态与点击聚焦�
 
 ```vue
 <script setup>
+import { useId } from 'vue'
 import { Label, Input } from 'brutx-ui-vue'
+
+const id = useId()
 </script>
 
 <template>
-    <div class="space-y-2">
-        <Label for="email">Email</Label>
-        <Input id="email" type="email" placeholder="you@example.com" />
+    <div class="flex flex-col gap-2">
+        <Label :for="id">邮箱</Label>
+        <Input :id="id" type="email" placeholder="you@example.com" />
     </div>
 </template>
 ```
@@ -38,13 +41,16 @@ import { Label, Input } from 'brutx-ui-vue'
 
 ```vue
 <script setup>
+import { useId } from 'vue'
 import { Label, Input } from 'brutx-ui-vue'
+
+const id = useId()
 </script>
 
 <template>
-    <div class="space-y-2">
-        <Label for="username" required>用户名</Label>
-        <Input id="username" required placeholder="请输入用户名" />
+    <div class="flex flex-col gap-2">
+        <Label :for="id" required>用户名</Label>
+        <Input :id="id" required placeholder="请输入用户名" />
     </div>
 </template>
 ```
@@ -62,9 +68,9 @@ import { Label, Input } from 'brutx-ui-vue'
 
 | 尺寸 | 字体大小 | 行高 |
 |------|----------|------|
-| `sm` | `text-xs` | `leading-none` |
-| `default` | `text-sm` | `leading-none` |
-| `lg` | `text-base` | `leading-none` |
+| `sm` | `text-xs` | `leading-snug` |
+| `default` | `text-sm` | `leading-snug` |
+| `lg` | `text-base` | `leading-snug` |
 
 ```vue
 <script setup>

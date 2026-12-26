@@ -9,7 +9,7 @@ describe('Label', () => {
         expect(classes).toContain('text-sm')
         expect(classes).toContain('font-bold')
         expect(classes).toContain('tracking-wide')
-        expect(classes).toContain('leading-none')
+        expect(classes).toContain('leading-snug')
     })
 
     it('renders slot content', () => {

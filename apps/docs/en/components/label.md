@@ -22,13 +22,16 @@ Neo-brutalist label component for form fields, with variant support.
 
 ```vue
 <script setup>
+import { useId } from 'vue'
 import { Label, Input } from 'brutx-ui-vue'
+
+const id = useId()
 </script>
 
 <template>
-    <div class="space-y-2">
-        <Label for="email">Email</Label>
-        <Input id="email" type="email" placeholder="you@example.com" />
+    <div class="flex flex-col gap-2">
+        <Label :for="id">Email</Label>
+        <Input :id="id" type="email" placeholder="you@example.com" />
     </div>
 </template>
 ```
@@ -39,13 +42,16 @@ Set `required` on `Label` to show an asterisk after the text. Set `required` on 
 
 ```vue
 <script setup>
+import { useId } from 'vue'
 import { Label, Input } from 'brutx-ui-vue'
+
+const id = useId()
 </script>
 
 <template>
-    <div class="space-y-2">
-        <Label for="username" required>Username</Label>
-        <Input id="username" required placeholder="Enter your username" />
+    <div class="flex flex-col gap-2">
+        <Label :for="id" required>Username</Label>
+        <Input :id="id" required placeholder="Enter your username" />
     </div>
 </template>
 ```
@@ -63,9 +69,9 @@ import { Label, Input } from 'brutx-ui-vue'
 
 | Size | Font Size | Line Height |
 |------|----------|------|
-| `sm` | `text-xs` | `leading-none` |
-| `default` | `text-sm` | `leading-none` |
-| `lg` | `text-base` | `leading-none` |
+| `sm` | `text-xs` | `leading-snug` |
+| `default` | `text-sm` | `leading-snug` |
+| `lg` | `text-base` | `leading-snug` |
 
 ```vue
 <script setup>

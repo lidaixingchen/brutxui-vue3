@@ -3,7 +3,7 @@ import { brutalDestructiveTextClasses, brutalSuccessTextClasses } from '@/lib/se
 
 export const labelVariants = cva(
     [
-        'font-bold tracking-wide',
+        'font-bold tracking-wide wrap-anywhere',
         'peer-disabled:cursor-not-allowed peer-disabled:opacity-70',
     ],
     {
@@ -15,9 +15,9 @@ export const labelVariants = cva(
                 muted: 'text-brutal-muted-foreground',
             },
             size: {
-                sm: 'text-xs leading-none',
-                default: 'text-sm leading-none',
-                lg: 'text-base leading-none',
+                sm: 'text-xs leading-snug',
+                default: 'text-sm leading-snug',
+                lg: 'text-base leading-snug',
             },
             disabled: {
                 true: 'cursor-not-allowed opacity-70',
