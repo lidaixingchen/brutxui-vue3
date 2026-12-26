@@ -50,7 +50,7 @@ const classes = computed(() =>
 const dotClasses = computed(() =>
     cn(
         'shrink-0 rounded-full bg-current',
-        props.size === 'sm' ? 'h-1.5 w-1.5 mr-1' : props.size === 'lg' ? 'h-2.5 w-2.5 mr-2' : 'h-2 w-2 mr-1.5',
+        props.size === 'sm' ? 'h-1.5 w-1.5 me-1' : props.size === 'lg' ? 'h-2.5 w-2.5 me-2' : 'h-2 w-2 me-1.5',
         props.pulse && 'animate-brutal-badge-pulse'
     )
 )
@@ -97,7 +97,7 @@ const closeIconClasses = computed(() =>
 const iconClasses = computed(() =>
     cn(
         'inline-flex shrink-0 items-center justify-center',
-        props.size === 'sm' ? 'mr-1' : props.size === 'lg' ? 'mr-2' : 'mr-1.5'
+        props.size === 'sm' ? 'me-1' : props.size === 'lg' ? 'me-2' : 'me-1.5'
     )
 )
 </script>
@@ -115,7 +115,7 @@ const iconClasses = computed(() =>
             :id="closeActionId"
             type="button"
             variant="ghost"
-            class="ml-1 h-auto shrink-0 gap-0 border-0 p-0 transition-opacity hover:bg-transparent hover:text-current hover:opacity-70"
+            class="size-6 -my-1 -me-1 shrink-0 gap-0 border-0 p-0 transition-opacity hover:bg-transparent hover:text-current hover:opacity-70"
             :aria-label="t('badge.close')"
             :aria-labelledby="`${closeActionId} ${labelId}`"
             data-badge-close

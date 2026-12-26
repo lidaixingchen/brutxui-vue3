@@ -199,7 +199,7 @@ describe('Badge', () => {
             const dot = wrapper.find('.rounded-full.bg-current')
             expect(dot.classes()).toContain('h-1.5')
             expect(dot.classes()).toContain('w-1.5')
-            expect(dot.classes()).toContain('mr-1')
+            expect(dot.classes()).toContain('me-1')
         })
 
         it('applies default size dot classes', () => {
@@ -210,7 +210,7 @@ describe('Badge', () => {
             const dot = wrapper.find('.rounded-full.bg-current')
             expect(dot.classes()).toContain('h-2')
             expect(dot.classes()).toContain('w-2')
-            expect(dot.classes()).toContain('mr-1.5')
+            expect(dot.classes()).toContain('me-1.5')
         })
 
         it('applies lg size dot classes', () => {
@@ -221,7 +221,7 @@ describe('Badge', () => {
             const dot = wrapper.find('.rounded-full.bg-current')
             expect(dot.classes()).toContain('h-2.5')
             expect(dot.classes()).toContain('w-2.5')
-            expect(dot.classes()).toContain('mr-2')
+            expect(dot.classes()).toContain('me-2')
         })
     })
 
@@ -234,13 +234,13 @@ describe('Badge', () => {
             expect(wrapper.find('.custom-icon').exists()).toBe(true)
         })
 
-        it('applies correct margin-right classes for different sizes', () => {
+        it('applies logical end spacing for different sizes', () => {
             const defaultWrapper = mount(Badge, {
                 slots: { icon: '<span class="custom-icon" />' },
                 ...globalProvide,
             })
             const iconContainer = defaultWrapper.find('.custom-icon').element.parentElement
-            expect(iconContainer?.className).toContain('mr-1.5')
+            expect(iconContainer?.className).toContain('me-1.5')
 
             const smWrapper = mount(Badge, {
                 props: { size: 'sm' },
@@ -248,7 +248,7 @@ describe('Badge', () => {
                 ...globalProvide,
             })
             const smIconContainer = smWrapper.find('.custom-icon').element.parentElement
-            expect(smIconContainer?.className).toContain('mr-1')
+            expect(smIconContainer?.className).toContain('me-1')
 
             const lgWrapper = mount(Badge, {
                 props: { size: 'lg' },
@@ -256,7 +256,7 @@ describe('Badge', () => {
                 ...globalProvide,
             })
             const lgIconContainer = lgWrapper.find('.custom-icon').element.parentElement
-            expect(lgIconContainer?.className).toContain('mr-2')
+            expect(lgIconContainer?.className).toContain('me-2')
         })
     })
 })
