@@ -13,6 +13,7 @@ import {
     CommandDialog,
 } from 'brutx-ui-vue'
 import { useI18n } from '@/theme/lib/i18n'
+import { focusDemoTrigger } from '@/theme/lib/utils'
 
 const { isEn } = useI18n()
 const dialogOpen = ref(false)
@@ -86,7 +87,7 @@ function result(item?: CommandKey) {
 
         <div>
             <h3 :id="dialogHeadingId" class="mb-4 text-lg font-black">{{ isEn ? 'Command dialog' : '命令对话框' }}</h3>
-            <Button variant="primary" size="sm" @click="dialogOpen = true">
+            <Button variant="primary" size="sm" @click.capture="focusDemoTrigger" @click="dialogOpen = true">
                 {{ isEn ? 'Open command panel' : '打开命令面板' }}
             </Button>
             <CommandDialog v-model:open="dialogOpen">

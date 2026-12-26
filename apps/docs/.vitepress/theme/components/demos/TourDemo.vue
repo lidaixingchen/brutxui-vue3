@@ -1,55 +1,72 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { Tour, Button } from 'brutx-ui-vue'
-import type { TourStep } from 'brutx-ui-vue'
+import { computed, ref, useId } from 'vue'
+import { Button, Tour, type TourStep } from 'brutx-ui-vue'
+import { useI18n } from '@/theme/lib/i18n'
+import { focusDemoTrigger } from '@/theme/lib/utils'
 
+const { text } = useI18n()
+const id = useId()
 const tourOpen = ref(false)
-
-const steps: TourStep[] = [
+const current = ref(0)
+const areas = computed(() => [
     {
-        target: '#tour-step-1',
-        title: '第一步：导航',
-        description: '这是导航区域，点击可切换页面。',
+        id: `${id}-navigation`,
+        label: text('导航', 'Navigation'),
+        variant: 'primary',
+        description: text('导览从导航区开始。选择“下一步”查看操作区。', 'The tour starts here. Select Next to see the actions.'),
         placement: 'bottom',
     },
     {
-        target: '#tour-step-2',
-        title: '第二步：操作区',
-        description: '在这里可以进行主要操作。',
+        id: `${id}-actions`,
+        label: text('操作区', 'Actions'),
+        variant: 'accent',
+        description: text('高亮框跟随当前步骤移动。你也可以返回上一步。', 'The highlight follows each step. You can go back to the previous one.'),
         placement: 'right',
     },
     {
-        target: '#tour-step-3',
-        title: '第三步：设置',
-        description: '点击齿轮图标进入设置页面。',
+        id: `${id}-settings`,
+        label: text('设置', 'Settings'),
+        variant: 'default',
+        description: text('选择“完成”结束导览。点击任一区域可从该步重新开始。', 'Select Finish to end the tour. Select any area to restart from that step.'),
         placement: 'left',
     },
-]
+] as const)
+const steps = computed<TourStep[]>(() => areas.value.map(area => ({
+    target: `#${area.id}`,
+    title: area.label,
+    description: area.description,
+    placement: area.placement,
+})))
+
+function startTour(step: number) {
+    current.value = step
+    tourOpen.value = true
+}
 </script>
 
 <template>
-    <div class="space-y-8">
-        <div class="flex flex-wrap gap-6 p-6 border-2 border-brutal rounded-brutal">
-            <Button id="tour-step-1" variant="primary" size="sm">
-                导航
-            </Button>
-            <Button id="tour-step-2" variant="accent" size="sm">
-                操作区
-            </Button>
-            <Button id="tour-step-3" variant="default" size="sm" class="ml-auto bg-brutal-muted">
-                ⚙ 设置
+    <div class="space-y-6">
+        <div class="flex flex-wrap gap-4 p-4 border-2 border-brutal rounded-brutal">
+            <Button
+                v-for="(area, index) in areas"
+                :id="area.id"
+                :key="area.id"
+                :variant="area.variant"
+                size="sm"
+                :aria-label="text(`从${area.label}开始导览`, `Start tour at ${area.label}`)"
+                @click.capture="focusDemoTrigger"
+                @click="startTour(index)"
+            >
+                {{ area.label }}
             </Button>
         </div>
 
         <div class="flex justify-center">
-            <Button variant="default" @click="tourOpen = true">
-                开始导览
+            <Button @click.capture="focusDemoTrigger" @click="startTour(0)">
+                {{ text('开始导览', 'Start tour') }}
             </Button>
         </div>
 
-        <Tour
-            v-model:open="tourOpen"
-            :steps="steps"
-        />
+        <Tour v-model:open="tourOpen" v-model:current="current" :steps="steps" />
     </div>
 </template>

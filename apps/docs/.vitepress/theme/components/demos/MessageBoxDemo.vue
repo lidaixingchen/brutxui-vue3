@@ -1,121 +1,108 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import {
-    Button,
-    MessageBox,
-    showConfirm,
-    showAlert,
-    showPrompt,
-    useMessageBox,
-    type MessageBoxType,
-} from 'brutx-ui-vue'
+import { computed, ref } from 'vue'
+import { Button, MessageBox, useMessageBox, type MessageBoxType } from 'brutx-ui-vue'
+import { useI18n } from '@/theme/lib/i18n'
+import { focusDemoTrigger } from '@/theme/lib/utils'
 
-// 声明式弹框状态
+const { text } = useI18n()
+const box = useMessageBox()
 const isDeclarativeOpen = ref(false)
 const declarativeType = ref<MessageBoxType>('warning')
-const lastActionLog = ref<string>('尚未触发任何弹窗')
+const lastAction = ref('')
+const examples = computed(() => ({
+    info: { label: text('信息', 'Info'), variant: 'secondary' },
+    success: { label: text('成功', 'Success'), variant: 'success' },
+    warning: { label: text('警告', 'Warning'), variant: 'primary' },
+    error: { label: text('错误', 'Error'), variant: 'danger' },
+} as const))
 
 function openDeclarative(type: MessageBoxType) {
     declarativeType.value = type
     isDeclarativeOpen.value = true
 }
 
-function onDeclarativeConfirm(val?: string) {
-    lastActionLog.value = `[声明式 MessageBox] 用户确认${val ? `，输入值: ${val}` : ''}`
+function recordDecision(confirmed: boolean) {
+    lastAction.value = confirmed ? text('已确认', 'Confirmed') : text('已取消', 'Cancelled')
 }
 
-function onDeclarativeCancel() {
-    lastActionLog.value = '[声明式 MessageBox] 用户取消 / 关闭'
-}
-
-// 命令式便捷方法
-async function handleShowConfirm() {
-    lastActionLog.value = '正在等待 showConfirm 用户决策...'
-    const isConfirmed = await showConfirm('确定要同步所有环境配置吗？此操作无法撤销。', {
-        title: '环境同步警示',
+async function handleConfirm() {
+    const confirmed = await box.confirm(text('同步所有环境的配置？此操作无法撤销。', 'Sync settings across all environments? This cannot be undone.'), {
+        title: text('同步设置', 'Sync settings'),
     })
-    lastActionLog.value = `[showConfirm] 返回结果: ${isConfirmed ? '已确认 (true)' : '已取消 (false)'}`
+    recordDecision(confirmed)
 }
 
-async function handleShowAlert() {
-    lastActionLog.value = '正在展示 showAlert...'
-    await showAlert('系统配置文件已成功更新并部署至全部节点。', {
-        title: '同步成功',
+async function handleAlert() {
+    await box.alert(text('所有节点的配置已更新。', 'Settings were updated on every node.'), {
+        title: text('同步成功', 'Sync complete'),
         type: 'success',
     })
-    lastActionLog.value = '[showAlert] 提示已关闭'
+    lastAction.value = text('已关闭提示', 'Alert dismissed')
 }
 
-async function handleShowPrompt() {
-    lastActionLog.value = '正在等待 showPrompt 用户输入...'
-    const result = await showPrompt('请输入新的分支名称：', {
-        title: '创建新分支',
+async function handlePrompt() {
+    const result = await box.prompt(text('请输入新分支名称。', 'Enter a branch name.'), {
+        title: text('创建分支', 'New branch'),
         inputValue: 'feature/brutx-v2',
-        inputPlaceholder: '例如: feat/awesome-module',
+        inputPlaceholder: text('例如 feat/search', 'e.g. feat/search'),
         inputPattern: /^[a-zA-Z0-9_\-/]+$/,
-        inputErrorMessage: '分支名仅支持英文字母、数字、下划线、短横线与斜杠',
+        inputErrorMessage: text('仅限英文字母、数字、下划线、短横线与斜杠。', 'Use letters A–Z, numbers, underscores, hyphens or slashes.'),
     })
-
-    if (result.action === 'confirm') {
-        lastActionLog.value = `[showPrompt] 确认提交，输入值: "${result.value}"`
-    } else {
-        lastActionLog.value = `[showPrompt] 已取消输入 (action: ${result.action})`
-    }
+    lastAction.value = result.action === 'confirm'
+        ? text(`已提交分支名 ${result.value}`, `Submitted branch name ${result.value}`)
+        : text('已取消输入', 'Input cancelled')
 }
 
-// Composable 用法
-const { confirm: composableConfirm } = useMessageBox()
-
-async function handleComposableConfirm() {
-    lastActionLog.value = '正在等待 useMessageBox.confirm 决策...'
-    const confirmed = await composableConfirm('是否清空当前构建缓存？', {
-        title: '清空缓存',
+async function handleClear() {
+    const confirmed = await box.confirm(text('清空当前构建缓存？', 'Clear the current build cache?'), {
+        title: text('清空缓存', 'Clear cache'),
         type: 'error',
-        confirmButtonText: '确定清空',
-        cancelButtonText: '暂不清空',
+        confirmButtonText: text('清空', 'Clear'),
+        cancelButtonText: text('保留', 'Keep'),
     })
-    lastActionLog.value = `[useMessageBox] 返回值: ${confirmed}`
+    lastAction.value = confirmed ? text('已选择清空', 'Clear selected') : text('已保留缓存', 'Cache kept')
 }
 </script>
 
 <template>
-    <div class="space-y-6">
-        <!-- 声明式组件 -->
+    <div class="min-w-0 space-y-6 wrap-anywhere">
         <div>
-            <h4 class="text-sm font-black mb-3 text-brutal-fg">1. 声明式组件 (MessageBox)</h4>
-            <div class="flex flex-wrap gap-2">
-                <Button variant="secondary" @click="openDeclarative('info')">信息 (info)</Button>
-                <Button variant="success" @click="openDeclarative('success')">成功 (success)</Button>
-                <Button variant="primary" @click="openDeclarative('warning')">警告 (warning)</Button>
-                <Button variant="danger" @click="openDeclarative('error')">错误 (error)</Button>
+            <h3 class="mb-3 text-sm font-black text-brutal-fg">{{ text('声明式组件', 'Declarative component') }} · MessageBox</h3>
+            <div class="flex flex-wrap gap-3">
+                <Button
+                    v-for="(example, type) in examples"
+                    :key="type"
+                    :variant="example.variant"
+                    @click.capture="focusDemoTrigger"
+                    @click="openDeclarative(type)"
+                >
+                    {{ example.label }}
+                </Button>
             </div>
         </div>
 
-        <!-- 命令式便捷函数 -->
         <div>
-            <h4 class="text-sm font-black mb-3 text-brutal-fg">2. 命令式便捷方法 (Functional Helpers)</h4>
-            <div class="flex flex-wrap gap-2">
-                <Button variant="outline" @click="handleShowConfirm">showConfirm</Button>
-                <Button variant="outline" @click="handleShowAlert">showAlert</Button>
-                <Button variant="outline" @click="handleShowPrompt">showPrompt (输入校验)</Button>
-                <Button variant="outline" @click="handleComposableConfirm">useMessageBox (Composable)</Button>
+            <h3 class="mb-3 text-sm font-black text-brutal-fg">{{ text('组合式调用', 'Composable') }} · useMessageBox</h3>
+            <div class="flex flex-wrap gap-3">
+                <Button variant="outline" @click.capture="focusDemoTrigger" @click="handleConfirm">{{ text('确认', 'Confirm') }}</Button>
+                <Button variant="outline" @click.capture="focusDemoTrigger" @click="handleAlert">{{ text('提示', 'Alert') }}</Button>
+                <Button variant="outline" @click.capture="focusDemoTrigger" @click="handlePrompt">{{ text('输入校验', 'Prompt') }}</Button>
+                <Button variant="outline" @click.capture="focusDemoTrigger" @click="handleClear">{{ text('清空缓存', 'Clear cache') }}</Button>
             </div>
         </div>
 
-        <!-- 交互日志回显面板 -->
-        <div class="p-3 border-2 border-brutal bg-brutal-muted text-xs font-mono">
-            <span class="font-bold mr-2 text-brutal-fg">最新交互状态:</span>
-            <span class="text-brutal-muted-foreground font-semibold">{{ lastActionLog }}</span>
+        <div role="status" aria-atomic="true" class="p-3 border-2 border-brutal bg-brutal-muted text-sm">
+            <span class="font-black mr-2 text-brutal-fg">{{ text('操作结果', 'Result') }}</span>
+            <span class="text-brutal-muted-foreground font-semibold">{{ lastAction || text('选择一个按钮打开消息框。', 'Choose a button to open a message box.') }}</span>
         </div>
 
-        <!-- 声明式 MessageBox 挂载 -->
         <MessageBox
             v-model:open="isDeclarativeOpen"
-            :title="`声明式 ${declarativeType.toUpperCase()} 对话框`"
-            message="这是通过模板中声明的 MessageBox 组件展示的消息正文。"
+            :title="examples[declarativeType].label"
+            :message="text('此消息框由模板中的 MessageBox 组件控制。', 'This dialog uses the MessageBox component in the template.')"
             :type="declarativeType"
-            @confirm="onDeclarativeConfirm"
-            @cancel="onDeclarativeCancel"
+            @confirm="recordDecision(true)"
+            @cancel="recordDecision(false)"
         />
     </div>
 </template>

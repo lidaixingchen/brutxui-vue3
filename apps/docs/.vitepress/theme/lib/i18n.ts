@@ -254,5 +254,9 @@ export function useI18n() {
         return i18n[locale]?.[key] ?? fallback[key]
     }
 
-    return { lang, isEn, t }
+    function text(zh: string, en: string): string {
+        return isEn.value ? en : zh
+    }
+
+    return { lang, isEn, t, text }
 }
