@@ -4,6 +4,7 @@ import { Toggle as TogglePrimitive, useForwardExpose, VisuallyHidden } from 'rek
 import { type VariantProps } from 'class-variance-authority'
 import { Loader2 } from '@lucide/vue'
 import { cn } from '@/lib/utils'
+import type { ChoiceAttributes } from '@/lib/field-attributes'
 import { useNativeFormReset, vNativeFormValue } from '@/lib/native-form-reset'
 import { toggleVariants } from './toggle-variants'
 import { iconSizeVariants, type IconSize } from '@/lib/icon-size-variants'
@@ -12,7 +13,7 @@ defineOptions({ inheritAttrs: false })
 
 type ToggleVariantProps = VariantProps<typeof toggleVariants>
 
-interface ToggleProps {
+interface ToggleProps extends /* @vue-ignore */ ChoiceAttributes {
     modelValue?: boolean
     defaultValue?: boolean
     variant?: NonNullable<ToggleVariantProps['variant']>

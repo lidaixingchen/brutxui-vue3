@@ -26,7 +26,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toggle-group/ToggleGroup.vue",
-            "line": 15
+            "line": 16
           },
           "origin": "declared",
           "required": false,
@@ -58,7 +58,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toggle-group/ToggleGroup.vue",
-            "line": 16
+            "line": 17
           },
           "origin": "declared",
           "required": false,
@@ -90,7 +90,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toggle-group/ToggleGroup.vue",
-            "line": 17
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -126,7 +126,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toggle-group/ToggleGroup.vue",
-            "line": 18
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -163,7 +163,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toggle-group/ToggleGroup.vue",
-            "line": 19
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -198,7 +198,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toggle-group/ToggleGroup.vue",
-            "line": 20
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -233,7 +233,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toggle-group/ToggleGroup.vue",
-            "line": 21
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -265,7 +265,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toggle-group/ToggleGroup.vue",
-            "line": 22
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -297,7 +297,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toggle-group/ToggleGroup.vue",
-            "line": 24
+            "line": 25
           },
           "origin": "declared",
           "required": false,
@@ -332,7 +332,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toggle-group/ToggleGroup.vue",
-            "line": 26
+            "line": 27
           },
           "origin": "declared",
           "required": false,
@@ -348,6 +348,98 @@
             "resolution": {
               "kind": "resolved",
               "text": "false"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atoggle_2Dgroup_2FToggleGroup-props-id",
+          "name": "id",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "The root element’s DOM ID, used by label references, selectors, and fragment links.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/toggle-group/ToggleGroup.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atoggle_2Dgroup_2FToggleGroup-props-aria_2Ddescribedby",
+          "name": "aria-describedby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Lists space-separated IDs of elements that provide a supplementary description for the root.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/toggle-group/ToggleGroup.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atoggle_2Dgroup_2FToggleGroup-props-aria_2Dlabel",
+          "name": "aria-label",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Supplies the accessible name of the root, such as the action of an icon-only button.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/toggle-group/ToggleGroup.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atoggle_2Dgroup_2FToggleGroup-props-aria_2Dlabelledby",
+          "name": "aria-labelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Lists space-separated IDs of elements that supply the root’s accessible name.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/toggle-group/ToggleGroup.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
             }
           }
         },
@@ -407,7 +499,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toggle-group/ToggleGroupItem.vue",
-            "line": 12
+            "line": 13
           },
           "origin": "declared",
           "required": true,
@@ -435,7 +527,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toggle-group/ToggleGroupItem.vue",
-            "line": 13
+            "line": 14
           },
           "origin": "declared",
           "required": false,
@@ -472,7 +564,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toggle-group/ToggleGroupItem.vue",
-            "line": 14
+            "line": 15
           },
           "origin": "declared",
           "required": false,
@@ -507,7 +599,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toggle-group/ToggleGroupItem.vue",
-            "line": 15
+            "line": 16
           },
           "origin": "declared",
           "required": false,
@@ -539,7 +631,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/toggle-group/ToggleGroupItem.vue",
-            "line": 16
+            "line": 17
           },
           "origin": "declared",
           "required": false,
@@ -555,6 +647,98 @@
             "resolution": {
               "kind": "resolved",
               "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atoggle_2Dgroup_2FToggleGroupItem-props-id",
+          "name": "id",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "The root element’s DOM ID, used by label references, selectors, and fragment links.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/toggle-group/ToggleGroupItem.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atoggle_2Dgroup_2FToggleGroupItem-props-aria_2Ddescribedby",
+          "name": "aria-describedby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Lists space-separated IDs of elements that provide a supplementary description for the root.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/toggle-group/ToggleGroupItem.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atoggle_2Dgroup_2FToggleGroupItem-props-aria_2Dlabel",
+          "name": "aria-label",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Supplies the accessible name of the root, such as the action of an icon-only button.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/toggle-group/ToggleGroupItem.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atoggle_2Dgroup_2FToggleGroupItem-props-aria_2Dlabelledby",
+          "name": "aria-labelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Lists space-separated IDs of elements that supply the root’s accessible name.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/toggle-group/ToggleGroupItem.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
             }
           }
         },

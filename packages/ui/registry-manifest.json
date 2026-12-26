@@ -318,6 +318,7 @@
     ],
     "directives": [],
     "lib": [
+      "field-attributes.ts",
       "form-toggle-base.ts",
       "icon-size-variants.ts",
       "native-form-reset.ts"
@@ -1031,6 +1032,7 @@
     "composables": [],
     "directives": [],
     "lib": [
+      "field-attributes.ts",
       "form-toggle-base.ts",
       "native-form-fields.ts",
       "native-form-focus.ts",
@@ -1267,6 +1269,7 @@
     ],
     "directives": [],
     "lib": [
+      "field-attributes.ts",
       "form-toggle-base.ts",
       "native-form-reset.ts"
     ]
@@ -1389,6 +1392,7 @@
     "directives": [],
     "lib": [
       "brutal-interaction-variants.ts",
+      "field-attributes.ts",
       "form-toggle-base.ts",
       "icon-size-variants.ts",
       "native-form-reset.ts"
@@ -1403,6 +1407,7 @@
     "composables": [],
     "directives": [],
     "lib": [
+      "field-attributes.ts",
       "native-form-focus.ts",
       "native-form-reset.ts",
       "selection-value.ts"

@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes } from 'vue'
+import type { HTMLAttributes, InputHTMLAttributes } from 'vue'
 
 /** 通过 $attrs 传给原生输入元素的字段属性和事件。 */
 export type NativeFieldAttributes = Pick<InputHTMLAttributes,
@@ -12,6 +12,9 @@ export interface TextFieldAttributes extends NativeFieldAttributes {
     'aria-invalid'?: boolean
     'aria-required'?: boolean
 }
+
+/** 选择控件、选项与组容器可通过原生属性关联名称和说明。 */
+export type ChoiceAttributes = Pick<HTMLAttributes, 'id' | 'aria-label' | 'aria-labelledby' | 'aria-describedby'>
 
 /** 字段优先朗读当前错误，按传入顺序保留其余说明。 */
 export function fieldDescriptionIds(errorId: string | undefined, describedBy: unknown) {

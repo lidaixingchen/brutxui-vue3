@@ -2,6 +2,7 @@
 import { computed, type VNode } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
+import type { ChoiceAttributes } from '@/lib/field-attributes'
 import { useNativeFormReset, vNativeFormValue } from '@/lib/native-form-reset'
 import { Primitive, SwitchRoot, SwitchThumb, useForwardExpose, VisuallyHidden } from 'reka-ui'
 import { switchLabelVariants, switchRootVariants, switchThumbVariants } from './switch-variants'
@@ -10,7 +11,7 @@ import { useBrutalHaptics } from '@/composables/useBrutalHaptics'
 
 type SwitchRootVariantProps = VariantProps<typeof switchRootVariants>
 
-export interface SwitchProps {
+export interface SwitchProps extends /* @vue-ignore */ ChoiceAttributes {
     class?: string
     /**
      * 绑定值，支持 v-model（受控模式）。传入 null 时视作 false 关闭状态。

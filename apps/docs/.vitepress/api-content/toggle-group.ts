@@ -1,10 +1,12 @@
 import type { ApiContent } from '../api-types'
+import { choiceAttributes } from '../api-native-attributes'
 
 const content = {
     "complete": true,
     "members": {
         "ToggleGroup": {
             "props": {
+                ...choiceAttributes,
                 "type": {
                     "zh": "选择单选或多选模式；单选值为字符串，多选值为字符串数组。",
                     "en": "Selects single- or multiple-selection mode. A single value is a string; multiple values are a string array."
@@ -61,6 +63,7 @@ const content = {
         },
         "ToggleGroupItem": {
             "props": {
+                ...choiceAttributes,
                 "value": {
                     "zh": "该切换项对应的唯一字符串值。",
                     "en": "The unique string value represented by this toggle item."

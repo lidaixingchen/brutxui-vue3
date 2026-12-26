@@ -200,6 +200,13 @@ export const elementAttributes = {
     ...eventListeners,
 }
 
+export const choiceAttributes = {
+    id: htmlAttributes.id,
+    'aria-label': ariaAttributes['aria-label'],
+    'aria-labelledby': ariaAttributes['aria-labelledby'],
+    'aria-describedby': ariaAttributes['aria-describedby'],
+}
+
 export const fieldAttributes = {
     dir: { zh: '设置编辑区域的书写方向，支持 ltr、rtl 和 auto。', en: 'Sets the writing direction of the editable field to ltr, rtl, or auto.' },
     lang: { zh: '指定输入内容的语言，供浏览器和辅助技术使用。', en: 'Identifies the language of the field for the browser and assistive technology.' },
