@@ -186,7 +186,7 @@ DialogRoot, DialogTrigger, DialogClose, and DialogPortal are primitives imported
 ## Accessibility
 
 - **Keyboard**: Press `Escape` to close the dialog
-- **Focus Management**: When the dialog opens, focus is trapped inside; when closed, focus is restored
+- **Focus management** — Focus stays inside the dialog. If the initial control is entirely out of view, the panel takes focus so the introduction stays visible. `Tab` and `Shift + Tab` bring the next or previous control into view. Closing returns focus to the opener.
 - **ARIA Attributes**: Close button includes screen reader text
 - **Interactive Elements**: Interactive elements (Input, Button, etc.) are automatically excluded during drag
 

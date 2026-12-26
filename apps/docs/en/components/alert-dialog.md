@@ -93,4 +93,4 @@ See the [HTML button attributes](https://developer.mozilla.org/en-US/docs/Web/HT
 
 - **Keyboard**: Press `Escape` to close the dialog; `AlertDialogCancel` closes the dialog on click; `AlertDialogAction` confirms and closes the dialog
 - **ARIA Attributes**: The dialog uses the semantic `role="alertdialog"` attribute
-- **Focus Management**: When the dialog opens, focus is trapped inside
+- **Focus management** — The cancel button receives focus when the alert opens. If it is entirely out of view, the panel takes focus so the warning stays visible. `Tab` and `Shift + Tab` bring controls into view.

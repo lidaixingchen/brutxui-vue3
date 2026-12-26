@@ -7,7 +7,7 @@ import {
 } from 'reka-ui'
 import { X } from '@lucide/vue'
 import { getComputedStyle, getMutationObserverCtor } from '@/lib/env'
-import { revealPanelFocus } from '@/lib/focus-visibility'
+import { beginModalFocus, revealModalFocus, revealModalTab } from '@/lib/focus-visibility'
 import { cn } from '@/lib/utils'
 import { DIALOG_MIN_WIDTH_PX, DIALOG_MIN_HEIGHT_PX, DEFAULT_DIALOG_TRANSITION_MS } from '@/lib/defaults'
 import DialogOverlay from './DialogOverlay.vue'
@@ -303,12 +303,13 @@ onBeforeUnmount(() => {
             @pointerdown="onDragStart"
             @escape-key-down="handleDismiss"
             @pointer-down-outside="handleDismiss"
-            @open-auto-focus="modalLayer.ref"
+            @open-auto-focus="beginModalFocus($event, modalLayer.ref)"
             @close-auto-focus="modalLayer.restoreFocus"
         >
             <div
                 :class="bodyClasses"
-                @focusin="revealPanelFocus"
+                @focusin="revealModalFocus"
+                @keydown.capture.tab="revealModalTab"
             >
                 <slot v-if="forceMount || !destroyOnClose || isSlotPresent" />
             </div>

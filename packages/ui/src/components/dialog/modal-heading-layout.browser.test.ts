@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, nextTick } from 'vue'
 import { DialogRoot } from 'reka-ui'
 import '../../../dist/styles.css'
 import { mount } from '@/test/browser-mount'
@@ -107,9 +107,11 @@ describe('弹层操作区', () => {
         panel.scrollTop += box.top + box.height / 2 - viewportBottom
         expect(button.getBoundingClientRect().bottom).toBeGreaterThan(viewportBottom)
         button.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+        await nextTick()
         expect(button.getBoundingClientRect().bottom).toBeLessThan(viewportBottom)
         const top = panel.scrollTop
         button.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+        await nextTick()
         expect(panel.scrollTop).toBe(top)
     })
 })

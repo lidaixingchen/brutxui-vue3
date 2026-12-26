@@ -125,4 +125,4 @@ import { SheetContent, Button } from 'brutx-ui-vue'
 
 - **键盘操作**：支持 `Escape` 关闭面板
 - **ARIA 属性**：自动管理 `aria-labelledby`（关联 `SheetTitle`）、`aria-describedby`（关联 `SheetDescription`）
-- **焦点管理**：打开时焦点锁定在面板内，关闭时恢复焦点到触发器
+- **焦点管理**　打开后焦点留在抽屉内。首个控件完全在可视区外时，焦点先停在面板上，便于阅读开头的说明。使用 `Tab` 或 `Shift + Tab` 时，抽屉会滚动到目标控件。关闭后焦点回到触发器。

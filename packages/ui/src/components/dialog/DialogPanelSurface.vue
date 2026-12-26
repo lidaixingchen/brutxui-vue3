@@ -2,7 +2,7 @@
 import { computed, getCurrentInstance, nextTick, onBeforeUnmount, shallowRef, watch, type ComponentPublicInstance } from 'vue'
 import { DialogContent as DialogContentPrimitive, Primitive, injectDialogRootContext, type DialogContentEmits, type PrimitiveProps } from 'reka-ui'
 import { getDocument, getMutationObserverCtor } from '@/lib/env'
-import { revealPanelFocus } from '@/lib/focus-visibility'
+import { revealModalFocus, revealModalTab } from '@/lib/focus-visibility'
 import { allowsDocumentInteraction, linkDialogInteraction } from '@/lib/interaction-isolation'
 import { captureDialogAria } from './dialog-aria-lease'
 import { useDialogModalOwner } from './dialog-modal-owner'
@@ -216,7 +216,8 @@ watch(panel, (element) => {
             :aria-modal="$attrs['aria-modal'] ?? (ownsModal && context?.modal.value ? true : undefined)"
             :hidden="!active || $attrs.hidden"
             :inert="(!!context && !ownsModal) || $attrs.inert"
-            @focusin="revealPanelFocus"
+            @focusin="revealModalFocus"
+            @keydown.capture.tab="revealModalTab"
         >
             <slot />
         </Primitive>

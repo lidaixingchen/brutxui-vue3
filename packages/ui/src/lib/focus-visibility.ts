@@ -1,4 +1,4 @@
-import { scrollIntoView } from './env'
+import { requestAnimationFrame, scrollIntoView } from './env'
 
 /** 浏览器可能将只露出一部分的焦点项视为可见。仅在可视区能容纳整项时补足纵向滚动。 */
 function revealPartialItem(item: Element, top: number, bottom: number) {
@@ -23,4 +23,52 @@ export function revealPanelFocus(event: FocusEvent) {
     if (focused === panel || !focused.matches(':focus-visible') || panel.scrollHeight <= panel.clientHeight) return
     const top = panel.getBoundingClientRect().top + panel.clientTop
     revealPartialItem(focused, top, top + panel.clientHeight)
+}
+
+const openingPanels = new WeakMap<HTMLElement, Event>()
+
+/** 自动聚焦可能分多次落下，警告框会在下一轮渲染把焦点交给取消按钮。 */
+export function beginModalFocus(event: Event, attach: (element: HTMLElement) => void) {
+    const panel = event.target as HTMLElement
+    attach(panel)
+    openingPanels.set(panel, event)
+    requestAnimationFrame(() => {
+        if (openingPanels.get(panel) === event) openingPanels.delete(panel)
+    })
+}
+
+function revealModalItem(viewport: HTMLElement, focused: HTMLElement) {
+    if (focused === viewport || viewport.ownerDocument.activeElement !== focused) return
+    if (viewport.scrollHeight <= viewport.clientHeight) return
+
+    const top = viewport.getBoundingClientRect().top + viewport.clientTop
+    const bottom = top + viewport.clientHeight
+    const rect = focused.getBoundingClientRect()
+    if (rect.top >= top && rect.bottom <= bottom) return
+    const panel = viewport.closest<HTMLElement>('[data-dialog-surface], [role="alertdialog"], [role="dialog"]') ?? viewport
+    const opening = openingPanels.get(panel)
+    if (opening?.defaultPrevented) return
+    const outside = rect.bottom <= top || rect.top >= bottom
+    if (opening && outside) {
+        panel.focus({ preventScroll: true })
+    } else if (focused.matches(':focus-visible') && (outside || rect.height <= viewport.clientHeight)) {
+        scrollIntoView(focused, { block: 'nearest', inline: 'nearest', behavior: 'instant' })
+    }
+}
+
+/** 等待打开回调完成，业务方可以接管初始焦点及滚动位置。 */
+export function revealModalFocus(event: FocusEvent) {
+    const viewport = event.currentTarget as HTMLElement
+    const focused = event.target as HTMLElement
+    queueMicrotask(() => revealModalItem(viewport, focused))
+}
+
+/** 在捕获阶段记录 Tab，避免与焦点域的冒泡监听合并。唯一控件循环时不会再派发 focusin。 */
+export function revealModalTab(event: KeyboardEvent) {
+    const viewport = event.currentTarget as HTMLElement
+    const focused = event.target as HTMLElement
+    if (focused === viewport || viewport.scrollHeight <= viewport.clientHeight) return
+    requestAnimationFrame(() => {
+        if (event.defaultPrevented) revealModalItem(viewport, focused)
+    })
 }

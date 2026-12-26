@@ -93,4 +93,4 @@ import { Button } from 'brutx-ui-vue'
 
 - **键盘操作**：按 `Escape` 关闭对话框；`AlertDialogCancel` 点击后关闭对话框；`AlertDialogAction` 确认并关闭对话框
 - **ARIA 属性**：对话框使用语义化的 `role="alertdialog"` 属性
-- **焦点管理**：对话框打开时，焦点被限制在对话框内
+- **焦点管理**　打开后优先聚焦取消按钮。如果该按钮完全在可视区外，焦点先停在面板上，保留开头的警告内容。使用 `Tab` 或 `Shift + Tab` 时，面板会滚动到目标控件。

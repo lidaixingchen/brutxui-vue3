@@ -13,7 +13,7 @@ import { sheetVariants } from './sheet-variants'
 import { iconSizeVariants } from '@/lib/icon-size-variants'
 import { modalCloseButtonVariants, modalCloseTextFlow, overlayVariants } from '@/lib/modal-variants'
 import { useLocale } from '@/composables/useLocale'
-import { revealPanelFocus } from '@/lib/focus-visibility'
+import { beginModalFocus, revealModalFocus, revealModalTab } from '@/lib/focus-visibility'
 import { useModalOverlayLayer } from '@/lib/overlay-layer'
 import { useDialogPortalTheme } from '@/lib/portal-theme'
 
@@ -67,8 +67,9 @@ const closeIconClasses = cn(iconSizeVariants({ size: 'md' }), 'stroke-[3]')
                 :ref="modalLayer.ref"
                 :class="contentClasses"
                 :style="[modalLayer.style.value, $attrs.style]"
-                @open-auto-focus="modalLayer.ref"
-                @focusin="revealPanelFocus"
+                @open-auto-focus="beginModalFocus($event, modalLayer.ref)"
+                @focusin="revealModalFocus"
+                @keydown.capture.tab="revealModalTab"
             >
                 <slot />
                 <DialogClosePrimitive :class="closeClasses">

@@ -124,4 +124,4 @@ import { SheetContent, Button } from 'brutx-ui-vue'
 
 - **Keyboard**: Supports `Escape` to close the panel
 - **ARIA Attributes**: Automatically manages `aria-labelledby` (linked to `SheetTitle`) and `aria-describedby` (linked to `SheetDescription`)
-- **Focus Management**: Focus is locked inside the panel when open; focus is restored to the trigger when closed
+- **Focus management** — Focus stays inside the sheet. If the first control is entirely out of view, the panel takes focus to keep the introduction visible. `Tab` and `Shift + Tab` bring controls into view. Closing returns focus to the trigger.
