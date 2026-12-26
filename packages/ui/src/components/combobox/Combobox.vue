@@ -241,12 +241,18 @@ defineExpose({
         </PopoverTrigger>
         <PopoverContent :class="contentClasses" align="start">
             <Command disable-filter :model-value="emptySelection" :multiple="multiple" :disabled="disabled">
-                <CommandInput v-model="searchQuery" :placeholder="resolvedSearchPlaceholder" />
-                <CommandEmpty v-if="!showCreateItem">
+                <CommandInput v-model="searchQuery" :placeholder="resolvedSearchPlaceholder" class="py-0">
+                    <template v-if="loading" #icon>
+                        <Spinner size="sm" class="shrink-0" />
+                    </template>
+                </CommandInput>
+                <CommandEmpty v-if="!showCreateItem && !loading" class="overflow-y-auto px-2 py-[clamp(--spacing(1),calc(var(--brutx-search-half)_-_--spacing(8)),--spacing(8))]">
                     {{ resolvedEmptyText }}
                 </CommandEmpty>
                 <CommandList
                     :id="contentId"
+                    :aria-busy="loading || undefined"
+                    class="py-(--brutx-search-gap) scroll-py-[min(--spacing(1),var(--brutx-search-gap))]"
                     :aria-labelledby="resolvedAriaLabelledby"
                     :aria-label="resolvedAriaLabelledby ? undefined : resolvedAriaLabel || resolvedPlaceholder.trim() || t('combobox.placeholder')"
                 >
@@ -257,7 +263,7 @@ defineExpose({
                     >
                         <span class="min-w-0 flex-1 whitespace-normal wrap-anywhere">{{ createItemLabel }}</span>
                     </CommandItem>
-                    <CommandGroup>
+                    <CommandGroup class="py-[min(--spacing(1),var(--brutx-search-gap))]">
                         <CommandItem
                             v-for="option in filteredOptions"
                             :key="option.value"
@@ -280,9 +286,6 @@ defineExpose({
                         </CommandItem>
                     </CommandGroup>
                 </CommandList>
-                <div v-if="loading" class="flex items-center justify-center py-2">
-                    <Spinner size="sm" />
-                </div>
             </Command>
         </PopoverContent>
     </PopoverRoot>

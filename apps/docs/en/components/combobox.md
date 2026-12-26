@@ -83,7 +83,7 @@ const options = [
 
 ### Loading State
 
-When `loading` is set to `true`, a `Spinner` is displayed at the bottom of the dropdown list. This is useful for asynchronous option loading scenarios.
+Set `loading` to `true` to replace the search icon with a `Spinner`. Existing options remain selectable. When loading finishes, set `loading` to `false` to display the empty state if no options match.
 
 ```vue
 <script setup>

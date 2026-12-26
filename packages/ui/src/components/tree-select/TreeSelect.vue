@@ -13,7 +13,7 @@ import { useLocale } from '@/composables/useLocale'
 import { useClearableSelection } from '@/composables/useClearableSelection'
 import { useSelectableTrigger } from '@/composables/useSelectableTrigger'
 import { useSelectionDisplayText } from '@/composables/useSelectionDisplayText'
-import { treeSelectControlVariants, treeSelectControlTriggerVariants, treeSelectTriggerVariants } from './tree-select-variants'
+import { treeSelectControlVariants, treeSelectControlTriggerVariants, treeSelectTriggerVariants, treeSelectContentVariants } from './tree-select-variants'
 import { searchTreeSelectNodes, treeSelectVisibleChildrenKey } from './tree-select-search'
 import { type TreeNode } from './tree-select-types'
 import { type VariantProps } from 'class-variance-authority'
@@ -369,6 +369,7 @@ const { triggerClasses } = useSelectableTrigger<TreeSelectModelValue>({
 })
 const triggerIdAttrs = computed(() => props.id?.trim() ? { id: props.id.trim() } : {})
 const controlClasses = computed(() => cn(treeSelectControlVariants({ disabled: props.disabled })))
+const contentClasses = treeSelectContentVariants()
 
 const triggerIconClasses = computed(() =>
     cn(clearableIndicatorClasses, 'opacity-50 stroke-3', iconSizeVariants({ size: props.iconSize }))
@@ -446,26 +447,27 @@ const contentId = `tree-select-content-${useId()}`
                 <X class="size-3.5 stroke-3" aria-hidden="true" />
             </button>
         </div>
-        <PopoverContent class="w-(--reka-popover-trigger-width) p-0" align="start">
-            <div :id="contentId" ref="contentRef" class="flex flex-col">
+        <PopoverContent :class="contentClasses" align="start">
+            <div :id="contentId" ref="contentRef" class="flex min-h-0 flex-col">
                 <!-- 搜索框 -->
-                <div v-if="searchable" class="border-b-3 border-brutal p-2">
+                <div v-if="searchable" class="shrink-0 border-b-3 border-brutal px-2 py-[max(--spacing(1),var(--brutx-search-gap))]">
                     <Input
                         v-model="searchQuery"
                         type="text"
                         size="sm"
                         :placeholder="resolvedSearchPlaceholder"
                         :aria-label="t('treeSelect.search')"
-                        class="w-full"
+                        class="w-full max-h-[calc(var(--brutx-search-half)_-_--spacing(2)_-_var(--brutal-border-width,3px))]"
                     />
                 </div>
                 <!-- 树形列表 - 使用递归组件 -->
                 <div
                     ref="treeRef"
-                    class="overflow-y-auto p-1"
+                    class="overflow-y-auto px-1 py-[min(--spacing(1),var(--brutx-search-gap))]"
                     :class="dropdownClass"
                     :style="{ maxHeight }"
                     role="tree"
+                    tabindex="-1"
                     :aria-label="ariaLabel"
                     :aria-multiselectable="multiple ? 'true' : undefined"
                     @pointerleave="pointerHighlightedId = undefined"
@@ -488,7 +490,7 @@ const contentId = `tree-select-content-${useId()}`
                             @pointer-leave="handleNodePointerLeave"
                         />
                     </template>
-                    <div v-else class="px-2 py-4 text-sm text-brutal-muted-foreground text-center">
+                    <div v-else class="px-2 py-[clamp(--spacing(1),calc(var(--brutx-search-half)_-_--spacing(8)),--spacing(4))] text-sm text-brutal-muted-foreground text-center">
                         {{ resolvedEmptyText }}
                     </div>
                 </div>

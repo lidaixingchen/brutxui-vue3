@@ -1,0 +1,111 @@
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { page, userEvent } from 'vitest/browser'
+import { defineComponent, h, ref, type VNode } from 'vue'
+import CommandDialog from '@/components/command/CommandDialog.vue'
+import CommandInput from '@/components/command/CommandInput.vue'
+import CommandItem from '@/components/command/CommandItem.vue'
+import CommandList from '@/components/command/CommandList.vue'
+import Combobox from '@/components/combobox/Combobox.vue'
+import TreeSelect from '@/components/tree-select/TreeSelect.vue'
+import { mount } from './browser-mount'
+import '../../dist/styles.css'
+
+const LANDSCAPE = { width: 740, height: 320 }
+const INITIAL_VIEWPORT = { width: innerWidth, height: innerHeight }
+const INITIAL_FONT = document.documentElement.style.fontSize
+const STATION_COUNT = 20
+const stations = Array.from({ length: STATION_COUNT }, (_, index) => ({
+    label: `站点 ${index + 1}`, value: String(index), id: String(index),
+}))
+let mounted: ReturnType<typeof mount> | undefined
+
+beforeAll(() => {
+    vi.mocked(Element.prototype.scrollIntoView).mockRestore()
+})
+
+afterEach(async () => {
+    mounted?.unmount()
+    mounted = undefined
+    document.documentElement.style.fontSize = INITIAL_FONT
+    await page.viewport(INITIAL_VIEWPORT.width, INITIAL_VIEWPORT.height)
+})
+
+function visibleInside(panel: Element, element: Element) {
+    const box = panel.getBoundingClientRect()
+    const row = element.getBoundingClientRect()
+    return Math.round(row.top - box.top) >= 0 && Math.round(row.bottom - box.bottom) <= 0
+        && element.contains(document.elementFromPoint(row.x + row.width / 2, row.y + row.height / 2))
+}
+
+async function openPanel(render: () => VNode, triggered = true) {
+    await page.viewport(LANDSCAPE.width, LANDSCAPE.height)
+    document.documentElement.style.fontSize = '24px'
+    mounted = mount(defineComponent(() => () => h('div', {
+        style: { position: 'fixed', inset: 0, display: 'grid', placeItems: 'center' },
+    }, [h('div', { class: 'w-60' }, [render()])])))
+    if (triggered) {
+        page.getByRole('combobox').element().focus()
+        await userEvent.keyboard('{Enter}')
+    }
+    const panel = page.getByRole('dialog')
+    await expect.element(panel).toBeVisible()
+    const box = panel.element()
+    await Promise.all(box.getAnimations().map(animation => animation.finished))
+    return box
+}
+
+describe('可搜索面板的横屏布局', () => {
+    it('组合框异步刷新时保留结果区，加载结束后显示空状态', async () => {
+        const loading = ref(true)
+        const options = ref(stations)
+        const box = await openPanel(() => h(Combobox, { options: options.value, loading: loading.value }))
+        const input = page.getByRole('searchbox').element()
+        const list = page.getByRole('listbox').element()
+        const first = page.getByRole('option', { name: stations[0]!.label, exact: true }).element()
+        expect(visibleInside(list, first)).toBe(true)
+        expect(visibleInside(box, page.getByRole('status').element())).toBe(true)
+        expect(list.getAttribute('aria-busy')).toBe('true')
+        options.value = []
+        await expect.poll(() => list.querySelector('[role="option"]')).toBeNull()
+        expect(box.querySelector('[data-slot="command-empty"]')).toBeNull()
+        loading.value = false
+        await expect.poll(() => {
+            const empty = box.querySelector('[data-slot="command-empty"]')
+            return empty && visibleInside(box, empty) && empty.scrollHeight <= empty.clientHeight
+        }).toBe(true)
+        expect(list.hasAttribute('aria-busy')).toBe(false)
+        expect(document.activeElement).toBe(input)
+    })
+
+    it.each(['CommandDialog', 'Combobox', 'TreeSelect'])('%s 滚动列表时搜索框与当前行保持可见', async (name) => {
+        const select = vi.fn()
+        const tree = name === 'TreeSelect'
+        const renderPanel = () => {
+            if (name === 'CommandDialog') {
+                return h(CommandDialog, { open: true }, () => [
+                    h(CommandInput),
+                    h(CommandList, {}, () => stations.map(({ label, value }) => h(
+                        CommandItem, { value, onSelect: () => select(value) }, () => label,
+                    ))),
+                ])
+            }
+            if (tree) return h(TreeSelect, { nodes: stations, 'onUpdate:modelValue': select })
+            return h(Combobox, { options: stations, 'onUpdate:modelValue': select })
+        }
+        const box = await openPanel(renderPanel, name !== 'CommandDialog')
+        const input = box.querySelector('input:not([type=hidden])')!
+        const list = page.getByRole(tree ? 'tree' : 'listbox').element()
+        await expect.poll(() => document.activeElement).toBe(input)
+        if (tree) await userEvent.tab()
+        for (const [key, station] of [['End', stations.at(-1)!], ['Home', stations[0]!]] as const) {
+            await userEvent.keyboard(`{${key}}`)
+            const item = page.getByRole(tree ? 'treeitem' : 'option', { name: station.label, exact: true }).element()
+            await expect.poll(() => tree ? document.activeElement === item : input.getAttribute('aria-activedescendant') === item.id).toBe(true)
+            await expect.poll(() => visibleInside(box, input) && visibleInside(list, item)).toBe(true)
+            expect(box.scrollTop).toBe(0)
+            expect(box.scrollHeight).toBeLessThanOrEqual(box.clientHeight)
+        }
+        await userEvent.keyboard('{Enter}')
+        expect(select).toHaveBeenCalledWith(stations[0]!.value)
+    })
+})

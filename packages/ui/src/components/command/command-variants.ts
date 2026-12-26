@@ -3,7 +3,7 @@ import { collectionItemVariants } from '@/lib/collection-item-variants'
 
 export const commandInputWrapperVariants = cva(
     [
-        'flex h-12 items-center gap-3 px-4',
+        'flex h-12 shrink-0 items-center gap-3 px-4',
         'border-b-3 border-brutal',
         'bg-brutal-bg text-brutal-fg',
         // 容器为 div（不可聚焦），内层 input 聚焦须用 focus-within:* 才可见（与 input 容器同模式）

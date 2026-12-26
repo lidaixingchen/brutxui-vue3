@@ -1,4 +1,5 @@
 import { cva } from 'class-variance-authority'
+import { searchablePopoverClasses } from '@/lib/floating-content-variants'
 
 export const comboboxTriggerVariants = cva(
     [
@@ -20,7 +21,9 @@ export const comboboxTriggerVariants = cva(
 
 export const comboboxContentVariants = cva(
     [
-        'w-[var(--reka-popover-trigger-width)] p-0',
+        ...searchablePopoverClasses,
+        '[&_[data-slot=command-input]]:max-h-(--brutx-search-half)',
+        '[&_[data-slot=command-item]]:py-[max(--spacing(1),var(--brutx-search-gap))]',
     ],
 )
 

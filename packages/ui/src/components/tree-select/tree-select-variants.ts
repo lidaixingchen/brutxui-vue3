@@ -2,6 +2,7 @@ import { cva } from 'class-variance-authority'
 import { brutalHoverLiftSmNoX } from '@/lib/brutal-interaction-variants'
 import { collectionItemVariants } from '@/lib/collection-item-variants'
 import { treeNodeBaseClasses } from '@/lib/tree-variants'
+import { searchablePopoverClasses } from '@/lib/floating-content-variants'
 import { FOCUS_RING_CLASSES } from '@/lib/utils'
 import { clearableControlClasses, clearableTriggerClasses } from '@/lib/clearable-trigger-variants'
 
@@ -61,9 +62,12 @@ export const treeSelectTriggerVariants = cva(
     }
 )
 
+export const treeSelectContentVariants = cva(searchablePopoverClasses)
+
 export const treeSelectNodeVariants = cva(
     [
         ...treeNodeBaseClasses,
+        'py-[clamp(--spacing(1),var(--brutx-search-gap,--spacing(1.5)),--spacing(1.5))]',
     ],
     {
         variants: {

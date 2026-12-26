@@ -16,6 +16,13 @@ export const brutalFloatingSurfaceClasses = [
     ...floatingSurfaceFrameClasses,
 ] as const
 
+// 搜索区最多占弹层内容高度的一半，空间紧张时先收起列表边缘的留白。
+export const searchablePopoverClasses = [
+    'flex flex-col w-(--reka-popover-trigger-width) p-0',
+    '[--brutx-search-half:calc(var(--reka-popover-content-available-height)/2_-_var(--brutal-border-width,3px))]',
+    '[--brutx-search-gap:clamp(0px,calc(var(--brutx-search-half)_-_--spacing(12)),--spacing(2))]',
+] as const
+
 export const inverseFloatingSurfaceClasses = [
     'bg-brutal-fg text-brutal-bg',
     ...floatingSurfaceFrameClasses,

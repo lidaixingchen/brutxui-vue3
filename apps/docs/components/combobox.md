@@ -82,7 +82,7 @@ const options = [
 
 ### 加载状态
 
-设置 `loading` 为 `true` 时，下拉列表底部显示 `Spinner`，适用于异步加载选项的场景。
+设置 `loading` 为 `true` 时，搜索框前的放大镜会切换为 `Spinner`，已有选项仍然可选。异步加载完成后，将 `loading` 设为 `false`，此时若没有匹配的选项，列表会显示空结果提示。
 
 ```vue
 <script setup>

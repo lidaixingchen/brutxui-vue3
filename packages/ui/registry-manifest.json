@@ -375,6 +375,7 @@
     ],
     "directives": [],
     "lib": [
+      "floating-content-variants.ts",
       "icon-size-variants.ts"
     ]
   },
@@ -1413,6 +1414,7 @@
       "collection-item-variants.ts",
       "element-direction.ts",
       "env.ts",
+      "floating-content-variants.ts",
       "icon-size-variants.ts",
       "tree-focus.ts",
       "tree-variants.ts"

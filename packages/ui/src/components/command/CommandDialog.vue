@@ -38,7 +38,7 @@ const resolvedDescription = computed(() => props.description?.trim() || t('comma
 const emit = defineEmits<{ 'update:open': [value: boolean] }>()
 
 // 结构性 class（overflow-hidden/p-0）放在 props.class 之后，调用方无法覆盖，保证命令面板布局不被破坏
-const contentClass = computed(() => cn(props.class, 'overflow-hidden p-0'))
+const contentClass = computed(() => cn(props.class, 'flex flex-col overflow-hidden p-0'))
 </script>
 
 <template>
