@@ -550,7 +550,7 @@
             "literals": [],
             "references": []
           },
-          "description": "Emitted when an ellipsis button is clicked so the consumer can open custom page-jump controls. The event itself does not change the page.",
+          "description": "Emitted on ellipsis activation. A listener takes over the action. By default the jump input receives focus and selects its text. Layouts without it request the nearest hidden page on that side.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/pagination/Pagination.vue"

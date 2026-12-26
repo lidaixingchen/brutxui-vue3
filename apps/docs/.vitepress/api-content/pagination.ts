@@ -24,7 +24,7 @@ const content = {
             events: {
                 'update:modelValue': { zh: '翻页或提交有效跳页值时发出目标页码。总页数由条数计算时，父组件传回请求的每页条数后，如果当前页超出范围，则发出最后一页的页码。', en: 'Emits the target page when navigating or submitting a valid jump. When the page count is calculated from the item count, emits the last page if the current page is out of range after the parent passes back the requested page size.' },
                 'update:pageSize': { zh: '页大小选择器发出的每页条数更新请求。父组件通过 pageSize 指定实际生效的条数。', en: 'Requests a page-size update from the selector. The parent sets the effective item count through pageSize.' },
-                jump: { zh: '点击省略号按钮时发出，供使用方打开自定义跳页交互；该事件本身不改变页码。', en: 'Emitted when an ellipsis button is clicked so the consumer can open custom page-jump controls. The event itself does not change the page.' },
+                jump: { zh: '激活省略号时发出。设置监听器可接管跳页。默认聚焦并选中跳页输入框，布局省略输入框时请求切换到该侧最近的折叠页。', en: 'Emitted on ellipsis activation. A listener takes over the action. By default the jump input receives focus and selects its text. Layouts without it request the nearest hidden page on that side.' },
             },
         },
     },

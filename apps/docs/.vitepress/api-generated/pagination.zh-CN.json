@@ -550,7 +550,7 @@
             "literals": [],
             "references": []
           },
-          "description": "点击省略号按钮时发出，供使用方打开自定义跳页交互；该事件本身不改变页码。",
+          "description": "激活省略号时发出。设置监听器可接管跳页。默认聚焦并选中跳页输入框，布局省略输入框时请求切换到该侧最近的折叠页。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/pagination/Pagination.vue"

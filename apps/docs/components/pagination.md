@@ -108,33 +108,26 @@ const currentPage = ref(1)
 
 ### 可点击省略号
 
-当总页数较多时，分页范围会以省略号 `...` 表示被折叠的页码。省略号为可点击的 `<button>` 元素（带 `aria-label="Jump pages"`，无障碍友好），点击后会触发 `jump` 事件（无参数），开发者可在此事件中实现自定义跳页交互，例如弹出输入框让用户直接输入目标页码。
+页码之间的省略号表示折叠区。激活省略号会触发 `jump`。默认行为是聚焦并选中 `jumper` 的输入内容，布局省略跳页框时则进入该方向最近的折叠页。监听 `jump` 可以接管交互，例如直接定位中间页。
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { Pagination } from 'brutx-ui-vue'
 
+const TOTAL_PAGES = 50
+const middlePage = Math.ceil(TOTAL_PAGES / 2)
 const currentPage = ref(1)
-
-function handleJump() {
-    const input = window.prompt('跳转到第几页？')
-    if (input !== null) {
-        const page = Number(input)
-        if (Number.isFinite(page)) {
-            currentPage.value = page
-        }
-    }
-}
 </script>
 
 <template>
     <Pagination
         v-model="currentPage"
-        :total-pages="50"
-        :sibling-count="1"
-        @jump="handleJump"
+        :total-pages="TOTAL_PAGES"
+        layout="prev, pager, next"
+        @jump="currentPage = middlePage"
     />
+    <p role="status">当前第 {{ currentPage }} 页，共 {{ TOTAL_PAGES }} 页</p>
 </template>
 ```
 

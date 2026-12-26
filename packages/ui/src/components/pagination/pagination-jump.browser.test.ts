@@ -65,3 +65,55 @@ it('为跳页输入提供双语名称及有效范围，并且只接受范围内�
     await expect.element(input).toBeDisabled()
     await expect.element(input).toHaveAccessibleDescription('There are no pages to jump to')
 })
+
+it('内置省略号将焦点和选区留给跳页输入框', async () => {
+    const initialPage = 10
+    const totalPages = 20
+    const draft = '12'
+    const change = vi.fn()
+    mounted = mount(Pagination, {
+        props: { modelValue: initialPage, totalPages, 'onUpdate:modelValue': change },
+    })
+    const input = page.getByRole('textbox')
+    await input.fill(draft)
+    const dots = page.getByRole('button', { name: zhCN.pagination.jumpPages })
+    for (const target of [dots.first(), dots.last()]) {
+        target.element().focus()
+        await userEvent.keyboard('[Enter]')
+        expect(document.activeElement).toBe(input.element())
+        const field = input.element() as HTMLInputElement
+        expect([field.selectionStart, field.selectionEnd]).toEqual([0, draft.length])
+    }
+    expect(change).not.toHaveBeenCalled()
+    await userEvent.keyboard('3[Enter]')
+    expect(change).toHaveBeenCalledExactlyOnceWith(3)
+})
+
+it.each(['pager', 'pager,jumper'])('自定义跳页在 %s 布局中保留调用方的焦点和页码', async layout => {
+    const change = vi.fn()
+    const onJump = vi.fn()
+    mounted = mount(Pagination, {
+        props: { modelValue: 10, totalPages: 20, layout, onJump, 'onUpdate:modelValue': change },
+    })
+    const dots = page.getByRole('button', { name: zhCN.pagination.jumpPages }).first()
+    dots.element().focus()
+    await userEvent.keyboard('[Space]')
+    expect(onJump).toHaveBeenCalledExactlyOnceWith()
+    expect(change).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(dots.element())
+})
+
+it.each([
+    { current: 1, direction: 'next', expected: 6 },
+    { current: 10, direction: 'previous', expected: 8 },
+    { current: 10, direction: 'next', expected: 12 },
+    { current: 20, direction: 'previous', expected: 15 },
+] as const)('精简页码从 $current 选择 $direction 侧最近的折叠页 $expected', async ({ current, direction, expected }) => {
+    const change = vi.fn()
+    mounted = mount(Pagination, {
+        props: { modelValue: current, totalPages: 20, layout: 'pager', 'onUpdate:modelValue': change },
+    })
+    const dots = page.getByRole('button', { name: zhCN.pagination.jumpPages })
+    await (direction === 'next' ? dots.last() : dots.first()).click()
+    expect(change).toHaveBeenCalledExactlyOnceWith(expected)
+})

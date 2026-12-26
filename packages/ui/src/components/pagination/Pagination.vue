@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useId, watch } from 'vue'
+import { computed, getCurrentInstance, ref, useId, watch } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from '@lucide/vue'
 import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
@@ -92,6 +92,8 @@ const layoutComponents = computed(() => {
 })
 
 // 跳转输入值
+const instance = getCurrentInstance()
+const jumpInput = ref<InstanceType<typeof Input>>()
 const jumpValue = ref('')
 const jumpRangeId = useId()
 const jumpAttempted = ref(false)
@@ -271,6 +273,25 @@ function onPageSizeChange(size: number) {
     if (props.totalPages !== undefined) clampCurrentPage()
 }
 
+function activateEllipsis(index: number) {
+    const bindings = instance?.vnode.props
+    emit('jump')
+    if (bindings?.onJump || bindings?.onJumpOnce) return
+
+    if (jumpInput.value) {
+        jumpInput.value.focus()
+        jumpInput.value.select()
+        return
+    }
+
+    // 省略号两侧均为可见页码，沿当前页所在一侧的边界进入折叠区。
+    const before = paginationRange.value[index - 1]
+    const after = paginationRange.value[index + 1]
+    if (typeof before === 'number' && typeof after === 'number') {
+        onPageChange(before < safeCurrentPage.value ? after - 1 : before + 1)
+    }
+}
+
 function updateJumpValue(value: string) {
     jumpValue.value = value
     jumpAttempted.value = false
@@ -370,7 +391,7 @@ function onJumpToPage(event: KeyboardEvent) {
                     :class="dotsClasses"
                     :aria-label="t('pagination.jumpPages')"
                     :disabled="disabled"
-                    @click="emit('jump')"
+                    @click="activateEllipsis(index)"
                 >
                     •••
                 </button>
@@ -428,6 +449,7 @@ function onJumpToPage(event: KeyboardEvent) {
         >
             <span class="whitespace-nowrap text-sm text-brutal-fg">{{ t('pagination.goto') }}</span>
             <Input
+                ref="jumpInput"
                 :model-value="jumpValue"
                 size="sm"
                 class="w-16 font-mono text-center"

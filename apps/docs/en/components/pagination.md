@@ -109,33 +109,26 @@ const currentPage = ref(1)
 
 ### Clickable Ellipsis
 
-When the total page count is large, the pagination range uses ellipsis `...` to represent collapsed page numbers. The ellipsis is a clickable `<button>` element (with `aria-label="Jump pages"` for accessibility), which triggers the `jump` event (no payload) when clicked. Developers can implement custom page-jump interactions in this event, such as showing an input dialog for the user to enter a target page number.
+Ellipses stand for hidden pages. Activating one emits `jump`. By default it focuses the `jumper` input and selects its text. A layout that omits the input requests the nearest hidden page on that side. A `jump` listener takes over the action, as in this example that goes to the middle page.
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { Pagination } from 'brutx-ui-vue'
 
+const TOTAL_PAGES = 50
+const middlePage = Math.ceil(TOTAL_PAGES / 2)
 const currentPage = ref(1)
-
-function handleJump() {
-    const input = window.prompt('Jump to which page?')
-    if (input !== null) {
-        const page = Number(input)
-        if (Number.isFinite(page)) {
-            currentPage.value = page
-        }
-    }
-}
 </script>
 
 <template>
     <Pagination
         v-model="currentPage"
-        :total-pages="50"
-        :sibling-count="1"
-        @jump="handleJump"
+        :total-pages="TOTAL_PAGES"
+        layout="prev, pager, next"
+        @jump="currentPage = middlePage"
     />
+    <p role="status">Page {{ currentPage }} of {{ TOTAL_PAGES }}</p>
 </template>
 ```
 
