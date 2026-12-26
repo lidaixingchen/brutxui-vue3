@@ -393,6 +393,7 @@
     ],
     "directives": [],
     "lib": [
+      "brutal-interaction-variants.ts",
       "floating-content-variants.ts",
       "icon-size-variants.ts",
       "selection-panel-name.ts"

@@ -1,4 +1,4 @@
-import { brutalHoverLift, brutalPress } from '@/lib/brutal-interaction-variants'
+import { brutalHoverLiftNoX, brutalFieldPress } from '@/lib/brutal-interaction-variants'
 
 export const inputVariantOptions = ['default', 'error', 'success', 'inset'] as const
 
@@ -13,10 +13,10 @@ export const validationBorderColors: Record<InputVariant, string> = {
 
 /** 外凸形态的聚焦反馈：阴影放大 + 微上浮（与凹槽形态互斥，故不进基座） */
 const elevatedFocusFeedback =
-    'focus-within:shadow-brutal-lg focus-within:-translate-x-0.5 focus-within:-translate-y-0.5'
+    'focus-within:shadow-brutal-lg focus-within:-translate-y-0.5'
 
 /** 外凸形态共有的静态投影、悬浮上浮与盖影按压 */
-const elevatedInteraction = `shadow-brutal ${brutalHoverLift} ${brutalPress}`
+const elevatedInteraction = `shadow-brutal ${brutalHoverLiftNoX} ${brutalFieldPress}`
 
 export const inputVariantClasses: Record<InputVariant, string> = {
     // default 无专属聚焦类：聚焦反馈由 elevatedFocusFeedback 统一提供

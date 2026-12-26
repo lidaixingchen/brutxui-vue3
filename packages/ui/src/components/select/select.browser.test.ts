@@ -90,7 +90,8 @@ describe('Select Browser Integration (Chromium)', () => {
 
             await userEvent.hover(trigger)
             await Promise.all(trigger.getAnimations({ subtree: true }).map(animation => animation.finished))
-            expect(trigger.getBoundingClientRect().right).toBeLessThan(initial.right)
+            expect(trigger.getBoundingClientRect().right).toBe(initial.right)
+            expect(trigger.getBoundingClientRect().top).toBeLessThan(initial.top)
             expect(trigger.contains(document.elementFromPoint(edge.x, edge.y))).toBe(true)
 
             const hostBounds = wrapper.element.getBoundingClientRect()
@@ -224,7 +225,8 @@ describe('Select Browser Integration (Chromium)', () => {
             await commands.pressPrimaryPointer()
             try {
                 await Promise.allSettled(trigger.getAnimations({ subtree: true }).map(animation => animation.finished))
-                expect(trigger.getBoundingClientRect().left).toBeGreaterThan(initial.left)
+                expect(trigger.getBoundingClientRect().left).toBe(initial.left)
+                expect(trigger.getBoundingClientRect().top).toBeGreaterThan(initial.top)
                 expect(trigger.contains(document.elementFromPoint(
                     initial.left + INSIDE_TRIGGER_INSET,
                     initial.top + initial.height / 2,

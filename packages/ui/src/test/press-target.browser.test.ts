@@ -13,6 +13,8 @@ import YearPickerPanel from '@/components/date-picker/YearPickerPanel.vue'
 import MonthPickerPanel from '@/components/date-picker/MonthPickerPanel.vue'
 import DatePickerPanel from '@/components/date-picker/DatePickerPanel.vue'
 import DatePicker from '@/components/date-picker/DatePicker.vue'
+import Input from '@/components/input/Input.vue'
+import Select from '@/components/select/Select.vue'
 import GlitchText from '@/components/glitch-text/GlitchText.vue'
 import Toggle from '@/components/toggle/Toggle.vue'
 import ToggleGroup from '@/components/toggle-group/ToggleGroup.vue'
@@ -53,6 +55,38 @@ async function moveToPoint(x: number, y: number) {
 
 describe('实体控件的按压范围', () => {
     it.each([
+        ['文本输入', () => h(Input), 'input'],
+        ['单选框', () => h(Select, { options, open: false }), combo],
+        ['可清除的单选框', () => h(Select, { options, open: false, clearable: true, modelValue: options[0]!.value }), combo],
+        ['组合框', () => h(Combobox, { options, open: false }), combo],
+        ['级联触发器', () => h(Cascader, { options, open: false }), combo],
+        ['日期触发器', () => h(DatePicker, { open: false }), combo],
+        ['颜色触发器', () => h(ColorPicker, { open: false }), combo],
+    ] as const)('%s 贴边放置时悬停、聚焦与按压均保持容器宽度', async (_, render, selector) => {
+        wrapper = mount({ render: () => h('div', { style: { ...host, paddingBlock: '1rem', overflow: 'auto' } }, [render()]) })
+        const box = wrapper.element
+        const field = box.querySelector<HTMLElement>(selector)!
+        const expectWidth = () => expect(box.scrollWidth).toBe(box.clientWidth)
+        for (const dir of ['rtl', 'ltr']) {
+            box.setAttribute('dir', dir)
+            await userEvent.hover(field)
+            await settle()
+            expectWidth()
+            field.focus()
+            await settle()
+            expectWidth()
+            await commands.pressPrimaryPointer()
+            try {
+                await settle()
+                expectWidth()
+            } finally {
+                await commands.releasePrimaryPointer()
+            }
+            field.blur()
+        }
+    })
+
+    it.each([
         ['主按钮', () => h(Button, { variant: 'primary' }, () => '提交'), 'button'],
         ['多层投影', () => h(Button, { flair: 'stacked' }, () => '购买'), 'button'],
         ['故障效果', () => h(Button, { effect: 'glitch', glitchTrigger: 'click' }, () => '确认'), 'button'],
@@ -76,6 +110,7 @@ describe('实体控件的按压范围', () => {
         const surface = page.getByTestId('press-surface')
         const click = vi.fn()
         target.addEventListener('click', click)
+        window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
         await userEvent.hover(surface)
         await settle()
         const box = target.getBoundingClientRect()

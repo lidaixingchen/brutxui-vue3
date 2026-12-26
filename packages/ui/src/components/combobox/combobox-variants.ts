@@ -1,10 +1,12 @@
 import { cva } from 'class-variance-authority'
+import { brutalFieldPressTarget } from '@/lib/brutal-interaction-variants'
 import { searchablePopoverClasses } from '@/lib/floating-content-variants'
 
 export const comboboxTriggerVariants = cva(
     [
         // 面板跟随触发器宽度，按压位移需在浮层测量前到位。
-        'w-full justify-between font-semibold transition-colors',
+        'w-full justify-between font-semibold transition-colors hover:translate-x-0 active:translate-x-0',
+        brutalFieldPressTarget,
     ],
     {
         variants: {

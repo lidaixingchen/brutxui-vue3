@@ -1,5 +1,5 @@
 import { cva } from 'class-variance-authority'
-import { brutalComboboxMovement, brutalPressTarget } from '@/lib/brutal-interaction-variants'
+import { brutalComboboxMovement, brutalFieldPressTarget } from '@/lib/brutal-interaction-variants'
 import { FOCUS_RING_CLASSES } from '@/lib/utils'
 
 // 调色区域展示真实颜色，边界与焦点使用系统配色。
@@ -25,7 +25,7 @@ export const colorPickerControlVariants = cva(
 
 export const colorPickerTriggerVariants = cva(
     [
-        brutalPressTarget,
+        brutalFieldPressTarget,
         'flex w-full min-w-0 items-center gap-2 py-1.5 @max-3xs/color-control:gap-1',
         // 先收紧两侧留白，色块与操作区之间放不下八位十六进制色值时再分行。
         'grid-cols-[minmax(0,1fr)_auto] @max-[12rem]/color-control:px-1 @max-[11rem]/color-control:grid',

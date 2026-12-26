@@ -1,5 +1,5 @@
 import { cva } from 'class-variance-authority'
-import { brutalComboboxMovement, brutalHoverLift, brutalPress, brutalPressTarget } from '@/lib/brutal-interaction-variants'
+import { brutalComboboxMovement, brutalHoverLiftNoX, brutalFieldPress, brutalFieldPressTarget } from '@/lib/brutal-interaction-variants'
 import { floatingContentAnimationClasses } from '@/lib/floating-animation-classes'
 import { brutalFloatingSurfaceClasses } from '@/lib/floating-content-variants'
 import { collectionItemVariants } from '@/lib/collection-item-variants'
@@ -11,7 +11,7 @@ export const cascaderControlVariants = cva(
     {
         variants: {
             disabled: {
-                false: [brutalComboboxMovement, 'focus-within:-translate-x-0.5 focus-within:-translate-y-0.5 data-[open]:-translate-x-0.5 data-[open]:-translate-y-0.5 data-[open]:transition-none'],
+                false: [brutalComboboxMovement, 'focus-within:-translate-y-0.5 data-[open]:-translate-y-0.5 data-[open]:transition-none'],
                 true: 'cursor-not-allowed',
             },
         },
@@ -43,11 +43,11 @@ export const cascaderTriggerVariants = cva(
         'font-bold placeholder:text-brutal-placeholder',
         'shadow-brutal',
         'transition-all duration-150 motion-reduce:transition-none',
-        brutalHoverLift,
+        brutalHoverLiftNoX,
         FOCUS_RING_CLASSES,
-        'focus:shadow-brutal-lg focus:-translate-x-0.5 focus:-translate-y-0.5',
-        brutalPress,
-        brutalPressTarget,
+        'focus:shadow-brutal-lg focus:-translate-y-0.5',
+        brutalFieldPress,
+        brutalFieldPressTarget,
         'disabled:cursor-not-allowed disabled:opacity-50',
         'aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:shadow-none aria-disabled:hover:translate-x-0 aria-disabled:hover:translate-y-0 aria-disabled:active:translate-x-0 aria-disabled:active:translate-y-0 aria-disabled:active:shadow-none',
         '[&>span:first-child]:line-clamp-1',

@@ -332,6 +332,8 @@ describe.each(PICKERS)('$name trigger movement', ({ component }) => {
         const triggerAfter = trigger.getBoundingClientRect()
         const clearAfter = clear!.getBoundingClientRect()
 
+        expect(triggerAfter.x).toBe(triggerBefore.x)
+        expect(triggerAfter.y).toBeLessThan(triggerBefore.y)
         expect(clearAfter.x - triggerAfter.x).toBeCloseTo(clearBefore.x - triggerBefore.x)
         expect(clearAfter.y - triggerAfter.y).toBeCloseTo(clearBefore.y - triggerBefore.y)
     })
@@ -358,7 +360,7 @@ describe.each(PICKERS)('$name trigger movement', ({ component }) => {
             const triggerDelta = [triggerAfter.x - triggerBefore.x, triggerAfter.y - triggerBefore.y]
             const clearDelta = [clearAfter.x - clearBefore.x, clearAfter.y - clearBefore.y]
 
-            expect(triggerDelta[0]).toBeGreaterThan(0)
+            expect(triggerDelta[0]).toBe(0)
             expect(triggerDelta[1]).toBeGreaterThan(0)
             expect(clearDelta[0]).toBeCloseTo(triggerDelta[0])
             expect(clearDelta[1]).toBeCloseTo(triggerDelta[1])

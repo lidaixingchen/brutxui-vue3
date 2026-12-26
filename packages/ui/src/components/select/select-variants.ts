@@ -1,5 +1,5 @@
 import { cva } from 'class-variance-authority'
-import { brutalComboboxMovement, brutalHoverLift, brutalPress } from '@/lib/brutal-interaction-variants'
+import { brutalComboboxMovement, brutalHoverLiftNoX, brutalFieldPress } from '@/lib/brutal-interaction-variants'
 import { floatingContentAnimationClasses } from '@/lib/floating-animation-classes'
 import { brutalFloatingSurfaceClasses } from '@/lib/floating-content-variants'
 import { collectionItemVariants } from '@/lib/collection-item-variants'
@@ -9,7 +9,7 @@ export const selectControlVariants = cva('group/select', {
     variants: {
         open: {
             true: '',
-            false: [brutalComboboxMovement, 'focus-within:-translate-x-0.5 focus-within:-translate-y-0.5'],
+            false: [brutalComboboxMovement, 'focus-within:-translate-y-0.5'],
         },
     },
 })
@@ -28,12 +28,12 @@ export const selectTriggerVariants = cva(
         'shadow-brutal',
         // 浮层根据触发器边界定位。位移与投影同步到位，避免动画中的小数坐标反复改变测量宽度。
         'transition-colors duration-150 motion-reduce:transition-none',
-        brutalHoverLift,
+        brutalHoverLiftNoX,
         FOCUS_RING_CLASSES,
-        'focus:shadow-brutal-lg focus:-translate-x-0.5 focus:-translate-y-0.5',
+        'focus:shadow-brutal-lg focus:-translate-y-0.5',
         // 展开期间，浮层沿触发器的布局边界定位。
         'data-[state=open]:translate-x-0 data-[state=open]:translate-y-0',
-        brutalPress,
+        brutalFieldPress,
         'disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:shadow-none disabled:hover:translate-x-0 disabled:hover:translate-y-0',
         '[&>span]:line-clamp-1',
     ],

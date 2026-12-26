@@ -40,6 +40,9 @@ const brutalHighlightLift = 'data-[highlighted]:shadow-brutal-lg data-[highlight
 
 export const brutalPress = `${pressX} ${pressY} active:shadow-none`
 
+/** 全宽字段沿纵轴起伏，避免位移扩大滚动区。 */
+export const brutalFieldPress = `${pressY} active:shadow-none`
+
 // 命中层与控件表面按相同曲线反向平移，覆盖原位置和抬起位置。仅交互时展开右、下边界。
 const pressSurface = [
     'relative isolate after:absolute after:-z-1 after:rounded-[inherit] after:pointer-events-none after:[transition:inherit]',
@@ -47,7 +50,7 @@ const pressSurface = [
     '[--brutx-lift-x:0px] [--brutx-lift-y:0px]',
     'after:-left-[calc(var(--brutx-press-edge)+var(--brutx-lift-x))] after:-top-[calc(var(--brutx-press-edge)+var(--brutx-lift-y))]',
     'active:after:pointer-events-auto active:after:-right-[var(--brutx-press-edge)] active:after:-bottom-[var(--brutx-press-edge)]',
-    'active:after:[translate:calc(-1*var(--brutal-shadow-offset-x,4px)*var(--brutx-press-depth))_calc(-1*var(--brutal-shadow-offset-y,4px)*var(--brutx-press-depth))]',
+    'active:after:[translate:calc(-1*var(--brutx-press-x,var(--brutal-shadow-offset-x,4px))*var(--brutx-press-depth))_calc(-1*var(--brutal-shadow-offset-y,4px)*var(--brutx-press-depth))]',
 ].join(' ')
 
 export const brutalVerticalPressTarget = [
@@ -56,6 +59,8 @@ export const brutalVerticalPressTarget = [
     'hover:after:pointer-events-auto hover:after:-right-[var(--brutx-press-edge)] hover:after:-bottom-[var(--brutx-press-edge)]',
     'hover:not-active:after:[translate:var(--brutx-lift-x)_var(--brutx-lift-y)]',
 ].join(' ')
+
+export const brutalFieldPressTarget = `${brutalVerticalPressTarget} [--brutx-press-x:0px]`
 
 export const brutalPressTarget = `${brutalVerticalPressTarget} [--brutx-lift-x:--spacing(0.5)]`
 
@@ -72,15 +77,12 @@ export const brutalSelectionContrast = [
     'forced-colors:focus-visible:outline-[Highlight]',
 ].join(' ')
 
-const controlLift = 'hover:-translate-x-0.5 hover:-translate-y-0.5'
-
 /** 复合控件的公共外壳承载位移，内部交互元素独立绘制阴影与焦点。 */
-export const brutalControlMovement = `${controlLift} ${pressX} ${pressY}`
+export const brutalControlMovement = `hover:-translate-y-0.5 ${pressY}`
 
 /** 仅按下主触发器时移动外壳，独立的清除按钮保留按下位置。 */
 export const brutalComboboxMovement = [
-    'hover:has-[:where(button:hover)]:-translate-x-0.5 hover:has-[:where(button:hover)]:-translate-y-0.5',
-    'has-[[role=combobox]:active]:translate-x-[var(--brutal-shadow-offset-x,4px)]',
+    'hover:has-[:where(button:hover)]:-translate-y-0.5',
     'has-[[role=combobox]:active]:translate-y-[var(--brutal-shadow-offset-y,4px)]',
 ].join(' ')
 
