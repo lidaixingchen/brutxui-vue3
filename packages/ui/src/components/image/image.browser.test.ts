@@ -12,10 +12,63 @@ import Button from '../button/Button.vue'
 const source = 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22160%22 height=%2290%22/%3E'
 const wide = source.replace('160', '1280').replace('90', '720')
 const tall = source.replace('160', '720').replace('90', '1280')
+const unavailableImage = 'data:image/png;base64,'
 const previewScreens = [
     { width: 320, height: 620, fontSize: 24 },
     { width: 640, height: 320, fontSize: 18 },
 ]
+
+it.each([
+    { name: '单张图片', list: [], expected: wide },
+    { name: '图库包含主图', list: [tall, unavailableImage], expected: wide },
+    { name: '独立预览图', list: [tall], expected: tall },
+])('$name 的预览保留备用地址和图库位置', async ({ list, expected }) => {
+    const onError = vi.fn()
+    const wrapper = mount(Image, {
+        props: { src: unavailableImage, fallback: wide, preview: true, previewSrcList: list, onError },
+    })
+    try {
+        await expect.poll(() => wrapper.element.querySelector('img')?.getAttribute('src')).toBe(wide)
+        await page.getByRole('button', { name: '图片预览' }).click()
+        const preview = page.getByTestId('image-viewer-img')
+        await expect.element(preview).toHaveAttribute('src', expected)
+        if (list.length > 1) {
+            await userEvent.keyboard('{ArrowLeft}')
+            await expect.element(preview).toHaveAttribute('src', tall)
+            await userEvent.keyboard('{ArrowRight}')
+            await expect.element(preview).toHaveAttribute('src', wide)
+        }
+        expect(onError).not.toHaveBeenCalled()
+    } finally {
+        wrapper.unmount()
+    }
+})
+
+it('图库单项失败时提供反馈，仍可从键盘继续切图', async () => {
+    const onError = vi.fn()
+    const wrapper = mount(Image, {
+        props: { src: wide, alt: '山景', preview: true, previewSrcList: [wide, unavailableImage, tall], onError },
+    })
+    try {
+        const trigger = page.getByRole('button', { name: '预览图片：山景', includeHidden: true })
+        await trigger.click()
+        const zoom = page.getByTestId('image-viewer-zoom-in')
+        zoom.element().focus()
+        await userEvent.keyboard('{ArrowRight}')
+        await expect.element(page.getByRole('status', { name: '山景' })).toHaveTextContent('加载失败')
+        await expect.element(zoom).toBeDisabled()
+        await expect.element(page.getByTestId('image-viewer-close')).toHaveFocus()
+        await userEvent.keyboard('{ArrowRight}')
+        await expect.element(page.getByTestId('image-viewer-img')).toHaveAttribute('src', tall)
+        await expect.element(page.getByRole('status')).not.toBeInTheDocument()
+        await expect.element(zoom).toBeEnabled()
+        await userEvent.keyboard('{Escape}')
+        await expect.element(trigger).toHaveFocus()
+        expect(onError).not.toHaveBeenCalled()
+    } finally {
+        wrapper.unmount()
+    }
+})
 
 it.each(previewScreens)('$width × $height 旋转和翻转后保留整张图片，切图恢复原方向', async ({ width, height }) => {
     const viewport = { width: innerWidth, height: innerHeight }

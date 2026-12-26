@@ -63,7 +63,7 @@ When the primary image fails to load, the component automatically switches to th
 
 ### Image Preview
 
-Enable `preview` and provide a `previewSrcList` to open a full-screen preview modal when clicking the image:
+Enable `preview` to open a full-screen preview when you click the thumbnail. Pass `previewSrcList` to navigate between images.
 
 ```vue
 <script setup>
@@ -149,7 +149,11 @@ A: Lazy loading relies on IntersectionObserver, which requires the component con
 
 **Q: How do I navigate between images in the preview?**
 
-A: Pass a `previewSrcList` array and use the arrow buttons or arrow keys to cycle through it. On open, the viewer selects the entry matching `src`, or starts at `initialIndex` clamped to the first or last entry when needed. An empty list shows `src` and resets the position to the first entry.
+A: Pass a `previewSrcList` array and use the arrow buttons or arrow keys to cycle through it. On open, the viewer selects the entry matching `src`, or starts at `initialIndex` clamped to the first or last entry when needed. An empty list previews the current thumbnail.
+
+**Q: What happens when a preview image fails to load?**
+
+A: When the thumbnail uses `fallback`, the single-image preview and the gallery entry matching `src` use the same fallback. Other gallery entries keep their own URLs. If a gallery image fails to load, the viewer displays an error and disables zoom, rotation, and flipping. You can still switch images or close the viewer. The thumbnail’s `error` event only reports failures in the thumbnail itself.
 
 **Q: What happens if the `fallback` image also fails to load?**
 

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, shallowRef, computed, nextTick, watch, onMounted, onUnmounted, useAttrs } from 'vue'
 import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle } from 'reka-ui'
-import { X, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, RotateCw, RotateCcw, FlipHorizontal } from '@lucide/vue'
+import { X, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, RotateCw, RotateCcw, FlipHorizontal, TriangleAlert } from '@lucide/vue'
 import { Button } from '@/components/button'
 import { cn } from '@/lib/utils'
 import { Z_INDEX } from '@/lib/z-index'
@@ -81,6 +81,9 @@ let observer: IntersectionObserver | null = null
 
 // 大图预览状态
 const showViewer = ref(false)
+const previewFailed = ref(false)
+const closeButton = ref<InstanceType<typeof Button> | null>(null)
+const previewTools = ref<HTMLElement | null>(null)
 let previewTrigger: HTMLButtonElement | undefined
 const previewCount = computed(() => props.previewSrcList.length)
 const boundPreviewIndex = (index: number) =>
@@ -153,7 +156,14 @@ const previewImageClasses = computed(() =>
     ),
 )
 
-const currentPreviewSrc = computed(() => props.previewSrcList[currentIndex.value] ?? props.src)
+const currentPreviewSrc = computed(() => {
+    const src = props.previewSrcList[currentIndex.value] ?? props.src
+    return src === props.src && request.value.kind === 'fallback' ? request.value.source.src : src
+})
+
+watch([showViewer, currentPreviewSrc], () => {
+    previewFailed.value = false
+})
 
 // 重置变换状态
 const resetTransform = () => {
@@ -255,6 +265,13 @@ const handleError = (e: Event) => {
 
     request.value.status = 'error'
     emit('error', e)
+}
+
+function handlePreviewError() {
+    endDrag()
+    resetTransform()
+    if (previewTools.value?.matches(':focus-within')) closeButton.value?.$el.focus()
+    previewFailed.value = true
 }
 
 const handlePreview = (event: MouseEvent) => {
@@ -580,6 +597,7 @@ const rootClasses = computed(() =>
                 <DialogTitle class="sr-only">{{ t('image.preview') }}</DialogTitle>
                 <!-- 关闭按钮 -->
                 <Button
+                    ref="closeButton"
                     variant="accent"
                     size="icon"
                     class="col-start-3 row-start-1 size-(--viewer-control)"
@@ -627,6 +645,7 @@ const rootClasses = computed(() =>
                         data-testid="image-viewer-canvas"
                     >
                         <img
+                            v-show="!previewFailed"
                             ref="previewImageRef"
                             :src="currentPreviewSrc"
                             :alt="alt || t('image.preview')"
@@ -636,12 +655,23 @@ const rootClasses = computed(() =>
                             draggable="false"
                             @pointerdown="handleDragStart"
                             @load="measurePreview"
+                            @error="handlePreviewError"
                         >
+                        <div
+                            v-if="previewFailed"
+                            role="status"
+                            :aria-label="alt.trim() || undefined"
+                            class="flex max-h-(--viewer-height) max-w-(--viewer-width) items-center gap-2 overflow-y-auto border-2 border-brutal bg-brutal-status-error p-3 font-black text-brutal-status-error-foreground"
+                        >
+                            <TriangleAlert class="size-5 shrink-0 stroke-[2.5]" aria-hidden="true" />
+                            <span class="min-w-0 wrap-anywhere">{{ t('image.loadFailed') }}</span>
+                        </div>
                     </div>
                 </div>
 
                 <!-- 工具栏 -->
                 <div
+                    ref="previewTools"
                     class="col-span-full row-start-3 grid min-w-0 max-w-full grid-cols-5 gap-2 p-2 sm:gap-3 sm:px-4 bg-brutal-bg border-3 border-brutal rounded-brutal shadow-brutal"
                     :style="{ zIndex: Z_INDEX.IMAGE_PREVIEW_CONTROL }"
                 >
@@ -650,6 +680,7 @@ const rootClasses = computed(() =>
                         variant="default"
                         size="icon"
                         class="aspect-square h-auto w-10 max-w-full bg-brutal-muted hover:bg-brutal-muted/80 text-brutal-fg"
+                        :disabled="previewFailed"
                         :aria-label="t('image.zoomOut')"
                         data-testid="image-viewer-zoom-out"
                         @click="zoomOut"
@@ -661,6 +692,7 @@ const rootClasses = computed(() =>
                         variant="default"
                         size="icon"
                         class="aspect-square h-auto w-10 max-w-full bg-brutal-muted hover:bg-brutal-muted/80 text-brutal-fg"
+                        :disabled="previewFailed"
                         :aria-label="t('image.zoomIn')"
                         data-testid="image-viewer-zoom-in"
                         @click="zoomIn"
@@ -672,6 +704,7 @@ const rootClasses = computed(() =>
                         variant="default"
                         size="icon"
                         class="aspect-square h-auto w-10 max-w-full bg-brutal-muted hover:bg-brutal-muted/80 text-brutal-fg"
+                        :disabled="previewFailed"
                         :aria-label="t('image.rotateLeft')"
                         data-testid="image-viewer-rotate-left"
                         @click="rotateLeft"
@@ -683,6 +716,7 @@ const rootClasses = computed(() =>
                         variant="default"
                         size="icon"
                         class="aspect-square h-auto w-10 max-w-full bg-brutal-muted hover:bg-brutal-muted/80 text-brutal-fg"
+                        :disabled="previewFailed"
                         :aria-label="t('image.rotateRight')"
                         data-testid="image-viewer-rotate-right"
                         @click="rotateRight"
@@ -694,6 +728,7 @@ const rootClasses = computed(() =>
                         variant="default"
                         size="icon"
                         class="aspect-square h-auto w-10 max-w-full bg-brutal-muted hover:bg-brutal-muted/80 text-brutal-fg"
+                        :disabled="previewFailed"
                         :aria-label="t('image.flip')"
                         data-testid="image-viewer-flip"
                         @click="flipHorizontal"
