@@ -3,6 +3,7 @@ import { toRef, useTemplateRef, watch, type Ref } from 'vue'
 import { getMutationObserverCtor } from './env'
 import { beginModalFocus } from './focus-visibility'
 import { useModalOverlayLayer } from './overlay-layer'
+import { observePanelTrigger } from './panel-trigger'
 import { usePortalThemeInheritance } from './portal-theme'
 
 /** 仅接管原语生成的引用，显式指定的外部关联由调用方维护。 */
@@ -59,10 +60,11 @@ export function useDialogPortal(zIndex?: Readonly<Ref<number | undefined>>) {
                 childList: true,
                 attributeFilter: ['id', 'aria-labelledby', 'aria-describedby'],
             })
-            if (trigger) observer?.observe(trigger, { attributeFilter: ['aria-controls'] })
+            const triggerObserver = trigger ? observePanelTrigger(dialog, trigger, sync) : undefined
             sync()
             onCleanup(() => {
                 observer?.disconnect()
+                triggerObserver?.disconnect()
                 links.forEach(link => link.release())
             })
         }, { flush: 'post' })

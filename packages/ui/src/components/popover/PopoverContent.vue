@@ -12,6 +12,7 @@ import { getMutationObserverCtor, requestAnimationFrame, scrollIntoView } from '
 import { floatingContentSideOffsets } from '@/lib/floating-content-variants'
 import { popoverContentVariants } from './popover-variants'
 import { useFloatingOverlay } from '@/lib/overlay-layer'
+import { observePanelTrigger } from '@/lib/panel-trigger'
 
 defineOptions({ inheritAttrs: false })
 
@@ -80,22 +81,7 @@ watch([rootContext.triggerElement, rootContext.open], ([element, open], _, onCle
     }
 
     const stop = watch(contentId, syncTrigger, { immediate: true, flush: 'post' })
-    const Observer = getMutationObserverCtor()
-    const observer = Observer ? new Observer((records) => {
-        if (rootContext.triggerElement.value !== element) return
-        if (element.isConnected) {
-            if (records.some(record => record.target === element)) syncTrigger()
-            return
-        }
-        // Reka 的插槽可以在触发器实例存续期间替换同一 ID 的按钮。
-        const replacement = records.flatMap(record => Array.from(record.addedNodes)).find((node): node is HTMLElement =>
-            node instanceof HTMLElement && node.id === element.id
-            && node.getAttribute('aria-haspopup') === 'dialog' && node.getAttribute('aria-expanded') === 'true'
-        )
-        if (replacement) rootContext.triggerElement.value = replacement
-    }) : undefined
-    observer?.observe(element, { attributeFilter: ['id', 'aria-controls'] })
-    if (open && element.parentNode) observer?.observe(element.parentNode, { childList: true })
+    const observer = observePanelTrigger(rootContext, element, syncTrigger)
     onCleanup(() => {
         stop()
         observer?.disconnect()

@@ -980,7 +980,8 @@
       "env.ts",
       "floating-animation-classes.ts",
       "floating-content-variants.ts",
-      "overlay-layer.ts"
+      "overlay-layer.ts",
+      "panel-trigger.ts"
     ]
   },
   "pricing-section": {

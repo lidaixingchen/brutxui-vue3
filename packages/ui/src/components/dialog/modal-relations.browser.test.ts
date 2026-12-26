@@ -3,6 +3,7 @@ import { userEvent } from 'vitest/browser'
 import { defineComponent, h, ref } from 'vue'
 import { AlertDialogRoot, AlertDialogTrigger, DialogRoot, DialogTrigger } from 'reka-ui'
 import { mount } from '@/test/browser-mount'
+import Button from '../button/Button.vue'
 import SheetContent from '../sheet/SheetContent.vue'
 import SheetTitle from '../sheet/SheetTitle.vue'
 import SheetDescription from '../sheet/SheetDescription.vue'
@@ -85,6 +86,34 @@ describe.each(variants)('$name 面板关联', variant => {
         expect(trigger.getAttribute('aria-controls')).toBeNull()
         await userEvent.click(trigger)
         await check()
+    })
+
+    it('插槽更换按钮后，当前入口接管面板关联和关闭焦点', async () => {
+        const { Root, Trigger, Title, Description, Content } = variant
+        const mode = ref('edit')
+        const panelId = 'current-settings'
+        mounted = mount(defineComponent(() => () => h(Root, null, () => [
+            mode.value === 'view' ? h(Button, {
+                'aria-haspopup': 'dialog',
+                'aria-expanded': true,
+                'aria-controls': 'help-panel',
+            }, () => '查看帮助') : null,
+            h(Trigger, { asChild: true }, () => h(Button, { key: mode.value, 'data-settings-trigger': '' }, () => '打开设置')),
+            h(Content, { id: panelId }, () => [
+                h(Title, null, () => '设置'),
+                h(Description, null, () => '编辑设置'),
+                Content === AlertDialogContent ? h(AlertDialogCancel, null, () => '取消') : null,
+            ]),
+        ])))
+        const trigger = () => mounted!.element.querySelector<HTMLElement>('[data-settings-trigger]')!
+        const first = trigger()
+        await userEvent.click(first)
+        await expect.poll(() => first.getAttribute('aria-controls')).toBe(panelId)
+        mode.value = 'view'
+        await expect.poll(() => trigger() !== first && trigger().getAttribute('aria-controls')).toBe(panelId)
+        await userEvent.keyboard('{Escape}')
+        await expect.poll(() => document.activeElement).toBe(trigger())
+        expect(trigger().getAttribute('aria-controls')).toBeNull()
     })
 
     it('保留调用方指定的关联', async () => {
