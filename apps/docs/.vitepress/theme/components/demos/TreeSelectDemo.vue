@@ -1,70 +1,70 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { TreeSelect } from 'brutx-ui-vue'
-import type { TreeNode } from 'brutx-ui-vue'
+import { computed, ref, useId } from 'vue'
+import { Label, TreeSelect, type TreeNode } from 'brutx-ui-vue'
+import { useI18n } from '@/theme/lib/i18n'
 
-const nodes: TreeNode[] = [
+const { text } = useI18n()
+const id = useId()
+const nodes = computed<TreeNode[]>(() => [
     {
         id: 'docs',
-        label: '文档',
+        label: text('文档', 'Documentation'),
         children: [
-            { id: 'guide', label: '指南' },
-            { id: 'api', label: 'API 参考' },
+            { id: 'guide', label: text('指南', 'Guide') },
+            { id: 'api', label: text('API 参考', 'API reference') },
         ],
     },
     {
         id: 'src',
-        label: '源码',
+        label: text('源码', 'Source'),
         children: [
             {
                 id: 'components',
-                label: '组件',
+                label: text('组件', 'Components'),
                 children: [
                     { id: 'button', label: 'Button.vue' },
                     { id: 'input', label: 'Input.vue' },
                 ],
             },
-            { id: 'utils', label: '工具函数' },
+            { id: 'utils', label: text('工具函数', 'Utilities') },
         ],
     },
-]
+])
 
-const selected = ref<string | undefined>(undefined)
+const selected = ref<string>()
 const selectedMultiple = ref<string[]>([])
 </script>
 
 <template>
-    <div class="space-y-6 w-full">
-        <div class="space-y-2">
-            <p class="text-sm font-bold tracking-wide">单选 + 搜索</p>
+    <div class="w-full min-w-0 max-w-sm space-y-6">
+        <div class="grid min-w-0 gap-2">
+            <Label :for="`${id}-single`">{{ text('单选文件', 'Single file') }}</Label>
             <TreeSelect
+                :id="`${id}-single`"
                 v-model="selected"
                 :nodes="nodes"
-                placeholder="选择文件..."
+                :placeholder="text('请选择…', 'Choose…')"
                 searchable
                 clearable
             />
         </div>
 
-        <div class="space-y-2">
-            <p class="text-sm font-bold tracking-wide">多选模式</p>
+        <div class="grid min-w-0 gap-2">
+            <Label :for="`${id}-multiple`">{{ text('多选文件', 'Multiple files') }}</Label>
             <TreeSelect
+                :id="`${id}-multiple`"
                 v-model="selectedMultiple"
                 :nodes="nodes"
+                :placeholder="text('请选择…', 'Choose…')"
                 multiple
                 searchable
                 clearable
-                placeholder="选择多个文件..."
             />
         </div>
 
-        <div class="space-y-2">
-            <p class="text-sm font-bold tracking-wide">禁用状态</p>
-            <TreeSelect
-                :nodes="nodes"
-                disabled
-                placeholder="禁用状态..."
-            />
+        <div class="grid min-w-0 gap-2">
+            <Label :for="`${id}-disabled`" disabled>{{ text('已禁用', 'Disabled') }}</Label>
+            <TreeSelect :id="`${id}-disabled`" :nodes="nodes" model-value="guide" disabled />
         </div>
     </div>
 </template>

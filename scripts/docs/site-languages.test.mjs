@@ -252,6 +252,45 @@ test('标签示例关联必填控件，邮箱格式提示跟随输入修正', as
     }
 })
 
+test('树选择器示例按语言命名文件树，单选与多选可独立搜索和清空', async t => {
+    const browser = await launchSiteBrowser()
+    t.after(() => browser.close())
+    const page = await createSitePage(browser, { width: 320, height: 824 })
+    for (const [locale, single, multi, disabled, source, clear] of [
+        ['', '单选文件', '多选文件', '已禁用', '源码', '清除'],
+        ['en/', 'Single file', 'Multiple files', 'Disabled', 'Source', 'Clear'],
+    ]) {
+        assert.equal((await page.goto(url(component(locale, 'tree-select')).href)).status(), 200)
+        await page.waitForFunction(() => Boolean(document.querySelector('#app')?.__vue_app__))
+        const preview = page.locator('[data-brutx-preview]')
+        const field = name => preview.getByRole('combobox', { name, exact: true })
+        assert.equal(await field(single).count(), 1)
+        assert.ok(await field(disabled).isDisabled())
+        const original = await field(multi).innerText()
+        const tree = name => page.getByRole('tree', { name, exact: true })
+        const search = name => page.getByRole('dialog', { name, exact: true }).getByRole('textbox')
+        await preview.locator('label[for]').filter({ hasText: single }).click()
+        await tree(single).getByText(source, { exact: true }).waitFor()
+        await search(single).fill('Button')
+        await search(single).press('ArrowDown')
+        await page.keyboard.press('Enter')
+        await page.getByRole('dialog').waitFor({ state: 'hidden' })
+        assert.equal(await field(single).innerText(), 'Button.vue')
+        await field(multi).click()
+        await search(multi).fill('.vue')
+        for (const name of ['Button.vue', 'Input.vue']) {
+            await tree(multi).getByText(name, { exact: true }).click()
+        }
+        assert.equal(await tree(multi).getByRole('treeitem', { selected: true }).count(), 2)
+        await page.keyboard.press('Escape')
+        await page.getByRole('dialog').waitFor({ state: 'hidden' })
+        await preview.getByRole('button', { name: clear, exact: true }).last().click()
+        assert.equal(await field(multi).innerText(), original)
+        assert.equal(await field(single).innerText(), 'Button.vue')
+        assert.ok(await field(multi).evaluate(node => node === document.activeElement))
+    }
+})
+
 test('组合框示例按语言标注独立选项，模拟加载与连续创建均可操作', async t => {
     const browser = await launchSiteBrowser()
     t.after(() => browser.close())

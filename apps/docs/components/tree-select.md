@@ -24,11 +24,11 @@ description: 递归节点组件 TreeSelectNode 配合 Popover 的树形下拉选
 ## 用法
 
 ```vue
-<script setup>
-import { ref } from 'vue'
-import { TreeSelect } from 'brutx-ui-vue'
-import type { TreeNode } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Label, TreeSelect, type TreeNode } from 'brutx-ui-vue'
 
+const id = useId()
 const nodes: TreeNode[] = [
     {
         id: 'docs',
@@ -55,14 +55,16 @@ const nodes: TreeNode[] = [
     },
 ]
 
-const selected = ref(undefined)
+const selected = ref<string>()
 </script>
 
 <template>
+    <Label :for="id">文件</Label>
     <TreeSelect
+        :id="id"
         v-model="selected"
         :nodes="nodes"
-        placeholder="选择文件..."
+        placeholder="请选择…"
         searchable
         clearable
     />
@@ -72,21 +74,34 @@ const selected = ref(undefined)
 ### 多选模式
 
 ```vue
-<script setup>
-import { ref } from 'vue'
-import { TreeSelect } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Label, TreeSelect, type TreeNode } from 'brutx-ui-vue'
 
-const selected = ref([])
+const id = useId()
+const nodes: TreeNode[] = [
+    {
+        id: 'components',
+        label: '组件',
+        children: [
+            { id: 'button', label: 'Button.vue' },
+            { id: 'input', label: 'Input.vue' },
+        ],
+    },
+]
+const selected = ref<string[]>([])
 </script>
 
 <template>
+    <Label :for="id">多个文件</Label>
     <TreeSelect
+        :id="id"
         v-model="selected"
         :nodes="nodes"
+        placeholder="请选择…"
         multiple
         searchable
         clearable
-        placeholder="选择多个文件..."
     />
 </template>
 ```
@@ -110,26 +125,37 @@ const nodes = [
 
 ### 受控展开
 
-通过 `open` prop 和 `update:open` 事件可实现对下拉框展开状态的受控管理：
+绑定 `v-model:open` 后，可通过外部按钮打开文件树。选中文件时，组件会更新选中值并关闭面板。
 
 ```vue
-<script setup>
-import { ref } from 'vue'
-import { TreeSelect } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Button, Label, TreeSelect, type TreeNode } from 'brutx-ui-vue'
 
-const selected = ref(undefined)
+const id = useId()
+const nodes: TreeNode[] = [
+    {
+        id: 'components',
+        label: '组件',
+        children: [
+            { id: 'button', label: 'Button.vue' },
+            { id: 'input', label: 'Input.vue' },
+        ],
+    },
+]
+const selected = ref<string>()
 const isOpen = ref(false)
-
-function handleClose() {
-    isOpen.value = false
-}
 </script>
 
 <template>
+    <Button type="button" @click="isOpen = true">浏览文件</Button>
+    <Label :for="id">文件</Label>
     <TreeSelect
+        :id="id"
         v-model="selected"
         v-model:open="isOpen"
         :nodes="nodes"
+        placeholder="请选择…"
     />
 </template>
 ```
@@ -202,25 +228,50 @@ interface TreeSelectLocale {
 
 ## 通过 ref 使用组件状态
 
-通过 `ref` 访问组件实例后可调用以下方法：
+用包含目录 ID 的新集合替换实例上的 `expandedIds`，然后将 `open` 设为 `true`，即可打开面板并展开全部目录。
 
 ```vue
-<script setup>
-import { ref } from 'vue'
-import { TreeSelect } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Button, Label, TreeSelect, type TreeNode } from 'brutx-ui-vue'
 
-const treeRef = ref(null)
+const id = useId()
+const nodes: TreeNode[] = [
+    {
+        id: 'components',
+        label: '组件',
+        children: [
+            { id: 'button', label: 'Button.vue' },
+            { id: 'input', label: 'Input.vue' },
+        ],
+    },
+]
+const selected = ref<string>()
+const treeRef = ref<InstanceType<typeof TreeSelect>>()
+
+function folderIds(items: TreeNode[]): string[] {
+    return items.flatMap(node => node.children?.length
+        ? [node.id, ...folderIds(node.children)]
+        : [])
+}
 
 function expandAll() {
-    // 获取所有节点 ID 并展开
-    const allIds = getAllNodeIds(nodes)
-    treeRef.value.expandedIds = new Set(allIds)
+    if (!treeRef.value) return
+    treeRef.value.expandedIds = new Set(folderIds(nodes))
+    treeRef.value.open = true
 }
 </script>
 
 <template>
-    <TreeSelect ref="treeRef" v-model="selected" :nodes="nodes" />
-    <button @click="expandAll">展开全部</button>
+    <Button type="button" @click="expandAll">展开全部目录</Button>
+    <Label :for="id">文件</Label>
+    <TreeSelect
+        ref="treeRef"
+        :id="id"
+        v-model="selected"
+        :nodes="nodes"
+        placeholder="请选择…"
+    />
 </template>
 ```
 

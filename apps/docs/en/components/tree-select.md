@@ -25,11 +25,11 @@ Node selection marks are separate from current-item highlighting, with stable in
 ## Usage
 
 ```vue
-<script setup>
-import { ref } from 'vue'
-import { TreeSelect } from 'brutx-ui-vue'
-import type { TreeNode } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Label, TreeSelect, type TreeNode } from 'brutx-ui-vue'
 
+const id = useId()
 const nodes: TreeNode[] = [
     {
         id: 'docs',
@@ -56,14 +56,16 @@ const nodes: TreeNode[] = [
     },
 ]
 
-const selected = ref(undefined)
+const selected = ref<string>()
 </script>
 
 <template>
+    <Label :for="id">File</Label>
     <TreeSelect
+        :id="id"
         v-model="selected"
         :nodes="nodes"
-        placeholder="Select a file..."
+        placeholder="Choose…"
         searchable
         clearable
     />
@@ -73,21 +75,34 @@ const selected = ref(undefined)
 ### Multi-select Mode
 
 ```vue
-<script setup>
-import { ref } from 'vue'
-import { TreeSelect } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Label, TreeSelect, type TreeNode } from 'brutx-ui-vue'
 
-const selected = ref([])
+const id = useId()
+const nodes: TreeNode[] = [
+    {
+        id: 'components',
+        label: 'Components',
+        children: [
+            { id: 'button', label: 'Button.vue' },
+            { id: 'input', label: 'Input.vue' },
+        ],
+    },
+]
+const selected = ref<string[]>([])
 </script>
 
 <template>
+    <Label :for="id">Files</Label>
     <TreeSelect
+        :id="id"
         v-model="selected"
         :nodes="nodes"
+        placeholder="Choose…"
         multiple
         searchable
         clearable
-        placeholder="Select multiple files..."
     />
 </template>
 ```
@@ -111,26 +126,37 @@ const nodes = [
 
 ### Controlled Expansion
 
-Use the `open` prop and `update:open` event to implement controlled management of the dropdown expansion state:
+Bind `v-model:open` to open the file tree from a separate button. Choosing a file updates the selection and closes the panel.
 
 ```vue
-<script setup>
-import { ref } from 'vue'
-import { TreeSelect } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Button, Label, TreeSelect, type TreeNode } from 'brutx-ui-vue'
 
-const selected = ref(undefined)
+const id = useId()
+const nodes: TreeNode[] = [
+    {
+        id: 'components',
+        label: 'Components',
+        children: [
+            { id: 'button', label: 'Button.vue' },
+            { id: 'input', label: 'Input.vue' },
+        ],
+    },
+]
+const selected = ref<string>()
 const isOpen = ref(false)
-
-function handleClose() {
-    isOpen.value = false
-}
 </script>
 
 <template>
+    <Button type="button" @click="isOpen = true">Browse files</Button>
+    <Label :for="id">File</Label>
     <TreeSelect
+        :id="id"
         v-model="selected"
         v-model:open="isOpen"
         :nodes="nodes"
+        placeholder="Choose…"
     />
 </template>
 ```
@@ -199,6 +225,55 @@ interface TreeSelectLocale {
 - The popup and tree share the trigger’s accessible name. The expanded trigger and search field both reference the tree through `aria-controls`.
 - **Focus Management**: Uses roving tabindex for focus management; disabled nodes have `tabindex="-1"`
 - **Navigation after data updates** continues from the focused node when it is reordered or moved. If the node is removed or moves into a collapsed branch, focus returns to its nearest available former ancestor or a nearby available item. When the tree has no available items, focus returns to the search field or trigger.
+
+## Using the component ref
+
+Replace `expandedIds` with a new set of folder IDs, then set `open` to `true` to show the expanded tree.
+
+```vue
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Button, Label, TreeSelect, type TreeNode } from 'brutx-ui-vue'
+
+const id = useId()
+const nodes: TreeNode[] = [
+    {
+        id: 'components',
+        label: 'Components',
+        children: [
+            { id: 'button', label: 'Button.vue' },
+            { id: 'input', label: 'Input.vue' },
+        ],
+    },
+]
+const selected = ref<string>()
+const treeRef = ref<InstanceType<typeof TreeSelect>>()
+
+function folderIds(items: TreeNode[]): string[] {
+    return items.flatMap(node => node.children?.length
+        ? [node.id, ...folderIds(node.children)]
+        : [])
+}
+
+function expandAll() {
+    if (!treeRef.value) return
+    treeRef.value.expandedIds = new Set(folderIds(nodes))
+    treeRef.value.open = true
+}
+</script>
+
+<template>
+    <Button type="button" @click="expandAll">Expand all folders</Button>
+    <Label :for="id">File</Label>
+    <TreeSelect
+        ref="treeRef"
+        :id="id"
+        v-model="selected"
+        :nodes="nodes"
+        placeholder="Choose…"
+    />
+</template>
+```
 
 ## FAQ
 
