@@ -285,6 +285,7 @@
       "floating-content-variants.ts",
       "option-viewport.ts",
       "overlay-layer.ts",
+      "selection-keyboard.ts",
       "selection-panel-name.ts",
       "tree-focus.ts"
     ]
@@ -1449,6 +1450,7 @@
       "floating-content-variants.ts",
       "icon-size-variants.ts",
       "option-viewport.ts",
+      "selection-keyboard.ts",
       "selection-panel-name.ts",
       "tree-focus.ts",
       "tree-variants.ts"
@@ -1471,6 +1473,7 @@
       "element-direction.ts",
       "env.ts",
       "icon-size-variants.ts",
+      "selection-keyboard.ts",
       "tree-focus.ts",
       "tree-variants.ts"
     ]

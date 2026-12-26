@@ -130,7 +130,7 @@ import type { SelectionMode, CheckState } from 'brutx-ui-vue/tree-view'
 
 Nodes are indented from the start of the line, up to a quarter of the available width. Long names wrap so you can read the full filename in a narrow panel.
 
-The expand and collapse keys follow the reading direction of the tree.
+The expand and collapse keys follow the reading direction of the tree. Use the keys below without modifiers. The current node stays in place during IME composition, when the host cancels a key event, or when you press a shortcut.
 
 | Key | Description |
 |------|------|

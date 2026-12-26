@@ -150,8 +150,7 @@ import type { CascaderOption, CascaderValue } from 'brutx-ui-vue'
 ## Accessibility
 
 - With `clearable` enabled, an active selector with a value shows a separate clear button. Tap it or press `Tab` from the trigger, then `Enter` or `Space`. Focus returns to the trigger.
-
-
+- With the trigger focused, press `↓`, `↑`, or `Alt + ↓` to open the panel. The current path stays in place during IME composition or when the host cancels a key event. Use unmodified keys to navigate and select in the panel. Modified keys remain available for shortcuts.
 - **Keyboard Interaction**:
   - `ArrowDown` / `ArrowUp`: Move within the active column and scroll the active option into view, skipping disabled options
   - `ArrowRight` (`ArrowLeft` in right-to-left layouts) enters the child column and moves to the first enabled option

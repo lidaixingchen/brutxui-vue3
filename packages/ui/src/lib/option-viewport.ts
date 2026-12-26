@@ -1,3 +1,5 @@
+import { canHandleSelectionKey } from './selection-keyboard'
+
 // 选项按导航方向排列，优先从视口内完整露出起始边的选项开始。
 export function firstVisibleIndex(viewport: HTMLElement, options: HTMLElement[], down: boolean) {
     const bounds = viewport.getBoundingClientRect()
@@ -10,7 +12,7 @@ export function firstVisibleIndex(viewport: HTMLElement, options: HTMLElement[],
 
 // 焦点留在触发器或搜索框时，通过翻页键阅读长提示。
 export function pageSelectionMessage(event: KeyboardEvent, message: HTMLElement | null) {
-    if (!message || event.defaultPrevented || event.isComposing || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return
+    if (!message || !canHandleSelectionKey(event)) return
     if (event.key !== 'PageDown' && event.key !== 'PageUp') return
     if (message.scrollHeight <= message.clientHeight) return
     event.preventDefault()

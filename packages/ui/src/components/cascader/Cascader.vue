@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
 import { selectionClearSlotClasses, clearableTextClasses } from '@/lib/clearable-trigger-variants'
 import { floatingContentSideOffsets, selectionMessageClasses } from '@/lib/floating-content-variants'
 import { pageSelectionMessage } from '@/lib/option-viewport'
+import { canHandleSelectionKey } from '@/lib/selection-keyboard'
 import { observeViewportResize } from '@/lib/overlay-layer'
 import { useElementRtl } from '@/lib/element-direction'
 import { getTreeNavigationKey } from '@/lib/tree-focus'
@@ -221,6 +222,7 @@ function handleTriggerBlur() {
 }
 
 function handleTriggerKeyDown(event: KeyboardEvent) {
+    if (!canHandleSelectionKey(event, open.value ? 'panel' : 'trigger')) return
     triggerFocusVisible.value = (event.currentTarget as HTMLElement).matches(':focus-visible')
     handleKeyDown(event)
     if (!event.defaultPrevented || !event.key.startsWith('Arrow')) return

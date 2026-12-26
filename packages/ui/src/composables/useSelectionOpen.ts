@@ -1,4 +1,5 @@
 import { computed, ref, toValue, watch, type MaybeRefOrGetter } from 'vue'
+import { canHandleSelectionKey } from '@/lib/selection-keyboard'
 
 interface SelectionOpenOptions {
     openProp?: MaybeRefOrGetter<boolean | undefined>
@@ -8,9 +9,8 @@ interface SelectionOpenOptions {
     onCancel?: () => void
 }
 
-export function getSelectionArrow(event: KeyboardEvent, source: 'trigger' | 'search') {
-    if (event.defaultPrevented || event.isComposing || event.metaKey || event.ctrlKey || event.shiftKey) return
-    if (event.altKey && (source !== 'trigger' || event.key !== 'ArrowDown')) return
+export function getSelectionArrow(event: KeyboardEvent, source: 'trigger' | 'panel') {
+    if (!canHandleSelectionKey(event, source)) return
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
     return event.key
 }

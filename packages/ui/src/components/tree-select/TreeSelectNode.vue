@@ -3,6 +3,7 @@ import { computed, inject, ref, useId } from 'vue'
 import { getDocument } from '@/lib/env'
 import { Check, ChevronRight, Folder, FolderOpen } from '@lucide/vue'
 import { cn } from '@/lib/utils'
+import { canHandleSelectionKey } from '@/lib/selection-keyboard'
 import { getOwnedTreeItem, getTreeNavigationKey, getVisibleTreeItems, isEnabledTreeItem, useTreeNodeRtl } from '@/lib/tree-focus'
 import { treeSelectNodeVariants } from './tree-select-variants'
 import { canNavigateTreeSelectNode, treeSelectVisibleChildrenKey } from './tree-select-search'
@@ -149,6 +150,7 @@ function focusFirstChild() {
 }
 
 function handleKeydown(e: KeyboardEvent) {
+    if (!canHandleSelectionKey(e)) return
     const isTreeKey = e.key === 'Enter' ||
         e.key === ' ' ||
         e.key === 'ArrowRight' ||

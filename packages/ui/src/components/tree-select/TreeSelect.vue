@@ -12,6 +12,7 @@ import PopoverContent from '../popover/PopoverContent.vue'
 import Input from '../input/Input.vue'
 import { selectionMessageClasses } from '@/lib/floating-content-variants'
 import { pageSelectionMessage } from '@/lib/option-viewport'
+import { canHandleSelectionKey } from '@/lib/selection-keyboard'
 import { useSelectionPanelName } from '@/lib/selection-panel-name'
 import { useLocale } from '@/composables/useLocale'
 import { useClearableSelection } from '@/composables/useClearableSelection'
@@ -255,13 +256,24 @@ function getSearchInput() {
 }
 
 function handleTriggerKeydown(event: KeyboardEvent) {
+    if (props.disabled) return
+    if (event.key === 'Enter' || event.key === ' ') {
+        if (!canHandleSelectionKey(event)) return
+        event.preventDefault()
+        open.value = !open.value
+        return
+    }
     if (!open.value) return handleTriggerArrow(event)
+    if (event.key === 'Escape' && canHandleSelectionKey(event)) {
+        open.value = false
+        return
+    }
     handlePanelKeydown(event)
 }
 
 function handlePanelKeydown(event: KeyboardEvent) {
     if (emptyRef.value) return pageSelectionMessage(event, emptyRef.value)
-    const key = getSelectionArrow(event, 'search')
+    const key = getSelectionArrow(event, 'panel')
     if (!key || !treeRef.value) return
 
     const nodes = visibleMatches.value
@@ -441,9 +453,6 @@ const emptyClasses = computed(() => cn(
                     :class="triggerClasses"
                     @click="focusTrigger"
                     @keydown="handleTriggerKeydown"
-                    @keydown.enter.prevent="!disabled && (open = !open)"
-                    @keydown.space.prevent="!disabled && (open = !open)"
-                    @keydown.escape="open = false"
                 >
                     <span :class="clearableTextClasses">{{ displayText }}</span>
                     <span v-if="showClear" data-clear-slot :class="selectionClearSlotClasses" aria-hidden="true" />

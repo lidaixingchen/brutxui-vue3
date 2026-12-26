@@ -6,6 +6,7 @@ import Cascader from '@/components/cascader/Cascader.vue'
 import Combobox from '@/components/combobox/Combobox.vue'
 import Select from '@/components/select/Select.vue'
 import TreeSelect from '@/components/tree-select/TreeSelect.vue'
+import TreeView from '@/components/tree-view/TreeView.vue'
 import '../../dist/styles.css'
 
 const items = [{ value: 'draft', id: 'draft', label: '草稿' }]
@@ -106,7 +107,7 @@ it.each(searchableSelectors)('$name 方向键打开时保留当前值，关闭�
     expect(updateOpen.mock.calls).toEqual([[true], [false], [true], [false]])
 })
 
-it.each(searchableSelectors)(
+it.each(selectors.filter(({ component }) => component !== Select))(
     '$name 受控触发器只处理可用的展开按键',
     async ({ component, options }) => {
         const { trigger, updateOpen, disabled } = mountSelector(component, options, false)
@@ -126,6 +127,53 @@ it.each(searchableSelectors)(
         expect(updateOpen.mock.calls).toEqual([[true]])
     },
 )
+
+const treeControls = [
+    { name: 'TreeSelect', component: TreeSelect },
+    { name: 'TreeView', component: TreeView },
+    { name: 'Cascader', component: Cascader },
+]
+
+it.each(treeControls)('$name 为输入法和外部快捷键保留焦点与选中值', async ({ component }) => {
+    const choices = [...items, { id: 'ready', value: 'ready', label: '就绪' }]
+    const cascader = component === Cascader
+    const update = vi.fn()
+    const wrapper = mount(component, { props: {
+        ...(cascader ? { options: choices } : { nodes: choices }),
+        modelValue: cascader ? ['draft'] : 'draft',
+        'onUpdate:modelValue': update,
+    } })
+    onTestFinished(() => wrapper.unmount())
+    const button = wrapper.element.querySelector<HTMLElement>('[role="combobox"]')
+    function checkReservedKeys(element: HTMLElement) {
+        for (const key of ['Enter', ' ', 'ArrowDown', 'ArrowRight']) {
+            for (const init of [{ isComposing: true }, { shiftKey: true }, { ctrlKey: true }, { metaKey: true }, undefined]) {
+                const event = new KeyboardEvent('keydown', { key, ...init, bubbles: true, cancelable: true })
+                const claimed = init === undefined
+                if (claimed) event.preventDefault()
+                element.dispatchEvent(event)
+                expect(event.defaultPrevented).toBe(claimed)
+                expect(document.activeElement).toBe(element)
+                expect(update).not.toHaveBeenCalled()
+            }
+        }
+    }
+    if (component !== TreeView) {
+        button!.focus()
+        checkReservedKeys(button!)
+        await nextTick()
+        expect(button!.getAttribute('aria-expanded')).toBe('false')
+        await userEvent.keyboard('{Enter}')
+    }
+    const first = cascader ? button! : document.querySelector<HTMLElement>('[role="treeitem"]')!
+    first.focus()
+    const current = first.getAttribute('aria-activedescendant')
+    checkReservedKeys(first)
+    await nextTick()
+    expect(first.getAttribute('aria-activedescendant')).toBe(current)
+    await userEvent.keyboard('{ArrowDown}{Enter}')
+    expect(update).toHaveBeenCalledExactlyOnceWith(cascader ? ['ready'] : 'ready')
+})
 
 it('Select 使用 defaultOpen 初始化，用户关闭后保持关闭', async () => {
     const { trigger, updateOpen } = mountSelector(Select, { options: items, defaultOpen: true })

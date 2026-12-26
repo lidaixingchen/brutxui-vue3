@@ -1,5 +1,6 @@
 import { computed, inject, nextTick, provide, readonly, ref, watch, type InjectionKey, type Ref } from 'vue'
 import { useElementRtl } from './element-direction'
+import { canHandleSelectionKey } from './selection-keyboard'
 import { isStationaryPointer, observePointerPosition } from './pointer-position'
 
 const TREE_SELECTOR = '[role="tree"]'
@@ -63,6 +64,10 @@ export function useTreePointerHighlight(
         pointerActive.value = false
     }
 
+    function handleKeydown(event: KeyboardEvent) {
+        if (canHandleSelectionKey(event)) followFocus()
+    }
+
     function followPointer() {
         pointerActive.value = true
     }
@@ -80,14 +85,14 @@ export function useTreePointerHighlight(
         const release = observePointerPosition(tree.ownerDocument)
         tree.addEventListener('focusin', followFocus)
         // 节点会拦截导航键，焦点停留在原行时仍须恢复键盘高亮。
-        tree.addEventListener('keydown', followFocus, true)
+        tree.addEventListener('keydown', handleKeydown, true)
         tree.addEventListener('pointerenter', handlePointer, true)
         tree.addEventListener('pointermove', handlePointer)
         tree.addEventListener('wheel', followPointer, { passive: true })
         onCleanup(() => {
             release()
             tree.removeEventListener('focusin', followFocus)
-            tree.removeEventListener('keydown', followFocus, true)
+            tree.removeEventListener('keydown', handleKeydown, true)
             tree.removeEventListener('pointerenter', handlePointer, true)
             tree.removeEventListener('pointermove', handlePointer)
             tree.removeEventListener('wheel', followPointer)

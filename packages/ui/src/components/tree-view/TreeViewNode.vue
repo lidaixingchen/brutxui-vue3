@@ -2,6 +2,7 @@
 import { computed, ref, nextTick, useId, inject, provide, type ComputedRef } from 'vue';
 import { Check, ChevronRight, File, Folder, FolderOpen, Loader2, RotateCw } from '@lucide/vue';
 import { cn } from '@/lib/utils';
+import { canHandleSelectionKey } from '@/lib/selection-keyboard';
 import { useLocale } from '@/composables/useLocale';
 import { iconSizeVariants } from '@/lib/icon-size-variants';
 import { treeItemVariants } from './tree-view-variants';
@@ -208,6 +209,7 @@ function handleFocusOut(event: FocusEvent) {
 }
 
 const handleKeydown = (e: KeyboardEvent) => {
+    if (!canHandleSelectionKey(e)) return;
     const target = e.target
     if (target instanceof Element && target.closest('[role="treeitem"]') !== e.currentTarget) return;
     if (props.disabled && (e.key === ' ' || e.key === 'Enter')) return;
