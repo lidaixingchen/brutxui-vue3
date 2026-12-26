@@ -7,6 +7,7 @@ import {
     AlertDialogOverlay as AlertDialogOverlayPrimitive,
     AlertDialogContent as AlertDialogContentPrimitive,
 } from 'reka-ui'
+import { ModalBackdropTarget } from '@/lib/modal-backdrop'
 import { cn } from '@/lib/utils'
 import { overlayVariants } from '@/lib/modal-variants'
 import { alertDialogPanelKey } from './alert-dialog-context'
@@ -51,7 +52,9 @@ const contentClasses = computed(() =>
 <template>
     <AlertDialogPortalPrimitive ref="themePortal">
         <div ref="themeHost" class="contents" data-brutx-portal="alert-dialog">
-            <AlertDialogOverlayPrimitive :class="overlayClasses" :style="modalLayer.overlayStyle.value" />
+            <AlertDialogOverlayPrimitive :class="overlayClasses" :style="modalLayer.overlayStyle.value">
+                <ModalBackdropTarget />
+            </AlertDialogOverlayPrimitive>
             <AlertDialogContentPrimitive
                 v-bind="$attrs"
                 :ref="modalLayer.ref"

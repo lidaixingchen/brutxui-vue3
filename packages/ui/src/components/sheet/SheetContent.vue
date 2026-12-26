@@ -8,6 +8,7 @@ import {
 } from 'reka-ui'
 import { type VariantProps } from 'class-variance-authority'
 import { X } from '@lucide/vue'
+import { ModalBackdropTarget } from '@/lib/modal-backdrop'
 import { cn } from '@/lib/utils'
 import { sheetVariants } from './sheet-variants'
 import { iconSizeVariants } from '@/lib/icon-size-variants'
@@ -59,7 +60,9 @@ const closeIconClasses = cn(iconSizeVariants({ size: 'md' }), 'stroke-[3]')
 <template>
     <DialogPortalPrimitive ref="themePortal">
         <div ref="themeHost" class="contents" data-brutx-portal="sheet">
-            <DialogOverlayPrimitive :class="overlayClasses" :style="modalLayer.overlayStyle.value" />
+            <DialogOverlayPrimitive :class="overlayClasses" :style="modalLayer.overlayStyle.value">
+                <ModalBackdropTarget />
+            </DialogOverlayPrimitive>
             <DialogContentPrimitive
                 v-bind="$attrs"
                 :ref="modalLayer.ref"

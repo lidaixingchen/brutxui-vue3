@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { DialogOverlay as DialogOverlayPrimitive } from 'reka-ui'
+import { ModalBackdropTarget } from '@/lib/modal-backdrop'
 import { cn } from '@/lib/utils'
 import { overlayVariants } from '@/lib/modal-variants'
 import { useCurrentModalOverlayLayerStyle } from '@/lib/overlay-layer'
@@ -35,6 +36,8 @@ const classes = computed(() =>
         :as-child="props.asChild"
         :style="overlayLayerStyle"
     >
-        <slot />
+        <slot>
+            <ModalBackdropTarget v-if="!asChild" />
+        </slot>
     </DialogOverlayPrimitive>
 </template>

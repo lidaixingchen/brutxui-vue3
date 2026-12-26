@@ -18,6 +18,7 @@ import {
 } from '@lucide/vue'
 import Button from '../button/Button.vue'
 import Input from '../input/Input.vue'
+import { ModalBackdropTarget } from '@/lib/modal-backdrop'
 import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
 import { useLocale } from '@/composables/useLocale'
 import {
@@ -208,7 +209,9 @@ function handleOpenChange(open: boolean): void {
                     class="fixed inset-0 z-dialog bg-brutal-overlay backdrop-blur-xs transition-opacity data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:pointer-events-none"
                     :style="[modalLayer.overlayStyle.value, explicitLayerStyle]"
                     :inert="modalLayer.deferred.value || !props.open"
-                />
+                >
+                    <ModalBackdropTarget />
+                </DialogOverlay>
                 <component
                     :is="modalLayer.deferred.value ? 'div' : DialogContent"
                     v-if="!modalLayer.deferred.value || props.open"

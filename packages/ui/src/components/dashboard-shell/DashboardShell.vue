@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef } from 
 import { Menu, X } from '@lucide/vue'
 import { DialogRoot, DialogContent, DialogTrigger, DialogOverlay, DialogClose, DialogTitle } from 'reka-ui'
 import { useLocale } from '@/composables/useLocale'
+import { ModalBackdropTarget } from '@/lib/modal-backdrop'
 import { cn } from '@/lib/utils'
 import { brutalDestructiveTextClasses } from '@/lib/semantic-text-variants'
 import { getResizeObserverCtor, matchMedia } from '@/lib/env'
@@ -119,7 +120,9 @@ const signOutButtonClasses = computed(() =>
 <template>
     <div ref="rootElement" :class="rootClasses">
         <DialogRoot v-model:open="sidebarOpen">
-            <DialogOverlay class="absolute inset-0 z-popover bg-brutal-overlay" />
+            <DialogOverlay class="absolute inset-0 z-popover bg-brutal-overlay">
+                <ModalBackdropTarget />
+            </DialogOverlay>
             <DialogContent
                 v-if="!isDesktop"
                 as="aside"

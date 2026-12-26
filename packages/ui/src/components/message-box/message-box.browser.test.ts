@@ -48,6 +48,20 @@ describe('MessageBox 关闭请求', () => {
         return { events, panel, overlay }
     }
 
+    it('遮罩保留触摸点击并在取消关闭时维持面板焦点', async () => {
+        const { panel, overlay, events } = await setup('pointer')
+        const target = overlay.querySelector<HTMLElement>('[aria-hidden="true"]')!
+        const touch = new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerType: 'touch' })
+        expect(target.dispatchEvent(touch)).toBe(true)
+        expect(events).toEqual([])
+        const mouse = new MouseEvent('mousedown', { bubbles: true, cancelable: true })
+        expect(target.dispatchEvent(mouse)).toBe(false)
+        target.click()
+        await expect.element(panel).toBeVisible()
+        expect(panel.element().contains(document.activeElement)).toBe(true)
+        expect(events).toEqual([])
+    })
+
     it.each(['关闭按钮', '取消按钮', 'Escape', '遮罩', '确认按钮'])('%s 仅通知一次决策及状态更新', async action => {
         const { events, panel, overlay } = await setup()
         if (action === 'Escape') await userEvent.keyboard('{Escape}')

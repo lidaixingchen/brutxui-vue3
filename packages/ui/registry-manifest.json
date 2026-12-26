@@ -51,6 +51,7 @@
       "dialog-portal.ts",
       "floating-animation-classes.ts",
       "focus-visibility.ts",
+      "modal-backdrop.ts",
       "modal-variants.ts",
       "slot-utils.ts"
     ]
@@ -495,6 +496,7 @@
     "lib": [
       "env.ts",
       "icon-size-variants.ts",
+      "modal-backdrop.ts",
       "semantic-text-variants.ts"
     ]
   },
@@ -618,6 +620,7 @@
       "focus-visibility.ts",
       "icon-size-variants.ts",
       "interaction-isolation.ts",
+      "modal-backdrop.ts",
       "modal-layer-stack.ts",
       "modal-variants.ts",
       "overlay-layer.ts",
@@ -906,6 +909,7 @@
     "directives": [],
     "lib": [
       "icon-size-variants.ts",
+      "modal-backdrop.ts",
       "overlay-layer.ts",
       "portal-theme.ts",
       "render-imperative.ts"
@@ -1140,6 +1144,7 @@
       "dialog-portal.ts",
       "focus-visibility.ts",
       "icon-size-variants.ts",
+      "modal-backdrop.ts",
       "modal-variants.ts",
       "slot-utils.ts"
     ]

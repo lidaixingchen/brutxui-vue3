@@ -10211,7 +10211,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/dialog/DialogOverlay.vue",
-            "line": 9
+            "line": 10
           },
           "origin": "declared",
           "required": false,
@@ -10246,7 +10246,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/dialog/DialogOverlay.vue",
-            "line": 11
+            "line": 12
           },
           "origin": "declared",
           "required": false,
@@ -10281,7 +10281,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/dialog/DialogOverlay.vue",
-            "line": 12
+            "line": 13
           },
           "origin": "declared",
           "required": false,
@@ -10316,7 +10316,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/dialog/DialogOverlay.vue",
-            "line": 14
+            "line": 15
           },
           "origin": "declared",
           "required": false,
