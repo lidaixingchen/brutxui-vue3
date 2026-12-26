@@ -92,8 +92,9 @@ const tags = ref(['vue', 'css'])
 
 ## 可访问性
 
-- **ARIA 属性**：TagsInput 默认通过 locale 提供 `aria-label`（中文为"标签输入"），未提供时回退到 `t('tagsInput.label')`
-- **自定义标签**：当需要更具体的描述（如"文章标签"、"收件人"）时，可通过 `ariaLabel` prop 自定义
+- 用 `TagsInput` 的 `ariaLabel` 为整组控件命名，例如“文章标签”。默认名称来自 `t('tagsInput.label')`。编辑框通过原生 `title` 继承组名作为名称回退，悬停时浏览器也会显示该提示。可以用可见的 `Label`、`aria-label` 或 `aria-labelledby` 为编辑框单独命名。
+- `TagsInputItemDelete` 默认将“删除标签”和标签文字一起作为按钮名称。通过它的 `ariaLabel` 可以提供完整的操作名称，例如“移除收件人小林”。
+- 在空编辑框中按一次 `Backspace` 选中最后一个可用标签，再按 `Backspace` 或 `Delete` 删除。方向键按展示顺序跳过禁用项。点击删除按钮后，焦点回到编辑框。如果需要将焦点移到其他位置，可以在 `removeTag` 回调中主动移焦。
 
 ```vue
 <script setup>

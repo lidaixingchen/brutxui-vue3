@@ -91,8 +91,9 @@ You can customize the color scheme of individual tags using the `variant` prop o
 
 ## Accessibility
 
-- **ARIA Attributes**: TagsInput provides `aria-label` via locale by default (e.g., "Tags Input" in English); falls back to `t('tagsInput.label')` when not provided
-- **Custom Labels**: When a more specific description is needed (e.g., "Article tags", "Recipients"), use the `ariaLabel` prop to customize
+- Set `ariaLabel` on `TagsInput` to name the group, for example “Article tags”. The default comes from `t('tagsInput.label')`. The editor uses the group name as a native `title` fallback, which can also appear as a browser tooltip. Use a visible `Label`, `aria-label` or `aria-labelledby` to name the editor separately.
+- Each `TagsInputItemDelete` button combines “Delete tag” with its tag text. Its `ariaLabel` prop accepts a complete action name, such as “Remove Alex from recipients”.
+- With an empty editor, press `Backspace` once to select the last enabled tag. Press `Backspace` or `Delete` to remove it. Arrow keys follow display order and skip disabled tags. Clicking a delete button returns focus to the editor unless the `removeTag` handler moves focus elsewhere.
 
 ```vue
 <script setup>

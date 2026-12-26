@@ -222,8 +222,9 @@ const selectedFruit = ref('')
 
 ## 可访问性
 
-- **键盘操作**：支持 `Space` / `Enter` 打开下拉，`Escape` 关闭，方向键导航选项
-- **ARIA 属性**：自动管理 `aria-expanded`、`aria-haspopup`、`aria-activedescendant` 等
+- 按 `Space` 或 `Enter` 打开下拉列表。用上下方向键移动到相邻可用选项，`Home` 和 `End` 跳至首尾可用选项。按 `Enter` 确认，按 `Escape` 关闭。
+- 选项获得焦点后，`SelectContent` 会在内容区内处理上下方向键、`Home` 和 `End`。如需监听这四个按键，可直接在 `SelectContent` 上绑定 `@keydown`，或在文档的捕获阶段监听。自定义处理器可用 `event.preventDefault()` 接管导航。
+- 触发器通过 `aria-controls` 关联列表并用 `aria-expanded` 表明展开状态。各选项通过 `aria-selected` 和 `aria-disabled` 标注选中与禁用状态。
 - **焦点管理**：打开时焦点锁定在下拉列表内，关闭时恢复焦点到触发器
 - **名称关联**：一体化触发器可用 `id` 关联 `Label` 的 `for`；名称优先级为 `ariaLabelledby`、`ariaLabel`、关联的可见 `Label`、当前占位文案。占位文案通过原生 `title` 提供名称回退，也会显示浏览器悬停提示。自定义 `trigger` 插槽时，请在插槽内容上绑定 `id` 与 ARIA 名称属性。
 
