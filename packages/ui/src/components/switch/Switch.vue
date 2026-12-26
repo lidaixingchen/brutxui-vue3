@@ -120,10 +120,8 @@ const labelClasses = computed(() =>
     ),
 )
 
-const statusLabel = computed(() => currentValue.value
-    ? (props.checkedLabel ?? t('switch.checkedLabel'))
-    : (props.uncheckedLabel ?? t('switch.uncheckedLabel')),
-)
+const checkedText = computed(() => props.checkedLabel ?? t('switch.checkedLabel'))
+const uncheckedText = computed(() => props.uncheckedLabel ?? t('switch.uncheckedLabel'))
 
 </script>
 
@@ -150,8 +148,9 @@ const statusLabel = computed(() => currentValue.value
                 <span
                     v-if="props.showLabels"
                     :class="labelClasses"
+                    :data-alternate="currentValue ? uncheckedText : checkedText"
                     aria-hidden="true"
-                >{{ statusLabel }}</span>
+                >{{ currentValue ? checkedText : uncheckedText }}</span>
             </SwitchThumb>
             <span v-if="showFallbackName" class="sr-only">{{ t('switch.toggle') }}</span>
         </Primitive>

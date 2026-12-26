@@ -9,7 +9,8 @@ export const switchRootVariants = cva(
         '[--switch-track-duration:120ms] [--switch-thumb-duration:180ms]',
         '[--switch-thumb-gap:calc(var(--spacing)*0.5)]',
         '[--switch-thumb-size:calc(var(--switch-track-height)-var(--brutal-border-width)*2-var(--switch-thumb-gap)*2)]',
-        'h-[var(--switch-track-height)] w-[var(--switch-track-width)]',
+        '[--switch-thumb-space:calc(var(--switch-track-width)-var(--switch-thumb-size)-var(--brutal-border-width)*2)]',
+        'h-[var(--switch-track-height)] w-max',
         'border-3 border-brutal shadow-brutal-sm',
         'transition-[background-color,color] duration-[var(--switch-track-duration)] ease-out motion-reduce:transition-none',
         'text-brutal-fg',
@@ -41,9 +42,9 @@ export const switchRootVariants = cva(
 export const switchThumbVariants = cva(
     [
         'pointer-events-none flex items-center justify-center',
-        'size-[var(--switch-thumb-size)] bg-current rounded-brutal',
+        'h-[var(--switch-thumb-size)] min-w-[var(--switch-thumb-size)] me-[var(--switch-thumb-space)] bg-current rounded-brutal',
         '[--switch-thumb-offset:var(--switch-thumb-gap)]',
-        'data-[state=checked]:[--switch-thumb-offset:calc(var(--switch-track-width)-var(--switch-thumb-size)-var(--brutal-border-width)*2-var(--switch-thumb-gap))]',
+        'data-[state=checked]:[--switch-thumb-offset:calc(var(--switch-thumb-space)-var(--switch-thumb-gap))]',
         'relative [inset-inline-start:var(--switch-thumb-offset)]',
         'forced-colors:forced-color-adjust-none forced-colors:bg-[ButtonText] forced-colors:data-[state=checked]:bg-[Highlight]',
         'transition-[inset-inline-start] duration-[var(--switch-thumb-duration)] ease-brutal-snap motion-reduce:transition-none',
@@ -51,7 +52,11 @@ export const switchThumbVariants = cva(
 )
 
 export const switchLabelVariants = cva(
-    'font-mono text-[10px] font-black leading-none forced-colors:text-[HighlightText]',
+    [
+        'max-w-24 truncate px-px text-center font-mono text-xs font-black leading-none forced-colors:text-[HighlightText]',
+        // 另一状态的文字仅参与宽度计算，切换时滑钮和轨道保持原宽。
+        'before:invisible before:block before:h-0 before:content-[attr(data-alternate)]',
+    ],
     {
         variants: {
             variant: {

@@ -236,7 +236,7 @@
             ],
             "references": []
           },
-          "description": "在滑钮内显示当前状态标签，内容由 checkedLabel 和 uncheckedLabel 设置；标签仅为装饰并从无障碍树中隐藏。",
+          "description": "在滑钮内显示当前状态。滑钮按两个短标签中较宽的一个预留空间，超长文字以省略号收尾。装饰性标签从无障碍树中隐藏。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/switch/Switch.vue",

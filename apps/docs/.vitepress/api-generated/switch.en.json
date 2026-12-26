@@ -236,7 +236,7 @@
             ],
             "references": []
           },
-          "description": "Shows the current state label inside the thumb, configured with checkedLabel and uncheckedLabel; labels are decorative and hidden from the accessibility tree.",
+          "description": "Shows the current state in the thumb. It reserves space for the wider label and truncates long text with an ellipsis. These decorative labels are hidden from the accessibility tree.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/switch/Switch.vue",

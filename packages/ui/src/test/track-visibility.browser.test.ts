@@ -60,6 +60,39 @@ it.each(['ltr', 'rtl'] as const)('开关和进度条遵循最近的 %s 排版方
     expect(visible - bar.clientLeft).toBeCloseTo(bar.clientWidth * progress / 100, 0)
 })
 
+it.each(['sm', 'default', 'lg'] as const)('开关 %s 为两种状态预留相同的文字空间', async size => {
+    const checked = ref(false)
+    wrapper = mount({
+        render: () => h('div', [
+            h(Switch, {
+                size, showLabels: true, ariaLabel: '同步',
+                checkedLabel: '开', uncheckedLabel: 'OFF',
+                modelValue: checked.value,
+                'onUpdate:modelValue': (value: boolean) => { checked.value = value },
+            }),
+            h(Switch, { size, showLabels: true, ariaLabel: '通知' }),
+            h(Switch, { size, ariaLabel: '提醒' }),
+        ]),
+    })
+    const [toggle, marked, plain] = wrapper.element.querySelectorAll<HTMLButtonElement>('[role="switch"]')
+    const thumb = toggle!.querySelector<HTMLElement>('[data-slot="switch-thumb"]')!
+    const label = thumb.querySelector<HTMLElement>('[aria-hidden="true"]')!
+    const width = toggle!.offsetWidth
+    const expectLabel = (text: string) => {
+        expect(label.textContent).toBe(text)
+        expect(label.scrollWidth).toBe(label.clientWidth)
+        expect(label.scrollHeight).toBeLessThanOrEqual(thumb.clientHeight)
+        expect(label.offsetWidth).toBeLessThanOrEqual(thumb.clientWidth)
+    }
+    expect(marked!.offsetWidth).toBe(plain!.offsetWidth)
+    expectLabel('OFF')
+    toggle!.focus()
+    await userEvent.keyboard('[Space]')
+    await expect.element(toggle!).toHaveAttribute('aria-checked', 'true')
+    expectLabel('开')
+    expect(toggle!.offsetWidth).toBe(width)
+})
+
 it.each(['active', 'none'])('强制颜色为 %s 时保留真实色值，区分预设色选择与焦点', async value => {
     await session().send('Emulation.setEmulatedMedia', {
         features: [{ name: 'forced-colors', value }, { name: 'prefers-reduced-motion', value: 'reduce' }],
