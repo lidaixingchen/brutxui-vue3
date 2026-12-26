@@ -19,24 +19,29 @@ A complete file upload system built with Neo-Brutalism design, featuring drag-an
 
 ## Usage
 
+The preview simulates progress locally. Set `UPLOAD_ENDPOINT` in the example below to your own upload endpoint. Removing a file cancels the request. Failed uploads can be retried.
+
+Selection errors have an empty file ID and appear below the trigger. The list shows request errors next to the file that failed.
+
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
-import { Upload, UploadTrigger, UploadFileList, type UploadFile } from 'brutx-ui-vue'
+import { Upload, UploadTrigger, UploadFileList, type UploadFile, type UploadRequestOptions } from 'brutx-ui-vue'
 
 const fileList = ref<UploadFile[]>([])
+const error = ref('')
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024
+const UPLOAD_ENDPOINT = '/api/upload'
 
-async function handleUpload(options) {
-    // Custom upload implementation
-    const formData = new FormData()
-    formData.append('file', options.file)
-
-    const response = await fetch('/api/upload', {
-        method: 'POST',
-        body: formData,
-    })
-
-    options.onSuccess(response)
+async function handleUpload({ file, signal, onError, onSuccess }: UploadRequestOptions) {
+    const body = new FormData()
+    body.append('file', file)
+    const response = await fetch(UPLOAD_ENDPOINT, { method: 'POST', body, signal })
+    if (!response.ok) {
+        onError({ message: 'Upload failed. Please retry.', status: response.status })
+        return
+    }
+    onSuccess(response)
 }
 </script>
 
@@ -44,14 +49,24 @@ async function handleUpload(options) {
     <Upload
         v-model:file-list="fileList"
         :http-request="handleUpload"
+        :max-size="MAX_IMAGE_BYTES"
         accept="image/*"
-        :max-size="5 * 1024 * 1024"
+        :on-error="(reason, file) => { if (!file.id) error = reason.message }"
+        @file-remove="error = ''"
     >
         <template #trigger="{ selectFiles, drag, accept, multiple }">
-            <UploadTrigger :drag="drag" :accept="accept" :multiple="multiple" @select="selectFiles" />
+            <UploadTrigger
+                :drag="drag"
+                :accept="accept"
+                :multiple="multiple"
+                @select="files => { error = ''; selectFiles(files) }"
+            >
+                <template #hint>Images up to 5 MB</template>
+            </UploadTrigger>
+            <p v-if="error" role="alert" class="wrap-anywhere">{{ error }}</p>
         </template>
-        <template #file-list="{ files, remove, retry }">
-            <UploadFileList :files="files" @remove="remove" @retry="retry" />
+        <template #file-list="{ files, listType, remove, retry }">
+            <UploadFileList :files="files" :list-type="listType" @remove="remove" @retry="retry" />
         </template>
     </Upload>
 </template>
@@ -60,25 +75,38 @@ async function handleUpload(options) {
 ### Picture Card Type
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { Upload, UploadTrigger, UploadFileList, type UploadFile } from 'brutx-ui-vue'
 
 const fileList = ref<UploadFile[]>([])
+const error = ref('')
+const IMAGE_LIMIT = 5
 </script>
 
 <template>
     <Upload
         v-model:file-list="fileList"
+        :auto-upload="false"
         list-type="picture-card"
-        :limit="5"
-        multiple
+        :limit="IMAGE_LIMIT"
+        accept="image/*"
+        :on-error="reason => error = reason.message"
+        @file-remove="error = ''"
     >
         <template #trigger="{ selectFiles, drag, accept, multiple }">
-            <UploadTrigger :drag="drag" :accept="accept" :multiple="multiple" @select="selectFiles" />
+            <UploadTrigger
+                :drag="drag"
+                :accept="accept"
+                :multiple="multiple"
+                @select="files => { error = ''; selectFiles(files) }"
+            >
+                <template #hint>Choose up to {{ IMAGE_LIMIT }} images locally</template>
+            </UploadTrigger>
+            <p v-if="error" role="alert" class="wrap-anywhere">{{ error }}</p>
         </template>
-        <template #file-list="{ files, remove }">
-            <UploadFileList :files="files" list-type="picture-card" @remove="remove" />
+        <template #file-list="{ files, listType, remove }">
+            <UploadFileList :files="files" :list-type="listType" @remove="remove" />
         </template>
     </Upload>
 </template>
@@ -93,37 +121,54 @@ Concurrent selections validate independently. The component checks the remaining
 When a controlled list supplies a new `raw` file for the same `id`, the preview and subsequent uploads use the new file. An in-flight request continues with its original file, and its reports affect only the original entry.
 
 ```vue
-<script setup>
-import { ref } from 'vue'
-import { Upload, UploadTrigger, UploadFileList, type UploadFile } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Checkbox, Label, Upload, UploadTrigger, UploadFileList, type UploadFile } from 'brutx-ui-vue'
 
 const fileList = ref<UploadFile[]>([])
+const error = ref('')
+const removalId = useId()
+const allowRemoval = ref<boolean | 'indeterminate'>(false)
 
-function beforeUpload(file) {
-    const isImage = file.type.startsWith('image/')
-    if (!isImage) {
-        console.error('只能上传图片文件!')
-        return false
+function beforeUpload(file: File) {
+    if (!file.type.startsWith('image/')) {
+        throw new Error('Please select an image.')
     }
     return true
 }
 
-async function beforeRemove(file) {
-    return confirm(`确定删除 ${file.name} 吗?`)
+function beforeRemove() {
+    if (allowRemoval.value !== true) error.value = 'Enable removal before deleting a file.'
+    return allowRemoval.value === true
 }
 </script>
 
 <template>
+    <div class="flex items-center gap-2">
+        <Checkbox :id="removalId" v-model:checked="allowRemoval" @update:checked="error = ''" />
+        <Label :for="removalId">Allow file removal</Label>
+    </div>
     <Upload
         v-model:file-list="fileList"
+        :auto-upload="false"
         :before-upload="beforeUpload"
         :before-remove="beforeRemove"
+        :on-error="reason => error = reason.message"
+        @file-remove="error = ''"
     >
         <template #trigger="{ selectFiles, drag, accept, multiple }">
-            <UploadTrigger :drag="drag" :accept="accept" :multiple="multiple" @select="selectFiles" />
+            <UploadTrigger
+                :drag="drag"
+                :accept="accept"
+                :multiple="multiple"
+                @select="files => { error = ''; selectFiles(files) }"
+            >
+                <template #hint>Local preview · Images only</template>
+            </UploadTrigger>
+            <p v-if="error" role="alert" class="wrap-anywhere">{{ error }}</p>
         </template>
-        <template #file-list="{ files, remove }">
-            <UploadFileList :files="files" @remove="remove" />
+        <template #file-list="{ files, listType, remove }">
+            <UploadFileList :files="files" :list-type="listType" @remove="remove" />
         </template>
     </Upload>
 </template>

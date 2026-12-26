@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, onUnmounted } from 'vue'
+import { reactive } from 'vue'
+import { withBase } from 'vitepress'
 import {
     Upload,
     UploadTrigger,
@@ -7,161 +8,119 @@ import {
     type UploadFile,
     type UploadRequestOptions,
 } from 'brutx-ui-vue'
+import { useI18n } from '@/theme/lib/i18n'
 
-// 基础文本列表初始数据
-const textFileList = ref<UploadFile[]>([
-    {
-        id: 'file-1',
-        name: 'document.pdf',
-        size: 1542000,
-        type: 'application/pdf',
-        status: 'success',
-        progress: 100,
-    },
-    {
-        id: 'file-2',
-        name: 'avatar.png',
-        size: 320000,
-        type: 'image/png',
-        status: 'success',
-        progress: 100,
-        url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&h=100&fit=crop',
-    },
-])
-
-// 缩略图列表初始数据
-const pictureFileList = ref<UploadFile[]>([
-    {
-        id: 'file-3',
-        name: 'sunset.jpg',
-        size: 2450000,
-        type: 'image/jpeg',
-        status: 'success',
-        progress: 100,
-        url: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=100&h=100&fit=crop',
-    },
-])
-
-// 卡片列表初始数据
-const cardFileList = ref<UploadFile[]>([
-    {
-        id: 'file-4',
-        name: 'landscape.jpg',
-        size: 3120000,
-        type: 'image/jpeg',
-        status: 'success',
-        progress: 100,
-        url: 'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=100&h=100&fit=crop',
-    },
-])
-
-// 限制文件大小和数量常量
-const MAX_FILE_SIZE = 5 * 1024 * 1024 // 5MB
+const { text } = useI18n()
+const MAX_SIZE_MB = 5
+const BYTES_PER_MB = 1024 * 1024
 const PICTURE_CARD_LIMIT = 3
 const PROGRESS_INCREMENT = 25
 const INTERVAL_MS = 250
+const COMPLETE = 100
+const previewImage = withBase('/demo-preview.svg')
 
-const activeTimers = new Set<ReturnType<typeof setInterval>>()
-
-function revokeBlobUrl(file: UploadFile) {
-    if (file.url?.startsWith('blob:')) {
-        URL.revokeObjectURL(file.url)
-    }
+interface UploadExample {
+    listType: 'text' | 'picture' | 'picture-card'
+    title: string
+    hint: string
+    accept: string
+    limit?: number
+    files: UploadFile[]
+    error: string
 }
 
-function wrapRemove(remove: (file: UploadFile) => void) {
-    return (file: UploadFile) => {
-        revokeBlobUrl(file)
-        remove(file)
-    }
-}
+const examples = reactive<UploadExample[]>([
+    {
+        listType: 'text',
+        title: text('文件列表', 'File list'),
+        hint: text('支持 PDF 或图片', 'PDF or image files'),
+        accept: 'application/pdf,image/*',
+        files: [
+            { id: 'file-1', name: 'document.pdf', size: 1542000, type: 'application/pdf', status: 'success', progress: COMPLETE },
+            { id: 'file-2', name: 'avatar.png', size: 320000, type: 'image/png', status: 'success', progress: COMPLETE, url: previewImage },
+        ],
+        error: '',
+    },
+    {
+        listType: 'picture',
+        title: text('缩略图', 'Thumbnails'),
+        hint: text('仅限图片', 'Images only'),
+        accept: 'image/*',
+        files: [
+            { id: 'file-3', name: 'sunset.jpg', size: 2450000, type: 'image/jpeg', status: 'success', progress: COMPLETE, url: previewImage },
+        ],
+        error: '',
+    },
+    {
+        listType: 'picture-card',
+        title: text('照片墙', 'Gallery'),
+        hint: text(`最多 ${PICTURE_CARD_LIMIT} 张图片`, `Up to ${PICTURE_CARD_LIMIT} images`),
+        accept: 'image/*',
+        limit: PICTURE_CARD_LIMIT,
+        files: [
+            { id: 'file-4', name: 'landscape.jpg', size: 3120000, type: 'image/jpeg', status: 'success', progress: COMPLETE, url: previewImage },
+        ],
+        error: '',
+    },
+])
 
-// 模拟上传请求
-async function mockHttpRequest(options: UploadRequestOptions): Promise<void> {
+function mockHttpRequest({ signal, onProgress, onSuccess }: UploadRequestOptions) {
     return new Promise<void>((resolve) => {
         let progress = 0
-        const interval = setInterval(() => {
+        const timer = setInterval(() => {
             progress += PROGRESS_INCREMENT
-            if (progress >= 100) {
-                clearInterval(interval)
-                activeTimers.delete(interval)
-                const url = options.file.type.startsWith('image/')
-                    ? URL.createObjectURL(options.file)
-                    : undefined
-                options.onSuccess({ url })
-                resolve()
+            if (progress >= COMPLETE) {
+                finish()
+                onSuccess({})
             } else {
-                options.onProgress(progress)
+                onProgress(progress)
             }
         }, INTERVAL_MS)
-        activeTimers.add(interval)
+
+        function finish() {
+            clearInterval(timer)
+            signal.removeEventListener('abort', finish)
+            resolve()
+        }
+        signal.addEventListener('abort', finish, { once: true })
     })
 }
-
-onUnmounted(() => {
-    activeTimers.forEach(clearInterval)
-    activeTimers.clear()
-    ;[...textFileList.value, ...pictureFileList.value, ...cardFileList.value].forEach(revokeBlobUrl)
-})
 </script>
 
 <template>
-    <div class="space-y-8 w-full max-w-xl">
-        <!-- 基础 text 类型 -->
-        <div class="space-y-2">
-            <p class="text-sm font-bold tracking-wide">基础 text 类型</p>
+    <div class="w-full min-w-0 max-w-xl space-y-6 wrap-anywhere">
+        <p class="text-sm text-brutal-muted-foreground">
+            {{ text(`每个文件最大 ${MAX_SIZE_MB} MB。上传进度仅在本地模拟，删除文件可取消上传。`, `Up to ${MAX_SIZE_MB} MB per file. Uploads are simulated locally. Remove a file to cancel.`) }}
+        </p>
+        <section v-for="example in examples" :key="example.listType" class="space-y-2" :aria-label="example.title">
+            <h3 class="text-sm font-bold tracking-wide">{{ example.title }}</h3>
             <Upload
-                v-model:file-list="textFileList"
+                v-model:file-list="example.files"
                 :http-request="mockHttpRequest"
-                accept="application/pdf,image/*"
-                :max-size="MAX_FILE_SIZE"
+                :list-type="example.listType"
+                :limit="example.limit"
+                :accept="example.accept"
+                :max-size="MAX_SIZE_MB * BYTES_PER_MB"
+                :on-error="error => example.error = error.message"
+                @file-remove="example.error = ''"
             >
                 <template #trigger="{ selectFiles, drag, accept, multiple }">
-                    <UploadTrigger :drag="drag" :accept="accept" :multiple="multiple" @select="selectFiles" />
+                    <UploadTrigger
+                        :drag="drag"
+                        :accept="accept"
+                        :multiple="multiple"
+                        @select="files => { example.error = ''; selectFiles(files) }"
+                    >
+                        <template #hint>{{ example.hint }}</template>
+                    </UploadTrigger>
+                    <p v-if="example.error" role="alert" class="border-s-3 border-brutal-destructive ps-2 text-sm font-bold text-brutal-fg">
+                        {{ example.error }}
+                    </p>
                 </template>
-                <template #file-list="{ files, remove, retry }">
-                    <UploadFileList :files="files" list-type="text" @remove="wrapRemove(remove)" @retry="retry" />
-                </template>
-            </Upload>
-        </div>
-
-        <!-- picture 类型 -->
-        <div class="space-y-2">
-            <p class="text-sm font-bold tracking-wide">picture 缩略图列表类型</p>
-            <Upload
-                v-model:file-list="pictureFileList"
-                :http-request="mockHttpRequest"
-                list-type="picture"
-                accept="image/*"
-                :max-size="MAX_FILE_SIZE"
-            >
-                <template #trigger="{ selectFiles, drag, accept, multiple }">
-                    <UploadTrigger :drag="drag" :accept="accept" :multiple="multiple" @select="selectFiles" />
-                </template>
-                <template #file-list="{ files, remove, retry }">
-                    <UploadFileList :files="files" list-type="picture" @remove="wrapRemove(remove)" @retry="retry" />
+                <template #file-list="{ files, listType, remove, retry }">
+                    <UploadFileList :files="files" :list-type="listType" @remove="remove" @retry="retry" />
                 </template>
             </Upload>
-        </div>
-
-        <!-- picture-card 类型 -->
-        <div class="space-y-2">
-            <p class="text-sm font-bold tracking-wide">picture-card 照片墙类型（最大限制 {{ PICTURE_CARD_LIMIT }} 张）</p>
-            <Upload
-                v-model:file-list="cardFileList"
-                :http-request="mockHttpRequest"
-                list-type="picture-card"
-                :limit="PICTURE_CARD_LIMIT"
-                accept="image/*"
-                :max-size="MAX_FILE_SIZE"
-            >
-                <template #trigger="{ selectFiles, drag, accept, multiple }">
-                    <UploadTrigger :drag="drag" :accept="accept" :multiple="multiple" @select="selectFiles" />
-                </template>
-                <template #file-list="{ files, remove }">
-                    <UploadFileList :files="files" list-type="picture-card" @remove="wrapRemove(remove)" />
-                </template>
-            </Upload>
-        </div>
+        </section>
     </div>
 </template>

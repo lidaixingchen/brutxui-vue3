@@ -19,24 +19,29 @@ description: 文件上传系统，支持拖拽上传、文件列表管理和进�
 
 ## 用法
 
+预览在本地模拟进度。下方示例需要将 `UPLOAD_ENDPOINT` 指向自己的上传接口。移除文件会中止请求，失败后可以重试。
+
+选取阶段的错误对应空文件 ID，在入口下方提示。请求错误显示在对应文件行。
+
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
-import { Upload, UploadTrigger, UploadFileList, type UploadFile } from 'brutx-ui-vue'
+import { Upload, UploadTrigger, UploadFileList, type UploadFile, type UploadRequestOptions } from 'brutx-ui-vue'
 
 const fileList = ref<UploadFile[]>([])
+const error = ref('')
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024
+const UPLOAD_ENDPOINT = '/api/upload'
 
-async function handleUpload(options) {
-    // 自定义上传实现
-    const formData = new FormData()
-    formData.append('file', options.file)
-
-    const response = await fetch('/api/upload', {
-        method: 'POST',
-        body: formData,
-    })
-
-    options.onSuccess(response)
+async function handleUpload({ file, signal, onError, onSuccess }: UploadRequestOptions) {
+    const body = new FormData()
+    body.append('file', file)
+    const response = await fetch(UPLOAD_ENDPOINT, { method: 'POST', body, signal })
+    if (!response.ok) {
+        onError({ message: '上传失败，请重试。', status: response.status })
+        return
+    }
+    onSuccess(response)
 }
 </script>
 
@@ -44,14 +49,24 @@ async function handleUpload(options) {
     <Upload
         v-model:file-list="fileList"
         :http-request="handleUpload"
+        :max-size="MAX_IMAGE_BYTES"
         accept="image/*"
-        :max-size="5 * 1024 * 1024"
+        :on-error="(reason, file) => { if (!file.id) error = reason.message }"
+        @file-remove="error = ''"
     >
         <template #trigger="{ selectFiles, drag, accept, multiple }">
-            <UploadTrigger :drag="drag" :accept="accept" :multiple="multiple" @select="selectFiles" />
+            <UploadTrigger
+                :drag="drag"
+                :accept="accept"
+                :multiple="multiple"
+                @select="files => { error = ''; selectFiles(files) }"
+            >
+                <template #hint>图片最大 5 MB</template>
+            </UploadTrigger>
+            <p v-if="error" role="alert" class="wrap-anywhere">{{ error }}</p>
         </template>
-        <template #file-list="{ files, remove, retry }">
-            <UploadFileList :files="files" @remove="remove" @retry="retry" />
+        <template #file-list="{ files, listType, remove, retry }">
+            <UploadFileList :files="files" :list-type="listType" @remove="remove" @retry="retry" />
         </template>
     </Upload>
 </template>
@@ -60,25 +75,38 @@ async function handleUpload(options) {
 ### 图片卡片类型
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { Upload, UploadTrigger, UploadFileList, type UploadFile } from 'brutx-ui-vue'
 
 const fileList = ref<UploadFile[]>([])
+const error = ref('')
+const IMAGE_LIMIT = 5
 </script>
 
 <template>
     <Upload
         v-model:file-list="fileList"
+        :auto-upload="false"
         list-type="picture-card"
-        :limit="5"
-        multiple
+        :limit="IMAGE_LIMIT"
+        accept="image/*"
+        :on-error="reason => error = reason.message"
+        @file-remove="error = ''"
     >
         <template #trigger="{ selectFiles, drag, accept, multiple }">
-            <UploadTrigger :drag="drag" :accept="accept" :multiple="multiple" @select="selectFiles" />
+            <UploadTrigger
+                :drag="drag"
+                :accept="accept"
+                :multiple="multiple"
+                @select="files => { error = ''; selectFiles(files) }"
+            >
+                <template #hint>本地选择，最多 {{ IMAGE_LIMIT }} 张图片</template>
+            </UploadTrigger>
+            <p v-if="error" role="alert" class="wrap-anywhere">{{ error }}</p>
         </template>
-        <template #file-list="{ files, remove }">
-            <UploadFileList :files="files" list-type="picture-card" @remove="remove" />
+        <template #file-list="{ files, listType, remove }">
+            <UploadFileList :files="files" :list-type="listType" @remove="remove" />
         </template>
     </Upload>
 </template>
@@ -93,37 +121,54 @@ const fileList = ref<UploadFile[]>([])
 受控列表为同一 `id` 提供新的 `raw` 文件时，预览和后续上传使用新文件。进行中的请求继续使用原文件，其回报只影响原条目。
 
 ```vue
-<script setup>
-import { ref } from 'vue'
-import { Upload, UploadTrigger, UploadFileList, type UploadFile } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Checkbox, Label, Upload, UploadTrigger, UploadFileList, type UploadFile } from 'brutx-ui-vue'
 
 const fileList = ref<UploadFile[]>([])
+const error = ref('')
+const removalId = useId()
+const allowRemoval = ref<boolean | 'indeterminate'>(false)
 
-function beforeUpload(file) {
-    const isImage = file.type.startsWith('image/')
-    if (!isImage) {
-        console.error('只能上传图片文件!')
-        return false
+function beforeUpload(file: File) {
+    if (!file.type.startsWith('image/')) {
+        throw new Error('请选择图片文件。')
     }
     return true
 }
 
-async function beforeRemove(file) {
-    return confirm(`确定删除 ${file.name} 吗?`)
+function beforeRemove() {
+    if (allowRemoval.value !== true) error.value = '请先勾选允许移除文件。'
+    return allowRemoval.value === true
 }
 </script>
 
 <template>
+    <div class="flex items-center gap-2">
+        <Checkbox :id="removalId" v-model:checked="allowRemoval" @update:checked="error = ''" />
+        <Label :for="removalId">允许移除文件</Label>
+    </div>
     <Upload
         v-model:file-list="fileList"
+        :auto-upload="false"
         :before-upload="beforeUpload"
         :before-remove="beforeRemove"
+        :on-error="reason => error = reason.message"
+        @file-remove="error = ''"
     >
         <template #trigger="{ selectFiles, drag, accept, multiple }">
-            <UploadTrigger :drag="drag" :accept="accept" :multiple="multiple" @select="selectFiles" />
+            <UploadTrigger
+                :drag="drag"
+                :accept="accept"
+                :multiple="multiple"
+                @select="files => { error = ''; selectFiles(files) }"
+            >
+                <template #hint>本地预览，仅限图片</template>
+            </UploadTrigger>
+            <p v-if="error" role="alert" class="wrap-anywhere">{{ error }}</p>
         </template>
-        <template #file-list="{ files, remove }">
-            <UploadFileList :files="files" @remove="remove" />
+        <template #file-list="{ files, listType, remove }">
+            <UploadFileList :files="files" :list-type="listType" @remove="remove" />
         </template>
     </Upload>
 </template>
