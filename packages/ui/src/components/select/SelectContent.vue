@@ -7,7 +7,7 @@ import {
     injectSelectRootContext,
 } from 'reka-ui'
 import { cn } from '@/lib/utils'
-import { getMutationObserverCtor } from '@/lib/env'
+import { getComputedStyle, getMutationObserverCtor } from '@/lib/env'
 import SelectScrollUpButton from './SelectScrollUpButton.vue'
 import SelectScrollDownButton from './SelectScrollDownButton.vue'
 import {
@@ -58,6 +58,24 @@ function handleCloseAutoFocus(event: Event) {
     if (rootContext.open.value) event.preventDefault()
 }
 
+function revealOption(viewport: HTMLElement, option: HTMLElement) {
+    if (!rootContext.open.value || option.ownerDocument.activeElement !== option) return
+    const row = option.getBoundingClientRect()
+    const bounds = viewport.getBoundingClientRect()
+    const room = bounds.height - row.height
+    if (room < 0 || (row.top >= bounds.top && row.bottom <= bounds.bottom)) return
+    const style = getComputedStyle(viewport)
+    if (!style) return
+    // 留出列表边距，让到达首尾时对应的滚动箭头也能收起。
+    if (row.top < bounds.top) {
+        const padding = Number.parseFloat(style.paddingTop)
+        viewport.scrollTop -= Math.ceil(bounds.top - row.top + Math.min(padding, room))
+    } else if (row.bottom > bounds.bottom) {
+        const padding = Number.parseFloat(style.paddingBottom)
+        viewport.scrollTop += Math.ceil(row.bottom - bounds.bottom + Math.min(padding, room))
+    }
+}
+
 function handleOptionNavigation(event: KeyboardEvent) {
     const { key, target } = event
     if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(key)) return
@@ -73,7 +91,11 @@ function handleOptionNavigation(event: KeyboardEvent) {
     const start = key === 'Home' || key === 'End' ? 0 : options.indexOf(target) + 1
     for (const option of options.slice(start)) {
         option.focus()
-        if (option.ownerDocument.activeElement === option) break
+        if (option.ownerDocument.activeElement !== option) continue
+        // 部分可见的行可能不会触发原生滚动。先露出整行，再按滚动箭头切换后的空间校正。
+        revealOption(viewport, option)
+        option.ownerDocument.defaultView?.requestAnimationFrame(() => revealOption(viewport, option))
+        break
     }
 }
 
@@ -162,6 +184,9 @@ const viewportClasses = computed(() =>
             'h-[var(--reka-select-trigger-height,auto)] w-full'
     )
 )
+
+// 为标准选项和纵向留白保留 12 个间距单位，上下两端的滚动箭头均分剩余高度。
+const scrollButtonClass = 'h-6 max-h-[calc((var(--reka-select-content-available-height)-var(--spacing)*12)/2)] overflow-hidden py-0'
 </script>
 
 <template>
@@ -176,11 +201,11 @@ const viewportClasses = computed(() =>
             @close-auto-focus="handleCloseAutoFocus"
             @keydown="handleOptionNavigation"
         >
-            <SelectScrollUpButton />
+            <SelectScrollUpButton :class="scrollButtonClass" />
             <SelectViewportPrimitive ref="viewport" :class="viewportClasses">
                 <slot />
             </SelectViewportPrimitive>
-            <SelectScrollDownButton />
+            <SelectScrollDownButton :class="scrollButtonClass" />
         </SelectContentPrimitive>
     </SelectPortalPrimitive>
 </template>
