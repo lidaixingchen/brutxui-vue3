@@ -13,6 +13,8 @@ import { showDialog, type DialogResult } from './functional'
 import { mount } from '@/test/browser-mount'
 import '../../../dist/styles.css'
 
+const MINIMUM_TARGET_SIZE = 24
+
 describe('Dialog Browser Integration (Chromium)', () => {
     let host: HTMLDivElement | null = null
     let mounted: ReturnType<typeof mount> | undefined
@@ -449,6 +451,29 @@ describe('DialogEnhanced Browser Integration (Chromium)', () => {
         expect(measure()).toEqual(returned)
     })
 
+    it('四角都有可见的缩放标记和独立热区，关闭按钮边缘可以点击', async () => {
+        await useDesktopViewport()
+        const { trigger } = mountEnhanced({ geometry: true })
+        await userEvent.click(trigger)
+        const panel = await renderedContent()
+        for (const corner of ['se', 'sw', 'ne', 'nw']) {
+            const target = panel.querySelector<HTMLElement>(`.cursor-${corner}-resize`)!
+            const { x, y, width, height } = target.getBoundingClientRect()
+            expect(width).toBeGreaterThanOrEqual(MINIMUM_TARGET_SIZE)
+            expect(height).toBeGreaterThanOrEqual(MINIMUM_TARGET_SIZE)
+            expect(document.elementFromPoint(x + width / 2, y + height / 2)).toBe(target)
+            expect(getComputedStyle(target, '::after').content).not.toBe('none')
+        }
+        const close = panel.querySelector('button')!
+        const { right, top } = close.getBoundingClientRect()
+        const corner = panel.querySelector('.cursor-ne-resize')!.getBoundingClientRect()
+        expect(corner.bottom).toBeLessThanOrEqual(top)
+        const border = Number.parseFloat(getComputedStyle(close).borderWidth)
+        expect(close.contains(document.elementFromPoint(right - border, top + border))).toBe(true)
+        await userEvent.click(close, { position: { x: close.clientWidth - border, y: border } })
+        await expect.poll(findDialogContent).toBeNull()
+    })
+
     it('keeps long content and the resize and close controls reachable in a short viewport', async () => {
         const viewport = { width: 390, height: 460 }
         const longContentHeight = viewport.height * 3
@@ -501,6 +526,8 @@ describe('DialogEnhanced Browser Integration (Chromium)', () => {
         const content = await renderedContent()
         const handle = content.querySelector<HTMLElement>('#touch-drag-handle')!
         expect(content.scrollHeight).toBeGreaterThan(content.clientHeight)
+        expect(getComputedStyle(content).cursor).not.toBe('move')
+        expect(getComputedStyle(handle).cursor).toBe('move')
         expect(getComputedStyle(content).touchAction).toBe('auto')
         expect(getComputedStyle(handle).touchAction).toBe('none')
         const before = content.getBoundingClientRect()

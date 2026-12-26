@@ -946,14 +946,22 @@ describe('DialogEnhanced', () => {
             ).not.toContain('cursor-move')
         })
 
-        it('starts drag even when dragHandle selector does not match anything', async () => {
-            // When dragHandle is a string that doesn't match, getDragHandle returns null.
-            // `if (handle && ...)` is falsy, so the guard is skipped and drag starts.
-            const wrapper = mountDialog({ draggable: true, dragHandle: '.nonexistent' })
+        it('仅匹配到拖动手柄时显示移动指针并接管手势', async () => {
+            const wrapper = mountDialog(
+                { draggable: true, dragHandle: '.handle' },
+                { slots: { default: '<span class="handle" style="cursor: text">标题</span>' } },
+            )
             const content = wrapper.find(panelSelector)
-
-            await content.trigger('pointerdown', { clientX: 100, clientY: 100 })
-            document.dispatchEvent(new PointerEvent('pointerup'))
+            const handle = wrapper.get<HTMLElement>('.handle')
+            await nextTick()
+            expect(handle.element.style.cursor).toBe('move')
+            expect(content.classes()).not.toContain('cursor-move')
+            await wrapper.setProps({ dragHandle: '.other' })
+            expect(handle.element.style.cursor).toBe('text')
+            const start = new PointerEvent('pointerdown', { bubbles: true, cancelable: true })
+            handle.element.dispatchEvent(start)
+            expect(start.defaultPrevented).toBe(false)
+            wrapper.unmount()
         })
     })
 

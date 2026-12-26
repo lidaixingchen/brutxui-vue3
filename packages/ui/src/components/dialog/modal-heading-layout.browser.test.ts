@@ -12,6 +12,7 @@ import SheetHeader from '../sheet/SheetHeader.vue'
 import SheetTitle from '../sheet/SheetTitle.vue'
 import DialogContent from './DialogContent.vue'
 import DialogDescription from './DialogDescription.vue'
+import DialogEnhanced from './DialogEnhanced.vue'
 import DialogFooter from './DialogFooter.vue'
 import DialogHeader from './DialogHeader.vue'
 import DialogTitle from './DialogTitle.vue'
@@ -114,7 +115,7 @@ describe('弹层操作区', () => {
 })
 
 describe('弹窗关闭按钮与标题排版', () => {
-    it.each(['left', 'right', 'top', 'bottom', 'dialog'] as const)('%s 方向在窄屏大字下保留可见的关闭按钮与完整文字', async side => {
+    it.each(['left', 'right', 'top', 'bottom', 'dialog', 'resize'] as const)('%s 方向在窄屏大字下保留可见的关闭按钮与完整文字', async side => {
         const root = document.documentElement
         const original = { width: innerWidth, height: innerHeight, fontSize: root.style.fontSize }
         onTestFinished(async () => {
@@ -124,8 +125,8 @@ describe('弹窗关闭按钮与标题排版', () => {
         await page.viewport(NARROW_VIEWPORT.width, NARROW_VIEWPORT.height)
         root.style.fontSize = '24px'
         mounted = mount(defineComponent(() => () => h(DialogRoot, { defaultOpen: true }, () =>
-            side === 'dialog'
-                ? h(DialogContent, null, () => h(DialogHeader, null, () => [
+            side === 'dialog' || side === 'resize'
+                ? h(side === 'resize' ? DialogEnhanced : DialogContent, side === 'resize' ? { resizable: true } : null, () => h(DialogHeader, null, () => [
                     h(DialogTitle, null, () => LONG_TITLE),
                     h(DialogDescription, null, () => LONG_DESCRIPTION),
                 ]))
@@ -141,7 +142,12 @@ describe('弹窗关闭按钮与标题排版', () => {
         const rect = close.element().getBoundingClientRect()
         const style = getComputedStyle(close.element())
         expect(style.position).toBe('absolute')
-        expect(side === 'left' ? style.left : style.right).toBe(style.top)
+        if (side === 'resize') {
+            const corner = dialog.querySelector('.cursor-ne-resize')!
+            expect(corner.getBoundingClientRect().bottom).toBeLessThanOrEqual(rect.top)
+        } else {
+            expect(side === 'left' ? style.left : style.right).toBe(style.top)
+        }
         expect(dialog.scrollWidth).toBe(dialog.clientWidth)
         expectClearText(panel.getByRole('heading').element(), rect)
         expectClearText(panel.getByText(LONG_DESCRIPTION).element(), rect)

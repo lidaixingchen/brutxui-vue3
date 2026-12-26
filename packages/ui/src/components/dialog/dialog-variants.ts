@@ -44,6 +44,28 @@ export const dialogContentVariants = cva(
 // 去掉冗余的 cva 包裹层，保留底层 placement/motion 变体能力
 export const dialogCloseVariants = modalCloseButtonVariants
 
+const resizeHandleVariants = cva(
+    [
+        'absolute grid size-6 touch-none place-items-center text-brutal-fg',
+        'after:size-2.5 after:border-current hover:after:scale-125 active:after:scale-125',
+    ],
+    {
+        variants: {
+            corner: {
+                se: 'bottom-0 right-0 cursor-se-resize after:border-b-3 after:border-r-3',
+                sw: 'bottom-0 left-0 cursor-sw-resize after:border-b-3 after:border-l-3',
+                ne: 'top-0 right-0 cursor-ne-resize after:border-t-3 after:border-r-3',
+                nw: 'top-0 left-0 cursor-nw-resize after:border-t-3 after:border-l-3',
+            },
+        },
+    },
+)
+
+export const dialogResizeHandles = (['se', 'sw', 'ne', 'nw'] as const).map(corner => ({
+    corner,
+    classes: resizeHandleVariants({ corner }),
+}))
+
 export const dialogViewportHeightClass = 'max-h-[calc(100dvh_-_2rem)]'
 
 export const dialogViewportClasses = [

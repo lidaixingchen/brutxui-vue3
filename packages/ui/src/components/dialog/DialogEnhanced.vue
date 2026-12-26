@@ -13,11 +13,11 @@ import { DIALOG_MIN_WIDTH_PX, DIALOG_MIN_HEIGHT_PX, DEFAULT_DIALOG_TRANSITION_MS
 import DialogOverlay from './DialogOverlay.vue'
 import { releaseDialogBackdrop } from './dialog-modal-owner'
 import DialogContentSurface from './DialogContentSurface.vue'
-import { dialogContentVariants, dialogCloseVariants, dialogViewportHeightClass } from './dialog-variants'
+import { dialogContentVariants, dialogCloseVariants, dialogResizeHandles, dialogViewportHeightClass } from './dialog-variants'
 import { modalCloseTextFlow } from '@/lib/modal-variants'
 import { iconSizeVariants } from '@/lib/icon-size-variants'
 import { useLocale } from '@/composables/useLocale'
-import { useDialogGeometry, type ResizeCorner } from '@/composables/useDialogGeometry'
+import { useDialogGeometry } from '@/composables/useDialogGeometry'
 import { useModalOverlayLayer } from '@/lib/overlay-layer'
 
 interface DialogEnhancedProps {
@@ -75,6 +75,7 @@ const emit = defineEmits<{
 
 const { t } = useLocale()
 
+const resizeEnabled = computed(() => props.resizable && !props.fullscreen)
 const dialogContext = injectDialogRootContext(null)
 const modalLayer = useModalOverlayLayer({ zIndex: toRef(() => props.zIndex) })
 
@@ -89,7 +90,7 @@ const {
     dragHandle: props.dragHandle,
     bounds: props.bounds,
     initialPosition: props.initialPosition,
-    resizable: props.resizable && !props.fullscreen,
+    resizable: resizeEnabled.value,
     minWidth: props.minWidth,
     minHeight: props.minHeight,
     maxWidth: props.maxWidth,
@@ -120,7 +121,7 @@ watchPostEffect((onCleanup) => {
         release = undefined
         if (!next) return
 
-        const properties = new Map([[touchAction, 'none']])
+        const properties = new Map([[touchAction, 'none'], ['cursor', 'move']])
         // 行内文本需要自己的布局盒，浏览器才应用 touch-action。
         if (getComputedStyle(next)?.display === 'inline') properties.set('display', 'inline-block')
         const releases = [...properties].map(([property, value]) => {
@@ -183,18 +184,20 @@ async function handleClose(): Promise<void> {
 const contentClasses = computed(() =>
     cn(
         dialogContentVariants(),
-        props.showCloseButton && modalCloseTextFlow.dialog,
-        props.draggable && !props.fullscreen && 'cursor-move',
-        props.draggable && !props.fullscreen && !props.dragHandle && 'touch-none',
+        props.showCloseButton && (resizeEnabled.value ? modalCloseTextFlow.resizableDialog : modalCloseTextFlow.dialog),
+        props.draggable && !props.fullscreen && !props.dragHandle && 'cursor-move touch-none',
         composableContentStyle.value.height === undefined ? dialogViewportHeightClass : 'max-h-dvh',
-        props.resizable && !props.fullscreen ? 'flex flex-col overflow-hidden' : 'overflow-y-auto',
+        resizeEnabled.value ? 'flex flex-col overflow-hidden' : 'overflow-y-auto',
         props.class,
-        props.resizable && composableContentStyle.value.width !== undefined && 'max-w-none',
+        resizeEnabled.value && composableContentStyle.value.width !== undefined && 'max-w-none',
         props.fullscreen && 'w-screen h-screen max-w-none max-h-none rounded-none inset-0'
     )
 )
 
-const closeClasses = cn(dialogCloseVariants())
+const closeClasses = computed(() => cn(
+    dialogCloseVariants(),
+    resizeEnabled.value && 'top-6',
+))
 
 const closeIconClasses = cn(iconSizeVariants({ size: 'md' }), 'stroke-[3]')
 const explicitLayerStyle = computed(() => props.zIndex === undefined ? undefined : { zIndex: props.zIndex })
@@ -294,11 +297,20 @@ onBeforeUnmount(() => {
             @close-auto-focus="modalLayer.restoreFocus"
         >
             <div
-                :class="resizable && !fullscreen ? 'min-h-0 min-w-0 overflow-y-auto scroll-py-2' : 'contents'"
+                :class="resizeEnabled ? 'min-h-0 min-w-0 overflow-y-auto scroll-py-2' : 'contents'"
                 @focusin="revealPanelFocus"
             >
                 <slot v-if="forceMount || !destroyOnClose || isSlotPresent" />
             </div>
+            <template v-if="resizeEnabled">
+                <div
+                    v-for="handle in dialogResizeHandles"
+                    :key="handle.corner"
+                    aria-hidden="true"
+                    :class="handle.classes"
+                    @pointerdown="onResizeStart($event, handle.corner)"
+                />
+            </template>
             <Primitive
                 v-if="showCloseButton"
                 as="button"
@@ -309,25 +321,6 @@ onBeforeUnmount(() => {
                 <X :class="closeIconClasses" aria-hidden="true" />
                 <span class="sr-only">{{ t('dialog.close') }}</span>
             </Primitive>
-
-            <template v-if="resizable && !fullscreen">
-                <div
-                    class="absolute bottom-0 right-0 w-4 h-4 cursor-se-resize touch-none"
-                    @pointerdown="(e: PointerEvent) => onResizeStart(e, 'se' as ResizeCorner)"
-                />
-                <div
-                    class="absolute bottom-0 left-0 w-4 h-4 cursor-sw-resize touch-none"
-                    @pointerdown="(e: PointerEvent) => onResizeStart(e, 'sw' as ResizeCorner)"
-                />
-                <div
-                    class="absolute top-0 right-0 w-4 h-4 cursor-ne-resize touch-none"
-                    @pointerdown="(e: PointerEvent) => onResizeStart(e, 'ne' as ResizeCorner)"
-                />
-                <div
-                    class="absolute top-0 left-0 w-4 h-4 cursor-nw-resize touch-none"
-                    @pointerdown="(e: PointerEvent) => onResizeStart(e, 'nw' as ResizeCorner)"
-                />
-            </template>
         </DialogContentSurface>
     </DialogPortalPrimitive>
 </template>

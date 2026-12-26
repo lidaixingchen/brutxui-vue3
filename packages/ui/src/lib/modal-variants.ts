@@ -22,6 +22,7 @@ export const sectionFooterVariants = cva([
 const closeOnRight = '[--brutx-modal-close-side:right]'
 export const modalCloseTextFlow = {
     dialog: closeOnRight,
+    resizableDialog: `${closeOnRight} [--brutx-modal-close-height:--spacing(9)]`,
     'sheet-left': '[--brutx-modal-close-side:left]',
     'sheet-right': closeOnRight,
 } as const
@@ -29,7 +30,7 @@ export const modalCloseTextFlow = {
 // 仅首个文字块需要避开角落的关闭按钮。浮动占位结束后，后续文字可用整行宽度。
 export const modalHeadingTextClasses = [
     'min-w-0 wrap-anywhere',
-    'first:before:[float:var(--brutx-modal-close-side,none)] first:before:w-8 first:before:h-7',
+    'first:before:[float:var(--brutx-modal-close-side,none)] first:before:w-8 first:before:h-[var(--brutx-modal-close-height,--spacing(7))]',
 ] as const
 
 // 仅被本文件 modalCloseButtonVariants 组装使用，不对外导出（无外部消费者）
