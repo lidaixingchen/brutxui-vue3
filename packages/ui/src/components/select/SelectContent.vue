@@ -7,7 +7,7 @@ import {
     injectSelectRootContext,
 } from 'reka-ui'
 import { cn } from '@/lib/utils'
-import { getComputedStyle, getMutationObserverCtor } from '@/lib/env'
+import { getComputedStyle, getMutationObserverCtor, getResizeObserverCtor } from '@/lib/env'
 import SelectScrollUpButton from './SelectScrollUpButton.vue'
 import SelectScrollDownButton from './SelectScrollDownButton.vue'
 import {
@@ -33,6 +33,7 @@ const props = withDefaults(defineProps<SelectContentProps>(), {
 const rootContext = injectSelectRootContext()
 const viewportRef = useTemplateRef('viewport')
 const enabledOptionSelector = '[role="option"]:not([data-disabled], [aria-disabled="true"])'
+const scrollRange = ref<number>()
 const openedWithoutOptions = ref(false)
 let checkInitialOpen = rootContext.open.value
 const contentPosition = computed(() => openedWithoutOptions.value ? 'popper' : props.position)
@@ -165,9 +166,31 @@ watch([rootContext.open, viewportRef], ([open, viewportPrimitive], _, onCleanup)
         })
     }
 
+    // 原语仅在定位与滚动时测量箭头。内容或面板尺寸变化后按完整可用高度重新判断。
+    const view = viewport.ownerDocument.defaultView
+    let measureFrame: number | undefined
+    const measureScrollRange = () => {
+        if (!view || measureFrame !== undefined) return
+        measureFrame = view.requestAnimationFrame(() => {
+            measureFrame = undefined
+            if (!viewport.isConnected) return
+            const arrows = listbox.querySelectorAll<HTMLElement>('[data-select-scroll]')
+            const fullHeight = Array.from(arrows).reduce((height, arrow) => height + arrow.offsetHeight, viewport.clientHeight)
+            scrollRange.value = Math.max(0, viewport.scrollHeight - fullHeight)
+        })
+    }
+    const Resize = getResizeObserverCtor()
+    const resize = Resize && new Resize(() => {
+        measureScrollRange()
+        // 两端箭头可能分帧出现，按最终视区校正已经获得焦点的行。
+        if (focusedOption) revealOption(viewport, focusedOption)
+    })
+    resize?.observe(viewport)
+
     let hadOptions = Boolean(viewport.querySelector(enabledOptionSelector))
-    const observer = new Observer(() => {
+    const observer = new Observer((records) => {
         if (!rootContext.open.value || !viewport.isConnected) return
+        if (records.some(record => record.type !== 'attributes')) measureScrollRange()
         const firstOption = viewport.querySelector<HTMLElement>(enabledOptionSelector)
         const wasEmpty = !hadOptions
         hadOptions = Boolean(firstOption)
@@ -186,11 +209,15 @@ watch([rootContext.open, viewportRef], ([open, viewportPrimitive], _, onCleanup)
     observer.observe(viewport, {
         subtree: true,
         childList: true,
+        characterData: true,
         attributes: true,
         attributeFilter: ['data-disabled', 'aria-disabled'],
     })
     onCleanup(() => {
         observer.disconnect()
+        resize?.disconnect()
+        if (measureFrame !== undefined) view?.cancelAnimationFrame(measureFrame)
+        scrollRange.value = undefined
         doc.removeEventListener('focusin', trackFocus, true)
         viewport.removeEventListener('focusout', releaseBlurredOption)
     })
@@ -232,7 +259,12 @@ const scrollButtonClass = 'h-6 max-h-[calc((var(--reka-select-content-available-
             @keydown="handleOptionNavigation"
             @wheel.passive="handleWheel"
         >
-            <SelectScrollUpButton :class="scrollButtonClass" @pointermove.capture="handleScrollButtonMove" />
+            <SelectScrollUpButton
+                v-if="scrollRange !== 0"
+                data-select-scroll="up"
+                :class="scrollButtonClass"
+                @pointermove.capture="handleScrollButtonMove"
+            />
             <SelectViewportPrimitive
                 ref="viewport"
                 :class="viewportClasses"
@@ -241,7 +273,13 @@ const scrollButtonClass = 'h-6 max-h-[calc((var(--reka-select-content-available-
             >
                 <slot />
             </SelectViewportPrimitive>
-            <SelectScrollDownButton :class="scrollButtonClass" @pointermove.capture="handleScrollButtonMove" />
+            <SelectScrollDownButton
+                v-if="scrollRange !== 0"
+                :key="scrollRange"
+                data-select-scroll="down"
+                :class="scrollButtonClass"
+                @pointermove.capture="handleScrollButtonMove"
+            />
         </SelectContentPrimitive>
     </SelectPortalPrimitive>
 </template>

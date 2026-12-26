@@ -42,6 +42,51 @@ afterEach(() => {
 })
 
 describe('Select 异步选项焦点', () => {
+    it('加载可用选项时保持打开状态下的浮层锚点', async () => {
+        const { items, trigger } = mountSelect()
+        const anchor = trigger.element() as HTMLElement
+        anchor.focus()
+        await userEvent.keyboard('{Enter}')
+        await expect.element(page.getByRole('listbox')).toBeVisible()
+        const before = anchor.getBoundingClientRect()
+        items.value = options
+        await expect.element(page.getByRole('option', { name: '杭州' })).toHaveFocus()
+        const after = anchor.getBoundingClientRect()
+        expect(after.left).toBe(before.left)
+        expect(after.bottom).toBe(before.bottom)
+    })
+
+    it('异步增减选项时按实际滚动范围显示箭头', async () => {
+        const { items, trigger } = mountSelect()
+        const anchor = trigger.element() as HTMLElement
+        anchor.focus()
+        await userEvent.keyboard('{Enter}')
+        const panel = page.getByRole('listbox')
+        await expect.element(panel).toBeVisible()
+        const viewport = panel.element().querySelector<HTMLElement>('[data-reka-select-viewport]')!
+        const down = () => panel.element().querySelector<HTMLElement>('[data-reka-select-viewport] ~ [aria-hidden="true"]')
+        const listLength = 30
+        const loaded = Array.from({ length: listLength }, (_, index) => ({
+            value: String(index),
+            label: `城市 ${index}`,
+        }))
+        items.value = loaded
+        await expect.element(page.getByRole('option', { name: loaded[0]!.label })).toHaveFocus()
+        await expect.poll(() => viewport.scrollHeight > viewport.clientHeight).toBe(true)
+        await expect.poll(down).not.toBeNull()
+        const last = loaded.at(-1)!
+        await userEvent.keyboard('{End}')
+        await expect.element(page.getByRole('option', { name: last.label, exact: true })).toHaveFocus()
+        await expect.poll(down).toBeNull()
+        items.value = [...loaded, ...options]
+        await expect.poll(down).not.toBeNull()
+        await userEvent.keyboard('{Home}')
+        await expect.element(page.getByRole('option', { name: loaded[0]!.label })).toHaveFocus()
+        items.value = loaded.slice(0, 1)
+        await expect.poll(() => viewport.scrollHeight === viewport.clientHeight).toBe(true)
+        await expect.poll(down).toBeNull()
+    })
+
     it.each(['14rem', '55%'])('空列表采用触发器宽度，收起和移焦时定位稳定（%s）', async (width) => {
         const { open, trigger, other } = mountSelect()
         const anchor = trigger.element() as HTMLElement

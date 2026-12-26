@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
-import { defineComponent, h, nextTick } from 'vue'
+import { defineComponent, h, nextTick, ref } from 'vue'
 import { mount } from '@/test/browser-mount'
 import SelectTestFixture from '@/test/fixtures/SelectTestFixture.vue'
 import Select from './Select.vue'
@@ -11,6 +11,7 @@ import '../../../dist/styles.css'
 
 let mounted: ReturnType<typeof mount> | undefined
 const LONG_LIST_LENGTH = 36
+const PHONE_LANDSCAPE = { width: 740, height: 360 }
 const SHORT_VIEWPORT = { width: 740, height: 320 }
 const DEFAULT_VIEWPORT = { width: innerWidth, height: innerHeight }
 const originalFontSize = document.documentElement.style.fontSize
@@ -177,6 +178,32 @@ describe('Select 连续按键', () => {
         await userEvent.keyboard('{Enter}')
         expect(update).toHaveBeenCalledExactlyOnceWith(options.find(item => item.label === target.textContent?.trim())!.value)
         await expect.element(trigger).toHaveFocus()
+    })
+
+    it('异步加载后滚动箭头为首个可用选项留出完整空间', async () => {
+        await page.viewport(PHONE_LANDSCAPE.width, PHONE_LANDSCAPE.height)
+        document.documentElement.style.fontSize = '24px'
+        const loaded = ref(false)
+        const items = [{ ...options[0], disabled: true }, ...options.slice(1, 3)]
+        mounted = mount(defineComponent(() => () => h('div', {
+            style: { position: 'fixed', inset: 0, display: 'grid', placeItems: 'center' },
+        }, [h(Select, { options: loaded.value ? items : [] })])))
+        const trigger = page.getByRole('combobox')
+        trigger.element().focus()
+        await userEvent.keyboard('{Enter}')
+        await expect.element(page.getByRole('listbox')).toBeVisible()
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+        loaded.value = true
+        const current = page.getByRole('option', { name: items[1].label, exact: true })
+        await expect.element(current).toHaveFocus()
+        const row = current.element()
+        const viewport = row.closest('[data-reka-select-viewport]')!
+        await expect.poll(() => {
+            const bounds = viewport.getBoundingClientRect()
+            const item = row.getBoundingClientRect()
+            return viewport.previousElementSibling?.getAttribute('aria-hidden') === 'true'
+                && item.top >= bounds.top && item.bottom <= bounds.bottom
+        }).toBe(true)
     })
 
     it('横屏放大字号时在两个滚动箭头之间仍能读完当前选项', async () => {
