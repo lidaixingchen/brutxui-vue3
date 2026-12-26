@@ -364,6 +364,35 @@ describe('ColorPicker', () => {
         expect(svSlider).not.toBeNull()
     })
 
+    it('色盘的无障碍值随亮度和饱和度分别变化', async () => {
+        wrapper = mount(ColorPickerPanel, {
+            ...localeProvide,
+            props: { modelValue: '#ff0000', showAlpha: true },
+        })
+        const pad = wrapper.get('[aria-label="Saturation"]')
+        expect(pad.attributes('aria-valuetext')).toBe('Saturation 100%, Brightness 100%')
+        await pad.trigger('keydown', { key: 'ArrowDown', shiftKey: true })
+        expect(pad.attributes('aria-valuetext')).toBe('Saturation 100%, Brightness 90%')
+        await pad.trigger('keydown', { key: 'ArrowLeft' })
+        expect(pad.attributes('aria-valuetext')).toBe('Saturation 99%, Brightness 90%')
+        expect(wrapper.get('[aria-label="Hue"]').attributes('aria-valuetext')).toBe('0°')
+        expect(wrapper.get('[aria-label="Alpha"]').attributes('aria-valuetext')).toBe('100%')
+    })
+
+    it('面板输入框的名称随颜色格式和语言包变化', async () => {
+        const locale = { ...en, colorPicker: { ...en.colorPicker, rgb: 'RGB channels' } }
+        wrapper = mount(ColorPickerPanel, {
+            global: { provide: { [LOCALE_INJECTION_KEY]: locale } },
+            props: { format: 'hex' },
+        })
+        const field = wrapper.get('input')
+        expect(computeAccessibleName(field.element)).toBe('HEX')
+        await wrapper.setProps({ format: 'rgb' })
+        expect(computeAccessibleName(field.element)).toBe(locale.colorPicker.rgb)
+        await wrapper.setProps({ format: 'hsl' })
+        expect(computeAccessibleName(field.element)).toBe('HSL')
+    })
+
     it('renders hue slider in panel', async () => {
         wrapper = mount(ColorPicker, { ...localeProvide, attachTo: document.body })
         await openPanel(wrapper)
@@ -600,6 +629,21 @@ describe('ColorPickerSwatch', () => {
 })
 
 describe('ColorPickerInput', () => {
+    it('独立色值输入优先使用显式名称和关联标签，缺省时读取格式', () => {
+        const id = 'picker-input-accent'
+        wrapper = mount({
+            render: () => h('div', [
+                h(ColorPickerInput, { format: 'hsl' }),
+                h('label', { for: id }, 'Accent'),
+                h(ColorPickerInput, { format: 'rgb', id }),
+                h(ColorPickerInput, { ariaLabel: 'Background' }),
+            ]),
+        }, { ...localeProvide, attachTo: document.body })
+
+        expect(wrapper.findAll('input').map(field => computeAccessibleName(field.element)))
+            .toEqual(['HSL', 'Accent', 'Background'])
+    })
+
     it('renders input element', () => {
         wrapper = mount(ColorPickerInput, {
             ...localeProvide,

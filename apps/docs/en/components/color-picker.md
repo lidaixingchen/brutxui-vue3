@@ -14,7 +14,7 @@ A neo-brutalist style color picker component built on reka-ui Popover. Supports 
   <ColorPickerDemo />
 </ComponentPreview>
 
-The color picker provides a saturation/brightness selection area, a hue slider, an opacity slider, a HEX input, preset colors, and history.
+The color picker provides a saturation/brightness selection area, a hue slider, an opacity slider, an input for HEX, RGB, or HSL values, preset colors, and history.
 
 ## Installation
 
@@ -49,6 +49,8 @@ The trigger name follows this precedence: `ariaLabelledby`, explicit `ariaLabel`
 ```
 
 ### Specifying Color Format
+
+The input in the panel uses the current format as its accessible name. For a standalone `ColorPickerInput`, provide a visible `<label>` or `ariaLabel`. The localized format name in `title` serves as a fallback.
 
 Supports `hex` (default), `rgb`, and `hsl` formats. `modelValue` outputs in the corresponding format.
 
@@ -280,6 +282,8 @@ Entering a valid color in the panel emits a live `update:modelValue` preview. Pr
 When vertical space is limited, the panel scrolls as a whole. Scroll down to reach the input and Confirm button, or use `Tab` and `Shift` + `Tab` to move between controls. The focused control scrolls into view.
 
 ### Saturation/Brightness Area
+
+The color area exposes both saturation and brightness through `aria-valuetext`. Pressing Up or Down updates the brightness percentage in the accessible value.
 
 | Key | Action |
 |-----|--------|

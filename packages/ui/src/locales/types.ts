@@ -390,6 +390,8 @@ export interface ColorPickerLocale {
     history: string
     clearHistory: string
     hex: string
+    rgb?: string
+    hsl?: string
     red: string
     green: string
     blue: string

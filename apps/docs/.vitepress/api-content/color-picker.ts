@@ -57,7 +57,7 @@ const content = {
                 showAlpha: { zh: '格式化颜色值时是否保留透明度通道。', en: 'Whether formatted color values include the alpha channel.' },
                 confirmOnBlur: { zh: '输入框失焦时确认有效颜色或空值。', en: 'Confirms a valid color or empty value when the input loses focus.' },
                 disabled: { zh: '禁用原生文本输入。', en: 'Disables the native text input.' },
-                ariaLabel: { zh: '文本输入框的无障碍名称。', en: 'The accessible name of the text input.' },
+                ariaLabel: { zh: '色值输入框的无障碍名称。缺少显式名称与关联标签时，默认使用当前颜色格式。', en: 'The accessible name of the color input. The current format is the fallback when no explicit or associated label is available.' },
             },
             events: {
                 'update:modelValue': { zh: '输入值为空或解析为有效颜色时发出；无效文本不会更新颜色值。', en: 'Emitted when the input is empty or contains a valid color; invalid text does not update the color value.' },

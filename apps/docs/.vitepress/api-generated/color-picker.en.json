@@ -1022,7 +1022,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/color-picker/ColorPickerInput.vue",
-            "line": 8
+            "line": 9
           },
           "origin": "declared",
           "required": false,
@@ -1058,7 +1058,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/color-picker/ColorPickerInput.vue",
-            "line": 9
+            "line": 10
           },
           "origin": "declared",
           "required": false,
@@ -1093,7 +1093,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/color-picker/ColorPickerInput.vue",
-            "line": 10
+            "line": 11
           },
           "origin": "declared",
           "required": false,
@@ -1128,7 +1128,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/color-picker/ColorPickerInput.vue",
-            "line": 11
+            "line": 12
           },
           "origin": "declared",
           "required": false,
@@ -1163,7 +1163,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/color-picker/ColorPickerInput.vue",
-            "line": 12
+            "line": 13
           },
           "origin": "declared",
           "required": false,
@@ -1191,11 +1191,11 @@
             "literals": [],
             "references": []
           },
-          "description": "The accessible name of the text input.",
+          "description": "The accessible name of the color input. The current format is the fallback when no explicit or associated label is available.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/color-picker/ColorPickerInput.vue",
-            "line": 13
+            "line": 14
           },
           "origin": "declared",
           "required": false,

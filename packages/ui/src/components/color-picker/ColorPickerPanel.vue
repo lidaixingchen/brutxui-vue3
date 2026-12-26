@@ -204,18 +204,23 @@ const svBackground = computed(() => {
     return `hsl(${hue}, 100%, 50%)`
 })
 
+const PERCENT_SCALE = 100
+const alphaPercent = computed(() => hsv.value.a * PERCENT_SCALE)
+const svValueText = computed(() =>
+    `${t('colorPicker.saturation')} ${Math.round(hsv.value.s)}%, ${t('colorPicker.brightness')} ${Math.round(hsv.value.v)}%`
+)
 const hueThumbStyle = computed(() => ({
-    left: `${(hsv.value.h / 360) * 100}%`,
+    left: `${(hsv.value.h / HUE_DEGREES) * PERCENT_SCALE}%`,
 }))
 
 const alphaThumbStyle = computed(() => ({
-    left: `${hsv.value.a * 100}%`,
+    left: `${alphaPercent.value}%`,
 }))
 
 const svThumbStyle = computed(() => ({
     // 由 HSV_COMPONENT_MAX 派生定位，避免硬编码 100 与 updateFromPointer 的归一化漂移
-    left: `${(hsv.value.s / HSV_COMPONENT_MAX) * 100}%`,
-    top: `${(1 - hsv.value.v / HSV_COMPONENT_MAX) * 100}%`,
+    left: `${(hsv.value.s / HSV_COMPONENT_MAX) * PERCENT_SCALE}%`,
+    top: `${(1 - hsv.value.v / HSV_COMPONENT_MAX) * PERCENT_SCALE}%`,
 }))
 
 const alphaTrackBackground = computed(() => {
@@ -323,8 +328,9 @@ function handleKeydownAlpha(event: KeyboardEvent) {
                     tabindex="0"
                     :aria-label="t('colorPicker.saturation')"
                     :aria-valuenow="Math.round(hsv.s)"
+                    :aria-valuetext="svValueText"
                     aria-valuemin="0"
-                    aria-valuemax="100"
+                    :aria-valuemax="HSV_COMPONENT_MAX"
                     class="relative w-full h-[clamp(--spacing(12),var(--reka-popover-content-available-height,--spacing(56))_-_--spacing(16),--spacing(40))] border-3 border-brutal cursor-crosshair overflow-hidden"
                     :class="FOCUS_RING_CLASSES"
                     :style="{ backgroundColor: svBackground }"
@@ -351,8 +357,9 @@ function handleKeydownAlpha(event: KeyboardEvent) {
                         tabindex="0"
                         :aria-label="t('colorPicker.hue')"
                         :aria-valuenow="Math.round(hsv.h)"
+                        :aria-valuetext="`${Math.round(hsv.h)}°`"
                         aria-valuemin="0"
-                        aria-valuemax="360"
+                        :aria-valuemax="HUE_DEGREES"
                         class="relative h-4 w-full border-3 border-brutal cursor-pointer"
                         :class="FOCUS_RING_CLASSES"
                         style="background: linear-gradient(to right, #f00 0%, #ff0 17%, #0f0 33%, #0ff 50%, #00f 67%, #f0f 83%, #f00 100%)"
@@ -376,9 +383,10 @@ function handleKeydownAlpha(event: KeyboardEvent) {
                         role="slider"
                         tabindex="0"
                         :aria-label="t('colorPicker.alpha')"
-                        :aria-valuenow="Math.round(hsv.a * 100)"
+                        :aria-valuenow="Math.round(alphaPercent)"
+                        :aria-valuetext="`${Math.round(alphaPercent)}%`"
                         aria-valuemin="0"
-                        aria-valuemax="100"
+                        :aria-valuemax="PERCENT_SCALE"
                         class="relative h-4 w-full border-3 border-brutal cursor-pointer"
                         :class="FOCUS_RING_CLASSES"
                         :style="{ background: alphaTrackBackground }"
@@ -440,7 +448,7 @@ function handleKeydownAlpha(event: KeyboardEvent) {
                 :model-value="formattedValue"
                 :format="format"
                 :show-alpha="showAlpha"
-                :aria-label="t('colorPicker.hex')"
+                :aria-label="t(`colorPicker.${format}`)"
                 :confirm-on-blur="false"
                 @update:model-value="handleInputUpdate"
                 @confirm="handleInputConfirm"

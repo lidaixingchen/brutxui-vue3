@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useLocale } from '@/composables/useLocale'
 import { cn } from '@/lib/utils'
 import { colorPickerInputVariants } from './color-picker-variants'
 import { formatColor, isValidColor, parseColor } from '@/lib/color'
@@ -27,6 +28,7 @@ const emit = defineEmits<{
     confirm: [value: string | null]
 }>()
 
+const { t } = useLocale()
 const text = ref('')
 
 function formatToProp(color: string): string | null {
@@ -113,6 +115,7 @@ function handleKeydown(event: KeyboardEvent) {
         type="text"
         :value="text"
         :aria-label="ariaLabel"
+        :title="ariaLabel?.trim() ? undefined : t(`colorPicker.${format}`)"
         :aria-invalid="isInvalid"
         :disabled="disabled"
         spellcheck="false"

@@ -327,6 +327,8 @@ export const zhCN: Locale = {
         history: '历史记录',
         clearHistory: '清空历史',
         hex: 'HEX',
+        rgb: 'RGB',
+        hsl: 'HSL',
         red: '红',
         green: '绿',
         blue: '蓝',

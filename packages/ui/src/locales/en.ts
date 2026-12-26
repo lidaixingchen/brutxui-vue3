@@ -327,6 +327,8 @@ export const en: Locale = {
         history: 'History',
         clearHistory: 'Clear history',
         hex: 'HEX',
+        rgb: 'RGB',
+        hsl: 'HSL',
         red: 'Red',
         green: 'Green',
         blue: 'Blue',
