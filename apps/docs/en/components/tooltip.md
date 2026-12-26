@@ -6,7 +6,7 @@ description: Tooltip overlay component that quickly displays auxiliary text on h
 
 # Tooltip
 
-A neo-brutalist tooltip built on reka-ui's Tooltip primitive, showing informational text on hover. `TooltipProvider` provides global configuration for all descendant tooltips, supporting custom delay, controlled mode, and more.
+Show a short explanation on hover or keyboard focus. The inverse colors, bold border and solid shadow keep it distinct from the trigger.
 
 ## Demo
 
@@ -22,21 +22,21 @@ A neo-brutalist tooltip built on reka-ui's Tooltip primitive, showing informatio
 
 ### Basic Usage
 
+Import `TooltipProvider` and `TooltipContent` from `brutx-ui-vue`. Import `TooltipRoot` as `Tooltip` and `TooltipTrigger` from `reka-ui`. With `as-child`, the `Button` is the only trigger element.
+
 ```vue
-<script setup>
+<script setup lang="ts">
+import { Button, TooltipContent, TooltipProvider } from 'brutx-ui-vue'
 import { TooltipRoot as Tooltip, TooltipTrigger } from 'reka-ui'
-import { TooltipProvider, TooltipContent, Button } from 'brutx-ui-vue'
 </script>
 
 <template>
     <TooltipProvider>
         <Tooltip>
             <TooltipTrigger as-child>
-                <Button variant="outline">Hover me</Button>
+                <Button variant="outline">Keyboard tip</Button>
             </TooltipTrigger>
-            <TooltipContent>
-                <p>This is a tooltip</p>
-            </TooltipContent>
+            <TooltipContent>Press Esc to close the tip.</TooltipContent>
         </Tooltip>
     </TooltipProvider>
 </template>
@@ -44,71 +44,90 @@ import { TooltipProvider, TooltipContent, Button } from 'brutx-ui-vue'
 
 ### Using with Provider
 
-Wrap your application (or a section) with `TooltipProvider` to enable tooltips:
+A single `TooltipProvider` can serve several triggers. The first hover waits 400 ms by default. Hover another trigger in the group within `skipDelayDuration` after closing the first and its tip opens immediately.
 
 ```vue
-<script setup>
-import { TooltipProvider } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { Button, TooltipContent, TooltipProvider } from 'brutx-ui-vue'
+import { TooltipRoot as Tooltip, TooltipTrigger } from 'reka-ui'
 </script>
 
 <template>
     <TooltipProvider>
-        <router-view />
+        <div class="flex flex-wrap gap-4">
+            <Tooltip>
+                <TooltipTrigger as-child>
+                    <Button variant="outline">Private</Button>
+                </TooltipTrigger>
+                <TooltipContent>Only you can view this draft.</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+                <TooltipTrigger as-child>
+                    <Button variant="secondary">Team</Button>
+                </TooltipTrigger>
+                <TooltipContent>Your team can view and comment.</TooltipContent>
+            </Tooltip>
+        </div>
     </TooltipProvider>
 </template>
 ```
 
 ### Trigger Delay
 
-Control the delay from when the pointer enters the trigger element to when the tooltip opens via the `delayDuration` prop on `TooltipProvider` (in milliseconds). You can also override the global setting on individual `Tooltip` components via `delayDuration`.
+`delayDuration` is measured in milliseconds. This example sets a shared delay of zero and overrides it on the second tooltip. A zero skip window lets you compare the delays. Keyboard focus opens either tip immediately.
 
 ```vue
-<TooltipProvider :delay-duration="0">
-    <Tooltip>
-        <TooltipTrigger>
-            <Button>Show Immediately</Button>
-        </TooltipTrigger>
-        <TooltipContent>
-            <p>No delay</p>
-        </TooltipContent>
-    </Tooltip>
-</TooltipProvider>
+<script setup lang="ts">
+import { Button, TooltipContent, TooltipProvider } from 'brutx-ui-vue'
+import { TooltipRoot as Tooltip, TooltipTrigger } from 'reka-ui'
 
-<TooltipProvider>
-    <Tooltip :delay-duration="1500">
-        <TooltipTrigger>
-            <Button>Long Delay</Button>
-        </TooltipTrigger>
-        <TooltipContent>
-            <p>Overridden to 1500ms</p>
-        </TooltipContent>
-    </Tooltip>
-</TooltipProvider>
+const longDelay = 1500
+</script>
+
+<template>
+    <TooltipProvider :delay-duration="0" :skip-delay-duration="0">
+        <div class="flex flex-wrap gap-4">
+            <Tooltip>
+                <TooltipTrigger as-child>
+                    <Button variant="outline">Instant</Button>
+                </TooltipTrigger>
+                <TooltipContent>Shown on hover.</TooltipContent>
+            </Tooltip>
+            <Tooltip :delay-duration="longDelay">
+                <TooltipTrigger as-child>
+                    <Button variant="outline">Slow</Button>
+                </TooltipTrigger>
+                <TooltipContent>Shown after 1.5 seconds.</TooltipContent>
+            </Tooltip>
+        </div>
+    </TooltipProvider>
+</template>
 ```
 
 ### Controlled Mode
 
-Control the tooltip's visibility via `open` and `@update:open`:
+Bind `v-model:open` to keep the state visible. The first click clears any pending hover timer. Once open, `disable-closing-trigger` lets the button dismiss the tip on a second tap. The preview uses the same interaction.
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
+import { Button, TooltipContent, TooltipProvider } from 'brutx-ui-vue'
 import { TooltipRoot as Tooltip, TooltipTrigger } from 'reka-ui'
-import { TooltipProvider, TooltipContent, Button } from 'brutx-ui-vue'
 
-const isOpen = ref(false)
+const open = ref(false)
 </script>
 
 <template>
     <TooltipProvider>
-        <Tooltip v-model:open="isOpen">
+        <Tooltip v-model:open="open" :disable-closing-trigger="open">
             <TooltipTrigger as-child>
-                <Button variant="outline">Controlled Tooltip</Button>
+                <Button variant="outline" :pressed="open" @click="open = !open">
+                    Format help
+                </Button>
             </TooltipTrigger>
-            <TooltipContent>
-                <p>Current state: {{ isOpen ? 'Open' : 'Closed' }}</p>
-            </TooltipContent>
+            <TooltipContent>Use year, month, then day.</TooltipContent>
         </Tooltip>
+        <p role="status">{{ open ? 'Tip open' : 'Tip closed' }}</p>
     </TooltipProvider>
 </template>
 ```
@@ -124,13 +143,13 @@ The content panel's own `class` and inline tokens can override inherited values.
 | Component | Description |
 |-----------|-------------|
 | `TooltipProvider` | Context provider (required ancestor component) |
-| `Tooltip` | Root component (re-exported from reka-ui's `TooltipRoot`) |
-| `TooltipTrigger` | Element that triggers the tooltip on hover |
+| `Tooltip` | Local alias for `TooltipRoot` from `reka-ui` |
+| `TooltipTrigger` | Opens the tooltip on hover or focus |
 | `TooltipContent` | Tooltip content panel |
 
 ## API Composition
 
-This package’s `TooltipProvider` and `TooltipContent` are local wrappers; their complete props are listed in the API reference below. `Tooltip` and `TooltipTrigger` are Reka UI primitives, whose primitive props are retained here.
+The API reference lists the props for the local `TooltipProvider` and `TooltipContent` wrappers. The tables below cover Reka UI’s root and trigger.
 
 ### TooltipProvider
 
@@ -138,13 +157,13 @@ Provides shared configuration for descendant tooltips. Set `content` to share po
 
 ### Tooltip
 
-Re-exported from reka-ui's `TooltipRoot`. Manages the state of a single tooltip.
+`TooltipRoot` from `reka-ui` manages a single tooltip.
 
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
 | `defaultOpen` | `boolean` | — | Initial open state in uncontrolled mode |
 | `open` | `boolean` | — | Controlled open state |
-| `delayDuration` | `number` | `700` | Overrides the Provider's delay duration for this individual tooltip |
+| `delayDuration` | `number` | Inherited (400 ms by default) | Overrides the nearest provider’s hover delay |
 | `disableHoverableContent` | `boolean` | — | Inherited from Provider, can be overridden individually |
 | `disableClosingTrigger` | `boolean` | `false` | When `true`, clicking the trigger element will not close the tooltip |
 | `disabled` | `boolean` | `false` | When `true`, disables this tooltip |
@@ -200,6 +219,7 @@ Tooltip content panel with neo-brutalist styling. Rendered via Portal to `body` 
 
 ## Accessibility
 
-- **Keyboard**: Press `Escape` to close the tooltip
-- **ARIA Attributes**: Tooltip content is readable by screen readers; `ariaLabel` provides a more precise screen reader description
-- **Focus Management**: Tooltip appears on hover and focus; supports `ignoreNonKeyboardFocus` to avoid triggering on non-keyboard interactions
+- Tab to the trigger to show the tip. Escape closes it and leaves focus on the trigger.
+- When open, the trigger uses `aria-describedby` to point to the tooltip. Set `ariaLabel` on `TooltipContent` when the visible content needs a clearer description.
+- `ignoreNonKeyboardFocus` limits focus activation to triggers matching `:focus-visible`. Pointer hover still works.
+- Keep essential instructions visible on touchscreens. For actions, links or inputs, use a [Popover](./popover) that users can open deliberately.

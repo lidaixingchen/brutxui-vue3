@@ -5,7 +5,7 @@ description: 工具提示浮层组件，悬停或聚焦时快速展示辅助文�
 
 # Tooltip 工具提示
 
-基于 reka-ui 的 Tooltip 原语构建的新粗野主义风格工具提示，悬停时显示信息文字。通过 `TooltipProvider` 为所有后代工具提示提供全局配置，支持自定义延迟、受控模式等。
+鼠标悬停或键盘聚焦时，用一段简短的文字补充说明。反色背景、粗边框和硬阴影使提示与触发器清晰分离。
 
 ## 预览
 
@@ -21,21 +21,21 @@ description: 工具提示浮层组件，悬停或聚焦时快速展示辅助文�
 
 ### 基础用法
 
+`TooltipProvider` 和 `TooltipContent` 来自 `brutx-ui-vue`。从 `reka-ui` 导入 `TooltipRoot` 并命名为 `Tooltip`，同时导入 `TooltipTrigger`。使用 `as-child` 让 `Button` 成为唯一的触发按钮。
+
 ```vue
-<script setup>
+<script setup lang="ts">
+import { Button, TooltipContent, TooltipProvider } from 'brutx-ui-vue'
 import { TooltipRoot as Tooltip, TooltipTrigger } from 'reka-ui'
-import { TooltipProvider, TooltipContent, Button } from 'brutx-ui-vue'
 </script>
 
 <template>
     <TooltipProvider>
         <Tooltip>
             <TooltipTrigger as-child>
-                <Button variant="outline">Hover me</Button>
+                <Button variant="outline">键盘提示</Button>
             </TooltipTrigger>
-            <TooltipContent>
-                <p>This is a tooltip</p>
-            </TooltipContent>
+            <TooltipContent>按 Esc 关闭提示。</TooltipContent>
         </Tooltip>
     </TooltipProvider>
 </template>
@@ -43,71 +43,90 @@ import { TooltipProvider, TooltipContent, Button } from 'brutx-ui-vue'
 
 ### 配合 Provider 使用
 
-用 `TooltipProvider` 包裹你的应用（或某个区域）以启用工具提示：
+同一组提示可以共享一个 `TooltipProvider`。第一次悬停默认等待 400 毫秒。关闭后在 `skipDelayDuration` 内移到同组的另一个触发器，新提示会立即显示。
 
 ```vue
-<script setup>
-import { TooltipProvider } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { Button, TooltipContent, TooltipProvider } from 'brutx-ui-vue'
+import { TooltipRoot as Tooltip, TooltipTrigger } from 'reka-ui'
 </script>
 
 <template>
     <TooltipProvider>
-        <router-view />
+        <div class="flex flex-wrap gap-4">
+            <Tooltip>
+                <TooltipTrigger as-child>
+                    <Button variant="outline">仅自己可见</Button>
+                </TooltipTrigger>
+                <TooltipContent>只有你能查看这份草稿。</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+                <TooltipTrigger as-child>
+                    <Button variant="secondary">团队可见</Button>
+                </TooltipTrigger>
+                <TooltipContent>团队成员可以查看和评论。</TooltipContent>
+            </Tooltip>
+        </div>
     </TooltipProvider>
 </template>
 ```
 
 ### 触发延迟
 
-通过 `TooltipProvider` 的 `delayDuration` 属性控制从指针进入触发元素到工具提示打开的延迟时间（毫秒）。也可以在单个 `Tooltip` 上通过 `delayDuration` 覆盖全局设置。
+`delayDuration` 以毫秒为单位。这里将共享延迟设为零，再给第二个提示单独设置较长的延迟。示例将跳过等待的时间窗口设为零，方便逐个对比。键盘聚焦时，两者都会立即显示。
 
 ```vue
-<TooltipProvider :delay-duration="0">
-    <Tooltip>
-        <TooltipTrigger>
-            <Button>立即显示</Button>
-        </TooltipTrigger>
-        <TooltipContent>
-            <p>无延迟</p>
-        </TooltipContent>
-    </Tooltip>
-</TooltipProvider>
+<script setup lang="ts">
+import { Button, TooltipContent, TooltipProvider } from 'brutx-ui-vue'
+import { TooltipRoot as Tooltip, TooltipTrigger } from 'reka-ui'
 
-<TooltipProvider>
-    <Tooltip :delay-duration="1500">
-        <TooltipTrigger>
-            <Button>长延迟</Button>
-        </TooltipTrigger>
-        <TooltipContent>
-            <p>覆盖为 1500ms</p>
-        </TooltipContent>
-    </Tooltip>
-</TooltipProvider>
+const longDelay = 1500
+</script>
+
+<template>
+    <TooltipProvider :delay-duration="0" :skip-delay-duration="0">
+        <div class="flex flex-wrap gap-4">
+            <Tooltip>
+                <TooltipTrigger as-child>
+                    <Button variant="outline">立即显示</Button>
+                </TooltipTrigger>
+                <TooltipContent>悬停后立即显示。</TooltipContent>
+            </Tooltip>
+            <Tooltip :delay-duration="longDelay">
+                <TooltipTrigger as-child>
+                    <Button variant="outline">长延迟</Button>
+                </TooltipTrigger>
+                <TooltipContent>悬停 1.5 秒后显示。</TooltipContent>
+            </Tooltip>
+        </div>
+    </TooltipProvider>
+</template>
 ```
 
 ### 受控模式
 
-通过 `open` 和 `@update:open` 控制工具提示的显示状态：
+`v-model:open` 同步打开状态。打开前，触发器会在点击时取消等待中的悬停计时。打开后，通过 `disable-closing-trigger` 将关闭操作交给按钮。触屏可以点按查看，再次点按关闭。页面预览也采用这种交互。
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
+import { Button, TooltipContent, TooltipProvider } from 'brutx-ui-vue'
 import { TooltipRoot as Tooltip, TooltipTrigger } from 'reka-ui'
-import { TooltipProvider, TooltipContent, Button } from 'brutx-ui-vue'
 
-const isOpen = ref(false)
+const open = ref(false)
 </script>
 
 <template>
     <TooltipProvider>
-        <Tooltip v-model:open="isOpen">
+        <Tooltip v-model:open="open" :disable-closing-trigger="open">
             <TooltipTrigger as-child>
-                <Button variant="outline">受控工具提示</Button>
+                <Button variant="outline" :pressed="open" @click="open = !open">
+                    格式说明
+                </Button>
             </TooltipTrigger>
-            <TooltipContent>
-                <p>当前状态：{{ isOpen ? '打开' : '关闭' }}</p>
-            </TooltipContent>
+            <TooltipContent>日期格式为年、月、日。</TooltipContent>
         </Tooltip>
+        <p role="status">{{ open ? '提示已打开' : '提示已关闭' }}</p>
     </TooltipProvider>
 </template>
 ```
@@ -123,13 +142,13 @@ const isOpen = ref(false)
 | 组件 | 说明 |
 |------|------|
 | `TooltipProvider` | 上下文提供者（必需的祖先组件） |
-| `Tooltip` | 根组件（从 reka-ui 的 `TooltipRoot` 重新导出） |
-| `TooltipTrigger` | 悬停时触发工具提示的元素 |
+| `Tooltip` | 示例中为 `reka-ui` 的 `TooltipRoot` 起的别名 |
+| `TooltipTrigger` | 悬停或聚焦时打开工具提示的元素 |
 | `TooltipContent` | 工具提示内容面板 |
 
 ## API 组成
 
-此包的 `TooltipProvider` 和 `TooltipContent` 是本地封装，完整属性见下方 API 参考；`Tooltip` 与 `TooltipTrigger` 是来自 Reka UI 的原语，以下保留它们的原语属性。
+本库封装的 `TooltipProvider` 和 `TooltipContent` 属性见下方 API 参考。以下表格列出 Reka UI 根组件和触发器的属性。
 
 ### TooltipProvider
 
@@ -137,13 +156,13 @@ const isOpen = ref(false)
 
 ### Tooltip
 
-从 reka-ui 的 `TooltipRoot` 重新导出，管理单个工具提示的状态。
+`reka-ui` 的 `TooltipRoot` 管理单个工具提示的状态。
 
 | 属性 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
 | `defaultOpen` | `boolean` | — | 非受控模式下的初始打开状态 |
 | `open` | `boolean` | — | 受控的打开状态 |
-| `delayDuration` | `number` | `700` | 覆盖 Provider 的延迟时间，针对单个工具提示自定义 |
+| `delayDuration` | `number` | 继承（默认 400 毫秒） | 单独设置悬停延迟，覆盖最近的 Provider 配置 |
 | `disableHoverableContent` | `boolean` | — | 继承自 Provider，可单独覆盖 |
 | `disableClosingTrigger` | `boolean` | `false` | 为 `true` 时，点击触发元素不会关闭工具提示 |
 | `disabled` | `boolean` | `false` | 为 `true` 时，禁用此工具提示 |
@@ -202,6 +221,7 @@ const isOpen = ref(false)
 
 ## 可访问性
 
-- **键盘操作**：按 `Escape` 键关闭工具提示
-- **ARIA 属性**：工具提示内容可被屏幕阅读器朗读，通过 `ariaLabel` 提供更精确的屏幕阅读器描述
-- **焦点管理**：工具提示在悬停和聚焦时出现，支持 `ignoreNonKeyboardFocus` 避免非键盘操作触发
+- 用 Tab 聚焦触发器时立即显示提示，按 Escape 关闭后焦点保留在触发器上。
+- 提示打开时，触发器通过 `aria-describedby` 关联提示内容。可在 `TooltipContent` 上设置 `ariaLabel` 补充更清晰的朗读描述。
+- `ignoreNonKeyboardFocus` 将聚焦触发限制在符合 `:focus-visible` 的元素上，鼠标悬停仍然可用。
+- 触屏用户需要的关键信息应在页面上直接可见。包含操作、链接或输入框时，使用可主动打开的 [Popover 弹出层](./popover)。

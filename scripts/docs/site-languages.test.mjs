@@ -145,8 +145,8 @@ function launchSiteBrowser() {
     return chromium.launch(executablePath ? { executablePath } : { channel: 'chrome' })
 }
 
-async function createSitePage(browser, viewport) {
-    const page = await browser.newPage({ viewport })
+async function createSitePage(browser, viewport, { hasTouch = false } = {}) {
+    const page = await browser.newPage({ viewport, hasTouch })
     await page.route('**/*', (route) => new URL(route.request().url()).origin === url('').origin
         ? route.continue()
         : route.abort())
@@ -558,6 +558,41 @@ test('气泡确认示例支持取消、确认和还原，危险操作先聚焦�
                 assert.ok(await trigger.evaluate(node => node === document.activeElement))
             }
         }
+    }
+})
+
+test('工具提示示例可点按开关，键盘关闭后保留焦点和本地化说明', async t => {
+    const browser = await launchSiteBrowser()
+    t.after(() => browser.close())
+    const page = await createSitePage(browser, { width: 320, height: 824 }, { hasTouch: true })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    for (const [locale, instant, standard, slow, hint] of [
+        ['', '立即显示', '默认延迟', '长延迟', '悬停延迟'],
+        ['en/', 'Instant', 'Default', 'Slow', 'Hover delay'],
+    ]) {
+        assert.equal((await page.goto(url(component(locale, 'tooltip')).href)).status(), 200)
+        await page.waitForFunction(() => Boolean(document.querySelector('#app')?.__vue_app__))
+        const preview = page.locator('[data-brutx-preview]')
+        const button = name => preview.getByRole('button', { name, exact: true })
+        const tip = page.getByRole('tooltip', { includeHidden: true })
+        for (const [name, delay] of [[instant, 0], [standard, 400], [slow, 1500]]) {
+            const trigger = button(name)
+            await trigger.tap()
+            await tip.waitFor()
+            assert.equal((await tip.textContent()).trim(), `${hint} ${delay} ms`)
+            assert.equal(await trigger.getAttribute('aria-describedby'), await tip.getAttribute('id'))
+            assert.equal(await trigger.getAttribute('aria-pressed'), 'true')
+            await trigger.tap()
+            await tip.waitFor({ state: 'hidden' })
+            assert.equal(await trigger.getAttribute('aria-pressed'), 'false')
+        }
+        const trigger = button(standard)
+        await trigger.focus()
+        await tip.waitFor()
+        await page.keyboard.press('Escape')
+        await tip.waitFor({ state: 'hidden' })
+        assert.equal(await trigger.getAttribute('aria-describedby'), null)
+        assert.ok(await trigger.evaluate(node => node === document.activeElement))
     }
 })
 
