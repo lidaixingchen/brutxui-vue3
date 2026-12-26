@@ -180,6 +180,34 @@ test('桌面组件页的页头只显示一条底边，侧栏在下方独立滚�
     assert.ok(layout.sidebarScroll > 0, '侧栏可独立滚动')
 })
 
+test('手机上可从颜色选择器外部开关面板并保留原色值', async t => {
+    const browser = await launchSiteBrowser()
+    t.after(() => browser.close())
+    const page = await createSitePage(browser, { width: 390, height: 844 })
+    for (const [locale, label, open, close] of [
+        ['', '外部按钮控制', '打开', '关闭'],
+        ['en/', 'External controls', 'Open', 'Close'],
+    ]) {
+        assert.equal((await page.goto(url(component(locale, 'color-picker')).href)).status(), 200)
+        await page.waitForFunction(() => Boolean(document.querySelector('#app')?.__vue_app__))
+        const preview = page.locator('[data-brutx-preview]')
+        const picker = preview.getByRole('combobox', { name: label, exact: true })
+        const opener = preview.getByRole('button', { name: open, exact: true })
+        const closer = preview.getByRole('button', { name: close, exact: true })
+        const panel = page.getByRole('dialog').filter({ has: page.getByRole('slider') })
+        const color = await picker.innerText()
+        assert.ok(await closer.isDisabled())
+        await opener.evaluate(button => button.scrollIntoView({ block: 'center', behavior: 'instant' }))
+        await opener.click()
+        await panel.waitFor()
+        assert.ok(await opener.isDisabled())
+        await closer.click()
+        await panel.waitFor({ state: 'hidden' })
+        assert.ok(await closer.isDisabled())
+        assert.equal(await picker.innerText(), color)
+    }
+})
+
 test('桌面、窄屏和移动端的换语言菜单在水合后可用', { timeout: 60_000 }, async () => {
     const browser = await launchSiteBrowser()
     try {
