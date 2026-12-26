@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, provide, ref, shallowRef, useId, watch } from 'vue'
 import { ChevronsUpDown } from '@lucide/vue'
-import SelectionClearButton from '../button/SelectionClearButton.vue'
+import SelectionControl from '../button/SelectionControl.vue'
 import { cn } from '@/lib/utils'
-import { clearableIndicatorClasses, clearableTextClasses } from '@/lib/clearable-trigger-variants'
+import { selectionClearSlotClasses, clearableTextClasses } from '@/lib/clearable-trigger-variants'
 import { getVisibleTreeItems, isEnabledTreeItem, treeRtlKey, useTreeFocusContinuity } from '@/lib/tree-focus'
 import { useElementRtl } from '@/lib/element-direction'
 import { PopoverRoot } from 'reka-ui'
@@ -389,7 +389,7 @@ const controlClasses = computed(() => cn(treeSelectControlVariants({ disabled: p
 const contentClasses = treeSelectContentVariants()
 
 const triggerIconClasses = computed(() =>
-    cn(clearableIndicatorClasses, 'opacity-50 stroke-3', iconSizeVariants({ size: props.iconSize }))
+    cn('shrink-0 opacity-50 stroke-3', iconSizeVariants({ size: props.iconSize }))
 )
 
 const triggerRef = ref<HTMLElement | null>(null)
@@ -412,7 +412,12 @@ const treeId = `tree-select-content-${useId()}`
 
 <template>
     <PopoverRoot v-model:open="open">
-        <div :class="controlClasses">
+        <SelectionControl
+            :class="controlClasses"
+            :show-clear="showClear"
+            :clear-label="t('treeSelect.clear')"
+            @clear="handleClear"
+        >
             <PopoverTrigger :id="id" as-child>
                 <button
                     ref="triggerRef"
@@ -436,15 +441,11 @@ const treeId = `tree-select-content-${useId()}`
                     @keydown.escape="open = false"
                 >
                     <span :class="clearableTextClasses">{{ displayText }}</span>
-                    <ChevronsUpDown :class="triggerIconClasses" />
+                    <span v-if="showClear" data-clear-slot :class="selectionClearSlotClasses" aria-hidden="true" />
+                    <ChevronsUpDown :class="triggerIconClasses" aria-hidden="true" />
                 </button>
             </PopoverTrigger>
-            <SelectionClearButton
-                v-if="showClear"
-                :aria-label="t('treeSelect.clear')"
-                @click="handleClear"
-            />
-        </div>
+        </SelectionControl>
         <PopoverContent v-bind="panelName" :class="contentClasses" align="start">
             <div ref="contentRef" class="flex min-h-0 flex-col">
                 <!-- 搜索框 -->

@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { userEvent } from 'vitest/browser'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { page, userEvent } from 'vitest/browser'
 import { h, nextTick } from 'vue'
 import { mount } from '@/test/browser-mount'
 import '../../dist/styles.css'
@@ -10,6 +10,7 @@ import { cascaderTriggerVariants } from '../components/cascader'
 import { treeSelectTriggerVariants } from '../components/tree-select'
 import { datePickerTriggerVariants } from '../components/date-picker'
 
+const EDGE_VIEWPORT = { width: 480, height: 480 }
 const HOST_STYLE = { margin: '3rem', width: '20rem' }
 const SELECTORS = ['select', 'cascader', 'tree-select'] as const
 const LONG_LABEL = '资料管理与任务安排 · 设计与开发操作指南'
@@ -22,21 +23,23 @@ function mountSelector(kind: typeof SELECTORS[number], {
     size = 'default',
     iconSize,
     triggerClass,
+    label = LONG_LABEL,
 }: {
     dir?: string
     size?: typeof FIELD_SIZES[number]
     iconSize?: 'md' | '2xl'
     triggerClass?: string
+    label?: string
 } = {}) {
     const update = vi.fn()
     const config = { clearable: true, size, 'onUpdate:modelValue': update }
-    const options = [{ value: 'root', label: LONG_LABEL }]
-    const nodes = [{ id: 'root', label: LONG_LABEL }]
+    const options = [{ value: 'root', label }]
+    const nodes = [{ id: 'root', label }]
     const render = () => {
         switch (kind) {
             case 'select': return h(Select, { ...config, options, triggerClass, modelValue: 'root' })
-            case 'cascader': return h(Cascader, { ...config, options, modelValue: ['root'] })
-            case 'tree-select': return h(TreeSelect, { ...config, nodes, iconSize, modelValue: 'root' })
+            case 'cascader': return h(Cascader, { ...config, class: triggerClass, options, modelValue: ['root'] })
+            case 'tree-select': return h(TreeSelect, { ...config, class: triggerClass, nodes, iconSize, modelValue: 'root' })
         }
     }
     wrapper = mount({ render: () => h('div', { dir, style: HOST_STYLE }, [render()]) })
@@ -48,7 +51,8 @@ function mountSelector(kind: typeof SELECTORS[number], {
 }
 
 async function settleMovement() {
-    await Promise.all(wrapper!.element.getAnimations({ subtree: true }).map(animation => animation.finished))
+    await expect.poll(() => wrapper!.element.getAnimations({ subtree: true })
+        .some(animation => animation.playState === 'running')).toBe(false)
 }
 
 afterEach(() => { wrapper?.unmount(); wrapper = undefined })
@@ -90,13 +94,85 @@ describe('选择器清除按钮位置', () => {
         })
     })
 
-    it.each(['ltr', 'rtl'])('Select 在 %s 布局下保留触发器的百分比宽度', dir => {
-        const { trigger, clear } = mountSelector('select', { dir, triggerClass: 'w-1/2' })
+    it.each(SELECTORS.flatMap(kind => ['ltr', 'rtl'].map(dir => ({ kind, dir }))))('$kind 在 $dir 布局下保留触发器的百分比宽度', ({ kind, dir }) => {
+        const { trigger, clear } = mountSelector(kind, { dir, triggerClass: 'w-1/2' })
         const box = trigger.getBoundingClientRect()
         const button = clear.getBoundingClientRect()
         expect(box.width).toBeCloseTo(wrapper!.element.getBoundingClientRect().width / 2)
         expect(button.left).toBeGreaterThan(box.left)
         expect(button.right).toBeLessThan(box.right)
+    })
+
+    it.each(SELECTORS)('%s 仅在主按钮和清除按钮上响应悬停', async kind => {
+        const { trigger } = mountSelector(kind, { triggerClass: 'w-32' })
+        const host = wrapper!.element as HTMLElement
+        await userEvent.hover(document.body, { position: { x: 1, y: 1 } })
+        await settleMovement()
+        const relativePosition = () => {
+            const rect = trigger.getBoundingClientRect()
+            const parent = host.getBoundingClientRect()
+            return { x: rect.x - parent.x, y: rect.y - parent.y }
+        }
+        const before = relativePosition()
+        const shadow = getComputedStyle(trigger).boxShadow
+        await userEvent.hover(host)
+        await settleMovement()
+        expect(trigger.matches(':hover')).toBe(false)
+        expect(relativePosition()).toEqual(before)
+        expect(getComputedStyle(trigger).boxShadow).toBe(shadow)
+        await userEvent.hover(trigger, { position: { x: trigger.clientWidth / 4, y: trigger.clientHeight / 2 } })
+        await settleMovement()
+        expect(relativePosition().y).toBeLessThan(before.y)
+    })
+
+    describe('指针边界', () => {
+        const originalViewport = { width: innerWidth, height: innerHeight }
+        beforeAll(() => page.viewport(EDGE_VIEWPORT.width, EDGE_VIEWPORT.height))
+        afterAll(() => page.viewport(originalViewport.width, originalViewport.height))
+
+        const edges = ['bottom', 'right', 'aboveClear', 'clearBottom'] as const
+        it.each(SELECTORS.flatMap(kind => edges.map(edge => ({ kind, edge }))))('$kind 抬起后点击 $edge 保持原始动作', async ({ kind, edge }) => {
+            const { trigger, clear, update } = mountSelector(kind)
+            const host = wrapper!.element as HTMLElement
+            await userEvent.hover(document.body, { position: { x: 1, y: 1 } })
+            await settleMovement()
+            const box = trigger.getBoundingClientRect()
+            const action = clear.getBoundingClientRect()
+            const parent = host.getBoundingClientRect()
+            const inset = 1
+            const points = {
+                bottom: [box.left + box.width / 2, box.bottom - inset],
+                right: [box.right - inset, box.top + box.height / 2],
+                aboveClear: [action.left + action.width / 2, action.top - inset],
+                clearBottom: [action.left + action.width / 2, action.bottom - inset],
+            }
+            const [x, y] = points[edge]
+            const position = { x: x - parent.x, y: y - parent.y }
+            const clears = edge === 'clearBottom'
+            await userEvent.hover(host, { position: { ...position }, force: true })
+            await settleMovement()
+            const bounds = host.getBoundingClientRect()
+            expect(document.elementFromPoint(bounds.x + position.x, bounds.y + position.y)?.closest('button')).toBe(clears ? clear : trigger)
+            await userEvent.click(host, { position, force: true })
+            await expect.poll(() => trigger.getAttribute('aria-expanded')).toBe(String(!clears))
+            expect(update).toHaveBeenCalledTimes(clears ? 1 : 0)
+            await userEvent.keyboard('{Escape}')
+        })
+    })
+
+    it.each(SELECTORS)('%s 大字窄栏内保留短选项名与清除目标', kind => {
+        const previousSize = document.documentElement.style.fontSize
+        document.documentElement.style.fontSize = '24px'
+        try {
+            const { trigger, clear } = mountSelector(kind, { size: 'lg', label: 'Vue' })
+            const host = wrapper!.element as HTMLElement
+            host.style.width = '144px'
+            const text = trigger.querySelector('span')!
+            expect(text.scrollWidth).toBeLessThanOrEqual(text.clientWidth)
+            expect(clear.getBoundingClientRect().width).toBeGreaterThanOrEqual(MIN_CLEAR_SIZE)
+        } finally {
+            document.documentElement.style.fontSize = previousSize
+        }
     })
 
     it.each(SELECTORS)('%s 通过键盘可以到达并执行清除动作', async (kind) => {

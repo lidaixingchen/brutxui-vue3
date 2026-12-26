@@ -4,14 +4,14 @@ import { collectionItemVariants } from '@/lib/collection-item-variants'
 import { treeNodeBaseClasses } from '@/lib/tree-variants'
 import { searchablePopoverClasses } from '@/lib/floating-content-variants'
 import { FOCUS_RING_CLASSES } from '@/lib/utils'
-import { clearableControlClasses, clearableTriggerClasses } from '@/lib/clearable-trigger-variants'
+import { selectionTriggerInsets } from '@/lib/clearable-trigger-variants'
 
 export const treeSelectControlVariants = cva(
-    [clearableControlClasses, 'group/tree-select transition-transform duration-150 motion-reduce:transition-none'],
+    ['group/tree-select transition-transform duration-150 motion-reduce:transition-none'],
     {
         variants: {
             disabled: {
-                false: 'hover:-translate-y-0.5',
+                false: 'hover:has-[button:hover]:-translate-y-0.5',
                 true: 'cursor-not-allowed',
             },
         },
@@ -20,11 +20,11 @@ export const treeSelectControlVariants = cva(
 )
 
 export const treeSelectControlTriggerVariants = cva(
-    [clearableTriggerClasses, 'hover:translate-y-0 motion-reduce:transition-none'],
+    [selectionTriggerInsets, 'relative isolate min-w-0 gap-1 hover:translate-y-0 motion-reduce:transition-none'],
     {
         variants: {
             disabled: {
-                false: 'group-hover/tree-select:shadow-brutal',
+                false: 'group-has-[button:hover]/tree-select:shadow-brutal',
                 true: '',
             },
         },
@@ -46,9 +46,9 @@ export const treeSelectTriggerVariants = cva(
     {
         variants: {
             size: {
-                sm: 'h-9 px-3 text-sm',
+                sm: 'h-9 px-3 text-sm [--selection-padding:--spacing(3)]',
                 default: 'h-11 px-4 text-base',
-                lg: 'h-14 px-5 text-lg',
+                lg: 'h-14 px-5 text-lg [--selection-padding:--spacing(5)]',
             },
             disabled: {
                 true: 'opacity-50 cursor-not-allowed shadow-none hover:shadow-none hover:translate-y-0 active:translate-x-0 active:translate-y-0 active:shadow-none',

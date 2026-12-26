@@ -1,17 +1,17 @@
 import { cva } from 'class-variance-authority'
-import { brutalControlMovement, brutalHoverLift, brutalPress, brutalPressTarget } from '@/lib/brutal-interaction-variants'
+import { brutalComboboxMovement, brutalHoverLift, brutalPress, brutalPressTarget } from '@/lib/brutal-interaction-variants'
 import { floatingContentAnimationClasses } from '@/lib/floating-animation-classes'
 import { brutalFloatingSurfaceClasses } from '@/lib/floating-content-variants'
 import { collectionItemVariants } from '@/lib/collection-item-variants'
 import { FOCUS_RING_CLASSES } from '@/lib/utils'
-import { clearableControlClasses, clearableTriggerClasses } from '@/lib/clearable-trigger-variants'
+import { selectionTriggerInsets } from '@/lib/clearable-trigger-variants'
 
 export const cascaderControlVariants = cva(
-    [clearableControlClasses, 'group/cascader transition-transform duration-150 motion-reduce:transition-none'],
+    ['group/cascader transition-transform duration-150 motion-reduce:transition-none'],
     {
         variants: {
             disabled: {
-                false: `${brutalControlMovement} focus-within:-translate-x-0.5 focus-within:-translate-y-0.5 data-[open]:-translate-x-0.5 data-[open]:-translate-y-0.5 data-[open]:transition-none`,
+                false: [brutalComboboxMovement, 'focus-within:-translate-x-0.5 focus-within:-translate-y-0.5 data-[open]:-translate-x-0.5 data-[open]:-translate-y-0.5 data-[open]:transition-none'],
                 true: 'cursor-not-allowed',
             },
         },
@@ -21,13 +21,14 @@ export const cascaderControlVariants = cva(
 
 export const cascaderControlTriggerVariants = cva(
     [
-        clearableTriggerClasses,
+        selectionTriggerInsets,
+        'min-w-0 gap-1 after:hidden',
         'py-0 hover:translate-x-0 hover:translate-y-0 focus:translate-x-0 focus:translate-y-0 active:translate-x-0 active:translate-y-0 motion-reduce:transition-none',
     ],
     {
         variants: {
             disabled: {
-                false: 'group-hover/cascader:shadow-brutal-lg group-focus-within/cascader:shadow-brutal-lg group-data-[open]/cascader:shadow-brutal-lg group-active/cascader:shadow-none',
+                false: 'group-has-[button:hover]/cascader:shadow-brutal-lg group-focus-within/cascader:shadow-brutal-lg group-data-[open]/cascader:shadow-brutal-lg group-has-[[role=combobox]:active]/cascader:shadow-none',
                 true: '',
             },
         },

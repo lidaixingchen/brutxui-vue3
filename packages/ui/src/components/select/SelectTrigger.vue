@@ -3,7 +3,8 @@ import { computed } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
 import { injectSelectRootContext, SelectTrigger as SelectTriggerPrimitive, SelectIcon as SelectIconPrimitive } from 'reka-ui'
 import { ChevronDown } from '@lucide/vue'
-import SelectionClearButton from '../button/SelectionClearButton.vue'
+import SelectionControl from '../button/SelectionControl.vue'
+import { selectionClearSlotClasses, selectionTriggerInsets } from '@/lib/clearable-trigger-variants'
 import { cn } from '@/lib/utils'
 import { brutalDestructiveTextClasses } from '@/lib/semantic-text-variants'
 import { selectControlTriggerClasses, selectControlVariants, selectTriggerVariants } from './select-variants'
@@ -73,13 +74,14 @@ const { showClear, handleClear } = useClearableSelection({
 
 const controlClasses = computed(() => showClear.value
     ? selectControlVariants({ open: rootContext?.open.value ?? false })
-    : 'w-full'
+    : undefined
 )
 
 const classes = computed(() =>
     cn(
         selectTriggerVariants({ size: props.size, variant: props.variant }),
         showClear.value && selectControlTriggerClasses,
+        selectionTriggerInsets,
         props.class,
     )
 )
@@ -104,7 +106,12 @@ function handleKeyDown(event: KeyboardEvent) {
 
 <template>
     <div class="w-full" :dir="rootContext?.dir?.value">
-        <div :class="controlClasses" :data-select-mover="showClear ? '' : undefined">
+        <SelectionControl
+            :class="controlClasses"
+            :show-clear="showClear"
+            :clear-label="t('select.clear')"
+            @clear="handleClear"
+        >
             <SelectTriggerPrimitive
                 :id="id"
                 :title="resolvedTitle"
@@ -120,19 +127,12 @@ function handleKeyDown(event: KeyboardEvent) {
                 @keydown="handleKeyDown"
             >
                 <slot />
-                <span v-if="showClear" data-clear-slot class="ms-auto size-6 shrink-0" aria-hidden="true" />
+                <span v-if="showClear" data-clear-slot :class="selectionClearSlotClasses" aria-hidden="true" />
                 <SelectIconPrimitive as-child>
                     <ChevronDown :class="iconClasses" />
                 </SelectIconPrimitive>
             </SelectTriggerPrimitive>
-            <SelectionClearButton
-                v-if="showClear"
-                data-select-clear
-                class="shrink-0"
-                :aria-label="t('select.clear')"
-                @click="handleClear"
-            />
-        </div>
+        </SelectionControl>
         <p
             v-if="variant === 'error' && errorMessage"
             :id="id ? `${id}-error` : undefined"
@@ -143,52 +143,3 @@ function handleKeyDown(event: KeyboardEvent) {
         </p>
     </div>
 </template>
-
-<style scoped>
-@layer components {
-    [data-select-mover] {
-        --tw-translate-x: 0px;
-        --tw-translate-y: 0px;
-    }
-}
-
-[data-select-mover] {
-    --select-trigger-offset-x: var(--tw-translate-x, 0px);
-    --select-trigger-offset-y: var(--tw-translate-y, 0px);
-}
-
-/* 独立按钮对齐触发器预留的位置，跟随自定义宽度、图标和排版方向。 */
-[data-clear-slot] {
-    display: none;
-}
-
-@supports (anchor-scope: --select-clear) and (left: anchor(left)) {
-    [data-select-mover] {
-        anchor-scope: --select-clear;
-    }
-
-    [data-clear-slot] {
-        display: block;
-        anchor-name: --select-clear;
-    }
-
-    [data-select-clear] {
-        position: absolute;
-        position-anchor: --select-clear;
-        left: anchor(left);
-        top: anchor(top);
-    }
-}
-
-/* 命中层抵消表面位移，使指针可在原始按钮区域触发选择。 */
-[data-select-trigger]::before {
-    position: absolute;
-    z-index: -1;
-    inset: calc(-1 * var(--brutal-border-width, 3px));
-    border-radius: inherit;
-    forced-color-adjust: none;
-    content: '';
-    translate: calc(-1 * var(--select-trigger-offset-x)) calc(-1 * var(--select-trigger-offset-y));
-    transition: inherit;
-}
-</style>

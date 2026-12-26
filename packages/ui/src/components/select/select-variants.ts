@@ -5,7 +5,7 @@ import { brutalFloatingSurfaceClasses } from '@/lib/floating-content-variants'
 import { collectionItemVariants } from '@/lib/collection-item-variants'
 import { FOCUS_RING_CLASSES } from '@/lib/utils'
 
-export const selectControlVariants = cva('relative flex w-full min-w-0 items-center gap-x-1 group/select', {
+export const selectControlVariants = cva('group/select', {
     variants: {
         open: {
             true: '',
@@ -16,7 +16,7 @@ export const selectControlVariants = cva('relative flex w-full min-w-0 items-cen
 
 export const selectControlTriggerClasses = [
     'min-w-0 gap-1 py-0 hover:translate-x-0 hover:translate-y-0 focus:translate-x-0 focus:translate-y-0 active:translate-x-0 active:translate-y-0',
-    'group-hover/select:shadow-brutal-lg group-focus-within/select:shadow-brutal-lg group-has-[[role=combobox]:active]/select:shadow-none',
+    'group-has-[button:hover]/select:shadow-brutal-lg group-focus-within/select:shadow-brutal-lg group-has-[[role=combobox]:active]/select:shadow-none',
     '[&>span]:min-w-0 [&>span]:text-start',
 ].join(' ')
 

@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId, watch, type ComputedRef } from 'vue'
 import { ChevronsUpDown, ChevronRight, Check } from '@lucide/vue'
-import SelectionClearButton from '../button/SelectionClearButton.vue'
+import SelectionControl from '../button/SelectionControl.vue'
 import { PopoverRoot } from 'reka-ui'
 import PopoverTrigger from '../popover/PopoverTrigger.vue'
 import PopoverContent from '../popover/PopoverContent.vue'
 import Checkbox from '../checkbox/Checkbox.vue'
 import { cn } from '@/lib/utils'
-import { clearableIndicatorClasses, clearableTextClasses } from '@/lib/clearable-trigger-variants'
+import { selectionClearSlotClasses, clearableTextClasses } from '@/lib/clearable-trigger-variants'
 import { floatingContentSideOffsets } from '@/lib/floating-content-variants'
 import { observeViewportResize } from '@/lib/overlay-layer'
 import { useElementRtl } from '@/lib/element-direction'
@@ -775,9 +775,12 @@ function handleKeyDown(e: KeyboardEvent) {
 
 <template>
     <PopoverRoot v-model:open="open">
-        <div
+        <SelectionControl
             :class="controlClasses"
             :data-open="open ? '' : undefined"
+            :show-clear="showClear"
+            :clear-label="t('cascader.clear')"
+            @clear="handleClear"
         >
             <PopoverTrigger :id="id" as-child>
                 <button
@@ -801,15 +804,11 @@ function handleKeyDown(e: KeyboardEvent) {
                     @keydown="handleTriggerKeyDown"
                 >
                     <span :class="clearableTextClasses">{{ displayText }}</span>
-                    <ChevronsUpDown :class="clearableIndicatorClasses" class="opacity-50 stroke-3 size-4" />
+                    <span v-if="showClear" data-clear-slot :class="selectionClearSlotClasses" aria-hidden="true" />
+                    <ChevronsUpDown class="size-4 shrink-0 opacity-50 stroke-3" aria-hidden="true" />
                 </button>
             </PopoverTrigger>
-            <SelectionClearButton
-                v-if="showClear"
-                :aria-label="t('cascader.clear')"
-                @click="handleClear"
-            />
-        </div>
+        </SelectionControl>
         <PopoverContent v-bind="panelName" :class="contentClasses" align="start" as-child @open-auto-focus.prevent>
             <div :id="contentId">
                 <div v-if="options.length === 0" class="px-4 py-6 text-sm text-brutal-muted-foreground text-center">

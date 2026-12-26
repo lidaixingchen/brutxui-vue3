@@ -79,7 +79,7 @@ export const brutalControlMovement = `${controlLift} ${pressX} ${pressY}`
 
 /** 仅按下主触发器时移动外壳，独立的清除按钮保留按下位置。 */
 export const brutalComboboxMovement = [
-    controlLift,
+    'hover:has-[:where(button:hover)]:-translate-x-0.5 hover:has-[:where(button:hover)]:-translate-y-0.5',
     'has-[[role=combobox]:active]:translate-x-[var(--brutal-shadow-offset-x,4px)]',
     'has-[[role=combobox]:active]:translate-y-[var(--brutal-shadow-offset-y,4px)]',
 ].join(' ')
