@@ -115,7 +115,7 @@ const rootClasses = computed(() => cn(timePickerPanelVariants({ embedded: props.
 
 const triggerClass = timePickerTriggerVariants()
 const triggerIconClass = 'h-3 w-3 min-w-0'
-const contentClass = 'max-h-48 min-w-[3rem]'
+const contentClass = 'max-h-[min(var(--reka-select-content-available-height),calc(var(--spacing)*48))] min-w-[3rem]'
 const itemClass = 'justify-center font-mono py-1.5 pl-6 pr-3'
 const itemIndicatorClass = 'left-1 h-3 w-3'
 const itemIconClass = 'h-3 w-3'
