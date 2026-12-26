@@ -53,6 +53,7 @@ function startTour(step: number) {
                 :key="area.id"
                 :variant="area.variant"
                 size="sm"
+                aria-haspopup="dialog"
                 class="scroll-mb-2"
                 :aria-label="text(`从${area.label}开始导览`, `Start tour at ${area.label}`)"
                 @click.capture="focusDemoTrigger"
@@ -63,7 +64,7 @@ function startTour(step: number) {
         </div>
 
         <div class="flex justify-center">
-            <Button @click.capture="focusDemoTrigger" @click="startTour(0)">
+            <Button aria-haspopup="dialog" :aria-expanded="tourOpen" @click.capture="focusDemoTrigger" @click="startTour(0)">
                 {{ text('开始导览', 'Start tour') }}
             </Button>
         </div>

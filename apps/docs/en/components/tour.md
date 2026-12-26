@@ -22,40 +22,58 @@ A neo-brutalist step-by-step guided tour component. Uses a canvas cutout mask to
 
 ### Basic Usage
 
-Define a steps array and control the tour's visibility and current step via `v-model:open` and `v-model:current`:
+Select Start tour to explore the project, progress and status. Reopening starts at the first step.
 
 ```vue
-<script setup>
-import { ref } from 'vue'
-import { Tour } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Button, Tour, type TourStep } from 'brutx-ui-vue'
 
-const isOpen = ref(true)
+const isOpen = ref(false)
 const current = ref(0)
+const result = ref('')
+const id = useId()
+const areas = [
+    { title: 'Project', value: 'Workspace', description: 'Identify the project you are viewing.' },
+    { title: 'Progress', value: '72%', description: 'Check how much work is complete.' },
+    { title: 'Status', value: 'In review', description: 'Track your review here after submission.' },
+] as const
+const steps: TourStep[] = areas.map((area, index) => ({
+    ...area,
+    target: `#${id}-${index}`,
+}))
 
-const steps = [
-    {
-        target: '#step-nav',
-        title: 'Navigation',
-        description: 'This is the main navigation area with links to key sections.',
-        placement: 'bottom',
-    },
-    {
-        target: '#step-search',
-        title: 'Search',
-        description: 'Use the search bar to quickly find what you need.',
-        placement: 'right',
-    },
-    {
-        target: '#step-profile',
-        title: 'Profile',
-        description: 'Click your avatar to manage your profile settings.',
-        placement: 'left',
-    },
-]
+function start(event: MouseEvent) {
+    if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus({ preventScroll: true })
+    current.value = 0
+    result.value = ''
+    isOpen.value = true
+}
 </script>
 
 <template>
-    <Tour v-model:open="isOpen" v-model:current="current" :steps="steps" />
+    <Button type="button" class="mb-3" aria-haspopup="dialog" :aria-expanded="isOpen" @click="start">
+        Start tour
+    </Button>
+    <div class="flex flex-wrap gap-3">
+        <article
+            v-for="(area, index) in areas"
+            :id="`${id}-${index}`"
+            :key="area.title"
+            class="min-w-0 basis-32 grow border-3 border-brutal p-3 wrap-anywhere"
+        >
+            <h3 class="font-black">{{ area.title }}</h3>
+            <p>{{ area.value }}</p>
+        </article>
+    </div>
+    <p role="status" class="mt-3 font-bold">{{ result }}</p>
+    <Tour
+        v-model:open="isOpen"
+        v-model:current="current"
+        :steps="steps"
+        @skip="result = 'Tour skipped'"
+        @finish="result = 'Tour completed'"
+    />
 </template>
 ```
 
@@ -64,102 +82,169 @@ const steps = [
 Each step can independently set the popover direction (`placement`) and whether to show the mask (`mask`). When not specified on a step, the component-level `mask` prop is inherited (defaults to `true`).
 
 ```vue
-<script setup>
-import { ref } from 'vue'
-import { Tour } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Button, Tour, type TourStep } from 'brutx-ui-vue'
 
-const isOpen = ref(true)
+const isOpen = ref(false)
 const current = ref(0)
+const result = ref('')
+const id = useId()
+const areas = [
+    { title: 'Team', value: 'Design', description: 'Focus on your team first.', placement: 'top', mask: true },
+    { title: 'Access', value: 'Can edit', description: 'The rest of the page is available in this step.', placement: 'right', mask: false },
+] as const
+const steps: TourStep[] = areas.map((area, index) => ({
+    ...area,
+    target: `#${id}-${index}`,
+}))
 
-const steps = [
-    {
-        target: '#hero-section',
-        title: 'Welcome',
-        description: 'This is the hero section.',
-        placement: 'top',
-        mask: true,
-    },
-    {
-        target: '#sidebar',
-        title: 'Sidebar',
-        description: 'The sidebar has no mask overlay.',
-        placement: 'right',
-        mask: false,
-    },
-]
+function start(event: MouseEvent) {
+    if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus({ preventScroll: true })
+    current.value = 0
+    result.value = ''
+    isOpen.value = true
+}
 </script>
 
 <template>
-    <Tour v-model:open="isOpen" v-model:current="current" :steps="steps" />
+    <Button type="button" class="mb-3" aria-haspopup="dialog" :aria-expanded="isOpen" @click="start">
+        Start tour
+    </Button>
+    <div class="flex flex-wrap gap-3">
+        <article
+            v-for="(area, index) in areas"
+            :id="`${id}-${index}`"
+            :key="area.title"
+            class="min-w-0 basis-32 grow border-3 border-brutal p-3 wrap-anywhere"
+        >
+            <h3 class="font-black">{{ area.title }}</h3>
+            <p>{{ area.value }}</p>
+        </article>
+    </div>
+    <p role="status" class="mt-3 font-bold">{{ result }}</p>
+    <Tour
+        v-model:open="isOpen"
+        v-model:current="current"
+        :steps="steps"
+        @skip="result = 'Tour skipped'"
+        @finish="result = 'Tour completed'"
+    />
 </template>
 ```
 
 ### Listening to Events
 
-Respond to user actions via the `@skip`, `@finish`, and `@close` events:
+Use `@skip` and `@finish` to record how the tour ended. Both paths emit `@close`, which reveals the result below the cards.
 
 ```vue
-<script setup>
-import { ref } from 'vue'
-import { Tour } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Button, Tour, type TourStep } from 'brutx-ui-vue'
 
-const isOpen = ref(true)
+const isOpen = ref(false)
 const current = ref(0)
+const result = ref('')
+const closed = ref(false)
+const id = useId()
+const areas = [
+    { title: 'Draft', value: 'Saved', description: 'Choose Skip to leave early.' },
+    { title: 'Release', value: 'Pending', description: 'Choose Finish to see the result.' },
+] as const
+const steps: TourStep[] = areas.map((area, index) => ({
+    ...area,
+    target: `#${id}-${index}`,
+}))
 
-const steps = [
-    { target: '#feature-a', title: 'Feature A', description: 'Learn about Feature A.' },
-    { target: '#feature-b', title: 'Feature B', description: 'Learn about Feature B.' },
-]
-
-const onSkip = () => {
-    console.log('User skipped the tour')
-}
-
-const onFinish = () => {
-    console.log('User completed all steps')
-}
-
-const onClose = () => {
-    console.log('Tour closed')
+function start(event: MouseEvent) {
+    if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus({ preventScroll: true })
+    current.value = 0
+    result.value = ''
+    closed.value = false
+    isOpen.value = true
 }
 </script>
 
 <template>
+    <Button type="button" class="mb-3" aria-haspopup="dialog" :aria-expanded="isOpen" @click="start">
+        Start tour
+    </Button>
+    <div class="flex flex-wrap gap-3">
+        <article
+            v-for="(area, index) in areas"
+            :id="`${id}-${index}`"
+            :key="area.title"
+            class="min-w-0 basis-32 grow border-3 border-brutal p-3 wrap-anywhere"
+        >
+            <h3 class="font-black">{{ area.title }}</h3>
+            <p>{{ area.value }}</p>
+        </article>
+    </div>
+    <p role="status" class="mt-3 font-bold">{{ closed ? result : '' }}</p>
     <Tour
         v-model:open="isOpen"
         v-model:current="current"
         :steps="steps"
-        @skip="onSkip"
-        @finish="onFinish"
-        @close="onClose"
+        @skip="result = 'Tour skipped'"
+        @finish="result = 'Tour completed'"
+        @close="closed = true"
     />
 </template>
 ```
 
 ### Custom Scroll Behavior
 
-Customize how the target element scrolls into view via `scrollIntoViewOptions`:
+Go to the second step to bring Delivery into view. The example uses `scrollIntoViewOptions` to center the target when space permits.
 
 ```vue
-<script setup>
-import { ref } from 'vue'
-import { Tour } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Button, Tour, type TourStep } from 'brutx-ui-vue'
 
-const isOpen = ref(true)
+const isOpen = ref(false)
 const current = ref(0)
+const result = ref('')
+const id = useId()
+const areas = [
+    { title: 'Recipient', value: 'Design team', description: 'Check who will receive the update.' },
+    { title: 'Delivery', value: 'In-app alert', description: 'This section scrolls into view automatically.' },
+] as const
+const steps: TourStep[] = areas.map((area, index) => ({
+    ...area,
+    target: `#${id}-${index}`,
+}))
 
-const steps = [
-    { target: '#section-1', title: 'Section 1', description: 'Content at the top of the page.' },
-    { target: '#section-2', title: 'Section 2', description: 'Requires scrolling down to see.' },
-]
+function start(event: MouseEvent) {
+    if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus({ preventScroll: true })
+    current.value = 0
+    result.value = ''
+    isOpen.value = true
+}
 </script>
 
 <template>
+    <Button type="button" class="mb-3" aria-haspopup="dialog" :aria-expanded="isOpen" @click="start">
+        Start tour
+    </Button>
+    <div class="max-h-44 space-y-8 overflow-y-auto">
+        <article
+            v-for="(area, index) in areas"
+            :id="`${id}-${index}`"
+            :key="area.title"
+            class="min-h-36 border-3 border-brutal p-3 wrap-anywhere"
+        >
+            <h3 class="font-black">{{ area.title }}</h3>
+            <p>{{ area.value }}</p>
+        </article>
+    </div>
+    <p role="status" class="mt-3 font-bold">{{ result }}</p>
     <Tour
         v-model:open="isOpen"
         v-model:current="current"
         :steps="steps"
-        :scroll-into-view-options="{ behavior: 'smooth', block: 'center' }"
+        :scroll-into-view-options="{ block: 'center', inline: 'nearest' }"
+        @skip="result = 'Tour skipped'"
+        @finish="result = 'Tour completed'"
     />
 </template>
 ```
@@ -181,7 +266,7 @@ interface TourStep {
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
 | `target` | `string \| HTMLElement` | — | Target element as a CSS selector string or DOM element reference (required) |
-| `title` | `string` | — | Step title |
+| `title` | `string` | Tour | Step title. A blank title uses the current language’s default. |
 | `description` | `string` | — | Step description text |
 | `placement` | `'top' \| 'bottom' \| 'left' \| 'right'` | `'bottom'` | Popover direction relative to the target element |
 | `mask` | `boolean` | — | Whether to show the mask for this step; inherits from the component-level `mask` prop when not specified |
@@ -201,6 +286,7 @@ import type { TourStep, TourProps } from 'brutx-ui-vue'
 
 ## Accessibility
 
+- A status region announces the title, step number and total as you navigate. Holding `Enter` activates a panel action once. Release it before continuing.
 - **Keyboard**. Press `Escape` from the tour panel to skip. Buttons and highlighted controls keep their native keyboard behavior.
 - The current step title names the dialog. If the description overflows, use `Tab` or `Shift+Tab` to focus the text and scroll with the arrow keys, `Home`, or `End`. Each step opens at the start of its text.
 - On masked steps, `Tab` and `Shift+Tab` cycle through the tour panel and the highlighted target. If the target opens a dialog or dropdown, that layer takes keyboard focus. Other page regions are inactive. On unmasked steps, the page retains its keyboard interactions. Closing the tour restores focus if the previous control is still available and focus has not moved elsewhere.
@@ -223,20 +309,40 @@ A: Read the `HTMLElement` from the template ref and render the tour once the ele
 ```vue
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { Tour, type TourStep } from 'brutx-ui-vue'
+import { Button, Tour, type TourStep } from 'brutx-ui-vue'
 
-const targetEl = ref<HTMLElement | null>(null)
-const isOpen = ref(true)
+const isOpen = ref(false)
 const current = ref(0)
-const steps = computed<TourStep[]>(() => {
-    const target = targetEl.value
-    return target ? [{ target, title: 'Title', description: 'Description' }] : []
-})
+const result = ref('')
+const target = ref<HTMLElement | null>(null)
+const steps = computed<TourStep[]>(() => target.value
+    ? [{ target: target.value, title: 'Storage', description: 'Check how much space is available.' }]
+    : [])
+
+function start(event: MouseEvent) {
+    if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus({ preventScroll: true })
+    current.value = 0
+    result.value = ''
+    isOpen.value = true
+}
 </script>
 
 <template>
-    <div ref="targetEl">Target element</div>
-    <Tour v-if="steps.length" v-model:open="isOpen" v-model:current="current" :steps="steps" />
+    <Button type="button" class="mb-3" aria-haspopup="dialog" :aria-expanded="isOpen" @click="start">
+        Start tour
+    </Button>
+    <article ref="target" class="border-3 border-brutal p-3 font-bold">
+        Available storage · 2 GB
+    </article>
+    <p role="status" class="mt-3 font-bold">{{ result }}</p>
+    <Tour
+        v-if="steps.length"
+        v-model:open="isOpen"
+        v-model:current="current"
+        :steps="steps"
+        @skip="result = 'Tour skipped'"
+        @finish="result = 'Tour completed'"
+    />
 </template>
 ```
 
