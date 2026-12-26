@@ -1,3 +1,4 @@
+import { computeAccessibleName } from 'dom-accessibility-api'
 import { flushPromises, mount } from '@vue/test-utils'
 import { computed, defineComponent, h, nextTick, ref } from 'vue'
 import { en } from '@/locales/en'
@@ -535,14 +536,35 @@ describe('TreeViewNode', () => {
         expect(chevron.exists()).toBe(true)
     })
 
-    it('sets aria-controls when not a leaf', () => {
+    it('树项和对应复选框都以该项的可见文字命名，改名后同步更新', async () => {
+        const wrapper = mount(TreeView, {
+            props: { nodes: sampleNodes, selectionMode: 'checkbox', defaultExpanded: ['src'] },
+            global: { provide: localeProvide },
+        })
+        function names() {
+            return wrapper.findAll('[role="treeitem"]').map(item => [
+                computeAccessibleName(item.element),
+                computeAccessibleName(item.get('[role="checkbox"]').element),
+            ])
+        }
+        expect(names()).toEqual(['src', 'main.ts', 'utils.ts', 'package.json'].map(label => [label, label]))
+        await wrapper.setProps({ nodes: [{ ...sampleNodes[0], label: 'Source' }] })
+        expect(names()[0]).toEqual(['Source', 'Source'])
+        wrapper.unmount()
+    })
+
+    it('分支仅在展开时引用存在的子组', async () => {
         const wrapper = mount(TreeViewNode, {
             props: {
                 node: { id: 'src', label: 'src', children: [{ id: 'a.ts', label: 'a.ts' }] },
                 expandedIds: emptyExpandedIds,
             },
         })
-        expect(wrapper.attributes('aria-controls')).toBeDefined()
+        expect(wrapper.attributes('aria-controls')).toBeUndefined()
+        await wrapper.setProps({ expandedIds: new Set(['src']) })
+        expect(wrapper.attributes('aria-controls')).toBe(wrapper.get('[role="group"]').attributes('id'))
+        await wrapper.setProps({ expandedIds: emptyExpandedIds })
+        expect(wrapper.attributes('aria-controls')).toBeUndefined()
     })
 
     it('does not set aria-controls for leaf node', () => {

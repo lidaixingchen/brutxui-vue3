@@ -307,7 +307,8 @@ defineExpose({ focus, nodeId: props.node.id });
         :data-hidden="isHidden ? 'true' : undefined"
         :tabindex="tabIndex"
         :aria-expanded="!isLeaf ? isExpanded : undefined"
-        :aria-controls="!isLeaf ? contentId : undefined"
+        :aria-controls="!isLeaf && isExpanded ? contentId : undefined"
+        :aria-label="node.label"
         :aria-selected="isSelected"
         :aria-checked="ariaChecked"
         :aria-disabled="disabled || undefined"
@@ -336,6 +337,7 @@ defineExpose({ focus, nodeId: props.node.id });
             <ChevronRight
                 v-if="!isLeaf"
                 :class="chevronClass"
+                aria-hidden="true"
             />
             <span v-else :class="arrowSlotClass" />
 
@@ -344,17 +346,18 @@ defineExpose({ focus, nodeId: props.node.id });
                 :checked="isChecked ? true : (isIndeterminate ? 'indeterminate' : false)"
                 :disabled="disabled"
                 :tabindex="checkboxTabIndex"
+                :aria-label="node.label"
                 size="sm"
                 class="flex-shrink-0"
                 @click.stop
                 @update:checked="handleCheckboxUpdate"
             />
 
-            <Loader2 v-if="isLoading" class="size-4 animate-spin motion-reduce:animate-none shrink-0 @max-3xs/tree:order-first" />
+            <Loader2 v-if="isLoading" aria-hidden="true" class="size-4 animate-spin motion-reduce:animate-none shrink-0 @max-3xs/tree:order-first" />
             <template v-else>
-                <FolderOpen v-if="!isLeaf && isExpanded" :class="treeDecorationClasses" />
-                <Folder v-else-if="!isLeaf" :class="treeDecorationClasses" />
-                <File v-else :class="treeDecorationClasses" />
+                <FolderOpen v-if="!isLeaf && isExpanded" :class="treeDecorationClasses" aria-hidden="true" />
+                <Folder v-else-if="!isLeaf" :class="treeDecorationClasses" aria-hidden="true" />
+                <File v-else :class="treeDecorationClasses" aria-hidden="true" />
             </template>
 
             <span :class="treeLabelBaseClass" data-tree-label>{{ node.label }}</span>
