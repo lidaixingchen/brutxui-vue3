@@ -180,6 +180,52 @@ test('桌面组件页的页头只显示一条底边，侧栏在下方独立滚�
     assert.ok(layout.sidebarScroll > 0, '侧栏可独立滚动')
 })
 
+test('文档预览中的日期范围按可用空间收放日历图标', async t => {
+    const browser = await launchSiteBrowser()
+    t.after(() => browser.close())
+    const phone = { width: 320, height: 800 }
+    const desktop = { width: 1280, height: 800 }
+    const page = await createSitePage(browser, phone)
+    assert.equal((await page.goto(url(component('en/', 'date-picker')).href)).status(), 200)
+    const range = page.locator('[data-brutx-preview]').getByRole('combobox', { name: 'Date range' })
+    await range.waitFor()
+    const calendar = range.locator('svg').first()
+    const arrow = range.locator('svg').last()
+    await page.evaluate(() => document.documentElement.style.setProperty('font-size', '150%', 'important'))
+    assert.equal(await calendar.isVisible(), false)
+    assert.ok(await arrow.isVisible())
+    const separator = range.getByText('to', { exact: true })
+    const lines = await separator.evaluate(el => {
+        const text = document.createRange()
+        text.selectNodeContents(el)
+        return text.getClientRects().length
+    })
+    assert.equal(lines, 1)
+    await page.evaluate(() => document.documentElement.style.removeProperty('font-size'))
+    await page.setViewportSize(desktop)
+    await calendar.waitFor({ state: 'visible' })
+})
+
+test('对比图在文档预览中填满边框内的内容区域', async t => {
+    const browser = await launchSiteBrowser()
+    t.after(() => browser.close())
+    const page = await createSitePage(browser)
+    assert.equal((await page.goto(url(component('', 'before-after')).href)).status(), 200)
+    const images = page.locator('[data-brutx-preview] img')
+    await images.first().waitFor()
+    const sizes = await images.evaluateAll(async nodes => {
+        await Promise.all(nodes.map(img => img.decode()))
+        return nodes.map(img => ({
+            image: img.clientHeight,
+            frame: img.offsetParent.clientHeight,
+        }))
+    })
+    for (const { image, frame } of sizes) {
+        assert.ok(frame > 0)
+        assert.equal(image, frame)
+    }
+})
+
 test('手机上可从颜色选择器外部开关面板并保留原色值', async t => {
     const browser = await launchSiteBrowser()
     t.after(() => browser.close())

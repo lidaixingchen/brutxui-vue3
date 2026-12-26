@@ -1160,6 +1160,23 @@ body > [data-reka-popper-content-wrapper],
         padding: revert-layer;
     }
 
+    & img,
+    & svg,
+    & video,
+    & canvas,
+    & audio,
+    & iframe,
+    & embed,
+    & object {
+        display: revert-layer;
+    }
+
+    & img,
+    & video {
+        max-width: revert-layer;
+        height: revert-layer;
+    }
+
     & hr {
         border: revert-layer;
         margin: revert-layer;
