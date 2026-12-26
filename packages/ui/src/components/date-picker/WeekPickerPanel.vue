@@ -120,7 +120,7 @@ const rootClasses = computed(() => cn('brutx-calendar', 'p-2 sm:p-3', 'bg-brutal
             @select="handleUpdate"
         />
 
-        <div class="flex flex-col">
+        <div class="flex min-w-0 grow flex-col">
             <div ref="calendarRoot" :class="rootClasses">
                 <DatePicker
                     :model-value="modelValue"
@@ -171,79 +171,3 @@ const rootClasses = computed(() => cn('brutx-calendar', 'p-2 sm:p-3', 'bg-brutal
         </div>
     </div>
 </template>
-
-<style>
-.brutx-calendar .brutal-week-range {
-    background-color: var(--brutal-accent, #FFE66D);
-    border-radius: var(--brutal-radius, 0px);
-}
-
-.brutx-calendar .brutal-week-range-content {
-    color: var(--brutal-accent-foreground, #000000);
-}
-
-.brutx-calendar .vc-container {
-    --vc-color: var(--brutal-fg, #000000);
-    --vc-bg: var(--brutal-bg, #ffffff);
-    --vc-border: var(--brutal-border-color, #000000);
-    --vc-rounded-lg: var(--brutal-radius, 0px);
-    --vc-rounded-full: var(--brutal-radius, 0px);
-    --vc-highlight-solid-bg: var(--brutal-primary, #FF6B6B);
-    --vc-highlight-light-bg: var(--brutal-accent, #FFE66D);
-    --vc-highlight-outline-bg: var(--brutal-bg, #ffffff);
-    --vc-highlight-outline-border: var(--brutal-border-color, #000000);
-    --vc-highlight-solid-content-color: var(--brutal-primary-foreground, #000000);
-    --vc-highlight-light-content-color: var(--brutal-accent-foreground, #000000);
-    --vc-highlight-outline-content-color: var(--brutal-fg, #000000);
-    background: transparent;
-    color: var(--brutal-fg, #000000);
-    border: none;
-}
-
-.brutx-calendar .vc-day-layer.vc-day-box-center-center {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.brutx-calendar .vc-highlights .vc-highlight,
-.brutx-calendar .vc-highlight-bg-solid,
-.brutx-calendar .vc-highlight-bg-light {
-    border-radius: var(--brutal-radius, 0px) !important;
-}
-
-.brutx-calendar .vc-container .vc-title {
-    font-weight: 900;
-    font-size: 0.75rem;
-    letter-spacing: -0.025em;
-    text-transform: uppercase;
-    color: var(--brutal-fg, #000000);
-    background: none;
-    border: none;
-    padding: 0;
-}
-
-.brutx-calendar .vc-container .vc-title:hover {
-    color: var(--brutal-primary, #FF6B6B);
-}
-
-.brutx-calendar .vc-container .vc-weekday {
-    font-weight: 900;
-    font-size: 0.625rem;
-    text-transform: uppercase;
-    color: var(--brutal-fg, #000000);
-    padding: 0.25rem 0;
-    border-bottom: 3px solid var(--brutal-border-color, #000000);
-}
-
-.brutx-calendar .vc-container .vc-weeks {
-    min-width: 0;
-}
-
-.brutx-calendar .vc-container .vc-day {
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-</style>

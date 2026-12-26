@@ -2,6 +2,7 @@ import { cva } from 'class-variance-authority'
 import { clsx, type ClassValue } from 'clsx'
 import { brutalSurfacePress } from './brutal-interaction-variants'
 import { cn } from './utils'
+import './calendar-grid.css'
 
 const calendarDayVariants = cva([
     'relative flex cursor-pointer border-3 font-semibold',

@@ -327,53 +327,10 @@ function getDayEvents(day: { date?: Date; startDate?: Date }) {
 </template>
 
 <style>
-/* 提高特异性以替代 !important，允许下游覆盖 */
-.brutx-calendar .brutal-selected {
-    background-color: var(--brutal-primary, #FF6B6B);
-    border: 3px solid var(--brutal-border-color, #000000);
-    border-radius: var(--brutal-radius, 0px);
-    box-shadow: var(--brutal-shadow-offset-x, 4px) var(--brutal-shadow-offset-y, 4px) 0 var(--brutal-shadow-color, #000000);
-}
-
-.brutx-calendar .brutal-selected-content {
-    color: var(--brutal-primary-foreground, #000000);
-    font-weight: 900;
-}
-
-.brutx-calendar .brutal-range {
-    background-color: var(--brutal-accent, #FFE66D);
-    border-radius: var(--brutal-radius, 0px);
-}
-
-.brutx-calendar .brutal-range-content {
-    color: var(--brutal-accent-foreground, #000000);
-}
-
-.brutx-calendar {
-    --vc-color: var(--brutal-fg, #000000);
-    --vc-bg: var(--brutal-bg, #ffffff);
-    --vc-border: var(--brutal-border-color, #000000);
-    --vc-rounded-lg: var(--brutal-radius, 0px);
-    --vc-rounded-full: var(--brutal-radius, 0px);
-    --vc-highlight-solid-bg: var(--brutal-primary, #FF6B6B);
-    --vc-highlight-light-bg: var(--brutal-accent, #FFE66D);
-    --vc-highlight-outline-bg: var(--brutal-bg, #ffffff);
-    --vc-highlight-outline-border: var(--brutal-border-color, #000000);
-    --vc-highlight-solid-content-color: var(--brutal-primary-foreground, #000000);
-    --vc-highlight-light-content-color: var(--brutal-accent-foreground, #000000);
-    --vc-highlight-outline-content-color: var(--brutal-fg, #000000);
-}
-
 .brutx-calendar.vc-container {
     background: var(--brutal-bg, #ffffff);
     color: var(--brutal-fg, #000000);
     border: var(--brutal-border-width, 3px) solid var(--brutal-border-color, #000000);
-}
-
-.brutx-calendar .vc-container {
-    background: var(--brutal-bg, #ffffff);
-    color: var(--brutal-fg, #000000);
-    border: none;
 }
 
 .brutx-calendar .vc-pane-container,
@@ -387,57 +344,8 @@ function getDayEvents(day: { date?: Date; startDate?: Date }) {
     color: var(--brutal-fg, #000000);
 }
 
-.brutx-calendar .vc-day-layer.vc-day-box-center-center {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.brutx-calendar .vc-highlights .vc-highlight,
-.brutx-calendar .vc-highlight-bg-solid,
-.brutx-calendar .vc-highlight-bg-light,
-.brutx-calendar .vc-highlight-bg-outline {
-    border-radius: var(--brutal-radius, 0px);
-}
-
-.brutx-calendar .vc-title {
-    font-weight: 900;
-    font-size: 0.75rem;
-    letter-spacing: -0.025em;
-    text-transform: uppercase;
-    color: var(--brutal-fg, #000000);
-    background: none;
-    border: none;
-    padding: 0;
-}
-
-.brutx-calendar .vc-title:hover {
-    color: var(--brutal-primary, #FF6B6B);
-}
-
 fieldset:disabled > .brutx-calendar :is(.vc-title, .vc-day-content) {
     pointer-events: none;
-}
-
-.brutx-calendar .vc-weekday {
-    font-weight: 900;
-    font-size: 0.625rem;
-    text-transform: uppercase;
-    color: var(--brutal-fg, #000000);
-    padding: 0.25rem 0;
-    border-bottom: 3px solid var(--brutal-border-color, #000000);
-}
-
-.brutx-calendar .vc-pane,
-.brutx-calendar .vc-weeks {
-    min-width: 0;
-}
-
-.brutx-calendar .vc-day {
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
 }
 
 /* 卡片模式下整行共享事件内容撑开的高度。 */

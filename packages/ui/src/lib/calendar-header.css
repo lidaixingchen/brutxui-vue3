@@ -1,3 +1,49 @@
+:is(.brutx-calendar.vc-container, .brutx-calendar .vc-container) {
+    --brutx-calendar-arrow-size: 1.5rem;
+    --brutx-calendar-header-gap: 0.25rem;
+}
+
+.brutx-calendar .vc-header {
+    height: auto;
+    min-height: calc(var(--brutx-calendar-arrow-size) + var(--brutal-shadow-offset-y, 4px));
+    padding-inline: var(--brutx-calendar-header-gap);
+    column-gap: 0;
+}
+
+/* 翻月按钮和标题在两层独立网格中。标题为按钮及其阴影预留空间，月份长度不参与面板宽度计算。 */
+.brutx-calendar .vc-pane .vc-header {
+    padding-inline: calc(var(--brutx-calendar-arrow-size) + 2 * var(--brutx-calendar-header-gap) + var(--brutal-shadow-offset-x, 4px));
+    contain: inline-size;
+    contain-intrinsic-inline-size: 6rem;
+}
+
+.brutx-calendar .vc-title-wrapper,
+.brutx-calendar .vc-title > span {
+    min-width: 0;
+}
+
+.brutx-calendar .vc-header .vc-title {
+    justify-content: center;
+    max-width: 100%;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--brutal-fg, #000000);
+    font-size: 0.75rem;
+    font-weight: 900;
+    letter-spacing: -0.025em;
+    text-align: center;
+    text-transform: uppercase;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.brutx-calendar .vc-header .vc-title:enabled:hover {
+    opacity: 1;
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+}
+
 :is(.brutx-calendar.vc-container, .brutx-calendar .vc-container) .vc-arrow {
     --brutx-calendar-lift: 1px;
     --brutx-calendar-control-shadow: var(--brutal-shadow-offset-x, 4px) var(--brutal-shadow-offset-y, 4px) 0 var(--brutal-shadow-color, #000000);
@@ -6,8 +52,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 1.5rem;
-    height: 1.5rem;
+    width: var(--brutx-calendar-arrow-size);
+    height: var(--brutx-calendar-arrow-size);
     border: var(--brutal-border-width, 3px) solid var(--brutal-border-color, #000000);
     border-radius: var(--brutal-radius, 0px);
     background-color: var(--brutal-bg, #ffffff);

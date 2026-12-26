@@ -162,7 +162,8 @@ export const datePickerShortcutVariants = cva(
 )
 
 export const datePickerFooterVariants = cva([
-    'flex items-center justify-end gap-2 p-3',
+    'flex flex-wrap items-center justify-end gap-2 px-2 py-3',
+    '[&>button]:px-2',
     'border-t-3 border-brutal',
 ])
 
