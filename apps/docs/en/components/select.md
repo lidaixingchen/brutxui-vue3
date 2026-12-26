@@ -205,8 +205,9 @@ The unified Select props, events, and slots are listed above. When composing ato
 ## Accessibility
 
 - Press `Space` or `Enter` to open the list. The up and down arrows move between enabled options. `Home` and `End` jump to the first and last enabled options. Press `Enter` to confirm or `Escape` to close.
-- A stationary mouse pointer keeps keyboard focus on the current option. After scrolling with the wheel, press `↓` to focus the first visible enabled option or `↑` to focus the last one.
-- When the list or an option has focus, `SelectContent` handles the up and down arrows, `Home` and `End` within the list. Listen for these keys with `@keydown` on `SelectContent` or a capture listener on the document. Call `event.preventDefault()` to supply your own navigation.
+- A stationary mouse pointer keeps keyboard focus on the current option. Scrolling with the wheel, `PageUp` or `PageDown` moves focus to the list. Press `↓` to focus the first visible enabled option or `↑` to focus the last one.
+- If every option is disabled or only a message is shown, the arrows scroll by line, `PageUp` and `PageDown` scroll by page, and `Home` and `End` reach the start and end of the content.
+- When the list or an option has focus, `SelectContent` handles the up and down arrows, `Home`, `End`, `PageUp` and `PageDown` within the list. Listen for these keys with `@keydown` on `SelectContent` or a capture listener on the document. Call `event.preventDefault()` to supply your own navigation.
 - The trigger uses `aria-controls` to reference the list and `aria-expanded` to report its state. Each option exposes selection and availability through `aria-selected` and `aria-disabled`.
 - **Focus Management**: Focus is trapped within the dropdown when open; focus returns to the trigger when closed
 - **Name association**: Use `id` to associate the built-in trigger with a `Label` `for` attribute. Name priority is `ariaLabelledby`, `ariaLabel`, associated visible `Label`, then the current placeholder. The placeholder is exposed through the native `title` fallback, which also shows the browser hover tooltip. With a custom `trigger` slot, bind the ID and ARIA naming attributes on the slot content.

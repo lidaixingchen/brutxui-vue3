@@ -8,7 +8,7 @@ import {
 } from 'reka-ui'
 import { cn } from '@/lib/utils'
 import { useLocale } from '@/composables/useLocale'
-import { getComputedStyle, getMutationObserverCtor, getResizeObserverCtor } from '@/lib/env'
+import { getMutationObserverCtor, getResizeObserverCtor } from '@/lib/env'
 import SelectScrollUpButton from './SelectScrollUpButton.vue'
 import SelectScrollDownButton from './SelectScrollDownButton.vue'
 import {
@@ -16,6 +16,7 @@ import {
     selectContentPositionVariants,
     selectViewportPositionVariants,
 } from './select-variants'
+import { createSelectNavigation, enabledOptionSelector } from './select-navigation'
 import { handleOptionLeave, handleOptionMove, handleScrollButtonMove, observeSelectPointer } from './select-pointer'
 import { useFloatingOverlay } from '@/lib/overlay-layer'
 
@@ -34,8 +35,9 @@ const props = withDefaults(defineProps<SelectContentProps>(), {
 const { t } = useLocale()
 const rootContext = injectSelectRootContext()
 const viewportRef = useTemplateRef('viewport')
-const enabledOptionSelector = '[role="option"]:not([data-disabled], [aria-disabled="true"])'
 const scrollRange = ref<number>()
+const browsingOnly = ref(false)
+const showScrollButtons = computed(() => !browsingOnly.value && scrollRange.value !== 0)
 const openedWithoutOptions = ref(false)
 let checkInitialOpen = rootContext.open.value
 const contentPosition = computed(() => openedWithoutOptions.value ? 'popper' : props.position)
@@ -79,71 +81,7 @@ function handleCloseAutoFocus(event: Event) {
     if (rootContext.open.value) event.preventDefault()
 }
 
-function revealOption(viewport: HTMLElement, option: HTMLElement) {
-    if (!rootContext.open.value || option.ownerDocument.activeElement !== option) return
-    const row = option.getBoundingClientRect()
-    const bounds = viewport.getBoundingClientRect()
-    const room = bounds.height - row.height
-    if (room < 0 || (row.top >= bounds.top && row.bottom <= bounds.bottom)) return
-    const style = getComputedStyle(viewport)
-    if (!style) return
-    // 留出列表边距，让到达首尾时对应的滚动箭头也能收起。
-    if (row.top < bounds.top) {
-        const padding = Number.parseFloat(style.paddingTop)
-        viewport.scrollTop -= Math.ceil(bounds.top - row.top + Math.min(padding, room))
-    } else if (row.bottom > bounds.bottom) {
-        const padding = Number.parseFloat(style.paddingBottom)
-        viewport.scrollTop += Math.ceil(row.bottom - bounds.bottom + Math.min(padding, room))
-    }
-}
-
-function handleWheel(event: WheelEvent) {
-    if (event.defaultPrevented || !event.deltaY || event.ctrlKey || event.shiftKey || event.metaKey) return
-    const viewport = getViewport()
-    if (!viewport || !viewport.contains(event.target as Node)) return
-    const active = viewport.ownerDocument.activeElement
-    if (!active?.matches(enabledOptionSelector) || !viewport.contains(active)) return
-    const canScroll = event.deltaY < 0
-        ? viewport.scrollTop > 0
-        : viewport.scrollTop + viewport.clientHeight < viewport.scrollHeight
-
-    // 滚动箭头可能在 scroll 事件前挂载并拉回焦点行，先把焦点交给列表。
-    if (canScroll) viewport.closest<HTMLElement>('[role="listbox"]')?.focus({ preventScroll: true })
-}
-
-function handleOptionNavigation(event: KeyboardEvent) {
-    const { key, target } = event
-    if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(key)) return
-    const viewport = getViewport()
-    if (!(target instanceof HTMLElement) || !viewport) return
-    const onList = target === viewport.closest('[role="listbox"]')
-    if (!onList && !(target.matches(enabledOptionSelector) && viewport.contains(target))) return
-
-    // 原语会在定时器中移动焦点。当前按键内完成导航，保证紧随其后的确认键落在新选项上。
-    event.stopImmediatePropagation()
-    if (event.defaultPrevented || event.isComposing) return
-    event.preventDefault()
-    const options = Array.from(viewport.querySelectorAll<HTMLElement>(enabledOptionSelector))
-    if (key === 'ArrowUp' || key === 'End') options.reverse()
-    const jump = key === 'Home' || key === 'End'
-    let start = jump ? 0 : options.indexOf(target) + 1
-    if (onList && !jump) {
-        const bounds = viewport.getBoundingClientRect()
-        start = options.findIndex(option => {
-            const row = option.getBoundingClientRect()
-            return key === 'ArrowDown' ? row.top >= bounds.top : row.bottom <= bounds.bottom
-        })
-        if (start < 0) start = options.length - 1
-    }
-    for (const option of options.slice(start)) {
-        option.focus()
-        if (option.ownerDocument.activeElement !== option) continue
-        // 部分可见的行可能不会触发原生滚动。先露出整行，再按滚动箭头切换后的空间校正。
-        revealOption(viewport, option)
-        option.ownerDocument.defaultView?.requestAnimationFrame(() => revealOption(viewport, option))
-        break
-    }
-}
+const { handleWheel, handleOptionNavigation, revealOption } = createSelectNavigation(getViewport, () => rootContext.open.value)
 
 watch([rootContext.open, viewportRef], ([open, viewportPrimitive], _, onCleanup) => {
     const Observer = getMutationObserverCtor()
@@ -202,16 +140,16 @@ watch([rootContext.open, viewportRef], ([open, viewportPrimitive], _, onCleanup)
     })
     resize?.observe(viewport)
 
-    let hadOptions = Boolean(viewport.querySelector(enabledOptionSelector))
-    if (!hadOptions && (doc.activeElement === doc.body || doc.activeElement === rootContext.triggerElement.value)) {
+    browsingOnly.value = !viewport.querySelector(enabledOptionSelector)
+    if (browsingOnly.value && (doc.activeElement === doc.body || doc.activeElement === rootContext.triggerElement.value)) {
         listbox.focus({ preventScroll: true })
     }
     const observer = new Observer((records) => {
         if (!rootContext.open.value || !viewport.isConnected) return
         if (records.some(record => record.type !== 'attributes')) measureScrollRange()
         const firstOption = viewport.querySelector<HTMLElement>(enabledOptionSelector)
-        const wasEmpty = !hadOptions
-        hadOptions = Boolean(firstOption)
+        const wasEmpty = browsingOnly.value
+        browsingOnly.value = !firstOption
 
         const active = doc.activeElement
         const waitingForOptions = wasEmpty && (active === rootContext.triggerElement.value || active === listbox || active === viewport)
@@ -239,6 +177,7 @@ watch([rootContext.open, viewportRef], ([open, viewportPrimitive], _, onCleanup)
         resize?.disconnect()
         if (measureFrame !== undefined) view?.cancelAnimationFrame(measureFrame)
         scrollRange.value = undefined
+        browsingOnly.value = false
         doc.removeEventListener('focusin', trackFocus, true)
         viewport.removeEventListener('focusout', releaseBlurredOption)
     })
@@ -257,6 +196,8 @@ const contentClasses = computed(() =>
 const viewportClasses = computed(() =>
     cn(
         'p-1',
+        // 滚动箭头依赖可用选项计算步长，纯浏览时由视区提供滚动条。
+        browsingOnly.value && 'scrollbar-brutal [scrollbar-width:auto]! [&::-webkit-scrollbar]:block!',
         selectViewportPositionVariants({ position: contentPosition.value }),
         contentPosition.value === 'popper' &&
             'h-[var(--reka-select-trigger-height,auto)] w-full'
@@ -281,13 +222,15 @@ const scrollButtonClass = 'h-6 max-h-[calc((var(--reka-select-content-available-
             @wheel.passive="handleWheel"
         >
             <SelectScrollUpButton
-                v-if="scrollRange !== 0"
+                v-if="showScrollButtons"
                 data-select-scroll="up"
                 :class="scrollButtonClass"
                 @pointermove.capture="handleScrollButtonMove"
             />
             <SelectViewportPrimitive
                 ref="viewport"
+                :role="scrollRange ? 'group' : 'presentation'"
+                :tabindex="scrollRange ? 0 : undefined"
                 :class="viewportClasses"
                 @pointermove.capture="handleOptionMove"
                 @pointerleave.capture="handleOptionLeave"
@@ -295,7 +238,7 @@ const scrollButtonClass = 'h-6 max-h-[calc((var(--reka-select-content-available-
                 <slot />
             </SelectViewportPrimitive>
             <SelectScrollDownButton
-                v-if="scrollRange !== 0"
+                v-if="showScrollButtons"
                 :key="scrollRange"
                 data-select-scroll="down"
                 :class="scrollButtonClass"

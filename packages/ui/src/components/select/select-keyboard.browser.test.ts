@@ -206,6 +206,71 @@ describe('Select 连续按键', () => {
         }).toBe(true)
     })
 
+    it.each(['disabled', 'description'] as const)('只有只读内容时浏览完整列表并保留原值（%s）', async kind => {
+        await page.viewport(SHORT_VIEWPORT.width, SHORT_VIEWPORT.height)
+        const disabled = kind === 'disabled'
+        const update = vi.fn()
+        mounted = mount(Select, {
+            props: {
+                options: disabled ? options.map(item => ({ ...item, disabled: true })) : [],
+                emptyText: options.map(item => item.label).join('，').repeat(options.length),
+                modelValue: disabled ? options[0].value : undefined,
+                'onUpdate:modelValue': update,
+            },
+        })
+        const trigger = page.getByRole('combobox', { includeHidden: true })
+        trigger.element().focus()
+        await userEvent.keyboard('{Enter}')
+        const panel = page.getByRole('listbox')
+        await expect.element(panel).toHaveFocus()
+        const viewport = panel.element().querySelector<HTMLElement>('[data-reka-select-viewport]')!
+        await expect.poll(() => viewport.scrollHeight > viewport.clientHeight).toBe(true)
+        await userEvent.keyboard('{ArrowDown}')
+        await expect.poll(() => viewport.scrollTop).toBeGreaterThan(0)
+        const previous = viewport.scrollTop
+        await userEvent.keyboard('{PageDown}')
+        expect(viewport.scrollTop).toBeGreaterThan(previous)
+        await userEvent.keyboard('{End}')
+        expect(viewport.scrollTop + viewport.clientHeight).toBeGreaterThanOrEqual(viewport.scrollHeight)
+        expect(panel.element().querySelector('[data-select-scroll]')).toBeNull()
+        expect(getComputedStyle(viewport).scrollbarWidth).toBe('auto')
+        await userEvent.keyboard('{ArrowUp}{PageUp}')
+        expect(viewport.scrollTop + viewport.clientHeight).toBeLessThan(viewport.scrollHeight)
+        await userEvent.keyboard('{Home}{Enter}')
+        expect(viewport.scrollTop).toBe(0)
+        expect(panel.element()).toHaveFocus()
+        expect(update).not.toHaveBeenCalled()
+        await userEvent.keyboard('{Escape}')
+        await expect.element(trigger).toHaveFocus()
+    })
+
+    it('翻页浏览后按回车保留原值，方向键从可见区域继续选择', async () => {
+        await page.viewport(SHORT_VIEWPORT.width, SHORT_VIEWPORT.height)
+        const update = vi.fn()
+        mounted = mount(Select, { props: { options, 'onUpdate:modelValue': update } })
+        const trigger = page.getByRole('combobox', { includeHidden: true })
+        trigger.element().focus()
+        await userEvent.keyboard('{Enter}')
+        const panel = page.getByRole('listbox')
+        await expect.element(page.getByRole('option', { name: options[0].label, exact: true })).toHaveFocus()
+        const viewport = panel.element().querySelector<HTMLElement>('[data-reka-select-viewport]')!
+        await userEvent.keyboard('{PageDown}{Enter}')
+        await expect.element(panel).toHaveFocus()
+        expect(update).not.toHaveBeenCalled()
+        expect(viewport.scrollTop).toBeGreaterThan(0)
+        await expect.poll(() => viewport.previousElementSibling?.getAttribute('aria-hidden')).toBe('true')
+        const bounds = viewport.getBoundingClientRect()
+        const next = Array.from(viewport.querySelectorAll<HTMLElement>('[role="option"]')).find(el => {
+            const box = el.getBoundingClientRect()
+            return box.top >= bounds.top && box.bottom <= bounds.bottom
+        })!
+        await userEvent.keyboard('{ArrowDown}')
+        await expect.element(next).toHaveFocus()
+        await userEvent.keyboard('{Enter}')
+        expect(update).toHaveBeenCalledExactlyOnceWith(options.find(item => item.label === next.textContent?.trim())!.value)
+        await expect.element(trigger).toHaveFocus()
+    })
+
     it('横屏放大字号时在两个滚动箭头之间仍能读完当前选项', async () => {
         await page.viewport(SHORT_VIEWPORT.width, SHORT_VIEWPORT.height)
         document.documentElement.style.fontSize = '24px'

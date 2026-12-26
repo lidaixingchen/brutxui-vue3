@@ -1058,6 +1058,7 @@
       "SelectScrollUpButton.vue",
       "SelectSeparator.vue",
       "SelectTrigger.vue",
+      "select-navigation.ts",
       "select-pointer.ts",
       "select-variants.ts",
       "types.ts"
