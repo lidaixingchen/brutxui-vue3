@@ -32,30 +32,40 @@ The instance method `validateField(path)` and vee-validate's form-context field 
 
 ```vue
 <script setup>
+import { ref } from 'vue'
 import { toTypedSchema } from '@vee-validate/zod'
 import { z } from 'zod'
 import { Form, FormField, FormItem, FormLabel, FormControl, FormDescription, FormMessage } from 'brutx-ui-vue/form'
 import { Input, Button } from 'brutx-ui-vue'
 
+const submitted = ref(false)
+const initialValues = { username: '', email: '' }
+const minLength = 2
+const maxLength = 50
 const schema = toTypedSchema(z.object({
-    username: z.string().min(2).max(50),
+    username: z.string().trim().min(minLength).max(maxLength),
     email: z.string().email(),
 }))
-
-function onSubmit(values) {
-    console.log('Form submitted:', values)
-}
 </script>
 
 <template>
-    <Form :validation-schema="schema" @submit="onSubmit">
+    <Form
+        :initial-values="initialValues"
+        :validation-schema="schema"
+        label-position="top"
+        autocomplete="off"
+        novalidate
+        @submit="submitted = true"
+        @input="submitted = false"
+        @reset="submitted = false"
+    >
         <FormField name="username" v-slot="{ componentField }">
             <FormItem>
                 <FormLabel>Username</FormLabel>
                 <FormControl>
-                    <Input v-bind="componentField" placeholder="Enter username" />
+                    <Input v-bind="componentField" required placeholder="Brutx" />
                 </FormControl>
-                <FormDescription>This is your public display name.</FormDescription>
+                <FormDescription>{{ minLength }} to {{ maxLength }} characters</FormDescription>
                 <FormMessage />
             </FormItem>
         </FormField>
@@ -64,13 +74,16 @@ function onSubmit(values) {
             <FormItem>
                 <FormLabel>Email</FormLabel>
                 <FormControl>
-                    <Input v-bind="componentField" type="email" placeholder="you@example.com" />
+                    <Input v-bind="componentField" type="email" required placeholder="a@demo.test" />
                 </FormControl>
+                <FormDescription>Use a sample email. This preview runs locally.</FormDescription>
                 <FormMessage />
             </FormItem>
         </FormField>
 
         <Button type="submit" variant="primary">Submit</Button>
+        <Button type="reset" variant="outline">Reset</Button>
+        <p role="status">{{ submitted ? 'Validation passed. No data was sent.' : '' }}</p>
     </Form>
 </template>
 ```
@@ -85,38 +98,36 @@ When steps are reordered, the wizard preserves the active step, completion statu
 <script setup>
 import { ref } from 'vue'
 import { FormWizard } from 'brutx-ui-vue/form'
-import type { FormStep } from 'brutx-ui-vue/form'
 import { Input } from 'brutx-ui-vue'
 
-const values = ref({})
+const values = ref({ name: '', address: '' })
+const completed = ref(false)
 
 const steps = [
     { id: 'personal', title: 'Personal Info' },
     { id: 'address', title: 'Address' },
     { id: 'review', title: 'Review' },
 ]
-
-function onComplete(finalValues) {
-    console.log('Submitted:', finalValues)
-}
 </script>
 
 <template>
     <FormWizard
         v-model="values"
         :steps="steps"
-        @complete="onComplete"
+        @complete="completed = true"
+        @input="completed = false"
     >
         <template #step-personal>
-            <Input v-model="values.name" placeholder="Name" />
+            <Input v-model="values.name" aria-label="Name" placeholder="Name" />
         </template>
         <template #step-address>
-            <Input v-model="values.address" placeholder="Address" />
+            <Input v-model="values.address" aria-label="Address" placeholder="Address" />
         </template>
         <template #step-review>
-            <p>Review info: {{ values }}</p>
+            <p>{{ values.name }} · {{ values.address }}</p>
         </template>
     </FormWizard>
+    <p role="status">{{ completed ? 'All steps completed.' : '' }}</p>
 </template>
 ```
 

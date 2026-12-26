@@ -31,45 +31,58 @@ pnpm add 'vee-validate@^4.15.1' '@vee-validate/zod@^4.15.1' 'zod@^3.24.0'
 
 ```vue
 <script setup>
+import { ref } from 'vue'
 import { toTypedSchema } from '@vee-validate/zod'
 import { z } from 'zod'
 import { Form, FormField, FormItem, FormLabel, FormControl, FormDescription, FormMessage } from 'brutx-ui-vue/form'
 import { Input, Button } from 'brutx-ui-vue'
 
+const submitted = ref(false)
+const initialValues = { username: '', email: '' }
+const minLength = 2
+const maxLength = 50
 const schema = toTypedSchema(z.object({
-    username: z.string().min(2).max(50),
-    email: z.string().email(),
+    username: z.string().trim().min(minLength, '用户名太短').max(maxLength, '用户名太长'),
+    email: z.string().email('请输入有效的邮箱地址'),
 }))
-
-function onSubmit(values) {
-    console.log('Form submitted:', values)
-}
 </script>
 
 <template>
-    <Form :validation-schema="schema" @submit="onSubmit">
+    <Form
+        :initial-values="initialValues"
+        :validation-schema="schema"
+        label-position="top"
+        autocomplete="off"
+        novalidate
+        @submit="submitted = true"
+        @input="submitted = false"
+        @reset="submitted = false"
+    >
         <FormField name="username" v-slot="{ componentField }">
             <FormItem>
-                <FormLabel>Username</FormLabel>
+                <FormLabel>用户名</FormLabel>
                 <FormControl>
-                    <Input v-bind="componentField" placeholder="Enter username" />
+                    <Input v-bind="componentField" required placeholder="Brutx" />
                 </FormControl>
-                <FormDescription>This is your public display name.</FormDescription>
+                <FormDescription>{{ minLength }} 至 {{ maxLength }} 个字符</FormDescription>
                 <FormMessage />
             </FormItem>
         </FormField>
 
         <FormField name="email" v-slot="{ componentField }">
             <FormItem>
-                <FormLabel>Email</FormLabel>
+                <FormLabel>邮箱</FormLabel>
                 <FormControl>
-                    <Input v-bind="componentField" type="email" placeholder="you@example.com" />
+                    <Input v-bind="componentField" type="email" required placeholder="a@demo.test" />
                 </FormControl>
+                <FormDescription>仅在本页校验，请使用示例邮箱。</FormDescription>
                 <FormMessage />
             </FormItem>
         </FormField>
 
-        <Button type="submit" variant="primary">Submit</Button>
+        <Button type="submit" variant="primary">提交</Button>
+        <Button type="reset" variant="outline">重置</Button>
+        <p role="status">{{ submitted ? '校验通过，数据未发送。' : '' }}</p>
     </Form>
 </template>
 ```
@@ -84,38 +97,36 @@ function onSubmit(values) {
 <script setup>
 import { ref } from 'vue'
 import { FormWizard } from 'brutx-ui-vue/form'
-import type { FormStep } from 'brutx-ui-vue/form'
 import { Input } from 'brutx-ui-vue'
 
-const values = ref({})
+const values = ref({ name: '', address: '' })
+const completed = ref(false)
 
 const steps = [
     { id: 'personal', title: '个人信息' },
     { id: 'address', title: '地址' },
     { id: 'review', title: '确认' },
 ]
-
-function onComplete(finalValues) {
-    console.log('提交:', finalValues)
-}
 </script>
 
 <template>
     <FormWizard
         v-model="values"
         :steps="steps"
-        @complete="onComplete"
+        @complete="completed = true"
+        @input="completed = false"
     >
         <template #step-personal>
-            <Input v-model="values.name" placeholder="姓名" />
+            <Input v-model="values.name" aria-label="姓名" placeholder="姓名" />
         </template>
         <template #step-address>
-            <Input v-model="values.address" placeholder="地址" />
+            <Input v-model="values.address" aria-label="地址" placeholder="地址" />
         </template>
         <template #step-review>
-            <p>确认信息：{{ values }}</p>
+            <p>{{ values.name }} · {{ values.address }}</p>
         </template>
     </FormWizard>
+    <p role="status">{{ completed ? '步骤已完成。' : '' }}</p>
 </template>
 ```
 
