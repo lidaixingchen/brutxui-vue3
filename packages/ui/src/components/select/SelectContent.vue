@@ -15,6 +15,7 @@ import {
     selectContentPositionVariants,
     selectViewportPositionVariants,
 } from './select-variants'
+import { handleOptionLeave, handleOptionMove, handleScrollButtonMove, observeSelectPointer } from './select-pointer'
 import { useFloatingOverlay } from '@/lib/overlay-layer'
 
 defineOptions({ inheritAttrs: false })
@@ -44,6 +45,10 @@ const { style: overlayLayerStyle, ref: floatingLayerRef } = useFloatingOverlay('
 function getViewport() {
     return viewportRef.value?.$el as HTMLElement | undefined
 }
+
+watch(() => rootContext.triggerElement.value?.ownerDocument, (doc, _, onCleanup) => {
+    if (doc) onCleanup(observeSelectPointer(doc))
+}, { immediate: true })
 
 watch(rootContext.open, (open) => {
     checkInitialOpen = false
@@ -76,11 +81,27 @@ function revealOption(viewport: HTMLElement, option: HTMLElement) {
     }
 }
 
+function handleWheel(event: WheelEvent) {
+    if (event.defaultPrevented || !event.deltaY || event.ctrlKey || event.shiftKey || event.metaKey) return
+    const viewport = getViewport()
+    if (!viewport || !viewport.contains(event.target as Node)) return
+    const active = viewport.ownerDocument.activeElement
+    if (!active?.matches(enabledOptionSelector) || !viewport.contains(active)) return
+    const canScroll = event.deltaY < 0
+        ? viewport.scrollTop > 0
+        : viewport.scrollTop + viewport.clientHeight < viewport.scrollHeight
+
+    // 滚动箭头可能在 scroll 事件前挂载并拉回焦点行，先把焦点交给列表。
+    if (canScroll) viewport.closest<HTMLElement>('[role="listbox"]')?.focus({ preventScroll: true })
+}
+
 function handleOptionNavigation(event: KeyboardEvent) {
     const { key, target } = event
     if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(key)) return
     const viewport = getViewport()
-    if (!(target instanceof HTMLElement) || !target.matches(enabledOptionSelector) || !viewport?.contains(target)) return
+    if (!(target instanceof HTMLElement) || !viewport) return
+    const onList = target === viewport.closest('[role="listbox"]')
+    if (!onList && !(target.matches(enabledOptionSelector) && viewport.contains(target))) return
 
     // 原语会在定时器中移动焦点。当前按键内完成导航，保证紧随其后的确认键落在新选项上。
     event.stopImmediatePropagation()
@@ -88,7 +109,16 @@ function handleOptionNavigation(event: KeyboardEvent) {
     event.preventDefault()
     const options = Array.from(viewport.querySelectorAll<HTMLElement>(enabledOptionSelector))
     if (key === 'ArrowUp' || key === 'End') options.reverse()
-    const start = key === 'Home' || key === 'End' ? 0 : options.indexOf(target) + 1
+    const jump = key === 'Home' || key === 'End'
+    let start = jump ? 0 : options.indexOf(target) + 1
+    if (onList && !jump) {
+        const bounds = viewport.getBoundingClientRect()
+        start = options.findIndex(option => {
+            const row = option.getBoundingClientRect()
+            return key === 'ArrowDown' ? row.top >= bounds.top : row.bottom <= bounds.bottom
+        })
+        if (start < 0) start = options.length - 1
+    }
     for (const option of options.slice(start)) {
         option.focus()
         if (option.ownerDocument.activeElement !== option) continue
@@ -200,12 +230,18 @@ const scrollButtonClass = 'h-6 max-h-[calc((var(--reka-select-content-available-
             :style="[overlayLayerStyle, $attrs.style]"
             @close-auto-focus="handleCloseAutoFocus"
             @keydown="handleOptionNavigation"
+            @wheel.passive="handleWheel"
         >
-            <SelectScrollUpButton :class="scrollButtonClass" />
-            <SelectViewportPrimitive ref="viewport" :class="viewportClasses">
+            <SelectScrollUpButton :class="scrollButtonClass" @pointermove.capture="handleScrollButtonMove" />
+            <SelectViewportPrimitive
+                ref="viewport"
+                :class="viewportClasses"
+                @pointermove.capture="handleOptionMove"
+                @pointerleave.capture="handleOptionLeave"
+            >
                 <slot />
             </SelectViewportPrimitive>
-            <SelectScrollDownButton :class="scrollButtonClass" />
+            <SelectScrollDownButton :class="scrollButtonClass" @pointermove.capture="handleScrollButtonMove" />
         </SelectContentPrimitive>
     </SelectPortalPrimitive>
 </template>

@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, nextTick } from 'vue'
 import { mount } from '@/test/browser-mount'
 import SelectTestFixture from '@/test/fixtures/SelectTestFixture.vue'
 import Select from './Select.vue'
@@ -37,6 +37,148 @@ function pressKey(key: string) {
 }
 
 describe('Select 连续按键', () => {
+    it.each([
+        { direction: '上', parked: '挂载后' },
+        { direction: '下', parked: '挂载后' },
+        { direction: '上', parked: '挂载前' },
+    ])('鼠标在$parked停住，向$direction滚动箭头出现时保持选项焦点，移动后才滚动', async ({ direction, parked }) => {
+        await page.viewport(SHORT_VIEWPORT.width, SHORT_VIEWPORT.height)
+        const current = options[Math.floor(options.length / 2)]
+        mounted = mount(Select, { props: { options, modelValue: current.value } })
+        const trigger = page.getByRole('combobox')
+        const point = { clientX: innerWidth / 2, clientY: innerHeight / 2 }
+        function move(target: Element, clientX: number) {
+            target.dispatchEvent(new PointerEvent('pointermove', {
+                bubbles: true, pointerType: 'mouse', clientX, clientY: point.clientY,
+            }))
+        }
+        await expect.element(trigger).toBeVisible()
+        if (parked === '挂载后') move(document.body, point.clientX)
+        trigger.element().focus()
+        await userEvent.keyboard('{Enter}')
+        const option = page.getByRole('option', { name: current.label })
+        await expect.element(option).toHaveFocus()
+        const viewport = option.element().closest('[data-reka-select-viewport]')!
+        const arrow = () => direction === '上'
+            ? viewport.previousElementSibling
+            : viewport.parentElement?.querySelector('[data-reka-select-viewport] ~ [aria-hidden="true"]')
+        await expect.poll(() => arrow()?.getAttribute('aria-hidden')).toBe('true')
+        const button = arrow()!
+        const start = viewport.scrollTop
+        move(button, point.clientX)
+        expect(option.element()).toHaveFocus()
+        move(button, point.clientX + 1)
+        await expect.poll(() => direction === '上' ? viewport.scrollTop < start : viewport.scrollTop > start).toBe(true)
+        button.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }))
+    })
+
+    it('Home 后静止鼠标下方换行，按 Enter 提交键盘选中的值', async () => {
+        const update = vi.fn()
+        const [first, disabled, current] = options
+        mounted = mount(Select, {
+            props: {
+                options: [first, { ...disabled, disabled: true }, current],
+                modelValue: current.value,
+                'onUpdate:modelValue': update,
+            },
+        })
+        const trigger = page.getByRole('combobox')
+        await expect.element(trigger).toBeVisible()
+        const move = () => new PointerEvent('pointermove', {
+            bubbles: true, cancelable: true, pointerType: 'mouse', clientX: innerWidth / 2, clientY: innerHeight / 2,
+        })
+        document.body.dispatchEvent(move())
+        trigger.element().focus()
+        await userEvent.keyboard('{Enter}')
+        await expect.element(page.getByRole('option', { name: current.label })).toHaveFocus()
+        await userEvent.keyboard('{Home}')
+        const target = page.getByRole('option', { name: first.label })
+        await expect.element(target).toHaveFocus()
+        page.getByRole('option', { name: disabled.label }).element().dispatchEvent(move())
+        await nextTick()
+        expect(target.element()).toHaveFocus()
+        await userEvent.keyboard('{Enter}')
+        expect(update).toHaveBeenCalledExactlyOnceWith(first.value)
+        await expect.element(trigger).toHaveFocus()
+    })
+
+    it('滚动使当前选项离开静止光标时，按键仍作用于该选项', async () => {
+        const update = vi.fn()
+        const current = options[Math.floor(options.length / 2)]
+        mounted = mount(Select, {
+            props: { options, modelValue: current.value, 'onUpdate:modelValue': update },
+        })
+        const trigger = page.getByRole('combobox')
+        trigger.element().focus()
+        await userEvent.keyboard('{Enter}')
+        const selected = page.getByRole('option', { name: current.label })
+        await expect.element(selected).toHaveFocus()
+        await userEvent.hover(selected)
+        const row = selected.element()
+        const viewport = row.closest('[data-reka-select-viewport]')!
+        expect(row.matches(':hover')).toBe(true)
+        viewport.scrollTop += row.getBoundingClientRect().height
+        await expect.poll(() => row.matches(':hover')).toBe(false)
+        expect(row).toHaveFocus()
+        await userEvent.keyboard('{ArrowDown}{Enter}')
+        expect(update).toHaveBeenCalledExactlyOnceWith(options[options.indexOf(current) + 1].value)
+    })
+
+    it('到达滚动边界、取消滚动或缩放页面时保留选项焦点', async () => {
+        mounted = mount(Select, { props: { options, modelValue: options[0].value } })
+        const trigger = page.getByRole('combobox')
+        trigger.element().focus()
+        await userEvent.keyboard('{Enter}')
+        const first = page.getByRole('option', { name: options[0].label, exact: true })
+        await expect.element(first).toHaveFocus()
+        const row = first.element()
+        const viewport = row.closest('[data-reka-select-viewport]')!
+        const distance = viewport.clientHeight
+        const canceled = new WheelEvent('wheel', { deltaY: distance, bubbles: true, cancelable: true })
+        canceled.preventDefault()
+        for (const wheel of [
+            new WheelEvent('wheel', { deltaY: -distance, bubbles: true }),
+            canceled,
+            new WheelEvent('wheel', { deltaY: distance, bubbles: true, ctrlKey: true }),
+        ]) {
+            row.dispatchEvent(wheel)
+            viewport.dispatchEvent(new Event('scroll'))
+            expect(row).toHaveFocus()
+        }
+    })
+
+    it.each(['ArrowDown', 'ArrowUp'])('滚轮浏览长列表后按 %s 从可见行继续选择', async key => {
+        await page.viewport(SHORT_VIEWPORT.width, SHORT_VIEWPORT.height)
+        const update = vi.fn()
+        mounted = mount(Select, {
+            props: { options, modelValue: options[0].value, 'onUpdate:modelValue': update },
+        })
+        const trigger = page.getByRole('combobox')
+        trigger.element().focus()
+        await userEvent.keyboard('{Enter}')
+        const first = page.getByRole('option', { name: options[0].label, exact: true })
+        await expect.element(first).toHaveFocus()
+        const viewport = first.element().closest<HTMLElement>('[data-reka-select-viewport]')!
+        const distance = viewport.clientHeight
+        const wheel = new WheelEvent('wheel', { deltaY: distance, bubbles: true, cancelable: true })
+        expect(first.element().dispatchEvent(wheel)).toBe(true)
+        viewport.scrollTop = distance
+        await expect.element(page.getByRole('listbox')).toHaveFocus()
+        await expect.poll(() => viewport.previousElementSibling?.getAttribute('aria-hidden')).toBe('true')
+        expect(viewport.scrollTop).toBe(distance)
+        const bounds = viewport.getBoundingClientRect()
+        const visible = Array.from(viewport.querySelectorAll<HTMLElement>('[role="option"]')).filter(item => {
+            const rect = item.getBoundingClientRect()
+            return rect.top >= bounds.top && rect.bottom <= bounds.bottom
+        })
+        const target = key === 'ArrowDown' ? visible[0] : visible.at(-1)!
+        pressKey(key)
+        expect(target).toHaveFocus()
+        await userEvent.keyboard('{Enter}')
+        expect(update).toHaveBeenCalledExactlyOnceWith(options.find(item => item.label === target.textContent?.trim())!.value)
+        await expect.element(trigger).toHaveFocus()
+    })
+
     it('横屏放大字号时在两个滚动箭头之间仍能读完当前选项', async () => {
         await page.viewport(SHORT_VIEWPORT.width, SHORT_VIEWPORT.height)
         document.documentElement.style.fontSize = '24px'
