@@ -168,7 +168,7 @@ export const COMPONENTS: Record<string, RegistryComponentMeta> = {
     'copy-to-clipboard': {
         titleZh: '复制按钮',
         category: 'utility',
-        dependencies: ['@lucide/vue'],
+        dependencies: ['reka-ui', '@lucide/vue'],
         description: 'Click-to-copy button with success feedback.',
     },
     countdown: {
