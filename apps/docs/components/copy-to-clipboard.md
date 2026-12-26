@@ -1,11 +1,11 @@
 ---
 title: CopyToClipboard 复制按钮
-description: 带有强烈触感和物理拟真反馈的复制按钮组件，能够一键复制指定文本。
+description: 复制指定文本，提示操作结果，支持自定义按钮文案和图标。
 ---
 
 # CopyToClipboard 复制按钮
 
-一键复制到剪贴板组件，当用户点击并成功复制时，按钮会在 2 秒内显示成功的物理压下状态及绿色徽标反馈。
+点击按钮将文本复制到剪贴板。成功或失败时，按钮默认显示两秒反馈。浏览器缺少剪贴板写入能力时，按钮自动禁用。
 
 ## 预览
 
@@ -25,7 +25,7 @@ import { CopyToClipboard } from 'brutx-ui-vue'
 </script>
 
 <template>
-    <CopyToClipboard text="pnpm install brutx-ui-vue" />
+    <CopyToClipboard text="pnpm add brutx-ui-vue" />
 </template>
 ```
 
@@ -73,9 +73,11 @@ import { CopyToClipboard } from 'brutx-ui-vue'
 
 | 尺寸 | 说明 |
 |------|------|
-| `sm` | 小尺寸，高度 `h-9`，内边距 `px-3`，字体 `text-sm` |
-| `default` | 默认尺寸，高度 `h-11`，内边距 `px-5`，字体 `text-base` |
-| `lg` | 大尺寸，高度 `h-14`，内边距 `px-7`，字体 `text-lg` |
+| `sm` | 小号，最小高度 `min-h-9`，字号 `text-sm` |
+| `default` | 中号，最小高度 `min-h-11`，字号 `text-base` |
+| `lg` | 大号，最小高度 `min-h-14`，字号 `text-lg` |
+
+长文案会在可用宽度内换行。中号和大号按钮还会在窄栏里缩小两侧留白。如需固定高度，可同时传入 `min-h-0` 和目标高度类，并检查各语言下最长的文案是否能完整显示。
 
 ```vue
 <script setup>
@@ -93,7 +95,7 @@ import { CopyToClipboard } from 'brutx-ui-vue'
 
 ## 组合式函数
 
-在自定义复制入口中，可从 `brutx-ui-vue` 或 `brutx-ui-vue/useClipboard` 导入 `useClipboard()`。返回类型 `UseClipboardReturn` 的只读 `state` 在 `idle`、`copied` 和 `failed` 之间切换，只读布尔值 `copied` 表示 `state` 是否为 `copied`。每次 `copy(text)` 返回的 Promise 都独立报告该次写入是否成功。
+在自定义复制入口中，可从 `brutx-ui-vue` 或 `brutx-ui-vue/useClipboard` 导入 `useClipboard()`。在组件内，`isSupported` 在挂载后反映剪贴板写入能力，首帧为 `false`。在组件外调用时会立即检测。返回类型 `UseClipboardReturn` 的只读 `state` 在 `idle`、`copied` 和 `failed` 之间切换，只读布尔值 `copied` 表示 `state` 是否为 `copied`。每次 `copy(text)` 返回的 Promise 都独立报告该次写入是否成功。
 
 ## API 参考
 
@@ -101,25 +103,12 @@ import { CopyToClipboard } from 'brutx-ui-vue'
 
 <ComponentApi name="copy-to-clipboard" />
 
-::: tip 复制失败反馈
-组件默认文案会在复制失败时切换为「复制失败」（可通过覆盖 locale `copyToClipboard.copyFailed` 自定义），并进入红色破坏态；屏幕阅读器经隐藏的 `role="status"` live region 播报成功/失败状态。每次发起复制时清空上一条反馈，界面只展示最近发起的尝试结果。成功和失败反馈的时长均由 `duration` 控制，到期后恢复默认内容。
+::: tip 复制结果
+默认失败文案来自语言包的 `copyToClipboard.copyFailed`。再次复制或更换 `text` 都会清空反馈，稍后才完成的旧写入不会覆盖新状态。最近一次操作的结果显示 `duration` 毫秒。
 :::
-
-```vue
-<script setup>
-import { CopyToClipboard } from 'brutx-ui-vue'
-</script>
-
-<template>
-    <CopyToClipboard text="Custom Text">
-        <template #default="{ copied, failed }">
-            <span>{{ failed ? '复制失败' : copied ? '成功啦！' : '点此复制' }}</span>
-        </template>
-    </CopyToClipboard>
-</template>
-```
 
 ## 可访问性
 
-- **键盘操作**：支持 `Enter` / `Space` 触发复制操作
-- **ARIA 属性**：按钮包含复制状态的文本描述；成功/失败状态经隐藏的 `role="status"` live region 播报，按钮未聚焦时也可被屏幕阅读器感知
+- 按下 `Enter` 或 `Space` 复制。内容尚未准备好时可用 `disabled` 禁用按钮。
+- 只显示图标时，用 `aria-label` 说明复制对象。需要补充说明时，可用 `aria-describedby` 关联对应文本。
+- 复制结果通过独立的 `role="status"` 区域播报，使用自定义插槽时也会保留。
