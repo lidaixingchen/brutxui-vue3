@@ -114,7 +114,7 @@ const secondId = `time-picker-second-${useId()}`
 const rootClasses = computed(() => cn(timePickerPanelVariants({ embedded: props.embedded })))
 
 const triggerClass = timePickerTriggerVariants()
-const triggerIconClass = 'h-3 w-3'
+const triggerIconClass = 'h-3 w-3 min-w-0'
 const contentClass = 'max-h-48 min-w-[3rem]'
 const itemClass = 'justify-center font-mono py-1.5 pl-6 pr-3'
 const itemIndicatorClass = 'left-1 h-3 w-3'
@@ -127,7 +127,7 @@ const itemIconClass = 'h-3 w-3'
         role="group"
         :aria-label="resolvedAriaLabel"
     >
-        <div class="flex flex-col items-center">
+        <div class="flex min-w-0 flex-col items-center">
             <label :for="hourId" class="text-[10px] font-black uppercase tracking-tight text-brutal-fg mb-0.5">
                 {{ t('datePicker.hour') }}
             </label>
@@ -161,7 +161,7 @@ const itemIconClass = 'h-3 w-3'
             </SelectRoot>
         </div>
         <span class="font-black text-lg text-brutal-fg mt-3">:</span>
-        <div class="flex flex-col items-center">
+        <div class="flex min-w-0 flex-col items-center">
             <label :for="minuteId" class="text-[10px] font-black uppercase tracking-tight text-brutal-fg mb-0.5">
                 {{ t('datePicker.minute') }}
             </label>
@@ -196,7 +196,7 @@ const itemIconClass = 'h-3 w-3'
         </div>
         <template v-if="showSeconds">
             <span class="font-black text-lg text-brutal-fg mt-3">:</span>
-            <div class="flex flex-col items-center">
+            <div class="flex min-w-0 flex-col items-center">
                 <label :for="secondId" class="text-[10px] font-black uppercase tracking-tight text-brutal-fg mb-0.5">
                     {{ t('datePicker.second') }}
                 </label>

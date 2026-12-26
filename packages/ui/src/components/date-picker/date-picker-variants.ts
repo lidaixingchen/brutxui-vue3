@@ -152,7 +152,7 @@ export const datePickerFooterVariants = cva([
 ])
 
 export const timePickerPanelVariants = cva(
-    ['items-center gap-1 p-2 border-brutal'],
+    ['max-w-full items-center gap-1 p-2 border-brutal'],
     {
         variants: {
             embedded: {
@@ -167,7 +167,8 @@ export const timePickerPanelVariants = cva(
 )
 
 export const timePickerTriggerVariants = cva([
-    // inline-flex 使 justify-center / gap-0.5 自包含生效，不再依赖被合并进 SelectTrigger 的 flex 容器
-    'inline-flex items-center w-12 px-0 justify-center gap-0.5 font-mono text-sm rounded-brutal shadow-brutal-sm',
+    'inline-flex items-center w-12 max-w-full px-0 ps-0.5 justify-center gap-0 font-mono text-sm rounded-brutal shadow-brutal-sm',
+    // 两位数字优先占用自然宽度，箭头随单列可用空间收缩。
+    '[&>span]:shrink-0 [&>div]:min-w-0',
     'hover:shadow-brutal',
 ])
