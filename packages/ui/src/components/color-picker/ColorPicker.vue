@@ -92,7 +92,7 @@ const triggerClasses = computed(() =>
 const controlClasses = computed(() => cn(colorPickerControlVariants({ disabled: props.disabled })))
 
 const ICON_SIZE_CLASSES = {
-    swatch: { sm: 'w-4 h-4', default: 'w-5 h-5', lg: 'w-7 h-7' },
+    swatch: { sm: 'w-4', default: 'w-5', lg: 'w-7' },
     smallIcon: { sm: 'w-3 h-3', default: 'w-4 h-4', lg: 'w-4 h-4' },
 } as const
 
@@ -177,7 +177,7 @@ const presetsForPanel = computed<string[] | readonly ColorPreset[] | undefined>(
                         @transitionend="syncClearPosition"
                     >
                         <span
-                            class="inline-block border-2 border-brutal shrink-0"
+                            class="inline-block aspect-square max-w-full shrink-0 border-2 border-brutal"
                             :class="[
                                 ICON_SIZE_CLASSES.swatch[size],
                                 !displayValue && 'opacity-40',
@@ -186,12 +186,12 @@ const presetsForPanel = computed<string[] | readonly ColorPreset[] | undefined>(
                         />
                         <span
                             ref="valueLabel"
-                            class="min-w-0 flex-1 text-left whitespace-normal wrap-anywhere"
+                            class="col-span-full row-start-2 min-w-0 flex-1 text-start whitespace-normal wrap-anywhere"
                             :class="showInput && 'font-mono text-sm'"
                         >
                             {{ normalizedDisplay ?? resolvedPlaceholder }}
                         </span>
-                        <span class="flex items-center gap-1 shrink-0">
+                        <span class="flex shrink-0 items-center justify-self-end gap-1 @max-[11rem]/color-control:min-h-6">
                             <span v-if="showClear" ref="clearSlot" aria-hidden="true" class="w-6 shrink-0" />
                             <ChevronDown class="opacity-60 stroke-[3]" :class="ICON_SIZE_CLASSES.smallIcon[size]" />
                         </span>

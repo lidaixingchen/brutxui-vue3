@@ -52,7 +52,7 @@ The trigger name follows this precedence: `ariaLabelledby`, explicit `ariaLabel`
 
 Supports `hex` (default), `rgb`, and `hsl` formats. `modelValue` outputs in the corresponding format.
 
-Each picker fills its column. Give the container available width so the pickers can sit side by side in a wide container and stack in a narrow one.
+Each picker fills its column. In a narrow column, the value moves below the swatch and controls. Use a responsive grid to place multiple pickers side by side on wide screens and stack them on narrow screens.
 
 ```vue
 <script setup>

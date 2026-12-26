@@ -19,6 +19,8 @@ export const colorPickerTriggerVariants = cva(
     [
         brutalPressTarget,
         'flex w-full min-w-0 items-center gap-2 py-1.5 @max-3xs/color-control:gap-1',
+        // 先收紧两侧留白，色块与操作区之间放不下八位十六进制色值时再分行。
+        'grid-cols-[minmax(0,1fr)_auto] @max-[12rem]/color-control:px-1 @max-[11rem]/color-control:grid',
         'border-3 border-brutal rounded-brutal',
         'bg-brutal-bg text-brutal-fg',
         'shadow-brutal group-hover/color-picker:shadow-brutal-lg active:shadow-none group-hover/color-picker:active:shadow-none',

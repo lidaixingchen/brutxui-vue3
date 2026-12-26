@@ -174,6 +174,61 @@ describe('ColorPicker trigger movement', () => {
         await expect.element(trigger).toHaveAttribute('aria-expanded', 'true')
     })
 
+    it.each(SIZES)('%s 极窄列将完整色值排在操作区下方', async size => {
+        const update = vi.fn()
+        wrapper = mount(defineComponent({
+            setup: () => () => h('div', { style: { width: '7rem' } }, [
+                h(ColorPicker, {
+                    modelValue: '#9250be88', showAlpha: true, clearable: true, size,
+                    'onUpdate:modelValue': update,
+                }),
+            ]),
+        }))
+        await document.fonts.ready
+        const trigger = page.getByRole('combobox')
+        const clear = page.getByRole('button', { name: '清除' })
+        await expect.element(clear).toBeVisible()
+        const label = trigger.element().querySelector('.font-mono')!
+        const value = document.createRange()
+        value.selectNodeContents(label)
+        expect(value.getClientRects()).toHaveLength(1)
+        expect(label.getBoundingClientRect().top).toBeGreaterThan(clear.element().getBoundingClientRect().bottom)
+        const bounds = trigger.element().getBoundingClientRect()
+        expect(value.getBoundingClientRect().left).toBeGreaterThanOrEqual(bounds.left)
+        expect(value.getBoundingClientRect().right).toBeLessThanOrEqual(bounds.right)
+        await userEvent.click(clear)
+        expect(update).toHaveBeenCalledExactlyOnceWith(null)
+        await expect.element(trigger).toHaveAttribute('aria-expanded', 'false')
+    })
+
+    it('大号色块随列宽收缩且保留清除按钮的点击面积', async () => {
+        const width = ref('11.25rem')
+        wrapper = mount(defineComponent({
+            setup: () => () => h('div', { style: { ...HOST_STYLE, width: width.value } }, [
+                h(ColorPicker, {
+                    modelValue: '#9250be88', showAlpha: true, clearable: true, size: 'lg',
+                }),
+            ]),
+        }))
+        const trigger = page.getByRole('combobox').element()
+        const clear = page.getByRole('button', { name: '清除' })
+        await expect.element(clear).toBeVisible()
+        const value = document.createRange()
+        value.selectNodeContents(trigger.querySelector('.font-mono')!)
+        expect(value.getClientRects()).toHaveLength(1)
+        width.value = '5rem'
+        await nextTick()
+        await settleMovement(wrapper.element)
+        const swatch = trigger.firstElementChild!
+        const chevron = trigger.querySelector('.lucide-chevron-down')!
+        await expect.poll(() => clear.element().getBoundingClientRect().right)
+            .toBeLessThanOrEqual(chevron.getBoundingClientRect().left)
+        expect(clear.element().getBoundingClientRect().left).toBeGreaterThan(swatch.getBoundingClientRect().right)
+        expect(swatch.getBoundingClientRect().width).toBeGreaterThan(0)
+        expect(swatch.getBoundingClientRect().width).toBe(swatch.getBoundingClientRect().height)
+        expect(clear.element().getBoundingClientRect().width).toBeGreaterThanOrEqual(MINIMUM_TARGET_SIZE)
+    })
+
     it('keeps RGBA channels readable beside the clear action in a narrow trigger', async () => {
         wrapper = mount(defineComponent({
             setup: () => () => h('div', { style: { width: '180px' } }, [
