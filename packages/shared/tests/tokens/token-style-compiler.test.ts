@@ -113,6 +113,12 @@ describe('TokenStyleCompiler', () => {
         expect(result).toContain('&::before');
     });
 
+    it('CLI 的准星默认定位位于基础层，装饰仍覆盖宿主且允许指针通过', () => {
+        const result = compiler.compileCliUtilityRules();
+        expect(result).toMatch(/@layer base\s*\{\s*\.hud-crosshairs\s*\{\s*position: relative;\s*\}\s*\}/);
+        expect(result).toMatch(/\.hud-crosshairs::before\s*\{[^}]*position: absolute;[^}]*pointer-events: none;/);
+    });
+
     it('compileCliUtilityRules 将静态阴影放在 Tailwind 工具类之前的基础层', () => {
         const result = compiler.compileCliUtilityRules();
         const [shadowLayer, patternRules] = result.split(/\n}\n\n(?=\/\* =====)/);

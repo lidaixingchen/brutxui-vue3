@@ -9,6 +9,8 @@ export interface PatternUtilityDefinition {
     name: string;
     comment: string;
     declarations: string[];
+    /** CLI 直出样式时，宿主的默认布局需允许 Tailwind 工具类覆盖。 */
+    cliRootLayer?: 'base';
     nestedRules?: PatternNestedRule[];
 }
 
@@ -101,6 +103,7 @@ export const PATTERN_UTILITIES: PatternUtilityDefinition[] = [
     },
     {
         name: 'hud-crosshairs',
+        cliRootLayer: 'base',
         comment: 'HUD 四角十字准星：工业仪器标定对齐感（::before 承载，不与背景纹理类的 background-image 冲突）',
         declarations: ['position: relative;'],
         nestedRules: [

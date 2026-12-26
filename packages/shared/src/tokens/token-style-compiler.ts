@@ -315,11 +315,16 @@ export class TokenStyleCompiler {
         ];
         for (const utility of PATTERN_UTILITIES) {
             patternRules.push(`/* ${utility.comment} */`);
-            patternRules.push(`.${utility.name} {`);
-            for (const declaration of utility.declarations) {
-                patternRules.push(`    ${declaration}`);
+            const root = [
+                `.${utility.name} {`,
+                ...utility.declarations.map(declaration => `    ${declaration}`),
+                '}',
+            ];
+            if (utility.cliRootLayer) {
+                patternRules.push(`@layer ${utility.cliRootLayer} {`, ...root.map(line => `    ${line}`), '}');
+            } else {
+                patternRules.push(...root);
             }
-            patternRules.push('}');
             for (const nested of utility.nestedRules ?? []) {
                 patternRules.push(`.${utility.name}${nested.selector.replace(/^&/, '')} {`);
                 for (const declaration of nested.declarations) {
