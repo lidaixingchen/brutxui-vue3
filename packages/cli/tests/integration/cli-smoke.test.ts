@@ -89,6 +89,19 @@ describe('brutx-vue CLI integration', { timeout: 10000 }, () => {
         }
     });
 
+    it('安装表单时将注册表中的依赖版本范围原样交给包管理器', async test => {
+        const project = await setupInitializedProject(test);
+        const form = await fs.readJson(path.join(localRegistry, 'form.json'));
+        const result = await runCli(project, [
+            'add', 'form', '--yes', '--cwd', project.root, '--registry', localRegistry,
+        ]);
+
+        expect(result.code, result.stderr || result.stdout).toBe(0);
+        const installs = await readInstallLog(project);
+        expect(installs).toHaveLength(1);
+        expect(installs[0].args).toEqual(expect.arrayContaining(form.dependencies));
+    });
+
     it('adds registry components, rewrites imports, and records dependency installation', async test => {
         const project = await setupInitializedProject(test);
 

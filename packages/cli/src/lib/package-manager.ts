@@ -1,5 +1,6 @@
 import type { PackageManager } from './types.js';
 import { logger } from './logger.js';
+import { isCaretPackageSpec } from './package-spec.js';
 import { runProcess } from './run-process.js';
 
 const INSTALL_COMMANDS: Record<PackageManager, string> = {
@@ -14,9 +15,7 @@ const INSTALL_COMMANDS: Record<PackageManager, string> = {
 const PACKAGE_SPEC_PATTERN = /^[a-zA-Z0-9@:/._=+-]+$/;
 
 function sanitizePackageName(name: string): string {
-    // 显式校验而非静默清洗：非法 spec（含 semver 范围符 ^~*<>| 等）直接报错，
-    // 避免 vue@^3.5.0 被改写为 vue@3.5.0、pkg@* 变成 pkg@ 等语义被篡改的问题。
-    if (!PACKAGE_SPEC_PATTERN.test(name)) {
+    if (!PACKAGE_SPEC_PATTERN.test(name) && !isCaretPackageSpec(name)) {
         throw new Error(`Unsupported package spec: "${name}"`);
     }
     return name;
@@ -36,6 +35,7 @@ export async function installPackages(
 
     await runProcess(command, [...baseArgs, '--', ...sanitized], {
         cwd,
+        packageInstall: true,
         stdio: 'pipe',
         onStdout: (line) => logger.log(line),
         onStderr: (line) => logger.log(line),

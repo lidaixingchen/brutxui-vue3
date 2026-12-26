@@ -74,6 +74,7 @@ export class PackageManagerAdapter {
         const { command, args, cwd, pnpmWorkspaceRoot } = spec;
         await runProcess(command, args, {
             cwd,
+            packageInstall: true,
             // 成员目录可以有自己的 pnpm-workspace.yaml，安装仍使用已选定的工作区根。
             ...(pnpmWorkspaceRoot ? { env: { ...process.env, [PNPM_WORKSPACE_DIR_ENV]: pnpmWorkspaceRoot } } : {}),
             stdio: 'pipe',

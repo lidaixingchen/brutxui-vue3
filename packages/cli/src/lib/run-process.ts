@@ -1,11 +1,13 @@
 import { spawn } from 'child_process';
 import { StringDecoder } from 'string_decoder';
 import { OperationCancelled, withOperationCancellation } from './operation-cancellation.js';
+import { isCaretPackageSpec } from './package-spec.js';
 import { hasForegroundTerminal, spawnTerminalProcess } from './terminal-process.js';
 
 export interface RunProcessOptions {
     cwd?: string;
     env?: NodeJS.ProcessEnv;
+    packageInstall?: boolean;
     /** 子进程 stdio 策略：'inherit' 直接透传；'pipe' 时通过 onStdout/onStderr 转发（stdin 仍继承） */
     stdio?: 'inherit' | 'pipe';
     onStdout?: (line: string) => void;
@@ -58,13 +60,15 @@ export function runProcess(command: string, args: string[], options: RunProcessO
     const isWindows = process.platform === 'win32';
     const { cwd, env = process.env, stdio = 'inherit', onStdout, onStderr } = options;
 
-    if (SHELL_METACHARS_PATTERN.test(command) || args.some((arg) => SHELL_METACHARS_PATTERN.test(arg))) {
-        const offending = SHELL_METACHARS_PATTERN.test(command)
-            ? `command "${command}"`
-            : `arg "${args.find((a) => SHELL_METACHARS_PATTERN.test(a))}"`;
+    const isDependency = (arg: string) => options.packageInstall && isCaretPackageSpec(arg);
+    const invalidArgument = args.find(arg => SHELL_METACHARS_PATTERN.test(arg) && !isDependency(arg));
+    if (SHELL_METACHARS_PATTERN.test(command) || invalidArgument !== undefined) {
+        const offending = SHELL_METACHARS_PATTERN.test(command) ? `command "${command}"` : `arg "${invalidArgument}"`;
         return Promise.reject(new Error(`Command or arguments contain invalid shell metacharacters (${offending})`));
     }
 
+    // cmd.exe 中用引号保留版本范围的 ^，直接传递 argv 的平台使用原始包名。
+    const processArgs = isWindows ? args.map(arg => isDependency(arg) ? `"${arg}"` : arg) : args;
     const useTerminalJob = !isWindows && hasForegroundTerminal();
     const useDetachedGroup = !isWindows && !useTerminalJob;
     return withOperationCancellation((start, cancel) => new Promise<void>((resolve, reject) => {
@@ -82,7 +86,7 @@ export function runProcess(command: string, args: string[], options: RunProcessO
             detached: useDetachedGroup,
             env,
         };
-        const terminal = useTerminalJob ? spawnTerminalProcess(command, args, {
+        const terminal = useTerminalJob ? spawnTerminalProcess(command, processArgs, {
             ...spawnOptions, stdio,
         }, ({ group, interrupt, error, result }) => {
             if (error) processError ??= Object.assign(new Error(error.message), { code: error.code });
@@ -97,7 +101,7 @@ export function runProcess(command: string, args: string[], options: RunProcessO
                 terminal?.start(!cancellation.aborted);
             }
         }) : undefined;
-        const child = terminal?.child ?? spawn(command, args, {
+        const child = terminal?.child ?? spawn(command, processArgs, {
             ...spawnOptions, stdio: stdio === 'pipe' ? ['inherit', 'pipe', 'pipe'] : 'inherit',
         });
 
