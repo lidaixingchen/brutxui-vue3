@@ -64,7 +64,7 @@ describe('DropdownMenu keyboard navigation support', () => {
                 },
             })
 
-            expect(wrapper.classes()).toContain('pl-8')
+            expect(wrapper.classes()).toContain('ps-8')
             wrapper.unmount()
         })
 

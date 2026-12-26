@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { DropdownMenuSubTrigger as DropdownMenuSubTriggerPrimitive } from 'reka-ui'
+import { DropdownMenuSubTrigger as DropdownMenuSubTriggerPrimitive, injectDropdownMenuRootContext } from 'reka-ui'
 import { ChevronRight } from '@lucide/vue'
 import { cn } from '@/lib/utils'
 import { dropdownMenuItemVariants } from './dropdown-menu-variants'
@@ -22,6 +22,8 @@ const props = withDefaults(defineProps<DropdownMenuSubTriggerProps>(), {
     iconSize: 'md',
 })
 
+const { dir } = injectDropdownMenuRootContext()
+
 const classes = computed(() =>
     cn(
         dropdownMenuItemVariants({
@@ -33,7 +35,11 @@ const classes = computed(() =>
 )
 
 const iconClasses = computed(() =>
-    cn('ml-auto shrink-0', iconSizeVariants({ size: props.iconSize }), 'stroke-[3]')
+    cn(
+        'ms-auto shrink-0 stroke-[3]',
+        iconSizeVariants({ size: props.iconSize }),
+        dir.value === 'rtl' && 'rotate-180'
+    )
 )
 </script>
 

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import type { DropdownMenuContentProps as RekaDropdownMenuContentProps } from 'reka-ui'
 import {
     DropdownMenuPortal as DropdownMenuPortalPrimitive,
     DropdownMenuContent as DropdownMenuContentPrimitive,
@@ -12,6 +13,7 @@ import { useFloatingOverlay } from '@/lib/overlay-layer'
 
 interface DropdownMenuContentProps {
     sideOffset?: number
+    collisionPadding?: RekaDropdownMenuContentProps['collisionPadding']
     /** 对齐方式 */
     align?: 'start' | 'center' | 'end'
     /** 挂载目标（默认 body） */
@@ -21,6 +23,7 @@ interface DropdownMenuContentProps {
 
 const props = withDefaults(defineProps<DropdownMenuContentProps>(), {
     sideOffset: floatingContentSideOffsets.dropdownMenu,
+    collisionPadding: floatingContentSideOffsets.dropdownMenu,
     // 省略时沿用原语的默认居中对齐。
     align: undefined,
     to: undefined,
@@ -49,6 +52,7 @@ defineOptions({ inheritAttrs: false })
             :ref="floatingLayerRef"
             v-bind="$attrs"
             :side-offset="sideOffset"
+            :collision-padding="collisionPadding"
             :align="align"
             :class="classes"
             :style="[overlayLayerStyle, $attrs.style]"

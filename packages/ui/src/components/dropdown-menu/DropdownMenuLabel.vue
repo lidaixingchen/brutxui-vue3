@@ -12,8 +12,8 @@ const props = defineProps<DropdownMenuLabelProps>()
 
 const classes = computed(() =>
     cn(
-        'px-3 py-2 text-sm font-black tracking-wide',
-        props.inset && 'pl-8',
+        'px-3 py-2 wrap-anywhere text-sm font-black tracking-wide',
+        props.inset && 'ps-8',
         props.class
     )
 )

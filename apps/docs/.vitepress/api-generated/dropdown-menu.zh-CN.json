@@ -23,7 +23,39 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/dropdown-menu/DropdownMenuContent.vue",
-            "line": 14
+            "line": 15
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "expression",
+              "text": "floatingContentSideOffsets.dropdownMenu",
+              "source": {
+                "file": "packages/ui/src/components/dropdown-menu/DropdownMenuContent.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "6"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Adropdown_2Dmenu_2FDropdownMenuContent-props-collisionPadding",
+          "name": "collisionPadding",
+          "kind": "props",
+          "type": {
+            "text": "number | Partial<Record<\"right\" | \"bottom\" | \"left\" | \"top\", number>> | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "为面板与碰撞边界预留间距，支持统一像素值或按方向指定。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/dropdown-menu/DropdownMenuContent.vue",
+            "line": 16
           },
           "origin": "declared",
           "required": false,
@@ -59,7 +91,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/dropdown-menu/DropdownMenuContent.vue",
-            "line": 16
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -91,7 +123,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/dropdown-menu/DropdownMenuContent.vue",
-            "line": 18
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -123,7 +155,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/dropdown-menu/DropdownMenuContent.vue",
-            "line": 19
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -900,7 +932,39 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/dropdown-menu/DropdownMenuSubContent.vue",
-            "line": 10
+            "line": 11
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "expression",
+              "text": "floatingContentSideOffsets.dropdownMenu",
+              "source": {
+                "file": "packages/ui/src/components/dropdown-menu/DropdownMenuSubContent.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "6"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Adropdown_2Dmenu_2FDropdownMenuSubContent-props-collisionPadding",
+          "name": "collisionPadding",
+          "kind": "props",
+          "type": {
+            "text": "number | Partial<Record<\"right\" | \"bottom\" | \"left\" | \"top\", number>> | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "为面板与碰撞边界预留间距，支持统一像素值或按方向指定。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/dropdown-menu/DropdownMenuSubContent.vue",
+            "line": 12
           },
           "origin": "declared",
           "required": false,
@@ -932,7 +996,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/dropdown-menu/DropdownMenuSubContent.vue",
-            "line": 11
+            "line": 13
           },
           "origin": "declared",
           "required": false,

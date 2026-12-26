@@ -16,7 +16,7 @@ vi.mock('reka-ui', async (importOriginal) => {
     const { ref } = await import('vue')
     return {
         ...primitives,
-        injectDropdownMenuRootContext: () => ({ open: ref(false), triggerElement: ref<HTMLElement>() }),
+        injectDropdownMenuRootContext: () => ({ open: ref(false), triggerElement: ref<HTMLElement>(), dir: ref('ltr') }),
     }
 })
 
@@ -78,7 +78,7 @@ describe('DropdownMenuItem', () => {
             props: { inset: true },
             global: { stubs: { DropdownMenuItem: primitiveStub } },
         })
-        expect(wrapper.classes()).toContain('pl-8')
+        expect(wrapper.classes()).toContain('ps-8')
     })
 
     it('handles click event', async () => {
@@ -243,11 +243,11 @@ describe('DropdownMenuSubContent', () => {
 describe('DropdownMenu features and edge cases', () => {
     it('item: user class overrides inset padding via twMerge', () => {
         const wrapper = mount(DropdownMenuItem, {
-            props: { inset: true, class: 'pl-4' },
+            props: { inset: true, class: 'ps-4' },
             global: { stubs: { DropdownMenuItem: primitiveStub } },
         })
-        expect(wrapper.classes()).toContain('pl-4')
-        expect(wrapper.classes()).not.toContain('pl-8')
+        expect(wrapper.classes()).toContain('ps-4')
+        expect(wrapper.classes()).not.toContain('ps-8')
     })
 
     it('item: no inset class when inset is false', () => {
@@ -255,7 +255,7 @@ describe('DropdownMenu features and edge cases', () => {
             props: { inset: false },
             global: { stubs: { DropdownMenuItem: primitiveStub } },
         })
-        expect(wrapper.classes()).not.toContain('pl-8')
+        expect(wrapper.classes()).not.toContain('ps-8')
     })
 
     it('item: uses the shared default collection feedback', () => {
@@ -292,11 +292,11 @@ describe('DropdownMenu features and edge cases', () => {
             props: { inset: true },
             global: { stubs: { DropdownMenuLabel: primitiveStub } },
         })
-        expect(wrapper.classes()).toContain('pl-8')
+        expect(wrapper.classes()).toContain('ps-8')
         const plain = mount(DropdownMenuLabel, {
             global: { stubs: { DropdownMenuLabel: primitiveStub } },
         })
-        expect(plain.classes()).not.toContain('pl-8')
+        expect(plain.classes()).not.toContain('ps-8')
     })
 
     it('checkbox item: indeterminate renders Minus icon, checked renders Check', () => {
@@ -328,7 +328,7 @@ describe('DropdownMenu features and edge cases', () => {
         })
         const indicator = wrapper.find('span[aria-hidden="true"]')
         expect(indicator.exists()).toBe(true)
-        expect(indicator.classes()).toEqual(expect.arrayContaining(['absolute', 'left-2', 'w-4', 'shrink-0']))
+        expect(indicator.classes()).toEqual(expect.arrayContaining(['absolute', 'start-2', 'w-4', 'shrink-0']))
     })
 
     it('checkbox item: unchecked state renders a persistent empty checkbox frame', () => {
@@ -390,7 +390,7 @@ describe('DropdownMenu features and edge cases', () => {
         })
         const indicator = wrapper.find('span[aria-hidden="true"]')
         expect(indicator.exists()).toBe(true)
-        expect(indicator.classes()).toEqual(expect.arrayContaining(['absolute', 'left-2', 'w-4', 'shrink-0']))
+        expect(indicator.classes()).toEqual(expect.arrayContaining(['absolute', 'start-2', 'w-4', 'shrink-0']))
     })
 
     it('checkbox, radio, and submenu items use the explicit danger collection variant', () => {
@@ -434,7 +434,7 @@ describe('DropdownMenu features and edge cases', () => {
             props: { inset: true },
             global: { stubs: { DropdownMenuSubTrigger: primitiveStub } },
         })
-        expect(wrapper.classes()).toContain('pl-8')
+        expect(wrapper.classes()).toContain('ps-8')
     })
 
     it('sub trigger: reserves a trailing arrow slot', () => {
@@ -444,7 +444,7 @@ describe('DropdownMenu features and edge cases', () => {
         const arrow = wrapper.find('svg')
 
         expect(arrow.exists()).toBe(true)
-        expect(arrow.classes()).toEqual(expect.arrayContaining(['ml-auto', 'shrink-0']))
+        expect(arrow.classes()).toEqual(expect.arrayContaining(['ms-auto', 'shrink-0']))
     })
 
     it('content: forwards extra attrs to the content primitive', () => {

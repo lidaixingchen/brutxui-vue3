@@ -9,12 +9,18 @@ const dangerToneDescription: [string, string] = [
     'Use data-tone="danger" to apply the destructive highlight color pair.',
 ]
 
+const collisionPaddingDescription: [string, string] = [
+    '为面板与碰撞边界预留间距，支持统一像素值或按方向指定。',
+    'Reserves space between the panel and its collision boundary, in pixels or per side.',
+]
+
 const content = {
     complete: true,
     members: {
         DropdownMenuContent: {
             props: describe({
                 sideOffset: ['设置内容面板与触发器之间的像素间距。', 'Sets the pixel offset between the content panel and its trigger.'],
+                collisionPadding: collisionPaddingDescription,
                 align: ['设置内容面板相对触发器的水平对齐方式。', 'Sets the horizontal alignment of the content panel relative to its trigger.'],
                 to: ['设置弹出面板传送到的目标选择器或元素；未设置时挂载到 body。', 'Sets the selector or element used as the teleport target for the popup; it defaults to body.'],
                 class: ['追加到下拉菜单内容面板的 CSS 类。', 'CSS classes added to the dropdown menu content panel.'],
@@ -59,7 +65,11 @@ const content = {
             slots: describe({ default: ['显示的快捷键文本或符号。', 'The keyboard shortcut text or symbols to display.'] }),
         },
         DropdownMenuSubContent: {
-            props: describe({ sideOffset: ['设置子菜单面板与触发器之间的像素间距。', 'Sets the pixel offset between the submenu panel and its trigger.'], class: ['追加到子菜单内容面板的 CSS 类。', 'CSS classes added to the submenu content panel.'] }),
+            props: describe({
+                sideOffset: ['设置子菜单面板与触发器之间的像素间距。', 'Sets the pixel offset between the submenu panel and its trigger.'],
+                collisionPadding: collisionPaddingDescription,
+                class: ['追加到子菜单内容面板的 CSS 类。', 'CSS classes added to the submenu content panel.'],
+            }),
             slots: describe({ default: ['子菜单中的菜单项及其分组内容。', 'Menu items and grouped content inside the submenu.'] }),
         },
         DropdownMenuSubTrigger: {

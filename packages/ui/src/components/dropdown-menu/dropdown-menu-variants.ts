@@ -15,7 +15,7 @@ export const dropdownMenuSubContentVariants = cva(dropdownMenuContentBaseStyles)
 
 export const dropdownMenuItemVariants = cva(
     [
-        'relative flex min-w-0 max-w-full cursor-pointer select-none items-center px-3 py-2 [overflow-wrap:anywhere]',
+        'relative flex min-w-0 max-w-full cursor-pointer select-none items-center gap-2 px-3 py-2 [overflow-wrap:anywhere]',
         'font-bold rounded-brutal',
         collectionItemVariants({ variant: 'default' }),
     ],
@@ -26,7 +26,7 @@ export const dropdownMenuItemVariants = cva(
                 danger: collectionItemVariants({ variant: 'danger' }),
             },
             inset: {
-                true: 'pl-8',
+                true: 'ps-8',
                 false: '',
             },
         },

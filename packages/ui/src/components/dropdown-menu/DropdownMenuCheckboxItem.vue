@@ -53,9 +53,9 @@ const isIndeterminate = computed(() => checked.value === 'indeterminate')
 const classes = computed(() =>
     cn(
         dropdownMenuItemVariants({
+            inset: true,
             tone: props.dataTone === 'danger' ? 'danger' : 'default',
         }),
-        'pl-8',
         props.class
     )
 )
@@ -72,7 +72,7 @@ const iconClasses = computed(() =>
         :data-tone="props.dataTone"
         @update:model-value="handleCheckedChange"
     >
-        <span class="absolute left-2 flex h-4 w-4 shrink-0 items-center justify-center" aria-hidden="true">
+        <span class="absolute start-2 flex h-4 w-4 shrink-0 items-center justify-center" aria-hidden="true">
             <!-- 未选中态常驻空复选框边框：与选中/半选的图标反馈对称 -->
             <span v-if="checked === false || checked === undefined" class="h-3 w-3 border-2 border-brutal" />
             <DropdownMenuItemIndicatorPrimitive>

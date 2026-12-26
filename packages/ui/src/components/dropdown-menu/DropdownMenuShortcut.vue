@@ -9,7 +9,7 @@ interface DropdownMenuShortcutProps {
 const props = defineProps<DropdownMenuShortcutProps>()
 
 const classes = computed(() =>
-    cn('ml-auto text-xs tracking-widest text-inherit font-bold', props.class)
+    cn('ms-auto min-w-0 [unicode-bidi:plaintext] text-xs tracking-widest text-inherit font-bold', props.class)
 )
 </script>
 
