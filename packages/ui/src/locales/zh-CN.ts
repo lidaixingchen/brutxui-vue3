@@ -109,6 +109,7 @@ export const zhCN: Locale = {
         close: '关闭',
     },
     dialog: {
+        alertTitle: '操作确认',
         close: '关闭',
         inputError: '输入格式不正确',
         confirm: '确认',

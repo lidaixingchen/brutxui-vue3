@@ -9838,7 +9838,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/alert-dialog/AlertDialogTitle.vue",
-            "line": 9
+            "line": 11
           },
           "origin": "declared",
           "required": false,
@@ -9860,7 +9860,7 @@
           },
           "description": "对话框标题，由 Reka 关联为无障碍名称；应提供说明待确认操作的标题。",
           "notes": [
-            "未提供可渲染的插槽内容时显示英文占位文本 Alert；该占位文本不随语言切换。"
+            "插槽为空或仅包含空白时使用 dialog.alertTitle，默认显示“操作确认”。"
           ],
           "source": {
             "file": "packages/ui/src/components/alert-dialog/AlertDialogTitle.vue"

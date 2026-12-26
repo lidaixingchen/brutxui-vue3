@@ -79,7 +79,7 @@ import { Button } from 'brutx-ui-vue'
 
 Import `AlertDialogRoot` (named `AlertDialog` in the example), `AlertDialogTrigger`, and `AlertDialogPortal` from `reka-ui`. The API list above covers the seven public BrutxUI sub-components. `AlertDialogContent` already composes a Portal and overlay internally, and forwards additional attributes and listeners to its content primitive, including `aria-*`, `data-*`, `style`, and `@escape-key-down`.
 
-`AlertDialogCancel` uses the `outline` button variant. Provide the title through the default slot of `AlertDialogTitle`; without renderable content it displays the English fallback `Alert`, so applications should supply a meaningful localized title.
+`AlertDialogCancel` uses the `outline` button variant. Describe the action in the default slot of `AlertDialogTitle`. An empty or whitespace-only slot uses `dialog.alertTitle` from the current locale, which is “Alert” in English.
 
 ### Native Attributes and Events
 

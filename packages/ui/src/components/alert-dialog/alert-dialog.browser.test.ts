@@ -81,6 +81,34 @@ describe('AlertDialog Browser Integration (Chromium)', () => {
         expect(Number.parseFloat(readStyle(siteButton).paddingInlineStart)).toBe(0)
     })
 
+    it.each(['标题', '描述'])('长连续%s在窄屏面板内换行，操作按钮保持完整', async member => {
+        const original = { width: window.innerWidth, height: window.innerHeight }
+        onTestFinished(async () => { await page.viewport(original.width, original.height) })
+        await page.viewport(mobileViewport.width, mobileViewport.height)
+        const identifier = 'releaseCandidate'.repeat(5)
+        const wrapper = mount(defineComponent(() => () => h(AlertDialogRoot, { defaultOpen: true }, () =>
+            h(AlertDialogContent, {}, () => [
+                h(AlertDialogHeader, {}, () => [
+                    h(AlertDialogTitle, {}, () => member === '标题' ? identifier : '清理草稿？'),
+                    h(AlertDialogDescription, {}, () => member === '描述' ? identifier : '请确认草稿名称。'),
+                ]),
+                h(AlertDialogFooter, {}, () => [
+                    h(AlertDialogCancel, {}, () => '保留草稿'),
+                    h(AlertDialogAction, { variant: 'danger' }, () => '删除草稿'),
+                ]),
+            ]))))
+        onTestFinished(wrapper.unmount)
+        const panel = page.getByRole('alertdialog')
+        await expect.element(panel).toBeVisible()
+        const element = panel.element()
+        expect(element.scrollWidth).toBe(element.clientWidth)
+        for (const button of element.querySelectorAll('button')) {
+            const bounds = button.getBoundingClientRect()
+            expect(bounds.left).toBeGreaterThan(element.getBoundingClientRect().left)
+            expect(bounds.right).toBeLessThan(element.getBoundingClientRect().right)
+        }
+    })
+
     it('gives the vertical action group clearance and preserves the desktop row', async () => {
         const originalViewport = { width: window.innerWidth, height: window.innerHeight }
         onTestFinished(async () => {

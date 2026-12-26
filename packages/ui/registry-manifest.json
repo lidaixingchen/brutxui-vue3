@@ -42,13 +42,16 @@
       "AlertDialogTitle.vue",
       "alert-dialog-variants.ts"
     ],
-    "composables": [],
+    "composables": [
+      "useLocale.ts"
+    ],
     "directives": [],
     "lib": [
       "dialog-portal.ts",
       "floating-animation-classes.ts",
       "focus-visibility.ts",
-      "modal-variants.ts"
+      "modal-variants.ts",
+      "slot-utils.ts"
     ]
   },
   "auth-card": {

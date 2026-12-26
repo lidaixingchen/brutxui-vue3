@@ -134,6 +134,8 @@ export interface MessageLocale {
 }
 
 export interface DialogLocale {
+    /** 警告框的标题插槽为空时使用的可访问名称。 */
+    alertTitle?: string
     close: string
     inputError: string
     confirm: string

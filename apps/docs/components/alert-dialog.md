@@ -79,7 +79,7 @@ import { Button } from 'brutx-ui-vue'
 
 `AlertDialogRoot`（示例中命名为 `AlertDialog`）、`AlertDialogTrigger` 和 `AlertDialogPortal` 从 `reka-ui` 导入。上方 API 清单覆盖 BrutxUI 的七个公开子组件；`AlertDialogContent` 已在内部组合 Portal 和遮罩层，额外的属性及监听器会转发到内容原语，例如 `aria-*`、`data-*`、`style` 和 `@escape-key-down`。
 
-`AlertDialogCancel` 使用 `outline` 按钮变体。`AlertDialogTitle` 通过默认插槽提供标题；缺少可渲染内容时显示英文占位文本 `Alert`，业务应提供对应语言的明确标题。
+`AlertDialogCancel` 使用 `outline` 按钮变体。`AlertDialogTitle` 通过默认插槽提供标题；请写明要确认的操作。标题为空或仅包含空白时使用语言包的 `dialog.alertTitle`，默认为“操作确认”。
 
 ### 原生属性与事件
 

@@ -78,8 +78,8 @@ const content = {
                     zh: '对话框标题，由 Reka 关联为无障碍名称；应提供说明待确认操作的标题。',
                     en: 'The dialog title, associated by Reka with its accessible name; supply a title describing the operation to confirm.',
                     fallback: {
-                        'zh-CN': '未提供可渲染的插槽内容时显示英文占位文本 Alert；该占位文本不随语言切换。',
-                        en: 'Without renderable slot content, the fallback is the English text Alert; this fallback is not localized.',
+                        'zh-CN': '插槽为空或仅包含空白时使用 dialog.alertTitle，默认显示“操作确认”。',
+                        en: 'An empty or whitespace-only slot uses dialog.alertTitle, which is “Alert” in the English locale.',
                     },
                 },
             },

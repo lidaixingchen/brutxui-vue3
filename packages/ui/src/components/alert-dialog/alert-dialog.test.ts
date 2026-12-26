@@ -1,3 +1,6 @@
+import { Comment, Fragment, h, nextTick, ref } from 'vue'
+import { en } from '@/locales/en'
+import { LOCALE_INJECTION_KEY } from '@/composables/useLocale'
 import { mount } from '@vue/test-utils'
 import AlertDialogContent from './AlertDialogContent.vue'
 import AlertDialogHeader from './AlertDialogHeader.vue'
@@ -162,7 +165,41 @@ describe('AlertDialogTitle', () => {
         const wrapper = mount(AlertDialogTitle, {
             global: { stubs: { AlertDialogTitle: primitiveStub } },
         })
-        expect(wrapper.text()).toContain('Alert')
+        expect(wrapper.text()).toBe('操作确认')
+    })
+
+    it('空标题跟随语言包切换，缺少标题文案时使用默认语言', async () => {
+        const locale = ref(en)
+        const wrapper = mount(AlertDialogTitle, {
+            global: { stubs: { AlertDialogTitle: primitiveStub }, provide: { [LOCALE_INJECTION_KEY]: locale } },
+            slots: { default: () => h(Fragment, [h(Comment), '   ']) },
+        })
+        expect(wrapper.text()).toBe('Alert')
+        locale.value = { ...en, dialog: { ...en.dialog, alertTitle: '确认清理' } }
+        await nextTick()
+        expect(wrapper.text()).toBe('确认清理')
+        locale.value = { ...en, dialog: { ...en.dialog, alertTitle: undefined } }
+        await nextTick()
+        expect(wrapper.text()).toBe('操作确认')
+    })
+
+    it('动态标题填入、清空时仅渲染一次插槽', async () => {
+        const label = ref(' ')
+        const title = vi.fn(() => h('strong', label.value))
+        const wrapper = mount(AlertDialogTitle, {
+            global: { stubs: { AlertDialogTitle: primitiveStub } },
+            slots: { default: title },
+        })
+        expect(wrapper.text()).toBe('操作确认')
+        expect(title).toHaveBeenCalledTimes(1)
+        label.value = '删除草稿？'
+        await nextTick()
+        expect(wrapper.get('strong').text()).toBe(label.value)
+        expect(title).toHaveBeenCalledTimes(2)
+        label.value = ''
+        await nextTick()
+        expect(wrapper.text()).toBe('操作确认')
+        expect(title).toHaveBeenCalledTimes(3)
     })
 })
 

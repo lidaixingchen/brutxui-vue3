@@ -9838,7 +9838,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/alert-dialog/AlertDialogTitle.vue",
-            "line": 9
+            "line": 11
           },
           "origin": "declared",
           "required": false,
@@ -9860,7 +9860,7 @@
           },
           "description": "The dialog title, associated by Reka with its accessible name; supply a title describing the operation to confirm.",
           "notes": [
-            "Without renderable slot content, the fallback is the English text Alert; this fallback is not localized."
+            "An empty or whitespace-only slot uses dialog.alertTitle, which is “Alert” in the English locale."
           ],
           "source": {
             "file": "packages/ui/src/components/alert-dialog/AlertDialogTitle.vue"

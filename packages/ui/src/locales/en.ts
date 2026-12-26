@@ -109,6 +109,7 @@ export const en: Locale = {
         close: 'Close',
     },
     dialog: {
+        alertTitle: 'Alert',
         close: 'Close',
         inputError: 'Invalid input format',
         confirm: 'Confirm',
