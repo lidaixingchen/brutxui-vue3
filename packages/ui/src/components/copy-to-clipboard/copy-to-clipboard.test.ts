@@ -47,6 +47,43 @@ describe('CopyToClipboard', () => {
         expect(wrapper.find('button').classes()).toContain('custom-class')
     })
 
+    it('将图标按钮的名称、描述和监听器传到操作控件，保留独立的状态播报', async () => {
+        const click = vi.fn()
+        const wrapper = mount(CopyToClipboard, {
+            props: { text: 'pnpm add brutx-ui-vue' },
+            attrs: {
+                id: 'copy-command',
+                'aria-label': '复制命令',
+                'aria-describedby': 'command',
+                onClick: click,
+            },
+            slots: { default: () => h('svg', { 'aria-hidden': true }) },
+        })
+        const button = wrapper.get('button')
+        expect(button.attributes('id')).toBe('copy-command')
+        expect(button.attributes('aria-label')).toBe('复制命令')
+        expect(button.attributes('aria-describedby')).toBe('command')
+        await button.trigger('click')
+        expect(click).toHaveBeenCalledTimes(1)
+        expect(writeText).toHaveBeenCalledTimes(1)
+        const status = wrapper.get('[role="status"]')
+        expect(status.attributes('aria-label')).toBeUndefined()
+        expect(status.text()).toBe('已复制')
+        wrapper.unmount()
+    })
+
+    it('显式禁用期间停止复制，恢复后可以使用相同按钮', async () => {
+        const wrapper = mount(CopyToClipboard, { props: { text: '内容', disabled: true } })
+        const button = wrapper.get('button')
+        expect(button.element.disabled).toBe(true)
+        button.element.click()
+        expect(writeText).not.toHaveBeenCalled()
+        await wrapper.setProps({ disabled: false })
+        button.element.click()
+        expect(writeText).toHaveBeenCalledWith('内容')
+        wrapper.unmount()
+    })
+
     it('applies idle variant classes by default', () => {
         const wrapper = mount(CopyToClipboard, {
             props: { text: 'hello' },
@@ -105,7 +142,7 @@ describe('CopyToClipboard', () => {
             props: { text: 'hello', size: 'sm' },
             ...localeProvide,
         })
-        expect(wrapper.find('button').classes()).toContain('h-9')
+        expect(wrapper.find('button').classes()).toContain('min-h-9')
     })
 
     it('applies default size classes', () => {
@@ -113,7 +150,7 @@ describe('CopyToClipboard', () => {
             props: { text: 'hello' },
             ...localeProvide,
         })
-        expect(wrapper.find('button').classes()).toContain('h-11')
+        expect(wrapper.find('button').classes()).toContain('min-h-11')
     })
 
     it('applies lg size classes', () => {
@@ -121,7 +158,7 @@ describe('CopyToClipboard', () => {
             props: { text: 'hello', size: 'lg' },
             ...localeProvide,
         })
-        expect(wrapper.find('button').classes()).toContain('h-14')
+        expect(wrapper.find('button').classes()).toContain('min-h-14')
     })
 
     it('uses success text, colors, and pressed styles after a successful copy', async () => {

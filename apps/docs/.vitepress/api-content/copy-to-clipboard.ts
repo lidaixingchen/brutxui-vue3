@@ -7,6 +7,7 @@ const content = {
             props: {
                 text: { zh: '用户激活复制操作时写入剪贴板的文本。', en: 'The text written to the clipboard when the user activates the copy action.' },
                 duration: { zh: '成功或失败反馈的显示时长，单位为毫秒，最短为 100 毫秒。', en: 'How long success or failure feedback remains visible, in milliseconds, with a minimum of 100 ms.' },
+                disabled: { zh: '禁用复制操作。浏览器缺少剪贴板写入能力时，按钮也会自动禁用。', en: 'Disables copying. The button also disables itself when the browser cannot write to the clipboard.' },
                 variant: { zh: '设置复制按钮的默认、主色或描边视觉样式。', en: 'Sets the copy button to the default, primary, or outline visual style.' },
                 size: { zh: '设置复制按钮的尺寸预设。', en: 'Sets the preset size of the copy button.' },
                 class: { zh: '追加到复制按钮容器的自定义 CSS 类。', en: 'Custom CSS classes added to the copy button container.' },

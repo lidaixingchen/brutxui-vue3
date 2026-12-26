@@ -23,7 +23,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/copy-to-clipboard/CopyToClipboard.vue",
-            "line": 14
+            "line": 17
           },
           "origin": "declared",
           "required": true,
@@ -47,7 +47,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/copy-to-clipboard/CopyToClipboard.vue",
-            "line": 15
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -63,6 +63,41 @@
             "resolution": {
               "kind": "resolved",
               "text": "2000"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acopy_2Dto_2Dclipboard_2FCopyToClipboard-props-disabled",
+          "name": "disabled",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "Disables copying. The button also disables itself when the browser cannot write to the clipboard.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/copy-to-clipboard/CopyToClipboard.vue",
+            "line": 19
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "false",
+              "source": {
+                "file": "packages/ui/src/components/copy-to-clipboard/CopyToClipboard.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "false"
             }
           }
         },
@@ -84,7 +119,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/copy-to-clipboard/CopyToClipboard.vue",
-            "line": 16
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -121,7 +156,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/copy-to-clipboard/CopyToClipboard.vue",
-            "line": 17
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -153,7 +188,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/copy-to-clipboard/CopyToClipboard.vue",
-            "line": 18
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -198,7 +233,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/copy-to-clipboard/CopyToClipboard.vue",
-            "line": 19
+            "line": 23
           },
           "origin": "declared",
           "required": false,

@@ -2,6 +2,7 @@
 import { computed, toRef } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
 import { Check, Copy, X } from '@lucide/vue'
+import { Primitive } from 'reka-ui'
 import { useClipboard, DEFAULT_COPIED_DURATION } from '@/composables/useClipboard'
 import { useLocale } from '@/composables/useLocale'
 import { cn } from '@/lib/utils'
@@ -10,9 +11,12 @@ import { iconSizeVariants, type IconSize } from '@/lib/icon-size-variants'
 
 type CopyToClipboardVariantProps = VariantProps<typeof copyToClipboardVariants>
 
+defineOptions({ inheritAttrs: false })
+
 interface CopyToClipboardProps {
     text: string
     duration?: number
+    disabled?: boolean
     variant?: NonNullable<CopyToClipboardVariantProps['variant']>
     size?: NonNullable<CopyToClipboardVariantProps['size']>
     class?: string
@@ -21,6 +25,7 @@ interface CopyToClipboardProps {
 
 const props = withDefaults(defineProps<CopyToClipboardProps>(), {
     duration: DEFAULT_COPIED_DURATION,
+    disabled: false,
     variant: 'default',
     size: 'default',
     class: undefined,
@@ -30,9 +35,10 @@ const props = withDefaults(defineProps<CopyToClipboardProps>(), {
 const { t } = useLocale()
 const { copy, copied, isSupported, state } = useClipboard({ duration: toRef(props, 'duration') })
 const failed = computed(() => state.value === 'failed')
+const isDisabled = computed(() => props.disabled || !isSupported.value)
 
 async function handleCopy() {
-    if (isSupported.value) await copy(props.text)
+    if (!isDisabled.value) await copy(props.text)
 }
 
 const classes = computed(() =>
@@ -54,31 +60,33 @@ const statusAnnouncement = computed(() => {
 })
 
 const iconClasses = computed(() =>
-    cn(iconSizeVariants({ size: props.iconSize }), 'stroke-[3]')
+    cn(iconSizeVariants({ size: props.iconSize }), 'shrink-0 stroke-[3]')
 )
 </script>
 
 <template>
-    <button
+    <Primitive
+        v-bind="$attrs"
+        as="button"
         type="button"
-        :disabled="!isSupported"
+        :disabled="isDisabled"
         :class="classes"
         @click="handleCopy"
     >
         <slot :copied="copied" :failed="failed">
             <template v-if="failed">
-                <X :class="iconClasses" />
+                <X :class="iconClasses" aria-hidden="true" />
                 <span>{{ t('copyToClipboard.copyFailed') }}</span>
             </template>
             <template v-else-if="copied">
-                <Check :class="iconClasses" />
+                <Check :class="iconClasses" aria-hidden="true" />
                 <span>{{ t('copyToClipboard.copied') }}</span>
             </template>
             <template v-else>
-                <Copy :class="iconClasses" />
+                <Copy :class="iconClasses" aria-hidden="true" />
                 <span>{{ t('copyToClipboard.copy') }}</span>
             </template>
         </slot>
-    </button>
+    </Primitive>
     <span class="sr-only" role="status">{{ statusAnnouncement }}</span>
 </template>
