@@ -82,14 +82,15 @@ describe('Vue 组件 API 结构提取', () => {
         })
     })
 
-    it('提取原生透传属性时保留组件声明与原语配置的来源', () => {
-        const action = extract('AlertDialogAction', 'packages/ui/src/components/alert-dialog/AlertDialogAction.vue')
-        for (const name of ['form', 'onClick', 'aria-labelledby']) {
-            expect(member(action, 'props', name).origin).toBe('fallthrough')
+    it.each(['AlertDialogAction', 'AlertDialogCancel'])('%s 区分原生透传属性与原语配置的来源', component => {
+        const control = extract(component, `packages/ui/src/components/alert-dialog/${component}.vue`)
+        for (const name of ['form', 'disabled', 'onClick', 'aria-labelledby']) {
+            expect(member(control, 'props', name).origin).toBe('fallthrough')
         }
-        for (const name of ['variant', 'class', 'asChild']) {
-            expect(member(action, 'props', name).origin).toBe('declared')
+        for (const name of ['class', 'as', 'asChild']) {
+            expect(member(control, 'props', name).origin).toBe('declared')
         }
+        if (component === 'AlertDialogAction') expect(member(control, 'props', 'variant').origin).toBe('declared')
     })
 
     it('提取 Button 别名联合值并静态解析常量默认值', () => {

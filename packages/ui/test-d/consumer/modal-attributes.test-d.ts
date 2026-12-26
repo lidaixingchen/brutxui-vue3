@@ -1,9 +1,9 @@
 import { expectTypeOf } from 'vitest'
-import type { DialogContentEmits } from 'reka-ui'
-import type { HTMLAttributes } from 'vue'
-import { AlertDialogContent, DialogContent, DialogEnhanced, SheetContent } from 'brutx-ui-vue'
+import type { DialogContentEmits, PrimitiveProps } from 'reka-ui'
+import type { ButtonHTMLAttributes, HTMLAttributes } from 'vue'
+import { AlertDialogAction, AlertDialogCancel, AlertDialogContent, DialogContent, DialogEnhanced, SheetContent } from 'brutx-ui-vue'
 import { DialogContent as DialogPanel, DialogEnhanced as EnhancedPanel } from 'brutx-ui-vue/dialog'
-import { AlertDialogContent as AlertPanel } from 'brutx-ui-vue/alert-dialog'
+import { AlertDialogAction as Action, AlertDialogCancel as Cancel, AlertDialogContent as AlertPanel } from 'brutx-ui-vue/alert-dialog'
 import { SheetContent as SheetPanel } from 'brutx-ui-vue/sheet'
 
 type Panel = typeof AlertDialogContent | typeof DialogContent | typeof DialogEnhanced | typeof SheetContent
@@ -26,3 +26,14 @@ expectTypeOf<Props>().not.toHaveProperty('trapFocus')
 expectTypeOf<EnhancedProps['draggable']>().toEqualTypeOf<boolean | undefined>()
 expectTypeOf<NonNullable<EnhancedProps['onClose']>>().parameters.toEqualTypeOf<[]>()
 expectTypeOf<EnhancedProps['beforeClose']>().toEqualTypeOf<(() => boolean | Promise<boolean>) | undefined>()
+
+type AlertControl = typeof AlertDialogCancel | typeof AlertDialogAction | typeof Cancel | typeof Action
+type AlertControlProps = InstanceType<AlertControl>['$props']
+expectTypeOf<AlertControlProps['as']>().toEqualTypeOf<PrimitiveProps['as']>()
+expectTypeOf<AlertControlProps['asChild']>().toEqualTypeOf<PrimitiveProps['asChild']>()
+expectTypeOf<AlertControlProps['disabled']>().toEqualTypeOf<ButtonHTMLAttributes['disabled']>()
+expectTypeOf<AlertControlProps['type']>().toEqualTypeOf<ButtonHTMLAttributes['type']>()
+expectTypeOf<AlertControlProps['name']>().toEqualTypeOf<ButtonHTMLAttributes['name']>()
+expectTypeOf<AlertControlProps['aria-label']>().toEqualTypeOf<ButtonHTMLAttributes['aria-label']>()
+expectTypeOf<AlertControlProps['onClick']>().toEqualTypeOf<ButtonHTMLAttributes['onClick']>()
+expectTypeOf<InstanceType<typeof Cancel>['$props']>().not.toHaveProperty('variant')

@@ -19,31 +19,54 @@ description: 提示对话框组件，用于需要用户明确确认的操作，�
 
 ## 用法
 
+删除示例草稿后，入口会变成“恢复草稿”。点击取消或按 `Esc` 可保留草稿当前的状态。
+
 ```vue
-<script setup>
+<script setup lang="ts">
+import { ref } from 'vue'
 import { AlertDialogRoot as AlertDialog, AlertDialogTrigger } from 'reka-ui'
-import { AlertDialogContent, AlertDialogHeader, AlertDialogFooter, AlertDialogTitle, AlertDialogDescription, AlertDialogAction, AlertDialogCancel } from 'brutx-ui-vue'
-import { Button } from 'brutx-ui-vue'
+import {
+    AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription,
+    AlertDialogFooter, AlertDialogCancel, AlertDialogAction, Button,
+} from 'brutx-ui-vue'
+
+const removed = ref(false)
+const restoring = ref(false)
+
+function prepareAction(open: boolean) {
+    if (open) restoring.value = removed.value
+}
 </script>
 
 <template>
-    <AlertDialog>
+    <AlertDialog @update:open="prepareAction">
         <AlertDialogTrigger as-child>
-            <Button variant="danger">Delete Account</Button>
+            <Button :variant="removed ? 'outline' : 'danger'">
+                {{ removed ? '恢复草稿' : '删除草稿' }}
+            </Button>
         </AlertDialogTrigger>
         <AlertDialogContent>
             <AlertDialogHeader>
-                <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                <AlertDialogTitle>
+                    {{ restoring ? '恢复草稿？' : '删除草稿？' }}
+                </AlertDialogTitle>
                 <AlertDialogDescription>
-                    This action cannot be undone. This will permanently delete your account and remove your data.
+                    {{ restoring
+                        ? '将示例草稿放回预览。'
+                        : '仅删除这份示例草稿。你可以在预览中恢复它。' }}
                 </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction>Continue</AlertDialogAction>
+                <AlertDialogCancel>取消</AlertDialogCancel>
+                <AlertDialogAction :variant="restoring ? 'primary' : 'danger'" @click="removed = !restoring">
+                    {{ restoring ? '恢复' : '删除' }}
+                </AlertDialogAction>
             </AlertDialogFooter>
         </AlertDialogContent>
     </AlertDialog>
+    <p role="status" aria-atomic="true" class="mt-4 text-sm font-bold">
+        {{ removed ? '示例草稿已删除' : '示例草稿已保存' }}
+    </p>
 </template>
 ```
 
@@ -83,7 +106,7 @@ import { Button } from 'brutx-ui-vue'
 
 ### 原生属性与事件
 
-`AlertDialogAction` 显式继承 Reka `PrimitiveProps` 和 Vue `ButtonHTMLAttributes` 的属性。API 清单保留这些继承成员，包括 HTML 属性、ARIA 属性和 `on*` 事件监听器。默认根元素是 `button`，其类型回退为 `button`；使用 `as` 或 `asChild` 时，属性的实际效果取决于渲染元素。例如，媒体事件需要媒体根元素，表单事件发生在表单上，ARIA 状态须符合当前元素角色。
+`AlertDialogAction` 和 `AlertDialogCancel` 显式继承 Reka `PrimitiveProps` 和 Vue `ButtonHTMLAttributes` 的属性。API 清单保留这些继承成员，包括 HTML 属性、ARIA 属性和 `on*` 事件监听器。默认根元素是 `button`，其类型回退为 `button`；使用 `as` 或 `asChild` 时，属性的实际效果取决于渲染元素。例如，媒体事件需要媒体根元素，表单事件发生在表单上，ARIA 状态须符合当前元素角色。
 
 `onClick` 等监听器可在模板中写为 `@click`。激活 `AlertDialogAction` 会请求关闭对话框，异步处理函数不会延迟该关闭请求；需要业务决定关闭时机时，通过 `AlertDialogRoot` 的受控 `open` 状态管理。
 

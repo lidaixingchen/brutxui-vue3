@@ -20,31 +20,54 @@ A neo-brutalist confirmation dialog that requires user interaction. Built on top
 
 ## Usage
 
+Deleting the sample changes the button to **Restore draft**. Cancel or press `Esc` to leave the draft as it is.
+
 ```vue
-<script setup>
+<script setup lang="ts">
+import { ref } from 'vue'
 import { AlertDialogRoot as AlertDialog, AlertDialogTrigger } from 'reka-ui'
-import { AlertDialogContent, AlertDialogHeader, AlertDialogFooter, AlertDialogTitle, AlertDialogDescription, AlertDialogAction, AlertDialogCancel } from 'brutx-ui-vue'
-import { Button } from 'brutx-ui-vue'
+import {
+    AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription,
+    AlertDialogFooter, AlertDialogCancel, AlertDialogAction, Button,
+} from 'brutx-ui-vue'
+
+const removed = ref(false)
+const restoring = ref(false)
+
+function prepareAction(open: boolean) {
+    if (open) restoring.value = removed.value
+}
 </script>
 
 <template>
-    <AlertDialog>
+    <AlertDialog @update:open="prepareAction">
         <AlertDialogTrigger as-child>
-            <Button variant="danger">Delete Account</Button>
+            <Button :variant="removed ? 'outline' : 'danger'">
+                {{ removed ? 'Restore draft' : 'Delete draft' }}
+            </Button>
         </AlertDialogTrigger>
         <AlertDialogContent>
             <AlertDialogHeader>
-                <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                <AlertDialogTitle>
+                    {{ restoring ? 'Restore draft?' : 'Delete draft?' }}
+                </AlertDialogTitle>
                 <AlertDialogDescription>
-                    This action cannot be undone. This will permanently delete your account and remove your data.
+                    {{ restoring
+                        ? 'Put the sample draft back in this preview.'
+                        : 'This only removes the sample draft. You can restore it in the preview.' }}
                 </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
                 <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction>Continue</AlertDialogAction>
+                <AlertDialogAction :variant="restoring ? 'primary' : 'danger'" @click="removed = !restoring">
+                    {{ restoring ? 'Restore' : 'Delete' }}
+                </AlertDialogAction>
             </AlertDialogFooter>
         </AlertDialogContent>
     </AlertDialog>
+    <p role="status" aria-atomic="true" class="mt-4 text-sm font-bold">
+        {{ removed ? 'Draft deleted' : 'Draft saved' }}
+    </p>
 </template>
 ```
 
@@ -83,7 +106,7 @@ Import `AlertDialogRoot` (named `AlertDialog` in the example), `AlertDialogTrigg
 
 ### Native Attributes and Events
 
-`AlertDialogAction` explicitly inherits Reka `PrimitiveProps` and Vue `ButtonHTMLAttributes`. The API list retains these inherited members, including HTML attributes, ARIA attributes, and `on*` event listeners. The root defaults to `button`, with a button type fallback of `button`. When using `as` or `asChild`, actual behavior depends on the rendered element: media events require a media root, form events occur on forms, and ARIA states must suit the element’s role.
+`AlertDialogAction` and `AlertDialogCancel` inherit Reka `PrimitiveProps` and Vue `ButtonHTMLAttributes`. The API list retains these inherited members, including HTML attributes, ARIA attributes, and `on*` event listeners. The root defaults to `button`, with a button type fallback of `button`. When using `as` or `asChild`, actual behavior depends on the rendered element: media events require a media root, form events occur on forms, and ARIA states must suit the element’s role.
 
 Listeners such as `onClick` can be written as `@click` in templates. Activating `AlertDialogAction` requests dialog closure; an asynchronous handler does not delay that request. Use controlled `open` state on `AlertDialogRoot` when application logic must determine when to close.
 

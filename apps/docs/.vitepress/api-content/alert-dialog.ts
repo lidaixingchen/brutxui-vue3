@@ -2,6 +2,35 @@ import { buttonAttributes } from '../api-native-attributes'
 import { panelAttributes } from '../api-panel-attributes'
 import type { ApiContent } from '../api-types'
 
+const alertButtonAttributes = {
+    as: {
+        zh: '选择根元素的标签或组件；asChild 为真时使用默认插槽中的子元素。',
+        en: 'Selects the root tag or component; asChild uses the child from the default slot instead.',
+        fallback: {
+            'zh-CN': '默认渲染原生 button。',
+            en: 'Renders a native button by default.',
+        },
+    },
+    asChild: {
+        zh: '将根属性、样式和关闭交互合并到默认插槽中的单个子元素，子元素需保留可访问的按钮交互。',
+        en: 'Merges root props, styles, and closure behavior into the single default-slot child, which must retain accessible button interaction.',
+        fallback: {
+            'zh-CN': '未提供时，底层 Primitive 使用 false。',
+            en: 'When omitted, the underlying Primitive uses false.',
+        },
+    },
+    ...buttonAttributes,
+    type: {
+        zh: '设置原生按钮的行为：普通按钮、提交表单或重置表单。',
+        en: 'Selects native button behavior: a regular button, form submission, or form reset.',
+        fallback: {
+            'zh-CN': '未提供且 Reka 原语的 as 为 button 时，底层 DialogClose 使用 type="button"。',
+            en: 'When omitted and the Reka primitive uses as="button", the underlying DialogClose supplies type="button".',
+        },
+    },
+    autofocus: { zh: '向浏览器请求自动聚焦，面板打开时仍会执行焦点管理。', en: 'Requests browser autofocus. The panel also manages initial focus on open.' },
+}
+
 const content = {
     complete: true,
     members: {
@@ -18,32 +47,7 @@ const content = {
             props: {
                 variant: { zh: '确认按钮的颜色、边框和交互状态样式变体。', en: 'The action button’s color, border, and interaction-state style variant.' },
                 class: { zh: '合并到确认按钮根元素的补充 CSS 类名。', en: 'Additional CSS classes merged into the action button root.' },
-                as: {
-                    zh: '选择根元素的标签或组件；asChild 为真时使用默认插槽中的子元素。',
-                    en: 'Selects the root tag or component; asChild uses the child from the default slot instead.',
-                    fallback: {
-                        'zh-CN': '未提供时由 Reka AlertDialogAction 使用 button。',
-                        en: 'When omitted, Reka AlertDialogAction renders a button.',
-                    },
-                },
-                asChild: {
-                    zh: '将根属性、样式和关闭交互合并到默认插槽中的单个子元素，子元素需保留可访问的按钮交互。',
-                    en: 'Merges root props, styles, and closure behavior into the single default-slot child, which must retain accessible button interaction.',
-                    fallback: {
-                        'zh-CN': '未提供时，底层 Primitive 使用 false。',
-                        en: 'When omitted, the underlying Primitive uses false.',
-                    },
-                },
-                ...buttonAttributes,
-                type: {
-                    zh: '设置原生按钮的行为：普通按钮、提交表单或重置表单。',
-                    en: 'Selects native button behavior: a regular button, form submission, or form reset.',
-                    fallback: {
-                        'zh-CN': '未提供且 Reka 原语的 as 为 button 时，底层 DialogClose 使用 type="button"。',
-                        en: 'When omitted and the Reka primitive uses as="button", the underlying DialogClose supplies type="button".',
-                    },
-                },
-                autofocus: { zh: '向浏览器请求自动聚焦；对话框打开时仍会执行 Reka 的焦点管理。', en: 'Requests browser autofocus. Reka still performs its focus management when the dialog opens.' },
+                ...alertButtonAttributes,
                 onClick: {
                     zh: '监听确认按钮的原生激活点击，通常由鼠标、触摸或键盘触发；Reka 的点击处理器同时请求关闭对话框。',
                     en: 'Handles native activation clicks, typically from a mouse, touch, or keyboard; Reka’s click handler also requests dialog closure.',
@@ -56,7 +60,14 @@ const content = {
             slots: { default: { zh: '确认按钮的文字或图标；asChild 为真时提供承接属性和交互的单个子元素。', en: 'The action button’s text or icon; with asChild, provide a single child that receives the props and interaction behavior.' } },
         },
         AlertDialogCancel: {
-            props: { class: { zh: '合并到取消按钮根元素的补充 CSS 类名；按钮使用 outline 变体。', en: 'Additional CSS classes merged into the cancel button root, which uses the outline variant.' } },
+            props: {
+                class: { zh: '合并到取消按钮根元素的补充 CSS 类名；按钮使用 outline 变体。', en: 'Additional CSS classes merged into the cancel button root, which uses the outline variant.' },
+                ...alertButtonAttributes,
+                onClick: {
+                    zh: '监听取消操作。激活按钮时，原语同时请求关闭对话框。',
+                    en: 'Listens for cancellation. Activating the button also requests dialog closure.',
+                },
+            },
             slots: { default: { zh: '取消按钮内容。打开时优先聚焦此按钮，激活后请求关闭对话框。', en: 'Content of the cancel button. It receives initial focus when available and requests closure when activated.' } },
         },
         AlertDialogDescription: {
