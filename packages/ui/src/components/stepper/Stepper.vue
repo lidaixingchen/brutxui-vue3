@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef, watch } from 'vue';
 import { Check } from '@lucide/vue';
-import { getComputedStyle, getResizeObserverCtor } from '@/lib/env';
+import { cancelAnimationFrame, getComputedStyle, getResizeObserverCtor, requestAnimationFrame } from '@/lib/env';
 import { revealHorizontalItem } from '@/lib/horizontal-visibility';
 import { revealKeyboardFocus } from '@/lib/focus-visibility';
 import { cn, FOCUS_RING_CLASSES } from '@/lib/utils';
@@ -137,11 +137,22 @@ watch([stepList, () => props.orientation, totalSteps, () => props.steps[0]?.id],
     measure()
     const Observer = getResizeObserverCtor()
     if (!Observer) return
-    const observer = new Observer(measure)
+    // 列宽变化会使描述重新换行，下一帧再分列，避免在尺寸通知中改变轨道高度。
+    let frame: number | null = null
+    const observer = new Observer(() => {
+        if (frame !== null) return
+        frame = requestAnimationFrame(() => {
+            frame = null
+            measure()
+        })
+    })
     observer.observe(list)
     const button = item.querySelector(STEP_BUTTON_SELECTOR)
     if (button) observer.observe(button)
-    onCleanup(() => observer.disconnect())
+    onCleanup(() => {
+        observer.disconnect()
+        if (frame !== null) cancelAnimationFrame(frame)
+    })
 }, { flush: 'post' })
 
 watch([visibleSteps, totalSteps], () => {

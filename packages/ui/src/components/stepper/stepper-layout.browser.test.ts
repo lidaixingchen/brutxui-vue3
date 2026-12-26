@@ -31,6 +31,37 @@ afterEach(async () => {
 })
 
 describe('Stepper horizontal label geometry', () => {
+    it('长描述随容器伸缩时稳定分列，并保留当前步骤', async () => {
+        const sequence = [...steps, { id: 5, title: '确认' }].map(step => ({
+            ...step, description: '请确认以上资料与账户信息是否准确',
+        }))
+        const width = ref(STEPPER_CONTENT_WIDTH)
+        const errors: string[] = []
+        function onError(event: ErrorEvent) {
+            if (event.message.includes('ResizeObserver loop')) errors.push(event.message)
+        }
+        window.addEventListener('error', onError)
+        try {
+            wrapper = mount({
+                render: () => h('section', { style: { width: `${width.value}px` } }, [
+                    h(Stepper, { steps: sequence, modelValue: sequence.length - 1, clickable: true, size: 'lg' }),
+                ]),
+            })
+            const list = wrapper.element.querySelector<HTMLElement>('[data-step-track]')!
+            const last = list.lastElementChild!
+            const visible = () => last.getBoundingClientRect().right <= list.getBoundingClientRect().right + 1
+            await expect.poll(() => list.scrollWidth > list.clientWidth && visible()).toBe(true)
+            width.value = VIEWPORT_WIDTH
+            await expect.poll(() => list.scrollWidth <= list.clientWidth).toBe(true)
+            width.value = STEPPER_CONTENT_WIDTH
+            await expect.poll(() => list.scrollWidth > list.clientWidth && visible()).toBe(true)
+            await new Promise(requestAnimationFrame)
+            expect(errors).toEqual([])
+        } finally {
+            window.removeEventListener('error', onError)
+        }
+    })
+
     it.each(['ltr', 'rtl'])('%s 窄栏中步骤保持间距，当前项和聚焦项随容器滚动', async dir => {
         const sequence = [...steps, ...steps].map((step, index) => ({ ...step, id: index }))
         const active = ref(sequence.length - 1)
