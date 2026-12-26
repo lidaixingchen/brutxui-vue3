@@ -2,6 +2,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { defineComponent, h, nextTick } from 'vue'
 import { mount } from '@/test/browser-mount'
+import { recordResizeObserverErrors } from '@/test/resize-observer-errors'
 import '../../../dist/styles.css'
 import DateTimePicker from './DateTimePicker.vue'
 
@@ -70,11 +71,13 @@ describe('DateTimePicker available height', () => {
         expect(document.elementFromPoint(confirmBox.x + confirmBox.width / 2, confirmBox.y + confirmBox.height / 2)).toBe(confirm.element())
         expect(calendar.clientHeight).toBeGreaterThan(day.offsetHeight)
         await userEvent.click(day)
+        const resizeErrors = recordResizeObserverErrors()
         const hour = content.querySelector<HTMLElement>('[role="combobox"]')!
         await userEvent.click(hour)
         await expect.element(page.getByRole('listbox')).toBeVisible()
         await userEvent.keyboard('{Escape}')
         await expect.element(page.getByRole('listbox')).not.toBeInTheDocument()
+        expect(resizeErrors).toEqual([])
         await userEvent.click(confirm)
         await expect.element(trigger).toHaveAttribute('aria-expanded', 'false')
     })

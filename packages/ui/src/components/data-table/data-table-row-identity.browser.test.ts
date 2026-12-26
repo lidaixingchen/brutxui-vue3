@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { defineComponent, h, nextTick, ref, shallowRef } from 'vue'
 import { mount } from '@/test/browser-mount'
+import { recordResizeObserverErrors } from '@/test/resize-observer-errors'
 import DataTable from './DataTable.vue'
 import type { DataTableColumn } from './types'
 import '../../../dist/styles.css'
@@ -183,23 +184,15 @@ describe('DataTable row identity', () => {
         await waitForLayout([first.id, second.id, third.id])
         const initialHeight = virtualItem(first.id).offsetHeight
 
-        const resizeObserverErrors: string[] = []
-        const recordError = (event: ErrorEvent) => {
-            if (event.message.includes('ResizeObserver loop')) resizeObserverErrors.push(event.message)
+        const resizeObserverErrors = recordResizeObserverErrors()
+        for (const row of [second, first, second]) {
+            expandedKeys.value = new Set([row.id])
+            await expect.poll(() => expandedId()).toBe(String(row.id))
+            await waitForLayout([first.id, second.id, third.id])
+            await settleLayout()
         }
-        window.addEventListener('error', recordError)
-        try {
-            for (const row of [second, first, second]) {
-                expandedKeys.value = new Set([row.id])
-                await expect.poll(() => expandedId()).toBe(String(row.id))
-                await waitForLayout([first.id, second.id, third.id])
-                await settleLayout()
-            }
-            expect(virtualItem(first.id).offsetHeight).toBeLessThan(initialHeight)
-            expect(resizeObserverErrors).toEqual([])
-        } finally {
-            window.removeEventListener('error', recordError)
-        }
+        expect(virtualItem(first.id).offsetHeight).toBeLessThan(initialHeight)
+        expect(resizeObserverErrors).toEqual([])
     })
 
     it('retains the first visible row and offset when confirming expansion outside the mounted window', async () => {

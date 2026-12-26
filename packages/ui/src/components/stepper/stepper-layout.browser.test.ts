@@ -3,6 +3,7 @@ import { commands, page, userEvent } from 'vitest/browser'
 import { h, nextTick, ref } from 'vue'
 import '../../../dist/styles.css'
 import { mount } from '@/test/browser-mount'
+import { recordResizeObserverErrors } from '@/test/resize-observer-errors'
 import Stepper from './Stepper.vue'
 
 const VIEWPORT_WIDTH = 390
@@ -36,30 +37,22 @@ describe('Stepper horizontal label geometry', () => {
             ...step, description: '请确认以上资料与账户信息是否准确',
         }))
         const width = ref(STEPPER_CONTENT_WIDTH)
-        const errors: string[] = []
-        function onError(event: ErrorEvent) {
-            if (event.message.includes('ResizeObserver loop')) errors.push(event.message)
-        }
-        window.addEventListener('error', onError)
-        try {
-            wrapper = mount({
-                render: () => h('section', { style: { width: `${width.value}px` } }, [
-                    h(Stepper, { steps: sequence, modelValue: sequence.length - 1, clickable: true, size: 'lg' }),
-                ]),
-            })
-            const list = wrapper.element.querySelector<HTMLElement>('[data-step-track]')!
-            const last = list.lastElementChild!
-            const visible = () => last.getBoundingClientRect().right <= list.getBoundingClientRect().right + 1
-            await expect.poll(() => list.scrollWidth > list.clientWidth && visible()).toBe(true)
-            width.value = VIEWPORT_WIDTH
-            await expect.poll(() => list.scrollWidth <= list.clientWidth).toBe(true)
-            width.value = STEPPER_CONTENT_WIDTH
-            await expect.poll(() => list.scrollWidth > list.clientWidth && visible()).toBe(true)
-            await new Promise(requestAnimationFrame)
-            expect(errors).toEqual([])
-        } finally {
-            window.removeEventListener('error', onError)
-        }
+        const errors = recordResizeObserverErrors()
+        wrapper = mount({
+            render: () => h('section', { style: { width: `${width.value}px` } }, [
+                h(Stepper, { steps: sequence, modelValue: sequence.length - 1, clickable: true, size: 'lg' }),
+            ]),
+        })
+        const list = wrapper.element.querySelector<HTMLElement>('[data-step-track]')!
+        const last = list.lastElementChild!
+        const visible = () => last.getBoundingClientRect().right <= list.getBoundingClientRect().right + 1
+        await expect.poll(() => list.scrollWidth > list.clientWidth && visible()).toBe(true)
+        width.value = VIEWPORT_WIDTH
+        await expect.poll(() => list.scrollWidth <= list.clientWidth).toBe(true)
+        width.value = STEPPER_CONTENT_WIDTH
+        await expect.poll(() => list.scrollWidth > list.clientWidth && visible()).toBe(true)
+        await new Promise(requestAnimationFrame)
+        expect(errors).toEqual([])
     })
 
     it.each(['ltr', 'rtl'])('%s 窄栏中步骤保持间距，当前项和聚焦项随容器滚动', async dir => {

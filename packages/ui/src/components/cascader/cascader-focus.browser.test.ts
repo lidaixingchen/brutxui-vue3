@@ -1,10 +1,11 @@
-import { afterEach, describe, expect, it, onTestFinished } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { commands, page, userEvent } from 'vitest/browser'
 import { defineComponent, h, nextTick, ref, type Ref } from 'vue'
 import { computeAccessibleName } from 'dom-accessibility-api'
 import type { CascaderOption, CascaderValue } from './cascader-types'
 import Cascader from './Cascader.vue'
 import { mount } from '@/test/browser-mount'
+import { recordResizeObserverErrors } from '@/test/resize-observer-errors'
 import '../../../dist/styles.css'
 
 const initialOptions: CascaderOption[] = [
@@ -282,12 +283,7 @@ describe('Cascader 可见焦点身份', () => {
         await userEvent.keyboard('{ArrowDown}'.repeat(target))
         const row = findRow(`高新产业区 ${target}`)
         const column = row.closest<HTMLElement>('[role="listbox"]')!
-        const resizeErrors: string[] = []
-        function recordResizeError(event: ErrorEvent) {
-            if (event.message.includes('ResizeObserver loop')) resizeErrors.push(event.message)
-        }
-        window.addEventListener('error', recordResizeError)
-        onTestFinished(() => window.removeEventListener('error', recordResizeError))
+        const resizeErrors = recordResizeObserverErrors()
         const initialHeight = row.offsetHeight
         await page.viewport(narrow, height)
         await expect.poll(() => row.offsetHeight).toBeGreaterThan(initialHeight)

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { defineComponent, h, ref } from 'vue'
 import { mount } from '@/test/browser-mount'
+import { recordResizeObserverErrors } from '@/test/resize-observer-errors'
 import Select from './Select.vue'
 import type { SelectOption, SelectProps } from './types'
 import '../../../dist/styles.css'
@@ -48,12 +49,15 @@ describe('Select 异步选项焦点', () => {
         anchor.focus()
         await userEvent.keyboard('{Enter}')
         await expect.element(page.getByRole('listbox')).toBeVisible()
+        const resizeErrors = recordResizeObserverErrors()
         const before = anchor.getBoundingClientRect()
         items.value = options
         await expect.element(page.getByRole('option', { name: '杭州' })).toHaveFocus()
         const after = anchor.getBoundingClientRect()
         expect(after.left).toBe(before.left)
         expect(after.bottom).toBe(before.bottom)
+        await new Promise(requestAnimationFrame)
+        expect(resizeErrors).toEqual([])
     })
 
     it('异步增减选项时按实际滚动范围显示箭头', async () => {
@@ -92,24 +96,16 @@ describe('Select 异步选项焦点', () => {
         const anchor = trigger.element() as HTMLElement
         const host = mounted!.element as HTMLElement
         host.style.width = width
-        const resizeErrors: string[] = []
-        function recordResizeError(event: ErrorEvent) {
-            if (event.message.includes('ResizeObserver loop')) resizeErrors.push(event.message)
-        }
-        window.addEventListener('error', recordResizeError)
-        try {
-            anchor.focus()
-            await userEvent.keyboard('{Enter}')
-            const panel = page.getByRole('listbox')
-            await expect.element(panel).toBeVisible()
-            await expect.poll(() => getComputedStyle(panel.element()).width).toBe(getComputedStyle(anchor).width)
-            open.value = false
-            other.focus()
-            await expect.element(panel).not.toBeInTheDocument()
-            expect(resizeErrors).toEqual([])
-        } finally {
-            window.removeEventListener('error', recordResizeError)
-        }
+        const resizeErrors = recordResizeObserverErrors()
+        anchor.focus()
+        await userEvent.keyboard('{Enter}')
+        const panel = page.getByRole('listbox')
+        await expect.element(panel).toBeVisible()
+        await expect.poll(() => getComputedStyle(panel.element()).width).toBe(getComputedStyle(anchor).width)
+        open.value = false
+        other.focus()
+        await expect.element(panel).not.toBeInTheDocument()
+        expect(resizeErrors).toEqual([])
     })
 
     it.each(['replace', 'disable', 'empty'] as const)('当前焦点选项在异步更新后恢复可用焦点（%s）', async (kind) => {
