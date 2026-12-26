@@ -192,8 +192,12 @@ function escapeHtml(str: string): string {
                 :class="copyButtonClasses"
             >
                 <template #default="{ copied, failed }">
-                    <span v-if="failed">{{ t('copyToClipboard.copyFailed') }}</span>
-                    <span v-else>{{ copied ? t('codeBlock.copied') : t('codeBlock.copy') }}</span>
+                    <!-- 三种文案占同一网格单元，反馈切换时保持按钮宽度和标题栏高度。 -->
+                    <span class="grid min-w-0 place-items-center">
+                        <span class="col-start-1 row-start-1" :class="{ invisible: copied || failed }">{{ t('codeBlock.copy') }}</span>
+                        <span class="col-start-1 row-start-1" :class="{ invisible: !copied }">{{ t('codeBlock.copied') }}</span>
+                        <span class="col-start-1 row-start-1" :class="{ invisible: !failed }">{{ t('copyToClipboard.copyFailed') }}</span>
+                    </span>
                 </template>
             </CopyToClipboard>
         </div>
