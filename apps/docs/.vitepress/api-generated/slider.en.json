@@ -23,7 +23,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/slider/Slider.vue",
-            "line": 28
+            "line": 29
           },
           "origin": "declared",
           "required": false,
@@ -55,7 +55,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/slider/Slider.vue",
-            "line": 29
+            "line": 30
           },
           "origin": "declared",
           "required": false,
@@ -90,7 +90,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/slider/Slider.vue",
-            "line": 30
+            "line": 31
           },
           "origin": "declared",
           "required": false,
@@ -122,7 +122,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/slider/Slider.vue",
-            "line": 31
+            "line": 32
           },
           "origin": "declared",
           "required": false,
@@ -154,7 +154,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/slider/Slider.vue",
-            "line": 32
+            "line": 33
           },
           "origin": "declared",
           "required": false,
@@ -186,7 +186,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/slider/Slider.vue",
-            "line": 33
+            "line": 34
           },
           "origin": "declared",
           "required": false,
@@ -221,7 +221,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/slider/Slider.vue",
-            "line": 34
+            "line": 35
           },
           "origin": "declared",
           "required": false,
@@ -253,7 +253,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/slider/Slider.vue",
-            "line": 35
+            "line": 36
           },
           "origin": "declared",
           "required": false,
@@ -285,7 +285,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/slider/Slider.vue",
-            "line": 36
+            "line": 37
           },
           "origin": "declared",
           "required": false,
@@ -317,7 +317,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/slider/Slider.vue",
-            "line": 37
+            "line": 38
           },
           "origin": "declared",
           "required": false,
@@ -349,7 +349,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/slider/Slider.vue",
-            "line": 38
+            "line": 39
           },
           "origin": "declared",
           "required": false,
@@ -386,7 +386,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/slider/Slider.vue",
-            "line": 39
+            "line": 40
           },
           "origin": "declared",
           "required": false,
@@ -425,7 +425,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/slider/Slider.vue",
-            "line": 40
+            "line": 41
           },
           "origin": "declared",
           "required": false,
@@ -461,7 +461,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/slider/Slider.vue",
-            "line": 41
+            "line": 42
           },
           "origin": "declared",
           "required": false,
@@ -481,6 +481,41 @@
           }
         },
         {
+          "id": "api-component_3Aslider_2FSlider-props-dir",
+          "name": "dir",
+          "kind": "props",
+          "type": {
+            "text": "\"ltr\" | \"rtl\" | undefined",
+            "literals": [
+              "\"ltr\"",
+              "\"rtl\""
+            ],
+            "references": []
+          },
+          "description": "Sets reading direction. Defaults to the provider or the parent element.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/slider/Slider.vue",
+            "line": 43
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/slider/Slider.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
+          }
+        },
+        {
           "id": "api-component_3Aslider_2FSlider-props-inverted",
           "name": "inverted",
           "kind": "props",
@@ -496,7 +531,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/slider/Slider.vue",
-            "line": 42
+            "line": 44
           },
           "origin": "declared",
           "required": false,
@@ -528,7 +563,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/slider/Slider.vue",
-            "line": 43
+            "line": 45
           },
           "origin": "declared",
           "required": false,
@@ -563,7 +598,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/slider/Slider.vue",
-            "line": 44
+            "line": 46
           },
           "origin": "declared",
           "required": false,
@@ -595,7 +630,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/slider/Slider.vue",
-            "line": 45
+            "line": 47
           },
           "origin": "declared",
           "required": false,
@@ -611,6 +646,98 @@
             "resolution": {
               "kind": "resolved",
               "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aslider_2FSlider-props-id",
+          "name": "id",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "The root element’s DOM ID, used by label references, selectors, and fragment links.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/slider/Slider.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aslider_2FSlider-props-aria_2Ddescribedby",
+          "name": "aria-describedby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Describes the thumb alongside its value tooltip, equivalent to ariaDescribedby.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/slider/Slider.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aslider_2FSlider-props-aria_2Dlabel",
+          "name": "aria-label",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Names the thumb, equivalent to ariaLabel.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/slider/Slider.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aslider_2FSlider-props-aria_2Dlabelledby",
+          "name": "aria-labelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "References the elements that name the thumb, equivalent to ariaLabelledby.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/slider/Slider.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
             }
           }
         },
@@ -644,7 +771,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/slider/Slider.vue",
-            "line": 79
+            "line": 82
           },
           "origin": "declared",
           "nullable": false,
@@ -663,7 +790,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/slider/Slider.vue",
-            "line": 80
+            "line": 83
           },
           "origin": "declared",
           "nullable": false,

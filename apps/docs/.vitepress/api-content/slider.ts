@@ -1,10 +1,16 @@
 import type { ApiContent } from '../api-types'
+import { choiceAttributes } from '../api-native-attributes'
 
 const content = {
     complete: true,
     members: {
         Slider: {
             props: {
+                ...choiceAttributes,
+                'aria-label': { zh: '指定滑钮的可访问名称，对应 ariaLabel。', en: 'Names the thumb, equivalent to ariaLabel.' },
+                'aria-labelledby': { zh: '引用为滑钮提供名称的元素，对应 ariaLabelledby。', en: 'References the elements that name the thumb, equivalent to ariaLabelledby.' },
+                'aria-describedby': { zh: '补充滑钮说明，并与数值提示合并，对应 ariaDescribedby。', en: 'Describes the thumb alongside its value tooltip, equivalent to ariaDescribedby.' },
+                dir: { zh: '指定阅读方向。省略时采用配置提供者或父容器的方向。', en: 'Sets reading direction. Defaults to the provider or the parent element.' },
                 modelValue: { zh: '当前滑块值数组；单值数组渲染一个滑块，双值数组用于范围滑块，可用 `v-model` 受控。', en: 'The current slider values. One value renders a single thumb; two values create a range slider. Supports controlled `v-model`.' },
                 name: { zh: '表单字段名前缀。各滑块值按 name[0]、name[1] 的顺序提交。', en: 'Form field prefix. Thumb values are submitted in order as name[0], name[1], and so on.' },
                 required: { zh: '将具名的滑块值标记为原生表单必填项。空数组使用 min 作为当前值。', en: 'Marks named slider fields as required. An empty array uses min as its current value.' },

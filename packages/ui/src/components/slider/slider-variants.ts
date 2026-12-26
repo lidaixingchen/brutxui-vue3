@@ -7,19 +7,29 @@ const sliderTrackSizeVariants = {
     lg: '[--slider-thickness:1.75rem]',
 }
 
+const compactThumb = '[--slider-thumb-size:calc(var(--spacing)*6)]'
+const sliderThumbSizes = {
+    sm: compactThumb,
+    default: compactThumb,
+    lg: '[--slider-thumb-size:calc(var(--spacing)*8)]',
+}
+
 export const sliderRootVariants = cva(
     [
-        'relative flex touch-none select-none',
+        'relative flex touch-none select-none items-center',
+        '[--slider-cross-size:calc(var(--slider-thumb-size)+var(--spacing)*2)]',
         'data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed',
     ],
     {
         variants: {
+            size: sliderThumbSizes,
             orientation: {
-                horizontal: 'w-full items-center',
-                vertical: 'flex-col h-full justify-center',
+                horizontal: 'w-full min-h-[var(--slider-cross-size)]',
+                vertical: 'h-full w-fit min-w-[var(--slider-cross-size)] flex-col justify-center',
             },
         },
         defaultVariants: {
+            size: 'default',
             orientation: 'horizontal',
         },
     }
@@ -49,7 +59,7 @@ export const sliderTrackVariants = cva(
 
 export const sliderThumbVariants = cva(
     [
-        'flex items-center justify-center rounded-brutal',
+        'flex size-[var(--slider-thumb-size)] items-center justify-center rounded-brutal',
         'border-3 border-brutal',
         'shadow-brutal-sm',
         'transition-colors duration-150 motion-reduce:transition-none',
@@ -60,11 +70,7 @@ export const sliderThumbVariants = cva(
     ],
     {
         variants: {
-            size: {
-                sm: 'size-4.5',
-                default: 'size-6',
-                lg: 'size-8',
-            },
+            size: sliderThumbSizes,
             variant: {
                 default: 'bg-brutal-accent text-brutal-accent-foreground',
                 primary: 'bg-brutal-primary text-brutal-primary-foreground',

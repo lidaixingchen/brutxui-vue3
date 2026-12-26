@@ -2,7 +2,7 @@
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { ListboxRoot, useFilter } from 'reka-ui'
 import type { ClassValue } from 'clsx'
-import { useListDirection } from '@/lib/list-direction'
+import { usePrimitiveDirection } from '@/lib/primitive-direction'
 import { isStationaryPointer } from '@/lib/pointer-position'
 import { cn } from '@/lib/utils'
 import { provideCommandRootContext } from './command-context'
@@ -25,7 +25,7 @@ const allItems = ref<Map<string, string>>(new Map())
 const allGroups = ref<Map<string, Set<string>>>(new Map())
 const filterSearch = ref('')
 const listbox = useTemplateRef('listbox')
-const direction = useListDirection(() => props.dir, () => {
+const direction = usePrimitiveDirection(() => props.dir, () => {
     const root = listbox.value as (typeof listbox.value & { $el: Node }) | null
     return root?.$el.parentElement
 })

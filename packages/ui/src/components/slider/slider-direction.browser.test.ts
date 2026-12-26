@@ -340,3 +340,66 @@ describe('Slider horizontal direction', () => {
         await assertPosition(value.value[0])
     })
 })
+
+const MINIMUM_TARGET_PX = 24
+const VERTICAL_HEIGHT = '16rem'
+
+describe('滑钮与轨道的交互区域', () => {
+    it.each(['sm', 'default', 'lg'] as const)('%s 滑钮在两个方向都与轨道居中且保留点击区域', async size => {
+        wrapper = mount({
+            render: () => h('div', { style: { width: ROOT_WIDTH } }, [
+                h(Slider, { size, modelValue: [INITIAL_VALUE], marks: [INITIAL_VALUE] }),
+                h('div', { style: { height: VERTICAL_HEIGHT } }, [
+                    h(Slider, { size, orientation: 'vertical', modelValue: [INITIAL_VALUE], marks: [INITIAL_VALUE] }),
+                ]),
+            ]),
+        })
+        for (const thumb of wrapper.element.querySelectorAll<HTMLElement>('[role="slider"]')) {
+            await expect.element(thumb).toBeVisible()
+            const root = thumb.parentElement!
+            const track = root.querySelector('[data-slider-mark]')!.parentElement!
+            const vertical = thumb.getAttribute('aria-orientation') === 'vertical'
+            const box = thumb.getBoundingClientRect()
+            const outer = root.getBoundingClientRect()
+            const bar = track.getBoundingClientRect()
+            expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(MINIMUM_TARGET_PX)
+            if (vertical) {
+                expect(box.left + box.right).toBeCloseTo(bar.left + bar.right)
+                expect(box.left).toBeGreaterThan(outer.left)
+                expect(box.right).toBeLessThan(outer.right)
+                expect(outer.width).toBeLessThan(wrapper.element.clientWidth)
+            } else {
+                expect(box.top + box.bottom).toBeCloseTo(bar.top + bar.bottom)
+                expect(box.top).toBeGreaterThan(outer.top)
+                expect(box.bottom).toBeLessThan(outer.bottom)
+            }
+        }
+    })
+
+    it('跟随父容器切换方向，显式指定的滑块保持自身方向', async () => {
+        const dir = ref<'ltr' | 'rtl'>('rtl')
+        const value = ref([INITIAL_VALUE])
+        wrapper = mount({
+            render: () => h('div', { dir: dir.value, style: { width: ROOT_WIDTH } }, [
+                h(Slider, {
+                    modelValue: value.value, marks: [MIN, MAX],
+                    'onUpdate:modelValue': (next: number[]) => { value.value = next },
+                }),
+                h(Slider, { dir: 'ltr', modelValue: [INITIAL_VALUE] }),
+            ]),
+        })
+        const [inherited, explicit] = wrapper.element.querySelectorAll<HTMLElement>('[role="slider"]')
+        await expect.element(inherited!).toBeVisible()
+        await expect.element(explicit!).toBeVisible()
+        const root = inherited!.parentElement!
+        await expect.poll(() => centerX(inherited!)).toBeGreaterThan(centerX(explicit!))
+        expect(centerX(getMark(root, 0))).toBeGreaterThan(centerX(getMark(root, 1)))
+        inherited!.focus()
+        await userEvent.keyboard('{ArrowLeft}')
+        expect(value.value[0]).toBe(INITIAL_VALUE + 1)
+        dir.value = 'ltr'
+        await expect.poll(() => centerX(getMark(root, 0)) < centerX(getMark(root, 1))).toBe(true)
+        await userEvent.keyboard('{ArrowLeft}')
+        expect(value.value[0]).toBe(INITIAL_VALUE)
+    })
+})

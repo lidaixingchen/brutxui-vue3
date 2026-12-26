@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import { computed, shallowRef, useAttrs, useId } from 'vue'
+import { computed, shallowRef, useAttrs, useId, useTemplateRef } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
 import {
     SliderRoot as SliderRootPrimitive,
     SliderTrack as SliderTrackPrimitive,
     SliderRange as SliderRangePrimitive,
     SliderThumb as SliderThumbPrimitive,
-    useDirection,
 } from 'reka-ui'
 import { NativeFormFields } from '@/lib/native-form-fields'
 import { cn } from '@/lib/utils'
+import type { ChoiceAttributes } from '@/lib/field-attributes'
+import { usePrimitiveDirection } from '@/lib/primitive-direction'
 import SliderTooltip from './SliderTooltip.vue'
 import {
     sliderRootVariants,
@@ -24,7 +25,7 @@ type SliderRootVariantProps = VariantProps<typeof sliderRootVariants>
 type SliderTrackVariantProps = VariantProps<typeof sliderTrackVariants>
 type SliderThumbVariantProps = VariantProps<typeof sliderThumbVariants>
 
-interface SliderProps {
+interface SliderProps extends /* @vue-ignore */ ChoiceAttributes {
     modelValue?: number[]
     name?: string
     required?: boolean
@@ -39,6 +40,7 @@ interface SliderProps {
     size?: NonNullable<SliderTrackVariantProps['size']>
     variant?: NonNullable<SliderThumbVariantProps['variant']>
     orientation?: NonNullable<SliderRootVariantProps['orientation']>
+    dir?: 'ltr' | 'rtl'
     inverted?: boolean
     marks?: number[]
     showTooltip?: boolean
@@ -60,6 +62,7 @@ const props = withDefaults(defineProps<SliderProps>(), {
     size: 'default',
     variant: 'default',
     orientation: 'horizontal',
+    dir: undefined,
     inverted: false,
     marks: undefined,
     showTooltip: false,
@@ -94,7 +97,7 @@ const activeThumb = computed(() => {
 const tooltipId = `slider-tooltip-${useId()}`
 
 const rootClasses = computed(() =>
-    cn(sliderRootVariants({ orientation: props.orientation }), props.class)
+    cn(sliderRootVariants({ orientation: props.orientation, size: props.size }), props.class)
 )
 
 const trackClasses = computed(() =>
@@ -129,11 +132,15 @@ function valueToPercentage(value: number): number {
 }
 
 const attrs = useAttrs()
-const inheritedDirection = useDirection()
+const slider = useTemplateRef('slider')
+const direction = usePrimitiveDirection(() => props.dir, () => {
+    const root = slider.value as (typeof slider.value & { $el: Node }) | null
+    return root?.$el.parentElement
+})
 
 function startEdge() {
     if (props.orientation === 'vertical') return props.inverted ? 'top' : 'bottom'
-    const rtl = (attrs.dir || inheritedDirection.value) === 'rtl'
+    const rtl = direction.value === 'rtl'
     return rtl === props.inverted ? 'left' : 'right'
 }
 
@@ -211,6 +218,8 @@ function thumbValueText(index: number): string | undefined {
 
 <template>
     <SliderRootPrimitive
+        ref="slider"
+        :dir="direction"
         :model-value="effectiveModelValue"
         :min="min"
         :max="max"

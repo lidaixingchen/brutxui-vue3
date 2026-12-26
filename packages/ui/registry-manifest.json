@@ -423,9 +423,9 @@
     "lib": [
       "collection-item-variants.ts",
       "env.ts",
-      "list-direction.ts",
       "option-viewport.ts",
       "pointer-position.ts",
+      "primitive-direction.ts",
       "selection-key-target.ts",
       "selection-keyboard.ts"
     ]
@@ -1118,12 +1118,12 @@
       "floating-animation-classes.ts",
       "floating-content-variants.ts",
       "icon-size-variants.ts",
-      "list-direction.ts",
       "native-form-focus.ts",
       "native-form-reset.ts",
       "option-viewport.ts",
       "overlay-layer.ts",
       "pointer-position.ts",
+      "primitive-direction.ts",
       "selection-key-target.ts",
       "selection-keyboard.ts",
       "selection-panel-name.ts",
@@ -1204,9 +1204,11 @@
     "directives": [],
     "lib": [
       "env.ts",
+      "field-attributes.ts",
       "floating-content-variants.ts",
       "native-form-fields.ts",
-      "overlay-layer.ts"
+      "overlay-layer.ts",
+      "primitive-direction.ts"
     ]
   },
   "spinner": {

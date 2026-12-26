@@ -7,7 +7,7 @@ import SelectItem from './SelectItem.vue'
 import SelectLabel from './SelectLabel.vue'
 import { cn } from '@/lib/utils'
 import { brutalDestructiveTextClasses } from '@/lib/semantic-text-variants'
-import { useListDirection } from '@/lib/list-direction'
+import { usePrimitiveDirection } from '@/lib/primitive-direction'
 import { useNativeFormReset } from '@/lib/native-form-reset'
 import { focusNativeFormControl, positionNativeFormProxy } from '@/lib/native-form-focus'
 import { useSelectionOpen } from '@/composables/useSelectionOpen'
@@ -78,7 +78,7 @@ const NativeFieldBoundary = () => createCommentVNode()
 const nativeFieldStart = useTemplateRef<Comment>('nativeFieldStart')
 const nativeFieldEnd = useTemplateRef<Comment>('nativeFieldEnd')
 
-const direction = useListDirection(() => dir, () => nativeFieldStart.value?.parentElement)
+const direction = usePrimitiveDirection(() => dir, () => nativeFieldStart.value?.parentElement)
 
 function findNativeSelect(): HTMLSelectElement | undefined {
     const start = nativeFieldStart.value
