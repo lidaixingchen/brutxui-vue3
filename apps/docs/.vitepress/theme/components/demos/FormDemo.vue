@@ -37,6 +37,7 @@ const schema = {
         label-position="top"
         autocomplete="off"
         novalidate
+        scroll-to-error
         :initial-values="initialValues"
         :validation-schema="schema"
         @submit="submitted = true"

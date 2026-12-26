@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { provide, computed, ref, watch, onBeforeUnmount } from 'vue'
 import { prepareNativeFormReset, useAfterNativeFormReset } from '@/lib/native-form-reset'
+import { matchMedia } from '@/lib/env'
 import { cn } from '@/lib/utils'
 import { formContextKey, formControlTargetKey, formSchemaValidationKey, type FormControlTarget } from './form-context'
 import { getFieldValue, normalizedPath } from './form-schema'
@@ -13,7 +14,7 @@ interface FormProps {
     labelPosition?: 'left' | 'right' | 'top'
     /** 标签宽度 */
     labelWidth?: string | number
-    /** 验证失败时滚动到首个可见的错误字段 */
+    /** 校验失败时滚动到首个可见的错误字段，提交失败时同时聚焦该控件 */
     scrollToError?: boolean
     /** 统一尺寸 */
     size?: 'sm' | 'default' | 'lg'
@@ -73,10 +74,17 @@ watch(schema, () => invalidateValidation?.(), { flush: 'sync' })
 
 async function onSubmit(event: Event) {
     const attempt = beginValidation()
+    const focusAtSubmit = formRef.value?.ownerDocument.activeElement
     try {
         await form.handleSubmit((values) => {
             nativeReset.flush()
             if (attempt.isCurrent()) emit('submit', values)
+        }, ({ errors }) => {
+            if (!attempt.isCurrent() || !props.scrollToError) return
+            // 异步校验期间用户转向其他控件时，保留当前操作位置。
+            if (focusAtSubmit === formRef.value?.ownerDocument.activeElement) {
+                showFirstError(errors, true)
+            }
         })(event)
     } finally {
         attempt.finish()
@@ -136,34 +144,45 @@ function isVisibleControl(element: Element | null): element is Element {
         ?? element.ownerDocument.defaultView?.getComputedStyle(element).visibility === 'visible'
 }
 
-function findFieldTarget(field: string) {
+function findFieldTarget(fields: string[]) {
     const root = formRef.value
-    if (!root) return
-    const path = normalizedPath(field)
+    if (!root || !fields.length) return
+    const paths = new Set(fields.map(normalizedPath))
     const ids = new Set([...controlTargets]
-        .filter(target => normalizedPath(target.path.value) === path)
+        .filter(target => paths.has(normalizedPath(target.path.value)))
         .map(target => target.id))
-    for (const control of root.querySelectorAll('[id], [data-form-field]')) {
+    // 规则声明顺序和字段注册顺序都可能与当前表单的阅读顺序不同。
+    const names = new Set(fields.filter(Boolean))
+    for (const control of root.querySelectorAll('[id], [data-form-field], [name]')) {
         const controlPath = control.getAttribute('data-form-field')
-        if ((ids.has(control.id) || (controlPath !== null && normalizedPath(controlPath) === path))
-            && isVisibleControl(control)) return control
+        const matches = ids.has(control.id)
+            || (controlPath !== null && paths.has(normalizedPath(controlPath)))
+            || ('form' in control && control.form === root && names.has(control.getAttribute('name') ?? ''))
+        if (matches && isVisibleControl(control)) return control
     }
 
-    // 同名原生控件可返回 RadioNodeList，按 DOM 顺序找到第一个可见控件。
-    const namedItem = root.elements.namedItem(field)
-    if (namedItem instanceof Element) return isVisibleControl(namedItem) ? namedItem : undefined
-    return Array.from(namedItem ?? []).find(isVisibleControl)
+    // form 属性可以将表单外部的控件关联到该表单。
+    return Array.from(root.elements).find(control =>
+        (names.has(control.id) || names.has(control.getAttribute('name') ?? '')) && isVisibleControl(control)
+    )
 }
 
-function scrollToControl(control: Element | undefined) {
+function scrollToControl(control: Element | undefined, block: 'center' | 'start') {
     control?.scrollIntoView({
-        behavior: 'smooth',
-        block: 'start',
+        behavior: matchMedia('(prefers-reduced-motion: reduce)')?.matches ? 'instant' : 'smooth',
+        block,
     })
 }
 
 function scrollToField(field: string) {
-    scrollToControl(findFieldTarget(field))
+    scrollToControl(findFieldTarget([field]), 'start')
+}
+
+function showFirstError(errors: Record<string, string | undefined>, focus: boolean) {
+    const fields = Object.keys(errors).filter(field => form.errors.value[field])
+    const control = findFieldTarget(fields)
+    if (focus && control instanceof HTMLElement) control.focus({ preventScroll: true })
+    scrollToControl(control, 'center')
 }
 
 // 验证整个表单
@@ -172,14 +191,7 @@ async function validate(): Promise<boolean> {
     try {
         const { valid, errors } = await form.validate()
         if (attempt.isCurrent() && !valid && props.scrollToError) {
-            for (const field of Object.keys(errors)) {
-                if (!form.errors.value[field]) continue
-                const control = findFieldTarget(field)
-                if (control) {
-                    scrollToControl(control)
-                    break
-                }
-            }
+            showFirstError(errors, false)
         }
         return valid
     } finally {

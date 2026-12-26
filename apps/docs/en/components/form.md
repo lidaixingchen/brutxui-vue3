@@ -55,6 +55,7 @@ const schema = toTypedSchema(z.object({
         label-position="top"
         autocomplete="off"
         novalidate
+        scroll-to-error
         @submit="submitted = true"
         @input="submitted = false"
         @reset="submitted = false"
@@ -302,7 +303,7 @@ function handleReset() {
 
 `clearValidate()` and `clearValidate([])` clear all field errors. `clearValidate(['email'])` clears only the named field's error. Field values are preserved.
 
-`scrollToField('email')` locates a visible control by its `FormField` path. With `scrollToError` enabled, an unsuccessful `validate()` scrolls to the first visible invalid control.
+`scrollToField('email')` locates a visible control by its `FormField` path. With `scrollToError` enabled, a failed `validate()` scrolls to the first visible invalid control in page order and preserves focus. A failed submission also focuses that control. If focus has moved during asynchronous validation, the form preserves the user’s current position.
 
 Native reset buttons and `HTMLFormElement.reset()` use the `resetFields()` flow when the `reset` event is allowed. The reset restores initial field values and clears validation state. Wait for the view to update before reading `FormData` if you need the updated native control values.
 

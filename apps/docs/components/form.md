@@ -54,6 +54,7 @@ const schema = toTypedSchema(z.object({
         label-position="top"
         autocomplete="off"
         novalidate
+        scroll-to-error
         @submit="submitted = true"
         @input="submitted = false"
         @reset="submitted = false"
@@ -301,7 +302,7 @@ function handleReset() {
 
 `clearValidate()` 或 `clearValidate([])` 清除全部字段错误。`clearValidate(['email'])` 仅清除指定字段的错误，字段值保持原样。
 
-`scrollToField('email')` 按 `FormField` 的字段路径定位可见控件。`scrollToError` 开启时，`validate()` 失败会滚动到首个仍可见的错误控件。
+`scrollToField('email')` 按 `FormField` 的字段路径定位可见控件。开启 `scrollToError` 后，`validate()` 失败会按页面顺序滚动到首个可见的错误控件，保留当前焦点。提交失败时还会聚焦该控件。如果异步校验期间焦点已转移，则保留用户当前的位置。
 
 原生重置按钮和 `HTMLFormElement.reset()` 在 `reset` 事件未被取消时复用 `resetFields()`，恢复字段初值并清除校验状态。依赖 Vue 更新后的原生控件值时，可在重置后等待界面更新再读取 `FormData`。
 

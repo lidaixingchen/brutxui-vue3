@@ -107,6 +107,71 @@ describe('Form 的原生表单交互', () => {
         }
     })
 
+    it.each([true, false])('按 scrollToError 配置在提交失败时定位首个可见错误控件（%s）', async scrollToError => {
+        const onSubmit = vi.fn()
+        const validationSchema = {
+            absent: () => '字段未挂载',
+            hidden: () => '字段隐藏',
+            city: () => '请选择城市',
+            contact: () => '请填写联系方式',
+        }
+        const fixture = mount({
+            render: () => h(Form, { scrollToError, validationSchema, onSubmit }, () => [
+                field('hidden', Input, { hidden: true }),
+                field('contact', Input),
+                field('city', Input),
+                h('button', { type: 'submit' }, '提交'),
+            ]),
+        })
+        try {
+            const form = fixture.element as HTMLFormElement
+            const submit = form.querySelector('button')!
+            const contact = form.querySelector('input[name="contact"]')!
+            const scroll = vi.mocked(Element.prototype.scrollIntoView)
+            submit.focus()
+            scroll.mockClear()
+            await userEvent.keyboard('{Enter}')
+            await expect.poll(() => contact.getAttribute('aria-invalid')).toBe('true')
+            expect(document.activeElement).toBe(scrollToError ? contact : submit)
+            expect(scroll.mock.contexts).toEqual(scrollToError ? [contact] : [])
+            expect(onSubmit).not.toHaveBeenCalled()
+        } finally {
+            fixture.unmount()
+        }
+    })
+
+    it('异步提交校验期间焦点已移到其他操作时保留用户的位置', async () => {
+        let hold = false
+        let release!: (message: string) => void
+        const validationSchema = {
+            email: () => hold ? new Promise<string>(resolve => { release = resolve }) : true,
+        }
+        const fixture = mount({
+            render: () => h(Form, { scrollToError: true, validationSchema }, () => [
+                field('email', Input),
+                h('button', { type: 'submit' }, '提交'),
+                h('button', { type: 'button' }, '其他操作'),
+            ]),
+        })
+        try {
+            const root = fixture.element as HTMLFormElement
+            const scroll = vi.mocked(Element.prototype.scrollIntoView)
+            const other = root.querySelector<HTMLButtonElement>('button[type="button"]')!
+            root.querySelector<HTMLButtonElement>('button[type="submit"]')!.focus()
+            scroll.mockClear()
+            hold = true
+            root.requestSubmit()
+            await expect.poll(() => release).toBeTypeOf('function')
+            other.focus()
+            release('请填写邮箱')
+            await expect.element(page.getByRole('alert')).toHaveTextContent('请填写邮箱')
+            expect(document.activeElement).toBe(other)
+            expect(scroll).not.toHaveBeenCalled()
+        } finally {
+            fixture.unmount()
+        }
+    })
+
     it('按字段路径定位可见控件，并随字段名称与挂载状态变化', async () => {
         const state = reactive({ name: 'users[0].alias', show: true })
         const validationSchema = { missing: () => '字段未挂载', visit: () => '请选择日期' }
