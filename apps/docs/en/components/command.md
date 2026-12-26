@@ -61,7 +61,7 @@ import { Command, CommandInput, CommandList, CommandEmpty, CommandGroup, Command
 
 ## Search Filtering
 
-`CommandInput` filters `CommandItem` elements by their visible slot text and matches again when that text changes. Items without visible text use `value`. Place `CommandEmpty` next to `CommandList`. It displays and announces the empty state when no items match. Groups without matches are hidden.
+`CommandInput` filters `CommandItem` elements by their visible slot text and matches again when that text changes. Items without visible text use `value`. Place `CommandEmpty` next to `CommandList`. It displays and announces the empty state when no items match. Groups without matches are hidden. Place `CommandSeparator` between adjacent groups to keep a single divider between visible groups as results change.
 
 During server rendering, a preset query matches against `value`. An item that matches only by its slot text appears after hydration.
 

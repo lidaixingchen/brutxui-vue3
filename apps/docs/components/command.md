@@ -60,7 +60,7 @@ import { Command, CommandInput, CommandList, CommandEmpty, CommandGroup, Command
 
 ## 搜索过滤
 
-`CommandInput` 按 `CommandItem` 插槽中的可见文案过滤，文案更新后会重新匹配。没有可见文案时使用 `value`。将 `CommandEmpty` 放在 `CommandList` 旁边。当没有匹配项时，它会显示并播报状态，没有匹配项的分组会自动隐藏。
+`CommandInput` 按 `CommandItem` 插槽中的可见文案过滤，文案更新后会重新匹配。没有可见文案时使用 `value`。将 `CommandEmpty` 放在 `CommandList` 旁边。当没有匹配项时，它会显示并播报状态，没有匹配项的分组会自动隐藏。放在相邻分组之间的 `CommandSeparator` 会随结果更新，只在两个可见分组之间显示一条分隔线。
 
 服务端渲染时，预设查询先按 `value` 匹配。如果查询只命中插槽文案，对应选项会在浏览器水合后显示。
 

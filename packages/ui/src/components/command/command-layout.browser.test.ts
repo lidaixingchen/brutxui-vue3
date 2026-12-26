@@ -10,6 +10,7 @@ import CommandInput from './CommandInput.vue'
 import CommandList from './CommandList.vue'
 import CommandItem from './CommandItem.vue'
 import CommandGroup from './CommandGroup.vue'
+import CommandSeparator from './CommandSeparator.vue'
 import CommandShortcut from './CommandShortcut.vue'
 import CommandEmpty from './CommandEmpty.vue'
 import '../../../dist/styles.css'
@@ -99,4 +100,32 @@ it('组合框在窄栏中保留文字空间，复选框跟随书写方向', asyn
     expect(checkbox.width).toBe(checkbox.height)
     expect(label.clientHeight).toBeLessThanOrEqual(Math.ceil(parseFloat(getComputedStyle(label).lineHeight)))
     expectFits(row)
+})
+
+it('筛选时分隔线只出现在相邻的可见分组之间', async () => {
+    const commands = ['新建文件', '粘贴', '打开文件', '回到首页']
+    wrapper = mount(defineComponent(() => () => h(Command, null, () => [
+        h(CommandInput),
+        h(CommandEmpty),
+        h(CommandList, null, () => commands.flatMap((label, index) => [
+            index ? h(CommandSeparator) : null,
+            h(CommandGroup, { title: label }, () => h(CommandItem, { value: label }, () => label)),
+        ])),
+    ])))
+    const input = document.querySelector<HTMLInputElement>('[role="searchbox"]')!
+    const list = document.querySelector<HTMLElement>('[data-slot="command-list"]')!
+    const dividers = () => Array.from(list.children)
+        .filter(node => node.getBoundingClientRect().height > 0)
+        .map(node => node.tagName === 'HR' ? '|' : node.querySelector('[role="option"]')?.textContent)
+        .join('')
+    await expect.poll(dividers).toBe(commands.join('|'))
+    for (const [query, expected] of [
+        ['新建', '新建文件'], ['粘贴', '粘贴'], ['首页', '回到首页'], ['文件', '新建文件|打开文件'], ['归档', ''],
+    ] as const) {
+        await userEvent.clear(input)
+        await userEvent.type(input, query)
+        await expect.poll(dividers).toBe(expected)
+    }
+    await userEvent.clear(input)
+    await expect.poll(dividers).toBe(commands.join('|'))
 })

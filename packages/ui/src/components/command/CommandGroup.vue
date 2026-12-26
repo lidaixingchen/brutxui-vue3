@@ -55,6 +55,7 @@ onBeforeUnmount(() => {
         :class="classes"
         :aria-labelledby="title ? headingId : undefined"
         data-slot="command-group"
+        :data-command-group="isRender ? 'visible' : 'filtered'"
         role="group"
     >
         <div v-if="title" :id="headingId" :class="headingClasses" data-slot="command-group-heading" aria-hidden="true">

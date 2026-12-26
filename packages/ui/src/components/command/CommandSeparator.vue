@@ -10,7 +10,13 @@ interface CommandSeparatorProps {
 const props = defineProps<CommandSeparatorProps>()
 
 const classes = computed(() =>
-    cn('-mx-1 my-2 h-[3px] bg-brutal-fg border-0', props.class)
+    cn(
+        '-mx-1 my-2 h-[3px] bg-brutal-fg border-0',
+        // 每个可见分组保留其后的分隔线，直到后面没有可见分组。
+        '[[data-command-group=filtered]+&]:hidden',
+        '[&:has(+[data-command-group=filtered]):not(:has(~[data-command-group=visible]))]:hidden',
+        props.class,
+    )
 )
 </script>
 
