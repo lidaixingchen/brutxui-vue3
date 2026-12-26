@@ -2,7 +2,7 @@
 import { ref, shallowRef, computed, watch, watchEffect, provide, onMounted, onBeforeUnmount, nextTick, type ComputedRef } from 'vue';
 import { getDocument } from '@/lib/env';
 import { cn } from '@/lib/utils';
-import { getOwnedTreeItem, getVisibleTreeItems, isEnabledTreeItem, treeRtlKey, useTreeFocusContinuity } from '@/lib/tree-focus';
+import { getOwnedTreeItem, getVisibleTreeItems, isEnabledTreeItem, treeRtlKey, useTreeFocusContinuity, useTreePointerHighlight } from '@/lib/tree-focus';
 import { useElementRtl } from '@/lib/element-direction';
 import TreeViewNode from './TreeViewNode.vue';
 import { getAllDescendantIds, getCheckStateMap, getCheckableDescendantIds, isTreeViewLeaf, moveNode, cloneTree, TREE_CHECK_STATES_KEY, TREE_FILTER_VISIBLE_IDS_KEY, TREE_TAB_STOP_ID_KEY } from './tree-view-utils';
@@ -196,19 +196,7 @@ const tabStopId = computed(() => {
 
     return findTabStop(localNodes.value) ?? firstEnabledId
 })
-const pointerHighlightedId = ref<string | undefined>(undefined)
-
-function handleNodePointerEnter(id: string) {
-    pointerHighlightedId.value = id
-}
-
-function handleNodePointerLeave(id: string) {
-    if (pointerHighlightedId.value === id) pointerHighlightedId.value = undefined
-}
-
-function clearPointerHighlight() {
-    pointerHighlightedId.value = undefined
-}
+const { pointerHighlightedId, handleNodePointerEnter, handleNodePointerLeave } = useTreePointerHighlight(treeRootRef, filterQuery)
 
 function toggleExpand(id: string) {
     const node = nodesById.value.get(id);
@@ -585,8 +573,6 @@ const rootClass = computed(() => cn('@container/tree flex flex-col gap-0.5', pro
         :class="rootClass"
         role="tree"
         :aria-label="t('treeView.fileTree')"
-        @focusin="clearPointerHighlight"
-        @pointerleave="clearPointerHighlight"
     >
         <TreeViewNode
             v-for="node in localNodes"

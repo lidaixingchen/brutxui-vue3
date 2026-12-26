@@ -9,8 +9,12 @@ function trackPointer(doc: Document) {
     function stationary(event: PointerEvent) {
         if (event.pointerType !== 'mouse' || event.buttons) return false
         if (x !== undefined) return event.clientX === x && event.clientY === y
-        return !event.movementX && !event.movementY && !event.getCoalescedEvents?.().length
-            && doc.activeElement?.matches(':is([role="option"], [aria-activedescendant]):focus-visible')
+        if (event.movementX || event.movementY || event.getCoalescedEvents?.().length) return false
+        const active = doc.activeElement
+        if (!active?.matches(':focus-visible')) return false
+        if (active.matches('[role="option"], [role="treeitem"], [aria-activedescendant]')) return true
+        const controlledId = active.getAttribute('aria-controls')
+        return !!controlledId && doc.getElementById(controlledId)?.getAttribute('role') === 'tree'
     }
 
     function record(event: PointerEvent) {

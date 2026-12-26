@@ -4,7 +4,7 @@ import { ChevronsUpDown } from '@lucide/vue'
 import SelectionControl from '../button/SelectionControl.vue'
 import { cn } from '@/lib/utils'
 import { selectionClearSlotClasses, clearableTextClasses } from '@/lib/clearable-trigger-variants'
-import { getVisibleTreeItems, isEnabledTreeItem, treeRtlKey, useTreeFocusContinuity } from '@/lib/tree-focus'
+import { getVisibleTreeItems, isEnabledTreeItem, treeRtlKey, useTreeFocusContinuity, useTreePointerHighlight } from '@/lib/tree-focus'
 import { useElementRtl } from '@/lib/element-direction'
 import { PopoverRoot } from 'reka-ui'
 import PopoverTrigger from '../popover/PopoverTrigger.vue'
@@ -124,7 +124,8 @@ const searchQuery = computed({
 // 使用 shallowRef 避免对 Set 进行深层响应式转换
 const expandedIds = shallowRef<Set<string>>(new Set())
 const focusedId = ref<string | undefined>(undefined)
-const pointerHighlightedId = ref<string | undefined>(undefined)
+const treeRef = ref<HTMLElement | null>(null)
+const { pointerHighlightedId, handleNodePointerEnter, handleNodePointerLeave } = useTreePointerHighlight(treeRef, query)
 const highlightedId = computed(() => pointerHighlightedId.value ?? focusedId.value)
 
 // 迭代式扁平化所有节点（用于查找）- 避免递归栈溢出
@@ -245,7 +246,6 @@ const visibleMatches = computed(() => {
 })
 
 const contentRef = ref<HTMLElement | null>(null)
-const treeRef = ref<HTMLElement | null>(null)
 provide(treeRtlKey, useElementRtl(treeRef))
 
 function getSearchInput() {
@@ -307,15 +307,6 @@ watch([open, visibleFocusableNodes], ([isOpen, nodes]) => {
 // 更新焦点节点（roving tabindex）
 function handleNodeFocus(id: string) {
     focusedId.value = id
-    pointerHighlightedId.value = undefined
-}
-
-function handleNodePointerEnter(id: string) {
-    pointerHighlightedId.value = id
-}
-
-function handleNodePointerLeave(id: string) {
-    if (pointerHighlightedId.value === id) pointerHighlightedId.value = undefined
 }
 
 // 切换展开
@@ -375,7 +366,6 @@ watch(open, (isOpen) => {
     if (!isOpen) {
         searchQuery.value = ''
         focusedId.value = undefined
-        pointerHighlightedId.value = undefined
     }
 })
 
@@ -472,7 +462,6 @@ const treeId = `tree-select-content-${useId()}`
                     tabindex="-1"
                     v-bind="panelName"
                     :aria-multiselectable="multiple ? 'true' : undefined"
-                    @pointerleave="pointerHighlightedId = undefined"
                 >
                     <template v-if="filteredNodes.length > 0">
                         <TreeSelectNode

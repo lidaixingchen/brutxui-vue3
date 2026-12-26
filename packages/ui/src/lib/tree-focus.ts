@@ -1,5 +1,6 @@
-import { inject, nextTick, provide, watch, type InjectionKey, type Ref } from 'vue'
+import { computed, inject, nextTick, provide, readonly, ref, watch, type InjectionKey, type Ref } from 'vue'
 import { useElementRtl } from './element-direction'
+import { isStationaryPointer, observePointerPosition } from './pointer-position'
 
 const TREE_SELECTOR = '[role="tree"]'
 const ITEM_SELECTOR = '[role="treeitem"]'
@@ -38,6 +39,62 @@ export function isEnabledTreeItem(item: HTMLElement): boolean {
 
 function isVisibleTreeItem(item: HTMLElement): boolean {
     return !item.closest('[data-hidden="true"], [inert]')
+}
+
+export function useTreePointerHighlight(
+    treeRef: Readonly<Ref<HTMLElement | null>>,
+    query: Readonly<Ref<string>>,
+) {
+    const hoveredId = ref<string>()
+    const pointerActive = ref(false)
+    const pointerHighlightedId: Readonly<Ref<string | undefined>> = readonly(computed(() =>
+        pointerActive.value ? hoveredId.value : undefined,
+    ))
+
+    function handleNodePointerEnter(id: string) {
+        hoveredId.value = id
+    }
+
+    function handleNodePointerLeave(id: string) {
+        if (hoveredId.value === id) hoveredId.value = undefined
+    }
+
+    function followFocus() {
+        pointerActive.value = false
+    }
+
+    function followPointer() {
+        pointerActive.value = true
+    }
+
+    // 滚动和筛选都会让静止的指针进入另一行。记录所在行，等用户真正移动指针再恢复悬停。
+    function handlePointer(event: PointerEvent) {
+        if (event.pointerType !== 'touch' && !isStationaryPointer(event)) followPointer()
+    }
+
+    watch(query, followFocus)
+    watch(treeRef, (tree, _, onCleanup) => {
+        hoveredId.value = undefined
+        followFocus()
+        if (!tree) return
+        const release = observePointerPosition(tree.ownerDocument)
+        tree.addEventListener('focusin', followFocus)
+        // 节点会拦截导航键，焦点停留在原行时仍须恢复键盘高亮。
+        tree.addEventListener('keydown', followFocus, true)
+        tree.addEventListener('pointerenter', handlePointer, true)
+        tree.addEventListener('pointermove', handlePointer)
+        tree.addEventListener('wheel', followPointer, { passive: true })
+        onCleanup(() => {
+            release()
+            tree.removeEventListener('focusin', followFocus)
+            tree.removeEventListener('keydown', followFocus, true)
+            tree.removeEventListener('pointerenter', handlePointer, true)
+            tree.removeEventListener('pointermove', handlePointer)
+            tree.removeEventListener('wheel', followPointer)
+        })
+    })
+
+    return { pointerHighlightedId, handleNodePointerEnter, handleNodePointerLeave }
 }
 
 export function useTreeFocusContinuity(
