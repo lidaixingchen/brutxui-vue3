@@ -397,6 +397,7 @@ export function useFloatingOverlay(
     style: ComputedRef<StyleValue>
     ref: ReturnType<typeof useForwardExpose>['forwardRef']
     side?: ComputedRef<FloatingPosition['side']>
+    element: ComputedRef<HTMLElement | null>
 } {
     const placement = position && open ? useFloatingSide(position, open, token === 'tooltip' ? 'top' : 'bottom') : undefined
     const modalLayer = inject(modalLayerKey, null)
@@ -526,5 +527,5 @@ export function useFloatingOverlay(
 
     usePortalThemeInheritance(toRef(() => anchor(currentElement.value)), currentElement)
 
-    return { style, ref: forwardRef, side: placement?.side }
+    return { style, ref: forwardRef, side: placement?.side, element: computed(() => currentElement.value) }
 }
