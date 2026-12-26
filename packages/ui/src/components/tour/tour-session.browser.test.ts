@@ -148,6 +148,46 @@ describe('Tour 会话', () => {
         expect(content.element().scrollTop).toBe(0)
     })
 
+    it('空白标题沿用语言包，进度与说明关联到当前步骤', async () => {
+        const current = ref(0)
+        const firstDescription = 'Review your draft.'
+        const steps = [
+            { target: '#draft', title: '  ', description: firstDescription },
+            { target: '#draft', title: 'Publish' },
+        ]
+        mounted = mount(defineComponent({
+            provide: { [LOCALE_INJECTION_KEY]: en },
+            setup: () => () => h('div', [
+                h('div', { id: 'draft' }, 'Draft'),
+                h(Tour, { steps, current: current.value, 'onUpdate:current': (value: number) => { current.value = value } }),
+            ]),
+        }))
+        const panel = page.getByRole('dialog')
+        await expect.element(panel).toHaveAccessibleName('Tour')
+        await expect.element(panel).toHaveAccessibleDescription(`Step 1 of 2 ${firstDescription}`)
+        const progress = panel.getByRole('status').element()
+        await panel.getByRole('button', { name: en.tour.next }).click()
+        await expect.element(panel).toHaveAccessibleName('Publish')
+        await expect.element(panel).toHaveAccessibleDescription('Step 2 of 2')
+        expect(panel.getByRole('status').element()).toBe(progress)
+        expect(progress.textContent).toContain('Step 2 of 2')
+        expect(progress.textContent).toContain('Publish')
+    })
+
+    it('长按回车只进入下一步，松开后可确认结束', async () => {
+        const tour = mountTour()
+        tour.open.value = true
+        const panel = page.getByRole('dialog')
+        await expect.element(panel.getByRole('button', { name: en.tour.skip })).toHaveFocus()
+        await userEvent.tab()
+        await expect.element(panel.getByRole('button', { name: en.tour.next })).toHaveFocus()
+        await userEvent.keyboard('{Enter>2/}')
+        expect(tour.onStepUpdate.mock.calls).toEqual([[1]])
+        expect(tour.onFinish).not.toHaveBeenCalled()
+        await userEvent.keyboard('{Enter}')
+        expect(tour.onFinish).toHaveBeenCalledTimes(1)
+    })
+
     it('从面板焦点跳过一次并还原触发器焦点', async () => {
         const tour = mountTour()
         const trigger = tour.element('#tour-trigger')

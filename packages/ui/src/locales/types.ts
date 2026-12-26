@@ -556,6 +556,8 @@ export interface InfiniteScrollLocale {
 }
 
 export interface TourLocale {
+    dialog?: string
+    stepOf?: string
     prev: string
     next: string
     finish: string

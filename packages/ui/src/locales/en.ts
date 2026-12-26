@@ -462,6 +462,8 @@ export const en: Locale = {
         loading: 'Loading...',
     },
     tour: {
+        dialog: 'Tour',
+        stepOf: 'Step {current} of {total}',
         prev: 'Previous',
         next: 'Next',
         finish: 'Finish',

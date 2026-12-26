@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, useId, watch } from 'vue'
 import { useLocale } from '@/composables/useLocale'
 import { useThrottle } from '@/composables/useThrottle'
 import { getCanvas2DContext, getDevicePixelRatio, getMutationObserverCtor, getResizeObserverCtor, getViewportSize, hasDocument, getWindow, getDocument, getComputedStyle } from '@/lib/env'
@@ -76,6 +76,13 @@ const currentStepVal = computed<TourStep | undefined>(() => {
     return props.steps[currentStep.value]
 })
 
+const stepTitle = computed(() => currentStepVal.value?.title?.trim() || t('tour.dialog'))
+const stepDescription = computed(() => currentStepVal.value?.description?.trim())
+const progressText = computed(() => t('tour.stepOf', { current: currentStep.value + 1, total: props.steps.length }))
+const progressId = useId()
+const descriptionId = useId()
+const describedBy = computed(() => stepDescription.value ? `${progressId} ${descriptionId}` : progressId)
+
 const showMask = computed(() => {
     const step = props.steps[currentStep.value]
     return (step?.mask ?? props.mask) ?? true
@@ -85,7 +92,7 @@ const actionClasses = 'h-auto min-h-9 min-w-0 max-w-full px-2 py-1 text-xs upper
 const contentClasses = computed(() => cn('min-h-0 space-y-2 overflow-y-auto overscroll-contain', FOCUS_RING_CLASSES))
 const popoverClasses = computed(() =>
     cn(
-        'fixed left-0 top-0 z-tour-popover p-3 flex flex-col gap-2 overflow-x-hidden overflow-y-auto select-none',
+        'fixed left-0 top-0 z-tour-popover p-3 flex flex-col gap-2 overflow-x-hidden overflow-y-auto',
         'max-w-[min(24rem,calc(100vw-1rem),var(--brutx-tour-width,100vw))]',
         'min-w-[min(17.5rem,calc(100vw-1rem),var(--brutx-tour-width,100vw))]',
         'max-h-[min(calc(100dvh-1rem),var(--brutx-tour-height,100dvh))]',
@@ -277,11 +284,16 @@ const handleKeyDown = (event: KeyboardEvent): void => {
     if (event.key !== 'Escape' && event.key !== 'Enter') return
 
     const target = event.target
+    if (event.repeat) {
+        // 面板按钮的原生回车会重复触发点击，高亮目标沿用自身的键盘行为。
+        if (event.key === 'Enter' && target instanceof Element && popoverRef.value?.contains(target)) event.preventDefault()
+        return
+    }
     const isInteractive = target instanceof Element
         && (target.closest('input, textarea, button, a, select') || (target instanceof HTMLElement && target.isContentEditable))
 
     if (event.key === 'Escape') {
-        if (event.repeat || (isInteractive && !popoverRef.value?.contains(target))) return
+        if (isInteractive && !popoverRef.value?.contains(target)) return
         event.preventDefault()
         handleSkip()
     } else if (!isInteractive) {
@@ -443,7 +455,8 @@ onMounted(() => {
             role="dialog"
             tabindex="-1"
             :aria-modal="showMask && !interactiveTarget ? 'true' : undefined"
-            :aria-label="currentStepVal?.title || t('tour.dialog')"
+            :aria-label="stepTitle"
+            :aria-describedby="describedBy"
             :inert="!popoverTransform"
             :style="popoverStyle"
             :class="[popoverClasses, 'hud-crosshairs']"
@@ -454,19 +467,19 @@ onMounted(() => {
                 ref="contentRef"
                 :class="contentClasses"
                 :role="contentScrollable ? 'group' : undefined"
-                :aria-label="contentScrollable ? currentStepVal?.title || t('tour.dialog') : undefined"
+                :aria-label="contentScrollable ? stepTitle : undefined"
                 :tabindex="contentScrollable ? 0 : undefined"
             >
                 <div class="flex items-start gap-2 border-b-2 border-brutal pb-2">
-                    <div v-if="currentStepVal?.title" class="min-w-0 text-lg font-black tracking-wide wrap-anywhere">
-                        {{ currentStepVal.title }}
+                    <div class="min-w-0 text-lg font-black tracking-wide wrap-anywhere">
+                        {{ stepTitle }}
                     </div>
-                    <span ref="counterRef" class="ml-auto shrink-0 bg-brutal-fg px-1.5 py-0.5 font-mono text-xs font-black text-brutal-bg" aria-hidden="true">
+                    <span ref="counterRef" class="ms-auto shrink-0 bg-brutal-fg px-1.5 py-0.5 font-mono text-xs font-black text-brutal-bg" aria-hidden="true">
                         {{ String(currentStep + 1).padStart(2, '0') }}/{{ String(steps.length).padStart(2, '0') }}
                     </span>
                 </div>
-                <div v-if="currentStepVal?.description" class="text-sm font-medium leading-relaxed wrap-anywhere">
-                    {{ currentStepVal.description }}
+                <div v-if="stepDescription" :id="descriptionId" class="text-sm font-medium leading-relaxed wrap-anywhere">
+                    {{ stepDescription }}
                 </div>
             </div>
             <div class="flex shrink-0 flex-wrap items-center gap-2 pt-1.5 border-t-2 border-brutal-dashed">
@@ -478,7 +491,7 @@ onMounted(() => {
                 >
                     {{ texts.skip }}
                 </Button>
-                <div class="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
+                <div class="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
                     <Button
                         v-if="currentStep > 0"
                         variant="default"
@@ -497,6 +510,9 @@ onMounted(() => {
                         {{ currentStep === steps.length - 1 ? texts.finish : texts.next }}
                     </Button>
                 </div>
+            </div>
+            <div role="status" aria-atomic="true" class="sr-only">
+                <span :id="progressId">{{ progressText }}</span> {{ stepTitle }}
             </div>
         </div>
     </div>

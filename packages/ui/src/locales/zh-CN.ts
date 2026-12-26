@@ -462,6 +462,8 @@ export const zhCN: Locale = {
         loading: '加载中...',
     },
     tour: {
+        dialog: '功能导览',
+        stepOf: '第 {current} 步，共 {total} 步',
         prev: '上一步',
         next: '下一步',
         finish: '结束',
