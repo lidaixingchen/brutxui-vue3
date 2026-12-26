@@ -46,6 +46,10 @@ describe('brutx-vue CLI integration', { timeout: 10000 }, () => {
         expect(firstTokensCss).toContain('--color-brutal-bg');
         expect(firstTokensCss).toContain('.bg-brutal-primary');
         expect(firstTokensCss).toContain('.animate-in');
+        for (const state of ['instant-open', 'delayed-open']) {
+            expect(firstTokensCss).toContain(`[data-state="${state}"]`);
+        }
+        expect(firstTokensCss).toContain('@media (prefers-reduced-motion: reduce)');
 
         const fixture = await setupInitializedProject(test);
         for (const file of ['components.json', 'src/index.css', 'src/brutx-tokens.css', 'src/components/brutx/shared/utils.ts']) {

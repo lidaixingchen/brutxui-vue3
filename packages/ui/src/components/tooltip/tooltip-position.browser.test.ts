@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest'
+import { page, userEvent } from 'vitest/browser'
 import { h, ref } from 'vue'
 import { TooltipProvider as RekaTooltipProvider, TooltipRoot, TooltipTrigger, type TooltipProviderProps } from 'reka-ui'
 import { mount } from '@/test/browser-mount'
 import TooltipContent from './TooltipContent.vue'
 import TooltipProvider from './TooltipProvider.vue'
+import '../../../dist/styles.css'
 
 type Position = Pick<NonNullable<TooltipProviderProps['content']>, 'sideOffset' | 'collisionPadding'>
 
@@ -18,6 +20,24 @@ let unmount: (() => void) | undefined
 afterEach(() => {
     unmount?.()
     unmount = undefined
+})
+
+it.each(['instant-open', 'delayed-open'])('提示框进入 %s 状态时使用入场动效', async state => {
+    const wrapper = mount({
+        render: () => h(TooltipProvider, {}, () => h(TooltipRoot, {}, () => [
+            h(TooltipTrigger, {}, () => '发布'),
+            h(TooltipContent, { 'data-tip': '' }, () => '发布更改'),
+        ])),
+    })
+    unmount = wrapper.unmount
+    const trigger = page.getByRole('button', { name: '发布' })
+    if (state === 'instant-open') (trigger.element() as HTMLElement).focus()
+    else await userEvent.hover(trigger)
+
+    const content = () => document.querySelector<HTMLElement>('[data-tip]')
+    await expect.poll(() => content()?.dataset.state).toBe(state)
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+    await expect.poll(() => getComputedStyle(content()!).animationName).toBe(reduced ? 'none' : 'enter')
 })
 
 function mountTooltip(provider: typeof TooltipProvider | typeof RekaTooltipProvider) {

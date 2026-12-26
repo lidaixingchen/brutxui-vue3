@@ -700,6 +700,8 @@
         --tw-exit-translate-y: -48%;
     }
 
+    .data-\[state\=instant-open\]\:animate-in[data-state="instant-open"],
+    .data-\[state\=delayed-open\]\:animate-in[data-state="delayed-open"],
     .data-\[state\=open\]\:animate-in[data-state="open"] {
         animation-name: enter;
         animation-duration: 150ms;
@@ -885,6 +887,8 @@
         html:not([data-allow-motion="true"]) .animate-accordion-up,
         html:not([data-allow-motion="true"]) .animate-in,
         html:not([data-allow-motion="true"]) .animate-out,
+        html:not([data-allow-motion="true"]) .data-\[state\=instant-open\]\:animate-in[data-state="instant-open"],
+        html:not([data-allow-motion="true"]) .data-\[state\=delayed-open\]\:animate-in[data-state="delayed-open"],
         html:not([data-allow-motion="true"]) .data-\[state\=open\]\:animate-in[data-state="open"],
         html:not([data-allow-motion="true"]) .data-\[state\=closed\]\:animate-out[data-state="closed"],
         html:not([data-allow-motion="true"]) .data-\[state\=open\]\:animate-accordion-down[data-state="open"],

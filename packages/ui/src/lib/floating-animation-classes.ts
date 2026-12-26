@@ -1,6 +1,8 @@
+const snapTimingClass = '[animation-timing-function:var(--ease-brutal-snap)]'
+
 const fadeZoomEnterClasses = [
     'data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95',
-    '[animation-timing-function:var(--ease-brutal-snap)]',
+    snapTimingClass,
 ] as const
 
 const fadeZoomLeaveClasses = [
@@ -9,18 +11,25 @@ const fadeZoomLeaveClasses = [
 
 export const fadeZoomAnimationClasses = [...fadeZoomEnterClasses, ...fadeZoomLeaveClasses] as const
 
-// Presence 会保留正在退场的内容、焦点和事件处理。可操作面板只在入场时播放动画。
-export const floatingContentAnimationClasses = [
-    'data-[state=open]:animate-in',
-    ...fadeZoomEnterClasses,
+const floatingSlideClasses = [
     'data-[side=bottom]:slide-in-from-top-2',
     'data-[side=left]:slide-in-from-right-2',
     'data-[side=right]:slide-in-from-left-2',
     'data-[side=top]:slide-in-from-bottom-2',
 ] as const
 
+// Presence 会保留正在退场的内容、焦点和事件处理。可操作面板只在入场时播放动画。
+export const floatingContentAnimationClasses = [
+    'data-[state=open]:animate-in',
+    ...fadeZoomEnterClasses,
+    ...floatingSlideClasses,
+] as const
+
 export const tooltipFloatingAnimationClasses = [
-    ...floatingContentAnimationClasses,
+    'data-[state=instant-open]:animate-in data-[state=delayed-open]:animate-in',
+    'fade-in-0 zoom-in-95',
+    snapTimingClass,
+    ...floatingSlideClasses,
     'data-[state=closed]:animate-out',
     ...fadeZoomLeaveClasses,
 ] as const
