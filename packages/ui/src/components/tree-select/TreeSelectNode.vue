@@ -222,6 +222,7 @@ function handleBlur() {
         :aria-controls="isExpanded ? contentId : undefined"
         :aria-selected="isSelected"
         :aria-disabled="enabled ? undefined : true"
+        @mousedown.self="!enabled && $event.preventDefault()"
         @blur="handleBlur"
         @focus="handleFocus"
         @keydown="handleKeydown"

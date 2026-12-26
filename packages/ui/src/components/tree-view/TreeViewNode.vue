@@ -313,6 +313,7 @@ defineExpose({ focus, nodeId: props.node.id });
         :aria-checked="ariaChecked"
         :aria-disabled="disabled || undefined"
         :aria-busy="isLoading || undefined"
+        @mousedown.self="disabled && $event.preventDefault()"
         @focusin="handleFocusIn"
         @focusout="handleFocusOut"
         @keydown="handleKeydown"

@@ -43,6 +43,42 @@ it.each([
 const itemCount = 32
 const nodes = Array.from({ length: itemCount }, (_, index) => ({ id: String(index), label: `项目 ${index}` }))
 
+it.each(['TreeSelect', 'TreeView'])('%s 点击禁用行时保留当前焦点，方向键继续访问可用项', async kind => {
+    const items = [nodes[0], { ...nodes[1], disabled: true }, nodes[2]]
+    const onSelect = vi.fn()
+    const wrapper = kind === 'TreeSelect'
+        ? mount(TreeSelect, { props: { nodes: items, onSelect } })
+        : mount(TreeView, { props: { nodes: items, onSelect } })
+    try {
+        if (kind === 'TreeSelect') {
+            wrapper.element.querySelector<HTMLElement>('[role="combobox"]')!.focus()
+            await userEvent.keyboard('{Enter}')
+        }
+        const tree = page.getByRole('tree')
+        await expect.element(tree).toBeVisible()
+        const [first, disabled, last] = tree.element().querySelectorAll<HTMLElement>('[role="treeitem"]')
+        if (kind === 'TreeSelect') {
+            const search = page.getByRole('textbox')
+            await expect.element(search).toHaveFocus()
+            await userEvent.click(disabled, { force: true })
+            expect(document.activeElement).toBe(search.element())
+            await userEvent.keyboard('{ArrowDown}')
+        } else {
+            first.focus()
+        }
+        await expect.element(first).toHaveFocus()
+        await userEvent.click(disabled, { force: true })
+        expect(document.activeElement).toBe(first)
+        expect(onSelect).not.toHaveBeenCalled()
+        await userEvent.keyboard('{ArrowDown}')
+        await expect.element(last).toHaveFocus()
+        await userEvent.click(first)
+        expect(onSelect).toHaveBeenCalledTimes(1)
+    } finally {
+        wrapper.unmount()
+    }
+})
+
 it.each(['TreeSelect', 'TreeView'])('%s 键盘滚动后仅高亮焦点行，鼠标再次移动时恢复悬停', async kind => {
     const wrapper = kind === 'TreeSelect'
         ? mount(TreeSelect, { props: { nodes, searchable: false } })
