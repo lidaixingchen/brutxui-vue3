@@ -20,30 +20,55 @@ description: 模态对话框，支持焦点锁定、无障碍角色标记，硬�
 ## 用法
 
 ```vue
-<script setup>
+<script setup lang="ts">
+import { ref, useId } from 'vue'
 import { DialogRoot as Dialog, DialogTrigger, DialogClose } from 'reka-ui'
-import { DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogDescription } from 'brutx-ui-vue'
-import { Button } from 'brutx-ui-vue'
+import {
+    Button, DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogDescription, Input, Label,
+} from 'brutx-ui-vue'
+import { Form } from 'brutx-ui-vue/form'
+
+const nameId = useId()
+const name = ref('Alex')
+const draft = ref(name.value)
+const open = ref(false)
+
+function edit(value: boolean) {
+    if (value) draft.value = name.value
+    open.value = value
+}
+
+function save() {
+    const next = draft.value.trim()
+    if (!next) return
+    name.value = next
+    open.value = false
+}
 </script>
 
 <template>
-    <Dialog>
+    <p role="status" class="mb-3 font-bold wrap-anywhere">昵称为 {{ name }}</p>
+    <Dialog :open="open" @update:open="edit">
         <DialogTrigger as-child>
-            <Button variant="primary">Open Dialog</Button>
+            <Button type="button" variant="primary">编辑昵称</Button>
         </DialogTrigger>
         <DialogContent>
             <DialogHeader>
-                <DialogTitle>Edit Profile</DialogTitle>
-                <DialogDescription>
-                    Make changes to your profile here. Click save when you're done.
-                </DialogDescription>
+                <DialogTitle>编辑昵称</DialogTitle>
+                <DialogDescription>保存后，资料将显示新昵称。</DialogDescription>
             </DialogHeader>
-            <DialogFooter>
-                <DialogClose as-child>
-                    <Button variant="outline">Cancel</Button>
-                </DialogClose>
-                <Button variant="primary">Save</Button>
-            </DialogFooter>
+            <Form class="space-y-5 pt-5" @submit="save">
+                <div class="grid gap-3">
+                    <Label :for="nameId">昵称</Label>
+                    <Input :id="nameId" v-model="draft" required autocomplete="off" />
+                </div>
+                <DialogFooter>
+                    <DialogClose as-child>
+                        <Button type="button" variant="outline">取消</Button>
+                    </DialogClose>
+                    <Button type="submit" variant="primary" :disabled="!draft.trim()">保存</Button>
+                </DialogFooter>
+            </Form>
         </DialogContent>
     </Dialog>
 </template>
@@ -62,22 +87,26 @@ import { Button } from 'brutx-ui-vue'
 | `full` | `max-w-[calc(100vw-2rem)]` | 大幅内容、全屏式交互 |
 
 ```vue
-<script setup>
-import { DialogRoot as Dialog, DialogTrigger } from 'reka-ui'
-import { DialogContent, DialogHeader, DialogTitle, DialogDescription } from 'brutx-ui-vue'
-import { Button } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { DialogRoot as Dialog, DialogTrigger, DialogClose } from 'reka-ui'
+import { Button, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from 'brutx-ui-vue'
 </script>
 
 <template>
     <Dialog>
         <DialogTrigger as-child>
-            <Button variant="primary">打开小型对话框</Button>
+            <Button type="button" variant="outline">查看权限说明</Button>
         </DialogTrigger>
         <DialogContent size="sm">
             <DialogHeader>
-                <DialogTitle>确认删除</DialogTitle>
-                <DialogDescription>此操作不可撤销，确定要继续吗？</DialogDescription>
+                <DialogTitle>谁可以查看资料？</DialogTitle>
+                <DialogDescription>资料设为私密时，只有你自己可以查看。</DialogDescription>
             </DialogHeader>
+            <DialogFooter>
+                <DialogClose as-child>
+                    <Button type="button" variant="primary">知道了</Button>
+                </DialogClose>
+            </DialogFooter>
         </DialogContent>
     </Dialog>
 </template>
@@ -104,25 +133,29 @@ import { Button } from 'brutx-ui-vue'
 支持可拖拽和可调整大小的增强版对话框：
 
 ```vue
-<script setup>
-import { DialogRoot as Dialog, DialogTrigger } from 'reka-ui'
-import { DialogEnhanced, DialogHeader, DialogTitle } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { DialogRoot as Dialog, DialogTrigger, DialogClose } from 'reka-ui'
+import { Button, DialogEnhanced, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from 'brutx-ui-vue'
 </script>
 
 <template>
     <Dialog>
-        <DialogTrigger>打开可拖拽对话框</DialogTrigger>
-        <DialogEnhanced
-            draggable
-            resizable
-            :min-width="300"
-            :min-height="200"
-            drag-handle=".dialog-header"
-        >
+        <DialogTrigger as-child>
+            <Button type="button" variant="outline">移动与缩放</Button>
+        </DialogTrigger>
+        <DialogEnhanced draggable resizable drag-handle=".dialog-header">
             <DialogHeader class="dialog-header">
-                <DialogTitle>可拖拽对话框</DialogTitle>
+                <DialogTitle>调整预览窗口</DialogTitle>
+                <DialogDescription>
+                    拖动标题栏移动窗口，拖动任一角调整大小。
+                </DialogDescription>
             </DialogHeader>
-            <p>拖拽标题栏移动，拖拽边缘调整大小</p>
+            <p class="py-5 font-bold wrap-anywhere">Alex · 私密</p>
+            <DialogFooter>
+                <DialogClose as-child>
+                    <Button type="button" variant="primary">完成</Button>
+                </DialogClose>
+            </DialogFooter>
         </DialogEnhanced>
     </Dialog>
 </template>
@@ -158,6 +191,8 @@ DialogRoot、DialogTrigger、DialogClose 和 DialogPortal 是示例中直接从 
 - **ARIA 属性**：关闭按钮包含屏幕阅读器文本
 - **交互元素**：拖拽时自动排除交互元素（Input、Button 等）
 
+将 `drag-handle` 指向标题栏，正文就可以选择文字和触摸滚动。拖动有直角标记的四个角可以调整面板大小。
+
 增强对话框的内容超出可用高度时，在面板内滚动即可访问底部操作。可缩放对话框的关闭按钮和角落手柄固定在面板上。关闭嵌套对话框后，焦点优先回到仍可使用的打开控件。
 
 ## 函数式 API
@@ -173,9 +208,11 @@ import { showDialog } from 'brutx-ui-vue'
 
 const instance = showDialog({
     title: '系统设置',
-    content: '自定义弹层正文内容...',
+    description: '查看当前设置后再决定是否修改。',
+    content: '你的资料目前为私密状态。',
     size: 'default',
     draggable: true,
+    dragHandle: '[data-modal-header]',
     showCloseButton: true,
     onCancel: () => {
         console.log('对话框已关闭')
@@ -213,24 +250,24 @@ const instance = showDialog({
 在组件中使用 `useDialog` 组合式函数，获得响应式的状态与单例实例管理：
 
 ```vue
-<script setup>
-import { useDialog } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { Button, useDialog } from 'brutx-ui-vue'
 
-const { show, close, isOpen } = useDialog()
+const { show, isOpen } = useDialog()
 
-function showMyDialog() {
+function showDetails() {
     show({
-        title: '提示',
-        content: '这是一个通过 Composable 打开的自定义对话框',
+        title: '当前权限',
+        description: '你的资料目前为私密状态。',
+        content: '只有你自己可以查看昵称和个人简介。',
     })
 }
 </script>
 
 <template>
-    <div class="flex items-center gap-3">
-        <button @click="showMyDialog">打开对话框</button>
-        <span v-if="isOpen" class="text-sm font-bold text-brutal-accent">对话框开启中</span>
-    </div>
+    <Button type="button" variant="primary" :aria-expanded="isOpen" aria-haspopup="dialog" @click="showDetails">
+        查看权限
+    </Button>
 </template>
 ```
 

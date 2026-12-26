@@ -21,30 +21,55 @@ A neo-brutalist modal dialog built on top of reka-ui's Dialog primitive. Support
 ## Usage
 
 ```vue
-<script setup>
+<script setup lang="ts">
+import { ref, useId } from 'vue'
 import { DialogRoot as Dialog, DialogTrigger, DialogClose } from 'reka-ui'
-import { DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogDescription } from 'brutx-ui-vue'
-import { Button } from 'brutx-ui-vue'
+import {
+    Button, DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogDescription, Input, Label,
+} from 'brutx-ui-vue'
+import { Form } from 'brutx-ui-vue/form'
+
+const nameId = useId()
+const name = ref('Alex')
+const draft = ref(name.value)
+const open = ref(false)
+
+function edit(value: boolean) {
+    if (value) draft.value = name.value
+    open.value = value
+}
+
+function save() {
+    const next = draft.value.trim()
+    if (!next) return
+    name.value = next
+    open.value = false
+}
 </script>
 
 <template>
-    <Dialog>
+    <p role="status" class="mb-3 font-bold wrap-anywhere">Display name {{ name }}</p>
+    <Dialog :open="open" @update:open="edit">
         <DialogTrigger as-child>
-            <Button variant="primary">Open Dialog</Button>
+            <Button type="button" variant="primary">Edit name</Button>
         </DialogTrigger>
         <DialogContent>
             <DialogHeader>
-                <DialogTitle>Edit Profile</DialogTitle>
-                <DialogDescription>
-                    Make changes to your profile here. Click save when you're done.
-                </DialogDescription>
+                <DialogTitle>Edit name</DialogTitle>
+                <DialogDescription>Save to update the name on your profile.</DialogDescription>
             </DialogHeader>
-            <DialogFooter>
-                <DialogClose as-child>
-                    <Button variant="outline">Cancel</Button>
-                </DialogClose>
-                <Button variant="primary">Save</Button>
-            </DialogFooter>
+            <Form class="space-y-5 pt-5" @submit="save">
+                <div class="grid gap-3">
+                    <Label :for="nameId">Display name</Label>
+                    <Input :id="nameId" v-model="draft" required autocomplete="off" />
+                </div>
+                <DialogFooter>
+                    <DialogClose as-child>
+                        <Button type="button" variant="outline">Cancel</Button>
+                    </DialogClose>
+                    <Button type="submit" variant="primary" :disabled="!draft.trim()">Save</Button>
+                </DialogFooter>
+            </Form>
         </DialogContent>
     </Dialog>
 </template>
@@ -63,22 +88,26 @@ Control the max-width of the dialog via the `size` prop on `DialogContent`. Defa
 | `full` | `max-w-[calc(100vw-2rem)]` | Large content, full-screen interactions |
 
 ```vue
-<script setup>
-import { DialogRoot as Dialog, DialogTrigger } from 'reka-ui'
-import { DialogContent, DialogHeader, DialogTitle, DialogDescription } from 'brutx-ui-vue'
-import { Button } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { DialogRoot as Dialog, DialogTrigger, DialogClose } from 'reka-ui'
+import { Button, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from 'brutx-ui-vue'
 </script>
 
 <template>
     <Dialog>
         <DialogTrigger as-child>
-            <Button variant="primary">Open Small Dialog</Button>
+            <Button type="button" variant="outline">View access details</Button>
         </DialogTrigger>
         <DialogContent size="sm">
             <DialogHeader>
-                <DialogTitle>Confirm Deletion</DialogTitle>
-                <DialogDescription>This action cannot be undone. Are you sure you want to continue?</DialogDescription>
+                <DialogTitle>Who can view my profile?</DialogTitle>
+                <DialogDescription>Only you can see your profile when it is private.</DialogDescription>
             </DialogHeader>
+            <DialogFooter>
+                <DialogClose as-child>
+                    <Button type="button" variant="primary">Got it</Button>
+                </DialogClose>
+            </DialogFooter>
         </DialogContent>
     </Dialog>
 </template>
@@ -105,25 +134,29 @@ import { Button } from 'brutx-ui-vue'
 An enhanced dialog that supports dragging and resizing:
 
 ```vue
-<script setup>
-import { DialogRoot as Dialog, DialogTrigger } from 'reka-ui'
-import { DialogEnhanced, DialogHeader, DialogTitle } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { DialogRoot as Dialog, DialogTrigger, DialogClose } from 'reka-ui'
+import { Button, DialogEnhanced, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from 'brutx-ui-vue'
 </script>
 
 <template>
     <Dialog>
-        <DialogTrigger>Open Draggable Dialog</DialogTrigger>
-        <DialogEnhanced
-            draggable
-            resizable
-            :min-width="300"
-            :min-height="200"
-            drag-handle=".dialog-header"
-        >
+        <DialogTrigger as-child>
+            <Button type="button" variant="outline">Move and resize</Button>
+        </DialogTrigger>
+        <DialogEnhanced draggable resizable drag-handle=".dialog-header">
             <DialogHeader class="dialog-header">
-                <DialogTitle>Draggable Dialog</DialogTitle>
+                <DialogTitle>Adjust the preview</DialogTitle>
+                <DialogDescription>
+                    Drag the header to move the window or a corner to resize it.
+                </DialogDescription>
             </DialogHeader>
-            <p>Drag the title bar to move, drag the edges to resize</p>
+            <p class="py-5 font-bold wrap-anywhere">Alex · Private</p>
+            <DialogFooter>
+                <DialogClose as-child>
+                    <Button type="button" variant="primary">Done</Button>
+                </DialogClose>
+            </DialogFooter>
         </DialogEnhanced>
     </Dialog>
 </template>
@@ -157,6 +190,8 @@ DialogRoot, DialogTrigger, DialogClose, and DialogPortal are primitives imported
 - **ARIA Attributes**: Close button includes screen reader text
 - **Interactive Elements**: Interactive elements (Input, Button, etc.) are automatically excluded during drag
 
+Set `drag-handle` to the header so users can select text and scroll the body by touch. Only the four marked corners resize the panel.
+
 When enhanced dialog content exceeds the available height, scroll inside the panel to reach the bottom actions. In resizable dialogs, the close button and corner handles stay anchored to the panel. Closing a nested dialog returns focus to its opener when that control is still available.
 
 ## Functional API
@@ -172,9 +207,11 @@ import { showDialog } from 'brutx-ui-vue'
 
 const instance = showDialog({
     title: 'System Settings',
-    content: 'Custom modal body content...',
+    description: 'Review your settings before making changes.',
+    content: 'Your profile is private.',
     size: 'default',
     draggable: true,
+    dragHandle: '[data-modal-header]',
     showCloseButton: true,
     onCancel: () => {
         console.log('Dialog closed')
@@ -212,24 +249,24 @@ For apps using `BrutxUIPlugin`, read the dialog DOM after the outermost `app.run
 Use the `useDialog` composable within a component to gain reactive status and singleton instance management:
 
 ```vue
-<script setup>
-import { useDialog } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { Button, useDialog } from 'brutx-ui-vue'
 
-const { show, close, isOpen } = useDialog()
+const { show, isOpen } = useDialog()
 
-function showMyDialog() {
+function showDetails() {
     show({
-        title: 'Notice',
-        content: 'This custom dialog was opened via a Composable',
+        title: 'Current access',
+        description: 'Your profile is private.',
+        content: 'Only you can see your name and bio.',
     })
 }
 </script>
 
 <template>
-    <div class="flex items-center gap-3">
-        <button @click="showMyDialog">Open Dialog</button>
-        <span v-if="isOpen" class="text-sm font-bold text-brutal-accent">Dialog is open</span>
-    </div>
+    <Button type="button" variant="primary" :aria-expanded="isOpen" aria-haspopup="dialog" @click="showDetails">
+        View access
+    </Button>
 </template>
 ```
 

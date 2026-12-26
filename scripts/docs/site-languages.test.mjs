@@ -516,6 +516,51 @@ test('弹出层示例按语言展示键盘帮助与对齐选项，关闭后返�
     }
 })
 
+test('双语对话框可保存昵称、拖动标题和缩放面板，关闭后焦点回到入口', async t => {
+    const browser = await launchSiteBrowser()
+    t.after(() => browser.close())
+    const page = await createSitePage(browser, { width: 1120, height: 760 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const name = 'Paper Cat'
+    for (const [locale, edit, move, done] of [
+        ['', '编辑昵称', '移动与缩放', '完成'],
+        ['en/', 'Edit name', 'Move and resize', 'Done'],
+    ]) {
+        assert.equal((await page.goto(url(component(locale, 'dialog')).href)).status(), 200)
+        await page.waitForFunction(() => Boolean(document.querySelector('#app')?.__vue_app__))
+        const preview = page.locator('[data-brutx-preview]')
+        const panel = page.getByRole('dialog')
+        await preview.getByRole('button', { name: edit, exact: true }).click()
+        await panel.getByRole('textbox').fill(name)
+        await panel.getByRole('textbox').press('Enter')
+        await panel.waitFor({ state: 'hidden' })
+        assert.ok((await preview.getByRole('status').innerText()).includes(name))
+
+        const trigger = preview.getByRole('button', { name: move, exact: true })
+        assert.equal(await trigger.count(), 1)
+        await trigger.click()
+        assert.ok((await panel.innerText()).includes(name))
+        const drag = async (target, dx, dy) => {
+            const box = await target.boundingBox()
+            const x = box.x + box.width / 2
+            const y = box.y + box.height / 2
+            await page.mouse.move(x, y)
+            await page.mouse.down()
+            await page.mouse.move(x + dx, y + dy)
+            await page.mouse.up()
+        }
+        const before = await panel.boundingBox()
+        const step = Math.round(before.width / 8)
+        await drag(panel.getByRole('heading'), step, 0)
+        assert.equal(Math.round((await panel.boundingBox()).x - before.x), step)
+        await drag(panel.locator('.cursor-se-resize'), step, 0)
+        assert.equal(Math.round((await panel.boundingBox()).width - before.width), step)
+        await panel.getByRole('button', { name: done, exact: true }).click()
+        await panel.waitFor({ state: 'hidden' })
+        assert.ok(await trigger.evaluate(node => node === document.activeElement))
+    }
+})
+
 test('气泡确认示例支持取消、确认和还原，危险操作先聚焦说明', async t => {
     const browser = await launchSiteBrowser()
     t.after(() => browser.close())

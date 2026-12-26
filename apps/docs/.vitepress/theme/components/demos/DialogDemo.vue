@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useId } from 'vue'
 import {
-    Button, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+    Button, DialogContent, DialogDescription, DialogEnhanced, DialogFooter, DialogHeader, DialogTitle,
     Input, Label, Switch,
 } from 'brutx-ui-vue'
 import { Form } from 'brutx-ui-vue/form'
@@ -162,6 +162,26 @@ function resetProfile() {
                         </DialogClose>
                     </DialogFooter>
                 </DialogContent>
+            </Dialog>
+
+            <Dialog>
+                <DialogTrigger as-child>
+                    <Button type="button" variant="outline">{{ text('移动与缩放', 'Move and resize') }}</Button>
+                </DialogTrigger>
+                <DialogEnhanced draggable resizable drag-handle=".dialog-header">
+                    <DialogHeader class="dialog-header">
+                        <DialogTitle>{{ text('调整预览窗口', 'Adjust the preview') }}</DialogTitle>
+                        <DialogDescription>
+                            {{ text('拖动标题栏移动窗口，拖动任一角调整大小。', 'Drag the header to move the window or a corner to resize it.') }}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <p class="py-5 font-bold wrap-anywhere">{{ name }} · {{ visibility }}</p>
+                    <DialogFooter>
+                        <DialogClose as-child>
+                            <Button type="button" variant="primary">{{ text('完成', 'Done') }}</Button>
+                        </DialogClose>
+                    </DialogFooter>
+                </DialogEnhanced>
             </Dialog>
         </div>
         <p role="status" aria-atomic="true" class="text-sm font-bold wrap-anywhere">{{ name }} · {{ visibility }}</p>
