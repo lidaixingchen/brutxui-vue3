@@ -21,31 +21,33 @@ A Neo-Brutalist dashboard layout featuring a collapsible sidebar, top bar, and m
 ## Usage
 
 ```vue
-<script setup>
-import DashboardShell from '@/components/ui/dashboard-shell/DashboardShell.vue'
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Button, DashboardShell } from 'brutx-ui-vue'
 
-function handleSignOut() {
-    console.log('Sign out clicked')
-}
+const pages = ['Overview', 'Analytics', 'Settings']
+const current = ref(pages[0])
+const signedIn = ref(true)
 </script>
 
 <template>
-    <DashboardShell
-        user-email="user@example.com"
-        @sign-out="handleSignOut"
-    >
-        <template #sidebar>
-            <a class="block px-2 py-1.5 text-sm font-bold bg-brutal-muted border-3 border-brutal shadow-brutal-sm" href="#">Dashboard</a>
-            <a class="block px-2 py-1.5 text-sm font-bold text-brutal-muted-foreground" href="#">Analytics</a>
-            <a class="block px-2 py-1.5 text-sm font-bold text-brutal-muted-foreground" href="#">Settings</a>
+    <DashboardShell v-if="signedIn" user-email="user@example.com" @sign-out="signedIn = false">
+        <template #sidebar="{ close }">
+            <Button
+                v-for="page in pages"
+                :key="page"
+                type="button"
+                :variant="current === page ? 'primary' : 'ghost'"
+                :aria-current="current === page ? 'page' : undefined"
+                @click="current = page; close()"
+            >
+                {{ page }}
+            </Button>
         </template>
-
-        <template #header>
-            <span class="font-bold">Dashboard</span>
-        </template>
-
-        <p>Main content goes here.</p>
+        <template #header>{{ current }}</template>
+        <p role="status">Viewing {{ current }}</p>
     </DashboardShell>
+    <Button v-else type="button" @click="signedIn = true">Sign in again</Button>
 </template>
 ```
 
@@ -55,7 +57,8 @@ function handleSignOut() {
 
 | Prop | Type | Default | Description |
 | ---- | ---- | ------ | ---- |
-| `userEmail` | `string` | locale: `dashboardShell.defaultEmail` | User email |
+| `userEmail` | `string` | — | User email |
+| `iconSize` | `IconSize` | `md` | Navigation icon size |
 | `class` | `string` | — | Custom CSS class |
 
 ## Events

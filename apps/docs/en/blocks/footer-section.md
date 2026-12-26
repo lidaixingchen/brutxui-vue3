@@ -20,47 +20,33 @@ A neo-brutalist bottom information bar featuring Logo text, description, link gr
 
 ## Usage
 
-```vue
-<script setup>
-import FooterSection from '@/components/ui/footer-section/FooterSection.vue'
+Use href for a link to another page. Omit it for a button that runs an action on this page.
 
-const linkGroups = [
+```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { FooterSection, type FooterLinkGroup } from 'brutx-ui-vue'
+
+const linkGroups: FooterLinkGroup[] = [
     {
         title: 'Product',
-        links: [
-            { label: 'Features', href: '#features' },
-            { label: 'Pricing', href: '#pricing' },
-        ],
-    },
-    {
-        title: 'Company',
-        links: [
-            { label: 'About', href: '/about' },
-            { label: 'Blog', href: '/blog' },
-        ],
+        links: [{ label: 'Features' }, { label: 'Pricing' }],
     },
     {
         title: 'Support',
-        links: [
-            { label: 'Help Center', href: '/help' },
-            { label: 'Contact', href: '/contact' },
-        ],
+        links: [{ label: 'Help center' }, { label: 'Contact us' }],
     },
 ]
+const selected = ref('')
 
-function handleLinkClick({ groupIndex, linkIndex }) {
-    console.log('Link clicked:', linkGroups[groupIndex].links[linkIndex].label)
+function selectLink({ groupIndex, linkIndex }: { groupIndex: number, linkIndex: number }) {
+    selected.value = linkGroups[groupIndex].links[linkIndex].label
 }
 </script>
 
 <template>
-    <FooterSection
-        logo-text="MyApp"
-        description="Build bold interfaces faster."
-        :link-groups="linkGroups"
-        copyright="© 2026 MyApp. All rights reserved."
-        @link-click="handleLinkClick"
-    />
+    <FooterSection :link-groups="linkGroups" @link-click="selectLink" />
+    <p role="status">{{ selected }}</p>
 </template>
 ```
 
@@ -82,7 +68,7 @@ interface FooterLink {
 
 | Prop | Type | Default | Description |
 |------|------|--------|------|
-| `logoText` | `string` | locale: `footerSection.defaultLogoText` | Logo text |
+| `logoText` | `string` | `BrutxUI` | Logo text |
 | `description` | `string` | locale: `footerSection.defaultDescription` | Description text |
 | `linkGroups` | `FooterLinkGroup[]` | `[]` | Link group data |
 | `copyright` | `string` | locale: `footerSection.defaultCopyright` | Copyright notice text |

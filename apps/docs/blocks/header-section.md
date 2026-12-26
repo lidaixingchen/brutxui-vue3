@@ -19,33 +19,29 @@ description: 页面顶部导航栏区块，含 Logo、导航链接、CTA 按钮�
 
 ## 用法
 
+跳转到其他页面时填写 `href`。省略该属性时，组件渲染按钮，用于执行当前页面的操作。
+
 ```vue
-<script setup>
-import HeaderSection from '@/components/ui/header-section/HeaderSection.vue'
+<script setup lang="ts">
+import { ref } from 'vue'
+import { HeaderSection, type NavItem } from 'brutx-ui-vue'
 
-const navItems = [
-    { label: 'Features', href: '#features' },
-    { label: 'Pricing', href: '#pricing' },
-    { label: 'Docs', href: '/docs' },
+const navItems: NavItem[] = [
+    { label: '功能' },
+    { label: '定价' },
+    { label: '文档' },
 ]
-
-function handleCta() {
-    console.log('CTA clicked')
-}
-
-function handleNav(index) {
-    console.log('Nav item clicked:', navItems[index].label)
-}
+const selected = ref(navItems[0].label)
 </script>
 
 <template>
     <HeaderSection
-        logo-text="MyApp"
         :nav-items="navItems"
-        cta-text="Sign Up"
-        @cta-click="handleCta"
-        @nav-click="handleNav"
+        cta-text="注册"
+        @nav-click="selected = navItems[$event].label"
+        @cta-click="selected = '注册'"
     />
+    <p role="status">当前页面 {{ selected }}</p>
 </template>
 ```
 
@@ -64,9 +60,10 @@ interface NavItem {
 
 | 属性 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
-| `logoText` | `string` | locale: `headerSection.defaultLogoText` | Logo 显示文本 |
+| `logoText` | `string` | `BrutxUI` | Logo 显示文本 |
 | `navItems` | `NavItem[]` | `[]` | 导航链接项数组 |
 | `ctaText` | `string` | locale: `headerSection.defaultCtaText` | CTA 按钮文本 |
+| `iconSize` | `IconSize` | `lg` | 导航图标尺寸 |
 | `class` | `string` | — | 自定义 CSS 类名 |
 
 ## 事件

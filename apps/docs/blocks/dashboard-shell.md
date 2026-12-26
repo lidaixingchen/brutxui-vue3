@@ -20,31 +20,33 @@ description: 新粗野主义风格的仪表盘布局，包含可折叠侧边栏�
 ## 用法
 
 ```vue
-<script setup>
-import DashboardShell from '@/components/ui/dashboard-shell/DashboardShell.vue'
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Button, DashboardShell } from 'brutx-ui-vue'
 
-function handleSignOut() {
-    console.log('Sign out clicked')
-}
+const pages = ['概览', '分析', '设置']
+const current = ref(pages[0])
+const signedIn = ref(true)
 </script>
 
 <template>
-    <DashboardShell
-        user-email="user@example.com"
-        @sign-out="handleSignOut"
-    >
-        <template #sidebar>
-            <a class="block px-2 py-1.5 text-sm font-bold bg-brutal-muted border-3 border-brutal shadow-brutal-sm" href="#">Dashboard</a>
-            <a class="block px-2 py-1.5 text-sm font-bold text-brutal-muted-foreground" href="#">Analytics</a>
-            <a class="block px-2 py-1.5 text-sm font-bold text-brutal-muted-foreground" href="#">Settings</a>
+    <DashboardShell v-if="signedIn" user-email="user@example.com" @sign-out="signedIn = false">
+        <template #sidebar="{ close }">
+            <Button
+                v-for="page in pages"
+                :key="page"
+                type="button"
+                :variant="current === page ? 'primary' : 'ghost'"
+                :aria-current="current === page ? 'page' : undefined"
+                @click="current = page; close()"
+            >
+                {{ page }}
+            </Button>
         </template>
-
-        <template #header>
-            <span class="font-bold">Dashboard</span>
-        </template>
-
-        <p>Main content goes here.</p>
+        <template #header>{{ current }}</template>
+        <p role="status">当前页面 {{ current }}</p>
     </DashboardShell>
+    <Button v-else type="button" @click="signedIn = true">重新登录</Button>
 </template>
 ```
 
@@ -54,7 +56,8 @@ function handleSignOut() {
 
 | 属性 | 类型 | 默认值 | 说明 |
 | ---- | ---- | ------ | ---- |
-| `userEmail` | `string` | locale: `dashboardShell.defaultEmail` | 用户邮箱 |
+| `userEmail` | `string` | — | 用户邮箱 |
+| `iconSize` | `IconSize` | `md` | 导航图标尺寸 |
 | `class` | `string` | — | 自定义样式类 |
 
 ## 事件

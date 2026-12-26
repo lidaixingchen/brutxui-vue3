@@ -19,47 +19,33 @@ description: 页面底部信息栏区块，含 Logo、描述、链接组和版�
 
 ## 用法
 
-```vue
-<script setup>
-import FooterSection from '@/components/ui/footer-section/FooterSection.vue'
+跳转到其他页面时填写 `href`。省略该属性时，组件渲染按钮，用于执行当前页面的操作。
 
-const linkGroups = [
+```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { FooterSection, type FooterLinkGroup } from 'brutx-ui-vue'
+
+const linkGroups: FooterLinkGroup[] = [
     {
-        title: 'Product',
-        links: [
-            { label: 'Features', href: '#features' },
-            { label: 'Pricing', href: '#pricing' },
-        ],
+        title: '产品',
+        links: [{ label: '功能' }, { label: '定价' }],
     },
     {
-        title: 'Company',
-        links: [
-            { label: 'About', href: '/about' },
-            { label: 'Blog', href: '/blog' },
-        ],
-    },
-    {
-        title: 'Support',
-        links: [
-            { label: 'Help Center', href: '/help' },
-            { label: 'Contact', href: '/contact' },
-        ],
+        title: '支持',
+        links: [{ label: '帮助中心' }, { label: '联系我们' }],
     },
 ]
+const selected = ref('')
 
-function handleLinkClick({ groupIndex, linkIndex }) {
-    console.log('Link clicked:', linkGroups[groupIndex].links[linkIndex].label)
+function selectLink({ groupIndex, linkIndex }: { groupIndex: number, linkIndex: number }) {
+    selected.value = linkGroups[groupIndex].links[linkIndex].label
 }
 </script>
 
 <template>
-    <FooterSection
-        logo-text="MyApp"
-        description="Build bold interfaces faster."
-        :link-groups="linkGroups"
-        copyright="© 2026 MyApp. All rights reserved."
-        @link-click="handleLinkClick"
-    />
+    <FooterSection :link-groups="linkGroups" @link-click="selectLink" />
+    <p role="status">{{ selected }}</p>
 </template>
 ```
 
@@ -81,7 +67,7 @@ interface FooterLink {
 
 | 属性 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
-| `logoText` | `string` | locale: `footerSection.defaultLogoText` | Logo 文本 |
+| `logoText` | `string` | `BrutxUI` | Logo 文本 |
 | `description` | `string` | locale: `footerSection.defaultDescription` | 描述文本 |
 | `linkGroups` | `FooterLinkGroup[]` | `[]` | 链接组数据 |
 | `copyright` | `string` | locale: `footerSection.defaultCopyright` | 版权声明文本 |

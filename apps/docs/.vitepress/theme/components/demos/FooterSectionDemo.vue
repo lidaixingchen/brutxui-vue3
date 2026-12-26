@@ -1,47 +1,49 @@
 <script setup lang="ts">
-import { FooterSection } from 'brutx-ui-vue'
-import type { FooterLinkGroup } from 'brutx-ui-vue'
+import { computed } from 'vue'
+import { FooterSection, type FooterLinkGroup } from 'brutx-ui-vue'
+import { useDocsHref } from '@/theme/lib/use-docs-href'
+import { useI18n } from '@/theme/lib/i18n'
 
-const linkGroups: FooterLinkGroup[] = [
+const { text } = useI18n()
+const href = useDocsHref()
+const linkGroups = computed<FooterLinkGroup[]>(() => [
     {
-        title: '产品',
+        title: text('产品', 'Product'),
         links: [
-            { label: '组件库', href: '/components' },
-            { label: 'CLI 工具', href: '/cli' },
-            { label: '模板', href: '/templates' },
+            { label: text('组件库', 'Components'), href: href('components/index') },
+            { label: text('命令行工具', 'CLI'), href: href('guide/cli') },
+            { label: text('主题定制', 'Themes'), href: href('guide/theme') },
         ],
     },
     {
-        title: '资源',
+        title: text('使用指南', 'Guides'),
         links: [
-            { label: '文档', href: '/docs' },
-            { label: '教程', href: '/tutorials' },
-            { label: '博客', href: '/blog' },
+            { label: text('快速入门', 'Getting started'), href: href('guide/getting-started') },
+            { label: text('多语言', 'Localization'), href: href('guide/locale') },
+            { label: text('实践建议', 'Best practices'), href: href('guide/best-practices') },
         ],
     },
     {
-        title: '公司',
+        title: text('支持', 'Support'),
         links: [
-            { label: '关于我们', href: '/about' },
-            { label: '招聘', href: '/careers' },
-            { label: '联系方式', href: '/contact' },
+            { label: text('常见问题', 'FAQ'), href: href('guide/faq') },
+            { label: text('贡献指南', 'Contributing'), href: href('guide/contributing') },
         ],
     },
     {
-        title: '法律',
+        title: text('维护', 'Maintenance'),
         links: [
-            { label: '隐私政策', href: '/privacy' },
-            { label: '服务条款', href: '/terms' },
+            { label: text('迁移指南', 'Migration'), href: href('guide/migration') },
+            { label: text('安全指南', 'Security'), href: href('guide/security') },
         ],
     },
-]
+])
 </script>
 
 <template>
     <FooterSection
         logo-text="BrutxUI"
-        description="面向 Vue 3 的 Neo-Brutalist UI 组件库"
+        :description="text('面向 Vue 3 的新粗野主义组件库', 'Neo-brutalist components for Vue 3')"
         :link-groups="linkGroups"
-        copyright="© 2026 BrutxUI. 版权所有。"
     />
 </template>

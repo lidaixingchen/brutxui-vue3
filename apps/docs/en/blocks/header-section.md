@@ -20,33 +20,29 @@ A neo-brutalist top navigation bar featuring Logo text, navigation links, a CTA 
 
 ## Usage
 
+Use href for a link to another page. Omit it for a button that runs an action on this page.
+
 ```vue
-<script setup>
-import HeaderSection from '@/components/ui/header-section/HeaderSection.vue'
+<script setup lang="ts">
+import { ref } from 'vue'
+import { HeaderSection, type NavItem } from 'brutx-ui-vue'
 
-const navItems = [
-    { label: 'Features', href: '#features' },
-    { label: 'Pricing', href: '#pricing' },
-    { label: 'Docs', href: '/docs' },
+const navItems: NavItem[] = [
+    { label: 'Features' },
+    { label: 'Pricing' },
+    { label: 'Docs' },
 ]
-
-function handleCta() {
-    console.log('CTA clicked')
-}
-
-function handleNav(index) {
-    console.log('Nav item clicked:', navItems[index].label)
-}
+const selected = ref(navItems[0].label)
 </script>
 
 <template>
     <HeaderSection
-        logo-text="MyApp"
         :nav-items="navItems"
-        cta-text="Sign Up"
-        @cta-click="handleCta"
-        @nav-click="handleNav"
+        cta-text="Sign up"
+        @nav-click="selected = navItems[$event].label"
+        @cta-click="selected = 'Sign up'"
     />
+    <p role="status">Viewing {{ selected }}</p>
 </template>
 ```
 
@@ -65,9 +61,10 @@ interface NavItem {
 
 | Prop | Type | Default | Description |
 |------|------|--------|------|
-| `logoText` | `string` | locale: `headerSection.defaultLogoText` | Logo display text |
+| `logoText` | `string` | `BrutxUI` | Logo display text |
 | `navItems` | `NavItem[]` | `[]` | Array of navigation link items |
 | `ctaText` | `string` | locale: `headerSection.defaultCtaText` | CTA button text |
+| `iconSize` | `IconSize` | `lg` | Navigation icon size |
 | `class` | `string` | — | Custom CSS class name |
 
 ## Events
