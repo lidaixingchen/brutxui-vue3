@@ -118,3 +118,24 @@ it('does not rebind a selector in response to its own button appearing', async (
     expect(removeListener).not.toHaveBeenCalled()
     expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' })
 })
+
+it.each([true, false])('回到顶部后在滚动区和业务目标之间保留正确焦点，业务接管 %s', async redirected => {
+    const visibilityHeight = 20
+    const id = 'backtop-focus-target'
+    const onClick = () => {
+        if (redirected) wrapper?.element.querySelector<HTMLElement>('a')?.focus()
+    }
+    wrapper = mount(defineComponent(() => () => h('div', [
+        h('a', { href: '#content' }, '内容'),
+        h('div', { id, tabindex: 0, style: { height: '100px', overflowY: 'auto' } },
+            h('div', { style: { height: '400px' } })),
+        h(Backtop, { target: '#'+id, visibilityHeight, onClick }),
+    ])))
+    const target = wrapper.element.querySelector<HTMLElement>('#'+id)!
+    target.scrollTop = target.scrollHeight
+    const button = () => wrapper?.element.querySelector('button')
+    await expect.poll(button).toBeTruthy()
+    button()!.focus()
+    button()!.click()
+    expect(document.activeElement).toBe(redirected ? wrapper.element.querySelector('a') : target)
+})

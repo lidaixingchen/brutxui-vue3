@@ -149,6 +149,38 @@
           }
         },
         {
+          "id": "api-component_3Ascroll_2Darea_2FScrollArea-props-viewportLabel",
+          "name": "viewportLabel",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Names the focusable scroll viewport. A labelled viewport is exposed as a region.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/scroll-area/ScrollArea.vue",
+            "line": 21
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/scroll-area/ScrollArea.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
+          }
+        },
+        {
           "id": "api-component_3Ascroll_2Darea_2FScrollArea-slots-default",
           "name": "default",
           "kind": "slots",

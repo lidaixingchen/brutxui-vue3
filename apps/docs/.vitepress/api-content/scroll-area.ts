@@ -17,6 +17,10 @@ const content = {
                     "zh": "追加到 Reka UI 滚动区域根元素的自定义 CSS 类。",
                     "en": "Custom CSS classes appended to the Reka UI scroll-area root element."
                 },
+                "viewportLabel": {
+                    "zh": "为可聚焦的滚动视口提供无障碍名称。设置后，视口作为命名区域呈现。",
+                    "en": "Names the focusable scroll viewport. A labelled viewport is exposed as a region."
+                },
                 "viewportClass": {
                     "zh": "追加到可滚动 Viewport 元素的自定义 CSS 类。",
                     "en": "Custom CSS classes appended to the scrollable viewport element."

@@ -18,6 +18,7 @@ interface ScrollAreaProps {
     size?: NonNullable<ScrollAreaVariantProps['size']>
     class?: string
     viewportClass?: string
+    viewportLabel?: string
 }
 
 const props = withDefaults(defineProps<ScrollAreaProps>(), {
@@ -25,6 +26,7 @@ const props = withDefaults(defineProps<ScrollAreaProps>(), {
     size: 'default',
     class: undefined,
     viewportClass: undefined,
+    viewportLabel: undefined,
 })
 
 const classes = computed(() =>
@@ -43,7 +45,12 @@ const viewportClasses = computed(() =>
 
 <template>
     <ScrollAreaRootPrimitive :class="classes">
-        <ScrollAreaViewportPrimitive :class="viewportClasses" @focus="revealKeyboardFocus">
+        <ScrollAreaViewportPrimitive
+            :class="viewportClasses"
+            :role="viewportLabel ? 'region' : undefined"
+            :aria-label="viewportLabel"
+            @focus="revealKeyboardFocus"
+        >
             <slot />
         </ScrollAreaViewportPrimitive>
         <ScrollBar :variant="variant" :size="size" />

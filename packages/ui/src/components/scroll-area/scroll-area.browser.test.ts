@@ -15,6 +15,7 @@ afterEach(() => {
 it.each(['ltr', 'rtl'] as const)('reserves scrollbar space in %s when the track is hidden or shown', async (dir) => {
     wrapper = mount(defineComponent(() => () => h(ScrollArea, {
         dir,
+        viewportLabel: '通知列表',
         type: 'hover',
         size: 'lg',
         style: { width: '220px', height: '120px' },
@@ -23,6 +24,8 @@ it.each(['ltr', 'rtl'] as const)('reserves scrollbar space in %s when the track 
     const root = wrapper.element as HTMLElement
     const viewport = root.querySelector<HTMLElement>('[data-reka-scroll-area-viewport]')!
     const getTrack = () => root.querySelector<HTMLElement>('[data-orientation="vertical"]')
+    await expect.element(viewport).toHaveAccessibleName('通知列表')
+    expect(viewport.getAttribute('role')).toBe('region')
     const restingWidth = viewport.clientWidth
     expect(getTrack()).toBeNull()
 

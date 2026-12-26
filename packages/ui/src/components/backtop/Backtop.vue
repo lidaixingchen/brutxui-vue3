@@ -86,6 +86,10 @@ const { throttled: throttledScroll, cancel: cancelThrottle } = useThrottle(handl
 
 function handleClick(event: MouseEvent) {
     emit('click', event)
+    const button = event.currentTarget
+    if (container && 'ownerDocument' in container && button === container.ownerDocument.activeElement) {
+        container.focus({ preventScroll: true })
+    }
     scrollToTop()
 }
 

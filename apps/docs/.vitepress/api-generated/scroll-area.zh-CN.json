@@ -149,6 +149,38 @@
           }
         },
         {
+          "id": "api-component_3Ascroll_2Darea_2FScrollArea-props-viewportLabel",
+          "name": "viewportLabel",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "为可聚焦的滚动视口提供无障碍名称。设置后，视口作为命名区域呈现。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/scroll-area/ScrollArea.vue",
+            "line": 21
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/scroll-area/ScrollArea.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
+          }
+        },
+        {
           "id": "api-component_3Ascroll_2Darea_2FScrollArea-slots-default",
           "name": "default",
           "kind": "slots",

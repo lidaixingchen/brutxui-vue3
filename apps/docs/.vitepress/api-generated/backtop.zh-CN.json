@@ -222,7 +222,7 @@
             "literals": [],
             "references": []
           },
-          "description": "激活按钮时发出原始鼠标事件，随后滚动到目标容器顶部。默认平滑滚动，启用减少动态效果时立即到达。",
+          "description": "激活按钮时发出原始鼠标事件，随后滚动到目标容器顶部。若焦点还在按钮上，会将焦点交给可聚焦的目标容器。默认平滑滚动，启用减少动态效果时立即到达。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/backtop/Backtop.vue"
