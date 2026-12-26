@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useId, watchEffect } from 'vue'
+import { computed, nextTick, ref, useId, watch, watchEffect } from 'vue'
 import {
     FileText,
     File,
@@ -11,7 +11,7 @@ import {
     AlertCircle,
     RefreshCw,
 } from '@lucide/vue'
-import { cn } from '@/lib/utils'
+import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
 import { brutalDestructiveTextClasses, brutalSuccessTextClasses } from '@/lib/semantic-text-variants'
 import type { UploadFile } from './upload-types'
 import { Progress } from '@/components/progress'
@@ -20,6 +20,8 @@ import { useLocale } from '@/composables/useLocale'
 
 const { t } = useLocale()
 const fileNameId = useId()
+const fileNameRef = ref<HTMLElement>()
+const retryActionId = `${fileNameId}-retry`
 const removeActionId = `${fileNameId}-remove`
 
 interface UploadFileItemProps {
@@ -39,6 +41,16 @@ const emit = defineEmits<{
     remove: []
     retry: []
 }>()
+
+// 重试控件随状态切换移除时，让键盘用户从当前文件继续导航。
+watch(() => props.file.status, async (_, previous) => {
+    const name = fileNameRef.value
+    if (previous !== 'error' || !name) return
+    const owner = name.ownerDocument
+    if (owner.activeElement?.id !== retryActionId) return
+    await nextTick()
+    if (owner.activeElement === owner.body && name === fileNameRef.value) name.focus()
+})
 
 // 根据文件类型获取图标
 const fileIcon = computed(() => {
@@ -102,7 +114,8 @@ const pictureCardClasses = computed(() =>
 
 const listItemClasses = computed(() =>
     cn(
-        'flex items-center gap-3 p-3 border-3 border-brutal rounded-brutal',
+        '@container/upload-item [contain-intrinsic-inline-size:var(--container-sm)]',
+        'flex min-w-0 flex-wrap items-center gap-2 border-3 border-brutal p-3 rounded-brutal',
         'transition-colors duration-200',
         props.file.status === 'error' && 'border-brutal-destructive',
         props.class,
@@ -110,12 +123,18 @@ const listItemClasses = computed(() =>
 )
 
 const errorMessageClasses = computed(() =>
-    cn('text-sm mt-1', brutalDestructiveTextClasses)
+    cn('mt-1 text-sm wrap-anywhere', brutalDestructiveTextClasses)
+)
+
+const fileNameClasses = computed(() =>
+    cn(FOCUS_RING_CLASSES, 'text-brutal-fg', props.listType === 'picture-card'
+        ? 'truncate text-xs focus-visible:ring-inset'
+        : 'font-mono font-bold wrap-anywhere')
 )
 
 const successStampClasses = computed(() =>
     cn(
-        'hidden sm:inline-block -rotate-6 select-none border-2 border-double border-current px-1.5 py-0.5 font-mono text-xs font-black uppercase tracking-widest',
+        'hidden @lg/upload-item:inline-block -rotate-6 select-none border-2 border-double border-current px-1.5 py-0.5 font-mono text-xs font-black uppercase tracking-widest',
         brutalSuccessTextClasses,
     )
 )
@@ -126,6 +145,7 @@ const successStampClasses = computed(() =>
     <div
         v-if="listType === 'picture-card'"
         :class="pictureCardClasses"
+        :data-upload-file-id="file.id"
     >
         <!-- 图片预览 -->
         <img
@@ -164,14 +184,23 @@ const successStampClasses = computed(() =>
             class="absolute end-1 top-1 h-6 w-6 rounded-full bg-brutal-destructive p-0.5 text-brutal-destructive-foreground"
         />
 
+        <!-- 文件名提示 -->
+        <div class="absolute inset-x-0 bottom-0 z-10 bg-brutal-bg/80 px-1 py-0.5">
+            <p :id="fileNameId" ref="fileNameRef" tabindex="-1" :title="file.name" :class="fileNameClasses">{{ file.name }}</p>
+        </div>
+        <span v-if="file.status === 'error' && file.error" role="alert" class="sr-only">{{ file.error.message }}</span>
+
         <!-- 操作按钮 -->
         <div class="picture-card-actions absolute inset-0 bg-brutal-bg/60 hover:bg-brutal-bg/70 focus-within:bg-brutal-bg/70 flex items-center justify-center gap-1 opacity-100 focus-within:opacity-100 transition-opacity">
             <Button
                 v-if="file.status === 'error'"
+                :id="retryActionId"
                 size="sm"
                 variant="ghost"
                 class="h-9 w-9 p-0"
+                type="button"
                 :aria-label="t('upload.retryUpload')"
+                :aria-labelledby="`${retryActionId} ${fileNameId}`"
                 @click.stop="emit('retry')"
             >
                 <RefreshCw class="h-4 w-4" aria-hidden="true" />
@@ -190,17 +219,13 @@ const successStampClasses = computed(() =>
                 <X class="h-4 w-4" aria-hidden="true" />
             </Button>
         </div>
-
-        <!-- 文件名提示 -->
-        <div class="absolute bottom-0 left-0 right-0 bg-brutal-bg/80 px-1 py-0.5">
-            <p :id="fileNameId" :title="file.name" class="text-xs truncate text-brutal-fg">{{ file.name }}</p>
-        </div>
     </div>
 
     <!-- 列表类型（text 和 picture） -->
     <div
         v-else
         :class="listItemClasses"
+        :data-upload-file-id="file.id"
     >
         <!-- 图片预览或文件图标 -->
         <div
@@ -228,9 +253,9 @@ const successStampClasses = computed(() =>
         </div>
 
         <!-- 文件信息 -->
-        <div class="flex-1 min-w-0">
-            <p :id="fileNameId" class="font-mono font-bold text-brutal-fg wrap-anywhere">{{ file.name }}</p>
-            <p class="text-sm text-brutal-muted-foreground font-mono">{{ formatFileSize(file.size) }}</p>
+        <div class="order-last w-full min-w-0 @sm/upload-item:order-none @sm/upload-item:flex-1">
+            <p :id="fileNameId" ref="fileNameRef" tabindex="-1" :class="fileNameClasses">{{ file.name }}</p>
+            <p class="text-sm text-brutal-muted-foreground font-mono wrap-anywhere">{{ formatFileSize(file.size) }}</p>
 
             <!-- 进度条 -->
             <div v-if="showProgress" class="mt-2">
@@ -241,6 +266,7 @@ const successStampClasses = computed(() =>
             <!-- 错误信息 -->
             <p
                 v-if="file.status === 'error' && file.error"
+                role="alert"
                 :class="errorMessageClasses"
             >
                 {{ file.error?.message }}
@@ -248,7 +274,7 @@ const successStampClasses = computed(() =>
         </div>
 
         <!-- 状态图标和操作按钮 -->
-        <div class="flex items-center gap-2 flex-shrink-0">
+        <div class="ms-auto flex max-w-full flex-wrap items-center justify-end gap-1">
             <!-- 上传成功图章：等宽 ASCII 印戳（纯装饰，状态语义由既有 aria/文案承担） -->
             <span
                 v-if="file.status === 'success'"
@@ -265,13 +291,17 @@ const successStampClasses = computed(() =>
             <!-- 重试按钮 -->
             <Button
                 v-if="file.status === 'error'"
+                :id="retryActionId"
                 size="sm"
                 variant="outline"
+                class="h-8 w-8 gap-1 p-0 @sm/upload-item:w-auto @sm/upload-item:px-2"
+                type="button"
                 :aria-label="t('upload.retryUpload')"
+                :aria-labelledby="`${retryActionId} ${fileNameId}`"
                 @click.stop="emit('retry')"
             >
-                <RefreshCw class="h-3 w-3 mr-1" aria-hidden="true" />
-                {{ t('upload.retry') }}
+                <RefreshCw class="h-4 w-4" aria-hidden="true" />
+                <span class="hidden @sm/upload-item:inline">{{ t('upload.retry') }}</span>
             </Button>
 
             <!-- 删除按钮 -->

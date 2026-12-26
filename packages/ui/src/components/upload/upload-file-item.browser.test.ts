@@ -1,0 +1,95 @@
+import { expect, it } from 'vitest'
+import { page, userEvent } from 'vitest/browser'
+import { h, nextTick, ref } from 'vue'
+import { mount } from '@/test/browser-mount'
+import '../../../dist/styles.css'
+import UploadFileList from './UploadFileList.vue'
+import type { UploadFile } from './upload-types'
+import Button from '../button/Button.vue'
+
+const compactListWidth = '14rem'
+const fileName = 'monthly-report.png'
+
+function failedFile(): UploadFile {
+    return {
+        id: 'report',
+        name: fileName,
+        size: 320000,
+        type: 'image/png',
+        status: 'error',
+        progress: 0,
+        error: { message: 'FileUploadServiceTemporarilyUnavailable' },
+    }
+}
+
+it.each(['text', 'picture'] as const)('紧凑 %s 列表给文件名、大小和错误信息保留完整行宽', async listType => {
+    const file = ref(failedFile())
+    const wrapper = mount({
+        setup: () => () => h(UploadFileList, {
+            style: { width: compactListWidth },
+            files: [file.value],
+            listType,
+        }),
+    })
+    try {
+        const name = page.getByText(fileName, { exact: true })
+        const list = wrapper.element as HTMLElement
+        await expect.element(name).toBeVisible()
+        for (const status of ['error', 'uploading', 'success'] as const) {
+            file.value.status = status
+            await nextTick()
+            expect(name.element().clientWidth).toBeGreaterThan(list.clientWidth / 2)
+            expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth)
+        }
+    } finally {
+        wrapper.unmount()
+    }
+})
+
+it.each(['text', 'picture', 'picture-card'] as const)('%s 的重试动作包含文件名，重试后键盘焦点留在对应文件', async listType => {
+    const file = ref(failedFile())
+    const wrapper = mount({
+        setup: () => () => h(UploadFileList, {
+            files: [file.value],
+            listType,
+            onRetry: () => { file.value.status = 'uploading' },
+        }),
+    })
+    try {
+        const retry = page.getByRole('button', { name: `重试上传 ${fileName}` })
+        const remove = page.getByRole('button', { name: `删除文件 ${fileName}` })
+        const name = page.getByText(fileName, { exact: true })
+        retry.element().focus()
+        await userEvent.keyboard('[Enter]')
+        await expect.element(name).toHaveFocus()
+        await userEvent.tab()
+        await expect.element(remove).toHaveFocus()
+    } finally {
+        wrapper.unmount()
+    }
+})
+
+it('业务回调主动将焦点移到列表外时保留目标', async () => {
+    const file = ref(failedFile())
+    const outside = page.getByRole('button', { name: '上传详情' })
+    const wrapper = mount({
+        setup: () => () => h('section', [
+            h(UploadFileList, {
+                files: [file.value],
+                onRetry: () => {
+                    file.value.status = 'uploading'
+                    outside.element().focus()
+                },
+            }),
+            h(Button, { type: 'button' }, () => '上传详情'),
+        ]),
+    })
+    try {
+        const retry = page.getByRole('button', { name: /重试上传/ })
+        retry.element().focus()
+        await userEvent.keyboard('[Enter]')
+        await expect.element(outside).toHaveFocus()
+    } finally {
+        wrapper.unmount()
+    }
+})

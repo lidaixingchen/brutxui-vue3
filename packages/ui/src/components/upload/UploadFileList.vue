@@ -31,7 +31,7 @@ watch(() => props.files.map(file => file.id), async (ids, previousIds) => {
     if (!list) return
     const owner = list.ownerDocument
     const focused = owner.activeElement
-    const id = focused?.getAttribute('data-upload-file-remove')
+    const id = focused?.closest('[data-upload-file-id]')?.getAttribute('data-upload-file-id')
     if (id == null || !list.contains(focused) || ids.includes(id)) return
 
     const index = previousIds.indexOf(id)
@@ -50,7 +50,7 @@ watch(() => props.files.map(file => file.id), async (ids, previousIds) => {
 const containerClasses = computed(() =>
     cn(
         'mt-4',
-        props.listType === 'picture-card' && 'flex flex-wrap gap-2',
+        props.listType === 'picture-card' ? 'flex flex-wrap gap-2' : 'space-y-2',
         props.class,
     )
 )

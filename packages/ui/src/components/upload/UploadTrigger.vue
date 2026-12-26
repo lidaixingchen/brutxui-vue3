@@ -177,7 +177,7 @@ const uploadIconClasses = computed(() =>
                             {{ drag ? t('upload.dragText') : t('upload.browseText') }}
                         </slot>
                     </p>
-                    <p v-if="$slots.hint" class="mt-1 text-sm text-brutal-placeholder">
+                    <p v-if="$slots.hint" class="mt-1 text-sm text-brutal-muted-foreground">
                         <slot name="hint" />
                     </p>
                 </div>
