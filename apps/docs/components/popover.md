@@ -20,25 +20,26 @@ description: 浮层弹出框，支持在指定元素周围展示复杂的气泡�
 ## 用法
 
 ```vue
-<script setup>
-import { PopoverRoot as Popover, PopoverTrigger, PopoverAnchor } from 'reka-ui'
-import { PopoverContent, Button } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Button, Kbd } from 'brutx-ui-vue'
+import { Popover, PopoverContent, PopoverTrigger } from 'brutx-ui-vue/popover'
+
+const open = ref(false)
 </script>
 
 <template>
-    <Popover>
+    <Popover v-model:open="open">
         <PopoverTrigger as-child>
-            <Button variant="outline">Open Popover</Button>
+            <Button>键盘操作</Button>
         </PopoverTrigger>
-        <PopoverContent>
-            <div class="grid gap-4">
-                <div class="space-y-2">
-                    <h4 class="font-black leading-none">Dimensions</h4>
-                    <p class="text-sm text-brutal-muted-foreground">
-                        Set the dimensions for the layer.
-                    </p>
-                </div>
-            </div>
+        <PopoverContent class="grid gap-4">
+            <p class="text-sm font-medium">
+                <Kbd>Esc</Kbd> 关闭面板并返回按钮。
+            </p>
+            <Button variant="outline" size="sm" @click="open = false">
+                知道了
+            </Button>
         </PopoverContent>
     </Popover>
 </template>
@@ -54,14 +55,14 @@ import { PopoverContent, Button } from 'brutx-ui-vue'
 
 | 组件 | 说明 |
 |------|------|
-| `Popover` | 根组件（从 reka-ui 的 `PopoverRoot` 重新导出） |
+| `Popover` | 封装 Reka UI 的 `PopoverRoot`，管理打开状态 |
 | `PopoverTrigger` | 打开弹出层的按钮 |
 | `PopoverContent` | 弹出层内容面板 |
-| `PopoverAnchor` | 用于定位的锚点元素 |
+| `PopoverAnchor` | 从 `reka-ui` 导入的定位锚点 |
 
 ### 触发器标识
 
-通过 `PopoverTrigger` 的 `id` 指定触发器标识；弹出内容的名称引用使用相同 ID。省略时自动生成。
+`PopoverTrigger` 会自动生成标识，也可以传入 `id`。面板默认用触发器命名。在 `PopoverContent` 上设置 `aria-label` 或 `aria-labelledby` 可以指定面板名称。展开时，触发器的 `aria-controls` 指向面板。
 
 ## API 参考
 
@@ -80,14 +81,16 @@ import { PopoverContent, Button } from 'brutx-ui-vue'
 
 ### Reka UI 原语的扩展能力
 
-`Popover` 包装 Reka UI 的 `PopoverRoot`；`PopoverTrigger` 和 `PopoverContent` 包装对应原语。`PopoverAnchor` 仍从 `reka-ui` 导入。上方 API 展示本地组件声明的成员；`PopoverContent` 将未声明的 Vue 属性和事件监听器透传给 Reka UI 原语，包括 `openAutoFocus`、`closeAutoFocus`、`pointerDownOutside`、`interactOutside`、`escapeKeyDown` 和 `focusOutside`。
+`Popover` 包装 Reka UI 的 `PopoverRoot`。`PopoverTrigger` 和 `PopoverContent` 包装对应原语，`PopoverAnchor` 从 `reka-ui` 导入。展开 HTML 属性、ARIA 属性或原生事件可查看透传成员。
+
+外部交互由 `Popover` 的 `modal` 控制。`PopoverContent` 将监听器透传给对应原语。例如，表中的 `onOpenAutoFocus` 在模板中写作 `@open-auto-focus`，`onInteractOutside` 写作 `@interact-outside`。
 
 ## 可访问性
 
-- **键盘操作**：按 `Escape` 关闭弹出层
-- **ARIA 属性**：弹出层使用 `role="dialog"` 语义，自动关联 `aria-labelledby` 到触发器
-- **焦点管理**：弹出层打开时自动聚焦
-- **交互行为**：点击外部区域关闭弹出层；模态模式下禁用与外部元素的交互
+- 在触发器上按 `Enter` 或空格打开对话框。按 `Escape` 关闭并返回触发器。
+- 默认聚焦第一个可用控件。仅有文字、操作全部禁用或首个控件显示不全时，焦点先停在面板上，便于从头阅读。用 `Page Down` 和 `Page Up` 上下翻页。
+- 按 `Tab` 和 `Shift+Tab` 在操作间切换。需要指定初始焦点时，在 `PopoverContent` 上使用 `@open-auto-focus.prevent` 并在处理函数中聚焦目标元素。
+- 点击外部区域可以关闭面板。启用模态模式时，面板外的控件暂时无法操作。
 
 ## 与 Popconfirm 的关系
 
@@ -105,41 +108,44 @@ import { PopoverContent, Button } from 'brutx-ui-vue'
 - 需要在弹出层中放置表单、列表等复杂内容
 - 需要更细粒度地控制打开/关闭时机
 
+下面两种操作共用一份草稿。可以用确认框归档，再用自定义面板还原。取消会保留当前状态。
+
 ```vue
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { Button, Popconfirm } from 'brutx-ui-vue'
-import { Popover, PopoverTrigger, PopoverContent } from 'brutx-ui-vue/popover'
+import { Popover, PopoverContent, PopoverTrigger } from 'brutx-ui-vue/popover'
 
 const open = ref(false)
+const archived = ref(false)
+const action = computed(() => archived.value ? '还原' : '归档')
+const question = computed(() => archived.value ? '还原这份草稿？' : '归档这份草稿？')
 
-function handleDelete() {
+function confirm() {
+    archived.value = !archived.value
     open.value = false
-    alert('已确认删除！')
 }
 </script>
 
 <template>
-    <Popconfirm
-        title="确定删除？"
-        confirm-button-text="确认"
-        cancel-button-text="取消"
-        @confirm="handleDelete"
-    >
-        <Button variant="danger">删除</Button>
-    </Popconfirm>
+    <p role="status">{{ archived ? '草稿已归档' : '草稿在收件箱中' }}</p>
+    <div class="mt-3 flex flex-wrap gap-3">
+        <Popconfirm :title="question" :confirm-button-text="action" @confirm="confirm">
+            <Button>{{ action }}</Button>
+        </Popconfirm>
 
-    <Popover v-model:open="open">
-        <PopoverTrigger as-child>
-            <Button variant="outline">自定义确认</Button>
-        </PopoverTrigger>
-        <PopoverContent>
-            <p>删除此项？</p>
-            <form @submit.prevent="handleDelete" @reset.prevent="open = false">
-                <Button type="reset" variant="outline">取消</Button>
-                <Button type="submit" variant="danger">确认删除</Button>
-            </form>
-        </PopoverContent>
-    </Popover>
+        <Popover v-model:open="open">
+            <PopoverTrigger as-child>
+                <Button variant="outline">自定义确认</Button>
+            </PopoverTrigger>
+            <PopoverContent :aria-label="question">
+                <p class="font-black">{{ question }}</p>
+                <form class="mt-3 flex flex-wrap justify-end gap-2" @submit.prevent="confirm">
+                    <Button type="button" size="sm" variant="outline" @click="open = false">取消</Button>
+                    <Button type="submit" size="sm">{{ action }}</Button>
+                </form>
+            </PopoverContent>
+        </Popover>
+    </div>
 </template>
 ```

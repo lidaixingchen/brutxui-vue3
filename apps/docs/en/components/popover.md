@@ -21,25 +21,26 @@ A neo-brutalist popover component for displaying floating content anchored to a 
 ## Usage
 
 ```vue
-<script setup>
-import { PopoverRoot as Popover, PopoverTrigger, PopoverAnchor } from 'reka-ui'
-import { PopoverContent, Button } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Button, Kbd } from 'brutx-ui-vue'
+import { Popover, PopoverContent, PopoverTrigger } from 'brutx-ui-vue/popover'
+
+const open = ref(false)
 </script>
 
 <template>
-    <Popover>
+    <Popover v-model:open="open">
         <PopoverTrigger as-child>
-            <Button variant="outline">Open Popover</Button>
+            <Button>Keyboard help</Button>
         </PopoverTrigger>
-        <PopoverContent>
-            <div class="grid gap-4">
-                <div class="space-y-2">
-                    <h4 class="font-black leading-none">Dimensions</h4>
-                    <p class="text-sm text-brutal-muted-foreground">
-                        Set the dimensions for the layer.
-                    </p>
-                </div>
-            </div>
+        <PopoverContent class="grid gap-4">
+            <p class="text-sm font-medium">
+                <Kbd>Esc</Kbd> Close and return to the button.
+            </p>
+            <Button variant="outline" size="sm" @click="open = false">
+                Got it
+            </Button>
         </PopoverContent>
     </Popover>
 </template>
@@ -55,14 +56,14 @@ The content panel's own `class` and inline tokens can override inherited values.
 
 | Component | Description |
 |-----------|-------------|
-| `Popover` | Root component (re-exported from reka-ui's `PopoverRoot`) |
+| `Popover` | Root component wrapping Reka UI’s `PopoverRoot` |
 | `PopoverTrigger` | Button that opens the popover |
 | `PopoverContent` | Popover content panel |
-| `PopoverAnchor` | Anchor element for positioning |
+| `PopoverAnchor` | Positioning anchor from `reka-ui` |
 
 ### Trigger identity
 
-Set `id` on `PopoverTrigger` to identify the trigger. The popover content uses the same ID for its accessible naming reference. An ID is generated when omitted.
+`PopoverTrigger` generates an ID unless you set `id`. The panel uses the trigger as its accessible name by default. Set `aria-label` or `aria-labelledby` on `PopoverContent` to supply a different name. While open, the trigger’s `aria-controls` points to the panel.
 
 ## API Reference
 
@@ -79,14 +80,16 @@ Set `id` on `PopoverTrigger` to identify the trigger. The popover content uses t
 
 ### Reka UI Primitive Features
 
-`Popover` wraps Reka UI’s `PopoverRoot`, while `PopoverTrigger` and `PopoverContent` wrap their corresponding primitives. Import `PopoverAnchor` from `reka-ui`. The API above lists members declared by the local components. `PopoverContent` forwards undeclared Vue attributes and event listeners to the Reka UI primitive, including `openAutoFocus`, `closeAutoFocus`, `pointerDownOutside`, `interactOutside`, `escapeKeyDown`, and `focusOutside`.
+`Popover` wraps Reka UI’s `PopoverRoot`. `PopoverTrigger` and `PopoverContent` wrap their corresponding primitives. Import `PopoverAnchor` from `reka-ui`. Expand HTML attributes, ARIA attributes, or Native events to see the forwarded members.
+
+The `modal` prop on `Popover` controls interaction outside the panel. `PopoverContent` forwards listeners to the underlying primitive. In templates, use `@open-auto-focus` for `onOpenAutoFocus` and `@interact-outside` for `onInteractOutside`.
 
 ## Accessibility
 
-- **Keyboard**: Press `Escape` to close the popover
-- **ARIA Attributes**: The popover uses `role="dialog"` semantics and automatically links `aria-labelledby` to the trigger
-- **Focus Management**: The popover auto-focuses when opened
-- **Interaction Behavior**: Clicking outside closes the popover; in modal mode, interaction with external elements is disabled
+- Press `Enter` or `Space` on the trigger to open the dialog. Press `Escape` to close it and return to the trigger.
+- Focus moves to the first available control. If the panel has only text, all actions are disabled, or the first control is clipped, the panel takes focus so you can read from the top. Use `Page Down` and `Page Up` to scroll.
+- Use `Tab` and `Shift+Tab` to reach controls. To set your own starting focus, use `@open-auto-focus.prevent` on `PopoverContent` and focus the desired element in your handler.
+- Clicking outside closes the dialog. In modal mode, the underlying controls stay inactive while the dialog is open.
 
 ## Relationship with Popconfirm
 
@@ -104,41 +107,44 @@ Set `id` on `PopoverTrigger` to identify the trigger. The popover content uses t
 - Complex content like forms or lists inside the popover
 - Fine-grained control over open/close timing
 
+Both controls below update the same draft. Confirm to archive it, then restore it with the other control. Cancel keeps the current state.
+
 ```vue
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { Button, Popconfirm } from 'brutx-ui-vue'
-import { Popover, PopoverTrigger, PopoverContent } from 'brutx-ui-vue/popover'
+import { Popover, PopoverContent, PopoverTrigger } from 'brutx-ui-vue/popover'
 
 const open = ref(false)
+const archived = ref(false)
+const action = computed(() => archived.value ? 'Restore' : 'Archive')
+const question = computed(() => archived.value ? 'Restore this draft?' : 'Archive this draft?')
 
-function handleDelete() {
+function confirm() {
+    archived.value = !archived.value
     open.value = false
-    alert('Deletion confirmed!')
 }
 </script>
 
 <template>
-    <Popconfirm
-        title="Are you sure to delete?"
-        confirm-button-text="Confirm"
-        cancel-button-text="Cancel"
-        @confirm="handleDelete"
-    >
-        <Button variant="danger">Delete</Button>
-    </Popconfirm>
+    <p role="status">{{ archived ? 'Draft archived' : 'Draft in inbox' }}</p>
+    <div class="mt-3 flex flex-wrap gap-3">
+        <Popconfirm :title="question" :confirm-button-text="action" @confirm="confirm">
+            <Button>{{ action }}</Button>
+        </Popconfirm>
 
-    <Popover v-model:open="open">
-        <PopoverTrigger as-child>
-            <Button variant="outline">Custom confirmation</Button>
-        </PopoverTrigger>
-        <PopoverContent>
-            <p>Delete this item?</p>
-            <form @submit.prevent="handleDelete" @reset.prevent="open = false">
-                <Button type="reset" variant="outline">Cancel</Button>
-                <Button type="submit" variant="danger">Confirm deletion</Button>
-            </form>
-        </PopoverContent>
-    </Popover>
+        <Popover v-model:open="open">
+            <PopoverTrigger as-child>
+                <Button variant="outline">Custom confirmation</Button>
+            </PopoverTrigger>
+            <PopoverContent :aria-label="question">
+                <p class="font-black">{{ question }}</p>
+                <form class="mt-3 flex flex-wrap justify-end gap-2" @submit.prevent="confirm">
+                    <Button type="button" size="sm" variant="outline" @click="open = false">Cancel</Button>
+                    <Button type="submit" size="sm">{{ action }}</Button>
+                </form>
+            </PopoverContent>
+        </Popover>
+    </div>
 </template>
 ```

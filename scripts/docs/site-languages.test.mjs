@@ -484,6 +484,38 @@ test('手机上可从颜色选择器外部开关面板并保留原色值', async
     }
 })
 
+test('弹出层示例按语言展示键盘帮助与对齐选项，关闭后返回触发器', async t => {
+    const browser = await launchSiteBrowser()
+    t.after(() => browser.close())
+    const page = await createSitePage(browser, { width: 320, height: 824 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    for (const [locale, help, done, start, center, end] of [
+        ['', '键盘操作', '知道了', '起始', '居中', '结束'],
+        ['en/', 'Keyboard help', 'Got it', 'Start', 'Center', 'End'],
+    ]) {
+        assert.equal((await page.goto(url(component(locale, 'popover')).href)).status(), 200)
+        await page.waitForFunction(() => Boolean(document.querySelector('#app')?.__vue_app__))
+        const preview = page.locator('[data-brutx-preview]')
+        for (const [name, align] of [[help], [start, 'start'], [center, 'center'], [end, 'end']]) {
+            const trigger = preview.getByRole('button', { name, exact: true })
+            assert.equal(await trigger.count(), 1)
+            await trigger.click()
+            const panel = page.getByRole('dialog', { name, exact: true })
+            await panel.waitFor()
+            assert.equal(await trigger.getAttribute('aria-controls'), await panel.getAttribute('id'))
+            if (align) {
+                assert.ok((await panel.innerText()).includes(`align="${align}"`))
+                await page.waitForFunction(() => document.activeElement?.getAttribute('role') === 'dialog')
+                await page.keyboard.press('Escape')
+            } else {
+                await panel.getByRole('button', { name: done, exact: true }).click()
+            }
+            await panel.waitFor({ state: 'hidden' })
+            assert.ok(await trigger.evaluate(node => node === document.activeElement))
+        }
+    }
+})
+
 test('桌面、窄屏和移动端的换语言菜单在水合后可用', { timeout: 60_000 }, async () => {
     const browser = await launchSiteBrowser()
     try {
