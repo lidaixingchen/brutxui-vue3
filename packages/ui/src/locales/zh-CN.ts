@@ -451,7 +451,11 @@ export const zhCN: Locale = {
     upload: {
         dragText: '点击或拖拽文件到此区域上传',
         browseText: '浏览文件',
-        maxSizeError: '文件大小超过限制',
+        maxSizeError: '文件 {name} 大小超过限制',
+        typeError: '文件 {name} 类型不符合要求',
+        validationError: '文件 {name} 未通过上传前校验',
+        requestError: '文件 {name} 上传失败',
+        retryLimitError: '已达到最大重试次数 ({limit})',
         limitError: '最多只能上传 {limit} 个文件',
         retry: '重试',
         retryUpload: '重试上传',

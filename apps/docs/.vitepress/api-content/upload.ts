@@ -200,12 +200,12 @@ const content = {
                     "en": "Replaces the entire trigger area. Its scope provides the live isDragging state and triggerFileInput() to open the file picker programmatically."
                 },
                 "text": {
-                    "zh": "替换默认触发区域的主要提示文本；未提供 default 插槽时显示。若未提供此插槽，源码当前使用固定中文提示“点击或拖拽文件到此区域上传”。",
-                    "en": "Replaces the main prompt inside the built-in trigger area and is used when the default slot is absent. Without this slot, the source currently renders a hardcoded Chinese prompt meaning “Click or drop files here to upload”; this text is not locale-aware."
+                    "zh": "替换内置触发区域的主要提示。默认根据 drag 和当前语言显示 upload.dragText 或 upload.browseText。",
+                    "en": "Replaces the main prompt in the built-in trigger. The default uses upload.dragText or upload.browseText for the current locale based on drag."
                 },
                 "hint": {
-                    "zh": "替换主要提示下方的辅助说明；未提供时该区域为空。",
-                    "en": "Replaces the helper text below the main prompt. The area is empty when this slot is not provided."
+                    "zh": "在主要提示下方添加辅助说明。",
+                    "en": "Adds helper text below the main prompt."
                 }
             }
         }

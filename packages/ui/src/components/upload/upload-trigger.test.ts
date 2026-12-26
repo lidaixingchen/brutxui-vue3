@@ -1,6 +1,8 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import { h, nextTick } from 'vue'
+import { LOCALE_INJECTION_KEY } from '@/composables/useLocale'
+import { en } from '@/locales'
 import UploadTrigger from './UploadTrigger.vue'
 
 function createFile(name: string, type: string): File {
@@ -33,6 +35,20 @@ function createDragEvent(
 }
 
 describe('UploadTrigger', () => {
+    it('根据拖拽开关和语言提供实际可用的选取提示', async () => {
+        const wrapper = mount(UploadTrigger, {
+            global: { provide: { [LOCALE_INJECTION_KEY as symbol]: en } },
+        })
+        expect(wrapper.text()).toBe(en.upload.dragText)
+        await wrapper.setProps({ drag: false })
+        expect(wrapper.text()).toBe(en.upload.browseText)
+    })
+
+    it('自定义提示优先于默认选取文案', () => {
+        const wrapper = mount(UploadTrigger, { slots: { text: '选择简历' } })
+        expect(wrapper.text()).toBe('选择简历')
+    })
+
     it('emits a copied File array for browse selection', async () => {
         const wrapper = mount(UploadTrigger)
         const input = wrapper.find('input[type="file"]')

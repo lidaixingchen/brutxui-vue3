@@ -451,7 +451,11 @@ export const en: Locale = {
     upload: {
         dragText: 'Click or drag files to this area to upload',
         browseText: 'Browse files',
-        maxSizeError: 'File size exceeds limit',
+        maxSizeError: '{name} exceeds the file size limit.',
+        typeError: '{name} has an unsupported file type.',
+        validationError: '{name} failed validation.',
+        requestError: 'Failed to upload {name}.',
+        retryLimitError: 'Retry limit reached ({limit})',
         limitError: 'Maximum {limit} files can be uploaded',
         retry: 'Retry',
         retryUpload: 'Retry upload',

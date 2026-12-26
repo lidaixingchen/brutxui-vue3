@@ -242,7 +242,7 @@ Use this table to find common keys. For the installed version’s full set, insp
 | **TagsInput** | `tagsInput.*` | `label`, `delete` |
 | **Badge / Alert** | `badge.*` / `alert.*` | `close` |
 | **Popconfirm** | `popconfirm.*` | `confirm`, `cancel` |
-| **Upload** | `upload.*` | `dragText`, `browseText`, `maxSizeError`, `limitError` (`{limit}`), `retry` |
+| **Upload** | `upload.*` | `dragText`, `browseText`, `maxSizeError` (`{name}`), `typeError` (`{name}`), `validationError` (`{name}`), `requestError` (`{name}`), `limitError` (`{limit}`), `retryLimitError` (`{limit}`), `retry`, `retryUpload`, `deleteFile`, `delete` |
 | **Tour** | `tour.*` | `prev`, `next`, `finish`, `skip` |
 | **Statistic** | `statistic.*` | `empty`, `up`, `down` |
 | **Countdown** | `countdown.*` | `finished` |

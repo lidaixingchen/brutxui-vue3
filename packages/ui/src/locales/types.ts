@@ -533,12 +533,14 @@ export interface PopconfirmLocale {
     cancel: string
 }
 
-// 预留语言包键：上传组件（Upload/UploadFileItem/UploadFileList/UploadTrigger）
-// 暂未消费这些文案，为后续提示文案本地化预留；接入组件前请勿删除。
 export interface UploadLocale {
     dragText: string
     browseText: string
     maxSizeError: string
+    typeError?: string
+    validationError?: string
+    requestError?: string
+    retryLimitError?: string
     /** 文件数量超限提示文案，占位符：{limit}，如「Maximum {limit} files can be uploaded」 */
     limitError: string
     retry: string

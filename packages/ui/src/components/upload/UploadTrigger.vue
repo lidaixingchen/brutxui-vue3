@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { Upload } from '@lucide/vue'
+import { useLocale } from '@/composables/useLocale'
 import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
 
 interface UploadTriggerProps {
@@ -15,6 +16,7 @@ interface UploadTriggerProps {
     class?: string
 }
 
+const { t } = useLocale()
 const props = withDefaults(defineProps<UploadTriggerProps>(), {
     drag: true,
     disabled: false,
@@ -116,12 +118,13 @@ const containerClasses = computed(() =>
 
 const dropzoneClasses = computed(() =>
     cn(
-        'flex flex-col items-center justify-center gap-2 p-8',
+        'flex flex-col items-center justify-center gap-2 px-4 py-6 sm:p-8',
         'border-3 border-dashed rounded-brutal',
         'transition-colors duration-200',
         isDragging.value
             ? 'border-brutal-primary bg-brutal-primary/10 bg-pattern-grid'
-            : 'border-brutal hover:border-brutal-primary',
+            : 'border-brutal',
+        !props.disabled && !isDragging.value && 'hover:border-brutal-primary',
     )
 )
 
@@ -168,13 +171,13 @@ const uploadIconClasses = computed(() =>
                 <Upload
                     :class="uploadIconClasses"
                 />
-                <div class="text-center">
+                <div class="min-w-0 max-w-full text-center wrap-anywhere">
                     <p class="font-medium text-brutal-fg">
                         <slot name="text">
-                            点击或拖拽文件到此区域上传
+                            {{ drag ? t('upload.dragText') : t('upload.browseText') }}
                         </slot>
                     </p>
-                    <p class="mt-1 text-sm text-brutal-placeholder">
+                    <p v-if="$slots.hint" class="mt-1 text-sm text-brutal-placeholder">
                         <slot name="hint" />
                     </p>
                 </div>

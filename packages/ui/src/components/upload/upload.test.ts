@@ -1,10 +1,11 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import { h, nextTick, ref, watch } from 'vue'
-import { zhCN } from '@/locales'
+import { en, zhCN } from '@/locales'
 import Upload from './Upload.vue'
 import UploadFileItem from './UploadFileItem.vue'
 import UploadFileList from './UploadFileList.vue'
+import { LOCALE_INJECTION_KEY } from '@/composables/useLocale'
 import UploadTrigger from './UploadTrigger.vue'
 import type { UploadError, UploadFile, UploadRequestOptions } from './upload-types'
 
@@ -458,7 +459,58 @@ describe('Upload', () => {
         wrapper.unmount()
     })
 
-    it('provides feedback when retry exceeds maxRetries', async () => {
+    it('上传失败沿用当前语言、原始文件名及校验钩子的提示', async () => {
+        const onError = vi.fn<(error: UploadError, file: UploadFile) => void>()
+        const file = new File(['file'], 'resume-{limit}.txt', { type: 'text/plain' })
+        const wrapper = mount(Upload, {
+            global: { provide: { [LOCALE_INJECTION_KEY as symbol]: en } },
+            props: { autoUpload: false, maxSize: file.size - 1, onError },
+        })
+        const upload = getExposed(wrapper)
+        await upload.handleFileSelect([file])
+        await wrapper.setProps({ maxSize: file.size, accept: 'image/*' })
+        await upload.handleFileSelect([file])
+        await wrapper.setProps({ accept: 'text/plain', limit: 0 })
+        await upload.handleFileSelect([file])
+        await wrapper.setProps({ limit: 1, beforeUpload: () => Promise.reject(new Error()) })
+        await upload.handleFileSelect([file])
+        const custom = '请选择最新版本'
+        await wrapper.setProps({ beforeUpload: () => Promise.reject(new Error(custom)) })
+        await upload.handleFileSelect([file])
+        expect(onError.mock.calls.map(([error]) => error.message)).toEqual([
+            `${file.name} exceeds the file size limit.`,
+            `${file.name} has an unsupported file type.`,
+            'Maximum 0 files can be uploaded',
+            `${file.name} failed validation.`,
+            custom,
+        ])
+    })
+
+    it.each([[zhCN, '文件 sample.txt 上传失败'], [en, 'Failed to upload sample.txt.']] as const)('请求异常没有提供文案时使用本地化文件名提示 %#', async (locale, message) => {
+        const onError = vi.fn<(error: UploadError, file: UploadFile) => void>()
+        const wrapper = mount(Upload, {
+            global: { provide: { [LOCALE_INJECTION_KEY as symbol]: locale } },
+            props: { onError, httpRequest: async () => { throw new Error() } },
+        })
+
+        await getExposed(wrapper).handleFileSelect([new File(['text'], 'sample.txt')])
+        await flushPromises()
+
+        expect(onError.mock.calls[0][0].message).toBe(message)
+    })
+
+    it('保留请求返回的错误码并补齐空白提示', async () => {
+        const onError = vi.fn<(error: UploadError, file: UploadFile) => void>()
+        const wrapper = mount(Upload, {
+            props: { onError, httpRequest: async options => options.onError({ code: 'EXPIRED', message: '   ' }) },
+        })
+        await getExposed(wrapper).handleFileSelect([new File(['text'], 'sample.txt')])
+        await flushPromises()
+
+        expect(onError.mock.calls[0][0]).toEqual({ code: 'EXPIRED', message: '文件 sample.txt 上传失败' })
+    })
+
+    it.each([[zhCN, '已达到最大重试次数 (2)'], [en, 'Retry limit reached (2)']] as const)('根据当前语言提示已达重试上限 %#', async (locale, message) => {
         const onError = vi.fn<(error: UploadError, file: UploadFile) => void>()
         const failedFile: UploadFile = {
             id: 'failed-1',
@@ -470,12 +522,13 @@ describe('Upload', () => {
             retryCount: 2,
         }
         const wrapper = mount(Upload, {
+            global: { provide: { [LOCALE_INJECTION_KEY as symbol]: locale } },
             props: { fileList: [failedFile], maxRetries: 2, autoUpload: false, onError },
         })
 
         await getExposed(wrapper).retryUpload(failedFile)
         expect(onError).toHaveBeenCalledTimes(1)
-        expect(onError.mock.calls[0][0].message).toContain('已达到最大重试次数')
+        expect(onError.mock.calls[0][0].message).toBe(message)
         expect(wrapper.emitted('file-error')).toBeTruthy()
     })
 

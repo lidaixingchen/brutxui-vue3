@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, provide, reactive, ref, toRaw, useModel, useSlots, watch } from 'vue'
+import { useLocale } from '@/composables/useLocale'
 import { cn } from '@/lib/utils'
 import { getComputedStyle } from '@/lib/env'
 import { useUpload } from '@/composables/useUpload'
@@ -37,6 +38,7 @@ interface UploadProps {
     class?: string
 }
 
+const { t } = useLocale()
 const props = withDefaults(defineProps<UploadProps>(), {
     fileList: () => [],
     limit: undefined,
@@ -116,10 +118,13 @@ function releaseUpload(attempt: UploadAttempt): boolean {
     return true
 }
 
-function reportUploadError(entry: UploadEntry, error: UploadError): void {
+function reportUploadError(entry: UploadEntry, reason: UploadError): void {
     const { file } = entry
     file.status = 'error'
     if (!ownsFile(entry)) return
+    const error = reason.message.trim()
+        ? reason
+        : { ...reason, message: t('upload.requestError', { name: file.name }) }
     file.error = error
     if (isListedEntry(entry)) {
         emit('file-error', file, error)
@@ -328,7 +333,7 @@ async function startUpload(attempt: UploadAttempt): Promise<void> {
     } catch (error) {
         receiveUploadReport(attempt, {
             status: 'error',
-            error: { message: error instanceof Error ? error.message : 'Upload failed' },
+            error: { message: error instanceof Error ? error.message : '' },
         })
     }
 }
@@ -359,7 +364,7 @@ async function retryUpload(uploadFile: UploadFile): Promise<void> {
 
     if (props.maxRetries !== undefined && (file.retryCount ?? 0) >= props.maxRetries) {
         reportUploadError(entry, {
-            message: `已达到最大重试次数 (${props.maxRetries})`,
+            message: t('upload.retryLimitError', { limit: props.maxRetries }),
         })
         return
     }
@@ -389,7 +394,7 @@ function hasReachedFileLimit(): boolean {
 }
 
 function reportFileLimitError(file: File): void {
-    reportSelectionError(file, `最多只能上传 ${props.limit} 个文件`)
+    reportSelectionError(file, t('upload.limitError', { limit: props.limit! }))
 }
 
 async function admitFile(file: File, result: UploadAdmission): UploadAdmission {
@@ -446,12 +451,12 @@ async function handleFileSelect(files: FileList | File[]): Promise<void> {
         if (isUnmounted) return
 
         if (!validateFileSize(file)) {
-            reportSelectionError(file, `文件 ${file.name} 大小超过限制`)
+            reportSelectionError(file, t('upload.maxSizeError', { name: file.name }))
             continue
         }
 
         if (!matchesAccept(file)) {
-            reportSelectionError(file, `文件 ${file.name} 类型不符合要求`)
+            reportSelectionError(file, t('upload.typeError', { name: file.name }))
             continue
         }
 
@@ -473,7 +478,7 @@ async function handleFileSelect(files: FileList | File[]): Promise<void> {
             } catch (reason) {
                 if (isUnmounted) return
                 const message = reason instanceof Error ? reason.message : reason
-                reportSelectionError(file, typeof message === 'string' && message ? message : `文件 ${file.name} 未通过上传前校验`)
+                reportSelectionError(file, typeof message === 'string' && message.trim() ? message : t('upload.validationError', { name: file.name }))
                 continue
             }
         }
