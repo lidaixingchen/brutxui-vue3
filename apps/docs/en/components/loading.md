@@ -24,18 +24,21 @@ Provides a wrapper `Loading` component and a convenient `v-loading` custom direc
 Wrap around the block element that needs a loading overlay. Control the active state via the `loading` prop, and customize the description via the `text` prop.
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
-import { Loading } from 'brutx-ui-vue'
+import { Button, Loading } from 'brutx-ui-vue'
 
-const loading = ref(true)
+const loading = ref(false)
 </script>
 
 <template>
-    <Loading :loading="loading" text="Fetching core data...">
-        <div class="card">
-            <h4>Account Details</h4>
-            <p>Withdrawable Balance: $ 1500.00</p>
+    <Button type="button" :aria-pressed="loading" @click="loading = !loading">
+        Toggle loading
+    </Button>
+    <Loading :loading="loading" text="Loading account…">
+        <div class="min-h-40 border-3 border-brutal p-4">
+            <h4>Account details</h4>
+            <p>Available balance ¥1,500</p>
         </div>
     </Loading>
 </template>
@@ -43,19 +46,29 @@ const loading = ref(true)
 
 ### Directive Usage
 
-Mount the `v-loading` directive directly onto standard HTML elements. Customize the text by applying the `v-loading-text` attribute.
+Apply `v-loading` to an element and set `loading-text` to a short message. Use `:loading-text="message"` for dynamic text. The same text names the loading status. Omitting it uses the current locale’s loading label.
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
+import { Button, vLoading } from 'brutx-ui-vue'
 
-const isDataLoading = ref(true)
+const loading = ref(false)
+const orderAttributes = {
+    role: 'region',
+    'aria-label': 'Order summary',
+    'loading-text': 'Loading orders…',
+} as const
 </script>
 
 <template>
-    <div v-loading="isDataLoading" v-loading-text="'Parsing database...'">
-        <p>Today's orders: 1,250</p>
-        <p>Delivery rate: 98.5%</p>
+    <Button type="button" :aria-pressed="loading" @click="loading = !loading">
+        Toggle loading
+    </Button>
+    <div v-loading="loading" v-bind="orderAttributes" class="min-h-40 border-3 border-brutal p-4">
+        <h4>Order summary</h4>
+        <p>Orders today 1,250</p>
+        <p>Shipped 98.5%</p>
     </div>
 </template>
 ```

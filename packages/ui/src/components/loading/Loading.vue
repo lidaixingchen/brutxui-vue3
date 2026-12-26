@@ -6,6 +6,7 @@ import Progress from '../progress/Progress.vue'
 import { cn } from '@/lib/utils'
 import { isolateDocumentInteraction, isolateLocalInteraction } from '@/lib/interaction-isolation'
 import { Z_INDEX } from '@/lib/z-index'
+import { loadingTextClasses } from './loading-variants'
 
 interface LoadingProps {
     loading?: boolean
@@ -96,7 +97,7 @@ const maskClasses = computed(() =>
                 <Skeleton variant="secondary" class="absolute -bottom-3 -right-3 h-6 w-32" />
 
                 <div class="flex justify-center mb-6">
-                    <Spinner size="lg" variant="primary" />
+                    <Spinner size="lg" variant="primary" :label="title ?? text" />
                 </div>
 
                 <h1 v-if="title || text" class="text-2xl sm:text-3xl font-black tracking-tight text-brutal-fg wrap-anywhere">
@@ -134,11 +135,8 @@ const maskClasses = computed(() =>
                 :style="maskStyles"
             >
                 <div class="flex max-w-full flex-col items-center gap-3">
-                    <Spinner size="lg" variant="default" />
-                    <span 
-                        v-if="text" 
-                        class="max-w-full text-sm font-black uppercase tracking-wider bg-brutal-status-warning text-brutal-status-warning-foreground px-2 py-0.5 border border-brutal shadow-brutal-sm wrap-anywhere"
-                    >
+                    <Spinner size="lg" variant="default" :label="text" />
+                    <span v-if="text" :class="loadingTextClasses">
                         {{ text }}
                     </span>
                 </div>

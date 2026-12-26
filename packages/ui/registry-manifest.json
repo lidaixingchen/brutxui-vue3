@@ -853,7 +853,8 @@
   },
   "loading": {
     "files": [
-      "Loading.vue"
+      "Loading.vue",
+      "loading-variants.ts"
     ],
     "composables": [],
     "directives": [

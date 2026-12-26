@@ -24,18 +24,21 @@ description: 加载组件与自定义指令，在进行数据请求或进行耗�
 包裹在需要展示加载遮罩的块级元素外部。通过 `loading` 属性控制加载状态的切换，并通过 `text` 属性自定义加载文案。
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
-import { Loading } from 'brutx-ui-vue'
+import { Button, Loading } from 'brutx-ui-vue'
 
-const loading = ref(true)
+const loading = ref(false)
 </script>
 
 <template>
-    <Loading :loading="loading" text="正在读取核心数据...">
-        <div class="card">
+    <Button type="button" :aria-pressed="loading" @click="loading = !loading">
+        切换加载状态
+    </Button>
+    <Loading :loading="loading" text="读取账户…">
+        <div class="min-h-40 border-3 border-brutal p-4">
             <h4>账户明细</h4>
-            <p>可提现余额：¥ 1500.00</p>
+            <p>可用余额 ¥1,500</p>
         </div>
     </Loading>
 </template>
@@ -43,20 +46,29 @@ const loading = ref(true)
 
 ### 自定义指令用法
 
-在普通的 HTML 元素或第三方组件上挂载 `v-loading` 指令。可以使用 `v-loading-text` 提供定制的加载文案。
+在普通元素上挂载 `v-loading`，用 `loading-text` 提供提示。动态更新时使用 `:loading-text="提示变量"`。自定义文字也用作状态名称，省略时沿用当前语言的加载提示。
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
+import { Button, vLoading } from 'brutx-ui-vue'
 
-const isDataLoading = ref(true)
+const loading = ref(false)
+const orderAttributes = {
+    role: 'region',
+    'aria-label': '订单概览',
+    'loading-text': '读取订单…',
+} as const
 </script>
 
 <template>
-    <!-- 指令内部会自动计算宿主定位，并在加载结束后完美还原 -->
-    <div v-loading="isDataLoading" v-loading-text="'云端解析中...'">
-        <p>今日订单量：1,250单</p>
-        <p>成功发货率：98.5%</p>
+    <Button type="button" :aria-pressed="loading" @click="loading = !loading">
+        切换加载状态
+    </Button>
+    <div v-loading="loading" v-bind="orderAttributes" class="min-h-40 border-3 border-brutal p-4">
+        <h4>订单概览</h4>
+        <p>今日订单量 1,250</p>
+        <p>发货率 98.5%</p>
     </div>
 </template>
 ```

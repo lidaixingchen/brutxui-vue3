@@ -1,139 +1,77 @@
-import { createVNode, render, type Directive } from 'vue'
+import { createVNode, render, type AppContext, type Directive, type DirectiveBinding } from 'vue'
 import { isClient, getComputedStyle } from '../lib/env'
 import { isolateLocalInteraction } from '../lib/interaction-isolation'
+import { loadingTextClasses } from '../components/loading/loading-variants'
 import Spinner from '../components/spinner/Spinner.vue'
 
 interface LoadingEl extends HTMLElement {
     _loading?: {
         mask: HTMLDivElement
-        spinnerContainer: HTMLDivElement
-        /** 挂载前元素原本的内联 position 值（无内联定位时为空字符串） */
         originalPosition: string
-        /** 挂载前元素是否已有内联定位，用于恢复时区分「还原内联值」与「移除内联值」 */
         hasInlinePosition: boolean
         textSpan?: HTMLSpanElement
         releaseInteraction?: () => void
     }
 }
 
-/**
- * v-loading 指令：为宿主元素添加局部加载遮罩和 Spinner。
- * 具备 SSR 环境安全保护、动态定位劫持与还原、以及粗野主义风格文字。
- */
+function updateIndicator(el: LoadingEl, binding: DirectiveBinding<boolean>) {
+    const state = el._loading
+    if (!state) return
+    const { mask } = state
+    const text = el.getAttribute('element-loading-text') || el.getAttribute('loading-text') || undefined
+    const spinner = createVNode(Spinner, { size: 'lg', label: text })
+    const host = binding.instance?.$
+    if (host) {
+        // 指令单独渲染的根节点从宿主的局部注入链读取语言及回退配置。
+        const { provides } = host as typeof host & Pick<AppContext, 'provides'>
+        spinner.appContext = { ...host.appContext, provides }
+    }
+    render(spinner, mask)
+    if (text) {
+        if (!state.textSpan) {
+            state.textSpan = el.ownerDocument.createElement('span')
+            state.textSpan.className = loadingTextClasses
+            mask.appendChild(state.textSpan)
+        }
+        state.textSpan.textContent = text
+    } else {
+        state.textSpan?.remove()
+        state.textSpan = undefined
+    }
 
-// 加载文本样式在 mounted 与 updated 两条路径复用，避免后续调整只改一处导致两分支表现不一致
-const TEXT_SPAN_CLASSES = 'mt-3 text-sm font-black text-brutal-fg uppercase tracking-wider bg-brutal-yellow px-2 py-0.5 border border-brutal shadow-brutal-sm'
+    mask.style.display = binding.value ? 'flex' : 'none'
+    togglePosition(el, binding.value)
+    if (binding.value) {
+        state.releaseInteraction ??= isolateLocalInteraction(el, mask)
+    } else {
+        state.releaseInteraction?.()
+        state.releaseInteraction = undefined
+    }
+}
 
 export const vLoading: Directive<LoadingEl, boolean> & { getSSRProps?: () => Record<string, unknown> } = {
     mounted(el, binding) {
         if (!isClient) return
-
-        const doc = el.ownerDocument
-
-        // 1. 获取挂载前的 position 样式（仅记录内联值；把计算值写回会残留内联样式，压制后续样式表改动）
+        const mask = el.ownerDocument.createElement('div')
+        mask.className = 'absolute inset-0 z-loading flex flex-col items-center-safe justify-center-safe gap-3 overflow-auto bg-[var(--brutal-loading-mask-bg,#fff)]/80 p-3 text-center select-none'
         const originalPosition = el.style.position
-        const hasInlinePosition = originalPosition !== ''
-
-        // 2. 创建遮罩容器
-        const mask = doc.createElement('div')
-        mask.className = 'absolute inset-0 flex flex-col items-center justify-center z-loading select-none bg-[var(--brutal-loading-mask-bg,#fff)]/80'
-        mask.style.display = binding.value ? 'flex' : 'none'
-
-        // 3. 实例化 Spinner 并挂载
-        const spinnerContainer = doc.createElement('div')
-        const spinnerVnode = createVNode(Spinner, { size: 'lg' })
-        render(spinnerVnode, spinnerContainer)
-
-        const spinnerEl = spinnerContainer.firstElementChild
-        if (spinnerEl) {
-            mask.appendChild(spinnerEl)
-        } else if (typeof console !== 'undefined') {
-            console.warn('[brutx-ui] v-loading: Spinner 渲染未产生根元素，遮罩在加载期间将没有加载指示。')
-        }
-
-        // 4. 解析加载文本，支持 element-loading-text 或者是 loading-text 属性
-        const text = el.getAttribute('element-loading-text') || el.getAttribute('loading-text')
-        let textSpan: HTMLSpanElement | undefined
-        if (text) {
-            textSpan = doc.createElement('span')
-            textSpan.className = TEXT_SPAN_CLASSES
-            textSpan.textContent = text
-            mask.appendChild(textSpan)
-        }
-
-        // 5. 保存参数
-        el._loading = {
-            mask,
-            spinnerContainer,
-            originalPosition,
-            hasInlinePosition,
-            textSpan
-        }
-
-        // 6. 挂载到宿主
+        el._loading = { mask, originalPosition, hasInlinePosition: originalPosition !== '' }
         el.appendChild(mask)
-
-        // 7. 处理定位
-        if (binding.value) {
-            togglePosition(el, true)
-            el._loading.releaseInteraction = isolateLocalInteraction(el, mask)
-        }
+        updateIndicator(el, binding)
     },
-
-    updated(el, binding) {
-        if (!isClient || !el._loading) return
-
-        const doc = el.ownerDocument
-        const { mask, textSpan } = el._loading
-
-        // 切换可见性
-        mask.style.display = binding.value ? 'flex' : 'none'
-
-        // 动态更新文本
-        const text = el.getAttribute('element-loading-text') || el.getAttribute('loading-text')
-        if (text) {
-            if (textSpan) {
-                textSpan.textContent = text
-            } else {
-                const newSpan = doc.createElement('span')
-                newSpan.className = TEXT_SPAN_CLASSES
-                newSpan.textContent = text
-                mask.appendChild(newSpan)
-                el._loading.textSpan = newSpan
-            }
-        } else if (textSpan) {
-            textSpan.remove()
-            el._loading.textSpan = undefined
-        }
-
-        togglePosition(el, binding.value)
-        if (binding.value) {
-            el._loading.releaseInteraction ??= isolateLocalInteraction(el, mask)
-        } else {
-            el._loading.releaseInteraction?.()
-            el._loading.releaseInteraction = undefined
-        }
-    },
-
+    updated: updateIndicator,
     unmounted(el) {
-        if (!isClient || !el._loading) return
-
-        const { mask, spinnerContainer, releaseInteraction } = el._loading
+        if (!el._loading) return
+        const { mask, releaseInteraction } = el._loading
         releaseInteraction?.()
-
-        // 还原宿主 position（复用 togglePosition 保证与挂载时一致）
         togglePosition(el, false)
-
-        // 卸载 Spinner 组件实例，避免 watchers/onUnmounted 钩子泄漏
-        render(null, spinnerContainer)
-
-        // 卸载与清理
+        render(null, mask)
         mask.remove()
         delete el._loading
     },
     getSSRProps() {
         return {}
-    }
+    },
 }
 
 function togglePosition(el: LoadingEl, loading: boolean) {

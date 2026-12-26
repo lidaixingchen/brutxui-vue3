@@ -1,4 +1,6 @@
 import { mount } from '@vue/test-utils'
+import { h, provide, ref } from 'vue'
+import { zhCN } from '@/locales/zh-CN'
 import { describe, it, expect } from 'vitest'
 import { en } from '@/locales/en'
 import { LOCALE_INJECTION_KEY } from '@/composables/useLocale'
@@ -40,6 +42,7 @@ describe('Loading.vue (声明式组件)', () => {
         const textSpan = wrapper.find('.bg-brutal-status-warning')
         expect(textSpan.exists()).toBe(true)
         expect(textSpan.text()).toBe('Custom Loading Text')
+        expect(wrapper.get('[role="status"]').attributes('aria-label')).toBe('Custom Loading Text')
     })
 
     it('renders page mode with title and description', () => {
@@ -87,6 +90,31 @@ describe('v-loading (自定义指令)', () => {
         props: ['isLoading', 'loadingText'],
     }
 
+    it('指令继承局部语言并随自定义提示更新状态名称', async () => {
+        const locale = ref(en)
+        const text = ref('')
+        const wrapper = mount({
+            setup() {
+                provide(LOCALE_INJECTION_KEY, locale)
+                return () => h(TestComponent, { isLoading: true, loadingText: text.value })
+            },
+        }, { global: { directives: { loading: vLoading } } })
+        const status = () => wrapper.get('[role="status"]').attributes('aria-label')
+        try {
+            expect(status()).toBe(en.spinner.loading)
+            text.value = 'Loading invoices'
+            await wrapper.vm.$nextTick()
+            expect(status()).toBe(text.value)
+            locale.value = zhCN
+            text.value = ''
+            await wrapper.vm.$nextTick()
+            expect(status()).toBe(zhCN.spinner.loading)
+            expect(wrapper.findAll('[role="status"]')).toHaveLength(1)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
     it('creates overlay, mounts spinner and updates host position to relative when true', async () => {
         const wrapper = mount(TestComponent, {
             props: { isLoading: true, loadingText: 'Wait...' },
@@ -109,7 +137,7 @@ describe('v-loading (自定义指令)', () => {
         expect(mask.style.display).toBe('flex')
 
         // 3. 验证文本渲染
-        const textSpan = mask.querySelector('.bg-brutal-yellow')
+        const textSpan = mask.querySelector('.bg-brutal-status-warning')
         expect(textSpan).not.toBeNull()
         expect(textSpan?.textContent).toBe('Wait...')
 
@@ -157,7 +185,7 @@ describe('v-loading (自定义指令)', () => {
         const el = target.element as HTMLElement
         const mask = el.querySelector('.absolute') as HTMLDivElement
 
-        const textSpan = mask.querySelector('.bg-brutal-yellow')
+        const textSpan = mask.querySelector('.bg-brutal-status-warning')
         expect(textSpan?.textContent).toBe('Text A')
 
         // 修改 loadingText 属性

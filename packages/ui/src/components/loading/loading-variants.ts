@@ -1,0 +1,1 @@
+export const loadingTextClasses = 'max-w-full text-sm font-black uppercase tracking-wider bg-brutal-status-warning text-brutal-status-warning-foreground px-2 py-0.5 border border-brutal shadow-brutal-sm wrap-anywhere'
