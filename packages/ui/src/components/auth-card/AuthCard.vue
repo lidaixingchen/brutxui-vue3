@@ -219,7 +219,7 @@ async function handleSubmit() {
             </form>
         </CardContent>
         <CardFooter class="justify-center">
-            <p class="flex flex-wrap items-center justify-center gap-1 text-center text-sm font-medium text-brutal-muted-foreground">
+            <p class="flex w-full min-w-0 flex-wrap items-center justify-center gap-1 text-center text-sm font-medium text-brutal-muted-foreground">
                 {{ resolvedNoAccount }}
                 <Button type="button" variant="link" class="min-w-0 whitespace-normal break-words font-bold underline decoration-brutal-primary underline-offset-2" @click="emit('register-click')">
                     {{ resolvedRegister }}

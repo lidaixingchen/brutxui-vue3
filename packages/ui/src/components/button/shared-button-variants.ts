@@ -84,10 +84,10 @@ export const baseButtonVariants = {
         },
         size: {
             sm: [textButtonLayout, 'min-h-9 px-3 py-1 text-sm'],
-            default: [textButtonLayout, 'min-h-11 px-5 py-1.5 text-base'],
-            // 窄栏中的大按钮先压缩两侧留白，为图标和文字保留可用宽度。
-            lg: [textButtonLayout, 'min-h-14 px-[clamp(--spacing(5),50%_-_--spacing(10),--spacing(8))] py-2.5 text-lg'],
-            xl: [textButtonLayout, 'min-h-16 px-[clamp(--spacing(5),50%_-_--spacing(10),--spacing(10))] py-3.5 text-xl'],
+            // 窄栏先收紧左右留白，为较大的字号预留更宽的文字区。最小内边距避开票据切口与斜纹。
+            default: [textButtonLayout, 'min-h-11 px-[clamp(--spacing(2),50%_-_--spacing(14),--spacing(5))] py-1.5 text-base'],
+            lg: [textButtonLayout, 'min-h-14 px-[clamp(--spacing(2),50%_-_--spacing(16),--spacing(8))] py-2.5 text-lg'],
+            xl: [textButtonLayout, 'min-h-16 px-[clamp(--spacing(2),50%_-_--spacing(18),--spacing(10))] py-3.5 text-xl'],
             icon: 'h-11 w-11 p-0',
         },
         flair: {

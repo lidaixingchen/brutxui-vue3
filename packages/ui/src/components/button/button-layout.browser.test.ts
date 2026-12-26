@@ -22,6 +22,32 @@ function expectLabelInside(button: HTMLElement) {
 }
 
 describe('Button 窄容器排版', () => {
+    it.each([
+        { size: 'default', width: '7rem' },
+        { size: 'lg', width: '8rem' },
+        { size: 'xl', width: '8rem' },
+    ] as const)('$size 在窄栏优先压缩留白，保持常用单词完整', ({ size, width }) => {
+        const fixture = mount({
+            render: () => h('div', { style: { width } }, [
+                h(Button, { size, flair: 'ticket' }, () => 'Continue'),
+                h(Button, { size, flair: 'hazard' }, () => 'Settings'),
+            ]),
+        })
+        try {
+            const buttons = fixture.element.querySelectorAll('button')
+            expect(buttons).toHaveLength(2)
+            for (const button of buttons) {
+                const word = document.createRange()
+                word.selectNodeContents(button)
+                expect(word.getClientRects()).toHaveLength(1)
+                expectLabelInside(button)
+                expect(button.scrollWidth).toBe(button.clientWidth)
+            }
+        } finally {
+            fixture.unmount()
+        }
+    })
+
     it.each(['default', 'icon'] as const)('asChild 的 %s 加载反馈保留链接焦点和单一根节点', async size => {
         const busy = ref(false)
         const fixture = mount({

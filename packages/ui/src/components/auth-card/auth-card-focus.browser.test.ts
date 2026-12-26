@@ -3,7 +3,9 @@ import { page } from 'vitest/browser'
 import { createApp, type App } from 'vue'
 import { LOCALE_INJECTION_KEY } from '@/composables/useLocale'
 import { en } from '@/locales/en'
+import { zhCN } from '@/locales/zh-CN'
 import AuthCard from './AuthCard.vue'
+import '../../../dist/styles.css'
 
 let host: HTMLDivElement | undefined
 let app: App | undefined
@@ -11,6 +13,22 @@ let app: App | undefined
 afterEach(() => {
     app?.unmount()
     host?.remove()
+})
+
+it('卡片有足够宽度时注册按钮与引导文案保持同行', async () => {
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    app = createApp(AuthCard)
+    app.mount(host)
+    await document.fonts.ready
+    const register = page.getByRole('button', { name: zhCN.authCard.register }).element()
+    const text = document.createRange()
+    text.selectNodeContents(register.parentElement!.firstChild!)
+    const prompt = text.getBoundingClientRect()
+    const button = register.getBoundingClientRect()
+    expect(prompt.width).toBeGreaterThan(0)
+    expect(prompt.top).toBeGreaterThanOrEqual(button.top)
+    expect(prompt.bottom).toBeLessThanOrEqual(button.bottom)
 })
 
 it('focuses the first invalid input and associates its custom error on real submission', async () => {
