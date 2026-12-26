@@ -26,18 +26,17 @@ Row checkboxes represent pending transfer choices; `modelValue` determines targe
 ### Basic Usage
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
-import { Transfer } from 'brutx-ui-vue'
+import { Transfer, type TransferDataItem } from 'brutx-ui-vue'
 
-const data = ref([
-    { key: 1, label: 'Option 1' },
-    { key: 2, label: 'Option 2' },
-    { key: 3, label: 'Option 3', disabled: true },
-    { key: 4, label: 'Option 4' }
-])
-
-const value = ref([1])
+const data: TransferDataItem[] = [
+    { key: 1, label: 'Design' },
+    { key: 2, label: 'Development' },
+    { key: 3, label: 'Testing', disabled: true },
+    { key: 4, label: 'Support' },
+]
+const value = ref<(string | number)[]>([1])
 </script>
 
 <template>
@@ -54,6 +53,19 @@ Each panel header shows the number of items checked for transfer out of the pane
 Inside a native form, pressing plain `Enter` in either search field keeps the query and checked items in place. Input methods can still use `Enter` to confirm a candidate. The transfer buttons move checked items, and the form's own submit button handles submission.
 
 ```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Transfer, type TransferDataItem } from 'brutx-ui-vue'
+
+const data: TransferDataItem[] = [
+    { key: 1, label: 'Design' },
+    { key: 2, label: 'Development' },
+    { key: 3, label: 'Testing', disabled: true },
+    { key: 4, label: 'Support' },
+]
+const value = ref<(string | number)[]>([1])
+</script>
+
 <template>
     <Transfer v-model="value" :data="data" filterable />
 </template>
@@ -64,12 +76,25 @@ Inside a native form, pressing plain `Enter` in either search field keeps the qu
 You can customize the headers and action buttons using the `titles` and `buttonTexts` props respectively.
 
 ```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Transfer, type TransferDataItem } from 'brutx-ui-vue'
+
+const data: TransferDataItem[] = [
+    { key: 1, label: 'Design' },
+    { key: 2, label: 'Development' },
+    { key: 3, label: 'Testing', disabled: true },
+    { key: 4, label: 'Support' },
+]
+const value = ref<(string | number)[]>([1])
+</script>
+
 <template>
     <Transfer
         v-model="value"
         :data="data"
-        :titles="['Source items', 'Target items']"
-        :button-texts="['Undo', 'Add']"
+        :titles="['Available', 'Selected']"
+        :button-texts="['Return', 'Add']"
     />
 </template>
 ```

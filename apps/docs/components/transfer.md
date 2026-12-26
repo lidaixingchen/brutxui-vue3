@@ -26,18 +26,17 @@ description: 新粗野主义风格的穿梭框组件，用于在两个列表之�
 ### 基础用法
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
-import { Transfer } from 'brutx-ui-vue'
+import { Transfer, type TransferDataItem } from 'brutx-ui-vue'
 
-const data = ref([
-    { key: 1, label: '选项 1' },
-    { key: 2, label: '选项 2' },
-    { key: 3, label: '选项 3', disabled: true },
-    { key: 4, label: '选项 4' }
-])
-
-const value = ref([1])
+const data: TransferDataItem[] = [
+    { key: 1, label: '设计' },
+    { key: 2, label: '开发' },
+    { key: 3, label: '测试', disabled: true },
+    { key: 4, label: '支持' },
+]
+const value = ref<(string | number)[]>([1])
 </script>
 
 <template>
@@ -54,6 +53,19 @@ const value = ref([1])
 在原生表单中，搜索框里的普通 `Enter` 保留查询和勾选，输入法仍可用 `Enter` 确认候选词。转移按钮只移动勾选项，表单照常通过自己的提交按钮保存。
 
 ```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Transfer, type TransferDataItem } from 'brutx-ui-vue'
+
+const data: TransferDataItem[] = [
+    { key: 1, label: '设计' },
+    { key: 2, label: '开发' },
+    { key: 3, label: '测试', disabled: true },
+    { key: 4, label: '支持' },
+]
+const value = ref<(string | number)[]>([1])
+</script>
+
 <template>
     <Transfer v-model="value" :data="data" filterable />
 </template>
@@ -64,12 +76,25 @@ const value = ref([1])
 可以通过 `titles` 和 `buttonTexts` 分别自定义面板标题和转移按钮的文本内容。
 
 ```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Transfer, type TransferDataItem } from 'brutx-ui-vue'
+
+const data: TransferDataItem[] = [
+    { key: 1, label: '设计' },
+    { key: 2, label: '开发' },
+    { key: 3, label: '测试', disabled: true },
+    { key: 4, label: '支持' },
+]
+const value = ref<(string | number)[]>([1])
+</script>
+
 <template>
     <Transfer
         v-model="value"
         :data="data"
-        :titles="['待选列表', '已选列表']"
-        :button-texts="['撤销', '加入']"
+        :titles="['可选项', '已选项']"
+        :button-texts="['移回', '添加']"
     />
 </template>
 ```
