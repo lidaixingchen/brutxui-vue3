@@ -8,7 +8,8 @@ import PopoverContent from '../popover/PopoverContent.vue'
 import Checkbox from '../checkbox/Checkbox.vue'
 import { cn } from '@/lib/utils'
 import { selectionClearSlotClasses, clearableTextClasses } from '@/lib/clearable-trigger-variants'
-import { floatingContentSideOffsets } from '@/lib/floating-content-variants'
+import { floatingContentSideOffsets, selectionMessageClasses } from '@/lib/floating-content-variants'
+import { pageSelectionMessage } from '@/lib/option-viewport'
 import { observeViewportResize } from '@/lib/overlay-layer'
 import { useElementRtl } from '@/lib/element-direction'
 import { getTreeNavigationKey } from '@/lib/tree-focus'
@@ -120,6 +121,8 @@ const rtl = useElementRtl(columnsRef)
 
 const uid = useId()
 const contentId = `${uid}-content`
+const emptyRef = ref<HTMLElement | null>(null)
+const emptyId = computed(() => open.value && !props.options.length ? `${contentId}-empty` : undefined)
 
 function focusTrigger(): void {
     triggerRef.value?.focus({ preventScroll: true })
@@ -508,7 +511,12 @@ const triggerIdAttrs = computed(() => props.id?.trim() ? { id: props.id.trim() }
 const controlClasses = computed(() => cn(cascaderControlVariants({ disabled: props.disabled })))
 
 const contentClasses = computed(() =>
-    cn(cascaderContentVariants(), 'p-0 !w-auto max-w-[var(--reka-popover-content-available-width,100vw)]', props.dropdownClass)
+    cn(
+        cascaderContentVariants(),
+        'p-0 max-w-[var(--reka-popover-content-available-width,100vw)]',
+        props.options.length ? 'w-auto' : 'w-(--reka-popover-trigger-width)',
+        props.dropdownClass,
+    )
 )
 
 function revealColumn(index: number) {
@@ -684,7 +692,7 @@ function handleKeyDown(e: KeyboardEvent) {
     }
     
     const currentColumnOptions = columns.value[activeColumnIndex.value] || []
-    if (currentColumnOptions.length === 0) return
+    if (currentColumnOptions.length === 0) return pageSelectionMessage(e, emptyRef.value)
 
     // 从当前项沿指定方向查找下一个非 disabled 项（循环）；
     // 全列无可用项时返回 -1：清除高亮（aria-activedescendant 回到 undefined，
@@ -796,6 +804,7 @@ function handleKeyDown(e: KeyboardEvent) {
                     :disabled="disabled"
                     :aria-disabled="disabled ? 'true' : undefined"
                     :aria-controls="open ? contentId : undefined"
+                    :aria-describedby="emptyId"
                     :aria-activedescendant="activeDescendantId"
                     :class="triggerClasses"
                     @click="focusTrigger"
@@ -811,9 +820,9 @@ function handleKeyDown(e: KeyboardEvent) {
         </SelectionControl>
         <PopoverContent v-bind="panelName" :class="contentClasses" align="start" as-child @open-auto-focus.prevent>
             <div :id="contentId">
-                <div v-if="options.length === 0" class="px-4 py-6 text-sm text-brutal-muted-foreground text-center">
+                <p v-if="!options.length" :id="emptyId" ref="emptyRef" role="status" :class="selectionMessageClasses" class="p-3">
                     {{ resolvedEmptyText }}
-                </div>
+                </p>
                 <div
                     v-else
                     ref="columnsRef"

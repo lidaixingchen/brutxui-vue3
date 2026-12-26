@@ -7,3 +7,12 @@ export function firstVisibleIndex(viewport: HTMLElement, options: HTMLElement[],
     })
     return index < 0 ? options.length - 1 : index
 }
+
+// 焦点留在触发器或搜索框时，通过翻页键阅读长提示。
+export function pageSelectionMessage(event: KeyboardEvent, message: HTMLElement | null) {
+    if (!message || event.defaultPrevented || event.isComposing || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return
+    if (event.key !== 'PageDown' && event.key !== 'PageUp') return
+    if (message.scrollHeight <= message.clientHeight) return
+    event.preventDefault()
+    message.scrollTop += event.key === 'PageDown' ? message.clientHeight : -message.clientHeight
+}

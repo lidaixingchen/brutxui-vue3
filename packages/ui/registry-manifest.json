@@ -283,6 +283,7 @@
       "element-direction.ts",
       "floating-animation-classes.ts",
       "floating-content-variants.ts",
+      "option-viewport.ts",
       "overlay-layer.ts",
       "selection-panel-name.ts",
       "tree-focus.ts"
@@ -1447,6 +1448,7 @@
       "env.ts",
       "floating-content-variants.ts",
       "icon-size-variants.ts",
+      "option-viewport.ts",
       "selection-panel-name.ts",
       "tree-focus.ts",
       "tree-variants.ts"

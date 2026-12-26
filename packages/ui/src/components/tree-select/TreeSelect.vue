@@ -10,6 +10,8 @@ import { PopoverRoot } from 'reka-ui'
 import PopoverTrigger from '../popover/PopoverTrigger.vue'
 import PopoverContent from '../popover/PopoverContent.vue'
 import Input from '../input/Input.vue'
+import { selectionMessageClasses } from '@/lib/floating-content-variants'
+import { pageSelectionMessage } from '@/lib/option-viewport'
 import { useSelectionPanelName } from '@/lib/selection-panel-name'
 import { useLocale } from '@/composables/useLocale'
 import { useClearableSelection } from '@/composables/useClearableSelection'
@@ -245,6 +247,7 @@ const visibleMatches = computed(() => {
     return matches ? nodes.filter(node => matches.has(node.id)) : nodes
 })
 
+const emptyRef = ref<HTMLElement | null>(null)
 const contentRef = ref<HTMLElement | null>(null)
 provide(treeRtlKey, useElementRtl(treeRef))
 
@@ -252,7 +255,13 @@ function getSearchInput() {
     return contentRef.value?.querySelector<HTMLInputElement>('input[type="text"]') ?? null
 }
 
-function handleSearchKeydown(event: KeyboardEvent) {
+function handleTriggerKeydown(event: KeyboardEvent) {
+    if (!open.value) return handleTriggerArrow(event)
+    handlePanelKeydown(event)
+}
+
+function handlePanelKeydown(event: KeyboardEvent) {
+    if (emptyRef.value) return pageSelectionMessage(event, emptyRef.value)
     const key = getSelectionArrow(event, 'search')
     if (!key || !treeRef.value) return
 
@@ -398,6 +407,12 @@ defineExpose({
 })
 
 const treeId = `tree-select-content-${useId()}`
+const emptyId = computed(() => open.value && !filteredNodes.value.length ? `${treeId}-empty` : undefined)
+const emptyClasses = computed(() => cn(
+    selectionMessageClasses,
+    'max-w-full px-3 py-[clamp(--spacing(1),calc(var(--brutx-search-half)_-_--spacing(8)),--spacing(4))]',
+    props.dropdownClass,
+))
 </script>
 
 <template>
@@ -416,6 +431,7 @@ const treeId = `tree-select-content-${useId()}`
                     role="combobox"
                     :aria-expanded="open"
                     :aria-controls="open ? treeId : undefined"
+                    :aria-describedby="emptyId"
                     :title="resolvedAriaLabelledby || resolvedAriaLabel ? undefined : resolvedPlaceholder"
                     :aria-labelledby="resolvedAriaLabelledby"
                     :aria-label="resolvedAriaLabel"
@@ -425,7 +441,7 @@ const treeId = `tree-select-content-${useId()}`
                     :aria-disabled="disabled ? 'true' : undefined"
                     :class="triggerClasses"
                     @click="focusTrigger"
-                    @keydown="handleTriggerArrow"
+                    @keydown="handleTriggerKeydown"
                     @keydown.enter.prevent="!disabled && (open = !open)"
                     @keydown.space.prevent="!disabled && (open = !open)"
                     @keydown.escape="open = false"
@@ -447,44 +463,50 @@ const treeId = `tree-select-content-${useId()}`
                         :placeholder="resolvedSearchPlaceholder"
                         :aria-label="t('treeSelect.search')"
                         :aria-controls="treeId"
+                        :aria-describedby="emptyId"
                         class="w-full max-h-[calc(var(--brutx-search-half)_-_--spacing(2)_-_var(--brutal-border-width,3px))]"
-                        @keydown="handleSearchKeydown"
+                        @keydown="handlePanelKeydown"
                     />
                 </div>
                 <!-- 树形列表 - 使用递归组件 -->
                 <div
                     :id="treeId"
                     ref="treeRef"
-                    class="@container/tree overflow-y-auto px-1 py-[min(--spacing(1),var(--brutx-search-gap))] scroll-py-[min(--spacing(1),var(--brutx-search-gap))]"
-                    :class="dropdownClass"
+                    class="@container/tree max-w-full overflow-y-auto px-1 empty:py-0 py-[min(--spacing(1),var(--brutx-search-gap))] scroll-py-[min(--spacing(1),var(--brutx-search-gap))]"
+                    :class="filteredNodes.length ? dropdownClass : undefined"
                     :style="{ maxHeight }"
                     role="tree"
                     tabindex="-1"
                     v-bind="panelName"
                     :aria-multiselectable="multiple ? 'true' : undefined"
                 >
-                    <template v-if="filteredNodes.length > 0">
-                        <TreeSelectNode
-                            v-for="node in filteredNodes"
-                            :key="node.id"
-                            :node="node"
-                            :selected-ids="selectedIds"
-                            :expanded-ids="expandedIds"
-                            :multiple="multiple"
-                            :focused-id="focusedId"
-                            :highlighted-id="highlightedId"
-                            :variant="itemVariant"
-                            @toggle="toggleExpand"
-                            @select="handleSelect"
-                            @focus="handleNodeFocus"
-                            @pointer-enter="handleNodePointerEnter"
-                            @pointer-leave="handleNodePointerLeave"
-                        />
-                    </template>
-                    <div v-else class="px-2 py-[clamp(--spacing(1),calc(var(--brutx-search-half)_-_--spacing(8)),--spacing(4))] text-sm text-brutal-muted-foreground text-center">
-                        {{ resolvedEmptyText }}
-                    </div>
+                    <TreeSelectNode
+                        v-for="node in filteredNodes"
+                        :key="node.id"
+                        :node="node"
+                        :selected-ids="selectedIds"
+                        :expanded-ids="expandedIds"
+                        :multiple="multiple"
+                        :focused-id="focusedId"
+                        :highlighted-id="highlightedId"
+                        :variant="itemVariant"
+                        @toggle="toggleExpand"
+                        @select="handleSelect"
+                        @focus="handleNodeFocus"
+                        @pointer-enter="handleNodePointerEnter"
+                        @pointer-leave="handleNodePointerLeave"
+                    />
                 </div>
+                <p
+                    v-if="!filteredNodes.length"
+                    :id="emptyId"
+                    ref="emptyRef"
+                    role="status"
+                    :class="emptyClasses"
+                    :style="{ maxHeight }"
+                >
+                    {{ resolvedEmptyText }}
+                </p>
             </div>
         </PopoverContent>
     </PopoverRoot>

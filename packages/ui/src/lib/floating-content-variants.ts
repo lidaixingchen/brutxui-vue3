@@ -24,6 +24,8 @@ export const searchablePopoverClasses = [
     '[--brutx-search-gap:clamp(1px,calc(var(--brutx-search-half)_-_--spacing(12)),--spacing(2))]',
 ] as const
 
+export const selectionMessageClasses = 'min-h-0 overflow-y-auto wrap-anywhere text-center text-sm font-bold text-brutal-muted-foreground'
+
 export const inverseFloatingSurfaceClasses = [
     'bg-brutal-fg text-brutal-bg',
     ...floatingSurfaceFrameClasses,
