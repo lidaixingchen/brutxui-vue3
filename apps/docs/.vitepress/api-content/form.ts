@@ -45,7 +45,7 @@ const content = {
         },
         FormControl: {
             props: { class: { zh: '与表单控件布局样式合并，并通过 as-child 应用到默认插槽唯一根控件的 CSS 类。', en: 'CSS classes merged with form-control layout styles and applied through as-child to the single root control in the default slot.' } },
-            slots: { default: { zh: '放置唯一根控件。提供与 FormItem 关联的 id、class、ariaDescribedby、ariaInvalid 和 Form 的 size，可显式绑定到控件；有效错误文本存在时描述关系包含错误消息。', en: 'Contains one root control. Provides the FormItem-linked id, class, ariaDescribedby, ariaInvalid, and Form size for explicit binding. The description relationship includes the error message when meaningful error text is present.' } },
+            slots: { default: { zh: '放置唯一根控件。提供与 FormItem 关联的 id、class、ariaDescribedby、ariaInvalid 和 Form 的 size，可显式绑定到控件；描述关系随辅助说明和错误段落的挂载与卸载同步。', en: 'Contains one root control. Provides the FormItem-linked id, class, ariaDescribedby, ariaInvalid, and Form size for explicit binding. The description references update as guidance and error paragraphs mount or unmount.' } },
         },
         FormDescription: {
             props: { class: { zh: '合并到字段辅助说明段落的 CSS 类；段落使用 FormItem 提供的描述 ID。', en: 'CSS classes merged onto the field description paragraph, which uses the description ID provided by FormItem.' } },

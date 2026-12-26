@@ -334,7 +334,7 @@ function handleReset() {
 
 - `FormItem` 自动生成唯一 ID，确保 `FormLabel`、`FormControl`、`FormDescription`、`FormMessage` 之间的关联关系正确。
 - `FormLabel` 通过 `for` 属性关联到对应的输入控件。
-- `FormControl` 通过作用域 slot 提供 `id`、`aria-describedby`、`aria-invalid` 属性，需绑定到内部输入控件以保证无障碍性。
+- `FormControl` 将 `id`、`aria-describedby` 和 `aria-invalid` 传给根控件。`aria-describedby` 仅关联当前已挂载的说明和错误段落。自定义包装组件需将这些属性转发到实际输入控件。
 
 ### 验证错误
 

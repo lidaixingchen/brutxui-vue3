@@ -2,7 +2,7 @@
 import { inject, ref, computed, onBeforeUnmount } from 'vue'
 import { Primitive } from 'reka-ui'
 import { cn } from '@/lib/utils'
-import { formContextKey, formControlTargetKey, formFieldKey, formItemKey } from './form-context'
+import { formContextKey, formControlTargetKey, formFeedbackKey, formFieldKey, formItemKey } from './form-context'
 import { formControlVariants, type FormLayoutPosition, type FormLayoutSize } from './form-variants'
 
 interface FormControlProps {
@@ -23,6 +23,7 @@ const defaultItemContext = { formItemId: '', formDescriptionId: '', formMessageI
 const fieldContext = inject(formFieldKey, defaultFieldContext)
 const itemContext = inject(formItemKey, defaultItemContext)
 const form = inject(formContextKey, null)
+const feedback = inject(formFeedbackKey, null)
 const registerTarget = inject(formControlTargetKey, null)
 
 const layout = computed(() => form?.value)
@@ -38,13 +39,11 @@ if (fieldContext === defaultFieldContext || itemContext === defaultItemContext) 
     onBeforeUnmount(registerTarget({ path: fieldContext.name, id: itemContext.formItemId }))
 }
 
-// 组装 aria-describedby，过滤空 id；error 判空与 FormMessage 的 trim 一致，
-// 避免纯空白错误时引用不存在的 messageId 造成悬空引用
+// 提示段落按需渲染。独立提供 FormItemContext 的控件沿用上下文中的关联 ID。
 const describedBy = computed(() => {
-    const ids = fieldContext.error.value?.trim()
-        ? [itemContext.formDescriptionId, itemContext.formMessageId]
-        : [itemContext.formDescriptionId]
-    return ids.filter(Boolean).join(' ') || undefined
+    const description = feedback ? feedback.description.value?.id : itemContext.formDescriptionId
+    const message = feedback ? feedback.message.value?.id : itemContext.formMessageId
+    return [description, fieldContext.error.value?.trim() && message].filter(Boolean).join(' ') || undefined
 })
 </script>
 

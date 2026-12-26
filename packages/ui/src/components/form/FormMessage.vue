@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, ref } from 'vue'
 import { cn } from '@/lib/utils'
-import { formContextKey, formFieldKey, formItemKey } from './form-context'
+import { formContextKey, formFeedbackKey, formFieldKey, formItemKey } from './form-context'
 import {
     formMessageVariants,
     type FormLayoutPosition,
@@ -26,6 +26,7 @@ const defaultItemContext = { formItemId: '', formDescriptionId: '', formMessageI
 const fieldContext = inject(formFieldKey, defaultFieldContext)
 const itemContext = inject(formItemKey, defaultItemContext)
 const form = inject(formContextKey, null)
+const feedback = inject(formFeedbackKey, null)
 const layout = computed(() => form?.value)
 const labelPosition = computed<FormLayoutPosition>(() => layout.value?.labelPosition ?? 'top')
 const size = computed<FormLayoutSize>(() => layout.value?.size ?? 'default')
@@ -47,7 +48,7 @@ const classes = computed(() =>
 </script>
 
 <template>
-    <p v-if="body" :id="itemContext.formMessageId || undefined" role="alert" :class="classes">
+    <p v-if="body" :id="itemContext.formMessageId || undefined" :ref="feedback?.message" role="alert" :class="classes">
         {{ body }}
     </p>
 </template>

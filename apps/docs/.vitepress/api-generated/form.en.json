@@ -541,7 +541,7 @@
               }
             ]
           },
-          "description": "Contains one root control. Provides the FormItem-linked id, class, ariaDescribedby, ariaInvalid, and Form size for explicit binding. The description relationship includes the error message when meaningful error text is present.",
+          "description": "Contains one root control. Provides the FormItem-linked id, class, ariaDescribedby, ariaInvalid, and Form size for explicit binding. The description references update as guidance and error paragraphs mount or unmount.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/FormControl.vue"

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, inject, provide, useId, type CSSProperties } from 'vue'
+import { computed, inject, provide, shallowRef, useId, type CSSProperties } from 'vue'
 import { cn } from '@/lib/utils'
-import { formContextKey, formItemKey } from './form-context'
+import { formContextKey, formFeedbackKey, formItemKey } from './form-context'
 import {
     formItemVariants,
     type FormLayoutPosition,
@@ -35,6 +35,11 @@ const classes = computed(() =>
         props.class,
     )
 )
+
+provide(formFeedbackKey, {
+    description: shallowRef<HTMLElement | null>(null),
+    message: shallowRef<HTMLElement | null>(null),
+})
 
 provide(formItemKey, {
     formItemId: `${id}-form-item`,

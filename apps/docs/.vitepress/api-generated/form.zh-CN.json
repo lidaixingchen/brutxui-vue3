@@ -541,7 +541,7 @@
               }
             ]
           },
-          "description": "放置唯一根控件。提供与 FormItem 关联的 id、class、ariaDescribedby、ariaInvalid 和 Form 的 size，可显式绑定到控件；有效错误文本存在时描述关系包含错误消息。",
+          "description": "放置唯一根控件。提供与 FormItem 关联的 id、class、ariaDescribedby、ariaInvalid 和 Form 的 size，可显式绑定到控件；描述关系随辅助说明和错误段落的挂载与卸载同步。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/FormControl.vue"

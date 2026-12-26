@@ -11,6 +11,7 @@ import Textarea from '../textarea/Textarea.vue'
 import Form from './Form.vue'
 import FormConditional from './FormConditional.vue'
 import FormControl from './FormControl.vue'
+import FormDescription from './FormDescription.vue'
 import FormField from './FormField.vue'
 import FormItem from './FormItem.vue'
 import FormMessage from './FormMessage.vue'
@@ -102,6 +103,45 @@ describe('Form 的原生表单交互', () => {
             form.requestSubmit()
             await expect.poll(() => submitted.mock.calls).toEqual([[{ quantity: 3 }], [{ quantity: fieldDefault }]])
             await expect.element(quantity).toHaveAttribute('aria-valuenow', String(fieldDefault))
+        } finally {
+            fixture.unmount()
+        }
+    })
+
+    it('说明和错误提示随实际渲染状态关联到控件', async () => {
+        const description = ref(false)
+        const message = ref(false)
+        const validationSchema = { email: () => '请输入邮箱' }
+        const fixture = mount({
+            render: () => h(Form, { validationSchema }, () =>
+                h(FormField, { name: 'email' }, () => h(FormItem, null, () => [
+                    h(FormControl, null, () => h(Input)),
+                    h(FormDescription, null, description.value ? () => '联系邮箱' : undefined),
+                    message.value && h(FormMessage),
+                ]))
+            ),
+        })
+        try {
+            const form = fixture.element as HTMLFormElement
+            const input = form.querySelector('input')!
+            const descriptions = () => input.getAttribute('aria-describedby')?.split(' ')
+                .map(id => document.getElementById(id)?.textContent) ?? []
+            expect(input.hasAttribute('aria-describedby')).toBe(false)
+            description.value = true
+            await nextTick()
+            expect(descriptions()).toEqual(['联系邮箱'])
+            form.requestSubmit()
+            await expect.poll(() => input.getAttribute('aria-invalid')).toBe('true')
+            expect(descriptions()).toEqual(['联系邮箱'])
+            message.value = true
+            await nextTick()
+            expect(descriptions()).toEqual(['联系邮箱', '请输入邮箱'])
+            description.value = false
+            await nextTick()
+            expect(descriptions()).toEqual(['请输入邮箱'])
+            form.reset()
+            await expect.poll(() => input.getAttribute('aria-invalid')).toBe('false')
+            expect(input.hasAttribute('aria-describedby')).toBe(false)
         } finally {
             fixture.unmount()
         }

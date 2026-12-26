@@ -334,7 +334,7 @@ Call `validate()`, `validateField()`, or submit the form as soon as `reset()` re
 
 - `FormItem` automatically generates unique IDs, ensuring correct associations between `FormLabel`, `FormControl`, `FormDescription`, and `FormMessage`.
 - `FormLabel` is associated with the corresponding input control via the `for` attribute.
-- `FormControl` provides `id`, `aria-describedby`, and `aria-invalid` attributes via a scoped slot, which should be bound to the inner input control to ensure accessibility.
+- `FormControl` passes `id`, `aria-describedby`, and `aria-invalid` to its root control. `aria-describedby` references only mounted descriptions and errors. Custom wrappers should forward these attributes to the actual input.
 
 ### Validation Errors
 

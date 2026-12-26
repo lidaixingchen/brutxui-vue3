@@ -36,6 +36,10 @@ export type FormControlTarget = { path: Readonly<Ref<string>>; id: string }
 export const formContextKey: InjectionKey<ComputedRef<VeeFormContext & FormLayoutContext>> = Symbol('formContext')
 export const formSchemaValidationKey: InjectionKey<FormSchemaValidation | undefined> = Symbol('formSchemaValidation')
 export const formControlTargetKey: InjectionKey<(target: FormControlTarget) => () => void> = Symbol('formControlTarget')
+export const formFeedbackKey: InjectionKey<{
+    description: Ref<HTMLElement | null>
+    message: Ref<HTMLElement | null>
+}> = Symbol('formFeedback')
 export const formFieldKey: InjectionKey<FormFieldContext> = Symbol('formField')
 export const formItemKey: InjectionKey<FormItemContext> = Symbol('formItem')
 export const formWizardContextKey: InjectionKey<FormWizardContext> = Symbol('formWizardContext')
