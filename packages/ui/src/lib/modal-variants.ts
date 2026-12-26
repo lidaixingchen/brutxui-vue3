@@ -67,6 +67,7 @@ export const modalCloseButtonVariants = cva(CLOSE_BUTTON_BASE_CLASSES, {
 })
 
 export const baseModalContentClasses = [
+    'scroll-py-2',
     'transition-none',
     'bg-brutal-bg',
     'border-3 border-brutal',

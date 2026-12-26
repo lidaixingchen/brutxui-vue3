@@ -46,6 +46,7 @@
     "directives": [],
     "lib": [
       "floating-animation-classes.ts",
+      "focus-visibility.ts",
       "modal-variants.ts",
       "overlay-layer.ts",
       "portal-theme.ts"
@@ -588,6 +589,7 @@
       "defaults.ts",
       "env.ts",
       "floating-animation-classes.ts",
+      "focus-visibility.ts",
       "icon-size-variants.ts",
       "interaction-isolation.ts",
       "modal-layer-stack.ts",
@@ -1096,6 +1098,7 @@
     ],
     "directives": [],
     "lib": [
+      "focus-visibility.ts",
       "icon-size-variants.ts",
       "modal-variants.ts",
       "overlay-layer.ts",

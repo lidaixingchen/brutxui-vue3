@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it, onTestFinished } from 'vitest'
-import { page } from 'vitest/browser'
+import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { page, userEvent } from 'vitest/browser'
 import { defineComponent, h } from 'vue'
 import { DialogRoot } from 'reka-ui'
 import '../../../dist/styles.css'
@@ -39,6 +39,10 @@ function expectClearText(text: Element, close: DOMRect) {
 }
 
 describe('弹层操作区', () => {
+    beforeAll(() => {
+        vi.mocked(Element.prototype.scrollIntoView).mockRestore()
+    })
+
     const layouts = [
         { name: 'Dialog', header: DialogHeader, footer: DialogFooter },
         { name: 'Sheet', header: SheetHeader, footer: SheetFooter },
@@ -76,6 +80,36 @@ describe('弹层操作区', () => {
         const second = page.getByRole('button', { name: save }).element()
         expect(second.getBoundingClientRect().top).toBeGreaterThan(first.getBoundingClientRect().bottom)
         expect(first.getBoundingClientRect().right).toBeCloseTo(second.getBoundingClientRect().right)
+    })
+
+    it.each(['Dialog', 'Sheet'])('%s 在操作按钮只露出一半时补足面板内的键盘滚动', async name => {
+        const body = () => [
+            h(DialogTitle, null, () => '编辑设置'),
+            h(DialogDescription, null, () => '保存当前更改'),
+            h(Button, null, () => '编辑'),
+            h('div', { style: { height: '100dvh' } }),
+            h(Button, null, () => '保存'),
+        ]
+        mounted = mount(defineComponent(() => () => h(DialogRoot, { defaultOpen: true }, () =>
+            name === 'Dialog' ? h(DialogContent, null, body) : h(SheetContent, null, body)
+        )))
+        const save = page.getByRole('button', { name: '保存' })
+        await expect.element(save).toBeVisible()
+        const panel = page.getByRole('dialog').element()
+        await Promise.all(panel.getAnimations().map(animation => animation.finished))
+        page.getByRole('button', { name: '编辑' }).element().focus()
+        await userEvent.keyboard('{Tab}')
+        await expect.element(save).toHaveFocus()
+        const button = save.element()
+        const viewportBottom = panel.getBoundingClientRect().top + panel.clientTop + panel.clientHeight
+        const box = button.getBoundingClientRect()
+        panel.scrollTop += box.top + box.height / 2 - viewportBottom
+        expect(button.getBoundingClientRect().bottom).toBeGreaterThan(viewportBottom)
+        button.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+        expect(button.getBoundingClientRect().bottom).toBeLessThan(viewportBottom)
+        const top = panel.scrollTop
+        button.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+        expect(panel.scrollTop).toBe(top)
     })
 })
 

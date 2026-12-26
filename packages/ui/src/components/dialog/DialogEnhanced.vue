@@ -7,6 +7,7 @@ import {
 } from 'reka-ui'
 import { X } from '@lucide/vue'
 import { getComputedStyle, getMutationObserverCtor } from '@/lib/env'
+import { revealPanelFocus } from '@/lib/focus-visibility'
 import { cn } from '@/lib/utils'
 import { DIALOG_MIN_WIDTH_PX, DIALOG_MIN_HEIGHT_PX, DEFAULT_DIALOG_TRANSITION_MS } from '@/lib/defaults'
 import DialogOverlay from './DialogOverlay.vue'
@@ -291,7 +292,10 @@ onBeforeUnmount(() => {
             @open-auto-focus="modalLayer.ref"
             @close-auto-focus="modalLayer.restoreFocus"
         >
-            <div :class="resizable && !fullscreen ? 'min-h-0 min-w-0 overflow-y-auto' : 'contents'">
+            <div
+                :class="resizable && !fullscreen ? 'min-h-0 min-w-0 overflow-y-auto scroll-py-2' : 'contents'"
+                @focusin="revealPanelFocus"
+            >
                 <slot v-if="forceMount || !destroyOnClose || isSlotPresent" />
             </div>
             <Primitive

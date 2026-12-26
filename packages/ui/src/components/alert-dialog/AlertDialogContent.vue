@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
 import { overlayVariants } from '@/lib/modal-variants'
 import { alertDialogContentVariants } from './alert-dialog-variants'
 import { useModalOverlayLayer } from '@/lib/overlay-layer'
+import { revealPanelFocus } from '@/lib/focus-visibility'
 import { useDialogPortalTheme } from '@/lib/portal-theme'
 
 // 根节点为 Portal（Teleport），Vue 无法将 attrs 自动落到弹层根元素上，
@@ -43,6 +44,7 @@ const contentClasses = computed(() =>
                 :class="contentClasses"
                 :style="[modalLayer.style.value, $attrs.style]"
                 @open-auto-focus="modalLayer.ref"
+                @focusin="revealPanelFocus"
             >
                 <slot />
             </AlertDialogContentPrimitive>
