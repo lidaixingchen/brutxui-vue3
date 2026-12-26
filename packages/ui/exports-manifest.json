@@ -863,6 +863,13 @@
       "public": false
     },
     {
+      "id": "composable:useSelectionOpen",
+      "source": "src/composables/useSelectionOpen.ts",
+      "owner": "component:selection",
+      "layer": "runtime/helper",
+      "public": false
+    },
+    {
       "id": "composable:useStepper",
       "source": "src/composables/useStepper.ts",
       "owner": "composable:useStepper",

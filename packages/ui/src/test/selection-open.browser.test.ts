@@ -1,0 +1,77 @@
+import { expect, it, onTestFinished, vi } from 'vitest'
+import { userEvent } from 'vitest/browser'
+import { defineComponent, h, nextTick, ref, type Component } from 'vue'
+import { mount } from './browser-mount'
+import Cascader from '@/components/cascader/Cascader.vue'
+import Combobox from '@/components/combobox/Combobox.vue'
+import Select from '@/components/select/Select.vue'
+import TreeSelect from '@/components/tree-select/TreeSelect.vue'
+import '../../dist/styles.css'
+
+const items = [{ value: 'draft', id: 'draft', label: '草稿' }]
+const selectors = [
+    { name: 'Select', component: Select, options: { options: items } },
+    { name: 'Combobox', component: Combobox, options: { options: items } },
+    { name: 'TreeSelect', component: TreeSelect, options: { nodes: items } },
+    { name: 'Cascader', component: Cascader, options: { options: items } },
+]
+
+function mountSelector(component: Component, options: Record<string, unknown>, initialOpen?: boolean) {
+    const disabled = ref(false)
+    const controlled = ref(initialOpen)
+    const updateOpen = vi.fn()
+    const updateValue = vi.fn()
+    const wrapper = mount(defineComponent(() => () => h(component, {
+        ...options,
+        disabled: disabled.value,
+        ...(controlled.value === undefined ? {} : { open: controlled.value }),
+        'onUpdate:open': updateOpen,
+        'onUpdate:modelValue': updateValue,
+    })))
+    onTestFinished(() => wrapper.unmount())
+    const trigger = wrapper.element.matches('[role="combobox"]') ? wrapper.element : wrapper.element.querySelector('[role="combobox"]')
+    return { trigger: trigger as HTMLButtonElement, disabled, controlled, updateOpen, updateValue }
+}
+
+it.each(selectors)('$name 展开后禁用会关闭一次，恢复可用后由用户重新打开', async ({ component, options }) => {
+    const { trigger, disabled, updateOpen, updateValue } = mountSelector(component, options)
+    trigger.focus()
+    await userEvent.keyboard('{Enter}')
+    await expect.poll(() => trigger.getAttribute('aria-expanded')).toBe('true')
+    disabled.value = true
+    await expect.poll(() => trigger.getAttribute('aria-expanded')).toBe('false')
+    await expect.poll(() => updateOpen.mock.calls).toEqual([[true], [false]])
+    disabled.value = false
+    await nextTick()
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    expect(updateValue).not.toHaveBeenCalled()
+    trigger.focus()
+    await userEvent.keyboard('{Enter}')
+    await expect.poll(() => trigger.getAttribute('aria-expanded')).toBe('true')
+    expect(updateOpen.mock.calls).toEqual([[true], [false], [true]])
+})
+
+it.each(selectors)('$name 受控面板等待父级确认关闭，期间保留原值', async ({ component, options }) => {
+    const { trigger, disabled, controlled, updateOpen, updateValue } = mountSelector(component, options, true)
+    await expect.poll(() => trigger.getAttribute('aria-expanded')).toBe('true')
+    disabled.value = true
+    await expect.poll(() => trigger.getAttribute('aria-expanded')).toBe('false')
+    disabled.value = false
+    await nextTick()
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    expect(updateOpen.mock.calls).toEqual([[false]])
+    controlled.value = false
+    await nextTick()
+    controlled.value = true
+    await expect.poll(() => trigger.getAttribute('aria-expanded')).toBe('true')
+    expect(updateValue).not.toHaveBeenCalled()
+    expect(updateOpen.mock.calls).toEqual([[false]])
+})
+
+it('Select 使用 defaultOpen 初始化，用户关闭后保持关闭', async () => {
+    const { trigger, updateOpen } = mountSelector(Select, { options: items, defaultOpen: true })
+    await expect.poll(() => trigger.getAttribute('aria-expanded')).toBe('true')
+    await userEvent.keyboard('{Escape}')
+    await expect.poll(() => trigger.getAttribute('aria-expanded')).toBe('false')
+    expect(updateOpen.mock.calls).toEqual([[false]])
+})

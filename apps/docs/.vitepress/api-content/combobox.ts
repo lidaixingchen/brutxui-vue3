@@ -12,7 +12,7 @@ const content = {
                 placeholder: { zh: '触发器未选择内容时的占位文本；未提供时按单选或多选模式读取本地化文案。', en: 'Placeholder shown with no selection; when omitted, localized text is chosen for single or multiple mode.' },
                 searchPlaceholder: { zh: '下拉面板内搜索输入框的占位文本；未提供时读取本地化文案。', en: 'Placeholder for the search field inside the dropdown; localized text is used when omitted.' },
                 emptyText: { zh: '搜索没有匹配选项时显示的文本；未提供时读取本地化文案。', en: 'Text shown when the search has no matching options; localized text is used when omitted.' },
-                disabled: { zh: '禁用触发器以及选项交互。', en: 'Disables the trigger and option interactions.' },
+                disabled: { zh: '禁用触发器和选项并关闭面板。恢复可用时保持关闭。', en: 'Disables the trigger and options and closes the panel. Enabling the combobox leaves the panel closed.' },
                 loading: { zh: '显示加载状态，用于异步准备或刷新选项时反馈等待。', en: 'Shows a loading state while options are being prepared or refreshed asynchronously.' },
                 creative: { zh: '没有匹配项且搜索文本非空时显示创建选项；组件仅发出 create，不会自行写入 modelValue。', en: 'Shows a create option when a non-empty query has no matches; the component emits create without changing modelValue.' },
                 maxDisplay: { zh: '多选时触发器最多展示的选中标签数；超出部分汇总为数量提示。', en: 'The maximum selected tags shown in the trigger in multiple mode; additional selections are summarized by count.' },

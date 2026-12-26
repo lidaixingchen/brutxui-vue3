@@ -212,6 +212,76 @@
           }
         },
         {
+          "id": "api-component_3Aselect_2FSelect-props-open",
+          "name": "open",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "Controls the dropdown. Use v-model:open to apply requests to open or close it.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/select/types.ts",
+            "line": 16
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/select/Select.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aselect_2FSelect-props-defaultOpen",
+          "name": "defaultOpen",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "Sets the initial open state of an uncontrolled dropdown.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/select/types.ts",
+            "line": 17
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "false",
+              "source": {
+                "file": "packages/ui/src/components/select/Select.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "false"
+            }
+          }
+        },
+        {
           "id": "api-component_3Aselect_2FSelect-props-disabled",
           "name": "disabled",
           "kind": "props",
@@ -223,11 +293,11 @@
             ],
             "references": []
           },
-          "description": "Disables the select root state and its built-in trigger.",
+          "description": "Disables the select and closes its dropdown. The dropdown stays closed when the select is enabled again.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 16
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -262,7 +332,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 17
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -294,7 +364,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 18
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -326,7 +396,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 19
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -358,7 +428,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 21
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -390,7 +460,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 23
+            "line": 25
           },
           "origin": "declared",
           "required": false,
@@ -426,7 +496,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 24
+            "line": 26
           },
           "origin": "declared",
           "required": false,
@@ -462,7 +532,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 25
+            "line": 27
           },
           "origin": "declared",
           "required": false,
@@ -494,7 +564,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 26
+            "line": 28
           },
           "origin": "declared",
           "required": false,
@@ -529,7 +599,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 27
+            "line": 29
           },
           "origin": "declared",
           "required": false,
@@ -564,7 +634,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 28
+            "line": 30
           },
           "origin": "declared",
           "required": false,
@@ -596,7 +666,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 29
+            "line": 31
           },
           "origin": "declared",
           "required": false,
@@ -628,7 +698,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 30
+            "line": 32
           },
           "origin": "declared",
           "required": false,
@@ -660,7 +730,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 31
+            "line": 33
           },
           "origin": "declared",
           "required": false,
@@ -696,7 +766,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 32
+            "line": 34
           },
           "origin": "declared",
           "required": false,
@@ -728,7 +798,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 33
+            "line": 35
           },
           "origin": "declared",
           "required": false,
@@ -757,6 +827,26 @@
             "references": []
           },
           "description": "Emits the new value when the selection changes; the built-in clear action emits undefined.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/select/Select.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
+          "id": "api-component_3Aselect_2FSelect-events-update_3Aopen",
+          "name": "update:open",
+          "kind": "events",
+          "type": {
+            "text": "[value: boolean]",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "Emitted when the dropdown requests a state change. Disabling an open dropdown requests a single close.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/Select.vue"

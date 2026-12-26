@@ -12,6 +12,7 @@ import PopoverContent from '../popover/PopoverContent.vue'
 import Input from '../input/Input.vue'
 import { useLocale } from '@/composables/useLocale'
 import { useClearableSelection } from '@/composables/useClearableSelection'
+import { useSelectionOpen } from '@/composables/useSelectionOpen'
 import { useSelectableTrigger } from '@/composables/useSelectableTrigger'
 import { useSelectionDisplayText } from '@/composables/useSelectionDisplayText'
 import { treeSelectControlVariants, treeSelectControlTriggerVariants, treeSelectTriggerVariants, treeSelectContentVariants } from './tree-select-variants'
@@ -107,16 +108,10 @@ const emit = defineEmits<{
     'open-change': [open: boolean]
 }>()
 
-const internalOpen = ref(false)
-const open = computed<boolean>({
-    get: () => props.disabled ? false : (props.open !== undefined ? props.open : internalOpen.value),
-    set: (val) => {
-        if (val && props.disabled) return
-        if (props.open === undefined) {
-            internalOpen.value = val
-        }
-        emit('update:open', val)
-    },
+const { open } = useSelectionOpen({
+    openProp: () => props.open,
+    disabled: () => props.disabled,
+    emitUpdateOpen: value => emit('update:open', value),
 })
 const query = ref('')
 const searchQuery = computed({

@@ -14,6 +14,7 @@ import { useElementRtl } from '@/lib/element-direction'
 import { getTreeNavigationKey } from '@/lib/tree-focus'
 import { useLocale } from '@/composables/useLocale'
 import { useClearableSelection } from '@/composables/useClearableSelection'
+import { useSelectionOpen } from '@/composables/useSelectionOpen'
 import { useSelectableTrigger } from '@/composables/useSelectableTrigger'
 import { useSelectionDisplayText } from '@/composables/useSelectionDisplayText'
 import {
@@ -97,16 +98,10 @@ const resolvedAriaLabel = computed(() => resolvedAriaLabelledby.value
     : props.ariaLabel?.trim() || undefined
 )
 
-const internalOpen = ref(false)
-const open = computed<boolean>({
-    get: () => props.disabled ? false : (props.open !== undefined ? props.open : internalOpen.value),
-    set: (val) => {
-        if (val && props.disabled) return
-        if (props.open === undefined) {
-            internalOpen.value = val
-        }
-        emit('update:open', val)
-    },
+const { open } = useSelectionOpen({
+    openProp: () => props.open,
+    disabled: () => props.disabled,
+    emitUpdateOpen: value => emit('update:open', value),
 })
 
 // Current path of options hovered or navigated to

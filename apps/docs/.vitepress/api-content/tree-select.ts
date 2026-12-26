@@ -18,7 +18,7 @@ const content = {
                 searchPlaceholder: ['搜索框的占位文字；未设置时使用当前语言的默认文案。', 'Placeholder for the search field; the current locale’s default text is used when omitted.'],
                 emptyText: ['过滤结果为空时显示的提示；未设置时使用当前语言的默认文案。', 'Message shown when filtering returns no nodes; the current locale’s default text is used when omitted.'],
                 clearable: ['有选中值且控件可用时显示独立的清除按钮。', 'Shows a separate clear button when a value is selected and the control is enabled.'],
-                disabled: ['禁用触发器和面板交互，并阻止打开下拉面板。', 'Disables trigger and panel interaction and prevents the dropdown from opening.'],
+                disabled: ['禁用触发器和面板交互并关闭面板。恢复可用时保持关闭。', 'Disables trigger and panel interaction and closes the panel. Enabling the tree select leaves the panel closed.'],
                 size: ['设置触发器的尺寸变体。', 'Sets the trigger size variant.'],
                 id: ['原生触发按钮的 DOM ID，可通过 Label 的 for 属性关联可见名称。', 'The DOM ID of the native trigger button, allowing a visible label to be associated through its for attribute.'],
                 ariaLabelledby: ['关联名称元素的 ID；优先于 ariaLabel、可见 Label 和占位文案回退。', 'The ID of the associated name element; it takes precedence over ariaLabel, a visible label, and the placeholder fallback.'],

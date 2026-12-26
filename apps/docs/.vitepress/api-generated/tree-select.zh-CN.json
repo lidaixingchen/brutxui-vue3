@@ -29,7 +29,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-select/TreeSelect.vue",
-            "line": 29
+            "line": 30
           },
           "origin": "declared",
           "required": true,
@@ -53,7 +53,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-select/TreeSelect.vue",
-            "line": 31
+            "line": 32
           },
           "origin": "declared",
           "required": false,
@@ -88,7 +88,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-select/TreeSelect.vue",
-            "line": 33
+            "line": 34
           },
           "origin": "declared",
           "required": false,
@@ -123,7 +123,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-select/TreeSelect.vue",
-            "line": 35
+            "line": 36
           },
           "origin": "declared",
           "required": false,
@@ -158,7 +158,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-select/TreeSelect.vue",
-            "line": 37
+            "line": 38
           },
           "origin": "declared",
           "required": false,
@@ -190,7 +190,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-select/TreeSelect.vue",
-            "line": 39
+            "line": 40
           },
           "origin": "declared",
           "required": false,
@@ -222,7 +222,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-select/TreeSelect.vue",
-            "line": 41
+            "line": 42
           },
           "origin": "declared",
           "required": false,
@@ -254,7 +254,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-select/TreeSelect.vue",
-            "line": 43
+            "line": 44
           },
           "origin": "declared",
           "required": false,
@@ -289,7 +289,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-select/TreeSelect.vue",
-            "line": 45
+            "line": 46
           },
           "origin": "declared",
           "required": false,
@@ -320,11 +320,11 @@
             ],
             "references": []
           },
-          "description": "禁用触发器和面板交互，并阻止打开下拉面板。",
+          "description": "禁用触发器和面板交互并关闭面板。恢复可用时保持关闭。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-select/TreeSelect.vue",
-            "line": 47
+            "line": 48
           },
           "origin": "declared",
           "required": false,
@@ -361,7 +361,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-select/TreeSelect.vue",
-            "line": 49
+            "line": 50
           },
           "origin": "declared",
           "required": false,
@@ -393,7 +393,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-select/TreeSelect.vue",
-            "line": 51
+            "line": 52
           },
           "origin": "declared",
           "required": false,
@@ -425,7 +425,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-select/TreeSelect.vue",
-            "line": 53
+            "line": 54
           },
           "origin": "declared",
           "required": false,
@@ -457,7 +457,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-select/TreeSelect.vue",
-            "line": 55
+            "line": 56
           },
           "origin": "declared",
           "required": false,
@@ -489,7 +489,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-select/TreeSelect.vue",
-            "line": 57
+            "line": 58
           },
           "origin": "declared",
           "required": false,
@@ -521,7 +521,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-select/TreeSelect.vue",
-            "line": 59
+            "line": 60
           },
           "origin": "declared",
           "required": false,
@@ -553,7 +553,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-select/TreeSelect.vue",
-            "line": 61
+            "line": 62
           },
           "origin": "declared",
           "required": false,
@@ -585,7 +585,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-select/TreeSelect.vue",
-            "line": 63
+            "line": 64
           },
           "origin": "declared",
           "required": false,
@@ -630,7 +630,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-select/TreeSelect.vue",
-            "line": 65
+            "line": 66
           },
           "origin": "declared",
           "required": false,
@@ -666,7 +666,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-select/TreeSelect.vue",
-            "line": 67
+            "line": 68
           },
           "origin": "declared",
           "required": false,
@@ -778,7 +778,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-select/TreeSelect.vue",
-            "line": 381
+            "line": 376
           },
           "origin": "declared",
           "nullable": false,
@@ -803,7 +803,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-select/TreeSelect.vue",
-            "line": 382
+            "line": 377
           },
           "origin": "declared",
           "nullable": false,
@@ -822,7 +822,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-select/TreeSelect.vue",
-            "line": 383
+            "line": 378
           },
           "origin": "declared",
           "nullable": false,
@@ -841,7 +841,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-select/TreeSelect.vue",
-            "line": 384
+            "line": 379
           },
           "origin": "declared",
           "nullable": false,

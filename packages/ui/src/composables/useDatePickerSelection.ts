@@ -1,4 +1,5 @@
-import { computed, readonly, ref, shallowRef, toValue, watch, type DeepReadonly, type MaybeRefOrGetter, type Ref } from 'vue'
+import { computed, readonly, shallowRef, toValue, watch, type DeepReadonly, type MaybeRefOrGetter, type Ref } from 'vue'
+import { useSelectionOpen } from './useSelectionOpen'
 
 interface DatePickerSelectionOptions<TValue> {
     modelValue?: MaybeRefOrGetter<TValue | null>
@@ -16,37 +17,21 @@ export function useDatePickerSelection<TValue extends Date | readonly [Date, Dat
     options: DatePickerSelectionOptions<TValue>,
     isSameValue: (a: TValue | null, b: TValue | null) => boolean,
 ) {
-    const internalOpen = ref(false)
-    const controlledOpen = computed(() => toValue(options.openProp))
     const interactionBlocked = computed(() => Boolean(toValue(options.disabled) || toValue(options.readonly)))
-    const awaitingControlledClose = ref(false)
-    const open = computed({
-        get: () => !interactionBlocked.value && !awaitingControlledClose.value
-            && (controlledOpen.value ?? internalOpen.value),
-        set: (value: boolean) => {
-            if (awaitingControlledClose.value || (value && interactionBlocked.value)) return
-            if (controlledOpen.value === undefined) internalOpen.value = value
-            options.emitUpdateOpen?.(value)
-        },
-    })
-
     const getModelValue = () => toValue(options.modelValue) ?? null
     const displayValue: Ref<TValue | null> = shallowRef(getModelValue())
     const readonlyDisplayValue: DeepReadonly<Ref<TValue | null>> = readonly(displayValue)
     let suppressCloseChange = false
 
-    watch([interactionBlocked, controlledOpen], ([blocked, controlled]) => {
-        // 父级确认关闭或解除绑定前，已取消的面板会保持关闭。
-        if (controlled !== true) awaitingControlledClose.value = false
-        if (controlled !== undefined) internalOpen.value = controlled && !awaitingControlledClose.value
-        if (!blocked || !internalOpen.value) return
-
-        displayValue.value = getModelValue()
-        suppressCloseChange = true
-        awaitingControlledClose.value = controlled === true
-        internalOpen.value = false
-        options.emitUpdateOpen?.(false)
-    }, { immediate: true })
+    const { open, panelBlocked } = useSelectionOpen({
+        openProp: options.openProp,
+        disabled: interactionBlocked,
+        emitUpdateOpen: options.emitUpdateOpen,
+        onCancel: () => {
+            displayValue.value = getModelValue()
+            suppressCloseChange = true
+        },
+    })
 
     watch(open, (isOpen) => {
         if (isOpen) {
@@ -71,7 +56,7 @@ export function useDatePickerSelection<TValue extends Date | readonly [Date, Dat
     })
 
     function handlePanelUpdate(value: TValue | null) {
-        if (interactionBlocked.value || awaitingControlledClose.value) return
+        if (panelBlocked.value) return
         displayValue.value = value
         // 面板清除后会补发一次空值更新。重新选值后，关闭面板时再比较当前值。
         if (value !== null) suppressCloseChange = false
@@ -88,11 +73,11 @@ export function useDatePickerSelection<TValue extends Date | readonly [Date, Dat
     }
 
     function handlePanelConfirm(value: TValue | null) {
-        if (!awaitingControlledClose.value && commitSelection(value)) open.value = false
+        if (!panelBlocked.value && commitSelection(value)) open.value = false
     }
 
     function handlePanelClear() {
-        if (!awaitingControlledClose.value) commitSelection(null)
+        if (!panelBlocked.value) commitSelection(null)
     }
 
     function handleClearClick(event: Event) {

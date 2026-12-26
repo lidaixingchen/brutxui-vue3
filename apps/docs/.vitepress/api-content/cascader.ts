@@ -19,7 +19,7 @@ const content = {
                 maxDisplay: ['多选时触发器最多直接显示的路径数量，超出后显示当前可匹配的选中路径总数。', 'In multiple mode, the maximum number of paths shown directly in the trigger. Above this limit, the trigger shows the total number of currently matching selected paths.'],
                 size: ['设置触发器按钮的尺寸变体。', 'Sets the trigger button size variant.'],
                 placeholder: ['当前没有可匹配的选中路径时，触发器显示的文字。', 'Text shown in the trigger when no selected path matches the current options.'],
-                disabled: ['禁用选择器及下拉面板的用户交互。', 'Disables user interaction with the select trigger and dropdown panel.'],
+                disabled: ['禁用选择器并关闭下拉面板。恢复可用时保持关闭。', 'Disables the cascader and closes its dropdown. The dropdown stays closed when the cascader is enabled again.'],
                 id: ['原生触发按钮的 DOM ID，可通过 Label 的 for 属性关联可见名称。', 'The DOM ID of the native trigger button, allowing a visible label to be associated through its for attribute.'],
                 dropdownClass: ['追加到级联下拉面板的 CSS 类。', 'CSS classes added to the cascader dropdown panel.'],
                 class: ['追加到选择器触发按钮的 CSS 类。', 'CSS classes added to the select trigger button.'],

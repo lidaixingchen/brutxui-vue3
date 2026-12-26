@@ -13,6 +13,8 @@ export interface SelectProps {
     placeholder?: string
     /** 选项列表为空时的提示。 */
     emptyText?: string
+    open?: boolean
+    defaultOpen?: boolean
     disabled?: boolean
     required?: boolean
     name?: string

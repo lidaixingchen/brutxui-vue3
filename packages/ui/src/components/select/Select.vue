@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils'
 import { brutalDestructiveTextClasses } from '@/lib/semantic-text-variants'
 import { useElementRtl } from '@/lib/element-direction'
 import { useNativeFormReset } from '@/lib/native-form-reset'
+import { useSelectionOpen } from '@/composables/useSelectionOpen'
 import { useLocale } from '@/composables/useLocale'
 import type { SelectProps, SelectOption } from './types'
 
@@ -19,6 +20,8 @@ const {
     groupLabel = undefined,
     placeholder = undefined,
     emptyText = undefined,
+    open: parentOpen = undefined,
+    defaultOpen = false,
     disabled = false,
     required = false,
     name = undefined,
@@ -45,7 +48,15 @@ defineOptions({ inheritAttrs: false })
 
 const emit = defineEmits<{
     'update:modelValue': [value: string | undefined]
+    'update:open': [value: boolean]
 }>()
+
+const { open } = useSelectionOpen({
+    openProp: () => parentOpen,
+    defaultOpen,
+    disabled: () => disabled,
+    emitUpdateOpen: value => emit('update:open', value),
+})
 
 const instance = getCurrentInstance()
 function readControlledValue() {
@@ -207,6 +218,7 @@ const nativeValidationClasses = computed(() => cn('mt-1 text-sm', brutalDestruct
 <template>
     <SelectRoot
         v-bind="$attrs"
+        v-model:open="open"
         :dir="direction"
         :model-value="currentValue"
         :name="name"

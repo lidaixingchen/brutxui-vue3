@@ -11,7 +11,9 @@ const content = {
                 groupLabel: { zh: '从每组首个选项读取分组标题的字段名；未设置或该字段缺失时使用 groupField 对应的分组值。', en: 'The field on the first option of each group used as its heading; when omitted or absent, the groupField value is used.' },
                 placeholder: { zh: '尚未选择选项时显示的占位文字；未提供时使用当前语言的 select.placeholder 文案。', en: 'Placeholder text shown before an option is selected; when omitted, the localized select.placeholder message is used.' },
                 emptyText: { zh: '一体化列表为空时的提示，默认使用当前语言的 select.emptyText。', en: 'Message for an empty options list. Defaults to the localized select.emptyText message.' },
-                disabled: { zh: '禁用选择器根状态以及默认触发器。', en: 'Disables the select root state and its built-in trigger.' },
+                open: { zh: '受控的下拉面板展开状态。使用 v-model:open 回写展开或关闭请求。', en: 'Controls the dropdown. Use v-model:open to apply requests to open or close it.' },
+                defaultOpen: { zh: '设置由组件管理开关时的初始展开状态。', en: 'Sets the initial open state of an uncontrolled dropdown.' },
+                disabled: { zh: '禁用选择器并关闭下拉面板。恢复可用时保持关闭。', en: 'Disables the select and closes its dropdown. The dropdown stays closed when the select is enabled again.' },
                 required: { zh: '将选择器标记为必填；一体化触发器在 required 为真时不显示清除操作。', en: 'Marks the select as required; the unified trigger hides its clear action while required is true.' },
                 name: { zh: '传递给 SelectRoot 的表单字段名称。', en: 'The form field name passed to SelectRoot.' },
                 id: { zh: '默认触发器的 DOM ID；自定义 trigger 插槽时由插槽内容自行提供 ID。', en: 'The DOM ID for the built-in trigger. With a custom trigger slot, the slot content supplies its own ID.' },
@@ -29,6 +31,7 @@ const content = {
                 modelValue: { zh: '当前选中的字符串值，通过 v-model 受控绑定；未选择时可为 undefined。', en: 'The currently selected string value, controlled with v-model; it may be undefined when nothing is selected.' },
             },
             events: {
+                'update:open': { zh: '请求更改展开状态时触发。禁用已展开的面板会请求关闭一次。', en: 'Emitted when the dropdown requests a state change. Disabling an open dropdown requests a single close.' },
                 'update:modelValue': { zh: '选择值变化时发出新值；在默认清除操作中发出 undefined。', en: 'Emits the new value when the selection changes; the built-in clear action emits undefined.' },
             },
             slots: {

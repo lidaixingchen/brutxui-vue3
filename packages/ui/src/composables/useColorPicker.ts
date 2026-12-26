@@ -1,4 +1,5 @@
 import { ref, readonly, computed, watch, toValue, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
+import { useSelectionOpen } from './useSelectionOpen'
 import { formatColor, parseColor } from '../lib/color'
 import type { ColorPickerFormat } from '../components/color-picker/types'
 
@@ -30,29 +31,12 @@ export interface UseColorPickerReturn {
 }
 
 export function useColorPicker(options: UseColorPickerOptions): UseColorPickerReturn {
-    const internalOpen = ref(false)
-    const controlledOpen = computed(() => toValue(options.openProp))
     const disabled = computed(() => Boolean(toValue(options.disabled)))
-    const awaitingControlledClose = ref(false)
-    const requestedOpen = computed(() => controlledOpen.value ?? internalOpen.value)
-    const panelBlocked = computed(() => disabled.value || awaitingControlledClose.value)
-    const open = computed<boolean>({
-        get: () => !panelBlocked.value && requestedOpen.value,
-        set: (val) => {
-            if (panelBlocked.value) return
-            if (controlledOpen.value === undefined) internalOpen.value = val
-            options.emitUpdateOpen?.(val)
-        },
+    const { open, panelBlocked } = useSelectionOpen({
+        openProp: options.openProp,
+        disabled,
+        emitUpdateOpen: options.emitUpdateOpen,
     })
-
-    watch([disabled, controlledOpen], ([isDisabled, controlled]) => {
-        // 父级确认关闭或解除绑定前，已取消的面板保持关闭。
-        if (controlled !== true) awaitingControlledClose.value = false
-        if (!isDisabled || awaitingControlledClose.value || !requestedOpen.value) return
-        awaitingControlledClose.value = controlled === true
-        internalOpen.value = false
-        options.emitUpdateOpen?.(false)
-    }, { immediate: true })
 
     const displayValue = ref<string | null>(toValue(options.modelValue) || null)
     let committedValue = displayValue.value

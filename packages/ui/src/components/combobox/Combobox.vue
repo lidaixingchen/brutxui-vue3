@@ -17,6 +17,7 @@ import { provideCommandSelectionContext } from '../command/command-context'
 import Spinner from '../spinner/Spinner.vue'
 import { iconSizeVariants, type IconSize } from '@/lib/icon-size-variants'
 import { useLocale } from '@/composables/useLocale'
+import { useSelectionOpen } from '@/composables/useSelectionOpen'
 import { useSelectableTrigger } from '@/composables/useSelectableTrigger'
 import { useSelectionDisplayText } from '@/composables/useSelectionDisplayText'
 
@@ -79,17 +80,10 @@ const emit = defineEmits<{
     'create': [value: string]
 }>()
 
-const internalOpen = ref(false)
-// 受控/非受控统一：props.open 传入时为受控模式，get 读 props、set 只 emit update:open，
-// 关闭动作需父组件绑定 v-model:open 或监听 update:open 回写才生效（契约见文档 open 属性）
-const open = computed<boolean>({
-    get: () => props.open !== undefined ? props.open : internalOpen.value,
-    set: (val) => {
-        if (props.open === undefined) {
-            internalOpen.value = val
-        }
-        emit('update:open', val)
-    },
+const { open } = useSelectionOpen({
+    openProp: () => props.open,
+    disabled: () => props.disabled,
+    emitUpdateOpen: value => emit('update:open', value),
 })
 const searchQuery = ref('')
 

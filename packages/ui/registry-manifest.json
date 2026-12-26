@@ -271,7 +271,8 @@
       "useClearableSelection.ts",
       "useLocale.ts",
       "useSelectableTrigger.ts",
-      "useSelectionDisplayText.ts"
+      "useSelectionDisplayText.ts",
+      "useSelectionOpen.ts"
     ],
     "directives": [],
     "lib": [
@@ -376,7 +377,8 @@
     "composables": [
       "useLocale.ts",
       "useSelectableTrigger.ts",
-      "useSelectionDisplayText.ts"
+      "useSelectionDisplayText.ts",
+      "useSelectionOpen.ts"
     ],
     "directives": [],
     "lib": [
@@ -1072,7 +1074,8 @@
     ],
     "composables": [
       "useClearableSelection.ts",
-      "useLocale.ts"
+      "useLocale.ts",
+      "useSelectionOpen.ts"
     ],
     "directives": [],
     "lib": [
@@ -1426,7 +1429,8 @@
       "useClearableSelection.ts",
       "useLocale.ts",
       "useSelectableTrigger.ts",
-      "useSelectionDisplayText.ts"
+      "useSelectionDisplayText.ts",
+      "useSelectionOpen.ts"
     ],
     "directives": [],
     "lib": [

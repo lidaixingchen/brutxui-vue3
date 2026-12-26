@@ -139,6 +139,7 @@ export const API_CONTRACT: ApiContract = {
         { id: 'composable:useReducedMotion', source: 'src/composables/useReducedMotion.ts', owner: 'composable:useReducedMotion', layer: 'runtime/helper', public: true },
         { id: 'composable:useSelectableTrigger', source: 'src/composables/useSelectableTrigger.ts', owner: 'component:selection', layer: 'runtime/helper', public: false },
         { id: 'composable:useSelectionDisplayText', source: 'src/composables/useSelectionDisplayText.ts', owner: 'component:selection', layer: 'runtime/helper', public: false },
+        { id: 'composable:useSelectionOpen', source: 'src/composables/useSelectionOpen.ts', owner: 'component:selection', layer: 'runtime/helper', public: false },
         { id: 'composable:useStepper', source: 'src/composables/useStepper.ts', owner: 'composable:useStepper', layer: 'composite', public: true },
         { id: 'composable:useTheme', source: 'src/composables/useTheme.ts', owner: 'composable:useTheme', layer: 'runtime/helper', public: true },
         { id: 'composable:useThrottle', source: 'src/composables/useThrottle.ts', owner: 'composable:useThrottle', layer: 'runtime/helper', public: true },
