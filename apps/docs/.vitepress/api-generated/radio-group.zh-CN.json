@@ -23,7 +23,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/radio-group/RadioGroup.vue",
-            "line": 8
+            "line": 9
           },
           "origin": "declared",
           "required": false,
@@ -43,11 +43,38 @@
             "literals": [],
             "references": []
           },
-          "description": "传递给单选组原语的表单字段名称。",
+          "description": "提交所选值时使用的表单字段名。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/radio-group/RadioGroup.vue",
-            "line": 9
+            "line": 10
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aradio_2Dgroup_2FRadioGroup-props-required",
+          "name": "required",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "标记单选组为必填项。设置 name 后，原生校验会将焦点移到可用选项。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/radio-group/RadioGroup.vue",
+            "line": 11
           },
           "origin": "declared",
           "required": false,
@@ -74,7 +101,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/radio-group/RadioGroup.vue",
-            "line": 10
+            "line": 12
           },
           "origin": "declared",
           "required": false,
@@ -101,7 +128,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/radio-group/RadioGroup.vue",
-            "line": 11
+            "line": 13
           },
           "origin": "declared",
           "required": false,
@@ -125,7 +152,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/radio-group/RadioGroup.vue",
-            "line": 12
+            "line": 14
           },
           "origin": "declared",
           "required": false,
@@ -149,7 +176,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/radio-group/RadioGroup.vue",
-            "line": 14
+            "line": 16
           },
           "origin": "declared",
           "required": false,

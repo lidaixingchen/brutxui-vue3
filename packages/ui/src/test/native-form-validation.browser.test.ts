@@ -11,10 +11,13 @@ import Select from '@/components/select/Select.vue'
 import SelectContent from '@/components/select/SelectContent.vue'
 import SelectItem from '@/components/select/SelectItem.vue'
 import SelectTrigger from '@/components/select/SelectTrigger.vue'
+import Slider from '@/components/slider/Slider.vue'
 import Switch from '@/components/switch/Switch.vue'
 import TagsInput from '@/components/tags-input/TagsInput.vue'
 import TagsInputInput from '@/components/tags-input/TagsInputInput.vue'
 import Toggle from '@/components/toggle/Toggle.vue'
+import ToggleGroup from '@/components/toggle-group/ToggleGroup.vue'
+import ToggleGroupItem from '@/components/toggle-group/ToggleGroupItem.vue'
 
 const formId = 'required-fields'
 const name = 'choice'
@@ -39,6 +42,42 @@ function mountFields(fields: () => ReturnType<typeof h>[], external = false) {
 }
 
 describe('原生必填校验焦点', () => {
+    it('保留单选、标签和滑块的提交值，并只向辅助技术公开可见控件', async () => {
+        const tags = ref(['蓝色'])
+        const range = ref([20])
+        const { form } = mountFields(() => [
+            h(RadioGroup, { name, modelValue: 'a', ariaLabel: '选项' }, () =>
+                h(RadioGroupItem, { value: 'a', 'aria-label': 'A' })),
+            h(TagsInput, { name: 'tags', modelValue: tags.value }, () => h(TagsInputInput)),
+            h(Slider, { name: 'range', modelValue: range.value, ariaLabel: '区间' }),
+        ])
+        const exposed = () => form.querySelectorAll('input[data-hidden]:not([aria-hidden="true"])')
+        expect(exposed()).toHaveLength(0)
+        tags.value = ['绿色', '蓝色']
+        range.value = [30, 80]
+        await nextTick()
+        expect(exposed()).toHaveLength(0)
+        expect(Array.from(new FormData(form))).toEqual([
+            [name, 'a'], ['tags[0]', '绿色'], ['tags[1]', '蓝色'], ['range[0]', '30'], ['range[1]', '80'],
+        ])
+    })
+
+    it.each(['single', 'multiple'] as const)('切换组 %s 校验失败聚焦可用按钮，空格选择后可提交', async type => {
+        const { form, submit } = mountFields(() => [
+            h(ToggleGroup, { name, type, required: true }, () => [
+                h(ToggleGroupItem, { value: 'a', disabled: true }, () => 'A'),
+                h(ToggleGroupItem, { value: 'b' }, () => 'B'),
+            ]),
+        ])
+        form.requestSubmit()
+        const option = page.getByRole('button', { name: 'B' })
+        expect(document.activeElement).toBe(option.element())
+        await userEvent.keyboard(' ')
+        form.requestSubmit()
+        expect(submit).toHaveReturnedWith([[type === 'single' ? name : `${name}[0]`, 'b']])
+        expect(form.querySelector('input[data-hidden]:not([aria-hidden="true"])')).toBeNull()
+    })
+
     it.each([
         { control: Checkbox, role: 'checkbox', model: 'checked', value: 'on' },
         { control: Switch, role: 'switch', model: 'modelValue', value: 'on' },
@@ -99,6 +138,18 @@ describe('原生必填校验焦点', () => {
         expect(value()).toBe('27')
         form.requestSubmit()
         expect(submit).toHaveReturnedWith([[name, '27']])
+    })
+
+    it.each([true, false])('标签自定义外壳的必填校验定位到所属编辑框（外部表单 %s）', async external => {
+        const { form, submit } = mountFields(() => [
+            h(TagsInput, { name, asChild: true, required: true, form: external ? formId : undefined }, () =>
+                h('section', [h(TagsInputInput, { 'aria-label': '标签编辑框' })])),
+        ], external)
+        form.requestSubmit()
+        expect(document.activeElement).toBe(page.getByRole('textbox', { name: '标签编辑框' }).element())
+        await userEvent.keyboard('alpha,')
+        form.requestSubmit()
+        expect(submit).toHaveReturnedWith([[`${name}[0]`, 'alpha']])
     })
 
     it('标签草稿保持无效，分隔符确认后才提交标签', async () => {

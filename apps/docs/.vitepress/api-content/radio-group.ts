@@ -6,7 +6,8 @@ const content = {
         RadioGroup: {
             props: {
                 modelValue: { zh: '当前选中的字符串值，可通过 v-model 受控同步。', en: 'The currently selected string value, synchronized through a controlled v-model.' },
-                name: { zh: '传递给单选组原语的表单字段名称。', en: 'The form field name passed to the radio-group primitive.' },
+                name: { zh: '提交所选值时使用的表单字段名。', en: 'The form field name used to submit the selected value.' },
+                required: { zh: '标记单选组为必填项。设置 name 后，原生校验会将焦点移到可用选项。', en: 'Marks the group as required. With a name, native validation focuses an available option.' },
                 disabled: { zh: '禁用组内所有单选项。', en: 'Disables every radio item in the group.' },
                 orientation: { zh: '设置选项排列方向；vertical 为纵向，horizontal 为可换行的横向排列，默认纵向。', en: 'Sets item layout: vertical stacks items, while horizontal lays them out with wrapping; vertical is the default.' },
                 class: { zh: '追加到单选组根容器的 CSS 类。', en: 'Additional CSS classes applied to the radio-group root container.' },

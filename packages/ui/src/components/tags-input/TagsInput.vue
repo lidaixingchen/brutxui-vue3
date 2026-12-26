@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { TagsInputRoot, type TagsInputRootProps, type TagsInputRootEmits, useForwardPropsEmits } from 'reka-ui'
+import { TagsInputRoot, type TagsInputRootProps, type TagsInputRootEmits, useForwardExpose, useForwardPropsEmits } from 'reka-ui'
 import { computed } from 'vue'
+import { NativeFormFields } from '@/lib/native-form-fields'
 import { cn } from '@/lib/utils'
-import { focusNativeFormControl, isRekaProxyFocus } from '@/lib/native-form-focus'
+import { focusNativeFormControl } from '@/lib/native-form-focus'
 import { useLocale } from '@/composables/useLocale'
 import { useTagRemoval } from './tags-input-removal'
 import { provideTagsInputLabel } from './tags-input-context'
@@ -11,12 +12,13 @@ const props = defineProps<TagsInputRootProps & { class?: string; ariaLabel?: str
 const emit = defineEmits<TagsInputRootEmits>()
 
 const { t } = useLocale()
+const { forwardRef, currentElement } = useForwardExpose()
 
 const resolvedAriaLabel = computed(() => props.ariaLabel ?? t('tagsInput.label'))
 provideTagsInputLabel(resolvedAriaLabel)
 
 const delegatedProps = computed(() => {
-    const { class: _, ariaLabel: __, ...delegated } = props
+    const { class: _class, ariaLabel: _ariaLabel, name: _name, ...delegated } = props
     return delegated
 })
 
@@ -30,24 +32,35 @@ const classes = computed(() =>
     )
 )
 function onProxyFocus(event: FocusEvent) {
-    if (!isRekaProxyFocus(event)) return
-    const root = event.currentTarget
-    const input = root.querySelector<HTMLElement>('input[data-tags-input-control]:not(:disabled)')
-        ?? root.querySelector<HTMLElement>('input:is(:not([type]),[type="text"],[type="search"]):not([data-hidden]):not(:disabled)')
+    if (!(event.target instanceof HTMLInputElement)) return
+    // asChild 允许提交字段与自定义根元素并列，编辑框始终从当前根内查找。
+    const root = currentElement.value
+    const input = root?.querySelector<HTMLElement>('input[data-tags-input-control]:not(:disabled)')
+        ?? root?.querySelector<HTMLElement>('input:is(:not([type]),[type="text"],[type="search"]):not([data-hidden]):not(:disabled)')
     focusNativeFormControl(event.target, input ?? root)
 }
 </script>
 
 <template>
     <TagsInputRoot
+        :ref="forwardRef"
+        v-slot="{ modelValue: tags }"
         v-bind="forwarded"
         role="group"
         :class="classes"
         :aria-label="resolvedAriaLabel"
         :aria-disabled="props.disabled || undefined"
-        @focus.capture="onProxyFocus"
         @click.capture="trackClick"
     >
         <TagCollection><slot /></TagCollection>
+        <NativeFormFields
+            v-if="name"
+            :name="name"
+            :value="tags"
+            :form="$attrs.form"
+            :required="required"
+            :disabled="disabled"
+            @focus="onProxyFocus"
+        />
     </TagsInputRoot>
 </template>

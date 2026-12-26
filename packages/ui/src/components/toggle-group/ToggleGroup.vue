@@ -2,6 +2,7 @@
 import { computed, provide } from 'vue'
 import { ToggleGroupRoot, VisuallyHidden } from 'reka-ui'
 import { type VariantProps } from 'class-variance-authority'
+import { focusNativeFormControl, isRekaProxyFocus } from '@/lib/native-form-focus'
 import { cn } from '@/lib/utils'
 import { getFormValueEntries, useNativeFormReset, vNativeFormValue } from '@/lib/native-form-reset'
 import { hasSelectionValue } from '@/lib/selection-value'
@@ -88,6 +89,13 @@ function isValidSelection(value: typeof initialValue) {
     return hasSelectionValue(value) && (!props.name || !Array.isArray(value) || value.every(Boolean))
 }
 
+function onProxyFocus(event: FocusEvent) {
+    if (!isRekaProxyFocus(event)) return
+    const root = event.currentTarget
+    const option = root.querySelector<HTMLElement>('[aria-pressed]:not(:disabled):not([data-disabled])')
+    focusNativeFormControl(event.target, option ?? root)
+}
+
 const classes = computed(() =>
     cn(
         'flex items-center justify-center gap-1.5',
@@ -112,6 +120,7 @@ provide(toggleGroupKey, {
         :name="undefined"
         :required="required"
         :class="classes"
+        @focus.capture="onProxyFocus"
         @update:model-value="handleUpdateModelValue"
         @vue:mounted="bindFormReset"
         @vue:updated="bindFormReset"
@@ -123,6 +132,7 @@ provide(toggleGroupKey, {
             v-native-form-value="field.state"
             as="input"
             feature="fully-hidden"
+            aria-hidden="true"
             :type="field.type"
             :form="$attrs.form"
             :name="field.name"
@@ -136,6 +146,7 @@ provide(toggleGroupKey, {
             v-native-form-value="{ current: isValidSelection(selectedValue), initial: isValidSelection(resetValue) }"
             as="input"
             feature="fully-hidden"
+            aria-hidden="true"
             type="checkbox"
             :form="$attrs.form"
             :checked="isValidSelection(selectedValue)"

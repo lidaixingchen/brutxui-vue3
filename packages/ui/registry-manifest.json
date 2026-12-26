@@ -1027,6 +1027,7 @@
     "directives": [],
     "lib": [
       "form-toggle-base.ts",
+      "native-form-fields.ts",
       "native-form-focus.ts"
     ]
   },
@@ -1195,6 +1196,7 @@
     "lib": [
       "env.ts",
       "floating-content-variants.ts",
+      "native-form-fields.ts",
       "overlay-layer.ts"
     ]
   },
@@ -1315,6 +1317,7 @@
     "directives": [],
     "lib": [
       "brutal-interaction-variants.ts",
+      "native-form-fields.ts",
       "native-form-focus.ts"
     ]
   },
@@ -1392,6 +1395,7 @@
     "composables": [],
     "directives": [],
     "lib": [
+      "native-form-focus.ts",
       "native-form-reset.ts",
       "selection-value.ts"
     ]

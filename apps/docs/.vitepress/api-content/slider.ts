@@ -6,6 +6,8 @@ const content = {
         Slider: {
             props: {
                 modelValue: { zh: '当前滑块值数组；单值数组渲染一个滑块，双值数组用于范围滑块，可用 `v-model` 受控。', en: 'The current slider values. One value renders a single thumb; two values create a range slider. Supports controlled `v-model`.' },
+                name: { zh: '表单字段名前缀。各滑块值按 name[0]、name[1] 的顺序提交。', en: 'Form field prefix. Thumb values are submitted in order as name[0], name[1], and so on.' },
+                required: { zh: '将具名的滑块值标记为原生表单必填项。空数组使用 min 作为当前值。', en: 'Marks named slider fields as required. An empty array uses min as its current value.' },
                 min: { zh: '可选的最小值，也是空值数组的回退值。', en: 'The minimum value and the fallback value when the model array is empty.' },
                 max: { zh: '可选的最大值。', en: 'The maximum permitted value.' },
                 step: { zh: '键盘或指针调整数值时使用的步长。', en: 'The increment used when adjusting the value by keyboard or pointer.' },

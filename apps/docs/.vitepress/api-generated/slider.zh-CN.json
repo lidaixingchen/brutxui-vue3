@@ -23,7 +23,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/slider/Slider.vue",
-            "line": 27
+            "line": 28
           },
           "origin": "declared",
           "required": false,
@@ -43,6 +43,73 @@
           }
         },
         {
+          "id": "api-component_3Aslider_2FSlider-props-name",
+          "name": "name",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "表单字段名前缀。各滑块值按 name[0]、name[1] 的顺序提交。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/slider/Slider.vue",
+            "line": 29
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/slider/Slider.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Aslider_2FSlider-props-required",
+          "name": "required",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "将具名的滑块值标记为原生表单必填项。空数组使用 min 作为当前值。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/slider/Slider.vue",
+            "line": 30
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "false",
+              "source": {
+                "file": "packages/ui/src/components/slider/Slider.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "false"
+            }
+          }
+        },
+        {
           "id": "api-component_3Aslider_2FSlider-props-min",
           "name": "min",
           "kind": "props",
@@ -55,7 +122,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/slider/Slider.vue",
-            "line": 28
+            "line": 31
           },
           "origin": "declared",
           "required": false,
@@ -87,7 +154,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/slider/Slider.vue",
-            "line": 29
+            "line": 32
           },
           "origin": "declared",
           "required": false,
@@ -119,7 +186,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/slider/Slider.vue",
-            "line": 30
+            "line": 33
           },
           "origin": "declared",
           "required": false,
@@ -154,7 +221,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/slider/Slider.vue",
-            "line": 31
+            "line": 34
           },
           "origin": "declared",
           "required": false,
@@ -186,7 +253,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/slider/Slider.vue",
-            "line": 32
+            "line": 35
           },
           "origin": "declared",
           "required": false,
@@ -218,7 +285,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/slider/Slider.vue",
-            "line": 33
+            "line": 36
           },
           "origin": "declared",
           "required": false,
@@ -250,7 +317,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/slider/Slider.vue",
-            "line": 34
+            "line": 37
           },
           "origin": "declared",
           "required": false,
@@ -282,7 +349,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/slider/Slider.vue",
-            "line": 35
+            "line": 38
           },
           "origin": "declared",
           "required": false,
@@ -319,7 +386,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/slider/Slider.vue",
-            "line": 36
+            "line": 39
           },
           "origin": "declared",
           "required": false,
@@ -358,7 +425,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/slider/Slider.vue",
-            "line": 37
+            "line": 40
           },
           "origin": "declared",
           "required": false,
@@ -394,7 +461,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/slider/Slider.vue",
-            "line": 38
+            "line": 41
           },
           "origin": "declared",
           "required": false,
@@ -429,7 +496,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/slider/Slider.vue",
-            "line": 39
+            "line": 42
           },
           "origin": "declared",
           "required": false,
@@ -461,7 +528,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/slider/Slider.vue",
-            "line": 40
+            "line": 43
           },
           "origin": "declared",
           "required": false,
@@ -496,7 +563,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/slider/Slider.vue",
-            "line": 41
+            "line": 44
           },
           "origin": "declared",
           "required": false,
@@ -528,7 +595,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/slider/Slider.vue",
-            "line": 42
+            "line": 45
           },
           "origin": "declared",
           "required": false,
@@ -577,7 +644,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/slider/Slider.vue",
-            "line": 74
+            "line": 79
           },
           "origin": "declared",
           "nullable": false,
@@ -596,7 +663,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/slider/Slider.vue",
-            "line": 75
+            "line": 80
           },
           "origin": "declared",
           "nullable": false,

@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RadioGroupRoot } from 'reka-ui'
+import { NativeFormFields } from '@/lib/native-form-fields'
 import { cn } from '@/lib/utils'
 import { focusNativeFormControl, isRekaProxyFocus } from '@/lib/native-form-focus'
 
 interface RadioGroupProps {
     modelValue?: string
     name?: string
+    required?: boolean
     disabled?: boolean
     orientation?: 'horizontal' | 'vertical'
     class?: string
@@ -34,8 +36,9 @@ function onProxyFocus(event: FocusEvent) {
 
 <template>
     <RadioGroupRoot
+        v-slot="{ modelValue: selection }"
         :model-value="modelValue"
-        :name="name"
+        :required="required"
         :disabled="disabled"
         :orientation="orientation"
         :aria-label="ariaLabel"
@@ -44,5 +47,13 @@ function onProxyFocus(event: FocusEvent) {
         @update:model-value="(val) => { if (typeof val === 'string') emit('update:modelValue', val) }"
     >
         <slot />
+        <NativeFormFields
+            v-if="name"
+            :name="name"
+            :value="selection"
+            :form="$attrs.form"
+            :required="required"
+            :disabled="disabled"
+        />
     </RadioGroupRoot>
 </template>

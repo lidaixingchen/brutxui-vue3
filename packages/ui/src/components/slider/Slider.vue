@@ -8,6 +8,7 @@ import {
     SliderThumb as SliderThumbPrimitive,
     useDirection,
 } from 'reka-ui'
+import { NativeFormFields } from '@/lib/native-form-fields'
 import { cn } from '@/lib/utils'
 import SliderTooltip from './SliderTooltip.vue'
 import {
@@ -25,6 +26,8 @@ type SliderThumbVariantProps = VariantProps<typeof sliderThumbVariants>
 
 interface SliderProps {
     modelValue?: number[]
+    name?: string
+    required?: boolean
     min?: number
     max?: number
     step?: number
@@ -44,6 +47,8 @@ interface SliderProps {
 
 const props = withDefaults(defineProps<SliderProps>(), {
     modelValue: undefined,
+    name: undefined,
+    required: false,
     min: 0,
     max: 100,
     step: 1,
@@ -251,6 +256,15 @@ function thumbValueText(index: number): string | undefined {
                 :anchor="activeThumb.element"
                 :orientation="orientation"
                 :value="slotValues[activeThumb.index]"
+            />
+            <NativeFormFields
+                v-if="name"
+                :name="name"
+                :value="slotValues"
+                :form="attrs.form"
+                :required="required"
+                :disabled="disabled"
+                :step="step"
             />
         </template>
     </SliderRootPrimitive>
