@@ -778,7 +778,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-select/TreeSelect.vue",
-            "line": 414
+            "line": 419
           },
           "origin": "declared",
           "nullable": false,
@@ -803,7 +803,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-select/TreeSelect.vue",
-            "line": 415
+            "line": 420
           },
           "origin": "declared",
           "nullable": false,
@@ -822,7 +822,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-select/TreeSelect.vue",
-            "line": 416
+            "line": 421
           },
           "origin": "declared",
           "nullable": false,
@@ -841,7 +841,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-select/TreeSelect.vue",
-            "line": 417
+            "line": 422
           },
           "origin": "declared",
           "nullable": false,

@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { computed, useId, type Component } from 'vue'
 import { TriangleAlert } from '@lucide/vue'
-import { requestAnimationFrame, scrollIntoView } from '@/lib/env'
 import { getTabStops } from '@/lib/tab-stops'
-import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
+import { cn } from '@/lib/utils'
 import { useLocale } from '@/composables/useLocale'
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/popover'
 import { Button } from '@/components/button'
@@ -46,8 +45,7 @@ const titleId = `popconfirm-title-${uid}`
 const descId = `popconfirm-desc-${uid}`
 
 const contentClasses = computed(() => cn(
-    'max-w-[var(--reka-popover-content-available-width,100vw)] scroll-py-2 max-sm:p-3',
-    FOCUS_RING_CLASSES,
+    'max-w-[var(--reka-popover-content-available-width,100vw)] max-sm:p-3',
     props.class
 ))
 
@@ -61,36 +59,17 @@ function handleOpenAutoFocus(event: Event) {
     if (onlyDestructive || panel.scrollHeight > panel.clientHeight) {
         event.preventDefault()
         panel.focus({ preventScroll: true })
-        return
     }
-
-    // 定位完成后才有可用高度。初始按钮若落到滚动区下方，先让用户从标题开始阅读。
-    requestAnimationFrame(() => {
-        const active = panel.ownerDocument.activeElement
-        if (!active || active !== panel.querySelector('button')) return
-        if (active.getBoundingClientRect().bottom > panel.getBoundingClientRect().bottom) {
-            panel.focus({ preventScroll: true })
-        }
-    })
 }
 
 function handleTab(event: KeyboardEvent) {
-    if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return
-    const panel = event.currentTarget as HTMLElement
-    if (!event.defaultPrevented) {
-        const stops = getTabStops(panel)
-        const current = stops.indexOf(event.target as HTMLElement)
-        const next = event.shiftKey ? stops[current - 1] ?? stops.at(-1) : stops[current + 1] ?? stops[0]
-        if (!next) return
-        event.preventDefault()
-        next.focus({ preventScroll: true })
-    }
-
-    // FocusScope 在首尾循环时已移动焦点，并保留了原滚动位置。
-    const active = panel.ownerDocument.activeElement
-    if (active && active !== panel && panel.contains(active) && panel.scrollHeight > panel.clientHeight) {
-        scrollIntoView(active, { block: 'nearest', inline: 'nearest', behavior: 'instant' })
-    }
+    if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return
+    const stops = getTabStops(event.currentTarget as HTMLElement)
+    const current = stops.indexOf(event.target as HTMLElement)
+    const next = event.shiftKey ? stops[current - 1] ?? stops.at(-1) : stops[current + 1] ?? stops[0]
+    if (!next) return
+    event.preventDefault()
+    next.focus({ preventScroll: true })
 }
 
 function handleConfirm() {

@@ -255,6 +255,11 @@ function getSearchInput() {
     return contentRef.value?.querySelector<HTMLInputElement>('input[type="text"]') ?? null
 }
 
+// 搜索框和可导航节点都缺席时，触发器继续接收空态翻页和数据到达后的方向键。
+function handleOpenAutoFocus(event: Event) {
+    if (!props.searchable && !visibleFocusableNodes.value.length) event.preventDefault()
+}
+
 function handleTriggerKeydown(event: KeyboardEvent) {
     if (props.disabled) return
     if (event.key === 'Enter' || event.key === ' ') {
@@ -460,7 +465,7 @@ const emptyClasses = computed(() => cn(
                 </button>
             </PopoverTrigger>
         </SelectionControl>
-        <PopoverContent v-bind="panelName" :class="contentClasses" align="start">
+        <PopoverContent v-bind="panelName" :class="contentClasses" align="start" @open-auto-focus="handleOpenAutoFocus">
             <div ref="contentRef" class="flex min-h-0 flex-col">
                 <!-- 搜索框 -->
                 <div v-if="searchable" class="shrink-0 border-b-3 border-brutal px-2 py-[max(--spacing(1),var(--brutx-search-gap))]">

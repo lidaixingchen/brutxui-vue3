@@ -8,7 +8,7 @@ import {
     injectPopoverRootContext,
 } from 'reka-ui'
 import { cn } from '@/lib/utils'
-import { getMutationObserverCtor } from '@/lib/env'
+import { getMutationObserverCtor, requestAnimationFrame, scrollIntoView } from '@/lib/env'
 import { floatingContentSideOffsets } from '@/lib/floating-content-variants'
 import { popoverContentVariants } from './popover-variants'
 import { useFloatingOverlay } from '@/lib/overlay-layer'
@@ -94,6 +94,39 @@ watch([rootContext.triggerElement, rootContext.open], ([element, open], _, onCle
 const contentRef = useTemplateRef<ComponentPublicInstance>('content')
 const hasContentLabel = ref(false)
 
+// FocusScope 的定位外框不能接收焦点。等待原语完成首项聚焦，再按面板的实际高度决定阅读起点。
+function handleOpenAutoFocus(event: Event) {
+    const root = event.target as HTMLElement
+    const previous = root.ownerDocument.activeElement
+    requestAnimationFrame(() => {
+        const panel = contentRef.value?.$el
+        if (event.defaultPrevented || !rootContext.open.value || !(panel instanceof HTMLElement) || !root.contains(panel)) return
+        const active = panel.ownerDocument.activeElement
+        if (active === previous || (active && panel.contains(active) && clippedByPanel(panel, active))) {
+            panel.focus({ preventScroll: true })
+        }
+    })
+}
+
+function clippedByPanel(panel: HTMLElement, item: Element) {
+    if (panel === item || panel.scrollHeight <= panel.clientHeight) return false
+    const top = panel.getBoundingClientRect().top + panel.clientTop
+    const bounds = item.getBoundingClientRect()
+    return bounds.top < top || bounds.bottom > top + panel.clientHeight
+}
+
+// 首尾循环时原语保留滚动位置，需在定位完成后显示当前键盘焦点。
+function revealFocus(event: FocusEvent) {
+    const panel = event.currentTarget as HTMLElement
+    const item = event.target as Element
+    if (item === panel || !item.matches(':focus-visible')) return
+    requestAnimationFrame(() => {
+        if (panel.ownerDocument.activeElement === item && clippedByPanel(panel, item)) {
+            scrollIntoView(item, { block: 'nearest', inline: 'nearest', behavior: 'instant' })
+        }
+    })
+}
+
 watch(contentRef, (component, _, onCleanup) => {
     hasContentLabel.value = false
     contentId.value = undefined
@@ -165,6 +198,8 @@ const classes = computed(() =>
             :collision-padding="collisionPadding"
             :class="classes"
             :style="[overlayLayerStyle, $attrs.style]"
+            @open-auto-focus="handleOpenAutoFocus"
+            @focusin="revealFocus"
         >
             <ContentElement
                 :id="$attrs.id ?? rootContext.contentId"

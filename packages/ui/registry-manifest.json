@@ -965,7 +965,6 @@
     ],
     "directives": [],
     "lib": [
-      "env.ts",
       "tab-stops.ts"
     ]
   },

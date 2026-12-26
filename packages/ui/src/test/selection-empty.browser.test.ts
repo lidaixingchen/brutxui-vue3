@@ -58,13 +58,16 @@ it.each(['TreeSelect', 'Cascader'])('%s 空结果与控件关联，翻页浏览�
 })
 
 it.each([
-    { key: 'ArrowDown', item: 'a' },
-    { key: 'ArrowUp', item: 'b' },
-])('树选择器关闭搜索时，异步数据加载后按 $key 进入对应节点', async ({ key, item }) => {
+    { key: 'ArrowDown', item: 'a', pending: '空列表' },
+    { key: 'ArrowUp', item: 'b', pending: '空列表' },
+    { key: 'ArrowDown', item: 'a', pending: '禁用项' },
+    { key: 'ArrowUp', item: 'b', pending: '禁用项' },
+])('树选择器关闭搜索时从$pending恢复，按 $key 进入对应节点', async ({ key, item, pending }) => {
+    const initial = pending === '空列表' ? [] : options.map(option => ({ ...option, disabled: true }))
     const loaded = ref(false)
     const update = vi.fn()
     const wrapper = mount(defineComponent(() => () => h(TreeSelect, {
-        nodes: loaded.value ? options : [],
+        nodes: loaded.value ? options : initial,
         searchable: false,
         'onUpdate:modelValue': update,
     })))
@@ -72,10 +75,12 @@ it.each([
     const trigger = wrapper.element.querySelector<HTMLElement>('[role="combobox"]')!
     trigger.focus()
     await userEvent.keyboard('{Enter}')
-    await expect.element(page.getByRole('status')).toBeVisible()
+    const pendingContent = pending === '空列表' ? page.getByRole('status') : page.getByRole('treeitem').first()
+    await expect.element(pendingContent).toBeVisible()
+    await new Promise(requestAnimationFrame)
     expect(document.activeElement).toBe(trigger)
     loaded.value = true
-    await expect.element(page.getByRole('treeitem').first()).toBeVisible()
+    await expect.element(page.getByRole('treeitem').first()).toBeEnabled()
     await userEvent.keyboard(`{Shift>}{${key}}{/Shift}`)
     expect(document.activeElement).toBe(trigger)
     await userEvent.keyboard(`{${key}}`)
@@ -84,6 +89,7 @@ it.each([
     expect(update).toHaveBeenCalledExactlyOnceWith(item)
     await expect.element(trigger).toHaveFocus()
 })
+
 it('树选择器自定义列表宽度受面板约束，提示和选项交替使用列表样式', async () => {
     const loaded = ref(false)
     const wrapper = mount(defineComponent(() => () => h('div', { style: { width: '12rem' } }, [
