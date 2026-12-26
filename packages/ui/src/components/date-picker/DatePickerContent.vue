@@ -58,6 +58,7 @@ function focusPanel(event: Event) {
 
 <template>
     <PopoverContent
+        data-slot="date-picker-content"
         :class="classes"
         :data-brutx-calendar-compact="prioritizePanel || undefined"
         align="start"

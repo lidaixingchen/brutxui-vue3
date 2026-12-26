@@ -8,3 +8,54 @@
 [data-brutx-calendar-compact] .brutx-calendar .vc-header {
     margin-top: 0;
 }
+
+/* 浮层压缩可用高度时，月份标题留在网格外，日期行共享一个滚动区域。 */
+[data-slot="date-picker-content"] .brutx-calendar {
+    display: flex;
+    flex-direction: column;
+}
+
+[data-slot="date-picker-content"] .vc-container {
+    min-height: 0;
+}
+
+[data-slot="date-picker-content"] :is(.vc-pane-container, .vc-pane-layout) {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+}
+
+[data-slot="date-picker-content"] .vc-pane {
+    display: flex;
+    min-height: 0;
+    flex-direction: column;
+}
+
+[data-slot="date-picker-content"] .vc-pane .vc-header {
+    flex-shrink: 0;
+}
+
+/* 滚动对齐预留星期栏高度，方向键移到首行时焦点环仍完整可见。 */
+[data-slot="date-picker-content"] .vc-weeks {
+    --brutx-calendar-weekday-height: 1.5rem;
+    overflow-y: auto;
+    padding-top: 0;
+    scroll-padding-block-start: var(--brutx-calendar-weekday-height);
+}
+
+[data-slot="date-picker-content"] .vc-weekdays {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    height: var(--brutx-calendar-weekday-height);
+    background: var(--brutal-bg, #ffffff);
+}
+
+[data-slot="date-picker-content"] .vc-weekday {
+    display: grid;
+    align-items: center;
+    padding-block: 0;
+}
+
+[data-slot="date-picker-content"] .vc-week {
+    isolation: isolate;
+}

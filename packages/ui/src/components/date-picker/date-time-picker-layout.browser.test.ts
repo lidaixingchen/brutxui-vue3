@@ -8,6 +8,7 @@ import DateTimePicker from './DateTimePicker.vue'
 
 const VIEWPORT_HEIGHT = 844
 const TRIGGER_TOP = 400
+const SIX_WEEK_MONTH = new Date(2026, 7, 1)
 const LAST_WEEK_DATE = new Date(2026, 4, 29)
 const VIEWPORT_WIDTHS = [390, 320] as const
 const SHORT_VIEWPORTS = [
@@ -88,7 +89,7 @@ describe('DateTimePicker available height', () => {
         wrapper = mount(defineComponent({
             setup: () => () => h('div', {
                 style: { position: 'absolute', top: `${TRIGGER_TOP}px`, left: '2rem', width: '15rem' },
-            }, [h(DateTimePicker)]),
+            }, [h(DateTimePicker, { modelValue: SIX_WEEK_MONTH })]),
         }))
         const trigger = wrapper.element.querySelector<HTMLButtonElement>('[role="combobox"]')!
         trigger.focus()
@@ -107,9 +108,16 @@ describe('DateTimePicker available height', () => {
 
         expect(positioner.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight)
         expect(confirm.getBoundingClientRect().bottom).toBeLessThanOrEqual(panel.getBoundingClientRect().bottom)
-        expect(calendar.scrollHeight).toBeGreaterThan(calendar.clientHeight)
-        calendar.scrollTop = calendar.scrollHeight
-        expect(calendar.scrollTop).toBeGreaterThan(0)
+        const weeks = calendar.querySelector<HTMLElement>('.vc-weeks')!
+        const header = calendar.querySelector<HTMLElement>('.vc-weekdays')!
+        const top = header.getBoundingClientRect().top
+        expect(weeks.scrollHeight).toBeGreaterThan(weeks.clientHeight)
+        weeks.scrollTop = weeks.scrollHeight
+        expect(weeks.scrollTop).toBeGreaterThan(0)
+        expect(header.getBoundingClientRect().top).toBeCloseTo(top, 0)
+        const last = Array.from(weeks.querySelectorAll<HTMLElement>('.vc-day.in-month .vc-day-content')).at(-1)!
+        const day = last.getBoundingClientRect()
+        expect(last.contains(document.elementFromPoint(day.x + day.width / 2, day.y + day.height / 2))).toBe(true)
         const confirmRect = confirm.getBoundingClientRect()
         expect(document.elementFromPoint(confirmRect.x + confirmRect.width / 2, confirmRect.y + confirmRect.height / 2))
             .toBe(confirm)

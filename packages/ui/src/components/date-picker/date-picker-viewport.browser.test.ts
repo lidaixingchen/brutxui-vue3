@@ -70,6 +70,32 @@ it.each(PICKERS)('$name 在横屏中央展开时看得见标题和当前选中�
     await expect.element(trigger).toHaveFocus()
 })
 
+it.each([DatePicker, DateTimePicker])('日期行滚动时月份和星期栏保持可见 %#', async component => {
+    await page.viewport(SHORT.width, SHORT.height)
+    const { panel } = await openPicker(component, true)
+    const title = panel.querySelector('.vc-title')!
+    const week = panel.querySelector('.vc-weekdays')!
+    const previous = panel.querySelector('.vc-prev')!
+    const confirm = page.getByRole('button', { name: '确认' }).element()
+    const controls = [title, week, previous, confirm]
+    const calendarVisible = () => controls.every(canHit) && hasVisibleFocus(panel)
+    await expect.poll(calendarVisible).toBe(true)
+    await Promise.allSettled(document.getAnimations()
+        .filter(animation => animation.effect?.getTiming().iterations !== Infinity)
+        .map(animation => animation.finished))
+    const heading = week.getBoundingClientRect().top
+    const day = () => document.activeElement?.textContent?.trim()
+    const first = day()
+    await userEvent.keyboard('{ArrowUp}{ArrowUp}{ArrowUp}{ArrowUp}')
+    await expect.poll(day).not.toBe(first)
+    expect(calendarVisible()).toBe(true)
+    expect(week.getBoundingClientRect().top).toBeCloseTo(heading, 0)
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}')
+    await expect.poll(day).toBe(first)
+    expect(calendarVisible()).toBe(true)
+    expect(week.getBoundingClientRect().top).toBeCloseTo(heading, 0)
+})
+
 it.each([...PICKERS, { name: '日期时间', component: DateTimePicker }])('$name 随视口高度调整位置，恢复空间后避开触发器', async ({ component }) => {
     const resizeErrors = recordResizeObserverErrors()
     await page.viewport(TALL.width, TALL.height)
