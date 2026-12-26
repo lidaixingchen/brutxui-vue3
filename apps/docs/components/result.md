@@ -39,21 +39,9 @@ import { Result } from 'brutx-ui-vue'
 
 ### 带有底部操作按钮
 
-利用默认或 `#extra` 插槽，添加跳转或重新提交的操作按钮。
+在 `#extra` 插槽中放入操作按钮。点击“重试”可把模拟超时切换为发送成功，点击“重置示例”可重新体验。
 
-```vue
-<template>
-    <Result
-        status="error"
-        title="网络连接失败"
-        sub-title="由于网关解析超时，数据未能成功上报，请修改后点击重试。"
-    >
-        <template #extra>
-            <button class="btn btn-primary" @click="retry">立即重试</button>
-        </template>
-    </Result>
-</template>
-```
+<<< @/.vitepress/examples/ResultRetry.vue
 
 ### 空状态
 

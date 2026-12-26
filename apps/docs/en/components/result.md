@@ -1,6 +1,6 @@
 ---
 title: Result
-description: Feedbacks and results page component using colored high-contrast status icons.
+description: Show success, errors, warnings, information and empty states with high-contrast icons.
 ---
 
 # Result
@@ -39,21 +39,9 @@ import { Result } from 'brutx-ui-vue'
 
 ### Action Controls
 
-Inject buttons inside the `#extra` slot layout to allow further navigation or retries.
+Use the `#extra` slot for actions. Retry changes the simulated timeout to a success. Select Reset to try again.
 
-```vue
-<template>
-    <Result
-        status="error"
-        title="Submission Failed"
-        sub-title="Gateway timeout occurred. Please modify settings and try submitting again."
-    >
-        <template #extra>
-            <button class="btn btn-primary" @click="retry">Retry Now</button>
-        </template>
-    </Result>
-</template>
-```
+<<< @/.vitepress/examples/ResultRetryEn.vue
 
 ### Empty State
 
