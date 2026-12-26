@@ -6,12 +6,45 @@ import ToggleGroup from '../toggle-group/ToggleGroup.vue'
 import ToggleGroupItem from '../toggle-group/ToggleGroupItem.vue'
 
 describe('Toggle 原生表单契约', () => {
+    it('切换表单字段绑定时保留按下状态和按钮焦点', async () => {
+        const state = reactive({ name: 'bold' })
+        const wrapper = mount({ render: () => h('form', [
+            h(Toggle, { name: state.name }, () => '加粗'),
+        ]) })
+        try {
+            const form = wrapper.element as HTMLFormElement
+            const button = () => form.querySelector('button')!
+            button().click()
+            button().focus()
+            state.name = ''
+            await nextTick()
+            expect(document.activeElement).toBe(button())
+            expect(form.querySelector('input')).toBeNull()
+            state.name = 'strong'
+            await nextTick()
+            expect(document.activeElement).toBe(button())
+            expect(new FormData(form).get('strong')).toBe('true')
+            button().blur()
+            state.name = ''
+            await nextTick()
+            expect(document.activeElement).not.toBe(button())
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
     it('未命名的必填控件也参与原生校验', async () => {
         const wrapper = mount({ render: () => h('form', [h(Toggle, { required: true }, () => '加粗')]) })
         try {
             const form = wrapper.element as HTMLFormElement
+            const button = form.querySelector('button')!
+            const proxy = form.querySelector('input')!
+            expect(proxy.form).toBe(form)
+            expect(button.contains(proxy)).toBe(false)
             expect(form.checkValidity()).toBe(false)
-            form.querySelector('button')!.click()
+            form.requestSubmit()
+            expect(document.activeElement).toBe(button)
+            button.click()
             await nextTick()
             expect(form.checkValidity()).toBe(true)
             expect(Array.from(new FormData(form).entries())).toEqual([])
