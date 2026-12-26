@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, ref } from 'vue'
 import { isInteractiveElement, useDialogGeometry } from './useDialogGeometry'
 
 function mockDOMRect(rect: { width: number; height: number; top: number; left: number; right: number; bottom: number }): DOMRect {
@@ -154,6 +154,29 @@ describe('useDialogGeometry', () => {
 
         result.setSize({ width: Infinity, height: 400 })
         expect(result.size.value).toEqual({ width: 500, height: 400 })
+    })
+
+    it('面板隐藏时保留尺寸并停止接收指针操作', () => {
+        const active = ref(true)
+        const { wrapper, result } = createWrapper(() => ({ active: active.value, draggable: true, resizable: true }))
+        const start = new PointerEvent('pointerdown', { button: 0, bubbles: true, cancelable: true })
+        Object.defineProperty(start, 'target', { value: result.contentRef.value })
+        result.onResizeStart(start, 'se')
+        expect(result.isResizing.value).toBe(true)
+        active.value = false
+        expect(result.isResizing.value).toBe(false)
+        const size = { ...result.size.value }
+        result.onDragStart(start)
+        result.onResizeStart(start, 'nw')
+        expect(result.isDragging.value).toBe(false)
+        expect(result.isResizing.value).toBe(false)
+        document.dispatchEvent(new PointerEvent('pointermove', { clientX: size.width, clientY: size.height }))
+        expect(result.size.value).toEqual(size)
+        active.value = true
+        result.onDragStart(start)
+        expect(result.isDragging.value).toBe(true)
+        wrapper.unmount()
+        expect(result.isDragging.value).toBe(false)
     })
 
     it('handles dragging correctly', () => {

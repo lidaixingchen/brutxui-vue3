@@ -261,6 +261,8 @@ const {
 })
 ```
 
+For panels that stay mounted while closed, pass reactive options such as `useDialogGeometry(() => ({ active: open.value, draggable: true }))`. `active` defaults to `true`. Switching it to `false` ends the current drag or resize and preserves the position and size.
+
 - **Pure Spatial Geometry Responsibility**: Exclusively manages position, size, dragging, resizing, aspect ratio, and boundary constraints, fully decoupled from business close control flows.
 - **Readonly State Views**: `position` and `size` are readonly Refs; programmatically update them via `setPosition` and `setSize`.
 

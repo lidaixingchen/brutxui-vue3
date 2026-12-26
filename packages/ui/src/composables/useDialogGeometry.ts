@@ -21,6 +21,7 @@ import {
     cancelAnimationFrame,
     getResizeObserverCtor,
 } from '@/lib/env'
+import { createPointerGesture } from '@/lib/pointer-gesture'
 import { DIALOG_MIN_WIDTH_PX, DIALOG_MIN_HEIGHT_PX } from '@/lib/defaults'
 import type { ResizeCorner } from '@/types/common'
 export type { ResizeCorner }
@@ -41,7 +42,10 @@ export interface ResizableDialogOptions {
     aspectRatio?: number
 }
 
-export interface UseDialogGeometryOptions extends DraggableDialogOptions, ResizableDialogOptions {}
+export interface UseDialogGeometryOptions extends DraggableDialogOptions, ResizableDialogOptions {
+    /** 面板隐藏时设为 false，结束指针操作并保留布局。 */
+    active?: boolean
+}
 
 interface DialogSize {
     width: number
@@ -88,6 +92,7 @@ export function useDialogGeometry(
     const optionsRef: ComputedRef<UseDialogGeometryOptions> = computed(() => toValue(options) ?? {})
 
     const opt = {
+        get active() { return optionsRef.value.active ?? true },
         get draggable() { return optionsRef.value.draggable ?? false },
         get dragHandle() { return optionsRef.value.dragHandle },
         get bounds() { return optionsRef.value.bounds ?? 'viewport' },
@@ -101,6 +106,7 @@ export function useDialogGeometry(
     }
 
     const contentRef = ref<HTMLElement | null>(null)
+    const gesture = createPointerGesture()
     const isDragging = ref(false)
     const isResizing = ref(false)
     const requestedPosition = ref(opt.initialPosition ? { ...opt.initialPosition } : { x: 0, y: 0 })
@@ -229,16 +235,13 @@ export function useDialogGeometry(
     // ── Drag Handlers ──────────────────────────────────────────────
 
     function onDragStart(e: MouseEvent) {
-        const doc = getDocument()
-        if (!doc) return
-        if (!opt.draggable) return
-        if (e.button !== 0) return
-
+        if (!opt.active || !opt.draggable) return
         const target = e.target
         if (!(target instanceof HTMLElement) || isInteractiveElement(target)) return
 
         const handle = getDragHandle()
         if (!handle || !handle.contains(target)) return
+        if (!gesture.start(handle.ownerDocument, e, onDragMove, onDragEnd)) return
 
         isDragging.value = true
         dragStart.value = {
@@ -247,36 +250,24 @@ export function useDialogGeometry(
         }
         const rect = contentRef.value?.getBoundingClientRect()
         dragStartSize = rect ? { width: rect.width, height: rect.height } : null
-
-        doc.addEventListener('pointermove', onDragMove)
-        doc.addEventListener('pointerup', onDragEnd)
-        doc.addEventListener('pointercancel', onDragEnd)
-        e.preventDefault()
     }
 
     function onDragMove(e: MouseEvent) {
-        if (!isDragging.value) return
-
         const newX = e.clientX - dragStart.value.x
         const newY = e.clientY - dragStart.value.y
         requestedPosition.value = constrainPosition(newX, newY, dragStartSize ?? size.value)
     }
 
     function onDragEnd() {
-        const doc = getDocument()
-        if (!doc) return
         isDragging.value = false
         dragStartSize = null
-        doc.removeEventListener('pointermove', onDragMove)
-        doc.removeEventListener('pointerup', onDragEnd)
-        doc.removeEventListener('pointercancel', onDragEnd)
     }
 
     // ── Resize Handlers ────────────────────────────────────────────
 
     function onResizeStart(e: MouseEvent, corner: ResizeCorner) {
-        const doc = getDocument()
-        if (!doc || !opt.resizable || e.button !== 0) return
+        const doc = contentRef.value?.ownerDocument ?? getDocument()
+        if (!doc || !opt.active || !opt.resizable || !gesture.start(doc, e, onResizeMove, onResizeEnd)) return
 
         const rect = contentRef.value?.getBoundingClientRect()
         const viewport = getViewportSize()
@@ -297,11 +288,6 @@ export function useDialogGeometry(
             directionX,
             directionY,
         }
-
-        doc.addEventListener('pointermove', onResizeMove)
-        doc.addEventListener('pointerup', onResizeEnd)
-        doc.addEventListener('pointercancel', onResizeEnd)
-        e.preventDefault()
         e.stopPropagation()
     }
 
@@ -331,13 +317,8 @@ export function useDialogGeometry(
     }
 
     function onResizeEnd() {
-        const doc = getDocument()
-        if (!doc) return
         isResizing.value = false
         resizeStart = undefined
-        doc.removeEventListener('pointermove', onResizeMove)
-        doc.removeEventListener('pointerup', onResizeEnd)
-        doc.removeEventListener('pointercancel', onResizeEnd)
     }
 
     // ── Initialization ─────────────────────────────────────────────
@@ -396,11 +377,12 @@ export function useDialogGeometry(
         onCleanup(observeViewportResize(el, sync))
     })
 
+    watch([() => opt.active, () => opt.draggable, () => opt.resizable], ([active, draggable, resizable]) => {
+        if (!active || (!draggable && isDragging.value) || (!resizable && isResizing.value)) gesture.stop()
+    }, { flush: 'sync' })
+
     watch(contentRef, (el, previous) => {
-        if (previous) {
-            onDragEnd()
-            onResizeEnd()
-        }
+        if (previous) gesture.stop()
         resizeObserver?.disconnect()
         resizeObserver = null
         initSize()
@@ -426,8 +408,7 @@ export function useDialogGeometry(
             }
             resizeObserver?.disconnect()
             resizeObserver = null
-            onDragEnd()
-            onResizeEnd()
+            gesture.stop()
         })
     }
 

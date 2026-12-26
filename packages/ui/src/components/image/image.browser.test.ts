@@ -301,6 +301,17 @@ it('pans the zoomed preview with touch and mouse, then recenters it when zooming
             expect(translateX()).toBe(released)
         }
 
+        const pen = { ...start, pointerType: 'pen', pointerId: 1, isPrimary: true, buttons: 1, bubbles: true }
+        image.dispatchEvent(new PointerEvent('pointerdown', pen))
+        await nextTick()
+        expect(image).toHaveClass('cursor-grabbing')
+        const beforeBlur = translateX()
+        window.dispatchEvent(new Event('blur'))
+        image.dispatchEvent(new PointerEvent('pointermove', { ...pen, clientX: start.clientX + width }))
+        await nextTick()
+        expect(translateX()).toBe(beforeBlur)
+        expect(image).toHaveClass('cursor-grab')
+
         expect(switched).not.toHaveBeenCalled()
         const zoomOut = page.getByTestId('image-viewer-zoom-out')
         for (let i = 0; i < 4; i++) await zoomOut.click()

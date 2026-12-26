@@ -364,6 +364,34 @@ describe('DialogEnhanced', () => {
         })
     })
 
+    it.each([
+        ['drag', panelSelector],
+        ['resize', '.cursor-se-resize'],
+    ])('releases the active %s listeners on unmount', async (_, selector) => {
+        const wrapper = mountDialog({ draggable: true, resizable: true })
+        const add = vi.spyOn(document, 'addEventListener')
+        const remove = vi.spyOn(document, 'removeEventListener')
+        const addWindow = vi.spyOn(window, 'addEventListener')
+        const removeWindow = vi.spyOn(window, 'removeEventListener')
+        try {
+            await wrapper.find(selector).trigger('pointerdown', { clientX: 100, clientY: 100 })
+            wrapper.unmount()
+            for (const type of ['pointermove', 'pointerup', 'pointercancel']) {
+                const listener = add.mock.calls.find(([event]) => event === type)?.[1]
+                expect(listener).toBeTypeOf('function')
+                expect(remove).toHaveBeenCalledWith(type, listener, true)
+            }
+            const blur = addWindow.mock.calls.find(([event]) => event === 'blur')?.[1]
+            expect(blur).toBeTypeOf('function')
+            expect(removeWindow).toHaveBeenCalledWith('blur', blur)
+        } finally {
+            add.mockRestore()
+            remove.mockRestore()
+            addWindow.mockRestore()
+            removeWindow.mockRestore()
+        }
+    })
+
     /* ======== draggable ======== */
 
     describe('draggable', () => {
@@ -507,14 +535,6 @@ describe('DialogEnhanced', () => {
             document.dispatchEvent(new PointerEvent('pointerup'))
         })
 
-        it('cleans up document listeners on unmount', () => {
-            const removeSpy = vi.spyOn(document, 'removeEventListener')
-            const wrapper = mountDialog({ draggable: true })
-            wrapper.unmount()
-            expect(removeSpy).toHaveBeenCalled()
-            removeSpy.mockRestore()
-        })
-
         it('does not start drag when draggable is false and pointerdown fires', async () => {
             const wrapper = mountDialog({ draggable: false })
             const content = wrapper.find(panelSelector)
@@ -631,14 +651,6 @@ describe('DialogEnhanced', () => {
             document.dispatchEvent(new PointerEvent('pointermove', { clientX: 600, clientY: 500 }))
             await nextTick()
             document.dispatchEvent(new PointerEvent('pointerup'))
-        })
-
-        it('cleans up resize listeners on unmount', () => {
-            const removeSpy = vi.spyOn(document, 'removeEventListener')
-            const wrapper = mountDialog({ resizable: true })
-            wrapper.unmount()
-            expect(removeSpy).toHaveBeenCalled()
-            removeSpy.mockRestore()
         })
     })
 

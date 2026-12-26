@@ -4,6 +4,7 @@ import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle } f
 import { X, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, RotateCw, RotateCcw, FlipHorizontal, TriangleAlert } from '@lucide/vue'
 import { Button } from '@/components/button'
 import { cn } from '@/lib/utils'
+import { createPointerGesture } from '@/lib/pointer-gesture'
 import { Z_INDEX } from '@/lib/z-index'
 import { getIntersectionObserverCtor, getResizeObserverCtor } from '@/lib/env'
 import { useLocale } from '@/composables/useLocale'
@@ -99,16 +100,8 @@ const isSideways = computed(() => rotate.value % (2 * QUARTER_TURN) !== 0)
 const isFlipped = ref(false)
 const offset = ref({ x: 0, y: 0 })
 
-interface PreviewDrag {
-    pointerId: number
-    startX: number
-    startY: number
-    initialX: number
-    initialY: number
-    document: Document
-}
-
-const drag = shallowRef<PreviewDrag | null>(null)
+const isDragging = ref(false)
+const { start: beginDrag, stop: endDrag } = createPointerGesture()
 
 const canLoad = computed(() => props.loading !== 'lazy' || isInView.value)
 const hasError = computed(() => request.value.status === 'error')
@@ -150,7 +143,7 @@ const previewImageClasses = computed(() =>
         isSideways.value
             ? 'max-w-(--viewer-height) max-h-(--viewer-width)'
             : 'max-w-(--viewer-width) max-h-(--viewer-height)',
-        drag.value
+        isDragging.value
             ? 'cursor-grabbing'
             : 'cursor-grab transition-transform duration-100 ease-out motion-reduce:transition-none',
     ),
@@ -382,44 +375,13 @@ watch(previewImageRef, (image, _, onCleanup) => {
 
 function handleDragStart(event: PointerEvent) {
     const image = previewImageRef.value
-    if (!image || drag.value || !event.isPrimary || event.button !== 0) return
-    event.preventDefault()
-    drag.value = {
-        pointerId: event.pointerId,
-        startX: event.clientX,
-        startY: event.clientY,
-        initialX: offset.value.x,
-        initialY: offset.value.y,
-        document: image.ownerDocument,
-    }
-    image.ownerDocument.addEventListener('pointermove', handleDragMove)
-    image.ownerDocument.addEventListener('pointerup', handleDragEnd)
-    image.ownerDocument.addEventListener('pointercancel', handleDragEnd)
-}
-
-function handleDragMove(event: PointerEvent) {
-    const current = drag.value
-    if (event.pointerId !== current?.pointerId) return
-    if (event.buttons === 0) {
-        endDrag()
-        return
-    }
-    offset.value = constrainOffset(
-        current.initialX + event.clientX - current.startX,
-        current.initialY + event.clientY - current.startY,
-    )
-}
-
-function endDrag() {
-    const document = drag.value?.document
-    drag.value = null
-    document?.removeEventListener('pointermove', handleDragMove)
-    document?.removeEventListener('pointerup', handleDragEnd)
-    document?.removeEventListener('pointercancel', handleDragEnd)
-}
-
-function handleDragEnd(event: PointerEvent) {
-    if (event.pointerId === drag.value?.pointerId) endDrag()
+    if (!image) return
+    const startX = event.clientX - offset.value.x
+    const startY = event.clientY - offset.value.y
+    const started = beginDrag(image.ownerDocument, event, (next) => {
+        offset.value = constrainOffset(next.clientX - startX, next.clientY - startY)
+    }, () => { isDragging.value = false })
+    if (started) isDragging.value = true
 }
 
 const handleKeyDown = (e: KeyboardEvent) => {

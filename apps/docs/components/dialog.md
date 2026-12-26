@@ -262,6 +262,8 @@ const {
 })
 ```
 
+关闭后仍保留挂载的面板可以传入响应式选项 `useDialogGeometry(() => ({ active: open.value, draggable: true }))`。`active` 默认为 `true`，切换到 `false` 会结束当前拖动或缩放并保留位置和尺寸。
+
 - **纯空间几何职责**：专注管理位置、尺寸、拖拽、缩放、宽高比与视口/父级边界限制，彻底与业务关闭控制流解耦；
 - **只读视图契约**：`position` 与 `size` 为只读 Ref，程序化改写请通过 `setPosition` 与 `setSize`。
 

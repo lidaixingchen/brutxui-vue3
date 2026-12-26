@@ -192,11 +192,13 @@ describe('DialogEnhanced Browser Integration (Chromium)', () => {
         controlled = false,
         geometry = false,
         draggable = geometry,
+        forceMount = false,
         initialPosition,
     }: {
         beforeClose?: () => boolean | Promise<boolean>
         controlled?: boolean
         geometry?: boolean
+        forceMount?: boolean
         draggable?: boolean
         initialPosition?: { x: number; y: number }
     } = {}) {
@@ -216,6 +218,7 @@ describe('DialogEnhanced Browser Integration (Chromium)', () => {
                     beforeClose,
                     draggable,
                     resizable: geometry,
+                    forceMount,
                     initialPosition,
                     dragHandle: '#geometry-handle',
                     class: geometry ? 'h-48' : undefined,
@@ -376,6 +379,74 @@ describe('DialogEnhanced Browser Integration (Chromium)', () => {
         await nextTick()
         expect(reopened).not.toBe(content)
         expect(reopened.style.width).toBe(reopenedSize)
+    })
+
+    it('保留挂载的面板关闭后终止拖动，重新打开时仅接受新手势', async () => {
+        await useDesktopViewport()
+        const { trigger, open } = mountEnhanced({ geometry: true, forceMount: true, controlled: true })
+        await userEvent.click(trigger)
+        const panel = await renderedContent()
+        const handle = panel.querySelector('#geometry-handle')!
+        const { left, top, width } = handle.getBoundingClientRect()
+        pointer('pointerdown', handle, left, top)
+        pointer('pointermove', document, left + width, top)
+        await nextTick()
+        const moved = panel.getBoundingClientRect().left
+        open.value = false
+        await nextTick()
+        open.value = true
+        await nextTick()
+        expect(await renderedContent()).toBe(panel)
+        pointer('pointermove', document, left, top)
+        await nextTick()
+        expect(panel.getBoundingClientRect().left).toBeCloseTo(moved)
+        pointer('pointerdown', handle, left + width, top)
+        pointer('pointermove', document, left, top)
+        pointer('pointerup', document, left, top)
+        await nextTick()
+        expect(panel.getBoundingClientRect().left).toBeCloseTo(moved - width)
+    })
+
+    it.each(['移动', '缩放'])('%s时只跟踪发起操作的指针，失焦后保留最终位置', async operation => {
+        await useDesktopViewport()
+        const { trigger } = mountEnhanced({ geometry: true })
+        await userEvent.click(trigger)
+        const panel = await renderedContent()
+        const drag = panel.querySelector('#geometry-handle')!
+        const resize = panel.querySelector('.cursor-se-resize')!
+        const primary = operation === '移动' ? drag : resize
+        const other = primary === drag ? resize : drag
+        const delta = drag.getBoundingClientRect().width
+        const start = panel.getBoundingClientRect()
+        const measure = () => {
+            const rect = panel.getBoundingClientRect()
+            return [rect.left, rect.top, rect.width, rect.height]
+        }
+        function fire(target: EventTarget, type: string, primaryContact: boolean, offset: number) {
+            target.dispatchEvent(new PointerEvent(type, {
+                bubbles: true, pointerType: 'touch', pointerId: primaryContact ? 1 : 2,
+                isPrimary: primaryContact, buttons: 1, clientX: start.left + offset, clientY: start.top,
+            }))
+        }
+        fire(primary, 'pointerdown', true, 0)
+        fire(document, 'pointermove', true, delta)
+        await nextTick()
+        const moved = measure()
+        if (operation === '移动') expect(moved[0]).toBeCloseTo(start.left + delta)
+        else expect(moved[2]).toBeCloseTo(start.width + delta)
+        fire(other, 'pointerdown', false, 0)
+        fire(document, 'pointermove', false, -delta)
+        fire(document, 'pointercancel', false, -delta)
+        await nextTick()
+        expect(measure()).toEqual(moved)
+        fire(document, 'pointermove', true, 0)
+        await nextTick()
+        const returned = measure()
+        expect(returned).not.toEqual(moved)
+        window.dispatchEvent(new Event('blur'))
+        fire(document, 'pointermove', true, delta)
+        await nextTick()
+        expect(measure()).toEqual(returned)
     })
 
     it('keeps long content and the resize and close controls reachable in a short viewport', async () => {

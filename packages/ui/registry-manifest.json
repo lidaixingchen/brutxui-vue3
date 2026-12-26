@@ -752,6 +752,7 @@
     "directives": [],
     "lib": [
       "env.ts",
+      "pointer-gesture.ts",
       "z-index.ts"
     ]
   },
