@@ -228,6 +228,41 @@ describe('表单向导底栏', () => {
         }), { attachTo: host })
     }
 
+    it('在步骤内容旁展示并播报校验错误，长字段值和错误均在向导内换行', async () => {
+        const identifier = [FIELD_IDENTIFIER, FIELD_IDENTIFIER].join('_')
+        const email = ref('')
+        host = document.createElement('div')
+        host.style.width = `${WIZARD_CONTENT_WIDTH}px`
+        document.body.appendChild(host)
+        const steps = [
+            { ...wizardSteps[0], validator: () => ({ valid: !!email.value, errors: { email: identifier } }) },
+            wizardSteps[1],
+        ]
+        wrapper = mount({
+            render: () => h(FormWizard, { steps, modelValue: { email: email.value } }, {
+                'step-contact': () => h(Input, {
+                    ariaLabel: SHORT_LABEL,
+                    modelValue: email.value,
+                    'onUpdate:modelValue': (value: string | number) => { email.value = String(value) },
+                }),
+                'step-settings': () => h('p', identifier),
+            }),
+        }, { attachTo: host })
+
+        const next = page.getByRole('button', { name: zhCN.formWizard.nextStep })
+        await userEvent.click(next)
+        const alert = page.getByRole('alert')
+        await expect.element(alert).toHaveTextContent(identifier)
+        expect(alert.element().getBoundingClientRect().bottom).toBeLessThan(next.element().getBoundingClientRect().top)
+        expect(host.scrollWidth).toBeLessThanOrEqual(host.clientWidth)
+
+        await page.getByRole('textbox', { name: SHORT_LABEL }).fill('contact@example.test')
+        await expect.element(alert).not.toBeInTheDocument()
+        await userEvent.click(next)
+        await expect.element(page.getByText(identifier)).toBeVisible()
+        expect(host.scrollWidth).toBeLessThanOrEqual(host.clientWidth)
+    })
+
     it.each([
         { locale: zhCN, steps: wizardSteps },
         { locale: en, steps: wizardSteps.slice(0, 2) },

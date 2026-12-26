@@ -3,7 +3,7 @@ import { brutalDestructiveTextClasses } from '@/lib/semantic-text-variants'
 
 export const formWizardRootVariants = cva(
     [
-        'form-wizard flex flex-col gap-6',
+        'form-wizard flex flex-col gap-6 wrap-anywhere',
     ],
 )
 
@@ -36,7 +36,7 @@ export const formWizardActionVariants = cva('h-auto min-h-11 min-w-0 max-w-full 
 
 export const formWizardErrorPanelVariants = cva(
     [
-        'p-4 border-3 border-brutal bg-brutal-destructive/10',
+        'mt-4 p-4 border-3 border-brutal bg-brutal-destructive/10',
         brutalDestructiveTextClasses,
     ],
 )

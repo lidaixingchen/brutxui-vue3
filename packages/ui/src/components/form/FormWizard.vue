@@ -392,6 +392,17 @@ const errorTitleClasses = formWizardErrorTitleVariants()
                     <slot :name="`step-${step.id}`" :step="step" :index="index" />
                 </div>
             </template>
+
+            <div v-if="currentStepErrors" :class="errorPanelClasses" role="alert">
+                <p :class="errorTitleClasses">
+                    {{ t('formWizard.validationErrors') }}
+                </p>
+                <ul class="mt-2 list-disc ps-5">
+                    <li v-for="(error, field) in currentStepErrors" :key="field">
+                        {{ error }}
+                    </li>
+                </ul>
+            </div>
         </div>
 
         <!-- Navigation -->
@@ -432,18 +443,6 @@ const errorTitleClasses = formWizardErrorTitleVariants()
             >
                 {{ t('formWizard.complete') }}
             </Button>
-        </div>
-
-        <!-- Error Display -->
-        <div v-if="currentStepErrors" :class="errorPanelClasses">
-            <p :class="errorTitleClasses">
-                {{ t('formWizard.validationErrors') }}
-            </p>
-            <ul class="mt-2 list-disc list-inside">
-                <li v-for="(error, field) in currentStepErrors" :key="field">
-                    {{ error }}
-                </li>
-            </ul>
         </div>
     </div>
 </template>
