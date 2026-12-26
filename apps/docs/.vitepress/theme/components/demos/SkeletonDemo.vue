@@ -3,7 +3,7 @@ import { Skeleton, SkeletonAvatar, SkeletonText, SkeletonCard, SkeletonTable } f
 </script>
 
 <template>
-    <div class="space-y-8">
+    <div class="w-full min-w-0 max-w-lg space-y-8">
         <div class="space-y-2">
             <p class="font-black text-sm">变体</p>
             <div class="flex flex-wrap items-center gap-3">
@@ -63,10 +63,10 @@ import { Skeleton, SkeletonAvatar, SkeletonText, SkeletonCard, SkeletonTable } f
         <div class="space-y-2">
             <p class="font-black text-sm">基础尺寸</p>
             <div class="space-y-2">
-                <Skeleton size="sm" width="200px" />
-                <Skeleton size="default" width="200px" />
-                <Skeleton size="lg" width="200px" />
-                <Skeleton size="xl" width="200px" />
+                <Skeleton size="sm" width="200px" class="max-w-full" />
+                <Skeleton size="default" width="200px" class="max-w-full" />
+                <Skeleton size="lg" width="200px" class="max-w-full" />
+                <Skeleton size="xl" width="200px" class="max-w-full" />
             </div>
         </div>
 
@@ -90,8 +90,8 @@ import { Skeleton, SkeletonAvatar, SkeletonText, SkeletonCard, SkeletonTable } f
         <div class="space-y-2">
             <p class="font-black text-sm">加载质感效果（effect）</p>
             <div class="space-y-2 w-full">
-                <Skeleton effect="scanlines" width="240px" />
-                <Skeleton effect="ascii" size="xl" width="240px" />
+                <Skeleton effect="scanlines" width="240px" class="max-w-full" />
+                <Skeleton effect="ascii" size="xl" width="240px" class="max-w-full" />
             </div>
         </div>
     </div>

@@ -12,7 +12,7 @@ const tagsLabeled = ref(['vue', 'a11y'])
 </script>
 
 <template>
-    <div class="space-y-6">
+    <div class="min-w-0 max-w-full space-y-6">
         <div>
             <h3 class="text-sm font-black mb-3">默认</h3>
             <div class="w-full max-w-[400px]">
