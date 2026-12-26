@@ -16,13 +16,13 @@ const shapeGroups = [
 </script>
 
 <template>
-    <div class="space-y-8">
+    <div class="w-full min-w-0 space-y-8">
         <div>
             <h3 class="text-sm font-black mb-3">五类图腾总览</h3>
-            <div class="space-y-4 border-3 border-brutal rounded-brutal bg-brutal-bg p-6">
+            <div class="space-y-4 border-3 border-brutal rounded-brutal bg-brutal-bg p-4 sm:p-6">
                 <div v-for="[label, shapes] in shapeGroups" :key="label">
                     <p class="mb-2 font-mono text-xs font-bold uppercase tracking-widest opacity-75">{{ label }}</p>
-                    <div class="flex flex-wrap items-center gap-5 border-l-4 border-brutal-accent pl-4">
+                    <div class="flex flex-wrap items-center gap-5 border-s-4 border-brutal-accent ps-4">
                         <BrutalShape v-for="name in shapes" :key="name" :name="name" :size="44" />
                     </div>
                 </div>
@@ -31,7 +31,7 @@ const shapeGroups = [
 
         <div>
             <h3 class="text-sm font-black mb-3">尺寸与配色定制</h3>
-            <div class="flex flex-wrap items-center gap-6 border-3 border-brutal rounded-brutal bg-brutal-bg p-6">
+            <div class="flex flex-wrap items-center gap-6 border-3 border-brutal rounded-brutal bg-brutal-bg p-4 sm:p-6">
                 <BrutalShape name="star-8" :size="24" />
                 <BrutalShape name="star-8" :size="40" />
                 <BrutalShape name="star-8" :size="56" />
@@ -48,13 +48,12 @@ const shapeGroups = [
         </div>
 
         <div>
-            <h3 class="text-sm font-black mb-3">压角贴纸装饰（配合绝对定位）</h3>
-            <div class="relative border-3 border-brutal rounded-brutal bg-brutal-bg p-6 pt-8 shadow-brutal">
-                <BrutalShape name="seal-badge" :size="52" color="var(--brutal-accent)" class="absolute -right-3 -top-3 rotate-12" />
+            <h3 class="text-sm font-black mb-3 text-balance">压角贴纸装饰（配合绝对定位）</h3>
+            <div class="relative border-3 border-brutal rounded-brutal bg-brutal-bg p-4 sm:px-6 sm:pb-6 pt-8 shadow-brutal">
+                <BrutalShape name="seal-badge" :size="52" color="var(--brutal-accent)" class="absolute -end-2 -top-2 rotate-12" />
                 <h4 class="font-mono text-base font-bold uppercase tracking-widest">Limited Edition</h4>
-                <p class="mt-2 text-sm font-bold leading-relaxed opacity-80">
-                    图腾作为装饰性 SVG 默认对读屏隐藏（decorative），可自由叠加在卡片、标题或按钮上，
-                    pointer-events 已禁用，不会干扰宿主交互。
+                <p class="mt-2 text-sm font-bold leading-relaxed text-pretty opacity-80">
+                    装饰图形可以叠放在卡片、标题或按钮上。默认对读屏器隐藏，也不会拦截点击。
                 </p>
             </div>
         </div>

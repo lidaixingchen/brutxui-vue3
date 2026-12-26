@@ -48,12 +48,12 @@ const shortcuts = [
         </div>
 
         <div class="space-y-2">
-            <p class="text-sm font-bold tracking-wide">DatePickerRange 日期范围</p>
+            <p class="text-sm font-bold tracking-wide text-balance">DatePickerRange 日期范围</p>
             <DatePickerRange v-model="dateRange" />
         </div>
 
         <div class="space-y-2">
-            <p class="text-sm font-bold tracking-wide">DateTimePicker 日期时间</p>
+            <p class="text-sm font-bold tracking-wide text-balance">DateTimePicker 日期时间</p>
             <DateTimePicker v-model="dateTime" :show-seconds="true" />
         </div>
 
@@ -68,11 +68,11 @@ const shortcuts = [
         </div>
 
         <div class="flex flex-wrap gap-6">
-            <div class="space-y-2">
+            <div class="min-w-0 flex-auto space-y-2">
                 <p class="text-sm font-bold tracking-wide">MonthPicker 月份</p>
                 <MonthPicker v-model="month" />
             </div>
-            <div class="space-y-2">
+            <div class="min-w-0 flex-auto space-y-2">
                 <p class="text-sm font-bold tracking-wide">YearPicker 年份</p>
                 <YearPicker v-model="year" />
             </div>
