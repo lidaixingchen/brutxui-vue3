@@ -9,9 +9,8 @@ import {
 import { cn } from '@/lib/utils'
 import { overlayVariants } from '@/lib/modal-variants'
 import { alertDialogContentVariants } from './alert-dialog-variants'
-import { useModalOverlayLayer } from '@/lib/overlay-layer'
-import { beginModalFocus, revealModalFocus, revealModalTab } from '@/lib/focus-visibility'
-import { useDialogPortalTheme } from '@/lib/portal-theme'
+import { revealModalFocus, revealModalTab } from '@/lib/focus-visibility'
+import { useDialogPortal } from '@/lib/dialog-portal'
 
 // 根节点为 Portal（Teleport），Vue 无法将 attrs 自动落到弹层根元素上，
 // 故关闭隐式继承，改由模板显式 v-bind="$attrs" 到 Content primitive，确保 aria-*/data-*/style 等透传可预期。
@@ -24,8 +23,7 @@ interface AlertDialogContentProps {
 }
 
 const props = defineProps<AlertDialogContentProps>()
-const modalLayer = useModalOverlayLayer()
-useDialogPortalTheme()
+const modalLayer = useDialogPortal()
 
 const overlayClasses = computed(() => cn(overlayVariants(), props.overlayClass))
 
@@ -43,7 +41,7 @@ const contentClasses = computed(() =>
                 :ref="modalLayer.ref"
                 :class="contentClasses"
                 :style="[modalLayer.style.value, $attrs.style]"
-                @open-auto-focus="beginModalFocus($event, modalLayer.ref)"
+                @open-auto-focus="modalLayer.openAutoFocus"
                 @focusin="revealModalFocus"
                 @keydown.capture.tab="revealModalTab"
             >

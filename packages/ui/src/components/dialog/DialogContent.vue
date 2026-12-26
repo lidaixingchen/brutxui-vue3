@@ -14,9 +14,7 @@ import { dialogContentVariants, dialogCloseVariants, dialogViewportClasses } fro
 import { modalCloseTextFlow } from '@/lib/modal-variants'
 import { iconSizeVariants } from '@/lib/icon-size-variants'
 import { useLocale } from '@/composables/useLocale'
-import { beginModalFocus } from '@/lib/focus-visibility'
-import { useModalOverlayLayer } from '@/lib/overlay-layer'
-import { useDialogPortalTheme } from '@/lib/portal-theme'
+import { useDialogPortal } from '@/lib/dialog-portal'
 
 defineOptions({ inheritAttrs: false })
 
@@ -40,8 +38,7 @@ const props = withDefaults(defineProps<DialogContentProps>(), {
 })
 
 const { t } = useLocale()
-const modalLayer = useModalOverlayLayer()
-useDialogPortalTheme()
+const modalLayer = useDialogPortal()
 
 const contentClasses = computed(() =>
     cn(
@@ -69,7 +66,7 @@ const closeIconClasses = cn(iconSizeVariants({ size: 'md' }), 'stroke-[3]')
                 :class="contentClasses"
                 :force-mount="props.forceMount"
                 :style="[modalLayer.style.value, $attrs.style]"
-                @open-auto-focus="beginModalFocus($event, modalLayer.ref)"
+                @open-auto-focus="modalLayer.openAutoFocus"
             >
                 <slot />
                 <DialogClosePrimitive v-if="showCloseButton" :class="closeClasses">

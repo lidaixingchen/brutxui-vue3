@@ -45,11 +45,10 @@
     "composables": [],
     "directives": [],
     "lib": [
+      "dialog-portal.ts",
       "floating-animation-classes.ts",
       "focus-visibility.ts",
-      "modal-variants.ts",
-      "overlay-layer.ts",
-      "portal-theme.ts"
+      "modal-variants.ts"
     ]
   },
   "auth-card": {
@@ -609,6 +608,7 @@
     "directives": [],
     "lib": [
       "defaults.ts",
+      "dialog-portal.ts",
       "env.ts",
       "floating-animation-classes.ts",
       "focus-visibility.ts",
@@ -617,7 +617,6 @@
       "modal-layer-stack.ts",
       "modal-variants.ts",
       "overlay-layer.ts",
-      "portal-theme.ts",
       "render-imperative.ts"
     ]
   },
@@ -1133,11 +1132,10 @@
     ],
     "directives": [],
     "lib": [
+      "dialog-portal.ts",
       "focus-visibility.ts",
       "icon-size-variants.ts",
       "modal-variants.ts",
-      "overlay-layer.ts",
-      "portal-theme.ts",
       "slot-utils.ts"
     ]
   },

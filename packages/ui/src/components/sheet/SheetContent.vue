@@ -13,9 +13,8 @@ import { sheetVariants } from './sheet-variants'
 import { iconSizeVariants } from '@/lib/icon-size-variants'
 import { modalCloseButtonVariants, modalCloseTextFlow, overlayVariants } from '@/lib/modal-variants'
 import { useLocale } from '@/composables/useLocale'
-import { beginModalFocus, revealModalFocus, revealModalTab } from '@/lib/focus-visibility'
-import { useModalOverlayLayer } from '@/lib/overlay-layer'
-import { useDialogPortalTheme } from '@/lib/portal-theme'
+import { revealModalFocus, revealModalTab } from '@/lib/focus-visibility'
+import { useDialogPortal } from '@/lib/dialog-portal'
 
 defineOptions({
     inheritAttrs: false,
@@ -34,8 +33,7 @@ const props = withDefaults(defineProps<SheetContentProps>(), {
 })
 
 const { t } = useLocale()
-const modalLayer = useModalOverlayLayer()
-useDialogPortalTheme()
+const modalLayer = useDialogPortal()
 
 const CLOSE_BUTTON_PLACEMENT_MAP: Record<NonNullable<SheetVariantProps['side']>, 'sheet-left' | 'sheet-right'> = {
     left: 'sheet-left',
@@ -67,7 +65,7 @@ const closeIconClasses = cn(iconSizeVariants({ size: 'md' }), 'stroke-[3]')
                 :ref="modalLayer.ref"
                 :class="contentClasses"
                 :style="[modalLayer.style.value, $attrs.style]"
-                @open-auto-focus="beginModalFocus($event, modalLayer.ref)"
+                @open-auto-focus="modalLayer.openAutoFocus"
                 @focusin="revealModalFocus"
                 @keydown.capture.tab="revealModalTab"
             >

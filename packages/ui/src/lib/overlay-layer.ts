@@ -52,6 +52,7 @@ interface ModalLayerContext {
 }
 
 interface ModalOverlayLayer {
+    readonly element: ComputedRef<HTMLElement | null>
     readonly invokingElement: HTMLElement | null
     style: ComputedRef<StyleValue>
     overlayStyle: ComputedRef<StyleValue>
@@ -341,6 +342,7 @@ export function useModalOverlayLayer({ root, zIndex }: ModalOverlayOptions = {})
     provide(modalLayerKey, modalLayer)
 
     return {
+        element: computed(() => modalLayer.element.value),
         invokingElement: anchor ?? null,
         style: modalLayer.style,
         overlayStyle: modalLayer.overlayStyle,

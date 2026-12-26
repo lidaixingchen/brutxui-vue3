@@ -7,7 +7,7 @@ import {
 } from 'reka-ui'
 import { X } from '@lucide/vue'
 import { getComputedStyle, getMutationObserverCtor } from '@/lib/env'
-import { beginModalFocus, revealModalFocus, revealModalTab } from '@/lib/focus-visibility'
+import { revealModalFocus, revealModalTab } from '@/lib/focus-visibility'
 import { cn } from '@/lib/utils'
 import { DIALOG_MIN_WIDTH_PX, DIALOG_MIN_HEIGHT_PX, DEFAULT_DIALOG_TRANSITION_MS } from '@/lib/defaults'
 import DialogOverlay from './DialogOverlay.vue'
@@ -18,8 +18,7 @@ import { modalCloseTextFlow } from '@/lib/modal-variants'
 import { iconSizeVariants } from '@/lib/icon-size-variants'
 import { useLocale } from '@/composables/useLocale'
 import { useDialogGeometry } from '@/composables/useDialogGeometry'
-import { useModalOverlayLayer } from '@/lib/overlay-layer'
-import { useDialogPortalTheme } from '@/lib/portal-theme'
+import { useDialogPortal } from '@/lib/dialog-portal'
 
 defineOptions({ inheritAttrs: false })
 
@@ -80,8 +79,7 @@ const { t } = useLocale()
 
 const resizeEnabled = computed(() => props.resizable && !props.fullscreen)
 const dialogContext = injectDialogRootContext(null)
-const modalLayer = useModalOverlayLayer({ zIndex: toRef(() => props.zIndex) })
-useDialogPortalTheme()
+const modalLayer = useDialogPortal(toRef(() => props.zIndex))
 
 const {
     contentRef,
@@ -311,7 +309,7 @@ onBeforeUnmount(() => {
                 @pointerdown="!$event.defaultPrevented && onDragStart($event)"
                 @escape-key-down="handleDismiss"
                 @pointer-down-outside="handleDismiss"
-                @open-auto-focus="beginModalFocus($event, modalLayer.ref)"
+                @open-auto-focus="modalLayer.openAutoFocus"
                 @close-auto-focus="modalLayer.restoreFocus"
             >
                 <div

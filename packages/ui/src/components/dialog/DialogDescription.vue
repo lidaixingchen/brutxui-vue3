@@ -20,7 +20,7 @@ defineOptions({ inheritAttrs: false })
 </script>
 
 <template>
-    <DialogDescriptionPrimitive :class="classes" v-bind="$attrs">
+    <DialogDescriptionPrimitive data-dialog-description :class="classes" v-bind="$attrs">
         <slot />
     </DialogDescriptionPrimitive>
 </template>

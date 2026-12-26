@@ -16,7 +16,7 @@ const classes = computed(() =>
 </script>
 
 <template>
-    <DialogTitlePrimitive :class="classes">
+    <DialogTitlePrimitive data-dialog-title :class="classes">
         <slot />
     </DialogTitlePrimitive>
 </template>

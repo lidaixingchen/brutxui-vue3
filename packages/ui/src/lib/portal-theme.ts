@@ -1,5 +1,4 @@
-import { injectDialogRootContext } from 'reka-ui'
-import { onBeforeUnmount, toRef, useTemplateRef, watchPostEffect, type Ref } from 'vue'
+import { onBeforeUnmount, watchPostEffect, type Ref } from 'vue'
 import { getComputedStyle, getMutationObserverCtor } from './env'
 import { THEME_MODE_ATTRIBUTE } from './theme-names'
 
@@ -213,15 +212,4 @@ export function usePortalThemeInheritance(
         observedPath = []
         restoreHost()
     })
-}
-
-export function useDialogPortalTheme(): void {
-    const dialog = injectDialogRootContext(null)
-    const portal = useTemplateRef<{ $el: Node }>('themePortal')
-    const host = useTemplateRef<HTMLElement>('themeHost')
-    if (!dialog) return
-
-    // 受控弹层可以直接打开。传送占位节点留在声明位置，可读取该位置的局部主题。
-    const anchor = toRef(() => dialog.triggerElement.value ?? portal.value?.$el?.parentElement)
-    usePortalThemeInheritance(anchor, host, element => element)
 }

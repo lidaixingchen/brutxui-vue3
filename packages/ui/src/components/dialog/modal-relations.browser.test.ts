@@ -1,0 +1,98 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import { userEvent } from 'vitest/browser'
+import { defineComponent, h, ref } from 'vue'
+import { AlertDialogRoot, AlertDialogTrigger, DialogRoot, DialogTrigger } from 'reka-ui'
+import { mount } from '@/test/browser-mount'
+import SheetContent from '../sheet/SheetContent.vue'
+import SheetTitle from '../sheet/SheetTitle.vue'
+import SheetDescription from '../sheet/SheetDescription.vue'
+import AlertDialogContent from '../alert-dialog/AlertDialogContent.vue'
+import AlertDialogTitle from '../alert-dialog/AlertDialogTitle.vue'
+import AlertDialogDescription from '../alert-dialog/AlertDialogDescription.vue'
+import AlertDialogCancel from '../alert-dialog/AlertDialogCancel.vue'
+import DialogContent from './DialogContent.vue'
+import DialogDescription from './DialogDescription.vue'
+import DialogEnhanced from './DialogEnhanced.vue'
+import DialogTitle from './DialogTitle.vue'
+import '../../../dist/styles.css'
+
+const dialog = { Root: DialogRoot, Trigger: DialogTrigger, Title: DialogTitle, Description: DialogDescription }
+const variants = [
+    { ...dialog, name: 'Dialog', Content: DialogContent },
+    { ...dialog, name: 'DialogEnhanced', Content: DialogEnhanced },
+    { name: 'Sheet', Root: DialogRoot, Trigger: DialogTrigger, Content: SheetContent, Title: SheetTitle, Description: SheetDescription },
+    { name: 'AlertDialog', Root: AlertDialogRoot, Trigger: AlertDialogTrigger, Content: AlertDialogContent, Title: AlertDialogTitle, Description: AlertDialogDescription },
+]
+
+let mounted: ReturnType<typeof mount> | undefined
+afterEach(() => {
+    mounted?.unmount()
+    mounted = undefined
+})
+
+function renderPanel({ Root, Trigger, Title, Description, Content }: typeof variants[number], manual = false) {
+    const suffix = ref('profile')
+    const details = ref(true)
+    const owner = 'editor'
+    const name = 'editor-name'
+    const info = 'editor-info'
+    mounted = mount(defineComponent(() => () => h(Root, null, () => [
+        h(Trigger, manual ? { 'aria-controls': owner } : {}, () => '打开'),
+        h(Content, {
+            id: `panel-${suffix.value}`,
+            ...(manual && { 'aria-labelledby': name, 'aria-describedby': info }),
+        }, () => [
+            h(Title, { id: `heading-${suffix.value}` }, () => '个人设置'),
+            details.value ? h(Description, { id: `details-${suffix.value}` }, () => '选择可见范围') : null,
+            manual ? h('section', { id: owner }, [
+                h('span', { id: name }, '编辑'),
+                h('span', { id: info }, '选择一项'),
+            ]) : null,
+            Content === AlertDialogContent ? h(AlertDialogCancel, null, () => '取消') : null,
+        ]),
+    ])))
+    const trigger = mounted.element.querySelector<HTMLElement>('[aria-haspopup="dialog"]')!
+
+    async function check() {
+        await expect.poll(() => {
+            const panel = document.getElementById(`panel-${suffix.value}`)
+            return [
+                trigger.getAttribute('aria-controls'),
+                panel?.getAttribute('aria-labelledby'),
+                panel?.getAttribute('aria-describedby'),
+            ]
+        }).toEqual(manual
+            ? [owner, name, info]
+            : [`panel-${suffix.value}`, `heading-${suffix.value}`, details.value ? `details-${suffix.value}` : null])
+    }
+
+    return { trigger, suffix, details, check }
+}
+
+describe.each(variants)('$name 面板关联', variant => {
+    it('触发器、标题和说明引用当前元素，重新打开后仍同步', async () => {
+        const { trigger, suffix, details, check } = renderPanel(variant)
+        await userEvent.click(trigger)
+        await check()
+        suffix.value = 'privacy'
+        await check()
+        details.value = false
+        await check()
+        details.value = true
+        await check()
+        await userEvent.keyboard('{Escape}')
+        await expect.poll(() => document.activeElement).toBe(trigger)
+        expect(trigger.getAttribute('aria-controls')).toBeNull()
+        await userEvent.click(trigger)
+        await check()
+    })
+
+    it('保留调用方指定的关联', async () => {
+        const { trigger, suffix, details, check } = renderPanel(variant, true)
+        await userEvent.click(trigger)
+        await check()
+        suffix.value = 'privacy'
+        details.value = false
+        await check()
+    })
+})

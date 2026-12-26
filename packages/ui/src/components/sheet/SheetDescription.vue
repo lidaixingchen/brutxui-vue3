@@ -24,7 +24,7 @@ const classes = computed(() =>
 </script>
 
 <template>
-    <DialogDescriptionPrimitive v-if="hasDescriptionContent" :class="classes">
+    <DialogDescriptionPrimitive v-if="hasDescriptionContent" data-dialog-description :class="classes">
         <slot />
     </DialogDescriptionPrimitive>
 </template>
