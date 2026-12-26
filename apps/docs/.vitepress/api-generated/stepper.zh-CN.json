@@ -29,7 +29,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/stepper/Stepper.vue",
-            "line": 25
+            "line": 26
           },
           "origin": "declared",
           "required": true,
@@ -49,11 +49,11 @@
             "literals": [],
             "references": []
           },
-          "description": "当前步骤的从 0 开始索引；通过 v-model 受控同步，索引越界时展示状态会钳制到有效范围。",
+          "description": "通过 v-model 同步当前步骤的索引，从 0 开始。展示时取整数部分，并将索引调整到现有步骤范围。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/stepper/Stepper.vue",
-            "line": 26
+            "line": 27
           },
           "origin": "declared",
           "required": true,
@@ -80,7 +80,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/stepper/Stepper.vue",
-            "line": 27
+            "line": 28
           },
           "origin": "declared",
           "required": false,
@@ -117,7 +117,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/stepper/Stepper.vue",
-            "line": 28
+            "line": 29
           },
           "origin": "declared",
           "required": false,
@@ -154,7 +154,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/stepper/Stepper.vue",
-            "line": 29
+            "line": 30
           },
           "origin": "declared",
           "required": false,
@@ -189,7 +189,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/stepper/Stepper.vue",
-            "line": 30
+            "line": 31
           },
           "origin": "declared",
           "required": false,
@@ -221,7 +221,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/stepper/Stepper.vue",
-            "line": 31
+            "line": 32
           },
           "origin": "declared",
           "required": false,
@@ -287,7 +287,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/stepper/Stepper.vue",
-            "line": 86
+            "line": 81
           },
           "origin": "declared",
           "nullable": false,
@@ -306,7 +306,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/stepper/Stepper.vue",
-            "line": 87
+            "line": 82
           },
           "origin": "declared",
           "nullable": false,
@@ -325,7 +325,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/stepper/Stepper.vue",
-            "line": 88
+            "line": 83
           },
           "origin": "declared",
           "nullable": false,
@@ -344,7 +344,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/stepper/Stepper.vue",
-            "line": 89
+            "line": 84
           },
           "origin": "declared",
           "nullable": false,
@@ -363,7 +363,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/stepper/Stepper.vue",
-            "line": 90
+            "line": 85
           },
           "origin": "declared",
           "nullable": false,
@@ -385,7 +385,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/stepper/Stepper.vue",
-            "line": 91
+            "line": 86
           },
           "origin": "declared",
           "nullable": false,
@@ -407,7 +407,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/stepper/Stepper.vue",
-            "line": 92
+            "line": 87
           },
           "origin": "declared",
           "nullable": false,

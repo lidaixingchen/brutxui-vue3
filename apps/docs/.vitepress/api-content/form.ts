@@ -70,7 +70,7 @@ const content = {
             props: {
                 steps: { zh: '步骤配置列表，包含稳定 id、标题及可选 validator。id 决定 step-{id} 插槽名称。validator 变化时清除该步骤的校验错误和完成状态。', en: 'The step configuration list with stable IDs, titles, and optional validators. Each ID determines its step-{id} slot name. Changing a validator clears that step’s errors and completion status.' },
                 modelValue: { zh: '跨步骤共享的扁平字段记录，通过 v-model 控制；useFormWizard().updateValues() 会浅合并字段补丁后发出更新。', en: 'The flat field record shared across steps and controlled through v-model. useFormWizard().updateValues() emits updates after shallowly merging field patches.' },
-                initialStep: { zh: '初始步骤索引，从 0 开始，创建时约束到 steps 的有效范围。', en: 'The initial zero-based step index, clamped to the valid steps range at creation.' },
+                initialStep: { zh: '初始步骤从 0 开始计数。创建时取整数部分，并将索引调整到现有步骤范围。', en: 'The zero-based starting step. At creation, the wizard truncates the fractional part and keeps the index within the available steps.' },
                 validateOnNext: { zh: '使用父组件确认的值执行步骤校验。点击下一步时校验当前步骤，线性前进时重新验证必选前置步骤，完成时验证全部带 validator 的步骤。', en: 'Uses parent-accepted values to validate the current step on Next, revalidate required preceding steps during linear advancement, and validate every step with a validator on completion.' },
                 showIndicator: { zh: '显示顶部步骤指示器，用户可通过指示器请求导航。', en: 'Shows the top step indicator, which users can use to request navigation.' },
                 linear: { zh: '向前导航要求目标前的必选步骤已完成，并通过已启用的校验。可直接跨过 optional 步骤或向后导航。', en: 'Forward navigation requires all preceding required steps to be complete and pass any enabled validation. Optional steps can be skipped, and backward navigation is unrestricted.' },

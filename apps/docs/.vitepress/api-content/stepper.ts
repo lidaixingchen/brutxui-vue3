@@ -6,7 +6,7 @@ const content = {
         Stepper: {
             props: {
                 steps: { zh: '按显示顺序提供步骤数据，每项包含唯一 id、标题和可选描述。', en: 'Provides ordered step data. Each item has a unique id and title, with an optional description.' },
-                modelValue: { zh: '当前步骤的从 0 开始索引；通过 v-model 受控同步，索引越界时展示状态会钳制到有效范围。', en: 'The zero-based current step index, synchronized through v-model. An out-of-range value is clamped for display state.' },
+                modelValue: { zh: '通过 v-model 同步当前步骤的索引，从 0 开始。展示时取整数部分，并将索引调整到现有步骤范围。', en: 'Tracks the zero-based step through v-model. For display, the stepper truncates the fractional part and keeps the index within the available steps.' },
                 orientation: { zh: '设置步骤条布局方向；默认横向，vertical 模式可为当前步骤提供 step-{id} 内容插槽。', en: 'Sets the stepper layout direction. It defaults to horizontal; vertical mode supports step-{id} content slots for the current step.' },
                 size: { zh: '设置步骤节点及对应连接线的尺寸级别。', en: 'Sets the size scale for step nodes and their connectors.' },
                 variant: { zh: '设置当前激活步骤节点使用的颜色变体。', en: 'Sets the color variant used by the active step node.' },

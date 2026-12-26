@@ -308,6 +308,21 @@ describe('Tour.vue', () => {
         await nextTick()
     })
 
+    it.each([[-1, 0], [0.5, 0], [1.8, 1], [Number.NaN, 0]])('步骤索引 %s 对应可操作的步骤 %s', async (current, expected) => {
+        const steps = [TARGET_ID_1, TARGET_ID_2].map(target => ({ target: `#${target}`, title: target }))
+        const wrapper = mount(Tour, {
+            props: { steps, current, open: true },
+            global: { provide: localeProvide },
+        })
+        try {
+            await nextTick()
+            expect(wrapper.get('[role="dialog"]').attributes('aria-label')).toBe(steps[expected]!.title)
+            expect(wrapper.emitted('update:current')).toEqual([[expected]])
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
     it('clamps currentStep when steps shrink below the active index', async () => {
         const steps: TourStep[] = [
             { target: `#${TARGET_ID_1}`, title: 'Step 1 Title' },

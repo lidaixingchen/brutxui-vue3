@@ -76,6 +76,17 @@ describe('useStepper', () => {
     // --- goToStep ---
 
     describe('goToStep', () => {
+        it('小数步骤索引初始化到对应条目，跳转保持完整步长', () => {
+            const onChange = vi.fn()
+            const { currentStep, goToStep, nextStep } = createStepper({ initialStep: 1.5, onChange })
+            expect(currentStep.value).toBe(1)
+            goToStep(0.5, true)
+            expect(onChange).not.toHaveBeenCalled()
+            nextStep()
+            expect(currentStep.value).toBe(2)
+            expect(onChange).toHaveBeenCalledExactlyOnceWith(2)
+        })
+
         it('可以跳转到有效步骤', () => {
             const { currentStep, goToStep } = createStepper()
             goToStep(2)

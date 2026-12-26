@@ -6,6 +6,7 @@ import { getCanvas2DContext, getDevicePixelRatio, getMutationObserverCtor, getRe
 import { OVERLAY_Z_INDEX_STEP } from '@/lib/defaults'
 import { Z_INDEX } from '@/lib/z-index'
 import { hasDocumentInteractionScope, isolateDocumentInteraction } from '@/lib/interaction-isolation'
+import { clampStepIndex } from '@/lib/step-index'
 import { getTabStops } from '@/lib/tab-stops'
 import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
 import { brutalFloatingSurfaceClasses } from '@/lib/floating-content-variants'
@@ -24,7 +25,8 @@ const emit = defineEmits<{
     (e: 'close'): void
 }>()
 
-const currentStep = defineModel<number>('current', { default: 0 })
+const requestedStep = defineModel<number>('current', { default: 0 })
+const currentStep = computed(() => clampStepIndex(requestedStep.value, props.steps.length))
 const isOpen = defineModel<boolean>('open', { default: true })
 const isActive = computed(() => isOpen.value && props.steps.length > 0)
 
@@ -229,13 +231,13 @@ const handleSkip = (): void => {
 
 const handlePrev = (): void => {
     if (currentStep.value > 0) {
-        currentStep.value -= 1
+        requestedStep.value = currentStep.value - 1
     }
 }
 
 const handleNext = (): void => {
     if (currentStep.value < props.steps.length - 1) {
-        currentStep.value += 1
+        requestedStep.value = currentStep.value + 1
     }
 }
 
@@ -293,6 +295,10 @@ onMounted(() => {
     const doc = getDocument()
     if (!win || !doc) return
 
+    watch([isActive, requestedStep, currentStep], ([active, requested, index]) => {
+        if (active && requested !== index) requestedStep.value = index
+    }, { immediate: true })
+
     // 导览会话保留首次打开前的焦点，步骤可以切换遮罩模式。
     watch(isActive, (active, _, onSessionCleanup) => {
         if (!active) return
@@ -346,13 +352,8 @@ onMounted(() => {
         })
 
         const stopPositioning = watch(
-            [currentStep, currentStepVal, () => props.steps.length, () => currentStepVal.value?.target],
-            ([index, step, length, targetSource], _, onStepCleanup) => {
-                // 步骤缩短时同步受控索引。
-                if (index >= length) {
-                    if (length > 0) currentStep.value = length - 1
-                    return
-                }
+            [currentStepVal, () => currentStepVal.value?.target, currentStep, () => props.steps.length],
+            ([step, targetSource], _, onStepCleanup) => {
                 if (!step) return
 
                 let running = true

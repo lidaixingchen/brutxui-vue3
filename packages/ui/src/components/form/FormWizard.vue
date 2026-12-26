@@ -11,6 +11,7 @@ export { useFormWizard } from './form-wizard-utils'
 import { ref, computed, nextTick, onBeforeUnmount, provide, watch } from 'vue'
 import { cancelAnimationFrame, getComputedStyle, getResizeObserverCtor, requestAnimationFrame } from '@/lib/env'
 import { cn } from '@/lib/utils'
+import { clampStepIndex } from '@/lib/step-index'
 import {
     formWizardRootVariants,
     formWizardNavigationVariants,
@@ -56,10 +57,6 @@ interface ValueBatch {
 }
 
 let pendingValueBatch: ValueBatch | undefined
-
-function clampStepIndex(index: number, length: number) {
-    return Math.min(Math.max(index, 0), Math.max(length - 1, 0))
-}
 
 const stepIds = computed(() => props.steps.map(step => step.id))
 const activeStepId = ref(props.steps[clampStepIndex(props.initialStep, props.steps.length)]?.id)

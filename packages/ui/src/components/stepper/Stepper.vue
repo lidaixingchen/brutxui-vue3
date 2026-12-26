@@ -2,6 +2,7 @@
 import { computed, ref, useTemplateRef, watch } from 'vue';
 import { Check } from '@lucide/vue';
 import { cancelAnimationFrame, getComputedStyle, getResizeObserverCtor, requestAnimationFrame } from '@/lib/env';
+import { clampStepIndex, isStepIndex } from '@/lib/step-index';
 import { revealHorizontalItem } from '@/lib/horizontal-visibility';
 import { revealKeyboardFocus } from '@/lib/focus-visibility';
 import { cn, FOCUS_RING_CLASSES } from '@/lib/utils';
@@ -47,21 +48,15 @@ const emit = defineEmits<{
 }>();
 
 const totalSteps = computed(() => props.steps.length)
-// 激活步骤索引：对 modelValue 做越界钳制，避免 steps 动态变化（如缩减）后索引越界，
-// 状态判定与导航均基于钳制后的值，防止全部判为 completed 或 emit 越界值
-const currentStep = computed(() => {
-    if (totalSteps.value === 0) return -1
-    return Math.min(Math.max(props.modelValue, 0), totalSteps.value - 1)
-})
-// 空 steps 时（totalSteps===0）currentStep 为 -1，须显式加 totalSteps>0 守卫，
-// 使 isFirstStep/isLastStep 对称地均为 false（空步无首末之分）。真正拦截空 steps 导航由 nextStep/previousStep 内的
-// totalSteps===0 守卫承担——否则两侧 flag 均为 false 时，!isFirstStep/!isLastStep 反而判真，
-// 会让 previousStep/nextStep 绕过拦截 emit 越界值
+const currentStep = computed(() =>
+    totalSteps.value ? clampStepIndex(props.modelValue, totalSteps.value) : -1
+)
+// 空列表没有当前项，也没有首末步骤。
 const isFirstStep = computed(() => totalSteps.value > 0 && currentStep.value === 0)
 const isLastStep = computed(() => totalSteps.value > 0 && currentStep.value === totalSteps.value - 1)
 
 function goToStep(index: number) {
-    if (index >= 0 && index < totalSteps.value) {
+    if (isStepIndex(index, totalSteps.value)) {
         emit('update:modelValue', index)
     }
 }

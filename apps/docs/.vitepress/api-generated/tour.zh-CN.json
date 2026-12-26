@@ -116,7 +116,7 @@
             "literals": [],
             "references": []
           },
-          "description": "当前导览步骤的从 0 开始索引，可通过 v-model:current 受控同步，默认从第一步开始。",
+          "description": "通过 v-model:current 同步当前步骤的索引，从 0 开始。打开时会取整数部分并将索引调整到现有步骤范围。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tour/Tour.vue"

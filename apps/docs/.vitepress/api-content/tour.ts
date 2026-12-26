@@ -8,7 +8,7 @@ const content = {
                 steps: { zh: '按顺序提供导览步骤；每一步通过 CSS 选择器或 HTMLElement 指定目标，并可带标题、说明、显示方向及遮罩设置。', en: 'Provides ordered tour steps. Each step targets an element by CSS selector or HTMLElement and may include a title, description, placement, and mask setting.' },
                 mask: { zh: '默认显示遮罩，允许操作步骤面板、高亮目标及其打开的浮层。可通过 TourStep.mask 为当前步骤单独设置。', en: 'Shows the mask and limits interaction to the step panel, highlighted target, and layers opened from that target by default. The current TourStep.mask can override it.' },
                 scrollIntoViewOptions: { zh: '设置切换步骤前滚动目标元素时传给 scrollIntoView 的选项；未指定时使用 block: center、inline: nearest。', en: 'Sets the options passed to scrollIntoView before showing a step. When omitted, block: center and inline: nearest are used.' },
-                current: { zh: '当前导览步骤的从 0 开始索引，可通过 v-model:current 受控同步，默认从第一步开始。', en: 'The zero-based current tour step, synchronized through v-model:current and defaulting to the first step.' },
+                current: { zh: '通过 v-model:current 同步当前步骤的索引，从 0 开始。打开时会取整数部分并将索引调整到现有步骤范围。', en: 'Tracks the zero-based step through v-model:current. While open, the tour truncates the fractional part and keeps the index within the available steps.' },
                 open: { zh: '控制导览是否打开，可通过 v-model:open 受控同步；默认打开。', en: 'Controls whether the tour is open, synchronized through v-model:open and defaulting to open.' },
             },
             events: {

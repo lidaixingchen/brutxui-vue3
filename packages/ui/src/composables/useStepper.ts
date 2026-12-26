@@ -1,4 +1,5 @@
 import { type Ref, ref, readonly, computed, watch, type ComputedRef } from 'vue'
+import { clampStepIndex, isStepIndex } from '@/lib/step-index'
 import type { StepperStep } from '@/components/stepper/types'
 
 export type Step = StepperStep
@@ -34,11 +35,8 @@ export interface UseStepperReturn {
 }
 
 export function useStepper(options: UseStepperOptions): UseStepperReturn {
-    // 步骤索引收敛到有效范围，供初始化与 watch 钳制共用
-    const clampStep = (index: number) =>
-        Math.min(Math.max(index, 0), Math.max(options.steps.value.length - 1, 0))
-    const currentStep = ref(clampStep(options.initialStep ?? 0))
     const totalSteps = computed(() => options.steps.value.length)
+    const currentStep = ref(clampStepIndex(options.initialStep ?? 0, totalSteps.value))
     const isFirstStep = computed(() => currentStep.value === 0)
     const isLastStep = computed(() => currentStep.value === totalSteps.value - 1)
 
@@ -46,13 +44,13 @@ export function useStepper(options: UseStepperOptions): UseStepperReturn {
     // 钳制后同步触发 onChange，保证依赖回调同步外部状态的使用方不失步
     watch(totalSteps, () => {
         if (currentStep.value > totalSteps.value - 1) {
-            currentStep.value = clampStep(currentStep.value)
+            currentStep.value = clampStepIndex(currentStep.value, totalSteps.value)
             options.onChange?.(currentStep.value)
         }
     })
 
     function goToStep(index: number, force = false) {
-        if (index < 0 || index >= totalSteps.value) return
+        if (!isStepIndex(index, totalSteps.value)) return
         if (options.linear && !force) {
             if (Math.abs(index - currentStep.value) > 1) return
         }

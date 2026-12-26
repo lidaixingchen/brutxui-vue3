@@ -116,7 +116,7 @@
             "literals": [],
             "references": []
           },
-          "description": "The zero-based current tour step, synchronized through v-model:current and defaulting to the first step.",
+          "description": "Tracks the zero-based step through v-model:current. While open, the tour truncates the fractional part and keeps the index within the available steps.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tour/Tour.vue"

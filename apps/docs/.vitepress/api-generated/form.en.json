@@ -862,7 +862,7 @@
             "literals": [],
             "references": []
           },
-          "description": "The initial zero-based step index, clamped to the valid steps range at creation.",
+          "description": "The zero-based starting step. At creation, the wizard truncates the fractional part and keeps the index within the available steps.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/form-wizard-types.ts",

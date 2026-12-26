@@ -285,6 +285,16 @@ describe('FormWizard', () => {
             expect(wrapper.find('[role="form"]').exists()).toBe(true)
         })
 
+        it('小数步骤索引的表单内容和步骤计数对应同一项', () => {
+            const wrapper = mount(FormWizard, {
+                props: { steps: testSteps, initialStep: 1.5 },
+                slots: { 'step-step2': 'Address details' },
+                global: globalProvide,
+            })
+            expect(wrapper.get('[data-active-step]').text()).toBe('Address details')
+            expect(wrapper.text()).toContain('Step 2 of 3')
+        })
+
         it('clamps negative initialStep to zero', () => {
             const wrapper = mount(FormWizard, {
                 props: { steps: testSteps, initialStep: -3 },

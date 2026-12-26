@@ -339,6 +339,15 @@ describe('Stepper', () => {
             expect(wrapper.emitted('update:modelValue')).toBeFalsy()
         })
 
+        it('小数步骤索引显示对应条目且只接受整数跳转', () => {
+            const wrapper = mount(Stepper, { props: { steps, modelValue: 1.5 } })
+            expect(wrapper.get('[aria-current="step"]').text()).toContain('Profile')
+            wrapper.vm.goToStep(0.5)
+            expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+            wrapper.vm.nextStep()
+            expect(wrapper.emitted('update:modelValue')).toEqual([[2]])
+        })
+
         it('goToStep navigates to valid step', async () => {
             const wrapper = mount(Stepper, {
                 props: { steps, modelValue: 0 },
