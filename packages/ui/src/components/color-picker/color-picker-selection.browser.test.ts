@@ -53,6 +53,43 @@ async function previewInput() {
 }
 
 describe('ColorPicker final selection', () => {
+    it('低高度面板中可以依次聚焦色盘、滑块、预设色和确认操作', async () => {
+        const confirm = vi.fn()
+        wrapper = mount({
+            render: () => h('div', {
+                style: { width: '14rem', '--reka-popover-content-available-height': '7rem' },
+            }, [
+                h(ColorPickerPanel, {
+                    modelValue: PREVIEW_COLOR,
+                    presets: [PRESET_COLOR],
+                    showAlpha: true,
+                    showHistory: false,
+                    clearable: true,
+                    onConfirm: confirm,
+                }),
+            ]),
+        })
+        await document.fonts.ready
+        const panel = page.getByRole('dialog').element()
+        const controls = panel.querySelectorAll<HTMLElement>('[role="slider"], button, input')
+        const first = controls[0]!
+        first.focus()
+        const bounds = panel.getBoundingClientRect()
+        expect(controls).toHaveLength(7)
+        expect(panel.scrollHeight).toBeGreaterThan(panel.clientHeight)
+        for (const control of controls) {
+            if (control !== first) await userEvent.tab()
+            expect(document.activeElement).toBe(control)
+            const rect = control.getBoundingClientRect()
+            expect(rect.top).toBeGreaterThanOrEqual(bounds.top + panel.clientTop)
+            expect(rect.bottom).toBeLessThanOrEqual(bounds.top + panel.clientTop + panel.clientHeight)
+            const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)
+            expect(control.contains(hit)).toBe(true)
+        }
+        await userEvent.keyboard('{Enter}')
+        expect(confirm).toHaveBeenCalledOnce()
+    })
+
     it('opens a single named dialog controlled by the trigger', async () => {
         const name = '主题颜色'
         mountPicker({ ariaLabel: name })

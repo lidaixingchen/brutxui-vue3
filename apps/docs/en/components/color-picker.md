@@ -277,6 +277,8 @@ function setPickerOpen(open) {
 
 Entering a valid color in the panel emits a live `update:modelValue` preview. Press Enter in the text field or on a slider, click Confirm, or select a swatch to commit the selection and emit one `change`. Clearing commits `null`. Moving focus out of the text field formats the input. Escape closes the panel without emitting `change` or writing history. The parent retains any preview it has accepted through `v-model`.
 
+When vertical space is limited, the panel scrolls as a whole. Scroll down to reach the input and Confirm button, or use `Tab` and `Shift` + `Tab` to move between controls. The focused control scrolls into view.
+
 ### Saturation/Brightness Area
 
 | Key | Action |

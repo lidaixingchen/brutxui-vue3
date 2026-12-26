@@ -77,7 +77,7 @@ export const colorPickerSwatchVariants = cva(
 export const colorPickerPanelVariants = cva(
     [
         '@container/color-picker flex min-h-0 max-w-full flex-col p-4',
-        'max-h-[var(--reka-popover-content-available-height)]',
+        'max-h-[var(--reka-popover-content-available-height)] overflow-y-auto overscroll-contain scroll-py-2 scrollbar-brutal',
         'border-3 border-brutal rounded-brutal',
         'bg-brutal-bg',
         'shadow-brutal-lg',
@@ -94,7 +94,7 @@ export const colorPickerPanelVariants = cva(
 )
 
 export const colorPickerBodyVariants = cva(
-    'grid min-h-0 grid-cols-1 gap-4 overflow-y-auto scrollbar-brutal -m-1 p-1',
+    'grid shrink-0 grid-cols-1 gap-4',
     {
         variants: {
             swatches: {

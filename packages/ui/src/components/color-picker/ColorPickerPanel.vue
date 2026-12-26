@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
+import { revealPanelFocus } from '@/lib/focus-visibility'
 import { type ColorPreset, DEFAULT_COLOR_PRESETS } from '@/lib/default-presets'
 import { HSV_PERCENT_PRECISION, HUE_DEGREES, HSV_COMPONENT_MAX, ALPHA_PRECISION } from '@/lib/defaults'
 import {
@@ -259,10 +260,18 @@ const hasSwatches = computed(() => hasPresets.value || hasHistory.value)
 const panelClasses = computed(() => cn(colorPickerPanelVariants({ swatches: hasSwatches.value })))
 const bodyClasses = computed(() => cn(colorPickerBodyVariants({ swatches: hasSwatches.value })))
 const footerPreviewClasses = computed(() =>
-    cn('col-start-1 size-10 border-3 border-brutal', props.showInput && 'row-start-2 @md/color-picker:row-start-1', !draft.value && 'opacity-50')
+    cn(
+        'col-start-1 size-10 border-3 border-brutal @max-3xs/color-picker:size-8',
+        props.showInput && 'row-start-2 @md/color-picker:row-start-1',
+        !draft.value && 'opacity-50'
+    )
 )
 const footerActionClasses = computed(() =>
-    cn('col-start-2 flex flex-wrap items-center justify-end gap-2 @md/color-picker:col-start-3 @md/color-picker:row-start-1', props.showInput ? 'row-start-2' : 'row-start-1')
+    cn(
+        'col-start-2 flex flex-wrap items-center justify-end gap-2 @max-3xs/color-picker:[&>button]:px-1.5',
+        '@md/color-picker:col-start-3 @md/color-picker:row-start-1',
+        props.showInput ? 'row-start-2' : 'row-start-1'
+    )
 )
 
 function handleKeydownHue(event: KeyboardEvent) {
@@ -305,7 +314,7 @@ function handleKeydownAlpha(event: KeyboardEvent) {
 </script>
 
 <template>
-    <div :class="panelClasses" role="dialog" :aria-label="t('colorPicker.placeholder')">
+    <div :class="panelClasses" role="dialog" :aria-label="t('colorPicker.placeholder')" @focusin="revealPanelFocus">
         <div :class="bodyClasses">
             <div class="min-w-0">
                 <div
@@ -316,7 +325,7 @@ function handleKeydownAlpha(event: KeyboardEvent) {
                     :aria-valuenow="Math.round(hsv.s)"
                     aria-valuemin="0"
                     aria-valuemax="100"
-                    class="relative w-full h-40 border-3 border-brutal cursor-crosshair overflow-hidden"
+                    class="relative w-full h-[clamp(--spacing(12),var(--reka-popover-content-available-height,--spacing(56))_-_--spacing(16),--spacing(40))] border-3 border-brutal cursor-crosshair overflow-hidden"
                     :class="FOCUS_RING_CLASSES"
                     :style="{ backgroundColor: svBackground }"
                     @pointerdown="handlePointerDown('sv', $event)"
@@ -396,7 +405,7 @@ function handleKeydownAlpha(event: KeyboardEvent) {
                     </span>
                     <!-- 色块为原生 button（aria-pressed 表达选中态），容器用 group 而非 listbox，
                          避免「option 语义但无 listbox 键盘导航」的半吊子实现 -->
-                    <div role="group" :aria-label="resolvedPresetsLabel" class="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto scrollbar-brutal -m-1 p-1">
+                    <div role="group" tabindex="-1" :aria-label="resolvedPresetsLabel" class="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto scrollbar-brutal -m-1 p-1">
                         <ColorPickerSwatch
                             v-for="preset in normalizedPresets"
                             :key="preset.value"
@@ -423,7 +432,7 @@ function handleKeydownAlpha(event: KeyboardEvent) {
             </div>
         </div>
 
-        <div class="grid shrink-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-3 pt-4 @md/color-picker:grid-cols-[auto_minmax(0,1fr)_auto]">
+        <div class="grid shrink-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-3 pt-4 @max-3xs/color-picker:gap-2 @md/color-picker:grid-cols-[auto_minmax(0,1fr)_auto]">
             <div :class="footerPreviewClasses" :style="previewStyle" />
             <ColorPickerInput
                 v-if="showInput"

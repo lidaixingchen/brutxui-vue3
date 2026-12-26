@@ -361,7 +361,8 @@
       "default-presets.ts",
       "defaults.ts",
       "element-direction.ts",
-      "env.ts"
+      "env.ts",
+      "focus-visibility.ts"
     ]
   },
   "combobox": {
