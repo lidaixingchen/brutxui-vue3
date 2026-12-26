@@ -15,6 +15,33 @@ const MINIMUM_TARGET_SIZE = 24
 const PHONE_WIDTHS = [320, 390]
 
 describe('输入控件的校验提示', () => {
+    it('HardcoreInput 的校验图标跟随输入文字的方向，并避开文字区', async () => {
+        const value = reactive({ text: 'مرحبا' })
+        const wrapper = mount({
+            render: () => h(HardcoreInput, {
+                dir: 'auto',
+                modelValue: value.text,
+                sound: false,
+                rules: [() => true],
+            }),
+        })
+        try {
+            const input = wrapper.element.querySelector('input')!
+            input.focus()
+            input.blur()
+            await nextTick()
+            const face = wrapper.element.querySelector('svg')!.parentElement!
+            const field = input.getBoundingClientRect()
+            const padding = () => Number.parseFloat(getComputedStyle(input).paddingInlineEnd)
+            expect(face.getBoundingClientRect().right).toBeLessThanOrEqual(field.left + padding())
+            value.text = 'Hello'
+            await nextTick()
+            expect(face.getBoundingClientRect().left).toBeGreaterThanOrEqual(field.right - padding())
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
     it.each([
         ['Input', Input, {}],
         ['NumberInput', NumberInput, { layout: 'split' }],

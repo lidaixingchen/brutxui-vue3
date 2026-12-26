@@ -82,9 +82,11 @@ const username = ref('')
 
 ### 视觉反馈
 
-- **成功**：输入框边框变为 `--brutal-success` 色，右侧显示酷表情 SVG
-- **错误**：输入框边框变为 `--brutal-destructive` 色，右侧显示怒气表情 SVG，输入框产生抖动动画
-- **默认**：无额外反馈
+反馈图标位于文字末端。设置 `dir="auto"` 时，图标会随输入内容的实际书写方向换边。
+
+- **成功**时边框使用 `--brutal-success`，并显示墨镜表情。
+- **错误**时边框使用 `--brutal-destructive`，并显示生气表情。可设置 `:shake-on-error="false"` 关闭抖动。
+- **默认**状态下留出完整的输入空间。
 
 ### Form 集成
 

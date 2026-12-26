@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ref, computed, toRef, inject, onBeforeUnmount, useId, useSlots } from 'vue'
+import { ref, computed, toRef, inject, onBeforeUnmount, onMounted, onUpdated, useId, useSlots, useTemplateRef } from 'vue'
 import { cn } from '@/lib/utils'
+import { getComputedStyle } from '@/lib/env'
 import { fieldDescriptionIds } from '@/lib/field-description'
 import { createInputCompositionHandlers } from '@/lib/input-composition'
 import { useAudioEngine } from '@/composables/useAudioEngine'
@@ -49,7 +50,7 @@ const props = withDefaults(defineProps<HardcoreInputProps>(), {
     class: undefined,
 })
 
-const VALIDATION_FACE_PADDING_CLASS = 'pr-16'
+const VALIDATION_FACE_PADDING_CLASS = 'pe-16'
 
 const emit = defineEmits<{
     'update:modelValue': [value: string]
@@ -150,9 +151,26 @@ const validate = (value: string): boolean => {
     return result
 }
 
+const field = useTemplateRef<HTMLInputElement>('field')
+const autoDirection = ref<'ltr' | 'rtl'>()
+
+// dir="auto" 的方向由浏览器根据当前输入值确定，旁边的反馈区需要同步这一方向。
+function syncAutoDirection() {
+    const input = field.value
+    if (input?.dir === 'auto') {
+        autoDirection.value = getComputedStyle(input)?.direction === 'rtl' ? 'rtl' : 'ltr'
+    } else {
+        autoDirection.value = undefined
+    }
+}
+
+onMounted(syncAutoDirection)
+onUpdated(syncAutoDirection)
+
 const { onCompositionStart, onCompositionEnd, onCompositionCancel, onInput } = createInputCompositionHandlers(
     () => props.modelValue,
     (value, fromComposition) => {
+        syncAutoDirection()
         emit('update:modelValue', value)
         formField?.setValue(value)
         if (!fromComposition) audioEngine.playSound('type')
@@ -228,11 +246,12 @@ const errorMessageClasses = computed(() =>
 </script>
 
 <template>
-    <div :class="containerClasses">
+    <div :class="containerClasses" :dir="$attrs.dir === 'ltr' || $attrs.dir === 'rtl' ? $attrs.dir : undefined">
         <div class="relative flex items-center w-full">
             <input
                 v-bind="$attrs"
                 :id="id"
+                ref="field"
                 :type="type"
                 :name="name"
                 :value="modelValue"
@@ -252,10 +271,9 @@ const errorMessageClasses = computed(() =>
                 @compositioncancel="onCompositionCancel"
             >
             
-            <!-- 右侧校验反馈表情 -->
-            <div class="absolute right-3 flex items-center z-10 pointer-events-none select-none">
+            <div :dir="autoDirection" class="absolute end-3 flex items-center z-10 pointer-events-none select-none">
                 <slot>
-                    <div v-if="validationState !== 'default'" :class="faceClasses">
+                    <div v-if="validationState !== 'default'" :class="faceClasses" aria-hidden="true">
                         <!-- 成功 (😎) SVG -->
                         <svg v-if="validationState === 'success'" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                             <circle cx="12" cy="12" r="10" fill="var(--brutal-accent, #FFE66D)" stroke="currentColor" stroke-width="2.5" />

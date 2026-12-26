@@ -83,8 +83,10 @@ Sound can be disabled via the `sound` prop.
 
 ### Visual Feedback
 
-- **Success**: Input border changes to `--brutal-success` color, cool emoji SVG appears on the right
-- **Error**: Input border changes to `--brutal-destructive` color, angry emoji SVG appears on the right, input shakes with animation
+The feedback icon sits at the end of the text. With `dir="auto"`, it follows the writing direction of the current value.
+
+- **Success** uses the `--brutal-success` border and shows a sunglasses face.
+- **Error** uses the `--brutal-destructive` border and shows an angry face. Set `:shake-on-error="false"` to turn off shaking.
 - **Default**: No additional feedback
 
 ### Form Integration
