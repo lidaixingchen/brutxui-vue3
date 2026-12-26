@@ -27,11 +27,46 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/command/Command.vue",
-            "line": 12
+            "line": 13
           },
           "origin": "declared",
           "required": false,
           "nullable": true,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/command/Command.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acommand_2FCommand-props-dir",
+          "name": "dir",
+          "kind": "props",
+          "type": {
+            "text": "\"ltr\" | \"rtl\" | undefined",
+            "literals": [
+              "\"ltr\"",
+              "\"rtl\""
+            ],
+            "references": []
+          },
+          "description": "Sets the direction of the search field and results. Defaults to the ConfigProvider direction, then the parent layout.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/command/Command.vue",
+            "line": 14
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
           "default": {
             "declaration": {
               "kind": "value",
@@ -62,7 +97,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/command/Command.vue",
-            "line": 13
+            "line": 15
           },
           "origin": "declared",
           "required": false,
@@ -111,7 +146,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/command/Command.vue",
-            "line": 127
+            "line": 134
           },
           "origin": "declared",
           "nullable": false,

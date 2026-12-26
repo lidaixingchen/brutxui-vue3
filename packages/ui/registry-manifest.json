@@ -409,6 +409,7 @@
     "lib": [
       "collection-item-variants.ts",
       "env.ts",
+      "list-direction.ts",
       "option-viewport.ts",
       "pointer-position.ts"
     ]
@@ -1081,11 +1082,11 @@
     "lib": [
       "brutal-interaction-variants.ts",
       "collection-item-variants.ts",
-      "element-direction.ts",
       "env.ts",
       "floating-animation-classes.ts",
       "floating-content-variants.ts",
       "icon-size-variants.ts",
+      "list-direction.ts",
       "native-form-reset.ts",
       "option-viewport.ts",
       "overlay-layer.ts",

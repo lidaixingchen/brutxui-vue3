@@ -40,7 +40,7 @@ const delegatedProps = computed(() => {
 const classes = computed(() =>
     cn(
         'max-h-80 overflow-x-hidden overflow-y-auto scroll-py-1',
-        'p-2',
+        'p-2 @max-3xs/command:px-1',
         props.class
     )
 )

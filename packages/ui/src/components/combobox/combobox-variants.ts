@@ -29,7 +29,7 @@ export const comboboxContentVariants = cva(
 
 export const comboboxCheckboxVariants = cva(
     [
-        'mr-2 flex h-4 w-4 items-center justify-center',
+        'flex size-4 shrink-0 items-center justify-center',
         'border-3 border-brutal',
     ],
     {

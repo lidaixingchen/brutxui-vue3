@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed, createCommentVNode, getCurrentInstance, nextTick, onBeforeUnmount, shallowRef, useId, useSlots, useTemplateRef, watch } from 'vue'
-import { injectConfigProviderContext, injectSelectRootContext, SelectRoot, SelectGroup, SelectValue } from 'reka-ui'
+import { injectSelectRootContext, SelectRoot, SelectGroup, SelectValue } from 'reka-ui'
 import SelectTrigger from './SelectTrigger.vue'
 import SelectContent from './SelectContent.vue'
 import SelectItem from './SelectItem.vue'
 import SelectLabel from './SelectLabel.vue'
 import { cn } from '@/lib/utils'
 import { brutalDestructiveTextClasses } from '@/lib/semantic-text-variants'
-import { useElementRtl } from '@/lib/element-direction'
+import { useListDirection } from '@/lib/list-direction'
 import { useNativeFormReset } from '@/lib/native-form-reset'
 import { useSelectionOpen } from '@/composables/useSelectionOpen'
 import { useLocale } from '@/composables/useLocale'
@@ -77,10 +77,7 @@ const NativeFieldBoundary = () => createCommentVNode()
 const nativeFieldStart = useTemplateRef<Comment>('nativeFieldStart')
 const nativeFieldEnd = useTemplateRef<Comment>('nativeFieldEnd')
 
-const provider = injectConfigProviderContext(null)
-const configuredDirection = computed(() => dir ?? provider?.dir?.value)
-const parentRtl = useElementRtl(computed(() => configuredDirection.value ? null : nativeFieldStart.value?.parentElement))
-const direction = computed(() => configuredDirection.value ?? (parentRtl.value ? 'rtl' : 'ltr'))
+const direction = useListDirection(() => dir, () => nativeFieldStart.value?.parentElement)
 
 function findNativeSelect(): HTMLSelectElement | undefined {
     const start = nativeFieldStart.value

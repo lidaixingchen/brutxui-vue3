@@ -70,7 +70,7 @@ const wrapperClasses = computed(() =>
 
 const inputClasses = computed(() =>
     cn(
-        'flex h-full w-full bg-transparent py-3',
+        'flex h-full w-full min-w-0 bg-transparent py-3',
         'text-sm font-bold text-brutal-fg placeholder:text-brutal-placeholder',
         'outline-none',
         'disabled:cursor-not-allowed disabled:opacity-50',

@@ -48,7 +48,7 @@ const contentClass = computed(() => cn(props.class, 'flex flex-col overflow-hidd
                 <DialogTitle>{{ resolvedTitle }}</DialogTitle>
                 <DialogDescription>{{ resolvedDescription }}</DialogDescription>
             </div>
-            <Command class="[&_[data-slot=command-group-heading]]:px-2 [&_[data-slot=command-group-heading]]:font-black [&_[data-slot=command-group-heading]]:text-brutal-muted-foreground [&_[data-slot=command-group]]:px-2 [&_[data-slot=command-input]]:h-12 [&_[data-slot=command-item]]:px-3 [&_[data-slot=command-item]]:py-3">
+            <Command class="[&_[data-slot=command-group-heading]]:px-2 [&_[data-slot=command-group-heading]]:font-black [&_[data-slot=command-group-heading]]:text-brutal-muted-foreground [&_[data-slot=command-input]]:h-12 [&_[data-slot=command-item]]:py-3">
                 <slot />
             </Command>
         </DialogContent>

@@ -23,14 +23,14 @@ const isRender = computed(() => {
 
 const classes = computed(() =>
     cn(
-        'overflow-hidden p-1',
+        'overflow-hidden p-1 @max-3xs/command:px-0',
         props.class
     )
 )
 
 const headingClasses = computed(() =>
     cn(
-        'px-3 py-2 text-xs font-black uppercase tracking-wider',
+        'px-3 py-2 text-xs font-black uppercase tracking-wider wrap-anywhere @max-3xs/command:px-1',
         'text-brutal-muted-foreground'
     )
 )

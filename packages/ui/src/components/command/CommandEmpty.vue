@@ -19,7 +19,7 @@ const isRender = computed(() => rootContext.filterState.value.count === 0)
 // role="status" 隐含 aria-live="polite"：搜索无结果时向屏幕阅读器播报结果已清空
 const classes = computed(() =>
     cn(
-        'py-8 text-center text-sm font-bold',
+        'px-2 py-8 text-center text-sm font-bold wrap-anywhere',
         'text-brutal-muted-foreground',
         props.class
     )

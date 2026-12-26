@@ -9,6 +9,10 @@ const content = {
                     "zh": "追加到命令列表根容器的 class 值。",
                     "en": "Class values appended to the command root container."
                 },
+                "dir": {
+                    "zh": "设置搜索框与结果列表的排版方向。默认使用 ConfigProvider 的方向，未配置时跟随父容器。",
+                    "en": "Sets the direction of the search field and results. Defaults to the ConfigProvider direction, then the parent layout."
+                },
                 "disableFilter": {
                     "zh": "关闭组件内部的条目文本过滤；适用于外部自行过滤列表的场景。",
                     "en": "Disables internal filtering of item text, for cases where the list is filtered externally."

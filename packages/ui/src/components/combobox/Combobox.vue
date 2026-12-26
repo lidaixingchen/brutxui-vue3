@@ -152,7 +152,7 @@ const checkUnselectedClasses = computed(() => cn(iconSizeVariants({ size: 'sm' }
 const checkIconClasses = computed(() => cn(iconSizeVariants({ size: 'sm' }), 'stroke-[3]'))
 
 const triggerIconClasses = computed(() =>
-    cn('ml-2 shrink-0 opacity-50 stroke-[3]', iconSizeVariants({ size: props.iconSize }))
+    cn('shrink-0 opacity-50 stroke-[3]', iconSizeVariants({ size: props.iconSize }))
 )
 
 const contentId = `combobox-content-${useId()}`
@@ -230,7 +230,7 @@ defineExpose({
                 @click="focusTrigger"
                 @keydown="handleTriggerArrow"
             >
-                <span class="min-w-0 flex-1 truncate">{{ displayText }}</span>
+                <span class="min-w-0 flex-1 truncate text-start">{{ displayText }}</span>
                 <ChevronsUpDown :class="triggerIconClasses" />
             </button>
         </PopoverTrigger>

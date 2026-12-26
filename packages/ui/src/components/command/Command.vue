@@ -2,6 +2,7 @@
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { ListboxRoot, useFilter } from 'reka-ui'
 import type { ClassValue } from 'clsx'
+import { useListDirection } from '@/lib/list-direction'
 import { isStationaryPointer } from '@/lib/pointer-position'
 import { cn } from '@/lib/utils'
 import { provideCommandRootContext } from './command-context'
@@ -10,11 +11,13 @@ import { createCommandNavigation } from './command-navigation'
 
 interface CommandProps {
     class?: ClassValue
+    dir?: 'ltr' | 'rtl'
     disableFilter?: boolean
 }
 
 const props = withDefaults(defineProps<CommandProps>(), {
     class: undefined,
+    dir: undefined,
     disableFilter: false,
 })
 
@@ -22,6 +25,10 @@ const allItems = ref<Map<string, string>>(new Map())
 const allGroups = ref<Map<string, Set<string>>>(new Map())
 const filterSearch = ref('')
 const listbox = useTemplateRef('listbox')
+const direction = useListDirection(() => props.dir, () => {
+    const root = listbox.value as (typeof listbox.value & { $el: Node }) | null
+    return root?.$el.parentElement
+})
 const commandFocus = useCommandFocus()
 
 const navigation = createCommandNavigation()
@@ -128,7 +135,7 @@ defineExpose({ filterSearch })
 
 const classes = computed(() =>
     cn(
-        'flex h-full w-full flex-col overflow-hidden',
+        '@container/command flex h-full w-full min-w-0 flex-col overflow-hidden',
         'bg-brutal-bg text-brutal-fg',
         props.class
     )
@@ -139,6 +146,7 @@ const classes = computed(() =>
     <ListboxRoot
         ref="listbox"
         :class="classes"
+        :dir="direction"
         :highlight-on-hover="true"
         as="div"
         @keydown.capture="handleKeydown"
