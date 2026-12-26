@@ -6,8 +6,9 @@ export const commandInputWrapperVariants = cva(
         'flex h-12 shrink-0 items-center gap-3 px-4',
         'border-b-3 border-brutal',
         'bg-brutal-bg text-brutal-fg',
-        // 容器为 div（不可聚焦），内层 input 聚焦须用 focus-within:* 才可见（与 input 容器同模式）
-        'focus-within:ring-2 focus-within:ring-brutal-ring focus-within:ring-offset-2 focus-within:ring-offset-brutal-bg focus-within:outline-hidden',
+        // 搜索栏紧贴面板的裁切边缘，焦点指示需完整绘制在栏内。
+        'focus-within:ring-2 focus-within:ring-inset focus-within:ring-brutal-ring focus-within:ring-offset-2 focus-within:ring-offset-brutal-bg focus-within:outline-hidden',
+        'forced-colors:focus-within:-outline-offset-4 forced-colors:focus-within:outline-[Highlight]',
     ]
 )
 

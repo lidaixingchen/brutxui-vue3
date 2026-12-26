@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { defineComponent, h, ref, type VNode } from 'vue'
+import Command from '@/components/command/Command.vue'
 import CommandDialog from '@/components/command/CommandDialog.vue'
 import CommandInput from '@/components/command/CommandInput.vue'
 import CommandItem from '@/components/command/CommandItem.vue'
@@ -55,6 +56,18 @@ async function openPanel(render: () => VNode, triggered = true) {
 }
 
 describe('可搜索面板的横屏布局', () => {
+    it('命令输入框的焦点环位于裁切容器内，焦点离开时收起', async () => {
+        mounted = mount(defineComponent(() => () => h(Command, {}, () => h(CommandInput))))
+        const input = page.getByRole('searchbox').element()
+        const field = input.closest('[data-slot="command-input"]')!
+        const ring = () => getComputedStyle(field).boxShadow
+        const resting = ring()
+        input.focus()
+        expect(ring()).toContain('inset')
+        input.blur()
+        expect(ring()).toBe(resting)
+    })
+
     it('组合框异步刷新时保留结果区，加载结束后显示空状态', async () => {
         const loading = ref(true)
         const options = ref(stations)
