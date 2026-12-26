@@ -16,7 +16,7 @@ import {
     type ShallowRef,
     type StyleValue,
 } from 'vue'
-import { getComputedStyle, getDocument, getMutationObserverCtor } from './env'
+import { getComputedStyle, getDocument, getMutationObserverCtor, observeViewportResize } from './env'
 import { usePortalThemeInheritance } from './portal-theme'
 import { useFloatingSide, type FloatingPosition } from './floating-side'
 import { injectDialogRootContext, useForwardExpose } from 'reka-ui'
@@ -108,20 +108,6 @@ function readZIndex(element: HTMLElement): number | null {
     const computed = element.ownerDocument.defaultView?.getComputedStyle(element).zIndex
     const value = computed ? Number(computed) : Number.NaN
     return Number.isFinite(value) ? value : null
-}
-
-export function observeViewportResize(element: HTMLElement, callback: () => void): () => void {
-    const view = element.ownerDocument.defaultView
-    if (!view) return () => {}
-
-    const visualViewport = view.visualViewport
-    view.addEventListener('resize', callback)
-    visualViewport?.addEventListener('resize', callback)
-
-    return () => {
-        view.removeEventListener('resize', callback)
-        visualViewport?.removeEventListener('resize', callback)
-    }
 }
 
 function readLayerToken(element: HTMLElement, token: ModalLayerToken | FloatingLayerToken): number | null {

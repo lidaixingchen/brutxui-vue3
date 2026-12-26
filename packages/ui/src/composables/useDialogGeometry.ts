@@ -15,6 +15,7 @@ import {
 } from 'vue'
 import {
     getViewportSize,
+    observeViewportResize,
     getDocument,
     requestAnimationFrame,
     cancelAnimationFrame,
@@ -102,10 +103,32 @@ export function useDialogGeometry(
     const contentRef = ref<HTMLElement | null>(null)
     const isDragging = ref(false)
     const isResizing = ref(false)
-    const position = ref(opt.initialPosition ? { ...opt.initialPosition } : { x: 0, y: 0 })
+    const requestedPosition = ref(opt.initialPosition ? { ...opt.initialPosition } : { x: 0, y: 0 })
     const measuredSize = ref({ width: 0, height: 0 })
     const appliedSize = ref<DialogSize | null>(null)
-    const size = computed(() => appliedSize.value ?? measuredSize.value)
+    const viewportSize = ref<DialogSize>()
+    // 保留用户指定的几何信息，视口收窄只影响当前可用的尺寸和偏移。
+    const size = computed(() => {
+        const requested = appliedSize.value
+        const viewport = viewportSize.value
+        if (!requested) return measuredSize.value
+        if (!viewport || !opt.resizable) return requested
+        const { width, height } = requested
+        if (opt.aspectRatio && width > 0 && height > 0) {
+            const scale = Math.min(1, viewport.width / width, viewport.height / height)
+            return { width: width * scale, height: height * scale }
+        }
+        return {
+            width: Math.min(width, viewport.width),
+            height: Math.min(height, viewport.height),
+        }
+    })
+    const position = computed(() => {
+        const viewport = viewportSize.value
+        const requested = requestedPosition.value
+        if (!viewport) return requested
+        return constrainPosition(requested.x, requested.y, size.value, viewport)
+    })
     const dragStart = ref({ x: 0, y: 0 })
     let resizeStart: ResizeStart | undefined
     let dragStartSize: { width: number; height: number } | null = null
@@ -124,8 +147,8 @@ export function useDialogGeometry(
         }
 
         if (opt.resizable && appliedSize.value && appliedSize.value.width > 0 && appliedSize.value.height > 0) {
-            style.width = `${appliedSize.value.width}px`
-            style.height = `${appliedSize.value.height}px`
+            style.width = `${size.value.width}px`
+            style.height = `${size.value.height}px`
         }
 
         return style
@@ -159,19 +182,12 @@ export function useDialogGeometry(
     function constrainPosition(
         newX: number,
         newY: number,
-        targetWidth?: number,
-        targetHeight?: number,
+        { width, height }: DialogSize,
+        viewport = getViewportSize(),
     ): { x: number; y: number } {
-        const rect = contentRef.value?.getBoundingClientRect()
-        if (!rect) return { x: newX, y: newY }
-
-        const width = targetWidth ?? rect.width
-        const height = targetHeight ?? rect.height
-
         const clampAxis = (value: number, lower: number, upper: number): number =>
             lower <= upper ? Math.max(lower, Math.min(value, upper)) : 0
 
-        const viewport = getViewportSize()
         const bounds = getPositionBounds(viewport)
         if (!bounds) return { x: newX, y: newY }
         return {
@@ -202,7 +218,7 @@ export function useDialogGeometry(
 
     function setPosition(next: { x: number; y: number }): void {
         if (!Number.isFinite(next.x) || !Number.isFinite(next.y)) return
-        position.value = { x: next.x, y: next.y }
+        requestedPosition.value = { x: next.x, y: next.y }
     }
 
     function setSize(next: { width: number; height: number }): void {
@@ -243,10 +259,7 @@ export function useDialogGeometry(
 
         const newX = e.clientX - dragStart.value.x
         const newY = e.clientY - dragStart.value.y
-        const constrained = dragStartSize
-            ? constrainPosition(newX, newY, dragStartSize.width, dragStartSize.height)
-            : constrainPosition(newX, newY)
-        position.value = constrained
+        requestedPosition.value = constrainPosition(newX, newY, dragStartSize ?? size.value)
     }
 
     function onDragEnd() {
@@ -311,7 +324,7 @@ export function useDialogGeometry(
         if (!appliedSize.value && next.width === width && next.height === height) return
 
         setSize(next)
-        position.value = {
+        requestedPosition.value = {
             x: anchorX + directionX * next.width / 2 - viewport.width / 2,
             y: anchorY + directionY * next.height / 2 - viewport.height / 2,
         }
@@ -331,9 +344,9 @@ export function useDialogGeometry(
 
     function initPosition(): void {
         if (opt.initialPosition) {
-            position.value = { ...opt.initialPosition }
+            requestedPosition.value = { ...opt.initialPosition }
         } else {
-            position.value = { x: 0, y: 0 }
+            requestedPosition.value = { x: 0, y: 0 }
         }
     }
 
@@ -375,6 +388,14 @@ export function useDialogGeometry(
 
     // ── Watchers & Lifecycle ───────────────────────────────────────
 
+    watch(() => (opt.draggable || opt.resizable) && opt.bounds === 'viewport' ? contentRef.value : null, (el, _, onCleanup) => {
+        viewportSize.value = undefined
+        if (!el) return
+        const sync = () => { viewportSize.value = getViewportSize() }
+        sync()
+        onCleanup(observeViewportResize(el, sync))
+    })
+
     watch(contentRef, (el, previous) => {
         if (previous) {
             onDragEnd()
@@ -390,7 +411,7 @@ export function useDialogGeometry(
         [() => opt.initialPosition?.x, () => opt.initialPosition?.y],
         () => {
             if (opt.initialPosition) {
-                position.value = { ...opt.initialPosition }
+                requestedPosition.value = { ...opt.initialPosition }
             }
         }
     )

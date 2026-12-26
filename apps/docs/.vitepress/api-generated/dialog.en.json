@@ -342,7 +342,7 @@
             ],
             "references": []
           },
-          "description": "Constrains dragging to the parent, viewport, or the supplied top, left, right, and bottom boundaries.",
+          "description": "Bounds dragging and resizing. The default viewport setting fits the dialog to the available space and restores the requested layout when space returns. You can also use the parent or explicit edges.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/dialog/DialogEnhanced.vue",
@@ -374,7 +374,7 @@
             "literals": [],
             "references": []
           },
-          "description": "Provides the initial x and y coordinates to the geometry controller.",
+          "description": "Initial offset from the viewport center in pixels. Positive values move right and down.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/dialog/DialogEnhanced.vue",

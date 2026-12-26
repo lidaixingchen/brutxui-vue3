@@ -83,6 +83,20 @@ export function getViewportSize(): ViewportSize {
     }
 }
 
+export function observeViewportResize(element: HTMLElement, callback: () => void): () => void {
+    const view = element.ownerDocument.defaultView
+    if (!view) return () => {}
+
+    const visualViewport = view.visualViewport
+    view.addEventListener('resize', callback)
+    visualViewport?.addEventListener('resize', callback)
+
+    return () => {
+        view.removeEventListener('resize', callback)
+        visualViewport?.removeEventListener('resize', callback)
+    }
+}
+
 /** Create a canvas element when the DOM supports it. */
 export function createCanvasElement(): HTMLCanvasElement | null {
     if (!hasDocument) return null

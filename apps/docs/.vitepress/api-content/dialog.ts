@@ -21,8 +21,8 @@ const content = {
             props: {
                 draggable: { zh: '启用内容面板的指针拖拽移动；全屏模式下不应用拖拽移动样式。', en: 'Enables pointer dragging of the content panel; dragging styles are not applied in fullscreen mode.' },
                 dragHandle: { zh: '将拖拽起点限制为 CSS 选择器匹配的后代元素或指定 HTMLElement。', en: 'Restricts drag start to a descendant matched by the CSS selector or to the specified HTMLElement.' },
-                bounds: { zh: '限制拖拽位置到父容器、视口，或给定的 top、left、right、bottom 边界。', en: 'Constrains dragging to the parent, viewport, or the supplied top, left, right, and bottom boundaries.' },
-                initialPosition: { zh: '为几何状态控制器提供初始 x、y 坐标。', en: 'Provides the initial x and y coordinates to the geometry controller.' },
+                bounds: { zh: '限制拖拽与缩放的范围。默认按视口调整位置和尺寸，空间恢复后重新显示用户设定的布局。也可指定父容器或四条边界。', en: 'Bounds dragging and resizing. The default viewport setting fits the dialog to the available space and restores the requested layout when space returns. You can also use the parent or explicit edges.' },
+                initialPosition: { zh: '设置相对于视口中心的初始偏移量，单位为像素。正值向右、向下移动。', en: 'Initial offset from the viewport center in pixels. Positive values move right and down.' },
                 resizable: { zh: '启用角落手柄的指针缩放交互。内容超出面板高度时可单独滚动。', en: 'Enables pointer resizing from the dialog corners. Content can scroll independently when it exceeds the panel height.' },
                 minWidth: { zh: '设置缩放时允许的最小宽度，单位为像素。', en: 'Sets the minimum width allowed during resizing, in pixels.' },
                 minHeight: { zh: '设置缩放时允许的最小高度，单位为像素。', en: 'Sets the minimum height allowed during resizing, in pixels.' },

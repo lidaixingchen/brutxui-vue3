@@ -281,10 +281,10 @@
       "clearable-trigger-variants.ts",
       "collection-item-variants.ts",
       "element-direction.ts",
+      "env.ts",
       "floating-animation-classes.ts",
       "floating-content-variants.ts",
       "option-viewport.ts",
-      "overlay-layer.ts",
       "pointer-position.ts",
       "selection-keyboard.ts",
       "selection-panel-name.ts",
@@ -572,7 +572,6 @@
       "date.ts",
       "env.ts",
       "icon-size-variants.ts",
-      "overlay-layer.ts",
       "selection-panel-name.ts",
       "semantic-text-variants.ts"
     ]

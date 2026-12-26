@@ -454,6 +454,59 @@ describe('DialogEnhanced Browser Integration (Chromium)', () => {
         expect(content.style.width).toBe('')
     })
 
+    function insideViewport(panel: HTMLElement) {
+        const { left, top, right, bottom } = panel.getBoundingClientRect()
+        return left >= 0 && top >= 0 && right <= window.innerWidth && bottom <= window.innerHeight
+    }
+
+    it('调整窗口时约束对话框，放大后恢复用户设置的尺寸和位置', async () => {
+        await useDesktopViewport()
+        const { trigger } = mountEnhanced({ geometry: true })
+        await userEvent.click(trigger)
+        const content = await renderedContent()
+        const start = content.getBoundingClientRect()
+        await resize(content, 'se', start.width / 3, start.height)
+        const desktop = content.getBoundingClientRect()
+        expect(desktop.width).toBeGreaterThan(start.width)
+        const phone = { width: 350, height: 290 }
+        await page.viewport(phone.width, phone.height)
+        await expect.poll(() => insideViewport(content)).toBe(true)
+        const close = content.querySelector('button')!
+        expect(insideViewport(close)).toBe(true)
+        await page.viewport(desktopViewport.width, desktopViewport.height)
+        await expect.poll(() => content.getBoundingClientRect().width).toBeCloseTo(desktop.width)
+        const restored = content.getBoundingClientRect()
+        expect(restored.height).toBeCloseTo(desktop.height)
+        expect(restored.left).toBeCloseTo(desktop.left)
+        expect(restored.top).toBeCloseTo(desktop.top)
+        await userEvent.click(close)
+        await expect.element(page.getByRole('button', { name: '打开对话框' })).toHaveFocus()
+    })
+
+    it('初始偏移和内容增高后标题与关闭入口仍在视口内', async () => {
+        await useDesktopViewport()
+        const { trigger } = mountEnhanced({
+            draggable: true,
+            initialPosition: { x: desktopViewport.width, y: -desktopViewport.height },
+        })
+        await userEvent.click(trigger)
+        const content = await renderedContent()
+        await expect.poll(() => insideViewport(content)).toBe(true)
+        const before = content.getBoundingClientRect()
+        const handle = content.querySelector<HTMLElement>('#geometry-handle')!
+        const distance = handle.offsetWidth
+        pointer('pointerdown', handle, before.left, before.top)
+        pointer('pointermove', document, before.left - distance, before.top)
+        pointer('pointerup', document, before.left - distance, before.top)
+        await nextTick()
+        expect(content.getBoundingClientRect().left).toBeCloseTo(before.left - distance)
+        content.style.height = `${desktopViewport.height / 2}px`
+        await expect.poll(() => insideViewport(content)).toBe(true)
+        expect(insideViewport(handle)).toBe(true)
+        await userEvent.click(content.querySelector('button')!)
+        await expect.poll(findDialogContent).toBeNull()
+    })
+
     it('keeps the opposite corner fixed for resize-only dialogs, including at the viewport edge', async () => {
         await useDesktopViewport()
         const initialPosition = { x: 70, y: 20 }

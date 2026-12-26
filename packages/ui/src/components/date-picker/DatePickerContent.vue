@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { injectPopoverRootContext } from 'reka-ui'
-import { getResizeObserverCtor } from '@/lib/env'
+import { getResizeObserverCtor, observeViewportResize } from '@/lib/env'
 import { useSelectionPanelName } from '@/lib/selection-panel-name'
-import { observeViewportResize } from '@/lib/overlay-layer'
 import PopoverContent from '../popover/PopoverContent.vue'
 import { focusCalendarPanel, revealCalendarFocus } from './calendar-focus'
 import { focusCalendarGrid } from './calendar-page'

@@ -342,7 +342,7 @@
             ],
             "references": []
           },
-          "description": "限制拖拽位置到父容器、视口，或给定的 top、left、right、bottom 边界。",
+          "description": "限制拖拽与缩放的范围。默认按视口调整位置和尺寸，空间恢复后重新显示用户设定的布局。也可指定父容器或四条边界。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/dialog/DialogEnhanced.vue",
@@ -374,7 +374,7 @@
             "literals": [],
             "references": []
           },
-          "description": "为几何状态控制器提供初始 x、y 坐标。",
+          "description": "设置相对于视口中心的初始偏移量，单位为像素。正值向右、向下移动。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/dialog/DialogEnhanced.vue",

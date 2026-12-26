@@ -12,7 +12,7 @@ import { floatingContentSideOffsets, selectionMessageClasses } from '@/lib/float
 import { enabledOptionSelector, firstVisibleIndex, isOptionOutsideViewport, pageSelectionMessage, scrollOptionPage } from '@/lib/option-viewport'
 import { canHandleSelectionKey } from '@/lib/selection-keyboard'
 import { isStationaryPointer, observePointerPosition } from '@/lib/pointer-position'
-import { observeViewportResize } from '@/lib/overlay-layer'
+import { observeViewportResize } from '@/lib/env'
 import { useElementRtl } from '@/lib/element-direction'
 import { getTreeNavigationKey } from '@/lib/tree-focus'
 import { useSelectionPanelName } from '@/lib/selection-panel-name'
