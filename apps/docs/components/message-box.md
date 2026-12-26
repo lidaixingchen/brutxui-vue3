@@ -21,70 +21,87 @@ description: 结构化反馈对话框，支持确认提示、状态图标、输�
 
 ### 声明式组件用法
 
-通过 `v-model:open` 控制显示与隐藏：
+用 `v-model:open` 控制对话框。确认和取消后，触发按钮下方会显示本次选择。
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
-import { MessageBox, Button } from 'brutx-ui-vue'
+import { Button, MessageBox } from 'brutx-ui-vue'
 
 const isOpen = ref(false)
+const result = ref('')
 
-function handleConfirm() {
-    console.log('操作已确认')
+function openDialog(event: MouseEvent) {
+    if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus({ preventScroll: true })
+    isOpen.value = true
 }
 </script>
 
 <template>
-    <Button @click="isOpen = true">打开确认对话框</Button>
+    <Button type="button" variant="primary" aria-haspopup="dialog" @click="openDialog" :aria-expanded="isOpen">
+        同步配置
+    </Button>
     <MessageBox
         v-model:open="isOpen"
-        title="重要提醒"
-        message="该操作将永久同步所有配置，确定继续吗？"
+        title="同步配置？"
+        message="这会覆盖其他设备上的设置。"
         type="warning"
-        @confirm="handleConfirm"
+        confirm-button-text="同步"
+        @confirm="result = '已确认同步'"
+        @cancel="result = '已取消同步'"
     />
+    <p role="status" class="mt-3 wrap-anywhere font-bold">{{ result }}</p>
 </template>
 ```
 
 ### 命令式便捷函数
 
-无需在模板中放置组件，直接调用函数触发：
+三个快捷函数分别返回确认结果、等待提示关闭、读取输入。重命名后，点击“详情”可查看新名称。
 
 ```vue
-<script setup>
-import { showConfirm, showAlert, showPrompt } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Button, showConfirm, showAlert, showPrompt } from 'brutx-ui-vue'
 
-async function handleConfirm() {
-    const isConfirmed = await showConfirm('确定要删除选中的项目吗？')
-    if (isConfirmed) {
-        console.log('已确认删除')
-    }
+const project = ref('my-project')
+const result = ref('')
+
+function focusTrigger(event: MouseEvent) {
+    if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus({ preventScroll: true })
 }
 
-async function handleAlert() {
-    await showAlert('操作执行成功！')
+async function archive() {
+    const confirmed = await showConfirm('归档当前项目？')
+    result.value = confirmed ? '已确认归档' : '已取消归档'
 }
 
-async function handlePrompt() {
-    const result = await showPrompt('请输入新的项目名称', {
-        inputValue: 'My Project',
+async function showDetails() {
+    await showAlert(project.value, { title: '项目名称' })
+    result.value = '已关闭项目详情'
+}
+
+async function rename() {
+    const response = await showPrompt('输入新的项目名称', {
+        inputValue: project.value,
         inputPattern: /^[A-Za-z0-9_-]+$/,
-        inputErrorMessage: '名称仅支持字母、数字、下划线与中划线',
+        inputErrorMessage: '请使用字母、数字、下划线或连字符',
     })
-
-    if (result.action === 'confirm') {
-        console.log('输入内容:', result.value)
+    if (response.action === 'confirm' && response.value) {
+        project.value = response.value
+        result.value = project.value
+    } else {
+        result.value = '已保留项目名称'
     }
 }
 </script>
 
 <template>
     <div class="flex flex-wrap gap-3">
-        <button @click="handleConfirm">确认对话框 (showConfirm)</button>
-        <button @click="handleAlert">提示对话框 (showAlert)</button>
-        <button @click="handlePrompt">输入提示框 (showPrompt)</button>
+        <Button type="button" variant="outline" aria-haspopup="dialog" @click="archive" @click.capture="focusTrigger">归档</Button>
+        <Button type="button" variant="outline" aria-haspopup="dialog" @click="showDetails" @click.capture="focusTrigger">详情</Button>
+        <Button type="button" variant="outline" aria-haspopup="dialog" @click="rename" @click.capture="focusTrigger">重命名</Button>
     </div>
+    <p role="status" class="mt-3 wrap-anywhere font-bold">{{ result }}</p>
 </template>
 ```
 
@@ -93,25 +110,27 @@ async function handlePrompt() {
 在组件的 `setup` 中调用 `useMessageBox()`，可让点击事件创建的弹窗沿用当前组件的语言设置，包括关闭、确认和取消按钮。
 
 ```vue
-<script setup>
-import { useMessageBox } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Button, useMessageBox } from 'brutx-ui-vue'
 
-const { confirm, prompt, alert } = useMessageBox()
+const { confirm } = useMessageBox()
+const result = ref('')
 
-async function deleteRecord() {
-    const confirmed = await confirm('确认删除当前记录？', {
-        title: '删除警示',
-        confirmButtonText: '确定删除',
-        cancelButtonText: '暂不删除',
+async function clearDraft(event: MouseEvent) {
+    if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus({ preventScroll: true })
+    const confirmed = await confirm('清空草稿后将丢失未保存的修改。', {
+        title: '清空草稿？',
+        confirmButtonText: '清空',
+        cancelButtonText: '保留',
     })
-    if (confirmed) {
-        // 执行删除操作
-    }
+    result.value = confirmed ? '已选择清空' : '已保留草稿'
 }
 </script>
 
 <template>
-    <button @click="deleteRecord">删除记录</button>
+    <Button type="button" variant="danger" aria-haspopup="dialog" @click="clearDraft">清空草稿</Button>
+    <p role="status" class="mt-3 wrap-anywhere font-bold">{{ result }}</p>
 </template>
 ```
 
@@ -128,25 +147,31 @@ async function deleteRecord() {
 
 ## Prompt 输入框与正则校验
 
-在需要用户输入信息的场景下，开启 `showInput` 并传入 `inputPattern` 正则表达式。当输入不符合正则规则时，点击确认将自动阻断并展示 `inputErrorMessage`：
+`showPrompt` 会启用输入框。声明式组件可设置 `showInput`。示例要求文件名包含一个扩展名，试着输入 `draft`，看到提示后再改为 `draft.md` 并按 `Enter`。
 
 ```vue
-<script setup>
-import { showPrompt } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Button, showPrompt } from 'brutx-ui-vue'
 
-async function renameFile() {
-    const result = await showPrompt('请输入新的文件名：', {
+const filename = ref('index.ts')
+
+async function renameFile(event: MouseEvent) {
+    if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus({ preventScroll: true })
+    const result = await showPrompt('输入带扩展名的文件名', {
         title: '重命名文件',
-        inputPlaceholder: '如 index.ts',
-        inputPattern: /^[a-zA-Z0-9_-]+\.[a-zA-Z0-9]+$/,
-        inputErrorMessage: '请输入带合法扩展名的文件名',
+        inputValue: filename.value,
+        inputPattern: /^[A-Za-z0-9_-]+\.[A-Za-z0-9]+$/,
+        inputErrorMessage: '请输入一个文件名和扩展名，例如 index.ts',
     })
-
-    if (result.action === 'confirm') {
-        console.log('新文件名:', result.value)
-    }
+    if (result.action === 'confirm' && result.value) filename.value = result.value
 }
 </script>
+
+<template>
+    <Button type="button" variant="primary" aria-haspopup="dialog" @click="renameFile">重命名文件</Button>
+    <p role="status" class="mt-3 wrap-anywhere font-bold">{{ filename }}</p>
+</template>
 ```
 
 ## API 参考
@@ -158,6 +183,7 @@ async function renameFile() {
 
 ## 可访问性
 
+- 长消息的首个操作在可视区外时，焦点会留在面板上，方便从开头阅读。按 `Tab` 可进入操作区。
 - 按 `Escape` 关闭当前最上层的对话框。关闭后，焦点会返回仍可聚焦的触发元素。
 - 输入提示框打开后，焦点默认落在输入框。校验失败时，输入框重新获得焦点，并通过 `aria-describedby` 关联错误提示。修改后可按 `Enter` 再次提交。
 - 输入框使用消息正文作为可访问名称，省略正文时使用标题。声明式组件可在 `@open-auto-focus` 中调用 `event.preventDefault()` 并自行设置焦点。

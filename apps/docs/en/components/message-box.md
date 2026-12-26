@@ -21,70 +21,87 @@ A Neo-Brutalist structured feedback modal component built on top of reka-ui's Di
 
 ### Declarative Component Usage
 
-Control visibility via `v-model:open`:
+Use `v-model:open` to control the dialog. Your choice appears below the trigger.
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
-import { MessageBox, Button } from 'brutx-ui-vue'
+import { Button, MessageBox } from 'brutx-ui-vue'
 
 const isOpen = ref(false)
+const result = ref('')
 
-function handleConfirm() {
-    console.log('Action confirmed')
+function openDialog(event: MouseEvent) {
+    if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus({ preventScroll: true })
+    isOpen.value = true
 }
 </script>
 
 <template>
-    <Button @click="isOpen = true">Open Confirmation</Button>
+    <Button type="button" variant="primary" aria-haspopup="dialog" @click="openDialog" :aria-expanded="isOpen">
+        Sync settings
+    </Button>
     <MessageBox
         v-model:open="isOpen"
-        title="Important Notice"
-        message="This action will permanently sync all configurations. Continue?"
+        title="Sync settings?"
+        message="This will replace the settings on your other devices."
         type="warning"
-        @confirm="handleConfirm"
+        confirm-button-text="Sync"
+        @confirm="result = 'Sync confirmed'"
+        @cancel="result = 'Sync cancelled'"
     />
+    <p role="status" class="mt-3 wrap-anywhere font-bold">{{ result }}</p>
 </template>
 ```
 
 ### Imperative Helper Functions
 
-Trigger dialogs directly without template markup:
+The helpers request confirmation, display details and collect input. Rename the project, then open Details to check its new name.
 
 ```vue
-<script setup>
-import { showConfirm, showAlert, showPrompt } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Button, showConfirm, showAlert, showPrompt } from 'brutx-ui-vue'
 
-async function handleConfirm() {
-    const isConfirmed = await showConfirm('Are you sure you want to delete the selected items?')
-    if (isConfirmed) {
-        console.log('Deletion confirmed')
-    }
+const project = ref('my-project')
+const result = ref('')
+
+function focusTrigger(event: MouseEvent) {
+    if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus({ preventScroll: true })
 }
 
-async function handleAlert() {
-    await showAlert('Operation completed successfully!')
+async function archive() {
+    const confirmed = await showConfirm('Archive this project?')
+    result.value = confirmed ? 'Archive confirmed' : 'Archive cancelled'
 }
 
-async function handlePrompt() {
-    const result = await showPrompt('Please enter a new project name:', {
-        inputValue: 'My Project',
+async function showDetails() {
+    await showAlert(project.value, { title: 'Project name' })
+    result.value = 'Details closed'
+}
+
+async function rename() {
+    const response = await showPrompt('Enter a new project name', {
+        inputValue: project.value,
         inputPattern: /^[A-Za-z0-9_-]+$/,
-        inputErrorMessage: 'Only alphanumeric characters, underscores, and hyphens are supported',
+        inputErrorMessage: 'Use letters, numbers, underscores or hyphens',
     })
-
-    if (result.action === 'confirm') {
-        console.log('Input value:', result.value)
+    if (response.action === 'confirm' && response.value) {
+        project.value = response.value
+        result.value = project.value
+    } else {
+        result.value = 'Project name kept'
     }
 }
 </script>
 
 <template>
     <div class="flex flex-wrap gap-3">
-        <button @click="handleConfirm">Confirmation Dialog (showConfirm)</button>
-        <button @click="handleAlert">Alert Dialog (showAlert)</button>
-        <button @click="handlePrompt">Prompt Dialog (showPrompt)</button>
+        <Button type="button" variant="outline" aria-haspopup="dialog" @click="archive" @click.capture="focusTrigger">Archive</Button>
+        <Button type="button" variant="outline" aria-haspopup="dialog" @click="showDetails" @click.capture="focusTrigger">Details</Button>
+        <Button type="button" variant="outline" aria-haspopup="dialog" @click="rename" @click.capture="focusTrigger">Rename</Button>
     </div>
+    <p role="status" class="mt-3 wrap-anywhere font-bold">{{ result }}</p>
 </template>
 ```
 
@@ -93,25 +110,27 @@ async function handlePrompt() {
 Call `useMessageBox()` during setup so dialogs opened by click handlers inherit the component’s language, including the Close, Confirm and Cancel labels.
 
 ```vue
-<script setup>
-import { useMessageBox } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Button, useMessageBox } from 'brutx-ui-vue'
 
-const { confirm, prompt, alert } = useMessageBox()
+const { confirm } = useMessageBox()
+const result = ref('')
 
-async function deleteRecord() {
-    const confirmed = await confirm('Are you sure you want to delete this record?', {
-        title: 'Delete Warning',
-        confirmButtonText: 'Yes, Delete',
-        cancelButtonText: 'Cancel',
+async function clearDraft(event: MouseEvent) {
+    if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus({ preventScroll: true })
+    const confirmed = await confirm('Clearing the draft will discard unsaved changes.', {
+        title: 'Clear the draft?',
+        confirmButtonText: 'Clear',
+        cancelButtonText: 'Keep',
     })
-    if (confirmed) {
-        // Perform deletion
-    }
+    result.value = confirmed ? 'Clear selected' : 'Draft kept'
 }
 </script>
 
 <template>
-    <button @click="deleteRecord">Delete Record</button>
+    <Button type="button" variant="danger" aria-haspopup="dialog" @click="clearDraft">Clear draft</Button>
+    <p role="status" class="mt-3 wrap-anywhere font-bold">{{ result }}</p>
 </template>
 ```
 
@@ -128,25 +147,31 @@ Four status variants mapped to bold Neo-Brutalist color palettes:
 
 ## Prompt Input & Regex Validation
 
-Enable `showInput` and pass `inputPattern` for user input scenarios. When the input does not match the regex, confirmation is blocked and `inputErrorMessage` is displayed:
+`showPrompt` enables input. Set `showInput` on the declarative component. Try `draft` to see the validation message, then enter `draft.md` and press `Enter`.
 
 ```vue
-<script setup>
-import { showPrompt } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Button, showPrompt } from 'brutx-ui-vue'
 
-async function renameFile() {
-    const result = await showPrompt('Please enter the new filename:', {
-        title: 'Rename File',
-        inputPlaceholder: 'e.g. index.ts',
-        inputPattern: /^[a-zA-Z0-9_-]+\.[a-zA-Z0-9]+$/,
-        inputErrorMessage: 'Please provide a filename with a valid extension',
+const filename = ref('index.ts')
+
+async function renameFile(event: MouseEvent) {
+    if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus({ preventScroll: true })
+    const result = await showPrompt('Enter a filename with an extension', {
+        title: 'Rename file',
+        inputValue: filename.value,
+        inputPattern: /^[A-Za-z0-9_-]+\.[A-Za-z0-9]+$/,
+        inputErrorMessage: 'Use one name and one extension, such as index.ts',
     })
-
-    if (result.action === 'confirm') {
-        console.log('New filename:', result.value)
-    }
+    if (result.action === 'confirm' && result.value) filename.value = result.value
 }
 </script>
+
+<template>
+    <Button type="button" variant="primary" aria-haspopup="dialog" @click="renameFile">Rename file</Button>
+    <p role="status" class="mt-3 wrap-anywhere font-bold">{{ filename }}</p>
+</template>
 ```
 
 ## API Reference
@@ -157,6 +182,7 @@ async function renameFile() {
 
 ## Accessibility
 
+- When the first action is outside the viewport, focus stays on the panel so you can read from the start. Press `Tab` to reach the actions.
 - Press `Escape` to dismiss the topmost active dialog. Focus returns to the trigger if it can still receive focus.
 - A prompt focuses the input when it opens and again if validation fails. The input references the error using `aria-describedby`. Edit the value and press `Enter` to resubmit.
 - The input uses the message as its accessible name, falling back to the dialog title. To set initial focus in a declarative dialog, call `event.preventDefault()` in `@open-auto-focus` and focus the desired control.

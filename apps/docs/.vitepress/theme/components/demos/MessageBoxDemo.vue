@@ -73,6 +73,7 @@ async function handleClear() {
                     v-for="(example, type) in examples"
                     :key="type"
                     :variant="example.variant"
+                    aria-haspopup="dialog"
                     @click.capture="focusDemoTrigger"
                     @click="openDeclarative(type)"
                 >
@@ -84,10 +85,10 @@ async function handleClear() {
         <div>
             <h3 class="mb-3 text-sm font-black text-brutal-fg">{{ text('组合式调用', 'Composable') }} · useMessageBox</h3>
             <div class="flex flex-wrap gap-3">
-                <Button variant="outline" @click.capture="focusDemoTrigger" @click="handleConfirm">{{ text('确认', 'Confirm') }}</Button>
-                <Button variant="outline" @click.capture="focusDemoTrigger" @click="handleAlert">{{ text('提示', 'Alert') }}</Button>
-                <Button variant="outline" @click.capture="focusDemoTrigger" @click="handlePrompt">{{ text('输入校验', 'Prompt') }}</Button>
-                <Button variant="outline" @click.capture="focusDemoTrigger" @click="handleClear">{{ text('清空缓存', 'Clear cache') }}</Button>
+                <Button variant="outline" aria-haspopup="dialog" @click.capture="focusDemoTrigger" @click="handleConfirm">{{ text('确认', 'Confirm') }}</Button>
+                <Button variant="outline" aria-haspopup="dialog" @click.capture="focusDemoTrigger" @click="handleAlert">{{ text('提示', 'Alert') }}</Button>
+                <Button variant="outline" aria-haspopup="dialog" @click.capture="focusDemoTrigger" @click="handlePrompt">{{ text('输入校验', 'Prompt') }}</Button>
+                <Button variant="outline" aria-haspopup="dialog" @click.capture="focusDemoTrigger" @click="handleClear">{{ text('清空缓存', 'Clear cache') }}</Button>
             </div>
         </div>
 
