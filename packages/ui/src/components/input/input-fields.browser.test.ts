@@ -13,6 +13,28 @@ import HardcoreInput from '../hardcore-input/HardcoreInput.vue'
 const MINIMUM_TARGET_SIZE = 24
 const PHONE_WIDTHS = [320, 390]
 
+describe('Input 浮层尺寸', () => {
+    it('可用高度变化时立即适配并保留聚焦投影', async () => {
+        const wrapper = mount(Input)
+        try {
+            const field = wrapper.element.querySelector('input')!
+            const box = field.closest<HTMLElement>('.brutal-input-container')!
+            const initialHeight = box.offsetHeight
+            box.style.maxHeight = `${initialHeight}px`
+            expect(box.offsetHeight).toBeGreaterThan(MINIMUM_TARGET_SIZE)
+            box.style.maxHeight = `${MINIMUM_TARGET_SIZE}px`
+            expect(box.offsetHeight).toBe(MINIMUM_TARGET_SIZE)
+            box.style.maxHeight = `${initialHeight}px`
+            expect(box.offsetHeight).toBe(initialHeight)
+            const shadow = getComputedStyle(box).boxShadow
+            field.focus()
+            await expect.poll(() => getComputedStyle(box).boxShadow).not.toBe(shadow)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+})
+
 describe('Input 后缀操作', () => {
     it.each(['ltr', 'rtl'] as const)('%s 搜索框通过后缀按钮统一清除内容', async dir => {
         const onClear = vi.fn()
