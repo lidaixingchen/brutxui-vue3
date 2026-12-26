@@ -129,7 +129,7 @@ const previewImageStyle = computed(() => {
 
 const previewImageClasses = computed(() =>
     cn(
-        'max-w-full max-h-[70vh] select-none touch-none',
+        'max-w-[min(100cqw,80vw)] max-h-[min(100cqh,70dvh)] select-none touch-none',
         drag.value
             ? 'cursor-grabbing'
             : 'cursor-grab transition-transform duration-100 ease-out motion-reduce:transition-none',
@@ -550,7 +550,8 @@ const rootClasses = computed(() =>
             />
             <DialogContent
                 data-brutx-portal="image"
-                class="fixed inset-0 flex items-center justify-center select-none"
+                dir="ltr"
+                class="fixed inset-0 grid grid-cols-[var(--viewer-control)_minmax(0,1fr)_var(--viewer-control)] grid-rows-[auto_minmax(0,1fr)_auto] place-items-center gap-3 p-3 select-none [--viewer-control:calc(var(--spacing)*10)]"
                 :style="{ zIndex: Z_INDEX.IMAGE_PREVIEW_OVERLAY }"
                 aria-modal="true"
                 :aria-label="t('image.preview')"
@@ -566,7 +567,7 @@ const rootClasses = computed(() =>
                 <Button
                     variant="accent"
                     size="icon"
-                    class="absolute top-6 right-6 w-12 h-12"
+                    class="col-start-3 row-start-1 size-(--viewer-control)"
                     :style="{ zIndex: Z_INDEX.IMAGE_PREVIEW_CONTROL }"
                     :aria-label="t('image.close')"
                     data-testid="image-viewer-close"
@@ -580,7 +581,7 @@ const rootClasses = computed(() =>
                     v-if="previewCount > 1"
                     variant="default"
                     size="icon"
-                    class="absolute left-6 w-12 h-12"
+                    class="col-start-1 row-start-1 size-(--viewer-control) landscape:row-start-2"
                     :style="{ zIndex: Z_INDEX.IMAGE_PREVIEW_CONTROL }"
                     :aria-label="t('image.prev')"
                     data-testid="image-viewer-prev"
@@ -594,7 +595,7 @@ const rootClasses = computed(() =>
                     v-if="previewCount > 1"
                     variant="default"
                     size="icon"
-                    class="absolute right-6 w-12 h-12"
+                    class="col-start-2 row-start-1 size-(--viewer-control) justify-self-start landscape:col-start-3 landscape:row-start-2"
                     :style="{ zIndex: Z_INDEX.IMAGE_PREVIEW_CONTROL }"
                     :aria-label="t('image.next')"
                     data-testid="image-viewer-next"
@@ -604,33 +605,35 @@ const rootClasses = computed(() =>
                 </Button>
 
                 <!-- 图片展示区域 -->
-                <div
-                    class="relative flex items-center justify-center max-w-[80vw] max-h-[80vh] border-4 border-brutal bg-brutal-bg rounded-brutal shadow-brutal-xl overflow-hidden p-2"
-                    data-testid="image-viewer-canvas"
-                >
-                    <img
-                        ref="previewImageRef"
-                        :src="currentPreviewSrc"
-                        :alt="alt || t('image.preview')"
-                        data-testid="image-viewer-img"
-                        :class="previewImageClasses"
-                        :style="previewImageStyle"
-                        draggable="false"
-                        @pointerdown="handleDragStart"
-                        @load="constrainCurrentOffset"
+                <div class="pointer-events-none col-span-full row-start-2 flex size-full min-h-0 min-w-0 items-center justify-center p-3 [container-type:size] landscape:col-start-2 landscape:col-end-3 landscape:row-start-1 landscape:row-end-3">
+                    <div
+                        class="pointer-events-auto relative flex items-center justify-center border-4 border-brutal bg-brutal-bg rounded-brutal shadow-brutal-xl overflow-hidden p-2"
+                        data-testid="image-viewer-canvas"
                     >
+                        <img
+                            ref="previewImageRef"
+                            :src="currentPreviewSrc"
+                            :alt="alt || t('image.preview')"
+                            data-testid="image-viewer-img"
+                            :class="previewImageClasses"
+                            :style="previewImageStyle"
+                            draggable="false"
+                            @pointerdown="handleDragStart"
+                            @load="constrainCurrentOffset"
+                        >
+                    </div>
                 </div>
 
                 <!-- 工具栏 -->
                 <div
-                    class="absolute bottom-10 left-1/2 -translate-x-1/2 flex items-center gap-4 px-6 py-3 bg-brutal-bg border-3 border-brutal rounded-brutal shadow-brutal"
+                    class="col-span-full row-start-3 grid min-w-0 max-w-full grid-cols-5 gap-2 p-2 sm:gap-3 sm:px-4 bg-brutal-bg border-3 border-brutal rounded-brutal shadow-brutal"
                     :style="{ zIndex: Z_INDEX.IMAGE_PREVIEW_CONTROL }"
                 >
                     <!-- 缩小 -->
                     <Button
                         variant="default"
                         size="icon"
-                        class="w-10 h-10 bg-brutal-muted hover:bg-brutal-muted/80 text-brutal-fg"
+                        class="aspect-square h-auto w-10 max-w-full bg-brutal-muted hover:bg-brutal-muted/80 text-brutal-fg"
                         :aria-label="t('image.zoomOut')"
                         data-testid="image-viewer-zoom-out"
                         @click="zoomOut"
@@ -641,7 +644,7 @@ const rootClasses = computed(() =>
                     <Button
                         variant="default"
                         size="icon"
-                        class="w-10 h-10 bg-brutal-muted hover:bg-brutal-muted/80 text-brutal-fg"
+                        class="aspect-square h-auto w-10 max-w-full bg-brutal-muted hover:bg-brutal-muted/80 text-brutal-fg"
                         :aria-label="t('image.zoomIn')"
                         data-testid="image-viewer-zoom-in"
                         @click="zoomIn"
@@ -652,7 +655,7 @@ const rootClasses = computed(() =>
                     <Button
                         variant="default"
                         size="icon"
-                        class="w-10 h-10 bg-brutal-muted hover:bg-brutal-muted/80 text-brutal-fg"
+                        class="aspect-square h-auto w-10 max-w-full bg-brutal-muted hover:bg-brutal-muted/80 text-brutal-fg"
                         :aria-label="t('image.rotateLeft')"
                         data-testid="image-viewer-rotate-left"
                         @click="rotateLeft"
@@ -663,7 +666,7 @@ const rootClasses = computed(() =>
                     <Button
                         variant="default"
                         size="icon"
-                        class="w-10 h-10 bg-brutal-muted hover:bg-brutal-muted/80 text-brutal-fg"
+                        class="aspect-square h-auto w-10 max-w-full bg-brutal-muted hover:bg-brutal-muted/80 text-brutal-fg"
                         :aria-label="t('image.rotateRight')"
                         data-testid="image-viewer-rotate-right"
                         @click="rotateRight"
@@ -674,7 +677,7 @@ const rootClasses = computed(() =>
                     <Button
                         variant="default"
                         size="icon"
-                        class="w-10 h-10 bg-brutal-muted hover:bg-brutal-muted/80 text-brutal-fg"
+                        class="aspect-square h-auto w-10 max-w-full bg-brutal-muted hover:bg-brutal-muted/80 text-brutal-fg"
                         :aria-label="t('image.flip')"
                         data-testid="image-viewer-flip"
                         @click="flipHorizontal"

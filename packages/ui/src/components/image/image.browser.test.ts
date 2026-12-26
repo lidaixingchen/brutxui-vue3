@@ -10,6 +10,52 @@ import DialogTitle from '../dialog/DialogTitle.vue'
 import Button from '../button/Button.vue'
 
 const source = 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22160%22 height=%2290%22/%3E'
+const previewScreens = [
+    { width: 320, height: 620, fontSize: 24 },
+    { width: 640, height: 320, fontSize: 18 },
+]
+
+it.each(previewScreens)('$width × $height 下完整露出图片与预览操作', async ({ width, height, fontSize }) => {
+    const viewport = { width: window.innerWidth, height: window.innerHeight }
+    const root = document.documentElement
+    const size = root.style.fontSize
+    const wide = source.replace('160', '1280').replace('90', '720')
+    const tall = source.replace('160', '720').replace('90', '1280')
+    await page.viewport(width, height)
+    root.style.fontSize = `${fontSize}px`
+    const wrapper = mount(Image, {
+        props: { src: wide, preview: true, previewSrcList: [wide, tall] },
+    })
+    try {
+        await page.getByRole('button', { name: '图片预览' }).click()
+        const dialog = page.getByRole('dialog').element()
+        const canvas = page.getByTestId('image-viewer-canvas').element()
+        const image = page.getByTestId('image-viewer-img').element() as HTMLImageElement
+        const controls = [...dialog.querySelectorAll('button')]
+        for (const src of [wide, tall]) {
+            if (src === tall) await page.getByTestId('image-viewer-next').click()
+            await expect.element(image).toHaveAttribute('src', src)
+            await image.decode()
+            const frame = canvas.getBoundingClientRect()
+            const photo = image.getBoundingClientRect()
+            expect(photo.width).toBeLessThanOrEqual(frame.width)
+            expect(photo.height).toBeLessThanOrEqual(frame.height)
+            for (const button of controls) {
+                const box = button.getBoundingClientRect()
+                expect(box.left).toBeGreaterThanOrEqual(0)
+                expect(box.right).toBeLessThanOrEqual(width)
+                expect(box.top).toBeGreaterThanOrEqual(0)
+                expect(box.bottom).toBeLessThanOrEqual(height)
+                expect(box.left >= frame.right || box.right <= frame.left
+                    || box.top >= frame.bottom || box.bottom <= frame.top).toBe(true)
+            }
+        }
+    } finally {
+        wrapper.unmount()
+        root.style.fontSize = size
+        await page.viewport(viewport.width, viewport.height)
+    }
+})
 
 it('keeps focus assigned by the close callback after the preview disappears', async () => {
     let next: HTMLElement
