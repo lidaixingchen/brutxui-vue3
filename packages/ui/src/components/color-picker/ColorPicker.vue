@@ -6,7 +6,7 @@ import { PopoverRoot } from 'reka-ui'
 import Button from '../button/Button.vue'
 import PopoverTrigger from '../popover/PopoverTrigger.vue'
 import { cn } from '@/lib/utils'
-import { getResizeObserverCtor } from '@/lib/env'
+import { getComputedStyle, getResizeObserverCtor } from '@/lib/env'
 import { useLocale } from '@/composables/useLocale'
 import { type ColorPreset } from '@/lib/default-presets'
 import PopoverContent from '../popover/PopoverContent.vue'
@@ -109,7 +109,10 @@ function syncClearPosition() {
     const bounds = layer.getBoundingClientRect()
     if (!bounds.width || !bounds.height) return
     const anchor = slot.getBoundingClientRect()
-    layer.style.setProperty('--color-picker-clear-left', `${(anchor.left - bounds.left) / bounds.width * 100}%`)
+    const start = getComputedStyle(layer)?.direction === 'rtl'
+        ? bounds.right - anchor.right
+        : anchor.left - bounds.left
+    layer.style.setProperty('--color-picker-clear-start', `${start / bounds.width * 100}%`)
     layer.style.setProperty('--color-picker-clear-top', `${(anchor.top - bounds.top) / bounds.height * 100}%`)
     layer.style.visibility = 'visible'
 }
@@ -250,7 +253,7 @@ const presetsForPanel = computed<string[] | readonly ColorPreset[] | undefined>(
 
 .color-picker-clear-button {
     position: absolute;
-    left: var(--color-picker-clear-left);
+    inset-inline-start: var(--color-picker-clear-start);
     top: var(--color-picker-clear-top);
     transform: translateY(-50%);
 }

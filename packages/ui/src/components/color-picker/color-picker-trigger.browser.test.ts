@@ -24,6 +24,36 @@ afterEach(() => {
 })
 
 describe('ColorPicker trigger movement', () => {
+    it.each(SIZES)('%s 在书写方向切换时始终将清除入口放在色值与箭头之间', async size => {
+        const direction = ref('rtl')
+        const update = vi.fn()
+        wrapper = mount(defineComponent({
+            setup: () => () => h('div', { style: HOST_STYLE, dir: direction.value }, [
+                h(ColorPicker, {
+                    modelValue: SELECTED_COLOR, clearable: true, size,
+                    'onUpdate:modelValue': update,
+                }),
+            ]),
+        }))
+        const trigger = page.getByRole('combobox')
+        const clear = page.getByRole('button', { name: '清除' })
+        await expect.element(clear).toBeVisible()
+        for (const dir of ['rtl', 'ltr', 'rtl']) {
+            direction.value = dir
+            await nextTick()
+            await settleMovement(wrapper.element)
+            const bounds = clear.element().getBoundingClientRect()
+            const label = trigger.element().querySelector('.font-mono')!.getBoundingClientRect()
+            const chevron = trigger.element().querySelector('.lucide-chevron-down')!.getBoundingClientRect()
+            const [left, right] = dir === 'rtl' ? [chevron, label] : [label, chevron]
+            expect(bounds.left).toBeGreaterThanOrEqual(left.right)
+            expect(bounds.right).toBeLessThanOrEqual(right.left)
+        }
+        await userEvent.click(clear)
+        expect(update).toHaveBeenCalledExactlyOnceWith(null)
+        await expect.element(trigger).toHaveAttribute('aria-expanded', 'false')
+    })
+
     it.each(SIZES)('uses the %s trigger layout for clear with custom width and reactive padding', async size => {
         const customClass = ref('w-48')
         const update = vi.fn()
