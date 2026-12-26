@@ -516,6 +516,40 @@ test('弹出层示例按语言展示键盘帮助与对齐选项，关闭后返�
     }
 })
 
+test('抽屉四个方向共享已保存的通知设置，取消和关闭保留原值', async t => {
+    const browser = await launchSiteBrowser()
+    t.after(() => browser.close())
+    const page = await createSitePage(browser, { width: 320, height: 720 }, { hasTouch: true })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    for (const [locale, sides, cancel, save, close, label] of [
+        ['', ['右侧抽屉', '左侧抽屉', '顶部抽屉', '底部抽屉'], '取消', '保存', '关闭', '每周摘要'],
+        ['en/', ['Right sheet', 'Left sheet', 'Top sheet', 'Bottom sheet'], 'Cancel', 'Save', 'Close', 'Weekly digest'],
+    ]) {
+        assert.equal((await page.goto(url(component(locale, 'sheet')).href)).status(), 200)
+        await page.waitForFunction(() => Boolean(document.querySelector('#app')?.__vue_app__))
+        const preview = page.locator('[data-brutx-preview]')
+        const panel = page.getByRole('dialog')
+        const toggle = panel.getByRole('switch', { name: label, exact: true })
+        const status = preview.getByRole('status')
+        const initial = await status.innerText()
+        let checked = true
+        for (const [index, action] of [save, cancel, close, save].entries()) {
+            const trigger = preview.getByRole('button', { name: sides[index], exact: true })
+            await trigger.tap()
+            await panel.waitFor()
+            assert.equal(await toggle.getAttribute('aria-checked'), String(checked))
+            assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth))
+            await panel.locator('label').tap()
+            assert.equal(await toggle.getAttribute('aria-checked'), String(!checked))
+            await panel.getByRole('button', { name: action, exact: true }).tap()
+            await panel.waitFor({ state: 'hidden' })
+            if (action === save) checked = !checked
+            assert.equal(await status.innerText() === initial, checked)
+            await page.waitForFunction(el => el === document.activeElement, await trigger.elementHandle())
+        }
+    }
+})
+
 test('双语对话框可保存昵称、拖动标题和缩放面板，关闭后焦点回到入口', async t => {
     const browser = await launchSiteBrowser()
     t.after(() => browser.close())

@@ -20,42 +20,55 @@ A neo-brutalist side panel component that can slide in from any edge. Built on t
 
 ## Usage
 
+Change the weekly digest setting and save it. Cancel, press Esc or close the sheet to discard edits.
+
 ```vue
-<script setup>
-import { DialogRoot as Sheet, DialogTrigger as SheetTrigger, DialogClose as SheetClose } from 'reka-ui'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
 import {
-    SheetContent,
-    SheetHeader,
-    SheetFooter,
-    SheetTitle,
-    SheetDescription,
-    Button,
+    Button, Label, SheetContent, SheetDescription,
+    SheetFooter, SheetHeader, SheetTitle, Switch,
 } from 'brutx-ui-vue'
+import { DialogClose as SheetClose, DialogRoot as Sheet, DialogTrigger as SheetTrigger } from 'reka-ui'
+
+const id = useId()
+const enabled = ref(true)
+const draft = ref(enabled.value)
+
+function resetDraft(open: boolean) {
+    if (open) draft.value = enabled.value
+}
 </script>
 
 <template>
-    <Sheet>
-        <SheetTrigger as-child>
-            <Button variant="outline">Open Sheet</Button>
-        </SheetTrigger>
-        <SheetContent side="right">
-            <SheetHeader>
-                <SheetTitle>Edit Profile</SheetTitle>
-                <SheetDescription>
-                    Make changes to your profile here.
-                </SheetDescription>
-            </SheetHeader>
-            <div class="py-4">
-                <p class="text-sm">Sheet content goes here.</p>
-            </div>
-            <SheetFooter>
-                <SheetClose as-child>
-                    <Button variant="outline">Cancel</Button>
-                </SheetClose>
-                <Button variant="primary">Save</Button>
-            </SheetFooter>
-        </SheetContent>
-    </Sheet>
+    <div class="space-y-4">
+        <Sheet @update:open="resetDraft">
+            <SheetTrigger as-child>
+                <Button>Open sheet</Button>
+            </SheetTrigger>
+            <SheetContent side="right">
+                <SheetHeader>
+                    <SheetTitle>Alerts</SheetTitle>
+                    <SheetDescription>Save to keep this setting the next time you open the sheet.</SheetDescription>
+                </SheetHeader>
+                <div class="flex flex-wrap items-center justify-between gap-3 py-5">
+                    <Label :for="id" class="min-w-0 wrap-anywhere">Weekly digest</Label>
+                    <Switch :id="id" v-model="draft" />
+                </div>
+                <SheetFooter>
+                    <SheetClose as-child>
+                        <Button variant="outline">Cancel</Button>
+                    </SheetClose>
+                    <SheetClose as-child>
+                        <Button variant="primary" @click="enabled = draft">Save</Button>
+                    </SheetClose>
+                </SheetFooter>
+            </SheetContent>
+        </Sheet>
+        <p role="status" aria-atomic="true" class="text-sm font-bold">
+            {{ enabled ? 'Weekly digest on' : 'Weekly digest off' }}
+        </p>
+    </div>
 </template>
 ```
 
@@ -69,20 +82,37 @@ import {
 | `right` | Slides in from the right (default, max `sm:max-w-sm`) |
 
 ```vue
-<script setup>
-import { DialogRoot as Sheet, DialogTrigger as SheetTrigger } from 'reka-ui'
-import { SheetContent, Button } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { DialogRoot as Sheet, DialogTrigger as SheetTrigger, DialogClose as SheetClose } from 'reka-ui'
+import { Button, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetFooter } from 'brutx-ui-vue'
+
+const positions = [
+    { side: 'right', label: 'Right sheet' },
+    { side: 'left', label: 'Left sheet' },
+    { side: 'top', label: 'Top sheet' },
+    { side: 'bottom', label: 'Bottom sheet' },
+] as const
 </script>
 
 <template>
-    <Sheet>
-        <SheetTrigger as-child>
-            <Button>Open Left Sheet</Button>
-        </SheetTrigger>
-        <SheetContent side="left">
-            <p>Content slides in from the left.</p>
-        </SheetContent>
-    </Sheet>
+    <div class="flex flex-wrap gap-3">
+        <Sheet v-for="{ side, label } in positions" :key="side">
+            <SheetTrigger as-child>
+                <Button variant="outline">{{ label }}</Button>
+            </SheetTrigger>
+            <SheetContent :side="side">
+                <SheetHeader>
+                    <SheetTitle>{{ label }}</SheetTitle>
+                    <SheetDescription>Press Esc to close the sheet and return focus to the button that opened it.</SheetDescription>
+                </SheetHeader>
+                <SheetFooter>
+                    <SheetClose as-child>
+                        <Button variant="primary">Got it</Button>
+                    </SheetClose>
+                </SheetFooter>
+            </SheetContent>
+        </Sheet>
+    </div>
 </template>
 ```
 
