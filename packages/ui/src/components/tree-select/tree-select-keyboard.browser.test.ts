@@ -83,6 +83,48 @@ describe('TreeSelect keyboard browser integration', () => {
         expect(root.getAttribute('aria-expanded')).toBe('true')
     })
 
+    it.each([
+        { key: 'ArrowDown', label: 'First Sibling', id: 'first-sibling' },
+        { key: 'ArrowUp', label: 'Second Sibling', id: 'second-sibling' },
+    ])('搜索后按 $key 进入匹配的可选节点，按回车选中', async ({ key, label, id }) => {
+        const disabled = { id: 'disabled', label: 'Disabled Sibling', disabled: true }
+        const selections: string[] = []
+        wrapper = mount(TreeSelect, {
+            props: {
+                nodes: [disabled, ...nodes, { ...disabled, id: 'last' }],
+                'onUpdate:modelValue': (value: string) => selections.push(value),
+            },
+            attachTo: host!,
+        })
+        await userEvent.click(host!.querySelector<HTMLElement>('[role="combobox"]')!)
+        const input = document.querySelector<HTMLInputElement>('input[type="text"]')!
+        await userEvent.type(input, 'Sibling')
+        for (const modifier of [{ isComposing: true }, { shiftKey: true }, { altKey: true }]) {
+            input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, ...modifier }))
+            expect(document.activeElement).toBe(input)
+        }
+        await pressKey(input, key)
+        const item = getTreeItem(label)
+        expect(document.activeElement).toBe(item)
+        await pressKey(item, 'Enter')
+        expect(selections).toEqual([id])
+    })
+
+    it('仅命中禁用子项或结果为空时，方向键让焦点保留在搜索框', async () => {
+        const parent = { id: 'root', label: 'Root', children: [{ id: 'archived', label: 'Archived', disabled: true }] }
+        wrapper = mount(TreeSelect, { props: { nodes: [parent] }, attachTo: host! })
+        await userEvent.click(host!.querySelector<HTMLElement>('[role="combobox"]')!)
+        const input = document.querySelector<HTMLInputElement>('input[type="text"]')!
+        await userEvent.type(input, 'Archived')
+        expect(getTreeItem('Root').getAttribute('aria-expanded')).toBe('true')
+        await pressKey(input, 'ArrowDown')
+        await pressKey(input, 'ArrowUp')
+        await userEvent.type(input, ' more')
+        expect(document.querySelector('[role="treeitem"]')).toBeNull()
+        await pressKey(input, 'ArrowUp')
+        expect(document.activeElement).toBe(input)
+    })
+
     it('keeps the search input focused when opened with every node disabled', async () => {
         wrapper = mount(TreeSelect, {
             props: {
@@ -101,6 +143,9 @@ describe('TreeSelect keyboard browser integration', () => {
         if (!searchInput) throw new Error('TreeSelect search input not found')
 
         await expect.poll(() => document.activeElement).toBe(searchInput)
+        await pressKey(searchInput, 'ArrowDown')
+        await pressKey(searchInput, 'ArrowUp')
+        expect(document.activeElement).toBe(searchInput)
         const items = Array.from(document.querySelectorAll<HTMLElement>('[role="treeitem"]'))
         expect(items).toHaveLength(2)
         expect(items.every((item) => item.getAttribute('tabindex') === '-1')).toBe(true)

@@ -182,7 +182,7 @@ describe('TreeSelect keyboard navigation', () => {
                         id: 'disabled-parent',
                         label: 'Disabled Parent',
                         disabled: true,
-                        children: [{ id: 'leaf', label: 'Leaf' }],
+                        children: [{ id: 'leaf', label: 'Leaf' }, { id: 'peer', label: 'Leaf peer' }],
                     },
                 ],
             },
@@ -198,13 +198,17 @@ describe('TreeSelect keyboard navigation', () => {
 
         const leaf = getTreeItem('Leaf')
         const leafRow = getTreeItemRow('Leaf')
-        leafRow.dispatchEvent(new Event('pointerenter'))
-        await nextTick()
+        const peerRow = getTreeItemRow('Leaf peer')
         expect(leafRow.getAttribute('data-highlighted')).toBe('')
-
-        leafRow.dispatchEvent(new Event('pointerleave'))
+        peerRow.dispatchEvent(new Event('pointerenter'))
         await nextTick()
+        expect(peerRow.getAttribute('data-highlighted')).toBe('')
         expect(leafRow.hasAttribute('data-highlighted')).toBe(false)
+
+        peerRow.dispatchEvent(new Event('pointerleave'))
+        await nextTick()
+        expect(peerRow.hasAttribute('data-highlighted')).toBe(false)
+        expect(leafRow.getAttribute('data-highlighted')).toBe('')
 
         await pressKey(leaf, 'ArrowLeft')
         await expectRovingFocus(getTreeItem('Root'))

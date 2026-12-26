@@ -12,7 +12,7 @@ import PopoverContent from '../popover/PopoverContent.vue'
 import Input from '../input/Input.vue'
 import { useLocale } from '@/composables/useLocale'
 import { useClearableSelection } from '@/composables/useClearableSelection'
-import { useSelectionOpen } from '@/composables/useSelectionOpen'
+import { getSelectionArrow, useSelectionOpen } from '@/composables/useSelectionOpen'
 import { useSelectableTrigger } from '@/composables/useSelectableTrigger'
 import { useSelectionDisplayText } from '@/composables/useSelectionDisplayText'
 import { treeSelectControlVariants, treeSelectControlTriggerVariants, treeSelectTriggerVariants, treeSelectContentVariants } from './tree-select-variants'
@@ -108,7 +108,7 @@ const emit = defineEmits<{
     'open-change': [open: boolean]
 }>()
 
-const { open } = useSelectionOpen({
+const { open, handleTriggerArrow } = useSelectionOpen({
     openProp: () => props.open,
     disabled: () => props.disabled,
     emitUpdateOpen: value => emit('update:open', value),
@@ -237,12 +237,31 @@ function getVisibleFocusableNodes(nodes: TreeNode[]): TreeNode[] {
 
 const visibleFocusableNodes = computed(() => getVisibleFocusableNodes(filteredNodes.value))
 
+const visibleMatches = computed(() => {
+    const matches = searchResults.value?.matchedIds
+    const nodes = visibleFocusableNodes.value
+    return matches ? nodes.filter(node => matches.has(node.id)) : nodes
+})
+
 const contentRef = ref<HTMLElement | null>(null)
 const treeRef = ref<HTMLElement | null>(null)
 provide(treeRtlKey, useElementRtl(treeRef))
 
 function getSearchInput() {
     return contentRef.value?.querySelector<HTMLInputElement>('input[type="text"]') ?? null
+}
+
+function handleSearchKeydown(event: KeyboardEvent) {
+    const key = getSelectionArrow(event, 'search')
+    if (!key || !treeRef.value) return
+
+    const nodes = visibleMatches.value
+    const match = key === 'ArrowDown' ? nodes[0] : nodes.at(-1)
+    if (!match) return
+    const target = getVisibleTreeItems(treeRef.value).find(item => item.dataset.treeNodeId === match.id)
+    if (!target) return
+    event.preventDefault()
+    target.focus()
 }
 
 watch(() => props.searchable, async (searchable) => {
@@ -273,6 +292,13 @@ useTreeFocusContinuity(treeRef, () => open.value ? visibleFocusableNodes.value :
 // 保持焦点落在当前实际展示的可用节点中，避免搜索或折叠后焦点留在已隐藏项上。
 watch([open, visibleFocusableNodes], ([isOpen, nodes]) => {
     if (!isOpen) return
+    // 查询时优先高亮直接命中的节点，祖先仍可通过树内导航访问。
+    const input = getSearchInput()
+    const match = visibleMatches.value[0]
+    if (searchResults.value && input && input === input.ownerDocument.activeElement && match) {
+        focusedId.value = match.id
+        return
+    }
     if (nodes.some((node) => node.id === focusedId.value)) return
     focusedId.value = nodes[0]?.id
 }, { flush: 'post' })
@@ -402,6 +428,7 @@ const contentId = `tree-select-content-${useId()}`
                     :aria-disabled="disabled ? 'true' : undefined"
                     :class="triggerClasses"
                     @click="focusTrigger"
+                    @keydown="handleTriggerArrow"
                     @keydown.enter.prevent="!disabled && (open = !open)"
                     @keydown.space.prevent="!disabled && (open = !open)"
                     @keydown.escape="open = false"
@@ -427,6 +454,7 @@ const contentId = `tree-select-content-${useId()}`
                         :placeholder="resolvedSearchPlaceholder"
                         :aria-label="t('treeSelect.search')"
                         class="w-full max-h-[calc(var(--brutx-search-half)_-_--spacing(2)_-_var(--brutal-border-width,3px))]"
+                        @keydown="handleSearchKeydown"
                     />
                 </div>
                 <!-- 树形列表 - 使用递归组件 -->

@@ -7,21 +7,22 @@ export function searchTreeSelectNodes(nodes: TreeNode[], query: string) {
     const lowerQuery = query.toLowerCase()
     const childrenByNode = new Map<TreeNode, TreeNode[]>()
     const expandedIds = new Set<string>()
+    const matchedIds = new Set<string>()
 
     function collectMatches(items: TreeNode[]): TreeNode[] {
         const matches: TreeNode[] = []
         for (const node of items) {
+            const matched = node.label.toLowerCase().includes(lowerQuery)
+            if (matched) matchedIds.add(node.id)
             const children = node.children?.length ? collectMatches(node.children) : undefined
             if (children?.length) {
                 childrenByNode.set(node, children)
                 expandedIds.add(node.id)
-                matches.push(node)
-            } else if (node.label.toLowerCase().includes(lowerQuery)) {
-                matches.push(node)
             }
+            if (matched || children?.length) matches.push(node)
         }
         return matches
     }
 
-    return { nodes: collectMatches(nodes), childrenByNode, expandedIds }
+    return { nodes: collectMatches(nodes), childrenByNode, expandedIds, matchedIds }
 }

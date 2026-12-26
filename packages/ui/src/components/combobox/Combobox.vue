@@ -80,7 +80,7 @@ const emit = defineEmits<{
     'create': [value: string]
 }>()
 
-const { open } = useSelectionOpen({
+const { open, handleTriggerArrow } = useSelectionOpen({
     openProp: () => props.open,
     disabled: () => props.disabled,
     emitUpdateOpen: value => emit('update:open', value),
@@ -228,6 +228,7 @@ defineExpose({
                 :disabled="disabled"
                 :class="triggerClasses"
                 @click="focusTrigger"
+                @keydown="handleTriggerArrow"
             >
                 <span class="min-w-0 flex-1 truncate">{{ displayText }}</span>
                 <ChevronsUpDown :class="triggerIconClasses" />

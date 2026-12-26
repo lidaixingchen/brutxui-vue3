@@ -68,6 +68,43 @@ it.each(selectors)('$name 受控面板等待父级确认关闭，期间保留原
     expect(updateOpen.mock.calls).toEqual([[false]])
 })
 
+const searchableSelectors = selectors.filter(({ component }) => component === Combobox || component === TreeSelect)
+
+it.each(searchableSelectors)('$name 方向键打开时保留当前值，关闭后焦点回到触发器', async ({ component, options }) => {
+    const { trigger, updateOpen, updateValue } = mountSelector(component, options)
+    trigger.focus()
+    for (const key of ['ArrowDown', 'ArrowUp']) {
+        await userEvent.keyboard(`{${key}}`)
+        await expect.poll(() => trigger.getAttribute('aria-expanded')).toBe('true')
+        await expect.poll(() => document.activeElement).not.toBe(trigger)
+        await userEvent.keyboard('{Escape}')
+        await expect.poll(() => document.activeElement).toBe(trigger)
+    }
+    expect(updateValue).not.toHaveBeenCalled()
+    expect(updateOpen.mock.calls).toEqual([[true], [false], [true], [false]])
+})
+
+it.each(searchableSelectors)(
+    '$name 受控触发器只处理可用的展开按键',
+    async ({ component, options }) => {
+        const { trigger, updateOpen, disabled } = mountSelector(component, options, false)
+        const press = (init: KeyboardEventInit) => trigger.dispatchEvent(new KeyboardEvent('keydown', {
+            key: 'ArrowDown', bubbles: true, cancelable: true, ...init,
+        }))
+        for (const init of [{ isComposing: true }, { ctrlKey: true }, { shiftKey: true }, { metaKey: true }, { altKey: true, key: 'ArrowUp' }]) {
+            expect(press(init)).toBe(true)
+        }
+        expect(updateOpen).not.toHaveBeenCalled()
+        expect(press({ altKey: true })).toBe(false)
+        await nextTick()
+        expect(trigger.getAttribute('aria-expanded')).toBe('false')
+        disabled.value = true
+        await nextTick()
+        expect(press({})).toBe(true)
+        expect(updateOpen.mock.calls).toEqual([[true]])
+    },
+)
+
 it('Select 使用 defaultOpen 初始化，用户关闭后保持关闭', async () => {
     const { trigger, updateOpen } = mountSelector(Select, { options: items, defaultOpen: true })
     await expect.poll(() => trigger.getAttribute('aria-expanded')).toBe('true')

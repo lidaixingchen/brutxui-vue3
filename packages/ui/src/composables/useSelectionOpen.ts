@@ -8,6 +8,13 @@ interface SelectionOpenOptions {
     onCancel?: () => void
 }
 
+export function getSelectionArrow(event: KeyboardEvent, source: 'trigger' | 'search') {
+    if (event.defaultPrevented || event.isComposing || event.metaKey || event.ctrlKey || event.shiftKey) return
+    if (event.altKey && (source !== 'trigger' || event.key !== 'ArrowDown')) return
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+    return event.key
+}
+
 export function useSelectionOpen(options: SelectionOpenOptions) {
     const controlled = computed(() => toValue(options.openProp))
     const disabled = computed(() => Boolean(toValue(options.disabled)))
@@ -36,5 +43,11 @@ export function useSelectionOpen(options: SelectionOpenOptions) {
         options.emitUpdateOpen?.(false)
     }, { immediate: true })
 
-    return { open, panelBlocked }
+    function handleTriggerArrow(event: KeyboardEvent) {
+        if (panelBlocked.value || open.value || !getSelectionArrow(event, 'trigger')) return
+        event.preventDefault()
+        open.value = true
+    }
+
+    return { open, panelBlocked, handleTriggerArrow }
 }
