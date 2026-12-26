@@ -23,17 +23,18 @@ The thumb follows the reading direction of its container. Inside `dir="rtl"`, th
 ## Usage
 
 ```vue
-<script setup>
-import { ref } from 'vue'
-import { Switch, Label } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Label, Switch } from 'brutx-ui-vue'
 
+const id = useId()
 const enabled = ref(false)
 </script>
 
 <template>
-    <div class="flex items-center gap-3">
-        <Switch id="airplane-mode" v-model="enabled" />
-        <Label for="airplane-mode">Airplane mode</Label>
+    <div class="flex min-w-0 items-center gap-3">
+        <Switch :id="id" v-model="enabled" />
+        <Label :for="id">Airplane mode</Label>
     </div>
 </template>
 ```
@@ -41,7 +42,19 @@ const enabled = ref(false)
 Use `defaultValue` to set the initial uncontrolled state at mount:
 
 ```vue
-<Switch :default-value="true" aria-label="Receive notifications" />
+<script setup lang="ts">
+import { useId } from 'vue'
+import { Label, Switch } from 'brutx-ui-vue'
+
+const id = useId()
+</script>
+
+<template>
+    <div class="flex min-w-0 items-center gap-3">
+        <Switch :id="id" default-value />
+        <Label :for="id">Receive notifications</Label>
+    </div>
+</template>
 ```
 
 When upgrading, rename `defaultChecked` to `defaultValue` and remove `shape`. For a custom switch, use `switchRootVariants({ variant, size })` for the track and call `switchThumbVariants()` for the thumb. The thumb inherits its dimensions from the track. Both functions are exported from `brutx-ui-vue/switch`.
@@ -50,25 +63,27 @@ When upgrading, rename `defaultChecked` to `defaultValue` and remove `shape`. Fo
 
 Enable `showLabels` to display the current state inside the thumb. The built-in labels are `I` for on and `O` for off. Customize the text or symbols with `checkedLabel` and `uncheckedLabel`; omitted values use the locale's `switch.checkedLabel` and `switch.uncheckedLabel` text.
 
-The thumb has limited space, so single characters such as “✓ / ×” are recommended. Place longer descriptions in an external `Label`. The label color is paired with the thumb background. Decorative text is hidden with `aria-hidden`; `aria-checked` conveys the accessible state, and `ariaLabel` sets the control's accessible name.
+The thumb reserves space for the wider of the two labels. Use short text such as `ON` and `OFF` or a single symbol. Long labels are truncated, so put instructions in an external `Label`. The marks are decorative. The switch exposes its state through `aria-checked` and its name through the associated label or `ariaLabel`.
 
 ```vue
-<script setup>
-import { ref } from 'vue'
-import { Switch, Label } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Label, Switch } from 'brutx-ui-vue'
 
+const powerId = useId()
+const syncId = useId()
 const power = ref(true)
 const sync = ref(false)
 </script>
 
 <template>
     <div class="flex items-center gap-3">
-        <Switch id="device-power" v-model="power" show-labels />
-        <Label for="device-power">Main Equipment Power</Label>
+        <Switch :id="powerId" v-model="power" show-labels />
+        <Label :for="powerId">Device power</Label>
     </div>
     <div class="flex items-center gap-3">
-        <Switch id="auto-sync" v-model="sync" show-labels checked-label="✓" unchecked-label="×" />
-        <Label for="auto-sync">Auto sync</Label>
+        <Switch :id="syncId" v-model="sync" show-labels checked-label="ON" unchecked-label="OFF" />
+        <Label :for="syncId">Auto sync</Label>
     </div>
 </template>
 ```
@@ -82,8 +97,18 @@ When the system enables reduced motion (`prefers-reduced-motion: reduce`), the t
 ### Disabled State
 
 ```vue
+<script setup lang="ts">
+import { useId } from 'vue'
+import { Label, Switch } from 'brutx-ui-vue'
+
+const id = useId()
+</script>
+
 <template>
-    <Switch disabled />
+    <div class="flex min-w-0 items-center gap-3">
+        <Switch :id="id" disabled />
+        <Label :for="id" disabled>Sync settings</Label>
+    </div>
 </template>
 ```
 
@@ -92,17 +117,18 @@ When the system enables reduced motion (`prefers-reduced-motion: reduce`), the t
 Associate a visible name using `id` and a `Label` with `for`, or wrap the switch in a `Label`. Clicking the associated label toggles the switch. Use `ariaLabelledby` to reference another naming element with the highest priority, or `ariaLabel` to provide an explicit name. The locale fallback is used only without an explicit name or associated label.
 
 ```vue
-<script setup>
-import { ref } from 'vue'
-import { Switch, Label } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Label, Switch } from 'brutx-ui-vue'
 
+const id = useId()
 const sync = ref(false)
 </script>
 
 <template>
-    <div class="flex items-center gap-3">
-        <Switch v-model="sync" aria-label="Auto-sync data" />
-        <Label>Auto sync</Label>
+    <div class="flex min-w-0 items-center gap-3">
+        <Switch :id="id" v-model="sync" aria-label="Auto sync data" />
+        <Label :for="id">Auto sync</Label>
     </div>
 </template>
 ```
@@ -112,16 +138,30 @@ const sync = ref(false)
 Set `name` to submit the enabled, checked switch as `name/value` with its owning native `<form>`. The default `value` is `on`. Off or disabled fields are omitted. Combine `required` with `name` to require the switch to be on for native validation.
 
 ```vue
-<script setup>
-import { Button, Switch, Label } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Button, Label, Switch } from 'brutx-ui-vue'
+
+const id = useId()
+const result = ref('')
+
+function readForm(event: Event) {
+    const form = event.currentTarget as HTMLFormElement
+    result.value = 'notifications = ' + new FormData(form).get('notifications')
+}
 </script>
 
 <template>
-    <form>
-        <Switch id="notifications" name="notifications" value="enabled" :default-value="true" required />
-        <Label for="notifications">Receive notifications</Label>
-        <Button type="submit">Submit</Button>
-        <Button type="reset">Reset</Button>
+    <form class="min-w-0 space-y-3 wrap-anywhere" @submit.prevent="readForm" @reset="result = ''">
+        <div class="flex items-center gap-3">
+            <Switch :id="id" name="notifications" value="enabled" default-value required @update:model-value="result = ''" />
+            <Label :for="id" required>Receive notifications</Label>
+        </div>
+        <div class="flex flex-wrap gap-3">
+            <Button type="submit" size="sm">Submit</Button>
+            <Button type="reset" size="sm" variant="outline">Reset</Button>
+        </div>
+        <p role="status">{{ result }}</p>
     </form>
 </template>
 ```

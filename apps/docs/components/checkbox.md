@@ -20,17 +20,18 @@ description: 复选框组件，带有厚边框和鲜明勾选图标，实现完�
 ## 用法
 
 ```vue
-<script setup>
-import { ref } from 'vue'
-import { Checkbox, Label } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Label, Checkbox } from 'brutx-ui-vue'
 
-const checked = ref(false)
+const id = useId()
+const checked = ref<boolean | 'indeterminate'>(false)
 </script>
 
 <template>
-    <div class="flex items-center gap-3">
-        <Checkbox v-model:checked="checked" id="accept-terms" />
-        <Label for="accept-terms">Accept terms</Label>
+    <div class="flex min-w-0 items-center gap-3">
+        <Checkbox :id="id" v-model:checked="checked" />
+        <Label :for="id">同意条款</Label>
     </div>
 </template>
 ```
@@ -46,8 +47,18 @@ const checked = ref(false)
 | `danger` | Danger（红色）背景 |
 
 ```vue
+<script setup lang="ts">
+import { useId } from 'vue'
+import { Label, Checkbox } from 'brutx-ui-vue'
+
+const id = useId()
+</script>
+
 <template>
-    <Checkbox variant="primary" />
+    <div class="flex min-w-0 items-center gap-3">
+        <Checkbox :id="id" variant="primary" default-value />
+        <Label :for="id">显示预览</Label>
+    </div>
 </template>
 ```
 
@@ -62,17 +73,18 @@ const checked = ref(false)
 ## 搭配 Label
 
 ```vue
-<script setup>
-import { ref } from 'vue'
-import { Checkbox, Label } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Label, Checkbox } from 'brutx-ui-vue'
 
-const checked = ref(false)
+const id = useId()
+const checked = ref<boolean | 'indeterminate'>(false)
 </script>
 
 <template>
-    <div class="flex items-center gap-3">
-        <Checkbox v-model:checked="checked" id="terms" />
-        <Label for="terms">Accept terms and conditions</Label>
+    <div class="flex min-w-0 items-center gap-3">
+        <Checkbox :id="id" v-model:checked="checked" />
+        <Label :for="id">同意条款与条件</Label>
     </div>
 </template>
 ```
@@ -80,12 +92,18 @@ const checked = ref(false)
 ## 禁用状态
 
 ```vue
-<script setup>
-import { Checkbox } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { useId } from 'vue'
+import { Label, Checkbox } from 'brutx-ui-vue'
+
+const id = useId()
 </script>
 
 <template>
-    <Checkbox disabled />
+    <div class="flex min-w-0 items-center gap-3">
+        <Checkbox :id="id" disabled />
+        <Label :for="id" disabled>同步设置</Label>
+    </div>
 </template>
 ```
 
@@ -96,12 +114,19 @@ import { Checkbox } from 'brutx-ui-vue'
 非受控模式同样支持：`<Checkbox defaultValue="indeterminate" />` 初始渲染 `Minus` 图标且 `aria-checked="mixed"`。按 reka-ui 语义，用户点击后状态切换为 `checked`，不会自动回到不确定态。
 
 ```vue
-<script setup>
-import { Checkbox } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Label, Checkbox } from 'brutx-ui-vue'
+
+const id = useId()
+const checked = ref<boolean | 'indeterminate'>('indeterminate')
 </script>
 
 <template>
-    <Checkbox :checked="'indeterminate'" />
+    <div class="flex min-w-0 items-center gap-3">
+        <Checkbox :id="id" v-model:checked="checked" />
+        <Label :for="id">全选</Label>
+    </div>
 </template>
 ```
 
@@ -118,17 +143,18 @@ import { Checkbox } from 'brutx-ui-vue'
 - **焦点管理**：使用 `--brutal-ring` 令牌显示可见聚焦环
 
 ```vue
-<script setup>
-import { ref } from 'vue'
-import { Checkbox, Label } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Label, Checkbox } from 'brutx-ui-vue'
 
-const checked = ref(false)
+const id = useId()
+const checked = ref<boolean | 'indeterminate'>(false)
 </script>
 
 <template>
-    <div class="flex items-center gap-3">
-        <Checkbox v-model:checked="checked" id="marketing" />
-        <Label for="marketing">接收营销邮件</Label>
+    <div class="flex min-w-0 items-center gap-3">
+        <Checkbox :id="id" v-model:checked="checked" />
+        <Label :for="id">接收营销邮件</Label>
     </div>
 </template>
 ```

@@ -24,25 +24,27 @@ Neobrutalist-styled toggle button group built on reka-ui's ToggleGroup primitive
 
 When `type="single"`, only one button can be selected at a time. `modelValue` is `string`.
 
+The update event accepts either selection mode. Use a union for the model in strict TypeScript templates. With a fixed mode, single selection emits a string and multiple selection emits an array of strings.
+
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { ToggleGroup, ToggleGroupItem } from 'brutx-ui-vue'
 import { AlignLeft, AlignCenter, AlignRight } from '@lucide/vue'
 
-const align = ref('left')
+const align = ref<string | string[]>('left')
 </script>
 
 <template>
-    <ToggleGroup type="single" v-model="align" variant="default">
-        <ToggleGroupItem value="left">
-            <AlignLeft class="h-4 w-4" />
+    <ToggleGroup v-model="align" type="single" aria-label="Paragraph alignment">
+        <ToggleGroupItem value="left" aria-label="Align left">
+            <AlignLeft class="size-4" aria-hidden="true" />
         </ToggleGroupItem>
-        <ToggleGroupItem value="center">
-            <AlignCenter class="h-4 w-4" />
+        <ToggleGroupItem value="center" aria-label="Align center">
+            <AlignCenter class="size-4" aria-hidden="true" />
         </ToggleGroupItem>
-        <ToggleGroupItem value="right">
-            <AlignRight class="h-4 w-4" />
+        <ToggleGroupItem value="right" aria-label="Align right">
+            <AlignRight class="size-4" aria-hidden="true" />
         </ToggleGroupItem>
     </ToggleGroup>
 </template>
@@ -53,24 +55,24 @@ const align = ref('left')
 When `type="multiple"`, multiple buttons can be selected simultaneously. `modelValue` is `string[]`.
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { ToggleGroup, ToggleGroupItem } from 'brutx-ui-vue'
 import { Bold, Italic, Underline } from '@lucide/vue'
 
-const styles = ref([])
+const styles = ref<string | string[]>([])
 </script>
 
 <template>
-    <ToggleGroup type="multiple" v-model="styles" variant="default">
-        <ToggleGroupItem value="bold">
-            <Bold class="h-4 w-4" />
+    <ToggleGroup v-model="styles" type="multiple" aria-label="Text formatting">
+        <ToggleGroupItem value="bold" aria-label="Bold">
+            <Bold class="size-4" aria-hidden="true" />
         </ToggleGroupItem>
-        <ToggleGroupItem value="italic">
-            <Italic class="h-4 w-4" />
+        <ToggleGroupItem value="italic" aria-label="Italic">
+            <Italic class="size-4" aria-hidden="true" />
         </ToggleGroupItem>
-        <ToggleGroupItem value="underline">
-            <Underline class="h-4 w-4" />
+        <ToggleGroupItem value="underline" aria-label="Underline">
+            <Underline class="size-4" aria-hidden="true" />
         </ToggleGroupItem>
     </ToggleGroup>
 </template>
@@ -81,15 +83,15 @@ const styles = ref([])
 Control the layout direction via the `orientation` prop. When set to `vertical`, the container uses `flex-col` and passes the value to the reka-ui primitive to set `aria-orientation`.
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { ToggleGroup, ToggleGroupItem } from 'brutx-ui-vue'
 
-const styles = ref([])
+const styles = ref<string | string[]>([])
 </script>
 
 <template>
-    <ToggleGroup type="multiple" v-model="styles" orientation="vertical">
+    <ToggleGroup v-model="styles" type="multiple" orientation="vertical" aria-label="Text formatting">
         <ToggleGroupItem value="bold">Bold</ToggleGroupItem>
         <ToggleGroupItem value="italic">Italic</ToggleGroupItem>
         <ToggleGroupItem value="underline">Underline</ToggleGroupItem>
@@ -102,16 +104,29 @@ const styles = ref([])
 When `name` is provided, a single-selection group submits the selected item as `name=value`. A multiple-selection group submits each value under keys such as `name[0]` and `name[1]`. `required` requires at least one selected item. A disabled group is omitted from submission and required validation. Use `defaultValue` to set the initial selection in uncontrolled mode.
 
 ```vue
-<script setup>
-import { ToggleGroup, ToggleGroupItem } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Button, ToggleGroup, ToggleGroupItem } from 'brutx-ui-vue'
+
+const result = ref('')
+
+function readForm(event: Event) {
+    const form = event.currentTarget as HTMLFormElement
+    result.value = 'alignment = ' + new FormData(form).get('alignment')
+}
 </script>
 
 <template>
-    <form>
-        <ToggleGroup type="single" name="alignment" required>
+    <form class="min-w-0 space-y-3 wrap-anywhere" @submit.prevent="readForm" @reset="result = ''">
+        <ToggleGroup type="single" name="alignment" required aria-label="Paragraph alignment" @update:model-value="result = ''">
             <ToggleGroupItem value="left">Left</ToggleGroupItem>
             <ToggleGroupItem value="center">Center</ToggleGroupItem>
         </ToggleGroup>
+        <div class="flex flex-wrap gap-3">
+            <Button type="submit" size="sm">Submit</Button>
+            <Button type="reset" size="sm" variant="outline">Reset</Button>
+        </div>
+        <p role="status">{{ result }}</p>
     </form>
 </template>
 ```

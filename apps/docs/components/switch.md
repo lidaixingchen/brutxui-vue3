@@ -22,17 +22,18 @@ description: 开关选择器组件，用于快捷切换 true/false 布尔值状�
 ## 用法
 
 ```vue
-<script setup>
-import { ref } from 'vue'
-import { Switch, Label } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Label, Switch } from 'brutx-ui-vue'
 
+const id = useId()
 const enabled = ref(false)
 </script>
 
 <template>
-    <div class="flex items-center gap-3">
-        <Switch id="airplane-mode" v-model="enabled" />
-        <Label for="airplane-mode">飞行模式</Label>
+    <div class="flex min-w-0 items-center gap-3">
+        <Switch :id="id" v-model="enabled" />
+        <Label :for="id">飞行模式</Label>
     </div>
 </template>
 ```
@@ -40,7 +41,19 @@ const enabled = ref(false)
 非受控用法通过 `defaultValue` 设置挂载初值：
 
 ```vue
-<Switch :default-value="true" aria-label="接收通知" />
+<script setup lang="ts">
+import { useId } from 'vue'
+import { Label, Switch } from 'brutx-ui-vue'
+
+const id = useId()
+</script>
+
+<template>
+    <div class="flex min-w-0 items-center gap-3">
+        <Switch :id="id" default-value />
+        <Label :for="id">接收通知</Label>
+    </div>
+</template>
 ```
 
 升级时，将 `defaultChecked` 改为 `defaultValue`，并移除 `shape`。自定义开关时，轨道使用 `switchRootVariants({ variant, size })`，滑钮调用 `switchThumbVariants()`，尺寸由轨道决定。两个函数均从 `brutx-ui-vue/switch` 导出。
@@ -49,25 +62,27 @@ const enabled = ref(false)
 
 开启 `showLabels` 可在滑钮内显示当前状态，内置标签为开启 `I`、关闭 `O`。通过 `checkedLabel` 和 `uncheckedLabel` 可自定义文字或符号；未提供时使用 locale 的 `switch.checkedLabel` 和 `switch.uncheckedLabel` 文案。
 
-滑钮空间有限，建议使用“开 / 关”或“✓ / ×”等单字符标签，较长说明放在外侧 `Label`。标签颜色与滑钮背景配对，并通过 `aria-hidden` 隐藏装饰文本；无障碍状态由 `aria-checked` 表达，控件名称通过 `ariaLabel` 设置。
+滑钮按两种状态中较宽的文字预留空间。可使用“开 / 关”、“✓ / ×”或 `ON`、`OFF` 等短标签。超长标签会以省略号收尾，请将完整说明放在外侧 `Label` 中。滑钮内的文字仅作装饰，控件通过 `aria-checked` 表达状态，名称来自关联标签或 `ariaLabel`。
 
 ```vue
-<script setup>
-import { ref } from 'vue'
-import { Switch, Label } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Label, Switch } from 'brutx-ui-vue'
 
+const powerId = useId()
+const syncId = useId()
 const power = ref(true)
 const sync = ref(false)
 </script>
 
 <template>
     <div class="flex items-center gap-3">
-        <Switch id="device-power" v-model="power" show-labels />
-        <Label for="device-power">设备主电源</Label>
+        <Switch :id="powerId" v-model="power" show-labels />
+        <Label :for="powerId">设备主电源</Label>
     </div>
     <div class="flex items-center gap-3">
-        <Switch id="auto-sync" v-model="sync" show-labels checked-label="开" unchecked-label="关" />
-        <Label for="auto-sync">自动同步</Label>
+        <Switch :id="syncId" v-model="sync" show-labels checked-label="开" unchecked-label="关" />
+        <Label :for="syncId">自动同步</Label>
     </div>
 </template>
 ```
@@ -81,8 +96,18 @@ const sync = ref(false)
 ### 禁用状态
 
 ```vue
+<script setup lang="ts">
+import { useId } from 'vue'
+import { Label, Switch } from 'brutx-ui-vue'
+
+const id = useId()
+</script>
+
 <template>
-    <Switch disabled />
+    <div class="flex min-w-0 items-center gap-3">
+        <Switch :id="id" disabled />
+        <Label :for="id" disabled>同步设置</Label>
+    </div>
 </template>
 ```
 
@@ -91,17 +116,18 @@ const sync = ref(false)
 通过 `id` 与 `Label` 的 `for` 属性关联可见名称，也可以使用包裹式 `Label`。点击关联标签即可切换开关。使用 `ariaLabelledby` 引用其他名称元素时，其优先级最高；显式 `ariaLabel` 用于设置独立名称。没有显式名称和关联标签时，才通过 locale 回退到“开关”。
 
 ```vue
-<script setup>
-import { ref } from 'vue'
-import { Switch, Label } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Label, Switch } from 'brutx-ui-vue'
 
+const id = useId()
 const sync = ref(false)
 </script>
 
 <template>
-    <div class="flex items-center gap-3">
-        <Switch v-model="sync" aria-label="自动同步数据" />
-        <Label>自动同步</Label>
+    <div class="flex min-w-0 items-center gap-3">
+        <Switch :id="id" v-model="sync" aria-label="自动同步数据" />
+        <Label :for="id">自动同步</Label>
     </div>
 </template>
 ```
@@ -111,16 +137,30 @@ const sync = ref(false)
 设置 `name` 后，开关开启且未禁用时以 `name/value` 随所属原生 `<form>` 提交，`value` 缺省为 `on`。关闭或禁用的字段不提交。`required` 与 `name` 配合，要求开关开启后才通过原生必填校验。
 
 ```vue
-<script setup>
-import { Button, Switch, Label } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Button, Label, Switch } from 'brutx-ui-vue'
+
+const id = useId()
+const result = ref('')
+
+function readForm(event: Event) {
+    const form = event.currentTarget as HTMLFormElement
+    result.value = 'notifications = ' + new FormData(form).get('notifications')
+}
 </script>
 
 <template>
-    <form>
-        <Switch id="notifications" name="notifications" value="enabled" :default-value="true" required />
-        <Label for="notifications">接收通知</Label>
-        <Button type="submit">提交</Button>
-        <Button type="reset">重置</Button>
+    <form class="min-w-0 space-y-3 wrap-anywhere" @submit.prevent="readForm" @reset="result = ''">
+        <div class="flex items-center gap-3">
+            <Switch :id="id" name="notifications" value="enabled" default-value required @update:model-value="result = ''" />
+            <Label :for="id" required>接收通知</Label>
+        </div>
+        <div class="flex flex-wrap gap-3">
+            <Button type="submit" size="sm">提交</Button>
+            <Button type="reset" size="sm" variant="outline">重置</Button>
+        </div>
+        <p role="status">{{ result }}</p>
     </form>
 </template>
 ```

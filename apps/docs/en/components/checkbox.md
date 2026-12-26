@@ -21,17 +21,18 @@ Neobrutalist-styled checkbox built on reka-ui's CheckboxRoot primitive, with a c
 ## Usage
 
 ```vue
-<script setup>
-import { ref } from 'vue'
-import { Checkbox, Label } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Label, Checkbox } from 'brutx-ui-vue'
 
-const checked = ref(false)
+const id = useId()
+const checked = ref<boolean | 'indeterminate'>(false)
 </script>
 
 <template>
-    <div class="flex items-center gap-3">
-        <Checkbox v-model:checked="checked" id="accept-terms" />
-        <Label for="accept-terms">Accept terms</Label>
+    <div class="flex min-w-0 items-center gap-3">
+        <Checkbox :id="id" v-model:checked="checked" />
+        <Label :for="id">Accept terms</Label>
     </div>
 </template>
 ```
@@ -47,8 +48,18 @@ const checked = ref(false)
 | `danger` | Danger (red) background |
 
 ```vue
+<script setup lang="ts">
+import { useId } from 'vue'
+import { Label, Checkbox } from 'brutx-ui-vue'
+
+const id = useId()
+</script>
+
 <template>
-    <Checkbox variant="primary" />
+    <div class="flex min-w-0 items-center gap-3">
+        <Checkbox :id="id" variant="primary" default-value />
+        <Label :for="id">Show preview</Label>
+    </div>
 </template>
 ```
 
@@ -60,49 +71,63 @@ const checked = ref(false)
 | `default` | Default |
 | `lg` | Large |
 
-### With Label
+## With Label
 
 ```vue
-<script setup>
-import { ref } from 'vue'
-import { Checkbox, Label } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Label, Checkbox } from 'brutx-ui-vue'
 
-const checked = ref(false)
+const id = useId()
+const checked = ref<boolean | 'indeterminate'>(false)
 </script>
 
 <template>
-    <div class="flex items-center gap-3">
-        <Checkbox v-model:checked="checked" id="terms" />
-        <Label for="terms">Accept terms and conditions</Label>
+    <div class="flex min-w-0 items-center gap-3">
+        <Checkbox :id="id" v-model:checked="checked" />
+        <Label :for="id">Accept the terms and conditions</Label>
     </div>
 </template>
 ```
 
-### Disabled State
+## Disabled State
 
 ```vue
-<script setup>
-import { Checkbox } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { useId } from 'vue'
+import { Label, Checkbox } from 'brutx-ui-vue'
+
+const id = useId()
 </script>
 
 <template>
-    <Checkbox disabled />
+    <div class="flex min-w-0 items-center gap-3">
+        <Checkbox :id="id" disabled />
+        <Label :for="id" disabled>Sync settings</Label>
+    </div>
 </template>
 ```
 
-### Indeterminate State
+## Indeterminate State
 
 Set `checked` to `'indeterminate'` to display the indeterminate state. The indicator shows a `Minus` icon, commonly used for "partially selected" hierarchical selection scenarios.
 
 Uncontrolled mode supports it too: `<Checkbox defaultValue="indeterminate" />` initially renders the `Minus` icon with `aria-checked="mixed"`. Per reka-ui semantics, clicking switches the state to `checked` — it does not return to indeterminate automatically.
 
 ```vue
-<script setup>
-import { Checkbox } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Label, Checkbox } from 'brutx-ui-vue'
+
+const id = useId()
+const checked = ref<boolean | 'indeterminate'>('indeterminate')
 </script>
 
 <template>
-    <Checkbox :checked="'indeterminate'" />
+    <div class="flex min-w-0 items-center gap-3">
+        <Checkbox :id="id" v-model:checked="checked" />
+        <Label :for="id">Select all</Label>
+    </div>
 </template>
 ```
 
@@ -117,17 +142,18 @@ import { Checkbox } from 'brutx-ui-vue'
 - **Focus management**: Uses `--brutal-ring` token for visible focus ring
 
 ```vue
-<script setup>
-import { ref } from 'vue'
-import { Checkbox, Label } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Label, Checkbox } from 'brutx-ui-vue'
 
-const checked = ref(false)
+const id = useId()
+const checked = ref<boolean | 'indeterminate'>(false)
 </script>
 
 <template>
-    <div class="flex items-center gap-3">
-        <Checkbox v-model:checked="checked" id="marketing" />
-        <Label for="marketing">Receive marketing emails</Label>
+    <div class="flex min-w-0 items-center gap-3">
+        <Checkbox :id="id" v-model:checked="checked" />
+        <Label :for="id">Receive marketing emails</Label>
     </div>
 </template>
 ```

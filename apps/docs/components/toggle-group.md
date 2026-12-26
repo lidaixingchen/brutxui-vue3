@@ -23,25 +23,27 @@ description: 切换按钮组，支持单选或多选组合，适合控制视图�
 
 `type="single"` 时只能选中一个按钮，`modelValue` 为 `string`。
 
+同一个更新事件支持两种选择模式，严格 TypeScript 模板中可用联合类型声明绑定值。单选时事件传出字符串，多选时传出字符串数组。
+
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { ToggleGroup, ToggleGroupItem } from 'brutx-ui-vue'
 import { AlignLeft, AlignCenter, AlignRight } from '@lucide/vue'
 
-const align = ref('left')
+const align = ref<string | string[]>('left')
 </script>
 
 <template>
-    <ToggleGroup type="single" v-model="align" variant="default">
-        <ToggleGroupItem value="left">
-            <AlignLeft class="h-4 w-4" />
+    <ToggleGroup v-model="align" type="single" aria-label="段落对齐">
+        <ToggleGroupItem value="left" aria-label="左对齐">
+            <AlignLeft class="size-4" aria-hidden="true" />
         </ToggleGroupItem>
-        <ToggleGroupItem value="center">
-            <AlignCenter class="h-4 w-4" />
+        <ToggleGroupItem value="center" aria-label="居中对齐">
+            <AlignCenter class="size-4" aria-hidden="true" />
         </ToggleGroupItem>
-        <ToggleGroupItem value="right">
-            <AlignRight class="h-4 w-4" />
+        <ToggleGroupItem value="right" aria-label="右对齐">
+            <AlignRight class="size-4" aria-hidden="true" />
         </ToggleGroupItem>
     </ToggleGroup>
 </template>
@@ -52,24 +54,24 @@ const align = ref('left')
 `type="multiple"` 时可以同时选中多个按钮，`modelValue` 为 `string[]`。
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { ToggleGroup, ToggleGroupItem } from 'brutx-ui-vue'
 import { Bold, Italic, Underline } from '@lucide/vue'
 
-const styles = ref([])
+const styles = ref<string | string[]>([])
 </script>
 
 <template>
-    <ToggleGroup type="multiple" v-model="styles" variant="default">
-        <ToggleGroupItem value="bold">
-            <Bold class="h-4 w-4" />
+    <ToggleGroup v-model="styles" type="multiple" aria-label="文本格式">
+        <ToggleGroupItem value="bold" aria-label="加粗">
+            <Bold class="size-4" aria-hidden="true" />
         </ToggleGroupItem>
-        <ToggleGroupItem value="italic">
-            <Italic class="h-4 w-4" />
+        <ToggleGroupItem value="italic" aria-label="斜体">
+            <Italic class="size-4" aria-hidden="true" />
         </ToggleGroupItem>
-        <ToggleGroupItem value="underline">
-            <Underline class="h-4 w-4" />
+        <ToggleGroupItem value="underline" aria-label="下划线">
+            <Underline class="size-4" aria-hidden="true" />
         </ToggleGroupItem>
     </ToggleGroup>
 </template>
@@ -80,15 +82,15 @@ const styles = ref([])
 通过 `orientation` 属性控制排列方向。`vertical` 时容器使用 `flex-col`，并透传给 reka-ui 原语设置 `aria-orientation`。
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { ToggleGroup, ToggleGroupItem } from 'brutx-ui-vue'
 
-const styles = ref([])
+const styles = ref<string | string[]>([])
 </script>
 
 <template>
-    <ToggleGroup type="multiple" v-model="styles" orientation="vertical">
+    <ToggleGroup v-model="styles" type="multiple" orientation="vertical" aria-label="文本格式">
         <ToggleGroupItem value="bold">加粗</ToggleGroupItem>
         <ToggleGroupItem value="italic">斜体</ToggleGroupItem>
         <ToggleGroupItem value="underline">下划线</ToggleGroupItem>
@@ -101,16 +103,29 @@ const styles = ref([])
 提供 `name` 后，单选组按 `name=value` 提交选中项；多选组使用 `name[0]`、`name[1]` 等字段名提交各项。`required` 要求至少选择一项；禁用整组时不提交字段，也不参与必填校验。非受控模式可用 `defaultValue` 设置初始选项。
 
 ```vue
-<script setup>
-import { ToggleGroup, ToggleGroupItem } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Button, ToggleGroup, ToggleGroupItem } from 'brutx-ui-vue'
+
+const result = ref('')
+
+function readForm(event: Event) {
+    const form = event.currentTarget as HTMLFormElement
+    result.value = 'alignment = ' + new FormData(form).get('alignment')
+}
 </script>
 
 <template>
-    <form>
-        <ToggleGroup type="single" name="alignment" required>
+    <form class="min-w-0 space-y-3 wrap-anywhere" @submit.prevent="readForm" @reset="result = ''">
+        <ToggleGroup type="single" name="alignment" required aria-label="段落对齐" @update:model-value="result = ''">
             <ToggleGroupItem value="left">左对齐</ToggleGroupItem>
             <ToggleGroupItem value="center">居中</ToggleGroupItem>
         </ToggleGroup>
+        <div class="flex flex-wrap gap-3">
+            <Button type="submit" size="sm">提交</Button>
+            <Button type="reset" size="sm" variant="outline">重置</Button>
+        </div>
+        <p role="status">{{ result }}</p>
     </form>
 </template>
 ```

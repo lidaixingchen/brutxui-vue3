@@ -23,7 +23,7 @@ Neobrutalist-styled radio group built on reka-ui's RadioGroup primitive, used fo
 Give each radio option a unique `id` and associate it with a `Label` using `for`. Clicking the label selects the option.
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref, useId } from 'vue'
 import { RadioGroup, RadioGroupItem, Label } from 'brutx-ui-vue'
 
@@ -58,7 +58,7 @@ const compactId = useId()
 Provide a readable name for the radio group via `ariaLabel`, making it easier for screen readers to identify the group's purpose. This is especially useful when there is no visible group heading (such as a `Label` or fieldset legend).
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref, useId } from 'vue'
 import { RadioGroup, RadioGroupItem, Label } from 'brutx-ui-vue'
 
@@ -97,7 +97,7 @@ const compactId = useId()
 | `danger` | Uses Danger background when selected |
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref, useId } from 'vue'
 import { RadioGroup, RadioGroupItem, Label } from 'brutx-ui-vue'
 

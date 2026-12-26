@@ -2,78 +2,81 @@
 import { ref } from 'vue'
 import { ToggleGroup, ToggleGroupItem } from 'brutx-ui-vue'
 import { Bold, Italic, Underline, AlignLeft, AlignCenter, AlignRight } from '@lucide/vue'
+import { useI18n } from '@/theme/lib/i18n'
 
+const { text } = useI18n()
 const singleValue = ref('left')
 const multipleValue = ref<string[]>([])
 const outlineValue = ref('bold')
 const smValue = ref('bold')
 const lgValue = ref('bold')
+const horizontalValue = ref<string[]>([])
 const verticalValue = ref<string[]>([])
 </script>
 
 <template>
-    <div class="space-y-6">
+    <div class="min-w-0 max-w-full space-y-6 wrap-anywhere">
         <div class="space-y-2">
-            <p class="text-sm font-bold tracking-wide">单选</p>
-            <ToggleGroup type="single" v-model="singleValue" variant="default">
-                <ToggleGroupItem value="left" aria-label="左对齐">
+            <p class="text-sm font-bold tracking-wide">{{ text('单选', 'Single selection') }}</p>
+            <ToggleGroup v-model="singleValue" :aria-label="text('段落对齐', 'Paragraph alignment')" type="single" variant="default">
+                <ToggleGroupItem value="left" :aria-label="text('左对齐', 'Align left')">
                     <AlignLeft class="h-4 w-4" />
                 </ToggleGroupItem>
-                <ToggleGroupItem value="center" aria-label="居中对齐">
+                <ToggleGroupItem value="center" :aria-label="text('居中对齐', 'Align center')">
                     <AlignCenter class="h-4 w-4" />
                 </ToggleGroupItem>
-                <ToggleGroupItem value="right" aria-label="右对齐">
+                <ToggleGroupItem value="right" :aria-label="text('右对齐', 'Align right')">
                     <AlignRight class="h-4 w-4" />
                 </ToggleGroupItem>
             </ToggleGroup>
         </div>
 
         <div class="space-y-2">
-            <p class="text-sm font-bold tracking-wide">多选</p>
-            <ToggleGroup type="multiple" v-model="multipleValue" variant="default">
-                <ToggleGroupItem value="bold" aria-label="加粗">
+            <p class="text-sm font-bold tracking-wide">{{ text('多选', 'Multiple selection') }}</p>
+            <ToggleGroup v-model="multipleValue" :aria-label="text('文本格式', 'Text formatting')" type="multiple" variant="default">
+                <ToggleGroupItem value="bold" :aria-label="text('加粗', 'Bold')">
                     <Bold class="h-4 w-4" />
                 </ToggleGroupItem>
-                <ToggleGroupItem value="italic" aria-label="斜体">
+                <ToggleGroupItem value="italic" :aria-label="text('斜体', 'Italic')">
                     <Italic class="h-4 w-4" />
                 </ToggleGroupItem>
-                <ToggleGroupItem value="underline" aria-label="下划线">
+                <ToggleGroupItem value="underline" :aria-label="text('下划线', 'Underline')">
                     <Underline class="h-4 w-4" />
                 </ToggleGroupItem>
             </ToggleGroup>
         </div>
 
         <div class="space-y-2">
-            <p class="text-sm font-bold tracking-wide">轮廓变体</p>
-            <ToggleGroup type="single" v-model="outlineValue" variant="outline">
-                <ToggleGroupItem value="bold" aria-label="加粗">
+            <p class="text-sm font-bold tracking-wide">{{ text('轮廓变体', 'Outline') }}</p>
+            <ToggleGroup v-model="outlineValue" :aria-label="text('轮廓按钮格式', 'Formatting with outlined buttons')" type="single" variant="outline">
+                <ToggleGroupItem value="bold" :aria-label="text('加粗', 'Bold')">
                     <Bold class="h-4 w-4" />
                 </ToggleGroupItem>
-                <ToggleGroupItem value="italic" aria-label="斜体">
+                <ToggleGroupItem value="italic" :aria-label="text('斜体', 'Italic')">
                     <Italic class="h-4 w-4" />
                 </ToggleGroupItem>
-                <ToggleGroupItem value="underline" aria-label="下划线">
+                <ToggleGroupItem value="underline" :aria-label="text('下划线', 'Underline')">
                     <Underline class="h-4 w-4" />
                 </ToggleGroupItem>
             </ToggleGroup>
         </div>
 
         <div class="space-y-2">
-            <p class="text-sm font-bold tracking-wide">尺寸</p>
-            <div class="flex items-center gap-4">
-                <ToggleGroup type="single" v-model="smValue" size="sm">
-                    <ToggleGroupItem value="bold" aria-label="小尺寸">
+            <p class="text-sm font-bold tracking-wide">{{ text('尺寸', 'Sizes') }}</p>
+            <div class="flex flex-wrap items-center gap-4">
+                <ToggleGroup v-model="smValue" :aria-label="text('小号格式按钮', 'Small formatting buttons')" type="single" size="sm">
+                    <ToggleGroupItem value="bold" :aria-label="text('加粗', 'Bold')">
                         <Bold class="h-3 w-3" />
                     </ToggleGroupItem>
-                    <ToggleGroupItem value="italic" aria-label="小尺寸">
+                    <ToggleGroupItem value="italic" :aria-label="text('斜体', 'Italic')">
                         <Italic class="h-3 w-3" />
                     </ToggleGroupItem>
                 </ToggleGroup>
-                <ToggleGroup type="single" v-model="lgValue" size="lg">
-                    <ToggleGroupItem value="bold" aria-label="大尺寸">
+                <ToggleGroup v-model="lgValue" :aria-label="text('大号格式按钮', 'Large formatting buttons')" type="single" size="lg">
+                    <ToggleGroupItem value="bold" :aria-label="text('加粗', 'Bold')">
                         <Bold class="h-5 w-5" />
                     </ToggleGroupItem>
-                    <ToggleGroupItem value="italic" aria-label="大尺寸">
+                    <ToggleGroupItem value="italic" :aria-label="text('斜体', 'Italic')">
                         <Italic class="h-5 w-5" />
                     </ToggleGroupItem>
                 </ToggleGroup>
@@ -81,32 +84,32 @@ const verticalValue = ref<string[]>([])
         </div>
 
         <div class="space-y-2">
-            <p class="text-sm font-bold tracking-wide">方向</p>
-            <div class="flex items-start gap-8">
-                <div class="space-y-1">
-                    <span class="text-xs font-bold">水平</span>
-                    <ToggleGroup type="multiple" v-model="multipleValue" orientation="horizontal">
-                        <ToggleGroupItem value="bold" aria-label="加粗">
+            <p class="text-sm font-bold tracking-wide">{{ text('方向', 'Orientation') }}</p>
+            <div class="flex flex-wrap items-start gap-8">
+                <div class="min-w-0 max-w-full space-y-1">
+                    <span class="text-xs font-bold">{{ text('水平', 'Horizontal') }}</span>
+                    <ToggleGroup v-model="horizontalValue" :aria-label="text('横向格式按钮', 'Horizontal formatting')" type="multiple" orientation="horizontal">
+                        <ToggleGroupItem value="bold" :aria-label="text('加粗', 'Bold')">
                             <Bold class="h-4 w-4" />
                         </ToggleGroupItem>
-                        <ToggleGroupItem value="italic" aria-label="斜体">
+                        <ToggleGroupItem value="italic" :aria-label="text('斜体', 'Italic')">
                             <Italic class="h-4 w-4" />
                         </ToggleGroupItem>
-                        <ToggleGroupItem value="underline" aria-label="下划线">
+                        <ToggleGroupItem value="underline" :aria-label="text('下划线', 'Underline')">
                             <Underline class="h-4 w-4" />
                         </ToggleGroupItem>
                     </ToggleGroup>
                 </div>
-                <div class="space-y-1">
-                    <span class="text-xs font-bold">垂直</span>
-                    <ToggleGroup type="multiple" v-model="verticalValue" orientation="vertical">
-                        <ToggleGroupItem value="bold" aria-label="加粗">
+                <div class="min-w-0 max-w-full space-y-1">
+                    <span class="text-xs font-bold">{{ text('垂直', 'Vertical') }}</span>
+                    <ToggleGroup v-model="verticalValue" :aria-label="text('纵向格式按钮', 'Vertical formatting')" type="multiple" orientation="vertical">
+                        <ToggleGroupItem value="bold" :aria-label="text('加粗', 'Bold')">
                             <Bold class="h-4 w-4" />
                         </ToggleGroupItem>
-                        <ToggleGroupItem value="italic" aria-label="斜体">
+                        <ToggleGroupItem value="italic" :aria-label="text('斜体', 'Italic')">
                             <Italic class="h-4 w-4" />
                         </ToggleGroupItem>
-                        <ToggleGroupItem value="underline" aria-label="下划线">
+                        <ToggleGroupItem value="underline" :aria-label="text('下划线', 'Underline')">
                             <Underline class="h-4 w-4" />
                         </ToggleGroupItem>
                     </ToggleGroup>
@@ -115,15 +118,15 @@ const verticalValue = ref<string[]>([])
         </div>
 
         <div class="space-y-2">
-            <p class="text-sm font-bold tracking-wide">禁用</p>
-            <ToggleGroup type="single" model-value="bold" disabled>
-                <ToggleGroupItem value="bold" aria-label="加粗">
+            <p class="text-sm font-bold tracking-wide">{{ text('禁用', 'Disabled') }}</p>
+            <ToggleGroup :aria-label="text('禁用的格式按钮', 'Disabled formatting')" type="single" model-value="bold" disabled>
+                <ToggleGroupItem value="bold" :aria-label="text('加粗', 'Bold')">
                     <Bold class="h-4 w-4" />
                 </ToggleGroupItem>
-                <ToggleGroupItem value="italic" aria-label="斜体">
+                <ToggleGroupItem value="italic" :aria-label="text('斜体', 'Italic')">
                     <Italic class="h-4 w-4" />
                 </ToggleGroupItem>
-                <ToggleGroupItem value="underline" aria-label="下划线">
+                <ToggleGroupItem value="underline" :aria-label="text('下划线', 'Underline')">
                     <Underline class="h-4 w-4" />
                 </ToggleGroupItem>
             </ToggleGroup>

@@ -22,7 +22,7 @@ description: 单选按钮组组件，用于在互斥选项中进行单项选择�
 为每个单选项生成唯一的 `id`，再通过 `Label` 的 `for` 属性关联选项。点击标签即可选中对应选项。
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref, useId } from 'vue'
 import { RadioGroup, RadioGroupItem, Label } from 'brutx-ui-vue'
 
@@ -57,7 +57,7 @@ const compactId = useId()
 通过 `ariaLabel` 为单选组提供可读名称，便于屏幕阅读器识别分组用途。当没有可见的分组标题（如 `Label` 或字段集标题）时尤为有用。
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref, useId } from 'vue'
 import { RadioGroup, RadioGroupItem, Label } from 'brutx-ui-vue'
 
@@ -96,7 +96,7 @@ const compactId = useId()
 | `danger` | 选中时使用 Danger 背景 |
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref, useId } from 'vue'
 import { RadioGroup, RadioGroupItem, Label } from 'brutx-ui-vue'
 
