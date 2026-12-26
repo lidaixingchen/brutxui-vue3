@@ -7,4 +7,11 @@ export const treeItemVariants = cva(
         ...treeNodeBaseClasses,
         collectionItemVariants({ variant: 'default' }),
     ],
+    {
+        variants: {
+            retry: {
+                true: '@max-3xs/tree:flex-wrap @max-3xs/tree:[&>[data-tree-label]]:flex-[1_1_3ch]',
+            },
+        },
+    },
 );

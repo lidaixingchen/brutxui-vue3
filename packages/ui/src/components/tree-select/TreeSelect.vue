@@ -460,7 +460,7 @@ const contentId = `tree-select-content-${useId()}`
                 <!-- 树形列表 - 使用递归组件 -->
                 <div
                     ref="treeRef"
-                    class="overflow-y-auto px-1 py-[min(--spacing(1),var(--brutx-search-gap))] scroll-py-[min(--spacing(1),var(--brutx-search-gap))]"
+                    class="@container/tree overflow-y-auto px-1 py-[min(--spacing(1),var(--brutx-search-gap))] scroll-py-[min(--spacing(1),var(--brutx-search-gap))]"
                     :class="dropdownClass"
                     :style="{ maxHeight }"
                     role="tree"

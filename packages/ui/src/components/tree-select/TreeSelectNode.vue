@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 import { getOwnedTreeItem, getTreeNavigationKey, getVisibleTreeItems, isEnabledTreeItem, useTreeNodeRtl } from '@/lib/tree-focus'
 import { treeSelectNodeVariants } from './tree-select-variants'
 import { treeSelectVisibleChildrenKey } from './tree-select-search'
-import { BASE_INDENT_TREE_SELECT, treeChevronBaseClass, treeChevronRtlClass, treeChevronExpandedClass, treeIndentStyle, treeLabelBaseClass } from '@/lib/tree-variants'
+import { BASE_INDENT_TREE_SELECT, treeChevronBaseClass, treeChevronRtlClass, treeChevronExpandedClass, treeIndentStyle, treeLabelBaseClass, treeDecorationClasses } from '@/lib/tree-variants'
 import { iconSizeVariants } from '@/lib/icon-size-variants'
 import type { TreeNode } from './tree-select-types'
 
@@ -65,8 +65,11 @@ const labelClasses = computed(() => cn(treeLabelBaseClass, 'flex-1'))
 const chevronClasses = computed(() =>
     cn(ICON_SIZE_CLASSES, treeChevronBaseClass, isExpanded.value ? treeChevronExpandedClass : rtl.value && treeChevronRtlClass)
 )
-const folderClasses = cn(ICON_SIZE_CLASSES, 'flex-shrink-0')
-const checkSlotClasses = computed(() => cn(ICON_SIZE_CLASSES, 'flex-shrink-0'))
+const checkSlotClasses = computed(() => cn(
+    ICON_SIZE_CLASSES,
+    'flex-shrink-0',
+    !isLeaf.value && !isSelected.value && '@max-3xs/tree:hidden',
+))
 const checkClasses = computed(() => cn(ICON_SIZE_CLASSES, 'stroke-[3]'))
 const spacerClasses = cn(ICON_SIZE_CLASSES, 'flex-shrink-0')
 
@@ -238,9 +241,9 @@ function handleBlur() {
             />
             <span v-else :class="spacerClasses" />
 
-            <FolderOpen v-if="!isLeaf && isExpanded" :class="folderClasses" />
-            <Folder v-else-if="!isLeaf" :class="folderClasses" />
-            <span v-else :class="spacerClasses" />
+            <FolderOpen v-if="!isLeaf && isExpanded" :class="treeDecorationClasses" />
+            <Folder v-else-if="!isLeaf" :class="treeDecorationClasses" />
+            <span v-else :class="treeDecorationClasses" />
 
             <span :class="labelClasses" data-tree-label>{{ node.label }}</span>
             <span :class="checkSlotClasses" aria-hidden="true">

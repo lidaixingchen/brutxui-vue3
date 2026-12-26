@@ -1344,7 +1344,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-view/TreeViewNode.vue",
-            "line": 296
+            "line": 297
           },
           "origin": "declared",
           "nullable": false,
@@ -1363,7 +1363,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-view/TreeViewNode.vue",
-            "line": 296
+            "line": 297
           },
           "origin": "declared",
           "nullable": false,

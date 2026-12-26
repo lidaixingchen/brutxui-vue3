@@ -7,7 +7,7 @@ import { iconSizeVariants } from '@/lib/icon-size-variants';
 import { treeItemVariants } from './tree-view-variants';
 import { getCheckStateMap, isTreeViewLeaf, TREE_CHECK_STATES_KEY, TREE_FILTER_VISIBLE_IDS_KEY, TREE_TAB_STOP_ID_KEY } from './tree-view-utils';
 import { getTreeNavigationKey, useTreeNodeRtl } from '@/lib/tree-focus';
-import { BASE_INDENT_TREE_VIEW, treeChevronBaseClass, treeChevronRtlClass, treeChevronExpandedClass, treeIndentStyle, treeLabelBaseClass } from '@/lib/tree-variants';
+import { BASE_INDENT_TREE_VIEW, treeChevronBaseClass, treeChevronRtlClass, treeChevronExpandedClass, treeIndentStyle, treeLabelBaseClass, treeDecorationClasses } from '@/lib/tree-variants';
 import Button from '../button/Button.vue';
 import Checkbox from '../checkbox/Checkbox.vue';
 import type { CheckState, SelectionMode, TreeNode, TreeViewContext } from './types';
@@ -173,14 +173,15 @@ const ariaChecked = computed(() => {
 })
 
 const itemClass = computed(() =>
-    cn(treeItemVariants())
+    cn(treeItemVariants({ retry: showRetry.value }))
 );
 
 const selectionMarkSlotClasses = computed(() => cn(selectionMarkSizeClasses, 'flex-shrink-0'));
 const selectionMarkClasses = computed(() => cn(selectionMarkSizeClasses, 'stroke-[3]'));
 
+const arrowSlotClass = computed(() => cn('size-4 shrink-0', isLoading.value && '@max-3xs/tree:hidden'));
 const chevronClass = computed(() =>
-    cn('w-4 h-4', treeChevronBaseClass, isExpanded.value ? treeChevronExpandedClass : rtl.value && treeChevronRtlClass)
+    cn(arrowSlotClass.value, treeChevronBaseClass, isExpanded.value ? treeChevronExpandedClass : rtl.value && treeChevronRtlClass)
 )
 
 const indentStyle = computed(() => treeIndentStyle(props.depth, BASE_INDENT_TREE_VIEW));
@@ -336,7 +337,7 @@ defineExpose({ focus, nodeId: props.node.id });
                 v-if="!isLeaf"
                 :class="chevronClass"
             />
-            <span v-else class="w-4 flex-shrink-0" />
+            <span v-else :class="arrowSlotClass" />
 
             <Checkbox
                 v-if="isCheckboxMode"
@@ -349,11 +350,11 @@ defineExpose({ focus, nodeId: props.node.id });
                 @update:checked="handleCheckboxUpdate"
             />
 
-            <Loader2 v-if="isLoading" class="w-4 h-4 animate-spin motion-reduce:animate-none flex-shrink-0" />
+            <Loader2 v-if="isLoading" class="size-4 animate-spin motion-reduce:animate-none shrink-0 @max-3xs/tree:order-first" />
             <template v-else>
-                <FolderOpen v-if="!isLeaf && isExpanded" class="w-4 h-4 flex-shrink-0" />
-                <Folder v-else-if="!isLeaf" class="w-4 h-4 flex-shrink-0" />
-                <File v-else class="w-4 h-4 flex-shrink-0" />
+                <FolderOpen v-if="!isLeaf && isExpanded" :class="treeDecorationClasses" />
+                <Folder v-else-if="!isLeaf" :class="treeDecorationClasses" />
+                <File v-else :class="treeDecorationClasses" />
             </template>
 
             <span :class="treeLabelBaseClass" data-tree-label>{{ node.label }}</span>
@@ -371,7 +372,7 @@ defineExpose({ focus, nodeId: props.node.id });
                 type="button"
                 size="icon"
                 variant="primary"
-                class="ms-auto size-7 shrink-0"
+                class="ms-auto size-7 shrink-0 @max-3xs/tree:me-1"
                 :disabled="disabled"
                 :aria-label="retryLabel"
                 :title="retryLabel"

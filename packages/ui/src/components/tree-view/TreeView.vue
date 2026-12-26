@@ -576,7 +576,7 @@ defineExpose({
     reloadNode,
 });
 
-const rootClass = computed(() => cn('flex flex-col gap-0.5', props.class));
+const rootClass = computed(() => cn('@container/tree flex flex-col gap-0.5', props.class));
 </script>
 
 <template>
