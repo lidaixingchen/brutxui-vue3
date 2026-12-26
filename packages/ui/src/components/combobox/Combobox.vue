@@ -16,6 +16,7 @@ import CommandItem from '../command/CommandItem.vue'
 import { provideCommandSelectionContext } from '../command/command-context'
 import Spinner from '../spinner/Spinner.vue'
 import { iconSizeVariants, type IconSize } from '@/lib/icon-size-variants'
+import { useSelectionPanelName } from '@/lib/selection-panel-name'
 import { useLocale } from '@/composables/useLocale'
 import { useSelectionOpen } from '@/composables/useSelectionOpen'
 import { useSelectableTrigger } from '@/composables/useSelectableTrigger'
@@ -198,6 +199,7 @@ watch(open, (isOpen) => {
 })
 
 const triggerRef = ref<HTMLElement | null>(null)
+const panelName = useSelectionPanelName(triggerRef, open, () => t('combobox.placeholder'))
 
 function focusTrigger(): void {
     triggerRef.value?.focus()
@@ -234,7 +236,7 @@ defineExpose({
                 <ChevronsUpDown :class="triggerIconClasses" />
             </button>
         </PopoverTrigger>
-        <PopoverContent :class="contentClasses" align="start">
+        <PopoverContent v-bind="panelName" :class="contentClasses" align="start">
             <Command disable-filter :model-value="emptySelection" :multiple="multiple" :disabled="disabled">
                 <CommandInput
                     v-model="searchQuery"
@@ -253,8 +255,7 @@ defineExpose({
                     :id="contentId"
                     :aria-busy="loading || undefined"
                     class="py-(--brutx-search-gap) scroll-py-[min(--spacing(1),var(--brutx-search-gap))]"
-                    :aria-labelledby="resolvedAriaLabelledby"
-                    :aria-label="resolvedAriaLabelledby ? undefined : resolvedAriaLabel || resolvedPlaceholder.trim() || t('combobox.placeholder')"
+                    v-bind="panelName"
                 >
                     <CommandItem
                         v-if="showCreateItem"

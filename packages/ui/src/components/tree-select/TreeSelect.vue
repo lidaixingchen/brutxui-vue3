@@ -10,6 +10,7 @@ import { PopoverRoot } from 'reka-ui'
 import PopoverTrigger from '../popover/PopoverTrigger.vue'
 import PopoverContent from '../popover/PopoverContent.vue'
 import Input from '../input/Input.vue'
+import { useSelectionPanelName } from '@/lib/selection-panel-name'
 import { useLocale } from '@/composables/useLocale'
 import { useClearableSelection } from '@/composables/useClearableSelection'
 import { getSelectionArrow, useSelectionOpen } from '@/composables/useSelectionOpen'
@@ -392,6 +393,7 @@ const triggerIconClasses = computed(() =>
 )
 
 const triggerRef = ref<HTMLElement | null>(null)
+const panelName = useSelectionPanelName(triggerRef, open, () => t('treeSelect.placeholder'))
 
 function focusTrigger(): void {
     triggerRef.value?.focus({ preventScroll: true })
@@ -405,7 +407,7 @@ defineExpose({
     focus: () => triggerRef.value?.focus(),
 })
 
-const contentId = `tree-select-content-${useId()}`
+const treeId = `tree-select-content-${useId()}`
 </script>
 
 <template>
@@ -418,7 +420,7 @@ const contentId = `tree-select-content-${useId()}`
                     v-bind="triggerIdAttrs"
                     role="combobox"
                     :aria-expanded="open"
-                    :aria-controls="open ? contentId : undefined"
+                    :aria-controls="open ? treeId : undefined"
                     :title="resolvedAriaLabelledby || resolvedAriaLabel ? undefined : resolvedPlaceholder"
                     :aria-labelledby="resolvedAriaLabelledby"
                     :aria-label="resolvedAriaLabel"
@@ -443,8 +445,8 @@ const contentId = `tree-select-content-${useId()}`
                 @click="handleClear"
             />
         </div>
-        <PopoverContent :class="contentClasses" align="start">
-            <div :id="contentId" ref="contentRef" class="flex min-h-0 flex-col">
+        <PopoverContent v-bind="panelName" :class="contentClasses" align="start">
+            <div ref="contentRef" class="flex min-h-0 flex-col">
                 <!-- 搜索框 -->
                 <div v-if="searchable" class="shrink-0 border-b-3 border-brutal px-2 py-[max(--spacing(1),var(--brutx-search-gap))]">
                     <Input
@@ -453,19 +455,21 @@ const contentId = `tree-select-content-${useId()}`
                         size="sm"
                         :placeholder="resolvedSearchPlaceholder"
                         :aria-label="t('treeSelect.search')"
+                        :aria-controls="treeId"
                         class="w-full max-h-[calc(var(--brutx-search-half)_-_--spacing(2)_-_var(--brutal-border-width,3px))]"
                         @keydown="handleSearchKeydown"
                     />
                 </div>
                 <!-- 树形列表 - 使用递归组件 -->
                 <div
+                    :id="treeId"
                     ref="treeRef"
                     class="@container/tree overflow-y-auto px-1 py-[min(--spacing(1),var(--brutx-search-gap))] scroll-py-[min(--spacing(1),var(--brutx-search-gap))]"
                     :class="dropdownClass"
                     :style="{ maxHeight }"
                     role="tree"
                     tabindex="-1"
-                    :aria-label="ariaLabel"
+                    v-bind="panelName"
                     :aria-multiselectable="multiple ? 'true' : undefined"
                     @pointerleave="pointerHighlightedId = undefined"
                 >

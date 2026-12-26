@@ -232,6 +232,7 @@ const selectedFruit = ref('')
 - 触发器通过 `aria-controls` 关联列表并用 `aria-expanded` 表明展开状态。各选项通过 `aria-selected` 和 `aria-disabled` 标注选中与禁用状态。
 - **焦点管理**：打开时焦点锁定在下拉列表内，关闭时恢复焦点到触发器
 - **名称关联**：一体化触发器可用 `id` 关联 `Label` 的 `for`；名称优先级为 `ariaLabelledby`、`ariaLabel`、关联的可见 `Label`、当前占位文案。占位文案通过原生 `title` 提供名称回退，也会显示浏览器悬停提示。自定义 `trigger` 插槽时，请在插槽内容上绑定 `id` 与 ARIA 名称属性。
+- 下拉列表沿用触发器的名称。直接给 `SelectContent` 指定的名称优先。
 
 ```vue
 <Label for="country-select">国家或地区</Label>

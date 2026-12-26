@@ -283,6 +283,7 @@
       "floating-animation-classes.ts",
       "floating-content-variants.ts",
       "overlay-layer.ts",
+      "selection-panel-name.ts",
       "tree-focus.ts"
     ]
   },
@@ -383,7 +384,8 @@
     "directives": [],
     "lib": [
       "floating-content-variants.ts",
-      "icon-size-variants.ts"
+      "icon-size-variants.ts",
+      "selection-panel-name.ts"
     ]
   },
   "command": {
@@ -1091,6 +1093,7 @@
       "option-viewport.ts",
       "overlay-layer.ts",
       "pointer-position.ts",
+      "selection-panel-name.ts",
       "semantic-text-variants.ts"
     ]
   },
@@ -1442,6 +1445,7 @@
       "env.ts",
       "floating-content-variants.ts",
       "icon-size-variants.ts",
+      "selection-panel-name.ts",
       "tree-focus.ts",
       "tree-variants.ts"
     ]

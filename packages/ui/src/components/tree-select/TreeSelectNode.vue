@@ -238,11 +238,12 @@ function handleBlur() {
             <ChevronRight
                 v-if="!isLeaf"
                 :class="chevronClasses"
+                aria-hidden="true"
             />
             <span v-else :class="spacerClasses" />
 
-            <FolderOpen v-if="!isLeaf && isExpanded" :class="treeDecorationClasses" />
-            <Folder v-else-if="!isLeaf" :class="treeDecorationClasses" />
+            <FolderOpen v-if="!isLeaf && isExpanded" :class="treeDecorationClasses" aria-hidden="true" />
+            <Folder v-else-if="!isLeaf" :class="treeDecorationClasses" aria-hidden="true" />
             <span v-else :class="treeDecorationClasses" />
 
             <span :class="labelClasses" data-tree-label>{{ node.label }}</span>

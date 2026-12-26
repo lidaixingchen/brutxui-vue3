@@ -69,9 +69,8 @@ describe('Combobox', () => {
         expect(computeAccessibleName(list!)).toBe('Updated combobox name')
         expect(document.getElementById(trigger!.getAttribute('aria-controls')!)).toBe(list)
         const dialog = document.body.querySelector<HTMLElement>('[role="dialog"]')
-        const dialogLabelId = dialog?.getAttribute('aria-labelledby')
-        expect(dialogLabelId).toBe(trigger?.id)
-        expect(document.getElementById(dialogLabelId!)).toBe(trigger)
+        expect(dialog?.getAttribute('aria-labelledby')).toBe('combobox-alternate-name')
+        expect(computeAccessibleName(dialog!)).toBe('Updated combobox name')
     })
 
     it('uses ariaLabel before the visible label and the visible label before trigger content', () => {

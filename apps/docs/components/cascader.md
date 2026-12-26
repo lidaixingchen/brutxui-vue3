@@ -161,5 +161,6 @@ import type { CascaderOption, CascaderValue } from 'brutx-ui-vue'
   - `Escape`：关闭级联选择器下拉面板
 - **ARIA 属性**：触发器的角色为 `combobox`，通过 `aria-expanded` 表达展开状态，展开时通过 `aria-controls` 关联角色为 `dialog` 的弹层。每列的角色为 `listbox`，每项的角色为 `option`。选项通过 `aria-selected` 和 `aria-disabled` 表达选中和禁用状态。例如，展开后可在弹层中的选项列内，以 `option` 角色和名称「上海」定位该项。
 - **名称关联**：原生触发按钮支持通过 `id` 与 `Label` 的 `for` 关联。名称优先级为 `ariaLabelledby`、`ariaLabel`、关联的可见 `Label`、当前占位文案。占位文案通过原生 `title` 提供名称回退，也会显示浏览器悬停提示。
+- 弹层和第一列沿用触发器的名称，后续各列按层级和父项命名。
 - **焦点管理**　单选和多选展开时，焦点都留在触发器。`aria-activedescendant` 指向已选路径的末级，尚未选择时从首次导航开始设置。活动列会随按键和排版方向的变化滚动到可见区域。多选时也可以用 `Tab` 聚焦复选框，再按空格切换勾选。
 - **动效降级**：下拉弹窗面板的过渡效果支持 `prefers-reduced-motion` 系统降级，在低动效设备上自动简化动效

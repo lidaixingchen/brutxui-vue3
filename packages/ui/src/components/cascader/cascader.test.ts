@@ -87,9 +87,8 @@ describe('Cascader', () => {
             await nextTick()
         }
         const dialog = document.body.querySelector<HTMLElement>('[role="dialog"]')
-        const dialogLabelId = dialog?.getAttribute('aria-labelledby')
-        expect(dialogLabelId).toBe(trigger?.id)
-        expect(document.getElementById(dialogLabelId!)).toBe(trigger)
+        expect(dialog?.getAttribute('aria-labelledby')).toBe('cascader-alternate-name')
+        expect(computeAccessibleName(dialog!)).toBe('Updated cascader name')
         const rootList = document.body.querySelector<HTMLElement>('[role="listbox"]')
         expect(computeAccessibleName(rootList!)).toBe('Updated cascader name')
     })

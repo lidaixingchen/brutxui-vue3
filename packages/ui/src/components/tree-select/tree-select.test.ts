@@ -83,13 +83,17 @@ describe('TreeSelect', () => {
         const search = document.body.querySelector<HTMLInputElement>('input[type="text"]')
         expect(search).not.toBeNull()
         expect(computeAccessibleName(search!)).toBe('Search nodes')
+        const tree = document.body.querySelector<HTMLElement>('[role="tree"]')!
+        expect(tree.id).toBeTruthy()
+        expect(trigger!.getAttribute('aria-controls')).toBe(tree.id)
+        expect(search!.getAttribute('aria-controls')).toBe(tree.id)
+        expect(computeAccessibleName(tree)).toBe('Updated tree name')
         const dialog = document.body.querySelector<HTMLElement>('[role="dialog"]')
-        const dialogLabelId = dialog?.getAttribute('aria-labelledby')
-        expect(dialogLabelId).toBe(trigger?.id)
-        expect(document.getElementById(dialogLabelId!)).toBe(trigger)
+        expect(dialog?.getAttribute('aria-labelledby')).toBe('tree-alternate-name')
+        expect(computeAccessibleName(dialog!)).toBe('Updated tree name')
     })
 
-    it('uses ariaLabel before the visible label and the visible label before trigger content', () => {
+    it('树列表沿用触发器的显式名称、外部标签或占位名称', async () => {
         const ExplicitHost = defineComponent({
             setup: () => () => h('div', [
                 h(Label, { for: 'tree-name-trigger' }, () => 'Visible tree label'),
@@ -98,6 +102,8 @@ describe('TreeSelect', () => {
         })
         wrapper = mount(ExplicitHost, { ...localeProvide, attachTo: document.body })
         expect(computeAccessibleName(document.body.querySelector('#tree-name-trigger')!)).toBe('Explicit tree name')
+        await openTreeSelect(wrapper)
+        expect(computeAccessibleName(document.body.querySelector('[role="tree"]')!)).toBe('Explicit tree name')
         wrapper.unmount()
 
         const LabelHost = defineComponent({
@@ -109,12 +115,16 @@ describe('TreeSelect', () => {
         wrapper = mount(LabelHost, { ...localeProvide, attachTo: document.body })
         const trigger = document.body.querySelector<HTMLButtonElement>('#tree-name-trigger')
         expect(computeAccessibleName(trigger!)).toBe('Visible tree label')
+        await openTreeSelect(wrapper)
+        expect(computeAccessibleName(document.body.querySelector('[role="tree"]')!)).toBe('Visible tree label')
         wrapper.unmount()
 
         wrapper = mount(TreeSelect, { ...localeProvide, props: { nodes }, attachTo: document.body })
         const fallbackTrigger = document.body.querySelector<HTMLButtonElement>('[role="combobox"]')
         expect(fallbackTrigger?.getAttribute('title')).toBe('Select node...')
         expect(computeAccessibleName(fallbackTrigger!)).toBe('Select node...')
+        await openTreeSelect(wrapper)
+        expect(computeAccessibleName(document.body.querySelector('[role="tree"]')!)).toBe('Select node...')
     })
 
     it('renders with nodes prop', () => {

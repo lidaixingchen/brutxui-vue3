@@ -12,6 +12,7 @@ import { floatingContentSideOffsets } from '@/lib/floating-content-variants'
 import { observeViewportResize } from '@/lib/overlay-layer'
 import { useElementRtl } from '@/lib/element-direction'
 import { getTreeNavigationKey } from '@/lib/tree-focus'
+import { useSelectionPanelName } from '@/lib/selection-panel-name'
 import { useLocale } from '@/composables/useLocale'
 import { useClearableSelection } from '@/composables/useClearableSelection'
 import { useSelectionOpen } from '@/composables/useSelectionOpen'
@@ -113,6 +114,7 @@ const activeItemIndex = ref(-1)
 const triggerFocusVisible = ref(false)
 const focusVisibleOptionPath = ref<CascaderValue[]>()
 const triggerRef = ref<HTMLButtonElement | null>(null)
+const panelName = useSelectionPanelName(triggerRef, open, () => t('cascader.placeholder'))
 const columnsRef = ref<HTMLDivElement | null>(null)
 const rtl = useElementRtl(columnsRef)
 
@@ -180,13 +182,9 @@ const visibleColumns = computed(() => {
 })
 const columns = computed(() => visibleColumns.value.map(column => column.options))
 
-function getColumnLabel(columnIndex: number, parentLabel?: string): string | undefined {
-    if (columnIndex === 0) {
-        return resolvedAriaLabelledby.value
-            ? undefined
-            : resolvedAriaLabel.value || resolvedPlaceholder.value.trim() || t('cascader.placeholder')
-    }
-    return t('cascader.childOptions', { level: columnIndex + 1, parent: parentLabel ?? '' })
+function getColumnName(columnIndex: number, parentLabel?: string) {
+    if (columnIndex === 0) return panelName.value
+    return { 'aria-label': t('cascader.childOptions', { level: columnIndex + 1, parent: parentLabel ?? '' }) }
 }
 
 // Get full option path up to a column and including the option value
@@ -812,7 +810,7 @@ function handleKeyDown(e: KeyboardEvent) {
                 @click="handleClear"
             />
         </div>
-        <PopoverContent :class="contentClasses" align="start" as-child @open-auto-focus.prevent>
+        <PopoverContent v-bind="panelName" :class="contentClasses" align="start" as-child @open-auto-focus.prevent>
             <div :id="contentId">
                 <div v-if="options.length === 0" class="px-4 py-6 text-sm text-brutal-muted-foreground text-center">
                     {{ resolvedEmptyText }}
@@ -826,8 +824,7 @@ function handleKeyDown(e: KeyboardEvent) {
                         v-for="(column, colIdx) in visibleColumns"
                         :key="colIdx"
                         role="listbox"
-                        :aria-labelledby="colIdx === 0 ? resolvedAriaLabelledby : undefined"
-                        :aria-label="getColumnLabel(colIdx, column.parentLabel)"
+                        v-bind="getColumnName(colIdx, column.parentLabel)"
                         :aria-multiselectable="multiple || undefined"
                         class="@container/cascader-column relative overflow-y-auto p-1 flex flex-col gap-1 max-h-full"
                     >

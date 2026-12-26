@@ -7,6 +7,7 @@ import {
     injectSelectRootContext,
 } from 'reka-ui'
 import { cn } from '@/lib/utils'
+import { useSelectionPanelName } from '@/lib/selection-panel-name'
 import { useLocale } from '@/composables/useLocale'
 import { getMutationObserverCtor, getResizeObserverCtor } from '@/lib/env'
 import SelectScrollUpButton from './SelectScrollUpButton.vue'
@@ -48,17 +49,11 @@ const { style: overlayLayerStyle, ref: floatingLayerRef } = useFloatingOverlay('
     itemAligned: () => contentPosition.value === 'item-aligned',
 })
 
-// 列表通过 Portal 离开表单。用触发器的名称来源标识列表，保留调用方直接指定的名称。
+const panelName = useSelectionPanelName(rootContext.triggerElement, rootContext.open, () => t('select.placeholder'))
+
 function listboxName(attrs: Record<string, unknown>) {
     if (!rootContext.open.value || attrs['aria-label'] || attrs['aria-labelledby']) return
-    const trigger = rootContext.triggerElement.value as HTMLButtonElement | undefined
-    const labelledby = trigger?.getAttribute('aria-labelledby')
-    if (labelledby) return { 'aria-labelledby': labelledby }
-    const explicit = trigger?.getAttribute('aria-label')
-    if (explicit) return { 'aria-label': explicit }
-    const label = trigger?.labels?.[0]
-    if (label?.id) return { 'aria-labelledby': label.id }
-    return { 'aria-label': label?.textContent?.trim() || trigger?.title || t('select.placeholder') }
+    return panelName.value
 }
 
 function getViewport() {

@@ -212,6 +212,7 @@ The unified Select props, events, and slots are listed above. When composing ato
 - The trigger uses `aria-controls` to reference the list and `aria-expanded` to report its state. Each option exposes selection and availability through `aria-selected` and `aria-disabled`.
 - **Focus Management**: Focus is trapped within the dropdown when open; focus returns to the trigger when closed
 - **Name association**: Use `id` to associate the built-in trigger with a `Label` `for` attribute. Name priority is `ariaLabelledby`, `ariaLabel`, associated visible `Label`, then the current placeholder. The placeholder is exposed through the native `title` fallback, which also shows the browser hover tooltip. With a custom `trigger` slot, bind the ID and ARIA naming attributes on the slot content.
+- The list uses the trigger’s accessible name. A name supplied directly on `SelectContent` takes priority.
 
 ```vue
 <Label for="country-select">Country or region</Label>
