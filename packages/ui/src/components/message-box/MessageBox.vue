@@ -190,9 +190,9 @@ function handleConfirm(): void {
     emit('update:open', false)
 }
 
-function handleCancel(): void {
-    emit('cancel')
-    emit('update:open', false)
+function handleOpenChange(open: boolean): void {
+    if (!open) emit('cancel')
+    emit('update:open', open)
 }
 </script>
 
@@ -200,7 +200,7 @@ function handleCancel(): void {
     <span ref="themeAnchor" hidden />
     <DialogRoot
         :open="props.open"
-        @update:open="(val: boolean) => emit('update:open', val)"
+        @update:open="handleOpenChange"
     >
         <DialogPortal>
             <div ref="themeHost" class="contents">
@@ -217,8 +217,6 @@ function handleCancel(): void {
                     data-brutx-portal="message-box"
                     :class="cardClasses"
                     :style="[modalLayer.style.value, explicitLayerStyle]"
-                    @escape-key-down="handleCancel"
-                    @pointer-down-outside="handleCancel"
                     @open-auto-focus="handleOpenAutoFocus"
                     @close-auto-focus="modalLayer.restoreFocus"
                 >
@@ -232,7 +230,7 @@ function handleCancel(): void {
                                 {{ displayTitle }}
                             </DialogTitle>
                         </div>
-                        <DialogClose v-if="props.showCloseButton" :class="closeButtonClasses" @click="handleCancel">
+                        <DialogClose v-if="props.showCloseButton" :class="closeButtonClasses">
                             <X :class="closeIconClasses" aria-hidden="true" />
                             <span class="sr-only">{{ t('dialog.close') }}</span>
                         </DialogClose>
@@ -263,7 +261,7 @@ function handleCancel(): void {
                             v-if="props.showCancelButton"
                             variant="outline"
                             :class="cancelButtonClasses"
-                            @click="handleCancel"
+                            @click="handleOpenChange(false)"
                         >
                             {{ cancelText }}
                         </Button>

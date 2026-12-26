@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, ref } from 'vue'
 import '../../../dist/styles.css'
 import { destroyAllOverlays } from '@/lib/render-imperative'
 import { mount } from '@/test/browser-mount'
@@ -14,6 +14,58 @@ afterEach(() => {
     destroyAllOverlays()
     mounted?.unmount()
     mounted = undefined
+})
+
+describe('MessageBox 关闭请求', () => {
+    const closePosition = { x: 8, y: 8 }
+
+    async function setup(prevent?: 'escape' | 'pointer' | 'interact') {
+        const events: string[] = []
+        const open = ref(true)
+        mounted = mount(defineComponent(() => () => h(MessageBox, {
+            open: open.value,
+            title: '保存草稿？',
+            message: '请确认设置。',
+            onCancel: () => events.push('cancel'),
+            onConfirm: () => events.push('confirm'),
+            'onUpdate:open': (value: boolean) => {
+                events.push(`open:${value}`)
+                open.value = value
+            },
+            onEscapeKeyDown(event: Event) {
+                if (prevent === 'escape') event.preventDefault()
+            },
+            onPointerDownOutside(event: Event) {
+                if (prevent === 'pointer') event.preventDefault()
+            },
+            onInteractOutside(event: Event) {
+                if (prevent === 'interact') event.preventDefault()
+            },
+        })))
+        const panel = page.getByRole('dialog')
+        await expect.element(panel).toBeVisible()
+        const overlay = panel.element().previousElementSibling!
+        return { events, panel, overlay }
+    }
+
+    it.each(['关闭按钮', '取消按钮', 'Escape', '遮罩', '确认按钮'])('%s 仅通知一次决策及状态更新', async action => {
+        const { events, panel, overlay } = await setup()
+        if (action === 'Escape') await userEvent.keyboard('{Escape}')
+        else if (action === '遮罩') await userEvent.click(overlay, { position: { ...closePosition } })
+        else await panel.getByRole('button', { name: action.replace('按钮', '') }).click()
+        await expect.element(panel).not.toBeInTheDocument()
+        expect(events).toEqual([action === '确认按钮' ? 'confirm' : 'cancel', 'open:false'])
+    })
+
+    it.each(['escape', 'pointer', 'interact'] as const)('阻止 %s 时保持打开并允许继续操作', async prevent => {
+        const { events, panel, overlay } = await setup(prevent)
+        if (prevent === 'escape') await userEvent.keyboard('{Escape}')
+        else await userEvent.click(overlay, { position: { ...closePosition } })
+        expect(events).toEqual([])
+        await expect.element(panel).toBeVisible()
+        await panel.getByRole('button', { name: '确认' }).click()
+        expect(events).toEqual(['confirm', 'open:false'])
+    })
 })
 
 describe('MessageBox 输入焦点', () => {
