@@ -248,6 +248,40 @@ describe('portal theme inheritance', () => {
     })
 
     it.each([
+        { name: 'dialog', root: DialogRoot, content: DialogContent },
+        { name: 'alert-dialog', root: AlertDialogRoot, content: AlertDialogContent },
+        { name: 'sheet', root: DialogRoot, content: SheetContent },
+    ])('通过 open 控制的 $name 跟随声明位置的主题和排版方向', async ({ name, root, content }) => {
+        rootWasDark = document.documentElement.classList.contains('dark')
+        const open = ref(false)
+        wrapper = mount(defineComponent(() => () => h('section', {
+            class: 'theme-pastel dark',
+            dir: 'rtl',
+        }, [
+            h(root, { open: open.value }, () => h(content, { 'data-theme-content': name }, () => [
+                h(DialogTitle, null, () => '标题'),
+                h(DialogDescription, null, () => '内容'),
+                content === AlertDialogContent ? h(AlertDialogCancel, null, () => '返回') : null,
+            ])),
+        ])))
+
+        const scope = wrapper.element as HTMLElement
+        open.value = true
+        await expect.poll(() => document.querySelector(`[data-theme-content="${name}"]`)).not.toBeNull()
+        const panel = document.querySelector<HTMLElement>(`[data-theme-content="${name}"]`)!
+        await expect.poll(() => getComputedStyle(panel).direction).toBe('rtl')
+        const background = (element: HTMLElement) => getComputedStyle(element).getPropertyValue('--brutal-bg').trim()
+        expect(background(panel)).toBe(background(scope))
+        expect(panel.closest('.dark')).not.toBeNull()
+        scope.className = 'theme-warm'
+        scope.style.setProperty('--brutal-bg', '#123456')
+        scope.dir = 'ltr'
+        await settleThemeMutation()
+        expect(getComputedStyle(panel).direction).toBe('ltr')
+        expect(background(panel)).toBe(background(scope))
+    })
+
+    it.each([
         { name: 'dialog', root: DialogRoot, trigger: DialogTrigger, content: DialogContent },
         { name: 'alert-dialog', root: AlertDialogRoot, trigger: AlertDialogTrigger, content: AlertDialogContent },
         { name: 'sheet', root: DialogRoot, trigger: DialogTrigger, content: SheetContent },

@@ -58,7 +58,7 @@ const closeIconClasses = cn(iconSizeVariants({ size: 'md' }), 'stroke-[3]')
 </script>
 
 <template>
-    <DialogPortalPrimitive>
+    <DialogPortalPrimitive ref="themePortal">
         <div ref="themeHost" class="contents">
             <DialogOverlay data-dialog-backdrop @after-leave="releaseDialogBackdrop" />
             <DialogContentSurface
