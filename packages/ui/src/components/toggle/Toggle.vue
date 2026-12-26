@@ -96,7 +96,7 @@ function bindRoot(vnode: VNode) {
 
 function onNativeFocus(event: FocusEvent) {
     validationShown.value = (event.currentTarget as HTMLInputElement).validity.valueMissing
-    focusControl()
+    focusControl(event)
 }
 
 const classes = computed(() =>

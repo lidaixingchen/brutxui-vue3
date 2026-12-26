@@ -1,4 +1,5 @@
 import { computed, nextTick, onBeforeUnmount, shallowRef, triggerRef, watch, type ObjectDirective, type VNode } from 'vue'
+import { focusNativeFormControl, positionNativeFormProxy } from './native-form-focus'
 
 type NativeReset = { callbacks: Set<() => void>; deferred: boolean }
 
@@ -125,8 +126,8 @@ export function useNativeFormReset<T>(
         anchor = undefined
     })
 
-    function focusControl() {
-        anchor?.focus()
+    function focusControl(event: FocusEvent) {
+        if (event.currentTarget instanceof HTMLInputElement) focusNativeFormControl(event.currentTarget, anchor)
     }
 
     function updateValue(next: T) {
@@ -213,6 +214,7 @@ export function prepareNativeFormReset(
 
 // 浏览器通过默认属性同步重置表单，当前属性则继续反映 Vue 模型。
 function applyFieldValue(input: HTMLInputElement, field: FieldValue) {
+    if (input.hasAttribute('data-hidden')) positionNativeFormProxy(input)
     if (field.resetField) resetBindings.set(input, field.resetField)
     else resetBindings.delete(input)
     if (typeof field.initial === 'boolean') {

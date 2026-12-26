@@ -1111,6 +1111,7 @@
       "floating-content-variants.ts",
       "icon-size-variants.ts",
       "list-direction.ts",
+      "native-form-focus.ts",
       "native-form-reset.ts",
       "option-viewport.ts",
       "overlay-layer.ts",

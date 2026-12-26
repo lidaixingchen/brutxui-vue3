@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils'
 import { brutalDestructiveTextClasses } from '@/lib/semantic-text-variants'
 import { useListDirection } from '@/lib/list-direction'
 import { useNativeFormReset } from '@/lib/native-form-reset'
+import { focusNativeFormControl, positionNativeFormProxy } from '@/lib/native-form-focus'
 import { useSelectionOpen } from '@/composables/useSelectionOpen'
 import { useLocale } from '@/composables/useLocale'
 import type { SelectProps, SelectOption } from './types'
@@ -120,24 +121,32 @@ watch(() => nativeValidationMessage.value ? selectContext.value?.optionsSet.valu
     if (nativeValidationMessage.value && findNativeSelect()?.validity.valid) clearNativeValidation()
 }, { deep: true, flush: 'post' })
 
-function onNativeSelectFocus(event: Event) {
+function onNativeSelectEvent(event: Event) {
     const { target } = event
     if (!(target instanceof HTMLSelectElement) || target !== findNativeSelect()) return
+    // 原生代理可能随选项重建。每次校验时，先让浏览器能按当前字段位置滚动。
+    if (event.type === 'invalid') return positionNativeFormProxy(target)
     nativeValidationMessage.value = target.validationMessage
-    selectContext.value?.triggerElement.value?.focus()
+    focusNativeFormControl(target, selectContext.value?.triggerElement.value)
 }
 
 let nativeFieldRoot: Node | undefined
+function unbindNativeFieldRoot() {
+    nativeFieldRoot?.removeEventListener('invalid', onNativeSelectEvent, true)
+    nativeFieldRoot?.removeEventListener('focus', onNativeSelectEvent, true)
+}
+
 function bindNativeFieldRoot() {
     const nextRoot = nativeFieldStart.value?.getRootNode()
     if (nativeFieldRoot === nextRoot) return
-    nativeFieldRoot?.removeEventListener('focus', onNativeSelectFocus, true)
+    unbindNativeFieldRoot()
     nativeFieldRoot = nextRoot
-    nativeFieldRoot?.addEventListener('focus', onNativeSelectFocus, true)
+    nativeFieldRoot?.addEventListener('invalid', onNativeSelectEvent, true)
+    nativeFieldRoot?.addEventListener('focus', onNativeSelectEvent, true)
     bindResetRoot(nativeFieldStart.value)
 }
 
-onBeforeUnmount(() => nativeFieldRoot?.removeEventListener('focus', onNativeSelectFocus, true))
+onBeforeUnmount(unbindNativeFieldRoot)
 
 function setModelValue(value: string | null) {
     flushFormReset()

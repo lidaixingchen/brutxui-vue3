@@ -42,6 +42,48 @@ function mountFields(fields: () => ReturnType<typeof h>[], external = false) {
 }
 
 describe('原生必填校验焦点', () => {
+    it('原生校验提示定位在当前可见按钮底边，显示完成后释放临时位移', async () => {
+        const { form } = mountFields(() => [
+            h(Toggle, { name, required: true }, () => '加粗'),
+        ])
+        const button = form.querySelector('button')!
+        const proxy = form.querySelector('input')!
+        expect(proxy.getBoundingClientRect().top).toBeGreaterThanOrEqual(form.getBoundingClientRect().top)
+        form.requestSubmit()
+        await nextTick()
+        expect(document.activeElement).toBe(button)
+        const target = button.getBoundingClientRect()
+        const anchor = proxy.getBoundingClientRect()
+        expect(anchor.left).toBeCloseTo(target.left)
+        expect(anchor.bottom).toBeCloseTo(target.bottom)
+        await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+        expect(proxy.style.translate).toBe('')
+    })
+
+    it('连续校验时原生字段先完成聚焦，若焦点已被移动则保留用户选择', async () => {
+        const { form } = mountFields(() => [
+            h(Toggle, { name, required: true }, () => '同意'),
+            h('button', { type: 'button' }, '取消'),
+        ])
+        const proxy = form.querySelector('input')!
+        const control = page.getByRole('button', { name: '同意' })
+        const cancel = page.getByRole('button', { name: '取消' }).element() as HTMLButtonElement
+        const focused: EventTarget[] = []
+        form.addEventListener('focusin', event => { focused.push(event.target!) })
+
+        form.requestSubmit()
+        await nextTick()
+        expect(focused).toEqual([proxy, control.element()])
+        cancel.focus()
+        form.requestSubmit()
+        cancel.focus()
+        await nextTick()
+        expect(document.activeElement).toBe(cancel)
+        form.requestSubmit()
+        await nextTick()
+        expect(document.activeElement).toBe(control.element())
+    })
+
     it('保留单选、标签和滑块的提交值，并只向辅助技术公开可见控件', async () => {
         const tags = ref(['蓝色'])
         const range = ref([20])
@@ -71,6 +113,7 @@ describe('原生必填校验焦点', () => {
         ])
         form.requestSubmit()
         const option = page.getByRole('button', { name: 'B' })
+        await nextTick()
         expect(document.activeElement).toBe(option.element())
         await userEvent.keyboard(' ')
         form.requestSubmit()
@@ -92,6 +135,7 @@ describe('原生必填校验焦点', () => {
         form.requestSubmit()
         expect(invalid).toHaveBeenCalledTimes(1)
         expect(submit).not.toHaveBeenCalled()
+        await nextTick()
         expect(document.activeElement).toBe(target.element())
         expect(submittedValue()).toBeNull()
         if (role === 'button') await expect.element(target).toHaveAttribute('aria-invalid', 'true')
@@ -113,6 +157,7 @@ describe('原生必填校验焦点', () => {
         form.reset()
         expect(submittedValue()).toBeNull()
         expect(form.reportValidity()).toBe(false)
+        await nextTick()
         expect(document.activeElement).toBe(target.element())
         expect(update).not.toHaveBeenCalled()
     })
@@ -126,6 +171,7 @@ describe('原生必填校验焦点', () => {
         const target = page.getByRole('spinbutton')
         expect(form.checkValidity()).toBe(false)
         form.requestSubmit()
+        await nextTick()
         expect(document.activeElement).toBe(target.element())
 
         await userEvent.keyboard('27')
@@ -146,6 +192,7 @@ describe('原生必填校验焦点', () => {
                 h('section', [h(TagsInputInput, { 'aria-label': '标签编辑框' })])),
         ], external)
         form.requestSubmit()
+        await nextTick()
         expect(document.activeElement).toBe(page.getByRole('textbox', { name: '标签编辑框' }).element())
         await userEvent.keyboard('alpha,')
         form.requestSubmit()
@@ -159,6 +206,7 @@ describe('原生必填校验焦点', () => {
         ])
         const target = page.getByRole('textbox', { name: '标签编辑框' })
         form.requestSubmit()
+        await nextTick()
         expect(document.activeElement).toBe(target.element())
         await userEvent.keyboard('alpha')
         await expect.element(target).toHaveValue('alpha')
@@ -176,6 +224,7 @@ describe('原生必填校验焦点', () => {
     it('纯展示标签没有可编辑输入框时，代理仍保持空值', async () => {
         const { form, submit, value } = mountFields(() => [h(TagsInput, { name, required: true })])
         form.requestSubmit()
+        await nextTick()
         expect(document.activeElement).not.toBe(form.querySelector('input'))
         await userEvent.keyboard('alpha')
         expect(value()).toBe('')
@@ -193,6 +242,7 @@ describe('原生必填校验焦点', () => {
         ])
         const target = page.getByRole('combobox', { name: '颜色' })
         form.requestSubmit()
+        await nextTick()
         expect(document.activeElement).toBe(target.element())
         expect(submit).not.toHaveBeenCalled()
         const alert = page.getByRole('alert')
@@ -218,6 +268,8 @@ describe('原生必填校验焦点', () => {
         await expect.element(target).toHaveFocus()
         await expect.element(target).toHaveAttribute('aria-invalid', 'true')
         await expect.element(page.getByRole('alert')).toHaveTextContent(form.querySelector('select')!.validationMessage)
+        expect(form.checkValidity()).toBe(false)
+        expect(form.querySelector('select')!.getBoundingClientRect().top).toBeGreaterThanOrEqual(form.getBoundingClientRect().top)
         expect(submit).not.toHaveBeenCalled()
         form.reset()
         await expect.element(page.getByRole('alert')).not.toBeInTheDocument()
@@ -248,6 +300,7 @@ describe('原生必填校验焦点', () => {
         choices.value = [{ value: 'b', label: 'Bravo' }]
         await expect.poll(() => form.querySelector('select option')?.getAttribute('value')).toBe('b')
         expect(form.checkValidity()).toBe(false)
+        expect(form.querySelector('select')!.getBoundingClientRect().top).toBeGreaterThanOrEqual(form.getBoundingClientRect().top)
         await expect.element(alert).toBeInTheDocument()
 
         choices.value = [{ value: 'a', label: 'Alpha' }]
@@ -269,6 +322,7 @@ describe('原生必填校验焦点', () => {
         await expect.element(target).toHaveAttribute('aria-busy', 'true')
         form.requestSubmit()
         expect(submit).not.toHaveBeenCalled()
+        await nextTick()
         expect(document.activeElement).toBe(target.element())
         await expect.element(target).toHaveAttribute('aria-invalid', 'true')
 
@@ -278,7 +332,7 @@ describe('原生必填校验焦点', () => {
         expect(submit).toHaveReturnedWith([[name, 'true']])
     })
 
-    it('尊重被取消的 invalid，下一项仍可以接收焦点', () => {
+    it('尊重被取消的 invalid，下一项仍可以接收焦点', async () => {
         const { form, invalid, submit } = mountFields(() => [
             h(Switch, { name, required: true, ariaLabel: '已取消' }),
             h(NumberInput, { name: 'number', required: true, ariaLabel: '下一个字段' }),
@@ -287,6 +341,7 @@ describe('原生必填校验焦点', () => {
         form.requestSubmit()
         expect(invalid).toHaveBeenCalledTimes(2)
         expect(submit).not.toHaveBeenCalled()
+        await nextTick()
         expect(document.activeElement).toBe(page.getByRole('spinbutton').element())
     })
 
@@ -300,6 +355,7 @@ describe('原生必填校验焦点', () => {
         ])
         const target = page.getByRole('radio', { name: 'B' })
         form.requestSubmit()
+        await nextTick()
         expect(document.activeElement).toBe(target.element())
         expect(value()).toBe('')
         await userEvent.keyboard(' ')
@@ -323,6 +379,7 @@ describe('原生必填校验焦点', () => {
         form.requestSubmit()
         expect(invalid).toHaveBeenCalledTimes(nativeFirst ? 3 : 2)
         const first = nativeFirst ? page.getByRole('textbox', { name: '原生字段' }) : page.getByRole('switch')
+        await nextTick()
         expect(document.activeElement).toBe(first.element())
     })
 })

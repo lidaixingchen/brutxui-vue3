@@ -43,6 +43,7 @@ describe('Toggle 原生表单契约', () => {
             expect(button.contains(proxy)).toBe(false)
             expect(form.checkValidity()).toBe(false)
             form.requestSubmit()
+            await nextTick()
             expect(document.activeElement).toBe(button)
             button.click()
             await nextTick()
