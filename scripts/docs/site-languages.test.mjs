@@ -226,6 +226,37 @@ test('对比图在文档预览中填满边框内的内容区域', async t => {
     }
 })
 
+test('下拉菜单示例提供双语文件操作并在还原后保留原有状态', async t => {
+    const browser = await launchSiteBrowser()
+    t.after(() => browser.close())
+    const page = await createSitePage(browser, { width: 320, height: 824 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    for (const [locale, label, star, archive, trash, restore, archived, removed] of [
+        ['', '文件操作', '标星', '归档', '移至回收站', '还原', '已归档', '回收站'],
+        ['en/', 'File actions', 'Starred', 'Archive', 'Move to trash', 'Restore', 'Archived', 'Trash'],
+    ]) {
+        assert.equal((await page.goto(url(component(locale, 'dropdown-menu')).href)).status(), 200)
+        await page.waitForFunction(() => Boolean(document.querySelector('#app')?.__vue_app__))
+        const preview = page.locator('[data-brutx-preview]')
+        const trigger = preview.getByRole('button', { name: label, exact: true })
+        const status = preview.getByRole('status')
+        const checkbox = page.getByRole('menuitemcheckbox', { name: star, exact: true })
+        assert.equal(await trigger.count(), 1)
+        for (const [action, result] of [[star, star], [archive, archived], [trash, removed], [restore, archived]]) {
+            await trigger.click()
+            const item = action === star ? checkbox : page.getByRole('menuitem', { name: action, exact: true })
+            if (action === restore) assert.ok(await checkbox.isDisabled())
+            await item.click()
+            await item.waitFor({ state: 'hidden' })
+            assert.ok((await status.innerText()).includes(result))
+            assert.ok(await trigger.evaluate(node => node === document.activeElement))
+        }
+        await trigger.click()
+        assert.equal(await checkbox.getAttribute('aria-checked'), 'true')
+        await page.keyboard.press('Escape')
+    }
+})
+
 test('手机上的日期示例按语言显示快捷项，外部开关保持可见', async t => {
     const browser = await launchSiteBrowser()
     t.after(() => browser.close())
