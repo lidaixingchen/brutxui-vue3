@@ -41,3 +41,40 @@ it.each(['ltr', 'rtl'])('%s 评分的半星填充、点击和方向键保持一�
         wrapper.unmount()
     }
 })
+
+const NARROW_FIELD_WIDTH = '9.25rem'
+const MINIMUM_POINTER_TARGET = 24
+
+it.each(['sm', 'md', 'lg'] as const)('评分 %s 在窄列优先保持五个完整操作位', size => {
+    const wrapper = mount({
+        render: () => h('div', { style: { width: NARROW_FIELD_WIDTH } }, [
+            h(Rate, { size, max: 5, allowHalf: true, modelValue: 2.5 }),
+        ]),
+    })
+    try {
+        const group = wrapper.element.querySelector('[role="slider"]')!
+        const stars = Array.from(group.children, cell => cell.getBoundingClientRect())
+        expect(new Set(stars.map(box => box.top)).size).toBe(1)
+        expect(stars.every(box => Math.min(box.width, box.height) >= MINIMUM_POINTER_TARGET)).toBe(true)
+        expect(group.scrollWidth).toBeLessThanOrEqual(group.clientWidth)
+    } finally {
+        wrapper.unmount()
+    }
+})
+
+it('保留浏览器组合键和输入法按键的默认行为', () => {
+    const value = ref(2)
+    const wrapper = mount({
+        render: () => h(Rate, { modelValue: value.value, 'onUpdate:modelValue': next => { value.value = next } }),
+    })
+    try {
+        for (const options of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }, { isComposing: true }]) {
+            const event = new KeyboardEvent('keydown', { key: 'End', ...options, cancelable: true })
+            wrapper.element.dispatchEvent(event)
+            expect(event.defaultPrevented).toBe(false)
+            expect(value.value).toBe(2)
+        }
+    } finally {
+        wrapper.unmount()
+    }
+})

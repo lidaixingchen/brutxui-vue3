@@ -23,7 +23,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/rate/Rate.vue",
-            "line": 12
+            "line": 14
           },
           "origin": "declared",
           "required": false,
@@ -55,7 +55,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/rate/Rate.vue",
-            "line": 13
+            "line": 15
           },
           "origin": "declared",
           "required": false,
@@ -90,7 +90,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/rate/Rate.vue",
-            "line": 14
+            "line": 16
           },
           "origin": "declared",
           "required": false,
@@ -125,7 +125,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/rate/Rate.vue",
-            "line": 15
+            "line": 17
           },
           "origin": "declared",
           "required": false,
@@ -160,7 +160,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/rate/Rate.vue",
-            "line": 17
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -196,7 +196,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/rate/Rate.vue",
-            "line": 18
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -228,7 +228,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/rate/Rate.vue",
-            "line": 20
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -261,7 +261,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/rate/Rate.vue",
-            "line": 22
+            "line": 24
           },
           "origin": "declared",
           "required": false,
@@ -293,7 +293,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/rate/Rate.vue",
-            "line": 24
+            "line": 26
           },
           "origin": "declared",
           "required": false,
@@ -309,6 +309,98 @@
             "resolution": {
               "kind": "resolved",
               "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Arate_2FRate-props-id",
+          "name": "id",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "The root element’s DOM ID, used by label references, selectors, and fragment links.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/rate/Rate.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Arate_2FRate-props-aria_2Ddescribedby",
+          "name": "aria-describedby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Lists space-separated IDs of elements that provide a supplementary description for the root.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/rate/Rate.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Arate_2FRate-props-aria_2Dlabel",
+          "name": "aria-label",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Supplies the accessible name of the root, such as the action of an icon-only button.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/rate/Rate.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Arate_2FRate-props-aria_2Dlabelledby",
+          "name": "aria-labelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Lists space-separated IDs of elements that supply the root’s accessible name.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/rate/Rate.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
             }
           }
         },

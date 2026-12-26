@@ -1049,7 +1049,10 @@
       "useReducedMotion.ts"
     ],
     "directives": [],
-    "lib": []
+    "lib": [
+      "field-attributes.ts",
+      "selection-keyboard.ts"
+    ]
   },
   "result": {
     "files": [
@@ -1329,6 +1332,7 @@
     "directives": [],
     "lib": [
       "brutal-interaction-variants.ts",
+      "field-attributes.ts",
       "native-form-fields.ts",
       "native-form-focus.ts"
     ]

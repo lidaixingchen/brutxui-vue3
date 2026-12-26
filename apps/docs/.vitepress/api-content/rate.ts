@@ -1,10 +1,12 @@
 import type { ApiContent } from '../api-types'
+import { choiceAttributes } from '../api-native-attributes'
 
 const content = {
     complete: true,
     members: {
         Rate: {
             props: {
+                ...choiceAttributes,
                 modelValue: {
                     zh: '当前评分，通过 v-model 绑定；鼠标悬停时临时预览悬停分值，移出后恢复显示绑定值。',
                     en: 'The current rating, bound with v-model. Hovering temporarily previews a rating; leaving restores the bound value.',

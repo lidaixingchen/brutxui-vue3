@@ -6,9 +6,14 @@ import {
 } from 'reka-ui'
 import { computed } from 'vue'
 import { cn } from '@/lib/utils'
+import type { ChoiceAttributes } from '@/lib/field-attributes'
 import { injectTagsInputLabel } from './tags-input-context'
 
-const props = defineProps<TagsInputInputProps & { class?: string }>()
+interface Props extends TagsInputInputProps, /* @vue-ignore */ ChoiceAttributes {
+    class?: string
+}
+
+const props = defineProps<Props>()
 
 const delegatedProps = computed(() => {
     const { class: _, ...delegated } = props

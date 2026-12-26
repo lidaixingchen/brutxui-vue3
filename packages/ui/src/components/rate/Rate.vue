@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
+import type { ChoiceAttributes } from '@/lib/field-attributes'
+import { canHandleSelectionKey } from '@/lib/selection-keyboard'
 import { Star } from '@lucide/vue'
 import { useReducedMotion } from '@/composables/useReducedMotion'
 import { useLocale } from '@/composables/useLocale'
 import BrutalShape from '../brutal-shape/BrutalShape.vue'
 import { isBrutalShapeName } from '../brutal-shape/shapes'
-import { rateGlyphVariants, rateIconVariants } from './rate-variants'
+import { rateCellVariants, rateContainerVariants, rateGlyphVariants, rateIconVariants } from './rate-variants'
 
-interface RateProps {
+interface RateProps extends /* @vue-ignore */ ChoiceAttributes {
     modelValue?: number
     max?: number
     allowHalf?: boolean
@@ -64,24 +66,6 @@ const displayValue = computed<number>(() => {
     return hoverValue.value > 0 ? hoverValue.value : props.modelValue
 })
 
-// 星星尺寸的类
-const starSizeClass = computed<string>(() => {
-    return cn(
-        props.size === 'sm' && 'h-5 w-5',
-        props.size === 'md' && 'h-7 w-7',
-        props.size === 'lg' && 'h-9 w-9'
-    )
-})
-
-// 星星间距的类
-const gapClass = computed<string>(() => {
-    return cn(
-        props.size === 'sm' && 'gap-1',
-        props.size === 'md' && 'gap-1.5',
-        props.size === 'lg' && 'gap-2'
-    )
-})
-
 // 获取每个星星的高亮宽度
 const getStarWidth = (index: number): string => {
     const starVal = index + 1
@@ -130,7 +114,7 @@ function clearStampImpact(): void {
 }
 
 const handleKeydown = (event: KeyboardEvent) => {
-    if (!isInteractive.value) return
+    if (!isInteractive.value || !canHandleSelectionKey(event, 'slider')) return
     const step = props.allowHalf ? 0.5 : 1
     let key = event.key
 
@@ -156,29 +140,29 @@ const handleKeydown = (event: KeyboardEvent) => {
 
 const containerClasses = computed(() =>
     cn(
-        'inline-flex max-w-full flex-wrap items-center select-none',
-        gapClass.value,
+        rateContainerVariants({ size: props.size }),
         isInteractive.value && FOCUS_RING_CLASSES,
         props.disabled && 'cursor-not-allowed opacity-50'
     )
 )
 
 const starClasses = computed(() => cn(
-    'group/rating relative inline-block', starSizeClass.value, isInteractive.value && 'cursor-pointer'
+    rateCellVariants({ size: props.size, interactive: isInteractive.value })
 ))
 
 const backgroundStarClass = computed(() =>
-    cn(rateGlyphVariants({ selected: false, custom: usesGlyphIcon.value }), starSizeClass.value)
+    cn(rateGlyphVariants({ selected: false, custom: usesGlyphIcon.value }))
 )
 
 const foregroundStarClass = computed(() =>
-    cn(rateGlyphVariants({ selected: true, custom: usesGlyphIcon.value }), starSizeClass.value)
+    cn(rateGlyphVariants({ selected: true, custom: usesGlyphIcon.value }))
 )
 </script>
 
 <template>
     <div
         :class="containerClasses"
+        :style="{ '--rate-count': max }"
         role="slider"
         :aria-label="resolvedAriaLabel"
         :aria-labelledby="props.ariaLabelledby"

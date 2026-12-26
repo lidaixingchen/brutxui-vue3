@@ -11,6 +11,54 @@
       },
       "members": [
         {
+          "id": "api-component_3Atags_2Dinput_2FTagsInput-props-class",
+          "name": "class",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Additional CSS classes applied to the tags-input root container.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/tags-input/TagsInput.vue",
+            "line": 13
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atags_2Dinput_2FTagsInput-props-ariaLabel",
+          "name": "ariaLabel",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "The accessible name of the tags-input group. When omitted, the localized tagsInput.label text is used.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/tags-input/TagsInput.vue",
+            "line": 14
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
           "id": "api-component_3Atags_2Dinput_2FTagsInput-props-modelValue",
           "name": "modelValue",
           "kind": "props",
@@ -446,21 +494,20 @@
           }
         },
         {
-          "id": "api-component_3Atags_2Dinput_2FTagsInput-props-class",
-          "name": "class",
+          "id": "api-component_3Atags_2Dinput_2FTagsInput-props-aria_2Ddescribedby",
+          "name": "aria-describedby",
           "kind": "props",
           "type": {
             "text": "string | undefined",
             "literals": [],
             "references": []
           },
-          "description": "Additional CSS classes applied to the tags-input root container.",
+          "description": "Lists space-separated IDs of elements that provide a supplementary description for the root.",
           "notes": [],
           "source": {
-            "file": "packages/ui/src/components/tags-input/TagsInput.vue",
-            "line": 11
+            "file": "packages/ui/src/components/tags-input/TagsInput.vue"
           },
-          "origin": "declared",
+          "origin": "fallthrough",
           "required": false,
           "nullable": false,
           "default": {
@@ -470,21 +517,43 @@
           }
         },
         {
-          "id": "api-component_3Atags_2Dinput_2FTagsInput-props-ariaLabel",
-          "name": "ariaLabel",
+          "id": "api-component_3Atags_2Dinput_2FTagsInput-props-aria_2Dlabel",
+          "name": "aria-label",
           "kind": "props",
           "type": {
             "text": "string | undefined",
             "literals": [],
             "references": []
           },
-          "description": "The accessible name of the tags-input group. When omitted, the localized tagsInput.label text is used.",
+          "description": "Supplies the accessible name of the root, such as the action of an icon-only button.",
           "notes": [],
           "source": {
-            "file": "packages/ui/src/components/tags-input/TagsInput.vue",
-            "line": 11
+            "file": "packages/ui/src/components/tags-input/TagsInput.vue"
           },
-          "origin": "declared",
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atags_2Dinput_2FTagsInput-props-aria_2Dlabelledby",
+          "name": "aria-labelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Lists space-separated IDs of elements that supply the root’s accessible name.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/tags-input/TagsInput.vue"
+          },
+          "origin": "fallthrough",
           "required": false,
           "nullable": false,
           "default": {
@@ -587,6 +656,30 @@
         "file": "packages/ui/src/components/tags-input/TagsInputInput.vue"
       },
       "members": [
+        {
+          "id": "api-component_3Atags_2Dinput_2FTagsInputInput-props-class",
+          "name": "class",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Additional CSS classes applied to the native tags-input field.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/tags-input/TagsInputInput.vue",
+            "line": 13
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
         {
           "id": "api-component_3Atags_2Dinput_2FTagsInputInput-props-placeholder",
           "name": "placeholder",
@@ -727,21 +820,89 @@
           }
         },
         {
-          "id": "api-component_3Atags_2Dinput_2FTagsInputInput-props-class",
-          "name": "class",
+          "id": "api-component_3Atags_2Dinput_2FTagsInputInput-props-id",
+          "name": "id",
           "kind": "props",
           "type": {
             "text": "string | undefined",
             "literals": [],
             "references": []
           },
-          "description": "Additional CSS classes applied to the native tags-input field.",
+          "description": "The root element’s DOM ID, used by label references, selectors, and fragment links.",
           "notes": [],
           "source": {
-            "file": "packages/ui/src/components/tags-input/TagsInputInput.vue",
-            "line": 11
+            "file": "packages/ui/src/components/tags-input/TagsInputInput.vue"
           },
-          "origin": "declared",
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atags_2Dinput_2FTagsInputInput-props-aria_2Ddescribedby",
+          "name": "aria-describedby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Lists space-separated IDs of elements that provide a supplementary description for the root.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/tags-input/TagsInputInput.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atags_2Dinput_2FTagsInputInput-props-aria_2Dlabel",
+          "name": "aria-label",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Supplies the accessible name of the root, such as the action of an icon-only button.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/tags-input/TagsInputInput.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atags_2Dinput_2FTagsInputInput-props-aria_2Dlabelledby",
+          "name": "aria-labelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Lists space-separated IDs of elements that supply the root’s accessible name.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/tags-input/TagsInputInput.vue"
+          },
+          "origin": "fallthrough",
           "required": false,
           "nullable": false,
           "default": {
