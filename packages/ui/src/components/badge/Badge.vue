@@ -115,6 +115,7 @@ const iconClasses = computed(() =>
             :id="closeActionId"
             type="button"
             variant="ghost"
+            size="icon"
             class="size-6 -my-1 -me-1 shrink-0 gap-0 border-0 p-0 transition-opacity hover:bg-transparent hover:text-current hover:opacity-70"
             :aria-label="t('badge.close')"
             :aria-labelledby="`${closeActionId} ${labelId}`"

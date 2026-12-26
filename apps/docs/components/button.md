@@ -178,12 +178,14 @@ import { RouterLink } from 'vue-router'
 
 ## 尺寸
 
-| 尺寸 | 高度 | 内边距 | 字体大小 |
+文字按钮允许换行，高度随内容增长。`lg` 和 `xl` 在窄容器中会缩小左右内边距。方形图标按钮使用 `icon`。需要紧凑的文字按钮时，可用 `min-h-8` 等类调整最小高度。如需固定高度，请同时设置 `min-h-0` 与目标高度，并确认文案放得下。
+
+| 尺寸 | 高度规则 | 内边距 | 字体大小 |
 | ---- | ---- | ------ | -------- |
-| `sm` | `h-9` | `px-3 py-1` | `text-sm` |
-| `default` | `h-11` | `px-5 py-2` | `text-base` |
-| `lg` | `h-14` | `px-8 py-3` | `text-lg` |
-| `xl` | `h-16` | `px-10 py-4` | `text-xl` |
+| `sm` | `min-h-9` | `px-3 py-1` | `text-sm` |
+| `default` | `min-h-11` | `px-5 py-1.5` | `text-base` |
+| `lg` | `min-h-14` | `px-5` 至 `px-8`，`py-2.5` | `text-lg` |
+| `xl` | `min-h-16` | `px-5` 至 `px-10`，`py-3.5` | `text-xl` |
 | `icon` | `h-11 w-11` | `p-0` | — |
 
 ## API 参考

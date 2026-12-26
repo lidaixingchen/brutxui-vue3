@@ -1,5 +1,6 @@
 import { brutalHoverLift, brutalPress, brutalPressStacked, brutalPressTarget } from '@/lib/brutal-interaction-variants'
 
+const textButtonLayout = 'max-w-full whitespace-normal wrap-anywhere aria-busy:flex-wrap'
 const raisedButtonInteraction = ['shadow-brutal', brutalHoverLift, brutalPress, brutalPressTarget]
 
 export const buttonVariantOptions = [
@@ -82,10 +83,11 @@ export const baseButtonVariants = {
             ],
         },
         size: {
-            sm: 'h-9 px-3 py-1 text-sm',
-            default: 'h-11 px-5 py-2 text-base',
-            lg: 'h-14 px-8 py-3 text-lg',
-            xl: 'h-16 px-10 py-4 text-xl',
+            sm: [textButtonLayout, 'min-h-9 px-3 py-1 text-sm'],
+            default: [textButtonLayout, 'min-h-11 px-5 py-1.5 text-base'],
+            // 窄栏中的大按钮先压缩两侧留白，为图标和文字保留可用宽度。
+            lg: [textButtonLayout, 'min-h-14 px-[clamp(--spacing(5),50%_-_--spacing(10),--spacing(8))] py-2.5 text-lg'],
+            xl: [textButtonLayout, 'min-h-16 px-[clamp(--spacing(5),50%_-_--spacing(10),--spacing(10))] py-3.5 text-xl'],
             icon: 'h-11 w-11 p-0',
         },
         flair: {

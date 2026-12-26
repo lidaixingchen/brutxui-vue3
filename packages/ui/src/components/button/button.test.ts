@@ -6,7 +6,7 @@ describe('Button', () => {
         const wrapper = mount(Button)
         expect(wrapper.find('button').exists()).toBe(true)
         expect(wrapper.classes()).toContain('bg-brutal-bg')
-        expect(wrapper.classes()).toContain('h-11')
+        expect(wrapper.classes()).toContain('min-h-11')
     })
 
     it('applies variant classes', async () => {
@@ -31,10 +31,10 @@ describe('Button', () => {
 
     it('applies size classes', async () => {
         const sizes = [
-            { size: 'sm' as const, expectedClass: 'h-9' },
-            { size: 'default' as const, expectedClass: 'h-11' },
-            { size: 'lg' as const, expectedClass: 'h-14' },
-            { size: 'xl' as const, expectedClass: 'h-16' },
+            { size: 'sm' as const, expectedClass: 'min-h-9' },
+            { size: 'default' as const, expectedClass: 'min-h-11' },
+            { size: 'lg' as const, expectedClass: 'min-h-14' },
+            { size: 'xl' as const, expectedClass: 'min-h-16' },
             { size: 'icon' as const, expectedClass: 'w-11' },
         ]
 

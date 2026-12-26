@@ -179,12 +179,14 @@ The `flair` dimension composes orthogonally with color variants, offering three 
 
 ## Sizes
 
-| Size | Height | Padding | Font Size |
+Text buttons grow to fit wrapped labels. The `lg` and `xl` sizes reduce horizontal padding in narrow containers. Use `icon` for a square icon button. For a compact text action, override the minimum height with a class such as `min-h-8`. If you need a fixed height, set both `min-h-0` and the desired height and check that the label fits.
+
+| Size | Height rule | Padding | Font size |
 | ---- | ---- | ------ | -------- |
-| `sm` | `h-9` | `px-3 py-1` | `text-sm` |
-| `default` | `h-11` | `px-5 py-2` | `text-base` |
-| `lg` | `h-14` | `px-8 py-3` | `text-lg` |
-| `xl` | `h-16` | `px-10 py-4` | `text-xl` |
+| `sm` | `min-h-9` | `px-3 py-1` | `text-sm` |
+| `default` | `min-h-11` | `px-5 py-1.5` | `text-base` |
+| `lg` | `min-h-14` | `px-5` to `px-8`, `py-2.5` | `text-lg` |
+| `xl` | `min-h-16` | `px-5` to `px-10`, `py-3.5` | `text-xl` |
 | `icon` | `h-11 w-11` | `p-0` | — |
 
 ## API Reference

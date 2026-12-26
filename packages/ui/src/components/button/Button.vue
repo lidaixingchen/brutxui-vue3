@@ -19,7 +19,7 @@ type ButtonGlitchDirection = NonNullable<ButtonVariantProps['glitchDirection']>
 interface ButtonProps {
     /** 按钮的主视觉变体，控制配色和交互状态样式 */
     variant?: NonNullable<ButtonVariantProps['variant']>
-    /** 按钮的尺寸；`icon` 用于方形图标按钮 */
+    /** 文字按钮的最小高度和内边距。`icon` 用于方形图标按钮。 */
     size?: NonNullable<ButtonVariantProps['size']>
     /** 装饰形态：多层彩虹投影 / 警戒斜纹 / 票据撕口，与色系变体正交 */
     flair?: ButtonFlair
@@ -118,7 +118,7 @@ const BUTTON_SIZE_TO_ICON: Record<NonNullable<ButtonVariantProps['size']>, IconS
 }
 
 const loaderClasses = computed(() =>
-    cn(iconSizeVariants({ size: BUTTON_SIZE_TO_ICON[props.size] }), 'animate-spin motion-reduce:animate-none')
+    cn(iconSizeVariants({ size: BUTTON_SIZE_TO_ICON[props.size] }), 'shrink-0 animate-spin motion-reduce:animate-none')
 )
 
 const resolvedPendingText = computed(() => props.pendingText ?? t('submitButton.submitting'))

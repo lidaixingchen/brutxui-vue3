@@ -69,7 +69,7 @@
             ],
             "references": []
           },
-          "description": "Controls the button dimensions and padding. Use `icon` for a square icon button.",
+          "description": "Sets the minimum height and padding of text buttons. Use `icon` for a square icon button.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/button/Button.vue",

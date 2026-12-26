@@ -108,7 +108,7 @@ const monthOptions = computed(() => months.value.map((label, value) => {
             <div class="flex items-center justify-between p-2 border-b-3 border-brutal bg-brutal-bg">
                 <Button
                     variant="default"
-                    size="sm"
+                    size="icon"
                     class="w-7 h-7 p-0"
                     :disabled="!canGoBack"
                     :aria-label="t('datePicker.previousYear')"
@@ -121,7 +121,7 @@ const monthOptions = computed(() => months.value.map((label, value) => {
                 </span>
                 <Button
                     variant="default"
-                    size="sm"
+                    size="icon"
                     class="w-7 h-7 p-0"
                     :disabled="!canGoForward"
                     :aria-label="t('datePicker.nextYear')"

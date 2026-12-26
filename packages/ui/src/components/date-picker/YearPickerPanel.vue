@@ -154,7 +154,7 @@ const yearOptions = computed(() => years.value.map(value => {
             <div class="flex items-center justify-between p-2 border-b-3 border-brutal bg-brutal-bg">
                 <Button
                     variant="default"
-                    size="sm"
+                    size="icon"
                     class="w-7 h-7 p-0"
                     :disabled="!canGoBack"
                     :aria-label="previousPageLabel"
@@ -167,7 +167,7 @@ const yearOptions = computed(() => years.value.map(value => {
                 </span>
                 <Button
                     variant="default"
-                    size="sm"
+                    size="icon"
                     class="w-7 h-7 p-0"
                     :disabled="!canGoForward"
                     :aria-label="nextPageLabel"

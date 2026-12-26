@@ -13,7 +13,7 @@ const content = {
                     en: 'Controls the button’s visual variant, including its color and interaction-state styles.',
                 },
                 size: {
-                    en: 'Controls the button dimensions and padding. Use `icon` for a square icon button.',
+                    en: 'Sets the minimum height and padding of text buttons. Use `icon` for a square icon button.',
                 },
                 flair: {
                     en: 'Adds a decorative treatment such as stacked shadows, hazard stripes, or a ticket notch. It composes independently with the color variant.',

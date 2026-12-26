@@ -80,7 +80,7 @@ function resetWindow() {
             <div class="border-3 border-brutal rounded-brutal bg-brutal-bg shadow-brutal overflow-hidden">
                 <CardWindowHeader title="Config Editor">
                     <template #actions>
-                        <Button size="sm" variant="accent" class="h-5 px-2 text-[10px]">SAVE</Button>
+                        <Button size="sm" variant="accent" class="min-h-6 px-2 py-0.5 text-[10px]">SAVE</Button>
                     </template>
                 </CardWindowHeader>
                 <div class="p-4 font-mono text-xs font-bold">

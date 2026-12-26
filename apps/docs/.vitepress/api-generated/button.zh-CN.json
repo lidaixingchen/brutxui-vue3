@@ -69,7 +69,7 @@
             ],
             "references": []
           },
-          "description": "按钮的尺寸；`icon` 用于方形图标按钮",
+          "description": "文字按钮的最小高度和内边距。`icon` 用于方形图标按钮。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/button/Button.vue",

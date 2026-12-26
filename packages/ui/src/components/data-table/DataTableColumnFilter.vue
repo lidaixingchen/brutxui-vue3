@@ -239,7 +239,7 @@ function resetColumnFilter() {
                 <Button
                     variant="default"
                     size="sm"
-                    class="h-7 px-2 text-xs border-3 shadow-none"
+                    class="min-h-7 px-2 py-0.5 text-xs border-3 shadow-none"
                     @click="resetColumnFilter"
                 >
                     {{ t('dataTable.filterReset') }}

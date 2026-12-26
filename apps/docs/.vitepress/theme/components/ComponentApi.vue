@@ -462,10 +462,10 @@ const HASH_TARGET_SCROLL_THRESHOLD_PX = 4
                 </p>
             </div>
             <nav v-if="isHydrated" ref="categoryFilter" class="component-api-category-filter flex flex-wrap gap-1 border-b-2 border-brutal px-3 py-2" :aria-label="labels.kindFilter">
-                <Button size="sm" variant="ghost" class="component-api-category-button h-8 px-3" :aria-pressed="activeKind === 'all'" @click="activeKind = 'all'">
+                <Button size="sm" variant="ghost" class="component-api-category-button min-h-8 px-3 py-0.5" :aria-pressed="activeKind === 'all'" @click="activeKind = 'all'">
                     {{ labels.kinds.all }} <span class="component-api-category-count">{{ searchMatchedMembers.length }}</span>
                 </Button>
-                <Button v-for="kind in availableKinds" :key="kind" size="sm" variant="ghost" class="component-api-category-button h-8 px-3" :aria-pressed="activeKind === kind" @click="activeKind = kind">
+                <Button v-for="kind in availableKinds" :key="kind" size="sm" variant="ghost" class="component-api-category-button min-h-8 px-3 py-0.5" :aria-pressed="activeKind === kind" @click="activeKind = kind">
                     {{ labels.kinds[kind] }} <span class="component-api-category-count">{{ kindCounts[kind] }}</span>
                 </Button>
             </nav>

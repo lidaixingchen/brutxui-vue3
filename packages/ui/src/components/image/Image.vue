@@ -552,6 +552,7 @@ const rootClasses = computed(() =>
             v-if="preview && hasThumbnail"
             type="button"
             variant="ghost"
+            size="icon"
             class="absolute inset-0 h-full w-full cursor-pointer rounded-none border-0 p-0 hover:bg-transparent focus-visible:ring-inset"
             :aria-label="previewTriggerLabel"
             aria-haspopup="dialog"

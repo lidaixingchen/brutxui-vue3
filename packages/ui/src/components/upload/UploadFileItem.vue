@@ -278,7 +278,7 @@ const successStampClasses = computed(() =>
             <Button
                 :id="removeActionId"
                 type="button"
-                size="sm"
+                size="icon"
                 variant="ghost"
                 class="h-8 w-8 p-0"
                 :aria-label="t('upload.deleteFile')"
