@@ -76,6 +76,10 @@ function updateLayout(): void {
     }
 }
 
+function closeSidebar() {
+    sidebarOpen.value = false
+}
+
 function onDrawerCloseAutoFocus(event: Event) {
     if (isDesktop.value) event.preventDefault()
 }
@@ -155,7 +159,7 @@ const signOutButtonClasses = computed(() =>
                     </div>
                     <div class="min-h-0 flex-1 overflow-y-auto">
                         <nav class="space-y-1">
-                            <slot name="sidebar" />
+                            <slot name="sidebar" :close="closeSidebar" />
                         </nav>
                         <div class="border-t-3 border-brutal pt-4 mt-4">
                             <div v-if="props.userEmail" class="text-sm font-bold truncate">

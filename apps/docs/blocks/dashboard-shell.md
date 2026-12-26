@@ -67,7 +67,7 @@ function handleSignOut() {
 
 | 插槽 | 作用域 | 说明 |
 | ---- | ---- | ---- |
-| `sidebar` | — | 侧边栏中的导航项 |
+| `sidebar` | `{ close: () => void }` | 侧栏导航内容。选定目标后调用 close() 可收起移动端抽屉。 |
 | `header` | — | 顶部栏中的内容 |
 | `default` | — | 主内容区域 |
 

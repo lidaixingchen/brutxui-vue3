@@ -21,8 +21,8 @@ async function mountShell(width: number) {
     document.body.appendChild(host)
     app = createApp({
         render: () => h(DashboardShell, null, {
-            sidebar: () => [
-                h('a', { href: '#dashboard' }, 'Dashboard'),
+            sidebar: ({ close }: { close: () => void }) => [
+                h('a', { href: '#dashboard', onClick: (event: Event) => { event.preventDefault(); close() } }, 'Dashboard'),
                 h('input', { 'aria-label': 'Find a section' }),
             ],
             default: () => h('button', { type: 'button' }, 'Main action'),
@@ -128,4 +128,14 @@ describe('DashboardShell responsive focus', () => {
         await userEvent.tab()
         await expect.element(page.getByRole('button', { name: 'Main action' })).toHaveFocus()
     })
+})
+
+it('侧栏插槽可以在导航完成后关闭移动抽屉并恢复焦点', async () => {
+    await mountShell(NARROW_WIDTH)
+    const trigger = page.getByRole('button', { name: en.dashboardShell.openNavigation })
+    await trigger.click()
+    const link = page.getByRole('link', { name: 'Dashboard' })
+    await expect.element(link).toBeVisible()
+    await link.click()
+    await expect.element(trigger).toHaveFocus()
 })

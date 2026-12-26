@@ -185,6 +185,7 @@ function handleKeydown(e: KeyboardEvent) {
         role="menuitem"
         :class="classes"
         :aria-disabled="disabled"
+        :aria-current="isActive ? 'true' : undefined"
         :tabindex="tabIndex"
         @focus="handleFocus"
         @click="handleClick"

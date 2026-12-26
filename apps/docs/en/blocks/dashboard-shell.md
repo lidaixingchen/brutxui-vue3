@@ -68,7 +68,7 @@ function handleSignOut() {
 
 | Slot | Scope | Description |
 | ---- | ---- | ---- |
-| `sidebar` | — | Navigation items in the sidebar |
+| `sidebar` | `{ close: () => void }` | Navigation content. Call close() after selecting a destination to dismiss the mobile drawer. |
 | `header` | — | Content in the top bar |
 | `default` | — | Main content area |
 

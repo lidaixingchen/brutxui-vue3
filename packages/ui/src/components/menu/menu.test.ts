@@ -64,6 +64,7 @@ describe('Menu', () => {
         const items = wrapper.findAll('li')
         expect(items[0].classes()).not.toContain('bg-brutal-primary')
         expect(items[1].classes()).toContain('bg-brutal-primary')
+        expect(items[1].attributes('aria-current')).toBe('true')
     })
 
     it('updates selection on item click', async () => {
@@ -80,6 +81,7 @@ describe('Menu', () => {
         await target.trigger('click')
         await nextTick()
         expect(target.classes()).toContain('bg-brutal-primary')
+        expect(wrapper.findAll('[aria-current="true"]').map(item => item.text())).toEqual(['Item 2'])
     })
 
     it('toggles submenu open state in vertical mode', async () => {
