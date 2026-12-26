@@ -20,6 +20,18 @@ describe('Label', () => {
         expect(wrapper.text()).toBe('Username')
     })
 
+    it('关联标签提供稳定 ID，并保留调用方设置的 ID', async () => {
+        const label = mount(Label, { props: { for: 'name' } })
+        const id = label.attributes('id')
+        expect(id).toBeTruthy()
+        await label.setProps({ for: 'other' })
+        expect(label.attributes('id')).toBe(id)
+        label.unmount()
+        const custom = mount(Label, { props: { for: 'name' }, attrs: { id: 'name-caption' } })
+        expect(custom.attributes('id')).toBe('name-caption')
+        custom.unmount()
+    })
+
     it('renders a label element', () => {
         const wrapper = mount(Label, { attachTo: document.body })
         expect(wrapper.element.tagName).toBe('LABEL')
@@ -101,7 +113,7 @@ describe('Label', () => {
 
     it('does not render required indicator by default', () => {
         const wrapper = mount(Label, { attachTo: document.body })
-        expect(wrapper.find('span[aria-hidden="true"]').exists()).toBe(false)
+        expect(wrapper.find('[data-slot="label-required"]').exists()).toBe(false)
     })
 
     it('renders required indicator when required is true', () => {
@@ -109,9 +121,10 @@ describe('Label', () => {
             props: { required: true },
             attachTo: document.body,
         })
-        const indicator = wrapper.find('span[aria-hidden="true"]')
+        const indicator = wrapper.find('[data-slot="label-required"]')
         expect(indicator.exists()).toBe(true)
-        expect(indicator.text()).toBe('*')
+        expect(indicator.element.tagName.toLowerCase()).toBe('svg')
+        expect(wrapper.text()).toBe('')
         expect(indicator.classes()).toEqual(expect.arrayContaining(brutalDestructiveTextClasses.split(' ')))
     })
 
@@ -120,7 +133,7 @@ describe('Label', () => {
             props: { required: true },
             attachTo: document.body,
         })
-        expect(wrapper.find('span[aria-hidden="true"]').attributes('aria-hidden')).toBe('true')
+        expect(wrapper.find('[data-slot="label-required"]').attributes('aria-hidden')).toBe('true')
     })
 
     // WAI-ARIA：label 角色不支持 aria-required（读屏忽略），必填语义由关联控件承担，

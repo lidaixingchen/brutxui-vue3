@@ -307,7 +307,7 @@ export const COMPONENTS: Record<string, RegistryComponentMeta> = {
     label: {
         titleZh: '标签',
         category: 'form',
-        dependencies: ['reka-ui'],
+        dependencies: ['reka-ui', '@lucide/vue'],
         description: 'Form label associated with input controls.',
     },
     loading: {

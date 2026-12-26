@@ -34,7 +34,7 @@ import { Label, Input } from 'brutx-ui-vue'
 
 ### 必填标记
 
-设置 `required` 属性后，标签末尾会自动渲染红色的 `*` 星号（标记为 `aria-hidden`），同时根元素会带上 `aria-required="true"` 以辅助无障碍工具识别必填项。
+给 `Label` 设置 `required` 会在文字末尾显示星号。请同时给关联的表单控件设置 `required`，让浏览器识别必填项并在提交时校验。
 
 ```vue
 <script setup>
@@ -44,7 +44,7 @@ import { Label, Input } from 'brutx-ui-vue'
 <template>
     <div class="space-y-2">
         <Label for="username" required>用户名</Label>
-        <Input id="username" placeholder="请输入用户名" />
+        <Input id="username" required placeholder="请输入用户名" />
     </div>
 </template>
 ```
@@ -90,6 +90,6 @@ import { Label } from 'brutx-ui-vue'
 
 Label 组件渲染为 HTML `<label>` 元素。当使用 `for` 属性时，它会关联到匹配的表单控件，从而改善无障碍性和点击聚焦行为。
 
-- 当 `required` 为 `true` 时，组件会自动添加 `aria-required="true"` 属性
+- 在关联控件上设置 `required`，支持自定义必填语义的控件也可使用 `aria-required="true"`。
 - 必填标记 `*` 被标记为 `aria-hidden="true"`，避免屏幕阅读器重复朗读
 - 传入 `disabled` 可显式显示禁用标签状态并设置 `aria-disabled="true"`；组件也保留 `peer-disabled` 样式支持

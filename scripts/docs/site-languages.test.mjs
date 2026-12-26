@@ -226,6 +226,32 @@ test('对比图在文档预览中填满边框内的内容区域', async t => {
     }
 })
 
+test('标签示例关联必填控件，邮箱格式提示跟随输入修正', async t => {
+    const browser = await launchSiteBrowser()
+    t.after(() => browser.close())
+    const page = await createSitePage(browser, { width: 320, height: 824 })
+    for (const [locale, username, email, message] of [
+        ['', '用户名', '邮箱', '请输入有效的邮箱地址'],
+        ['en/', 'Username', 'Email', 'Enter a valid email address'],
+    ]) {
+        assert.equal((await page.goto(url(component(locale, 'label')).href)).status(), 200)
+        await page.waitForFunction(() => Boolean(document.querySelector('#app')?.__vue_app__))
+        const preview = page.locator('[data-brutx-preview]')
+        const field = name => preview.getByRole('textbox', { name, exact: true })
+        for (const name of [username, email]) {
+            await preview.locator('label[for]').filter({ hasText: name }).click()
+            assert.equal(await field(name).evaluate(input => input === document.activeElement && input.validity.valueMissing), true)
+        }
+        await field(email).fill('invalid')
+        await field(email).blur()
+        await preview.getByText(message, { exact: true }).waitFor()
+        assert.equal(await field(email).evaluate(input => document.getElementById(input.getAttribute('aria-describedby'))?.textContent.trim()), message)
+        await field(email).fill('ada@example.com')
+        await preview.getByText(message, { exact: true }).waitFor({ state: 'hidden' })
+        assert.equal(await field(email).evaluate(input => input.validity.valid && !input.hasAttribute('aria-describedby')), true)
+    }
+})
+
 test('组合框示例按语言标注独立选项，模拟加载与连续创建均可操作', async t => {
     const browser = await launchSiteBrowser()
     t.after(() => browser.close())

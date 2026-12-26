@@ -35,7 +35,7 @@ import { Label, Input } from 'brutx-ui-vue'
 
 ### Required Indicator
 
-When the `required` prop is set, a red `*` asterisk is automatically rendered at the end of the label (marked as `aria-hidden`), and the root element gets `aria-required="true"` to help accessibility tools identify required fields.
+Set `required` on `Label` to show an asterisk after the text. Set `required` on the associated control as well so the browser can identify and validate the field.
 
 ```vue
 <script setup>
@@ -45,7 +45,7 @@ import { Label, Input } from 'brutx-ui-vue'
 <template>
     <div class="space-y-2">
         <Label for="username" required>Username</Label>
-        <Input id="username" placeholder="Enter your username" />
+        <Input id="username" required placeholder="Enter your username" />
     </div>
 </template>
 ```
@@ -89,6 +89,6 @@ import { Label } from 'brutx-ui-vue'
 
 The Label component renders as an HTML `<label>` element. When using the `for` attribute, it associates with the matching form control, improving accessibility and click-to-focus behavior.
 
-- When `required` is `true`, the component automatically adds the `aria-required="true"` attribute
+- Set `required` on the associated control. For custom controls that support it, use `aria-required="true"` to convey the required state.
 - The required indicator `*` is marked as `aria-hidden="true"` to avoid duplicate announcements by screen readers
 - Pass `disabled` to explicitly show the disabled label state and set `aria-disabled="true"`; `peer-disabled` styling remains available

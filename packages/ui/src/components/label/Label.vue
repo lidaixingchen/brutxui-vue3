@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
+import { Asterisk } from '@lucide/vue'
 import { type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 import { brutalDestructiveTextClasses } from '@/lib/semantic-text-variants'
@@ -29,26 +30,31 @@ const props = withDefaults(defineProps<LabelProps>(), {
     class: undefined,
 })
 
+const labelId = `brutx-label-${useId()}`
 const classes = computed(() =>
     cn(
         labelVariants({ variant: props.variant, size: props.size, disabled: props.disabled }),
         props.class,
     )
 )
-const requiredIndicatorClasses = computed(() => cn(brutalDestructiveTextClasses, 'ml-0.5'))
+const requiredIndicatorClasses = computed(() =>
+    cn(brutalDestructiveTextClasses, 'ms-0.5 inline-block size-[1em] shrink-0 align-text-top stroke-3')
+)
 </script>
 
 <template>
     <LabelRoot
+        :id="props.for ? labelId : undefined"
         :class="classes"
         :for="props.for"
         :aria-disabled="props.disabled ? 'true' : undefined"
     >
         <slot />
-        <span
+        <Asterisk
             v-if="required"
+            data-slot="label-required"
             :class="requiredIndicatorClasses"
             aria-hidden="true"
-        >*</span>
+        />
     </LabelRoot>
 </template>
