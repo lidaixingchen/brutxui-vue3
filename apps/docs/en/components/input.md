@@ -84,7 +84,7 @@ const value = ref('Readonly content, selectable and copyable but not editable')
 
 ### Clearable
 
-Add a clear button that appears on hover when the input has a value.
+With `clearable`, a nonempty, editable input shows a clear button on hover or focus. Press `Tab` to reach the button, then `Enter` to clear the value and return focus to the field. Search fields use the same button. Clearing updates `v-model` and emits `clear`.
 
 ```vue
 <script setup>
@@ -95,7 +95,7 @@ const value = ref('Clear me!')
 </script>
 
 <template>
-    <Input v-model="value" clearable @clear="value = ''" />
+    <Input v-model="value" type="search" clearable aria-label="Search" />
 </template>
 ```
 

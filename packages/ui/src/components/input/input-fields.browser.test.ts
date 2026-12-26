@@ -14,6 +14,37 @@ const MINIMUM_TARGET_SIZE = 24
 const PHONE_WIDTHS = [320, 390]
 
 describe('Input 后缀操作', () => {
+    it.each(['ltr', 'rtl'] as const)('%s 搜索框通过后缀按钮统一清除内容', async dir => {
+        const onClear = vi.fn()
+        const state = reactive({ value: '搜索内容' })
+        const wrapper = mount({
+            render: () => h(Input, {
+                dir,
+                type: 'search',
+                clearable: true,
+                modelValue: state.value,
+                'onUpdate:modelValue': (value: string) => { state.value = value },
+                onClear,
+            }),
+        })
+        try {
+            const field = wrapper.element.querySelector('input')!
+            field.focus()
+            await nextTick()
+            const style = getComputedStyle(field)
+            const inset = Number.parseFloat(style.paddingInlineEnd) + Number.parseFloat(style.fontSize) / 2
+            const x = dir === 'rtl' ? inset : field.clientWidth - inset
+            await userEvent.click(field, { position: { x, y: field.clientHeight / 2 } })
+            expect(state.value).toBe('搜索内容')
+            await userEvent.click(page.getByRole('button', { name: '清除' }))
+            expect(state.value).toBe('')
+            expect(onClear).toHaveBeenCalledTimes(1)
+            await expect.element(field).toHaveFocus()
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
     it.each(['rtl', 'ltr'] as const)('%s 输入框让前缀和后缀分居两端，字数按已用和上限排列', async dir => {
         const value = 'abc'
         const limit = 24

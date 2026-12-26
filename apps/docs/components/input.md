@@ -106,7 +106,7 @@ const email = ref('')
 
 ### 可清除
 
-设置 `clearable` 属性后，鼠标悬停时会显示清除按钮。
+设置 `clearable` 后，可编辑的输入框有值时，悬停或聚焦即可看到清除按钮。按 `Tab` 可移到按钮，按 `Enter` 可清空内容并回到输入框。搜索框也使用这个按钮，清空时会同步更新 `v-model` 并触发 `clear` 事件。
 
 ```vue
 <script setup>
@@ -117,7 +117,7 @@ const value = ref('点击清除')
 </script>
 
 <template>
-    <Input v-model="value" clearable @clear="value = ''" />
+    <Input v-model="value" type="search" clearable aria-label="搜索内容" />
 </template>
 ```
 
