@@ -90,7 +90,7 @@ async function handlePrompt() {
 
 ### Composable API (useMessageBox)
 
-Gain reactive control methods inside components:
+Call `useMessageBox()` during setup so dialogs opened by click handlers inherit the component’s language, including the Close, Confirm and Cancel labels.
 
 ```vue
 <script setup>
@@ -157,10 +157,9 @@ async function renameFile() {
 
 ## Accessibility
 
-- **Keyboard Navigation**: Press `Escape` to dismiss the topmost active dialog layer according to the global LIFO stack.
-- **Focus Management**: Automatically traps focus within the dialog content upon mounting (focuses the confirm button or prompt input), and restores focus to the previously active element upon closing.
-- **ARIA Semantics**: Implements `role="alertdialog"` / `role="dialog"` semantic landmarks with proper labeling for screen readers.
-- **High-Contrast Visibility**: Built on high-contrast 3px Neo-Brutalist borders and semantic color palettes satisfying WCAG AAA contrast ratio standards.
+- Press `Escape` to dismiss the topmost active dialog. Focus returns to the trigger if it can still receive focus.
+- A prompt focuses the input when it opens and again if validation fails. The input references the error using `aria-describedby`. Edit the value and press `Enter` to resubmit.
+- The input uses the message as its accessible name, falling back to the dialog title. To set initial focus in a declarative dialog, call `event.preventDefault()` in `@open-auto-focus` and focus the desired control.
 
 ## Imperative & Composable API
 

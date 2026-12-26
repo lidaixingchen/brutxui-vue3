@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, toRef, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, ref, toRef, useTemplateRef, watch } from 'vue'
 import {
     DialogRoot,
     DialogPortal,
@@ -93,6 +93,7 @@ const explicitLayerStyle = computed(() => props.zIndex === undefined ? undefined
 
 const IME_PROCESS_KEY_CODE = 229
 
+const promptInput = useTemplateRef('promptInput')
 const currentInputValue = ref(props.inputValue ?? '')
 const hasValidationError = ref(false)
 
@@ -159,6 +160,13 @@ const typeIconComponent = computed(() => {
     }
 })
 
+function handleOpenAutoFocus(event: Event): void {
+    modalLayer.ref(event)
+    if (event.defaultPrevented || !promptInput.value) return
+    event.preventDefault()
+    promptInput.value.focus()
+}
+
 function handleInputEnter(event: KeyboardEvent): void {
     if (event.defaultPrevented || event.isComposing || event.keyCode === IME_PROCESS_KEY_CODE) return
     event.preventDefault()
@@ -171,6 +179,7 @@ function handleConfirm(): void {
             const pattern = new RegExp(props.inputPattern.source, props.inputPattern.flags)
             if (!pattern.test(currentInputValue.value)) {
                 hasValidationError.value = true
+                void nextTick(() => promptInput.value?.focus())
                 return
             }
         }
@@ -210,7 +219,7 @@ function handleCancel(): void {
                     :style="[modalLayer.style.value, explicitLayerStyle]"
                     @escape-key-down="handleCancel"
                     @pointer-down-outside="handleCancel"
-                    @open-auto-focus="modalLayer.ref"
+                    @open-auto-focus="handleOpenAutoFocus"
                     @close-auto-focus="modalLayer.restoreFocus"
                 >
                     <!-- 顶部标题与关闭按钮 -->
@@ -237,11 +246,12 @@ function handleCancel(): void {
 
                         <div v-if="props.showInput" class="flex flex-col gap-1.5">
                             <Input
+                                ref="promptInput"
                                 v-model="currentInputValue"
+                                :aria-label="props.message || displayTitle"
                                 :placeholder="props.inputPlaceholder"
                                 :variant="hasValidationError ? 'error' : 'default'"
                                 :error-message="hasValidationError ? errorMessageText : undefined"
-                                :autofocus="!modalLayer.deferred.value"
                                 @keydown.enter="handleInputEnter"
                             />
                         </div>

@@ -90,7 +90,7 @@ async function handlePrompt() {
 
 ### 组合式 API (useMessageBox)
 
-在组件内通过 `useMessageBox` 获取响应式的调用方法：
+在组件的 `setup` 中调用 `useMessageBox()`，可让点击事件创建的弹窗沿用当前组件的语言设置，包括关闭、确认和取消按钮。
 
 ```vue
 <script setup>
@@ -158,10 +158,9 @@ async function renameFile() {
 
 ## 可访问性
 
-- **键盘导航**：按 `Escape` 键可快速退出并关闭对话框，在多层弹层叠加时优先分发至活动栈顶层实例。
-- **焦点捕获与锁定**：对话框打开时，焦点自动锁定在弹窗内部（优先聚焦确认按钮或 Prompt 输入框），关闭后自动恢复失焦前 DOM 节点的焦点。
-- **ARIA 语义**：内置 `role="alertdialog"` / `role="dialog"` 语义角色，支持屏幕阅读器完整朗读标题与正文。
-- **高对比度可见性**：严格基于 Neo-Brutalism 3px 高反差黑边框与明晰的主题状态色板，满足 WCAG AAA 级色彩对比度标准。
+- 按 `Escape` 关闭当前最上层的对话框。关闭后，焦点会返回仍可聚焦的触发元素。
+- 输入提示框打开后，焦点默认落在输入框。校验失败时，输入框重新获得焦点，并通过 `aria-describedby` 关联错误提示。修改后可按 `Enter` 再次提交。
+- 输入框使用消息正文作为可访问名称，省略正文时使用标题。声明式组件可在 `@open-auto-focus` 中调用 `event.preventDefault()` 并自行设置焦点。
 
 ## 命令式与 Composable API
 
