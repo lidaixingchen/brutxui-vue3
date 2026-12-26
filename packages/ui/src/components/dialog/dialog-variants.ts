@@ -66,9 +66,7 @@ export const dialogResizeHandles = (['se', 'sw', 'ne', 'nw'] as const).map(corne
     classes: resizeHandleVariants({ corner }),
 }))
 
-export const dialogViewportHeightClass = 'max-h-[calc(100dvh_-_2rem)]'
-
 export const dialogViewportClasses = [
     'w-[calc(100vw-2rem)] overflow-y-auto',
-    dialogViewportHeightClass,
+    'max-h-[calc(100dvh_-_2rem)]',
 ] as const

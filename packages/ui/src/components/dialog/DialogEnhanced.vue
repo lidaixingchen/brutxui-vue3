@@ -13,7 +13,7 @@ import { DIALOG_MIN_WIDTH_PX, DIALOG_MIN_HEIGHT_PX, DEFAULT_DIALOG_TRANSITION_MS
 import DialogOverlay from './DialogOverlay.vue'
 import { releaseDialogBackdrop } from './dialog-modal-owner'
 import DialogContentSurface from './DialogContentSurface.vue'
-import { dialogContentVariants, dialogCloseVariants, dialogResizeHandles, dialogViewportHeightClass } from './dialog-variants'
+import { dialogContentVariants, dialogCloseVariants, dialogResizeHandles, dialogViewportClasses } from './dialog-variants'
 import { modalCloseTextFlow } from '@/lib/modal-variants'
 import { iconSizeVariants } from '@/lib/icon-size-variants'
 import { useLocale } from '@/composables/useLocale'
@@ -188,10 +188,11 @@ async function handleClose(): Promise<void> {
 const contentClasses = computed(() =>
     cn(
         dialogContentVariants(),
+        dialogViewportClasses,
         props.showCloseButton && !resizeEnabled.value && modalCloseTextFlow.dialog,
         props.draggable && !props.fullscreen && !props.dragHandle && 'cursor-move touch-none',
-        composableContentStyle.value.height === undefined ? dialogViewportHeightClass : 'max-h-dvh',
-        resizeEnabled.value ? 'flex flex-col overflow-hidden' : 'overflow-y-auto',
+        composableContentStyle.value.height !== undefined && 'max-h-dvh',
+        resizeEnabled.value && 'flex flex-col overflow-hidden',
         props.class,
         resizeEnabled.value && composableContentStyle.value.width !== undefined && 'max-w-none',
         props.fullscreen && 'w-screen h-screen max-w-none max-h-none rounded-none inset-0'

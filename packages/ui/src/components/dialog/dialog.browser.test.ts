@@ -654,17 +654,24 @@ describe('DialogEnhanced Browser Integration (Chromium)', () => {
         expect(content.getBoundingClientRect().left).toBeCloseTo(before.left + 40)
     })
 
-    it('keeps a controlled resizable dialog responsive before resizing', async () => {
+    it.each([
+        { draggable: false, geometry: false },
+        { draggable: true, geometry: false },
+        { draggable: false, geometry: true },
+        { draggable: true, geometry: true },
+    ])('窄屏初始宽度为侧边和硬阴影留出空间，拖动 $draggable，缩放 $geometry', async options => {
         await useDesktopViewport()
-        const { trigger } = mountEnhanced({ controlled: true, geometry: true, draggable: false })
+        const phoneWidth = 390
+        const { trigger } = mountEnhanced({ controlled: true, ...options })
         await userEvent.click(trigger)
         const content = await renderedContent()
-        expect(content.getBoundingClientRect().width).toBeGreaterThan(390)
+        expect(content.getBoundingClientRect().width).toBeGreaterThan(phoneWidth)
 
-        await page.viewport(390, desktopViewport.height)
+        await page.viewport(phoneWidth, desktopViewport.height)
+        const gap = Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
         const mobileRect = content.getBoundingClientRect()
-        expect(mobileRect.left).toBeGreaterThanOrEqual(0)
-        expect(mobileRect.right).toBeLessThanOrEqual(window.innerWidth)
+        expect(mobileRect.left).toBeCloseTo(gap)
+        expect(window.innerWidth - mobileRect.right).toBeCloseTo(gap)
         expect(content.style.width).toBe('')
     })
 
