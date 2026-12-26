@@ -110,7 +110,7 @@ it('保留 asChild 按钮的 ID 并处理弹层打开时的 ID 变化和触发�
     }
 })
 
-it('将 Popconfirm 的外层弹窗关联至调用方按钮', async () => {
+it('将触发按钮直接关联至命名的确认框，关闭后恢复焦点', async () => {
     const wrapper = mount(defineComponent({
         setup: () => () => h(Popconfirm, { title: '确认移除？' }, () =>
             h('button', { id: 'confirm-slot-trigger' }, '移除')),
@@ -118,8 +118,13 @@ it('将 Popconfirm 的外层弹窗关联至调用方按钮', async () => {
     try {
         const trigger = wrapper.element.querySelector('button')!
         await userEvent.click(trigger)
-        await expectNamedDialog(trigger, '移除')
-        await expect.element(page.getByRole('alertdialog', { name: '确认移除？' })).toBeInTheDocument()
+        const panel = page.getByRole('alertdialog', { name: '确认移除？' })
+        await expect.element(panel).toBeInTheDocument()
+        expect(trigger.getAttribute('aria-controls')).toBe(panel.element().id)
+        expect(panel.element().parentElement!.closest(OUTER_DIALOG)).toBeNull()
+        await expect.element(panel.getByRole('button').first()).toHaveFocus()
+        await userEvent.keyboard('{Escape}')
+        await expect.element(trigger).toHaveFocus()
     } finally {
         wrapper.unmount()
     }

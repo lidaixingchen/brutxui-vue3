@@ -139,6 +139,8 @@ describe('Popconfirm', () => {
 
         const dialog = document.body.querySelector('[role="alertdialog"]')
         expect(dialog).not.toBeNull()
+        expect(dialog!.parentElement?.closest('[role="dialog"]')).toBeNull()
+        expect(trigger.attributes('aria-controls')).toBe(dialog!.id)
         const labelledBy = dialog?.getAttribute('aria-labelledby')
         const describedBy = dialog?.getAttribute('aria-describedby')
         expect(labelledBy).toBeDefined()

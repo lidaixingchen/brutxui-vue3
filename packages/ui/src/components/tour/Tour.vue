@@ -6,6 +6,7 @@ import { getCanvas2DContext, getDevicePixelRatio, getMutationObserverCtor, getRe
 import { OVERLAY_Z_INDEX_STEP } from '@/lib/defaults'
 import { Z_INDEX } from '@/lib/z-index'
 import { hasDocumentInteractionScope, isolateDocumentInteraction } from '@/lib/interaction-isolation'
+import { getTabStops } from '@/lib/tab-stops'
 import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
 import { brutalFloatingSurfaceClasses } from '@/lib/floating-content-variants'
 import Button from '../button/Button.vue'
@@ -31,8 +32,6 @@ const BORDER_WIDTH = 2
 const BORDER_FALLBACK_COLOR = '#000000'
 const CANVAS_ALPHA_FILL = 'rgba(0, 0, 0, 0.5)'
 const SCROLL_THROTTLE_MS = 100
-
-const TAB_STOPS = 'a[href], area[href], button, input, textarea, select, summary, iframe, [contenteditable], [tabindex]'
 
 const rootRef = ref<HTMLElement | null>(null)
 const interactiveTarget = ref<HTMLElement | null>(null)
@@ -254,32 +253,11 @@ const handleNextOrFinish = (): void => {
     }
 }
 
-function getTabStops(root: HTMLElement): HTMLElement[] {
-    const descendants = Array.from(root.querySelectorAll<HTMLElement>(TAB_STOPS))
-    const candidates = root.matches(TAB_STOPS) ? [root, ...descendants] : descendants
-    return candidates.filter(element =>
-        (element.tabIndex >= 0 || (!element.hasAttribute('tabindex') && element.isContentEditable))
-        && !element.matches(':disabled')
-        && !element.closest('[inert]')
-        && element.getClientRects().length > 0
-        && getComputedStyle(element)?.visibility === 'visible'
-    )
-}
-
 function loopTab(event: KeyboardEvent, target: HTMLElement | null) {
     const panel = popoverRef.value
     if (!panel || event.altKey || event.ctrlKey || event.metaKey) return
 
-    const candidates = new Set([
-        ...getTabStops(panel),
-        ...(target ? getTabStops(target) : []),
-    ])
-    const stops = [...candidates].sort((left, right) => {
-        const leftOrder = left.tabIndex > 0 ? left.tabIndex : Infinity
-        const rightOrder = right.tabIndex > 0 ? right.tabIndex : Infinity
-        if (leftOrder !== rightOrder) return leftOrder - rightOrder
-        return left.compareDocumentPosition(right) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
-    })
+    const stops = getTabStops(panel, target)
     const active = panel.ownerDocument.activeElement
     const first = stops[0]
     const last = stops.at(-1)

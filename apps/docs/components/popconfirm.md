@@ -25,6 +25,8 @@ description: 轻量级的确认气泡弹窗，用于确认操作。
 
 <<< @/.vitepress/examples/PopconfirmCustom.vue
 
+需要进一步限制高度时，给 `class` 对应的样式设置 `max-height: min(8rem, var(--reka-popover-content-available-height))`。这样即使横屏时触发器下方不足 `8rem`，操作区也能滚动到可见位置。
+
 ### 危险操作
 
 <<< @/.vitepress/examples/PopconfirmDestructive.vue
@@ -38,7 +40,6 @@ description: 轻量级的确认气泡弹窗，用于确认操作。
 
 ## 可访问性
 
-- 基于 `Popover` 构建，遵循 WAI-ARIA 对话框模式
-- **键盘操作**：`Escape` 关闭，`Tab` 在按钮间导航
-- **焦点管理**：弹窗打开时焦点锁定在内部
-- **ARIA 属性**：按钮有正确的标签
+- 触发器通过 `aria-controls` 关联一个 `alertdialog`。标题提供名称，`description` 插槽提供说明。测试可按角色和标题定位确认框。
+- 默认先聚焦取消按钮。只有危险确认按钮或需要先阅读超长内容时，焦点先停在面板上。按 `Tab` 进入第一项，按 `Shift+Tab` 进入最后一项。继续按键可在说明链接与按钮间循环。
+- 按 `Escape` 关闭并回到触发器。点击外部也会关闭。两种操作均更新 `open`，只有激活取消按钮才触发 `cancel`。`:cancelable="false"` 只隐藏取消按钮。

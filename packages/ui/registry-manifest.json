@@ -943,7 +943,10 @@
       "useLocale.ts"
     ],
     "directives": [],
-    "lib": []
+    "lib": [
+      "env.ts",
+      "tab-stops.ts"
+    ]
   },
   "popover": {
     "files": [
@@ -1379,6 +1382,7 @@
       "env.ts",
       "floating-content-variants.ts",
       "interaction-isolation.ts",
+      "tab-stops.ts",
       "z-index.ts"
     ]
   },
