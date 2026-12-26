@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import { cn } from '@/lib/utils'
 import { focusNativeFormControl, isRekaProxyFocus } from '@/lib/native-form-focus'
 import { useLocale } from '@/composables/useLocale'
+import { useTagRemoval } from './tags-input-removal'
 
 const props = defineProps<TagsInputRootProps & { class?: string; ariaLabel?: string }>()
 const emit = defineEmits<TagsInputRootEmits>()
@@ -18,6 +19,7 @@ const delegatedProps = computed(() => {
 })
 
 const forwarded = useForwardPropsEmits(delegatedProps, emit)
+const { TagCollection, trackClick } = useTagRemoval(() => props.asChild, value => emit('removeTag', value))
 
 const classes = computed(() =>
     cn(
@@ -35,7 +37,13 @@ function onProxyFocus(event: FocusEvent) {
 </script>
 
 <template>
-    <TagsInputRoot v-bind="forwarded" :class="classes" :aria-label="resolvedAriaLabel" @focus.capture="onProxyFocus">
-        <slot />
+    <TagsInputRoot
+        v-bind="forwarded"
+        :class="classes"
+        :aria-label="resolvedAriaLabel"
+        @focus.capture="onProxyFocus"
+        @click.capture="trackClick"
+    >
+        <TagCollection><slot /></TagCollection>
     </TagsInputRoot>
 </template>
