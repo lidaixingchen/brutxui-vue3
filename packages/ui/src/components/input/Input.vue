@@ -6,7 +6,7 @@ import { useSlots } from 'vue'
 import Button from '../button/Button.vue'
 import { cn } from '@/lib/utils'
 import { createInputCompositionHandlers } from '@/lib/input-composition'
-import { brutalDestructiveTextClasses } from '@/lib/semantic-text-variants'
+import { inputErrorMessageClasses } from '@/lib/semantic-text-variants'
 import { inputVariants, inputContainerVariants } from './input-variants'
 import { useClearable } from '@/composables/useClearable'
 import { useLocale } from '@/composables/useLocale'
@@ -162,10 +162,6 @@ const showWordCount = computed(() => {
 const currentLength = computed(() => {
     return props.modelValue?.length ?? 0
 })
-
-const errorMessageClasses = computed(() =>
-    cn('text-sm mt-1', brutalDestructiveTextClasses)
-)
 
 const showSuffixIcon = computed(() => props.suffixIcon && !showClear.value && !showPasswordToggle.value)
 
@@ -329,7 +325,7 @@ defineExpose({
         <p
             v-if="variant === 'error' && errorMessage"
             :id="errorTextId"
-            :class="errorMessageClasses"
+            :class="inputErrorMessageClasses"
             role="alert"
         >
             {{ errorMessage }}

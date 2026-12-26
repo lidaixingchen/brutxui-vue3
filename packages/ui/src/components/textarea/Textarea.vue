@@ -3,7 +3,7 @@ import { computed, ref, useId } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 import { createInputCompositionHandlers } from '@/lib/input-composition'
-import { brutalDestructiveTextClasses } from '@/lib/semantic-text-variants'
+import { inputErrorMessageClasses } from '@/lib/semantic-text-variants'
 import { textareaVariants } from './textarea-variants'
 import { useLocale } from '@/composables/useLocale'
 
@@ -77,7 +77,7 @@ const resolvedAriaErrormessage = computed(() => props.ariaErrormessage ?? (hasEr
 const resolvedAriaDescribedby = computed(() => props.ariaDescribedby ?? (hasError.value ? resolvedErrorId.value : undefined))
 
 const resolvedPlaceholder = computed(() => props.placeholder ?? t('textarea.placeholder'))
-const errorMessageClasses = computed(() => cn('text-sm font-bold mt-1', brutalDestructiveTextClasses))
+const errorMessageClasses = computed(() => cn(inputErrorMessageClasses, 'font-bold'))
 
 const classes = computed(() =>
     cn(

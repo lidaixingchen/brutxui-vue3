@@ -7,11 +7,37 @@ import { mount } from '@/test/browser-mount'
 import '../../../dist/styles.css'
 import AuthCard from '../auth-card/AuthCard.vue'
 import Input from './Input.vue'
+import NumberInput from '../number-input/NumberInput.vue'
 import Textarea from '../textarea/Textarea.vue'
 import HardcoreInput from '../hardcore-input/HardcoreInput.vue'
 
 const MINIMUM_TARGET_SIZE = 24
 const PHONE_WIDTHS = [320, 390]
+
+describe('输入控件的校验提示', () => {
+    it.each([
+        ['Input', Input],
+        ['NumberInput', NumberInput],
+        ['Textarea', Textarea],
+    ] as const)('%s 在窄列中完整展示连续的错误文本', (_, component) => {
+        const errorMessage = 'InvalidDraftName_'.repeat(8)
+        const wrapper = mount({
+            render: () => h('section', { style: { width: `${PHONE_WIDTHS[0]}px` } }, [
+                h(component as Component, { variant: 'error', errorMessage }),
+            ]),
+        })
+        try {
+            const alert = wrapper.element.querySelector<HTMLElement>('[role="alert"]')!
+            const input = wrapper.element.querySelector('input:not([type="hidden"]),textarea')!
+            expect(input.getAttribute('aria-describedby')).toBe(alert.id)
+            expect(alert.textContent).toBe(errorMessage)
+            expect(alert.scrollWidth).toBeLessThanOrEqual(alert.clientWidth)
+            expect(wrapper.element.scrollWidth).toBeLessThanOrEqual(wrapper.element.clientWidth)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+})
 
 describe('Input 浮层尺寸', () => {
     it('可用高度变化时立即适配并保留聚焦投影', async () => {
