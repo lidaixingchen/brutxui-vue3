@@ -9,7 +9,9 @@ A Neo-Brutalist styled cascading dropdown selection component. It displays multi
 
 ## Item interaction
 
-Long option names wrap within their column. In multi-select mode, the checkbox at the start of each row shows its selection state. An arrow at the end of the row leads to a child column.
+Click or tap the arrow at the end of a row to open the child column and keep the current selection. When space allows, hover over a row to preview its children. Near a screen edge, use the arrow to open the column and scroll it into view. Long names wrap within each column.
+
+In multi-select mode, click a parent label or its checkbox to toggle selection. To select just one leaf, follow the arrows and select the leaf in the last column. With `checkStrictly` enabled, clicking the parent label selects the parent itself.
 
 The active row is highlighted and the arrows on its ancestors mark the navigation path. Selected paths and the three states of a parent checkbox have distinct indicators. Classic uses lemon yellow with black text. Other themes use their own highlight colors. See [theme customization](/en/guide/theme#collection-item-highlighting).
 

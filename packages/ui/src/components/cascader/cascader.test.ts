@@ -293,6 +293,7 @@ describe('Cascader', () => {
 
             china.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' }))
             await nextTick()
+            expect(findRow('Haidian')?.getAttribute('aria-selected')).toBe('true')
             const beijing = findRow('Beijing')!
             expect(beijing.hasAttribute('data-selected-trail')).toBe(true)
 

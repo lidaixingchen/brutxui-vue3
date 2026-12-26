@@ -7,6 +7,7 @@ import PopoverContent from '../popover/PopoverContent.vue'
 import Checkbox from '../checkbox/Checkbox.vue'
 import { cn } from '@/lib/utils'
 import { clearableButtonClasses, clearableIndicatorClasses, clearableTextClasses } from '@/lib/clearable-trigger-variants'
+import { floatingContentSideOffsets } from '@/lib/floating-content-variants'
 import { observeViewportResize } from '@/lib/overlay-layer'
 import { useElementRtl } from '@/lib/element-direction'
 import { getTreeNavigationKey } from '@/lib/tree-focus'
@@ -133,7 +134,7 @@ function handleClearAndFocus(event: Event): void {
 }
 
 function focusTrigger(): void {
-    triggerRef.value?.focus()
+    triggerRef.value?.focus({ preventScroll: true })
 }
 
 function getOptionId(colIdx: number, itemIdx: number): string {
@@ -591,17 +592,32 @@ const displayText = useSelectionDisplayText({
     formatCount: (count) => t('cascader.selectedCount', { count }),
 })
 
-function setActiveItem(option: CascaderOption, colIdx: number) {
+function setActiveItem(option: CascaderOption, colIdx: number, expand = true) {
     activeColumnIndex.value = colIdx
     const currentColumnOptions = columns.value[colIdx] || []
     activeItemIndex.value = findOptionIndex(currentColumnOptions, option.value)
-    activePath.value = [...activePath.value.slice(0, colIdx), option.value]
+    if (activePath.value[colIdx] === option.value) return
+    const path = activePath.value.slice(0, colIdx)
+    if (expand) path.push(option.value)
+    activePath.value = path
+}
+
+function hasPreviewSpace(colIdx: number) {
+    const rail = columnsRef.value
+    const panel = rail?.parentElement
+    const column = rail?.children.item(colIdx)
+    if (!panel || !column || column.nextElementSibling) return true
+
+    // 在视口边缘新增一列会让整个弹层横移，等点击确认后再展开，保持指针下的目标。
+    const bounds = panel.getBoundingClientRect()
+    const space = rtl.value ? bounds.left : panel.ownerDocument.documentElement.clientWidth - bounds.right
+    return space >= column.getBoundingClientRect().width + floatingContentSideOffsets.popover
 }
 
 function handlePointerMove(event: PointerEvent, option: CascaderOption, colIdx: number, itemIdx: number) {
     // 横向滚动会改变指针下方的选项，只有指针移动才更新悬停路径。
     if (event.pointerType === 'touch' || event.buttons || option.disabled || isCurrentOption(option, colIdx, itemIdx)) return
-    setActiveItem(option, colIdx)
+    setActiveItem(option, colIdx, !option.children?.length || hasPreviewSpace(colIdx))
 }
 
 function handleItemClick(option: CascaderOption, colIdx: number) {
@@ -625,9 +641,12 @@ function handleItemClick(option: CascaderOption, colIdx: number) {
     }
 }
 
-async function handlePointerItemClick(option: CascaderOption, colIdx: number) {
-    handleItemClick(option, colIdx)
-    if (option.disabled || !option.children?.length) return
+async function handlePointerItemClick(option: CascaderOption, colIdx: number, action: 'select' | 'expand' = 'select') {
+    if (option.disabled) return
+    focusTrigger()
+    if (action === 'expand') setActiveItem(option, colIdx)
+    else handleItemClick(option, colIdx)
+    if (!option.children?.length) return
 
     await nextTick()
     revealColumn(colIdx + 1)
@@ -882,13 +901,20 @@ function handleKeyDown(e: KeyboardEvent) {
                                     aria-hidden="true"
                                 />
                             </span>
-                            <ChevronRight
+                            <span
                                 v-if="option.children?.length"
-                                :class="pathIndicatorClasses"
-                                :data-active-path="isActivePath(option, colIdx) ? '' : undefined"
-                                :data-selected-trail="isOnSelectedTrail(option, colIdx) ? '' : undefined"
+                                data-slot="cascader-expand"
+                                class="-mx-1 -my-2 inline-flex min-h-6 w-6 shrink-0 items-center justify-center self-stretch rounded-brutal hover:outline-2 hover:-outline-offset-2 active:bg-brutal-fg active:text-brutal-bg"
                                 aria-hidden="true"
-                            />
+                                @click.stop="handlePointerItemClick(option, colIdx, 'expand')"
+                            >
+                                <ChevronRight
+                                    :class="pathIndicatorClasses"
+                                    :data-active-path="isActivePath(option, colIdx) ? '' : undefined"
+                                    :data-selected-trail="isOnSelectedTrail(option, colIdx) ? '' : undefined"
+                                    aria-hidden="true"
+                                />
+                            </span>
                         </div>
                     </div>
                 </div>

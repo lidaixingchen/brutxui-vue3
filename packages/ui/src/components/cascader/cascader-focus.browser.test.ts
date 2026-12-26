@@ -134,6 +134,67 @@ describe('Cascader 可见焦点身份', () => {
         expect(row.querySelector('[role="checkbox"]')?.getAttribute('aria-checked')).toBe('true')
     })
 
+    it.each([
+        { multiple: true, checkStrictly: false, dir: 'ltr' },
+        { multiple: true, checkStrictly: true, dir: 'rtl' },
+        { multiple: false, checkStrictly: true, dir: 'ltr' },
+    ])('在窄屏用行尾箭头浏览子列，点选叶子后才写入路径（$dir，multiple=$multiple，checkStrictly=$checkStrictly）', async ({ dir, multiple, checkStrictly }) => {
+        originalViewport = { width: innerWidth, height: innerHeight }
+        await page.viewport(NARROW.width, NARROW.height)
+        document.documentElement.style.fontSize = '24px'
+        const options = [{
+            label: '地区', value: 'area', children: [{
+                label: '街道', value: 'street', children: [{ label: '站点', value: 'station' }],
+            }],
+        }]
+        const changes: (CascaderValue[] | CascaderValue[][])[] = []
+        mounted = mount(defineComponent(() => () => h('section', {
+            dir, style: { position: 'fixed', bottom: 0, left: '50%', width: '70%', transform: 'translateX(-50%)' },
+        }, [h(Cascader, {
+            options, multiple, checkStrictly, onChange: value => changes.push(value),
+        })])))
+        await page.getByRole('combobox').click()
+        const panel = page.getByRole('dialog').element()
+        await Promise.all(panel.getAnimations().map(animation => animation.finished))
+        for (const label of ['地区', '街道']) {
+            const arrow = findRow(label).querySelector('svg.lucide-chevron-right')!
+            const box = arrow.getBoundingClientRect()
+            await userEvent.hover(arrow)
+            await new Promise(resolve => requestAnimationFrame(resolve))
+            const target = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+            expect(target?.closest('[data-slot="cascader-expand"]')?.contains(arrow)).toBe(true)
+            await commands.pressPrimaryPointer()
+            await commands.releasePrimaryPointer()
+            expect(changes).toEqual([])
+        }
+        const leaf = findRow('站点')
+        await expect.poll(() => {
+            const r = leaf.getBoundingClientRect()
+            return leaf.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+        }).toBe(true)
+        await userEvent.click(leaf)
+        const path = ['area', 'street', 'station']
+        expect(changes).toEqual([multiple ? [path] : path])
+    })
+
+    it('点击箭头或选项后可以继续用方向键选择，复选框保留独立焦点', async () => {
+        const options = ref<CascaderOption[]>([{ label: '地址', value: 'address', children: initialOptions }])
+        const model = ref<CascaderValue[][]>([])
+        mounted = mount(createFixture(options, model))
+        const trigger = page.getByRole('combobox')
+        await trigger.click()
+        await userEvent.click(findRow('地址').querySelector('svg.lucide-chevron-right')!)
+        await userEvent.keyboard('{ArrowRight}{ArrowDown}{Enter}')
+        expect(model.value).toEqual([['address', 1]])
+        await userEvent.click(findRow('A'))
+        expect(document.activeElement).toBe(trigger.element())
+        await userEvent.keyboard('{ArrowDown}')
+        expect(trigger.element().getAttribute('aria-activedescendant')).toBe(findRow('B').id)
+        const checkbox = findRow('B').querySelector<HTMLElement>('[role="checkbox"]')!
+        await userEvent.click(checkbox)
+        expect(document.activeElement).toBe(checkbox)
+    })
+
     it('触摸移动和轻触产生的兼容鼠标事件保持原点击目标', async () => {
         const options = [{ label: '地区', value: 'area', children: [{ label: '站点', value: 'station' }] }]
         mounted = mount(Cascader, { props: { options } })
