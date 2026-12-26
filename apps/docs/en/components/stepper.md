@@ -21,37 +21,28 @@ A visual multi-step flow guidance component where completed steps display a chec
 ## Usage
 
 ```vue
-<script setup>
-import { Stepper } from 'brutx-ui-vue'
-import type { StepperStep } from 'brutx-ui-vue'
+<script setup lang="ts">
 import { ref } from 'vue'
+import { Button, Stepper, type StepperStep } from 'brutx-ui-vue'
 
 const steps: StepperStep[] = [
-    { id: 1, title: 'Basic Info', description: 'Fill in account details' },
-    { id: 2, title: 'Security', description: 'Set password' },
-    { id: 3, title: 'Complete', description: 'Registration successful' },
+    { id: 1, title: 'Account', description: 'Enter your details' },
+    { id: 2, title: 'Security', description: 'Choose a password' },
+    { id: 3, title: 'Finish', description: 'Confirm details' },
 ]
-
 const current = ref(0)
 </script>
 
 <template>
-    <!-- Horizontal stepper -->
     <Stepper v-model="current" :steps="steps" orientation="horizontal" />
-
-    <!-- Vertical stepper (supports content slots) -->
     <Stepper v-model="current" :steps="steps" orientation="vertical">
-        <template #step-1>
-            <p class="text-sm">Fill in step 1 content here...</p>
-        </template>
-        <template #step-2>
-            <p class="text-sm">Fill in step 2 content here...</p>
-        </template>
+        <template #step-1><p>Enter your profile details.</p></template>
+        <template #step-2><p>Configure sign-in options.</p></template>
     </Stepper>
-
-    <!-- Navigation buttons -->
-    <button :disabled="current === 0" @click="current--">Previous</button>
-    <button :disabled="current === steps.length - 1" @click="current++">Next</button>
+    <div class="flex flex-wrap gap-3">
+        <Button type="button" :disabled="current === 0" @click="current--">Back</Button>
+        <Button type="button" :disabled="current === steps.length - 1" @click="current++">Next</Button>
+    </div>
 </template>
 ```
 
@@ -60,7 +51,21 @@ const current = ref(0)
 Set `clickable` to `false` to disable click-to-jump on step nodes, making them display-only.
 
 ```vue
-<Stepper v-model="current" :steps="steps" :clickable="false" />
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Stepper, type StepperStep } from 'brutx-ui-vue'
+
+const steps: StepperStep[] = [
+    { id: 1, title: 'Account', description: 'Enter your details' },
+    { id: 2, title: 'Security', description: 'Choose a password' },
+    { id: 3, title: 'Finish', description: 'Confirm details' },
+]
+const current = ref(0)
+</script>
+
+<template>
+    <Stepper :model-value="current" :steps="steps" :clickable="false" />
+</template>
 ```
 
 ## Variants
@@ -74,7 +79,21 @@ Control the color of the active step using the `variant` prop.
 | `accent` | Accent (yellow) background |
 
 ```vue
-<Stepper v-model="current" :steps="steps" variant="accent" />
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Stepper, type StepperStep } from 'brutx-ui-vue'
+
+const steps: StepperStep[] = [
+    { id: 1, title: 'Account', description: 'Enter your details' },
+    { id: 2, title: 'Security', description: 'Choose a password' },
+    { id: 3, title: 'Finish', description: 'Confirm details' },
+]
+const current = ref(0)
+</script>
+
+<template>
+    <Stepper v-model="current" :steps="steps" variant="accent" />
+</template>
 ```
 
 ## Sizes
@@ -88,7 +107,21 @@ Control the step node size using the `size` prop.
 | `lg` | Large node |
 
 ```vue
-<Stepper v-model="current" :steps="steps" size="lg" />
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Stepper, type StepperStep } from 'brutx-ui-vue'
+
+const steps: StepperStep[] = [
+    { id: 1, title: 'Account', description: 'Enter your details' },
+    { id: 2, title: 'Security', description: 'Choose a password' },
+    { id: 3, title: 'Finish', description: 'Confirm details' },
+]
+const current = ref(0)
+</script>
+
+<template>
+    <Stepper v-model="current" :steps="steps" size="lg" />
+</template>
 ```
 
 ## Data Types
@@ -140,4 +173,25 @@ In vertical mode, each step can inject content via the `#step-{id}` slot when ac
 ## Exposed Methods (defineExpose)
 See the API reference above for instance methods and read-only state. Call instance methods through a `ref`:
 
-Access the component instance via `ref` to call the following methods:
+```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Button, Stepper, type StepperStep } from 'brutx-ui-vue'
+
+const steps: StepperStep[] = [
+    { id: 1, title: 'Account', description: 'Enter your details' },
+    { id: 2, title: 'Security', description: 'Choose a password' },
+    { id: 3, title: 'Finish', description: 'Confirm details' },
+]
+const current = ref(0)
+const stepper = ref<InstanceType<typeof Stepper>>()
+</script>
+
+<template>
+    <Stepper ref="stepper" v-model="current" :steps="steps" />
+    <div class="flex flex-wrap gap-3">
+        <Button type="button" :disabled="stepper?.isFirstStep" @click="stepper?.previousStep()">Back</Button>
+        <Button type="button" :disabled="stepper?.isLastStep" @click="stepper?.nextStep()">Next</Button>
+    </div>
+</template>
+```

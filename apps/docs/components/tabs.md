@@ -60,7 +60,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from 'brutx-ui-vue/tabs'
 </script>
 
 <template>
-    <Tabs default-value="general" orientation="vertical" class="flex gap-4">
+    <Tabs default-value="general" orientation="vertical" class="@container flex flex-wrap gap-4">
         <TabsList>
             <TabsTrigger value="general">通用</TabsTrigger>
             <TabsTrigger value="security">安全</TabsTrigger>
@@ -182,8 +182,19 @@ const tabs: TabItem[] = [
 | `success` | Success（绿色）背景 |
 
 ```vue
+<script setup lang="ts">
+import { Tabs, TabsList, TabsTrigger, TabsContent } from 'brutx-ui-vue'
+</script>
+
 <template>
-    <TabsTrigger value="tab" variant="primary">Primary 变体</TabsTrigger>
+    <Tabs default-value="summary">
+        <TabsList>
+            <TabsTrigger value="summary" variant="primary">概览</TabsTrigger>
+            <TabsTrigger value="details">详情</TabsTrigger>
+        </TabsList>
+        <TabsContent value="summary">项目概览</TabsContent>
+        <TabsContent value="details">项目详情</TabsContent>
+    </Tabs>
 </template>
 ```
 

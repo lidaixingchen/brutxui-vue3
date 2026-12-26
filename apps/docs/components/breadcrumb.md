@@ -58,15 +58,18 @@ import {
 当页面层级非常多时，可以使用 `BreadcrumbEllipsis` 来折叠中间不太重要的页面。该组件为**纯展示省略号指示**（`role="presentation"`，无可交互语义）；如需点击展开等交互，请自行包裹 `DropdownMenu` 等触发组件。
 
 ```vue
+<script setup lang="ts">
+import { Breadcrumb, BreadcrumbList, BreadcrumbItem, BreadcrumbLink, BreadcrumbPage, BreadcrumbSeparator, BreadcrumbEllipsis } from 'brutx-ui-vue'
+</script>
+
 <template>
     <Breadcrumb>
         <BreadcrumbList>
             <BreadcrumbItem>
-                <BreadcrumbLink href="#">首页</BreadcrumbLink>
+                <BreadcrumbLink href="/">首页</BreadcrumbLink>
             </BreadcrumbItem>
             <BreadcrumbSeparator />
             <BreadcrumbItem>
-                <!-- 折叠省略指示（纯展示，无交互） -->
                 <BreadcrumbEllipsis />
             </BreadcrumbItem>
             <BreadcrumbSeparator />

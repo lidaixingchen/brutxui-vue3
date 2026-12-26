@@ -74,12 +74,20 @@ const active = ref('home')
 设置 `router` 属性为 `true` 后，点击 `MenuItem` 会自动利用 Vue Router 进行路由跳转。绑定的目标可以是 `route` 属性，如果没有指定，则默认使用菜单项的 `index` 作为路径。导航成功后更新高亮。请求待定或失败时保留当前高亮，`select` 仍会在用户激活菜单项时发出。
 
 ```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Menu, MenuItem } from 'brutx-ui-vue'
+
+const active = ref('/home')
+</script>
+
 <template>
-    <Menu router default-active="/home" mode="vertical">
+    <Menu router default-active="/home" mode="vertical" @select="value => active = value">
         <MenuItem index="/home">首页</MenuItem>
         <MenuItem index="/users" :route="{ name: 'UsersList' }">用户中心</MenuItem>
         <MenuItem index="/settings">系统设置</MenuItem>
     </Menu>
+    <p role="status">选择的菜单项 {{ active }}</p>
 </template>
 ```
 

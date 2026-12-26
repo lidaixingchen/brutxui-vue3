@@ -6,7 +6,7 @@ translated: true
 
 # Accordion
 
-A collapsible panel list suitable for displaying FAQ sections, detailed terms, or step-by-step information. Built on Radix Vue headless primitives, it supports multiple neo-brutalist visual variants.
+A collapsible panel list suitable for displaying FAQ sections, detailed terms, or step-by-step information. Built on reka-ui headless primitives, it supports multiple neo-brutalist visual variants.
 
 ## Demo
 
@@ -55,11 +55,17 @@ Use the `variant` prop on `AccordionItem` to set different neo-brutalist styles:
 | `interactive` | Enhanced shadow and highlight on hover while the header and panel stay in place |
 
 ```vue
+<script setup lang="ts">
+import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from 'brutx-ui-vue'
+</script>
+
 <template>
-    <AccordionItem value="item" variant="interactive">
-        <AccordionTrigger>Interactive Accordion Item</AccordionTrigger>
-        <AccordionContent>Hover enhances the shadow; the header stays in place when expanded.</AccordionContent>
-    </AccordionItem>
+    <Accordion type="single" collapsible>
+        <AccordionItem value="details" variant="interactive">
+            <AccordionTrigger>Show details</AccordionTrigger>
+            <AccordionContent>Hover or focus the header to see the interaction.</AccordionContent>
+        </AccordionItem>
+    </Accordion>
 </template>
 ```
 

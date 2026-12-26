@@ -61,7 +61,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from 'brutx-ui-vue/tabs'
 </script>
 
 <template>
-    <Tabs default-value="general" orientation="vertical" class="flex gap-4">
+    <Tabs default-value="general" orientation="vertical" class="@container flex flex-wrap gap-4">
         <TabsList>
             <TabsTrigger value="general">General</TabsTrigger>
             <TabsTrigger value="security">Security</TabsTrigger>
@@ -181,8 +181,19 @@ In data-driven mode, the `header` and `footer` slots add content above and below
 | `success` | Success (green) background |
 
 ```vue
+<script setup lang="ts">
+import { Tabs, TabsList, TabsTrigger, TabsContent } from 'brutx-ui-vue'
+</script>
+
 <template>
-    <TabsTrigger value="tab" variant="primary">Primary variant</TabsTrigger>
+    <Tabs default-value="summary">
+        <TabsList>
+            <TabsTrigger value="summary" variant="primary">Summary</TabsTrigger>
+            <TabsTrigger value="details">Details</TabsTrigger>
+        </TabsList>
+        <TabsContent value="summary">Project overview</TabsContent>
+        <TabsContent value="details">Project details</TabsContent>
+    </Tabs>
 </template>
 ```
 

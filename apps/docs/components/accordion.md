@@ -5,7 +5,7 @@ description: 折叠面板组件，用于在一个垂直堆叠的列表中展示�
 
 # Accordion 折叠面板
 
-可折叠的面板列表，适用于展示常见问题解答（FAQ）、详细条款或分步信息折叠。基于 Radix Vue 无头原语构建，支持多种粗野主义视觉变体。
+可折叠的面板列表，适用于展示常见问题解答（FAQ）、详细条款或分步信息折叠。基于 reka-ui 无头原语构建，支持多种粗野主义视觉变体。
 
 ## 预览
 
@@ -54,11 +54,17 @@ import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from 'br
 | `interactive` | 悬停时增强阴影与高亮，标题栏和面板保持原位 |
 
 ```vue
+<script setup lang="ts">
+import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from 'brutx-ui-vue'
+</script>
+
 <template>
-    <AccordionItem value="item" variant="interactive">
-        <AccordionTrigger>交互式折叠子项</AccordionTrigger>
-        <AccordionContent>悬停时增强阴影，展开时标题栏保持原位。</AccordionContent>
-    </AccordionItem>
+    <Accordion type="single" collapsible>
+        <AccordionItem value="details" variant="interactive">
+            <AccordionTrigger>查看详情</AccordionTrigger>
+            <AccordionContent>悬停或聚焦标题即可查看交互效果。</AccordionContent>
+        </AccordionItem>
+    </Accordion>
 </template>
 ```
 

@@ -1,164 +1,104 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { reactive, ref } from 'vue'
 import { Pagination } from 'brutx-ui-vue'
+import { useI18n } from '@/theme/lib/i18n'
 
-const currentPage = ref(1)
-const currentPageLarge = ref(5)
-const currentPageNoNumbers = ref(3)
-const currentPageRounded = ref(4)
-const currentPageMinimal = ref(7)
-const currentPageJump = ref(10)
-const jumpMessage = ref('')
-const currentPageLayout = ref(1)
-const currentPageLayoutPageSize = ref(10)
-
-function handleJump() {
-    const input = window.prompt('跳转到第几页？', String(currentPageJump.value))
-    if (input !== null) {
-        const page = Number(input)
-        if (Number.isFinite(page) && page >= 1 && page <= 50) {
-            currentPageJump.value = page
-            jumpMessage.value = `已跳转到第 ${page} 页`
-        } else {
-            jumpMessage.value = '请输入 1-50 之间的有效页码'
-        }
-    }
-}
+const { text } = useI18n()
+const TOTAL_PAGES = 20
+const INITIAL_PAGE = 5
+const JUMP_PAGES = 50
+const ITEM_COUNT = 100
+const BASIC_PAGES = 3
+const basicPage = ref(1)
+const jumpPage = ref(10)
+const layoutPage = ref(1)
+const pageSize = ref(10)
+const middlePage = Math.ceil(JUMP_PAGES / 2)
+const pageLayout = 'prev, pager, next'
+const compare = reactive([
+    {
+        title: text('按钮样式', 'Button styles'),
+        rows: [
+            { label: text('默认', 'Default'), props: { variant: 'default' as const } },
+            { label: text('圆角', 'Rounded'), props: { variant: 'rounded' as const } },
+            { label: text('极简', 'Minimal'), props: { variant: 'minimal' as const } },
+        ],
+    },
+    {
+        title: text('尺寸', 'Sizes'),
+        rows: [
+            { label: text('小号', 'Small'), props: { size: 'sm' as const } },
+            { label: text('标准', 'Regular'), props: { size: 'default' as const } },
+            { label: text('大号', 'Large'), props: { size: 'lg' as const } },
+        ],
+    },
+    {
+        title: text('相邻页码', 'Sibling pages'),
+        rows: [0, 1, 2].map(count => ({
+            label: text(`每侧 ${count} 页`, `${count} per side`), props: { siblingCount: count },
+        })),
+    },
+    {
+        title: text('首末页与页码', 'Page controls'),
+        rows: [
+            { label: text('显示首末页按钮', 'First and last buttons'), props: { showFirstLast: true } },
+            { label: text('仅单步翻页', 'Single-step arrows'), props: { showFirstLast: false } },
+            { label: text('显示页码', 'Page numbers'), props: { showPageNumbers: true } },
+            { label: text('当前页与总页数', 'Current and total pages'), props: { showPageNumbers: false } },
+        ],
+    },
+].map(group => ({
+    title: group.title,
+    rows: group.rows.map(row => ({ ...row, page: INITIAL_PAGE })),
+})))
 </script>
 
 <template>
-    <div class="space-y-8 max-w-full overflow-x-auto">
+    <div class="w-full min-w-0 space-y-8 wrap-anywhere">
         <div>
-            <h3 class="text-sm font-black mb-3">基础用法</h3>
-            <Pagination
-                v-model="currentPage"
-                :total-pages="3"
-            />
+            <h3 class="mb-3 text-sm font-black">{{ text('基础用法', 'Basic pagination') }}</h3>
+            <Pagination v-model="basicPage" :total-pages="BASIC_PAGES" :layout="pageLayout" :aria-label="text('基础分页', 'Basic pagination')" />
         </div>
-
-        <div>
-            <h3 class="text-sm font-black mb-3">变体：默认 / 圆角 / 极简</h3>
-            <div class="space-y-4">
+        <section v-for="group in compare" :key="group.title" class="space-y-5">
+            <h3 class="text-sm font-black">{{ group.title }}</h3>
+            <div v-for="row in group.rows" :key="row.label" class="space-y-2">
+                <p class="text-xs font-bold text-brutal-muted-foreground">{{ row.label }}</p>
                 <Pagination
-                    v-model="currentPageLarge"
-                    :total-pages="20"
-                    variant="default"
-                />
-                <Pagination
-                    v-model="currentPageRounded"
-                    :total-pages="20"
-                    variant="rounded"
-                    style="--radius-brutal: 8px; --brutal-radius: 8px;"
-                />
-                <Pagination
-                    v-model="currentPageMinimal"
-                    :total-pages="20"
-                    variant="minimal"
+                    v-model="row.page"
+                    v-bind="row.props"
+                    :total-pages="TOTAL_PAGES"
+                    :layout="pageLayout"
+                    :aria-label="row.label"
+                    :class="'variant' in row.props && row.props.variant === 'rounded' ? '[--brutal-radius:var(--radius-lg)]' : undefined"
                 />
             </div>
-        </div>
-
-        <div>
-            <h3 class="text-sm font-black mb-3">尺寸：小 / 默认 / 大</h3>
-            <div class="space-y-4">
-                <Pagination
-                    v-model="currentPageLarge"
-                    :total-pages="20"
-                    size="sm"
-                />
-                <Pagination
-                    v-model="currentPageLarge"
-                    :total-pages="20"
-                    size="default"
-                />
-                <Pagination
-                    v-model="currentPageLarge"
-                    :total-pages="20"
-                    size="lg"
-                />
-            </div>
-        </div>
-
-        <div>
-            <h3 class="text-sm font-black mb-3">siblingCount（相邻页码数）</h3>
-            <div class="space-y-4">
-                <Pagination
-                    v-model="currentPageLarge"
-                    :total-pages="20"
-                    :sibling-count="0"
-                />
-                <Pagination
-                    v-model="currentPageLarge"
-                    :total-pages="20"
-                    :sibling-count="1"
-                />
-                <Pagination
-                    v-model="currentPageLarge"
-                    :total-pages="20"
-                    :sibling-count="2"
-                />
-            </div>
-        </div>
-
-        <div>
-            <h3 class="text-sm font-black mb-3">showFirstLast（首页/末页按钮）</h3>
-            <div class="space-y-4">
-                <Pagination
-                    v-model="currentPageLarge"
-                    :total-pages="20"
-                    :show-first-last="true"
-                />
-                <Pagination
-                    v-model="currentPageLarge"
-                    :total-pages="20"
-                    :show-first-last="false"
-                />
-            </div>
-        </div>
-
-        <div>
-            <h3 class="text-sm font-black mb-3">showPageNumbers（页码显示模式）</h3>
-            <div class="space-y-4">
-                <Pagination
-                    v-model="currentPageNoNumbers"
-                    :total-pages="20"
-                    :show-page-numbers="true"
-                />
-                <Pagination
-                    v-model="currentPageNoNumbers"
-                    :total-pages="20"
-                    :show-page-numbers="false"
-                />
-            </div>
-        </div>
-
-        <div>
-            <h3 class="text-sm font-black mb-3">自定义布局与快速跳转（Jumper）</h3>
-            <p class="text-xs opacity-70 mb-3 leading-relaxed">
-                通过配置 <span class="font-mono font-black">layout</span> 属性，可以自由排列：总条数（total）、每页条数（sizes）、上一页（prev）、页码（pager）、下一页（next）和快速跳转（jumper）。
-            </p>
-            <div class="space-y-4">
-                <Pagination
-                    v-model="currentPageLayout"
-                    v-model:page-size="currentPageLayoutPageSize"
-                    :total="100"
-                    layout="total, sizes, prev, pager, next, jumper"
-                />
-            </div>
-        </div>
-
-        <div>
-            <h3 class="text-sm font-black mb-3">可点击省略号（jump 事件）</h3>
-            <p class="text-xs opacity-70 mb-3 leading-relaxed">
-                点击省略号 <span class="font-mono font-black">•••</span> 触发 jump 事件，弹出输入框直接跳转到目标页码。
+        </section>
+        <div class="space-y-3">
+            <h3 class="text-sm font-black">{{ text('每页条数与快速跳转', 'Page size and quick jump') }}</h3>
+            <p class="text-xs text-brutal-muted-foreground">
+                {{ text('点击省略号可聚焦跳页框。输入页码，按回车跳转。', 'Select an ellipsis to focus the page field. Enter a page number and press Enter.') }}
             </p>
             <Pagination
-                v-model="currentPageJump"
-                :total-pages="50"
-                :sibling-count="1"
-                @jump="handleJump"
+                v-model="layoutPage"
+                v-model:page-size="pageSize"
+                :total="ITEM_COUNT"
+                layout="total, sizes, prev, pager, next, jumper"
+                :aria-label="text('快速跳转', 'Quick jump')"
             />
-            <p v-if="jumpMessage" class="text-xs font-bold mt-3 opacity-70">{{ jumpMessage }}</p>
+        </div>
+        <div class="space-y-3">
+            <h3 class="text-sm font-black">{{ text('自定义省略号操作', 'Custom ellipsis action') }}</h3>
+            <p class="text-xs text-brutal-muted-foreground">
+                {{ text(`点击省略号跳到中间页（第 ${middlePage} 页）。`, `Select an ellipsis to go to the middle page (page ${middlePage}).`) }}
+            </p>
+            <Pagination
+                v-model="jumpPage"
+                :total-pages="JUMP_PAGES"
+                :layout="pageLayout"
+                :aria-label="text('跳到中间页', 'Jump to the middle page')"
+                @jump="jumpPage = middlePage"
+            />
+            <p role="status" class="text-center text-sm font-bold">{{ text(`当前第 ${jumpPage} 页`, `Current page ${jumpPage}`) }}</p>
         </div>
     </div>
 </template>

@@ -20,37 +20,28 @@ description: 多步骤进度指示组件，支持水平与垂直方向，完成/
 ## 用法
 
 ```vue
-<script setup>
-import { Stepper } from 'brutx-ui-vue'
-import type { StepperStep } from 'brutx-ui-vue'
+<script setup lang="ts">
 import { ref } from 'vue'
+import { Button, Stepper, type StepperStep } from 'brutx-ui-vue'
 
 const steps: StepperStep[] = [
-    { id: 1, title: '基本信息', description: '填写账户资料' },
-    { id: 2, title: '安全设置', description: '设置密码' },
-    { id: 3, title: '完成', description: '注册成功' },
+    { id: 1, title: '账户', description: '填写资料' },
+    { id: 2, title: '安全', description: '设置密码' },
+    { id: 3, title: '完成', description: '确认信息' },
 ]
-
 const current = ref(0)
 </script>
 
 <template>
-    <!-- 水平步骤条 -->
     <Stepper v-model="current" :steps="steps" orientation="horizontal" />
-
-    <!-- 垂直步骤条（支持内容插槽） -->
     <Stepper v-model="current" :steps="steps" orientation="vertical">
-        <template #step-1>
-            <p class="text-sm">在此填写第一步的内容...</p>
-        </template>
-        <template #step-2>
-            <p class="text-sm">在此填写第二步的内容...</p>
-        </template>
+        <template #step-1><p>填写账户资料。</p></template>
+        <template #step-2><p>设置登录选项。</p></template>
     </Stepper>
-
-    <!-- 导航按钮 -->
-    <button :disabled="current === 0" @click="current--">上一步</button>
-    <button :disabled="current === steps.length - 1" @click="current++">下一步</button>
+    <div class="flex flex-wrap gap-3">
+        <Button type="button" :disabled="current === 0" @click="current--">上一步</Button>
+        <Button type="button" :disabled="current === steps.length - 1" @click="current++">下一步</Button>
+    </div>
 </template>
 ```
 
@@ -59,7 +50,21 @@ const current = ref(0)
 设置 `clickable` 为 `false` 可禁用步骤点的点击跳转，仅作展示用。
 
 ```vue
-<Stepper v-model="current" :steps="steps" :clickable="false" />
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Stepper, type StepperStep } from 'brutx-ui-vue'
+
+const steps: StepperStep[] = [
+    { id: 1, title: '账户', description: '填写资料' },
+    { id: 2, title: '安全', description: '设置密码' },
+    { id: 3, title: '完成', description: '确认信息' },
+]
+const current = ref(0)
+</script>
+
+<template>
+    <Stepper :model-value="current" :steps="steps" :clickable="false" />
+</template>
 ```
 
 ## 变体
@@ -73,7 +78,21 @@ const current = ref(0)
 | `accent` | 强调色（黄色）背景 |
 
 ```vue
-<Stepper v-model="current" :steps="steps" variant="accent" />
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Stepper, type StepperStep } from 'brutx-ui-vue'
+
+const steps: StepperStep[] = [
+    { id: 1, title: '账户', description: '填写资料' },
+    { id: 2, title: '安全', description: '设置密码' },
+    { id: 3, title: '完成', description: '确认信息' },
+]
+const current = ref(0)
+</script>
+
+<template>
+    <Stepper v-model="current" :steps="steps" variant="accent" />
+</template>
 ```
 
 ## 尺寸
@@ -87,7 +106,21 @@ const current = ref(0)
 | `lg` | 大尺寸节点 |
 
 ```vue
-<Stepper v-model="current" :steps="steps" size="lg" />
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Stepper, type StepperStep } from 'brutx-ui-vue'
+
+const steps: StepperStep[] = [
+    { id: 1, title: '账户', description: '填写资料' },
+    { id: 2, title: '安全', description: '设置密码' },
+    { id: 3, title: '完成', description: '确认信息' },
+]
+const current = ref(0)
+</script>
+
+<template>
+    <Stepper v-model="current" :steps="steps" size="lg" />
+</template>
 ```
 
 ## 数据类型
@@ -142,26 +175,24 @@ import type { StepperStep } from 'brutx-ui-vue'
 实例方法和只读状态见上方 API 参考。通过 `ref` 调用实例方法：
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
-import { Stepper } from 'brutx-ui-vue'
+import { Button, Stepper, type StepperStep } from 'brutx-ui-vue'
 
-const stepperRef = ref(null)
+const steps: StepperStep[] = [
+    { id: 1, title: '账户', description: '填写资料' },
+    { id: 2, title: '安全', description: '设置密码' },
+    { id: 3, title: '完成', description: '确认信息' },
+]
 const current = ref(0)
-const steps = [...]
-
-function handleNext() {
-    stepperRef.value?.nextStep()
-}
-
-function handleBack() {
-    stepperRef.value?.previousStep()
-}
+const stepper = ref<InstanceType<typeof Stepper>>()
 </script>
 
 <template>
-    <Stepper ref="stepperRef" v-model="current" :steps="steps" />
-    <button @click="handleBack" :disabled="stepperRef?.isFirstStep">上一步</button>
-    <button @click="handleNext" :disabled="stepperRef?.isLastStep">下一步</button>
+    <Stepper ref="stepper" v-model="current" :steps="steps" />
+    <div class="flex flex-wrap gap-3">
+        <Button type="button" :disabled="stepper?.isFirstStep" @click="stepper?.previousStep()">上一步</Button>
+        <Button type="button" :disabled="stepper?.isLastStep" @click="stepper?.nextStep()">下一步</Button>
+    </div>
 </template>
 ```

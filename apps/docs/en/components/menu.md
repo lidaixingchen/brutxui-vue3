@@ -74,12 +74,20 @@ const active = ref('home')
 Set `router` to `true` to auto-push routes on click. If `route` prop is not explicitly specified on a `MenuItem`, its `index` attribute will be used as the target path. The menu updates its highlight after successful navigation and keeps the current highlight while navigation is pending or fails. The `select` event fires when the user activates an item.
 
 ```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Menu, MenuItem } from 'brutx-ui-vue'
+
+const active = ref('/home')
+</script>
+
 <template>
-    <Menu router default-active="/home" mode="vertical">
+    <Menu router default-active="/home" mode="vertical" @select="value => active = value">
         <MenuItem index="/home">Home</MenuItem>
         <MenuItem index="/users" :route="{ name: 'UsersList' }">Users</MenuItem>
         <MenuItem index="/settings">Settings</MenuItem>
     </Menu>
+    <p role="status">Selected {{ active }}</p>
 </template>
 ```
 

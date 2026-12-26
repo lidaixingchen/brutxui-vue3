@@ -59,20 +59,23 @@ import {
 When there are many page levels, use `BreadcrumbEllipsis` to collapse less important intermediate pages. It is a **purely presentational ellipsis indicator** (`role="presentation"`, no interactive semantics); wrap it with a `DropdownMenu` or similar trigger if click-to-expand behavior is needed.
 
 ```vue
+<script setup lang="ts">
+import { Breadcrumb, BreadcrumbList, BreadcrumbItem, BreadcrumbLink, BreadcrumbPage, BreadcrumbSeparator, BreadcrumbEllipsis } from 'brutx-ui-vue'
+</script>
+
 <template>
     <Breadcrumb>
         <BreadcrumbList>
             <BreadcrumbItem>
-                <BreadcrumbLink href="#">Home</BreadcrumbLink>
+                <BreadcrumbLink href="/">Home</BreadcrumbLink>
             </BreadcrumbItem>
             <BreadcrumbSeparator />
             <BreadcrumbItem>
-                <!-- Collapsed ellipsis indicator (presentational, non-interactive) -->
                 <BreadcrumbEllipsis />
             </BreadcrumbItem>
             <BreadcrumbSeparator />
             <BreadcrumbItem>
-                <BreadcrumbPage>Current Page</BreadcrumbPage>
+                <BreadcrumbPage>Current page</BreadcrumbPage>
             </BreadcrumbItem>
         </BreadcrumbList>
     </Breadcrumb>

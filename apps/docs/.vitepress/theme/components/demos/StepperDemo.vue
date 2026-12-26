@@ -1,26 +1,32 @@
 <script setup lang="ts">
+import { useI18n } from '@/theme/lib/i18n'
 import { ref } from 'vue'
 import { Button, Stepper } from 'brutx-ui-vue'
 import type { StepperStep } from 'brutx-ui-vue'
 
+const { text } = useI18n()
+
 const steps: StepperStep[] = [
-    { id: 1, title: '账户信息', description: '填写基本资料' },
-    { id: 2, title: '安全设置', description: '设置密码与验证' },
-    { id: 3, title: '偏好配置', description: '个性化设置' },
-    { id: 4, title: '完成', description: '注册成功' },
+    { id: 1, title: text('账户信息', 'Account'), description: text('填写基本资料', 'Add your details') },
+    { id: 2, title: text('安全设置', 'Security'), description: text('设置密码与验证', 'Choose a password') },
+    { id: 3, title: text('偏好配置', 'Preferences'), description: text('个性化设置', 'Set your preferences') },
+    { id: 4, title: text('完成', 'Finish'), description: text('注册成功', 'Account ready') },
 ]
 
 const current = ref(0)
+const vertical = ref(0)
+const accent = ref(0)
+const large = ref(0)
+const readOnlyStep = 1
 
 function prev() { if (current.value > 0) current.value-- }
 function next() { if (current.value < steps.length - 1) current.value++ }
 </script>
 
 <template>
-    <div class="@container flex flex-col gap-6 w-full max-w-2xl mx-auto">
-        <!-- 水平步骤条 -->
+    <div class="@container min-w-0 wrap-anywhere flex flex-col gap-6 w-full max-w-2xl mx-auto">
         <div class="border-3 border-brutal shadow-brutal rounded-brutal p-3 @sm:p-5 bg-brutal-bg">
-            <p class="text-xs font-bold text-brutal-muted-foreground mb-4 uppercase tracking-widest">水平</p>
+            <p class="text-xs font-bold text-brutal-muted-foreground mb-4 uppercase tracking-widest">{{ text('水平', 'Horizontal') }}</p>
             <Stepper v-model="current" :steps="steps" orientation="horizontal" />
 
             <div class="mt-6 flex flex-wrap justify-between gap-3">
@@ -31,7 +37,7 @@ function next() { if (current.value < steps.length - 1) current.value++ }
                     :disabled="current === 0"
                     @click="prev"
                 >
-                    <span aria-hidden="true" class="rtl:rotate-180">←</span> 上一步
+                    <span aria-hidden="true" class="rtl:rotate-180">←</span> {{ text('上一步', 'Back') }}
                 </Button>
                 <Button
                     variant="primary"
@@ -40,33 +46,29 @@ function next() { if (current.value < steps.length - 1) current.value++ }
                     :disabled="current === steps.length - 1"
                     @click="next"
                 >
-                    下一步 <span aria-hidden="true" class="rtl:rotate-180">→</span>
+                    {{ text('下一步', 'Next') }} <span aria-hidden="true" class="rtl:rotate-180">→</span>
                 </Button>
             </div>
         </div>
 
-        <!-- 垂直步骤条 -->
         <div class="border-3 border-brutal shadow-brutal rounded-brutal p-3 @sm:p-5 bg-brutal-bg">
-            <p class="text-xs font-bold text-brutal-muted-foreground mb-4 uppercase tracking-widest">垂直</p>
-            <Stepper v-model="current" :steps="steps" orientation="vertical" />
+            <p class="text-xs font-bold text-brutal-muted-foreground mb-4 uppercase tracking-widest">{{ text('垂直', 'Vertical') }}</p>
+            <Stepper v-model="vertical" :steps="steps" orientation="vertical" />
         </div>
 
-        <!-- 变体 -->
         <div class="border-3 border-brutal shadow-brutal rounded-brutal p-3 @sm:p-5 bg-brutal-bg">
-            <p class="text-xs font-bold text-brutal-muted-foreground mb-4 uppercase tracking-widest">变体 (accent)</p>
-            <Stepper v-model="current" :steps="steps" orientation="horizontal" variant="accent" />
+            <p class="text-xs font-bold text-brutal-muted-foreground mb-4 uppercase tracking-widest">{{ text('变体 (accent)', 'Accent') }}</p>
+            <Stepper v-model="accent" :steps="steps" orientation="horizontal" variant="accent" />
         </div>
 
-        <!-- 尺寸 -->
         <div class="border-3 border-brutal shadow-brutal rounded-brutal p-3 @sm:p-5 bg-brutal-bg">
-            <p class="text-xs font-bold text-brutal-muted-foreground mb-4 uppercase tracking-widest">尺寸 (lg)</p>
-            <Stepper v-model="current" :steps="steps" orientation="horizontal" size="lg" />
+            <p class="text-xs font-bold text-brutal-muted-foreground mb-4 uppercase tracking-widest">{{ text('尺寸 (lg)', 'Large') }}</p>
+            <Stepper v-model="large" :steps="steps" orientation="horizontal" size="lg" />
         </div>
 
-        <!-- 不可点击 -->
         <div class="border-3 border-brutal shadow-brutal rounded-brutal p-3 @sm:p-5 bg-brutal-bg">
-            <p class="text-xs font-bold text-brutal-muted-foreground mb-4 uppercase tracking-widest">不可点击</p>
-            <Stepper v-model="current" :steps="steps" orientation="horizontal" :clickable="false" />
+            <p class="text-xs font-bold text-brutal-muted-foreground mb-4 uppercase tracking-widest">{{ text('不可点击', 'Read-only') }}</p>
+            <Stepper :model-value="readOnlyStep" :steps="steps" orientation="horizontal" :clickable="false" />
         </div>
     </div>
 </template>
