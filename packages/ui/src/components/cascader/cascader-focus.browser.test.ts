@@ -196,6 +196,31 @@ describe('Cascader 可见焦点身份', () => {
         expect(document.activeElement).toBe(checkbox)
     })
 
+    it('滚动补发的同坐标指针事件保留浏览状态，移动鼠标后可以重新选值', async () => {
+        const options = Array.from({ length: STATION_COUNT }, (_, value) => ({ label: `车站 ${value}`, value }))
+        const model = ref<CascaderValue[][]>([])
+        mounted = mount(createFixture(ref(options), model))
+        const trigger = await openWithKeyboard(options.length)
+        await userEvent.keyboard('{ArrowDown}')
+        const first = findRow(options[0]!.label)
+        const { left, top, width, height } = first.getBoundingClientRect()
+        const clientX = left + width / 2
+        const move = (row: HTMLElement, x: number) => row.dispatchEvent(new PointerEvent('pointermove', {
+            pointerType: 'mouse', bubbles: true, clientX: x, clientY: top + height / 2,
+        }))
+        move(first, clientX)
+        await userEvent.keyboard('{PageDown}')
+        const current = document.elementFromPoint(clientX, top + height / 2)!.closest<HTMLElement>('[role="option"]')!
+        expect(current).not.toBe(first)
+        move(current, clientX)
+        await userEvent.keyboard('{Enter}')
+        expect(model.value).toEqual([])
+        expect(trigger.hasAttribute('aria-activedescendant')).toBe(false)
+        move(current, left + width / 4)
+        await nextTick()
+        expect(trigger.getAttribute('aria-activedescendant')).toBe(current.id)
+    })
+
     it('触摸移动和轻触产生的兼容鼠标事件保持原点击目标', async () => {
         const options = [{ label: '地区', value: 'area', children: [{ label: '站点', value: 'station' }] }]
         mounted = mount(Cascader, { props: { options } })
@@ -352,6 +377,72 @@ describe('Cascader 可见焦点身份', () => {
         await commands.pressPrimaryPointer()
         await commands.releasePrimaryPointer()
         expect(picked.value).toEqual([clippedIndex])
+    })
+
+    it.each(['PageDown', 'scroll'])('%s 浏览子列后从可见的可用项接续，回车只勾选当前高亮', async action => {
+        const children = Array.from({ length: STATION_COUNT }, (_, index) => ({
+            label: `站点 ${index}`,
+            value: index,
+            disabled: index === 0 || index === STATION_COUNT - 1,
+        }))
+        const model = ref<CascaderValue[][]>([])
+        const options = ref([{ value: 'line', label: '线路', children }])
+        mounted = mount(createFixture(options, model))
+        const trigger = await openWithKeyboard(1)
+        await userEvent.keyboard('{ArrowDown}{ArrowRight}')
+        const first = findRow(children[1]!.label)
+        const column = first.parentElement!
+        const active = () => trigger.getAttribute('aria-activedescendant')
+        expect(active()).toBe(first.id)
+        if (action === 'scroll') {
+            column.scrollTop = column.clientHeight
+            await expect.poll(active).toBeNull()
+        } else {
+            await userEvent.keyboard('{PageDown}')
+        }
+        await userEvent.keyboard('{Enter}')
+        expect(active()).toBeNull()
+        expect(model.value).toEqual([])
+        expect(column.scrollTop).toBeGreaterThan(0)
+        options.value[0]!.children = [...children, { value: children.length, label: '终点', disabled: true }]
+        await nextTick()
+        await userEvent.keyboard('{Enter}')
+        expect(active()).toBeNull()
+        expect(model.value).toEqual([])
+        const top = column.getBoundingClientRect().top
+        const next = Array.from(column.querySelectorAll<HTMLElement>('[role="option"]:not([data-disabled])'))
+            .find(row => row.getBoundingClientRect().top >= top)!
+        await userEvent.keyboard('{ArrowDown}')
+        expect(active()).toBe(next.id)
+        await userEvent.keyboard('{Home}')
+        expect(active()).toBe(first.id)
+        const last = children.at(-2)!
+        await userEvent.keyboard('{End}')
+        expect(active()).toBe(findRow(last.label).id)
+        await userEvent.keyboard('{PageUp}{Enter}')
+        expect(active()).toBeNull()
+        expect(model.value).toEqual([])
+        await userEvent.keyboard('{End}{Enter}')
+        expect(model.value).toEqual([['line', last.value]])
+        expect(document.activeElement).toBe(trigger)
+    })
+
+    it('整列禁用时可以翻页和跳到首尾阅读', async () => {
+        const options = Array.from({ length: STATION_COUNT }, (_, value) => ({
+            label: `站点 ${value}`, value, disabled: true,
+        }))
+        const model = ref<CascaderValue[][]>([])
+        mounted = mount(createFixture(ref(options), model))
+        const trigger = await openWithKeyboard(options.length)
+        const column = findRow(options[0]!.label).parentElement!
+        await userEvent.keyboard('{PageDown}')
+        expect(column.scrollTop).toBeGreaterThan(0)
+        await userEvent.keyboard('{Home}')
+        expect(column.scrollTop).toBe(0)
+        await userEvent.keyboard('{End}{Enter}')
+        expect(column.scrollTop + column.clientHeight).toBe(column.scrollHeight)
+        expect(trigger.hasAttribute('aria-activedescendant')).toBe(false)
+        expect(model.value).toEqual([])
     })
 
     it('方向键滚动长选项列并通过角色暴露级联选择状态', async () => {

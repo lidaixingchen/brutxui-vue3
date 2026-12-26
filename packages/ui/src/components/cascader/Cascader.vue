@@ -9,8 +9,9 @@ import Checkbox from '../checkbox/Checkbox.vue'
 import { cn } from '@/lib/utils'
 import { selectionClearSlotClasses, clearableTextClasses } from '@/lib/clearable-trigger-variants'
 import { floatingContentSideOffsets, selectionMessageClasses } from '@/lib/floating-content-variants'
-import { pageSelectionMessage } from '@/lib/option-viewport'
+import { enabledOptionSelector, firstVisibleIndex, isOptionOutsideViewport, pageSelectionMessage, scrollOptionPage } from '@/lib/option-viewport'
 import { canHandleSelectionKey } from '@/lib/selection-keyboard'
+import { isStationaryPointer, observePointerPosition } from '@/lib/pointer-position'
 import { observeViewportResize } from '@/lib/overlay-layer'
 import { useElementRtl } from '@/lib/element-direction'
 import { getTreeNavigationKey } from '@/lib/tree-focus'
@@ -113,6 +114,7 @@ const activePath = ref<CascaderValue[]>([])
 const activeColumnIndex = ref(0)
 // Focused item index inside the active column
 const activeItemIndex = ref(-1)
+let browsing = false
 const triggerFocusVisible = ref(false)
 const focusVisibleOptionPath = ref<CascaderValue[]>()
 const triggerRef = ref<HTMLButtonElement | null>(null)
@@ -225,7 +227,8 @@ function handleTriggerKeyDown(event: KeyboardEvent) {
     if (!canHandleSelectionKey(event, open.value ? 'panel' : 'trigger')) return
     triggerFocusVisible.value = (event.currentTarget as HTMLElement).matches(':focus-visible')
     handleKeyDown(event)
-    if (!event.defaultPrevented || !event.key.startsWith('Arrow')) return
+    const movesOption = event.key.startsWith('Arrow') || event.key === 'Home' || event.key === 'End'
+    if (!event.defaultPrevented || !movesOption) return
 
     const column = activeColumnIndex.value
     const option = activeDescendantId.value
@@ -278,6 +281,9 @@ function findNearestEnabledIndex(options: CascaderOption[], preferredIndex: numb
 
 function reconcileActiveItem() {
     if (!open.value) return
+    // 浏览中的列仍存在时，异步追加选项应保留浏览位置和空高亮。
+    if (browsing && columns.value[activeColumnIndex.value]?.length) return
+    browsing = false
     if (activePath.value.length === 0) {
         restoreActiveSelection()
         return
@@ -554,25 +560,28 @@ function revealActiveOption(index: number, optionId: string | undefined) {
 }
 
 watch([columnsRef, activeColumnIndex, rtl], ([, index]) => revealColumn(index), { flush: 'post' })
+let revealFrame: number | undefined
 watch([columnsRef, open], ([rail, isOpen], _, onCleanup) => {
     const view = rail?.ownerDocument.defaultView
     if (!isOpen || !rail || !view) return
     // 等浮层写入可用宽度后再定位，长名称换行会同时改变活动项的纵向位置。
-    let frame: number | undefined
     const scheduleReveal = () => {
-        if (frame !== undefined) return
+        if (revealFrame !== undefined) return
         const option = activeDescendantId.value
-        frame = view.requestAnimationFrame(() => {
-            frame = undefined
+        revealFrame = view.requestAnimationFrame(() => {
+            revealFrame = undefined
             revealColumn(activeColumnIndex.value)
             if (option === activeDescendantId.value) revealActiveOption(activeColumnIndex.value, option)
         })
     }
     if (activeDescendantId.value) scheduleReveal()
     const stop = observeViewportResize(rail, scheduleReveal)
+    const releasePointer = observePointerPosition(rail.ownerDocument)
     onCleanup(() => {
+        releasePointer()
         stop()
-        if (frame !== undefined) view.cancelAnimationFrame(frame)
+        if (revealFrame !== undefined) view.cancelAnimationFrame(revealFrame)
+        revealFrame = undefined
     })
 }, { flush: 'post' })
 
@@ -587,6 +596,7 @@ const displayText = useSelectionDisplayText({
 })
 
 function setActiveItem(option: CascaderOption, colIdx: number, expand = true) {
+    browsing = false
     activeColumnIndex.value = colIdx
     const currentColumnOptions = columns.value[colIdx] || []
     activeItemIndex.value = findOptionIndex(currentColumnOptions, option.value)
@@ -609,8 +619,8 @@ function hasPreviewSpace(colIdx: number) {
 }
 
 function handlePointerMove(event: PointerEvent, option: CascaderOption, colIdx: number, itemIdx: number) {
-    // 横向滚动会改变指针下方的选项，只有指针移动才更新悬停路径。
-    if (event.pointerType === 'touch' || event.buttons || option.disabled || isCurrentOption(option, colIdx, itemIdx)) return
+    if (event.pointerType === 'touch' || event.buttons || isStationaryPointer(event)) return
+    if (option.disabled || isCurrentOption(option, colIdx, itemIdx)) return
     setActiveItem(option, colIdx, !option.children?.length || hasPreviewSpace(colIdx))
 }
 
@@ -660,6 +670,7 @@ const { showClear, handleClear } = useClearableSelection<CascaderValue[] | Casca
 })
 
 function restoreActiveSelection() {
+    browsing = false
     const selection = resolvedSelections.value[0]
     activePath.value = selection ? [...selection.path] : []
     activeColumnIndex.value = selection ? selection.path.length - 1 : 0
@@ -681,7 +692,38 @@ watch(open, (isOpen) => {
     }
 })
 
-// Keyboard navigation events handling
+function handleColumnScroll(event: Event, columnIndex: number) {
+    // 窗口变化引起的换行与滚动由同一帧内的活动项定位处理。
+    if (columnIndex !== activeColumnIndex.value || revealFrame !== undefined) return
+    const column = event.currentTarget as HTMLElement
+    const current = activeItemIndex.value >= 0 && column.children.item(activeItemIndex.value)
+    if (current && !isOptionOutsideViewport(column, current)) return
+    browseColumn()
+}
+
+function browseColumn() {
+    // 保留展开路径和其他列的位置，滚出视野的选项不再响应回车。
+    activeItemIndex.value = -1
+    browsing = true
+}
+
+function moveInColumn(options: CascaderOption[], column: Element | null | undefined, down: boolean) {
+    if (browsing && column) {
+        const rows = Array.from(column.children)
+        const enabled = rows.filter(row => row.matches(enabledOptionSelector))
+        if (!down) enabled.reverse()
+        const next = enabled[firstVisibleIndex(column, enabled, down)]
+        return next ? rows.indexOf(next) : -1
+    }
+    const direction = down ? 1 : -1
+    const start = activeItemIndex.value < 0 ? (down ? -1 : options.length) : activeItemIndex.value
+    for (let step = 1; step <= options.length; step++) {
+        const index = (start + direction * step + options.length) % options.length
+        if (!options[index]!.disabled) return index
+    }
+    return -1
+}
+
 function handleKeyDown(e: KeyboardEvent) {
     if (props.disabled) return
     
@@ -696,44 +738,37 @@ function handleKeyDown(e: KeyboardEvent) {
     const currentColumnOptions = columns.value[activeColumnIndex.value] || []
     if (currentColumnOptions.length === 0) return pageSelectionMessage(e, emptyRef.value)
 
-    // 从当前项沿指定方向查找下一个非 disabled 项（循环）；
-    // 全列无可用项时返回 -1：清除高亮（aria-activedescendant 回到 undefined，
-    // 焦点保持在触发按钮），避免按键后高亮与 activePath 均无变化的「无响应」观感
-    const findNavigableIndex = (direction: 1 | -1): number => {
-        const len = currentColumnOptions.length
-        if (len === 0) return -1
-        const start = activeItemIndex.value === -1
-            ? (direction === 1 ? -1 : len)
-            : activeItemIndex.value
-        for (let step = 1; step <= len; step++) {
-            const candidateIdx = (start + direction * step + len) % len
-            const candidate = currentColumnOptions[candidateIdx]
-            if (candidate && !candidate.disabled) return candidateIdx
-        }
-        return -1
-    }
-
-    switch (getTreeNavigationKey(e.key, rtl.value)) {
-        case 'ArrowDown': {
+    const column = columnsRef.value?.children.item(activeColumnIndex.value)
+    const key = getTreeNavigationKey(e.key, rtl.value)
+    switch (key) {
+        case 'PageUp':
+        case 'PageDown': {
             e.preventDefault()
-            activeItemIndex.value = findNavigableIndex(1)
-            if (activeItemIndex.value >= 0) {
-                const activeVal = currentColumnOptions[activeItemIndex.value].value
-                activePath.value = [...activePath.value.slice(0, activeColumnIndex.value), activeVal]
-            }
+            if (column && scrollOptionPage(column, key)) browseColumn()
             break
         }
+        case 'Home':
+        case 'End':
+        case 'ArrowDown':
         case 'ArrowUp': {
             e.preventDefault()
-            activeItemIndex.value = findNavigableIndex(-1)
-            if (activeItemIndex.value >= 0) {
-                const activeVal = currentColumnOptions[activeItemIndex.value].value
-                activePath.value = [...activePath.value.slice(0, activeColumnIndex.value), activeVal]
+            const jump = e.key === 'Home' || e.key === 'End'
+            const down = e.key === 'ArrowDown' || e.key === 'Home'
+            const index = jump
+                ? findNearestEnabledIndex(currentColumnOptions, down ? 0 : currentColumnOptions.length - 1)
+                : moveInColumn(currentColumnOptions, column, down)
+            const next = currentColumnOptions[index]
+            if (next) {
+                setActiveItem(next, activeColumnIndex.value)
+            } else {
+                activeItemIndex.value = -1
+                if (jump && column) column.scrollTop = down ? 0 : column.scrollHeight
             }
             break
         }
         case 'expand': {
             e.preventDefault()
+            if (browsing) return
             const activePathValue = activePath.value[activeColumnIndex.value]
             const currentOpt = currentColumnOptions[activeItemIndex.value]
                 ?? currentColumnOptions[findOptionIndex(currentColumnOptions, activePathValue)]
@@ -756,6 +791,7 @@ function handleKeyDown(e: KeyboardEvent) {
                 const parentColumnOptions = columns.value[parentColumnIndex] || []
                 const parentIndex = findOptionIndex(parentColumnOptions, parentVal)
                 const nextIndex = findNearestEnabledIndex(parentColumnOptions, parentIndex)
+                browsing = false
                 activeColumnIndex.value = parentColumnIndex
                 activeItemIndex.value = nextIndex
                 activePath.value = nextIndex >= 0
@@ -837,6 +873,7 @@ function handleKeyDown(e: KeyboardEvent) {
                         v-bind="getColumnName(colIdx, column.parentLabel)"
                         :aria-multiselectable="multiple || undefined"
                         class="@container/cascader-column relative overflow-y-auto p-1 flex flex-col gap-1 max-h-full"
+                        @scroll="handleColumnScroll($event, colIdx)"
                     >
                         <div
                             v-for="(option, optIdx) in column.options"

@@ -1,7 +1,5 @@
-import { firstVisibleIndex } from '@/lib/option-viewport'
+import { enabledOptionSelector, firstVisibleIndex, scrollOptionPage } from '@/lib/option-viewport'
 import { getComputedStyle } from '@/lib/env'
-
-export const enabledOptionSelector = '[role="option"]:not([data-disabled], [aria-disabled="true"])'
 
 function canScroll(viewport: HTMLElement, up: boolean) {
     return up
@@ -20,12 +18,12 @@ function browseList(viewport: HTMLElement, key: string) {
     }
     const up = key === 'ArrowUp' || key === 'PageUp'
     if (!canScroll(viewport, up)) return
-    const page = viewport.clientHeight
     if (key === 'PageUp' || key === 'PageDown') {
         focusList(viewport)
-        viewport.scrollTop += up ? -page : page
+        scrollOptionPage(viewport, key)
         return
     }
+    const page = viewport.clientHeight
     const item = viewport.querySelector<HTMLElement>('[role="option"]') ?? viewport.firstElementChild
     const line = item && Number.parseFloat(getComputedStyle(item)?.lineHeight ?? '')
     const step = Math.min(page, line || page)

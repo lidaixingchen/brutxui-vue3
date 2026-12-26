@@ -153,6 +153,8 @@ import type { CascaderOption, CascaderValue } from 'brutx-ui-vue'
 - With the trigger focused, press `↓`, `↑`, or `Alt + ↓` to open the panel. The current path stays in place during IME composition or when the host cancels a key event. Use unmodified keys to navigate and select in the panel. Modified keys remain available for shortcuts.
 - **Keyboard Interaction**:
   - `ArrowDown` / `ArrowUp`: Move within the active column and scroll the active option into view, skipping disabled options
+  - Use `PageDown` and `PageUp` to browse the current column. After paging or scrolling the highlighted row out of view, press `↓` to resume at the first visible enabled option or `↑` at the last. Until a row is highlighted, Enter keeps the current value.
+  - `Home` and `End` move to the first and last enabled options in the column. When all options are disabled, use these keys to read the start and end of the column.
   - `ArrowRight` (`ArrowLeft` in right-to-left layouts) enters the child column and moves to the first enabled option
   - `ArrowLeft` (`ArrowRight` in right-to-left layouts) returns to the parent column
   - `Enter` / `Space`: Select option, or toggle Checkbox state in multi-select mode

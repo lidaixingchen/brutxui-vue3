@@ -1,5 +1,5 @@
 import type { injectListboxRootContext } from 'reka-ui'
-import { firstVisibleIndex } from '@/lib/option-viewport'
+import { firstVisibleIndex, isOptionOutsideViewport, scrollOptionPage } from '@/lib/option-viewport'
 
 type Listbox = NonNullable<ReturnType<typeof injectListboxRootContext>>
 
@@ -17,9 +17,7 @@ export function createCommandNavigation() {
             const active = listbox.highlightedElement.value
             if (listbox.focusable.value || !active || !viewport.contains(active)) return
             // 搜索框持有焦点时，滚出列表的旧高亮不能继续响应回车。
-            const row = active.getBoundingClientRect()
-            const bounds = viewport.getBoundingClientRect()
-            if (row.bottom <= bounds.top || row.top >= bounds.bottom) {
+            if (isOptionOutsideViewport(viewport, active)) {
                 listbox.highlightedElement.value = null
                 browsing = true
             }
@@ -45,9 +43,7 @@ export function createCommandNavigation() {
         if (paging) {
             if (viewport.scrollHeight <= viewport.clientHeight) return
             event.preventDefault()
-            const previous = viewport.scrollTop
-            viewport.scrollTop += key === 'PageUp' ? -viewport.clientHeight : viewport.clientHeight
-            if (viewport.scrollTop !== previous) {
+            if (scrollOptionPage(viewport, key)) {
                 listbox.highlightedElement.value = null
                 browsing = true
             }

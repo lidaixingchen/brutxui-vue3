@@ -17,7 +17,8 @@ import {
     selectContentPositionVariants,
     selectViewportPositionVariants,
 } from './select-variants'
-import { createSelectNavigation, enabledOptionSelector } from './select-navigation'
+import { enabledOptionSelector } from '@/lib/option-viewport'
+import { createSelectNavigation } from './select-navigation'
 import { observePointerPosition } from '@/lib/pointer-position'
 import { handleOptionLeave, handleOptionMove, handleScrollButtonMove } from './select-pointer'
 import { useFloatingOverlay } from '@/lib/overlay-layer'

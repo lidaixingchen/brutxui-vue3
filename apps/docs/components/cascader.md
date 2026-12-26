@@ -154,6 +154,8 @@ import type { CascaderOption, CascaderValue } from 'brutx-ui-vue'
 - 触发器获得焦点时，按 `↓`、`↑` 或 `Alt + ↓` 展开面板。输入法组字期间或外层已取消按键时，组件会保留当前路径。面板内的导航和选值使用单键，组合键可留给外层快捷操作。
 - **键盘操作**：
   - `ArrowDown` / `ArrowUp`：在当前选项列中移动活动选项并滚动至可见位置，自动跳过禁用项
+  - `PageDown`、`PageUp` 翻阅当前列。翻页或用滚轮把高亮行移出视野后，按 `↓` 从可见区域的首个可用项继续，按 `↑` 从末个可用项继续。高亮恢复前按回车会保留原值。
+  - `Home`、`End` 跳到当前列的首个和末个可用项。整列禁用时可用这两个键查看内容首尾。
   - `ArrowRight`（从右到左时用 `ArrowLeft`）进入子列并定位到首个可用项
   - `ArrowLeft`（从右到左时用 `ArrowRight`）返回父列
   - `Enter` / `Space`：确认选择或在多选下切换 Checkbox 勾选
