@@ -5,7 +5,7 @@ description: 新粗野主义风格的认证卡片，包含社交登录按钮、�
 
 # Auth Card 认证卡片
 
-新粗野主义风格的认证卡片，包含社交登录按钮、邮箱/密码表单和忘记密码链接。内置邮箱输入、社交登录按钮及选项卡切换。
+新粗野主义风格的认证卡片，包含社交登录按钮、邮箱/密码表单和忘记密码链接。提交时校验邮箱和密码，并聚焦首个需要修改的字段。
 
 ## 预览
 
@@ -20,41 +20,25 @@ description: 新粗野主义风格的认证卡片，包含社交登录按钮、�
 ## 用法
 
 ```vue
-<script setup>
-import AuthCard from '@/components/ui/auth-card/AuthCard.vue'
+<script setup lang="ts">
+import { ref } from 'vue'
+import { AuthCard } from 'brutx-ui-vue'
 
-async function handleLogin({ email, password }) {
-    // 安全约束：password 为明文，仅可在 HTTPS 下提交给后端，
-    // 不要打印到日志、埋点或开发工具中
-    await fetch('/api/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
-    })
-}
-
-function handleForgotPassword() {
-    console.log('Forgot password clicked')
-}
-
-function handleGoogle() {
-    console.log('Google auth clicked')
-}
-
-function handleGithub() {
-    console.log('GitHub auth clicked')
-}
+const result = ref('')
 </script>
 
 <template>
-    <AuthCard
-        title="Welcome back"
-        description="Sign in to your account to continue"
-        @login-submit="handleLogin"
-        @forgot-password="handleForgotPassword"
-        @google-click="handleGoogle"
-        @github-click="handleGithub"
-    />
+    <div @input="result = ''">
+        <AuthCard
+            description="请使用虚构信息，示例仅在本地运行。"
+            @login-submit="result = '登录表单验证通过。'"
+            @forgot-password="result = '已选择重设密码。'"
+            @google-click="result = '已选择使用 Google 登录。'"
+            @github-click="result = '已选择使用 GitHub 登录。'"
+            @register-click="result = '已选择创建账户。'"
+        />
+        <p role="status">{{ result }}</p>
+    </div>
 </template>
 ```
 
@@ -64,13 +48,15 @@ function handleGithub() {
 interface AuthCardTexts {
     welcomeBack?: string
     signInToContinue?: string
+    google?: string
+    github?: string
     orEmailLogin?: string
     email?: string
     password?: string
     forgotPassword?: string
     signIn?: string
     noAccount?: string
-    signUp?: string
+    register?: string
 }
 ```
 
@@ -85,6 +71,7 @@ interface AuthCardTexts {
 | `texts` | `AuthCardTexts` | `{}` | 自定义文本 |
 | `submitting` | `boolean` | `false` | 异步提交期间置 `true`：禁用提交/社交登录按钮并防止重复触发 |
 | `passwordMinLength` | `number` | `6` | 密码最小长度，与后端策略不一致时覆盖 |
+| `iconSize` | `IconSize` | `'md'` | 图标尺寸 |
 | `class` | `string` | — | 自定义样式类 |
 
 ## 事件
@@ -95,6 +82,7 @@ interface AuthCardTexts {
 | `forgotPassword` | — | 点击忘记密码链接时触发 |
 | `googleClick` | — | 点击 Google 登录按钮时触发 |
 | `githubClick` | — | 点击 GitHub 登录按钮时触发 |
+| `registerClick` | — | 点击注册链接时触发 |
 
 > **安全约束**：`login-submit` 载荷携带明文密码，调用方必须仅在 HTTPS 下提交，且不得将该 payload 打印到日志、埋点或开发工具中。
 

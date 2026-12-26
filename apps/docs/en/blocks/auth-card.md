@@ -6,7 +6,7 @@ translated: true
 
 # Auth Card
 
-A Neo-Brutalist authentication card featuring social login buttons, an email/password form, and a forgot password link. Includes built-in email input, social login buttons, and tab switching.
+A Neo-Brutalist authentication card featuring social login buttons, an email/password form, and a forgot password link. On submit, the card checks the email address and password and focuses the first invalid field.
 
 ## Demo
 
@@ -21,41 +21,25 @@ A Neo-Brutalist authentication card featuring social login buttons, an email/pas
 ## Usage
 
 ```vue
-<script setup>
-import AuthCard from '@/components/ui/auth-card/AuthCard.vue'
+<script setup lang="ts">
+import { ref } from 'vue'
+import { AuthCard } from 'brutx-ui-vue'
 
-async function handleLogin({ email, password }) {
-    // Security constraint: `password` is plaintext. Submit only over HTTPS,
-    // and never log it or send it to analytics or devtools.
-    await fetch('/api/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
-    })
-}
-
-function handleForgotPassword() {
-    console.log('Forgot password clicked')
-}
-
-function handleGoogle() {
-    console.log('Google auth clicked')
-}
-
-function handleGithub() {
-    console.log('GitHub auth clicked')
-}
+const result = ref('')
 </script>
 
 <template>
-    <AuthCard
-        title="Welcome back"
-        description="Sign in to your account to continue"
-        @login-submit="handleLogin"
-        @forgot-password="handleForgotPassword"
-        @google-click="handleGoogle"
-        @github-click="handleGithub"
-    />
+    <div @input="result = ''">
+        <AuthCard
+            description="Use sample details. This demo runs locally."
+            @login-submit="result = 'The sign-in form is valid.'"
+            @forgot-password="result = 'Password reset selected.'"
+            @google-click="result = 'Google sign-in selected.'"
+            @github-click="result = 'GitHub sign-in selected.'"
+            @register-click="result = 'Create account selected.'"
+        />
+        <p role="status">{{ result }}</p>
+    </div>
 </template>
 ```
 
@@ -65,13 +49,15 @@ function handleGithub() {
 interface AuthCardTexts {
     welcomeBack?: string
     signInToContinue?: string
+    google?: string
+    github?: string
     orEmailLogin?: string
     email?: string
     password?: string
     forgotPassword?: string
     signIn?: string
     noAccount?: string
-    signUp?: string
+    register?: string
 }
 ```
 
@@ -86,6 +72,7 @@ interface AuthCardTexts {
 | `texts` | `AuthCardTexts` | `{}` | Custom text overrides |
 | `submitting` | `boolean` | `false` | Set to `true` during async submission: disables submit/social buttons and prevents duplicate triggers |
 | `passwordMinLength` | `number` | `6` | Minimum password length; override when it differs from your backend policy |
+| `iconSize` | `IconSize` | `'md'` | Icon size |
 | `class` | `string` | — | Custom CSS class |
 
 ## Events
@@ -96,6 +83,7 @@ interface AuthCardTexts {
 | `forgotPassword` | — | Emitted when the forgot password link is clicked |
 | `googleClick` | — | Emitted when the Google login button is clicked |
 | `githubClick` | — | Emitted when the GitHub login button is clicked |
+| `registerClick` | — | Emitted when the registration link is clicked |
 
 > **Security constraint**: the `login-submit` payload carries a plaintext password. Submit only over HTTPS, and never log this payload or send it to analytics or devtools.
 

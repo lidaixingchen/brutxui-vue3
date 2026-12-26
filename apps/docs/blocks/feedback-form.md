@@ -1,5 +1,5 @@
 ---
-title: Feedback Form
+title: Feedback Form 反馈表单
 description: 反馈表单区块，带有姓名、邮箱、主题和消息字段。
 ---
 
@@ -20,39 +20,44 @@ description: 反馈表单区块，带有姓名、邮箱、主题和消息字段�
 ## 用法
 
 ```vue
-<script setup>
-import FeedbackForm from '@/components/ui/feedback-form/FeedbackForm.vue'
+<script setup lang="ts">
+import { ref } from 'vue'
+import { FeedbackForm } from 'brutx-ui-vue'
 
-function handleSubmit(payload) {
-    console.log('Feedback:', payload)
-    // payload: { name, email, subject, message }
-}
+const success = ref(false)
 </script>
 
 <template>
-    <FeedbackForm
-        title="Send Feedback"
-        description="We'd love to hear from you."
-        submit-text="Submit"
-        @submit="handleSubmit"
-    />
+    <div @input="success = false">
+        <FeedbackForm
+            description="请使用虚构信息，提交过程在本地模拟。"
+            @submit="success = true"
+        />
+        <p role="status">{{ success ? '表单验证通过。' : '' }}</p>
+    </div>
 </template>
 ```
 
 ### 自定义文本
 
 ```vue
-<script setup>
-import FeedbackForm from '@/components/ui/feedback-form/FeedbackForm.vue'
+<script setup lang="ts">
+import { ref } from 'vue'
+import { FeedbackForm } from 'brutx-ui-vue'
+
+const success = ref(false)
 </script>
 
 <template>
-    <FeedbackForm
-        title="Contact Us"
-        description="Have a question? Reach out to our team."
-        submit-text="Send Message"
-        @submit="handleContact"
-    />
+    <div @input="success = false">
+        <FeedbackForm
+            title="联系我们"
+            description="在本地试填一条留言。"
+            submit-text="验证留言"
+            @submit="success = true"
+        />
+        <p role="status">{{ success ? '表单验证通过。' : '' }}</p>
+    </div>
 </template>
 ```
 
@@ -61,24 +66,36 @@ import FeedbackForm from '@/components/ui/feedback-form/FeedbackForm.vue'
 组件会阻止同一提交回合内的重复触发。若要在异步请求期间持续锁定表单，应在 `submit` 回调中同步将受控的 `loading` 设为 `true`，并在请求结束后重置为 `false`；未接管 `loading` 时，内部防重锁会在下一个 Vue 更新周期释放。请求结束后如果继续显示表单，且加载期间禁用控件导致焦点丢失，焦点会回到可重试的提交按钮。用户主动移走焦点时会保留其选择。
 
 ```vue
-<script setup>
-import { ref } from 'vue'
-import FeedbackForm from '@/components/ui/feedback-form/FeedbackForm.vue'
+<script setup lang="ts">
+import { onBeforeUnmount, ref } from 'vue'
+import { FeedbackForm } from 'brutx-ui-vue'
 
+const DEMO_DELAY_MS = 1200
 const loading = ref(false)
+const success = ref(false)
+let timer: ReturnType<typeof setTimeout> | undefined
 
-async function handleSubmit(payload) {
+function handleSubmit() {
     loading.value = true
-    try {
-        await sendFeedback(payload)
-    } finally {
+    success.value = false
+    timer = setTimeout(() => {
+        success.value = true
         loading.value = false
-    }
+    }, DEMO_DELAY_MS)
 }
+
+onBeforeUnmount(() => clearTimeout(timer))
 </script>
 
 <template>
-    <FeedbackForm :loading="loading" @submit="handleSubmit" />
+    <div @input="success = false">
+        <FeedbackForm
+            description="请使用虚构信息，提交过程在本地模拟。"
+            :loading="loading"
+            @submit="handleSubmit"
+        />
+        <p role="status">{{ success ? '本地模拟提交完成。' : '' }}</p>
+    </div>
 </template>
 ```
 
@@ -87,38 +104,40 @@ async function handleSubmit(payload) {
 设置 `success` 为 `true` 时，表单被 `Result` 成功状态替换，展示成功标题、描述与确认按钮。点击确认按钮触发 `success-confirm` 事件，由调用方决定后续行为（如重置表单、跳转）。
 
 ```vue
-<script setup>
-import { ref } from 'vue'
-import FeedbackForm from '@/components/ui/feedback-form/FeedbackForm.vue'
+<script setup lang="ts">
+import { onBeforeUnmount, ref } from 'vue'
+import { FeedbackForm } from 'brutx-ui-vue'
 
+const DEMO_DELAY_MS = 1200
 const loading = ref(false)
 const success = ref(false)
+let timer: ReturnType<typeof setTimeout> | undefined
 
-async function handleSubmit(payload) {
+function handleSubmit() {
     loading.value = true
-    try {
-        await sendFeedback(payload)
+    success.value = false
+    timer = setTimeout(() => {
         success.value = true
-    } finally {
         loading.value = false
-    }
+    }, DEMO_DELAY_MS)
 }
 
-function handleSuccessConfirm() {
-    success.value = false
-}
+onBeforeUnmount(() => clearTimeout(timer))
 </script>
 
 <template>
-    <FeedbackForm
-        :loading="loading"
-        :success="success"
-        success-title="反馈已收到"
-        success-description="感谢您的反馈，我们会尽快处理"
-        success-confirm-text="继续填写"
-        @submit="handleSubmit"
-        @success-confirm="handleSuccessConfirm"
-    />
+    <div @input="success = false">
+        <FeedbackForm
+            description="请使用虚构信息，提交过程在本地模拟。"
+            :loading="loading"
+            :success="success"
+            success-title="模拟提交完成"
+            success-description="可以继续填写一份新的反馈。"
+            success-confirm-text="继续填写"
+            @success-confirm="success = false"
+            @submit="handleSubmit"
+        />
+    </div>
 </template>
 ```
 
@@ -134,7 +153,7 @@ function handleSuccessConfirm() {
 | `successTitle` | `string` | locale: `feedbackForm.successTitle` | 成功状态标题 |
 | `successDescription` | `string` | locale: `feedbackForm.successDescription` | 成功状态描述文本 |
 | `successConfirmText` | `string` | locale: `feedbackForm.successConfirmText` | 成功状态确认按钮文本 |
-| `iconSize` | `IconSize` | `'default'` | 图标尺寸 |
+| `iconSize` | `IconSize` | `'md'` | 图标尺寸 |
 | `class` | `string` | — | 自定义 CSS 类名 |
 
 ## 事件
