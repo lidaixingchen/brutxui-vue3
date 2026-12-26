@@ -7,6 +7,7 @@ import {
     injectSelectRootContext,
 } from 'reka-ui'
 import { cn } from '@/lib/utils'
+import { useLocale } from '@/composables/useLocale'
 import { getComputedStyle, getMutationObserverCtor, getResizeObserverCtor } from '@/lib/env'
 import SelectScrollUpButton from './SelectScrollUpButton.vue'
 import SelectScrollDownButton from './SelectScrollDownButton.vue'
@@ -30,6 +31,7 @@ const props = withDefaults(defineProps<SelectContentProps>(), {
     class: undefined,
 })
 
+const { t } = useLocale()
 const rootContext = injectSelectRootContext()
 const viewportRef = useTemplateRef('viewport')
 const enabledOptionSelector = '[role="option"]:not([data-disabled], [aria-disabled="true"])'
@@ -42,6 +44,19 @@ const { style: overlayLayerStyle, ref: floatingLayerRef } = useFloatingOverlay('
     open: rootContext.open,
     itemAligned: () => contentPosition.value === 'item-aligned',
 })
+
+// 列表通过 Portal 离开表单。用触发器的名称来源标识列表，保留调用方直接指定的名称。
+function listboxName(attrs: Record<string, unknown>) {
+    if (!rootContext.open.value || attrs['aria-label'] || attrs['aria-labelledby']) return
+    const trigger = rootContext.triggerElement.value as HTMLButtonElement | undefined
+    const labelledby = trigger?.getAttribute('aria-labelledby')
+    if (labelledby) return { 'aria-labelledby': labelledby }
+    const explicit = trigger?.getAttribute('aria-label')
+    if (explicit) return { 'aria-label': explicit }
+    const label = trigger?.labels?.[0]
+    if (label?.id) return { 'aria-labelledby': label.id }
+    return { 'aria-label': label?.textContent?.trim() || trigger?.title || t('select.placeholder') }
+}
 
 function getViewport() {
     return viewportRef.value?.$el as HTMLElement | undefined
@@ -134,7 +149,7 @@ watch([rootContext.open, viewportRef], ([open, viewportPrimitive], _, onCleanup)
     const Observer = getMutationObserverCtor()
     const viewport = viewportPrimitive?.$el as HTMLElement | undefined
     if (!open || !viewport?.isConnected || !Observer) return
-    const listbox = viewport.closest('[role="listbox"]')
+    const listbox = viewport.closest<HTMLElement>('[role="listbox"]')
     if (!listbox) return
 
     if (checkInitialOpen) {
@@ -188,18 +203,24 @@ watch([rootContext.open, viewportRef], ([open, viewportPrimitive], _, onCleanup)
     resize?.observe(viewport)
 
     let hadOptions = Boolean(viewport.querySelector(enabledOptionSelector))
+    if (!hadOptions && (doc.activeElement === doc.body || doc.activeElement === rootContext.triggerElement.value)) {
+        listbox.focus({ preventScroll: true })
+    }
     const observer = new Observer((records) => {
         if (!rootContext.open.value || !viewport.isConnected) return
         if (records.some(record => record.type !== 'attributes')) measureScrollRange()
         const firstOption = viewport.querySelector<HTMLElement>(enabledOptionSelector)
         const wasEmpty = !hadOptions
         hadOptions = Boolean(firstOption)
-        if (!firstOption) return
 
         const active = doc.activeElement
         const waitingForOptions = wasEmpty && (active === rootContext.triggerElement.value || active === listbox || active === viewport)
         const lostFocusedOption = focusedOption && !getFocusedOption(focusedOption)
             && (active === doc.body || focusedOption.contains(active))
+        if (!firstOption) {
+            if (lostFocusedOption) listbox.focus({ preventScroll: true })
+            return
+        }
         if (!waitingForOptions && !lostFocusedOption) return
         const target = viewport.querySelector<HTMLElement>(`${enabledOptionSelector}[aria-selected="true"]`) ?? firstOption
         target.focus()
@@ -251,7 +272,7 @@ const scrollButtonClass = 'h-6 max-h-[calc((var(--reka-select-content-available-
         <SelectContentPrimitive
             :key="contentPosition"
             :ref="floatingLayerRef"
-            v-bind="$attrs"
+            v-bind="{ ...listboxName($attrs), ...$attrs }"
             :class="contentClasses"
             :position="contentPosition"
             :style="[overlayLayerStyle, $attrs.style]"

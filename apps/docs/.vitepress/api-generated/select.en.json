@@ -145,6 +145,38 @@
           }
         },
         {
+          "id": "api-component_3Aselect_2FSelect-props-emptyText",
+          "name": "emptyText",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Message for an empty options list. Defaults to the localized select.emptyText message.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/select/types.ts",
+            "line": 14
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/select/Select.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
+          }
+        },
+        {
           "id": "api-component_3Aselect_2FSelect-props-disabled",
           "name": "disabled",
           "kind": "props",
@@ -160,7 +192,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 13
+            "line": 15
           },
           "origin": "declared",
           "required": false,
@@ -195,7 +227,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 14
+            "line": 16
           },
           "origin": "declared",
           "required": false,
@@ -227,7 +259,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 15
+            "line": 17
           },
           "origin": "declared",
           "required": false,
@@ -259,7 +291,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 16
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -291,7 +323,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 18
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -323,7 +355,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 20
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -359,7 +391,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 21
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -395,7 +427,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 22
+            "line": 24
           },
           "origin": "declared",
           "required": false,
@@ -427,7 +459,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 23
+            "line": 25
           },
           "origin": "declared",
           "required": false,
@@ -462,7 +494,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 24
+            "line": 26
           },
           "origin": "declared",
           "required": false,
@@ -497,7 +529,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 25
+            "line": 27
           },
           "origin": "declared",
           "required": false,
@@ -529,7 +561,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 26
+            "line": 28
           },
           "origin": "declared",
           "required": false,
@@ -561,7 +593,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 27
+            "line": 29
           },
           "origin": "declared",
           "required": false,
@@ -593,7 +625,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 28
+            "line": 30
           },
           "origin": "declared",
           "required": false,
@@ -629,7 +661,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 29
+            "line": 31
           },
           "origin": "declared",
           "required": false,
@@ -661,7 +693,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 30
+            "line": 32
           },
           "origin": "declared",
           "required": false,
@@ -756,7 +788,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/SelectContent.vue",
-            "line": 24
+            "line": 25
           },
           "origin": "declared",
           "required": false,
@@ -788,7 +820,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/SelectContent.vue",
-            "line": 25
+            "line": 26
           },
           "origin": "declared",
           "required": false,

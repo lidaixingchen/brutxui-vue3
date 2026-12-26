@@ -475,6 +475,7 @@ export const zhCN: Locale = {
     },
     select: {
         placeholder: '请选择',
+        emptyText: '暂无可选项',
     },
     backtop: {
         backToTop: '回到顶部',

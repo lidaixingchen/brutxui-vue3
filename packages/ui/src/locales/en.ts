@@ -475,6 +475,7 @@ export const en: Locale = {
     },
     select: {
         placeholder: 'Select an option',
+        emptyText: 'No options available',
     },
     backtop: {
         backToTop: 'Back to top',

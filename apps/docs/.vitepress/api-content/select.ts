@@ -9,6 +9,7 @@ const content = {
                 groupField: { zh: '选项对象中用于分组的字段名；未设置时按原列表逐项显示。', en: 'The option field used to group items. When omitted, options are displayed as a flat list.' },
                 groupLabel: { zh: '从每组首个选项读取分组标题的字段名；未设置或该字段缺失时使用 groupField 对应的分组值。', en: 'The field on the first option of each group used as its heading; when omitted or absent, the groupField value is used.' },
                 placeholder: { zh: '尚未选择选项时显示的占位文字；未提供时使用当前语言的 select.placeholder 文案。', en: 'Placeholder text shown before an option is selected; when omitted, the localized select.placeholder message is used.' },
+                emptyText: { zh: '一体化列表为空时的提示，默认使用当前语言的 select.emptyText。', en: 'Message for an empty options list. Defaults to the localized select.emptyText message.' },
                 disabled: { zh: '禁用选择器根状态以及默认触发器。', en: 'Disables the select root state and its built-in trigger.' },
                 required: { zh: '将选择器标记为必填；一体化触发器在 required 为真时不显示清除操作。', en: 'Marks the select as required; the unified trigger hides its clear action while required is true.' },
                 name: { zh: '传递给 SelectRoot 的表单字段名称。', en: 'The form field name passed to SelectRoot.' },

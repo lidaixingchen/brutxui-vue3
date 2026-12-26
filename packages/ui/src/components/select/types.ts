@@ -10,6 +10,8 @@ export interface SelectProps {
     groupField?: string
     groupLabel?: string
     placeholder?: string
+    /** 选项列表为空时的提示。 */
+    emptyText?: string
     disabled?: boolean
     required?: boolean
     name?: string

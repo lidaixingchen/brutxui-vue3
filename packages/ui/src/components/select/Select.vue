@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, createCommentVNode, getCurrentInstance, nextTick, onBeforeUnmount, shallowRef, useSlots, useTemplateRef, watch } from 'vue'
+import { computed, createCommentVNode, getCurrentInstance, nextTick, onBeforeUnmount, shallowRef, useId, useSlots, useTemplateRef, watch } from 'vue'
 import { injectSelectRootContext, SelectRoot, SelectGroup, SelectValue } from 'reka-ui'
 import SelectTrigger from './SelectTrigger.vue'
 import SelectContent from './SelectContent.vue'
@@ -16,6 +16,7 @@ const {
     groupField = undefined,
     groupLabel = undefined,
     placeholder = undefined,
+    emptyText = undefined,
     disabled = false,
     required = false,
     name = undefined,
@@ -35,6 +36,7 @@ const {
 } = defineProps<SelectProps>()
 
 const { t } = useLocale()
+const emptyId = `select-empty-${useId()}`
 const computedPlaceholder = computed(() => placeholder ?? t('select.placeholder'))
 
 defineOptions({ inheritAttrs: false })
@@ -228,8 +230,20 @@ const nativeValidationClasses = computed(() => cn('mt-1 text-sm', brutalDestruct
             </SelectTrigger>
 
             <!-- 内容区：始终由 props 数据驱动渲染 -->
-            <SelectContent :position="position" :class="contentClass">
-                <template v-if="groupField">
+            <SelectContent
+                :position="position"
+                :class="contentClass"
+                :aria-describedby="normalizedOptions.length ? undefined : emptyId"
+            >
+                <p
+                    v-if="!normalizedOptions.length"
+                    :id="emptyId"
+                    aria-hidden="true"
+                    class="px-2 py-3 text-center text-sm font-bold text-brutal-muted-foreground wrap-anywhere"
+                >
+                    {{ emptyText ?? t('select.emptyText') }}
+                </p>
+                <template v-else-if="groupField">
                     <SelectGroup
                         v-for="group in grouped"
                         :key="group.key"

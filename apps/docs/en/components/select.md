@@ -12,7 +12,9 @@ A neo-brutalist style dropdown select built on top of reka-ui's Select primitive
 
 Highlight identifies the current item; the checkmark identifies the selected value. Arrow keys navigate and confirmation commits the value. Explicit `itemVariant` colors remain available. Classic uses lemon yellow with black text; other presets retain their own highlight pairs. See [theme customization](/en/guide/theme#collection-item-highlighting).
 
-With the default `position="popper"`, the panel is constrained to the viewport's available width and height. Long options are visually truncated on narrow screens while their full accessible names are preserved.
+With the default `position="popper"`, the panel is constrained to the viewport's available width and height. Long options wrap in the list. The trigger shows the selected value on one line with an ellipsis when needed. Open the list again to read the full label.
+
+When the unified Select has no options, the list displays “No options available”. Use `emptyText` for a message such as “Loading…” during a request. If the list is empty or every option is disabled, the open list receives focus. Once options arrive, focus moves to the selected enabled option or the first enabled one.
 
 ## Demo
 

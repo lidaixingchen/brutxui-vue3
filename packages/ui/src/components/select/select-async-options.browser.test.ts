@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { defineComponent, h, ref } from 'vue'
+import { computeAccessibleDescription } from 'dom-accessibility-api'
 import { mount } from '@/test/browser-mount'
 import { recordResizeObserverErrors } from '@/test/resize-observer-errors'
 import Select from './Select.vue'
@@ -14,7 +15,7 @@ const options = [
 ]
 let mounted: ReturnType<typeof mount> | undefined
 
-function mountSelect(initialSelection?: string, config: Pick<SelectProps, 'options' | 'position'> = {}) {
+function mountSelect(initialSelection?: string, config: Pick<SelectProps, 'options' | 'position' | 'emptyText' | 'groupField'> = {}) {
     const items = ref<SelectOption[]>(config.options ?? [])
     const selected = ref(initialSelection)
     const open = ref(false)
@@ -23,6 +24,8 @@ function mountSelect(initialSelection?: string, config: Pick<SelectProps, 'optio
             h(Select, {
                 ariaLabel: '城市',
                 options: items.value,
+                groupField: config.groupField,
+                emptyText: config.emptyText,
                 position: config.position,
                 modelValue: selected.value,
                 open: open.value,
@@ -89,6 +92,32 @@ describe('Select 异步选项焦点', () => {
         items.value = loaded.slice(0, 1)
         await expect.poll(() => viewport.scrollHeight === viewport.clientHeight).toBe(true)
         await expect.poll(down).toBeNull()
+    })
+
+    it.each([
+        { groupField: undefined, emptyText: undefined, description: '暂无可选项' },
+        { groupField: 'region', emptyText: '正在加载城市…', description: '正在加载城市…' },
+    ])('空列表用描述传达“$description”，数据到达后撤销描述', async ({ groupField, emptyText, description }) => {
+        const { items, selected, trigger } = mountSelect(undefined, { groupField, emptyText })
+        trigger.element().focus()
+        await userEvent.keyboard('{Enter}')
+        const panel = page.getByRole('listbox', { name: '城市' })
+        await expect.element(panel).toHaveFocus()
+        expect(computeAccessibleDescription(panel.element())).toBe(description)
+        expect(panel.element().textContent).toContain(description)
+        await expect.element(page.getByRole('option')).not.toBeInTheDocument()
+        await userEvent.keyboard('{ArrowDown}{Enter}')
+        await expect.element(panel).toHaveFocus()
+        expect(selected.value).toBeUndefined()
+        items.value = options
+        await expect.element(page.getByRole('option', { name: '杭州' })).toHaveFocus()
+        expect(panel.element()).not.toHaveAttribute('aria-describedby')
+        expect(panel.element().textContent).not.toContain(description)
+        items.value = []
+        await expect.element(panel).toHaveFocus()
+        expect(computeAccessibleDescription(panel.element())).toBe(description)
+        await userEvent.keyboard('{Escape}')
+        await expect.element(trigger).toHaveFocus()
     })
 
     it.each(['14rem', '55%'])('空列表采用触发器宽度，收起和移焦时定位稳定（%s）', async (width) => {
@@ -188,12 +217,12 @@ describe('Select 异步选项焦点', () => {
         const triggerElement = trigger.element() as HTMLElement
         triggerElement.focus()
         await userEvent.keyboard('{Enter}')
-        await expect.element(page.getByRole('listbox')).toBeVisible()
-        await expect.element(triggerElement).toHaveFocus()
+        const panel = page.getByRole('listbox')
+        await expect.element(panel).toHaveFocus()
 
         items.value = options.filter(option => option.disabled)
         await expect.element(page.getByRole('option', { name: '禁用城市' })).toBeVisible()
-        await expect.element(triggerElement).toHaveFocus()
+        await expect.element(panel).toHaveFocus()
         items.value = options
         await expect.element(page.getByRole('option', { name: expectedFocus })).toHaveFocus()
         if (!initial) {

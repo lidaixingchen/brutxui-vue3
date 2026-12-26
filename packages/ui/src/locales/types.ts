@@ -10,6 +10,7 @@ export interface CommandLocale {
 
 export interface SelectLocale {
     placeholder: string
+    emptyText?: string
 }
 
 export interface ComboboxLocale {
