@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
-import { Search, X } from '@lucide/vue'
+import { Search } from '@lucide/vue'
 import { Button, Input, Select, SelectContent, SelectItem, SelectTrigger } from 'brutx-ui-vue'
 import { SelectValue } from 'reka-ui'
 import { getApiComponentAnchors, getApiFactoryInstanceLabel, getApiKindTableAnchorId, getApiMemberAnchorId, getApiMemberTypeAnchorId } from '../../api-member-search'
 import { API_KINDS, type ApiGroup, type ApiKind } from '../../api-types'
 import { API_ANCHOR_NAVIGATION_EVENT } from '../lib/api-anchor-navigation'
 import ComponentApiMember from './ComponentApiMember.vue'
+import ComponentName from './ComponentName.vue'
 import {
     findApiComponent,
     getApiComponentAnchorId,
@@ -23,7 +24,6 @@ interface ComponentApiLabels {
     title: string
     search: string
     searchPlaceholder: string
-    clearSearch: string
     componentFilter: string
     allComponents: string
     kindFilter: string
@@ -59,6 +59,8 @@ const props = withDefaults(defineProps<Props>(), {
 const labels = computed(() => getLabels(props.data.locale))
 const searchId = 'component-api-search-' + useId()
 const rootElement = ref<HTMLElement | null>(null)
+const searchInput = ref<InstanceType<typeof Input> | null>(null)
+const categoryFilter = ref<HTMLElement | null>(null)
 const searchQuery = ref('')
 const activeKind = ref<ApiSelection>('all')
 const selectedComponentId = ref('all')
@@ -145,7 +147,6 @@ function getLabels(locale: ApiGroup['locale']): ComponentApiLabels {
             title: 'API reference',
             search: 'Search API members',
             searchPlaceholder: 'Search names, types, or descriptions',
-            clearSearch: 'Clear search',
             componentFilter: 'Filter by component',
             allComponents: 'All components',
             kindFilter: 'Filter by category',
@@ -169,7 +170,6 @@ function getLabels(locale: ApiGroup['locale']): ComponentApiLabels {
         title: 'API 参考',
         search: '搜索 API 成员',
         searchPlaceholder: '搜索名称、类型或说明',
-        clearSearch: '清空搜索',
         componentFilter: '按组件筛选',
         allComponents: '全部组件',
         kindFilter: '按分类筛选',
@@ -262,6 +262,23 @@ function applyDefaultKind() {
         : 'all'
 }
 
+function resetFilters() {
+    searchQuery.value = ''
+    selectedComponentId.value = 'all'
+    activeKind.value = 'all'
+}
+
+function clearFilters() {
+    resetFilters()
+    searchInput.value?.focus()
+}
+
+async function showAllKinds() {
+    activeKind.value = 'all'
+    await nextTick()
+    categoryFilter.value?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus()
+}
+
 function clearCopyTimer(key: string) {
     const timer = copyTimers.get(key)
     if (timer) clearTimeout(timer)
@@ -324,9 +341,7 @@ function revealHashTarget(): boolean {
     if (pendingHashTarget === targetId) return true
     pendingHashTarget = targetId
 
-    searchQuery.value = ''
-    selectedComponentId.value = 'all'
-    activeKind.value = 'all'
+    resetFilters()
     collapsedSections.value = new Set()
 
     void nextTick(() => {
@@ -353,9 +368,7 @@ function resetPageState() {
     for (const details of rootElement.value?.querySelectorAll<HTMLDetailsElement>('details[open]') ?? []) {
         details.open = false
     }
-    searchQuery.value = ''
-    selectedComponentId.value = 'all'
-    activeKind.value = 'all'
+    resetFilters()
     collapsedSections.value = new Set()
     copyStates.value = {}
     clearCopyFeedback()
@@ -411,42 +424,35 @@ const HASH_TARGET_SCROLL_THRESHOLD_PX = 4
         </div>
         <template v-else>
             <div v-if="isHydrated" class="component-api-controls flex flex-wrap items-end gap-3 border-b-2 border-brutal bg-brutal-muted px-4 py-3 sm:px-5">
-                <div class="component-api-search min-w-48 flex-1">
+                <div class="component-api-search min-w-0 grow basis-48">
                     <label :for="searchId" class="mb-1 block text-sm font-bold">{{ labels.search }}</label>
-                    <div class="relative">
-                        <Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-brutal-muted-foreground" aria-hidden="true" />
-                        <Input
-                            :id="searchId"
-                            v-model="searchQuery"
-                            type="search"
-                            variant="default"
-                            size="sm"
-                            :placeholder="labels.searchPlaceholder"
-                            :class="searchQuery ? 'pr-12 pl-10' : 'pl-10'"
-                        />
-                        <Button
-                            v-if="searchQuery"
-                            size="icon"
-                            variant="ghost"
-                            class="absolute right-1 top-1/2 h-8 w-8 -translate-y-1/2 shadow-none"
-                            :aria-label="labels.clearSearch"
-                            :title="labels.clearSearch"
-                            @click="searchQuery = ''"
-                        >
-                            <X class="h-4 w-4" aria-hidden="true" />
-                        </Button>
-                    </div>
+                    <Input
+                        :id="searchId"
+                        ref="searchInput"
+                        v-model="searchQuery"
+                        type="search"
+                        size="sm"
+                        :prefix-icon="Search"
+                        :placeholder="labels.searchPlaceholder"
+                        clearable
+                    />
                 </div>
-                <div v-if="showComponentName && !props.subcomponent" class="component-api-filter">
+                <div v-if="showComponentName && !props.subcomponent" class="component-api-filter min-w-0 max-w-full basis-56">
                     <label :for="searchId + '-component-trigger'" class="mb-1 block text-sm font-bold">{{ labels.componentFilter }}</label>
                     <Select :key="props.data.locale" v-model="selectedComponentId">
-                        <SelectTrigger :id="searchId + '-component-trigger'" class="component-api-select-trigger h-9 min-w-40 shadow-none focus-visible:ring-2 focus-visible:ring-brutal-ring focus-visible:ring-offset-2 focus-visible:ring-offset-brutal-bg focus-visible:outline-hidden">
-                            <SelectValue :placeholder="labels.allComponents" />
+                        <SelectTrigger
+                            :id="searchId + '-component-trigger'"
+                            :title="labels.componentFilter"
+                            class="component-api-select-trigger h-auto min-h-9 min-w-0 gap-2 px-3 py-1 text-start text-sm shadow-none [&>span]:line-clamp-none [&>span]:min-w-0 [&>span]:wrap-anywhere [&>div]:shrink-0 focus-visible:ring-2 focus-visible:ring-brutal-ring focus-visible:ring-offset-2 focus-visible:ring-offset-brutal-bg focus-visible:outline-hidden"
+                        >
+                            <SelectValue v-slot="{ selectedLabel }" :placeholder="labels.allComponents">
+                                <ComponentName :name="selectedLabel[0] ?? labels.allComponents" />
+                            </SelectValue>
                         </SelectTrigger>
                         <SelectContent>
                             <SelectItem value="all">{{ labels.allComponents }}</SelectItem>
                             <SelectItem v-for="component in props.data.components" :key="component.id" :value="component.id">
-                                {{ component.name }}
+                                <ComponentName :name="component.name" />
                             </SelectItem>
                         </SelectContent>
                     </Select>
@@ -455,7 +461,7 @@ const HASH_TARGET_SCROLL_THRESHOLD_PX = 4
                     {{ visibleCountText }}
                 </p>
             </div>
-            <nav v-if="isHydrated" class="component-api-category-filter flex flex-wrap gap-1 border-b-2 border-brutal px-3 py-2" :aria-label="labels.kindFilter">
+            <nav v-if="isHydrated" ref="categoryFilter" class="component-api-category-filter flex flex-wrap gap-1 border-b-2 border-brutal px-3 py-2" :aria-label="labels.kindFilter">
                 <Button size="sm" variant="ghost" class="component-api-category-button h-8 px-3" :aria-pressed="activeKind === 'all'" @click="activeKind = 'all'">
                     {{ labels.kinds.all }} <span class="component-api-category-count">{{ searchMatchedMembers.length }}</span>
                 </Button>
@@ -466,16 +472,16 @@ const HASH_TARGET_SCROLL_THRESHOLD_PX = 4
 
             <div v-if="showSearchEmpty" class="p-6 text-center" role="status">
                 <p class="font-bold">{{ labels.noSearchMatches.replace('{query}', searchQuery.trim()) }}</p>
-                <Button size="sm" variant="outline" class="mt-3 shadow-none" @click="searchQuery = ''">{{ labels.clearFilters }}</Button>
+                <Button size="sm" variant="outline" class="mt-3 shadow-none" @click="clearFilters">{{ labels.clearFilters }}</Button>
             </div>
             <div v-else-if="showKindEmpty" class="p-6 text-center" role="status">
                 <p class="font-bold">{{ labels.noKindMatches }}</p>
-                <Button size="sm" variant="outline" class="mt-3 shadow-none" @click="activeKind = 'all'">{{ labels.kinds.all }}</Button>
+                <Button size="sm" variant="outline" class="mt-3 shadow-none" @click="showAllKinds">{{ labels.kinds.all }}</Button>
             </div>
             <div v-else class="divide-y-2 divide-brutal">
                 <section v-for="section in componentSections" :id="section.headingId" :key="section.component.id" tabindex="-1" class="component-api-group">
                     <h3 v-if="showComponentName" class="border-b-2 border-brutal bg-brutal-accent px-4 py-2 font-black tracking-tight text-brutal-accent-foreground sm:px-5">
-                        {{ section.component.name }}
+                        <ComponentName :name="section.component.name" />
                     </h3>
                     <section v-for="kindSection in section.kinds" :id="kindSection.sectionId" :key="kindSection.kind" class="component-api-kind">
                         <Button
@@ -615,10 +621,6 @@ const HASH_TARGET_SCROLL_THRESHOLD_PX = 4
     padding-block: 0.25rem;
     font-size: 0.75rem;
     line-height: 1.25rem;
-}
-
-.component-api-select-trigger {
-    max-width: 16rem;
 }
 
 .component-api-root :deep(.component-api-select-trigger),

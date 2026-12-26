@@ -3,14 +3,17 @@ import { page, userEvent } from 'vitest/browser'
 import { nextTick } from 'vue'
 import ComponentApi from '../../../../apps/docs/.vitepress/theme/components/ComponentApi.vue'
 import countdownData from '../../../../apps/docs/.vitepress/api-generated/countdown.zh-CN.json'
+import selectData from '../../../../apps/docs/.vitepress/api-generated/select.zh-CN.json'
 import type { ApiGroup } from '../../../../apps/docs/.vitepress/api-types'
 import { calculateContrastRatio } from '../../../shared/src/color-contrast'
-import { mount } from './browser-mount'
 import docsStyles from '../../../../apps/docs/.vitepress/theme/style.css?raw'
+import { mount } from './browser-mount'
 import { compileDocsStyles } from './docs-styles'
 
 const MINIMUM_TEXT_CONTRAST = 4.5
 const COLOR_PROBE_SIZE = 1
+const NARROW_PANEL_WIDTH = 272
+const LARGE_FONT_SIZE = 24
 const viewports = [
     { name: '桌面', width: 1280, height: 800 },
     { name: '窄屏', width: 375, height: 800 },
@@ -45,14 +48,14 @@ async function getPressedBounds(button: HTMLButtonElement) {
     return { bounds, active }
 }
 
-async function mountApi(viewport: { width: number; height: number }) {
+async function mountApi(viewport: { width: number; height: number }, data: ApiGroup = countdownData as ApiGroup) {
     await page.viewport(viewport.width, viewport.height)
     host = document.createElement('main')
     host.className = 'vp-doc'
     document.body.append(host)
     const wrapper = mount(ComponentApi, {
         attachTo: host,
-        props: { name: 'countdown', data: countdownData as ApiGroup },
+        props: { name: data.name, data },
     })
     unmount = wrapper.unmount
     await nextTick()
@@ -70,6 +73,67 @@ function resolveCssColor(color: string): string {
     const [red, green, blue] = context.getImageData(0, 0, COLOR_PROBE_SIZE, COLOR_PROBE_SIZE).data
     return `rgb(${red}, ${green}, ${blue})`
 }
+
+it('窄栏放大字号时搜索和筛选都能完整显示，清除后可继续输入', async () => {
+    const root = document.documentElement
+    const initialSize = root.style.fontSize
+    try {
+        root.style.fontSize = `${LARGE_FONT_SIZE}px`
+        await mountApi({ width: NARROW_PANEL_WIDTH, height: window.innerHeight }, selectData as ApiGroup)
+        const panel = host.querySelector<HTMLElement>('.component-api-root')!
+        const controls = host.querySelector<HTMLElement>('.component-api-controls')!
+        const input = controls.querySelector('input')!
+        const trigger = controls.querySelector<HTMLButtonElement>('.component-api-select-trigger')!
+        expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth)
+        expect(trigger.getBoundingClientRect().right).toBeLessThanOrEqual(panel.getBoundingClientRect().right)
+        await userEvent.fill(input, 'value')
+        await userEvent.tab()
+        const button = controls.querySelector<HTMLButtonElement>('.component-api-search button')!
+        await expect.element(button).toHaveFocus()
+        await userEvent.keyboard('{Enter}')
+        await expect.element(input).toHaveFocus()
+        expect(input.value).toBe('')
+        expect(panel.scrollLeft).toBe(0)
+        await userEvent.keyboard('open')
+        expect(input.value).toBe('open')
+    } finally {
+        root.style.fontSize = initialSize
+    }
+})
+
+it('清空筛选会恢复全部组件和分类，切换全部分类则保留查询词', async () => {
+    await mountApi({ width: NARROW_PANEL_WIDTH, height: window.innerHeight }, selectData as ApiGroup)
+    const input = host.querySelector('input')!
+    const trigger = host.querySelector<HTMLButtonElement>('.component-api-select-trigger')!
+    const categories = () => [...host.querySelectorAll<HTMLButtonElement>('.component-api-category-button')]
+    const emptyAction = () => host.querySelector<HTMLButtonElement>('div[role="status"] button')!
+    await userEvent.click(trigger)
+    await userEvent.click(page.getByRole('option', { name: 'SelectScrollDownButton' }))
+    const label = trigger.querySelector('span')!
+    expect(label.textContent).toBe('SelectScrollDownButton')
+    const firstWord = document.createRange()
+    firstWord.selectNodeContents(label)
+    firstWord.setEndBefore(label.querySelector('wbr')!)
+    expect(firstWord.toString()).toBe('Select')
+    expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth)
+    expect(label.scrollHeight).toBeLessThanOrEqual(label.clientHeight)
+    await userEvent.click(categories()[1])
+    await userEvent.fill(input, '未知成员')
+    await userEvent.click(emptyAction())
+    await expect.element(input).toHaveFocus()
+    await expect.element(trigger).toHaveTextContent('全部组件')
+    expect(categories()[0].getAttribute('aria-pressed')).toBe('true')
+    expect(input.value).toBe('')
+
+    const query = 'modelValue'
+    await userEvent.fill(input, query)
+    const empty = categories().find(button => button.querySelector('.component-api-category-count')?.textContent === '0')!
+    await userEvent.click(empty)
+    await userEvent.click(emptyAction())
+    await expect.element(categories()[0]).toHaveFocus()
+    expect(categories()[0].getAttribute('aria-pressed')).toBe('true')
+    expect(input.value).toBe(query)
+})
 
 describe.each(viewports)('API 分类栏：$name', viewport => {
     it('分类与折叠按钮按下时保持几何位置，并复用面板分隔线', async () => {

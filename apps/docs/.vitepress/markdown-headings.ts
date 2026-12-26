@@ -1,6 +1,5 @@
 import type { MarkdownRenderer } from 'vitepress'
-
-const wordBoundary = /(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/u
+import { componentWords } from './component-words'
 
 export function markdownHeadings(md: MarkdownRenderer): void {
     md.core.ruler.push('brutx-heading-breaks', (state) => {
@@ -9,8 +8,10 @@ export function markdownHeadings(md: MarkdownRenderer): void {
             const inline = state.tokens[index + 1]
             if (!inline?.children) continue
             inline.children = inline.children.flatMap(child => {
-                if (child.type !== 'text' || !wordBoundary.test(child.content)) return [child]
-                return child.content.split(wordBoundary).flatMap((word, position) => {
+                if (child.type !== 'text') return [child]
+                const words = componentWords(child.content)
+                if (words.length === 1) return [child]
+                return words.flatMap((word, position) => {
                     const text = new state.Token('text', '', 0)
                     text.content = word
                     if (position === 0) return [text]
