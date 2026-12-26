@@ -1,40 +1,19 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
-import { type VariantProps } from 'class-variance-authority'
-import { Calendar as CalendarIcon, ChevronDown, X } from '@lucide/vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import { PopoverRoot } from 'reka-ui'
-import PopoverTrigger from '../popover/PopoverTrigger.vue'
-import { cn } from '@/lib/utils'
-import { clearableIndicatorClasses } from '@/lib/clearable-trigger-variants'
-import { iconSizeVariants } from '@/lib/icon-size-variants'
+import DatePickerTrigger from './DatePickerTrigger.vue'
 import { formatDate } from '@/lib/date'
 import { getResizeObserverCtor } from '@/lib/env'
 import { observeViewportResize } from '@/lib/overlay-layer'
 import { useLocale } from '@/composables/useLocale'
 import { useDatePicker } from '@/composables/useDatePicker'
 import PopoverContent from '../popover/PopoverContent.vue'
-import {
-    datePickerClearButtonClasses,
-    datePickerControlTriggerVariants,
-    datePickerControlVariants,
-    datePickerLeadingIconClasses,
-    datePickerMultilineTriggerVariants,
-    datePickerTriggerVariants,
-    datePickerValueClasses,
-} from './date-picker-variants'
 import { focusCalendarPanel } from './calendar-focus'
 import { useDatePickerPanelEvents } from './date-picker-utils'
 import DateTimePickerPanel from './DateTimePickerPanel.vue'
 import { type DateTimePickerEmits, type DateTimePickerProps } from './types'
 
-type TriggerVariantProps = VariantProps<typeof datePickerTriggerVariants>
-
-interface Props extends DateTimePickerProps {
-    size?: NonNullable<TriggerVariantProps['size']>
-    variant?: NonNullable<TriggerVariantProps['variant']>
-}
-
-const props = withDefaults(defineProps<Props>(), {
+const props = withDefaults(defineProps<DateTimePickerProps>(), {
     modelValue: null,
     displayFormat: undefined,
     showSeconds: false,
@@ -93,7 +72,7 @@ const {
     handlePanelUpdate,
     handlePanelConfirm,
     handlePanelClear,
-    handleClearClick: clearDatePicker,
+    handleClearClick,
     handleTriggerKeydown,
 } = useDatePicker({
     modelValue: () => props.modelValue,
@@ -107,28 +86,8 @@ const {
 
 const { onPanelClear, onPanelUpdate } = useDatePickerPanelEvents(handlePanelUpdate, handlePanelClear)
 
-const triggerClasses = computed(() =>
-    cn(
-        datePickerTriggerVariants({ size: props.size, variant: props.variant }),
-        datePickerMultilineTriggerVariants({ size: props.size }),
-        datePickerControlTriggerVariants(),
-        !props.modelValue && 'text-brutal-muted-foreground',
-        props.class
-    )
-)
-
-const controlClasses = computed(() =>
-    cn(datePickerControlVariants({ disabled: props.disabled }))
-)
-
-const calendarIconClasses = computed(() =>
-    iconSizeVariants({ size: props.size === 'default' ? 'md' : props.size })
-)
-const smallIconClasses = computed(() =>
-    props.size === 'sm' ? 'w-3 h-3' : 'w-4 h-4'
-)
-
-const triggerRef = ref<HTMLButtonElement | null>(null)
+const trigger = useTemplateRef<InstanceType<typeof DatePickerTrigger>>('trigger')
+const triggerRef = computed(() => trigger.value?.element)
 const prioritizePanel = ref(false)
 // 保留日历表头、日期行、时间选择与底部操作的最小空间。
 const MIN_PANEL_HEIGHT_REM = 20
@@ -154,54 +113,25 @@ watch([open, triggerRef], ([visible, trigger], _, onCleanup) => {
     })
 }, { flush: 'post' })
 
-function handleClearClick(event: Event) {
-    clearDatePicker(event)
-    if (props.disabled) return
-    void nextTick(() => triggerRef.value?.focus())
-}
-
 defineExpose({ open })
 </script>
 
 <template>
     <PopoverRoot v-model:open="open">
         <input v-if="hiddenInputValue !== undefined" type="hidden" :name="name" :value="hiddenInputValue" :disabled="disabled">
-        <div :class="controlClasses">
-            <PopoverTrigger :id="id" as-child>
-                <button
-                    ref="triggerRef"
-                    type="button"
-                    :name="name"
-                    role="combobox"
-                    :aria-expanded="open"
-                    :aria-labelledby="resolvedAriaLabelledby"
-                    :aria-label="resolvedAriaLabel"
-                    :title="resolvedTitle"
-                    aria-haspopup="dialog"
-                    :disabled="disabled"
-                    :class="triggerClasses"
-                    @keydown="handleTriggerKeydown"
-                >
-                    <CalendarIcon
-                        :class="[datePickerLeadingIconClasses, calendarIconClasses]"
-                    />
-                    <span :class="datePickerValueClasses">
-                        {{ formattedDisplay || resolvedPlaceholder }}
-                    </span>
-                    <ChevronDown class="opacity-60 stroke-[3]" :class="[clearableIndicatorClasses, smallIconClasses]" />
-                </button>
-            </PopoverTrigger>
-            <button
-                v-if="clearable && modelValue && !disabled && !readonly"
-                type="button"
-                :class="datePickerClearButtonClasses"
-                :aria-label="t('datePicker.clear')"
-                @pointerdown.stop
-                @click="handleClearClick"
-            >
-                <X :class="smallIconClasses" class="stroke-[3]" aria-hidden="true" />
-            </button>
-        </div>
+        <DatePickerTrigger
+            ref="trigger"
+            :field="props"
+            :has-value="!!modelValue"
+            multiline
+            :aria-labelledby="resolvedAriaLabelledby"
+            :title="resolvedTitle"
+            :aria-label="resolvedAriaLabel"
+            @keydown="handleTriggerKeydown"
+            @clear="handleClearClick"
+        >
+            {{ formattedDisplay || resolvedPlaceholder }}
+        </DatePickerTrigger>
         <PopoverContent
             class="w-auto p-0 border-none shadow-none bg-transparent overflow-visible"
             align="start"

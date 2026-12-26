@@ -55,8 +55,8 @@ const triggerProps = {
         en: 'Disables the trigger and hides its clear button. Pickers with a hidden form field also disable that field.',
     },
     readonly: {
-        zh: '关闭已打开的面板，阻止打开、选择、确认和清除，并保留当前绑定值。',
-        en: 'Closes the panel, blocks opening, selection, confirmation, and clearing, and preserves the current bound value.',
+        zh: '关闭面板并保留当前值。只读触发器可通过键盘聚焦，会标明操作不可用，不能展开或清除。',
+        en: 'Closes the panel and keeps the current value. The read-only trigger stays keyboard-focusable and indicates that opening and clearing are unavailable.',
     },
     clearable: {
         zh: '显示面板底部的清除和确认操作；有值且未禁用、未只读时，也显示触发器清除按钮。',

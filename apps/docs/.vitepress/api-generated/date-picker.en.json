@@ -11,80 +11,6 @@
       },
       "members": [
         {
-          "id": "api-component_3Adate_2Dpicker_2FDatePicker-props-size",
-          "name": "size",
-          "kind": "props",
-          "type": {
-            "text": "NonNullable<\"default\" | \"lg\" | \"sm\" | null | undefined> | undefined",
-            "displayText": "\"default\" | \"lg\" | \"sm\" | undefined",
-            "literals": [
-              "\"default\"",
-              "\"lg\"",
-              "\"sm\""
-            ],
-            "references": []
-          },
-          "description": "Controls the date trigger height, padding, and icon dimensions.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/DatePicker.vue",
-            "line": 32
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "value",
-              "text": "'default'",
-              "source": {
-                "file": "packages/ui/src/components/date-picker/DatePicker.vue"
-              }
-            },
-            "resolution": {
-              "kind": "resolved",
-              "text": "\"default\""
-            }
-          }
-        },
-        {
-          "id": "api-component_3Adate_2Dpicker_2FDatePicker-props-variant",
-          "name": "variant",
-          "kind": "props",
-          "type": {
-            "text": "NonNullable<\"default\" | \"success\" | \"error\" | null | undefined> | undefined",
-            "displayText": "\"default\" | \"error\" | \"success\" | undefined",
-            "literals": [
-              "\"default\"",
-              "\"error\"",
-              "\"success\""
-            ],
-            "references": []
-          },
-          "description": "Controls the date trigger appearance, with default, error, and success colors.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/DatePicker.vue",
-            "line": 33
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "value",
-              "text": "'default'",
-              "source": {
-                "file": "packages/ui/src/components/date-picker/DatePicker.vue"
-              }
-            },
-            "resolution": {
-              "kind": "resolved",
-              "text": "\"default\""
-            }
-          }
-        },
-        {
           "id": "api-component_3Adate_2Dpicker_2FDatePicker-props-modelValue",
           "name": "modelValue",
           "kind": "props",
@@ -400,7 +326,7 @@
             ],
             "references": []
           },
-          "description": "Closes the panel, blocks opening, selection, confirmation, and clearing, and preserves the current bound value.",
+          "description": "Closes the panel and keeps the current value. The read-only trigger stays keyboard-focusable and indicates that opening and clearing are unavailable.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
@@ -455,6 +381,78 @@
             "resolution": {
               "kind": "resolved",
               "text": "false"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FDatePicker-props-size",
+          "name": "size",
+          "kind": "props",
+          "type": {
+            "text": "DatePickerSize | undefined",
+            "literals": [
+              "\"default\"",
+              "\"lg\"",
+              "\"sm\""
+            ],
+            "references": []
+          },
+          "description": "Controls the date trigger height, padding, and icon dimensions.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/types.ts",
+            "line": 12
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "'default'",
+              "source": {
+                "file": "packages/ui/src/components/date-picker/DatePicker.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "\"default\""
+            }
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FDatePicker-props-variant",
+          "name": "variant",
+          "kind": "props",
+          "type": {
+            "text": "DatePickerVariant | undefined",
+            "literals": [
+              "\"default\"",
+              "\"error\"",
+              "\"success\""
+            ],
+            "references": []
+          },
+          "description": "Controls the date trigger appearance, with default, error, and success colors.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/types.ts",
+            "line": 13
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "'default'",
+              "source": {
+                "file": "packages/ui/src/components/date-picker/DatePicker.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "\"default\""
             }
           }
         },
@@ -1122,80 +1120,6 @@
       },
       "members": [
         {
-          "id": "api-component_3Adate_2Dpicker_2FDatePickerRange-props-size",
-          "name": "size",
-          "kind": "props",
-          "type": {
-            "text": "NonNullable<\"default\" | \"lg\" | \"sm\" | null | undefined> | undefined",
-            "displayText": "\"default\" | \"lg\" | \"sm\" | undefined",
-            "literals": [
-              "\"default\"",
-              "\"lg\"",
-              "\"sm\""
-            ],
-            "references": []
-          },
-          "description": "Controls the date trigger height, padding, and icon dimensions.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/DatePickerRange.vue",
-            "line": 31
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "value",
-              "text": "'default'",
-              "source": {
-                "file": "packages/ui/src/components/date-picker/DatePickerRange.vue"
-              }
-            },
-            "resolution": {
-              "kind": "resolved",
-              "text": "\"default\""
-            }
-          }
-        },
-        {
-          "id": "api-component_3Adate_2Dpicker_2FDatePickerRange-props-variant",
-          "name": "variant",
-          "kind": "props",
-          "type": {
-            "text": "NonNullable<\"default\" | \"success\" | \"error\" | null | undefined> | undefined",
-            "displayText": "\"default\" | \"error\" | \"success\" | undefined",
-            "literals": [
-              "\"default\"",
-              "\"error\"",
-              "\"success\""
-            ],
-            "references": []
-          },
-          "description": "Controls the date trigger appearance, with default, error, and success colors.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/DatePickerRange.vue",
-            "line": 32
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "value",
-              "text": "'default'",
-              "source": {
-                "file": "packages/ui/src/components/date-picker/DatePickerRange.vue"
-              }
-            },
-            "resolution": {
-              "kind": "resolved",
-              "text": "\"default\""
-            }
-          }
-        },
-        {
           "id": "api-component_3Adate_2Dpicker_2FDatePickerRange-props-modelValue",
           "name": "modelValue",
           "kind": "props",
@@ -1515,7 +1439,7 @@
             ],
             "references": []
           },
-          "description": "Closes the panel, blocks opening, selection, confirmation, and clearing, and preserves the current bound value.",
+          "description": "Closes the panel and keeps the current value. The read-only trigger stays keyboard-focusable and indicates that opening and clearing are unavailable.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
@@ -1570,6 +1494,78 @@
             "resolution": {
               "kind": "resolved",
               "text": "false"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FDatePickerRange-props-size",
+          "name": "size",
+          "kind": "props",
+          "type": {
+            "text": "DatePickerSize | undefined",
+            "literals": [
+              "\"default\"",
+              "\"lg\"",
+              "\"sm\""
+            ],
+            "references": []
+          },
+          "description": "Controls the date trigger height, padding, and icon dimensions.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/types.ts",
+            "line": 12
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "'default'",
+              "source": {
+                "file": "packages/ui/src/components/date-picker/DatePickerRange.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "\"default\""
+            }
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FDatePickerRange-props-variant",
+          "name": "variant",
+          "kind": "props",
+          "type": {
+            "text": "DatePickerVariant | undefined",
+            "literals": [
+              "\"default\"",
+              "\"error\"",
+              "\"success\""
+            ],
+            "references": []
+          },
+          "description": "Controls the date trigger appearance, with default, error, and success colors.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/types.ts",
+            "line": 13
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "'default'",
+              "source": {
+                "file": "packages/ui/src/components/date-picker/DatePickerRange.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "\"default\""
             }
           }
         },
@@ -2082,80 +2078,6 @@
       },
       "members": [
         {
-          "id": "api-component_3Adate_2Dpicker_2FDateTimePicker-props-size",
-          "name": "size",
-          "kind": "props",
-          "type": {
-            "text": "NonNullable<\"default\" | \"lg\" | \"sm\" | null | undefined> | undefined",
-            "displayText": "\"default\" | \"lg\" | \"sm\" | undefined",
-            "literals": [
-              "\"default\"",
-              "\"lg\"",
-              "\"sm\""
-            ],
-            "references": []
-          },
-          "description": "Controls the date trigger height, padding, and icon dimensions.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/DateTimePicker.vue",
-            "line": 33
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "value",
-              "text": "'default'",
-              "source": {
-                "file": "packages/ui/src/components/date-picker/DateTimePicker.vue"
-              }
-            },
-            "resolution": {
-              "kind": "resolved",
-              "text": "\"default\""
-            }
-          }
-        },
-        {
-          "id": "api-component_3Adate_2Dpicker_2FDateTimePicker-props-variant",
-          "name": "variant",
-          "kind": "props",
-          "type": {
-            "text": "NonNullable<\"default\" | \"success\" | \"error\" | null | undefined> | undefined",
-            "displayText": "\"default\" | \"error\" | \"success\" | undefined",
-            "literals": [
-              "\"default\"",
-              "\"error\"",
-              "\"success\""
-            ],
-            "references": []
-          },
-          "description": "Controls the date trigger appearance, with default, error, and success colors.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/DateTimePicker.vue",
-            "line": 34
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "value",
-              "text": "'default'",
-              "source": {
-                "file": "packages/ui/src/components/date-picker/DateTimePicker.vue"
-              }
-            },
-            "resolution": {
-              "kind": "resolved",
-              "text": "\"default\""
-            }
-          }
-        },
-        {
           "id": "api-component_3Adate_2Dpicker_2FDateTimePicker-props-modelValue",
           "name": "modelValue",
           "kind": "props",
@@ -2540,7 +2462,7 @@
             ],
             "references": []
           },
-          "description": "Closes the panel, blocks opening, selection, confirmation, and clearing, and preserves the current bound value.",
+          "description": "Closes the panel and keeps the current value. The read-only trigger stays keyboard-focusable and indicates that opening and clearing are unavailable.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
@@ -2595,6 +2517,78 @@
             "resolution": {
               "kind": "resolved",
               "text": "false"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FDateTimePicker-props-size",
+          "name": "size",
+          "kind": "props",
+          "type": {
+            "text": "DatePickerSize | undefined",
+            "literals": [
+              "\"default\"",
+              "\"lg\"",
+              "\"sm\""
+            ],
+            "references": []
+          },
+          "description": "Controls the date trigger height, padding, and icon dimensions.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/types.ts",
+            "line": 12
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "'default'",
+              "source": {
+                "file": "packages/ui/src/components/date-picker/DateTimePicker.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "\"default\""
+            }
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FDateTimePicker-props-variant",
+          "name": "variant",
+          "kind": "props",
+          "type": {
+            "text": "DatePickerVariant | undefined",
+            "literals": [
+              "\"default\"",
+              "\"error\"",
+              "\"success\""
+            ],
+            "references": []
+          },
+          "description": "Controls the date trigger appearance, with default, error, and success colors.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/types.ts",
+            "line": 13
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "'default'",
+              "source": {
+                "file": "packages/ui/src/components/date-picker/DateTimePicker.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "\"default\""
             }
           }
         },
@@ -3186,80 +3180,6 @@
       },
       "members": [
         {
-          "id": "api-component_3Adate_2Dpicker_2FMonthPicker-props-size",
-          "name": "size",
-          "kind": "props",
-          "type": {
-            "text": "NonNullable<\"default\" | \"lg\" | \"sm\" | null | undefined> | undefined",
-            "displayText": "\"default\" | \"lg\" | \"sm\" | undefined",
-            "literals": [
-              "\"default\"",
-              "\"lg\"",
-              "\"sm\""
-            ],
-            "references": []
-          },
-          "description": "Controls the date trigger height, padding, and icon dimensions.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/MonthPicker.vue",
-            "line": 32
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "value",
-              "text": "'default'",
-              "source": {
-                "file": "packages/ui/src/components/date-picker/MonthPicker.vue"
-              }
-            },
-            "resolution": {
-              "kind": "resolved",
-              "text": "\"default\""
-            }
-          }
-        },
-        {
-          "id": "api-component_3Adate_2Dpicker_2FMonthPicker-props-variant",
-          "name": "variant",
-          "kind": "props",
-          "type": {
-            "text": "NonNullable<\"default\" | \"success\" | \"error\" | null | undefined> | undefined",
-            "displayText": "\"default\" | \"error\" | \"success\" | undefined",
-            "literals": [
-              "\"default\"",
-              "\"error\"",
-              "\"success\""
-            ],
-            "references": []
-          },
-          "description": "Controls the date trigger appearance, with default, error, and success colors.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/MonthPicker.vue",
-            "line": 33
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "value",
-              "text": "'default'",
-              "source": {
-                "file": "packages/ui/src/components/date-picker/MonthPicker.vue"
-              }
-            },
-            "resolution": {
-              "kind": "resolved",
-              "text": "\"default\""
-            }
-          }
-        },
-        {
           "id": "api-component_3Adate_2Dpicker_2FMonthPicker-props-modelValue",
           "name": "modelValue",
           "kind": "props",
@@ -3505,7 +3425,7 @@
             ],
             "references": []
           },
-          "description": "Closes the panel, blocks opening, selection, confirmation, and clearing, and preserves the current bound value.",
+          "description": "Closes the panel and keeps the current value. The read-only trigger stays keyboard-focusable and indicates that opening and clearing are unavailable.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
@@ -3560,6 +3480,78 @@
             "resolution": {
               "kind": "resolved",
               "text": "false"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FMonthPicker-props-size",
+          "name": "size",
+          "kind": "props",
+          "type": {
+            "text": "DatePickerSize | undefined",
+            "literals": [
+              "\"default\"",
+              "\"lg\"",
+              "\"sm\""
+            ],
+            "references": []
+          },
+          "description": "Controls the date trigger height, padding, and icon dimensions.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/types.ts",
+            "line": 12
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "'default'",
+              "source": {
+                "file": "packages/ui/src/components/date-picker/MonthPicker.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "\"default\""
+            }
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FMonthPicker-props-variant",
+          "name": "variant",
+          "kind": "props",
+          "type": {
+            "text": "DatePickerVariant | undefined",
+            "literals": [
+              "\"default\"",
+              "\"error\"",
+              "\"success\""
+            ],
+            "references": []
+          },
+          "description": "Controls the date trigger appearance, with default, error, and success colors.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/types.ts",
+            "line": 13
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "'default'",
+              "source": {
+                "file": "packages/ui/src/components/date-picker/MonthPicker.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "\"default\""
             }
           }
         },
@@ -4278,80 +4270,6 @@
       },
       "members": [
         {
-          "id": "api-component_3Adate_2Dpicker_2FWeekPicker-props-size",
-          "name": "size",
-          "kind": "props",
-          "type": {
-            "text": "NonNullable<\"default\" | \"lg\" | \"sm\" | null | undefined> | undefined",
-            "displayText": "\"default\" | \"lg\" | \"sm\" | undefined",
-            "literals": [
-              "\"default\"",
-              "\"lg\"",
-              "\"sm\""
-            ],
-            "references": []
-          },
-          "description": "Controls the date trigger height, padding, and icon dimensions.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/WeekPicker.vue",
-            "line": 32
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "value",
-              "text": "'default'",
-              "source": {
-                "file": "packages/ui/src/components/date-picker/WeekPicker.vue"
-              }
-            },
-            "resolution": {
-              "kind": "resolved",
-              "text": "\"default\""
-            }
-          }
-        },
-        {
-          "id": "api-component_3Adate_2Dpicker_2FWeekPicker-props-variant",
-          "name": "variant",
-          "kind": "props",
-          "type": {
-            "text": "NonNullable<\"default\" | \"success\" | \"error\" | null | undefined> | undefined",
-            "displayText": "\"default\" | \"error\" | \"success\" | undefined",
-            "literals": [
-              "\"default\"",
-              "\"error\"",
-              "\"success\""
-            ],
-            "references": []
-          },
-          "description": "Controls the date trigger appearance, with default, error, and success colors.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/WeekPicker.vue",
-            "line": 33
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "value",
-              "text": "'default'",
-              "source": {
-                "file": "packages/ui/src/components/date-picker/WeekPicker.vue"
-              }
-            },
-            "resolution": {
-              "kind": "resolved",
-              "text": "\"default\""
-            }
-          }
-        },
-        {
           "id": "api-component_3Adate_2Dpicker_2FWeekPicker-props-modelValue",
           "name": "modelValue",
           "kind": "props",
@@ -4670,7 +4588,7 @@
             ],
             "references": []
           },
-          "description": "Closes the panel, blocks opening, selection, confirmation, and clearing, and preserves the current bound value.",
+          "description": "Closes the panel and keeps the current value. The read-only trigger stays keyboard-focusable and indicates that opening and clearing are unavailable.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
@@ -4725,6 +4643,78 @@
             "resolution": {
               "kind": "resolved",
               "text": "false"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FWeekPicker-props-size",
+          "name": "size",
+          "kind": "props",
+          "type": {
+            "text": "DatePickerSize | undefined",
+            "literals": [
+              "\"default\"",
+              "\"lg\"",
+              "\"sm\""
+            ],
+            "references": []
+          },
+          "description": "Controls the date trigger height, padding, and icon dimensions.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/types.ts",
+            "line": 12
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "'default'",
+              "source": {
+                "file": "packages/ui/src/components/date-picker/WeekPicker.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "\"default\""
+            }
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FWeekPicker-props-variant",
+          "name": "variant",
+          "kind": "props",
+          "type": {
+            "text": "DatePickerVariant | undefined",
+            "literals": [
+              "\"default\"",
+              "\"error\"",
+              "\"success\""
+            ],
+            "references": []
+          },
+          "description": "Controls the date trigger appearance, with default, error, and success colors.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/types.ts",
+            "line": 13
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "'default'",
+              "source": {
+                "file": "packages/ui/src/components/date-picker/WeekPicker.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "\"default\""
             }
           }
         },
@@ -5283,80 +5273,6 @@
       },
       "members": [
         {
-          "id": "api-component_3Adate_2Dpicker_2FYearPicker-props-size",
-          "name": "size",
-          "kind": "props",
-          "type": {
-            "text": "NonNullable<\"default\" | \"lg\" | \"sm\" | null | undefined> | undefined",
-            "displayText": "\"default\" | \"lg\" | \"sm\" | undefined",
-            "literals": [
-              "\"default\"",
-              "\"lg\"",
-              "\"sm\""
-            ],
-            "references": []
-          },
-          "description": "Controls the date trigger height, padding, and icon dimensions.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/YearPicker.vue",
-            "line": 32
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "value",
-              "text": "'default'",
-              "source": {
-                "file": "packages/ui/src/components/date-picker/YearPicker.vue"
-              }
-            },
-            "resolution": {
-              "kind": "resolved",
-              "text": "\"default\""
-            }
-          }
-        },
-        {
-          "id": "api-component_3Adate_2Dpicker_2FYearPicker-props-variant",
-          "name": "variant",
-          "kind": "props",
-          "type": {
-            "text": "NonNullable<\"default\" | \"success\" | \"error\" | null | undefined> | undefined",
-            "displayText": "\"default\" | \"error\" | \"success\" | undefined",
-            "literals": [
-              "\"default\"",
-              "\"error\"",
-              "\"success\""
-            ],
-            "references": []
-          },
-          "description": "Controls the date trigger appearance, with default, error, and success colors.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/YearPicker.vue",
-            "line": 33
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "value",
-              "text": "'default'",
-              "source": {
-                "file": "packages/ui/src/components/date-picker/YearPicker.vue"
-              }
-            },
-            "resolution": {
-              "kind": "resolved",
-              "text": "\"default\""
-            }
-          }
-        },
-        {
           "id": "api-component_3Adate_2Dpicker_2FYearPicker-props-modelValue",
           "name": "modelValue",
           "kind": "props",
@@ -5602,7 +5518,7 @@
             ],
             "references": []
           },
-          "description": "Closes the panel, blocks opening, selection, confirmation, and clearing, and preserves the current bound value.",
+          "description": "Closes the panel and keeps the current value. The read-only trigger stays keyboard-focusable and indicates that opening and clearing are unavailable.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
@@ -5657,6 +5573,78 @@
             "resolution": {
               "kind": "resolved",
               "text": "false"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FYearPicker-props-size",
+          "name": "size",
+          "kind": "props",
+          "type": {
+            "text": "DatePickerSize | undefined",
+            "literals": [
+              "\"default\"",
+              "\"lg\"",
+              "\"sm\""
+            ],
+            "references": []
+          },
+          "description": "Controls the date trigger height, padding, and icon dimensions.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/types.ts",
+            "line": 12
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "'default'",
+              "source": {
+                "file": "packages/ui/src/components/date-picker/YearPicker.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "\"default\""
+            }
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FYearPicker-props-variant",
+          "name": "variant",
+          "kind": "props",
+          "type": {
+            "text": "DatePickerVariant | undefined",
+            "literals": [
+              "\"default\"",
+              "\"error\"",
+              "\"success\""
+            ],
+            "references": []
+          },
+          "description": "Controls the date trigger appearance, with default, error, and success colors.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/types.ts",
+            "line": 13
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "'default'",
+              "source": {
+                "file": "packages/ui/src/components/date-picker/YearPicker.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "\"default\""
             }
           }
         },

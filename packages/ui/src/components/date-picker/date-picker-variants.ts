@@ -1,42 +1,57 @@
 import { cva } from 'class-variance-authority'
 import { brutalControlMovement, brutalHoverLift, brutalPress, brutalPressTarget, brutalSelectionContrast, brutalSurfacePress } from '@/lib/brutal-interaction-variants'
 import { FOCUS_RING_CLASSES } from '@/lib/utils'
-import { clearableButtonClasses, clearableIconControlClasses, clearableTriggerClasses } from '@/lib/clearable-trigger-variants'
+import { clearableIconControlClasses, clearableTriggerClasses } from '@/lib/clearable-trigger-variants'
 import { brutalDestructiveHoverTextClasses } from '@/lib/semantic-text-variants'
 
 export const datePickerControlVariants = cva(
     [
         clearableIconControlClasses,
         '@container/date-picker [contain-intrinsic-inline-size:var(--container-3xs)]',
-        'group/date-picker transition-transform duration-150 motion-reduce:transition-none',
+        'group/date-picker gap-y-1 transition-transform duration-150 motion-reduce:transition-none',
     ],
     {
         variants: {
-            disabled: {
-                false: brutalControlMovement,
-                true: 'pointer-events-none',
-            },
+            interactive: { true: brutalControlMovement },
+            disabled: { true: 'pointer-events-none' },
         },
-        defaultVariants: { disabled: false },
     },
 )
 
+// 窄栏让图标和清除按钮共用首行，第二行的读数可以使用整个内容宽度。
 export const datePickerControlTriggerVariants = cva([
     clearableTriggerClasses,
     'self-stretch gap-1 @max-3xs/date-picker:px-2',
     'hover:translate-x-0 hover:translate-y-0 active:translate-x-0 active:translate-y-0',
-    'group-hover/date-picker:shadow-brutal-lg group-active/date-picker:shadow-none',
     'motion-reduce:transition-none',
-])
+], {
+    variants: {
+        interactive: {
+            true: 'group-hover/date-picker:shadow-brutal-lg group-active/date-picker:shadow-none',
+            false: 'cursor-default hover:shadow-brutal active:shadow-brutal',
+        },
+        clearable: {
+            true: '@max-[11rem]/date-picker:row-end-3 @max-[11rem]/date-picker:grid-rows-subgrid @max-[11rem]/date-picker:py-1',
+        },
+    },
+})
 
-export const datePickerLeadingIconClasses = 'me-1 stroke-[3] opacity-70 @max-3xs/date-picker:hidden'
+export const datePickerLeadingIconVariants = cva('me-1 stroke-3 opacity-70 @max-3xs/date-picker:hidden', {
+    variants: {
+        clearable: { true: '@max-[11rem]/date-picker:col-start-1 @max-[11rem]/date-picker:row-start-1 @max-[11rem]/date-picker:block' },
+    },
+})
+
 const datePickerTextClasses = 'col-start-2 min-w-0 text-start font-mono text-sm'
-export const datePickerValueClasses = `${datePickerTextClasses} whitespace-normal wrap-anywhere`
+export const datePickerValueVariants = cva([datePickerTextClasses, 'whitespace-normal wrap-anywhere'], {
+    variants: {
+        clearable: { true: '@max-[11rem]/date-picker:row-start-2 @max-[11rem]/date-picker:col-span-full' },
+    },
+})
 export const datePickerPlaceholderClasses = `${datePickerTextClasses} truncate`
 
 export const datePickerClearButtonClasses = [
-    clearableButtonClasses,
-    'transition-colors motion-reduce:transition-none',
+    '@max-[11rem]/date-picker:mt-[calc(var(--brutal-border-width)+--spacing(1))]',
     brutalDestructiveHoverTextClasses,
 ].join(' ')
 

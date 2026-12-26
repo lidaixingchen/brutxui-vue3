@@ -10,7 +10,6 @@ interface DatePickerSelectionOptions<TValue> {
         & ((event: 'close') => void)
         & ((event: 'change', value: TValue | null) => void)
         & ((event: 'update:modelValue', value: TValue | null) => void)
-    onTriggerClear?: () => void
 }
 
 export function useDatePickerSelection<TValue extends Date | readonly [Date, Date]>(
@@ -98,7 +97,7 @@ export function useDatePickerSelection<TValue extends Date | readonly [Date, Dat
 
     function handleClearClick(event: Event) {
         event.stopPropagation()
-        if (commitSelection(null)) options.onTriggerClear?.()
+        commitSelection(null)
     }
 
     function handleTriggerKeydown(event: KeyboardEvent) {

@@ -520,6 +520,7 @@
       "DatePickerRangePanel.vue",
       "DatePickerShortcutList.vue",
       "DatePickerShortcuts.vue",
+      "DatePickerTrigger.vue",
       "DateTimePicker.vue",
       "DateTimePickerPanel.vue",
       "MonthPicker.vue",

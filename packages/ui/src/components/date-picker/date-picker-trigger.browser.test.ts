@@ -24,6 +24,7 @@ const RANGE_VALUE = [VALUE, new Date(2026, 10, 9, 13, 42)] as const
 const HOST_STYLE = { margin: '3rem', width: '20rem' }
 const NARROW_TRIGGER_WIDTH = '15rem'
 const COMPACT_TRIGGER_WIDTH = '12rem'
+const TIGHT_TRIGGER_WIDTH = '9rem'
 const MIN_CLEAR_TARGET = 24
 const POINTER_REST_STYLE = { position: 'fixed', left: '0', top: '0', width: '1rem', height: '1rem' }
 const PICKERS: { name: string; component: Component }[] = [
@@ -141,6 +142,53 @@ describe('日历面板的键盘入口', () => {
 })
 
 describe('Date picker selected value layout', () => {
+    it.each(PICKERS)('$name 极窄栏中的读数独占一行，清除与展开按钮对齐', async ({ component }) => {
+        const root = mountPicker(component) as HTMLElement
+        root.style.width = TIGHT_TRIGGER_WIDTH
+        await document.fonts.ready
+        const { trigger, clear } = getControls(root)
+        const label = trigger.querySelector<HTMLElement>('.font-mono')!
+        const arrow = trigger.querySelector('svg:last-child')!.getBoundingClientRect()
+        const action = clear!.getBoundingClientRect()
+        const text = label.getBoundingClientRect()
+        expect(text.top).toBeGreaterThanOrEqual(action.bottom)
+        expect(text.right).toBeGreaterThan(action.right)
+        expect(action.right).toBeLessThan(arrow.left)
+        expect(action.top + action.height / 2).toBeCloseTo(arrow.top + arrow.height / 2, 0)
+        expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth)
+        expect(trigger.scrollHeight).toBeLessThanOrEqual(trigger.clientHeight)
+    })
+
+    it.each([{ modelValue: null }, { modelValue: RANGE_VALUE }])('日期范围窄栏中的英文分隔词保持完整 %#', async ({ modelValue }) => {
+        const root = mountPicker(DatePickerRange, {
+            modelValue, separator: 'to', startPlaceholder: 'Start date', endPlaceholder: 'End date',
+        }) as HTMLElement
+        root.style.width = TIGHT_TRIGGER_WIDTH
+        const { trigger } = getControls(root)
+        await document.fonts.ready
+        const separator = [...trigger.querySelectorAll('span')].find(n => n.textContent === 'to')!
+        const text = document.createRange()
+        text.selectNodeContents(separator)
+        expect(text.getClientRects()).toHaveLength(1)
+    })
+
+    it.each(PICKERS)('$name 只读时保留键盘入口并告知用户面板不可操作', async ({ component }) => {
+        const { trigger, clear, pointerRest } = getControls(mountPicker(component, { readonly: true }))
+        expect(clear).toBeNull()
+        expect(trigger.getAttribute('aria-disabled')).toBe('true')
+        await userEvent.hover(pointerRest)
+        await settleMovement()
+        const before = trigger.getBoundingClientRect()
+        await userEvent.hover(trigger)
+        await settleMovement()
+        expect(trigger.getBoundingClientRect().x).toBe(before.x)
+        expect(trigger.getBoundingClientRect().y).toBe(before.y)
+        trigger.focus()
+        await userEvent.keyboard('{Enter}')
+        expect(document.activeElement).toBe(trigger)
+        expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    })
+
     it.each(PICKERS)('$name 窄栏中保留完整读数，宽度恢复后显示日历图标', async ({ component }) => {
         const root = mountPicker(component, { size: 'lg' }) as HTMLElement
         root.style.width = COMPACT_TRIGGER_WIDTH
