@@ -304,7 +304,9 @@ The color area exposes both saturation and brightness through `aria-valuetext`. 
 
 ### Preset & History Swatches
 
-Preset and history color swatches are native `<button>` elements (Tab-focusable, activated with Enter/Space). The selected state is expressed via `aria-pressed`, and a `focus-visible` ring provides keyboard focus feedback. Invalid color values are filtered out (history); invalid preset swatches are dimmed with opacity-40 and rendered as natively `disabled` buttons (not focusable, `cursor-not-allowed`, not keyboard-activatable).
+Use `Tab` to focus a preset or history swatch, then press `Enter` or Space to select it. A square marker and `aria-pressed` identify the selected color. An outer ring follows keyboard focus. In forced colors mode, the swatches, color area, and slider gradients retain their colors. Borders and focus outlines use system colors.
+
+History filters out invalid colors. Invalid presets are dimmed and disabled, and keyboard navigation skips them.
 
 ## FAQ
 

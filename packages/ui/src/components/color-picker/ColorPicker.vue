@@ -11,7 +11,7 @@ import { getComputedStyle, getResizeObserverCtor } from '@/lib/env'
 import { useLocale } from '@/composables/useLocale'
 import { type ColorPreset } from '@/lib/default-presets'
 import PopoverContent from '../popover/PopoverContent.vue'
-import { colorPickerControlVariants, colorPickerTriggerVariants } from './color-picker-variants'
+import { colorPickerControlVariants, colorPickerSampleClasses, colorPickerTriggerVariants } from './color-picker-variants'
 import ColorPickerPanel from './ColorPickerPanel.vue'
 import { type ColorPickerEmits, type ColorPickerProps } from './types'
 import { useColorPicker } from '@/composables/useColorPicker'
@@ -183,6 +183,7 @@ const presetsForPanel = computed<string[] | readonly ColorPreset[] | undefined>(
                             class="inline-block aspect-square max-w-full shrink-0 border-2 border-brutal"
                             :class="[
                                 ICON_SIZE_CLASSES.swatch[size],
+                                colorPickerSampleClasses,
                                 !displayValue && 'opacity-40',
                             ]"
                             :style="swatchStyle"

@@ -1,6 +1,8 @@
 import { afterEach, expect, it } from 'vitest'
 import { cdp, userEvent } from 'vitest/browser'
 import { h, ref } from 'vue'
+import ColorPicker from '@/components/color-picker/ColorPicker.vue'
+import ColorPickerPanel from '@/components/color-picker/ColorPickerPanel.vue'
 import Progress from '@/components/progress/Progress.vue'
 import Slider from '@/components/slider/Slider.vue'
 import Switch from '@/components/switch/Switch.vue'
@@ -56,6 +58,43 @@ it.each(['ltr', 'rtl'] as const)('开关和进度条遵循最近的 %s 排版方
     const fill = bar.firstElementChild!.getBoundingClientRect()
     const visible = dir === 'rtl' ? track.right - fill.left : fill.right - track.left
     expect(visible - bar.clientLeft).toBeCloseTo(bar.clientWidth * progress / 100, 0)
+})
+
+it.each(['active', 'none'])('强制颜色为 %s 时保留真实色值，区分预设色选择与焦点', async value => {
+    await session().send('Emulation.setEmulatedMedia', {
+        features: [{ name: 'forced-colors', value }, { name: 'prefers-reduced-motion', value: 'reduce' }],
+    })
+    const modelValue = '#06d6a0'
+    const presets = [modelValue, '#ef476f']
+    wrapper = mount({
+        render: () => h('div', [
+            h(ColorPicker, { modelValue }),
+            h(ColorPickerPanel, { modelValue, presets, showHistory: false, showAlpha: true }),
+        ]),
+    })
+    const root = wrapper.element
+    const panel = root.querySelector('[role="dialog"]')!
+    const [pad, hue, alpha] = panel.querySelectorAll('[role="slider"]')
+    for (const track of [pad!.firstElementChild!, pad!.children[1]!, hue!, alpha!]) {
+        expect(getComputedStyle(track).backgroundImage).toContain('gradient')
+    }
+    const selected = panel.querySelector<HTMLElement>('[aria-pressed="true"]')!
+    const next = panel.querySelector<HTMLElement>('[aria-pressed="false"]')!
+    const color = getComputedStyle(selected).backgroundColor
+    expect(color).not.toBe(getComputedStyle(next).backgroundColor)
+    expect(getComputedStyle(root.querySelector('[role="combobox"]')!.firstElementChild!).backgroundColor).toBe(color)
+    expect(getComputedStyle(panel.lastElementChild!.firstElementChild!).backgroundColor).toBe(color)
+    expect(getComputedStyle(panel.querySelector('input')!).forcedColorAdjust).toBe('auto')
+    selected.focus()
+    await userEvent.tab()
+    expect(document.activeElement).toBe(next)
+    expect(getComputedStyle(selected, '::after').content).not.toBe('none')
+    expect(getComputedStyle(next, '::after').content).toBe('none')
+    if (value === 'active') {
+        const focus = getComputedStyle(next)
+        expect(focus.outlineStyle).toBe('solid')
+        expect(focus.outlineColor).not.toBe('rgba(0, 0, 0, 0)')
+    }
 })
 
 it('强制颜色下开关滑钮、进度填充和滑块选区均可辨认', async () => {

@@ -2,6 +2,14 @@ import { cva } from 'class-variance-authority'
 import { brutalComboboxMovement, brutalPressTarget } from '@/lib/brutal-interaction-variants'
 import { FOCUS_RING_CLASSES } from '@/lib/utils'
 
+// 调色区域展示真实颜色，边界与焦点使用系统配色。
+export const colorPickerSampleClasses = 'forced-colors:forced-color-adjust-none forced-colors:border-[CanvasText]'
+export const colorPickerTargetClasses = [
+    colorPickerSampleClasses,
+    FOCUS_RING_CLASSES,
+    'forced-colors:[box-shadow:none] forced-colors:focus-visible:[box-shadow:none] forced-colors:focus-visible:outline-[Highlight]',
+].join(' ')
+
 export const colorPickerControlVariants = cva(
     '@container/color-control [contain-intrinsic-inline-size:var(--container-3xs)] group/color-picker relative w-full min-w-0 transition-transform duration-150 motion-reduce:transition-none',
     {
@@ -47,7 +55,7 @@ export const colorPickerSwatchVariants = cva(
         'inline-flex items-center justify-center',
         'border-2 border-brutal',
         'cursor-pointer',
-        FOCUS_RING_CLASSES,
+        colorPickerTargetClasses,
         'transition-transform duration-100 motion-reduce:transition-none',
         'hover:scale-110', /* 组件私有：特定缩放效果，不抽取 */
         'active:scale-95', /* 组件私有：特定缩放效果，不抽取 */
@@ -61,7 +69,11 @@ export const colorPickerSwatchVariants = cva(
                 lg: 'w-8 h-8',
             },
             selected: {
-                true: 'ring-2 ring-brutal-ring ring-offset-2 ring-offset-brutal-bg',
+                true: [
+                    'ring-2 ring-brutal-ring ring-offset-2 ring-offset-brutal-bg',
+                    'after:size-1.5 after:bg-brutal-fg after:outline-2 after:outline-brutal-bg',
+                    'forced-colors:after:bg-[CanvasText] forced-colors:after:outline-[Canvas]',
+                ],
                 // 保留 false 分支：defaultVariants 与消费方均显式传入 selected=false，
                 // CVA 的变体类型由此 key 推导，移除会导致类型不匹配或解析异常
                 false: '',

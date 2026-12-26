@@ -304,7 +304,9 @@ function setPickerOpen(open) {
 
 ### 预设与历史色块
 
-预设与历史色块是原生 `<button>` 元素（可 Tab 聚焦，Enter/Space 激活），选中态以 `aria-pressed` 表达，并带有 `focus-visible` 焦点环。非法色值会被过滤（历史）；预设中的非法值以 opacity-40 弱化显示，并置为原生 `disabled`（不可聚焦、`cursor-not-allowed`、键盘无法激活）。
+按 `Tab` 聚焦预设色或历史色，按 `Enter` 或空格键选择。已选色块中间显示方形标记，并通过 `aria-pressed` 标明状态。焦点外框随键盘移动。启用强制颜色模式时，色块、色盘和色带保留原色，边界与焦点使用系统配色。
+
+历史记录会过滤无效色值。无效的预设色块会变淡并禁用，键盘导航会跳过它们。
 
 ## 常见问题
 

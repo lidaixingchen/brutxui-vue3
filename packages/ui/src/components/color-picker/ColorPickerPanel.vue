@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
+import { cn } from '@/lib/utils'
 import { revealPanelFocus } from '@/lib/focus-visibility'
 import { type ColorPreset, DEFAULT_COLOR_PRESETS } from '@/lib/default-presets'
 import { HSV_PERCENT_PRECISION, HUE_DEGREES, HSV_COMPONENT_MAX, ALPHA_PRECISION } from '@/lib/defaults'
@@ -13,7 +13,7 @@ import {
 } from '@/lib/color'
 import { useLocale } from '@/composables/useLocale'
 import { useColorHistory } from '@/composables/useColorHistory'
-import { colorPickerBodyVariants, colorPickerPanelVariants } from './color-picker-variants'
+import { colorPickerBodyVariants, colorPickerPanelVariants, colorPickerSampleClasses, colorPickerTargetClasses } from './color-picker-variants'
 import ColorPickerSwatch from './ColorPickerSwatch.vue'
 import ColorPickerInput from './ColorPickerInput.vue'
 import ColorPickerHistory from './ColorPickerHistory.vue'
@@ -209,6 +209,10 @@ const alphaPercent = computed(() => hsv.value.a * PERCENT_SCALE)
 const svValueText = computed(() =>
     `${t('colorPicker.saturation')} ${Math.round(hsv.value.s)}%, ${t('colorPicker.brightness')} ${Math.round(hsv.value.v)}%`
 )
+const trackThumbClasses = [
+    'absolute top-1/2 w-2 h-6 border-2 border-brutal bg-brutal-bg -translate-x-1/2 -translate-y-1/2 pointer-events-none',
+    'forced-colors:border-[CanvasText] forced-colors:bg-[Canvas]',
+].join(' ')
 const hueThumbStyle = computed(() => ({
     left: `${(hsv.value.h / HUE_DEGREES) * PERCENT_SCALE}%`,
 }))
@@ -267,6 +271,7 @@ const bodyClasses = computed(() => cn(colorPickerBodyVariants({ swatches: hasSwa
 const footerPreviewClasses = computed(() =>
     cn(
         'col-start-1 size-10 border-3 border-brutal @max-3xs/color-picker:size-8',
+        colorPickerSampleClasses,
         props.showInput && 'row-start-2 @md/color-picker:row-start-1',
         !draft.value && 'opacity-50'
     )
@@ -332,7 +337,7 @@ function handleKeydownAlpha(event: KeyboardEvent) {
                     aria-valuemin="0"
                     :aria-valuemax="HSV_COMPONENT_MAX"
                     class="relative w-full h-[clamp(--spacing(12),var(--reka-popover-content-available-height,--spacing(56))_-_--spacing(16),--spacing(40))] border-3 border-brutal cursor-crosshair"
-                    :class="FOCUS_RING_CLASSES"
+                    :class="colorPickerTargetClasses"
                     :style="{ backgroundColor: svBackground }"
                     @pointerdown="handlePointerDown('sv', $event)"
                     @pointermove="handlePointerMove"
@@ -345,7 +350,7 @@ function handleKeydownAlpha(event: KeyboardEvent) {
                     <div class="absolute inset-0 pointer-events-none" style="background: linear-gradient(to right, #fff, rgba(255,255,255,0))" />
                     <div class="absolute inset-0 pointer-events-none" style="background: linear-gradient(to top, #000, rgba(0,0,0,0))" />
                     <div
-                        class="absolute size-3 border-2 border-brutal rounded-full outline-2 outline-brutal-bg -translate-x-1/2 -translate-y-1/2 pointer-events-none"
+                        class="absolute size-3 border-2 border-brutal rounded-full outline-2 outline-brutal-bg -translate-x-1/2 -translate-y-1/2 pointer-events-none forced-colors:border-[CanvasText] forced-colors:outline-[Canvas]"
                         :style="{ ...svThumbStyle, backgroundColor: hexPreview || '#fff' }"
                     />
                 </div>
@@ -361,7 +366,7 @@ function handleKeydownAlpha(event: KeyboardEvent) {
                         aria-valuemin="0"
                         :aria-valuemax="HUE_DEGREES"
                         class="relative h-4 w-full border-3 border-brutal cursor-pointer"
-                        :class="FOCUS_RING_CLASSES"
+                        :class="colorPickerTargetClasses"
                         style="background: linear-gradient(to right, #f00 0%, #ff0 17%, #0f0 33%, #0ff 50%, #00f 67%, #f0f 83%, #f00 100%)"
                         @pointerdown="handlePointerDown('hue', $event)"
                         @pointermove="handlePointerMove"
@@ -372,7 +377,7 @@ function handleKeydownAlpha(event: KeyboardEvent) {
                         @keydown.enter.prevent="confirmSelection"
                     >
                         <div
-                            class="absolute top-1/2 w-2 h-6 border-2 border-brutal bg-brutal-bg -translate-x-1/2 -translate-y-1/2 pointer-events-none"
+                            :class="trackThumbClasses"
                             :style="hueThumbStyle"
                         />
                     </div>
@@ -388,7 +393,7 @@ function handleKeydownAlpha(event: KeyboardEvent) {
                         aria-valuemin="0"
                         :aria-valuemax="PERCENT_SCALE"
                         class="relative h-4 w-full border-3 border-brutal cursor-pointer"
-                        :class="FOCUS_RING_CLASSES"
+                        :class="colorPickerTargetClasses"
                         :style="{ background: alphaTrackBackground }"
                         @pointerdown="handlePointerDown('alpha', $event)"
                         @pointermove="handlePointerMove"
@@ -399,7 +404,7 @@ function handleKeydownAlpha(event: KeyboardEvent) {
                         @keydown.enter.prevent="confirmSelection"
                     >
                         <div
-                            class="absolute top-1/2 w-2 h-6 border-2 border-brutal bg-brutal-bg -translate-x-1/2 -translate-y-1/2 pointer-events-none"
+                            :class="trackThumbClasses"
                             :style="alphaThumbStyle"
                         />
                     </div>
