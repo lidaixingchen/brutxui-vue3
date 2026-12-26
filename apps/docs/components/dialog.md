@@ -161,7 +161,9 @@ import { Button, DialogEnhanced, DialogHeader, DialogTitle, DialogDescription, D
 </template>
 ```
 
-内置关闭按钮、`Escape` 和点击遮罩都会先执行 `beforeClose`。回调返回或异步解析为 `false` 时，对话框保持打开。通过 `DialogRoot` 的 `v-model:open` 控制对话框时，由父组件确认关闭并更新状态。
+面板和遮罩继承触发器所在区域的主题与排版方向。没有触发器时，使用组件声明处的设置。可以在 `DialogEnhanced` 上指定 `dir`、`aria-*`、`data-*` 和自定义样式，或通过 `@open-auto-focus.prevent` 自行聚焦编辑控件。
+
+内置关闭按钮、`Escape` 和点击遮罩都会发起关闭请求。可以用 `@escape-key-down.prevent` 或 `@pointer-down-outside.prevent` 拦截对应操作。其余请求会执行 `beforeClose`。回调返回或异步解析为 `false` 时，对话框保持打开。通过 `DialogRoot` 的 `v-model:open` 控制对话框时，由父组件确认关闭并更新状态。
 
 ## API 参考
 

@@ -162,7 +162,9 @@ import { Button, DialogEnhanced, DialogHeader, DialogTitle, DialogDescription, D
 </template>
 ```
 
-The built-in close button, `Escape`, and clicks on the overlay all run `beforeClose` first. The dialog stays open if the hook returns or resolves to `false`. When `v-model:open` on `DialogRoot` controls the dialog, the parent accepts the close request by updating that state.
+The panel and overlay inherit the trigger's theme and text direction. When there is no trigger, they use the settings where the component is declared. Set `dir`, `aria-*`, `data-*`, and custom styles on `DialogEnhanced`. Use `@open-auto-focus.prevent` to focus a specific field yourself.
+
+The built-in close button, `Escape`, and clicks on the overlay request dismissal. Use `@escape-key-down.prevent` or `@pointer-down-outside.prevent` to intercept the corresponding action. Other requests run `beforeClose`. The dialog stays open if the hook returns or resolves to `false`. When `v-model:open` on `DialogRoot` controls the dialog, the parent accepts the close request by updating that state.
 
 ## API Reference
 

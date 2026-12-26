@@ -190,6 +190,7 @@ describe('DialogEnhanced Browser Integration (Chromium)', () => {
     })
 
     function mountEnhanced({
+        attrs,
         beforeClose,
         controlled = false,
         geometry = false,
@@ -197,6 +198,7 @@ describe('DialogEnhanced Browser Integration (Chromium)', () => {
         forceMount = false,
         initialPosition,
     }: {
+        attrs?: Record<string, unknown>
         beforeClose?: () => boolean | Promise<boolean>
         controlled?: boolean
         geometry?: boolean
@@ -217,6 +219,7 @@ describe('DialogEnhanced Browser Integration (Chromium)', () => {
             }, () => [
                 h(DialogTrigger, {}, () => '打开对话框'),
                 h(DialogEnhanced, {
+                    ...attrs,
                     beforeClose,
                     draggable,
                     resizable: geometry,
@@ -264,6 +267,81 @@ describe('DialogEnhanced Browser Integration (Chromium)', () => {
         pointer('pointerup', document, x + dx, y + dy)
         return nextTick()
     }
+
+    it.each([false, true])('传递面板属性、焦点和键盘事件，保持挂载 %s', async forceMount => {
+        const name = '个人设置'
+        const field = 'dialog-field'
+        const color = 'blue'
+        const onOpenAutoFocus = vi.fn((event: Event) => {
+            event.preventDefault()
+            const panel = event.target as HTMLElement
+            const handle = panel.querySelector<HTMLElement>('#geometry-handle')!
+            handle.tabIndex = -1
+            handle.focus({ preventScroll: true })
+        })
+        const onCloseAutoFocus = vi.fn()
+        const onKeydown = vi.fn()
+        const { trigger } = mountEnhanced({
+            forceMount,
+            attrs: {
+                'aria-label': name,
+                'data-field': field,
+                style: { '--field-color': color },
+                dir: 'rtl',
+                onOpenAutoFocus,
+                onCloseAutoFocus,
+                onKeydown,
+            },
+        })
+        await userEvent.click(trigger)
+        const panel = await renderedContent()
+        expect(panel.getAttribute('aria-label')).toBe(name)
+        expect(panel.dataset.field).toBe(field)
+        expect(panel.style.getPropertyValue('--field-color')).toBe(color)
+        expect(getComputedStyle(panel).direction).toBe('rtl')
+        expect(onOpenAutoFocus).toHaveBeenCalledTimes(1)
+        expect(document.activeElement).toBe(panel.querySelector('#geometry-handle'))
+        await userEvent.keyboard('{F2}')
+        expect(onKeydown).toHaveBeenCalledTimes(1)
+        await dismiss.Escape()
+        await expect.poll(() => document.activeElement).toBe(trigger)
+        expect(onCloseAutoFocus).toHaveBeenCalledTimes(1)
+    })
+
+    it.each(['Escape', 'overlay'] as const)('允许调用方在关闭校验前取消 %s', async entry => {
+        const beforeClose = vi.fn(() => true)
+        const intercept = vi.fn((event: Event) => event.preventDefault())
+        const { trigger } = mountEnhanced({
+            beforeClose,
+            attrs: { onEscapeKeyDown: intercept, onPointerDownOutside: intercept },
+        })
+        await userEvent.click(trigger)
+        const panel = await renderedContent()
+        await dismiss[entry]()
+        expect(intercept).toHaveBeenCalledTimes(1)
+        expect(beforeClose).not.toHaveBeenCalled()
+        expect(panel.dataset.state).toBe('open')
+        await dismiss.button()
+        expect(beforeClose).toHaveBeenCalledTimes(1)
+        await expect.poll(() => document.activeElement).toBe(trigger)
+    })
+
+    it('调用方取消指针按下时保持面板位置和尺寸', async () => {
+        const cancel = vi.fn((event: Event) => event.preventDefault())
+        const { trigger } = mountEnhanced({ geometry: true, attrs: { onPointerdownCapture: cancel } })
+        await userEvent.click(trigger)
+        const panel = await renderedContent()
+        const handle = panel.querySelector('#geometry-handle')!
+        const { x, y, width, height } = panel.getBoundingClientRect()
+        const delta = width / 8
+        pointer('pointerdown', handle, x, y)
+        pointer('pointermove', document, x + delta, y + delta)
+        pointer('pointerup', document, x + delta, y + delta)
+        await nextTick()
+        await resize(panel, 'se', delta, delta)
+        expect(cancel).toHaveBeenCalledTimes(2)
+        expect(panel.getBoundingClientRect()).toMatchObject({ x, y, width, height })
+    })
 
     it.each(Object.keys(dismiss) as (keyof typeof dismiss)[])(
         'applies the same pending, denied and approved close behavior for %s',

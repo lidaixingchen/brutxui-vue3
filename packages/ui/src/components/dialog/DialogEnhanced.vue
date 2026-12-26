@@ -19,6 +19,9 @@ import { iconSizeVariants } from '@/lib/icon-size-variants'
 import { useLocale } from '@/composables/useLocale'
 import { useDialogGeometry } from '@/composables/useDialogGeometry'
 import { useModalOverlayLayer } from '@/lib/overlay-layer'
+import { useDialogPortalTheme } from '@/lib/portal-theme'
+
+defineOptions({ inheritAttrs: false })
 
 interface DialogEnhancedProps {
     draggable?: boolean
@@ -78,6 +81,7 @@ const { t } = useLocale()
 const resizeEnabled = computed(() => props.resizable && !props.fullscreen)
 const dialogContext = injectDialogRootContext(null)
 const modalLayer = useModalOverlayLayer({ zIndex: toRef(() => props.zIndex) })
+useDialogPortalTheme()
 
 const {
     contentRef,
@@ -229,6 +233,7 @@ const contentStyle = computed(() => {
 })
 
 function handleDismiss(event: Event) {
+    if (event.defaultPrevented) return
     event.preventDefault()
     void handleClose()
 }
@@ -286,52 +291,55 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <DialogPortalPrimitive>
-        <DialogOverlay
-            data-dialog-backdrop
-            :style="explicitLayerStyle"
-            :inert="modalLayer.deferred.value || dialogContext?.open.value === false"
-            @after-leave="releaseDialogBackdrop"
-        />
-        <DialogContentSurface
-            :invoking-element="modalLayer.invokingElement"
-            :deferred="modalLayer.deferred.value"
-            :on-panel-change="setContentElement"
-            :class="contentClasses"
-            :style="[modalLayer.style.value, contentStyle, explicitLayerStyle]"
-            :force-mount="props.forceMount"
-            @pointerdown="onDragStart"
-            @escape-key-down="handleDismiss"
-            @pointer-down-outside="handleDismiss"
-            @open-auto-focus="beginModalFocus($event, modalLayer.ref)"
-            @close-auto-focus="modalLayer.restoreFocus"
-        >
-            <div
-                :class="bodyClasses"
-                @focusin="revealModalFocus"
-                @keydown.capture.tab="revealModalTab"
+    <DialogPortalPrimitive ref="themePortal">
+        <div ref="themeHost" class="contents">
+            <DialogOverlay
+                data-dialog-backdrop
+                :style="explicitLayerStyle"
+                :inert="modalLayer.deferred.value || dialogContext?.open.value === false"
+                @after-leave="releaseDialogBackdrop"
+            />
+            <DialogContentSurface
+                v-bind="$attrs"
+                :invoking-element="modalLayer.invokingElement"
+                :deferred="modalLayer.deferred.value"
+                :on-panel-change="setContentElement"
+                :class="contentClasses"
+                :style="[modalLayer.style.value, $attrs.style, contentStyle, explicitLayerStyle]"
+                :force-mount="props.forceMount"
+                @pointerdown="!$event.defaultPrevented && onDragStart($event)"
+                @escape-key-down="handleDismiss"
+                @pointer-down-outside="handleDismiss"
+                @open-auto-focus="beginModalFocus($event, modalLayer.ref)"
+                @close-auto-focus="modalLayer.restoreFocus"
             >
-                <slot v-if="forceMount || !destroyOnClose || isSlotPresent" />
-            </div>
-            <template v-if="resizeEnabled">
                 <div
-                    v-for="handle in dialogResizeHandles"
-                    :key="handle.corner"
-                    aria-hidden="true"
-                    :class="handle.classes"
-                    @pointerdown="onResizeStart($event, handle.corner)"
-                />
-            </template>
-            <Primitive
-                v-if="showCloseButton"
-                as="button"
-                type="button"
-                :class="closeClasses"
-                @click="handleClose"
-            >
-                <X :class="closeIconClasses" aria-hidden="true" />
-                <span class="sr-only">{{ t('dialog.close') }}</span>
-            </Primitive>
-        </DialogContentSurface>
+                    :class="bodyClasses"
+                    @focusin="revealModalFocus"
+                    @keydown.capture.tab="revealModalTab"
+                >
+                    <slot v-if="forceMount || !destroyOnClose || isSlotPresent" />
+                </div>
+                <template v-if="resizeEnabled">
+                    <div
+                        v-for="handle in dialogResizeHandles"
+                        :key="handle.corner"
+                        aria-hidden="true"
+                        :class="handle.classes"
+                        @pointerdown="!$event.defaultPrevented && onResizeStart($event, handle.corner)"
+                    />
+                </template>
+                <Primitive
+                    v-if="showCloseButton"
+                    as="button"
+                    type="button"
+                    :class="closeClasses"
+                    @click="handleClose"
+                >
+                    <X :class="closeIconClasses" aria-hidden="true" />
+                    <span class="sr-only">{{ t('dialog.close') }}</span>
+                </Primitive>
+            </DialogContentSurface>
+        </div>
     </DialogPortalPrimitive>
 </template>

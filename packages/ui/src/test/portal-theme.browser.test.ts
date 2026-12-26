@@ -8,6 +8,7 @@ import {
 } from 'reka-ui'
 import AlertDialogContent from '@/components/alert-dialog/AlertDialogContent.vue'
 import DialogContent from '@/components/dialog/DialogContent.vue'
+import DialogEnhanced from '@/components/dialog/DialogEnhanced.vue'
 import PopoverContent from '@/components/popover/PopoverContent.vue'
 import SheetContent from '@/components/sheet/SheetContent.vue'
 import { mount } from '@/test/browser-mount'
@@ -249,6 +250,7 @@ describe('portal theme inheritance', () => {
 
     it.each([
         { name: 'dialog', root: DialogRoot, content: DialogContent },
+        { name: 'dialog-enhanced', root: DialogRoot, content: DialogEnhanced },
         { name: 'alert-dialog', root: AlertDialogRoot, content: AlertDialogContent },
         { name: 'sheet', root: DialogRoot, content: SheetContent },
     ])('通过 open 控制的 $name 跟随声明位置的主题和排版方向', async ({ name, root, content }) => {
@@ -283,6 +285,7 @@ describe('portal theme inheritance', () => {
 
     it.each([
         { name: 'dialog', root: DialogRoot, trigger: DialogTrigger, content: DialogContent },
+        { name: 'dialog-enhanced', root: DialogRoot, trigger: DialogTrigger, content: DialogEnhanced },
         { name: 'alert-dialog', root: AlertDialogRoot, trigger: AlertDialogTrigger, content: AlertDialogContent },
         { name: 'sheet', root: DialogRoot, trigger: DialogTrigger, content: SheetContent },
     ])('inherits the trigger theme in $name content and overlay', async ({ name, root, trigger, content }) => {
@@ -304,7 +307,7 @@ describe('portal theme inheritance', () => {
         await userEvent.click(opener)
 
         const panel = document.querySelector<HTMLElement>(`[data-theme-content="${name}"]`)!
-        const overlay = name === 'dialog'
+        const overlay = root === DialogRoot && content !== SheetContent
             ? panel.closest('[data-brutx-color-mode]')?.querySelector('[data-dialog-backdrop]')
             : panel.previousElementSibling
         expect(overlay).toBeInstanceOf(HTMLElement)
