@@ -25,15 +25,16 @@ export function revealPanelFocus(event: FocusEvent) {
     revealPartialItem(focused, top, top + panel.clientHeight)
 }
 
-const openingPanels = new WeakMap<HTMLElement, Event>()
+const openingPanels = new WeakMap<HTMLElement, { customFocus: boolean }>()
 
-/** 自动聚焦可能分多次落下，警告框会在下一轮渲染把焦点交给取消按钮。 */
+/** 调用方先于面板处理自动聚焦。记录此时的取消状态，面板自身也可能接管原语的默认行为。 */
 export function beginModalFocus(event: Event, attach: (element: HTMLElement) => void) {
     const panel = event.target as HTMLElement
     attach(panel)
-    openingPanels.set(panel, event)
+    const opening = { customFocus: event.defaultPrevented }
+    openingPanels.set(panel, opening)
     requestAnimationFrame(() => {
-        if (openingPanels.get(panel) === event) openingPanels.delete(panel)
+        if (openingPanels.get(panel) === opening) openingPanels.delete(panel)
     })
 }
 
@@ -47,7 +48,7 @@ function revealModalItem(viewport: HTMLElement, focused: HTMLElement) {
     if (rect.top >= top && rect.bottom <= bottom) return
     const panel = viewport.closest<HTMLElement>('[data-dialog-surface], [role="alertdialog"], [role="dialog"]') ?? viewport
     const opening = openingPanels.get(panel)
-    if (opening?.defaultPrevented) return
+    if (opening?.customFocus) return
     const outside = rect.bottom <= top || rect.top >= bottom
     if (opening && outside) {
         panel.focus({ preventScroll: true })

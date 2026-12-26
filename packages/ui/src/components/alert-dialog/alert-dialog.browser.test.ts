@@ -1,7 +1,7 @@
-import { describe, expect, it, onTestFinished } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { defineComponent, h } from 'vue'
-import { AlertDialogRoot, AlertDialogTrigger } from 'reka-ui'
+import { AlertDialogRoot, AlertDialogTrigger, AlertDialogContent as RekaAlertDialogContent } from 'reka-ui'
 import { mount } from '@/test/browser-mount'
 import Button from '../button/Button.vue'
 import AlertDialogAction from './AlertDialogAction.vue'
@@ -79,6 +79,68 @@ describe('AlertDialog Browser Integration (Chromium)', () => {
         onTestFinished(() => siteButton.remove())
         expect(Number.parseFloat(readStyle(siteButton).borderTopWidth)).toBe(0)
         expect(Number.parseFloat(readStyle(siteButton).paddingInlineStart)).toBe(0)
+    })
+
+    it('独立使用 Reka 面板时由原语将焦点交给取消按钮', async () => {
+        const wrapper = mount(defineComponent(() => () => h(AlertDialogRoot, { defaultOpen: true }, () =>
+            h(RekaAlertDialogContent, {}, () => [
+                h(AlertDialogTitle, {}, () => '清理草稿？'),
+                h(AlertDialogDescription, {}, () => '请确认草稿名称。'),
+                h(AlertDialogAction, { variant: 'danger' }, () => '删除草稿'),
+                h(AlertDialogCancel, {}, () => '保留草稿'),
+            ]))))
+        onTestFinished(wrapper.unmount)
+        await expect.element(page.getByRole('button', { name: '保留草稿' })).toHaveFocus()
+    })
+
+    it.each(['省略', '禁用', '隐藏'] as const)('取消按钮%s时先聚焦面板，回车不会直接执行确认', async state => {
+        const submit = vi.fn()
+        const wrapper = mount(defineComponent(() => () => h(AlertDialogRoot, { defaultOpen: true }, () =>
+            h(AlertDialogContent, {}, () => [
+                h(AlertDialogTitle, {}, () => '清理草稿？'),
+                h(AlertDialogDescription, {}, () => '请确认草稿名称。'),
+                state === '省略' ? null : h(AlertDialogCancel, { disabled: state === '禁用', hidden: state === '隐藏' }, () => '保留草稿'),
+                h(AlertDialogAction, { variant: 'danger', onClick: submit }, () => '删除草稿'),
+            ]))))
+        onTestFinished(wrapper.unmount)
+
+        const panel = page.getByRole('alertdialog')
+        await expect.element(panel).toHaveFocus()
+        await userEvent.keyboard('{Enter}')
+        expect(submit).not.toHaveBeenCalled()
+        await expect.element(panel).toBeVisible()
+        await userEvent.keyboard('{Tab}')
+        await expect.element(page.getByRole('button', { name: '删除草稿' })).toHaveFocus()
+        await userEvent.keyboard('{Enter}')
+        expect(submit).toHaveBeenCalledTimes(1)
+    })
+
+    it.each(['默认焦点', '自定义焦点'])('%s保持单次落点，确认按钮排在前面也可以安全打开', async choice => {
+        const trace: string[] = []
+        const wrapper = mount(defineComponent(() => () => h(AlertDialogRoot, { defaultOpen: true }, () =>
+            h(AlertDialogContent, {
+                onOpenAutoFocus(event: Event) {
+                    if (choice === '自定义焦点') {
+                        event.preventDefault()
+                        const panel = event.target as HTMLElement
+                        panel.querySelector<HTMLElement>('h2')?.focus()
+                    }
+                },
+                onFocusin(event: FocusEvent) {
+                    trace.push((event.target as HTMLElement).textContent ?? '')
+                },
+            }, () => [
+                h(AlertDialogTitle, { tabindex: -1 }, () => '清理草稿？'),
+                h(AlertDialogDescription, {}, () => '请确认草稿名称。'),
+                h(AlertDialogAction, { variant: 'danger' }, () => '删除草稿'),
+                h(AlertDialogCancel, { asChild: true }, () => h(Button, { variant: 'outline' }, () => '保留草稿')),
+            ]))))
+        onTestFinished(wrapper.unmount)
+
+        const expected = choice === '自定义焦点' ? '清理草稿？' : '保留草稿'
+        await expect.element(page.getByRole('alertdialog')).toBeVisible()
+        expect(document.activeElement?.textContent).toBe(expected)
+        expect(trace).toEqual([expected])
     })
 
     it.each(['标题', '描述'])('长连续%s在窄屏面板内换行，操作按钮保持完整', async member => {

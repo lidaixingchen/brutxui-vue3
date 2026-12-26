@@ -8,7 +8,7 @@ const content = {
         AlertDialogContent: {
             props: {
                 ...panelAttributes,
-                onOpenAutoFocus: { zh: '监听打开时的自动聚焦请求。警告框默认将焦点移到取消按钮，避免意外执行确认操作。', en: 'Listens for the initial focus request. The alert dialog focuses Cancel by default to prevent accidental confirmation.' },
+                onOpenAutoFocus: { zh: '打开时优先聚焦取消按钮，按钮缺失或无法聚焦时停在面板上。可调用 preventDefault() 并指定面板内的焦点。', en: 'Focuses Cancel on open, falling back to the panel when Cancel is missing or cannot receive focus. Call preventDefault() and focus a target in the panel to override this.' },
                 class: { zh: '合并到对话框内容面板的补充 CSS 类名。', en: 'Additional CSS classes merged into the dialog content panel.' },
                 overlayClass: { zh: '合并到遮罩层的补充 CSS 类名，用于定制遮罩样式。', en: 'Additional CSS classes merged into the overlay for styling its backdrop.' },
             },
@@ -57,7 +57,7 @@ const content = {
         },
         AlertDialogCancel: {
             props: { class: { zh: '合并到取消按钮根元素的补充 CSS 类名；按钮使用 outline 变体。', en: 'Additional CSS classes merged into the cancel button root, which uses the outline variant.' } },
-            slots: { default: { zh: '取消按钮内容；激活按钮会请求关闭对话框，打开对话框时 Reka 默认尝试聚焦该按钮。', en: 'The cancel button content; activation requests closure, and Reka attempts to focus this button when the dialog opens.' } },
+            slots: { default: { zh: '取消按钮内容。打开时优先聚焦此按钮，激活后请求关闭对话框。', en: 'Content of the cancel button. It receives initial focus when available and requests closure when activated.' } },
         },
         AlertDialogDescription: {
             props: { class: { zh: '合并到对话框描述元素的补充 CSS 类名。', en: 'Additional CSS classes merged into the dialog description element.' } },

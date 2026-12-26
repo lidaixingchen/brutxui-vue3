@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, provide } from 'vue'
 import type { ClassValue } from 'clsx'
 import {
+    injectDialogRootContext,
     AlertDialogPortal as AlertDialogPortalPrimitive,
     AlertDialogOverlay as AlertDialogOverlayPrimitive,
     AlertDialogContent as AlertDialogContentPrimitive,
 } from 'reka-ui'
 import { cn } from '@/lib/utils'
 import { overlayVariants } from '@/lib/modal-variants'
+import { alertDialogPanelKey } from './alert-dialog-context'
 import { alertDialogContentVariants } from './alert-dialog-variants'
 import { revealModalFocus, revealModalTab } from '@/lib/focus-visibility'
 import { useDialogPortal, type DialogPanelAttributes } from '@/lib/dialog-portal'
@@ -24,6 +26,20 @@ interface AlertDialogContentProps extends /* @vue-ignore */ DialogPanelAttribute
 
 const props = defineProps<AlertDialogContentProps>()
 const modalLayer = useDialogPortal()
+const dialog = injectDialogRootContext(null)
+if (dialog) provide(alertDialogPanelKey, dialog)
+
+function focusOnOpen(event: Event) {
+    modalLayer.openAutoFocus(event)
+    if (event.defaultPrevented) return
+
+    // 操作按钮可以排在取消按钮之前，或是面板内唯一的可聚焦元素。
+    event.preventDefault()
+    const panel = event.target as HTMLElement
+    const cancel = panel.querySelector<HTMLElement>('[data-alert-dialog-cancel]')
+    cancel?.focus({ preventScroll: true })
+    if (panel.ownerDocument.activeElement !== cancel) panel.focus({ preventScroll: true })
+}
 
 const overlayClasses = computed(() => cn(overlayVariants(), props.overlayClass))
 
@@ -41,7 +57,7 @@ const contentClasses = computed(() =>
                 :ref="modalLayer.ref"
                 :class="contentClasses"
                 :style="[modalLayer.style.value, $attrs.style]"
-                @open-auto-focus="modalLayer.openAutoFocus"
+                @open-auto-focus="focusOnOpen"
                 @focusin="revealModalFocus"
                 @keydown.capture.tab="revealModalTab"
             >

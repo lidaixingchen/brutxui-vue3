@@ -40,6 +40,7 @@
       "AlertDialogFooter.vue",
       "AlertDialogHeader.vue",
       "AlertDialogTitle.vue",
+      "alert-dialog-context.ts",
       "alert-dialog-variants.ts"
     ],
     "composables": [

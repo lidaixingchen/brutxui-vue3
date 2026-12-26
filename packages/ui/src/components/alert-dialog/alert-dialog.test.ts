@@ -1,4 +1,5 @@
 import { Comment, Fragment, h, nextTick, ref } from 'vue'
+import { AlertDialogRoot, AlertDialogContent as RekaAlertDialogContent } from 'reka-ui'
 import { en } from '@/locales/en'
 import { LOCALE_INJECTION_KEY } from '@/composables/useLocale'
 import { mount } from '@vue/test-utils'
@@ -269,26 +270,19 @@ describe('AlertDialogAction', () => {
 })
 
 describe('AlertDialogCancel', () => {
-    it('renders slot content', () => {
-        const wrapper = mount(AlertDialogCancel, {
-            slots: { default: 'Cancel' },
-            global: { stubs: { AlertDialogCancel: primitiveStub } },
+    it('在 Reka 面板中保留取消按钮的样式、插槽和原生属性', () => {
+        const wrapper = mount(AlertDialogRoot, {
+            props: { defaultOpen: true },
+            slots: { default: () => h(RekaAlertDialogContent, null, () => [
+                h(AlertDialogTitle, null, () => '清理草稿？'),
+                h(AlertDialogDescription, null, () => '请确认是否继续。'),
+                h(AlertDialogCancel, { class: 'custom-cancel', name: 'cancel' }, () => '保留草稿'),
+            ]) },
         })
-        expect(wrapper.text()).toBe('Cancel')
-    })
-
-    it('applies custom class', () => {
-        const wrapper = mount(AlertDialogCancel, {
-            props: { class: 'custom-cancel' },
-            global: { stubs: { AlertDialogCancel: primitiveStub } },
-        })
-        expect(wrapper.classes()).toContain('custom-cancel')
-    })
-
-    it('renders with outline variant', () => {
-        const wrapper = mount(AlertDialogCancel, {
-            global: { stubs: { AlertDialogCancel: primitiveStub } },
-        })
-        expect(wrapper.classes()).toContain('bg-transparent')
+        const cancel = wrapper.get('button')
+        expect(cancel.text()).toBe('保留草稿')
+        expect(cancel.classes()).toEqual(expect.arrayContaining(['custom-cancel', 'bg-transparent']))
+        expect(cancel.attributes()).toMatchObject({ type: 'button', name: 'cancel' })
+        wrapper.unmount()
     })
 })
