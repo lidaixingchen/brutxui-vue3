@@ -39,8 +39,8 @@ const messages = [
 </script>
 
 <template>
-    <div class="space-y-6 max-w-md mx-auto">
-        <div class="flex flex-col gap-3 border-3 border-brutal shadow-brutal rounded-brutal p-4 bg-brutal-bg">
+    <div class="@container mx-auto w-full min-w-0 max-w-md space-y-6">
+        <div class="flex flex-col gap-3 border-3 border-brutal shadow-brutal rounded-brutal bg-brutal-bg p-2 @sm:p-4">
             <ChatBubble
                 v-for="msg in messages"
                 :key="msg.id"
@@ -50,7 +50,7 @@ const messages = [
 
         <div class="space-y-2">
             <p class="text-sm font-bold tracking-wide">颜色（仅 sent 生效）</p>
-            <div class="flex flex-col gap-3 border-3 border-brutal shadow-brutal rounded-brutal p-4 bg-brutal-bg">
+            <div class="flex flex-col gap-3 border-3 border-brutal shadow-brutal rounded-brutal bg-brutal-bg p-2 @sm:p-4">
                 <ChatBubble :message="{ id: 'c1', variant: 'received', name: 'Alex', content: 'received 不受 color 影响', timestamp: '14:00' }" color="accent" />
                 <ChatBubble :message="{ id: 'c2', variant: 'sent', name: '我', content: 'default 配色', timestamp: '14:01' }" color="default" />
                 <ChatBubble :message="{ id: 'c3', variant: 'sent', name: '我', content: 'primary 配色', timestamp: '14:02' }" color="primary" />
@@ -60,7 +60,7 @@ const messages = [
 
         <div class="space-y-2">
             <p class="text-sm font-bold tracking-wide">尺寸</p>
-            <div class="flex flex-col gap-3 border-3 border-brutal shadow-brutal rounded-brutal p-4 bg-brutal-bg">
+            <div class="flex flex-col gap-3 border-3 border-brutal shadow-brutal rounded-brutal bg-brutal-bg p-2 @sm:p-4">
                 <ChatBubble :message="{ id: 's1', variant: 'sent', name: '我', content: 'sm 小号气泡', timestamp: '14:00' }" size="sm" />
                 <ChatBubble :message="{ id: 's2', variant: 'sent', name: '我', content: 'default 默认气泡', timestamp: '14:01' }" size="default" />
                 <ChatBubble :message="{ id: 's3', variant: 'sent', name: '我', content: 'lg 大号气泡', timestamp: '14:02' }" size="lg" />

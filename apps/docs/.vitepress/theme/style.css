@@ -575,12 +575,13 @@
 .vp-doc h2:not(:where(.vp-raw *, [data-brutx-preview] *, [data-brutx-portal] *)),
 .vp-doc h3:not(:where(.vp-raw *, [data-brutx-preview] *, [data-brutx-portal] *)),
 .vp-doc h4:not(:where(.vp-raw *, [data-brutx-preview] *, [data-brutx-portal] *)) {
+    @apply leading-snug wrap-anywhere;
     font-weight: 900;
     letter-spacing: 0.01em;
 }
 
 .vp-doc h1:not(:where(.vp-raw *, [data-brutx-preview] *, [data-brutx-portal] *)) {
-    font-size: 2.25rem;
+    @apply text-3xl/tight text-balance sm:text-4xl/tight;
     letter-spacing: -0.02em;
     border-bottom: 4px solid var(--brutal-border-color);
     padding-bottom: 0.75rem;
@@ -588,7 +589,8 @@
 }
 
 .vp-doc h1:not(:where(.vp-raw *, [data-brutx-preview] *, [data-brutx-portal] *)) .chat-bubble-title__part {
-    white-space: nowrap;
+    display: inline-block;
+    max-width: 100%;
 }
 
 .vp-doc h2:not(:where(.vp-raw *, [data-brutx-preview] *, [data-brutx-portal] *)) {

@@ -10,6 +10,7 @@ import { CHANGELOG_GUIDE, DOCS_CANONICAL_ROOT, createDocsSitePaths } from './sit
 import { docsPageCanonical, docsPagePath } from './site-translations'
 import { createSiteTranslations } from './site-translations-dev'
 import { markdownTables } from './markdown-tables'
+import { markdownHeadings } from './markdown-headings'
 import type { InstallationDependencies } from './installation-dependencies'
 
 const installationDependencies = JSON.parse(execFileSync(process.execPath, [
@@ -65,7 +66,7 @@ export default defineConfigWithTheme<DefaultTheme.Config & { installationDepende
     markdown: {
         ...siteTranslations.markdown,
         config(md) {
-            md.use(createApiPagePlugin(apiPageOptions)).use(markdownTables)
+            md.use(createApiPagePlugin(apiPageOptions)).use(markdownTables).use(markdownHeadings)
         },
     },
     title: 'BrutxUI',
