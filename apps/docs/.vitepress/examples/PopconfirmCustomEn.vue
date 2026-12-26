@@ -1,19 +1,20 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import { Button, Popconfirm } from 'brutx-ui-vue'
 
-function handleSubmit() {
-    alert('Submission confirmed!')
-}
+const submitted = ref(false)
 </script>
 
 <template>
-    <Popconfirm
-        title="Submit this form?"
-        confirm-button-text="Yes, submit"
-        cancel-button-text="No, go back"
-        confirm-button-type="primary"
-        @confirm="handleSubmit"
-    >
-        <Button variant="outline">Submit</Button>
-    </Popconfirm>
+    <div class="grid min-w-0 justify-items-start gap-2">
+        <Popconfirm
+            :title="submitted ? 'Withdraw this request?' : 'Submit this request?'"
+            :confirm-button-text="submitted ? 'Withdraw' : 'Submit'"
+            :cancel-button-text="submitted ? 'Keep request' : 'Keep editing'"
+            @confirm="submitted = !submitted"
+        >
+            <Button type="button" variant="primary">{{ submitted ? 'Withdraw request' : 'Submit request' }}</Button>
+        </Popconfirm>
+        <p role="status" class="text-sm font-bold text-brutal-muted-foreground">{{ submitted ? 'Submitted' : 'Editing' }}</p>
+    </div>
 </template>

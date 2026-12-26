@@ -516,6 +516,51 @@ test('弹出层示例按语言展示键盘帮助与对齐选项，关闭后返�
     }
 })
 
+test('气泡确认示例支持取消、确认和还原，危险操作先聚焦说明', async t => {
+    const browser = await launchSiteBrowser()
+    t.after(() => browser.close())
+    const page = await createSitePage(browser, { width: 320, height: 824 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    for (const [locale, labels, results] of [
+        ['', ['收藏项目', '提交申请', '删除草稿'], ['已收藏', '已提交', '已移入回收站']],
+        ['en/', ['Star project', 'Submit request', 'Delete draft'], ['Starred', 'Submitted', 'In trash']],
+    ]) {
+        assert.equal((await page.goto(url(component(locale, 'popconfirm')).href)).status(), 200)
+        await page.waitForFunction(() => Boolean(document.querySelector('#app')?.__vue_app__))
+        const preview = page.locator('[data-brutx-preview]')
+        const triggers = preview.locator('[aria-haspopup="dialog"]')
+        const statuses = preview.getByRole('status')
+        const panel = page.getByRole('alertdialog')
+        const controls = panel.getByRole('button')
+        const initial = await statuses.allTextContents()
+        assert.equal(initial.length, labels.length)
+        assert.deepEqual(await triggers.allInnerTexts(), labels)
+        for (const [index, result] of results.entries()) {
+            const trigger = triggers.nth(index)
+            await trigger.click()
+            await panel.waitFor()
+            assert.equal(await trigger.getAttribute('aria-controls'), await panel.getAttribute('id'))
+            if (await controls.count() === 1) {
+                await page.waitForFunction(() => document.activeElement?.getAttribute('role') === 'alertdialog')
+                await page.keyboard.press('Enter')
+                assert.ok(await panel.isVisible())
+                await page.keyboard.press('Escape')
+            } else {
+                await controls.first().click()
+            }
+            await panel.waitFor({ state: 'hidden' })
+            assert.deepEqual(await statuses.allTextContents(), initial)
+            for (const expected of [initial.with(index, result), initial]) {
+                await trigger.click()
+                await controls.last().click()
+                await panel.waitFor({ state: 'hidden' })
+                assert.deepEqual(await statuses.allTextContents(), expected)
+                assert.ok(await trigger.evaluate(node => node === document.activeElement))
+            }
+        }
+    }
+})
+
 test('桌面、窄屏和移动端的换语言菜单在水合后可用', { timeout: 60_000 }, async () => {
     const browser = await launchSiteBrowser()
     try {

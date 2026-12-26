@@ -1,13 +1,15 @@
 ---
 title: Popconfirm 气泡确认框
-description: 轻量级的确认气泡弹窗，用于确认操作。
+description: 在触发器旁确认一项操作，支持自定义按钮和危险操作提示。
 ---
 
 # Popconfirm 气泡确认框
 
-轻量级的确认气泡弹窗，点击触发元素后弹出。比 Dialog 更适合简单的确认/取消操作。
+在操作按钮旁询问一次，用户可以就地确认或取消。需要填写表单或阅读多段内容时，使用 [Dialog 对话框](./dialog.md)。
 
 ## 预览
+
+试着收藏项目、提交申请或删除草稿。每个例子只改变当前预览中的状态，再次操作可以还原。
 
 <ComponentPreview>
   <PopconfirmDemo />
@@ -28,6 +30,8 @@ description: 轻量级的确认气泡弹窗，用于确认操作。
 需要进一步限制高度时，给 `class` 对应的样式设置 `max-height: min(8rem, var(--reka-popover-content-available-height))`。这样即使横屏时触发器下方不足 `8rem`，操作区也能滚动到可见位置。
 
 ### 危险操作
+
+示例把草稿移入回收站，用户可以还原。删除时隐藏取消按钮，焦点先停在提示框，按 `Tab` 后才会选中删除操作。对不可恢复的操作，建议保留明确的取消入口。
 
 <<< @/.vitepress/examples/PopconfirmDestructive.vue
 

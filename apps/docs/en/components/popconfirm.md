@@ -1,13 +1,15 @@
 ---
 title: Popconfirm
-description: A lightweight confirmation popover for confirming actions.
+description: Ask for confirmation next to a trigger with custom actions and a destructive variant.
 ---
 
 # Popconfirm
 
-A lightweight confirmation popover that appears when clicking a trigger element. It's more lightweight than a Dialog for simple confirm/cancel actions.
+Ask the user to confirm a single action next to its trigger. For a form or a longer explanation, use a [Dialog](./dialog.md).
 
 ## Preview
+
+Try starring a project, submitting a request, or deleting a draft. Each example only updates its own preview. Use the same trigger again to undo the action.
 
 <ComponentPreview>
   <PopconfirmDemo />
@@ -28,6 +30,8 @@ A lightweight confirmation popover that appears when clicking a trigger element.
 To limit the height further, pass a CSS class that sets `max-height: min(8rem, var(--reka-popover-content-available-height))`. On a short landscape screen, this lets users scroll to the actions even when less than `8rem` is available.
 
 ### Destructive Action
+
+This example moves the draft to the trash so it can be restored. While deleting, the Cancel button is hidden and focus starts on the panel. Press `Tab` to reach the action. For irreversible actions, keep a visible way to cancel.
 
 <<< @/.vitepress/examples/PopconfirmDestructiveEn.vue
 

@@ -1,23 +1,18 @@
 <script setup lang="ts">
-import { Popconfirm, Button } from 'brutx-ui-vue'
+import { ref } from 'vue'
+import { Button, Popconfirm } from 'brutx-ui-vue'
 
-function handleConfirm() {
-    alert('Operation confirmed!')
-}
-
-function handleCancel() {
-    console.log('Cancelled!')
-}
+const starred = ref(false)
 </script>
 
 <template>
-    <Popconfirm
-        title="Are you sure you want to delete this item?"
-        confirm-button-text="Confirm"
-        cancel-button-text="Cancel"
-        @confirm="handleConfirm"
-        @cancel="handleCancel"
-    >
-        <Button variant="danger">Delete</Button>
-    </Popconfirm>
+    <div class="grid min-w-0 justify-items-start gap-2">
+        <Popconfirm
+            :title="starred ? 'Unstar this project?' : 'Star this project?'"
+            @confirm="starred = !starred"
+        >
+            <Button type="button" variant="outline">{{ starred ? 'Unstar project' : 'Star project' }}</Button>
+        </Popconfirm>
+        <p role="status" class="text-sm font-bold text-brutal-muted-foreground">{{ starred ? 'Starred' : 'Not starred' }}</p>
+    </div>
 </template>
