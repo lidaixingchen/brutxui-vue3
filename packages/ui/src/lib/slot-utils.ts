@@ -1,4 +1,4 @@
-import { Comment, Fragment, type VNode } from 'vue'
+import { Comment, Fragment, h, type Component, type FunctionalComponent, type VNode, type VNodeChild } from 'vue'
 
 /**
  * 递归判断 VNode 列表中是否包含真实的有效渲染内容
@@ -23,4 +23,24 @@ export function hasSlotContent(nodes: VNode[] | undefined): boolean {
         }
         return true
     })
+}
+
+interface SlotContent {
+    nodes: VNode[] | undefined
+    present: boolean
+    attrs: Record<string, unknown>
+}
+
+/** 布局判断和渲染使用本次调用的同一组节点，父级替换插槽时同步更新。 */
+export function withSlotContent(render: (content: SlotContent) => VNodeChild) {
+    const Content: FunctionalComponent = (_, { attrs, slots }) => {
+        const nodes = slots.default?.()
+        return render({ nodes, present: hasSlotContent(nodes), attrs })
+    }
+    Content.inheritAttrs = false
+    return Content
+}
+
+export function optionalSlotElement(primitive: Component) {
+    return withSlotContent(({ nodes, present, attrs }) => present ? h(primitive, attrs, () => nodes) : null)
 }

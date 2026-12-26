@@ -1,7 +1,27 @@
+import { defineComponent, h, nextTick, ref } from 'vue'
 import { mount } from '@vue/test-utils'
 import Separator from './Separator.vue'
 
 describe('Separator', () => {
+    it('父级替换标签时同步切换文字布局并保留语义属性', async () => {
+        const text = ref<string>()
+        const render = vi.fn((value: string) => h('strong', value))
+        const wrapper = mount(defineComponent(() => () => {
+            const value = text.value
+            return h(Separator, { id: 'line', decorative: false }, value === undefined ? {} : { default: () => render(value) })
+        }))
+        expect(wrapper.find('span').exists()).toBe(false)
+        for (const word of ['或', '   ', '更多', '']) {
+            render.mockClear()
+            text.value = word
+            await nextTick()
+            expect(wrapper.get('#line').attributes('role')).toBe('separator')
+            expect(wrapper.find('span').exists()).toBe(Boolean(word.trim()))
+            expect(wrapper.text()).toBe(word.trim())
+            expect(render).toHaveBeenCalledTimes(1)
+        }
+    })
+
     it('renders with default props', () => {
         const wrapper = mount(Separator, { attachTo: document.body })
         const classes = wrapper.classes()

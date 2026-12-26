@@ -1,3 +1,4 @@
+import { defineComponent, h, nextTick, ref } from 'vue'
 import { mount } from '@vue/test-utils'
 import SheetContent from './SheetContent.vue'
 import SheetHeader from './SheetHeader.vue'
@@ -166,6 +167,28 @@ describe('SheetFooter', () => {
             props: { class: 'custom-footer' },
         })
         expect(wrapper.classes()).toContain('custom-footer')
+    })
+})
+
+describe.each([SheetTitle, SheetDescription])('抽屉头部插槽', Component => {
+    it('插槽随父级替换时同步出现和移除，每次只渲染一次', async () => {
+        const text = ref<string>()
+        const render = vi.fn((value: string) => h('strong', value))
+        const wrapper = mount(defineComponent(() => () => {
+            const value = text.value
+            return h(Component, { id: 'field' }, value === undefined ? {} : { default: () => render(value) })
+        }), {
+            global: { stubs: { DialogTitle: primitiveStub, DialogDescription: primitiveStub } },
+        })
+        expect(wrapper.find('#field').exists()).toBe(false)
+        for (const word of ['每周通知', '   ', '再次启用', '']) {
+            render.mockClear()
+            text.value = word
+            await nextTick()
+            expect(wrapper.find('#field').exists()).toBe(Boolean(word.trim()))
+            expect(wrapper.text()).toBe(word.trim())
+            expect(render).toHaveBeenCalledTimes(1)
+        }
     })
 })
 
