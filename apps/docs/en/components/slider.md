@@ -21,7 +21,7 @@ A neo-brutalist style slider built on top of reka-ui's Slider primitive, with v-
 ## Usage
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { Slider } from 'brutx-ui-vue'
 
@@ -29,29 +29,29 @@ const value = ref([50])
 </script>
 
 <template>
-    <Slider v-model="value" :max="100" :step="1" />
+    <Slider v-model="value" aria-label="Volume" />
 </template>
 ```
 
 ### Range Slider
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { Slider } from 'brutx-ui-vue'
 
-const range = ref([25, 75])
+const value = ref([25, 75])
 </script>
 
 <template>
-    <Slider v-model="range" :max="100" :step="1" />
+    <Slider v-model="value" aria-label="Price range" />
 </template>
 ```
 
 ### With Min/Max
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { Slider } from 'brutx-ui-vue'
 
@@ -59,15 +59,22 @@ const value = ref([500])
 </script>
 
 <template>
-    <Slider v-model="value" :min="0" :max="1000" :step="50" />
+    <Slider v-model="value" aria-label="Budget" :max="1000" :step="50" />
 </template>
 ```
 
 ### Disabled State
 
 ```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Slider } from 'brutx-ui-vue'
+
+const value = ref([50])
+</script>
+
 <template>
-    <Slider v-model="value" disabled />
+    <Slider v-model="value" aria-label="Fixed volume" disabled />
 </template>
 ```
 
@@ -77,10 +84,19 @@ Use the `orientation` prop to switch between horizontal (`horizontal`) or vertic
 
 Vertical sliders increase from bottom to top by default. With `inverted`, the minimum is at the top and moving down increases the value. On horizontal sliders, `inverted` reverses the reading direction. Tick marks, the fill and the tooltip follow the thumb direction.
 
+Horizontal sliders follow the configured reading direction or their parent. Set `dir="ltr"` or `dir="rtl"` for an explicit direction. Let the height of a horizontal slider and the width of a vertical slider adjust to the thumb.
+
 ```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Slider } from 'brutx-ui-vue'
+
+const value = ref([50])
+</script>
+
 <template>
     <div class="h-48">
-        <Slider v-model="value" orientation="vertical" />
+        <Slider v-model="value" aria-label="Gain" orientation="vertical" />
     </div>
 </template>
 ```
@@ -90,18 +106,32 @@ Vertical sliders increase from bottom to top by default. With `inverted`, the mi
 Pass a numeric array to the `marks` prop to render tick marks at the corresponding positions on the track.
 
 ```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Slider } from 'brutx-ui-vue'
+
+const value = ref([50])
+</script>
+
 <template>
-    <Slider v-model="value" :marks="[0, 25, 50, 75, 100]" />
+    <Slider v-model="value" aria-label="Brightness" :marks="[0, 25, 50, 75, 100]" />
 </template>
 ```
 
 ### Tooltip on Drag
 
-Enable `showTooltip` to display the current value near the thumb when dragging or hovering.
+Enable `showTooltip` to display the value while hovering, dragging or focusing the thumb with the keyboard.
 
 ```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Slider } from 'brutx-ui-vue'
+
+const value = ref([50])
+</script>
+
 <template>
-    <Slider v-model="value" show-tooltip />
+    <Slider v-model="value" aria-label="Volume" show-tooltip />
 </template>
 ```
 
@@ -120,20 +150,19 @@ Enable `showTooltip` to display the current value near the thumb when dragging o
 Use a component ref to call `setValue` and request a new slider value from the parent:
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
-import { Slider } from 'brutx-ui-vue'
+import { Button, Slider } from 'brutx-ui-vue'
 
-const sliderRef = ref(null)
-const value = ref([50])
-
-function resetToCenter() {
-    sliderRef.value?.setValue([50])
-}
+const center = 50
+const value = ref([center])
+const slider = ref<InstanceType<typeof Slider> | null>(null)
 </script>
 
 <template>
-    <Slider ref="sliderRef" v-model="value" />
-    <button @click="resetToCenter">Reset</button>
+    <div class="min-w-0 space-y-3">
+        <Slider ref="slider" v-model="value" aria-label="Balance" />
+        <Button type="button" @click="slider?.setValue([center])">Reset to center</Button>
+    </div>
 </template>
 ```

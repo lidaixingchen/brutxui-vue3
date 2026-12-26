@@ -20,27 +20,25 @@ description: 标签输入框组件，用于输入或粘贴以添加标签、分�
 ## 用法
 
 ```vue
-<script setup>
-import { ref } from 'vue'
-import {
-    TagsInput,
-    TagsInputInput,
-    TagsInputItem,
-    TagsInputItemText,
-    TagsInputItemDelete
-} from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Label, TagsInput, TagsInputInput, TagsInputItem, TagsInputItemDelete, TagsInputItemText } from 'brutx-ui-vue'
 
+const id = useId()
 const tags = ref(['vue', 'css'])
 </script>
 
 <template>
-    <TagsInput v-model="tags">
-        <TagsInputItem v-for="tag in tags" :key="tag" :value="tag">
-            <TagsInputItemText>{{ tag }}</TagsInputItemText>
-            <TagsInputItemDelete />
-        </TagsInputItem>
-        <TagsInputInput placeholder="Add tag..." />
-    </TagsInput>
+    <div class="min-w-0 space-y-2">
+        <Label :for="id">文章标签</Label>
+        <TagsInput :model-value="tags" @update:model-value="tags = $event.map(String)" aria-label="文章标签">
+            <TagsInputItem v-for="tag in tags" :key="tag" :value="tag">
+                <TagsInputItemText>{{ tag }}</TagsInputItemText>
+                <TagsInputItemDelete />
+            </TagsInputItem>
+            <TagsInputInput :id="id" placeholder="输入后按回车" />
+        </TagsInput>
+    </div>
 </template>
 ```
 
@@ -58,11 +56,25 @@ const tags = ref(['vue', 'css'])
 | `default` | 纯白背景 |
 
 ```vue
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Label, TagsInput, TagsInputInput, TagsInputItem, TagsInputItemDelete, TagsInputItemText } from 'brutx-ui-vue'
+
+const id = useId()
+const tags = ref(['vue', 'css'])
+</script>
+
 <template>
-    <TagsInputItem value="css" variant="secondary">
-        <TagsInputItemText>CSS</TagsInputItemText>
-        <TagsInputItemDelete />
-    </TagsInputItem>
+    <div class="min-w-0 space-y-2">
+        <Label :for="id">技术标签</Label>
+        <TagsInput :model-value="tags" @update:model-value="tags = $event.map(String)" aria-label="技术标签">
+            <TagsInputItem v-for="tag in tags" :key="tag" :value="tag" variant="secondary">
+                <TagsInputItemText>{{ tag }}</TagsInputItemText>
+                <TagsInputItemDelete />
+            </TagsInputItem>
+            <TagsInputInput :id="id" placeholder="输入后按回车" />
+        </TagsInput>
+    </div>
 </template>
 ```
 
@@ -97,27 +109,25 @@ const tags = ref(['vue', 'css'])
 - 在空编辑框中按一次 `Backspace` 选中最后一个可用标签，再按 `Backspace` 或 `Delete` 删除。方向键按展示顺序跳过禁用项。点击删除按钮后，焦点回到编辑框。如果需要将焦点移到其他位置，可以在 `removeTag` 回调中主动移焦。
 
 ```vue
-<script setup>
-import { ref } from 'vue'
-import {
-    TagsInput,
-    TagsInputInput,
-    TagsInputItem,
-    TagsInputItemText,
-    TagsInputItemDelete
-} from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Label, TagsInput, TagsInputInput, TagsInputItem, TagsInputItemDelete, TagsInputItemText } from 'brutx-ui-vue'
 
+const id = useId()
 const tags = ref(['vue', 'css'])
 </script>
 
 <template>
-    <TagsInput v-model="tags" aria-label="文章标签">
-        <TagsInputItem v-for="tag in tags" :key="tag" :value="tag">
-            <TagsInputItemText>{{ tag }}</TagsInputItemText>
-            <TagsInputItemDelete />
-        </TagsInputItem>
-        <TagsInputInput placeholder="添加标签..." />
-    </TagsInput>
+    <div class="min-w-0 space-y-2">
+        <Label :for="id">文章标签</Label>
+        <TagsInput :model-value="tags" @update:model-value="tags = $event.map(String)" aria-label="文章标签">
+            <TagsInputItem v-for="tag in tags" :key="tag" :value="tag">
+                <TagsInputItemText>{{ tag }}</TagsInputItemText>
+                <TagsInputItemDelete :ariaLabel="'移除标签 ' + tag" />
+            </TagsInputItem>
+            <TagsInputInput :id="id" placeholder="输入后按回车" />
+        </TagsInput>
+    </div>
 </template>
 ```
 

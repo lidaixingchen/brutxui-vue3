@@ -22,7 +22,7 @@ description: 评分组件，拥有醒目的粗描边、亮黄色填充和悬浮�
 ### 基础用法
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { Rate } from 'brutx-ui-vue'
 
@@ -30,16 +30,24 @@ const value = ref(3)
 </script>
 
 <template>
-    <Rate v-model="value" />
+    <Rate v-model="value" aria-label="商品评分" />
 </template>
 ```
 
 Rate 默认使用当前语言包中的评分名称。可通过 `aria-label` 自定义名称，也可用 `aria-labelledby` 关联页面上的可见标签；提供 `aria-labelledby` 时会优先采用外部标签。
 
 ```vue
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Rate } from 'brutx-ui-vue'
+
+const id = useId()
+const value = ref(3)
+</script>
+
 <template>
-    <span id="product-rating-label">商品评分</span>
-    <Rate v-model="value" aria-labelledby="product-rating-label" />
+    <p :id="id">商品评分</p>
+    <Rate v-model="value" :aria-labelledby="id" />
 </template>
 ```
 
@@ -48,15 +56,15 @@ Rate 默认使用当前语言包中的评分名称。可通过 `aria-label` 自�
 启用 `allow-half` 后，点击星星靠近第一颗星的一半可选半分，另一半选整分。从右到左排版时，右半边选半分，左半边选整分。
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { Rate } from 'brutx-ui-vue'
 
-const value = ref(3.5)
+const value = ref(2.5)
 </script>
 
 <template>
-    <Rate v-model="value" allow-half />
+    <Rate v-model="value" aria-label="商品评分" allow-half />
 </template>
 ```
 
@@ -65,8 +73,15 @@ const value = ref(3.5)
 通过 `max` 属性可以调整评分的上限（默认为 `5`）。
 
 ```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Rate } from 'brutx-ui-vue'
+
+const value = ref(6)
+</script>
+
 <template>
-    <Rate v-model="value" :max="10" />
+    <Rate v-model="value" aria-label="商品评分" :max="10" />
 </template>
 ```
 
@@ -77,8 +92,15 @@ const value = ref(3.5)
 通过 `disabled` 禁用评分控件。切换到只读或禁用状态时，图标立即恢复显示绑定的评分。
 
 ```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Rate } from 'brutx-ui-vue'
+
+const value = ref(3.5)
+</script>
+
 <template>
-    <Rate v-model="value" readonly allow-half />
+    <Rate v-model="value" aria-label="商品评分" readonly allow-half />
 </template>
 ```
 

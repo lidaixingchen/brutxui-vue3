@@ -21,27 +21,25 @@ A neo-brutalist style tag entry component built on reka-ui primitives. Commonly 
 ## Usage
 
 ```vue
-<script setup>
-import { ref } from 'vue'
-import {
-    TagsInput,
-    TagsInputInput,
-    TagsInputItem,
-    TagsInputItemText,
-    TagsInputItemDelete
-} from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Label, TagsInput, TagsInputInput, TagsInputItem, TagsInputItemDelete, TagsInputItemText } from 'brutx-ui-vue'
 
+const id = useId()
 const tags = ref(['vue', 'css'])
 </script>
 
 <template>
-    <TagsInput v-model="tags">
-        <TagsInputItem v-for="tag in tags" :key="tag" :value="tag">
-            <TagsInputItemText>{{ tag }}</TagsInputItemText>
-            <TagsInputItemDelete />
-        </TagsInputItem>
-        <TagsInputInput placeholder="Add tag..." />
-    </TagsInput>
+    <div class="min-w-0 space-y-2">
+        <Label :for="id">Article tags</Label>
+        <TagsInput :model-value="tags" @update:model-value="tags = $event.map(String)" aria-label="Article tags">
+            <TagsInputItem v-for="tag in tags" :key="tag" :value="tag">
+                <TagsInputItemText>{{ tag }}</TagsInputItemText>
+                <TagsInputItemDelete />
+            </TagsInputItem>
+            <TagsInputInput :id="id" placeholder="Type and press Enter" />
+        </TagsInput>
+    </div>
 </template>
 ```
 
@@ -59,11 +57,25 @@ You can customize the color scheme of individual tags using the `variant` prop o
 | `default` | Plain white background |
 
 ```vue
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Label, TagsInput, TagsInputInput, TagsInputItem, TagsInputItemDelete, TagsInputItemText } from 'brutx-ui-vue'
+
+const id = useId()
+const tags = ref(['vue', 'css'])
+</script>
+
 <template>
-    <TagsInputItem value="css" variant="secondary">
-        <TagsInputItemText>CSS</TagsInputItemText>
-        <TagsInputItemDelete />
-    </TagsInputItem>
+    <div class="min-w-0 space-y-2">
+        <Label :for="id">Technologies</Label>
+        <TagsInput :model-value="tags" @update:model-value="tags = $event.map(String)" aria-label="Technologies">
+            <TagsInputItem v-for="tag in tags" :key="tag" :value="tag" variant="secondary">
+                <TagsInputItemText>{{ tag }}</TagsInputItemText>
+                <TagsInputItemDelete />
+            </TagsInputItem>
+            <TagsInputInput :id="id" placeholder="Type and press Enter" />
+        </TagsInput>
+    </div>
 </template>
 ```
 
@@ -96,27 +108,25 @@ You can customize the color scheme of individual tags using the `variant` prop o
 - With an empty editor, press `Backspace` once to select the last enabled tag. Press `Backspace` or `Delete` to remove it. Arrow keys follow display order and skip disabled tags. Clicking a delete button returns focus to the editor unless the `removeTag` handler moves focus elsewhere.
 
 ```vue
-<script setup>
-import { ref } from 'vue'
-import {
-    TagsInput,
-    TagsInputInput,
-    TagsInputItem,
-    TagsInputItemText,
-    TagsInputItemDelete
-} from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Label, TagsInput, TagsInputInput, TagsInputItem, TagsInputItemDelete, TagsInputItemText } from 'brutx-ui-vue'
 
+const id = useId()
 const tags = ref(['vue', 'css'])
 </script>
 
 <template>
-    <TagsInput v-model="tags" aria-label="Article tags">
-        <TagsInputItem v-for="tag in tags" :key="tag" :value="tag">
-            <TagsInputItemText>{{ tag }}</TagsInputItemText>
-            <TagsInputItemDelete />
-        </TagsInputItem>
-        <TagsInputInput placeholder="Add tag..." />
-    </TagsInput>
+    <div class="min-w-0 space-y-2">
+        <Label :for="id">Article tags</Label>
+        <TagsInput :model-value="tags" @update:model-value="tags = $event.map(String)" aria-label="Article tags">
+            <TagsInputItem v-for="tag in tags" :key="tag" :value="tag">
+                <TagsInputItemText>{{ tag }}</TagsInputItemText>
+                <TagsInputItemDelete :ariaLabel="'Remove tag ' + tag" />
+            </TagsInputItem>
+            <TagsInputInput :id="id" placeholder="Type and press Enter" />
+        </TagsInput>
+    </div>
 </template>
 ```
 

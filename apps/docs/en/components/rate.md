@@ -22,7 +22,7 @@ A rating component built on Lucide Star vector icons. Active stars feature high-
 ### Basic Usage
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { Rate } from 'brutx-ui-vue'
 
@@ -30,16 +30,24 @@ const value = ref(3)
 </script>
 
 <template>
-    <Rate v-model="value" />
+    <Rate v-model="value" aria-label="Product rating" />
 </template>
 ```
 
 Rate uses the current locale for its default accessible name. Use `aria-label` to provide a custom name, or `aria-labelledby` to reference visible page text. When `aria-labelledby` is present, the external label takes precedence.
 
 ```vue
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Rate } from 'brutx-ui-vue'
+
+const id = useId()
+const value = ref(3)
+</script>
+
 <template>
-    <span id="product-rating-label">Product rating</span>
-    <Rate v-model="value" aria-labelledby="product-rating-label" />
+    <p :id="id">Product rating</p>
+    <Rate v-model="value" :aria-labelledby="id" />
 </template>
 ```
 
@@ -48,15 +56,15 @@ Rate uses the current locale for its default accessible name. Use `aria-label` t
 With `allow-half`, choose the leading half of a star for a half point and the other half for a full point. In a right-to-left layout, the right half gives a half point.
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { Rate } from 'brutx-ui-vue'
 
-const value = ref(3.5)
+const value = ref(2.5)
 </script>
 
 <template>
-    <Rate v-model="value" allow-half />
+    <Rate v-model="value" aria-label="Product rating" allow-half />
 </template>
 ```
 
@@ -65,8 +73,15 @@ const value = ref(3.5)
 Change the upper limit of the rating scale (default is `5`) using the `max` property.
 
 ```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Rate } from 'brutx-ui-vue'
+
+const value = ref(6)
+</script>
+
 <template>
-    <Rate v-model="value" :max="10" />
+    <Rate v-model="value" aria-label="Product rating" :max="10" />
 </template>
 ```
 
@@ -77,8 +92,15 @@ Add `readonly` to display a rating while preventing hover previews, pointer sele
 Use `disabled` to disable the control. Switching to read-only or disabled immediately clears the preview and restores the bound rating.
 
 ```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Rate } from 'brutx-ui-vue'
+
+const value = ref(3.5)
+</script>
+
 <template>
-    <Rate v-model="value" readonly allow-half />
+    <Rate v-model="value" aria-label="Product rating" readonly allow-half />
 </template>
 ```
 
