@@ -1,4 +1,4 @@
-import { computed, getCurrentScope, onScopeDispose, readonly, ref, toValue, type MaybeRefOrGetter, type Ref } from 'vue'
+import { computed, getCurrentInstance, getCurrentScope, onMounted, onScopeDispose, readonly, ref, toValue, type MaybeRefOrGetter, type Ref } from 'vue'
 import { getNavigator } from '../lib/env'
 
 export const DEFAULT_COPIED_DURATION = 2000
@@ -10,6 +10,7 @@ export interface UseClipboardReturn {
     copy: (text: string) => Promise<boolean>
     state: Readonly<Ref<ClipboardFeedback>>
     copied: Readonly<Ref<boolean>>
+    /** 组件挂载后反映浏览器写入能力，组件外调用时立即检测。 */
     isSupported: Readonly<Ref<boolean>>
 }
 
@@ -17,7 +18,15 @@ export function useClipboard(
     options: { duration?: MaybeRefOrGetter<number> } = {},
 ): UseClipboardReturn {
     const state = ref<ClipboardFeedback>('idle')
-    const isSupported = ref(!!getNavigator()?.clipboard?.writeText)
+    const isSupported = ref(false)
+
+    function detectSupport() {
+        isSupported.value = !!getNavigator()?.clipboard?.writeText
+    }
+
+    // 组件首帧沿用服务端的禁用状态，挂载后再按浏览器能力更新按钮。
+    if (getCurrentInstance()) onMounted(detectSupport)
+    else detectSupport()
 
     let timeoutId: ReturnType<typeof setTimeout> | undefined
     let latestAttempt = 0

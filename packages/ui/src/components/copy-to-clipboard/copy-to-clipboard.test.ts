@@ -59,6 +59,7 @@ describe('CopyToClipboard', () => {
             },
             slots: { default: () => h('svg', { 'aria-hidden': true }) },
         })
+        await nextTick()
         const button = wrapper.get('button')
         expect(button.attributes('id')).toBe('copy-command')
         expect(button.attributes('aria-label')).toBe('复制命令')
@@ -74,6 +75,7 @@ describe('CopyToClipboard', () => {
 
     it('显式禁用期间停止复制，恢复后可以使用相同按钮', async () => {
         const wrapper = mount(CopyToClipboard, { props: { text: '内容', disabled: true } })
+        await nextTick()
         const button = wrapper.get('button')
         expect(button.element.disabled).toBe(true)
         button.element.click()
@@ -166,6 +168,7 @@ describe('CopyToClipboard', () => {
             props: { text: 'hello', variant: 'primary' },
             ...localeProvide,
         })
+        await nextTick()
         const button = wrapper.get('button')
         await button.trigger('click')
         await nextTick()
@@ -185,6 +188,7 @@ describe('CopyToClipboard', () => {
             props: { text: 'hello' },
             ...localeProvide,
         })
+        await nextTick()
         const button = wrapper.get('button')
         const status = wrapper.get('[role="status"]')
         await button.trigger('click')
@@ -212,6 +216,7 @@ describe('CopyToClipboard', () => {
             },
             ...localeProvide,
         })
+        await nextTick()
         const button = wrapper.get('button')
         const status = wrapper.get('[role="status"]')
         const failureDuration = 150
@@ -251,6 +256,7 @@ describe('CopyToClipboard', () => {
 
     it('切换文本时清空已完成的反馈，并保留原按钮', async () => {
         const wrapper = mount(CopyToClipboard, { props: { text: '第一段' } })
+        await nextTick()
         const button = wrapper.get('button')
         await button.trigger('click')
         await nextTick()
@@ -272,8 +278,10 @@ describe('CopyToClipboard', () => {
             props: { text: '第一段' },
             slots: { default: ({ copied, failed }) => h('span', `${copied}:${failed}`) },
         })
+        await nextTick()
         const button = wrapper.get('button')
         await button.trigger('click')
+        expect(writeText).toHaveBeenCalledWith('第一段')
         await wrapper.setProps({ text: '第二段' })
         await wrapper.setProps({ text: '第一段' })
         finish()
@@ -285,12 +293,13 @@ describe('CopyToClipboard', () => {
         wrapper.unmount()
     })
 
-    it('has disabled attribute when clipboard not supported', () => {
+    it('has disabled attribute when clipboard not supported', async () => {
         vi.stubGlobal('navigator', {})
         const wrapper = mount(CopyToClipboard, {
             props: { text: 'hello' },
             ...localeProvide,
         })
+        await nextTick()
         expect(wrapper.get('button').attributes('disabled')).toBeDefined()
     })
 })

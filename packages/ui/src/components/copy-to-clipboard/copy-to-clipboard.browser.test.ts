@@ -1,12 +1,47 @@
-import { describe, expect, it, onTestFinished } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { page } from 'vitest/browser'
-import { defineComponent, h } from 'vue'
+import { createSSRApp, defineComponent, h, nextTick } from 'vue'
 import { mount } from '@/test/browser-mount'
+import { renderToStringChecked, withSsrDiagnostics } from '@/test/ssr-render'
 import CopyToClipboard from './CopyToClipboard.vue'
 import '../../../dist/styles.css'
 
 const NARROW_WIDTH = '8rem'
 const COMMAND = 'BrutxConfigurationOptions'
+
+it('水合后按浏览器能力启用复制入口，保留显式禁用的按钮', async () => {
+    const Root = defineComponent(() => () => h('div', [
+        h(CopyToClipboard, { text: COMMAND }),
+        h(CopyToClipboard, { text: COMMAND, disabled: true }),
+    ]))
+    const host = document.createElement('div')
+    vi.stubGlobal('navigator', {})
+    try {
+        host.innerHTML = await renderToStringChecked(createSSRApp(Root))
+    } finally {
+        vi.unstubAllGlobals()
+    }
+    document.body.appendChild(host)
+    const app = createSSRApp(Root)
+    const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined)
+    try {
+        const [button, disabled] = host.querySelectorAll('button')
+        expect(button.disabled).toBe(true)
+        await withSsrDiagnostics([app], async () => {
+            app.mount(host)
+            await nextTick()
+        })
+        expect(host.querySelector('button')).toBe(button)
+        expect(button.disabled).toBe(false)
+        expect(disabled.disabled).toBe(true)
+        button.click()
+        expect(write).toHaveBeenCalledWith(COMMAND)
+    } finally {
+        app.unmount()
+        host.remove()
+        write.mockRestore()
+    }
+})
 
 describe('复制按钮排版', () => {
     it.each(['sm', 'default', 'lg'] as const)('%s 长插槽内容在窄栏内完整换行', size => {
