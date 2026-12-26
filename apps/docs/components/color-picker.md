@@ -32,7 +32,7 @@ const color = ref(null)
 </script>
 
 <template>
-    <ColorPicker v-model="color" placeholder="选择颜色" />
+    <ColorPicker v-model="color" aria-label="主题色" placeholder="选择颜色" />
 </template>
 ```
 
@@ -41,9 +41,19 @@ const color = ref(null)
 触发按钮的名称优先级为 `ariaLabelledby`、显式 `ariaLabel`、关联的原生 `<label>`，最后是本地化 `title` 回退。未设置两个 ARIA 名称属性时，组件会将本地化占位文案设为 `title`；没有原生 Label 时它可作为无障碍名称，浏览器也可能显示原生悬停提示。关联的 Label 仍作为名称来源，`title` 与可见占位文本或颜色值分开。`ariaLabelledby` 只作用于触发按钮。
 
 ```vue
+<script setup>
+import { ref, useId } from 'vue'
+import { ColorPicker, Label } from 'brutx-ui-vue'
+
+const color = ref(null)
+const id = useId()
+</script>
+
 <template>
-    <label for="brand-color">品牌颜色</label>
-    <ColorPicker id="brand-color" v-model="color" />
+    <div class="grid gap-2">
+        <Label :for="id">品牌颜色</Label>
+        <ColorPicker :id="id" v-model="color" />
+    </div>
 </template>
 ```
 
@@ -79,8 +89,15 @@ const hslColor = ref('hsl(165, 94%, 43%)')
 启用 `showAlpha` 后，面板会显示透明度滑块，输出值含 alpha 通道：
 
 ```vue
+<script setup>
+import { ref } from 'vue'
+import { ColorPicker } from 'brutx-ui-vue'
+
+const color = ref('#4A90D999')
+</script>
+
 <template>
-    <ColorPicker v-model="color" :show-alpha="true" />
+    <ColorPicker v-model="color" show-alpha aria-label="叠加色" />
 </template>
 ```
 
@@ -104,7 +121,7 @@ const presets = [
 </script>
 
 <template>
-    <ColorPicker v-model="color" :presets="presets" :show-presets="true" />
+    <ColorPicker v-model="color" :presets="presets" aria-label="项目配色" />
 </template>
 ```
 
@@ -112,12 +129,20 @@ const presets = [
 
 ```vue
 <script setup>
+import { ref } from 'vue'
+import { ColorPicker } from 'brutx-ui-vue'
+
+const color = ref(null)
 const presets = [
     { label: '珊瑚红', value: '#FF6B6B' },
     { label: '薄荷青', value: '#4ECDC4' },
-    { label: '已废弃', value: '#999999', disabled: true },
+    { label: '已停用', value: '#999999', disabled: true },
 ]
 </script>
+
+<template>
+    <ColorPicker v-model="color" :presets="presets" aria-label="品牌色板" />
+</template>
 ```
 
 ### 颜色历史记录
@@ -125,11 +150,20 @@ const presets = [
 启用 `showHistory` 后，用户选择的颜色会自动记录到历史，默认存储在 localStorage：
 
 ```vue
+<script setup>
+import { ref } from 'vue'
+import { ColorPicker } from 'brutx-ui-vue'
+
+const color = ref(null)
+const historyLimit = 20
+</script>
+
 <template>
     <ColorPicker
         v-model="color"
-        :show-history="true"
-        :history-max="20"
+        aria-label="最近使用的颜色"
+        show-history
+        :history-max="historyLimit"
         history-storage-key="my-app-color-history"
     />
 </template>
@@ -138,16 +172,30 @@ const presets = [
 ### 可清除
 
 ```vue
+<script setup>
+import { ref } from 'vue'
+import { ColorPicker } from 'brutx-ui-vue'
+
+const color = ref('#EF476F')
+</script>
+
 <template>
-    <ColorPicker v-model="color" :clearable="true" />
+    <ColorPicker v-model="color" clearable aria-label="背景色" />
 </template>
 ```
 
 ### 禁用状态
 
 ```vue
+<script setup>
+import { ref } from 'vue'
+import { ColorPicker } from 'brutx-ui-vue'
+
+const color = ref('#EF476F')
+</script>
+
 <template>
-    <ColorPicker v-model="color" disabled />
+    <ColorPicker v-model="color" disabled aria-label="固定色" />
 </template>
 ```
 
@@ -160,10 +208,19 @@ const presets = [
 | `lg` | 大尺寸 |
 
 ```vue
+<script setup>
+import { ref } from 'vue'
+import { ColorPicker } from 'brutx-ui-vue'
+
+const color = ref('#EF476F')
+</script>
+
 <template>
-    <ColorPicker v-model="color" size="sm" />
-    <ColorPicker v-model="color" size="default" />
-    <ColorPicker v-model="color" size="lg" />
+    <div class="grid gap-4">
+        <ColorPicker v-model="color" size="sm" aria-label="小号取色器" />
+        <ColorPicker v-model="color" aria-label="默认取色器" />
+        <ColorPicker v-model="color" size="lg" aria-label="大号取色器" />
+    </div>
 </template>
 ```
 
@@ -179,9 +236,12 @@ const presets = [
 
 `ColorPicker` 组件的弹出面板触发、颜色格式归一化、清除、确认等逻辑已抽取为独立的 `useColorPicker` 组合式函数，可在需要构建完全自定义触发器或调色面板时单独使用。它负责管理面板开关状态、显示值与 `modelValue` 的同步、按目标格式归一化展示，并通过传入的 `emit` 触发 `open` / `close` / `change` / `update:modelValue` 事件。
 
+在组件的 `<script setup lang="ts">` 中读取响应式颜色值。
+
 ```ts
 import { useColorPicker } from 'brutx-ui-vue'
-import type { UseColorPickerOptions } from 'brutx-ui-vue'
+
+const props = defineProps<{ modelValue?: string | null }>()
 
 const emit = defineEmits<{
     'update:modelValue': [value: string | null]
@@ -201,7 +261,7 @@ const {
     handleClearClick,      // 触发器清除按钮点击回调
     handleTriggerKeydown,  // 触发器键盘事件回调
 } = useColorPicker({
-    modelValue,
+    modelValue: () => props.modelValue,
     format: 'hex',
     showAlpha: false,
     disabled: false,
@@ -213,10 +273,12 @@ const {
 
 | 属性 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
-| `modelValue` | `MaybeRefOrGetter<string \| null \| undefined>` | `null` | 当前选中颜色（支持 v-model） |
+| `modelValue` | `MaybeRefOrGetter<string \| null \| undefined>` | `undefined` | 当前选中颜色，省略时使用内部状态 |
 | `format` | `MaybeRefOrGetter<'hex' \| 'rgb' \| 'hsl'>` | `'hex'` | 颜色格式 |
 | `showAlpha` | `MaybeRefOrGetter<boolean>` | `false` | 是否支持透明度通道 |
 | `disabled` | `MaybeRefOrGetter<boolean>` | `false` | 是否禁用 |
+| `openProp` | `MaybeRefOrGetter<boolean \| undefined>` | `undefined` | 外部控制的开关状态 |
+| `emitUpdateOpen` | `(value: boolean) => void` | — | 请求打开或关闭时通知父组件 |
 | `emit` | `ColorPickerEmit` | — | 触发事件的函数（必填，类型与组件 emits 一致） |
 
 ### 返回值
@@ -224,16 +286,16 @@ const {
 | 属性 | 类型 | 说明 |
 |------|------|------|
 | `open` | `Ref<boolean>` | 面板是否打开 |
-| `displayValue` | `Ref<string \| null>` | 面板内当前显示的值 |
+| `displayValue` | `Readonly<Ref<string \| null>>` | 面板内当前显示的值 |
 | `normalizedDisplay` | `ComputedRef<string \| null>` | 按 `format` 归一化后的展示字符串（无法解析时为 `null`） |
 | `swatchStyle` | `ComputedRef<{ backgroundColor: string }>` | 触发器色块的内联样式 |
 | `handlePanelUpdate(value)` | `(value: string \| null) => void` | 面板值更新时调用，同步 `displayValue` 并触发 `update:modelValue` |
 | `handlePanelConfirm(value)` | `(value: string \| null) => void` | 面板确认时调用，发布尚未预览的值，触发 `change` 并关闭面板 |
 | `handlePanelClear()` | `() => void` | 面板清除时调用，触发 `update:modelValue(null)` / `change(null)` |
-| `handleClearClick(event)` | `(event: MouseEvent) => void` | 触发器清除按钮点击回调，阻止事件冒泡并清除 |
+| `handleClearClick(event)` | `(event: Event) => void` | 触发器清除按钮点击回调，阻止事件冒泡并清除 |
 | `handleTriggerKeydown(event)` | `(event: KeyboardEvent) => void` | 触发器键盘事件回调，`Enter` / `Space` 打开面板（禁用时不响应） |
 
-> 提示：`emit` 必须是符合 `ColorPickerEmit` 签名的函数（即组件 `defineEmits` 的返回值）。颜色解析与格式化由 `@/lib/color` 的 `parseColor` / `formatColor` 提供。
+传给 `emit` 的函数应支持上方四种事件。
 
 ## 程序化控制
 
@@ -242,10 +304,10 @@ const {
 ```vue
 <script setup>
 import { ref } from 'vue'
-import { ColorPicker } from 'brutx-ui-vue'
+import { Button, ColorPicker } from 'brutx-ui-vue'
 
+const color = ref('#06D6A0')
 const pickerRef = ref()
-const color = ref(null)
 
 function setPickerOpen(open) {
     if (pickerRef.value) pickerRef.value.open = open
@@ -253,10 +315,19 @@ function setPickerOpen(open) {
 </script>
 
 <template>
-    <ColorPicker ref="pickerRef" v-model="color" />
-
-    <button @click="setPickerOpen(true)">打开面板</button>
-    <button @click="setPickerOpen(false)">关闭面板</button>
+    <div class="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+        <ColorPicker ref="pickerRef" v-model="color" class="h-full" aria-label="强调色" />
+        <div class="grid gap-2">
+            <Button type="button" size="sm" variant="primary" class="px-2"
+                :disabled="pickerRef?.open" aria-haspopup="dialog" @click="setPickerOpen(true)">
+                打开
+            </Button>
+            <Button type="button" size="sm" variant="outline" class="px-2"
+                :disabled="!pickerRef?.open" @click="setPickerOpen(false)">
+                关闭
+            </Button>
+        </div>
+    </div>
 </template>
 ```
 

@@ -33,7 +33,7 @@ const color = ref(null)
 </script>
 
 <template>
-    <ColorPicker v-model="color" placeholder="Select color" />
+    <ColorPicker v-model="color" aria-label="Theme color" placeholder="Select color" />
 </template>
 ```
 
@@ -42,9 +42,19 @@ const color = ref(null)
 The trigger name follows this precedence: `ariaLabelledby`, explicit `ariaLabel`, an associated native `<label>`, then a localized `title` fallback. When both ARIA name props are unset, the component sets `title` to the localized placeholder text. It can supply the accessible name when no native label is associated, and the browser may show its native tooltip. An associated label remains the name source; `title` is separate from the visible placeholder or color value. `ariaLabelledby` applies only to the trigger.
 
 ```vue
+<script setup>
+import { ref, useId } from 'vue'
+import { ColorPicker, Label } from 'brutx-ui-vue'
+
+const color = ref(null)
+const id = useId()
+</script>
+
 <template>
-    <label for="brand-color">Brand color</label>
-    <ColorPicker id="brand-color" v-model="color" />
+    <div class="grid gap-2">
+        <Label :for="id">Brand color</Label>
+        <ColorPicker :id="id" v-model="color" />
+    </div>
 </template>
 ```
 
@@ -80,8 +90,15 @@ const hslColor = ref('hsl(165, 94%, 43%)')
 When `showAlpha` is enabled, the panel displays an opacity slider and the output value includes the alpha channel:
 
 ```vue
+<script setup>
+import { ref } from 'vue'
+import { ColorPicker } from 'brutx-ui-vue'
+
+const color = ref('#4A90D999')
+</script>
+
 <template>
-    <ColorPicker v-model="color" :show-alpha="true" />
+    <ColorPicker v-model="color" show-alpha aria-label="Overlay color" />
 </template>
 ```
 
@@ -105,7 +122,7 @@ const presets = [
 </script>
 
 <template>
-    <ColorPicker v-model="color" :presets="presets" :show-presets="true" />
+    <ColorPicker v-model="color" :presets="presets" aria-label="Project palette" />
 </template>
 ```
 
@@ -113,12 +130,20 @@ Presets also support an object format with labels (optional `disabled` field to 
 
 ```vue
 <script setup>
+import { ref } from 'vue'
+import { ColorPicker } from 'brutx-ui-vue'
+
+const color = ref(null)
 const presets = [
     { label: 'Coral Red', value: '#FF6B6B' },
     { label: 'Mint Green', value: '#4ECDC4' },
-    { label: 'Deprecated', value: '#999999', disabled: true },
+    { label: 'Retired', value: '#999999', disabled: true },
 ]
 </script>
+
+<template>
+    <ColorPicker v-model="color" :presets="presets" aria-label="Brand palette" />
+</template>
 ```
 
 ### Color History
@@ -126,11 +151,20 @@ const presets = [
 When `showHistory` is enabled, user-selected colors are automatically recorded to history, stored in localStorage by default:
 
 ```vue
+<script setup>
+import { ref } from 'vue'
+import { ColorPicker } from 'brutx-ui-vue'
+
+const color = ref(null)
+const historyLimit = 20
+</script>
+
 <template>
     <ColorPicker
         v-model="color"
-        :show-history="true"
-        :history-max="20"
+        aria-label="Recent colors"
+        show-history
+        :history-max="historyLimit"
         history-storage-key="my-app-color-history"
     />
 </template>
@@ -139,16 +173,30 @@ When `showHistory` is enabled, user-selected colors are automatically recorded t
 ### Clearable
 
 ```vue
+<script setup>
+import { ref } from 'vue'
+import { ColorPicker } from 'brutx-ui-vue'
+
+const color = ref('#EF476F')
+</script>
+
 <template>
-    <ColorPicker v-model="color" :clearable="true" />
+    <ColorPicker v-model="color" clearable aria-label="Background color" />
 </template>
 ```
 
 ### Disabled State
 
 ```vue
+<script setup>
+import { ref } from 'vue'
+import { ColorPicker } from 'brutx-ui-vue'
+
+const color = ref('#EF476F')
+</script>
+
 <template>
-    <ColorPicker v-model="color" disabled />
+    <ColorPicker v-model="color" disabled aria-label="Fixed color" />
 </template>
 ```
 
@@ -161,10 +209,19 @@ When `showHistory` is enabled, user-selected colors are automatically recorded t
 | `lg` | Large size |
 
 ```vue
+<script setup>
+import { ref } from 'vue'
+import { ColorPicker } from 'brutx-ui-vue'
+
+const color = ref('#EF476F')
+</script>
+
 <template>
-    <ColorPicker v-model="color" size="sm" />
-    <ColorPicker v-model="color" size="default" />
-    <ColorPicker v-model="color" size="lg" />
+    <div class="grid gap-4">
+        <ColorPicker v-model="color" size="sm" aria-label="Small color picker" />
+        <ColorPicker v-model="color" aria-label="Default color picker" />
+        <ColorPicker v-model="color" size="lg" aria-label="Large color picker" />
+    </div>
 </template>
 ```
 
@@ -180,9 +237,12 @@ When `showHistory` is enabled, user-selected colors are automatically recorded t
 
 The `ColorPicker` component's popup panel triggering, color format normalization, clearing, and confirmation logic has been extracted into a standalone `useColorPicker` composable. It can be used independently when you need to build a fully custom trigger or color palette. It manages panel open/close state, display value synchronization with `modelValue`, normalization to the target format, and triggers `open` / `close` / `change` / `update:modelValue` events through the provided `emit`.
 
+Read the reactive color prop in `<script setup lang="ts">`.
+
 ```ts
 import { useColorPicker } from 'brutx-ui-vue'
-import type { UseColorPickerOptions } from 'brutx-ui-vue'
+
+const props = defineProps<{ modelValue?: string | null }>()
 
 const emit = defineEmits<{
     'update:modelValue': [value: string | null]
@@ -202,7 +262,7 @@ const {
     handleClearClick,      // Trigger clear button click callback
     handleTriggerKeydown,  // Trigger keyboard event callback
 } = useColorPicker({
-    modelValue,
+    modelValue: () => props.modelValue,
     format: 'hex',
     showAlpha: false,
     disabled: false,
@@ -214,10 +274,12 @@ const {
 
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
-| `modelValue` | `MaybeRefOrGetter<string \| null \| undefined>` | `null` | Currently selected color (supports v-model) |
+| `modelValue` | `MaybeRefOrGetter<string \| null \| undefined>` | `undefined` | Selected color. Omit it to use internal state. |
 | `format` | `MaybeRefOrGetter<'hex' \| 'rgb' \| 'hsl'>` | `'hex'` | Color format |
 | `showAlpha` | `MaybeRefOrGetter<boolean>` | `false` | Whether to support the alpha channel |
 | `disabled` | `MaybeRefOrGetter<boolean>` | `false` | Whether disabled |
+| `openProp` | `MaybeRefOrGetter<boolean \| undefined>` | `undefined` | Externally controlled open state |
+| `emitUpdateOpen` | `(value: boolean) => void` | — | Notifies the parent when the picker requests an open state change |
 | `emit` | `ColorPickerEmit` | — | Event emitter function (required, type matches the component's emits) |
 
 ### Return Values
@@ -225,16 +287,16 @@ const {
 | Property | Type | Description |
 |----------|------|-------------|
 | `open` | `Ref<boolean>` | Whether the panel is open |
-| `displayValue` | `Ref<string \| null>` | Current displayed value in the panel |
+| `displayValue` | `Readonly<Ref<string \| null>>` | Current displayed value in the panel |
 | `normalizedDisplay` | `ComputedRef<string \| null>` | Display string normalized by `format` (`null` if unparseable) |
 | `swatchStyle` | `ComputedRef<{ backgroundColor: string }>` | Inline style for the trigger swatch |
 | `handlePanelUpdate(value)` | `(value: string \| null) => void` | Called when panel value updates; syncs `displayValue` and triggers `update:modelValue` |
 | `handlePanelConfirm(value)` | `(value: string \| null) => void` | Publishes a value that has not already been previewed, emits `change`, and closes the panel |
 | `handlePanelClear()` | `() => void` | Called on panel clear; triggers `update:modelValue(null)` / `change(null)` |
-| `handleClearClick(event)` | `(event: MouseEvent) => void` | Trigger clear button click callback; stops event propagation and clears |
+| `handleClearClick(event)` | `(event: Event) => void` | Trigger clear button click callback; stops event propagation and clears |
 | `handleTriggerKeydown(event)` | `(event: KeyboardEvent) => void` | Trigger keyboard event callback; `Enter` / `Space` opens the panel (no response when disabled) |
 
-> Note: `emit` must be a function conforming to the `ColorPickerEmit` signature (i.e., the return value of the component's `defineEmits`). Color parsing and formatting are provided by `parseColor` / `formatColor` from `@/lib/color`.
+The `emit` function must support the four events shown above.
 
 ## Programmatic Control
 
@@ -243,10 +305,10 @@ const {
 ```vue
 <script setup>
 import { ref } from 'vue'
-import { ColorPicker } from 'brutx-ui-vue'
+import { Button, ColorPicker } from 'brutx-ui-vue'
 
+const color = ref('#06D6A0')
 const pickerRef = ref()
-const color = ref(null)
 
 function setPickerOpen(open) {
     if (pickerRef.value) pickerRef.value.open = open
@@ -254,10 +316,19 @@ function setPickerOpen(open) {
 </script>
 
 <template>
-    <ColorPicker ref="pickerRef" v-model="color" />
-
-    <button @click="setPickerOpen(true)">Open Panel</button>
-    <button @click="setPickerOpen(false)">Close Panel</button>
+    <div class="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+        <ColorPicker ref="pickerRef" v-model="color" class="h-full" aria-label="Accent color" />
+        <div class="grid gap-2">
+            <Button type="button" size="sm" variant="primary" class="px-2"
+                :disabled="pickerRef?.open" aria-haspopup="dialog" @click="setPickerOpen(true)">
+                Open
+            </Button>
+            <Button type="button" size="sm" variant="outline" class="px-2"
+                :disabled="!pickerRef?.open" @click="setPickerOpen(false)">
+                Close
+            </Button>
+        </div>
+    </div>
 </template>
 ```
 
