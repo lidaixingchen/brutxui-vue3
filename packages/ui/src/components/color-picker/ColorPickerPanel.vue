@@ -331,7 +331,7 @@ function handleKeydownAlpha(event: KeyboardEvent) {
                     :aria-valuetext="svValueText"
                     aria-valuemin="0"
                     :aria-valuemax="HSV_COMPONENT_MAX"
-                    class="relative w-full h-[clamp(--spacing(12),var(--reka-popover-content-available-height,--spacing(56))_-_--spacing(16),--spacing(40))] border-3 border-brutal cursor-crosshair overflow-hidden"
+                    class="relative w-full h-[clamp(--spacing(12),var(--reka-popover-content-available-height,--spacing(56))_-_--spacing(16),--spacing(40))] border-3 border-brutal cursor-crosshair"
                     :class="FOCUS_RING_CLASSES"
                     :style="{ backgroundColor: svBackground }"
                     @pointerdown="handlePointerDown('sv', $event)"
@@ -345,7 +345,7 @@ function handleKeydownAlpha(event: KeyboardEvent) {
                     <div class="absolute inset-0 pointer-events-none" style="background: linear-gradient(to right, #fff, rgba(255,255,255,0))" />
                     <div class="absolute inset-0 pointer-events-none" style="background: linear-gradient(to top, #000, rgba(0,0,0,0))" />
                     <div
-                        class="absolute w-3 h-3 border-2 border-brutal rounded-full -translate-x-1/2 -translate-y-1/2 pointer-events-none"
+                        class="absolute size-3 border-2 border-brutal rounded-full outline-2 outline-brutal-bg -translate-x-1/2 -translate-y-1/2 pointer-events-none"
                         :style="{ ...svThumbStyle, backgroundColor: hexPreview || '#fff' }"
                     />
                 </div>

@@ -53,6 +53,25 @@ async function previewInput() {
 }
 
 describe('ColorPicker final selection', () => {
+    it.each(['#000000', '#ffffff', '#ff0000'])('色盘边角的 %s 定位圆点完整可见', async modelValue => {
+        wrapper = mount(ColorPickerPanel, {
+            props: { modelValue, showPresets: false, showHistory: false },
+        })
+        const pad = page.getByRole('slider', { name: '饱和度' }).element()
+        const marker = pad.lastElementChild!
+        const ratio = await new Promise<number>(resolve => {
+            const observer = new IntersectionObserver(([entry]) => {
+                observer.disconnect()
+                resolve(entry!.intersectionRatio)
+            })
+            observer.observe(marker)
+        })
+        expect(ratio).toBeCloseTo(1)
+        const style = getComputedStyle(marker)
+        expect(style.outlineStyle).toBe('solid')
+        expect(style.outlineColor).not.toBe(style.borderColor)
+    })
+
     it('低高度面板中可以依次聚焦色盘、滑块、预设色和确认操作', async () => {
         const confirm = vi.fn()
         wrapper = mount({
