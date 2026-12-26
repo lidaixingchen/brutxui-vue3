@@ -458,7 +458,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tags-input/TagsInput.vue",
-            "line": 9
+            "line": 10
           },
           "origin": "declared",
           "required": false,
@@ -482,7 +482,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tags-input/TagsInput.vue",
-            "line": 9
+            "line": 10
           },
           "origin": "declared",
           "required": false,
@@ -739,7 +739,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tags-input/TagsInputInput.vue",
-            "line": 10
+            "line": 11
           },
           "origin": "declared",
           "required": false,
@@ -986,7 +986,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tags-input/TagsInputItemDelete.vue",
-            "line": 14
+            "line": 15
           },
           "origin": "declared",
           "required": false,
@@ -1018,7 +1018,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tags-input/TagsInputItemDelete.vue",
-            "line": 15
+            "line": 16
           },
           "origin": "declared",
           "required": false,
@@ -1054,7 +1054,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tags-input/TagsInputItemDelete.vue",
-            "line": 16
+            "line": 17
           },
           "origin": "declared",
           "required": false,

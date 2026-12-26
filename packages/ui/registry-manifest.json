@@ -1253,6 +1253,7 @@
       "TagsInputItem.vue",
       "TagsInputItemDelete.vue",
       "TagsInputItemText.vue",
+      "tags-input-context.ts",
       "tags-input-removal.ts",
       "tags-input-variants.ts"
     ],

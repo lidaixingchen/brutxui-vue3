@@ -49,7 +49,17 @@ export function useTagRemoval(asChild: () => boolean | undefined, onRemove: (val
                 const target = clickedItem
                 clickedItem = null
                 const position = target && itemMap.value.has(target) ? modelIndex(target, items()) : -1
-                remove(position < 0 ? index : position)
+                const removed = position < 0 ? index : position
+                if (removed < 0) return
+                remove(removed)
+                void nextTick(() => {
+                    const field = collectionRef.value
+                    if (!field || !target) return
+                    const doc = field.ownerDocument
+                    if (doc.activeElement === doc.body || target.contains(doc.activeElement)) {
+                        field.querySelector<HTMLInputElement>('input[data-tags-input-control]:enabled')?.focus({ preventScroll: true })
+                    }
+                })
             }
 
             root.onInputKeydown = (event) => {

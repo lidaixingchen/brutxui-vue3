@@ -6,6 +6,7 @@ import {
 } from 'reka-ui'
 import { computed } from 'vue'
 import { cn } from '@/lib/utils'
+import { injectTagsInputLabel } from './tags-input-context'
 
 const props = defineProps<TagsInputInputProps & { class?: string }>()
 
@@ -15,6 +16,7 @@ const delegatedProps = computed(() => {
 })
 
 const forwarded = useForwardProps(delegatedProps)
+const groupLabel = injectTagsInputLabel(null)
 
 const classes = computed(() =>
     cn(
@@ -25,5 +27,10 @@ const classes = computed(() =>
 </script>
 
 <template>
-    <TagsInputInputPrimitive v-bind="forwarded" :class="classes" data-tags-input-control />
+    <TagsInputInputPrimitive
+        v-bind="forwarded"
+        :class="classes"
+        :title="$attrs['aria-label'] || $attrs['aria-labelledby'] ? undefined : groupLabel"
+        data-tags-input-control
+    />
 </template>

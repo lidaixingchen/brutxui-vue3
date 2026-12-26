@@ -36,6 +36,43 @@ function mountTags(initial: string[], { reverse = false, locked = '' } = {}) {
 }
 
 describe('TagsInput 选中标签与删除事件', () => {
+    it('朗读删除动作、标签文字与禁用状态，移除后继续编辑', async () => {
+        const { input } = mountTags(['杭州', '上海'], { locked: '杭州' })
+        const locked = page.getByRole('button', { name: '删除标签 杭州' })
+        const remove = page.getByRole('button', { name: '删除标签 上海' })
+        expect(page.getByRole('group', { name: '标签输入' }).elements()).toHaveLength(1)
+        expect(locked.elements()).toHaveLength(1)
+        await expect.element(locked).toBeDisabled()
+        await userEvent.click(remove)
+        await expect.element(input).toHaveFocus()
+        await userEvent.keyboard('new')
+        await expect.element(input).toHaveValue('new')
+    })
+
+    it('使用可见文字命名操作，保留自定义名称与事件中的主动移焦', async () => {
+        const tags = ref(['a', 'b'])
+        const save = page.getByRole('button', { name: '保存' })
+        mounted = mount(defineComponent(() => () => h('div', [
+            h(TagsInput, {
+                ariaLabel: '文章标签',
+                modelValue: tags.value,
+                'onUpdate:modelValue': value => { tags.value = value as string[] },
+                onRemoveTag: () => save.element().focus(),
+            }, () => [
+                ...tags.value.map(value => h(TagsInputItem, { key: value, value }, () => [
+                    h(TagsInputItemText, {}, () => value === 'a' ? '设计' : '技术'),
+                    h(TagsInputItemDelete, { id: value, ariaLabel: value === 'b' ? '移除技术分类' : undefined }),
+                ])),
+                h(TagsInputInput),
+            ]),
+            h('button', { type: 'button' }, '保存'),
+        ])))
+        expect(page.getByRole('textbox', { name: '文章标签' }).elements()).toHaveLength(1)
+        expect(page.getByRole('button', { name: '删除标签 设计' }).elements()).toHaveLength(1)
+        await userEvent.click(page.getByRole('button', { name: '移除技术分类' }))
+        await expect.element(save).toHaveFocus()
+    })
+
     it('连续退格跳过禁用标签并保留输入焦点', async () => {
         const { input, tags, onRemoveTag } = mountTags(['杭州', '上海', '宁波'], { locked: '上海' })
         await userEvent.click(input)
