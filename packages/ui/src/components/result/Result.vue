@@ -50,17 +50,17 @@ const statusConfig = {
 const activeConfig = computed(() => statusConfig[props.status] || statusConfig.info)
 const rootClasses = computed(() =>
     cn(
-        'flex flex-col items-center justify-center text-center',
+        'flex min-w-0 flex-col items-center justify-center text-center',
         props.variant === 'card'
-            ? 'p-8 border-3 border-brutal bg-brutal-bg shadow-brutal-lg'
+            ? 'px-4 py-[clamp(--spacing(4),50%_-_--spacing(28),--spacing(8))] border-3 border-brutal bg-brutal-bg shadow-brutal-lg'
             : 'p-0',
         props.class
     )
 )
-const iconClasses = computed(() => cn(props.iconSize ? iconSizeVariants({ size: props.iconSize }) : 'w-10 h-10', 'stroke-[3]'))
+const iconClasses = computed(() => cn(props.iconSize ? iconSizeVariants({ size: props.iconSize }) : 'w-10 h-10', 'absolute max-h-full max-w-full stroke-[3]'))
 const iconBoxClasses = computed(() =>
     cn(
-        'w-16 h-16 rounded-none flex items-center justify-center border-3 border-brutal shadow-[3px_3px_0px_0px_var(--brutal-shadow-color,#000000)]',
+        'relative flex aspect-square w-16 max-w-full items-center justify-center rounded-none border-3 border-brutal shadow-brutal',
         activeConfig.value.colorClass
     )
 )
@@ -68,7 +68,7 @@ const iconBoxClasses = computed(() =>
 
 <template>
     <div :class="rootClasses" role="status">
-        <div class="mb-6 select-none" aria-hidden="true">
+        <div class="mb-6 min-w-0 max-w-full select-none last:mb-0" aria-hidden="true">
             <slot name="icon">
                 <div
                     :class="iconBoxClasses"
@@ -84,7 +84,7 @@ const iconBoxClasses = computed(() =>
         <component
             :is="titleAs"
             v-if="title !== undefined || $slots.title" 
-            class="w-full min-w-0 max-w-full whitespace-normal wrap-anywhere text-2xl font-black text-brutal-fg mb-2 uppercase tracking-wide"
+            class="w-full min-w-0 max-w-full whitespace-normal wrap-anywhere text-balance text-2xl font-black text-brutal-fg mb-2 uppercase tracking-wide last:mb-0"
         >
             <slot name="title">
                 {{ title }}
@@ -93,7 +93,7 @@ const iconBoxClasses = computed(() =>
 
         <p 
             v-if="subTitle !== undefined || $slots.subTitle" 
-            class="w-full min-w-0 max-w-md whitespace-normal wrap-anywhere text-sm font-bold text-brutal-muted-foreground mb-6 leading-relaxed"
+            class="w-full min-w-0 max-w-md whitespace-normal wrap-anywhere text-sm font-bold text-brutal-muted-foreground mb-6 leading-relaxed last:mb-0"
         >
             <slot name="subTitle">
                 {{ subTitle }}

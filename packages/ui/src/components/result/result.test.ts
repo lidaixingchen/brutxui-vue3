@@ -31,11 +31,11 @@ describe('Result.vue', () => {
         })
 
         // 成功状态底色应为 status-success 令牌
-        const successIconContainer = successWrapper.find('.w-16.h-16')
+        const successIconContainer = successWrapper.get('[aria-hidden="true"] > div')
         expect(successIconContainer.classes()).toContain('bg-brutal-status-success')
 
         // 失败状态底色应为 status-error 令牌
-        const errorIconContainer = errorWrapper.find('.w-16.h-16')
+        const errorIconContainer = errorWrapper.get('[aria-hidden="true"] > div')
         expect(errorIconContainer.classes()).toContain('bg-brutal-status-error')
     })
 
@@ -83,7 +83,7 @@ describe('Result.vue', () => {
         })
 
         expect(wrapper.find('h3').text()).toBe('No results')
-        expect(wrapper.find('.w-16.h-16').classes()).toContain('bg-brutal-accent')
+        expect(wrapper.get('[aria-hidden="true"] > div').classes()).toContain('bg-brutal-accent')
     })
 
     it('has role status on root and aria-hidden on icon wrapper', () => {
