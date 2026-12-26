@@ -19,7 +19,7 @@
             "literals": [],
             "references": []
           },
-          "description": "The text written to the clipboard when the user activates the copy action.",
+          "description": "The text to copy. Changing it clears the current feedback and ignores results from earlier writes.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/copy-to-clipboard/CopyToClipboard.vue",

@@ -19,7 +19,7 @@
             "literals": [],
             "references": []
           },
-          "description": "用户激活复制操作时写入剪贴板的文本。",
+          "description": "激活按钮时写入剪贴板的文本。更换文本会清空当前反馈，旧写入的结果也会被忽略。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/copy-to-clipboard/CopyToClipboard.vue",

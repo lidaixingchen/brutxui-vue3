@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, toRef } from 'vue'
+import { computed, ref, toRef, watch } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
 import { Check, Copy, X } from '@lucide/vue'
 import { Primitive } from 'reka-ui'
@@ -33,12 +33,20 @@ const props = withDefaults(defineProps<CopyToClipboardProps>(), {
 })
 
 const { t } = useLocale()
-const { copy, copied, isSupported, state } = useClipboard({ duration: toRef(props, 'duration') })
+const { copy, isSupported, state: feedback } = useClipboard({ duration: toRef(props, 'duration') })
+const attemptedCurrentText = ref(false)
+const state = computed(() => attemptedCurrentText.value ? feedback.value : 'idle')
+const copied = computed(() => state.value === 'copied')
 const failed = computed(() => state.value === 'failed')
 const isDisabled = computed(() => props.disabled || !isSupported.value)
 
+// 文本切换后，旧写入即使稍后完成，也不能改变新内容的反馈。
+watch(() => props.text, () => { attemptedCurrentText.value = false })
+
 async function handleCopy() {
-    if (!isDisabled.value) await copy(props.text)
+    if (isDisabled.value) return
+    attemptedCurrentText.value = true
+    await copy(props.text)
 }
 
 const classes = computed(() =>

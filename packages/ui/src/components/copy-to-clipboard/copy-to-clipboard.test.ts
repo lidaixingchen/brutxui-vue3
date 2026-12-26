@@ -249,6 +249,42 @@ describe('CopyToClipboard', () => {
         expect(status.classes()).toContain('sr-only')
     })
 
+    it('切换文本时清空已完成的反馈，并保留原按钮', async () => {
+        const wrapper = mount(CopyToClipboard, { props: { text: '第一段' } })
+        const button = wrapper.get('button')
+        await button.trigger('click')
+        await nextTick()
+        expect(button.text()).toBe('已复制')
+        await wrapper.setProps({ text: '第二段' })
+        expect(wrapper.get('button').element).toBe(button.element)
+        expect(button.text()).toBe('复制')
+        expect(wrapper.get('[role="status"]').text()).toBe('')
+        await button.trigger('click')
+        expect(writeText).toHaveBeenLastCalledWith('第二段')
+        wrapper.unmount()
+    })
+
+    it('更换文本后忽略前一次迟到的结果，切回原文仍保持空闲', async () => {
+        let finish!: () => void
+        const pending = new Promise<void>(resolve => { finish = resolve })
+        writeText.mockReturnValueOnce(pending)
+        const wrapper = mount(CopyToClipboard, {
+            props: { text: '第一段' },
+            slots: { default: ({ copied, failed }) => h('span', `${copied}:${failed}`) },
+        })
+        const button = wrapper.get('button')
+        await button.trigger('click')
+        await wrapper.setProps({ text: '第二段' })
+        await wrapper.setProps({ text: '第一段' })
+        finish()
+        await pending
+        await nextTick()
+        expect(button.text()).toBe('false:false')
+        expect(button.classes()).toContain('bg-brutal-bg')
+        expect(wrapper.get('[role="status"]').text()).toBe('')
+        wrapper.unmount()
+    })
+
     it('has disabled attribute when clipboard not supported', () => {
         vi.stubGlobal('navigator', {})
         const wrapper = mount(CopyToClipboard, {
