@@ -85,23 +85,41 @@ const options = [
 
 Set `loading` to `true` to replace the search icon with a `Spinner`. Existing options remain selectable. When loading finishes, set `loading` to `false` to display the empty state if no options match.
 
+Here the parent supplies `loadOptions`. Opening the list refreshes the options. If loading fails, the previous results stay available.
+
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
-import { Combobox } from 'brutx-ui-vue'
+import { Combobox, type ComboboxOption } from 'brutx-ui-vue'
 
+const props = defineProps<{ loadOptions: () => Promise<ComboboxOption[]> }>()
+const selected = ref<string>()
+const options = ref<ComboboxOption[]>([])
 const loading = ref(false)
-const options = ref([])
+const failed = ref(false)
 
-async function handleOpen() {
+async function handleOpen(open: boolean) {
+    if (!open || loading.value) return
     loading.value = true
-    options.value = await fetchOptions()
-    loading.value = false
+    failed.value = false
+    try {
+        options.value = await props.loadOptions()
+    } catch {
+        failed.value = true
+    } finally {
+        loading.value = false
+    }
 }
 </script>
 
 <template>
-    <Combobox v-model="selected" :options="options" :loading="loading" />
+    <Combobox
+        v-model="selected"
+        :options="options"
+        :loading="loading"
+        @update:open="handleOpen"
+    />
+    <p v-if="failed" role="alert">Could not load options. Reopen the list to retry.</p>
 </template>
 ```
 

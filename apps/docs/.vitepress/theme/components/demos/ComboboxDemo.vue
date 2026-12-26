@@ -1,102 +1,129 @@
 <script setup lang="ts">
-import { ref, onUnmounted } from 'vue'
-import { Combobox, Button } from 'brutx-ui-vue'
+import { onUnmounted, ref, useId } from 'vue'
+import { Button, Combobox, Label } from 'brutx-ui-vue'
+import { useI18n } from '@/theme/lib/i18n'
 
-const selected = ref<string | undefined>(undefined)
+const { text } = useI18n()
+const id = useId()
+const LOAD_DURATION_MS = 2000
 
-const options = [
+const initialOptions = [
     { value: 'vue', label: 'Vue' },
     { value: 'react', label: 'React' },
+]
+const options = [
+    ...initialOptions,
     { value: 'angular', label: 'Angular' },
     { value: 'svelte', label: 'Svelte' },
 ]
 
+const selected = ref<string>()
+const loadingSelected = ref<string>()
 const loading = ref(false)
-const timers: ReturnType<typeof setTimeout>[] = []
+const loadingOpen = ref(false)
+let loadingTimer: ReturnType<typeof setTimeout>
 
-function toggleLoading() {
+function simulateLoading() {
     loading.value = true
-    timers.push(setTimeout(() => { loading.value = false }, 2000))
+    loadingOpen.value = true
+    loadingTimer = setTimeout(() => { loading.value = false }, LOAD_DURATION_MS)
 }
 
-onUnmounted(() => {
-    timers.forEach(clearTimeout)
-})
+onUnmounted(() => clearTimeout(loadingTimer))
 
-const creativeOptions = ref([
-    { value: 'vue', label: 'Vue' },
-    { value: 'react', label: 'React' },
-])
-const creativeSelected = ref<string | undefined>(undefined)
-
-function handleCreate(value: string) {
-    const optionValue = value.toLowerCase()
-    creativeOptions.value.push({ value: optionValue, label: value })
-    creativeSelected.value = optionValue
-}
-
-const multiOptions = ref([
-    { value: 'vue', label: 'Vue' },
-    { value: 'react', label: 'React' },
-])
+const creativeOptions = ref([...initialOptions])
+const creativeSelected = ref<string>()
+const multiOptions = ref([...initialOptions])
 const multiSelected = ref<string[]>([])
 
-function handleMultiCreate(value: string) {
-    const optionValue = value.toLowerCase()
-    multiOptions.value.push({ value: optionValue, label: value })
-    multiSelected.value = [...multiSelected.value, optionValue]
+function handleCreate(label: string) {
+    const value = label.toLowerCase()
+    creativeOptions.value.push({ value, label })
+    creativeSelected.value = value
+}
+
+function handleMultiCreate(label: string) {
+    const value = label.toLowerCase()
+    multiOptions.value.push({ value, label })
+    multiSelected.value = [...multiSelected.value, value]
 }
 </script>
 
 <template>
-    <div class="w-full max-w-sm space-y-6">
-        <Combobox
-            v-model="selected"
-            :options="options"
-            placeholder="请选择框架..."
-            search-placeholder="搜索框架..."
-        />
-
+    <div class="w-full min-w-0 max-w-sm space-y-6">
         <div class="space-y-2">
-            <p class="text-sm font-bold tracking-wide">加载状态</p>
-            <p class="text-xs text-brutal-muted-foreground">点击按钮触发 loading，列表底部显示 Spinner。</p>
-            <div class="flex gap-2">
-                <Button variant="outline" size="sm" :disabled="loading" @click="toggleLoading">
-                    {{ loading ? '加载中...' : '模拟加载' }}
-                </Button>
-            </div>
+            <Label class="block" :id="`${id}-framework-label`" :for="`${id}-framework`">
+                {{ text('选择框架', 'Framework') }}
+            </Label>
             <Combobox
+                :id="`${id}-framework`"
                 v-model="selected"
+                :aria-labelledby="`${id}-framework-label`"
                 :options="options"
-                :loading="loading"
-                placeholder="请选择框架..."
-                search-placeholder="搜索框架..."
+                :placeholder="text('请选择…', 'Choose…')"
+                :search-placeholder="text('搜索框架…', 'Search…')"
             />
         </div>
 
         <div class="space-y-2">
-            <p class="text-sm font-bold tracking-wide">创建选项（单选）</p>
-            <p class="text-xs text-brutal-muted-foreground">输入无匹配项时显示「创建」选项，创建后关闭下拉。</p>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <Label :id="`${id}-loading-label`" :for="`${id}-loading`">
+                    {{ text('加载选项', 'Loading options') }}
+                </Label>
+                <Button variant="outline" size="sm" :disabled="loading" @click="simulateLoading">
+                    {{ loading ? text('加载中…', 'Loading…') : text('模拟加载', 'Try loading') }}
+                </Button>
+            </div>
+            <p class="text-xs text-brutal-muted-foreground">
+                {{ text('加载时，搜索框前会出现转圈提示。已有选项仍可选。', 'You can still pick an option while the spinner is visible.') }}
+            </p>
             <Combobox
+                :id="`${id}-loading`"
+                v-model="loadingSelected"
+                v-model:open="loadingOpen"
+                :aria-labelledby="`${id}-loading-label`"
+                :options="options"
+                :loading="loading"
+                :placeholder="text('请选择…', 'Choose…')"
+                :search-placeholder="text('搜索框架…', 'Search…')"
+            />
+        </div>
+
+        <div class="space-y-2">
+            <Label class="block" :id="`${id}-single-label`" :for="`${id}-single`">
+                {{ text('创建一项', 'Create one') }}
+            </Label>
+            <p class="text-xs text-brutal-muted-foreground">
+                {{ text('输入新名称，选择“创建”后列表会关闭。', 'Enter a name and choose Create. The list closes.') }}
+            </p>
+            <Combobox
+                :id="`${id}-single`"
                 v-model="creativeSelected"
+                :aria-labelledby="`${id}-single-label`"
                 :options="creativeOptions"
                 creative
-                placeholder="选择或创建..."
-                search-placeholder="搜索或输入..."
+                :placeholder="text('请选择…', 'Choose…')"
+                :search-placeholder="text('输入名称…', 'Name…')"
                 @create="handleCreate"
             />
         </div>
 
         <div class="space-y-2">
-            <p class="text-sm font-bold tracking-wide">创建选项（多选）</p>
-            <p class="text-xs text-brutal-muted-foreground">创建后不关闭下拉，可继续创建多项。</p>
+            <Label class="block" :id="`${id}-multiple-label`" :for="`${id}-multiple`">
+                {{ text('创建多项', 'Create multiple') }}
+            </Label>
+            <p class="text-xs text-brutal-muted-foreground">
+                {{ text('创建后列表保持打开，可继续输入下一个名称。', 'The list stays open for the next name.') }}
+            </p>
             <Combobox
+                :id="`${id}-multiple`"
                 v-model="multiSelected"
+                :aria-labelledby="`${id}-multiple-label`"
                 :options="multiOptions"
                 multiple
                 creative
-                placeholder="选择或创建..."
-                search-placeholder="搜索或输入..."
+                :placeholder="text('请选择…', 'Choose…')"
+                :search-placeholder="text('输入名称…', 'Name…')"
                 @create="handleMultiCreate"
             />
         </div>

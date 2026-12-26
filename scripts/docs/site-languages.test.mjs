@@ -226,6 +226,49 @@ test('对比图在文档预览中填满边框内的内容区域', async t => {
     }
 })
 
+test('组合框示例按语言标注独立选项，模拟加载与连续创建均可操作', async t => {
+    const browser = await launchSiteBrowser()
+    t.after(() => browser.close())
+    const page = await createSitePage(browser, { width: 320, height: 824 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    for (const [locale, first, second, simulate, single, multi] of [
+        ['', '选择框架', '加载选项', '模拟加载', '创建一项', '创建多项'],
+        ['en/', 'Framework', 'Loading options', 'Try loading', 'Create one', 'Create multiple'],
+    ]) {
+        assert.equal((await page.goto(url(component(locale, 'combobox')).href)).status(), 200)
+        await page.waitForFunction(() => Boolean(document.querySelector('#app')?.__vue_app__))
+        const preview = page.locator('[data-brutx-preview]')
+        const field = name => preview.getByRole('combobox', { name, exact: true })
+        for (const label of [first, second, single, multi]) assert.equal(await field(label).count(), 1)
+        const original = await field(first).innerText()
+        const truncated = await preview.getByRole('combobox').evaluateAll(nodes => nodes.some(node => {
+            const label = node.querySelector('span')
+            return label.scrollWidth > label.clientWidth
+        }))
+        assert.equal(truncated, false)
+        await preview.getByRole('button', { name: simulate }).click()
+        const list = page.getByRole('listbox', { name: second })
+        await list.waitFor()
+        assert.equal(await list.getAttribute('aria-busy'), 'true')
+        await list.getByRole('option', { name: 'Vue', exact: true }).click()
+        await list.waitFor({ state: 'hidden' })
+        assert.equal(await field(second).innerText(), 'Vue')
+        assert.equal(await field(first).innerText(), original)
+        const input = page.getByRole('dialog').getByRole('searchbox')
+        for (const [label, names] of [[single, ['Nova']], [multi, ['Alpine', 'Solid']]]) {
+            await field(label).click()
+            for (const name of names) {
+                await input.fill(name)
+                await page.getByRole('option', { name: new RegExp(name) }).click()
+                if (label === multi) assert.equal(await input.inputValue(), '')
+            }
+            if (label === multi) await page.keyboard.press('Escape')
+            await input.waitFor({ state: 'hidden' })
+            for (const name of names) assert.ok((await field(label).innerText()).includes(name))
+        }
+    }
+})
+
 test('下拉菜单示例提供双语文件操作并在还原后保留原有状态', async t => {
     const browser = await launchSiteBrowser()
     t.after(() => browser.close())

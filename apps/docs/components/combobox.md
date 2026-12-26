@@ -84,23 +84,41 @@ const options = [
 
 设置 `loading` 为 `true` 时，搜索框前的放大镜会切换为 `Spinner`，已有选项仍然可选。异步加载完成后，将 `loading` 设为 `false`，此时若没有匹配的选项，列表会显示空结果提示。
 
+下面的示例由父组件传入 `loadOptions`。每次展开时刷新选项，加载失败时保留上次的结果。
+
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
-import { Combobox } from 'brutx-ui-vue'
+import { Combobox, type ComboboxOption } from 'brutx-ui-vue'
 
+const props = defineProps<{ loadOptions: () => Promise<ComboboxOption[]> }>()
+const selected = ref<string>()
+const options = ref<ComboboxOption[]>([])
 const loading = ref(false)
-const options = ref([])
+const failed = ref(false)
 
-async function handleOpen() {
+async function handleOpen(open: boolean) {
+    if (!open || loading.value) return
     loading.value = true
-    options.value = await fetchOptions()
-    loading.value = false
+    failed.value = false
+    try {
+        options.value = await props.loadOptions()
+    } catch {
+        failed.value = true
+    } finally {
+        loading.value = false
+    }
 }
 </script>
 
 <template>
-    <Combobox v-model="selected" :options="options" :loading="loading" />
+    <Combobox
+        v-model="selected"
+        :options="options"
+        :loading="loading"
+        @update:open="handleOpen"
+    />
+    <p v-if="failed" role="alert">加载失败，请重新展开列表再试。</p>
 </template>
 ```
 
