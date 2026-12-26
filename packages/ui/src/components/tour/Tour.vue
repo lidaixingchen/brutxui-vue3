@@ -70,9 +70,10 @@ const showMask = computed(() => {
     return (step?.mask ?? props.mask) ?? true
 })
 
+const actionClasses = 'h-auto min-h-9 min-w-0 max-w-full px-2 py-1 text-xs uppercase whitespace-normal wrap-anywhere'
 const popoverClasses = computed(() =>
     cn(
-        'fixed left-0 top-0 z-tour-popover p-5 flex flex-col gap-4 max-w-[min(24rem,calc(100vw-1rem))] min-w-[min(17.5rem,calc(100vw-1rem))] max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto select-none',
+        'fixed left-0 top-0 z-tour-popover p-4 sm:p-5 flex flex-col gap-4 max-w-[min(24rem,calc(100vw-1rem))] min-w-[min(17.5rem,calc(100vw-1rem))] max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto select-none',
         brutalFloatingSurfaceClasses
     )
 )
@@ -445,23 +446,21 @@ onMounted(() => {
             <div v-if="currentStepVal?.description" class="text-sm font-medium leading-relaxed wrap-anywhere">
                 {{ currentStepVal.description }}
             </div>
-            <div class="flex items-center justify-between mt-2 pt-2 border-t-2 border-brutal-dashed">
-                <div>
-                    <Button
-                        variant="default"
-                        size="sm"
-                        class="px-2.5 py-1 text-xs uppercase"
-                        @click="handleSkip"
-                    >
-                        {{ texts.skip }}
-                    </Button>
-                </div>
-                <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2 mt-2 pt-2 border-t-2 border-brutal-dashed">
+                <Button
+                    variant="default"
+                    size="sm"
+                    :class="actionClasses"
+                    @click="handleSkip"
+                >
+                    {{ texts.skip }}
+                </Button>
+                <div class="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
                     <Button
                         v-if="currentStep > 0"
                         variant="default"
                         size="sm"
-                        class="px-2.5 py-1 text-xs uppercase"
+                        :class="actionClasses"
                         @click="handlePrev"
                     >
                         {{ texts.prev }}
@@ -469,7 +468,7 @@ onMounted(() => {
                     <Button
                         variant="accent"
                         size="sm"
-                        class="px-2.5 py-1 text-xs uppercase"
+                        :class="actionClasses"
                         @click="handleNextOrFinish"
                     >
                         {{ currentStep === steps.length - 1 ? texts.finish : texts.next }}

@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { userEvent } from 'vitest/browser'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { page, userEvent } from 'vitest/browser'
 import '../../../dist/styles.css'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import {
@@ -18,6 +18,8 @@ import Tour from './Tour.vue'
 import type { TourStep } from './types'
 import { POPOVER_GAP_PX } from './tour-popover-position'
 
+const NARROW_VIEWPORT = { width: 320, height: 652 }
+const LARGE_FONT_SIZE = '24px'
 const TARGET_SIZE = 36
 const SCROLL_DELTA = 24
 const TARGET_LABELS = ['First step', 'Second step']
@@ -82,6 +84,34 @@ function nextFrame(): Promise<void> {
 }
 
 describe('Tour 会话', () => {
+    it('窄屏放大字号时三项操作可完整显示且切步后保持横向位置', async () => {
+        const original = { width: innerWidth, height: innerHeight, fontSize: document.documentElement.style.fontSize }
+        onTestFinished(async () => {
+            document.documentElement.style.fontSize = original.fontSize
+            await page.viewport(original.width, original.height)
+        })
+        await page.viewport(NARROW_VIEWPORT.width, NARROW_VIEWPORT.height)
+        document.documentElement.style.fontSize = LARGE_FONT_SIZE
+        const tour = mountTour()
+        tour.open.value = true
+        const panel = page.getByRole('dialog')
+        const next = panel.getByRole('button', { name: en.tour.next })
+        await expect.element(next).toBeVisible()
+        await next.click()
+        const finish = panel.getByRole('button', { name: en.tour.finish })
+        await expect.element(finish).toBeVisible()
+        const dialog = panel.element()
+        expect(dialog.scrollWidth).toBe(dialog.clientWidth)
+        for (const button of dialog.querySelectorAll('button')) {
+            expect(button.scrollWidth).toBe(button.clientWidth)
+            expect(button.scrollHeight).toBe(button.clientHeight)
+            button.focus()
+            expect(dialog.scrollLeft).toBe(0)
+        }
+        await finish.click()
+        expect(tour.onFinish).toHaveBeenCalledOnce()
+    })
+
     it('从面板焦点跳过一次并还原触发器焦点', async () => {
         const tour = mountTour()
         const trigger = tour.element('#tour-trigger')

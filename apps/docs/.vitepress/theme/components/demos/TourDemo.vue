@@ -27,7 +27,7 @@ const areas = computed(() => [
         id: `${id}-settings`,
         label: text('设置', 'Settings'),
         variant: 'default',
-        description: text('选择“完成”结束导览。点击任一区域可从该步重新开始。', 'Select Finish to end the tour. Select any area to restart from that step.'),
+        description: text('选择“结束”关闭导览。点击任一区域可从该步重新开始。', 'Select Finish to end the tour. Select any area to restart from that step.'),
         placement: 'left',
     },
 ] as const)
