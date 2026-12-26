@@ -8,13 +8,21 @@ import { commandInputWrapperVariants } from './command-variants'
 import { injectCommandRootContext } from './command-context'
 import { ListboxFilter } from 'reka-ui'
 
+defineOptions({ inheritAttrs: false })
+
 interface CommandInputProps {
+    id?: string
+    ariaLabel?: string
+    ariaLabelledby?: string
     modelValue?: string
     placeholder?: string
     class?: ClassValue
 }
 
 const props = withDefaults(defineProps<CommandInputProps>(), {
+    id: undefined,
+    ariaLabel: undefined,
+    ariaLabelledby: undefined,
     modelValue: undefined,
     placeholder: undefined,
     class: undefined,
@@ -24,6 +32,14 @@ const { t } = useLocale()
 const rootContext = injectCommandRootContext()
 
 const resolvedPlaceholder = computed(() => props.placeholder ?? t('command.placeholder'))
+const inputId = computed(() => props.id?.trim() || undefined)
+const labelledby = computed(() => props.ariaLabelledby?.trim() || undefined)
+const label = computed(() => {
+    if (labelledby.value) return undefined
+    return props.ariaLabel?.trim() || (inputId.value ? undefined : t('command.searchLabel'))
+})
+const fallbackTitle = computed(() => labelledby.value || label.value ? undefined : t('command.searchLabel'))
+const controls = computed(() => [...rootContext.listIds.value].join(' ') || undefined)
 
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 
@@ -85,12 +101,17 @@ const inputClasses = computed(() =>
             <Search class="size-5 shrink-0 stroke-[3] text-brutal-muted-foreground" />
         </slot>
         <ListboxFilter
+            :id="inputId"
+            :title="fallbackTitle"
+            v-bind="$attrs"
             :model-value="searchValue"
             :placeholder="resolvedPlaceholder"
             :class="inputClasses"
             role="searchbox"
             aria-autocomplete="list"
-            :aria-label="t('command.searchLabel')"
+            :aria-label="label"
+            :aria-labelledby="labelledby"
+            :aria-controls="controls"
             @update:model-value="handleFilterInput"
         />
     </div>

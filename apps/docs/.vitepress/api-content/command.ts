@@ -113,6 +113,18 @@ const content = {
         },
         "CommandInput": {
             "props": {
+                "id": {
+                    "zh": "原生搜索框的 ID，可通过 Label 的 for 关联可见标签。",
+                    "en": "ID of the search input. Use it with the for attribute of a visible Label."
+                },
+                "ariaLabel": {
+                    "zh": "搜索框的无障碍名称，优先于原生关联标签。",
+                    "en": "Accessible name for the search field. Takes precedence over a native label."
+                },
+                "ariaLabelledby": {
+                    "zh": "为搜索框提供名称的元素 ID，优先于 ariaLabel。",
+                    "en": "ID of the element naming the search field. Takes precedence over ariaLabel."
+                },
                 "modelValue": {
                     "zh": "命令搜索输入的受控值；未提供时初始读取根 Command 的共享搜索词。",
                     "en": "The controlled command search value. When omitted, the input initially reads the shared search query from the root Command."
@@ -173,6 +185,10 @@ const content = {
         },
         "CommandList": {
             "props": {
+                "id": {
+                    "zh": "结果列表的 ID，供同一 Command 中的搜索框关联。未指定时自动生成。",
+                    "en": "ID of the results list, referenced by the search field in the same Command. Generated when omitted."
+                },
                 "class": {
                     "zh": "追加到 Reka UI 列表框内容元素的 class 值。",
                     "en": "Class values appended to the Reka UI listbox content element."

@@ -146,7 +146,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/command/Command.vue",
-            "line": 134
+            "line": 135
           },
           "origin": "declared",
           "nullable": false,
@@ -479,6 +479,102 @@
       },
       "members": [
         {
+          "id": "api-component_3Acommand_2FCommandInput-props-id",
+          "name": "id",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "ID of the search input. Use it with the for attribute of a visible Label.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/command/CommandInput.vue",
+            "line": 14
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/command/CommandInput.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acommand_2FCommandInput-props-ariaLabel",
+          "name": "ariaLabel",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Accessible name for the search field. Takes precedence over a native label.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/command/CommandInput.vue",
+            "line": 15
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/command/CommandInput.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acommand_2FCommandInput-props-ariaLabelledby",
+          "name": "ariaLabelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "ID of the element naming the search field. Takes precedence over ariaLabel.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/command/CommandInput.vue",
+            "line": 16
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/command/CommandInput.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
+          }
+        },
+        {
           "id": "api-component_3Acommand_2FCommandInput-props-modelValue",
           "name": "modelValue",
           "kind": "props",
@@ -491,7 +587,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/command/CommandInput.vue",
-            "line": 12
+            "line": 17
           },
           "origin": "declared",
           "required": false,
@@ -523,7 +619,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/command/CommandInput.vue",
-            "line": 13
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -560,7 +656,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/command/CommandInput.vue",
-            "line": 14
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -745,6 +841,30 @@
       },
       "members": [
         {
+          "id": "api-component_3Acommand_2FCommandList-props-id",
+          "name": "id",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "ID of the results list, referenced by the search field in the same Command. Generated when omitted.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/command/CommandList.vue",
+            "line": 17
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
           "id": "api-component_3Acommand_2FCommandList-props-class",
           "name": "class",
           "kind": "props",
@@ -761,7 +881,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/command/CommandList.vue",
-            "line": 17
+            "line": 18
           },
           "origin": "declared",
           "required": false,

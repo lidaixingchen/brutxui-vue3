@@ -181,7 +181,7 @@ interface ComboboxOption {
 
 - 触发器获得焦点时，按 `↓`、`↑` 或 `Alt + ↓` 展开列表并进入搜索框。用 `↓` 和 `↑` 移动高亮，按 `Enter` 选中当前项，按 `Escape` 关闭列表。
 - 搜索框获得焦点时，可用 `Page Up` 和 `Page Down` 浏览长列表。翻页或将高亮行滚出视野后，高亮会清除。按 `↓` 从当前可见的首个可用结果继续，按 `↑` 从末个可用结果继续。按 `Enter` 确认高亮的结果。
-- **名称关联**：使用 `id` 将原生触发按钮与可见 `Label` 的 `for` 关联。名称优先级为 `ariaLabelledby`、`ariaLabel`、关联的可见 `Label`、当前占位文案。占位文案通过原生 `title` 提供名称回退，也会显示浏览器悬停提示；面板内搜索框使用独立名称。
+- **名称关联**：使用 `id` 将原生触发按钮与可见 `Label` 的 `for` 关联。名称优先级为 `ariaLabelledby`、`ariaLabel`、关联的可见 `Label`、当前占位文案。占位文案通过原生 `title` 提供名称回退，也会显示浏览器悬停提示；面板内搜索框使用 `combobox.searchLabel` 提供的“搜索选项”名称，并通过 `aria-controls` 关联结果列表。
 
 ```vue
 <Label for="framework-select">框架</Label>

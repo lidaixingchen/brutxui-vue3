@@ -12,6 +12,7 @@ export const en: Locale = {
     combobox: {
         placeholder: 'Select option...',
         multiPlaceholder: 'Select options...',
+        searchLabel: 'Search options',
         searchPlaceholder: 'Search...',
         emptyText: 'No results found.',
         selectedCount: '{count} selected',

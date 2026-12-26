@@ -4,6 +4,7 @@ import type { createCommandNavigation } from './command-navigation'
 import type { CommandFocusMode } from './command-focus'
 
 export type CommandRootContext = {
+    listIds: Ref<Set<string>>
     allItems: Ref<Map<string, string>>
     allGroups: Ref<Map<string, Set<string>>>
     filterDisabled: ComputedRef<boolean>

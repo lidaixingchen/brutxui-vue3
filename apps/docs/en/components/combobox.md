@@ -177,7 +177,7 @@ interface ComboboxOption {
 
 - With the trigger focused, press `↓`, `↑`, or `Alt + ↓` to open the list and focus the search field. Use `↓` and `↑` to move the highlight, `Enter` to select the current item, and `Escape` to close the list.
 - With the search field focused, use `Page Up` or `Page Down` to browse long lists. Paging or scrolling the highlighted row out of view clears the highlight. Press `↓` to resume at the first visible enabled result or `↑` to resume at the last. Press `Enter` to confirm a highlighted result.
-- **Name association**: Use `id` to associate the native trigger button with a visible `Label` `for` attribute. Name priority is `ariaLabelledby`, `ariaLabel`, associated visible `Label`, then the current placeholder. The placeholder is exposed through the native `title` fallback, which also shows the browser hover tooltip. The search field inside the panel keeps its own accessible name.
+- **Name association**: Use `id` to associate the native trigger button with a visible `Label` `for` attribute. Name priority is `ariaLabelledby`, `ariaLabel`, associated visible `Label`, then the current placeholder. The placeholder is exposed through the native `title` fallback, which also shows the browser hover tooltip. The panel’s search field uses the name “Search options” from `combobox.searchLabel` and references the results list with `aria-controls`.
 
 ```vue
 <Label for="framework-select">Framework</Label>

@@ -236,7 +236,12 @@ defineExpose({
         </PopoverTrigger>
         <PopoverContent :class="contentClasses" align="start">
             <Command disable-filter :model-value="emptySelection" :multiple="multiple" :disabled="disabled">
-                <CommandInput v-model="searchQuery" :placeholder="resolvedSearchPlaceholder" class="py-0">
+                <CommandInput
+                    v-model="searchQuery"
+                    :aria-label="t('combobox.searchLabel')"
+                    :placeholder="resolvedSearchPlaceholder"
+                    class="py-0"
+                >
                     <template v-if="loading" #icon>
                         <Spinner size="sm" class="shrink-0" />
                     </template>

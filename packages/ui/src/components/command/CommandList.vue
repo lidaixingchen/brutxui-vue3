@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, useTemplateRef, watch, type ComponentPublicInstance } from 'vue'
-import { ListboxContent, injectListboxRootContext, type ListboxContentProps } from 'reka-ui'
+import { computed, ref, shallowRef, watch, type ObjectDirective } from 'vue'
+import { ListboxContent, injectListboxRootContext, useId, type ListboxContentProps } from 'reka-ui'
 import type { ClassValue } from 'clsx'
 import { observePointerPosition } from '@/lib/pointer-position'
 import { cn } from '@/lib/utils'
@@ -14,6 +14,7 @@ import { injectCommandRootContext } from './command-context'
  * reka-ui 会在运行时抛出明确的注入错误。支持透传 `as` / `asChild` 自定义渲染元素。
  */
 interface CommandListProps extends ListboxContentProps {
+    id?: string
     class?: ClassValue
 }
 
@@ -21,11 +22,33 @@ const props = defineProps<CommandListProps>()
 const { t } = useLocale()
 const command = injectCommandRootContext()
 const listbox = injectListboxRootContext()
-const list = useTemplateRef<ComponentPublicInstance>('list')
+const list = shallowRef<HTMLElement>()
+const listId = ref<string>()
+const fallbackId = useId(undefined, 'brutx-command-list')
 
-watch(list, (instance, _, onCleanup) => {
-    if (!instance) return
-    const viewport: HTMLElement = instance.$el
+// as 与 asChild 都可能替换列表根元素，按最终渲染节点同步键盘导航和搜索框关联。
+function trackList(element: HTMLElement) {
+    list.value = element
+    listId.value = element.id
+}
+
+const vListViewport: ObjectDirective<HTMLElement> = {
+    mounted: trackList,
+    updated: trackList,
+    beforeUnmount() {
+        list.value = undefined
+        listId.value = undefined
+    },
+}
+
+watch(listId, (id, _, onCleanup) => {
+    if (!id) return
+    command.listIds.value.add(id)
+    onCleanup(() => command.listIds.value.delete(id))
+})
+
+watch(list, (viewport, _, onCleanup) => {
+    if (!viewport) return
     onCleanup(observePointerPosition(viewport.ownerDocument))
     onCleanup(command.observeList(viewport, listbox))
 })
@@ -34,7 +57,7 @@ watch(list, (instance, _, onCleanup) => {
 // 避免它们退化为根元素上的普通 DOM 属性
 const delegatedProps = computed(() => {
     const { class: _, ...rest } = props
-    return rest
+    return { ...rest, id: props.id?.trim() || fallbackId }
 })
 
 const classes = computed(() =>
@@ -47,7 +70,7 @@ const classes = computed(() =>
 </script>
 
 <template>
-    <ListboxContent ref="list" v-bind="delegatedProps" :class="classes" :aria-label="t('command.listLabel')" data-slot="command-list">
+    <ListboxContent v-list-viewport v-bind="delegatedProps" :class="classes" :aria-label="t('command.listLabel')" data-slot="command-list">
         <slot />
     </ListboxContent>
 </template>

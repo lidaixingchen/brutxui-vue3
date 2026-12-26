@@ -242,7 +242,8 @@ function setSearch(query) {
 
 ## Accessibility
 
-- **Keyboard**: Supports `↑` / `↓` to move focus up and down, `Enter` to select the current item, `Escape` to close the dialog (when inside CommandDialog)
+- `CommandInput` forwards attributes such as `id` and `aria-describedby` to the native input. Pair a visible `Label` with its `id` using `for`, or provide `ariaLabel` or `ariaLabelledby`. The default name comes from `command.searchLabel`.
+- The input uses `aria-controls` to reference the mounted `CommandList`. Press `↑` or `↓` to move the highlight while focus stays in the input. Press `Enter` to run the command or `Escape` to close a `CommandDialog`.
 - With the search field focused, use `Page Up` or `Page Down` to browse long lists. Paging or scrolling the highlighted row out of view clears the highlight. Press `↓` to resume at the first visible enabled result or `↑` to resume at the last. Press `Enter` to confirm a highlighted result.
 - **ARIA Attributes**: CommandDialog supports `title` and `description` props for accessibility
 - **Focus Management**: Focus is trapped within the component when the dialog is open; focus is restored when closed

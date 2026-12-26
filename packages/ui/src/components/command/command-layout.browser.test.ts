@@ -94,10 +94,11 @@ it('组合框在窄栏中保留文字空间，复选框跟随书写方向', asyn
     await userEvent.click(trigger)
     const row = document.querySelector<HTMLElement>('[role="option"]')!
     await expect.poll(() => getComputedStyle(row).direction).toBe('rtl')
-    const checkbox = row.firstElementChild!.getBoundingClientRect()
+    const checkbox = row.firstElementChild as HTMLElement
     const label = row.lastElementChild!
-    expect(checkbox.left).toBeGreaterThan(label.getBoundingClientRect().right)
-    expect(checkbox.width).toBe(checkbox.height)
+    expect(checkbox.getBoundingClientRect().left).toBeGreaterThan(label.getBoundingClientRect().right)
+    expect(checkbox.offsetWidth).toBeGreaterThan(0)
+    expect(checkbox.offsetWidth).toBe(checkbox.offsetHeight)
     expect(label.clientHeight).toBeLessThanOrEqual(Math.ceil(parseFloat(getComputedStyle(label).lineHeight)))
     expectFits(row)
 })
@@ -128,4 +129,29 @@ it('筛选时分隔线只出现在相邻的可见分组之间', async () => {
     }
     await userEvent.clear(input)
     await expect.poll(dividers).toBe(commands.join('|'))
+})
+
+it('替换列表元素时同步搜索框关联和滚动导航', async () => {
+    const tag = ref<'div' | 'section'>('div')
+    const commands = Array.from({ length: 12 }, (_, index) => `文件 ${index}`)
+    wrapper = mount(defineComponent(() => () => h(Command, null, () => [
+        h(CommandInput),
+        h(CommandList, { as: tag.value, id: `files-${tag.value}`, class: 'max-h-32' }, () =>
+            commands.map(value => h(CommandItem, { value, key: value }, () => value))
+        ),
+    ])))
+    const input = document.querySelector<HTMLInputElement>('[role="searchbox"]')!
+    await expect.poll(() => input.getAttribute('aria-controls')).toBe('files-div')
+    tag.value = 'section'
+    await expect.poll(() => input.getAttribute('aria-controls')).toBe('files-section')
+    const list = document.getElementById('files-section')!
+    expect(list.tagName).toBe('SECTION')
+    input.focus()
+    await userEvent.keyboard('{Home}')
+    await expect.poll(() => input.getAttribute('aria-activedescendant')).toBe(list.querySelector('[role="option"]')!.id)
+    list.scrollTop = list.scrollHeight
+    await expect.poll(() => input.hasAttribute('aria-activedescendant')).toBe(false)
+    await userEvent.keyboard('{ArrowUp}')
+    const options = list.querySelectorAll('[role="option"]')
+    expect(input.getAttribute('aria-activedescendant')).toBe(options[options.length - 1]!.id)
 })

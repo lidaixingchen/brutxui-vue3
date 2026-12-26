@@ -243,7 +243,8 @@ function setSearch(query) {
 
 ## 可访问性
 
-- **键盘操作**：支持 `↑` / `↓` 上下移动焦点，`Enter` 选中当前项，`Escape` 关闭对话框（CommandDialog 内）
+- `CommandInput` 将 `id`、`aria-describedby` 等属性传给原生输入框。可用 `Label` 的 `for` 关联 `id`，也可以使用 `ariaLabel` 或 `ariaLabelledby`。默认名称来自 `command.searchLabel`。
+- 搜索框用 `aria-controls` 关联当前挂载的 `CommandList`。按 `↑` / `↓` 移动高亮时，焦点留在输入框。按 `Enter` 执行当前命令，在 `CommandDialog` 内按 `Escape` 关闭。
 - 搜索框获得焦点时，可用 `Page Up` 和 `Page Down` 浏览长列表。翻页或将高亮行滚出视野后，高亮会清除。按 `↓` 从当前可见的首个可用结果继续，按 `↑` 从末个可用结果继续。按 `Enter` 确认高亮的结果。
 - **ARIA 属性**：CommandDialog 支持 `title` 和 `description` 属性用于无障碍访问
 - **焦点管理**：打开对话框时焦点锁定在组件内，关闭时恢复焦点

@@ -1,5 +1,7 @@
 import { mount } from '@vue/test-utils'
-import { defineComponent, nextTick, ref } from 'vue'
+import { computeAccessibleDescription, computeAccessibleName } from 'dom-accessibility-api'
+import { defineComponent, h, nextTick, ref } from 'vue'
+import Label from '../label/Label.vue'
 import Command from './Command.vue'
 import CommandDialog from './CommandDialog.vue'
 import CommandInput from './CommandInput.vue'
@@ -45,6 +47,80 @@ describe('Command', () => {
 })
 
 describe('CommandInput', () => {
+    it('标签与说明指向原生输入框，名称按关联标签、显式名称和可见标签依次解析', async () => {
+        const label = ref('Search documents')
+        const labelledby = ref('command-title')
+        const host = defineComponent(() => () => h('div', [
+            h(Label, { for: 'command-search' }, () => 'Files'),
+            h('span', { id: 'command-title' }, 'Recent files'),
+            h('span', { id: 'command-hint' }, 'Filter by name'),
+            h(Command, null, () => h(CommandInput, {
+                id: 'command-search', 'aria-label': label.value, 'aria-labelledby': labelledby.value,
+                'aria-describedby': 'command-hint', autocomplete: 'off',
+            })),
+        ]))
+        const wrapper = mount(host, { ...localeProvide, attachTo: document.body })
+        try {
+            const input = wrapper.get('input').element
+            expect(input.id).toBe('command-search')
+            expect(input.autocomplete).toBe('off')
+            expect(computeAccessibleDescription(input)).toBe('Filter by name')
+            expect(computeAccessibleName(input)).toBe('Recent files')
+            labelledby.value = ' '
+            await nextTick()
+            expect(computeAccessibleName(input)).toBe('Search documents')
+            label.value = ''
+            await nextTick()
+            expect(computeAccessibleName(input)).toBe('Files')
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it('搜索框只关联当前挂载的结果列表，列表更名后同步更新', async () => {
+        const listId = ref<string>()
+        const visible = ref(true)
+        const wrapper = mount(defineComponent(() => () => h(Command, null, () => [
+            h(CommandInput),
+            visible.value ? h(CommandList, { id: listId.value }, () => h(CommandItem, { value: 'new' }, () => 'New')) : null,
+        ])), localeProvide)
+        const input = wrapper.get('input')
+        expect(computeAccessibleName(input.element)).toBe('Search commands')
+        await expect.poll(() => input.attributes('aria-controls')).toBeTruthy()
+        expect(input.attributes('aria-controls')).toBe(wrapper.get('[role="listbox"]').attributes('id'))
+        listId.value = 'available-commands'
+        await expect.poll(() => input.attributes('aria-controls')).toBe(listId.value)
+        expect(wrapper.get('[role="listbox"]').attributes('id')).toBe(listId.value)
+        visible.value = false
+        await expect.poll(() => input.attributes('aria-controls')).toBeUndefined()
+        visible.value = true
+        await expect.poll(() => input.attributes('aria-controls')).toBe(listId.value)
+        wrapper.unmount()
+    })
+
+    it('以 asChild 实际渲染的列表 ID 关联搜索框', async () => {
+        const id = ref('folders')
+        const element = ref('section')
+        const wrapper = mount(defineComponent(() => () => h(Command, null, () => [
+            h(CommandInput),
+            h(CommandList, { asChild: true }, () => h(element.value, { id: id.value }, [
+                h(CommandItem, { value: 'docs' }, () => 'Docs'),
+            ])),
+        ])), localeProvide)
+        try {
+            const input = wrapper.get('input')
+            for (const [tag, value] of [['section', 'folders'], ['section', 'recent-folders'], ['div', 'archive']] as const) {
+                element.value = tag
+                id.value = value
+                await nextTick()
+                expect(wrapper.get('[role="listbox"]').attributes('id')).toBe(value)
+                await expect.poll(() => input.attributes('aria-controls')).toBe(value)
+            }
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
     it('图标插槽替换搜索图标，输入框仍然可用', async () => {
         const wrapper = mount(Command, {
             slots: { default: '<CommandInput><template #icon><span data-icon /></template></CommandInput>' },

@@ -12,6 +12,7 @@ export const zhCN: Locale = {
     combobox: {
         placeholder: '选择选项...',
         multiPlaceholder: '选择多个选项...',
+        searchLabel: '搜索选项',
         searchPlaceholder: '搜索...',
         emptyText: '未找到结果。',
         selectedCount: '已选 {count} 项',

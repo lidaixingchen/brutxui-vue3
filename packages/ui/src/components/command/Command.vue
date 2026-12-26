@@ -102,6 +102,7 @@ const filterState = computed<{
 })
 
 provideCommandRootContext({
+    listIds: ref(new Set<string>()),
     allItems,
     allGroups,
     filterDisabled: computed(() => props.disableFilter),

@@ -146,7 +146,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/command/Command.vue",
-            "line": 134
+            "line": 135
           },
           "origin": "declared",
           "nullable": false,
@@ -479,6 +479,102 @@
       },
       "members": [
         {
+          "id": "api-component_3Acommand_2FCommandInput-props-id",
+          "name": "id",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "原生搜索框的 ID，可通过 Label 的 for 关联可见标签。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/command/CommandInput.vue",
+            "line": 14
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/command/CommandInput.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acommand_2FCommandInput-props-ariaLabel",
+          "name": "ariaLabel",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "搜索框的无障碍名称，优先于原生关联标签。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/command/CommandInput.vue",
+            "line": 15
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/command/CommandInput.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acommand_2FCommandInput-props-ariaLabelledby",
+          "name": "ariaLabelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "为搜索框提供名称的元素 ID，优先于 ariaLabel。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/command/CommandInput.vue",
+            "line": 16
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/command/CommandInput.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
+          }
+        },
+        {
           "id": "api-component_3Acommand_2FCommandInput-props-modelValue",
           "name": "modelValue",
           "kind": "props",
@@ -491,7 +587,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/command/CommandInput.vue",
-            "line": 12
+            "line": 17
           },
           "origin": "declared",
           "required": false,
@@ -523,7 +619,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/command/CommandInput.vue",
-            "line": 13
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -560,7 +656,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/command/CommandInput.vue",
-            "line": 14
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -745,6 +841,30 @@
       },
       "members": [
         {
+          "id": "api-component_3Acommand_2FCommandList-props-id",
+          "name": "id",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "结果列表的 ID，供同一 Command 中的搜索框关联。未指定时自动生成。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/command/CommandList.vue",
+            "line": 17
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
           "id": "api-component_3Acommand_2FCommandList-props-class",
           "name": "class",
           "kind": "props",
@@ -761,7 +881,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/command/CommandList.vue",
-            "line": 17
+            "line": 18
           },
           "origin": "declared",
           "required": false,

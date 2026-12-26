@@ -17,6 +17,7 @@ export interface SelectLocale {
 export interface ComboboxLocale {
     placeholder: string
     multiPlaceholder: string
+    searchLabel?: string
     searchPlaceholder: string
     emptyText: string
     /** 已选数量文案，占位符：{count}，如「{count} selected」 */
