@@ -1033,7 +1033,8 @@
     "lib": [
       "form-toggle-base.ts",
       "native-form-fields.ts",
-      "native-form-focus.ts"
+      "native-form-focus.ts",
+      "selection-keyboard.ts"
     ]
   },
   "rate": {

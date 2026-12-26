@@ -23,7 +23,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/radio-group/RadioGroup.vue",
-            "line": 9
+            "line": 10
           },
           "origin": "declared",
           "required": false,
@@ -47,7 +47,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/radio-group/RadioGroup.vue",
-            "line": 10
+            "line": 11
           },
           "origin": "declared",
           "required": false,
@@ -74,7 +74,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/radio-group/RadioGroup.vue",
-            "line": 11
+            "line": 12
           },
           "origin": "declared",
           "required": false,
@@ -101,7 +101,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/radio-group/RadioGroup.vue",
-            "line": 12
+            "line": 13
           },
           "origin": "declared",
           "required": false,
@@ -128,7 +128,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/radio-group/RadioGroup.vue",
-            "line": 13
+            "line": 14
           },
           "origin": "declared",
           "required": false,
@@ -152,7 +152,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/radio-group/RadioGroup.vue",
-            "line": 14
+            "line": 15
           },
           "origin": "declared",
           "required": false,
@@ -176,7 +176,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/radio-group/RadioGroup.vue",
-            "line": 16
+            "line": 17
           },
           "origin": "declared",
           "required": false,
