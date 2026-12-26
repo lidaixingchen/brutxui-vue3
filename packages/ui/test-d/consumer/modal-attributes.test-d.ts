@@ -1,13 +1,14 @@
 import { expectTypeOf } from 'vitest'
 import type { DialogContentEmits, PrimitiveProps } from 'reka-ui'
 import type { ButtonHTMLAttributes, HTMLAttributes } from 'vue'
-import { AlertDialogAction, AlertDialogCancel, AlertDialogContent, DialogContent, DialogEnhanced, SheetContent } from 'brutx-ui-vue'
+import { AlertDialogAction, AlertDialogCancel, AlertDialogContent, DialogContent, DialogEnhanced, MessageBox, type MessageBoxOptions, SheetContent } from 'brutx-ui-vue'
 import { DialogContent as DialogPanel, DialogEnhanced as EnhancedPanel } from 'brutx-ui-vue/dialog'
 import { AlertDialogAction as Action, AlertDialogCancel as Cancel, AlertDialogContent as AlertPanel } from 'brutx-ui-vue/alert-dialog'
+import { MessageBox as MessagePanel, type MessageBoxOptions as MessageOptions } from 'brutx-ui-vue/message-box'
 import { SheetContent as SheetPanel } from 'brutx-ui-vue/sheet'
 
 type Panel = typeof AlertDialogContent | typeof DialogContent | typeof DialogEnhanced | typeof SheetContent
-    | typeof AlertPanel | typeof DialogPanel | typeof EnhancedPanel | typeof SheetPanel
+    | typeof AlertPanel | typeof DialogPanel | typeof EnhancedPanel | typeof SheetPanel | typeof MessageBox | typeof MessagePanel
 type Props = InstanceType<Panel>['$props']
 type EnhancedProps = InstanceType<typeof DialogEnhanced | typeof EnhancedPanel>['$props']
 
@@ -23,6 +24,11 @@ expectTypeOf<NonNullable<Props['onEscapeKeyDown']>>().parameters.toEqualTypeOf<D
 expectTypeOf<NonNullable<Props['onPointerDownOutside']>>().parameters.toEqualTypeOf<DialogContentEmits['pointerDownOutside']>()
 expectTypeOf<Props>().not.toHaveProperty('disableOutsidePointerEvents')
 expectTypeOf<Props>().not.toHaveProperty('trapFocus')
+type BoxProps = InstanceType<typeof MessageBox | typeof MessagePanel>['$props']
+type BoxOptions = MessageBoxOptions | MessageOptions
+expectTypeOf<NonNullable<BoxProps['onCancel']>>().parameters.toEqualTypeOf<[]>()
+expectTypeOf<NonNullable<BoxOptions['onInteractOutside']>>().parameters.toEqualTypeOf<DialogContentEmits['interactOutside']>()
+expectTypeOf<BoxOptions['title']>().toEqualTypeOf<string | undefined>()
 expectTypeOf<EnhancedProps['draggable']>().toEqualTypeOf<boolean | undefined>()
 expectTypeOf<NonNullable<EnhancedProps['onClose']>>().parameters.toEqualTypeOf<[]>()
 expectTypeOf<EnhancedProps['beforeClose']>().toEqualTypeOf<(() => boolean | Promise<boolean>) | undefined>()

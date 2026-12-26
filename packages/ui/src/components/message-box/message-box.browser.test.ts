@@ -83,6 +83,25 @@ describe('MessageBox 关闭请求', () => {
 })
 
 describe('MessageBox 输入焦点', () => {
+    it.each(['', '  '])('空白文案沿用本地化的名称、操作和错误提示 %#', async blank => {
+        mounted = mount(defineComponent(() => () => h(MessageBox, {
+            title: blank,
+            message: blank,
+            confirmButtonText: blank,
+            cancelButtonText: blank,
+            showInput: true,
+            inputPattern: /^ok$/,
+            inputErrorMessage: blank,
+        })))
+        const panel = page.getByRole('dialog', { name: '提示' })
+        const input = panel.getByRole('textbox', { name: '提示' })
+        await expect.element(input).toHaveFocus()
+        await expect.element(panel.getByRole('button', { name: '取消' })).toBeVisible()
+        await panel.getByRole('button', { name: '确认' }).click()
+        await expect.element(input).toHaveAccessibleDescription('输入格式不正确')
+        await expect.element(input).toHaveFocus()
+    })
+
     it('打开后可直接输入，点击确认校验失败后可继续修改并提交', async () => {
         const message = '请输入分支名称'
         const error = '仅限小写英文字母'

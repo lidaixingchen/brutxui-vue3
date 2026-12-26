@@ -908,6 +908,7 @@
     ],
     "directives": [],
     "lib": [
+      "dialog-portal.ts",
       "focus-visibility.ts",
       "icon-size-variants.ts",
       "modal-backdrop.ts",

@@ -18,6 +18,7 @@ import {
 } from '@lucide/vue'
 import Button from '../button/Button.vue'
 import Input from '../input/Input.vue'
+import type { DialogPanelAttributes } from '@/lib/dialog-portal'
 import { ModalBackdropTarget } from '@/lib/modal-backdrop'
 import { beginModalFocus, revealModalFocus, revealModalTab } from '@/lib/focus-visibility'
 import { modalCloseButtonVariants } from '@/lib/modal-variants'
@@ -34,7 +35,7 @@ import { useModalOverlayLayer } from '@/lib/overlay-layer'
 
 defineOptions({ inheritAttrs: false })
 
-export interface MessageBoxProps {
+export interface MessageBoxProps extends /* @vue-ignore */ DialogPanelAttributes {
     open?: boolean
     title?: string
     message?: string
@@ -123,10 +124,12 @@ watch(currentInputValue, () => {
     }
 })
 
-const displayTitle = computed(() => props.title ?? t('messageBox.defaultTitle'))
-const confirmText = computed(() => props.confirmButtonText ?? t('messageBox.confirm'))
-const cancelText = computed(() => props.cancelButtonText ?? t('messageBox.cancel'))
-const errorMessageText = computed(() => props.inputErrorMessage ?? t('messageBox.inputError'))
+const displayTitle = computed(() => props.title?.trim() || t('messageBox.defaultTitle'))
+const messageText = computed(() => props.message?.trim() || '')
+const description = computed(() => messageText.value || displayTitle.value)
+const confirmText = computed(() => props.confirmButtonText?.trim() || t('messageBox.confirm'))
+const cancelText = computed(() => props.cancelButtonText?.trim() || t('messageBox.cancel'))
+const errorMessageText = computed(() => props.inputErrorMessage?.trim() || t('messageBox.inputError'))
 
 const cardClasses = computed(() => cn(messageBoxCardVariants(), props.class))
 const iconWrapperClasses = computed(() => messageBoxIconVariants({ type: props.type }))
@@ -141,7 +144,7 @@ const confirmButtonClasses = computed(() => cn(
     'h-auto min-h-11 min-w-0 py-1.5 whitespace-normal wrap-anywhere',
     props.confirmButtonClass,
 ))
-const descriptionClasses = computed(() => props.message
+const descriptionClasses = computed(() => messageText.value
     ? 'text-sm font-medium text-brutal-muted-foreground leading-relaxed wrap-anywhere'
     : 'sr-only'
 )
@@ -243,14 +246,14 @@ function handleOpenChange(open: boolean): void {
                     <!-- 消息正文与输入框 -->
                     <div class="flex min-w-0 flex-col gap-4">
                         <DialogDescription :class="descriptionClasses">
-                            {{ props.message || displayTitle }}
+                            {{ description }}
                         </DialogDescription>
 
                         <div v-if="props.showInput" class="flex flex-col gap-1.5">
                             <Input
                                 ref="promptInput"
                                 v-model="currentInputValue"
-                                :aria-label="props.message || displayTitle"
+                                :aria-label="description"
                                 :placeholder="props.inputPlaceholder"
                                 :variant="hasValidationError ? 'error' : 'default'"
                                 :error-message="hasValidationError ? errorMessageText : undefined"
