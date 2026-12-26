@@ -50,6 +50,7 @@ const schema = toTypedSchema(z.object({
 
 <template>
     <Form
+        class="w-full max-w-sm space-y-4"
         :initial-values="initialValues"
         :validation-schema="schema"
         label-position="top"
@@ -82,8 +83,10 @@ const schema = toTypedSchema(z.object({
             </FormItem>
         </FormField>
 
-        <Button type="submit" variant="primary">Submit</Button>
-        <Button type="reset" variant="outline">Reset</Button>
+        <div class="flex flex-wrap gap-3">
+            <Button type="submit" variant="primary" class="grow">Submit</Button>
+            <Button type="reset" variant="outline" class="grow">Reset</Button>
+        </div>
         <p role="status">{{ submitted ? 'Validation passed. No data was sent.' : '' }}</p>
     </Form>
 </template>
@@ -97,16 +100,24 @@ When steps are reordered, the wizard preserves the active step, completion statu
 
 ```vue
 <script setup>
-import { ref } from 'vue'
+import { ref, useId } from 'vue'
 import { FormWizard } from 'brutx-ui-vue/form'
-import { Input } from 'brutx-ui-vue'
+import { Input, Label } from 'brutx-ui-vue'
 
+const nameId = useId()
+const addressId = useId()
 const values = ref({ name: '', address: '' })
 const completed = ref(false)
 
+function required(field, message) {
+    return (values) => values[field]?.trim()
+        ? { valid: true, errors: {} }
+        : { valid: false, errors: { [field]: message } }
+}
+
 const steps = [
-    { id: 'personal', title: 'Personal Info' },
-    { id: 'address', title: 'Address' },
+    { id: 'personal', title: 'Personal Info', validator: required('name', 'Enter a name') },
+    { id: 'address', title: 'Address', validator: required('address', 'Enter an address') },
     { id: 'review', title: 'Review' },
 ]
 </script>
@@ -119,10 +130,16 @@ const steps = [
         @input="completed = false"
     >
         <template #step-personal>
-            <Input v-model="values.name" aria-label="Name" placeholder="Name" />
+            <div class="flex flex-col gap-2">
+                <Label :for="nameId" required>Name</Label>
+                <Input :id="nameId" v-model="values.name" required />
+            </div>
         </template>
         <template #step-address>
-            <Input v-model="values.address" aria-label="Address" placeholder="Address" />
+            <div class="flex flex-col gap-2">
+                <Label :for="addressId" required>Address</Label>
+                <Input :id="addressId" v-model="values.address" required />
+            </div>
         </template>
         <template #step-review>
             <p>{{ values.name }} · {{ values.address }}</p>
@@ -134,33 +151,51 @@ const steps = [
 
 ### FormConditional Conditional Fields
 
-The predicate receives the current form values. This example uses a field named `value`. Enter `company` or `personal` to display the corresponding field group.
+Select an account type to see its fields. The predicate receives all current form values and reads the `value` field to distinguish company and personal accounts.
 
 ```vue
 <script setup>
-import { Input } from 'brutx-ui-vue'
-import { Form, FormConditional, FormField } from 'brutx-ui-vue/form'
+import { useId } from 'vue'
+import { Input, Label, RadioGroup, RadioGroupItem } from 'brutx-ui-vue'
+import { Form, FormConditional, FormControl, FormField, FormItem, FormLabel } from 'brutx-ui-vue/form'
 
+const id = useId()
 const initialValues = { value: 'company' }
 const showCompany = (values) => values.value === 'company'
 const showPersonal = (values) => values.value === 'personal'
 </script>
 
 <template>
-    <Form :initial-values="initialValues">
+    <Form :initial-values="initialValues" label-position="top" class="max-w-sm space-y-4">
         <FormField name="value" v-slot="{ componentField }">
-            <Input v-bind="componentField" aria-label="Account type" />
+            <p :id="id" class="mb-2 font-bold">Account type</p>
+            <RadioGroup v-bind="componentField" :aria-labelledby="id" orientation="vertical">
+                <div class="flex items-center gap-3">
+                    <RadioGroupItem :id="`${id}-company`" value="company" />
+                    <Label :for="`${id}-company`">Company</Label>
+                </div>
+                <div class="flex items-center gap-3">
+                    <RadioGroupItem :id="`${id}-personal`" value="personal" />
+                    <Label :for="`${id}-personal`">Personal</Label>
+                </div>
+            </RadioGroup>
         </FormField>
 
         <FormConditional :when="showCompany">
             <FormField name="companyName" v-slot="{ componentField }">
-                <Input v-bind="componentField" aria-label="Company name" />
+                <FormItem>
+                    <FormLabel>Company name</FormLabel>
+                    <FormControl><Input v-bind="componentField" /></FormControl>
+                </FormItem>
             </FormField>
         </FormConditional>
 
         <FormConditional :when="showPersonal">
             <FormField name="idNumber" v-slot="{ componentField }">
-                <Input v-bind="componentField" aria-label="Identification number" />
+                <FormItem>
+                    <FormLabel>ID number</FormLabel>
+                    <FormControl><Input v-bind="componentField" /></FormControl>
+                </FormItem>
             </FormField>
         </FormConditional>
     </Form>
@@ -172,9 +207,30 @@ const showPersonal = (values) => values.value === 'personal'
 `FormControl` requires exactly one root control. Its scoped slot provides the generated ID, description and invalid-state attributes, and the shared form size:
 
 ```vue
-<FormControl v-slot="{ id, ariaDescribedby, ariaInvalid, size }">
-    <Input :id="id" :size="size" :aria-describedby="ariaDescribedby" :aria-invalid="ariaInvalid" />
-</FormControl>
+<script setup>
+import { Input } from 'brutx-ui-vue'
+import { Form, FormField, FormItem, FormLabel, FormControl, FormDescription } from 'brutx-ui-vue/form'
+</script>
+
+<template>
+    <Form label-position="top" size="lg" class="max-w-sm">
+        <FormField name="displayName" v-slot="{ componentField }">
+            <FormItem>
+                <FormLabel>Display name</FormLabel>
+                <FormControl v-slot="{ id, ariaDescribedby, ariaInvalid, size }">
+                    <Input
+                        v-bind="componentField"
+                        :id="id"
+                        :size="size"
+                        :aria-describedby="ariaDescribedby"
+                        :aria-invalid="ariaInvalid"
+                    />
+                </FormControl>
+                <FormDescription>This name appears in the project member list.</FormDescription>
+            </FormItem>
+        </FormField>
+    </Form>
+</template>
 ```
 
 ## Sub-components
@@ -278,25 +334,50 @@ Access the Form component instance via `ref` to call the following methods:
 ```vue
 <script setup>
 import { ref } from 'vue'
-import { Form } from 'brutx-ui-vue/form'
+import { Button, Input } from 'brutx-ui-vue'
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from 'brutx-ui-vue/form'
 
 const formRef = ref(null)
-
-async function handleSubmit() {
-    const isValid = await formRef.value?.validate()
-    if (isValid) {
-        // Submit form
-    }
+const valid = ref(false)
+const initialValues = { username: '' }
+const schema = {
+    username: (value) => !!value.trim() || 'Enter a username',
 }
 
-function handleReset() {
-    formRef.value?.resetFields()
+async function check() {
+    valid.value = await formRef.value.validate()
+}
+
+function reset() {
+    formRef.value.resetFields()
+    valid.value = false
 }
 </script>
 
 <template>
-    <Form ref="formRef" :scroll-to-error="true">
-        <!-- Form fields -->
+    <Form
+        ref="formRef"
+        class="max-w-sm space-y-4"
+        :initial-values="initialValues"
+        :validation-schema="schema"
+        label-position="top"
+        scroll-to-error
+        novalidate
+        @input="valid = false"
+        @submit="valid = true"
+    >
+        <FormField name="username" v-slot="{ componentField }">
+            <FormItem>
+                <FormLabel>Username</FormLabel>
+                <FormControl><Input v-bind="componentField" required /></FormControl>
+                <FormMessage />
+            </FormItem>
+        </FormField>
+        <div class="flex flex-wrap gap-3">
+            <Button type="button" variant="primary" @click="check">Validate</Button>
+            <Button type="button" variant="outline" @click="reset">Reset</Button>
+        </div>
+        <p role="status">{{ valid ? 'Validation passed.' : '' }}</p>
     </Form>
 </template>
 ```
@@ -347,6 +428,7 @@ Call `validate()`, `validateField()`, or submit the form as soon as `reset()` re
 - The step indicator uses a list and buttons. The current step is marked with `aria-current="step"`.
 - Supports keyboard navigation (Tab, Enter, Space).
 - After a step change, focus moves to the first editable control or to the step panel when the step has no editable control.
+- When validation fails, the error summary appears between the current step content and navigation buttons and uses `role="alert"`.
 
 ## FAQ
 

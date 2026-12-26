@@ -49,6 +49,7 @@ const schema = toTypedSchema(z.object({
 
 <template>
     <Form
+        class="w-full max-w-sm space-y-4"
         :initial-values="initialValues"
         :validation-schema="schema"
         label-position="top"
@@ -81,8 +82,10 @@ const schema = toTypedSchema(z.object({
             </FormItem>
         </FormField>
 
-        <Button type="submit" variant="primary">提交</Button>
-        <Button type="reset" variant="outline">重置</Button>
+        <div class="flex flex-wrap gap-3">
+            <Button type="submit" variant="primary" class="grow">提交</Button>
+            <Button type="reset" variant="outline" class="grow">重置</Button>
+        </div>
         <p role="status">{{ submitted ? '校验通过，数据未发送。' : '' }}</p>
     </Form>
 </template>
@@ -96,16 +99,24 @@ const schema = toTypedSchema(z.object({
 
 ```vue
 <script setup>
-import { ref } from 'vue'
+import { ref, useId } from 'vue'
 import { FormWizard } from 'brutx-ui-vue/form'
-import { Input } from 'brutx-ui-vue'
+import { Input, Label } from 'brutx-ui-vue'
 
+const nameId = useId()
+const addressId = useId()
 const values = ref({ name: '', address: '' })
 const completed = ref(false)
 
+function required(field, message) {
+    return (values) => values[field]?.trim()
+        ? { valid: true, errors: {} }
+        : { valid: false, errors: { [field]: message } }
+}
+
 const steps = [
-    { id: 'personal', title: '个人信息' },
-    { id: 'address', title: '地址' },
+    { id: 'personal', title: '个人信息', validator: required('name', '请填写姓名') },
+    { id: 'address', title: '地址', validator: required('address', '请填写地址') },
     { id: 'review', title: '确认' },
 ]
 </script>
@@ -118,10 +129,16 @@ const steps = [
         @input="completed = false"
     >
         <template #step-personal>
-            <Input v-model="values.name" aria-label="姓名" placeholder="姓名" />
+            <div class="flex flex-col gap-2">
+                <Label :for="nameId" required>姓名</Label>
+                <Input :id="nameId" v-model="values.name" required />
+            </div>
         </template>
         <template #step-address>
-            <Input v-model="values.address" aria-label="地址" placeholder="地址" />
+            <div class="flex flex-col gap-2">
+                <Label :for="addressId" required>地址</Label>
+                <Input :id="addressId" v-model="values.address" required />
+            </div>
         </template>
         <template #step-review>
             <p>{{ values.name }} · {{ values.address }}</p>
@@ -133,33 +150,51 @@ const steps = [
 
 ### FormConditional 条件字段
 
-判断函数接收当前表单的完整值对象。以下示例使用名为 `value` 的字段，输入 `company` 或 `personal` 时会显示对应字段组。
+选择账户类型后，表单会显示对应的字段。判断函数接收当前表单的完整值对象，示例使用 `value` 字段区分企业和个人。
 
 ```vue
 <script setup>
-import { Input } from 'brutx-ui-vue'
-import { Form, FormConditional, FormField } from 'brutx-ui-vue/form'
+import { useId } from 'vue'
+import { Input, Label, RadioGroup, RadioGroupItem } from 'brutx-ui-vue'
+import { Form, FormConditional, FormControl, FormField, FormItem, FormLabel } from 'brutx-ui-vue/form'
 
+const id = useId()
 const initialValues = { value: 'company' }
 const showCompany = (values) => values.value === 'company'
 const showPersonal = (values) => values.value === 'personal'
 </script>
 
 <template>
-    <Form :initial-values="initialValues">
+    <Form :initial-values="initialValues" label-position="top" class="max-w-sm space-y-4">
         <FormField name="value" v-slot="{ componentField }">
-            <Input v-bind="componentField" aria-label="账户类型" />
+            <p :id="id" class="mb-2 font-bold">账户类型</p>
+            <RadioGroup v-bind="componentField" :aria-labelledby="id" orientation="vertical">
+                <div class="flex items-center gap-3">
+                    <RadioGroupItem :id="`${id}-company`" value="company" />
+                    <Label :for="`${id}-company`">企业</Label>
+                </div>
+                <div class="flex items-center gap-3">
+                    <RadioGroupItem :id="`${id}-personal`" value="personal" />
+                    <Label :for="`${id}-personal`">个人</Label>
+                </div>
+            </RadioGroup>
         </FormField>
 
         <FormConditional :when="showCompany">
             <FormField name="companyName" v-slot="{ componentField }">
-                <Input v-bind="componentField" aria-label="公司名称" />
+                <FormItem>
+                    <FormLabel>公司名称</FormLabel>
+                    <FormControl><Input v-bind="componentField" /></FormControl>
+                </FormItem>
             </FormField>
         </FormConditional>
 
         <FormConditional :when="showPersonal">
             <FormField name="idNumber" v-slot="{ componentField }">
-                <Input v-bind="componentField" aria-label="证件号码" />
+                <FormItem>
+                    <FormLabel>证件号码</FormLabel>
+                    <FormControl><Input v-bind="componentField" /></FormControl>
+                </FormItem>
             </FormField>
         </FormConditional>
     </Form>
@@ -171,9 +206,30 @@ const showPersonal = (values) => values.value === 'personal'
 `FormControl` 要求默认插槽只有一个根控件。作用域插槽提供生成的 ID、描述关联、无效状态和表单统一尺寸：
 
 ```vue
-<FormControl v-slot="{ id, ariaDescribedby, ariaInvalid, size }">
-    <Input :id="id" :size="size" :aria-describedby="ariaDescribedby" :aria-invalid="ariaInvalid" />
-</FormControl>
+<script setup>
+import { Input } from 'brutx-ui-vue'
+import { Form, FormField, FormItem, FormLabel, FormControl, FormDescription } from 'brutx-ui-vue/form'
+</script>
+
+<template>
+    <Form label-position="top" size="lg" class="max-w-sm">
+        <FormField name="displayName" v-slot="{ componentField }">
+            <FormItem>
+                <FormLabel>显示名称</FormLabel>
+                <FormControl v-slot="{ id, ariaDescribedby, ariaInvalid, size }">
+                    <Input
+                        v-bind="componentField"
+                        :id="id"
+                        :size="size"
+                        :aria-describedby="ariaDescribedby"
+                        :aria-invalid="ariaInvalid"
+                    />
+                </FormControl>
+                <FormDescription>此名称会出现在项目成员列表中。</FormDescription>
+            </FormItem>
+        </FormField>
+    </Form>
+</template>
 ```
 
 ## 子组件
@@ -277,25 +333,50 @@ const {
 ```vue
 <script setup>
 import { ref } from 'vue'
-import { Form } from 'brutx-ui-vue/form'
+import { Button, Input } from 'brutx-ui-vue'
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from 'brutx-ui-vue/form'
 
 const formRef = ref(null)
-
-async function handleSubmit() {
-    const isValid = await formRef.value?.validate()
-    if (isValid) {
-        // 提交表单
-    }
+const valid = ref(false)
+const initialValues = { username: '' }
+const schema = {
+    username: (value) => !!value.trim() || '请输入用户名',
 }
 
-function handleReset() {
-    formRef.value?.resetFields()
+async function check() {
+    valid.value = await formRef.value.validate()
+}
+
+function reset() {
+    formRef.value.resetFields()
+    valid.value = false
 }
 </script>
 
 <template>
-    <Form ref="formRef" :scroll-to-error="true">
-        <!-- 表单字段 -->
+    <Form
+        ref="formRef"
+        class="max-w-sm space-y-4"
+        :initial-values="initialValues"
+        :validation-schema="schema"
+        label-position="top"
+        scroll-to-error
+        novalidate
+        @input="valid = false"
+        @submit="valid = true"
+    >
+        <FormField name="username" v-slot="{ componentField }">
+            <FormItem>
+                <FormLabel>用户名</FormLabel>
+                <FormControl><Input v-bind="componentField" required /></FormControl>
+                <FormMessage />
+            </FormItem>
+        </FormField>
+        <div class="flex flex-wrap gap-3">
+            <Button type="button" variant="primary" @click="check">校验</Button>
+            <Button type="button" variant="outline" @click="reset">重置</Button>
+        </div>
+        <p role="status">{{ valid ? '校验通过。' : '' }}</p>
     </Form>
 </template>
 ```
@@ -347,6 +428,7 @@ function handleReset() {
 - 步骤指示器使用列表和按钮，当前步骤通过 `aria-current="step"` 标识。
 - 支持键盘导航（Tab、Enter、Space）。
 - 步骤切换后，焦点移到当前步骤的首个可编辑控件，没有可编辑控件时聚焦到步骤面板。
+- 校验失败时，错误摘要会出现在当前步骤内容和导航按钮之间，并通过 `role="alert"` 提示。
 
 ## 常见问题
 
