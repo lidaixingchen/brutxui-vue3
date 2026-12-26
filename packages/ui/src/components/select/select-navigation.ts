@@ -1,3 +1,4 @@
+import { firstVisibleIndex } from '@/lib/option-viewport'
 import { getComputedStyle } from '@/lib/env'
 
 export const enabledOptionSelector = '[role="option"]:not([data-disabled], [aria-disabled="true"])'
@@ -29,15 +30,6 @@ function browseList(viewport: HTMLElement, key: string) {
     const line = item && Number.parseFloat(getComputedStyle(item)?.lineHeight ?? '')
     const step = Math.min(page, line || page)
     viewport.scrollTop += up ? -step : step
-}
-
-function firstVisibleIndex(viewport: HTMLElement, options: HTMLElement[], down: boolean) {
-    const bounds = viewport.getBoundingClientRect()
-    const index = options.findIndex(option => {
-        const row = option.getBoundingClientRect()
-        return down ? row.top >= bounds.top : row.bottom <= bounds.bottom
-    })
-    return index < 0 ? options.length - 1 : index
 }
 
 export function createSelectNavigation(getViewport: () => HTMLElement | undefined, isOpen: () => boolean) {

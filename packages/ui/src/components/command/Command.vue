@@ -6,6 +6,7 @@ import { isStationaryPointer } from '@/lib/pointer-position'
 import { cn } from '@/lib/utils'
 import { provideCommandRootContext } from './command-context'
 import { useCommandFocus } from './command-focus'
+import { createCommandNavigation } from './command-navigation'
 
 interface CommandProps {
     class?: ClassValue
@@ -22,6 +23,17 @@ const allGroups = ref<Map<string, Set<string>>>(new Map())
 const filterSearch = ref('')
 const listbox = useTemplateRef('listbox')
 const commandFocus = useCommandFocus()
+
+const navigation = createCommandNavigation()
+
+function handleKeydown(event: KeyboardEvent) {
+    commandFocus.handleKeydown(event)
+    navigation.handleKeydown(event)
+}
+
+function handlePointerLeave(event: PointerEvent) {
+    if (isStationaryPointer(event)) event.stopPropagation()
+}
 
 function handlePointerMove(event: PointerEvent) {
     if (isStationaryPointer(event)) {
@@ -89,6 +101,7 @@ provideCommandRootContext({
     filterSearch,
     filterState,
     focusMode: commandFocus.mode,
+    observeList: navigation.observeList,
     reconcileHighlightedItem,
 })
 
@@ -107,6 +120,7 @@ function reconcileHighlightedItem(filterChanged = false) {
 }
 
 watch([filterState, () => listbox.value?.highlightedElement], ([state], [previousState]) => {
+    if (state !== previousState || listbox.value?.highlightedElement) navigation.reset()
     reconcileHighlightedItem(state !== previousState)
 }, { flush: 'post' })
 
@@ -127,7 +141,8 @@ const classes = computed(() =>
         :class="classes"
         :highlight-on-hover="true"
         as="div"
-        @keydown.capture="commandFocus.handleKeydown"
+        @keydown.capture="handleKeydown"
+        @pointerleave.capture.self="handlePointerLeave"
         @pointermove.capture="handlePointerMove"
     >
         <slot />

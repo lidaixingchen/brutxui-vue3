@@ -152,6 +152,26 @@ describe('Command virtual focus browser behavior', () => {
         expect(second.hasAttribute('data-focus-visible')).toBe(false)
     })
 
+    it('搜索结果缩短时同坐标离开事件保留当前结果，移出面板后释放高亮', async () => {
+        mounted = mount(commandFixture)
+        await nextTick()
+        const search = page.getByRole('searchbox')
+        const root = mounted.element
+        const last = findItem('Third option')
+        const bounds = last.getBoundingClientRect()
+        expect(bounds.width).toBeGreaterThan(0)
+        const pointer = { pointerType: 'mouse', clientX: bounds.left, clientY: bounds.top }
+        last.dispatchEvent(new PointerEvent('pointermove', { ...pointer, bubbles: true }))
+        await search.fill('Second')
+        const next = findItem('Second option')
+        await expect.poll(() => search.element().getAttribute('aria-activedescendant')).toBe(next.id)
+        root.dispatchEvent(new PointerEvent('pointerleave', pointer))
+        await nextTick()
+        expect(search.element().getAttribute('aria-activedescendant')).toBe(next.id)
+        root.dispatchEvent(new PointerEvent('pointerleave', { ...pointer, clientX: bounds.right }))
+        await expect.poll(() => search.element().getAttribute('aria-activedescendant')).toBeFalsy()
+    })
+
     it.each(navigationCases)('$key navigates from pointer mode and synchronizes virtual focus', async ({ sequence, start, expected }) => {
         mounted = mount(commandFixture)
         const input = document.querySelector<HTMLInputElement>('[role="searchbox"]')

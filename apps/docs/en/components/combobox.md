@@ -10,7 +10,7 @@ A neo-brutalist style searchable select component. Toggle between single-select 
 
 ## Item interaction
 
-Result highlighting is separate from single or multiple selection marks. Confirmation updates the value; search, composition, and creation retain their established behavior. Classic uses lemon yellow with black text; other presets retain their own highlight pairs. See [theme customization](/en/guide/theme#collection-item-highlighting).
+Hover or use the arrow keys to highlight an option. Keyboard navigation adds an inset focus ring. Check marks show which values are selected. Classic uses lemon yellow with black text; other presets retain their own highlight pairs. See [theme customization](/en/guide/theme#collection-item-highlighting).
 
 ## Demo
 
@@ -158,6 +158,7 @@ interface ComboboxOption {
 ## Accessibility
 
 - **Keyboard**: Supports `Arrow Up` / `Arrow Down` to move focus, `Enter` to select the current item, `Escape` to close the dropdown
+- With the search field focused, use `Page Up` or `Page Down` to browse long lists. Paging or scrolling the highlighted row out of view clears the highlight. Press `↓` to resume at the first visible enabled result or `↑` to resume at the last. Press `Enter` to confirm a highlighted result.
 - **Name association**: Use `id` to associate the native trigger button with a visible `Label` `for` attribute. Name priority is `ariaLabelledby`, `ariaLabel`, associated visible `Label`, then the current placeholder. The placeholder is exposed through the native `title` fallback, which also shows the browser hover tooltip. The search field inside the panel keeps its own accessible name.
 
 ```vue

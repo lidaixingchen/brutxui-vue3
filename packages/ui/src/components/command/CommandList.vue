@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, useTemplateRef, watch, type ComponentPublicInstance } from 'vue'
-import { ListboxContent, type ListboxContentProps } from 'reka-ui'
+import { ListboxContent, injectListboxRootContext, type ListboxContentProps } from 'reka-ui'
 import type { ClassValue } from 'clsx'
 import { observePointerPosition } from '@/lib/pointer-position'
 import { cn } from '@/lib/utils'
 import { useLocale } from '@/composables/useLocale'
+import { injectCommandRootContext } from './command-context'
 
 /**
  * 命令列表容器，基于 reka-ui 的 ListboxContent 构建。
@@ -18,10 +19,15 @@ interface CommandListProps extends ListboxContentProps {
 
 const props = defineProps<CommandListProps>()
 const { t } = useLocale()
+const command = injectCommandRootContext()
+const listbox = injectListboxRootContext()
 const list = useTemplateRef<ComponentPublicInstance>('list')
 
 watch(list, (instance, _, onCleanup) => {
-    if (instance) onCleanup(observePointerPosition(instance.$el.ownerDocument))
+    if (!instance) return
+    const viewport: HTMLElement = instance.$el
+    onCleanup(observePointerPosition(viewport.ownerDocument))
+    onCleanup(command.observeList(viewport, listbox))
 })
 
 // 剥离 class 后把其余 props（as / asChild 等）委派给 ListboxContent，

@@ -1,5 +1,6 @@
 import type { ComputedRef, Ref } from 'vue'
 import { createContext } from 'reka-ui'
+import type { createCommandNavigation } from './command-navigation'
 import type { CommandFocusMode } from './command-focus'
 
 export type CommandRootContext = {
@@ -13,6 +14,7 @@ export type CommandRootContext = {
         groups: Set<string>
     }>
     focusMode: Readonly<Ref<CommandFocusMode>>
+    observeList: ReturnType<typeof createCommandNavigation>['observeList']
     reconcileHighlightedItem: (filterChanged?: boolean) => void
 }
 

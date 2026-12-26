@@ -69,6 +69,69 @@ describe('可搜索面板的横屏布局', () => {
         expect(ring()).toBe(resting)
     })
 
+    it.each(['ArrowDown', 'ArrowUp'])('组合框滚动后用 %s 从屏内可用项继续选择', async (key) => {
+        const select = vi.fn()
+        const options = stations.map((station, index) => ({ ...station, disabled: index === Math.floor(stations.length / 2) }))
+        const box = await openPanel(() => h(Combobox, { options, 'onUpdate:modelValue': select }), true, INITIAL_VIEWPORT)
+        const input = box.querySelector<HTMLInputElement>('[role="searchbox"]')!
+        const list = page.getByRole('listbox').element()
+        await expect.poll(() => document.activeElement === input).toBe(true)
+        await userEvent.keyboard('{Home}')
+        const first = page.getByRole('option', { name: stations[0]!.label, exact: true }).element()
+        await expect.poll(() => input.getAttribute('aria-activedescendant')).toBe(first.id)
+        list.scrollTop = list.scrollHeight / 2
+        await expect.poll(() => input.getAttribute('aria-activedescendant')).toBeFalsy()
+        await userEvent.keyboard('{Enter}')
+        expect(select).not.toHaveBeenCalled()
+
+        const visible = Array.from(list.querySelectorAll<HTMLElement>('[role="option"]:not([data-disabled])'))
+            .filter(item => visibleInside(list, item))
+        const next = key === 'ArrowDown' ? visible[0]! : visible.at(-1)!
+        await userEvent.keyboard(`{${key}}`)
+        await expect.poll(() => input.getAttribute('aria-activedescendant')).toBe(next.id)
+        expect(document.activeElement).toBe(input)
+        expect(next.hasAttribute('data-focus-visible')).toBe(true)
+        await userEvent.keyboard('{Enter}')
+        expect(select).toHaveBeenCalledWith(options.find(option => option.label === next.innerText.trim())!.value)
+    })
+
+    it('命令面板翻页保留搜索焦点，组合输入期间允许输入法使用导航键', async () => {
+        const select = vi.fn()
+        const panel = await openPanel(() => h(CommandDialog, { open: true }, () => [
+            h(CommandInput),
+            h(CommandList, {}, () => stations.map(({ label, value }) => h(
+                CommandItem, { value, onSelect: () => select(value) }, () => label,
+            ))),
+        ]), false)
+        const input = panel.querySelector<HTMLInputElement>('[role="searchbox"]')!
+        const list = page.getByRole('listbox').element()
+        await expect.poll(() => document.activeElement === input).toBe(true)
+        await userEvent.keyboard('{Home}{PageDown}')
+        await expect.poll(() => list.scrollTop).toBeGreaterThan(0)
+        expect(input.getAttribute('aria-activedescendant')).toBeFalsy()
+        const current = list.scrollTop
+        const composing = new KeyboardEvent('keydown', { key: 'PageDown', isComposing: true, bubbles: true, cancelable: true })
+        expect(input.dispatchEvent(composing)).toBe(true)
+        expect(list.scrollTop).toBe(current)
+        await userEvent.keyboard('{Enter}')
+        expect(select).not.toHaveBeenCalled()
+        await userEvent.keyboard('{PageUp}')
+        await expect.poll(() => list.scrollTop).toBe(0)
+        expect(document.activeElement).toBe(input)
+        await userEvent.keyboard('{ArrowDown}{Enter}')
+        expect(select).toHaveBeenCalledWith(stations[0]!.value)
+    })
+
+    it('浏览后按 End 选中最后一个可用结果', async () => {
+        const select = vi.fn()
+        const options = stations.map(station => ({ ...station, disabled: station === stations.at(-1) }))
+        const panel = await openPanel(() => h(Combobox, { options, 'onUpdate:modelValue': select }))
+        const input = panel.querySelector('[role="searchbox"]')!
+        await expect.poll(() => document.activeElement === input).toBe(true)
+        await userEvent.keyboard('{Home}{PageDown}{End}{Enter}')
+        expect(select).toHaveBeenCalledWith(stations.at(-2)!.value)
+    })
+
     it('组合框异步刷新时保留结果区，加载结束后显示空状态', async () => {
         const loading = ref(true)
         const options = ref(stations)
