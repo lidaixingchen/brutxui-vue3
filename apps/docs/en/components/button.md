@@ -40,10 +40,11 @@ import { ref } from 'vue'
 import { Button } from 'brutx-ui-vue'
 
 const isLoading = ref(false)
+const demoDelayMs = 2000
 
 async function handleSubmit() {
     isLoading.value = true
-    await new Promise(resolve => setTimeout(resolve, 2000))
+    await new Promise(resolve => setTimeout(resolve, demoDelayMs))
     isLoading.value = false
 }
 </script>
@@ -71,7 +72,7 @@ import { Button } from 'brutx-ui-vue'
 
 ### Submit Button and Pending Text
 
-Set `type="submit"` to render the button as a form submit button. Combined with `loading` and `pendingText`, the button displays a pending text (replacing the slot content) during submission. When `pendingText` is not provided, it falls back to the i18n default (`submitButton.submitting`):
+Explicit slot content takes priority. To show `pendingText` during submission, render the default slot content only while the button is idle.
 
 ```vue
 <script setup>
@@ -79,10 +80,11 @@ import { ref } from 'vue'
 import { Button } from 'brutx-ui-vue'
 
 const isLoading = ref(false)
+const demoDelayMs = 2000
 
 async function handleSubmit() {
     isLoading.value = true
-    await new Promise(resolve => setTimeout(resolve, 2000))
+    await new Promise(resolve => setTimeout(resolve, demoDelayMs))
     isLoading.value = false
 }
 </script>
@@ -90,13 +92,13 @@ async function handleSubmit() {
 <template>
     <form @submit.prevent="handleSubmit">
         <Button type="submit" variant="primary" :loading="isLoading" pending-text="Saving...">
-            Save
+            <template v-if="!isLoading">Save</template>
         </Button>
     </form>
 </template>
 ```
 
-The pending text is shown and the slot content is hidden only when `type="submit"` and `loading=true`. In all other cases, the slot content renders normally and the loading icon still appears.
+When `type="submit"` and `loading` is true, an empty default slot shows `pendingText`. Omitting the prop uses `submitButton.submitting` from the current locale. The preview shows the default label, a custom pending label, and persistent slot content in that order.
 
 ### asChild
 
@@ -195,6 +197,6 @@ Text buttons grow to fit wrapped labels. The `lg` and `xl` sizes reduce horizont
 
 ## Accessibility
 
-- **Keyboard**: Supports `Space` / `Enter` to trigger click
-- **ARIA Attributes**: Automatically sets the `disabled` attribute (non-`asChild` mode) or `aria-disabled="true"` (`asChild` mode) when disabled; automatically sets `aria-busy="true"` when loading
-- **Focus Management**: Supports keyboard navigation and focus styles (`focus:outline`)
+- Activate native buttons with Space or Enter. `asChild` preserves the child’s keyboard behavior. Press Enter to follow a link.
+- Disabled native buttons receive `disabled`. An `asChild` root receives `aria-disabled="true"`. Loading sets `aria-busy="true"`.
+- A focus ring appears during keyboard navigation. Give icon-only buttons an accessible name such as `aria-label="Save"`.

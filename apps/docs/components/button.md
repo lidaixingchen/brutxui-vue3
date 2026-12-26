@@ -26,7 +26,7 @@ import { Button } from 'brutx-ui-vue'
 
 <template>
     <Button variant="primary" size="default">
-        Click me
+        点击试试
     </Button>
 </template>
 ```
@@ -39,17 +39,18 @@ import { ref } from 'vue'
 import { Button } from 'brutx-ui-vue'
 
 const isLoading = ref(false)
+const demoDelayMs = 2000
 
 async function handleSubmit() {
     isLoading.value = true
-    await new Promise(resolve => setTimeout(resolve, 2000))
+    await new Promise(resolve => setTimeout(resolve, demoDelayMs))
     isLoading.value = false
 }
 </script>
 
 <template>
     <Button variant="primary" :loading="isLoading" @click="handleSubmit">
-        Save Changes
+        保存更改
     </Button>
 </template>
 ```
@@ -63,14 +64,14 @@ import { Button } from 'brutx-ui-vue'
 
 <template>
     <Button variant="primary" disabled>
-        Disabled
+        已禁用
     </Button>
 </template>
 ```
 
 ### 提交按钮与等待文本
 
-通过 `type="submit"` 将按钮渲染为表单提交按钮。配合 `loading` 与 `pendingText` 可在提交期间显示等待文本（替换插槽内容），未传入 `pendingText` 时回退到 i18n 默认值（`submitButton.submitting`）：
+显式插槽内容优先。要在提交期间显示 `pendingText`，请让默认插槽只在空闲时渲染。
 
 ```vue
 <script setup>
@@ -78,10 +79,11 @@ import { ref } from 'vue'
 import { Button } from 'brutx-ui-vue'
 
 const isLoading = ref(false)
+const demoDelayMs = 2000
 
 async function handleSubmit() {
     isLoading.value = true
-    await new Promise(resolve => setTimeout(resolve, 2000))
+    await new Promise(resolve => setTimeout(resolve, demoDelayMs))
     isLoading.value = false
 }
 </script>
@@ -89,13 +91,13 @@ async function handleSubmit() {
 <template>
     <form @submit.prevent="handleSubmit">
         <Button type="submit" variant="primary" :loading="isLoading" pending-text="保存中...">
-            保存
+            <template v-if="!isLoading">保存</template>
         </Button>
     </form>
 </template>
 ```
 
-仅当 `type="submit"` 且 `loading=true` 时才会显示等待文本并隐藏插槽内容；其他情况下插槽内容照常渲染，加载图标仍然显示。
+当 `type="submit"` 且 `loading` 为真，默认插槽为空时，按钮显示 `pendingText`。省略该属性时使用语言包中的 `submitButton.submitting`。预览中的三个按钮依次演示默认文案、自定义等待文案和始终保留的插槽文案。
 
 ### asChild
 
@@ -109,7 +111,7 @@ import { RouterLink } from 'vue-router'
 
 <template>
     <Button as-child>
-        <RouterLink to="/about">About</RouterLink>
+        <RouterLink to="/about">关于</RouterLink>
     </Button>
 </template>
 ```
@@ -194,6 +196,6 @@ import { RouterLink } from 'vue-router'
 
 ## 可访问性
 
-- **键盘操作**：支持 `Space` / `Enter` 触发点击
-- **ARIA 属性**：禁用状态自动设置 `disabled` 属性（非 `asChild` 模式）或 `aria-disabled="true"`（`asChild` 模式）；加载状态自动设置 `aria-busy="true"`
-- **焦点管理**：支持键盘导航和焦点样式（`focus:outline`）
+- 原生按钮支持空格键和回车键激活。`asChild` 沿用子元素的键盘行为，链接可按回车键打开。
+- 禁用时，原生按钮设置 `disabled`，`asChild` 根元素设置 `aria-disabled="true"`。加载时会设置 `aria-busy="true"`。
+- 键盘聚焦时显示焦点环。纯图标按钮需提供可访问名称，例如 `aria-label="保存"`。
