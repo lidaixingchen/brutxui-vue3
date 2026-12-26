@@ -1,16 +1,13 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { nextTick } from 'vue'
-import { compile } from 'tailwindcss'
-import theme from 'tailwindcss/theme.css?raw'
-import preflight from 'tailwindcss/preflight.css?raw'
-import uiStyles from '../styles.css?raw'
-import docsStyles from '../../../../apps/docs/.vitepress/theme/style.css?raw'
 import ComponentApi from '../../../../apps/docs/.vitepress/theme/components/ComponentApi.vue'
 import countdownData from '../../../../apps/docs/.vitepress/api-generated/countdown.zh-CN.json'
 import type { ApiGroup } from '../../../../apps/docs/.vitepress/api-types'
 import { calculateContrastRatio } from '../../../shared/src/color-contrast'
 import { mount } from './browser-mount'
+import docsStyles from '../../../../apps/docs/.vitepress/theme/style.css?raw'
+import { compileDocsStyles } from './docs-styles'
 
 const MINIMUM_TEXT_CONTRAST = 4.5
 const COLOR_PROBE_SIZE = 1
@@ -19,22 +16,13 @@ const viewports = [
     { name: '窄屏', width: 375, height: 800 },
 ]
 
-let compiler: Awaited<ReturnType<typeof compile>>
+let compiler: Awaited<ReturnType<typeof compileDocsStyles>>
 let stylesheet: HTMLStyleElement
 let host: HTMLElement
 let unmount: (() => void) | undefined
 
 beforeAll(async () => {
-    const source = [
-        '@layer theme, base, components, utilities;',
-        `@layer theme { ${theme} }`,
-        `@layer base { ${preflight} }`,
-        uiStyles,
-        docsStyles,
-        '@layer utilities { @tailwind utilities; }',
-    ]
-        .map(css => css.replace(/^@import\s+[^;]+;/gmu, '')).join('\n')
-    compiler = await compile(source)
+    compiler = await compileDocsStyles(docsStyles)
     stylesheet = document.createElement('style')
     document.head.append(stylesheet)
 })

@@ -23,6 +23,9 @@ export type LocaleKey =
     | 'backToHome'
     | 'translationBanner'
     | 'installMethod'
+    | 'packageManager'
+    | 'copyInstallCommand'
+    | 'copyInstallPath'
     | 'codeExamples'
     | 'catalogComponent'
     | 'catalogDescription'
@@ -99,6 +102,9 @@ const i18n: Record<string, Record<LocaleKey, string>> = {
         backToHome: '返回首页',
         translationBanner: '此页面暂无英文版本，正在显示中文内容。',
         installMethod: '安装方式',
+        packageManager: '包管理器',
+        copyInstallCommand: '复制安装命令',
+        copyInstallPath: '复制保存路径',
         codeExamples: '代码示例',
         catalogComponent: '组件',
         catalogDescription: '说明',
@@ -174,6 +180,9 @@ const i18n: Record<string, Record<LocaleKey, string>> = {
         backToHome: 'Back to Home',
         translationBanner: 'This page is currently available in Chinese only.',
         installMethod: 'Installation method',
+        packageManager: 'Package manager',
+        copyInstallCommand: 'Copy install command',
+        copyInstallPath: 'Copy destination path',
         codeExamples: 'Code examples',
         catalogComponent: 'Component',
         catalogDescription: 'Description',

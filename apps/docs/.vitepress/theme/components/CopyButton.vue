@@ -1,47 +1,44 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useClipboard } from 'brutx-ui-vue'
-import { Check, Copy } from '@lucide/vue'
-import { cn } from '../lib/utils'
+import { Button, useClipboard, useLocale } from 'brutx-ui-vue'
+import { Check, Copy, X } from '@lucide/vue'
 
 interface Props {
     text: string
+    label?: string
     iconSize?: number
     class?: string
 }
 
 const props = withDefaults(defineProps<Props>(), {
     iconSize: 16,
-    class: '',
+    label: undefined,
+    class: undefined,
 })
 
-const { copy, copied } = useClipboard()
-
-function handleCopy() {
-    return copy(props.text)
-}
-
-const buttonClass = computed(() =>
-    cn(
-        'inline-flex items-center justify-center border-3 border-brutal font-black text-xs',
-        'transition-all duration-150',
-        copied.value
-            ? 'bg-brutal-accent text-black shadow-brutal-sm'
-            : 'bg-brutal-secondary text-black shadow-brutal-sm hover:bg-brutal-accent hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-brutal-lg active:translate-y-[var(--brutal-pressed-offset,2px)] active:shadow-none',
-        props.class,
-    ),
-)
+const { t } = useLocale()
+const { copy, state } = useClipboard()
+const announcement = computed(() => {
+    if (state.value === 'copied') return t('copyToClipboard.copied')
+    if (state.value === 'failed') return t('copyToClipboard.copyFailed')
+    return ''
+})
+const accessibleLabel = computed(() => announcement.value || (props.label ?? t('copyToClipboard.copy')))
 </script>
 
 <template>
-    <button
+    <Button
         type="button"
-        :class="buttonClass"
-        :title="copied ? 'Copied!' : 'Copy to clipboard'"
-        :aria-label="copied ? 'Copied' : 'Copy to clipboard'"
-        @click="handleCopy"
+        size="icon"
+        :variant="state === 'copied' ? 'success' : state === 'failed' ? 'danger' : 'secondary'"
+        :class="props.class"
+        :title="accessibleLabel"
+        :aria-label="accessibleLabel"
+        @click="copy(props.text)"
     >
-        <Check v-if="copied" :size="iconSize" :stroke-width="3" />
-        <Copy v-else :size="iconSize" :stroke-width="3" />
-    </button>
+        <Check v-if="state === 'copied'" :size="iconSize" :stroke-width="3" aria-hidden="true" />
+        <X v-else-if="state === 'failed'" :size="iconSize" :stroke-width="3" aria-hidden="true" />
+        <Copy v-else :size="iconSize" :stroke-width="3" aria-hidden="true" />
+    </Button>
+    <span class="sr-only" role="status">{{ announcement }}</span>
 </template>

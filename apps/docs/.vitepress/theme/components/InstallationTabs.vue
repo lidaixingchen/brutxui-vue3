@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { ref, computed, nextTick } from 'vue'
+import { computed, ref } from 'vue'
 import { useData } from 'vitepress'
-import CopyButton from './CopyButton.vue'
-import { cn } from '../lib/utils'
+import { Button, CodeBlock, Tabs, TabsContent, TabsList, TabsTrigger } from 'brutx-ui-vue'
+import InstallationCode from './InstallationCode.vue'
 import { useI18n } from '../lib/i18n'
 import type { InstallationDependencies } from '../../installation-dependencies'
 
@@ -10,7 +10,6 @@ const { t } = useI18n()
 const { theme } = useData<{ installationDependencies?: InstallationDependencies }>()
 
 type PackageManager = 'pnpm' | 'npm' | 'yarn' | 'bun'
-type InstallTab = 'cli' | 'manual'
 
 interface Props {
     componentName: string
@@ -65,18 +64,7 @@ const componentImports: Record<string, string[]> = {
     'dashboard-shell': ['DashboardShell'],
 }
 
-const activeTab = ref<InstallTab>('cli')
 const activePackageManager = ref<PackageManager>('pnpm')
-const cliTabRef = ref<HTMLButtonElement | null>(null)
-const manualTabRef = ref<HTMLButtonElement | null>(null)
-
-function switchTab(tab: InstallTab) {
-    activeTab.value = tab
-    nextTick(() => {
-        const el = tab === 'cli' ? cliTabRef.value : manualTabRef.value
-        el?.focus()
-    })
-}
 
 const packageManagers: { key: PackageManager; label: string }[] = [
     { key: 'pnpm', label: 'pnpm' },
@@ -150,90 +138,40 @@ const githubUrl = computed(
     () =>
         `https://github.com/lidaixingchen/brutxui-vue3/tree/main/packages/ui/src/components/${props.componentName}`,
 )
-
-const getTabClass = (tab: InstallTab) =>
-    cn(
-        'relative px-4 py-2 text-sm font-black uppercase tracking-wider border-3 border-brutal transition-all duration-150',
-        activeTab.value === tab
-            ? 'bg-brutal-primary text-black before:absolute before:top-0 before:left-0 before:right-0 before:h-[3px] before:bg-brutal-accent'
-            : 'bg-brutal-bg text-brutal-fg hover:bg-brutal-muted',
-    )
-
-const getPmTabClass = (pm: PackageManager) =>
-    cn(
-        'px-3 py-1.5 text-xs font-black uppercase tracking-wider border-2 border-brutal transition-all duration-150',
-        activePackageManager.value === pm
-            ? 'bg-brutal-secondary text-black shadow-brutal-sm'
-            : 'bg-brutal-bg text-brutal-fg hover:bg-brutal-muted',
-    )
 </script>
 
 <template>
-    <div class="border-3 border-brutal shadow-brutal overflow-hidden vp-raw">
-        <div class="flex border-b-3 border-brutal" role="tablist" :aria-label="t('installMethod')">
-            <button
-                ref="cliTabRef"
-                type="button"
-                role="tab"
-                :aria-selected="activeTab === 'cli'"
-                :tabindex="activeTab === 'cli' ? 0 : -1"
-                :class="getTabClass('cli')"
-                @click="activeTab = 'cli'"
-                @keydown.arrow-right="switchTab('manual')"
-                @keydown.arrow-left="switchTab('manual')"
-            >
-                CLI
-            </button>
-            <button
-                ref="manualTabRef"
-                type="button"
-                role="tab"
-                :aria-selected="activeTab === 'manual'"
-                :tabindex="activeTab === 'manual' ? 0 : -1"
-                :class="getTabClass('manual')"
-                @click="activeTab = 'manual'"
-                @keydown.arrow-right="switchTab('cli')"
-                @keydown.arrow-left="switchTab('cli')"
-            >
-                {{ t('manual') }}
-            </button>
-        </div>
+    <Tabs default-value="cli" class="vp-raw min-w-0 border-3 border-brutal bg-brutal-bg shadow-brutal">
+        <TabsList class="flex w-full rounded-none border-0 border-b-3 shadow-none" :aria-label="t('installMethod')">
+            <TabsTrigger value="cli" class="grow px-2 font-black uppercase">CLI</TabsTrigger>
+            <TabsTrigger value="manual" class="grow px-2 font-black uppercase">{{ t('manual') }}</TabsTrigger>
+        </TabsList>
 
-        <div class="p-4 space-y-4 bg-brutal-bg">
-            <div class="flex gap-1">
-                <button
+        <div class="@container p-3 sm:p-4">
+            <div class="grid grid-cols-2 gap-2 @xs:w-fit @xs:grid-cols-4" role="group" :aria-label="t('packageManager')">
+                <Button
                     v-for="pm in packageManagers"
                     :key="pm.key"
-                    type="button"
-                    :class="getPmTabClass(pm.key)"
+                    size="sm"
+                    :pressed="activePackageManager === pm.key"
+                    :variant="activePackageManager === pm.key ? 'secondary' : 'default'"
+                    class="min-w-0 px-2 text-xs uppercase tracking-wider shadow-brutal-sm"
                     @click="activePackageManager = pm.key"
                 >
                     {{ pm.label }}
-                </button>
+                </Button>
             </div>
 
-            <div v-if="activeTab === 'cli'">
-                <div class="relative group">
-                    <pre class="p-4 border-2 border-brutal shadow-brutal-sm overflow-x-auto font-mono text-sm bg-[var(--vp-code-block-bg)] text-[var(--vp-code-block-color)]"><code>{{ cliCommand }}</code></pre>
-                    <CopyButton
-                        :text="cliCommand"
-                        class="absolute top-2 right-2 h-8 w-8 opacity-0 group-hover:opacity-100 focus:opacity-100 shadow-brutal-sm"
-                    />
-                </div>
-            </div>
+            <TabsContent value="cli" class="mt-4">
+                <InstallationCode :text="cliCommand" :copy-label="t('copyInstallCommand')" />
+            </TabsContent>
 
-            <div v-if="activeTab === 'manual'" class="space-y-4">
+            <TabsContent value="manual" class="mt-4 space-y-4 wrap-anywhere">
                 <div v-if="resolvedDeps.length > 0">
                     <h4 class="text-sm font-bold mb-2">
                         1. {{ t('installDeps') }}
                     </h4>
-                    <div class="relative group">
-                        <pre class="p-4 border-2 border-brutal shadow-brutal-sm overflow-x-auto font-mono text-sm bg-[var(--vp-code-block-bg)] text-[var(--vp-code-block-color)]"><code>{{ installCommand }}</code></pre>
-                        <CopyButton
-                            :text="installCommand"
-                            class="absolute top-2 right-2 h-8 w-8 opacity-0 group-hover:opacity-100 focus:opacity-100 shadow-brutal-sm"
-                        />
-                    </div>
+                    <InstallationCode :text="installCommand" :copy-label="t('copyInstallCommand')" />
                 </div>
 
                 <div>
@@ -244,9 +182,9 @@ const getPmTabClass = (pm: PackageManager) =>
                         :href="githubUrl"
                         target="_blank"
                         rel="noopener noreferrer"
-                        class="inline-flex items-center gap-2 px-3 py-2 text-sm font-bold border-3 border-brutal bg-brutal-bg shadow-brutal hover:shadow-brutal-lg hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-y-[var(--brutal-pressed-offset,2px)] active:shadow-none transition-all"
+                        class="inline-flex max-w-full items-center gap-2 px-3 py-2 text-sm font-bold border-3 border-brutal bg-brutal-bg shadow-brutal hover:shadow-brutal-lg hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-y-[var(--brutal-pressed-offset,2px)] active:shadow-none transition-all"
                     >
-                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>
+                        <svg class="shrink-0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>
                         {{ t('viewOnGitHub') }}
                     </a>
                 </div>
@@ -255,22 +193,16 @@ const getPmTabClass = (pm: PackageManager) =>
                     <h4 class="text-sm font-bold mb-2">
                         {{ resolvedDeps.length > 0 ? '3' : '2' }}. {{ t('saveToProject') }}
                     </h4>
-                    <pre class="p-4 border-2 border-brutal shadow-brutal-sm overflow-x-auto font-mono text-sm bg-[var(--vp-code-block-bg)] text-[var(--vp-code-block-color)]"><code>src/components/ui/{{ componentName }}/</code></pre>
+                    <InstallationCode :text="`src/components/ui/${componentName}/`" :copy-label="t('copyInstallPath')" />
                 </div>
 
                 <div v-if="resolvedImports.length > 0">
                     <h4 class="text-sm font-bold mb-2">
                         {{ resolvedDeps.length > 0 ? '4' : '3' }}. {{ t('importAndUse') }}
                     </h4>
-                    <div class="relative group">
-                        <pre class="p-4 border-2 border-brutal shadow-brutal-sm overflow-x-auto font-mono text-sm bg-[var(--vp-code-block-bg)] text-[var(--vp-code-block-color)]"><code>{{ importStatement }}</code></pre>
-                        <CopyButton
-                            :text="importStatement"
-                            class="absolute top-2 right-2 h-8 w-8 opacity-0 group-hover:opacity-100 focus:opacity-100 shadow-brutal-sm"
-                        />
-                    </div>
+                    <CodeBlock :code="importStatement" language="ts" />
                 </div>
-            </div>
+            </TabsContent>
         </div>
-    </div>
+    </Tabs>
 </template>
