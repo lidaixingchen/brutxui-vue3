@@ -112,6 +112,42 @@ describe('Tour 会话', () => {
         expect(tour.onFinish).toHaveBeenCalledOnce()
     })
 
+    it('固定目标旁的长说明可用键盘滚动，操作按钮保持可见且切步后从头阅读', async () => {
+        const original = { width: innerWidth, height: innerHeight }
+        onTestFinished(() => page.viewport(original.width, original.height))
+        await page.viewport(NARROW_VIEWPORT.width, NARROW_VIEWPORT.height)
+        const targetId = 'tour-fixed-button'
+        const current = ref(0)
+        const description = 'Follow the highlighted control to continue. '.repeat(24)
+        const steps = TARGET_LABELS.map(title => ({ title, description, target: `#${targetId}` }))
+        mounted = mount(defineComponent({
+            provide: { [LOCALE_INJECTION_KEY]: en },
+            setup: () => () => h('div', [
+                h('button', {
+                    id: targetId,
+                    style: { position: 'fixed', left: '50%', top: '50%', transform: 'translate(-50%, -50%)' },
+                }, 'Target'),
+                h(Tour, { steps, current: current.value, 'onUpdate:current': (value: number) => { current.value = value } }),
+            ]),
+        }))
+        const panel = page.getByRole('dialog')
+        await expect.element(panel.getByRole('button', { name: en.tour.skip })).toHaveFocus()
+        const target = page.getByRole('button', { name: 'Target' }).element()
+        const rect = target.getBoundingClientRect()
+        expect(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)).toBe(target)
+        const content = panel.getByRole('group')
+        await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
+        await expect.element(content).toHaveFocus()
+        await userEvent.keyboard('{End}')
+        await expect.poll(() => content.element().scrollTop).toBeGreaterThan(0)
+        const next = panel.getByRole('button', { name: en.tour.next })
+        const button = next.element().getBoundingClientRect()
+        expect(button.bottom).toBeLessThanOrEqual(panel.element().getBoundingClientRect().bottom)
+        await next.click()
+        await expect.element(panel.getByRole('button', { name: en.tour.finish })).toBeVisible()
+        expect(content.element().scrollTop).toBe(0)
+    })
+
     it('从面板焦点跳过一次并还原触发器焦点', async () => {
         const tour = mountTour()
         const trigger = tour.element('#tour-trigger')

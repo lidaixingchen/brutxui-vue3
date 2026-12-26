@@ -1,5 +1,31 @@
 import { describe, expect, it } from 'vitest'
-import { calculateTourPopoverPosition } from './tour-popover-position'
+import { calculateTourPopoverPosition, getTourPopoverLimits, POPOVER_GAP_PX, VIEWPORT_MARGIN_PX } from './tour-popover-position'
+
+describe('getTourPopoverLimits', () => {
+    const viewport = { width: 640, height: 320 }
+    const width = 360
+    const minimumHeight = 160
+    const target = { left: 300, top: 190, width: 40, height: 40 }
+    const clearance = POPOVER_GAP_PX + VIEWPORT_MARGIN_PX
+
+    it('一侧放得下面板时保留完整高度', () => {
+        const left = width + clearance
+        expect(getTourPopoverLimits({ ...target, left }, viewport, width, minimumHeight)).toEqual({})
+    })
+
+    it('上下空间有限时为居中的固定目标留出横向位置', () => {
+        const centered = { ...target, top: (viewport.height - target.height) / 2 }
+        expect(getTourPopoverLimits(centered, viewport, width, minimumHeight)).toEqual({ maxWidth: centered.left - clearance })
+        expect(getTourPopoverLimits({ ...centered, left: 0, width: viewport.width }, viewport, width, minimumHeight)).toEqual({})
+    })
+
+    it('优先使用目标上下两侧更大的空间并为小数坐标留出间隔', () => {
+        expect(getTourPopoverLimits(target, viewport, width, minimumHeight).maxHeight).toBe(target.top - clearance)
+        const nearTop = { ...target, top: 32.5 }
+        expect(getTourPopoverLimits(nearTop, viewport, width, minimumHeight).maxHeight)
+            .toBe(Math.floor(viewport.height - nearTop.top - target.height - clearance))
+    })
+})
 
 describe('calculateTourPopoverPosition', () => {
     it('uses the default bottom placement when there is enough room', () => {

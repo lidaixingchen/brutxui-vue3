@@ -202,15 +202,15 @@ import type { TourStep, TourProps } from 'brutx-ui-vue'
 ## Accessibility
 
 - **Keyboard**. Press `Escape` from the tour panel to skip. Buttons and highlighted controls keep their native keyboard behavior.
-- **ARIA Attributes**: Step title and description in the popover panel are rendered with semantic markup; buttons include accessible text labels
+- The current step title names the dialog. If the description overflows, use `Tab` or `Shift+Tab` to focus the text and scroll with the arrow keys, `Home`, or `End`. Each step opens at the start of its text.
 - On masked steps, `Tab` and `Shift+Tab` cycle through the tour panel and the highlighted target. If the target opens a dialog or dropdown, that layer takes keyboard focus. Other page regions are inactive. On unmasked steps, the page retains its keyboard interactions. Closing the tour restores focus if the previous control is still available and focus has not moved elsewhere.
-- **Viewport Constraints**: The popover panel is automatically constrained within the viewport safe area and will not overflow screen edges
+- The panel looks for a position that fits the full step. In tight spaces it keeps the actions in view by limiting the height of the text area or moving alongside the highlighted target.
 
 ## FAQ
 
 **Q: What happens if the target element is outside the visible area?**
 
-A: The Tour automatically calls `scrollIntoView` when switching steps to scroll the target element to the center of the viewport. You can customize the scroll behavior via the `scrollIntoViewOptions` prop, for example `{ behavior: 'smooth', block: 'start' }` for smooth scrolling to the top.
+Tour calls `scrollIntoView` when the step changes. It centers the target by default. When space is tight, it can align the target with the bottom of the viewport to leave room above for the panel. To keep the target centered, set `:scroll-into-view-options="{ block: 'center', inline: 'nearest' }"`.
 
 **Q: The mask position is incorrect after the target element resizes.**
 

@@ -13,21 +13,21 @@ const areas = computed(() => [
         id: `${id}-navigation`,
         label: text('导航', 'Navigation'),
         variant: 'primary',
-        description: text('导览从导航区开始。选择“下一步”查看操作区。', 'The tour starts here. Select Next to see the actions.'),
+        description: text('导览从导航区开始。选择“下一步”查看操作区。', 'Start here. Select Next for Actions.'),
         placement: 'bottom',
     },
     {
         id: `${id}-actions`,
         label: text('操作区', 'Actions'),
         variant: 'accent',
-        description: text('高亮框跟随当前步骤移动。你也可以返回上一步。', 'The highlight follows each step. You can go back to the previous one.'),
+        description: text('选择“上一步”可回到导航区。', 'Select Previous to revisit Navigation.'),
         placement: 'right',
     },
     {
         id: `${id}-settings`,
         label: text('设置', 'Settings'),
         variant: 'default',
-        description: text('选择“结束”关闭导览。点击任一区域可从该步重新开始。', 'Select Finish to end the tour. Select any area to restart from that step.'),
+        description: text('选择“结束”关闭导览。点击任一区域可从该步重新开始。', 'Select Finish to end the tour.'),
         placement: 'left',
     },
 ] as const)
@@ -53,6 +53,7 @@ function startTour(step: number) {
                 :key="area.id"
                 :variant="area.variant"
                 size="sm"
+                class="scroll-mb-2"
                 :aria-label="text(`从${area.label}开始导览`, `Start tour at ${area.label}`)"
                 @click.capture="focusDemoTrigger"
                 @click="startTour(index)"

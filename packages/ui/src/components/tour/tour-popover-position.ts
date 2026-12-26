@@ -1,3 +1,4 @@
+import { DIALOG_MIN_WIDTH_PX } from '@/lib/defaults'
 import type { TourStep } from './types'
 
 export const POPOVER_GAP_PX = 12
@@ -34,6 +35,17 @@ const placementPreference: Record<TourPlacement, readonly TourPlacement[]> = {
 function clampPosition(position: number, viewportSize: number, elementSize: number): number {
     const maxPosition = Math.max(VIEWPORT_MARGIN_PX, viewportSize - elementSize - VIEWPORT_MARGIN_PX)
     return Math.min(Math.max(position, VIEWPORT_MARGIN_PX), maxPosition)
+}
+
+/** 优先保留面板宽度。目标上下放不下操作区时，再利用左右空间。 */
+export function getTourPopoverLimits(target: TourRect, viewport: TourPopoverPositionOptions['viewport'], width: number, minimumHeight: number) {
+    const clearance = POPOVER_GAP_PX + VIEWPORT_MARGIN_PX
+    const horizontal = Math.floor(Math.max(target.left, viewport.width - target.left - target.width) - clearance)
+    const vertical = Math.floor(Math.max(target.top, viewport.height - target.top - target.height) - clearance)
+
+    if (vertical < minimumHeight && horizontal >= DIALOG_MIN_WIDTH_PX) return { maxWidth: horizontal }
+    if (horizontal < width && vertical >= minimumHeight) return { maxHeight: vertical }
+    return {}
 }
 
 /** 面板宽高由 Tour 的视口约束控制；定位仅负责方向选择和边缘对齐。 */

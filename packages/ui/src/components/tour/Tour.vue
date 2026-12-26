@@ -6,11 +6,11 @@ import { getCanvas2DContext, getDevicePixelRatio, getMutationObserverCtor, getRe
 import { OVERLAY_Z_INDEX_STEP } from '@/lib/defaults'
 import { Z_INDEX } from '@/lib/z-index'
 import { hasDocumentInteractionScope, isolateDocumentInteraction } from '@/lib/interaction-isolation'
-import { cn } from '@/lib/utils'
+import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
 import { brutalFloatingSurfaceClasses } from '@/lib/floating-content-variants'
 import Button from '../button/Button.vue'
 import type { TourProps, TourStep } from './types'
-import { calculateTourPopoverPosition } from './tour-popover-position'
+import { calculateTourPopoverPosition, getTourPopoverLimits } from './tour-popover-position'
 
 const props = withDefaults(defineProps<TourProps>(), {
     mask: true,
@@ -45,10 +45,20 @@ const canvasLayer = computed(() => popoverLayer.value - (Z_INDEX.TOUR_POPOVER - 
 
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 const popoverRef = ref<HTMLElement | null>(null)
-const highlightRect = ref<{ left: number; top: number; width: number; height: number } | null>(null)
-
+const contentRef = ref<HTMLElement | null>(null)
+const counterRef = ref<HTMLElement | null>(null)
+const contentScrollable = ref(false)
+const popoverLimits = ref<{ maxWidth?: number; maxHeight?: number }>({})
 // 定位前用透明度保留可测量尺寸，用 inert 暂停面板交互。
 const popoverTransform = ref<string>()
+const popoverStyle = computed(() => ({
+    '--brutx-tour-width': popoverLimits.value.maxWidth ? `${popoverLimits.value.maxWidth}px` : undefined,
+    '--brutx-tour-height': popoverLimits.value.maxHeight ? `${popoverLimits.value.maxHeight}px` : undefined,
+    transform: popoverTransform.value,
+    opacity: popoverTransform.value ? undefined : 0,
+    zIndex: popoverLayer.value,
+}))
+const highlightRect = ref<{ left: number; top: number; width: number; height: number } | null>(null)
 
 const { t } = useLocale()
 
@@ -70,10 +80,14 @@ const showMask = computed(() => {
     return (step?.mask ?? props.mask) ?? true
 })
 
-const actionClasses = 'h-auto min-h-9 min-w-0 max-w-full px-2 py-1 text-xs uppercase whitespace-normal wrap-anywhere'
+const actionClasses = 'h-auto min-h-9 min-w-0 max-w-full px-2 py-1 text-xs uppercase tracking-normal whitespace-normal wrap-anywhere'
+const contentClasses = computed(() => cn('min-h-0 space-y-2 overflow-y-auto overscroll-contain', FOCUS_RING_CLASSES))
 const popoverClasses = computed(() =>
     cn(
-        'fixed left-0 top-0 z-tour-popover p-4 sm:p-5 flex flex-col gap-4 max-w-[min(24rem,calc(100vw-1rem))] min-w-[min(17.5rem,calc(100vw-1rem))] max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto select-none',
+        'fixed left-0 top-0 z-tour-popover p-3 flex flex-col gap-2 overflow-x-hidden overflow-y-auto select-none',
+        'max-w-[min(24rem,calc(100vw-1rem),var(--brutx-tour-width,100vw))]',
+        'min-w-[min(17.5rem,calc(100vw-1rem),var(--brutx-tour-width,100vw))]',
+        'max-h-[min(calc(100dvh-1rem),var(--brutx-tour-height,100dvh))]',
         brutalFloatingSurfaceClasses
     )
 )
@@ -153,6 +167,20 @@ const drawCanvas = (): void => {
     }
 }
 
+function defaultScrollOptions(target: HTMLElement): NonNullable<TourProps['scrollIntoViewOptions']> {
+    const popover = popoverRef.value
+    const content = contentRef.value
+    if (popover && content) {
+        const viewport = getViewportSize()
+        const { left, width, height } = target.getBoundingClientRect()
+        const centered = { left, width, height, top: (viewport.height - height) / 2 }
+        const { maxHeight } = getTourPopoverLimits(centered, viewport, popover.offsetWidth, 0)
+        const fullHeight = popover.offsetHeight + content.scrollHeight - content.clientHeight
+        if (maxHeight !== undefined && maxHeight < fullHeight) return { block: 'end', inline: 'nearest' }
+    }
+    return { block: 'center', inline: 'nearest' }
+}
+
 const updatePopoverPosition = (): void => {
     const popover = popoverRef.value
     if (!popover) {
@@ -162,17 +190,24 @@ const updatePopoverPosition = (): void => {
     const step = currentStepVal.value
 
     const popoverW = popover.offsetWidth
-    const popoverH = popover.offsetHeight
-    const { width: viewportWidth, height: viewportHeight } = getViewportSize()
+    const viewport = getViewportSize()
+    const content = contentRef.value
+    // 高度下限包含操作区和一行步骤编号，多行标题与说明一起滚动。
+    const minimumHeight = popover.offsetHeight - (content?.clientHeight ?? 0) + (counterRef.value?.offsetHeight ?? 0)
+    popoverLimits.value = highlightRect.value
+        ? getTourPopoverLimits(highlightRect.value, viewport, popoverW, minimumHeight)
+        : {}
+    const popoverH = Math.min(popover.offsetHeight, popoverLimits.value.maxHeight ?? popover.offsetHeight)
+    contentScrollable.value = !!content && content.scrollHeight > content.clientHeight
 
     const { left: popoverLeft, top: popoverTop } = highlightRect.value ? calculateTourPopoverPosition({
         target: highlightRect.value,
         popover: { width: popoverW, height: popoverH },
-        viewport: { width: viewportWidth, height: viewportHeight },
+        viewport,
         placement: step?.placement,
     }) : {
-        left: (viewportWidth - popoverW) / 2,
-        top: (viewportHeight - popoverH) / 2,
+        left: (viewport.width - popoverW) / 2,
+        top: (viewport.height - popoverH) / 2,
     }
 
     popoverTransform.value = `translate3d(${Math.round(popoverLeft)}px, ${Math.round(popoverTop)}px, 0)`
@@ -326,6 +361,7 @@ onMounted(() => {
                 opener.focus({ preventScroll: true })
             }
             popoverTransform.value = undefined
+            popoverLimits.value = {}
             highlightRect.value = null
             interactiveTarget.value = null
             surfaces.value = []
@@ -396,7 +432,9 @@ onMounted(() => {
                 void nextTick(async () => {
                     if (!running) return
                     syncTarget()
-                    target?.scrollIntoView(props.scrollIntoViewOptions || { block: 'center', inline: 'nearest' })
+                    if (contentRef.value) resizeObserver?.observe(contentRef.value)
+                    if (popoverRef.value) resizeObserver?.observe(popoverRef.value)
+                    if (target) target.scrollIntoView(props.scrollIntoViewOptions ?? defaultScrollOptions(target))
                     refresh()
 
                     await nextTick()
@@ -428,25 +466,31 @@ onMounted(() => {
             :aria-modal="showMask && !interactiveTarget ? 'true' : undefined"
             :aria-label="currentStepVal?.title || t('tour.dialog')"
             :inert="!popoverTransform"
-            :style="{ transform: popoverTransform, opacity: popoverTransform ? undefined : 0, zIndex: popoverLayer }"
+            :style="popoverStyle"
             :class="[popoverClasses, 'hud-crosshairs']"
             @keydown.escape="handleKeyDown"
         >
-            <!-- 取景瞄准框顶栏：等宽步骤指示（纯装饰，读屏语义由 role=dialog + aria-label 承担） -->
             <div
-                v-if="steps.length > 0"
-                aria-hidden="true"
-                class="flex items-center justify-end border-b-2 border-brutal pb-1 font-mono text-xs font-black uppercase tracking-widest text-brutal-muted-foreground select-none"
+                :key="currentStep"
+                ref="contentRef"
+                :class="contentClasses"
+                :role="contentScrollable ? 'group' : undefined"
+                :aria-label="contentScrollable ? currentStepVal?.title || t('tour.dialog') : undefined"
+                :tabindex="contentScrollable ? 0 : undefined"
             >
-                STEP [{{ String(currentStep + 1).padStart(2, '0') }}/{{ String(steps.length).padStart(2, '0') }}]
+                <div class="flex items-start gap-2 border-b-2 border-brutal pb-2">
+                    <div v-if="currentStepVal?.title" class="min-w-0 text-lg font-black tracking-wide wrap-anywhere">
+                        {{ currentStepVal.title }}
+                    </div>
+                    <span ref="counterRef" class="ml-auto shrink-0 bg-brutal-fg px-1.5 py-0.5 font-mono text-xs font-black text-brutal-bg" aria-hidden="true">
+                        {{ String(currentStep + 1).padStart(2, '0') }}/{{ String(steps.length).padStart(2, '0') }}
+                    </span>
+                </div>
+                <div v-if="currentStepVal?.description" class="text-sm font-medium leading-relaxed wrap-anywhere">
+                    {{ currentStepVal.description }}
+                </div>
             </div>
-            <div v-if="currentStepVal?.title" class="text-lg font-black tracking-wide border-b-2 border-brutal pb-2 wrap-anywhere">
-                {{ currentStepVal.title }}
-            </div>
-            <div v-if="currentStepVal?.description" class="text-sm font-medium leading-relaxed wrap-anywhere">
-                {{ currentStepVal.description }}
-            </div>
-            <div class="flex flex-wrap items-center gap-2 mt-2 pt-2 border-t-2 border-brutal-dashed">
+            <div class="flex shrink-0 flex-wrap items-center gap-2 pt-1.5 border-t-2 border-brutal-dashed">
                 <Button
                     variant="default"
                     size="sm"
