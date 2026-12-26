@@ -18,6 +18,19 @@ export const sectionFooterVariants = cva([
     'flex flex-col-reverse gap-3 sm:flex-row sm:justify-end pt-4 border-t-3 border-brutal',
 ])
 
+const closeOnRight = '[--brutx-modal-close-side:right]'
+export const modalCloseTextFlow = {
+    dialog: closeOnRight,
+    'sheet-left': '[--brutx-modal-close-side:left]',
+    'sheet-right': closeOnRight,
+} as const
+
+// 仅首个文字块需要避开角落的关闭按钮。浮动占位结束后，后续文字可用整行宽度。
+export const modalHeadingTextClasses = [
+    'min-w-0 wrap-anywhere',
+    'first:before:[float:var(--brutx-modal-close-side,none)] first:before:w-8 first:before:h-7',
+] as const
+
 // 仅被本文件 modalCloseButtonVariants 组装使用，不对外导出（无外部消费者）
 const CLOSE_BUTTON_BASE_CLASSES = [
     'h-8 w-8 flex items-center justify-center',

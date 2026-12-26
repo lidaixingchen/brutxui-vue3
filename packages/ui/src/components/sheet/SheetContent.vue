@@ -11,7 +11,7 @@ import { X } from '@lucide/vue'
 import { cn } from '@/lib/utils'
 import { sheetVariants } from './sheet-variants'
 import { iconSizeVariants } from '@/lib/icon-size-variants'
-import { modalCloseButtonVariants, overlayVariants } from '@/lib/modal-variants'
+import { modalCloseButtonVariants, modalCloseTextFlow, overlayVariants } from '@/lib/modal-variants'
 import { useLocale } from '@/composables/useLocale'
 import { useModalOverlayLayer } from '@/lib/overlay-layer'
 import { useDialogPortalTheme } from '@/lib/portal-theme'
@@ -45,15 +45,13 @@ const CLOSE_BUTTON_PLACEMENT_MAP: Record<NonNullable<SheetVariantProps['side']>,
 
 const overlayClasses = computed(() => overlayVariants())
 
+const closePlacement = computed(() => CLOSE_BUTTON_PLACEMENT_MAP[props.side])
 const contentClasses = computed(() =>
-    cn(sheetVariants({ side: props.side }), props.class)
+    cn(sheetVariants({ side: props.side }), modalCloseTextFlow[closePlacement.value], props.class)
 )
 
 const closeClasses = computed(() =>
-    modalCloseButtonVariants({
-        placement: CLOSE_BUTTON_PLACEMENT_MAP[props.side],
-        motion: 'sm',
-    })
+    cn(modalCloseButtonVariants({ placement: closePlacement.value, motion: 'sm' }))
 )
 
 const closeIconClasses = cn(iconSizeVariants({ size: 'md' }), 'stroke-[3]')
@@ -72,7 +70,7 @@ const closeIconClasses = cn(iconSizeVariants({ size: 'md' }), 'stroke-[3]')
             >
                 <slot />
                 <DialogClosePrimitive :class="closeClasses">
-                    <X :class="closeIconClasses" />
+                    <X :class="closeIconClasses" aria-hidden="true" />
                     <span class="sr-only">{{ t('sheet.close') }}</span>
                 </DialogClosePrimitive>
             </DialogContentPrimitive>

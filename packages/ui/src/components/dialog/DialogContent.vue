@@ -11,6 +11,7 @@ import DialogOverlay from './DialogOverlay.vue'
 import { releaseDialogBackdrop } from './dialog-modal-owner'
 import DialogContentSurface from './DialogContentSurface.vue'
 import { dialogContentVariants, dialogCloseVariants, dialogViewportClasses } from './dialog-variants'
+import { modalCloseTextFlow } from '@/lib/modal-variants'
 import { iconSizeVariants } from '@/lib/icon-size-variants'
 import { useLocale } from '@/composables/useLocale'
 import { useModalOverlayLayer } from '@/lib/overlay-layer'
@@ -42,7 +43,12 @@ const modalLayer = useModalOverlayLayer()
 useDialogPortalTheme()
 
 const contentClasses = computed(() =>
-    cn(dialogContentVariants({ size: props.size, entrance: props.entrance }), dialogViewportClasses, props.class)
+    cn(
+        dialogContentVariants({ size: props.size, entrance: props.entrance }),
+        dialogViewportClasses,
+        props.showCloseButton && modalCloseTextFlow.dialog,
+        props.class
+    )
 )
 
 // 无响应式依赖：普通常量（与 closeIconClasses 一致）

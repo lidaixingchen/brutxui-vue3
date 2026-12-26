@@ -221,7 +221,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/sheet/SheetDescription.vue",
-            "line": 8
+            "line": 9
           },
           "origin": "declared",
           "required": false,
@@ -371,7 +371,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/sheet/SheetTitle.vue",
-            "line": 8
+            "line": 9
           },
           "origin": "declared",
           "required": false,

@@ -13,6 +13,7 @@ import DialogOverlay from './DialogOverlay.vue'
 import { releaseDialogBackdrop } from './dialog-modal-owner'
 import DialogContentSurface from './DialogContentSurface.vue'
 import { dialogContentVariants, dialogCloseVariants, dialogViewportHeightClass } from './dialog-variants'
+import { modalCloseTextFlow } from '@/lib/modal-variants'
 import { iconSizeVariants } from '@/lib/icon-size-variants'
 import { useLocale } from '@/composables/useLocale'
 import { useDialogGeometry, type ResizeCorner } from '@/composables/useDialogGeometry'
@@ -180,6 +181,7 @@ async function handleClose(): Promise<void> {
 const contentClasses = computed(() =>
     cn(
         dialogContentVariants(),
+        props.showCloseButton && modalCloseTextFlow.dialog,
         props.draggable && !props.fullscreen && 'cursor-move',
         props.draggable && !props.fullscreen && !props.dragHandle && 'touch-none',
         composableContentStyle.value.height === undefined ? dialogViewportHeightClass : 'max-h-dvh',

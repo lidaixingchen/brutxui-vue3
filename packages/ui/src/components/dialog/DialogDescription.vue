@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { DialogDescription as DialogDescriptionPrimitive } from 'reka-ui'
 import { cn } from '@/lib/utils'
+import { modalHeadingTextClasses } from '@/lib/modal-variants'
 
 interface DialogDescriptionProps {
     class?: string
@@ -10,7 +11,7 @@ interface DialogDescriptionProps {
 const props = defineProps<DialogDescriptionProps>()
 
 const classes = computed(() =>
-    cn('text-sm text-brutal-muted-foreground font-medium', props.class)
+    cn(modalHeadingTextClasses, 'text-sm text-brutal-muted-foreground font-medium', props.class)
 )
 
 // 显式转发 $attrs：id / aria-describedby 等无障碍关联属性依赖隐式透传，

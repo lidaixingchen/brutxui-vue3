@@ -2,6 +2,7 @@
 import { computed, useSlots } from 'vue'
 import { DialogTitle as DialogTitlePrimitive } from 'reka-ui'
 import { cn } from '@/lib/utils'
+import { modalHeadingTextClasses } from '@/lib/modal-variants'
 import { hasSlotContent } from '@/lib/slot-utils'
 
 interface SheetTitleProps {
@@ -18,7 +19,7 @@ const hasTitleContent = computed(() => {
 })
 
 const classes = computed(() =>
-    cn('text-lg font-black tracking-tight text-brutal-fg', props.class)
+    cn(modalHeadingTextClasses, 'text-lg font-black tracking-tight text-brutal-fg', props.class)
 )
 </script>
 
