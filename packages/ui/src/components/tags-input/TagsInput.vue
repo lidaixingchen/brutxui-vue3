@@ -23,7 +23,7 @@ const { TagCollection, trackClick } = useTagRemoval(() => props.asChild, value =
 
 const classes = computed(() =>
     cn(
-        'flex flex-wrap gap-2 items-center p-2 min-h-11 border-3 border-brutal bg-brutal-bg rounded-brutal shadow-brutal focus-within:ring-2 focus-within:ring-brutal-ring focus-within:ring-offset-2 focus-within:ring-offset-brutal-bg focus-within:outline-hidden transition-all duration-150 motion-reduce:transition-none',
+        'flex min-w-0 max-w-full flex-wrap gap-2 items-center p-2 min-h-11 border-3 border-brutal bg-brutal-bg rounded-brutal shadow-brutal focus-within:ring-2 focus-within:ring-brutal-ring focus-within:ring-offset-2 focus-within:ring-offset-brutal-bg focus-within:outline-hidden transition-all duration-150 motion-reduce:transition-none',
         props.class
     )
 )

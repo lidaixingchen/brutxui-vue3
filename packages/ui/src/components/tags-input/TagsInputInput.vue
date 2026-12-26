@@ -18,7 +18,7 @@ const forwarded = useForwardProps(delegatedProps)
 
 const classes = computed(() =>
     cn(
-        'flex-1 bg-transparent px-2 text-sm font-bold placeholder:text-brutal-placeholder placeholder:font-normal focus:outline-none disabled:cursor-not-allowed',
+        'min-w-0 max-w-full flex-auto bg-transparent px-2 text-sm font-bold placeholder:text-brutal-placeholder placeholder:font-normal focus:outline-none disabled:cursor-not-allowed',
         props.class
     )
 )

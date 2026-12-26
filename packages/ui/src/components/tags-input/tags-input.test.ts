@@ -74,7 +74,8 @@ describe('TagsInputInput', () => {
             global: { stubs: { TagsInputInput: primitiveStub } },
         })
         const classes = wrapper.classes()
-        expect(classes).toContain('flex-1')
+        expect(classes).toContain('flex-auto')
+        expect(classes).toContain('min-w-0')
         expect(classes).toContain('bg-transparent')
         expect(classes).toContain('px-2')
         expect(classes).toContain('text-sm')
@@ -102,8 +103,8 @@ describe('TagsInputItem', () => {
         expect(classes).toContain('flex')
         expect(classes).toContain('items-center')
         expect(classes).toContain('gap-1.5')
-        expect(classes).toContain('pl-4')
-        expect(classes).toContain('pr-2.5')
+        expect(classes).toContain('ps-4')
+        expect(classes).toContain('pe-2.5')
         expect(classes).toContain('py-1')
         expect(classes).toContain('border-3')
         expect(classes).toContain('border-brutal')
@@ -219,8 +220,7 @@ describe('TagsInputItemDelete', () => {
             global: { stubs: { TagsInputItemDelete: buttonStub } },
         })
         const classes = wrapper.classes()
-        expect(classes).toContain('h-4')
-        expect(classes).toContain('w-4')
+        expect(classes).toContain('size-6')
         expect(classes).toContain('flex')
         expect(classes).toContain('items-center')
         expect(classes).toContain('justify-center')
@@ -313,24 +313,24 @@ describe('TagsInputItem 便签贴纸质感', () => {
         expect(classTokens.some(c => c.includes(':nth-child(even)') && c.includes('rotate-'))).toBe(true)
     })
 
-    it('左侧打孔圆点为伪元素装饰且容器可承载定位', () => {
+    it('行首打孔圆点为伪元素装饰且容器可承载定位', () => {
         const wrapper = mount(TagsInputItem, {
             props: { value: 'a' },
             global: { stubs: { TagsInputItem: primitiveStub } },
         })
         const classTokens = wrapper.classes()
         expect(classTokens).toContain('relative')
+        expect(classTokens).toContain('before:start-1')
         expect(classTokens.some(c => c.startsWith('before:absolute'))).toBe(true)
         expect(classTokens.some(c => c.startsWith('before:bg-brutal-bg'))).toBe(true)
     })
 
-    it('悬浮/按压呈现撕除预兆（歪斜缩小）', () => {
+    it('悬停时以阴影突出标签', () => {
         const wrapper = mount(TagsInputItem, {
             props: { value: 'a' },
             global: { stubs: { TagsInputItem: primitiveStub } },
         })
         const classTokens = wrapper.classes()
-        expect(classTokens).toContain('hover:rotate-[-4deg]')
-        expect(classTokens).toContain('active:scale-90')
+        expect(classTokens).toContain('hover:shadow-brutal')
     })
 })
