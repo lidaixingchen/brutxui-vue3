@@ -1,3 +1,4 @@
+import { elementAttributes } from '../api-native-attributes'
 import type { ApiContent } from '../api-types'
 
 const content = {
@@ -20,6 +21,16 @@ const content = {
         },
         BreadcrumbLink: {
             props: {
+                ...elementAttributes,
+                href: { zh: '原生链接的目标地址。', en: 'The destination URL of the native link.' },
+                target: { zh: '打开目标页面的浏览上下文。', en: 'The browsing context that opens the destination.' },
+                rel: { zh: '当前页面与目标资源的关系。', en: 'The relationship between this page and the linked resource.' },
+                hreflang: { zh: '提示目标资源使用的语言。', en: 'A hint about the language of the linked resource.' },
+                download: { zh: '请求下载目标资源，可提供建议的文件名。', en: 'Requests a download and optionally suggests a filename.' },
+                media: { zh: '说明目标资源适用的媒体条件。', en: 'Media conditions for the linked resource.' },
+                ping: { zh: '浏览器在链接被访问时通知的地址列表。', en: 'A list of URLs the browser can notify when the link is followed.' },
+                type: { zh: '提示目标资源的 MIME 类型。', en: 'A hint about the MIME type of the linked resource.' },
+                referrerpolicy: { zh: '设置访问链接时使用的来源信息策略。', en: 'Sets the referrer policy for this navigation.' },
                 class: { zh: '追加到链接或被 `asChild` 接管的子元素的 CSS 类。', en: 'CSS classes added to the link or to the child element composed through `asChild`.' },
                 asChild: { zh: '使用 Reka UI Primitive 的子元素组合方式，将本组件的属性和行为合并到唯一子元素上。', en: 'Uses the Reka UI Primitive child-composition pattern to merge this component’s props and behavior into its single child.' },
                 as: { zh: '选择链接渲染的 HTML 标签或组件；`asChild` 生效时由子元素决定渲染目标。', en: 'Selects the HTML tag or component used for the link; the child determines the rendered target when `asChild` is enabled.' },

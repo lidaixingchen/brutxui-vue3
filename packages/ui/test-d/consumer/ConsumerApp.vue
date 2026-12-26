@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import {
+    BreadcrumbLink,
     Button,
     DataTable,
     Form,
@@ -56,6 +57,7 @@ function handleSubmit(values: Record<string, unknown>) {
 
 <template>
     <div>
+        <BreadcrumbLink href="/guide" target="_self" hreflang="en">Guide</BreadcrumbLink>
         <Button variant="primary" size="default">Button</Button>
         <SubButton variant="secondary" size="sm">Sub Button</SubButton>
 

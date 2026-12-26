@@ -160,10 +160,12 @@ describe('BreadcrumbItem', () => {
 describe('BreadcrumbLink', () => {
     it('renders default as anchor element', () => {
         const wrapper = mount(BreadcrumbLink, {
+            attrs: { href: '/home', target: '_self', hreflang: 'en' },
             slots: { default: 'Home' },
             ...localeProvide,
         })
         expect(wrapper.element.tagName).toBe('A')
+        expect(wrapper.attributes()).toMatchObject({ href: '/home', target: '_self', hreflang: 'en' })
     })
 
     it('applies variant classes', () => {
