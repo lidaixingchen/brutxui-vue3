@@ -360,6 +360,7 @@
       "color.ts",
       "default-presets.ts",
       "defaults.ts",
+      "element-direction.ts",
       "env.ts"
     ]
   },

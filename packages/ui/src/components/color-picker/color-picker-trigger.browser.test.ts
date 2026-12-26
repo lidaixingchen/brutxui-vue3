@@ -56,9 +56,10 @@ describe('ColorPicker trigger movement', () => {
 
     it.each(SIZES)('uses the %s trigger layout for clear with custom width and reactive padding', async size => {
         const customClass = ref('w-48')
+        const direction = ref('ltr')
         const update = vi.fn()
         wrapper = mount(defineComponent({
-            setup: () => () => h('div', { style: HOST_STYLE }, [
+            setup: () => () => h('div', { style: HOST_STYLE, dir: direction.value }, [
                 h(ColorPicker, {
                     modelValue: SELECTED_COLOR, clearable: true, size, class: customClass.value,
                     'onUpdate:modelValue': update,
@@ -86,6 +87,12 @@ describe('ColorPicker trigger movement', () => {
         expect(update).not.toHaveBeenCalled()
         await userEvent.keyboard('{Escape}')
         await expect.element(trigger).toHaveAttribute('aria-expanded', 'false')
+        direction.value = 'rtl'
+        await nextTick()
+        await settleMovement(wrapper.element)
+        await expect.poll(() => clearButton.getBoundingClientRect().left)
+            .toBeGreaterThanOrEqual(chevron.getBoundingClientRect().right)
+        expect(clearButton.getBoundingClientRect().right).toBeLessThanOrEqual(label.getBoundingClientRect().left)
         await userEvent.click(clearButton)
         expect(update).toHaveBeenCalledExactlyOnceWith(null)
     })

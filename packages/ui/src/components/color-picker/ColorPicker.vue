@@ -6,6 +6,7 @@ import { PopoverRoot } from 'reka-ui'
 import Button from '../button/Button.vue'
 import PopoverTrigger from '../popover/PopoverTrigger.vue'
 import { cn } from '@/lib/utils'
+import { useElementRtl } from '@/lib/element-direction'
 import { getComputedStyle, getResizeObserverCtor } from '@/lib/env'
 import { useLocale } from '@/composables/useLocale'
 import { type ColorPreset } from '@/lib/default-presets'
@@ -101,6 +102,7 @@ const trigger = useTemplateRef<HTMLButtonElement>('trigger')
 const valueLabel = useTemplateRef<HTMLElement>('valueLabel')
 const clearSlot = useTemplateRef<HTMLElement>('clearSlot')
 const clearLayer = useTemplateRef<HTMLElement>('clearLayer')
+const clearSlotRtl = useElementRtl(clearSlot)
 
 function syncClearPosition() {
     const layer = clearLayer.value
@@ -127,7 +129,8 @@ watch([trigger, valueLabel, clearSlot, clearLayer], ([button, label, slot, layer
     onCleanup(() => observer.disconnect())
 }, { flush: 'post' })
 
-watch(triggerClasses, syncClearPosition, { flush: 'post' })
+// 左右内边距不对称时，切换方向会移动预留位置而不改变元素尺寸。
+watch([triggerClasses, clearSlotRtl], syncClearPosition, { flush: 'post' })
 
 watch([showClear, open], ([visible, isOpen], [, wasOpen]) => {
     const layer = clearLayer.value
