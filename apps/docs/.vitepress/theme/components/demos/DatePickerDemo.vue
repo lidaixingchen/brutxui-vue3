@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref, useId } from 'vue'
 import { Button } from 'brutx-ui-vue'
 import {
     DatePicker,
@@ -10,6 +10,11 @@ import {
     MonthPicker,
     YearPicker,
 } from 'brutx-ui-vue/date-picker'
+import { useI18n } from '@/theme/lib/i18n'
+
+const { lang, text } = useI18n()
+const id = useId()
+const DAYS_PER_WEEK = 7
 
 const date = ref<Date | null>(null)
 const dateRange = ref<[Date, Date] | null>(null)
@@ -22,75 +27,90 @@ const year = ref<Date | null>(null)
 const programmableDate = ref<Date | null>(null)
 const pickerRef = ref<InstanceType<typeof DatePicker> | null>(null)
 
-const shortcuts = [
-    { label: '今天', value: () => new Date() },
+const shortcuts = computed(() => [
+    { label: text('今天', 'Today'), value: () => new Date() },
     {
-        label: '一周后',
+        label: text('一周后', 'In a week'),
         value: () => {
-            const d = new Date()
-            d.setDate(d.getDate() + 7)
-            return d
+            const nextWeek = new Date()
+            nextWeek.setDate(nextWeek.getDate() + DAYS_PER_WEEK)
+            return nextWeek
         },
     },
-]
+])
+
+function setPanelOpen(open: boolean) {
+    if (pickerRef.value) pickerRef.value.open = open
+}
 </script>
 
 <template>
     <div class="w-full min-w-0 space-y-6">
         <div class="space-y-2">
-            <p class="text-sm font-bold tracking-wide">DatePicker 单日期选择</p>
+            <p :id="`${id}-date`" class="text-sm font-bold tracking-wide">{{ text('单日选择', 'Single date') }}</p>
             <div class="flex flex-wrap items-center gap-3">
-                <DatePicker v-model="date" :shortcuts="shortcuts" :clearable="true" />
-                <span class="text-xs font-bold text-brutal-muted-foreground">
-                    {{ date ? date.toLocaleDateString() : '未选择' }}
+                <DatePicker v-model="date" :aria-labelledby="`${id}-date`" :shortcuts="shortcuts" clearable />
+                <span class="text-xs font-bold text-brutal-muted-foreground" role="status">
+                    {{ date ? date.toLocaleDateString(lang) : text('未选择', 'No date selected') }}
                 </span>
             </div>
         </div>
 
         <div class="space-y-2">
-            <p class="text-sm font-bold tracking-wide text-balance">DatePickerRange 日期范围</p>
+            <p class="text-sm font-bold tracking-wide text-balance">{{ text('日期范围', 'Date range') }}</p>
             <DatePickerRange v-model="dateRange" />
         </div>
 
         <div class="space-y-2">
-            <p class="text-sm font-bold tracking-wide text-balance">DateTimePicker 日期时间</p>
-            <DateTimePicker v-model="dateTime" :show-seconds="true" />
+            <p :id="`${id}-datetime`" class="text-sm font-bold tracking-wide">{{ text('日期和时间', 'Date and time') }}</p>
+            <DateTimePicker v-model="dateTime" :aria-labelledby="`${id}-datetime`" show-seconds />
         </div>
 
         <div class="space-y-2">
-            <p class="text-sm font-bold tracking-wide">TimePicker 纯时间</p>
-            <TimePicker v-model="time" :show-seconds="true" />
+            <p class="text-sm font-bold tracking-wide">{{ text('时间', 'Time') }}</p>
+            <TimePicker v-model="time" show-seconds />
         </div>
 
         <div class="space-y-2">
-            <p class="text-sm font-bold tracking-wide">WeekPicker 周选择</p>
+            <p class="text-sm font-bold tracking-wide">{{ text('按周选择', 'Week') }}</p>
             <WeekPicker v-model="week" :week-starts-on="1" />
         </div>
 
         <div class="flex flex-wrap gap-6">
             <div class="min-w-0 flex-auto space-y-2">
-                <p class="text-sm font-bold tracking-wide">MonthPicker 月份</p>
-                <MonthPicker v-model="month" />
+                <p class="text-sm font-bold tracking-wide">{{ text('按月选择', 'Month picker') }}</p>
+                <MonthPicker v-model="month" :placeholder="text('选择月份', 'Month')" />
             </div>
             <div class="min-w-0 flex-auto space-y-2">
-                <p class="text-sm font-bold tracking-wide">YearPicker 年份</p>
+                <p class="text-sm font-bold tracking-wide">{{ text('按年选择', 'Year picker') }}</p>
                 <YearPicker v-model="year" />
             </div>
         </div>
 
-        <div class="space-y-2">
-            <p class="text-sm font-bold tracking-wide">程序化控制（通过 ref 打开面板）</p>
-            <p class="text-xs opacity-70 leading-relaxed">
-                通过 <span class="font-mono font-black">pickerRef.open</span> 可在外部按钮中打开或关闭日期面板。
+        <div class="@container space-y-2">
+            <p :id="`${id}-external`" class="text-sm font-bold tracking-wide">{{ text('外部控制的日期', 'Date with external controls') }}</p>
+            <p class="text-xs leading-relaxed text-brutal-muted-foreground">
+                {{ text('用', 'Use') }}
+                <span class="font-mono font-black">pickerRef.open</span>
+                {{ text('从选择器外打开或关闭日历。', 'to open or close the calendar from outside the picker.') }}
             </p>
-            <div class="flex flex-wrap items-center gap-3">
-                <DatePicker ref="pickerRef" v-model="programmableDate" :clearable="true" />
-                <Button variant="primary" size="sm" type="button" @click="pickerRef && (pickerRef.open = true)">
-                    打开面板
-                </Button>
-                <Button variant="outline" size="sm" type="button" @click="pickerRef && (pickerRef.open = false)">
-                    关闭面板
-                </Button>
+            <div class="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+                <DatePicker
+                    ref="pickerRef"
+                    v-model="programmableDate"
+                    :aria-labelledby="`${id}-external`"
+                    :placeholder="text('日期', 'Date')"
+                    clearable
+                    class="h-full gap-x-0.5 @xs:gap-x-1"
+                />
+                <div class="grid gap-2 @sm:grid-cols-2">
+                    <Button variant="primary" size="sm" class="px-1 @xs:px-2" :disabled="pickerRef?.open" aria-haspopup="dialog" @click="setPanelOpen(true)">
+                        {{ text('打开', 'Open') }}
+                    </Button>
+                    <Button variant="outline" size="sm" class="px-1 @xs:px-2" :disabled="!pickerRef?.open" @click="setPanelOpen(false)">
+                        {{ text('关闭', 'Close') }}
+                    </Button>
+                </div>
             </div>
         </div>
     </div>

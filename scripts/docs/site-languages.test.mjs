@@ -226,6 +226,51 @@ test('对比图在文档预览中填满边框内的内容区域', async t => {
     }
 })
 
+test('手机上的日期示例按语言显示快捷项，外部开关保持可见', async t => {
+    const browser = await launchSiteBrowser()
+    t.after(() => browser.close())
+    const page = await createSitePage(browser, { width: 320, height: 824 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    for (const [locale, date, shortcut, label, open, close] of [
+        ['', '单日选择', '一周后', '外部控制的日期', '打开', '关闭'],
+        ['en/', 'Single date', 'In a week', 'Date with external controls', 'Open', 'Close'],
+    ]) {
+        assert.equal((await page.goto(url(component(locale, 'date-picker')).href)).status(), 200)
+        await page.waitForFunction(() => Boolean(document.querySelector('#app')?.__vue_app__))
+        await page.evaluate(() => document.documentElement.style.setProperty('font-size', '150%', 'important'))
+        const preview = page.locator('[data-brutx-preview]')
+        const picker = preview.getByRole('combobox', { name: label, exact: true })
+        const opener = preview.getByRole('button', { name: open, exact: true })
+        const closer = preview.getByRole('button', { name: close, exact: true })
+        const panel = page.getByRole('dialog').filter({ has: page.locator('.vc-title') })
+        await picker.waitFor()
+        await page.evaluate(() => document.fonts.ready)
+        const clipped = await preview.locator('[role="combobox"] .font-mono').evaluateAll(nodes =>
+            nodes.filter(node => node.scrollWidth > node.clientWidth).map(node => node.innerText))
+        assert.deepEqual(clipped, [])
+        assert.ok(await closer.isDisabled())
+        await opener.evaluate(button => button.scrollIntoView({ block: 'center', behavior: 'instant' }))
+        await opener.click()
+        await panel.waitFor()
+        assert.equal(await picker.getAttribute('aria-expanded'), 'true')
+        assert.ok(await opener.isDisabled())
+        assert.ok(await closer.evaluate(button => {
+            const { left, top, width, height } = button.getBoundingClientRect()
+            return button.contains(document.elementFromPoint(left + width / 2, top + height / 2))
+        }), '关闭按钮应在面板旁直接可点')
+        await closer.click()
+        await panel.waitFor({ state: 'hidden' })
+        assert.ok(await closer.isDisabled())
+        assert.ok(await opener.isEnabled())
+
+        const single = preview.getByRole('combobox', { name: date, exact: true })
+        await single.click()
+        await panel.getByRole('option', { name: shortcut, exact: true }).waitFor()
+        await page.keyboard.press('Escape')
+        await panel.waitFor({ state: 'hidden' })
+    }
+})
+
 test('手机上可从颜色选择器外部开关面板并保留原色值', async t => {
     const browser = await launchSiteBrowser()
     t.after(() => browser.close())
