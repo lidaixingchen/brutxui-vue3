@@ -122,9 +122,43 @@ describe('Select 连续按键', () => {
         const start = viewport.scrollTop
         move(button, point.clientX)
         expect(option.element()).toHaveFocus()
-        move(button, point.clientX + 1)
-        await expect.poll(() => direction === '上' ? viewport.scrollTop < start : viewport.scrollTop > start).toBe(true)
-        button.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }))
+        await userEvent.hover(button)
+        try {
+            await expect.poll(() => direction === '上' ? viewport.scrollTop < start : viewport.scrollTop > start).toBe(true)
+        } finally {
+            await userEvent.unhover(button)
+        }
+    })
+
+    it.each(['popper', 'item-aligned'] as const)('%s 悬停下箭头时追加选项保持连续滚动', async position => {
+        await page.viewport(SHORT_VIEWPORT.width, SHORT_VIEWPORT.height)
+        const items = ref(options)
+        const current = options[Math.floor(options.length / 2)]
+        mounted = mount(defineComponent(() => () => h(Select, {
+            options: items.value, modelValue: current.value, position,
+        })))
+        const trigger = page.getByRole('combobox')
+        trigger.element().focus()
+        await userEvent.keyboard('{Enter}')
+        const option = page.getByRole('option', { name: current.label, exact: true })
+        await expect.element(option).toHaveFocus()
+        const viewport = option.element().closest<HTMLElement>('[data-reka-select-viewport]')!
+        const down = () => viewport.parentElement?.querySelector<HTMLElement>('[data-select-scroll="down"]')
+        await expect.poll(down).toBeTruthy()
+        const arrow = down()!
+        const before = viewport.scrollTop
+        await userEvent.hover(arrow)
+        try {
+            await expect.poll(() => viewport.scrollTop).toBeGreaterThan(before)
+            items.value = [...options, { label: '宁波', value: 'ningbo' }]
+            await expect.element(page.getByRole('option', { name: '宁波' })).toBeInTheDocument()
+            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+            const after = viewport.scrollTop
+            await expect.poll(() => viewport.scrollTop).toBeGreaterThan(after)
+            expect(down()).toBe(arrow)
+        } finally {
+            await userEvent.unhover(arrow)
+        }
     })
 
     it('Home 后静止鼠标下方换行，按 Enter 提交键盘选中的值', async () => {

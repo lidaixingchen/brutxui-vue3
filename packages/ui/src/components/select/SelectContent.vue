@@ -39,6 +39,7 @@ const { t } = useLocale()
 const rootContext = injectSelectRootContext()
 const viewportRef = useTemplateRef('viewport')
 const scrollRange = ref<number>()
+const downButtonKey = ref(Symbol())
 const browsingOnly = ref(false)
 const showScrollButtons = computed(() => !browsingOnly.value && scrollRange.value !== 0)
 const openedWithoutOptions = ref(false)
@@ -124,9 +125,15 @@ watch([rootContext.open, viewportRef], ([open, viewportPrimitive], _, onCleanup)
         measureFrame = view.requestAnimationFrame(() => {
             measureFrame = undefined
             if (!viewport.isConnected) return
-            const arrows = listbox.querySelectorAll<HTMLElement>('[data-select-scroll]')
-            const fullHeight = Array.from(arrows).reduce((height, arrow) => height + arrow.offsetHeight, viewport.clientHeight)
-            scrollRange.value = Math.max(0, viewport.scrollHeight - fullHeight)
+            const arrows = Array.from(listbox.querySelectorAll<HTMLElement>('[data-select-scroll]'))
+            const fullHeight = arrows.reduce((height, arrow) => height + arrow.offsetHeight, viewport.clientHeight)
+            const range = Math.max(0, viewport.scrollHeight - fullHeight)
+            if (range === scrollRange.value) return
+            scrollRange.value = range
+            // 仅在下边界变化使箭头显隐失效时重新挂载，保留悬停期间的连续滚动。
+            const canScrollDown = Math.ceil(viewport.scrollTop) < viewport.scrollHeight - viewport.clientHeight
+            const hasDownButton = arrows.some(arrow => arrow.dataset.selectScroll === 'down')
+            if (range && canScrollDown !== hasDownButton) downButtonKey.value = Symbol()
         })
     }
     const Resize = getResizeObserverCtor()
@@ -236,7 +243,7 @@ const scrollButtonClass = 'h-6 max-h-[calc((var(--reka-select-content-available-
             </SelectViewportPrimitive>
             <SelectScrollDownButton
                 v-if="showScrollButtons"
-                :key="scrollRange"
+                :key="downButtonKey"
                 data-select-scroll="down"
                 :class="scrollButtonClass"
                 @pointermove.capture="handleScrollButtonMove"
