@@ -4,7 +4,7 @@ import { type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 import { Loader2 } from '@lucide/vue'
 import { Primitive } from 'reka-ui'
-import { buttonVariants } from './button-variants'
+import { buttonBusyIconClasses, buttonChildLoaderVariants, buttonVariants } from './button-variants'
 import { type ButtonFlair } from './shared-button-variants'
 import { iconSizeVariants, type IconSize } from '@/lib/icon-size-variants'
 import { useLocale } from '@/composables/useLocale'
@@ -104,7 +104,10 @@ const classes = computed(() =>
                 : {}),
         }),
         props.effect === 'glitch' && isGlitching.value ? 'is-glitching' : '',
-        props.asChild && isDisabled.value && 'pointer-events-none',
+        props.asChild && 'text-center text-balance',
+        props.asChild && isDisabled.value && 'pointer-events-none opacity-50',
+        props.asChild && props.loading && buttonChildLoaderVariants({ size: props.size }),
+        props.loading && props.size === 'icon' && buttonBusyIconClasses,
         props.class,
     )
 )
@@ -231,17 +234,16 @@ defineExpose({
         @mouseleave="handleMouseLeave"
         @click="handleClick"
     >
-        <Loader2 v-if="loading && !asChild" :class="loaderClasses" />
+        <Loader2 v-if="loading && !asChild" data-slot="button-loader" :class="loaderClasses" aria-hidden="true" />
         <slot>
             <template v-if="showPendingText">{{ resolvedPendingText }}</template>
         </slot>
-        <Loader2 v-if="loading && asChild" :class="loaderClasses" />
     </Primitive>
 </template>
 
 <style scoped>
 /* 指针交互时由前景层绘制重影，后景层保留原始点击范围。 */
-.glitch-button::before,
+.glitch-button:not([aria-busy="true"])::before,
 .glitch-button:not(:hover, :active)::after {
     display: none;
     content: attr(data-text) / '';
