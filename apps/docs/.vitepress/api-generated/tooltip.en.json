@@ -218,6 +218,68 @@
           }
         },
         {
+          "id": "api-component_3Atooltip_2FTooltipContent-props-side",
+          "name": "side",
+          "kind": "props",
+          "type": {
+            "text": "\"right\" | \"bottom\" | \"left\" | \"top\" | undefined",
+            "literals": [
+              "\"bottom\"",
+              "\"left\"",
+              "\"right\"",
+              "\"top\""
+            ],
+            "references": []
+          },
+          "description": "Sets the preferred side of the trigger. With default collision handling, a tooltip too wide for either side moves above or below.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/tooltip/TooltipContent.vue"
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atooltip_2FTooltipContent-props-avoidCollisions",
+          "name": "avoidCollisions",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "Adjusts the preferred side and alignment to keep content inside the collision boundary.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/tooltip/TooltipContent.vue"
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/tooltip/TooltipContent.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
+          }
+        },
+        {
           "id": "api-component_3Atooltip_2FTooltipContent-props-sideOffset",
           "name": "sideOffset",
           "kind": "props",
@@ -264,34 +326,6 @@
           }
         },
         {
-          "id": "api-component_3Atooltip_2FTooltipContent-props-side",
-          "name": "side",
-          "kind": "props",
-          "type": {
-            "text": "\"right\" | \"bottom\" | \"left\" | \"top\" | undefined",
-            "literals": [
-              "\"bottom\"",
-              "\"left\"",
-              "\"right\"",
-              "\"top\""
-            ],
-            "references": []
-          },
-          "description": "Sets the preferred side of the trigger for the content; collision handling may flip it to another side.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/tooltip/TooltipContent.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
           "id": "api-component_3Atooltip_2FTooltipContent-props-alignOffset",
           "name": "alignOffset",
           "kind": "props",
@@ -301,32 +335,6 @@
             "references": []
           },
           "description": "Adds a pixel offset along the start or end alignment axis.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/tooltip/TooltipContent.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
-          "id": "api-component_3Atooltip_2FTooltipContent-props-avoidCollisions",
-          "name": "avoidCollisions",
-          "kind": "props",
-          "type": {
-            "text": "boolean | undefined",
-            "literals": [
-              "false",
-              "true"
-            ],
-            "references": []
-          },
-          "description": "Adjusts the preferred side and alignment to keep content inside the collision boundary.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tooltip/TooltipContent.vue"

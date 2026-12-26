@@ -19,7 +19,7 @@ const content = {
             props: {
                 ...elementAttributes,
                 forceMount: { zh: '在关闭状态也保留内容节点，适合由调用方接管显示和动画。', en: 'Keeps the content mounted while closed for custom visibility and animation control.' },
-                side: { zh: '面板相对定位锚点的首选方向。空间不足时可以翻转。', en: 'Sets the preferred side of the anchor. The panel can flip when space is tight.' },
+                side: { zh: '面板相对锚点的首选方向。默认避让时，左右均放不下的面板会转到上方或下方。', en: 'Sets the preferred side of the anchor. With default collision handling, a panel too wide for either side moves above or below.' },
                 sideFlip: { zh: '避让边界时允许换到锚点的另一侧。', en: 'Allows the panel to flip to the opposite side when it would cross a boundary.' },
                 alignOffset: { zh: '沿对齐方向移动面板，单位为像素。', en: 'Shifts the panel along the alignment axis in pixels.' },
                 alignFlip: { zh: '允许碰撞避让时翻转起始和结束对齐。', en: 'Allows collision handling to swap start and end alignment.' },

@@ -248,6 +248,148 @@
           }
         },
         {
+          "id": "api-component_3Apopover_2FPopoverContent-props-side",
+          "name": "side",
+          "kind": "props",
+          "type": {
+            "text": "\"right\" | \"bottom\" | \"left\" | \"top\" | undefined",
+            "literals": [
+              "\"bottom\"",
+              "\"left\"",
+              "\"right\"",
+              "\"top\""
+            ],
+            "references": []
+          },
+          "description": "Sets the preferred side of the anchor. With default collision handling, a panel too wide for either side moves above or below.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/popover/PopoverContent.vue",
+            "line": 26
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/popover/PopoverContent.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Apopover_2FPopoverContent-props-avoidCollisions",
+          "name": "avoidCollisions",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "Lets the panel flip or shift to fit within the available space.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/popover/PopoverContent.vue",
+            "line": 27
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "true",
+              "source": {
+                "file": "packages/ui/src/components/popover/PopoverContent.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "true"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Apopover_2FPopoverContent-props-sideFlip",
+          "name": "sideFlip",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "Allows the panel to flip to the opposite side when it would cross a boundary.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/popover/PopoverContent.vue",
+            "line": 28
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "true",
+              "source": {
+                "file": "packages/ui/src/components/popover/PopoverContent.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "true"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Apopover_2FPopoverContent-props-prioritizePosition",
+          "name": "prioritizePosition",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "Keeps the panel in the viewport even if it must overlap the anchor.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/popover/PopoverContent.vue",
+            "line": 29
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "false",
+              "source": {
+                "file": "packages/ui/src/components/popover/PopoverContent.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "false"
+            }
+          }
+        },
+        {
           "id": "api-component_3Apopover_2FPopoverContent-props-sideOffset",
           "name": "sideOffset",
           "kind": "props",
@@ -260,7 +402,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/popover/PopoverContent.vue",
-            "line": 26
+            "line": 30
           },
           "origin": "declared",
           "required": false,
@@ -292,7 +434,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/popover/PopoverContent.vue",
-            "line": 27
+            "line": 31
           },
           "origin": "declared",
           "required": false,
@@ -324,7 +466,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/popover/PopoverContent.vue",
-            "line": 28
+            "line": 32
           },
           "origin": "declared",
           "required": false,
@@ -4825,60 +4967,6 @@
           }
         },
         {
-          "id": "api-component_3Apopover_2FPopoverContent-props-side",
-          "name": "side",
-          "kind": "props",
-          "type": {
-            "text": "\"right\" | \"bottom\" | \"left\" | \"top\" | undefined",
-            "literals": [
-              "\"bottom\"",
-              "\"left\"",
-              "\"right\"",
-              "\"top\""
-            ],
-            "references": []
-          },
-          "description": "Sets the preferred side of the anchor. The panel can flip when space is tight.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/popover/PopoverContent.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
-          "id": "api-component_3Apopover_2FPopoverContent-props-sideFlip",
-          "name": "sideFlip",
-          "kind": "props",
-          "type": {
-            "text": "boolean | undefined",
-            "literals": [
-              "false",
-              "true"
-            ],
-            "references": []
-          },
-          "description": "Allows the panel to flip to the opposite side when it would cross a boundary.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/popover/PopoverContent.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
           "id": "api-component_3Apopover_2FPopoverContent-props-alignOffset",
           "name": "alignOffset",
           "kind": "props",
@@ -4914,32 +5002,6 @@
             "references": []
           },
           "description": "Allows collision handling to swap start and end alignment.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/popover/PopoverContent.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
-          "id": "api-component_3Apopover_2FPopoverContent-props-avoidCollisions",
-          "name": "avoidCollisions",
-          "kind": "props",
-          "type": {
-            "text": "boolean | undefined",
-            "literals": [
-              "false",
-              "true"
-            ],
-            "references": []
-          },
-          "description": "Lets the panel flip or shift to fit within the available space.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/popover/PopoverContent.vue"
@@ -5144,32 +5206,6 @@
             "references": []
           },
           "description": "Turns off position updates triggered by layout shifts.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/popover/PopoverContent.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
-          "id": "api-component_3Apopover_2FPopoverContent-props-prioritizePosition",
-          "name": "prioritizePosition",
-          "kind": "props",
-          "type": {
-            "text": "boolean | undefined",
-            "literals": [
-              "false",
-              "true"
-            ],
-            "references": []
-          },
-          "description": "Keeps the panel in the viewport even if it must overlap the anchor.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/popover/PopoverContent.vue"

@@ -11,6 +11,113 @@
       },
       "members": [
         {
+          "id": "api-component_3Adropdown_2Dmenu_2FDropdownMenuContent-props-side",
+          "name": "side",
+          "kind": "props",
+          "type": {
+            "text": "\"right\" | \"bottom\" | \"left\" | \"top\" | undefined",
+            "literals": [
+              "\"bottom\"",
+              "\"left\"",
+              "\"right\"",
+              "\"top\""
+            ],
+            "references": []
+          },
+          "description": "设置菜单相对触发器的首选方向。默认避让时，左右均放不下的菜单会转到上方或下方。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/dropdown-menu/DropdownMenuContent.vue",
+            "line": 15
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/dropdown-menu/DropdownMenuContent.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Adropdown_2Dmenu_2FDropdownMenuContent-props-avoidCollisions",
+          "name": "avoidCollisions",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "根据边界空间调整方向与位置。设为 false 可保留指定方向。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/dropdown-menu/DropdownMenuContent.vue",
+            "line": 16
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "true",
+              "source": {
+                "file": "packages/ui/src/components/dropdown-menu/DropdownMenuContent.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "true"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Adropdown_2Dmenu_2FDropdownMenuContent-props-prioritizePosition",
+          "name": "prioritizePosition",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "优先把菜单移入可见范围，空间不足时可能覆盖触发器。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/dropdown-menu/DropdownMenuContent.vue",
+            "line": 17
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "false",
+              "source": {
+                "file": "packages/ui/src/components/dropdown-menu/DropdownMenuContent.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "false"
+            }
+          }
+        },
+        {
           "id": "api-component_3Adropdown_2Dmenu_2FDropdownMenuContent-props-sideOffset",
           "name": "sideOffset",
           "kind": "props",
@@ -23,7 +130,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/dropdown-menu/DropdownMenuContent.vue",
-            "line": 15
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -55,7 +162,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/dropdown-menu/DropdownMenuContent.vue",
-            "line": 16
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -91,7 +198,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/dropdown-menu/DropdownMenuContent.vue",
-            "line": 18
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -123,7 +230,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/dropdown-menu/DropdownMenuContent.vue",
-            "line": 20
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -155,7 +262,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/dropdown-menu/DropdownMenuContent.vue",
-            "line": 21
+            "line": 24
           },
           "origin": "declared",
           "required": false,

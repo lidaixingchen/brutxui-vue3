@@ -11,6 +11,113 @@
       },
       "members": [
         {
+          "id": "api-component_3Adropdown_2Dmenu_2FDropdownMenuContent-props-side",
+          "name": "side",
+          "kind": "props",
+          "type": {
+            "text": "\"right\" | \"bottom\" | \"left\" | \"top\" | undefined",
+            "literals": [
+              "\"bottom\"",
+              "\"left\"",
+              "\"right\"",
+              "\"top\""
+            ],
+            "references": []
+          },
+          "description": "Sets the preferred side of the trigger. With default collision handling, a menu too wide for either side moves above or below.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/dropdown-menu/DropdownMenuContent.vue",
+            "line": 15
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/dropdown-menu/DropdownMenuContent.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Adropdown_2Dmenu_2FDropdownMenuContent-props-avoidCollisions",
+          "name": "avoidCollisions",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "Adjusts placement to fit the collision boundary. Set to false to keep the requested side.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/dropdown-menu/DropdownMenuContent.vue",
+            "line": 16
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "true",
+              "source": {
+                "file": "packages/ui/src/components/dropdown-menu/DropdownMenuContent.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "true"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Adropdown_2Dmenu_2FDropdownMenuContent-props-prioritizePosition",
+          "name": "prioritizePosition",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "Prioritizes keeping the menu in view, even if it overlaps the trigger.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/dropdown-menu/DropdownMenuContent.vue",
+            "line": 17
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "false",
+              "source": {
+                "file": "packages/ui/src/components/dropdown-menu/DropdownMenuContent.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "false"
+            }
+          }
+        },
+        {
           "id": "api-component_3Adropdown_2Dmenu_2FDropdownMenuContent-props-sideOffset",
           "name": "sideOffset",
           "kind": "props",
@@ -23,7 +130,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/dropdown-menu/DropdownMenuContent.vue",
-            "line": 15
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -55,7 +162,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/dropdown-menu/DropdownMenuContent.vue",
-            "line": 16
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -91,7 +198,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/dropdown-menu/DropdownMenuContent.vue",
-            "line": 18
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -123,7 +230,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/dropdown-menu/DropdownMenuContent.vue",
-            "line": 20
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -155,7 +262,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/dropdown-menu/DropdownMenuContent.vue",
-            "line": 21
+            "line": 24
           },
           "origin": "declared",
           "required": false,

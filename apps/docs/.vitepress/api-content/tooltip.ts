@@ -14,7 +14,7 @@ const content = {
                 sideOffset: { zh: '设置内容面板与触发器之间的距离。省略时沿用最近的 Provider 配置，回退值为 6 像素。', en: 'Sets the distance between the content panel and its trigger. When omitted, uses the nearest provider’s setting and falls back to 6 pixels.' },
                 align: { zh: '设置内容相对于触发器的首选对齐方式；发生边界碰撞时可能调整。', en: 'Sets the preferred alignment of the content against its trigger; collision handling may adjust it.' },
                 collisionPadding: { zh: '设置碰撞边界留白，支持统一像素值或按方向指定。省略时沿用最近的 Provider 配置，回退值为各边 6 像素。', en: 'Sets collision boundary padding in pixels, uniformly or per edge. When omitted, uses the nearest provider’s setting and falls back to 6 pixels per edge.' },
-                side: { zh: '设置内容相对触发器的首选显示方向；启用碰撞处理时可翻转到其他方向。', en: 'Sets the preferred side of the trigger for the content; collision handling may flip it to another side.' },
+                side: { zh: '设置提示相对触发器的首选方向。默认避让时，左右均放不下的提示会转到上方或下方。', en: 'Sets the preferred side of the trigger. With default collision handling, a tooltip too wide for either side moves above or below.' },
                 alignOffset: { zh: '沿 start 或 end 对齐方向额外偏移的像素数。', en: 'Adds a pixel offset along the start or end alignment axis.' },
                 avoidCollisions: { zh: '启用后根据边界空间调整首选 side 与 align，避免内容越过碰撞边界。', en: 'Adjusts the preferred side and alignment to keep content inside the collision boundary.' },
                 collisionBoundary: { zh: '参与碰撞检测的边界元素；默认使用视口，也可传入一个或多个额外元素。', en: 'The element or elements used as collision boundaries. The viewport is used by default.' },

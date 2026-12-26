@@ -23,6 +23,10 @@ interface PopoverContentProps extends /* @vue-ignore */ ContentAttributes {
     as?: RekaPopoverContentProps['as']
     asChild?: boolean
     align?: 'center' | 'start' | 'end'
+    side?: RekaPopoverContentProps['side']
+    avoidCollisions?: boolean
+    sideFlip?: boolean
+    prioritizePosition?: boolean
     sideOffset?: number
     collisionPadding?: RekaPopoverContentProps['collisionPadding']
     class?: string
@@ -31,6 +35,10 @@ interface PopoverContentProps extends /* @vue-ignore */ ContentAttributes {
 const props = withDefaults(defineProps<PopoverContentProps>(), {
     as: 'div',
     align: 'center',
+    side: undefined,
+    avoidCollisions: true,
+    sideFlip: true,
+    prioritizePosition: false,
     sideOffset: floatingContentSideOffsets.popover,
     collisionPadding: floatingContentSideOffsets.popover,
     class: undefined,
@@ -181,9 +189,10 @@ const ContentElement = defineComponent({
     },
 })
 
-const { style: overlayLayerStyle, ref: floatingLayerRef } = useFloatingOverlay('popover', {
+const { style: overlayLayerStyle, ref: floatingLayerRef, side: resolvedSide } = useFloatingOverlay('popover', {
     anchor: () => rootContext.triggerElement.value,
     open: rootContext.open,
+    position: () => props,
 })
 
 const classes = computed(() =>
@@ -198,6 +207,10 @@ const classes = computed(() =>
             v-bind="$attrs"
             as-child
             :align="align"
+            :side="resolvedSide"
+            :avoid-collisions="avoidCollisions"
+            :side-flip="sideFlip"
+            :prioritize-position="prioritizePosition"
             :side-offset="sideOffset"
             :collision-padding="collisionPadding"
             :class="classes"

@@ -12,6 +12,9 @@ import { dropdownMenuContentVariants } from './dropdown-menu-variants'
 import { useFloatingOverlay } from '@/lib/overlay-layer'
 
 interface DropdownMenuContentProps {
+    side?: RekaDropdownMenuContentProps['side']
+    avoidCollisions?: boolean
+    prioritizePosition?: boolean
     sideOffset?: number
     collisionPadding?: RekaDropdownMenuContentProps['collisionPadding']
     /** 对齐方式 */
@@ -22,6 +25,9 @@ interface DropdownMenuContentProps {
 }
 
 const props = withDefaults(defineProps<DropdownMenuContentProps>(), {
+    side: undefined,
+    avoidCollisions: true,
+    prioritizePosition: false,
     sideOffset: floatingContentSideOffsets.dropdownMenu,
     collisionPadding: floatingContentSideOffsets.dropdownMenu,
     // 省略时沿用原语的默认居中对齐。
@@ -31,10 +37,11 @@ const props = withDefaults(defineProps<DropdownMenuContentProps>(), {
 })
 
 const dropdownMenuContext = injectDropdownMenuRootContext()
-const { style: overlayLayerStyle, ref: floatingLayerRef } = useFloatingOverlay('dropdown', {
+const { style: overlayLayerStyle, ref: floatingLayerRef, side: resolvedSide } = useFloatingOverlay('dropdown', {
     // 原语挂载时会替换触发器 ref，按当前上下文读取实际元素。
     anchor: () => dropdownMenuContext.triggerElement.value,
     open: dropdownMenuContext.open,
+    position: () => props,
 })
 
 const classes = computed(() =>
@@ -51,6 +58,9 @@ defineOptions({ inheritAttrs: false })
         <DropdownMenuContentPrimitive
             :ref="floatingLayerRef"
             v-bind="$attrs"
+            :side="resolvedSide"
+            :avoid-collisions="avoidCollisions"
+            :prioritize-position="prioritizePosition"
             :side-offset="sideOffset"
             :collision-padding="collisionPadding"
             :align="align"

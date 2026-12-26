@@ -18,6 +18,7 @@ import {
 } from 'vue'
 import { getComputedStyle, getDocument, getMutationObserverCtor } from './env'
 import { usePortalThemeInheritance } from './portal-theme'
+import { useFloatingSide, type FloatingPosition } from './floating-side'
 import { injectDialogRootContext, useForwardExpose } from 'reka-ui'
 import { DEFAULT_OVERLAY_Z_INDEX, OVERLAY_Z_INDEX_STEP } from './defaults'
 import {
@@ -68,6 +69,7 @@ interface FloatingOverlayOptions {
     anchor: (content: HTMLElement | null) => HTMLElement | null | undefined
     open?: Readonly<Ref<boolean>>
     itemAligned?: () => boolean
+    position?: () => FloatingPosition
 }
 
 const modalLayerKey: InjectionKey<ModalLayerContext> = Symbol('BrutxModalLayer')
@@ -390,8 +392,13 @@ export function useCurrentModalOverlayLayerStyle(): ComputedRef<StyleValue> {
 
 export function useFloatingOverlay(
     token: FloatingLayerToken,
-    { anchor, open, itemAligned }: FloatingOverlayOptions,
-): { style: ComputedRef<StyleValue>; ref: ReturnType<typeof useForwardExpose>['forwardRef'] } {
+    { anchor, open, itemAligned, position }: FloatingOverlayOptions,
+): {
+    style: ComputedRef<StyleValue>
+    ref: ReturnType<typeof useForwardExpose>['forwardRef']
+    side?: ComputedRef<FloatingPosition['side']>
+} {
+    const placement = position && open ? useFloatingSide(position, open, token === 'tooltip' ? 'top' : 'bottom') : undefined
     const modalLayer = inject(modalLayerKey, null)
     const { forwardRef, currentRef } = useForwardExpose()
     const currentElement = shallowRef<HTMLElement | null>(null)
@@ -478,7 +485,7 @@ export function useFloatingOverlay(
             observer?.disconnect()
             stopViewportObservation?.()
             observedElement = element
-            stopViewportObservation = observeViewportResize(element, syncPositionerLayer)
+            stopViewportObservation = observeViewportResize(element, handleViewportResize)
             const Observer = getMutationObserverCtor()
             observer = Observer ? new Observer(syncPositionerLayer) : null
             let ancestor: Element | null = element
@@ -488,8 +495,14 @@ export function useFloatingOverlay(
             }
         }
 
+        placement?.measure(element, positioner)
         const zIndex = getComputedStyle(element)?.zIndex
         if (zIndex && positioner.style.zIndex !== zIndex) positioner.style.zIndex = zIndex
+    }
+
+    function handleViewportResize() {
+        placement?.reset()
+        syncPositionerLayer()
     }
 
     // 定位容器是浮层的实际堆叠上下文；内容层级变化时须同步容器。
@@ -499,7 +512,7 @@ export function useFloatingOverlay(
         // 关闭的 Portal 尚无内容元素，视口监听需先于内容挂载建立。
         const documentElement = getDocument()?.documentElement
         if (!stopViewportObservation && documentElement) {
-            stopViewportObservation = observeViewportResize(documentElement, syncPositionerLayer)
+            stopViewportObservation = observeViewportResize(documentElement, handleViewportResize)
         }
         syncPositionerLayer()
     })
@@ -513,5 +526,5 @@ export function useFloatingOverlay(
 
     usePortalThemeInheritance(toRef(() => anchor(currentElement.value)), currentElement)
 
-    return { style, ref: forwardRef }
+    return { style, ref: forwardRef, side: placement?.side }
 }

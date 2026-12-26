@@ -15,6 +15,7 @@ interface TooltipContentProps extends RekaTooltipContentProps {
 }
 
 const props = withDefaults(defineProps<TooltipContentProps>(), {
+    avoidCollisions: undefined,
     class: undefined,
     to: undefined,
 })
@@ -31,14 +32,17 @@ const positioningProps = computed(() => {
     const fallback = floatingContentSideOffsets.tooltip
     // 保持定位属性始终存在，使原语的属性转发可跟踪后续更新。
     return {
+        side: props.side ?? providerPosition?.side,
+        avoidCollisions: props.avoidCollisions ?? providerPosition?.avoidCollisions ?? true,
         sideOffset: props.sideOffset ?? providerPosition?.sideOffset ?? fallback,
         collisionPadding: props.collisionPadding ?? providerPosition?.collisionPadding ?? fallback,
     }
 })
 const tooltipContext = injectTooltipRootContext()
-const { style: overlayLayerStyle, ref: floatingLayerRef } = useFloatingOverlay('tooltip', {
+const { style: overlayLayerStyle, ref: floatingLayerRef, side: resolvedSide } = useFloatingOverlay('tooltip', {
     anchor: () => tooltipContext.trigger.value,
     open: tooltipContext.open,
+    position: () => positioningProps.value,
 })
 
 const classes = computed(() =>
@@ -51,6 +55,7 @@ const classes = computed(() =>
         <TooltipContentPrimitive
             :ref="floatingLayerRef"
             v-bind="{ ...forwarded, ...positioningProps, ...$attrs }"
+            :side="resolvedSide"
             :class="classes"
             :style="[overlayLayerStyle, $attrs.style]"
         >

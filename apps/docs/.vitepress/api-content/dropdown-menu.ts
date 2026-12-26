@@ -19,6 +19,9 @@ const content = {
     members: {
         DropdownMenuContent: {
             props: describe({
+                side: ['设置菜单相对触发器的首选方向。默认避让时，左右均放不下的菜单会转到上方或下方。', 'Sets the preferred side of the trigger. With default collision handling, a menu too wide for either side moves above or below.'],
+                avoidCollisions: ['根据边界空间调整方向与位置。设为 false 可保留指定方向。', 'Adjusts placement to fit the collision boundary. Set to false to keep the requested side.'],
+                prioritizePosition: ['优先把菜单移入可见范围，空间不足时可能覆盖触发器。', 'Prioritizes keeping the menu in view, even if it overlaps the trigger.'],
                 sideOffset: ['设置内容面板与触发器之间的像素间距。', 'Sets the pixel offset between the content panel and its trigger.'],
                 collisionPadding: collisionPaddingDescription,
                 align: ['设置内容面板相对触发器的水平对齐方式。', 'Sets the horizontal alignment of the content panel relative to its trigger.'],

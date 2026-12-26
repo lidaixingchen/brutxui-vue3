@@ -218,6 +218,68 @@
           }
         },
         {
+          "id": "api-component_3Atooltip_2FTooltipContent-props-side",
+          "name": "side",
+          "kind": "props",
+          "type": {
+            "text": "\"right\" | \"bottom\" | \"left\" | \"top\" | undefined",
+            "literals": [
+              "\"bottom\"",
+              "\"left\"",
+              "\"right\"",
+              "\"top\""
+            ],
+            "references": []
+          },
+          "description": "设置提示相对触发器的首选方向。默认避让时，左右均放不下的提示会转到上方或下方。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/tooltip/TooltipContent.vue"
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Atooltip_2FTooltipContent-props-avoidCollisions",
+          "name": "avoidCollisions",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "启用后根据边界空间调整首选 side 与 align，避免内容越过碰撞边界。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/tooltip/TooltipContent.vue"
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/tooltip/TooltipContent.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
+          }
+        },
+        {
           "id": "api-component_3Atooltip_2FTooltipContent-props-sideOffset",
           "name": "sideOffset",
           "kind": "props",
@@ -264,34 +326,6 @@
           }
         },
         {
-          "id": "api-component_3Atooltip_2FTooltipContent-props-side",
-          "name": "side",
-          "kind": "props",
-          "type": {
-            "text": "\"right\" | \"bottom\" | \"left\" | \"top\" | undefined",
-            "literals": [
-              "\"bottom\"",
-              "\"left\"",
-              "\"right\"",
-              "\"top\""
-            ],
-            "references": []
-          },
-          "description": "设置内容相对触发器的首选显示方向；启用碰撞处理时可翻转到其他方向。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/tooltip/TooltipContent.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
           "id": "api-component_3Atooltip_2FTooltipContent-props-alignOffset",
           "name": "alignOffset",
           "kind": "props",
@@ -301,32 +335,6 @@
             "references": []
           },
           "description": "沿 start 或 end 对齐方向额外偏移的像素数。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/tooltip/TooltipContent.vue"
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "absent"
-            }
-          }
-        },
-        {
-          "id": "api-component_3Atooltip_2FTooltipContent-props-avoidCollisions",
-          "name": "avoidCollisions",
-          "kind": "props",
-          "type": {
-            "text": "boolean | undefined",
-            "literals": [
-              "false",
-              "true"
-            ],
-            "references": []
-          },
-          "description": "启用后根据边界空间调整首选 side 与 align，避免内容越过碰撞边界。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tooltip/TooltipContent.vue"
