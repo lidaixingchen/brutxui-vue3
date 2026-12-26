@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, toRef, inject, onBeforeUnmount, useId, useSlots } from 'vue'
 import { cn } from '@/lib/utils'
+import { fieldDescriptionIds } from '@/lib/field-description'
 import { createInputCompositionHandlers } from '@/lib/input-composition'
 import { useAudioEngine } from '@/composables/useAudioEngine'
 import { useFormFieldValidation } from '@/composables/useFormFieldValidation'
@@ -217,6 +218,10 @@ const faceClasses = computed(() =>
     )
 )
 
+const visibleErrorId = computed(() =>
+    validationState.value === 'error' && errorMessage.value ? errorId : undefined
+)
+
 const errorMessageClasses = computed(() =>
     cn('wrap-anywhere text-xs font-black tracking-wide animate-fade-in', brutalDestructiveTextClasses)
 )
@@ -237,7 +242,7 @@ const errorMessageClasses = computed(() =>
                 :placeholder="placeholder"
                 :class="inputClasses"
                 :aria-invalid="validationState === 'error' ? true : ariaInvalid"
-                :aria-describedby="errorMessage ? [errorId, ariaDescribedby].filter(Boolean).join(' ') : ariaDescribedby"
+                :aria-describedby="fieldDescriptionIds(visibleErrorId, ariaDescribedby)"
                 @input="onInput"
                 @blur="onBlur"
                 @animationend="onAnimationEnd"
@@ -281,8 +286,8 @@ const errorMessageClasses = computed(() =>
         
         <!-- 错误校验提示文案 -->
         <p
-            v-if="validationState === 'error' && errorMessage"
-            :id="errorId"
+            v-if="visibleErrorId"
+            :id="visibleErrorId"
             :class="errorMessageClasses"
             aria-live="polite"
         >

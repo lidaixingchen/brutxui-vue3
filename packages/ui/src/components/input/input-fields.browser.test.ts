@@ -16,6 +16,47 @@ const PHONE_WIDTHS = [320, 390]
 
 describe('输入控件的校验提示', () => {
     it.each([
+        ['Input', Input, {}],
+        ['NumberInput', NumberInput, { layout: 'split' }],
+        ['NumberInput 堆叠按钮', NumberInput, { layout: 'stacked' }],
+        ['Textarea', Textarea, {}],
+    ] as const)('%s 保留多条描述，校验错误排在最前且仅关联一次', async (_, component, props) => {
+        const state = reactive({ invalid: true, help: 'note format' as string | undefined })
+        const wrapper = mount({
+            render: () => h('div', [
+                h(component as Component, {
+                    ...props,
+                    variant: state.invalid ? 'error' : 'default',
+                    errorMessage: '请输入项目编号',
+                    'aria-describedby': state.help,
+                }),
+                h('span', { id: 'note' }, '可稍后编辑'),
+                h('span', { id: 'format' }, '仅填写数字'),
+            ]),
+        })
+        try {
+            const alert = wrapper.element.querySelector<HTMLElement>('[role="alert"]')!
+            const input = wrapper.element.querySelector('input:not([type="hidden"]),textarea')!
+            const ids = () => input.getAttribute('aria-describedby')
+            const descriptions = `${alert.id} note format`
+            expect(ids()).toBe(descriptions)
+            state.help = `note  ${alert.id} format note`
+            await nextTick()
+            expect(ids()).toBe(descriptions)
+            state.help = 'note format'
+            state.invalid = false
+            await nextTick()
+            expect(ids()).toBe(state.help)
+            expect(wrapper.element.querySelector('[role="alert"]')).toBeNull()
+            state.help = undefined
+            await nextTick()
+            expect(ids()).toBeNull()
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it.each([
         ['Input', Input],
         ['NumberInput', NumberInput],
         ['Textarea', Textarea],
@@ -183,6 +224,9 @@ describe('Input 后缀操作', () => {
             await expect.element(clear).not.toBeInTheDocument()
             await userEvent.tab()
             await userEvent.tab()
+            await Promise.allSettled(wrapper.element.getAnimations({ subtree: true })
+                .filter(animation => animation instanceof CSSTransition)
+                .map(animation => animation.finished))
             const bounds = clear.element().getBoundingClientRect()
             expect(bounds.width).toBeGreaterThanOrEqual(MINIMUM_TARGET_SIZE)
             expect(bounds.height).toBeGreaterThanOrEqual(MINIMUM_TARGET_SIZE)

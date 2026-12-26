@@ -12,6 +12,7 @@ import {
 } from 'reka-ui'
 import { Plus, Minus, ChevronUp, ChevronDown } from '@lucide/vue'
 import { cn } from '@/lib/utils'
+import { fieldDescriptionIds } from '@/lib/field-description'
 import { useNativeFormReset, vNativeFormValue } from '@/lib/native-form-reset'
 import { inputErrorMessageClasses } from '@/lib/semantic-text-variants'
 import { numberInputRootVariants, numberInputButtonVariants, numberInputFieldVariants } from './number-input-variants'
@@ -254,7 +255,7 @@ const iconClasses = computed(() =>
                         :aria-labelledby="ariaLabelledby"
                         :aria-required="required || undefined"
                         :aria-invalid="variant === 'error' ? true : $attrs['aria-invalid']"
-                        :aria-describedby="errorMessage ? [errorTextId, $attrs['aria-describedby']].filter(Boolean).join(' ') : $attrs['aria-describedby']"
+                        :aria-describedby="fieldDescriptionIds(errorTextId, $attrs['aria-describedby'])"
                         :class="fieldClasses"
                         @animationend="isDrumming = false"
                         @input="onInput"
@@ -281,7 +282,7 @@ const iconClasses = computed(() =>
                         :aria-labelledby="ariaLabelledby"
                         :aria-required="required || undefined"
                         :aria-invalid="variant === 'error' ? true : $attrs['aria-invalid']"
-                        :aria-describedby="errorMessage ? [errorTextId, $attrs['aria-describedby']].filter(Boolean).join(' ') : $attrs['aria-describedby']"
+                        :aria-describedby="fieldDescriptionIds(errorTextId, $attrs['aria-describedby'])"
                         :class="fieldClasses"
                         @animationend="isDrumming = false"
                         @input="onInput"
@@ -330,7 +331,7 @@ const iconClasses = computed(() =>
             />
         </NumberFieldRoot>
         <p
-            v-if="variant === 'error' && errorMessage"
+            v-if="errorTextId"
             :id="errorTextId"
             :class="inputErrorMessageClasses"
             role="alert"

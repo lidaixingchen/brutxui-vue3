@@ -2,6 +2,7 @@
 import { computed, ref, useId } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
+import { fieldDescriptionIds } from '@/lib/field-description'
 import { createInputCompositionHandlers } from '@/lib/input-composition'
 import { inputErrorMessageClasses } from '@/lib/semantic-text-variants'
 import { textareaVariants } from './textarea-variants'
@@ -74,7 +75,7 @@ const hasError = computed(() => props.variant === 'error' && !!props.errorMessag
 const resolvedErrorId = computed(() => props.ariaErrormessage ?? defaultErrorId)
 const resolvedAriaInvalid = computed(() => props.ariaInvalid ?? (hasError.value ? true : undefined))
 const resolvedAriaErrormessage = computed(() => props.ariaErrormessage ?? (hasError.value ? resolvedErrorId.value : undefined))
-const resolvedAriaDescribedby = computed(() => props.ariaDescribedby ?? (hasError.value ? resolvedErrorId.value : undefined))
+const resolvedAriaDescribedby = computed(() => fieldDescriptionIds(hasError.value ? resolvedErrorId.value : undefined, props.ariaDescribedby))
 
 const resolvedPlaceholder = computed(() => props.placeholder ?? t('textarea.placeholder'))
 const errorMessageClasses = computed(() => cn(inputErrorMessageClasses, 'font-bold'))

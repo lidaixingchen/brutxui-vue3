@@ -16,6 +16,9 @@ it('合并外部描述与校验错误描述，并在描述更新时同步', asyn
         await nextTick()
         expect(input.attributes('aria-describedby')?.split(' ')).toContain('field-help')
         expect(input.attributes('aria-describedby')?.split(' ').length).toBe(2)
+        const errorId = wrapper.get('[aria-live="polite"]').attributes('id')
+        await wrapper.setProps({ ariaDescribedby: `field-help ${errorId} field-help` })
+        expect(input.attributes('aria-describedby')).toBe(`${errorId} field-help`)
         await wrapper.setProps({ ariaDescribedby: 'updated-help' })
         expect(input.attributes('aria-describedby')?.split(' ')).toContain('updated-help')
     } finally {

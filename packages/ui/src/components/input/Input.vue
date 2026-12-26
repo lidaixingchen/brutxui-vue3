@@ -5,6 +5,7 @@ import { Eye, EyeOff, X } from '@lucide/vue'
 import { useSlots } from 'vue'
 import Button from '../button/Button.vue'
 import { cn } from '@/lib/utils'
+import { fieldDescriptionIds } from '@/lib/field-description'
 import { createInputCompositionHandlers } from '@/lib/input-composition'
 import { inputErrorMessageClasses } from '@/lib/semantic-text-variants'
 import { inputVariants, inputContainerVariants } from './input-variants'
@@ -119,7 +120,9 @@ const emit = defineEmits<{
 
 const generatedId = useId()
 const inputId = computed(() => props.id ?? generatedId)
-const errorTextId = computed(() => `${inputId.value}-error`)
+const errorTextId = computed(() =>
+    props.variant === 'error' && props.errorMessage ? `${inputId.value}-error` : undefined
+)
 
 const slots = useSlots()
 const inputRef = ref<HTMLInputElement | null>(null)
@@ -257,9 +260,9 @@ defineExpose({
                     :class="inputClasses"
                     :aria-label="ariaLabel"
                     :aria-labelledby="ariaLabelledby"
-                    :aria-describedby="ariaDescribedby ?? (variant === 'error' && errorMessage ? errorTextId : undefined)"
+                    :aria-describedby="fieldDescriptionIds(errorTextId, ariaDescribedby)"
                     :aria-invalid="ariaInvalid ?? (variant === 'error')"
-                    :aria-errormessage="ariaErrormessage ?? (variant === 'error' && errorMessage ? errorTextId : undefined)"
+                    :aria-errormessage="ariaErrormessage ?? errorTextId"
                     :aria-required="ariaRequired"
                     @compositionstart="onCompositionStart"
                     @compositionend="onCompositionEnd"
@@ -323,7 +326,7 @@ defineExpose({
 
         <!-- 错误消息 -->
         <p
-            v-if="variant === 'error' && errorMessage"
+            v-if="errorTextId"
             :id="errorTextId"
             :class="inputErrorMessageClasses"
             role="alert"
