@@ -58,6 +58,25 @@ function handleCloseAutoFocus(event: Event) {
     if (rootContext.open.value) event.preventDefault()
 }
 
+function handleOptionNavigation(event: KeyboardEvent) {
+    const { key, target } = event
+    if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(key)) return
+    const viewport = getViewport()
+    if (!(target instanceof HTMLElement) || !target.matches(enabledOptionSelector) || !viewport?.contains(target)) return
+
+    // 原语会在定时器中移动焦点。当前按键内完成导航，保证紧随其后的确认键落在新选项上。
+    event.stopImmediatePropagation()
+    if (event.defaultPrevented || event.isComposing) return
+    event.preventDefault()
+    const options = Array.from(viewport.querySelectorAll<HTMLElement>(enabledOptionSelector))
+    if (key === 'ArrowUp' || key === 'End') options.reverse()
+    const start = key === 'Home' || key === 'End' ? 0 : options.indexOf(target) + 1
+    for (const option of options.slice(start)) {
+        option.focus()
+        if (option.ownerDocument.activeElement === option) break
+    }
+}
+
 watch([rootContext.open, viewportRef], ([open, viewportPrimitive], _, onCleanup) => {
     const Observer = getMutationObserverCtor()
     const viewport = viewportPrimitive?.$el as HTMLElement | undefined
@@ -155,6 +174,7 @@ const viewportClasses = computed(() =>
             :position="contentPosition"
             :style="[overlayLayerStyle, $attrs.style]"
             @close-auto-focus="handleCloseAutoFocus"
+            @keydown="handleOptionNavigation"
         >
             <SelectScrollUpButton />
             <SelectViewportPrimitive ref="viewport" :class="viewportClasses">
