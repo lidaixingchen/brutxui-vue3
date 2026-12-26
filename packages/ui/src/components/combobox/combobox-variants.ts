@@ -23,7 +23,7 @@ export const comboboxContentVariants = cva(
     [
         ...searchablePopoverClasses,
         '[&_[data-slot=command-input]]:max-h-(--brutx-search-half)',
-        '[&_[data-slot=command-item]]:py-[max(--spacing(1),var(--brutx-search-gap))]',
+        '[&_[data-slot=command-item]]:py-[max(var(--brutx-search-row-py),var(--brutx-search-gap))]',
     ],
 )
 

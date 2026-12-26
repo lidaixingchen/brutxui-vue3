@@ -16,11 +16,12 @@ export const brutalFloatingSurfaceClasses = [
     ...floatingSurfaceFrameClasses,
 ] as const
 
-// 搜索区最多占弹层内容高度的一半，空间紧张时先收起列表边缘的留白。
+// 一行文字占 6 个间距单位，扣除描边后平分上下留白。列表两端保留 1px 补足滚动坐标的取整误差。
 export const searchablePopoverClasses = [
     'flex flex-col w-(--reka-popover-trigger-width) p-0',
     '[--brutx-search-half:calc(var(--reka-popover-content-available-height)/2_-_var(--brutal-border-width,3px))]',
-    '[--brutx-search-gap:clamp(0px,calc(var(--brutx-search-half)_-_--spacing(12)),--spacing(2))]',
+    '[--brutx-search-row-py:clamp(0px,calc((var(--brutx-search-half)_-_--spacing(6)_-_var(--brutal-border-width,3px))/2),--spacing(1))]',
+    '[--brutx-search-gap:clamp(1px,calc(var(--brutx-search-half)_-_--spacing(12)),--spacing(2))]',
 ] as const
 
 export const inverseFloatingSurfaceClasses = [

@@ -67,7 +67,7 @@ export const treeSelectContentVariants = cva(searchablePopoverClasses)
 export const treeSelectNodeVariants = cva(
     [
         ...treeNodeBaseClasses,
-        'py-[clamp(--spacing(1),var(--brutx-search-gap,--spacing(1.5)),--spacing(1.5))]',
+        'py-[clamp(var(--brutx-search-row-py,--spacing(1)),var(--brutx-search-gap,--spacing(1.5)),--spacing(1.5))]',
     ],
     {
         variants: {

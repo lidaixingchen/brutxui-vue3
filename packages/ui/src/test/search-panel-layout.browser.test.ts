@@ -12,6 +12,7 @@ import { mount } from './browser-mount'
 import '../../dist/styles.css'
 
 const LANDSCAPE = { width: 740, height: 320 }
+const SHORT_LANDSCAPE = { width: 640, height: 280 }
 const INITIAL_VIEWPORT = { width: innerWidth, height: innerHeight }
 const INITIAL_FONT = document.documentElement.style.fontSize
 const STATION_COUNT = 20
@@ -38,8 +39,8 @@ function visibleInside(panel: Element, element: Element) {
         && element.contains(document.elementFromPoint(row.x + row.width / 2, row.y + row.height / 2))
 }
 
-async function openPanel(render: () => VNode, triggered = true) {
-    await page.viewport(LANDSCAPE.width, LANDSCAPE.height)
+async function openPanel(render: () => VNode, triggered = true, viewport = LANDSCAPE) {
+    await page.viewport(viewport.width, viewport.height)
     document.documentElement.style.fontSize = '24px'
     mounted = mount(defineComponent(() => () => h('div', {
         style: { position: 'fixed', inset: 0, display: 'grid', placeItems: 'center' },
@@ -90,7 +91,12 @@ describe('可搜索面板的横屏布局', () => {
         expect(document.activeElement).toBe(input)
     })
 
-    it.each(['CommandDialog', 'Combobox', 'TreeSelect'])('%s 滚动列表时搜索框与当前行保持可见', async (name) => {
+    it.each([
+        { name: 'CommandDialog', viewport: LANDSCAPE },
+        ...[LANDSCAPE, SHORT_LANDSCAPE].flatMap(viewport =>
+            ['Combobox', 'TreeSelect'].map(name => ({ name, viewport }))
+        ),
+    ])('$name 在 $viewport.height 像素高的视口滚动时搜索框与当前行保持可见', async ({ name, viewport }) => {
         const select = vi.fn()
         const tree = name === 'TreeSelect'
         const renderPanel = () => {
@@ -105,7 +111,7 @@ describe('可搜索面板的横屏布局', () => {
             if (tree) return h(TreeSelect, { nodes: stations, 'onUpdate:modelValue': select })
             return h(Combobox, { options: stations, 'onUpdate:modelValue': select })
         }
-        const box = await openPanel(renderPanel, name !== 'CommandDialog')
+        const box = await openPanel(renderPanel, name !== 'CommandDialog', viewport)
         const input = box.querySelector('input:not([type=hidden])')!
         const list = page.getByRole(tree ? 'tree' : 'listbox').element()
         await expect.poll(() => document.activeElement).toBe(input)
