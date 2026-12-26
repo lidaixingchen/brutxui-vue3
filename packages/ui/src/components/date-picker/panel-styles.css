@@ -4,3 +4,7 @@
     background: transparent;
     color: var(--brutal-fg, #000000);
 }
+
+[data-brutx-calendar-compact] .brutx-calendar .vc-header {
+    margin-top: 0;
+}

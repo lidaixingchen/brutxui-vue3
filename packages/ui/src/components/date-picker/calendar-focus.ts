@@ -2,16 +2,20 @@ import { getMutationObserverCtor, requestAnimationFrame } from '@/lib/env'
 
 const ENABLED_DAY = '.vc-day.in-month .vc-day-content[aria-disabled="false"]'
 
+// 浮层定位完成后再揭示当前焦点，避免滚动到用户已经离开的日期。
+export function revealCalendarFocus(entry: HTMLElement) {
+    requestAnimationFrame(() => {
+        if (entry.ownerDocument.activeElement === entry) entry.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+    })
+}
+
 function focusCalendarDay(panel: HTMLElement) {
     const day = panel.querySelector<HTMLElement>(`${ENABLED_DAY}[aria-pressed="true"]`)
         ?? panel.querySelector<HTMLElement>(`${ENABLED_DAY}[tabindex="0"]`)
         ?? panel.querySelector<HTMLElement>(ENABLED_DAY)
     if (!day) return false
     day.focus({ preventScroll: true })
-    // 浮层定位后才有可用高度，短屏上的月末日期可能位于日历滚动区下方。
-    requestAnimationFrame(() => {
-        if (panel.ownerDocument.activeElement === day) day.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
-    })
+    revealCalendarFocus(day)
     return true
 }
 

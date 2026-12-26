@@ -100,6 +100,12 @@ export const datePickerMultilineTriggerVariants = cva('h-auto min-w-0', {
     defaultVariants: { size: 'default', compact: false },
 })
 
+export const datePickerContentVariants = cva('group/date-popover w-auto p-0 border-none shadow-none bg-transparent', {
+    variants: {
+        withCalendar: { true: 'overflow-visible' },
+    },
+})
+
 export const datePickerPanelVariants = cva([
     'flex flex-col sm:flex-row max-w-[100vw] overflow-x-auto',
     'border-3 border-brutal rounded-brutal',
@@ -117,7 +123,14 @@ export const datePickerShortcutSidebarVariants = cva([
     'sm:w-auto sm:min-h-0 sm:min-w-[8rem] sm:max-w-48 sm:border-b-0 sm:border-e-3',
 ])
 
-export const dateTimePickerPanelVariants = cva([
+export const datePickerCalendarColumnClasses = 'flex min-h-0 min-w-0 flex-1 flex-col'
+
+export const datePickerCalendarClasses = [
+    'brutx-calendar min-h-28 flex-1 overflow-y-auto bg-brutal-bg text-brutal-fg',
+    'p-2 sm:p-3 group-data-[brutx-calendar-compact]/date-popover:py-1',
+].join(' ')
+
+export const datePickerCalendarPanelVariants = cva([
     datePickerPanelVariants(),
     'max-h-[calc(var(--reka-popover-content-available-height)-var(--brutx-calendar-popper-gutter,0px))] min-h-0 overflow-y-auto',
 ])
@@ -162,7 +175,8 @@ export const datePickerShortcutVariants = cva(
 )
 
 export const datePickerFooterVariants = cva([
-    'flex flex-wrap items-center justify-end gap-2 px-2 py-3',
+    'flex shrink-0 flex-wrap items-center justify-end gap-2 px-2 py-3',
+    'group-data-[brutx-calendar-compact]/date-popover:py-1',
     '[&>button]:px-2',
     'border-t-3 border-brutal',
 ])

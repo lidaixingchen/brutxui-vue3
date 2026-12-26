@@ -1,4 +1,5 @@
 import { computed, nextTick, readonly, ref, watch } from 'vue'
+import { revealCalendarFocus } from './calendar-focus'
 import { clampDateToBounds } from './date-picker-utils'
 
 interface YearBounds {
@@ -14,7 +15,8 @@ export function focusCalendarGrid(event: Event) {
     const entry = event.target.querySelector<HTMLElement>(GRID_ENTRY)
     if (!entry) return
     event.preventDefault()
-    entry.focus()
+    entry.focus({ preventScroll: true })
+    revealCalendarFocus(entry)
 }
 
 export function useYearPage(

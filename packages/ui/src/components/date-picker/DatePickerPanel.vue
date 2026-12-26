@@ -3,7 +3,11 @@ import { computed } from 'vue'
 import { cn } from '@/lib/utils'
 import { calendarDayProps } from '@/lib/calendar-day-variants'
 import { useLocale } from '@/composables/useLocale'
-import { datePickerPanelVariants } from './date-picker-variants'
+import {
+    datePickerCalendarClasses,
+    datePickerCalendarColumnClasses,
+    datePickerCalendarPanelVariants,
+} from './date-picker-variants'
 import { type DatePickerShortcut } from './types'
 import DatePickerShortcuts from './DatePickerShortcuts.vue'
 import DatePickerPanelFooter from './DatePickerPanelFooter.vue'
@@ -43,7 +47,7 @@ const resolvedAriaLabel = computed(() => props.ariaLabel ?? t('datePicker.placeh
 const resolvedClearLabel = computed(() => t('datePicker.clear'))
 const resolvedConfirmLabel = computed(() => t('datePicker.confirm'))
 
-const panelClasses = computed(() => cn(datePickerPanelVariants()))
+const panelClasses = computed(() => cn(datePickerCalendarPanelVariants()))
 
 // v-calendar first-day-of-week 取值 1-7（1=周日，2=周一）：
 // 此处 2 与 WeekPicker 默认 weekStartsOn=1（周一）语义一致
@@ -72,8 +76,6 @@ const selectAttribute = computed(() => ({
         contentClass: 'brutal-selected-content',
     },
 }))
-
-const rootClasses = computed(() => cn('brutx-calendar', 'p-2 sm:p-3', 'bg-brutal-bg text-brutal-fg'))
 </script>
 
 <template>
@@ -87,8 +89,8 @@ const rootClasses = computed(() => cn('brutx-calendar', 'p-2 sm:p-3', 'bg-brutal
             @select="handleUpdate"
         />
 
-        <div class="flex min-w-0 grow flex-col">
-            <div :class="rootClasses">
+        <div :class="datePickerCalendarColumnClasses">
+            <div :class="datePickerCalendarClasses">
                 <CalendarComponent
                     :model-value="modelValue"
                     mode="date"

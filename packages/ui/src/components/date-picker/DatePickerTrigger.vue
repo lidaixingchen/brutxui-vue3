@@ -40,7 +40,6 @@ const emit = defineEmits<{
 
 const { t } = useLocale()
 const { triggerElement } = injectPopoverRootContext()
-const element = computed(() => triggerElement.value)
 const interactive = computed(() => !props.field.disabled && !props.field.readonly)
 const showClear = computed(() => !!props.field.clearable && props.hasValue && interactive.value)
 const controlClasses = computed(() =>
@@ -68,10 +67,8 @@ const smallIconClasses = computed(() => iconSizeVariants({ size: props.field.siz
 
 function clear(event: MouseEvent) {
     emit('clear', event)
-    void nextTick(() => element.value?.focus({ preventScroll: true }))
+    void nextTick(() => triggerElement.value?.focus({ preventScroll: true }))
 }
-
-defineExpose({ element })
 </script>
 
 <template>

@@ -5,9 +5,8 @@ import DatePickerTrigger from './DatePickerTrigger.vue'
 import { formatDate } from '@/lib/date'
 import { useLocale } from '@/composables/useLocale'
 import { useDatePicker } from '@/composables/useDatePicker'
-import PopoverContent from '../popover/PopoverContent.vue'
+import DatePickerContent from './DatePickerContent.vue'
 import MonthPickerPanel from './MonthPickerPanel.vue'
-import { focusCalendarGrid } from './calendar-page'
 import { useDatePickerPanelEvents } from './date-picker-utils'
 import { type MonthPickerEmits, type MonthPickerProps } from './types'
 
@@ -79,12 +78,7 @@ defineExpose({ open })
         >
             {{ formattedDisplay || resolvedPlaceholder }}
         </DatePickerTrigger>
-        <PopoverContent
-            class="w-auto p-0 border-none shadow-none bg-transparent"
-            align="start"
-            :title="resolvedAriaLabel"
-            @open-auto-focus="focusCalendarGrid"
-        >
+        <DatePickerContent kind="grid" :title="resolvedAriaLabel">
             <MonthPickerPanel
                 :model-value="displayValue"
                 :min-date="minDate"
@@ -95,6 +89,6 @@ defineExpose({ open })
                 @confirm="handlePanelConfirm"
                 @clear="onPanelClear"
             />
-        </PopoverContent>
+        </DatePickerContent>
     </PopoverRoot>
 </template>

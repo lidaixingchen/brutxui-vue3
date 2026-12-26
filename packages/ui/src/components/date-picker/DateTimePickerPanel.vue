@@ -3,7 +3,12 @@ import { computed, provide } from 'vue'
 import { cn } from '@/lib/utils'
 import { calendarDayProps } from '@/lib/calendar-day-variants'
 import { useLocale } from '@/composables/useLocale'
-import { dateTimePickerPanelVariants, datePickerFooterVariants } from './date-picker-variants'
+import {
+    datePickerCalendarClasses,
+    datePickerCalendarColumnClasses,
+    datePickerCalendarPanelVariants,
+    datePickerFooterVariants,
+} from './date-picker-variants'
 import { type DatePickerShortcut } from './types'
 import DatePickerShortcuts from './DatePickerShortcuts.vue'
 import { isDateWithinBounds, timeOptionAvailabilityKey, withLocalTime } from './date-picker-utils'
@@ -49,7 +54,7 @@ const resolvedAriaLabel = computed(() => props.ariaLabel ?? t('datePicker.dateTi
 const resolvedClearLabel = computed(() => t('datePicker.clear'))
 const resolvedConfirmLabel = computed(() => t('datePicker.confirm'))
 
-const panelClasses = computed(() => cn(dateTimePickerPanelVariants()))
+const panelClasses = computed(() => cn(datePickerCalendarPanelVariants()))
 
 // 合并后的结果收敛到 [minDate, maxDate]：日历禁用日期但时间部分可能绕过边界。
 // 天粒度边界（maxDate 时分秒为 00:00）时按"日"钳制：仅日期跨界才收敛到边界日，
@@ -134,8 +139,7 @@ const selectAttribute = computed(() => ({
     },
 }))
 
-const rootClasses = computed(() => cn('brutx-calendar', 'p-2 sm:p-3', 'bg-brutal-bg text-brutal-fg'))
-const footerClasses = cn(datePickerFooterVariants(), 'shrink-0')
+const footerClasses = datePickerFooterVariants()
 </script>
 
 <template>
@@ -149,8 +153,8 @@ const footerClasses = cn(datePickerFooterVariants(), 'shrink-0')
             @select="handleCalendarUpdate"
         />
 
-        <div class="flex min-h-0 min-w-0 flex-1 flex-col">
-            <div :class="rootClasses" class="min-h-28 flex-1 overflow-y-auto">
+        <div :class="datePickerCalendarColumnClasses">
+            <div :class="datePickerCalendarClasses">
                 <CalendarComponent
                     :model-value="modelValue"
                     mode="date"

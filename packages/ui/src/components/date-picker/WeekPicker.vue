@@ -5,9 +5,8 @@ import DatePickerTrigger from './DatePickerTrigger.vue'
 import { formatDate } from '@/lib/date'
 import { useLocale } from '@/composables/useLocale'
 import { useDatePicker } from '@/composables/useDatePicker'
-import PopoverContent from '../popover/PopoverContent.vue'
+import DatePickerContent from './DatePickerContent.vue'
 import WeekPickerPanel from './WeekPickerPanel.vue'
-import { focusCalendarPanel } from './calendar-focus'
 import { useDatePickerPanelEvents } from './date-picker-utils'
 import { type WeekPickerEmits, type WeekPickerProps } from './types'
 
@@ -81,12 +80,7 @@ defineExpose({ open })
         >
             {{ formattedDisplay || resolvedPlaceholder }}
         </DatePickerTrigger>
-        <PopoverContent
-            class="w-auto p-0 border-none shadow-none bg-transparent"
-            align="start"
-            :title="resolvedAriaLabel"
-            @open-auto-focus="focusCalendarPanel"
-        >
+        <DatePickerContent :title="resolvedAriaLabel">
             <WeekPickerPanel
                 :model-value="displayValue"
                 :week-starts-on="weekStartsOn"
@@ -99,6 +93,6 @@ defineExpose({ open })
                 @confirm="handlePanelConfirm"
                 @clear="onPanelClear"
             />
-        </PopoverContent>
+        </DatePickerContent>
     </PopoverRoot>
 </template>

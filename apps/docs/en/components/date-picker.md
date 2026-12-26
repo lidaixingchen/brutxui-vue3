@@ -409,6 +409,8 @@ const date = ref(null)
 
 Opening a calendar focuses an available shortcut first, then the selected or default available date if there are no available shortcuts. If you move focus while the calendar loads, focus stays on the control you chose. Month and year pickers open with focus on an available grid cell.
 
+On short screens, the panel can overlap the trigger. The calendar scrolls separately to make room for time controls and footer actions. When you rotate the screen or resize the window, the panel scrolls the focused option into view.
+
 | Key | Action |
 |------|------|
 | `Enter` / `Space` | Open the panel, activate a focused month navigation button or select the focused month or year |

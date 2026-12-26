@@ -1,0 +1,69 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { injectPopoverRootContext } from 'reka-ui'
+import { getResizeObserverCtor } from '@/lib/env'
+import { observeViewportResize } from '@/lib/overlay-layer'
+import PopoverContent from '../popover/PopoverContent.vue'
+import { focusCalendarPanel, revealCalendarFocus } from './calendar-focus'
+import { focusCalendarGrid } from './calendar-page'
+import { datePickerContentVariants } from './date-picker-variants'
+
+// 日期需要表头和多行日期，时间面板还需要时间栏和操作区。
+const MIN_HEIGHT_REM = {
+    grid: 12,
+    calendar: 14,
+    datetime: 20,
+} as const
+
+const props = withDefaults(defineProps<{
+    kind?: keyof typeof MIN_HEIGHT_REM
+}>(), {
+    kind: 'calendar',
+})
+
+const context = injectPopoverRootContext()
+const prioritizePanel = ref(false)
+const classes = computed(() => datePickerContentVariants({ withCalendar: props.kind !== 'grid' }))
+
+watch([context.open, context.triggerElement], ([open, trigger], _, onCleanup) => {
+    const view = trigger?.ownerDocument.defaultView
+    if (!open || !trigger || !view) return
+    const measure = () => {
+        const doc = trigger.ownerDocument
+        const rem = Number.parseFloat(view.getComputedStyle(doc.documentElement).fontSize)
+        const height = view.visualViewport?.height ?? view.innerHeight
+        // 单侧空间不足时允许面板覆盖触发器，浮层原语负责在视口内选边和避让。
+        prioritizePanel.value = (height - trigger.offsetHeight) / 2 < MIN_HEIGHT_REM[props.kind] * rem
+        const active = doc.activeElement
+        if (active instanceof HTMLElement && doc.getElementById(context.contentId)?.contains(active)) {
+            revealCalendarFocus(active)
+        }
+    }
+    measure()
+    const stopResize = observeViewportResize(trigger, measure)
+    const ResizeObserver = getResizeObserverCtor()
+    const observer = ResizeObserver && new ResizeObserver(measure)
+    observer?.observe(trigger)
+    onCleanup(() => {
+        stopResize()
+        observer?.disconnect()
+    })
+}, { flush: 'post' })
+
+function focusPanel(event: Event) {
+    if (props.kind === 'grid') focusCalendarGrid(event)
+    else focusCalendarPanel(event)
+}
+</script>
+
+<template>
+    <PopoverContent
+        :class="classes"
+        :data-brutx-calendar-compact="prioritizePanel || undefined"
+        align="start"
+        :prioritize-position="prioritizePanel"
+        @open-auto-focus="focusPanel"
+    >
+        <slot />
+    </PopoverContent>
+</template>

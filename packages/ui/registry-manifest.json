@@ -513,6 +513,7 @@
       "CalendarComponent.vue",
       "CalendarNavigation.vue",
       "DatePicker.vue",
+      "DatePickerContent.vue",
       "DatePickerGrid.vue",
       "DatePickerPanel.vue",
       "DatePickerPanelFooter.vue",

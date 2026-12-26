@@ -3,7 +3,11 @@ import { computed, ref, useTemplateRef, watch } from 'vue'
 import { cn } from '@/lib/utils'
 import { calendarDayProps } from '@/lib/calendar-day-variants'
 import { useLocale } from '@/composables/useLocale'
-import { datePickerPanelVariants } from './date-picker-variants'
+import {
+    datePickerCalendarClasses,
+    datePickerCalendarColumnClasses,
+    datePickerCalendarPanelVariants,
+} from './date-picker-variants'
 import { type DatePickerRangeShortcut, type DateRange } from './types'
 import { isDateWithinBounds, resolveRangeShortcutValue } from './date-picker-utils'
 import DatePickerShortcutList from './DatePickerShortcutList.vue'
@@ -46,7 +50,7 @@ const resolvedAriaLabel = computed(() => props.ariaLabel ?? t('datePicker.rangeL
 const resolvedClearLabel = computed(() => t('datePicker.clear'))
 const resolvedConfirmLabel = computed(() => t('datePicker.confirm'))
 
-const panelClasses = computed(() => cn(datePickerPanelVariants()))
+const panelClasses = computed(() => cn(datePickerCalendarPanelVariants()))
 
 const vCalendarModelValue = computed<CalendarRange | null>(() => {
     if (!props.modelValue || props.modelValue.length !== 2) return null
@@ -207,8 +211,6 @@ const dragAttribute = computed(() => ({
         contentClass: 'brutal-range-content',
     },
 }))
-
-const rootClasses = computed(() => cn('brutx-calendar', 'p-2 sm:p-3', 'bg-brutal-bg text-brutal-fg'))
 </script>
 
 <template>
@@ -220,8 +222,8 @@ const rootClasses = computed(() => cn('brutx-calendar', 'p-2 sm:p-3', 'bg-brutal
             :max-date="maxDate"
         />
 
-        <div class="flex min-w-0 grow flex-col">
-            <div :class="rootClasses">
+        <div :class="datePickerCalendarColumnClasses">
+            <div :class="datePickerCalendarClasses">
                 <CalendarComponent
                     ref="calendar"
                     :model-value="calendarModelValue"

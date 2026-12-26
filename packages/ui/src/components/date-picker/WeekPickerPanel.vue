@@ -8,7 +8,11 @@ import { useLocale } from '@/composables/useLocale'
 import { zhCN } from '@/locales/zh-CN'
 import { getWeekStartDate } from '@/lib/date'
 import { handleCalendarHeaderKeydown, hideDepartingCalendarPages, useCalendarHeaderLabels } from '@/lib/calendar-header'
-import { datePickerPanelVariants } from './date-picker-variants'
+import {
+    datePickerCalendarClasses,
+    datePickerCalendarColumnClasses,
+    datePickerCalendarPanelVariants,
+} from './date-picker-variants'
 import { type DatePickerShortcut } from './types'
 import DatePickerShortcuts from './DatePickerShortcuts.vue'
 import DatePickerPanelFooter from './DatePickerPanelFooter.vue'
@@ -61,7 +65,7 @@ const resolvedAriaLabel = computed(() => props.ariaLabel ?? t('datePicker.weekPl
 const resolvedClearLabel = computed(() => t('datePicker.clear'))
 const resolvedConfirmLabel = computed(() => t('datePicker.confirm'))
 
-const panelClasses = computed(() => cn(datePickerPanelVariants()))
+const panelClasses = computed(() => cn(datePickerCalendarPanelVariants()))
 
 const vCalendarFirstDayOfWeek = computed<1 | 2>(() => (props.weekStartsOn === 0 ? 1 : 2))
 
@@ -104,8 +108,6 @@ function handleClear() {
     emit('clear')
     emit('update:modelValue', null)
 }
-
-const rootClasses = computed(() => cn('brutx-calendar', 'p-2 sm:p-3', 'bg-brutal-bg text-brutal-fg'))
 </script>
 
 <template>
@@ -120,8 +122,8 @@ const rootClasses = computed(() => cn('brutx-calendar', 'p-2 sm:p-3', 'bg-brutal
             @select="handleUpdate"
         />
 
-        <div class="flex min-w-0 grow flex-col">
-            <div ref="calendarRoot" :class="rootClasses">
+        <div :class="datePickerCalendarColumnClasses">
+            <div ref="calendarRoot" :class="datePickerCalendarClasses">
                 <DatePicker
                     :model-value="modelValue"
                     :locale="datePickerLocale"

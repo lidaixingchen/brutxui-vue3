@@ -5,8 +5,7 @@ import DatePickerTrigger from './DatePickerTrigger.vue'
 import { useLocale } from '@/composables/useLocale'
 import { useDatePickerSelection } from '@/composables/useDatePickerSelection'
 import { formatDate } from '@/lib/date'
-import PopoverContent from '../popover/PopoverContent.vue'
-import { focusCalendarPanel } from './calendar-focus'
+import DatePickerContent from './DatePickerContent.vue'
 import { useDatePickerPanelEvents } from './date-picker-utils'
 import DatePickerRangePanel from './DatePickerRangePanel.vue'
 import { type DatePickerRangeEmits, type DatePickerRangeProps, type DateRange } from './types'
@@ -94,12 +93,7 @@ const hasValue = computed(() => Boolean(props.modelValue && props.modelValue.len
                 </span>
             </span>
         </DatePickerTrigger>
-        <PopoverContent
-            class="w-auto p-0 border-none shadow-none bg-transparent"
-            align="start"
-            :title="resolvedAriaLabel"
-            @open-auto-focus="focusCalendarPanel"
-        >
+        <DatePickerContent :title="resolvedAriaLabel">
             <DatePickerRangePanel
                 :model-value="displayValue"
                 :min-date="minDate"
@@ -111,6 +105,6 @@ const hasValue = computed(() => Boolean(props.modelValue && props.modelValue.len
                 @confirm="handlePanelConfirm"
                 @clear="onPanelClear"
             />
-        </PopoverContent>
+        </DatePickerContent>
     </PopoverRoot>
 </template>

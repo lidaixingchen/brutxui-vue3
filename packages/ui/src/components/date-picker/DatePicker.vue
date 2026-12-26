@@ -4,8 +4,7 @@ import { PopoverRoot } from 'reka-ui'
 import DatePickerTrigger from './DatePickerTrigger.vue'
 import { formatDate } from '@/lib/date'
 import { useLocale } from '@/composables/useLocale'
-import PopoverContent from '../popover/PopoverContent.vue'
-import { focusCalendarPanel } from './calendar-focus'
+import DatePickerContent from './DatePickerContent.vue'
 import { useDatePickerPanelEvents } from './date-picker-utils'
 import DatePickerPanel from './DatePickerPanel.vue'
 import { type DatePickerEmits, type DatePickerProps } from './types'
@@ -93,13 +92,7 @@ defineExpose({ open })
         >
             {{ formattedDisplay || resolvedPlaceholder }}
         </DatePickerTrigger>
-        <PopoverContent
-            class="w-auto p-0 border-none shadow-none bg-transparent"
-            align="start"
-            :title="resolvedPanelAriaLabel"
-            :aria-labelledby="resolvedAriaLabelledby"
-            @open-auto-focus="focusCalendarPanel"
-        >
+        <DatePickerContent :title="resolvedPanelAriaLabel" :aria-labelledby="resolvedAriaLabelledby">
             <DatePickerPanel
                 :model-value="displayValue"
                 :min-date="minDate"
@@ -111,6 +104,6 @@ defineExpose({ open })
                 @confirm="handlePanelConfirm"
                 @clear="onPanelClear"
             />
-        </PopoverContent>
+        </DatePickerContent>
     </PopoverRoot>
 </template>
