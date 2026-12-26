@@ -1,3 +1,4 @@
+import { buttonAttributes } from '../api-native-attributes'
 import type { ApiContent } from '../api-types'
 
 const content = {
@@ -5,6 +6,7 @@ const content = {
     members: {
         Button: {
             props: {
+                ...buttonAttributes,
                 class: {
                     zh: '合并到按钮根元素上的补充 CSS 类名。',
                     en: 'Additional CSS classes merged into the button root element.',

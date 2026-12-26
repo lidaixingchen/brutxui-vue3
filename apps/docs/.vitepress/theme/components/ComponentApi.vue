@@ -4,7 +4,7 @@ import { Search } from '@lucide/vue'
 import { Button, Input, Select, SelectContent, SelectItem, SelectTrigger } from 'brutx-ui-vue'
 import { SelectValue } from 'reka-ui'
 import { getApiComponentAnchors, getApiFactoryInstanceLabel, getApiKindTableAnchorId, getApiMemberAnchorId, getApiMemberTypeAnchorId } from '../../api-member-search'
-import { API_KINDS, type ApiGroup, type ApiKind } from '../../api-types'
+import { API_KINDS, type ApiGroup, type ApiKind, type ApiMember } from '../../api-types'
 import { API_ANCHOR_NAVIGATION_EVENT } from '../lib/api-anchor-navigation'
 import ComponentApiMember from './ComponentApiMember.vue'
 import ComponentName from './ComponentName.vue'
@@ -18,6 +18,8 @@ import {
 } from './component-api-view'
 
 type ApiSelection = ApiKind | 'all'
+const NATIVE_GROUPS = ['html', 'aria', 'events'] as const
+type NativeGroup = typeof NATIVE_GROUPS[number]
 type CopyState = 'idle' | 'copied' | 'failed'
 
 interface ComponentApiLabels {
@@ -29,6 +31,7 @@ interface ComponentApiLabels {
     kindFilter: string
     kinds: Record<ApiSelection, string>
     matchCount: string
+    nativeGroups: Record<NativeGroup, string>
     nameColumn: string
     descriptionColumn: string
     typeColumn: string
@@ -64,6 +67,7 @@ const categoryFilter = ref<HTMLElement | null>(null)
 const searchQuery = ref('')
 const activeKind = ref<ApiSelection>('all')
 const selectedComponentId = ref('all')
+const nativeGroupStates = ref(new Map<string, boolean>())
 const collapsedSections = ref(new Set<string>())
 const copyStates = ref<Record<string, CopyState>>({})
 const isHydrated = ref(false)
@@ -116,6 +120,23 @@ const showSearchEmpty = computed(() => hasMembersInScope.value && searchQuery.va
 const showKindEmpty = computed(() => hasMembersInScope.value && !showSearchEmpty.value && visibleMembers.value.length === 0)
 const showComponentName = computed(() => props.data.components.length > 1)
 
+function getNativeGroup(member: ApiMember): NativeGroup | undefined {
+    if (member.kind !== 'props' || member.origin !== 'fallthrough') return
+    if (member.name.startsWith('aria-')) return 'aria'
+    if (/^on[A-Z]/.test(member.name)) return 'events'
+    return 'html'
+}
+
+function isNativeGroupOpen(id: string) {
+    return nativeGroupStates.value.get(id) ?? !!searchQuery.value.trim()
+}
+
+function syncNativeGroup(event: Event) {
+    const details = event.currentTarget as HTMLDetailsElement
+    const id = details.dataset.nativeGroup
+    if (id) nativeGroupStates.value.set(id, details.open)
+}
+
 const componentSections = computed(() => scopedComponents.value.map(component => {
     const kinds = API_KINDS.map(kind => {
         const sectionId = getApiKindAnchorId(component, kind, props.instance)
@@ -124,11 +145,17 @@ const componentSections = computed(() => scopedComponents.value.map(component =>
             item.member.kind === kind &&
             (activeKind.value === 'all' || activeKind.value === kind),
         )
+        const groups = [undefined, ...NATIVE_GROUPS].map(native => ({
+            id: native ? `${sectionId}-${native}` : sectionId,
+            native,
+            members: members.filter(item => getNativeGroup(item.member) === native),
+        })).filter(group => group.members.length > 0)
         return {
             kind,
             sectionId,
             tableId: getApiKindTableAnchorId(sectionId),
             members,
+            groups,
         }
     }).filter(section => section.members.length > 0)
 
@@ -152,6 +179,7 @@ function getLabels(locale: ApiGroup['locale']): ComponentApiLabels {
             kindFilter: 'Filter by category',
             kinds: { all: 'All', props: 'Props', events: 'Events', slots: 'Slots', exposes: 'Exposes' },
             matchCount: '{count} matching API members',
+            nativeGroups: { html: 'HTML attributes', aria: 'ARIA attributes', events: 'Native events' },
             nameColumn: 'Name',
             descriptionColumn: 'Description',
             typeColumn: 'Type',
@@ -175,6 +203,7 @@ function getLabels(locale: ApiGroup['locale']): ComponentApiLabels {
         kindFilter: '按分类筛选',
         kinds: { all: '全部', props: '属性', events: '事件', slots: '插槽', exposes: '暴露成员' },
         matchCount: '匹配 {count} 项 API 成员',
+        nativeGroups: { html: 'HTML 属性', aria: 'ARIA 属性', events: '原生事件' },
         nameColumn: '名称',
         descriptionColumn: '说明',
         typeColumn: '类型',
@@ -344,10 +373,16 @@ function revealHashTarget(): boolean {
     resetFilters()
     collapsedSections.value = new Set()
 
-    void nextTick(() => {
+    void nextTick(async () => {
         if (pendingHashTarget !== targetId) return
-        pendingHashTarget = ''
         const target = document.getElementById(targetId)
+        const nativeGroup = target?.closest<HTMLElement>('[data-native-group]')?.dataset.nativeGroup
+        if (nativeGroup) {
+            nativeGroupStates.value.set(nativeGroup, true)
+            await nextTick()
+            if (pendingHashTarget !== targetId) return
+        }
+        pendingHashTarget = ''
         if (!target) return
 
         let ancestor: HTMLElement | null = target
@@ -365,6 +400,7 @@ function revealHashTarget(): boolean {
 }
 
 function resetPageState() {
+    nativeGroupStates.value.clear()
     for (const details of rootElement.value?.querySelectorAll<HTMLDetailsElement>('details[open]') ?? []) {
         details.open = false
     }
@@ -386,6 +422,8 @@ watch(
     () => [props.name, props.data, props.data.id, props.data.locale, props.subcomponent, props.defaultTab, props.instance] as const,
     resetPageState,
 )
+
+watch(searchQuery, () => nativeGroupStates.value.clear())
 
 watch(selectedComponentId, () => {
     if (activeKind.value !== 'all' && !availableKinds.value.includes(activeKind.value)) activeKind.value = 'all'
@@ -500,36 +538,52 @@ const HASH_TARGET_SCROLL_THRESHOLD_PX = 4
                             </span>
                             <span v-if="isHydrated" aria-hidden="true">{{ isSectionExpanded(kindSection.sectionId) ? '−' : '+' }}</span>
                         </Button>
-                        <table
-                            v-show="isSectionExpanded(kindSection.sectionId)"
-                            :id="kindSection.tableId"
-                            :class="['component-api-table w-full text-left', kindSection.kind === 'props' ? 'component-api-table--props' : 'component-api-table--members']"
-                        >
-                            <caption class="sr-only">{{ section.component.name }} — {{ labels.kinds[kindSection.kind] }}</caption>
-                            <thead class="bg-brutal-muted text-sm font-bold">
-                                <tr>
-                                    <th scope="col">{{ labels.nameColumn }}</th>
-                                    <th scope="col">{{ kindSection.kind === 'props' ? labels.typeColumn : labels.signatureColumn }}</th>
-                                    <th v-if="kindSection.kind === 'props'" scope="col">{{ labels.defaultColumn }}</th>
-                                    <th scope="col">{{ labels.descriptionColumn }}</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <ComponentApiMember
-                                    v-for="item in kindSection.members"
-                                    :key="item.anchorId"
-                                    :member="item.member"
-                                    :locale="props.data.locale"
-                                    :anchor-id="item.anchorId"
-                                    :type-id="getApiMemberTypeAnchorId(item.anchorId)"
-                                    :name-copy-state="copyStates[item.anchorId + '-name'] || 'idle'"
-                                    :type-copy-state="copyStates[item.anchorId + '-type-copy'] || 'idle'"
-                                    :labels="memberLabels"
-                                    :interactive="isHydrated"
-                                    @copy="copyToClipboard"
-                                />
-                            </tbody>
-                        </table>
+                        <div v-show="isSectionExpanded(kindSection.sectionId)" :id="kindSection.tableId">
+                            <component
+                                :is="group.native ? 'details' : 'div'"
+                                v-for="group in kindSection.groups"
+                                :key="group.id"
+                                :data-native-group="group.native ? group.id : undefined"
+                                :open="group.native && isNativeGroupOpen(group.id) ? true : undefined"
+                                @toggle="syncNativeGroup"
+                            >
+                                <summary
+                                    v-if="group.native"
+                                    class="component-api-native cursor-pointer border-t-2 border-brutal bg-brutal-muted px-4 py-3 font-black text-brutal-fg hover:bg-brutal-accent hover:text-brutal-accent-foreground sm:px-5"
+                                >
+                                    {{ labels.nativeGroups[group.native] }}
+                                    <span class="ms-1 font-mono text-xs font-bold">{{ group.members.length }}</span>
+                                </summary>
+                                <table
+                                    :class="['component-api-table w-full text-left', kindSection.kind === 'props' ? 'component-api-table--props' : 'component-api-table--members']"
+                                >
+                                    <caption class="sr-only">{{ section.component.name }} — {{ group.native ? labels.nativeGroups[group.native] : labels.kinds[kindSection.kind] }}</caption>
+                                    <thead class="bg-brutal-muted text-sm font-bold">
+                                        <tr>
+                                            <th scope="col">{{ labels.nameColumn }}</th>
+                                            <th scope="col">{{ kindSection.kind === 'props' ? labels.typeColumn : labels.signatureColumn }}</th>
+                                            <th v-if="kindSection.kind === 'props'" scope="col">{{ labels.defaultColumn }}</th>
+                                            <th scope="col">{{ labels.descriptionColumn }}</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <ComponentApiMember
+                                            v-for="item in group.members"
+                                            :key="item.anchorId"
+                                            :member="item.member"
+                                            :locale="props.data.locale"
+                                            :anchor-id="item.anchorId"
+                                            :type-id="getApiMemberTypeAnchorId(item.anchorId)"
+                                            :name-copy-state="copyStates[item.anchorId + '-name'] || 'idle'"
+                                            :type-copy-state="copyStates[item.anchorId + '-type-copy'] || 'idle'"
+                                            :labels="memberLabels"
+                                            :interactive="isHydrated && (!group.native || isNativeGroupOpen(group.id))"
+                                            @copy="copyToClipboard"
+                                        />
+                                    </tbody>
+                                </table>
+                            </component>
+                        </div>
                     </section>
                 </section>
             </div>
@@ -626,6 +680,11 @@ const HASH_TARGET_SCROLL_THRESHOLD_PX = 4
 .component-api-root :deep(.component-api-select-trigger),
 .component-api-root :deep(.component-api-select-trigger:hover) {
     --tw-shadow: 0 0 transparent !important;
+}
+
+.component-api-native:focus-visible {
+    outline: var(--brutal-border-width) solid var(--brutal-ring);
+    outline-offset: calc(-1 * var(--brutal-border-width));
 }
 
 .component-api-table {

@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { cloneVNode, Comment, computed, defineComponent, Fragment, h, useId, type VNode } from 'vue'
+import { cloneVNode, Comment, computed, defineComponent, Fragment, h, useId, type ButtonHTMLAttributes, type VNode } from 'vue'
 import type { PopoverTriggerProps as RekaPopoverTriggerProps } from 'reka-ui'
 import { injectPopoverRootContext, PopoverTrigger as PopoverTriggerPrimitive, Primitive } from 'reka-ui'
 
-interface PopoverTriggerProps extends RekaPopoverTriggerProps {
+interface PopoverTriggerProps extends RekaPopoverTriggerProps, /* @vue-ignore */ ButtonHTMLAttributes {
     /** 触发器 ID，同时用于弹出内容的名称引用。 */
     id?: string
 }

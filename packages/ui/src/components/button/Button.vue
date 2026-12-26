@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, onUpdated, ref, watch } from 'vue'
+import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, onUpdated, ref, watch, type ButtonHTMLAttributes } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 import { Loader2 } from '@lucide/vue'
@@ -16,7 +16,7 @@ type ButtonVariantProps = VariantProps<typeof buttonVariants>
 type ButtonGlitchSpeed = NonNullable<ButtonVariantProps['glitchSpeed']>
 type ButtonGlitchDirection = NonNullable<ButtonVariantProps['glitchDirection']>
 
-interface ButtonProps {
+interface ButtonProps extends /* @vue-ignore */ Omit<ButtonHTMLAttributes, 'class' | 'disabled' | 'type'> {
     /** 按钮的主视觉变体，控制配色和交互状态样式 */
     variant?: NonNullable<ButtonVariantProps['variant']>
     /** 文字按钮的最小高度和内边距。`icon` 用于方形图标按钮。 */

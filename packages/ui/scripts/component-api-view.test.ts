@@ -121,6 +121,90 @@ describe('ComponentApi 展示', () => {
         expect(html).not.toContain('href="javascript:alert(1)"')
     })
 
+    it('原生属性默认收起，搜索与成员锚点可直接展开', async () => {
+        const data = structuredClone(apiData)
+        const component = data.components[0]
+        const original = component.members[0]
+        const name = 'aria-labelledby'
+        const id = apiMemberId(component.id, 'props', name)
+        component.members.push({
+            ...original,
+            id,
+            name,
+            origin: 'fallthrough',
+            description: '引用提供无障碍名称的元素。',
+        })
+        for (const attribute of ['onClick', 'autofocus']) {
+            component.members.push({
+                ...original,
+                id: apiMemberId(component.id, 'props', attribute),
+                name: attribute,
+                origin: 'fallthrough',
+            })
+        }
+        const props = { name: 'button', data }
+        const html = await renderToString(createSSRApp(ComponentApi, props))
+        expect(html).toContain(`id="${id}"`)
+        expect(html).toContain('ARIA 属性')
+        expect(html).toContain('原生事件')
+        expect(html).toContain('HTML 属性')
+        const originalUrl = window.location.href
+        const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+        const wrapper = mount(ComponentApi, { props, attachTo: document.body })
+        try {
+            await nextTick()
+            const group = () => wrapper.get(`#${id}`).element.closest('details')
+            expect(group()?.open).toBe(false)
+            expect(group()?.querySelector('button')).toBeNull()
+            expect(wrapper.get(`#${original.id}`).element.closest('details')).toBeNull()
+            const native = group()!
+            native.open = true
+            native.dispatchEvent(new Event('toggle'))
+            await nextTick()
+            expect(native.querySelectorAll('button')).toHaveLength(1)
+            const details = native.querySelector('details')!
+            details.open = true
+            details.dispatchEvent(new Event('toggle'))
+            await nextTick()
+            expect(native.querySelectorAll('button')).toHaveLength(2)
+            native.open = false
+            native.dispatchEvent(new Event('toggle'))
+            await nextTick()
+            expect(native.querySelector('button')).toBeNull()
+            const input = wrapper.get('input[type="search"]')
+            await input.setValue(name)
+            expect(group()?.open).toBe(true)
+            expect(group()?.querySelector('button')).not.toBeNull()
+            expect(wrapper.find(`#${original.id}`).exists()).toBe(false)
+            const matches = group()!
+            matches.open = false
+            matches.dispatchEvent(new Event('toggle'))
+            await nextTick()
+            expect(matches.querySelector('button')).toBeNull()
+            await input.setValue('aria-label')
+            expect(group()?.open).toBe(true)
+            await input.setValue('')
+            expect(group()?.open).toBe(false)
+            window.history.replaceState(null, '', `#${id}`)
+            window.dispatchEvent(new Event('hashchange'))
+            await nextTick()
+            await nextTick()
+            expect(group()?.open).toBe(true)
+            expect(group()?.querySelector('button')).not.toBeNull()
+            expect(document.activeElement?.id).toBe(id)
+            const typeId = `${id}-type`
+            window.history.replaceState(null, '', `#${typeId}`)
+            window.dispatchEvent(new Event('hashchange'))
+            await nextTick()
+            await nextTick()
+            expect(document.activeElement?.id).toBe(typeId)
+        } finally {
+            wrapper.unmount()
+            window.history.replaceState(null, '', originalUrl)
+            scrollTo.mockRestore()
+        }
+    })
+
     it('解析安全编码的成员锚点并优先显示目标分类', async () => {
         const originalUrl = window.location.href
         const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)

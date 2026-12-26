@@ -82,6 +82,16 @@ describe('Vue 组件 API 结构提取', () => {
         })
     })
 
+    it('提取原生透传属性时保留组件声明与原语配置的来源', () => {
+        const action = extract('AlertDialogAction', 'packages/ui/src/components/alert-dialog/AlertDialogAction.vue')
+        for (const name of ['form', 'onClick', 'aria-labelledby']) {
+            expect(member(action, 'props', name).origin).toBe('fallthrough')
+        }
+        for (const name of ['variant', 'class', 'asChild']) {
+            expect(member(action, 'props', name).origin).toBe('declared')
+        }
+    })
+
     it('提取 Button 别名联合值并静态解析常量默认值', () => {
         const button = extract('Button', 'packages/ui/src/components/button/Button.vue')
         const glitchSpeed = member(button, 'props', 'glitchSpeed')

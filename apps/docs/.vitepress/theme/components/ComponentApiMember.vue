@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { AlertCircle, Check, Copy } from '@lucide/vue'
 import { Button } from 'brutx-ui-vue'
 import { getApiMemberDisplayName } from '../../api-member-search'
@@ -39,12 +39,20 @@ const emit = defineEmits<{
     copy: [text: string, key: string]
 }>()
 
+const detailsOpen = ref(false)
+function syncDetails(event: Event) {
+    detailsOpen.value = (event.currentTarget as HTMLDetailsElement).open
+}
+
 const displayName = computed(() => getApiMemberDisplayName(props.member))
 const displayType = computed(() => props.member.type.displayText ?? props.member.type.text)
 const mainSourceUrl = computed(() => getApiSourceUrl(props.member.source))
 const mainSourceName = computed(() => getApiSourceFileName(props.member.source))
 const defaultMainValue = computed(() => getApiDefaultMainValue(props.member.default, props.labels.factoryInstance))
 const defaultFallback = computed(() => props.member.kind === 'props' ? props.member.default?.fallback : undefined)
+const hasDefaultDetails = computed(() => props.member.default && (
+    props.member.default.declaration.kind !== 'absent' || props.member.default.resolution || defaultFallback.value
+))
 const defaultRows = computed(() => getDefaultRows(props.member.default, props.labels))
 
 function copyLabel(defaultLabel: string, state: CopyState): string {
@@ -84,7 +92,7 @@ function getDefaultRows(defaultValue: ApiDefault | undefined, labels: ComponentA
 </script>
 
 <template>
-    <tr :id="anchorId" tabindex="-1" class="component-api-member-summary align-top focus-visible:ring-2 focus-visible:ring-brutal-ring focus-visible:ring-offset-2 focus-visible:ring-offset-brutal-bg focus-visible:outline-hidden">
+    <tr :id="anchorId" tabindex="-1" class="component-api-member-summary align-top">
         <td class="component-api-cell component-api-name-cell p-3 align-top" :data-label="locale === 'en' ? 'Name' : '名称'">
             <div class="component-api-name-line flex min-w-0 flex-wrap items-center gap-2">
                 <code class="component-api-member-name min-w-0 font-mono font-bold text-brutal-fg" :title="displayName">{{ displayName }}</code>
@@ -101,7 +109,7 @@ function getDefaultRows(defaultValue: ApiDefault | undefined, labels: ComponentA
                     <AlertCircle v-else-if="nameCopyState === 'failed'" class="h-4 w-4" aria-hidden="true" />
                     <Copy v-else class="h-4 w-4" aria-hidden="true" />
                 </Button>
-                <span class="sr-only" role="status" aria-live="polite">{{ nameCopyState === 'copied' ? labels.copied : nameCopyState === 'failed' ? labels.copyFailed : '' }}</span>
+                <span v-if="interactive" class="sr-only" role="status" aria-live="polite">{{ nameCopyState === 'copied' ? labels.copied : nameCopyState === 'failed' ? labels.copyFailed : '' }}</span>
             </div>
             <div v-if="member.required || member.nullable || member.readonly" class="mt-1 flex flex-wrap items-center gap-1.5">
                 <span v-if="member.required" class="border-2 border-brutal bg-brutal-destructive px-1.5 py-0.5 text-xs font-bold text-brutal-destructive-foreground">
@@ -116,7 +124,7 @@ function getDefaultRows(defaultValue: ApiDefault | undefined, labels: ComponentA
             </div>
         </td>
         <td class="component-api-cell component-api-type-cell p-3 align-top" :data-label="locale === 'en' ? 'Type' : '类型'">
-            <code tabindex="0" class="component-api-display-type min-w-0 font-mono text-sm text-brutal-fg focus-visible:ring-2 focus-visible:ring-brutal-ring focus-visible:ring-offset-2 focus-visible:ring-offset-brutal-bg focus-visible:outline-hidden">{{ displayType }}</code>
+            <code tabindex="0" class="component-api-display-type min-w-0 font-mono text-sm text-brutal-fg">{{ displayType }}</code>
         </td>
         <td v-if="member.kind === 'props'" class="component-api-cell component-api-default-cell p-3 align-top" :data-label="locale === 'en' ? 'Default' : '默认值'">
             <div class="min-w-0">
@@ -141,22 +149,22 @@ function getDefaultRows(defaultValue: ApiDefault | undefined, labels: ComponentA
     </tr>
     <tr class="component-api-member-details-row">
         <td :colspan="member.kind === 'props' ? 4 : 3" class="component-api-details-cell">
-            <details :id="typeId" class="component-api-details">
-                <summary class="component-api-details-summary cursor-pointer font-bold focus-visible:ring-2 focus-visible:ring-brutal-ring focus-visible:ring-offset-2 focus-visible:ring-offset-brutal-bg focus-visible:outline-hidden">
+            <details :id="typeId" tabindex="-1" class="component-api-details" @toggle="syncDetails">
+                <summary class="component-api-details-summary cursor-pointer font-bold">
                     {{ labels.details }}
                 </summary>
                 <div class="component-api-details-content grid gap-4 p-3">
                     <section class="min-w-0">
                         <div class="mb-1 flex items-center gap-2">
                             <h4 class="font-bold text-brutal-fg">{{ labels.rawType }}</h4>
-                            <Button v-if="interactive" size="icon" variant="ghost" class="h-6 w-6 shrink-0 shadow-none" :aria-label="copyLabel(labels.copyType, typeCopyState)" :title="copyLabel(labels.copyType, typeCopyState)" @click="emit('copy', member.type.text, anchorId + '-type-copy')">
+                            <Button v-if="interactive && detailsOpen" size="icon" variant="ghost" class="h-6 w-6 shrink-0 shadow-none" :aria-label="copyLabel(labels.copyType, typeCopyState)" :title="copyLabel(labels.copyType, typeCopyState)" @click="emit('copy', member.type.text, anchorId + '-type-copy')">
                                 <Check v-if="typeCopyState === 'copied'" class="h-4 w-4" aria-hidden="true" />
                                 <AlertCircle v-else-if="typeCopyState === 'failed'" class="h-4 w-4" aria-hidden="true" />
                                 <Copy v-else class="h-4 w-4" aria-hidden="true" />
                             </Button>
-                            <span class="sr-only" role="status" aria-live="polite">{{ typeCopyState === 'copied' ? labels.copied : typeCopyState === 'failed' ? labels.copyFailed : '' }}</span>
+                            <span v-if="interactive && detailsOpen" class="sr-only" role="status" aria-live="polite">{{ typeCopyState === 'copied' ? labels.copied : typeCopyState === 'failed' ? labels.copyFailed : '' }}</span>
                         </div>
-                        <pre tabindex="0" class="component-api-code-block font-mono text-sm text-brutal-fg focus-visible:ring-2 focus-visible:ring-brutal-ring focus-visible:ring-offset-2 focus-visible:ring-offset-brutal-bg focus-visible:outline-hidden">{{ member.type.text }}</pre>
+                        <pre tabindex="0" class="component-api-code-block font-mono text-sm text-brutal-fg">{{ member.type.text }}</pre>
                         <div v-if="member.type.literals.length" class="mt-3">
                             <p class="mb-1 text-xs font-bold text-brutal-muted-foreground">{{ labels.typeLiterals }}</p>
                             <ul class="flex flex-wrap gap-1.5">
@@ -171,22 +179,23 @@ function getDefaultRows(defaultValue: ApiDefault | undefined, labels: ComponentA
                                 <a
                                     :href="`#${getApiTypeReferenceAnchorId(anchorId, index)}`"
                                     :aria-label="labels.locateTypeReference.replace('{name}', reference.name)"
-                                    class="font-mono text-xs font-bold text-brutal-fg underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-brutal-ring focus-visible:ring-offset-2 focus-visible:ring-offset-brutal-bg focus-visible:outline-hidden"
+                                    class="font-mono text-xs font-bold text-brutal-fg underline underline-offset-2"
                                 >
                                     {{ reference.name }}
                                 </a>
                                 <details :id="getApiTypeReferenceAnchorId(anchorId, index)" tabindex="-1" class="component-api-reference mt-1">
-                                    <summary class="cursor-pointer py-1 text-xs font-bold text-brutal-fg focus-visible:ring-2 focus-visible:ring-brutal-ring focus-visible:ring-offset-2 focus-visible:ring-offset-brutal-bg focus-visible:outline-hidden">
+                                    <summary class="cursor-pointer py-1 text-xs font-bold text-brutal-fg">
                                         {{ labels.typeReferenceDefinition }} — {{ reference.name }}
                                     </summary>
-                                    <pre tabindex="0" class="component-api-code-block font-mono text-xs text-brutal-muted-foreground focus-visible:ring-2 focus-visible:ring-brutal-ring focus-visible:ring-offset-2 focus-visible:ring-offset-brutal-bg focus-visible:outline-hidden">{{ reference.text }}</pre>
+                                    <pre tabindex="0" class="component-api-code-block font-mono text-xs text-brutal-muted-foreground">{{ reference.text }}</pre>
                                 </details>
                             </div>
                         </div>
                     </section>
                     <section v-if="member.kind === 'props'" class="min-w-0">
                         <h4 class="mb-1 font-bold text-brutal-fg">{{ labels.defaultDetails }}</h4>
-                        <dl class="space-y-3">
+                        <p v-if="!hasDefaultDetails" class="text-sm text-brutal-muted-foreground">{{ labels.notDeclared }}</p>
+                        <dl v-else class="space-y-3">
                             <div v-for="(row, index) in defaultRows" :key="index" class="min-w-0">
                                 <dt class="text-xs font-bold text-brutal-muted-foreground">{{ row.label }}</dt>
                                 <dd class="mt-1 min-w-0">
@@ -220,6 +229,18 @@ function getDefaultRows(defaultValue: ApiDefault | undefined, labels: ComponentA
 </template>
 
 <style scoped>
+.component-api-member-summary:focus-visible,
+.component-api-display-type:focus-visible,
+.component-api-details:focus-visible,
+.component-api-details :is(summary, pre, a):focus-visible {
+    outline: var(--brutal-border-width) solid var(--brutal-ring);
+    outline-offset: var(--brutal-border-width);
+}
+
+.component-api-member-summary:focus-visible {
+    outline-offset: calc(-1 * var(--brutal-border-width));
+}
+
 .component-api-name-line,
 .component-api-type-line {
     min-width: 0;

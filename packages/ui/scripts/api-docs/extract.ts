@@ -14,6 +14,7 @@ import type { CatalogMember } from './catalog.js'
 import { evaluateFactoryExpression, evaluateStaticExpression, isFactoryExpression, serializeStaticValue, type StaticEvaluation, unwrapExpression } from './default-static-evaluator.js'
 import { createApiType, isReadonlyApiType, isVueRefType, typeIncludesNull, typeToDisplayText } from './type-shape.js'
 
+const VUE_DOM_PACKAGE = '/@vue/runtime-dom/'
 const IGNORED_PROP_NAMES = new Set(['key', 'ref', 'ref_for', 'ref_key', 'style'])
 export interface DefaultExpression {
     initializer: ts.Expression | ts.MethodDeclaration
@@ -305,7 +306,7 @@ function createMember(
     type: ts.Type | undefined,
     description: string,
     source: ApiSource,
-    fields: Pick<ApiMember, 'required' | 'nullable' | 'readonly' | 'default'> = {},
+    fields: Pick<ApiMember, 'required' | 'nullable' | 'readonly' | 'default' | 'origin'> = {},
     referenceScope?: ts.Node,
 ): ApiMember {
     return {
@@ -416,6 +417,11 @@ export function extractExplicitExposes(
 
 function fromPropertyMeta(root: string, componentSource: string, componentId: string, checker: ts.TypeChecker, defaults: Map<string, DefaultExpression>, sourceFile: ts.SourceFile, property: PropertyMeta): ApiMember {
     const type = property.getTypeObject()
+    const declarations = property.getDeclarations()
+    // 同名属性以组件本地声明为准，只有完全来自 Vue DOM 类型的成员才归入原生透传。
+    const native = declarations.length > 0 && declarations.every(declaration =>
+        relativePath(root, declaration.file).includes(VUE_DOM_PACKAGE),
+    )
     return createMember(
         componentId,
         componentSource,
@@ -426,8 +432,9 @@ function fromPropertyMeta(root: string, componentSource: string, componentId: st
         property.type,
         type,
         property.description,
-        sourceFromDeclarations(root, componentSource, property.getDeclarations()),
+        sourceFromDeclarations(root, componentSource, declarations),
         {
+            origin: native ? 'fallthrough' : 'declared',
             required: property.required,
             nullable: typeIncludesNull(type, checker),
             default: extractPropDefault(componentSource, defaults.get(property.name), property.default, checker),

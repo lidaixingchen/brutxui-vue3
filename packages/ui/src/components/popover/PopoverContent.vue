@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { cloneVNode, Comment, computed, defineComponent, Fragment, h, ref, useTemplateRef, watch, type ComponentPublicInstance, type VNode } from 'vue'
+import { cloneVNode, Comment, computed, defineComponent, Fragment, h, ref, useTemplateRef, watch, type ComponentPublicInstance, type HTMLAttributes, type VNode } from 'vue'
 import type { PopoverContentProps as RekaPopoverContentProps } from 'reka-ui'
 import {
     PopoverPortal as PopoverPortalPrimitive,
@@ -15,7 +15,11 @@ import { useFloatingOverlay } from '@/lib/overlay-layer'
 
 defineOptions({ inheritAttrs: false })
 
-interface PopoverContentProps {
+// 透传属性和监听器保留在 $attrs 中，交由面板原语处理。
+type ContentAttributes = Omit<HTMLAttributes & InstanceType<typeof PopoverContentPrimitive>['$props'],
+    'class' | 'disableOutsidePointerEvents'>
+
+interface PopoverContentProps extends /* @vue-ignore */ ContentAttributes {
     as?: RekaPopoverContentProps['as']
     asChild?: boolean
     align?: 'center' | 'start' | 'end'
