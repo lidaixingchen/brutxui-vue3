@@ -59,6 +59,20 @@ function expectInView(button: Element, viewport: Element) {
 }
 
 describe('长内容的键盘焦点', () => {
+    it.each(panels)('$name 面板焦点环位于边框内，转入操作区后保留硬阴影', async ({ render }) => {
+        await userEvent.keyboard('{Tab}')
+        mounted = mount(defineComponent(() => () => h(DialogRoot, { defaultOpen: true }, render)))
+        const panel = page.getByRole('dialog')
+        await expect.element(panel).toHaveFocus()
+        const focused = getComputedStyle(panel.element()).boxShadow
+        expect(focused).toContain('inset')
+        await userEvent.keyboard('{Tab}')
+        await expect.element(panel.getByRole('button', { name: next })).toHaveFocus()
+        const resting = getComputedStyle(panel.element()).boxShadow
+        expect(resting).not.toContain('inset')
+        expect(resting).not.toBe('none')
+    })
+
     it.each(panels)('$name 打开时保留开头，Tab 可到达屏外操作', async ({ render }) => {
         mounted = mount(defineComponent(() => () => h(DialogRoot, { defaultOpen: true }, render)))
         const panel = page.getByRole('dialog')
