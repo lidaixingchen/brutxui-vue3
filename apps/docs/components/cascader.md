@@ -30,11 +30,13 @@ description: 新粗野主义风格的级联选择器，用于多层级关联数�
 ### 基础用法
 
 ```vue
-<script setup>
-import { ref } from 'vue'
-import { Cascader } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Cascader, Label, type CascaderOption, type CascaderValue } from 'brutx-ui-vue'
 
-const options = [
+const id = useId()
+const selected = ref<CascaderValue[]>([])
+const options: CascaderOption[] = [
     {
         value: 'zh',
         label: '中国',
@@ -62,12 +64,12 @@ const options = [
         ]
     }
 ]
-
-const selected = ref([])
 </script>
 
 <template>
+    <Label :for="id">地区</Label>
     <Cascader
+        :id="id"
         v-model="selected"
         :options="options"
         placeholder="选择地区"
@@ -81,19 +83,33 @@ const selected = ref([])
 设置 `multiple` 可以启用多选，此时 `v-model` 绑定值为二维数组，包含所选的所有完整路径。在非 `checkStrictly` 状态下，勾选父节点会自动选中其所有子叶子节点。
 
 ```vue
-<script setup>
-import { ref } from 'vue'
-import { Cascader } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Cascader, Label, type CascaderOption, type CascaderValue } from 'brutx-ui-vue'
 
-const selected = ref([]) // 二维数组，如 [['zh', 'bj', 'hd'], ['us', 'ny']]
+const id = useId()
+const selected = ref<CascaderValue[][]>([])
+const options: CascaderOption[] = [
+    {
+        value: 'zh',
+        label: '中国',
+        children: [
+            { value: 'bj', label: '北京' },
+            { value: 'sh', label: '上海' },
+        ],
+    },
+]
 </script>
 
 <template>
+    <Label :for="id">多个地区</Label>
     <Cascader
+        :id="id"
         v-model="selected"
         :options="options"
         multiple
         placeholder="选择多个地区"
+        clearable
     />
 </template>
 ```
@@ -103,12 +119,33 @@ const selected = ref([]) // 二维数组，如 [['zh', 'bj', 'hd'], ['us', 'ny']
 默认情况下，只有叶子节点才能被最终选中。设置 `checkStrictly` 为 `true` 允许选中任意一级的节点（即父节点也可用作可绑定的值路径）。
 
 ```vue
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Cascader, Label, type CascaderOption, type CascaderValue } from 'brutx-ui-vue'
+
+const id = useId()
+const selected = ref<CascaderValue[]>([])
+const options: CascaderOption[] = [
+    {
+        value: 'zh',
+        label: '中国',
+        children: [
+            { value: 'bj', label: '北京' },
+            { value: 'sh', label: '上海' },
+        ],
+    },
+]
+</script>
+
 <template>
+    <Label :for="id">任意一级</Label>
     <Cascader
+        :id="id"
         v-model="selected"
         :options="options"
         check-strictly
         placeholder="选择任意级别"
+        clearable
     />
 </template>
 ```

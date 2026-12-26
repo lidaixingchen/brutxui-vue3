@@ -1,105 +1,111 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { Cascader, Label } from 'brutx-ui-vue'
+import { computed, ref, useId } from 'vue'
+import { Cascader, Label, type CascaderOption, type CascaderValue } from 'brutx-ui-vue'
+import { useI18n } from '@/theme/lib/i18n'
 
-const singleVal = ref<string[]>([])
-const multiVal = ref<string[][]>([])
-const strictlyVal = ref<string[]>([])
+const { text } = useI18n()
+const id = useId()
 
-const options = [
+const singleVal = ref<CascaderValue[]>([])
+const multiVal = ref<CascaderValue[][]>([])
+const strictlyVal = ref<CascaderValue[]>([])
+
+const options = computed<CascaderOption[]>(() => [
     {
         value: 'guide',
-        label: '指南',
+        label: text('指南', 'Guide'),
         children: [
             {
                 value: 'design',
-                label: '设计原则',
+                label: text('设计原则', 'Design principles'),
                 children: [
-                    { value: 'consistent', label: '一致性' },
-                    { value: 'feedback', label: '反馈' },
-                    { value: 'efficiency', label: '效率' },
+                    { value: 'consistent', label: text('一致性', 'Consistency') },
+                    { value: 'feedback', label: text('反馈', 'Feedback') },
+                    { value: 'efficiency', label: text('效率', 'Efficiency') },
                 ],
             },
             {
                 value: 'navigation',
-                label: '导航',
+                label: text('导航', 'Navigation'),
                 children: [
-                    { value: 'side', label: '侧栏导航' },
-                    { value: 'top', label: '顶部导航' },
+                    { value: 'side', label: text('侧栏导航', 'Sidebar') },
+                    { value: 'top', label: text('顶部导航', 'Top bar') },
                 ],
             },
         ],
     },
     {
         value: 'component',
-        label: '组件',
+        label: text('组件', 'Components'),
         children: [
             {
                 value: 'basic',
-                label: '基础组件',
+                label: text('基础组件', 'Basics'),
                 children: [
-                    { value: 'button', label: 'Button 按钮' },
-                    { value: 'color', label: 'Color 色彩' },
+                    { value: 'button', label: text('Button 按钮', 'Button') },
+                    { value: 'color', label: text('Color 色彩', 'Color') },
                 ],
             },
             {
                 value: 'form',
-                label: '表单组件',
+                label: text('表单组件', 'Form controls'),
                 children: [
-                    { value: 'input', label: 'Input 输入框' },
-                    { value: 'select', label: 'Select 选择器' },
-                    { value: 'cascader', label: 'Cascader 级联选择' },
+                    { value: 'input', label: text('Input 输入框', 'Input') },
+                    { value: 'select', label: text('Select 选择器', 'Select') },
+                    { value: 'cascader', label: text('Cascader 级联选择', 'Cascader') },
                 ],
             },
         ],
     },
-]
+])
 </script>
 
 <template>
-    <div class="flex flex-col gap-6 w-full max-w-md mx-auto p-6 bg-brutal-bg border-3 border-brutal rounded-brutal shadow-brutal text-brutal-fg">
-        <div class="flex flex-col gap-2">
-            <Label for="cascader-single" class="font-bold text-sm">基础单选</Label>
+    <div class="w-full min-w-0 max-w-md space-y-6">
+        <div class="grid min-w-0 gap-2">
+            <Label :for="`${id}-single`">{{ text('单选路径', 'Single selection') }}</Label>
             <Cascader
-                id="cascader-single"
+                :id="`${id}-single`"
                 v-model="singleVal"
                 :options="options"
-                placeholder="请选择"
+                :placeholder="text('请选择…', 'Choose…')"
                 clearable
             />
-            <div class="text-xs font-mono opacity-80 mt-1">
-                当前值: {{ singleVal.length > 0 ? singleVal.join(' / ') : '空' }}
-            </div>
+            <output v-if="singleVal.length" class="font-mono text-sm wrap-anywhere">{{ singleVal.join(' / ') }}</output>
         </div>
 
-        <div class="flex flex-col gap-2">
-            <Label for="cascader-multi" class="font-bold text-sm">多选模式</Label>
+        <div class="grid min-w-0 gap-2">
+            <Label :for="`${id}-multiple`">{{ text('多选路径', 'Multiple selection') }}</Label>
             <Cascader
-                id="cascader-multi"
+                :id="`${id}-multiple`"
                 v-model="multiVal"
                 :options="options"
-                placeholder="多选模式"
+                :placeholder="text('请选择…', 'Choose…')"
                 multiple
                 clearable
             />
-            <div class="text-xs font-mono opacity-80 mt-1">
-                当前值: {{ multiVal.length > 0 ? JSON.stringify(multiVal) : '空' }}
-            </div>
+            <ul
+                v-if="multiVal.length"
+                :aria-label="text('已选路径', 'Selected paths')"
+                class="grid min-w-0 gap-2 font-mono text-sm wrap-anywhere"
+            >
+                <li v-for="path in multiVal" :key="path.join('/')" class="border-s-3 border-brutal ps-2">
+                    {{ path.join(' / ') }}
+                </li>
+            </ul>
         </div>
 
-        <div class="flex flex-col gap-2">
-            <Label for="cascader-strictly" class="font-bold text-sm">父子节点独立选择 (checkStrictly)</Label>
+        <div class="grid min-w-0 gap-2">
+            <Label :for="`${id}-strict`">{{ text('选择任意一级', 'Any level') }}</Label>
             <Cascader
-                id="cascader-strictly"
+                :id="`${id}-strict`"
                 v-model="strictlyVal"
                 :options="options"
-                placeholder="可选择任意一级"
+                :placeholder="text('请选择…', 'Choose…')"
                 check-strictly
                 clearable
             />
-            <div class="text-xs font-mono opacity-80 mt-1">
-                当前值: {{ strictlyVal.length > 0 ? strictlyVal.join(' / ') : '空' }}
-            </div>
+            <output v-if="strictlyVal.length" class="font-mono text-sm wrap-anywhere">{{ strictlyVal.join(' / ') }}</output>
         </div>
     </div>
 </template>

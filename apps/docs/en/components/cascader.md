@@ -30,11 +30,13 @@ The active row is highlighted and the arrows on its ancestors mark the navigatio
 ### Basic Usage
 
 ```vue
-<script setup>
-import { ref } from 'vue'
-import { Cascader } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Cascader, Label, type CascaderOption, type CascaderValue } from 'brutx-ui-vue'
 
-const options = [
+const id = useId()
+const selected = ref<CascaderValue[]>([])
+const options: CascaderOption[] = [
     {
         value: 'us',
         label: 'USA',
@@ -62,12 +64,12 @@ const options = [
         ]
     }
 ]
-
-const selected = ref([])
 </script>
 
 <template>
+    <Label :for="id">Region</Label>
     <Cascader
+        :id="id"
         v-model="selected"
         :options="options"
         placeholder="Select region"
@@ -81,19 +83,33 @@ const selected = ref([])
 Set the `multiple` attribute to enable multi-select. The `v-model` bound value will be a two-dimensional array representing the selected full path arrays. By default, checking a parent node checks all its descendant leaf nodes.
 
 ```vue
-<script setup>
-import { ref } from 'vue'
-import { Cascader } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Cascader, Label, type CascaderOption, type CascaderValue } from 'brutx-ui-vue'
 
-const selected = ref([]) // e.g. [['us', 'ny', 'man'], ['cn', 'bj']]
+const id = useId()
+const selected = ref<CascaderValue[][]>([])
+const options: CascaderOption[] = [
+    {
+        value: 'us',
+        label: 'USA',
+        children: [
+            { value: 'ny', label: 'New York' },
+            { value: 'ca', label: 'California' },
+        ],
+    },
+]
 </script>
 
 <template>
+    <Label :for="id">Regions</Label>
     <Cascader
+        :id="id"
         v-model="selected"
         :options="options"
         multiple
         placeholder="Select multiple regions"
+        clearable
     />
 </template>
 ```
@@ -103,12 +119,33 @@ const selected = ref([]) // e.g. [['us', 'ny', 'man'], ['cn', 'bj']]
 By default, only leaf nodes can be selected. Set `checkStrictly` to `true` to allow selecting nodes of any level (parent nodes can be bound as paths).
 
 ```vue
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Cascader, Label, type CascaderOption, type CascaderValue } from 'brutx-ui-vue'
+
+const id = useId()
+const selected = ref<CascaderValue[]>([])
+const options: CascaderOption[] = [
+    {
+        value: 'us',
+        label: 'USA',
+        children: [
+            { value: 'ny', label: 'New York' },
+            { value: 'ca', label: 'California' },
+        ],
+    },
+]
+</script>
+
 <template>
+    <Label :for="id">Any level</Label>
     <Cascader
+        :id="id"
         v-model="selected"
         :options="options"
         check-strictly
         placeholder="Select any level"
+        clearable
     />
 </template>
 ```

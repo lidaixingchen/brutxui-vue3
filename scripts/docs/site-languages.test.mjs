@@ -252,6 +252,52 @@ test('标签示例关联必填控件，邮箱格式提示跟随输入修正', as
     }
 })
 
+test('级联示例按语言显示路径，单选、多选和任意层级可独立操作', async t => {
+    const browser = await launchSiteBrowser()
+    t.after(() => browser.close())
+    const page = await createSitePage(browser, { width: 320, height: 824 })
+    for (const [locale, single, multi, strict, parent, leaf, paths, clear] of [
+        ['', '单选路径', '多选路径', '选择任意一级', '指南', '一致性', '已选路径', '清除'],
+        ['en/', 'Single selection', 'Multiple selection', 'Any level', 'Guide', 'Consistency', 'Selected paths', 'Clear'],
+    ]) {
+        assert.equal((await page.goto(url(component(locale, 'cascader')).href)).status(), 200)
+        await page.waitForFunction(() => Boolean(document.querySelector('#app')?.__vue_app__))
+        const preview = page.locator('[data-brutx-preview]')
+        const field = name => preview.getByRole('combobox', { name, exact: true })
+        const list = name => page.getByRole('listbox', { name, exact: true })
+        const close = () => page.getByRole('dialog').waitFor({ state: 'hidden' })
+        await preview.locator('label[for]').filter({ hasText: single }).click()
+        await list(single).getByText(parent, { exact: true }).waitFor()
+        for (const key of ['Home', 'ArrowRight', 'ArrowRight', 'Enter']) await page.keyboard.press(key)
+        await close()
+        const chosen = await field(single).innerText()
+        assert.ok(chosen.endsWith(leaf))
+        await field(multi).click()
+        await list(multi).getByText(parent, { exact: true }).click()
+        await page.keyboard.press('Escape')
+        await close()
+        const selected = preview.getByRole('list', { name: paths, exact: true })
+        await selected.waitFor()
+        assert.deepEqual(await selected.getByRole('listitem').allTextContents(), [
+            'guide / design / consistent',
+            'guide / design / feedback',
+            'guide / design / efficiency',
+            'guide / navigation / side',
+            'guide / navigation / top',
+        ])
+        assert.ok(await preview.evaluate(node => node.scrollWidth <= node.clientWidth))
+        await preview.getByRole('button', { name: clear, exact: true }).last().click()
+        await selected.waitFor({ state: 'hidden' })
+        assert.ok(await field(multi).evaluate(node => document.activeElement === node))
+        await field(strict).click()
+        await list(strict).getByText(parent, { exact: true }).click()
+        await page.keyboard.press('Escape')
+        await close()
+        assert.equal(await field(strict).innerText(), parent)
+        assert.equal(await field(single).innerText(), chosen)
+    }
+})
+
 test('树选择器示例按语言命名文件树，单选与多选可独立搜索和清空', async t => {
     const browser = await launchSiteBrowser()
     t.after(() => browser.close())
