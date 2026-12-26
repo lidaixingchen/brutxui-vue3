@@ -248,10 +248,8 @@ function getDefaultRows(defaultValue: ApiDefault | undefined, labels: ComponentA
 
 .component-api-member-name {
     max-inline-size: 100%;
-    flex-shrink: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+    white-space: normal;
 }
 
 .component-api-display-type {

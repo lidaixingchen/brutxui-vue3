@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { nextTick } from 'vue'
 import ComponentApi from '../../../../apps/docs/.vitepress/theme/components/ComponentApi.vue'
+import buttonData from '../../../../apps/docs/.vitepress/api-generated/button.zh-CN.json'
 import countdownData from '../../../../apps/docs/.vitepress/api-generated/countdown.zh-CN.json'
 import selectData from '../../../../apps/docs/.vitepress/api-generated/select.zh-CN.json'
 import type { ApiGroup } from '../../../../apps/docs/.vitepress/api-types'
@@ -96,6 +97,32 @@ it('窄栏放大字号时搜索和筛选都能完整显示，清除后可继续�
         expect(panel.scrollLeft).toBe(0)
         await userEvent.keyboard('open')
         expect(input.value).toBe('open')
+    } finally {
+        root.style.fontSize = initialSize
+    }
+})
+
+it('窄栏放大字号时长成员名称和搜索提示完整换行，说明使用整行宽度', async () => {
+    const root = document.documentElement
+    const initialSize = root.style.fontSize
+    const name = 'aria-activedescendant'
+    const query = 'ariaActiveDescendantDefaultMissingExample'
+    try {
+        root.style.fontSize = `${LARGE_FONT_SIZE}px`
+        await mountApi({ width: NARROW_PANEL_WIDTH, height: window.innerHeight }, buttonData as ApiGroup)
+        const panel = host.querySelector<HTMLElement>('.component-api-root')!
+        const input = panel.querySelector('input')!
+        await userEvent.fill(input, name)
+        const member = panel.querySelector<HTMLElement>('.component-api-member-name')!
+        const description = panel.querySelector<HTMLElement>('.component-api-description-content')!
+        expect(member.textContent).toBe(name)
+        expect(member.scrollWidth).toBeLessThanOrEqual(member.clientWidth)
+        expect(description.getBoundingClientRect().left).toBe(member.getBoundingClientRect().left)
+        await userEvent.fill(input, query)
+        const message = panel.querySelector<HTMLElement>('[role="status"] p')!
+        expect(message.textContent).toContain(query)
+        expect(message.scrollWidth).toBeLessThanOrEqual(message.clientWidth)
+        expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth)
     } finally {
         root.style.fontSize = initialSize
     }

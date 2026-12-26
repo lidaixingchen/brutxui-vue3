@@ -509,7 +509,7 @@ const HASH_TARGET_SCROLL_THRESHOLD_PX = 4
             </nav>
 
             <div v-if="showSearchEmpty" class="p-6 text-center" role="status">
-                <p class="font-bold">{{ labels.noSearchMatches.replace('{query}', searchQuery.trim()) }}</p>
+                <p class="font-bold wrap-anywhere">{{ labels.noSearchMatches.replace('{query}', searchQuery.trim()) }}</p>
                 <Button size="sm" variant="outline" class="mt-3 shadow-none" @click="clearFilters">{{ labels.clearFilters }}</Button>
             </div>
             <div v-else-if="showKindEmpty" class="p-6 text-center" role="status">
@@ -834,6 +834,13 @@ const HASH_TARGET_SCROLL_THRESHOLD_PX = 4
 
     .component-api-table :deep(.component-api-member-summary + .component-api-member-details-row td) {
         padding-block-end: 0.75rem;
+    }
+}
+
+@container component-api (max-width: 20rem) {
+    .component-api-table :deep(tr.component-api-member-summary td) {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.25rem;
     }
 }
 </style>
