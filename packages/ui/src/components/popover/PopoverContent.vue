@@ -34,24 +34,61 @@ const props = withDefaults(defineProps<PopoverContentProps>(), {
 
 const rootContext = injectPopoverRootContext()
 const triggerId = ref<string>()
+const contentId = ref<string>()
 
-watch(rootContext.triggerElement, (element, _, onCleanup) => {
+watch([rootContext.triggerElement, rootContext.open], ([element, open], _, onCleanup) => {
     triggerId.value = undefined
     if (!element) return
 
-    const syncTriggerId = () => {
+    let assignedTarget: string | undefined
+    const releaseTarget = () => {
+        if (assignedTarget && element.getAttribute('aria-controls') === assignedTarget) {
+            element.removeAttribute('aria-controls')
+        }
+        assignedTarget = undefined
+    }
+    const syncTrigger = () => {
         // 插槽可以显式清除继承的 ID。此时用原语的稳定 ID 补齐引用。
         if (!element.id && rootContext.triggerId) element.id = rootContext.triggerId
         triggerId.value = element.id || undefined
+
+        // 组合框等控件可以直接指向面板内的列表，仅同步由弹层管理的目标。
+        const target = element.getAttribute('aria-controls')
+        if (target && target !== rootContext.contentId && target !== assignedTarget) {
+            assignedTarget = undefined
+            return
+        }
+        const id = open ? contentId.value : undefined
+        if (!id) {
+            releaseTarget()
+        } else if (target !== id) {
+            element.setAttribute('aria-controls', id)
+            assignedTarget = id
+        }
     }
 
-    syncTriggerId()
+    const stop = watch(contentId, syncTrigger, { immediate: true, flush: 'post' })
     const Observer = getMutationObserverCtor()
-    if (!Observer) return
-
-    const observer = new Observer(syncTriggerId)
-    observer.observe(element, { attributeFilter: ['id'] })
-    onCleanup(() => observer.disconnect())
+    const observer = Observer ? new Observer((records) => {
+        if (rootContext.triggerElement.value !== element) return
+        if (element.isConnected) {
+            if (records.some(record => record.target === element)) syncTrigger()
+            return
+        }
+        // Reka 的插槽可以在触发器实例存续期间替换同一 ID 的按钮。
+        const replacement = records.flatMap(record => Array.from(record.addedNodes)).find((node): node is HTMLElement =>
+            node instanceof HTMLElement && node.id === element.id
+            && node.getAttribute('aria-haspopup') === 'dialog' && node.getAttribute('aria-expanded') === 'true'
+        )
+        if (replacement) rootContext.triggerElement.value = replacement
+    }) : undefined
+    observer?.observe(element, { attributeFilter: ['id', 'aria-controls'] })
+    if (open && element.parentNode) observer?.observe(element.parentNode, { childList: true })
+    onCleanup(() => {
+        stop()
+        observer?.disconnect()
+        releaseTarget()
+    })
 }, { immediate: true, flush: 'post' })
 
 const contentRef = useTemplateRef<ComponentPublicInstance>('content')
@@ -59,6 +96,7 @@ const hasContentLabel = ref(false)
 
 watch(contentRef, (component, _, onCleanup) => {
     hasContentLabel.value = false
+    contentId.value = undefined
     if (!component) return
 
     let observedRoot: Node | undefined
@@ -66,12 +104,14 @@ watch(contentRef, (component, _, onCleanup) => {
     const syncLabel = () => {
         const root = component.$el as Node
         const element = root instanceof HTMLElement ? root : undefined
+        if (element && !element.id && rootContext.contentId) element.id = rootContext.contentId
+        contentId.value = element?.id || undefined
         hasContentLabel.value = Boolean(element?.getAttribute('aria-label')?.trim())
         if (observedRoot === root) return
 
         observedRoot = root
         observer?.disconnect()
-        if (element) observer?.observe(element, { attributeFilter: ['aria-label'] })
+        if (element) observer?.observe(element, { attributeFilter: ['id', 'aria-label'] })
         if (root?.parentNode) observer?.observe(root.parentNode, { childList: true })
     }
     const observer = Observer ? new Observer(syncLabel) : undefined
@@ -127,6 +167,7 @@ const classes = computed(() =>
             :style="[overlayLayerStyle, $attrs.style]"
         >
             <ContentElement
+                :id="$attrs.id ?? rootContext.contentId"
                 ref="content"
                 :aria-labelledby="$attrs['aria-labelledby'] ?? (hasContentLabel ? undefined : triggerId)"
             >

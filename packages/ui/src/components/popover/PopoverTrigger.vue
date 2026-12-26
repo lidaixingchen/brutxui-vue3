@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { cloneVNode, Comment, computed, defineComponent, Fragment, h, type VNode } from 'vue'
+import { cloneVNode, Comment, computed, defineComponent, Fragment, h, useId, type VNode } from 'vue'
 import type { PopoverTriggerProps as RekaPopoverTriggerProps } from 'reka-ui'
 import { injectPopoverRootContext, PopoverTrigger as PopoverTriggerPrimitive, Primitive } from 'reka-ui'
 
@@ -10,6 +10,8 @@ interface PopoverTriggerProps extends RekaPopoverTriggerProps {
 
 const props = defineProps<PopoverTriggerProps>()
 const rootContext = injectPopoverRootContext()
+// 内容可能在水合后才进入 Portal，触发器首次渲染时就需要稳定的关联 ID。
+rootContext.contentId ||= `popover-content-${useId()}`
 const triggerId = computed(() => props.id?.trim())
 let assignedFallback: { element: HTMLElement; id: string } | undefined
 
@@ -49,7 +51,12 @@ const TriggerElement = defineComponent({
     inheritAttrs: false,
     setup(_, { attrs, slots }) {
         return () => {
-            const primitiveProps = { as: props.as ?? 'button', asChild: props.asChild, ...(triggerId.value ? { id: triggerId.value } : {}) }
+            const primitiveProps = {
+                as: props.as ?? 'button',
+                asChild: props.asChild,
+                ...(triggerId.value ? { id: triggerId.value } : {}),
+                'aria-controls': attrs['aria-controls'] ?? (rootContext.open.value ? rootContext.contentId : undefined),
+            }
             const rekaProps = { ...attrs, as: props.as, asChild: true }
             if (!props.asChild) {
                 return h(PopoverTriggerPrimitive, rekaProps, () => h(Primitive, { ...primitiveProps, ...triggerHooks }, slots))

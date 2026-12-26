@@ -2,6 +2,7 @@ import { renderToString } from '@vue/server-renderer'
 import { describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { createSSRApp, defineComponent, h, ref, type Component } from 'vue'
+import { PopoverRoot as RekaPopover, PopoverTrigger as RekaTrigger } from 'reka-ui'
 import { mount } from '@/test/browser-mount'
 import { ColorPicker } from '../color-picker'
 import { DatePicker, DatePickerRange, DateTimePicker, MonthPicker, WeekPicker, YearPicker } from '../date-picker'
@@ -139,15 +140,20 @@ it('在 SSR 和水合之间保留自动 ID 并隔离两个弹层', async () => {
     try {
         host.innerHTML = await renderToString(createSSRApp(Root))
         const ssrIds = Array.from(host.querySelectorAll('button'), button => button.id)
+        const contentIds = Array.from(host.querySelectorAll('button'), button => button.getAttribute('aria-controls'))
         expect(ssrIds).toHaveLength(names.length)
         expect(ssrIds.every(Boolean)).toBe(true)
         expect(new Set(ssrIds).size).toBe(names.length)
+        expect(contentIds.every(Boolean)).toBe(true)
+        expect(new Set(contentIds).size).toBe(names.length)
 
         app.mount(host)
         const triggers = Array.from(host.querySelectorAll('button'))
         expect(triggers.map(button => button.id)).toEqual(ssrIds)
         for (const [index, trigger] of triggers.entries()) {
             await expectNamedDialog(trigger, names[index]!)
+            expect(trigger.getAttribute('aria-controls')).toBe(contentIds[index])
+            expect(document.getElementById(contentIds[index]!)?.getAttribute('aria-labelledby')).toBe(trigger.id)
         }
         expect(error).not.toHaveBeenCalled()
         expect(warn).not.toHaveBeenCalled()
@@ -172,9 +178,88 @@ it('关联晚于触发器挂载的弹层并跟随按钮 ID 变化', async () => 
         const trigger = wrapper.element.querySelector('button')!
         showContent.value = true
         await expectNamedDialog(trigger, '先挂载的触发器')
+        expect(document.getElementById(trigger.getAttribute('aria-controls')!)?.getAttribute('aria-labelledby')).toBe(trigger.id)
         id.value = 'renamed-mounted-trigger'
         await expect.poll(() => trigger.id).toBe('renamed-mounted-trigger')
         await expectNamedDialog(trigger, '先挂载的触发器')
+    } finally {
+        wrapper.unmount()
+    }
+})
+
+it.each(['content', 'slot', 'reka'] as const)('按 %s 实际内容节点同步触发器的控制目标', async (target) => {
+    const id = ref('first-panel')
+    const explicit = ref(false)
+    const mounted = ref(true)
+    const wrapper = mount(defineComponent({
+        setup: () => () => h(RekaPopover, { open: true }, () => [
+            h(target === 'reka' ? RekaTrigger : PopoverTrigger, { asChild: true }, () =>
+                h('button', explicit.value ? { 'aria-controls': 'inner-list' } : {}, '打开列表')),
+            mounted.value && h(PopoverContent, target === 'content' ? { id: id.value } : { asChild: true }, () =>
+                h('section', target === 'content' ? {} : { id: id.value }, [
+                    h('ul', { id: 'inner-list' }, [h('li', '第一项')]),
+                ])),
+        ]),
+    }))
+    try {
+        const trigger = page.getByRole('button', { name: '打开列表' })
+        const panel = page.getByRole('dialog', { name: '打开列表' })
+        await expect.element(panel).toHaveAttribute('id', id.value)
+        await expect.element(trigger).toHaveAttribute('aria-controls', id.value)
+        id.value = 'renamed-panel'
+        await expect.element(trigger).toHaveAttribute('aria-controls', id.value)
+        explicit.value = true
+        await expect.element(trigger).toHaveAttribute('aria-controls', 'inner-list')
+        id.value = 'another-panel'
+        await expect.element(panel).toHaveAttribute('id', id.value)
+        expect(trigger.element().getAttribute('aria-controls')).toBe('inner-list')
+        explicit.value = false
+        await expect.element(trigger).toHaveAttribute('aria-controls', id.value)
+        mounted.value = false
+        await expect.element(panel).not.toBeInTheDocument()
+        expect(trigger.element().getAttribute('aria-controls')).not.toBe(id.value)
+        id.value = 'remounted-panel'
+        mounted.value = true
+        await expect.element(trigger).toHaveAttribute('aria-controls', id.value)
+    } finally {
+        wrapper.unmount()
+    }
+})
+
+it('触发器指定的控制目标优先指向弹层中的列表', async () => {
+    const wrapper = mount(defineComponent({
+        setup: () => () => h(Popover, { open: true }, () => [
+            h(PopoverTrigger, { 'aria-controls': 'explicit-list' }, () => '查看选项'),
+            h(PopoverContent, {}, () => h('ul', { id: 'explicit-list' })),
+        ]),
+    }))
+    try {
+        await expect.element(page.getByRole('dialog', { name: '查看选项' })).toBeInTheDocument()
+        expect(wrapper.element.querySelector('button')?.getAttribute('aria-controls')).toBe('explicit-list')
+    } finally {
+        wrapper.unmount()
+    }
+})
+
+it('Reka 触发器替换同一标识的插槽按钮后仍可返回焦点', async () => {
+    const key = ref('initial')
+    const wrapper = mount(defineComponent({
+        setup: () => () => h(RekaPopover, { defaultOpen: true }, () => [
+            h(RekaTrigger, { asChild: true }, () => h('button', { key: key.value }, '编辑')),
+            h(PopoverContent, {}, () => h('button', '保存')),
+        ]),
+    }))
+    try {
+        const trigger = page.getByRole('button', { name: '编辑' })
+        const panel = page.getByRole('dialog', { name: '编辑' })
+        await expect.element(panel).toBeInTheDocument()
+        const first = trigger.element()
+        key.value = 'replacement'
+        await expect.poll(() => first.isConnected).toBe(false)
+        expect(trigger.element().id).toBe(first.id)
+        await expect.element(trigger).toHaveAttribute('aria-controls', panel.element().id)
+        await userEvent.keyboard('{Escape}')
+        await expect.element(trigger).toHaveFocus()
     } finally {
         wrapper.unmount()
     }
