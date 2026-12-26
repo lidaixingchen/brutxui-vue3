@@ -189,7 +189,8 @@ const eventsByDay = computed(() => {
     return map
 })
 
-function getDayEvents(day: { date?: Date; startDate?: Date }) {
+function getDayEvents(day: { date?: Date; startDate?: Date; inMonth?: boolean }) {
+    if (day.inMonth === false) return []
     const dayDate = day.date || day.startDate
     if (!dayDate) return []
     return eventsByDay.value.get(toDayKey(dayDate)) ?? []

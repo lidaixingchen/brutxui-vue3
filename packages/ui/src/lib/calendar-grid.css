@@ -34,6 +34,11 @@
     justify-content: center;
 }
 
+/* 相邻月份的占位格保留网格尺寸，并从焦点顺序和无障碍树中隐藏。 */
+:is(.brutx-calendar.vc-monthly, .brutx-calendar .vc-monthly) .vc-day.is-not-in-month {
+    visibility: hidden;
+}
+
 .brutx-calendar .vc-day-layer.vc-day-box-center-center {
     display: flex;
     align-items: center;

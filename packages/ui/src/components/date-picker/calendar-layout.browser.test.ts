@@ -44,15 +44,17 @@ function textLines(node: Element) {
     return text.getClientRects().length
 }
 
+const CALENDARS = [
+    { name: '日历', component: Calendar, props: {} },
+    { name: '卡片日历', component: Calendar, props: { mode: 'card' } },
+    { name: '日期', component: DatePickerPanel, props: {} },
+    { name: '日期范围', component: DatePickerRangePanel, props: { modelValue: [SEPTEMBER, new Date(2031, 8, 17)] } },
+    { name: '周', component: WeekPickerPanel, props: {} },
+    { name: '日期时间', component: DateTimePickerPanel, props: { showSeconds: true } },
+]
+
 describe('日历标题与翻月按钮', () => {
-    it.each([
-        { name: '日历', component: Calendar, props: {} },
-        { name: '卡片日历', component: Calendar, props: { mode: 'card' } },
-        { name: '日期', component: DatePickerPanel, props: {} },
-        { name: '日期范围', component: DatePickerRangePanel, props: { modelValue: [SEPTEMBER, new Date(2031, 8, 17)] } },
-        { name: '周', component: WeekPickerPanel, props: {} },
-        { name: '日期时间', component: DateTimePickerPanel, props: { showSeconds: true } },
-    ])('$name 在大字窄栏中为标题和翻月按钮各自留出空间', async ({ component, props }) => {
+    it.each(CALENDARS)('$name 在大字窄栏中为标题和翻月按钮各自留出空间', async ({ component, props }) => {
         await page.viewport(PHONE.width, PHONE.height)
         const root = show(component, { modelValue: SEPTEMBER, ...props })
         const title = () => root.querySelector<HTMLElement>('.vc-title')
@@ -67,6 +69,27 @@ describe('日历标题与翻月按钮', () => {
         expect(Math.max(previous.bottom, next.bottom, label.bottom)).toBeLessThanOrEqual(weekdays.top)
         expect(title()!.scrollWidth).toBeLessThanOrEqual(title()!.clientWidth)
         expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth)
+    })
+
+    it.each(CALENDARS)('$name 只暴露当月日期，方向键跨月时焦点跟随日期', async ({ component, props }) => {
+        const root = show(component, { modelValue: SEPTEMBER, ...props })
+        const last = page.getByRole('button', { name: 'Tuesday, Sep 30, 2031', exact: true })
+        const first = page.getByRole('button', { name: 'Wednesday, Oct 1, 2031', exact: true })
+        await expect.element(last).toBeVisible()
+        const placeholder = root.querySelector<HTMLElement>('.is-not-in-month .vc-day-content')!
+        const space = placeholder.getBoundingClientRect()
+        expect(space.width).toBeGreaterThan(0)
+        expect(space.height).toBeGreaterThan(0)
+        placeholder.focus()
+        expect(document.activeElement).not.toBe(placeholder)
+        await expect.element(first).not.toBeInTheDocument()
+
+        last.element().focus()
+        await userEvent.keyboard('{ArrowRight}')
+        await expect.element(first).toHaveFocus()
+        await expect.element(last).not.toBeInTheDocument()
+        await userEvent.keyboard('{ArrowLeft}')
+        await expect.element(last).toHaveFocus()
     })
 
     it('翻到长月份时保留下一月按钮的位置和焦点', async () => {

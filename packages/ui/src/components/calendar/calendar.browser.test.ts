@@ -43,6 +43,35 @@ describe('Calendar narrow layout', () => {
         }
     })
 
+    it('卡片日历只在事件所属月份渲染事件并扩展行高', async () => {
+        const date = new Date(2031, 8, 30)
+        const nextMonth = new Date(2031, 9, 1)
+        const events = ref<{ date: Date; title: string }[]>([])
+        const renderer = vi.fn(() => () => h('span', '预约'))
+        wrapper = mount(defineComponent({
+            setup: () => () => h(Calendar, {
+                mode: 'card',
+                modelValue: date,
+                locale: en.code,
+                events: events.value,
+                eventRenderer: renderer,
+            }),
+        }))
+
+        const current = () => wrapper!.element.querySelector('.vc-day.in-month.day-30')
+        await expect.poll(() => current()?.textContent?.trim()).toBe('30')
+        const height = current()!.getBoundingClientRect().height
+        events.value = ['会议', '午餐', '复审'].map(title => ({ date: nextMonth, title }))
+        await nextTick()
+        expect(renderer).not.toHaveBeenCalled()
+        expect(current()!.getBoundingClientRect().height).toBe(height)
+
+        await userEvent.click(wrapper.element.querySelector<HTMLButtonElement>('.vc-next')!)
+        const eventsOnFirst = () => wrapper!.element.querySelector('.vc-day.in-month.day-1 [data-testid="calendar-event-list"]')
+        await expect.poll(() => eventsOnFirst()?.childElementCount).toBe(events.value.length)
+        expect(renderer).toHaveBeenCalledWith(events.value[0])
+    })
+
     it('keeps the month toolbar in place when scrolling card events into view', async () => {
         const date = new Date(2026, 10, 22)
         const eventTitle = '用户权限季度人工审核'
