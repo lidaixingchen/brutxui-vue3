@@ -45,6 +45,18 @@ describe('Command', () => {
 })
 
 describe('CommandInput', () => {
+    it('图标插槽替换搜索图标，输入框仍然可用', async () => {
+        const wrapper = mount(Command, {
+            slots: { default: '<CommandInput><template #icon><span data-icon /></template></CommandInput>' },
+            global: { provide: { [LOCALE_INJECTION_KEY]: en }, components: { CommandInput } },
+        })
+        expect(wrapper.find('[data-icon]').exists()).toBe(true)
+        expect(wrapper.find('svg.lucide-search').exists()).toBe(false)
+        await wrapper.get('input').setValue('站点')
+        expect(wrapper.vm.filterSearch).toBe('站点')
+        wrapper.unmount()
+    })
+
     it('renders with default classes', () => {
         const wrapper = mount(Command, {
             ...localeProvide,

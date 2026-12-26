@@ -560,6 +560,23 @@
           },
           "origin": "declared",
           "nullable": false
+        },
+        {
+          "id": "api-component_3Acommand_2FCommandInput-slots-icon",
+          "name": "icon",
+          "kind": "slots",
+          "type": {
+            "text": "{}",
+            "literals": [],
+            "references": []
+          },
+          "description": "Replaces the search icon before the input, for example with a loading indicator.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/command/CommandInput.vue"
+          },
+          "origin": "declared",
+          "nullable": false
         }
       ]
     },

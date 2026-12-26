@@ -131,6 +131,12 @@ const content = {
                     "zh": "用户输入变化时发出新字符串；根 Command 的共享搜索词由外部更改时，也会同步并发出对应值。",
                     "en": "Emits the new string when the user types. It also emits the synchronized value when the shared query in the root Command changes externally."
                 }
+            },
+            "slots": {
+                "icon": {
+                    "zh": "替换搜索框前的放大镜图标，可用于显示加载状态。",
+                    "en": "Replaces the search icon before the input, for example with a loading indicator."
+                }
             }
         },
         "CommandItem": {
