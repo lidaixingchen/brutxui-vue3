@@ -15,7 +15,8 @@ export const sectionHeaderVariants = cva([
 ])
 
 export const sectionFooterVariants = cva([
-    'flex flex-col-reverse gap-3 sm:flex-row sm:justify-end pt-4 border-t-3 border-brutal',
+    'flex flex-col-reverse gap-3 sm:flex-row sm:flex-wrap sm:justify-end pt-4 border-t-3 border-brutal',
+    '[[data-modal-header]+&]:border-t-0',
 ])
 
 const closeOnRight = '[--brutx-modal-close-side:right]'

@@ -32,7 +32,7 @@ function resetDraft(open: boolean) {
                     <Label :for="id" class="min-w-0 wrap-anywhere">{{ text('每周摘要', 'Weekly digest') }}</Label>
                     <Switch :id="id" v-model="draft" />
                 </div>
-                <SheetFooter class="flex-wrap">
+                <SheetFooter>
                     <SheetClose as-child>
                         <Button variant="outline">{{ text('取消', 'Cancel') }}</Button>
                     </SheetClose>
