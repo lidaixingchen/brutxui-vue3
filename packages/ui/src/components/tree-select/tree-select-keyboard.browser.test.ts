@@ -110,6 +110,33 @@ describe('TreeSelect keyboard browser integration', () => {
         expect(selections).toEqual([id])
     })
 
+    it.each(['ArrowDown', 'ArrowUp'])('搜索时按 %s 略过只匹配目录名的结果', async (key) => {
+        const folder = { id: 'folder', label: 'Archive', children: [{ id: 'item', label: 'Report' }] }
+        const file = { id: 'file', label: 'Archive.txt' }
+        const selections: string[] = []
+        wrapper = mount(TreeSelect, {
+            props: {
+                nodes: [folder, file, { id: 'last', label: 'Archive copy', children: [{ id: 'last-item', label: 'News' }] }],
+                'onUpdate:modelValue': (value: string) => selections.push(value),
+            },
+            attachTo: host!,
+        })
+        await userEvent.click(host!.querySelector<HTMLElement>('[role="combobox"]')!)
+        const input = document.querySelector<HTMLInputElement>('input[type="text"]')!
+        await userEvent.type(input, 'Archive copy')
+        await pressKey(input, key)
+        expect(document.activeElement).toBe(input)
+        await userEvent.fill(input, 'Archive')
+        const item = getTreeItem(file.label)
+        expect(item.querySelector('[data-highlighted]')).not.toBeNull()
+        await pressKey(input, key)
+        await pressKey(item, key)
+        expect(document.activeElement).toBe(item)
+        await userEvent.keyboard('[Enter]')
+        await expect.poll(() => document.activeElement).toBe(host!.querySelector('[role="combobox"]'))
+        expect(selections).toEqual([file.id])
+    })
+
     it('仅命中禁用子项或结果为空时，方向键让焦点保留在搜索框', async () => {
         const parent = { id: 'root', label: 'Root', children: [{ id: 'archived', label: 'Archived', disabled: true }] }
         wrapper = mount(TreeSelect, { props: { nodes: [parent] }, attachTo: host! })
@@ -408,8 +435,10 @@ describe('TreeSelect keyboard browser integration', () => {
 
         const archive = getTreeItem('Archive')
         expect(archive.getAttribute('aria-expanded')).toBe('false')
+        expect(archive.getAttribute('aria-disabled')).toBe('true')
+        expect(archive.getAttribute('tabindex')).toBe('-1')
         await userEvent.tab()
-        await pressKey(archive, 'Enter')
+        await pressKey(input, 'Enter')
         expect(trigger.getAttribute('aria-expanded')).toBe('true')
         expect(modelValue.value).toBeUndefined()
         expect(selected.value).toBeUndefined()

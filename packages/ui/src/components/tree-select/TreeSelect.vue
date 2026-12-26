@@ -19,7 +19,7 @@ import { getSelectionArrow, useSelectionOpen } from '@/composables/useSelectionO
 import { useSelectableTrigger } from '@/composables/useSelectableTrigger'
 import { useSelectionDisplayText } from '@/composables/useSelectionDisplayText'
 import { treeSelectControlVariants, treeSelectControlTriggerVariants, treeSelectTriggerVariants, treeSelectContentVariants } from './tree-select-variants'
-import { searchTreeSelectNodes, treeSelectVisibleChildrenKey } from './tree-select-search'
+import { canNavigateTreeSelectNode, searchTreeSelectNodes, treeSelectVisibleChildrenKey } from './tree-select-search'
 import { type TreeNode } from './tree-select-types'
 import { type VariantProps } from 'class-variance-authority'
 import { iconSizeVariants, type IconSize } from '@/lib/icon-size-variants'
@@ -226,11 +226,10 @@ function getVisibleFocusableNodes(nodes: TreeNode[]): TreeNode[] {
 
     while (stack.length > 0) {
         const node = stack.pop()!
-        if (!node.disabled) visibleNodes.push(node)
-
-        if (!expandedIds.value.has(node.id)) continue
         const children = getVisibleChildren(node)
-        if (!children) continue
+        if (canNavigateTreeSelectNode(node, children)) visibleNodes.push(node)
+
+        if (!children || !expandedIds.value.has(node.id)) continue
         for (let index = children.length - 1; index >= 0; index--) {
             stack.push(children[index])
         }

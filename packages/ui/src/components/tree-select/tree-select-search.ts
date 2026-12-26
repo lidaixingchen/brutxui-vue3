@@ -3,6 +3,10 @@ import type { TreeNode } from './tree-select-types'
 
 export const treeSelectVisibleChildrenKey: InjectionKey<(node: TreeNode) => TreeNode[] | undefined> = Symbol('treeSelectVisibleChildren')
 
+export function canNavigateTreeSelectNode(node: TreeNode, visibleChildren: TreeNode[] | undefined): boolean {
+    return !node.disabled && (!node.children?.length || Boolean(visibleChildren?.length))
+}
+
 export function searchTreeSelectNodes(nodes: TreeNode[], query: string) {
     const lowerQuery = query.toLowerCase()
     const childrenByNode = new Map<TreeNode, TreeNode[]>()

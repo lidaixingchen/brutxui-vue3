@@ -5,7 +5,7 @@ import { Check, ChevronRight, Folder, FolderOpen } from '@lucide/vue'
 import { cn } from '@/lib/utils'
 import { getOwnedTreeItem, getTreeNavigationKey, getVisibleTreeItems, isEnabledTreeItem, useTreeNodeRtl } from '@/lib/tree-focus'
 import { treeSelectNodeVariants } from './tree-select-variants'
-import { treeSelectVisibleChildrenKey } from './tree-select-search'
+import { canNavigateTreeSelectNode, treeSelectVisibleChildrenKey } from './tree-select-search'
 import { BASE_INDENT_TREE_SELECT, treeChevronBaseClass, treeChevronRtlClass, treeChevronExpandedClass, treeIndentStyle, treeLabelBaseClass, treeDecorationClasses } from '@/lib/tree-variants'
 import { iconSizeVariants } from '@/lib/icon-size-variants'
 import type { TreeNode } from './tree-select-types'
@@ -45,6 +45,7 @@ const emit = defineEmits<{
 
 const getVisibleChildren = inject(treeSelectVisibleChildrenKey, (node: TreeNode) => node.children)
 const visibleChildren = computed(() => getVisibleChildren(props.node))
+const enabled = computed(() => canNavigateTreeSelectNode(props.node, visibleChildren.value))
 const hasVisibleChildren = computed(() => !!visibleChildren.value?.length)
 const isLeaf = computed(() => !props.node.children?.length)
 const isExpanded = computed(() => hasVisibleChildren.value && props.expandedIds.has(props.node.id))
@@ -74,7 +75,7 @@ const checkClasses = computed(() => cn(ICON_SIZE_CLASSES, 'stroke-[3]'))
 const spacerClasses = cn(ICON_SIZE_CLASSES, 'flex-shrink-0')
 
 function handleClick() {
-    if (props.node.disabled) return
+    if (!enabled.value) return
     if (isLeaf.value) {
         emit('select', props.node)
     } else if (hasVisibleChildren.value) {
@@ -84,7 +85,7 @@ function handleClick() {
 
 function handleFocus(event: FocusEvent) {
     // 禁用节点不进焦点序列（roving tabindex），点击后也不应获得焦点资格
-    if (props.node.disabled) return
+    if (!enabled.value) return
     isFocusVisible.value = event.target instanceof Element && event.target.matches(':focus-visible')
     emit('focus', props.node.id)
 }
@@ -158,7 +159,7 @@ function handleKeydown(e: KeyboardEvent) {
         e.key === 'End'
     if (isTreeKey) e.stopPropagation()
     // 禁用节点仅拦截 Enter/Space 触发类按键，导航类按键（方向键/Home/End）仍可移走焦点
-    if (props.node.disabled && (e.key === 'Enter' || e.key === ' ')) return
+    if (!enabled.value && (e.key === 'Enter' || e.key === ' ')) return
     switch (getTreeNavigationKey(e.key, rtl.value)) {
         case 'Enter':
         case ' ':
@@ -168,7 +169,7 @@ function handleKeydown(e: KeyboardEvent) {
         case 'expand':
             e.preventDefault()
             // 禁用节点不可展开/折叠，仅保留导航行为
-            if (!props.node.disabled && hasVisibleChildren.value && !isExpanded.value) {
+            if (enabled.value && hasVisibleChildren.value && !isExpanded.value) {
                 emit('toggle', props.node.id)
             } else if (isExpanded.value) {
                 focusFirstChild()
@@ -177,7 +178,7 @@ function handleKeydown(e: KeyboardEvent) {
         case 'collapse':
             e.preventDefault()
             // 禁用节点不可展开/折叠，仅保留导航行为
-            if (!props.node.disabled && isExpanded.value) {
+            if (enabled.value && isExpanded.value) {
                 emit('toggle', props.node.id)
             } else {
                 focusParent()
@@ -216,11 +217,11 @@ function handleBlur() {
         role="treeitem"
         :data-tree-node-id="node.id"
         class="focus:outline-hidden"
-        :tabindex="!node.disabled && focusedId === node.id ? 0 : -1"
+        :tabindex="enabled && focusedId === node.id ? 0 : -1"
         :aria-expanded="!isLeaf ? isExpanded : undefined"
         :aria-controls="isExpanded ? contentId : undefined"
         :aria-selected="isSelected"
-        :aria-disabled="node.disabled ? true : undefined"
+        :aria-disabled="enabled ? undefined : true"
         @blur="handleBlur"
         @focus="handleFocus"
         @keydown="handleKeydown"
@@ -228,22 +229,23 @@ function handleBlur() {
         <div
             :class="itemClass"
             :style="indentStyle"
-            :data-highlighted="highlightedId === node.id && !node.disabled ? '' : undefined"
+            :data-highlighted="highlightedId === node.id && enabled ? '' : undefined"
             :data-focus-visible="isFocusVisible ? '' : undefined"
-            :data-disabled="node.disabled ? '' : undefined"
+            :data-disabled="enabled ? undefined : ''"
             @click="handleClick"
             @pointerenter="emit('pointer-enter', node.id)"
             @pointerleave="emit('pointer-leave', node.id)"
         >
             <ChevronRight
-                v-if="!isLeaf"
+                v-if="hasVisibleChildren"
                 :class="chevronClasses"
                 aria-hidden="true"
             />
+            <Folder v-else-if="!isLeaf" :class="spacerClasses" aria-hidden="true" />
             <span v-else :class="spacerClasses" />
 
-            <FolderOpen v-if="!isLeaf && isExpanded" :class="treeDecorationClasses" aria-hidden="true" />
-            <Folder v-else-if="!isLeaf" :class="treeDecorationClasses" aria-hidden="true" />
+            <FolderOpen v-if="isExpanded" :class="treeDecorationClasses" aria-hidden="true" />
+            <Folder v-else-if="hasVisibleChildren" :class="treeDecorationClasses" aria-hidden="true" />
             <span v-else :class="treeDecorationClasses" />
 
             <span :class="labelClasses" data-tree-label>{{ node.label }}</span>

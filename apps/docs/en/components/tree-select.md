@@ -96,7 +96,7 @@ const selected = ref([])
 
 With `searchable` enabled, the search field matches a case-insensitive substring of each node's `label`. Ancestors of matching nodes expand automatically, including when `nodes` changes during a search. Clearing the query or closing the panel restores the expansion state from before the search.
 
-A folder stays collapsed when only its own label matches. Users can select enabled leaf nodes, and the `select` event returns the original node data.
+When only a folder’s name matches, it stays collapsed and appears disabled. Arrow keys skip it. Users can select enabled leaf nodes, and the `select` event returns the original node data.
 
 ### Disabling Nodes
 

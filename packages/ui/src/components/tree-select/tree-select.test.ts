@@ -387,6 +387,10 @@ describe('TreeSelect', () => {
         expect(directory.textContent).toBe('Root 1')
         expect(directory.getAttribute('aria-expanded')).toBe('false')
         expect(directory.getAttribute('aria-controls')).toBeNull()
+        expect(directory.getAttribute('aria-disabled')).toBe('true')
+        expect(directory.querySelector('.lucide-chevron-right')).toBeNull()
+        expect(directory.querySelector('.lucide-folder')).not.toBeNull()
+        expect(directory.querySelector('[data-highlighted]')).toBeNull()
         directory.firstElementChild!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
         directory.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
         await nextTick()
@@ -395,6 +399,13 @@ describe('TreeSelect', () => {
         expect(wrapper.find('[role="combobox"]').attributes('aria-expanded')).toBe('true')
         expect(wrapper.emitted('update:modelValue')).toBeUndefined()
         expect(wrapper.emitted('select')).toBeUndefined()
+
+        input.value = ''
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+        await nextTick()
+        expect(directory.getAttribute('aria-disabled')).toBeNull()
+        expect(directory.getAttribute('aria-expanded')).toBe('true')
+        expect(directory.querySelector('.lucide-chevron-right')).not.toBeNull()
     })
 
     it.each(['clear', 'close'])('expands new search results and restores manual expansion on %s', async (exitSearch) => {
