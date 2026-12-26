@@ -23,21 +23,20 @@ A virtual scrolling component wrapped around `@tanstack/vue-virtual`, designed f
 ## Usage
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { VirtualScroll } from 'brutx-ui-vue'
 
-const items = Array.from({ length: 10000 }, (_, i) => ({
-    id: i,
-    name: `Item ${i + 1}`,
+const ITEM_COUNT = 10000
+const items = Array.from({ length: ITEM_COUNT }, (_, index) => ({
+    id: index,
+    name: `Item ${index + 1}`,
 }))
 </script>
 
 <template>
-    <VirtualScroll :items="items" :item-height="48">
-        <template #default="{ item, index }">
-            <div class="p-4 border-b-2 border-brutal">
-                {{ item.name }}
-            </div>
+    <VirtualScroll :items="items" dynamic-height aria-label="Items">
+        <template #default="{ item }">
+            <div class="w-full min-w-0 wrap-anywhere px-4 py-3">{{ item.name }}</div>
         </template>
     </VirtualScroll>
 </template>
@@ -46,64 +45,100 @@ const items = Array.from({ length: 10000 }, (_, i) => ({
 ### Striped List
 
 ```vue
-<VirtualScroll
-    :items="items"
-    variant="striped"
-    size="lg"
->
-    <template #default="{ item }">
-        <div class="p-4">{{ item.name }}</div>
-    </template>
-</VirtualScroll>
+<script setup lang="ts">
+import { VirtualScroll } from 'brutx-ui-vue'
+
+const ITEM_COUNT = 10000
+const items = Array.from({ length: ITEM_COUNT }, (_, index) => ({
+    id: index,
+    name: `Item ${index + 1}`,
+}))
+</script>
+
+<template>
+    <VirtualScroll variant="striped" size="lg" :items="items" dynamic-height aria-label="Striped items">
+        <template #default="{ item }">
+            <div class="w-full min-w-0 wrap-anywhere px-4 py-3">{{ item.name }}</div>
+        </template>
+    </VirtualScroll>
+</template>
 ```
 
 ### Load More
 
 ```vue
-<VirtualScroll
-    :items="items"
-    @scroll-end="loadMore"
->
-    <template #default="{ item }">
-        <div class="p-4">{{ item.name }}</div>
-    </template>
-    <template #loading>
-        <div class="p-4 text-center">Loading...</div>
-    </template>
-</VirtualScroll>
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { VirtualScroll } from 'brutx-ui-vue'
+
+const PAGE_SIZE = 30
+const TOTAL_ITEMS = 120
+const count = ref(PAGE_SIZE)
+const items = computed(() => Array.from({ length: count.value }, (_, index) => ({
+    id: index,
+    name: `Item ${index + 1}`,
+})))
+
+function loadMore() {
+    count.value = Math.min(count.value + PAGE_SIZE, TOTAL_ITEMS)
+}
+</script>
+
+<template>
+    <VirtualScroll @scroll-end="loadMore" :items="items" dynamic-height aria-label="Paged records">
+        <template #default="{ item }">
+            <div class="w-full min-w-0 wrap-anywhere px-4 py-3">{{ item.name }}</div>
+        </template>
+    </VirtualScroll>
+    <p role="status">Showing {{ count }} / {{ TOTAL_ITEMS }}</p>
+</template>
 ```
 
 ### Empty State
 
 ```vue
-<VirtualScroll :items="[]">
-    <template #empty>
-        <div class="p-8 text-center">
-            <Icon name="empty" class="w-16 h-16 mx-auto mb-4" />
-            <p>No data available</p>
-        </div>
-    </template>
-</VirtualScroll>
+<script setup lang="ts">
+import { VirtualScroll } from 'brutx-ui-vue'
+
+const items: { id: number, name: string }[] = []
+</script>
+
+<template>
+    <VirtualScroll :items="items" dynamic-height aria-label="Search results">
+        <template #default="{ item }">
+            <div class="w-full min-w-0 wrap-anywhere px-4 py-3">{{ item.name }}</div>
+        </template>
+        <template #empty>
+            <p class="p-4 text-center">No results yet</p>
+        </template>
+    </VirtualScroll>
+</template>
 ```
 
 ### Bordered List
 
 ```vue
-<VirtualScroll
-    :items="items"
-    variant="bordered"
-    :item-height="64"
->
-    <template #default="{ item }">
-        <div class="flex items-center gap-4 p-4">
-            <Avatar :src="item.avatar" />
-            <div>
+<script setup lang="ts">
+import { VirtualScroll } from 'brutx-ui-vue'
+
+const ITEM_COUNT = 200
+const items = Array.from({ length: ITEM_COUNT }, (_, index) => ({
+    id: index,
+    email: `member-${index + 1}@example.com`,
+    name: `Member ${index + 1}`,
+}))
+</script>
+
+<template>
+    <VirtualScroll variant="bordered" :items="items" dynamic-height aria-label="Members">
+        <template #default="{ item }">
+            <div class="min-w-0 wrap-anywhere px-4 py-3">
                 <p class="font-bold">{{ item.name }}</p>
-                <p class="text-sm text-muted">{{ item.email }}</p>
+                <p class="text-sm text-brutal-muted-foreground">{{ item.email }}</p>
             </div>
-        </div>
-    </template>
-</VirtualScroll>
+        </template>
+    </VirtualScroll>
+</template>
 ```
 
 ## Variants
@@ -138,12 +173,16 @@ interface VirtualScrollItem {
 Call `scrollToIndex(index)` as soon as the component ref is available. When items are present, the list keeps the latest request made during initialization. Once the content renders, it clamps the index to the current item range.
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
-import { VirtualScroll } from 'brutx-ui-vue'
+import { Button, VirtualScroll } from 'brutx-ui-vue'
 
-const listRef = ref(null)
-const items = Array.from({ length: 10000 }, (_, i) => ({ id: i, name: `Item ${i + 1}` }))
+const ITEM_COUNT = 10000
+const items = Array.from({ length: ITEM_COUNT }, (_, index) => ({
+    id: index,
+    name: `Item ${index + 1}`,
+}))
+const listRef = ref<{ scrollToIndex: (index: number) => void } | null>(null)
 
 function jumpToMiddle() {
     listRef.value?.scrollToIndex(Math.floor(items.length / 2))
@@ -151,10 +190,10 @@ function jumpToMiddle() {
 </script>
 
 <template>
-    <Button @click="jumpToMiddle">Jump to Middle</Button>
-    <VirtualScroll ref="listRef" :items="items" :item-height="48">
+    <Button type="button" @click="jumpToMiddle">Jump to middle</Button>
+    <VirtualScroll ref="listRef" :items="items" dynamic-height aria-label="Jump to an item">
         <template #default="{ item }">
-            <div class="p-4">{{ item.name }}</div>
+            <div class="w-full min-w-0 wrap-anywhere px-4 py-3">{{ item.name }}</div>
         </template>
     </VirtualScroll>
 </template>
@@ -169,13 +208,13 @@ function jumpToMiddle() {
 ## Accessibility
 
 - **ARIA Attributes**: Uses `role="list"` and `role="listitem"` for semantic markup; supports `aria-setsize` and `aria-posinset` attributes
-- **Keyboard**: Supports `aria-label` for internationalized labels
+- A scrollable list accepts focus with Tab. Use the arrow keys or Page Up and Page Down to scroll. Give each list a distinct name with `aria-label` or `aria-labelledby`.
 
 ## FAQ
 
 **Q: What should I do when list items have variable heights and the virtual scroll jumps around?**
 
-A: `itemHeight` is an estimated value used to calculate scroll position. If list items vary significantly in height, it may cause jumping during scrolling. It is recommended to set `itemHeight` to the average height of most list items, or ensure consistent heights via CSS. Increasing the `overscan` value can also help reduce the jumping effect.
+Enable `dynamic-height` for wrapped text or variable content. In that mode, `item-height` estimates the initial height until rows are measured. For fixed rows, set it to their actual height including padding and borders.
 
 **Q: The component shows a prompt message instead of rendering normally after installation. Why?**
 

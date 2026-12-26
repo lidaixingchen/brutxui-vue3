@@ -38,6 +38,10 @@ import { ColorModeSwitcher } from 'brutx-ui-vue'
 显示图标和文字标签的组合按钮，点击循环切换。
 
 ```vue
+<script setup lang="ts">
+import { ColorModeSwitcher } from 'brutx-ui-vue'
+</script>
+
 <template>
     <ColorModeSwitcher display="button" />
 </template>
@@ -48,6 +52,10 @@ import { ColorModeSwitcher } from 'brutx-ui-vue'
 基于 `Select` 组件的下拉选择器，可直接选择目标模式。
 
 ```vue
+<script setup lang="ts">
+import { ColorModeSwitcher } from 'brutx-ui-vue'
+</script>
+
 <template>
     <ColorModeSwitcher display="select" />
 </template>
@@ -58,12 +66,16 @@ import { ColorModeSwitcher } from 'brutx-ui-vue'
 通过 `showSystem` 属性控制是否显示 "system" 选项。当设为 `false` 时，循环切换将仅在 light / dark 之间进行。
 
 ```vue
+<script setup lang="ts">
+import { ColorModeSwitcher } from 'brutx-ui-vue'
+</script>
+
 <template>
     <ColorModeSwitcher :show-system="false" />
 </template>
 ```
 
-> **边界行为：** 若当前模式恰为被隐藏的 `system`（如未持久化偏好且系统为暗色时 `useTheme` 默认置为 system），图标/按钮点击会**保持现状**而不跳转；下拉选择模式的展示值回退为实际解析出的亮暗模式（`resolvedColorMode`），与页面实际主题一致，避免「页面暗色而下拉框显示 light」的感知偏差；程序化传入 `system` 不再被接受。
+当前偏好为跟随系统且 `showSystem` 为 false 时，控件显示系统实际使用的亮色或暗色。点击后切换到另一种模式。
 
 ## 变体
 
@@ -84,7 +96,7 @@ import { ColorModeSwitcher } from 'brutx-ui-vue'
 <!-- App.vue（CLI 默认别名） -->
 <script setup lang="ts">
 import { ColorModeSwitcher } from '@/components/ui/color-mode-switcher'
-import { provideTheme } from '@/composables/useTheme'
+import { provideTheme } from '@/components/brutx/shared/hooks/useTheme'
 
 provideTheme({ defaultColorMode: 'dark' })
 </script>
@@ -94,7 +106,7 @@ provideTheme({ defaultColorMode: 'dark' })
 </template>
 ```
 
-按 `components.json` 中的别名调整示例中的导入。配置 `sharedBase` 时，本地主题模块位于其 `hooks/useTheme.ts`。
+`brutx-vue init` 默认把共享模块放在 `@/components/brutx/shared`。使用自定义路径时，请根据 `components.json` 中的 `sharedBase` 导入其下的 `hooks/useTheme.ts`。
 
 未提供主题时，同一应用内的组件共用后备实例，浏览器中脱离 Vue 组件上下文的调用共用浏览器后备实例。测试隔离或热更新时，npm 包的 `destroyBrutxUI()` 清理该包的后备状态、共享音频运行时和命令式浮层。源码安装的主题后备实例由本地 `useTheme.ts` 的 `destroyFallback()` 清理。由插件或 `provideTheme()` 创建的主题随应用或提供者卸载销毁。
 

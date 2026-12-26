@@ -39,6 +39,10 @@ import { ColorModeSwitcher } from 'brutx-ui-vue'
 A combined button displaying an icon and text label. Click to cycle through modes.
 
 ```vue
+<script setup lang="ts">
+import { ColorModeSwitcher } from 'brutx-ui-vue'
+</script>
+
 <template>
     <ColorModeSwitcher display="button" />
 </template>
@@ -49,6 +53,10 @@ A combined button displaying an icon and text label. Click to cycle through mode
 A dropdown selector based on the `Select` component, allowing direct selection of the target mode.
 
 ```vue
+<script setup lang="ts">
+import { ColorModeSwitcher } from 'brutx-ui-vue'
+</script>
+
 <template>
     <ColorModeSwitcher display="select" />
 </template>
@@ -59,12 +67,16 @@ A dropdown selector based on the `Select` component, allowing direct selection o
 Control whether the "system" option is displayed via the `showSystem` prop. When set to `false`, cycling only occurs between light and dark modes.
 
 ```vue
+<script setup lang="ts">
+import { ColorModeSwitcher } from 'brutx-ui-vue'
+</script>
+
 <template>
     <ColorModeSwitcher :show-system="false" />
 </template>
 ```
 
-> **Edge behavior:** If the current mode happens to be the hidden `system` (e.g. no persisted preference and the system is dark, `useTheme` defaults to `system`), icon/button clicks **stay as-is** without jumping; the select mode falls back to displaying the resolved color mode (`resolvedColorMode`), matching the actual page theme and avoiding the perceived mismatch of "a dark page with `light` shown in the dropdown"; programmatically passing `system` is no longer accepted.
+When system mode is active and `showSystem` is false, the control displays the resolved light or dark mode. The next click switches to the opposite mode.
 
 ## Variants
 
@@ -85,7 +97,7 @@ Control whether the "system" option is displayed via the `showSystem` prop. When
 <!-- App.vue with the default CLI aliases -->
 <script setup lang="ts">
 import { ColorModeSwitcher } from '@/components/ui/color-mode-switcher'
-import { provideTheme } from '@/composables/useTheme'
+import { provideTheme } from '@/components/brutx/shared/hooks/useTheme'
 
 provideTheme({ defaultColorMode: 'dark' })
 </script>
@@ -95,7 +107,7 @@ provideTheme({ defaultColorMode: 'dark' })
 </template>
 ```
 
-Adjust the imports to match the aliases in `components.json`. With `sharedBase` configured, the installed theme module is under `hooks/useTheme.ts` in that directory.
+`brutx-vue init` places shared modules under `@/components/brutx/shared` by default. For a custom location, import `hooks/useTheme.ts` from the `sharedBase` directory in `components.json`.
 
 Without a provided theme, components share a fallback within their app, and browser calls outside a Vue component context share a browser-scoped fallback. For test isolation or hot reload, the npm package’s `destroyBrutxUI()` clears that package’s fallback state, shared audio runtime, and imperative overlays. For a CLI-installed theme fallback, use `destroyFallback()` from the installed `useTheme.ts`. Themes created by the plugin or `provideTheme()` are destroyed when the app or provider unmounts.
 

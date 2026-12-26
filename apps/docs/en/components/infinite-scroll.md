@@ -20,20 +20,20 @@ Automatically load more data when scrolling to the bottom. Uses `IntersectionObs
 ## Usage
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { nextTick, ref } from 'vue'
 import { Button, InfiniteScroll } from 'brutx-ui-vue'
 
 const INITIAL_ITEMS = 20
 const PAGE_SIZE = 10
 const TOTAL_ITEMS = 50
-const scrollRef = ref(null)
+const scrollRef = ref<{ resetLoading: () => void } | null>(null)
 const items = ref(Array.from({ length: INITIAL_ITEMS }, (_, index) => `Item ${index + 1}`))
 const hasMore = ref(true)
 const loadFailed = ref(false)
 
 // Replace this function with your paginated API in production.
-async function fetchPage(offset) {
+async function fetchPage(offset: number) {
     const length = Math.min(PAGE_SIZE, TOTAL_ITEMS - offset)
     return {
         items: Array.from({ length }, (_, index) => `Item ${offset + index + 1}`),
@@ -76,14 +76,38 @@ After appending a page, wait for the list and `disabled` binding to update with 
 
 ### With Custom Loading
 
-Keep the pagination example above, add `Spinner` to the imports from `brutx-ui-vue`, and insert this slot inside `<InfiniteScroll>`. Keep `ref="scrollRef"` and `loadMore()` from the example so that `loadMore()` clears the loading state after every page.
+The loading slot below pairs a spinner with text. This example simulates a short request and releases the loading state once the new rows render.
 
 ```vue
-<template #loading>
-    <div class="flex items-center justify-center py-4">
-        <Spinner size="sm" />
-        <span class="ml-2">Loading more...</span>
-    </div>
+<script setup lang="ts">
+import { nextTick, ref } from 'vue'
+import { InfiniteScroll, Spinner } from 'brutx-ui-vue'
+
+const PAGE_SIZE = 20
+const TOTAL_ITEMS = 60
+const count = ref(PAGE_SIZE)
+const scrollRef = ref<{ resetLoading: () => void } | null>(null)
+const PREVIEW_DELAY_MS = 600
+
+async function loadMore() {
+    await new Promise(resolve => setTimeout(resolve, PREVIEW_DELAY_MS))
+    count.value = Math.min(count.value + PAGE_SIZE, TOTAL_ITEMS)
+    await nextTick()
+    scrollRef.value?.resetLoading()
+}
+</script>
+
+<template>
+    <InfiniteScroll ref="scrollRef" :disabled="count >= TOTAL_ITEMS" @load="loadMore">
+        <p v-for="index in count" :key="index" class="p-4">Item {{ index }}</p>
+        <template #loading>
+            <div class="flex items-center justify-center gap-2 py-4">
+                <Spinner size="sm" />
+                <span>Loading…</span>
+            </div>
+        </template>
+    </InfiniteScroll>
+    <p role="status">Showing {{ count }} / {{ TOTAL_ITEMS }}</p>
 </template>
 ```
 
@@ -99,36 +123,39 @@ The pagination example above pauses loading with `:disabled="!hasMore || loadFai
 
 ## Composable
 
-For more flexible usage, use the `useInfiniteScroll` composable:
+Attach the target ref to a small element after the last row. With `immediate: false`, the first request waits until that element approaches the viewport.
 
 The target ref can change over time. The composable observes the current element and pauses observation while the target is `null`. Changing the target cancels pending loads queued by the previous element. Loads that have already started continue. If a load started for a previous target fails, the composable checks whether the current target intersects the viewport again.
 
 ```vue
-<script setup>
-import { ref } from 'vue'
+<script setup lang="ts">
+import { nextTick, ref } from 'vue'
 import { useInfiniteScroll } from 'brutx-ui-vue/infinite-scroll'
 
-const containerRef = ref(null)
-const items = ref([])
+const PAGE_SIZE = 20
+const TOTAL_ITEMS = 60
+const count = ref(PAGE_SIZE)
+const sentinel = ref<HTMLElement | null>(null)
 
-const { isLoading, resetLoading } = useInfiniteScroll(containerRef, {
-    distance: 100,
-    delay: 200,
-    onLoad: async () => {
-        // Load data
-        const newItems = await fetchItems()
-        items.value.push(...newItems)
+const { isLoading, resetLoading } = useInfiniteScroll(sentinel, {
+    immediate: false,
+    get disabled() {
+        return count.value >= TOTAL_ITEMS
+    },
+    async onLoad() {
+        count.value = Math.min(count.value + PAGE_SIZE, TOTAL_ITEMS)
+        await nextTick()
         resetLoading()
     },
 })
 </script>
 
 <template>
-    <div ref="containerRef">
-        <div v-for="item in items" :key="item.id">
-            {{ item.name }}
-        </div>
+    <div :aria-busy="isLoading">
+        <p v-for="index in count" :key="index" class="p-4">Item {{ index }}</p>
+        <div ref="sentinel" class="h-px" aria-hidden="true" />
     </div>
+    <p role="status">Showing {{ count }} / {{ TOTAL_ITEMS }}</p>
 </template>
 ```
 

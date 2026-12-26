@@ -20,20 +20,20 @@ description: 滚动到底部自动加载更多数据。
 ## 用法
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { nextTick, ref } from 'vue'
 import { Button, InfiniteScroll } from 'brutx-ui-vue'
 
 const INITIAL_ITEMS = 20
 const PAGE_SIZE = 10
 const TOTAL_ITEMS = 50
-const scrollRef = ref(null)
+const scrollRef = ref<{ resetLoading: () => void } | null>(null)
 const items = ref(Array.from({ length: INITIAL_ITEMS }, (_, index) => `项目 ${index + 1}`))
 const hasMore = ref(true)
 const loadFailed = ref(false)
 
 // 在实际应用中，用分页 API 替换此函数。
-async function fetchPage(offset) {
+async function fetchPage(offset: number) {
     const length = Math.min(PAGE_SIZE, TOTAL_ITEMS - offset)
     return {
         items: Array.from({ length }, (_, index) => `项目 ${offset + index + 1}`),
@@ -76,14 +76,38 @@ async function loadMore() {
 
 ### 自定义加载状态
 
-沿用上面的分页示例，在 `brutx-ui-vue` 的导入列表中加入 `Spinner`，然后将以下插槽添加到 `<InfiniteScroll>` 内。保留示例的 `ref="scrollRef"` 和 `loadMore()`，每页结束后仍由 `loadMore()` 释放加载状态。
+在加载插槽中同时显示图标和文字。示例模拟一次短请求，等新内容渲染完成后释放加载状态。
 
 ```vue
-<template #loading>
-    <div class="flex items-center justify-center py-4">
-        <Spinner size="sm" />
-        <span class="ml-2">加载中...</span>
-    </div>
+<script setup lang="ts">
+import { nextTick, ref } from 'vue'
+import { InfiniteScroll, Spinner } from 'brutx-ui-vue'
+
+const PAGE_SIZE = 20
+const TOTAL_ITEMS = 60
+const count = ref(PAGE_SIZE)
+const scrollRef = ref<{ resetLoading: () => void } | null>(null)
+const PREVIEW_DELAY_MS = 600
+
+async function loadMore() {
+    await new Promise(resolve => setTimeout(resolve, PREVIEW_DELAY_MS))
+    count.value = Math.min(count.value + PAGE_SIZE, TOTAL_ITEMS)
+    await nextTick()
+    scrollRef.value?.resetLoading()
+}
+</script>
+
+<template>
+    <InfiniteScroll ref="scrollRef" :disabled="count >= TOTAL_ITEMS" @load="loadMore">
+        <p v-for="index in count" :key="index" class="p-4">项目 {{ index }}</p>
+        <template #loading>
+            <div class="flex items-center justify-center gap-2 py-4">
+                <Spinner size="sm" />
+                <span>加载中…</span>
+            </div>
+        </template>
+    </InfiniteScroll>
+    <p role="status">已显示 {{ count }} / {{ TOTAL_ITEMS }}</p>
 </template>
 ```
 
@@ -101,36 +125,39 @@ async function loadMore() {
 
 ## 组合式函数
 
-更灵活的用法，使用 `useInfiniteScroll` 组合式函数：
+将目标引用绑定到最后一行之后的占位元素。设置 `immediate: false` 后，等占位元素接近视口时再加载下一页。
 
 传入的目标 Ref 可以动态更新。组合式函数跟随当前元素，目标变为 `null` 时暂停观察。切换目标会取消由旧目标排队的加载，已开始的加载继续执行。如果旧目标的加载失败，组合式函数会重新检查当前目标的相交状态。
 
 ```vue
-<script setup>
-import { ref } from 'vue'
+<script setup lang="ts">
+import { nextTick, ref } from 'vue'
 import { useInfiniteScroll } from 'brutx-ui-vue/infinite-scroll'
 
-const containerRef = ref(null)
-const items = ref([])
+const PAGE_SIZE = 20
+const TOTAL_ITEMS = 60
+const count = ref(PAGE_SIZE)
+const sentinel = ref<HTMLElement | null>(null)
 
-const { isLoading, resetLoading } = useInfiniteScroll(containerRef, {
-    distance: 100,
-    delay: 200,
-    onLoad: async () => {
-        // 加载数据
-        const newItems = await fetchItems()
-        items.value.push(...newItems)
+const { isLoading, resetLoading } = useInfiniteScroll(sentinel, {
+    immediate: false,
+    get disabled() {
+        return count.value >= TOTAL_ITEMS
+    },
+    async onLoad() {
+        count.value = Math.min(count.value + PAGE_SIZE, TOTAL_ITEMS)
+        await nextTick()
         resetLoading()
     },
 })
 </script>
 
 <template>
-    <div ref="containerRef">
-        <div v-for="item in items" :key="item.id">
-            {{ item.name }}
-        </div>
+    <div :aria-busy="isLoading">
+        <p v-for="index in count" :key="index" class="p-4">项目 {{ index }}</p>
+        <div ref="sentinel" class="h-px" aria-hidden="true" />
     </div>
+    <p role="status">已显示 {{ count }} / {{ TOTAL_ITEMS }}</p>
 </template>
 ```
 

@@ -22,21 +22,20 @@ description: 基于 @tanstack/vue-virtual 的高性能虚拟滚动组件，适�
 ## 用法
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { VirtualScroll } from 'brutx-ui-vue'
 
-const items = Array.from({ length: 10000 }, (_, i) => ({
-    id: i,
-    name: `项目 ${i + 1}`,
+const ITEM_COUNT = 10000
+const items = Array.from({ length: ITEM_COUNT }, (_, index) => ({
+    id: index,
+    name: `项目 ${index + 1}`,
 }))
 </script>
 
 <template>
-    <VirtualScroll :items="items" :item-height="48">
-        <template #default="{ item, index }">
-            <div class="p-4 border-b-2 border-brutal">
-                {{ item.name }}
-            </div>
+    <VirtualScroll :items="items" dynamic-height aria-label="项目列表">
+        <template #default="{ item }">
+            <div class="w-full min-w-0 wrap-anywhere px-4 py-3">{{ item.name }}</div>
         </template>
     </VirtualScroll>
 </template>
@@ -45,64 +44,100 @@ const items = Array.from({ length: 10000 }, (_, i) => ({
 ### 斑马纹列表
 
 ```vue
-<VirtualScroll
-    :items="items"
-    variant="striped"
-    size="lg"
->
-    <template #default="{ item }">
-        <div class="p-4">{{ item.name }}</div>
-    </template>
-</VirtualScroll>
+<script setup lang="ts">
+import { VirtualScroll } from 'brutx-ui-vue'
+
+const ITEM_COUNT = 10000
+const items = Array.from({ length: ITEM_COUNT }, (_, index) => ({
+    id: index,
+    name: `项目 ${index + 1}`,
+}))
+</script>
+
+<template>
+    <VirtualScroll variant="striped" size="lg" :items="items" dynamic-height aria-label="条纹列表">
+        <template #default="{ item }">
+            <div class="w-full min-w-0 wrap-anywhere px-4 py-3">{{ item.name }}</div>
+        </template>
+    </VirtualScroll>
+</template>
 ```
 
 ### 加载更多
 
 ```vue
-<VirtualScroll
-    :items="items"
-    @scroll-end="loadMore"
->
-    <template #default="{ item }">
-        <div class="p-4">{{ item.name }}</div>
-    </template>
-    <template #loading>
-        <div class="p-4 text-center">加载中...</div>
-    </template>
-</VirtualScroll>
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { VirtualScroll } from 'brutx-ui-vue'
+
+const PAGE_SIZE = 30
+const TOTAL_ITEMS = 120
+const count = ref(PAGE_SIZE)
+const items = computed(() => Array.from({ length: count.value }, (_, index) => ({
+    id: index,
+    name: `项目 ${index + 1}`,
+})))
+
+function loadMore() {
+    count.value = Math.min(count.value + PAGE_SIZE, TOTAL_ITEMS)
+}
+</script>
+
+<template>
+    <VirtualScroll @scroll-end="loadMore" :items="items" dynamic-height aria-label="分页记录">
+        <template #default="{ item }">
+            <div class="w-full min-w-0 wrap-anywhere px-4 py-3">{{ item.name }}</div>
+        </template>
+    </VirtualScroll>
+    <p role="status">已显示 {{ count }} / {{ TOTAL_ITEMS }}</p>
+</template>
 ```
 
 ### 空状态
 
 ```vue
-<VirtualScroll :items="[]">
-    <template #empty>
-        <div class="p-8 text-center">
-            <Icon name="empty" class="w-16 h-16 mx-auto mb-4" />
-            <p>暂无数据</p>
-        </div>
-    </template>
-</VirtualScroll>
+<script setup lang="ts">
+import { VirtualScroll } from 'brutx-ui-vue'
+
+const items: { id: number, name: string }[] = []
+</script>
+
+<template>
+    <VirtualScroll :items="items" dynamic-height aria-label="搜索结果">
+        <template #default="{ item }">
+            <div class="w-full min-w-0 wrap-anywhere px-4 py-3">{{ item.name }}</div>
+        </template>
+        <template #empty>
+            <p class="p-4 text-center">暂无搜索结果</p>
+        </template>
+    </VirtualScroll>
+</template>
 ```
 
 ### 带边框的列表
 
 ```vue
-<VirtualScroll
-    :items="items"
-    variant="bordered"
-    :item-height="64"
->
-    <template #default="{ item }">
-        <div class="flex items-center gap-4 p-4">
-            <Avatar :src="item.avatar" />
-            <div>
+<script setup lang="ts">
+import { VirtualScroll } from 'brutx-ui-vue'
+
+const ITEM_COUNT = 200
+const items = Array.from({ length: ITEM_COUNT }, (_, index) => ({
+    id: index,
+    email: `member-${index + 1}@example.com`,
+    name: `成员 ${index + 1}`,
+}))
+</script>
+
+<template>
+    <VirtualScroll variant="bordered" :items="items" dynamic-height aria-label="成员目录">
+        <template #default="{ item }">
+            <div class="min-w-0 wrap-anywhere px-4 py-3">
                 <p class="font-bold">{{ item.name }}</p>
-                <p class="text-sm text-muted">{{ item.email }}</p>
+                <p class="text-sm text-brutal-muted-foreground">{{ item.email }}</p>
             </div>
-        </div>
-    </template>
-</VirtualScroll>
+        </template>
+    </VirtualScroll>
+</template>
 ```
 
 ## 变体
@@ -137,12 +172,16 @@ interface VirtualScrollItem {
 通过 `ref` 获取列表后即可调用 `scrollToIndex(index)`。有数据时，列表在加载期间会保留最后一次定位请求，待内容渲染后按当前数据长度将索引限制在有效范围内。
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
-import { VirtualScroll } from 'brutx-ui-vue'
+import { Button, VirtualScroll } from 'brutx-ui-vue'
 
-const listRef = ref(null)
-const items = Array.from({ length: 10000 }, (_, i) => ({ id: i, name: `项目 ${i + 1}` }))
+const ITEM_COUNT = 10000
+const items = Array.from({ length: ITEM_COUNT }, (_, index) => ({
+    id: index,
+    name: `项目 ${index + 1}`,
+}))
+const listRef = ref<{ scrollToIndex: (index: number) => void } | null>(null)
 
 function jumpToMiddle() {
     listRef.value?.scrollToIndex(Math.floor(items.length / 2))
@@ -150,10 +189,10 @@ function jumpToMiddle() {
 </script>
 
 <template>
-    <Button @click="jumpToMiddle">跳转到中间</Button>
-    <VirtualScroll ref="listRef" :items="items" :item-height="48">
+    <Button type="button" @click="jumpToMiddle">跳转到中间</Button>
+    <VirtualScroll ref="listRef" :items="items" dynamic-height aria-label="跳转示例">
         <template #default="{ item }">
-            <div class="p-4">{{ item.name }}</div>
+            <div class="w-full min-w-0 wrap-anywhere px-4 py-3">{{ item.name }}</div>
         </template>
     </VirtualScroll>
 </template>
@@ -176,7 +215,7 @@ function jumpToMiddle() {
 
 **Q: 列表项高度不固定时，虚拟滚动会出现跳动怎么办？**
 
-A: `itemHeight` 是预估值，用于计算滚动位置。如果列表项高度差异较大，可能导致滚动时出现跳动。建议将 `itemHeight` 设置为大多数列表项的平均高度，或者通过 CSS 确保所有列表项高度一致。适当增大 `overscan` 值也可以缓解跳动感。
+文字会换行或条目高度不一致时，启用 `dynamic-height`。此时 `item-height` 用作测量前的估值。使用固定行高时，`item-height` 应等于包含内边距和边框在内的实际高度。
 
 **Q: 安装后组件显示提示信息而非正常渲染，是什么原因？**
 

@@ -58,14 +58,14 @@ function jumpToEnd() {
 </script>
 
 <template>
-    <div class="space-y-8 w-full">
+    <div class="space-y-8 w-full min-w-0 wrap-anywhere">
         <div>
             <h3 :id="basicHeading" class="text-sm font-black mb-3">
                 {{ isEn ? `Basic list (${items.length} items)` : `基础用法（${items.length} 条数据）` }}
             </h3>
-            <VirtualScroll :aria-labelledby="basicHeading" :items="items" :item-height="48" size="sm">
+            <VirtualScroll :aria-labelledby="basicHeading" :items="items" dynamic-height :item-height="48" size="sm">
                 <template #default="{ item, index }">
-                    <div class="flex items-center justify-between px-4 py-3 text-sm">
+                    <div class="flex flex-wrap items-center justify-between gap-1 px-3 py-2 text-sm">
                         <span class="font-bold">{{ item.name }}</span>
                         <span class="text-brutal-muted-foreground">#{{ index + 1 }}</span>
                     </div>
@@ -75,7 +75,7 @@ function jumpToEnd() {
 
         <div>
             <h3 :id="stripedHeading" class="text-sm font-black mb-3">{{ isEn ? 'Striped list' : '斑马纹列表（striped）' }}</h3>
-            <VirtualScroll :aria-labelledby="stripedHeading" :items="stripedItems" :item-height="44" variant="striped" size="sm">
+            <VirtualScroll :aria-labelledby="stripedHeading" :items="stripedItems" dynamic-height :item-height="44" variant="striped" size="sm">
                 <template #default="{ item }">
                     <div class="px-4 py-3 text-sm font-bold">{{ item.name }}</div>
                 </template>
@@ -84,10 +84,10 @@ function jumpToEnd() {
 
         <div>
             <h3 :id="borderedHeading" class="text-sm font-black mb-3">{{ isEn ? 'Bordered list' : '带边框列表（bordered）' }}</h3>
-            <VirtualScroll :aria-labelledby="borderedHeading" :items="borderedItems" :item-height="48" variant="bordered" size="sm">
+            <VirtualScroll :aria-labelledby="borderedHeading" :items="borderedItems" dynamic-height :item-height="48" variant="bordered" size="sm">
                 <template #default="{ item, index }">
-                    <div class="flex items-center gap-3 px-4 py-3 text-sm">
-                        <span class="inline-flex h-6 w-6 items-center justify-center border-2 border-brutal bg-brutal-accent text-brutal-accent-foreground text-xs font-black">
+                    <div class="flex items-center gap-2 px-3 py-2 text-sm">
+                        <span class="inline-flex h-6 min-w-6 shrink-0 items-center justify-center border-2 border-brutal bg-brutal-accent text-brutal-accent-foreground text-xs font-black">
                             {{ index + 1 }}
                         </span>
                         <span class="font-bold">{{ item.name }}</span>
@@ -103,9 +103,9 @@ function jumpToEnd() {
                 <Button variant="outline" size="sm" @click="jumpToMiddle">{{ isEn ? 'Middle' : '跳到中间' }}</Button>
                 <Button variant="outline" size="sm" @click="jumpToEnd">{{ isEn ? 'End' : '跳到末尾' }}</Button>
             </div>
-            <VirtualScroll ref="scrollRef" :aria-labelledby="jumpHeading" :items="jumpItems" :item-height="40" size="sm">
+            <VirtualScroll ref="scrollRef" :aria-labelledby="jumpHeading" :items="jumpItems" dynamic-height :item-height="40" size="sm">
                 <template #default="{ item, index }">
-                    <div class="px-4 py-2 text-sm font-bold">{{ item.name }}（#{{ index + 1 }}）</div>
+                    <div class="px-4 py-2 text-sm font-bold">{{ item.name }} · #{{ index + 1 }}</div>
                 </template>
             </VirtualScroll>
         </div>

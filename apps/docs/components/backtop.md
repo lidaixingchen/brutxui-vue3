@@ -24,28 +24,45 @@ description: 页面或局部区域内滚动的快速回到顶部组件，内置�
 在页面中直接引入 `<Backtop>`。当全局视口向下滚动高度超过 200 像素时，按钮会自动以过渡动效浮现。
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { Backtop } from 'brutx-ui-vue'
+
+const ROW_COUNT = 60
+const VISIBILITY_HEIGHT = 200
 </script>
 
 <template>
-    <!-- 默认监听全局 window 视口，在右下角展示 -->
-    <Backtop :visibility-height="200" />
+    <p v-for="row in ROW_COUNT" :key="row" class="p-3">第 {{ row }} 项</p>
+    <Backtop :visibility-height="VISIBILITY_HEIGHT" />
 </template>
 ```
 
 ### 监听局部滚动容器
 
-在具有 `overflow-y: auto` 的局部大内容容器内挂载回到顶部，通过 `target` 属性传入容器的选择器 ID 或者是 HTMLElement 引用。
+把滚动容器和返回按钮放在同一个相对定位的父容器中，按钮会固定在可见区域。`target` 接受选择器或元素引用。容器设置 `tabindex="0"` 后，激活按钮即可回到列表继续使用键盘。
 
 ```vue
+<script setup lang="ts">
+import { useId } from 'vue'
+import { Backtop } from 'brutx-ui-vue'
+
+const targetId = useId()
+const ROW_COUNT = 20
+const VISIBILITY_HEIGHT = 100
+</script>
+
 <template>
-    <div id="my-scroll-box" class="h-60 overflow-y-auto relative">
-        <!-- 页面长文本内容 -->
-        <div class="h-[800px]">...</div>
-        
-        <!-- target 绑定容器 selector -->
-        <Backtop target="#my-scroll-box" :visibility-height="100" />
+    <div class="relative">
+        <div
+            :id="targetId"
+            role="region"
+            aria-label="项目列表"
+            tabindex="0"
+            class="h-60 overflow-y-auto border-3 border-brutal"
+        >
+            <p v-for="row in ROW_COUNT" :key="row" class="p-3">第 {{ row }} 项</p>
+        </div>
+        <Backtop :target="'#' + targetId" :visibility-height="VISIBILITY_HEIGHT" />
     </div>
 </template>
 ```
@@ -55,13 +72,17 @@ import { Backtop } from 'brutx-ui-vue'
 通过 `right` 和 `bottom` 定位偏移量，并通过 `variant` 修改配色主题。
 
 ```vue
+<script setup lang="ts">
+import { Backtop } from 'brutx-ui-vue'
+
+const ROW_COUNT = 60
+const VISIBILITY_HEIGHT = 150
+const INSET = 80
+</script>
+
 <template>
-    <Backtop 
-        :right="80" 
-        :bottom="80" 
-        variant="accent" 
-        :visibility-height="150" 
-    />
+    <p v-for="row in ROW_COUNT" :key="row" class="p-3">第 {{ row }} 项</p>
+    <Backtop variant="accent" :right="INSET" :bottom="INSET" :visibility-height="VISIBILITY_HEIGHT" />
 </template>
 ```
 

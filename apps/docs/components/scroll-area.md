@@ -20,18 +20,17 @@ description: 自定义滚动区域组件，提供符合新粗野主义外观的�
 ## 用法
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ScrollArea } from 'brutx-ui-vue'
+
+const TAG_COUNT = 24
 </script>
 
 <template>
-    <ScrollArea class="h-72 w-48 border-3 border-brutal">
-        <div class="p-4">
-            <h4 class="mb-4 text-sm font-black leading-none">Tags</h4>
-            <div class="space-y-1">
-                <div v-for="tag in tags" :key="tag" class="text-sm font-medium">
-                    {{ tag }}
-                </div>
+    <ScrollArea viewport-label="标签列表" class="h-72 w-full max-w-48 border-3 border-brutal">
+        <div class="space-y-1 p-4">
+            <div v-for="tag in TAG_COUNT" :key="tag" class="text-sm font-medium">
+                标签 {{ tag }}
             </div>
         </div>
     </ScrollArea>
@@ -41,15 +40,21 @@ import { ScrollArea } from 'brutx-ui-vue'
 ### 水平滚动
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ScrollArea, ScrollBar } from 'brutx-ui-vue'
+
+const ARTWORK_COUNT = 6
 </script>
 
 <template>
-    <ScrollArea class="w-96 border-3 border-brutal">
-        <div class="flex w-max space-x-4 p-4">
-            <div v-for="artwork in artworks" :key="artwork" class="shrink-0">
-                <div class="h-[250px] w-[200px] border-3 border-brutal bg-brutal-muted" />
+    <ScrollArea viewport-label="画廊" class="w-full max-w-96 border-3 border-brutal">
+        <div class="flex w-max gap-4 p-4">
+            <div
+                v-for="artwork in ARTWORK_COUNT"
+                :key="artwork"
+                class="flex h-48 w-40 items-center justify-center border-3 border-brutal bg-brutal-muted font-black"
+            >
+                作品 {{ artwork }}
             </div>
         </div>
         <ScrollBar orientation="horizontal" />
@@ -68,17 +73,17 @@ import { ScrollArea, ScrollBar } from 'brutx-ui-vue'
 | `accent` | `bg-brutal-accent` | `bg-brutal-accent-foreground` |
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ScrollArea } from 'brutx-ui-vue'
 
-const tags = Array.from({ length: 20 }, (_, i) => `标签 ${i + 1}`)
+const TAG_COUNT = 24
 </script>
 
 <template>
-    <ScrollArea variant="primary" class="h-72 w-48 border-3 border-brutal">
-        <div class="p-4 space-y-1">
-            <div v-for="tag in tags" :key="tag" class="text-sm font-medium">
-                {{ tag }}
+    <ScrollArea variant="primary" viewport-label="标签列表" class="h-72 w-full max-w-48 border-3 border-brutal">
+        <div class="space-y-1 p-4">
+            <div v-for="tag in TAG_COUNT" :key="tag" class="text-sm font-medium">
+                标签 {{ tag }}
             </div>
         </div>
     </ScrollArea>
@@ -96,17 +101,17 @@ const tags = Array.from({ length: 20 }, (_, i) => `标签 ${i + 1}`)
 | `lg` | `1rem` |
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ScrollArea } from 'brutx-ui-vue'
 
-const tags = Array.from({ length: 20 }, (_, i) => `标签 ${i + 1}`)
+const TAG_COUNT = 24
 </script>
 
 <template>
-    <ScrollArea size="lg" class="h-72 w-48 border-3 border-brutal">
-        <div class="p-4 space-y-1">
-            <div v-for="tag in tags" :key="tag" class="text-sm font-medium">
-                {{ tag }}
+    <ScrollArea size="lg" viewport-label="标签列表" class="h-72 w-full max-w-48 border-3 border-brutal">
+        <div class="space-y-1 p-4">
+            <div v-for="tag in TAG_COUNT" :key="tag" class="text-sm font-medium">
+                标签 {{ tag }}
             </div>
         </div>
     </ScrollArea>
