@@ -291,12 +291,12 @@ describe('Cascader', () => {
             expect(china.hasAttribute('data-selected-trail')).toBe(true)
             expect(findRow('USA')?.hasAttribute('data-selected-trail')).toBe(false)
 
-            china.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }))
+            china.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' }))
             await nextTick()
             const beijing = findRow('Beijing')!
             expect(beijing.hasAttribute('data-selected-trail')).toBe(true)
 
-            beijing.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }))
+            beijing.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' }))
             await nextTick()
             expect(findRow('Haidian')?.hasAttribute('data-selected-trail')).toBe(false)
         })
@@ -524,7 +524,7 @@ describe('Cascader', () => {
             expect(trigger.attributes('aria-activedescendant')).toBe(leaf?.id)
             expect(wrapper.emitted('change')).toBeUndefined()
 
-            findOption('Second')!.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }))
+            findOption('Second')!.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' }))
             await nextTick()
             const children = arrivingOptions.value[0]!.children!
             children.unshift({ value: 'old', label: 'Old' })

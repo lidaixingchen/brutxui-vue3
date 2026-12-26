@@ -14,11 +14,16 @@ const initialOptions: CascaderOption[] = [
 
 let mounted: ReturnType<typeof mount> | undefined
 let originalViewport: { width: number; height: number } | undefined
+const originalFont = document.documentElement.style.fontSize
+const LANDSCAPE = { width: 640, height: 320 }
+const NARROW = { width: 320, height: 620 }
+const STATION_COUNT = 20
 
 afterEach(async () => {
     mounted?.unmount()
     mounted = undefined
     document.body.textContent = ''
+    document.documentElement.style.fontSize = originalFont
     if (originalViewport) {
         await page.viewport(originalViewport.width, originalViewport.height)
         originalViewport = undefined
@@ -65,6 +70,84 @@ function createFixture(options: Ref<CascaderOption[]>, model = ref<CascaderValue
 }
 
 describe('Cascader 可见焦点身份', () => {
+    it.each([false, true])('multiple=%s 时在横屏弹层的可视范围内定位末项', async multiple => {
+        originalViewport = { width: innerWidth, height: innerHeight }
+        await page.viewport(LANDSCAPE.width, LANDSCAPE.height)
+        const children = Array.from({ length: STATION_COUNT }, (_, index) => ({
+            value: index + 1, label: `站点${index + 1}`,
+        }))
+        const options = [{ label: '地区', value: 'region', children }]
+        mounted = mount(defineComponent(() => () => h('div', {
+            style: { position: 'fixed', inset: 0, display: 'grid', placeItems: 'center' },
+        }, [h(Cascader, { options, multiple })])))
+        const trigger = page.getByRole('combobox').element()
+        trigger.focus()
+        await userEvent.keyboard('{Enter}{ArrowDown}{ArrowRight}{ArrowUp}')
+        const last = findRow(`站点${STATION_COUNT}`)
+        expect(trigger.getAttribute('aria-activedescendant')).toBe(last.id)
+        const panel = page.getByRole('dialog').element()
+        await expect.poll(() => {
+            const box = panel.getBoundingClientRect()
+            const row = last.getBoundingClientRect()
+            return row.top >= box.top && row.bottom <= box.bottom
+                && last.contains(document.elementFromPoint(row.x + row.width / 2, row.y + row.height / 2))
+        }).toBe(true)
+        expect(panel.scrollHeight).toBeLessThanOrEqual(panel.clientHeight)
+    })
+
+    it('窄屏大字下短菜单随内容收起，双字选项保持单行', async () => {
+        originalViewport = { width: innerWidth, height: innerHeight }
+        await page.viewport(NARROW.width, NARROW.height)
+        document.documentElement.style.fontSize = '24px'
+        const children = [{ label: '明细', value: 'detail' }]
+        const options = ['指南', '组件'].map((label, value) => ({ value, label, children }))
+        mounted = mount(Cascader, { props: { options, multiple: true } })
+        await page.getByRole('combobox').click()
+        const list = page.getByRole('listbox').element()
+        const last = findRow('组件')
+        const name = last.querySelector<HTMLElement>('[data-slot="cascader-option-label"]')!
+        await expect.poll(() => name.clientHeight).toBeLessThanOrEqual(Number.parseFloat(getComputedStyle(name).lineHeight))
+        const trailing = list.clientHeight - last.offsetTop - last.offsetHeight
+        expect(trailing).toBeLessThanOrEqual(Number.parseFloat(getComputedStyle(list).paddingBottom))
+    })
+
+    it('弹层向上展开较长子列时，父项保持在指针下方', async () => {
+        const children = Array.from({ length: STATION_COUNT }, (_, value) => ({ value, label: `站点${value}` }))
+        const options = [{ label: '地区', value: 'area', children }]
+        const fixture = createFixture(ref(options))
+        mounted = mount(defineComponent(() => () => h('div', {
+            style: { position: 'fixed', left: 0, bottom: 0 },
+        }, [h(fixture)])))
+        const trigger = page.getByRole('combobox')
+        await trigger.click()
+        const panel = page.getByRole('dialog')
+        await expect.element(panel).toHaveAttribute('data-side', 'top')
+        await Promise.all(panel.element().getAnimations().map(animation => animation.finished))
+        const row = findRow('地区')
+        const bounds = row.getBoundingClientRect()
+        const hit = () => row.contains(document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2))
+        await userEvent.hover(row)
+        await expect.element(page.getByRole('option', { name: '站点0', exact: true })).toBeVisible()
+        await expect.poll(hit).toBe(true)
+        await commands.pressPrimaryPointer()
+        await commands.releasePrimaryPointer()
+        expect(row.querySelector('[role="checkbox"]')?.getAttribute('aria-checked')).toBe('true')
+    })
+
+    it('触摸移动和轻触产生的兼容鼠标事件保持原点击目标', async () => {
+        const options = [{ label: '地区', value: 'area', children: [{ label: '站点', value: 'station' }] }]
+        mounted = mount(Cascader, { props: { options } })
+        await page.getByRole('combobox').click()
+        const row = findRow('地区')
+        row.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'touch' }))
+        row.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }))
+        await nextTick()
+        expect(document.querySelectorAll('[role="listbox"]')).toHaveLength(1)
+        row.click()
+        await nextTick()
+        expect(findRow('站点')).toBeVisible()
+    })
+
     it.each([false, true])('multiple=%s 时完整显示窄列长名称，并使换行后的活动项滚入视口', async multiple => {
         originalViewport = { width: window.innerWidth, height: window.innerHeight }
         await page.viewport(320, 640)

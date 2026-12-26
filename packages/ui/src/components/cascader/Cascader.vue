@@ -598,9 +598,9 @@ function setActiveItem(option: CascaderOption, colIdx: number) {
     activePath.value = [...activePath.value.slice(0, colIdx), option.value]
 }
 
-function handleMouseMove(option: CascaderOption, colIdx: number, itemIdx: number) {
+function handlePointerMove(event: PointerEvent, option: CascaderOption, colIdx: number, itemIdx: number) {
     // 横向滚动会改变指针下方的选项，只有指针移动才更新悬停路径。
-    if (option.disabled || isCurrentOption(option, colIdx, itemIdx)) return
+    if (event.pointerType === 'touch' || event.buttons || option.disabled || isCurrentOption(option, colIdx, itemIdx)) return
     setActiveItem(option, colIdx)
 }
 
@@ -780,6 +780,7 @@ function handleKeyDown(e: KeyboardEvent) {
     <PopoverRoot v-model:open="open">
         <div
             :class="controlClasses"
+            :data-open="open ? '' : undefined"
             @mouseenter="onClearableMouseEnter"
             @mouseleave="onClearableMouseLeave"
             @focusin="onClearableFocus"
@@ -829,7 +830,7 @@ function handleKeyDown(e: KeyboardEvent) {
                 <div
                     v-else
                     ref="columnsRef"
-                    class="relative grid h-64 w-max max-w-full grid-flow-col auto-cols-[min(11.25rem,calc(var(--reka-popover-content-available-width,100vw)/2_-_var(--brutal-border-width,3px)))] divide-x-3 divide-brutal overflow-x-auto overflow-y-hidden bg-brutal-bg text-brutal-fg"
+                    class="relative grid min-h-0 max-h-64 w-max max-w-full grid-flow-col grid-rows-1 auto-cols-[min(11.25rem,calc(var(--reka-popover-content-available-width,100vw)/2_-_var(--brutal-border-width,3px)))] divide-x-3 divide-brutal overflow-x-auto overflow-y-hidden bg-brutal-bg text-brutal-fg"
                 >
                     <div
                         v-for="(column, colIdx) in visibleColumns"
@@ -838,7 +839,7 @@ function handleKeyDown(e: KeyboardEvent) {
                         :aria-labelledby="colIdx === 0 ? resolvedAriaLabelledby : undefined"
                         :aria-label="getColumnLabel(colIdx, column.parentLabel)"
                         :aria-multiselectable="multiple || undefined"
-                        class="relative overflow-y-auto p-1 flex flex-col gap-1 max-h-full"
+                        class="@container/cascader-column relative overflow-y-auto p-1 flex flex-col gap-1 max-h-full"
                     >
                         <div
                             v-for="(option, optIdx) in column.options"
@@ -853,7 +854,7 @@ function handleKeyDown(e: KeyboardEvent) {
                             :data-active-path="isActivePath(option, colIdx) ? '' : undefined"
                             :data-selected-trail="isOnSelectedTrail(option, colIdx) ? '' : undefined"
                             :class="itemClasses"
-                            @mousemove="handleMouseMove(option, colIdx, optIdx)"
+                            @pointermove="handlePointerMove($event, option, colIdx, optIdx)"
                             @click="handlePointerItemClick(option, colIdx)"
                             @focusin="handleOptionFocusIn(getOptionPath(option, colIdx), $event)"
                             @focusout="handleOptionFocusOut(getOptionPath(option, colIdx), $event)"

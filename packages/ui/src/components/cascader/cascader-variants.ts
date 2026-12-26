@@ -11,7 +11,7 @@ export const cascaderControlVariants = cva(
     {
         variants: {
             disabled: {
-                false: `${brutalControlMovement} focus-within:-translate-x-0.5 focus-within:-translate-y-0.5`,
+                false: `${brutalControlMovement} focus-within:-translate-x-0.5 focus-within:-translate-y-0.5 data-[open]:-translate-x-0.5 data-[open]:-translate-y-0.5 data-[open]:transition-none`,
                 true: 'cursor-not-allowed',
             },
         },
@@ -27,7 +27,7 @@ export const cascaderControlTriggerVariants = cva(
     {
         variants: {
             disabled: {
-                false: 'group-hover/cascader:shadow-brutal-lg group-focus-within/cascader:shadow-brutal-lg group-active/cascader:shadow-none',
+                false: 'group-hover/cascader:shadow-brutal-lg group-focus-within/cascader:shadow-brutal-lg group-data-[open]/cascader:shadow-brutal-lg group-active/cascader:shadow-none',
                 true: '',
             },
         },
@@ -67,7 +67,7 @@ export const cascaderTriggerVariants = cva(
 
 export const cascaderContentVariants = cva(
     [
-        'relative z-dropdown overflow-hidden',
+        'group/cascader-panel relative z-dropdown flex flex-col overflow-hidden',
         ...brutalFloatingSurfaceClasses,
         ...floatingContentAnimationClasses,
     ]
@@ -77,6 +77,7 @@ export const cascaderItemVariants = cva(
     [
         collectionItemVariants({ variant: 'default' }),
         'flex w-full shrink-0 cursor-pointer items-center justify-between gap-1 select-none rounded-brutal border-3 border-transparent px-2 py-2 text-sm font-semibold',
+        '@max-[8rem]/cascader-column:px-1 group-data-[side=top]/cascader-panel:first:mt-auto',
     ],
     {
         variants: {
