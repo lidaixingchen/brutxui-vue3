@@ -2,7 +2,7 @@
 import { ref, computed, toRef, inject, onBeforeUnmount, onMounted, onUpdated, useId, useSlots, useTemplateRef } from 'vue'
 import { cn } from '@/lib/utils'
 import { getComputedStyle } from '@/lib/env'
-import { fieldDescriptionIds } from '@/lib/field-description'
+import { fieldDescriptionIds, type NativeFieldAttributes } from '@/lib/field-attributes'
 import { createInputCompositionHandlers } from '@/lib/input-composition'
 import { useAudioEngine } from '@/composables/useAudioEngine'
 import { useFormFieldValidation } from '@/composables/useFormFieldValidation'
@@ -12,7 +12,7 @@ import { brutalDestructiveTextClasses } from '@/lib/semantic-text-variants'
 import { hardcoreInputVariants, hardcoreInputFaceVariants } from './hardcore-input-variants'
 import { formFieldKey, type FormFieldContext } from '../form/form-context'
 
-interface HardcoreInputProps {
+interface HardcoreInputProps extends /* @vue-ignore */ NativeFieldAttributes {
     modelValue?: string
     sound?: boolean
     rules?: Array<(val: string) => boolean | string>

@@ -5,7 +5,7 @@ import { Eye, EyeOff, X } from '@lucide/vue'
 import { useSlots } from 'vue'
 import Button from '../button/Button.vue'
 import { cn } from '@/lib/utils'
-import { fieldDescriptionIds } from '@/lib/field-description'
+import { fieldDescriptionIds, type TextFieldAttributes } from '@/lib/field-attributes'
 import { createInputCompositionHandlers } from '@/lib/input-composition'
 import { inputErrorMessageClasses } from '@/lib/semantic-text-variants'
 import { inputVariants, inputContainerVariants } from './input-variants'
@@ -38,7 +38,7 @@ type HTMLInputType =
     | 'url'
     | 'week'
 
-interface InputProps {
+interface InputProps extends /* @vue-ignore */ TextFieldAttributes {
     type?: HTMLInputType
     modelValue?: string
     variant?: NonNullable<InputVariantProps['variant']>

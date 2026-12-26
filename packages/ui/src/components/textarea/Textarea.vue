@@ -2,7 +2,7 @@
 import { computed, ref, useId } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
-import { fieldDescriptionIds } from '@/lib/field-description'
+import { fieldDescriptionIds, type TextFieldAttributes } from '@/lib/field-attributes'
 import { createInputCompositionHandlers } from '@/lib/input-composition'
 import { inputErrorMessageClasses } from '@/lib/semantic-text-variants'
 import { textareaVariants } from './textarea-variants'
@@ -10,7 +10,7 @@ import { useLocale } from '@/composables/useLocale'
 
 type TextareaVariantProps = VariantProps<typeof textareaVariants>
 
-interface TextareaProps {
+interface TextareaProps extends /* @vue-ignore */ TextFieldAttributes {
     modelValue?: string
     id?: string
     name?: string

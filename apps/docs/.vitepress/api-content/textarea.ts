@@ -1,3 +1,4 @@
+import { textFieldAttributes } from '../api-native-attributes'
 import type { ApiContent } from '../api-types'
 
 const content = {
@@ -5,6 +6,7 @@ const content = {
     members: {
         Textarea: {
             props: {
+                ...textFieldAttributes,
                 modelValue: { zh: '文本域的字符串值，通过 v-model 同步。', en: 'The textarea string value, synchronized through v-model.' },
                 variant: { zh: '文本域的边框和状态样式；error 配合非空 errorMessage 显示错误提示。', en: 'The textarea border and state style. The error variant displays an error message when errorMessage is non-empty.' },
                 size: { zh: '文本域的尺寸变体，控制高度、内边距和文字大小。', en: 'The textarea size variant, controlling its height, padding, and text size.' },
@@ -21,7 +23,7 @@ const content = {
                 errorMessage: { zh: 'variant 为 error 且文本非空时，在文本域下方通过 role="alert" 显示的错误消息。', en: 'The error message displayed below the textarea with role="alert" when variant is error and the text is non-empty.' },
                 ariaLabel: { zh: '传给原生文本域的无障碍名称。', en: 'The accessible name passed to the native textarea.' },
                 ariaLabelledby: { zh: '为原生文本域提供标签的元素 ID。', en: 'The ID of the element labeling the native textarea.' },
-                ariaDescribedby: { zh: '描述元素的 ID；未提供且显示错误提示时自动关联错误消息。', en: 'The description element ID; when omitted and an error is shown, automatically references the error message.' },
+                ariaDescribedby: textFieldAttributes['aria-describedby'],
                 ariaInvalid: { zh: '显式设置无效状态；未提供且显示错误提示时为真。', en: 'Explicitly sets the invalid state. When omitted, it is true while an error message is displayed.' },
                 ariaErrormessage: { zh: '错误消息元素的 ID，同时用作内置错误消息的 ID；未提供时内置消息使用自动生成的 ID。', en: 'The error message element ID, also used for the built-in error message. When omitted, the built-in message uses an automatically generated ID.' },
                 ariaRequired: { zh: '向辅助技术声明文本域的必填状态。', en: 'Declares the required state of the textarea to assistive technology.' },

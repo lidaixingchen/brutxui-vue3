@@ -1,3 +1,4 @@
+import { fieldAttributes } from '../api-native-attributes'
 import type { ApiContent } from '../api-types'
 
 const content = {
@@ -5,6 +6,7 @@ const content = {
     members: {
         NumberInput: {
             props: {
+                ...fieldAttributes,
                 layout: { zh: '设置加减按钮相对输入框的布局方式。', en: 'Sets how the increment and decrement buttons are arranged around the input.' },
                 variant: { zh: '设置默认、成功或错误边框状态。', en: 'Sets the default, success, or error border state.' },
                 errorMessage: { zh: '错误变体下显示并关联到输入控件的错误说明。', en: 'Error text shown and associated with the input in the error variant.' },

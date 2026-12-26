@@ -200,6 +200,37 @@ export const elementAttributes = {
     ...eventListeners,
 }
 
+export const fieldAttributes = {
+    dir: { zh: '设置编辑区域的书写方向，支持 ltr、rtl 和 auto。', en: 'Sets the writing direction of the editable field to ltr, rtl, or auto.' },
+    lang: { zh: '指定输入内容的语言，供浏览器和辅助技术使用。', en: 'Identifies the language of the field for the browser and assistive technology.' },
+    title: { zh: '为原生编辑区域提供补充提示。请另外提供可见标签。', en: 'Supplies an extra hint for the editor. Provide a visible label as well.' },
+    form: { zh: '通过表单 ID 关联字段，支持表单外部的输入控件。', en: 'Associates the field with a form by ID, including a form outside its ancestors.' },
+    tabindex: { zh: '控制原生编辑区域在键盘焦点顺序中的位置。', en: 'Controls the position of the native editor in the keyboard focus order.' },
+    inputmode: { zh: '建议浏览器使用适合输入内容的虚拟键盘布局。', en: 'Suggests a virtual keyboard layout for the expected input.' },
+    'aria-label': { zh: '为编辑区域提供可访问名称。', en: 'Provides an accessible name for the editor.' },
+    'aria-labelledby': { zh: '使用指定元素的文字命名编辑区域，多个 ID 用空格分隔。', en: 'Names the editor using text from a space-separated list of element IDs.' },
+    'aria-describedby': { zh: '用空格分隔多条说明的 ID。显示错误时先关联错误，再按原顺序关联其余说明，每个 ID 保留一次。', en: 'Lists space-separated description IDs. A visible error comes first, followed by the remaining IDs in order, with duplicates removed.' },
+    'aria-errormessage': ariaAttributes['aria-errormessage'],
+    onFocus: { zh: '编辑区域获得焦点时触发。', en: 'Runs when the editor receives focus.' },
+    onBlur: { zh: '编辑区域失去焦点时触发。', en: 'Runs when the editor loses focus.' },
+    onFocusin: { zh: '监听编辑区域可冒泡的 focusin 事件。', en: 'Handles the bubbling focusin event on the editor.' },
+    onFocusout: { zh: '监听编辑区域可冒泡的 focusout 事件。', en: 'Handles the bubbling focusout event on the editor.' },
+    onChange: { zh: '监听编辑区域的原生 change 事件。', en: 'Handles native change events on the editor.' },
+    onInput: { zh: '监听编辑区域的原生 input 事件，可从事件目标读取当前文本。', en: 'Handles native input events. Read the current text from the event target.' },
+    onInvalid: { zh: '编辑区域自身未通过原生约束校验时触发。', en: 'Runs when the editor itself fails native constraint validation.' },
+    onKeydown: { zh: '在编辑区域按下按键时触发。', en: 'Runs on key presses in the editor.' },
+    onKeyup: { zh: '在编辑区域松开按键时触发。', en: 'Runs on key releases in the editor.' },
+    onCompositionstart: { zh: '输入法开始组合文本时触发。', en: 'Runs when text composition starts.' },
+    onCompositionend: { zh: '输入法确认或取消组合文本时触发。', en: 'Runs when text composition completes or is cancelled.' },
+    onCompositionupdate: { zh: '输入法更新组合文本时触发。', en: 'Runs when the composition text changes.' },
+} satisfies Record<string, ApiSemantic>
+
+export const textFieldAttributes = {
+    ...fieldAttributes,
+    'aria-invalid': { zh: '设置编辑区域的无效状态，对应 ariaInvalid。', en: 'Sets the invalid state of the editor, equivalent to ariaInvalid.' },
+    'aria-required': { zh: '声明字段必填，对应 ariaRequired。使用 required 启用原生必填校验。', en: 'Marks the field as required, equivalent to ariaRequired. Use required to enable native validation.' },
+}
+
 export const buttonAttributes = {
     ...elementAttributes,
     disabled: { zh: '禁用原生按钮，使其无法通过常规用户交互激活；使用自定义根元素时由该元素实现禁用行为。', en: 'Disables normal user activation of a native button. A custom root element must implement its own disabled behavior.' },

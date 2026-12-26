@@ -1,3 +1,4 @@
+import { textFieldAttributes } from '../api-native-attributes'
 import type { ApiContent } from '../api-types'
 
 const content = {
@@ -5,6 +6,7 @@ const content = {
     members: {
         Input: {
             props: {
+                ...textFieldAttributes,
                 type: { zh: '原生 input 控件的输入类型，决定浏览器提供的输入行为。', en: 'The native input type, which selects the browser-provided input behavior.' },
                 modelValue: { zh: '当前输入值，可通过 v-model 受控绑定。', en: 'The current input value, available for controlled binding with v-model.' },
                 variant: { zh: '输入框的视觉状态变体；error 会启用错误态样式和错误状态语义。', en: 'The visual input variant. The error variant enables error styling and error-state semantics.' },
@@ -25,7 +27,7 @@ const content = {
                 required: { zh: '将原生输入控件标记为必填字段，启用浏览器原生表单校验。', en: 'Marks the native input as required and enables browser form validation.' },
                 ariaLabel: { zh: '传递给原生输入控件的无障碍名称。', en: 'The accessible name passed to the native input.' },
                 ariaLabelledby: { zh: '传递给原生输入控件的标签元素 ID。', en: 'The ID of the label element passed to the native input.' },
-                ariaDescribedby: { zh: '传递给原生输入控件的描述元素 ID。', en: 'The ID of a descriptive element passed to the native input.' },
+                ariaDescribedby: textFieldAttributes['aria-describedby'],
                 ariaInvalid: { zh: '显式设置输入控件的无效状态；未设置时根据 variant 是否为 error 推导。', en: 'Explicitly sets the input invalid state; when omitted, it is derived from whether variant is error.' },
                 ariaErrormessage: { zh: '传递给原生输入控件的错误消息元素 ID。', en: 'The ID of the error message element passed to the native input.' },
                 ariaRequired: { zh: '传递给原生输入控件的必填状态。', en: 'The required state passed to the native input.' },

@@ -12,7 +12,7 @@ import {
 } from 'reka-ui'
 import { Plus, Minus, ChevronUp, ChevronDown } from '@lucide/vue'
 import { cn } from '@/lib/utils'
-import { fieldDescriptionIds } from '@/lib/field-description'
+import { fieldDescriptionIds, type NativeFieldAttributes } from '@/lib/field-attributes'
 import { useNativeFormReset, vNativeFormValue } from '@/lib/native-form-reset'
 import { inputErrorMessageClasses } from '@/lib/semantic-text-variants'
 import { numberInputRootVariants, numberInputButtonVariants, numberInputFieldVariants } from './number-input-variants'
@@ -22,7 +22,7 @@ import { useLocale } from '@/composables/useLocale'
 import { useBrutalHaptics } from '@/composables/useBrutalHaptics'
 import { useReducedMotion } from '@/composables/useReducedMotion'
 
-interface NumberInputProps extends NumberFieldRootProps {
+interface NumberInputProps extends NumberFieldRootProps, /* @vue-ignore */ NativeFieldAttributes {
     layout?: 'split' | 'stacked'
     variant?: 'default' | 'error' | 'success'
     errorMessage?: string

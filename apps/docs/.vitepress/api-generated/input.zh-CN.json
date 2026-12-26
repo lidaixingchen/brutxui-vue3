@@ -717,7 +717,7 @@
             "literals": [],
             "references": []
           },
-          "description": "传递给原生输入控件的描述元素 ID。",
+          "description": "用空格分隔多条说明的 ID。显示错误时先关联错误，再按原顺序关联其余说明，每个 ID 保留一次。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/input/Input.vue",
@@ -871,6 +871,575 @@
             "resolution": {
               "kind": "resolved",
               "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-aria_2Dinvalid",
+          "name": "aria-invalid",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "设置编辑区域的无效状态，对应 ariaInvalid。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/lib/field-attributes.ts",
+            "line": 12
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-aria_2Drequired",
+          "name": "aria-required",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "声明字段必填，对应 ariaRequired。使用 required 启用原生必填校验。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/lib/field-attributes.ts",
+            "line": 13
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-dir",
+          "name": "dir",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "设置编辑区域的书写方向，支持 ltr、rtl 和 auto。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/input/Input.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-form",
+          "name": "form",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "通过表单 ID 关联字段，支持表单外部的输入控件。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/input/Input.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-onCompositionend",
+          "name": "onCompositionend",
+          "kind": "props",
+          "type": {
+            "text": "((payload: CompositionEvent) => void) | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "输入法确认或取消组合文本时触发。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/input/Input.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-onCompositionstart",
+          "name": "onCompositionstart",
+          "kind": "props",
+          "type": {
+            "text": "((payload: CompositionEvent) => void) | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "输入法开始组合文本时触发。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/input/Input.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-onCompositionupdate",
+          "name": "onCompositionupdate",
+          "kind": "props",
+          "type": {
+            "text": "((payload: CompositionEvent) => void) | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "输入法更新组合文本时触发。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/input/Input.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-onFocus",
+          "name": "onFocus",
+          "kind": "props",
+          "type": {
+            "text": "((payload: FocusEvent) => void) | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "编辑区域获得焦点时触发。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/input/Input.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-onFocusin",
+          "name": "onFocusin",
+          "kind": "props",
+          "type": {
+            "text": "((payload: FocusEvent) => void) | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "监听编辑区域可冒泡的 focusin 事件。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/input/Input.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-onFocusout",
+          "name": "onFocusout",
+          "kind": "props",
+          "type": {
+            "text": "((payload: FocusEvent) => void) | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "监听编辑区域可冒泡的 focusout 事件。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/input/Input.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-onBlur",
+          "name": "onBlur",
+          "kind": "props",
+          "type": {
+            "text": "((payload: FocusEvent) => void) | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "编辑区域失去焦点时触发。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/input/Input.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-onChange",
+          "name": "onChange",
+          "kind": "props",
+          "type": {
+            "text": "((payload: Event) => void) | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "监听编辑区域的原生 change 事件。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/input/Input.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-onInput",
+          "name": "onInput",
+          "kind": "props",
+          "type": {
+            "text": "((payload: InputEvent) => void) | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "监听编辑区域的原生 input 事件，可从事件目标读取当前文本。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/input/Input.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-onInvalid",
+          "name": "onInvalid",
+          "kind": "props",
+          "type": {
+            "text": "((payload: Event) => void) | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "编辑区域自身未通过原生约束校验时触发。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/input/Input.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-onKeydown",
+          "name": "onKeydown",
+          "kind": "props",
+          "type": {
+            "text": "((payload: KeyboardEvent) => void) | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "在编辑区域按下按键时触发。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/input/Input.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-onKeyup",
+          "name": "onKeyup",
+          "kind": "props",
+          "type": {
+            "text": "((payload: KeyboardEvent) => void) | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "在编辑区域松开按键时触发。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/input/Input.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-lang",
+          "name": "lang",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "指定输入内容的语言，供浏览器和辅助技术使用。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/input/Input.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-tabindex",
+          "name": "tabindex",
+          "kind": "props",
+          "type": {
+            "text": "Numberish | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "控制原生编辑区域在键盘焦点顺序中的位置。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/input/Input.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-title",
+          "name": "title",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "为原生编辑区域提供补充提示。请另外提供可见标签。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/input/Input.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-inputmode",
+          "name": "inputmode",
+          "kind": "props",
+          "type": {
+            "text": "\"search\" | \"none\" | \"text\" | \"tel\" | \"url\" | \"email\" | \"numeric\" | \"decimal\" | undefined",
+            "literals": [
+              "\"decimal\"",
+              "\"email\"",
+              "\"none\"",
+              "\"numeric\"",
+              "\"search\"",
+              "\"tel\"",
+              "\"text\"",
+              "\"url\""
+            ],
+            "references": []
+          },
+          "description": "建议浏览器使用适合输入内容的虚拟键盘布局。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/input/Input.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-aria_2Ddescribedby",
+          "name": "aria-describedby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "用空格分隔多条说明的 ID。显示错误时先关联错误，再按原顺序关联其余说明，每个 ID 保留一次。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/input/Input.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-aria_2Derrormessage",
+          "name": "aria-errormessage",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "引用当前错误消息的元素 ID，配合 aria-invalid 表达无效状态。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/input/Input.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-aria_2Dlabel",
+          "name": "aria-label",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "为编辑区域提供可访问名称。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/input/Input.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-aria_2Dlabelledby",
+          "name": "aria-labelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "使用指定元素的文字命名编辑区域，多个 ID 用空格分隔。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/input/Input.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
             }
           }
         },

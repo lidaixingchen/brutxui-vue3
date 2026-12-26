@@ -1,3 +1,4 @@
+import { fieldAttributes } from '../api-native-attributes'
 import type { ApiContent } from '../api-types'
 
 const content = {
@@ -5,6 +6,7 @@ const content = {
     "members": {
         "HardcoreInput": {
             "props": {
+                ...fieldAttributes,
                 "modelValue": {
                     "zh": "当前输入字符串，可通过 v-model 受控绑定。",
                     "en": "The current input string, available through v-model for controlled binding."

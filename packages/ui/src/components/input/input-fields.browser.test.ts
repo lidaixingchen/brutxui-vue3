@@ -15,6 +15,44 @@ const MINIMUM_TARGET_SIZE = 24
 const PHONE_WIDTHS = [320, 390]
 
 describe('输入控件的校验提示', () => {
+    it.each([
+        ['Input', Input],
+        ['NumberInput', NumberInput],
+        ['Textarea', Textarea],
+        ['HardcoreInput', HardcoreInput],
+    ] as const)('%s 将描述、方向和原生事件传给编辑区域', async (_, component) => {
+        const onInput = vi.fn()
+        const onBlur = vi.fn()
+        const wrapper = mount({
+            render: () => h('div', [
+                h('span', { id: 'hint' }, '填写编号'),
+                h(component as Component, {
+                    dir: 'rtl',
+                    'aria-label': '编号',
+                    'aria-describedby': 'hint',
+                    onInput,
+                    onBlur,
+                    ...(component === HardcoreInput ? { sound: false } : {}),
+                }),
+            ]),
+        })
+        try {
+            const field = wrapper.element.querySelector<HTMLInputElement | HTMLTextAreaElement>('input:not([data-hidden]),textarea')!
+            expect(field.dir).toBe('rtl')
+            expect(computeAccessibleName(field)).toBe('编号')
+            expect(field.getAttribute('aria-describedby')).toBe('hint')
+            field.focus()
+            await userEvent.keyboard('7')
+            field.blur()
+            expect(onInput).toHaveBeenCalledTimes(1)
+            expect(onInput.mock.calls[0]![0].target).toBe(field)
+            expect(onBlur).toHaveBeenCalledTimes(1)
+            expect(onBlur.mock.calls[0]![0].target).toBe(field)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
     it('HardcoreInput 的校验图标跟随输入文字的方向，并避开文字区', async () => {
         const value = reactive({ text: 'مرحبا' })
         const wrapper = mount({

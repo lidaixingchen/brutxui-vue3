@@ -733,7 +733,7 @@
     "lib": [
       "defaults.ts",
       "env.ts",
-      "field-description.ts",
+      "field-attributes.ts",
       "input-composition.ts",
       "semantic-text-variants.ts"
     ]
@@ -803,7 +803,7 @@
     "directives": [],
     "lib": [
       "brutal-interaction-variants.ts",
-      "field-description.ts",
+      "field-attributes.ts",
       "input-composition.ts",
       "semantic-text-variants.ts"
     ]
@@ -950,7 +950,7 @@
     ],
     "directives": [],
     "lib": [
-      "field-description.ts",
+      "field-attributes.ts",
       "icon-size-variants.ts",
       "native-form-reset.ts",
       "semantic-text-variants.ts"
@@ -1337,7 +1337,7 @@
     ],
     "directives": [],
     "lib": [
-      "field-description.ts",
+      "field-attributes.ts",
       "input-composition.ts",
       "semantic-text-variants.ts"
     ]

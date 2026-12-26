@@ -1,0 +1,22 @@
+import type { InputHTMLAttributes } from 'vue'
+
+/** 通过 $attrs 传给原生输入元素的字段属性和事件。 */
+export type NativeFieldAttributes = Pick<InputHTMLAttributes,
+    | 'dir' | 'lang' | 'title' | 'form' | 'tabindex' | 'inputmode'
+    | 'aria-label' | 'aria-labelledby' | 'aria-describedby' | 'aria-errormessage'
+    | 'onFocus' | 'onBlur' | 'onFocusin' | 'onFocusout' | 'onChange' | 'onInput' | 'onInvalid'
+    | 'onKeydown' | 'onKeyup' | 'onCompositionstart' | 'onCompositionend' | 'onCompositionupdate'
+>
+
+export interface TextFieldAttributes extends NativeFieldAttributes {
+    'aria-invalid'?: boolean
+    'aria-required'?: boolean
+}
+
+/** 字段优先朗读当前错误，按传入顺序保留其余说明。 */
+export function fieldDescriptionIds(errorId: string | undefined, describedBy: unknown) {
+    const description = typeof describedBy === 'string' ? describedBy : undefined
+    if (!errorId) return description
+    const ids = description?.split(/\s+/).filter(Boolean) ?? []
+    return [...new Set([errorId, ...ids])].join(' ')
+}

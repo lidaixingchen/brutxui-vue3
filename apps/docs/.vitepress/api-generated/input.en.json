@@ -717,7 +717,7 @@
             "literals": [],
             "references": []
           },
-          "description": "The ID of a descriptive element passed to the native input.",
+          "description": "Lists space-separated description IDs. A visible error comes first, followed by the remaining IDs in order, with duplicates removed.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/input/Input.vue",
@@ -871,6 +871,575 @@
             "resolution": {
               "kind": "resolved",
               "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-aria_2Dinvalid",
+          "name": "aria-invalid",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "Sets the invalid state of the editor, equivalent to ariaInvalid.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/lib/field-attributes.ts",
+            "line": 12
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-aria_2Drequired",
+          "name": "aria-required",
+          "kind": "props",
+          "type": {
+            "text": "boolean | undefined",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "Marks the field as required, equivalent to ariaRequired. Use required to enable native validation.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/lib/field-attributes.ts",
+            "line": 13
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-dir",
+          "name": "dir",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Sets the writing direction of the editable field to ltr, rtl, or auto.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/input/Input.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-form",
+          "name": "form",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Associates the field with a form by ID, including a form outside its ancestors.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/input/Input.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-onCompositionend",
+          "name": "onCompositionend",
+          "kind": "props",
+          "type": {
+            "text": "((payload: CompositionEvent) => void) | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Runs when text composition completes or is cancelled.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/input/Input.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-onCompositionstart",
+          "name": "onCompositionstart",
+          "kind": "props",
+          "type": {
+            "text": "((payload: CompositionEvent) => void) | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Runs when text composition starts.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/input/Input.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-onCompositionupdate",
+          "name": "onCompositionupdate",
+          "kind": "props",
+          "type": {
+            "text": "((payload: CompositionEvent) => void) | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Runs when the composition text changes.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/input/Input.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-onFocus",
+          "name": "onFocus",
+          "kind": "props",
+          "type": {
+            "text": "((payload: FocusEvent) => void) | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Runs when the editor receives focus.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/input/Input.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-onFocusin",
+          "name": "onFocusin",
+          "kind": "props",
+          "type": {
+            "text": "((payload: FocusEvent) => void) | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Handles the bubbling focusin event on the editor.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/input/Input.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-onFocusout",
+          "name": "onFocusout",
+          "kind": "props",
+          "type": {
+            "text": "((payload: FocusEvent) => void) | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Handles the bubbling focusout event on the editor.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/input/Input.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-onBlur",
+          "name": "onBlur",
+          "kind": "props",
+          "type": {
+            "text": "((payload: FocusEvent) => void) | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Runs when the editor loses focus.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/input/Input.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-onChange",
+          "name": "onChange",
+          "kind": "props",
+          "type": {
+            "text": "((payload: Event) => void) | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Handles native change events on the editor.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/input/Input.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-onInput",
+          "name": "onInput",
+          "kind": "props",
+          "type": {
+            "text": "((payload: InputEvent) => void) | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Handles native input events. Read the current text from the event target.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/input/Input.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-onInvalid",
+          "name": "onInvalid",
+          "kind": "props",
+          "type": {
+            "text": "((payload: Event) => void) | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Runs when the editor itself fails native constraint validation.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/input/Input.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-onKeydown",
+          "name": "onKeydown",
+          "kind": "props",
+          "type": {
+            "text": "((payload: KeyboardEvent) => void) | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Runs on key presses in the editor.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/input/Input.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-onKeyup",
+          "name": "onKeyup",
+          "kind": "props",
+          "type": {
+            "text": "((payload: KeyboardEvent) => void) | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Runs on key releases in the editor.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/input/Input.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-lang",
+          "name": "lang",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Identifies the language of the field for the browser and assistive technology.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/input/Input.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-tabindex",
+          "name": "tabindex",
+          "kind": "props",
+          "type": {
+            "text": "Numberish | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Controls the position of the native editor in the keyboard focus order.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/input/Input.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-title",
+          "name": "title",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Supplies an extra hint for the editor. Provide a visible label as well.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/input/Input.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-inputmode",
+          "name": "inputmode",
+          "kind": "props",
+          "type": {
+            "text": "\"search\" | \"none\" | \"text\" | \"tel\" | \"url\" | \"email\" | \"numeric\" | \"decimal\" | undefined",
+            "literals": [
+              "\"decimal\"",
+              "\"email\"",
+              "\"none\"",
+              "\"numeric\"",
+              "\"search\"",
+              "\"tel\"",
+              "\"text\"",
+              "\"url\""
+            ],
+            "references": []
+          },
+          "description": "Suggests a virtual keyboard layout for the expected input.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/input/Input.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-aria_2Ddescribedby",
+          "name": "aria-describedby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Lists space-separated description IDs. A visible error comes first, followed by the remaining IDs in order, with duplicates removed.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/input/Input.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-aria_2Derrormessage",
+          "name": "aria-errormessage",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "References the current error-message element, together with aria-invalid to express an invalid state.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/input/Input.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-aria_2Dlabel",
+          "name": "aria-label",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Provides an accessible name for the editor.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/input/Input.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Ainput_2FInput-props-aria_2Dlabelledby",
+          "name": "aria-labelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Names the editor using text from a space-separated list of element IDs.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/input/Input.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
             }
           }
         },
