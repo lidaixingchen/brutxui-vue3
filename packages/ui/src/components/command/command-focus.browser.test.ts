@@ -122,6 +122,36 @@ describe('Command virtual focus browser behavior', () => {
         expect(selectedValues).toEqual(['second'])
     })
 
+    it('列表更新补发的同坐标指针事件保留键盘高亮，鼠标实际移动后恢复悬停', async () => {
+        mounted = mount(commandFixture)
+        const input = page.getByRole('searchbox').element()
+        const first = findItem('First option')
+        const second = findItem('Second option')
+        const last = findItem('Third option')
+        const start = first.getBoundingClientRect()
+        const move = (target: HTMLElement, x: number) => target.dispatchEvent(new PointerEvent('pointermove', {
+            bubbles: true,
+            pointerType: 'mouse',
+            clientX: x,
+            clientY: start.top,
+        }))
+        input.focus()
+        move(first, start.left)
+        await userEvent.keyboard('{End}')
+        await expect.poll(() => input.getAttribute('aria-activedescendant')).toBe(last.id)
+
+        move(second, start.left)
+        await nextTick()
+        expect(input.getAttribute('aria-activedescendant')).toBe(last.id)
+        expect(last.hasAttribute('data-focus-visible')).toBe(true)
+        await userEvent.keyboard('{Enter}')
+        expect(selectedValues).toEqual(['third'])
+
+        move(second, start.right)
+        await expect.poll(() => input.getAttribute('aria-activedescendant')).toBe(second.id)
+        expect(second.hasAttribute('data-focus-visible')).toBe(false)
+    })
+
     it.each(navigationCases)('$key navigates from pointer mode and synchronizes virtual focus', async ({ sequence, start, expected }) => {
         mounted = mount(commandFixture)
         const input = document.querySelector<HTMLInputElement>('[role="searchbox"]')

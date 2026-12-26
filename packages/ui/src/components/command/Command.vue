@@ -2,6 +2,7 @@
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { ListboxRoot, useFilter } from 'reka-ui'
 import type { ClassValue } from 'clsx'
+import { isStationaryPointer } from '@/lib/pointer-position'
 import { cn } from '@/lib/utils'
 import { provideCommandRootContext } from './command-context'
 import { useCommandFocus } from './command-focus'
@@ -21,6 +22,15 @@ const allGroups = ref<Map<string, Set<string>>>(new Map())
 const filterSearch = ref('')
 const listbox = useTemplateRef('listbox')
 const commandFocus = useCommandFocus()
+
+function handlePointerMove(event: PointerEvent) {
+    if (isStationaryPointer(event)) {
+        // 原语的悬停处理会直接更改高亮项，滚动补发的事件需在到达选项前拦截。
+        if ((event.target as Element).closest('[data-slot="command-item"]')) event.stopPropagation()
+        return
+    }
+    commandFocus.handlePointerMove()
+}
 
 const { contains } = useFilter({ sensitivity: 'base' })
 
@@ -118,7 +128,7 @@ const classes = computed(() =>
         :highlight-on-hover="true"
         as="div"
         @keydown.capture="commandFocus.handleKeydown"
-        @pointermove.capture="commandFocus.handlePointerMove"
+        @pointermove.capture="handlePointerMove"
     >
         <slot />
     </ListboxRoot>

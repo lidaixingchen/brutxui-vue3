@@ -823,7 +823,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/SelectContent.vue",
-            "line": 26
+            "line": 27
           },
           "origin": "declared",
           "required": false,
@@ -855,7 +855,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/SelectContent.vue",
-            "line": 27
+            "line": 28
           },
           "origin": "declared",
           "required": false,

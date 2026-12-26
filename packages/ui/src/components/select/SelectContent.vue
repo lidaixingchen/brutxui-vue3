@@ -17,7 +17,8 @@ import {
     selectViewportPositionVariants,
 } from './select-variants'
 import { createSelectNavigation, enabledOptionSelector } from './select-navigation'
-import { handleOptionLeave, handleOptionMove, handleScrollButtonMove, observeSelectPointer } from './select-pointer'
+import { observePointerPosition } from '@/lib/pointer-position'
+import { handleOptionLeave, handleOptionMove, handleScrollButtonMove } from './select-pointer'
 import { useFloatingOverlay } from '@/lib/overlay-layer'
 
 defineOptions({ inheritAttrs: false })
@@ -65,7 +66,7 @@ function getViewport() {
 }
 
 watch(() => rootContext.triggerElement.value?.ownerDocument, (doc, _, onCleanup) => {
-    if (doc) onCleanup(observeSelectPointer(doc))
+    if (doc) onCleanup(observePointerPosition(doc))
 }, { immediate: true })
 
 watch(rootContext.open, (open) => {

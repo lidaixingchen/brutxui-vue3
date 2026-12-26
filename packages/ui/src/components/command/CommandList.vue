@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useTemplateRef, watch, type ComponentPublicInstance } from 'vue'
 import { ListboxContent, type ListboxContentProps } from 'reka-ui'
 import type { ClassValue } from 'clsx'
+import { observePointerPosition } from '@/lib/pointer-position'
 import { cn } from '@/lib/utils'
 import { useLocale } from '@/composables/useLocale'
 
@@ -17,6 +18,11 @@ interface CommandListProps extends ListboxContentProps {
 
 const props = defineProps<CommandListProps>()
 const { t } = useLocale()
+const list = useTemplateRef<ComponentPublicInstance>('list')
+
+watch(list, (instance, _, onCleanup) => {
+    if (instance) onCleanup(observePointerPosition(instance.$el.ownerDocument))
+})
 
 // 剥离 class 后把其余 props（as / asChild 等）委派给 ListboxContent，
 // 避免它们退化为根元素上的普通 DOM 属性
@@ -35,7 +41,7 @@ const classes = computed(() =>
 </script>
 
 <template>
-    <ListboxContent v-bind="delegatedProps" :class="classes" :aria-label="t('command.listLabel')" data-slot="command-list">
+    <ListboxContent ref="list" v-bind="delegatedProps" :class="classes" :aria-label="t('command.listLabel')" data-slot="command-list">
         <slot />
     </ListboxContent>
 </template>

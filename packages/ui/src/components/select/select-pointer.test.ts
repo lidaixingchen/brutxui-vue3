@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { handleScrollButtonMove, observeSelectPointer } from './select-pointer'
+import { observePointerPosition } from '@/lib/pointer-position'
+import { handleScrollButtonMove } from './select-pointer'
 
 function scrollButton(doc: Document) {
     const button = doc.body.appendChild(doc.createElement('div'))
@@ -20,15 +21,15 @@ describe('Select 滚动箭头的指针位置', () => {
         const add = vi.spyOn(doc, 'addEventListener')
         const remove = vi.spyOn(doc, 'removeEventListener')
         const move = scrollButton(doc)
-        const first = observeSelectPointer(doc)
-        const last = observeSelectPointer(doc)
+        const first = observePointerPosition(doc)
+        const last = observePointerPosition(doc)
         expect(add.mock.calls.filter(([type]) => type === 'pointermove')).toHaveLength(1)
         expect(move()).toBe(1)
         first()
         expect(move()).toBe(0)
         last()
         expect(remove.mock.calls.filter(([type]) => type === 'pointermove')).toHaveLength(1)
-        const release = observeSelectPointer(doc)
+        const release = observePointerPosition(doc)
         expect(move()).toBe(1)
         release()
     })
@@ -36,8 +37,8 @@ describe('Select 滚动箭头的指针位置', () => {
     it('跨文档、移出页面后重新进入、按住鼠标和触摸输入独立处理', () => {
         const doc = document.implementation.createHTMLDocument()
         const other = document.implementation.createHTMLDocument()
-        const release = observeSelectPointer(doc)
-        const releaseOther = observeSelectPointer(other)
+        const release = observePointerPosition(doc)
+        const releaseOther = observePointerPosition(other)
         const move = scrollButton(doc)
         const moveOther = scrollButton(other)
         expect(move()).toBe(1)

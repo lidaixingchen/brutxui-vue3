@@ -405,7 +405,8 @@
     "directives": [],
     "lib": [
       "collection-item-variants.ts",
-      "env.ts"
+      "env.ts",
+      "pointer-position.ts"
     ]
   },
   "cookie-consent": {
@@ -1082,6 +1083,7 @@
       "icon-size-variants.ts",
       "native-form-reset.ts",
       "overlay-layer.ts",
+      "pointer-position.ts",
       "semantic-text-variants.ts"
     ]
   },
