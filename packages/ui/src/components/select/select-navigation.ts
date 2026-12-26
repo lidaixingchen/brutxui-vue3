@@ -1,5 +1,12 @@
 import { enabledOptionSelector, firstVisibleIndex, scrollOptionPage } from '@/lib/option-viewport'
 import { getComputedStyle } from '@/lib/env'
+import { createSelectionKeyTarget } from '@/lib/selection-key-target'
+import { canHandleSelectionKey } from '@/lib/selection-keyboard'
+
+export const SelectOptionTarget = createSelectionKeyTarget('div', canHandleSelectionKey)
+
+// 与 Reka 的连续输入窗口保持一致，区分独立确认键和多词检索中的空格。
+const TYPEAHEAD_INTERVAL_MS = 1000
 
 function canScroll(viewport: HTMLElement, up: boolean) {
     return up
@@ -31,6 +38,23 @@ function browseList(viewport: HTMLElement, key: string) {
 }
 
 export function createSelectNavigation(getViewport: () => HTMLElement | undefined, isOpen: () => boolean) {
+    const typedAt = new WeakMap<HTMLElement, number>()
+
+    function handleTextKey(event: KeyboardEvent, viewport: HTMLElement) {
+        if (event.ctrlKey || event.altKey || event.metaKey) return
+        if (event.isComposing || event.defaultPrevented || (event.shiftKey && event.key === ' ')) {
+            event.stopImmediatePropagation()
+            return
+        }
+        const last = typedAt.get(viewport)
+        // 选项在下一次更新时确认。独立空格不能先进入列表的检索缓冲区。
+        if (event.key === ' ' && (last === undefined || event.timeStamp - last >= TYPEAHEAD_INTERVAL_MS)) {
+            event.stopImmediatePropagation()
+            return
+        }
+        typedAt.set(viewport, event.timeStamp)
+    }
+
     function revealOption(viewport: HTMLElement, option: HTMLElement) {
         if (!isOpen() || option.ownerDocument.activeElement !== option) return
         const row = option.getBoundingClientRect()
@@ -62,17 +86,18 @@ export function createSelectNavigation(getViewport: () => HTMLElement | undefine
 
     function handleOptionNavigation(event: KeyboardEvent) {
         const { key, target } = event
-        if (!['ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(key)) return
+        if (key.length !== 1 && !['ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(key)) return
         const paging = key === 'PageUp' || key === 'PageDown'
         if (paging && (event.ctrlKey || event.metaKey || event.altKey)) return
         const viewport = getViewport()
         if (!(target instanceof HTMLElement) || !viewport) return
         const onList = target === viewport || target === viewport.closest('[role="listbox"]')
         if (!onList && !(target.matches(enabledOptionSelector) && viewport.contains(target))) return
+        if (key.length === 1) return handleTextKey(event, viewport)
 
         // 原语会在定时器中移动焦点。当前按键内完成导航，让紧随其后的确认键落在新选项上。
         event.stopImmediatePropagation()
-        if (event.defaultPrevented || event.isComposing) return
+        if (!canHandleSelectionKey(event)) return
         event.preventDefault()
         const options = paging ? [] : Array.from(viewport.querySelectorAll<HTMLElement>(enabledOptionSelector))
         if (!options.length) {

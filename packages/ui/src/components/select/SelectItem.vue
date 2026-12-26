@@ -6,6 +6,7 @@ import { Check } from '@lucide/vue'
 import { getMutationObserverCtor } from '@/lib/env'
 import { cn } from '@/lib/utils'
 import { selectItemVariants } from './select-variants'
+import { SelectOptionTarget } from './select-navigation'
 import { iconSizeVariants, type IconSize } from '@/lib/icon-size-variants'
 
 type SelectItemVariantProps = VariantProps<typeof selectItemVariants>
@@ -88,7 +89,7 @@ watch(itemTextElement, (element, _, onCleanup) => {
 </script>
 
 <template>
-    <SelectItemPrimitive :value="value" :disabled="disabled" :class="classes">
+    <SelectItemPrimitive :as="SelectOptionTarget" :value="value" :disabled="disabled" :class="classes">
         <span :class="indicatorClasses">
             <SelectItemIndicatorPrimitive>
                 <Check :class="iconClasses" />

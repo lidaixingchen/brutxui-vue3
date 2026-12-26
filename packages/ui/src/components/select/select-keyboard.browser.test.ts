@@ -38,6 +38,60 @@ function pressKey(key: string) {
 }
 
 describe('Select 连续按键', () => {
+    it.each(['popper', 'item-aligned'] as const)('%s 下单独空格确认，连续键入时保留词间空格', async position => {
+        const choices = ['Asia', 'Europe', 'North Dakota', 'North Carolina'].map(label => ({ value: label, label }))
+        const update = vi.fn()
+        mounted = mount(Select, { props: {
+            position,
+            options: choices,
+            modelValue: 'Asia',
+            'onUpdate:modelValue': update,
+        } })
+        const trigger = page.getByRole('combobox')
+        await userEvent.click(trigger)
+        await expect.element(page.getByRole('option', { name: 'Asia' })).toHaveFocus()
+        await userEvent.keyboard('{ArrowDown}')
+        const second = page.getByRole('option', { name: 'Europe' })
+        await expect.element(second).toHaveFocus()
+        pressKey(' ')
+        await expect.poll(() => update.mock.calls).toEqual([['Europe']])
+        await expect.element(trigger).toHaveFocus()
+        await userEvent.keyboard('{Enter}')
+        await expect.element(page.getByRole('option', { name: 'Asia' })).toHaveFocus()
+        await userEvent.keyboard('North C')
+        await expect.element(page.getByRole('option', { name: 'North Carolina' })).toHaveFocus()
+        await userEvent.keyboard('{Enter}')
+        expect(update.mock.calls).toEqual([['Europe'], ['North Carolina']])
+    })
+
+    it('组字、外部取消和快捷键保留当前选项及弹层', async () => {
+        const choices = ['Apple', 'Banana', 'Cherry'].map(label => ({ value: label, label }))
+        const update = vi.fn()
+        mounted = mount(Select, { props: {
+            options: choices,
+            modelValue: 'Apple',
+            'onUpdate:modelValue': update,
+        } })
+        await userEvent.click(page.getByRole('combobox'))
+        await expect.element(page.getByRole('option', { name: 'Apple' })).toHaveFocus()
+        await userEvent.keyboard('{ArrowDown}')
+        const active = page.getByRole('option', { name: 'Banana' })
+        await expect.element(active).toHaveFocus()
+        for (const key of ['c', 'ArrowDown', 'Enter', ' ']) {
+            for (const init of [{ isComposing: true }, { ctrlKey: true }, { metaKey: true }, { altKey: true }, undefined]) {
+                const event = new KeyboardEvent('keydown', { key, ...init, bubbles: true, cancelable: true })
+                if (!init) event.preventDefault()
+                active.element().dispatchEvent(event)
+                await nextTick()
+                await expect.element(active).toHaveFocus()
+                expect(update).not.toHaveBeenCalled()
+                expect(event.defaultPrevented).toBe(!init)
+            }
+        }
+        await userEvent.keyboard('{Enter}')
+        expect(update).toHaveBeenCalledExactlyOnceWith('Banana')
+    })
+
     it.each([
         { direction: '上', parked: '挂载后' },
         { direction: '下', parked: '挂载后' },

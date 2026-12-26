@@ -204,7 +204,8 @@ The unified Select props, events, and slots are listed above. When composing ato
 
 ## Accessibility
 
-- Press `Space` or `Enter` to open the list. The up and down arrows move between enabled options. `Home` and `End` jump to the first and last enabled options. Press `Enter` to confirm or `Escape` to close.
+- Press `Space` or `Enter` to open the list. The up and down arrows move between enabled options. `Home` and `End` jump to the first and last enabled options. Press `Enter` or `Space` to confirm or `Escape` to close.
+- With the list open, type an option name to focus a match. Spaces inside a search stay part of the name. Confirm with `Enter` immediately or pause for a second before pressing `Space`. IME composition and canceled key events leave the current option in place.
 - With `clearable` enabled and a value selected, tap the clear button or reach it with `Tab` and press `Enter` or `Space`. Focus returns to the trigger. You can also press `Backspace` or `Delete` on the trigger. Required and disabled selects hide the action.
 - Press `Alt + ↓` to open the list. Use unmodified keys to open or clear the field. The trigger ignores key events canceled by the host and does not clear the value during IME composition.
 - A stationary mouse pointer keeps keyboard focus on the current option. Scrolling with the wheel, `PageUp` or `PageDown` moves focus to the list. Press `↓` to focus the first visible enabled option or `↑` to focus the last one.
