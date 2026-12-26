@@ -5,17 +5,20 @@
 ## Button
 
 ```vue
-<Button type="submit" variant="primary" size="lg" :loading="isLoading">提交</Button>
+<Button type="submit" variant="primary" size="lg" :loading="isLoading" pending-text="保存中…">
+  <template v-if="!isLoading">保存</template>
+</Button>
 ```
 
 - `variant`: `'default' | 'primary' | 'secondary' | 'accent' | 'danger' | 'success' | 'outline' | 'ghost' | 'link'`
 - `size`: `'sm' | 'default' | 'lg' | 'xl' | 'icon'`
+- 文字按钮按最小高度排版，长标签可换行。`icon` 为方形按钮，只有图标时传入说明动作的 `aria-label`。
 - `type`: `'button' | 'submit' | 'reset'` — 为 `submit` 时启用 `pendingText` 行为
 - `flair`: `'none' | 'stacked' | 'hazard' | 'ticket'` — 控制按钮装饰
 - `pressed` 和 `expanded`: `boolean` — 分别表示切换按钮的按下状态和被控区域的展开状态
 - `loading`: `boolean`
 - `disabled`: `boolean`
-- `pendingText`: `string` — 加载时显示的文字，仅在 `type="submit"` 且 `loading` 时生效，未传入时回退到 i18n 默认值
+- `pendingText` 为提交按钮的等待文案。`type="submit"` 且 `loading` 为真时，有效插槽内容优先。插槽为空时依次使用 `pendingText` 与语言包的 `submitButton.submitting`。
 - `asChild`: `boolean`
 - `effect`: `'none' | 'glitch'`，默认 `none`。启用 `glitch` 后，使用 `glitchTrigger` 指定触发方式或调用实例的 `play()`。
 - 禁用、加载、启用减少动态效果偏好或 `KeepAlive` 停用时，特效停止。

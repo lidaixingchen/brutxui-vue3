@@ -218,10 +218,14 @@ import { BrutalShape } from 'brutx-ui-vue/brutal-shape'
 
 ## CopyToClipboard
 
-复制到剪贴板按钮。
+按钮将 `text` 写入剪贴板。更换文本后，旧操作的反馈会清空。组件用独立的状态区域播报结果，使用纯图标插槽时请给按钮提供 `aria-label`。
 
 ```vue
-<CopyToClipboard text="要复制的文本" :duration="2000" variant="primary" size="lg" />
+<CopyToClipboard text="pnpm add brutx-ui-vue" variant="primary" size="lg">
+  <template #default="{ copied, failed }">
+    {{ failed ? '复制失败，请重试' : copied ? '已复制' : '复制安装命令' }}
+  </template>
+</CopyToClipboard>
 ```
 
 ### CopyToClipboard Props
@@ -229,7 +233,8 @@ import { BrutalShape } from 'brutx-ui-vue/brutal-shape'
 | 属性 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
 | `text` | `string` | —（必填） | 需要拷贝到剪贴板的文本 |
-| `duration` | `number` | `2000` | 复制成功反馈的保持毫秒数 |
+| `duration` | `number` | `2000` | 成功或失败反馈的保持毫秒数，最短 100 毫秒 |
+| `disabled` | `boolean` | `false` | 禁用复制。浏览器缺少剪贴板写入能力时也会自动禁用 |
 | `variant` | `'default' \| 'primary' \| 'outline'` | `'default'` | 按钮颜色变体 |
 | `size` | `'sm' \| 'default' \| 'lg'` | `'default'` | 按钮尺寸 |
 | `iconSize` | `'xs' \| 'sm' \| 'md' \| 'lg' \| 'xl' \| '2xl'` | `'md'` | 图标尺寸 |
@@ -239,7 +244,7 @@ import { BrutalShape } from 'brutx-ui-vue/brutal-shape'
 
 | 插槽 | 作用域 | 说明 |
 |------|--------|------|
-| `default` | `{ copied: boolean }` | 自定义按钮内容 |
+| `default` | `{ copied: boolean, failed: boolean }` | 自定义按钮内容，成功与失败状态互斥 |
 
 ## KanbanBoard
 
