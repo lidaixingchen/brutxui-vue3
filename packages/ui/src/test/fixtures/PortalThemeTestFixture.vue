@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import {
     PopoverRoot,
     PopoverTrigger,
@@ -12,15 +12,9 @@ import PopoverContent from '@/components/popover/PopoverContent.vue'
 import SelectContent from '@/components/select/SelectContent.vue'
 import ColorPicker from '@/components/color-picker/ColorPicker.vue'
 
-const props = withDefaults(defineProps<{ initiallyOpen?: boolean }>(), { initiallyOpen: true })
-const rootPopoverOpen = ref(props.initiallyOpen)
-const rootSelectOpen = ref(props.initiallyOpen)
-const pastelPopoverOpen = ref(props.initiallyOpen)
-const pastelSelectOpen = ref(props.initiallyOpen)
-const nestedParentPopoverOpen = ref(props.initiallyOpen)
-const nestedPopoverOpen = ref(props.initiallyOpen)
-const monoPopoverOpen = ref(props.initiallyOpen)
-const monoSelectOpen = ref(props.initiallyOpen)
+const props = withDefaults(defineProps<{ showAll?: boolean }>(), { showAll: true })
+// 主题对照同时展示所有面板，交互用例由各自的触发器控制开关。
+const open = computed(() => props.showAll || undefined)
 const color = ref('#cc3366')
 
 </script>
@@ -28,13 +22,13 @@ const color = ref('#cc3366')
 <template>
     <main>
         <section id="root-scope">
-            <PopoverRoot v-model:open="rootPopoverOpen">
+            <PopoverRoot :open="open">
                 <PopoverTrigger as-child>
                     <button id="root-popover-trigger" class="portal-theme-test-trigger">Root popover</button>
                 </PopoverTrigger>
                 <PopoverContent data-theme-content="root-popover">Root popover content</PopoverContent>
             </PopoverRoot>
-            <SelectRoot v-model:open="rootSelectOpen" default-value="one">
+            <SelectRoot :open="open" default-value="one">
                 <SelectTrigger id="root-select-trigger" class="portal-theme-test-trigger">
                     <SelectValue />
                 </SelectTrigger>
@@ -45,13 +39,13 @@ const color = ref('#cc3366')
         </section>
 
         <section id="pastel-scope" class="theme-pastel dark">
-            <PopoverRoot v-model:open="pastelPopoverOpen">
+            <PopoverRoot :open="open">
                 <PopoverTrigger as-child>
                     <button id="pastel-popover-trigger" class="portal-theme-test-trigger">Pastel popover</button>
                 </PopoverTrigger>
                 <PopoverContent data-theme-content="pastel-popover">Pastel popover content</PopoverContent>
             </PopoverRoot>
-            <PopoverRoot v-model:open="pastelPopoverOpen">
+            <PopoverRoot :open="open">
                 <PopoverTrigger as-child>
                     <button id="pastel-override-trigger" class="portal-theme-test-trigger">Override popover</button>
                 </PopoverTrigger>
@@ -63,7 +57,7 @@ const color = ref('#cc3366')
                     Override content
                 </PopoverContent>
             </PopoverRoot>
-            <SelectRoot v-model:open="pastelSelectOpen" default-value="one">
+            <SelectRoot :open="open" default-value="one">
                 <SelectTrigger id="pastel-select-trigger" class="portal-theme-test-trigger">
                     <SelectValue />
                 </SelectTrigger>
@@ -71,12 +65,12 @@ const color = ref('#cc3366')
                     <SelectItem value="one">One</SelectItem>
                 </SelectContent>
             </SelectRoot>
-            <PopoverRoot v-model:open="nestedParentPopoverOpen">
+            <PopoverRoot :open="open">
                 <PopoverTrigger as-child>
                     <button id="pastel-nested-root-trigger" class="portal-theme-test-trigger">Nested parent</button>
                 </PopoverTrigger>
                 <PopoverContent data-theme-content="nested-parent-popover">
-                    <PopoverRoot v-model:open="nestedPopoverOpen">
+                    <PopoverRoot :open="open">
                         <PopoverTrigger as-child>
                             <button id="nested-popover-trigger" class="portal-theme-test-trigger">Nested child</button>
                         </PopoverTrigger>
@@ -90,7 +84,7 @@ const color = ref('#cc3366')
         </section>
 
         <section id="mono-scope" class="theme-mono">
-            <PopoverRoot v-model:open="monoPopoverOpen">
+            <PopoverRoot :open="open">
                 <PopoverTrigger as-child>
                     <button id="mono-popover-trigger" class="portal-theme-test-trigger">Mono popover</button>
                 </PopoverTrigger>
@@ -98,7 +92,7 @@ const color = ref('#cc3366')
                     <button type="button">Mono popover action</button>
                 </PopoverContent>
             </PopoverRoot>
-            <SelectRoot v-model:open="monoSelectOpen" default-value="one">
+            <SelectRoot :open="open" default-value="one">
                 <SelectTrigger id="mono-select-trigger" class="portal-theme-test-trigger">
                     <SelectValue />
                 </SelectTrigger>

@@ -197,7 +197,7 @@ describe('portal theme inheritance', () => {
     it('closes Popover with Escape and restores focus to its trigger', async () => {
         rootWasDark = document.documentElement.classList.contains('dark')
         document.documentElement.classList.remove('dark')
-        wrapper = mount(PortalThemeTestFixture, { props: { initiallyOpen: false } })
+        wrapper = mount(PortalThemeTestFixture, { props: { showAll: false } })
         const trigger = document.getElementById('mono-popover-trigger')!
         await userEvent.click(trigger)
         const panel = document.querySelector<HTMLElement>('[data-theme-content="mono-popover"]')!
@@ -213,7 +213,7 @@ describe('portal theme inheritance', () => {
     it('inherits scoped themes when ColorPicker content opens and reopens', async () => {
         rootWasDark = document.documentElement.classList.contains('dark')
         document.documentElement.classList.remove('dark')
-        wrapper = mount(PortalThemeTestFixture, { props: { initiallyOpen: false } })
+        wrapper = mount(PortalThemeTestFixture, { props: { showAll: false } })
         const trigger = document.querySelector<HTMLElement>('#color-picker-scope [aria-haspopup="dialog"]')!
         for (let opening = 0; opening < 2; opening++) {
             await userEvent.click(trigger)
@@ -230,7 +230,7 @@ describe('portal theme inheritance', () => {
     it('inherits themes when initially closed Popover and Select portals open and reopen', async () => {
         rootWasDark = document.documentElement.classList.contains('dark')
         document.documentElement.classList.remove('dark')
-        wrapper = mount(PortalThemeTestFixture, { props: { initiallyOpen: false } })
+        wrapper = mount(PortalThemeTestFixture, { props: { showAll: false } })
 
         for (const name of ['root-popover', 'pastel-select', 'mono-select']) {
             const trigger = document.getElementById(`${name}-trigger`)!
