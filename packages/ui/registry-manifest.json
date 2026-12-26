@@ -908,8 +908,10 @@
     ],
     "directives": [],
     "lib": [
+      "focus-visibility.ts",
       "icon-size-variants.ts",
       "modal-backdrop.ts",
+      "modal-variants.ts",
       "overlay-layer.ts",
       "portal-theme.ts",
       "render-imperative.ts"

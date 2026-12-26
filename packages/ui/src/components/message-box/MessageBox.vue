@@ -19,7 +19,9 @@ import {
 import Button from '../button/Button.vue'
 import Input from '../input/Input.vue'
 import { ModalBackdropTarget } from '@/lib/modal-backdrop'
-import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
+import { beginModalFocus, revealModalFocus, revealModalTab } from '@/lib/focus-visibility'
+import { modalCloseButtonVariants } from '@/lib/modal-variants'
+import { cn } from '@/lib/utils'
 import { useLocale } from '@/composables/useLocale'
 import {
     messageBoxCardVariants,
@@ -130,10 +132,7 @@ const cardClasses = computed(() => cn(messageBoxCardVariants(), props.class))
 const iconWrapperClasses = computed(() => messageBoxIconVariants({ type: props.type }))
 const iconClasses = computed(() => cn(iconSizeVariants({ size: 'md' }), 'stroke-[2.5]'))
 const closeIconClasses = computed(() => cn(iconSizeVariants({ size: 'md' }), 'stroke-[3]'))
-const closeButtonClasses = computed(() => cn(
-    'inline-flex shrink-0 items-center justify-center p-1 text-brutal-fg hover:bg-brutal-muted border-2 border-transparent hover:border-brutal transition-colors',
-    FOCUS_RING_CLASSES,
-))
+const closeButtonClasses = modalCloseButtonVariants({ placement: 'inline', motion: 'sm' })
 const cancelButtonClasses = computed(() => cn(
     'h-auto min-h-11 min-w-0 py-1.5 whitespace-normal wrap-anywhere',
     props.cancelButtonClass,
@@ -162,10 +161,10 @@ const typeIconComponent = computed(() => {
 })
 
 function handleOpenAutoFocus(event: Event): void {
-    modalLayer.ref(event)
-    if (event.defaultPrevented || !promptInput.value) return
-    event.preventDefault()
-    promptInput.value.focus()
+    const input = event.defaultPrevented ? null : promptInput.value
+    if (input) event.preventDefault()
+    beginModalFocus(event, modalLayer.ref)
+    input?.focus()
 }
 
 function handleInputEnter(event: KeyboardEvent): void {
@@ -220,16 +219,18 @@ function handleOpenChange(open: boolean): void {
                     data-brutx-portal="message-box"
                     :class="cardClasses"
                     :style="[modalLayer.style.value, explicitLayerStyle]"
+                    @focusin="revealModalFocus"
+                    @keydown.capture.tab="revealModalTab"
                     @open-auto-focus="handleOpenAutoFocus"
                     @close-auto-focus="modalLayer.restoreFocus"
                 >
                     <!-- 顶部标题与关闭按钮 -->
-                    <div class="flex items-start justify-between gap-3">
-                        <div class="flex min-w-0 items-center gap-3">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="flex min-w-0 items-center gap-2">
                             <div :class="iconWrapperClasses" aria-hidden="true">
                                 <component :is="typeIconComponent" :class="iconClasses" />
                             </div>
-                            <DialogTitle class="min-w-0 whitespace-normal wrap-anywhere text-lg font-black tracking-tight text-brutal-fg">
+                            <DialogTitle class="min-w-0 whitespace-normal wrap-anywhere text-balance text-lg font-black tracking-tight text-brutal-fg">
                                 {{ displayTitle }}
                             </DialogTitle>
                         </div>

@@ -172,6 +172,7 @@ describe('MessageBox Component & Functional API', () => {
                 key: 'Enter', bubbles: true, cancelable: true, isComposing,
             })
 
+            vi.advanceTimersToNextFrame()
             input.dispatchEvent(new CompositionEvent('compositionstart'))
             input.value = value
             const selectingCandidate = enter(true)

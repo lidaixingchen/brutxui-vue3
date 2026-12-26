@@ -52,6 +52,7 @@ export const modalCloseButtonVariants = cva(CLOSE_BUTTON_BASE_CLASSES, {
     variants: {
         placement: {
             dialog: CLOSE_BUTTON_TOP_RIGHT,
+            inline: 'shrink-0',
             'sheet-left': CLOSE_BUTTON_TOP_LEFT,
             'sheet-right': CLOSE_BUTTON_TOP_RIGHT,
         },
@@ -66,11 +67,15 @@ export const modalCloseButtonVariants = cva(CLOSE_BUTTON_BASE_CLASSES, {
     },
 })
 
-export const baseModalContentClasses = [
+export const modalFocusClasses = [
     // 全屏面板和贴边抽屉在边框内显示焦点，强制颜色下让系统轮廓与粗边框分离。
     FOCUS_RING_CLASSES,
     'focus-visible:ring-inset forced-colors:focus-visible:-outline-offset-8 forced-colors:focus-visible:outline-[Highlight]',
     'scroll-py-2',
+] as const
+
+export const baseModalContentClasses = [
+    ...modalFocusClasses,
     'transition-none',
     'bg-brutal-bg',
     'border-3 border-brutal',

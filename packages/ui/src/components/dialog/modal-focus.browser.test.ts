@@ -3,6 +3,7 @@ import { page, userEvent } from 'vitest/browser'
 import { defineComponent, h } from 'vue'
 import { AlertDialogRoot, DialogRoot } from 'reka-ui'
 import { mount } from '@/test/browser-mount'
+import MessageBox from '../message-box/MessageBox.vue'
 import Button from '../button/Button.vue'
 import SheetContent from '../sheet/SheetContent.vue'
 import SheetTitle from '../sheet/SheetTitle.vue'
@@ -84,6 +85,40 @@ describe('长内容的键盘焦点', () => {
         await userEvent.keyboard('{Tab}')
         await expect.element(action).toHaveFocus()
         expectInView(action.element(), viewport)
+    })
+
+    it('长消息框先显示开头和焦点环，Tab 可见地进入确认操作', async () => {
+        await userEvent.keyboard('{Tab}')
+        mounted = mount(defineComponent(() => () => h(MessageBox, {
+            open: true,
+            title,
+            message: explanation.repeat(100),
+            showCloseButton: false,
+            showCancelButton: false,
+            confirmButtonText: next,
+        })))
+        const panel = page.getByRole('dialog')
+        await expect.element(panel).toHaveFocus()
+        expect(panel.element().scrollTop).toBe(0)
+        expect(getComputedStyle(panel.element()).boxShadow).toContain('inset')
+        expect(getComputedStyle(panel.element().querySelector('p')!).userSelect).not.toBe('none')
+        await userEvent.keyboard('{Tab}')
+        const action = panel.getByRole('button', { name: next })
+        await expect.element(action).toHaveFocus()
+        expectInView(action.element(), panel.element())
+    })
+
+    it('长消息框要求输入时显示输入框并把键盘焦点交给它', async () => {
+        mounted = mount(defineComponent(() => () => h(MessageBox, {
+            open: true,
+            title,
+            message: explanation.repeat(100),
+            showInput: true,
+        })))
+        const panel = page.getByRole('dialog')
+        const input = panel.getByRole('textbox')
+        await expect.element(input).toHaveFocus()
+        expectInView(input.element(), panel.element())
     })
 
     it('警告面板的取消按钮在屏外时保留开头，Tab 可见地切换至取消按钮', async () => {
