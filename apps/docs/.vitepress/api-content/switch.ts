@@ -1,5 +1,5 @@
 import type { ApiContent } from '../api-types'
-import { choiceAttributes } from '../api-native-attributes'
+import { elementLabelAttributes } from '../api-native-attributes'
 
 const describe = (items: Record<string, [string, string]>) => Object.fromEntries(
     Object.entries(items).map(([name, [zh, en]]) => [name, { zh, en }]),
@@ -10,7 +10,7 @@ const content = {
     members: {
         Switch: {
             props: {
-                ...choiceAttributes,
+                ...elementLabelAttributes,
                 ...describe({
                     class: ['追加到 Switch 原语根元素的 CSS 类。', 'CSS classes added to the Switch primitive root element.'],
                     modelValue: ['受控开关状态，通过 v-model 绑定；传入 null 时按关闭状态处理。', 'The controlled switch state, bound with v-model; null is treated as off.'],

@@ -1,3 +1,4 @@
+import { elementLabelAttributes } from '../api-native-attributes'
 import type { ApiContent } from '../api-types'
 
 const content = {
@@ -5,6 +6,7 @@ const content = {
     "members": {
         "VirtualScroll": {
             "props": {
+                ...elementLabelAttributes,
                 "class": {
                     "zh": "追加到虚拟滚动根容器的自定义 CSS 类。",
                     "en": "Custom CSS classes appended to the virtual scroll root container."

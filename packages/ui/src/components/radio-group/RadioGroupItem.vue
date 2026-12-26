@@ -4,12 +4,12 @@ import { type VariantProps } from 'class-variance-authority'
 import { RadioGroupItem as RadioGroupItemPrimitive, RadioGroupIndicator as RadioGroupIndicatorPrimitive } from 'reka-ui'
 import { Square } from '@lucide/vue'
 import { cn } from '@/lib/utils'
-import type { ChoiceAttributes } from '@/lib/field-attributes'
+import type { ElementLabelAttributes } from '@/lib/field-attributes'
 import { radioGroupItemVariants } from './radio-group-variants'
 
 type RadioGroupItemVariantProps = VariantProps<typeof radioGroupItemVariants>
 
-interface RadioGroupItemProps extends /* @vue-ignore */ ChoiceAttributes {
+interface RadioGroupItemProps extends /* @vue-ignore */ ElementLabelAttributes {
     value: string
     disabled?: boolean
     class?: string

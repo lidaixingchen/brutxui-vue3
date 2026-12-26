@@ -3,13 +3,13 @@ import { TagsInputRoot, type TagsInputRootProps, type TagsInputRootEmits, useFor
 import { computed } from 'vue'
 import { NativeFormFields } from '@/lib/native-form-fields'
 import { cn } from '@/lib/utils'
-import type { ChoiceAttributes } from '@/lib/field-attributes'
+import type { ElementLabelAttributes } from '@/lib/field-attributes'
 import { focusNativeFormControl } from '@/lib/native-form-focus'
 import { useLocale } from '@/composables/useLocale'
 import { useTagRemoval } from './tags-input-removal'
 import { provideTagsInputLabel } from './tags-input-context'
 
-interface Props extends TagsInputRootProps, /* @vue-ignore */ ChoiceAttributes {
+interface Props extends TagsInputRootProps, /* @vue-ignore */ ElementLabelAttributes {
     class?: string
     ariaLabel?: string
 }

@@ -23,7 +23,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/virtual-scroll/types.ts",
-            "line": 24
+            "line": 26
           },
           "origin": "declared",
           "required": false,
@@ -55,7 +55,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/virtual-scroll/types.ts",
-            "line": 8
+            "line": 10
           },
           "origin": "declared",
           "required": true,
@@ -79,7 +79,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/virtual-scroll/types.ts",
-            "line": 10
+            "line": 12
           },
           "origin": "declared",
           "required": false,
@@ -103,7 +103,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/virtual-scroll/types.ts",
-            "line": 12
+            "line": 14
           },
           "origin": "declared",
           "required": false,
@@ -138,7 +138,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/virtual-scroll/types.ts",
-            "line": 14
+            "line": 16
           },
           "origin": "declared",
           "required": false,
@@ -176,7 +176,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/virtual-scroll/types.ts",
-            "line": 16
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -212,7 +212,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/virtual-scroll/types.ts",
-            "line": 18
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -244,7 +244,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/virtual-scroll/types.ts",
-            "line": 20
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -276,7 +276,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/virtual-scroll/types.ts",
-            "line": 22
+            "line": 24
           },
           "origin": "declared",
           "required": false,
@@ -308,7 +308,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/virtual-scroll/types.ts",
-            "line": 26
+            "line": 28
           },
           "origin": "declared",
           "required": false,
@@ -340,7 +340,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/virtual-scroll/types.ts",
-            "line": 28
+            "line": 30
           },
           "origin": "declared",
           "required": false,
@@ -356,6 +356,98 @@
             "resolution": {
               "kind": "resolved",
               "text": "\"listitem\""
+            }
+          }
+        },
+        {
+          "id": "api-component_3Avirtual_2Dscroll_2FVirtualScroll-props-id",
+          "name": "id",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "根元素的 DOM ID，用于标签关联、选择器和页面定位。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/virtual-scroll/VirtualScroll.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Avirtual_2Dscroll_2FVirtualScroll-props-aria_2Ddescribedby",
+          "name": "aria-describedby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "引用为根元素提供补充描述的元素 ID，多个 ID 以空格分隔。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/virtual-scroll/VirtualScroll.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Avirtual_2Dscroll_2FVirtualScroll-props-aria_2Dlabel",
+          "name": "aria-label",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "直接提供根元素的无障碍名称，例如仅图标按钮的操作名称。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/virtual-scroll/VirtualScroll.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Avirtual_2Dscroll_2FVirtualScroll-props-aria_2Dlabelledby",
+          "name": "aria-labelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "引用提供根元素无障碍名称的元素 ID，多个 ID 以空格分隔。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/virtual-scroll/VirtualScroll.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
             }
           }
         },

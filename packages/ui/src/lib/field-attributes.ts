@@ -13,8 +13,8 @@ export interface TextFieldAttributes extends NativeFieldAttributes {
     'aria-required'?: boolean
 }
 
-/** 选择控件、选项与组容器可通过原生属性关联名称和说明。 */
-export type ChoiceAttributes = Pick<HTMLAttributes, 'id' | 'aria-label' | 'aria-labelledby' | 'aria-describedby'>
+/** 控件与内容容器通过原生属性关联名称和说明。 */
+export type ElementLabelAttributes = Pick<HTMLAttributes, 'id' | 'aria-label' | 'aria-labelledby' | 'aria-describedby'>
 
 /** 字段优先朗读当前错误，按传入顺序保留其余说明。 */
 export function fieldDescriptionIds(errorId: string | undefined, describedBy: unknown) {

@@ -3,11 +3,11 @@ import { computed } from 'vue'
 import { RadioGroupRoot } from 'reka-ui'
 import { NativeFormFields } from '@/lib/native-form-fields'
 import { cn } from '@/lib/utils'
-import type { ChoiceAttributes } from '@/lib/field-attributes'
+import type { ElementLabelAttributes } from '@/lib/field-attributes'
 import { focusNativeFormControl, isRekaProxyFocus } from '@/lib/native-form-focus'
 import { canHandleSelectionKey } from '@/lib/selection-keyboard'
 
-interface RadioGroupProps extends /* @vue-ignore */ ChoiceAttributes {
+interface RadioGroupProps extends /* @vue-ignore */ ElementLabelAttributes {
     modelValue?: string
     name?: string
     required?: boolean

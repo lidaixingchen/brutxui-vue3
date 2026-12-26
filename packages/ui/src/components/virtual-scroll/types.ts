@@ -1,9 +1,11 @@
+import type { ElementLabelAttributes } from '@/lib/field-attributes'
+
 export interface VirtualScrollItem {
     id?: string | number
     [key: string]: unknown
 }
 
-export interface VirtualScrollProps<T = unknown> {
+export interface VirtualScrollProps<T = unknown> extends /* @vue-ignore */ ElementLabelAttributes {
     /** 数据列表 */
     items: T[]
     /** 返回条目的唯一稳定键；默认使用索引 */

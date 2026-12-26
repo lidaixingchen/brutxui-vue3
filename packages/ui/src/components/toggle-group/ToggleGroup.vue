@@ -4,7 +4,7 @@ import { ToggleGroupRoot, VisuallyHidden } from 'reka-ui'
 import { type VariantProps } from 'class-variance-authority'
 import { focusNativeFormControl, isRekaProxyFocus } from '@/lib/native-form-focus'
 import { cn } from '@/lib/utils'
-import type { ChoiceAttributes } from '@/lib/field-attributes'
+import type { ElementLabelAttributes } from '@/lib/field-attributes'
 import { getFormValueEntries, useNativeFormReset, vNativeFormValue } from '@/lib/native-form-reset'
 import { hasSelectionValue } from '@/lib/selection-value'
 import { toggleVariants } from '../toggle/toggle-variants'
@@ -12,7 +12,7 @@ import { toggleGroupKey } from './toggle-group-key'
 
 type ToggleVariantProps = VariantProps<typeof toggleVariants>
 
-interface ToggleGroupProps extends /* @vue-ignore */ ChoiceAttributes {
+interface ToggleGroupProps extends /* @vue-ignore */ ElementLabelAttributes {
     type?: 'single' | 'multiple'
     modelValue?: string | string[]
     defaultValue?: string | string[]

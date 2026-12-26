@@ -200,7 +200,7 @@ export const elementAttributes = {
     ...eventListeners,
 }
 
-export const choiceAttributes = {
+export const elementLabelAttributes = {
     id: htmlAttributes.id,
     'aria-label': ariaAttributes['aria-label'],
     'aria-labelledby': ariaAttributes['aria-labelledby'],

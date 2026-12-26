@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
-import type { ChoiceAttributes } from '@/lib/field-attributes'
+import type { ElementLabelAttributes } from '@/lib/field-attributes'
 import { canHandleSelectionKey } from '@/lib/selection-keyboard'
 import { Star } from '@lucide/vue'
 import { useReducedMotion } from '@/composables/useReducedMotion'
@@ -10,7 +10,7 @@ import BrutalShape from '../brutal-shape/BrutalShape.vue'
 import { isBrutalShapeName } from '../brutal-shape/shapes'
 import { rateCellVariants, rateContainerVariants, rateGlyphVariants, rateIconVariants } from './rate-variants'
 
-interface RateProps extends /* @vue-ignore */ ChoiceAttributes {
+interface RateProps extends /* @vue-ignore */ ElementLabelAttributes {
     modelValue?: number
     max?: number
     allowHalf?: boolean

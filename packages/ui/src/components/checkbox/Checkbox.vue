@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
-import type { ChoiceAttributes } from '@/lib/field-attributes'
+import type { ElementLabelAttributes } from '@/lib/field-attributes'
 import { getFormValueEntries, useNativeFormReset, vNativeFormValue } from '@/lib/native-form-reset'
 import { CheckboxRoot, CheckboxIndicator, Primitive, VisuallyHidden, injectCheckboxGroupRootContext, type AcceptableValue } from 'reka-ui'
 import { Check, Minus } from '@lucide/vue'
@@ -12,7 +12,7 @@ import { useLocale } from '@/composables/useLocale'
 
 type CheckboxVariantProps = VariantProps<typeof checkboxVariants>
 
-interface CheckboxProps extends /* @vue-ignore */ ChoiceAttributes {
+interface CheckboxProps extends /* @vue-ignore */ ElementLabelAttributes {
     class?: string
     checked?: boolean | 'indeterminate'
     /**

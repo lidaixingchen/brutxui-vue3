@@ -9,7 +9,7 @@ import {
 } from 'reka-ui'
 import { NativeFormFields } from '@/lib/native-form-fields'
 import { cn } from '@/lib/utils'
-import type { ChoiceAttributes } from '@/lib/field-attributes'
+import type { ElementLabelAttributes } from '@/lib/field-attributes'
 import { usePrimitiveDirection } from '@/lib/primitive-direction'
 import SliderTooltip from './SliderTooltip.vue'
 import {
@@ -25,7 +25,7 @@ type SliderRootVariantProps = VariantProps<typeof sliderRootVariants>
 type SliderTrackVariantProps = VariantProps<typeof sliderTrackVariants>
 type SliderThumbVariantProps = VariantProps<typeof sliderThumbVariants>
 
-interface SliderProps extends /* @vue-ignore */ ChoiceAttributes {
+interface SliderProps extends /* @vue-ignore */ ElementLabelAttributes {
     modelValue?: number[]
     name?: string
     required?: boolean

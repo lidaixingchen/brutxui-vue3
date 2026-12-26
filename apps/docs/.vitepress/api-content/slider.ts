@@ -1,12 +1,12 @@
 import type { ApiContent } from '../api-types'
-import { choiceAttributes } from '../api-native-attributes'
+import { elementLabelAttributes } from '../api-native-attributes'
 
 const content = {
     complete: true,
     members: {
         Slider: {
             props: {
-                ...choiceAttributes,
+                ...elementLabelAttributes,
                 'aria-label': { zh: '指定滑钮的可访问名称，对应 ariaLabel。', en: 'Names the thumb, equivalent to ariaLabel.' },
                 'aria-labelledby': { zh: '引用为滑钮提供名称的元素，对应 ariaLabelledby。', en: 'References the elements that name the thumb, equivalent to ariaLabelledby.' },
                 'aria-describedby': { zh: '补充滑钮说明，并与数值提示合并，对应 ariaDescribedby。', en: 'Describes the thumb alongside its value tooltip, equivalent to ariaDescribedby.' },

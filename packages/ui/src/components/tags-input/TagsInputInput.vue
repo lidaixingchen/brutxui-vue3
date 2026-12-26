@@ -6,10 +6,10 @@ import {
 } from 'reka-ui'
 import { computed } from 'vue'
 import { cn } from '@/lib/utils'
-import type { ChoiceAttributes } from '@/lib/field-attributes'
+import type { ElementLabelAttributes } from '@/lib/field-attributes'
 import { injectTagsInputLabel } from './tags-input-context'
 
-interface Props extends TagsInputInputProps, /* @vue-ignore */ ChoiceAttributes {
+interface Props extends TagsInputInputProps, /* @vue-ignore */ ElementLabelAttributes {
     class?: string
 }
 

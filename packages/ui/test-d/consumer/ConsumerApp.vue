@@ -7,6 +7,7 @@ import {
     Form,
     FormField,
     Select,
+    VirtualScroll,
 } from 'brutx-ui-vue'
 import type { DataTableColumn, SelectOption } from 'brutx-ui-vue'
 import { Button as SubButton } from 'brutx-ui-vue/button'
@@ -58,6 +59,11 @@ function handleSubmit(values: Record<string, unknown>) {
 <template>
     <div>
         <BreadcrumbLink href="/guide" target="_self" hreflang="en">Guide</BreadcrumbLink>
+        <h2 id="directory">Directory</h2>
+        <p id="directory-help">Scroll to browse users</p>
+        <VirtualScroll id="members" :items="users" aria-labelledby="directory" aria-describedby="directory-help">
+            <template #default="{ item }">{{ item.name }}</template>
+        </VirtualScroll>
         <Button variant="primary" size="default">Button</Button>
         <SubButton variant="secondary" size="sm">Sub Button</SubButton>
 

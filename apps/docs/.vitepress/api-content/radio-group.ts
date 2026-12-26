@@ -1,12 +1,12 @@
 import type { ApiContent } from '../api-types'
-import { choiceAttributes } from '../api-native-attributes'
+import { elementLabelAttributes } from '../api-native-attributes'
 
 const content = {
     complete: true,
     members: {
         RadioGroup: {
             props: {
-                ...choiceAttributes,
+                ...elementLabelAttributes,
                 modelValue: { zh: '当前选中的字符串值，可通过 v-model 受控同步。', en: 'The currently selected string value, synchronized through a controlled v-model.' },
                 name: { zh: '提交所选值时使用的表单字段名。', en: 'The form field name used to submit the selected value.' },
                 required: { zh: '标记单选组为必填项。设置 name 后，原生校验会将焦点移到可用选项。', en: 'Marks the group as required. With a name, native validation focuses an available option.' },
@@ -24,7 +24,7 @@ const content = {
         },
         RadioGroupItem: {
             props: {
-                ...choiceAttributes,
+                ...elementLabelAttributes,
                 value: { zh: '此选项对应的字符串值；被选中时作为 RadioGroup 的 modelValue。', en: 'The string value represented by this option; when selected, it becomes the RadioGroup modelValue.' },
                 disabled: { zh: '禁用此选项；未禁用的其他组内选项仍可交互。', en: 'Disables this option while leaving other enabled options in the group interactive.' },
                 class: { zh: '追加到单选项按钮根元素的 CSS 类。', en: 'Additional CSS classes applied to the radio option button.' },

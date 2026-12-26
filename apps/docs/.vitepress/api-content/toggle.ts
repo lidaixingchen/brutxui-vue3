@@ -1,5 +1,5 @@
 import type { ApiContent } from '../api-types'
-import { choiceAttributes } from '../api-native-attributes'
+import { elementLabelAttributes } from '../api-native-attributes'
 
 const describe = (items: Record<string, [string, string]>) => Object.fromEntries(
     Object.entries(items).map(([name, [zh, en]]) => [name, { zh, en }]),
@@ -10,7 +10,7 @@ const content = {
     members: {
         Toggle: {
             props: {
-                ...choiceAttributes,
+                ...elementLabelAttributes,
                 ...describe({
                     modelValue: ['当前按下状态，通过 v-model 受控绑定。', 'The current pressed state, controlled with v-model.'],
                     defaultValue: ['非受控模式的初始按下状态。', 'The initial pressed state in uncontrolled mode.'],

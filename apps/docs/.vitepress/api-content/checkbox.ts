@@ -1,12 +1,12 @@
 import type { ApiContent } from '../api-types'
-import { choiceAttributes } from '../api-native-attributes'
+import { elementLabelAttributes } from '../api-native-attributes'
 
 const content = {
     complete: true,
     members: {
         Checkbox: {
             props: {
-                ...choiceAttributes,
+                ...elementLabelAttributes,
                 class: { zh: '追加到复选框根交互元素的 CSS 类。', en: 'CSS classes added to the checkbox root interactive element.' },
                 checked: { zh: '受控选中状态，可为选中、未选中或 `indeterminate`；省略时组件使用内部状态。', en: 'The controlled checked state: checked, unchecked, or `indeterminate`. When omitted, the component maintains its own state.' },
                 defaultValue: { zh: '非受控模式的初始状态，仅在 `checked` 未设置时生效。', en: 'The initial state in uncontrolled mode; it only applies when `checked` is not set.' },

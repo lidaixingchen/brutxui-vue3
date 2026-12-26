@@ -140,7 +140,10 @@ describe('VirtualScroll', () => {
         await flushPromises()
         expect(wrapper.attributes('aria-label')).toBe('virtualScroll.label')
 
-        await wrapper.setProps({ role: 'tree', itemRole: 'treeitem', 'aria-label': 'Projects' })
+        await wrapper.setProps({ id: 'projects', 'aria-labelledby': 'title', 'aria-describedby': 'hint' })
+        expect(wrapper.attributes()).toMatchObject({ id: 'projects', 'aria-labelledby': 'title', 'aria-describedby': 'hint' })
+
+        await wrapper.setProps({ role: 'tree', itemRole: 'treeitem', 'aria-label': 'Projects', 'aria-labelledby': undefined })
         expect(wrapper.attributes('aria-label')).toBe('Projects')
         await wrapper.setProps({ role: 'rowgroup', 'aria-label': undefined })
         expect(wrapper.attributes('aria-label')).toBeUndefined()

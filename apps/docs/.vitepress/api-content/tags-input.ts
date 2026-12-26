@@ -1,5 +1,5 @@
 import type { ApiContent } from '../api-types'
-import { choiceAttributes } from '../api-native-attributes'
+import { elementLabelAttributes } from '../api-native-attributes'
 
 const primitiveElementProps = {
     asChild: {
@@ -17,7 +17,7 @@ const content = {
     members: {
         TagsInput: {
             props: {
-                ...choiceAttributes,
+                ...elementLabelAttributes,
                 modelValue: { zh: '受控的标签值列表，可通过 v-model 同步；每项可以是字符串、数字、bigint 或对象。', en: 'The controlled list of tag values, synchronized with v-model. Each value may be a string, number, bigint, or object.' },
                 defaultValue: { zh: '非受控模式使用的初始标签值列表；需要从外部同步时请改用 modelValue。', en: 'The initial tag list for uncontrolled use. Use modelValue when the list must stay synchronized with external state.' },
                 addOnPaste: { zh: '粘贴文本时按 delimiter 拆分并尝试添加标签；是否成功仍受 max 和 duplicate 限制。', en: 'Splits pasted text using delimiter and attempts to add the resulting tags, subject to max and duplicate rules.' },
@@ -49,7 +49,7 @@ const content = {
         },
         TagsInputInput: {
             props: {
-                ...choiceAttributes,
+                ...elementLabelAttributes,
                 placeholder: { zh: '输入框为空时显示的占位文本。', en: 'Placeholder text shown while the input is empty.' },
                 autoFocus: { zh: '组件挂载后自动将焦点移到输入框。', en: 'Moves focus to the input when the component mounts.' },
                 maxLength: { zh: '限制输入框中可输入的字符数。', en: 'Limits the number of characters that can be entered in the input.' },
