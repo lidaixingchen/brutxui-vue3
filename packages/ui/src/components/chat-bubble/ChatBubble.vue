@@ -3,6 +3,7 @@ import { computed, ref, watch, type Component } from 'vue';
 import { type VariantProps } from 'class-variance-authority';
 import { Check, CheckCheck, AlertCircle, Loader2 } from '@lucide/vue';
 import { cn } from '@/lib/utils';
+import { useLocale } from '@/composables/useLocale';
 import { chatBubbleVariants, chatAvatarVariants } from './chat-bubble-variants';
 import type { ChatMessage, MessageStatus } from './types';
 
@@ -30,12 +31,13 @@ const props = withDefaults(defineProps<ChatBubbleProps>(), {
     class: undefined,
 });
 
+const { t } = useLocale();
 const isSent = computed(() => props.message.variant === 'sent');
 const isSystem = computed(() => props.message.variant === 'system');
 
 const wrapperClass = computed(() =>
     cn(
-        'flex gap-2 w-full',
+        '@container flex w-full min-w-0 gap-2',
         isSent.value ? 'flex-row-reverse' : 'flex-row',
         isSystem.value ? 'justify-center' : '',
     )
@@ -56,7 +58,7 @@ const bubbleClass = computed(() =>
 const avatarClass = computed(() => cn(chatAvatarVariants({ size: props.size })));
 
 const contentWrapperClass = computed(() =>
-    cn('flex min-w-0 max-w-full flex-col gap-1', isSent.value ? 'items-end' : 'items-start')
+    cn('flex min-w-0 flex-1 flex-col gap-1', isSent.value ? 'items-end' : 'items-start')
 );
 
 // 按 Unicode 码点截取（Array.from），避免 emoji 等非 BMP 字符被 UTF-16 代理对从中间切断产生乱码
@@ -102,6 +104,7 @@ const STATUS_META: Record<MessageStatus, { icon: Component; className: string }>
 // 消息数据通常来自后端 API，status 运行时可能拿到联合类型之外的未知值；
 // 用可选链兜底避免 STATUS_META[...] 为 undefined 时访问 .icon/.className 抛 TypeError
 const statusIcon = computed(() => (props.message.status ? STATUS_META[props.message.status]?.icon ?? null : null));
+const statusLabel = computed(() => props.message.status && t(`chatBubble.${props.message.status}`));
 const statusClass = computed(() => (props.message.status ? STATUS_META[props.message.status]?.className ?? '' : ''));
 const statusIconClass = computed(() => cn('size-4 shrink-0 rounded-brutal p-0.5', statusClass.value));
 </script>
@@ -126,21 +129,24 @@ const statusIconClass = computed(() => cn('size-4 shrink-0 rounded-brutal p-0.5'
 
         <!-- Content -->
         <div :class="contentWrapperClass">
-            <span v-if="message.name && !isSystem" class="text-xs font-bold text-brutal-muted-foreground px-1">
+            <span v-if="message.name && !isSystem" class="max-w-full wrap-anywhere px-1 text-xs font-bold text-brutal-muted-foreground">
                 {{ message.name }}
             </span>
             <div :class="bubbleClass">
                 <slot>{{ message.content }}</slot>
             </div>
-            <div v-if="showTimestamp || showStatus" class="flex items-center gap-1 px-1">
-                <span v-if="showTimestamp && formattedTimestamp" class="text-xs font-medium text-brutal-fg">
+            <div
+                v-if="(showTimestamp && formattedTimestamp) || (showStatus && isSent && statusIcon)"
+                class="flex max-w-full flex-wrap items-center gap-1 px-1"
+            >
+                <span v-if="showTimestamp && formattedTimestamp" class="min-w-0 wrap-anywhere text-xs font-medium text-brutal-fg">
                     {{ formattedTimestamp }}
                 </span>
                 <component
                     :is="statusIcon"
                     v-if="showStatus && isSent && statusIcon"
                     :class="statusIconClass"
-                    :aria-label="message.status"
+                    :aria-label="statusLabel"
                     role="img"
                 />
             </div>

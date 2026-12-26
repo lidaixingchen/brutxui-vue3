@@ -264,7 +264,7 @@ describe('ChatBubble variant and color combination', () => {
         expect(bubble.classes()).toContain('bg-brutal-accent')
         expect(bubble.classes()).toContain('text-brutal-accent-foreground')
         expect(bubble.classes()).toContain('text-base')
-        expect(bubble.classes()).toContain('ml-auto')
+        expect(bubble.classes()).toContain('ms-auto')
     })
 })
 
@@ -313,6 +313,7 @@ describe('ChatBubble status meta', () => {
         })
         const check = wrapper.findComponent(CheckCheck)
         expect(check.exists()).toBe(true)
+        expect(check.attributes('aria-label')).toBe('已读')
         expect(check.classes()).toContain('bg-brutal-primary')
         expect(check.classes()).toContain('text-brutal-primary-foreground')
     })

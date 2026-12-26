@@ -5,15 +5,15 @@ import { cva } from 'class-variance-authority';
 // 交给 tailwind-merge 的类顺序决定（顺序变化即渲染变化）。
 export const chatBubbleVariants = cva(
     [
-        'relative min-w-0 max-w-[75%] break-words whitespace-normal',
+        'relative min-w-0 max-w-[75%] wrap-anywhere whitespace-normal [unicode-bidi:plaintext] @max-sm:max-w-full @max-xs:px-2',
         'border-3 border-brutal rounded-brutal',
         'font-medium leading-relaxed',
     ],
     {
         variants: {
             variant: {
-                sent: 'ml-auto',
-                received: 'bg-brutal-bg text-brutal-fg mr-auto shadow-brutal',
+                sent: 'ms-auto',
+                received: 'bg-brutal-bg text-brutal-fg me-auto shadow-brutal',
                 // system 强制 text-xs / 无阴影，且忽略 size prop —— 字号恒为 text-xs 由
                 // ChatBubble.vue 中 isSystem && 'text-xs' 尾置类保证（经 tailwind-merge
                 // 恒定胜过 size 变体的字号），故变体串中不再重复声明 text-xs，避免失效类。

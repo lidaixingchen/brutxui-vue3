@@ -1,0 +1,89 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import { h } from 'vue'
+import { mount } from '@/test/browser-mount'
+import ChatBubble from './ChatBubble.vue'
+import ChatContainer from './ChatContainer.vue'
+import type { ChatMessage } from './types'
+import '../../../dist/styles.css'
+
+const NARROW_WIDTH = '10rem'
+const WIDE_WIDTH = '32rem'
+const PIXEL_TOLERANCE = 1
+let mounted: ReturnType<typeof mount> | undefined
+
+afterEach(() => {
+    mounted?.unmount()
+    mounted = undefined
+})
+
+function mountMessage(dir: 'ltr' | 'rtl', width: string, message: ChatMessage) {
+    mounted = mount({
+        setup: () => () => h('div', { dir, style: { width } }, [
+            h(ChatBubble, { message, size: 'lg' }, () => h('span', { 'data-body': '' }, message.content)),
+        ]),
+    })
+    const body = mounted.element.querySelector<HTMLElement>('[data-body]')!
+    const bubble = body.parentElement!
+    const column = bubble.parentElement!
+    return { body, bubble, column, row: column.parentElement! }
+}
+
+describe.each(['ltr', 'rtl'] as const)('聊天气泡布局（%s）', dir => {
+    it('自定义日期分组标题在消息栏内完整换行', () => {
+        const label = 'Saturday_October_13_2018_15:30:00_GMT+08:00'
+        mounted = mount({
+            setup: () => () => h('div', { dir, style: { width: NARROW_WIDTH } }, [
+                h(ChatContainer, {
+                    groupByTime: true,
+                    dateFormat: () => label,
+                    messages: [{ id: 'dated', content: '你好', timestamp: new Date('2018-10-13T15:30:00Z') }],
+                }),
+            ]),
+        })
+        const log = mounted.element.querySelector<HTMLElement>('[role="log"]')!
+        expect(log.firstElementChild!.textContent).toContain(label)
+        expect(log.scrollWidth).toBeLessThanOrEqual(log.clientWidth + PIXEL_TOLERANCE)
+    })
+
+    it('双向对话中的句末标点跟随消息正文', () => {
+        const content = dir === 'rtl' ? '已送达。' : 'مرحبا!'
+        const { body } = mountMessage(dir, WIDE_WIDTH, { id: 'mixed', variant: 'sent', content })
+        const text = body.firstChild!
+        const charLeft = (index: number) => {
+            const range = document.createRange()
+            range.setStart(text, index)
+            range.setEnd(text, index + 1)
+            return range.getBoundingClientRect().left
+        }
+        const punctuation = charLeft(content.length - 1)
+        expect(punctuation > charLeft(0)).toBe(dir === 'rtl')
+    })
+
+    it.each(['sent', 'received', 'system'] as const)('短消息按可用空间排版（%s）', variant => {
+        const { body, bubble, column } = mountMessage(dir, WIDE_WIDTH, { id: 'short', variant, content: '你好' })
+        const range = document.createRange()
+        range.selectNodeContents(body)
+        expect(range.getClientRects()).toHaveLength(1)
+        const rect = bubble.getBoundingClientRect()
+        const bounds = column.getBoundingClientRect()
+        const end = (variant === 'sent') !== (dir === 'rtl')
+        const offset = variant === 'system'
+            ? (rect.left + rect.right - bounds.left - bounds.right) / 2
+            : end ? rect.right - bounds.right : rect.left - bounds.left
+        expect(Math.abs(offset)).toBeLessThanOrEqual(PIXEL_TOLERANCE)
+    })
+
+    it.each(['sent', 'received'] as const)('姓名、长链接和时间戳在窄栏内换行（%s）', variant => {
+        const { bubble, column, row } = mountMessage(dir, NARROW_WIDTH, {
+            id: 'long',
+            variant,
+            name: 'BrutxStudioCommunitySupport',
+            content: 'https://example.com/design_components_release_notes',
+            timestamp: '2026-12-26T18:25:43+08:00',
+            status: 'delivered',
+        })
+        for (const element of [row, column, bubble, ...column.children]) {
+            expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth + PIXEL_TOLERANCE)
+        }
+    })
+})

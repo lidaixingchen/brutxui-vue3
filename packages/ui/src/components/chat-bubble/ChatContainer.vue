@@ -159,7 +159,7 @@ function groupMessages(messages: ChatMessage[]): ChatMessageGroup[] {
 const messageGroups = computed(() => groupMessages(props.messages));
 
 const containerClasses = computed(() =>
-    cn('flex flex-col gap-4', props.class)
+    cn('flex min-w-0 flex-col gap-4', props.class)
 );
 </script>
 
@@ -169,7 +169,7 @@ const containerClasses = computed(() =>
             <!-- Time Group Label -->
             <div v-if="group.label" class="flex items-center gap-2 my-2">
                 <div class="flex-1 h-px bg-brutal-fg/20" />
-                <span class="text-xs font-bold text-brutal-fg/50 px-2">
+                <span class="min-w-0 wrap-anywhere px-2 text-center text-xs font-bold text-brutal-muted-foreground">
                     {{ group.label }}
                 </span>
                 <div class="flex-1 h-px bg-brutal-fg/20" />
