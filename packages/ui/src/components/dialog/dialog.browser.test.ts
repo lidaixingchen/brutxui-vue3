@@ -474,6 +474,44 @@ describe('DialogEnhanced Browser Integration (Chromium)', () => {
         await expect.poll(findDialogContent).toBeNull()
     })
 
+    it.each([true, false])('缩放面板滚动时为正文和焦点环留出空间，关闭按钮显示为 %s', async showCloseButton => {
+        const viewport = { width: 320, height: 410 }
+        originalViewport = { width: window.innerWidth, height: window.innerHeight }
+        await page.viewport(viewport.width, viewport.height)
+        mounted = mount(defineComponent({
+            setup: () => () => h(DialogRoot, { defaultOpen: true }, () => [
+                h(DialogEnhanced, { resizable: true, showCloseButton }, () => [
+                    h(DialogTitle, {}, () => '编辑资料'),
+                    h(DialogDescription, {}, () => '保存后更新个人资料。'),
+                    h('p', { id: 'profile-description', style: { minHeight: `${viewport.height}px` } }, '个人简介'),
+                    h(Button, { id: 'profile-save', class: 'w-full' }, () => '保存'),
+                ]),
+            ]),
+        }))
+        const panel = await renderedContent()
+        const save = panel.querySelector<HTMLElement>('#profile-save')!
+        const area = save.parentElement!
+        const close = panel.querySelector<HTMLElement>('button:not(#profile-save)')
+        const body = panel.querySelector<HTMLElement>('#profile-description')!
+        area.scrollTop = area.scrollHeight
+        save.focus()
+        await nextTick()
+        const buttonBox = save.getBoundingClientRect()
+        const bounds = area.getBoundingClientRect()
+        const focusSpace = Number.parseFloat(getComputedStyle(area).scrollPaddingBottom)
+        expect(focusSpace).toBeGreaterThan(0)
+        expect(buttonBox.left - bounds.left).toBeGreaterThanOrEqual(focusSpace)
+        expect(bounds.right - buttonBox.right).toBeGreaterThanOrEqual(focusSpace)
+        expect(bounds.bottom - buttonBox.bottom).toBeGreaterThanOrEqual(focusSpace)
+        if (showCloseButton) {
+            expect(body.getBoundingClientRect().right).toBeLessThan(close!.getBoundingClientRect().left)
+        } else {
+            expect(close).toBeNull()
+            const box = panel.getBoundingClientRect()
+            expect(buttonBox.left - box.left).toBeCloseTo(box.right - buttonBox.right)
+        }
+    })
+
     it('keeps long content and the resize and close controls reachable in a short viewport', async () => {
         const viewport = { width: 390, height: 460 }
         const longContentHeight = viewport.height * 3

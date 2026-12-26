@@ -184,7 +184,7 @@ async function handleClose(): Promise<void> {
 const contentClasses = computed(() =>
     cn(
         dialogContentVariants(),
-        props.showCloseButton && (resizeEnabled.value ? modalCloseTextFlow.resizableDialog : modalCloseTextFlow.dialog),
+        props.showCloseButton && !resizeEnabled.value && modalCloseTextFlow.dialog,
         props.draggable && !props.fullscreen && !props.dragHandle && 'cursor-move touch-none',
         composableContentStyle.value.height === undefined ? dialogViewportHeightClass : 'max-h-dvh',
         resizeEnabled.value ? 'flex flex-col overflow-hidden' : 'overflow-y-auto',
@@ -193,6 +193,16 @@ const contentClasses = computed(() =>
         props.fullscreen && 'w-screen h-screen max-w-none max-h-none rounded-none inset-0'
     )
 )
+
+// 滚动边缘留出焦点环和硬阴影，整列正文避开固定的关闭按钮。
+const bodyClasses = computed(() => cn(
+    resizeEnabled.value
+        ? [
+              'min-h-0 min-w-0 -my-3 -ml-2 overflow-y-auto scroll-py-2 px-2 py-3',
+              props.showCloseButton ? 'mr-6' : '-mr-2',
+          ]
+        : 'contents',
+))
 
 const closeClasses = computed(() => cn(
     dialogCloseVariants(),
@@ -297,7 +307,7 @@ onBeforeUnmount(() => {
             @close-auto-focus="modalLayer.restoreFocus"
         >
             <div
-                :class="resizeEnabled ? 'min-h-0 min-w-0 overflow-y-auto scroll-py-2' : 'contents'"
+                :class="bodyClasses"
                 @focusin="revealPanelFocus"
             >
                 <slot v-if="forceMount || !destroyOnClose || isSlotPresent" />
