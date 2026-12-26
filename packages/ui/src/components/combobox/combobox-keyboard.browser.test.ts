@@ -139,6 +139,38 @@ describe('Combobox keyboard browser integration', () => {
         expect(input.getAttribute('aria-activedescendant')).toBe(cherry.id)
     })
 
+    it('组字与外层取消的按键保留高亮，选区快捷键可编辑搜索词', async () => {
+        const picked: string[] = []
+        wrapper = mount(Combobox, { props: {
+            options,
+            'onUpdate:modelValue': (value: string) => picked.push(value),
+        }, attachTo: host! })
+        await userEvent.click(host!.querySelector<HTMLElement>('[role="combobox"]')!)
+        const input = document.querySelector<HTMLInputElement>('[role="searchbox"]')!
+        await userEvent.fill(input, 'a')
+        await userEvent.keyboard('{Home}{ArrowDown}')
+        const active = () => document.getElementById(input.getAttribute('aria-activedescendant')!)?.textContent?.trim()
+        await expect.poll(active).toBe('Banana')
+        for (const key of ['ArrowUp', 'Home', 'Enter']) {
+            for (const composing of [false, true]) {
+                const event = new KeyboardEvent('keydown', { key, isComposing: composing, bubbles: true, cancelable: true })
+                if (!composing) event.preventDefault()
+                input.dispatchEvent(event)
+                await nextTick()
+                expect(active()).toBe('Banana')
+                expect(picked).toEqual([])
+                expect(event.defaultPrevented).toBe(!composing)
+            }
+        }
+        input.setSelectionRange(input.value.length, input.value.length)
+        await userEvent.keyboard('{Shift>}{Home}{/Shift}')
+        expect(input.selectionStart).toBe(0)
+        expect(input.selectionEnd).toBe(input.value.length)
+        expect(active()).toBe('Banana')
+        await userEvent.keyboard('{Enter}')
+        expect(picked).toEqual(['banana'])
+    })
+
     it('applies a composed search value when IME composition ends', async () => {
         wrapper = mount(Combobox, { props: { options }, attachTo: host! })
         const trigger = host!.querySelector<HTMLElement>('[role="combobox"]')

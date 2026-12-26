@@ -226,6 +226,7 @@ const selectedFruit = ref('')
 
 - 按 `Space` 或 `Enter` 打开下拉列表。用上下方向键移动到相邻可用选项，`Home` 和 `End` 跳至首尾可用选项。按 `Enter` 确认，按 `Escape` 关闭。
 - 开启 `clearable` 且已有选中值时，可直接点按清除按钮，或按 `Tab` 移到按钮后按 `Enter` 或空格。清除后焦点回到触发器。也可在触发器上按 `Backspace` 或 `Delete` 清除。必填或禁用时隐藏清除按钮。
+- 可用 `Alt + ↓` 展开列表。触发器用单键展开或清除，输入法组字或外层已取消按键时保留当前值。
 - 使用键盘选择时，静止的鼠标不会改变当前选项。滚轮或 `PageUp`、`PageDown` 滚动列表后，焦点交给列表。按 `↓` 从可见区域的第一项继续，按 `↑` 从最后一项继续，均跳过禁用项。
 - 所有选项都禁用或只有提示文字时，方向键逐行滚动，`PageUp`、`PageDown` 翻页，`Home`、`End` 到达内容首尾。
 - 列表或选项获得焦点后，`SelectContent` 会在内容区内处理上下方向键、`Home`、`End`、`PageUp` 和 `PageDown`。如需监听这些按键，可直接在 `SelectContent` 上绑定 `@keydown`，或在文档的捕获阶段监听。自定义处理器可用 `event.preventDefault()` 接管导航。

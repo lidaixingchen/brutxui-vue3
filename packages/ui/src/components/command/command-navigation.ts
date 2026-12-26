@@ -34,11 +34,10 @@ export function createCommandNavigation() {
     }
 
     function handleKeydown(event: KeyboardEvent) {
-        if (!current || event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return
+        if (!current) return
         const { key } = event
         const paging = key === 'PageUp' || key === 'PageDown'
         if (!paging && !browsing) return
-        if (!(event.target as Element).matches('[role="searchbox"]')) return
         const { viewport, listbox } = current
         if (paging) {
             if (viewport.scrollHeight <= viewport.clientHeight) return

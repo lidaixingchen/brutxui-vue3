@@ -34,8 +34,7 @@ const commandFocus = useCommandFocus()
 const navigation = createCommandNavigation()
 
 function handleKeydown(event: KeyboardEvent) {
-    commandFocus.handleKeydown(event)
-    navigation.handleKeydown(event)
+    if (!event.defaultPrevented) commandFocus.handleKeydown(event)
 }
 
 function handlePointerLeave(event: PointerEvent) {
@@ -110,6 +109,7 @@ provideCommandRootContext({
     filterState,
     focusMode: commandFocus.mode,
     observeList: navigation.observeList,
+    handleSearchKeydown: navigation.handleKeydown,
     reconcileHighlightedItem,
 })
 

@@ -143,6 +143,10 @@ const content = {
                 }
             },
             "events": {
+                "keydown": {
+                    "zh": "搜索框收到按键时，在导航或执行命令前发出原生键盘事件。调用 preventDefault() 可接管本次按键。",
+                    "en": "Emits the native keyboard event before navigation or command execution. Call preventDefault() to handle the key yourself."
+                },
                 "update:modelValue": {
                     "zh": "用户输入变化时发出新字符串；根 Command 的共享搜索词由外部更改时，也会同步并发出对应值。",
                     "en": "Emits the new string when the user types. It also emits the synchronized value when the shared query in the root Command changes externally."

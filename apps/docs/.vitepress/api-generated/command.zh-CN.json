@@ -491,7 +491,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/command/CommandInput.vue",
-            "line": 14
+            "line": 16
           },
           "origin": "declared",
           "required": false,
@@ -523,7 +523,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/command/CommandInput.vue",
-            "line": 15
+            "line": 17
           },
           "origin": "declared",
           "required": false,
@@ -555,7 +555,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/command/CommandInput.vue",
-            "line": 16
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -587,7 +587,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/command/CommandInput.vue",
-            "line": 17
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -619,7 +619,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/command/CommandInput.vue",
-            "line": 18
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -656,7 +656,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/command/CommandInput.vue",
-            "line": 19
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -685,6 +685,23 @@
             "references": []
           },
           "description": "用户输入变化时发出新字符串；根 Command 的共享搜索词由外部更改时，也会同步并发出对应值。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/command/CommandInput.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
+          "id": "api-component_3Acommand_2FCommandInput-events-keydown",
+          "name": "keydown",
+          "kind": "events",
+          "type": {
+            "text": "[event: KeyboardEvent]",
+            "literals": [],
+            "references": []
+          },
+          "description": "搜索框收到按键时，在导航或执行命令前发出原生键盘事件。调用 preventDefault() 可接管本次按键。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/command/CommandInput.vue"

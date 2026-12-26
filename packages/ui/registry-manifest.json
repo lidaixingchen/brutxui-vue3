@@ -417,7 +417,9 @@
       "env.ts",
       "list-direction.ts",
       "option-viewport.ts",
-      "pointer-position.ts"
+      "pointer-position.ts",
+      "selection-key-target.ts",
+      "selection-keyboard.ts"
     ]
   },
   "cookie-consent": {
@@ -1098,6 +1100,8 @@
       "option-viewport.ts",
       "overlay-layer.ts",
       "pointer-position.ts",
+      "selection-key-target.ts",
+      "selection-keyboard.ts",
       "selection-panel-name.ts",
       "semantic-text-variants.ts"
     ]

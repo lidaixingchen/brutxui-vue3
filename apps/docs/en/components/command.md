@@ -244,6 +244,8 @@ function setSearch(query) {
 
 - `CommandInput` forwards attributes such as `id` and `aria-describedby` to the native input. Pair a visible `Label` with its `id` using `for`, or provide `ariaLabel` or `ariaLabelledby`. The default name comes from `command.searchLabel`.
 - The input uses `aria-controls` to reference the mounted `CommandList`. Press `↑` or `↓` to move the highlight while focus stays in the input. Press `Enter` to run the command or `Escape` to close a `CommandDialog`.
+- While typing, press `Shift + Home` or `Shift + End` to select text. With an empty search field, `Shift + ↑` and `Shift + ↓` also move the highlight. IME composition and modified Enter shortcuts leave the selection unchanged.
+- Listen for `@keydown` on `CommandInput` to handle a shortcut before navigation or command execution. Call `event.preventDefault()` to take over that key.
 - With the search field focused, use `Page Up` or `Page Down` to browse long lists. Paging or scrolling the highlighted row out of view clears the highlight. Press `↓` to resume at the first visible enabled result or `↑` to resume at the last. Press `Enter` to confirm a highlighted result.
 - **ARIA Attributes**: CommandDialog supports `title` and `description` props for accessibility
 - **Focus Management**: Focus is trapped within the component when the dialog is open; focus is restored when closed

@@ -107,7 +107,7 @@ it.each(searchableSelectors)('$name 方向键打开时保留当前值，关闭�
     expect(updateOpen.mock.calls).toEqual([[true], [false], [true], [false]])
 })
 
-it.each(selectors.filter(({ component }) => component !== Select))(
+it.each(selectors)(
     '$name 受控触发器只处理可用的展开按键',
     async ({ component, options }) => {
         const { trigger, updateOpen, disabled } = mountSelector(component, options, false)
@@ -127,6 +127,33 @@ it.each(selectors.filter(({ component }) => component !== Select))(
         expect(updateOpen.mock.calls).toEqual([[true]])
     },
 )
+
+it.each(['Delete', 'Backspace'])('Select 只在触发器收到独立的 %s 时清除', async key => {
+    const updateValue = vi.fn()
+    const wrapper = mount(Select, { props: {
+        modelValue: 'draft',
+        clearable: true,
+        options: items,
+        'onUpdate:modelValue': updateValue,
+    } })
+    onTestFinished(() => wrapper.unmount())
+    const trigger = wrapper.element.querySelector<HTMLButtonElement>('[role="combobox"]')!
+    expect(trigger.type).toBe('button')
+    trigger.focus()
+    const onKey = vi.fn()
+    wrapper.element.addEventListener('keydown', onKey)
+    for (const init of [{ isComposing: true }, { ctrlKey: true }, { shiftKey: true }, { metaKey: true }, { altKey: true }, undefined]) {
+        const event = new KeyboardEvent('keydown', { key, ...init, bubbles: true, cancelable: true })
+        if (!init) event.preventDefault()
+        trigger.dispatchEvent(event)
+        expect(onKey).toHaveBeenLastCalledWith(event)
+        expect(event.defaultPrevented).toBe(!init)
+        expect(updateValue).not.toHaveBeenCalled()
+    }
+    await userEvent.keyboard(`{${key}}`)
+    expect(updateValue).toHaveBeenCalledExactlyOnceWith(undefined)
+    expect(document.activeElement).toBe(trigger)
+})
 
 const treeControls = [
     { name: 'TreeSelect', component: TreeSelect },

@@ -6,6 +6,8 @@ import { ChevronDown } from '@lucide/vue'
 import SelectionControl from '../button/SelectionControl.vue'
 import { selectionClearSlotClasses, selectionTriggerInsets } from '@/lib/clearable-trigger-variants'
 import { cn } from '@/lib/utils'
+import { canHandleSelectionKey } from '@/lib/selection-keyboard'
+import { createSelectionKeyTarget } from '@/lib/selection-key-target'
 import { brutalDestructiveTextClasses } from '@/lib/semantic-text-variants'
 import { selectControlTriggerClasses, selectControlVariants, selectTriggerVariants } from './select-variants'
 import { iconSizeVariants, type IconSize } from '@/lib/icon-size-variants'
@@ -63,6 +65,7 @@ const SIZE_TO_ICON: Record<NonNullable<SelectTriggerVariantProps['size']>, IconS
 }
 
 const rootContext = injectSelectRootContext(null)
+const TriggerButton = createSelectionKeyTarget('button', event => canHandleSelectionKey(event, 'trigger'))
 const { showClear, handleClear } = useClearableSelection({
     modelValue: () => props.modelValue,
     clearable: () => props.clearable && !rootContext?.required?.value,
@@ -114,6 +117,7 @@ function handleKeyDown(event: KeyboardEvent) {
         >
             <SelectTriggerPrimitive
                 :id="id"
+                :as="TriggerButton"
                 :title="resolvedTitle"
                 :class="classes"
                 data-select-trigger

@@ -16,6 +16,7 @@ export type CommandRootContext = {
     }>
     focusMode: Readonly<Ref<CommandFocusMode>>
     observeList: ReturnType<typeof createCommandNavigation>['observeList']
+    handleSearchKeydown: (event: KeyboardEvent) => void
     reconcileHighlightedItem: (filterChanged?: boolean) => void
 }
 

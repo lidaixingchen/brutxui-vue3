@@ -172,6 +172,38 @@ describe('Command virtual focus browser behavior', () => {
         await expect.poll(() => search.element().getAttribute('aria-activedescendant')).toBeFalsy()
     })
 
+    it('搜索快捷键能冒泡到外层，取消导航或确认时保留当前命令', async () => {
+        const received: string[] = []
+        let cancel = true
+        mounted = mount(defineComponent(() => () => h(Command, {}, () => [
+            h(CommandInput, { onKeydown: (event: KeyboardEvent) => {
+                received.push(event.key)
+                if (cancel) event.preventDefault()
+            } }),
+            h(CommandList, {}, () => options.map(({ value, label }) =>
+                h(CommandItem, { value, onSelect: () => selectedValues.push(value) }, () => label))),
+        ])))
+        const input = document.querySelector<HTMLInputElement>('[role="searchbox"]')!
+        input.focus()
+        await userEvent.hover(findItem(options[1]!.label))
+        const active = () => input.getAttribute('aria-activedescendant')
+        await expect.poll(active).toBe(findItem(options[1]!.label).id)
+        await userEvent.keyboard('{End}{Enter}')
+        expect(received).toEqual(['End', 'Enter'])
+        expect(selectedValues).toEqual([])
+        expect(active()).toBe(findItem(options[1]!.label).id)
+        cancel = false
+        const shortcuts: string[] = []
+        mounted.element.addEventListener('keydown', event => {
+            if (event instanceof KeyboardEvent && event.ctrlKey) shortcuts.push(event.key)
+        })
+        await userEvent.keyboard('{Control>}{Enter}{/Control}')
+        expect(shortcuts).toContain('Enter')
+        expect(selectedValues).toEqual([])
+        await userEvent.keyboard('{End}{Enter}')
+        expect(selectedValues).toEqual([options.at(-1)!.value])
+    })
+
     it.each(navigationCases)('$key navigates from pointer mode and synchronizes virtual focus', async ({ sequence, start, expected }) => {
         mounted = mount(commandFixture)
         const input = document.querySelector<HTMLInputElement>('[role="searchbox"]')

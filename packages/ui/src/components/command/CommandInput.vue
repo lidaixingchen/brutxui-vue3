@@ -2,6 +2,8 @@
 import { computed, ref, watch } from 'vue'
 import type { ClassValue } from 'clsx'
 import { cn } from '@/lib/utils'
+import { canHandleSelectionKey } from '@/lib/selection-keyboard'
+import { createSelectionKeyTarget } from '@/lib/selection-key-target'
 import { useLocale } from '@/composables/useLocale'
 import { Search } from '@lucide/vue'
 import { commandInputWrapperVariants } from './command-variants'
@@ -41,7 +43,17 @@ const label = computed(() => {
 const fallbackTitle = computed(() => labelledby.value || label.value ? undefined : t('command.searchLabel'))
 const controls = computed(() => [...rootContext.listIds.value].join(' ') || undefined)
 
-const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
+const emit = defineEmits<{
+    'update:modelValue': [value: string]
+    keydown: [event: KeyboardEvent]
+}>()
+
+const SearchInput = createSelectionKeyTarget('input', event => {
+    emit('keydown', event)
+    if (!canHandleSelectionKey(event, 'search')) return false
+    rootContext.handleSearchKeydown(event)
+    return !event.defaultPrevented
+})
 
 // 初始化以 props.modelValue 为准，缺失时回退到共享 filterSearch，覆盖「重挂载时输入框与过滤状态失步」的场景
 const searchValue = ref(props.modelValue ?? rootContext.filterSearch.value)
@@ -104,6 +116,7 @@ const inputClasses = computed(() =>
             :id="inputId"
             :title="fallbackTitle"
             v-bind="$attrs"
+            :as="SearchInput"
             :model-value="searchValue"
             :placeholder="resolvedPlaceholder"
             :class="inputClasses"

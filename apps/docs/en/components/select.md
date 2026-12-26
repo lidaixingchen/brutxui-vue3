@@ -206,6 +206,7 @@ The unified Select props, events, and slots are listed above. When composing ato
 
 - Press `Space` or `Enter` to open the list. The up and down arrows move between enabled options. `Home` and `End` jump to the first and last enabled options. Press `Enter` to confirm or `Escape` to close.
 - With `clearable` enabled and a value selected, tap the clear button or reach it with `Tab` and press `Enter` or `Space`. Focus returns to the trigger. You can also press `Backspace` or `Delete` on the trigger. Required and disabled selects hide the action.
+- Press `Alt + ↓` to open the list. Use unmodified keys to open or clear the field. The trigger ignores key events canceled by the host and does not clear the value during IME composition.
 - A stationary mouse pointer keeps keyboard focus on the current option. Scrolling with the wheel, `PageUp` or `PageDown` moves focus to the list. Press `↓` to focus the first visible enabled option or `↑` to focus the last one.
 - If every option is disabled or only a message is shown, the arrows scroll by line, `PageUp` and `PageDown` scroll by page, and `Home` and `End` reach the start and end of the content.
 - When the list or an option has focus, `SelectContent` handles the up and down arrows, `Home`, `End`, `PageUp` and `PageDown` within the list. Listen for these keys with `@keydown` on `SelectContent` or a capture listener on the document. Call `event.preventDefault()` to supply your own navigation.
