@@ -1276,6 +1276,11 @@ body > [data-reka-popper-content-wrapper],
    ============================================ */
 
 @media (prefers-reduced-motion: reduce) {
+    /* 根字号切换时让 rem 尺寸与触控位置同步更新。 */
+    html {
+        transition: none !important;
+    }
+
     *,
     *::before,
     *::after {
