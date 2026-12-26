@@ -1,25 +1,35 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { NumberInput } from 'brutx-ui-vue'
+import DemoField from '@/theme/components/DemoField.vue'
+import { useI18n } from '@/theme/lib/i18n'
 
-const val1 = ref(10)
-const val2 = ref(20)
+const { text } = useI18n()
+const split = ref(10)
+const stacked = ref(20)
+const sound = ref(10)
 </script>
 
 <template>
-    <div class="flex flex-col gap-6 w-full max-w-[300px]">
-        <div>
-            <label class="block text-sm font-black mb-2">双侧分立式</label>
-            <NumberInput v-model="val1" :min="0" :max="100" layout="split" />
-        </div>
-        <div>
-            <label class="block text-sm font-black mb-2">右侧堆叠式</label>
-            <NumberInput v-model="val2" :min="0" :max="100" layout="stacked" />
-        </div>
-        <div>
-            <label class="block text-sm font-black mb-2">机械音效（sound）</label>
-            <NumberInput v-model="val1" :min="0" :max="100" sound />
-            <p class="mt-1 text-xs font-medium text-brutal-muted-foreground">步进点击时播放机械咔哒声（首次交互后生效）</p>
-        </div>
+    <div class="flex w-full min-w-0 max-w-xs flex-col gap-6 wrap-anywhere">
+        <DemoField v-slot="{ id }" :label="text('两侧按钮', 'Buttons on both sides')">
+            <NumberInput :id="id" v-model="split" :min="0" :max="100" layout="split" />
+        </DemoField>
+        <DemoField v-slot="{ id }" :label="text('堆叠按钮', 'Stacked buttons')">
+            <NumberInput :id="id" v-model="stacked" :min="0" :max="100" layout="stacked" />
+        </DemoField>
+        <DemoField v-slot="{ id }" :label="text('机械音效', 'Mechanical sound')">
+            <NumberInput
+                :id="id"
+                v-model="sound"
+                :aria-describedby="`${id}-hint`"
+                :min="0"
+                :max="100"
+                sound
+            />
+            <p :id="`${id}-hint`" class="text-xs font-medium text-brutal-muted-foreground">
+                {{ text('点击加减按钮时播放机械咔哒声。', 'The step buttons make a mechanical click.') }}
+            </p>
+        </DemoField>
     </div>
 </template>

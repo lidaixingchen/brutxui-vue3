@@ -20,20 +20,20 @@ description: 带 8-bit 复古音效、表情反馈和物理震动的表单校验
 ## 用法
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { HardcoreInput } from 'brutx-ui-vue'
 
 const value = ref('')
-
-const minLength = (val) => val.length >= 5 || '至少需要 5 个字符'
-const hasNumber = (val) => /\d/.test(val) || '必须包含数字'
+const minLength = (value: string) => value.length >= 5 || '至少输入 5 个字符'
+const hasNumber = (value: string) => /\d/.test(value) || '至少包含一个数字'
 </script>
 
 <template>
     <HardcoreInput
         v-model="value"
-        placeholder="输入内容..."
+        aria-label="项目代号"
+        placeholder="至少 5 个字符，含数字"
         :rules="[minLength, hasNumber]"
         validate-on="blur"
     />
@@ -45,17 +45,21 @@ const hasNumber = (val) => /\d/.test(val) || '必须包含数字'
 `id`、`name` 和 `required` 会传给原生输入框。可通过 `Label` 的 `for` 关联可见名称；`name` 用作表单提交字段名，`required` 启用浏览器原生必填校验，其他原生和 ARIA 属性也会传给输入框。
 
 ```vue
-<script setup>
-import { ref } from 'vue'
-import { HardcoreInput, Label } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Button, HardcoreInput, Label } from 'brutx-ui-vue'
 
+const id = useId()
 const username = ref('')
+const submitted = ref(false)
 </script>
 
 <template>
-    <form>
-        <Label for="username">用户名</Label>
-        <HardcoreInput id="username" name="username" v-model="username" required />
+    <form class="space-y-3" @submit.prevent="submitted = true">
+        <Label :for="id" required>用户名</Label>
+        <HardcoreInput :id="id" v-model="username" name="username" required @input="submitted = false" />
+        <Button type="submit">检查用户名</Button>
+        <p role="status">{{ submitted ? '校验通过' : '' }}</p>
     </form>
 </template>
 ```
@@ -93,15 +97,31 @@ const username = ref('')
 HardcoreInput 可与 Form 系统集成，当存在于 `FormField` 中时自动同步校验状态：
 
 ```vue
-<Form v-slot="{ handleSubmit }">
-    <FormField v-slot="{ componentField }" name="username">
-        <FormItem>
-            <FormLabel>用户名</FormLabel>
-            <HardcoreInput v-bind="componentField" :rules="[minLength]" />
-            <FormMessage />
-        </FormItem>
-    </FormField>
-</Form>
+<script setup lang="ts">
+import { HardcoreInput } from 'brutx-ui-vue'
+import { Form, FormField, FormItem, FormLabel, FormControl } from 'brutx-ui-vue/form'
+
+const minLength = (value: string) => value.length >= 5 || '至少输入 5 个字符'
+</script>
+
+<template>
+    <Form :initial-values="{ username: '' }" label-position="top">
+        <FormField v-slot="{ componentField }" name="username">
+            <FormItem>
+                <FormLabel>用户名</FormLabel>
+                <FormControl>
+                    <HardcoreInput
+                        v-bind="componentField"
+                    :model-value="String(componentField.modelValue ?? '')"
+                        :rules="[minLength]"
+                        validate-on="input"
+                        placeholder="至少 5 个字符"
+                    />
+                </FormControl>
+            </FormItem>
+        </FormField>
+    </Form>
+</template>
 ```
 
 ## 组合式函数
@@ -170,11 +190,11 @@ type ValidationRule<TValue> = (value: TValue) => boolean | string
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useFormFieldValidation } from 'brutx-ui-vue'
+import { Input, useFormFieldValidation } from 'brutx-ui-vue'
 
 const value = ref('')
-const { validationState, errorMessage, validate, shouldValidateOnBlur } = useFormFieldValidation({
-    rules: [(v) => v.length >= 3 || '至少 3 个字符'],
+const { validationState, errorMessage, validate, shouldValidateOnBlur } = useFormFieldValidation<string>({
+    rules: [value => value.length >= 3 || '至少输入 3 个字符'],
     validateOn: 'blur',
 })
 
@@ -184,16 +204,13 @@ function onBlur() {
 </script>
 
 <template>
-    <input
+    <Input
         v-model="value"
+        aria-label="项目代号"
+        :variant="validationState"
+        :error-message="errorMessage"
         @blur="onBlur"
-        :aria-invalid="validationState === 'error'"
-        :class="{
-            'border-brutal-success': validationState === 'success',
-            'border-brutal-destructive': validationState === 'error',
-        }"
     />
-    <p v-if="errorMessage" class="text-brutal-destructive text-sm">{{ errorMessage }}</p>
 </template>
 ```
 

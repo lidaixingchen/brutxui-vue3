@@ -20,32 +20,33 @@ description: 多行文本输入域，支持自适应高度或固定行高，硬�
 ## 用法
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { Textarea } from 'brutx-ui-vue'
 
-const message = ref('')
+const value = ref('')
 </script>
 
 <template>
-    <Textarea v-model="message" placeholder="Type your message here..." />
+    <Textarea v-model="value" aria-label="留言" placeholder="输入留言" />
 </template>
 ```
 
 ### 带标签
 
 ```vue
-<script setup>
-import { ref } from 'vue'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
 import { Textarea, Label } from 'brutx-ui-vue'
 
+const id = useId()
 const bio = ref('')
 </script>
 
 <template>
     <div class="space-y-2">
-        <Label for="bio">Bio</Label>
-        <Textarea id="bio" name="bio" v-model="bio" required placeholder="Tell us about yourself..." />
+        <Label :for="id" required>个人简介</Label>
+        <Textarea :id="id" name="bio" v-model="bio" required placeholder="介绍一下自己" />
     </div>
 </template>
 ```
@@ -55,12 +56,12 @@ const bio = ref('')
 ### 禁用状态
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { Textarea } from 'brutx-ui-vue'
 </script>
 
 <template>
-    <Textarea disabled placeholder="Disabled textarea" />
+    <Textarea disabled aria-label="留言" placeholder="暂时无法编辑" />
 </template>
 ```
 
@@ -69,36 +70,38 @@ import { Textarea } from 'brutx-ui-vue'
 通过 `readonly` 属性设置只读文本域。只读状态下文本域不可编辑但可聚焦选择文本，光标样式为 `cursor-default`，不会降低透明度（区别于 `disabled`）。
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { Textarea } from 'brutx-ui-vue'
 
-const content = ref('这是一段只读内容，用户可以选中和复制文本，但无法修改。适用于展示协议条款、历史记录等场景。')
+const value = ref('只读内容，可选中复制')
 </script>
 
 <template>
-    <Textarea v-model="content" readonly />
+    <Textarea v-model="value" readonly aria-label="留言" />
 </template>
 ```
 
 ### 错误消息
 
-通过 `variant="error"` 和 `errorMessage` 属性显示错误消息。错误消息使用 `role="alert"` 确保屏幕阅读器自动播报。
+通过 `variant="error"` 和 `errorMessage` 显示错误。错误提示通过 `role="alert"` 通知辅助技术。传入 `aria-describedby` 时，控件会先关联错误提示，再关联已有说明。
 
 ```vue
-<script setup>
-import { ref } from 'vue'
+<script setup lang="ts">
+import { computed, ref } from 'vue'
 import { Textarea } from 'brutx-ui-vue'
 
-const message = ref('')
+const value = ref('')
+const invalid = computed(() => !value.value.trim())
 </script>
 
 <template>
     <Textarea
-        v-model="message"
-        variant="error"
-        error-message="消息内容不能为空"
-        placeholder="请输入消息..."
+        v-model="value"
+        aria-label="留言"
+        :variant="invalid ? 'error' : 'default'"
+        error-message="请输入留言"
+        placeholder="输入留言"
     />
 </template>
 ```
@@ -114,10 +117,16 @@ const message = ref('')
 通过 `variant` 属性设置不同的边框样式：
 
 ```vue
+<script setup lang="ts">
+import { Textarea } from 'brutx-ui-vue'
+</script>
+
 <template>
-    <Textarea variant="default" placeholder="Default variant" />
-    <Textarea variant="error" placeholder="Error variant" />
-    <Textarea variant="success" placeholder="Success variant" />
+    <div class="space-y-4">
+        <Textarea variant="default" aria-label="默认" placeholder="默认" />
+        <Textarea variant="error" aria-label="错误" placeholder="错误" />
+        <Textarea variant="success" aria-label="成功" placeholder="成功" />
+    </div>
 </template>
 ```
 
@@ -132,10 +141,16 @@ const message = ref('')
 通过 `size` 属性设置不同的尺寸：
 
 ```vue
+<script setup lang="ts">
+import { Textarea } from 'brutx-ui-vue'
+</script>
+
 <template>
-    <Textarea size="sm" placeholder="Small size" />
-    <Textarea size="default" placeholder="Default size" />
-    <Textarea size="lg" placeholder="Large size" />
+    <div class="space-y-4">
+        <Textarea size="sm" aria-label="小号" placeholder="小号" />
+        <Textarea size="default" aria-label="标准" placeholder="标准" />
+        <Textarea size="lg" aria-label="大号" placeholder="大号" />
+    </div>
 </template>
 ```
 
@@ -144,20 +159,18 @@ const message = ref('')
 通过 `ref` 访问组件实例后可调用以下方法：
 
 ```vue
-<script setup>
-import { ref } from 'vue'
-import { Textarea } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { useTemplateRef } from 'vue'
+import { Button, Textarea } from 'brutx-ui-vue'
 
-const textareaRef = ref(null)
-
-function handleFocus() {
-    textareaRef.value?.focus()
-}
+const field = useTemplateRef<InstanceType<typeof Textarea>>('field')
 </script>
 
 <template>
-    <Textarea ref="textareaRef" placeholder="Click button to focus" />
-    <button @click="handleFocus">Focus Textarea</button>
+    <div class="space-y-3">
+        <Textarea ref="field" aria-label="留言" placeholder="点击按钮聚焦" />
+        <Button type="button" @click="field?.focus()">聚焦文本域</Button>
+    </div>
 </template>
 ```
 
@@ -173,7 +186,7 @@ function handleFocus() {
 - **ARIA 属性**：支持 `aria-label`、`aria-labelledby`、`aria-describedby`、`aria-invalid`、`aria-required` 属性，便于辅助技术（如屏幕阅读器）正确朗读
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { Textarea } from 'brutx-ui-vue'
 
@@ -181,13 +194,7 @@ const bio = ref('')
 </script>
 
 <template>
-    <Textarea
-        v-model="bio"
-        aria-label="个人简介"
-        aria-required="true"
-        aria-invalid="false"
-        placeholder="请输入个人简介..."
-    />
+    <Textarea v-model="bio" aria-label="个人简介" required :aria-invalid="false" placeholder="介绍一下自己" />
 </template>
 ```
 
@@ -196,11 +203,11 @@ const bio = ref('')
 Textarea 默认设置了 `resize-none`。如需允许调整大小，可通过自定义 class 覆盖：
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { Textarea } from 'brutx-ui-vue'
 </script>
 
 <template>
-    <Textarea class="resize-y" placeholder="Resizable textarea" />
+    <Textarea class="resize-y" aria-label="留言" placeholder="可上下拖动调整高度" />
 </template>
 ```

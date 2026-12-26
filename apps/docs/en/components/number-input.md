@@ -29,7 +29,7 @@ const count = ref<number | null>(5)
 </script>
 
 <template>
-    <NumberInput v-model="count" :min="0" :max="10" :step="1" />
+    <NumberInput v-model="count" aria-label="Quantity" :min="0" :max="10" :step="1" />
 </template>
 ```
 
@@ -43,12 +43,25 @@ NumberInput provides two button layout modes, configured via the `layout` prop:
 | `stacked` | **Right-stacked**: Increment/decrement buttons stacked vertically on the right. |
 
 ```vue
-<template>
-    <!-- Split layout -->
-    <NumberInput v-model="count" layout="split" />
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Label, NumberInput } from 'brutx-ui-vue'
 
-    <!-- Stacked layout -->
-    <NumberInput v-model="count" layout="stacked" />
+const id = useId()
+const counts = ref<Record<'split' | 'stacked', number | null>>({ split: 10, stacked: 20 })
+</script>
+
+<template>
+    <div class="space-y-4">
+        <div class="space-y-2">
+            <Label :for="`${id}-split`">Split buttons</Label>
+            <NumberInput :id="`${id}-split`" v-model="counts.split" layout="split" />
+        </div>
+        <div class="space-y-2">
+            <Label :for="`${id}-stacked`">Stacked buttons</Label>
+            <NumberInput :id="`${id}-stacked`" v-model="counts.stacked" layout="stacked" />
+        </div>
+    </div>
 </template>
 ```
 
@@ -63,10 +76,29 @@ Set different border styles via the `variant` prop for form validation state fee
 | `success` | Success border with success color focus shadow |
 
 ```vue
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Label, NumberInput } from 'brutx-ui-vue'
+
+const id = useId()
+const counts = ref<Record<'default' | 'error' | 'success', number | null>>({ default: 10, error: 20, success: 30 })
+</script>
+
 <template>
-    <NumberInput v-model="count" variant="default" />
-    <NumberInput v-model="count" variant="error" />
-    <NumberInput v-model="count" variant="success" />
+    <div class="space-y-4">
+        <div class="space-y-2">
+            <Label :for="`${id}-default`">Default</Label>
+            <NumberInput :id="`${id}-default`" v-model="counts.default" variant="default" />
+        </div>
+        <div class="space-y-2">
+            <Label :for="`${id}-error`">Error</Label>
+            <NumberInput :id="`${id}-error`" v-model="counts.error" variant="error" />
+        </div>
+        <div class="space-y-2">
+            <Label :for="`${id}-success`">Success</Label>
+            <NumberInput :id="`${id}-success`" v-model="counts.success" variant="success" />
+        </div>
+    </div>
 </template>
 ```
 

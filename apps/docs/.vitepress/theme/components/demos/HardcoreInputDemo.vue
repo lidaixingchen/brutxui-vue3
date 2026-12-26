@@ -1,66 +1,60 @@
 <script setup lang="ts">
-import { ref, useId } from 'vue'
-import { HardcoreInput, Label } from 'brutx-ui-vue'
+import { ref } from 'vue'
+import { HardcoreInput } from 'brutx-ui-vue'
+import DemoField from '@/theme/components/DemoField.vue'
+import { useI18n } from '@/theme/lib/i18n'
 
-const value1 = ref('')
-const value2 = ref('')
-const value3 = ref('')
-const value5 = ref('只读内容')
-const readonlyId = useId()
+const { text } = useI18n()
+const onBlur = ref('')
+const live = ref('')
+const silent = ref('')
+const steady = ref('')
 
-const minLength = (val: string) => val.length >= 5 || '至少需要 5 个字符'
-const hasNumber = (val: string) => /\d/.test(val) || '必须包含数字'
+const minLength = (value: string) => value.length >= 5 || text('至少需要 5 个字符', 'Use at least 5 characters.')
+const hasNumber = (value: string) => /\d/.test(value) || text('必须包含数字', 'Include a number.')
 </script>
 
 <template>
-    <div class="flex flex-col gap-8 max-w-md">
-        <div>
-            <p class="text-sm font-bold mb-2">基础用法（Blur 校验）</p>
+    <div class="flex w-full min-w-0 max-w-md flex-col gap-6 wrap-anywhere">
+        <DemoField v-slot="{ id }" :label="text('失焦校验', 'Validate on blur')">
             <HardcoreInput
-                v-model="value1"
-                placeholder="输入至少 5 个字符..."
+                :id="id"
+                v-model="onBlur"
+                :placeholder="text('至少 5 个字符', 'At least 5 characters')"
                 :rules="[minLength]"
                 validate-on="blur"
             />
-        </div>
-
-        <div>
-            <p class="text-sm font-bold mb-2">多规则校验（Input 实时校验）</p>
+        </DemoField>
+        <DemoField v-slot="{ id }" :label="text('实时校验多条规则', 'Check multiple rules as you type')">
             <HardcoreInput
-                v-model="value2"
-                placeholder="至少 5 字符且含数字..."
+                :id="id"
+                v-model="live"
+                :placeholder="text('至少 5 个字符，含数字', '5+ characters with a digit')"
                 :rules="[minLength, hasNumber]"
                 validate-on="input"
             />
-        </div>
-
-        <div>
-            <p class="text-sm font-bold mb-2">禁用音效</p>
+        </DemoField>
+        <DemoField v-slot="{ id }" :label="text('静音输入', 'Silent input')">
             <HardcoreInput
-                placeholder="静默输入..."
+                :id="id"
+                v-model="silent"
+                :placeholder="text('至少 5 个字符', 'At least 5 characters')"
                 :sound="false"
                 :rules="[minLength]"
             />
-        </div>
-
-        <div>
-            <p class="text-sm font-bold mb-2">关闭抖动 (shakeOnError=false)</p>
+        </DemoField>
+        <DemoField v-slot="{ id }" :label="text('关闭错误抖动', 'Shake on error turned off')">
             <HardcoreInput
-                v-model="value3"
-                placeholder="输入不会抖动..."
+                :id="id"
+                v-model="steady"
+                :placeholder="text('至少 5 个字符', 'At least 5 characters')"
                 :rules="[minLength]"
                 :shake-on-error="false"
                 validate-on="blur"
             />
-        </div>
-
-        <div>
-            <Label :for="readonlyId" class="block mb-2">只读状态（readonly）</Label>
-            <HardcoreInput
-                :id="readonlyId"
-                v-model="value5"
-                readonly
-            />
-        </div>
+        </DemoField>
+        <DemoField v-slot="{ id }" :label="text('只读状态', 'Read only')">
+            <HardcoreInput :id="id" :model-value="text('只读内容', 'Read-only text')" readonly />
+        </DemoField>
     </div>
 </template>

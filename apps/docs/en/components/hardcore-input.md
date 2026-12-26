@@ -21,20 +21,20 @@ The ultimate form input validator. Synthesizes 8-bit retro electronic sound effe
 ## Usage
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { HardcoreInput } from 'brutx-ui-vue'
 
 const value = ref('')
-
-const minLength = (val) => val.length >= 5 || 'At least 5 characters required'
-const hasNumber = (val) => /\d/.test(val) || 'Must contain a number'
+const minLength = (value: string) => value.length >= 5 || 'Use at least 5 characters.'
+const hasNumber = (value: string) => /\d/.test(value) || 'Include a number.'
 </script>
 
 <template>
     <HardcoreInput
         v-model="value"
-        placeholder="Enter content..."
+        aria-label="Project code"
+        placeholder="5+ characters with a digit"
         :rules="[minLength, hasNumber]"
         validate-on="blur"
     />
@@ -46,17 +46,21 @@ const hasNumber = (val) => /\d/.test(val) || 'Must contain a number'
 `id`, `name`, and `required` are forwarded to the native input. Associate a visible name with `Label` and `for`; `name` becomes the form submission field name, and `required` enables native browser validation. Other native and ARIA attributes also reach the input.
 
 ```vue
-<script setup>
-import { ref } from 'vue'
-import { HardcoreInput, Label } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Button, HardcoreInput, Label } from 'brutx-ui-vue'
 
+const id = useId()
 const username = ref('')
+const submitted = ref(false)
 </script>
 
 <template>
-    <form>
-        <Label for="username">Username</Label>
-        <HardcoreInput id="username" name="username" v-model="username" required />
+    <form class="space-y-3" @submit.prevent="submitted = true">
+        <Label :for="id" required>Username</Label>
+        <HardcoreInput :id="id" v-model="username" name="username" required @input="submitted = false" />
+        <Button type="submit">Check username</Button>
+        <p role="status">{{ submitted ? 'Valid username' : '' }}</p>
     </form>
 </template>
 ```
@@ -94,15 +98,31 @@ The feedback icon sits at the end of the text. With `dir="auto"`, it follows the
 HardcoreInput integrates with the Form system. When placed inside a `FormField`, it automatically syncs validation state:
 
 ```vue
-<Form v-slot="{ handleSubmit }">
-    <FormField v-slot="{ componentField }" name="username">
-        <FormItem>
-            <FormLabel>Username</FormLabel>
-            <HardcoreInput v-bind="componentField" :rules="[minLength]" />
-            <FormMessage />
-        </FormItem>
-    </FormField>
-</Form>
+<script setup lang="ts">
+import { HardcoreInput } from 'brutx-ui-vue'
+import { Form, FormField, FormItem, FormLabel, FormControl } from 'brutx-ui-vue/form'
+
+const minLength = (value: string) => value.length >= 5 || 'Use at least 5 characters.'
+</script>
+
+<template>
+    <Form :initial-values="{ username: '' }" label-position="top">
+        <FormField v-slot="{ componentField }" name="username">
+            <FormItem>
+                <FormLabel>Username</FormLabel>
+                <FormControl>
+                    <HardcoreInput
+                        v-bind="componentField"
+                    :model-value="String(componentField.modelValue ?? '')"
+                        :rules="[minLength]"
+                        validate-on="input"
+                        placeholder="At least 5 characters"
+                    />
+                </FormControl>
+            </FormItem>
+        </FormField>
+    </Form>
+</template>
 ```
 
 ## Composables
@@ -171,11 +191,11 @@ Reuse the same validation logic in a custom input control:
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useFormFieldValidation } from 'brutx-ui-vue'
+import { Input, useFormFieldValidation } from 'brutx-ui-vue'
 
 const value = ref('')
-const { validationState, errorMessage, validate, shouldValidateOnBlur } = useFormFieldValidation({
-    rules: [(v) => v.length >= 3 || 'At least 3 characters'],
+const { validationState, errorMessage, validate, shouldValidateOnBlur } = useFormFieldValidation<string>({
+    rules: [value => value.length >= 3 || 'Use at least 3 characters.'],
     validateOn: 'blur',
 })
 
@@ -185,16 +205,13 @@ function onBlur() {
 </script>
 
 <template>
-    <input
+    <Input
         v-model="value"
+        aria-label="Project code"
+        :variant="validationState"
+        :error-message="errorMessage"
         @blur="onBlur"
-        :aria-invalid="validationState === 'error'"
-        :class="{
-            'border-brutal-success': validationState === 'success',
-            'border-brutal-destructive': validationState === 'error',
-        }"
     />
-    <p v-if="errorMessage" class="text-brutal-destructive text-sm">{{ errorMessage }}</p>
 </template>
 ```
 

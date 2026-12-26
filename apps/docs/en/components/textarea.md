@@ -21,32 +21,33 @@ Neobrutalist-styled multi-line text input with variants, sizes, and v-model.
 ## Usage
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { Textarea } from 'brutx-ui-vue'
 
-const message = ref('')
+const value = ref('')
 </script>
 
 <template>
-    <Textarea v-model="message" placeholder="Type your message here..." />
+    <Textarea v-model="value" aria-label="Message" placeholder="Write a message" />
 </template>
 ```
 
 ### With Label
 
 ```vue
-<script setup>
-import { ref } from 'vue'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
 import { Textarea, Label } from 'brutx-ui-vue'
 
+const id = useId()
 const bio = ref('')
 </script>
 
 <template>
     <div class="space-y-2">
-        <Label for="bio">Bio</Label>
-        <Textarea id="bio" name="bio" v-model="bio" required placeholder="Tell us about yourself..." />
+        <Label :for="id" required>Biography</Label>
+        <Textarea :id="id" name="bio" v-model="bio" required placeholder="Tell us about yourself" />
     </div>
 </template>
 ```
@@ -56,12 +57,12 @@ const bio = ref('')
 ### Disabled State
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { Textarea } from 'brutx-ui-vue'
 </script>
 
 <template>
-    <Textarea disabled placeholder="Disabled textarea" />
+    <Textarea disabled aria-label="Message" placeholder="Editing unavailable" />
 </template>
 ```
 
@@ -70,36 +71,38 @@ import { Textarea } from 'brutx-ui-vue'
 Set a readonly textarea via the `readonly` prop. In readonly state, the textarea is not editable but remains focusable for text selection. The cursor style is `cursor-default`, and opacity is not reduced (unlike `disabled`).
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { Textarea } from 'brutx-ui-vue'
 
-const content = ref('This is readonly content. Users can select and copy text but cannot modify it. Suitable for displaying agreement terms, history records, etc.')
+const value = ref('Read only. Select and copy this text.')
 </script>
 
 <template>
-    <Textarea v-model="content" readonly />
+    <Textarea v-model="value" readonly aria-label="Message" />
 </template>
 ```
 
 ### Error Messages
 
-Use `variant="error"` and `errorMessage` to show an error below the textarea. The message uses `role="alert"` for screen reader announcements.
+Use `variant="error"` and `errorMessage` to show an error below the textarea. The error message uses `role="alert"`. When you provide `aria-describedby`, the field references the error first, followed by your existing descriptions.
 
 ```vue
-<script setup>
-import { ref } from 'vue'
+<script setup lang="ts">
+import { computed, ref } from 'vue'
 import { Textarea } from 'brutx-ui-vue'
 
-const message = ref('')
+const value = ref('')
+const invalid = computed(() => !value.value.trim())
 </script>
 
 <template>
     <Textarea
-        v-model="message"
-        variant="error"
-        error-message="A message is required"
-        placeholder="Enter a message..."
+        v-model="value"
+        aria-label="Message"
+        :variant="invalid ? 'error' : 'default'"
+        error-message="Enter a message."
+        placeholder="Write a message"
     />
 </template>
 ```
@@ -115,10 +118,16 @@ const message = ref('')
 Set different border styles via the `variant` prop:
 
 ```vue
+<script setup lang="ts">
+import { Textarea } from 'brutx-ui-vue'
+</script>
+
 <template>
-    <Textarea variant="default" placeholder="Default variant" />
-    <Textarea variant="error" placeholder="Error variant" />
-    <Textarea variant="success" placeholder="Success variant" />
+    <div class="space-y-4">
+        <Textarea variant="default" aria-label="Default" placeholder="Default" />
+        <Textarea variant="error" aria-label="Error" placeholder="Error" />
+        <Textarea variant="success" aria-label="Success" placeholder="Success" />
+    </div>
 </template>
 ```
 
@@ -133,10 +142,16 @@ Set different border styles via the `variant` prop:
 Set different sizes via the `size` prop:
 
 ```vue
+<script setup lang="ts">
+import { Textarea } from 'brutx-ui-vue'
+</script>
+
 <template>
-    <Textarea size="sm" placeholder="Small size" />
-    <Textarea size="default" placeholder="Default size" />
-    <Textarea size="lg" placeholder="Large size" />
+    <div class="space-y-4">
+        <Textarea size="sm" aria-label="Small" placeholder="Small" />
+        <Textarea size="default" aria-label="Medium" placeholder="Medium" />
+        <Textarea size="lg" aria-label="Large" placeholder="Large" />
+    </div>
 </template>
 ```
 
@@ -145,20 +160,18 @@ Set different sizes via the `size` prop:
 Access the component instance via `ref` to call the following methods:
 
 ```vue
-<script setup>
-import { ref } from 'vue'
-import { Textarea } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { useTemplateRef } from 'vue'
+import { Button, Textarea } from 'brutx-ui-vue'
 
-const textareaRef = ref(null)
-
-function handleFocus() {
-    textareaRef.value?.focus()
-}
+const field = useTemplateRef<InstanceType<typeof Textarea>>('field')
 </script>
 
 <template>
-    <Textarea ref="textareaRef" placeholder="Click button to focus" />
-    <button @click="handleFocus">Focus Textarea</button>
+    <div class="space-y-3">
+        <Textarea ref="field" aria-label="Message" placeholder="Use the button to focus" />
+        <Button type="button" @click="field?.focus()">Focus textarea</Button>
+    </div>
 </template>
 ```
 
@@ -173,7 +186,7 @@ function handleFocus() {
 - **ARIA attributes**: Supports `aria-label`, `aria-labelledby`, `aria-describedby`, `aria-invalid`, `aria-required` attributes for assistive technologies (e.g. screen readers)
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { Textarea } from 'brutx-ui-vue'
 
@@ -181,13 +194,7 @@ const bio = ref('')
 </script>
 
 <template>
-    <Textarea
-        v-model="bio"
-        aria-label="Bio"
-        aria-required="true"
-        aria-invalid="false"
-        placeholder="Enter your bio..."
-    />
+    <Textarea v-model="bio" aria-label="Biography" required :aria-invalid="false" placeholder="Tell us about yourself" />
 </template>
 ```
 
@@ -196,11 +203,11 @@ const bio = ref('')
 Textarea defaults to `resize-none`. To allow resizing, override with a custom class:
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { Textarea } from 'brutx-ui-vue'
 </script>
 
 <template>
-    <Textarea class="resize-y" placeholder="Resizable textarea" />
+    <Textarea class="resize-y" aria-label="Message" placeholder="Drag to resize vertically" />
 </template>
 ```

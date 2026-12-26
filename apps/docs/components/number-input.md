@@ -28,7 +28,7 @@ const count = ref<number | null>(5)
 </script>
 
 <template>
-    <NumberInput v-model="count" :min="0" :max="10" :step="1" />
+    <NumberInput v-model="count" aria-label="数量" :min="0" :max="10" :step="1" />
 </template>
 ```
 
@@ -42,12 +42,25 @@ NumberInput 提供两种按钮排版形态，通过 `layout` 属性配置：
 | `stacked` | **右侧堆叠式**：加减上下按钮成组排列在右边。 |
 
 ```vue
-<template>
-    <!-- 分立式 -->
-    <NumberInput v-model="count" layout="split" />
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Label, NumberInput } from 'brutx-ui-vue'
 
-    <!-- 堆叠式 -->
-    <NumberInput v-model="count" layout="stacked" />
+const id = useId()
+const counts = ref<Record<'split' | 'stacked', number | null>>({ split: 10, stacked: 20 })
+</script>
+
+<template>
+    <div class="space-y-4">
+        <div class="space-y-2">
+            <Label :for="`${id}-split`">双侧按钮</Label>
+            <NumberInput :id="`${id}-split`" v-model="counts.split" layout="split" />
+        </div>
+        <div class="space-y-2">
+            <Label :for="`${id}-stacked`">堆叠按钮</Label>
+            <NumberInput :id="`${id}-stacked`" v-model="counts.stacked" layout="stacked" />
+        </div>
+    </div>
 </template>
 ```
 
@@ -62,10 +75,29 @@ NumberInput 提供两种按钮排版形态，通过 `layout` 属性配置：
 | `success` | 成功边框，聚焦时使用成功色阴影 |
 
 ```vue
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Label, NumberInput } from 'brutx-ui-vue'
+
+const id = useId()
+const counts = ref<Record<'default' | 'error' | 'success', number | null>>({ default: 10, error: 20, success: 30 })
+</script>
+
 <template>
-    <NumberInput v-model="count" variant="default" />
-    <NumberInput v-model="count" variant="error" />
-    <NumberInput v-model="count" variant="success" />
+    <div class="space-y-4">
+        <div class="space-y-2">
+            <Label :for="`${id}-default`">默认</Label>
+            <NumberInput :id="`${id}-default`" v-model="counts.default" variant="default" />
+        </div>
+        <div class="space-y-2">
+            <Label :for="`${id}-error`">错误</Label>
+            <NumberInput :id="`${id}-error`" v-model="counts.error" variant="error" />
+        </div>
+        <div class="space-y-2">
+            <Label :for="`${id}-success`">成功</Label>
+            <NumberInput :id="`${id}-success`" v-model="counts.success" variant="success" />
+        </div>
+    </div>
 </template>
 ```
 

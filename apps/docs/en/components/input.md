@@ -21,7 +21,7 @@ Neobrutalist-styled text input with variants, sizes, and v-model two-way binding
 ## Usage
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { Input } from 'brutx-ui-vue'
 
@@ -29,24 +29,25 @@ const value = ref('')
 </script>
 
 <template>
-    <Input v-model="value" placeholder="Enter your name..." />
+    <Input v-model="value" aria-label="Name" placeholder="Enter your name" />
 </template>
 ```
 
 ### With Label
 
 ```vue
-<script setup>
-import { ref } from 'vue'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
 import { Input, Label } from 'brutx-ui-vue'
 
+const id = useId()
 const email = ref('')
 </script>
 
 <template>
     <div class="space-y-2">
-        <Label for="email">Email</Label>
-        <Input id="email" name="email" v-model="email" type="email" required placeholder="you@example.com" />
+        <Label :for="id" required>Email</Label>
+        <Input :id="id" name="email" v-model="email" type="email" required placeholder="you@example.com" />
     </div>
 </template>
 ```
@@ -56,12 +57,12 @@ const email = ref('')
 ### Disabled State
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { Input } from 'brutx-ui-vue'
 </script>
 
 <template>
-    <Input disabled placeholder="Disabled input" />
+    <Input disabled aria-label="Name" placeholder="Editing unavailable" />
 </template>
 ```
 
@@ -70,15 +71,48 @@ import { Input } from 'brutx-ui-vue'
 Set a readonly input via the `readonly` prop. In readonly state, the input is not editable but remains focusable for text selection. The cursor style is `cursor-default`, and opacity is not reduced (unlike `disabled`).
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { Input } from 'brutx-ui-vue'
 
-const value = ref('Readonly content, selectable and copyable but not editable')
+const value = ref('Read only. Select and copy this text.')
 </script>
 
 <template>
-    <Input v-model="value" readonly />
+    <Input v-model="value" readonly aria-label="Name" />
+</template>
+```
+
+### Error Messages
+
+The error clears as soon as the email address is valid. The error message uses `role="alert"`. When you provide `aria-describedby`, the field references the error first, followed by your existing descriptions.
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Input } from 'brutx-ui-vue'
+
+const value = ref('alex@')
+const invalid = ref(true)
+
+function checkEmail(event: Event) {
+    if (event.currentTarget instanceof HTMLInputElement) {
+        invalid.value = !event.currentTarget.validity.valid
+    }
+}
+</script>
+
+<template>
+    <Input
+        v-model="value"
+        type="email"
+        required
+        @input="checkEmail"
+        aria-label="Email"
+        :variant="invalid ? 'error' : 'default'"
+        error-message="Enter a valid email address."
+        placeholder="you@example.com"
+    />
 </template>
 ```
 
@@ -87,11 +121,11 @@ const value = ref('Readonly content, selectable and copyable but not editable')
 With `clearable`, a nonempty, editable input shows a clear button on hover or focus. Press `Tab` to reach the button, then `Enter` to clear the value and return focus to the field. Search fields use the same button. Clearing updates `v-model` and emits `clear`.
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { Input } from 'brutx-ui-vue'
 
-const value = ref('Clear me!')
+const value = ref('Clear this text')
 </script>
 
 <template>
@@ -104,15 +138,15 @@ const value = ref('Clear me!')
 Show a password visibility toggle button for password inputs.
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { Input } from 'brutx-ui-vue'
 
-const password = ref('')
+const value = ref('')
 </script>
 
 <template>
-    <Input v-model="password" type="password" show-password placeholder="Enter password" />
+    <Input v-model="value" type="password" show-password autocomplete="new-password" aria-label="Password" placeholder="Enter password" />
 </template>
 ```
 
@@ -121,15 +155,16 @@ const password = ref('')
 Show character count when `show-word-limit` and `maxlength` are both set.
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { Input } from 'brutx-ui-vue'
 
+const limit = 100
 const value = ref('')
 </script>
 
 <template>
-    <Input v-model="value" maxlength="100" show-word-limit placeholder="Max 100 characters" />
+    <Input v-model="value" :maxlength="limit" show-word-limit aria-label="Summary" :placeholder="`Up to ${limit} characters`" />
 </template>
 ```
 
@@ -138,21 +173,22 @@ const value = ref('')
 Use `prefixIcon`, `suffixIcon`, and the `prepend` and `append` slots for adornments. They follow the input's reading direction. On right-to-left pages, set `dir="ltr"` for a URL to keep the protocol, site name and domain suffix in order.
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { Input } from 'brutx-ui-vue'
 import { Search } from '@lucide/vue'
 
-const url = ref('')
+const url = ref('brutx-ui')
 </script>
 
 <template>
-    <Input :prefix-icon="Search" placeholder="Search projects" />
-
-    <Input v-model="url" dir="ltr" placeholder="Enter URL">
-        <template #prepend>https://</template>
-        <template #append>.com</template>
-    </Input>
+    <div class="space-y-4">
+        <Input :prefix-icon="Search" aria-label="Search projects" placeholder="Keyword" />
+        <Input v-model="url" dir="ltr" aria-label="Site name">
+            <template #prepend>https://</template>
+            <template #append>.com</template>
+        </Input>
+    </div>
 </template>
 ```
 
@@ -166,8 +202,15 @@ const url = ref('')
 | `inset` | Stamped groove: static recessed form (inset shadow) with deliberately no hover/press/focus-lift feedback — the physical metaphor is "sunk into the shell" |
 
 ```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Input } from 'brutx-ui-vue'
+
+const value = ref('')
+</script>
+
 <template>
-    <Input v-model="value" variant="inset" placeholder="Stamped groove form" />
+    <Input v-model="value" variant="inset" aria-label="Name" placeholder="Inset field" />
 </template>
 ```
 
@@ -194,19 +237,18 @@ HTMLInputType contains the native input types supported by HTMLInputElement.type
 Use a component ref to call the native input operations below. See the API reference for all members.
 
 ```vue
-<script setup>
-import { ref } from 'vue'
-import { Input } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { useTemplateRef } from 'vue'
+import { Button, Input } from 'brutx-ui-vue'
 
-const inputRef = ref(null)
-function handleFocus() {
-    inputRef.value?.focus()
-}
+const field = useTemplateRef<InstanceType<typeof Input>>('field')
 </script>
 
 <template>
-    <Input ref="inputRef" placeholder="Click button to focus" />
-    <button @click="handleFocus">Focus Input</button>
+    <div class="space-y-3">
+        <Input ref="field" aria-label="Name" placeholder="Use the button to focus" />
+        <Button type="button" @click="field?.focus()">Focus input</Button>
+    </div>
 </template>
 ```
 
@@ -216,7 +258,7 @@ function handleFocus() {
 Enhance input accessibility with ARIA attributes for assistive technologies (e.g. screen readers):
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { Input } from 'brutx-ui-vue'
 
@@ -224,13 +266,6 @@ const email = ref('')
 </script>
 
 <template>
-    <Input
-        v-model="email"
-        type="email"
-        aria-label="Email address"
-        aria-required="true"
-        aria-invalid="false"
-        placeholder="you@example.com"
-    />
+    <Input v-model="email" type="email" aria-label="Email" required :aria-invalid="false" placeholder="you@example.com" />
 </template>
 ```
