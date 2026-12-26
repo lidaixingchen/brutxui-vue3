@@ -13,7 +13,7 @@ const content = {
                 modelValue: ['当前选择的路径；单选为单条 CascaderValue 路径，多选为路径数组，通过 v-model 绑定。', 'The selected paths, bound with v-model. Single mode uses one CascaderValue path; multiple mode uses an array of paths.'],
                 open: ['下拉面板的受控展开状态；通过 v-model:open 同步。', 'The controlled open state of the dropdown panel, synchronized with v-model:open.'],
                 multiple: ['允许同时选择多个选项路径；开启后 modelValue 为路径数组。', 'Allows selecting multiple option paths; modelValue is an array of paths when enabled.'],
-                clearable: ['显示清除操作，可移除绑定值中的所有路径，包括暂时缺失的路径。', 'Shows a clear action that removes all bound paths, including temporarily unavailable paths.'],
+                clearable: ['有选中值且控件可用时显示独立的清除按钮，可移除所有绑定路径，包括暂时缺失的路径。', 'Shows a separate clear button when a value is selected and the control is enabled. It removes all bound paths, including temporarily unavailable ones.'],
                 checkStrictly: ['允许独立选择有子项的父节点，而不要求选择到叶子节点。', 'Allows parent nodes with children to be selected without requiring a leaf node.'],
                 separator: ['设置触发器中同一路径各级标签之间显示的分隔符。', 'Sets the separator displayed between labels in a path on the trigger.'],
                 maxDisplay: ['多选时触发器最多直接显示的路径数量，超出后显示当前可匹配的选中路径总数。', 'In multiple mode, the maximum number of paths shown directly in the trigger. Above this limit, the trigger shows the total number of currently matching selected paths.'],

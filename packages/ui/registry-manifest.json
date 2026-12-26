@@ -167,6 +167,7 @@
   "button": {
     "files": [
       "Button.vue",
+      "SelectionClearButton.vue",
       "button-variants.ts",
       "shared-button-variants.ts"
     ],
@@ -177,6 +178,7 @@
     "directives": [],
     "lib": [
       "brutal-interaction-variants.ts",
+      "clearable-trigger-variants.ts",
       "defaults.ts",
       "env.ts",
       "icon-size-variants.ts"
@@ -1064,13 +1066,14 @@
       "types.ts"
     ],
     "composables": [
-      "useClearable.ts",
+      "useClearableSelection.ts",
       "useLocale.ts"
     ],
     "directives": [],
     "lib": [
       "brutal-interaction-variants.ts",
       "collection-item-variants.ts",
+      "element-direction.ts",
       "env.ts",
       "floating-animation-classes.ts",
       "floating-content-variants.ts",

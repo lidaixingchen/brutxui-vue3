@@ -11,6 +11,41 @@
       },
       "members": [
         {
+          "id": "api-component_3Aselect_2FSelect-props-dir",
+          "name": "dir",
+          "kind": "props",
+          "type": {
+            "text": "\"ltr\" | \"rtl\" | undefined",
+            "literals": [
+              "\"ltr\"",
+              "\"rtl\""
+            ],
+            "references": []
+          },
+          "description": "同时设置触发器与浮层的排版方向。默认使用 ConfigProvider 的方向，未配置时跟随父容器。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/select/types.ts",
+            "line": 9
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/select/Select.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
+          }
+        },
+        {
           "id": "api-component_3Aselect_2FSelect-props-options",
           "name": "options",
           "kind": "props",
@@ -29,7 +64,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 9
+            "line": 10
           },
           "origin": "declared",
           "required": false,
@@ -61,7 +96,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 10
+            "line": 11
           },
           "origin": "declared",
           "required": false,
@@ -93,7 +128,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 11
+            "line": 12
           },
           "origin": "declared",
           "required": false,
@@ -125,7 +160,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 12
+            "line": 13
           },
           "origin": "declared",
           "required": false,
@@ -157,7 +192,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 14
+            "line": 15
           },
           "origin": "declared",
           "required": false,
@@ -192,7 +227,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 15
+            "line": 16
           },
           "origin": "declared",
           "required": false,
@@ -227,7 +262,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 16
+            "line": 17
           },
           "origin": "declared",
           "required": false,
@@ -259,7 +294,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 17
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -291,7 +326,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 18
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -323,7 +358,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 20
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -355,7 +390,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 22
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -391,7 +426,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 23
+            "line": 24
           },
           "origin": "declared",
           "required": false,
@@ -427,7 +462,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 24
+            "line": 25
           },
           "origin": "declared",
           "required": false,
@@ -459,7 +494,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 25
+            "line": 26
           },
           "origin": "declared",
           "required": false,
@@ -490,11 +525,11 @@
             ],
             "references": []
           },
-          "description": "允许默认触发器在有选中值时显示清除操作；required 为真时该操作被关闭。",
+          "description": "有选中值时显示独立的清除按钮。必填或禁用时隐藏。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 26
+            "line": 27
           },
           "origin": "declared",
           "required": false,
@@ -529,7 +564,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 27
+            "line": 28
           },
           "origin": "declared",
           "required": false,
@@ -561,7 +596,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 28
+            "line": 29
           },
           "origin": "declared",
           "required": false,
@@ -593,7 +628,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 29
+            "line": 30
           },
           "origin": "declared",
           "required": false,
@@ -625,7 +660,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 30
+            "line": 31
           },
           "origin": "declared",
           "required": false,
@@ -661,7 +696,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 31
+            "line": 32
           },
           "origin": "declared",
           "required": false,
@@ -693,7 +728,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/types.ts",
-            "line": 32
+            "line": 33
           },
           "origin": "declared",
           "required": false,
@@ -1444,7 +1479,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/SelectTrigger.vue",
-            "line": 16
+            "line": 17
           },
           "origin": "declared",
           "required": false,
@@ -1481,7 +1516,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/SelectTrigger.vue",
-            "line": 17
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -1513,7 +1548,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/SelectTrigger.vue",
-            "line": 18
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -1548,7 +1583,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/SelectTrigger.vue",
-            "line": 19
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -1580,7 +1615,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/SelectTrigger.vue",
-            "line": 20
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -1612,7 +1647,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/SelectTrigger.vue",
-            "line": 21
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -1644,7 +1679,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/SelectTrigger.vue",
-            "line": 22
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -1676,7 +1711,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/SelectTrigger.vue",
-            "line": 23
+            "line": 24
           },
           "origin": "declared",
           "required": false,
@@ -1707,11 +1742,11 @@
             ],
             "references": []
           },
-          "description": "有选中值且未禁用时允许显示清除按钮。",
+          "description": "有选中值时显示可通过 Tab 访问的清除按钮。必填或禁用时隐藏。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/SelectTrigger.vue",
-            "line": 25
+            "line": 26
           },
           "origin": "declared",
           "required": false,
@@ -1743,7 +1778,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/SelectTrigger.vue",
-            "line": 27
+            "line": 28
           },
           "origin": "declared",
           "required": false,
@@ -1775,7 +1810,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/SelectTrigger.vue",
-            "line": 28
+            "line": 29
           },
           "origin": "declared",
           "required": false,
@@ -1807,7 +1842,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/SelectTrigger.vue",
-            "line": 29
+            "line": 30
           },
           "origin": "declared",
           "required": false,

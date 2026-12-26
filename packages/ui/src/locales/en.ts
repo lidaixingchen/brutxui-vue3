@@ -474,6 +474,7 @@ export const en: Locale = {
         finished: 'Countdown finished',
     },
     select: {
+        clear: 'Clear',
         placeholder: 'Select an option',
         emptyText: 'No options available',
     },

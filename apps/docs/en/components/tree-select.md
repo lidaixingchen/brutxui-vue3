@@ -190,11 +190,10 @@ interface TreeSelectLocale {
 
 ## Accessibility
 
-- **Clear action**: The trigger and clear action are separate buttons that share shell movement, keeping their relative positions during hover and press. Focusing the trigger reveals the clear button for Tab navigation; clearing returns focus to the trigger.
+- With `clearable` enabled, an active selector with a value shows a separate clear button. Tap it or press `Tab` from the trigger, then `Enter` or `Space`. Focus returns to the trigger.
 
 
 - Use `↑` and `↓` to move between nodes and `Home` and `End` to jump to the first and last nodes. Press `→` to expand or enter a branch and `←` to collapse it or return to its parent. In right-to-left layouts, use `←` to expand and `→` to collapse.
-- Focus the clear button and press `Enter` or `Space` to clear the selection.
 - **ARIA Attributes**: The trigger uses `role="combobox"` and `aria-expanded`; the dropdown list uses `role="tree"` and `role="treeitem"`; multi-select mode adds `aria-multiselectable`; disabled state uses `aria-disabled`
 - **Name association**: The native trigger button supports a visible `Label` associated through `id` and `for`. Name priority is `ariaLabelledby`, `ariaLabel`, associated visible `Label`, then the current placeholder. The placeholder is exposed through the native `title` fallback, which also shows the browser hover tooltip. The search field inside the panel keeps its own accessible name.
 - **Focus Management**: Uses roving tabindex for focus management; disabled nodes have `tabindex="-1"`

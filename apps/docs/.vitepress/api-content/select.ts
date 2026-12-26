@@ -5,6 +5,7 @@ const content = {
     members: {
         Select: {
             props: {
+                dir: { zh: '同时设置触发器与浮层的排版方向。默认使用 ConfigProvider 的方向，未配置时跟随父容器。', en: 'Sets the direction of both the trigger and the popup. Defaults to the ConfigProvider direction, then the parent layout.' },
                 options: { zh: '一体化选择器的选项列表；每项提供 label 和非空 value，可选 disabled，并可带用于分组的自定义字段。', en: 'The unified select option list. Each option has a label and non-empty value, may be disabled, and can include custom fields used for grouping.' },
                 groupField: { zh: '选项对象中用于分组的字段名；未设置时按原列表逐项显示。', en: 'The option field used to group items. When omitted, options are displayed as a flat list.' },
                 groupLabel: { zh: '从每组首个选项读取分组标题的字段名；未设置或该字段缺失时使用 groupField 对应的分组值。', en: 'The field on the first option of each group used as its heading; when omitted or absent, the groupField value is used.' },
@@ -19,7 +20,7 @@ const content = {
                 size: { zh: '默认触发器的尺寸变体。', en: 'The size variant of the built-in trigger.' },
                 variant: { zh: '默认触发器的边框及状态变体。', en: 'The border and state variant of the built-in trigger.' },
                 errorMessage: { zh: '传递给默认触发器的错误消息，用于错误提示语义。', en: 'The error message passed to the built-in trigger for its error-state semantics.' },
-                clearable: { zh: '允许默认触发器在有选中值时显示清除操作；required 为真时该操作被关闭。', en: 'Allows the built-in trigger to show a clear action when a value is selected; the action is disabled when required is true.' },
+                clearable: { zh: '有选中值时显示独立的清除按钮。必填或禁用时隐藏。', en: 'Shows a separate clear button when a value is selected. Required and disabled selects hide it.' },
                 position: { zh: '设置选项浮层相对触发器的定位模式。', en: 'Sets how the options panel is positioned relative to the trigger.' },
                 class: { zh: '与 triggerClass 一起合并到默认触发器上的自定义 CSS 类。', en: 'Custom CSS classes merged onto the built-in trigger together with triggerClass.' },
                 triggerClass: { zh: '追加到默认触发器的自定义 CSS 类。', en: 'Custom CSS classes added to the built-in trigger.' },
@@ -86,7 +87,7 @@ const content = {
                 title: { zh: '触发器的悬停提示；未提供显式 ARIA 名称时，默认使用当前语言的 select.placeholder 文案作为无障碍名称回退。', en: 'The trigger hover tooltip. When no explicit ARIA name is provided, the localized select.placeholder text is used as the accessible-name fallback.' },
                 ariaLabelledby: { zh: '关联名称元素的 ID；优先于 ariaLabel、可见 Label 和 title 回退。', en: 'The ID of the associated name element; it takes precedence over ariaLabel, a visible label, and the title fallback.' },
                 ariaLabel: { zh: '触发器的显式无障碍名称；未设置或为空时使用关联的可见 Label 或 title 回退。', en: 'The explicit accessible name of the trigger; when omitted or blank, an associated visible label or the title fallback is used.' },
-                clearable: { zh: '有选中值且未禁用时允许显示清除按钮。', en: 'Allows the clear button to appear when a value is selected and the trigger is enabled.' },
+                clearable: { zh: '有选中值时显示可通过 Tab 访问的清除按钮。必填或禁用时隐藏。', en: 'Shows a keyboard-accessible clear button for a selected value unless the select is required or disabled.' },
                 modelValue: { zh: '当前值，仅用于判断是否存在可清除的选中内容。', en: 'The current value, used to determine whether there is a selection to clear.' },
                 class: { zh: '追加到触发按钮的自定义 CSS 类。', en: 'Custom CSS classes added to the trigger button.' },
                 iconClass: { zh: '追加到下拉指示图标的自定义 CSS 类。', en: 'Custom CSS classes added to the dropdown indicator icon.' },

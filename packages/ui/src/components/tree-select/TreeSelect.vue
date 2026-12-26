@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, provide, ref, shallowRef, useId, watch } from 'vue'
-import { ChevronsUpDown, X } from '@lucide/vue'
+import { ChevronsUpDown } from '@lucide/vue'
+import SelectionClearButton from '../button/SelectionClearButton.vue'
 import { cn } from '@/lib/utils'
-import { clearableButtonClasses, clearableIndicatorClasses, clearableTextClasses } from '@/lib/clearable-trigger-variants'
+import { clearableIndicatorClasses, clearableTextClasses } from '@/lib/clearable-trigger-variants'
 import { getVisibleTreeItems, isEnabledTreeItem, treeRtlKey, useTreeFocusContinuity } from '@/lib/tree-focus'
 import { useElementRtl } from '@/lib/element-direction'
 import { PopoverRoot } from 'reka-ui'
@@ -335,16 +336,10 @@ function handleSelect(node: TreeNode) {
     }
 }
 
-const {
-    showClear,
-    handleClear,
-    onMouseEnter: onClearableMouseEnter,
-    onMouseLeave: onClearableMouseLeave,
-    onFocus: onClearableFocus,
-    onBlur: onClearableBlur,
-} = useClearableSelection<TreeSelectModelValue>({
+const { showClear, handleClear } = useClearableSelection<TreeSelectModelValue>({
     modelValue: () => props.modelValue,
     clearable: () => props.clearable,
+    focusTrigger,
     disabled: () => props.disabled,
     emptyValue: () => props.multiple ? [] : undefined,
     onClear: (emptyValue) => {
@@ -377,18 +372,8 @@ const triggerIconClasses = computed(() =>
 
 const triggerRef = ref<HTMLElement | null>(null)
 
-function handleControlFocusOut(event: FocusEvent): void {
-    const control = event.currentTarget as HTMLElement
-    if (!control.contains(event.relatedTarget as Node | null)) onClearableBlur()
-}
-
-function handleClearAndFocus(event: Event): void {
-    handleClear(event)
-    focusTrigger()
-}
-
 function focusTrigger(): void {
-    triggerRef.value?.focus()
+    triggerRef.value?.focus({ preventScroll: true })
 }
 
 defineExpose({
@@ -404,13 +389,7 @@ const contentId = `tree-select-content-${useId()}`
 
 <template>
     <PopoverRoot v-model:open="open">
-        <div
-            :class="controlClasses"
-            @mouseenter="onClearableMouseEnter"
-            @mouseleave="onClearableMouseLeave"
-            @focusin="onClearableFocus"
-            @focusout="handleControlFocusOut"
-        >
+        <div :class="controlClasses">
             <PopoverTrigger :id="id" as-child>
                 <button
                     ref="triggerRef"
@@ -436,16 +415,11 @@ const contentId = `tree-select-content-${useId()}`
                     <ChevronsUpDown :class="triggerIconClasses" />
                 </button>
             </PopoverTrigger>
-            <button
+            <SelectionClearButton
                 v-if="showClear"
-                type="button"
-                :disabled="disabled"
-                :class="clearableButtonClasses"
                 :aria-label="t('treeSelect.clear')"
-                @click.stop="handleClearAndFocus"
-            >
-                <X class="size-3.5 stroke-3" aria-hidden="true" />
-            </button>
+                @click="handleClear"
+            />
         </div>
         <PopoverContent :class="contentClasses" align="start">
             <div :id="contentId" ref="contentRef" class="flex min-h-0 flex-col">

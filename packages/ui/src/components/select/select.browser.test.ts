@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { commands, page, userEvent } from 'vitest/browser'
 import { defineComponent, h, nextTick, ref } from 'vue'
+import { ConfigProvider, SelectRoot } from 'reka-ui'
+import SelectTrigger from './SelectTrigger.vue'
 import SelectTestFixture from '@/test/fixtures/SelectTestFixture.vue'
 import { mount } from '@/test/browser-mount'
 import Select from './Select.vue'
@@ -141,6 +143,64 @@ describe('Select Browser Integration (Chromium)', () => {
         }
     })
 
+    it('父容器切换方向时同步触发器、清除按钮和浮层', async () => {
+        const dir = ref<'ltr' | 'rtl'>('rtl')
+        const wrapper = mount(defineComponent(() => () => h('div', { dir: dir.value }, [
+            h(Select, {
+                options: [{ value: 'apple', label: 'Apple' }],
+                modelValue: 'apple',
+                clearable: true,
+            }),
+        ])), { attachTo: host! })
+        try {
+            const trigger = page.getByRole('combobox', { includeHidden: true })
+            await expect.element(trigger).toHaveAttribute('dir', 'rtl')
+            await userEvent.click(trigger)
+            const popup = page.getByRole('listbox')
+            await expect.element(popup).toHaveAttribute('dir', 'rtl')
+            dir.value = 'ltr'
+            await expect.element(trigger).toHaveAttribute('dir', 'ltr')
+            await expect.element(popup).toHaveAttribute('dir', 'ltr')
+            await userEvent.keyboard('{Escape}')
+            await expect.element(trigger).toHaveFocus()
+            const clear = page.getByRole('button', { name: '清除' }).element()
+            expect(clear.getBoundingClientRect().left).toBeGreaterThan(trigger.element().getBoundingClientRect().left)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it('方向优先使用组件配置，其次使用 ConfigProvider', async () => {
+        const dir = ref<'ltr' | undefined>()
+        const wrapper = mount(defineComponent(() => () => h(ConfigProvider, { dir: 'rtl' }, () =>
+            h(Select, { dir: dir.value })
+        )), { attachTo: host! })
+        try {
+            const trigger = page.getByRole('combobox')
+            await expect.element(trigger).toHaveAttribute('dir', 'rtl')
+            dir.value = 'ltr'
+            await expect.element(trigger).toHaveAttribute('dir', 'ltr')
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it.each(['disabled', 'required'] as const)('原子触发器遵守 SelectRoot 的 %s 约束', async (state) => {
+        const clear = vi.fn()
+        const wrapper = mount(defineComponent(() => () => h(SelectRoot, { [state]: true, modelValue: 'apple' }, () =>
+            h(SelectTrigger, { modelValue: 'apple', clearable: true, onClear: clear }, () => 'Apple')
+        )), { attachTo: host! })
+        try {
+            expect(wrapper.element.querySelector('button[aria-label="清除"]')).toBeNull()
+            const trigger = page.getByRole('combobox').element() as HTMLButtonElement
+            trigger.focus()
+            await userEvent.keyboard('{Delete}')
+            expect(clear).not.toHaveBeenCalled()
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
     it('preserves the original leading edge during press and clears without expanding', async () => {
         const selected = ref<string | undefined>('apple')
         const update = vi.fn((value: string | undefined) => { selected.value = value })
@@ -175,10 +235,12 @@ describe('Select Browser Integration (Chromium)', () => {
             }
 
             expand.mockClear()
-            const clear = trigger.querySelector<HTMLElement>('[role="button"]')!
+            const clear = wrapper.element.querySelector<HTMLButtonElement>('button[aria-label="清除"]')!
+            expect(trigger.contains(clear)).toBe(false)
             await userEvent.click(clear)
             expect(update).toHaveBeenCalledExactlyOnceWith(undefined)
             expect(expand).not.toHaveBeenCalled()
+            expect(document.activeElement).toBe(trigger)
         } finally {
             wrapper.unmount()
         }

@@ -173,13 +173,8 @@ describe('Cascader', () => {
             props: { options, modelValue: ['zh', 'bj', 'hd'], clearable: true },
             attachTo: document.body,
         })
-        expect(wrapper.find('button[aria-label="Clear"]').exists()).toBe(false)
-
-        await wrapper.get('.relative.w-full').trigger('mouseenter')
-        await nextTick()
-
-        const clearButton = wrapper.find('button[aria-label="Clear"]')
-        expect(clearButton.exists()).toBe(true)
+        const clearButton = wrapper.get('button[aria-label="Clear"]')
+        expect(clearButton.attributes('type')).toBe('button')
         await clearButton.trigger('click')
         expect(wrapper.emitted('update:modelValue')?.[0]?.[0]).toEqual([])
     })

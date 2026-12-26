@@ -190,11 +190,10 @@ interface TreeSelectLocale {
 
 ## 可访问性
 
-- **清除操作**：触发器与清除按钮为独立按钮，共享外壳位移，在悬浮和按压时保持相对位置。 键盘聚焦触发器时显示清除按钮，可通过 Tab 到达；执行清除后焦点返回触发器。
+- 开启 `clearable` 后，只要已有选中值且控件可用，独立的清除按钮就会显示。可直接点按，也可从触发器按 `Tab` 移到清除按钮后按 `Enter` 或空格。清除后焦点回到触发器。
 
 
 - 用 `↑` 和 `↓` 在节点间移动，用 `Home` 和 `End` 跳到首尾节点。按 `→` 展开分支或进入子级，按 `←` 收起分支或返回父级。从右到左排列时，按 `←` 展开、按 `→` 收起。
-- 聚焦清除按钮后，按 `Enter` 或 `Space` 清除当前选择。
 - **ARIA 属性**：触发器使用 `role="combobox"` 和 `aria-expanded`；下拉列表使用 `role="tree"` 和 `role="treeitem"`；多选模式下添加 `aria-multiselectable`；禁用状态下使用 `aria-disabled`
 - **名称关联**：原生触发按钮支持通过 `id` 与 `Label` 的 `for` 关联。名称优先级为 `ariaLabelledby`、`ariaLabel`、关联的可见 `Label`、当前占位文案。占位文案通过原生 `title` 提供名称回退，也会显示浏览器悬停提示；面板内搜索框使用独立名称。
 - **焦点管理**：使用 roving tabindex 管理焦点；禁用节点设置 `tabindex="-1"`

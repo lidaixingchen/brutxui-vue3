@@ -474,6 +474,7 @@ export const zhCN: Locale = {
         finished: '倒计时已结束',
     },
     select: {
+        clear: '清除',
         placeholder: '请选择',
         emptyText: '暂无可选项',
     },

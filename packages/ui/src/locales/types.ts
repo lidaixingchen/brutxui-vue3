@@ -9,6 +9,7 @@ export interface CommandLocale {
 }
 
 export interface SelectLocale {
+    clear?: string
     placeholder: string
     emptyText?: string
 }

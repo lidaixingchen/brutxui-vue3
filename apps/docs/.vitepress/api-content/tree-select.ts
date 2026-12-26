@@ -17,7 +17,7 @@ const content = {
                 placeholder: ['未选择节点时触发器显示的文字；未设置时使用当前语言的默认文案。', 'Text shown by the trigger when no node is selected; the current locale’s default text is used when omitted.'],
                 searchPlaceholder: ['搜索框的占位文字；未设置时使用当前语言的默认文案。', 'Placeholder for the search field; the current locale’s default text is used when omitted.'],
                 emptyText: ['过滤结果为空时显示的提示；未设置时使用当前语言的默认文案。', 'Message shown when filtering returns no nodes; the current locale’s default text is used when omitted.'],
-                clearable: ['允许通过触发器中的清除操作移除当前选择。', 'Allows the current selection to be cleared from the trigger.'],
+                clearable: ['有选中值且控件可用时显示独立的清除按钮。', 'Shows a separate clear button when a value is selected and the control is enabled.'],
                 disabled: ['禁用触发器和面板交互，并阻止打开下拉面板。', 'Disables trigger and panel interaction and prevents the dropdown from opening.'],
                 size: ['设置触发器的尺寸变体。', 'Sets the trigger size variant.'],
                 id: ['原生触发按钮的 DOM ID，可通过 Label 的 for 属性关联可见名称。', 'The DOM ID of the native trigger button, allowing a visible label to be associated through its for attribute.'],

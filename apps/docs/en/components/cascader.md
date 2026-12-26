@@ -149,7 +149,7 @@ import type { CascaderOption, CascaderValue } from 'brutx-ui-vue'
 
 ## Accessibility
 
-- **Clear action**: The trigger and clear action are separate buttons that share shell movement, keeping their relative positions during hover and press. Focusing the trigger reveals the clear button for Tab navigation; clearing returns focus to the trigger.
+- With `clearable` enabled, an active selector with a value shows a separate clear button. Tap it or press `Tab` from the trigger, then `Enter` or `Space`. Focus returns to the trigger.
 
 
 - **Keyboard Interaction**:

@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId, watch, type ComputedRef } from 'vue'
-import { ChevronsUpDown, ChevronRight, Check, X } from '@lucide/vue'
+import { ChevronsUpDown, ChevronRight, Check } from '@lucide/vue'
+import SelectionClearButton from '../button/SelectionClearButton.vue'
 import { PopoverRoot } from 'reka-ui'
 import PopoverTrigger from '../popover/PopoverTrigger.vue'
 import PopoverContent from '../popover/PopoverContent.vue'
 import Checkbox from '../checkbox/Checkbox.vue'
 import { cn } from '@/lib/utils'
-import { clearableButtonClasses, clearableIndicatorClasses, clearableTextClasses } from '@/lib/clearable-trigger-variants'
+import { clearableIndicatorClasses, clearableTextClasses } from '@/lib/clearable-trigger-variants'
 import { floatingContentSideOffsets } from '@/lib/floating-content-variants'
 import { observeViewportResize } from '@/lib/overlay-layer'
 import { useElementRtl } from '@/lib/element-direction'
@@ -122,16 +123,6 @@ const rtl = useElementRtl(columnsRef)
 
 const uid = useId()
 const contentId = `${uid}-content`
-
-function handleControlFocusOut(event: FocusEvent): void {
-    const control = event.currentTarget as HTMLElement
-    if (!control.contains(event.relatedTarget as Node | null)) onClearableBlur()
-}
-
-function handleClearAndFocus(event: Event): void {
-    handleClear(event)
-    focusTrigger()
-}
 
 function focusTrigger(): void {
     triggerRef.value?.focus({ preventScroll: true })
@@ -652,16 +643,10 @@ async function handlePointerItemClick(option: CascaderOption, colIdx: number, ac
     revealColumn(colIdx + 1)
 }
 
-const {
-    showClear,
-    handleClear,
-    onMouseEnter: onClearableMouseEnter,
-    onMouseLeave: onClearableMouseLeave,
-    onFocus: onClearableFocus,
-    onBlur: onClearableBlur,
-} = useClearableSelection<CascaderValue[] | CascaderValue[][]>({
+const { showClear, handleClear } = useClearableSelection<CascaderValue[] | CascaderValue[][]>({
     modelValue: () => props.modelValue,
     clearable: () => props.clearable,
+    focusTrigger,
     disabled: () => props.disabled,
     // 清空值形状与模式契约一致：多选为 CascaderValue[][]，单选为 CascaderValue[]
     emptyValue: () => props.multiple ? [] as CascaderValue[][] : [] as CascaderValue[],
@@ -800,10 +785,6 @@ function handleKeyDown(e: KeyboardEvent) {
         <div
             :class="controlClasses"
             :data-open="open ? '' : undefined"
-            @mouseenter="onClearableMouseEnter"
-            @mouseleave="onClearableMouseLeave"
-            @focusin="onClearableFocus"
-            @focusout="handleControlFocusOut"
         >
             <PopoverTrigger :id="id" as-child>
                 <button
@@ -830,16 +811,11 @@ function handleKeyDown(e: KeyboardEvent) {
                     <ChevronsUpDown :class="clearableIndicatorClasses" class="opacity-50 stroke-3 size-4" />
                 </button>
             </PopoverTrigger>
-            <button
+            <SelectionClearButton
                 v-if="showClear"
-                type="button"
-                :disabled="disabled"
                 :aria-label="t('cascader.clear')"
-                :class="clearableButtonClasses"
-                @click.stop="handleClearAndFocus"
-            >
-                <X class="size-3.5 stroke-3" aria-hidden="true" />
-            </button>
+                @click="handleClear"
+            />
         </div>
         <PopoverContent :class="contentClasses" align="start" as-child @open-auto-focus.prevent>
             <div :id="contentId">

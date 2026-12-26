@@ -19,18 +19,24 @@ describe('useClearableSelection', () => {
         return scope.run(() => useClearableSelection<TValue>(options))!
     }
 
-    it('shows clear when value is clearable, enabled, and hovered', () => {
-        const clearableSelection = createClearableSelection({
-            modelValue: () => ['one'],
-            clearable: () => true,
-            disabled: () => false,
+    it('有值时直接提供清除操作，随清空、禁用和配置变化同步', () => {
+        const modelValue = ref(['one'])
+        const clearable = ref(true)
+        const disabled = ref(false)
+        const { showClear } = createClearableSelection({
+            modelValue, clearable, disabled,
             emptyValue: () => [],
             onClear: vi.fn(),
         })
-
-        clearableSelection.onMouseEnter()
-
-        expect(clearableSelection.showClear.value).toBe(true)
+        expect(showClear.value).toBe(true)
+        disabled.value = true
+        expect(showClear.value).toBe(false)
+        disabled.value = false
+        clearable.value = false
+        expect(showClear.value).toBe(false)
+        clearable.value = true
+        modelValue.value = []
+        expect(showClear.value).toBe(false)
     })
 
     it('clears to the configured empty value', () => {
@@ -66,20 +72,24 @@ describe('useClearableSelection', () => {
         expect(onClear).toHaveBeenCalledWith(undefined, event)
     })
 
-    it('stops propagation when using handleClear', () => {
+    it('清除动作阻止默认行为和冒泡，完成后回焦触发器', () => {
+        const focusTrigger = vi.fn()
         const onClear = vi.fn()
         const clearableSelection = createClearableSelection({
             modelValue: () => 'one',
             clearable: () => true,
             emptyValue: () => undefined,
+            focusTrigger,
             onClear,
         })
-        const event = new Event('click')
+        const event = new Event('click', { cancelable: true })
         vi.spyOn(event, 'stopPropagation')
 
         clearableSelection.handleClear(event)
 
         expect(event.stopPropagation).toHaveBeenCalled()
+        expect(event.defaultPrevented).toBe(true)
+        expect(focusTrigger).toHaveBeenCalledAfter(onClear)
         expect(onClear).toHaveBeenCalledWith(undefined, event)
     })
 })

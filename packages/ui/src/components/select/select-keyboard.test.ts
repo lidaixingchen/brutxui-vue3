@@ -133,42 +133,23 @@ describe('Select keyboard navigation support', () => {
             wrapper.unmount()
         })
 
-        it('SelectTrigger supports clearable for keyboard clear action', () => {
+        it('清除操作与触发器并列，激活后仅发出一次清除事件', async () => {
             const wrapper = mount(SelectTrigger, {
                 props: { clearable: true, modelValue: 'test' },
                 global: {
                     stubs: {
-                        SelectTrigger: {
-                            template: '<button><slot /></button>',
-                        },
+                        SelectTrigger: { template: '<button role="combobox"><slot /></button>' },
                         SelectIcon: { template: '<slot />' },
                     },
                 },
             })
-
-            // Clearable adds a clear button
-            expect(wrapper.exists()).toBe(true)
-            wrapper.unmount()
-        })
-
-        it('SelectTrigger emits clear event when clear button is clicked', async () => {
-            const wrapper = mount(SelectTrigger, {
-                props: { clearable: true, modelValue: 'test' },
-                global: {
-                    stubs: {
-                        SelectTrigger: {
-                            template: '<div><slot /></div>',
-                        },
-                        SelectIcon: { template: '<slot />' },
-                    },
-                },
-            })
-
-            // The clear button is rendered inside the trigger
-            // In the real component, useClearable handles the clear logic
-            // We verify the component structure supports clearable
-            expect((wrapper.props() as Record<string, unknown>).clearable).toBe(true)
-            expect((wrapper.props() as Record<string, unknown>).modelValue).toBe('test')
+            const trigger = wrapper.get('[role="combobox"]')
+            const clear = wrapper.get('button[aria-label="清除"]')
+            expect(trigger.element.contains(clear.element)).toBe(false)
+            await clear.trigger('click')
+            expect(wrapper.emitted('clear')).toHaveLength(1)
+            await wrapper.setProps({ modelValue: '' })
+            expect(wrapper.find('button[aria-label="清除"]').exists()).toBe(false)
             wrapper.unmount()
         })
 

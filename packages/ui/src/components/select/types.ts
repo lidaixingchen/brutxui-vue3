@@ -6,6 +6,7 @@ export interface SelectOption {
 }
 
 export interface SelectProps {
+    dir?: 'ltr' | 'rtl'
     options?: SelectOption[]
     groupField?: string
     groupLabel?: string
