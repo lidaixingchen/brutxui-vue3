@@ -31,7 +31,7 @@ export const selectTriggerVariants = cva(
         brutalHoverLift,
         FOCUS_RING_CLASSES,
         'focus:shadow-brutal-lg focus:-translate-x-0.5 focus:-translate-y-0.5',
-        // 从展开到关闭动画结束，浮层沿触发器的布局边界定位。
+        // 展开期间，浮层沿触发器的布局边界定位。
         'data-[state=open]:translate-x-0 data-[state=open]:translate-y-0',
         brutalPress,
         'disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:shadow-none disabled:hover:translate-x-0 disabled:hover:translate-y-0',

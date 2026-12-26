@@ -33,6 +33,28 @@ function mountSelector(component: Component, options: Record<string, unknown>, i
     return { trigger: trigger as HTMLButtonElement, disabled, controlled, updateOpen, updateValue }
 }
 
+it.each(selectors)('$name 取消后立即释放旧选项，回车重新打开并保留原值', async ({ component, options }) => {
+    const { trigger, updateValue } = mountSelector(component, options)
+    trigger.focus()
+    await userEvent.keyboard('{Enter}')
+    const currentItem = () => document.querySelector<HTMLElement>('[role="treeitem"], [role="option"]')
+    await expect.poll(currentItem).not.toBeNull()
+    const item = currentItem()!
+    const panel = item.closest<HTMLElement>('[data-dismissable-layer]')!
+    await Promise.all(panel.getAnimations().map(animation => animation.finished))
+    const bounds = item.getBoundingClientRect()
+    await userEvent.keyboard('{Escape}')
+    await new Promise(requestAnimationFrame)
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    const hit = document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2)
+    expect(item.contains(hit)).toBe(false)
+    expect(panel.contains(document.activeElement)).toBe(false)
+    await expect.element(trigger).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    await expect.element(trigger).toHaveAttribute('aria-expanded', 'true')
+    expect(updateValue).not.toHaveBeenCalled()
+})
+
 it.each(selectors)('$name 展开后禁用会关闭一次，恢复可用后由用户重新打开', async ({ component, options }) => {
     const { trigger, disabled, updateOpen, updateValue } = mountSelector(component, options)
     trigger.focus()

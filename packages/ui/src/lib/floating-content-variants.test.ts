@@ -22,5 +22,6 @@ describe('floating content variants', () => {
 
     it('keeps tooltip directional motion tokens available', () => {
         expect(tooltipFloatingAnimationClasses).toContain('data-[side=bottom]:slide-in-from-top-2')
+        expect(tooltipFloatingAnimationClasses).toContain('data-[state=closed]:animate-out')
     })
 })

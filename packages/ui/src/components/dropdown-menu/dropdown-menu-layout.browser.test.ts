@@ -66,6 +66,23 @@ it('调用方可以将碰撞边距显式设为零', async () => {
     await expect.poll(() => Math.round(menu.getBoundingClientRect().right)).toBe(innerWidth)
 })
 
+it('按 Escape 后立即释放菜单命中区域并允许触发器再次打开', async () => {
+    const menu = await openMenu('ltr')
+    const action = page.getByRole('menuitem', { name: /重命名/ })
+    await expect.element(action).toBeVisible()
+    await Promise.all(menu.getAnimations().map(animation => animation.finished))
+    const bounds = action.element().getBoundingClientRect()
+    await userEvent.keyboard('{Escape}')
+    await new Promise(requestAnimationFrame)
+    const hit = document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2)
+    expect(menu.contains(hit)).toBe(false)
+    expect(menu.contains(document.activeElement)).toBe(false)
+    const trigger = page.getByRole('button', { name: '操作' })
+    await expect.element(trigger).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    await expect.element(action).toBeVisible()
+})
+
 it('RTL 布局将复选标记放在开头，快捷键与子菜单箭头放在末尾', async () => {
     await openMenu('rtl')
     const check = page.getByRole('menuitemcheckbox').element()

@@ -1,4 +1,4 @@
-import { floatingContentAnimationClasses } from './floating-animation-classes'
+export { tooltipFloatingAnimationClasses } from './floating-animation-classes'
 
 export const floatingContentSideOffsets = {
     popover: 8,
@@ -30,7 +30,3 @@ export const inverseFloatingSurfaceClasses = [
     'bg-brutal-fg text-brutal-bg',
     ...floatingSurfaceFrameClasses,
 ] as const
-
-// 直接复用共享动画类：进入动画统一带 data-[state=open]: 前缀（避免关闭态/forceMount 时
-// 无条件进入动画与退场动画叠加），与 floating-animation-classes.ts 保持一致，消除两套写法漂移
-export const tooltipFloatingAnimationClasses = floatingContentAnimationClasses
