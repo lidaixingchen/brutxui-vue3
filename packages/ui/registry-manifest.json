@@ -370,7 +370,8 @@
       "defaults.ts",
       "element-direction.ts",
       "env.ts",
-      "focus-visibility.ts"
+      "focus-visibility.ts",
+      "selection-keyboard.ts"
     ]
   },
   "combobox": {

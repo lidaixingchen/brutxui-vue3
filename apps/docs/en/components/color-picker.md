@@ -277,6 +277,8 @@ function setPickerOpen(open) {
 | `Enter` / `Space` | Open the panel (no response when disabled) |
 | `Escape` | Close the panel |
 
+The picker skips key events during text composition, canceled key events, and modified shortcuts for color adjustments and confirmation. Hold `Shift` with an arrow key for larger steps.
+
 Entering a valid color in the panel emits a live `update:modelValue` preview. Press Enter in the text field or on a slider, click Confirm, or select a swatch to commit the selection and emit one `change`. Clearing commits `null`. Moving focus out of the text field formats the input. Escape closes the panel without emitting `change` or writing history. The parent retains any preview it has accepted through `v-model`.
 
 When vertical space is limited, the panel scrolls as a whole. Scroll down to reach the input and Confirm button, or use `Tab` and `Shift` + `Tab` to move between controls. The focused control scrolls into view.
@@ -289,18 +291,21 @@ The color area exposes both saturation and brightness through `aria-valuetext`. 
 |-----|--------|
 | `Left` / `Right` | Adjust saturation (step 1, Shift step 10) |
 | `Up` / `Down` | Adjust brightness (step 1, Shift step 10) |
+| `Home` / `End` | Set saturation to 0% / 100% while keeping brightness |
 
 ### Hue Slider
 
 | Key | Action |
 |-----|--------|
-| `Left` / `Right` | Adjust hue (step 1, Shift step 15) |
+| `Left` / `Down`, `Right` / `Up` | Decrease or increase hue around the color wheel by 1° or 15° with `Shift` |
+| `Home` / `End` | Move to the left (0°) or right (360°) end of the hue track |
 
 ### Opacity Slider
 
 | Key | Action |
 |-----|--------|
-| `Left` / `Right` | Adjust opacity (step 0.01, Shift step 0.1) |
+| `Left` / `Down`, `Right` / `Up` | Decrease or increase opacity by 0.01 or 0.1 with `Shift` |
+| `Home` / `End` | Set full transparency or full opacity |
 
 ### Preset & History Swatches
 

@@ -1,4 +1,5 @@
 import { ref, readonly, computed, watch, toValue, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
+import { canHandleSelectionKey } from '../lib/selection-keyboard'
 import { useSelectionOpen } from './useSelectionOpen'
 import { formatColor, parseColor } from '../lib/color'
 import type { ColorPickerFormat } from '../components/color-picker/types'
@@ -116,7 +117,7 @@ export function useColorPicker(options: UseColorPickerOptions): UseColorPickerRe
     }
 
     function handleTriggerKeydown(event: KeyboardEvent) {
-        if (panelBlocked.value) return
+        if (panelBlocked.value || !canHandleSelectionKey(event)) return
         if (open.value) {
             // 面板打开后按 Escape 关闭，未确认的值由 watch(open) 在关闭时回退到 modelValue
             if (event.key === 'Escape') {

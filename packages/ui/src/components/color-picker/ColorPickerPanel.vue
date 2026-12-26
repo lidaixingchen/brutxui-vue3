@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { canHandleSelectionKey } from '@/lib/selection-keyboard'
 import { cn } from '@/lib/utils'
 import { revealPanelFocus } from '@/lib/focus-visibility'
 import { type ColorPreset, DEFAULT_COLOR_PRESETS } from '@/lib/default-presets'
@@ -284,43 +285,45 @@ const footerActionClasses = computed(() =>
     )
 )
 
-function handleKeydownHue(event: KeyboardEvent) {
-    const step = event.shiftKey ? 15 : 1
-    let next = hsv.value.h
-    if (event.key === 'ArrowLeft') next -= step
-    else if (event.key === 'ArrowRight') next += step
-    else return
+const KEY_STEP = 1
+const FAST_PERCENT_STEP = 10
+const FAST_HUE_STEP = 15
+
+function handleSliderKeydown(target: DragSession['target'], event: KeyboardEvent) {
+    if (!canHandleSelectionKey(event, 'slider')) return
+    const { key, shiftKey } = event
+    if (key === 'Enter') {
+        event.preventDefault()
+        confirmSelection()
+        return
+    }
+    const increase = key === 'ArrowRight' || key === 'ArrowUp'
+    const decrease = key === 'ArrowLeft' || key === 'ArrowDown'
+    if (!increase && !decrease && key !== 'Home' && key !== 'End') return
     event.preventDefault()
-    draft.value = { ...hsv.value, h: ((next % 360) + 360) % 360 }
+
+    const direction = increase ? 1 : -1
+    const color = hsv.value
+    if (target === 'hue') {
+        const angle = color.h + direction * (shiftKey ? FAST_HUE_STEP : KEY_STEP)
+        // 方向键沿色环循环，End 与指针拖到最右端使用相同坐标。
+        const h = key === 'Home' ? 0 : key === 'End' ? HUE_DEGREES : (angle + HUE_DEGREES) % HUE_DEGREES
+        draft.value = { ...color, h }
+    } else {
+        const step = direction * (shiftKey ? FAST_PERCENT_STEP : KEY_STEP)
+        const adjust = (current: number, max: number) =>
+            key === 'Home' ? 0 : key === 'End' ? max : Math.max(0, Math.min(max, current + step))
+        if (target === 'alpha') {
+            const alpha = adjust(Math.round(color.a * ALPHA_PRECISION), ALPHA_PRECISION)
+            draft.value = { ...color, a: alpha / ALPHA_PRECISION }
+        } else if (key === 'ArrowUp' || key === 'ArrowDown') {
+            draft.value = { ...color, v: adjust(color.v, HSV_COMPONENT_MAX) }
+        } else {
+            draft.value = { ...color, s: adjust(color.s, HSV_COMPONENT_MAX) }
+        }
+    }
     publishPreview()
 }
-
-function handleKeydownSv(event: KeyboardEvent) {
-    const step = event.shiftKey ? 10 : 1
-    let s = hsv.value.s
-    let v = hsv.value.v
-    // 边界用 HSV_COMPONENT_MAX 派生，与滑块定位/指针换算保持一致
-    if (event.key === 'ArrowLeft') s = Math.max(0, s - step)
-    else if (event.key === 'ArrowRight') s = Math.min(HSV_COMPONENT_MAX, s + step)
-    else if (event.key === 'ArrowUp') v = Math.min(HSV_COMPONENT_MAX, v + step)
-    else if (event.key === 'ArrowDown') v = Math.max(0, v - step)
-    else return
-    event.preventDefault()
-    draft.value = { ...hsv.value, s, v }
-    publishPreview()
-}
-
-function handleKeydownAlpha(event: KeyboardEvent) {
-    const step = event.shiftKey ? 0.1 : 0.01
-    let a = hsv.value.a
-    if (event.key === 'ArrowLeft') a = Math.max(0, a - step)
-    else if (event.key === 'ArrowRight') a = Math.min(1, a + step)
-    else return
-    event.preventDefault()
-    draft.value = { ...hsv.value, a: Math.round(a * ALPHA_PRECISION) / ALPHA_PRECISION }
-    publishPreview()
-}
-
 </script>
 
 <template>
@@ -344,8 +347,7 @@ function handleKeydownAlpha(event: KeyboardEvent) {
                     @pointerup="handlePointerUp"
                     @pointercancel="handlePointerCancel"
                     @lostpointercapture="handlePointerCancel"
-                    @keydown="handleKeydownSv"
-                    @keydown.enter.prevent="confirmSelection"
+                    @keydown="handleSliderKeydown('sv', $event)"
                 >
                     <div class="absolute inset-0 pointer-events-none" style="background: linear-gradient(to right, #fff, rgba(255,255,255,0))" />
                     <div class="absolute inset-0 pointer-events-none" style="background: linear-gradient(to top, #000, rgba(0,0,0,0))" />
@@ -373,8 +375,7 @@ function handleKeydownAlpha(event: KeyboardEvent) {
                         @pointerup="handlePointerUp"
                         @pointercancel="handlePointerCancel"
                         @lostpointercapture="handlePointerCancel"
-                        @keydown="handleKeydownHue"
-                        @keydown.enter.prevent="confirmSelection"
+                        @keydown="handleSliderKeydown('hue', $event)"
                     >
                         <div
                             :class="trackThumbClasses"
@@ -400,8 +401,7 @@ function handleKeydownAlpha(event: KeyboardEvent) {
                         @pointerup="handlePointerUp"
                         @pointercancel="handlePointerCancel"
                         @lostpointercapture="handlePointerCancel"
-                        @keydown="handleKeydownAlpha"
-                        @keydown.enter.prevent="confirmSelection"
+                        @keydown="handleSliderKeydown('alpha', $event)"
                     >
                         <div
                             :class="trackThumbClasses"

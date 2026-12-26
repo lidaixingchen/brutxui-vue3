@@ -256,6 +256,67 @@ describe('ColorPicker final selection', () => {
         await expect.element(trigger).toHaveAttribute('aria-expanded', 'false')
     })
 
+    it('组字、外层已处理的按键和组合快捷键保留原有预览与历史', async () => {
+        const { update, change } = mountPicker({ showAlpha: true })
+        const shortcuts = [
+            { isComposing: true },
+            { ctrlKey: true },
+            { metaKey: true },
+            { altKey: true },
+            { shiftKey: true },
+            { canceled: true },
+        ]
+        function send(element: Element, key: string) {
+            for (const mode of shortcuts) {
+                if (mode.shiftKey && key.startsWith('Arrow')) continue
+                const event = new KeyboardEvent('keydown', { key, ...mode, bubbles: true, cancelable: true })
+                if (mode.canceled) event.preventDefault()
+                element.dispatchEvent(event)
+                expect(event.defaultPrevented).toBe(Boolean(mode.canceled))
+            }
+        }
+        send(trigger.element(), 'Enter')
+        send(trigger.element(), ' ')
+        await expect.element(trigger).toHaveAttribute('aria-expanded', 'false')
+        await previewInput()
+        send(input.element(), 'Enter')
+        for (const slider of page.getByRole('slider').elements()) {
+            send(slider, 'Enter')
+            send(slider, 'ArrowLeft')
+            send(slider, 'ArrowUp')
+            send(slider, 'End')
+        }
+        await expect.element(trigger).toHaveAttribute('aria-expanded', 'true')
+        expect(update).toHaveBeenCalledTimes(1)
+        expect(change).not.toHaveBeenCalled()
+        expect(readHistory()).toEqual(ORIGINAL_HISTORY)
+    })
+
+    it('色盘和滑块支持首尾、上下与加速调整，仅在回车时确认', async () => {
+        const { change } = mountPicker({ showAlpha: true })
+        await trigger.click()
+        const pad = page.getByRole('slider', { name: '饱和度' })
+        const hue = page.getByRole('slider', { name: '色相' })
+        const alpha = page.getByRole('slider', { name: '透明度' })
+        for (const slider of [pad, hue, alpha]) {
+            const node = slider.element() as HTMLElement
+            node.focus()
+            await userEvent.keyboard('{Home}')
+            await expect.element(slider).toHaveAttribute('aria-valuenow', '0')
+            await userEvent.keyboard('{End}')
+            await expect.element(slider).toHaveAttribute('aria-valuenow', node.getAttribute('aria-valuemax')!)
+            await userEvent.keyboard('{Shift>}{ArrowDown}{/Shift}{ArrowUp}')
+        }
+        await expect.element(pad).toHaveAttribute('aria-valuetext', '饱和度 100%, 亮度 91%')
+        await expect.element(hue).toHaveAttribute('aria-valuenow', '346')
+        await expect.element(alpha).toHaveAttribute('aria-valuenow', '91')
+        expect(change).not.toHaveBeenCalled()
+        await userEvent.keyboard('{Enter}')
+        await expect.element(trigger).toHaveAttribute('aria-expanded', 'false')
+        expect(change).toHaveBeenCalledTimes(1)
+        expect(readHistory()).toEqual([change.mock.calls[0]![0], ...ORIGINAL_HISTORY])
+    })
+
     it('commits keyboard slider changes when the text input is hidden', async () => {
         const { update, change } = mountPicker({ showInput: false, clearable: false })
         await trigger.click()

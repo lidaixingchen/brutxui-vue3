@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { canHandleSelectionKey } from '@/lib/selection-keyboard'
 import { useLocale } from '@/composables/useLocale'
 import { cn } from '@/lib/utils'
 import { colorPickerInputVariants } from './color-picker-variants'
@@ -101,7 +102,7 @@ function handleBlur() {
 }
 
 function handleKeydown(event: KeyboardEvent) {
-    if (event.key === 'Enter') {
+    if (event.key === 'Enter' && canHandleSelectionKey(event)) {
         event.preventDefault()
         // 先标记再确认：抑制随后由失焦触发的重复 confirm（同一输入只确认一次）
         suppressBlur = true
