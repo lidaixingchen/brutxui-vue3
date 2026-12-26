@@ -113,6 +113,32 @@ describe('ColorPicker final selection', () => {
         expect(confirm).toHaveBeenCalledOnce()
     })
 
+    it('取色面板跟随外部名称、关联标签和显式名称切换', async () => {
+        const id = 'accent-picker'
+        const source = ref<'reference' | 'native' | 'explicit'>('reference')
+        const label = ref('强调色')
+        wrapper = mount({ render: () => h('div', [
+            h('label', { for: id }, label.value),
+            h('span', { id: 'brand' }, '品牌色'),
+            h(ColorPicker, {
+                id, modelValue: PREVIEW_COLOR,
+                ariaLabelledby: source.value === 'reference' ? 'brand' : undefined,
+                ariaLabel: source.value === 'native' ? undefined : '页面配色',
+            }),
+        ]) })
+        await trigger.click()
+        const dialog = page.getByRole('dialog')
+        await expect.element(dialog).toBeVisible()
+        await expect.element(dialog).toHaveAccessibleName('品牌色')
+        source.value = 'native'
+        await expect.element(dialog).toHaveAccessibleName(label.value)
+        label.value = '标题强调色'
+        await expect.element(dialog).toHaveAccessibleName(label.value)
+        source.value = 'explicit'
+        await expect.element(dialog).toHaveAccessibleName('页面配色')
+        await expect.element(input).toHaveAccessibleName('HEX')
+    })
+
     it('opens a single named dialog controlled by the trigger', async () => {
         const name = '主题颜色'
         mountPicker({ ariaLabel: name })

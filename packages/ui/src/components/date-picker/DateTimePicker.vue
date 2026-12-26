@@ -40,16 +40,7 @@ const resolvedDisplayFormat = computed(() =>
     props.displayFormat ?? (props.showSeconds ? 'YYYY-MM-DD HH:mm:ss' : 'YYYY-MM-DD HH:mm')
 )
 const resolvedPlaceholder = computed(() => props.placeholder ?? t('datePicker.dateTimePlaceholder'))
-const resolvedAriaLabelledby = computed(() => props.ariaLabelledby?.trim() || undefined)
-const resolvedAriaLabel = computed(() => resolvedAriaLabelledby.value
-    ? undefined
-    : props.ariaLabel?.trim() || undefined
-)
-const resolvedTitle = computed(() => resolvedAriaLabel.value || resolvedAriaLabelledby.value
-    ? undefined
-    : t('datePicker.dateTimePlaceholder')
-)
-const resolvedPanelAriaLabel = computed(() => props.ariaLabel?.trim() || t('datePicker.dateTimePlaceholder'))
+const fallbackLabel = computed(() => t('datePicker.dateTimePlaceholder'))
 
 // 原生表单集成：name 经 hidden input 随表单提交；
 // DateTimePicker 的值含时分（及秒），序列化需保留时间部分，避免静默丢失
@@ -93,9 +84,7 @@ defineExpose({ open })
             :field="props"
             :has-value="!!modelValue"
             multiline
-            :aria-labelledby="resolvedAriaLabelledby"
-            :title="resolvedTitle"
-            :aria-label="resolvedAriaLabel"
+            :fallback-label="fallbackLabel"
             @keydown="handleTriggerKeydown"
             @clear="handleClearClick"
         >
@@ -103,8 +92,7 @@ defineExpose({ open })
         </DatePickerTrigger>
         <DatePickerContent
             kind="datetime"
-            :title="resolvedPanelAriaLabel"
-            :aria-labelledby="resolvedAriaLabelledby"
+            :fallback-label="fallbackLabel"
         >
             <DateTimePickerPanel
                 :model-value="displayValue"

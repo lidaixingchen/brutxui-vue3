@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { injectPopoverRootContext } from 'reka-ui'
 import { getResizeObserverCtor } from '@/lib/env'
+import { useSelectionPanelName } from '@/lib/selection-panel-name'
 import { observeViewportResize } from '@/lib/overlay-layer'
 import PopoverContent from '../popover/PopoverContent.vue'
 import { focusCalendarPanel, revealCalendarFocus } from './calendar-focus'
@@ -16,12 +17,14 @@ const MIN_HEIGHT_REM = {
 } as const
 
 const props = withDefaults(defineProps<{
+    fallbackLabel: string
     kind?: keyof typeof MIN_HEIGHT_REM
 }>(), {
     kind: 'calendar',
 })
 
 const context = injectPopoverRootContext()
+const panelName = useSelectionPanelName(context.triggerElement, context.open, () => props.fallbackLabel)
 const prioritizePanel = ref(false)
 const classes = computed(() => datePickerContentVariants({ withCalendar: props.kind !== 'grid' }))
 
@@ -58,6 +61,7 @@ function focusPanel(event: Event) {
 
 <template>
     <PopoverContent
+        v-bind="panelName"
         data-slot="date-picker-content"
         :class="classes"
         :data-brutx-calendar-compact="prioritizePanel || undefined"

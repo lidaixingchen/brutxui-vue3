@@ -25,7 +25,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 34
+            "line": 35
           },
           "origin": "declared",
           "required": false,
@@ -57,7 +57,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 35
+            "line": 36
           },
           "origin": "declared",
           "required": false,
@@ -96,7 +96,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 36
+            "line": 37
           },
           "origin": "declared",
           "required": false,
@@ -116,38 +116,6 @@
           }
         },
         {
-          "id": "api-component_3Adate_2Dpicker_2FDatePicker-props-ariaLabelledby",
-          "name": "ariaLabelledby",
-          "kind": "props",
-          "type": {
-            "text": "string | undefined",
-            "literals": [],
-            "references": []
-          },
-          "description": "通过元素 ID 引用日期触发按钮的无障碍名称，优先于 `ariaLabel`；此属性只作用于触发按钮，面板名称仍由 `ariaLabel` 或本地化文案提供。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 37
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "value",
-              "text": "undefined",
-              "source": {
-                "file": "packages/ui/src/components/date-picker/DatePicker.vue"
-              }
-            },
-            "resolution": {
-              "kind": "resolved",
-              "text": "undefined"
-            }
-          }
-        },
-        {
           "id": "api-component_3Adate_2Dpicker_2FDatePicker-props-open",
           "name": "open",
           "kind": "props",
@@ -163,7 +131,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 26
+            "line": 27
           },
           "origin": "declared",
           "required": false,
@@ -529,7 +497,7 @@
             "literals": [],
             "references": []
           },
-          "description": "显式设置日期触发按钮和日期面板的无障碍名称；触发器优先级低于 `ariaLabelledby`，高于关联原生 Label。",
+          "description": "为触发器和弹出面板提供显式名称，优先于关联的原生标签。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
@@ -550,7 +518,39 @@
               "kind": "resolved",
               "text": "undefined"
             },
-            "fallback": "若 ariaLabel 和 ariaLabelledby 均未设置，且未由关联原生 Label 命名，触发按钮的 title 使用 datePicker.placeholder 的本地化文案作为无障碍名称回退；浏览器可能显示原生悬停提示。日期面板的本地化回退仍为“请选择日期”。"
+            "fallback": "未指定名称时读取关联的原生标签。缺少标签时使用对应选择器的本地化名称，触发器通过 title 提供该回退值。"
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FDatePicker-props-ariaLabelledby",
+          "name": "ariaLabelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "通过元素 ID 为触发器和弹出面板提供名称，优先于 `ariaLabel`。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/types.ts",
+            "line": 17
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/date-picker/DatePicker.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
           }
         },
         {
@@ -566,7 +566,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 17
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -1642,7 +1642,7 @@
             "literals": [],
             "references": []
           },
-          "description": "范围触发按钮和范围面板的无障碍名称，与占位文本独立配置。",
+          "description": "为触发器和弹出面板提供显式名称，优先于关联的原生标签。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
@@ -1663,7 +1663,39 @@
               "kind": "resolved",
               "text": "undefined"
             },
-            "fallback": "为 undefined 或 null 时读取 datePicker.rangeLabel，简体中文文案为“日期范围”。"
+            "fallback": "未指定名称时读取关联的原生标签。缺少标签时使用对应选择器的本地化名称，触发器通过 title 提供该回退值。"
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FDatePickerRange-props-ariaLabelledby",
+          "name": "ariaLabelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "通过元素 ID 为触发器和弹出面板提供名称，优先于 `ariaLabel`。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/types.ts",
+            "line": 17
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/date-picker/DatePickerRange.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
           }
         },
         {
@@ -1679,7 +1711,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 17
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -2251,38 +2283,6 @@
           }
         },
         {
-          "id": "api-component_3Adate_2Dpicker_2FDateTimePicker-props-ariaLabelledby",
-          "name": "ariaLabelledby",
-          "kind": "props",
-          "type": {
-            "text": "string | undefined",
-            "literals": [],
-            "references": []
-          },
-          "description": "通过元素 ID 引用日期时间触发按钮的无障碍名称，优先于 `ariaLabel`；此属性只作用于触发按钮，面板名称仍由 `ariaLabel` 或本地化文案提供。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 79
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "value",
-              "text": "undefined",
-              "source": {
-                "file": "packages/ui/src/components/date-picker/DateTimePicker.vue"
-              }
-            },
-            "resolution": {
-              "kind": "resolved",
-              "text": "undefined"
-            }
-          }
-        },
-        {
           "id": "api-component_3Adate_2Dpicker_2FDateTimePicker-props-open",
           "name": "open",
           "kind": "props",
@@ -2298,7 +2298,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 26
+            "line": 27
           },
           "origin": "declared",
           "required": false,
@@ -2665,7 +2665,7 @@
             "literals": [],
             "references": []
           },
-          "description": "显式设置日期时间触发按钮和弹出面板的无障碍名称；触发器优先级低于 `ariaLabelledby`，高于关联原生 Label。",
+          "description": "为触发器和弹出面板提供显式名称，优先于关联的原生标签。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
@@ -2686,7 +2686,39 @@
               "kind": "resolved",
               "text": "undefined"
             },
-            "fallback": "若 ariaLabel 和 ariaLabelledby 均未设置，且未由关联原生 Label 命名，触发按钮的 title 使用 datePicker.dateTimePlaceholder 的本地化文案作为无障碍名称回退；浏览器可能显示原生悬停提示。日期时间面板的本地化回退仍为“选择日期时间”。"
+            "fallback": "未指定名称时读取关联的原生标签。缺少标签时使用对应选择器的本地化名称，触发器通过 title 提供该回退值。"
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FDateTimePicker-props-ariaLabelledby",
+          "name": "ariaLabelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "通过元素 ID 为触发器和弹出面板提供名称，优先于 `ariaLabel`。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/types.ts",
+            "line": 17
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/date-picker/DateTimePicker.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
           }
         },
         {
@@ -2702,7 +2734,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 17
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -3194,7 +3226,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 108
+            "line": 107
           },
           "origin": "declared",
           "required": false,
@@ -3226,7 +3258,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 109
+            "line": 108
           },
           "origin": "declared",
           "required": false,
@@ -3262,7 +3294,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 26
+            "line": 27
           },
           "origin": "declared",
           "required": false,
@@ -3628,7 +3660,7 @@
             "literals": [],
             "references": []
           },
-          "description": "月份触发按钮和月份面板的无障碍名称。",
+          "description": "为触发器和弹出面板提供显式名称，优先于关联的原生标签。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
@@ -3649,7 +3681,39 @@
               "kind": "resolved",
               "text": "undefined"
             },
-            "fallback": "为 undefined 或 null 时读取 datePicker.monthPlaceholder，简体中文文案为“选择月份”。"
+            "fallback": "未指定名称时读取关联的原生标签。缺少标签时使用对应选择器的本地化名称，触发器通过 title 提供该回退值。"
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FMonthPicker-props-ariaLabelledby",
+          "name": "ariaLabelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "通过元素 ID 为触发器和弹出面板提供名称，优先于 `ariaLabel`。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/types.ts",
+            "line": 17
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/date-picker/MonthPicker.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
           }
         },
         {
@@ -3665,7 +3729,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 17
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -4284,7 +4348,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 92
+            "line": 91
           },
           "origin": "declared",
           "required": false,
@@ -4319,7 +4383,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 93
+            "line": 92
           },
           "origin": "declared",
           "required": false,
@@ -4351,7 +4415,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 94
+            "line": 93
           },
           "origin": "declared",
           "required": false,
@@ -4390,7 +4454,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 95
+            "line": 94
           },
           "origin": "declared",
           "required": false,
@@ -4425,7 +4489,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 26
+            "line": 27
           },
           "origin": "declared",
           "required": false,
@@ -4791,7 +4855,7 @@
             "literals": [],
             "references": []
           },
-          "description": "周选择触发按钮和周选择面板的无障碍名称。",
+          "description": "为触发器和弹出面板提供显式名称，优先于关联的原生标签。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
@@ -4812,7 +4876,39 @@
               "kind": "resolved",
               "text": "undefined"
             },
-            "fallback": "为 undefined 或 null 时读取 datePicker.weekPlaceholder，简体中文文案为“选择周”。"
+            "fallback": "未指定名称时读取关联的原生标签。缺少标签时使用对应选择器的本地化名称，触发器通过 title 提供该回退值。"
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FWeekPicker-props-ariaLabelledby",
+          "name": "ariaLabelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "通过元素 ID 为触发器和弹出面板提供名称，优先于 `ariaLabel`。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/types.ts",
+            "line": 17
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/date-picker/WeekPicker.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
           }
         },
         {
@@ -4828,7 +4924,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 17
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -5287,7 +5383,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 122
+            "line": 121
           },
           "origin": "declared",
           "required": false,
@@ -5319,7 +5415,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 123
+            "line": 122
           },
           "origin": "declared",
           "required": false,
@@ -5355,7 +5451,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 26
+            "line": 27
           },
           "origin": "declared",
           "required": false,
@@ -5721,7 +5817,7 @@
             "literals": [],
             "references": []
           },
-          "description": "年份触发按钮和年份面板的无障碍名称。",
+          "description": "为触发器和弹出面板提供显式名称，优先于关联的原生标签。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
@@ -5742,7 +5838,39 @@
               "kind": "resolved",
               "text": "undefined"
             },
-            "fallback": "为 undefined 或 null 时读取 datePicker.yearPlaceholder，简体中文文案为“选择年”。"
+            "fallback": "未指定名称时读取关联的原生标签。缺少标签时使用对应选择器的本地化名称，触发器通过 title 提供该回退值。"
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FYearPicker-props-ariaLabelledby",
+          "name": "ariaLabelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "通过元素 ID 为触发器和弹出面板提供名称，优先于 `ariaLabel`。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/types.ts",
+            "line": 17
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/date-picker/YearPicker.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
           }
         },
         {
@@ -5758,7 +5886,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 17
+            "line": 18
           },
           "origin": "declared",
           "required": false,

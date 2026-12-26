@@ -39,7 +39,7 @@ const color = ref(null)
 
 ### Trigger Accessible Name
 
-The trigger name follows this precedence: `ariaLabelledby`, explicit `ariaLabel`, an associated native `<label>`, then a localized `title` fallback. When both ARIA name props are unset, the component sets `title` to the localized placeholder text. It can supply the accessible name when no native label is associated, and the browser may show its native tooltip. An associated label remains the name source; `title` is separate from the visible placeholder or color value. `ariaLabelledby` applies only to the trigger.
+The trigger and popup panel share the first available name from `ariaLabelledby`, explicit `ariaLabel`, an associated native `<label>`, then a localized `title` fallback. When both ARIA name props are unset, the component sets `title` to the localized placeholder text. It can supply the accessible name when no native label is associated, and the browser may show its native tooltip. An associated label remains the name source; `title` is separate from the visible placeholder or color value. The color input inside the panel keeps the format as its name.
 
 ```vue
 <script setup>

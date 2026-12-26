@@ -25,6 +25,7 @@ const props = withDefaults(defineProps<MonthPickerProps>(), {
     name: undefined,
     id: undefined,
     ariaLabel: undefined,
+    ariaLabelledby: undefined,
     class: undefined,
 })
 
@@ -33,7 +34,7 @@ const emit = defineEmits<MonthPickerEmits>()
 const { t } = useLocale()
 
 const resolvedPlaceholder = computed(() => props.placeholder ?? t('datePicker.monthPlaceholder'))
-const resolvedAriaLabel = computed(() => props.ariaLabel ?? t('datePicker.monthPlaceholder'))
+const fallbackLabel = computed(() => t('datePicker.monthPlaceholder'))
 
 // 原生表单集成：name 经 hidden input 随表单提交；
 // 月份选择语义是 YYYY-MM（min/max 收敛的日分量不稳定，不纳入提交值）
@@ -72,13 +73,13 @@ defineExpose({ open })
         <DatePickerTrigger
             :field="props"
             :has-value="!!modelValue"
-            :aria-label="resolvedAriaLabel"
+            :fallback-label="fallbackLabel"
             @keydown="handleTriggerKeydown"
             @clear="handleClearClick"
         >
             {{ formattedDisplay || resolvedPlaceholder }}
         </DatePickerTrigger>
-        <DatePickerContent kind="grid" :title="resolvedAriaLabel">
+        <DatePickerContent kind="grid" :fallback-label="fallbackLabel">
             <MonthPickerPanel
                 :model-value="displayValue"
                 :min-date="minDate"

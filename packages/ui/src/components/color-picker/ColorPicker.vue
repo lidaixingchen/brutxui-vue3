@@ -7,6 +7,7 @@ import Button from '../button/Button.vue'
 import PopoverTrigger from '../popover/PopoverTrigger.vue'
 import { cn } from '@/lib/utils'
 import { useElementRtl } from '@/lib/element-direction'
+import { resolveSelectionTriggerName, useSelectionPanelName } from '@/lib/selection-panel-name'
 import { getComputedStyle, getResizeObserverCtor } from '@/lib/env'
 import { useLocale } from '@/composables/useLocale'
 import { type ColorPreset } from '@/lib/default-presets'
@@ -52,16 +53,7 @@ const emit = defineEmits<ColorPickerEmits & {
 const { t } = useLocale()
 
 const resolvedPlaceholder = computed(() => props.placeholder ?? t('colorPicker.placeholder'))
-const resolvedAriaLabelledby = computed(() => props.ariaLabelledby?.trim() || undefined)
-const resolvedAriaLabel = computed(() => resolvedAriaLabelledby.value
-    ? undefined
-    : props.ariaLabel?.trim() || undefined
-)
-const resolvedPanelAriaLabel = computed(() => props.ariaLabel?.trim() || t('colorPicker.placeholder'))
-const resolvedTitle = computed(() => resolvedAriaLabel.value || resolvedAriaLabelledby.value
-    ? undefined
-    : t('colorPicker.placeholder')
-)
+const triggerName = computed(() => resolveSelectionTriggerName(props, t('colorPicker.placeholder')))
 
 const {
     open,
@@ -101,6 +93,7 @@ const showClear = computed(() => props.clearable && !!displayValue.value && !pro
 // 浮层跟随静止的布局框，按钮保留悬停和按下位移。
 const anchor = useTemplateRef<HTMLDivElement>('anchor')
 const trigger = useTemplateRef<HTMLButtonElement>('trigger')
+const panelName = useSelectionPanelName(trigger, open, () => t('colorPicker.placeholder'))
 const valueLabel = useTemplateRef<HTMLElement>('valueLabel')
 const clearSlot = useTemplateRef<HTMLElement>('clearSlot')
 const clearLayer = useTemplateRef<HTMLElement>('clearLayer')
@@ -172,9 +165,7 @@ const presetsForPanel = computed<string[] | readonly ColorPreset[] | undefined>(
                         role="combobox"
                         :aria-expanded="open"
                         :aria-controls="open ? contentId : undefined"
-                        :aria-labelledby="resolvedAriaLabelledby"
-                        :aria-label="resolvedAriaLabel"
-                        :title="resolvedTitle"
+                        v-bind="triggerName"
                         aria-haspopup="dialog"
                         :disabled="disabled"
                         :class="triggerClasses"
@@ -225,7 +216,7 @@ const presetsForPanel = computed<string[] | readonly ColorPreset[] | undefined>(
             v-if="!disabled"
             as-child
             :reference="anchor ?? undefined"
-            :title="resolvedPanelAriaLabel"
+            v-bind="panelName"
             class="w-auto overflow-visible p-0 border-none shadow-none bg-transparent"
             align="start"
         >

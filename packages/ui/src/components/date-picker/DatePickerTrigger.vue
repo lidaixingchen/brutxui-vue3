@@ -5,6 +5,7 @@ import { injectPopoverRootContext } from 'reka-ui'
 import { useLocale } from '@/composables/useLocale'
 import { clearableIndicatorClasses } from '@/lib/clearable-trigger-variants'
 import { iconSizeVariants } from '@/lib/icon-size-variants'
+import { resolveSelectionTriggerName } from '@/lib/selection-panel-name'
 import { cn } from '@/lib/utils'
 import SelectionClearButton from '../button/SelectionClearButton.vue'
 import PopoverTrigger from '../popover/PopoverTrigger.vue'
@@ -21,16 +22,14 @@ import {
 import type { DatePickerBaseProps } from './types'
 
 type TriggerField = Pick<DatePickerBaseProps,
-    'id' | 'name' | 'disabled' | 'readonly' | 'clearable' | 'size' | 'variant' | 'class'
+    'id' | 'name' | 'disabled' | 'readonly' | 'clearable' | 'size' | 'variant' | 'class' | 'ariaLabel' | 'ariaLabelledby'
 >
 
 const props = defineProps<{
     field: TriggerField
     hasValue: boolean
     multiline?: boolean
-    ariaLabel?: string
-    ariaLabelledby?: string
-    title?: string
+    fallbackLabel: string
 }>()
 
 const emit = defineEmits<{
@@ -40,6 +39,7 @@ const emit = defineEmits<{
 
 const { t } = useLocale()
 const { triggerElement } = injectPopoverRootContext()
+const triggerName = computed(() => resolveSelectionTriggerName(props.field, props.fallbackLabel))
 const interactive = computed(() => !props.field.disabled && !props.field.readonly)
 const showClear = computed(() => !!props.field.clearable && props.hasValue && interactive.value)
 const controlClasses = computed(() =>
@@ -78,9 +78,7 @@ function clear(event: MouseEvent) {
             :name="field.name"
             type="button"
             role="combobox"
-            :aria-labelledby="ariaLabelledby"
-            :aria-label="ariaLabel"
-            :title="title"
+            v-bind="triggerName"
             :disabled="field.disabled"
             :aria-disabled="field.readonly || undefined"
             :class="triggerClasses"

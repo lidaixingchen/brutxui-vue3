@@ -272,10 +272,26 @@ describe.each(PICKERS)('$name dialog semantics', ({ component }) => {
     })
 })
 
-describe.each([
-    { name: 'DatePicker', component: DatePicker },
-    { name: 'DateTimePicker', component: DateTimePicker },
-])('$name external accessible name', ({ component }) => {
+describe.each(PICKERS)('$name external accessible name', ({ component }) => {
+    it('面板和触发器使用同一原生标签并跟随改名', async () => {
+        const id = 'dispatch-date'
+        const root = mountPicker(component, { id })
+        const label = document.createElement('label')
+        label.htmlFor = id
+        label.textContent = '发货日期'
+        root.prepend(label)
+        const { trigger } = getControls(root)
+        await userEvent.click(trigger)
+        const dialog = page.getByRole('dialog')
+        await expect.element(dialog).toBeVisible()
+        await expect.element(trigger).toHaveAccessibleName(label.textContent)
+        await expect.element(dialog).toHaveAccessibleName(label.textContent)
+
+        label.textContent = '预计发货日期'
+        await expect.element(dialog).toHaveAccessibleName(label.textContent)
+        await expect.element(trigger).toHaveAccessibleName(label.textContent)
+    })
+
     it('uses the referenced name for the trigger and dialog', async () => {
         const labelId = 'delivery-date-label'
         const label = document.createElement('span')

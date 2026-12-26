@@ -1,5 +1,8 @@
 import { expectTypeOf } from 'vitest'
-import { Cascader, Combobox, Select, TreeSelect } from 'brutx-ui-vue'
+import {
+    Cascader, ColorPicker, Combobox, DatePicker, DatePickerRange, DateTimePicker,
+    MonthPicker, Select, TreeSelect, WeekPicker, YearPicker,
+} from 'brutx-ui-vue'
 
 type SelectProps = InstanceType<typeof Select>['$props']
 type ComboboxProps = InstanceType<typeof Combobox>['$props']
@@ -21,3 +24,16 @@ expectTypeOf<CascaderProps['ariaLabel']>().toEqualTypeOf<string | undefined>()
 expectTypeOf<TreeSelectProps['id']>().toEqualTypeOf<string | undefined>()
 expectTypeOf<TreeSelectProps['ariaLabelledby']>().toEqualTypeOf<string | undefined>()
 expectTypeOf<TreeSelectProps['ariaLabel']>().toEqualTypeOf<string | undefined>()
+
+type PickerProps = InstanceType<
+    | typeof ColorPicker
+    | typeof DatePicker
+    | typeof DatePickerRange
+    | typeof DateTimePicker
+    | typeof MonthPicker
+    | typeof WeekPicker
+    | typeof YearPicker
+>['$props']
+
+expectTypeOf<PickerProps['ariaLabelledby']>().toEqualTypeOf<string | undefined>()
+expectTypeOf<PickerProps['ariaLabel']>().toEqualTypeOf<string | undefined>()

@@ -371,7 +371,8 @@
       "element-direction.ts",
       "env.ts",
       "focus-visibility.ts",
-      "selection-keyboard.ts"
+      "selection-keyboard.ts",
+      "selection-panel-name.ts"
     ]
   },
   "combobox": {
@@ -572,6 +573,7 @@
       "env.ts",
       "icon-size-variants.ts",
       "overlay-layer.ts",
+      "selection-panel-name.ts",
       "semantic-text-variants.ts"
     ]
   },

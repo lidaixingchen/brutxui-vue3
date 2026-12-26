@@ -4,10 +4,6 @@ const dateLabelFallback = {
     'zh-CN': '为 undefined 或 null 时读取 datePicker.placeholder，简体中文文案为“请选择日期”。',
     en: 'When undefined or null, uses datePicker.placeholder, whose English text is “Pick a date”.',
 }
-const dateTriggerNameFallback = {
-    'zh-CN': '若 ariaLabel 和 ariaLabelledby 均未设置，且未由关联原生 Label 命名，触发按钮的 title 使用 datePicker.placeholder 的本地化文案作为无障碍名称回退；浏览器可能显示原生悬停提示。日期面板的本地化回退仍为“请选择日期”。',
-    en: 'When ariaLabel and ariaLabelledby are unset and no associated native label names the trigger, its title uses the localized datePicker.placeholder as the accessible-name fallback; the browser may show its native tooltip. The date panel keeps its localized fallback name.',
-}
 const rangeLabelFallback = {
     'zh-CN': '为 undefined 或 null 时读取 datePicker.rangeLabel，简体中文文案为“日期范围”。',
     en: 'When undefined or null, uses datePicker.rangeLabel, whose English text is “Date range”.',
@@ -15,10 +11,6 @@ const rangeLabelFallback = {
 const dateTimeLabelFallback = {
     'zh-CN': '为 undefined 或 null 时读取 datePicker.dateTimePlaceholder，简体中文文案为“选择日期时间”。',
     en: 'When undefined or null, uses datePicker.dateTimePlaceholder, whose English text is “Select date and time”.',
-}
-const dateTimeTriggerNameFallback = {
-    'zh-CN': '若 ariaLabel 和 ariaLabelledby 均未设置，且未由关联原生 Label 命名，触发按钮的 title 使用 datePicker.dateTimePlaceholder 的本地化文案作为无障碍名称回退；浏览器可能显示原生悬停提示。日期时间面板的本地化回退仍为“选择日期时间”。',
-    en: 'When ariaLabel and ariaLabelledby are unset and no associated native label names the trigger, its title uses the localized datePicker.dateTimePlaceholder as the accessible-name fallback; the browser may show its native tooltip. The datetime panel keeps its localized fallback name.',
 }
 const timeLabelFallback = {
     'zh-CN': '为 undefined 或 null 时读取 datePicker.timePlaceholder，简体中文文案为“选择时间”。',
@@ -38,6 +30,18 @@ const yearLabelFallback = {
 }
 
 const triggerProps = {
+    ariaLabelledby: {
+        zh: '通过元素 ID 为触发器和弹出面板提供名称，优先于 `ariaLabel`。',
+        en: 'Names the trigger and popup panel by element ID. Takes precedence over `ariaLabel`.',
+    },
+    ariaLabel: {
+        zh: '为触发器和弹出面板提供显式名称，优先于关联的原生标签。',
+        en: 'Sets an explicit name for the trigger and popup panel, taking precedence over associated native labels.',
+        fallback: {
+            'zh-CN': '未指定名称时读取关联的原生标签。缺少标签时使用对应选择器的本地化名称，触发器通过 title 提供该回退值。',
+            en: 'Uses associated native labels when the name is omitted. Without a label, the trigger title provides the localized name for this picker.',
+        },
+    },
     size: {
         zh: '控制日期触发按钮的高度、内边距及图标尺寸。',
         en: 'Controls the date trigger height, padding, and icon dimensions.',
@@ -227,8 +231,6 @@ const content = {
                 placeholder: { zh: '没有可显示日期时呈现在触发按钮中的占位文本。', en: 'Placeholder text in the trigger when there is no date to display.', fallback: dateLabelFallback },
                 shortcuts: { zh: '日期面板中的快捷选项；每项提供显示标签和 Date 值或返回 Date 的函数。范围外的固定值会禁用，动态值越界时会提示可选范围。', en: 'Shortcut options in the date panel. Each supplies a label and a Date or function returning a Date. Out-of-range fixed values are disabled, and out-of-range function results show the allowed date range.' },
                 name: { zh: '原生表单字段名。提供后创建隐藏字段，以 YYYY-MM-DD 提交日期；空值提交空字符串，禁用时不提交。', en: 'The native form field name. When provided, a hidden field submits the date as YYYY-MM-DD, an empty string for an empty value, and nothing when disabled.' },
-                ariaLabel: { zh: '显式设置日期触发按钮和日期面板的无障碍名称；触发器优先级低于 `ariaLabelledby`，高于关联原生 Label。', en: 'Explicitly sets the accessible name of the date trigger and panel. For the trigger, it follows `ariaLabelledby` and takes precedence over an associated native label.', fallback: dateTriggerNameFallback },
-                ariaLabelledby: { zh: '通过元素 ID 引用日期触发按钮的无障碍名称，优先于 `ariaLabel`；此属性只作用于触发按钮，面板名称仍由 `ariaLabel` 或本地化文案提供。', en: 'References the date trigger accessible name by element ID and takes precedence over `ariaLabel`. It applies only to the trigger; the panel name still comes from `ariaLabel` or its localized fallback.' },
             },
             events: pickerEvents,
             exposes: pickerExposes,
@@ -274,7 +276,6 @@ const content = {
                 displayFormat: { ...triggerProps.displayFormat, zh: '分别格式化起始和结束日期，支持 YYYY、YY、MM、DD、HH、mm、ss 和 WW；不改变 DateRange 绑定值。WW 遵循 ISO 周数与周所属年份规则。', en: 'Formats the start and end dates separately with YYYY, YY, MM, DD, HH, mm, ss, and WW, while preserving the DateRange value. WW follows ISO week-number and week-year rules.' },
                 disabled: { zh: '禁用范围选择触发按钮并隐藏触发器清除按钮。', en: 'Disables the range trigger and hides its clear button.' },
                 name: { zh: '传给范围触发按钮的原生 name 属性；此组件不创建用于提交日期范围的隐藏字段。', en: 'The native name attribute passed to the range trigger button. This component does not create a hidden field for submitting the date range.' },
-                ariaLabel: { zh: '范围触发按钮和范围面板的无障碍名称，与占位文本独立配置。', en: 'The accessible name of the range trigger and panel, configured separately from placeholder text.', fallback: rangeLabelFallback },
             },
             events: {
                 ...popupEvents,
@@ -309,8 +310,6 @@ const content = {
                 displayFormat: { ...triggerProps.displayFormat, fallback: { 'zh-CN': '为 undefined 或 null 时，showSeconds 为真使用 YYYY-MM-DD HH:mm:ss，否则使用 YYYY-MM-DD HH:mm。', en: 'When undefined or null, uses YYYY-MM-DD HH:mm:ss when showSeconds is true, or YYYY-MM-DD HH:mm otherwise.' } },
                 clearable: { zh: '显示面板清除按钮；有值且未禁用、未只读时也显示触发器清除按钮。面板确认按钮始终显示。', en: 'Shows the panel Clear button and, when a value exists and the trigger is neither disabled nor read-only, its clear button. The panel Confirm button is always shown.' },
                 name: { zh: '原生隐藏表单字段名；按 showSeconds 提交 YYYY-MM-DD HH:mm 或 YYYY-MM-DD HH:mm:ss，与 displayFormat 独立。空值提交空字符串，禁用时不提交。', en: 'The native hidden form field name. It submits YYYY-MM-DD HH:mm or YYYY-MM-DD HH:mm:ss according to showSeconds, independently of displayFormat. Empty values submit an empty string; disabled fields are omitted.' },
-                ariaLabel: { zh: '显式设置日期时间触发按钮和弹出面板的无障碍名称；触发器优先级低于 `ariaLabelledby`，高于关联原生 Label。', en: 'Explicitly sets the accessible name of the datetime trigger and popup panel. For the trigger, it follows `ariaLabelledby` and takes precedence over an associated native label.', fallback: dateTimeTriggerNameFallback },
-                ariaLabelledby: { zh: '通过元素 ID 引用日期时间触发按钮的无障碍名称，优先于 `ariaLabel`；此属性只作用于触发按钮，面板名称仍由 `ariaLabel` 或本地化文案提供。', en: 'References the datetime trigger accessible name by element ID and takes precedence over `ariaLabel`. It applies only to the trigger; the panel name still comes from `ariaLabel` or its localized fallback.' },
             },
             events: pickerEvents,
             exposes: pickerExposes,
@@ -338,7 +337,6 @@ const content = {
                 modelValue: { zh: '用 Date 表示的当前月份，通过 v-model 绑定；选月时从该月第一日生成日期，再按上下界收敛。', en: 'The selected month represented by a Date and bound with v-model. Month selection starts with its first day, then clamps the date to the bounds.' },
                 placeholder: { zh: '没有可显示月份时呈现在触发按钮中的占位文本。', en: 'Placeholder text in the trigger when there is no month to display.', fallback: monthLabelFallback },
                 name: { zh: '原生隐藏表单字段名，以 YYYY-MM 提交月份，与 displayFormat 独立；空值提交空字符串，禁用时不提交。', en: 'The native hidden form field name, submitting the month as YYYY-MM independently of displayFormat. Empty values submit an empty string; disabled fields are omitted.' },
-                ariaLabel: { zh: '月份触发按钮和月份面板的无障碍名称。', en: 'The accessible name of the month trigger and month panel.', fallback: monthLabelFallback },
             },
             events: pickerEvents,
             exposes: pickerExposes,
@@ -379,7 +377,6 @@ const content = {
                 placeholder: { zh: '没有可显示周次时呈现在触发按钮中的占位文本。', en: 'Placeholder text in the trigger when there is no week to display.', fallback: weekLabelFallback },
                 shortcuts: { zh: '周选择快捷项，值可为 Date 或返回 Date 的函数；选中时转换为 weekStartsOn 指定的周起始日。', en: 'Week shortcuts supplied as Dates or functions returning Dates. Selection converts the value to the week start specified by weekStartsOn.' },
                 name: { zh: '原生隐藏表单字段名，以 YYYY-MM-DD 提交当前 Date，与周次显示格式独立；空值提交空字符串，禁用时不提交。', en: 'The native hidden form field name, submitting the current Date as YYYY-MM-DD independently of the week display format. Empty values submit an empty string; disabled fields are omitted.' },
-                ariaLabel: { zh: '周选择触发按钮和周选择面板的无障碍名称。', en: 'The accessible name of the week trigger and week panel.', fallback: weekLabelFallback },
             },
             events: pickerEvents,
             exposes: pickerExposes,
@@ -406,7 +403,6 @@ const content = {
                 modelValue: { zh: '用 Date 表示的当前年份，通过 v-model 绑定；选择年份时保留已有值的月日，空值以当天月日为基准，闰日会收敛至有效日期。', en: 'The selected year represented by a Date and bound with v-model. Year selection preserves the existing month and day or uses today when empty, adjusting a leap day to a valid date.' },
                 placeholder: { zh: '没有可显示年份时呈现在触发按钮中的占位文本。', en: 'Placeholder text in the trigger when there is no year to display.', fallback: yearLabelFallback },
                 name: { zh: '原生隐藏表单字段名，以 YYYY 提交年份，与 displayFormat 独立；空值提交空字符串，禁用时不提交。', en: 'The native hidden form field name, submitting the year as YYYY independently of displayFormat. Empty values submit an empty string; disabled fields are omitted.' },
-                ariaLabel: { zh: '年份触发按钮和年份面板的无障碍名称。', en: 'The accessible name of the year trigger and year panel.', fallback: yearLabelFallback },
             },
             events: pickerEvents,
             exposes: pickerExposes,

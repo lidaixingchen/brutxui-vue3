@@ -6,7 +6,20 @@ interface PanelName {
     'aria-labelledby'?: string
 }
 
-// 组合框的值与名称相互独立，弹层直接关联命名来源，避免引用触发器时读到选中值。
+interface TriggerNameSource {
+    ariaLabel?: string
+    ariaLabelledby?: string
+}
+
+// title 作为最后一级回退，保留关联原生标签对控件的命名。
+export function resolveSelectionTriggerName(source: TriggerNameSource, fallback: string) {
+    const reference = source.ariaLabelledby?.trim()
+    if (reference) return { 'aria-labelledby': reference }
+    const label = source.ariaLabel?.trim()
+    return label ? { 'aria-label': label } : { title: fallback }
+}
+
+// 外部标签需关联到名称来源，避免二次引用时读到选中值。
 function readName(trigger: HTMLElement, labels: HTMLLabelElement[]): PanelName | undefined {
     const labelledby = trigger.getAttribute('aria-labelledby')?.trim()
     if (labelledby) return { 'aria-labelledby': labelledby }

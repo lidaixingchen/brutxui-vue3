@@ -14,6 +14,7 @@ export interface DatePickerBaseProps {
     name?: string
     id?: string
     ariaLabel?: string
+    ariaLabelledby?: string
     class?: string
 }
 
@@ -34,7 +35,6 @@ export interface DatePickerProps extends DatePickerOpenProps {
     modelValue?: Date | null
     placeholder?: string
     shortcuts?: DatePickerShortcut[]
-    ariaLabelledby?: string
 }
 
 export interface DatePickerEmits extends DatePickerOpenEmits {
@@ -76,7 +76,6 @@ export interface DateTimePickerProps extends DatePickerOpenProps {
     timeStep?: { hour?: number; minute?: number; second?: number }
     placeholder?: string
     shortcuts?: DatePickerShortcut[]
-    ariaLabelledby?: string
 }
 
 export interface DateTimePickerEmits extends DatePickerOpenEmits {

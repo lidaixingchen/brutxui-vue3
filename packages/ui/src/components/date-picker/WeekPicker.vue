@@ -27,6 +27,7 @@ const props = withDefaults(defineProps<WeekPickerProps>(), {
     name: undefined,
     id: undefined,
     ariaLabel: undefined,
+    ariaLabelledby: undefined,
     class: undefined,
 })
 
@@ -35,7 +36,7 @@ const emit = defineEmits<WeekPickerEmits>()
 const { t } = useLocale()
 
 const resolvedPlaceholder = computed(() => props.placeholder ?? t('datePicker.weekPlaceholder'))
-const resolvedAriaLabel = computed(() => props.ariaLabel ?? t('datePicker.weekPlaceholder'))
+const fallbackLabel = computed(() => t('datePicker.weekPlaceholder'))
 
 // 原生表单集成：name 经 hidden input 随表单提交（ISO 日期序列化）；
 // 空值提交空串、disabled 不参与提交
@@ -74,13 +75,13 @@ defineExpose({ open })
         <DatePickerTrigger
             :field="props"
             :has-value="!!modelValue"
-            :aria-label="resolvedAriaLabel"
+            :fallback-label="fallbackLabel"
             @keydown="handleTriggerKeydown"
             @clear="handleClearClick"
         >
             {{ formattedDisplay || resolvedPlaceholder }}
         </DatePickerTrigger>
-        <DatePickerContent :title="resolvedAriaLabel">
+        <DatePickerContent :fallback-label="fallbackLabel">
             <WeekPickerPanel
                 :model-value="displayValue"
                 :week-starts-on="weekStartsOn"

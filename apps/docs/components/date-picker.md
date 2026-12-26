@@ -44,7 +44,7 @@ const date = ref(null)
 
 ### 触发器无障碍名称
 
-`DatePicker` 和 `DateTimePicker` 的触发按钮按 `ariaLabelledby`、显式 `ariaLabel`、关联的原生 `<label>`、本地化 `title` 回退的顺序确定名称。未设置两个 ARIA 名称属性时，`title` 使用对应的本地化名称；没有原生 Label 时，它可作为无障碍名称，浏览器也可能显示原生悬停提示。关联 Label 仍是名称来源。可见占位文本与日期值不参与回退名称。`ariaLabelledby` 只命名触发按钮；`ariaLabel` 同时命名触发按钮和弹出的日期面板。
+日期、日期时间、日期范围、周、月和年选择器的触发按钮与弹出面板共用字段名称。名称依次取自 `ariaLabelledby` 引用的文本、显式 `ariaLabel`、关联的原生 `<label>` 和对应选择器的本地化名称。触发按钮通过 `title` 提供本地化回退，浏览器可能显示悬停提示。选中日期后仍保留字段名称。
 
 ```vue
 <template>

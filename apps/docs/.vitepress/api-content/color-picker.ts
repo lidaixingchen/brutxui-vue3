@@ -22,8 +22,8 @@ const content = {
                 clearable: { zh: '有颜色值且未禁用时显示清除按钮。', en: 'Shows a clear button when a color is selected and the control is enabled.' },
                 name: { zh: '表单字段名；设置后渲染隐藏 input 提交当前颜色，禁用时该值不参与表单提交。', en: 'The form field name. When set, a hidden input submits the current color; a disabled control is excluded from form submission.' },
                 id: { zh: '设置触发按钮的原生 HTML `id`。', en: 'Sets the native HTML `id` on the trigger button.' },
-                ariaLabel: { zh: '显式设置触发按钮的无障碍名称，优先于关联的原生 Label，并低于 `ariaLabelledby`。未设置 `ariaLabel` 和 `ariaLabelledby` 时，触发器以本地化文案作为原生 `title` 名称回退；浏览器可能显示原生悬停提示。', en: 'Explicitly sets the trigger accessible name, taking precedence over an associated native label and following `ariaLabelledby`. When both `ariaLabel` and `ariaLabelledby` are unset, the trigger uses a localized native `title` as its name fallback; the browser may show its native tooltip.' },
-                ariaLabelledby: { zh: '通过元素 ID 引用触发按钮的无障碍名称，优先于 `ariaLabel`；此属性仅作用于触发按钮。', en: 'References the trigger accessible name by element ID and takes precedence over `ariaLabel`. This prop applies only to the trigger.' },
+                ariaLabel: { zh: '显式设置触发按钮与弹出面板的无障碍名称，优先于关联的原生 Label，并低于 `ariaLabelledby`。未设置 `ariaLabel` 和 `ariaLabelledby` 时，触发器以本地化文案作为原生 `title` 名称回退；浏览器可能显示原生悬停提示。', en: 'Explicitly names the trigger and popup panel, taking precedence over an associated native label and following `ariaLabelledby`. When both `ariaLabel` and `ariaLabelledby` are unset, the trigger uses a localized native `title` as its name fallback; the browser may show its native tooltip.' },
+                ariaLabelledby: { zh: '通过元素 ID 为触发按钮与弹出面板提供名称，优先于 `ariaLabel`。', en: 'Names the trigger and popup panel by element ID. Takes precedence over `ariaLabel`.' },
                 class: { zh: '追加到颜色选择器触发按钮的 CSS 类，支持 `ClassValue` 的数组和对象形式。', en: 'CSS classes added to the color picker trigger. Supports array and object forms accepted by `ClassValue`.' },
             },
             events: {

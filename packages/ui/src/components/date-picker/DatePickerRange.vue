@@ -27,6 +27,7 @@ const props = withDefaults(defineProps<DatePickerRangeProps>(), {
     name: undefined,
     id: undefined,
     ariaLabel: undefined,
+    ariaLabelledby: undefined,
     class: undefined,
 })
 
@@ -37,8 +38,7 @@ const { t } = useLocale()
 const resolvedStartPlaceholder = computed(() => props.startPlaceholder ?? t('datePicker.startPlaceholder'))
 const resolvedEndPlaceholder = computed(() => props.endPlaceholder ?? t('datePicker.endPlaceholder'))
 const resolvedSeparator = computed(() => props.separator ?? t('datePicker.separator'))
-// 控件可访问名称与 placeholder 提示分离（placeholder 是示例文本，非控件名）
-const resolvedAriaLabel = computed(() => props.ariaLabel ?? t('datePicker.rangeLabel'))
+const fallbackLabel = computed(() => t('datePicker.rangeLabel'))
 
 const {
     open,
@@ -79,7 +79,7 @@ const hasValue = computed(() => Boolean(props.modelValue && props.modelValue.len
             :field="props"
             :has-value="hasValue"
             multiline
-            :aria-label="resolvedAriaLabel"
+            :fallback-label="fallbackLabel"
             @keydown="handleTriggerKeydown"
             @clear="handleClearClick"
         >
@@ -93,7 +93,7 @@ const hasValue = computed(() => Boolean(props.modelValue && props.modelValue.len
                 </span>
             </span>
         </DatePickerTrigger>
-        <DatePickerContent :title="resolvedAriaLabel">
+        <DatePickerContent :fallback-label="fallbackLabel">
             <DatePickerRangePanel
                 :model-value="displayValue"
                 :min-date="minDate"

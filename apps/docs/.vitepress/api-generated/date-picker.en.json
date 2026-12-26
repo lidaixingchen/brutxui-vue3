@@ -25,7 +25,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 34
+            "line": 35
           },
           "origin": "declared",
           "required": false,
@@ -57,7 +57,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 35
+            "line": 36
           },
           "origin": "declared",
           "required": false,
@@ -96,7 +96,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 36
+            "line": 37
           },
           "origin": "declared",
           "required": false,
@@ -116,38 +116,6 @@
           }
         },
         {
-          "id": "api-component_3Adate_2Dpicker_2FDatePicker-props-ariaLabelledby",
-          "name": "ariaLabelledby",
-          "kind": "props",
-          "type": {
-            "text": "string | undefined",
-            "literals": [],
-            "references": []
-          },
-          "description": "References the date trigger accessible name by element ID and takes precedence over `ariaLabel`. It applies only to the trigger; the panel name still comes from `ariaLabel` or its localized fallback.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 37
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "value",
-              "text": "undefined",
-              "source": {
-                "file": "packages/ui/src/components/date-picker/DatePicker.vue"
-              }
-            },
-            "resolution": {
-              "kind": "resolved",
-              "text": "undefined"
-            }
-          }
-        },
-        {
           "id": "api-component_3Adate_2Dpicker_2FDatePicker-props-open",
           "name": "open",
           "kind": "props",
@@ -163,7 +131,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 26
+            "line": 27
           },
           "origin": "declared",
           "required": false,
@@ -529,7 +497,7 @@
             "literals": [],
             "references": []
           },
-          "description": "Explicitly sets the accessible name of the date trigger and panel. For the trigger, it follows `ariaLabelledby` and takes precedence over an associated native label.",
+          "description": "Sets an explicit name for the trigger and popup panel, taking precedence over associated native labels.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
@@ -550,7 +518,39 @@
               "kind": "resolved",
               "text": "undefined"
             },
-            "fallback": "When ariaLabel and ariaLabelledby are unset and no associated native label names the trigger, its title uses the localized datePicker.placeholder as the accessible-name fallback; the browser may show its native tooltip. The date panel keeps its localized fallback name."
+            "fallback": "Uses associated native labels when the name is omitted. Without a label, the trigger title provides the localized name for this picker."
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FDatePicker-props-ariaLabelledby",
+          "name": "ariaLabelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Names the trigger and popup panel by element ID. Takes precedence over `ariaLabel`.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/types.ts",
+            "line": 17
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/date-picker/DatePicker.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
           }
         },
         {
@@ -566,7 +566,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 17
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -1642,7 +1642,7 @@
             "literals": [],
             "references": []
           },
-          "description": "The accessible name of the range trigger and panel, configured separately from placeholder text.",
+          "description": "Sets an explicit name for the trigger and popup panel, taking precedence over associated native labels.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
@@ -1663,7 +1663,39 @@
               "kind": "resolved",
               "text": "undefined"
             },
-            "fallback": "When undefined or null, uses datePicker.rangeLabel, whose English text is “Date range”."
+            "fallback": "Uses associated native labels when the name is omitted. Without a label, the trigger title provides the localized name for this picker."
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FDatePickerRange-props-ariaLabelledby",
+          "name": "ariaLabelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Names the trigger and popup panel by element ID. Takes precedence over `ariaLabel`.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/types.ts",
+            "line": 17
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/date-picker/DatePickerRange.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
           }
         },
         {
@@ -1679,7 +1711,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 17
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -2251,38 +2283,6 @@
           }
         },
         {
-          "id": "api-component_3Adate_2Dpicker_2FDateTimePicker-props-ariaLabelledby",
-          "name": "ariaLabelledby",
-          "kind": "props",
-          "type": {
-            "text": "string | undefined",
-            "literals": [],
-            "references": []
-          },
-          "description": "References the datetime trigger accessible name by element ID and takes precedence over `ariaLabel`. It applies only to the trigger; the panel name still comes from `ariaLabel` or its localized fallback.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 79
-          },
-          "origin": "declared",
-          "required": false,
-          "nullable": false,
-          "default": {
-            "declaration": {
-              "kind": "value",
-              "text": "undefined",
-              "source": {
-                "file": "packages/ui/src/components/date-picker/DateTimePicker.vue"
-              }
-            },
-            "resolution": {
-              "kind": "resolved",
-              "text": "undefined"
-            }
-          }
-        },
-        {
           "id": "api-component_3Adate_2Dpicker_2FDateTimePicker-props-open",
           "name": "open",
           "kind": "props",
@@ -2298,7 +2298,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 26
+            "line": 27
           },
           "origin": "declared",
           "required": false,
@@ -2665,7 +2665,7 @@
             "literals": [],
             "references": []
           },
-          "description": "Explicitly sets the accessible name of the datetime trigger and popup panel. For the trigger, it follows `ariaLabelledby` and takes precedence over an associated native label.",
+          "description": "Sets an explicit name for the trigger and popup panel, taking precedence over associated native labels.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
@@ -2686,7 +2686,39 @@
               "kind": "resolved",
               "text": "undefined"
             },
-            "fallback": "When ariaLabel and ariaLabelledby are unset and no associated native label names the trigger, its title uses the localized datePicker.dateTimePlaceholder as the accessible-name fallback; the browser may show its native tooltip. The datetime panel keeps its localized fallback name."
+            "fallback": "Uses associated native labels when the name is omitted. Without a label, the trigger title provides the localized name for this picker."
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FDateTimePicker-props-ariaLabelledby",
+          "name": "ariaLabelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Names the trigger and popup panel by element ID. Takes precedence over `ariaLabel`.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/types.ts",
+            "line": 17
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/date-picker/DateTimePicker.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
           }
         },
         {
@@ -2702,7 +2734,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 17
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -3194,7 +3226,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 108
+            "line": 107
           },
           "origin": "declared",
           "required": false,
@@ -3226,7 +3258,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 109
+            "line": 108
           },
           "origin": "declared",
           "required": false,
@@ -3262,7 +3294,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 26
+            "line": 27
           },
           "origin": "declared",
           "required": false,
@@ -3628,7 +3660,7 @@
             "literals": [],
             "references": []
           },
-          "description": "The accessible name of the month trigger and month panel.",
+          "description": "Sets an explicit name for the trigger and popup panel, taking precedence over associated native labels.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
@@ -3649,7 +3681,39 @@
               "kind": "resolved",
               "text": "undefined"
             },
-            "fallback": "When undefined or null, uses datePicker.monthPlaceholder, whose English text is “Select month”."
+            "fallback": "Uses associated native labels when the name is omitted. Without a label, the trigger title provides the localized name for this picker."
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FMonthPicker-props-ariaLabelledby",
+          "name": "ariaLabelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Names the trigger and popup panel by element ID. Takes precedence over `ariaLabel`.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/types.ts",
+            "line": 17
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/date-picker/MonthPicker.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
           }
         },
         {
@@ -3665,7 +3729,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 17
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -4284,7 +4348,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 92
+            "line": 91
           },
           "origin": "declared",
           "required": false,
@@ -4319,7 +4383,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 93
+            "line": 92
           },
           "origin": "declared",
           "required": false,
@@ -4351,7 +4415,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 94
+            "line": 93
           },
           "origin": "declared",
           "required": false,
@@ -4390,7 +4454,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 95
+            "line": 94
           },
           "origin": "declared",
           "required": false,
@@ -4425,7 +4489,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 26
+            "line": 27
           },
           "origin": "declared",
           "required": false,
@@ -4791,7 +4855,7 @@
             "literals": [],
             "references": []
           },
-          "description": "The accessible name of the week trigger and week panel.",
+          "description": "Sets an explicit name for the trigger and popup panel, taking precedence over associated native labels.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
@@ -4812,7 +4876,39 @@
               "kind": "resolved",
               "text": "undefined"
             },
-            "fallback": "When undefined or null, uses datePicker.weekPlaceholder, whose English text is “Select week”."
+            "fallback": "Uses associated native labels when the name is omitted. Without a label, the trigger title provides the localized name for this picker."
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FWeekPicker-props-ariaLabelledby",
+          "name": "ariaLabelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Names the trigger and popup panel by element ID. Takes precedence over `ariaLabel`.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/types.ts",
+            "line": 17
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/date-picker/WeekPicker.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
           }
         },
         {
@@ -4828,7 +4924,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 17
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -5287,7 +5383,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 122
+            "line": 121
           },
           "origin": "declared",
           "required": false,
@@ -5319,7 +5415,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 123
+            "line": 122
           },
           "origin": "declared",
           "required": false,
@@ -5355,7 +5451,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 26
+            "line": 27
           },
           "origin": "declared",
           "required": false,
@@ -5721,7 +5817,7 @@
             "literals": [],
             "references": []
           },
-          "description": "The accessible name of the year trigger and year panel.",
+          "description": "Sets an explicit name for the trigger and popup panel, taking precedence over associated native labels.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
@@ -5742,7 +5838,39 @@
               "kind": "resolved",
               "text": "undefined"
             },
-            "fallback": "When undefined or null, uses datePicker.yearPlaceholder, whose English text is “Select year”."
+            "fallback": "Uses associated native labels when the name is omitted. Without a label, the trigger title provides the localized name for this picker."
+          }
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FYearPicker-props-ariaLabelledby",
+          "name": "ariaLabelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Names the trigger and popup panel by element ID. Takes precedence over `ariaLabel`.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/types.ts",
+            "line": 17
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/date-picker/YearPicker.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
           }
         },
         {
@@ -5758,7 +5886,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/types.ts",
-            "line": 17
+            "line": 18
           },
           "origin": "declared",
           "required": false,

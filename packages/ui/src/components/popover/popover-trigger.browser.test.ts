@@ -27,26 +27,40 @@ async function expectNamedDialog(trigger: HTMLElement, name: string) {
 }
 
 describe.each(PICKERS)('%s 弹层名称', (_name, component) => {
-    it('关联实际触发器并跟随公开 id 属性更新', async () => {
+    it('保留字段名称并在触发器 id 更新后持续指向同一面板', async () => {
         const id = ref<string>()
-        const name = '选择日期或颜色'
+        const name = ref('发货设置')
+        const date = new Date('2025-04-02T12:00:00')
+        const modelValue = component === ColorPicker ? '#ee1111' : component === DatePickerRange ? [date, date] : date
         const wrapper = mount(defineComponent({
-            setup: () => () => h(component, { id: id.value, 'aria-label': name }),
+            setup: () => () => h(component, { id: id.value, 'aria-label': name.value, modelValue }),
         }))
         try {
             const trigger = wrapper.element.querySelector<HTMLButtonElement>('[role="combobox"]')!
             const generatedId = trigger.id
             expect(generatedId).not.toBe('')
             await userEvent.click(trigger)
-            await expectNamedDialog(trigger, name)
+            const dialog = page.getByRole('dialog')
+            await expect.element(dialog).toBeVisible()
+            const panel = dialog.element()
+            async function checkAssociation() {
+                await expect.element(trigger).toHaveAccessibleName(name.value)
+                await expect.element(dialog).toHaveAccessibleName(name.value)
+                await expect.element(dialog).toHaveAttribute('aria-label', name.value)
+                expect(panel.getAttribute('aria-labelledby')).toBeNull()
+                expect(document.getElementById(trigger.id)).toBe(trigger)
+                expect(document.getElementById(trigger.getAttribute('aria-controls')!)).toBe(panel)
+            }
+            await checkAssociation()
 
             id.value = 'custom-picker'
+            name.value = '出库设置'
             await expect.poll(() => trigger.id).toBe('custom-picker')
-            await expectNamedDialog(trigger, name)
+            await checkAssociation()
 
             id.value = undefined
             await expect.poll(() => trigger.id).toBe(generatedId)
-            await expectNamedDialog(trigger, name)
+            await checkAssociation()
         } finally {
             wrapper.unmount()
         }

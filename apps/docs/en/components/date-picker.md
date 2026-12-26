@@ -45,7 +45,7 @@ const date = ref(null)
 
 ### Trigger Accessible Names
 
-`DatePicker` and `DateTimePicker` triggers resolve their names in this order: `ariaLabelledby`, explicit `ariaLabel`, an associated native `<label>`, then the localized `title` fallback. When both ARIA name props are unset, `title` uses the localized name for that picker. It can supply the accessible name when no native label is associated, and the browser may show its native tooltip. An associated label remains the name source. The visible placeholder and date value are separate from the fallback name. `ariaLabelledby` names only the trigger; `ariaLabel` also names the trigger and popup date panel.
+Date, date and time, range, week, month, and year pickers share the field name between the trigger and the popup panel. They use the first available name from `ariaLabelledby`, `ariaLabel`, associated native `<label>` elements, and the localized name for the picker. The trigger provides the localized fallback through `title`, which may also appear as a browser tooltip. Selecting a date keeps the field name.
 
 ```vue
 <template>

@@ -35,16 +35,7 @@ const emit = defineEmits<DatePickerEmits>()
 const { t } = useLocale()
 
 const resolvedPlaceholder = computed(() => props.placeholder ?? t('datePicker.placeholder'))
-const resolvedAriaLabelledby = computed(() => props.ariaLabelledby?.trim() || undefined)
-const resolvedAriaLabel = computed(() => resolvedAriaLabelledby.value
-    ? undefined
-    : props.ariaLabel?.trim() || undefined
-)
-const resolvedTitle = computed(() => resolvedAriaLabel.value || resolvedAriaLabelledby.value
-    ? undefined
-    : t('datePicker.placeholder')
-)
-const resolvedPanelAriaLabel = computed(() => props.ariaLabel?.trim() || t('datePicker.placeholder'))
+const fallbackLabel = computed(() => t('datePicker.placeholder'))
 
 const {
     open,
@@ -84,15 +75,13 @@ defineExpose({ open })
         <DatePickerTrigger
             :field="props"
             :has-value="!!modelValue"
-            :aria-labelledby="resolvedAriaLabelledby"
-            :title="resolvedTitle"
-            :aria-label="resolvedAriaLabel"
+            :fallback-label="fallbackLabel"
             @keydown="handleTriggerKeydown"
             @clear="handleClearClick"
         >
             {{ formattedDisplay || resolvedPlaceholder }}
         </DatePickerTrigger>
-        <DatePickerContent :title="resolvedPanelAriaLabel" :aria-labelledby="resolvedAriaLabelledby">
+        <DatePickerContent :fallback-label="fallbackLabel">
             <DatePickerPanel
                 :model-value="displayValue"
                 :min-date="minDate"

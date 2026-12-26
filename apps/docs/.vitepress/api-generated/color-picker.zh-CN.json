@@ -26,7 +26,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/color-picker/ColorPicker.vue",
-            "line": 22
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -63,7 +63,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/color-picker/ColorPicker.vue",
-            "line": 23
+            "line": 24
           },
           "origin": "declared",
           "required": false,
@@ -593,7 +593,7 @@
             "literals": [],
             "references": []
           },
-          "description": "显式设置触发按钮的无障碍名称，优先于关联的原生 Label，并低于 `ariaLabelledby`。未设置 `ariaLabel` 和 `ariaLabelledby` 时，触发器以本地化文案作为原生 `title` 名称回退；浏览器可能显示原生悬停提示。",
+          "description": "显式设置触发按钮与弹出面板的无障碍名称，优先于关联的原生 Label，并低于 `ariaLabelledby`。未设置 `ariaLabel` 和 `ariaLabelledby` 时，触发器以本地化文案作为原生 `title` 名称回退；浏览器可能显示原生悬停提示。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/color-picker/types.ts",
@@ -625,7 +625,7 @@
             "literals": [],
             "references": []
           },
-          "description": "通过元素 ID 引用触发按钮的无障碍名称，优先于 `ariaLabel`；此属性仅作用于触发按钮。",
+          "description": "通过元素 ID 为触发按钮与弹出面板提供名称，优先于 `ariaLabel`。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/color-picker/types.ts",

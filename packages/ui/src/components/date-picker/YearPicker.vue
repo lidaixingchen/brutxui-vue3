@@ -25,6 +25,7 @@ const props = withDefaults(defineProps<YearPickerProps>(), {
     name: undefined,
     id: undefined,
     ariaLabel: undefined,
+    ariaLabelledby: undefined,
     class: undefined,
 })
 
@@ -33,7 +34,7 @@ const emit = defineEmits<YearPickerEmits>()
 const { t } = useLocale()
 
 const resolvedPlaceholder = computed(() => props.placeholder ?? t('datePicker.yearPlaceholder'))
-const resolvedAriaLabel = computed(() => props.ariaLabel ?? t('datePicker.yearPlaceholder'))
+const fallbackLabel = computed(() => t('datePicker.yearPlaceholder'))
 
 // 原生表单集成：name 经 hidden input 随表单提交；
 // 年选择语义是 YYYY（月/日分量来自选中当天的任意日期，不稳定，不纳入提交值）
@@ -72,13 +73,13 @@ defineExpose({ open })
         <DatePickerTrigger
             :field="props"
             :has-value="!!modelValue"
-            :aria-label="resolvedAriaLabel"
+            :fallback-label="fallbackLabel"
             @keydown="handleTriggerKeydown"
             @clear="handleClearClick"
         >
             {{ formattedDisplay || resolvedPlaceholder }}
         </DatePickerTrigger>
-        <DatePickerContent kind="grid" :title="resolvedAriaLabel">
+        <DatePickerContent kind="grid" :fallback-label="fallbackLabel">
             <YearPickerPanel
                 :model-value="displayValue"
                 :min-date="minDate"
