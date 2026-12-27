@@ -19,10 +19,12 @@ const localeProvide = { global: { provide: { [LOCALE_INJECTION_KEY]: en } } }
 describe('Command', () => {
     it('renders with default classes', () => {
         const wrapper = mount(Command, { ...localeProvide })
-        expect(wrapper.classes()).toContain('flex')
+        expect(wrapper.classes()).toContain('grid')
+        const content = wrapper.get('[class~="@container/command"]')
+        expect(content.classes()).toContain('flex')
         expect(wrapper.classes()).toContain('h-full')
         expect(wrapper.classes()).toContain('w-full')
-        expect(wrapper.classes()).toContain('flex-col')
+        expect(content.classes()).toContain('flex-col')
         expect(wrapper.classes()).toContain('overflow-hidden')
         expect(wrapper.classes()).toContain('bg-brutal-bg')
         expect(wrapper.classes()).toContain('text-brutal-fg')

@@ -563,7 +563,7 @@ onBeforeUnmount(() => {
     }
 })
 
-const containerClasses = computed(() => cn('w-full', props.class))
+const containerClasses = computed(() => cn('w-full min-w-0', props.class))
 const slots = useSlots()
 const containerRef = ref<HTMLDivElement | null>(null)
 const triggerControlSelector = 'button, input[type="file"], [role="button"], [tabindex]'

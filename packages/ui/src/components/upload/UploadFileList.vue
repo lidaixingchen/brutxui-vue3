@@ -42,7 +42,7 @@ watch(() => props.files.map(file => file.id), (ids) => {
 
 const containerClasses = computed(() =>
     cn(
-        'mt-4',
+        'mt-4 min-w-0',
         props.listType === 'picture-card' ? 'flex flex-wrap gap-2' : 'space-y-2',
         props.class,
     )

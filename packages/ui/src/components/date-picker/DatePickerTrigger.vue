@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick } from 'vue'
+import { queryContainerGrid } from '@/lib/container-classes'
 import { Calendar as CalendarIcon, ChevronDown } from '@lucide/vue'
 import { injectPopoverRootContext } from 'reka-ui'
 import { useLocale } from '@/composables/useLocale'
@@ -72,29 +73,31 @@ function clear(event: MouseEvent) {
 </script>
 
 <template>
-    <div :class="controlClasses">
-        <PopoverTrigger
-            :id="field.id"
-            :name="field.name"
-            type="button"
-            role="combobox"
-            v-bind="triggerName"
-            :disabled="field.disabled"
-            :aria-disabled="field.readonly || undefined"
-            :class="triggerClasses"
-            @keydown="emit('keydown', $event)"
-        >
-            <CalendarIcon :class="calendarClasses" aria-hidden="true" />
-            <span :class="labelClasses"><slot /></span>
-            <ChevronDown class="opacity-60 stroke-3" :class="[clearableIndicatorClasses, smallIconClasses]" aria-hidden="true" />
-        </PopoverTrigger>
-        <SelectionClearButton
-            v-if="showClear"
-            :class="datePickerClearButtonClasses"
-            :icon-class="smallIconClasses"
-            :aria-label="t('datePicker.clear')"
-            @pointerdown.stop
-            @click="clear"
-        />
+    <div :class="queryContainerGrid">
+        <div :class="controlClasses">
+            <PopoverTrigger
+                :id="field.id"
+                :name="field.name"
+                type="button"
+                role="combobox"
+                v-bind="triggerName"
+                :disabled="field.disabled"
+                :aria-disabled="field.readonly || undefined"
+                :class="triggerClasses"
+                @keydown="emit('keydown', $event)"
+            >
+                <CalendarIcon :class="calendarClasses" aria-hidden="true" />
+                <span :class="labelClasses"><slot /></span>
+                <ChevronDown class="opacity-60 stroke-3" :class="[clearableIndicatorClasses, smallIconClasses]" aria-hidden="true" />
+            </PopoverTrigger>
+            <SelectionClearButton
+                v-if="showClear"
+                :class="datePickerClearButtonClasses"
+                :icon-class="smallIconClasses"
+                :aria-label="t('datePicker.clear')"
+                @pointerdown.stop
+                @click="clear"
+            />
+        </div>
     </div>
 </template>

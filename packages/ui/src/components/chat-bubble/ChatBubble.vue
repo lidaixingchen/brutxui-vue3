@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch, type Component } from 'vue';
+import { queryContainerGrid } from '@/lib/container-classes';
 import { type VariantProps } from 'class-variance-authority';
 import { Check, CheckCheck, AlertCircle, Loader2 } from '@lucide/vue';
 import { cn } from '@/lib/utils';
@@ -111,43 +112,45 @@ const statusIconClass = computed(() => cn('size-5 shrink-0 rounded-brutal p-0.5'
 </script>
 
 <template>
-    <div :class="wrapperClass">
-        <div
-            v-if="hasAvatar"
-            :class="avatarClass"
-            :title="message.name"
-            aria-hidden="true"
-        >
-            <img
-                v-if="message.avatar && !avatarError"
-                :src="message.avatar"
-                alt=""
-                class="w-full h-full object-cover rounded-brutal"
-                @error="avatarError = true"
-            >
-            <span v-else :class="initialsClass">{{ initials }}</span>
-        </div>
-
-        <div :class="contentWrapperClass">
-            <span v-if="message.name && !isSystem" class="max-w-full wrap-anywhere px-1 text-xs font-bold text-brutal-muted-foreground">
-                {{ message.name }}
-            </span>
-            <div :class="bubbleClass">
-                <slot>{{ message.content }}</slot>
-            </div>
+    <div :class="queryContainerGrid">
+        <div :class="wrapperClass">
             <div
-                v-if="(showTimestamp && formattedTimestamp) || (showStatus && isSent && statusIcon)"
-                class="flex max-w-full flex-wrap items-center gap-1 px-1"
+                v-if="hasAvatar"
+                :class="avatarClass"
+                :title="message.name"
+                aria-hidden="true"
             >
-                <span v-if="showTimestamp && formattedTimestamp" class="min-w-0 wrap-anywhere text-xs font-medium text-brutal-fg">
-                    {{ formattedTimestamp }}
+                <img
+                    v-if="message.avatar && !avatarError"
+                    :src="message.avatar"
+                    alt=""
+                    class="w-full h-full object-cover rounded-brutal"
+                    @error="avatarError = true"
+                >
+                <span v-else :class="initialsClass">{{ initials }}</span>
+            </div>
+
+            <div :class="contentWrapperClass">
+                <span v-if="message.name && !isSystem" class="max-w-full wrap-anywhere px-1 text-xs font-bold text-brutal-muted-foreground">
+                    {{ message.name }}
                 </span>
-                <span v-if="showStatus && isSent && statusIcon" class="inline-flex min-w-0 items-center gap-1">
-                    <component :is="statusIcon" :class="statusIconClass" :aria-label="statusLabel" role="img" />
-                    <span v-if="message.status === 'failed'" aria-hidden="true" class="wrap-anywhere text-xs font-bold text-brutal-fg">
-                        {{ statusLabel }}
+                <div :class="bubbleClass">
+                    <slot>{{ message.content }}</slot>
+                </div>
+                <div
+                    v-if="(showTimestamp && formattedTimestamp) || (showStatus && isSent && statusIcon)"
+                    class="flex max-w-full flex-wrap items-center gap-1 px-1"
+                >
+                    <span v-if="showTimestamp && formattedTimestamp" class="min-w-0 wrap-anywhere text-xs font-medium text-brutal-fg">
+                        {{ formattedTimestamp }}
                     </span>
-                </span>
+                    <span v-if="showStatus && isSent && statusIcon" class="inline-flex min-w-0 items-center gap-1">
+                        <component :is="statusIcon" :class="statusIconClass" :aria-label="statusLabel" role="img" />
+                        <span v-if="message.status === 'failed'" aria-hidden="true" class="wrap-anywhere text-xs font-bold text-brutal-fg">
+                            {{ statusLabel }}
+                        </span>
+                    </span>
+                </div>
             </div>
         </div>
     </div>

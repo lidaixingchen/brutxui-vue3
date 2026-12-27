@@ -1,11 +1,12 @@
 import { cva } from 'class-variance-authority'
+import { queryContainerGrid } from '@/lib/container-classes'
 
 export const CODE_BLOCK_LINE_HEIGHT_REM = 1.4875
 
 // 根容器不设背景：头部（bg-brutal-muted）与正文（bg-brutal-bg）完整铺满容器内部，
 // 根上的背景永不可见且易与正文变体漏改导致配色不一致，交由子层各自声明。
 export const codeBlockRootVariants = cva(
-    '@container/code-block [contain-intrinsic-inline-size:var(--container-lg)] min-w-0 border-3 border-brutal text-brutal-fg rounded-brutal shadow-brutal overflow-hidden'
+    [queryContainerGrid, 'border-3 border-brutal text-brutal-fg rounded-brutal shadow-brutal overflow-hidden']
 )
 
 export const codeBlockHeaderVariants = cva(

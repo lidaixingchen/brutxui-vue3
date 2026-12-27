@@ -1,4 +1,5 @@
 import { cva } from 'class-variance-authority'
+import { fieldContainerSize } from '@/lib/container-classes'
 import { brutalControlMovement, brutalHoverLiftNoX, brutalFieldPress, brutalFieldPressTarget, brutalSelectionContrast } from '@/lib/brutal-interaction-variants'
 import { FOCUS_RING_CLASSES } from '@/lib/utils'
 import { clearableTriggerTransition, clearableIconControlClasses, clearableTriggerClasses } from '@/lib/clearable-trigger-variants'
@@ -7,7 +8,8 @@ import { brutalDestructiveHoverTextClasses } from '@/lib/semantic-text-variants'
 export const datePickerControlVariants = cva(
     [
         clearableIconControlClasses,
-        '@container/date-picker [contain-intrinsic-inline-size:var(--container-3xs)]',
+        fieldContainerSize,
+        '@container/date-picker',
         'group/date-picker gap-y-1 transition-transform duration-150 motion-reduce:transition-none',
     ],
     {

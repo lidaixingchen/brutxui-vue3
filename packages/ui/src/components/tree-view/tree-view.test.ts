@@ -71,8 +71,10 @@ describe('TreeView', () => {
             global: { provide: localeProvide },
         })
         expect(wrapper.classes()).toContain('custom-tree')
-        expect(wrapper.classes()).toContain('flex')
-        expect(wrapper.classes()).toContain('flex-col')
+        expect(wrapper.classes()).toContain('grid')
+        const content = wrapper.get('[class~="@container/tree"]')
+        expect(content.classes()).toContain('flex')
+        expect(content.classes()).toContain('flex-col')
     })
 
     it('emits select event and update:modelValue', async () => {

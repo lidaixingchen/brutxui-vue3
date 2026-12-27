@@ -1,16 +1,27 @@
 import { cva } from 'class-variance-authority'
+import { panelContainerSize, queryContainerGrid } from '@/lib/container-classes'
 import { FOCUS_RING_CLASSES } from '@/lib/utils'
 
 export const uploadFileItemVariants = cva([
-    '@container/upload-item flex min-w-0 max-w-full border-3 border-brutal rounded-brutal bg-brutal-bg',
+    queryContainerGrid,
+    'max-w-full border-3 border-brutal rounded-brutal bg-brutal-bg',
     'transition-colors duration-200 motion-reduce:transition-none',
 ], {
     variants: {
         gallery: {
-            true: 'w-40 flex-col overflow-hidden shadow-brutal-sm',
-            false: '[contain-intrinsic-inline-size:var(--container-sm)] flex-wrap items-center gap-2 p-3',
+            true: 'w-40 overflow-hidden shadow-brutal-sm',
+            false: 'p-3',
         },
         failed: { true: 'border-brutal-destructive' },
+    },
+})
+
+export const uploadFileContentVariants = cva('@container/upload-item flex min-w-0', {
+    variants: {
+        gallery: {
+            true: 'flex-col',
+            false: [panelContainerSize, 'flex-wrap items-center gap-2'],
+        },
     },
 })
 

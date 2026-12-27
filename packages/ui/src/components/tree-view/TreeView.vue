@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, shallowRef, computed, watch, watchEffect, provide, onMounted, onBeforeUnmount, nextTick, type ComputedRef } from 'vue';
+import { panelContainerSize, queryContainerGrid } from '@/lib/container-classes';
 import { getDocument } from '@/lib/env';
 import type { ElementLabelAttributes } from '@/lib/field-attributes';
 import { cn } from '@/lib/utils';
@@ -568,7 +569,7 @@ defineExpose({
     reloadNode,
 });
 
-const rootClass = computed(() => cn('@container/tree flex flex-col gap-0.5', props.class));
+const rootClass = computed(() => cn(queryContainerGrid, props.class));
 </script>
 
 <template>
@@ -578,28 +579,30 @@ const rootClass = computed(() => cn('@container/tree flex flex-col gap-0.5', pro
         role="tree"
         :aria-label="t('treeView.fileTree')"
     >
-        <TreeViewNode
-            v-for="node in localNodes"
-            :key="node.id"
-            :node="node"
-            :selected-id="modelValue"
-            :expanded-ids="expandedIds"
-            :depth="0"
-            :selection-mode="selectionMode"
-            :checked-ids="checkedSet"
-            :disabled="node.disabled ?? false"
-            :highlighted-id="pointerHighlightedId"
-            @toggle="toggleExpand"
-            @select="selectNode"
-            @check="toggleCheck"
-            @focus-prev="handleFocusPrev"
-            @focus-next="handleFocusNext"
-            @focus-parent="handleFocusParent"
-            @focus-first-child="handleFocusFirstChild"
-            @focus-first="handleFocusFirst"
-            @focus-last="handleFocusLast"
-            @pointer-enter="handleNodePointerEnter"
-            @pointer-leave="handleNodePointerLeave"
-        />
+        <div class="@container/tree flex min-w-0 flex-col gap-0.5" :class="panelContainerSize">
+            <TreeViewNode
+                v-for="node in localNodes"
+                :key="node.id"
+                :node="node"
+                :selected-id="modelValue"
+                :expanded-ids="expandedIds"
+                :depth="0"
+                :selection-mode="selectionMode"
+                :checked-ids="checkedSet"
+                :disabled="node.disabled ?? false"
+                :highlighted-id="pointerHighlightedId"
+                @toggle="toggleExpand"
+                @select="selectNode"
+                @check="toggleCheck"
+                @focus-prev="handleFocusPrev"
+                @focus-next="handleFocusNext"
+                @focus-parent="handleFocusParent"
+                @focus-first-child="handleFocusFirstChild"
+                @focus-first="handleFocusFirst"
+                @focus-last="handleFocusLast"
+                @pointer-enter="handleNodePointerEnter"
+                @pointer-leave="handleNodePointerLeave"
+            />
+        </div>
     </div>
 </template>

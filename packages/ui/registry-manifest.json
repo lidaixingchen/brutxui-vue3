@@ -336,6 +336,7 @@
     "directives": [],
     "lib": [
       "avatar-initials-variants.ts",
+      "container-classes.ts",
       "date-value.ts",
       "graphemes.ts"
     ]
@@ -370,6 +371,7 @@
     ],
     "directives": [],
     "lib": [
+      "container-classes.ts",
       "focus-visibility.ts",
       "horizontal-overflow.ts"
     ]
@@ -456,6 +458,7 @@
     "directives": [],
     "lib": [
       "collection-item-variants.ts",
+      "container-classes.ts",
       "env.ts",
       "field-attributes.ts",
       "option-viewport.ts",
@@ -613,6 +616,7 @@
       "calendar-day-variants.ts",
       "calendar-header.ts",
       "clearable-trigger-variants.ts",
+      "container-classes.ts",
       "date-value.ts",
       "date.ts",
       "env.ts",
@@ -1588,6 +1592,7 @@
     "directives": [],
     "lib": [
       "collection-item-variants.ts",
+      "container-classes.ts",
       "element-direction.ts",
       "env.ts",
       "field-attributes.ts",
@@ -1627,6 +1632,7 @@
     ],
     "directives": [],
     "lib": [
+      "container-classes.ts",
       "env.ts",
       "image-request.ts",
       "removal-focus.ts",

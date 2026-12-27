@@ -100,11 +100,11 @@ describe('CodeBlock 源码排版', () => {
         wrapper = mount({
             render: () => h('div', { style: { width: NARROW_WIDTH } }, [
                 h('div', { style: { display, maxWidth: '100%' } }, [
-                    h(CodeBlock, { code: SOURCE, filename: FILENAME, maxLines: 2, showLineNumbers: true }),
+                    h(CodeBlock, { class: 'sample-code', code: SOURCE, filename: FILENAME, maxLines: 2, showLineNumbers: true }),
                 ]),
             ]),
         })
-        const block = wrapper.element.querySelector('pre')!.parentElement!.parentElement!
+        const block = wrapper.element.querySelector<HTMLElement>('.sample-code')!
         expect(block.offsetWidth).toBe(wrapper.element.clientWidth)
         expect(block.scrollWidth).toBe(block.clientWidth)
         for (const action of block.querySelectorAll('button')) {

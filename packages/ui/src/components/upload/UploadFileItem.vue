@@ -16,6 +16,7 @@ import {
     uploadActionVariants,
     uploadFileInfoVariants,
     uploadFileItemVariants,
+    uploadFileContentVariants,
     uploadFileNameVariants,
     uploadPreviewVariants,
 } from './upload-file-item-variants'
@@ -120,6 +121,7 @@ const containerClasses = computed(() => cn(uploadFileItemVariants({
     gallery: gallery.value,
     failed: props.file.status === 'error',
 }), props.class))
+const contentClasses = computed(() => uploadFileContentVariants({ gallery: gallery.value }))
 const previewClasses = computed(() => cn(uploadPreviewVariants({ listType: props.listType })))
 const previewIconClasses = computed(() => cn(
     'text-brutal-muted-foreground',
@@ -149,82 +151,84 @@ const successStampClasses = computed(() => cn(
 
 <template>
     <div :class="containerClasses" :data-upload-file-id="file.id">
-        <div :class="previewClasses" aria-hidden="true">
-            <img
-                v-if="imageAttrs"
-                ref="imageRef"
-                v-bind="imageAttrs"
-                alt=""
-                class="size-full object-cover"
-            >
-            <component :is="fileIcon" v-else :class="previewIconClasses" />
-        </div>
-
-        <div :class="infoClasses">
-            <p :id="fileNameId" ref="fileNameRef" tabindex="-1" :class="fileNameClasses">{{ file.name }}</p>
-            <p class="font-mono text-sm text-brutal-muted-foreground [unicode-bidi:plaintext]">{{ formatFileSize(file.size) }}</p>
-
-            <div v-if="showProgress" class="mt-2">
-                <Progress :model-value="file.progress" size="sm" :aria-labelledby="fileNameId" />
-                <p class="mt-1 font-mono text-xs text-brutal-muted-foreground"><bdi dir="ltr">{{ file.progress }}%</bdi></p>
+        <div :class="contentClasses">
+            <div :class="previewClasses" aria-hidden="true">
+                <img
+                    v-if="imageAttrs"
+                    ref="imageRef"
+                    v-bind="imageAttrs"
+                    alt=""
+                    class="size-full object-cover"
+                >
+                <component :is="fileIcon" v-else :class="previewIconClasses" />
             </div>
-            <p
-                v-if="file.status === 'error'"
-                :id="errorId"
-                role="alert"
-                :class="errorMessageClasses"
-            >
-                {{ errorText }}
-            </p>
-            <p
-                role="status"
-                class="text-sm font-bold text-brutal-muted-foreground"
-                :class="{ 'sr-only': !statusText || file.status === 'success' }"
-            >
-                <span v-if="statusText" class="sr-only">{{ file.name }} · </span>{{ statusText }}
-            </p>
-        </div>
 
-        <div :class="actionClasses">
-            <span
-                v-if="file.status === 'success'"
-                :class="successStampClasses"
-                aria-hidden="true"
-            >[ UPLOADED ]</span>
-            <Check
-                v-if="file.status === 'success'"
-                class="size-5 rounded-full bg-brutal-success p-0.5 text-brutal-success-foreground"
-                aria-hidden="true"
-            />
+            <div :class="infoClasses">
+                <p :id="fileNameId" ref="fileNameRef" tabindex="-1" :class="fileNameClasses">{{ file.name }}</p>
+                <p class="font-mono text-sm text-brutal-muted-foreground [unicode-bidi:plaintext]">{{ formatFileSize(file.size) }}</p>
 
-            <Button
-                v-if="file.status === 'error'"
-                :id="retryActionId"
-                size="sm"
-                variant="outline"
-                class="size-9 gap-1 p-0 @sm/upload-item:w-auto @sm/upload-item:px-2"
-                type="button"
-                :aria-label="t('upload.retryUpload')"
-                :aria-labelledby="`${retryActionId} ${fileNameId}`"
-                :aria-describedby="errorId"
-                @click.stop="emit('retry')"
-            >
-                <RefreshCw class="size-4" aria-hidden="true" />
-                <span class="hidden @sm/upload-item:inline">{{ t('upload.retry') }}</span>
-            </Button>
-            <Button
-                :id="removeActionId"
-                type="button"
-                size="icon"
-                variant="ghost"
-                class="size-9 p-0"
-                :aria-label="t('upload.deleteFile')"
-                :aria-labelledby="`${removeActionId} ${fileNameId}`"
-                :data-upload-file-remove="file.id"
-                @click.stop="emit('remove')"
-            >
-                <X class="size-4" aria-hidden="true" />
-            </Button>
+                <div v-if="showProgress" class="mt-2">
+                    <Progress :model-value="file.progress" size="sm" :aria-labelledby="fileNameId" />
+                    <p class="mt-1 font-mono text-xs text-brutal-muted-foreground"><bdi dir="ltr">{{ file.progress }}%</bdi></p>
+                </div>
+                <p
+                    v-if="file.status === 'error'"
+                    :id="errorId"
+                    role="alert"
+                    :class="errorMessageClasses"
+                >
+                    {{ errorText }}
+                </p>
+                <p
+                    role="status"
+                    class="text-sm font-bold text-brutal-muted-foreground"
+                    :class="{ 'sr-only': !statusText || file.status === 'success' }"
+                >
+                    <span v-if="statusText" class="sr-only">{{ file.name }} · </span>{{ statusText }}
+                </p>
+            </div>
+
+            <div :class="actionClasses">
+                <span
+                    v-if="file.status === 'success'"
+                    :class="successStampClasses"
+                    aria-hidden="true"
+                >[ UPLOADED ]</span>
+                <Check
+                    v-if="file.status === 'success'"
+                    class="size-5 rounded-full bg-brutal-success p-0.5 text-brutal-success-foreground"
+                    aria-hidden="true"
+                />
+
+                <Button
+                    v-if="file.status === 'error'"
+                    :id="retryActionId"
+                    size="sm"
+                    variant="outline"
+                    class="size-9 gap-1 p-0 @sm/upload-item:w-auto @sm/upload-item:px-2"
+                    type="button"
+                    :aria-label="t('upload.retryUpload')"
+                    :aria-labelledby="`${retryActionId} ${fileNameId}`"
+                    :aria-describedby="errorId"
+                    @click.stop="emit('retry')"
+                >
+                    <RefreshCw class="size-4" aria-hidden="true" />
+                    <span class="hidden @sm/upload-item:inline">{{ t('upload.retry') }}</span>
+                </Button>
+                <Button
+                    :id="removeActionId"
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    class="size-9 p-0"
+                    :aria-label="t('upload.deleteFile')"
+                    :aria-labelledby="`${removeActionId} ${fileNameId}`"
+                    :data-upload-file-remove="file.id"
+                    @click.stop="emit('remove')"
+                >
+                    <X class="size-4" aria-hidden="true" />
+                </Button>
+            </div>
         </div>
     </div>
 </template>

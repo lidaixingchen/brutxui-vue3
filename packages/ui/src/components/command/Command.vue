@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef, watch } from 'vue'
+import { panelContainerSize, queryContainerGrid } from '@/lib/container-classes'
 import { ListboxRoot, useFilter } from 'reka-ui'
 import type { ClassValue } from 'clsx'
 import { usePrimitiveDirection } from '@/lib/primitive-direction'
@@ -136,7 +137,8 @@ defineExpose({ filterSearch })
 
 const classes = computed(() =>
     cn(
-        '@container/command flex h-full w-full min-w-0 flex-col overflow-hidden',
+        queryContainerGrid,
+        'h-full grid-rows-1 overflow-hidden',
         'bg-brutal-bg text-brutal-fg',
         props.class
     )
@@ -154,6 +156,8 @@ const classes = computed(() =>
         @pointerleave.capture.self="handlePointerLeave"
         @pointermove.capture="handlePointerMove"
     >
-        <slot />
+        <div class="@container/command flex min-h-0 min-w-0 flex-col" :class="panelContainerSize">
+            <slot />
+        </div>
     </ListboxRoot>
 </template>

@@ -27,7 +27,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/command/Command.vue",
-            "line": 13
+            "line": 14
           },
           "origin": "declared",
           "required": false,
@@ -62,7 +62,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/command/Command.vue",
-            "line": 14
+            "line": 15
           },
           "origin": "declared",
           "required": false,
@@ -97,7 +97,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/command/Command.vue",
-            "line": 15
+            "line": 16
           },
           "origin": "declared",
           "required": false,
@@ -146,7 +146,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/command/Command.vue",
-            "line": 135
+            "line": 136
           },
           "origin": "declared",
           "nullable": false,

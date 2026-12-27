@@ -774,7 +774,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/upload/UploadFileItem.vue",
-            "line": 37
+            "line": 38
           },
           "origin": "declared",
           "required": true,
@@ -802,7 +802,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/upload/UploadFileItem.vue",
-            "line": 39
+            "line": 40
           },
           "origin": "declared",
           "required": false,
@@ -834,7 +834,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/upload/UploadFileItem.vue",
-            "line": 40
+            "line": 41
           },
           "origin": "declared",
           "required": false,

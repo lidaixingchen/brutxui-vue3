@@ -1,6 +1,7 @@
 import { cva } from 'class-variance-authority';
+import { panelContainerSize } from '@/lib/container-classes';
 
-export const chatRowVariants = cva('@container grid w-full min-w-0 items-center gap-x-2 gap-y-1', {
+export const chatRowVariants = cva([panelContainerSize, '@container grid w-full min-w-0 items-center gap-x-2 gap-y-1'], {
     variants: {
         avatar: {
             start: 'grid-cols-[auto_minmax(0,1fr)]',
