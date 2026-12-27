@@ -352,7 +352,7 @@ defineExpose({
                 :aria-label="t('carousel.previousSlide')"
                 @click="scrollPrev"
             >
-                <component :is="rtl ? ChevronRight : ChevronLeft" class="w-5 h-5" />
+                <component :is="rtl ? ChevronRight : ChevronLeft" class="pointer-events-none size-5" aria-hidden="true" />
             </Button>
 
             <Button
@@ -365,7 +365,7 @@ defineExpose({
                 :aria-label="t('carousel.nextSlide')"
                 @click="scrollNext"
             >
-                <component :is="rtl ? ChevronLeft : ChevronRight" class="w-5 h-5" />
+                <component :is="rtl ? ChevronLeft : ChevronRight" class="pointer-events-none size-5" aria-hidden="true" />
             </Button>
 
             <div

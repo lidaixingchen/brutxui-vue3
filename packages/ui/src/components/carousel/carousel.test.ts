@@ -95,6 +95,9 @@ describe('Carousel', () => {
             b.attributes('aria-label') === 'Next slide'
         )
         expect(arrowButtons.length).toBe(2)
+        for (const button of arrowButtons) {
+            expect(button.get('svg').attributes('aria-hidden')).toBe('true')
+        }
     })
 
     it('hides arrows when showArrows=false', async () => {
