@@ -17,16 +17,22 @@ defineOptions({ inheritAttrs: false })
 const { t } = useLocale()
 
 const DEFAULT_SCALE = 1
+const DEFAULT_ZOOM_RATE = 1.2
 const MIN_SCALE = 0.2
 const MAX_SCALE = 10
 const QUARTER_TURN = 90
+
+interface ImagePreviewItem {
+    src: string
+    alt?: string
+}
 
 interface ImageProps extends /* @vue-ignore */ Omit<HTMLAttributes, 'class' | 'onLoad' | 'onError'> {
     class?: ClassValue
     src: string
     alt?: string
     fit?: 'fill' | 'contain' | 'cover' | 'none' | 'scale-down'
-    previewSrcList?: string[]
+    previewSrcList?: (string | ImagePreviewItem)[]
     initialIndex?: number
     hideOnClickModal?: boolean
     zoomRate?: number
@@ -42,7 +48,7 @@ const props = withDefaults(defineProps<ImageProps>(), {
     previewSrcList: () => [],
     initialIndex: 0,
     hideOnClickModal: false,
-    zoomRate: 1.2,
+    zoomRate: DEFAULT_ZOOM_RATE,
     preview: false,
     loading: 'eager',
     fallback: undefined,
@@ -67,6 +73,8 @@ let observer: IntersectionObserver | null = null
 const showViewer = ref(false)
 const previewFailed = ref(false)
 const closeButton = ref<InstanceType<typeof Button> | null>(null)
+const previousButton = ref<InstanceType<typeof Button> | null>(null)
+const nextButton = ref<InstanceType<typeof Button> | null>(null)
 const previewTools = ref<HTMLElement | null>(null)
 let previewTrigger: HTMLButtonElement | undefined
 const previewCount = computed(() => props.previewSrcList.length)
@@ -135,14 +143,33 @@ const previewImageClasses = computed(() =>
     ),
 )
 
-const currentPreviewSrc = computed(() => {
-    const src = props.previewSrcList[currentIndex.value] ?? props.src
-    return src === props.src ? currentSrc.value : src
+const activeEntry = computed(() => props.previewSrcList[currentIndex.value])
+const entrySrc = (entry: string | ImagePreviewItem) => typeof entry === 'string' ? entry : entry.src
+const activeSource = computed(() => {
+    const entry = activeEntry.value
+    return entry === undefined ? props.src : entrySrc(entry)
 })
+const currentPreviewSrc = computed(() =>
+    activeSource.value === props.src ? currentSrc.value : activeSource.value.trim(),
+)
+const positionLabel = computed(() => t('image.position', {
+    current: currentIndex.value + 1, total: previewCount.value,
+}))
+const currentPreviewAlt = computed(() => {
+    const entry = activeEntry.value
+    if (typeof entry === 'object' && entry.alt?.trim()) return entry.alt
+    if ((activeSource.value === props.src || previewCount.value <= 1) && props.alt.trim()) return props.alt
+    return previewCount.value > 1 ? positionLabel.value : t('image.preview')
+})
+const announcement = computed(() =>
+    currentPreviewAlt.value === positionLabel.value
+        ? positionLabel.value
+        : `${positionLabel.value} · ${currentPreviewAlt.value}`,
+)
 
-watch([showViewer, currentPreviewSrc], () => {
-    previewFailed.value = false
-})
+const zoomStep = computed(() =>
+    Number.isFinite(props.zoomRate) && props.zoomRate > DEFAULT_SCALE ? props.zoomRate : DEFAULT_ZOOM_RATE,
+)
 
 // 重置变换状态
 const resetTransform = () => {
@@ -154,10 +181,24 @@ const resetTransform = () => {
 
 watch(
     [() => props.initialIndex, previewCount],
-    ([index], [previousIndex]) => {
+    ([index, count], [previousIndex, previousCount]) => {
         currentIndex.value = boundPreviewIndex(Object.is(index, previousIndex) ? currentIndex.value : index)
+        if (previousCount > 1 && count <= 1 && [previousButton.value, nextButton.value].some(button => button?.$el.matches(':focus'))) {
+            closeButton.value?.$el.focus({ preventScroll: true })
+        }
     }
 )
+
+// 用户切图、父级调整索引和替换原图都从当前图片的初始视角开始。
+watch([showViewer, currentIndex, currentPreviewSrc], ([open, , source], [wasOpen, , oldSource]) => {
+    endDrag()
+    resetTransform()
+    if (!open || !wasOpen || source !== oldSource) {
+        previewSize.value = undefined
+        previewFailed.value = false
+        if (open && !source) handlePreviewError()
+    }
+})
 
 function handlePreviewError() {
     endDrag()
@@ -167,9 +208,8 @@ function handlePreviewError() {
 }
 
 const handlePreview = (event: MouseEvent) => {
-    const matchingIndex = props.previewSrcList.indexOf(props.src)
+    const matchingIndex = props.previewSrcList.findIndex(entry => entrySrc(entry) === props.src)
     currentIndex.value = boundPreviewIndex(matchingIndex === -1 ? props.initialIndex : matchingIndex)
-    resetTransform()
     previewTrigger = event.currentTarget as HTMLButtonElement
     showViewer.value = true
     emit('show')
@@ -177,9 +217,7 @@ const handlePreview = (event: MouseEvent) => {
 
 const closeViewer = () => {
     if (!showViewer.value) return
-    endDrag()
     showViewer.value = false
-    resetTransform()
     emit('close')
 }
 
@@ -210,9 +248,7 @@ const handleMaskClick = () => {
 const switchImage = (step: -1 | 1) => {
     const count = previewCount.value
     if (count <= 1) return
-    endDrag()
     currentIndex.value = (currentIndex.value + step + count) % count
-    resetTransform()
     emit('switch', currentIndex.value)
 }
 
@@ -221,11 +257,11 @@ const nextImage = () => switchImage(1)
 
 // 变换操作
 const zoomIn = () => {
-    scale.value = Math.min(MAX_SCALE, scale.value * props.zoomRate)
+    scale.value = Math.min(MAX_SCALE, scale.value * zoomStep.value)
 }
 
 const zoomOut = () => {
-    scale.value = Math.max(MIN_SCALE, scale.value / props.zoomRate)
+    scale.value = Math.max(MIN_SCALE, scale.value / zoomStep.value)
 }
 
 const rotateLeft = () => {
@@ -283,11 +319,12 @@ function handleDragStart(event: PointerEvent) {
     if (started) isDragging.value = true
 }
 
-const handleKeyDown = (e: KeyboardEvent) => {
-    if (e.key === 'ArrowLeft') {
-        prevImage()
-    } else if (e.key === 'ArrowRight') {
-        nextImage()
+function handleKeyDown(event: KeyboardEvent) {
+    if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return
+    if (event.shiftKey || previewCount.value < 2) return
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault()
+        switchImage(event.key === 'ArrowLeft' ? -1 : 1)
     }
 }
 
@@ -414,7 +451,7 @@ const rootClasses = computed(() =>
             <DialogContent
                 data-brutx-portal="image"
                 dir="ltr"
-                class="fixed inset-0 grid grid-cols-[var(--viewer-control)_minmax(0,1fr)_var(--viewer-control)] grid-rows-[auto_minmax(0,1fr)_auto] place-items-center gap-3 p-3 select-none [--viewer-control:calc(var(--spacing)*10)]"
+                class="fixed inset-0 grid grid-cols-[var(--viewer-control)_var(--viewer-control)_minmax(0,1fr)_var(--viewer-control)] grid-rows-[auto_minmax(0,1fr)_auto] landscape:grid-cols-[minmax(var(--viewer-control),max-content)_minmax(0,1fr)_var(--viewer-control)] place-items-center gap-2 p-3 select-none [--viewer-control:min(calc(var(--spacing)*10),12.5vw)]"
                 :style="{ zIndex: Z_INDEX.IMAGE_PREVIEW_OVERLAY }"
                 aria-modal="true"
                 :aria-label="t('image.preview')"
@@ -431,7 +468,7 @@ const rootClasses = computed(() =>
                     ref="closeButton"
                     variant="accent"
                     size="icon"
-                    class="col-start-3 row-start-1 size-(--viewer-control)"
+                    class="col-start-4 row-start-1 size-(--viewer-control) landscape:col-start-3"
                     :style="{ zIndex: Z_INDEX.IMAGE_PREVIEW_CONTROL }"
                     :aria-label="t('image.close')"
                     data-testid="image-viewer-close"
@@ -441,8 +478,22 @@ const rootClasses = computed(() =>
                 </Button>
 
                 <!-- 切换上一张 -->
+                <div
+                    v-if="previewCount > 1"
+                    aria-live="polite"
+                    aria-atomic="true"
+                    class="col-start-3 row-start-1 min-w-0 max-w-full landscape:col-start-1"
+                >
+                    <span class="sr-only">{{ announcement }}</span>
+                    <span
+                        aria-hidden="true"
+                        class="block wrap-anywhere border-2 border-brutal bg-brutal-primary px-1 py-0.5 text-center font-mono text-xs font-black text-brutal-primary-foreground shadow-brutal-sm"
+                    >{{ currentIndex + 1 }}/{{ previewCount }}</span>
+                </div>
+
                 <Button
                     v-if="previewCount > 1"
+                    ref="previousButton"
                     variant="default"
                     size="icon"
                     class="col-start-1 row-start-1 size-(--viewer-control) landscape:row-start-2"
@@ -457,6 +508,7 @@ const rootClasses = computed(() =>
                 <!-- 切换下一张 -->
                 <Button
                     v-if="previewCount > 1"
+                    ref="nextButton"
                     variant="default"
                     size="icon"
                     class="col-start-2 row-start-1 size-(--viewer-control) justify-self-start landscape:col-start-3 landscape:row-start-2"
@@ -478,8 +530,8 @@ const rootClasses = computed(() =>
                         <img
                             v-show="!previewFailed"
                             ref="previewImageRef"
-                            :src="currentPreviewSrc"
-                            :alt="alt || t('image.preview')"
+                            :src="currentPreviewSrc || undefined"
+                            :alt="currentPreviewAlt"
                             data-testid="image-viewer-img"
                             :class="previewImageClasses"
                             :style="previewImageStyle"
@@ -491,7 +543,7 @@ const rootClasses = computed(() =>
                         <div
                             v-if="previewFailed"
                             role="status"
-                            :aria-label="alt.trim() || undefined"
+                            :aria-label="currentPreviewAlt"
                             class="flex max-h-(--viewer-height) max-w-(--viewer-width) items-center gap-2 overflow-y-auto border-2 border-brutal bg-brutal-status-error p-3 font-black text-brutal-status-error-foreground"
                         >
                             <TriangleAlert class="size-5 shrink-0 stroke-[2.5]" aria-hidden="true" />

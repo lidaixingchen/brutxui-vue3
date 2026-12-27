@@ -495,6 +495,7 @@ export interface NumberInputLocale {
 export interface ImageLocale {
     preview: string
     previewWithAlt?: string
+    position?: string
     close: string
     prev: string
     next: string

@@ -422,6 +422,7 @@ export const en: Locale = {
     image: {
         preview: 'Image Preview',
         previewWithAlt: 'Preview image: {alt}',
+        position: 'Image {current} of {total}',
         close: 'Close preview',
         prev: 'Previous',
         next: 'Next',

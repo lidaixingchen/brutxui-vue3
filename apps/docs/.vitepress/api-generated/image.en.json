@@ -27,7 +27,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
-            "line": 25
+            "line": 31
           },
           "origin": "declared",
           "required": false,
@@ -59,7 +59,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
-            "line": 26
+            "line": 32
           },
           "origin": "declared",
           "required": true,
@@ -83,7 +83,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
-            "line": 27
+            "line": 33
           },
           "origin": "declared",
           "required": false,
@@ -121,7 +121,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
-            "line": 28
+            "line": 34
           },
           "origin": "declared",
           "required": false,
@@ -145,15 +145,21 @@
           "name": "previewSrcList",
           "kind": "props",
           "type": {
-            "text": "string[] | undefined",
+            "text": "(string | ImagePreviewItem)[] | undefined",
             "literals": [],
-            "references": []
+            "references": [
+              {
+                "name": "ImagePreviewItem",
+                "text": "interface ImagePreviewItem {\n    src: string\n    alt?: string\n}",
+                "id": "type-packages%2Fui%2Fsrc%2Fcomponents%2Fimage%2FImage.vue%23ImagePreviewItem"
+              }
+            ]
           },
-          "description": "Provides the image URLs for preview navigation. A shorter list keeps the current position if it still exists, or moves to the last item. An empty list shows src and resets the position to the first item.",
+          "description": "Accepts URLs and { src, alt } entries. A matching source can reuse the thumbnail description. Other entries without a description announce their position. Shorter lists keep a valid position or show the last item. An empty list shows the primary image.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
-            "line": 29
+            "line": 35
           },
           "origin": "declared",
           "required": false,
@@ -181,11 +187,11 @@
             "literals": [],
             "references": []
           },
-          "description": "Sets the zero-based preview index, clamped to the list bounds. When opening, the viewer selects the matching src entry first if present.",
+          "description": "A zero-based index clamped to the list. Opening prefers an entry matching src. Changing the index or the current URL resets the view.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
-            "line": 30
+            "line": 36
           },
           "origin": "declared",
           "required": false,
@@ -220,7 +226,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
-            "line": 31
+            "line": 37
           },
           "origin": "declared",
           "required": false,
@@ -248,19 +254,19 @@
             "literals": [],
             "references": []
           },
-          "description": "Sets the multiplier applied by each zoom-in or zoom-out action.",
+          "description": "The multiplier for each zoom step. Values must be finite and greater than one. Invalid values use 1.2.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
-            "line": 32
+            "line": 38
           },
           "origin": "declared",
           "required": false,
           "nullable": false,
           "default": {
             "declaration": {
-              "kind": "value",
-              "text": "1.2",
+              "kind": "expression",
+              "text": "DEFAULT_ZOOM_RATE",
               "source": {
                 "file": "packages/ui/src/components/image/Image.vue"
               }
@@ -287,7 +293,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
-            "line": 33
+            "line": 39
           },
           "origin": "declared",
           "required": false,
@@ -319,7 +325,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
-            "line": 34
+            "line": 40
           },
           "origin": "declared",
           "required": false,
@@ -354,7 +360,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
-            "line": 35
+            "line": 41
           },
           "origin": "declared",
           "required": false,

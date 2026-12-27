@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
-import { h, nextTick } from 'vue'
+import { h, nextTick, ref } from 'vue'
 import { DialogRoot as Dialog, DialogTrigger } from 'reka-ui'
 import { mount } from '@/test/browser-mount'
 import '../../../dist/styles.css'
@@ -47,7 +47,7 @@ it.each([
 it('图库单项失败时提供反馈，仍可从键盘继续切图', async () => {
     const onError = vi.fn()
     const wrapper = mount(Image, {
-        props: { src: wide, alt: '山景', preview: true, previewSrcList: [wide, unavailableImage, tall], onError },
+        props: { src: wide, alt: '山景', preview: true, previewSrcList: [wide, { src: unavailableImage, alt: '湖景' }, tall], onError },
     })
     try {
         const trigger = page.getByRole('button', { name: '预览图片：山景', includeHidden: true })
@@ -55,7 +55,7 @@ it('图库单项失败时提供反馈，仍可从键盘继续切图', async () =
         const zoom = page.getByTestId('image-viewer-zoom-in')
         zoom.element().focus()
         await userEvent.keyboard('{ArrowRight}')
-        await expect.element(page.getByRole('status', { name: '山景' })).toHaveTextContent('加载失败')
+        await expect.element(page.getByRole('status', { name: '湖景' })).toHaveTextContent('加载失败')
         await expect.element(zoom).toBeDisabled()
         await expect.element(page.getByTestId('image-viewer-close')).toHaveFocus()
         await userEvent.keyboard('{ArrowRight}')
@@ -214,7 +214,7 @@ it('keeps pointer interaction, modality and Escape order when opened inside a di
         await thumbnail.click()
         await expect.element(viewer.getByRole('button', { name: '关闭预览' })).toHaveFocus()
         await viewer.getByRole('button', { name: '下一张' }).click({ timeout: 1000 })
-        await expect.element(viewer.getByRole('img', { name: '照片' })).toHaveAttribute('src', views[1])
+        await expect.element(viewer.getByRole('img', { name: '第 2 张，共 2 张' })).toHaveAttribute('src', views[1])
         expect(document.body.style.overflow).toBe('hidden')
         await userEvent.keyboard('[Escape]')
         await expect.element(viewer).not.toBeInTheDocument()
@@ -407,5 +407,39 @@ it('固定宽度图片随父容器收窄', async () => {
         expect(parent.scrollWidth).toBeLessThanOrEqual(parent.clientWidth)
     } finally {
         wrapper.unmount()
+    }
+})
+
+it('多位数页码在放大文字时为导航和关闭按钮留出空间，列表收起后恢复焦点', async () => {
+    const viewport = { width: innerWidth, height: innerHeight }
+    const screen = previewScreens[0]!
+    const initialFont = document.documentElement.style.fontSize
+    const photoCount = 125
+    const images = ref(Array.from({ length: photoCount }, () => wide))
+    await page.viewport(screen.width, screen.height)
+    document.documentElement.style.fontSize = `${screen.fontSize}px`
+    const wrapper = mount({
+        setup: () => () => h(Image, {
+            src: source, preview: true, previewSrcList: images.value, initialIndex: photoCount - 1,
+        }),
+    })
+    try {
+        await page.getByRole('button', { name: '图片预览' }).click()
+        const pageNumber = page.getByText(`${photoCount}/${photoCount}`, { exact: true }).element()
+        const previous = page.getByRole('button', { name: '上一张' })
+        const close = page.getByRole('button', { name: '关闭预览' })
+        const next = page.getByRole('button', { name: '下一张' })
+        expect(pageNumber.scrollWidth).toBeLessThanOrEqual(pageNumber.clientWidth)
+        expect(pageNumber.getBoundingClientRect().left).toBeGreaterThanOrEqual(next.element().getBoundingClientRect().right)
+        expect(pageNumber.getBoundingClientRect().right).toBeLessThanOrEqual(close.element().getBoundingClientRect().left)
+        previous.element().focus()
+        images.value = [wide]
+        await expect.element(close).toHaveFocus()
+        await expect.element(previous).not.toBeInTheDocument()
+        await userEvent.keyboard('{Escape}')
+    } finally {
+        wrapper.unmount()
+        document.documentElement.style.fontSize = initialFont
+        await page.viewport(viewport.width, viewport.height)
     }
 })

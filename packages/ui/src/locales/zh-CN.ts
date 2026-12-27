@@ -422,6 +422,7 @@ export const zhCN: Locale = {
     image: {
         preview: '图片预览',
         previewWithAlt: '预览图片：{alt}',
+        position: '第 {current} 张，共 {total} 张',
         close: '关闭预览',
         prev: '上一张',
         next: '下一张',

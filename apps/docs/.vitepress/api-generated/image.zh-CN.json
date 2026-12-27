@@ -27,7 +27,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
-            "line": 25
+            "line": 31
           },
           "origin": "declared",
           "required": false,
@@ -59,7 +59,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
-            "line": 26
+            "line": 32
           },
           "origin": "declared",
           "required": true,
@@ -83,7 +83,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
-            "line": 27
+            "line": 33
           },
           "origin": "declared",
           "required": false,
@@ -121,7 +121,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
-            "line": 28
+            "line": 34
           },
           "origin": "declared",
           "required": false,
@@ -145,15 +145,21 @@
           "name": "previewSrcList",
           "kind": "props",
           "type": {
-            "text": "string[] | undefined",
+            "text": "(string | ImagePreviewItem)[] | undefined",
             "literals": [],
-            "references": []
+            "references": [
+              {
+                "name": "ImagePreviewItem",
+                "text": "interface ImagePreviewItem {\n    src: string\n    alt?: string\n}",
+                "id": "type-packages%2Fui%2Fsrc%2Fcomponents%2Fimage%2FImage.vue%23ImagePreviewItem"
+              }
+            ]
           },
-          "description": "设置预览器可切换的图片 URL 列表。列表缩短时保留仍有效的位置，超出范围时显示末项。列表为空时显示 src，并将位置重置为首项。",
+          "description": "预览列表，可混用 URL 和 { src, alt }。匹配主图的项目沿用缩略图说明，其他项目未提供说明时读出位置。列表缩短时保留有效位置，超出时显示末项，空列表显示主图。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
-            "line": 29
+            "line": 35
           },
           "origin": "declared",
           "required": false,
@@ -181,11 +187,11 @@
             "literals": [],
             "references": []
           },
-          "description": "设置从 0 开始的预览索引，并限制在列表范围内。打开时优先选择列表中与 src 匹配的图片。",
+          "description": "从 0 开始的预览位置，限于列表范围。打开时优先匹配主图。切换位置或替换当前地址时恢复初始视角。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
-            "line": 30
+            "line": 36
           },
           "origin": "declared",
           "required": false,
@@ -220,7 +226,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
-            "line": 31
+            "line": 37
           },
           "origin": "declared",
           "required": false,
@@ -248,19 +254,19 @@
             "literals": [],
             "references": []
           },
-          "description": "设置每次放大或缩小操作所用的缩放倍率。",
+          "description": "每次缩放的倍率，需为大于 1 的有限数值。无效值使用默认倍率 1.2。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
-            "line": 32
+            "line": 38
           },
           "origin": "declared",
           "required": false,
           "nullable": false,
           "default": {
             "declaration": {
-              "kind": "value",
-              "text": "1.2",
+              "kind": "expression",
+              "text": "DEFAULT_ZOOM_RATE",
               "source": {
                 "file": "packages/ui/src/components/image/Image.vue"
               }
@@ -287,7 +293,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
-            "line": 33
+            "line": 39
           },
           "origin": "declared",
           "required": false,
@@ -319,7 +325,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
-            "line": 34
+            "line": 40
           },
           "origin": "declared",
           "required": false,
@@ -354,7 +360,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue",
-            "line": 35
+            "line": 41
           },
           "origin": "declared",
           "required": false,

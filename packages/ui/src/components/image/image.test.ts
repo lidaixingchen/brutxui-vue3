@@ -499,6 +499,89 @@ describe('Image Component', () => {
         expect(previewImg.style.transform).toContain('scale(-1, 1)')
     })
 
+    it('多图预览匹配带说明的图片并同步读出位置', async () => {
+        const cover = { src: '/cover.jpg', alt: '印刷封面' }
+        const page = { src: '/page.jpg', alt: '蓝色内页' }
+        const list = ['/other.jpg', cover, page]
+        wrapper = mount(Image, {
+            props: { src: cover.src, alt: '封面缩略图', preview: true, previewSrcList: list },
+        })
+        await wrapper.get('button[aria-haspopup="dialog"]').trigger('click')
+        const dialog = document.body.querySelector('[role="dialog"]')!
+        const img = dialog.querySelector('img')!
+        expect(img.alt).toBe(cover.alt)
+        expect(img.getAttribute('src')).toBe(cover.src)
+        expect(dialog.querySelector('[aria-live="polite"]')?.textContent).toContain('第 2 张，共 3 张')
+        dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
+        await nextTick()
+        expect(img.alt).toBe(page.alt)
+        expect(img.getAttribute('src')).toBe(page.src)
+        dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
+        await nextTick()
+        expect(img.alt).toBe('第 1 张，共 3 张')
+        expect(wrapper.emitted('switch')).toEqual([[2], [0]])
+    })
+
+    it('受控切图与替换当前地址时恢复原始变换，更新说明保留缩放', async () => {
+        const first = '/first.jpg'
+        const second = { src: '/second.jpg', alt: '第二张' }
+        wrapper = mount(Image, {
+            props: { src: first, preview: true, previewSrcList: [first, second] },
+        })
+        await wrapper.get('button[aria-haspopup="dialog"]').trigger('click')
+        const dialog = document.body.querySelector('[role="dialog"]')!
+        const img = dialog.querySelector('img')!
+        const zoom = dialog.querySelector<HTMLButtonElement>('[data-testid="image-viewer-zoom-in"]')!
+        const flip = dialog.querySelector<HTMLButtonElement>('[data-testid="image-viewer-flip"]')!
+        const original = img.style.transform
+
+        zoom.click()
+        flip.click()
+        await nextTick()
+        expect(img.style.transform).not.toBe(original)
+        await wrapper.setProps({ initialIndex: 1 })
+        expect(img.style.transform).toBe(original)
+        zoom.click()
+        await nextTick()
+        await wrapper.setProps({ previewSrcList: [first, { ...second, alt: '新说明' }] })
+        expect(img.style.transform).not.toBe(original)
+        expect(img.alt).toBe('新说明')
+        await wrapper.setProps({ previewSrcList: [first, '/third.jpg'] })
+        expect(img.style.transform).toBe(original)
+        expect(wrapper.emitted('switch')).toBeUndefined()
+    })
+
+    it.each([0, 1, -1, NaN, Infinity])('无效缩放倍率 %s 使用默认缩放步幅', async zoomRate => {
+        wrapper = mount(Image, { props: { src: '/poster.jpg', preview: true, zoomRate } })
+        await wrapper.get('button[aria-haspopup="dialog"]').trigger('click')
+        const dialog = document.body.querySelector('[role="dialog"]')!
+        const img = dialog.querySelector('img')!
+        dialog.querySelector<HTMLButtonElement>('[data-testid="image-viewer-zoom-in"]')!.click()
+        await nextTick()
+        expect(img.style.transform).toContain('scale(1.2, 1.2)')
+        dialog.querySelector<HTMLButtonElement>('[data-testid="image-viewer-zoom-out"]')!.click()
+        await nextTick()
+        expect(img.style.transform).toContain('scale(1, 1)')
+    })
+
+    it('保留系统组合键和业务已接管的方向键', async () => {
+        const urls = ['/red.jpg', '/green.jpg']
+        wrapper = mount(Image, { props: { src: urls[0], preview: true, previewSrcList: urls } })
+        await wrapper.get('button[aria-haspopup="dialog"]').trigger('click')
+        const dialog = document.body.querySelector('[role="dialog"]')!
+        for (const extra of ['altKey', 'ctrlKey', 'metaKey', 'shiftKey', 'isComposing']) {
+            const event = new KeyboardEvent('keydown', { key: 'ArrowRight', cancelable: true, [extra]: true })
+            dialog.dispatchEvent(event)
+            expect(event.defaultPrevented).toBe(false)
+        }
+        const handled = new KeyboardEvent('keydown', { key: 'ArrowRight', cancelable: true })
+        handled.preventDefault()
+        dialog.dispatchEvent(handled)
+        await nextTick()
+        expect(wrapper.emitted('switch')).toBeUndefined()
+        expect(dialog.querySelector('img')?.getAttribute('src')).toBe(urls[0])
+    })
+
     it('switches images in previewSrcList', async () => {
         wrapper = mount(Image, {
             props: {
