@@ -1,12 +1,12 @@
 ---
 title: BeforeAfter Comparison Slider
-description: A drag comparison slider component for displaying differences between two images within the same frame, with clear drag slider control.
+description: Compare two images with a pointer or keyboard, change direction, lock the divider and handle missing images.
 translated: true
 ---
 
 # BeforeAfter Comparison Slider
 
-Neobrutalist-style image sliding comparison component. Used to visually compare the difference between the same image before (Before) and after (After) modification. Built on native `<input type="range">` combined with CSS `clip-path` masking, zero dependencies, touch-friendly.
+Move the divider to compare two versions of an image. The `before` image sits underneath `after`. The slider controls how much of the after image is visible, from 0% for the original to 100% for the result.
 
 ## Demo
 
@@ -20,44 +20,69 @@ Neobrutalist-style image sliding comparison component. Used to visually compare 
 
 ## Usage
 
+The examples apply a greyscale filter to the original print. Copy `apps/docs/public/gallery/tram.webp` to your project's `public/gallery/` directory or use your own URL. To compare two different files, choose matching compositions and remove the `grayscale` class.
+
 ```vue
-<script setup>
+<script setup lang="ts">
 import { BeforeAfter } from 'brutx-ui-vue'
 
-const original = '/images/before.jpg'
-const modified = '/images/after.jpg'
+const print = '/gallery/tram.webp'
 </script>
 
 <template>
     <BeforeAfter
-        :before="original"
-        :after="modified"
-        :default-value="50"
+        :before="print"
+        :after="print"
+        before-alt="Monochrome print of a coastal tram"
+        after-alt="A yellow tram approaching the blue bay"
+        aria-label="Compare tram print colours"
+        class="[&>img]:grayscale"
     />
 </template>
 ```
 
 ### Vertical Orientation
 
-Set `orientation="vertical"` and drag down to reveal more of the after image from the top. Horizontal comparisons reveal it from the left. Both work the same in left-to-right and right-to-left layouts.
+With `orientation="vertical"`, dragging down reveals more of the result. Use `v-model` to read or set the divider position and `disabled` to lock it.
 
 ```vue
-<BeforeAfter
-    :before="original"
-    :after="modified"
-    orientation="vertical"
-    :default-value="50"
-/>
-```
+<script setup lang="ts">
+import { ref } from 'vue'
+import { BeforeAfter, Button } from 'brutx-ui-vue'
 
-In vertical mode, `↓` moves the divider down and `↑` moves it up. `Home` goes to the top (0%) and `End` to the bottom (100%). `PageUp` adds 10 percentage points and `PageDown` subtracts 10.
+const print = '/gallery/tram.webp'
+const position = ref(40)
+const locked = ref(false)
+</script>
+
+<template>
+    <div class="grid min-w-0 gap-4">
+        <BeforeAfter
+            v-model="position"
+            :before="print"
+            :after="print"
+            before-alt="Monochrome tram print"
+            after-alt="Colour tram print"
+            aria-label="Compare both prints"
+            orientation="vertical"
+            :disabled="locked"
+            class="[&>img]:grayscale"
+        />
+        <Button type="button" variant="outline" @click="locked = !locked">
+            {{ locked ? 'Unlock' : 'Lock' }} {{ position }}%
+        </Button>
+    </div>
+</template>
+```
 
 ## Variants
 
-| Variant | Description |
-|------|------|
-| `horizontal` | Drag the divider horizontally. The left end is 0 and the right end is 100, including on RTL pages |
-| `vertical` | Drag down to reveal the after image from the top |
+Both directions follow the image coordinates. Switching the page to right-to-left text keeps the same origin.
+
+| Orientation | 0% → 100% | Reveal more |
+| --- | --- | --- |
+| `horizontal` | Left to right | `→` |
+| `vertical` | Top to bottom | `↓` |
 
 ## API Reference
 
@@ -65,20 +90,16 @@ In vertical mode, `↓` moves the divider down and `↑` moves it up. `Home` goe
 
 ## Accessibility
 
-- **Keyboard control**: Supports keyboard arrow keys to control divider position; keyboard interaction is disabled in `disabled` state
-- **Focus indicator**: The transparent range input has no visible focus by itself; keyboard focus state is surfaced on the container ring via the `has-[:focus-visible]` variant (`ring-brutal-ring`), so the current position is perceivable when tabbing
-- **Motion reduction**: The component respects the `prefers-reduced-motion` system setting. When the user enables "reduce motion" (via `useReducedMotion` listening for `prefers-reduced-motion: reduce`):
-  - **Slider transition removal**: The divider, drag handle, and `clip-path` clipping layer no longer apply transition styles. Position changes take effect immediately during dragging without easing animations
-  - **Interaction preserved**: Dragging, keyboard arrow keys, `disabled` and other behaviors are completely unaffected; only visual transitions are removed
-  - **Real-time response**: Preference changes take effect immediately without remounting the component
-  - This mechanism is implemented through a reactive `motionTransition` computed property: in motion reduction mode it returns an empty string, causing related elements to skip transition styles
+- Press `Tab` to focus the slider and show its focus ring. Arrow keys move the divider, `Home` goes to 0% and `End` goes to 100%. In vertical mode, `PageUp` adds 10 percentage points and `PageDown` subtracts 10.
+- Use `before-alt` and `after-alt` to describe how the images differ. Reference a visible title with `aria-labelledby` or name the slider with `aria-label`. Use `aria-describedby` for instructions. The slider reports the percentage of the after image that is visible.
+- A padlock marks a locked slider. Pointer and keyboard interaction resume when unlocked. With reduced motion enabled, the divider and crop follow input immediately.
 
 ## FAQ
 
-**Q: What is the technical approach of this component?**
+### When does the slider appear?
 
-A: This component is built on the native browser `<input type="range">` combined with CSS `clip-path` masking, with the following advantages:
-1. **Touch-friendly**: Perfectly adapts to swipe gestures on mobile phones, tablets, and other mobile devices
-2. **Zero dependencies**: No need to load any additional external gesture interaction JS libraries, package size is nearly zero
-3. **Perfect layout**: The underlying `clip-path: inset(...)` clipping method does not break the image aspect ratio, ensuring alignment across platforms
-4. **Adaptive ratio**: The container automatically calculates `aspect-ratio` based on the actual image dimensions, no need to manually specify the ratio. Before images load, default ratios are used as placeholders (horizontal 16:9, vertical 9:16)
+The slider appears when both images are ready. If only one loads, the full frame shows that image and a status for the other. If both fail, a single error appears. Supply working URLs to restore the previous divider position.
+
+### How do I align the images?
+
+The initial frame is 16:9 for horizontal comparisons and 9:16 for vertical ones. The original image sets the aspect ratio once it loads. If it fails, the available after image sets the ratio. Both use `object-fit: cover`, so different aspect ratios can crop part of the image.
