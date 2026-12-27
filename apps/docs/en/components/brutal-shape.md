@@ -1,11 +1,11 @@
 ---
 title: BrutalShape
-description: Pure SVG vector totem decoration component with 22 shapes across burst stars, industrial seals, HUD crosshairs, 8-bit pixels and glyphs.
+description: Browse five families of SVG shapes, adjust the stroke and copy a name to decorate cards, buttons and headings.
 ---
 
 # BrutalShape
 
-A neo-brutalist decorative totem library rendered as inline SVG, providing corner stickers, seal badges and HUD calibration visuals for host elements such as cards, headings and buttons. All shapes inherit `fill`/`stroke` injected at the root and reference semantic tokens by default, staying in sync with theme presets and dark mode automatically.
+Choose a category and shape, adjust the stroke and copy the name into `name`. Shapes use the accent and foreground colors of your theme.
 
 ## Preview
 
@@ -21,10 +21,10 @@ A neo-brutalist decorative totem library rendered as inline SVG, providing corne
 
 ### Basic Totem
 
-Pick a shape via `name` and control the rendered edge length (px) with `size`.
+A numeric `size` sets the edge length in pixels. Shapes scale down in narrow containers. Use `class="max-w-none"` for a fixed size.
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { BrutalShape } from 'brutx-ui-vue'
 </script>
 
@@ -35,32 +35,49 @@ import { BrutalShape } from 'brutx-ui-vue'
 
 ### Color & Stroke Customization
 
-`color` and `stroke` accept any CSS color value. Setting `color` to `transparent` with a thicker `strokeWidth` yields an outline variant.
+Set the fill with `color` and the outline with `stroke`. The viewBox expands for thick strokes set as numbers, pixels or percentages below 100%. Dynamic lengths such as CSS variables keep the original viewBox.
 
 ```vue
-<template>
-    <!-- Solid fill + hard stroke -->
-    <BrutalShape name="lightning" :size="48" color="var(--brutal-primary)" stroke="var(--brutal-primary)" />
+<script setup lang="ts">
+import { BrutalShape } from 'brutx-ui-vue'
+</script>
 
-    <!-- Outline variant -->
-    <BrutalShape name="diamond" :size="48" color="transparent" stroke="var(--brutal-fg)" :stroke-width="6" />
+<template>
+    <div class="flex flex-wrap items-center gap-4">
+        <BrutalShape name="lightning" :size="48" color="var(--brutal-primary)" />
+        <BrutalShape name="diamond" :size="48" color="transparent" :stroke-width="6" />
+    </div>
 </template>
 ```
 
 ### Corner Sticker
 
-Combine with absolute positioning for a sticker-over-corner effect. The root already declares `pointer-events-none`, so host interactions stay untouched.
+Position a sticker in the corner and leave space for the card label. Links and buttons beneath it still receive clicks.
 
 ```vue
+<script setup lang="ts">
+import { BrutalShape } from 'brutx-ui-vue'
+</script>
+
 <template>
-    <div class="relative border-3 border-brutal p-6">
-        <BrutalShape
-            name="seal-badge"
-            :size="52"
-            class="absolute -right-3 -top-3 rotate-12"
-        />
-        <h4>Limited Edition</h4>
+    <div class="relative rounded-brutal border-3 border-brutal bg-brutal-bg p-4 pe-16 font-black wrap-anywhere">
+        <BrutalShape name="seal-badge" :size="52" class="absolute end-1 top-1 rotate-12" />
+        Limited edition
     </div>
+</template>
+```
+
+### Meaningful Shapes
+
+Give the image a short name when nearby text does not convey the same information.
+
+```vue
+<script setup lang="ts">
+import { BrutalShape } from 'brutx-ui-vue'
+</script>
+
+<template>
+    <BrutalShape name="pixel-heart" :decorative="false" aria-label="Saved" />
 </template>
 ```
 
@@ -74,7 +91,7 @@ Combine with absolute positioning for a sticker-over-corner effect. The root alr
 | Pixel Icons | `pixel-burst` · `pixel-heart` · `pixel-spark` |
 | Glyphs | `lightning` · `heart` · `skull` · `thumb` · `diamond` |
 
-Unknown names are skipped with a console warning.
+Import `SHAPE_NAMES` and `getShapeCategory` from `brutx-ui-vue/brutal-shape` to list shapes and look up their categories. Unknown names produce a console warning and skip rendering.
 
 ## API Reference
 
@@ -82,6 +99,5 @@ Unknown names are skipped with a console warning.
 
 ## Accessibility
 
-- **Decorative semantics**: hidden from screen readers by default via `decorative`; pass `:decorative="false"` when the shape conveys meaning and provide a text alternative on the parent.
-- **Interaction transparency**: the root is `pointer-events-none`; hover/click events fully fall through to the host element.
-- **Motion agnostic**: the component renders static vector graphics; rotation/scaling transforms are controlled by consumers and respect the global reduced-motion policy.
+- Decorative shapes are hidden from screen readers. For a meaningful image, set `:decorative="false"` and provide `aria-label` or `aria-labelledby`.
+- Place interactive shapes in a named button. Keep the shape decorative and let the button handle focus and pointer input.

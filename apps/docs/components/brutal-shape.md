@@ -1,11 +1,11 @@
 ---
 title: BrutalShape 图腾
-description: 纯 SVG 矢量图腾装饰组件，内置爆炸多角星、工业图章、HUD 标定十字、8-Bit 像素与符号图腾五类共 22 个图腾。
+description: 浏览五类 SVG 图腾，调节描边并复制名称，给卡片、按钮和标题添加图形。
 ---
 
 # BrutalShape 图腾
 
-以纯 SVG 内联渲染的粗野主义装饰图腾库，为卡片、标题、按钮等宿主元素提供压角贴纸、印章徽记与 HUD 标定视觉。全部图形走 `fill`/`stroke` 继承注入，默认引用语义令牌，自动联动主题预设与暗色模式。
+选择分类和图腾，拖动滑块查看线条粗细，复制名称后传给 `name`。图形默认使用主题的强调色和前景色。
 
 ## 预览
 
@@ -21,10 +21,10 @@ description: 纯 SVG 矢量图腾装饰组件，内置爆炸多角星、工业�
 
 ### 基础图腾
 
-通过 `name` 选择图腾，`size` 控制渲染边长（px）。
+`size` 指定边长，数值以像素为单位。容器较窄时图形等比缩小。需要固定边长时，可添加 `class="max-w-none"`。
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { BrutalShape } from 'brutx-ui-vue'
 </script>
 
@@ -35,32 +35,49 @@ import { BrutalShape } from 'brutx-ui-vue'
 
 ### 配色与描边定制
 
-`color` 与 `stroke` 接受任意 CSS 颜色值；将 `color` 设为 `transparent` 并加大 `strokeWidth` 可得到线框形态。
+`color` 控制填充，`stroke` 控制描边。加粗时可向 `stroke-width` 传入数字、像素值或小于 100% 的百分比，组件会自动扩充视窗。使用 CSS 变量等动态长度时，视窗保持原尺寸。
 
 ```vue
-<template>
-    <!-- 实底填充 + 硬描边 -->
-    <BrutalShape name="lightning" :size="48" color="var(--brutal-primary)" stroke="var(--brutal-primary)" />
+<script setup lang="ts">
+import { BrutalShape } from 'brutx-ui-vue'
+</script>
 
-    <!-- 线框形态 -->
-    <BrutalShape name="diamond" :size="48" color="transparent" stroke="var(--brutal-fg)" :stroke-width="6" />
+<template>
+    <div class="flex flex-wrap items-center gap-4">
+        <BrutalShape name="lightning" :size="48" color="var(--brutal-primary)" />
+        <BrutalShape name="diamond" :size="48" color="transparent" :stroke-width="6" />
+    </div>
 </template>
 ```
 
 ### 压角贴纸
 
-配合绝对定位实现贴纸压角效果。组件根已声明 `pointer-events-none`，不会干扰宿主交互。
+用绝对定位把贴纸放到卡片的一角。给文字留出空间，图形下方的链接和按钮仍可点击。
 
 ```vue
+<script setup lang="ts">
+import { BrutalShape } from 'brutx-ui-vue'
+</script>
+
 <template>
-    <div class="relative border-3 border-brutal p-6">
-        <BrutalShape
-            name="seal-badge"
-            :size="52"
-            class="absolute -right-3 -top-3 rotate-12"
-        />
-        <h4>Limited Edition</h4>
+    <div class="relative rounded-brutal border-3 border-brutal bg-brutal-bg p-4 pe-16 font-black wrap-anywhere">
+        <BrutalShape name="seal-badge" :size="52" class="absolute end-1 top-1 rotate-12" />
+        限量发行
     </div>
+</template>
+```
+
+### 有含义的图形
+
+当页面上没有其他文字表达同一信息时，为图形提供简短的名称。
+
+```vue
+<script setup lang="ts">
+import { BrutalShape } from 'brutx-ui-vue'
+</script>
+
+<template>
+    <BrutalShape name="pixel-heart" :decorative="false" aria-label="已收藏" />
 </template>
 ```
 
@@ -74,7 +91,7 @@ import { BrutalShape } from 'brutx-ui-vue'
 | 8-Bit 像素 Pixel | `pixel-burst` · `pixel-heart` · `pixel-spark` |
 | 符号图腾 Glyph | `lightning` · `heart` · `skull` · `thumb` · `diamond` |
 
-传入未知名称时组件跳过渲染并在控制台输出警告。
+从 `brutx-ui-vue/brutal-shape` 导入 `SHAPE_NAMES` 和 `getShapeCategory`，可以按名称遍历图形并查询分类。未知名称会跳过渲染并在控制台发出警告。
 
 ## API 参考
 
@@ -82,6 +99,5 @@ import { BrutalShape } from 'brutx-ui-vue'
 
 ## 可访问性
 
-- **装饰语义**：默认 `decorative` 对读屏隐藏；当图腾承担信息传达职责时传 `:decorative="false"` 并由父级提供文本替代。
-- **交互无扰**：根元素 `pointer-events-none`，悬浮/点击事件完全穿透到宿主。
-- **动效无关**：本体是静态矢量图形，旋转、缩放等变换由使用方通过类名控制，尊重全局 reduced-motion 策略。
+- 装饰图形默认对读屏隐藏。若图形传达独立信息，设置 `:decorative="false"`，再用 `aria-label` 或 `aria-labelledby` 命名。
+- 可点击图形放在带有名称的按钮内，保留图形的默认装饰语义。键盘焦点和指针事件由按钮处理。

@@ -1,61 +1,64 @@
 <script setup lang="ts">
-import { BrutalShape } from 'brutx-ui-vue'
+import { computed, reactive, ref, useId } from 'vue'
+import { CopyToClipboard, Slider, ToggleGroup, ToggleGroupItem } from 'brutx-ui-vue'
+import { BrutalShape, getShapeCategory, SHAPE_NAMES, type ShapeCategory } from 'brutx-ui-vue/brutal-shape'
+import { Check, Copy, X } from '@lucide/vue'
+import DemoChoices from '@/theme/components/DemoChoices.vue'
+import { useI18n } from '@/theme/lib/i18n'
 
-const burstShapes = ['star-4', 'star-5', 'star-6', 'star-8', 'star-12', 'star-16'] as const
-const sealShapes = ['seal-saw-16', 'seal-cog-8', 'seal-scallop-8', 'seal-badge'] as const
-const crosshairShapes = ['crosshair-plus', 'crosshair-target', 'crosshair-corner'] as const
-const pixelShapes = ['pixel-burst', 'pixel-heart', 'pixel-spark'] as const
-const glyphShapes = ['lightning', 'heart', 'skull', 'thumb', 'diamond'] as const
-const shapeGroups = [
-    ['爆炸多角星 Burst', burstShapes],
-    ['工业图章 Seal', sealShapes],
-    ['HUD 标定十字 Crosshair', crosshairShapes],
-    ['8-Bit 像素 Pixel', pixelShapes],
-    ['符号图腾 Glyph', glyphShapes],
-] as const
+const { text } = useI18n()
+const strokeId = useId()
+const category = ref<ShapeCategory>('burst')
+const categories = computed(() => [
+    { value: 'burst', label: text('多角星', 'Stars') },
+    { value: 'seal', label: text('图章', 'Seals') },
+    { value: 'crosshair', label: text('标记', 'Targets') },
+    { value: 'pixel', label: text('像素', 'Pixels') },
+    { value: 'glyph', label: text('符号', 'Symbols') },
+] as const)
+const choices = computed(() => SHAPE_NAMES.filter(name => getShapeCategory(name) === category.value))
+const picks = reactive<Partial<Record<ShapeCategory, string>>>({ burst: 'star-8' })
+const current = computed(() => picks[category.value] ?? choices.value[0]!)
+function select(value: string | string[]) {
+    if (typeof value === 'string' && value) picks[category.value] = value
+}
+const DEFAULT_STROKE = 3
+const MAX_STROKE = 12
+const stroke = ref([DEFAULT_STROKE])
+const width = computed(() => stroke.value[0] ?? DEFAULT_STROKE)
 </script>
 
 <template>
-    <div class="w-full min-w-0 space-y-8">
-        <div>
-            <h3 class="text-sm font-black mb-3">五类图腾总览</h3>
-            <div class="space-y-4 border-3 border-brutal rounded-brutal bg-brutal-bg p-4 sm:p-6">
-                <div v-for="[label, shapes] in shapeGroups" :key="label">
-                    <p class="mb-2 font-mono text-xs font-bold uppercase tracking-widest opacity-75">{{ label }}</p>
-                    <div class="flex flex-wrap items-center gap-5 border-s-4 border-brutal-accent ps-4">
-                        <BrutalShape v-for="name in shapes" :key="name" :name="name" :size="44" />
-                    </div>
-                </div>
+    <div class="mx-auto grid w-full min-w-0 max-w-lg grid-cols-1 gap-5 wrap-anywhere">
+        <div class="grid grid-cols-1 rounded-brutal border-3 border-brutal bg-brutal-bg text-brutal-fg shadow-brutal">
+            <div class="flex items-center justify-center rounded-t-brutal bg-brutal-secondary p-4">
+                <BrutalShape :name="current" :size="128" :stroke-width="width" stroke="var(--brutal-secondary-foreground)" />
+            </div>
+            <div class="flex items-center justify-between gap-2 border-t-3 border-brutal px-3 py-2">
+                <span class="font-mono font-black" role="status">{{ current }}</span>
+                <CopyToClipboard
+                    v-slot="{ copied, failed }" :text="current" class="shrink-0"
+                    :aria-label="text('复制图腾名称', 'Copy shape name')"
+                >
+                    <component :is="failed ? X : copied ? Check : Copy" aria-hidden="true" class="size-5" />
+                </CopyToClipboard>
             </div>
         </div>
-
-        <div>
-            <h3 class="text-sm font-black mb-3">尺寸与配色定制</h3>
-            <div class="flex flex-wrap items-center gap-6 border-3 border-brutal rounded-brutal bg-brutal-bg p-4 sm:p-6">
-                <BrutalShape name="star-8" :size="24" />
-                <BrutalShape name="star-8" :size="40" />
-                <BrutalShape name="star-8" :size="56" />
-                <BrutalShape name="lightning" :size="48" color="var(--brutal-primary)" stroke="var(--brutal-primary)" />
-                <BrutalShape name="heart" :size="48" color="var(--brutal-destructive)" stroke="var(--brutal-destructive)" />
-                <BrutalShape
-                    name="diamond"
-                    :size="48"
-                    color="transparent"
-                    stroke="var(--brutal-fg)"
-                    :stroke-width="6"
-                />
+        <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2 font-bold">
+                <p :id="strokeId">{{ text('描边宽度', 'Stroke width') }}</p>
+                <span class="font-mono tabular-nums">{{ width }}</span>
             </div>
+            <Slider v-model="stroke" :aria-labelledby="strokeId" :min="1" :max="MAX_STROKE" />
         </div>
-
-        <div>
-            <h3 class="text-sm font-black mb-3 text-balance">压角贴纸装饰（配合绝对定位）</h3>
-            <div class="relative border-3 border-brutal rounded-brutal bg-brutal-bg p-4 sm:px-6 sm:pb-6 pt-8 shadow-brutal">
-                <BrutalShape name="seal-badge" :size="52" color="var(--brutal-accent)" class="absolute -end-2 -top-2 rotate-12" />
-                <h4 class="font-mono text-base font-bold uppercase tracking-widest">Limited Edition</h4>
-                <p class="mt-2 text-sm font-bold leading-relaxed text-pretty opacity-80">
-                    装饰图形可以叠放在卡片、标题或按钮上。默认对读屏器隐藏，也不会拦截点击。
-                </p>
-            </div>
-        </div>
+        <DemoChoices v-model="category" :label="text('分类', 'Category')" :options="categories" />
+        <ToggleGroup
+            :model-value="current" :aria-label="text('图腾', 'Shape')" class="justify-start gap-3"
+            @update:model-value="select"
+        >
+            <ToggleGroupItem v-for="name in choices" :key="name" :value="name" :aria-label="name" class="size-12 p-1">
+                <BrutalShape :name="name" :size="32" stroke="currentColor" />
+            </ToggleGroupItem>
+        </ToggleGroup>
     </div>
 </template>
