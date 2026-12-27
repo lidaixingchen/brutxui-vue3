@@ -83,6 +83,9 @@ it.each(['sm', 'default', 'lg'] as const)('开关 %s 为两种状态预留相同
     const expectLabel = (text: string) => {
         expect(toggle!.scrollWidth).toBe(toggle!.clientWidth)
         expect(label.textContent).toBe(text)
+        const style = getComputedStyle(label)
+        expect(style.overflowY).toBe('visible')
+        expect(style.overflowX).toBe('clip')
         expect(label.scrollWidth).toBe(label.clientWidth)
         expect(label.scrollHeight).toBeLessThanOrEqual(thumb.clientHeight)
         expect(label.offsetWidth).toBeLessThanOrEqual(thumb.clientWidth)

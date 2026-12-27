@@ -55,7 +55,7 @@ export const switchThumbVariants = cva(
 
 export const switchLabelVariants = cva(
     [
-        'max-w-24 truncate px-px text-center font-mono text-xs font-black leading-none forced-colors:text-[HighlightText]',
+        'max-w-24 overflow-x-clip text-ellipsis whitespace-nowrap px-px text-center font-mono text-xs font-black leading-none forced-colors:text-[HighlightText]',
         // 另一状态的文字仅参与宽度计算，切换时滑钮和轨道保持原宽。
         'before:invisible before:block before:h-0 before:content-[attr(data-alternate)]',
     ],
