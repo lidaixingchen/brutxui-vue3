@@ -5,7 +5,7 @@ description: 聊天消息气泡组件，支持发送方/接收方/系统消息�
 
 # <span class="chat-bubble-title__part">ChatBubble</span> <span class="chat-bubble-title__part" lang="zh-CN">聊天气泡</span>
 
-支持三种消息角色变体的聊天 UI 组件，粗边框气泡 + 阴影偏移让对话界面充满个性张力。
+用 `ChatBubble` 展示一条消息，用 `ChatContainer` 按时间组织整段对话。预览里的重新发送仅更新本地状态。
 
 ## 预览
 
@@ -19,42 +19,51 @@ description: 聊天消息气泡组件，支持发送方/接收方/系统消息�
 
 ## 用法
 
-```vue
-<script setup>
-import { ChatBubble } from 'brutx-ui-vue'
+为每条消息指定稳定且唯一的 `id`。更新 `status` 就能切换发送结果，正文中的换行会保留。
 
-const message = {
-    id: '1',
-    variant: 'received',
-    name: 'Alex',
-    content: '这个 UI 库太好用了！',
-    timestamp: '14:01',
-}
+```vue
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { Button, ChatBubble, type ChatMessage } from 'brutx-ui-vue'
+
+const delivered = ref(false)
+const reply = computed<ChatMessage>(() => ({
+    id: 'order',
+    variant: 'sent',
+    name: '我',
+    content: '用米白色的。\n先印两张看看。',
+    timestamp: '14:02',
+    status: delivered.value ? 'delivered' : 'failed',
+}))
 </script>
 
 <template>
-    <div class="flex flex-col gap-3">
-        <ChatBubble :message="{ id: '1', variant: 'received', name: 'Alex', content: '你好！' }" />
-        <ChatBubble :message="{ id: '2', variant: 'sent', content: '嘿！' }" />
-        <ChatBubble :message="{ id: '3', variant: 'system', content: '对话已开始' }" />
+    <div class="flex min-w-0 flex-col gap-3">
+        <ChatBubble :message="{ id: 'proof', variant: 'system', content: '第二版校样已上传' }" />
+        <ChatBubble :message="{ id: 'paper', name: '小林', content: '这张海报用哪种纸？', timestamp: '14:01' }" />
+        <ChatBubble :message="reply" />
+        <Button type="button" size="sm" class="self-end" @click="delivered = !delivered">
+            {{ delivered ? '重置对话' : '重新发送' }}
+        </Button>
     </div>
 </template>
 ```
 
 ### 颜色变体
 
-`color` 属性用于为 `variant="sent"` 的气泡切换背景配色，与 `variant` 正交组合（如 `variant="sent" color="accent"`）。`received` 与 `system` 气泡不受 `color` 影响。
+`color` 只影响 `sent` 消息。`default` 和 `primary` 的背景相同，阴影颜色不同。
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ChatBubble } from 'brutx-ui-vue'
+
+const colors = ['default', 'primary', 'accent'] as const
 </script>
 
 <template>
-    <div class="flex flex-col gap-3">
-        <ChatBubble :message="{ id: '1', variant: 'sent', content: '默认配色', timestamp: '14:00' }" color="default" />
-        <ChatBubble :message="{ id: '2', variant: 'sent', content: '主色配色', timestamp: '14:01' }" color="primary" />
-        <ChatBubble :message="{ id: '3', variant: 'sent', content: '强调色配色', timestamp: '14:02' }" color="accent" />
+    <div class="flex min-w-0 flex-col gap-3">
+        <ChatBubble v-for="color in colors" :key="color" :color="color" :show-avatar="false"
+            :message="{ id: color, variant: 'sent', content: color }" />
     </div>
 </template>
 ```
@@ -63,21 +72,21 @@ import { ChatBubble } from 'brutx-ui-vue'
 
 ### 消息角色
 
-| 变体 | 样式 | 用途 |
-|------|------|------|
-| `received` | 左对齐，背景色 | 对方消息 |
-| `sent` | 右对齐，主色背景 | 自己发送的消息 |
-| `system` | 居中，斜体，虚线边框，无阴影，强制 text-xs | 系统通知 |
+| 角色 | 位置 | 样式 |
+|---|---|---|
+| `received` | 行首 | 页面底色和硬阴影 |
+| `sent` | 行尾 | 可选配色和发送状态 |
+| `system` | 居中 | 虚线边框、斜体小字和居中时间 |
 
-> **注意：** `system` 变体会忽略 `size` prop，始终使用 `text-xs`；同时隐藏头像和发送者名称。
+行首和行尾会跟随书写方向切换。系统消息使用固定内边距和 `text-xs`，隐藏头像、姓名和发送状态。
 
 ### 颜色
 
-| 颜色 | 说明 |
-|------|------|
-| `default` | 默认配色，sent 气泡使用主色（brutal-primary）背景 |
-| `primary` | 主色配色，sent 气泡使用主色（brutal-primary）背景，并附加主色阴影（shadow-brutal-primary） |
-| `accent` | 强调色配色，sent 气泡使用强调色（brutal-accent）背景 |
+| 配色 | 背景 | 阴影 |
+|---|---|---|
+| `default` | `brutal-primary` | `shadow-brutal` |
+| `primary` | `brutal-primary` | `shadow-brutal-primary` |
+| `accent` | `brutal-accent` | `shadow-brutal` |
 
 ## 尺寸
 
@@ -90,15 +99,16 @@ import { ChatBubble } from 'brutx-ui-vue'
 | `lg` | `px-5 py-3.5` | `text-base` | `w-10 h-10` |
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ChatBubble } from 'brutx-ui-vue'
+
+const sizes = ['sm', 'default', 'lg'] as const
 </script>
 
 <template>
-    <div class="flex flex-col gap-3">
-        <ChatBubble :message="{ id: '1', variant: 'sent', name: '我', content: '小号气泡', timestamp: '14:00' }" size="sm" />
-        <ChatBubble :message="{ id: '2', variant: 'sent', name: '我', content: '默认气泡', timestamp: '14:01' }" size="default" />
-        <ChatBubble :message="{ id: '3', variant: 'sent', name: '我', content: '大号气泡', timestamp: '14:02' }" size="lg" />
+    <div class="flex min-w-0 flex-col gap-3">
+        <ChatBubble v-for="size in sizes" :key="size" :size="size"
+            :message="{ id: size, name: '小林', content: size }" />
     </div>
 </template>
 ```
@@ -107,20 +117,21 @@ import { ChatBubble } from 'brutx-ui-vue'
 
 ### ChatContainer 聊天容器
 
-支持时间分组的聊天消息容器：
+开启 `group-by-time` 后，有效时间按升序排列。缺失时间或只写了“刚刚”的消息保留原位。下面两条带时间的消息相隔 9 分钟，超过默认的 5 分钟，因此分成两组。
 
 ```vue
-<script setup>
-import { ChatContainer } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ChatContainer, type ChatMessage } from 'brutx-ui-vue'
 
-const messages = [
-    { id: '1', variant: 'received', name: 'Alex', content: '你好！', timestamp: new Date() },
-    { id: '2', variant: 'sent', content: '嘿！', timestamp: new Date(), status: 'read' },
+const messages: ChatMessage[] = [
+    { id: 'order', name: '小林', content: '正在打样。', timestamp: new Date('2025-06-01T14:01:00') },
+    { id: 'upload', variant: 'system', content: '校样已上传' },
+    { id: 'reply', variant: 'sent', name: '我', content: '可以开印了。', timestamp: new Date('2025-06-01T14:10:00'), status: 'read' },
 ]
 </script>
 
 <template>
-    <ChatContainer :messages="messages" group-by-time show-status />
+    <ChatContainer :messages="messages" group-by-time />
 </template>
 ```
 
@@ -146,15 +157,15 @@ interface ChatMessage {
 type MessageStatus = 'sending' | 'sent' | 'delivered' | 'read' | 'failed'
 ```
 
-| 状态 | 图标 | 样式 |
-|------|------|------|
-| `sending` | 旋转加载图标 | 半透明 + 旋转动画 |
-| `sent` | 单勾 | 半透明 |
-| `delivered` | 双勾 | 略深 |
-| `read` | 双勾 | 主题主色 |
-| `failed` | 警告图标 | 销毁色 |
+| 状态 | 提示 |
+|---|---|
+| `sending` | 加载图标，在减少动态效果时保持静止 |
+| `sent` | 单勾 |
+| `delivered` | 双勾 |
+| `read` | 主色背景上的双勾 |
+| `failed` | 警告图标和失败文字 |
 
-> **注意：** `status` 在类型层面为上述闭联合类型，但消息数据通常来自后端 API，运行时可能拿到枚举之外的未知值；此时 ChatBubble 会静默忽略该状态（不显示状态图标），不会抛出错误。
+状态只用于 `sent` 消息。设置 `:show-status="false"` 会同时隐藏图标和失败文字。
 
 ## API 参考
 
@@ -164,13 +175,9 @@ type MessageStatus = 'sending' | 'sent' | 'delivered' | 'read' | 'failed'
 
 <ComponentApi name="chat-bubble" />
 
-> **注意：** 当 `groupByTime` 为 `true` 时：
-> - 带有效时间戳的消息按时间**升序排序**，乱序输入也能得到连续、不跳变的日期分组；缺失或无法解析出有效时间戳的消息（如 `'14:30'`、`'昨天'` 等展示型字符串）按原索引锚定在原始位置，不沉底、相对顺序不变；
-> - 分组边界基于真实日历日期（年/月/日）比较，与 `dateFormat` 的展示字符串解耦：即使自定义格式只输出时间维度（如 HH:mm），跨日期的消息也不会被误合并、同日期的消息也不会被拆成多个日期组；
-> - 分组之间显示分隔线和日期标签（今天/昨天/具体日期）；
-> - 同一日期内相邻消息时间差超过 `groupInterval` 分钟时，进一步拆分为独立分组，并展示具体时刻（HH:mm，可用 `dateFormat` 自定义），不重复日期标签。
+消息中的字符串时间原样显示。传入有效的 `Date` 可以用 `dateFormat` 自定义时间格式，无效日期对象会隐藏。分组按本地日历日划分，同一天内相邻有效时间之差超过 `groupInterval` 分钟才另起一组。
 
 ## 可访问性
 
-- **ARIA 属性**：ChatContainer 使用 `role="log"` 以支持无障碍访问
-- **语义化**：消息气泡使用语义化结构，支持屏幕阅读器正确朗读
+- `ChatContainer` 使用带名称的 `role="log"`。历史消息沿用原有 `id`，便于追加或前插时复用原来的节点。
+- 头像作装饰。用 `name` 提供可读的发送者姓名。每个发送状态都有本地化名称。

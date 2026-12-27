@@ -6,7 +6,7 @@ translated: true
 
 # ChatBubble
 
-A chat UI component supporting three message role variants. Bold-bordered bubbles with shadow offsets give the conversation interface a distinctive personality.
+Use `ChatBubble` for one message and `ChatContainer` for a conversation with time groups. Retrying a message in the demo only changes local state.
 
 ## Demo
 
@@ -20,42 +20,51 @@ A chat UI component supporting three message role variants. Bold-bordered bubble
 
 ## Usage
 
-```vue
-<script setup>
-import { ChatBubble } from 'brutx-ui-vue'
+Give each message a stable, unique `id`. Change `status` to update the delivery result. Line breaks in the message are preserved.
 
-const message = {
-    id: '1',
-    variant: 'received',
-    name: 'Alex',
-    content: 'This UI library is amazing!',
-    timestamp: '14:01',
-}
+```vue
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { Button, ChatBubble, type ChatMessage } from 'brutx-ui-vue'
+
+const delivered = ref(false)
+const reply = computed<ChatMessage>(() => ({
+    id: 'order',
+    variant: 'sent',
+    name: 'Me',
+    content: 'Ivory, please.\nLet’s print two copies first.',
+    timestamp: '14:02',
+    status: delivered.value ? 'delivered' : 'failed',
+}))
 </script>
 
 <template>
-    <div class="flex flex-col gap-3">
-        <ChatBubble :message="{ id: '1', variant: 'received', name: 'Alex', content: 'Hello!' }" />
-        <ChatBubble :message="{ id: '2', variant: 'sent', content: 'Hey!' }" />
-        <ChatBubble :message="{ id: '3', variant: 'system', content: 'Conversation started' }" />
+    <div class="flex min-w-0 flex-col gap-3">
+        <ChatBubble :message="{ id: 'proof', variant: 'system', content: 'Proof 2 uploaded' }" />
+        <ChatBubble :message="{ id: 'paper', name: 'Lin', content: 'Which paper should we use?', timestamp: '14:01' }" />
+        <ChatBubble :message="reply" />
+        <Button type="button" size="sm" class="self-end" @click="delivered = !delivered">
+            {{ delivered ? 'Reset chat' : 'Retry send' }}
+        </Button>
     </div>
 </template>
 ```
 
 ### Color Variants
 
-The `color` prop switches the background color scheme for `variant="sent"` bubbles, combining orthogonally with `variant` (e.g., `variant="sent" color="accent"`). `received` and `system` bubbles are not affected by `color`.
+`color` applies to outgoing messages only. `default` and `primary` share a background and use different shadow colors.
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ChatBubble } from 'brutx-ui-vue'
+
+const colors = ['default', 'primary', 'accent'] as const
 </script>
 
 <template>
-    <div class="flex flex-col gap-3">
-        <ChatBubble :message="{ id: '1', variant: 'sent', content: 'Default color', timestamp: '14:00' }" color="default" />
-        <ChatBubble :message="{ id: '2', variant: 'sent', content: 'Primary color', timestamp: '14:01' }" color="primary" />
-        <ChatBubble :message="{ id: '3', variant: 'sent', content: 'Accent color', timestamp: '14:02' }" color="accent" />
+    <div class="flex min-w-0 flex-col gap-3">
+        <ChatBubble v-for="color in colors" :key="color" :color="color" :show-avatar="false"
+            :message="{ id: color, variant: 'sent', content: color }" />
     </div>
 </template>
 ```
@@ -64,21 +73,21 @@ import { ChatBubble } from 'brutx-ui-vue'
 
 ### Message Roles
 
-| Variant | Style | Purpose |
-|------|------|------|
-| `received` | Left-aligned, background color | Messages from others |
-| `sent` | Right-aligned, primary color background | Messages sent by yourself |
-| `system` | Centered, italic, dashed border, no shadow, forced text-xs | System notifications |
+| Role | Position | Appearance |
+|---|---|---|
+| `received` | Inline start | Page background with a hard shadow |
+| `sent` | Inline end | Configurable color and delivery status |
+| `system` | Center | Dashed border, small italic text and a centered timestamp |
 
-> **Note:** The `system` variant ignores the `size` prop and always uses `text-xs`. It also hides the avatar and sender name.
+Start and end follow the writing direction. System messages have fixed padding and `text-xs` text. They hide avatars, names and delivery status.
 
 ### Colors
 
-| Color | Description |
-|------|------|
-| `default` | Default color scheme; sent bubbles use primary color (brutal-primary) background |
-| `primary` | Primary color scheme; sent bubbles use primary color (brutal-primary) background with primary color shadow (shadow-brutal-primary) |
-| `accent` | Accent color scheme; sent bubbles use accent color (brutal-accent) background |
+| Color | Background | Shadow |
+|---|---|---|
+| `default` | `brutal-primary` | `shadow-brutal` |
+| `primary` | `brutal-primary` | `shadow-brutal-primary` |
+| `accent` | `brutal-accent` | `shadow-brutal` |
 
 ## Sizes
 
@@ -91,15 +100,16 @@ The `size` prop controls bubble padding, text size, and avatar dimensions simult
 | `lg` | `px-5 py-3.5` | `text-base` | `w-10 h-10` |
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ChatBubble } from 'brutx-ui-vue'
+
+const sizes = ['sm', 'default', 'lg'] as const
 </script>
 
 <template>
-    <div class="flex flex-col gap-3">
-        <ChatBubble :message="{ id: '1', variant: 'sent', name: 'Me', content: 'Small bubble', timestamp: '14:00' }" size="sm" />
-        <ChatBubble :message="{ id: '2', variant: 'sent', name: 'Me', content: 'Default bubble', timestamp: '14:01' }" size="default" />
-        <ChatBubble :message="{ id: '3', variant: 'sent', name: 'Me', content: 'Large bubble', timestamp: '14:02' }" size="lg" />
+    <div class="flex min-w-0 flex-col gap-3">
+        <ChatBubble v-for="size in sizes" :key="size" :size="size"
+            :message="{ id: size, name: 'Lin', content: size }" />
     </div>
 </template>
 ```
@@ -108,20 +118,21 @@ import { ChatBubble } from 'brutx-ui-vue'
 
 ### ChatContainer
 
-A chat message container with time-based grouping support:
+With `group-by-time` enabled, valid timestamps are sorted in ascending order. Entries with missing times or display text such as “Just now” stay in place. Here the two dated messages are nine minutes apart, so the default five-minute interval creates two groups.
 
 ```vue
-<script setup>
-import { ChatContainer } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ChatContainer, type ChatMessage } from 'brutx-ui-vue'
 
-const messages = [
-    { id: '1', variant: 'received', name: 'Alex', content: 'Hello!', timestamp: new Date() },
-    { id: '2', variant: 'sent', content: 'Hey!', timestamp: new Date(), status: 'read' },
+const messages: ChatMessage[] = [
+    { id: 'order', name: 'Lin', content: 'Printing the proof.', timestamp: new Date('2025-06-01T14:01:00') },
+    { id: 'upload', variant: 'system', content: 'Proof uploaded' },
+    { id: 'reply', variant: 'sent', name: 'Me', content: 'Ready to print.', timestamp: new Date('2025-06-01T14:10:00'), status: 'read' },
 ]
 </script>
 
 <template>
-    <ChatContainer :messages="messages" group-by-time show-status />
+    <ChatContainer :messages="messages" group-by-time />
 </template>
 ```
 
@@ -147,15 +158,15 @@ interface ChatMessage {
 type MessageStatus = 'sending' | 'sent' | 'delivered' | 'read' | 'failed'
 ```
 
-| Status | Icon | Style |
-|------|------|------|
-| `sending` | Spinning loader icon | Semi-transparent + rotation animation |
-| `sent` | Single check | Semi-transparent |
-| `delivered` | Double check | Slightly darker |
-| `read` | Double check | Theme primary color |
-| `failed` | Warning icon | Destructive color |
+| Status | Indicator |
+|---|---|
+| `sending` | Spinner that stays still with reduced motion |
+| `sent` | Single check |
+| `delivered` | Double check |
+| `read` | Double check on a primary background |
+| `failed` | Warning icon with a failure label |
 
-> **Note:** `status` is a closed union type at the type level, but message data usually comes from backend APIs and may carry values outside the enum at runtime; in that case ChatBubble silently ignores the status (no status icon is rendered) without throwing an error.
+Only outgoing messages show status. Set `:show-status="false"` to hide both the icon and the failure label.
 
 ## API Reference
 
@@ -164,13 +175,9 @@ type MessageStatus = 'sending' | 'sent' | 'delivered' | 'read' | 'failed'
 
 <ComponentApi name="chat-bubble" />
 
-> **Note:** When `groupByTime` is `true`:
-> - Messages with a valid timestamp are **sorted by timestamp ascending**, so unordered input still yields continuous, non-jumping date groups; messages without a valid timestamp (missing, or display-only strings like `'14:30'`, `'yesterday'` that cannot be parsed) stay anchored at their original index — they do not sink to the end and keep their relative order;
-> - Group boundaries are compared by the real calendar date (year/month/day), decoupled from the display string produced by `dateFormat`: even if a custom format outputs a time-only dimension (e.g., HH:mm), messages from different days are never merged and same-day messages are never split into separate date groups;
-> - Groups are separated by dividers and date labels (today/yesterday/specific date);
-> - Within the same date, adjacent messages whose time gap exceeds `groupInterval` minutes are further split into separate groups that show the specific time (HH:mm, customizable via `dateFormat`), without repeating the date label.
+String timestamps are shown as supplied. Use `dateFormat` to format valid `Date` values. Invalid dates are hidden. Groups follow local calendar dates. Within a day, a new group starts when the gap between consecutive valid timestamps exceeds `groupInterval` minutes.
 
 ## Accessibility
 
-- **ARIA Attributes**: ChatContainer uses `role="log"` for accessibility support
-- **Semantics**: Message bubbles use semantic structure, supporting correct screen reader narration
+- `ChatContainer` provides a named `role="log"`. Keep existing message IDs when appending or prepending entries so Vue can reuse their nodes.
+- Avatars are decorative. Supply the sender’s name in `name`. Each delivery status has a localized accessible name.
