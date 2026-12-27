@@ -1,5 +1,27 @@
 import { cva } from 'class-variance-authority';
 
+export const chatRowVariants = cva('@container grid w-full min-w-0 items-center gap-x-2 gap-y-1', {
+    variants: {
+        avatar: {
+            start: 'grid-cols-[auto_minmax(0,1fr)]',
+            end: 'grid-cols-[minmax(0,1fr)_auto]',
+            none: 'grid-cols-1',
+        },
+    },
+});
+
+export const chatContentVariants = cva('flex min-w-0 flex-col gap-1', {
+    variants: {
+        variant: {
+            sent: 'items-end *:justify-self-end',
+            received: 'items-start *:justify-self-start',
+            system: 'items-center',
+        },
+        // 窄栏中姓名与头像共享首行，正文和时间各占一行。
+        header: { true: '@max-3xs:contents [&>div]:col-span-full' },
+    },
+});
+
 export const chatBubbleVariants = cva(
     [
         'relative min-w-0 max-w-[75%] wrap-anywhere whitespace-pre-wrap [unicode-bidi:plaintext] @max-sm:max-w-full @max-xs:px-2',

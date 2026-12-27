@@ -7,7 +7,7 @@ import { isValidDate } from '@/lib/date-value';
 import { avatarInitialsVariants } from '@/lib/avatar-initials-variants';
 import { splitGraphemes } from '@/lib/graphemes';
 import { useLocale } from '@/composables/useLocale';
-import { chatBubbleVariants, chatAvatarVariants } from './chat-bubble-variants';
+import { chatBubbleVariants, chatAvatarVariants, chatContentVariants, chatRowVariants } from './chat-bubble-variants';
 import type { ChatMessage, MessageStatus } from './types';
 
 type ChatBubbleCvaProps = VariantProps<typeof chatBubbleVariants>;
@@ -38,13 +38,10 @@ const { t } = useLocale();
 const isSent = computed(() => props.message.variant === 'sent');
 const isSystem = computed(() => props.message.variant === 'system');
 
-const wrapperClass = computed(() =>
-    cn(
-        '@container flex w-full min-w-0 gap-2',
-        isSent.value ? 'flex-row-reverse' : 'flex-row',
-        isSystem.value ? 'justify-center' : '',
-    )
-);
+const hasAvatar = computed(() => props.showAvatar && !isSystem.value);
+const wrapperClass = computed(() => chatRowVariants({
+    avatar: hasAvatar.value ? (isSent.value ? 'end' : 'start') : 'none',
+}));
 
 const bubbleClass = computed(() =>
     cn(
@@ -57,14 +54,16 @@ const bubbleClass = computed(() =>
     )
 );
 
-const avatarClass = computed(() => cn(chatAvatarVariants({ size: props.size })));
+const avatarClass = computed(() => cn(
+    chatAvatarVariants({ size: props.size }),
+    'row-start-1 self-start',
+    isSent.value ? 'col-start-2' : 'col-start-1',
+));
 
-const contentWrapperClass = computed(() =>
-    cn(
-        'flex min-w-0 flex-1 flex-col gap-1',
-        isSystem.value ? 'items-center' : isSent.value ? 'items-end' : 'items-start',
-    )
-);
+const contentWrapperClass = computed(() => chatContentVariants({
+    variant: props.message.variant ?? 'received',
+    header: hasAvatar.value && Boolean(props.message.name),
+}));
 
 const INITIALS_LENGTH = 2;
 const initials = computed(() => {
@@ -114,7 +113,7 @@ const statusIconClass = computed(() => cn('size-5 shrink-0 rounded-brutal p-0.5'
 <template>
     <div :class="wrapperClass">
         <div
-            v-if="showAvatar && !isSystem"
+            v-if="hasAvatar"
             :class="avatarClass"
             :title="message.name"
             aria-hidden="true"

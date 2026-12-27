@@ -112,6 +112,23 @@ describe.each(['ltr', 'rtl'] as const)('聊天气泡布局（%s）', dir => {
         expect(Math.abs(offset)).toBeLessThanOrEqual(PIXEL_TOLERANCE)
     })
 
+    it.each(['sent', 'received'] as const)('窄栏内头像与姓名并排，正文使用整行宽度（%s）', variant => {
+        const { bubble, column, row } = mountMessage(dir, NARROW_WIDTH, {
+            id: 'proof', variant, name: 'Lin', content: 'https://example.com/poster/proof/second', timestamp: '14:02',
+        })
+        const avatar = row.querySelector('[title]')!.getBoundingClientRect()
+        const name = column.firstElementChild!.getBoundingClientRect()
+        const message = bubble.getBoundingClientRect()
+        const time = column.lastElementChild!.getBoundingClientRect()
+        const onRight = (variant === 'sent') !== (dir === 'rtl')
+        expect(onRight ? avatar.left - name.right : name.left - avatar.right).toBeGreaterThan(0)
+        expect(Math.abs((avatar.top + avatar.bottom - name.top - name.bottom) / 2)).toBeLessThanOrEqual(PIXEL_TOLERANCE)
+        expect(message.top).toBeGreaterThan(avatar.bottom)
+        expect(message.width).toBeGreaterThanOrEqual(row.clientWidth - PIXEL_TOLERANCE)
+        const offset = onRight ? time.right - message.right : time.left - message.left
+        expect(Math.abs(offset)).toBeLessThanOrEqual(PIXEL_TOLERANCE)
+    })
+
     it.each(['sent', 'received'] as const)('姓名、长链接和时间戳在窄栏内换行（%s）', variant => {
         const { bubble, column, row } = mountMessage(dir, NARROW_WIDTH, {
             id: 'long',
