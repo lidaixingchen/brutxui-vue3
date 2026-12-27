@@ -6,7 +6,7 @@ translated: true
 
 # Badge
 
-Neo-brutalist inline badge component for labels, statuses, and categories. Supports multiple variants, sizes, dot indicator, pulse animation, and closable functionality.
+Mark a status or category with a bold border and a solid or subtle fill. Add a close button at the end to let people remove a filter.
 
 ## Demo
 
@@ -21,158 +21,165 @@ Neo-brutalist inline badge component for labels, statuses, and categories. Suppo
 ## Usage
 
 ```vue
-<script setup>
-import { Badge } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { Badge } from 'brutx-ui-vue/badge'
 </script>
 
 <template>
-    <Badge variant="default">Default</Badge>
-    <Badge variant="primary">Primary</Badge>
-    <Badge variant="success">Success</Badge>
+    <div class="flex flex-wrap items-center gap-3">
+        <Badge>Draft</Badge>
+        <Badge variant="primary">In review</Badge>
+        <Badge variant="success">Published</Badge>
+    </div>
 </template>
 ```
 
 ### Dot Indicator
 
-Renders a small dot before the badge content via the `dot` prop, commonly used for status indication. The dot color inherits the current text color (`bg-current`), and its size adjusts automatically with `size`.
-
-| Size | Dot Size | Right Margin |
-| ---- | -------- | ------ |
-| `sm` | `h-1.5 w-1.5` | `mr-1` |
-| `default` | `h-2 w-2` | `mr-1.5` |
-| `lg` | `h-2.5 w-2.5` | `mr-2` |
+`dot` adds a dot in the foreground color before the text. The gap follows the size and writing direction.
 
 ```vue
-<script setup>
-import { Badge } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { Badge } from 'brutx-ui-vue/badge'
 </script>
 
 <template>
-    <Badge dot>Online</Badge>
-    <Badge variant="success" dot>Available</Badge>
-    <Badge variant="danger" dot>Offline</Badge>
-    <Badge variant="accent" dot size="sm">Small</Badge>
+    <div class="flex flex-wrap items-center gap-3">
+        <Badge dot>Online</Badge>
+        <Badge variant="success" dot>Available</Badge>
+        <Badge variant="danger" dot>Offline</Badge>
+    </div>
 </template>
 ```
 
 ### Pulse Animation
 
-Enables pulse animation (`animate-brutal-badge-pulse`) for the dot via the `pulse` prop. `pulse` implies `dot`, so there is no need to set both. Suitable for real-time status, new message alerts, and other attention-grabbing scenarios.
+`pulse` shows an animated dot. Include a visible status label so the meaning stays clear with reduced motion.
 
 ```vue
-<script setup>
-import { Badge } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { Badge } from 'brutx-ui-vue/badge'
 </script>
 
 <template>
-    <Badge variant="success" pulse>Syncing</Badge>
-    <Badge variant="danger" pulse>New Message</Badge>
-    <Badge variant="primary" pulse>Live</Badge>
+    <div class="flex flex-wrap items-center gap-3">
+        <Badge variant="success" pulse>Syncing</Badge>
+        <Badge variant="primary" pulse>Live</Badge>
+    </div>
 </template>
 ```
 
 ### Closable Badge
 
-Renders a close button (X icon) on the right side of the badge via the `closable` prop. Clicking the button triggers the `close` event, and the event does not bubble (internally calls `stopPropagation`). The close button has built-in accessibility support; the `aria-label` is automatically adapted to the current language through the i18n system.
+`closable` adds a close button at the end. Handle `close` to update the list. The click stops at the close button.
 
 ```vue
-<script setup>
-import { ref } from 'vue'
-import { Badge } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { nextTick, ref } from 'vue'
+import { Badge } from 'brutx-ui-vue/badge'
+import { Button } from 'brutx-ui-vue/button'
 
-const tags = ref(['Vue', 'TypeScript', 'Tailwind CSS'])
+const all = ['Vue', 'TypeScript', 'Tailwind CSS']
+const tags = ref([...all])
+const group = ref<HTMLElement | null>(null)
 
-function handleClose(index: number) {
-    tags.value.splice(index, 1)
+async function restore() {
+    tags.value = [...all]
+    await nextTick()
+    group.value?.querySelector('button')?.focus()
 }
 </script>
 
 <template>
-    <div class="flex flex-wrap items-center gap-2">
+    <div ref="group" class="flex flex-wrap items-center gap-3">
         <Badge
-            v-for="(tag, index) in tags"
+            v-for="tag in tags"
             :key="tag"
             variant="primary"
             closable
-            @close="handleClose(index)"
+            @close="tags = tags.filter(item => item !== tag)"
         >
             {{ tag }}
         </Badge>
-        <span v-if="tags.length === 0" class="text-sm text-brutal-fg">All tags closed</span>
+        <Button type="button" size="sm" variant="outline" :disabled="tags.length === all.length" @click="restore">
+            Restore all
+        </Button>
     </div>
 </template>
 ```
 
 ### Icon Slot
 
-Inserts an icon before the badge content via the `icon` named slot. It is recommended to use the `@lucide/vue` icon library and set appropriate icon sizes based on `size`.
+Use the `icon` slot for a symbol. When a conditional icon disappears, the gap disappears with it.
 
 ```vue
-<script setup>
-import { Badge } from 'brutx-ui-vue'
-import { CheckCircle, AlertTriangle, Info } from '@lucide/vue'
+<script setup lang="ts">
+import { Badge } from 'brutx-ui-vue/badge'
+import { CheckCircle, AlertTriangle } from '@lucide/vue'
 </script>
 
 <template>
-    <Badge variant="success">
-        <template #icon>
-            <CheckCircle class="h-3.5 w-3.5" />
-        </template>
-        Completed
-    </Badge>
-    <Badge variant="danger">
-        <template #icon>
-            <AlertTriangle class="h-3.5 w-3.5" />
-        </template>
-        Needs Attention
-    </Badge>
-    <Badge variant="secondary">
-        <template #icon>
-            <Info class="h-3.5 w-3.5" />
-        </template>
-        Info
-    </Badge>
+    <div class="flex flex-wrap items-center gap-3">
+        <Badge variant="success">
+            <template #icon><CheckCircle class="size-3.5" aria-hidden="true" /></template>
+            Complete
+        </Badge>
+        <Badge variant="danger-subtle">
+            <template #icon><AlertTriangle class="size-3.5" aria-hidden="true" /></template>
+            Review needed
+        </Badge>
+    </div>
 </template>
 ```
 
 ### Combined Usage
 
-Dot, icon slot, and close button can be used together:
+Use `close-aria-label` to provide the full name of the action. After removal a button in the same position restores the filter.
 
 ```vue
-<script setup>
-import { Badge } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { nextTick, ref } from 'vue'
+import { Badge } from 'brutx-ui-vue/badge'
+import { Button } from 'brutx-ui-vue/button'
 import { Star } from '@lucide/vue'
 
-function handleClose() {
-    console.log('Badge closed')
+const visible = ref(true)
+const group = ref<HTMLElement | null>(null)
+
+async function restore() {
+    visible.value = true
+    await nextTick()
+    group.value?.querySelector('button')?.focus()
 }
 </script>
 
 <template>
-    <Badge variant="primary" dot closable @close="handleClose">
-        Status Badge
-    </Badge>
-    <Badge variant="accent" closable @close="handleClose">
-        <template #icon>
-            <Star class="h-3.5 w-3.5" />
-        </template>
-        Favorite
-    </Badge>
+    <div ref="group">
+        <Badge
+            v-if="visible"
+            variant="accent"
+            closable
+            close-aria-label="Remove starred filter"
+            @close="visible = false"
+        >
+            <template #icon><Star class="size-3.5" aria-hidden="true" /></template>
+            Starred
+        </Badge>
+        <Button v-else type="button" size="sm" @click="restore">Restore starred filter</Button>
+    </div>
 </template>
 ```
 
 ## Variants
 
-| Variant | Description |
-| ---- | ---- |
-| `default` | Standard background color with small shadow |
-| `primary` | Primary (coral) background |
-| `secondary` | Secondary (mint) background |
-| `accent` | Accent (yellow) background |
-| `danger` | Destructive (red) background |
-| `success` | Success (green) background |
-| `outline` | Transparent background, no shadow |
+| Variant | Treatment |
+| --- | --- |
+| `default` | Base background and hard shadow |
+| `primary` / `secondary` / `accent` | Themed fills |
+| `danger` / `success` | Danger and success states |
+| `outline` | Transparent fill and a bold outline |
+| `primary-subtle` / `secondary-subtle` / `accent-subtle` | Subtle theme colors |
+| `danger-subtle` / `success-subtle` / `info-subtle` | Subtle status colors |
 
 ## Sizes
 
@@ -183,14 +190,16 @@ function handleClose() {
 | `lg` | `px-4 py-1.5` | `text-base` |
 
 ```vue
-<script setup>
-import { Badge } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { Badge } from 'brutx-ui-vue/badge'
 </script>
 
 <template>
-    <Badge variant="primary" size="sm">Small</Badge>
-    <Badge variant="primary" size="default">Default</Badge>
-    <Badge variant="primary" size="lg">Large</Badge>
+    <div class="flex flex-wrap items-center gap-3">
+        <Badge variant="primary" size="sm">Small</Badge>
+        <Badge variant="primary">Default</Badge>
+        <Badge variant="primary" size="lg">Large</Badge>
+    </div>
 </template>
 ```
 
@@ -199,7 +208,7 @@ import { Badge } from 'brutx-ui-vue'
 The component also exports the `badgeVariants` utility function, which can be used to reuse Badge style variants in custom components:
 
 ```ts
-import { badgeVariants } from 'brutx-ui-vue'
+import { badgeVariants } from 'brutx-ui-vue/badge'
 
 // Returns a combined Tailwind class string
 const classes = badgeVariants({ variant: 'primary', size: 'sm' })
@@ -211,6 +220,6 @@ const classes = badgeVariants({ variant: 'primary', size: 'sm' })
 
 ## Accessibility
 
-- **Keyboard**: Close button supports `Space` / `Enter` to trigger
-- **ARIA Attributes**: Close button automatically sets `aria-label`, adapted to the current language via the i18n system
-- **Motion Reduction**: Respects `prefers-reduced-motion` system setting; pulse animation is automatically disabled
+- Press Enter or Space to close a badge. The default name combines the localized action and badge text. Supply `close-aria-label` for an icon-only badge.
+- Focus moves to the next available close button, then the previous one. Put a restore button in the same container so keyboard users can continue after clearing the last badge.
+- The dot stays still with reduced motion.

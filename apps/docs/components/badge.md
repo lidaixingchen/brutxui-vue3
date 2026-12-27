@@ -5,7 +5,7 @@ description: 徽标组件，用于显示状态、分类标签，提供高对比�
 
 # Badge 徽标
 
-新粗野主义风格的行内徽章组件，用于标签、状态和分类。支持多种变体、尺寸、圆点指示器、脉冲动画和可关闭功能。
+用粗边框、实色或柔和底色标记状态与分类。需要用户移除条件时，可以在徽标末端提供关闭按钮。
 
 ## 预览
 
@@ -20,158 +20,165 @@ description: 徽标组件，用于显示状态、分类标签，提供高对比�
 ## 用法
 
 ```vue
-<script setup>
-import { Badge } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { Badge } from 'brutx-ui-vue/badge'
 </script>
 
 <template>
-    <Badge variant="default">Default</Badge>
-    <Badge variant="primary">Primary</Badge>
-    <Badge variant="success">Success</Badge>
+    <div class="flex flex-wrap items-center gap-3">
+        <Badge>草稿</Badge>
+        <Badge variant="primary">待审</Badge>
+        <Badge variant="success">已发布</Badge>
+    </div>
 </template>
 ```
 
 ### 圆点指示器
 
-通过 `dot` 属性在徽标前渲染一个小圆点，常用于状态指示。圆点颜色继承当前文本颜色（`bg-current`），尺寸随 `size` 自动调整。
-
-| 尺寸 | 圆点大小 | 右间距 |
-| ---- | -------- | ------ |
-| `sm` | `h-1.5 w-1.5` | `mr-1` |
-| `default` | `h-2 w-2` | `mr-1.5` |
-| `lg` | `h-2.5 w-2.5` | `mr-2` |
+`dot` 在文字前方显示继承前景色的圆点。圆点和文字的间距随尺寸调整，也会跟随文字方向翻转。
 
 ```vue
-<script setup>
-import { Badge } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { Badge } from 'brutx-ui-vue/badge'
 </script>
 
 <template>
-    <Badge dot>在线</Badge>
-    <Badge variant="success" dot>可用</Badge>
-    <Badge variant="danger" dot>离线</Badge>
-    <Badge variant="accent" dot size="sm">小尺寸</Badge>
+    <div class="flex flex-wrap items-center gap-3">
+        <Badge dot>在线</Badge>
+        <Badge variant="success" dot>可用</Badge>
+        <Badge variant="danger" dot>离线</Badge>
+    </div>
 </template>
 ```
 
 ### 脉冲动画
 
-通过 `pulse` 属性为圆点启用脉冲动画（`animate-brutal-badge-pulse`）。`pulse` 隐含 `dot`，无需同时设置。适用于实时状态、新消息提醒等需要吸引注意力的场景。
+`pulse` 会同时显示圆点和脉冲动画。配合可见的状态文字，用户减少动效后仍能读懂信息。
 
 ```vue
-<script setup>
-import { Badge } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { Badge } from 'brutx-ui-vue/badge'
 </script>
 
 <template>
-    <Badge variant="success" pulse>实时同步中</Badge>
-    <Badge variant="danger" pulse>新消息</Badge>
-    <Badge variant="primary" pulse>直播中</Badge>
+    <div class="flex flex-wrap items-center gap-3">
+        <Badge variant="success" pulse>同步中</Badge>
+        <Badge variant="primary" pulse>直播中</Badge>
+    </div>
 </template>
 ```
 
 ### 可关闭徽标
 
-通过 `closable` 属性在徽标右侧渲染一个关闭按钮（X 图标）。点击按钮会触发 `close` 事件，且事件不会冒泡（内部已调用 `stopPropagation`）。关闭按钮内置无障碍支持，`aria-label` 通过国际化系统自动适配当前语言。
+`closable` 在末端显示关闭按钮。监听 `close` 更新列表，关闭操作的点击事件会在按钮处停止冒泡。
 
 ```vue
-<script setup>
-import { ref } from 'vue'
-import { Badge } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { nextTick, ref } from 'vue'
+import { Badge } from 'brutx-ui-vue/badge'
+import { Button } from 'brutx-ui-vue/button'
 
-const tags = ref(['Vue', 'TypeScript', 'Tailwind CSS'])
+const all = ['Vue', 'TypeScript', 'Tailwind CSS']
+const tags = ref([...all])
+const group = ref<HTMLElement | null>(null)
 
-function handleClose(index: number) {
-    tags.value.splice(index, 1)
+async function restore() {
+    tags.value = [...all]
+    await nextTick()
+    group.value?.querySelector('button')?.focus()
 }
 </script>
 
 <template>
-    <div class="flex flex-wrap items-center gap-2">
+    <div ref="group" class="flex flex-wrap items-center gap-3">
         <Badge
-            v-for="(tag, index) in tags"
+            v-for="tag in tags"
             :key="tag"
             variant="primary"
             closable
-            @close="handleClose(index)"
+            @close="tags = tags.filter(item => item !== tag)"
         >
             {{ tag }}
         </Badge>
-        <span v-if="tags.length === 0" class="text-sm text-brutal-fg">所有标签已关闭</span>
+        <Button type="button" size="sm" variant="outline" :disabled="tags.length === all.length" @click="restore">
+            恢复全部
+        </Button>
     </div>
 </template>
 ```
 
 ### 图标插槽
 
-通过 `icon` 具名插槽在徽标内容前插入图标。建议使用 `@lucide/vue` 图标库，并根据 `size` 设置合适的图标尺寸。
+通过 `icon` 插槽放置图标。条件图标消失时，其间距也会一起消失。
 
 ```vue
-<script setup>
-import { Badge } from 'brutx-ui-vue'
-import { CheckCircle, AlertTriangle, Info } from '@lucide/vue'
+<script setup lang="ts">
+import { Badge } from 'brutx-ui-vue/badge'
+import { CheckCircle, AlertTriangle } from '@lucide/vue'
 </script>
 
 <template>
-    <Badge variant="success">
-        <template #icon>
-            <CheckCircle class="h-3.5 w-3.5" />
-        </template>
-        已完成
-    </Badge>
-    <Badge variant="danger">
-        <template #icon>
-            <AlertTriangle class="h-3.5 w-3.5" />
-        </template>
-        需要注意
-    </Badge>
-    <Badge variant="secondary">
-        <template #icon>
-            <Info class="h-3.5 w-3.5" />
-        </template>
-        提示信息
-    </Badge>
+    <div class="flex flex-wrap items-center gap-3">
+        <Badge variant="success">
+            <template #icon><CheckCircle class="size-3.5" aria-hidden="true" /></template>
+            已完成
+        </Badge>
+        <Badge variant="danger-subtle">
+            <template #icon><AlertTriangle class="size-3.5" aria-hidden="true" /></template>
+            需要检查
+        </Badge>
+    </div>
 </template>
 ```
 
 ### 组合使用
 
-圆点、图标插槽和关闭按钮可组合使用：
+这里的关闭按钮使用 `close-aria-label` 提供完整名称。撤销操作后，可在同一位置恢复条件。
 
 ```vue
-<script setup>
-import { Badge } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { nextTick, ref } from 'vue'
+import { Badge } from 'brutx-ui-vue/badge'
+import { Button } from 'brutx-ui-vue/button'
 import { Star } from '@lucide/vue'
 
-function handleClose() {
-    console.log('徽标已关闭')
+const visible = ref(true)
+const group = ref<HTMLElement | null>(null)
+
+async function restore() {
+    visible.value = true
+    await nextTick()
+    group.value?.querySelector('button')?.focus()
 }
 </script>
 
 <template>
-    <Badge variant="primary" dot closable @close="handleClose">
-        状态徽标
-    </Badge>
-    <Badge variant="accent" closable @close="handleClose">
-        <template #icon>
-            <Star class="h-3.5 w-3.5" />
-        </template>
-        收藏
-    </Badge>
+    <div ref="group">
+        <Badge
+            v-if="visible"
+            variant="accent"
+            closable
+            close-aria-label="移除收藏筛选"
+            @close="visible = false"
+        >
+            <template #icon><Star class="size-3.5" aria-hidden="true" /></template>
+            已收藏
+        </Badge>
+        <Button v-else type="button" size="sm" @click="restore">恢复收藏筛选</Button>
+    </div>
 </template>
 ```
 
 ## 变体
 
-| 变体 | 说明 |
-| ---- | ---- |
-| `default` | 标准背景色，带小阴影 |
-| `primary` | Primary（珊瑚色）背景 |
-| `secondary` | Secondary（薄荷青）背景 |
-| `accent` | Accent（黄色）背景 |
-| `danger` | Destructive（红色）背景 |
-| `success` | Success（绿色）背景 |
-| `outline` | 透明背景，无阴影 |
+| 变体 | 效果 |
+| --- | --- |
+| `default` | 基础背景与硬阴影 |
+| `primary` / `secondary` / `accent` | 主题色填充 |
+| `danger` / `success` | 危险与成功状态 |
+| `outline` | 透明底色与粗边框 |
+| `primary-subtle` / `secondary-subtle` / `accent-subtle` | 柔和的主题色底纹 |
+| `danger-subtle` / `success-subtle` / `info-subtle` | 柔和的状态底色 |
 
 ## 尺寸
 
@@ -182,14 +189,16 @@ function handleClose() {
 | `lg` | `px-4 py-1.5` | `text-base` |
 
 ```vue
-<script setup>
-import { Badge } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { Badge } from 'brutx-ui-vue/badge'
 </script>
 
 <template>
-    <Badge variant="primary" size="sm">Small</Badge>
-    <Badge variant="primary" size="default">Default</Badge>
-    <Badge variant="primary" size="lg">Large</Badge>
+    <div class="flex flex-wrap items-center gap-3">
+        <Badge variant="primary" size="sm">小号</Badge>
+        <Badge variant="primary">默认</Badge>
+        <Badge variant="primary" size="lg">大号</Badge>
+    </div>
 </template>
 ```
 
@@ -198,7 +207,7 @@ import { Badge } from 'brutx-ui-vue'
 组件同时导出 `badgeVariants` 工具函数，可在自定义组件中复用 Badge 的样式变体：
 
 ```ts
-import { badgeVariants } from 'brutx-ui-vue'
+import { badgeVariants } from 'brutx-ui-vue/badge'
 
 // 返回组合后的 Tailwind 类名字符串
 const classes = badgeVariants({ variant: 'primary', size: 'sm' })
@@ -213,6 +222,6 @@ const classes = badgeVariants({ variant: 'primary', size: 'sm' })
 
 ## 可访问性
 
-- **键盘操作**：关闭按钮支持 `Space` / `Enter` 触发
-- **ARIA 属性**：关闭按钮自动设置 `aria-label`，通过国际化系统适配当前语言
-- **动效降级**：尊重 `prefers-reduced-motion` 系统设置，脉冲动画自动禁用
+- 关闭按钮支持 Enter 和空格键。默认名称由本地化的关闭文案和徽标文字组成。仅显示图标时请通过 `close-aria-label` 命名。
+- 移除当前徽标后，焦点会优先移到下一个可用的关闭按钮，再尝试前一个。可以在同一个容器中提供恢复入口，方便键盘用户清空后继续操作。
+- 系统偏好减少动态效果时，圆点保持静止。

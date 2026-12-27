@@ -1,4 +1,5 @@
 import { mount } from '@vue/test-utils'
+import { h, nextTick, ref } from 'vue'
 import { en } from '@/locales/en'
 import { LOCALE_INJECTION_KEY } from '@/composables/useLocale'
 import Badge from './Badge.vue'
@@ -225,7 +226,34 @@ describe('Badge', () => {
         })
     })
 
+    it('图标徽标支持独立的关闭名称，空白名称恢复默认关联', async () => {
+        const wrapper = mount(Badge, {
+            props: { closable: true, closeAriaLabel: '  移除收藏  ' },
+            slots: { icon: () => h('span', { 'aria-hidden': 'true' }, '★') },
+            ...globalProvide,
+        })
+        expect(wrapper.get('button').attributes('aria-label')).toBe('移除收藏')
+        expect(wrapper.get('button').attributes('aria-labelledby')).toBeUndefined()
+        await wrapper.setProps({ closeAriaLabel: ' ' })
+        expect(wrapper.get('button').attributes('aria-label')).toBe('Close')
+        expect(wrapper.get('button').attributes('aria-labelledby')).toContain(wrapper.get('button').attributes('id'))
+    })
+
     describe('icon slot', () => {
+        it('图标随插槽实际内容挂载和移除，空插槽释放间距', async () => {
+            const visible = ref(false)
+            const wrapper = mount(Badge, {
+                slots: { icon: () => visible.value ? h('span', '★') : null, default: () => '收藏' },
+            })
+            expect(wrapper.element.childElementCount).toBe(0)
+            visible.value = true
+            await nextTick()
+            expect(wrapper.get('span.me-1\\.5').text()).toBe('★')
+            visible.value = false
+            await nextTick()
+            expect(wrapper.element.childElementCount).toBe(0)
+        })
+
         it('renders icon slot content', () => {
             const wrapper = mount(Badge, {
                 slots: { icon: '<span class="custom-icon" />' },

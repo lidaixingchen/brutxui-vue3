@@ -4,6 +4,7 @@ import { type VariantProps } from 'class-variance-authority'
 import { X } from '@lucide/vue'
 import { cn } from '@/lib/utils'
 import { restoreRemovalFocus } from '@/lib/removal-focus'
+import { optionalSlotElement } from '@/lib/slot-utils'
 import { badgeVariants } from './badge-variants'
 import { iconSizeVariants, type IconSize } from '@/lib/icon-size-variants'
 import { useLocale } from '@/composables/useLocale'
@@ -11,7 +12,6 @@ import { Button } from '@/components/button'
 
 type BadgeVariantProps = VariantProps<typeof badgeVariants>
 
-// 关闭按钮图标尺寸显式映射表（保持现有视觉：sm/default 共用 12px，lg 用 16px）
 const closeIconSizeMap: Record<NonNullable<BadgeVariantProps['size']>, IconSize> = {
     sm: 'sm',
     default: 'sm',
@@ -22,6 +22,8 @@ interface BadgeProps {
     variant?: NonNullable<BadgeVariantProps['variant']>
     size?: NonNullable<BadgeVariantProps['size']>
     closable?: boolean
+    /** 关闭按钮的完整无障碍名称，适合仅含图标的徽标。 */
+    closeAriaLabel?: string
     dot?: boolean
     pulse?: boolean
     class?: string
@@ -31,6 +33,7 @@ const props = withDefaults(defineProps<BadgeProps>(), {
     variant: 'default',
     size: 'default',
     closable: false,
+    closeAriaLabel: undefined,
     dot: false,
     pulse: false,
     class: undefined,
@@ -39,6 +42,8 @@ const props = withDefaults(defineProps<BadgeProps>(), {
 const emit = defineEmits<{ close: [] }>()
 
 const { t } = useLocale()
+const IconElement = optionalSlotElement('span')
+const customCloseLabel = computed(() => props.closeAriaLabel?.trim())
 const labelId = useId()
 const closeActionId = `${labelId}-close`
 const badgeRef = ref<HTMLSpanElement | null>(null)
@@ -107,9 +112,9 @@ const iconClasses = computed(() =>
 <template>
     <span ref="badgeRef" :class="classes">
         <span v-if="showDot" :class="dotClasses" aria-hidden="true" />
-        <span v-if="$slots.icon" :class="iconClasses">
+        <IconElement v-if="$slots.icon" :class="iconClasses">
             <slot name="icon" />
-        </span>
+        </IconElement>
         <span v-if="closable" :id="labelId"><slot /></span>
         <slot v-else />
         <Button
@@ -118,9 +123,9 @@ const iconClasses = computed(() =>
             type="button"
             variant="ghost"
             size="icon"
-            class="size-6 -my-1 -me-1 shrink-0 gap-0 border-0 p-0 transition-opacity hover:bg-transparent hover:text-current hover:opacity-70"
-            :aria-label="t('badge.close')"
-            :aria-labelledby="`${closeActionId} ${labelId}`"
+            class="size-6 -my-1 -me-1 ms-1 shrink-0 gap-0 border-0 p-0 text-inherit hover:bg-brutal-fg hover:text-brutal-bg focus-visible:bg-brutal-fg focus-visible:text-brutal-bg"
+            :aria-label="customCloseLabel || t('badge.close')"
+            :aria-labelledby="customCloseLabel ? undefined : `${closeActionId} ${labelId}`"
             data-badge-close
             @click="handleCloseClick"
         >

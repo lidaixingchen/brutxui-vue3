@@ -41,6 +41,9 @@ export function withSlotContent(render: (content: SlotContent) => VNodeChild) {
     return Content
 }
 
-export function optionalSlotElement(primitive: Component) {
-    return withSlotContent(({ nodes, present, attrs }) => present ? h(primitive, attrs, () => nodes) : null)
+export function optionalSlotElement(primitive: Component | string) {
+    return withSlotContent(({ nodes, present, attrs }) => {
+        if (!present) return null
+        return typeof primitive === 'string' ? h(primitive, attrs, nodes) : h(primitive, attrs, () => nodes)
+    })
 }

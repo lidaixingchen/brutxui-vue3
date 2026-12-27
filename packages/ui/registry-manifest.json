@@ -109,7 +109,8 @@
     "lib": [
       "chip-variants.ts",
       "icon-size-variants.ts",
-      "removal-focus.ts"
+      "removal-focus.ts",
+      "slot-utils.ts"
     ]
   },
   "before-after": {

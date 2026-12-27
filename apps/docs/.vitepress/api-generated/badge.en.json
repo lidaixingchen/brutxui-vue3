@@ -130,6 +130,38 @@
           }
         },
         {
+          "id": "api-component_3Abadge_2FBadge-props-closeAriaLabel",
+          "name": "closeAriaLabel",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Full name of the close button. Omit it or pass whitespace to use the localized action and badge text.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/badge/Badge.vue",
+            "line": 26
+          },
+          "origin": "declared",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "value",
+              "text": "undefined",
+              "source": {
+                "file": "packages/ui/src/components/badge/Badge.vue"
+              }
+            },
+            "resolution": {
+              "kind": "resolved",
+              "text": "undefined"
+            }
+          }
+        },
+        {
           "id": "api-component_3Abadge_2FBadge-props-dot",
           "name": "dot",
           "kind": "props",
@@ -145,7 +177,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/badge/Badge.vue",
-            "line": 25
+            "line": 27
           },
           "origin": "declared",
           "required": false,
@@ -180,7 +212,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/badge/Badge.vue",
-            "line": 26
+            "line": 28
           },
           "origin": "declared",
           "required": false,
@@ -212,7 +244,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/badge/Badge.vue",
-            "line": 27
+            "line": 29
           },
           "origin": "declared",
           "required": false,
