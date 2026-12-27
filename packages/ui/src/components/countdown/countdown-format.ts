@@ -1,17 +1,74 @@
 import type { CountdownValue } from './types'
 
+export const DEFAULT_COUNTDOWN_FORMAT = 'HH:mm:ss'
 export const MILLISECONDS_PER_SECOND = 1000
+const MILLISECONDS_PER_MINUTE = 60 * MILLISECONDS_PER_SECOND
+const MILLISECONDS_PER_HOUR = 60 * MILLISECONDS_PER_MINUTE
+const MILLISECONDS_PER_DAY = 24 * MILLISECONDS_PER_HOUR
+const MILLISECOND_DIGITS = 3
+const FORMAT_TOKENS = /\[([^\]]*)\]|DD|D|HH|H|mm|m|ss|s|SSS|SS|S/g
 
-const FORMAT_TOKENS = /\[([^[]*)\]|DD|D|HH|H|mm|m|ss|s|SSS|SS|S/g
+type Unit = 'D' | 'H' | 'm' | 's' | 'S'
+type Segment = string | { unit: Unit; width: number }
 
-export function getCountdownFormatPrecision(format: string): 'millisecond' | 'second' | 'coarse' {
-    let hasSeconds = false
-    for (const [token, literal] of format.matchAll(FORMAT_TOKENS)) {
-        if (literal !== undefined) continue
-        if (token.startsWith('S')) return 'millisecond'
-        if (token.startsWith('s')) hasSeconds = true
+/** 格式只在变更时解析。分组边界留在完整时间单位之间，秒和小数部分共用一组。 */
+export function createCountdownFormatter(format: string) {
+    let group: Segment[] = []
+    const groups = [group]
+    const units = new Set<Unit>()
+    let offset = 0
+    for (const match of format.matchAll(FORMAT_TOKENS)) {
+        const [token, literal] = match
+        const text = format.slice(offset, match.index)
+        offset = match.index + token.length
+        if (text) group.push(text)
+        if (literal !== undefined) {
+            group.push(literal)
+            continue
+        }
+        const unit = token[0] as Unit
+        if (units.size && unit !== 'S') {
+            group = []
+            groups.push(group)
+        }
+        units.add(unit)
+        group.push({ unit, width: token.length })
     }
-    return hasSeconds ? 'second' : 'coarse'
+    if (offset < format.length) group.push(format.slice(offset))
+
+    const precision = units.has('S') ? 'millisecond' : units.has('s') ? 'second' : 'coarse'
+
+    function parts(remainingMs: number): string[] {
+        let remainder = Math.max(0, Math.floor(remainingMs))
+        function take(unit: Unit, duration: number) {
+            if (!units.has(unit)) return 0
+            const value = Math.floor(remainder / duration)
+            remainder %= duration
+            return value
+        }
+
+        // 缺省的高位单位累计进下一个显示单位，例如 mm:ss 可显示超过一小时的分钟数。
+        const values = {
+            D: take('D', MILLISECONDS_PER_DAY),
+            H: take('H', MILLISECONDS_PER_HOUR),
+            m: take('m', MILLISECONDS_PER_MINUTE),
+            s: take('s', MILLISECONDS_PER_SECOND),
+            S: remainder,
+        }
+        return groups.map(segments => segments.map(segment => {
+            if (typeof segment === 'string') return segment
+            const { unit, width } = segment
+            const value = unit === 'S'
+                ? Math.floor(values.S / 10 ** (MILLISECOND_DIGITS - width))
+                : values[unit]
+            return String(value).padStart(width, '0')
+        }).join(''))
+    }
+    return { precision, parts }
+}
+
+export function formatCountdown(remainingMs: number, format = DEFAULT_COUNTDOWN_FORMAT): string {
+    return createCountdownFormatter(format).parts(remainingMs).join('')
 }
 
 export function parseCountdownTarget(val: CountdownValue): number | null {
@@ -34,56 +91,4 @@ export function parseCountdownTarget(val: CountdownValue): number | null {
         return Number.isFinite(parsed) ? parsed : null
     }
     return null
-}
-
-export function formatCountdown(remainingMs: number, format = 'HH:mm:ss'): string {
-    const clamped = Math.max(0, Math.floor(remainingMs))
-    const stripEscaped = format.replace(/\[[^[\]]*\]/g, '')
-
-    const hasDays = /D/.test(stripEscaped)
-    const hasHours = /H/.test(stripEscaped)
-    const hasMinutes = /m/.test(stripEscaped)
-    const hasSeconds = /s/.test(stripEscaped)
-
-    let days = 0
-    let hours = 0
-    let minutes = 0
-    let seconds = 0
-    let rem = clamped
-
-    if (hasDays) {
-        days = Math.floor(rem / (24 * 60 * 60 * MILLISECONDS_PER_SECOND))
-        rem %= 24 * 60 * 60 * MILLISECONDS_PER_SECOND
-    }
-    if (hasHours) {
-        hours = Math.floor(rem / (60 * 60 * MILLISECONDS_PER_SECOND))
-        rem %= 60 * 60 * MILLISECONDS_PER_SECOND
-    }
-    if (hasMinutes) {
-        minutes = Math.floor(rem / (60 * MILLISECONDS_PER_SECOND))
-        rem %= 60 * MILLISECONDS_PER_SECOND
-    }
-    if (hasSeconds) {
-        seconds = Math.floor(rem / MILLISECONDS_PER_SECOND)
-        rem %= MILLISECONDS_PER_SECOND
-    }
-    const ms = rem
-
-    return format.replace(FORMAT_TOKENS, (match, escaped: string | undefined) => {
-        if (escaped !== undefined) return escaped
-        switch (match) {
-            case 'DD': return String(days).padStart(2, '0')
-            case 'D': return String(days)
-            case 'HH': return String(hours).padStart(2, '0')
-            case 'H': return String(hours)
-            case 'mm': return String(minutes).padStart(2, '0')
-            case 'm': return String(minutes)
-            case 'ss': return String(seconds).padStart(2, '0')
-            case 's': return String(seconds)
-            case 'SSS': return String(ms).padStart(3, '0')
-            case 'SS': return String(Math.floor(ms / 10)).padStart(2, '0')
-            case 'S': return String(Math.floor(ms / 100))
-            default: return match
-        }
-    })
 }

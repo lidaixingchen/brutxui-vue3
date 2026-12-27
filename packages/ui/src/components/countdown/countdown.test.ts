@@ -262,28 +262,41 @@ describe('Countdown', () => {
         expect(wrapper.text()).toContain('00:00:00')
     })
 
-    it('satisfies A11y noise reduction contract (aria-live off while ticking, polite when finished)', async () => {
-        const now = 1700000000000
-        vi.setSystemTime(now)
+    it('同时更改目标和格式只调度一次读数更新', async () => {
+        vi.setSystemTime(NOW)
+        const wrapper = mount(Countdown, { props: { value: NOW + HOUR_MS } })
+        const duration = MINUTE_MS + SECOND_MS
+        await wrapper.setProps({ value: NOW + duration, format: 'mm:ss' })
+        expect(wrapper.text()).toBe('01:01')
+        expect(wrapper.emitted('change')).toEqual([[duration]])
+        await vi.advanceTimersByTimeAsync(SECOND_MS)
+        expect(wrapper.emitted('change')).toEqual([[duration], [MINUTE_MS]])
+        await wrapper.setProps({ value: null, format: 'ss.SSS' })
+        await vi.advanceTimersByTimeAsync(SECOND_MS)
+        expect(wrapper.emitted('change')).toHaveLength(2)
+        expect(wrapper.emitted('finish')).toBeUndefined()
+        wrapper.unmount()
+    })
 
-        const target = now + 2000
-        const wrapper = mount(Countdown, {
-            props: { value: target },
-        })
+    it('在静默计时区域旁保留一个可以重复使用的完成通知', async () => {
+        vi.setSystemTime(NOW)
+        const wrapper = mount(Countdown, { props: { value: NOW + SECOND_MS } })
+        const status = wrapper.get('[role="status"]')
+        expect(status.text()).toBe('')
+        expect(status.attributes('aria-live')).toBe('polite')
+        expect(wrapper.get('[role="timer"]').attributes('aria-live')).toBe('off')
+        await vi.advanceTimersByTimeAsync(SECOND_MS)
+        expect(wrapper.get('[role="status"]').element).toBe(status.element)
+        expect(status.text()).toBe('倒计时已结束')
+        expect(wrapper.findAll('[aria-live="polite"]')).toHaveLength(1)
 
-        // Ticking: aria-live="off", screen reader status text not rendered
-        expect(wrapper.attributes('aria-live')).toBe('off')
-        expect(wrapper.find('[role="status"]').exists()).toBe(false)
-
-        // Reach completion
-        vi.advanceTimersByTime(2000)
-        await wrapper.vm.$nextTick()
-
-        // Finished: aria-live="polite", one-time status text announced
-        expect(wrapper.attributes('aria-live')).toBe('polite')
-        const statusEl = wrapper.find('[role="status"]')
-        expect(statusEl.exists()).toBe(true)
-        expect(statusEl.text()).toBe('倒计时已结束')
+        await wrapper.setProps({ value: NOW + 2 * SECOND_MS })
+        expect(status.text()).toBe('')
+        await vi.advanceTimersByTimeAsync(SECOND_MS)
+        expect(wrapper.get('[role="status"]').element).toBe(status.element)
+        expect(status.text()).toBe('倒计时已结束')
+        expect(wrapper.emitted('finish')).toHaveLength(2)
+        wrapper.unmount()
     })
 
     it('respects locale for completion status announcement', async () => {
