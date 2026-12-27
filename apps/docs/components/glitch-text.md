@@ -1,11 +1,11 @@
 ---
 title: GlitchText 故障撕裂文本
-description: CSS clip-path 驱动的故障撕裂文本效果，支持横向/纵向/双向撕裂、多种触发模式和速度变体。
+description: 给标题添加彩色重影，按点击、悬停、定时或手动触发，并支持减少动态效果。
 ---
 
 # GlitchText 故障撕裂文本
 
-新粗野主义风格的故障文本效果，利用 CSS `clip-path` 对伪元素进行分片，在触发时产生高频错位、色差（RGB 通道分离）和瞬间撕裂动效。支持横向、纵向、双向三种撕裂方向。
+点按预览中的标题来切换彩色重影，再改写标题、调节方向和速度。文字和点击范围在播放时保持原位。
 
 ## 预览
 
@@ -20,12 +20,12 @@ description: CSS clip-path 驱动的故障撕裂文本效果，支持横向/纵�
 ## 用法
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { GlitchText } from 'brutx-ui-vue'
 </script>
 
 <template>
-    <GlitchText text="BRUTAL GLITCH" class="text-4xl" />
+    <GlitchText text="信号中断" trigger="click" class="text-3xl" />
 </template>
 ```
 
@@ -33,12 +33,12 @@ import { GlitchText } from 'brutx-ui-vue'
 
 ### 触发模式
 
-| 模式 | 说明 |
-| ---- | ---- |
-| `hover` | 鼠标悬停时触发动画，离开后停止（默认） |
-| `click` | 点击切换动画开/关 |
-| `autoplay` | 组件挂载后自动循环播放，hover 时暂停 |
-| `none` | 不自动触发，通过 `expose({ play(), stop() })` 供外部程序化控制 |
+| 模式 | 操作 |
+| --- | --- |
+| `hover` | 鼠标移入时播放，移出时停止。默认模式，适合装饰文字。 |
+| `click` | 点击、轻触、回车或空格切换效果。 |
+| `autoplay` | 按 `interval` 周期播放，鼠标移入暂停。请提供停止控制，切换到 `none` 可结束定时播放。 |
+| `none` | 通过组件引用调用 `play()` 和 `stop()`。 |
 
 ### 速度变体
 
@@ -50,25 +50,45 @@ import { GlitchText } from 'brutx-ui-vue'
 
 ### 撕裂方向
 
-通过 `direction` prop 控制撕裂切缝与错位方向：
-
-| 方向 | 说明 |
-| ---- | ---- |
-| `horizontal` | 横向撕裂（默认）。切缝水平，文本切成上下横条，条带左右错位，红蓝色分离沿水平方向 |
-| `vertical` | 纵向撕裂。切缝垂直，文本切成左右竖条，条带上下错位，红蓝色分离沿垂直方向 |
-| `both` | 双向撕裂。`::before` 走横向红、`::after` 走纵向蓝，两层叠加呈现更复杂的破碎效果 |
+`horizontal` 沿水平方向错开颜色，`vertical` 沿垂直方向错开，`both` 同时偏移两个方向。
 
 ```vue
-<GlitchText text="HORIZONTAL" direction="horizontal" trigger="click" />
-<GlitchText text="VERTICAL" direction="vertical" trigger="click" />
-<GlitchText text="BOTH" direction="both" trigger="click" />
+<script setup lang="ts">
+import { GlitchText } from 'brutx-ui-vue'
+</script>
+
+<template>
+    <div class="flex flex-wrap items-center gap-4">
+        <GlitchText text="水平" direction="horizontal" trigger="click" />
+        <GlitchText text="垂直" direction="vertical" trigger="click" />
+        <GlitchText text="双向" direction="both" trigger="click" />
+    </div>
+</template>
 ```
 
-> `both` 模式下两个伪元素都覆盖在原文上，色块叠加可能降低可读性，按需选用。
 
 ## 程序化控制
 
-通过组件 ref 调用 `play()` 或 `stop()` 控制毛刺激活状态；完整成员语义见 API 参考。
+将触发模式设为 `none`，让外部按钮负责播放和停止。传入插槽时，组件读取渲染后的文字。另传非空 `text` 可单独指定重影内容。
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Button, GlitchText } from 'brutx-ui-vue'
+
+const title = ref<InstanceType<typeof GlitchText>>()
+</script>
+
+<template>
+    <div class="grid min-w-0 gap-4">
+        <GlitchText ref="title" trigger="none" class="text-2xl">正在接收</GlitchText>
+        <div class="flex flex-wrap gap-3">
+            <Button @click="title?.play()">播放</Button>
+            <Button variant="outline" @click="title?.stop()">停止</Button>
+        </div>
+    </div>
+</template>
+```
 
 ## API 参考
 
@@ -79,5 +99,5 @@ import { GlitchText } from 'brutx-ui-vue'
 
 ## 可访问性
 
-- `trigger="click"` 时根元素设置按钮语义、键盘焦点和 `aria-pressed`，并支持 Enter / Space 切换；其他触发模式不设置按钮语义
-- 用户偏好 `prefers-reduced-motion: reduce` 时，组件停用毛刺动画
+- `trigger="click"` 提供按钮语义、焦点和 `aria-pressed`。请将链接和按钮放在它外面。键盘激活也会触发一次原生点击。
+- 系统要求减少动态效果或启用强制配色时，隐藏彩色重影。点击模式仍用下划线和选中样式反馈状态。
