@@ -5,7 +5,7 @@ description: 基于 SVG feTurbulence 滤镜的噪点纹理背景组件，支持�
 
 # NoiseBackground 噪点背景
 
-新粗野主义风格的噪点纹理背景组件，使用 SVG `<feTurbulence>` 滤镜生成噪点效果。适用于卡片背景、页面装饰、复古风格设计等场景。
+为卡片、海报和色块添加纸张纹理。切换噪点类型、调整不透明度，也可以打开动画观察纹理变化。
 
 ## 预览
 
@@ -20,64 +20,72 @@ description: 基于 SVG feTurbulence 滤镜的噪点纹理背景组件，支持�
 ## 用法
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { NoiseBackground } from 'brutx-ui-vue'
 </script>
 
 <template>
-    <NoiseBackground :opacity="0.3">
-        <div class="p-8">
-            <h2>带噪点背景的内容</h2>
-            <p>噪点纹理为设计增添质感。</p>
-        </div>
+    <NoiseBackground rounded="default" :opacity="0.3" class="border-3 border-brutal bg-brutal-accent p-6 shadow-brutal">
+        <span class="inline-block bg-brutal-bg px-2 py-1 font-black text-brutal-fg">纸张样本</span>
     </NoiseBackground>
 </template>
 ```
 
 ### 动画效果
 
+用 `animated` 播放或暂停。`animation-duration` 控制每个周期的秒数，`animation-range` 控制频率变化的幅度。
+
 ```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Button, NoiseBackground } from 'brutx-ui-vue'
+
+const playing = ref(false)
+</script>
+
 <template>
-    <NoiseBackground
-        :opacity="0.5"
-        animated
-        :animation-duration="3"
-        :animation-range="0.3"
-    >
-        <div class="p-8 text-center">
-            <h2>动态噪点背景</h2>
-        </div>
-    </NoiseBackground>
+    <div class="grid min-w-0 grid-cols-1 justify-items-start gap-4">
+        <NoiseBackground :animated="playing" :animation-duration="6" :animation-range="0.2" class="w-full bg-brutal-primary p-6">
+            <span class="inline-block bg-brutal-bg px-2 py-1 font-black text-brutal-fg">细砂</span>
+        </NoiseBackground>
+        <Button class="motion-reduce:hidden" @click="playing = !playing">
+            {{ playing ? '暂停动画' : '播放动画' }}
+        </Button>
+    </div>
 </template>
 ```
 
 ### 自定义噪点类型
 
 ```vue
-<template>
-    <!-- 分形噪声（默认） -->
-    <NoiseBackground type="fractalNoise" :frequency="0.65" :opacity="0.6">
-        <div class="p-4">分形噪声</div>
-    </NoiseBackground>
+<script setup lang="ts">
+import { NoiseBackground } from 'brutx-ui-vue'
+</script>
 
-    <!-- 湍流 -->
-    <NoiseBackground type="turbulence" :frequency="0.05" :opacity="0.6">
-        <div class="p-4">湍流效果</div>
-    </NoiseBackground>
+<template>
+    <div class="grid min-w-0 grid-cols-1 gap-4">
+        <NoiseBackground type="fractalNoise" :frequency="0.65" :opacity="0.6" class="bg-brutal-secondary p-4">
+            <span class="inline-block bg-brutal-bg px-2 font-bold text-brutal-fg">分形噪声</span>
+        </NoiseBackground>
+        <NoiseBackground type="turbulence" :frequency="0.045" :opacity="0.6" class="bg-brutal-secondary p-4">
+            <span class="inline-block bg-brutal-bg px-2 font-bold text-brutal-fg">湍流</span>
+        </NoiseBackground>
+    </div>
 </template>
 ```
 
 ### 圆角变体
 
 ```vue
-<template>
-    <NoiseBackground rounded="default" :opacity="0.3">
-        <div class="p-6">圆角卡片</div>
-    </NoiseBackground>
+<script setup lang="ts">
+import { NoiseBackground } from 'brutx-ui-vue'
+</script>
 
-    <NoiseBackground rounded="lg" :opacity="0.3">
-        <div class="p-6">大圆角卡片</div>
-    </NoiseBackground>
+<template>
+    <div class="flex flex-wrap items-center gap-4">
+        <NoiseBackground rounded="default" class="size-24 border-3 border-brutal bg-brutal-primary" />
+        <NoiseBackground rounded="full" class="size-24 border-3 border-brutal bg-brutal-accent" />
+    </div>
 </template>
 ```
 
@@ -96,11 +104,9 @@ import { NoiseBackground } from 'brutx-ui-vue'
 
 ## 可访问性
 
-- **动效降级**：组件尊重 `prefers-reduced-motion` 系统设置。当用户启用"减少动态效果"时（通过 `useReducedMotion` 监听 `prefers-reduced-motion: reduce`）：
-  - **停止动画帧**：`startAnimation` 会在内部直接返回，不再启动 `requestAnimationFrame` 循环；若动画已在运行，会通过 `cancelAnimationFrame` 立即停止。
-  - **保留单帧静态渲染**：SVG `<feTurbulence>` 仍以初始的 `frequency` 属性值渲染一帧静态噪点，背景纹理不会完全消失，只是不再随时间变化。
-  - **实时响应**：偏好变化时自动切换，恢复默认设置后若 `animated` 为 `true` 会重新启动动画。
-- 该机制确保在低性能设备或对动效敏感的用户环境下，组件不会持续占用 CPU 资源。
+- 系统偏好减少动态效果时，纹理保留在基础频率。播放控件可使用 `motion-reduce:hidden`，保留配色和不透明度等静态设置。
+- 噪点层忽略指针事件。插槽中的按钮和焦点环可伸出圆角边缘。需要一并裁切内容时，在根元素上添加 `overflow-hidden`。
+- 在浓重的纹理上为文字加一块纯色底，确保字形清晰。
 
 ## 样式定制
 
@@ -110,19 +116,15 @@ import { NoiseBackground } from 'brutx-ui-vue'
 |------|--------|
 | `none` | `rounded-none` |
 | `default` | `rounded-brutal` |
-| `lg` | `rounded-brutal-lg` |
+| `lg` | `rounded-brutal` |
 | `full` | `rounded-full` |
 
 ## 常见问题
 
-**Q: 组件的技术实现原理是什么？**
+**怎样调节颗粒大小？**
 
-A: 组件使用 SVG `<feTurbulence>` 滤镜生成噪点（性能最佳），动画通过 JavaScript 定时修改 `baseFrequency` 属性实现。组件使用 Vue ref 引用 SVG 元素，避免直接 DOM 操作，支持 SSR 环境（动画仅在客户端启动），组件卸载时自动清理动画帧，避免内存泄漏。
+调低 `frequency` 可得到更大的色块，提高则产生更密的颗粒。`octaves` 越大，纹理层次越丰富，绘制开销也随之增加。
 
-**Q: 使用时有哪些注意事项？**
+**为什么开启动画后纹理仍然静止？**
 
-A: 请注意以下几点：
-- SVG 滤镜在部分低端设备上可能有性能问题，建议提供降级方案。
-- 动画模式下会持续消耗 CPU 资源，谨慎在大量实例中使用。
-- `frequency` 值越大，噪点越密集；值越小，噪点越稀疏。
-- `octaves` 值越大，噪点细节越丰富，但性能开销也越大。
+检查系统动态效果偏好、不透明度、基础频率、振幅和周期。动画仅在容器可见、页面处于前台且参数允许产生变化时播放。

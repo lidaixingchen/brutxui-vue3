@@ -6,7 +6,7 @@ translated: true
 
 # NoiseBackground
 
-A Neo-Brutalism style noise texture background component that uses the SVG `<feTurbulence>` filter to generate noise effects. Suitable for card backgrounds, page decorations, retro-style designs, and more.
+Give a card, poster, or color swatch a paper texture. Switch between two types of noise, adjust opacity, or turn on motion to see how the grain changes.
 
 ## Demo
 
@@ -21,64 +21,72 @@ A Neo-Brutalism style noise texture background component that uses the SVG `<feT
 ## Usage
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { NoiseBackground } from 'brutx-ui-vue'
 </script>
 
 <template>
-    <NoiseBackground :opacity="0.3">
-        <div class="p-8">
-            <h2>Content with noise background</h2>
-            <p>Noise texture adds character to the design.</p>
-        </div>
+    <NoiseBackground rounded="default" :opacity="0.3" class="border-3 border-brutal bg-brutal-accent p-6 shadow-brutal">
+        <span class="inline-block bg-brutal-bg px-2 py-1 font-black text-brutal-fg">Paper stock</span>
     </NoiseBackground>
 </template>
 ```
 
 ### Animation Effects
 
+Use `animated` to play or pause. `animation-duration` sets the cycle length in seconds and `animation-range` controls the amplitude.
+
 ```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Button, NoiseBackground } from 'brutx-ui-vue'
+
+const playing = ref(false)
+</script>
+
 <template>
-    <NoiseBackground
-        :opacity="0.5"
-        animated
-        :animation-duration="3"
-        :animation-range="0.3"
-    >
-        <div class="p-8 text-center">
-            <h2>Animated noise background</h2>
-        </div>
-    </NoiseBackground>
+    <div class="grid min-w-0 grid-cols-1 justify-items-start gap-4">
+        <NoiseBackground :animated="playing" :animation-duration="6" :animation-range="0.2" class="w-full bg-brutal-primary p-6">
+            <span class="inline-block bg-brutal-bg px-2 py-1 font-black text-brutal-fg">Fine grit</span>
+        </NoiseBackground>
+        <Button class="motion-reduce:hidden" @click="playing = !playing">
+            {{ playing ? 'Pause animation' : 'Play animation' }}
+        </Button>
+    </div>
 </template>
 ```
 
 ### Custom Noise Types
 
 ```vue
-<template>
-    <!-- Fractal noise (default) -->
-    <NoiseBackground type="fractalNoise" :frequency="0.65" :opacity="0.6">
-        <div class="p-4">Fractal noise</div>
-    </NoiseBackground>
+<script setup lang="ts">
+import { NoiseBackground } from 'brutx-ui-vue'
+</script>
 
-    <!-- Turbulence -->
-    <NoiseBackground type="turbulence" :frequency="0.05" :opacity="0.6">
-        <div class="p-4">Turbulence effect</div>
-    </NoiseBackground>
+<template>
+    <div class="grid min-w-0 grid-cols-1 gap-4">
+        <NoiseBackground type="fractalNoise" :frequency="0.65" :opacity="0.6" class="bg-brutal-secondary p-4">
+            <span class="inline-block bg-brutal-bg px-2 font-bold text-brutal-fg">Fractal noise</span>
+        </NoiseBackground>
+        <NoiseBackground type="turbulence" :frequency="0.045" :opacity="0.6" class="bg-brutal-secondary p-4">
+            <span class="inline-block bg-brutal-bg px-2 font-bold text-brutal-fg">Turbulence</span>
+        </NoiseBackground>
+    </div>
 </template>
 ```
 
 ### Rounded Variants
 
 ```vue
-<template>
-    <NoiseBackground rounded="default" :opacity="0.3">
-        <div class="p-6">Rounded card</div>
-    </NoiseBackground>
+<script setup lang="ts">
+import { NoiseBackground } from 'brutx-ui-vue'
+</script>
 
-    <NoiseBackground rounded="lg" :opacity="0.3">
-        <div class="p-6">Large rounded card</div>
-    </NoiseBackground>
+<template>
+    <div class="flex flex-wrap items-center gap-4">
+        <NoiseBackground rounded="default" class="size-24 border-3 border-brutal bg-brutal-primary" />
+        <NoiseBackground rounded="full" class="size-24 border-3 border-brutal bg-brutal-accent" />
+    </div>
 </template>
 ```
 
@@ -95,11 +103,9 @@ import { NoiseBackground } from 'brutx-ui-vue'
 
 ## Accessibility
 
-- **Reduced motion**: The component respects the `prefers-reduced-motion` system setting. When the user enables "Reduce motion" (detected via `useReducedMotion` listening for `prefers-reduced-motion: reduce`):
-  - **Animation frames stop**: `startAnimation` returns immediately without starting the `requestAnimationFrame` loop; if the animation is already running, it is stopped via `cancelAnimationFrame`.
-  - **Single-frame static rendering retained**: The SVG `<feTurbulence>` still renders one static frame of noise using the initial `frequency` value. The background texture does not disappear entirely; it simply stops changing over time.
-  - **Real-time response**: The component automatically switches when the preference changes. If the default is restored and `animated` is `true`, the animation restarts.
-- This mechanism ensures the component does not continuously consume CPU resources on low-performance devices or for users sensitive to motion.
+- When reduced motion is on, the texture stays at its base frequency. Use `motion-reduce:hidden` on playback controls and keep color and opacity settings available.
+- The texture ignores pointer events. Buttons and focus rings in the slot can extend past rounded edges. Add `overflow-hidden` to the root to clip the content too.
+- Give text a solid backing so it stays legible on heavy textures.
 
 ## Customization
 
@@ -109,19 +115,15 @@ import { NoiseBackground } from 'brutx-ui-vue'
 |----------|-----------|
 | `none` | `rounded-none` |
 | `default` | `rounded-brutal` |
-| `lg` | `rounded-brutal-lg` |
+| `lg` | `rounded-brutal` |
 | `full` | `rounded-full` |
 
 ## FAQ
 
-**Q: What is the technical implementation of this component?**
+**How can I change the grain size?**
 
-A: The component uses the SVG `<feTurbulence>` filter to generate noise (best performance). Animation is achieved by periodically modifying the `baseFrequency` attribute via JavaScript. The component uses Vue refs to reference SVG elements, avoiding direct DOM manipulation. It supports SSR environments (animation only starts on the client side), and automatically cleans up animation frames when the component is unmounted to prevent memory leaks.
+Lower `frequency` for larger patches or raise it for finer grain. More `octaves` add detail and increase rendering cost.
 
-**Q: Are there any caveats when using this component?**
+**Why is the texture still when animation is enabled?**
 
-A: Please note the following:
-- SVG filters may have performance issues on some low-end devices; consider providing a fallback.
-- In animation mode, CPU resources are continuously consumed; use with caution in scenarios with many instances.
-- A higher `frequency` value produces denser noise; a lower value produces sparser noise.
-- A higher `octaves` value produces richer noise detail, but also increases performance overhead.
+Check the system motion preference, opacity, base frequency, amplitude, and duration. Motion runs while the texture is visible in an active tab and the settings allow a change.
