@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import { computed, useSlots } from 'vue'
+import { computed, onBeforeUpdate, onUpdated, useTemplateRef } from 'vue'
+import { Minus, Square, X } from '@lucide/vue'
+import Button from '../button/Button.vue'
+import { iconSizeVariants } from '@/lib/icon-size-variants'
+import { getTabStops } from '@/lib/tab-stops'
 import { cn } from '@/lib/utils'
 import { useLocale } from '@/composables/useLocale'
 import {
@@ -51,127 +55,141 @@ const props = withDefaults(defineProps<CardWindowHeaderProps>(), {
 })
 
 const emit = defineEmits<CardWindowHeaderEmits>()
-const slots = useSlots()
 const { t } = useLocale()
 
-const hasCustomActions = computed(() => Boolean(slots.actions))
-const isInteractiveControls = computed(() => Boolean(props.closable || props.minimizable || props.maximizable))
+const lampGroup = useTemplateRef<HTMLElement>('lampGroup')
+const actionGroup = useTemplateRef<HTMLElement>('actionGroup')
+let focused: { element: HTMLElement; group: HTMLElement; index: number } | undefined
 
-const isCloseInteractive = computed(() => props.interactiveLamps && (props.closable || !isInteractiveControls.value))
-const isMinimizeInteractive = computed(() => props.interactiveLamps && (props.minimizable || !isInteractiveControls.value))
-const isMaximizeInteractive = computed(() => props.interactiveLamps && (props.maximizable || !isInteractiveControls.value))
+onBeforeUpdate(() => {
+    focused = undefined
+    for (const group of [lampGroup.value, actionGroup.value]) {
+        const element = group?.ownerDocument.activeElement
+        if (group && element instanceof HTMLElement && group.contains(element)) {
+            focused = { element, group, index: getTabStops(group).indexOf(element) }
+            break
+        }
+    }
+})
 
-const headerClasses = computed(() =>
-    cn(cardWindowHeaderVariants(), props.class),
-)
+onUpdated(() => {
+    // 父级切换窗口状态或替换操作插槽时，优先保留同一组中的键盘位置。
+    if (!focused) return
+    const { element, group, index } = focused
+    focused = undefined
+    const doc = element.ownerDocument
+    if (element.isConnected || !group.isConnected || index < 0 || doc.activeElement !== doc.body) return
+    const buttons = getTabStops(group)
+    buttons[Math.min(index, buttons.length - 1)]?.focus({ preventScroll: true })
+})
 
-const defaultBtnClasses = computed(() =>
-    cn(cardWindowHeaderButtonVariants({ action: 'default' })),
-)
+const controls = computed(() => {
+    const items = [
+        {
+            name: 'close' as const,
+            enabled: props.closable,
+            label: props.closeAriaLabel?.trim(),
+            icon: X,
+            text: '[ X ]',
+            activate: (event: MouseEvent) => emit('close', event),
+        },
+        {
+            name: 'minimize' as const,
+            enabled: props.minimizable,
+            label: props.minimizeAriaLabel?.trim(),
+            icon: Minus,
+            text: '[ _ ]',
+            activate: (event: MouseEvent) => emit('minimize', event),
+        },
+        {
+            name: 'maximize' as const,
+            enabled: props.maximizable,
+            label: props.maximizeAriaLabel?.trim(),
+            icon: Square,
+            text: '[ □ ]',
+            activate: (event: MouseEvent) => emit('maximize', event),
+        },
+    ]
+    const explicit = items.some(item => item.enabled)
+    return items.map(item => {
+        const interactive = props.interactiveLamps && (!explicit || item.enabled)
+        return {
+            ...item,
+            interactive,
+            label: item.label || t(`cardWindowHeader.${item.name}`),
+            lampLabel: item.label || t(lampLabels[item.name]),
+            lampClass: cardWindowHeaderLampVariants({ color: item.name, interactive }),
+            buttonClass: cardWindowHeaderButtonVariants({ action: item.name === 'close' ? 'close' : 'default' }),
+        }
+    })
+})
 
-const closeBtnClasses = computed(() =>
-    cn(cardWindowHeaderButtonVariants({ action: 'close' })),
-)
+const lampLabels = {
+    close: 'cardWindowHeader.lampClose',
+    minimize: 'cardWindowHeader.lampMinimize',
+    maximize: 'cardWindowHeader.lampMaximize',
+} as const
 
-const resolvedCloseAria = computed(() => props.closeAriaLabel?.trim() || t('cardWindowHeader.close'))
-const resolvedMinimizeAria = computed(() => props.minimizeAriaLabel?.trim() || t('cardWindowHeader.minimize'))
-const resolvedMaximizeAria = computed(() => props.maximizeAriaLabel?.trim() || t('cardWindowHeader.maximize'))
+const actions = computed(() => {
+    const [close, minimize, maximize] = controls.value
+    return [minimize, maximize, close].filter(item => item?.enabled)
+})
 
-const lampCloseClass = cardWindowHeaderLampVariants({ color: 'close' })
-const lampMinimizeClass = cardWindowHeaderLampVariants({ color: 'minimize' })
-const lampMaximizeClass = cardWindowHeaderLampVariants({ color: 'maximize' })
-
-function onClose(event: MouseEvent | KeyboardEvent): void {
-    emit('close', event)
-}
-
-function onMinimize(event: MouseEvent | KeyboardEvent): void {
-    emit('minimize', event)
-}
-
-function onMaximize(event: MouseEvent | KeyboardEvent): void {
-    emit('maximize', event)
-}
+const lampButtonClasses = computed(() => cn(cardWindowHeaderLampButtonClasses))
+const hasControls = computed(() => props.interactiveLamps || actions.value.length > 0)
+const headerClasses = computed(() => cn(cardWindowHeaderVariants(), props.class))
+const iconClasses = computed(() => cn(iconSizeVariants({ size: 'sm' }), 'shrink-0'))
 </script>
 
 <template>
-    <div :class="headerClasses">
-        <!-- 左侧三色指示灯区域 -->
-        <span v-if="props.interactiveLamps" class="flex shrink-0 items-center gap-1.5">
-            <button
-                v-if="isCloseInteractive"
-                type="button"
-                :class="cardWindowHeaderLampButtonClasses"
-                :aria-label="t('cardWindowHeader.lampClose')"
-                @click="onClose"
-            >
-                <span :class="lampCloseClass" aria-hidden="true" />
-            </button>
-            <i v-else :class="lampCloseClass" aria-hidden="true" />
-
-            <button
-                v-if="isMinimizeInteractive"
-                type="button"
-                :class="cardWindowHeaderLampButtonClasses"
-                :aria-label="t('cardWindowHeader.lampMinimize')"
-                @click="onMinimize"
-            >
-                <span :class="lampMinimizeClass" aria-hidden="true" />
-            </button>
-            <i v-else :class="lampMinimizeClass" aria-hidden="true" />
-
-            <button
-                v-if="isMaximizeInteractive"
-                type="button"
-                :class="cardWindowHeaderLampButtonClasses"
-                :aria-label="t('cardWindowHeader.lampMaximize')"
-                @click="onMaximize"
-            >
-                <span :class="lampMaximizeClass" aria-hidden="true" />
-            </button>
-            <i v-else :class="lampMaximizeClass" aria-hidden="true" />
+    <div
+        :class="headerClasses"
+        :role="hasControls ? 'group' : undefined"
+        :aria-label="hasControls ? title : undefined"
+    >
+        <span ref="lampGroup" class="flex max-w-full flex-wrap items-center gap-1.5" :aria-hidden="!interactiveLamps || undefined">
+            <template v-for="item in controls" :key="item.name">
+                <Button
+                    v-if="item.interactive"
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    :class="lampButtonClasses"
+                    :aria-label="item.lampLabel"
+                    @click="item.activate"
+                >
+                    <span :class="item.lampClass" aria-hidden="true">
+                        <component :is="item.icon" :class="iconClasses" />
+                    </span>
+                </Button>
+                <i v-else :class="item.lampClass" :aria-hidden="interactiveLamps || undefined" />
+            </template>
         </span>
-        <span v-else class="flex shrink-0 items-center gap-1.5" aria-hidden="true">
-            <i :class="lampCloseClass" />
-            <i :class="lampMinimizeClass" />
-            <i :class="lampMaximizeClass" />
-        </span>
-
-        <!-- 居中等宽大写标题 -->
         <span class="min-w-0 max-w-full flex-auto text-center font-mono text-xs font-bold uppercase tracking-widest text-brutal-fg wrap-anywhere">
             {{ props.title }}
         </span>
-
-        <!-- 右侧控制符区域（插槽 > 交互模式 > 静态 ASCII > 空） -->
-        <span v-if="hasCustomActions" class="ms-auto min-w-0 max-w-full"><slot name="actions" /></span>
-        <span v-else-if="isInteractiveControls" class="ms-auto flex max-w-full flex-wrap items-center justify-end gap-1">
-            <button
-                v-if="props.minimizable"
-                type="button"
-                :class="defaultBtnClasses"
-                :aria-label="resolvedMinimizeAria"
-                @click="onMinimize"
-            >[ _ ]</button>
-            <button
-                v-if="props.maximizable"
-                type="button"
-                :class="defaultBtnClasses"
-                :aria-label="resolvedMaximizeAria"
-                @click="onMaximize"
-            >[ □ ]</button>
-            <button
-                v-if="props.closable"
-                type="button"
-                :class="closeBtnClasses"
-                :aria-label="resolvedCloseAria"
-                @click="onClose"
-            >[ X ]</button>
-        </span>
         <span
-            v-else-if="props.showControls"
-            class="ms-auto max-w-full font-mono text-xs font-bold uppercase text-brutal-fg wrap-anywhere"
-            aria-hidden="true"
-        >[ _ ] [ X ]</span>
+            v-if="$slots.actions || actions.length || (showControls && !interactiveLamps)"
+            ref="actionGroup"
+            class="ms-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 empty:hidden"
+        >
+            <slot name="actions">
+                <Button
+                    v-for="item in actions"
+                    :key="item.name"
+                    type="button"
+                    size="sm"
+                    variant="link"
+                    :class="item.buttonClass"
+                    :aria-label="item.label"
+                    @click="item.activate"
+                >{{ item.text }}</Button>
+                <span
+                    v-if="!actions.length && showControls && !interactiveLamps"
+                    class="max-w-full font-mono text-xs font-bold text-brutal-fg wrap-anywhere"
+                    aria-hidden="true"
+                >[ _ ] [ X ]</span>
+            </slot>
+        </span>
     </div>
 </template>
-

@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { defineComponent, h, nextTick, ref } from 'vue'
+import Button from '../button/Button.vue'
 import CardWindowHeader from './CardWindowHeader.vue'
 
 describe('CardWindowHeader', () => {
@@ -39,6 +41,38 @@ describe('CardWindowHeader', () => {
         })
         expect(wrapper.find('#custom-action').exists()).toBe(true)
         expect(wrapper.text()).not.toContain('[ X ]')
+    })
+
+    it('父级切换操作插槽时同步显示自定义内容或内置操作', async () => {
+        const mode = ref<'base' | 'save' | 'empty'>('base')
+        const wrapper = mount(defineComponent({
+            setup: () => () => h(CardWindowHeader, { title: '预览', closable: true },
+                mode.value === 'base' ? {} : {
+                    actions: () => mode.value === 'save' ? h(Button, () => '保存') : null,
+                }),
+        }))
+        for (const state of ['save', 'empty', 'save', 'base'] as const) {
+            mode.value = state
+            await nextTick()
+            expect(wrapper.findAll('button')).toHaveLength(1)
+            expect(wrapper.get('button').text()).toBe(state === 'save' ? '保存' : '[ X ]')
+        }
+    })
+
+    it('交互指示灯与控制按钮共享自定义名称及窗口上下文', () => {
+        const wrapper = mount(CardWindowHeader, {
+            props: {
+                title: '预览', interactiveLamps: true, closable: true,
+                closeAriaLabel: '  关闭预览  ',
+            },
+        })
+        expect(wrapper.attributes('role')).toBe('group')
+        expect(wrapper.attributes('aria-label')).toBe('预览')
+        const buttons = wrapper.findAll('button')
+        expect(buttons.map(button => button.attributes('aria-label'))).toEqual(['关闭预览', '关闭预览'])
+        expect(buttons.every(button => button.attributes('type') === 'button')).toBe(true)
+        expect(buttons[0].find('svg').exists()).toBe(true)
+        expect(wrapper.findAll('i')).toHaveLength(2)
     })
 
     it('顶栏容器与卡身之间为实体粗线分隔', () => {
@@ -107,6 +141,7 @@ describe('CardWindowHeader', () => {
 
             const lamps = wrapper.findAll('button')
             expect(lamps).toHaveLength(3)
+            expect(wrapper.text()).not.toContain('[ _ ] [ X ]')
             expect(lamps[0].attributes('aria-label')).toBe('关闭窗口')
             expect(lamps[1].attributes('aria-label')).toBe('最小化窗口')
             expect(lamps[2].attributes('aria-label')).toBe('最大化窗口')

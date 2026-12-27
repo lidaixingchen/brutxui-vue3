@@ -253,7 +253,10 @@
       "useLocale.ts"
     ],
     "directives": [],
-    "lib": []
+    "lib": [
+      "icon-size-variants.ts",
+      "tab-stops.ts"
+    ]
   },
   "carousel": {
     "files": [

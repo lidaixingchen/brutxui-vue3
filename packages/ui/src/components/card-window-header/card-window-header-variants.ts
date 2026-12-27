@@ -19,7 +19,8 @@ export const cardWindowHeaderVariants = cva(
 export const cardWindowHeaderButtonVariants = cva(
     [
         'inline-flex items-center justify-center',
-        'min-h-6 min-w-6 px-1',
+        'min-h-8 min-w-8 px-1 py-0 whitespace-nowrap',
+        'border-2 border-brutal bg-brutal-bg shadow-brutal-sm hover:no-underline active:no-underline',
         'font-mono text-xs font-bold uppercase',
         'transition-colors duration-150 motion-reduce:transition-none cursor-pointer select-none rounded-brutal',
         FOCUS_RING_CLASSES,
@@ -27,7 +28,7 @@ export const cardWindowHeaderButtonVariants = cva(
     {
         variants: {
             action: {
-                default: 'text-brutal-fg hover:bg-brutal-bg active:bg-brutal-bg',
+                default: 'text-brutal-fg hover:bg-brutal-accent hover:text-brutal-accent-foreground active:bg-brutal-accent active:text-brutal-accent-foreground',
                 close: [
                     'text-brutal-fg',
                     'hover:bg-brutal-destructive hover:text-brutal-destructive-foreground',
@@ -44,25 +45,27 @@ export const cardWindowHeaderButtonVariants = cva(
 /** 三色微型指示方块（红黄绿，语义令牌着色） */
 export const cardWindowHeaderLampVariants = cva(
     [
-        'pointer-events-none size-3 border-2 border-brutal',
+        'pointer-events-none grid shrink-0 place-items-center border-2 border-brutal',
         'transition-opacity duration-150 motion-reduce:transition-none',
         'group-hover/window-lamp:opacity-75 group-active/window-lamp:opacity-90',
     ],
     {
         variants: {
+            interactive: { true: 'size-5', false: 'size-3' },
             color: {
-                close: 'bg-brutal-destructive',
-                minimize: 'bg-brutal-accent',
-                maximize: 'bg-brutal-status-success',
+                close: 'bg-brutal-destructive text-brutal-destructive-foreground',
+                minimize: 'bg-brutal-accent text-brutal-accent-foreground',
+                maximize: 'bg-brutal-status-success text-brutal-status-success-foreground',
             },
         },
         defaultVariants: {
             color: 'close',
+            interactive: false,
         },
     },
 )
 
 export const cardWindowHeaderLampButtonClasses = [
-    'group/window-lamp grid size-6 shrink-0 cursor-pointer place-items-center rounded-brutal',
+    'group/window-lamp grid size-7 shrink-0 cursor-pointer place-items-center rounded-brutal border-0 p-0 hover:bg-brutal-bg active:bg-brutal-bg',
     FOCUS_RING_CLASSES,
 ]
