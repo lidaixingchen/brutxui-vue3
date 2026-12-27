@@ -5,7 +5,7 @@ description: 卡片容器组件，支持多种内边距与可组合的头部、�
 
 # Card 卡片
 
-新粗野主义风格的卡片容器，支持 6 种变体和可组合的子组件，用于结构化内容展示。
+用粗边框和硬阴影把标题、正文和操作组织成一张卡片。需要整卡响应时，可以保留独立的收藏或下载按钮。
 
 ## 预览
 
@@ -20,21 +20,27 @@ description: 卡片容器组件，支持多种内边距与可组合的头部、�
 ## 用法
 
 ```vue
-<script setup>
-import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter, Button } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from 'brutx-ui-vue/card'
+import { Button } from 'brutx-ui-vue/button'
+
+const saved = ref(false)
 </script>
 
 <template>
-    <Card variant="default">
+    <Card>
         <CardHeader>
-            <CardTitle>Payment Method</CardTitle>
-            <CardDescription>Add a new payment method to your account.</CardDescription>
+            <CardTitle>海报印刷</CardTitle>
+            <CardDescription>工作室手册</CardDescription>
         </CardHeader>
-        <CardContent>
-            <p>Card content goes here.</p>
+        <CardContent class="pb-4">
+            <p>先印一张样张，检查颜色和裁切线。</p>
         </CardContent>
         <CardFooter>
-            <Button variant="primary">Save</Button>
+            <Button type="button" :pressed="saved" @click="saved = !saved">
+                {{ saved ? '已收藏' : '收藏' }}
+            </Button>
         </CardFooter>
     </Card>
 </template>
@@ -42,28 +48,29 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter, 
 
 ## 变体
 
-| 变体 | 说明 |
-|------|------|
-| `default` | 标准阴影 |
-| `elevated` | 大阴影，用于强调 |
-| `flat` | 无阴影 |
-| `interactive` | 阴影加悬停上浮效果和手型光标 |
-| `primary` | Primary 色阴影和边框 |
-| `secondary` | Secondary 色阴影和边框 |
+| 变体 | 效果 |
+| --- | --- |
+| `default` | 标准硬阴影 |
+| `elevated` | 较大阴影，突出重点 |
+| `flat` | 仅保留边框 |
+| `interactive` | 悬停上浮、按压反馈，启用 `activate` |
+| `primary` / `secondary` | 使用主题色边框和阴影 |
+| `primary-subtle` / `secondary-subtle` / `accent-subtle` | 使用对应的浅色背景 |
+| `destructive-subtle` / `success-subtle` / `info-subtle` | 提示状态的柔和背景，搭配文字说明 |
 
 ## 纹理与装饰
 
-`texture` 提供背景网点/网格纹理，`deco` 提供 HUD 装饰层，两者可与任意变体叠加：
-
-| 属性 | 值 | 说明 |
-|------|-----|------|
-| `texture` | `none` / `grid` / `dots` | 背景纹理：蓝图网格 / 点阵（走 background-image，不与背景色冲突） |
-| `deco` | `none` / `hud` | 四角十字准星装饰层（伪元素承载，工业仪器标定感） |
+`texture="grid"` 绘制网格，`texture="dots"` 绘制网点。`deco="hud"` 在四角加上准星。两项均默认关闭，适合在内容较少的卡片上组合使用。
 
 ```vue
+<script setup lang="ts">
+import { Card, CardTitle, CardDescription } from 'brutx-ui-vue/card'
+</script>
+
 <template>
-    <Card variant="interactive" texture="grid" deco="hud">
-        <CardTitle>HUD 监控面板</CardTitle>
+    <Card texture="grid" deco="hud">
+        <CardTitle>印刷机状态</CardTitle>
+        <CardDescription>纸张和油墨已就绪</CardDescription>
     </Card>
 </template>
 ```
@@ -79,48 +86,83 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter, 
 
 ## 模板组合
 
-新卡片模板建议直接组合 `Card` 子组件。
+下面的组合分别展示按需展开、文件预览和静态引用。
 
 ### 文章卡片
 
 ```vue
-<Card variant="interactive" padding="none">
-    <CardHeader>
-        <Badge variant="accent" size="sm">Vue 3</Badge>
-        <CardTitle>Getting Started with BrutxUI</CardTitle>
-        <CardDescription>Build bold interfaces with composable primitives.</CardDescription>
-    </CardHeader>
-    <CardFooter>
-        <Button variant="link">阅读更多</Button>
-    </CardFooter>
-</Card>
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from 'brutx-ui-vue/card'
+import { Button } from 'brutx-ui-vue/button'
+
+const open = ref(false)
+</script>
+
+<template>
+    <Card variant="primary-subtle">
+        <CardHeader>
+            <CardTitle>如何校对样张</CardTitle>
+            <CardDescription>印刷工坊 · 入门</CardDescription>
+        </CardHeader>
+        <CardContent v-show="open" class="pb-4">
+            在自然光下检查颜色，并沿裁切线核对成品尺寸。
+        </CardContent>
+        <CardFooter>
+            <Button type="button" variant="link" :expanded="open" @click="open = !open">
+                {{ open ? '收起正文' : '阅读全文' }}
+            </Button>
+        </CardFooter>
+    </Card>
+</template>
 ```
 
 ### 文件卡片
 
 ```vue
-<Card>
-    <CardHeader>
-        <CardTitle>report-2026.pdf</CardTitle>
-        <CardDescription>PDF · 3.2 MB</CardDescription>
-    </CardHeader>
-    <CardFooter>
-        <Button variant="outline" size="sm">下载</Button>
-    </CardFooter>
-</Card>
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from 'brutx-ui-vue/card'
+import { Button } from 'brutx-ui-vue/button'
+
+const preview = ref(false)
+</script>
+
+<template>
+    <Card>
+        <CardHeader>
+            <CardTitle>poster.txt</CardTitle>
+            <CardDescription>纯文本 · 海报文案</CardDescription>
+        </CardHeader>
+        <CardContent v-show="preview" class="pb-4">
+            <p>周六开放工作室，欢迎带上你的版画作品。</p>
+        </CardContent>
+        <CardFooter>
+            <Button type="button" variant="outline" :expanded="preview" @click="preview = !preview">
+                {{ preview ? '关闭预览' : '预览文件' }}
+            </Button>
+        </CardFooter>
+    </Card>
+</template>
 ```
 
 ### 评价卡片
 
 ```vue
-<Card variant="elevated">
-    <CardContent>
-        <p class="font-bold">“这款产品彻底改变了我们的工作流程。”</p>
-    </CardContent>
-    <CardFooter>
-        <span class="text-sm font-black">张明 · 产品经理</span>
-    </CardFooter>
-</Card>
+<script setup lang="ts">
+import { Card, CardContent, CardFooter } from 'brutx-ui-vue/card'
+</script>
+
+<template>
+    <Card variant="elevated">
+        <CardContent class="pb-4">
+            <blockquote class="font-bold">“第一张样张就让我看出了文字对齐的问题。”</blockquote>
+        </CardContent>
+        <CardFooter>
+            <span class="text-sm font-black">林溪 · 编辑</span>
+        </CardFooter>
+    </Card>
+</template>
 ```
 
 ## 子组件
@@ -146,32 +188,44 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter, 
 
 ## 可访问性
 
-- **语义化结构**：`CardTitle` 默认渲染为 `h3` 标题元素，可通过 `as` 属性自定义为合适的标题层级
-- **交互反馈**：`interactive` 变体提供悬停效果，建议配合键盘焦点样式使用
-- **可点击卡片**：设置 `interactive` 属性（或使用 `variant="interactive"`）后，卡片会添加 `role="button"` 和 `tabindex="0"`，支持 Enter/Space 键触发 `activate` 事件（派发原生事件参数）
-- **禁用状态**：`interactive` 卡片设置 `disabled` 后不可聚焦（`tabindex="-1"`）并标记 `aria-disabled="true"`，点击与键盘均不再触发 `activate`；视觉上不再应用手型光标与悬停/按压交互样式，与可交互卡片区分
-- **嵌套交互元素**：卡片内部若包含按钮/链接等交互元素，点击或在其上按 Enter/Space 键均不会触发卡片 `activate`（与 onClick 行为一致，避免"子元素动作 + 卡片激活"双重触发）；同时应避免在 `interactive` 卡片内再嵌套交互元素，以免形成无效 ARIA 嵌套
-- **内容组织**：通过 `CardHeader`、`CardContent`、`CardFooter` 子组件提供清晰的内容结构，便于辅助技术理解页面布局
+- `CardTitle` 默认是 `h3`，用 `as` 配合页面的标题层级。
+- `interactive` 属性和同名变体均可启用主操作。按下 Enter 或松开空格触发一次 `activate`。
+- 只含展示内容时，卡面本身充当按钮。插槽中有链接、按钮或输入框时，主操作使用独立按钮，默认优先读取标题。可用 `aria-label` 或 `aria-labelledby` 明确命名。
+- `disabled` 将主操作移出 Tab 顺序。内部控件可以独立使用和禁用。
 
 ### 可点击卡片
 
-通过 `interactive` 属性将卡片变为可点击元素，自动添加手型光标和悬停提升效果：
+点击标题或空白处切换详情，收藏按钮只改变收藏状态。
 
 ```vue
-<script setup>
-import { Card, CardContent, CardTitle } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Card, CardHeader, CardTitle, CardDescription, CardFooter } from 'brutx-ui-vue/card'
+import { Button } from 'brutx-ui-vue/button'
 
-function handleClick(event) {
-    console.log('Card activated!', event)
-}
+const detailsId = useId()
+const expanded = ref(false)
+const saved = ref(false)
 </script>
 
 <template>
-    <Card interactive @activate="handleClick">
-        <CardContent>
-            <CardTitle>Click me!</CardTitle>
-            <p>This card is interactive and supports keyboard navigation.</p>
-        </CardContent>
+    <Card
+        interactive
+        aria-label="活动详情"
+        :aria-controls="detailsId"
+        :aria-expanded="expanded"
+        @activate="expanded = !expanded"
+    >
+        <CardHeader>
+            <CardTitle>开放工作室</CardTitle>
+            <CardDescription>{{ expanded ? '收起详情' : '查看详情' }}</CardDescription>
+        </CardHeader>
+        <p v-show="expanded" :id="detailsId" class="pb-4">周六下午 · 版画教室</p>
+        <CardFooter>
+            <Button type="button" :pressed="saved" @click="saved = !saved">
+                {{ saved ? '已收藏' : '收藏' }}
+            </Button>
+        </CardFooter>
     </Card>
 </template>
 ```

@@ -46,7 +46,7 @@
             ],
             "references": []
           },
-          "description": "Shows static ASCII controls on the right when there is no actions slot and none of the three interactive controls are enabled.",
+          "description": "Shows the ASCII controls in decorative mode. Interactive lamps, buttons and custom actions take precedence.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/card-window-header/CardWindowHeader.vue",
@@ -220,7 +220,7 @@
             "literals": [],
             "references": []
           },
-          "description": "The accessible name of the close button on the right.",
+          "description": "Names the close button and its matching interactive lamp.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/card-window-header/CardWindowHeader.vue",
@@ -241,7 +241,7 @@
               "kind": "resolved",
               "text": "undefined"
             },
-            "fallback": "When omitted or blank after trimming, uses the localized cardWindowHeader.close message."
+            "fallback": "If blank or omitted, the button uses cardWindowHeader.close and the lamp uses cardWindowHeader.lampClose."
           }
         },
         {
@@ -253,7 +253,7 @@
             "literals": [],
             "references": []
           },
-          "description": "The accessible name of the minimize button on the right.",
+          "description": "Names the minimize button and its matching interactive lamp.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/card-window-header/CardWindowHeader.vue",
@@ -274,7 +274,7 @@
               "kind": "resolved",
               "text": "undefined"
             },
-            "fallback": "When omitted or blank after trimming, uses the localized cardWindowHeader.minimize message."
+            "fallback": "If blank or omitted, the button uses cardWindowHeader.minimize and the lamp uses cardWindowHeader.lampMinimize."
           }
         },
         {
@@ -286,7 +286,7 @@
             "literals": [],
             "references": []
           },
-          "description": "The accessible name of the maximize button on the right.",
+          "description": "Names the maximize button and its matching interactive lamp.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/card-window-header/CardWindowHeader.vue",
@@ -307,7 +307,7 @@
               "kind": "resolved",
               "text": "undefined"
             },
-            "fallback": "When omitted or blank after trimming, uses the localized cardWindowHeader.maximize message."
+            "fallback": "If blank or omitted, the button uses cardWindowHeader.maximize and the lamp uses cardWindowHeader.lampMaximize."
           }
         },
         {
@@ -402,7 +402,7 @@
             "literals": [],
             "references": []
           },
-          "description": "Replaces the entire right actions area, taking precedence over built-in interactive buttons and static ASCII controls.",
+          "description": "Replaces the actions on the right. An empty slot falls back to built-in buttons or decorative controls.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/card-window-header/CardWindowHeader.vue"

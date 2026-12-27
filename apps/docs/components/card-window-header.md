@@ -5,7 +5,7 @@ description: 复古操作系统窗口标题栏，三色状态指示灯 + 等宽�
 
 # CardWindowHeader 窗口标题栏
 
-模拟复古操作系统的窗口标题栏：左侧三色状态指示灯、居中等宽大写标题、右侧 ASCII 风格窗口控制符。支持多模自适应架构：既可在展示面板中作为纯静态装饰层，也可开箱即用地作为具备键盘聚焦与无障碍支持的实体控制按钮组。
+用三色灯、等宽标题和右侧控制符组成窗口标题栏。静态面板可以只展示装饰，交互面板可按需开放折叠、展开或关闭操作。
 
 ## 预览
 
@@ -21,65 +21,79 @@ description: 复古操作系统窗口标题栏，三色状态指示灯 + 等宽�
 
 ### 基础用法（静态装饰）
 
+默认的三色灯与右侧字符仅用于装饰。设置 `:show-controls="false"` 可以隐藏右侧字符。
+
 ```vue
-<script setup>
-import { CardWindowHeader } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { CardWindowHeader } from 'brutx-ui-vue/card-window-header'
 </script>
 
 <template>
-    <div class="border-3 border-brutal shadow-brutal">
-        <CardWindowHeader title="System Monitor v2.0" />
-        <div class="p-4">窗口内容区…</div>
+    <div class="overflow-hidden rounded-brutal border-3 border-brutal shadow-brutal">
+        <CardWindowHeader title="设备状态" />
+        <p class="p-4">就绪 · 已装入再生纸</p>
     </div>
 </template>
 ```
 
 ### 交互控制模式
 
-通过声明 `closable`、`minimizable`、`maximizable` 开启对应动作按钮，支持键盘 Tab 导航、Enter / Space 触发与 `@close` / `@minimize` / `@maximize` 事件监听。
+`closable`、`minimizable`、`maximizable` 分别启用关闭、最小化、最大化按钮。通过 `@close`、`@minimize` 和 `@maximize` 更新内容或窗口状态。
+
+单独使用 `interactive-lamps` 时，只有左侧三盏灯提供操作。启用右侧按钮后，只有对应的灯带图标并接受点击。
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
-import { CardWindowHeader } from 'brutx-ui-vue'
+import { CardWindowHeader } from 'brutx-ui-vue/card-window-header'
 
-const isCollapsed = ref(false)
-
-function onClose() {
-    console.log('窗口关闭')
-}
-function onMinimize() {
-    isCollapsed.value = !isCollapsed.value
-}
+const collapsed = ref(false)
 </script>
 
 <template>
-    <div class="border-3 border-brutal shadow-brutal">
+    <div class="overflow-hidden rounded-brutal border-3 border-brutal shadow-brutal">
         <CardWindowHeader
-            title="Terminal_Shell"
-            closable
-            minimizable
-            maximizable
+            title="印刷队列"
             interactive-lamps
-            @close="onClose"
-            @minimize="onMinimize"
+            :minimizable="!collapsed"
+            :maximizable="collapsed"
+            minimize-aria-label="折叠队列"
+            maximize-aria-label="展开队列"
+            @minimize="collapsed = true"
+            @maximize="collapsed = false"
         />
-        <div v-show="!isCollapsed" class="p-4">可折叠的控制台内容…</div>
+        <p v-show="!collapsed" class="p-4">poster.pdf · 正在印刷</p>
     </div>
 </template>
 ```
 
 ### 自定义操作区插槽
 
-`actions` 插槽优先级最高，可放置任意自定义操作按钮。
+`actions` 插槽替换右侧操作区，左侧指示灯保留各自的行为。当插槽内容为空时，右侧恢复内置操作或装饰。
 
 ```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { CardWindowHeader } from 'brutx-ui-vue/card-window-header'
+import { Button } from 'brutx-ui-vue/button'
+
+const warningsOnly = ref(false)
+</script>
+
 <template>
-    <CardWindowHeader title="Config Editor">
-        <template #actions>
-            <Button size="sm" variant="accent">SAVE</Button>
-        </template>
-    </CardWindowHeader>
+    <div class="overflow-hidden rounded-brutal border-3 border-brutal shadow-brutal">
+        <CardWindowHeader title="检查结果">
+            <template #actions>
+                <Button type="button" size="sm" :pressed="warningsOnly" @click="warningsOnly = !warningsOnly">
+                    只看警告
+                </Button>
+            </template>
+        </CardWindowHeader>
+        <ul class="space-y-2 p-4">
+            <li v-show="!warningsOnly">通过 · 字体已嵌入</li>
+            <li>警告 · 缺少裁切线</li>
+        </ul>
+    </div>
 </template>
 ```
 
@@ -91,6 +105,6 @@ function onMinimize() {
 
 ## 可访问性
 
-- **模式自适应**：未声明交互 props 时，控制符与指示灯自动打上 `aria-hidden="true"`，对屏幕阅读器零噪音；开启交互 props 时，自动升级为语义化 `<button>` 并绑定精准的 `aria-label`。
-- **键盘导航**：交互按钮内置 `FOCUS_RING_CLASSES` 粗野主义高对比焦点环，支持 Tab 键聚焦与 Enter / Space 键激活。
-
+- 装饰性字符和指示灯不参与键盘导航。可操作的灯带图标，和右侧按钮一样支持 Tab、Enter 和空格键。
+- `close-aria-label`、`minimize-aria-label` 和 `maximize-aria-label` 同时命名对应的按钮和操作灯。
+- 折叠和展开互换时，焦点留在原来的一组操作中。如果关闭整个窗口，请将焦点移到重新打开的入口或下一项任务。

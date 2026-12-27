@@ -5,7 +5,7 @@ description: 3D 物理悬浮卡片，鼠标悬停时产生 3D 旋转偏转与反
 
 # Card3D 3D 悬浮卡片
 
-新粗野主义风格的 3D 交互卡片，通过捕捉指针相对卡片中心的坐标偏移，产生流畅的 3D 旋转偏转，阴影层朝反方向位移产生实体立体质感。
+卡面跟随鼠标轻微偏转，硬阴影向反方向移动。点按或使用键盘也可以激活卡片。
 
 ## 预览
 
@@ -20,15 +20,15 @@ description: 3D 物理悬浮卡片，鼠标悬停时产生 3D 旋转偏转与反
 ## 用法
 
 ```vue
-<script setup>
-import { Card3D } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { Card3D } from 'brutx-ui-vue/card-3d'
 </script>
 
 <template>
     <Card3D class="w-full max-w-sm">
-        <div class="p-6">
-            <h3 class="text-lg font-black mb-2">3D 悬浮卡片</h3>
-            <p class="text-sm">将鼠标移入卡片，体验 3D 物理偏转效果。</p>
+        <div class="space-y-2 p-4">
+            <h3 class="text-lg font-black">印刷工坊</h3>
+            <p class="text-sm">从中心向边缘移动鼠标，观察阴影的方向。</p>
         </div>
     </Card3D>
 </template>
@@ -38,47 +38,59 @@ import { Card3D } from 'brutx-ui-vue'
 
 ### 阴影变体
 
-| 变体 | 说明 |
-|------|------|
-| `default` | 标准阴影偏移 |
-| `lg` | 大阴影偏移 |
-| `xl` | 超大阴影偏移 |
+`shadow` 决定静止时的阴影偏移，组件会在右侧和底部留出对应空间。
+
+| 变体 | 偏移 |
+| --- | --- |
+| `default` | 4 px |
+| `lg` | 8 px |
+| `xl` | 12 px |
+
+`maxRotation` 和 `shadowOffset` 分别指定指针从中心移到边缘时的最大角度和阴影位移。`scale` 是悬停时的目标比例。在视口边缘或滚动容器中，卡片会限制投影宽度，避免引入横向滚动。
 
 ### 颜色变体
 
-通过 `variant` 属性控制卡片背景色与文字色。
-
-| 变体 | 说明 |
-|------|------|
-| `default` | 背景色背景，深色文字 |
-| `primary` | 主色（珊瑚红）背景 |
-| `accent` | 强调色（黄色）背景 |
-| `muted` | 静音色（灰）背景 |
+`variant` 在 `default`、`primary`、`accent`、`muted` 之间切换。每种变体使用主题中配对的背景色和文字色。
 
 ```vue
-<Card3D variant="primary" class="w-full max-w-sm">
-    <div class="p-6">
-        <h3 class="text-lg font-black mb-2">主色卡片</h3>
-    </div>
-</Card3D>
+<script setup lang="ts">
+import { Card3D } from 'brutx-ui-vue/card-3d'
+</script>
+
+<template>
+    <Card3D variant="primary" shadow="lg" class="w-full max-w-sm">
+        <div class="p-4">
+            <h3 class="text-lg font-black">丝网印刷</h3>
+            <p>周六下午 · 工作室</p>
+        </div>
+    </Card3D>
+</template>
 ```
 
 ## 可点击
 
-设置 `clickable` 为 `true` 后，卡片光标变为 `pointer`，添加 `role="button"`、`tabindex="0"` 并支持 Enter/Space 键触发 `click` 事件。Enter 按下或 Space 抬起各触发一次 `click`，长按不会重复触发；键盘激活产生的合成 click 不会重复发出，真实鼠标点击不受影响，程序化调用 `el.click()` 不再触发 `click` 事件。
+启用 `clickable` 后，点击、按下 Enter 或松开空格都能触发 `click`。按住按键只激活一次。辅助技术派发的独立点击也有效。
 
 ```vue
-<script setup>
-import { Card3D } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Card3D } from 'brutx-ui-vue/card-3d'
 
-function handleClick(event) {
-    console.log('卡片被点击', event)
-}
+const selected = ref(false)
 </script>
 
 <template>
-    <Card3D clickable class="w-full max-w-sm" @click="handleClick">
-        <div class="p-6">点击我</div>
+    <Card3D
+        clickable
+        aria-label="活字排版"
+        :aria-pressed="selected"
+        :variant="selected ? 'accent' : 'default'"
+        @click="selected = !selected"
+    >
+        <div class="space-y-2 p-4">
+            <p class="text-lg font-black">活字排版</p>
+            <p>{{ selected ? '已选，点按取消' : '选择场次' }}</p>
+        </div>
     </Card3D>
 </template>
 ```
@@ -92,7 +104,6 @@ function handleClick(event) {
 
 ## 可访问性
 
-- 组件设置了 `role="group"`，并通过 i18n 提供 `aria-label`（中文为 `"3D 交互卡片"`，英文为 `"3D Interactive Card"`）
-- 可点击卡片（`clickable`）仅在显式传入 `ariaLabel` 时设置 `aria-label`，未传入时由 slot 内容充当可访问名称；空 slot 且未传 `ariaLabel` 的可点击卡片将无可访问名称，调用方应自行传入 `ariaLabel`
-- 当用户偏好 `prefers-reduced-motion: reduce` 时，自动禁用 3D 偏转效果
-- 可通过 `disabled` prop 完全禁用 3D 效果
+- 卡片组使用当前语言的名称。用 `aria-label` 或 `aria-labelledby` 为主操作命名，尤其是在卡面只有图片时。
+- 卡面含有其他控件时，主操作使用独立按钮，默认优先读取标题。操作内部控件不会激活主操作。
+- 触摸滚动和系统“减少动态效果”偏好都会让卡面保持静止，仍可点按。`disabled` 同时停用偏转和卡片主操作。

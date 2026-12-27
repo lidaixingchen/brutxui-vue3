@@ -6,7 +6,7 @@ translated: true
 
 # Card
 
-A neo-brutalist card container supporting 6 variants and composable sub-components for structured content presentation.
+Use a bold outline and a hard shadow to group a heading, content and actions. A card can have a primary action and independent controls such as a Save button.
 
 ## Demo
 
@@ -21,21 +21,27 @@ A neo-brutalist card container supporting 6 variants and composable sub-componen
 ## Usage
 
 ```vue
-<script setup>
-import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter, Button } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from 'brutx-ui-vue/card'
+import { Button } from 'brutx-ui-vue/button'
+
+const saved = ref(false)
 </script>
 
 <template>
-    <Card variant="default">
+    <Card>
         <CardHeader>
-            <CardTitle>Payment Method</CardTitle>
-            <CardDescription>Add a new payment method to your account.</CardDescription>
+            <CardTitle>Poster printing</CardTitle>
+            <CardDescription>Studio handbook</CardDescription>
         </CardHeader>
-        <CardContent>
-            <p>Card content goes here.</p>
+        <CardContent class="pb-4">
+            <p>Print a proof to check the colors and trim marks.</p>
         </CardContent>
         <CardFooter>
-            <Button variant="primary">Save</Button>
+            <Button type="button" :pressed="saved" @click="saved = !saved">
+                {{ saved ? 'Saved' : 'Save' }}
+            </Button>
         </CardFooter>
     </Card>
 </template>
@@ -43,28 +49,29 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter, 
 
 ## Variants
 
-| Variant | Description |
-|------|------|
-| `default` | Standard shadow |
-| `elevated` | Large shadow for emphasis |
-| `flat` | No shadow |
-| `interactive` | Shadow with hover lift effect and pointer cursor |
-| `primary` | Primary color shadow and border |
-| `secondary` | Secondary color shadow and border |
+| Variant | Effect |
+| --- | --- |
+| `default` | Standard hard shadow |
+| `elevated` | Larger shadow for emphasis |
+| `flat` | Outline only |
+| `interactive` | Lift on hover, press feedback and an `activate` event |
+| `primary` / `secondary` | Themed outline and shadow |
+| `primary-subtle` / `secondary-subtle` / `accent-subtle` | Subtle backgrounds in the theme colors |
+| `destructive-subtle` / `success-subtle` / `info-subtle` | Subtle status backgrounds. Include text to identify the status. |
 
 ## Texture & Decoration
 
-`texture` provides background dot/grid patterns and `deco` adds a HUD decoration layer; both stack with any variant:
-
-| Prop | Values | Description |
-|------|-----|------|
-| `texture` | `none` / `grid` / `dots` | Background texture: blueprint grid / dot matrix (background-image based, never conflicts with background color) |
-| `deco` | `none` / `hud` | Four-corner crosshair decoration layer (pseudo-element based, industrial calibration feel) |
+Use `texture="grid"` for a grid or `texture="dots"` for a halftone pattern. Add `deco="hud"` for corner crosshairs. Both are off by default and work well together on short cards.
 
 ```vue
+<script setup lang="ts">
+import { Card, CardTitle, CardDescription } from 'brutx-ui-vue/card'
+</script>
+
 <template>
-    <Card variant="interactive" texture="grid" deco="hud">
-        <CardTitle>HUD Monitor Panel</CardTitle>
+    <Card texture="grid" deco="hud">
+        <CardTitle>Printer status</CardTitle>
+        <CardDescription>Paper and ink ready</CardDescription>
     </Card>
 </template>
 ```
@@ -80,48 +87,83 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter, 
 
 ## Template Recipes
 
-Compose new card templates directly from the `Card` sub-components.
+Combine the same parts for an expandable article, a file preview or a quotation.
 
 ### Article Card
 
 ```vue
-<Card variant="interactive" padding="none">
-    <CardHeader>
-        <Badge variant="accent" size="sm">Vue 3</Badge>
-        <CardTitle>Getting Started with BrutxUI</CardTitle>
-        <CardDescription>Build bold interfaces with composable primitives.</CardDescription>
-    </CardHeader>
-    <CardFooter>
-        <Button variant="link">Read more</Button>
-    </CardFooter>
-</Card>
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from 'brutx-ui-vue/card'
+import { Button } from 'brutx-ui-vue/button'
+
+const open = ref(false)
+</script>
+
+<template>
+    <Card variant="primary-subtle">
+        <CardHeader>
+            <CardTitle>Proofreading a print</CardTitle>
+            <CardDescription>Print studio · Basics</CardDescription>
+        </CardHeader>
+        <CardContent v-show="open" class="pb-4">
+            Check the colors in daylight and measure the final size along the trim marks.
+        </CardContent>
+        <CardFooter>
+            <Button type="button" variant="link" :expanded="open" @click="open = !open">
+                {{ open ? 'Hide article' : 'Read article' }}
+            </Button>
+        </CardFooter>
+    </Card>
+</template>
 ```
 
 ### File Card
 
 ```vue
-<Card>
-    <CardHeader>
-        <CardTitle>report-2026.pdf</CardTitle>
-        <CardDescription>PDF · 3.2 MB</CardDescription>
-    </CardHeader>
-    <CardFooter>
-        <Button variant="outline" size="sm">Download</Button>
-    </CardFooter>
-</Card>
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from 'brutx-ui-vue/card'
+import { Button } from 'brutx-ui-vue/button'
+
+const preview = ref(false)
+</script>
+
+<template>
+    <Card>
+        <CardHeader>
+            <CardTitle>poster.txt</CardTitle>
+            <CardDescription>Plain text · Poster copy</CardDescription>
+        </CardHeader>
+        <CardContent v-show="preview" class="pb-4">
+            <p>Open studio on Saturday. Bring your prints.</p>
+        </CardContent>
+        <CardFooter>
+            <Button type="button" variant="outline" :expanded="preview" @click="preview = !preview">
+                {{ preview ? 'Close preview' : 'Preview file' }}
+            </Button>
+        </CardFooter>
+    </Card>
+</template>
 ```
 
 ### Testimonial Card
 
 ```vue
-<Card variant="elevated">
-    <CardContent>
-        <p class="font-bold">“This product changed our workflow.”</p>
-    </CardContent>
-    <CardFooter>
-        <span class="text-sm font-black">Alex Chen · Product Manager</span>
-    </CardFooter>
-</Card>
+<script setup lang="ts">
+import { Card, CardContent, CardFooter } from 'brutx-ui-vue/card'
+</script>
+
+<template>
+    <Card variant="elevated">
+        <CardContent class="pb-4">
+            <blockquote class="font-bold">“The first proof made the type alignment issue easy to spot.”</blockquote>
+        </CardContent>
+        <CardFooter>
+            <span class="text-sm font-black">Lin Xi · Editor</span>
+        </CardFooter>
+    </Card>
+</template>
 ```
 
 ## Sub-components
@@ -146,32 +188,44 @@ Compose new card templates directly from the `Card` sub-components.
 
 ## Accessibility
 
-- **Semantic structure**: `CardTitle` renders as an `h3` heading element by default, customizable to an appropriate heading level via the `as` prop
-- **Interactive feedback**: The `interactive` variant provides hover effects; it is recommended to use it with keyboard focus styles
-- **Clickable cards**: Setting the `interactive` prop (or using `variant="interactive"`) adds `role="button"` and `tabindex="0"` to the card, with Enter/Space key support to trigger the `activate` event (dispatching native event parameter)
-- **Disabled state**: An `interactive` card with `disabled` is not focusable (`tabindex="-1"`), is marked `aria-disabled="true"`, and neither clicks nor keys trigger `activate`; visually, the pointer cursor and hover/press interaction styles are no longer applied, distinguishing it from interactive cards
-- **Nested interactive elements**: Clicks on, or Enter/Space key presses on, interactive elements nested inside the card (buttons/links) do not trigger the card `activate` (consistent with `onClick` behavior, avoiding double-firing of "child action + card activation"); also avoid nesting interactive elements inside an `interactive` card, which would create invalid ARIA nesting
-- **Content organization**: The `CardHeader`, `CardContent`, and `CardFooter` sub-components provide a clear content structure, making it easier for assistive technologies to understand the page layout
+- `CardTitle` defaults to `h3`. Pick a level with `as` to fit the document outline.
+- The `interactive` prop and variant both enable the primary action. Press Enter or release Space to emit `activate` once.
+- With static content the surface acts as a button. Links, buttons or inputs in the slot get a separate primary button alongside them. Its name defaults to the heading. Supply `aria-label` or `aria-labelledby` for a custom name.
+- `disabled` removes the primary action from the tab order. Controls inside keep their own enabled state.
 
 ### Clickable Card
 
-Use the `interactive` prop to make a card clickable, automatically adding pointer cursor and hover lift effect:
+Activate the title or empty space to toggle the details. The Save button only changes the saved state.
 
 ```vue
-<script setup>
-import { Card, CardContent, CardTitle } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref, useId } from 'vue'
+import { Card, CardHeader, CardTitle, CardDescription, CardFooter } from 'brutx-ui-vue/card'
+import { Button } from 'brutx-ui-vue/button'
 
-function handleClick(event) {
-    console.log('Card activated!', event)
-}
+const detailsId = useId()
+const expanded = ref(false)
+const saved = ref(false)
 </script>
 
 <template>
-    <Card interactive @activate="handleClick">
-        <CardContent>
-            <CardTitle>Click me!</CardTitle>
-            <p>This card is interactive and supports keyboard navigation.</p>
-        </CardContent>
+    <Card
+        interactive
+        aria-label="Event details"
+        :aria-controls="detailsId"
+        :aria-expanded="expanded"
+        @activate="expanded = !expanded"
+    >
+        <CardHeader>
+            <CardTitle>Open studio</CardTitle>
+            <CardDescription>{{ expanded ? 'Hide details' : 'Show details' }}</CardDescription>
+        </CardHeader>
+        <p v-show="expanded" :id="detailsId" class="pb-4">Saturday afternoon · Print room</p>
+        <CardFooter>
+            <Button type="button" :pressed="saved" @click="saved = !saved">
+                {{ saved ? 'Saved' : 'Save' }}
+            </Button>
+        </CardFooter>
     </Card>
 </template>
 ```

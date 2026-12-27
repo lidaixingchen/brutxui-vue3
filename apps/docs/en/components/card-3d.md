@@ -6,7 +6,7 @@ translated: true
 
 # Card3D
 
-A neo-brutalist 3D interactive card that captures pointer offset relative to the card center to produce smooth 3D rotation deflection, with the shadow layer shifting in the opposite direction for a solid three-dimensional feel.
+The face tilts with the pointer while the hard shadow moves the other way. A clickable card also responds to touch and keyboard input.
 
 ## Demo
 
@@ -21,15 +21,15 @@ A neo-brutalist 3D interactive card that captures pointer offset relative to the
 ## Usage
 
 ```vue
-<script setup>
-import { Card3D } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { Card3D } from 'brutx-ui-vue/card-3d'
 </script>
 
 <template>
     <Card3D class="w-full max-w-sm">
-        <div class="p-6">
-            <h3 class="text-lg font-black mb-2">3D Floating Card</h3>
-            <p class="text-sm">Move your mouse over the card to experience the 3D physics deflection effect.</p>
+        <div class="space-y-2 p-4">
+            <h3 class="text-lg font-black">Print studio</h3>
+            <p class="text-sm">Move the pointer from the center to an edge to see the shadow shift.</p>
         </div>
     </Card3D>
 </template>
@@ -39,47 +39,59 @@ import { Card3D } from 'brutx-ui-vue'
 
 ### Shadow Variants
 
-| Variant | Description |
-|------|------|
-| `default` | Standard shadow offset |
-| `lg` | Large shadow offset |
-| `xl` | Extra-large shadow offset |
+`shadow` controls the resting offset. The card reserves room for it on the right and bottom.
+
+| Variant | Offset |
+| --- | --- |
+| `default` | 4 px |
+| `lg` | 8 px |
+| `xl` | 12 px |
+
+`maxRotation` and `shadowOffset` set the maximum angle and shadow travel from the center to an edge. `scale` sets the target hover scale. Near a viewport edge or inside a scrolling container, the card limits its projected width to avoid horizontal scrolling.
 
 ### Color Variants
 
-Control the card background and text color via the `variant` prop.
-
-| Variant | Description |
-|------|------|
-| `default` | Background-colored background, dark text |
-| `primary` | Primary (coral red) background |
-| `accent` | Accent (yellow) background |
-| `muted` | Muted (gray) background |
+Set `variant` to `default`, `primary`, `accent` or `muted` to use the corresponding background and foreground pair from the theme.
 
 ```vue
-<Card3D variant="primary" class="w-full max-w-sm">
-    <div class="p-6">
-        <h3 class="text-lg font-black mb-2">Primary Card</h3>
-    </div>
-</Card3D>
+<script setup lang="ts">
+import { Card3D } from 'brutx-ui-vue/card-3d'
+</script>
+
+<template>
+    <Card3D variant="primary" shadow="lg" class="w-full max-w-sm">
+        <div class="p-4">
+            <h3 class="text-lg font-black">Screen printing</h3>
+            <p>Saturday afternoon · Studio</p>
+        </div>
+    </Card3D>
+</template>
 ```
 
 ## Clickable
 
-Setting `clickable` to `true` changes the card cursor to `pointer`, adds `role="button"`, `tabindex="0"` and Enter/Space key support, and triggers a `click` event. Each Enter press or Space release triggers a single `click` event without duplicates; long-press repeat does not re-trigger. Real mouse clicks are unaffected, and programmatic `el.click()` no longer triggers the `click` event.
+Enable `clickable` to emit `click` on a pointer click, an Enter press or a Space release. Holding the key triggers one action. Standalone clicks from assistive technology work too.
 
 ```vue
-<script setup>
-import { Card3D } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Card3D } from 'brutx-ui-vue/card-3d'
 
-function handleClick(event) {
-    console.log('Card clicked', event)
-}
+const selected = ref(false)
 </script>
 
 <template>
-    <Card3D clickable class="w-full max-w-sm" @click="handleClick">
-        <div class="p-6">Click me</div>
+    <Card3D
+        clickable
+        aria-label="Letterpress"
+        :aria-pressed="selected"
+        :variant="selected ? 'accent' : 'default'"
+        @click="selected = !selected"
+    >
+        <div class="space-y-2 p-4">
+            <p class="text-lg font-black">Letterpress</p>
+            <p>{{ selected ? 'Selected. Activate to clear.' : 'Select session' }}</p>
+        </div>
     </Card3D>
 </template>
 ```
@@ -90,7 +102,6 @@ function handleClick(event) {
 
 ## Accessibility
 
-- The component sets `role="group"` and provides `aria-label` via i18n (Chinese: `"3D Interactive Card"`, English: `"3D Interactive Card"`)
-- For clickable cards, `aria-label` is set only when `ariaLabel` is explicitly provided; otherwise the slot content serves as the accessible name. A clickable card with an empty slot and no `ariaLabel` has no accessible name — pass `ariaLabel` in that case
-- When the user prefers `prefers-reduced-motion: reduce`, the 3D deflection effect is automatically disabled
-- The 3D effect can be fully disabled via the `disabled` prop
+- The group has a localized name. Use `aria-label` or `aria-labelledby` to name the primary action, especially on an image-only card.
+- When the card contains other controls, the primary action gets a separate button named from the heading when available. The other controls act independently.
+- Touch scrolling and reduced motion keep the face still while preserving activation. `disabled` turns off both tilt and the primary action.

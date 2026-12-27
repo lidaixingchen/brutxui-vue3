@@ -46,7 +46,7 @@
             ],
             "references": []
           },
-          "description": "在没有 actions 插槽且三个交互按钮均未开启时，显示右侧静态 ASCII 控制符。",
+          "description": "在静态模式下显示右侧 ASCII 控制符。操作灯、右侧按钮和自定义操作优先。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/card-window-header/CardWindowHeader.vue",
@@ -220,7 +220,7 @@
             "literals": [],
             "references": []
           },
-          "description": "右侧关闭按钮的无障碍名称。",
+          "description": "右侧关闭按钮与对应操作灯的无障碍名称。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/card-window-header/CardWindowHeader.vue",
@@ -241,7 +241,7 @@
               "kind": "resolved",
               "text": "undefined"
             },
-            "fallback": "去除首尾空白后为空或未提供时，使用 cardWindowHeader.close 语言文案。"
+            "fallback": "省略或为空白时，按钮使用 cardWindowHeader.close，操作灯使用 cardWindowHeader.lampClose。"
           }
         },
         {
@@ -253,7 +253,7 @@
             "literals": [],
             "references": []
           },
-          "description": "右侧最小化按钮的无障碍名称。",
+          "description": "右侧最小化按钮与对应操作灯的无障碍名称。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/card-window-header/CardWindowHeader.vue",
@@ -274,7 +274,7 @@
               "kind": "resolved",
               "text": "undefined"
             },
-            "fallback": "去除首尾空白后为空或未提供时，使用 cardWindowHeader.minimize 语言文案。"
+            "fallback": "省略或为空白时，按钮使用 cardWindowHeader.minimize，操作灯使用 cardWindowHeader.lampMinimize。"
           }
         },
         {
@@ -286,7 +286,7 @@
             "literals": [],
             "references": []
           },
-          "description": "右侧最大化按钮的无障碍名称。",
+          "description": "右侧最大化按钮与对应操作灯的无障碍名称。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/card-window-header/CardWindowHeader.vue",
@@ -307,7 +307,7 @@
               "kind": "resolved",
               "text": "undefined"
             },
-            "fallback": "去除首尾空白后为空或未提供时，使用 cardWindowHeader.maximize 语言文案。"
+            "fallback": "省略或为空白时，按钮使用 cardWindowHeader.maximize，操作灯使用 cardWindowHeader.lampMaximize。"
           }
         },
         {
@@ -402,7 +402,7 @@
             "literals": [],
             "references": []
           },
-          "description": "替换整个右侧操作区，优先于内置交互按钮和静态 ASCII 控制符。",
+          "description": "替换右侧操作区。插槽为空时回退到内置按钮或静态控制符。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/card-window-header/CardWindowHeader.vue"

@@ -1,93 +1,95 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { CardWindowHeader, Button } from 'brutx-ui-vue'
+import { nextTick, ref, useTemplateRef } from 'vue'
+import { Button, CardWindowHeader } from 'brutx-ui-vue'
+import { useI18n } from '@/theme/lib/i18n'
 
-const isCollapsed = ref(false)
-const isClosed = ref(false)
-const lastAction = ref<string>('等待操作...')
+const { text } = useI18n()
+const collapsed = ref(false)
+const closed = ref(false)
+const warningsOnly = ref(false)
+const panel = useTemplateRef<HTMLElement>('panel')
+let closedFromEnd = false
 
-function handleClose() {
-    isClosed.value = true
-    lastAction.value = '触发关闭动作 (@close)'
+async function closeWindow(event: MouseEvent | KeyboardEvent) {
+    const controls = panel.value?.querySelectorAll('button')
+    closedFromEnd = event.currentTarget === controls?.item(controls.length - 1)
+    closed.value = true
+    await nextTick()
+    panel.value?.querySelector('button')?.focus()
 }
 
-function handleMinimize() {
-    isCollapsed.value = !isCollapsed.value
-    lastAction.value = isCollapsed.value ? '触发折叠/最小化 (@minimize)' : '已恢复展开'
-}
-
-function handleMaximize() {
-    lastAction.value = '触发最大化/全屏 (@maximize)'
-}
-
-function resetWindow() {
-    isClosed.value = false
-    isCollapsed.value = false
-    lastAction.value = '窗口已重置'
+async function reopenWindow() {
+    closed.value = false
+    collapsed.value = false
+    await nextTick()
+    const controls = panel.value?.querySelectorAll('button')
+    controls?.item(closedFromEnd ? controls.length - 1 : 0)?.focus()
 }
 </script>
 
 <template>
-    <div class="w-full min-w-0 space-y-8">
-        <div>
-            <h3 class="text-sm font-black mb-3">交互控制模式（工控实体按钮）</h3>
-            <div v-if="!isClosed" class="border-3 border-brutal rounded-brutal bg-brutal-bg shadow-brutal overflow-hidden">
+    <div class="w-full min-w-0 space-y-6 wrap-anywhere">
+        <div ref="panel" class="space-y-3">
+            <h3 class="text-sm font-black">{{ text('折叠、展开与关闭', 'Collapse, expand and close') }}</h3>
+            <div v-if="!closed" class="overflow-hidden rounded-brutal border-3 border-brutal bg-brutal-bg shadow-brutal">
                 <CardWindowHeader
-                    title="Control_Terminal_v3.0"
+                    :title="text('印刷队列', 'Print queue')"
                     closable
-                    minimizable
-                    maximizable
+                    :minimizable="!collapsed"
+                    :maximizable="collapsed"
                     interactive-lamps
-                    @close="handleClose"
-                    @minimize="handleMinimize"
-                    @maximize="handleMaximize"
+                    :close-aria-label="text('关闭队列', 'Close queue')"
+                    :minimize-aria-label="text('折叠队列', 'Collapse queue')"
+                    :maximize-aria-label="text('展开队列', 'Expand queue')"
+                    @close="closeWindow"
+                    @minimize="collapsed = true"
+                    @maximize="collapsed = false"
                 />
-                <div v-show="!isCollapsed" class="p-4 font-mono text-xs font-bold leading-relaxed space-y-2">
-                    <p>&gt; LAST_EVENT: <span class="text-brutal-fg font-black">{{ lastAction }}</span></p>
-                    <p>&gt; 点击右侧 [ _ ] [ □ ] [ X ] 或左侧红黄绿指示灯可直接触发动作并支持 Tab 聚焦。</p>
+                <div v-show="!collapsed" class="space-y-2 p-4 text-sm">
+                    <p class="font-mono font-bold">poster.pdf · {{ text('正在印刷', 'Printing') }}</p>
+                    <p>{{ text('选择带图标的指示灯或右侧按钮来操作窗口。', 'Use a lamp with an icon or a button on the right to control the window.') }}</p>
                 </div>
             </div>
-            <div v-else class="p-4 border-3 border-dashed border-brutal rounded-brutal text-center space-y-2">
-                <p class="font-mono text-xs font-bold text-brutal-fg">&gt; 窗口已关闭 (CLOSED)</p>
-                <Button size="sm" variant="outline" @click="resetWindow">重新打开窗口</Button>
+            <div v-else class="space-y-3 rounded-brutal border-3 border-dashed border-brutal p-4 text-center">
+                <p class="text-sm font-bold">{{ text('队列窗口已关闭', 'Queue window closed') }}</p>
+                <Button type="button" size="sm" @click="reopenWindow">{{ text('重新打开', 'Reopen') }}</Button>
             </div>
         </div>
-
-        <div>
-            <h3 class="text-sm font-black mb-3">默认静态装饰模式</h3>
-            <div class="border-3 border-brutal rounded-brutal bg-brutal-bg shadow-brutal overflow-hidden">
-                <CardWindowHeader title="System Monitor v2.0" />
-                <div class="p-4 font-mono text-xs font-bold leading-relaxed">
-                    <p>&gt; CPU ██████████░░░░ 68%</p>
-                    <p>&gt; MEM ███████░░░░░░░ 47%</p>
-                    <p class="text-brutal-status-success">&gt; STATUS: ALL SYSTEMS NOMINAL (静态展示，无 a11y 负担)</p>
-                </div>
+        <div class="space-y-3">
+            <h3 class="text-sm font-black">{{ text('静态标题栏', 'Decorative controls') }}</h3>
+            <div class="overflow-hidden rounded-brutal border-3 border-brutal bg-brutal-bg shadow-brutal">
+                <CardWindowHeader :title="text('设备状态', 'Printer status')" />
+                <p class="p-4 font-mono text-sm font-bold">{{ text('就绪 · 已装入再生纸', 'Ready · Recycled paper loaded') }}</p>
             </div>
         </div>
-
-        <div>
-            <h3 class="text-sm font-black mb-3">隐藏控制符（纯标题栏）</h3>
-            <div class="border-3 border-brutal rounded-brutal bg-brutal-bg shadow-brutal overflow-hidden">
-                <CardWindowHeader title="Read Only Panel" :show-controls="false" />
-                <div class="p-4 text-sm font-bold opacity-80">
-                    showControls 为 false 时右侧不渲染 ASCII 控制符，适合静态展示面板。
-                </div>
+        <div class="space-y-3">
+            <h3 class="text-sm font-black">{{ text('仅显示标题与指示灯', 'Title and lamps only') }}</h3>
+            <div class="overflow-hidden rounded-brutal border-3 border-brutal bg-brutal-bg shadow-brutal">
+                <CardWindowHeader :title="text('作业记录', 'Print history')" :show-controls="false" />
+                <p class="p-4 font-mono text-sm font-bold">proof.pdf · {{ text('已完成', 'Completed') }}</p>
             </div>
         </div>
-
-        <div>
-            <h3 class="text-sm font-black mb-3">自定义操作区插槽</h3>
-            <div class="border-3 border-brutal rounded-brutal bg-brutal-bg shadow-brutal overflow-hidden">
-                <CardWindowHeader title="Config Editor">
+        <div class="space-y-3">
+            <h3 class="text-sm font-black">{{ text('自定义操作', 'Custom action') }}</h3>
+            <div class="overflow-hidden rounded-brutal border-3 border-brutal bg-brutal-bg shadow-brutal">
+                <CardWindowHeader :title="text('检查结果', 'Preflight')">
                     <template #actions>
-                        <Button size="sm" variant="accent" class="min-h-6 px-2 py-0.5 text-[10px]">SAVE</Button>
+                        <Button
+                            type="button"
+                            size="sm"
+                            :variant="warningsOnly ? 'accent' : 'outline'"
+                            :pressed="warningsOnly"
+                            @click="warningsOnly = !warningsOnly"
+                        >
+                            {{ text('只看警告', 'Warnings only') }}
+                        </Button>
                     </template>
                 </CardWindowHeader>
-                <div class="p-4 font-mono text-xs font-bold">
-                    &gt; actions 插槽优先级最高，可放置任意操作按钮。
-                </div>
+                <ul class="space-y-2 p-4 text-sm font-bold">
+                    <li v-show="!warningsOnly">{{ text('通过 · 字体已嵌入', 'Pass · Fonts embedded') }}</li>
+                    <li>{{ text('警告 · 缺少裁切线', 'Warning · Missing trim marks') }}</li>
+                </ul>
             </div>
         </div>
     </div>
 </template>
-

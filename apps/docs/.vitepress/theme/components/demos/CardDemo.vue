@@ -1,116 +1,72 @@
 <script setup lang="ts">
-import {
-    Card,
-    CardHeader,
-    CardTitle,
-    CardDescription,
-    CardContent,
-    CardFooter,
-    Button,
-} from 'brutx-ui-vue'
+import { ref, useId } from 'vue'
+import { Button, Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from 'brutx-ui-vue'
+import { useI18n } from '@/theme/lib/i18n'
+
+const { text } = useI18n()
+const expanded = ref(false)
+const saved = ref(false)
+const detailsId = useId()
+const finishes = ['default', 'elevated', 'flat', 'primary', 'secondary', 'accent-subtle'] as const
+const paddings = ['none', 'sm', 'default', 'lg'] as const
 </script>
 
 <template>
-    <div class="space-y-6 w-full">
-        <div class="space-y-2">
-            <p class="text-sm font-bold tracking-wide">默认</p>
-            <Card class="max-w-sm">
-                <CardHeader>
-                    <CardTitle>卡片标题</CardTitle>
-                    <CardDescription>卡片描述信息。</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <p class="text-sm font-medium">
-                        这是卡片内容区域，可以放置文本、图片或其他组件。
-                    </p>
-                </CardContent>
-                <CardFooter>
-                    <Button variant="primary">操作</Button>
-                </CardFooter>
-            </Card>
-        </div>
-
-        <div class="space-y-2">
-            <p class="text-sm font-bold tracking-wide">变体</p>
-            <div class="flex flex-wrap gap-4">
-                <Card variant="default" class="max-w-xs">
-                    <CardHeader>
-                        <CardTitle>默认</CardTitle>
-                        <CardDescription>标准阴影</CardDescription>
-                    </CardHeader>
-                </Card>
-                <Card variant="elevated" class="max-w-xs">
-                    <CardHeader>
-                        <CardTitle>提升</CardTitle>
-                        <CardDescription>更大阴影</CardDescription>
-                    </CardHeader>
-                </Card>
-                <Card variant="flat" class="max-w-xs">
-                    <CardHeader>
-                        <CardTitle>扁平</CardTitle>
-                        <CardDescription>无阴影</CardDescription>
-                    </CardHeader>
-                </Card>
-                <Card variant="interactive" class="max-w-xs">
-                    <CardHeader>
-                        <CardTitle>交互式</CardTitle>
-                        <CardDescription>悬停查看效果</CardDescription>
-                    </CardHeader>
-                </Card>
-                <Card variant="primary" class="max-w-xs">
-                    <CardHeader>
-                        <CardTitle>主要</CardTitle>
-                        <CardDescription>主要颜色边框和阴影</CardDescription>
-                    </CardHeader>
-                </Card>
-                <Card variant="secondary" class="max-w-xs">
-                    <CardHeader>
-                        <CardTitle>次要</CardTitle>
-                        <CardDescription>次要颜色边框和阴影</CardDescription>
-                    </CardHeader>
+    <div class="@container w-full min-w-0 space-y-6 wrap-anywhere">
+        <Card
+            variant="interactive"
+            :aria-label="text('海报印刷清单', 'Poster print checklist')"
+            :aria-controls="detailsId"
+            :aria-expanded="expanded"
+            @activate="expanded = !expanded"
+        >
+            <CardHeader>
+                <CardTitle class="text-xl @sm:text-2xl">{{ text('海报印刷清单', 'Poster print checklist') }}</CardTitle>
+                <CardDescription>{{ text('工作室手册 · 印前准备', 'Studio handbook · Prepress') }}</CardDescription>
+            </CardHeader>
+            <CardContent :id="detailsId" v-show="expanded" class="pb-4 text-sm font-medium">
+                <ul class="list-disc space-y-1 ps-5">
+                    <li>{{ text('核对纸张尺寸与出血线', 'Check the paper size and bleed.') }}</li>
+                    <li>{{ text('在样张上确认套色与裁切位置', 'Check ink alignment and trim marks on the proof.') }}</li>
+                </ul>
+            </CardContent>
+            <CardFooter class="justify-between gap-3">
+                <span class="text-sm font-black underline underline-offset-4">
+                    {{ expanded ? text('收起清单', 'Hide checklist') : text('展开清单', 'Show checklist') }}
+                </span>
+                <Button
+                    type="button"
+                    size="sm"
+                    :variant="saved ? 'accent' : 'outline'"
+                    :pressed="saved"
+                    :aria-label="text('收藏清单', 'Save checklist')"
+                    @click="saved = !saved"
+                >
+                    {{ saved ? text('已收藏', 'Saved') : text('收藏', 'Save') }}
+                </Button>
+            </CardFooter>
+        </Card>
+        <div class="space-y-3">
+            <h3 class="text-sm font-black">{{ text('边框与阴影', 'Borders and shadows') }}</h3>
+            <div class="grid gap-4 @sm:grid-cols-2 @xl:grid-cols-3">
+                <Card v-for="variant in finishes" :key="variant" :variant="variant" padding="sm">
+                    <span class="font-mono text-sm font-bold">{{ variant }}</span>
                 </Card>
             </div>
         </div>
-
-        <div class="space-y-2">
-            <p class="text-sm font-bold tracking-wide">内边距</p>
-            <div class="flex flex-wrap gap-4">
-                <Card padding="none" class="max-w-xs">
-                    <CardContent>
-                        <p class="text-sm font-medium">内边距: 无</p>
-                    </CardContent>
-                </Card>
-                <Card padding="sm" class="max-w-xs">
-                    <CardContent>
-                        <p class="text-sm font-medium">内边距: 小</p>
-                    </CardContent>
-                </Card>
-                <Card padding="default" class="max-w-xs">
-                    <CardContent>
-                        <p class="text-sm font-medium">内边距: 默认</p>
-                    </CardContent>
-                </Card>
-                <Card padding="lg" class="max-w-xs">
-                    <CardContent>
-                        <p class="text-sm font-medium">内边距: 大</p>
-                    </CardContent>
+        <div class="space-y-3">
+            <h3 class="text-sm font-black">{{ text('内边距', 'Padding') }}</h3>
+            <div class="grid items-start gap-4 @sm:grid-cols-2">
+                <Card v-for="padding in paddings" :key="padding" :padding="padding">
+                    <span class="block bg-brutal-muted text-center font-mono text-sm font-bold">{{ padding }}</span>
                 </Card>
             </div>
         </div>
-
-        <div class="space-y-2">
-            <p class="text-sm font-bold tracking-wide">纹理与装饰（texture / deco）</p>
-            <div class="flex flex-wrap gap-4">
-                <Card variant="interactive" texture="grid" deco="hud" class="max-w-xs">
-                    <CardContent>
-                        <p class="text-sm font-medium">蓝图网格 + HUD 准星</p>
-                    </CardContent>
-                </Card>
-                <Card texture="dots" class="max-w-xs">
-                    <CardContent>
-                        <p class="text-sm font-medium">点阵纹理</p>
-                    </CardContent>
-                </Card>
+        <div class="space-y-3">
+            <h3 class="text-sm font-black">{{ text('纹理与装饰', 'Patterns and details') }}</h3>
+            <div class="grid gap-4 @sm:grid-cols-2">
+                <Card texture="grid" deco="hud" class="font-bold">{{ text('蓝图与准星', 'Grid and crosshairs') }}</Card>
+                <Card texture="dots" class="font-bold">{{ text('半色调网点', 'Halftone dots') }}</Card>
             </div>
         </div>
     </div>
