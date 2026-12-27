@@ -88,6 +88,48 @@ describe.each(variants)('$name 面板关联', variant => {
         await check()
     })
 
+    it.each([false, true])('编程打开保留面板关联，轻触打开后回到入口，编辑器关联其他面板为 %s', async related => {
+        const { Root, Trigger, Title, Description, Content } = variant
+        const open = ref(false)
+        const panelId = 'profile-panel'
+        mounted = mount(defineComponent(() => () => h('div', [
+            h(Button, {
+                'data-editor': '',
+                ...(related && { 'aria-haspopup': 'dialog' as const, 'aria-expanded': true, 'aria-controls': 'editor-panel' }),
+            }, () => '编辑'),
+            related ? h('section', { id: 'editor-panel' }, '编辑器') : null,
+            h(Root, {
+                open: open.value,
+                'onUpdate:open': (value: boolean) => { open.value = value },
+            }, () => [
+                h(Trigger, { id: 'profile-entry' }, () => '打开'),
+                h(Content, { id: panelId }, () => [
+                    h(Title, null, () => '个人设置'),
+                    h(Description, null, () => '编辑设置'),
+                    Content === AlertDialogContent ? h(AlertDialogCancel, null, () => '取消') : null,
+                ]),
+            ]),
+        ])))
+        const editor = mounted.element.querySelector<HTMLElement>('[data-editor]')!
+        const trigger = mounted.element.querySelector<HTMLElement>('#profile-entry')!
+        const panelHasFocus = () => document.getElementById(panelId)?.contains(document.activeElement)
+
+        editor.focus()
+        open.value = true
+        await expect.poll(panelHasFocus).toBe(true)
+        expect(trigger.getAttribute('aria-controls')).toBe(panelId)
+        expect(editor.getAttribute('aria-controls')).toBe(related ? 'editor-panel' : null)
+        await userEvent.keyboard('{Escape}')
+        await expect.poll(() => document.activeElement).toBe(editor)
+
+        editor.blur()
+        trigger.click()
+        await expect.poll(panelHasFocus).toBe(true)
+        expect(trigger.getAttribute('aria-controls')).toBe(panelId)
+        await userEvent.keyboard('{Escape}')
+        await expect.poll(() => document.activeElement).toBe(trigger)
+    })
+
     it('插槽更换按钮后，当前入口接管面板关联和关闭焦点', async () => {
         const { Root, Trigger, Title, Description, Content } = variant
         const mode = ref('edit')
