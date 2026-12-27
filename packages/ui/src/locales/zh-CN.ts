@@ -389,6 +389,7 @@ export const zhCN: Locale = {
         annually: '按年',
         saasTitle: '简单，不妥协的定价',
         saasMostPopular: '最受欢迎',
+        selectPlan: '选择{name}',
         planStarterName: '入门',
         planStarterDescription: '适用于个人项目和实验',
         planStarterCta: '立即开始',

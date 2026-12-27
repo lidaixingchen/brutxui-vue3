@@ -389,6 +389,7 @@ export const en: Locale = {
         annually: 'Annually',
         saasTitle: 'Simple, Unapologetic Pricing',
         saasMostPopular: 'MOST POPULAR',
+        selectPlan: 'Choose {name}',
         planStarterName: 'Starter',
         planStarterDescription: 'For side projects and experiments',
         planStarterCta: 'Get Started',

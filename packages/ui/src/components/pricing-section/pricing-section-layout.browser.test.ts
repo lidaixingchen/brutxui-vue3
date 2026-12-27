@@ -94,6 +94,7 @@ function getTextRects(element: Element) {
 describe('PricingSection responsive badge layout', () => {
     it.each([
         { containerWidth: 480, columnCount: 1 },
+        { containerWidth: 600, columnCount: 2 },
         { containerWidth: 720, columnCount: 2 },
         { containerWidth: 1024, columnCount: 3 },
     ])('按 $containerWidth px 容器排为 $columnCount 列', async ({ containerWidth, columnCount }) => {
@@ -187,7 +188,7 @@ describe('PricingSection responsive badge layout', () => {
         expect(badgeRect.bottom).toBeLessThanOrEqual(titleRect.top)
     })
 
-    it('keeps the recommendation visible without a pulse under reduced motion', async () => {
+    it('推荐文案保持清晰，装饰条仅在允许动态效果时强调一次', async () => {
         mountPricingSection(650, POPULAR_TEXT)
         const badge = page.getByText(POPULAR_TEXT, { exact: true })
         const session = cdp() as unknown as {
@@ -197,11 +198,15 @@ describe('PricingSection responsive badge layout', () => {
             await session.send('Emulation.setEmulatedMedia', {
                 features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }],
             })
-            expect(getComputedStyle(badge.element()).animationName).toBe('pulse')
+            const ribbon = host!.querySelector('.bg-pattern-hazard')!
+            expect(getComputedStyle(badge.element()).animationName).toBe('none')
+            expect(getComputedStyle(ribbon).animationName).toBe('pulse')
+            expect(getComputedStyle(ribbon).animationIterationCount).toBe('1')
             await session.send('Emulation.setEmulatedMedia', {
                 features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
             })
             await expect.element(badge).toBeVisible()
+            expect(getComputedStyle(ribbon).animationName).toBe('none')
             expect(getComputedStyle(badge.element()).animationName).toBe('none')
         } finally {
             await session.send('Emulation.setEmulatedMedia', { features: [] })
@@ -210,6 +215,23 @@ describe('PricingSection responsive badge layout', () => {
 })
 
 describe('PricingSection billing and plan activation', () => {
+    it('窄容器完整容纳长标题、计费选项、推荐标记和购买按钮', async () => {
+        const narrowWidth = 185
+        const longWord = 'StudioMembershipInternational'
+        mountPricingSection(narrowWidth, longWord, () => ({
+            title: longWord,
+            subtitle: longWord,
+            plans: [{ name: longWord, description: longWord, features: [longWord], popular: true, priceMonthly: '$1234' }],
+        }))
+        host!.style.fontSize = '1.5rem'
+        await nextTick()
+        const root = host!.firstElementChild!
+        expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth)
+        for (const el of root.querySelectorAll('button, [role="listitem"], h2, li')) {
+            expect(el.scrollWidth).toBeLessThanOrEqual(el.clientWidth)
+        }
+    })
+
     it('keeps each billing option aligned with its segment while pressed', async () => {
         mountPricingSection(LAYOUT_CASES[0].containerWidth, POPULAR_TEXT)
         for (const name of ['Monthly', 'Annually']) {

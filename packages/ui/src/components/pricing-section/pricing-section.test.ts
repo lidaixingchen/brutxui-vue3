@@ -62,6 +62,58 @@ describe('PricingSection', () => {
         },
     ]
 
+    it('隐藏周期切换时金额沿用实际计费单位，询价方案只显示联系操作', () => {
+        const common = { features: [], description: 'Details', ctaText: 'Select' }
+        const wrapper = mount(PricingSection, {
+            ...localeProvide,
+            props: {
+                defaultBilling: 'annually',
+                billingMode: 'none',
+                plans: [
+                    { ...common, name: 'Annual', priceAnnually: '$21' },
+                    { ...common, name: 'Monthly', priceMonthly: '$24' },
+                    { ...common, name: 'Both', priceMonthly: '$31', priceAnnually: '$28' },
+                    { ...common, name: 'Once', price: '$180', priceAnnually: '$14' },
+                    { ...common, name: 'Quote', price: '  ' },
+                ],
+            },
+        })
+        expect(wrapper.find('[role="tablist"]').exists()).toBe(false)
+        const cards = wrapper.findAll('[role="listitem"]')
+        expect(cards.map(card => card.find('span.text-sm').exists() ? card.get('span.text-sm').text() : '')).toEqual([
+            'mo (billed annually)', '/mo', 'mo (billed annually)', '/ lifetime', '',
+        ])
+        expect(cards[2].text()).toContain('$28')
+        expect(cards[3].text()).toContain('$180')
+    })
+
+    it('按钮关联方案与当前金额，默认文案包含名称，方案标记优先', async () => {
+        const wrapper = mount(PricingSection, {
+            ...localeProvide,
+            props: {
+                plans: [{
+                    name: 'Ink', description: 'Letters', priceMonthly: '$19', priceAnnually: '$15',
+                    features: [], buttonText: ' ', popular: true, badge: 'For writers',
+                }],
+            },
+        })
+        const item = wrapper.get('[role="listitem"]')
+        expect(item.text()).toContain('For writers')
+        const button = item.get('button')
+        expect(button.text()).toBe('Choose Ink')
+        const description = () => button.attributes('aria-describedby')!.split(' ').map(id => wrapper.get('#' + id).text())
+        expect(description()).toEqual(['Ink', '$19/mo'])
+        const panel = wrapper.get('[role="tabpanel"]')
+        for (const tab of wrapper.findAll('[role="tab"]')) {
+            expect(tab.attributes('aria-controls')).toBe(panel.attributes('id'))
+            await tab.trigger('click')
+            expect(panel.attributes('aria-labelledby')).toBe(tab.attributes('id'))
+        }
+        expect(description()).toEqual(['Ink', '$15mo (billed annually)'])
+        await button.trigger('click')
+        expect(wrapper.emitted('plan-select')).toEqual([['Ink']])
+    })
+
     it('renders with default props', () => {
         const wrapper = mount(PricingSection, { ...localeProvide })
         expect(wrapper.find('h2').text()).toBe('Simple, Transparent Brutalist Plans')

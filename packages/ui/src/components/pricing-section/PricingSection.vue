@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
+import { computed, ref, useId, watch } from 'vue'
+import type { TextElementAttributes } from '@/lib/native-element-attributes'
+import { queryContainerGrid } from '@/lib/container-classes'
+import { cn } from '@/lib/utils'
 import { useLocale } from '@/composables/useLocale'
 import Button from '../button/Button.vue'
 import Card from '../card/Card.vue'
@@ -22,7 +24,7 @@ type BillingPeriod = 'monthly' | 'annually'
 type BillingMode = 'none' | 'toggle' | 'auto'
 type Preset = 'saas'
 
-interface PricingSectionProps {
+interface PricingSectionProps extends /* @vue-ignore */ TextElementAttributes {
     title?: string
     subtitle?: string
     plans?: BrutalistPricingPlan[]
@@ -124,7 +126,7 @@ const resolvedPlans = computed<BrutalistPricingPlan[]>(() => {
 })
 
 const resolvedTitle = computed(() => {
-    if (props.title) return props.title
+    if (props.title?.trim()) return props.title
     if (isSaasPreset.value) return t('pricingSection.saasTitle')
     return t('pricingSection.defaultTitle')
 })
@@ -132,7 +134,7 @@ const resolvedTitle = computed(() => {
 const resolvedSubtitle = computed(() => props.subtitle ?? '')
 
 const resolvedPopularText = computed(() => {
-    if (props.popularText) return props.popularText
+    if (props.popularText?.trim()) return props.popularText
     if (isSaasPreset.value) return t('pricingSection.saasMostPopular')
     return t('pricingSection.mostPopular')
 })
@@ -143,35 +145,33 @@ const resolvedBillingMode = computed<BillingMode>(() => {
     return 'auto'
 })
 
-const rootClasses = computed(() => cn('grid w-full min-w-0 grid-cols-1 mx-auto max-w-5xl', props.class))
+const rootClasses = computed(() => cn(queryContainerGrid, 'mx-auto max-w-5xl wrap-anywhere', props.class))
 
 const planGridClasses = computed(() => cn(
     'grid grid-cols-1 gap-6',
-    resolvedPlans.value.length >= 2 && '@2xl/pricing-section:grid-cols-2',
+    resolvedPlans.value.length >= 2 && '@xl/pricing-section:grid-cols-2',
     resolvedPlans.value.length >= 3 && '@4xl/pricing-section:grid-cols-3',
 ))
 
 const hasBillingPlans = computed(() =>
-    resolvedPlans.value.some(plan => plan.priceMonthly !== undefined || plan.priceAnnually !== undefined)
+    resolvedPlans.value.some(plan => plan.priceMonthly?.trim() || plan.priceAnnually?.trim())
 )
 
 const showBillingToggle = computed(() =>
-    resolvedBillingMode.value === 'toggle' || (resolvedBillingMode.value === 'auto' && hasBillingPlans.value)
+    resolvedPlans.value.length > 0
+    && (resolvedBillingMode.value === 'toggle' || (resolvedBillingMode.value === 'auto' && hasBillingPlans.value))
 )
 
 const billingPeriods = ['monthly', 'annually'] as const
 const billingTabs = ref<HTMLDivElement | null>(null)
-const billingButtonClasses = computed(() => cn(
-    'px-4 py-2 font-black text-sm motion-safe:transition-colors',
-    'active:bg-brutal-primary active:text-brutal-primary-foreground',
-    FOCUS_RING_CLASSES,
-))
+const billingButtonClasses = 'h-auto min-h-11 min-w-0 border-0 px-3 py-2 text-sm tracking-normal whitespace-normal wrap-anywhere'
 const selectedBillingButtonClasses = computed(() => cn(
-    billingButtonClasses.value,
+    billingButtonClasses,
     'bg-brutal-accent text-brutal-accent-foreground shadow-brutal-sm',
+    'hover:bg-brutal-accent hover:text-brutal-accent-foreground active:bg-brutal-accent active:text-brutal-accent-foreground',
 ))
 const inactiveBillingButtonClasses = computed(() => cn(
-    billingButtonClasses.value,
+    billingButtonClasses,
     'text-brutal-muted-foreground hover:bg-brutal-bg hover:text-brutal-fg',
 ))
 
@@ -218,7 +218,7 @@ const popularBadgeWrapClasses = computed(() =>
 
 const popularBadgeClasses = computed(() =>
     cn(
-        'max-w-full whitespace-normal break-words text-center motion-safe:animate-pulse',
+        'min-w-0 max-w-full whitespace-normal wrap-anywhere text-center',
         !showBillingToggle.value && 'rotate-[1.5deg]',
     )
 )
@@ -243,23 +243,34 @@ function getPlanCardVariant(plan: BrutalistPricingPlan): CardVariant {
 }
 
 function getPlanPrice(plan: BrutalistPricingPlan) {
-    if (!showBillingToggle.value) return plan.price ?? plan.priceMonthly ?? plan.priceAnnually ?? ''
-    if (billing.value === 'monthly') return plan.priceMonthly ?? plan.price ?? plan.priceAnnually ?? ''
-    return plan.priceAnnually ?? plan.priceMonthly ?? plan.price ?? ''
+    const lifetime = plan.price?.trim()
+    const monthly = plan.priceMonthly?.trim()
+    const annual = plan.priceAnnually?.trim()
+    if (!showBillingToggle.value && lifetime) return { amount: lifetime, label: t('pricingSection.perLifetime') }
+    if (billing.value === 'annually' && annual) return { amount: annual, label: t('pricingSection.perMonthBilledAnnually') }
+    if (monthly) return { amount: monthly, label: t('pricingSection.perMonth') }
+    if (lifetime) return { amount: lifetime, label: t('pricingSection.perLifetime') }
+    if (annual) return { amount: annual, label: t('pricingSection.perMonthBilledAnnually') }
+    return undefined
 }
 
-function getPriceLabel(plan: BrutalistPricingPlan) {
-    if (!showBillingToggle.value) return t('pricingSection.perLifetime')
-    if (billing.value === 'monthly') {
-        if (plan.priceMonthly !== undefined) return t('pricingSection.perMonth')
-        if (plan.price !== undefined) return t('pricingSection.perLifetime')
-        if (plan.priceAnnually !== undefined) return t('pricingSection.perMonthBilledAnnually')
-        return t('pricingSection.perLifetime')
+const sectionId = useId()
+const panelId = `${sectionId}-plans`
+const billingTabId = (period: BillingPeriod) => `${sectionId}-${period}`
+const offers = computed(() => resolvedPlans.value.map((plan, index) => {
+    const price = getPlanPrice(plan)
+    const nameId = `${sectionId}-name-${index}`
+    const priceId = `${sectionId}-price-${index}`
+    return {
+        plan,
+        price,
+        nameId,
+        priceId,
+        descriptionIds: price ? `${nameId} ${priceId}` : nameId,
+        badge: plan.badge?.trim() || (plan.popular ? resolvedPopularText.value : undefined),
+        buttonText: plan.buttonText?.trim() || plan.ctaText?.trim() || t('pricingSection.selectPlan', { name: plan.name }),
     }
-    if (plan.priceAnnually !== undefined) return t('pricingSection.perMonthBilledAnnually')
-    if (plan.priceMonthly !== undefined) return t('pricingSection.perMonth')
-    return t('pricingSection.perLifetime')
-}
+}))
 
 function getFeatureText(feature: string | PricingFeature) {
     return typeof feature === 'string' ? feature : feature.text
@@ -271,13 +282,9 @@ function isFeatureIncluded(feature: string | PricingFeature) {
 
 function getFeatureClasses(feature: string | PricingFeature) {
     return cn(
-        'min-w-0 break-words text-sm font-medium',
+        'min-w-0 wrap-anywhere text-sm font-medium',
         !isFeatureIncluded(feature) && 'line-through text-brutal-muted-foreground',
     )
-}
-
-function getButtonText(plan: BrutalistPricingPlan) {
-    return plan.buttonText ?? plan.ctaText ?? ''
 }
 
 function getButtonVariant(plan: BrutalistPricingPlan): ButtonVariant {
@@ -292,7 +299,7 @@ function getButtonVariant(plan: BrutalistPricingPlan): ButtonVariant {
     <div :class="rootClasses">
         <div class="@container/pricing-section [contain-intrinsic-inline-size:var(--container-5xl)] min-w-0">
             <div class="text-center mb-10">
-                <h2 class="text-3xl font-black tracking-tight">
+                <h2 class="text-2xl font-black tracking-tight @sm/pricing-section:text-3xl">
                     {{ resolvedTitle }}
                 </h2>
                 <p v-if="resolvedSubtitle" class="mt-2 text-brutal-muted-foreground font-medium">
@@ -301,15 +308,19 @@ function getButtonVariant(plan: BrutalistPricingPlan): ButtonVariant {
                 <div
                     v-if="showBillingToggle"
                     ref="billingTabs"
-                    class="mt-6 inline-flex items-center gap-3 border-3 border-brutal bg-brutal-muted p-1"
+                    class="mt-6 inline-grid max-w-full grid-cols-2 items-stretch gap-2 rounded-brutal border-3 border-brutal bg-brutal-muted p-1"
                     role="tablist"
                     :aria-label="t('pricingSection.billingPeriod')"
                 >
-                    <button
+                    <Button
                         v-for="period in billingPeriods"
+                        :id="billingTabId(period)"
                         :key="period"
+                        variant="ghost"
+                        size="sm"
                         type="button"
                         role="tab"
+                        :aria-controls="panelId"
                         :aria-selected="billing === period"
                         :tabindex="billing === period ? 0 : -1"
                         :class="billing === period ? selectedBillingButtonClasses : inactiveBillingButtonClasses"
@@ -317,36 +328,46 @@ function getButtonVariant(plan: BrutalistPricingPlan): ButtonVariant {
                         @click="selectBilling(period)"
                     >
                         {{ period === 'monthly' ? t('pricingSection.monthly') : t('pricingSection.annually') }}
-                    </button>
+                    </Button>
                 </div>
             </div>
 
-            <template v-if="resolvedPlans.length > 0">
+            <div
+                v-if="offers.length"
+                :id="panelId"
+                :role="showBillingToggle ? 'tabpanel' : undefined"
+                :aria-labelledby="showBillingToggle ? billingTabId(billing) : undefined"
+            >
                 <div :class="planGridClasses" role="list" :aria-label="resolvedTitle">
-                    <div v-for="(plan, index) in resolvedPlans" :key="plan.name ?? index" role="listitem" class="relative isolate">
+                    <div
+                        v-for="{ plan, price, nameId, priceId, descriptionIds, badge, buttonText } in offers"
+                        :key="plan.name"
+                        role="listitem"
+                        class="relative isolate min-w-0"
+                    >
                         <Card :variant="getPlanCardVariant(plan)" :class="getPlanCardClasses(plan)">
-                            <div v-if="plan.popular" :class="popularBadgeWrapClasses">
+                            <div v-if="badge" :class="popularBadgeWrapClasses">
                                 <Badge variant="primary" :class="popularBadgeClasses">
-                                    {{ resolvedPopularText }}
+                                    {{ badge }}
                                 </Badge>
                             </div>
                             <div
                                 v-if="plan.popular"
                                 aria-hidden="true"
-                                class="absolute inset-x-0 top-0 h-2 border-b-3 border-brutal bg-pattern-hazard"
+                                class="absolute inset-x-0 top-0 h-2 border-b-3 border-brutal bg-pattern-hazard motion-safe:animate-pulse motion-safe:[animation-iteration-count:1]"
                             />
                             <CardHeader>
                                 <CardTitle class="wrap-anywhere text-xl">
-                                    {{ plan.name }}
+                                    <span :id="nameId">{{ plan.name }}</span>
                                 </CardTitle>
                                 <CardDescription class="wrap-anywhere">{{ plan.description }}</CardDescription>
                             </CardHeader>
                             <CardContent class="pb-4">
-                                <div class="mb-6 flex flex-wrap items-baseline gap-x-1">
-                                    <span class="min-w-0 wrap-anywhere text-4xl font-black">{{ getPlanPrice(plan) }}</span>
-                                    <span class="min-w-0 wrap-anywhere text-sm font-bold text-brutal-muted-foreground">{{ getPriceLabel(plan) }}</span>
+                                <div v-if="price" :id="priceId" class="mb-6 flex flex-wrap items-baseline gap-x-1">
+                                    <span class="min-w-0 wrap-anywhere text-3xl font-black @sm/pricing-section:text-4xl">{{ price.amount }}</span>
+                                    <span class="min-w-0 wrap-anywhere text-sm font-bold text-brutal-muted-foreground">{{ price.label }}</span>
                                 </div>
-                                <ul class="space-y-3">
+                                <ul v-if="plan.features.length" class="space-y-3">
                                     <li v-for="(feature, fIndex) in plan.features" :key="fIndex" class="flex min-w-0 items-start gap-2">
                                         <span
                                             aria-hidden="true"
@@ -358,14 +379,19 @@ function getButtonVariant(plan: BrutalistPricingPlan): ButtonVariant {
                                 </ul>
                             </CardContent>
                             <CardFooter class="mt-auto">
-                                <Button :variant="getButtonVariant(plan)" class="h-auto min-h-11 w-full py-2 whitespace-normal wrap-anywhere" @click="emit('plan-select', plan.name)">
-                                    {{ getButtonText(plan) }}
+                                <Button
+                                    :variant="getButtonVariant(plan)"
+                                    :aria-describedby="descriptionIds"
+                                    class="h-auto min-h-11 w-full min-w-0 py-2 whitespace-normal wrap-anywhere"
+                                    @click="emit('plan-select', plan.name)"
+                                >
+                                    {{ buttonText }}
                                 </Button>
                             </CardFooter>
                         </Card>
                     </div>
                 </div>
-            </template>
+            </div>
             <Result v-else status="empty" :title="t('pricingSection.emptyTitle')" />
         </div>
     </div>

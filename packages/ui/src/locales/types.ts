@@ -462,6 +462,7 @@ export interface PricingSectionLocale {
     perMonth: string
     perMonthBilledAnnually: string
     billingPeriod: string
+    selectPlan: string
     monthly: string
     annually: string
     saasTitle: string

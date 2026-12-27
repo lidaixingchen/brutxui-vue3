@@ -1092,7 +1092,10 @@
       "useLocale.ts"
     ],
     "directives": [],
-    "lib": []
+    "lib": [
+      "container-classes.ts",
+      "native-element-attributes.ts"
+    ]
   },
   "progress": {
     "files": [
