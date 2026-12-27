@@ -1,48 +1,55 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useToast, ToastContainer, Toast, Button } from 'brutx-ui-vue'
+import { useI18n } from '@/theme/lib/i18n'
 
+const { text } = useI18n()
+const PREVIEW_DURATION_MS = 10000
 const { addToast, success, error, warning, info } = useToast()
 
 const pauseOnHover = ref(true)
+const timedDescription = computed(() => pauseOnHover.value
+    ? text('悬停时暂停。', 'Hover to pause.')
+    : text('悬停时继续计时。', 'The timer keeps running.'))
 </script>
 
 <template>
-    <div class="space-y-6">
+    <div class="w-full min-w-0 space-y-6 wrap-anywhere">
         <div class="space-y-2">
-            <p class="font-black text-sm">变体</p>
+            <p class="font-black text-sm">{{ text('变体', 'Variants') }}</p>
             <div class="flex flex-wrap items-center gap-3">
-                <Button @click="addToast({ variant: 'default', title: '默认', description: '这是一条默认提示。' })">默认</Button>
-                <Button variant="success" @click="success('成功', '操作已成功完成。')">成功</Button>
-                <Button variant="danger" @click="error('错误', '发生了一些错误。')">错误</Button>
-                <Button variant="primary" @click="warning('警告', '请小心操作。')">警告</Button>
-                <Button variant="secondary" @click="info('提示', '这是一条有用的信息。')">提示</Button>
+                <Button @click="addToast({ variant: 'default', title: text('默认', 'Default'), description: text('这是一条默认提示。', 'Your draft is ready.') })">{{ text('默认', 'Default') }}</Button>
+                <Button variant="success" @click="success(text('成功', 'Success'), text('操作已成功完成。', 'Changes saved.'))">{{ text('成功', 'Success') }}</Button>
+                <Button variant="danger" @click="error(text('错误', 'Error'), text('发生了一些错误。', 'Could not save changes.'))">{{ text('错误', 'Error') }}</Button>
+                <Button variant="primary" @click="warning(text('警告', 'Warning'), text('请小心操作。', 'Review your changes first.'))">{{ text('警告', 'Warning') }}</Button>
+                <Button variant="secondary" @click="info(text('提示', 'Info'), text('这是一条有用的信息。', 'New updates are available.'))">{{ text('提示', 'Info') }}</Button>
             </div>
         </div>
 
         <div class="space-y-2">
-            <p class="font-black text-sm">尺寸</p>
+            <p class="font-black text-sm">{{ text('尺寸', 'Sizes') }}</p>
             <div class="flex flex-wrap items-center gap-3">
-                <Button variant="outline" size="sm" @click="addToast({ variant: 'success', size: 'sm', title: '小', description: '紧凑型提示。' })">小</Button>
-                <Button variant="outline" size="default" @click="addToast({ variant: 'success', size: 'default', title: '默认', description: '标准提示。' })">默认</Button>
-                <Button variant="outline" size="lg" @click="addToast({ variant: 'success', size: 'lg', title: '大', description: '宽敞型提示。' })">大</Button>
+                <Button variant="outline" size="sm" @click="addToast({ variant: 'success', size: 'sm', title: text('小', 'Small'), description: text('紧凑型提示。', 'Compact toast.') })">{{ text('小', 'Small') }}</Button>
+                <Button variant="outline" size="default" @click="addToast({ variant: 'success', size: 'default', title: text('默认', 'Default'), description: text('标准提示。', 'Standard toast.') })">{{ text('默认', 'Default') }}</Button>
+                <Button variant="outline" size="lg" @click="addToast({ variant: 'success', size: 'lg', title: text('大', 'Large'), description: text('宽敞型提示。', 'Large toast.') })">{{ text('大', 'Large') }}</Button>
             </div>
         </div>
 
         <div class="space-y-2">
-            <p class="font-black text-sm">悬停暂停（pauseOnHover）</p>
-            <p class="text-xs opacity-70 leading-relaxed">
-                将鼠标悬停在提示上可暂停倒计时与进度条，移出后从剩余时间继续。点击下方按钮显示一条 10 秒提示进行体验，可切换开关对比行为。
+            <p class="font-black text-sm">{{ text('悬停暂停', 'Pause on hover') }}</p>
+            <p class="text-sm font-medium leading-relaxed text-brutal-muted-foreground">
+                {{ text('打开一条 10 秒提示。开启暂停后，移入提示会暂停倒计时，移出后继续。', 'Show a toast for 10 seconds. With pause enabled, hover to stop the timer and move away to resume.') }}
             </p>
             <div class="flex flex-wrap items-center gap-3">
-                <Button variant="accent" @click="addToast({ variant: 'info', title: '悬停我', description: '把鼠标移到这条提示上，倒计时会暂停。', duration: 10000 })">
-                    显示 10 秒提示
+                <Button variant="accent" @click="addToast({ variant: 'info', title: text('计时提示', 'Timed toast'), duration: PREVIEW_DURATION_MS })">
+                    {{ text('显示 10 秒', 'Show toast') }}
                 </Button>
                 <Button
                     :variant="pauseOnHover ? 'default' : 'outline'"
+                    :aria-pressed="pauseOnHover"
                     @click="pauseOnHover = !pauseOnHover"
                 >
-                    pauseOnHover: {{ pauseOnHover }}
+                    {{ pauseOnHover ? text('暂停已开', 'Pause on') : text('暂停已关', 'Pause off') }}
                 </Button>
             </div>
         </div>
@@ -54,7 +61,7 @@ const pauseOnHover = ref(true)
                 :variant="toast.variant"
                 :size="toast.size"
                 :title="toast.title"
-                :description="toast.description"
+                :description="toast.duration === PREVIEW_DURATION_MS ? timedDescription : toast.description"
                 :duration="toast.duration"
                 :count="toast.count"
                 :pause-on-hover="pauseOnHover"

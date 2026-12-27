@@ -1,82 +1,66 @@
 <script setup lang="ts">
-import { ref, onUnmounted } from 'vue'
+import { onUnmounted, readonly, ref } from 'vue'
 import { Button, Loading, vLoading } from 'brutx-ui-vue'
+import { useI18n } from '@/theme/lib/i18n'
 
-const isLoading1 = ref(false)
-const isLoading2 = ref(false)
+const { text } = useI18n()
+const PREVIEW_DURATION_MS = 2000
 
-const timers: ReturnType<typeof setTimeout>[] = []
+function useLoadingPreview() {
+    const loading = ref(false)
+    let timer: ReturnType<typeof setTimeout> | undefined
 
-function toggleLoading1() {
-    isLoading1.value = true
-    timers.push(setTimeout(() => {
-        isLoading1.value = false
-    }, 2000))
+    function stop() {
+        clearTimeout(timer)
+        loading.value = false
+    }
+
+    function toggle() {
+        if (loading.value) return stop()
+        loading.value = true
+        timer = setTimeout(stop, PREVIEW_DURATION_MS)
+    }
+
+    onUnmounted(stop)
+    return { loading: readonly(loading), toggle }
 }
 
-function toggleLoading2() {
-    isLoading2.value = true
-    timers.push(setTimeout(() => {
-        isLoading2.value = false
-    }, 2000))
-}
-
-onUnmounted(() => {
-    timers.forEach(clearTimeout)
-})
+const { loading: orderBusy, toggle: toggleOrder } = useLoadingPreview()
+const { loading: trafficBusy, toggle: toggleTraffic } = useLoadingPreview()
 </script>
 
 <template>
-    <div class="space-y-8">
-        <div>
-            <h3 class="text-sm font-black mb-3">声明式容器加载 Loading</h3>
-            <div class="space-y-4">
-                <div class="flex gap-4">
-                    <Button
-                        variant="accent"
-                        size="sm"
-                        class="text-xs"
-                        @click="toggleLoading1"
-                    >
-                        触发容器加载 (2秒自动关闭)
-                    </Button>
+    <div class="w-full min-w-0 space-y-8 wrap-anywhere">
+        <div class="space-y-4">
+            <h3 class="text-sm font-black">{{ text('组件加载', 'Loading component') }}</h3>
+            <Button variant="accent" size="sm" :aria-pressed="orderBusy" @click="toggleOrder">
+                {{ text('读取订单', 'Load orders') }}
+            </Button>
+            <Loading :loading="orderBusy" :text="text('正在读取订单…', 'Loading orders…')">
+                <div class="flex min-h-40 flex-col justify-center rounded-brutal border-3 border-brutal bg-brutal-bg p-4 shadow-brutal">
+                    <h4 class="mb-2 text-lg font-black">{{ text('订单明细', 'Order details') }}</h4>
+                    <p class="text-sm font-bold">{{ text('应付金额', 'Amount due') }} ¥199.00</p>
+                    <p class="mt-1 text-sm font-bold">{{ text('等待付款', 'Awaiting payment') }}</p>
                 </div>
-                
-                <Loading :loading="isLoading1" text="努力加载中...">
-                    <div class="border-3 border-brutal shadow-brutal rounded-brutal p-6 bg-brutal-bg min-h-[160px] flex flex-col justify-center">
-                        <h4 class="text-lg font-black mb-2">订单支付明细</h4>
-                        <p class="text-xs font-bold opacity-75">应付金额：¥ 199.00</p>
-                        <p class="text-xs font-bold opacity-75 mt-1">支付状态：待付</p>
-                    </div>
-                </Loading>
-            </div>
+            </Loading>
         </div>
-
-        <div>
-            <h3 class="text-sm font-black mb-3">指令式加载 v-loading</h3>
-            <div class="space-y-4">
-                <div class="flex gap-4">
-                    <Button
-                        variant="accent"
-                        size="sm"
-                        class="text-xs"
-                        @click="toggleLoading2"
-                    >
-                        触发指令加载 (2秒自动关闭)
-                    </Button>
+        <div class="space-y-4">
+            <h3 class="text-sm font-black">{{ text('指令加载', 'Loading directive') }}</h3>
+            <Button variant="accent" size="sm" :aria-pressed="trafficBusy" @click="toggleTraffic">
+                {{ text('读取流量', 'Load traffic') }}
+            </Button>
+            <ClientOnly>
+                <div
+                    v-loading="trafficBusy"
+                    :loading-text="text('正在读取流量…', 'Loading traffic…')"
+                    class="flex min-h-40 flex-col justify-center rounded-brutal border-3 border-brutal bg-brutal-muted p-4 shadow-brutal"
+                >
+                    <h4 class="mb-2 text-lg font-black">{{ text('访问概览', 'Traffic') }}</h4>
+                    <p class="text-sm font-bold">{{ text('当前在线', 'Online now') }} 3,421</p>
+                    <p class="mt-1 text-sm font-bold">{{ text('今日流量', 'Today') }} 15.4 GB</p>
                 </div>
-                
-                <ClientOnly>
-                    <div
-                        v-loading="isLoading2"
-                        class="border-3 border-brutal shadow-brutal rounded-brutal p-6 bg-brutal-muted min-h-[160px] flex flex-col justify-center"
-                    >
-                        <h4 class="text-lg font-black mb-2">用户数据概览</h4>
-                        <p class="text-xs font-bold opacity-75">当前在线：3,421 人</p>
-                        <p class="text-xs font-bold opacity-75 mt-1">今日流量：15.4 GB</p>
-                    </div>
-                </ClientOnly>
-            </div>
+            </ClientOnly>
         </div>
+        <p class="text-sm font-bold">{{ text('再次点击可提前结束，两秒后自动结束。', 'Press again to stop early. Each preview ends after two seconds.') }}</p>
     </div>
 </template>
