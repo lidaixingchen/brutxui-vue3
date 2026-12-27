@@ -1,3 +1,4 @@
+import { textElementAttributes } from '../api-native-attributes'
 import type { ApiContent } from '../api-types'
 
 const content = {
@@ -5,6 +6,7 @@ const content = {
     members: {
         Kbd: {
             props: {
+                ...textElementAttributes,
                 variant: {
                     zh: '控制键帽的配色；backlit 使用黑色背景和 accent 色文字，呈现背光键帽效果。',
                     en: 'Controls the keycap colors. The backlit variant uses a black background and accent-colored text for a backlit appearance.',

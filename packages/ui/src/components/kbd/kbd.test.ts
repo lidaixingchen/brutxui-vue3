@@ -7,13 +7,19 @@ describe('Kbd', () => {
         expect(wrapper.element.tagName).toBe('KBD')
     })
 
+    it('把语言、方向和说明关联到原生键帽', () => {
+        const attrs = { id: 'save-key', lang: 'en', dir: 'ltr', 'aria-describedby': 'save-help' } as const
+        const wrapper = mount(Kbd, { props: attrs, slots: { default: 'Ctrl' } })
+        expect(wrapper.get('kbd').attributes()).toMatchObject(attrs)
+    })
+
     it('applies default md size classes', () => {
         const wrapper = mount(Kbd)
         const classes = wrapper.classes()
         expect(classes).toContain('px-2')
         expect(classes).toContain('py-1')
         expect(classes).toContain('text-sm')
-        expect(classes).toContain('min-w-[1.75rem]')
+        expect(classes).toContain('min-w-7')
     })
 
     it('applies sm size classes', () => {
@@ -24,7 +30,7 @@ describe('Kbd', () => {
         expect(classes).toContain('px-1.5')
         expect(classes).toContain('py-0.5')
         expect(classes).toContain('text-xs')
-        expect(classes).toContain('min-w-[1.25rem]')
+        expect(classes).toContain('min-w-5')
     })
 
     it('applies lg size classes', () => {
@@ -35,7 +41,7 @@ describe('Kbd', () => {
         expect(classes).toContain('px-3')
         expect(classes).toContain('py-1.5')
         expect(classes).toContain('text-base')
-        expect(classes).toContain('min-w-[2.25rem]')
+        expect(classes).toContain('min-w-9')
     })
 
     it('renders slot content', () => {
@@ -144,10 +150,11 @@ describe('Kbd 3D 机械键帽', () => {
         expect(wrapper.classes()).toContain('border-3')
     })
 
-    it('按压时下沉并消除侧面厚度', () => {
+    it('等宽标签可随容器宽度换行', () => {
         const wrapper = mount(Kbd)
-        expect(wrapper.classes()).toContain('active:border-b-0')
-        expect(wrapper.classes()).toContain('active:translate-y-1')
+        expect(wrapper.classes()).toEqual(expect.arrayContaining([
+            'font-mono', 'font-bold', 'tracking-normal', 'max-w-full', 'wrap-anywhere',
+        ]))
     })
 
     it('backlit 变体应用恒黑底与 accent 背光字符令牌', () => {
@@ -157,9 +164,10 @@ describe('Kbd 3D 机械键帽', () => {
         expect(wrapper.classes()).not.toContain('bg-brutal-muted')
     })
 
-    it('backlit 键帽保留侧面厚度与按压下沉', () => {
+    it('背光键帽保留主题轮廓和按压内阴影', () => {
         const wrapper = mount(Kbd, { props: { variant: 'backlit' } })
         expect(wrapper.classes()).toContain('border-b-4')
-        expect(wrapper.classes()).toContain('active:translate-y-1')
+        expect(wrapper.classes()).toContain('border-brutal')
+        expect(wrapper.classes()).toContain('active:shadow-brutal-inset')
     })
 })

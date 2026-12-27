@@ -6,3 +6,8 @@ export type NativeElementAttributes<T extends HTMLAttributes = HTMLAttributes> =
 } & {
     [name: `data-${string}`]: string | number | boolean | null | undefined
 }
+
+/** 展示文本沿用原生元素的定位、语言和辅助说明。 */
+export type TextElementAttributes = Pick<HTMLAttributes,
+    'id' | 'dir' | 'lang' | 'aria-describedby' | 'aria-hidden'
+>

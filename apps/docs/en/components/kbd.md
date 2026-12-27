@@ -1,12 +1,12 @@
 ---
 title: Kbd
-description: Keyboard key style component for displaying shortcut key hints, works great with the Command component.
+description: Mark keys and shortcut combinations with bold, outlined keycaps.
 translated: true
 ---
 
 # Kbd
 
-Semantic `<kbd>` wrapper component that visually separates keyboard shortcuts from regular text through neo-brutalist styling, making documentation and command prompts clear at a glance.
+Use `Kbd` to show which keys to press, such as Ctrl + S to save a file. It renders a native `<kbd>` element. Your app handles the shortcut.
 
 ## Demo
 
@@ -21,25 +21,20 @@ Semantic `<kbd>` wrapper component that visually separates keyboard shortcuts fr
 ## Usage
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { Kbd } from 'brutx-ui-vue'
 </script>
 
 <template>
-    <!-- Single key -->
-    <Kbd>Enter</Kbd>
-
-    <!-- Key combination -->
-    <div class="flex items-center gap-1">
-        <Kbd>⌘</Kbd>
+    <div class="flex min-w-0 flex-wrap items-center gap-2">
+        <span>Save file</span>
+        <Kbd>
+            <span aria-hidden="true">⌘</span>
+            <span class="sr-only">Command</span>
+        </Kbd>
         <span>+</span>
-        <Kbd>K</Kbd>
+        <Kbd variant="primary">S</Kbd>
     </div>
-
-    <!-- Sizes -->
-    <Kbd size="sm">Esc</Kbd>
-    <Kbd size="md">Tab</Kbd>
-    <Kbd size="lg">Space</Kbd>
 </template>
 ```
 
@@ -54,16 +49,16 @@ import { Kbd } from 'brutx-ui-vue'
 | `backlit` | Black background with accent-colored text for a backlit keycap |
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { Kbd } from 'brutx-ui-vue'
 </script>
 
 <template>
-    <div class="flex items-center gap-2">
-        <Kbd variant="default">Esc</Kbd>
+    <div class="flex min-w-0 flex-wrap items-center gap-3">
+        <Kbd size="sm">Esc</Kbd>
         <Kbd variant="primary">Enter</Kbd>
         <Kbd variant="secondary">Tab</Kbd>
-        <Kbd variant="accent">Space</Kbd>
+        <Kbd variant="accent" size="lg">Space</Kbd>
         <Kbd variant="backlit">Fn</Kbd>
     </div>
 </template>
@@ -83,6 +78,6 @@ import { Kbd } from 'brutx-ui-vue'
 
 ## Accessibility
 
-- **Semantic Markup**: Uses the native `<kbd>` element for rendering, so screen readers can correctly identify it as a keyboard key
-- **Visual Presentation**: Visually separates keys from regular text through brutalist styling, improving readability
-- **Key Combination Display**: Supports displaying keyboard shortcuts by combining multiple `<Kbd>` components with clear semantics
+- Describe the action in words. For symbols such as `⌘`, include the key name, such as `Command`, for screen readers.
+- Use one keycap per key and let the shortcut group wrap. Long key names wrap inside the keycap.
+- For a clickable or focusable action, use a `Button` with the action name and put the shortcut beside it.

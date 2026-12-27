@@ -1,11 +1,11 @@
 ---
 title: Kbd 键盘按键
-description: 键盘按键样式组件，用于展示快捷键提示，配合 Command 组件使用效果极佳。
+description: 用带粗描边的原生键帽标注按键和快捷键组合。
 ---
 
 # Kbd 键盘按键
 
-语义化的 `<kbd>` 封装组件，通过新粗野主义样式将快捷键从普通文本中视觉剥离，让文档和命令提示一目了然。
+用 `Kbd` 标记用户要按的键，例如保存文件时用到的 Ctrl + S。组件渲染原生 `<kbd>`，快捷键的监听和执行由应用负责。
 
 ## 预览
 
@@ -20,25 +20,20 @@ description: 键盘按键样式组件，用于展示快捷键提示，配合 Com
 ## 用法
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { Kbd } from 'brutx-ui-vue'
 </script>
 
 <template>
-    <!-- 单键 -->
-    <Kbd>Enter</Kbd>
-
-    <!-- 组合键 -->
-    <div class="flex items-center gap-1">
-        <Kbd>⌘</Kbd>
+    <div class="flex min-w-0 flex-wrap items-center gap-2">
+        <span>保存文件</span>
+        <Kbd>
+            <span aria-hidden="true">⌘</span>
+            <span class="sr-only">Command</span>
+        </Kbd>
         <span>+</span>
-        <Kbd>K</Kbd>
+        <Kbd variant="primary">S</Kbd>
     </div>
-
-    <!-- 尺寸 -->
-    <Kbd size="sm">Esc</Kbd>
-    <Kbd size="md">Tab</Kbd>
-    <Kbd size="lg">Space</Kbd>
 </template>
 ```
 
@@ -53,16 +48,16 @@ import { Kbd } from 'brutx-ui-vue'
 | `backlit` | 黑色背景与 accent 色文字，呈现背光键帽效果 |
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { Kbd } from 'brutx-ui-vue'
 </script>
 
 <template>
-    <div class="flex items-center gap-2">
-        <Kbd variant="default">Esc</Kbd>
+    <div class="flex min-w-0 flex-wrap items-center gap-3">
+        <Kbd size="sm">Esc</Kbd>
         <Kbd variant="primary">Enter</Kbd>
         <Kbd variant="secondary">Tab</Kbd>
-        <Kbd variant="accent">Space</Kbd>
+        <Kbd variant="accent" size="lg">Space</Kbd>
         <Kbd variant="backlit">Fn</Kbd>
     </div>
 </template>
@@ -84,6 +79,6 @@ import { Kbd } from 'brutx-ui-vue'
 
 ## 可访问性
 
-- **语义化标记**：使用原生 `<kbd>` 元素渲染，屏幕阅读器可正确识别为键盘按键
-- **视觉呈现**：通过粗野主义样式将按键从普通文本中视觉剥离，提升可读性
-- **组合键展示**：支持通过多个 `<Kbd>` 组合展示快捷键，语义清晰
+- 用完整的文字说明操作。只显示 `⌘` 等符号时，给读屏用户提供对应的按键名，例如 `Command`。
+- 每个按键单独标记。让组合键容器允许换行，长按键名会在键帽内折行。
+- 键帽用于提示。需要点击或聚焦执行操作时，使用带操作名称的 `Button`，并把快捷键放在名称旁。

@@ -1,18 +1,18 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { type VariantProps } from 'class-variance-authority';
+import type { TextElementAttributes } from '@/lib/native-element-attributes';
 import { cn } from '@/lib/utils';
 import { kbdVariants } from './kbd-variants';
 
 type KbdVariantProps = VariantProps<typeof kbdVariants>;
 
-interface KbdProps {
+interface KbdProps extends /* @vue-ignore */ TextElementAttributes {
     variant?: NonNullable<KbdVariantProps['variant']>;
     size?: NonNullable<KbdVariantProps['size']>;
     class?: string;
 }
 
-// 默认值与 kbd-variants.ts 的 defaultVariants 保持一致，修改时须同步两处
 const props = withDefaults(defineProps<KbdProps>(), {
     variant: 'default',
     size: 'md',

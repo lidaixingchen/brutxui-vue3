@@ -897,7 +897,8 @@
     "composables": [],
     "directives": [],
     "lib": [
-      "chip-variants.ts"
+      "chip-variants.ts",
+      "native-element-attributes.ts"
     ]
   },
   "label": {

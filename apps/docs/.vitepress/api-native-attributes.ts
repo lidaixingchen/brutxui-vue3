@@ -200,6 +200,14 @@ export const elementAttributes = {
     ...eventListeners,
 }
 
+export const textElementAttributes = {
+    id: htmlAttributes.id,
+    dir: htmlAttributes.dir,
+    lang: htmlAttributes.lang,
+    'aria-describedby': ariaAttributes['aria-describedby'],
+    'aria-hidden': ariaAttributes['aria-hidden'],
+}
+
 export const elementLabelAttributes = {
     id: htmlAttributes.id,
     'aria-label': ariaAttributes['aria-label'],
