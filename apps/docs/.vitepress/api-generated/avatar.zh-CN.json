@@ -267,7 +267,7 @@
             "literals": [],
             "references": []
           },
-          "description": "设置图片加载失败或仍在加载时，回退内容出现前的延迟；省略时立即显示。",
+          "description": "回退内容出现前的等待毫秒数。省略或设为零时立即显示，更改延迟会重新计时。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/avatar/AvatarFallback.vue",
@@ -440,7 +440,7 @@
             "literals": [],
             "references": []
           },
-          "description": "头像图片的 URL。",
+          "description": "头像图片地址。清空地址或移除图片时，头像恢复显示回退内容。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/avatar/AvatarImage.vue",

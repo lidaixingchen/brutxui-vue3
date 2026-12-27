@@ -267,7 +267,7 @@
             "literals": [],
             "references": []
           },
-          "description": "Sets the delay before fallback content appears while the image is loading or unavailable; it appears immediately when omitted.",
+          "description": "Milliseconds to wait before showing the fallback. Omit it or set it to zero for immediate display. Changing the delay restarts the timer.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/avatar/AvatarFallback.vue",
@@ -440,7 +440,7 @@
             "literals": [],
             "references": []
           },
-          "description": "The URL of the avatar image.",
+          "description": "Image URL. Clearing the URL or removing the image restores the fallback.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/avatar/AvatarImage.vue",

@@ -6,7 +6,7 @@ import { avatarFallbackVariants } from './avatar-variants'
 import { avatarKey } from './avatar-key'
 
 interface AvatarFallbackProps extends PrimitiveProps {
-    /** 图片加载期间回退内容延迟出现的时长；不传则立即渲染（reka 默认行为） */
+    /** 回退内容延迟显示的毫秒数，省略或设为零时立即显示。 */
     delayMs?: number
     class?: string
 }
@@ -22,6 +22,8 @@ const avatarContext = inject(avatarKey, {
     variant: computed(() => 'default' as const),
 })
 
+const delay = computed(() => props.delayMs && props.delayMs > 0 ? props.delayMs : undefined)
+
 const classes = computed(() =>
     cn(
         avatarFallbackVariants({ variant: avatarContext.variant.value }),
@@ -31,7 +33,13 @@ const classes = computed(() =>
 </script>
 
 <template>
-    <AvatarFallbackPrimitive :as="props.as" :as-child="props.asChild" :delay-ms="props.delayMs" :class="classes">
+    <AvatarFallbackPrimitive
+        :key="delay"
+        :as="props.as"
+        :as-child="props.asChild"
+        :delay-ms="delay"
+        :class="classes"
+    >
         <slot />
     </AvatarFallbackPrimitive>
 </template>

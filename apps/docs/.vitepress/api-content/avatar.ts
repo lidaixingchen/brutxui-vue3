@@ -20,7 +20,7 @@ const content = {
         },
         AvatarFallback: {
             props: describe({
-                delayMs: ['设置图片加载失败或仍在加载时，回退内容出现前的延迟；省略时立即显示。', 'Sets the delay before fallback content appears while the image is loading or unavailable; it appears immediately when omitted.'],
+                delayMs: ['回退内容出现前的等待毫秒数。省略或设为零时立即显示，更改延迟会重新计时。', 'Milliseconds to wait before showing the fallback. Omit it or set it to zero for immediate display. Changing the delay restarts the timer.'],
                 class: ['追加到回退内容根元素的 CSS 类。', 'CSS classes added to the fallback content root.'],
                 asChild: ['将根元素语义和属性合并到唯一的默认插槽子元素上；启用时 as 不生效。', 'Merges the root element’s semantics and attributes into the single default-slot child; when enabled, as is ignored.'],
                 as: ['指定根节点渲染成的 HTML 标签或 Vue 组件；asChild 优先。', 'Specifies the HTML tag or Vue component rendered as the root; asChild takes precedence.'],
@@ -29,7 +29,7 @@ const content = {
         },
         AvatarImage: {
             props: describe({
-                src: ['头像图片的 URL。', 'The URL of the avatar image.'],
+                src: ['头像图片地址。清空地址或移除图片时，头像恢复显示回退内容。', 'Image URL. Clearing the URL or removing the image restores the fallback.'],
                 alt: ['图片的替代文本；默认空字符串将图片作为装饰内容处理。', 'Alternative text for the image; the default empty string treats it as decorative content.'],
                 class: ['追加到头像图片元素的 CSS 类。', 'CSS classes added to the avatar image element.'],
             }),

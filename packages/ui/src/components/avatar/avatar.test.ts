@@ -1,11 +1,14 @@
 import { mount, flushPromises } from '@vue/test-utils'
-import { defineComponent, h } from 'vue'
+import { onTestFinished, vi } from 'vitest'
+import { defineComponent, h, nextTick, ref } from 'vue'
 import { AvatarRoot } from 'reka-ui'
 import { en } from '@/locales/en'
 import { LOCALE_INJECTION_KEY } from '@/composables/useLocale'
 import Avatar from './Avatar.vue'
 import AvatarImage from './AvatarImage.vue'
 import AvatarFallback from './AvatarFallback.vue'
+
+const FALLBACK_DELAY_MS = 300
 
 const AvatarWithImage = defineComponent({
     components: { Avatar, AvatarImage },
@@ -184,6 +187,13 @@ describe('Avatar', () => {
 })
 
 describe('AvatarImage', () => {
+    it('空替代文本的头像作为装饰图片，提供名字后恢复图像语义', async () => {
+        const wrapper = mount(AvatarWithImage, { props: { src: '/portrait.jpg' } })
+        expect(wrapper.get('img').attributes('role')).toBe('presentation')
+        await wrapper.setProps({ alt: '林青' })
+        expect(wrapper.get('img').attributes('role')).toBe('img')
+    })
+
     it('renders within Avatar context with src and alt props', () => {
         const wrapper = mount(AvatarWithImage, {
             props: { src: '/photo.jpg', alt: 'User photo' },
@@ -202,8 +212,30 @@ describe('AvatarImage', () => {
         expect(img.classes()).toContain('my-image')
     })
 
-    it('keeps image primitive mounted and shows fallback when src becomes empty', async () => {
-        // AvatarImage 由 v-show 控制显隐，src 从有值变空时 img 元素保持挂载，fallback 正常显示
+    it('清空地址后即使原请求完成也保持回退内容可见', async () => {
+        const requests: EventTarget[] = []
+        class PendingImage extends EventTarget {
+            constructor() {
+                super()
+                requests.push(this)
+            }
+        }
+        vi.stubGlobal('Image', PendingImage)
+        onTestFinished(() => { vi.unstubAllGlobals() })
+        const wrapper = mount(AvatarWithImageAndFallback, {
+            attachTo: document.body,
+            props: { src: '/profile.jpg' },
+        })
+        onTestFinished(() => wrapper.unmount())
+        const [pending] = requests
+        await wrapper.setProps({ src: '' })
+        pending!.dispatchEvent(new Event('load'))
+        await flushPromises()
+        expect(wrapper.text()).toContain('JD')
+        expect(wrapper.get('img').isVisible()).toBe(false)
+    })
+
+    it('清空图片地址后隐藏图片并显示回退内容', async () => {
         const wrapper = mount(AvatarWithImageAndFallback, {
             props: { src: '/photo.jpg' },
         })
@@ -218,6 +250,21 @@ describe('AvatarImage', () => {
 })
 
 describe('AvatarFallback', () => {
+    it('零延迟与移除延迟时立即显示，切换为正延迟时重新计时', async () => {
+        const delayMs = ref<number | undefined>(0)
+        const wrapper = mount(Avatar, {
+            slots: { default: () => h(AvatarFallback, { delayMs: delayMs.value }, () => '林') },
+        })
+        expect(wrapper.text()).toBe('林')
+        delayMs.value = FALLBACK_DELAY_MS
+        await nextTick()
+        expect(wrapper.text()).toBe('')
+        delayMs.value = undefined
+        await nextTick()
+        expect(wrapper.text()).toBe('林')
+        wrapper.unmount()
+    })
+
     it('renders slot content within Avatar context', () => {
         const wrapper = mount(AvatarWithFallback)
         expect(wrapper.text()).toBe('JD')
@@ -269,11 +316,11 @@ describe('AvatarFallback', () => {
 
     it('forwards delayMs to reka fallback', () => {
         const wrapper = mount(AvatarFallback, {
-            props: { delayMs: 300 },
+            props: { delayMs: FALLBACK_DELAY_MS },
             global: { stubs: { AvatarFallback: AvatarFallbackStub } },
         })
         const fallback = wrapper.find('[data-testid="fallback-stub"]')
-        expect(fallback.attributes('data-delay-ms')).toBe('300')
+        expect(fallback.attributes('data-delay-ms')).toBe(String(FALLBACK_DELAY_MS))
     })
 
     it('custom class overrides variant background via cn merge', () => {
