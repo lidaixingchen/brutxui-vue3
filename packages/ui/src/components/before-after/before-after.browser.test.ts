@@ -6,7 +6,7 @@ import '../../../dist/styles.css'
 import { mount } from '@/test/browser-mount'
 import BeforeAfter from './BeforeAfter.vue'
 
-const images = { before: '/before.jpg', after: '/after.jpg' }
+const images = { before: imageSource(640, 360), after: imageSource(640, 360) }
 
 function imageSource(width: number, height: number) {
     return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"/>`)}`
@@ -60,6 +60,37 @@ it('uses the preloaded image dimensions during hydration and updates after loadi
     }
 })
 
+it('底图失败时使用可用图片的完整比例，恢复后保留原分割点', async () => {
+    const unavailable = 'data:image/png;base64,'
+    const before = ref(unavailable)
+    const portrait = imageSource(480, 640)
+    const landscape = imageSource(800, 450)
+    const position = 32.5
+    const comparison = mount({
+        setup: () => () => h(BeforeAfter, {
+            before: before.value, after: portrait, beforeAlt: '草稿', afterAlt: '成图',
+            modelValue: position, style: { width: '18rem' },
+        }),
+    })
+    try {
+        const root = comparison.element as HTMLElement
+        await expect.poll(() => root.style.aspectRatio).toBe('480 / 640')
+        expect(root.querySelector('input')).toBeNull()
+        const remaining = root.querySelector('img')!
+        expect(remaining.alt).toBe('成图')
+        expect(getComputedStyle(remaining.parentElement!).clipPath).toBe('none')
+        const status = page.getByRole('status')
+        await expect.element(status).toHaveTextContent('草稿')
+        before.value = landscape
+        await expect.element(page.getByRole('slider')).toHaveValue(String(position))
+        expect(root.style.aspectRatio).toBe('800 / 450')
+        expect(root.querySelector('img[alt="成图"]')).toBe(remaining)
+        await expect.element(status).not.toBeInTheDocument()
+    } finally {
+        comparison.unmount()
+    }
+})
+
 function expectPosition(comparison: ReturnType<typeof mount>, value: number) {
     expect(page.getByRole('slider').element()).toHaveValue(String(value))
     const divider = comparison.element.querySelector<HTMLElement>('.bg-brutal-fg')!
@@ -79,6 +110,7 @@ it('keeps the range and divider at the parent value when keyboard proposals are 
     })
 
     try {
+        await expect.element(page.getByRole('slider')).toBeVisible()
         const slider = page.getByRole('slider')
         comparison.element.querySelector('input')!.focus()
         expect(slider.element()).toBe(document.activeElement)
@@ -106,6 +138,7 @@ it.each([
     })
 
     try {
+        await expect.element(page.getByRole('slider')).toBeVisible()
         comparison.element.querySelector('input')!.focus()
 
         await userEvent.keyboard('{ArrowRight}')
@@ -131,6 +164,7 @@ it('emits each accepted integer once while dragging across nearby pointer positi
     })
 
     try {
+        await expect.element(page.getByRole('slider')).toBeVisible()
         const comparisonWidth = 806
         const root = comparison.element as HTMLElement
         root.style.width = `${comparisonWidth}px`
@@ -163,6 +197,7 @@ it('restores the controlled position after a pointer proposal', async () => {
     })
 
     try {
+        await expect.element(page.getByRole('slider')).toBeVisible()
         expectPosition(comparison, 40)
         await clickSliderEnd()
         expect(proposeValue).toHaveBeenCalledExactlyOnceWith(100)
@@ -175,6 +210,7 @@ it('restores the controlled position after a pointer proposal', async () => {
 it('preserves the exact percentage assigned by the parent after a declined pointer change', async () => {
     const comparison = mount(BeforeAfter, { props: { ...images, modelValue: 40.5 } })
     try {
+        await expect.element(page.getByRole('slider')).toBeVisible()
         expectPosition(comparison, 40.5)
         await clickSliderEnd()
         expectPosition(comparison, 40.5)
@@ -190,6 +226,7 @@ it('keeps local keyboard and pointer changes when using only a default value and
     })
 
     try {
+        await expect.element(page.getByRole('slider')).toBeVisible()
         expectPosition(comparison, 30)
         comparison.element.querySelector('input')!.focus()
         await userEvent.keyboard('{ArrowRight}')
@@ -209,6 +246,7 @@ it('uses physical horizontal coordinates for the range, divider and clip inside 
         setup: () => () => h('div', { dir: 'rtl', style: { width: '306px' } }, h(BeforeAfter, images)),
     })
     try {
+        await expect.element(page.getByRole('slider')).toBeVisible()
         const slider = page.getByRole('slider')
         const { width, height } = slider.element().getBoundingClientRect()
         const clickAt = (x: number) => userEvent.click(slider, { position: { x, y: height / 2 } })
@@ -253,6 +291,7 @@ it.each(['ltr', 'rtl'])('垂直对比在 %s 布局中保持自上而下的坐标
     })
 
     try {
+        await expect.element(page.getByRole('slider')).toBeVisible()
         const slider = page.getByRole('slider')
         const divider = comparison.element.querySelector<HTMLElement>('.bg-brutal-fg')!
         const expectValue = (value: number) => {
@@ -297,6 +336,7 @@ it('垂直模式保留父级设定的小数位置，禁用时停止提交', asyn
         }),
     })
     try {
+        await expect.element(page.getByRole('slider')).toBeVisible()
         const slider = page.getByRole('slider')
         slider.element().focus()
         await userEvent.keyboard('{ArrowDown}')

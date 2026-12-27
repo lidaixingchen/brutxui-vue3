@@ -58,6 +58,8 @@ export const en: Locale = {
         before: 'Before',
         after: 'After',
         comparisonSlider: 'Comparison slider',
+        beforeUnavailable: 'Before unavailable',
+        afterUnavailable: 'After unavailable',
     },
     authCard: {
         welcomeBack: 'Welcome back',

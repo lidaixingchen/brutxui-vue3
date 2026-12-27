@@ -58,6 +58,8 @@ export const zhCN: Locale = {
         before: '之前',
         after: '之后',
         comparisonSlider: '对比滑块',
+        beforeUnavailable: '原图加载失败',
+        afterUnavailable: '效果图加载失败',
     },
     authCard: {
         welcomeBack: '欢迎回来',

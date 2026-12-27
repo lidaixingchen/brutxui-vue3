@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { ref, computed, nextTick, watch } from 'vue'
-import { MoveHorizontal } from '@lucide/vue'
+import { ImageOff, LoaderCircle, MoveHorizontal } from '@lucide/vue'
+import { ImageFeedback } from '@/lib/image-feedback'
+import { useImageRequest } from '@/lib/image-request'
 import { cn } from '@/lib/utils'
 import { useLocale } from '@/composables/useLocale'
 import { useReducedMotion } from '@/composables/useReducedMotion'
-import { beforeAfterHandleVariants } from './before-after-variants'
+import { beforeAfterHandleVariants, beforeAfterNoticeVariants } from './before-after-variants'
 import { iconSizeVariants, type IconSize } from '@/lib/icon-size-variants'
 
 const DEFAULT_SLIDER_POSITION = 50
@@ -43,22 +45,24 @@ const { t } = useLocale()
 const prefersReducedMotion = useReducedMotion()
 
 const beforeImage = ref<HTMLImageElement | null>(null)
+const afterImage = ref<HTMLImageElement | null>(null)
+const { imageAttrs: beforeAttrs, hasError: beforeFailed, isLoading: beforeLoading }
+    = useImageRequest(beforeImage, () => props.before)
+const { imageAttrs: afterAttrs, hasError: afterFailed, isLoading: afterLoading }
+    = useImageRequest(afterImage, () => props.after)
+const beforeReady = computed(() => !beforeFailed.value && !beforeLoading.value)
+const afterReady = computed(() => !afterFailed.value && !afterLoading.value)
+const canCompare = computed(() => beforeReady.value && afterReady.value)
+const failed = computed(() => beforeFailed.value || afterFailed.value)
+
 const imageRatio = ref<string>()
-
-function syncImageRatio(img: HTMLImageElement) {
-    if (img.naturalWidth && img.naturalHeight) {
-        imageRatio.value = `${img.naturalWidth} / ${img.naturalHeight}`
+// 换源时保留画布尺寸，只有底图加载失败时才改用上层图片的比例。
+watch([beforeReady, beforeFailed, afterReady], ([ready, unavailable, fallbackReady]) => {
+    const image = ready ? beforeImage.value : unavailable && fallbackReady ? afterImage.value : null
+    if (image?.naturalWidth && image.naturalHeight) {
+        imageRatio.value = `${image.naturalWidth} / ${image.naturalHeight}`
     }
-}
-
-watch(beforeImage, (img) => {
-    if (img?.complete) syncImageRatio(img)
 }, { flush: 'post' })
-
-function handleImageLoad(event: Event) {
-    const img = beforeImage.value
-    if (img && event.currentTarget === img) syncImageRatio(img)
-}
 
 const aspectRatio = computed(() =>
     imageRatio.value ?? (props.orientation === 'vertical' ? '9 / 16' : '16 / 9')
@@ -66,6 +70,14 @@ const aspectRatio = computed(() =>
 
 const resolvedBeforeAlt = computed(() => props.beforeAlt ?? t('beforeAfter.before'))
 const resolvedAfterAlt = computed(() => props.afterAlt ?? t('beforeAfter.after'))
+const combinedAlt = computed(() => [resolvedBeforeAlt.value, resolvedAfterAlt.value].filter(Boolean).join(' / '))
+const missingAlt = computed(() => beforeReady.value ? resolvedAfterAlt.value : resolvedBeforeAlt.value)
+const notice = computed(() => {
+    if (beforeFailed.value) return t('beforeAfter.beforeUnavailable')
+    if (afterFailed.value) return t('beforeAfter.afterUnavailable')
+    return t('image.loading')
+})
+const noticeClasses = computed(() => beforeAfterNoticeVariants({ failed: failed.value }))
 
 function normalizeSliderValue(value: number): number {
     return Math.min(SLIDER_MAX, Math.max(SLIDER_MIN, Number(value) || SLIDER_MIN))
@@ -160,7 +172,7 @@ const rootStyle = computed(() => ({
 
 const rootClasses = computed(() =>
     cn(
-        'relative overflow-hidden w-full border-3 border-brutal bg-brutal-bg rounded-brutal shadow-brutal select-none',
+        'relative [container-type:size] overflow-hidden w-full border-3 border-brutal bg-brutal-bg rounded-brutal shadow-brutal select-none',
         // 焦点态：range input 透明铺满自身无可见焦点，键盘焦点指示经 has- 变体落在容器上。
         // 组装化后 ring 与 shadow-brutal 阴影共存不互顶；配套 outline-hidden 抑制 UA 环并在 forced-colors 下承接系统环。
         'has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-brutal-ring has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-brutal-bg has-[:focus-visible]:outline-hidden',
@@ -201,52 +213,82 @@ const inputStyle = computed(() => {
 <template>
     <div :class="rootClasses" :style="rootStyle">
         <img
-            :key="before"
+            v-if="beforeAttrs"
             ref="beforeImage"
-            :src="before"
+            v-bind="beforeAttrs"
             :alt="resolvedBeforeAlt"
             class="absolute inset-0 w-full h-full object-cover pointer-events-none"
-            @load="handleImageLoad"
         >
 
         <div
+            v-if="afterAttrs"
             class="absolute inset-0 w-full h-full pointer-events-none"
-            :class="motionTransition"
-            :style="clipStyle"
+            :class="canCompare && motionTransition"
+            :style="canCompare ? clipStyle : undefined"
         >
             <img
-                :src="after"
+                ref="afterImage"
+                v-bind="afterAttrs"
                 :alt="resolvedAfterAlt"
                 class="absolute inset-0 w-full h-full object-cover pointer-events-none"
             >
         </div>
 
-        <div
-            :class="sliderLineClasses"
-            :style="sliderLineStyle"
-        />
-
-        <div
-            :class="handleClasses"
-            :style="handleStyle"
-        >
-            <MoveHorizontal :class="iconClasses" />
+        <div v-if="!beforeReady && !afterReady" class="absolute inset-0">
+            <ImageFeedback
+                v-if="beforeFailed && afterFailed"
+                state="error"
+                :label="t('image.loadFailed')"
+                :alt="combinedAlt"
+            />
+            <ImageFeedback v-else state="loading" :label="t('image.loading')" />
         </div>
+        <div v-else-if="!canCompare" role="status" :class="noticeClasses">
+            <ImageOff v-if="failed" aria-hidden="true" class="size-[min(--spacing(4),40cqi,40cqb)] shrink-0" />
+            <LoaderCircle v-else aria-hidden="true" class="size-[min(--spacing(4),40cqi,40cqb)] shrink-0 motion-safe:animate-spin" />
+            <span class="sr-only">{{ missingAlt }} {{ notice }}</span>
+            <span class="before-after-notice min-w-0 truncate" aria-hidden="true" dir="auto">{{ notice }}</span>
+        </div>
+        <template v-else>
+            <div
+                :class="sliderLineClasses"
+                :style="sliderLineStyle"
+            />
 
-        <input
-            type="range"
-            step="any"
-            :min="SLIDER_MIN"
-            :max="SLIDER_MAX"
-            :value="sliderValue"
-            :disabled="disabled"
-            :aria-label="t('beforeAfter.comparisonSlider')"
-            :aria-orientation="orientation"
-            dir="ltr"
-            :class="inputClasses"
-            :style="inputStyle"
-            @keydown="handleVerticalKeydown"
-            @input="handleSliderInput"
-        >
+            <div
+                :class="handleClasses"
+                :style="handleStyle"
+            >
+                <MoveHorizontal :class="iconClasses" />
+            </div>
+
+            <input
+                type="range"
+                step="any"
+                :min="SLIDER_MIN"
+                :max="SLIDER_MAX"
+                :value="sliderValue"
+                :disabled="disabled"
+                :aria-label="t('beforeAfter.comparisonSlider')"
+                :aria-orientation="orientation"
+                dir="ltr"
+                :class="inputClasses"
+                :style="inputStyle"
+                @keydown="handleVerticalKeydown"
+                @input="handleSliderInput"
+            >
+        </template>
     </div>
 </template>
+
+<style scoped>
+.before-after-notice {
+    display: none;
+}
+
+@container (min-width: 11rem) and (min-height: 5rem) {
+    .before-after-notice {
+        display: block;
+    }
+}
+</style>

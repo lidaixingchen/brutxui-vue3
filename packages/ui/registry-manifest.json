@@ -124,7 +124,9 @@
     ],
     "directives": [],
     "lib": [
-      "icon-size-variants.ts"
+      "icon-size-variants.ts",
+      "image-feedback.ts",
+      "image-request.ts"
     ]
   },
   "breadcrumb": {
