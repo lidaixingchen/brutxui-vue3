@@ -1,3 +1,4 @@
+import { textElementAttributes } from '../api-native-attributes'
 import type { ApiContent } from '../api-types'
 
 const content = {
@@ -5,11 +6,13 @@ const content = {
     members: {
         TypewriterText: {
             props: {
+                ...textElementAttributes,
                 text: { zh: '逐字显示的完整文本内容。', en: 'The full text to reveal one character at a time.' },
-                speed: { zh: '每显示一个字符之间的间隔时间，单位为毫秒。', en: 'The delay between revealing characters, in milliseconds.' },
-                delay: { zh: '首次开始打字前等待的时间；循环模式下也作为每轮重新开始前的间隔。', en: 'The wait before typing begins; in loop mode it is also the delay before each restart.' },
+                speed: { zh: '相邻完整字符的间隔毫秒数。非正值或非有限值直接显示全文。', en: 'Milliseconds between graphemes. Non-positive or non-finite values show the full text immediately.' },
+                delay: { zh: '首次开始打字前的等待毫秒数。循环间隔至少保留一个字符的时间。', en: 'Milliseconds to wait before typing. Each repeat waits at least one character interval.' },
                 loop: { zh: '在文本显示完成后持续循环播放。', en: 'Repeats the typing animation after the text is fully displayed.' },
-                cursor: { zh: '显示打字光标。减少动效模式下，开始前的光标保持静止。', en: 'Shows the typing cursor. With reduced motion, the cursor stays still before typing begins.' },
+                paused: { zh: '暂停打字和光标闪烁，恢复时从当前字继续。', en: 'Pauses typing and cursor blinking. Resume from the current character.' },
+                cursor: { zh: '在等待与打字时显示光标。系统偏好减少动态效果时立即显示完整文本。', en: 'Shows the cursor while waiting and typing. Reduced motion shows the whole text immediately.' },
                 size: { zh: '设置打字文本的字号预设。', en: 'Sets the preset font size for the typed text.' },
                 weight: { zh: '设置打字文本的字重。', en: 'Sets the font weight of the typed text.' },
                 class: { zh: '追加到打字文本根元素的自定义 CSS 类。', en: 'Custom CSS classes added to the typed text root element.' },

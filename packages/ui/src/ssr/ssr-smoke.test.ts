@@ -167,7 +167,7 @@ describe('SSR smoke: simple components', () => {
         { name: 'Avatar', comp: BrutxUI.Avatar, expectContains: '<span' },
         { name: 'Marquee', comp: BrutxUI.Marquee, expectContains: '<div' },
         { name: 'GlitchText', comp: BrutxUI.GlitchText, expectContains: '<' },
-        { name: 'TypewriterText', comp: BrutxUI.TypewriterText, expectContains: '<', props: { text: 'Hello' } },
+        { name: 'TypewriterText', comp: BrutxUI.TypewriterText, expectContains: '>hello</span>', props: { text: 'Hello' } },
         { name: 'Timeline', comp: BrutxUI.Timeline, expectContains: '<div' },
         { name: 'Result', comp: BrutxUI.Result, expectContains: '<div' },
         { name: 'Loading', comp: BrutxUI.Loading, expectContains: '<div' },

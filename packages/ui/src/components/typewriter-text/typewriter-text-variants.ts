@@ -2,7 +2,7 @@ import { cva } from 'class-variance-authority'
 
 export const typewriterTextVariants = cva(
     [
-        'inline-block max-w-full wrap-anywhere',
+        'inline-block min-w-0 max-w-full whitespace-pre-wrap wrap-anywhere',
     ],
     {
         variants: {
