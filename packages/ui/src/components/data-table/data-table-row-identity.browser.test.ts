@@ -105,6 +105,41 @@ function mountTable(virtual: boolean, options: { expandedKeys?: Set<number>; dat
 }
 
 describe('DataTable row identity', () => {
+    it.each([undefined, REGULAR_HEIGHT, 'auto'] as const)('虚拟行按内容高度排布，行高设置为 %s', async rowHeight => {
+        const height = ref(TALL_HEIGHT)
+        const errors = recordResizeObserverErrors()
+        table = mount(defineComponent(() => () => h(DataTable<Row>, {
+            columns, data: rows, rowKey: 'id',
+            virtualScroll: { enabled: true, rowHeight },
+        }, {
+            'cell-id': () => h('div', { style: { height: `${height.value}px` } }),
+        })))
+        const root = table.element
+        const separated = () => {
+            const data = Array.from(root.querySelectorAll('[data-table-row-key]'))
+            return data.length > 1 && data.slice(1).every((row, index) =>
+                row.getBoundingClientRect().top + LAYOUT_TOLERANCE >= data[index].getBoundingClientRect().bottom)
+        }
+        await expect.poll(separated).toBe(true)
+        height.value += EXPANSION_HEIGHT
+        await settleLayout()
+        await expect.poll(separated).toBe(true)
+        expect(errors).toEqual([])
+    })
+
+    it.each([false, true])('详情行展开后按数据顺序交替着色，虚拟滚动为 %s', async virtual => {
+        const { expandedKeys, expandedId, inputFor } = mountTable(virtual, { expandedKeys: new Set() })
+        const [first, second, third] = rows
+        await expect.poll(() => inputFor(first.id)).not.toBeNull()
+        const color = (row: Row) => getComputedStyle(inputFor(row.id)!.closest('[role="row"]')!).backgroundColor
+        const alternating = () => color(first) === color(third) && color(first) !== color(second)
+        await expect.poll(alternating).toBe(true)
+        expandedKeys.value = new Set([first.id])
+        await expect.poll(expandedId).toBe(String(first.id))
+        await settleLayout()
+        await expect.poll(alternating).toBe(true)
+    })
+
     it.each([{ name: 'native', virtual: false }, { name: 'virtual', virtual: true }])(
         'keeps draft state with its row in $name layout',
         async ({ virtual }) => {

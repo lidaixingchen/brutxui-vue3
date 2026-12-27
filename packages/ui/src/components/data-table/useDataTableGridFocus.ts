@@ -111,9 +111,9 @@ export function useDataTableGridFocus({ gridRef, visibleColumnCount, fixedColumn
         const request = pendingGridFocus
         if (request?.row !== index || !(element instanceof HTMLElement)) return
         void nextTick(() => {
-            if (pendingGridFocus !== request) return
+            // 实测行高可能在同一轮更新中先卸载预估位置的行，再挂载目标行。
+            if (pendingGridFocus !== request || !element.isConnected) return
             pendingGridFocus = undefined
-            if (!element.isConnected) return
 
             const active = request.grid.ownerDocument.activeElement
             // 滚动会卸载原焦点行。焦点已被用户移到其他控件时结束本次移动。

@@ -466,12 +466,19 @@ function getGridName(attrs: HTMLAttributes) {
     }
 }
 
-const rootStyle = computed(() => {
-    if (!props.virtualScroll?.enabled) return undefined
-    return {
-        '--row-height': `${props.virtualScroll.rowHeight ?? DATA_TABLE_ROW_HEIGHT_FALLBACK_PX}px`,
-    }
+const minimumRowHeight = computed(() => {
+    const height = props.virtualScroll?.rowHeight
+    return typeof height === 'number' ? height : undefined
 })
+const estimatedRowHeight = computed(() => minimumRowHeight.value ?? DATA_TABLE_ROW_HEIGHT_FALLBACK_PX)
+const rootStyle = computed(() => props.virtualScroll?.enabled
+    ? { '--row-height': `${estimatedRowHeight.value}px` }
+    : undefined)
+const virtualRowStyle = computed(() => ({
+    gridTemplateColumns: columnLayout.value.tracks,
+    minWidth: columnLayout.value.tableWidth ? `${columnLayout.value.tableWidth}px` : undefined,
+    minHeight: minimumRowHeight.value === undefined ? undefined : 'var(--row-height)',
+}))
 
 const toolbarClasses = computed(() => cn(dataTableToolbarVariants()))
 const headerClasses = computed(() => cn(dataTableHeaderVariants()))
@@ -527,14 +534,17 @@ function getHeadClasses(column: DataTableColumn<T>): string {
     )
 }
 
-function getRowClasses(row: T): string {
+// 虚拟行各自拥有容器，详情行也参与 DOM 排序，条纹需按数据行序号计算。
+function isStripedRow(rowIndex: number): boolean {
+    return props.striped && rowIndex % 2 === 1
+}
+
+function getRowClasses(row: T, rowIndex: number): string {
     const selected = selection.selectedRows.value.has(selection.getRowKey(row))
     return cn(
         dataTableRowVariants({
             selected,
-            // 选中行不叠加条纹：even:bg-* 伪类特异性高于 bg-brutal-primary，
-            // 偶数行选中时条纹灰会覆盖选中态背景，导致选中行外观不一致
-            striped: props.striped && !selected,
+            striped: !selected && isStripedRow(rowIndex) ? 'current' : false,
         }),
         props.rowClickable && 'cursor-pointer',
     )
@@ -552,7 +562,7 @@ function getFixedCellClasses(row: T, rowIndex: number, active: boolean): string 
     return cn(dataTableFixedCellVariants({
         active: active && !selected,
         selected,
-        striped: props.striped && !selected && !active && rowIndex % 2 === 1,
+        striped: !selected && !active && isStripedRow(rowIndex),
     }))
 }
 
@@ -695,8 +705,8 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                         ref="virtualScrollRef"
                         :items="displayData"
                         :item-key="selection.getRowKey"
-                        :item-height="props.virtualScroll.rowHeight === 'auto' ? DATA_TABLE_ROW_HEIGHT_FALLBACK_PX : props.virtualScroll.rowHeight"
-                        :dynamic-height="props.virtualScroll.rowHeight === 'auto' || props.expandable"
+                        :item-height="estimatedRowHeight"
+                        dynamic-height
                         role="rowgroup"
                         item-role="none"
                         :aria-label="undefined"
@@ -706,12 +716,12 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                         @scroll="syncStickyHeaderScroll()"
                     >
                         <template #default="{ index: rowIndex }">
-                            <div v-if="displayData[rowIndex]" class="flex flex-col w-full border-b border-brutal/30 last:border-b-0">
+                            <div v-if="displayData[rowIndex]" class="flex w-full flex-col">
                                 <div
                                     :ref="element => handleVirtualRowRef(element, rowIndex)"
                                     class="grid"
-                                    :style="{ gridTemplateColumns: columnLayout.tracks, minWidth: columnLayout.tableWidth ? `${columnLayout.tableWidth}px` : undefined }"
-                                    :class="getRowClasses(displayData[rowIndex])"
+                                    :style="virtualRowStyle"
+                                    :class="getRowClasses(displayData[rowIndex], rowIndex)"
                                     role="row"
                                     :data-table-row-key="getFocusRowKey(displayData[rowIndex])"
                                     :aria-rowindex="getVirtualRowIndex(rowIndex)"
@@ -947,7 +957,7 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                         >
                             <!-- 主行 -->
                             <tr
-                                :class="getRowClasses(row)"
+                                :class="getRowClasses(row, rowIndex)"
                                 role="row"
                                 :data-table-row-key="getFocusRowKey(row)"
                                 :tabindex="rowClickable ? 0 : undefined"

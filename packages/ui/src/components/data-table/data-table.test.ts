@@ -317,16 +317,17 @@ describe('DataTable', () => {
 // === Visual / Behavior Tests ===
 
 describe('DataTable visual compliance', () => {
-    it('striped default true applies even:bg-brutal-muted/50 to rows', () => {
+    it('按行序在偶数数据行显示条纹', () => {
         const wrapper = mountDataTable({ data: testData, columns: testColumns, rowKey: 'id' })
         const rows = wrapper.findAll('tbody tr')
-        expect(rows[0].classes()).toContain('even:bg-brutal-muted/50')
+        expect(rows[0].classes()).not.toContain('bg-brutal-muted/50')
+        expect(rows[1].classes()).toContain('bg-brutal-muted/50')
     })
 
-    it('striped false removes even:bg-brutal-muted/50 from rows', () => {
+    it('关闭条纹时所有行保留基础背景', () => {
         const wrapper = mountDataTable({ data: testData, columns: testColumns, rowKey: 'id', striped: false })
         const rows = wrapper.findAll('tbody tr')
-        expect(rows[0].classes()).not.toContain('even:bg-brutal-muted/50')
+        expect(rows.every(row => !row.classes().includes('bg-brutal-muted/50'))).toBe(true)
     })
 
     it('size="sm" applies py-2 to body cells', () => {
@@ -349,16 +350,15 @@ describe('DataTable visual compliance', () => {
         expect(cell.classes()).not.toContain('py-3')
     })
 
-    it('selected rows drop even:bg striping so selection background stays visible', async () => {
+    it('选中行突出显示，取消选择后恢复条纹', async () => {
         const wrapper = mountDataTable({ data: testData, columns: testColumns, rowKey: 'id', selectable: true })
-        // 选中偶数行（第一行）：even:bg-* 特异性高于 bg-brutal-primary，
-        // 若条纹类仍存在，偶数行选中态背景会被条纹灰覆盖
-        await wrapper.findAll('[role="checkbox"]')[1].trigger('click')
-        const rows = wrapper.findAll('tbody tr')
-        expect(rows[0].classes()).not.toContain('even:bg-brutal-muted/50')
-        expect(rows[0].classes()).toContain('bg-brutal-primary')
-        // 未选中行保留条纹
-        expect(rows[2].classes()).toContain('even:bg-brutal-muted/50')
+        const row = wrapper.findAll('tbody tr')[1]
+        const checkbox = row.find('[role="checkbox"]')
+        await checkbox.trigger('click')
+        expect(row.classes()).not.toContain('bg-brutal-muted/50')
+        expect(row.classes()).toContain('bg-brutal-primary')
+        await checkbox.trigger('click')
+        expect(row.classes()).toContain('bg-brutal-muted/50')
     })
 
     it('keeps fixed cells opaque and mirrors row selection and striping states', async () => {

@@ -106,6 +106,7 @@ export const dataTableRowVariants = cva(
             },
             striped: {
                 true: 'even:bg-brutal-muted/50 even:hover:bg-brutal-muted',
+                current: 'bg-brutal-muted/50',
                 false: '',
             },
         },
