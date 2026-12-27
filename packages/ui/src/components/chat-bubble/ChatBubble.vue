@@ -3,6 +3,7 @@ import { computed, ref, watch, type Component } from 'vue';
 import { type VariantProps } from 'class-variance-authority';
 import { Check, CheckCheck, AlertCircle, Loader2 } from '@lucide/vue';
 import { cn } from '@/lib/utils';
+import { isValidDate } from '@/lib/date-value';
 import { splitGraphemes } from '@/lib/graphemes';
 import { useLocale } from '@/composables/useLocale';
 import { chatBubbleVariants, chatAvatarVariants } from './chat-bubble-variants';
@@ -73,10 +74,10 @@ const initials = computed(() => {
 });
 
 const formattedTimestamp = computed(() => {
-    if (!props.message.timestamp) return '';
-    if (typeof props.message.timestamp === 'string') return props.message.timestamp;
-    if (props.dateFormat) return props.dateFormat(props.message.timestamp);
-    return props.message.timestamp.toLocaleString();
+    const { timestamp } = props.message;
+    if (typeof timestamp === 'string') return timestamp;
+    if (!isValidDate(timestamp)) return '';
+    return props.dateFormat?.(timestamp) ?? timestamp.toLocaleString();
 });
 
 // 同时监听 message 引用与 avatar 字符串：父组件整体替换 message 对象（如服务端重发同 URL 头像）

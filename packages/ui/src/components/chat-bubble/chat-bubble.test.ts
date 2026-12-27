@@ -349,6 +349,57 @@ describe('ChatContainer time grouping', () => {
         return new Date(now.getFullYear(), now.getMonth(), now.getDate() + dayOffset, hours, minutes, seconds)
     }
 
+    it('按相邻有效时间分组，保留原位的展示文本和缺失时间', () => {
+        const start = dateAt(-3, 10)
+        const boundary = dateAt(-3, 10, 5)
+        const last = dateAt(-3, 10, 10, 1)
+        const dateFormat = vi.fn((d: Date) => d.toISOString())
+        const messages = [
+            { id: 'a', content: '末条', timestamp: last },
+            { id: 'b', content: '待确认', timestamp: '刚刚' },
+            { id: 'c', content: '起点', timestamp: start.toISOString() },
+            { id: 'd', content: '已撤回' },
+            { id: 'e', content: '边界', timestamp: boundary },
+        ]
+        const wrapper = mount(ChatContainer, {
+            props: { messages, groupByTime: true, groupInterval: 5, dateFormat, showTimestamp: false },
+        })
+        expect(wrapper.findAllComponents(ChatBubble).map(b => b.props('message').id)).toEqual(['c', 'b', 'e', 'd', 'a'])
+        expect(wrapper.findAll('span.px-2').map(el => el.text())).toEqual([start.toISOString(), last.toISOString()])
+        expect(dateFormat.mock.calls).toEqual([[start], [last]])
+        expect(messages.map(m => m.id)).toEqual(['a', 'b', 'c', 'd', 'e'])
+    })
+
+    it('跳过无效日期的时间戳，保留展示用字符串', () => {
+        const dateFormat = vi.fn((d: Date) => d.toISOString())
+        const wrapper = mount(ChatContainer, {
+            props: {
+                messages: [
+                    { id: 'a', content: '首条', timestamp: new Date(NaN) },
+                    { id: 'b', content: '次条', timestamp: '刚刚' },
+                    { id: 'c', content: '第三条', timestamp: dateAt(0, 10) },
+                ],
+                showAvatar: false,
+                groupByTime: true,
+                dateFormat,
+            },
+        })
+        expect(wrapper.text()).not.toContain('Invalid Date')
+        expect(wrapper.text()).toContain('次条刚刚今天第三条')
+        expect(dateFormat).toHaveBeenCalledTimes(1)
+    })
+
+    it('补入更早的一组时复用已显示的消息节点', async () => {
+        const recent = { id: 'recent', content: '新消息', timestamp: dateAt(0, 10) }
+        const wrapper = mount(ChatContainer, { props: { messages: [recent], groupByTime: true } })
+        const row = wrapper.getComponent(ChatBubble).element
+        const older = { id: 'older', content: '旧消息', timestamp: dateAt(-1, 10) }
+        await wrapper.setProps({ messages: [older, recent] })
+        expect(wrapper.findAllComponents(ChatBubble)[1].element).toBe(row)
+        await wrapper.setProps({ groupByTime: false })
+        expect(wrapper.findAllComponents(ChatBubble)[1].element).toBe(row)
+    })
+
     it('groups unordered messages chronologically', () => {
         const wrapper = mount(ChatContainer, {
             props: {

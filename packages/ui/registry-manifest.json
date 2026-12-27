@@ -211,6 +211,7 @@
       "brutal-interaction-variants.ts",
       "calendar-day-variants.ts",
       "calendar-header.ts",
+      "date-value.ts",
       "date.ts",
       "env.ts"
     ]
@@ -332,6 +333,7 @@
     ],
     "directives": [],
     "lib": [
+      "date-value.ts",
       "graphemes.ts"
     ]
   },
@@ -606,6 +608,7 @@
       "calendar-day-variants.ts",
       "calendar-header.ts",
       "clearable-trigger-variants.ts",
+      "date-value.ts",
       "date.ts",
       "env.ts",
       "icon-size-variants.ts",

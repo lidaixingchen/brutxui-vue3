@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isValidDate } from '@/lib/date-value'
 import { computed, defineAsyncComponent, useTemplateRef } from 'vue'
 import { TooltipRoot as Tooltip, TooltipTrigger } from 'reka-ui'
 import TooltipContent from '../tooltip/TooltipContent.vue'
@@ -165,9 +166,9 @@ function parseEventDate(date: Date | string): Date | null {
         const parsed = date.includes('T')
             ? new Date(date)
             : (parseFormattedDate(date, 'YYYY-MM-DD') ?? new Date(date))
-        return parsed instanceof Date && !isNaN(parsed.getTime()) ? parsed : null
+        return isValidDate(parsed) ? parsed : null
     }
-    return date instanceof Date && !isNaN(date.getTime()) ? date : null
+    return isValidDate(date) ? date : null
 }
 
 function toDayKey(date: Date): string {

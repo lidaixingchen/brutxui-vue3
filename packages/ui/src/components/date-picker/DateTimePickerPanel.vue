@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isSameCalendarDay } from '@/lib/date-value'
 import { computed, provide } from 'vue'
 import { cn } from '@/lib/utils'
 import { calendarDayProps } from '@/lib/calendar-day-variants'
@@ -75,14 +76,6 @@ function clampToBounds(date: Date): Date {
 
 function isMidnightBoundary(boundary: Date): boolean {
     return boundary.getHours() === 0 && boundary.getMinutes() === 0 && boundary.getSeconds() === 0
-}
-
-function isSameCalendarDay(a: Date, b: Date): boolean {
-    return (
-        a.getFullYear() === b.getFullYear()
-        && a.getMonth() === b.getMonth()
-        && a.getDate() === b.getDate()
-    )
 }
 
 const isSelectedDayWithinBounds = computed(() => {

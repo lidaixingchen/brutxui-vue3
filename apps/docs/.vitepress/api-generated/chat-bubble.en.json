@@ -29,7 +29,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/chat-bubble/ChatBubble.vue",
-            "line": 14
+            "line": 15
           },
           "origin": "declared",
           "required": true,
@@ -58,7 +58,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/chat-bubble/ChatBubble.vue",
-            "line": 16
+            "line": 17
           },
           "origin": "declared",
           "required": false,
@@ -95,7 +95,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/chat-bubble/ChatBubble.vue",
-            "line": 17
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -130,7 +130,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/chat-bubble/ChatBubble.vue",
-            "line": 18
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -165,7 +165,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/chat-bubble/ChatBubble.vue",
-            "line": 19
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -200,7 +200,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/chat-bubble/ChatBubble.vue",
-            "line": 20
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -228,11 +228,11 @@
             "literals": [],
             "references": []
           },
-          "description": "Custom formatter for the message date and time; Date.toLocaleString is used when omitted.",
+          "description": "Formats a valid Date using Date.toLocaleString by default. Strings appear as provided. Invalid dates are hidden.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/chat-bubble/ChatBubble.vue",
-            "line": 21
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -264,7 +264,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/chat-bubble/ChatBubble.vue",
-            "line": 22
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -328,7 +328,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/chat-bubble/ChatContainer.vue",
-            "line": 18
+            "line": 19
           },
           "origin": "declared",
           "required": true,
@@ -353,12 +353,12 @@
           },
           "description": "Groups messages by calendar date and time interval and displays date or time separators.",
           "notes": [
-            "Messages with valid timestamps are sorted in ascending order; messages with missing or unparseable timestamps remain anchored to their input positions and keep their relative order.",
-            "Date boundaries use the actual year, month, and day rather than dateFormat output. Within one date, adjacent messages more than groupInterval minutes apart start a separate time group."
+            "Messages with valid timestamps appear in chronological order. Messages with missing or unparseable timestamps stay in place and are skipped when measuring gaps.",
+            "Groups follow local calendar dates. Within a day, a gap longer than groupInterval minutes between consecutive valid timestamps starts a new group."
           ],
           "source": {
             "file": "packages/ui/src/components/chat-bubble/ChatContainer.vue",
-            "line": 19
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -386,11 +386,11 @@
             "literals": [],
             "references": []
           },
-          "description": "The maximum gap between adjacent messages in one time group, in minutes; values below 1 are clamped to 1.",
+          "description": "Maximum gap in minutes between consecutive valid times in the same group. The minimum is 1 minute.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/chat-bubble/ChatContainer.vue",
-            "line": 20
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -425,7 +425,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/chat-bubble/ChatContainer.vue",
-            "line": 21
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -460,7 +460,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/chat-bubble/ChatContainer.vue",
-            "line": 22
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -495,7 +495,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/chat-bubble/ChatContainer.vue",
-            "line": 23
+            "line": 24
           },
           "origin": "declared",
           "required": false,
@@ -523,11 +523,11 @@
             "literals": [],
             "references": []
           },
-          "description": "Formats message times and grouping labels; local date and time formatting is used when omitted.",
+          "description": "Formats valid Date values and group labels, using local date and time formats by default. String timestamps appear verbatim. Today and yesterday use localized labels.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/chat-bubble/ChatContainer.vue",
-            "line": 24
+            "line": 25
           },
           "origin": "declared",
           "required": false,
@@ -559,7 +559,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/chat-bubble/ChatContainer.vue",
-            "line": 25
+            "line": 26
           },
           "origin": "declared",
           "required": false,

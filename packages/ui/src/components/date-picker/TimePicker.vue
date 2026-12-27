@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isValidDate } from '@/lib/date-value'
 import { computed, inject, useId } from 'vue'
 import { SelectRoot, SelectValue } from 'reka-ui'
 import SelectTrigger from '../select/SelectTrigger.vue'
@@ -42,11 +43,6 @@ function normalizeStep(step: number | undefined, max: number): number {
 const hourStep = computed(() => normalizeStep(props.timeStep?.hour, 24))
 const minuteStep = computed(() => normalizeStep(props.timeStep?.minute, 60))
 const secondStep = computed(() => normalizeStep(props.timeStep?.second, 60))
-
-// Invalid Date 校验（instanceof 判断对 new Date('invalid') 会通过，但 getTime() 为 NaN）
-function isValidDate(value: Date | null | undefined): value is Date {
-    return value instanceof Date && !Number.isNaN(value.getTime())
-}
 
 const currentHour = computed(() => (isValidDate(props.modelValue) ? props.modelValue.getHours() : 0))
 const currentMinute = computed(() => (isValidDate(props.modelValue) ? props.modelValue.getMinutes() : 0))
