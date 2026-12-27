@@ -1,13 +1,8 @@
 import { nextTick, onBeforeUnmount, readonly, ref, watch, type HTMLAttributes, type Ref } from 'vue'
 import { cancelAnimationFrame, getMutationObserverCtor, requestAnimationFrame } from './env'
 import { useLocale } from '../composables/useLocale'
-import { TAB_STOPS } from './tab-stops'
+import { CONTROL_SELECTOR } from './tab-stops'
 
-const CONTROL_SELECTOR = [
-    TAB_STOPS, 'label', 'audio[controls]', 'video[controls]', '[draggable="true"]',
-    '[role="button"]', '[role="link"]', '[role="switch"]', '[role="checkbox"]', '[role="radio"]',
-    '[role="slider"]', '[role="textbox"]', '[role="combobox"]', '[role="menuitem"]', '[role="tab"]',
-].join(', ')
 // 主操作位于内容下层，卡片外框代理空白与正文点击，插槽内的控件保持原始命中顺序。
 export const cardActionClasses = 'absolute -inset-[var(--brutal-border-width,3px)] -z-1 min-h-0 rounded-[inherit] border-0 p-0'
 const PRIMARY_ACTION_SLOT = 'card-primary-action'

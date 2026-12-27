@@ -67,3 +67,35 @@ it('暂停只响应本条横幅的悬停和外部控制', async () => {
         wrapper.unmount()
     }
 })
+
+it('链接和控件使用静态原件，切回展示内容后恢复滚动', async () => {
+    const links = ref(false)
+    const wrapper = mount({
+        render: () => h('div', { style: { width: narrowWidth } }, [
+            h(Marquee, { fade: true }, () => [
+                ...labels(),
+                links.value ? h('a', { href: '#dates', id: 'dates' }, '查看全部日期') : null,
+            ]),
+        ]),
+    })
+    try {
+        const container = wrapper.element.firstElementChild!
+        const [source, duplicate] = Array.from(container.children)
+        expect(duplicate.textContent).toBe(source.textContent)
+        links.value = true
+        await expect.poll(() => getComputedStyle(source).animationName).toBe('none')
+        expect(getComputedStyle(container).maskImage).toBe('none')
+        expect(duplicate.childElementCount).toBe(0)
+        const link = wrapper.element.querySelector('a')!
+        link.focus()
+        expect(document.activeElement).toBe(link)
+        expect(container.scrollWidth).toBe(container.clientWidth)
+        expect(link.getBoundingClientRect().right).toBeLessThanOrEqual(container.getBoundingClientRect().right)
+        links.value = false
+        await expect.poll(() => getComputedStyle(source).animationName).toBe('marquee-left')
+        expect(duplicate.textContent).toBe(source.textContent)
+        expect(getComputedStyle(container).maskImage).not.toBe('none')
+    } finally {
+        wrapper.unmount()
+    }
+})

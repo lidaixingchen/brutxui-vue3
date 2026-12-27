@@ -2,6 +2,13 @@ import { getComputedStyle } from './env'
 
 export const TAB_STOPS = 'a[href], area[href], button, input, textarea, select, summary, iframe, [contenteditable], [tabindex]'
 
+// 交互内容还包括可点击标签、拖动手柄和由角色声明的控件。
+export const CONTROL_SELECTOR = [
+    TAB_STOPS, 'label', 'audio[controls]', 'video[controls]', '[draggable="true"]',
+    '[role="button"]', '[role="link"]', '[role="switch"]', '[role="checkbox"]', '[role="radio"]',
+    '[role="slider"]', '[role="textbox"]', '[role="combobox"]', '[role="menuitem"]', '[role="tab"]',
+].join(', ')
+
 function isTabStop(element: HTMLElement): boolean {
     return (element.tabIndex >= 0 || (!element.hasAttribute('tabindex') && element.isContentEditable))
         && !element.matches(':disabled')

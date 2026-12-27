@@ -17,7 +17,7 @@ const content = {
                 class: { zh: '追加到跑马灯外层容器的 CSS 类。', en: 'Additional CSS classes applied to the outer marquee container.' },
             },
             slots: {
-                default: { zh: '提供随跑马灯轨道循环滚动的内容。', en: 'Provides the content that scrolls repeatedly along the marquee track.' },
+                default: { zh: '文字与图片循环滚动。包含链接、表单控件、媒体、画布或自定义元素时静态换行，只显示原件。', en: 'Text and images loop. Content with links, form controls, media, canvas or custom elements wraps in a single stationary track.' },
             },
         },
     },

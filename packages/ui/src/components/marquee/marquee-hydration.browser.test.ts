@@ -71,15 +71,14 @@ describe('Marquee SSR hydration', () => {
         try {
             await nextTick()
             const cloneTrack = host.querySelector<HTMLElement>('[inert]')!
-            expect(cloneTrack.querySelectorAll('input')).toHaveLength(4)
-            expect(cloneTrack.querySelectorAll('[name]')).toHaveLength(0)
-            expect(cloneTrack.querySelector<HTMLInputElement>('input[type="radio"]')?.checked).toBe(true)
+            expect(cloneTrack.childNodes).toHaveLength(0)
+            expect(form.querySelectorAll('input')).toHaveLength(4)
             expectOriginalFields()
 
             const originalSelect = form.querySelector('select')!
             originalSelect.value = 'large'
             originalSelect.dispatchEvent(new Event('change', { bubbles: true }))
-            expect(cloneTrack.querySelector('select')?.value).toBe('large')
+            expect(cloneTrack.querySelector('select')).toBeNull()
             expect(new FormData(form).getAll('size')).toEqual(['large'])
 
             const originalRequired = form.querySelector<HTMLInputElement>('input[required]')!
@@ -87,10 +86,12 @@ describe('Marquee SSR hydration', () => {
             originalRequired.value = 'done'
             originalRequired.dispatchEvent(new Event('input', { bubbles: true }))
             expect(form.checkValidity()).toBe(true)
-            expect(cloneTrack.querySelector<HTMLInputElement>('input[required]')?.value).toBe('done')
+            expect(originalRequired.value).toBe('done')
 
             label.value = 'Contact email'
-            await expect.poll(() => cloneTrack.querySelector('label')?.textContent).toBe('Contact email')
+            await expect.poll(() => form.querySelector('label')?.textContent).toBe('Contact email')
+            expect(cloneTrack.childNodes).toHaveLength(0)
+            expectOriginalFields()
         } finally {
             app.unmount()
         }

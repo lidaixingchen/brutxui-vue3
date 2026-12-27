@@ -1,3 +1,4 @@
+import { h, nextTick, ref } from 'vue'
 import { mount } from '@vue/test-utils'
 import Marquee from './Marquee.vue'
 
@@ -122,6 +123,31 @@ describe('Marquee', () => {
         const tracks = wrapper.findAll('[class*="animate-marquee"]')
         expect(tracks[0].classes()).toContain('group-hover/marquee:[animation-play-state:paused]!')
         expect(tracks[1].classes()).toContain('group-hover/marquee:[animation-play-state:paused]!')
+    })
+
+    it.each(['canvas', 'audio', 'video', 'x-print', 'output'])('%s 只挂载在原轨道', async tag => {
+        const wrapper = mount(Marquee, {
+            slots: { default: () => h(tag, { id: 'original' }) },
+        })
+        await nextTick()
+        expect(wrapper.findAll(tag)).toHaveLength(1)
+        expect(wrapper.get('[inert]').element.childNodes).toHaveLength(0)
+        expect(wrapper.get('[inert]').classes()).toContain('hidden')
+        wrapper.unmount()
+    })
+
+    it('动态更新展示文字时副本同步内容，原件保留唯一标识', async () => {
+        const label = ref('周六')
+        const wrapper = mount(Marquee, {
+            slots: { default: () => h('span', { id: 'print-day' }, label.value) },
+        })
+        expect(wrapper.findAll('#print-day')).toHaveLength(1)
+        label.value = '周日'
+        await nextTick()
+        await Promise.resolve()
+        expect(wrapper.get('[inert]').text()).toBe('周日')
+        expect(wrapper.findAll('#print-day')).toHaveLength(1)
+        wrapper.unmount()
     })
 
     it('renders slot content in both tracks', () => {

@@ -9,6 +9,7 @@ export const marqueeContainerVariants = cva(
     ],
     {
         variants: {
+            interactive: { true: 'select-text' },
             fade: {
                 true: '[mask-image:linear-gradient(to_right,transparent,black_10%,black_90%,transparent)] motion-reduce:[mask-image:none]',
                 false: '',
@@ -41,6 +42,7 @@ export const marqueeTrackVariants = cva(
     ],
     {
         variants: {
+            interactive: { true: 'w-full flex-wrap justify-center wrap-anywhere px-4' },
             direction: {
                 left: 'animate-marquee-left',
                 right: 'animate-marquee-right',
