@@ -19,11 +19,11 @@
             "literals": [],
             "references": []
           },
-          "description": "The logical number of description columns. Horizontal bordered layout uses twice as many grid tracks for labels and values; invalid values are normalized to at least one column.",
+          "description": "Maximum number of columns per row. Narrow containers fit fewer columns. Items share spare space in proportion to their spans.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/descriptions/Descriptions.vue",
-            "line": 8
+            "line": 12
           },
           "origin": "declared",
           "required": false,
@@ -54,11 +54,11 @@
             ],
             "references": []
           },
-          "description": "Enables the bordered description layout and provides the setting to child items.",
+          "description": "Adds an outer border, dividers, dotted labels and a solid offset shadow.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/descriptions/Descriptions.vue",
-            "line": 10
+            "line": 14
           },
           "origin": "declared",
           "required": false,
@@ -89,11 +89,11 @@
             ],
             "references": []
           },
-          "description": "Selects horizontal or vertical label/value arrangement and provides it to child items.",
+          "description": "Arranges each label and value side by side or vertically. Horizontal pairs stack when the item becomes narrow.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/descriptions/Descriptions.vue",
-            "line": 12
+            "line": 16
           },
           "origin": "declared",
           "required": false,
@@ -125,11 +125,11 @@
             ],
             "references": []
           },
-          "description": "Selects the text size associated with small, default, or large.",
+          "description": "Sets the item text size to sm, default or lg.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/descriptions/Descriptions.vue",
-            "line": 14
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -157,11 +157,11 @@
             "literals": [],
             "references": []
           },
-          "description": "The description-list title. A non-empty value displays the title area and can be replaced by the title slot.",
+          "description": "Heading for the list. A populated title slot takes precedence.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/descriptions/Descriptions.vue",
-            "line": 16
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -193,7 +193,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/descriptions/Descriptions.vue",
-            "line": 17
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -221,7 +221,7 @@
             "literals": [],
             "references": []
           },
-          "description": "Replaces the title text and default h3 structure. The title area is created only for non-empty title text or when this slot renders non-comment content.",
+          "description": "Replaces the default h3 heading. An empty slot falls back to the title prop.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/descriptions/Descriptions.vue"
@@ -238,7 +238,7 @@
             "literals": [],
             "references": []
           },
-          "description": "Renders stamp content at the upper-right of the bordered layout; shown only when border is true and this slot is provided.",
+          "description": "Places a status stamp above the entries, aligned to the inline end of a bordered list. An empty slot takes up no space.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/descriptions/Descriptions.vue"
@@ -285,7 +285,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/descriptions/DescriptionsItem.vue",
-            "line": 8
+            "line": 10
           },
           "origin": "declared",
           "required": true,
@@ -305,11 +305,11 @@
             "literals": [],
             "references": []
           },
-          "description": "The logical columns spanned by the item, normalized to a positive integer. In horizontal bordered layout, each logical column spans two grid tracks.",
+          "description": "Number of columns occupied by the item, rounded down to at least one. An item wider than the container takes its own row.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/descriptions/DescriptionsItem.vue",
-            "line": 10
+            "line": 12
           },
           "origin": "declared",
           "required": false,
@@ -337,11 +337,11 @@
             "literals": [],
             "references": []
           },
-          "description": "Sets the label cell width; numbers are treated as pixels and an empty string applies no width. In horizontal bordered layout it does not change the parent grid-track width.",
+          "description": "Preferred label width for horizontal pairs, in pixels for numbers or as a CSS width for strings. Values retain at least half the row. Stacked labels use the full width.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/descriptions/DescriptionsItem.vue",
-            "line": 12
+            "line": 14
           },
           "origin": "declared",
           "required": false,
@@ -373,7 +373,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/descriptions/DescriptionsItem.vue",
-            "line": 13
+            "line": 15
           },
           "origin": "declared",
           "required": false,

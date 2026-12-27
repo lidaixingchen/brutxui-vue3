@@ -6,24 +6,24 @@ const content = {
         "Descriptions": {
             "props": {
                 "column": {
-                    "zh": "描述项网格的逻辑列数；边框横向布局会为标签和值使用双倍网格轨道，非法值归一化为至少一列。",
-                    "en": "The logical number of description columns. Horizontal bordered layout uses twice as many grid tracks for labels and values; invalid values are normalized to at least one column."
+                    "zh": "每行最多排几列。可用宽度较小时自动减列，最后一行按跨度分配剩余空间。",
+                    "en": "Maximum number of columns per row. Narrow containers fit fewer columns. Items share spare space in proportion to their spans."
                 },
                 "border": {
-                    "zh": "显示带边框的描述项布局，并将配置提供给子项。",
-                    "en": "Enables the bordered description layout and provides the setting to child items."
+                    "zh": "为描述列表加上粗边框、分隔线、点阵标签和硬阴影。",
+                    "en": "Adds an outer border, dividers, dotted labels and a solid offset shadow."
                 },
                 "direction": {
-                    "zh": "选择横向或纵向标签/值排列，并提供给子项。",
-                    "en": "Selects horizontal or vertical label/value arrangement and provides it to child items."
+                    "zh": "选择标签和值的排列方式。横向排列在单项空间不足时自动改为上下排列。",
+                    "en": "Arranges each label and value side by side or vertically. Horizontal pairs stack when the item becomes narrow."
                 },
                 "size": {
-                    "zh": "选择 small、default 或 large 尺寸对应的文字大小。",
-                    "en": "Selects the text size associated with small, default, or large."
+                    "zh": "设置描述项的字号，可选 sm、default 和 lg。",
+                    "en": "Sets the item text size to sm, default or lg."
                 },
                 "title": {
-                    "zh": "描述列表标题文本；非空时显示标题区，可由 title 插槽替换。",
-                    "en": "The description-list title. A non-empty value displays the title area and can be replaced by the title slot."
+                    "zh": "列表标题。标题插槽有内容时优先显示插槽。",
+                    "en": "Heading for the list. A populated title slot takes precedence."
                 },
                 "class": {
                     "zh": "追加到描述列表最外层容器的自定义 CSS 类。",
@@ -32,12 +32,12 @@ const content = {
             },
             "slots": {
                 "title": {
-                    "zh": "替换标题文本及默认 h3 结构；仅当标题文本非空或此插槽渲染了非注释内容时创建标题区。",
-                    "en": "Replaces the title text and default h3 structure. The title area is created only for non-empty title text or when this slot renders non-comment content."
+                    "zh": "替换默认的 h3 标题。插槽为空时显示 title 属性提供的标题。",
+                    "en": "Replaces the default h3 heading. An empty slot falls back to the title prop."
                 },
                 "stamp": {
-                    "zh": "在边框布局右上方渲染印章内容；仅 border 为 true 且提供该插槽时显示。",
-                    "en": "Renders stamp content at the upper-right of the bordered layout; shown only when border is true and this slot is provided."
+                    "zh": "在带边框的列表上方靠行尾展示状态印章。空插槽不占空间。",
+                    "en": "Places a status stamp above the entries, aligned to the inline end of a bordered list. An empty slot takes up no space."
                 },
                 "default": {
                     "zh": "放置 DescriptionsItem 描述项。",
@@ -52,12 +52,12 @@ const content = {
                     "en": "The description item label text; it can be replaced by the label slot."
                 },
                 "span": {
-                    "zh": "描述项跨越的逻辑列数，按正整数归一化；横向边框布局中每个逻辑列占两条网格轨道。",
-                    "en": "The logical columns spanned by the item, normalized to a positive integer. In horizontal bordered layout, each logical column spans two grid tracks."
+                    "zh": "描述项占用的逻辑列数，向下取整且至少为一列。所需宽度超出容器时独占一行。",
+                    "en": "Number of columns occupied by the item, rounded down to at least one. An item wider than the container takes its own row."
                 },
                 "labelWidth": {
-                    "zh": "设置标签单元格宽度；数字按像素处理，空字符串不应用宽度。横向边框布局中该值不会改变父级网格轨道宽度。",
-                    "en": "Sets the label cell width; numbers are treated as pixels and an empty string applies no width. In horizontal bordered layout it does not change the parent grid-track width."
+                    "zh": "横排时的标签首选宽度。数字按像素处理，字符串使用 CSS 宽度。至少保留一半宽度给值，堆叠时标签占满整行。",
+                    "en": "Preferred label width for horizontal pairs, in pixels for numbers or as a CSS width for strings. Values retain at least half the row. Stacked labels use the full width."
                 },
                 "class": {
                     "zh": "追加到描述项布局容器的自定义 CSS 类。",

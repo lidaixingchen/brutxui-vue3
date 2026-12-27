@@ -630,11 +630,16 @@
     "files": [
       "Descriptions.vue",
       "DescriptionsItem.vue",
-      "descriptions-key.ts"
+      "descriptions-key.ts",
+      "descriptions-layout.ts",
+      "descriptions-variants.ts"
     ],
     "composables": [],
     "directives": [],
-    "lib": []
+    "lib": [
+      "container-classes.ts",
+      "slot-utils.ts"
+    ]
   },
   "dialog": {
     "files": [

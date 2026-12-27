@@ -1,240 +1,120 @@
 import { mount } from '@vue/test-utils'
-import { h } from 'vue'
+import { Comment, Fragment, h, ref } from 'vue'
+import { vi } from 'vitest'
 import Descriptions from './Descriptions.vue'
 import DescriptionsItem from './DescriptionsItem.vue'
 
-describe('Descriptions', () => {
-    it('renders title correctly', () => {
-        const wrapper = mount(Descriptions, {
-            props: {
-                title: 'User Info',
-            },
-        })
-        expect(wrapper.find('h3').text()).toBe('User Info')
+const item = () => h(DescriptionsItem, { label: '订单号' }, () => 'BX-2077-001')
+
+describe('Descriptions 标题与印章', () => {
+    it('默认标题和替代标题各自只显示一次', async () => {
+        const title = ref<string>()
+        const render = vi.fn(() => title.value
+            ? h('h2', title.value)
+            : h(Fragment, [h(Comment), '  ']))
+        const wrapper = mount(Descriptions, { props: { title: '订单' }, slots: { title: render, default: item } })
+        expect(render).toHaveBeenCalledTimes(1)
+        expect(wrapper.get('h3').text()).toBe('订单')
+        title.value = '印刷订单'
+        await wrapper.vm.$nextTick()
+        expect(render).toHaveBeenCalledTimes(2)
+        expect(wrapper.find('h3').exists()).toBe(false)
+        expect(wrapper.get('h2').text()).toBe('印刷订单')
     })
 
-    it('renders slot title correctly', () => {
-        const wrapper = mount(Descriptions, {
-            slots: {
-                title: h('h3', { class: 'custom-title' }, 'Custom Title'),
-            },
+    it('动态插槽按内容添加和移除标题区域', async () => {
+        const show = ref(false)
+        const wrapper = mount({
+            render: () => h(Descriptions, { title: ' ' }, {
+                ...(show.value ? { title: () => h('strong', '校样') } : {}),
+                default: item,
+            }),
         })
-        expect(wrapper.find('.custom-title').text()).toBe('Custom Title')
+        const list = wrapper.get('dl').element
+        expect(wrapper.text()).toBe('订单号BX-2077-001')
+        expect(list.parentElement!.previousElementSibling).toBeNull()
+        show.value = true
+        await wrapper.vm.$nextTick()
+        expect(wrapper.get('strong').text()).toBe('校样')
+        show.value = false
+        await wrapper.vm.$nextTick()
+        expect(list.parentElement!.previousElementSibling).toBeNull()
+        expect(wrapper.find('strong').exists()).toBe(false)
     })
 
-    it('renders horizontal layout with border correctly (column * 2 grid columns)', () => {
-        const wrapper = mount(Descriptions, {
-            props: {
-                border: true,
-                direction: 'horizontal',
-                column: 3,
-            },
-            slots: {
-                default: [
-                    h(DescriptionsItem, { label: 'Name' }, () => 'John'),
-                    h(DescriptionsItem, { label: 'Age' }, () => '30'),
-                ],
-            },
-        })
-
-        // Grid template columns should be repeat(6, minmax(0, 1fr))
-        const grid = wrapper.find('.grid')
-        expect(grid.attributes('style')).toContain('grid-template-columns: repeat(6, minmax(0, 1fr))')
-
-        // span<=1 条目是单个容器（占两轨），内部 label+value 垂直对齐
-        const container = wrapper.find('.grid > div')
-        expect(container.classes()).toContain('flex')
-        expect(container.attributes('style')).toContain('grid-column: span 2')
-        const cells = container.findAll('div')
-        expect(cells[0].classes()).toContain('flex')
-        expect(cells[0].classes()).toContain('items-center')
-        expect(cells[1].classes()).toContain('flex')
-        expect(cells[1].classes()).toContain('items-center')
+    it('边框模式才渲染印章，印章在描述列表之前', async () => {
+        const stamp = vi.fn(() => h('span', { class: 'stamp' }, '已核对'))
+        const wrapper = mount(Descriptions, { slots: { stamp, default: item } })
+        expect(stamp).not.toHaveBeenCalled()
+        await wrapper.setProps({ border: true })
+        expect(stamp).toHaveBeenCalledTimes(1)
+        expect(wrapper.get('.stamp').element.compareDocumentPosition(wrapper.get('dl').element)
+            & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     })
 
-    it('normalizes invalid column values', async () => {
-        const wrapper = mount(Descriptions, {
-            props: {
-                border: true,
-                direction: 'horizontal',
-                column: 0,
-            },
-            slots: {
-                default: h(DescriptionsItem, { label: 'Name' }, () => 'John'),
-            },
-        })
-        expect(wrapper.find('.grid').attributes('style')).toContain('grid-template-columns: repeat(2, minmax(0, 1fr))')
-        await wrapper.setProps({ column: 2.5 })
-        expect(wrapper.find('.grid').attributes('style')).toContain('grid-template-columns: repeat(4, minmax(0, 1fr))')
-    })
-
-    it('does not render title container when title slot is empty', () => {
-        const wrapper = mount(Descriptions, {
-            slots: {
-                title: () => [],
-            },
-        })
-        expect(wrapper.find('.mb-4').exists()).toBe(false)
-    })
-
-    it('applies item class once on the wrapper container in horizontal border mode', () => {
-        const wrapper = mount(Descriptions, {
-            props: {
-                border: true,
-                direction: 'horizontal',
-                column: 3,
-            },
-            slots: {
-                default: [
-                    h(DescriptionsItem, { label: 'Name', class: 'custom-item' }, () => 'John'),
-                    h(DescriptionsItem, { label: 'Addr', span: 2, class: 'custom-item' }, () => 'China'),
-                ],
-            },
-        })
-        const containers = wrapper.findAll('.grid > div')
-        expect(containers).toHaveLength(2)
-        containers.forEach((container) => {
-            expect(container.classes()).toContain('custom-item')
-        })
-        // class 只应用在容器上，内部 label/value 不再重复携带
-        const innerCells = containers[0].findAll('div')
-        innerCells.forEach((cell) => {
-            expect(cell.classes()).not.toContain('custom-item')
-        })
-    })
-
-    it('applies labelWidth only when set to a meaningful value', () => {
-        const wrapper = mount(Descriptions, {
-            props: {
-                border: true,
-                direction: 'horizontal',
-                column: 3,
-            },
-            slots: {
-                default: [
-                    h(DescriptionsItem, { label: 'Name', labelWidth: 120 }, () => 'John'),
-                    h(DescriptionsItem, { label: 'Age', labelWidth: 0 }, () => '30'),
-                ],
-            },
-        })
-        const containers = wrapper.findAll('.grid > div')
-        const firstLabel = containers[0].findAll('div')[0]
-        expect(firstLabel.attributes('style')).toContain('width: 120px')
-        // 数字 0 是有效宽度（width: 0px），空字符串才是未设置
-        const secondLabel = containers[1].findAll('div')[0]
-        expect(secondLabel.attributes('style')).toContain('width: 0px')
-    })
-
-    it('normalizes invalid span values in vertical and horizontal border modes', async () => {
-        const wrapper = mount(Descriptions, {
-            props: {
-                border: true,
-                direction: 'vertical',
-                column: 4,
-            },
-            slots: {
-                default: h(DescriptionsItem, { label: 'CPU', span: 1.5 }, () => '4 Core'),
-            },
-        })
-        // span 1.5 → floor 归一化为 1 → 垂直模式不输出跨列样式
-        expect(wrapper.find('.grid > div').attributes('style')).toBeUndefined()
-        await wrapper.setProps({ direction: 'horizontal' })
-        // 水平有边框模式：归一化 span=1 → 容器占 2 轨
-        expect(wrapper.find('.grid > div').attributes('style')).toContain('grid-column: span 2')
-    })
-
-    it('renders horizontal border span>1 item as a single merged container', () => {
-        const wrapper = mount(Descriptions, {
-            props: {
-                border: true,
-                direction: 'horizontal',
-                column: 3,
-            },
-            slots: {
-                default: h(DescriptionsItem, { label: 'Address', span: 2 }, () => 'China'),
-            },
-        })
-
-        const container = wrapper.find('.grid > div')
-        expect(container.attributes('style')).toContain('grid-column: span 4')
-        expect(container.classes()).toContain('flex')
-        const cells = container.findAll('div')
-        expect(cells[0].text()).toBe('Address')
-        expect(cells[0].classes()).toContain('w-1/2')
-        expect(cells[1].text()).toBe('China')
-        expect(cells[1].classes()).toContain('flex-1')
-    })
-
-    it('renders vertical layout with border correctly (column grid columns)', () => {
-        const wrapper = mount(Descriptions, {
-            props: {
-                border: true,
-                direction: 'vertical',
-                column: 4,
-            },
-            slots: {
-                default: [
-                    h(DescriptionsItem, { label: 'CPU' }, () => '4 Core'),
-                    h(DescriptionsItem, { label: 'Memory' }, () => '16 GB'),
-                ],
-            },
-        })
-
-        const grid = wrapper.find('.grid')
-        // Under vertical border mode, grid template columns should be repeat(4, minmax(0, 1fr))
-        expect(grid.attributes('style')).toContain('grid-template-columns: repeat(4, minmax(0, 1fr))')
-        expect(grid.classes()).not.toContain('grid-cols-1')
-    })
-
-    it('renders non-border layout correctly (column grid columns)', () => {
-        const wrapper = mount(Descriptions, {
-            props: {
-                border: false,
-                column: 3,
-            },
-            slots: {
-                default: [
-                    h(DescriptionsItem, { label: 'Name' }, () => 'John'),
-                ],
-            },
-        })
-
-        const grid = wrapper.find('.grid')
-        expect(grid.attributes('style')).toContain('grid-template-columns: repeat(3, minmax(0, 1fr))')
+    it('空插槽不占用印章和标题的位置', () => {
+        const empty = () => h(Fragment, [h(Comment), ' '])
+        const wrapper = mount(Descriptions, { props: { border: true }, slots: { stamp: empty, title: empty, default: item } })
+        const list = wrapper.get('dl').element
+        expect(list.previousElementSibling).toBeNull()
+        expect(list.parentElement!.previousElementSibling).toBeNull()
     })
 })
 
-describe('Descriptions 档案质感', () => {
-    it('带边框模式下 label 列叠加点阵纹理', () => {
+describe('Descriptions 标签和值', () => {
+    it.each([true, false])('边框为 %s 时每个描述项只生成一组术语和定义', border => {
         const wrapper = mount(Descriptions, {
-            props: { border: true },
+            props: { border, title: '印刷订单', class: 'order' },
             slots: {
-                default: () => h(DescriptionsItem, { label: 'Module' }, { default: () => 'brutx-ui-vue' }),
+                default: () => [
+                    item(),
+                    h(DescriptionsItem, { label: '地址', class: 'destination', span: 2 }, {
+                        label: () => h('strong', '收货地址'),
+                        default: () => '南门',
+                    }),
+                ],
             },
         })
-        expect(wrapper.html()).toContain('bg-pattern-dots')
+        expect(wrapper.classes()).toContain('order')
+        expect(wrapper.get('h3').text()).toBe('印刷订单')
+        expect(wrapper.findAll('dl > div')).toHaveLength(2)
+        expect(wrapper.findAll('dt').map(term => term.text())).toEqual(['订单号', '收货地址'])
+        expect(wrapper.findAll('dd').map(value => value.text())).toEqual(['BX-2077-001', '南门'])
+        expect(wrapper.findAll('.destination')).toHaveLength(1)
+        expect(wrapper.get('.destination dt strong').text()).toBe('收货地址')
+        expect(wrapper.get('dt').classes().includes('bg-pattern-dots')).toBe(border)
     })
 
-    it('stamp 插槽渲染在描述内容之前', () => {
+    it.each(['horizontal', 'vertical'] as const)('跨列与标签宽度随 %s 排列和边框状态更新', async direction => {
         const wrapper = mount(Descriptions, {
-            props: { border: true },
-            slots: {
-                default: () => h(DescriptionsItem, { label: 'Status' }, { default: () => 'active' }),
-                stamp: () => h('span', { class: 'stamp-mark' }, '[ CONFIDENTIAL ]'),
-            },
+            props: { border: true, direction },
+            slots: { default: () => h(DescriptionsItem, { label: '地址', span: 2, labelWidth: 120 }, () => '南门') },
         })
-        const stamp = wrapper.find('.stamp-mark')
-        expect(stamp.exists()).toBe(true)
-        expect(stamp.element.compareDocumentPosition(wrapper.find('.grid').element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        const row = wrapper.get<HTMLDivElement>('dl > div')
+        expect(row.element.style.flexGrow).toBe('2')
+        expect(wrapper.get('dt').element.style.width).toBe(direction === 'horizontal' ? '120px' : '')
+        await wrapper.setProps({ border: false, direction: 'vertical' })
+        expect(wrapper.get('dt').element.style.width).toBe('')
+        expect(wrapper.get('dt').classes()).not.toContain('bg-pattern-dots')
+        expect(wrapper.get<HTMLDivElement>('dl > div').classes()).toContain('flex-col')
+        await wrapper.setProps({ direction: 'horizontal' })
+        expect(wrapper.get('dt').element.style.width).toBe('120px')
     })
 
-    it('未提供 stamp 插槽时描述内容直接排布', () => {
-        const wrapper = mount(Descriptions, {
-            props: { border: true },
-            slots: {
-                default: () => h(DescriptionsItem, { label: 'Status' }, { default: () => 'active' }),
-            },
-        })
-        expect(wrapper.find('.grid').element.previousElementSibling).toBeNull()
+    it.each([['', ''], ['5rem', '5rem'], [0, '0px'], [120, '120px']] as const)('标签宽度 %s 的样式为 %s', (labelWidth, expected) => {
+        const wrapper = mount(Descriptions, { slots: { default: () => h(DescriptionsItem, { label: '编号', labelWidth }) } })
+        expect(wrapper.get('dt').element.style.width).toBe(expected)
     })
+
+    it.each([[0, 1], [-1, 1], [Number.NaN, 1], [Infinity, 1], [1.5, 1], [2.9, 2]] as const)(
+        '列数与跨列数 %s 均归一化为 %s',
+        (value, expected) => {
+            const wrapper = mount(Descriptions, {
+                props: { column: value },
+                slots: { default: () => h(DescriptionsItem, { label: '备注', span: value }) },
+            })
+            expect(wrapper.get('dl').element.style.getPropertyValue('--descriptions-columns')).toBe(String(expected))
+            expect(wrapper.get<HTMLDivElement>('dl > div').element.style.flexGrow).toBe(String(expected))
+        },
+    )
 })

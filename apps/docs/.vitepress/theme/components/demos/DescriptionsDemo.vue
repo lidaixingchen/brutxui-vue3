@@ -1,85 +1,51 @@
 <script setup lang="ts">
-import { computed, useTemplateRef } from 'vue'
-import { useDemoWidths } from '@/theme/lib/demo-widths'
-import { Descriptions, DescriptionsItem } from 'brutx-ui-vue'
+import { computed, ref } from 'vue'
+import { Descriptions, DescriptionsItem, Switch } from 'brutx-ui-vue'
+import DemoField from '@/theme/components/DemoField.vue'
+import { useI18n } from '@/theme/lib/i18n'
 
-const COLUMN_TWO = 2
-const COLUMN_THREE = 3
-const COLUMN_FOUR = 4
-
-const { availableWidth: containerWidth, unitWidth: minimumColumnWidth } = useDemoWidths(
-    useTemplateRef('availableWidthProbe'),
-    useTemplateRef('columnWidthProbe'),
-)
-
-const getColumnCount = (maximum: number) => {
-    if (containerWidth.value <= 0 || minimumColumnWidth.value <= 0) return maximum
-    return Math.max(1, Math.min(maximum, Math.floor(containerWidth.value / minimumColumnWidth.value)))
-}
-
-const basicColumns = computed(() => getColumnCount(COLUMN_TWO))
-const orderColumns = computed(() => getColumnCount(COLUMN_THREE))
-const serverColumns = computed(() => getColumnCount(COLUMN_FOUR))
-const orderAmountSpan = computed(() => Math.min(COLUMN_TWO, orderColumns.value))
-const shippingAddressSpan = computed(() => Math.min(COLUMN_THREE, orderColumns.value))
+const { text } = useI18n()
+const withBorder = ref(true)
+const labelsAbove = ref(false)
+const COLUMNS = 2
+const orderId = 'BX-2077'
+const status = computed(() => text('校样通过', 'Proof approved'))
 </script>
 
 <template>
-    <div class="relative space-y-8 w-full max-w-2xl">
-        <span
-            ref="availableWidthProbe"
-            class="pointer-events-none absolute inset-x-0 invisible block overflow-hidden"
-            aria-hidden="true"
+    <div class="mx-auto w-full min-w-0 max-w-2xl space-y-5 wrap-anywhere">
+        <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
+            <DemoField v-slot="{ id }" inline :label="text('显示边框', 'Show border')">
+                <Switch :id="id" v-model="withBorder" size="sm" />
+            </DemoField>
+            <DemoField v-slot="{ id }" inline :label="text('标签置顶', 'Labels above')">
+                <Switch :id="id" v-model="labelsAbove" size="sm" />
+            </DemoField>
+        </div>
+
+        <Descriptions
+            :title="text('海报印单', 'Poster order')"
+            :border="withBorder"
+            :column="COLUMNS"
+            :direction="labelsAbove ? 'vertical' : 'horizontal'"
         >
-            <span ref="columnWidthProbe" class="block w-xs" />
-        </span>
-        <!-- 基础布局 -->
-        <div class="space-y-2">
-            <p class="text-sm font-bold tracking-wide">基础布局（无边框，最多{{ COLUMN_TWO }}列）</p>
-            <Descriptions title="用户信息" :column="basicColumns">
-                <DescriptionsItem label="姓名">张三</DescriptionsItem>
-                <DescriptionsItem label="邮箱">zhangsan@example.com</DescriptionsItem>
-                <DescriptionsItem label="电话">+86 138 0000 0000</DescriptionsItem>
-                <DescriptionsItem label="地址">北京市朝阳区</DescriptionsItem>
-            </Descriptions>
-        </div>
-
-        <!-- 带边框布局 -->
-        <div class="space-y-2">
-            <p class="text-sm font-bold tracking-wide">带边框布局（最多{{ COLUMN_THREE }}列，部分项跨列）</p>
-            <Descriptions title="订单详情" border :column="orderColumns">
-                <DescriptionsItem label="订单号">ORD-2024-001</DescriptionsItem>
-                <DescriptionsItem label="支付方式">微信支付</DescriptionsItem>
-                <DescriptionsItem label="状态">已完成</DescriptionsItem>
-                <DescriptionsItem label="下单时间">2024-01-15 14:32:00</DescriptionsItem>
-                <DescriptionsItem label="订单金额" :span="orderAmountSpan">¥299.99</DescriptionsItem>
-                <DescriptionsItem label="收货地址" :span="shippingAddressSpan">北京市朝阳区幸福路100号</DescriptionsItem>
-            </Descriptions>
-        </div>
-
-        <!-- 垂直方向带边框 -->
-        <div class="space-y-2">
-            <p class="text-sm font-bold tracking-wide">垂直排列布局（最多{{ COLUMN_FOUR }}列）</p>
-            <Descriptions title="服务器配置" direction="vertical" border :column="serverColumns">
-                <DescriptionsItem label="CPU">4 核</DescriptionsItem>
-                <DescriptionsItem label="内存">16 GB</DescriptionsItem>
-                <DescriptionsItem label="系统">Ubuntu 22.04 LTS</DescriptionsItem>
-                <DescriptionsItem label="带宽">100 Mbps</DescriptionsItem>
-            </Descriptions>
-        </div>
-
-        <!-- 技术档案印章插槽 -->
-        <div class="space-y-2">
-            <p class="text-sm font-bold tracking-wide">技术档案印章（stamp 插槽）</p>
-            <Descriptions title="机密档案" border :column="basicColumns">
-                <template #stamp>
-                    <span class="inline-block rotate-6 border-3 border-brutal-destructive bg-brutal-destructive px-2 py-0.5 font-mono text-xs font-black uppercase text-brutal-destructive-foreground">
-                        [ CONFIDENTIAL ]
-                    </span>
-                </template>
-                <DescriptionsItem label="编号">BX-2077-001</DescriptionsItem>
-                <DescriptionsItem label="密级">Top Secret</DescriptionsItem>
-            </Descriptions>
-        </div>
+            <template #stamp>
+                <span class="me-auto self-center font-mono text-sm font-bold">{{ orderId }}</span>
+                <span class="-rotate-3 border-3 border-brutal bg-brutal-accent px-2 py-1 text-xs font-black uppercase tracking-wide text-brutal-accent-foreground">
+                    {{ status }}
+                </span>
+            </template>
+            <template v-if="!withBorder">
+                <DescriptionsItem :label="text('单号', 'Order ID')">{{ orderId }}</DescriptionsItem>
+                <DescriptionsItem :label="text('状态', 'Status')">{{ status }}</DescriptionsItem>
+            </template>
+            <DescriptionsItem :label="text('作品', 'Design')">{{ text('海边电车', 'Coastal tram') }}</DescriptionsItem>
+            <DescriptionsItem :label="text('数量', 'Quantity')">{{ text('50 张', '50 prints') }}</DescriptionsItem>
+            <DescriptionsItem :label="text('纸张', 'Paper')">{{ text('米白色卡纸', 'Ivory card') }}</DescriptionsItem>
+            <DescriptionsItem :label="text('尺寸', 'Format')">A3</DescriptionsItem>
+            <DescriptionsItem :label="text('取件地点', 'Pickup')" :span="COLUMNS">
+                {{ text('北区印刷室，二楼服务台', 'North print studio, reception on level 2') }}
+            </DescriptionsItem>
+        </Descriptions>
     </div>
 </template>

@@ -5,7 +5,7 @@ description: Display read-only information in key-value pairs, commonly used in 
 
 # Descriptions
 
-Display read-only information in key-value pairs. Commonly used in detail pages, profile pages, and data display scenarios.
+Use `Descriptions` to show a set of labels and values, such as the paper, quantity and delivery method for a print order. Each `DescriptionsItem` represents one entry.
 
 ## Preview
 
@@ -19,51 +19,57 @@ Display read-only information in key-value pairs. Commonly used in detail pages,
 
 ## Usage
 
+Set `column` to limit the number of entries in a row. Narrower containers fit fewer columns. When a pair runs out of space, its label moves above the value.
+
 ```vue
-<script setup>
+<script setup lang="ts">
 import { Descriptions, DescriptionsItem } from 'brutx-ui-vue'
 </script>
 
 <template>
-    <Descriptions title="User Information" :column="2">
-        <DescriptionsItem label="Name">John Doe</DescriptionsItem>
-        <DescriptionsItem label="Email">john@example.com</DescriptionsItem>
-        <DescriptionsItem label="Phone">+1 234 567 890</DescriptionsItem>
-        <DescriptionsItem label="Address">123 Main St, City</DescriptionsItem>
+    <Descriptions title="Delivery details" :column="2">
+        <DescriptionsItem label="Recipient" label-width="6em">Lin</DescriptionsItem>
+        <DescriptionsItem label="Email">lin@example.com</DescriptionsItem>
+        <DescriptionsItem label="Collection point" :span="2">North print studio, reception on level 2</DescriptionsItem>
     </Descriptions>
 </template>
 ```
 
 ### With Border
 
+With `border` enabled, use the `stamp` slot to show a status above the list. Set `span` to reserve multiple columns. An entry wider than the container takes a row of its own. Entries share spare space in proportion to their spans.
+
 ```vue
-<script setup>
-import { Descriptions, DescriptionsItem } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { Badge, Descriptions, DescriptionsItem } from 'brutx-ui-vue'
 </script>
 
 <template>
-    <Descriptions title="Order Details" border>
-        <DescriptionsItem label="Order ID">ORD-2024-001</DescriptionsItem>
-        <DescriptionsItem label="Date">2024-01-15</DescriptionsItem>
-        <DescriptionsItem label="Status">Completed</DescriptionsItem>
-        <DescriptionsItem label="Amount">$299.99</DescriptionsItem>
-        <DescriptionsItem label="Note" :span="2">Express shipping requested</DescriptionsItem>
+    <Descriptions title="Print order" border :column="2">
+        <template #stamp>
+            <Badge variant="success">Proof approved</Badge>
+        </template>
+        <DescriptionsItem label="Order ID">BX-2077</DescriptionsItem>
+        <DescriptionsItem label="Quantity">50 prints</DescriptionsItem>
+        <DescriptionsItem label="Finishing" :span="2">Group by design and pack flat.</DescriptionsItem>
     </Descriptions>
 </template>
 ```
 
 ### Vertical Direction
 
+Use `direction="vertical"` to keep labels above values. For horizontal pairs, `label-width` sets a preferred label width. Numbers use pixels and strings accept CSS units such as `em`. Labels take up at most half the width when shown side by side.
+
 ```vue
-<script setup>
+<script setup lang="ts">
 import { Descriptions, DescriptionsItem } from 'brutx-ui-vue'
 </script>
 
 <template>
-    <Descriptions title="Product Info" direction="vertical" border>
-        <DescriptionsItem label="Name">Brutal Keyboard</DescriptionsItem>
-        <DescriptionsItem label="Brand">BrutxUI</DescriptionsItem>
-        <DescriptionsItem label="Price">$149.99</DescriptionsItem>
+    <Descriptions title="Paper stock" direction="vertical" border>
+        <DescriptionsItem label="Paper">Ivory card</DescriptionsItem>
+        <DescriptionsItem label="Format">A3</DescriptionsItem>
+        <DescriptionsItem label="Weight">200 g/m²</DescriptionsItem>
     </Descriptions>
 </template>
 ```
@@ -71,22 +77,18 @@ import { Descriptions, DescriptionsItem } from 'brutx-ui-vue'
 ### Different Sizes
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { Descriptions, DescriptionsItem } from 'brutx-ui-vue'
+
+const sizes = ['sm', 'default', 'lg'] as const
 </script>
 
 <template>
-    <Descriptions size="sm" border>
-        <DescriptionsItem label="Small">Content</DescriptionsItem>
-    </Descriptions>
-
-    <Descriptions size="default" border>
-        <DescriptionsItem label="Default">Content</DescriptionsItem>
-    </Descriptions>
-
-    <Descriptions size="lg" border>
-        <DescriptionsItem label="Large">Content</DescriptionsItem>
-    </Descriptions>
+    <div class="space-y-4">
+        <Descriptions v-for="size in sizes" :key="size" :size="size" border :column="1">
+            <DescriptionsItem :label="size">Coastal tram · Limited edition</DescriptionsItem>
+        </Descriptions>
+    </div>
 </template>
 ```
 
@@ -108,6 +110,6 @@ import { Descriptions, DescriptionsItem } from 'brutx-ui-vue'
 
 ## Accessibility
 
-- Uses semantic HTML structure
-- Border mode uses table-like layout for screen reader compatibility
-- Labels are associated with their values via visual grouping
+Each entry uses `dt` for the term and `dd` for its definition, in source order inside a `dl`. Links and buttons within the values follow the same order when navigating with `Tab`.
+
+The default heading is an `h3`. Supply a heading in the `title` slot to match the page hierarchy.
