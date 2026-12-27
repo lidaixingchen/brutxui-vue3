@@ -120,8 +120,8 @@ const content = {
                     "en": "The file to render, including its upload status, progress, and error details."
                 },
                 "listType": {
-                    "zh": "选择单个文件项的文本、图片或图片卡片布局。",
-                    "en": "Selects the text, picture, or picture-card layout for this file item."
+                    "zh": "选择文本、图片或图片卡片布局。图片卡片将缩略图、文件信息和操作分层显示，高度随内容变化。",
+                    "en": "Selects the text, picture, or picture-card layout. A picture card stacks the thumbnail, file details, and actions, growing to fit the content."
                 },
                 "class": {
                     "zh": "追加到文件项根元素的自定义 CSS 类。",

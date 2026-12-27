@@ -26,13 +26,13 @@ describe('UploadFileItem previewUrl object URL lifecycle', () => {
     let revokeSpy: ReturnType<typeof vi.spyOn>
 
     beforeEach(() => {
+        vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(false)
         createSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock-url')
         revokeSpy = vi.spyOn(URL, 'revokeObjectURL')
     })
 
     afterEach(() => {
-        createSpy.mockRestore()
-        revokeSpy.mockRestore()
+        vi.restoreAllMocks()
     })
 
     it('creates an object URL when raw image is present and no explicit url', async () => {
@@ -155,6 +155,34 @@ describe('UploadFileItem previewUrl object URL lifecycle', () => {
             },
         })
         expect(wrapper.text()).toContain('a.png')
+    })
+
+    it('图片型列表按文件类型和可用地址选择预览', async () => {
+        const url = 'https://cdn.example.com/file-cover.png'
+        const wrapper = mount(UploadFileItem, {
+            props: { file: createUploadFile({ type: 'application/pdf', url }), listType: 'picture-card' },
+        })
+        expect(wrapper.get('img').attributes('src')).toBe(url)
+        await wrapper.get('img').trigger('error')
+        expect(wrapper.find('img').exists()).toBe(false)
+        expect(createSpy).not.toHaveBeenCalled()
+        await wrapper.setProps({ file: createUploadFile({ url: '', type: 'image/png' }) })
+        expect(wrapper.get('img').attributes('src')).toBe('blob:mock-url')
+        await wrapper.setProps({ file: createUploadFile({ type: '', url: 'https://cdn.example.com/file.png' }) })
+        expect(wrapper.get('img').attributes('src')).toBe('https://cdn.example.com/file.png')
+        expect(revokeSpy).toHaveBeenCalledWith('blob:mock-url')
+        wrapper.unmount()
+    })
+
+    it('按状态提供等待、取消和上传失败的可读信息', async () => {
+        const wrapper = mount(UploadFileItem, {
+            props: { file: createUploadFile() },
+        })
+        expect(wrapper.get('[role="status"]').text()).toContain('等待上传')
+        await wrapper.setProps({ file: createUploadFile({ status: 'canceled' }) })
+        expect(wrapper.get('[role="status"]').text()).toContain('已取消')
+        await wrapper.setProps({ file: createUploadFile({ status: 'error' }) })
+        expect(wrapper.get('[role="alert"]').text()).toContain('文件 a.png 上传失败')
     })
 
     it('provides accessible aria-label on action buttons in picture-card mode', () => {

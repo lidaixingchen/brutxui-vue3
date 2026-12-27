@@ -593,7 +593,8 @@ describe('Upload', () => {
             fileList.value = [createListEntry('image', newRaw)]
             await nextTick()
 
-            expect(upload.get('img').attributes()).toMatchObject({ alt: newRaw.name, src: objectUrl(newRaw) })
+            expect(upload.get('img').attributes()).toMatchObject({ alt: '', src: objectUrl(newRaw) })
+            expect(upload.get('[data-upload-file-id] p').text()).toBe(newRaw.name)
             expect(revokeUrl).toHaveBeenCalledExactlyOnceWith(objectUrl(oldRaw))
             expect(createUrl.mock.calls.map(([file]) => file)).toEqual([oldRaw, newRaw])
             await getExposed(upload).retryUpload(fileList.value[0])

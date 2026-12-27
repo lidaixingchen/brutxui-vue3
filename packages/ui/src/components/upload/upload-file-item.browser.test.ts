@@ -122,3 +122,37 @@ it.each(['text', 'picture', 'picture-card'] as const)('%s 的进度数值、填�
         wrapper.unmount()
     }
 })
+
+const brokenPreview = 'data:image/png;base64,'
+const restoredPreview = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"/>')
+
+it('照片墙显示长文件名、失败原因和操作，各区域保留独立空间', async () => {
+    const file = ref({ ...failedFile(), name: 'QuarterlyPrintPreparationChecklist.png', url: brokenPreview })
+    const wrapper = mount({
+        setup: () => () => h(UploadFileList, {
+            files: [file.value],
+            style: { width: compactListWidth },
+            listType: 'picture-card',
+        }),
+    })
+    try {
+        const name = page.getByText(file.value.name, { exact: true }).element()
+        const retry = page.getByRole('button', { name: `重试上传 ${file.value.name}` })
+        const alert = page.getByRole('alert')
+        await expect.element(alert).toBeVisible()
+        await expect.element(retry).toHaveAccessibleDescription(file.value.error!.message)
+        expect(name.scrollWidth).toBeLessThanOrEqual(name.clientWidth)
+        expect(name.scrollHeight).toBeLessThanOrEqual(name.clientHeight)
+        expect(alert.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(retry.element().getBoundingClientRect().top)
+        expect(getComputedStyle(retry.element().parentElement!).opacity).toBe('1')
+        const image = () => wrapper.element.querySelector('img')
+        await expect.poll(image).toBeNull()
+        file.value.url = restoredPreview
+        await expect.poll(() => image()?.getAttribute('alt')).toBe('')
+        await expect.poll(() => image()?.naturalWidth).toBeGreaterThan(0)
+        file.value.status = 'success'
+        await expect.element(page.getByRole('status')).toHaveTextContent('已上传')
+    } finally {
+        wrapper.unmount()
+    }
+})

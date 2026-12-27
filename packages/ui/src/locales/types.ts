@@ -555,6 +555,9 @@ export interface UploadLocale {
     /** 文件数量超限提示文案，占位符：{limit}，如「Maximum {limit} files can be uploaded」 */
     limitError: string
     retry: string
+    uploaded?: string
+    ready?: string
+    canceled?: string
     retryUpload: string
     deleteFile: string
     delete: string

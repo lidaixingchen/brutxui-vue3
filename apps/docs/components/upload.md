@@ -74,6 +74,8 @@ async function handleUpload({ file, signal, onError, onSuccess }: UploadRequestO
 
 ### 图片卡片类型
 
+照片墙在方形缩略图下显示完整文件名、大小及进度或失败原因。卡片高度随内容变化，操作区始终可见。自定义封面可以传入 `file.url`，加载失败时显示文件类型图标。
+
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue'

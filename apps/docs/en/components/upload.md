@@ -74,6 +74,8 @@ async function handleUpload({ file, signal, onError, onSuccess }: UploadRequestO
 
 ### Picture Card Type
 
+Each card shows the full file name, size, and progress or failure reason below a square thumbnail. Cards grow with their content and keep the actions visible. Supply a custom cover through `file.url`. A failed cover shows the file type icon.
+
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue'

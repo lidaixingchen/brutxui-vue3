@@ -774,7 +774,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/upload/UploadFileItem.vue",
-            "line": 29
+            "line": 37
           },
           "origin": "declared",
           "required": true,
@@ -798,11 +798,11 @@
             ],
             "references": []
           },
-          "description": "选择单个文件项的文本、图片或图片卡片布局。",
+          "description": "选择文本、图片或图片卡片布局。图片卡片将缩略图、文件信息和操作分层显示，高度随内容变化。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/upload/UploadFileItem.vue",
-            "line": 31
+            "line": 39
           },
           "origin": "declared",
           "required": false,
@@ -834,7 +834,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/upload/UploadFileItem.vue",
-            "line": 32
+            "line": 40
           },
           "origin": "declared",
           "required": false,

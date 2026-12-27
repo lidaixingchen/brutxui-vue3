@@ -774,7 +774,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/upload/UploadFileItem.vue",
-            "line": 29
+            "line": 37
           },
           "origin": "declared",
           "required": true,
@@ -798,11 +798,11 @@
             ],
             "references": []
           },
-          "description": "Selects the text, picture, or picture-card layout for this file item.",
+          "description": "Selects the text, picture, or picture-card layout. A picture card stacks the thumbnail, file details, and actions, growing to fit the content.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/upload/UploadFileItem.vue",
-            "line": 31
+            "line": 39
           },
           "origin": "declared",
           "required": false,
@@ -834,7 +834,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/upload/UploadFileItem.vue",
-            "line": 32
+            "line": 40
           },
           "origin": "declared",
           "required": false,
