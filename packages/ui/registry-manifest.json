@@ -195,6 +195,7 @@
       "clearable-trigger-variants.ts",
       "defaults.ts",
       "glitch-content.ts",
+      "glitch-variants.ts",
       "icon-size-variants.ts",
       "native-element-attributes.ts"
     ]
@@ -771,10 +772,10 @@
     ],
     "directives": [],
     "lib": [
-      "brutal-interaction-variants.ts",
       "defaults.ts",
       "field-attributes.ts",
       "glitch-content.ts",
+      "glitch-variants.ts",
       "selection-keyboard.ts"
     ]
   },

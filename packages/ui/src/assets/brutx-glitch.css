@@ -1,0 +1,63 @@
+/* 仅在文字上叠加色差。按钮的 ::after 留给按压命中层，加载时 ::before 留给指示器。 */
+.brutx-glitch:not([aria-busy="true"])::before {
+    display: none;
+}
+
+.brutx-glitch.is-glitching:not([aria-busy="true"])::before {
+    --brutx-glitch-offset: 0.08em;
+    --brutx-glitch-x: var(--brutx-glitch-offset);
+    --brutx-glitch-y: 0px;
+    position: absolute;
+    inset: 0;
+    display: block;
+    box-sizing: border-box;
+    overflow: clip;
+    padding: inherit;
+    color: transparent;
+    text-shadow:
+        var(--brutx-glitch-x) var(--brutx-glitch-y) var(--brutal-destructive, #EF476F),
+        calc(-1 * var(--brutx-glitch-x)) calc(-1 * var(--brutx-glitch-y)) var(--brutal-info, #4A90D9);
+    content: attr(data-text) / '';
+    pointer-events: none;
+    animation: brutx-glitch-rows var(--glitch-duration) linear infinite alternate;
+}
+
+.brutx-glitch.glitch-button.is-glitching:not([aria-busy="true"])::before {
+    display: flex;
+    align-items: inherit;
+    justify-content: inherit;
+    text-align: center;
+}
+
+.brutx-glitch.glitch-vertical.is-glitching:not([aria-busy="true"])::before {
+    --brutx-glitch-x: 0px;
+    --brutx-glitch-y: var(--brutx-glitch-offset);
+    animation-name: brutx-glitch-columns;
+}
+
+.brutx-glitch.glitch-both.is-glitching:not([aria-busy="true"])::before {
+    --brutx-glitch-y: var(--brutx-glitch-offset);
+}
+
+@keyframes brutx-glitch-rows {
+    0% { clip-path: inset(20% 0 70%); }
+    25% { clip-path: inset(60% 0 22%); }
+    50% { clip-path: inset(40% 0 50%); }
+    75% { clip-path: inset(80% 0 5%); }
+    100% { clip-path: inset(5% 0 85%); }
+}
+
+@keyframes brutx-glitch-columns {
+    0% { clip-path: inset(0 70% 0 20%); }
+    25% { clip-path: inset(0 22% 0 60%); }
+    50% { clip-path: inset(0 50% 0 40%); }
+    75% { clip-path: inset(0 5% 0 80%); }
+    100% { clip-path: inset(0 85% 0 5%); }
+}
+
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+    .brutx-glitch.is-glitching:not([aria-busy="true"])::before {
+        display: none !important;
+        animation: none !important;
+    }
+}

@@ -1,5 +1,6 @@
 import { cva } from 'class-variance-authority'
 import { baseButtonVariants } from './shared-button-variants'
+import { glitchDirectionClasses, glitchSpeedClasses } from '@/lib/glitch-variants'
 import { FOCUS_RING_CLASSES } from '@/lib/utils'
 
 // asChild 的根节点由插槽提供，指示器随根节点排版并继承其前景色。
@@ -37,22 +38,12 @@ export const buttonVariants = cva(
             ...baseButtonVariants.variants,
             effect: {
                 none: '',
-                glitch: 'glitch-button relative',
+                glitch: 'brutx-glitch glitch-button relative',
             },
-            glitchSpeed: {
-                slow: '[--glitch-duration:800ms]',
-                medium: '[--glitch-duration:300ms]',
-                fast: '[--glitch-duration:100ms]',
-            },
-            glitchDirection: {
-                horizontal: 'glitch-horizontal',
-                vertical: 'glitch-vertical',
-                both: 'glitch-both',
-            },
+            glitchSpeed: glitchSpeedClasses,
+            glitchDirection: glitchDirectionClasses,
         },
-        // glitchSpeed/glitchDirection 不设无条件默认值：否则所有按钮（含 effect: 'none'）都会被
-        // 注入 glitch-horizontal / [--glitch-duration:...] 类造成 DOM 污染。
-        // 由 Button.vue 仅在 effect === 'glitch' 时透传这两个变体，普通按钮不再输出任何 glitch 类。
+        // 仅在启用故障效果时由 Button 提供速度和方向。
         defaultVariants: {
             ...baseButtonVariants.defaultVariants,
             effect: 'none',

@@ -454,7 +454,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/glitch-text/GlitchText.vue",
-            "line": 58
+            "line": 57
           },
           "origin": "declared",
           "nullable": false,
@@ -473,7 +473,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/glitch-text/GlitchText.vue",
-            "line": 59
+            "line": 58
           },
           "origin": "declared",
           "nullable": false,

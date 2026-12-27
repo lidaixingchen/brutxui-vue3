@@ -989,6 +989,13 @@
       "public": true
     },
     {
+      "id": "source:glitch-style",
+      "source": "src/assets/brutx-glitch.css",
+      "owner": "styles",
+      "layer": "runtime/helper",
+      "public": false
+    },
+    {
       "id": "source:styles",
       "source": "src/styles.css",
       "owner": "styles",

@@ -157,6 +157,7 @@ export const API_CONTRACT: ApiContract = {
         { id: 'source:plugin', source: 'src/plugin.ts', owner: 'plugin', layer: 'composite', public: true },
         { id: 'source:package-json', source: 'package.json', owner: 'package-metadata', layer: 'runtime/helper', public: false },
         { id: 'source:render-imperative', source: 'src/lib/render-imperative.ts', owner: 'overlay-host', layer: 'composite', public: true },
+        { id: 'source:glitch-style', source: 'src/assets/brutx-glitch.css', owner: 'styles', layer: 'runtime/helper', public: false },
         { id: 'source:styles', source: 'src/styles.css', owner: 'styles', layer: 'runtime/helper', public: true },
         { id: 'source:preflight', source: 'src/preflight.css', owner: 'styles', layer: 'runtime/helper', public: true },
     ],
