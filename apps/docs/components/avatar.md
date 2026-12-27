@@ -5,7 +5,7 @@ description: 头像组件，支持图片、回退文字以及多种形状和尺�
 
 # Avatar 头像
 
-新粗野主义风格的头像组件，用于显示用户头像图片，支持回退显示。包含 `Avatar`、`AvatarImage`、`AvatarFallback` 三个子组件，支持多种变体、尺寸、形状和状态指示。
+头像用粗边框区分图像和背景。图片缺失时显示姓名缩写或图标，也可以加上在线状态和工牌吊孔。
 
 ## 预览
 
@@ -20,61 +20,66 @@ description: 头像组件，支持图片、回退文字以及多种形状和尺�
 ## 用法
 
 ```vue
-<script setup>
-import { Avatar, AvatarImage, AvatarFallback } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { Avatar, AvatarImage, AvatarFallback } from 'brutx-ui-vue/avatar'
+
+const mark = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" fill="white"/><circle cx="12" cy="8" r="5"/><path d="M2 24a10 10 0 0 1 20 0"/></svg>'
+const portrait = 'data:image/svg+xml,' + encodeURIComponent(mark)
 </script>
 
 <template>
-    <Avatar size="default" shape="square">
-        <AvatarImage src="/avatar.jpg" alt="User avatar" />
-        <AvatarFallback>JD</AvatarFallback>
+    <Avatar size="lg" variant="accent">
+        <AvatarImage :src="portrait" alt="林青" />
+        <AvatarFallback>林青</AvatarFallback>
     </Avatar>
 </template>
 ```
 
 ### 回退行为
 
-当图片加载失败时，`AvatarFallback` 会自动显示：
+`AvatarFallback` 在图片加载中、地址为空、加载失败或图片被移除时显示。`delay-ms` 可延迟首次显示，省略或传入零时立即显示。文字建议使用一到两个字，较长内容会以省略号收尾。
 
 ```vue
-<script setup>
-import { Avatar, AvatarImage, AvatarFallback } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { Avatar, AvatarImage, AvatarFallback } from 'brutx-ui-vue/avatar'
+
+const portrait = ''
 </script>
 
 <template>
-    <Avatar>
-        <AvatarImage src="/broken-url.jpg" alt="User" />
-        <AvatarFallback>JD</AvatarFallback>
+    <Avatar variant="secondary">
+        <AvatarImage :src="portrait" alt="林青" />
+        <AvatarFallback :delay-ms="0">林青</AvatarFallback>
     </Avatar>
 </template>
 ```
 
 ### 状态指示
 
-头像末端下方的状态标记同时使用主题状态色和图形符号。在线为勾号，离线为短横，忙碌为叉号。`status="none"`（默认）时隐藏标记。
+状态标识位于下方的行末侧。文字方向为 RTL 时会移到左下角。
 
-| 状态 | 颜色 | 说明 |
+| 状态 | 图形 | 含义 |
 | --- | --- | --- |
-| `online` | `bg-brutal-success` | 在线（绿色） |
-| `offline` | `bg-brutal-muted` | 离线（灰色） |
-| `busy` | `bg-brutal-destructive` | 忙碌（红色） |
-| `none` | — | 不渲染（默认） |
+| `online` | ✓ | 在线 |
+| `offline` | − | 离线 |
+| `busy` | × | 忙碌 |
+| `none` | — | 隐藏标识，默认值 |
 
 ```vue
-<script setup>
-import { Avatar, AvatarFallback } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { Avatar, AvatarFallback } from 'brutx-ui-vue/avatar'
+
+const people = [
+    { name: '林青', status: 'online' },
+    { name: '江禾', status: 'offline' },
+    { name: '陆遥', status: 'busy' },
+] as const
 </script>
 
 <template>
     <div class="flex flex-wrap items-center gap-4">
-        <Avatar size="lg" status="online">
-            <AvatarFallback>JD</AvatarFallback>
-        </Avatar>
-        <Avatar size="lg" status="offline">
-            <AvatarFallback>JD</AvatarFallback>
-        </Avatar>
-        <Avatar size="lg" status="busy">
-            <AvatarFallback>JD</AvatarFallback>
+        <Avatar v-for="person in people" :key="person.name" :status="person.status" lanyard>
+            <AvatarFallback>{{ person.name }}</AvatarFallback>
         </Avatar>
     </div>
 </template>
@@ -92,23 +97,16 @@ import { Avatar, AvatarFallback } from 'brutx-ui-vue'
 | `accent` | `bg-brutal-accent/20` | `bg-brutal-accent` |
 
 ```vue
-<script setup>
-import { Avatar, AvatarFallback } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { Avatar, AvatarFallback } from 'brutx-ui-vue/avatar'
+
+const variants = ['default', 'primary', 'secondary', 'accent'] as const
 </script>
 
 <template>
     <div class="flex flex-wrap items-center gap-4">
-        <Avatar size="lg" variant="default">
-            <AvatarFallback>JD</AvatarFallback>
-        </Avatar>
-        <Avatar size="lg" variant="primary">
-            <AvatarFallback>JD</AvatarFallback>
-        </Avatar>
-        <Avatar size="lg" variant="secondary">
-            <AvatarFallback>JD</AvatarFallback>
-        </Avatar>
-        <Avatar size="lg" variant="accent">
-            <AvatarFallback>JD</AvatarFallback>
+        <Avatar v-for="variant in variants" :key="variant" :variant="variant" size="lg">
+            <AvatarFallback>林青</AvatarFallback>
         </Avatar>
     </div>
 </template>
@@ -116,12 +114,14 @@ import { Avatar, AvatarFallback } from 'brutx-ui-vue'
 
 ## 尺寸
 
-| 尺寸 | 大小 |
+尺寸决定头像方框的边长。吊孔在上方、状态标识在下方和行末侧占用额外空间。排列多个头像时，请让外框参与布局。
+
+| 尺寸 | 边长 |
 | --- | --- |
-| `sm` | `h-8 w-8`（32px） |
-| `default` | `h-10 w-10`（40px） |
-| `lg` | `h-14 w-14`（56px） |
-| `xl` | `h-20 w-20`（80px） |
+| `sm` | 2 rem |
+| `default` | 2.5 rem |
+| `lg` | 3.5 rem |
+| `xl` | 5 rem |
 
 ### 形状
 
@@ -131,13 +131,13 @@ import { Avatar, AvatarFallback } from 'brutx-ui-vue'
 | `rounded` | 使用 `--brutal-radius` 令牌 |
 
 ```vue
-<script setup>
-import { Avatar, AvatarFallback } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { Avatar, AvatarFallback } from 'brutx-ui-vue/avatar'
 </script>
 
 <template>
     <Avatar size="lg" shape="rounded" class="[--brutal-radius:--spacing(2)]">
-        <AvatarFallback>JD</AvatarFallback>
+        <AvatarFallback>林青</AvatarFallback>
     </Avatar>
 </template>
 ```
@@ -163,8 +163,5 @@ import { Avatar, AvatarFallback } from 'brutx-ui-vue'
 
 ## 可访问性
 
-- **ARIA 属性**：状态圆点使用 `role="status"`（live region），其内 `sr-only` 文本承载状态标签；状态或语言切换时文本更新会被屏幕阅读器播报
-- **国际化**：状态标签通过 i18n 提供本地化文本：
-  - `online` → "在线"
-  - `offline` → "离线"
-  - `busy` → "忙碌"
+- 头像单独传达身份时，用 `alt` 提供姓名。如果旁边已有姓名，可以传入 `alt=""`，并给回退缩写设置 `aria-hidden="true"`。
+- 状态标识结合图形和颜色。`role="status"` 中的本地化文本随状态更新。

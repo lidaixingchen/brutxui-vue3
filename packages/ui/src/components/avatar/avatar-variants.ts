@@ -10,8 +10,14 @@ const avatarColorVariants = {
     accent: 'bg-brutal-accent/20',
 }
 
+export const avatarFrameVariants = cva('relative inline-flex shrink-0 flex-col items-center align-middle', {
+    variants: {
+        status: { true: 'pe-2 pb-2.5' },
+    },
+})
+
 export const avatarVariants = cva(
-    ['relative flex shrink-0 overflow-hidden', 'border-3 border-brutal'],
+    ['@container/avatar relative flex shrink-0 overflow-hidden', 'border-3 border-brutal'],
     {
         variants: {
             variant: avatarColorVariants,
@@ -44,7 +50,12 @@ const avatarFallbackColorVariants = {
 }
 
 export const avatarFallbackVariants = cva(
-    ['flex h-full w-full items-center justify-center font-bold'],
+    [
+        'block h-full w-full min-w-0 content-center truncate text-center font-bold',
+        'has-[*]:flex items-center justify-center',
+        // 每个全宽字符占半个内容框，扣除半格供字间距和边缘留白使用。
+        'text-[length:min(var(--text-xl),calc(50cqi-var(--spacing)/2))] leading-none',
+    ],
     {
         variants: {
             variant: avatarFallbackColorVariants,

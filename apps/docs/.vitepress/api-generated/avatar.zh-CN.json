@@ -63,7 +63,7 @@
             ],
             "references": []
           },
-          "description": "设置头像容器及其内容的尺寸。",
+          "description": "头像方框尺寸。状态标识和吊孔会在方框外侧预留空间。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/avatar/Avatar.vue",
@@ -142,7 +142,7 @@
               }
             ]
           },
-          "description": "设置头像右下角的状态指示点；none 时不显示状态点。",
+          "description": "在头像下方的行末侧显示带图形的状态标识。none 隐藏标识。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/avatar/Avatar.vue",
@@ -177,7 +177,7 @@
             ],
             "references": []
           },
-          "description": "显示顶部吊孔装饰；该装饰层从无障碍树中隐藏。",
+          "description": "在顶部显示装饰性吊孔，辅助技术会跳过它。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/avatar/Avatar.vue",

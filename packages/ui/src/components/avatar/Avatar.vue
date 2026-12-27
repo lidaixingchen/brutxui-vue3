@@ -5,7 +5,7 @@ import { Check, Minus, X } from '@lucide/vue'
 import { type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 import { useLocale } from '@/composables/useLocale'
-import { avatarVariants } from './avatar-variants'
+import { avatarFrameVariants, avatarVariants } from './avatar-variants'
 import { avatarKey } from './avatar-key'
 
 type AvatarVariantProps = VariantProps<typeof avatarVariants>
@@ -53,6 +53,8 @@ const statusLabel = computed(() => {
     return t(statusLocaleKeyMap[status])
 })
 
+const frameClasses = computed(() => cn(avatarFrameVariants({ status: props.status !== 'none' })))
+
 const classes = computed(() =>
     cn(
         avatarVariants({
@@ -79,12 +81,12 @@ provide(avatarKey, {
 </script>
 
 <template>
-    <span class="relative inline-block">
+    <span :class="frameClasses">
         <!-- 工牌吊孔：顶部圆环挂孔（纯装饰层） -->
         <span
             v-if="lanyard"
             aria-hidden="true"
-            class="absolute left-1/2 -translate-x-1/2 top-1 z-10 block size-2.5 rounded-full border-3 border-brutal bg-brutal-bg"
+            class="relative z-10 -mb-1 block size-2.5 shrink-0 rounded-full border-3 border-brutal bg-brutal-bg"
         />
         <AvatarRoot :class="classes">
             <slot />

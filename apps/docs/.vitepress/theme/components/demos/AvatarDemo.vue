@@ -1,99 +1,70 @@
 <script setup lang="ts">
-import { Avatar, AvatarFallback, AvatarImage } from 'brutx-ui-vue'
+import { computed, ref } from 'vue'
+import { withBase } from 'vitepress'
+import { Avatar, AvatarFallback, AvatarImage, Button } from 'brutx-ui-vue'
+import { useI18n } from '@/theme/lib/i18n'
+
+const { text } = useI18n()
+const logo = withBase('/favicon.svg')
+const showLogo = ref(true)
+const sizes = ['sm', 'default', 'lg', 'xl'] as const
+const variants = ['default', 'primary', 'secondary', 'accent'] as const
+const people = computed(() => [
+    { name: text('林青', 'Lin Qing'), initials: text('林青', 'LQ'), presence: 'online', label: text('在线', 'Online') },
+    { name: text('江禾', 'Jiang He'), initials: text('江禾', 'JH'), presence: 'offline', label: text('离线', 'Offline') },
+    { name: text('陆遥', 'Lu Yao'), initials: text('陆遥', 'LY'), presence: 'busy', label: text('忙碌', 'Busy') },
+] as const)
 </script>
 
 <template>
-    <div class="w-fit min-w-0 max-w-full space-y-6 [--brutal-radius:--spacing(2)]">
-        <div class="space-y-2">
-            <p class="text-sm font-bold tracking-wide">尺寸</p>
+    <div class="w-full min-w-0 space-y-6 wrap-anywhere [--brutal-radius:--spacing(2)]">
+        <div class="space-y-3">
+            <h3 class="text-sm font-black">{{ text('图像与回退文字', 'Image and fallback') }}</h3>
             <div class="flex flex-wrap items-center gap-4">
-                <Avatar size="sm">
-                    <AvatarFallback>小</AvatarFallback>
+                <Avatar size="xl" variant="accent" shape="rounded">
+                    <AvatarImage v-if="showLogo" :src="logo" alt="BrutxUI" />
+                    <AvatarFallback>BX</AvatarFallback>
                 </Avatar>
-                <Avatar size="default">
-                    <AvatarFallback>默认</AvatarFallback>
-                </Avatar>
-                <Avatar size="lg">
-                    <AvatarFallback>大</AvatarFallback>
-                </Avatar>
-                <Avatar size="xl">
-                    <AvatarFallback>特大</AvatarFallback>
-                </Avatar>
+                <Button type="button" variant="outline" size="sm" @click="showLogo = !showLogo">
+                    {{ showLogo ? text('移除图片', 'Remove image') : text('恢复图片', 'Restore image') }}
+                </Button>
             </div>
         </div>
-
-        <div class="space-y-2">
-            <p class="text-sm font-bold tracking-wide">形状</p>
-            <div class="flex flex-wrap items-center gap-4">
-                <Avatar size="lg" shape="square">
-                    <AvatarFallback>方形</AvatarFallback>
-                </Avatar>
-                <Avatar size="lg" shape="rounded">
-                    <AvatarFallback>圆角</AvatarFallback>
-                </Avatar>
+        <div class="space-y-3">
+            <h3 class="text-sm font-black">{{ text('尺寸', 'Sizes') }}</h3>
+            <div class="flex flex-wrap items-end gap-4">
+                <div v-for="size in sizes" :key="size" class="grid justify-items-center gap-2">
+                    <Avatar :size="size">
+                        <AvatarFallback>{{ text('林青', 'LQ') }}</AvatarFallback>
+                    </Avatar>
+                    <span class="font-mono text-xs font-bold">{{ size }}</span>
+                </div>
             </div>
         </div>
-
-        <div class="space-y-2">
-            <p class="text-sm font-bold tracking-wide">带图片</p>
-            <div class="flex flex-wrap items-center gap-4">
-                <Avatar size="lg">
-                    <AvatarImage src="https://i.pravatar.cc/150?img=32" alt="用户头像" />
-                    <AvatarFallback>用户</AvatarFallback>
-                </Avatar>
-                <Avatar size="lg" shape="rounded">
-                    <AvatarImage src="https://i.pravatar.cc/150?img=44" alt="用户头像" />
-                    <AvatarFallback>用户</AvatarFallback>
-                </Avatar>
+        <div class="space-y-3">
+            <h3 class="text-sm font-black">{{ text('配色与形状', 'Colors and shapes') }}</h3>
+            <div class="flex flex-wrap items-start gap-4">
+                <div v-for="variant in variants" :key="variant" class="grid justify-items-center gap-2">
+                    <Avatar :variant="variant" size="lg" :shape="variant === 'secondary' || variant === 'accent' ? 'rounded' : 'square'">
+                        <AvatarFallback>{{ text('陆遥', 'LY') }}</AvatarFallback>
+                    </Avatar>
+                    <span class="font-mono text-xs font-bold">{{ variant }}</span>
+                </div>
             </div>
         </div>
-
-        <div class="space-y-2">
-            <p class="text-sm font-bold tracking-wide">变体</p>
-            <div class="flex flex-wrap items-center gap-4">
-                <Avatar size="lg" variant="default">
-                    <AvatarFallback>默</AvatarFallback>
-                </Avatar>
-                <Avatar size="lg" variant="primary">
-                    <AvatarFallback>主</AvatarFallback>
-                </Avatar>
-                <Avatar size="lg" variant="secondary">
-                    <AvatarFallback>次</AvatarFallback>
-                </Avatar>
-                <Avatar size="lg" variant="accent">
-                    <AvatarFallback>强</AvatarFallback>
-                </Avatar>
-            </div>
-        </div>
-
-        <div class="space-y-2">
-            <p class="text-sm font-bold tracking-wide">状态</p>
-            <div class="flex flex-wrap items-center gap-4">
-                <Avatar size="lg" status="online">
-                    <AvatarFallback>在</AvatarFallback>
-                </Avatar>
-                <Avatar size="lg" status="offline">
-                    <AvatarFallback>离</AvatarFallback>
-                </Avatar>
-                <Avatar size="lg" status="busy">
-                    <AvatarFallback>忙</AvatarFallback>
-                </Avatar>
-                <Avatar size="lg" status="none">
-                    <AvatarFallback>无</AvatarFallback>
-                </Avatar>
-            </div>
-        </div>
-
-        <div class="flex flex-col gap-3">
-            <p class="text-sm font-bold text-brutal-muted-foreground">工牌吊孔（lanyard）</p>
-            <div class="flex flex-wrap items-center gap-4">
-                <Avatar size="lg" lanyard>
-                    <AvatarFallback>工</AvatarFallback>
-                </Avatar>
-                <Avatar size="lg" lanyard status="online">
-                    <AvatarFallback>班</AvatarFallback>
-                </Avatar>
-            </div>
+        <div class="space-y-3">
+            <h3 class="text-sm font-black">{{ text('状态与工牌吊孔', 'Presence and lanyards') }}</h3>
+            <ul class="flex flex-wrap gap-5">
+                <li v-for="person in people" :key="person.presence" class="flex min-w-0 items-center gap-3">
+                    <Avatar lanyard size="lg" :status="person.presence">
+                        <AvatarFallback aria-hidden="true">{{ person.initials }}</AvatarFallback>
+                    </Avatar>
+                    <span class="grid min-w-0 gap-1 text-sm font-bold">
+                        {{ person.name }}
+                        <span class="text-xs text-brutal-muted-foreground" aria-hidden="true">{{ person.label }}</span>
+                    </span>
+                </li>
+            </ul>
         </div>
     </div>
 </template>

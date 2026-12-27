@@ -6,7 +6,7 @@ translated: true
 
 # Avatar
 
-Neo-brutalist avatar component for displaying user profile images with fallback support. Includes `Avatar`, `AvatarImage`, and `AvatarFallback` sub-components, supporting multiple variants, sizes, shapes, and status indicators.
+A bold outline separates the avatar from the page. Show initials or an icon while the image is unavailable, and optionally add a presence marker or lanyard.
 
 ## Demo
 
@@ -21,61 +21,66 @@ Neo-brutalist avatar component for displaying user profile images with fallback 
 ## Usage
 
 ```vue
-<script setup>
-import { Avatar, AvatarImage, AvatarFallback } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { Avatar, AvatarImage, AvatarFallback } from 'brutx-ui-vue/avatar'
+
+const mark = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" fill="white"/><circle cx="12" cy="8" r="5"/><path d="M2 24a10 10 0 0 1 20 0"/></svg>'
+const portrait = 'data:image/svg+xml,' + encodeURIComponent(mark)
 </script>
 
 <template>
-    <Avatar size="default" shape="square">
-        <AvatarImage src="/avatar.jpg" alt="User avatar" />
-        <AvatarFallback>JD</AvatarFallback>
+    <Avatar size="lg" variant="accent">
+        <AvatarImage :src="portrait" alt="Lin Qing" />
+        <AvatarFallback>LQ</AvatarFallback>
     </Avatar>
 </template>
 ```
 
 ### Fallback Behavior
 
-When the image fails to load, `AvatarFallback` is automatically displayed:
+`AvatarFallback` appears while the image loads, when its URL is empty, on error or after removal. Set `delay-ms` to delay the first appearance. Omit it or pass zero for immediate display. Prefer one or two initials. Longer text ends in an ellipsis.
 
 ```vue
-<script setup>
-import { Avatar, AvatarImage, AvatarFallback } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { Avatar, AvatarImage, AvatarFallback } from 'brutx-ui-vue/avatar'
+
+const portrait = ''
 </script>
 
 <template>
-    <Avatar>
-        <AvatarImage src="/broken-url.jpg" alt="User" />
-        <AvatarFallback>JD</AvatarFallback>
+    <Avatar variant="secondary">
+        <AvatarImage :src="portrait" alt="Lin Qing" />
+        <AvatarFallback :delay-ms="0">LQ</AvatarFallback>
     </Avatar>
 </template>
 ```
 
 ### Status Indicator
 
-The status marker at the bottom end of the avatar uses a theme color and a distinct glyph. A check marks online, a dash marks offline, and a cross marks busy. Set `status="none"` (default) to hide the marker.
+The status marker sits at the bottom inline end and moves to the lower left in RTL layouts.
 
-| Status | Color | Description |
+| Status | Symbol | Meaning |
 | --- | --- | --- |
-| `online` | `bg-brutal-success` | Online (green) |
-| `offline` | `bg-brutal-muted` | Offline (gray) |
-| `busy` | `bg-brutal-destructive` | Busy (red) |
-| `none` | — | Not rendered (default) |
+| `online` | ✓ | Online |
+| `offline` | − | Offline |
+| `busy` | × | Busy |
+| `none` | — | Hidden by default |
 
 ```vue
-<script setup>
-import { Avatar, AvatarFallback } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { Avatar, AvatarFallback } from 'brutx-ui-vue/avatar'
+
+const people = [
+    { name: 'LQ', status: 'online' },
+    { name: 'JH', status: 'offline' },
+    { name: 'LY', status: 'busy' },
+] as const
 </script>
 
 <template>
     <div class="flex flex-wrap items-center gap-4">
-        <Avatar size="lg" status="online">
-            <AvatarFallback>JD</AvatarFallback>
-        </Avatar>
-        <Avatar size="lg" status="offline">
-            <AvatarFallback>JD</AvatarFallback>
-        </Avatar>
-        <Avatar size="lg" status="busy">
-            <AvatarFallback>JD</AvatarFallback>
+        <Avatar v-for="person in people" :key="person.name" :status="person.status" lanyard>
+            <AvatarFallback>{{ person.name }}</AvatarFallback>
         </Avatar>
     </div>
 </template>
@@ -93,23 +98,16 @@ Controls the background color of the avatar root container and `AvatarFallback`,
 | `accent` | `bg-brutal-accent/20` | `bg-brutal-accent` |
 
 ```vue
-<script setup>
-import { Avatar, AvatarFallback } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { Avatar, AvatarFallback } from 'brutx-ui-vue/avatar'
+
+const variants = ['default', 'primary', 'secondary', 'accent'] as const
 </script>
 
 <template>
     <div class="flex flex-wrap items-center gap-4">
-        <Avatar size="lg" variant="default">
-            <AvatarFallback>JD</AvatarFallback>
-        </Avatar>
-        <Avatar size="lg" variant="primary">
-            <AvatarFallback>JD</AvatarFallback>
-        </Avatar>
-        <Avatar size="lg" variant="secondary">
-            <AvatarFallback>JD</AvatarFallback>
-        </Avatar>
-        <Avatar size="lg" variant="accent">
-            <AvatarFallback>JD</AvatarFallback>
+        <Avatar v-for="variant in variants" :key="variant" :variant="variant" size="lg">
+            <AvatarFallback>LQ</AvatarFallback>
         </Avatar>
     </div>
 </template>
@@ -117,12 +115,14 @@ import { Avatar, AvatarFallback } from 'brutx-ui-vue'
 
 ## Sizes
 
-| Size | Dimensions |
+Size controls the side length of the avatar face. The lanyard uses space above it, and the status marker needs space below and at the inline end. Let the full frame take part in the layout.
+
+| Size | Side length |
 | --- | --- |
-| `sm` | `h-8 w-8` (32px) |
-| `default` | `h-10 w-10` (40px) |
-| `lg` | `h-14 w-14` (56px) |
-| `xl` | `h-20 w-20` (80px) |
+| `sm` | 2 rem |
+| `default` | 2.5 rem |
+| `lg` | 3.5 rem |
+| `xl` | 5 rem |
 
 ### Shapes
 
@@ -132,13 +132,13 @@ import { Avatar, AvatarFallback } from 'brutx-ui-vue'
 | `rounded` | Uses the `--brutal-radius` token |
 
 ```vue
-<script setup>
-import { Avatar, AvatarFallback } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { Avatar, AvatarFallback } from 'brutx-ui-vue/avatar'
 </script>
 
 <template>
     <Avatar size="lg" shape="rounded" class="[--brutal-radius:--spacing(2)]">
-        <AvatarFallback>JD</AvatarFallback>
+        <AvatarFallback>LQ</AvatarFallback>
     </Avatar>
 </template>
 ```
@@ -163,8 +163,5 @@ import { Avatar, AvatarFallback } from 'brutx-ui-vue'
 
 ## Accessibility
 
-- **ARIA Attributes**: The status dot uses `role="status"` (a live region) with an inner `sr-only` text carrying the status label; label changes on status or language switches are announced by screen readers
-- **Internationalization**: Status labels provide localized text via i18n:
-  - `online` -> "Online"
-  - `offline` -> "Offline"
-  - `busy` -> "Busy"
+- Use `alt` to identify a person when only the image conveys their identity. If the name is next to the avatar, use `alt=""` and hide duplicate initials with `aria-hidden="true"`.
+- Each presence marker combines a shape with color. Localized text inside `role="status"` updates when the status changes.

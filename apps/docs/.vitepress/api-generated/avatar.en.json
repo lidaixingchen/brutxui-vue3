@@ -63,7 +63,7 @@
             ],
             "references": []
           },
-          "description": "Sets the size of the avatar container and its content.",
+          "description": "Size of the avatar face. The frame reserves extra space for a status marker and lanyard.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/avatar/Avatar.vue",
@@ -142,7 +142,7 @@
               }
             ]
           },
-          "description": "Sets the status indicator at the avatar’s lower-right corner; none hides the indicator.",
+          "description": "Shows a status symbol at the lower inline end. Use none to hide it.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/avatar/Avatar.vue",
@@ -177,7 +177,7 @@
             ],
             "references": []
           },
-          "description": "Shows a decorative lanyard grommet at the top; the decoration is hidden from the accessibility tree.",
+          "description": "Adds a decorative lanyard hole at the top. Assistive technology skips it.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/avatar/Avatar.vue",

@@ -10,10 +10,10 @@ const content = {
         Avatar: {
             props: describe({
                 variant: ['设置头像回退内容的颜色变体。', 'Sets the color variant used by the avatar fallback content.'],
-                size: ['设置头像容器及其内容的尺寸。', 'Sets the size of the avatar container and its content.'],
+                size: ['头像方框尺寸。状态标识和吊孔会在方框外侧预留空间。', 'Size of the avatar face. The frame reserves extra space for a status marker and lanyard.'],
                 shape: ['设置头像容器为方形或圆角形状。', 'Sets the avatar container to a square or rounded shape.'],
-                status: ['设置头像右下角的状态指示点；none 时不显示状态点。', 'Sets the status indicator at the avatar’s lower-right corner; none hides the indicator.'],
-                lanyard: ['显示顶部吊孔装饰；该装饰层从无障碍树中隐藏。', 'Shows a decorative lanyard grommet at the top; the decoration is hidden from the accessibility tree.'],
+                status: ['在头像下方的行末侧显示带图形的状态标识。none 隐藏标识。', 'Shows a status symbol at the lower inline end. Use none to hide it.'],
+                lanyard: ['在顶部显示装饰性吊孔，辅助技术会跳过它。', 'Adds a decorative lanyard hole at the top. Assistive technology skips it.'],
                 class: ['追加到头像根容器的 CSS 类。', 'CSS classes added to the avatar root container.'],
             }),
             slots: describe({ default: ['组合 AvatarImage 与 AvatarFallback 子组件。', 'Composes the AvatarImage and AvatarFallback subcomponents.'] }),
