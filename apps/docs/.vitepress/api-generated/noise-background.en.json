@@ -26,7 +26,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/noise-background/NoiseBackground.vue",
-            "line": 13
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -54,19 +54,19 @@
             "literals": [],
             "references": []
           },
-          "description": "The base noise frequency; animation varies around this value when enabled.",
+          "description": "Base frequency, with a minimum of zero. Animated textures vary around this value.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/noise-background/NoiseBackground.vue",
-            "line": 15
+            "line": 23
           },
           "origin": "declared",
           "required": false,
           "nullable": false,
           "default": {
             "declaration": {
-              "kind": "value",
-              "text": "0.65",
+              "kind": "expression",
+              "text": "DEFAULT_FREQUENCY",
               "source": {
                 "file": "packages/ui/src/components/noise-background/NoiseBackground.vue"
               }
@@ -86,19 +86,19 @@
             "literals": [],
             "references": []
           },
-          "description": "The number of SVG noise octaves; more octaves produce more complex texture.",
+          "description": "Number of SVG noise octaves, truncated to a whole number with a minimum of one.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/noise-background/NoiseBackground.vue",
-            "line": 17
+            "line": 25
           },
           "origin": "declared",
           "required": false,
           "nullable": false,
           "default": {
             "declaration": {
-              "kind": "value",
-              "text": "3",
+              "kind": "expression",
+              "text": "DEFAULT_OCTAVES",
               "source": {
                 "file": "packages/ui/src/components/noise-background/NoiseBackground.vue"
               }
@@ -118,19 +118,19 @@
             "literals": [],
             "references": []
           },
-          "description": "The opacity of the rendered noise rectangle.",
+          "description": "Texture opacity from 0 to 1. A fully transparent texture pauses animation.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/noise-background/NoiseBackground.vue",
-            "line": 19
+            "line": 27
           },
           "origin": "declared",
           "required": false,
           "nullable": false,
           "default": {
             "declaration": {
-              "kind": "value",
-              "text": "0.5",
+              "kind": "expression",
+              "text": "DEFAULT_OPACITY",
               "source": {
                 "file": "packages/ui/src/components/noise-background/NoiseBackground.vue"
               }
@@ -153,11 +153,11 @@
             ],
             "references": []
           },
-          "description": "Animates the base frequency periodically. With reduced-motion enabled, animation stops while the static texture remains.",
+          "description": "Animates the texture while visible. Offscreen, in background tabs, or with reduced motion, the texture stays still.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/noise-background/NoiseBackground.vue",
-            "line": 21
+            "line": 29
           },
           "origin": "declared",
           "required": false,
@@ -189,7 +189,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/noise-background/NoiseBackground.vue",
-            "line": 23
+            "line": 31
           },
           "origin": "declared",
           "required": false,
@@ -217,11 +217,11 @@
             "literals": [],
             "references": []
           },
-          "description": "The range over which the base frequency varies during animation.",
+          "description": "Absolute amplitude, capped at the base frequency. A value of zero keeps the texture still.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/noise-background/NoiseBackground.vue",
-            "line": 25
+            "line": 33
           },
           "origin": "declared",
           "required": false,
@@ -255,11 +255,11 @@
             ],
             "references": []
           },
-          "description": "The background container corner style: none, default, large, or fully rounded.",
+          "description": "The texture follows the corner radius. Slot content and focus rings can extend past the edges.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/noise-background/NoiseBackground.vue",
-            "line": 27
+            "line": 35
           },
           "origin": "declared",
           "required": false,
@@ -291,7 +291,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/noise-background/NoiseBackground.vue",
-            "line": 29
+            "line": 37
           },
           "origin": "declared",
           "required": false,
@@ -307,6 +307,126 @@
             "resolution": {
               "kind": "resolved",
               "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Anoise_2Dbackground_2FNoiseBackground-props-dir",
+          "name": "dir",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Sets the text direction of the root element, such as ltr, rtl, or auto.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/noise-background/NoiseBackground.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Anoise_2Dbackground_2FNoiseBackground-props-id",
+          "name": "id",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "The root element’s DOM ID, used by label references, selectors, and fragment links.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/noise-background/NoiseBackground.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Anoise_2Dbackground_2FNoiseBackground-props-lang",
+          "name": "lang",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Identifies the language of the root content for screen-reader pronunciation and browser text processing.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/noise-background/NoiseBackground.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Anoise_2Dbackground_2FNoiseBackground-props-aria_2Ddescribedby",
+          "name": "aria-describedby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Lists space-separated IDs of elements that provide a supplementary description for the root.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/noise-background/NoiseBackground.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Anoise_2Dbackground_2FNoiseBackground-props-aria_2Dhidden",
+          "name": "aria-hidden",
+          "kind": "props",
+          "type": {
+            "text": "Booleanish | undefined",
+            "literals": [
+              "\"false\"",
+              "\"true\"",
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "Controls whether the element and descendants are hidden from the accessibility tree, without changing visual display or keyboard focus.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/noise-background/NoiseBackground.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
             }
           }
         },

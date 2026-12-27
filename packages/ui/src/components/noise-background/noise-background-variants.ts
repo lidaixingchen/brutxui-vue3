@@ -2,7 +2,7 @@ import { cva } from 'class-variance-authority'
 
 export const noiseBackgroundVariants = cva(
     [
-        'relative overflow-hidden',
+        'relative isolate min-w-0',
     ],
     {
         variants: {

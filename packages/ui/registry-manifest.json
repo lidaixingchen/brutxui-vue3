@@ -1009,7 +1009,9 @@
     ],
     "directives": [],
     "lib": [
-      "env.ts"
+      "env.ts",
+      "motion-visibility.ts",
+      "native-element-attributes.ts"
     ]
   },
   "number-input": {

@@ -1,3 +1,4 @@
+import { nextTick } from 'vue'
 import { mount } from '@vue/test-utils'
 import NoiseBackground from './NoiseBackground.vue'
 
@@ -123,13 +124,74 @@ describe('NoiseBackground', () => {
         expect(turbulence.attributes('baseFrequency') ?? turbulence.attributes('basefrequency')).toBe('0.5')
     })
 
-    it('renders content with relative z-10', () => {
+    it('纹理层单独裁切并在容器内隔离内容层级', () => {
         wrapper = mount(NoiseBackground, {
             slots: {
                 default: '<p>Test</p>',
             },
         })
-        const contentWrapper = wrapper.find('.relative.z-10')
-        expect(contentWrapper.exists()).toBe(true)
+        expect(wrapper.classes()).toContain('isolate')
+        expect(wrapper.classes()).not.toContain('overflow-hidden')
+        expect(wrapper.get('svg').classes()).toEqual(expect.arrayContaining(['rounded-[inherit]', 'overflow-hidden']))
+        expect(wrapper.get('p').element.parentElement?.classList.contains('relative')).toBe(true)
+    })
+
+    it('将静态和动态参数归一到 SVG 支持的范围', async () => {
+        wrapper = mount(NoiseBackground, {
+            props: { frequency: -1, octaves: 2.9, opacity: 1.3 },
+        })
+        const filter = wrapper.get('feTurbulence')
+        const rect = wrapper.get('rect')
+        expect(filter.attributes('baseFrequency')).toBe('0')
+        expect(filter.attributes('numOctaves')).toBe('2')
+        expect(rect.attributes('opacity')).toBe('1')
+        await wrapper.setProps({ frequency: Infinity, octaves: NaN, opacity: -1 })
+        expect(filter.attributes('baseFrequency')).toBe('0.65')
+        expect(filter.attributes('numOctaves')).toBe('3')
+        expect(rect.attributes('opacity')).toBe('0')
+    })
+
+    it('振幅随基础频率收敛，静止和透明的纹理释放动画帧', async () => {
+        const frames = new Map<number, FrameRequestCallback>()
+        let handle = 0
+        vi.stubGlobal('IntersectionObserver', undefined)
+        vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+            frames.set(handle, callback)
+            return handle++
+        })
+        vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id))
+        const step = (now: number) => {
+            const [id, callback] = [...frames][0]
+            frames.delete(id)
+            callback(now)
+        }
+        try {
+            wrapper = mount(NoiseBackground, {
+                props: { animated: true, frequency: 0.02, animationRange: 0.4, animationDuration: 1 },
+            })
+            await nextTick()
+            const filter = wrapper.get('feTurbulence')
+            expect(frames.size).toBe(1)
+            await wrapper.setProps({ opacity: 0 })
+            expect(frames.size).toBe(0)
+            await wrapper.setProps({ opacity: 0.5 })
+            step(0)
+            step(250)
+            expect(Number(filter.attributes('baseFrequency'))).toBeCloseTo(0.04)
+            step(750)
+            expect(Number(filter.attributes('baseFrequency'))).toBeCloseTo(0)
+            await wrapper.setProps({ animationRange: 0 })
+            expect(frames.size).toBe(0)
+            expect(filter.attributes('baseFrequency')).toBe('0.02')
+            await wrapper.setProps({ animationRange: 0.1, animationDuration: NaN })
+            expect(frames.size).toBe(0)
+            await wrapper.setProps({ animationDuration: 1 })
+            expect(frames.size).toBe(1)
+            wrapper.unmount()
+            wrapper = null
+            expect(frames.size).toBe(0)
+        } finally {
+            vi.unstubAllGlobals()
+        }
     })
 })

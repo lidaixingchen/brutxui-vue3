@@ -26,7 +26,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/noise-background/NoiseBackground.vue",
-            "line": 13
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -54,19 +54,19 @@
             "literals": [],
             "references": []
           },
-          "description": "噪声的基础频率；启用动画时围绕该值周期性变化。",
+          "description": "噪点基础频率，最小为 0。启用动画时围绕此值变化。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/noise-background/NoiseBackground.vue",
-            "line": 15
+            "line": 23
           },
           "origin": "declared",
           "required": false,
           "nullable": false,
           "default": {
             "declaration": {
-              "kind": "value",
-              "text": "0.65",
+              "kind": "expression",
+              "text": "DEFAULT_FREQUENCY",
               "source": {
                 "file": "packages/ui/src/components/noise-background/NoiseBackground.vue"
               }
@@ -86,19 +86,19 @@
             "literals": [],
             "references": []
           },
-          "description": "SVG 噪声细节层数，层数越多纹理越复杂。",
+          "description": "SVG 纹理的细节层数，取整数部分且至少为 1。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/noise-background/NoiseBackground.vue",
-            "line": 17
+            "line": 25
           },
           "origin": "declared",
           "required": false,
           "nullable": false,
           "default": {
             "declaration": {
-              "kind": "value",
-              "text": "3",
+              "kind": "expression",
+              "text": "DEFAULT_OCTAVES",
               "source": {
                 "file": "packages/ui/src/components/noise-background/NoiseBackground.vue"
               }
@@ -118,19 +118,19 @@
             "literals": [],
             "references": []
           },
-          "description": "背景噪点矩形的透明度。",
+          "description": "纹理不透明度，范围为 0 到 1。完全透明时暂停动画。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/noise-background/NoiseBackground.vue",
-            "line": 19
+            "line": 27
           },
           "origin": "declared",
           "required": false,
           "nullable": false,
           "default": {
             "declaration": {
-              "kind": "value",
-              "text": "0.5",
+              "kind": "expression",
+              "text": "DEFAULT_OPACITY",
               "source": {
                 "file": "packages/ui/src/components/noise-background/NoiseBackground.vue"
               }
@@ -153,11 +153,11 @@
             ],
             "references": []
           },
-          "description": "启用基础频率的周期性动画；系统减少动态效果时暂停动画但保留静态纹理。",
+          "description": "让纹理周期性变化。移出视口、切到后台或系统偏好减少动态效果时保留静态纹理。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/noise-background/NoiseBackground.vue",
-            "line": 21
+            "line": 29
           },
           "origin": "declared",
           "required": false,
@@ -189,7 +189,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/noise-background/NoiseBackground.vue",
-            "line": 23
+            "line": 31
           },
           "origin": "declared",
           "required": false,
@@ -217,11 +217,11 @@
             "literals": [],
             "references": []
           },
-          "description": "动画期间基础频率绕初始值变化的范围。",
+          "description": "频率变化的振幅，取绝对值且最大为基础频率。设为 0 时纹理保持静止。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/noise-background/NoiseBackground.vue",
-            "line": 25
+            "line": 33
           },
           "origin": "declared",
           "required": false,
@@ -255,11 +255,11 @@
             ],
             "references": []
           },
-          "description": "背景容器的圆角样式：无圆角、默认、较大圆角或全圆角。",
+          "description": "纹理跟随容器圆角，插槽内容和焦点环可伸出边缘。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/noise-background/NoiseBackground.vue",
-            "line": 27
+            "line": 35
           },
           "origin": "declared",
           "required": false,
@@ -291,7 +291,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/noise-background/NoiseBackground.vue",
-            "line": 29
+            "line": 37
           },
           "origin": "declared",
           "required": false,
@@ -307,6 +307,126 @@
             "resolution": {
               "kind": "resolved",
               "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Anoise_2Dbackground_2FNoiseBackground-props-dir",
+          "name": "dir",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "设置根元素及其文本的书写方向，例如 ltr、rtl 或 auto。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/noise-background/NoiseBackground.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Anoise_2Dbackground_2FNoiseBackground-props-id",
+          "name": "id",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "根元素的 DOM ID，用于标签关联、选择器和页面定位。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/noise-background/NoiseBackground.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Anoise_2Dbackground_2FNoiseBackground-props-lang",
+          "name": "lang",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "标记根元素内容的语言，供读屏发音和浏览器文本处理使用。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/noise-background/NoiseBackground.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Anoise_2Dbackground_2FNoiseBackground-props-aria_2Ddescribedby",
+          "name": "aria-describedby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "引用为根元素提供补充描述的元素 ID，多个 ID 以空格分隔。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/noise-background/NoiseBackground.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Anoise_2Dbackground_2FNoiseBackground-props-aria_2Dhidden",
+          "name": "aria-hidden",
+          "kind": "props",
+          "type": {
+            "text": "Booleanish | undefined",
+            "literals": [
+              "\"false\"",
+              "\"true\"",
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "控制元素及其后代是否从无障碍树中隐藏；不会改变视觉显示或键盘焦点。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/noise-background/NoiseBackground.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
             }
           }
         },

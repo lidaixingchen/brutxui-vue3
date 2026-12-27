@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed, ref, watch, onMounted, onBeforeUnmount, useId } from 'vue'
-import { isClient, requestAnimationFrame, cancelAnimationFrame } from '@/lib/env'
+import { computed, ref, watch, useId } from 'vue'
+import type { TextElementAttributes } from '@/lib/native-element-attributes'
+import { useMotionVisibility } from '@/lib/motion-visibility'
+import { requestAnimationFrame, cancelAnimationFrame } from '@/lib/env'
 import { type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 import { noiseBackgroundVariants } from './noise-background-variants'
@@ -8,7 +10,13 @@ import { useReducedMotion } from '@/composables/useReducedMotion'
 
 type NoiseBackgroundVariantProps = VariantProps<typeof noiseBackgroundVariants>
 
-interface NoiseBackgroundProps {
+const DEFAULT_FREQUENCY = 0.65
+const DEFAULT_OCTAVES = 3
+const DEFAULT_OPACITY = 0.5
+const MILLISECONDS_PER_SECOND = 1000
+const FULL_TURN = 2 * Math.PI
+
+interface NoiseBackgroundProps extends /* @vue-ignore */ TextElementAttributes {
     /** 噪点类型 */
     type?: 'fractalNoise' | 'turbulence'
     /** 噪点频率 */
@@ -31,9 +39,9 @@ interface NoiseBackgroundProps {
 
 const props = withDefaults(defineProps<NoiseBackgroundProps>(), {
     type: 'fractalNoise',
-    frequency: 0.65,
-    octaves: 3,
-    opacity: 0.5,
+    frequency: DEFAULT_FREQUENCY,
+    octaves: DEFAULT_OCTAVES,
+    opacity: DEFAULT_OPACITY,
     animated: false,
     animationDuration: 8,
     animationRange: 0.1,
@@ -41,95 +49,45 @@ const props = withDefaults(defineProps<NoiseBackgroundProps>(), {
     class: undefined,
 })
 
-const prefersReducedMotion = useReducedMotion()
-
-// 使用 Vue ref 替代直接 DOM 访问
 const turbulenceRef = ref<SVGFETurbulenceElement | null>(null)
-
-// 使用 useId 生成 SSR 安全且稳定的唯一 ID
+const surfaceRef = ref<HTMLDivElement | null>(null)
 const filterId = `noise-${useId()}`
 
-// 动画相关
-let animationFrame: number | null = null
-const currentFrequency = ref(props.frequency)
+const baseFrequency = computed(() => Number.isFinite(props.frequency)
+    ? Math.max(0, props.frequency)
+    : DEFAULT_FREQUENCY)
+const octaveCount = computed(() => Number.isFinite(props.octaves)
+    ? Math.max(1, Math.trunc(props.octaves))
+    : DEFAULT_OCTAVES)
+const alpha = computed(() => Number.isFinite(props.opacity)
+    ? Math.min(1, Math.max(0, props.opacity))
+    : DEFAULT_OPACITY)
+const amplitude = computed(() => Number.isFinite(props.animationRange)
+    ? Math.min(baseFrequency.value, Math.abs(props.animationRange))
+    : 0)
+const period = computed(() => props.animationDuration * MILLISECONDS_PER_SECOND)
+const canAnimate = computed(() => props.animated && alpha.value > 0 && amplitude.value > 0
+    && Number.isFinite(period.value) && period.value > 0)
+const reduced = useReducedMotion({ enabled: canAnimate })
+const visible = useMotionVisibility(surfaceRef, computed(() => canAnimate.value && !reduced.value))
 
-function startAnimation() {
-    // 必须先停止旧循环：守卫可能提前 return，若 stopAnimation 在守卫之后，残留的 rAF
-    // 会继续运行，且 animationDuration<=0 时 `elapsed % animationDuration` 对 0 取模产生 NaN，
-    // 持续把 "NaN" 写入 DOM 且不自停
-    stopAnimation()
+watch([visible, turbulenceRef, baseFrequency, amplitude, period], ([playing, filter, frequency, range, duration], _, onCleanup) => {
+    if (!playing || !filter) return
 
-    // SSR 兼容性检查 + 动效降级
-    if (!props.animated || !isClient || props.animationDuration <= 0) return
-    if (prefersReducedMotion.value) return
-
-    const startTime = performance.now()
-    const baseFrequency = props.frequency
-    const frequencyRange = props.animationRange
-
-    function step(currentTime: number) {
-        const elapsed = (currentTime - startTime) / 1000
-        const progress = (elapsed % props.animationDuration) / props.animationDuration
-        currentFrequency.value = baseFrequency + Math.sin(progress * Math.PI * 2) * frequencyRange
-
-        // 使用 Vue ref 更新 SVG 滤镜属性
-        if (turbulenceRef.value) {
-            turbulenceRef.value.setAttribute('baseFrequency', currentFrequency.value.toString())
-        }
-
-        animationFrame = requestAnimationFrame(step)
+    let start: number | undefined
+    function step(now: number) {
+        start ??= now
+        const phase = ((now - start) % duration) / duration
+        const value = frequency + Math.sin(phase * FULL_TURN) * range
+        filter?.setAttribute('baseFrequency', String(value))
+        frame = requestAnimationFrame(step)
     }
-
-    animationFrame = requestAnimationFrame(step)
-}
-
-function stopAnimation() {
-    if (animationFrame) {
-        cancelAnimationFrame(animationFrame)
-        animationFrame = null
-    }
-    currentFrequency.value = props.frequency
-    if (turbulenceRef.value) {
-        turbulenceRef.value.setAttribute('baseFrequency', props.frequency.toString())
-    }
-}
-
-// 响应 animated 属性变化
-watch(() => props.animated, (newVal) => {
-    if (newVal) {
-        startAnimation()
-    } else {
-        stopAnimation()
-    }
-})
-
-// 响应 frequency、animationDuration 和 animationRange 属性变化
-watch(() => [props.frequency, props.animationDuration, props.animationRange], () => {
-    if (props.animated) {
-        startAnimation()
-    } else {
-        stopAnimation()
-    }
-})
-
-// 响应动效偏好变化
-watch(prefersReducedMotion, (reduced) => {
-    if (reduced) {
-        stopAnimation()
-    } else if (props.animated) {
-        startAnimation()
-    }
-})
-
-onMounted(() => {
-    if (props.animated) {
-        startAnimation()
-    }
-})
-
-onBeforeUnmount(() => {
-    stopAnimation()
-})
+    let frame = requestAnimationFrame(step)
+    onCleanup(() => {
+        cancelAnimationFrame(frame)
+        filter.setAttribute('baseFrequency', String(baseFrequency.value))
+    })
+}, { flush: 'post' })
 
 const classes = computed(() =>
     cn(noiseBackgroundVariants({ rounded: props.rounded }), props.class)
@@ -137,17 +95,17 @@ const classes = computed(() =>
 </script>
 
 <template>
-    <div :class="classes">
+    <div ref="surfaceRef" :class="classes">
         <svg
-            class="absolute inset-0 w-full h-full pointer-events-none"
+            class="pointer-events-none absolute inset-0 size-full overflow-hidden rounded-[inherit]"
             aria-hidden="true"
         >
             <filter :id="filterId">
                 <feTurbulence
                     ref="turbulenceRef"
                     :type="type"
-                    :baseFrequency="frequency"
-                    :numOctaves="octaves"
+                    :baseFrequency="baseFrequency"
+                    :numOctaves="octaveCount"
                     stitchTiles="stitch"
                 />
             </filter>
@@ -155,10 +113,10 @@ const classes = computed(() =>
                 width="100%"
                 height="100%"
                 :filter="`url(#${filterId})`"
-                :opacity="opacity"
+                :opacity="alpha"
             />
         </svg>
-        <div class="relative z-10">
+        <div class="relative min-w-0">
             <slot />
         </div>
     </div>
