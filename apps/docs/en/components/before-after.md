@@ -39,7 +39,7 @@ const modified = '/images/after.jpg'
 
 ### Vertical Orientation
 
-Switch the divider direction via the `orientation` prop. Default `horizontal` is left-right dragging; when set to `vertical`, the divider becomes horizontal with up-down dragging, clipping proceeds from bottom to top (`clip-path: inset(0 0 ...)`), and the handle icon rotates 90 degrees automatically.
+Set `orientation="vertical"` and drag down to reveal more of the after image from the top. Horizontal comparisons reveal it from the left. Both work the same in left-to-right and right-to-left layouts.
 
 ```vue
 <BeforeAfter
@@ -50,14 +50,14 @@ Switch the divider direction via the `orientation` prop. Default `horizontal` is
 />
 ```
 
-> **Browser compatibility note**: In vertical mode, the divider/handle position (`top: <value>%`, larger value = lower) matches the native vertical range's value direction in Chromium; WebKit (Safari) may render the vertical slider's increment direction reversed (dragging down decreases the value and moves the divider up), and the `orient` attribute is unsupported in some browsers. Verify in target browsers for cross-browser scenarios.
+In vertical mode, `↓` moves the divider down and `↑` moves it up. `Home` goes to the top (0%) and `End` to the bottom (100%). `PageUp` adds 10 percentage points and `PageDown` subtracts 10.
 
 ## Variants
 
 | Variant | Description |
 |------|------|
 | `horizontal` | Drag the divider horizontally. The left end is 0 and the right end is 100, including on RTL pages |
-| `vertical` | Vertical direction, up-down drag divider, clipping proceeds from bottom to top |
+| `vertical` | Drag down to reveal the after image from the top |
 
 ## API Reference
 

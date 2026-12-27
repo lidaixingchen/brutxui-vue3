@@ -23,7 +23,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/before-after/BeforeAfter.vue",
-            "line": 15
+            "line": 17
           },
           "origin": "declared",
           "required": true,
@@ -47,7 +47,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/before-after/BeforeAfter.vue",
-            "line": 16
+            "line": 18
           },
           "origin": "declared",
           "required": true,
@@ -71,7 +71,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/before-after/BeforeAfter.vue",
-            "line": 17
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -104,7 +104,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/before-after/BeforeAfter.vue",
-            "line": 18
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -137,7 +137,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/before-after/BeforeAfter.vue",
-            "line": 19
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -169,7 +169,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/before-after/BeforeAfter.vue",
-            "line": 20
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -204,7 +204,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/before-after/BeforeAfter.vue",
-            "line": 21
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -235,11 +235,11 @@
             ],
             "references": []
           },
-          "description": "Selects the divider orientation. Horizontal displays a vertical divider; vertical displays a horizontal divider.",
+          "description": "Horizontal travels left to right and vertical travels top to bottom. Both run from 0 to 100 regardless of text direction.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/before-after/BeforeAfter.vue",
-            "line": 22
+            "line": 24
           },
           "origin": "declared",
           "required": false,
@@ -271,7 +271,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/before-after/BeforeAfter.vue",
-            "line": 23
+            "line": 25
           },
           "origin": "declared",
           "required": false,
@@ -316,7 +316,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/before-after/BeforeAfter.vue",
-            "line": 24
+            "line": 26
           },
           "origin": "declared",
           "required": false,

@@ -10,6 +10,8 @@ import { iconSizeVariants, type IconSize } from '@/lib/icon-size-variants'
 const DEFAULT_SLIDER_POSITION = 50
 const SLIDER_MIN = 0
 const SLIDER_MAX = 100
+const SLIDER_STEP = 1
+const SLIDER_PAGE_STEP = 10
 
 interface BeforeAfterProps {
     before: string
@@ -82,7 +84,7 @@ watch(controlledSliderValue, (value, previousValue) => {
 async function handleSliderInput(event: Event) {
     const input = event.currentTarget as HTMLInputElement
     const value = Math.round(input.valueAsNumber)
-    if (value !== sliderValue.value) {
+    if (!props.disabled && value !== sliderValue.value) {
         if (controlledSliderValue.value === undefined) localSliderValue.value = value
         emit('update:modelValue', value)
     }
@@ -92,14 +94,38 @@ async function handleSliderInput(event: Event) {
     if (input.valueAsNumber !== sliderValue.value) input.valueAsNumber = sliderValue.value
 }
 
+function handleVerticalKeydown(event: KeyboardEvent) {
+    if (props.orientation !== 'vertical' || props.disabled || event.defaultPrevented
+        || event.isComposing || event.metaKey || event.ctrlKey || event.altKey) return
+
+    // 垂直 range 的原生方向键和首尾键映射因浏览器而异，统一以画面顶部为起点。
+    let next = sliderValue.value
+    switch (event.key) {
+        case 'ArrowDown':
+        case 'ArrowRight': next += SLIDER_STEP; break
+        case 'ArrowUp':
+        case 'ArrowLeft': next -= SLIDER_STEP; break
+        case 'PageUp': next += SLIDER_PAGE_STEP; break
+        case 'PageDown': next -= SLIDER_PAGE_STEP; break
+        case 'Home': next = SLIDER_MIN; break
+        case 'End': next = SLIDER_MAX; break
+        default: return
+    }
+    event.preventDefault()
+    next = normalizeSliderValue(next)
+    if (next === sliderValue.value) return
+
+    // 让键盘和拖动走同一次输入处理，保留原生事件顺序与受控值回写。
+    const input = event.currentTarget as HTMLInputElement
+    input.valueAsNumber = next
+    input.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+}
+
 const motionTransition = computed(() =>
     prefersReducedMotion.value ? '' : 'transition-[left,top,clip-path] duration-100 ease-out'
 )
 
-// 垂直模式方向契约：分割线/手柄用 top: <value>%（值大靠下），原生垂直 range 依赖
-// writing-mode: vertical-rl + orient 驱动。Chromium 下两者方向一致（向下拖 value 增大、分割线靠下）；
-// WebKit 下 writing-mode 垂直滑块的递增方向可能相反（向下拖 value 减小、分割线反而上移），
-// 且 orient 在部分浏览器不被支持。此为已知跨浏览器差异，调整方向映射前须在目标浏览器实测。
 const clipStyle = computed(() => {
     if (props.orientation === 'vertical') {
         return { clipPath: `inset(0 0 ${SLIDER_MAX - sliderValue.value}% 0)` }
@@ -215,10 +241,11 @@ const inputStyle = computed(() => {
             :value="sliderValue"
             :disabled="disabled"
             :aria-label="t('beforeAfter.comparisonSlider')"
-            :dir="orientation === 'horizontal' ? 'ltr' : undefined"
+            :aria-orientation="orientation"
+            dir="ltr"
             :class="inputClasses"
             :style="inputStyle"
-            :orient="orientation === 'vertical' ? 'vertical' : undefined"
+            @keydown="handleVerticalKeydown"
             @input="handleSliderInput"
         >
     </div>

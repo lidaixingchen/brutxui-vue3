@@ -237,3 +237,77 @@ it('uses physical horizontal coordinates for the range, divider and clip inside 
         comparison.unmount()
     }
 })
+
+it.each(['ltr', 'rtl'])('垂直对比在 %s 布局中保持自上而下的坐标和键盘顺序', async (dir) => {
+    const src = imageSource(640, 360)
+    const accepted = ref(40)
+    const inputEvents = vi.fn()
+    const changeEvents = vi.fn()
+    const comparison = mount({
+        setup: () => () => h('div', { dir, onInput: inputEvents, onChange: changeEvents }, [
+            h(BeforeAfter, {
+                before: src, after: src, orientation: 'vertical', modelValue: accepted.value,
+                'onUpdate:modelValue': (next: number) => { accepted.value = next },
+            }),
+        ]),
+    })
+
+    try {
+        const slider = page.getByRole('slider')
+        const divider = comparison.element.querySelector<HTMLElement>('.bg-brutal-fg')!
+        const expectValue = (value: number) => {
+            expect(slider.element()).toHaveValue(String(value))
+            expect(divider.style.top).toBe(String(value) + '%')
+            expect(accepted.value).toBe(value)
+        }
+        await expect.element(slider).toHaveAttribute('aria-orientation', 'vertical')
+        slider.element().focus()
+        await userEvent.keyboard('{ArrowDown}')
+        expectValue(41)
+        expect(inputEvents).toHaveBeenCalledOnce()
+        expect(changeEvents).toHaveBeenCalledOnce()
+        await userEvent.keyboard('{ArrowUp}')
+        expectValue(40)
+        await userEvent.keyboard('{Home}')
+        expectValue(0)
+        await userEvent.keyboard('{End}')
+        expectValue(100)
+        await userEvent.keyboard('{PageDown}')
+        expectValue(90)
+        await userEvent.keyboard('{PageUp}')
+        expectValue(100)
+        const { width, height } = slider.element().getBoundingClientRect()
+        await userEvent.click(slider, { position: { x: width / 2, y: 1 } })
+        expectValue(0)
+        await userEvent.click(slider, { position: { x: width / 2, y: height - 1 } })
+        expectValue(100)
+    } finally {
+        comparison.unmount()
+    }
+})
+
+it('垂直模式保留父级设定的小数位置，禁用时停止提交', async () => {
+    const propose = vi.fn()
+    const position = 40.5
+    const disabled = ref(false)
+    const comparison = mount({
+        setup: () => () => h(BeforeAfter, {
+            ...images, orientation: 'vertical', modelValue: position, disabled: disabled.value,
+            'onUpdate:modelValue': propose,
+        }),
+    })
+    try {
+        const slider = page.getByRole('slider')
+        slider.element().focus()
+        await userEvent.keyboard('{ArrowDown}')
+        expect(propose).toHaveBeenCalledExactlyOnceWith(42)
+        await expect.element(slider).toHaveValue(String(position))
+        disabled.value = true
+        await expect.element(slider).toBeDisabled()
+        slider.element().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))
+        expect(propose).toHaveBeenCalledOnce()
+        await expect.element(slider).toHaveValue(String(position))
+    } finally {
+        comparison.unmount()
+    }
+})

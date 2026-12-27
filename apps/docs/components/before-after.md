@@ -38,7 +38,7 @@ const modified = '/images/after.jpg'
 
 ### 垂直方向
 
-通过 `orientation` 属性切换分割线方向。默认 `horizontal` 为左右拖拽；设置为 `vertical` 时，分割线变为水平方向上下拖拽，裁剪从下到上进行（`clip-path: inset(0 0 ...)`），手柄图标自动旋转 90 度。
+设置 `orientation="vertical"` 后，向下拖动分割线会从上向下露出更多处理后的图片。水平模式从左向右展开。两种操作方向均与页面的文字方向相互独立。
 
 ```vue
 <BeforeAfter
@@ -49,14 +49,14 @@ const modified = '/images/after.jpg'
 />
 ```
 
-> **浏览器兼容提示**：垂直模式下分割线/手柄位置（`top: <value>%`，值大靠下）与原生垂直 range 的 value 递增方向在 Chromium 中一致；WebKit（Safari）下垂直滑块的递增方向可能相反（向下拖 value 减小、分割线反而上移），`orient` 属性在部分浏览器不被支持。跨浏览器场景建议实测验证。
+垂直模式下，按 `↓` 向下移动分割线，按 `↑` 向上移动。`Home` 移至顶端（0%），`End` 移至底端（100%）。`PageUp` 增加 10 个百分点，`PageDown` 减少 10 个百分点。
 
 ## 变体
 
 | 变体 | 说明 |
 |------|------|
 | `horizontal` | 左右拖拽分割线，0 在左端、100 在右端。RTL 页面中的两端含义相同 |
-| `vertical` | 垂直方向，上下拖拽分割线，裁剪从下到上进行 |
+| `vertical` | 向下拖动，从顶部展开处理后的图片 |
 
 ## API 参考
 

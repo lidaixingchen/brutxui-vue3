@@ -42,8 +42,8 @@ const content = {
                     "en": "Disables dragging the native range slider."
                 },
                 "orientation": {
-                    "zh": "选择分割线方向；horizontal 显示竖直分割线，vertical 显示水平分割线。",
-                    "en": "Selects the divider orientation. Horizontal displays a vertical divider; vertical displays a horizontal divider."
+                    "zh": "horizontal 从左向右移动，vertical 从上向下移动。两种模式均从 0 到 100，方向与页面文字方向相互独立。",
+                    "en": "Horizontal travels left to right and vertical travels top to bottom. Both run from 0 to 100 regardless of text direction."
                 },
                 "class": {
                     "zh": "追加到对比容器根元素的自定义 CSS 类。",
