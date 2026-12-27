@@ -80,6 +80,19 @@ describe('Popover 浮层内的键盘焦点', () => {
         await expectVisibleFocus('编辑')
     })
 
+    it('保留自定义面板标识并在焦点滚动时向调用方转发一次事件', async () => {
+        const id = 'display-settings'
+        const onFocusin = vi.fn()
+        await openPanel(() => [h(Button, {}, () => '编辑'), description(), h(Button, {}, () => '保存')], { id, onFocusin })
+        await expectVisibleFocus('编辑')
+        await expect.element(panel).toHaveAttribute('id', id)
+        await expect.element(trigger).toHaveAttribute('aria-controls', id)
+        onFocusin.mockClear()
+        await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
+        await expectVisibleFocus('保存')
+        expect(onFocusin).toHaveBeenCalledOnce()
+    })
+
     it('调用方取消自动聚焦时保留触发器焦点', async () => {
         const onOpenAutoFocus = vi.fn((event: Event) => event.preventDefault())
         await openPanel(() => [description()], { onOpenAutoFocus })

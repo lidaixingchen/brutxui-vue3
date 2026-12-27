@@ -1039,6 +1039,7 @@
       "env.ts",
       "floating-animation-classes.ts",
       "floating-content-variants.ts",
+      "native-element-attributes.ts",
       "overlay-layer.ts",
       "panel-trigger.ts"
     ]

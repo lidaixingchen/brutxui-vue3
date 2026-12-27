@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { cloneVNode, Comment, computed, defineComponent, Fragment, h, ref, useTemplateRef, watch, type ComponentPublicInstance, type HTMLAttributes, type VNode } from 'vue'
+import { cloneVNode, Comment, computed, defineComponent, Fragment, h, mergeProps, ref, useTemplateRef, watch, type ComponentPublicInstance, type HTMLAttributes, type VNode } from 'vue'
 import type { PopoverContentProps as RekaPopoverContentProps } from 'reka-ui'
 import {
     PopoverPortal as PopoverPortalPrimitive,
@@ -7,6 +7,7 @@ import {
     Primitive,
     injectPopoverRootContext,
 } from 'reka-ui'
+import type { NativeElementAttributes } from '@/lib/native-element-attributes'
 import { cn } from '@/lib/utils'
 import { getMutationObserverCtor, requestAnimationFrame, scrollIntoView } from '@/lib/env'
 import { floatingContentSideOffsets } from '@/lib/floating-content-variants'
@@ -130,6 +131,15 @@ function flattenSlot(nodes: VNode[]): VNode[] {
     return nodes.flatMap(node => node.type === Fragment ? flattenSlot(node.children as VNode[]) : [node])
 }
 
+const contentListeners = { onFocusin: revealFocus } satisfies NativeElementAttributes
+
+function contentElementAttrs(attrs: HTMLAttributes) {
+    return {
+        id: attrs.id ?? rootContext.contentId,
+        'aria-labelledby': attrs['aria-labelledby'] ?? (hasContentLabel.value ? undefined : triggerId.value),
+    } satisfies NativeElementAttributes
+}
+
 const ContentElement = defineComponent({
     inheritAttrs: false,
     setup(_, { attrs, slots }) {
@@ -166,7 +176,7 @@ const classes = computed(() =>
     <PopoverPortalPrimitive>
         <PopoverContentPrimitive
             :ref="floatingLayerRef"
-            v-bind="$attrs"
+            v-bind="mergeProps($attrs, contentListeners)"
             as-child
             :align="align"
             :side="resolvedSide"
@@ -178,13 +188,8 @@ const classes = computed(() =>
             :class="classes"
             :style="[overlayLayerStyle, $attrs.style]"
             @open-auto-focus="handleOpenAutoFocus"
-            @focusin="revealFocus"
         >
-            <ContentElement
-                :id="$attrs.id ?? rootContext.contentId"
-                ref="content"
-                :aria-labelledby="$attrs['aria-labelledby'] ?? (hasContentLabel ? undefined : triggerId)"
-            >
+            <ContentElement ref="content" v-bind="contentElementAttrs($attrs)">
                 <slot />
             </ContentElement>
         </PopoverContentPrimitive>
