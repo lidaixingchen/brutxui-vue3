@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { provide, computed, useTemplateRef, cloneVNode, Fragment, h, isVNode, type VNode, type VNodeChild, type HTMLAttributes } from 'vue'
+import { provide, computed, defineComponent, useTemplateRef, cloneVNode, Fragment, h, isVNode, type VNodeChild, type HTMLAttributes } from 'vue'
 import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
 import type { ElementLabelAttributes } from '@/lib/field-attributes'
+import { useReorderFocus } from '@/lib/control-focus'
 import { panelContainerSize } from '@/lib/container-classes'
 import { useHorizontalOverflow } from '@/lib/horizontal-overflow'
 import { revealKeyboardFocus } from '@/lib/focus-visibility'
@@ -27,28 +28,30 @@ provide(timelineOrientationKey, computed(() => props.orientation))
 const alternate = computed(() => props.alternate && props.orientation === 'vertical')
 provide(timelineAlternateKey, alternate)
 
-const slots = defineSlots<{ default?: () => VNode[] }>()
 const viewport = useTemplateRef('viewport')
 const hasOverflow = useHorizontalOverflow(viewport, () => props.orientation === 'horizontal')
 
-const RenderItems = () => {
-    let nextIndex = 0
-    function assignIndex(child: VNodeChild): VNodeChild {
-        if (Array.isArray(child)) return child.map(assignIndex)
-        if (!isVNode(child)) return child
-        // 保留分组的 key 作用域，跨组移动时各组内部可以使用相同的节点 key。
-        if (child.type === Fragment && Array.isArray(child.children)) {
-            return h(Fragment, child.props, child.children.map(assignIndex))
+const RenderItems = defineComponent((_, { slots }) => {
+    useReorderFocus(viewport)
+    return () => {
+        let nextIndex = 0
+        function assignIndex(child: VNodeChild): VNodeChild {
+            if (Array.isArray(child)) return child.map(assignIndex)
+            if (!isVNode(child)) return child
+            // 保留分组的 key 作用域，跨组移动时各组内部可以使用相同的节点 key。
+            if (child.type === Fragment && Array.isArray(child.children)) {
+                return h(Fragment, child.props, child.children.map(assignIndex))
+            }
+            if (child.type !== TimelineItem) return child
+
+            const index: number = child.props?.index ?? nextIndex
+            nextIndex = index + 1
+            return cloneVNode(child, { index })
         }
-        if (child.type !== TimelineItem) return child
 
-        const index: number = child.props?.index ?? nextIndex
-        nextIndex = index + 1
-        return cloneVNode(child, { index })
+        return slots.default?.().map(assignIndex) ?? []
     }
-
-    return slots.default?.().map(assignIndex) ?? []
-}
+})
 
 const classes = computed(() =>
     cn(
@@ -70,6 +73,6 @@ const classes = computed(() =>
         :tabindex="hasOverflow ? 0 : undefined"
         @focus="revealKeyboardFocus"
     >
-        <RenderItems />
+        <RenderItems><slot /></RenderItems>
     </div>
 </template>

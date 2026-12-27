@@ -642,6 +642,7 @@
     "directives": [],
     "lib": [
       "container-classes.ts",
+      "control-focus.ts",
       "slot-utils.ts"
     ]
   },
@@ -1376,6 +1377,7 @@
     ],
     "directives": [],
     "lib": [
+      "control-focus.ts",
       "field-attributes.ts",
       "focus-visibility.ts",
       "horizontal-overflow.ts"
@@ -1455,6 +1457,7 @@
     "directives": [],
     "lib": [
       "container-classes.ts",
+      "control-focus.ts",
       "field-attributes.ts",
       "focus-visibility.ts",
       "horizontal-overflow.ts"
@@ -1648,6 +1651,7 @@
     "directives": [],
     "lib": [
       "container-classes.ts",
+      "control-focus.ts",
       "env.ts",
       "image-request.ts",
       "removal-focus.ts",

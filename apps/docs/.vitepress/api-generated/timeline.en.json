@@ -32,7 +32,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/timeline/Timeline.vue",
-            "line": 13
+            "line": 14
           },
           "origin": "declared",
           "required": false,
@@ -67,7 +67,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/timeline/Timeline.vue",
-            "line": 14
+            "line": 15
           },
           "origin": "declared",
           "required": false,
@@ -99,7 +99,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/timeline/Timeline.vue",
-            "line": 15
+            "line": 16
           },
           "origin": "declared",
           "required": false,
@@ -261,15 +261,14 @@
           "name": "default",
           "kind": "slots",
           "type": {
-            "text": "any",
+            "text": "{}",
             "literals": [],
             "references": []
           },
           "description": "Provide timeline items in reading order, including groups and loops.",
           "notes": [],
           "source": {
-            "file": "packages/ui/src/components/timeline/Timeline.vue",
-            "line": 30
+            "file": "packages/ui/src/components/timeline/Timeline.vue"
           },
           "origin": "declared",
           "nullable": false

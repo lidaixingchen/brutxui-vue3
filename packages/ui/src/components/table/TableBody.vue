@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { useReorderFocus } from '@/lib/control-focus'
+import { useTemplateRef, computed } from 'vue'
 import { cn } from '@/lib/utils'
 import { tableBodyVariants } from './table-variants'
 
@@ -12,10 +13,12 @@ const props = defineProps<TableBodyProps>()
 const classes = computed(() =>
     cn(tableBodyVariants(), props.class)
 )
+
+useReorderFocus(useTemplateRef('rows'))
 </script>
 
 <template>
-    <tbody :class="classes">
+    <tbody ref="rows" :class="classes">
         <slot />
     </tbody>
 </template>

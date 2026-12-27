@@ -120,7 +120,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/table/TableBody.vue",
-            "line": 7
+            "line": 8
           },
           "origin": "declared",
           "required": false,

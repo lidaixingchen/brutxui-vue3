@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, h, provide, toRef } from 'vue'
+import { useReorderFocus } from '@/lib/control-focus'
+import { useTemplateRef, computed, h, provide, toRef } from 'vue'
 import { queryContainerGrid } from '@/lib/container-classes'
 import { optionalSlotElement, withSlotContent } from '@/lib/slot-utils'
 import { cn } from '@/lib/utils'
@@ -44,6 +45,8 @@ const rootClasses = computed(() => cn(queryContainerGrid, props.class))
 const frameClasses = computed(() => descriptionsFrameVariants({ size: props.size, border: props.border }))
 const listClasses = computed(() => descriptionsListVariants({ border: props.border, direction: props.direction }))
 const columns = computed(() => normalizeDescriptionColumns(props.column))
+
+useReorderFocus(useTemplateRef('terms'))
 </script>
 
 <template>
@@ -56,7 +59,7 @@ const columns = computed(() => normalizeDescriptionColumns(props.column))
             >
                 <slot name="stamp" />
             </Stamp>
-            <dl :class="listClasses" :style="{ '--descriptions-columns': columns }">
+            <dl ref="terms" :class="listClasses" :style="{ '--descriptions-columns': columns }">
                 <slot />
             </dl>
         </div>

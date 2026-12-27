@@ -1,11 +1,11 @@
 import { onBeforeUpdate, onUpdated, type Ref } from 'vue'
 
+type FocusContainer = Readonly<Ref<HTMLElement | null>>
 type FocusTarget = () => HTMLElement | null | undefined
 
-/** 更新前记录所在操作组，更新后只接管因移除或禁用而丢失的焦点。 */
-export function useControlFocus(
-    container: Readonly<Ref<HTMLElement | null>>,
-    prepare: (group: HTMLElement, active: HTMLElement) => FocusTarget | undefined,
+function useFocusAfterUpdate(
+    container: FocusContainer,
+    prepare: (group: HTMLElement, active: HTMLElement) => (() => void) | undefined,
 ) {
     let restore: (() => void) | undefined
     onBeforeUpdate(() => {
@@ -17,18 +17,47 @@ export function useControlFocus(
         const view = doc.defaultView
         if (!view || !(active instanceof view.HTMLElement) || active === group || !group.contains(active)) return
 
-        const target = prepare(group, active)
-        if (!target) return
+        const apply = prepare(group, active)
+        if (!apply) return
         restore = () => {
             if (group !== container.value || !group.isConnected) return
-            if (active.isConnected && !active.matches(':disabled')) return
             if (doc.activeElement !== active && doc.activeElement !== doc.body) return
-            target()?.focus({ preventScroll: true })
+            apply()
         }
     })
     onUpdated(() => {
         const apply = restore
         restore = undefined
         apply?.()
+    })
+}
+
+/** 更新前记录所在操作组，更新后只接管因移除或禁用而丢失的焦点。 */
+export function useControlFocus(
+    container: FocusContainer,
+    prepare: (group: HTMLElement, active: HTMLElement) => FocusTarget | undefined,
+) {
+    useFocusAfterUpdate(container, (group, active) => {
+        const target = prepare(group, active)
+        if (!target) return
+        return () => {
+            if (active.isConnected && !active.matches(':disabled')) return
+            target()?.focus({ preventScroll: true })
+        }
+    })
+}
+
+/** 带键的列表项跨位置移动时浏览器会释放焦点。仅跟随仍在同一项内的原控件。 */
+export function useReorderFocus(container: FocusContainer) {
+    useFocusAfterUpdate(container, (group, active) => {
+        const items = group.children
+        let index = 0
+        while (index < items.length && !items[index].contains(active)) index++
+        const item = items[index]
+        if (!item) return
+        return () => {
+            if (group.ownerDocument.activeElement !== group.ownerDocument.body) return
+            if (item !== items[index] && item.parentElement === group && item.contains(active)) active.focus()
+        }
     })
 }

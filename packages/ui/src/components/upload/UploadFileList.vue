@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, ref, watch } from 'vue'
 import { cn } from '@/lib/utils'
+import { useReorderFocus } from '@/lib/control-focus'
 import { restoreRemovalFocus } from '@/lib/removal-focus'
 import type { UploadFile } from './upload-types'
 import UploadFileItem from './UploadFileItem.vue'
@@ -26,6 +27,8 @@ const emit = defineEmits<{
 
 const listRef = ref<HTMLDivElement | null>(null)
 const focusUploadTrigger = inject(uploadTriggerFocusKey, undefined)
+
+useReorderFocus(listRef)
 
 watch(() => props.files.map(file => file.id), (ids) => {
     const group = listRef.value
