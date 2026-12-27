@@ -6,7 +6,7 @@ import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
 import { paginationVariants, paginationButtonVariants } from './pagination-variants'
 import { iconSizeVariants, type IconSize } from '@/lib/icon-size-variants'
 import { useElementRtl } from '@/lib/element-direction'
-import { usePaginationFocus } from '@/lib/pagination-focus'
+import { pageStepAttrs, usePaginationFocus } from '@/lib/pagination-focus'
 import { useLocale } from '@/composables/useLocale'
 import { useActionHandler } from '@/lib/action-handler'
 import { DEFAULT_PAGE_SIZE_OPTIONS, DEFAULT_PAGE_SIZE } from '@/lib/defaults'
@@ -373,7 +373,7 @@ function onJumpToPage(event: KeyboardEvent) {
         <button
             v-if="layoutComponents.includes('prev')"
             type="button"
-            data-page-step
+            v-bind="pageStepAttrs"
             :class="prevButtonClasses"
             :disabled="safeCurrentPage <= FIRST_PAGE || disabled"
             :aria-label="t('pagination.previousPage')"
@@ -421,7 +421,7 @@ function onJumpToPage(event: KeyboardEvent) {
         <button
             v-if="layoutComponents.includes('next')"
             type="button"
-            data-page-step
+            v-bind="pageStepAttrs"
             :class="nextButtonClasses"
             :disabled="safeCurrentPage >= computedTotalPages || disabled"
             :aria-label="t('pagination.nextPage')"
