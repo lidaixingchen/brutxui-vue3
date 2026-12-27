@@ -319,23 +319,6 @@
           }
         },
         {
-          "id": "api-component_3Acountdown_2FCountdown-events-change",
-          "name": "change",
-          "kind": "events",
-          "type": {
-            "text": "[remaining: number]",
-            "literals": [],
-            "references": []
-          },
-          "description": "Emits the actual remaining milliseconds, clamped at zero, when the timer updates or the target is recalculated.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/countdown/Countdown.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
           "id": "api-component_3Acountdown_2FCountdown-events-finish",
           "name": "finish",
           "kind": "events",
@@ -345,6 +328,23 @@
             "references": []
           },
           "description": "Emitted when a valid countdown enters its finished state, including an already-expired target at mount. A new future target restarts the countdown and allows it to finish again.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/countdown/Countdown.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
+          "id": "api-component_3Acountdown_2FCountdown-events-change",
+          "name": "change",
+          "kind": "events",
+          "type": {
+            "text": "[remaining: number]",
+            "literals": [],
+            "references": []
+          },
+          "description": "Emits the actual remaining milliseconds, clamped at zero, when the timer updates or the target is recalculated.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/countdown/Countdown.vue"

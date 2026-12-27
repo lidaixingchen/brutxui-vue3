@@ -1040,23 +1040,6 @@
           "nullable": false
         },
         {
-          "id": "api-component_3Aform_2FFormWizard-events-complete",
-          "name": "complete",
-          "kind": "events",
-          "type": {
-            "text": "[values: Record<string, unknown>]",
-            "literals": [],
-            "references": []
-          },
-          "description": "Emits all form data when the completion action passes the enabled step validation.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/form/FormWizard.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
           "id": "api-component_3Aform_2FFormWizard-events-step_2Dchange",
           "name": "step-change",
           "kind": "events",
@@ -1066,6 +1049,23 @@
             "references": []
           },
           "description": "Emits once when the active step changes, with the target and previous zero-based indices.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/form/FormWizard.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
+          "id": "api-component_3Aform_2FFormWizard-events-complete",
+          "name": "complete",
+          "kind": "events",
+          "type": {
+            "text": "[values: Record<string, unknown>]",
+            "literals": [],
+            "references": []
+          },
+          "description": "Emits all form data when the completion action passes the enabled step validation.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/FormWizard.vue"

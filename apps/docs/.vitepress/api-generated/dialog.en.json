@@ -10019,6 +10019,26 @@
           }
         },
         {
+          "id": "api-component_3Adialog_2FDialogEnhanced-events-update_3Aopen",
+          "name": "update:open",
+          "kind": "events",
+          "type": {
+            "text": "[value: boolean]",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "Emits false for an accepted close request so the controlled DialogRoot open state can be set to closed.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/dialog/DialogEnhanced.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
           "id": "api-component_3Adialog_2FDialogEnhanced-events-open",
           "name": "open",
           "kind": "events",
@@ -10045,26 +10065,6 @@
             "references": []
           },
           "description": "Emitted when a close request is not rejected by beforeClose; without a hook, the request is accepted directly.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/dialog/DialogEnhanced.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
-          "id": "api-component_3Adialog_2FDialogEnhanced-events-update_3Aopen",
-          "name": "update:open",
-          "kind": "events",
-          "type": {
-            "text": "[value: boolean]",
-            "literals": [
-              "false",
-              "true"
-            ],
-            "references": []
-          },
-          "description": "Emits false for an accepted close request so the controlled DialogRoot open state can be set to closed.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/dialog/DialogEnhanced.vue"

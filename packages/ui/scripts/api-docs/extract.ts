@@ -458,6 +458,35 @@ function orderInheritedProps(members: ApiMember[], sources: Map<string, Inherite
     }
 }
 
+// Vue 运行时的事件类型经过交叉和重载转换，同一事件列表的枚举顺序会受到其他组件的解析顺序影响。
+function orderEvents<T extends { name: string }>(events: T[], sourceFile: ts.SourceFile, checker: ts.TypeChecker) {
+    if (events.length < 2) return events
+    const order = new Map<string, number>()
+    const remember = (name: string) => {
+        if (!order.has(name)) order.set(name, order.size)
+    }
+    function visit(node: ts.Node): void {
+        if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)
+            && node.expression.text === 'defineEmits' && node.typeArguments?.[0]) {
+            const type = checker.getTypeFromTypeNode(node.typeArguments[0])
+            for (const property of type.getProperties()) remember(property.name)
+            for (const signature of type.getCallSignatures()) {
+                const parameter = signature.getParameters()[0]
+                if (!parameter) continue
+                const event = checker.getTypeOfSymbolAtLocation(parameter, node)
+                for (const option of event.isUnion() ? event.types : [event]) {
+                    if (option.isStringLiteral()) remember(option.value)
+                }
+            }
+            return
+        }
+        ts.forEachChild(node, visit)
+    }
+    visit(sourceFile)
+    return events.sort((a, b) => (order.get(a.name) ?? order.size) - (order.get(b.name) ?? order.size)
+        || a.name.localeCompare(b.name, 'en'))
+}
+
 export function createApiExtractor(root: string): { extract(member: CatalogMember): ApiComponent; dispose(): void } {
     const absoluteRoot = path.resolve(root)
     const tsconfigPath = absolutePath(absoluteRoot, 'packages/ui/tsconfig.json')
@@ -490,8 +519,8 @@ export function createApiExtractor(root: string): { extract(member: CatalogMembe
                 inherited.set(declaration.file, group)
             }
             orderInheritedProps(members, inherited)
-            for (const event of meta.events) {
-                if (event.name.startsWith('vue:') || event.name.startsWith('hook:')) continue
+            const events = meta.events.filter(event => !event.name.startsWith('vue:') && !event.name.startsWith('hook:'))
+            for (const event of orderEvents(events, sourceFile, checker)) {
                 const type = event.getTypeObject()
                 members.push(createMember(
                     member.id,

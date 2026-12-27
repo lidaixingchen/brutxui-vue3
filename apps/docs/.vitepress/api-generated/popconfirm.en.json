@@ -267,26 +267,6 @@
           }
         },
         {
-          "id": "api-component_3Apopconfirm_2FPopconfirm-events-update_3Aopen",
-          "name": "update:open",
-          "kind": "events",
-          "type": {
-            "text": "[value: boolean]",
-            "literals": [
-              "false",
-              "true"
-            ],
-            "references": []
-          },
-          "description": "Emits the new boolean value when the popover open state changes.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/popconfirm/Popconfirm.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
           "id": "api-component_3Apopconfirm_2FPopconfirm-events-confirm",
           "name": "confirm",
           "kind": "events",
@@ -313,6 +293,26 @@
             "references": []
           },
           "description": "Closes the popover and emits after the user activates the cancel button.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/popconfirm/Popconfirm.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
+          "id": "api-component_3Apopconfirm_2FPopconfirm-events-update_3Aopen",
+          "name": "update:open",
+          "kind": "events",
+          "type": {
+            "text": "[value: boolean]",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "Emits the new boolean value when the popover open state changes.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/popconfirm/Popconfirm.vue"

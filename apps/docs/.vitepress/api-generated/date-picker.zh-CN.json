@@ -605,6 +605,25 @@
           "nullable": false
         },
         {
+          "id": "api-component_3Adate_2Dpicker_2FDatePicker-events-change",
+          "name": "change",
+          "kind": "events",
+          "type": {
+            "text": "[value: Date | null]",
+            "literals": [
+              "null"
+            ],
+            "references": []
+          },
+          "description": "确认或清除时立即触发；其他关闭场景中，仅当面板显示值与当时 modelValue 的时间戳不同才触发。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/DatePicker.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
           "id": "api-component_3Adate_2Dpicker_2FDatePicker-events-open",
           "name": "open",
           "kind": "events",
@@ -651,25 +670,6 @@
             "references": []
           },
           "description": "组件请求设置面板开关时触发，用于 v-model:open；正常交互由父组件更新 open，启用只读或禁用会立即关闭面板并发出关闭请求。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/DatePicker.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
-          "id": "api-component_3Adate_2Dpicker_2FDatePicker-events-change",
-          "name": "change",
-          "kind": "events",
-          "type": {
-            "text": "[value: Date | null]",
-            "literals": [
-              "null"
-            ],
-            "references": []
-          },
-          "description": "确认或清除时立即触发；其他关闭场景中，仅当面板显示值与当时 modelValue 的时间戳不同才触发。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DatePicker.vue"
@@ -931,23 +931,6 @@
           "nullable": false
         },
         {
-          "id": "api-component_3Adate_2Dpicker_2FDatePickerPanel-events-clear",
-          "name": "clear",
-          "kind": "events",
-          "type": {
-            "text": "[]",
-            "literals": [],
-            "references": []
-          },
-          "description": "点击面板清除按钮时触发，随后发出 update:modelValue(null)。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/DatePickerPanel.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
           "id": "api-component_3Adate_2Dpicker_2FDatePickerPanel-events-confirm",
           "name": "confirm",
           "kind": "events",
@@ -959,6 +942,23 @@
             "references": []
           },
           "description": "点击面板确认按钮时触发，携带当前 modelValue，包括未选择时的 null。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/DatePickerPanel.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FDatePickerPanel-events-clear",
+          "name": "clear",
+          "kind": "events",
+          "type": {
+            "text": "[]",
+            "literals": [],
+            "references": []
+          },
+          "description": "点击面板清除按钮时触发，随后发出 update:modelValue(null)。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DatePickerPanel.vue"
@@ -1756,6 +1756,31 @@
           "nullable": false
         },
         {
+          "id": "api-component_3Adate_2Dpicker_2FDatePickerRange-events-change",
+          "name": "change",
+          "kind": "events",
+          "type": {
+            "text": "[value: DateRange | null]",
+            "literals": [
+              "null"
+            ],
+            "references": [
+              {
+                "name": "DateRange",
+                "text": "export type DateRange = readonly [Date, Date]",
+                "id": "type-packages%2Fui%2Fsrc%2Fcomponents%2Fdate-picker%2Ftypes.ts%23DateRange"
+              }
+            ]
+          },
+          "description": "确认或清除范围时立即触发；其他关闭场景中，仅当面板起始或结束日期与当时 modelValue 的时间戳不同才触发。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/DatePickerRange.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
           "id": "api-component_3Adate_2Dpicker_2FDatePickerRange-events-open",
           "name": "open",
           "kind": "events",
@@ -1782,31 +1807,6 @@
             "references": []
           },
           "description": "面板开关状态变为关闭时触发。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/DatePickerRange.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
-          "id": "api-component_3Adate_2Dpicker_2FDatePickerRange-events-change",
-          "name": "change",
-          "kind": "events",
-          "type": {
-            "text": "[value: DateRange | null]",
-            "literals": [
-              "null"
-            ],
-            "references": [
-              {
-                "name": "DateRange",
-                "text": "export type DateRange = readonly [Date, Date]",
-                "id": "type-packages%2Fui%2Fsrc%2Fcomponents%2Fdate-picker%2Ftypes.ts%23DateRange"
-              }
-            ]
-          },
-          "description": "确认或清除范围时立即触发；其他关闭场景中，仅当面板起始或结束日期与当时 modelValue 的时间戳不同才触发。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DatePickerRange.vue"
@@ -2059,23 +2059,6 @@
           "nullable": false
         },
         {
-          "id": "api-component_3Adate_2Dpicker_2FDatePickerRangePanel-events-clear",
-          "name": "clear",
-          "kind": "events",
-          "type": {
-            "text": "[]",
-            "literals": [],
-            "references": []
-          },
-          "description": "点击面板清除按钮时触发，随后发出 update:modelValue(null)。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/DatePickerRangePanel.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
           "id": "api-component_3Adate_2Dpicker_2FDatePickerRangePanel-events-confirm",
           "name": "confirm",
           "kind": "events",
@@ -2093,6 +2076,23 @@
             ]
           },
           "description": "点击确认时触发，携带当前起止日期元组；尚无范围时传入 null。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/DatePickerRangePanel.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FDatePickerRangePanel-events-clear",
+          "name": "clear",
+          "kind": "events",
+          "type": {
+            "text": "[]",
+            "literals": [],
+            "references": []
+          },
+          "description": "点击面板清除按钮时触发，随后发出 update:modelValue(null)。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DatePickerRangePanel.vue"
@@ -2773,6 +2773,25 @@
           "nullable": false
         },
         {
+          "id": "api-component_3Adate_2Dpicker_2FDateTimePicker-events-change",
+          "name": "change",
+          "kind": "events",
+          "type": {
+            "text": "[value: Date | null]",
+            "literals": [
+              "null"
+            ],
+            "references": []
+          },
+          "description": "确认或清除时立即触发；其他关闭场景中，仅当面板显示值与当时 modelValue 的时间戳不同才触发。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/DateTimePicker.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
           "id": "api-component_3Adate_2Dpicker_2FDateTimePicker-events-open",
           "name": "open",
           "kind": "events",
@@ -2819,25 +2838,6 @@
             "references": []
           },
           "description": "组件请求设置面板开关时触发，用于 v-model:open；正常交互由父组件更新 open，启用只读或禁用会立即关闭面板并发出关闭请求。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/DateTimePicker.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
-          "id": "api-component_3Adate_2Dpicker_2FDateTimePicker-events-change",
-          "name": "change",
-          "kind": "events",
-          "type": {
-            "text": "[value: Date | null]",
-            "literals": [
-              "null"
-            ],
-            "references": []
-          },
-          "description": "确认或清除时立即触发；其他关闭场景中，仅当面板显示值与当时 modelValue 的时间戳不同才触发。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DateTimePicker.vue"
@@ -3167,23 +3167,6 @@
           "nullable": false
         },
         {
-          "id": "api-component_3Adate_2Dpicker_2FDateTimePickerPanel-events-clear",
-          "name": "clear",
-          "kind": "events",
-          "type": {
-            "text": "[]",
-            "literals": [],
-            "references": []
-          },
-          "description": "点击面板清除按钮时触发，随后发出 update:modelValue(null)。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/DateTimePickerPanel.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
           "id": "api-component_3Adate_2Dpicker_2FDateTimePickerPanel-events-confirm",
           "name": "confirm",
           "kind": "events",
@@ -3195,6 +3178,23 @@
             "references": []
           },
           "description": "点击面板确认按钮时触发，携带当前 modelValue，包括未选择时的 null。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/DateTimePickerPanel.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FDateTimePickerPanel-events-clear",
+          "name": "clear",
+          "kind": "events",
+          "type": {
+            "text": "[]",
+            "literals": [],
+            "references": []
+          },
+          "description": "点击面板清除按钮时触发，随后发出 update:modelValue(null)。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DateTimePickerPanel.vue"
@@ -3768,6 +3768,25 @@
           "nullable": false
         },
         {
+          "id": "api-component_3Adate_2Dpicker_2FMonthPicker-events-change",
+          "name": "change",
+          "kind": "events",
+          "type": {
+            "text": "[value: Date | null]",
+            "literals": [
+              "null"
+            ],
+            "references": []
+          },
+          "description": "确认或清除时立即触发；其他关闭场景中，仅当面板显示值与当时 modelValue 的时间戳不同才触发。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/MonthPicker.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
           "id": "api-component_3Adate_2Dpicker_2FMonthPicker-events-open",
           "name": "open",
           "kind": "events",
@@ -3814,25 +3833,6 @@
             "references": []
           },
           "description": "组件请求设置面板开关时触发，用于 v-model:open；正常交互由父组件更新 open，启用只读或禁用会立即关闭面板并发出关闭请求。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/MonthPicker.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
-          "id": "api-component_3Adate_2Dpicker_2FMonthPicker-events-change",
-          "name": "change",
-          "kind": "events",
-          "type": {
-            "text": "[value: Date | null]",
-            "literals": [
-              "null"
-            ],
-            "references": []
-          },
-          "description": "确认或清除时立即触发；其他关闭场景中，仅当面板显示值与当时 modelValue 的时间戳不同才触发。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/MonthPicker.vue"
@@ -4056,23 +4056,6 @@
           "nullable": false
         },
         {
-          "id": "api-component_3Adate_2Dpicker_2FMonthPickerPanel-events-clear",
-          "name": "clear",
-          "kind": "events",
-          "type": {
-            "text": "[]",
-            "literals": [],
-            "references": []
-          },
-          "description": "点击面板清除按钮时触发，随后发出 update:modelValue(null)。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/MonthPickerPanel.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
           "id": "api-component_3Adate_2Dpicker_2FMonthPickerPanel-events-confirm",
           "name": "confirm",
           "kind": "events",
@@ -4084,6 +4067,23 @@
             "references": []
           },
           "description": "确认当前月份；若仅翻年而未重新选月，则以视图年份和已有月份生成日期并按上下界收敛。没有选中值时传入 null。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/MonthPickerPanel.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FMonthPickerPanel-events-clear",
+          "name": "clear",
+          "kind": "events",
+          "type": {
+            "text": "[]",
+            "literals": [],
+            "references": []
+          },
+          "description": "点击面板清除按钮时触发，随后发出 update:modelValue(null)。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/MonthPickerPanel.vue"
@@ -4963,6 +4963,25 @@
           "nullable": false
         },
         {
+          "id": "api-component_3Adate_2Dpicker_2FWeekPicker-events-change",
+          "name": "change",
+          "kind": "events",
+          "type": {
+            "text": "[value: Date | null]",
+            "literals": [
+              "null"
+            ],
+            "references": []
+          },
+          "description": "确认或清除时立即触发；其他关闭场景中，仅当面板显示值与当时 modelValue 的时间戳不同才触发。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/WeekPicker.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
           "id": "api-component_3Adate_2Dpicker_2FWeekPicker-events-open",
           "name": "open",
           "kind": "events",
@@ -5009,25 +5028,6 @@
             "references": []
           },
           "description": "组件请求设置面板开关时触发，用于 v-model:open；正常交互由父组件更新 open，启用只读或禁用会立即关闭面板并发出关闭请求。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/WeekPicker.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
-          "id": "api-component_3Adate_2Dpicker_2FWeekPicker-events-change",
-          "name": "change",
-          "kind": "events",
-          "type": {
-            "text": "[value: Date | null]",
-            "literals": [
-              "null"
-            ],
-            "references": []
-          },
-          "description": "确认或清除时立即触发；其他关闭场景中，仅当面板显示值与当时 modelValue 的时间戳不同才触发。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/WeekPicker.vue"
@@ -5324,23 +5324,6 @@
           "nullable": false
         },
         {
-          "id": "api-component_3Adate_2Dpicker_2FWeekPickerPanel-events-clear",
-          "name": "clear",
-          "kind": "events",
-          "type": {
-            "text": "[]",
-            "literals": [],
-            "references": []
-          },
-          "description": "点击面板清除按钮时触发，随后发出 update:modelValue(null)。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/WeekPickerPanel.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
           "id": "api-component_3Adate_2Dpicker_2FWeekPickerPanel-events-confirm",
           "name": "confirm",
           "kind": "events",
@@ -5352,6 +5335,23 @@
             "references": []
           },
           "description": "点击面板确认按钮时触发，携带当前 modelValue，包括未选择时的 null。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/WeekPickerPanel.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FWeekPickerPanel-events-clear",
+          "name": "clear",
+          "kind": "events",
+          "type": {
+            "text": "[]",
+            "literals": [],
+            "references": []
+          },
+          "description": "点击面板清除按钮时触发，随后发出 update:modelValue(null)。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/WeekPickerPanel.vue"
@@ -5925,6 +5925,25 @@
           "nullable": false
         },
         {
+          "id": "api-component_3Adate_2Dpicker_2FYearPicker-events-change",
+          "name": "change",
+          "kind": "events",
+          "type": {
+            "text": "[value: Date | null]",
+            "literals": [
+              "null"
+            ],
+            "references": []
+          },
+          "description": "确认或清除时立即触发；其他关闭场景中，仅当面板显示值与当时 modelValue 的时间戳不同才触发。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/YearPicker.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
           "id": "api-component_3Adate_2Dpicker_2FYearPicker-events-open",
           "name": "open",
           "kind": "events",
@@ -5971,25 +5990,6 @@
             "references": []
           },
           "description": "组件请求设置面板开关时触发，用于 v-model:open；正常交互由父组件更新 open，启用只读或禁用会立即关闭面板并发出关闭请求。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/YearPicker.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
-          "id": "api-component_3Adate_2Dpicker_2FYearPicker-events-change",
-          "name": "change",
-          "kind": "events",
-          "type": {
-            "text": "[value: Date | null]",
-            "literals": [
-              "null"
-            ],
-            "references": []
-          },
-          "description": "确认或清除时立即触发；其他关闭场景中，仅当面板显示值与当时 modelValue 的时间戳不同才触发。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/YearPicker.vue"
@@ -6246,23 +6246,6 @@
           "nullable": false
         },
         {
-          "id": "api-component_3Adate_2Dpicker_2FYearPickerPanel-events-clear",
-          "name": "clear",
-          "kind": "events",
-          "type": {
-            "text": "[]",
-            "literals": [],
-            "references": []
-          },
-          "description": "点击面板清除按钮时触发，随后发出 update:modelValue(null)。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/YearPickerPanel.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
           "id": "api-component_3Adate_2Dpicker_2FYearPickerPanel-events-confirm",
           "name": "confirm",
           "kind": "events",
@@ -6274,6 +6257,23 @@
             "references": []
           },
           "description": "确认当前页面中已有值的可选年份，并将值限制在边界内。若该年份不在当前页面或不可选，则用页面内第一个可选年份生成日期；页面没有可选年份时保留当前值，空值传入 null。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/YearPickerPanel.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FYearPickerPanel-events-clear",
+          "name": "clear",
+          "kind": "events",
+          "type": {
+            "text": "[]",
+            "literals": [],
+            "references": []
+          },
+          "description": "点击面板清除按钮时触发，随后发出 update:modelValue(null)。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/YearPickerPanel.vue"

@@ -173,35 +173,15 @@
           }
         },
         {
-          "id": "api-component_3Atour_2FTour-events-close",
-          "name": "close",
+          "id": "api-component_3Atour_2FTour-events-skip",
+          "name": "skip",
           "kind": "events",
           "type": {
             "text": "[]",
             "literals": [],
             "references": []
           },
-          "description": "Emitted when the user skips or finishes the tour and it closes.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/tour/Tour.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
-          "id": "api-component_3Atour_2FTour-events-update_3Aopen",
-          "name": "update:open",
-          "kind": "events",
-          "type": {
-            "text": "[value: boolean]",
-            "literals": [
-              "false",
-              "true"
-            ],
-            "references": []
-          },
-          "description": "Emits the new boolean open state when visibility changes so v-model:open can be synchronized.",
+          "description": "Emitted when the user chooses to skip the tour.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tour/Tour.vue"
@@ -227,6 +207,23 @@
           "nullable": false
         },
         {
+          "id": "api-component_3Atour_2FTour-events-close",
+          "name": "close",
+          "kind": "events",
+          "type": {
+            "text": "[]",
+            "literals": [],
+            "references": []
+          },
+          "description": "Emitted when the user skips or finishes the tour and it closes.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/tour/Tour.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
           "id": "api-component_3Atour_2FTour-events-update_3Acurrent",
           "name": "update:current",
           "kind": "events",
@@ -244,15 +241,18 @@
           "nullable": false
         },
         {
-          "id": "api-component_3Atour_2FTour-events-skip",
-          "name": "skip",
+          "id": "api-component_3Atour_2FTour-events-update_3Aopen",
+          "name": "update:open",
           "kind": "events",
           "type": {
-            "text": "[]",
-            "literals": [],
+            "text": "[value: boolean]",
+            "literals": [
+              "false",
+              "true"
+            ],
             "references": []
           },
-          "description": "Emitted when the user chooses to skip the tour.",
+          "description": "Emits the new boolean open state when visibility changes so v-model:open can be synchronized.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tour/Tour.vue"

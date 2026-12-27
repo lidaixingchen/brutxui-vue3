@@ -36,6 +36,20 @@ function member(component: ApiComponent, kind: ApiKind, name: string): ApiMember
 }
 
 describe('Vue 组件 API 结构提取', () => {
+    it('事件遵循具名元组和函数重载的声明顺序', () => {
+        const eventNames = (component: ApiComponent) =>
+            component.members.filter(item => item.kind === 'events').map(item => item.name)
+
+        const image = extract('Image', 'packages/ui/src/components/image/Image.vue')
+        const scratchCard = extract('ScratchCard', 'packages/ui/src/components/scratch-card/ScratchCard.vue')
+        const input = extract('Input', 'packages/ui/src/components/input/Input.vue')
+        const tree = extract('TreeView', 'packages/ui/src/components/tree-view/TreeView.vue')
+        expect(eventNames(image)).toEqual(['load', 'error', 'show', 'close', 'switch'])
+        expect(eventNames(scratchCard)).toEqual(['progress', 'completed'])
+        expect(eventNames(input)).toEqual(['update:modelValue', 'clear'])
+        expect(eventNames(tree).slice(0, 4)).toEqual(['update:modelValue', 'update:checkedIds', 'update:expanded', 'update:nodes'])
+    })
+
     it('按依赖的声明顺序展示定位属性，保留本地声明位置', () => {
         const tooltip = extract('TooltipContent', 'packages/ui/src/components/tooltip/TooltipContent.vue')
         const props = tooltip.members.filter(item => item.kind === 'props').map(item => item.name)

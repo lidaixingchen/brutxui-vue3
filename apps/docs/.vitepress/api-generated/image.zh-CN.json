@@ -4789,15 +4789,15 @@
           }
         },
         {
-          "id": "api-component_3Aimage_2FImage-events-close",
-          "name": "close",
+          "id": "api-component_3Aimage_2FImage-events-load",
+          "name": "load",
           "kind": "events",
           "type": {
-            "text": "[]",
+            "text": "[event: Event]",
             "literals": [],
             "references": []
           },
-          "description": "预览器关闭时发出；关闭时组件会尝试将焦点恢复到打开预览前的活动元素。",
+          "description": "图片成功加载时携带原生图片事件发出；备用图片加载成功也会触发。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue"
@@ -4823,23 +4823,6 @@
           "nullable": false
         },
         {
-          "id": "api-component_3Aimage_2FImage-events-load",
-          "name": "load",
-          "kind": "events",
-          "type": {
-            "text": "[event: Event]",
-            "literals": [],
-            "references": []
-          },
-          "description": "图片成功加载时携带原生图片事件发出；备用图片加载成功也会触发。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/image/Image.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
           "id": "api-component_3Aimage_2FImage-events-show",
           "name": "show",
           "kind": "events",
@@ -4849,6 +4832,23 @@
             "references": []
           },
           "description": "预览器打开时发出。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/image/Image.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
+          "id": "api-component_3Aimage_2FImage-events-close",
+          "name": "close",
+          "kind": "events",
+          "type": {
+            "text": "[]",
+            "literals": [],
+            "references": []
+          },
+          "description": "预览器关闭时发出；关闭时组件会尝试将焦点恢复到打开预览前的活动元素。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue"

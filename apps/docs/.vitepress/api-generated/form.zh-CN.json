@@ -1040,23 +1040,6 @@
           "nullable": false
         },
         {
-          "id": "api-component_3Aform_2FFormWizard-events-complete",
-          "name": "complete",
-          "kind": "events",
-          "type": {
-            "text": "[values: Record<string, unknown>]",
-            "literals": [],
-            "references": []
-          },
-          "description": "完成操作通过已启用的步骤验证后发出全部表单数据。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/form/FormWizard.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
           "id": "api-component_3Aform_2FFormWizard-events-step_2Dchange",
           "name": "step-change",
           "kind": "events",
@@ -1066,6 +1049,23 @@
             "references": []
           },
           "description": "实际切换步骤时发出一次，依次提供目标索引与先前的步骤索引，均从 0 开始。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/form/FormWizard.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
+          "id": "api-component_3Aform_2FFormWizard-events-complete",
+          "name": "complete",
+          "kind": "events",
+          "type": {
+            "text": "[values: Record<string, unknown>]",
+            "literals": [],
+            "references": []
+          },
+          "description": "完成操作通过已启用的步骤验证后发出全部表单数据。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/form/FormWizard.vue"

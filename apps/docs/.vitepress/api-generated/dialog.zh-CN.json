@@ -10019,6 +10019,26 @@
           }
         },
         {
+          "id": "api-component_3Adialog_2FDialogEnhanced-events-update_3Aopen",
+          "name": "update:open",
+          "kind": "events",
+          "type": {
+            "text": "[value: boolean]",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "已接受的关闭请求以 false 发出，用于将 DialogRoot 的受控打开状态设为关闭。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/dialog/DialogEnhanced.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
           "id": "api-component_3Adialog_2FDialogEnhanced-events-open",
           "name": "open",
           "kind": "events",
@@ -10045,26 +10065,6 @@
             "references": []
           },
           "description": "关闭请求未被 beforeClose 拒绝时发出；未提供钩子时关闭请求直接通过。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/dialog/DialogEnhanced.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
-          "id": "api-component_3Adialog_2FDialogEnhanced-events-update_3Aopen",
-          "name": "update:open",
-          "kind": "events",
-          "type": {
-            "text": "[value: boolean]",
-            "literals": [
-              "false",
-              "true"
-            ],
-            "references": []
-          },
-          "description": "已接受的关闭请求以 false 发出，用于将 DialogRoot 的受控打开状态设为关闭。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/dialog/DialogEnhanced.vue"

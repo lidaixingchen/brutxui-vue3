@@ -723,26 +723,6 @@
           "nullable": false
         },
         {
-          "id": "api-component_3Atree_2Dselect_2FTreeSelect-events-open_2Dchange",
-          "name": "open-change",
-          "kind": "events",
-          "type": {
-            "text": "[open: boolean]",
-            "literals": [
-              "false",
-              "true"
-            ],
-            "references": []
-          },
-          "description": "下拉面板打开或关闭后发出当前展开状态。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/tree-select/TreeSelect.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
           "id": "api-component_3Atree_2Dselect_2FTreeSelect-events-select",
           "name": "select",
           "kind": "events",
@@ -758,6 +738,26 @@
             ]
           },
           "description": "选择时发出原始节点对象，多选时发出节点数组。清除时，单选发出 undefined，多选发出空数组。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/tree-select/TreeSelect.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
+          "id": "api-component_3Atree_2Dselect_2FTreeSelect-events-open_2Dchange",
+          "name": "open-change",
+          "kind": "events",
+          "type": {
+            "text": "[open: boolean]",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "下拉面板打开或关闭后发出当前展开状态。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-select/TreeSelect.vue"
@@ -1123,6 +1123,23 @@
           }
         },
         {
+          "id": "api-component_3Atree_2Dselect_2FTreeSelectNode-events-toggle",
+          "name": "toggle",
+          "kind": "events",
+          "type": {
+            "text": "[id: string]",
+            "literals": [],
+            "references": []
+          },
+          "description": "非叶子节点被展开或折叠时发出节点 ID。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/tree-select/TreeSelectNode.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
           "id": "api-component_3Atree_2Dselect_2FTreeSelectNode-events-select",
           "name": "select",
           "kind": "events",
@@ -1155,23 +1172,6 @@
             "references": []
           },
           "description": "当前节点获得焦点时发出节点 ID。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/tree-select/TreeSelectNode.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
-          "id": "api-component_3Atree_2Dselect_2FTreeSelectNode-events-toggle",
-          "name": "toggle",
-          "kind": "events",
-          "type": {
-            "text": "[id: string]",
-            "literals": [],
-            "references": []
-          },
-          "description": "非叶子节点被展开或折叠时发出节点 ID。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-select/TreeSelectNode.vue"

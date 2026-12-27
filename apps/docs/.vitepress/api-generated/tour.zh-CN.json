@@ -173,35 +173,15 @@
           }
         },
         {
-          "id": "api-component_3Atour_2FTour-events-close",
-          "name": "close",
+          "id": "api-component_3Atour_2FTour-events-skip",
+          "name": "skip",
           "kind": "events",
           "type": {
             "text": "[]",
             "literals": [],
             "references": []
           },
-          "description": "用户跳过或完成导览并关闭时发出。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/tour/Tour.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
-          "id": "api-component_3Atour_2FTour-events-update_3Aopen",
-          "name": "update:open",
-          "kind": "events",
-          "type": {
-            "text": "[value: boolean]",
-            "literals": [
-              "false",
-              "true"
-            ],
-            "references": []
-          },
-          "description": "导览打开状态变化时发出新布尔值，用于同步 v-model:open。",
+          "description": "用户选择跳过导览时发出。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tour/Tour.vue"
@@ -227,6 +207,23 @@
           "nullable": false
         },
         {
+          "id": "api-component_3Atour_2FTour-events-close",
+          "name": "close",
+          "kind": "events",
+          "type": {
+            "text": "[]",
+            "literals": [],
+            "references": []
+          },
+          "description": "用户跳过或完成导览并关闭时发出。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/tour/Tour.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
           "id": "api-component_3Atour_2FTour-events-update_3Acurrent",
           "name": "update:current",
           "kind": "events",
@@ -244,15 +241,18 @@
           "nullable": false
         },
         {
-          "id": "api-component_3Atour_2FTour-events-skip",
-          "name": "skip",
+          "id": "api-component_3Atour_2FTour-events-update_3Aopen",
+          "name": "update:open",
           "kind": "events",
           "type": {
-            "text": "[]",
-            "literals": [],
+            "text": "[value: boolean]",
+            "literals": [
+              "false",
+              "true"
+            ],
             "references": []
           },
-          "description": "用户选择跳过导览时发出。",
+          "description": "导览打开状态变化时发出新布尔值，用于同步 v-model:open。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tour/Tour.vue"

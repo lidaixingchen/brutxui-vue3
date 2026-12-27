@@ -723,26 +723,6 @@
           "nullable": false
         },
         {
-          "id": "api-component_3Atree_2Dselect_2FTreeSelect-events-open_2Dchange",
-          "name": "open-change",
-          "kind": "events",
-          "type": {
-            "text": "[open: boolean]",
-            "literals": [
-              "false",
-              "true"
-            ],
-            "references": []
-          },
-          "description": "Emits the current open state when the dropdown panel opens or closes.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/tree-select/TreeSelect.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
           "id": "api-component_3Atree_2Dselect_2FTreeSelect-events-select",
           "name": "select",
           "kind": "events",
@@ -758,6 +738,26 @@
             ]
           },
           "description": "Selection emits the original node object, or an array of nodes in multiple mode. Clearing emits undefined in single mode or an empty array in multiple mode.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/tree-select/TreeSelect.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
+          "id": "api-component_3Atree_2Dselect_2FTreeSelect-events-open_2Dchange",
+          "name": "open-change",
+          "kind": "events",
+          "type": {
+            "text": "[open: boolean]",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "Emits the current open state when the dropdown panel opens or closes.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-select/TreeSelect.vue"
@@ -1123,6 +1123,23 @@
           }
         },
         {
+          "id": "api-component_3Atree_2Dselect_2FTreeSelectNode-events-toggle",
+          "name": "toggle",
+          "kind": "events",
+          "type": {
+            "text": "[id: string]",
+            "literals": [],
+            "references": []
+          },
+          "description": "Emits the node ID when a non-leaf node is expanded or collapsed.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/tree-select/TreeSelectNode.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
           "id": "api-component_3Atree_2Dselect_2FTreeSelectNode-events-select",
           "name": "select",
           "kind": "events",
@@ -1155,23 +1172,6 @@
             "references": []
           },
           "description": "Emits the node ID when this node receives focus.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/tree-select/TreeSelectNode.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
-          "id": "api-component_3Atree_2Dselect_2FTreeSelectNode-events-toggle",
-          "name": "toggle",
-          "kind": "events",
-          "type": {
-            "text": "[id: string]",
-            "literals": [],
-            "references": []
-          },
-          "description": "Emits the node ID when a non-leaf node is expanded or collapsed.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-select/TreeSelectNode.vue"

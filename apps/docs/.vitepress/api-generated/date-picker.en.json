@@ -605,6 +605,25 @@
           "nullable": false
         },
         {
+          "id": "api-component_3Adate_2Dpicker_2FDatePicker-events-change",
+          "name": "change",
+          "kind": "events",
+          "type": {
+            "text": "[value: Date | null]",
+            "literals": [
+              "null"
+            ],
+            "references": []
+          },
+          "description": "Emitted immediately on confirmation or clearing. On other closes, it is emitted only if the panel selection and the current modelValue have different timestamps.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/DatePicker.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
           "id": "api-component_3Adate_2Dpicker_2FDatePicker-events-open",
           "name": "open",
           "kind": "events",
@@ -651,25 +670,6 @@
             "references": []
           },
           "description": "Emitted when the component requests an open-state update for v-model:open. During normal interaction, the parent updates open. Enabling readonly or disabled closes the panel immediately and emits a close request.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/DatePicker.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
-          "id": "api-component_3Adate_2Dpicker_2FDatePicker-events-change",
-          "name": "change",
-          "kind": "events",
-          "type": {
-            "text": "[value: Date | null]",
-            "literals": [
-              "null"
-            ],
-            "references": []
-          },
-          "description": "Emitted immediately on confirmation or clearing. On other closes, it is emitted only if the panel selection and the current modelValue have different timestamps.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DatePicker.vue"
@@ -931,23 +931,6 @@
           "nullable": false
         },
         {
-          "id": "api-component_3Adate_2Dpicker_2FDatePickerPanel-events-clear",
-          "name": "clear",
-          "kind": "events",
-          "type": {
-            "text": "[]",
-            "literals": [],
-            "references": []
-          },
-          "description": "Emitted when the panel Clear button is clicked, followed by update:modelValue(null).",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/DatePickerPanel.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
           "id": "api-component_3Adate_2Dpicker_2FDatePickerPanel-events-confirm",
           "name": "confirm",
           "kind": "events",
@@ -959,6 +942,23 @@
             "references": []
           },
           "description": "Emitted when the panel Confirm button is clicked, carrying the current modelValue, including null when nothing is selected.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/DatePickerPanel.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FDatePickerPanel-events-clear",
+          "name": "clear",
+          "kind": "events",
+          "type": {
+            "text": "[]",
+            "literals": [],
+            "references": []
+          },
+          "description": "Emitted when the panel Clear button is clicked, followed by update:modelValue(null).",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DatePickerPanel.vue"
@@ -1756,6 +1756,31 @@
           "nullable": false
         },
         {
+          "id": "api-component_3Adate_2Dpicker_2FDatePickerRange-events-change",
+          "name": "change",
+          "kind": "events",
+          "type": {
+            "text": "[value: DateRange | null]",
+            "literals": [
+              "null"
+            ],
+            "references": [
+              {
+                "name": "DateRange",
+                "text": "export type DateRange = readonly [Date, Date]",
+                "id": "type-packages%2Fui%2Fsrc%2Fcomponents%2Fdate-picker%2Ftypes.ts%23DateRange"
+              }
+            ]
+          },
+          "description": "Emitted immediately when the range is confirmed or cleared. On other closes, it is emitted only if either panel endpoint differs in timestamp from the current modelValue.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/DatePickerRange.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
           "id": "api-component_3Adate_2Dpicker_2FDatePickerRange-events-open",
           "name": "open",
           "kind": "events",
@@ -1782,31 +1807,6 @@
             "references": []
           },
           "description": "Emitted when the panel state becomes closed.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/DatePickerRange.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
-          "id": "api-component_3Adate_2Dpicker_2FDatePickerRange-events-change",
-          "name": "change",
-          "kind": "events",
-          "type": {
-            "text": "[value: DateRange | null]",
-            "literals": [
-              "null"
-            ],
-            "references": [
-              {
-                "name": "DateRange",
-                "text": "export type DateRange = readonly [Date, Date]",
-                "id": "type-packages%2Fui%2Fsrc%2Fcomponents%2Fdate-picker%2Ftypes.ts%23DateRange"
-              }
-            ]
-          },
-          "description": "Emitted immediately when the range is confirmed or cleared. On other closes, it is emitted only if either panel endpoint differs in timestamp from the current modelValue.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DatePickerRange.vue"
@@ -2059,23 +2059,6 @@
           "nullable": false
         },
         {
-          "id": "api-component_3Adate_2Dpicker_2FDatePickerRangePanel-events-clear",
-          "name": "clear",
-          "kind": "events",
-          "type": {
-            "text": "[]",
-            "literals": [],
-            "references": []
-          },
-          "description": "Emitted when the panel Clear button is clicked, followed by update:modelValue(null).",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/DatePickerRangePanel.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
           "id": "api-component_3Adate_2Dpicker_2FDatePickerRangePanel-events-confirm",
           "name": "confirm",
           "kind": "events",
@@ -2093,6 +2076,23 @@
             ]
           },
           "description": "Emitted on confirmation with the current start/end tuple, or null when no range is selected.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/DatePickerRangePanel.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FDatePickerRangePanel-events-clear",
+          "name": "clear",
+          "kind": "events",
+          "type": {
+            "text": "[]",
+            "literals": [],
+            "references": []
+          },
+          "description": "Emitted when the panel Clear button is clicked, followed by update:modelValue(null).",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DatePickerRangePanel.vue"
@@ -2773,6 +2773,25 @@
           "nullable": false
         },
         {
+          "id": "api-component_3Adate_2Dpicker_2FDateTimePicker-events-change",
+          "name": "change",
+          "kind": "events",
+          "type": {
+            "text": "[value: Date | null]",
+            "literals": [
+              "null"
+            ],
+            "references": []
+          },
+          "description": "Emitted immediately on confirmation or clearing. On other closes, it is emitted only if the panel selection and the current modelValue have different timestamps.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/DateTimePicker.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
           "id": "api-component_3Adate_2Dpicker_2FDateTimePicker-events-open",
           "name": "open",
           "kind": "events",
@@ -2819,25 +2838,6 @@
             "references": []
           },
           "description": "Emitted when the component requests an open-state update for v-model:open. During normal interaction, the parent updates open. Enabling readonly or disabled closes the panel immediately and emits a close request.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/DateTimePicker.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
-          "id": "api-component_3Adate_2Dpicker_2FDateTimePicker-events-change",
-          "name": "change",
-          "kind": "events",
-          "type": {
-            "text": "[value: Date | null]",
-            "literals": [
-              "null"
-            ],
-            "references": []
-          },
-          "description": "Emitted immediately on confirmation or clearing. On other closes, it is emitted only if the panel selection and the current modelValue have different timestamps.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DateTimePicker.vue"
@@ -3167,23 +3167,6 @@
           "nullable": false
         },
         {
-          "id": "api-component_3Adate_2Dpicker_2FDateTimePickerPanel-events-clear",
-          "name": "clear",
-          "kind": "events",
-          "type": {
-            "text": "[]",
-            "literals": [],
-            "references": []
-          },
-          "description": "Emitted when the panel Clear button is clicked, followed by update:modelValue(null).",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/DateTimePickerPanel.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
           "id": "api-component_3Adate_2Dpicker_2FDateTimePickerPanel-events-confirm",
           "name": "confirm",
           "kind": "events",
@@ -3195,6 +3178,23 @@
             "references": []
           },
           "description": "Emitted when the panel Confirm button is clicked, carrying the current modelValue, including null when nothing is selected.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/DateTimePickerPanel.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FDateTimePickerPanel-events-clear",
+          "name": "clear",
+          "kind": "events",
+          "type": {
+            "text": "[]",
+            "literals": [],
+            "references": []
+          },
+          "description": "Emitted when the panel Clear button is clicked, followed by update:modelValue(null).",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/DateTimePickerPanel.vue"
@@ -3768,6 +3768,25 @@
           "nullable": false
         },
         {
+          "id": "api-component_3Adate_2Dpicker_2FMonthPicker-events-change",
+          "name": "change",
+          "kind": "events",
+          "type": {
+            "text": "[value: Date | null]",
+            "literals": [
+              "null"
+            ],
+            "references": []
+          },
+          "description": "Emitted immediately on confirmation or clearing. On other closes, it is emitted only if the panel selection and the current modelValue have different timestamps.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/MonthPicker.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
           "id": "api-component_3Adate_2Dpicker_2FMonthPicker-events-open",
           "name": "open",
           "kind": "events",
@@ -3814,25 +3833,6 @@
             "references": []
           },
           "description": "Emitted when the component requests an open-state update for v-model:open. During normal interaction, the parent updates open. Enabling readonly or disabled closes the panel immediately and emits a close request.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/MonthPicker.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
-          "id": "api-component_3Adate_2Dpicker_2FMonthPicker-events-change",
-          "name": "change",
-          "kind": "events",
-          "type": {
-            "text": "[value: Date | null]",
-            "literals": [
-              "null"
-            ],
-            "references": []
-          },
-          "description": "Emitted immediately on confirmation or clearing. On other closes, it is emitted only if the panel selection and the current modelValue have different timestamps.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/MonthPicker.vue"
@@ -4056,23 +4056,6 @@
           "nullable": false
         },
         {
-          "id": "api-component_3Adate_2Dpicker_2FMonthPickerPanel-events-clear",
-          "name": "clear",
-          "kind": "events",
-          "type": {
-            "text": "[]",
-            "literals": [],
-            "references": []
-          },
-          "description": "Emitted when the panel Clear button is clicked, followed by update:modelValue(null).",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/MonthPickerPanel.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
           "id": "api-component_3Adate_2Dpicker_2FMonthPickerPanel-events-confirm",
           "name": "confirm",
           "kind": "events",
@@ -4084,6 +4067,23 @@
             "references": []
           },
           "description": "Confirms the current month. If the year was changed without selecting another month, it uses the viewed year and existing month, clamped to the bounds. An empty selection emits null.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/MonthPickerPanel.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FMonthPickerPanel-events-clear",
+          "name": "clear",
+          "kind": "events",
+          "type": {
+            "text": "[]",
+            "literals": [],
+            "references": []
+          },
+          "description": "Emitted when the panel Clear button is clicked, followed by update:modelValue(null).",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/MonthPickerPanel.vue"
@@ -4963,6 +4963,25 @@
           "nullable": false
         },
         {
+          "id": "api-component_3Adate_2Dpicker_2FWeekPicker-events-change",
+          "name": "change",
+          "kind": "events",
+          "type": {
+            "text": "[value: Date | null]",
+            "literals": [
+              "null"
+            ],
+            "references": []
+          },
+          "description": "Emitted immediately on confirmation or clearing. On other closes, it is emitted only if the panel selection and the current modelValue have different timestamps.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/WeekPicker.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
           "id": "api-component_3Adate_2Dpicker_2FWeekPicker-events-open",
           "name": "open",
           "kind": "events",
@@ -5009,25 +5028,6 @@
             "references": []
           },
           "description": "Emitted when the component requests an open-state update for v-model:open. During normal interaction, the parent updates open. Enabling readonly or disabled closes the panel immediately and emits a close request.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/WeekPicker.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
-          "id": "api-component_3Adate_2Dpicker_2FWeekPicker-events-change",
-          "name": "change",
-          "kind": "events",
-          "type": {
-            "text": "[value: Date | null]",
-            "literals": [
-              "null"
-            ],
-            "references": []
-          },
-          "description": "Emitted immediately on confirmation or clearing. On other closes, it is emitted only if the panel selection and the current modelValue have different timestamps.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/WeekPicker.vue"
@@ -5324,23 +5324,6 @@
           "nullable": false
         },
         {
-          "id": "api-component_3Adate_2Dpicker_2FWeekPickerPanel-events-clear",
-          "name": "clear",
-          "kind": "events",
-          "type": {
-            "text": "[]",
-            "literals": [],
-            "references": []
-          },
-          "description": "Emitted when the panel Clear button is clicked, followed by update:modelValue(null).",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/WeekPickerPanel.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
           "id": "api-component_3Adate_2Dpicker_2FWeekPickerPanel-events-confirm",
           "name": "confirm",
           "kind": "events",
@@ -5352,6 +5335,23 @@
             "references": []
           },
           "description": "Emitted when the panel Confirm button is clicked, carrying the current modelValue, including null when nothing is selected.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/WeekPickerPanel.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FWeekPickerPanel-events-clear",
+          "name": "clear",
+          "kind": "events",
+          "type": {
+            "text": "[]",
+            "literals": [],
+            "references": []
+          },
+          "description": "Emitted when the panel Clear button is clicked, followed by update:modelValue(null).",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/WeekPickerPanel.vue"
@@ -5925,6 +5925,25 @@
           "nullable": false
         },
         {
+          "id": "api-component_3Adate_2Dpicker_2FYearPicker-events-change",
+          "name": "change",
+          "kind": "events",
+          "type": {
+            "text": "[value: Date | null]",
+            "literals": [
+              "null"
+            ],
+            "references": []
+          },
+          "description": "Emitted immediately on confirmation or clearing. On other closes, it is emitted only if the panel selection and the current modelValue have different timestamps.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/YearPicker.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
           "id": "api-component_3Adate_2Dpicker_2FYearPicker-events-open",
           "name": "open",
           "kind": "events",
@@ -5971,25 +5990,6 @@
             "references": []
           },
           "description": "Emitted when the component requests an open-state update for v-model:open. During normal interaction, the parent updates open. Enabling readonly or disabled closes the panel immediately and emits a close request.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/YearPicker.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
-          "id": "api-component_3Adate_2Dpicker_2FYearPicker-events-change",
-          "name": "change",
-          "kind": "events",
-          "type": {
-            "text": "[value: Date | null]",
-            "literals": [
-              "null"
-            ],
-            "references": []
-          },
-          "description": "Emitted immediately on confirmation or clearing. On other closes, it is emitted only if the panel selection and the current modelValue have different timestamps.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/YearPicker.vue"
@@ -6246,23 +6246,6 @@
           "nullable": false
         },
         {
-          "id": "api-component_3Adate_2Dpicker_2FYearPickerPanel-events-clear",
-          "name": "clear",
-          "kind": "events",
-          "type": {
-            "text": "[]",
-            "literals": [],
-            "references": []
-          },
-          "description": "Emitted when the panel Clear button is clicked, followed by update:modelValue(null).",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/date-picker/YearPickerPanel.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
           "id": "api-component_3Adate_2Dpicker_2FYearPickerPanel-events-confirm",
           "name": "confirm",
           "kind": "events",
@@ -6274,6 +6257,23 @@
             "references": []
           },
           "description": "Confirms the existing value in an available year on the current page, clamped to the bounds. Otherwise, it uses the first available year on the page. A page with no available years leaves the current value in place. An empty value emits null.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/date-picker/YearPickerPanel.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
+          "id": "api-component_3Adate_2Dpicker_2FYearPickerPanel-events-clear",
+          "name": "clear",
+          "kind": "events",
+          "type": {
+            "text": "[]",
+            "literals": [],
+            "references": []
+          },
+          "description": "Emitted when the panel Clear button is clicked, followed by update:modelValue(null).",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/date-picker/YearPickerPanel.vue"

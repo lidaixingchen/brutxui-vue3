@@ -615,49 +615,6 @@
           "nullable": false
         },
         {
-          "id": "api-component_3Atree_2Dview_2FTreeView-events-select",
-          "name": "select",
-          "kind": "events",
-          "type": {
-            "text": "[node: TreeNode<unknown>]",
-            "literals": [],
-            "references": [
-              {
-                "name": "TreeNode",
-                "text": "export interface TreeNode<T = unknown> {\n    /** 节点唯一标识 */\n    id: string\n    /** 节点显示文本 */\n    label: string\n    /** 节点图标名称或自定义图标类名 */\n    icon?: string\n    /** 子节点列表 */\n    children?: TreeNode<T>[]\n    /** 自定义业务数据 */\n    data?: T\n    /** 是否禁用交互 */\n    disabled?: boolean\n    /** 是否叶子节点（懒加载时若为 true 则不展示展开图标） */\n    isLeaf?: boolean\n    /** 懒加载子节点是否已加载 */\n    loaded?: boolean\n    /** 懒加载是否处于请求中 */\n    loading?: boolean\n    /** TreeView 是否隐藏此节点及其子树 */\n    hidden?: boolean\n}",
-                "id": "type-packages%2Fui%2Fsrc%2Ftypes%2Ftree.ts%23TreeNode"
-              }
-            ]
-          },
-          "description": "Emits the selected node as a TreeNode when the user selects it.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/tree-view/TreeView.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
-          "id": "api-component_3Atree_2Dview_2FTreeView-events-expand",
-          "name": "expand",
-          "kind": "events",
-          "type": {
-            "text": "[id: string, expanded: boolean]",
-            "literals": [
-              "false",
-              "true"
-            ],
-            "references": []
-          },
-          "description": "Emits a node id and its new expanded state when the node is expanded or collapsed.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/tree-view/TreeView.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
           "id": "api-component_3Atree_2Dview_2FTreeView-events-update_3AcheckedIds",
           "name": "update:checkedIds",
           "kind": "events",
@@ -707,6 +664,49 @@
             ]
           },
           "description": "Emits the full updated tree when drag-and-drop or lazy loading updates nodes.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/tree-view/TreeView.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
+          "id": "api-component_3Atree_2Dview_2FTreeView-events-select",
+          "name": "select",
+          "kind": "events",
+          "type": {
+            "text": "[node: TreeNode<unknown>]",
+            "literals": [],
+            "references": [
+              {
+                "name": "TreeNode",
+                "text": "export interface TreeNode<T = unknown> {\n    /** 节点唯一标识 */\n    id: string\n    /** 节点显示文本 */\n    label: string\n    /** 节点图标名称或自定义图标类名 */\n    icon?: string\n    /** 子节点列表 */\n    children?: TreeNode<T>[]\n    /** 自定义业务数据 */\n    data?: T\n    /** 是否禁用交互 */\n    disabled?: boolean\n    /** 是否叶子节点（懒加载时若为 true 则不展示展开图标） */\n    isLeaf?: boolean\n    /** 懒加载子节点是否已加载 */\n    loaded?: boolean\n    /** 懒加载是否处于请求中 */\n    loading?: boolean\n    /** TreeView 是否隐藏此节点及其子树 */\n    hidden?: boolean\n}",
+                "id": "type-packages%2Fui%2Fsrc%2Ftypes%2Ftree.ts%23TreeNode"
+              }
+            ]
+          },
+          "description": "Emits the selected node as a TreeNode when the user selects it.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/tree-view/TreeView.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
+          "id": "api-component_3Atree_2Dview_2FTreeView-events-expand",
+          "name": "expand",
+          "kind": "events",
+          "type": {
+            "text": "[id: string, expanded: boolean]",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "Emits a node id and its new expanded state when the node is expanded or collapsed.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-view/TreeView.vue"
@@ -1225,29 +1225,6 @@
           }
         },
         {
-          "id": "api-component_3Atree_2Dview_2FTreeViewNode-events-select",
-          "name": "select",
-          "kind": "events",
-          "type": {
-            "text": "[node: TreeNode<unknown>]",
-            "literals": [],
-            "references": [
-              {
-                "name": "TreeNode",
-                "text": "export interface TreeNode<T = unknown> {\n    /** 节点唯一标识 */\n    id: string\n    /** 节点显示文本 */\n    label: string\n    /** 节点图标名称或自定义图标类名 */\n    icon?: string\n    /** 子节点列表 */\n    children?: TreeNode<T>[]\n    /** 自定义业务数据 */\n    data?: T\n    /** 是否禁用交互 */\n    disabled?: boolean\n    /** 是否叶子节点（懒加载时若为 true 则不展示展开图标） */\n    isLeaf?: boolean\n    /** 懒加载子节点是否已加载 */\n    loaded?: boolean\n    /** 懒加载是否处于请求中 */\n    loading?: boolean\n    /** TreeView 是否隐藏此节点及其子树 */\n    hidden?: boolean\n}",
-                "id": "type-packages%2Fui%2Fsrc%2Ftypes%2Ftree.ts%23TreeNode"
-              }
-            ]
-          },
-          "description": "Emits the full node data when this node is activated or selected.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/tree-view/TreeViewNode.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
           "id": "api-component_3Atree_2Dview_2FTreeViewNode-events-toggle",
           "name": "toggle",
           "kind": "events",
@@ -1265,32 +1242,21 @@
           "nullable": false
         },
         {
-          "id": "api-component_3Atree_2Dview_2FTreeViewNode-events-pointer_2Denter",
-          "name": "pointer-enter",
+          "id": "api-component_3Atree_2Dview_2FTreeViewNode-events-select",
+          "name": "select",
           "kind": "events",
           "type": {
-            "text": "[id: string]",
+            "text": "[node: TreeNode<unknown>]",
             "literals": [],
-            "references": []
+            "references": [
+              {
+                "name": "TreeNode",
+                "text": "export interface TreeNode<T = unknown> {\n    /** 节点唯一标识 */\n    id: string\n    /** 节点显示文本 */\n    label: string\n    /** 节点图标名称或自定义图标类名 */\n    icon?: string\n    /** 子节点列表 */\n    children?: TreeNode<T>[]\n    /** 自定义业务数据 */\n    data?: T\n    /** 是否禁用交互 */\n    disabled?: boolean\n    /** 是否叶子节点（懒加载时若为 true 则不展示展开图标） */\n    isLeaf?: boolean\n    /** 懒加载子节点是否已加载 */\n    loaded?: boolean\n    /** 懒加载是否处于请求中 */\n    loading?: boolean\n    /** TreeView 是否隐藏此节点及其子树 */\n    hidden?: boolean\n}",
+                "id": "type-packages%2Fui%2Fsrc%2Ftypes%2Ftree.ts%23TreeNode"
+              }
+            ]
           },
-          "description": "Emits the node id when the pointer enters its row.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/tree-view/TreeViewNode.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
-          "id": "api-component_3Atree_2Dview_2FTreeViewNode-events-pointer_2Dleave",
-          "name": "pointer-leave",
-          "kind": "events",
-          "type": {
-            "text": "[id: string]",
-            "literals": [],
-            "references": []
-          },
-          "description": "Emits the node id when the pointer leaves its row.",
+          "description": "Emits the full node data when this node is activated or selected.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-view/TreeViewNode.vue"
@@ -1416,6 +1382,40 @@
             "references": []
           },
           "description": "Requests moving focus to the last visible node in the tree.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/tree-view/TreeViewNode.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
+          "id": "api-component_3Atree_2Dview_2FTreeViewNode-events-pointer_2Denter",
+          "name": "pointer-enter",
+          "kind": "events",
+          "type": {
+            "text": "[id: string]",
+            "literals": [],
+            "references": []
+          },
+          "description": "Emits the node id when the pointer enters its row.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/tree-view/TreeViewNode.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
+          "id": "api-component_3Atree_2Dview_2FTreeViewNode-events-pointer_2Dleave",
+          "name": "pointer-leave",
+          "kind": "events",
+          "type": {
+            "text": "[id: string]",
+            "literals": [],
+            "references": []
+          },
+          "description": "Emits the node id when the pointer leaves its row.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/tree-view/TreeViewNode.vue"

@@ -704,6 +704,25 @@
           "nullable": false
         },
         {
+          "id": "api-component_3Acolor_2Dpicker_2FColorPicker-events-change",
+          "name": "change",
+          "kind": "events",
+          "type": {
+            "text": "[value: string | null]",
+            "literals": [
+              "null"
+            ],
+            "references": []
+          },
+          "description": "Emits the final value when the user confirms or clears a color, separate from intermediate `update:modelValue` changes.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/color-picker/ColorPicker.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
           "id": "api-component_3Acolor_2Dpicker_2FColorPicker-events-open",
           "name": "open",
           "kind": "events",
@@ -750,25 +769,6 @@
             "references": []
           },
           "description": "Emits the new boolean open state so a controlled `open` value can be updated.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/color-picker/ColorPicker.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
-          "id": "api-component_3Acolor_2Dpicker_2FColorPicker-events-change",
-          "name": "change",
-          "kind": "events",
-          "type": {
-            "text": "[value: string | null]",
-            "literals": [
-              "null"
-            ],
-            "references": []
-          },
-          "description": "Emits the final value when the user confirms or clears a color, separate from intermediate `update:modelValue` changes.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/color-picker/ColorPicker.vue"
@@ -965,23 +965,6 @@
           }
         },
         {
-          "id": "api-component_3Acolor_2Dpicker_2FColorPickerHistory-events-clear",
-          "name": "clear",
-          "kind": "events",
-          "type": {
-            "text": "[]",
-            "literals": [],
-            "references": []
-          },
-          "description": "Emitted without a payload when the user activates the clear button.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/color-picker/ColorPickerHistory.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
           "id": "api-component_3Acolor_2Dpicker_2FColorPickerHistory-events-select",
           "name": "select",
           "kind": "events",
@@ -991,6 +974,23 @@
             "references": []
           },
           "description": "Emits the color string when the user selects a valid history swatch.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/color-picker/ColorPickerHistory.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
+          "id": "api-component_3Acolor_2Dpicker_2FColorPickerHistory-events-clear",
+          "name": "clear",
+          "kind": "events",
+          "type": {
+            "text": "[]",
+            "literals": [],
+            "references": []
+          },
+          "description": "Emitted without a payload when the user activates the clear button.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/color-picker/ColorPickerHistory.vue"
@@ -1785,23 +1785,6 @@
           "nullable": false
         },
         {
-          "id": "api-component_3Acolor_2Dpicker_2FColorPickerPanel-events-clear",
-          "name": "clear",
-          "kind": "events",
-          "type": {
-            "text": "[]",
-            "literals": [],
-            "references": []
-          },
-          "description": "Emitted without a payload when the user clears the current color.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/color-picker/ColorPickerPanel.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
           "id": "api-component_3Acolor_2Dpicker_2FColorPickerPanel-events-confirm",
           "name": "confirm",
           "kind": "events",
@@ -1813,6 +1796,23 @@
             "references": []
           },
           "description": "Emits the final value after confirmation, swatch selection, or clearing. Clearing emits `null`.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/color-picker/ColorPickerPanel.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
+          "id": "api-component_3Acolor_2Dpicker_2FColorPickerPanel-events-clear",
+          "name": "clear",
+          "kind": "events",
+          "type": {
+            "text": "[]",
+            "literals": [],
+            "references": []
+          },
+          "description": "Emitted without a payload when the user clears the current color.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/color-picker/ColorPickerPanel.vue"

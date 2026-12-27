@@ -704,6 +704,25 @@
           "nullable": false
         },
         {
+          "id": "api-component_3Acolor_2Dpicker_2FColorPicker-events-change",
+          "name": "change",
+          "kind": "events",
+          "type": {
+            "text": "[value: string | null]",
+            "literals": [
+              "null"
+            ],
+            "references": []
+          },
+          "description": "用户确认或清除颜色时发出最终值；与拖动过程中的 `update:modelValue` 区分。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/color-picker/ColorPicker.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
           "id": "api-component_3Acolor_2Dpicker_2FColorPicker-events-open",
           "name": "open",
           "kind": "events",
@@ -750,25 +769,6 @@
             "references": []
           },
           "description": "面板开关状态变化时发出新布尔值，用于更新受控的 `open`。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/color-picker/ColorPicker.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
-          "id": "api-component_3Acolor_2Dpicker_2FColorPicker-events-change",
-          "name": "change",
-          "kind": "events",
-          "type": {
-            "text": "[value: string | null]",
-            "literals": [
-              "null"
-            ],
-            "references": []
-          },
-          "description": "用户确认或清除颜色时发出最终值；与拖动过程中的 `update:modelValue` 区分。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/color-picker/ColorPicker.vue"
@@ -965,23 +965,6 @@
           }
         },
         {
-          "id": "api-component_3Acolor_2Dpicker_2FColorPickerHistory-events-clear",
-          "name": "clear",
-          "kind": "events",
-          "type": {
-            "text": "[]",
-            "literals": [],
-            "references": []
-          },
-          "description": "用户激活清空按钮时发出，不带参数。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/color-picker/ColorPickerHistory.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
           "id": "api-component_3Acolor_2Dpicker_2FColorPickerHistory-events-select",
           "name": "select",
           "kind": "events",
@@ -991,6 +974,23 @@
             "references": []
           },
           "description": "用户选择有效历史色块时发出该颜色字符串。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/color-picker/ColorPickerHistory.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
+          "id": "api-component_3Acolor_2Dpicker_2FColorPickerHistory-events-clear",
+          "name": "clear",
+          "kind": "events",
+          "type": {
+            "text": "[]",
+            "literals": [],
+            "references": []
+          },
+          "description": "用户激活清空按钮时发出，不带参数。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/color-picker/ColorPickerHistory.vue"
@@ -1785,23 +1785,6 @@
           "nullable": false
         },
         {
-          "id": "api-component_3Acolor_2Dpicker_2FColorPickerPanel-events-clear",
-          "name": "clear",
-          "kind": "events",
-          "type": {
-            "text": "[]",
-            "literals": [],
-            "references": []
-          },
-          "description": "用户清除当前颜色时发出，不带参数。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/color-picker/ColorPickerPanel.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
           "id": "api-component_3Acolor_2Dpicker_2FColorPickerPanel-events-confirm",
           "name": "confirm",
           "kind": "events",
@@ -1813,6 +1796,23 @@
             "references": []
           },
           "description": "确认、选择色块或清除时发出最终值。清除时最终值为 `null`。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/color-picker/ColorPickerPanel.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
+          "id": "api-component_3Acolor_2Dpicker_2FColorPickerPanel-events-clear",
+          "name": "clear",
+          "kind": "events",
+          "type": {
+            "text": "[]",
+            "literals": [],
+            "references": []
+          },
+          "description": "用户清除当前颜色时发出，不带参数。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/color-picker/ColorPickerPanel.vue"

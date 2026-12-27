@@ -4789,15 +4789,15 @@
           }
         },
         {
-          "id": "api-component_3Aimage_2FImage-events-close",
-          "name": "close",
+          "id": "api-component_3Aimage_2FImage-events-load",
+          "name": "load",
           "kind": "events",
           "type": {
-            "text": "[]",
+            "text": "[event: Event]",
             "literals": [],
             "references": []
           },
-          "description": "Emitted when the preview viewer closes; the component then attempts to restore focus to the previously active element.",
+          "description": "Emitted with the native image event when an image loads successfully, including a successful fallback image.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue"
@@ -4823,23 +4823,6 @@
           "nullable": false
         },
         {
-          "id": "api-component_3Aimage_2FImage-events-load",
-          "name": "load",
-          "kind": "events",
-          "type": {
-            "text": "[event: Event]",
-            "literals": [],
-            "references": []
-          },
-          "description": "Emitted with the native image event when an image loads successfully, including a successful fallback image.",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/image/Image.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
           "id": "api-component_3Aimage_2FImage-events-show",
           "name": "show",
           "kind": "events",
@@ -4849,6 +4832,23 @@
             "references": []
           },
           "description": "Emitted when the preview viewer opens.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/image/Image.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
+          "id": "api-component_3Aimage_2FImage-events-close",
+          "name": "close",
+          "kind": "events",
+          "type": {
+            "text": "[]",
+            "literals": [],
+            "references": []
+          },
+          "description": "Emitted when the preview viewer closes; the component then attempts to restore focus to the previously active element.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image/Image.vue"

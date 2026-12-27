@@ -267,26 +267,6 @@
           }
         },
         {
-          "id": "api-component_3Apopconfirm_2FPopconfirm-events-update_3Aopen",
-          "name": "update:open",
-          "kind": "events",
-          "type": {
-            "text": "[value: boolean]",
-            "literals": [
-              "false",
-              "true"
-            ],
-            "references": []
-          },
-          "description": "弹层展开状态变化时发出新的布尔值。",
-          "notes": [],
-          "source": {
-            "file": "packages/ui/src/components/popconfirm/Popconfirm.vue"
-          },
-          "origin": "declared",
-          "nullable": false
-        },
-        {
           "id": "api-component_3Apopconfirm_2FPopconfirm-events-confirm",
           "name": "confirm",
           "kind": "events",
@@ -313,6 +293,26 @@
             "references": []
           },
           "description": "用户点击取消按钮后关闭弹层并发出取消事件。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/popconfirm/Popconfirm.vue"
+          },
+          "origin": "declared",
+          "nullable": false
+        },
+        {
+          "id": "api-component_3Apopconfirm_2FPopconfirm-events-update_3Aopen",
+          "name": "update:open",
+          "kind": "events",
+          "type": {
+            "text": "[value: boolean]",
+            "literals": [
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "弹层展开状态变化时发出新的布尔值。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/popconfirm/Popconfirm.vue"
