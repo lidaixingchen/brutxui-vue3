@@ -72,7 +72,10 @@ const showToggleButton = computed(() =>
     props.maxLines !== undefined && Number.isInteger(props.maxLines)
     && props.maxLines > 0 && lines.value.length > props.maxLines
 )
-watch([resolvedFilename, showToggleButton], () => { expanded.value = false })
+watch([resolvedFilename, showToggleButton], ([filename], [previous]) => {
+    expanded.value = false
+    if (filename !== previous && viewport.value) viewport.value.scrollLeft = 0
+})
 
 const needsClipping = computed(() => showToggleButton.value && !expanded.value)
 const visibleLines = computed(() => needsClipping.value ? lines.value.slice(0, props.maxLines) : lines.value)

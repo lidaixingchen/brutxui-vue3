@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
-import { h, ref } from 'vue'
+import { h, nextTick, ref } from 'vue'
 import { mount } from '@/test/browser-mount'
 import { provideLocale } from '@/composables/useLocale'
 import { en } from '@/locales/en'
@@ -94,6 +94,30 @@ describe('CodeBlock 源码排版', () => {
         await userEvent.keyboard('{Enter}')
         await expect.element(toggle).toHaveAttribute('aria-expanded', 'true')
         expect(source.scrollHeight).toBe(source.clientHeight)
+    })
+
+    it('保留当前文件的横向阅读位置，切换文件后从行首开始', async () => {
+        const filename = ref(FILENAME)
+        const code = ref(SOURCE)
+        wrapper = mount({
+            render: () => h('div', { style: { width: NARROW_WIDTH } }, [
+                h(CodeBlock, { code: code.value, filename: filename.value, showLineNumbers: true }),
+            ]),
+        })
+        const viewport = wrapper.element.querySelector('pre')!.parentElement!
+        await expect.element(viewport).toHaveAttribute('tabindex', '0')
+        viewport.focus()
+        viewport.scrollLeft = viewport.scrollWidth
+        const progress = viewport.scrollLeft
+        expect(progress).toBeGreaterThan(0)
+        code.value = SOURCE + '\nconsole.log(edition);'
+        await nextTick()
+        expect(viewport.scrollLeft).toBe(progress)
+        filename.value = 'poster.js'
+        code.value = SOURCE.replaceAll('welcome', 'greeting')
+        await nextTick()
+        expect(viewport.scrollLeft).toBe(0)
+        expect(document.activeElement).toBe(viewport)
     })
 
     it.each(['flex', 'inline-flex'])('%s 布局按栏宽为代码和顶栏操作分配空间', display => {
