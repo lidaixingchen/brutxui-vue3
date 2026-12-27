@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount, onBeforeUpdate, onUpdated } from 'vue'
 import { createCanvasElement, getCanvas2DContext, getDevicePixelRatio, getMutationObserverCtor, isClient, getDocument, getComputedStyle } from '@/lib/env'
 
 interface WatermarkFont {
@@ -48,6 +48,7 @@ const props = withDefaults(defineProps<WatermarkProps>(), {
 })
 
 const containerRef = ref<HTMLDivElement | null>(null)
+const layerRef = ref<HTMLDivElement | null>(null)
 const watermarkRef = ref<HTMLDivElement | null>(null)
 const watermarkUrl = ref<string>('')
 const watermarkSize = ref<[number, number]>([0, 0])
@@ -55,7 +56,7 @@ const watermarkKey = ref<number>(0)
 
 let observer: MutationObserver | null = null
 let themeObserver: MutationObserver | null = null
-let isRecreating = false
+let renderedStyle: ReturnType<typeof resolveTextStyle>
 let renderVersion = 0
 let isUnmounted = false
 
@@ -183,6 +184,10 @@ function getTextFont() {
     return { fontSizePx, fontWeight, fontStyle, fontFamily, cssFont: `${fontStyle} normal ${fontWeight} ${fontSizePx}px ${fontFamily}` }
 }
 
+function resolveTextStyle() {
+    return { font: getTextFont(), paint: getWatermarkPaint() }
+}
+
 function wrapWatermarkLine(text: string, width: number, measure: (value: string) => number): string[] {
     if (measure(text) <= width) return [text]
 
@@ -216,7 +221,7 @@ function layoutTextWatermark(ctx?: CanvasRenderingContext2D) {
     const [markWidth, markHeight] = getMarkSize()
     const [gapX, gapY] = normalizedGap.value
     const content = Array.isArray(props.content) ? props.content : [props.content]
-    const font = getTextFont()
+    const { font } = renderedStyle
     const lineHeight = font.fontSizePx + TEXT_LINE_GAP
 
     function layout(measure: (value: string) => number) {
@@ -273,7 +278,7 @@ function getWatermarkSealGeometry() {
 
 function drawSvgFallback() {
     const { lines, size: [canvasWidth, canvasHeight], font, lineHeight } = layoutTextWatermark()
-    const { color, opacity } = getWatermarkPaint()
+    const { color, opacity } = renderedStyle.paint
     const fillOpacity = opacity === undefined ? '' : ` fill-opacity="${opacity}"`
     const strokeOpacity = opacity === undefined ? '' : ` stroke-opacity="${opacity}"`
     const { fontSizePx, fontWeight, fontStyle, fontFamily } = font
@@ -308,12 +313,12 @@ function drawSvgFallback() {
     
     watermarkSize.value = [canvasWidth, canvasHeight]
     watermarkUrl.value = `data:image/svg+xml;base64,${base64}`
-    nextTick(() => initObserver())
 }
 
 function renderWatermark() {
     if (!isClient) return
 
+    renderedStyle = resolveTextStyle()
     const currentVersion = ++renderVersion
 
     const contents = Array.isArray(props.content) ? props.content : [props.content]
@@ -359,10 +364,6 @@ function renderWatermark() {
             }
             watermarkSize.value = imageTileSize
             watermarkUrl.value = dataUrl
-            nextTick(() => {
-                if (isStale()) return
-                initObserver()
-            })
         }
         img.onerror = () => {
             if (isStale()) return
@@ -379,7 +380,7 @@ function drawTextWatermark(
 ) {
     const { lines, size, font, lineHeight } = layoutTextWatermark(ctx)
     prepareCanvas(ctx, canvas, size)
-    const { color, opacity } = getWatermarkPaint()
+    const { color, opacity } = renderedStyle.paint
 
     const previousGlobalAlpha = ctx.globalAlpha
     if (opacity !== undefined) ctx.globalAlpha = opacity
@@ -426,76 +427,36 @@ function drawTextWatermark(
     }
     watermarkSize.value = size
     watermarkUrl.value = dataUrl
-    nextTick(() => initObserver())
 }
 
-function recreateWatermark() {
-    if (isRecreating || isUnmounted) return
-    isRecreating = true
-
-    if (observer) {
-        observer.disconnect()
-        observer = null
-    }
-
-    // 水印/包裹层被移出容器时先归位：直接 bump :key 而旧节点已脱离 DOM 时，
-    // Vue 的 keyed 补丁会拿不到有效锚点，挂载到 null 父节点报错
-    const watermark = watermarkRef.value
+/** 在 Vue 更新或卸载前恢复自有节点的父子关系，避免移动插槽和外部容器。 */
+function restoreLayer() {
     const container = containerRef.value
-    if (watermark && container && !container.contains(watermark)) {
-        const wrapper = watermark.parentElement
-        container.appendChild(wrapper ?? watermark)
-    }
-
-    watermarkKey.value++
-
-    renderWatermark()
-
-    isRecreating = false
+    const layer = layerRef.value
+    const mark = watermarkRef.value
+    if (!container || !layer || !mark) return
+    if (mark.parentElement !== layer) layer.appendChild(mark)
+    if (layer.parentElement !== container) container.appendChild(layer)
 }
 
 function initObserver() {
-    if (!isClient || !containerRef.value || !watermarkRef.value) return
-    if (observer) return
-
+    const container = containerRef.value
+    const layer = layerRef.value
+    const mark = watermarkRef.value
     const MutationObserverCtor = getMutationObserverCtor()
-    if (!MutationObserverCtor) return
+    if (!container || !layer || !mark || !MutationObserverCtor) return
 
     observer = new MutationObserverCtor((mutations) => {
-        for (const mutation of mutations) {
-            const watermark = watermarkRef.value
-            if (mutation.type === 'childList') {
-                const removedNodes = Array.from(mutation.removedNodes)
-                // 覆盖三种绕过场景：
-                // 1) watermarkRef 自身被删除
-                // 2) 直接删除包裹层（display: contents 的 wrapper），removedNodes 只含 wrapper
-                // 3) 水印整体被移出容器（contains 判空兜底）
-                if (
-                    (watermark && containerRef.value && !containerRef.value.contains(watermark)) ||
-                    (watermark && removedNodes.some((node) => node.contains(watermark)))
-                ) {
-                    recreateWatermark()
-                    break
-                }
-            }
-            if (
-                mutation.type === 'attributes' &&
-                (mutation.target === watermark || mutation.target === watermark?.parentElement) &&
-                (mutation.attributeName === 'style' || mutation.attributeName === 'class')
-            ) {
-                // watermarkRef 自身或包裹层（wrapper）的 style/class 被篡改（如 display:none）也触发重建
-                recreateWatermark()
-                break
-            }
+        if (layer.parentElement !== container || mark.parentElement !== layer ||
+            mutations.some(({ target }) => target === layer || target === mark)) {
+            watermarkKey.value++
         }
     })
 
-    observer.observe(containerRef.value, {
-        childList: true,
-        attributes: true,
-        subtree: true,
-        attributeFilter: ['style', 'class']
-    })
+    const attributes = { attributes: true, attributeFilter: ['style', 'class', 'aria-hidden'] }
+    observer.observe(container, { childList: true })
+    observer.observe(layer, { ...attributes, childList: true })
+    observer.observe(mark, attributes)
 }
 
 function destroyObserver() {
@@ -512,9 +473,10 @@ function initThemeObserver() {
     const MutationObserverCtor = getMutationObserverCtor()
     if (!root || !container || !MutationObserverCtor) return
 
-    themeObserver = new MutationObserverCtor((mutations) => {
-        if (mutations.some((mutation) => mutation.type === 'attributes')) {
-            recreateWatermark()
+    themeObserver = new MutationObserverCtor(() => {
+        const { font, paint } = resolveTextStyle()
+        if (paint.color !== renderedStyle.paint.color || font.fontSizePx !== renderedStyle.font.fontSizePx) {
+            renderWatermark()
         }
     })
     let target: Element | null = container
@@ -536,42 +498,50 @@ function destroyThemeObserver() {
 }
 
 onMounted(() => {
-    initThemeObserver()
     renderWatermark()
+    initThemeObserver()
 })
 
+function prepareLayerUpdate() {
+    destroyObserver()
+    restoreLayer()
+}
+
+onBeforeUpdate(prepareLayerUpdate)
+onUpdated(initObserver)
 onBeforeUnmount(() => {
     isUnmounted = true
-    destroyObserver()
+    prepareLayerUpdate()
     destroyThemeObserver()
 })
 
 watch(
     () => [props.content, props.image, props.width, props.height, props.rotate, props.gap, props.font, props.seal],
-    () => {
-        recreateWatermark()
-    },
+    renderWatermark,
     { deep: true }
 )
 </script>
 
 <template>
-    <div ref="containerRef" class="relative overflow-hidden w-full h-full">
+    <div ref="containerRef" class="relative isolate h-full w-full min-w-0">
         <slot />
-        <div :key="watermarkKey" style="display: contents">
+        <div
+            v-if="watermarkUrl"
+            :key="watermarkKey"
+            ref="layerRef"
+            aria-hidden="true"
+            class="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
+            :style="{ zIndex }"
+        >
             <div
-                v-if="watermarkUrl"
                 ref="watermarkRef"
-                class="absolute pointer-events-none"
+                class="absolute right-0 bottom-0"
                 :style="{
                     left: `${normalizedOffset[0]}px`,
                     top: `${normalizedOffset[1]}px`,
-                    width: `calc(100% - ${normalizedOffset[0]}px)`,
-                    height: `calc(100% - ${normalizedOffset[1]}px)`,
                     backgroundImage: `url(${watermarkUrl})`,
                     backgroundSize: `${watermarkSize[0]}px ${watermarkSize[1]}px`,
                     backgroundRepeat: 'repeat',
-                    zIndex: zIndex
                 }"
             />
         </div>

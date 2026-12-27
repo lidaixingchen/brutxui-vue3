@@ -3,6 +3,8 @@ import { nextTick } from 'vue'
 import { afterEach, describe, it, expect, vi } from 'vitest'
 import Watermark from './Watermark.vue'
 
+const MARK_SELECTOR = '[style*="background-image"]'
+
 function readWatermarkSvg(wrapper: ReturnType<typeof mount>) {
     const style = wrapper.find('[style*="data:image/svg+xml"]').attributes('style') ?? ''
     const match = /data:image\/svg\+xml;base64,([A-Za-z0-9+/=]+)/.exec(style)
@@ -30,7 +32,7 @@ describe('Watermark.vue', () => {
 
         await nextTick()
 
-        const watermarkDiv = wrapper.find('.absolute')
+        const watermarkDiv = wrapper.find(MARK_SELECTOR)
         expect(watermarkDiv.exists()).toBe(true)
 
         const style = watermarkDiv.element.getAttribute('style') || ''
@@ -50,11 +52,44 @@ describe('Watermark.vue', () => {
 
         await nextTick()
 
-        const watermarkDiv = wrapper.find('.absolute')
+        const watermarkDiv = wrapper.find(MARK_SELECTOR)
         expect(watermarkDiv.exists()).toBe(true)
-        expect(Number((watermarkDiv.element as HTMLElement).style.zIndex)).toBeGreaterThan(10)
+        expect(Number(watermarkDiv.element.parentElement!.style.zIndex)).toBeGreaterThan(10)
 
         wrapper.unmount()
+    })
+
+    it('使用独立的装饰层，保留业务控件的焦点与显示范围', async () => {
+        const wrapper = mount(Watermark, {
+            props: { content: 'DRAFT' },
+            slots: { default: '<input />' },
+            attachTo: document.body,
+        })
+        await nextTick()
+        expect(wrapper.classes()).toContain('isolate')
+        expect(wrapper.classes()).not.toContain('overflow-hidden')
+        const field = wrapper.get('input').element
+        field.focus()
+        const layer = wrapper.get(MARK_SELECTOR).element.parentElement!
+        expect(layer.getAttribute('aria-hidden')).toBe('true')
+        expect(layer.classList.contains('overflow-hidden')).toBe(true)
+        await wrapper.setProps({ content: 'PRINT', offset: [-12, 4] })
+        expect(document.activeElement).toBe(field)
+        expect(wrapper.get(MARK_SELECTOR).element.parentElement).toBe(layer)
+        wrapper.unmount()
+    })
+
+    it('水印发生单独移动时只恢复自身节点', async () => {
+        const host = document.createElement('section')
+        document.body.append(host)
+        const wrapper = mount(Watermark, { props: { content: 'DRAFT' }, attachTo: document.body })
+        await nextTick()
+        host.append(wrapper.get(MARK_SELECTOR).element)
+        await vi.waitFor(() => expect(wrapper.find(MARK_SELECTOR).exists()).toBe(true))
+        expect(host.parentElement).toBe(document.body)
+        expect(host.childElementCount).toBe(0)
+        wrapper.unmount()
+        host.remove()
     })
 
     it('does not render a blank watermark when content is empty and no image', async () => {
@@ -67,7 +102,7 @@ describe('Watermark.vue', () => {
         await nextTick()
 
         expect(wrapper.find('.content').text()).toBe('Protected Content')
-        expect(wrapper.find('.absolute').exists()).toBe(false)
+        expect(wrapper.find(MARK_SELECTOR).exists()).toBe(false)
 
         wrapper.unmount()
     })
@@ -79,13 +114,13 @@ describe('Watermark.vue', () => {
         })
 
         await nextTick()
-        expect(wrapper.find('.absolute').exists()).toBe(false)
+        expect(wrapper.find(MARK_SELECTOR).exists()).toBe(false)
 
         await wrapper.setProps({ content: 'CONFIDENTIAL' })
         await new Promise((resolve) => setTimeout(resolve, 50))
         await nextTick()
 
-        const watermarkDiv = wrapper.find('.absolute')
+        const watermarkDiv = wrapper.find(MARK_SELECTOR)
         expect(watermarkDiv.exists()).toBe(true)
         const style = watermarkDiv.element.getAttribute('style') || ''
         expect(style).toContain('background-image')
@@ -100,7 +135,7 @@ describe('Watermark.vue', () => {
         })
 
         await nextTick()
-        const watermarkDiv = wrapper.find('.absolute')
+        const watermarkDiv = wrapper.find(MARK_SELECTOR)
         const el = watermarkDiv.element as HTMLElement
 
         // 模拟用户篡改样式
@@ -111,7 +146,7 @@ describe('Watermark.vue', () => {
         await nextTick()
 
         // 重新获取最新的 DOM 节点引用！
-        const newWatermarkDiv = wrapper.find('.absolute')
+        const newWatermarkDiv = wrapper.find(MARK_SELECTOR)
         const newEl = newWatermarkDiv.element as HTMLElement
         const style = newEl.getAttribute('style') || ''
         expect(style).not.toContain('display: none')
@@ -128,7 +163,7 @@ describe('Watermark.vue', () => {
 
         await nextTick()
         const parent = wrapper.element as HTMLElement
-        const watermarkDiv = parent.querySelector('.absolute') as HTMLElement
+        const watermarkDiv = parent.querySelector(MARK_SELECTOR) as HTMLElement
         expect(watermarkDiv).not.toBeNull()
 
         // 模拟恶意删除
@@ -138,7 +173,7 @@ describe('Watermark.vue', () => {
         await nextTick()
 
         // 确认水印已自动重新挂载
-        const recreatedDiv = parent.querySelector('.absolute')
+        const recreatedDiv = parent.querySelector(MARK_SELECTOR)
         expect(recreatedDiv).not.toBeNull()
 
         wrapper.unmount()
@@ -152,16 +187,15 @@ describe('Watermark.vue', () => {
 
         await nextTick()
         const parent = wrapper.element as HTMLElement
-        const watermarkDiv = parent.querySelector('.absolute') as HTMLElement
+        const watermarkDiv = parent.querySelector(MARK_SELECTOR) as HTMLElement
         expect(watermarkDiv).not.toBeNull()
 
-        // 删除包裹层（display:contents 的 wrapper，即水印的父节点）而非水印自身
         watermarkDiv.parentElement?.remove()
 
         await new Promise((resolve) => setTimeout(resolve, 50))
         await nextTick()
 
-        const recreatedDiv = parent.querySelector('.absolute')
+        const recreatedDiv = parent.querySelector(MARK_SELECTOR)
         expect(recreatedDiv).not.toBeNull()
 
         wrapper.unmount()
@@ -174,15 +208,14 @@ describe('Watermark.vue', () => {
         })
 
         await nextTick()
-        const watermarkDiv = wrapper.find('.absolute').element as HTMLElement
+        const watermarkDiv = wrapper.find(MARK_SELECTOR).element as HTMLElement
 
-        // 把包裹层改为 display:none（包裹层而非水印自身的 style 变更）
         watermarkDiv.parentElement?.setAttribute('style', 'display: none')
 
         await new Promise((resolve) => setTimeout(resolve, 50))
         await nextTick()
 
-        const newWatermark = wrapper.find('.absolute')
+        const newWatermark = wrapper.find(MARK_SELECTOR)
         expect(newWatermark.exists()).toBe(true)
         const style = (newWatermark.element as HTMLElement).getAttribute('style') || ''
         expect(style).toContain('background-image')
@@ -198,7 +231,7 @@ describe('Watermark.vue', () => {
 
         await nextTick()
         const parent = wrapper.element as HTMLElement
-        const watermarkDiv = parent.querySelector('.absolute') as HTMLElement
+        const watermarkDiv = parent.querySelector(MARK_SELECTOR) as HTMLElement
         expect(watermarkDiv).not.toBeNull()
 
         // 把包裹层（含水印）整体移到容器外部
@@ -208,7 +241,7 @@ describe('Watermark.vue', () => {
         await nextTick()
 
         // 容器内应重建出水印
-        const recreatedDiv = parent.querySelector('.absolute')
+        const recreatedDiv = parent.querySelector(MARK_SELECTOR)
         expect(recreatedDiv).not.toBeNull()
 
         wrapper.unmount()
@@ -228,7 +261,7 @@ describe('Watermark.vue', () => {
 
         await nextTick()
 
-        const watermarkDiv = wrapper.find('.absolute')
+        const watermarkDiv = wrapper.find(MARK_SELECTOR)
         expect(watermarkDiv.exists()).toBe(true)
 
         const style = watermarkDiv.element.getAttribute('style') || ''
@@ -249,7 +282,7 @@ describe('Watermark.vue', () => {
 
         await nextTick()
 
-        expect(wrapper.find('.absolute').exists()).toBe(true)
+        expect(wrapper.find(MARK_SELECTOR).exists()).toBe(true)
 
         wrapper.unmount()
     })
@@ -269,7 +302,7 @@ describe('Watermark.vue', () => {
 
         await nextTick()
 
-        const watermarkDiv = wrapper.find('.absolute')
+        const watermarkDiv = wrapper.find(MARK_SELECTOR)
         expect(watermarkDiv.exists()).toBe(true)
         expect(watermarkDiv.element.getAttribute('style') || '').toContain('data:image/svg+xml;base64,')
 
@@ -289,7 +322,7 @@ describe('Watermark.vue', () => {
 
         await nextTick()
 
-        const watermarkDiv = wrapper.find('.absolute')
+        const watermarkDiv = wrapper.find(MARK_SELECTOR)
         expect(watermarkDiv.exists()).toBe(true)
         const style = watermarkDiv.element.getAttribute('style') || ''
         expect(style).not.toContain('undefined')
@@ -316,7 +349,7 @@ describe('Watermark.vue', () => {
 
         await nextTick()
 
-        const watermarkDiv = wrapper.find('.absolute')
+        const watermarkDiv = wrapper.find(MARK_SELECTOR)
         expect(watermarkDiv.exists()).toBe(true)
         const style = watermarkDiv.element.getAttribute('style') || ''
         expect(style).toContain('data:image/svg+xml;base64,')
@@ -337,7 +370,7 @@ describe('Watermark.vue', () => {
 
         await nextTick()
 
-        const watermarkDiv = wrapper.find('.absolute')
+        const watermarkDiv = wrapper.find(MARK_SELECTOR)
         expect(watermarkDiv.exists()).toBe(true)
         const style = watermarkDiv.element.getAttribute('style') || ''
         expect(style).toContain('data:image/svg+xml;base64,')
@@ -361,7 +394,7 @@ describe('Watermark.vue', () => {
 
         await nextTick()
 
-        const watermarkDiv = wrapper.find('.absolute')
+        const watermarkDiv = wrapper.find(MARK_SELECTOR)
         expect(watermarkDiv.exists()).toBe(true)
 
         // 切换为 pt
@@ -369,21 +402,21 @@ describe('Watermark.vue', () => {
             font: { fontSize: '12pt' },
         })
         await nextTick()
-        expect(wrapper.find('.absolute').exists()).toBe(true)
+        expect(wrapper.find(MARK_SELECTOR).exists()).toBe(true)
 
         // 切换为未知无效格式，回退为 14
         await wrapper.setProps({
             font: { fontSize: 'invalid-size' },
         })
         await nextTick()
-        expect(wrapper.find('.absolute').exists()).toBe(true)
+        expect(wrapper.find(MARK_SELECTOR).exists()).toBe(true)
 
         // 切换为前置点的小数格式（如 .5rem）
         await wrapper.setProps({
             font: { fontSize: '.5rem' },
         })
         await nextTick()
-        expect(wrapper.find('.absolute').exists()).toBe(true)
+        expect(wrapper.find(MARK_SELECTOR).exists()).toBe(true)
 
         wrapper.unmount()
         getContextSpy.mockRestore()
@@ -411,13 +444,27 @@ describe('Watermark.vue', () => {
 
         await nextTick()
 
-        const watermarkDiv = wrapper.find('.absolute')
+        const watermarkDiv = wrapper.find(MARK_SELECTOR)
         expect(watermarkDiv.exists()).toBe(true)
         expect(watermarkDiv.element.getAttribute('style') || '').toContain('data:image/svg+xml;base64,')
 
         wrapper.unmount()
         computedStyleSpy.mockRestore()
         getContextSpy.mockRestore()
+    })
+
+    it('上层布局变化时复用现有图案', async () => {
+        const canvas = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+        const host = document.createElement('section')
+        document.body.append(host)
+        const wrapper = mount(Watermark, { props: { content: 'DRAFT' }, attachTo: host })
+        await nextTick()
+        canvas.mockClear()
+        host.style.transform = 'translateX(1px)'
+        await new Promise<void>(resolve => setTimeout(resolve))
+        expect(canvas).not.toHaveBeenCalled()
+        wrapper.unmount()
+        host.remove()
     })
 
     it('uses the current theme foreground for the default watermark color', async () => {
