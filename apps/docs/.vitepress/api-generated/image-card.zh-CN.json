@@ -19,11 +19,11 @@
             "literals": [],
             "references": []
           },
-          "description": "图片元素使用的资源地址。",
+          "description": "图片使用原生懒加载。地址为空或加载失败时，原比例画框内显示错误提示。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image-card/ImageCard.vue",
-            "line": 12
+            "line": 16
           },
           "origin": "declared",
           "required": true,
@@ -47,7 +47,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image-card/ImageCard.vue",
-            "line": 14
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -89,7 +89,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image-card/ImageCard.vue",
-            "line": 16
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -135,7 +135,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image-card/ImageCard.vue",
-            "line": 18
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -167,7 +167,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image-card/ImageCard.vue",
-            "line": 20
+            "line": 24
           },
           "origin": "declared",
           "required": false,
@@ -199,7 +199,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image-card/ImageCard.vue",
-            "line": 22
+            "line": 26
           },
           "origin": "declared",
           "required": false,
@@ -235,7 +235,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image-card/ImageCard.vue",
-            "line": 24
+            "line": 28
           },
           "origin": "declared",
           "required": false,
@@ -263,7 +263,7 @@
             "literals": [],
             "references": []
           },
-          "description": "替换默认底栏内容；未提供标题、描述和插槽内容时，组件省略底栏并只显示图片。",
+          "description": "替换默认底栏。底栏随内容更新，标题、描述和插槽均为空时只显示图片。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image-card/ImageCard.vue"

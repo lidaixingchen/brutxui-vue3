@@ -8,7 +8,7 @@ export const imageCardVariants = cva(
         'rounded-brutal',
         'bg-brutal-bg text-brutal-fg',
         'shadow-brutal',
-        'overflow-hidden',
+        'min-w-0 max-w-full overflow-hidden',
         'transition-all duration-150 motion-reduce:transition-none',
         brutalHoverLift,
     ],
@@ -33,7 +33,7 @@ export const imageCardImageVariants = cva(['block w-full object-cover'], {
 })
 
 /** 标签描述底栏：实体粗黑线隔断 + 高对比主题色底，accent 决定底栏色族 */
-export const imageCardFooterVariants = cva(['border-t-3 border-brutal', 'p-4'], {
+export const imageCardFooterVariants = cva(['border-t-3 border-brutal', 'wrap-anywhere p-4'], {
     variants: {
         accent: {
             primary: 'bg-brutal-primary text-brutal-primary-foreground',

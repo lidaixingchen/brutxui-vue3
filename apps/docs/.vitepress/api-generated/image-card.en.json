@@ -19,11 +19,11 @@
             "literals": [],
             "references": []
           },
-          "description": "The resource URL used by the image element.",
+          "description": "The image loads lazily. Empty or failed URLs show a message within the original frame.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image-card/ImageCard.vue",
-            "line": 12
+            "line": 16
           },
           "origin": "declared",
           "required": true,
@@ -47,7 +47,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image-card/ImageCard.vue",
-            "line": 14
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -89,7 +89,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image-card/ImageCard.vue",
-            "line": 16
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -135,7 +135,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image-card/ImageCard.vue",
-            "line": 18
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -167,7 +167,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image-card/ImageCard.vue",
-            "line": 20
+            "line": 24
           },
           "origin": "declared",
           "required": false,
@@ -199,7 +199,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image-card/ImageCard.vue",
-            "line": 22
+            "line": 26
           },
           "origin": "declared",
           "required": false,
@@ -235,7 +235,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image-card/ImageCard.vue",
-            "line": 24
+            "line": 28
           },
           "origin": "declared",
           "required": false,
@@ -263,7 +263,7 @@
             "literals": [],
             "references": []
           },
-          "description": "Replaces the default footer content. When title, description, and slot content are all absent, the footer is omitted and only the image is shown.",
+          "description": "Replaces the default caption. The caption follows the content and disappears when the title, description and slot are all empty.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/image-card/ImageCard.vue"

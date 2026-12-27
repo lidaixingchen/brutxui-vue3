@@ -273,7 +273,7 @@ export const COMPONENTS: Record<string, RegistryComponentMeta> = {
     'image-card': {
         titleZh: '图片卡片',
         category: 'data-display',
-        dependencies: [],
+        dependencies: ['@lucide/vue'],
         description: 'Polaroid-style framed image card with aspect-locked media area, solid divider, and accent-colored caption footer.',
     },
     'infinite-scroll': {

@@ -790,10 +790,15 @@
       "ImageCard.vue",
       "image-card-variants.ts"
     ],
-    "composables": [],
+    "composables": [
+      "useLocale.ts"
+    ],
     "directives": [],
     "lib": [
-      "brutal-interaction-variants.ts"
+      "brutal-interaction-variants.ts",
+      "image-feedback.ts",
+      "image-request.ts",
+      "slot-utils.ts"
     ]
   },
   "infinite-scroll": {

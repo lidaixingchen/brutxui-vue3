@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
+import { h, nextTick, ref } from 'vue'
 import { mount } from '@vue/test-utils'
 import ImageCard from './ImageCard.vue'
 import { imageCardVariants, imageCardImageVariants, imageCardFooterVariants } from './image-card-variants'
@@ -8,6 +9,60 @@ describe('ImageCard', () => {
         src: 'https://example.com/photo.jpg',
         alt: '示例照片',
     }
+
+    beforeEach(() => {
+        vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(false)
+    })
+
+    afterEach(() => {
+        vi.restoreAllMocks()
+    })
+
+    it('底栏跟随插槽增减，忽略纯空白与注释', async () => {
+        const caption = ref(false)
+        const wrapper = mount({
+            setup: () => () => h(ImageCard, baseProps, caption.value ? { default: () => '营地' } : {}),
+        })
+        expect(wrapper.find('figcaption').exists()).toBe(false)
+        caption.value = true
+        await nextTick()
+        expect(wrapper.get('figcaption').text()).toBe('营地')
+        caption.value = false
+        await nextTick()
+        expect(wrapper.find('figcaption').exists()).toBe(false)
+        const blank = mount(ImageCard, {
+            props: { ...baseProps, title: '  ', description: '  ' },
+            slots: { default: ' <!-- 图注 --> ' },
+        })
+        expect(blank.find('figcaption').exists()).toBe(false)
+    })
+
+    it('更换图片后只接受当前节点的加载结果，失败后保留宽高比和说明', async () => {
+        const wrapper = mount(ImageCard, { props: { ...baseProps, title: '海边', aspect: 'video' } })
+        const first = wrapper.get('img')
+        expect(first.attributes('loading')).toBe('lazy')
+        await wrapper.setProps({ src: '/coast.webp' })
+        const current = wrapper.get('img')
+        expect(current.element).not.toBe(first.element)
+        await first.trigger('error')
+        expect(wrapper.get('img').element).toBe(current.element)
+        await current.trigger('error')
+        expect(wrapper.find('img').exists()).toBe(false)
+        const feedback = wrapper.get('[data-state="error"]')
+        expect(feedback.attributes('aria-label')).toContain(baseProps.alt)
+        expect(feedback.element.parentElement?.classList.contains('aspect-video')).toBe(true)
+        expect(wrapper.get('figcaption').text()).toBe('海边')
+        await wrapper.setProps({ src: '/station.webp' })
+        await wrapper.get('img').trigger('load')
+        expect(wrapper.get('img').attributes('src')).toBe('/station.webp')
+        expect(wrapper.find('[data-state="error"]').exists()).toBe(false)
+    })
+
+    it('空地址直接显示占位，纯装饰图的反馈跳过辅助朗读', () => {
+        const wrapper = mount(ImageCard, { props: { src: '  ' } })
+        expect(wrapper.find('img').exists()).toBe(false)
+        expect(wrapper.get('[data-state="error"]').element.closest('[aria-hidden="true"]')).not.toBeNull()
+    })
 
     it('渲染 img 元素并透传 src 与 alt', () => {
         const wrapper = mount(ImageCard, { props: baseProps })

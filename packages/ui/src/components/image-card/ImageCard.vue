@@ -1,6 +1,10 @@
 <script setup lang="ts">
-import { computed, useSlots } from 'vue'
+import { computed, ref } from 'vue'
 import type { ClassValue } from 'clsx'
+import { useLocale } from '@/composables/useLocale'
+import { ImageFeedback } from '@/lib/image-feedback'
+import { useImageRequest } from '@/lib/image-request'
+import { optionalSlotElement } from '@/lib/slot-utils'
 import { cn } from '@/lib/utils'
 import { imageCardVariants, imageCardImageVariants, imageCardFooterVariants } from './image-card-variants'
 
@@ -33,6 +37,11 @@ const props = withDefaults(defineProps<ImageCardProps>(), {
     class: undefined,
 })
 
+const { t } = useLocale()
+const imageRef = ref<HTMLImageElement | null>(null)
+const { imageAttrs, isLoading } = useImageRequest(imageRef, () => props.src)
+const Caption = optionalSlotElement('figcaption')
+
 const classes = computed(() => cn(imageCardVariants(), props.class))
 
 const imageClasses = computed(() =>
@@ -42,24 +51,38 @@ const imageClasses = computed(() =>
 const footerClasses = computed(() =>
     cn(imageCardFooterVariants({ accent: props.accent })),
 )
-
-const hasFooter = computed(() =>
-    Boolean(props.title || props.description || useSlots().default),
-)
 </script>
 
 <template>
     <figure :class="classes">
-        <img :src="props.src" :alt="props.alt" :class="imageClasses" loading="lazy">
-        <figcaption v-if="hasFooter" :class="footerClasses">
+        <div class="relative" :aria-hidden="!props.alt.trim() || undefined">
+            <img
+                v-if="imageAttrs"
+                ref="imageRef"
+                loading="lazy"
+                v-bind="imageAttrs"
+                :alt="props.alt"
+                :class="imageClasses"
+            >
+            <div v-else :class="imageClasses">
+                <ImageFeedback state="error" :label="t('image.loadFailed')" :alt="props.alt" />
+            </div>
+            <ImageFeedback
+                v-if="isLoading"
+                state="loading"
+                :label="t('image.loading')"
+                class="absolute inset-0"
+            />
+        </div>
+        <Caption :class="footerClasses">
             <slot>
-                <div v-if="props.title" class="wrap-anywhere font-mono text-sm font-bold uppercase tracking-widest">
+                <div v-if="props.title?.trim()" class="font-mono text-sm font-bold uppercase tracking-widest [unicode-bidi:plaintext]">
                     {{ props.title }}
                 </div>
-                <p v-if="props.description" class="mt-1 wrap-anywhere text-sm">
+                <p v-if="props.description?.trim()" class="mt-1 text-sm first:mt-0 [unicode-bidi:plaintext]">
                     {{ props.description }}
                 </p>
             </slot>
-        </figcaption>
+        </Caption>
     </figure>
 </template>
