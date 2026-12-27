@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount } from 'vue'
+import { computed, onBeforeUnmount, type ImgHTMLAttributes } from 'vue'
 import { AvatarImage as AvatarImagePrimitive, injectAvatarRootContext } from 'reka-ui'
 import { cn } from '@/lib/utils'
 
@@ -24,6 +24,11 @@ onBeforeUnmount(() => {
     imageLoadingStatus.value = 'idle'
 })
 
+const imageAttrs = computed(() => ({
+    alt: props.alt,
+    role: props.alt ? 'img' : 'presentation',
+} satisfies ImgHTMLAttributes))
+
 const classes = computed(() =>
     cn('aspect-square h-full w-full object-cover', props.class)
 )
@@ -33,8 +38,7 @@ const classes = computed(() =>
     <AvatarImagePrimitive
         :key="src"
         :src="src ?? ''"
-        :alt="alt"
-        :role="alt ? 'img' : 'presentation'"
+        v-bind="imageAttrs"
         :class="classes"
     />
 </template>

@@ -81,7 +81,9 @@
       "useLocale.ts"
     ],
     "directives": [],
-    "lib": []
+    "lib": [
+      "avatar-initials-variants.ts"
+    ]
   },
   "backtop": {
     "files": [
@@ -333,6 +335,7 @@
     ],
     "directives": [],
     "lib": [
+      "avatar-initials-variants.ts",
       "date-value.ts",
       "graphemes.ts"
     ]

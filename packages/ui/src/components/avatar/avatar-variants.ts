@@ -1,4 +1,5 @@
 import { cva } from 'class-variance-authority'
+import { avatarInitialsVariants } from '@/lib/avatar-initials-variants'
 
 // 容器底色统一为半透明（/20）：作为图片加载瞬间、fallback 延迟显示或直接放置 slot 内容时的
 // 柔和底色，透出外层背景。完整不透明背景由 avatarFallbackVariants 在内容层提供，因此
@@ -53,8 +54,7 @@ export const avatarFallbackVariants = cva(
     [
         'block h-full w-full min-w-0 content-center truncate text-center font-bold',
         'has-[*]:flex items-center justify-center',
-        // 每个全宽字符占半个内容框，扣除半格供字间距和边缘留白使用。
-        'text-[length:min(var(--text-xl),calc(50cqi-var(--spacing)/2))] leading-none',
+        avatarInitialsVariants(),
     ],
     {
         variants: {

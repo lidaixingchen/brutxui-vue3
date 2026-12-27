@@ -48,6 +48,7 @@ describe('ChatBubble', () => {
         const bubble = wrapper.find('[class*="border-dashed"]')
         expect(bubble.classes()).toContain('text-xs')
         expect(bubble.classes()).not.toContain('text-base')
+        expect(bubble.classes()).toEqual(expect.arrayContaining(['px-4', 'py-2.5']))
     })
 
     it('shows avatar when showAvatar is true', () => {
@@ -305,6 +306,8 @@ describe('ChatBubble avatar error recovery', () => {
         const wrapper = mount(ChatBubble, { props: { message } })
 
         const img = wrapper.find('img')
+        expect(img.attributes('alt')).toBe('')
+        expect(wrapper.get('[title="Alice"]').attributes('aria-hidden')).toBe('true')
         await img.trigger('error')
         expect(wrapper.find('img').exists()).toBe(false)
         expect(wrapper.find('[title="Alice"]').text()).toBe('AL')
@@ -316,6 +319,16 @@ describe('ChatBubble avatar error recovery', () => {
 })
 
 describe('ChatBubble status meta', () => {
+    it('发送失败时同时给出状态文字和图标，关闭状态后两者一起隐藏', async () => {
+        const message = { id: 'retry', content: '你好', variant: 'sent', status: 'failed' } as const
+        const wrapper = mount(ChatBubble, { props: { message } })
+        expect(wrapper.get('[role="img"]').attributes('aria-label')).toBe('发送失败')
+        expect(wrapper.text()).toContain('发送失败')
+        await wrapper.setProps({ showStatus: false })
+        expect(wrapper.find('[role="img"]').exists()).toBe(false)
+        expect(wrapper.text()).not.toContain('发送失败')
+    })
+
     it('renders the read status with a paired primary surface and foreground', () => {
         const wrapper = mount(ChatBubble, {
             props: {

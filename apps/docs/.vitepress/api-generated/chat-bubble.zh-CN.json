@@ -29,7 +29,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/chat-bubble/ChatBubble.vue",
-            "line": 15
+            "line": 16
           },
           "origin": "declared",
           "required": true,
@@ -58,7 +58,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/chat-bubble/ChatBubble.vue",
-            "line": 17
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -91,11 +91,11 @@
             ],
             "references": []
           },
-          "description": "设置气泡内边距和文字尺寸，并同步调整头像尺寸。",
+          "description": "同步调整气泡内边距、文字和头像尺寸。系统消息使用固定的内边距与小号文字。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/chat-bubble/ChatBubble.vue",
-            "line": 18
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -130,7 +130,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/chat-bubble/ChatBubble.vue",
-            "line": 19
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -161,11 +161,11 @@
             ],
             "references": []
           },
-          "description": "控制发送状态图标的显示；状态图标只用于 sent 角色。",
+          "description": "显示发出消息的状态图标，发送失败时同时显示文字提示。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/chat-bubble/ChatBubble.vue",
-            "line": 20
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -200,7 +200,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/chat-bubble/ChatBubble.vue",
-            "line": 21
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -232,7 +232,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/chat-bubble/ChatBubble.vue",
-            "line": 22
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -264,7 +264,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/chat-bubble/ChatBubble.vue",
-            "line": 23
+            "line": 24
           },
           "origin": "declared",
           "required": false,
@@ -456,7 +456,7 @@
             ],
             "references": []
           },
-          "description": "控制 sent 消息状态图标的显示。",
+          "description": "同步显示发出消息的状态图标和失败提示。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/chat-bubble/ChatContainer.vue",

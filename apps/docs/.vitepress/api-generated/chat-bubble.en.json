@@ -29,7 +29,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/chat-bubble/ChatBubble.vue",
-            "line": 15
+            "line": 16
           },
           "origin": "declared",
           "required": true,
@@ -58,7 +58,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/chat-bubble/ChatBubble.vue",
-            "line": 17
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -91,11 +91,11 @@
             ],
             "references": []
           },
-          "description": "Sets bubble padding and text size and adjusts the avatar size to match.",
+          "description": "Adjusts bubble padding, text size and avatar size. System messages keep fixed padding and small text.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/chat-bubble/ChatBubble.vue",
-            "line": 18
+            "line": 19
           },
           "origin": "declared",
           "required": false,
@@ -130,7 +130,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/chat-bubble/ChatBubble.vue",
-            "line": 19
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -161,11 +161,11 @@
             ],
             "references": []
           },
-          "description": "Controls the send-status icon; the status icon is used only for sent-role messages.",
+          "description": "Shows status icons on outgoing messages, with a text label for failed sends.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/chat-bubble/ChatBubble.vue",
-            "line": 20
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -200,7 +200,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/chat-bubble/ChatBubble.vue",
-            "line": 21
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -232,7 +232,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/chat-bubble/ChatBubble.vue",
-            "line": 22
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -264,7 +264,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/chat-bubble/ChatBubble.vue",
-            "line": 23
+            "line": 24
           },
           "origin": "declared",
           "required": false,
@@ -456,7 +456,7 @@
             ],
             "references": []
           },
-          "description": "Controls whether status icons are displayed for sent messages.",
+          "description": "Shows status icons and failure labels on outgoing messages.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/chat-bubble/ChatContainer.vue",

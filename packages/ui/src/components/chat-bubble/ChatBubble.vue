@@ -4,6 +4,7 @@ import { type VariantProps } from 'class-variance-authority';
 import { Check, CheckCheck, AlertCircle, Loader2 } from '@lucide/vue';
 import { cn } from '@/lib/utils';
 import { isValidDate } from '@/lib/date-value';
+import { avatarInitialsVariants } from '@/lib/avatar-initials-variants';
 import { splitGraphemes } from '@/lib/graphemes';
 import { useLocale } from '@/composables/useLocale';
 import { chatBubbleVariants, chatAvatarVariants } from './chat-bubble-variants';
@@ -52,7 +53,6 @@ const bubbleClass = computed(() =>
             color: props.color,
             size: props.size,
         }),
-        isSystem.value && 'text-xs',
         props.class
     )
 );
@@ -60,7 +60,10 @@ const bubbleClass = computed(() =>
 const avatarClass = computed(() => cn(chatAvatarVariants({ size: props.size })));
 
 const contentWrapperClass = computed(() =>
-    cn('flex min-w-0 flex-1 flex-col gap-1', isSent.value ? 'items-end' : 'items-start')
+    cn(
+        'flex min-w-0 flex-1 flex-col gap-1',
+        isSystem.value ? 'items-center' : isSent.value ? 'items-end' : 'items-start',
+    )
 );
 
 const INITIALS_LENGTH = 2;
@@ -72,6 +75,10 @@ const initials = computed(() => {
         ? words.map(word => splitGraphemes(word)[0]).join('')
         : splitGraphemes(name).slice(0, INITIALS_LENGTH).join('');
 });
+
+const initialsClass = computed(() =>
+    avatarInitialsVariants({ emoji: /\p{Emoji_Presentation}|\uFE0F/u.test(initials.value) })
+);
 
 const formattedTimestamp = computed(() => {
     const { timestamp } = props.message;
@@ -90,43 +97,38 @@ watch(
     }
 );
 
-// 单一配置表：Record<MessageStatus, ...> 对闭联合类型做穷尽性检查，
-// 未来新增状态时漏配图标或样式会在编译期报错，而非静默失效。
 const STATUS_META: Record<MessageStatus, { icon: Component; className: string }> = {
-    sending: { icon: Loader2, className: 'text-brutal-fg/50 animate-spin motion-reduce:animate-none' },
-    sent: { icon: Check, className: 'text-brutal-fg/50' },
-    delivered: { icon: CheckCheck, className: 'text-brutal-fg/70' },
-    read: { icon: CheckCheck, className: 'bg-brutal-primary text-brutal-primary-foreground' },
+    sending: { icon: Loader2, className: 'text-brutal-fg animate-spin motion-reduce:animate-none' },
+    sent: { icon: Check, className: 'text-brutal-fg' },
+    delivered: { icon: CheckCheck, className: 'text-brutal-fg' },
+    read: { icon: CheckCheck, className: 'bg-brutal-primary text-brutal-primary-foreground forced-colors:outline' },
     failed: { icon: AlertCircle, className: 'bg-brutal-status-error text-brutal-status-error-foreground' },
 };
 
-// 消息数据通常来自后端 API，status 运行时可能拿到联合类型之外的未知值；
-// 用可选链兜底避免 STATUS_META[...] 为 undefined 时访问 .icon/.className 抛 TypeError
 const statusIcon = computed(() => (props.message.status ? STATUS_META[props.message.status]?.icon ?? null : null));
 const statusLabel = computed(() => props.message.status && t(`chatBubble.${props.message.status}`));
 const statusClass = computed(() => (props.message.status ? STATUS_META[props.message.status]?.className ?? '' : ''));
-const statusIconClass = computed(() => cn('size-4 shrink-0 rounded-brutal p-0.5', statusClass.value));
+const statusIconClass = computed(() => cn('size-5 shrink-0 rounded-brutal p-0.5', statusClass.value));
 </script>
 
 <template>
     <div :class="wrapperClass">
-        <!-- Avatar -->
         <div
             v-if="showAvatar && !isSystem"
             :class="avatarClass"
             :title="message.name"
+            aria-hidden="true"
         >
             <img
                 v-if="message.avatar && !avatarError"
                 :src="message.avatar"
-                :alt="message.name"
+                alt=""
                 class="w-full h-full object-cover rounded-brutal"
                 @error="avatarError = true"
             >
-            <span v-else>{{ initials }}</span>
+            <span v-else :class="initialsClass">{{ initials }}</span>
         </div>
 
-        <!-- Content -->
         <div :class="contentWrapperClass">
             <span v-if="message.name && !isSystem" class="max-w-full wrap-anywhere px-1 text-xs font-bold text-brutal-muted-foreground">
                 {{ message.name }}
@@ -141,13 +143,12 @@ const statusIconClass = computed(() => cn('size-4 shrink-0 rounded-brutal p-0.5'
                 <span v-if="showTimestamp && formattedTimestamp" class="min-w-0 wrap-anywhere text-xs font-medium text-brutal-fg">
                     {{ formattedTimestamp }}
                 </span>
-                <component
-                    :is="statusIcon"
-                    v-if="showStatus && isSent && statusIcon"
-                    :class="statusIconClass"
-                    :aria-label="statusLabel"
-                    role="img"
-                />
+                <span v-if="showStatus && isSent && statusIcon" class="inline-flex min-w-0 items-center gap-1">
+                    <component :is="statusIcon" :class="statusIconClass" :aria-label="statusLabel" role="img" />
+                    <span v-if="message.status === 'failed'" aria-hidden="true" class="wrap-anywhere text-xs font-bold text-brutal-fg">
+                        {{ statusLabel }}
+                    </span>
+                </span>
             </div>
         </div>
     </div>

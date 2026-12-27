@@ -45,6 +45,45 @@ describe.each(['ltr', 'rtl'] as const)('聊天气泡布局（%s）', dir => {
         expect(log.scrollWidth).toBeLessThanOrEqual(log.clientWidth + PIXEL_TOLERANCE)
     })
 
+    it('系统消息的时间与换行正文居中对齐', () => {
+        const { body, column, bubble } = mountMessage(dir, WIDE_WIDTH, {
+            id: 'system', content: '版次一\n版次二', variant: 'system', timestamp: '14:00',
+        })
+        const range = document.createRange()
+        range.selectNodeContents(body)
+        const lineHeight = Number.parseFloat(getComputedStyle(body).lineHeight)
+        expect(range.getBoundingClientRect().height).toBeGreaterThan(lineHeight)
+        const time = column.lastElementChild!.getBoundingClientRect()
+        const message = bubble.getBoundingClientRect()
+        expect(Math.abs((time.left + time.right - message.left - message.right) / 2)).toBeLessThanOrEqual(PIXEL_TOLERANCE)
+    })
+
+    it('小头像在加宽字距后保持双字姓名和表情在边框内', () => {
+        const names = ['张伟', 'WW', '👩🏽‍💻🚀', '🇨🇳🇯🇵']
+        mounted = mount({
+            setup: () => () => h('div', { dir, style: { width: NARROW_WIDTH } }, names.map(name =>
+                h(ChatBubble, { message: { id: name, content: '你好', name }, size: 'sm' }))),
+        })
+        const avatars = mounted.element.querySelectorAll<HTMLElement>('[title]')
+        expect(avatars).toHaveLength(names.length)
+        for (const avatar of avatars) {
+            const label = avatar.querySelector('span')!
+            label.style.letterSpacing = '0.12em'
+            label.style.lineHeight = '1.5'
+            const range = document.createRange()
+            range.selectNodeContents(label)
+            const text = range.getBoundingClientRect()
+            const frame = avatar.getBoundingClientRect()
+            const left = frame.left + avatar.clientLeft
+            const top = frame.top + avatar.clientTop
+            expect(text.width).toBeGreaterThan(0)
+            expect(text.left).toBeGreaterThanOrEqual(left - PIXEL_TOLERANCE)
+            expect(text.right).toBeLessThanOrEqual(left + avatar.clientWidth + PIXEL_TOLERANCE)
+            expect(text.top).toBeGreaterThanOrEqual(top - PIXEL_TOLERANCE)
+            expect(text.bottom).toBeLessThanOrEqual(top + avatar.clientHeight + PIXEL_TOLERANCE)
+        }
+    })
+
     it('双向对话中的句末标点跟随消息正文', () => {
         const content = dir === 'rtl' ? '已送达。' : 'مرحبا!'
         const { body } = mountMessage(dir, WIDE_WIDTH, { id: 'mixed', variant: 'sent', content })
