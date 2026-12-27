@@ -5,7 +5,7 @@ description: 粗野主义风格的统计数值展示组件，支持高精度大�
 
 # Statistic 统计数值
 
-展示关键业务统计指标或数字量化信息。底层采用原生 `Intl.NumberFormat` 与高精度分段算法，支持超大安全整数及浮点数安全格式化，杜绝数字截断与失真。
+用 `Statistic` 展示金额、数量或比例。读数会随栏宽调节字号，缩到正文字号后优先在数字分组之间换行。
 
 ## 预览
 
@@ -20,84 +20,98 @@ description: 粗野主义风格的统计数值展示组件，支持高精度大�
 ## 用法
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { Statistic } from 'brutx-ui-vue'
 </script>
 
 <template>
-    <!-- 基础用法 -->
-    <Statistic title="总用户数" :value="128940" />
-
-    <!-- 货币与精度定制 -->
-    <Statistic title="成交金额" :value="98234.5" prefix="¥" :precision="2" />
-
-    <!-- 趋势状态与卡片变体 -->
-    <Statistic
-        title="转化率"
-        :value="12.4"
-        suffix="%"
-        trend="up"
-        variant="card"
-    />
+    <div class="flex min-w-0 flex-wrap items-start gap-4">
+        <Statistic title="海报印量" :value="1468" trend="up" />
+        <Statistic title="实收金额" value="61328.80" prefix="¥" :precision="2" variant="card" />
+        <Statistic title="退货率" value="1.45" suffix="%" trend="down" />
+    </div>
 </template>
 ```
 
 ### 超大数值与高精度
 
-支持直接传入超出 JavaScript 安全整数范围的字符串数值或 BigInt，保持原始精度不失真：
+超过 JavaScript 安全整数范围的数值请从数据源开始用字符串或 `bigint` 传递。转成 `number` 时已经丢失的低位无法恢复。`precision` 可指定保留的小数位数，范围为 0 至 20，默认保留输入的小数位。
 
 ```vue
+<script setup lang="ts">
+import { Statistic } from 'brutx-ui-vue'
+</script>
+
 <template>
-    <Statistic title="代币总量" value="900719925474099200000000" />
-    <Statistic title="质押总量" :value="123456789012345678901234567890n" />
+    <div class="grid min-w-0 grid-cols-1 gap-4">
+        <Statistic title="累计印量" :value="123456789012345678901234567890n" />
+        <Statistic title="账面余额" value="9007199254740993.45" prefix="¥" :precision="2" />
+    </div>
 </template>
 ```
 
 ### 自定义千分位与小数分隔符
 
+`locale` 决定数字系统、负号和分组方式。可单独指定分隔符，或把 `group-separator` 设为空字符串来隐藏分组符号。
+
 ```vue
+<script setup lang="ts">
+import { Statistic } from 'brutx-ui-vue'
+</script>
+
 <template>
-    <Statistic
-        title="欧洲格式"
-        :value="1234567.89"
-        group-separator="."
-        decimal-separator=","
-        :precision="2"
-    />
+    <div class="grid min-w-0 grid-cols-1 gap-4">
+        <Statistic title="德语格式" value="1234567.89" locale="de-DE" />
+        <Statistic
+            title="定制分隔符"
+            value="1234567.89"
+            group-separator=" "
+            decimal-separator=","
+            :precision="2"
+        />
+    </div>
 </template>
 ```
 
 ## 变体
 
 | 变体 | 说明 |
-| ---- | ---- |
-| `default` | 默认变体，轻量内联布局，无额外边框背景 |
-| `card` | 粗野主义卡片，3px 黑色硬边框、硬阴影、内边距与圆角 |
-| `bordered` | 粗黑硬边框卡片，无投影 |
-| `subtle` | 强调底色背景卡片，带粗黑边框与硬阴影 |
+| --- | --- |
+| `default` | 适合放在已有面板内的内联读数 |
+| `card` | 使用主题粗边框和硬阴影 |
+| `bordered` | 用粗边框分隔相邻的读数 |
+| `subtle` | 用主题浅底色强调关键指标 |
 
 ```vue
+<script setup lang="ts">
+import { Statistic } from 'brutx-ui-vue'
+</script>
+
 <template>
-    <Statistic title="Default" :value="1200" variant="default" />
-    <Statistic title="Card" :value="1200" variant="card" />
-    <Statistic title="Bordered" :value="1200" variant="bordered" />
-    <Statistic title="Subtle" :value="1200" variant="subtle" />
+    <div class="flex min-w-0 flex-wrap items-start gap-4">
+        <Statistic title="订单" :value="1200" />
+        <Statistic title="已付款" :value="1180" variant="card" />
+        <Statistic title="待付款" :value="20" variant="bordered" />
+        <Statistic title="已交付" :value="1042" variant="subtle" />
+    </div>
 </template>
 ```
 
 ## 尺寸
 
-| 尺寸 | 标题字号 | 数值字号 | 趋势字号 |
-| ---- | -------- | -------- | -------- |
-| `sm` | `text-xs` | `text-2xl` | `text-xs` |
-| `default` | `text-sm` | `text-3xl sm:text-4xl` | `text-sm` |
-| `lg` | `text-base` | `text-4xl sm:text-5xl` | `text-base` |
+`size` 控制标题和数值的预设字号。窄栏中的长读数会占多行，请让容器高度随内容变化。
 
 ```vue
+<script setup lang="ts">
+import { Statistic } from 'brutx-ui-vue'
+</script>
+
 <template>
-    <Statistic title="小型" :value="88" size="sm" variant="card" />
-    <Statistic title="标准" :value="88" size="default" variant="card" />
-    <Statistic title="大型" :value="88" size="lg" variant="card" />
+    <div class="flex min-w-0 flex-wrap items-start gap-4">
+        <Statistic title="小型" :value="88" size="sm" variant="card" />
+        <Statistic title="标准" :value="88" variant="card" />
+        <Statistic title="大型" :value="88" size="lg" variant="card" />
+    </div>
 </template>
 ```
 
@@ -129,7 +143,5 @@ import {
 
 ## 可访问性
 
-- **键盘操作**：组件属于纯展示类数据排版元素，默认不接收键盘焦点；若内部插槽嵌入可聚焦按钮或链接，遵循自然 Tab 导航顺序。
-- **ARIA 属性**：数值内容使用语义化结构标签渲染；趋势指示图标自带 `aria-label="上升"` 或 `aria-label="下降"`，满足色彩独立感知标准。
-- **焦点管理**：静态排版结构，无焦点陷阱，不干预读屏器线性文本流。
-- **动效降级**：纯静态文本呈现，无突变眩晕动画，原生兼容系统级减弱动效偏好。
+- 为每个读数提供标题和必要的单位。趋势箭头带有供读屏用户使用的方向文本，请在周围的说明中给出比较基准。
+- 自定义 `trend` 插槽时，可使用插槽参数 `label` 为图标补充对应的文字。

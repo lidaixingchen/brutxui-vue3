@@ -1,148 +1,69 @@
 <script setup lang="ts">
-import { ref, onUnmounted } from 'vue'
-import { Badge, Button, Counter } from 'brutx-ui-vue'
-import { RotateCcw } from '@lucide/vue'
+import { computed, ref } from 'vue'
+import { Badge, Button, Counter, Switch } from 'brutx-ui-vue'
+import { Play, RotateCcw, Square } from '@lucide/vue'
+import DemoField from '@/theme/components/DemoField.vue'
+import { useI18n } from '@/theme/lib/i18n'
 
-const RESET_DELAY = 2000
+const { text } = useI18n()
+const START_COUNT = 8600
+const TARGET_COUNT = 12800
+const PRINT_DURATION_MS = 3200
+const counter = ref<InstanceType<typeof Counter>>()
+const grouped = ref(true)
+const target = computed(() => TARGET_COUNT.toLocaleString(text('zh-CN', 'en-US'), { useGrouping: grouped.value }))
+const phase = ref<'ready' | 'running' | 'stopped' | 'done'>('ready')
+const running = computed(() => phase.value === 'running')
+const status = computed(() => ({
+    ready: text('待开始', 'Ready'),
+    running: text('印刷中', 'Printing'),
+    stopped: text('已停止', 'Stopped'),
+    done: text('已印完', 'Complete'),
+})[phase.value])
 
-const stats = [
-    { to: 12800, suffix: '+', label: '组件安装次数', size: 'lg' as const },
-    { to: 99.9, suffix: '%', decimals: 1, label: '可用性', size: 'lg' as const },
-    { to: 56, label: '内置组件数', size: 'lg' as const },
-]
-
-const key = ref(0)
-function restart() { key.value++ }
-
-const completeMessage = ref('')
-const timers: ReturnType<typeof setTimeout>[] = []
-
-function onComplete() {
-    completeMessage.value = '计数完成！'
-    timers.push(setTimeout(() => { completeMessage.value = '' }, RESET_DELAY))
+function togglePlayback() {
+    if (running.value) {
+        counter.value?.stop()
+        phase.value = 'stopped'
+    } else {
+        phase.value = 'running'
+        counter.value?.play()
+    }
 }
-
-onUnmounted(() => {
-    timers.forEach(clearTimeout)
-})
 </script>
 
 <template>
-    <div class="w-full min-w-0 space-y-8">
-        <div>
-            <h3 class="text-sm font-black mb-3">基础用法</h3>
-            <div
-                class="grid w-full gap-4"
-                style="grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--container-2xs)), 1fr))"
-            >
-                <div
-                    v-for="stat in stats"
-                    :key="stat.label"
-                    class="flex flex-col items-center gap-2 border-3 border-brutal shadow-brutal rounded-brutal p-4 bg-brutal-bg"
-                >
-                    <Counter
-                        :key="key"
-                        :to="stat.to"
-                        :suffix="stat.suffix ?? ''"
-                        :decimals="stat.decimals ?? 0"
-                        :size="stat.size"
-                        :duration="RESET_DELAY"
-                        easing="ease-out"
-                    />
-                    <p class="text-xs font-bold text-brutal-muted-foreground text-center">{{ stat.label }}</p>
-                </div>
+    <div class="mx-auto w-full min-w-0 max-w-lg space-y-5 wrap-anywhere">
+        <div class="space-y-4 rounded-brutal border-3 border-brutal bg-brutal-bg p-4 shadow-brutal">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <p class="font-black">{{ text('海报印量', 'Posters printed') }}</p>
+                <Badge size="sm" :variant="phase === 'done' ? 'success' : 'accent'">{{ status }}</Badge>
             </div>
-            <div class="flex justify-center mt-4">
-                <Button size="sm" class="bg-brutal-muted text-xs" @click="restart">
-                    <RotateCcw class="h-3.5 w-3.5 stroke-[3]" aria-hidden="true" />
-                    重新播放动画
-                </Button>
-            </div>
+            <Counter
+                ref="counter"
+                :from="START_COUNT"
+                :to="TARGET_COUNT"
+                :auto-start="false"
+                :separator="grouped ? ',' : ''"
+                :duration="PRINT_DURATION_MS"
+                size="xl"
+                easing="linear"
+                @complete="phase = 'done'"
+            />
+            <p class="border-t-2 border-dashed border-brutal pt-3 text-sm font-bold">
+                {{ text('目标', 'Target') }} · {{ target }}
+            </p>
         </div>
-
-        <div>
-            <h3 class="text-sm font-black mb-3">prefix 前缀（如货币符号）</h3>
-            <div class="flex flex-wrap items-center gap-6">
-                <Counter :key="key" :to="9999" prefix="$" size="lg" :duration="RESET_DELAY" />
-                <Counter :key="key" :to="52800" prefix="¥" size="lg" :duration="RESET_DELAY" />
-            </div>
-        </div>
-
-        <div>
-            <h3 class="text-sm font-black mb-3">separator 千分位分隔符</h3>
-            <div class="flex flex-wrap items-center gap-6">
-                <Counter :key="key" :to="1234567" separator="," size="lg" :duration="RESET_DELAY" />
-                <Counter :key="key" :to="1234567" separator="." size="lg" :duration="RESET_DELAY" />
-                <Counter :key="key" :to="1234567" separator="" size="lg" :duration="RESET_DELAY" />
-            </div>
-        </div>
-
-        <div>
-            <h3 class="text-sm font-black mb-3">from 起始值</h3>
-            <div class="flex flex-wrap items-center gap-6">
-                <Counter :key="key" :from="100" :to="500" size="lg" :duration="RESET_DELAY" />
-                <Counter :key="key" :from="1000" :to="0" size="lg" :duration="RESET_DELAY" />
-            </div>
-        </div>
-
-        <div>
-            <h3 class="text-sm font-black mb-3">尺寸：SM / MD / LG / XL</h3>
-            <div class="flex flex-wrap items-end gap-6">
-                <div class="flex flex-col items-center gap-1">
-                    <Counter :key="key" :to="42" size="sm" :duration="RESET_DELAY" />
-                    <span class="text-xs font-bold text-brutal-muted-foreground">SM</span>
-                </div>
-                <div class="flex flex-col items-center gap-1">
-                    <Counter :key="key" :to="42" size="md" :duration="RESET_DELAY" />
-                    <span class="text-xs font-bold text-brutal-muted-foreground">MD</span>
-                </div>
-                <div class="flex flex-col items-center gap-1">
-                    <Counter :key="key" :to="42" size="lg" :duration="RESET_DELAY" />
-                    <span class="text-xs font-bold text-brutal-muted-foreground">LG</span>
-                </div>
-                <div class="flex flex-col items-center gap-1">
-                    <Counter :key="key" :to="42" size="xl" :duration="RESET_DELAY" />
-                    <span class="text-xs font-bold text-brutal-muted-foreground">XL</span>
-                </div>
-            </div>
-        </div>
-
-        <div>
-            <h3 class="text-sm font-black mb-3">complete 事件</h3>
-            <div class="flex flex-col items-start gap-2">
-                <Counter :key="key" :to="100" size="lg" :duration="RESET_DELAY" @complete="onComplete" />
-                <Badge v-if="completeMessage" variant="success" size="sm">
-                    {{ completeMessage }}
-                </Badge>
-            </div>
-        </div>
-
-        <div>
-            <h3 class="text-sm font-black mb-3">变体（仅文字颜色）</h3>
-            <div class="flex flex-wrap items-end gap-6">
-                <div class="flex flex-col items-center gap-1">
-                    <Counter :key="key" :to="128" variant="default" size="lg" :duration="RESET_DELAY" />
-                    <span class="text-xs font-bold text-brutal-muted-foreground">default</span>
-                </div>
-                <div class="flex flex-col items-center gap-1">
-                    <Counter :key="key" :to="128" variant="primary" size="lg" :duration="RESET_DELAY" />
-                    <span class="text-xs font-bold text-brutal-muted-foreground">primary</span>
-                </div>
-                <div class="flex flex-col items-center gap-1">
-                    <div class="px-3 py-1 bg-brutal-black rounded-brutal">
-                        <Counter :key="key" :to="128" variant="accent" size="lg" :duration="RESET_DELAY" />
-                    </div>
-                    <span class="text-xs font-bold text-brutal-muted-foreground">accent</span>
-                </div>
-                <div class="flex flex-col items-center gap-1">
-                    <Counter :key="key" :to="128" variant="success" size="lg" :duration="RESET_DELAY" />
-                    <span class="text-xs font-bold text-brutal-muted-foreground">success</span>
-                </div>
-                <div class="flex flex-col items-center gap-1">
-                    <Counter :key="key" :to="128" variant="danger" size="lg" :duration="RESET_DELAY" />
-                    <span class="text-xs font-bold text-brutal-muted-foreground">danger</span>
-                </div>
-            </div>
+        <div class="flex flex-wrap items-center justify-between gap-4">
+            <Button @click="togglePlayback">
+                <Square v-if="running" aria-hidden="true" />
+                <Play v-else-if="phase === 'ready'" aria-hidden="true" />
+                <RotateCcw v-else aria-hidden="true" />
+                {{ running ? text('停止', 'Stop') : phase === 'ready' ? text('开始', 'Start') : text('重播', 'Replay') }}
+            </Button>
+            <DemoField v-slot="{ id }" inline :label="text('千位分组', 'Group digits')">
+                <Switch :id="id" v-model="grouped" size="sm" />
+            </DemoField>
         </div>
     </div>
 </template>

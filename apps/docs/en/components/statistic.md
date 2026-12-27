@@ -5,7 +5,7 @@ description: Neo-Brutalist statistic and numerical display component with high-p
 
 # Statistic
 
-Display key business metrics or quantitative numerical information with bold Neo-Brutalist aesthetics. Built on native `Intl.NumberFormat` and precision chunking algorithms to safeguard against floating-point distortion and integer truncation.
+Use `Statistic` for amounts, counts and rates. The number fits the available width down to body text size, then wraps at grouping boundaries where possible.
 
 ## Preview
 
@@ -20,84 +20,98 @@ Display key business metrics or quantitative numerical information with bold Neo
 ## Usage
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { Statistic } from 'brutx-ui-vue'
 </script>
 
 <template>
-    <!-- Basic usage -->
-    <Statistic title="Total Users" :value="128940" />
-
-    <!-- Currency and precision -->
-    <Statistic title="Revenue" :value="98234.5" prefix="$" :precision="2" />
-
-    <!-- Trend indicator and card variant -->
-    <Statistic
-        title="Conversion Rate"
-        :value="12.4"
-        suffix="%"
-        trend="up"
-        variant="card"
-    />
+    <div class="flex min-w-0 flex-wrap items-start gap-4">
+        <Statistic title="Posters" :value="1468" trend="up" />
+        <Statistic title="Net sales" value="61328.80" prefix="¥" :precision="2" variant="card" />
+        <Statistic title="Return rate" value="1.45" suffix="%" trend="down" />
+    </div>
 </template>
 ```
 
 ### Big Numbers and Precision Safety
 
-Safely pass numerical strings or BigInts that exceed standard JavaScript safe integer limits without precision degradation:
+For values beyond the JavaScript safe integer range, use a string or `bigint` at the source. Converting to `number` first can lose digits. Set `precision` from 0 to 20 to round the fraction, or omit it to preserve the supplied decimal places.
 
 ```vue
+<script setup lang="ts">
+import { Statistic } from 'brutx-ui-vue'
+</script>
+
 <template>
-    <Statistic title="Total Supply" value="900719925474099200000000" />
-    <Statistic title="Staked Amount" :value="123456789012345678901234567890n" />
+    <div class="grid min-w-0 grid-cols-1 gap-4">
+        <Statistic title="Lifetime prints" :value="123456789012345678901234567890n" />
+        <Statistic title="Ledger balance" value="9007199254740993.45" prefix="¥" :precision="2" />
+    </div>
 </template>
 ```
 
 ### Custom Group and Decimal Separators
 
+`locale` sets the numbering system, sign and grouping pattern. Override either separator or pass an empty `group-separator` to hide the grouping marks.
+
 ```vue
+<script setup lang="ts">
+import { Statistic } from 'brutx-ui-vue'
+</script>
+
 <template>
-    <Statistic
-        title="European Style"
-        :value="1234567.89"
-        group-separator="."
-        decimal-separator=","
-        :precision="2"
-    />
+    <div class="grid min-w-0 grid-cols-1 gap-4">
+        <Statistic title="German format" value="1234567.89" locale="de-DE" />
+        <Statistic
+            title="Custom separators"
+            value="1234567.89"
+            group-separator=" "
+            decimal-separator=","
+            :precision="2"
+        />
+    </div>
 </template>
 ```
 
 ## Variants
 
 | Variant | Description |
-| ------- | ----------- |
-| `default` | Default variant with lightweight inline layout and no extra border/background |
-| `card` | Neo-Brutalist card with 3px solid border, hard drop shadow, padding, and rounded corners |
-| `bordered` | Solid bordered card container without drop shadow |
-| `subtle` | Highlighted subtle background card with solid border and hard drop shadow |
+| --- | --- |
+| `default` | Inline reading for an existing panel |
+| `card` | A heavy outline and hard shadow |
+| `bordered` | An outline to separate adjacent readings |
+| `subtle` | A tinted surface for a key figure |
 
 ```vue
+<script setup lang="ts">
+import { Statistic } from 'brutx-ui-vue'
+</script>
+
 <template>
-    <Statistic title="Default" :value="1200" variant="default" />
-    <Statistic title="Card" :value="1200" variant="card" />
-    <Statistic title="Bordered" :value="1200" variant="bordered" />
-    <Statistic title="Subtle" :value="1200" variant="subtle" />
+    <div class="flex min-w-0 flex-wrap items-start gap-4">
+        <Statistic title="Orders" :value="1200" />
+        <Statistic title="Paid" :value="1180" variant="card" />
+        <Statistic title="Pending" :value="20" variant="bordered" />
+        <Statistic title="Delivered" :value="1042" variant="subtle" />
+    </div>
 </template>
 ```
 
 ## Sizes
 
-| Size | Title Font Size | Value Font Size | Trend Font Size |
-| ---- | --------------- | --------------- | --------------- |
-| `sm` | `text-xs` | `text-2xl` | `text-xs` |
-| `default` | `text-sm` | `text-3xl sm:text-4xl` | `text-sm` |
-| `lg` | `text-base` | `text-4xl sm:text-5xl` | `text-base` |
+`size` controls the preferred title and number sizes. Allow the container to grow vertically for long readings in narrow columns.
 
 ```vue
+<script setup lang="ts">
+import { Statistic } from 'brutx-ui-vue'
+</script>
+
 <template>
-    <Statistic title="Small" :value="88" size="sm" variant="card" />
-    <Statistic title="Default" :value="88" size="default" variant="card" />
-    <Statistic title="Large" :value="88" size="lg" variant="card" />
+    <div class="flex min-w-0 flex-wrap items-start gap-4">
+        <Statistic title="Small" :value="88" size="sm" variant="card" />
+        <Statistic title="Default" :value="88" variant="card" />
+        <Statistic title="Large" :value="88" size="lg" variant="card" />
+    </div>
 </template>
 ```
 
@@ -127,7 +141,5 @@ import {
 
 ## Accessibility
 
-- **Keyboard Interaction**: As a pure presentation component, it does not receive keyboard focus by default; nested interactive controls in slots maintain standard Tab order.
-- **ARIA Attributes**: Values are structured using semantic markup; trend icons include explicit `aria-label="up"` or `aria-label="down"` to satisfy color-independent perception standards.
-- **Focus Management**: Static typographic container with no focus traps, preserving screen reader virtual cursor flow.
-- **Motion Reduction**: Static display with no animations, natively conforming to system-level reduced motion preferences.
+- Give each reading a title and any necessary unit. Trend arrows include a text equivalent for screen readers. State the comparison period nearby.
+- When replacing the `trend` slot, use the slot’s `label` to provide a text equivalent for the icon.
