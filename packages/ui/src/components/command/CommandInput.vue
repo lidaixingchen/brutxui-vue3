@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import type { ClassValue } from 'clsx'
 import { cn } from '@/lib/utils'
+import { resolveFieldName } from '@/lib/field-attributes'
 import { canHandleSelectionKey } from '@/lib/selection-keyboard'
 import { createSelectionKeyTarget } from '@/lib/selection-key-target'
 import { useLocale } from '@/composables/useLocale'
@@ -35,12 +36,7 @@ const rootContext = injectCommandRootContext()
 
 const resolvedPlaceholder = computed(() => props.placeholder ?? t('command.placeholder'))
 const inputId = computed(() => props.id?.trim() || undefined)
-const labelledby = computed(() => props.ariaLabelledby?.trim() || undefined)
-const label = computed(() => {
-    if (labelledby.value) return undefined
-    return props.ariaLabel?.trim() || (inputId.value ? undefined : t('command.searchLabel'))
-})
-const fallbackTitle = computed(() => labelledby.value || label.value ? undefined : t('command.searchLabel'))
+const nameAttrs = computed(() => resolveFieldName(props, inputId.value ? undefined : t('command.searchLabel')))
 const controls = computed(() => [...rootContext.listIds.value].join(' ') || undefined)
 
 const emit = defineEmits<{
@@ -114,16 +110,14 @@ const inputClasses = computed(() =>
         </slot>
         <ListboxFilter
             :id="inputId"
-            :title="fallbackTitle"
-            v-bind="$attrs"
+            :title="nameAttrs ? undefined : t('command.searchLabel')"
+            v-bind="{ ...$attrs, ...nameAttrs }"
             :as="SearchInput"
             :model-value="searchValue"
             :placeholder="resolvedPlaceholder"
             :class="inputClasses"
             role="searchbox"
             aria-autocomplete="list"
-            :aria-label="label"
-            :aria-labelledby="labelledby"
             :aria-controls="controls"
             @update:model-value="handleFilterInput"
         />

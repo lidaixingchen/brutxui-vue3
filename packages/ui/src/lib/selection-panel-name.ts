@@ -1,22 +1,23 @@
 import { computed, shallowRef, watch, type Ref } from 'vue'
 import { getMutationObserverCtor } from './env'
+import { resolveFieldName, type FieldNameSource } from './field-attributes'
 
 interface PanelName {
     'aria-label'?: string
     'aria-labelledby'?: string
 }
 
-interface TriggerNameSource {
-    ariaLabel?: string
-    ariaLabelledby?: string
+// title 作为最后一级回退，保留关联原生标签对控件的命名。
+export function resolveSelectionTriggerName(source: FieldNameSource, fallback: string) {
+    return resolveFieldName(source) ?? { title: fallback }
 }
 
-// title 作为最后一级回退，保留关联原生标签对控件的命名。
-export function resolveSelectionTriggerName(source: TriggerNameSource, fallback: string) {
-    const reference = source.ariaLabelledby?.trim()
-    if (reference) return { 'aria-labelledby': reference }
-    const label = source.ariaLabel?.trim()
-    return label ? { 'aria-label': label } : { title: fallback }
+export function selectionTriggerAttrs(source: FieldNameSource & { id?: string }, fallback: string) {
+    const id = source.id?.trim()
+    return {
+        ...(id ? { id } : {}),
+        ...resolveSelectionTriggerName(source, fallback),
+    }
 }
 
 // 外部标签需关联到名称来源，避免二次引用时读到选中值。

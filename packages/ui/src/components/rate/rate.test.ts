@@ -187,6 +187,23 @@ describe('Rate', () => {
         expect(wrapper.find('[role="slider"]').attributes('aria-label')).toBe('Rating')
     })
 
+    it('实时切换关联标签、自定义名称与本地化默认值', async () => {
+        const wrapper = mount(Rate, {
+            props: { ariaLabelledby: '  product-name  ', ariaLabel: '  商品评分  ' },
+        })
+        const slider = wrapper.get('[role="slider"]')
+        expect(slider.attributes('aria-labelledby')).toBe('product-name')
+        expect(slider.attributes('aria-label')).toBeUndefined()
+        await wrapper.setProps({ ariaLabelledby: '  ' })
+        expect(slider.attributes('aria-labelledby')).toBeUndefined()
+        expect(slider.attributes('aria-label')).toBe('商品评分')
+        await wrapper.setProps({ ariaLabel: '  ' })
+        expect(slider.attributes('aria-label')).toBe('评分')
+        await wrapper.setProps({ ariaLabelledby: 'score-title' })
+        expect(slider.attributes('aria-label')).toBeUndefined()
+        expect(slider.attributes('aria-labelledby')).toBe('score-title')
+    })
+
     it('keeps a caller-provided aria-label', () => {
         const wrapper = mount(Rate, {
             attrs: { 'aria-label': 'Rate this product' },

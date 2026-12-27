@@ -2,7 +2,7 @@
 import { computed, type VNode } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
-import type { ElementLabelAttributes } from '@/lib/field-attributes'
+import { resolveFieldName, type ElementLabelAttributes } from '@/lib/field-attributes'
 import { useNativeFormReset, vNativeFormValue } from '@/lib/native-form-reset'
 import { Primitive, SwitchRoot, SwitchThumb, useForwardExpose, VisuallyHidden } from 'reka-ui'
 import { switchLabelVariants, switchRootVariants, switchThumbVariants } from './switch-variants'
@@ -74,11 +74,7 @@ const { t } = useLocale()
 const haptics = useBrutalHaptics({ sound: () => props.sound })
 
 const { forwardRef } = useForwardExpose()
-const resolvedAriaLabel = computed(() => props.ariaLabelledby?.trim()
-    ? undefined
-    : props.ariaLabel?.trim() || undefined,
-)
-const showFallbackName = computed(() => !resolvedAriaLabel.value && !props.ariaLabelledby?.trim())
+const nameAttrs = computed(() => resolveFieldName(props))
 
 function bindRoot(vnode: VNode): void {
     forwardRef(vnode.el as HTMLButtonElement)
@@ -140,8 +136,7 @@ const uncheckedText = computed(() => props.uncheckedLabel ?? t('switch.unchecked
         <Primitive
             :id="id"
             as="button"
-            :aria-labelledby="ariaLabelledby"
-            :aria-label="resolvedAriaLabel"
+            v-bind="nameAttrs"
             @vue:mounted="bindRoot"
             @vue:updated="bindFormReset"
         >
@@ -153,7 +148,7 @@ const uncheckedText = computed(() => props.uncheckedLabel ?? t('switch.unchecked
                     aria-hidden="true"
                 >{{ currentValue ? checkedText : uncheckedText }}</span>
             </SwitchThumb>
-            <span v-if="showFallbackName" class="sr-only">{{ t('switch.toggle') }}</span>
+            <span v-if="!nameAttrs" class="sr-only">{{ t('switch.toggle') }}</span>
         </Primitive>
         <VisuallyHidden
             v-if="name"

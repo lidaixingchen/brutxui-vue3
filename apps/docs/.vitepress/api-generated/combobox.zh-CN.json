@@ -615,7 +615,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/combobox/Combobox.vue",
-            "line": 210
+            "line": 204
           },
           "origin": "declared",
           "nullable": false,
@@ -634,7 +634,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/combobox/Combobox.vue",
-            "line": 211
+            "line": 205
           },
           "origin": "declared",
           "nullable": false,
@@ -653,7 +653,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/combobox/Combobox.vue",
-            "line": 212
+            "line": 206
           },
           "origin": "declared",
           "nullable": false,

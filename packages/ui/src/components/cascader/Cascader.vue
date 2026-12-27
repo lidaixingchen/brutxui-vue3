@@ -15,7 +15,7 @@ import { isStationaryPointer, observePointerPosition } from '@/lib/pointer-posit
 import { observeViewportResize } from '@/lib/env'
 import { useElementRtl } from '@/lib/element-direction'
 import { getTreeNavigationKey } from '@/lib/tree-focus'
-import { useSelectionPanelName } from '@/lib/selection-panel-name'
+import { selectionTriggerAttrs, useSelectionPanelName } from '@/lib/selection-panel-name'
 import { useLocale } from '@/composables/useLocale'
 import { useClearableSelection } from '@/composables/useClearableSelection'
 import { useSelectionOpen } from '@/composables/useSelectionOpen'
@@ -96,11 +96,6 @@ const { t } = useLocale()
 
 const resolvedPlaceholder = computed(() => props.placeholder ?? t('cascader.placeholder'))
 const resolvedEmptyText = computed(() => t('cascader.emptyText'))
-const resolvedAriaLabelledby = computed(() => props.ariaLabelledby?.trim() || undefined)
-const resolvedAriaLabel = computed(() => resolvedAriaLabelledby.value
-    ? undefined
-    : props.ariaLabel?.trim() || undefined
-)
 
 const { open } = useSelectionOpen({
     openProp: () => props.open,
@@ -515,7 +510,7 @@ const { triggerClasses } = useSelectableTrigger({
     baseClass: () => cn(cascaderTriggerVariants({ size: props.size }), cascaderControlTriggerVariants({ disabled: props.disabled })),
     class: () => props.class,
 })
-const triggerIdAttrs = computed(() => props.id?.trim() ? { id: props.id.trim() } : {})
+const triggerAttrs = computed(() => selectionTriggerAttrs(props, resolvedPlaceholder.value))
 const controlClasses = computed(() => cn(cascaderControlVariants({ disabled: props.disabled })))
 
 const contentClasses = computed(() =>
@@ -830,14 +825,11 @@ function handleKeyDown(e: KeyboardEvent) {
         >
             <PopoverTrigger :id="id" as-child>
                 <button
-                    v-bind="triggerIdAttrs"
+                    v-bind="triggerAttrs"
                     ref="triggerRef"
                     type="button"
                     role="combobox"
                     :aria-expanded="open"
-                    :title="resolvedAriaLabelledby || resolvedAriaLabel ? undefined : resolvedPlaceholder"
-                    :aria-labelledby="resolvedAriaLabelledby"
-                    :aria-label="resolvedAriaLabel"
                     :tabindex="disabled ? -1 : undefined"
                     :disabled="disabled"
                     :aria-disabled="disabled ? 'true' : undefined"

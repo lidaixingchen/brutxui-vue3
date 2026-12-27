@@ -16,6 +16,19 @@ export interface TextFieldAttributes extends NativeFieldAttributes {
 /** 控件与内容容器通过原生属性关联名称和说明。 */
 export type ElementLabelAttributes = Pick<HTMLAttributes, 'id' | 'aria-label' | 'aria-labelledby' | 'aria-describedby'>
 
+export interface FieldNameSource {
+    ariaLabel?: string
+    ariaLabelledby?: string
+}
+
+/** 关联标签优先，空白属性留给控件自身的命名方式处理。 */
+export function resolveFieldName(source: FieldNameSource, fallback?: string) {
+    const reference = source.ariaLabelledby?.trim()
+    if (reference) return { 'aria-labelledby': reference }
+    const label = source.ariaLabel?.trim() || fallback
+    return label ? { 'aria-label': label } : undefined
+}
+
 /** 字段优先朗读当前错误，按传入顺序保留其余说明。 */
 export function fieldDescriptionIds(errorId: string | undefined, describedBy: unknown) {
     const description = typeof describedBy === 'string' ? describedBy : undefined

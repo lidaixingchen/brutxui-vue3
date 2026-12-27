@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, useId, type ButtonHTMLAttributes } from 'vue'
 import { fieldDescriptionIds, type ElementLabelAttributes } from '@/lib/field-attributes'
+import { resolveSelectionTriggerName } from '@/lib/selection-panel-name'
 import type { NativeElementAttributes } from '@/lib/native-element-attributes'
 import { type VariantProps } from 'class-variance-authority'
 import { injectSelectRootContext, SelectTrigger as SelectTriggerPrimitive, SelectIcon as SelectIconPrimitive } from 'reka-ui'
@@ -53,10 +54,6 @@ const props = withDefaults(defineProps<SelectTriggerProps>(), {
 })
 
 const { t } = useLocale()
-const resolvedTitle = computed(() => props.ariaLabelledby?.trim() || props.ariaLabel?.trim()
-    ? undefined
-    : props.title ?? t('select.placeholder')
-)
 
 const emit = defineEmits<{
     clear: []
@@ -117,11 +114,9 @@ const errorId = computed(() => props.variant === 'error' && props.errorMessage
 )
 const triggerAttrs = computed(() => ({
     id: props.id,
-    title: resolvedTitle.value,
+    ...resolveSelectionTriggerName(props, props.title ?? t('select.placeholder')),
     'data-select-trigger': '',
     'data-select-mover': showClear.value ? undefined : '',
-    'aria-labelledby': props.ariaLabelledby?.trim() || undefined,
-    'aria-label': props.ariaLabelledby?.trim() ? undefined : props.ariaLabel?.trim() || undefined,
     'aria-invalid': errorId.value ? 'true' : undefined,
     'aria-describedby': fieldDescriptionIds(errorId.value, props.ariaDescribedby),
     'aria-haspopup': 'listbox',

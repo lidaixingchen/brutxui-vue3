@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
-import type { ElementLabelAttributes } from '@/lib/field-attributes'
+import { resolveFieldName, type ElementLabelAttributes } from '@/lib/field-attributes'
 import { canHandleSelectionKey } from '@/lib/selection-keyboard'
 import { Star } from '@lucide/vue'
 import { useReducedMotion } from '@/composables/useReducedMotion'
@@ -58,9 +58,7 @@ watch(isInteractive, interactive => {
 })
 
 const usesGlyphIcon = computed(() => Boolean(props.icon && isBrutalShapeName(props.icon)))
-const resolvedAriaLabel = computed(() =>
-    props.ariaLabelledby ? undefined : props.ariaLabel ?? t('rate.ariaLabel')
-)
+const nameAttrs = computed(() => resolveFieldName(props, t('rate.ariaLabel')))
 
 const displayValue = computed<number>(() => {
     return hoverValue.value > 0 ? hoverValue.value : props.modelValue
@@ -164,8 +162,7 @@ const foregroundStarClass = computed(() =>
         :class="containerClasses"
         :style="{ '--rate-count': max }"
         role="slider"
-        :aria-label="resolvedAriaLabel"
-        :aria-labelledby="props.ariaLabelledby"
+        v-bind="nameAttrs"
         :aria-valuenow="modelValue"
         :aria-valuemin="0"
         :aria-valuemax="max"

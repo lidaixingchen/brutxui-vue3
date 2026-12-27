@@ -13,7 +13,7 @@ import Input from '../input/Input.vue'
 import { selectionMessageClasses } from '@/lib/floating-content-variants'
 import { pageSelectionMessage } from '@/lib/option-viewport'
 import { canHandleSelectionKey } from '@/lib/selection-keyboard'
-import { useSelectionPanelName } from '@/lib/selection-panel-name'
+import { selectionTriggerAttrs, useSelectionPanelName } from '@/lib/selection-panel-name'
 import { useLocale } from '@/composables/useLocale'
 import { useClearableSelection } from '@/composables/useClearableSelection'
 import { getSelectionArrow, useSelectionOpen } from '@/composables/useSelectionOpen'
@@ -99,11 +99,6 @@ const { t } = useLocale()
 const resolvedPlaceholder = computed(() => props.placeholder ?? t('treeSelect.placeholder'))
 const resolvedSearchPlaceholder = computed(() => props.searchPlaceholder ?? t('treeSelect.searchPlaceholder'))
 const resolvedEmptyText = computed(() => props.emptyText ?? t('treeSelect.emptyText'))
-const resolvedAriaLabelledby = computed(() => props.ariaLabelledby?.trim() || undefined)
-const resolvedAriaLabel = computed(() => resolvedAriaLabelledby.value
-    ? undefined
-    : props.ariaLabel?.trim() || undefined
-)
 
 const emit = defineEmits<{
     'update:modelValue': [value: string | string[] | undefined]
@@ -399,7 +394,7 @@ const { triggerClasses } = useSelectableTrigger<TreeSelectModelValue>({
     baseClass: () => cn(treeSelectTriggerVariants({ size: props.size, disabled: props.disabled }), treeSelectControlTriggerVariants({ disabled: props.disabled })),
     class: () => props.class,
 })
-const triggerIdAttrs = computed(() => props.id?.trim() ? { id: props.id.trim() } : {})
+const triggerAttrs = computed(() => selectionTriggerAttrs(props, resolvedPlaceholder.value))
 const controlClasses = computed(() => cn(treeSelectControlVariants({ disabled: props.disabled })))
 const contentClasses = treeSelectContentVariants()
 
@@ -443,14 +438,11 @@ const emptyClasses = computed(() => cn(
                 <button
                     ref="triggerRef"
                     type="button"
-                    v-bind="triggerIdAttrs"
+                    v-bind="triggerAttrs"
                     role="combobox"
                     :aria-expanded="open"
                     :aria-controls="open ? treeId : undefined"
                     :aria-describedby="emptyId"
-                    :title="resolvedAriaLabelledby || resolvedAriaLabel ? undefined : resolvedPlaceholder"
-                    :aria-labelledby="resolvedAriaLabelledby"
-                    :aria-label="resolvedAriaLabel"
                     aria-haspopup="tree"
                     :tabindex="disabled ? -1 : undefined"
                     :disabled="disabled"

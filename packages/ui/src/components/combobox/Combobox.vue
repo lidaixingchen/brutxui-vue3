@@ -16,7 +16,7 @@ import CommandItem from '../command/CommandItem.vue'
 import { provideCommandSelectionContext } from '../command/command-context'
 import Spinner from '../spinner/Spinner.vue'
 import { iconSizeVariants, type IconSize } from '@/lib/icon-size-variants'
-import { useSelectionPanelName } from '@/lib/selection-panel-name'
+import { selectionTriggerAttrs, useSelectionPanelName } from '@/lib/selection-panel-name'
 import { useLocale } from '@/composables/useLocale'
 import { useSelectionOpen } from '@/composables/useSelectionOpen'
 import { useSelectableTrigger } from '@/composables/useSelectableTrigger'
@@ -62,12 +62,6 @@ const props = withDefaults(defineProps<ComboboxProps>(), {
 })
 
 const { t } = useLocale()
-
-const resolvedAriaLabelledby = computed(() => props.ariaLabelledby?.trim() || undefined)
-const resolvedAriaLabel = computed(() => resolvedAriaLabelledby.value
-    ? undefined
-    : props.ariaLabel?.trim() || undefined
-)
 
 const resolvedPlaceholder = computed(() =>
     props.placeholder ?? (props.multiple ? t('combobox.multiPlaceholder') : t('combobox.placeholder'))
@@ -142,7 +136,7 @@ const { triggerClasses } = useSelectableTrigger<string | string[]>({
     class: () => props.class,
     emptyClass: false,
 })
-const triggerIdAttrs = computed(() => props.id?.trim() ? { id: props.id.trim() } : {})
+const triggerAttrs = computed(() => selectionTriggerAttrs(props, resolvedPlaceholder.value))
 
 const contentClasses = comboboxContentVariants()
 
@@ -218,14 +212,11 @@ defineExpose({
         <PopoverTrigger :id="id" as-child>
             <button
                 ref="triggerRef"
-                v-bind="triggerIdAttrs"
+                v-bind="triggerAttrs"
                 type="button"
                 role="combobox"
                 :aria-expanded="open"
                 :aria-controls="open ? contentId : undefined"
-                :title="resolvedAriaLabelledby || resolvedAriaLabel ? undefined : resolvedPlaceholder"
-                :aria-labelledby="resolvedAriaLabelledby"
-                :aria-label="resolvedAriaLabel"
                 aria-haspopup="listbox"
                 :disabled="disabled"
                 :class="triggerClasses"

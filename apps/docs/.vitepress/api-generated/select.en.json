@@ -1750,7 +1750,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/SelectTrigger.vue",
-            "line": 22
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -1787,7 +1787,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/SelectTrigger.vue",
-            "line": 23
+            "line": 24
           },
           "origin": "declared",
           "required": false,
@@ -1819,7 +1819,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/SelectTrigger.vue",
-            "line": 24
+            "line": 25
           },
           "origin": "declared",
           "required": false,
@@ -1854,7 +1854,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/SelectTrigger.vue",
-            "line": 25
+            "line": 26
           },
           "origin": "declared",
           "required": false,
@@ -1886,7 +1886,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/SelectTrigger.vue",
-            "line": 26
+            "line": 27
           },
           "origin": "declared",
           "required": false,
@@ -1918,7 +1918,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/SelectTrigger.vue",
-            "line": 27
+            "line": 28
           },
           "origin": "declared",
           "required": false,
@@ -1950,7 +1950,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/SelectTrigger.vue",
-            "line": 28
+            "line": 29
           },
           "origin": "declared",
           "required": false,
@@ -1982,7 +1982,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/SelectTrigger.vue",
-            "line": 29
+            "line": 30
           },
           "origin": "declared",
           "required": false,
@@ -2014,7 +2014,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/SelectTrigger.vue",
-            "line": 30
+            "line": 31
           },
           "origin": "declared",
           "required": false,
@@ -2049,7 +2049,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/SelectTrigger.vue",
-            "line": 32
+            "line": 33
           },
           "origin": "declared",
           "required": false,
@@ -2081,7 +2081,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/SelectTrigger.vue",
-            "line": 34
+            "line": 35
           },
           "origin": "declared",
           "required": false,
@@ -2113,7 +2113,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/SelectTrigger.vue",
-            "line": 35
+            "line": 36
           },
           "origin": "declared",
           "required": false,
@@ -2145,7 +2145,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/select/SelectTrigger.vue",
-            "line": 36
+            "line": 37
           },
           "origin": "declared",
           "required": false,

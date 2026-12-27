@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
-import type { ElementLabelAttributes } from '@/lib/field-attributes'
+import { resolveFieldName, type ElementLabelAttributes } from '@/lib/field-attributes'
 import { getFormValueEntries, useNativeFormReset, vNativeFormValue } from '@/lib/native-form-reset'
 import { CheckboxRoot, CheckboxIndicator, Primitive, VisuallyHidden, injectCheckboxGroupRootContext, type AcceptableValue } from 'reka-ui'
 import { Check, Minus } from '@lucide/vue'
@@ -77,11 +77,7 @@ const CHECKBOX_SIZE_TO_ICON: Record<NonNullable<CheckboxVariantProps['size']>, I
     lg: 'lg',
 }
 
-const resolvedAriaLabel = computed(() => props.ariaLabelledby?.trim()
-    ? undefined
-    : props.ariaLabel?.trim() || undefined,
-)
-const showFallbackName = computed(() => !resolvedAriaLabel.value && !props.ariaLabelledby?.trim())
+const nameAttrs = computed(() => resolveFieldName(props))
 
 const classes = computed(() =>
     cn(checkboxVariants({ variant: props.variant, size: props.size }), props.class)
@@ -112,8 +108,7 @@ const checkClasses = computed(() =>
         <Primitive
             :id="id"
             as="button"
-            :aria-labelledby="ariaLabelledby"
-            :aria-label="resolvedAriaLabel"
+            v-bind="nameAttrs"
             @vue:mounted="bindFormReset"
             @vue:updated="bindFormReset"
         >
@@ -123,7 +118,7 @@ const checkClasses = computed(() =>
                 <Minus v-if="state === 'indeterminate'" class="h-full w-full" />
                 <Check v-else class="h-full w-full" />
             </CheckboxIndicator>
-            <span v-if="showFallbackName" class="sr-only">{{ t('checkbox.check') }}</span>
+            <span v-if="!nameAttrs" class="sr-only">{{ t('checkbox.check') }}</span>
         </Primitive>
         <VisuallyHidden
             v-for="[fieldName, fieldValue] in formEntries"
