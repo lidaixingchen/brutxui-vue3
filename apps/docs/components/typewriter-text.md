@@ -5,7 +5,7 @@ description: 逐字符显示的打字机动画效果组件，支持循环播放�
 
 # TypewriterText 打字机文本
 
-新粗野主义风格的打字机效果文本组件，逐字符显示文本并带有闪烁光标动画。适用于引导页、欢迎语、代码展示等场景。
+逐字显示一段文字，保留完整句子的排版空间。选择打字速度，暂停在当前字符，或在播放结束后重播。
 
 ## 预览
 
@@ -20,55 +20,55 @@ description: 逐字符显示的打字机动画效果组件，支持循环播放�
 ## 用法
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { TypewriterText } from 'brutx-ui-vue'
 </script>
 
 <template>
-    <TypewriterText
-        text="欢迎使用 BrutxUI！"
-        :speed="80"
-        cursor
-    />
+    <TypewriterText text="趁油墨未干，写一张明信片。" :speed="90" weight="bold" />
 </template>
 ```
 
 ### 循环播放
 
+通过 `paused` 暂停打字和光标。`delay` 以毫秒为单位，同时设置首轮等待和两轮之间的停留时间。
+
 ```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Button, TypewriterText } from 'brutx-ui-vue'
+
+const paused = ref(false)
+</script>
+
 <template>
-    <TypewriterText
-        text="持续打字效果..."
-        :speed="60"
-        :delay="2000"
-        loop
-        cursor
-    />
+    <div class="grid min-w-0 grid-cols-1 gap-4">
+        <TypewriterText text="下一站，印刷市集。" :speed="100" :delay="800" :paused="paused" loop />
+        <Button class="justify-self-start motion-reduce:hidden" @click="paused = !paused">
+            {{ paused ? '继续' : '暂停' }}
+        </Button>
+    </div>
 </template>
 ```
 
 ### 事件监听
 
 ```vue
-<script setup>
+<script setup lang="ts">
+import { ref } from 'vue'
 import { TypewriterText } from 'brutx-ui-vue'
 
-function onStart() {
-    console.log('开始打字')
-}
-
-function onComplete() {
-    console.log('打字完成')
-}
+const finished = ref(false)
 </script>
 
 <template>
-    <TypewriterText
-        text="打字完成后触发回调"
-        :speed="80"
-        @start="onStart"
-        @complete="onComplete"
-    />
+    <div class="grid min-w-0 grid-cols-1 gap-2">
+        <TypewriterText
+            text="欢迎来到独立出版工作室。"
+            :speed="80" @start="finished = false" @complete="finished = true"
+        />
+        <p class="text-sm font-bold">{{ finished ? '已完成' : '排字中' }}</p>
+    </div>
 </template>
 ```
 
@@ -83,22 +83,15 @@ function onComplete() {
 
 ## 尺寸
 
-| 尺寸 | CSS 类 | 光标高度 |
-|------|--------|----------|
-| `sm` | `text-sm` | `h-3` |
-| `default` | `text-base` | `h-4` |
-| `lg` | `text-lg` | `h-5` |
-| `xl` | `text-xl` | `h-6` |
-| `2xl` | `text-2xl` | `h-7` |
+`size` 支持 `sm`、`default`、`lg`、`xl` 和 `2xl`。光标随文字大小和颜色变化，设置 `:cursor="false"` 可隐藏光标。
 
 ```vue
+<script setup lang="ts">
+import { TypewriterText } from 'brutx-ui-vue'
+</script>
+
 <template>
-    <TypewriterText
-        text="大号粗体文本"
-        size="xl"
-        weight="bold"
-        :speed="100"
-    />
+    <TypewriterText text="今日短笺" size="2xl" weight="black" :speed="140" :cursor="false" />
 </template>
 ```
 
@@ -110,25 +103,16 @@ function onComplete() {
 
 ## 可访问性
 
-- **减少动效**：开始前仍等待配置的延迟，等待时光标保持静止，之后一次显示全文。
-
-- **ARIA 属性**：组件使用 `aria-live="polite"` 确保屏幕阅读器能感知文本变化；光标使用 `aria-hidden="true"` 标记为装饰性元素
-- **动效降级**：当用户偏好 `prefers-reduced-motion: reduce` 时，直接显示完整文本，跳过动画；该偏好实时响应系统设置变化
+- 服务端输出完整文案。辅助技术读取完整句子，逐字变化和光标只用于视觉呈现。
+- 系统偏好减少动态效果时，立即显示全文，跳过等待和循环。可以用 `motion-reduce:hidden` 隐藏播放控制。
+- 内容滚出视口、切换至后台或页面进入缓存时暂停计时，恢复显示后接续播放。
 
 ## 常见问题
 
-**Q: `text` 属性变化时会怎样？**
+**更新文字时会发生什么？**
 
-A: `text` 属性变化时会重新开始打字动画。
+新文案从首字重新播放。清空文本会结束计时。组合表情、旗帜和重音字符按完整字素显示。
 
-**Q: 组件卸载时定时器如何处理？**
+**何时触发事件？**
 
-A: 组件卸载时会自动清理所有定时器（包括打字定时器和延迟启动定时器），避免内存泄漏。
-
-**Q: 循环模式下的行为是什么？**
-
-A: 循环模式下，打字完成后会等待 `delay` 毫秒后重新开始。
-
-**Q: 如何自定义样式？**
-
-A: 组件根元素始终带有 `brutx-typewriter` CSS 类，可用于自定义样式覆盖。
+每轮首字出现时触发 `start`，全文显示时触发 `complete`。循环模式下每轮完成后至少停留一个字符间隔。关闭循环会取消下一轮。

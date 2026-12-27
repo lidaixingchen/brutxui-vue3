@@ -6,7 +6,7 @@ translated: true
 
 # TypewriterText Typewriter Text
 
-Neobrutalist-style typewriter effect text component that displays text character by character with a blinking cursor animation. Suitable for landing pages, welcome messages, code demonstrations, and similar scenarios.
+Reveal a message one character at a time while reserving space for the full sentence. Pick a speed, pause on a character, or replay the note when it finishes.
 
 ## Demo
 
@@ -21,55 +21,55 @@ Neobrutalist-style typewriter effect text component that displays text character
 ## Usage
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { TypewriterText } from 'brutx-ui-vue'
 </script>
 
 <template>
-    <TypewriterText
-        text="Welcome to BrutxUI!"
-        :speed="80"
-        cursor
-    />
+    <TypewriterText text="Write a postcard while the ink is still wet." :speed="90" weight="bold" />
 </template>
 ```
 
 ### Loop Playback
 
+Use `paused` to pause typing and the cursor. `delay` sets the initial wait and the pause between repeats in milliseconds.
+
 ```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Button, TypewriterText } from 'brutx-ui-vue'
+
+const paused = ref(false)
+</script>
+
 <template>
-    <TypewriterText
-        text="Continuous typing effect..."
-        :speed="60"
-        :delay="2000"
-        loop
-        cursor
-    />
+    <div class="grid min-w-0 grid-cols-1 gap-4">
+        <TypewriterText text="Next stop, the print fair." :speed="100" :delay="800" :paused="paused" loop />
+        <Button class="justify-self-start motion-reduce:hidden" @click="paused = !paused">
+            {{ paused ? 'Resume' : 'Pause' }}
+        </Button>
+    </div>
 </template>
 ```
 
 ### Event Listening
 
 ```vue
-<script setup>
+<script setup lang="ts">
+import { ref } from 'vue'
 import { TypewriterText } from 'brutx-ui-vue'
 
-function onStart() {
-    console.log('Typing started')
-}
-
-function onComplete() {
-    console.log('Typing completed')
-}
+const finished = ref(false)
 </script>
 
 <template>
-    <TypewriterText
-        text="Callback triggered after typing completes"
-        :speed="80"
-        @start="onStart"
-        @complete="onComplete"
-    />
+    <div class="grid min-w-0 grid-cols-1 gap-2">
+        <TypewriterText
+            text="Welcome to the independent press."
+            :speed="80" @start="finished = false" @complete="finished = true"
+        />
+        <p class="text-sm font-bold">{{ finished ? 'Complete' : 'Setting type' }}</p>
+    </div>
 </template>
 ```
 
@@ -84,22 +84,15 @@ function onComplete() {
 
 ## Sizes
 
-| Size | CSS Class | Cursor Height |
-|------|--------|----------|
-| `sm` | `text-sm` | `h-3` |
-| `default` | `text-base` | `h-4` |
-| `lg` | `text-lg` | `h-5` |
-| `xl` | `text-xl` | `h-6` |
-| `2xl` | `text-2xl` | `h-7` |
+Choose `sm`, `default`, `lg`, `xl`, or `2xl` with `size`. The cursor follows the text size and color. Set `:cursor="false"` to hide it.
 
 ```vue
+<script setup lang="ts">
+import { TypewriterText } from 'brutx-ui-vue'
+</script>
+
 <template>
-    <TypewriterText
-        text="Large bold text"
-        size="xl"
-        weight="bold"
-        :speed="100"
-    />
+    <TypewriterText text="Daily note" size="2xl" weight="black" :speed="140" :cursor="false" />
 </template>
 ```
 
@@ -109,25 +102,16 @@ function onComplete() {
 
 ## Accessibility
 
-- **Reduced motion**. The configured initial delay still applies. The cursor stays still during the wait, and the full text appears at once afterward.
-
-- **ARIA attributes**: The component uses `aria-live="polite"` to ensure screen readers can detect text changes; the cursor uses `aria-hidden="true"` to mark it as a decorative element
-- **Motion reduction**: When the user prefers `prefers-reduced-motion: reduce`, the full text is displayed immediately, skipping the animation; this preference responds to system setting changes in real time
+- Server rendering includes the complete text. Assistive technology receives the whole sentence while the changing prefix and cursor remain visual.
+- Reduced motion displays the full message immediately and skips the delay and loop. Hide playback controls with `motion-reduce:hidden`.
+- Typing pauses offscreen, in background tabs, and in cached views. It resumes when visible again.
 
 ## FAQ
 
-**Q: What happens when the `text` prop changes?**
+**What happens when the text changes?**
 
-A: When the `text` prop changes, the typing animation restarts.
+New text starts from the first character. Clearing the text cancels playback. Combined emoji, flags, and accented characters appear as whole graphemes.
 
-**Q: How are timers handled when the component is unmounted?**
+**When do events fire?**
 
-A: All timers (including typing timers and delay start timers) are automatically cleaned up when the component is unmounted to avoid memory leaks.
-
-**Q: What is the behavior in loop mode?**
-
-A: In loop mode, after typing completes, it waits for `delay` milliseconds before restarting.
-
-**Q: How do I customize styles?**
-
-A: The component root element always has the `brutx-typewriter` CSS class, which can be used for custom style overrides.
+Each pass emits `start` at the first character and `complete` when the text is complete. The full message remains visible for at least one character interval. Turning off looping cancels the next pass.
