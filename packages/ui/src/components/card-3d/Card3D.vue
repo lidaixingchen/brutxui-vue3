@@ -3,7 +3,9 @@ import { ref, computed, watch } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
 import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
 import { getResizeObserverCtor } from '@/lib/env'
-import { useCardActivation, cardActionClasses } from '@/lib/card-activation'
+import {
+    useCardActivation, cardActionClasses, cardContainerAttrs, cardActionAttrs, type CardActionAttributes,
+} from '@/lib/card-activation'
 import Button from '../button/Button.vue'
 import { useReducedMotion } from '@/composables/useReducedMotion'
 import { useLocale } from '@/composables/useLocale'
@@ -11,9 +13,11 @@ import { cardClippingParents, fitCardScale, measureCardFrame, type CardFrame } f
 import { card3dVariants, card3dFrameVariants, card3dShadowClasses } from './card-3d-variants'
 import { CARD_3D_DEFAULT_PERSPECTIVE_PX } from '@/lib/defaults'
 
+defineOptions({ inheritAttrs: false })
+
 type Card3DVariantProps = VariantProps<typeof card3dVariants>
 
-interface Card3DProps {
+interface Card3DProps extends /* @vue-ignore */ CardActionAttributes {
     maxRotation?: number
     perspective?: number
     scale?: number
@@ -50,7 +54,11 @@ const { composite, surfaceAttrs, actionAttrs, listeners } = useCardActivation(ca
     disabled: () => props.disabled,
     activate: event => emit('click', event),
 })
-const cardLabel = computed(() => props.clickable ? { 'aria-label': props.ariaLabel } : {})
+
+function controlAttrs(attrs: Record<string, unknown>) {
+    return props.clickable ? { ...cardActionAttrs(attrs), 'aria-label': props.ariaLabel } : {}
+}
+
 const frame = ref<HTMLElement | null>(null)
 const pointer = ref<{ x: number; y: number; frame: CardFrame } | null>(null)
 let clippingParents: HTMLElement[] = []
@@ -149,7 +157,7 @@ const shadowClasses = computed(() =>
 </script>
 
 <template>
-    <div :class="containerClasses">
+    <div :class="containerClasses" v-bind="props.clickable ? cardContainerAttrs($attrs) : $attrs">
         <div
             ref="frame"
             :class="frameClasses"
@@ -163,7 +171,7 @@ const shadowClasses = computed(() =>
                 ref="cardRef"
                 :class="cardClasses"
                 :style="cardStyles"
-                v-bind="surfaceAttrs(cardLabel)"
+                v-bind="surfaceAttrs(controlAttrs($attrs))"
                 v-on="listeners"
             >
                 <Button
@@ -173,7 +181,7 @@ const shadowClasses = computed(() =>
                     variant="link"
                     :disabled="props.disabled"
                     :class="cardActionClasses"
-                    v-bind="actionAttrs(cardLabel)"
+                    v-bind="actionAttrs(controlAttrs($attrs))"
                 />
                 <slot />
             </div>

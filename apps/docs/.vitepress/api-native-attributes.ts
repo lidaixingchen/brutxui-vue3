@@ -207,6 +207,19 @@ export const elementLabelAttributes = {
     'aria-describedby': ariaAttributes['aria-describedby'],
 }
 
+export const cardActionAttributes = {
+    'aria-label': { zh: '为卡片的主操作提供名称。', en: 'Names the primary card action.' },
+    'aria-labelledby': { zh: '通过一个或多个元素的 ID 命名主操作。', en: 'Names the primary action using one or more element IDs.' },
+    'aria-describedby': { zh: '引用主操作的补充说明，多个 ID 以空格分隔。', en: 'Lists space-separated IDs of descriptions for the primary action.' },
+    'aria-details': ariaAttributes['aria-details'],
+    'aria-keyshortcuts': ariaAttributes['aria-keyshortcuts'],
+    'aria-expanded': ariaAttributes['aria-expanded'],
+    'aria-controls': ariaAttributes['aria-controls'],
+    'aria-haspopup': ariaAttributes['aria-haspopup'],
+    'aria-pressed': ariaAttributes['aria-pressed'],
+    'aria-current': ariaAttributes['aria-current'],
+}
+
 export const fieldAttributes = {
     dir: { zh: '设置编辑区域的书写方向，支持 ltr、rtl 和 auto。', en: 'Sets the writing direction of the editable field to ltr, rtl, or auto.' },
     lang: { zh: '指定输入内容的语言，供浏览器和辅助技术使用。', en: 'Identifies the language of the field for the browser and assistive technology.' },

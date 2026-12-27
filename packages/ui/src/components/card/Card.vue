@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { type VariantProps } from 'class-variance-authority'
 import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
-import { useCardActivation, cardActionClasses } from '@/lib/card-activation'
+import { useCardActivation, cardActionClasses, type CardActionAttributes } from '@/lib/card-activation'
 import Button from '../button/Button.vue'
 import { brutalHoverLiftNoX, brutalPress, brutalVerticalPressTarget } from '@/lib/brutal-interaction-variants'
 import { cardVariants } from './card-variants'
@@ -11,7 +11,7 @@ defineOptions({ inheritAttrs: false })
 
 type CardVariantProps = VariantProps<typeof cardVariants>
 
-interface CardProps {
+interface CardProps extends /* @vue-ignore */ CardActionAttributes {
     variant?: NonNullable<CardVariantProps['variant']>
     padding?: NonNullable<CardVariantProps['padding']>
     /** 背景纹理：蓝图方格 / 半色调点阵，与底色叠加 */

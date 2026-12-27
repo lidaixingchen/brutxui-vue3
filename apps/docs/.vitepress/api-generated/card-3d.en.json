@@ -23,7 +23,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/card-3d/Card3D.vue",
-            "line": 17
+            "line": 21
           },
           "origin": "declared",
           "required": false,
@@ -55,7 +55,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/card-3d/Card3D.vue",
-            "line": 18
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -83,11 +83,11 @@
             "literals": [],
             "references": []
           },
-          "description": "The scale applied to the card while hovered.",
+          "description": "Target scale on hover. The card scales down as needed to fit the projected face and shadow.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/card-3d/Card3D.vue",
-            "line": 19
+            "line": 23
           },
           "origin": "declared",
           "required": false,
@@ -119,7 +119,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/card-3d/Card3D.vue",
-            "line": 20
+            "line": 24
           },
           "origin": "declared",
           "required": false,
@@ -156,7 +156,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/card-3d/Card3D.vue",
-            "line": 21
+            "line": 25
           },
           "origin": "declared",
           "required": false,
@@ -194,7 +194,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/card-3d/Card3D.vue",
-            "line": 22
+            "line": 26
           },
           "origin": "declared",
           "required": false,
@@ -225,11 +225,11 @@
             ],
             "references": []
           },
-          "description": "Disables pointer-driven 3D effects and keeps the card static.",
+          "description": "Disables tilt and the primary action. Controls in the slot retain their own state.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/card-3d/Card3D.vue",
-            "line": 23
+            "line": 27
           },
           "origin": "declared",
           "required": false,
@@ -264,7 +264,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/card-3d/Card3D.vue",
-            "line": 24
+            "line": 28
           },
           "origin": "declared",
           "required": false,
@@ -292,11 +292,11 @@
             "literals": [],
             "references": []
           },
-          "description": "Sets the accessible name of a clickable card; when omitted, its slot content supplies the name.",
+          "description": "Names the primary action. When the card contains controls, its heading is the preferred fallback.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/card-3d/Card3D.vue",
-            "line": 25
+            "line": 29
           },
           "origin": "declared",
           "required": false,
@@ -328,7 +328,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/card-3d/Card3D.vue",
-            "line": 26
+            "line": 30
           },
           "origin": "declared",
           "required": false,
@@ -344,6 +344,267 @@
             "resolution": {
               "kind": "resolved",
               "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acard_2D3d_2FCard3D-props-aria_2Dcontrols",
+          "name": "aria-controls",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Lists space-separated IDs of elements whose content or presence this control manages.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/card-3d/Card3D.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acard_2D3d_2FCard3D-props-aria_2Dcurrent",
+          "name": "aria-current",
+          "kind": "props",
+          "type": {
+            "text": "Booleanish | \"page\" | \"step\" | \"location\" | \"date\" | \"time\" | undefined",
+            "literals": [
+              "\"date\"",
+              "\"false\"",
+              "\"location\"",
+              "\"page\"",
+              "\"step\"",
+              "\"time\"",
+              "\"true\"",
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "Identifies the current item in a related set, optionally as a page, step, location, date, or time.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/card-3d/Card3D.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acard_2D3d_2FCard3D-props-aria_2Ddescribedby",
+          "name": "aria-describedby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Lists space-separated IDs of descriptions for the primary action.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/card-3d/Card3D.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acard_2D3d_2FCard3D-props-aria_2Ddetails",
+          "name": "aria-details",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "References an element containing structured details that users can explore further.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/card-3d/Card3D.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acard_2D3d_2FCard3D-props-aria_2Dexpanded",
+          "name": "aria-expanded",
+          "kind": "props",
+          "type": {
+            "text": "Booleanish | undefined",
+            "literals": [
+              "\"false\"",
+              "\"true\"",
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "Describes whether the control or its controlled content is expanded; application logic manages expansion.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/card-3d/Card3D.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acard_2D3d_2FCard3D-props-aria_2Dhaspopup",
+          "name": "aria-haspopup",
+          "kind": "props",
+          "type": {
+            "text": "Booleanish | \"menu\" | \"listbox\" | \"tree\" | \"grid\" | \"dialog\" | undefined",
+            "literals": [
+              "\"dialog\"",
+              "\"false\"",
+              "\"grid\"",
+              "\"listbox\"",
+              "\"menu\"",
+              "\"tree\"",
+              "\"true\"",
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "Declares the kind of interactive popup the control can open, such as menu or dialog; it does not create a popup.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/card-3d/Card3D.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acard_2D3d_2FCard3D-props-aria_2Dkeyshortcuts",
+          "name": "aria-keyshortcuts",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Advertises keyboard shortcuts already implemented by the application; it does not register key handlers.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/card-3d/Card3D.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acard_2D3d_2FCard3D-props-aria_2Dlabel",
+          "name": "aria-label",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Names the primary card action.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/card-3d/Card3D.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acard_2D3d_2FCard3D-props-aria_2Dlabelledby",
+          "name": "aria-labelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Names the primary action using one or more element IDs.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/card-3d/Card3D.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Acard_2D3d_2FCard3D-props-aria_2Dpressed",
+          "name": "aria-pressed",
+          "kind": "props",
+          "type": {
+            "text": "Booleanish | \"mixed\" | undefined",
+            "literals": [
+              "\"false\"",
+              "\"mixed\"",
+              "\"true\"",
+              "false",
+              "true"
+            ],
+            "references": []
+          },
+          "description": "Describes a toggle button’s pressed state; mixed indicates a mixed state, and application logic manages changes.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/card-3d/Card3D.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
             }
           }
         },

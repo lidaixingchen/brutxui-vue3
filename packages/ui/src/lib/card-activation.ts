@@ -1,4 +1,4 @@
-import { nextTick, onBeforeUnmount, readonly, ref, watch, type Ref } from 'vue'
+import { nextTick, onBeforeUnmount, readonly, ref, watch, type HTMLAttributes, type Ref } from 'vue'
 import { cancelAnimationFrame, getMutationObserverCtor, requestAnimationFrame } from './env'
 import { useLocale } from '../composables/useLocale'
 import { TAB_STOPS } from './tab-stops'
@@ -11,6 +11,23 @@ const CONTROL_SELECTOR = [
 // 主操作位于内容下层，卡片外框代理空白与正文点击，插槽内的控件保持原始命中顺序。
 export const cardActionClasses = 'absolute -inset-[var(--brutal-border-width,3px)] -z-1 min-h-0 rounded-[inherit] border-0 p-0'
 const ACTION_SELECTOR = ':scope > [data-slot="card-primary-action"]'
+
+const ACTION_ATTRIBUTES = [
+    'aria-label', 'aria-labelledby', 'aria-describedby', 'aria-details', 'aria-keyshortcuts',
+    'aria-expanded', 'aria-controls', 'aria-haspopup', 'aria-pressed', 'aria-current',
+] as const
+export type CardActionAttributes = Pick<HTMLAttributes, typeof ACTION_ATTRIBUTES[number]>
+
+const actionNames = new Set<string>(ACTION_ATTRIBUTES)
+
+export function cardContainerAttrs(attrs: Record<string, unknown>) {
+    return Object.fromEntries(Object.entries(attrs).filter(([name]) =>
+        !actionNames.has(name) && name !== 'role' && name !== 'tabindex' && name !== 'aria-disabled'))
+}
+
+export function cardActionAttrs(attrs: Record<string, unknown>) {
+    return Object.fromEntries(Object.entries(attrs).filter(([name]) => actionNames.has(name)))
+}
 
 interface CardActivation {
     interactive: () => boolean
@@ -100,12 +117,11 @@ export function useCardActivation(surface: Ref<HTMLElement | null>, options: Car
         if (!options.interactive()) return attrs
         if (!composite.value) return { ...attrs, ...targetAttrs() }
         // 交互属性只属于主操作，容器上的 aria-disabled 会同时禁用内部控件的辅助语义。
-        return Object.fromEntries(Object.entries(attrs).filter(([name]) =>
-            !name.startsWith('aria-') && name !== 'role' && name !== 'tabindex'))
+        return cardContainerAttrs(attrs)
     }
 
     function actionAttrs(attrs: Record<string, unknown> = {}) {
-        const aria = Object.fromEntries(Object.entries(attrs).filter(([name]) => name.startsWith('aria-')))
+        const aria = cardActionAttrs(attrs)
         if (!aria['aria-label'] && !aria['aria-labelledby']) aria['aria-label'] = caption.value || t('card.action')
         return { ...aria, ...targetAttrs() }
     }

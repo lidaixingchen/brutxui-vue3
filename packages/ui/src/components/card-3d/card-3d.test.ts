@@ -192,6 +192,23 @@ describe('Card3D clickable', () => {
         expect(card.attributes('aria-label')).toBeUndefined()
     })
 
+    it.each([false, true])('将展开状态与说明关联到主操作，内含控件 %s', async (nested) => {
+        const wrapper = mount(Card3D, {
+            props: { clickable: true, ariaLabel: '日志' },
+            attrs: { id: 'log-card', 'aria-expanded': 'false', 'aria-controls': 'log', 'aria-describedby': 'hint' },
+            slots: { default: nested ? '<button>保存</button>' : '日志' },
+        })
+        if (nested) await vi.waitFor(() => expect(wrapper.find('[data-slot="card-primary-action"]').exists()).toBe(true))
+        const action = wrapper.get('[role="button"]')
+        expect(action.attributes('aria-expanded')).toBe('false')
+        expect(action.attributes('aria-controls')).toBe('log')
+        expect(action.attributes('aria-describedby')).toBe('hint')
+        expect(wrapper.attributes('aria-expanded')).toBeUndefined()
+        expect(wrapper.attributes('id')).toBe('log-card')
+        await wrapper.setProps({ 'aria-expanded': true })
+        expect(action.attributes('aria-expanded')).toBe('true')
+    })
+
     it('uses ariaLabel prop as the accessible name when provided', () => {
         const wrapper = mount(Card3D, {
             props: { clickable: true, ariaLabel: '展开详情' },

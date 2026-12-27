@@ -1,3 +1,4 @@
+import { cardActionAttributes } from '../api-native-attributes'
 import type { ApiContent } from '../api-types'
 
 const content = {
@@ -5,12 +6,13 @@ const content = {
     members: {
         Card: {
             props: {
+                ...cardActionAttributes,
                 variant: { zh: '控制卡片的配色、阴影或交互外观；`interactive` 变体也会启用可交互语义。', en: 'Controls the card color, shadow, or interactive appearance; the `interactive` variant also enables interactive semantics.' },
                 padding: { zh: '卡片内容区域的内边距预设。', en: 'The preset padding for the card content area.' },
                 texture: { zh: '叠加到卡片底色上的背景纹理，可选蓝图网格或半色调点阵。', en: 'A background texture layered over the card color: blueprint grid or halftone dots.' },
                 deco: { zh: '可选的 HUD 四角准星装饰层，仅用于视觉展示。', en: 'An optional HUD-style four-corner crosshair decoration, for visual presentation only.' },
                 interactive: { zh: '让卡片响应点击和 Enter/Space，并添加 button 角色及键盘焦点。', en: 'Makes the card respond to clicks and Enter/Space, adding button semantics and keyboard focus.' },
-                disabled: { zh: '禁用可交互卡片的焦点和激活行为，并设置 `aria-disabled`。', en: 'Disables focus and activation for an interactive card and sets `aria-disabled`.' },
+                disabled: { zh: '停用卡片主操作并将其移出 Tab 顺序。插槽内的控件保持各自的状态。', en: 'Disables the primary action and removes it from the tab order. Controls in the slot retain their own state.' },
                 class: { zh: '追加到卡片根容器的 CSS 类。', en: 'CSS classes added to the card root container.' },
             },
             events: {
