@@ -337,7 +337,7 @@
               }
             ]
           },
-          "description": "多页时配置播放指示器的类型、位置和悬停暂停行为。",
+          "description": "多页时配置播放指示器的类型、位置和悬停暂停行为。拖动时暂停，松手后重新计时。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/types.ts",
@@ -375,7 +375,7 @@
               }
             ]
           },
-          "description": "配置幻灯片视差效果及其缩放、透明度和动画时长。",
+          "description": "设置新滑入内容的入场缩放、淡入、时长和缓动函数。聚焦内容或启用减少动态效果时直接显示。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/types.ts",
@@ -569,7 +569,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 268
+            "line": 284
           },
           "origin": "declared",
           "nullable": false,
@@ -588,7 +588,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 269
+            "line": 285
           },
           "origin": "declared",
           "nullable": false,
@@ -607,7 +607,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 270
+            "line": 286
           },
           "origin": "declared",
           "nullable": false,
@@ -626,7 +626,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 271
+            "line": 287
           },
           "origin": "declared",
           "nullable": false,
@@ -648,7 +648,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 272
+            "line": 288
           },
           "origin": "declared",
           "nullable": false,
@@ -670,7 +670,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 273
+            "line": 289
           },
           "origin": "declared",
           "nullable": false,
@@ -689,7 +689,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 274
+            "line": 290
           },
           "origin": "declared",
           "nullable": false,
@@ -708,7 +708,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/carousel/Carousel.vue",
-            "line": 275
+            "line": 291
           },
           "origin": "declared",
           "nullable": false,

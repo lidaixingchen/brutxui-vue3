@@ -22,14 +22,14 @@ const props = withDefaults(defineProps<CarouselItemProps>(), {
 
 const { t } = useLocale()
 const slide = ref<HTMLElement | null>(null)
-const { state, isHidden } = useCarouselSlide(slide, () => props.ariaHidden)
+const { state, isHidden, entering } = useCarouselSlide(slide, () => props.ariaHidden)
 const nameAttrs = computed(() => {
     const item = state.value
     return resolveFieldName(props, item
         ? t('carousel.slidePosition', { current: item.index + 1, total: item.total })
         : undefined)
 })
-const itemClass = computed(() => cn('flex-none w-full h-full', props.class))
+const itemClass = computed(() => cn('flex-none w-full h-full', entering.value && 'overflow-clip', props.class))
 </script>
 
 <template>

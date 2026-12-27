@@ -21,6 +21,8 @@ import Button from '../button/Button.vue';
 import type { CarouselProps } from './types';
 
 const DEFAULT_THUMBNAIL_GAP_PX = 8;
+const DEFAULT_PARALLAX_SCALE = 1.1
+const DEFAULT_PARALLAX_DURATION_MS = 300
 const { t } = useLocale();
 
 const props = withDefaults(defineProps<CarouselProps>(), {
@@ -65,7 +67,6 @@ const {
     emblaRef, selectedIndex, scrollSnaps, canScrollPrev, canScrollNext, scrollPrev, scrollNext, scrollTo,
     startAutoplay: startCarouselAutoplay, stopAutoplay, autoplayProgress,
 } = controls;
-provideCarouselSlides(root, { emblaRef, scrollSnaps });
 
 const rootClass = computed(() =>
     cn(carouselRootVariants({ size: props.size }),
@@ -139,14 +140,29 @@ const carouselFrameClass = computed(() => cn(
     ],
 ))
 
-const parallaxStyle = computed(() => {
-    if (!props.parallax?.enabled) return undefined
+const parallax = computed(() => {
+    const effect = props.parallax
+    if (!effect?.enabled || prefersReducedMotion.value) return
+    const duration = effect.duration ?? DEFAULT_PARALLAX_DURATION_MS
+    if (!Number.isFinite(duration) || duration <= 0) return
+    const scale = effect.scale ?? DEFAULT_PARALLAX_SCALE
     return {
-        '--parallax-scale': props.parallax.scale ?? 1.1,
-        // opacity 关闭时变量为 1（无过渡变化），开启时为 0，供 CSS 过渡到 1
-        '--parallax-opacity': props.parallax.opacity === true ? 0 : 1,
-        '--parallax-duration': `${props.parallax.duration ?? 300}ms`,
-        '--parallax-easing': props.parallax.easing ?? 'ease-out',
+        scale: Number.isFinite(scale) && scale > 0 ? scale : DEFAULT_PARALLAX_SCALE,
+        opacity: effect.opacity === true,
+        duration,
+        easing: effect.easing ?? 'ease-out',
+    }
+})
+provideCarouselSlides(root, { emblaRef, scrollSnaps }, parallax)
+
+const parallaxStyle = computed(() => {
+    const effect = parallax.value
+    if (!effect) return
+    return {
+        '--parallax-scale': effect.scale,
+        '--parallax-opacity': effect.opacity ? 0 : 1,
+        '--parallax-duration': `${effect.duration}ms`,
+        '--parallax-easing': effect.easing,
     }
 })
 
@@ -295,7 +311,7 @@ defineExpose({
             <div
                 v-if="indicator === 'progress'"
                 aria-hidden="true"
-                data-slot="carousel-progress"
+                v-bind="{ 'data-slot': 'carousel-progress' }"
                 :class="progressClasses"
             >
                 <div class="h-1 forced-colors:bg-[Canvas]">
@@ -381,7 +397,7 @@ defineExpose({
             <div
                 v-if="indicator === 'dots'"
                 ref="dotScroller"
-                data-slot="carousel-indicator"
+                v-bind="{ 'data-slot': 'carousel-indicator' }"
                 aria-hidden="true"
                 :class="dotIndicatorClasses"
             >

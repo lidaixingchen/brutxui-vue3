@@ -119,6 +119,59 @@ function mountSlides(half = false) {
     return { root: wrapper.element as HTMLElement, carousel, count, hidden, items, expectSlides }
 }
 
+test('入场动效只处理新进入画面的内容，聚焦或关闭时立即恢复', async () => {
+    const carousel = ref<InstanceType<typeof Carousel>>()
+    const enabled = ref(true)
+    const easing = ref('linear')
+    const scale = 1.25
+    const wrapper = mount({
+        setup() {
+            provideLocale(en)
+            return () => h(Carousel, {
+                ref: carousel, size: 'sm',
+                parallax: { enabled: enabled.value, scale, opacity: true, duration: slideTransitionTimeout, easing: easing.value },
+            }, {
+                default: () => galleryLabels.map(label =>
+                    h(CarouselItem, { key: label, class: 'w-1/2' }, () =>
+                        h('a', { href: '#' + label, class: 'block' }, label))),
+            })
+        },
+    })
+    onTestFinished(wrapper.unmount)
+    const links = wrapper.element.querySelectorAll('a')
+    const visible = (index: number) => !links[index]!.parentElement!.inert
+    const animations = (index: number) => links[index]!.getAnimations()
+    await expect.poll(() => visible(2)).toBe(false)
+    carousel.value!.scrollNext()
+    await expect.poll(() => animations(2)).toHaveLength(1)
+    expect(animations(1)).toHaveLength(0)
+    const animation = animations(2)[0]!
+    animation.pause()
+    animation.currentTime = slideTransitionTimeout / 2
+    const link = links[2]!
+    const item = link.parentElement!
+    expect(getComputedStyle(item).overflow).toBe('clip')
+    expect(Number(getComputedStyle(link).opacity)).toBeCloseTo(0.5)
+    expect(link.getBoundingClientRect().width / item.getBoundingClientRect().width).toBeCloseTo((scale + 1) / 2)
+    link.focus()
+    await nextTick()
+    expect(animations(2)).toHaveLength(0)
+    expect(getComputedStyle(link).opacity).toBe('1')
+    expect(getComputedStyle(item).overflow).toBe('visible')
+    carousel.value!.scrollNext()
+    await expect.poll(() => animations(3)).toHaveLength(1)
+    enabled.value = false
+    await nextTick()
+    expect(animations(3)).toHaveLength(0)
+    await expect.poll(() => visible(0)).toBe(false)
+    enabled.value = true
+    easing.value = 'linear, ease-out'
+    await nextTick()
+    carousel.value!.scrollTo(0)
+    await expect.poll(() => visible(0)).toBe(true)
+    expect(animations(0)).toHaveLength(0)
+})
+
 test('按视口中的实际内容管理键盘和朗读顺序，Tab 在可见操作间移动时保留当前位置', async () => {
     const { root, carousel, items, count, expectSlides } = mountSlides(true)
     expect(root.getAttribute('aria-roledescription')).toBe('carousel')
