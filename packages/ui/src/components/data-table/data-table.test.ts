@@ -474,14 +474,14 @@ describe('DataTable visual compliance', () => {
         expect(container.classes()).toContain('border-brutal')
     })
 
-    it('export button renders as Button component after row selection', async () => {
+    it('行选择仅展示已接入的批量操作', async () => {
         const wrapper = mountDataTable({ data: testData, columns: testColumns, rowKey: 'id', selectable: true, filterable: true })
         const rowCheckboxes = wrapper.findAll('[role="checkbox"]')
         await rowCheckboxes[1].trigger('click')
         await wrapper.vm.$nextTick()
         const exportBtn = wrapper.findAll('button').find(btn => btn.text().includes('Export CSV'))
-        expect(exportBtn).toBeDefined()
-        expect(exportBtn!.text()).toContain('Export CSV')
+        expect(exportBtn).toBeUndefined()
+        expect(wrapper.find('[aria-label="Clear selection"]').exists()).toBe(true)
     })
 
     it('loading state has no backdrop-blur class', () => {

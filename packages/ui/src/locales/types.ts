@@ -257,6 +257,7 @@ export interface DataTableLocale {
     exportCsv: string
     exportJson: string
     selectedRows: string
+    clearSelection?: string
     /** 分页信息文案，占位符：{current}、{total}，如「Page {current} of {total}」 */
     pageInfo: string
     perPage: string
@@ -269,6 +270,7 @@ export interface DataTableLocale {
     clearSort: string
     /** 筛选标题文案，占位符：{label}，如「Filter {label}」 */
     filterTitle: string
+    filterApplied?: string
     filterSearchPlaceholder: string
     filterAll: string
     filterStartDate: string

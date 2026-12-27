@@ -1,5 +1,4 @@
 import { cva } from 'class-variance-authority'
-import { brutalHoverLift } from '@/lib/brutal-interaction-variants'
 
 export const dataTableRootVariants = cva(
     [
@@ -52,12 +51,12 @@ export const dataTableColumnAlignmentVariants = cva('', {
 
 export const dataTableHeadVariants = cva(
     [
-        'px-4 py-3 text-left',
+        'px-4 py-3 text-start',
     ],
     {
         variants: {
             sortable: {
-                true: 'cursor-pointer select-none hover:bg-brutal-accent-subtle active:translate-y-[2px] active:bg-brutal-accent active:text-brutal-accent-foreground', /* 组件私有：可排序表头交互，不抽取 */
+                true: 'cursor-pointer select-none hover:bg-brutal-accent-subtle active:bg-brutal-accent active:text-brutal-accent-foreground active:ring-2 active:ring-inset active:ring-brutal-ring',
                 false: '',
             },
             align: {
@@ -70,13 +69,12 @@ export const dataTableHeadVariants = cva(
                 false: '',
             },
             active: {
-                true: 'bg-brutal-accent text-brutal-accent-foreground',
+                true: 'bg-brutal-accent text-brutal-accent-foreground hover:bg-brutal-accent',
                 false: '',
             },
         },
         defaultVariants: {
             sortable: false,
-            align: 'left',
             fixed: false,
             active: false,
         },
@@ -85,8 +83,7 @@ export const dataTableHeadVariants = cva(
 
 export const dataTableRowVariants = cva(
     [
-        'group/row transition-all duration-150 motion-reduce:transition-none',
-        brutalHoverLift,
+        'group/row transition-colors duration-150 motion-reduce:transition-none',
     ],
     {
         variants: {
@@ -174,7 +171,7 @@ export const dataTableFixedCellVariants = cva(
 
 export const dataTableToolbarVariants = cva(
     [
-        'flex flex-col items-stretch gap-3 p-4 sm:flex-row sm:items-center sm:justify-between',
+        'flex flex-wrap items-center justify-between gap-3 p-3',
         'border-b-3 border-brutal',
         'bg-brutal-bg',
     ],
@@ -182,7 +179,7 @@ export const dataTableToolbarVariants = cva(
 
 export const dataTablePaginationVariants = cva(
     [
-        'flex flex-col items-stretch gap-3 p-4 sm:flex-row sm:items-center sm:justify-between',
+        '@container/table-pages flex flex-wrap items-center justify-between gap-3 p-3',
         'border-t-3 border-brutal',
         'bg-brutal-muted',
     ],
@@ -191,7 +188,7 @@ export const dataTablePaginationVariants = cva(
 export const dataTableEmptyVariants = cva(
     [
         'flex flex-col items-center justify-center gap-3',
-        'py-12 px-4',
+        'min-w-0 px-4 py-8',
         'text-brutal-fg',
         'border-t-3 border-brutal',
         /* 蓝图空状态：四角十字准星 + 网格底纹（工业仪器标定感，纯装饰层） */

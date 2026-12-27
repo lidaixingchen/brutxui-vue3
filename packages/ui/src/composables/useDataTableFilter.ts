@@ -1,6 +1,6 @@
 import { ref, readonly, computed, toValue, watch, type DeepReadonly, type MaybeRefOrGetter, type Ref } from 'vue'
 import type { DataTableColumn, DataTableFilterState, DataTableFilterValue } from '@/types/data-table'
-import { getCellValue, isSameDataTableFilterOption } from '@/lib/data-table-utils'
+import { getCellValue, hasDataTableFilterValue, isSameDataTableFilterOption } from '@/lib/data-table-utils'
 import { parseFormattedDate } from '@/lib/date'
 
 export interface UseDataTableFilterOptions<T extends object> {
@@ -176,11 +176,8 @@ export function useDataTableFilter<T extends object>(
         }
 
         Object.entries(filterState.value.columns).forEach(([columnId, filterValue]) => {
-            if (filterValue === undefined || filterValue === null) return
-            if (Array.isArray(filterValue) && filterValue.length === 0) return
-
             const col = visibleColumns.value.find((c) => c.id === columnId)
-            if (!col || (filterValue === '' && col.filterType !== 'select')) return
+            if (!col || !hasDataTableFilterValue(filterValue, col.filterType)) return
 
             if (col.filterType === 'select' || col.filterType === 'multi-select') {
                 let options: (string | number)[]
@@ -200,19 +197,12 @@ export function useDataTableFilter<T extends object>(
                     )
                 })
             } else if (col.filterType === 'date-range') {
+                if (!filterValue || typeof filterValue !== 'object' || !('start' in filterValue)) return
+                const start = filterValue.start ? parseDateValue(filterValue.start) : null
+                const end = filterValue.end ? parseDateValue(filterValue.end, true) : null
+                if (start === null && end === null) return
+
                 result = result.filter((row) => {
-                    let start: number | null = null
-                    let end: number | null = null
-
-                    if (typeof filterValue === 'object' && !Array.isArray(filterValue) && !(filterValue instanceof Date)) {
-                        start = filterValue.start ? parseDateValue(filterValue.start) : null
-                        end = filterValue.end ? parseDateValue(filterValue.end, true) : null
-                    }
-
-                    // start/end 均为空（如用户清空两个日期输入）时空过滤条件直接放行，
-                    // 避免"空的过滤条件"反而排除无日期单元格的行
-                    if (start === null && end === null) return true
-
                     const val = getCellValue(row, col)
                     const cellDate = parseDateValue(val as string | number | Date)
                     if (cellDate === null) return false

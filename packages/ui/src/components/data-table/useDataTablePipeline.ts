@@ -1,5 +1,6 @@
-import { computed, watch, toValue, type ComputedRef, type DeepReadonly, type MaybeRefOrGetter } from 'vue'
+import { computed, watch, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue'
 import type { DataTableColumn, DataTableFilterState, DataTableFilterValue } from '@/types/data-table'
+import { hasDataTableFilterValue } from '@/lib/data-table-utils'
 import { useDataTableFilter, type UseDataTableFilterReturn } from '@/composables/useDataTableFilter'
 import { useDataTableSortModel } from '@/composables/useDataTableSort'
 import { useDataTablePagination, type UseDataTablePaginationReturn } from '@/composables/useDataTablePagination'
@@ -35,14 +36,6 @@ interface RowKeySnapshot {
     keys: ReadonlySet<string | number>
 }
 
-function isFilterValueEmpty(value: DeepReadonly<DataTableFilterValue>, filterType: DataTableColumn['filterType']): boolean {
-    if (value === null || value === undefined) return true
-    if (value === '') return filterType !== 'select'
-    if (Array.isArray(value)) return value.length === 0
-    if (typeof value === 'object' && 'start' in value) return !value.start && !value.end
-    return false
-}
-
 export function useDataTablePipeline<T extends object>(
     options: UseDataTablePipelineOptions<T>,
 ): UseDataTablePipelineReturn<T> {
@@ -59,7 +52,7 @@ export function useDataTablePipeline<T extends object>(
         if (!toValue(options.filterable)) return false
         const { global, columns } = filter.filterState.value
         return Boolean(global?.trim()) || toValue(options.columns).some(
-            column => !column.hidden && !isFilterValueEmpty(columns[column.id], column.filterType),
+            column => !column.hidden && hasDataTableFilterValue(columns[column.id], column.filterType),
         )
     })
 
@@ -93,7 +86,7 @@ export function useDataTablePipeline<T extends object>(
         if (patch.columns) {
             for (const [columnId, value] of Object.entries(patch.columns)) {
                 const column = toValue(options.columns).find(({ id }) => id === columnId)
-                if (isFilterValueEmpty(value, column?.filterType)) {
+                if (!hasDataTableFilterValue(value, column?.filterType)) {
                     delete nextColumns[columnId]
                 } else {
                     nextColumns[columnId] = value

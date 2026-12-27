@@ -3,7 +3,7 @@ import { computed, nextTick, useId, type DeepReadonly } from 'vue'
 import { useLocale } from '@/composables/useLocale'
 import { useSelectionOpen } from '@/composables/useSelectionOpen'
 import { formatDate } from '@/lib/date'
-import { isSameDataTableFilterOption } from '@/lib/data-table-utils'
+import { hasDataTableFilterValue, isSameDataTableFilterOption } from '@/lib/data-table-utils'
 import type { DataTableColumn, DataTableFilterState, DataTableFilterValue } from '@/types/data-table'
 import Input from '../input/Input.vue'
 import Button from '../button/Button.vue'
@@ -32,6 +32,7 @@ const emit = defineEmits<{
 const { t } = useLocale()
 const { open } = useSelectionOpen({ disabled: () => props.loading })
 const titleId = useId()
+const activeId = useId()
 const filterTitle = computed(() => t('dataTable.filterTitle', { label: props.headerLabel }))
 
 type ColumnFilterUpdate = DataTableFilterValue | ((current: DeepReadonly<DataTableFilterValue>) => DataTableFilterValue)
@@ -44,6 +45,7 @@ interface PendingFilterValue {
 }
 
 const filterValue = computed(() => props.filterState.columns?.[props.column.id])
+const applied = computed(() => hasDataTableFilterValue(filterValue.value, props.column.filterType))
 let pending: PendingFilterValue | undefined
 
 function updateFilterValue(update: ColumnFilterUpdate) {
@@ -150,14 +152,16 @@ function resetColumnFilter() {
         <PopoverTrigger as-child>
             <!-- 紧凑控件保留细指示 ring-1，与 lib/utils FOCUS_RING_CLASSES 语义一致但不并入常量 -->
             <Button
-                variant="default"
+                :variant="applied ? 'primary' : 'default'"
                 size="icon"
                 class="h-6 w-6 p-0 border-3 shadow-none focus-visible:ring-1 focus-visible:ring-brutal-ring focus-visible:ring-offset-2 focus-visible:ring-offset-brutal-bg focus-visible:outline-hidden"
                 :aria-label="filterTitle"
+                :aria-describedby="applied ? activeId : undefined"
                 :disabled="loading"
                 @click.stop
             >
-                <Filter class="h-3 w-3" />
+                <Filter class="h-3 w-3" :class="{ 'fill-current': applied }" />
+                <span v-if="applied" :id="activeId" class="sr-only">{{ t('dataTable.filterApplied') }}</span>
             </Button>
         </PopoverTrigger>
         <PopoverContent :aria-labelledby="titleId" class="w-64 p-3 bg-brutal-bg border-3 border-brutal shadow-brutal flex flex-col gap-2 z-popover">

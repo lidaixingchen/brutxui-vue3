@@ -1,5 +1,5 @@
 <script setup lang="ts" generic="T extends object = Record<string, unknown>">
-import { computed, nextTick, onMounted, onUpdated, readonly, ref, shallowRef, watch, watchEffect, markRaw, useId, useSlots, type DeepReadonly, type HTMLAttributes } from 'vue'
+import { computed, getCurrentInstance, nextTick, onMounted, onUpdated, readonly, ref, shallowRef, watch, watchEffect, markRaw, useId, useSlots, type DeepReadonly, type HTMLAttributes } from 'vue'
 import { cn, FOCUS_RING_CLASSES } from '@/lib/utils'
 import { DEFAULT_PAGE_SIZE, DEFAULT_PAGE_SIZE_OPTIONS, DATA_TABLE_ROW_HEIGHT_FALLBACK_PX } from '@/lib/defaults'
 import { useDataTableColumnLayout } from './useDataTableColumnLayout'
@@ -46,6 +46,7 @@ import {
     ChevronsLeft,
     ChevronsRight,
     Inbox,
+    X,
     ChevronDown,
 } from '@lucide/vue'
 import VirtualScroll from '../virtual-scroll/VirtualScroll.vue'
@@ -53,6 +54,7 @@ import DataTableColumnFilter from './DataTableColumnFilter.vue'
 
 defineOptions({ inheritAttrs: false })
 
+const instance = getCurrentInstance()
 const slots = useSlots()
 const { t } = useLocale()
 const titleId = useId()
@@ -355,9 +357,32 @@ function handleSetPageSize(size: number) {
     emit('page-size-change', size)
 }
 
+const exportOnceHandled = ref(false)
+function canExportSelection() {
+    const handlers = instance?.vnode.props
+    return Boolean(handlers?.onExport || (handlers?.onExportOnce && !exportOnceHandled.value))
+}
+
+async function clearSelectedRows(event: MouseEvent) {
+    const button = event.currentTarget
+    const keyboard = button instanceof HTMLElement && button.matches(':focus-visible')
+    selection.clearSelection()
+    emit('select', [])
+    if (!keyboard) return
+
+    await nextTick()
+    const grid = gridRef.value
+    if (!grid || grid.ownerDocument.activeElement !== grid.ownerDocument.body) return
+    // 当前筛选结果可能为空，此时全选按钮已禁用。
+    const next = grid.querySelector<HTMLElement>('[role="columnheader"] [role="checkbox"]:enabled')
+        ?? grid.querySelector<HTMLElement>('[role="columnheader"]:not([inert] *)')
+    next?.focus()
+}
+
 function exportData(format: 'csv' | 'json') {
     const selectedData = selection.getSelectedRows()
     emit('export', format, selectedData)
+    if (instance?.vnode.props?.onExportOnce) exportOnceHandled.value = true
 }
 
 const ROW_CONTROL_SELECTOR = [
@@ -557,26 +582,19 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
 
         <!-- Toolbar -->
         <div v-if="filterable || slots.toolbar" :class="toolbarClasses">
-            <div v-if="filterable" class="flex min-w-0 items-center gap-2">
+            <div v-if="filterable" class="flex min-w-0 flex-1 basis-48 items-center gap-2">
                 <Input
                     :model-value="filter.filterState.value.global"
+                    clearable
                     size="sm"
                     :placeholder="filterPlaceholder ?? t('dataTable.filterPlaceholder')"
                     :aria-label="filterPlaceholder ?? t('dataTable.filterPlaceholder')"
-                    class="w-full sm:w-auto"
+                    class="w-full"
                     @update:model-value="filter.setGlobalFilter"
                 />
             </div>
-            <div class="flex flex-wrap items-center gap-2">
+            <div v-if="slots.toolbar" class="flex min-w-0 max-w-full flex-wrap items-center gap-2">
                 <slot name="toolbar" />
-                <Button
-                    v-if="selectable && selection.selectedRows.value.size > 0"
-                    variant="primary"
-                    size="sm"
-                    @click="exportData('csv')"
-                >
-                    {{ t('dataTable.exportCsv') }}
-                </Button>
             </div>
         </div>
 
@@ -782,28 +800,12 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                             </div>
                         </template>
                     </VirtualScroll>
-                    
-                    <!-- Empty State for Virtual Scroll -->
-                    <div v-else :class="emptyClasses" role="rowgroup">
-                        <div role="row" :aria-rowindex="getVirtualRowIndex(0)">
-                            <div role="gridcell" v-bind="gridCellAttrs()" :aria-colspan="visibleColumnCount" class="w-full text-center py-8">
-                                <slot v-if="!loading" name="empty">
-                                    <span class="inline-flex items-center justify-center border-3 border-brutal shadow-brutal p-3 bg-brutal-bg">
-                                        <Inbox class="w-6 h-6" />
-                                    </span>
-                                    <p class="font-black mt-2">
-                                        {{ emptyMessage || t('dataTable.noData') }}
-                                    </p>
-                                </slot>
-                            </div>
-                        </div>
-                    </div>
             </template>
 
             <!-- Native Table Layout -->
             <template v-else>
                 <div v-if="stickyHeader" :class="stickyHeaderClasses" data-table-sticky-header role="presentation">
-                    <div ref="stickyHeaderScrollRef" class="overflow-hidden" data-table-sticky-scroll @scroll="syncStickyHeaderScroll()">
+                    <div ref="stickyHeaderScrollRef" :class="displayData.length ? 'overflow-hidden' : 'overflow-x-auto'" data-table-sticky-scroll @scroll="syncStickyHeaderScroll()">
                         <table role="presentation" class="table-fixed border-collapse" :style="columnLayout.tableWidth ? { width: `${columnLayout.tableWidth}px` } : undefined">
                             <colgroup>
                                 <col v-if="expandable" :style="{ width: `${getUtilityColumnWidth('expand')}px` }">
@@ -934,8 +936,7 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                 </thead>
 
                 <!-- Body -->
-                <tbody role="rowgroup">
-                    <template v-if="displayData.length > 0">
+                    <tbody v-if="displayData.length" role="rowgroup">
                         <template
                             v-for="(row, rowIndex) in displayData"
                             :key="selection.getRowKey(row)"
@@ -1038,36 +1039,58 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                                 </td>
                             </tr>
                         </template>
-                    </template>
-                    <template v-else>
-                        <tr role="row">
-                            <td
-                                :colspan="visibleColumnCount"
-                                :class="emptyClasses"
-                                role="gridcell"
-                                v-bind="gridCellAttrs()"
-                            >
-                                <slot v-if="!loading" name="empty">
-                                    <span class="inline-flex items-center justify-center border-3 border-brutal shadow-brutal p-3">
-                                        <Inbox class="w-6 h-6" />
-                                    </span>
-                                    <p class="font-black">
-                                        {{ emptyMessage || t('dataTable.noData') }}
-                                    </p>
-                                </slot>
-                            </td>
-                        </tr>
-                    </template>
-                </tbody>
+                    </tbody>
             </table>
                 </div>
             </template>
+            <div v-if="!displayData.length" :class="emptyClasses" role="rowgroup">
+                <div role="row" :aria-rowindex="virtualRows ? getVirtualRowIndex(0) : undefined" class="w-full min-w-0">
+                    <div role="gridcell" v-bind="gridCellAttrs()" :aria-colspan="visibleColumnCount" class="w-full text-center wrap-anywhere">
+                        <slot v-if="!loading" name="empty">
+                            <span class="inline-flex items-center justify-center border-3 border-brutal bg-brutal-bg p-3 shadow-brutal">
+                                <Inbox class="h-6 w-6" />
+                            </span>
+                            <p class="mt-2 font-black" role="status">
+                                {{ emptyMessage || t('dataTable.noData') }}
+                            </p>
+                        </slot>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div
+            v-if="selectable && selection.selectedRows.value.size"
+            class="flex flex-wrap items-center justify-between gap-3 border-t-3 border-brutal bg-brutal-primary px-3 py-2 text-sm font-black text-brutal-primary-foreground"
+        >
+            <div class="flex min-w-0 flex-auto items-center justify-between gap-2">
+                <span class="min-w-0 wrap-anywhere" role="status">
+                    {{ t('dataTable.selectedRows', { count: selection.selectedRows.value.size }) }}
+                </span>
+                <Button
+                    size="icon"
+                    class="size-8 shrink-0 shadow-brutal-sm"
+                    :aria-label="t('dataTable.clearSelection')"
+                    :title="t('dataTable.clearSelection')"
+                    @click="clearSelectedRows"
+                >
+                    <X class="size-4" />
+                </Button>
+            </div>
+            <Button
+                v-if="canExportSelection()"
+                size="sm"
+                class="h-auto max-w-full whitespace-normal py-1.5 wrap-anywhere"
+                @click="exportData('csv')"
+            >
+                {{ t('dataTable.exportCsv') }}
+            </Button>
         </div>
 
         <!-- Pagination -->
         <nav v-if="paginated" :class="paginationClasses" :aria-label="t('dataTable.pagination')">
-            <div class="flex min-w-0 flex-wrap items-center gap-4">
-                <span class="shrink-0 whitespace-nowrap text-sm font-medium">
+            <div class="flex min-w-0 flex-wrap items-center gap-3">
+                <span class="min-w-0 text-sm font-medium wrap-anywhere">
                     {{ t('dataTable.pageInfo', { current: pagination.currentPage.value, total: pagination.totalPages.value }) }}
                 </span>
                 <SelectRoot
@@ -1093,7 +1116,7 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                     </SelectContent>
                 </SelectRoot>
             </div>
-            <div ref="paginationControls" class="flex flex-wrap items-center gap-1">
+            <div ref="paginationControls" class="grid shrink-0 grid-cols-2 gap-2 @3xs/table-pages:grid-cols-4">
                 <Button
                     variant="default"
                     size="icon"
@@ -1146,14 +1169,6 @@ function getCellClasses(column: DataTableColumn<T>, row?: T, rowIndex?: number):
                     </slot>
                 </div>
             </div>
-        </div>
-
-        <!-- Selection Info -->
-        <div
-            v-if="selectable && selection.selectedRows.value.size > 0"
-            class="sticky bottom-0 px-4 py-2 border-t-3 border-brutal bg-brutal-primary text-brutal-primary-foreground text-sm font-black"
-        >
-            {{ t('dataTable.selectedRows', { count: selection.selectedRows.value.size }) }}
         </div>
 
         <slot name="footer" />

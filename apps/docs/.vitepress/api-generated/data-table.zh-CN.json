@@ -135,7 +135,7 @@
             ],
             "references": []
           },
-          "description": "显示全局搜索输入框，并为声明 filterType 的列显示列筛选器。",
+          "description": "显示可清空的全局搜索输入框和声明了 filterType 的列筛选器。实心筛选图标标出已应用的条件。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/types/data-table.ts",
@@ -202,7 +202,7 @@
             ],
             "references": []
           },
-          "description": "显示行选择框及表头全选框，并允许读取和导出选中行。",
+          "description": "显示行选择框和表头全选框。批量操作栏显示跨页选择数量，支持清空选择。如已监听 export，还会显示导出按钮。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/types/data-table.ts",
@@ -1063,7 +1063,7 @@
             ],
             "references": []
           },
-          "description": "表格导出控件操作时发出所选格式和当前选中行数组。",
+          "description": "点击导出按钮时发出 csv 和全部选中行数组。文件内容与下载由监听器处理。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/data-table/DataTable.vue"

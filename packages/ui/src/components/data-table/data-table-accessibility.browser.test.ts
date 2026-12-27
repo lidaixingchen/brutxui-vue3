@@ -235,3 +235,82 @@ it('长表两端和内层滚动面板都能看到加载提示', async () => {
         }).toBe(true)
     }
 })
+
+it.each(layouts)('在$layout布局横向滚动后，空状态跟随可见区域，跨页批量操作独立于筛选工具栏', async ({ layout: _, ...layout }) => {
+    const columnWidth = 200
+    const tableWidth = columnWidth + columnWidth / 2
+    const data = shallowRef(rows)
+    const selected: string[][] = []
+    const exports: string[][] = []
+    mounted = mount(defineComponent(() => {
+        provideLocale(en)
+        return () => h('div', { style: { width: `${tableWidth}px` } }, [
+            h(DataTable<(typeof rows)[number]>, {
+                ...layout, data: data.value, rowKey: 'id', selectable: true, paginated: true, defaultPageSize: 1,
+                columns: [
+                    { id: 'id', accessorKey: 'id', header: 'ID', width: columnWidth, minWidth: columnWidth },
+                    { id: 'name', accessorKey: 'name', header: 'Product', width: columnWidth, minWidth: columnWidth },
+                    { id: 'price', accessorKey: 'unitPrice', header: 'Price', width: columnWidth, minWidth: columnWidth },
+                ],
+                onSelect: selectedRows => selected.push(selectedRows.map(row => row.id)),
+                onExport: (format, selectedRows) => exports.push([format, ...(selectedRows ?? []).map(row => row.id)]),
+            }),
+        ])
+    }))
+    const grid = page.getByRole('grid')
+    const selectAll = grid.getByRole('checkbox', { name: 'Select all rows on this page' })
+    const clearSelection = page.getByRole('button', { name: 'Clear selection' })
+    const download = page.getByRole('button', { name: 'Export CSV' })
+    await userEvent.click(selectAll)
+    await expect.element(page.getByRole('status')).toHaveTextContent('1 selected')
+    await userEvent.click(page.getByRole('button', { name: 'Next page' }))
+    await userEvent.click(selectAll)
+    await userEvent.click(download)
+    expect(exports).toEqual([['csv', 'A1', 'B2']])
+    clearSelection.element().focus()
+    await userEvent.keyboard('{Enter}')
+    await expect.element(selectAll).toHaveFocus()
+    await expect.element(download).not.toBeInTheDocument()
+    expect(selected).toEqual([['A1'], ['A1', 'B2'], []])
+    const viewport = grid.element().querySelector<HTMLElement>('[data-table-horizontal-scroll]')!
+    viewport.scrollLeft = viewport.scrollWidth
+    await expect.poll(() => viewport.scrollLeft).toBeGreaterThan(0)
+    data.value = []
+    const empty = grid.getByText('No data')
+    await expect.element(empty).toBeVisible()
+    await expect.element(selectAll).toBeDisabled()
+    const view = grid.element().getBoundingClientRect()
+    const message = empty.element().getBoundingClientRect()
+    expect(message.left).toBeGreaterThanOrEqual(view.left)
+    expect(message.right).toBeLessThanOrEqual(view.right)
+    const steps = [...mounted.element.querySelectorAll<HTMLElement>('nav button:not([role="combobox"])')]
+    expect(steps).toHaveLength(4)
+    const [first, previous, next, last] = steps
+    expect(first!.offsetTop).toBe(previous!.offsetTop)
+    expect(next!.offsetTop).toBe(last!.offsetTop)
+})
+
+it.each(layouts)('在$layout布局悬停时保留排序配色和行位置', async ({ layout: _, ...layout }) => {
+    mounted = mount(defineComponent(() => () => h(DataTable<(typeof rows)[number]>, {
+        ...layout, data: rows, rowKey: 'id', sortable: true,
+        columns: [{ id: 'name', accessorKey: 'name', header: 'Product', width: 180, sortable: true }],
+    })))
+    const grid = page.getByRole('grid')
+    const head = grid.getByRole('columnheader', { name: 'Product' })
+    const cell = grid.getByRole('gridcell', { name: 'Atlas' })
+    await expect.element(cell).toBeVisible()
+    await userEvent.hover(cell)
+    head.element().focus()
+    await userEvent.keyboard('{Enter}')
+    await expect.element(head).toHaveAttribute('aria-sort', 'ascending')
+    const background = () => getComputedStyle(head.element()).backgroundColor
+    const sorted = background()
+    await userEvent.hover(head)
+    expect(background()).toBe(sorted)
+    const row = cell.element().closest<HTMLElement>('[role="row"]')!
+    const position = () => row.getBoundingClientRect().toJSON()
+    const before = position()
+    await userEvent.hover(cell)
+    await Promise.all(row.getAnimations().map(animation => animation.finished))
+    expect(position()).toEqual(before)
+})

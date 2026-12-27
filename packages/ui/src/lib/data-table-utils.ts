@@ -1,5 +1,18 @@
 import { isDev } from '@/lib/env'
-import type { DataTableColumn } from '@/types/data-table'
+import type { DeepReadonly } from 'vue'
+import type { DataTableColumn, DataTableFilterValue } from '@/types/data-table'
+
+/** 单选列可把空字符串作为有效选项，日期区间只需提供一个边界。 */
+export function hasDataTableFilterValue(
+    value: DeepReadonly<DataTableFilterValue>,
+    filterType: DataTableColumn['filterType'],
+): boolean {
+    if (value === null || value === undefined) return false
+    if (value === '') return filterType === 'select'
+    if (Array.isArray(value)) return value.length > 0
+    if (typeof value === 'object' && 'start' in value) return Boolean(value.start || value.end)
+    return true
+}
 
 export function isSameDataTableFilterOption(value: unknown, option: string | number): boolean {
     return value === option || Object.is(value, option)

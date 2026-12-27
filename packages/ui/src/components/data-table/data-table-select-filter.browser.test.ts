@@ -54,7 +54,9 @@ describe('DataTable 列选项筛选', () => {
         const otherRow = page.getByText(data[1].label, { exact: true })
         const value = filterType === 'select' ? emptyStringOption.value : [emptyStringOption.value]
 
-        await page.getByRole('button', { name: '筛选 状态' }).click()
+        const columnButton = page.getByRole('button', { name: '筛选 状态' })
+        await expect.element(columnButton).not.toHaveAttribute('aria-describedby')
+        await columnButton.click()
         if (filterType === 'select') {
             await trigger.click()
             await page.getByRole('option', { name: emptyStringOption.label, exact: true }).click()
@@ -66,12 +68,15 @@ describe('DataTable 列选项筛选', () => {
         await expect.element(emptyRow).toBeVisible()
         await expect.element(otherRow).not.toBeInTheDocument()
         expect(filters.at(-1)).toEqual({ global: '', columns: { status: value } })
+        await expect.element(columnButton).toHaveAccessibleDescription('筛选已生效')
 
         await dialog.getByRole('button', { name: '重置' }).click()
         await expect.element(otherRow).toBeVisible()
         expect(filters.at(-1)).toEqual({ global: '', columns: {} })
+        await expect.element(columnButton).not.toHaveAttribute('aria-describedby')
 
         filter.setFilterState({ columns: { status: value } })
+        await expect.element(columnButton).toHaveAccessibleDescription('筛选已生效')
         await expect.element(emptyRow).toBeVisible()
         await expect.element(otherRow).not.toBeInTheDocument()
         if (filterType === 'select') {
