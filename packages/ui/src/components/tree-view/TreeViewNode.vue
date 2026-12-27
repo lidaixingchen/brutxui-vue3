@@ -95,21 +95,7 @@ const dragOverType = computed(() => {
     return isDragOver.value ? context?.dropType.value : null;
 });
 
-const dragClasses = computed(() => {
-    if (!isDragOver.value || !dragOverType.value) return '';
-    if (dragOverType.value === 'before') {
-        // 虚线指示边框：border-brutal-dashed 专供拖拽指示（随 --brutal-border-color 主题化）
-        return 'border-t-4 border-brutal-dashed';
-    }
-    if (dragOverType.value === 'after') {
-        return 'border-b-4 border-brutal-dashed';
-    }
-    if (dragOverType.value === 'inner') {
-        // 5% 叠色随 --brutal-overlay-subtle 主题化（亮/暗由 :root/.dark 提供）
-        return 'border-2 border-solid border-brutal bg-brutal-overlay-subtle';
-    }
-    return '';
-});
+const draggable = computed(() => !props.disabled && Boolean(context?.canDrag(props.node)))
 
 function handleDragStart(e: DragEvent) {
     if (props.disabled) return;
@@ -137,7 +123,6 @@ function handleDragLeave(e: DragEvent) {
 }
 
 function handleDragEnd(e: DragEvent) {
-    if (props.disabled) return;
     context?.onNodeDragEnd(e, props.node);
 }
 
@@ -174,13 +159,21 @@ const ariaChecked = computed(() => {
 })
 
 const itemClass = computed(() =>
-    cn(treeItemVariants({ retry: showRetry.value }))
+    cn(treeItemVariants({
+        retry: showRetry.value,
+        draggable: draggable.value,
+        placement: dragOverType.value,
+    }))
 );
 
-const selectionMarkSlotClasses = computed(() => cn(selectionMarkSizeClasses, 'flex-shrink-0'));
-const selectionMarkClasses = computed(() => cn(selectionMarkSizeClasses, 'stroke-[3]'));
+const labelClasses = computed(() => cn(
+    treeLabelBaseClass,
+    'flex-1',
+    isCheckboxMode.value && isSelected.value && 'underline underline-offset-4 decoration-2',
+))
+const selectionMarkSlotClasses = computed(() => cn(selectionMarkSizeClasses, 'shrink-0 @max-3xs/tree:size-3'));
 
-const arrowSlotClass = computed(() => cn('size-4 shrink-0', isLoading.value && '@max-3xs/tree:hidden'));
+const arrowSlotClass = computed(() => cn('size-4 shrink-0 @max-3xs/tree:size-3', isLoading.value && '@max-3xs/tree:hidden'));
 const chevronClass = computed(() =>
     cn(arrowSlotClass.value, treeChevronBaseClass, isExpanded.value ? treeChevronExpandedClass : rtl.value && treeChevronRtlClass)
 )
@@ -321,12 +314,12 @@ defineExpose({ focus, nodeId: props.node.id });
         @keydown="handleKeydown"
     >
         <div
-            :class="[itemClass, dragClasses]"
+            :class="itemClass"
             :style="indentStyle"
             :data-highlighted="isHighlighted && !disabled && !isDragOver ? '' : undefined"
             :data-focus-visible="isFocusVisible ? '' : undefined"
             :data-disabled="disabled ? '' : undefined"
-            :draggable="context?.draggable.value && !disabled"
+            :draggable="draggable"
             @click="handleClick"
             @pointerenter="emit('pointer-enter', node.id)"
             @pointerleave="emit('pointer-leave', node.id)"
@@ -363,14 +356,14 @@ defineExpose({ focus, nodeId: props.node.id });
                 <File v-else :class="treeDecorationClasses" aria-hidden="true" />
             </template>
 
-            <span :class="treeLabelBaseClass" data-tree-label>{{ node.label }}</span>
+            <span :class="labelClasses" data-tree-label>{{ node.label }}</span>
 
             <span
                 v-if="!isCheckboxMode"
                 :class="selectionMarkSlotClasses"
                 aria-hidden="true"
             >
-                <Check v-if="isSelected" :class="selectionMarkClasses" />
+                <Check v-if="isSelected" class="size-full stroke-3" />
             </span>
 
             <Button

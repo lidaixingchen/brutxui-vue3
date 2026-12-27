@@ -1217,6 +1217,58 @@ describe('TreeView checkbox mode', () => {
         expect(newIds).toEqual(['main.ts'])
     })
 
+    it('逐项勾满时同步祖先，取消任一项时清除路径上的全选标记', async () => {
+        const ids = ['main.ts', 'unrelated']
+        const wrapper = mount(TreeView, {
+            props: {
+                nodes: [{ id: 'root', label: 'root', children: [sampleNodes[0]!] }, sampleNodes[1]!],
+                selectionMode: 'checkbox', defaultExpanded: ['root', 'src'], checkedIds: ids,
+            },
+        })
+        const leaf = wrapper.get('[data-tree-node-id="utils.ts"]')
+        const root = wrapper.get('[data-tree-node-id="root"]')
+        const src = wrapper.get('[data-tree-node-id="src"]')
+        await leaf.trigger('keydown', { key: ' ' })
+        const checked = wrapper.emitted('update:checkedIds')![0][0] as string[]
+        expect(checked).toEqual(['main.ts', 'unrelated', 'utils.ts', 'src', 'root'])
+        expect(ids).toEqual(['main.ts', 'unrelated'])
+        await wrapper.setProps({ checkedIds: checked })
+        expect(root.attributes('aria-checked')).toBe('true')
+        expect(src.attributes('aria-checked')).toBe('true')
+        await leaf.trigger('keydown', { key: 'Enter' })
+        const remaining = wrapper.emitted('update:checkedIds')![1][0] as string[]
+        expect(remaining).toEqual(ids)
+        await wrapper.setProps({ checkedIds: remaining })
+        expect(src.attributes('aria-checked')).toBe('mixed')
+        expect(root.attributes('aria-checked')).toBe('mixed')
+        await wrapper.get('[data-tree-node-id="main.ts"]').trigger('keydown', { key: ' ' })
+        expect(wrapper.emitted('update:checkedIds')![2][0]).toEqual(['unrelated'])
+    })
+
+    it('跨过禁用分支同步可用祖先，保留禁用项与其他分支的勾选值', async () => {
+        const nodes = [{
+            id: 'a', label: 'A', children: [
+                { id: 'locked', label: 'Locked', disabled: true, children: [
+                    { id: 'x', label: 'X' }, { id: 'y', label: 'Y', disabled: true },
+                ] },
+                { id: 'z', label: 'Z', disabled: true },
+            ],
+        }, { id: 'b', label: 'B', children: [{ id: 't', label: 'T' }] }]
+        const ids = ['locked', 'z', 't']
+        const wrapper = mount(TreeView, {
+            props: {
+                nodes, selectionMode: 'checkbox', defaultExpanded: ['a', 'locked'], checkedIds: ids,
+            },
+        })
+        const leaf = wrapper.get('[data-tree-node-id="x"]')
+        await leaf.trigger('keydown', { key: 'Enter' })
+        const next = wrapper.emitted('update:checkedIds')![0][0] as string[]
+        expect(next).toEqual([...ids, 'x', 'a'])
+        await wrapper.setProps({ checkedIds: next })
+        await leaf.trigger('keydown', { key: 'Enter' })
+        expect(wrapper.emitted('update:checkedIds')![1][0]).toEqual(ids)
+    })
+
     it('unchecks from indeterminate state', async () => {
         const wrapper = mount(TreeView, {
             props: {
@@ -1702,6 +1754,59 @@ describe('TreeView - Drag and Drop', () => {
         await target.trigger('drop')
         expect(wrapper.emitted('node-drop')).toEqual([[expect.any(Event), expect.objectContaining(peer), 'inner']])
         expect(wrapper.emitted('update:nodes')).toEqual([[[{ ...peer, children: [folder], isLeaf: false }]]])
+    })
+
+    it('按节点权限标记拖动来源，拖动中撤销权限会清除放置提示', async () => {
+        const allowed = ref(true)
+        const wrapper = mount(TreeView, { props: {
+            nodes: [{ id: 'a', label: '来源' }, { id: 'b', label: '目标' }],
+            draggable: true,
+            allowDrag: (node: TreeNode) => node.id === 'a' && allowed.value,
+        } })
+        const source = wrapper.get('[data-tree-node-id="a"] > div')
+        const target = wrapper.get('[data-tree-node-id="b"] > div')
+        expect(source.attributes('draggable')).toBe('true')
+        expect(target.attributes('draggable')).toBe('false')
+        await source.trigger('dragstart')
+        await target.trigger('dragover')
+        expect(target.classes()).toContain('bg-brutal-overlay-subtle')
+        allowed.value = false
+        await nextTick()
+        expect(source.attributes('draggable')).toBe('false')
+        expect(target.classes()).not.toContain('bg-brutal-overlay-subtle')
+        await target.trigger('drop')
+        expect(wrapper.emitted('update:nodes')).toBeUndefined()
+    })
+
+    it('等待目标分支加载完成后再接收节点，加载结果保留原有文件', async () => {
+        let finish!: (nodes: TreeNode[]) => void
+        const pending = new Promise<TreeNode[]>(resolve => { finish = resolve })
+        const wrapper = mount(TreeView, { props: {
+            nodes: [{ id: 'file', label: '文件', isLeaf: true }, { id: 'target', label: '目录', isLeaf: false }],
+            draggable: true, lazy: true, load: () => pending, defaultExpanded: ['target'],
+        } })
+        const source = wrapper.get('[data-tree-node-id="file"] > div')
+        const target = wrapper.get('[data-tree-node-id="target"] > div')
+        await source.trigger('dragstart')
+        await target.trigger('dragover')
+        await target.trigger('drop')
+        await source.trigger('dragend')
+        finish([{ id: 'remote', label: '远端文件', isLeaf: true }])
+        await flushPromises()
+        expect(wrapper.find('[data-tree-node-id="file"]').exists()).toBe(true)
+        expect(wrapper.emitted('node-drop')).toBeUndefined()
+        expect(wrapper.find('[data-tree-node-id="remote"]').exists()).toBe(true)
+
+        await target.trigger('click')
+        await source.trigger('dragstart')
+        await target.trigger('dragover')
+        await target.trigger('drop')
+        await flushPromises()
+        expect(wrapper.emitted('node-drop')).toHaveLength(1)
+        const branch = wrapper.get('[data-tree-node-id="target"]')
+        expect(branch.attributes('aria-expanded')).toBe('true')
+        expect(branch.find('[data-tree-node-id="file"]').exists()).toBe(true)
+        expect(branch.find('[data-tree-node-id="remote"]').exists()).toBe(true)
     })
 
     it('checks the current allowDrop policy before committing a placement', async () => {

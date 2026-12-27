@@ -11,51 +11,47 @@ export function isTreeViewLeaf(node: TreeNode, lazy: boolean): boolean {
     return node.isLeaf ?? ((!lazy || Boolean(node.loaded)) && !node.children?.length)
 }
 
-export function getAllDescendantIds(node: TreeNode): string[] {
-    const result: string[] = []
-    const stack: TreeNode[] = [node]
-    while (stack.length > 0) {
-        const current = stack.pop() as TreeNode
-        result.push(current.id)
-        if (current.children) {
-            for (let i = current.children.length - 1; i >= 0; i--) {
-                stack.push(current.children[i])
-            }
-        }
-    }
-    return result
+interface TreeEntry {
+    node: TreeNode
+    parent?: TreeNode
 }
 
-export function getCheckableDescendantIds(node: TreeNode): string[] {
-    const result: string[] = []
-    const stack: TreeNode[] = [node]
-    while (stack.length > 0) {
-        const current = stack.pop() as TreeNode
-        if (!current.disabled) result.push(current.id)
-        if (current.children) {
-            for (let i = current.children.length - 1; i >= 0; i--) {
-                stack.push(current.children[i])
-            }
+function* subtreeEntries(root: TreeNode) {
+    const stack: TreeEntry[] = [{ node: root }]
+    while (stack.length) {
+        const entry = stack.pop()!
+        yield entry
+        const children = entry.node.children
+        if (!children) continue
+        for (let index = children.length - 1; index >= 0; index--) {
+            stack.push({ node: children[index]!, parent: entry.node })
         }
     }
-    return result
+}
+
+export function createTreeIndex(roots: readonly TreeNode[]) {
+    const nodes = new Map<string, TreeNode>()
+    const parents = new Map<string, TreeNode>()
+    for (const root of roots) {
+        for (const { node, parent } of subtreeEntries(root)) {
+            nodes.set(node.id, node)
+            if (parent) parents.set(node.id, parent)
+        }
+    }
+    return { nodes, parents }
+}
+
+export function getAllDescendantIds(node: TreeNode): string[] {
+    return Array.from(subtreeEntries(node), entry => entry.node.id)
 }
 
 export function getCheckState(node: TreeNode, checkedIds: Set<string>): CheckState {
     let total = 0
     let checked = 0
-    const stack: TreeNode[] = [node]
-    while (stack.length > 0) {
-        const current = stack.pop() as TreeNode
-        if (current === node || !current.disabled) {
-            total++
-            if (checkedIds.has(current.id)) checked++
-        }
-        if (current.children) {
-            for (const child of current.children) {
-                stack.push(child)
-            }
-        }
+    for (const { node: item } of subtreeEntries(node)) {
+        if (item !== node && item.disabled) continue
+        total++
+        if (checkedIds.has(item.id)) checked++
     }
     return resolveCheckState(total, checked)
 }
@@ -63,11 +59,6 @@ export function getCheckState(node: TreeNode, checkedIds: Set<string>): CheckSta
 interface TreeNodeCheckSummary {
     total: number
     checked: number
-}
-
-interface TreeNodeTraversalFrame {
-    node: TreeNode
-    postOrder: boolean
 }
 
 function resolveCheckState(total: number, checked: number): CheckState {
@@ -80,47 +71,62 @@ export function getCheckStateMap(
     nodes: readonly TreeNode[],
     checkedIds: ReadonlySet<string>,
 ): ReadonlyMap<string, CheckState> {
-    const states: Map<string, CheckState> = new Map<string, CheckState>()
-    const summaries: Map<TreeNode, TreeNodeCheckSummary> = new Map<TreeNode, TreeNodeCheckSummary>()
-    const pending: TreeNodeTraversalFrame[] = []
+    return createTreeCheckIndex(createTreeIndex(nodes), checkedIds).states
+}
 
-    for (let index: number = nodes.length - 1; index >= 0; index -= 1) {
-        pending.push({ node: nodes[index]!, postOrder: false })
-    }
+export function createTreeCheckIndex(tree: ReturnType<typeof createTreeIndex>, checkedIds: ReadonlySet<string>) {
+    const states = new Map<string, CheckState>()
+    const summaries = new Map<string, TreeNodeCheckSummary>()
 
-    while (pending.length > 0) {
-        const frame: TreeNodeTraversalFrame = pending.pop()!
-        const node: TreeNode = frame.node
-
-        if (!frame.postOrder) {
-            pending.push({ node, postOrder: true })
-            const children: TreeNode[] | undefined = node.children
-            if (children) {
-                for (let index: number = children.length - 1; index >= 0; index -= 1) {
-                    pending.push({ node: children[index]!, postOrder: false })
-                }
-            }
-            continue
-        }
-
+    // 索引按先序写入。逆序汇总时，每个子节点的勾选状态都已就绪。
+    for (const node of Array.from(tree.nodes.values()).reverse()) {
         let total: number = node.disabled ? 0 : 1
         let checked: number = !node.disabled && checkedIds.has(node.id) ? 1 : 0
         const children: TreeNode[] | undefined = node.children
         if (children) {
             for (const child of children) {
-                const childSummary: TreeNodeCheckSummary = summaries.get(child)!
+                const childSummary: TreeNodeCheckSummary = summaries.get(child.id)!
                 total += childSummary.total
                 checked += childSummary.checked
             }
         }
 
-        summaries.set(node, { total, checked })
+        summaries.set(node.id, { total, checked })
         const stateTotal: number = total + (node.disabled ? 1 : 0)
         const stateChecked: number = checked + (node.disabled && checkedIds.has(node.id) ? 1 : 0)
         states.set(node.id, resolveCheckState(stateTotal, stateChecked))
     }
 
-    return states
+    function toggle(node: TreeNode) {
+        const select = states.get(node.id) === 'unchecked'
+        const next = new Set(checkedIds)
+        for (const { node: item } of subtreeEntries(node)) {
+            if (item.disabled) continue
+            if (select) next.add(item.id)
+            else next.delete(item.id)
+        }
+
+        // 只更新当前路径。兄弟分支复用勾选摘要，禁用节点自身的值保持原样。
+        let current = node
+        let complete = select
+        let parent = tree.parents.get(current.id)
+        while (parent) {
+            complete = complete && parent.children!.every(child => {
+                if (child.id === current.id) return true
+                const { checked, total } = summaries.get(child.id)!
+                return checked === total
+            })
+            if (!parent.disabled) {
+                if (complete) next.add(parent.id)
+                else next.delete(parent.id)
+            }
+            current = parent
+            parent = tree.parents.get(current.id)
+        }
+        return { checked: select, ids: Array.from(next) }
+    }
+
+    return { states, toggle }
 }
 
 function cloneTreeAndExtract(nodes: TreeNode[], dragId: string): [TreeNode[], TreeNode | null] {

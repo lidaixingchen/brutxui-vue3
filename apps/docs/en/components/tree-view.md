@@ -1,6 +1,6 @@
 ---
 title: TreeView
-description: Recursive tree component supporting node expand/collapse, single selection, checkbox, icons, and custom indentation. Ideal for file systems, category hierarchies, and more.
+description: Browse, select and check nested files or categories with keyboard navigation, filtering and lazy loading.
 translated: true
 ---
 
@@ -10,7 +10,7 @@ A recursive expandable hierarchical data visualization component with built-in f
 
 ## Item interaction
 
-Selection, current-item highlighting, and drop targets are distinct. Single-select checkmark slots stay fixed. Arrow-key branch expansion and collapse retain the existing node selection behavior. Classic uses lemon yellow with black text; other presets retain their own highlight pairs. See [theme customization](/en/guide/theme#collection-item-highlighting).
+Select a row to make it current. Select a branch to expand or collapse it. In checkbox mode, the current row is underlined. Click a checkbox or press Space on a focused row to check it. The [active row color](/en/guide/theme#collection-item-highlighting) follows the current theme.
 
 ## Demo
 
@@ -25,10 +25,9 @@ Selection, current-item highlighting, and drop targets are distinct. Single-sele
 ## Usage
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
-import { TreeView } from 'brutx-ui-vue'
-import type { TreeNode } from 'brutx-ui-vue'
+import { TreeView, type TreeNode } from 'brutx-ui-vue/tree-view'
 
 const nodes: TreeNode[] = [
     {
@@ -42,7 +41,7 @@ const nodes: TreeNode[] = [
     { id: 'pkg', label: 'package.json' },
 ]
 
-const selected = ref(null)
+const selected = ref<string | null>(null)
 </script>
 
 <template>
@@ -57,10 +56,9 @@ const selected = ref(null)
 ### Checkbox Mode
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
-import { TreeView } from 'brutx-ui-vue'
-import type { TreeNode } from 'brutx-ui-vue'
+import { TreeView, type TreeNode } from 'brutx-ui-vue/tree-view'
 
 const nodes: TreeNode[] = [
     {
@@ -93,7 +91,7 @@ const checkedIds = ref<string[]>(['button'])
 | Variant | Description |
 |------|------|
 | `single` | Default single selection mode; clicking a node syncs the selected id via `v-model` |
-| `checkbox` | Checkbox mode; each node renders a `Checkbox` with cascading selection -- checking a parent selects all descendants; when only some descendants are checked, the parent shows an indeterminate state (`aria-checked="mixed"`). Checked items are two-way bound via `v-model:checkedIds`. Nodes with `disabled: true` cannot be checked |
+| `checkbox` | Bind checked node IDs with `v-model:checked-ids`. Checking a branch includes its enabled descendants. A partially checked branch shows a dash. |
 
 ## Data Types
 
@@ -104,7 +102,7 @@ interface TreeNode {
     icon?: string         // Node icon (reserved field, currently unused)
     children?: TreeNode[] // Child nodes (omit for leaf nodes)
     data?: unknown        // Custom attached data
-    disabled?: boolean    // Whether disabled (cannot be checked in checkbox mode)
+    disabled?: boolean    // Disable selection, expansion and checking
     isLeaf?: boolean      // Whether the node is a leaf (used in lazy mode to determine if expandable)
     loaded?: boolean      // Whether children have been loaded (marks lazy load completion)
     loading?: boolean     // Whether children are currently loading
@@ -150,6 +148,8 @@ The expand and collapse keys follow the reading direction of the tree. Use the k
 
 Enable `draggable` to allow nodes to be dragged and reordered. Use `allowDrag` and `allowDrop` to finely control drag behavior. Use `v-model:nodes` to receive the reordered tree data in the parent when a node is dropped.
 
+A dashed line marks a position before or after a row. Drop in the middle to move the node inside a branch and expand it. In lazy mode, load the destination branch first so the response can safely populate its children.
+
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue'
@@ -173,6 +173,7 @@ const nodes = ref<TreeNode[]>([
         v-model:nodes="nodes"
         draggable
         :allow-drag="(node) => node.id !== 'pkg'"
+        :allow-drop="(_, target, position) => position !== 'inner' || target.id === 'src'"
     />
 </template>
 ```
@@ -197,17 +198,19 @@ Enable `lazy` and provide a `load` function to load children asynchronously when
 Visible branches listed in `defaultExpanded` load when they appear. If both a parent and its child start expanded, the child loads when the parent returns it. Collapse and reopen a branch to retry a failed request. If the parent supplies children while a request is pending, mark the node as `loaded: true` to keep the supplied data.
 
 ```vue
-<script setup>
-import { TreeView } from 'brutx-ui-vue'
-import type { TreeNode } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { TreeView, type TreeNode } from 'brutx-ui-vue/tree-view'
 
 const nodes: TreeNode[] = [
     { id: 'root', label: 'Root', isLeaf: false },
 ]
 
 async function loadChildren(node: TreeNode): Promise<TreeNode[]> {
-    const response = await fetch(`/api/children/${node.id}`)
-    return response.json()
+    if (node.id !== 'root') return []
+    return [
+        { id: 'guide', label: 'guide.md', isLeaf: true },
+        { id: 'api', label: 'api.md', isLeaf: true },
+    ]
 }
 </script>
 
@@ -236,12 +239,12 @@ Enable `filterable` and call `filter(query)` on the component instance to search
 Call `filter('')` to restore the expansion state from before filtering. `hidden: true` always hides the node and its subtree. Filtering affects display only and neither changes node data nor emits `update:nodes`.
 
 ```vue
-<script setup>
+<script setup lang="ts">
+import { Input } from 'brutx-ui-vue/input'
 import { ref } from 'vue'
-import { TreeView } from 'brutx-ui-vue'
-import type { TreeNode } from 'brutx-ui-vue'
+import { TreeView, type TreeNode } from 'brutx-ui-vue/tree-view'
 
-const treeRef = ref()
+const treeRef = ref<InstanceType<typeof TreeView> | null>(null)
 const query = ref('')
 
 const nodes: TreeNode[] = [
@@ -256,14 +259,15 @@ const nodes: TreeNode[] = [
     { id: 'pkg', label: 'package.json' },
 ]
 
-function handleSearch() {
-    treeRef.value?.filter(query.value)
+function handleSearch(value: string) {
+    query.value = value
+    treeRef.value?.filter(value)
 }
 </script>
 
 <template>
     <div>
-        <input v-model="query" @input="handleSearch" placeholder="Search nodes..." />
+        <Input :model-value="query" aria-label="Search nodes" placeholder="Search nodes" @update:model-value="handleSearch" />
         <TreeView
             ref="treeRef"
             :nodes="nodes"
@@ -279,15 +283,19 @@ function handleSearch() {
 Use the component instance's `reloadNode` method to clear a node's children and start a new lazy load. If a request is already pending for that node, only the new request can update its children and loading state. With `retryOnError` enabled, a failed node shows a retry button labeled with its name. Tab to the button and press `Enter` or `Space` to reload. Focus returns to the tree item.
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
-import { TreeView } from 'brutx-ui-vue'
-import type { TreeNode } from 'brutx-ui-vue'
+import { Button } from 'brutx-ui-vue/button'
+import { TreeView, type TreeNode } from 'brutx-ui-vue/tree-view'
 
-const treeRef = ref()
+const treeRef = ref<InstanceType<typeof TreeView> | null>(null)
+const source: TreeNode = { id: 'src', label: 'src', isLeaf: false }
+const nodes = [source]
+let version = 0
 
-function refreshNode(nodeKey: string) {
-    treeRef.value?.reloadNode(nodeKey)
+async function loadChildren(): Promise<TreeNode[]> {
+    version++
+    return [{ id: 'index', label: `index-v${version}.ts`, isLeaf: true }]
 }
 </script>
 
@@ -295,10 +303,11 @@ function refreshNode(nodeKey: string) {
     <TreeView
         ref="treeRef"
         :nodes="nodes"
+        :default-expanded="[source.id]"
         lazy
         :load="loadChildren"
     />
-    <button @click="refreshNode('src')">Reload src Node</button>
+    <Button type="button" @click="treeRef?.reloadNode(source.id)">Reload src</Button>
 </template>
 ```
 
@@ -306,7 +315,7 @@ function refreshNode(nodeKey: string) {
 
 **Q: In checkbox mode, why does the parent node become indeterminate?**
 
-A: This is by design with cascading selection. When only some of a parent node's children are checked, the parent displays an indeterminate state (`aria-checked="mixed"`), indicating "partially selected". The parent only shows as fully checked when all children are checked. Conversely, checking a parent automatically checks all its descendants.
+The dash means the branch is partially checked. Check the last available child to include the parent ID. Uncheck a child to remove the parent ID. Activating a partially checked branch clears all enabled nodes in it. For an initial fully checked branch, include its own ID and all enabled descendant IDs.
 
 **Q: How do I expand specific nodes on initial load?**
 
@@ -314,4 +323,4 @@ A: Use the `defaultExpanded` prop to pass an array of node `id` values that shou
 
 **Q: What happens to disabled nodes in checkbox mode?**
 
-A: Nodes with `disabled: true` cannot be checked in checkbox mode, and their checkbox will display as disabled. If a parent node is disabled, its children can still be independently checked. Disabled nodes do not affect click-to-select behavior in single mode (single mode does not use the `disabled` property).
+A disabled node cannot be selected, expanded or checked. Its checked value stays unchanged when you toggle an ancestor. Enabled children of an expanded disabled branch can still be checked.

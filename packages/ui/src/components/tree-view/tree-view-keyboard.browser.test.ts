@@ -21,6 +21,42 @@ function treeItem(label: string): HTMLElement {
     return item
 }
 
+it('拖动经过行首、内部和行尾时只更新放置标记', async () => {
+    wrapper = mount(TreeView, { props: {
+        nodes: [{ id: 'a', label: '来源' }, { id: 'b', label: '目标' }, { id: 'c', label: '下行' }],
+        draggable: true,
+    } })
+    const source = treeItem('来源').firstElementChild!
+    const target = treeItem('目标').firstElementChild!
+    const below = treeItem('下行')
+    const label = target.querySelector('[data-tree-label]')!
+    const bounds = target.getBoundingClientRect()
+    const top = below.getBoundingClientRect().top
+    const edgeInset = 1
+    const middle = bounds.top + bounds.height / 2
+    const positions = [
+        { clientY: bounds.top + edgeInset, edge: 'top' },
+        { clientY: middle, edge: null },
+        { clientY: bounds.bottom - edgeInset, edge: 'bottom' },
+    ]
+    source.dispatchEvent(new DragEvent('dragstart', { bubbles: true }))
+    for (const { clientY, edge } of positions) {
+        const event = new DragEvent('dragover', { clientY, bubbles: true, cancelable: true })
+        label.dispatchEvent(event)
+        await nextTick()
+        expect(event.defaultPrevented).toBe(true)
+        expect(target.getBoundingClientRect().height).toBe(bounds.height)
+        expect(below.getBoundingClientRect().top).toBe(top)
+        if (edge) {
+            const style = getComputedStyle(target, '::before')
+            expect(style.getPropertyValue(`border-${edge}-style`)).toBe('dashed')
+            expect(parseFloat(style.getPropertyValue(`border-${edge}-width`))).toBeGreaterThan(0)
+        } else {
+            expect(target.classList.contains('bg-brutal-overlay-subtle')).toBe(true)
+        }
+    }
+})
+
 it.each(['ltr', 'rtl'])('%s 深层复选树从行首缩进并完整显示长名称', async dir => {
     const label = '阶段性成果归档_Version_20261221'
     const depth = 6

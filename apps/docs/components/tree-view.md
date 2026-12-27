@@ -1,6 +1,6 @@
 ---
 title: TreeView 树形目录
-description: 递归树形组件，支持节点展开折叠、单选、复选、图标、自定义缩进，适合文件系统、分类层级等场景。
+description: 支持键盘导航、文件单选、级联勾选、过滤与懒加载，适合文件目录和多层分类。
 ---
 
 # TreeView 树形目录
@@ -9,7 +9,7 @@ description: 递归树形组件，支持节点展开折叠、单选、复选、�
 
 ## 选项交互
 
-节点选择、当前项与拖放目标分别呈现。单选勾选槽位固定；方向键展开或收起分支时保留既有节点选择行为。 默认 Classic 使用柠檬黄配黑字，其他主题使用各自高亮色对。详见[主题定制](/guide/theme#集合选项高亮)。
+点击行选中节点，点击分支行同时展开或收起分支。复选模式用下划线标出选中行，点击复选框或在聚焦行按空格即可勾选。[当前行高亮颜色](/guide/theme#集合选项高亮)随主题切换。
 
 ## 预览
 
@@ -24,10 +24,9 @@ description: 递归树形组件，支持节点展开折叠、单选、复选、�
 ## 用法
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
-import { TreeView } from 'brutx-ui-vue'
-import type { TreeNode } from 'brutx-ui-vue'
+import { TreeView, type TreeNode } from 'brutx-ui-vue/tree-view'
 
 const nodes: TreeNode[] = [
     {
@@ -41,7 +40,7 @@ const nodes: TreeNode[] = [
     { id: 'pkg', label: 'package.json' },
 ]
 
-const selected = ref(null)
+const selected = ref<string | null>(null)
 </script>
 
 <template>
@@ -56,10 +55,9 @@ const selected = ref(null)
 ### 复选模式
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
-import { TreeView } from 'brutx-ui-vue'
-import type { TreeNode } from 'brutx-ui-vue'
+import { TreeView, type TreeNode } from 'brutx-ui-vue/tree-view'
 
 const nodes: TreeNode[] = [
     {
@@ -92,7 +90,7 @@ const checkedIds = ref<string[]>(['button'])
 | 变体 | 说明 |
 |------|------|
 | `single` | 默认单选模式，点击节点时通过 `v-model` 同步选中 id |
-| `checkbox` | 复选模式，每个节点前渲染 `Checkbox`，支持级联勾选——父节点勾选则所有子孙节点全部勾选；子孙节点部分勾选时父节点呈半选状态（`aria-checked="mixed"`）。勾选项通过 `v-model:checkedIds` 双向绑定。`disabled` 为 `true` 的节点不可勾选 |
+| `checkbox` | 用 `v-model:checked-ids` 绑定勾选节点的 ID。勾选分支时同步勾选其可用后代，部分勾选时显示横线。 |
 
 ## 数据类型
 
@@ -103,7 +101,7 @@ interface TreeNode {
     icon?: string         // 节点图标（预留字段，当前未使用）
     children?: TreeNode[] // 子节点（省略则为叶节点）
     data?: unknown        // 自定义附加数据
-    disabled?: boolean    // 是否禁用（checkbox 模式下不可勾选）
+    disabled?: boolean    // 禁用节点选择、展开和勾选
     isLeaf?: boolean      // 是否为叶节点（懒加载模式下用于判断是否可展开）
     loaded?: boolean      // 是否已加载（懒加载模式下标记子节点是否已加载完成）
     loading?: boolean     // 是否正在加载（懒加载模式下标记子节点加载状态）
@@ -151,6 +149,8 @@ import type { SelectionMode, CheckState } from 'brutx-ui-vue/tree-view'
 
 启用 `draggable` 后节点可拖拽排序。通过 `allowDrag` 和 `allowDrop` 精细控制拖拽行为。使用 `v-model:nodes` 后，节点放下时父组件会收到重排后的树数据。
 
+行首或行尾的虚线表示插入到节点前后。拖到行中央会将节点移入分支，并展开目标分支。使用懒加载时，请先展开目标目录并等待加载完成，再将节点移入。
+
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue'
@@ -174,6 +174,7 @@ const nodes = ref<TreeNode[]>([
         v-model:nodes="nodes"
         draggable
         :allow-drag="(node) => node.id !== 'pkg'"
+        :allow-drop="(_, target, position) => position !== 'inner' || target.id === 'src'"
     />
 </template>
 ```
@@ -198,17 +199,19 @@ const newNodes = moveNode(nodes, 'input', 'button', 'before')
 `defaultExpanded` 中可见的分支会在节点出现时自动加载。若父节点和子节点都默认展开，父节点返回数据后会继续加载子节点。加载失败时，折叠后再展开可以重试。父级提前回填子节点时，请同时标记 `loaded: true`，组件会保留这份数据。
 
 ```vue
-<script setup>
-import { TreeView } from 'brutx-ui-vue'
-import type { TreeNode } from 'brutx-ui-vue'
+<script setup lang="ts">
+import { TreeView, type TreeNode } from 'brutx-ui-vue/tree-view'
 
 const nodes: TreeNode[] = [
     { id: 'root', label: '根目录', isLeaf: false },
 ]
 
 async function loadChildren(node: TreeNode): Promise<TreeNode[]> {
-    const response = await fetch(`/api/children/${node.id}`)
-    return response.json()
+    if (node.id !== 'root') return []
+    return [
+        { id: 'guide', label: 'guide.md', isLeaf: true },
+        { id: 'api', label: 'api.md', isLeaf: true },
+    ]
 }
 </script>
 
@@ -237,12 +240,12 @@ async function loadChildren(node: TreeNode): Promise<TreeNode[]> {
 调用 `filter('')` 恢复过滤前的展开状态。`hidden: true` 始终隐藏此节点及其子树。过滤只影响显示，不修改节点数据或触发 `update:nodes`。
 
 ```vue
-<script setup>
+<script setup lang="ts">
+import { Input } from 'brutx-ui-vue/input'
 import { ref } from 'vue'
-import { TreeView } from 'brutx-ui-vue'
-import type { TreeNode } from 'brutx-ui-vue'
+import { TreeView, type TreeNode } from 'brutx-ui-vue/tree-view'
 
-const treeRef = ref()
+const treeRef = ref<InstanceType<typeof TreeView> | null>(null)
 const query = ref('')
 
 const nodes: TreeNode[] = [
@@ -257,14 +260,15 @@ const nodes: TreeNode[] = [
     { id: 'pkg', label: 'package.json' },
 ]
 
-function handleSearch() {
-    treeRef.value?.filter(query.value)
+function handleSearch(value: string) {
+    query.value = value
+    treeRef.value?.filter(value)
 }
 </script>
 
 <template>
     <div>
-        <input v-model="query" @input="handleSearch" placeholder="搜索节点..." />
+        <Input :model-value="query" aria-label="搜索节点" placeholder="搜索节点" @update:model-value="handleSearch" />
         <TreeView
             ref="treeRef"
             :nodes="nodes"
@@ -280,15 +284,19 @@ function handleSearch() {
 通过组件实例的 `reloadNode` 方法可以清除指定节点的子节点并重新触发懒加载。若该节点已有请求在途，只有新请求的结果能更新该节点的子节点和加载状态。启用 `retryOnError` 后，加载失败的节点会显示带有节点名称的重试按钮。用 `Tab` 聚焦按钮，按 `Enter` 或空格重新加载。焦点会回到对应的树项。
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
-import { TreeView } from 'brutx-ui-vue'
-import type { TreeNode } from 'brutx-ui-vue'
+import { Button } from 'brutx-ui-vue/button'
+import { TreeView, type TreeNode } from 'brutx-ui-vue/tree-view'
 
-const treeRef = ref()
+const treeRef = ref<InstanceType<typeof TreeView> | null>(null)
+const source: TreeNode = { id: 'src', label: 'src', isLeaf: false }
+const nodes = [source]
+let version = 0
 
-function refreshNode(nodeKey: string) {
-    treeRef.value?.reloadNode(nodeKey)
+async function loadChildren(): Promise<TreeNode[]> {
+    version++
+    return [{ id: 'index', label: `index-v${version}.ts`, isLeaf: true }]
 }
 </script>
 
@@ -296,10 +304,11 @@ function refreshNode(nodeKey: string) {
     <TreeView
         ref="treeRef"
         :nodes="nodes"
+        :default-expanded="[source.id]"
         lazy
         :load="loadChildren"
     />
-    <button @click="refreshNode('src')">刷新 src 节点</button>
+    <Button type="button" @click="treeRef?.reloadNode(source.id)">重新加载 src</Button>
 </template>
 ```
 
@@ -307,7 +316,7 @@ function refreshNode(nodeKey: string) {
 
 **Q: 复选模式下，为什么父节点变成了半选状态？**
 
-A: 这是级联勾选的设计行为。当父节点的子节点中只有部分被勾选时，父节点会显示为半选状态（`aria-checked="mixed"`），表示"部分选中"。只有当所有子节点都被勾选时，父节点才会显示为完全勾选状态。反之，勾选父节点会自动勾选其所有子孙节点。
+横线表示分支处于半选状态。勾选最后一个可用子项时，父节点 ID 自动加入勾选列表。取消勾选任一子项时，父节点 ID 随之移除。点击半选框会清空该分支内的可用节点。若要初始化为全选，请同时传入分支自身及其所有可用后代的 ID。
 
 **Q: 如何在初始加载时展开特定节点？**
 
@@ -315,4 +324,4 @@ A: 使用 `defaultExpanded` 属性传入需要初始展开的节点 `id` 数组�
 
 **Q: 禁用的节点在复选模式下会怎样？**
 
-A: 设置 `disabled: true` 的节点在复选模式下不可被勾选，其复选框会显示为禁用状态。如果父节点被禁用，其子节点仍然可以独立勾选。禁用节点不影响单选模式下的点击选中行为（单选模式不使用 `disabled` 属性）。
+禁用节点无法被选中、展开或勾选。勾选祖先时，禁用节点自身的勾选值保持原样。若该分支已经展开，其中可用的子节点仍可独立勾选。

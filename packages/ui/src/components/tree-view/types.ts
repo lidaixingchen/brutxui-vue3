@@ -9,7 +9,7 @@ export interface TreeViewContext {
     retryOnError: ComputedRef<boolean>;
     loadingKeys: Ref<Set<string>>;
     failedKeys: Ref<Set<string>>;
-    draggable: ComputedRef<boolean>;
+    canDrag: (node: TreeNode) => boolean;
     draggedNode: Ref<TreeNode | null>;
     dragOverNode: Ref<TreeNode | null>;
     dropType: Ref<'before' | 'after' | 'inner' | null>;

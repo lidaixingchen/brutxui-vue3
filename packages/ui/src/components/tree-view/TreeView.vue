@@ -1,17 +1,18 @@
 <script setup lang="ts">
 import { ref, shallowRef, computed, watch, watchEffect, provide, onMounted, onBeforeUnmount, nextTick, type ComputedRef } from 'vue';
 import { getDocument } from '@/lib/env';
+import type { ElementLabelAttributes } from '@/lib/field-attributes';
 import { cn } from '@/lib/utils';
 import { getOwnedTreeItem, getVisibleTreeItems, isEnabledTreeItem, treeRtlKey, useTreeFocusContinuity, useTreePointerHighlight } from '@/lib/tree-focus';
 import { useElementRtl } from '@/lib/element-direction';
 import TreeViewNode from './TreeViewNode.vue';
-import { getAllDescendantIds, getCheckStateMap, getCheckableDescendantIds, isTreeViewLeaf, moveNode, cloneTree, TREE_CHECK_STATES_KEY, TREE_FILTER_VISIBLE_IDS_KEY, TREE_TAB_STOP_ID_KEY } from './tree-view-utils';
+import { getAllDescendantIds, createTreeIndex, createTreeCheckIndex, isTreeViewLeaf, moveNode, cloneTree, TREE_CHECK_STATES_KEY, TREE_FILTER_VISIBLE_IDS_KEY, TREE_TAB_STOP_ID_KEY } from './tree-view-utils';
 import { useLocale } from '@/composables/useLocale';
 import type { CheckState, SelectionMode, TreeNode, TreeViewContext } from './types';
 
 export type { CheckState, SelectionMode, TreeNode, TreeViewContext };
 
-interface TreeViewProps {
+interface TreeViewProps extends /* @vue-ignore */ ElementLabelAttributes {
     nodes: TreeNode[];
     modelValue?: string | null;
     checkedIds?: string[];
@@ -167,11 +168,15 @@ useTreeFocusContinuity(
     () => [localNodes.value, localNodeUpdates.value, expandedIds.value, filterVisibleIds.value, props.lazy],
 );
 
+const treeIndex = computed(() => createTreeIndex(localNodes.value))
+const nodesById = computed(() => treeIndex.value.nodes)
 const checkedSet = computed(() => new Set(props.checkedIds));
-const checkStates: ComputedRef<ReadonlyMap<string, CheckState>> = computed((): ReadonlyMap<string, CheckState> => {
-    if (props.selectionMode !== 'checkbox') return new Map<string, CheckState>()
-    return getCheckStateMap(localNodes.value, checkedSet.value)
-})
+const checkIndex = computed(() => props.selectionMode === 'checkbox'
+    ? createTreeCheckIndex(treeIndex.value, checkedSet.value)
+    : undefined)
+const checkStates: ComputedRef<ReadonlyMap<string, CheckState>> = computed(() =>
+    checkIndex.value?.states ?? new Map<string, CheckState>(),
+)
 const tabStopId = computed(() => {
     const selectedId = props.modelValue
     const expanded = expandedIds.value
@@ -224,20 +229,10 @@ function selectNode(node: TreeNode) {
 }
 
 function toggleCheck(node: TreeNode) {
-    if (node.disabled) return
-    const state = checkStates.value.get(node.id) ?? 'unchecked'
-    const descendantIds = getCheckableDescendantIds(node)
-    const currentSet = new Set(checkedSet.value)
-
-    if (state === 'checked' || state === 'indeterminate') {
-        descendantIds.forEach(id => currentSet.delete(id))
-    } else {
-        descendantIds.forEach(id => currentSet.add(id))
-    }
-
-    const newIds = Array.from(currentSet)
-    emit('update:checkedIds', newIds)
-    emit('check', node, state === 'unchecked')
+    if (node.disabled || !checkIndex.value) return
+    const { ids, checked } = checkIndex.value.toggle(node)
+    emit('update:checkedIds', ids)
+    emit('check', node, checked)
 }
 
 function getTreeItems(): HTMLElement[] {
@@ -332,19 +327,23 @@ function clearLoad(nodeId: string) {
     loadingKeys.value.delete(nodeId);
 }
 
-const nodesById = computed(() => {
-    const index = new Map<string, TreeNode>();
-    function indexNodes(nodes: TreeNode[]) {
-        for (const node of nodes) {
-            index.set(node.id, node);
-            if (node.children) indexNodes(node.children);
-        }
-    }
-    indexNodes(localNodes.value);
-    return index;
-});
+function canDrag(node: TreeNode) {
+    return props.draggable && !node.disabled && (props.allowDrag?.(node) ?? true)
+}
 
-const currentDragSource = computed(() => draggedNode.value ? nodesById.value.get(draggedNode.value.id) : undefined);
+function resetDrag() {
+    draggedNode.value = null
+    dragOverNode.value = null
+    dropType.value = null
+}
+
+const currentDragSource = computed(() => draggedNode.value ? nodesById.value.get(draggedNode.value.id) : undefined)
+watchEffect(() => {
+    if (!draggedNode.value) return
+    const source = currentDragSource.value
+    if (!source || !canDrag(source)) resetDrag()
+})
+
 const draggedSubtreeIds = computed(() => currentDragSource.value
     ? new Set(getAllDescendantIds(currentDragSource.value))
     : undefined);
@@ -352,7 +351,14 @@ const draggedSubtreeIds = computed(() => currentDragSource.value
 function getDropTarget(node: TreeNode, type: NonNullable<typeof dropType.value>) {
     const source = currentDragSource.value;
     const target = nodesById.value.get(node.id);
-    if (!source || !target || draggedSubtreeIds.value?.has(target.id)) return;
+    if (!source || !canDrag(source) || !target || target.disabled || draggedSubtreeIds.value?.has(target.id)) return;
+    // 加载结果会整体替换子节点。插入位置所在的每一层目录都需要先完成加载。
+    const { parents } = treeIndex.value
+    let branch = type === 'inner' ? target : parents.get(target.id)
+    while (branch) {
+        if (branch.loading || loadingKeys.value.has(branch.id) || (props.lazy && props.load && !branch.loaded)) return
+        branch = parents.get(branch.id)
+    }
     if (props.allowDrop && !props.allowDrop(source, target, type)) return;
     return target;
 }
@@ -442,8 +448,7 @@ async function triggerLoad(node: TreeNode) {
 }
 
 function onNodeDragStart(event: DragEvent, node: TreeNode) {
-    if (!props.draggable) return;
-    if (props.allowDrag && !props.allowDrag(node)) {
+    if (!canDrag(node)) {
         event.preventDefault();
         return;
     }
@@ -451,14 +456,16 @@ function onNodeDragStart(event: DragEvent, node: TreeNode) {
     emit('node-drag-start', event, node);
 }
 
+const DROP_EDGE_SHARE = 0.25
+
 function onNodeDragOver(event: DragEvent, node: TreeNode, rect: DOMRect, clientY: number) {
     if (!props.draggable || !draggedNode.value) return;
     
     const relativeY = clientY - rect.top;
     let type: 'before' | 'after' | 'inner';
-    if (relativeY < rect.height * 0.25) {
+    if (relativeY < rect.height * DROP_EDGE_SHARE) {
         type = 'before';
-    } else if (relativeY > rect.height * 0.75) {
+    } else if (relativeY > rect.height * (1 - DROP_EDGE_SHARE)) {
         type = 'after';
     } else {
         type = 'inner';
@@ -490,9 +497,7 @@ function onNodeDragLeave(event: DragEvent, node: TreeNode) {
 }
 
 function onNodeDragEnd(event: DragEvent, node: TreeNode) {
-    draggedNode.value = null;
-    dragOverNode.value = null;
-    dropType.value = null;
+    resetDrag()
     emit('node-drag-end', event, node);
 }
 
@@ -502,9 +507,7 @@ function onNodeDrop(event: DragEvent, node: TreeNode) {
     if (!props.draggable || !source || dragOverNode.value?.id !== node.id || !type) return;
 
     const target = getDropTarget(node, type);
-    draggedNode.value = null;
-    dragOverNode.value = null;
-    dropType.value = null;
+    resetDrag()
     if (!target) return;
 
     const nodes = localNodes.value;
@@ -514,6 +517,7 @@ function onNodeDrop(event: DragEvent, node: TreeNode) {
     event.preventDefault();
     emit('node-drop', event, target, type);
     localNodes.value = nextNodes;
+    if (type === 'inner' && !expandedIds.value.has(target.id)) toggleExpand(target.id)
     emitNodesUpdate();
 }
 
@@ -532,7 +536,7 @@ provide('TreeViewContext', {
     retryOnError: computed(() => props.retryOnError),
     loadingKeys,
     failedKeys,
-    draggable: computed(() => props.draggable),
+    canDrag,
     draggedNode,
     dragOverNode,
     dropType,

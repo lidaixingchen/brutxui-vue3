@@ -1,7 +1,11 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { TreeView } from 'brutx-ui-vue'
-import type { TreeNode } from 'brutx-ui-vue'
+import { ref, useId } from 'vue'
+import { TreeView, type TreeNode } from 'brutx-ui-vue/tree-view'
+import { useI18n } from '@/theme/lib/i18n'
+
+const { text } = useI18n()
+const id = useId()
+const buttonFile: TreeNode = { id: 'button', label: 'Button.vue' }
 
 const nodes: TreeNode[] = [
     {
@@ -12,7 +16,7 @@ const nodes: TreeNode[] = [
                 id: 'components',
                 label: 'components',
                 children: [
-                    { id: 'button', label: 'Button.vue' },
+                    buttonFile,
                     { id: 'input', label: 'Input.vue' },
                 ],
             },
@@ -36,7 +40,8 @@ const nodes: TreeNode[] = [
     { id: 'pkg', label: 'package.json' },
 ]
 
-const selected = ref<string | null>('button')
+const selected = ref<TreeNode>(buttonFile)
+const current = ref<TreeNode | null>(null)
 
 const checkboxNodes: TreeNode[] = [
     {
@@ -62,27 +67,41 @@ const checkedIds = ref<string[]>(['guide'])
 </script>
 
 <template>
-    <div class="w-full max-w-sm border-3 border-brutal shadow-brutal rounded-brutal p-3 bg-brutal-bg">
-        <TreeView
-            v-model="selected"
-            :nodes="nodes"
-            :default-expanded="['src', 'components']"
-        />
-        <p v-if="selected" class="mt-3 text-xs font-bold border-t-3 border-brutal pt-2 text-brutal-muted-foreground">
-            已选择：{{ selected }}
-        </p>
-    </div>
-
-    <div class="w-full max-w-sm border-3 border-brutal shadow-brutal rounded-brutal p-3 bg-brutal-bg mt-6">
-        <p class="text-sm font-bold tracking-wide mb-2">复选模式</p>
-        <TreeView
-            v-model:checked-ids="checkedIds"
-            :nodes="checkboxNodes"
-            selection-mode="checkbox"
-            :default-expanded="['docs', 'assets']"
-        />
-        <p class="mt-3 text-xs font-bold border-t-3 border-brutal pt-2 text-brutal-muted-foreground">
-            已勾选：{{ checkedIds.length }} 项
-        </p>
+    <div class="grid w-full max-w-sm grid-cols-1 gap-6">
+        <section class="rounded-brutal border-3 border-brutal bg-brutal-bg shadow-brutal">
+            <p :id="`${id}-project`" class="border-b-3 border-brutal bg-brutal-accent px-3 py-2 text-sm font-black text-brutal-accent-foreground">
+                {{ text('项目文件', 'Project files') }}
+            </p>
+            <TreeView
+                :aria-labelledby="`${id}-project`"
+                :model-value="selected.id"
+                :nodes="nodes"
+                :default-expanded="['src', 'components']"
+                class="p-1 sm:p-3"
+                @select="selected = $event"
+            />
+            <p role="status" class="border-t-3 border-brutal px-3 py-2 text-xs font-bold wrap-anywhere">
+                {{ text('已选择', 'Selected') }} · {{ selected.label }}
+            </p>
+        </section>
+        <section class="rounded-brutal border-3 border-brutal bg-brutal-bg shadow-brutal">
+            <p :id="`${id}-resources`" class="border-b-3 border-brutal bg-brutal-accent px-3 py-2 text-sm font-black text-brutal-accent-foreground">
+                {{ text('资源复选', 'Resources') }}
+            </p>
+            <TreeView
+                v-model:checked-ids="checkedIds"
+                :aria-labelledby="`${id}-resources`"
+                :model-value="current?.id"
+                :nodes="checkboxNodes"
+                selection-mode="checkbox"
+                :default-expanded="['docs', 'assets']"
+                class="p-1 sm:p-3"
+                @select="current = $event"
+            />
+            <p role="status" class="grid gap-1 border-t-3 border-brutal px-3 py-2 text-xs font-bold wrap-anywhere">
+                <span>{{ text('已勾选', 'Checked') }} · {{ checkedIds.length }}</span>
+                <span v-if="current">{{ text('当前节点', 'Current') }} · {{ current.label }}</span>
+            </p>
+        </section>
     </div>
 </template>

@@ -1,13 +1,15 @@
 import type { ApiContent } from '../api-types'
+import { elementLabelAttributes } from '../api-native-attributes'
 
 const content = {
     complete: true,
     members: {
         TreeView: {
             props: {
+                ...elementLabelAttributes,
                 nodes: { zh: '树形节点数据源；每个节点由 id、label 及可选的 children、disabled 等字段描述。', en: 'The tree data source. Each node is described by an id, label, and optional fields such as children and disabled.' },
                 modelValue: { zh: '当前选中节点的 id，通过 v-model 受控；无选中项时为 null。', en: 'The id of the selected node, controlled with v-model; null means no node is selected.' },
-                checkedIds: { zh: '复选模式下已勾选节点的 id 列表，通过 v-model:checkedIds 受控。', en: 'The ids of checked nodes in checkbox mode, controlled with v-model:checkedIds.' },
+                checkedIds: { zh: '通过 v-model:checked-ids 绑定勾选节点的 ID。勾选时同步更新当前分支的可用祖先。', en: 'Bind checked node IDs with v-model:checked-ids. Toggling a node also updates enabled ancestors in that branch.' },
                 selectionMode: { zh: '选择模式；single 选择一个节点，checkbox 允许勾选多个节点。', en: 'The selection mode: single selects one node, while checkbox allows multiple checked nodes.' },
                 defaultExpanded: { zh: '首次渲染时默认展开的节点 id；后续展开状态由组件内部维护。', en: 'Node ids expanded on initial render; subsequent expansion state is maintained internally.' },
                 class: { zh: '追加到树形列表根容器的自定义 CSS 类。', en: 'Custom CSS classes added to the tree root container.' },
@@ -24,7 +26,7 @@ const content = {
                 'update:modelValue': { zh: '选中节点变化时发出新的节点 id；清空选择时发出 null。', en: 'Emits the new selected node id when selection changes, or null when selection is cleared.' },
                 select: { zh: '用户选择节点时发出对应的完整 TreeNode 数据。', en: 'Emits the selected node as a TreeNode when the user selects it.' },
                 expand: { zh: '节点展开状态切换时发出节点 id 与切换后的布尔状态。', en: 'Emits a node id and its new expanded state when the node is expanded or collapsed.' },
-                'update:checkedIds': { zh: '复选集合变化时发出最新的已勾选节点 id 列表。', en: 'Emits the updated list of checked node ids when the checked set changes.' },
+                'update:checkedIds': { zh: '勾选变化后发出完整 ID 列表，包含全选分支的 ID。', en: 'Emits all checked node IDs, including the IDs of fully checked branches.' },
                 'update:expanded': { zh: '展开集合变化时发出最新的展开节点 id 列表。', en: 'Emits the updated list of expanded node ids when the expanded set changes.' },
                 'update:nodes': { zh: '拖拽排序或懒加载更新节点时发出更新后的完整树数据。', en: 'Emits the full updated tree when drag-and-drop or lazy loading updates nodes.' },
                 check: { zh: '复选状态切换时发出节点数据及切换后的勾选状态。', en: 'Emits the node and its new checked state when its checkbox changes.' },
