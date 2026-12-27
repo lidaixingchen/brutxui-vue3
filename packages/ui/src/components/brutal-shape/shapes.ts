@@ -9,9 +9,23 @@ export interface ShapeDefinition {
 
 /** 统一视窗边长（组件以等比 size 渲染） */
 const VIEW_BOX_SIZE = 100
+const PERCENT_SCALE = 100
 const SHAPE_CENTER = VIEW_BOX_SIZE / 2
-/** 多角星外接半径：预留描边余量避免触边裁切 */
-const BURST_OUTER_RADIUS = SHAPE_CENTER - 2
+/** 图形离视窗边缘的最小距离，容纳描边向外延伸的部分。 */
+const EDGE_INSET = 2
+const BURST_OUTER_RADIUS = SHAPE_CENTER - EDGE_INSET
+const DRAWING_SPAN = BURST_OUTER_RADIUS * 2
+
+/** 百分比描边相对于调整后的正方形视窗，需从可用比例反推外接边长。 */
+export function shapeViewBox(strokeWidth: number | string): string {
+    const match = /^(\d+(?:\.\d+)?|\.\d+)(px|%)?$/i.exec(String(strokeWidth).trim())
+    const width = match ? Number(match[1]) : 0
+    const ratio = match?.[2] === '%' ? width / PERCENT_SCALE : 0
+    const span = ratio > 0 && ratio < 1 ? DRAWING_SPAN / (1 - ratio) : DRAWING_SPAN + width
+    const size = Math.max(VIEW_BOX_SIZE, span)
+    const start = (VIEW_BOX_SIZE - size) / 2
+    return `${start} ${start} ${size} ${size}`
+}
 
 /** 生成中心对称多角星的 polygon points：外内半径交替、默认起始角朝正上 */
 function burstStarPoints(spikes: number, innerRadiusRatio: number): string {
@@ -62,7 +76,7 @@ const SHAPES: Record<string, ShapeDefinition> = {
 
     // ── 8-Bit 像素图腾 (Pixel Icons) ──
     'pixel-burst': { category: 'pixel', svg: `<polygon points="40,10 60,10 60,30 80,30 80,20 90,20 90,40 70,40 70,50 90,50 90,60 80,60 80,80 60,80 60,90 40,90 40,80 20,80 20,60 10,60 10,50 30,50 30,40 10,40 10,20 20,20 20,30 40,30"/>` },
-    'pixel-heart': { category: 'pixel', svg: `<polygon points="20,10 40,10 40,20 60,20 60,10 80,10 80,30 70,30 70,40 60,40 60,50 50,50 50,60 40,50 30,50 30,40 20,40 20,30"/>` },
+    'pixel-heart': { category: 'pixel', svg: `<polygon points="15,10 45,10 45,20 55,20 55,10 85,10 85,20 95,20 95,50 85,50 85,60 75,60 75,70 65,70 65,80 55,80 55,90 45,90 45,80 35,80 35,70 25,70 25,60 15,60 15,50 5,50 5,20 15,20"/>` },
     'pixel-spark': { category: 'pixel', svg: `<polygon points="40,10 60,10 60,40 90,40 90,60 60,60 60,90 40,90 40,60 10,60 10,40 40,40"/>` },
 
     // ── 符号图腾 (Glyphs) ──

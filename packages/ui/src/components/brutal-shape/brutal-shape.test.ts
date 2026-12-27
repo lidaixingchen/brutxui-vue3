@@ -35,6 +35,39 @@ describe('BrutalShape', () => {
         expect(wrapper.find('svg').attributes('aria-hidden')).toBe('true')
     })
 
+    it('语义图形公开图像角色和调用方提供的名称', () => {
+        const wrapper = mount(BrutalShape, {
+            props: { name: 'heart', decorative: false, 'aria-label': '已收藏' },
+        })
+        expect(wrapper.attributes('role')).toBe('img')
+        expect(wrapper.attributes('aria-label')).toBe('已收藏')
+        expect(wrapper.attributes('aria-hidden')).toBeUndefined()
+    })
+
+    it('描边超出原有余量时扩充视窗，并保持图案中心', async () => {
+        const wrapper = mount(BrutalShape, { props: { name: 'star-8', strokeWidth: 6 } })
+        expect(wrapper.attributes('viewBox')).toBe('-1 -1 102 102')
+        await wrapper.setProps({ strokeWidth: '12px' })
+        expect(wrapper.attributes('viewBox')).toBe('-4 -4 108 108')
+        await wrapper.setProps({ strokeWidth: '20%' })
+        expect(wrapper.attributes('viewBox')).toBe('-10 -10 120 120')
+        await wrapper.setProps({ strokeWidth: 'var(--line)' })
+        expect(wrapper.attributes('viewBox')).toBe('0 0 100 100')
+        expect(wrapper.attributes('stroke-width')).toBe('var(--line)')
+    })
+
+    it('像素心形居中且所有边平行于坐标轴', () => {
+        const wrapper = mount(BrutalShape, { props: { name: 'pixel-heart' } })
+        const vertices = wrapper.get('polygon').attributes('points')!.split(' ').map(pair => pair.split(',').map(Number))
+        for (const [i, [x, y]] of vertices.entries()) {
+            const [nextX, nextY] = vertices[(i + 1) % vertices.length]
+            expect(x === nextX || y === nextY).toBe(true)
+            expect(vertices).toContainEqual([100 - x, y])
+        }
+        const ys = vertices.map(([, y]) => y)
+        expect(Math.min(...ys) + Math.max(...ys)).toBe(100)
+    })
+
     it('未知图腾不渲染并输出告警', () => {
         const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
         const wrapper = mount(BrutalShape, { props: { name: 'nonexistent' } })

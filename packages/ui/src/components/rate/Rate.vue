@@ -186,7 +186,7 @@ const foregroundStarClass = computed(() =>
                 <Star v-if="!usesGlyphIcon" :class="backgroundStarClass" />
                 <BrutalShape v-else :name="props.icon!" :class="backgroundStarClass" />
                 <div
-                    data-slot="rate-fill"
+                    v-bind="{ 'data-slot': 'rate-fill' }"
                     class="absolute start-0 top-0 flex h-full overflow-hidden transition-[width] duration-75 motion-reduce:transition-none"
                     :style="{ width: getStarWidth(i - 1) }"
                 >

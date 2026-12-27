@@ -1,7 +1,7 @@
 import { cva } from 'class-variance-authority'
 
-/** 图腾根元素基座：块级收缩为内容尺寸，禁止指针事件穿透干扰宿主交互 */
-export const brutalShapeVariants = cva(['shrink-0', 'pointer-events-none'], {
+/** 图形在窄容器中等比缩小，交互由宿主元素处理。 */
+export const brutalShapeVariants = cva(['h-auto max-w-full shrink-0 pointer-events-none', 'forced-colors:fill-[Canvas] forced-colors:stroke-[CanvasText]'], {
     variants: {},
     defaultVariants: {},
 })

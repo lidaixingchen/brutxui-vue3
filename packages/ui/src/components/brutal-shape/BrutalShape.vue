@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import type { LabelledContentAttributes } from '@/lib/field-attributes'
 import { cn } from '@/lib/utils'
 import { brutalShapeVariants } from './brutal-shape-variants'
-import { renderShapeSvg } from './shapes'
+import { renderShapeSvg, shapeViewBox } from './shapes'
 
-interface BrutalShapeProps {
+interface BrutalShapeProps extends /* @vue-ignore */ LabelledContentAttributes {
     /** 图腾名称（见 shapes 图腾库清单） */
     name: string
     /** 渲染边长（px） */
@@ -15,7 +16,7 @@ interface BrutalShapeProps {
     stroke?: string
     /** 描边宽度（viewBox 100 坐标系单位） */
     strokeWidth?: number | string
-    /** 纯装饰图形标记：true 时对读屏隐藏；语义场景由父级提供文本替代 */
+    /** 装饰图形对读屏隐藏，语义图形通过 aria-label 或 aria-labelledby 命名 */
     decorative?: boolean
     /** 自定义 CSS 类名 */
     class?: string
@@ -31,6 +32,8 @@ const props = withDefaults(defineProps<BrutalShapeProps>(), {
 })
 
 const classes = computed(() => cn(brutalShapeVariants(), props.class))
+
+const viewBox = computed(() => shapeViewBox(props.strokeWidth))
 
 const shapeSvg = computed(() => {
     const svg = renderShapeSvg(props.name)
@@ -50,7 +53,8 @@ const hasSvg = computed(() => shapeSvg.value !== '')
         :class="classes"
         :width="props.size"
         :height="props.size"
-        viewBox="0 0 100 100"
+        :viewBox="viewBox"
+        :role="props.decorative ? undefined : 'img'"
         :fill="props.color"
         :stroke="props.stroke"
         :stroke-width="props.strokeWidth"

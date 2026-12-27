@@ -161,7 +161,9 @@
     ],
     "composables": [],
     "directives": [],
-    "lib": []
+    "lib": [
+      "field-attributes.ts"
+    ]
   },
   "brutalist-hero": {
     "files": [

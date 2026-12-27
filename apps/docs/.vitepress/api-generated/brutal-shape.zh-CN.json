@@ -23,7 +23,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/brutal-shape/BrutalShape.vue",
-            "line": 9
+            "line": 10
           },
           "origin": "declared",
           "required": true,
@@ -43,11 +43,11 @@
             "literals": [],
             "references": []
           },
-          "description": "同时设置 SVG 的宽度和高度；数值按像素解释，字符串直接传给 SVG 尺寸属性。",
+          "description": "设置正方形边长，数字按像素解释。默认随窄容器等比缩小。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/brutal-shape/BrutalShape.vue",
-            "line": 11
+            "line": 12
           },
           "origin": "declared",
           "required": false,
@@ -79,7 +79,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/brutal-shape/BrutalShape.vue",
-            "line": 13
+            "line": 14
           },
           "origin": "declared",
           "required": false,
@@ -111,7 +111,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/brutal-shape/BrutalShape.vue",
-            "line": 15
+            "line": 16
           },
           "origin": "declared",
           "required": false,
@@ -139,11 +139,11 @@
             "literals": [],
             "references": []
           },
-          "description": "SVG 描边宽度，以 viewBox 的 100 单位坐标系计量。",
+          "description": "数值以 100 单位的原始视窗为基准。加粗时自动为数值、px 和小于 100% 的百分比描边预留空间。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/brutal-shape/BrutalShape.vue",
-            "line": 17
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -174,11 +174,11 @@
             ],
             "references": []
           },
-          "description": "为真时通过 aria-hidden 对辅助技术隐藏图形；作为语义图形使用时设为假并由父级提供文本替代。",
+          "description": "默认对辅助技术隐藏。设为 false 时公开图像角色，请用 aria-label 或 aria-labelledby 指定含义。",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/brutal-shape/BrutalShape.vue",
-            "line": 19
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -210,7 +210,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/brutal-shape/BrutalShape.vue",
-            "line": 21
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -226,6 +226,144 @@
             "resolution": {
               "kind": "resolved",
               "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Abrutal_2Dshape_2FBrutalShape-props-id",
+          "name": "id",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "根元素的 DOM ID，用于标签关联、选择器和页面定位。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/brutal-shape/BrutalShape.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Abrutal_2Dshape_2FBrutalShape-props-aria_2Ddescribedby",
+          "name": "aria-describedby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "引用为根元素提供补充描述的元素 ID，多个 ID 以空格分隔。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/brutal-shape/BrutalShape.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Abrutal_2Dshape_2FBrutalShape-props-aria_2Dlabel",
+          "name": "aria-label",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "直接提供根元素的无障碍名称，例如仅图标按钮的操作名称。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/brutal-shape/BrutalShape.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Abrutal_2Dshape_2FBrutalShape-props-aria_2Dlabelledby",
+          "name": "aria-labelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "引用提供根元素无障碍名称的元素 ID，多个 ID 以空格分隔。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/brutal-shape/BrutalShape.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Abrutal_2Dshape_2FBrutalShape-props-dir",
+          "name": "dir",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "设置根元素及其文本的书写方向，例如 ltr、rtl 或 auto。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/brutal-shape/BrutalShape.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Abrutal_2Dshape_2FBrutalShape-props-lang",
+          "name": "lang",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "标记根元素内容的语言，供读屏发音和浏览器文本处理使用。",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/brutal-shape/BrutalShape.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
             }
           }
         }

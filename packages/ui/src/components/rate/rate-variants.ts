@@ -52,7 +52,7 @@ export const rateGlyphVariants = cva(
                 true: 'fill-brutal-accent stroke-brutal-fg stroke-[2px] forced-colors:fill-[Highlight] forced-colors:stroke-[ButtonText]',
                 false: 'fill-brutal-muted stroke-brutal-muted-foreground stroke-[1.5px] forced-colors:fill-[Canvas] forced-colors:stroke-[CanvasText]',
             },
-            custom: { true: 'p-px [&>*]:[vector-effect:non-scaling-stroke]' },
+            custom: { true: 'max-w-none p-px [&>*]:[vector-effect:non-scaling-stroke]' },
         },
     }
 )

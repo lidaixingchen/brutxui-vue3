@@ -23,7 +23,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/brutal-shape/BrutalShape.vue",
-            "line": 9
+            "line": 10
           },
           "origin": "declared",
           "required": true,
@@ -43,11 +43,11 @@
             "literals": [],
             "references": []
           },
-          "description": "Sets both SVG width and height. Numbers are interpreted as pixels; strings are passed directly to the SVG dimensions.",
+          "description": "Sets the square edge length in pixels or SVG units. The shape scales down in narrow containers.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/brutal-shape/BrutalShape.vue",
-            "line": 11
+            "line": 12
           },
           "origin": "declared",
           "required": false,
@@ -79,7 +79,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/brutal-shape/BrutalShape.vue",
-            "line": 13
+            "line": 14
           },
           "origin": "declared",
           "required": false,
@@ -111,7 +111,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/brutal-shape/BrutalShape.vue",
-            "line": 15
+            "line": 16
           },
           "origin": "declared",
           "required": false,
@@ -139,11 +139,11 @@
             "literals": [],
             "references": []
           },
-          "description": "The SVG stroke width in the 100-unit viewBox coordinate system.",
+          "description": "Numbers use the original 100-unit coordinate system. The viewBox expands for thicker numeric, px, and percentage strokes below 100%.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/brutal-shape/BrutalShape.vue",
-            "line": 17
+            "line": 18
           },
           "origin": "declared",
           "required": false,
@@ -174,11 +174,11 @@
             ],
             "references": []
           },
-          "description": "Hides the shape from assistive technology through aria-hidden when true. Set it to false for semantic use and provide a text alternative on the parent.",
+          "description": "Hidden from assistive technology by default. Set to false for an image and give it a name with aria-label or aria-labelledby.",
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/brutal-shape/BrutalShape.vue",
-            "line": 19
+            "line": 20
           },
           "origin": "declared",
           "required": false,
@@ -210,7 +210,7 @@
           "notes": [],
           "source": {
             "file": "packages/ui/src/components/brutal-shape/BrutalShape.vue",
-            "line": 21
+            "line": 22
           },
           "origin": "declared",
           "required": false,
@@ -226,6 +226,144 @@
             "resolution": {
               "kind": "resolved",
               "text": "undefined"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Abrutal_2Dshape_2FBrutalShape-props-id",
+          "name": "id",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "The root element’s DOM ID, used by label references, selectors, and fragment links.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/brutal-shape/BrutalShape.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Abrutal_2Dshape_2FBrutalShape-props-aria_2Ddescribedby",
+          "name": "aria-describedby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Lists space-separated IDs of elements that provide a supplementary description for the root.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/brutal-shape/BrutalShape.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Abrutal_2Dshape_2FBrutalShape-props-aria_2Dlabel",
+          "name": "aria-label",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Supplies the accessible name of the root, such as the action of an icon-only button.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/brutal-shape/BrutalShape.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Abrutal_2Dshape_2FBrutalShape-props-aria_2Dlabelledby",
+          "name": "aria-labelledby",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Lists space-separated IDs of elements that supply the root’s accessible name.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/brutal-shape/BrutalShape.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Abrutal_2Dshape_2FBrutalShape-props-dir",
+          "name": "dir",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Sets the text direction of the root element, such as ltr, rtl, or auto.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/brutal-shape/BrutalShape.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
+            }
+          }
+        },
+        {
+          "id": "api-component_3Abrutal_2Dshape_2FBrutalShape-props-lang",
+          "name": "lang",
+          "kind": "props",
+          "type": {
+            "text": "string | undefined",
+            "literals": [],
+            "references": []
+          },
+          "description": "Identifies the language of the root content for screen-reader pronunciation and browser text processing.",
+          "notes": [],
+          "source": {
+            "file": "packages/ui/src/components/brutal-shape/BrutalShape.vue"
+          },
+          "origin": "fallthrough",
+          "required": false,
+          "nullable": false,
+          "default": {
+            "declaration": {
+              "kind": "absent"
             }
           }
         }

@@ -42,6 +42,24 @@ it.each(['ltr', 'rtl'])('%s 评分的半星填充、点击和方向键保持一�
     }
 })
 
+it.each(['ltr', 'rtl'])('%s 半颗图腾只裁切填充层，前景和背景轮廓重合', dir => {
+    const wrapper = mount({
+        render: () => h('div', { dir }, [
+            h(Rate, { modelValue: 2.5, allowHalf: true, icon: 'pixel-heart' }),
+        ]),
+    })
+    try {
+        const fill = wrapper.element.querySelectorAll('[data-slot="rate-fill"]')[2]
+        const background = fill.parentElement!.querySelector('svg')!.getBoundingClientRect()
+        const foreground = fill.querySelector('svg')!.getBoundingClientRect()
+        expect(background.width).toBeGreaterThan(0)
+        expect(foreground.toJSON()).toEqual(background.toJSON())
+        expect(fill.getBoundingClientRect().width).toBeCloseTo(background.width / 2)
+    } finally {
+        wrapper.unmount()
+    }
+})
+
 const NARROW_FIELD_WIDTH = '9.25rem'
 const MINIMUM_POINTER_TARGET = 24
 
