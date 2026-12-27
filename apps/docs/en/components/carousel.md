@@ -1,12 +1,12 @@
 ---
 title: Carousel
-description: High-performance carousel component based on Embla Carousel, supporting autoplay, looping, dot navigation, and neo-brutalist visual style.
+description: Navigate slides with arrows, thumbnails or swipes. Add looping, autoplay controls or custom navigation.
 translated: true
 ---
 
 # Carousel
 
-A touch-friendly carousel powered by Embla Carousel, featuring smooth physics-based swipe inertia, suitable for image galleries, product showcases, feature introductions, and more.
+Wrap each slide in a `CarouselItem` inside a `Carousel`. Readers can swipe, step through the slides with arrows or jump to a position using a dot or thumbnail.
 
 ## Demo
 
@@ -21,20 +21,17 @@ A touch-friendly carousel powered by Embla Carousel, featuring smooth physics-ba
 ## Usage
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { Carousel, CarouselItem } from 'brutx-ui-vue/carousel'
+
+const stops = ['Old town', 'Coast', 'Camp']
 </script>
 
 <template>
-    <Carousel :loop="true" :autoplay="true" :autoplay-delay="3000" size="md">
-        <CarouselItem>
-            <div class="w-full h-full flex items-center justify-center bg-brutal-primary border-3 border-brutal">
-                Slide 1
-            </div>
-        </CarouselItem>
-        <CarouselItem>
-            <div class="w-full h-full flex items-center justify-center bg-brutal-secondary border-3 border-brutal">
-                Slide 2
+    <Carousel aria-label="Stops on the route" size="sm">
+        <CarouselItem v-for="stop in stops" :key="stop">
+            <div class="grid h-full place-items-center bg-brutal-accent p-3 text-xl font-black text-brutal-accent-foreground">
+                {{ stop }}
             </div>
         </CarouselItem>
     </Carousel>
@@ -43,13 +40,15 @@ import { Carousel, CarouselItem } from 'brutx-ui-vue/carousel'
 
 ## Sizes
 
-| Size | Description |
-|------|------|
-| `sm` | Small size |
-| `md` | Medium size |
-| `lg` | Large size |
-| `full` | Full-screen height |
-| `default` | Default size |
+The frame includes arrows, dots and playback controls. To reserve space for a gallery with a known aspect ratio, use the default size and set the ratio on the image.
+
+| Size | Frame height |
+| --- | --- |
+| `default` | Grows with its content |
+| `sm` | `12rem` |
+| `md` | `16rem` |
+| `lg` | `24rem` |
+| `full` | Fills a parent with a defined height |
 
 ## Sub-components
 
@@ -60,30 +59,38 @@ import { Carousel, CarouselItem } from 'brutx-ui-vue/carousel'
 
 ## Composables
 
-The internal logic of the `Carousel` component has been extracted into a standalone `useCarousel` composable, which can be used independently to build fully custom carousel UIs. It wraps `embla-carousel-vue` with built-in autoplay, loop control, selected index tracking, and automatically respects the `prefers-reduced-motion` system preference (stops autoplay and disables transition animations when reduced motion is enabled).
+For a custom layout, call `useCarousel` at the top level of `setup`. Bind `emblaRef` to the clipping viewport, then place a horizontal track directly inside it. Each item here occupies one page. This example is text only. For slides with links or buttons, the component above manages focus for offscreen content.
 
-```ts
+```vue
+<script setup lang="ts">
+import { Button } from 'brutx-ui-vue/button'
 import { useCarousel } from 'brutx-ui-vue/useCarousel'
-import type { UseCarouselOptions } from 'brutx-ui-vue/useCarousel'
 
-const options: UseCarouselOptions = {
-    loop: true,
-    autoplay: true,
-    autoplayDelay: 3000,
-}
+const stops = ['Old town', 'Coast', 'Camp']
+const { emblaRef, selectedIndex, canScrollPrev, canScrollNext, scrollPrev, scrollNext } = useCarousel({ loop: true })
+</script>
 
-const {
-    emblaRef,        // Ref to bind to the carousel container
-    selectedIndex,   // Currently selected slide index
-    scrollSnaps,     // All scroll snap points
-    canScrollPrev,   // Whether scrolling backward is possible
-    canScrollNext,   // Whether scrolling forward is possible
-    scrollPrev,      // Scroll to the previous slide
-    scrollNext,      // Scroll to the next slide
-    scrollTo,        // Scroll to a specific index
-    startAutoplay,   // Start autoplay
-    stopAutoplay,    // Stop autoplay
-} = useCarousel(options)
+<template>
+    <div role="group" aria-label="Custom route" class="space-y-3">
+        <div ref="emblaRef" class="overflow-hidden border-3 border-brutal">
+            <div class="flex touch-pan-y touch-pinch-zoom">
+                <div
+                    v-for="(stop, i) in stops"
+                    :key="stop"
+                    class="w-full min-w-0 shrink-0 p-6 text-center font-black"
+                    :aria-hidden="selectedIndex !== i"
+                >
+                    {{ stop }}
+                </div>
+            </div>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-3">
+            <Button type="button" size="sm" :disabled="!canScrollPrev" @click="scrollPrev">Previous</Button>
+            <span class="font-mono font-bold tabular-nums" aria-live="polite">{{ selectedIndex + 1 }} / {{ stops.length }}</span>
+            <Button type="button" size="sm" :disabled="!canScrollNext" @click="scrollNext">Next</Button>
+        </div>
+    </div>
+</template>
 ```
 
 ### Options
@@ -100,8 +107,8 @@ const {
 | Prop | Type | Description |
 |------|------|------|
 | `emblaRef` | `Ref<HTMLElement \| undefined>` | Ref to bind to the carousel container (pass to the container element in `<template>`) |
-| `selectedIndex` | `Ref<number>` | Currently selected slide index |
-| `scrollSnaps` | `Ref<number[]>` | All scrollable snap positions |
+| `selectedIndex` | `Readonly<Ref<number>>` | Current zero-based snap index. A snap can include multiple slides |
+| `scrollSnaps` | `DeepReadonly<Ref<readonly number[]>>` | All scrollable snap positions |
 | `canScrollPrev` | `ComputedRef<boolean>` | Whether scrolling backward is possible (in non-loop mode, `false` when at the first slide) |
 | `canScrollNext` | `ComputedRef<boolean>` | Whether scrolling forward is possible (in non-loop mode, `false` when at the last slide) |
 | `scrollPrev()` | `() => void` | Scroll to the previous slide |
@@ -110,31 +117,43 @@ const {
 | `startAutoplay()` | `() => boolean` | Request autoplay and return `true` if the viewport and Embla are ready and the timer starts |
 | `stopAutoplay()` | `() => void` | Stop autoplay |
 
-> Note: `useCarousel` registers Embla events internally in `onMounted` and cleans up listeners and timers in `onUnmounted`. It must be called at the top level of `setup`.
+> `useCarouselEnhanced` adds a read-only `autoplayProgress` to these controls. Enable `trackProgress` to measure each playback interval on a scale of 0 to 100.
 
 ## Programmatic Control
 
-Carousel exposes a set of methods and state via `defineExpose`, allowing you to actively control the carousel's scrolling and read its current state from the parent component through a component `ref`, without needing to take over the Embla instance yourself.
+Read the current index through the component ref and use the stop names as shortcuts. When the carousel itself has focus, the arrow keys, Home and End also work.
 
 ```vue
-<script setup>
-import { ref } from 'vue'
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { Button } from 'brutx-ui-vue/button'
 import { Carousel, CarouselItem } from 'brutx-ui-vue/carousel'
 
-const carouselRef = ref()
+const stops = ['Old town', 'Coast', 'Camp']
+const carousel = ref<InstanceType<typeof Carousel>>()
+const current = computed(() => carousel.value?.selectedIndex ?? 0)
 </script>
 
 <template>
-    <Carousel ref="carouselRef" :loop="true">
-        <CarouselItem v-for="i in 5" :key="i">
-            <div class="w-full h-full flex items-center justify-center">Slide {{ i }}</div>
+    <Carousel ref="carousel" aria-label="Travel route" :show-arrows="false" :show-dots="false">
+        <CarouselItem v-for="(stop, i) in stops" :key="stop">
+            <div class="bg-brutal-secondary p-6 text-center font-black text-brutal-secondary-foreground">
+                {{ i + 1 }} · {{ stop }}
+            </div>
         </CarouselItem>
     </Carousel>
-
-    <div class="flex gap-2 mt-4">
-        <button @click="carouselRef?.scrollPrev()">Previous</button>
-        <button @click="carouselRef?.scrollNext()">Next</button>
-        <button @click="carouselRef?.scrollTo(0)">Go to first</button>
+    <div class="mt-4 flex flex-wrap justify-center gap-3">
+        <Button
+            v-for="(stop, i) in stops"
+            :key="stop"
+            type="button"
+            size="sm"
+            :variant="i === current ? 'accent' : 'outline'"
+            :aria-current="i === current ? 'true' : undefined"
+            @click="carousel?.scrollTo(i)"
+        >
+            {{ stop }}
+        </Button>
     </div>
 </template>
 ```
@@ -154,28 +173,51 @@ const carouselRef = ref()
 
 ## Carousel Enhanced Features
 
-`Carousel` includes **thumbnail navigation**, **autoplay indicators** (progress bar / dots / fraction), and **parallax animation** effects, suitable for image galleries, product showcases, and other scenarios requiring richer interaction.
+The gallery below combines autoplay, pause and thumbnail navigation. The `thumbnail` slot renders the whole strip. It receives the current snap `index` and a `scrollTo` function. Give each button an accessible name and mark the current one with `aria-current`.
 
 ### Usage
 
+Copy `apps/docs/public/gallery/` to your app's `public/gallery/` or supply your own poster URLs and alternative text.
+
 ```vue
-<script setup>
-import { Carousel, CarouselItem } from 'brutx-ui-vue/carousel'
+<script setup lang="ts">
+import { Button, Carousel, CarouselItem, Image } from 'brutx-ui-vue'
+
+const viewingTimeMs = 6000
+const prints = [
+    { src: '/gallery/tram.webp', title: 'Coastal tram', alt: 'A yellow tram descending a hill by the sea' },
+    { src: '/gallery/lighthouse.webp', title: 'On the headland', alt: 'Waves below a red and white lighthouse' },
+    { src: '/gallery/camp.webp', title: 'Lakeside camp', alt: 'An orange tent below snowy peaks' },
+]
 </script>
 
 <template>
     <Carousel
-        :loop="true"
-        :autoplay="true"
-        :autoplay-delay="3000"
-        size="md"
-        :thumbnails="{ show: true, position: 'bottom', size: 'sm', gap: 8, highlightCurrent: true }"
-        :autoplay-indicator="{ type: 'progress', position: 'top', pauseOnHover: true }"
-        :parallax="{ enabled: true, scale: 1.05, opacity: true, duration: 400 }"
+        aria-label="Travel posters"
+        loop
+        autoplay
+        :autoplay-delay="viewingTimeMs"
+        :thumbnails="{ show: true }"
+        :autoplay-indicator="{ type: 'progress', pauseOnHover: true }"
+        :parallax="{ enabled: true, opacity: true }"
     >
-        <CarouselItem v-for="slide in slides" :key="slide.label">
-            <div class="w-full h-full flex items-center justify-center">{{ slide.label }}</div>
+        <CarouselItem v-for="print in prints" :key="print.src">
+            <Image :src="print.src" :alt="print.alt" class="block aspect-3/2 h-auto rounded-none border-0 shadow-none" />
         </CarouselItem>
+        <template #thumbnail="{ index, scrollTo }">
+            <Button
+                v-for="(print, i) in prints"
+                :key="print.src"
+                type="button"
+                :variant="i === index ? 'accent' : 'outline'"
+                :aria-current="i === index ? 'true' : undefined"
+                :aria-label="print.title"
+                class="h-auto min-w-0 flex-1 p-1"
+                @click="scrollTo(i)"
+            >
+                <img :src="print.src" alt="" draggable="false" class="block aspect-3/2 w-full min-w-0 object-cover">
+            </Button>
+        </template>
     </Carousel>
 </template>
 ```
@@ -195,21 +237,22 @@ import { Carousel, CarouselItem } from 'brutx-ui-vue/carousel'
 | Prop | Type | Default | Description |
 |------|------|--------|------|
 | `type` | `'progress' \| 'dots' \| 'fraction'` | —(required) | Indicator type: progress bar / dots / fraction |
-| `position` | `'top' \| 'bottom'` | — | Indicator position |
-| `pauseOnHover` | `boolean` | — | Pause autoplay on mouse hover |
+| `position` | `'top' \| 'bottom'` | — | Progress and fractions default to the top. Dots default to the bottom |
+| `pauseOnHover` | `boolean` | — | Hover pauses playback by default when no indicator is configured. With an indicator, set this to `true` to opt in |
 
 ### ParallaxEffect
 
 | Prop | Type | Default | Description |
 |------|------|--------|------|
 | `enabled` | `boolean` | `false` | Whether to enable parallax animation |
-| `scale` | `number` | `1.1` | Slide scale ratio |
+| `scale` | `number` | `1.1` | Positive initial scale of the incoming content |
 | `opacity` | `boolean` | `false` | Whether to enable opacity transition |
 | `duration` | `number` | `300` | Animation duration in milliseconds |
-| `easing` | `string` | `'ease-out'` | CSS easing function |
+| `easing` | `string` | `'ease-out'` | A single CSS easing function. An invalid value shows the content immediately |
 
 ## Accessibility
 
+- Dragging pauses playback. When you release or cancel the gesture, a fresh interval starts if focus and hover allow it. Vertical swipes still scroll the page.
 - Arrows and page dots sit below the slide. Height presets include navigation. Except in `full` mode, the frame is at least `9rem` tall with a playback button and `8rem` with a fraction alone.
 - When autoplay is available, pause or resume with the playback button. At the last slide, use the same button to restart from the beginning. A manual pause persists when you move focus, move the pointer away or switch tabs.
 - If a focused navigation or playback button disappears or becomes disabled, focus moves to the current dot, current thumbnail or carousel itself.
@@ -230,7 +273,7 @@ Keyboard focus inside the carousel pauses autoplay. Hover also pauses playback b
 - The `left` and `right` options for `thumbnails.position` refer to the physical sides of the frame. The strip matches the frame height and moves below it when the container is narrower than `16rem`. Bottom thumbnails scroll horizontally in one row. The strip keeps the current thumbnail in view as slides change or the frame resizes, giving keyboard focus priority.
 - **Navigation deduplication**: When thumbnails are shown, the default bottom dot navigation is automatically hidden (`showDots` and `thumbnails.show` are mutually exclusive) to avoid duplicate navigation
 - **Autoplay indicators**: Progress bar / fraction / dots are decorative visual elements (`<div>`), non-interactive and do not steal focus
-- **Parallax animation**: Driven by CSS variables, inherits `useCarousel`'s `prefers-reduced-motion` handling — parallax scale and opacity transitions are also disabled when reduced motion is enabled
+- The effect applies to direct child elements of `CarouselItem`. Wrap an image and caption in a block to scale and fade them together. Items already in view stay still. Focus, reduced motion or a `duration` of 0 shows the content immediately.
 
 ## FAQ
 
@@ -238,10 +281,10 @@ Keyboard focus inside the carousel pauses autoplay. Hover also pauses playback b
 
 Looping depends on the slide widths and available space. If the slides fit in one view, the carousel hides navigation and indicators and stops its timer. If there are several scroll positions but too little content to wrap, the arrows stop at the ends. Read `canScrollPrev` and `canScrollNext` to control external buttons.
 
-**Q: Autoplay doesn't work on certain devices. What's the cause?**
+**Why did autoplay pause?**
 
-A: Autoplay pauses when the system's reduced motion preference is enabled. When the page is hidden, the carousel keeps the current slide and resets its progress. When the page is visible and other pause conditions have cleared, playback resumes from the current slide with a full interval. Switching tabs leaves autoplay stopped after a manual stop or after a non-looping carousel reaches its last slide. Call `startAutoplay()` or re-enable `autoplay` to resume when the carousel can scroll forward.
+Check reduced motion, keyboard focus and hover. Switching to another tab also pauses playback. When you return, the interval restarts if playback is allowed, you have not stopped it manually and there is another page. For a non-looping carousel, use the restart button or call `scrollTo(0)` followed by `startAutoplay()`.
 
-**Q: How do I execute custom logic when the carousel transitions?**
+**How do I react to a page change?**
 
-A: After obtaining the component instance via `ref`, you can watch for changes to `selectedIndex`. You can also use the `useCarousel` composable to build your own carousel UI, which exposes the full Embla event interface for registering `select`, `scroll`, and other event callbacks.
+In the programmatic example, import `watch` from `vue` and use `watch(current, handleChange)` to observe changes. With `useCarousel`, watch the returned `selectedIndex` directly. The index describes the target position, so the transition can still be running.

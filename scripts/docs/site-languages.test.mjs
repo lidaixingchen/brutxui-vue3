@@ -36,7 +36,7 @@ const archiveVersion = `changelog/v0.11.1${extension}`
 const archives = ['changelog/', archiveVersion]
 const examples = [
     { page: 'pagination', zh: '转到下一页', en: 'Go to next page' },
-    { page: 'carousel', zh: '上一张幻灯片', en: 'Previous slide' },
+    { page: 'carousel', zh: '旅行海报', en: 'Travel posters' },
 ]
 const homeShowcases = {
     'zh-CN': {
@@ -83,6 +83,11 @@ test('双语页面的服务端渲染使用真实译本和对应语言包', async
             const head = html.split('</head>', 1)[0]
             for (const alternate of ['zh-CN', 'en', 'x-default']) {
                 assert.ok(head.includes(`hreflang="${alternate}"`))
+            }
+            if (page === 'carousel') {
+                const [role, otherRole] = lang === 'en' ? ['carousel', '轮播'] : ['轮播', 'carousel']
+                assert.ok(html.includes(`aria-roledescription="${role}"`))
+                assert.ok(!html.includes(`aria-roledescription="${otherRole}"`))
             }
             if (page === 'pagination') {
                 assert.doesNotMatch(html, /id="(?:props|events|slots|exposes)"/u)
@@ -248,6 +253,34 @@ test('对比图在文档预览中填满边框内的内容区域', async t => {
     for (const { image, frame } of sizes) {
         assert.ok(frame > 0)
         assert.equal(image, frame)
+    }
+})
+
+test('海报轮播在测量后提供本地化的翻页按钮和缩略图', async t => {
+    const browser = await launchSiteBrowser()
+    t.after(() => browser.close())
+    const page = await createSitePage(browser, { width: 320, height: 824 }, { hasTouch: true })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    for (const [locale, name, previous, last, second] of [
+        ['', '旅行海报', '上一张幻灯片', '山湖营地', '海角灯塔'],
+        ['en/', 'Travel posters', 'Previous slide', 'Lakeside camp', 'On the headland'],
+    ]) {
+        assert.equal((await page.goto(url(component(locale, 'carousel')).href)).status(), 200)
+        const preview = page.locator('[data-brutx-preview]')
+        const carousel = preview.getByRole('group', { name, exact: true })
+        const button = label => carousel.getByRole('button', { name: label, exact: true })
+        const expectCurrent = async label => {
+            await preview.getByRole('heading', { name: label, exact: true }).waitFor()
+            assert.equal(await button(label).getAttribute('aria-current'), 'true')
+            assert.equal(await carousel.locator('button[aria-current=true]').count(), 1)
+        }
+        await button(previous).tap()
+        await expectCurrent(last)
+        await button(second).tap()
+        await expectCurrent(second)
+        const poster = carousel.getByRole('img', { name: /灯塔|lighthouse/ })
+        await poster.waitFor()
+        assert.equal(await carousel.getByRole('img').count(), 1)
     }
 })
 

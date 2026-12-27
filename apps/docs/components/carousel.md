@@ -1,11 +1,11 @@
 ---
 title: Carousel 轮播图
-description: 基于 Embla Carousel 的高性能轮播组件，支持自动播放、循环、小圆点导航与新粗野主义视觉风格。
+description: 用箭头、缩略图或触摸滑动切换内容，支持循环、暂停播放和自定义导航。
 ---
 
 # Carousel 轮播图
 
-由 Embla Carousel 驱动的触摸友好型轮播组件，具备流畅的物理滑动惯性，适用于图片画廊、产品展示、功能介绍等场景。
+用 `Carousel` 放置整组内容，每一张放在 `CarouselItem` 里。读者可以左右滑动，用箭头逐张切换，也可以直接选择页点或缩略图。
 
 ## 预览
 
@@ -20,20 +20,17 @@ description: 基于 Embla Carousel 的高性能轮播组件，支持自动播放
 ## 用法
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { Carousel, CarouselItem } from 'brutx-ui-vue/carousel'
+
+const stops = ['老城', '海岸', '营地']
 </script>
 
 <template>
-    <Carousel :loop="true" :autoplay="true" :autoplay-delay="3000" size="md">
-        <CarouselItem>
-            <div class="w-full h-full flex items-center justify-center bg-brutal-primary border-3 border-brutal">
-                幻灯片 1
-            </div>
-        </CarouselItem>
-        <CarouselItem>
-            <div class="w-full h-full flex items-center justify-center bg-brutal-secondary border-3 border-brutal">
-                幻灯片 2
+    <Carousel aria-label="沿途停靠点" size="sm">
+        <CarouselItem v-for="stop in stops" :key="stop">
+            <div class="grid h-full place-items-center bg-brutal-accent p-3 text-xl font-black text-brutal-accent-foreground">
+                {{ stop }}
             </div>
         </CarouselItem>
     </Carousel>
@@ -42,13 +39,15 @@ import { Carousel, CarouselItem } from 'brutx-ui-vue/carousel'
 
 ## 尺寸
 
-| 尺寸 | 说明 |
-|------|------|
-| `sm` | 小尺寸 |
-| `md` | 中等尺寸 |
-| `lg` | 大尺寸 |
-| `full` | 全屏高度 |
-| `default` | 默认尺寸 |
+画框高度包含翻页按钮、页点和播放条。图集有固定比例时，用默认尺寸和带宽高比的图片预留高度。
+
+| 尺寸 | 画框高度 |
+| --- | --- |
+| `default` | 随内容增高 |
+| `sm` | `12rem` |
+| `md` | `16rem` |
+| `lg` | `24rem` |
+| `full` | 填满父级的可用高度。父级需要有确定的高度 |
 
 ## 子组件
 
@@ -59,30 +58,38 @@ import { Carousel, CarouselItem } from 'brutx-ui-vue/carousel'
 
 ## 组合式函数
 
-`Carousel` 组件内部逻辑已抽取为独立的 `useCarousel` 组合式函数，可单独使用以构建完全自定义的轮播 UI。它基于 `embla-carousel-vue` 封装，内置自动播放、循环控制、选中索引追踪，并自动遵守 `prefers-reduced-motion` 系统偏好（启用减少动效时会停止自动播放并禁用过渡动画）。
+需要自己编排画面和操作栏时，可在 `setup` 顶层调用 `useCarousel`。把 `emblaRef` 绑定到裁剪视口，里面紧跟一条横向轨道，每项占满一页。示例只展示文字。若要在幻灯片里放链接或按钮，建议使用上面的组件，它会自动管理屏外操作的键盘焦点。
 
-```ts
+```vue
+<script setup lang="ts">
+import { Button } from 'brutx-ui-vue/button'
 import { useCarousel } from 'brutx-ui-vue/useCarousel'
-import type { UseCarouselOptions } from 'brutx-ui-vue/useCarousel'
 
-const options: UseCarouselOptions = {
-    loop: true,
-    autoplay: true,
-    autoplayDelay: 3000,
-}
+const stops = ['老城', '海岸', '营地']
+const { emblaRef, selectedIndex, canScrollPrev, canScrollNext, scrollPrev, scrollNext } = useCarousel({ loop: true })
+</script>
 
-const {
-    emblaRef,        // 绑定到轮播容器的 ref
-    selectedIndex,   // 当前选中幻灯片索引
-    scrollSnaps,     // 所有滚动停靠点
-    canScrollPrev,   // 是否可向前滚动
-    canScrollNext,   // 是否可向后滚动
-    scrollPrev,      // 滚动到上一张
-    scrollNext,      // 滚动到下一张
-    scrollTo,        // 滚动到指定索引
-    startAutoplay,   // 启动自动播放
-    stopAutoplay,    // 停止自动播放
-} = useCarousel(options)
+<template>
+    <div role="group" aria-label="自定义路线" class="space-y-3">
+        <div ref="emblaRef" class="overflow-hidden border-3 border-brutal">
+            <div class="flex touch-pan-y touch-pinch-zoom">
+                <div
+                    v-for="(stop, i) in stops"
+                    :key="stop"
+                    class="w-full min-w-0 shrink-0 p-6 text-center font-black"
+                    :aria-hidden="selectedIndex !== i"
+                >
+                    {{ stop }}
+                </div>
+            </div>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-3">
+            <Button type="button" size="sm" :disabled="!canScrollPrev" @click="scrollPrev">上一站</Button>
+            <span class="font-mono font-bold tabular-nums" aria-live="polite">{{ selectedIndex + 1 }} / {{ stops.length }}</span>
+            <Button type="button" size="sm" :disabled="!canScrollNext" @click="scrollNext">下一站</Button>
+        </div>
+    </div>
+</template>
 ```
 
 ### 选项
@@ -99,8 +106,8 @@ const {
 | 属性 | 类型 | 说明 |
 |------|------|------|
 | `emblaRef` | `Ref<HTMLElement \| undefined>` | 绑定到轮播容器的 ref（传给 `<template>` 中的容器元素） |
-| `selectedIndex` | `Ref<number>` | 当前选中幻灯片索引 |
-| `scrollSnaps` | `Ref<number[]>` | 所有可停靠的滚动位置 |
+| `selectedIndex` | `Readonly<Ref<number>>` | 从零开始的当前停靠点索引，多张同屏时按停靠点计数 |
+| `scrollSnaps` | `DeepReadonly<Ref<readonly number[]>>` | 所有可停靠的滚动位置 |
 | `canScrollPrev` | `ComputedRef<boolean>` | 是否可向前滚动（非循环模式下到达首张时为 `false`） |
 | `canScrollNext` | `ComputedRef<boolean>` | 是否可向后滚动（非循环模式下到达末张时为 `false`） |
 | `scrollPrev()` | `() => void` | 滚动到上一张 |
@@ -109,31 +116,43 @@ const {
 | `startAutoplay()` | `() => boolean` | 请求启动自动播放，视口和 Embla 就绪且实际开始计时时返回 `true` |
 | `stopAutoplay()` | `() => void` | 停止自动播放 |
 
-> 提示：`useCarousel` 会在内部 `onMounted` 注册 Embla 事件、`onUnmounted` 清理监听与计时器，必须在 `setup` 顶层调用。
+> `useCarouselEnhanced` 在相同的操作方法外还提供只读的 `autoplayProgress`。启用 `trackProgress` 后，进度从 0 到 100，按每次实际翻页重新计时。
 
 ## 程序化控制
 
-Carousel 通过 `defineExpose` 暴露了一组方法与状态，可通过组件 `ref` 在父组件中主动控制轮播的滚动与读取当前状态，无需自行接管 Embla 实例。
+用组件引用读出当前索引，并把站名作为直接跳转的按钮。焦点在轮播本身时，方向键、Home 和 End 也能翻页。
 
 ```vue
-<script setup>
-import { ref } from 'vue'
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { Button } from 'brutx-ui-vue/button'
 import { Carousel, CarouselItem } from 'brutx-ui-vue/carousel'
 
-const carouselRef = ref()
+const stops = ['老城', '海岸', '营地']
+const carousel = ref<InstanceType<typeof Carousel>>()
+const current = computed(() => carousel.value?.selectedIndex ?? 0)
 </script>
 
 <template>
-    <Carousel ref="carouselRef" :loop="true">
-        <CarouselItem v-for="i in 5" :key="i">
-            <div class="w-full h-full flex items-center justify-center">幻灯片 {{ i }}</div>
+    <Carousel ref="carousel" aria-label="旅行路线" :show-arrows="false" :show-dots="false">
+        <CarouselItem v-for="(stop, i) in stops" :key="stop">
+            <div class="bg-brutal-secondary p-6 text-center font-black text-brutal-secondary-foreground">
+                {{ i + 1 }} · {{ stop }}
+            </div>
         </CarouselItem>
     </Carousel>
-
-    <div class="flex gap-2 mt-4">
-        <button @click="carouselRef?.scrollPrev()">上一张</button>
-        <button @click="carouselRef?.scrollNext()">下一张</button>
-        <button @click="carouselRef?.scrollTo(0)">回到首张</button>
+    <div class="mt-4 flex flex-wrap justify-center gap-3">
+        <Button
+            v-for="(stop, i) in stops"
+            :key="stop"
+            type="button"
+            size="sm"
+            :variant="i === current ? 'accent' : 'outline'"
+            :aria-current="i === current ? 'true' : undefined"
+            @click="carousel?.scrollTo(i)"
+        >
+            {{ stop }}
+        </Button>
     </div>
 </template>
 ```
@@ -154,28 +173,51 @@ const carouselRef = ref()
 
 ## Carousel 增强能力
 
-`Carousel` 已内置**缩略图导航**、**自动播放指示器**（进度条/圆点/分数）与**视差动画**效果，适用于图片画廊、产品展示等需要更丰富交互的场景。
+下面的海报轮播提供自动播放、暂停和缩略图导航。`thumbnail` 插槽接管整排导航，`index` 是当前停靠点，`scrollTo` 接受目标索引。自定义时给每个按钮可读名称，并用 `aria-current` 标出当前项。
 
 ### 用法
 
+把 `apps/docs/public/gallery/` 复制到应用的 `public/gallery/`，或换成自己的海报地址和替代文本。
+
 ```vue
-<script setup>
-import { Carousel, CarouselItem } from 'brutx-ui-vue/carousel'
+<script setup lang="ts">
+import { Button, Carousel, CarouselItem, Image } from 'brutx-ui-vue'
+
+const viewingTimeMs = 6000
+const prints = [
+    { src: '/gallery/tram.webp', title: '海边电车', alt: '黄色电车正沿山坡驶向海边' },
+    { src: '/gallery/lighthouse.webp', title: '海角灯塔', alt: '红白灯塔下的海浪' },
+    { src: '/gallery/camp.webp', title: '山湖营地', alt: '雪山脚下的橙色帐篷' },
+]
 </script>
 
 <template>
     <Carousel
-        :loop="true"
-        :autoplay="true"
-        :autoplay-delay="3000"
-        size="md"
-        :thumbnails="{ show: true, position: 'bottom', size: 'sm', gap: 8, highlightCurrent: true }"
-        :autoplay-indicator="{ type: 'progress', position: 'top', pauseOnHover: true }"
-        :parallax="{ enabled: true, scale: 1.05, opacity: true, duration: 400 }"
+        aria-label="旅行海报"
+        loop
+        autoplay
+        :autoplay-delay="viewingTimeMs"
+        :thumbnails="{ show: true }"
+        :autoplay-indicator="{ type: 'progress', pauseOnHover: true }"
+        :parallax="{ enabled: true, opacity: true }"
     >
-        <CarouselItem v-for="slide in slides" :key="slide.label">
-            <div class="w-full h-full flex items-center justify-center">{{ slide.label }}</div>
+        <CarouselItem v-for="print in prints" :key="print.src">
+            <Image :src="print.src" :alt="print.alt" class="block aspect-3/2 h-auto rounded-none border-0 shadow-none" />
         </CarouselItem>
+        <template #thumbnail="{ index, scrollTo }">
+            <Button
+                v-for="(print, i) in prints"
+                :key="print.src"
+                type="button"
+                :variant="i === index ? 'accent' : 'outline'"
+                :aria-current="i === index ? 'true' : undefined"
+                :aria-label="print.title"
+                class="h-auto min-w-0 flex-1 p-1"
+                @click="scrollTo(i)"
+            >
+                <img :src="print.src" alt="" draggable="false" class="block aspect-3/2 w-full min-w-0 object-cover">
+            </Button>
+        </template>
     </Carousel>
 </template>
 ```
@@ -195,21 +237,22 @@ import { Carousel, CarouselItem } from 'brutx-ui-vue/carousel'
 | 属性 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
 | `type` | `'progress' \| 'dots' \| 'fraction'` | —（必填） | 指示器类型：进度条 / 圆点 / 分数 |
-| `position` | `'top' \| 'bottom'` | — | 指示器位置 |
-| `pauseOnHover` | `boolean` | — | 鼠标悬停时暂停自动播放 |
+| `position` | `'top' \| 'bottom'` | — | 进度条和页码默认在上方，圆点默认在下方 |
+| `pauseOnHover` | `boolean` | — | 省略指示器配置时默认悬停暂停。配置了指示器后，设为 `true` 开启 |
 
 ### ParallaxEffect
 
 | 属性 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
 | `enabled` | `boolean` | `false` | 是否启用视差动画 |
-| `scale` | `number` | `1.1` | 幻灯片缩放比例 |
+| `scale` | `number` | `1.1` | 内容刚进入视口时的缩放倍数，使用正数 |
 | `opacity` | `boolean` | `false` | 是否启用透明度过渡 |
 | `duration` | `number` | `300` | 动画时长（毫秒） |
-| `easing` | `string` | `'ease-out'` | CSS 缓动函数 |
+| `easing` | `string` | `'ease-out'` | 单个 CSS 缓动函数，浏览器拒绝该值时直接显示内容 |
 
 ## 可访问性
 
+- 拖动画面时自动播放暂停。松手或取消手势后，若焦点和悬停等条件允许，从当前页重新计时。纵向滑动仍然可以滚动页面。
 - 翻页按钮和页点位于画面下方，高度预设包含导航栏。除 `full` 外，显示播放按钮时画框至少高 `9rem`，仅显示页码时至少高 `8rem`。
 - 可自动播放时，轮播提供暂停和继续按钮。到达末页后，可以从头播放。手动暂停后，移出焦点、移开指针或切换标签页都会保持停止。
 - 播放或导航按钮在聚焦时被移除或禁用，焦点会移至当前页点、缩略图或轮播本身。
@@ -230,7 +273,7 @@ import { Carousel, CarouselItem } from 'brutx-ui-vue/carousel'
 - `thumbnails.position` 的 `left` 和 `right` 对应画面的物理左侧和右侧。侧栏与画面等高，当容器宽度小于 `16rem` 时自动移到画面下方。底部缩略图保持单行，可以横向滚动。翻页或调整容器大小时，导航栏会露出当前项，键盘操作时优先显示焦点所在项。
 - **导航去重**：当缩略图显示时，默认底部圆点导航自动隐藏（`showDots` 与 `thumbnails.show` 互斥），避免重复导航
 - **自动播放指示器**：进度条 / 分数 / 圆点均为装饰性视觉元素（`<div>`），不提供交互，不抢夺焦点
-- **视差动画**：通过 CSS 变量驱动，继承 `useCarousel` 的 `prefers-reduced-motion` 处理，启用减少动效时视差缩放与透明度过渡同样被禁用
+- 入场效果作用于 `CarouselItem` 的直接子元素。可用块级元素包裹一张图和说明，让它们一起缩放、淡入。已经可见的内容保持原样。聚焦、开启减少动态效果或设 `duration` 为 0 时，内容立即显示。
 
 ## 常见问题
 
@@ -238,10 +281,10 @@ import { Carousel, CarouselItem } from 'brutx-ui-vue/carousel'
 
 当所有图片都能放进同一屏时，轮播会收起导航和指示器并停止计时。如果可以翻页，但内容宽度不足以首尾循环，箭头会在实际边界处禁用。自定义按钮可以读取 `canScrollPrev` 和 `canScrollNext`。
 
-**Q: 自动播放在某些设备上不生效，是什么原因？**
+**为什么自动播放暂停了？**
 
-A: 启用系统的「减少动态效果」时，轮播会暂停自动播放。页面隐藏时，轮播保留当前幻灯片并清零进度。页面重新可见且其他暂停条件解除后，从当前幻灯片按完整间隔继续播放。手动停播或非循环播放到达末张后，切换标签页会保持停止状态。需要重新播放时，可以调用 `startAutoplay()` 或重新开启 `autoplay`。非循环轮播需要先切换到可向后滚动的位置。
+检查系统的减少动态效果设置，以及键盘焦点或指针是否还在轮播内。切到其他标签页时，轮播也会暂停。返回后，如果没有手动停播、未到末页且满足其他播放条件，轮播会从当前页重新计时。非循环轮播可按从头播放按钮，也可以先调用 `scrollTo(0)`，再调用 `startAutoplay()`。
 
-**Q: 如何在轮播切换时执行自定义逻辑？**
+**如何在翻页时执行自定义逻辑？**
 
-A: 通过 `ref` 获取组件实例后，可以监听 `selectedIndex` 的变化。也可以使用 `useCarousel` 组合式函数自行构建轮播 UI，它暴露了完整的 Embla 事件接口，可以注册 `select`、`scroll` 等事件回调。
+在程序化控制示例中，从 `vue` 导入 `watch`，用 `watch(current, handleChange)` 接收索引变化。使用 `useCarousel` 时可直接监听它返回的 `selectedIndex`。索引表示滚动目标，切换动画此时可能还在继续。
