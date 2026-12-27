@@ -9,6 +9,10 @@ interface HarnessApi {
     play: () => void
     stop: () => void
     startAutoplay: () => void
+    stopAutoplay: () => void
+    onMouseEnter: () => void
+    onMouseLeave: () => void
+    onClick: () => void
 }
 
 function createMediaQuery(matches: boolean): MediaQueryList {
@@ -81,6 +85,49 @@ describe('useGlitchEffect', () => {
         expect(api.isActive.value).toBe(false)
         expect(vi.getTimerCount()).toBe(0)
 
+        wrapper.unmount()
+    })
+
+    it('切换触发方式时清除前一种交互的激活状态', async () => {
+        const trigger = ref<'click' | 'none' | 'hover' | 'autoplay'>('click')
+        const { wrapper, api } = mountHarness({ trigger })
+        api.onClick()
+        expect(api.isActive.value).toBe(true)
+        trigger.value = 'none'
+        await nextTick()
+        expect(api.isActive.value).toBe(false)
+        trigger.value = 'hover'
+        await nextTick()
+        api.onMouseEnter()
+        expect(api.isActive.value).toBe(true)
+        trigger.value = 'autoplay'
+        await nextTick()
+        expect(api.isActive.value).toBe(false)
+        expect(vi.getTimerCount()).toBe(0)
+        api.onMouseLeave()
+        expect(vi.getTimerCount()).toBe(1)
+        wrapper.unmount()
+    })
+
+    it('指针停留时修改间隔和切换禁用状态都保持暂停', async () => {
+        const interval = ref(DEFAULT_AUTOPLAY_INTERVAL_MS)
+        const disabled = ref(false)
+        const { wrapper, api } = mountHarness({ interval, disabled, trigger: 'autoplay' })
+        api.onMouseEnter()
+        interval.value += GLITCH_MIN_INTERVAL_MS
+        await nextTick()
+        expect(vi.getTimerCount()).toBe(0)
+        disabled.value = true
+        await nextTick()
+        disabled.value = false
+        await nextTick()
+        expect(vi.getTimerCount()).toBe(0)
+        api.onMouseLeave()
+        await vi.advanceTimersByTimeAsync(interval.value)
+        expect(api.isActive.value).toBe(true)
+        api.stopAutoplay()
+        expect(api.isActive.value).toBe(false)
+        expect(vi.getTimerCount()).toBe(0)
         wrapper.unmount()
     })
 
